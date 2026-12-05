@@ -1,6 +1,6 @@
 # Springreiten-Trainer (Konzept)
 
-Status: freigegeben · Stand: 2026-10-03 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+Status: freigegeben · Stand: 2026-12-05 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
 
 ## Ziel
 
@@ -213,7 +213,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 18. Sicherer Kern, Risiko am Rand: WENN Gangart, Winkel, Tempo und Absprungdistanz innerhalb der
     Absprungzone und ihrer Toleranzen liegen, MUSS der Sprung **immer** sauber gelingen (kein Zufall).
     Je weiter eine Größe darüber hinaus abweicht, desto höher MUSS die Wahrscheinlichkeit eines
-    Abwurfs sein.
+    Abwurfs sein. Ein ordentlicher, nicht perfekter Anlauf im Galopp (bis 0,3 m neben der
+    Absprungzone und bis 15° schräg, Tempo im Zielbereich) MUSS bei Kreuzen und Steilsprüngen bis
+    0,7 m höchstens 8 % Abwurfrisiko haben.
 19. Timing: WENN Space gedrückt wird, während das Pferd in Reichweite eines Hindernisses ist und
     Gangart und Winkel es zulassen, MUSS das Pferd sofort abspringen. Zu früh (vor der Absprungzone)
     oder zu spät (zu dicht am Hindernis) erhöht das Abwurfrisiko nach Regel 18.
@@ -246,7 +248,10 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
       das Pferd läuft vorbei und fällt danach in den Trab. In beiden Fällen ist Galopp danach aus
       (auch der Touch-Umschalter; Tastatur siehe Regel 9). Treffen Gangart bzw. Tempo und Winkel
       zusammen, gilt das Verhalten für Gangart/Tempo (stehen bleiben, Halt).
-23. Bei einem Abwurf MUSS die Stange sichtbar fallen; die Meldung im Spiel sagt es kindgerecht
+23. Bei einem Abwurf MUSS das Pferd die Stange sichtbar berühren: Es springt erkennbar tiefer als bei
+    einem sauberen Sprung und streift die Stange mit den Vorder- oder Hinterbeinen. Die Stange MUSS
+    erst im Moment dieser Berührung fallen, nie während das Pferd sichtbar darüber schwebt. Bei einem
+    sauberen Sprung bleibt alles wie bisher. Bei einem Abwurf MUSS die Stange sichtbar fallen; die Meldung im Spiel sagt es kindgerecht
     („Stange gefallen!"), damit sie nicht mit einem Sturz verwechselt wird. Wann sie wieder aufgebaut
     wird, regeln die Regeln 26, 27, 29, 31 und 41.
 24. Das Pferd MUSS je Gangart, beim Rückwärtsrichten und beim Sprung (Absprung, Flug, Landung)
