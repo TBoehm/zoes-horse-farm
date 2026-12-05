@@ -1,6 +1,6 @@
 // Audio module: pure WebAudio synthesis, no audio files. See createAudio below.
 
-import { createImpulseBuffer, createNoiseBuffer } from './dsp.js';
+import { createImpulseBuffer, createNoiseBuffer, holdParam } from './dsp.js';
 import { channelGain, mulberry32, normalizeSettings, planSteps, shouldMusicRun } from './logic.js';
 import { LOOP_STEPS, STEP_SECONDS, buildLoop } from './melody.js';
 import { playMusicEvent } from './music.js';
@@ -18,14 +18,24 @@ const SUSPEND_DELAY_MS = 120;
 // Events that count as a user gesture for the browser (touch pointerdown and Escape do not; the
 // pointer events of a pen only count on pointerup/click).
 const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'click', 'keydown', 'touchend'];
-const SFX_NAMES = ['hoof', 'takeoff', 'landing', 'railDown', 'startSignal', 'finishSignal'];
+export const SFX_NAMES = Object.freeze([
+  'hoof',
+  'takeoff',
+  'landing',
+  'railDown',
+  'startSignal',
+  'finishSignal',
+  'chew',
+  'brush',
+  'dirtFall',
+  'water',
+  'snort',
+  'whinny',
+  'straw',
+]);
+export const WATER_REPEAT_S = sfxVoices.WATER_REPEAT_S;
 
 const noop = () => {};
-
-function holdParam(param, now) {
-  if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now);
-  else param.cancelScheduledValues(now);
-}
 
 /**
  * @param {{
@@ -375,6 +385,13 @@ export function createAudio(settings = {}, deps = {}) {
       railDown: () => playSfx('railDown', sfxVoices.railDown),
       startSignal: () => playSfx('startSignal', sfxVoices.startSignal),
       finishSignal: () => playSfx('finishSignal', sfxVoices.finishSignal),
+      chew: () => playSfx('chew', sfxVoices.chew),
+      brush: () => playSfx('brush', sfxVoices.brush),
+      dirtFall: () => playSfx('dirtFall', sfxVoices.dirtFall),
+      water: () => playSfx('water', sfxVoices.water),
+      snort: () => playSfx('snort', sfxVoices.snort),
+      whinny: () => playSfx('whinny', sfxVoices.whinny),
+      straw: () => playSfx('straw', sfxVoices.straw),
     },
   };
 }

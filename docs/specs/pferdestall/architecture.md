@@ -760,6 +760,27 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   Einzelklänge auf dem Effekte-Bus (folgt Regler, Stummschaltung, Pause, Hintergrund);
   `getState().ambience`. `music-gate.js` setzt sie aus dem Bildschirm-Deskriptor (`ambience`) (R35).
 
+Festlegungen zum Klang (STA-006):
+
+- `adapters/audio/index.js` exportiert zusätzlich `SFX_NAMES` (eingefroren; die sechs bisherigen
+  Namen, dann `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw`) und
+  `WATER_REPEAT_S = 0.4` (definiert in `sfx.js` neben `water`). `care-runner.js` (STA-016) nimmt
+  den Abstand von dort; `reactions.js` kann seine Klang-Namen gegen `SFX_NAMES` prüfen.
+- `audio.sfx.<name>()` der sieben neuen Klänge hat keine Parameter. `water` dauert 0,6 s (0,2 s
+  einblenden, 0,2 s halten, 0,2 s ausblenden). Alle `WATER_REPEAT_S` wiederholt, bleibt der Pegel
+  gleich; kommt ein Aufruf bis zu 0,05 s zu früh oder zu spät, bleibt Wasser ohne Lücke zu hören
+  (Pegel mindestens 75 %). Nach dem letzten Aufruf ist nach 0,6 s Stille.
+- `audio.setAmbience(kind)`: `'stable'` oder `null`; jeder andere Wert zählt als `null`; derselbe
+  Wert noch einmal startet nichts neu. `getState()` liefert zusätzlich `ambience` (verlangte
+  Atmosphäre, `'stable' | null`) und `ambiencePlaying` (läuft gerade, wie `musicPlaying`). Die
+  Atmosphäre läuft, solange sie verlangt ist, die App im Vordergrund ist, keine Pause gilt und die
+  Effekte nicht stumm sind; bei Effekte-Regler 0 läuft sie unhörbar weiter. Ihre Klänge zählen
+  nicht in `sfxCounts`.
+- Bildschirm-Deskriptor: `ambience?: 'stable'`. Das Ereignis `screen` (`app.js`) trägt zusätzlich
+  `ambience` (`'stable' | null`). Verlangt ein Bildschirm eine Atmosphäre, spielt er keine
+  Menü-Melodie, auch wenn er `music: true` angibt. `createMusicGate(setWanted, setAmbience)`; der
+  zweite Parameter ist optional.
+
 ## i18n
 
 Neuer Bereich `i18n/stable.js` (DE + EN, in `STRING_AREAS`): `menu.stable`, `menu.stableNew`,

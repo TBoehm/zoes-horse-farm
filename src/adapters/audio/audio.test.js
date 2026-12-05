@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAudio } from './index.js';
+import { SFX_NAMES, WATER_REPEAT_S, createAudio } from './index.js';
+
+const STABLE_SFX = ['chew', 'brush', 'dirtFall', 'water', 'snort', 'whinny', 'straw'];
 
 // Small fake: every create* method returns a node, unknown properties are AudioParams.
 function makeParam(initial = 0) {
@@ -19,6 +21,9 @@ function makeParam(initial = 0) {
     },
     linearRampToValueAtTime(v, t) {
       this.calls.push(['lin', v, t]);
+    },
+    setValueCurveAtTime(values, t, duration) {
+      this.calls.push(['curve', values, t, duration]);
     },
     cancelScheduledValues() {},
   };
@@ -142,6 +147,7 @@ describe('before unlock', () => {
     audio.sfx.railDown();
     audio.sfx.startSignal();
     audio.sfx.finishSignal();
+    for (const name of STABLE_SFX) audio.sfx[name]();
     audio.setMusicWanted(true);
     audio.setVolumes({ musicVolume: 0.2 });
     audio.setHidden(true);
@@ -226,6 +232,7 @@ describe('effects', () => {
       railDown: () => audio.sfx.railDown(),
       startSignal: () => audio.sfx.startSignal(),
       finishSignal: () => audio.sfx.finishSignal(),
+      ...Object.fromEntries(STABLE_SFX.map((name) => [name, () => audio.sfx[name]()])),
     };
     for (const [name, call] of Object.entries(calls)) {
       const before = ctxOf().nodes.length;
@@ -273,6 +280,13 @@ describe('effects', () => {
       railDown: 0,
       startSignal: 0,
       finishSignal: 0,
+      chew: 0,
+      brush: 0,
+      dirtFall: 0,
+      water: 0,
+      snort: 0,
+      whinny: 0,
+      straw: 0,
     });
     audio.unlock();
     audio.sfx.startSignal();
@@ -314,6 +328,116 @@ describe('effects', () => {
     audio.sfx.hoof('walk');
     expect(ctxOf().nodes.length).toBe(nodes);
   });
+});
+
+describe('stable sounds', () => {
+  it('SFX_NAMES lists the six old names, then the seven stable ones, and is frozen', () => {
+    expect([...SFX_NAMES]).toEqual([
+      'hoof',
+      'takeoff',
+      'landing',
+      'railDown',
+      'startSignal',
+      'finishSignal',
+      ...STABLE_SFX,
+    ]);
+    expect(Object.isFrozen(SFX_NAMES)).toBe(true);
+  });
+
+  it('exports the water repeat interval', () => {
+    expect(WATER_REPEAT_S).toBe(0.4);
+  });
+
+  it('water uses noise beds and rising bubbles', () => {
+    const audio = make();
+    audio.unlock();
+    const sources = ctxOf().count('BufferSource');
+    const oscillators = ctxOf().count('Oscillator');
+    audio.sfx.water();
+    expect(ctxOf().count('BufferSource') - sources).toBeGreaterThanOrEqual(2);
+    expect(ctxOf().count('Oscillator') - oscillators).toBeGreaterThanOrEqual(3);
+  });
+
+  for (const name of STABLE_SFX) {
+    describe(name, () => {
+      const nodesAfter = (audio) => {
+        const before = ctxOf().nodes.length;
+        audio.sfx[name]();
+        return ctxOf().nodes.length - before;
+      };
+
+      it('counts after unlock, only for itself', () => {
+        const audio = make();
+        audio.unlock();
+        audio.sfx[name]();
+        const counts = audio.getState().sfxCounts;
+        expect(counts[name]).toBe(1);
+        for (const other of SFX_NAMES) if (other !== name) expect(counts[other]).toBe(0);
+      });
+
+      it('is dropped without nodes or count when muted, at volume 0, paused, hidden or stopped', () => {
+        const audio = make();
+        audio.unlock();
+        const drop = (prepare, restore) => {
+          prepare();
+          expect(nodesAfter(audio)).toBe(0);
+          restore();
+        };
+        drop(
+          () => audio.setVolumes({ sfxMuted: true }),
+          () => audio.setVolumes({ sfxMuted: false }),
+        );
+        drop(
+          () => audio.setVolumes({ sfxVolume: 0 }),
+          () => audio.setVolumes({ sfxVolume: 1 }),
+        );
+        drop(
+          () => audio.setPaused(true),
+          () => audio.setPaused(false),
+        );
+        drop(
+          () => audio.setHidden(true),
+          () => audio.setHidden(false),
+        );
+        drop(
+          () => {
+            ctxOf().state = 'suspended';
+          },
+          () => {
+            ctxOf().state = 'running';
+          },
+        );
+        expect(audio.getState().sfxCounts[name]).toBe(0);
+        expect(nodesAfter(audio)).toBeGreaterThan(0);
+      });
+
+      it('ends at the effects channel, which the effects volume changes at once', () => {
+        const audio = make({ sfxVolume: 1 });
+        audio.unlock();
+        const gains = ctxOf().nodes.filter((n) => n.kind === 'Gain');
+        const sfxChannel = gains[2];
+        audio.sfx[name]();
+        const session = ctxOf().nodes.filter(
+          (n) => n.kind === 'Gain' && n.connected.includes(sfxChannel),
+        );
+        expect(session).toHaveLength(1);
+        audio.setVolumes({ sfxVolume: 0.4 });
+        expect(sfxChannel.gain.value).toBeCloseTo(0.16);
+      });
+
+      it('is not changed by the music volume or the music mute', () => {
+        const audio = make({ sfxVolume: 0.5 });
+        audio.unlock();
+        const sfxChannel = ctxOf().nodes.filter((n) => n.kind === 'Gain')[2];
+        const channelValue = sfxChannel.gain.value;
+        audio.setVolumes({ musicVolume: 0.1 });
+        audio.setVolumes({ musicMuted: true });
+        expect(sfxChannel.gain.value).toBe(channelValue);
+        expect(nodesAfter(audio)).toBeGreaterThan(0);
+        expect(audio.getState().sfxCounts[name]).toBe(1);
+      });
+    });
+  }
 });
 
 describe('volume and mute', () => {
