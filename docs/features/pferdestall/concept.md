@@ -55,20 +55,21 @@ Abzeichen).
 2. Der Stall MUSS 8 Boxen haben. Beim ersten Start ist nur die Box des Startpferds belegt.
 3. Ein bestehender Spielstand MUSS beim ersten Öffnen dieser Version sein bisheriges Pferd (Name,
    Fellfarbe, Abzeichen) unverändert als Startpferd übernehmen; es ist das gewählte Pferd. Kein
-   Fortschritt geht verloren (Regel 47 des Springreiten-Trainers).
+   Fortschritt geht verloren (Regel 47 des Springreiten-Trainers). Das Startpferd (übernommen oder
+   neu) beginnt mit Größe Pferd, ohne offene Bedürfnisse, mit sauberer Box und ohne Decke.
 4. Der Stall MUSS als 3D-Szene erscheinen: eine Stallgasse mit Boxen, in jeder belegten Box steht das
    Pferd sichtbar. [KLÄRUNG NÖTIG: Wie bewegt sich das Kind durch den Stall – (A) die Kamera gleitet
    beim Antippen einer Box oder mit Pfeilen von Box zu Box, oder (B) das Kind geht mit der
    Reit-Steuerung (W/S, A/D bzw. Joystick) selbst die Stallgasse entlang?]
 5. Freie Boxen MÜSSEN ohne Pferd erscheinen und mit einem Symbol zeigen, wodurch das nächste Pferd
-   dort einzieht (Regel 20). Sie zeigen keinen Fortschrittsbalken und keine Mahnung.
+   dort einzieht (Regel 22). Sie zeigen keinen Fortschrittsbalken und keine Mahnung.
 6. WENN das Kind eine belegte Box antippt bzw. auswählt, MUSS die Nahansicht dieses Pferdes
    erscheinen: das Pferd groß in seiner Box, sein Name, seine offenen Bedürfnisse als Symbole und eine
    Leiste mit großen Symbol-Buttons: Füttern, Putzen, Streicheln, Box, Nach dem Ritt (nur wenn
    verschwitzt), Aussehen/Name, Reiten.
 7. Leistung: Auf der Grafikstufe „Hoch" MÜSSEN sich alle Pferde im Stall bewegen (stehen, Kopf
    drehen, Ohren spielen, grasen am Heu). Auf niedrigeren Stufen DÜRFEN die nicht ausgewählten Pferde
-   ruhig und einfacher dargestellt werden; das ausgewählte Pferd ist immer voll animiert. Bildrate
+   ruhig und einfacher dargestellt werden; das Pferd in der Nahansicht ist immer voll animiert. Bildrate
    und Absturzschutz gelten wie beim Reiten (Regeln 3, 4 des Springreiten-Trainers).
 
 ### Aussehen und Ponys
@@ -162,8 +163,9 @@ Abzeichen).
 
 ### Speicherung und Löschen
 
-27. Gespeichert werden MÜSSEN je Pferd: Box, Name, Größe, Fellfarbe, Abzeichen, offene Bedürfnisse,
-    Box sauber, Decke; dazu das gewählte Pferd, der Versorgt-Zähler und welche Einzugs-Bedingungen
+27. Gespeichert werden MÜSSEN je Pferd: Box, Name, Größe, Fellfarbe, Abzeichen, Stand je Bedürfnis
+    einschließlich Teilfortschritt (z. B. schon geputzte Stellen, gegebene Leckerlis), Box sauber,
+    Decke; dazu das gewählte Pferd, der Versorgt-Zähler und welche Einzugs-Bedingungen
     schon erfüllt sind. Gespeichert wird sofort bei jeder Änderung.
 28. „Fortschritt löschen" MUSS zusätzlich alle Pferde außer dem Startpferd entfernen; das Startpferd
     behält Name und Aussehen und wird das gewählte Pferd. [KLÄRUNG NÖTIG: Werden dabei auch der
@@ -203,4 +205,6 @@ Folgende Stellen im [Springreiten-Trainer-Konzept](../springreiten-trainer/conce
 der Freigabe dieses Konzepts angepasst: Nicht-Ziel „weitere Spielbereiche … mehrere eigene Pferde"
 (verweist auf dieses Konzept), Regel 43 (Aussehen je Pferd, neue Fellfarben, Größe), Regel 44
 (Speicherung mehrerer Pferde), Regel 48 (Fortschritt löschen), Regel 53 (Menüeintrag „Stall" statt
-„Mein Pferd").
+„Mein Pferd"), Regel 54 (Ausnahme: „Stall" ersetzt den bestehenden Eintrag „Mein Pferd", und
+„Parcours" sowie „Freier Modus" reiten mit dem gewählten Pferd), Regel 55 (Parcours-Auswahl zeigt
+zur Bestleistung den Pferdenamen).
