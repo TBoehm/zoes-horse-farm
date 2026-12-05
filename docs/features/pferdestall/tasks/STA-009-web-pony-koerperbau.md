@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-005, SRT-017]
+depends_on: [STA-001, STA-005, SRT-017]
 effort: L
 ---
 ## Kontext
@@ -14,19 +14,28 @@ Regeln später.
 
 Auslöser: Konzept „Pferdestall" (freigegeben 2026-12-05). Jedes Pferd hat die Größe Pferd oder Pony
 (Regel 11), und drei der sieben neuen Pferde ziehen als Pony ein (Regel 27). Ein Pony ist kein
-verkleinertes Pferd, es hat einen eigenen Körperbau (Regel 12).
+verkleinertes Pferd, es hat einen eigenen Körperbau (Regel 12). Es reitet und springt wie ein Pferd
+(Regel 13).
 
-Welle 2 laut Architektur (PR „Grundlagen"). Für das Kind unsichtbar: Ein Pony ist erst im Stall zu
-sehen (STA-016 und folgende; Größe wählen mit STA-017) und mit STA-015 und STA-021 auf dem
-Reitplatz. Bis dahin zeigen Reitplatz, Koppel und „Mein Pferd" weiter nur die Größe Pferd.
+Welle 2 laut Architektur (PR „Grundlagen"), erstes Glied der Kette STA-009 → STA-010 → STA-011 an
+der Pferde-Darstellung. Für das Kind unsichtbar: Ein Pony ist erst im Stall zu sehen (STA-016 und
+folgende; Größe wählen mit STA-017) und mit STA-015 und STA-021 auf dem Reitplatz. Bis dahin zeigen
+Reitplatz, Koppel und „Mein Pferd" weiter nur die Größe Pferd.
 
-Ist (nach SRT-017 und STA-005):
+Vergleichsbasis: „Vor diesem Ticket" meint den Stand zu Beginn dieses Tickets, mit SRT-016 (Abwurf
+sichtbar), SRT-017 (Pferde-Anatomie) und STA-005.
+
+Ist:
 - Es gibt genau einen Körperbau: das Reitpferd mit etwa 1,65 m Widerristhöhe. Ruhepose, Form,
   Reichweite der Beine, Schrittmaß, Sattellage und Sitz des Reiters sind feste Werte für diese eine
   Größe (`src/adapters/view3d/horse/anatomy.js` und die Module, die daraus lesen).
+- Auch der Sprung ist für diese eine Größe gebaut: Die Beinhaltung über dem Hindernis und die
+  Haltung, mit der das Pferd bei einem Abwurf die Stange streift (SRT-016), sind feste Werte für
+  das Pferd.
 - STA-005 kennt die Angabe der Größe an der Pferde-Darstellung, lässt aber nur die Größe Pferd zu.
   Die geteilte Geometrie hat die Größe schon im Schlüssel.
-- STA-001 hat die Werte Pferd und Pony festgelegt und für das Pony vorläufige Abstände hinterlegt.
+- STA-001 hat die Werte Pferd und Pony festgelegt und für das Pony vorläufige Abstände hinterlegt
+  (Werte des Pferdes mal 1,40 : 1,65, dem Verhältnis der Widerristhöhen).
 
 Soll:
 
@@ -36,10 +45,16 @@ Soll:
 | Brusttiefe am Widerrist / Widerristhöhe | etwa 0,45 | 0,50 bis 0,55 (im Verhältnis kürzere Beine) |
 | Körperlänge / Widerristhöhe | 1,0 bis 1,05 (SRT-Regel 24) | 1,0 bis 1,1 |
 | Rumpf | wie bisher | kräftiger |
-| Mähne und Schweif | wie bisher | Mähne dichter und länger, Schweif länger |
+| Mähne und Schweif | wie bisher | Mähne dichter und länger, Schweif länger (im Verhältnis zur Widerristhöhe) |
 | Kruppenhöhe, Hinterhand, Sitzbeinhöcker, Lot, Beckenbewegung | SRT-Regel 24 | SRT-Regel 24, unverändert |
 | Sattel | wie bisher | passt zur Größe |
 | Reiter | wie bisher | gleich groß, sitzt tiefer |
+| Sprung | sauber über die Stange; beim Abwurf sichtbare Berührung (SRT-Regel 23) | genauso, mit der Beinhaltung des Ponys |
+
+Sprung: Flughöhen und Abwurf-Risiko kommen aus der Reit-Simulation und sind für beide Größen gleich
+(Regel 13). Dieses Ticket passt nur die Haltung des Ponys an, damit sein Sprung zu diesen Flughöhen
+passt. Geprüft wird hier an der Pferde-Darstellung mit denselben Sprung-Vorgaben wie beim Pferd.
+Auf dem Reitplatz ist das Pony erst mit STA-015 zu sehen; STA-015 prüft den Sprung dort im Ritt.
 
 ## Ziel
 Ein Pony sieht aus wie ein echtes Pony und nicht wie ein verkleinertes Pferd. Es bewegt sich in
@@ -52,25 +67,37 @@ allen Gangarten und im Sprung so geschmeidig wie das Pferd, und der Reiter sitzt
     Der Sattel passt zur Größe. Der Reiter bleibt gleich groß und sitzt tiefer.
   - Regel 11 (Teil): Die Größe eines Pferdes lässt sich an seiner Darstellung umstellen. Das ist
     die Grundlage für die Wahl der Größe in STA-017.
+  - Regel 13 (Teil) und SRT-Regel 23: Das Pony springt wie das Pferd. Bei einem sauberen Sprung
+    geht es sichtbar über die Stange, bei einem Abwurf berührt es die Stange sichtbar. Die
+    Sprung-Bewegung liest ihre Maße dafür aus dem Größenprofil (Grundlage: SRT-016).
   - Module laut Architektur (Abschnitt „Pferd (`view3d/horse/`)"):
     - `src/adapters/view3d/horse/profile.js`: Größenprofil mit Ruhepose und Geometrie-Tabellen je
       Größe. Die Größe ist ein Profil an der Quelle und keine Skalierung des fertigen Pferdes
       (Abschnitt „Entscheidungen").
     - Ruhepose, Form, Bein-IK und Schrittmaß lesen ihre Maße aus dem Profil statt aus festen
       Werten.
+    - Sprung-Posen (`src/adapters/view3d/horse/poses.js`, `motion.js`): Beinhaltung über dem
+      Hindernis und Streif-Haltung beim Abwurf je Profil.
     - `createHorse({ size })` und `setAppearance({ size })` mit den Größen `horse` und `pony`; ein
       Wechsel der Größe tauscht die Geometrie zwischen zwei Bildern.
     - Mähne und Schweif des Ponys; Sattel, Zaum, Zügel, Bandagen und Sitz des Reiters je Profil.
     - Maße beider Profile über `anatomy-metrics.js` aus SRT-017.
     - Durchgängigkeits-Prüfungen der Bewegung (`continuity.test.js`) für beide Profile.
-  - Render-Vergleich Pferd neben Pony für die Sicht-Prüfung.
-  - Das Maß der sichtbaren Länge des Ponys (vorderster bis hinterster Punkt), an dem STA-015 die
-    vorläufigen Abstände aus STA-001 prüft.
+  - Render-Vergleich Pferd neben Pony für die Sicht-Prüfung, dazu Bildfolgen des Sprungs (sauber
+    und mit Abwurf) für beide Größen.
+  - Das Maß der sichtbaren Länge im Stand (vorderster bis hinterster Punkt des Körpers) für beide
+    Profile, abrufbar über `anatomy-metrics.js`, auch getrennt nach vorn und nach hinten vom
+    Bezugspunkt der Reit-Simulation aus. An diesem Maß prüft STA-015 die vorläufigen Abstände aus
+    STA-001.
   - SRT-Konzept anpassen: Regel 24 (Körperbau des Ponys).
 - Out:
   - Abstände am Zaun und beim Rückwärtsrichten, Kamera und Reiter-Sicht beim Reiten, Pony auf dem
-    Reitplatz, Sprung des Ponys über die Stange ohne Durchdringen und sichtbare Berührung beim
-    Abwurf (Regeln 12, 13, 30, SRT-Regel 23): STA-015.
+    Reitplatz (Regeln 12, 13, 30): STA-015. STA-015 prüft dort auch den Sprung des Ponys im Ritt
+    (sauber und mit Abwurf); die Sprung-Bewegung selbst entsteht hier.
+  - Vorläufige Pony-Abstände als Werte (Regel 12): STA-001. Endgültig festlegen: STA-015.
+  - Flughöhen und Abwurf-Risiko (Regel 13, SRT-Regel 18): Reit-Simulation, für beide Größen gleich
+    und hier unverändert. Wann die Stange fällt, bestimmt weiter die Simulation; mit den
+    längenabhängigen Werten des Ponys prüft das STA-015 im Ritt.
   - Größe wählen in „Aussehen/Name" (Regel 11): STA-017.
   - Größe im Spielstand (Regel 32): STA-007. Vorgaben neuer Pferde (Regel 27): STA-001.
   - Schmutz, Decke, Sattel-Animation, Aalstrich des Falben am Pony: STA-010.
@@ -80,7 +107,8 @@ allen Gangarten und im Sprung so geschmeidig wie das Pferd, und der Reiter sitzt
 
 ## Design (SSoT)
 Kein UI. Referenz für den Körperbau sind die Tabelle im Kontext und der Render-Vergleich von Pferd
-und Pony (Seite, hinten, schräg hinten, Draufsicht, mit 10-cm-Raster), der dem PR beiliegt.
+und Pony (Seite, hinten, schräg hinten, Draufsicht, mit 10-cm-Raster), der dem PR beiliegt, dazu je
+eine Bildfolge des Sprungs (sauber und mit Abwurf) für beide Größen.
 
 ## Akzeptanzkriterien
 ### Maße des Ponys
@@ -96,6 +124,9 @@ und Pony (Seite, hinten, schräg hinten, Draufsicht, mit 10-cm-Raster), der dem 
   Verhältnis zur Widerristhöhe länger als beim Pferd (Regel 12).
 - [ ] Im Stand ist das Pony vom vordersten bis zum hintersten Punkt des Körpers kürzer als das
   Pferd (Regel 12).
+- [ ] Die sichtbare Länge im Stand (vorderster bis hinterster Punkt des Körpers) lässt sich für
+  Pferd und Pony als Maß abrufen, so wie die übrigen Körpermaße. Beide Werte sind im PR genannt
+  (Regel 12).
 
 ### Körperbau-Regeln des Pferdes gelten weiter
 - [ ] Die Kruppe des Ponys ist etwa so hoch wie sein Widerrist (Abweichung höchstens 2 cm, wie beim
@@ -124,6 +155,14 @@ und Pony (Seite, hinten, schräg hinten, Draufsicht, mit 10-cm-Raster), der dem 
 - [ ] Mähne und Schweif des Ponys schwingen der Bewegung nach wie beim Pferd. Im Stand und im
   Schritt ragen sie nicht sichtbar in Hals, Rumpf, Sattel oder Reiter hinein (Regel 12,
   SRT-Regel 3).
+
+### Sprung
+- [ ] Bei einem sauberen Sprung geht das Pony sichtbar über die Stange: Über der Stange liegen
+  Bauch, Vorderbeine und Hinterbeine höher als die Stange und durchdringen sie nicht. Das gilt für
+  Kreuz, Steilsprung und Oxer in jeder Höhe, die im Spiel vorkommt (Regel 13, SRT-Regel 23).
+- [ ] Bei einem Abwurf streift das Pony die Stange sichtbar mit den Vorderbeinen oder mit den
+  Hinterbeinen: Das berührende Beinpaar hängt tiefer als bei einem sauberen Sprung und erreicht die
+  Stange. Bauch und Rumpf durchdringen die Stange nicht (Regel 13, SRT-Regel 23).
 
 ### Sattel und Reiter
 - [ ] Der Sattel passt zum Pony: Er liegt in der Sattellage hinter dem Widerrist auf, schwebt nicht
@@ -160,8 +199,8 @@ und Pony (Seite, hinten, schräg hinten, Draufsicht, mit 10-cm-Raster), der dem 
 
 ### Pferd bleibt
 - [ ] Ein Pferd der Größe Pferd sieht auf allen Grafikstufen aus wie vor diesem Ticket und bewegt
-  sich wie vorher. Maße, Sattel, Sitz des Reiters, Dreiecke und Draw Calls sind unverändert
-  (SRT-Regeln 3, 4, 24).
+  sich wie vorher, auch im sauberen Sprung und beim Abwurf. Maße, Sattel, Sitz des Reiters,
+  Dreiecke und Draw Calls sind unverändert (SRT-Regeln 3, 4, 23, 24).
 - [ ] Für das Kind ändert sich nichts Sichtbares: Reitpferd, grasende Pferde der Koppel und die
   Vorschau in „Mein Pferd" zeigen weiter die Größe Pferd (SRT-Regeln 3, 43).
 
@@ -172,20 +211,23 @@ und Pony (Seite, hinten, schräg hinten, Draufsicht, mit 10-cm-Raster), der dem 
   (Regel 12).
 
 ## Links
-- Konzept: [../concept.md](../concept.md) Regeln 11, 12 (dazu 9, 13, 27), Begriff „Pony", Abschnitt
+- Konzept: [../concept.md](../concept.md) Regeln 11, 12, 13 (dazu 9, 27), Begriff „Pony", Abschnitt
   „Auswirkungen auf den Springreiten-Trainer" (Regel 24)
 - Springreiten-Trainer-Konzept:
   [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md) Regel 24 (wird
-  angepasst: Körperbau des Ponys); Regeln 3, 4, 43 (bleiben unverändert; Bezug der
-  Akzeptanzkriterien)
+  angepasst: Körperbau des Ponys); Regeln 3, 4, 23, 43 (dieses Ticket ändert sie nicht; Bezug der
+  Akzeptanzkriterien); Regel 18 (Abwurf-Risiko; unverändert, nur zur Abgrenzung im Scope)
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Begriffe im Code", „Pferd (`view3d/horse/`)", „Tests" (Pony-Maße, Sicht-QA),
   „Entscheidungen" (Pony als Profil an der Quelle), „Umsetzungswellen und Datei-Ownership"
-- Vorgänger: STA-005 (Pferde-Darstellung),
-  [SRT-017](../../springreiten-trainer/tasks/SRT-017-web-pferde-anatomie.md)
-- Gleiche Welle, parallel: STA-010, STA-011, STA-013, STA-014
-- Nachfolger: STA-015, STA-017
+- Vorgänger: STA-001 (Werte der Größen, vorläufige Pony-Abstände), STA-005 (Pferde-Darstellung),
+  [SRT-017](../../springreiten-trainer/tasks/SRT-017-web-pferde-anatomie.md) (Körperbau des Pferdes,
+  Körpermaße)
+- Verwandt: [SRT-016](../../springreiten-trainer/tasks/SRT-016-web-abwurf-sichtbar.md) (sichtbare
+  Berührung beim Abwurf; zu Beginn dieses Tickets schon auf `main`)
+- Gleiche Welle, parallel: STA-007, STA-008, STA-012
+- Nachfolger: STA-010, STA-011, STA-013, STA-014, STA-015, STA-017
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

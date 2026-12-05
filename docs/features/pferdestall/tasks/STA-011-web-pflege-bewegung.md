@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-005]
+depends_on: [STA-005, STA-009, STA-010, STA-012]
 effort: L
 ---
 ## Kontext
@@ -17,36 +17,50 @@ drehen den Kopf, spielen mit den Ohren und fressen am Heu (Regel 9). Sie zeigen 
 dem Kopf (Regel 15), kauen sichtbar (Regel 18), reagieren auf Streicheln (Regel 20) und zeigen, dass
 sie zufrieden oder satt sind (Regeln 16, 17).
 
-Welle 2 laut Architektur (PR „Grundlagen"). Für das Kind unsichtbar: Die Bewegungen sind erst im
-Stall zu sehen (STA-016) und werden erst mit STA-018 bis STA-020 durch Pflege ausgelöst.
+Welle 2 laut Architektur (PR „Grundlagen"), letztes Glied der Kette STA-009 → STA-010 → STA-011 an
+der Pferde-Darstellung. Für das Kind unsichtbar: Die Bewegungen sind erst im Stall zu sehen (ab
+STA-016). Ausgelöst werden sie durch Streicheln (STA-016), Pflege (STA-018 bis STA-020) und Einzug
+(STA-022).
 
-Gleiche Welle, parallel: STA-009 (Pony-Körperbau) und STA-012 (Stall-Szene mit Krippe und Tränke).
-Krippe und Tränke stehen laut Architektur an den beiden Seitenwänden der Box, das Pferd steht mit
-dem Kopf zur Krippe. Die Akzeptanzkriterien zum Pony und zum Erreichen von Krippe und Tränke werden
-mit STA-009 und STA-012 nachgewiesen (gemeinsamer PR).
+Vorgänger: STA-005 (Haken für Pflege-Haltung und Reaktionen), STA-009 (Pony-Körperbau), STA-010
+(Darstellung des Glanzes), STA-012 (Lage von Krippe und Tränke). Die Akzeptanzkriterien zum Pony,
+zum Glanz und zum Erreichen von Krippe und Tränke werden damit nachgewiesen.
+
+Stellung in der Box laut Architektur, in allen Boxen gleich:
+- Das Pferd steht parallel zur Front der Box, mit einer Körperseite zur Stallgasse und dem Kopf in
+  Richtung Eingang. Die Seitenwand vor dem Kopf heißt Kopfwand.
+- Die Krippe hängt an der Kopfwand mittig vor dem Pferd. Die Tränke hängt in der hinteren Ecke der
+  Kopfwand, getrennt von der Krippe.
+- Das Maul erreicht beide, ohne dass ein Huf den Boden verlässt und ohne dass sich das Pferd dreht.
+  Krippe und Tränke sind zwei unterscheidbare Kopf-Ziele.
 
 Ist:
-- Das Pferd kennt die Bewegungen des Reitens und kleine Lebenszeichen: Blinzeln, Atmen, Nachschwingen
-  von Mähne und Schweif, im Stand gelegentlich Kopfschütteln oder Hufscharren
+- Das Pferd kennt die Bewegungen des Reitens und kleine Lebenszeichen: Blinzeln, Atmen,
+  Nachschwingen von Mähne und Schweif, im Stand gelegentlich Kopfschütteln oder Hufscharren
   (`src/adapters/view3d/horse/life.js`).
 - Nur die grasenden Pferde der Koppel senken den Kopf zum Fressen
   (`src/adapters/view3d/horse/grazing.js`); diese Bewegung ist fest an die Koppel gebunden.
 - STA-005 hat am Pferd die Haken für Pflege-Haltung und Reaktionen angelegt. Sie sind noch leer.
+- STA-010 liefert den Glanz des Fells als Darstellung. Noch löst ihn nichts aus.
+- STA-012 legt fest, wo Krippe und Tränke in der Box hängen.
 
 Soll:
 
-| Bewegung | Anlass (Auslöser kommt mit späteren Tickets) | Zu sehen |
+| Bewegung | Anlass (Auslöser kommt mit anderen Tickets) | Zu sehen |
 | --- | --- | --- |
 | Stehen im Stall | Pferd ist voll dargestellt | dreht ab und zu den Kopf, spielt mit den Ohren |
 | Heu fressen | kein Hunger offen | Maul am Heu in der Krippe, kaut |
-| Kopf zur Krippe | Hunger offen | Kopf zur Krippe gedreht, frisst nicht |
-| Kopf zur Tränke | Durst offen | Kopf zur Tränke gedreht |
+| Kopf zum Futter | Hunger offen, auch wenn zugleich Durst offen ist | Kopf zur Krippe gewandt, frisst nicht |
+| Kopf zur Tränke | nur Durst offen | Kopf zur Tränke in der hinteren Ecke gewandt |
 | Kauen | Pferd bekommt Futter | Unterkiefer kaut |
 | Trinken | Tränke wird aufgefüllt | Maul an der Tränke, trinkt |
 | Huf geben | Hufkratzer an einem Huf | hebt diesen Huf und hält ihn |
 | Reaktion auf Streicheln | Streicheln | Ohren entspannt, Schnauben, stupst mit der Nase |
-| zufrieden | letztes offenes Bedürfnis erfüllt | Ohren entspannt, Schnauben, Wiehern |
+| zufrieden | letztes offenes Bedürfnis erfüllt; Freude beim Einzug | Ohren entspannt, Schnauben, Wiehern; dazu glänzt das Fell für einige Sekunden |
 | satt | Futter ohne Hunger oder Extras-Grenze erreicht | freundliche Bewegung, frisst nicht |
+
+Welches Kopf-Ziel für ein Pferd gilt, gibt STA-013 aus dem Bestand vor (bei Hunger und Durst
+zugleich das Futter, Regel 15). Dieses Ticket liefert die Bewegung zu jedem Ziel.
 
 ## Ziel
 Ein Pferd im Stall wirkt lebendig und antwortet erkennbar auf jede Pflege: Es frisst, trinkt, gibt
@@ -56,39 +70,57 @@ den Huf und zeigt mit Kopf und Ohren, was es möchte und dass es sich wohlfühlt
 - In:
   - Regel 9 (Teil): stehen, Kopf drehen, Ohren spielen, am Heu fressen (Fressen nur ohne offenen
     Hunger).
-  - Regel 15 (Teil): Das Pferd dreht den Kopf zum Futter bzw. zur Tränke; die Darstellung ist
+  - Regel 15 (Teil): Das Pferd wendet den Kopf zum Futter bzw. zur Tränke; die Darstellung ist
     neutral-freundlich.
   - Regel 16 (Teil): freundliche Reaktion ohne offenes Bedürfnis (zeigt, dass es satt ist).
-  - Regel 17 (Teil): Ohren entspannt, Schnauben und Wiehern als Bewegung.
-  - Regel 18 (Teil): Das Pferd kaut sichtbar; Trinken an der Tränke.
-  - Regel 19 (Teil): Das Pferd hebt den Huf, der ausgekratzt wird.
+  - Regel 17 (Teil): zufriedene Reaktion als Bewegung (Ohren entspannt, Schnauben, Wiehern). Sie
+    löst den Glanz des Fells aus STA-010 mit aus.
+  - Regel 18 (Teil): Das Pferd kaut sichtbar; Trinken an der Tränke. Das Maul erreicht Krippe und
+    Tränke ohne Schritt und ohne Drehen.
+  - Regel 19 (Teil): Das Pferd hebt den Huf, der ausgekratzt wird. Es dreht sich bei keiner
+    Pflege-Bewegung.
   - Regel 20 (Teil): Reaktion auf Streicheln (Schnauben, Ohren entspannt, stupst mit der Nase).
-  - Regel 26 (Teil): Für die Freude beim Einzug stehen die Reaktions-Bewegungen bereit; es entsteht
-    dafür keine eigene Bewegung.
-  - Module laut Architektur (Abschnitt „Pferd (`view3d/horse/`)"):
+  - Regel 26 (Teil): Die Freude beim Einzug ist die zufriedene Reaktion; es entsteht dafür keine
+    eigene Bewegung.
+  - Regel 12 (Teil): Alle Pflege-Bewegungen passen zu Pferd und Pony.
+  - Module laut Architektur (Abschnitte „Pferd (`view3d/horse/`)" und „Stall-Szene
+    (`view3d/stable/`)", Schnittstelle des Stall-Pferds):
     - `src/adapters/view3d/horse/care-motion.js` (rein): Haltung von Kopf, Hals, Ohren, Kiefer und
       Bein als Funktion der Zeit; Zeit und Zufall werden hereingereicht.
     - Füllt die Haken `setCare({ head, eating, hoof })` und `emote(kind)` aus STA-005. Kopf-Ziele:
       Krippe, Tränke, Kamera, keins. Reaktionen: `content`, `snort`, `nudge`, `whinny`, `full`,
       `chew`, `drink`.
+    - `emote('content')` ruft zusätzlich die Glanz-Funktion aus STA-010 auf. Es gibt keinen zweiten
+      Weg, den Glanz auszulösen.
+    - Die Lage von Krippe und Tränke relativ zum Pferd kommt aus dem Layout
+      (`src/adapters/view3d/stable/layout.js`, STA-012), je Größe. Es entsteht keine zweite Quelle
+      für diese Lage.
   - Alle Bewegungen sind geschmeidig nach SRT-Regel 24.
+  - Kurze Bildfolgen je Bewegung für die Sicht-Prüfung, für Pferd und Pony.
 - Out:
-  - Welche Pflege-Aktion welche Bewegung auslöst: Zuordnung Reaktion zu Bewegung in STA-016,
-    Füttern und Tränken in STA-018, Putzen in STA-019, Box und Nach dem Ritt in STA-020, Einzug in
-    STA-022.
+  - Welche Pflege-Aktion welche Bewegung auslöst: Zuordnung Reaktion zu Bewegung und Streicheln in
+    STA-016, Füttern und Tränken in STA-018, Putzen in STA-019, Box und Nach dem Ritt in STA-020,
+    Einzug in STA-022.
+  - Wann die zufriedene Reaktion kommt (letztes offenes Bedürfnis erfüllt; nach Trockenführen oder
+    Abspritzen erst, wenn das Pferd wieder in seiner Box steht; nach dem Einzug; Regeln 17, 26):
+    STA-018 bis STA-020 und STA-022.
   - Welche Pferde sich je Grafikstufe bewegen und welches Kopf-Ziel ein Pferd aus seinen offenen
-    Bedürfnissen bekommt: STA-013.
-  - Klang zu Kauen, Schnauben, Wiehern und Wasser (Regel 34): STA-006; ausgelöst in STA-018 bis
-    STA-020.
-  - Glänzendes Fell, Schmutz, Schweiß, Decke, Sattel (Regeln 15, 17, 22, 28): STA-010.
+    Bedürfnissen bekommt (bei Hunger und Durst zugleich das Futter, Regel 15): STA-013.
+  - Klang zu Kauen, Schnauben, Wiehern und Wasser (Regel 34): STA-006; ausgelöst in STA-016,
+    STA-018 bis STA-020 und STA-022.
+  - Aussehen des Glanzes (Stärke, Dauer, Ausklingen) sowie Schmutz, Schweiß, nasses Fell, Decke und
+    Sattel (Regeln 15, 17, 22, 28): STA-010.
   - Gehen im Schritt bei Trockenführen, Abspritzen und Einzug: STA-013.
-  - Lage von Krippe und Tränke in der Box: STA-012. Heu-Menge und Wasserstand: STA-018.
-  - Pony-Körperbau: STA-009. Treffer an angehobenen Hufen: STA-014.
-  - Texte und Symbole zu den Reaktionen: STA-016, STA-018 bis STA-020.
+  - Lage und Aussehen von Krippe und Tränke, auch leer oder mit Heu und wenig Wasser oder gefüllt
+    (Regel 15): STA-012. Krippe und Tränke aus dem Bestand setzen: STA-013. Füttern und Tränken Ende
+    zu Ende: STA-018.
+  - Pony-Körperbau: STA-009. Treffer an gedrehtem Kopf und angehobenen Hufen: STA-014.
+  - Texte und Symbole zu den Reaktionen: STA-016, STA-018 bis STA-020, STA-022.
 
 ## Design (SSoT)
-Kein UI. Es ändert sich nur die Bewegung des Pferdes im Stall; Referenz sind die Tabelle im Kontext
-und kurze Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
+Kein UI. Es ändert sich nur die Bewegung des Pferdes im Stall; Referenz sind die Tabelle im Kontext,
+die Stellung in der Box laut Architektur (Abschnitt „Stall-Szene (`view3d/stable/`)") und kurze
+Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
 
 ## Akzeptanzkriterien
 ### Stehen im Stall
@@ -102,22 +134,31 @@ und kurze Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
   Reitpferd (SRT-Regel 3).
 
 ### Hunger und Durst zeigen
-- [ ] Zeigt ein Pferd Hunger, dreht es den Kopf zur Krippe. Zeigt es Durst, dreht es den Kopf zur
-  Tränke (Regel 15).
-- [ ] Zeigt ein Pferd weder Hunger noch Durst, hält es den Kopf nicht zu Krippe oder Tränke
+- [ ] Soll ein Pferd Hunger zeigen, wendet es den Kopf zur Krippe mittig vor ihm. Soll es Durst
+  zeigen, wendet es den Kopf zur Tränke in der hinteren Ecke (Regel 15).
+- [ ] Die beiden Haltungen sind im Bild voneinander und vom ruhigen Stehen zu unterscheiden, bei
+  Pferd und Pony (Regeln 12, 15).
+- [ ] Für ein Pferd gilt immer nur ein Ziel. Gilt „Kopf zum Futter", wendet es den Kopf nicht
+  zwischendurch zur Tränke (Regel 15).
+- [ ] Soll ein Pferd Durst zeigen und ist bei ihm kein Hunger offen, wendet es den Kopf zur Tränke
+  und frisst trotzdem von Zeit zu Zeit am Heu (Regeln 9, 15).
+- [ ] Soll ein Pferd weder Hunger noch Durst zeigen, hält es den Kopf nicht zu Krippe oder Tränke
   gewandt; es bewegt sich wie beim Stehen im Stall (Regel 15).
 - [ ] Die Haltung beim Zeigen wirkt aufmerksam und freundlich: Der Kopf hängt nicht, die Ohren sind
   nicht angelegt. Das Pferd wirkt nicht traurig, vorwurfsvoll oder drängend (Regel 15).
 - [ ] Der Kopf kann sich der Krippe, der Tränke oder dem Kind zuwenden und wieder geradeaus schauen.
-  Jeder Wechsel zwischen diesen Zielen ist ein ruhiger Schwenk ohne Sprung (Regeln 15, 20,
-  SRT-Regel 24).
+  Jeder Wechsel zwischen diesen Zielen, auch direkt von der Krippe zur Tränke, ist ein ruhiger
+  Schwenk ohne Sprung (Regeln 15, 20, SRT-Regel 24).
 
 ### Fressen und Trinken
 - [ ] Bekommt das Pferd Futter, kaut es sichtbar: Der Unterkiefer bewegt sich mehrmals (Regel 18).
 - [ ] Beim Trinken senkt das Pferd das Maul zur Tränke und trinkt erkennbar (Regel 18).
-- [ ] Das Maul erreicht das Heu in der Krippe und das Wasser in der Tränke, bei Pferd und Pony. Kopf
-  und Hals durchdringen dabei weder Krippe und Tränke noch Wände, Brust oder Vorderbeine
-  (Regeln 9, 12, 18).
+- [ ] Das Maul erreicht das Heu in der Krippe und das Wasser in der gefüllten Tränke, bei Pferd und
+  Pony (Regeln 12, 18).
+- [ ] Beim Fressen, beim Trinken und beim Wenden des Kopfes zu Krippe oder Tränke verlässt kein Huf
+  den Boden: Das Pferd macht keinen Schritt und dreht sich nicht (Regeln 18, 19).
+- [ ] Kopf und Hals durchdringen bei keiner dieser Bewegungen Krippe, Tränke, Wände, Brust oder
+  Vorderbeine, bei Pferd und Pony (Regeln 9, 12, 18).
 
 ### Huf geben
 - [ ] Wird ein Huf ausgekratzt, hebt das Pferd genau diesen Huf an und hält ihn, solange dort
@@ -132,16 +173,18 @@ und kurze Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
   zufrieden, Schnauben, Stupsen mit der Nase, Wiehern, satt, Kauen, Trinken (Regeln 16, 17, 18, 20).
 - [ ] Beim Streicheln reagiert das Pferd erkennbar: Die Ohren gehen in eine entspannte Stellung, es
   schnaubt (sichtbar an Nüstern und Kopf) und stupst mit der Nase (Regel 20).
-- [ ] Die zufriedene Reaktion nach dem letzten erfüllten Bedürfnis ist erkennbar: Ohren entspannt,
-  Schnauben und Wiehern als Bewegung von Kopf und Maul (Regel 17).
+- [ ] Die zufriedene Reaktion ist erkennbar: Ohren entspannt, Schnauben und Wiehern als Bewegung von
+  Kopf und Maul (Regel 17).
+- [ ] Mit der zufriedenen Reaktion glänzt das Fell des Pferdes für einige Sekunden. Bei keiner
+  anderen Reaktion glänzt es (Regel 17).
+- [ ] Die zufriedene Reaktion lässt sich zeigen, sobald ein Pferd in seiner Box angekommen ist: als
+  Freude nach dem Einzug und nach dem Trockenführen oder Abspritzen (Regeln 17, 26).
 - [ ] „Satt" ist eine eigene freundliche Bewegung: Das Pferd nimmt das Futter nicht und kaut nicht
   (Regeln 16, 18).
 - [ ] Jede Reaktion wirkt freundlich: keine angelegten Ohren, kein Drohen, kein hängender Kopf
   (Regeln 15, 16).
-- [ ] Jede Reaktion ist kurz und endet von selbst. Danach steht das Pferd wieder wie vor der
-  Reaktion (Regeln 17, 20, 21).
-- [ ] Für die Freude beim Einzug eines neuen Pferdes lässt sich eine dieser Reaktionen direkt nach
-  dem Ankommen in der Box zeigen (Regel 26).
+- [ ] Jede Reaktions-Bewegung ist kurz und endet von selbst. Danach steht das Pferd wieder wie vor
+  der Reaktion (Regeln 17, 20, 21).
 
 ### Geschmeidig
 - [ ] Jede Pflege-Bewegung beginnt aus dem ruhigen Stehen und endet darin, ohne Sprung oder Ruck an
@@ -157,7 +200,7 @@ und kurze Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
   anderes, und kein Gelenk knickt unnatürlich ab (Regel 12, SRT-Regel 24).
 
 ### Grenzen
-- [ ] Ein ruhig und vereinfacht dargestelltes Pferd führt keine Pflege-Bewegung aus und dreht den
+- [ ] Ein ruhig und vereinfacht dargestelltes Pferd führt keine Pflege-Bewegung aus und wendet den
   Kopf nicht zu Krippe oder Tränke. Es kostet weiter keinen Rechenaufwand je Bild (Regeln 9, 15).
 - [ ] Das Reitpferd bewegt sich auf dem Reitplatz wie vor diesem Ticket. Dort gibt es keine
   Pflege-Bewegungen (Regel 15, SRT-Regel 24).
@@ -167,16 +210,18 @@ und kurze Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
 - Konzept: [../concept.md](../concept.md) Regeln 9, 15, 16, 17, 18, 19, 20 (dazu 12, 21, 26)
 - Springreiten-Trainer-Konzept:
   [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md) Regeln 3, 24
-  (bleiben unverändert; Bezug der Akzeptanzkriterien)
+  (dieses Ticket ändert sie nicht; Bezug der Akzeptanzkriterien)
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Pferd (`view3d/horse/`)", „Stall-Szene (`view3d/stable/`)" (Layout mit Krippe und
-  Tränke, Schnittstelle des Stall-Pferds, Tabelle „Darstellungs-Stufen"), „Fachlogik
-  (domain/stable)" (Tabelle „Reaktionen"), „Oberfläche" (Zuordnung Reaktion zu Bewegung),
-  „Umsetzungswellen und Datei-Ownership"
-- Vorgänger: STA-005 (Pferde-Darstellung mit Haken)
-- Gleiche Welle, parallel: STA-009, STA-010, STA-012, STA-013
-- Nachfolger: STA-018, STA-019, STA-020
+  Abschnitte „Pferd (`view3d/horse/`)", „Stall-Szene (`view3d/stable/`)" (Layout, Stellung in der
+  Box, Schnittstelle des Stall-Pferds, Festlegungen zu Ruhe-Haltung und Glanz, Tabelle
+  „Darstellungs-Stufen"), „Fachlogik (domain/stable)" (Tabelle „Reaktionen"), „Oberfläche"
+  (Zuordnung Reaktion zu Bewegung), „Umsetzungswellen und Datei-Ownership" (Kette in Welle 2),
+  „Entscheidungen" (Krippe vor dem Kopf, Tränke in der hinteren Ecke der Kopfwand)
+- Vorgänger: STA-005 (Pferde-Darstellung mit Haken), STA-009 (Pony-Körperbau), STA-010
+  (Pflege-Optik: Glanz), STA-012 (Stall-Szene: Lage von Krippe und Tränke)
+- Gleiche Welle, parallel: STA-007, STA-008, STA-013, STA-014, STA-015
+- Nachfolger: STA-018, STA-019, STA-020 (darauf aufbauend STA-022)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

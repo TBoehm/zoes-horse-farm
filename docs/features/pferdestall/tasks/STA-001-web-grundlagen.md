@@ -15,7 +15,9 @@ Regeln später.
 Auslöser: Das Konzept „Pferdestall" ist freigegeben (2026-12-05). Fachlogik, Spielstand, 3D-Stall
 und Oberfläche stützen sich auf dieselben festen Daten: Boxen, Vorgaben, Putzwerkzeuge,
 Körperstellen, Größen, Fellfarben und Spielwerte. Dieses Ticket legt sie einmal fest, damit die
-Tickets der Welle 1 parallel starten können.
+Tickets der Welle 1 parallel starten können. Dazu gehört die Nachbar-Regel der Boxen (welche Box
+bzw. welches Pferd als nächstes kommt): Fachlogik (STA-002) und Navigation (STA-003) brauchen sie
+beide und starten parallel, deshalb liegt sie bei den Daten.
 
 Welle laut Architektur: 0 (PR „Grundlagen").
 
@@ -27,17 +29,23 @@ anderen Inhalte sind Daten, die noch kein Bildschirm anzeigt.
 | Fellfarben | 5: Fuchs, Brauner, Rappe, Schimmel, Schecke | 7: dazu Falbe und Palomino |
 | Größe | gibt es nicht | Werte Pferd und Pony, Vorgabe Pferd |
 | Boxen | gibt es nicht | 8 Boxen, je Box 2 bis 8 eine Einzugs-Bedingung und Vorgaben |
+| Nachbar-Regel | gibt es nicht | eine Regel für Gasse (jede Box) und Nahansicht (nur belegte Boxen) |
 | Putzen | gibt es nicht | 6 Werkzeuge, 14 Körperstellen, 17 Paare aus Werkzeug und Stelle |
 | Spielwerte des Stalls | gibt es nicht | bei den übrigen Spielwerten des Spiels |
+| SRT-Regel 43 | nennt 5 Fellfarben | nennt 7 Fellfarben |
 
 ## Ziel
-Alle festen Daten des Stalls liegen einmal und geprüft vor. Das Kind kann sein Pferd schon jetzt
-als Falbe oder Palomino gestalten und reiten.
+Alle festen Daten des Stalls und die Nachbar-Regel der Boxen liegen einmal und geprüft vor. Das
+Kind kann sein Pferd schon jetzt als Falbe oder Palomino gestalten und reiten.
 
 ## Scope
 - In:
   - Regel 2 (Daten): 8 Boxen, Box 1 für das Startpferd. Modul `domain/stable/boxes.js`
     (`BOX_COUNT`, `BOXES`).
+  - Regeln 4 und 6 (Nachbar-Regel): `neighbourBox` in `domain/stable/boxes.js`. In der Gasse ist
+    der Nachbar die Box davor bzw. dahinter, auch wenn sie frei ist; in der Nahansicht das nächste
+    belegte Pferd in dieser Richtung. Reine Funktion ohne eigenen Zustand: Die belegten Boxen
+    bekommt sie als Eingabe. Sie ist die einzige Quelle dieser Regel; STA-003 nutzt sie.
   - Regel 25 (Tabelle): Einzugs-Bedingung je Box 2 bis 8 als Daten in `BOXES`.
   - Regel 27 (Tabelle): Vorgaben je Box (Name, Größe, Fellfarbe, Abzeichen) in `BOXES`;
     Vorgabe-Namen `horse.default.box2` bis `horse.default.box8` in i18n (DE + EN).
@@ -51,22 +59,30 @@ als Falbe oder Palomino gestalten und reiten.
     (`minRidingTimeS`, `extrasLimit`, `strokesPerSpot`, `aftercareDurationS`, `strokeMinTravel`,
     `autoStrokeS`).
   - Regel 12 (Werte): `TUNING.sizes` mit den längenabhängigen Abständen je Größe. Die Werte für das
-    Pferd sind die bisherigen. Die Werte für das Pony sind vorläufig aus dem Längenverhältnis
-    abgeleitet; STA-009 und STA-015 prüfen sie am Körperbau.
+    Pferd sind die bisherigen. Die Werte für das Pony sind vorläufig: die Werte des Pferdes mal dem
+    Verhältnis der Widerristhöhen 1,40 : 1,65 (Regel 12). Sie gelten bis STA-015; STA-015 prüft sie
+    am Körperbau aus STA-009 und legt sie endgültig fest.
   - Sichtbar: „Mein Pferd" bietet 7 statt 5 Fellfarben. Tests, die genau 5 Fellfarben erwarten,
     werden angepasst (Smoke `tests/smoke/profile.spec.js`, `view3d/horse/coats.test.js`).
   - Die neuen Texte stehen laut Architektur im Bereich `i18n/stable.js`; STA-016 ergänzt dort die
     übrigen Stall-Texte.
+  - SRT-Konzept anpassen: Regel 43 (Liste der Fellfarben: Fuchs, Brauner, Rappe, Schimmel, Schecke,
+    Falbe, Palomino). Sonst wäre der dokumentierte Stand zwischen dem PR „Grundlagen" und dem PR
+    „Stall" falsch.
 - Out:
-  - Aalstrich und dunkle Beine des Falben, Fellfarben unter Schmutz: STA-010.
+  - Aalstrich und dunkle Beine des Falben, Fellfarben unter Schmutz: STA-010. Hier entsteht nur
+    die Palette (Fell, Mähne, Schweif).
   - Größe wählen: STA-017. Körperbau des Ponys: STA-009.
-  - Längenabhängige Abstände beim Reiten anwenden: STA-015.
-  - Fortschritts-Funktionen des Putzens, Pflege, Einzugs-Logik, Bestand: STA-002.
+  - Längenabhängige Abstände beim Reiten anwenden und die Pony-Werte endgültig festlegen: STA-015.
+  - Fortschritts-Funktionen des Putzens, Pflege, Einzugs-Logik, Bestand (anstehende Einzüge, Einzug,
+    Zurücksetzen): STA-002.
+  - Pfeile und Pfeiltasten an die Nachbar-Regel anbinden: STA-003 (Navigation), STA-016 (Buttons,
+    Ausgrauen).
   - Spielstand mit mehreren Pferden und Größe im Spielstand: STA-007.
   - Texte der Einzugs-Bedingungen an freien Boxen (Regel 5) und alle übrigen Stall-Texte: STA-016.
   - Nachweis der Putz-Dauer am fertigen Putzen (Regel 19): STA-019.
-  - SRT-Konzept Regel 43 nachziehen (Liste der Fellfarben, Größe, Aussehen je Pferd): STA-016.
-  - Alles, was einen Zustand hat oder sich ändert.
+  - SRT-Konzept Regel 43, übrige Teile (Größe, Aussehen je Pferd): STA-016.
+  - Alles, was einen Zustand hält oder ändert.
 
 ## Design (SSoT)
 Es gibt kein Design-Werkzeug. Die einzige Oberfläche dieses Tickets ist die bestehende Auswahl der
@@ -144,22 +160,38 @@ Daten (noch nicht sichtbar; geprüft wird, was festgelegt ist):
   1 Minute (Regel 19).
 - [ ] Alle Spielwerte des Stalls stehen an derselben einen Stelle wie die übrigen Spielwerte des
   Spiels und nirgends ein zweites Mal (Regeln 14, 18, 19, 22).
-- [ ] Für die längenabhängigen Abstände (Stopp am Zaun, Rückwärtsrichten) sind je Größe eigene
-  Werte hinterlegt: für das Pferd genau die bisherigen, für das Pony kürzere (Regel 12).
+- [ ] Für die längenabhängigen Abstände (Stopp am Zaun, Rückwärtsrichten an Hindernissen und Zaun)
+  sind je Größe eigene Werte hinterlegt: für das Pferd genau die bisherigen, für das Pony vorläufig
+  die Werte des Pferdes mal 1,40 / 1,65 (Verhältnis der Widerristhöhen), also kürzere (Regel 12).
 - [ ] Beim Reiten ändert sich nichts: Das Pferd hält am Zaun und richtet rückwärts mit denselben
   Abständen wie vor diesem Ticket (SRT-Regeln 9, 24).
 
+Nachbar-Regel (noch nicht sichtbar; Fachlogik und Navigation nutzen dieselbe Regel):
+
+- [ ] Nachbar in der Gasse: Von jeder Box aus ist der Nachbar die Box mit der nächsten Box-Nummer
+  in dieser Richtung, auch wenn sie frei ist. Jenseits von Box 1 und Box 8 gibt es keinen Nachbarn
+  (Regel 4).
+- [ ] Nachbar in der Nahansicht: Von einer Box aus ist der Nachbar die Box des nächsten belegten
+  Pferdes in dieser Richtung; freie Boxen werden übersprungen. Gibt es in einer Richtung kein
+  weiteres Pferd, gibt es dort keinen Nachbarn. Mit nur einem Pferd im Stall gilt das für beide
+  Richtungen (Regel 6).
+
 ## Links
-- Konzept: [../concept.md](../concept.md) Regeln 2, 3, 11, 12, 14, 18, 19, 22, 25, 27
+- Konzept: [../concept.md](../concept.md) Regeln 2, 3, 4, 6, 11, 12, 14, 18, 19, 22, 25, 27;
+  Grenzfall „Nur ein Pferd im Stall"; Abschnitt „Auswirkungen auf den Springreiten-Trainer"
+  (Regel 43)
 - Springreiten-Trainer-Konzept:
-  [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md) Regeln 6, 9, 10,
-  24, 43, 45, 57 (bleiben unverändert; Bezug der Akzeptanzkriterien)
+  [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md) Regel 43 (wird
+  angepasst: Liste der Fellfarben mit Falbe und Palomino; Größe und Aussehen je Pferd ergänzt
+  STA-016); Regeln 6, 9, 10, 24, 45, 57 (dieses Ticket ändert sie nicht; Bezug der
+  Akzeptanzkriterien)
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Begriffe im Code", „Schichten und neue Module" (domain), „Fachlogik (domain/stable)"
-  (Konstanten und Spielwerte), „i18n", „Oberfläche", „Umsetzungswellen und Datei-Ownership"
+  (Konstanten, `neighbourBox` und Spielwerte), „i18n", „Oberfläche", „Umsetzungswellen und
+  Datei-Ownership"
 - Vorgänger: [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md)
-- Nachfolger (bauen direkt auf diesen Daten auf): STA-002, STA-003, STA-010, STA-012
+- Nachfolger (bauen direkt auf diesen Daten auf): STA-002, STA-003, STA-009, STA-010, STA-012
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

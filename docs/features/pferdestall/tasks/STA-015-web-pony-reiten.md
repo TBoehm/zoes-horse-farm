@@ -25,7 +25,11 @@ Ist:
 - Standard-Kamera und Reiter-Sicht haben feste Abstände und Höhen für das Pferd.
 - Der Ritt-Bildschirm zeigt seit STA-007 Fellfarbe und Abzeichen des gewählten Pferdes, aber immer
   in der Größe Pferd.
-- STA-009 liefert den Pony-Körperbau, STA-001 vorläufige Pony-Werte in `TUNING.sizes`.
+- STA-009 liefert den Pony-Körperbau, die sichtbare Länge im Stand für Pferd und Pony (vorderster
+  bis hinterster Punkt) und die Sprung-Bewegung des Ponys: Beinhaltung über dem Hindernis beim
+  fehlerfreien Sprung und sichtbare Stangenberührung beim Abwurf.
+- STA-001 liefert vorläufige Pony-Werte in `TUNING.sizes`, abgeleitet aus dem Verhältnis der
+  Widerristhöhen 1,40 : 1,65.
 
 Soll:
 
@@ -35,6 +39,11 @@ Soll:
 | Absprungzone, Risiko, Tempo, Wendigkeit, Wertung | wie bisher | genau wie beim Pferd |
 | Standard-Kamera und Reiter-Sicht | wie bisher | passend zur kleineren Größe und zur tieferen Sitzhöhe |
 | Darstellung auf dem Reitplatz | Größe Pferd | Pony-Körperbau aus STA-009 |
+| Sprung über die Stange, Berührung beim Abwurf | wie bisher | aus STA-009; hier nur im Ritt geprüft |
+
+Messung der Abstände: Die Abstände am Zaun und beim Rückwärtsrichten werden an den Körpermaßen
+beider Größen gemessen (sichtbare Länge aus `anatomy-metrics.js`, Spielwerte aus `tuningForSize`),
+als Unit-Test. Die Vergleichsbilder dienen nur der Sicht-Prüfung.
 
 ## Ziel
 Ein Pony reitet und springt genau wie ein Pferd und sieht dabei richtig aus: Es hält passend vor
@@ -45,7 +54,7 @@ Zaun und Hindernis, und beide Kameras zeigen es so gut wie das Pferd.
   (sonst dieselben Regeln und Spielwerte), Regel 30 (Reiten mit dem gewählten Pferd: Aussehen und
   Größe).
 - In, Module laut Architektur: `src/domain/sim/size-tuning.js` (`tuningForSize`), `TUNING.sizes` in
-  `src/domain/sim/tuning.js` (Pony-Werte am Körperbau aus STA-009 prüfen und festlegen),
+  `src/domain/sim/tuning.js` (Pony-Werte an der sichtbaren Länge aus STA-009 prüfen und festlegen),
   `src/application/ride-session.js` (Simulation mit den Spielwerten der Größe),
   `src/adapters/ui/screens/ride-screen.js` (Aussehen und Größe des gewählten Pferdes),
   `src/adapters/view3d/camera.js` (Standard-Kamera und Reiter-Sicht je Größe).
@@ -54,10 +63,15 @@ Zaun und Hindernis, und beide Kameras zeigen es so gut wie das Pferd.
   der Umzäunung): Abstände folgen der Länge des Ponys; Regeln 13 und 14: Kamera und Reiter-Sicht
   folgen der Größe.
 - Out: Pony-Körperbau, Sattel und Sitz des Reiters (STA-009).
+- Out: Sprung-Bewegung des Ponys (Beinhaltung über dem Hindernis, sichtbare Stangenberührung beim
+  Abwurf) und jede andere Änderung an der Pferde-Darstellung (STA-009). Dieses Ticket prüft den
+  Sprung nur im Ritt; zeigt die Prüfung einen Fehler, wird er in den Modulen von STA-009 behoben.
 - Out: Größe wählen (STA-017). Ein anderes Pferd zum Reiten wählen, Sattel-Animation, „Zum Stall"
   (STA-021).
 - Out: Name des gewählten Pferdes in Begrüßung und Ergebnisanzeige (STA-007, STA-016, STA-021).
 - Out: Reiteinheit und Bedürfnisse durch Reiten (STA-008).
+- Out: Den Reitplatz nach einem Stallbesuch wieder laden: Der Ritt-Bildschirm fordert seine Szene
+  beim Öffnen an (STA-016).
 - Out: Jede Änderung an Absprungzone, Risiko, Tempo, Wendigkeit oder Wertung.
 
 ## Design (SSoT)
@@ -69,12 +83,14 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
 - [ ] Ist das gewählte Pferd ein Pony, steht in Parcours (Vorstart und Ritt) und im freien Modus ein
   Pony mit seiner Fellfarbe und seinem Abzeichen auf dem Reitplatz; ist es ein Pferd, steht dort ein
   Pferd (Regel 30).
-- [ ] Das Pony stoppt frontal vor dem Zaun, ohne dass Kopf, Hals oder Brust durch den Zaun ragen,
-  und kommt dabei näher an den Zaun als ein Pferd: Zwischen Pony und Zaun bleibt keine größere
-  sichtbare Lücke als beim Pferd (Regel 12).
+- [ ] Das Pony stoppt frontal vor dem Zaun, ohne dass Kopf, Hals oder Brust durch den Zaun ragen.
+  Der Abstand zwischen seinem vordersten Punkt im Stand (Nasenspitze) und dem Zaun ist dabei größer
+  als 0 und höchstens so groß wie derselbe Abstand beim Pferd, gemessen an den Körpermaßen beider
+  Größen (Regel 12).
 - [ ] Beim Rückwärtsrichten hält das Pony an Hindernissen und am Zaun so an, dass die Hinterhand
-  nicht hineinragt, und kommt dabei näher heran als ein Pferd: Zwischen Hinterhand und Hindernis
-  bzw. Zaun bleibt keine größere sichtbare Lücke als beim Pferd (Regel 12).
+  nicht hineinragt. Der Abstand zwischen dem hintersten Punkt der Hinterhand und dem Hindernis bzw.
+  Zaun ist dabei größer als 0 und höchstens so groß wie derselbe Abstand beim Pferd, gemessen an den
+  Körpermaßen beider Größen (Regel 12).
 - [ ] Das Verhalten am Zaun und beim Rückwärtsrichten ist sonst dasselbe wie beim Pferd: frontal
   stoppen mit Halt und beendetem Galopp, schräg mit unverändertem Tempo entlanggleiten, rückwärts
   von Hindernissen und Zaun aufgehalten werden (SRT-Regeln 9, 24).
@@ -87,8 +103,9 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
 - [ ] Mit denselben Eingaben und demselben Zufall ergibt ein Ritt mit dem Pony dieselben
   Sprung-Ergebnisse, dieselben Fehlerpunkte und dieselbe Zeit wie mit dem Pferd, solange der Ritt
   weder den Zaun berührt noch rückwärts an ein Hindernis führt (Regel 13).
-- [ ] Ein sauberer Sprung des Ponys geht sichtbar über die Stange, ohne dass Beine oder Bauch sie
-  durchdringen; bei einem Abwurf berührt das Pony die Stange sichtbar (Regel 13, SRT-Regel 23).
+- [ ] Prüfung im Ritt: Ein sauberer Sprung des Ponys geht sichtbar über die Stange, ohne dass Beine
+  oder Bauch sie durchdringen; bei einem Abwurf berührt das Pony die Stange sichtbar, und die Stange
+  fällt erst im Moment dieser Berührung (Regel 13, SRT-Regel 23).
 - [ ] Die Standard-Kamera läuft beim Pony schräg hinter und über Pony und Reiter mit. Beide sind
   ganz im Bild, und das nächste Hindernis ist zu sehen und wird nicht vom Pony verdeckt (Regel 12,
   SRT-Regel 13).
@@ -110,7 +127,7 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   Nicht-Ziel „Keine Pferde mit unterschiedlichen Eigenschaften", Regeln 9, 13, 14, 24 (werden
   angepasst), Regel 23 (gilt auch für das Pony)
 - Vorgänger: STA-007 (Spielstand mit gewähltem Pferd), STA-008 (Reiteinheit), STA-009
-  (Pony-Körperbau)
+  (Pony-Körperbau, sichtbare Länge, Sprung des Ponys)
 - Verwandt: [SRT-007](../../springreiten-trainer/tasks/SRT-007-web-spieltest-feedback.md)
   (Rückwärtsrichten), [SRT-016](../../springreiten-trainer/tasks/SRT-016-web-abwurf-sichtbar.md)
   (sichtbare Berührung beim Abwurf),

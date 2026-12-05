@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-016, SRT-012]
+depends_on: [STA-016, SRT-012, STA-021, STA-022]
 effort: M
 ---
 ## Kontext
@@ -16,24 +16,27 @@ Auslöser: Konzept „Pferdestall" (freigegeben, Stand 2026-12-05), Regel 37. De
 bedient als das Reiten: Boxen wechseln, nah an ein Pferd herangehen, Werkzeug oder Futter ziehen
 oder antippen. Das Kind soll das beim ersten Besuch erfahren und jederzeit nachschauen können.
 
-Welle 4 laut Architektur (PR „Stall"). Für das Kind sichtbar.
+Welle 4 laut Architektur (PR „Stall"), nach STA-022 und damit letztes Ticket der Welle. Für das
+Kind sichtbar.
 
-Ist (nach STA-016 und SRT-012):
+Ist (nach STA-016, SRT-012, STA-021 und STA-022):
 - Die Bedienungs-Tipps sind eine Übersicht zum Reiten. Sie erscheint beim ersten Start von selbst
   und lässt sich über das Hauptmenü und das Pausemenü öffnen. Sie hat einen Merker („Verstanden").
 - Der Stall hat keine Tipps. Gasse und Nahansicht halten den Platz für den ?-Button frei, zeigen ihn
-  aber nicht.
-- Der Stall führt beim Öffnen direkt zum Ziel des Einstiegs. Die Navigation (STA-003) kennt den
-  Schritt „Tipps" und den Weg über den ?-Button schon; das Speicherfeld für den eigenen Merker gibt
-  es seit STA-007.
+  aber nicht (STA-016).
+- Die drei Einstiege in den Stall gibt es: Hauptmenü (STA-016), „Zum Stall" und „Zurück" aus der
+  Parcours-Auswahl (STA-021). Beim Öffnen folgen die anstehenden Einzüge und danach das Ziel des
+  Einstiegs (STA-022). Offene Tipps gibt der Stall-Bildschirm der Navigation noch nicht mit.
+- Die Navigation (STA-003) kennt den Schritt „Tipps" und den Weg über den ?-Button schon. Das
+  Speicherfeld für den eigenen Merker gibt es seit STA-007.
 
 Soll:
 
 | Geöffnet | Zeigt | Umschalter „Reiten"/„Stall" | „Verstanden" führt |
 | --- | --- | --- | --- |
 | von selbst beim Öffnen des Stalls, solange der Abschnitt „Stall" noch nie mit „Verstanden" geschlossen wurde | nur den Abschnitt „Stall" | nein | weiter in der Einstiegs-Reihenfolge (Einzüge, dann Ziel) |
-| über den ?-Button in Gasse oder Nahansicht | nur den Abschnitt „Stall" | nein | zurück in dieselbe Ansicht |
-| über „Bedienungs-Tipps" im Hauptmenü | Übersicht zum Reiten und Abschnitt „Stall" | ja | ins Hauptmenü (wie bisher) |
+| über den ?-Button in Gasse oder Nahansicht (nicht bei offener Auswahl) | nur den Abschnitt „Stall" | nein | zurück in dieselbe Ansicht |
+| über „Bedienungs-Tipps" im Hauptmenü | Übersicht zum Reiten und Abschnitt „Stall" | ja; steht beim Öffnen auf „Reiten" | ins Hauptmenü (wie bisher) |
 | beim ersten Start und aus dem Pausemenü | nur das Reiten (wie bisher) | nein | wie bisher |
 
 ## Ziel
@@ -43,8 +46,10 @@ Das Kind weiß beim ersten Stallbesuch, wie es den Stall bedient, und kann die S
 ## Scope
 - In:
   - Regel 37: eigener Abschnitt „Stall" der Bedienungs-Tipps mit eigenem Merker; erscheint von
-    selbst beim Öffnen des Stalls; ?-Button in Gasse und Nahansicht; Umschalter „Reiten"/„Stall" in
-    der Übersicht aus dem Hauptmenü.
+    selbst beim Öffnen des Stalls; ?-Button in Gasse und Nahansicht, „Verstanden" führt zurück in
+    dieselbe Ansicht; kein ?-Button bei offener Auswahl; Umschalter „Reiten"/„Stall" in der
+    Übersicht aus dem Hauptmenü, der beim Öffnen auf „Reiten" steht.
+  - Regel 6 (Teil): Eine offene Auswahl ersetzt auch den ?-Button.
   - Regel 8 (Teil): Schritt 1 der Einstiegs-Reihenfolge.
   - Regel 35 (Teil): Stall-Atmosphäre statt Musik in den Stall-Tipps, wenn sie aus dem Stall
     geöffnet werden.
@@ -59,18 +64,24 @@ Das Kind weiß beim ersten Stallbesuch, wie es den Stall bedient, und kann die S
       (erster Start, Hauptmenü, Pausemenü, Stall).
     - Stall-Bildschirm: Ansicht `help` (von selbst über `enterStable` mit `facts.helpSeen`, über den
       ?-Button mit `helpOpen`; `helpDone` mit dem Effekt `markHelpSeen`), ?-Button im HUD von Gasse
-      und Nahansicht; eigenes Modul plus eine Registrierzeile in `stable-screen.js`.
+      und Nahansicht (bei offener Auswahl nicht vorhanden); eigenes Modul plus eine Registrierzeile
+      in `stable-screen.js`.
     - Merker `settings.stableHelpSeen` (Feld aus STA-007) lesen und setzen.
     - Texte `help.section.{ride,stable}` und `help.stable.*` (Deutsch und Englisch).
   - SRT-Konzept anpassen: Regel 56 (Abschnitt „Stall" mit eigenem Merker und Umschalter).
 - Out:
-  - Navigations-Logik für den Schritt „Tipps" und den Rückweg nach dem ?-Button (Regeln 8, 37):
-    STA-003. Dieses Ticket bindet sie an.
+  - Navigations-Logik für den Schritt „Tipps", den Rückweg nach dem ?-Button und dafür, dass
+    „Zurück", Pfeile und Enter im Tipps-Abschnitt nichts bewirken (Regeln 8, 37): STA-003. Dieses
+    Ticket bindet sie an.
   - Speicherfeld des Merkers im Spielstand (Regel 32): STA-007. Dieses Ticket liest und setzt den
     Merker.
   - Schritt 2 der Einstiegs-Reihenfolge (Einzüge, Regeln 8, 26): STA-022.
+  - Die Einstiege „Zum Stall" und „Zurück" aus der Parcours-Auswahl (Regeln 28, 29): STA-021.
   - Gasse, Nahansicht und ihr Layout mit freiem Platz für den ?-Button (Regeln 4, 6, 36): STA-016.
+  - Buttons der Auswahlen, die den ?-Button ersetzen (Regel 6): STA-018 bis STA-020.
   - Stall-Atmosphäre als Klang (Regel 35): STA-006; in Gasse und Nahansicht: STA-016.
+  - Hinweis-Ebene bei Verlust der 3D-Darstellung, auch während die Stall-Tipps offen sind
+    (Regel 10): STA-016; Prüfung am fertigen Stall: STA-024.
   - Inhalt und Verhalten der Übersicht zum Reiten (SRT-Regel 56): bleibt wie in SRT-012.
   - Die Bedienung selbst (Pfeile, Antippen, Ziehen, Streicheln, „Reiten"): STA-014, STA-016,
     STA-018 bis STA-021.
@@ -79,16 +90,16 @@ Das Kind weiß beim ersten Stallbesuch, wie es den Stall bedient, und kann die S
 Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabellen und der Abschnitt „Oberfläche" der
 Architektur. Der Abschnitt „Stall" sieht aus wie die bestehende Übersicht zum Reiten: Überschrift,
 Umschalter der Eingabeart, Liste aus Zeilen „Symbol bzw. Tastenkappe und kurzer Text", unten
-„Verstanden".
+„Verstanden". Ein „Zurück" gibt es dort wie in der bestehenden Übersicht nicht.
 
 | Ansicht/Zustand | Sichtbar | Hinweise zu Größe und Farbe (Regel 36, SRT-Regel 57) |
 | --- | --- | --- |
-| Abschnitt „Stall", von selbst beim Öffnen des Stalls | Überschrift, Umschalter der Eingabeart (aktuelle vorgewählt), Zeilen des Abschnitts, „Verstanden". Kein Umschalter „Reiten"/„Stall" | „Verstanden" grün, mindestens 44 × 44 Pixel. Keine Musik, Stall-Atmosphäre |
+| Abschnitt „Stall", von selbst beim Öffnen des Stalls | Überschrift, Umschalter der Eingabeart (aktuelle vorgewählt), Zeilen des Abschnitts, „Verstanden". Kein Umschalter „Reiten"/„Stall", kein „Zurück" | „Verstanden" grün, mindestens 44 × 44 Pixel. Keine Musik, Stall-Atmosphäre. Esc schließt den Abschnitt nicht |
 | Abschnitt „Stall", über den ?-Button | wie oben | wie oben |
-| Gasse und Nahansicht | ?-Button neben „Zurück" bzw. an dem Platz, den STA-016 frei hält | ?-Button hell mit Rahmen (zurückhaltender Button), mindestens 44 × 44 Pixel; verdeckt keine Körperstelle, nicht das Maul, die Tränke oder die Box |
-| Nahansicht mit offener Auswahl oder laufendem Ablauf | der ?-Button ist dort nicht bedienbar (ausgegraut oder ausgeblendet): Die Navigation aus STA-003 öffnet dort keine Tipps | Das Konzept regelt diesen Fall nicht; maßgeblich ist die Übergangstabelle der Architektur |
+| Gasse und Nahansicht (keine Auswahl offen) | ?-Button an dem Platz, den STA-016 frei hält | ?-Button hell mit Rahmen (zurückhaltender Button), mindestens 44 × 44 Pixel; verdeckt keine Körperstelle, nicht das Maul, die Tränke oder die Box |
+| Nahansicht mit offener Auswahl, auch während Trockenführen und Abspritzen | kein ?-Button: Die Buttons der Auswahl ersetzen ihn, wie die sieben Buttons und die Pfeile (Regel 6) | nach dem Schließen der Auswahl ist der ?-Button wieder da |
 | „Aussehen/Name", Wahl nach „Reiten", Einzug | kein ?-Button | Regel 37 nennt den ?-Button nur für Gasse und Nahansicht |
-| Übersicht aus dem Hauptmenü | Umschalter „Reiten"/„Stall", Umschalter der Eingabeart, Zeilen des gewählten Abschnitts, „Verstanden" | Umschalter wie der bestehende Umschalter der Eingabeart, gewählter Wert nicht nur an der Farbe erkennbar. Vorschlag: „Reiten" ist vorgewählt, weil die Übersicht bisher das Reiten zeigt (das Konzept legt die Vorauswahl nicht fest). Menü-Melodie wie bisher |
+| Übersicht aus dem Hauptmenü | Umschalter „Reiten"/„Stall", Umschalter der Eingabeart, Zeilen des gewählten Abschnitts, „Verstanden" | Der Umschalter steht beim Öffnen auf „Reiten" (Regel 37). Er sieht aus wie der bestehende Umschalter der Eingabeart; der gewählte Wert ist nicht nur an der Farbe erkennbar. Menü-Melodie wie bisher |
 | Übersicht beim ersten Start und aus dem Pausemenü | wie bisher: nur das Reiten, kein Umschalter „Reiten"/„Stall" | unverändert |
 | 568 × 320 Pixel im Querformat | „Verstanden" und alle Umschalter ohne Scrollen sichtbar | wie die bestehende Übersicht |
 
@@ -99,7 +110,7 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
 | --- | --- | --- |
 | Boxen wechseln | Pfeil-Buttons oder Pfeiltasten ← → | Pfeil-Buttons |
 | Nahansicht öffnen | Box anklicken oder Enter | Box antippen |
-| Werkzeug bzw. Futter | mit der Maus zum Pferd ziehen; oder anklicken, dann die Stelle anklicken | mit dem Finger zum Pferd ziehen; oder antippen, dann die Stelle antippen |
+| Werkzeug bzw. Futter | mit der Maus zum Pferd, zur Tränke oder in die Box ziehen; oder anklicken, dann die Stelle anklicken | mit dem Finger zum Pferd, zur Tränke oder in die Box ziehen; oder antippen, dann die Stelle antippen |
 | Streicheln | mit der Maus über Hals und Schulter ziehen oder dort klicken; oder Button „Streicheln" | mit dem Finger über Hals und Schulter streichen oder dort tippen; oder Button „Streicheln" |
 | Reiten | Button „Reiten", dann „Freier Modus" oder „Parcours" | wie Tastatur/Maus |
 
@@ -114,17 +125,22 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
   Touch vorgewählt, sonst Tastatur/Maus (Regel 37).
 - [ ] Ein Umschalter zeigt die Bedienung der anderen Eingabeart und wieder zurück, wie in der
   Übersicht zum Reiten (Regel 37, SRT-Regel 56).
-- [ ] Für Tastatur/Maus nennt der Abschnitt: Pfeil-Buttons oder Pfeiltasten zum Wechseln der Boxen,
-  Box anklicken oder Enter für die Nahansicht, Ziehen mit der Maus oder Anklicken und dann die
-  Stelle (Regel 37).
-- [ ] Für Touch nennt der Abschnitt: Pfeil-Buttons zum Wechseln der Boxen, Box antippen für die
-  Nahansicht, Ziehen mit dem Finger oder Antippen und dann die Stelle (Regel 37).
+- [ ] Für Tastatur/Maus nennt der Abschnitt: Pfeil-Buttons oder Pfeiltasten zum Wechseln der Boxen
+  und Box anklicken oder Enter für die Nahansicht (Regel 37).
+- [ ] Für Touch nennt der Abschnitt: Pfeil-Buttons zum Wechseln der Boxen und Box antippen für die
+  Nahansicht (Regel 37).
+- [ ] Zu Werkzeug und Futter nennt der Abschnitt beide Wege: zum Pferd, zur Tränke oder in die Box
+  ziehen (mit der Maus bzw. mit dem Finger), oder anklicken bzw. antippen und dann die Stelle
+  (Regeln 18, 21, 23, 37).
+- [ ] Zum Streicheln nennt der Abschnitt: über Hals und Schulter ziehen, dort tippen bzw. klicken
+  oder den Button „Streicheln" (Regeln 20, 23, 37).
 - [ ] Alle Texte des Abschnitts gibt es auf Deutsch und Englisch; sie erscheinen in der
   eingestellten Sprache (Regel 37, SRT-Regel 6).
 
 ### Von selbst beim Öffnen des Stalls
 - [ ] Öffnet das Kind den Stall und hat den Abschnitt „Stall" noch nie mit „Verstanden" geschlossen,
-  erscheint der Abschnitt von selbst, vor allem anderen (Regeln 8, 37).
+  erscheint der Abschnitt von selbst, vor den Einzügen und vor dem Ziel des Einstiegs (Regeln 8,
+  37).
 - [ ] Das gilt bei jedem der drei Einstiege: über das Hauptmenü, über „Zum Stall" und über „Zurück"
   aus der Parcours-Auswahl (Regel 8).
 - [ ] Dabei erscheint nur der Abschnitt „Stall": nicht die Übersicht zum Reiten und kein Umschalter
@@ -141,12 +157,28 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
   zum Reiten längst mit „Verstanden" geschlossen wurde, z. B. bei einem bestehenden Spielstand
   (Regel 37).
 
+### Schließen nur mit „Verstanden"
+- [ ] Der Abschnitt „Stall" im Stall (von selbst oder über den ?-Button geöffnet) hat kein „Zurück".
+  Esc schließt ihn nicht; geschlossen wird er nur mit „Verstanden" (Regeln 8, 37).
+- [ ] Solange der Abschnitt im Stall offen ist, wechseln die Pfeiltasten keine Box, und Enter öffnet
+  keine Nahansicht (Regeln 8, 37).
+
 ### ?-Button
-- [ ] Gasse und Nahansicht zeigen einen ?-Button (Regel 37).
+- [ ] Die Gasse und die Nahansicht ohne offene Auswahl zeigen einen ?-Button (Regel 37).
 - [ ] Der ?-Button öffnet nur den Abschnitt „Stall": nicht die Übersicht zum Reiten und kein
   Umschalter „Reiten"/„Stall" (Regel 37).
 - [ ] Nach „Verstanden" ist das Kind wieder in der Ansicht, aus der es den Abschnitt geöffnet hat:
   in der Gasse vor derselben Box bzw. in der Nahansicht desselben Pferdes (Regel 37).
+- [ ] Bei offener Auswahl gibt es den ?-Button nicht: Solange „Füttern", „Putzen", „Box" oder „Nach
+  dem Ritt" offen ist, ist er nicht zu sehen. Das gilt auch während Trockenführen und Abspritzen
+  (Regeln 6, 37).
+- [ ] Ist die Auswahl geschlossen (mit „Zurück" oder nach Trockenführen bzw. Abspritzen), ist der
+  ?-Button wieder da (Regeln 6, 22, 37).
+- [ ] In „Aussehen/Name", in der Wahl nach „Reiten" und während eines Einzugs gibt es keinen
+  ?-Button (Regel 37).
+- [ ] Der ?-Button samt „Verstanden" löst keinen Einzug aus: Steht in der Nahansicht ein Einzug an,
+  ist das Kind nach „Verstanden" wieder in der Nahansicht; der Einzug folgt erst beim Wechsel in die
+  Gasse (Regeln 8, 37).
 - [ ] Der ?-Button ist mindestens 44 × 44 Pixel groß (Regel 36).
 - [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist der ?-Button nicht verdeckt und verdeckt
   selbst keinen anderen Button, keine Körperstelle aus Regel 19, nicht das Maul, nicht die Tränke
@@ -155,8 +187,12 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
 ### Übersicht aus dem Hauptmenü, beim ersten Start und aus der Pause
 - [ ] Die Übersicht, die über „Bedienungs-Tipps" im Hauptmenü geöffnet wird, hat einen Umschalter
   „Reiten"/„Stall" (Regel 37).
+- [ ] Beim Öffnen steht der Umschalter auf „Reiten", bei jedem Öffnen aus dem Hauptmenü, auch wenn
+  zuletzt „Stall" gewählt war (Regel 37).
 - [ ] Mit dem Umschalter auf „Stall" zeigt sie den Abschnitt „Stall" mit demselben Inhalt wie im
   Stall; mit dem Umschalter auf „Reiten" zeigt sie die Übersicht zum Reiten (Regel 37).
+- [ ] „Verstanden" führt in beiden Stellungen des Umschalters ins Hauptmenü (Regel 37,
+  SRT-Regel 56).
 - [ ] Beim ersten Start zeigt die Übersicht wie bisher nur das Reiten, ohne Umschalter
   „Reiten"/„Stall" (Regel 37, SRT-Regel 56).
 - [ ] Aus dem Pausemenü geöffnet zeigt die Übersicht wie bisher nur das Reiten, ohne Umschalter
@@ -187,20 +223,22 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
   Stall und in der Übersicht aus dem Hauptmenü (Regel 36, SRT-Regel 10).
 
 ## Links
-- Konzept: [../concept.md](../concept.md) Regeln 8, 32, 33, 35, 36, 37; Abschnitt
-  „Plattform-Ausprägungen"
+- Konzept: [../concept.md](../concept.md) Regeln 6, 8, 18, 20, 21, 22, 23, 32, 33, 35, 36, 37;
+  Abschnitt „Plattform-Ausprägungen"
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 6, 10, 51, 56, 57. Dieses Ticket passt dort an: Regel 56 (siehe Scope).
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Oberfläche" (Tipps, HUD von Gasse und Nahansicht), „Anwendungs-Dienste"
-  („stable-flow.js (rein)" mit den Zeilen `help` der Übergangstabelle und „Einstieg (R8)"),
-  „Schichten und neue Module" (`help-sections.js`, `help-panel.js`), „Datenformat"
-  (`settings.stableHelpSeen`), „i18n"
+  („stable-flow.js (rein)" mit den Zeilen `help` der Übergangstabelle, der „Ergänzenden Festlegung"
+  zu `helpOpen` und „Einstieg (R8)"), „Schichten und neue Module" (`help-sections.js`,
+  `help-panel.js`), „Datenformat" (`settings.stableHelpSeen`), „i18n", „Umsetzungswellen und
+  Datei-Ownership" (Reihenfolge in Welle 4)
 - Vorgänger: STA-016 (Stall-Bildschirm);
-  [SRT-012](../../springreiten-trainer/tasks/SRT-012-web-bedienungs-tipps.md) (Bedienungs-Tipps)
-- Verwandt: STA-003 (Navigation), STA-006 (Klang), STA-007 (Speicherfeld des Merkers), STA-022
-  (Einzüge nach den Tipps)
+  [SRT-012](../../springreiten-trainer/tasks/SRT-012-web-bedienungs-tipps.md) (Bedienungs-Tipps);
+  STA-021 („Zum Stall", „Zurück" aus der Parcours-Auswahl); STA-022 (Einzüge nach den Tipps)
+- Verwandt: STA-003 (Navigation), STA-006 (Klang), STA-007 (Speicherfeld des Merkers), STA-018 bis
+  STA-020 (Auswahlen, die den ?-Button ersetzen), STA-024 (Gesamt-Prüfung)
 - Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
 ## Definition of Ready

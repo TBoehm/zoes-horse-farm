@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-005, STA-012, STA-013]
+depends_on: [STA-005, STA-009, STA-012, STA-013]
 effort: M
 ---
 ## Kontext
@@ -13,45 +13,72 @@ Betroffene Produkt-Plattformen: web (alle Geräte); der native Port (Branch `kmp
 Regeln später.
 
 Auslöser: Konzept „Pferdestall" (freigegeben 2026-12-05). Welle 2 laut Architektur (PR
-„Grundlagen"). Für das Kind noch unsichtbar: Die Wirkung zeigt sich erst mit STA-016 (Box antippen,
-Streicheln) und STA-018 bis STA-020 (Füttern, Putzen, Box).
+„Grundlagen"), Szenen-Kette STA-012 → STA-013 → STA-014. Für das Kind noch unsichtbar: Die Wirkung
+zeigt sich erst mit STA-016 (Box antippen, Streicheln) und STA-018 bis STA-020 (Füttern, Putzen,
+Box).
 
 Ist: Das Spiel wertet Zeiger nur für Buttons und den Joystick aus. Es kann nicht feststellen, welche
-Box oder welche Stelle am Pferd unter dem Finger liegt, und kennt kein Wischen.
+Box oder welche Stelle am Pferd unter dem Finger liegt, und kennt kein Wischen. STA-013 stellt die
+Pferde in die Boxen (eine Körperseite zur Stallgasse, Kopf vor Krippe und Tränke) und blendet in der
+Nahansicht die Vorderwand der gezeigten Box aus.
 
 Soll: Die Pflege lebt davon, dass das Kind Dinge im Stall trifft: eine Box antippen, mit dem
-Striegel über den Rücken wischen, eine Karotte zum Maul ziehen. Dieses Ticket liefert die zwei
-Bausteine dafür:
-- Treffer: Was liegt an einem Bildschirmpunkt (Box, Körperstelle, Maul, Tränke, Boden der Box)?
-- Zeiger-Auswertung: War es ein Antippen oder ein Ziehen, und wie viele Striche auf welcher Stelle?
+Striegel über den Rücken wischen, eine Karotte zum Kopf des Pferdes ziehen. Dieses Ticket liefert
+die zwei Bausteine dafür:
+- Treffer: Was liegt an einem Bildschirmpunkt (Box, Körperstelle, Streichel-Stelle, Kopf des
+  Pferdes, irgendeine Stelle des Pferdes, Tränke, Boden der Box)?
+- Zeiger-Auswertung: War es ein Antippen oder ein Ziehen, wo wurde losgelassen, und wie viele
+  Striche auf welcher Stelle?
 
-Entscheidung der Architektur: Treffer werden rechnerisch gegen einfache Volumen geprüft, die an den
-Knochen des Pferdes hängen. Das ist ohne Browser testbar und folgt jeder Bewegung des Pferdes. Die
-Volumen folgen auch dem Pony-Körperbau aus STA-009 (gleiche Welle, gemeinsamer PR); die
-Akzeptanzkriterien zum Pony werden mit dessen Profil geprüft.
+Festlegungen aus Konzept und Architektur, die dieses Ticket umsetzt:
+- In der Gasse gehört das Pferd zum Treffer seiner Box (Regel 4). Die Box-Schilder aus STA-016
+  fangen keine Zeiger ab; ein Tipp auf ein Schild trifft die Box dahinter.
+- Beim Füttern zählt beim Antippen jede Stelle des Pferdes, beim Ziehen nur der Kopf (Regel 18). Der
+  Treffer am Kopf ist großzügig: Er umfasst den ganzen Kopf, nicht nur das Maul.
+- Ein Ziehen darf auf dem Button des Werkzeugs bzw. Futters beginnen oder, wenn es schon gewählt
+  ist, direkt im Bild (Regel 23). Die Zeiger-Auswertung nimmt deshalb auch ein Ziehen an, das auf
+  einem Button der Oberfläche beginnt und ins Bild führt.
+- Treffer werden rechnerisch gegen einfache Volumen geprüft, die an den Knochen des Pferdes hängen.
+  Das ist ohne Browser testbar und folgt jeder Bewegung des Pferdes. Die Volumen folgen auch dem
+  Pony-Körperbau aus STA-009 (Vorgänger).
 
 ## Ziel
 Jeder Tipp und jedes Wischen im Stall landet verlässlich auf dem, was das Kind meint: der Box, der
-Körperstelle, dem Maul, der Tränke oder dem Boden der Box.
+Körperstelle, dem Pferd, der Tränke oder dem Boden der Box.
 
 ## Scope
-- In: Regel 4 (Box antippen bzw. anklicken), Regel 18 (Maul und Tränke als Ziel), Regel 19 (alle
-  Körperstellen erreichbar ohne Drehen; Strich), Regel 20 (Hals und Schulter für die Hand), Regeln
-  21 und 23 (Box als Ziel; Ziehen und Antippen; am PC genügt die Maus).
+- In: Regel 4 (Box antippen bzw. anklicken: die Box, die Stelle ihres Schilds oder das Pferd
+  darin), Regel 6 (nur: Die ausgeblendete Vorderwand verdeckt in der Nahansicht keinen Treffer),
+  Regel 18 (Ziele beim Füttern: beim Antippen jede Stelle des Pferdes, beim Ziehen der Kopf; bei
+  Wasser die Tränke; woanders kein Treffer), Regel 19 (alle Körperstellen erreichbar ohne Drehen;
+  Strich), Regel 20 (Hals und Schulter für die Hand, auch auf der Decke), Regeln 21 und 23 (Box als
+  Ziel; Ziehen ab Button oder im Bild; Antippen; ein neuer Tipp wirkt sofort; am PC genügt die
+  Maus).
 - In, Module laut Architektur: `src/adapters/view3d/stable/pick-math.js` (rein),
-  `src/adapters/view3d/stable/hit-volumes.js`, `pick(ray, filter)` an der Stall-Szene,
+  `src/adapters/view3d/stable/hit-volumes.js`, `pick(ray, filter)` an der Stall-Szene mit den
+  Treffern `box`, `spot`, `pet`, `horse`, `mouth`, `trough`, `bedding`,
   `src/adapters/input/pointer-surface.js`, `src/adapters/input/stroke-gesture.js` (rein).
+- In: `pointer-surface.js` wertet Zeiger auf der Bühne aus und nimmt zusätzlich ein Ziehen an, das
+  auf einem dafür angemeldeten Button beginnt. Abbruch (`pointercancel`), zweiter Finger und
+  Loslassen außerhalb der Bühne sind geregelt.
 - In: Bildschirm-Koordinaten aller Ziele für Tests (Grundlage für den Testhaken des
   Stall-Bildschirms in STA-016 und für die Prüfung nach Regel 36).
 - In: Der Mindest-Weg eines Strichs ist ein Spielwert (`TUNING.stable.strokeMinTravel` aus STA-001,
   Anteil der kürzeren Bildschirmseite).
 - Out: Was ein Treffer bewirkt: Box öffnen und Streicheln (STA-016), Füttern und Tränken (STA-018),
-  Putzen (STA-019), Ausmisten und Einstreuen (STA-020).
+  Putzen (STA-019), Ausmisten und Einstreuen (STA-020). Dazu gehört, dass ein Futter gewählt bleibt,
+  wenn es kein Ziel trifft (STA-018).
 - Out: Wie viele Striche eine Körperstelle fertig machen und was Antippen dort bewirkt (Fachlogik,
   STA-002).
-- Out: Buttons, ihr Layout und der freie Bereich um das Pferd (STA-016). Symbol des gewählten
-  Werkzeugs oder Futters am Zeiger (STA-018 bis STA-020).
-- Out: Kamera und Stellung des Pferdes in der Box (STA-013). Pony-Körperbau (STA-009).
+- Out: Buttons, ihr Layout und der freie Bereich um das Pferd; Box-Schilder; Symbol der Hand, des
+  gewählten Werkzeugs oder Futters am Zeiger und die Bewegung, die das Spiel nach einem Tipp selbst
+  ausführt (`drag-ghost.js`, STA-016).
+- Out: Buttons für Futter und Werkzeuge, und dass ein Ziehen ab Button das Futter bzw. Werkzeug
+  zugleich wählt (STA-018 bis STA-020). Dieses Ticket meldet nur, auf welchem Button das Ziehen
+  begann.
+- Out: Kamera, Stellung des Pferdes in der Box und Aus- und Einblenden der Vorderwand (STA-013).
+  Lage von Krippe und Tränke, Vorderwand und Tür (STA-012). Pony-Körperbau (STA-009). Decke am Pferd
+  (STA-010).
 - Out: Tastatur im Stall (STA-016).
 
 ## Design (SSoT)
@@ -59,54 +86,94 @@ Kein UI. Das Ticket liefert Treffer-Erkennung und Zeiger-Auswertung ohne eigene 
 wird die Wirkung mit STA-016 und STA-018 bis STA-020.
 
 ## Akzeptanzkriterien
-Treffer:
+Treffer in der Gasse:
 - [ ] In der Gasse trifft ein Tipp bzw. Klick auf eine Box genau diese Box. Das gilt für belegte und
-  freie Boxen und auch für eine Nachbarbox, die nur teilweise im Bild ist. Ein Tipp auf Boden, Decke
-  oder Wand der Stallgasse trifft keine Box (Regel 4).
+  freie Boxen und auch für eine Nachbarbox, die nur teilweise im Bild ist (Regel 4).
+- [ ] In der Gasse trifft ein Tipp auf das Pferd oder Pony in einer Box (Kopf und Hals über der
+  Holzwand, Körper hinter dem Gitter) die Box dieses Pferdes (Regel 4).
+- [ ] In der Gasse trifft ein Tipp auf die Stelle, an der das Schild einer Box sitzt, diese Box
+  (Regel 4).
+- [ ] Ein Tipp auf den Boden oder das Dach der Stallgasse oder auf den Waschplatz trifft keine Box
+  (Regel 4).
+
+Treffer in der Nahansicht:
 - [ ] In der Nahansicht ist jede der 14 Körperstellen aus Regel 19 treffbar, ohne das Pferd zu
   drehen: Hals und Schulter, Rücken und Bauch, Kruppe, vier Beine, Kopf, Mähne, Schweif, vier Hufe.
   Das gilt auch für die abgewandten Beine und Hufe und für Pferd und Pony (Regel 19).
+- [ ] Die ausgeblendete Vorderwand der Box verdeckt in der Nahansicht keinen Treffer: Beine, Hufe,
+  Tränke und Boden der Box sind so treffbar, als wäre die Vorderwand nicht da (Regeln 6, 19).
 - [ ] Bei gewähltem Putzwerkzeug werden nur dessen Körperstellen getroffen (z. B. Hufkratzer: nur
   die vier Hufe; Schwamm: nur der Kopf). Liegt der Zeiger auf einer anderen Stelle des Pferdes, gibt
   es keinen Treffer (Regel 19).
 - [ ] Bei gewählter Hand trifft der Zeiger an Hals und Schulter die Streichel-Stelle, an anderen
   Stellen des Pferdes nicht (Regel 20).
-- [ ] Bei gewähltem Futter trifft der Zeiger am Maul das Maul; ein Tipp auf irgendeine Stelle des
-  Pferdes wird als Treffer am Pferd erkannt. Bei gewähltem Wasser trifft der Zeiger an der Tränke
-  die Tränke (Regeln 18, 23).
+- [ ] Eine aufgelegte Decke ändert die Treffer nicht: Hals und Schulter bleiben für die Hand
+  treffbar, auch dort, wo die Decke die Schulter bedeckt, und die Körperstellen unter der Decke
+  bleiben für Striegel und Kardätsche treffbar (Regeln 19, 20).
+- [ ] Bei gewähltem Futter (Heu, Hafer, Karotte, Apfel) trifft ein Antippen an jeder Stelle des
+  Pferdes das Pferd, auch an Beinen, Rumpf und Schweif (Regel 18).
+- [ ] Wird ein gezogenes Futter am Kopf des Pferdes losgelassen, ist das ein Treffer am Kopf. Dafür
+  genügt irgendeine Stelle des Kopfes, nicht nur das Maul. Wird es an einer anderen Stelle des
+  Pferdes losgelassen, gibt es keinen Treffer (Regel 18).
+- [ ] Bei gewähltem Wasser trifft der Zeiger an der Tränke die Tränke, beim Antippen und beim
+  Loslassen nach einem Ziehen. Am Pferd und an der Krippe gibt es mit Wasser keinen Treffer
+  (Regel 18).
+- [ ] Ein Futter, das neben dem Pferd, an der Tränke oder an der Krippe losgelassen oder angetippt
+  wird, ergibt keinen Treffer (Regel 18).
 - [ ] Bei gewählter Mistgabel oder gewähltem Stroh trifft der Zeiger auf dem Boden der Box die Box
   als Ziel (Regeln 21, 23).
 - [ ] Die Treffer folgen der Bewegung des Pferdes: Dreht es den Kopf oder hebt es einen Huf, trifft
   ein Tipp auf den sichtbaren Kopf bzw. Huf weiterhin Kopf bzw. Huf (Regel 19).
-- [ ] Für jede Körperstelle, das Maul, die Tränke und den Boden der Box lässt sich ein
+- [ ] Für jede Körperstelle, den Kopf des Pferdes, die Tränke und den Boden der Box lässt sich ein
   Bildschirmpunkt abfragen, an dem ein Tipp genau dieses Ziel trifft. Damit ist prüfbar, dass alle
   Ziele in der Nahansicht erreichbar sind (Regeln 19, 36).
 
 Antippen, Ziehen und Wischen:
-- [ ] Drücken und Loslassen an derselben Stelle, ohne dass ein Strich gezählt wurde, gilt als
-  Antippen dieser Stelle (Regel 23).
-- [ ] Ein Strich zählt erst, wenn der gedrückte Zeiger auf derselben Körperstelle einen
-  zusammenhängenden Mindest-Weg zurückgelegt hat (Spielwert). Kleines Zittern auf der Stelle zählt
-  nicht als Strich (Regel 19).
-- [ ] Wischt das Kind ohne Absetzen weiter über dieselbe Körperstelle (hin und her), zählt jeder
-  weitere Mindest-Weg als weiterer Strich (Regel 19).
+- [ ] Loslassen, ohne dass ein Strich gezählt wurde, gilt als Antippen des Ziels unter dem Punkt des
+  Loslassens. Einzige Ausnahme ist ein gezogenes Futter (siehe unten) (Regel 23).
+- [ ] Ein Strich zählt, sobald der gedrückte Zeiger auf derselben Körperstelle einen
+  zusammenhängenden Mindest-Weg zurückgelegt hat (Spielwert). Er wird in diesem Moment gemeldet,
+  nicht erst beim Loslassen. Kleines Zittern auf der Stelle zählt nicht als Strich (Regel 19).
+- [ ] Gezählt wird der zurückgelegte Weg, nicht die Entfernung vom Startpunkt: Wischt das Kind ohne
+  Absetzen hin und her über dieselbe Körperstelle, zählt jeder weitere Mindest-Weg als weiterer
+  Strich (Regel 19).
 - [ ] Wechselt der Zeiger beim Wischen auf eine andere Körperstelle, beginnt der Weg dort neu;
   Striche zählen immer für die Stelle, auf der sie ausgeführt wurden (Regel 19).
-- [ ] Ein Ziehen dauert bis zum Loslassen. Der Punkt des Loslassens bestimmt das Ziel, z. B. Maul
-  oder Tränke beim Füttern (Regel 18).
+- [ ] Ein Ziehen dauert bis zum Loslassen. Der Punkt des Loslassens bestimmt das Ziel, z. B. Kopf
+  des Pferdes oder Tränke beim Füttern (Regel 18).
+- [ ] Ein Futter (Heu, Hafer, Karotte, Apfel) gilt als gezogen, wenn das Drücken auf dem Button
+  dieses Futters begann oder wenn der gedrückte Zeiger im Bild mindestens den Mindest-Weg eines
+  Strichs zurückgelegt hat; dann zählt beim Loslassen nur der Kopf des Pferdes. Sonst ist es ein
+  Antippen, und jede Stelle des Pferdes zählt (Regeln 18, 23).
+- [ ] Ein Ziehen, das auf dem Button eines Werkzeugs oder Futters beginnt und ins Bild führt, wird
+  genauso ausgewertet wie ein Ziehen, das im Bild beginnt: Striche zählen, sobald der Zeiger über
+  einer Körperstelle liegt, und der Punkt des Loslassens bestimmt das Ziel. Die Auswertung gibt an,
+  auf welchem Button das Ziehen begann (Regel 23).
+- [ ] Drücken und Loslassen auf einem Button, ohne dass der Zeiger ins Bild führt, bleibt ein
+  gewöhnlicher Tipp auf diesen Button und ergibt kein Ziel im Bild (Regel 23).
+- [ ] Jedes Antippen und jeder gezählte Strich wird sofort gemeldet, auch wenn das Spiel gerade noch
+  eine Bewegung ausführt; es wird nichts zurückgehalten oder aufgestaut (Regel 23).
+- [ ] Bricht das Gerät einen Zeiger ab (z. B. durch eine Systemgeste), ergibt das weder ein Antippen
+  noch ein Ziel; bis dahin gezählte Striche bleiben gezählt (Regel 23).
+- [ ] Solange ein Zeiger gedrückt ist, werden weitere gleichzeitige Zeiger (z. B. ein zweiter
+  Finger) nicht ausgewertet (Regel 23).
+- [ ] Wird der Zeiger außerhalb des Bildes losgelassen (z. B. über einem Button oder außerhalb des
+  Fensters), ergibt das kein Ziel (Regel 23).
 - [ ] Maus, Finger und Stift führen bei gleicher Bewegung zum selben Ergebnis. Am PC genügt die
   Maus: Klick ist Antippen, Bewegen mit gedrückter Taste ist Ziehen; Bewegen ohne gedrückte Taste
   zählt nicht (Regel 23).
-- [ ] Ziehen und Wischen im Stall scrollen oder zoomen die Seite nicht und markieren keinen Text
-  (Regeln 18, 19).
+- [ ] Ziehen und Wischen im Stall scrollen oder zoomen die Seite nicht und markieren keinen Text,
+  auch wenn das Ziehen auf einem Button beginnt (Regeln 18, 19).
 
 ## Links
-- Konzept: [../concept.md](../concept.md) Regeln 4, 18, 19, 20, 21, 23, 36; Abschnitt
+- Konzept: [../concept.md](../concept.md) Regeln 4, 6, 18, 19, 20, 21, 23, 36; Abschnitt
   „Plattform-Ausprägungen"
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Fachlogik" (Werkzeuge, Körperstellen, Spielwerte), „3D" (Stall-Szene: Treffer; Pferd:
-  Treffer-Volumen), „Oberfläche" (Zeiger), „Entscheidungen" (rechnerische Treffer), „Tests"
-- Vorgänger: STA-005 (Pferde-Darstellung), STA-012 (Stall-Szene), STA-013 (Stall-Pferde und Kamera)
+  Abschnitte „Fachlogik" (Werkzeuge, Körperstellen, Spielwerte), „3D" (Stall-Szene: Layout,
+  Schnittansicht, Treffer; Pferd: Treffer-Volumen), „Oberfläche" (Zeiger, Box-Schilder),
+  „Entscheidungen" (rechnerische Treffer), „Tests"
+- Vorgänger: STA-005 (Pferde-Darstellung), STA-009 (Pony-Körperbau), STA-012 (Stall-Szene), STA-013
+  (Stall-Pferde und Kamera)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

@@ -18,6 +18,16 @@ eigenem Zustand. Der Spielstand kennt bisher genau ein Pferd.
 Welle 2 laut Architektur (PR „Grundlagen"). Für das Kind unsichtbar: „Mein Pferd", Begrüßung und
 Ergebnisanzeige sehen aus wie vorher. Weitere Pferde kommen erst mit dem Stall dazu (ab STA-016).
 
+Zwischenstand bis STA-016:
+- „Mein Pferd" bleibt bestehen und zeigt und ändert das Startpferd (Box 1). STA-016 ersetzt den
+  Bildschirm durch den Stall.
+- Begrüßung, Ergebnisanzeige und Reiten lesen schon das gewählte Pferd. Ein anderes Pferd wählen
+  kann das Kind erst im Stall (PR „Stall"); bis dahin ist das gewählte Pferd für das Kind das
+  Startpferd. Geprüft wird mit vorbereiteten Spielständen.
+- Schon erfüllte Einzugs-Bedingungen vermerkt das Spiel beim Start still, ohne Ankündigung
+  (Regeln 25, 26). Zu sehen ist davon nichts, bis der Stall mit dem PR „Stall" erscheint; dann
+  genügt das Zeichen am Menü-Eintrag (STA-022).
+
 Diagnose (Ist):
 - Der Spielstand hat einen Bereich `horse` mit Name, Fellfarbe, Kopfabzeichen und dem Merker, ob
   die Namensfrage beantwortet wurde (`src/application/settings-schema.js`).
@@ -43,43 +53,59 @@ auch den Stall zurück.
 ## Scope
 - In:
   - Regel 3 (Übernahme, Startzustand), Regel 24 (Versorgt-Zähler erhöhen und speichern), Regel 25
-    (schon erfüllte Bedingungen als anstehende Einzüge vermerken), Regel 27 (Vorgabe-Name und
-    eigener Name), Regel 30 (Begrüßung, Ergebnisanzeige und Reiten nutzen das gewählte Pferd),
-    Regel 32, Regel 33; Grenzfälle „Spielstand ohne Pferdenamen" und „Speichern nicht möglich".
+    (schon erfüllte Bedingungen als anstehende Einzüge vermerken; Bedingungen über den
+    Versorgt-Zähler), Regel 26 (keine Ankündigung für schon erfüllte Bedingungen; ein Einzug ist
+    sofort gespeichert), Regel 27 (Vorgabe-Name und eigener Name), Regel 30 (Begrüßung,
+    Ergebnisanzeige und Reiten nutzen das gewählte Pferd), Regel 32, Regel 33; Grenzfälle
+    „Spielstand ohne Pferdenamen" und „Speichern nicht möglich".
   - Module laut Architektur (Abschnitte „Datenformat", „Migration v1 → v2", „stable-service.js"):
     - `src/application/save-schema.js`: `SAVE_VERSION = 2`, `registerMigration`, `migrateSave`.
       `src/adapters/storage/local-store.js` ruft `migrateSave` einmal nach dem Lesen und vor der
       Bereinigung der Bereiche auf.
     - `src/application/stable-schema.js`: Bereich `stable` (Bereinigung, Vorgaben), Migration 2,
-      Einstellungsfeld `stableHelpSeen`. Der Bereich `horse` ist nicht mehr registriert; seine
+      Einstellungsfeld `stableHelpSeen`. Die Angaben eines einzelnen Pferdes bereinigt die reine
+      Funktion `sanitizeHorse` aus STA-002; hier kommt die Bereinigung des ganzen Bereichs dazu
+      (Boxen 1 bis 8, Box 1 immer vorhanden, gewähltes Pferd, erfüllte Bedingungen, unbekannte
+      Felder bleiben).
+    - `src/application/settings-schema.js`: Der Bereich `horse` ist nicht mehr registriert; seine
       Daten bleiben im Spielstand stehen.
     - `src/application/stable-service.js`: einziger Schreiber des Bereichs `stable` (`stableView`,
       `horseView`, `selectedHorse`, `selectHorse`, `renameHorse`, `setHorseAppearance`, `careFor`,
       `applyRideNeeds`, `takeOffBlanket`, `syncMoveIns`, `pendingMoveIns`, `moveIn`,
       `resetStable`). `syncMoveIns` wird beim App-Start aufgerufen (Ergebnis ignoriert) und in
-      `careFor` nach einem „versorgt"; noch nicht aus der Ritt-Sitzung.
+      `careFor` nach einem „versorgt" (Ergebnis in `CareOutcome.newHorses`); noch nicht aus der
+      Ritt-Sitzung.
     - `src/application/horse-service.js` und `src/application/start-flow.js` arbeiten auf dem
       Stall-Bereich (Namensfrage, Anzeige-Name).
     - `src/application/progress-service.js`: `resetProgress` setzt auch den Stall zurück.
     - Alle Leser von `store.get('horse')` lesen das gewählte Pferd: Begrüßung
       (`src/adapters/ui/screens/profile/register.js`), `src/adapters/ui/screens/ride-screen.js`
-      (nur Lesezugriff), „Mein Pferd" (`src/adapters/ui/screens/profile/my-horse-screen.js`,
-      bearbeitet das Startpferd), Ergebnisanzeige (`src/adapters/ui/screens/courses/screens.js`).
-    - `tests/support/test-ports.js`.
+      (nur Lesezugriff), Ergebnisanzeige (`src/adapters/ui/screens/courses/screens.js`). „Mein
+      Pferd" (`src/adapters/ui/screens/profile/my-horse-screen.js`) zeigt und ändert bis STA-016
+      das Startpferd (Box 1).
+    - Tests: `tests/support/test-ports.js`. Die Smoke-Tests `tests/smoke/profile.spec.js` und
+      `tests/smoke/ride.spec.js` lesen den Bereich `stable` (Box 1 bzw. gewähltes Pferd) statt
+      `horse`. Ihre vorbereiteten Spielstände mit dem Bereich `horse` bleiben als Spielstände der
+      bisherigen Version gültig.
   - SRT-Konzept anpassen: Regel 44 (Speicherung mehrerer Pferde und des Stall-Zustands), Regel 48
     (Verhalten von „Fortschritt löschen").
 - Out:
   - Vorgaben je Box und Vorgabe-Namen als Daten und Texte (Regel 27): STA-001.
-  - Pflege-Regeln selbst (was eine Aktion bewirkt, wann ein Pferd versorgt ist): STA-002. Hier
-    nur Speichern und Zähler.
+  - Pflege-Regeln selbst (was eine Aktion bewirkt, wann ein Pferd versorgt ist) und die Bereinigung
+    der Angaben eines einzelnen Pferdes als reine Funktion: STA-002. Hier nur Speichern, Zähler und
+    die Anwendung beim Laden.
   - Wann Bedürfnisse durch Reiten entstehen und wann die Decke abgenommen wird: STA-008.
   - Je Bestleistung das Pferd speichern (Regeln 31, 32): STA-008.
   - Neue Pferde beim Reiten erkennen: STA-008.
   - Größe beim Reiten (Pony): STA-015.
   - Stall-Oberfläche, Wegfall von „Mein Pferd", Name und Aussehen je Pferd im Stall: STA-016.
     Größe wählen: STA-017. Pferd mit „Reiten" wählen und Satteln (Regeln 28, 30): STA-021.
-  - Ankündigung, Zeichen am Menü-Eintrag, Einzugs-Moment und Text der Sicherheitsabfrage
-    (Regeln 26, 33): STA-022.
+  - Wann ein Einzug beginnt (Regeln 8, 26): STA-003. Ankündigung (auch im Stall, wenn der
+    Versorgt-Zähler 5 bzw. 15 erreicht), Zeichen am Menü-Eintrag, Einzug im Bild und Text der
+    Sicherheitsabfrage (Regeln 26, 33): STA-022.
+  - Nasses Fell nach dem Abspritzen (Regel 22) wird nicht gespeichert; es gehört zur Darstellung
+    (STA-013). Krippe und Tränke je Box (Regel 15) folgen den gespeicherten Bedürfnissen und haben
+    keinen eigenen Wert im Spielstand (STA-012, STA-013).
   - Setzen des Tipps-Merkers durch „Verstanden" (Regel 37): STA-023.
 
 ## Design (SSoT)
@@ -163,19 +189,23 @@ woher ihre Daten kommen.
   das Startpferd gewählt ist (Regel 30).
 - [ ] „Parcours" und „Freier Modus" im Hauptmenü reiten mit Fellfarbe und Kopfabzeichen des
   gewählten Pferdes (Regel 30).
-- [ ] „Mein Pferd" zeigt und ändert weiter Name, Fellfarbe und Kopfabzeichen des Startpferdes. Jede
-  Änderung ist sofort am Pferd sichtbar und gespeichert (Regel 32, SRT-Regel 43).
+- [ ] „Mein Pferd" zeigt und ändert weiter Name, Fellfarbe und Kopfabzeichen des Startpferdes in
+  Box 1. Jede Änderung ist sofort am Pferd sichtbar und gespeichert (Regel 32, SRT-Regel 43).
 
 ### Versorgt-Zähler und Einzüge
 - [ ] Wird das letzte offene Bedürfnis eines Pferdes erfüllt, steigt der Versorgt-Zähler um 1 und
   ist sofort gespeichert (Regel 24).
+- [ ] Ist „verschwitzt" das letzte offene Bedürfnis, steigt der Versorgt-Zähler schon mit dem Start
+  von Trockenführen bzw. Abspritzen um 1, nicht erst am Ende des Ablaufs (Regeln 22, 24).
 - [ ] Der Versorgt-Zähler gilt über alle Pferde: Werden zwei verschiedene Pferde versorgt, steigt
   er um 2 (Regel 24).
 - [ ] Wurde ein Pferd mehrmals geritten und dann einmal versorgt, steigt der Zähler um 1 (Regel 24).
 - [ ] Eine Pflege-Aktion, die nicht das letzte offene Bedürfnis erfüllt, und jede Pflege-Aktion an
   einem Pferd ohne offene Bedürfnisse ändern den Zähler nicht (Regeln 16, 24).
-- [ ] Erreicht der Versorgt-Zähler 5 bzw. 15, ist die Einzugs-Bedingung von Box 7 bzw. Box 8 als
-  erfüllt gespeichert, und der Einzug steht an (Regel 25).
+- [ ] Erreicht der Versorgt-Zähler 5 bzw. 15, ist die Einzugs-Bedingung von Box 7 bzw. Box 8 sofort
+  als erfüllt gespeichert, und der Einzug steht an (Regeln 25, 32).
+- [ ] Die Pflege-Aktion, mit der der Versorgt-Zähler 5 bzw. 15 erreicht, meldet das neue Pferd für
+  Box 7 bzw. Box 8 genau einmal. Jede andere Pflege-Aktion meldet kein neues Pferd (Regeln 25, 26).
 - [ ] Ein bestehender Spielstand, der Einzugs-Bedingungen schon erfüllt, hat nach dem Start dieser
   Version genau diese Einzüge als anstehend gespeichert, in Reihenfolge der Box-Nummer. Beispiel:
   Parcours 1 und 3 beendet und 3 Auszeichnungen erhalten ergibt anstehende Einzüge für Box 2, 3
@@ -184,10 +214,10 @@ woher ihre Daten kommen.
   Eintrag in einer Ergebnisanzeige (Regel 26).
 - [ ] Eine einmal erfüllte Bedingung bleibt erfüllt und wird kein zweites Mal vermerkt: Jede
   Bedingung bringt genau ein Pferd (Regel 25).
-- [ ] Nach einem Einzug steht das neue Pferd mit den Vorgaben seiner Box (Vorgabe-Name, Größe,
-  Fellfarbe, Kopfabzeichen) im Spielstand, ohne offene Bedürfnisse, ohne gegebene Extras, mit
-  sauberer Box und ohne Decke. Der Einzug steht nicht mehr an. Nach dem Neuladen ist das unverändert
-  (Regeln 27, 32).
+- [ ] Ein Einzug ist sofort gespeichert: Danach steht das neue Pferd mit den Vorgaben seiner Box
+  (Vorgabe-Name, Größe, Fellfarbe, Kopfabzeichen) im Spielstand, ohne offene Bedürfnisse, ohne
+  gegebene Extras, mit sauberer Box und ohne Decke. Der Einzug steht nicht mehr an. Wird die App
+  direkt danach geschlossen oder neu geladen, ist das unverändert (Regeln 26, 27, 32).
 
 ### Fortschritt löschen
 - [ ] „Fortschritt löschen" entfernt alle Pferde außer dem Startpferd (Regel 33).
@@ -207,18 +237,19 @@ woher ihre Daten kommen.
   (Regeln 32, 33).
 
 ## Links
-- Konzept: [../concept.md](../concept.md) Regeln 2, 3, 11, 16, 24, 25, 26, 27, 30, 32, 33;
+- Konzept: [../concept.md](../concept.md) Regeln 2, 3, 11, 16, 22, 24, 25, 26, 27, 30, 32, 33;
   Grenzfälle „Spielstand ohne Pferdenamen", „Speichern nicht möglich"
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Datenformat" („Spielstand v2", „Migration v1 → v2"), „Anwendungs-Dienste"
-  („stable-service.js"), „Entscheidungen" (Migration auf Speicher-Ebene; anstehende Einzüge
+  („stable-service.js"), „Umsetzungswellen und Datei-Ownership" (Zwischenstand zwischen den beiden
+  PRs, `ride-screen.js`), „Entscheidungen" (Migration auf Speicher-Ebene; anstehende Einzüge
   abgeleitet)
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 43, 46, 47, 56; anzupassen mit diesem Ticket: Regeln 44 und 48
-- Vorgänger: STA-002; bisheriger Stand aus
+- Vorgänger: STA-002 (Fachlogik und Bereinigung je Pferd); bisheriger Stand aus
   [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md)
-- Nachfolger: STA-008, STA-015, STA-016, STA-022
+- Nachfolger: STA-008, STA-015, STA-016
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

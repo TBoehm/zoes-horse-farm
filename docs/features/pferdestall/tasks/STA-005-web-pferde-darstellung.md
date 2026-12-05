@@ -37,7 +37,17 @@ Soll:
 | Darstellungs-Stufen | nur voll animiert | „voll" und „ruhig" (eine Pose, eingefroren, vereinfacht) |
 | Zeichnen außerhalb des Bildes | Reitpferd immer; Koppel mit eigener Hüllkugel | feste Hüllkugel am Pferd; ruhige Pferde werden außerhalb des Bildes nicht gezeichnet |
 | Pflege am Pferd | keine Andockstellen | Haken für Pflege-Optik, Decke, Sattel, Pflege-Haltung und Reaktionen, noch ohne Wirkung |
-| Welches Pferd ist voll dargestellt | nicht geregelt | reine Stufen-Regel je Grafikstufe (Regel 9) |
+| Welches Pferd ist voll dargestellt, mit welcher Detailstufe | nicht geregelt | reine Stufen-Regel je Grafikstufe (Regel 9; Architektur, Tabelle „Darstellungs-Stufen") |
+
+Stufen-Regel laut Architektur (Tabelle „Darstellungs-Stufen"):
+
+| | Niedrig | Mittel | Hoch |
+| --- | --- | --- | --- |
+| Pferd vor der Kamera | voll, niedrige Detailstufe | voll, mittlere Detailstufe | voll, hohe Detailstufe |
+| übrige Pferde | ruhig, niedrige Detailstufe | ruhig, niedrige Detailstufe | bewegt, mittlere Detailstufe |
+
+Steht die Kamera vor einer freien Box (Regel 4 erlaubt das), gibt es kein Pferd vor der Kamera:
+Dann zählen alle Pferde zu den übrigen.
 
 ## Ziel
 Viele Pferde lassen sich gleichzeitig zeigen, ohne mehr Grafikspeicher für ihre Form und ohne
@@ -47,8 +57,10 @@ Pflege-Optik und Pflege-Bewegung finden am Pferd feste Andockstellen vor.
 ## Scope
 - In:
   - Regel 9: ruhige, vereinfachte Pferde auf „Niedrig" und „Mittel", alle Pferde bewegt auf „Hoch";
-    viele Pferde ohne mehr Grafikspeicher für ihre Form.
-  - Regel 15: vereinfacht dargestellte Pferde zeigen keine Bedürfnisse.
+    welche Detailstufe ein Pferd auf welcher Grafikstufe hat; viele Pferde ohne mehr Grafikspeicher
+    für ihre Form.
+  - Andockstellen am Pferd für Pflege-Optik, Decke, Sattel, Pflege-Haltung und Reaktionen
+    (Vorbereitung für die Regeln 15, 17, 22 und 28), noch ohne Wirkung.
   - Module laut Architektur (Abschnitte „Pferd (`view3d/horse/`)" und „Stall-Szene
     (`view3d/stable/`)", Tabelle „Darstellungs-Stufen"):
     - `src/adapters/view3d/horse/geometry-cache.js`: geteilte Geometrie, Schlüssel
@@ -57,15 +69,22 @@ Pflege-Optik und Pflege-Bewegung finden am Pferd feste Andockstellen vor.
       vorerst nur `horse`), `setTier('full' | 'calm')`, feste Hüllkugel (`boundingSphere`), Haken
       `setLook`, `setBlanket`, `setTack`, `setCare`, `emote` (alle leer). STA-005 legt alle Haken
       an, damit die Datei zu jeder Zeit genau einen Besitzer hat.
-    - `src/adapters/view3d/stable/stable-lod.js` (rein): `horseTier({ level, box, focusBox })`.
+    - `src/adapters/view3d/stable/stable-lod.js` (rein): `horseTier({ level, box, focusBox })`
+      liefert je Pferd Darstellungs-Stufe und Detailstufe.
 - Out:
+  - Regel 15 (vereinfacht dargestellte Pferde zeigen keine Bedürfnisse; nur das voll dargestellte
+    Pferd zeigt sie): STA-013 gibt den Pflege-Zustand aus dem Bestand nur an die Pferde weiter, die
+    ihn zeigen sollen. In diesem Ticket sind die Haken ohne Wirkung; ein Nachweis wäre hier leer.
   - Pony-Körperbau und Größe `pony` (STA-009).
-  - Schmutz, Schweiß, nasses Fell, Decke, Sattel am Pferd (STA-010).
+  - Schmutz, Schweiß, nasses Fell, Glanz, Decke und Sattel am Pferd, auch die Decke am ruhig
+    dargestellten Pferd (STA-010).
   - Fressen, Trinken, Huf geben, Reaktionen (STA-011).
-  - Pferde im Stall anordnen, Kamera, Wechsel der Stufe beim Wechsel der Box, halbe Bildrate der
-    übrigen Pferde auf „Hoch" (STA-013).
-  - Speicher-Abschätzung und Budgets des Stalls (STA-012).
-  - Bedürfnisse am voll dargestellten Pferd und als Symbole (STA-010, STA-011, STA-016).
+  - Pferde im Stall anordnen, Kamera, Anwenden der Stufen-Regel beim Wechsel der Box, halbe
+    Bildrate der übrigen Pferde auf „Hoch" (STA-013).
+  - Speicher-Abschätzung und Budgets des Stalls (STA-012; rechnet mit den Kennzahlen der Pferde aus
+    diesem Ticket: Dreiecke je Detailstufe, geteilte Geometrie je Größe und Detailstufe). Nachweis
+    mit acht echten Pferden: STA-013.
+  - Bedürfnisse am voll dargestellten Pferd und als Symbole (STA-010, STA-011, STA-013, STA-016).
 
 ## Design (SSoT)
 Kein UI. Es ändert sich nur, wie Pferde intern dargestellt werden; am Bild von Reitpferd und Koppel
@@ -73,12 +92,19 @@ Kein UI. Es ändert sich nur, wie Pferde intern dargestellt werden; am Bild von 
 
 ## Akzeptanzkriterien
 ### Stufen-Regel
-- [ ] Auf den Grafikstufen „Niedrig" und „Mittel" gilt genau ein Pferd als voll dargestellt und
+- [ ] Auf den Grafikstufen „Niedrig" und „Mittel" gilt höchstens ein Pferd als voll dargestellt und
   animiert: das Pferd, vor dessen Box die Kamera steht bzw. dessen Nahansicht offen ist. Alle
   übrigen Pferde gelten als ruhig und vereinfacht (Regel 9).
-- [ ] Auf der Grafikstufe „Hoch" gilt kein Pferd als ruhig: Alle Pferde sind bewegt (Regel 9).
+- [ ] Steht die Kamera auf „Niedrig" oder „Mittel" vor einer freien Box, gilt kein Pferd als voll
+  dargestellt: Alle Pferde gelten als ruhig und vereinfacht (Regel 9).
 - [ ] Wechselt das Pferd vor der Kamera, gilt auf „Niedrig" und „Mittel" danach das bisherige Pferd
   als ruhig und das neue als voll dargestellt (Regel 9).
+- [ ] Das voll dargestellte Pferd hat auf „Niedrig" die niedrige und auf „Mittel" die mittlere
+  Detailstufe (Regel 9).
+- [ ] Auf der Grafikstufe „Hoch" gilt kein Pferd als ruhig: Alle Pferde sind bewegt (Regel 9).
+- [ ] Auf „Hoch" hat nur das Pferd vor der Kamera die hohe Detailstufe; alle übrigen Pferde haben
+  die mittlere Detailstufe. Steht die Kamera vor einer freien Box, hat kein Pferd die hohe
+  Detailstufe (Regel 9).
 
 ### Ruhiges Pferd
 - [ ] Ein ruhiges Pferd steht in einer natürlichen Stand-Pose still: Körper, Beine, Kopf, Ohren,
@@ -87,9 +113,6 @@ Kein UI. Es ändert sich nur, wie Pferde intern dargestellt werden; am Bild von 
   Animations-Rechnung an (Regel 9).
 - [ ] Ein ruhiges Pferd ist vereinfacht: Es hat nicht mehr Dreiecke als ein Pferd auf der
   Grafikstufe „Niedrig" (Regel 9).
-- [ ] Ein ruhiges Pferd zeigt kein Zeichen eines Bedürfnisses, auch wenn bei ihm Bedürfnisse offen
-  sind: keine Schmutzflecken, kein Schweiß, der Kopf ist nicht zu Futter oder Tränke gedreht
-  (Regel 15).
 - [ ] Wechselt ein Pferd zwischen ruhig und voll dargestellt, gibt es keinen sichtbaren Sprung der
   Pose: Die Bewegung beginnt aus der ruhigen Pose heraus und endet in ihr (Regel 9, SRT-Regel 24).
 - [ ] Ein ruhiges Pferd, das ganz außerhalb des Bildes steht, wird nicht gezeichnet. Ragt es ins
@@ -110,7 +133,7 @@ Kein UI. Es ändert sich nur, wie Pferde intern dargestellt werden; am Bild von 
 ### Haken für Pflege
 - [ ] Jedes Pferd nimmt Angaben zu Schmutz, Schweiß und Nässe, zur Decke, zum Sattel, zur
   Pflege-Haltung (Kopf, Fressen, Huf) und zu Reaktionen schon entgegen. Sie lösen keinen Fehler aus
-  und ändern in diesem Ticket nichts am Bild (Regeln 9, 15).
+  und ändern in diesem Ticket nichts am Bild (Regeln 15, 17, 22, 28).
 
 ### Bestehendes bleibt
 - [ ] Das Reitpferd sieht auf allen drei Grafikstufen aus wie vorher und bewegt sich wie vorher.
@@ -120,15 +143,16 @@ Kein UI. Es ändert sich nur, wie Pferde intern dargestellt werden; am Bild von 
   Grafikspeicher als vorher (SRT-Regeln 3, 4).
 
 ## Links
-- Konzept: [../concept.md](../concept.md) Regeln 9, 15 (dazu 2, 4, 11)
+- Konzept: [../concept.md](../concept.md) Regel 9 (dazu 2, 4, 11; Andockstellen für die Regeln 15,
+  17, 22, 28)
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Pferd (`view3d/horse/`)", „Stall-Szene (`view3d/stable/`)" (Tabelle
-  „Darstellungs-Stufen"), „Umsetzungswellen und Datei-Ownership"
+  Abschnitte „Pferd (`view3d/horse/`)", „Stall-Szene (`view3d/stable/`)" (Schnittstelle
+  `StableHorse`, Tabelle „Darstellungs-Stufen"), „Umsetzungswellen und Datei-Ownership"
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 3, 4, 24
 - Vorgänger: [SRT-017](../../springreiten-trainer/tasks/SRT-017-web-pferde-anatomie.md)
-- Nachfolger: STA-009, STA-010, STA-011, STA-013
+- Nachfolger: STA-009, STA-010, STA-011, STA-012, STA-013, STA-014
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
