@@ -68,23 +68,27 @@ Abzeichen).
    neu) beginnt mit Größe Pferd, ohne offene Bedürfnisse, ohne gegebene Extras, mit sauberer Box und
    ohne Decke.
 4. Der Stall MUSS als 3D-Szene erscheinen: eine Stallgasse mit Boxen, in jeder belegten Box steht das
-   Pferd sichtbar. Das Kind bewegt sich nicht selbst durch den Stall. Es gibt zwei Ansichten:
+   Pferd sichtbar, und an der Box steht sein Name. Das Kind bewegt sich nicht selbst durch den
+   Stall. Es gibt zwei Ansichten:
    - Gasse: Die Kamera steht vor einer Box. Zwei Pfeil-Buttons (am PC auch die Pfeiltasten) lassen
      sie zur Nachbarbox gleiten, auch zu freien Boxen. An Box 1 und Box 8 endet die Reihe; der Pfeil
      in diese Richtung ist dort ausgegraut und ohne Wirkung.
-   - Nahansicht (Regel 6): WENN das Kind eine belegte Box antippt bzw. anklickt, MUSS die Kamera zu
-     dieser Box gleiten und ihre Nahansicht öffnen (ein Tipp genügt). Am PC öffnet auch Enter die
+   - Nahansicht (Regel 6): WENN das Kind eine belegte Box antippt bzw. anklickt (die Box, ihr
+     Namensschild oder das Pferd darin), MUSS die Kamera zu dieser Box gleiten und ihre Nahansicht
+     öffnen (ein Tipp genügt). Am PC öffnet auch Enter die
      Nahansicht der Box, vor der die Kamera steht. Das Antippen einer freien Box lässt die Kamera
      nur hingleiten; Enter vor einer freien Box bewirkt nichts.
 5. Freie Boxen MÜSSEN ohne Pferd erscheinen und mit einem Symbol und kurzem Text zeigen, welche
    Bedingung dieser Box (Regel 25) das Pferd einziehen lässt. Sie zeigen keinen Fortschrittsbalken
    und keine Mahnung.
-6. Die Nahansicht MUSS zeigen: das Pferd groß in seiner Box, seinen Namen, seine offenen Bedürfnisse
+6. Die Nahansicht MUSS zeigen: das Pferd groß in seiner Box (die Vorderwand der Box mit Tür ist in
+   der Nahansicht ausgeblendet, damit das ganze Pferd bis zu den Hufen, die Krippe und die Tränke
+   frei zu sehen sind), seinen Namen, seine offenen Bedürfnisse
    als Symbole und sieben große Symbol-Buttons: Füttern, Putzen, Streicheln, Box, Nach dem Ritt,
    Aussehen/Name, Reiten. Alle sieben sind in der Nahansicht immer vorhanden, unabhängig von offenen
    Bedürfnissen. Füttern, Putzen, Box und Nach dem Ritt öffnen je eine Auswahl ihrer Futter,
-   Werkzeuge bzw. Aktionen (Regeln 18, 19, 21, 22). Eine offene Auswahl ersetzt die sieben Buttons
-   und die Pfeile durch ihre eigenen Buttons, bis sie mit „Zurück" geschlossen wird; es ist immer
+   Werkzeuge bzw. Aktionen (Regeln 18, 19, 21, 22). Eine offene Auswahl ersetzt die sieben Buttons,
+   die Pfeile und den ?-Button durch ihre eigenen Buttons, bis sie mit „Zurück" geschlossen wird; es ist immer
    höchstens eine Auswahl offen. Das Öffnen einer Auswahl wählt noch nichts; erst ein Tipp auf ein
    Futter oder Werkzeug wählt es (Regel 20). „Streicheln" streichelt das Pferd (Regel 20). Die Pfeil-Buttons (am PC auch die Pfeiltasten) wechseln in
    der Nahansicht zum nächsten belegten Pferd in dieser Richtung (freie Boxen werden übersprungen);
@@ -122,10 +126,12 @@ Abzeichen).
    mehr Grafikspeicher brauchen als der Reitplatz auf dieser Stufe. Auf der beim Reiten automatisch erreichten Stufe MÜSSEN auch im Stall im Mittel
    mindestens 50 fps erreicht werden (wie Regel 3 des Springreiten-Trainers). Ist die
    Bildraten-Anzeige eingeschaltet, zeigt sie die Bildrate auch im Stall.
-10. Der Absturzschutz gilt im Stall wie beim Reiten. FALLS im Stall die 3D-Darstellung verloren geht,
-    DANN MUSS eine Hinweis-Ebene über dem Stall erscheinen (Hinweis; nach Zeitablauf „Bitte lade die
+10. Der Absturzschutz gilt im Stall wie beim Reiten. FALLS im Stall die 3D-Darstellung verloren geht
+    (auch während der Stall geladen wird), DANN MUSS eine Hinweis-Ebene über dem Stall erscheinen (Hinweis; nach Zeitablauf „Bitte lade die
     Seite neu" mit Button, wie im Pausemenü beim Reiten); nach der Wiederherstellung MUSS der Stall
-    im selben Zustand weiter bedienbar sein. Die Folgen für die Grafikstufe sind dieselben wie in
+    im selben Zustand weiter bedienbar sein. Ein laufendes Trockenführen oder Abspritzen endet bei
+    einem Verlust wie mit „Zurück" (Regel 22); ein laufender Einzug gilt als abgeschlossen
+    (Regel 26). Die Folgen für die Grafikstufe sind dieselben wie in
     Regel 4 des Springreiten-Trainers.
 
 ### Aussehen und Ponys
@@ -160,7 +166,10 @@ Abzeichen).
     verändern sich Bedürfnisse und Box nie, auch nicht über Tage. Mehrmals reiten ohne Versorgung
     dazwischen addiert nichts.
 15. Offene Bedürfnisse MÜSSEN im Stall am Pferd sichtbar sein (Schmutzflecken im Fell, Schweiß, Pferd
-    dreht den Kopf zum Futter bzw. zur Tränke) und in der Nahansicht als Symbole. Auf „Niedrig" und
+    dreht den Kopf zum Futter bzw. zur Tränke; sind Hunger und Durst zugleich offen, zum Futter)
+    und in der Nahansicht als Symbole. Krippe und Tränke jeder Box zeigen dasselbe: Solange Hunger
+    offen ist, ist die Krippe leer, sonst liegt Heu darin; solange Durst offen ist, steht wenig
+    Wasser in der Tränke, sonst ist sie gefüllt. Auf „Niedrig" und
     „Mittel" MUSS das nur das voll dargestellte Pferd zeigen (Regel 9); vereinfacht dargestellte
     Pferde zeigen keine Bedürfnisse. Auf dem Reitplatz
     sieht jedes Pferd immer gepflegt aus. Texte und Darstellung sind neutral-freundlich („Möchtest du
@@ -171,7 +180,9 @@ Abzeichen).
     sauber ist), ohne dass sich ein Bedürfnis ändert. Die Grenze für Extras (Regel 18), der Zustand
     der Box (Regel 21) und die Decke (Regel 22) ändern sich dabei wie beschrieben.
 17. WENN das letzte offene Bedürfnis erfüllt wird, MUSS das Pferd sichtbar zufrieden reagieren (Ohren
-    entspannt, Schnauben, glänzendes Fell, Wiehern). Die Box ist kein Bedürfnis: Ausmisten ist
+    entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern). Erfüllt der Start von
+    Trockenführen oder Abspritzen (Regel 22) das letzte Bedürfnis, reagiert das Pferd so, sobald es
+    wieder in seiner Box steht. Die Box ist kein Bedürfnis: Ausmisten ist
     freiwillig und zählt nicht für „versorgt" (Regel 24).
 
 ### Pflege
@@ -182,7 +193,9 @@ Abzeichen).
     Hunger, nur Wasser den Durst. Hafer, Karotte und Apfel sind Extras mit einer gemeinsamen Grenze
     je Pferd (Anzahl ist ein Spielwert, Richtwert 3); ist sie erreicht, zeigt das Pferd freundlich,
     dass es satt ist, und nimmt kein Extra mehr. Die Grenze wird wieder frei, sobald für dieses Pferd
-    nach Regel 14 Bedürfnisse entstehen. Das Pferd kaut sichtbar und hörbar.
+    nach Regel 14 Bedürfnisse entstehen. Das Pferd kaut sichtbar und hörbar. Beim Antippen zählt
+    jede Stelle des Pferdes, beim Ziehen der Kopf des Pferdes. Ein Futter, das woanders losgelassen
+    oder angetippt wird, bewirkt nichts und bleibt gewählt.
 19. Putzen: Es MUSS 6 Werkzeuge geben, in der echten Reihenfolge vorgeschlagen: Striegel,
     Wurzelbürste, Kardätsche, Schwamm, Mähnenkamm, Hufkratzer. Das Kind wischt mit dem Werkzeug über
     das Pferd; Schmutz fällt sichtbar und hörbar ab. Die Reihenfolge ist ein Vorschlag (das nächste
@@ -208,7 +221,8 @@ Abzeichen).
     hat drei Zustände: schmutzig, ausgemistet, sauber. Ausmisten macht aus „schmutzig"
     „ausgemistet", Einstreuen aus „ausgemistet" „sauber"; Einstreuen ist erst nach dem Ausmisten
     wählbar (vorher ausgegraut). In einer sauberen Box zeigen beide Aktionen nur eine kurze
-    freundliche Reaktion ohne Änderung. Eine Box wird nur nach Regel 14 schmutzig.
+    freundliche Reaktion ohne Änderung. In einer ausgemisteten Box zeigt die Mistgabel freundlich,
+    dass jetzt frisches Stroh fehlt, ohne Änderung. Eine Box wird nur nach Regel 14 schmutzig.
 22. Nach dem Ritt: Das Kind MUSS das Pferd trockenführen oder abspritzen können; beides ist
     gleichwertig und erfüllt das Bedürfnis „verschwitzt". Beides startet mit einem Tipp und läuft
     dann von selbst ab (Dauer ist ein Spielwert, Richtwert 10–15 Sekunden): Beim Trockenführen geht
@@ -218,7 +232,9 @@ Abzeichen).
     Ablaufs sind die Buttons der Auswahl ohne Wirkung; „Zurück" bzw. Esc beendet den Ablauf
     vorzeitig, das Pferd steht dann sofort wieder in seiner Box (Nahansicht). Wird die App
     währenddessen geschlossen, steht das Pferd beim nächsten Öffnen in seiner Box. Nach dem Ablauf
-    (regulär oder vorzeitig beendet) ist die Auswahl geschlossen. Außerdem MUSS das Kind dem Pferd
+    (regulär oder vorzeitig beendet) ist die Auswahl geschlossen. Nach dem Abspritzen ist das Fell
+    kurz nass und trocknet von selbst (nur zum Anschauen, nicht gespeichert; nach dem Verlassen des
+    Stalls ist es trocken). Außerdem MUSS das Kind dem Pferd
     jederzeit eine Decke auflegen und wieder abnehmen können (dritte Aktion der Auswahl „Nach dem
     Ritt"). Die Decke ist nur zum Anschauen und nur im Stall sichtbar. Sie wird automatisch
     abgenommen, wenn das Kind ein Putzwerkzeug für den Körper benutzt (Striegel, Kardätsche), wenn
@@ -228,7 +244,10 @@ Abzeichen).
     Körperstelle bzw. des Pferdes oder der Box; das Spiel führt die Bewegung dann an dieser Stelle
     selbst aus. Beim Putzen macht ein Tipp auf eine Körperstelle diese Stelle für das gewählte
     Werkzeug ganz fertig (das Spiel führt alle Striche aus). Beim Streicheln genügt ein Tipp auf
-    Hals oder Schulter oder auf den Button „Streicheln". Am PC genügt die Maus.
+    Hals oder Schulter oder auf den Button „Streicheln". Am PC genügt die Maus. Ein Ziehen darf auf
+    dem Button des Werkzeugs bzw. Futters beginnen (das wählt es zugleich) oder, wenn es schon
+    gewählt ist, direkt im Bild. Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch eine
+    Bewegung ausführt; es wird nichts aufgestaut.
 
 ### Neue Pferde
 
@@ -261,9 +280,14 @@ Abzeichen).
     Auszeichnung, und nicht noch einmal in der Ergebnisanzeige. Im Stall (Versorgt-Zähler) erscheint
     sie als kurze Einblendung.
     Solange Einzüge anstehen, MUSS der Menüeintrag „Stall" im Hauptmenü ein kleines Zeichen für ein
-    neues Pferd tragen. Für Bedingungen, die ein bestehender Spielstand beim ersten Start dieser
-    Version schon erfüllt (Regel 25), gibt es keine eigene Ankündigung; das Zeichen genügt.
-    Der Einzug selbst (Pferd kommt in seine Box, Freude) findet im Stall statt (Regel 8). Nach dem
+    neues Pferd tragen. Für Bedingungen, die schon erfüllt sind, wenn das Kind die
+    Version mit dem Stall zum ersten Mal startet (Regel 25), gibt es keine eigene Ankündigung; das
+    Zeichen genügt. Die Ankündigung nennt weder Name noch Box („Ein neues Pferd zieht in deinen
+    Stall ein!").
+    Der Einzug selbst (Pferd kommt in seine Box, Freude) findet im Stall statt (Regel 8); er läuft
+    von selbst ab und gilt als geschehen und gespeichert, sobald er beginnt (wird die App
+    währenddessen geschlossen, steht das Pferd beim nächsten Öffnen mit seinen Vorgaben in seiner
+    Box). Nach dem
     Einzug zeigt das Spiel die Vorgaben des Pferdes (Regel 27) in „Aussehen/Name"; das Kind kann sie
     ändern und später jederzeit wieder ändern. Dort gibt es statt „Zurück" nur „Weiter" (am PC wirkt
     Esc wie „Weiter"): Es übernimmt die angezeigten Werte und setzt die Reihenfolge fort (nächster
@@ -291,7 +315,9 @@ Abzeichen).
 
 28. In der Nahansicht MUSS „Reiten" das Pferd zum gewählten Pferd machen, es in der Box sichtbar
     satteln (kurze Animation, kein eigener Schritt) und die Wahl „Freier Modus" oder „Parcours"
-    zeigen. Die Wahl erscheint im Stall (Stall-Atmosphäre, Regel 35); die Parcours-Auswahl ist die
+    zeigen. Die Wahl ist sofort bedienbar, auch während das Pferd noch gesattelt wird. Trägt das
+    Pferd eine Decke, ist sie nicht zu sehen, solange es gesattelt ist; aufgelegt bleibt sie bis zum
+    Beginn der Reiteinheit (Regel 22). Die Wahl erscheint im Stall (Stall-Atmosphäre, Regel 35); die Parcours-Auswahl ist die
     bekannte Anzeige mit Menü-Melodie. „Zurück" aus der Wahl führt in die Nahansicht (Pferd wieder ohne Sattel, es bleibt das
     gewählte Pferd). Hat das Kind den
     Stall über diese Wahl verlassen („Parcours" oder „Freier Modus"), MUSS „Zurück" aus der
@@ -328,8 +354,9 @@ Abzeichen).
 
 ### Klang und Bedienung
 
-34. Es MUSS synthetisierte Geräusche geben für Kauen, Bürsten, abfallenden Schmutz, Wasser, Schnauben
-    und Wiehern; sie folgen den Lautstärke-Einstellungen für Effekte.
+34. Es MUSS synthetisierte Geräusche geben für Kauen, Bürsten, abfallenden Schmutz, Wasser,
+    Rascheln von Stroh (Einstreuen), Schnauben und Wiehern; sie folgen den Lautstärke-Einstellungen
+    für Effekte.
 35. Im Stall läuft keine Musik; stattdessen MUSS eine leise, synthetisierte Stall-Atmosphäre zu hören
     sein (z. B. Schnauben, Kauen, Rascheln im Stroh, Vögel), die dem Effekte-Regler folgt. Das gilt
     auch für die Stall-Tipps (Regel 37), „Aussehen/Name" und die Wahl nach „Reiten", wenn sie aus dem
@@ -340,16 +367,20 @@ Abzeichen).
     übrigen Spiel). Passen die Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten.
     Bis hinunter zu 568 × 320 Pixeln im Querformat DARF kein Button verdeckt sein oder Scrollen
     brauchen, und alle Körperstellen aus Regel 19, das Maul, die Tränke und die Box MÜSSEN für
-    Antippen und Ziehen frei bleiben (nicht von Buttons verdeckt).
+    Antippen und Ziehen frei bleiben (nicht von Buttons verdeckt). In „Aussehen/Name" DARF die Liste
+    der Wahl-Buttons (Größe, Fellfarbe, Abzeichen; je mindestens 44 × 44 Pixel) bei kleinen Fenstern
+    scrollen; „Zurück" bzw. „Weiter", das Namensfeld und das ganze Pferd MÜSSEN dabei sichtbar
+    bleiben.
 37. Die Bedienungs-Tipps (Regel 56 des Springreiten-Trainers) MÜSSEN einen eigenen Abschnitt „Stall"
     bekommen (Boxen wechseln, Nahansicht öffnen, Werkzeug bzw. Futter ziehen oder antippen,
     streicheln, Reiten), kurz, mit Symbolen und für die aktuelle Eingabeart, umschaltbar wie die
     Übersicht. Der Abschnitt hat einen eigenen Merker, getrennt von dem der Übersicht:
     - WENN das Kind den Stall öffnet und den Abschnitt „Stall" noch nie mit „Verstanden" geschlossen
       hat, MUSS er von selbst erscheinen (nur dieser Abschnitt, nicht die Übersicht zum Reiten).
-    - Der ?-Button in Gasse und Nahansicht MUSS nur den Abschnitt „Stall" öffnen.
+    - Der ?-Button in Gasse und Nahansicht MUSS nur den Abschnitt „Stall" öffnen; „Verstanden" führt
+      zurück in dieselbe Ansicht. Bei offener Auswahl gibt es ihn nicht (Regel 6).
     - Die Übersicht, die über das Hauptmenü geöffnet wird, MUSS einen Umschalter „Reiten"/„Stall"
-      haben und so auch den Abschnitt „Stall" zeigen. Beim ersten Start und aus dem Pausemenü zeigt
+      haben und so auch den Abschnitt „Stall" zeigen; beim Öffnen steht er auf „Reiten". Beim ersten Start und aus dem Pausemenü zeigt
       die Übersicht wie bisher nur das Reiten.
     - „Verstanden" im Abschnitt „Stall" setzt nur dessen Merker, egal von wo er geöffnet wurde;
       „Verstanden" in der Übersicht zum Reiten setzt nur deren Merker.
