@@ -90,6 +90,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | Bereich | Dateien |
 | --- | --- |
 | `view3d/engine.js` (ändern), `view3d/scene-slot.js`, `view3d/arena-scene.js` | Szenen-Slots, GPU-Freigabe, szenen-unabhängiger Kontextverlust |
+| `view3d/resilience.js`, `view3d/world.js` (nur ergänzen, STA-004) | `detachFromLostContext`; `world.gpuObjects()` nennt auch die Material-Paare samt Texturen |
 | `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.test.js` |
 | `view3d/horse/` | `geometry-cache.js`, `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `blanket.js`, `care-motion.js` (rein) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
@@ -97,7 +98,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | `ui/` | `graphics-lost-overlay.js` (nur Stall; der Ritt-Bildschirm behält seinen bisherigen Hinweis), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
 | `input/` | `pointer-surface.js`, `stroke-gesture.js` (rein) |
 | `audio/` | `sfx.js` (+ Stall-Geräusche), `ambience.js` |
-| `platform/` | `test-hooks.js` (`stable()`, `gpuMemory()`), `render-harness.js` |
+| `platform/` | `test-hooks.js` (`stable()`, `gpuMemory()`, `useScene()`, `scene()`), `render-harness.js` |
 
 `src/main.js` bleibt reine Verdrahtung (Registrierung, Dienste `ridingUnit`, `rideOrigin`).
 
@@ -404,6 +405,10 @@ engine.scene            // aktive Szene oder null
 engine.world, engine.horse        // Reitplatz wie bisher (Ride-Screen bleibt unverändert nutzbar)
 engine.stable           // Stall-Szene (nach dem ersten useScene('stable'))
 engine.on('contextLost' | 'contextRestored' | 'sceneChanged', fn)
+engine.on('sceneEvicted', fn)     // STA-004: alte Szene freigegeben, Zielszene noch nicht aufgebaut
+                                  // sceneEvicted und sceneChanged tragen { from, to } (Kennung oder null)
+engine.sceneState() -> { kind, switching, frames }                        // STA-004
+engine.gpuMemory() -> { geometries, textures, programs, shadowPrograms }  // STA-004
 SceneModule = { kind, scene, compileRoot, setQuality(preset, opts), applyQualityStage(id, preset),
   syncAnisotropy(preset), restoreAfterContextLoss(), evictGpu(), gpuObjects(), update(dt, camera),
   dispose() }
@@ -434,6 +439,74 @@ SceneModule = { kind, scene, compileRoot, setQuality(preset, opts), applyQuality
   Anforderung meldet ihr Ende oder einen Fehler. „Kommt nicht zurück" heißt: nach der Wartezeit des
   bestehenden Wiederherstellungs-Wächters (wie beim Reiten).
 - `engine.run(fn)` rendert die aktive Szene.
+
+Festlegungen zum Szenenwechsel (STA-004, Messungen in `docs/specs/pferdestall/STA-004-engine-szenenwechsel.md`):
+
+- Tabelle und Aufbau: `SCENES = { arena, stable }` in `scene-slot.js`; jeder Eintrag ist
+  `(renderer, { quality, release }) -> SceneModule` (`quality`: das an das Speicher-Budget
+  angepasste Preset der geltenden Stufe, `release`: `gpuEpoch.release`). Der Reitplatz wird beim
+  Start der Engine gebaut und ist sofort aktiv, jede andere Szene beim ersten `useScene`. Gebaute
+  Szenen bleiben als Objekt erhalten (CPU-Seite, z. B. ein gesetzter Sattel), nur ihre GPU-Seite
+  wird freigegeben; `engine.stable` ist bis zum ersten Aufbau `null`. Braucht eine Szene Zufall,
+  erzeugt ihr Tabellen-Eintrag den festen Generator selbst (die Engine reicht keinen durch).
+- Ablauf eines Wechsels (`createSceneSlot`, Ablauf-Logik ohne three.js, mit Tests): (1) `evictGpu()`
+  der aktiven Szene, `engine.scene` ist danach `null`; (2) Ereignis `sceneEvicted`; (3) Zielszene
+  bauen, falls noch nicht gebaut; (4) aktivieren: `setQuality(preset, { gpu: true })` mit dem Preset
+  der dann geltenden Stufe, `restoreAfterContextLoss()`, `syncAnisotropy(preset)`, Shader
+  vorkompilieren (`renderer.compileAsync(compileRoot, camera, scene)`, höchstens
+  `COMPILE_HOLD_MAX_MS`); (5) Szene aktiv, Ereignis `sceneChanged`, das Promise löst mit dem
+  `SceneModule` auf. Geometrien und Texturen lädt three.js erst mit dem ersten gezeichneten Bild
+  hoch; „vorkompiliert" meint nur die Shader.
+- Anforderungen laufen streng nacheinander in der Reihenfolge der Aufrufe, ohne Überspringen und
+  ohne Zusammenfassen. Eine Anforderung für die Szene, die zu ihrem Zeitpunkt schon aktiv ist, löst
+  ohne Freigabe und ohne Ereignisse auf. Eine unbekannte Kennung lehnt sofort ab, ohne etwas
+  freizugeben.
+- Fehler: Schlägt Aufbau oder Aktivierung fehl oder kommt die Darstellung nicht innerhalb der Zeit
+  von `createRestoreWatchdog` (Standardwert, gezählt ab Beginn des Wartens) zurück, lehnt das Promise
+  ab. Die Zielszene wird wieder freigegeben, `engine.scene` bleibt `null` (nichts wird gezeichnet,
+  keine automatische Rückkehr zur alten Szene), und die nächste Anforderung läuft normal (ein
+  fehlgeschlagener Aufbau wird dabei neu versucht). Ein Fehler der Aktivierung, während die
+  Darstellung verloren ist, ist kein Fehlschlag: Der Slot wartet auf die Wiederherstellung und
+  aktiviert erneut. Den Verlust erkennt der Slot schon vor dem Ereignis (`gl.isContextLost()`).
+- Freigabe nach einem Verlust: Beim Verlust meldet die Engine die GPU-Objekte der Szene ab, die
+  gerade welche haben kann (aktive Szene, oder Zielszene ab ihrem Aufbau):
+  `detachFromLostContext(objects)` in `resilience.js` ruft `dispose()`, solange der Kontext verloren
+  ist. Die GL-Aufrufe sind dann wirkungslos, three.js entfernt aber seine `dispose`-Listener; nach
+  der Wiederherstellung werden die Objekte neu hochgeladen und lassen sich später normal freigeben.
+  Die Engine übergibt `gpuEpoch.contextLost()` deshalb keine Objekte mehr. Das ersetzt die „bekannte
+  Grenze" der Springreiten-Architektur (ein Objekt, das einen Verlust überlebt, bliebe sonst bei der
+  Freigabe auf der GPU; R9 wäre nach jedem Verlust verletzt). `createGpuEpoch` bleibt unverändert.
+- `gpuObjects()` einer Szene nennt alles, was auf der GPU liegen kann, auch was gerade an keinem
+  Objekt der Szene hängt (Reitplatz: beide Varianten jedes Material-Paars samt Texturen, also auch
+  Normal-Maps, die eine niedrigere Stufe abgehängt hat).
+- Reste von three.js: Nach einer Freigabe bleiben die DFG-Tabelle von three.js (eine Textur
+  16 × 16, sobald ein Standard-Material gezeichnet wurde) und die Tiefen-Programme des
+  Schattenpasses bis zum nächsten Kontextverlust im Speicher. Sie gehören keiner Szene und wachsen
+  nicht mit der Zahl der Wechsel (gemessen 4 bis 12 Programme, je nachdem, was der Schattenpass seit
+  der letzten Wiederherstellung gezeichnet hat). `engine.gpuMemory()` liest `renderer.info` bei
+  jedem Aufruf neu; `shadowPrograms` zählt die Programme vom Typ `MeshDepthMaterial` und
+  `MeshDistanceMaterial`. „Freigegeben" heißt deshalb:
+  `geometries === 0`, `textures <= 1`, `programs - shadowPrograms === 0`. Eine Szene darf keine
+  weiteren GPU-Objekte in three.js selbst entstehen lassen (z. B. keine Textur als
+  `scene.background`).
+- Stufe und Automatik: Jede Szene bekommt das Preset, das `fitPresetToBudget` für den Reitplatz
+  liefert (der Stall braucht je Stufe höchstens so viel, siehe `estimateStableMB`). Die Engine misst
+  in `governor.frame` nur, wenn der Reitplatz aktiv ist und kein Wechsel läuft (zusätzlich dazu,
+  dass im Stall niemand `governor.frame` aufruft); jeder Wechsel unterbricht die Messung. Ein
+  Stufenwechsel ohne aktive Szene oder während eines Wechsels wird auf einmal angewendet.
+  Einstellungen am gemeinsamen Renderer (z. B. `renderer.shadowMap.enabled`) setzt jede Szene in
+  ihrem `setQuality` selbst; es läuft bei jeder Aktivierung (der Reitplatz tut das schon).
+- `SceneModule.update(dt, camera)` ruft der Bildschirm auf, dem die Szene gehört (wie der
+  Ride-Screen `world.update`), nicht die Engine-Schleife.
+- `engine.sceneState()`: `kind` ist `null` zwischen zwei Szenen und nach einem fehlgeschlagenen
+  Wechsel; `frames` zählt die gezeichneten Bilder der aktiven Szene seit ihrer Aktivierung bzw. seit
+  der letzten Wiederherstellung.
+- Testzugang (`test-hooks.js`; braucht eine Engine, sonst `null` bzw. `false`): `gpuMemory()`;
+  `useScene(kind, { loseContextAt: 'evicted' })` startet einen Wechsel und liefert sofort die
+  Nummer der Anforderung (mit `loseContextAt` geht die Darstellung beim nächsten `sceneEvicted` mit
+  diesem Ziel verloren); `scene()` → `{ kind, switching, frames, requests: [{ n, kind, state:
+  'pending' | 'done' | 'failed', error }], switches: [{ from, to, between }] }` (`between`:
+  `gpuMemory()` im Augenblick von `sceneEvicted`). Browser-Tests warten auf `state`, nicht auf Zeiten.
 
 ### Stall-Szene (`view3d/stable/`)
 
@@ -740,7 +813,8 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   unmittelbar nach dem Start anstelle des Startbildschirms; der Einstieg liegt ganz in
   `test-hooks.js`, `main.js` bleibt unverändert) und STA-016 (`stable()`, `stableEnter()`);
   spätere Tickets ändern sie nicht. `render-harness.js` legt STA-013 an, STA-024 ergänzt sie.
-  `__zhfTest.gpuMemory()`; Harness
+  `__zhfTest.gpuMemory()`, `__zhfTest.useScene(kind, opts)` und `__zhfTest.scene()` (STA-004,
+  Formen siehe „Engine: Szenen-Slots"); Harness
   `?testhooks&harness=stable&level=…` mit fester Tour für Sicht-QA und Geräte-Messung. Die
   Prüf-Seite (STA-013) nutzt einen festen Beispiel-Bestand: 8 belegte Boxen, beide Größen, alle
   sieben Fellfarben, ein Pferd mit allen offenen Bedürfnissen (Schmutz, Schweiß, leere Krippe,

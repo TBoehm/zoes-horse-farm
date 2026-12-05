@@ -174,11 +174,10 @@ export function createWorld(renderer, { quality = 'medium', release = releaseNow
    * at the same time. A disposed material is no problem to use again: three.js builds its program
    * anew with the next compile.
    *
-   * `needsUpdate` comes first: after a lost WebGL context `release` skips the dispose of the
-   * materials that were on the lost context (see resilience.js), and three.js only notices a
-   * changed program key, wind code or normal map through the material's version. Without it a
-   * material would keep its old program after a loss and a later level change. After a dispose
-   * the extra version bump does nothing.
+   * `needsUpdate` comes first: while the WebGL context is lost `release` skips the dispose (see
+   * resilience.js), and three.js only notices a changed program key, wind code or normal map
+   * through the material's version. Without it a material would keep its old program after a
+   * level change during a loss. After a dispose the extra version bump does nothing.
    */
   function freePrograms(materials) {
     for (const material of new Set(materials)) {
@@ -437,11 +436,10 @@ export function createWorld(renderer, { quality = 'medium', release = releaseNow
    * textures, buffers of geometries, instanced meshes and the shadow-map target) from the CPU
    * data on the next render. Not restorable is what only lived on the GPU: the PMREM environment
    * map is the result of a render pass, so it comes back empty and must be rendered again. The
-   * old target is only forgotten, not disposed: disposing it would run dispose listeners of the
-   * pre-restore textures and delete handles that belong to the lost context (`release` knows
-   * that, see createGpuEpoch). The same goes for the shadow map, which three.js makes anew on
-   * the next shadow pass: an old one that is kept would be uploaded again but could never be
-   * freed without GL errors.
+   * old target is only forgotten, not disposed: it was detached while the context was lost
+   * (detachFromLostContext in resilience.js), and a dispose now would only free the new
+   * bookkeeping of something that is no longer used. The same goes for the shadow map, which
+   * three.js makes anew on the next shadow pass.
    * Source: onContextRestore in three r186 src/renderers/WebGLRenderer.js (calls initGLContext,
    * which resets properties, textures, geometries, programs and the shadow map object).
    */
@@ -606,7 +604,21 @@ export function createWorld(renderer, { quality = 'medium', release = releaseNow
     },
     /** Everything that has GPU resources now; handed to createGpuEpoch.contextLost. */
     gpuObjects() {
-      return collectGpuObjects(scene, [envTarget]);
+      // Also both variants of every material pair and their textures: a lower level detaches the
+      // standard material or its normal map from the scene, but they may still be on the GPU.
+      const pairObjects = pairs.flatMap((pair) =>
+        [pair.standard, pair.lambert].flatMap((material) => [
+          material,
+          material.map,
+          material.normalMap,
+          material.alphaMap,
+        ]),
+      );
+      return collectGpuObjects(scene, [
+        envTarget,
+        ...pairs.map((pair) => pair.normalMap),
+        ...pairObjects,
+      ]);
     },
     dispose() {
       grazing?.dispose();
