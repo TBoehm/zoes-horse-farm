@@ -63,7 +63,7 @@ läuft von selbst ab und gilt als geschehen und gespeichert, sobald er beginnt (
 Datei-Ownership laut Architektur:
 - Im Stall-Bildschirm füllt dieses Ticket nur `move-in.js`, ergänzt nur seinen Abschnitt in
   `i18n/stable.js` und `styles/stable.css` (Abschnitt von STA-016 angelegt) und legt eine eigene
-  Smoke-Datei an. `stable-screen.js`, `care-runner.js`, der Testhaken
+  Smoke-Datei an. `stable-screen.js`, `care-runner.js`, `stable-icons.js`, der Testhaken
   (`src/adapters/platform/test-hooks.js`) und `tests/smoke/stable.spec.js` gehören STA-016 und
   bleiben unverändert.
 - Kette von `ride-screen.js`: STA-007 (nur lesen), STA-008 (nur die Übergabe der Reiteinheit),
@@ -103,14 +103,16 @@ ein Pferd wartet, erlebt im Stall den Einzug und gibt dem Pferd Namen und Ausseh
   - Module laut Architektur:
     - Dieses Ticket füllt `src/adapters/ui/screens/stable/move-in.js` (Ansicht `moveIn`). Es
       ersetzt den Zwischenstand aus STA-016 (Einzugs-Schritt ohne Animation sofort abgeschlossen).
-      Eine Registrierzeile ist nicht nötig. Was das Modul braucht, gibt ihm die feste
+      STA-016 hat die Datei schon registriert. Was das Modul braucht, gibt ihm die feste
       Schnittstelle aus STA-016 (Architektur, „Feste Schnittstellen"): Es liefert die anstehenden
       Einzüge für die Fakten der Navigation, wird in der Ansicht `moveIn` mit der Box aufgerufen
       und meldet das Ende des Schritts. Es bekommt die Stall-Szene, die Navigation, das Lesemodell
       des Stalls, das Nachführen des Bestands, die zufriedene Reaktion des Pflege-Wegs, die
-      Registrier-Stelle für neue Pferde und die Meldung „3D-Darstellung verloren".
+      Registrier-Stelle für neue Pferde, den Platz für den Text des Einzugs, die Dienste der App
+      (Ebene für Einblendungen) und die Meldung „3D-Darstellung verloren".
     - Ablauf im Modul: Es startet `stable.play('moveIn', box)` aus STA-013 und zeigt den Text
-      `stable.moveIn`. Im Bild erscheint das Pferd über `play('moveIn')`, nicht über `setRoster`.
+      `stable.moveIn` in dem Platz, den es dafür bekommt. Im Bild erscheint das Pferd über
+      `play('moveIn')`, nicht über `setRoster`.
       Ist das Pferd angekommen, führt das Modul den Bestand nach, über die eine Stelle des
       Stall-Bildschirms dafür (Szene über `setRoster`, Anzeige aus dem Lesemodell; STA-016): Die
       Szene übernimmt das Pferd ohne Sprung, und Krippe und Tränke der Box sind gefüllt (STA-013).
@@ -136,10 +138,15 @@ ein Pferd wartet, erlebt im Stall den Einzug und gibt dem Pferd Namen und Ausseh
     - `src/adapters/ui/announce-toast.js` (aus `screens/profile/badge-toast.js` verallgemeinert,
       samt Unit-Test): Einblendung „neues Pferd" beim Reiten und im Stall; Text `stable.announce`.
       Die Einblendung der Auszeichnungen nutzt danach dasselbe Modul und bleibt für das Kind
-      unverändert.
+      unverändert. Das Symbol für „neues Pferd" (Inline-SVG) legt dieses Ticket in
+      `announce-toast.js` an. Das Zeichen am Menüeintrag (`menu.js`) und die Zeile der
+      Ergebnisanzeige (`courses/screens.js`) nutzen es von dort. `stable-icons.js` (STA-016)
+      enthält dieses Symbol nicht und bleibt unverändert.
     - Ankündigung im Stall: Dieses Ticket hängt die Einblendung an die Registrier-Stelle des
       gemeinsamen Pflege-Wegs (`care-runner.js`, STA-016). Sie bekommt dort `newHorses` jeder
-      Pflege-Aktion, egal aus welcher Auswahl. `care-runner.js` bleibt unverändert.
+      Pflege-Aktion, egal aus welcher Auswahl. Die Einblendung erscheint in der Ebene für
+      Einblendungen, die `move-in.js` über die Dienste der App bekommt (feste Schnittstelle).
+      `care-runner.js` und `stable-screen.js` bleiben unverändert.
     - `src/adapters/ui/screens/ride-screen.js`: Das Kommando `newHorses` der Ritt-Sitzung (STA-008)
       löst die Einblendung aus, nach den Einblendungen der Auszeichnungen. Reihenfolge der Besitzer
       siehe Kontext.
@@ -157,9 +164,11 @@ ein Pferd wartet, erlebt im Stall den Einzug und gibt dem Pferd Namen und Ausseh
       Einstiegen, zwei Einzüge nacheinander, Einzug während eines Besuchs, Neuladen und Verlust der
       3D-Darstellung während des Einzugs, Krippe und Tränke nach dem Einzug, Sicherheitsabfrage,
       568 × 320 Pixel). Zustand über `__zhfTest.stable()` (STA-016): Ansicht (`view`), Box, je
-      Pferd Box, Name, Größe und offene Bedürfnisse (`horses`), sichtbare Buttons (`buttons`). Der
-      Test wartet auf `settled` statt auf feste Zeiten; während eines Einzugs ist `settled`
-      falsch. Der Prüfweg nutzt vorbereitete Spielstände mit vermerkter Bedingung und freier Box.
+      Pferd Box, Name, Größe und offene Bedürfnisse (`horses`), je Box Heu in der Krippe und
+      Wasserstand der Tränke (`boxes`; so wird „Krippe und Tränke nach dem Einzug" geprüft,
+      Bildschirmfotos nur zusätzlich), sichtbare Buttons (`buttons`). Der Test wartet auf
+      `settled` statt auf feste Zeiten; während eines Einzugs ist `settled` falsch. Der Prüfweg
+      nutzt vorbereitete Spielstände mit vermerkter Bedingung und freier Box.
     - Bestehende Smoke-Tests bleiben grün. Angepasst wird nur, was durch dieses Ticket bricht:
       `tests/smoke/profile.spec.js` (nach STA-016; Einblendung der Auszeichnung nach dem Umbau,
       Text der Sicherheitsabfrage). Die Smoke-Datei von STA-017

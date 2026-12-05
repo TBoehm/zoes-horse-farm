@@ -82,9 +82,11 @@ gefahrlos dazukommen.
     `scene-slot.js` (keine eigene Datei) und entfällt mit dem Ersetzen.
   - Testhaken in `platform/test-hooks.js`: `gpuMemory()` und ein Zugang zum Szenenwechsel (zur
     zweiten Szene und zurück, über die Kennungen `stable` und `arena`). Die Datei ändern laut
-    Architektur nacheinander dieses Ticket, danach STA-013 (Einstieg `harness=stable`: startet die
-    Prüf-Seite `render-harness.js` statt des Startbildschirms) und danach STA-016 (`stable()`,
-    `stableEnter()`); spätere Tickets ändern sie nicht. In Welle 1 ändert sie nur dieses Ticket.
+    Architektur nacheinander dieses Ticket, danach STA-013 (Einstieg `harness=stable`: meldet die
+    Prüf-Seite `render-harness.js` als Bildschirm an und öffnet sie unmittelbar nach dem Start
+    anstelle des Startbildschirms; der Einstieg liegt ganz in `test-hooks.js`, `src/main.js`
+    bleibt unverändert) und danach STA-016 (`stable()`, `stableEnter()`); spätere Tickets ändern
+    sie nicht. In Welle 1 ändert sie nur dieses Ticket.
   - `engine.world` und `engine.horse` bleiben für den Ride-Screen und „Mein Pferd" nutzbar. Alle
     bestehenden Grafik-Smokes (`graphics.spec.js`, `graphics-crash.spec.js`,
     `graphics-upgrade.spec.js`) bleiben grün.
@@ -107,9 +109,9 @@ gefahrlos dazukommen.
 - Out:
   - Stall-Szene (Gasse, Boxen, Waschplatz) und Speicher-Abschätzung des Stalls samt Anpassung von
     SRT-Regel 4 dazu: STA-012. STA-012 ersetzt dafür nur den Eintrag `stable` in `scene-slot.js`.
-  - Prüf-Seite des Stalls (`render-harness.js`) und ihr Einstieg `harness=stable` in
-    `test-hooks.js`: STA-013 (Ergänzung der Prüf-Seite: STA-024). Testhaken des Stalls
-    (`stable()`, `stableEnter()`): STA-016.
+  - Prüf-Seite des Stalls (`render-harness.js`) und ihr Einstieg `harness=stable`, der ganz in
+    `test-hooks.js` liegt: STA-013 (Ergänzung der Prüf-Seite: STA-024, ohne Änderung an
+    `test-hooks.js`). Testhaken des Stalls (`stable()`, `stableEnter()`): STA-016.
   - Pferde mit geteilter Geometrie und ruhiger Stufe: STA-005. Stall-Pferde, Kamera, Bewegung
     aller Pferde auf „Hoch": STA-013.
   - Wer im Spiel wann die Szene wechselt: nur der Stall-Bildschirm, beim Öffnen (Schleier, Stall

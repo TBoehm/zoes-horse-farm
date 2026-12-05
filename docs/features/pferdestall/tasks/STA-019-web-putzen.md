@@ -67,11 +67,12 @@ wird.
     auf die Körperstellen; Huf heben und absetzen; Aufruf des Pflege-Wegs). Was die Datei dafür
     bekommt, legt die feste Schnittstelle der Auswahl-Dateien fest (Architektur „Oberfläche",
     angelegt von STA-016): Platz für ihre Buttons, Lesemodell des Pferdes, Stall-Szene, Navigation,
-    Pflege-Weg, Zeiger-Fläche, Symbol am Zeiger und die Meldungen des Bildschirms. `selections.js`
-    (Rahmen der Auswahlen), `stable-screen.js`, `care-runner.js`, `reactions.js`, `drag-ghost.js`
-    und `stable-icons.js` gehören STA-016 und bleiben unverändert; eine Registrierzeile ist nicht
-    nötig. Symbole der sechs Werkzeuge, die `stable-icons.js` nicht schon enthält, liegen in der
-    eigenen Datei.
+    Pflege-Weg, Zeiger-Fläche, Symbol am Zeiger und die Meldungen des Bildschirms. Die Buttons legt
+    die Datei in ihrem Platz an, jeden mit Kennung; nur so erscheinen sie im Testhaken (`buttons`).
+    `selections.js` (Rahmen der Auswahlen), `stable-screen.js`, `care-runner.js`, `reactions.js`,
+    `drag-ghost.js` und `stable-icons.js` gehören STA-016 und bleiben unverändert; STA-016 hat die
+    Datei schon registriert. Die Symbole der sechs Werkzeuge enthält `stable-icons.js` schon
+    (STA-016); dieses Ticket legt keine eigenen Symbole an.
   - Jede Putz-Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den
     Aktionen `groomStroke` (ein Strich) und `groomSpot` (Antippen); dieses Ticket baut keinen
     eigenen Weg. Der Pflege-Weg ruft `careFor` aus `src/application/stable-service.js`, zeigt die
@@ -81,12 +82,19 @@ wird.
     zufriedene Reaktion (`emote('content')`, löst den Glanz mit aus) und meldet `newHorses` an die
     Registrier-Stelle. Dieses Ticket übergibt dem Pflege-Weg die Aktion, die Box und den Punkt des
     Treffers und prüft das Ergebnis Ende zu Ende.
+  - Die Zuordnung in `reactions.js` ist für dieses Ticket fest (STA-016, Scope und
+    Akzeptanzkriterien): `dirtFalls`, `spotDone` und `toolDone` mit den Klängen `brush` und
+    `dirtFall` (beide zusammen; das Feld `sfx` nennt dafür mehrere Klänge) und Staub
+    (`burst('dust')`) am Trefferpunkt; `alreadyClean` ohne Staub und ohne Klang `dirtFall`. Dieses
+    Ticket ändert `reactions.js` nicht.
   - Zeiger: Treffer `spot` über `stable.pick`; Striche aus `input/stroke-gesture.js`. Die
     Werkzeug-Buttons meldet die Datei bei der Zeiger-Fläche als Startpunkt eines Ziehens an
     (`input/pointer-surface.js`, STA-014); das gewählte Werkzeug folgt dem Zeiger über
     `drag-ghost.js` (STA-016). Beim Antippen führt das Symbol die Striche an der Stelle selbst aus
     (`TUNING.stable.autoStrokeS` je Strich); ein neuer Tipp lässt die Bewegung zur neuen Stelle
-    springen, ohne Warteschlange.
+    springen, ohne Warteschlange. Beides kann `drag-ghost.js` schon für alle sechs Werkzeuge und
+    für eine vorgegebene Zahl Striche (STA-016); dieses Ticket ruft die Datei nur auf und gibt
+    ihr die Zahl der Striche vor.
   - Huf heben und absetzen (Architektur, Festlegungen zur Schnittstelle der Stall-Szene): Trifft
     der Hufkratzer einen Huf (Strich oder Antippen), hebt das Pferd diesen Huf (`setCare` mit
     `hoof`, Bewegung aus STA-011). Den Huf hebt allein diese Auswahl-Datei, und nur sie setzt ihn
@@ -95,7 +103,8 @@ wird.
     bleibt der Huf gehoben: Die Haltung übernimmt nur übergebene Angaben (STA-011), und das
     Nachführen des Bestands nach jedem Strich setzt nur Kopfziel und Fressen, nie den Huf
     (STA-013). Nachweis: Unit-Test der Regel, welcher Huf nach welcher Eingabe gehoben ist, mit
-    nachgestellter Szene; im Bild an Bildschirmfotos (der Testhaken nennt den gehobenen Huf nicht).
+    nachgestellter Szene; im Browser über den gehobenen Huf, den der Testhaken je Pferd nennt
+    (`horses`); Bildschirmfotos kommen nur zusätzlich dazu.
   - Nachweis der Dauer (Regel 19), Teil 1: Unit-Test der Rechnung mit den Spielwerten
     `TUNING.stable.strokesPerSpot` und `TUNING.stable.autoStrokeS`. Dazu kommen Annahmen über das
     Kind. Sie sind Annahmen dieses Tickets, keine Messwerte und keine Spielwerte, und stehen als
@@ -106,9 +115,9 @@ wird.
     Er tippt die nächste Stelle erst an, wenn das Spiel die Striche an der vorigen Stelle fertig
     ausgeführt hat: Nach jedem Tipp wartet er, bis `settled` im Testhaken wieder wahr ist, nicht
     eine feste Zeit. Ohne dieses Warten wäre der Durchlauf sofort fertig, weil jeder Tipp sofort
-    wirkt (Regel 23), und würde nichts messen. Die Grenze von 60 Sekunden bleibt. Voraussetzung:
-    Ein gehaltener Huf hält `settled` nicht auf falsch; die Liste zu `settled` in der Architektur
-    nennt ihn nicht als Bewegung des Spiels.
+    wirkt (Regel 23), und würde nichts messen. Die Grenze von 60 Sekunden bleibt. Ein gehaltener
+    Huf hält `settled` nicht auf falsch: Laut Architektur (Testhaken) zählen Ruhe-Bewegungen, ein
+    gehaltener Huf und trocknendes Fell nicht als Bewegung.
   - Texte und Styles: Beschriftungen der sechs Werkzeuge (`stable.item.*`, DE und EN) im eigenen
     Abschnitt von `i18n/stable.js`; Styles der Auswahl (Vorschlag, gewählt, fertig) im eigenen
     Abschnitt von `styles/stable.css`.
@@ -117,9 +126,10 @@ wird.
     Button wird hier Ende zu Ende im Browser nachgewiesen (Zeiger-Auswertung aus STA-014), auch
     dass es die Seite nicht scrollt und nicht zoomt.
   - Die Smoke-Datei liest den Stand über `__zhfTest.stable()` (STA-016): gewähltes Werkzeug
-    (`held`), offene Bedürfnisse und sichtbare Decke je Pferd (`horses` mit `blanketVisible`), Lage
-    der Körperstellen (`spots`), Buttons mit Kennung, Rechteck und „ausgegraut" (`buttons`). Sie
-    wartet auf `settled` statt auf feste Zeiten.
+    (`held`), offene Bedürfnisse, sichtbare Decke und gehobener Huf je Pferd (`horses` mit
+    `blanketVisible` und dem gehobenen Huf), Lage der Körperstellen (`spots`), Buttons mit
+    Kennung, Rechteck und „ausgegraut" (`buttons`). Sie wartet auf `settled` statt auf feste
+    Zeiten.
 - Out:
   - Gemeinsamer Pflege-Weg (Pflege aufrufen, Reaktion zeigen, Szene aus dem Bestand nachführen,
     zufriedene Reaktion bei „versorgt" auslösen, neue Pferde an die Registrier-Stelle melden),

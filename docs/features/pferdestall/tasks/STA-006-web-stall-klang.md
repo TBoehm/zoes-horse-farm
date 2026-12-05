@@ -26,7 +26,8 @@ Hörbar werden sie mit dem Stall (PR „Stall"):
   Streicheln und Schnauben und Wiehern der zufriedenen Reaktion zu hören.
 - STA-018 bis STA-020 nutzen diesen Weg für ihre Pflege-Aktionen (Kauen, Wasser, Bürsten,
   abfallender Schmutz, Rascheln von Stroh). Beim Abspritzen (STA-020) beginnt und endet das
-  Wasser-Geräusch mit dem Wasserstrahl.
+  Wasser-Geräusch mit dem Wasserstrahl; der Pflege-Weg wiederholt dafür den Klang im hier
+  festgelegten Abstand.
 - STA-022 lässt Schnauben und Wiehern bei der Freude nach einem Einzug hören.
 
 Diagnose (Ist):
@@ -62,10 +63,14 @@ Effekte-Regler.
       selbst. Es gibt keine Schleife, und ein einzelner Klang lässt sich nicht von außen beenden
       (Pause und Hintergrund schneiden wie bisher alle Effekte ab).
     - `water` klingt bei zwei Aktionen: Wasser auffüllen (STA-018) und Wasserstrahl beim Abspritzen
-      (STA-020). Laut Architektur (Abschnitt „Oberfläche", gemeinsamer Pflege-Weg) beginnt und
-      endet das Wasser-Geräusch beim Abspritzen mit dem Wasserstrahl; der Strahl kann mit „Zurück"
-      vorzeitig enden (Regel 22). `water` ist deshalb kurz: Der Aufrufer wiederholt es, solange
-      Wasser zu hören sein soll, und danach endet es von selbst.
+      (STA-020). Laut Architektur (Abschnitte „Klang" und „Oberfläche", gemeinsamer Pflege-Weg)
+      beginnt und endet das Wasser-Geräusch beim Abspritzen mit dem Wasserstrahl; der Strahl kann
+      mit „Zurück" vorzeitig enden (Regel 22). `water` ist deshalb ein einmaliger Klang: Ein
+      Abspielen klingt mindestens 0,5 s und blendet am Ende aus. Wird es im festgelegten Abstand
+      von 0,4 s wiederholt, überlappen sich die Abspielungen ohne Lücke und ohne Knacken; nach dem
+      letzten Abspielen endet es von selbst.
+    - Der Abstand für die Wiederholung (0,4 s) ist eine benannte Konstante neben dem Klang. Der
+      Pflege-Weg aus STA-016 (`care-runner.js`) nutzt sie und legt keinen eigenen Abstand fest.
     - `src/adapters/audio/ambience.js`: Stall-Atmosphäre als geplante Einzelklänge auf dem
       Effekte-Bus; `audio.setAmbience('stable' | null)`, `getState().ambience`.
     - `src/adapters/ui/music-gate.js` liest `ambience` aus dem Bildschirm-Deskriptor;
@@ -89,8 +94,10 @@ Effekte-Regler.
     Rascheln von Stroh beim Einstreuen) rufen diesen Weg für ihre Aktionen nur auf. Schnauben und
     Wiehern bei der Freude nach einem Einzug (Regel 26): STA-022.
   - Wann das Wasser-Geräusch beim Abspritzen beginnt und endet (mit dem Wasserstrahl) und wer es
-    so lange wiederholt: STA-020 über den gemeinsamen Pflege-Weg (STA-016). Dieses Ticket liefert
-    nur den Klang, der das zulässt.
+    so lange wiederholt: Der gemeinsame Pflege-Weg (STA-016) bietet „Wasser an" und „Wasser aus"
+    an und wiederholt den Klang im hier festgelegten Abstand. Beginn und Ende des Wasserstrahls
+    meldet die Auswahl „Nach dem Ritt" (STA-020) aus dem Ablauf Abspritzen (STA-013). Dieses
+    Ticket liefert nur den Klang und den Abstand.
   - Der Stall-Bildschirm, der die Atmosphäre verlangt: STA-016. Stall-Tipps, „Aussehen/Name" und
     die Wahl nach „Reiten" sind laut Architektur Ansichten dieses einen Bildschirms; die Atmosphäre
     läuft dort durch. Geprüft wird das in STA-016 („Aussehen/Name"), STA-021 (Wahl) und STA-023
@@ -107,8 +114,8 @@ Klänge kommen vom bestehenden Effekte-Regler.
 - [ ] Für Kauen, Bürsten, abfallenden Schmutz, Wasser, Rascheln von Stroh, Schnauben und Wiehern
   gibt es je einen eigenen Klang. Jeder der sieben lässt sich einzeln abspielen und ist als dieses
   Geräusch zu erkennen (Regel 34).
-- [ ] Wird das Wasser-Geräusch in kurzen Abständen wiederholt, ist durchgehend Wasser zu hören,
-  ohne Knacken: So lässt es sich so lange hören, wie ein Wasserstrahl läuft (Regel 34).
+- [ ] Wird das Wasser-Geräusch im festgelegten Abstand wiederholt, ist durchgehend Wasser zu hören,
+  ohne Lücke und ohne Knacken (Regel 34).
 - [ ] Nach dem letzten Abspielen endet das Wasser-Geräusch von selbst in weniger als einer Sekunde
   (Regel 34).
 - [ ] Alle neuen Klänge entstehen zur Laufzeit im Spiel; es wird keine Audio-Datei geladen
@@ -154,9 +161,11 @@ Klänge kommen vom bestehenden Effekte-Regler.
 - Konzept: [../concept.md](../concept.md) Regeln 34, 35
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Klang (`audio/`)", „Oberfläche (`ui/screens/stable/`)" (Bildschirm-Deskriptor mit
-  `music: false, ambience: 'stable'`; gemeinsamer Pflege-Weg `care-runner.js`; Zuordnung in
-  `reactions.js`), „Tests", „Entscheidungen" (Atmosphäre auf dem Effekte-Bus)
+  Abschnitte „Klang (`audio/`)" (auch Dauer von `water` und Abstand der Wiederholung),
+  „Oberfläche (`ui/screens/stable/`)" (Bildschirm-Deskriptor mit
+  `music: false, ambience: 'stable'`; gemeinsamer Pflege-Weg `care-runner.js` mit „Wasser an" und
+  „Wasser aus"; Zuordnung in `reactions.js`), „Tests", „Entscheidungen" (Atmosphäre auf dem
+  Effekte-Bus)
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 2, 51, 52
 - Vorgänger: [SRT-006](../../springreiten-trainer/tasks/SRT-006-web-klang.md)

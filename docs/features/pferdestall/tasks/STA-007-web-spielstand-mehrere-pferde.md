@@ -101,15 +101,15 @@ auch den Stall zurück.
       `horse`. Die vorbereiteten Spielstände der Smoke-Tests mit dem Bereich `horse` (auch in
       `tests/smoke/helpers.js`) bleiben als Spielstände der bisherigen Version gültig; sie prüfen
       damit die Übernahme im Browser. Eine eigene Smoke-Datei braucht dieses Ticket nicht.
-      `tests/smoke/profile.spec.js` ändern nacheinander STA-001 → STA-007 → STA-016 → STA-022
-      (Architektur, Abschnitt „Tests"); `tests/smoke/ride.spec.js` ändert in Welle 2 nur dieses
-      Ticket.
-  - SRT-Konzept anpassen: Regel 44 (Speicherung mehrerer Pferde und des Stall-Zustands, mit
-    Verweis auf Regel 32 des Stall-Konzepts; sie nennt alle gespeicherten Werte, auch das Pferd je
-    Bestleistung aus STA-008), Regel 48 (Verhalten von „Fortschritt löschen": was entfernt,
-    zurückgesetzt und behalten wird). Dieses Ticket ändert in beiden Regeln nur die Sätze zu seinem
-    Verhalten und lässt die übrigen Sätze stehen. Regel 48 ist geteilt: Den Satz zur
-    Sicherheitsabfrage ergänzt später STA-022.
+      Laut Architektur (Abschnitt „Tests") ändern `tests/smoke/profile.spec.js` nacheinander
+      STA-001 → STA-007 → STA-016 → STA-022, und `tests/smoke/ride.spec.js` ändert nur dieses
+      Ticket (STA-015 lässt sie unverändert).
+  - SRT-Konzept anpassen: Regel 44 (Speicherung mehrerer Pferde und des Stall-Zustands; ein Satz
+    mit Verweis auf Regel 32 des Stall-Konzepts, der alle dort gespeicherten Werte abdeckt, auch
+    das Pferd je Bestleistung; STA-008 ändert Regel 44 deshalb nicht), Regel 48 (Verhalten von
+    „Fortschritt löschen": was entfernt, zurückgesetzt und behalten wird). Dieses Ticket ändert in
+    beiden Regeln nur die Sätze zu seinem Verhalten und lässt die übrigen Sätze stehen. Regel 48
+    ist geteilt: Den Satz zur Sicherheitsabfrage ergänzt später STA-022.
 - Out:
   - Vorgaben je Box und Vorgabe-Namen als Daten und Texte (Regel 27): STA-001.
   - Pflege-Regeln selbst (was eine Aktion bewirkt, wann ein Pferd versorgt ist) und die Bereinigung
@@ -272,9 +272,10 @@ woher ihre Daten kommen.
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Datenformat" („Spielstand v2", „Migration v1 → v2"), „Anwendungs-Dienste"
-  („stable-service.js"), „Tests" (Reihenfolge für `profile.spec.js`), „Umsetzungswellen und
-  Datei-Ownership" (Zwischenstand zwischen den beiden PRs, `ride-screen.js`, `main.js`,
-  SRT-Konzept), „Entscheidungen" (Migration auf Speicher-Ebene; anstehende Einzüge abgeleitet)
+  („stable-service.js"), „Tests" (Reihenfolge für `profile.spec.js`; `ride.spec.js` nur dieses
+  Ticket), „Umsetzungswellen und Datei-Ownership" (Zwischenstand zwischen den beiden PRs,
+  `ride-screen.js`, `main.js`, SRT-Konzept), „Entscheidungen" (Migration auf Speicher-Ebene;
+  anstehende Einzüge abgeleitet)
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 43, 46, 47, 56; anzupassen mit diesem Ticket: Regel 44 und Regel 48 (dort nur das
   Verhalten; den Satz zur Sicherheitsabfrage ergänzt STA-022)

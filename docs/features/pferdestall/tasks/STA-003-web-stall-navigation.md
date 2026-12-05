@@ -110,9 +110,11 @@ Kind ändert sich noch nichts; der Stall-Bildschirm (STA-016) ruft diese Logik a
     übernimmt).
   - Inhalt der Stall-Tipps, ?-Button zeichnen (auch: bei offener Auswahl nicht vorhanden), Merker
     lesen und setzen, offene Tipps an die Navigation übergeben: STA-023 (Speicherfeld: STA-007).
-    STA-023 füllt dafür die feste Datei `stable-help.js`, die STA-016 mit leerem Inhalt anlegt. Bis
-    dahin gilt der Merker für die Navigation als gesetzt, es gibt keinen ?-Button (das Layout hält
-    nur seinen Platz frei), und „Merker setzen" bleibt ohne Wirkung.
+    STA-023 füllt dafür die feste Datei `stable-help.js`, die STA-016 mit leerem Inhalt anlegt.
+    Über ihre feste Schnittstelle meldet sie der Navigation den Tipp auf den ?-Button
+    (`helpOpen`) und „Verstanden" (`helpDone`). Bis dahin gilt der Merker für die Navigation als
+    gesetzt, es gibt keinen ?-Button (das Layout hält nur seinen Platz frei), „Merker setzen"
+    bleibt ohne Wirkung, und die Ansicht der Tipps ist im Stall nicht erreichbar.
   - Wirkung der Pflege: STA-002. Streicheln mit Button und Hand, Rahmen der Auswahlen und der
     gemeinsame Pflege-Weg: STA-016. Inhalt und Bedienung der Auswahlen: STA-018, STA-019, STA-020.
   - Effekt „Stall verlassen" ausführen (Schleier, Reitplatz wieder laden, Ziel öffnen; Regel 9):

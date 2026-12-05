@@ -108,9 +108,10 @@ und der Sattel erscheint sichtbar. Auf dem Reitplatz sieht jedes Pferd weiter ge
     - Füllt die Haken `setLook({ dirt, sweat, wet })`, `setBlanket(on)` und `setTack(t)` aus
       STA-005. Solange `setTack(t)` mit `t > 0` gilt, wird die Decke nicht gezeichnet;
       `setBlanket` bleibt davon unberührt.
-    - `setLook` übernimmt nur die übergebenen Werte (Festlegung dieses Tickets; für `setCare` legt
-      die Architektur dasselbe fest). Schmutz und Schweiß setzt der Bestand, den Wert „nass" die
-      Zeitleiste des Abspritzens (beide STA-013); keiner überschreibt den anderen.
+    - `setLook` übernimmt nur die übergebenen Werte (Architektur, Festlegungen zur Schnittstelle).
+      Der Bestand setzt nur Schmutz und Schweiß, nie den Wert „nass"; „nass" setzt allein die
+      Zeitleiste des Abspritzens (beide STA-013). Ein Nachführen des Bestands ändert den Stand der
+      Nässe nicht.
     - Die Pflege-Optik ist eine eigene Programm-Variante nur für Stall-Pferde. Das Reitpferd behält
       sein bisheriges Programm.
     - In der ruhigen Stufe (`setTier('calm')`) zeigt das Pferd die Werte aus `setLook` nicht (kein
@@ -139,7 +140,8 @@ und der Sattel erscheint sichtbar. Auf dem Reitplatz sieht jedes Pferd weiter ge
   - Wann ein Bedürfnis offen ist, Putz-Fortschritt, wann die Decke abgenommen wird (Regeln 14, 19,
     22): STA-002. Speichern: STA-007. Bedürfnisse durch Reiten: STA-008.
   - Welche Pferde im Stall ihre Zeichen bekommen (voll oder ruhig je Grafikstufe) und die
-    Weitergabe aus dem Bestand an das Pferd: STA-013.
+    Weitergabe aus dem Bestand an das Pferd: STA-013. Dort wird auch geprüft, dass das Nachführen
+    des Bestands den Stand der Nässe nicht ändert.
   - Glanz auslösen: Auslöser in der zufriedenen Reaktion (Regel 17): STA-011. Wann die zufriedene
     Reaktion kommt: gemeinsamer Pflege-Weg des Stall-Bildschirms (STA-016), den STA-018 bis STA-020
     nur aufrufen; nach Trockenführen und Abspritzen zeigt er sie erst, wenn STA-020 das Ende oder

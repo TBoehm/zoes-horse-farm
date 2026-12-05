@@ -96,10 +96,10 @@ Körperstelle, dem Pferd, der Tränke oder dem Boden der Box.
 - In: Bildschirm-Koordinaten aller Ziele für Tests (Grundlage für den Testhaken des
   Stall-Bildschirms in STA-016 und für die Prüfung nach Regel 36). Die Lage von Schild, Krippe,
   Tränke, Boden der Box und Maul auf dem Bildschirm liefert schon STA-013 (`anchors`, `project`).
-  Hier kommt `spotPoints(box)` dazu: je Körperstelle ein Punkt (laut Architektur ihre Mitte,
-  berechnet aus `hit-volumes.js`), an dem ein Tipp genau diese Stelle trifft; der Kopf ist eine
-  dieser Stellen. STA-016 nutzt `spotPoints` für die Bildschirm-Koordinaten der Stellen im
-  Testhaken.
+  Hier kommt `spotPoints(box)` dazu: je Körperstelle ein Punkt, an dem ein Tipp genau diese
+  Stelle trifft (berechnet aus `hit-volumes.js`; nicht zwingend die geometrische Mitte der
+  Stelle, etwa bei den abgewandten Beinen und Hufen); der Kopf ist eine dieser Stellen. STA-016
+  nutzt `spotPoints` für die Bildschirm-Koordinaten der Stellen im Testhaken.
 - In: Der Mindest-Weg eines Strichs ist ein Spielwert (`TUNING.stable.strokeMinTravel` aus STA-001,
   Anteil der kürzeren Bildschirmseite).
 - Out: Was ein Treffer bewirkt: Box öffnen und Streicheln (STA-016), Füttern und Tränken (STA-018),

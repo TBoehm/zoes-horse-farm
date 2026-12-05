@@ -34,7 +34,7 @@ Ist (nach STA-016, SRT-012, STA-021 und STA-022):
 
 Datei-Ownership laut Architektur:
 - Im Stall-Bildschirm füllt dieses Ticket nur `stable-help.js` (Ansicht der Tipps, ?-Button,
-  Merker). Eine Registrierzeile ist nicht nötig. `stable-screen.js`, die übrigen Dateien des
+  Merker). STA-016 hat die Datei schon registriert. `stable-screen.js`, die übrigen Dateien des
   Stall-Bildschirms und der Testhaken (`src/adapters/platform/test-hooks.js`) gehören STA-016 und
   bleiben unverändert. Den Platz des ?-Buttons hält das Layout aus STA-016 schon frei. Bei offener
   Auswahl ersetzt der Rahmen der Auswahlen aus STA-016 diesen Platz durch die Buttons der Auswahl.
@@ -80,22 +80,28 @@ Das Kind weiß beim ersten Stallbesuch, wie es den Stall bedient, und kann die S
       Abschnitt `ride` oder `stable`.
     - `src/adapters/ui/screens/help-content.js`: Zeilen des Abschnitts „Stall" je Eingabeart.
     - `src/application/help-sections.js`: welcher Abschnitt und welcher Umschalter je Herkunft
-      (erster Start, Hauptmenü, Pausemenü, Stall).
+      (erster Start, Hauptmenü, Pausemenü, Stall) und welches Ziel „Verstanden" hat. Test zuerst:
+      Unit-Test je Herkunft für Abschnitt, Umschalter und Ziel von „Verstanden".
     - Dieses Ticket füllt `src/adapters/ui/screens/stable/stable-help.js`. `stable-screen.js`
-      bleibt unverändert; eine Registrierzeile ist nicht nötig. Die feste Schnittstelle aus
+      bleibt unverändert; STA-016 hat die Datei schon registriert. Die feste Schnittstelle aus
       STA-016 (Architektur, „Feste Schnittstellen"): Die Datei liefert den Merker der Stall-Tipps
       für die Fakten der Navigation, bekommt den frei gehaltenen Platz des ?-Buttons (nicht
-      vorhanden bei offener Auswahl und laufendem Ablauf), wird in der Ansicht `help` aufgerufen
-      und bekommt den Effekt `markHelpSeen`.
-    - Inhalt der Datei: Sie liefert den Merker aus `settings.stableHelpSeen` (`facts.helpSeen`;
-      Feld aus STA-007; bis zu diesem Ticket galt er fest als gesetzt). Sie setzt den ?-Button an
-      den frei gehaltenen Platz in Gasse und Nahansicht und gibt ihm eine Kennung (so nennt ihn
-      der Testhaken, STA-016); ein Tipp darauf meldet der Navigation `helpOpen`. Gibt es den Platz
-      nicht (offene Auswahl, laufender Ablauf), gibt es auch den ?-Button nicht (nicht vorhanden,
-      nicht ausgegraut). In der Ansicht `help` (von selbst über `enterStable`, solange der Merker
-      nicht gesetzt ist, oder über den ?-Button) zeigt sie über `help-panel.js` den Abschnitt
-      `stable`; „Verstanden" meldet der Navigation `helpDone`. Den Effekt `markHelpSeen` führt sie
-      aus: Merker setzen und speichern (bis zu diesem Ticket ohne Wirkung, STA-016).
+      vorhanden bei offener Auswahl und laufendem Ablauf), den Platz für die Ansicht der Tipps,
+      die Navigation (Ereignisse senden: `helpOpen`, `helpDone`) und die Dienste der App
+      (Einstellungen für den Merker, Eingabeart), wird in der Ansicht `help` aufgerufen und
+      bekommt den Effekt `markHelpSeen`. Mit leerem Inhalt war die Ansicht `help` nicht
+      erreichbar (STA-016).
+    - Inhalt der Datei: Sie liefert den Merker aus `settings.stableHelpSeen` (`facts.helpSeen`; Feld
+      aus STA-007; bis zu diesem Ticket galt er fest als gesetzt). Sie setzt den ?-Button an den
+      frei gehaltenen Platz in Gasse und Nahansicht und gibt ihm eine Kennung (so nennt ihn der
+      Testhaken, STA-016); ein Tipp darauf meldet der Navigation `helpOpen`. Gibt es den Platz
+      nicht, gibt es auch den ?-Button nicht (nicht vorhanden, nicht ausgegraut): bei offener
+      Auswahl und laufendem Ablauf und in den Ansichten ohne dieses HUD („Aussehen/Name", Wahl nach
+      „Reiten", Einzug; der Bildschirm aus STA-016 gibt den Platz nur in Gasse und Nahansicht). In
+      der Ansicht `help` (von selbst über `enterStable`, solange der Merker nicht gesetzt ist, oder
+      über den ?-Button) zeigt sie über `help-panel.js` den Abschnitt `stable`; „Verstanden" meldet
+      der Navigation `helpDone`. Den Effekt `markHelpSeen` führt sie aus: Merker setzen und
+      speichern (bis zu diesem Ticket ohne Wirkung, STA-016).
     - Texte `help.section.{ride,stable}` und `help.stable.*` (Deutsch und Englisch) im eigenen
       Abschnitt von `i18n/stable.js`; Styles für den ?-Button und die Ansicht der Tipps im Stall im
       eigenen Abschnitt von `styles/stable.css`.

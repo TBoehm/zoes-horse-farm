@@ -78,25 +78,34 @@ kann dem Pferd eine Decke auflegen.
     „Oberfläche", angelegt von STA-016): Platz für ihre Buttons, Lesemodell des Pferdes,
     Stall-Szene (Treffer, Abläufe), Navigation (auch `runStart` und `runEnd`), Pflege-Weg,
     Zeiger-Fläche, Symbol am Zeiger und die Meldungen des Bildschirms (Effekt `cancelRun`, Verlust
-    und Wiederherstellung der 3D-Darstellung, Bestand nachgeführt). `selections.js` (Rahmen der
-    Auswahlen), `stable-screen.js`, `care-runner.js`, `reactions.js`, `drag-ghost.js` und
-    `stable-icons.js` gehören STA-016 und bleiben unverändert; eine Registrierzeile ist nicht
-    nötig. Symbole der fünf Aktionen, die `stable-icons.js` nicht schon enthält, liegen in den
-    beiden eigenen Dateien.
+    und Wiederherstellung der 3D-Darstellung, Bestand nachgeführt). Die Buttons legen die Dateien
+    in ihrem Platz an, jeden mit Kennung; nur so erscheinen sie im Testhaken (`buttons`).
+    `selections.js` (Rahmen der Auswahlen), `stable-screen.js`, `care-runner.js`, `reactions.js`,
+    `drag-ghost.js` und `stable-icons.js` gehören STA-016 und bleiben unverändert; STA-016 hat
+    beide Dateien schon registriert. Die Symbole der fünf Aktionen (Mistgabel, Stroh,
+    Trockenführen, Abspritzen, Decke) enthält `stable-icons.js` schon (STA-016); dieses Ticket legt
+    keine eigenen Symbole an.
   - Jede Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den Aktionen
     `muckOut`, `bedDown`, `dryWalk`, `wash` und `blanket`; dieses Ticket baut keinen eigenen Weg.
     Es übergibt dem Pflege-Weg die Aktion, die Box und, bei Ausmisten und Einstreuen, den Punkt des
     Treffers. Der Pflege-Weg ruft `careFor` aus `src/application/stable-service.js`, zeigt die
-    Reaktion über `reactions.js` (Bewegung, Stroh und Wasser über `burst`, Klang `straw`,
+    Reaktion über `reactions.js` (Bewegung, Stroh über `burst('straw')`, Klang `straw`,
     Sprechblase, auch für den Hinweis `needsBedding`), führt die Szene aus dem Bestand nach
     (`setRoster`) und meldet `newHorses` an die Registrier-Stelle.
-  - Wasser-Geräusch beim Abspritzen (Architektur „Oberfläche", gemeinsamer Pflege-Weg; Regel 34):
-    Es beginnt und endet mit dem Wasserstrahl, nicht mit dem Tipp auf Abspritzen, auch bei
-    vorzeitigem Ende. Der Ablauf macht erkennbar, wann der Strahl beginnt und endet (STA-013).
-    `selections/after-ride.js` lässt den kurzen Klang `water` (STA-006) über den Pflege-Weg so
-    lange wiederholen, wie der Strahl läuft; einen eigenen Zugang zum Klang hat die Auswahl-Datei
-    nicht (feste Schnittstelle). Nach dem letzten Abspielen klingt `water` von selbst in weniger
-    als einer Sekunde aus (STA-006).
+  - Die Zuordnung in `reactions.js` ist für dieses Ticket fest (STA-016, Scope und
+    Akzeptanzkriterien): `bedded` mit Klang `straw` und Stroh (`burst('straw')`) am Trefferpunkt;
+    `mucked` mit Stroh (`burst('straw')`) am Trefferpunkt; `washStart` ohne Wasser-Geräusch. Den
+    Wasserstrahl beim Abspritzen zeigt der Ablauf der Szene (STA-013), nicht die Reaktion. Dieses
+    Ticket ändert `reactions.js` nicht.
+  - Wasser-Geräusch beim Abspritzen (Architektur „Oberfläche", gemeinsamer Pflege-Weg, und
+    „Klang"; Regel 34): Es beginnt und endet mit dem Wasserstrahl, nicht mit dem Tipp auf
+    Abspritzen, auch bei vorzeitigem Ende. Der Ablauf meldet Beginn und Ende des Strahls (`onJet`
+    mit genau einem `start` und genau einem `end`, auch beim Abbruch; STA-013).
+    `selections/after-ride.js` verbindet diese Meldungen mit „Wasser an" und „Wasser aus" des
+    Pflege-Wegs (STA-016). Der Pflege-Weg wiederholt den Klang `water` so lange im Abstand, den
+    STA-006 festlegt; einen eigenen Zugang zum Klang hat die Auswahl-Datei nicht (feste
+    Schnittstelle). Nach dem letzten Abspielen klingt `water` von selbst in weniger als einer
+    Sekunde aus (STA-006).
   - Box in der Szene: Den Zustand der Box beim Öffnen des Stalls setzt der Bestand (`setRoster`,
     STA-013). Nach Ausmisten und Einstreuen führt der Pflege-Weg die Szene aus dem Bestand nach;
     damit zeigt die Box den neuen Zustand. Decke und Schweiß am Pferd folgen genauso. Dieses Ticket
@@ -112,11 +121,18 @@ kann dem Pferd eine Decke auflegen.
     zufriedene Reaktion (`emote('content')` mit Schnauben und Wiehern) nicht sofort. Er schiebt sie
     auf, bis dieses Ticket ihm das Ende oder den Abbruch des Ablaufs meldet: wenn `play().done`
     auflöst oder der Ablauf abgebrochen wurde und das Pferd wieder in der Box steht. Dieses Ticket
-    baut keine zweite zufriedene Reaktion.
+    baut keine zweite zufriedene Reaktion. Endet der Ablauf durch einen Verlust der
+    3D-Darstellung, meldet das Modul den Abbruch erst nach der Wiederherstellung an den
+    Pflege-Weg; die zufriedene Reaktion ist dann zu sehen, sobald das Pferd wieder in seiner Box
+    zu sehen ist (Regeln 10, 17). Die Meldung „Wiederherstellung" erreicht das Modul auch dann,
+    wenn die Auswahl durch den Verlust schon geschlossen ist (feste Schnittstelle aus STA-016).
   - Zeiger: Treffer `bedding` über `stable.pick`. Die Buttons Mistgabel und Stroh meldet
     `selections/box.js` bei der Zeiger-Fläche als Startpunkt eines Ziehens an
     (`input/pointer-surface.js`, STA-014); Mistgabel bzw. Stroh folgen dem Zeiger über
-    `drag-ghost.js` (STA-016).
+    `drag-ghost.js` (STA-016). Beim Antippen der Box führt das Symbol die Bewegung dort selbst
+    aus; ein neuer Tipp lässt sie sofort an der neuen Stelle beginnen, ohne Warteschlange. Beides
+    kann `drag-ghost.js` schon für Mistgabel und Stroh (STA-016); dieses Ticket ruft die Datei
+    nur auf.
   - Texte und Styles: Beschriftungen der Aktionen (`stable.item.*`, DE und EN) im eigenen Abschnitt
     von `i18n/stable.js`; Styles beider Auswahlen (gewählt, ausgegraut) im eigenen Abschnitt von
     `styles/stable.css`.
@@ -130,9 +146,9 @@ kann dem Pferd eine Decke auflegen.
     3D-Darstellung (`lost`), je Pferd offene Bedürfnisse, sichtbare Decke und nasses Fell (`horses`
     mit `blanketVisible` und `wet`), Lage der Box (`anchors`), Buttons mit Kennung, Rechteck und
     „ausgegraut" (`buttons`). Sie wartet auf `settled` statt auf feste Zeiten, auch auf das Ende
-    eines Ablaufs. Den Zustand der Box nennt der Testhaken nicht: Die Smoke-Datei belegt ihn am
-    Button Einstreuen (ausgegraut oder wählbar), am gespeicherten Spielstand (wie die bestehenden
-    Smoke-Dateien) und im Bild an Bildschirmfotos der Box.
+    eines Ablaufs. Den Zustand der Box liest sie aus `boxes`; dazu prüft sie den Button
+    Einstreuen (ausgegraut oder wählbar) und den gespeicherten Spielstand (wie die bestehenden
+    Smoke-Dateien). Bildschirmfotos der Box kommen nur zusätzlich dazu.
 - Out:
   - Gemeinsamer Pflege-Weg (Pflege aufrufen, Reaktion zeigen, Szene aus dem Bestand nachführen,
     zufriedene Reaktion bei „versorgt" auslösen, auch aufgeschoben bis zum Ende eines Ablaufs; neue
@@ -194,7 +210,7 @@ Architektur. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
 | Trockenführen läuft | Pferd geht im Schritt mit der Kamera durch die Stallgasse und zurück in seine Box; eine aufgelegte Decke bleibt. Alle Vorderwände stehen; die Tür der Box ist offen, solange das Pferd hindurchgeht (STA-013). | Buttons der Auswahl ohne Wirkung; „Zurück" bleibt sichtbar und bedienbar |
 | Abspritzen läuft | Pferd geht zum Waschplatz am Ende der Stallgasse, Wasserstrahl; Wasser ist zu hören, solange der Wasserstrahl läuft; eine aufgelegte Decke ist abgenommen | wie oben |
 | Ablauf beendet (regulär, vorzeitig oder durch Verlust der 3D-Darstellung) | Pferd steht in seiner Box; Nahansicht mit den sieben Buttons und ausgeblendeter Vorderwand; die Auswahl ist geschlossen; Symbol für „verschwitzt" ist weg | |
-| Start hat das letzte offene Bedürfnis erfüllt | zufriedene Reaktion erst, wenn das Pferd wieder in seiner Box steht: Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern | |
+| Start hat das letzte offene Bedürfnis erfüllt | zufriedene Reaktion erst, wenn das Pferd wieder in seiner Box steht: Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern | endete der Ablauf durch einen Verlust der 3D-Darstellung: erst nach der Wiederherstellung, wenn das Pferd wieder zu sehen ist |
 | Nach dem Abspritzen | das Fell ist kurz nass und trocknet von selbst | Aussehen aus STA-010; wann es nass wird und die Zeit bis trocken aus STA-013 (etwa 25 Sekunden); nur zum Anschauen, nicht gespeichert |
 | Decke aufgelegt | Decke am Pferd in der Box, in Gasse und Nahansicht, auch an ruhig dargestellten Pferden | |
 | 568 × 320 Pixel im Querformat | alle Buttons ohne Scrollen sichtbar; die Box ist frei | Passen die Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten |
@@ -286,6 +302,9 @@ Architektur. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
   (Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern), sobald es wieder in
   seiner Box steht, nicht schon während des Ablaufs. Das gilt nach dem regulären und nach dem
   vorzeitigen Ende (Regel 17).
+- [ ] Endet ein Ablauf, dessen Start das letzte offene Bedürfnis erfüllt hat, durch einen Verlust
+  der 3D-Darstellung, reagiert das Pferd nach der Wiederherstellung sichtbar zufrieden, sobald es
+  wieder in seiner Box zu sehen ist (Regeln 10, 17).
 - [ ] In diesem Fall steigt der Versorgt-Zähler mit dem Start um genau 1; das bleibt so, auch wenn
   der Ablauf vorzeitig beendet wird (Regeln 22, 24).
 

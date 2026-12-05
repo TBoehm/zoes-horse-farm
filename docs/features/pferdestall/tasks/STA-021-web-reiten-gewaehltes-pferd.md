@@ -97,27 +97,41 @@ direkt zu diesem Pferd zurück.
   - Module laut Architektur:
     - Dieses Ticket füllt `src/adapters/ui/screens/stable/ride-choice.js` (Ansicht `rideChoice`:
       Buttons der Wahl, Satteln, Rückweg, Start). `stable-screen.js` und `stable-hud.js` gehören
-      STA-016 und bleiben unverändert; eine Registrierzeile ist nicht nötig. Was das Modul braucht,
-      gibt ihm die feste Schnittstelle aus STA-016 (Architektur, „Feste Schnittstellen"): Es wird
-      mit der Ansicht `rideChoice` geöffnet und geschlossen und bekommt die Effekte `select` und
-      `leave` (Ziele freier Modus und Parcours-Auswahl), die Box, den Platz für seine Buttons, die
-      Stall-Szene, die Navigation, den Stall-Dienst, die Dienste der App, den einen Weg zum
-      Verlassen des Stalls und die Meldungen bei Verlust und Wiederherstellung der 3D-Darstellung.
-      „Zurück" zeigt schon die leere Wahl aus STA-016. Die beiden Buttons der Wahl legt das Modul
-      in dem Platz an, den es bekommt, und gibt jedem eine Kennung; so nennt sie der Testhaken
-      (STA-016). Kamera und ausgeblendete Vorderwand wie in der Nahansicht (STA-013).
+      STA-016 und bleiben unverändert; STA-016 hat die Datei schon registriert. Was das Modul
+      braucht, gibt ihm die feste Schnittstelle aus STA-016 (Architektur, „Feste Schnittstellen"):
+      Es wird mit der Ansicht `rideChoice` geöffnet und geschlossen und bekommt die Effekte
+      `select` und `leave` (Ziele freier Modus und Parcours-Auswahl), die Box, den Platz für seine
+      Buttons, die Stall-Szene, die Navigation, den Stall-Dienst, die Dienste der App, den einen
+      Weg zum Verlassen des Stalls und die Meldungen bei Verlust und Wiederherstellung der
+      3D-Darstellung.
+      „Zurück" zeigt der Bildschirm (STA-016); das Modul legt nur seine zwei Buttons an. Es legt
+      sie in dem Platz an, den es bekommt, und gibt jedem eine Kennung; nur so nennt sie der
+      Testhaken (`buttons`, STA-016). Kamera und ausgeblendete Vorderwand wie in der Nahansicht
+      (STA-013).
     - Satteln über `stable.play('saddleUp', box)` (Ablauf aus STA-013; Sattel, Zaum und die nicht
       gezeichnete Decke aus STA-010). Die Wahl wartet nicht auf das Ende des Ablaufs. Beim Rückweg
       in die Nahansicht wird ein noch laufendes Satteln abgebrochen (`cancel()`), und das Pferd
       steht ohne Sattel (`setTack(0)`). `setBlanket` bleibt dabei unberührt.
-    - Wiederherstellung in der Wahl: Der Sattel steht nicht im Bestand, aus dem die Szene nach
-      einer Wiederherstellung gesetzt wird. Das Modul setzt ihn danach wieder (`setTack`), damit
-      das Pferd weiter gesattelt und die Decke weiter nicht zu sehen ist.
+    - Sattel beim Verlassen des Stalls: Beim Effekt `leave` (`free`, `course`) bricht das Modul ein
+      noch laufendes Satteln ab (`cancel()`) und setzt den Sattel zurück (`setTack(0)`), bevor es
+      den Weg zum Verlassen des Stalls aufruft. Grund: Die Stall-Szene behält ihren Stand beim
+      Szenenwechsel (Architektur „Engine: Szenen-Slots"), und `setRoster` setzt keinen Sattel
+      (STA-013); der Stall-Bildschirm nimmt ihn auch nicht ab (STA-016). So steht das Pferd beim
+      nächsten Öffnen des Stalls ohne Sattel in seiner Box, auch nach „Zum Stall" und nach
+      „Zurück" aus der Parcours-Auswahl, und eine noch aufgelegte Decke ist wieder zu sehen.
+      Zurücksetzen und Aufruf des Wegs geschehen im selben Schritt, ohne ein Bild dazwischen: Das
+      Pferd soll nicht sichtbar abgesattelt werden, bevor der Schleier erscheint. `setBlanket`
+      bleibt auch hier unberührt.
+    - Wiederherstellung in der Wahl: Die Stall-Szene stellt Pferd, Sattel und Zaum und die nicht
+      gezeichnete Decke nach einer Wiederherstellung selbst wieder her; der Bestand wird dafür
+      nicht neu gesetzt (STA-013). Das Modul setzt den Sattel nach der Meldung
+      „Wiederherstellung" trotzdem noch einmal (`setTack`). So steht das Pferd auch dann
+      gesattelt und ohne sichtbare Decke, wenn das Satteln beim Verlust noch lief.
     - Effekte der Navigation ausführen: `select` über `selectHorse` aus
-      `src/application/stable-service.js`. `leave` (`free`, `course`): erst
-      `rideOrigin.leftStable()`, dann der Weg zum Verlassen des Stalls aus STA-016 (Schleier,
-      `engine.useScene('arena')`, Ziel öffnen). Dieses Ticket ergänzt nur die Ziele freier Modus
-      und Parcours-Auswahl; es baut keinen zweiten Weg.
+      `src/application/stable-service.js`. `leave` (`free`, `course`): erst den Sattel
+      zurücksetzen (siehe oben), dann `rideOrigin.leftStable()`, dann der Weg zum Verlassen des
+      Stalls aus STA-016 (Schleier, `engine.useScene('arena')`, Ziel öffnen). Dieses Ticket
+      ergänzt nur die Ziele freier Modus und Parcours-Auswahl; es baut keinen zweiten Weg.
     - `src/application/ride-origin.js` (Logik aus STA-003) verdrahten: Dienst `rideOrigin` in
       `src/main.js`, Bildschirmwechsel an `onScreen`; „Zurück" der Parcours-Auswahl über
       `courseSelectBack()`. `main.js` wird nie parallel geändert: Von den Tickets STA-018 bis
@@ -137,7 +151,8 @@ direkt zu diesem Pferd zurück.
     - Eigene Smoke-Datei `tests/smoke/stable-ride.spec.js` (Wahl sofort bedienbar, Satteln und
       „Zurück" mitten im Satteln, Decke unter dem Sattel, Start in den freien Modus und in die
       Parcours-Auswahl, „Zurück" aus der Parcours-Auswahl, „Zum Stall" aus Ergebnisanzeige und
-      Pausemenü, Verlust der 3D-Darstellung in der Wahl, Atmosphäre in der Wahl, 568 × 320 Pixel).
+      Pausemenü, danach jeweils Pferd ohne Sattel und eine noch aufgelegte Decke sichtbar, Verlust
+      der 3D-Darstellung in der Wahl, Atmosphäre in der Wahl, 568 × 320 Pixel).
       Zustand über `__zhfTest.stable()` (STA-016): Ansicht (`view`), je Pferd `saddled` und
       `blanketVisible`, Lage und Größe der Buttons der Wahl (`buttons`). Der Test wartet auf
       `settled` statt auf feste Zeiten; die Tipps „mitten im Satteln" setzt er, solange `settled`
@@ -173,10 +188,11 @@ direkt zu diesem Pferd zurück.
     Bildschirm fordert eine Szene an; `ride-screen.js`, die Parcours-Auswahl und das Hauptmenü
     werden dafür nicht geändert. Freigabe der Szenen und Wechsel nacheinander: STA-004.
   - Hinweis-Ebene bei Verlust der 3D-Darstellung und „im selben Zustand weiter bedienbar" für
-    Ansicht und Box, auch in der Wahl (Regel 10): STA-016. Dieses Ticket liefert dazu nur den
-    Sattel nach der Wiederherstellung (siehe In). Prüfung am fertigen Stall: STA-024. Die
-    Hinweis-Ebene (`graphics-lost-overlay.js`) nutzt nur der Stall; der Reit-Bildschirm behält
-    seinen bisherigen Hinweis und wird dafür nicht geändert.
+    Ansicht und Box, auch in der Wahl (Regel 10): STA-016. Pferde, Kamera und Schnittansicht nach
+    der Wiederherstellung: STA-013. Dieses Ticket sichert dazu nur den Sattel nach der
+    Wiederherstellung ab (siehe In). Prüfung am fertigen Stall: STA-024. Die Hinweis-Ebene
+    (`graphics-lost-overlay.js`) nutzt nur der Stall; der Reit-Bildschirm behält seinen bisherigen
+    Hinweis und wird dafür nicht geändert.
   - Schritt „Einzüge" der Einstiegs-Reihenfolge, Ankündigung neuer Pferde in der Ergebnisanzeige
     und Einblendung „neues Pferd" beim Reiten (Regeln 8, 26): STA-022. Dort wird auch geprüft, dass
     „Zurück" aus der Wahl bei anstehendem Einzug keinen Einzug auslöst.
@@ -199,7 +215,7 @@ Architektur. Die Wahl ist eine Ansicht des Stall-Bildschirms: Das Pferd steht we
 | Parcours-Auswahl | die bekannte Anzeige; bei jedem Parcours mit Bestleistung steht zusätzlich der Name des Pferdes | „Zurück" unverändert hell mit Rahmen. Menü-Melodie |
 | Ergebnisanzeige | wie bisher; der Pferdename an der bisherigen Stelle; zusätzlich Button „Zum Stall" | „Zum Stall" hell mit Rahmen wie „Zur Auswahl", mindestens 44 × 44 Pixel |
 | Pausemenü (Parcours und freier Modus) | wie bisher; zusätzlich Button „Zum Stall" | „Zum Stall" hell mit Rahmen wie „Zur Auswahl" bzw. „Zum Menü", mindestens 44 × 44 Pixel |
-| Nahansicht nach „Zum Stall" bzw. nach „Zurück" aus der Parcours-Auswahl | Nahansicht wie sonst: sieben Buttons, Hand gewählt, keine Auswahl offen, Pferd ohne Sattel | |
+| Nahansicht nach „Zum Stall" bzw. nach „Zurück" aus der Parcours-Auswahl | Nahansicht wie sonst: sieben Buttons, Hand gewählt, keine Auswahl offen, Pferd ohne Sattel; eine noch aufgelegte Decke ist zu sehen | Der Sattel wird beim Verlassen des Stalls über die Wahl zurückgesetzt |
 | 568 × 320 Pixel im Querformat | Wahl, Ergebnisanzeige und Pausemenü zeigen alle Buttons ohne Scrollen | Passen die Buttons nicht in eine Reihe, stehen sie in zwei Reihen bzw. Spalten |
 
 ## Akzeptanzkriterien
@@ -234,6 +250,10 @@ Architektur. Die Wahl ist eine Ansicht des Stall-Bildschirms: Das Pferd steht we
 - [ ] Geht in der Wahl die 3D-Darstellung verloren und kommt zurück, steht das Pferd weiter
   gesattelt und ohne sichtbare Decke in seiner Box, und „Freier Modus", „Parcours" und „Zurück"
   sind weiter bedienbar (Regeln 10, 28).
+- [ ] Hat das Kind den Stall über die Wahl verlassen, steht das Pferd beim nächsten Öffnen des
+  Stalls ohne Sattel und Zaum in seiner Box, auf jedem Weg zurück (Hauptmenü, „Zum Stall",
+  „Zurück" aus der Parcours-Auswahl), auch wenn es beim Verlassen noch gesattelt wurde. Trägt es
+  noch eine Decke, ist sie wieder zu sehen (Regeln 22, 28).
 
 ### „Zurück" aus der Wahl
 - [ ] „Zurück" (am PC auch Esc) aus der Wahl führt in die Nahansicht dieses Pferdes. Das Pferd steht
@@ -261,8 +281,8 @@ Architektur. Die Wahl ist eine Ansicht des Stall-Bildschirms: Das Pferd steht we
 - [ ] Hat das Kind den Stall über die Wahl verlassen, öffnet „Zurück" aus der Parcours-Auswahl den
   Stall mit dem Ziel Nahansicht dieses Pferdes. Stehen weder Stall-Tipps noch Einzüge an, erscheint
   die Nahansicht direkt (Regeln 8, 28).
-- [ ] Das Pferd steht in dieser Nahansicht wieder ohne Sattel und ist weiter das gewählte Pferd
-  (Regel 28).
+- [ ] Das Pferd steht in dieser Nahansicht wieder ohne Sattel und ist weiter das gewählte Pferd;
+  trägt es eine Decke, ist sie wieder zu sehen (Regeln 22, 28).
 - [ ] Das gilt auch, wenn die Parcours-Auswahl erst nach einem Ritt über „Zur Auswahl" erreicht
   wurde, aus der Ergebnisanzeige oder aus dem Pausemenü (Regel 28).
 - [ ] Das gilt, bis das Kind das nächste Mal im Hauptmenü oder im Stall war. Danach führt „Zurück"

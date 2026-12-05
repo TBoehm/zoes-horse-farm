@@ -155,8 +155,9 @@ ihren Zustand klar erkennt. Er braucht auf keiner Grafikstufe mehr Grafikspeiche
     - `src/adapters/view3d/stable/stable-budget.test.js`: Dreiecke und Draw Calls je Stufe, Speicher
       höchstens wie der Reitplatz, Freigabe ohne Reste im Grafikspeicher.
   - Datei-Ownership laut Architektur: Dieses Ticket legt `stable-scene.js` an. Danach ergänzen
-    STA-013 (`setRoster`, `setFocus`, `onSettled`, `horse`, `anchors`, `project`, `play`, `burst`)
-    und STA-014 (`pick`, `spotPoints`) die Datei nacheinander (Szenen-Kette), nie parallel.
+    STA-013 (`setRoster`, `setFocus`, `onSettled`, `horse`, `anchors`, `project`, `play` mit
+    `onJet` beim Abspritzen, `debugState`, `burst`) und STA-014 (`pick`, `spotPoints`) die Datei
+    nacheinander (Szenen-Kette), nie parallel.
   - Anmeldung der Szene (Architektur, „Engine: Szenen-Slots"): Die Szenen sind in
     `src/adapters/view3d/scene-slot.js` in einer Tabelle angemeldet (`arena`, `stable`). STA-004
     hat unter `stable` eine kleine Test-Szene angemeldet. Dieses Ticket ersetzt nur diesen Eintrag
@@ -170,8 +171,9 @@ ihren Zustand klar erkennt. Er braucht auf keiner Grafikstufe mehr Grafikspeiche
   - Eigene Smoke-Datei `tests/smoke/stable-scene.spec.js`: Der Stall lässt sich über den Testzugang
     auf jeder Grafikstufe aufbauen; nach dem Wechsel zurück zum Reitplatz liegen keine Reste des
     Stalls im Grafikspeicher (`__zhfTest.gpuMemory()` aus STA-004); nach einem Verlust der
-    3D-Darstellung im Stall ist die Szene wieder da. `tests/smoke/stable.spec.js` gehört STA-016,
-    `tests/smoke/stable-harness.spec.js` STA-013.
+    3D-Darstellung im Stall ist die Szene wieder da. Der Test wartet auf das gemeldete Ende eines
+    Wechsels (Testzugang aus STA-004), nicht auf feste Zeiten. `tests/smoke/stable.spec.js`
+    gehört STA-016, `tests/smoke/stable-harness.spec.js` STA-013.
   - Bilder des leeren Stalls je Grafikstufe für die Sicht-Prüfung.
   - SRT-Konzept anpassen: Regel 4 (Die Speicher-Abschätzung gilt auch für den Stall). Dieses
     Ticket ergänzt nur diesen Satz und lässt die übrigen Sätze der Regel stehen. Regel 4 ist auf

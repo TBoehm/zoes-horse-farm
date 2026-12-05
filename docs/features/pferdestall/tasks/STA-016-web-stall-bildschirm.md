@@ -83,6 +83,10 @@ Zwischenstand innerhalb des PRs (wird so nicht ausgeliefert):
   Streicheln erfüllt kein Bedürfnis (STA-002). Beides wird hier mit vorgegebenen Antworten der
   Pflege geprüft und ist im Spiel ab STA-018 zu sehen. An der Registrier-Stelle ist bis STA-022
   niemand angemeldet.
+- Das Symbol am Zeiger zeigt im Spiel nur die Hand. Es kann aber schon alles, was STA-018 bis
+  STA-020 brauchen: Futter, Werkzeuge, Mistgabel und Stroh zeigen und mehrere Striche nacheinander
+  selbst ausführen. Das wird hier mit einem Test-Inhalt für eine Auswahl geprüft und ist im Spiel
+  ab STA-018 bis STA-020 zu sehen.
 
 Prüfweg für den Einzugs-Schritt: Im Spiel ist er bis STA-022 nicht erreichbar. Der Testhaken
 `__zhfTest.stableEnter(entry, facts)` startet die Navigation neu mit überschriebenen Fakten. Der
@@ -96,7 +100,7 @@ Esc die Reihenfolge der Navigation fort (`editorDone`). Die Fassung „nach dem 
 STA-017, Animation und Einstieg im Spiel liefert STA-022.
 
 Datei-Ownership laut Architektur:
-- `stable-screen.js`, `selections.js`, `care-runner.js`, `reactions.js` und
+- `stable-screen.js`, `selections.js`, `care-runner.js`, `reactions.js`, `stable-icons.js` und
   `tests/smoke/stable.spec.js` gehören diesem Ticket. Kein späteres Ticket ändert sie, auch STA-023
   nicht: STA-018 bis STA-023 füllen nur ihre feste Datei.
 - `appearance-editor.js` legt dieses Ticket an (eine Fassung); danach ändert es nur STA-017.
@@ -118,17 +122,21 @@ Pferd heran, streichelt es und ändert dort Name und Aussehen.
 
 ## Scope
 - In: Regeln 1, 4, 5, 6 (Rahmen der Nahansicht mit Schnittansicht, ohne Inhalt der Auswahlen), 7, 8
-  (nur das Ziel des Einstiegs über das Hauptmenü), 9 (Grafikstufe, keine Messung,
-  Bildraten-Anzeige, Stall und Reitplatz nie zugleich geladen, Reitplatz nach dem Verlassen), 10
-  (ohne laufenden Ablauf und ohne laufenden Einzug), 15 (Bedürfnis-Symbole, neutral-freundliche
-  Texte, Anzeige folgt dem gespeicherten Stand), 17 (nur: der gemeinsame Pflege-Weg löst die
-  zufriedene Reaktion aus, sofort, aufgeschoben oder einzeln), 20 (Streicheln per Button und mit
-  der Hand, Reaktion), 23 (nur Streicheln: Antippen, Bewegung durch das Spiel, sofort wirkende
-  Tipps), 26 (nur: Einzugs-Schritt über den Testhaken sofort abschließen), 30 (Begrüßung), 32 (nur:
-  Name und Aussehen sofort gespeichert), 34 (nur: Geräusch je Reaktion zuordnen und abspielen;
-  Schnauben beim Streicheln; Beginn und Ende des Wasser-Geräuschs für das Abspritzen anbieten), 35,
-  36; Abschnitt „Plattform-Ausprägungen"; Grenzfälle „Nur ein Pferd im Stall" und „Kein 3D
-  möglich".
+  (nur das Ziel des Einstiegs über das Hauptmenü), 9 (Grafikstufe, keine Messung, Bildraten-Anzeige,
+  Stall und Reitplatz nie zugleich geladen, Reitplatz nach dem Verlassen), 10 (ohne laufenden Ablauf
+  und ohne laufenden Einzug; dafür nur die Meldungen „Verlust" und „Wiederherstellung" an die
+  festen Dateien), 15 (Bedürfnis-Symbole, neutral-freundliche Texte, Anzeige folgt dem
+  gespeicherten Stand), 16, 18, 19 und 21 (je nur: Bewegung, Geräusch und Effekt der Reaktionen
+  fest zuordnen; die Aktionen selbst kommen mit STA-018 bis STA-020), 17 (nur: der gemeinsame
+  Pflege-Weg löst die zufriedene Reaktion aus, sofort, aufgeschoben oder einzeln), 20 (Streicheln
+  per Button und mit der Hand, Reaktion), 23 (im Spiel nur Streicheln: Antippen, Bewegung durch
+  das Spiel, sofort wirkende Tipps; dazu das Symbol am Zeiger schon vollständig für Futter,
+  Werkzeuge, Mistgabel und Stroh, mit mehreren Strichen nacheinander), 26 (nur: Einzugs-Schritt
+  über den Testhaken sofort abschließen), 28 (nur: „Zurück" in der noch leeren Wahl nach
+  „Reiten"), 30 (Begrüßung), 32 (nur: Name und Aussehen sofort gespeichert), 34 (nur: Geräusch je
+  Reaktion zuordnen und abspielen; Schnauben beim Streicheln; Beginn und Ende des
+  Wasser-Geräuschs für das Abspritzen anbieten), 35, 36; Abschnitt „Plattform-Ausprägungen";
+  Grenzfälle „Nur ein Pferd im Stall" und „Kein 3D möglich".
 - In, Module laut Architektur (`src/adapters/ui/screens/stable/`):
   - `register.js` (Bildschirm `stable`, Menü-Eintrag), `stable-screen.js`, `stable-hud.js`,
     `box-signs.js`, `stable-layout.js` (rein), `stable-icons.js`.
@@ -138,6 +146,20 @@ Pferd heran, streichelt es und ändert dort Name und Aussehen.
     20, 34); die zufriedene Reaktion zur Bewegung „zufrieden" (`emote('content')`: Ohren entspannt,
     Glanz) mit Schnauben und Wiehern (Regel 17). Dem Start des Abspritzens (`washStart`) ist kein
     Wasser-Geräusch zugeordnet; es folgt dem Wasserstrahl (siehe Pflege-Weg).
+  - Ebenso fest zugeordnet in `reactions.js`, weil Akzeptanzkriterien von STA-018 bis STA-020
+    davon abhängen und diese Tickets die Datei nicht ändern. Das Feld `sfx` einer Reaktion nennt
+    dafür einen Klang oder mehrere, wie schon bei der zufriedenen Reaktion (Schnauben und
+    Wiehern). Die Bewegungen liefert STA-011, die Klänge STA-006, die Effekte der Szene STA-012
+    und STA-013. Alle übrigen Zuordnungen legt dieses Ticket selbst fest. Fest sind:
+    - `eats`: Bewegung „Kauen" (`emote('chew')`) mit Klang `chew` (Regeln 18, 34).
+    - `drinks`: Bewegung „Trinken" (`emote('drink')`) mit Klang `water` (Regeln 18, 34).
+    - `full`: Bewegung „satt" (`emote('full')`), ohne Klang `chew` (Regeln 16, 18).
+    - `dirtFalls`, `spotDone` und `toolDone`: Klänge `brush` und `dirtFall`, dazu Staub
+      (`burst('dust')`) am Trefferpunkt (Regeln 19, 34).
+    - `alreadyClean`: kein Staub und kein Klang `dirtFall`; an einer fertigen Stelle fällt kein
+      Schmutz mehr ab (Regel 19).
+    - `bedded`: Klang `straw`, dazu Stroh (`burst('straw')`) am Trefferpunkt (Regeln 21, 34).
+    - `mucked`: Stroh (`burst('straw')`) am Trefferpunkt (Regel 21).
   - `care-runner.js`: der gemeinsame Pflege-Weg. Der Aufrufer übergibt Aktion, Box und, wo
     vorhanden, den Trefferpunkt (Bewegung und Staub an der Stelle). Der Pflege-Weg ruft `careFor`
     aus `src/application/stable-service.js`, zeigt die Reaktion nach `reactions.js` (Bewegung des
@@ -145,52 +167,90 @@ Pferd heran, streichelt es und ändert dort Name und Aussehen.
     (`setRoster`) und meldet dem Bildschirm, dass Name, Bedürfnis-Symbole und Buttons neu zu
     zeichnen sind. Bei `cared` zeigt er die zufriedene Reaktion. Bei Trockenführen und Abspritzen
     schiebt er sie auf, bis der Aufrufer das Ende oder den Abbruch des Ablaufs meldet (Regel 17;
-    STA-020 meldet es). Die zufriedene Reaktion ist auch einzeln abrufbar, ohne Pflege-Aktion
-    (nutzt STA-022 nach einem Einzug); es gibt nur diese eine Fassung. `newHorses` meldet er an die
+    STA-020 meldet es). Endet ein Ablauf durch einen Verlust der 3D-Darstellung, meldet STA-020
+    den Abbruch erst nach der Wiederherstellung; so ist die zufriedene Reaktion zu sehen (Regeln
+    10, 17). Die zufriedene Reaktion ist auch einzeln abrufbar, ohne Pflege-Aktion (nutzt STA-022
+    nach einem Einzug); es gibt nur diese eine Fassung. `newHorses` meldet er an die
     Registrier-Stelle.
   - Wasser-Geräusch beim Abspritzen (Regel 34): Es beginnt und endet mit dem Wasserstrahl, nicht
-    mit dem Start der Aktion. Der Pflege-Weg bietet dem Aufrufer dafür Beginn und Ende des
-    Wasser-Geräuschs an und wiederholt dazwischen den kurzen Klang aus STA-006. Wann der
-    Wasserstrahl läuft, meldet STA-020 (aus dem Ablauf von STA-013).
+    mit dem Start der Aktion. Der Pflege-Weg bietet dem Aufrufer dafür „Wasser an" und „Wasser
+    aus" an und wiederholt dazwischen den Klang `water` aus STA-006 im dort festgelegten Abstand
+    (benannte Konstante neben dem Klang, 0,4 s); einen eigenen Abstand legt dieses Ticket nicht
+    fest. Die Reaktion auf den Start des Abspritzens spielt selbst kein Wasser. Wann der
+    Wasserstrahl läuft, meldet STA-020 (Meldungen `start` und `end` aus `onJet` des Ablaufs von
+    STA-013).
   - Registrier-Stelle für neue Pferde: Ein Modul meldet sich dort an und bekommt die Boxen
     gemeldet. Ohne Anmeldung bleibt die Meldung ohne Wirkung. Sie ist über die feste Schnittstelle
     von `move-in.js` erreichbar.
   - `selections.js`: Rahmen der Auswahlen. Er ersetzt die sieben Buttons, die Pfeile und den Platz
     des ?-Buttons durch den Platz für die Buttons der Auswahl und „Zurück", öffnet und schließt die
     Datei der Auswahl und reicht ihr den Effekt `cancelRun` weiter.
-  - `drag-ghost.js`: Symbol der Hand am Zeiger und die Bewegung, die das Spiel nach einem Tipp
-    selbst ausführt. STA-018 bis STA-020 nutzen es für Futter und Werkzeuge.
+  - `drag-ghost.js`: das Symbol am Zeiger, vollständig für alle späteren Tickets. Es zeigt am
+    Zeiger die Hand, jedes der fünf Futter, jedes der sechs Werkzeuge, die Mistgabel und das Stroh
+    (Symbole aus `stable-icons.js`). Nach einem Tipp führt es die Bewegung an der Stelle selbst
+    aus: eine einzelne Bewegung (Streicheln, Füttern und Tränken, Ausmisten, Einstreuen) oder eine
+    vorgegebene Zahl Striche nacheinander (Putzen; je Strich `TUNING.stable.autoStrokeS`). Ein
+    neuer Aufruf beginnt sofort an der neuen Stelle, ohne Warteschlange. Solange die Bewegung
+    läuft, ist `settled` im Testhaken falsch. Im Spiel nutzt dieses Ticket das Symbol nur mit der
+    Hand. STA-018 bis STA-020 rufen die Datei nur auf und ändern sie nicht.
   - `appearance-editor.js` mit dem bisherigen Umfang von „Mein Pferd" (Name, Fellfarbe, Abzeichen),
-    je Pferd. Nach jeder Änderung wird der Bestand nachgeführt.
+    je Pferd. Nach jeder Änderung wird der Bestand nachgeführt. Die Datei bekommt schon hier ihre
+    feste Schnittstelle (siehe unten), damit STA-017 danach nur diese Datei ändert.
+  - `stable-icons.js` enthält schon alle Symbole für die fünf Futter, die sechs Werkzeuge, Hand,
+    Mistgabel, Stroh, Trockenführen, Abspritzen und Decke (alle `stable.item.*`) sowie die
+    Bedürfnis-Symbole. Spätere Tickets ändern die Datei nicht und legen dafür keine eigenen
+    Symbole an. Das Symbol „neues Pferd" (Ankündigung, Zeichen am Menüeintrag) gehört nicht
+    dazu; STA-022 legt es in `announce-toast.js` an.
   - Die sieben festen Dateien mit leerem Inhalt: `selections/feed.js`, `selections/groom.js`,
     `selections/box.js`, `selections/after-ride.js`, `ride-choice.js`, `move-in.js`,
     `stable-help.js`.
-- In, feste Schnittstellen der sieben Dateien, wie in der Architektur („Feste Schnittstellen")
-  festgelegt (dieses Ticket legt sie an; sie tragen, was STA-018 bis STA-023 brauchen, ohne dass
-  diese Tickets andere Dateien dieses Tickets ändern):
+- In, feste Schnittstellen der sieben Dateien und von `appearance-editor.js`, wie in der
+  Architektur („Feste Schnittstellen") festgelegt (dieses Ticket legt sie an; sie tragen, was
+  STA-017 bis STA-023 brauchen, ohne dass diese Tickets andere Dateien dieses Tickets ändern):
   - Auswahl-Dateien: Der Rahmen öffnet und schließt sie. Sie bekommen den Platz für ihre Buttons,
     das Lesemodell des Pferdes, die Stall-Szene (Treffer, Abläufe), die Navigation (Zustand lesen,
     Ereignisse senden, auch `runStart` und `runEnd`), den gemeinsamen Pflege-Weg, die Zeiger-Fläche
     (Tipp, Strich und Ziehen im Bild; Start eines Ziehens auf einem ihrer Buttons), das Symbol am
-    Zeiger und die Meldungen des Bildschirms (Effekt `cancelRun`, Verlust und Wiederherstellung der
-    3D-Darstellung, Bestand nachgeführt). Leerer Inhalt: keine Buttons, keine Wirkung.
+    Zeiger (Symbol zeigen; Bewegung an einer Stelle ausführen, auch mehrere Striche nacheinander)
+    und die Meldungen des Bildschirms (Effekt `cancelRun`, Verlust und Wiederherstellung der
+    3D-Darstellung, Bestand nachgeführt). Die Meldung „Wiederherstellung" erreicht eine
+    Auswahl-Datei auch dann, wenn ihre Auswahl inzwischen geschlossen ist, weil ein Ablauf durch
+    den Verlust endete (STA-020 meldet den Abbruch dann erst nach der Wiederherstellung an den
+    Pflege-Weg). Leerer Inhalt: keine Buttons, keine Wirkung.
   - `ride-choice.js`: Der Bildschirm öffnet und schließt sie mit der Ansicht `rideChoice`. Er reicht
     ihr den Effekt `select` weiter und den Effekt `leave` mit den Zielen freier Modus und
     Parcours-Auswahl. Sie bekommt die Box, den Platz für ihre Buttons, die Stall-Szene, die
     Navigation, den Stall-Dienst und die Dienste der App, den Weg zum Verlassen des Stalls (siehe
-    unten) und die Meldungen „Verlust" und „Wiederherstellung der 3D-Darstellung". Leerer Inhalt:
-    leere Ansicht, beide Effekte ohne Wirkung.
+    unten) und die Meldungen „Verlust" und „Wiederherstellung der 3D-Darstellung". „Zurück" zeigt
+    der Bildschirm; die Datei legt nur ihre zwei Buttons an. Leerer Inhalt: keine Buttons (nur
+    „Zurück" des Bildschirms), beide Effekte ohne Wirkung.
   - `move-in.js`: Der Bildschirm fragt sie nach den anstehenden Einzügen für die Fakten der
     Navigation (leerer Inhalt: keine) und ruft sie in der Ansicht `moveIn` mit der Box auf; sie
     meldet das Ende des Schritts (leerer Inhalt: sofort, ohne Animation). Sie bekommt die
     Stall-Szene, die Navigation, das Lesemodell des Stalls, das Nachführen des Bestands, die
-    zufriedene Reaktion des Pflege-Wegs, die Registrier-Stelle für neue Pferde und die Meldung
+    zufriedene Reaktion des Pflege-Wegs, die Registrier-Stelle für neue Pferde, den Platz für den
+    Text des Einzugs, die Dienste der App (Ebene für Einblendungen) und die Meldung
     „3D-Darstellung verloren".
   - `stable-help.js`: Der Bildschirm fragt sie nach dem Merker der Stall-Tipps für die Fakten der
     Navigation, gibt ihr den frei gehaltenen Platz des ?-Buttons (nicht vorhanden bei offener
-    Auswahl und laufendem Ablauf), ruft sie in der Ansicht `help` auf und reicht ihr den Effekt
-    `markHelpSeen` weiter. Leerer Inhalt: kein ?-Button, der Merker gilt als gesetzt,
-    `markHelpSeen` ohne Wirkung. Die Ansicht `help` ist damit bis STA-023 nicht erreichbar.
+    Auswahl und laufendem Ablauf), den Platz für die Ansicht der Tipps, die Navigation (Ereignisse
+    senden: `helpOpen`, `helpDone`) und die Dienste der App (Einstellungen für den Merker,
+    Eingabeart), ruft sie in der Ansicht `help` auf und reicht ihr den Effekt `markHelpSeen`
+    weiter. Leerer Inhalt: kein ?-Button, der Merker gilt als gesetzt, `markHelpSeen` ohne
+    Wirkung. Mit leerem Inhalt ist die Ansicht `help` nicht erreichbar, also bis STA-023 nicht.
+    Den Platz des ?-Buttons gibt es nur im HUD von Gasse und Nahansicht (Architektur, Aufbau des
+    HUD): In „Aussehen/Name", in der Wahl nach „Reiten", während eines Einzugs und in den Tipps
+    gibt es ihn nicht.
+  - `appearance-editor.js` (Fassung dieses Tickets): Sie bekommt die Box, das Lesemodell des
+    Pferdes, den Stall-Dienst, die Navigation (Zustand lesen, auch `editorMode`; Ereignisse senden,
+    auch `editorDone`), das Nachführen des Bestands und den Platz für ihre Bedienelemente.
+    „Zurück" legt die Datei selbst in ihrem Platz an, mit Kennung; der Button sendet der
+    Navigation `back`. Das HUD zeigt in der Ansicht `editor` kein eigenes „Zurück". So kann
+    STA-017 in der Fassung „nach dem Einzug" statt „Zurück" den Button „Weiter" anlegen, ohne
+    eine andere Datei zu ändern. STA-017 ändert danach nur diese Datei.
+  - Jeder Platz für Buttons verlangt beim Anlegen eines Buttons eine Kennung. Nur so erscheint der
+    Button im Testhaken (`buttons`). STA-017 bis STA-023 legen ihre Buttons deshalb nur über ihren
+    Platz und mit Kennung an.
 - In, Ablauf des Bildschirms (`stable-screen.js`):
   - Öffnen: Schleier, `engine.useScene('stable')`, Bestand setzen (`setRoster` aus `stableView`),
     `enterStable`, Darstellung. Der Bildschirm führt auch die Effekte aus, die schon der Einstieg
@@ -198,8 +258,10 @@ Pferd heran, streichelt es und ändert dort Name und Aussehen.
   - Verlassen: ein Weg für jedes Ziel der Navigation (Hauptmenü, freier Modus, Parcours-Auswahl):
     Schleier, `engine.useScene('arena')`, `app.go(…)`. Den Effekt `leave` zum Hauptmenü führt der
     Bildschirm damit selbst aus. Die Ziele freier Modus und Parcours-Auswahl reicht er an
-    `ride-choice.js` weiter; STA-021 setzt dort erst den Merker für den Rückweg und ruft dann
-    denselben Weg. `destroy()` ohne `leave` fordert die Szene `arena` ebenfalls an. Schlägt ein
+    `ride-choice.js` weiter; STA-021 setzt dort erst den Sattel des Pferdes zurück und den Merker
+    für den Rückweg und ruft dann denselben Weg. Der Bildschirm selbst setzt keinen Sattel und
+    nimmt keinen ab; die Stall-Szene behält einen gesetzten Sattel über den Szenenwechsel hinaus
+    (STA-013). `destroy()` ohne `leave` fordert die Szene `arena` ebenfalls an. Schlägt ein
     Wechsel fehl, erscheint die Hinweis-Ebene.
   - Effekt `moveIn`: Dienst `moveIn` (gespeichert), dann `move-in.js`. Meldet die Datei das Ende,
     führt der Bildschirm den Bestand nach und meldet der Navigation `moveInDone`. Hat die Datei den
@@ -223,19 +285,26 @@ Pferd heran, streichelt es und ändert dort Name und Aussehen.
 - In, Testhaken in `src/adapters/platform/test-hooks.js` (nach STA-004 und STA-013; spätere Tickets
   ändern die Datei nicht):
   - `__zhfTest.stable()` liefert `{ view, box, selection, held, run, settled, lost, level, horses,
-    spots, anchors, buttons }`.
+    boxes, spots, anchors, buttons }`.
   - `settled` ist `false`, solange das Spiel eine Bewegung ausführt: vom Spiel ausgeführte Striche,
     Reaktion, Ablauf, Einzug, Kamerafahrt, Satteln. Das gilt auch für Bewegungen, die erst die
     Inhalte der festen Dateien auslösen: Abläufe, Einzug und Satteln laufen über die Stall-Szene,
     vom Spiel ausgeführte Striche über das Symbol am Zeiger, Reaktionen über den Pflege-Weg. Nicht
     dazu zählen die Ruhe-Bewegungen der Pferde (auch Fressen und Kopf an Krippe oder Tränke), ein
-    gehaltener Huf und das Trocknen des Fells.
-  - `horses[]` nennt je Pferd Box, Name, Größe, offene Bedürfnisse, `saddled`, `blanketVisible`
-    und `wet` (die letzten drei aus den Angaben der Stall-Szene, STA-013).
+    gehaltener Huf und das Trocknen des Fells. Kamerafahrt und Ablauf liest der Testhaken aus
+    `debugState()` der Stall-Szene (`cameraMoving`, `runPlaying`). Während das Fell trocknet,
+    meldet die Szene keinen laufenden Ablauf (STA-013); der Testhaken rechnet das Trocknen also
+    nicht selbst heraus.
+  - `horses[]` nennt je Pferd Box, Name, Größe, offene Bedürfnisse, `saddled`, `blanketVisible`,
+    `wet` und den gehobenen Huf. `boxes[]` nennt je Box den Zustand der Box, Heu in der Krippe und
+    den Wasserstand der Tränke. Sattel, Decke, Nässe, Huf und alle Angaben je Box kommen aus
+    `debugState()` der Stall-Szene (STA-013). Die Smoke-Dateien von STA-018 (Krippe und Tränke),
+    STA-019 (gehobener Huf), STA-020 (Zustand der Box) und STA-022 (Krippe und Tränke nach dem
+    Einzug) prüfen über diese Felder; Bildschirmfotos kommen dort nur zusätzlich dazu.
   - `buttons` nennt alle sichtbaren Buttons mit Kennung, Rechteck und „ausgegraut", auch die der
-    Auswahl-Dateien und der übrigen festen Dateien. Dafür legen die festen Dateien ihre Buttons in
-    dem Platz an, den sie bekommen, und geben jedem eine Kennung; der Testhaken liest alle Buttons
-    des Stalls von dort, ohne die Dateien zu kennen.
+    Auswahl-Dateien, der übrigen festen Dateien und von „Aussehen/Name". Dafür verlangt jeder Platz
+    für Buttons beim Anlegen eine Kennung (feste Schnittstellen, siehe oben); der Testhaken liest
+    alle Buttons des Stalls von dort, ohne die Dateien zu kennen.
   - `spots` nennt die Bildschirm-Koordinaten der Körperstellen (`spotPoints(box)` der Stall-Szene
     aus STA-014, über `project`), `anchors` die der Anker der Box (STA-013).
   - `__zhfTest.stableEnter(entry, facts)` startet die Navigation neu mit überschriebenen Fakten
@@ -275,12 +344,13 @@ Pferd heran, streichelt es und ändert dort Name und Aussehen.
   Nachweis im Browser: Füttern und Tränken (STA-018), Putzen (STA-019), Box und Nach dem Ritt
   (STA-020). Zeitpunkt der zufriedenen Reaktion nach Trockenführen und Abspritzen und das
   Wasser-Geräusch mit dem Wasserstrahl Ende zu Ende (STA-020); der Pflege-Weg bietet dafür nur das
-  Aufschieben und Beginn und Ende des Wasser-Geräuschs.
+  Aufschieben sowie „Wasser an" und „Wasser aus". Der Klang selbst, seine Dauer und der Abstand
+  der Wiederholung: STA-006.
 - Out: „Reiten" (STA-021, füllt `ride-choice.js`): Pferd wählen (Effekt `select` ausführen),
   Satteln, Wahl mit Start, Merker für den Rückweg, „Zum Stall", „Zurück" aus der Parcours-Auswahl,
-  Atmosphäre in der Wahl, Sattel nach einer Wiederherstellung der 3D-Darstellung. Das Verlassen zum
-  freien Modus und zur Parcours-Auswahl nutzt den Weg dieses Tickets und wird dort Ende zu Ende
-  geprüft.
+  Atmosphäre in der Wahl, Sattel nach einer Wiederherstellung der 3D-Darstellung, Sattel beim
+  Verlassen des Stalls über die Wahl zurücksetzen. Das Verlassen zum freien Modus und zur
+  Parcours-Auswahl nutzt den Weg dieses Tickets und wird dort Ende zu Ende geprüft.
 - Out: Einzug im Spiel (STA-022, füllt `move-in.js`): Animation, zufriedene Reaktion nach dem
   Einzug auslösen, anstehende Einzüge an die Navigation geben, Ankündigung an der
   Registrier-Stelle, Zeichen am Menü-Eintrag.
@@ -318,11 +388,12 @@ Symbol und eine kurze Beschriftung.
 | Nahansicht, kein weiteres Pferd in einer Richtung | Pfeil in diese Richtung ausgegraut | wie in der Gasse |
 | Nahansicht, Auswahl offen | Name und Bedürfnis-Symbole bleiben; statt der sieben Buttons, der Pfeile und des Platzes für den ?-Button: Buttons der Auswahl und „Zurück" | Platz für bis zu sechs Buttons von mindestens 64 × 64; Inhalt kommt mit STA-018 bis STA-020; den ?-Button gibt es hier nicht |
 | Hand gewählt | Hand-Symbol folgt dem Zeiger im Bild | Symbol fängt keinen Tipp ab |
+| Futter, Werkzeug, Mistgabel oder Stroh gewählt (hier nur mit Test-Inhalt für eine Auswahl) | Symbol des Gewählten folgt dem Zeiger im Bild; nach einem Tipp führt es die Bewegung an der Stelle selbst aus, beim Putzen mehrere Striche nacheinander | Symbol fängt keinen Tipp ab; im Spiel zu sehen ab STA-018 bis STA-020 |
 | Streicheln | Hand-Symbol streicht sichtbar über den Hals bzw. die angetippte Stelle; Pferd reagiert mit der Bewegung „stupsen" (stupst mit der Nase, Ohren entspannt) und Schnauben; kurzer freundlicher Text am Pferd | Text verdeckt keinen Button; Bewegung aus STA-011, Klang aus STA-006 |
 | Zufriedene Reaktion (letztes offenes Bedürfnis erfüllt) | Pferd reagiert mit der Bewegung „zufrieden": Ohren entspannt, glänzendes Fell für einige Sekunden; dazu Schnauben und Wiehern; kurzer freundlicher Text | Bewegung aus STA-011, Glanz aus STA-010, Klang aus STA-006; im Spiel zu sehen ab STA-018 |
 | Zufriedene Reaktion nach Trockenführen oder Abspritzen | dieselbe Reaktion, aber erst, wenn das Ende oder der Abbruch des Ablaufs gemeldet ist und das Pferd wieder in seiner Box steht | im Spiel zu sehen ab STA-020 |
 | Zufriedene Reaktion ohne Pflege-Aktion (einzeln abgerufen) | dieselbe Reaktion, dieselbe Fassung | im Spiel zu sehen ab STA-022 (nach einem Einzug) |
-| „Aussehen/Name" | das ganze Pferd bleibt in seiner Box sichtbar; Namensfeld; Liste der Wahl-Buttons für Fellfarbe und Kopfabzeichen; „Zurück" | Wahl-Buttons mindestens 44 × 44; bei kleinen Fenstern scrollt nur die Liste, und es ist erkennbar, dass sie weitergeht (wie bisher in „Mein Pferd"); „Zurück" hell mit Rahmen; Größe und „Weiter" kommen mit STA-017 |
+| „Aussehen/Name" | das ganze Pferd bleibt in seiner Box sichtbar; Namensfeld; Liste der Wahl-Buttons für Fellfarbe und Kopfabzeichen; „Zurück" | Wahl-Buttons mindestens 44 × 44; bei kleinen Fenstern scrollt nur die Liste, und es ist erkennbar, dass sie weitergeht (wie bisher in „Mein Pferd"); „Zurück" hell mit Rahmen, im Bedienfeld von „Aussehen/Name" selbst (nicht im HUD); Größe und „Weiter" kommen mit STA-017 |
 | „Reiten" (Zwischenstand) | leere Ansicht der Wahl mit „Zurück" | Inhalt kommt mit STA-021 |
 | 3D-Darstellung verloren | Hinweis-Ebene über dem Stall mit Hinweis; bei manuell gewählter Stufe über „Niedrig" zusätzlich der Hinweis, die Grafik niedriger zu stellen; nach Zeitablauf „Bitte lade die Seite neu" mit Button | Button wie im Pausemenü beim Reiten |
 | Bildraten-Anzeige eingeschaltet | Bildrate und Grafikstufe in einer Ecke | verdeckt keinen Button |
@@ -406,6 +477,16 @@ Gemeinsamer Pflege-Weg:
 - [ ] Fest zugeordnet sind: dem Streicheln das Stupsen mit der Nase und das Schnauben; der
   zufriedenen Reaktion die zufriedene Haltung (Ohren entspannt, glänzendes Fell) mit Schnauben und
   Wiehern (Regeln 17, 20, 34).
+- [ ] Fest zugeordnet sind außerdem beim Füttern und Tränken: dem Fressen das Kauen mit
+  Kau-Geräusch; dem Trinken an der aufgefüllten Tränke die Trink-Bewegung mit Wasser-Geräusch; der
+  Reaktion „satt" die Bewegung „satt" ohne Kau-Geräusch (Regeln 16, 18, 34).
+- [ ] Fest zugeordnet sind außerdem beim Putzen: Fällt bei einem Strich Schmutz ab, sind das
+  Bürsten und der abfallende Schmutz zu hören, und an der getroffenen Stelle ist Staub zu sehen.
+  Bei einem Strich an einer schon fertigen Stelle gibt es keinen Staub und kein Geräusch von
+  abfallendem Schmutz (Regeln 19, 34).
+- [ ] Fest zugeordnet sind außerdem bei der Box: dem Einstreuen das Rascheln von Stroh und
+  fliegende Strohhalme an der getroffenen Stelle; dem Ausmisten fliegende Strohhalme an der
+  getroffenen Stelle (Regeln 21, 34).
 - [ ] Nach jeder Pflege-Aktion zeigt der Stall ohne neues Öffnen den gespeicherten Stand: am Pferd,
   an Krippe und Tränke, an der Box und an den Bedürfnis-Symbolen der Nahansicht. Geprüft mit einer
   vorgegebenen Pflege-Aktion, die den Spielstand ändert (Regeln 15, 21).
@@ -449,6 +530,8 @@ Rückwege:
   wenn das Namensfeld gerade den Fokus hat (Regel 7).
 - [ ] Solange das Namensfeld den Fokus hat, wechseln die Pfeiltasten kein Pferd, und Enter öffnet
   nichts im Stall (Regeln 4, 6).
+- [ ] Ein Tipp auf „Reiten" öffnet die Wahl nach „Reiten". Der Stall zeigt dort „Zurück"; „Zurück"
+  und am PC Esc führen von dort in die Nahansicht desselben Pferdes (Regel 28).
 - [ ] „Zurück" sieht aus wie im übrigen Spiel: hell mit Rahmen und beschriftet (Regel 7,
   SRT-Regel 57).
 
@@ -474,8 +557,8 @@ Größen und Farben:
   Schrift auf allen Buttons hat einen Kontrast von mindestens 4,5 : 1. Jeder Button ist an Symbol
   und Beschriftung erkennbar, nicht nur an der Farbe (SRT-Regel 57).
 - [ ] Alle Buttons, das Antippen der Boxen und das Streicheln sind mit der Maus allein und mit dem
-  Finger allein bedienbar; die Tasten (Pfeiltasten, Enter, Esc) kommen am PC nur dazu (Abschnitt
-  „Plattform-Ausprägungen", Regeln 4, 7).
+  Finger allein bedienbar; die Tasten (Pfeiltasten, Enter, Esc) kommen am PC nur dazu, wie im
+  Abschnitt „Plattform-Ausprägungen" beschrieben (Regeln 4, 7).
 
 Klang:
 - [ ] In Gasse, Nahansicht, offener Auswahl und „Aussehen/Name" läuft keine Musik; stattdessen ist
@@ -519,6 +602,10 @@ Absturzschutz:
   „Bitte lade die Seite neu" mit Button; das Kind bleibt nie hinter dem Schleier hängen (Regel 10).
 - [ ] Nach der Wiederherstellung verschwindet die Hinweis-Ebene, und der Stall ist im selben Zustand
   weiter bedienbar: dieselbe Ansicht, dieselbe Box, dieselbe offene Auswahl (Regel 10).
+- [ ] Geht die 3D-Darstellung verloren und kommt zurück, erfährt der Inhalt einer Auswahl von
+  beidem. Von der Wiederherstellung erfährt er auch dann, wenn seine Auswahl inzwischen geschlossen
+  ist, weil ein Ablauf durch den Verlust endete. Geprüft mit einem Test-Inhalt für eine Auswahl
+  (Regeln 10, 17).
 - [ ] Die Folgen für die Grafikstufe sind dieselben wie beim Reiten: Bei „Automatisch" gilt danach
   „Niedrig" (gespeichert). Ein Verlust im Hintergrund oder kurz nach der Rückkehr zählt nicht
   (Regel 10, SRT-Regel 4).
@@ -543,26 +630,40 @@ Prüfzugang für Browser-Tests:
   statt auf feste Zeiten. Für Ablauf, Einzug und Satteln wird das hier mit vorgegebenen Angaben der
   Stall-Szene geprüft (Regeln 4, 23).
 - [ ] Mit eingeschalteten Testhaken nennt der Stall je Pferd Box, Name, Größe und offene
-  Bedürfnisse und gibt an, ob das Pferd gesattelt ist, ob seine Decke zu sehen ist und ob sein Fell
-  nass ist. Die Angaben stimmen mit Bild und Spielstand überein; Sattel, Decke unter dem Sattel und
-  nasses Fell werden hier mit vorgegebenen Angaben der Stall-Szene geprüft (Regeln 15, 22, 28).
+  Bedürfnisse und gibt an, ob das Pferd gesattelt ist, ob seine Decke zu sehen ist, ob sein Fell
+  nass ist und welchen Huf es gehoben hat. Die Angaben stimmen mit Bild und Spielstand überein;
+  Sattel, Decke unter dem Sattel, nasses Fell und gehobener Huf werden hier mit vorgegebenen
+  Angaben der Stall-Szene geprüft (Regeln 15, 19, 22, 28).
+- [ ] Mit eingeschalteten Testhaken nennt der Stall je Box, in welchem Zustand sie ist, ob Heu in
+  der Krippe liegt und wie voll die Tränke ist. Die Angaben stimmen mit dem Bild überein
+  (Regeln 15, 21).
 - [ ] Mit eingeschalteten Testhaken nennt der Stall alle sichtbaren Buttons mit Kennung, Lage und
   Größe auf dem Bildschirm und der Angabe „ausgegraut", auch die Buttons einer offenen Auswahl
   (geprüft mit einem Test-Inhalt für eine Auswahl), sowie die Lage jeder Körperstelle, des Mauls,
   der Tränke und des Bodens der Box auf dem Bildschirm (Regel 36).
+- [ ] Das Symbol am Zeiger lässt sich für jedes der fünf Futter, jedes der sechs Werkzeuge, die
+  Mistgabel und das Stroh zeigen und folgt dann dem Zeiger im Bild wie das Hand-Symbol. Geprüft mit
+  einem Test-Inhalt für eine Auswahl (Regeln 20, 23).
+- [ ] Nach einem Tipp führt das Symbol am Zeiger eine vorgegebene Zahl Striche an der angetippten
+  Stelle sichtbar selbst aus, einen nach dem anderen. Bis der letzte Strich ausgeführt ist, gibt
+  der Stall an, dass das Spiel eine Bewegung ausführt. Geprüft mit einem Test-Inhalt für eine
+  Auswahl (Regel 23).
+- [ ] Kommt ein neuer Tipp, während das Symbol am Zeiger noch Striche ausführt, springt die Bewegung
+  sofort zur neuen Stelle und beginnt dort; nichts wird aufgestaut. Geprüft mit einem Test-Inhalt
+  für eine Auswahl (Regel 23).
 
 Sprache und Grenzfälle:
 - [ ] Alle Texte des Stalls gibt es auf Deutsch und Englisch; sie erscheinen in der eingestellten
   Sprache. Ein Pferd ohne eigenen Namen zeigt den Vorgabe-Namen der eingestellten Sprache
   (SRT-Regeln 6, 43).
 - [ ] Kann das Gerät oder der Browser kein 3D darstellen, erscheint wie bisher beim App-Start der
-  Hinweis statt der ganzen App; der Stall ist dann nicht erreichbar (Grenzfall „Kein 3D möglich",
-  SRT-Regel 7).
+  Hinweis statt der ganzen App; der Stall ist dann nicht erreichbar, wie im Grenzfall „Kein 3D
+  möglich" beschrieben (SRT-Regel 7).
 
 ## Links
-- Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 17, 20, 21, 22, 23,
-  26, 27, 28, 30, 32, 34, 35, 36; Abschnitte „Grenzfälle", „Plattform-Ausprägungen", „Auswirkungen
-  auf den Springreiten-Trainer"
+- Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20,
+  21, 22, 23, 26, 27, 28, 30, 32, 34, 35, 36; Abschnitte „Grenzfälle", „Plattform-Ausprägungen",
+  „Auswirkungen auf den Springreiten-Trainer"
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Leitideen", „Anwendungs-Dienste" (Stall-Dienst, Navigation), „3D" (Engine:
   Szenen-Slots; Stall-Szene: Schnittansicht, Bestand), „Oberfläche" (Ablauf beim Öffnen und

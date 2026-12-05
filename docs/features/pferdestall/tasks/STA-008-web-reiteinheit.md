@@ -97,7 +97,8 @@ sind sicher vermerkt, und jede Bestleistung kennt ihr Pferd.
     Reitzeit" im Stall-Konzept; der Begriff „Ritt" bleibt unverändert (Konzept, Abschnitt
     „Auswirkungen auf den Springreiten-Trainer", letzte Zeile; Architektur, Abschnitt
     „Umsetzungswellen und Datei-Ownership"). Eine Regel des SRT-Konzepts ändert dieses Ticket
-    nicht.
+    nicht. Das Pferd je Bestleistung deckt SRT-Regel 44 über den Verweis auf Regel 32 des
+    Stall-Konzepts ab (STA-007).
 - Out:
   - Was das Entstehen der Bedürfnisse am Pferd ändert (Fachlogik): STA-002. Speichern am Pferd und
     Abnehmen der Decke als Dienst: STA-007. Hier nur der Zeitpunkt.

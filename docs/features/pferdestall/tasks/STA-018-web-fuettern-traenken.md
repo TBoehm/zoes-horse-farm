@@ -65,10 +65,12 @@ und hört, wie das Pferd frisst und zufrieden ist.
     Ziele, Aufruf des Pflege-Wegs). Was die Datei dafür bekommt, legt die feste Schnittstelle der
     Auswahl-Dateien fest (Architektur „Oberfläche", angelegt von STA-016): Platz für ihre Buttons,
     Lesemodell des Pferdes, Stall-Szene, Navigation, Pflege-Weg, Zeiger-Fläche, Symbol am Zeiger und
-    die Meldungen des Bildschirms. `selections.js` (Rahmen der Auswahlen), `stable-screen.js`,
-    `care-runner.js`, `reactions.js`, `drag-ghost.js` und `stable-icons.js` gehören STA-016 und
-    bleiben unverändert; eine Registrierzeile ist nicht nötig. Symbole der fünf Futter, die
-    `stable-icons.js` nicht schon enthält, liegen in der eigenen Datei.
+    die Meldungen des Bildschirms. Die Buttons legt die Datei in ihrem Platz an, jeden mit Kennung;
+    nur so erscheinen sie im Testhaken (`buttons`). `selections.js` (Rahmen der Auswahlen),
+    `stable-screen.js`, `care-runner.js`, `reactions.js`, `drag-ghost.js` und `stable-icons.js`
+    gehören STA-016 und bleiben unverändert; STA-016 hat die Datei schon registriert. Die Symbole
+    der fünf Futter enthält `stable-icons.js` schon (STA-016); dieses Ticket legt keine eigenen
+    Symbole an.
   - Jede Fütter-Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den
     Aktionen `feed` und `water`; dieses Ticket baut keinen eigenen Weg. Es übergibt dem Pflege-Weg
     die Aktion, die Box und den Trefferpunkt. Der Pflege-Weg ruft `careFor` aus
@@ -78,10 +80,17 @@ und hört, wie das Pferd frisst und zufrieden ist.
     `cared` die zufriedene Reaktion (`emote('content')` mit Schnauben und Wiehern, löst den Glanz
     mit aus) und meldet `newHorses` an die Registrier-Stelle. Dieses Ticket prüft das Ergebnis Ende
     zu Ende.
+  - Die Zuordnung in `reactions.js` ist für dieses Ticket fest (STA-016, Scope und
+    Akzeptanzkriterien): `eats` mit der Bewegung „Kauen" und Klang `chew`; `drinks` mit der
+    Bewegung „Trinken" und Klang `water`; `full` mit der Bewegung „satt" ohne Klang `chew`. Dieses
+    Ticket ändert `reactions.js` nicht.
   - Zeiger: Treffer über `stable.pick` mit `mouth` (ganzer Kopf, Ziel beim Ziehen), `horse` (jede
     Stelle des Pferdes, Ziel beim Antippen) und `trough`. Die Futter-Buttons meldet die Datei bei
     der Zeiger-Fläche als Startpunkt eines Ziehens an (`input/pointer-surface.js`, STA-014); das
-    gewählte Futter folgt dem Zeiger über `drag-ghost.js` (STA-016).
+    gewählte Futter folgt dem Zeiger über `drag-ghost.js` (STA-016). Beim Antippen führt das
+    Symbol die Bewegung an der Stelle selbst aus; ein neuer Tipp lässt sie sofort an der neuen
+    Stelle beginnen, ohne Warteschlange. Beides kann `drag-ghost.js` schon für alle fünf Futter
+    (STA-016); dieses Ticket ruft die Datei nur auf.
   - Texte und Styles: Beschriftungen der fünf Futter (`stable.item.*`, DE und EN) im eigenen
     Abschnitt von `i18n/stable.js`; Styles der Auswahl im eigenen Abschnitt von `styles/stable.css`.
   - Eigene Smoke-Datei `tests/smoke/stable-feed.spec.js` (Füttern und Tränken mit Antippen, mit
@@ -91,8 +100,9 @@ und hört, wie das Pferd frisst und zufrieden ist.
   - Die Smoke-Datei liest den Stand über `__zhfTest.stable()` (STA-016): gewähltes Futter (`held`),
     offene Bedürfnisse je Pferd (`horses`), Lage von Kopf, Körperstellen, Krippe und Tränke
     (`spots`, `anchors`), Buttons mit Kennung, Rechteck und „ausgegraut" (`buttons`). Sie wartet
-    auf `settled` statt auf feste Zeiten. Den Stand von Krippe und Tränke nennt der Testhaken
-    nicht; ihn belegen Bildschirmfotos der Nahansicht vor und nach dem Füttern.
+    auf `settled` statt auf feste Zeiten. Den Stand von Krippe und Tränke liest sie aus `boxes`
+    (Heu in der Krippe, Wasserstand der Tränke); Bildschirmfotos der Nahansicht vor und nach dem
+    Füttern kommen nur zusätzlich dazu.
 - Out:
   - Gemeinsamer Pflege-Weg (Pflege aufrufen, Reaktion zeigen, Szene aus dem Bestand nachführen,
     zufriedene Reaktion bei „versorgt" auslösen, neue Pferde an die Registrier-Stelle melden),

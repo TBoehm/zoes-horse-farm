@@ -74,10 +74,16 @@ Pferd bestätigt es die Vorgaben mit einem Tipp auf „Weiter" oder ändert sie 
     `src/application/stable-flow.js`; „Weiter" meldet `editorDone`, Esc (`back`) wirkt in diesem
     Modus genauso (Navigation aus STA-003). Das freie Rechteck für das Pferd kommt aus
     `stable-layout.js` (STA-016).
-  - Im Stall-Bildschirm ändert dieses Ticket nur `appearance-editor.js`. Dafür muss die Fassung
-    aus STA-016 schon bekommen, was beide Fassungen brauchen: die Box, das Lesemodell des Pferdes,
-    den Stall-Dienst, die Navigation (Zustand mit `editorMode` lesen, Ereignisse senden), das
-    Nachführen des Bestands und den Platz für ihre Bedienelemente.
+  - Im Stall-Bildschirm ändert dieses Ticket nur `appearance-editor.js`. Die Fassung aus STA-016
+    bekommt über ihre feste Schnittstelle (Architektur „Feste Schnittstellen", angelegt von
+    STA-016) schon, was beide Fassungen brauchen: die Box, das Lesemodell des Pferdes, den
+    Stall-Dienst, die Navigation (Zustand lesen, auch `editorMode`; Ereignisse senden, auch
+    `editorDone`), das Nachführen des Bestands und den Platz für ihre Bedienelemente. „Zurück" in
+    „Aussehen/Name" legt `appearance-editor.js` selbst in diesem Platz an (seit STA-016, mit
+    Kennung), nicht das HUD des Bildschirms; das HUD zeigt in der Ansicht `editor` kein eigenes
+    „Zurück". In der Fassung „nach dem Einzug" legt dieses Ticket dort statt „Zurück" den Button
+    „Weiter" an. Auch die Buttons der Größe legt dieses Ticket in diesem Platz an. Jeder Button
+    bekommt eine Kennung; nur so erscheint er im Testhaken (`buttons`).
   - Texte und Styles: Text `editor.continue` (DE und EN) im eigenen Abschnitt von `i18n/stable.js`;
     die Bezeichnungen der Größen (`size.horse`, `size.pony`) gibt es seit STA-001. Styles für die
     Buttons der Größe und für „Weiter" im eigenen Abschnitt von `styles/stable.css`.
