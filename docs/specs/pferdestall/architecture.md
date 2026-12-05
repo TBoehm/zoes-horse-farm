@@ -453,10 +453,13 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   setBoxState(box, state, { animate }),
   setSupplies(box, { hay, water }, { animate }),   // Krippe mit/ohne Heu, Tränke gefüllt/fast leer (R15)
   anchors(box) -> { sign, door, manger, trough, bedding, mouth, closeTarget },    // Weltkoordinaten
-  spotPoints(box) -> { [SpotId]: point },   // Mitte jeder Körperstelle (STA-014, aus hit-volumes.js)
+  spotPoints(box) -> { [SpotId]: point },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014)
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
   pick(ray, filter) -> Hit | null,
   play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' */, box, opts) -> { done: Promise, cancel() },
+                                    // 'wash' zusätzlich onJet(fn): 'start' und 'end' des Wasserstrahls
+  debugState() -> { cameraMoving, runPlaying, horses: { [box]: { saddled, blanketVisible, wet, hoof } },
+    boxes: { [box]: { state, hay, water } } },      // nur lesen, für Testhaken und Prüf-Seite (STA-013)
   burst(kind /* 'dust' | 'straw' | 'water' */, point, strength),
 }
 Hit = { kind: 'box', box } | { kind: 'spot', spot, point } | { kind: 'pet', point }
@@ -469,6 +472,8 @@ StableHorse = { setAppearance({ coat, marking, size }), setTier('full' | 'calm')
 
 Festlegungen zur Schnittstelle:
 
+- `play('wash')` meldet über `onJet` genau ein `start` und genau ein `end`, auch bei `cancel()`
+  (kein `start` ohne `end`); der Aufrufer schaltet damit das Wasser-Geräusch.
 - `setCare` übernimmt nur die übergebenen Felder. `setRoster` setzt nur Kopfziel und Fressen
   (`head`, `eating`), nie den gehobenen Huf. Den Huf (`hoof`) hebt allein die Putz-Auswahl
   (`selections/groom.js`, STA-019) und setzt ihn wieder ab: beim Wechsel der Stelle oder des
@@ -571,7 +576,8 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   Pflege-Weg die zufriedene Reaktion auf, bis der Aufrufer das Ende oder den Abbruch des Ablaufs
   meldet (R17). Die zufriedene Reaktion ist auch einzeln abrufbar (nach einem Einzug, STA-022); es
   gibt nur diese eine Fassung. Beim Abspritzen beginnt und endet das Wasser-Geräusch mit dem
-  Wasserstrahl. `setRoster` während eines laufenden Ablaufs stört den Ablauf nicht (das geführte
+  Wasserstrahl: Der Pflege-Weg bietet dafür „Wasser an" und „Wasser aus" an (wiederholt den
+  kurzen Klang, siehe „Klang"); die Reaktion `washStart` spielt selbst kein Wasser. `setRoster` während eines laufenden Ablaufs stört den Ablauf nicht (das geführte
   Pferd bleibt auf seinem Weg).
 - Feste Dateien für spätere Tickets: STA-016 legt `selections/feed.js`, `selections/groom.js`,
   `selections/box.js`, `selections/after-ride.js`, `ride-choice.js` und `move-in.js` mit fester
@@ -593,15 +599,29 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   - `ride-choice.js`: wird mit der Ansicht `rideChoice` geöffnet und geschlossen; bekommt die
     Effekte `select` und `leave` (Ziele freier Modus und Parcours-Auswahl), die Box, den Platz für
     ihre Buttons, die Stall-Szene, die Navigation, den Stall-Dienst, die Dienste der App, den einen
-    Weg zum Verlassen des Stalls und die Meldungen Verlust/Wiederherstellung.
+    Weg zum Verlassen des Stalls und die Meldungen Verlust/Wiederherstellung. „Zurück" zeigt der
+    Bildschirm (STA-016); die Datei legt nur ihre zwei Buttons an.
   - `move-in.js`: liefert die anstehenden Einzüge für die Fakten der Navigation, wird in der
     Ansicht `moveIn` mit der Box aufgerufen und meldet das Ende des Schritts; bekommt die
     Stall-Szene, die Navigation, das Lesemodell des Stalls, das Nachführen des Bestands, die
-    zufriedene Reaktion des Pflege-Wegs, die Registrier-Stelle für neue Pferde und die Meldung
+    zufriedene Reaktion des Pflege-Wegs, die Registrier-Stelle für neue Pferde, den Platz für den
+    Text des Einzugs, die Dienste der App (Ebene für Einblendungen) und die Meldung
     „3D-Darstellung verloren".
   - `stable-help.js`: liefert den Merker der Stall-Tipps für die Fakten der Navigation, bekommt den
     frei gehaltenen Platz des ?-Buttons (nicht vorhanden bei offener Auswahl und laufendem Ablauf),
-    wird in der Ansicht `help` aufgerufen und bekommt den Effekt `markHelpSeen`.
+    den Platz für die Ansicht der Tipps, die Navigation (Ereignisse senden: `helpOpen`,
+    `helpDone`) und die Dienste der App (Einstellungen für den Merker, Eingabeart), wird in der
+    Ansicht `help` aufgerufen und bekommt den Effekt `markHelpSeen`. Mit leerem Inhalt ist die
+    Ansicht `help` nicht erreichbar.
+  - `appearance-editor.js` (Fassung aus STA-016): bekommt die Box, das Lesemodell des Pferdes, den
+    Stall-Dienst, die Navigation (Zustand lesen, auch `editorMode`; Ereignisse senden, auch
+    `editorDone`), das Nachführen des Bestands und den Platz für seine Bedienelemente; STA-017
+    ändert danach nur diese Datei.
+  - Jeder Platz für Buttons verlangt beim Anlegen eines Buttons eine Kennung; nur so erscheint der
+    Button im Testhaken (`buttons`).
+  - `stable-icons.js` (STA-016) enthält schon alle Symbole für Futter, Werkzeuge, Hand, Mistgabel,
+    Stroh, Trockenführen, Abspritzen und Decke (alle `stable.item.*`) sowie die Bedürfnis-Symbole;
+    spätere Tickets ändern die Datei nicht.
 - Aufbau: Bühne (`.stable-stage`, durchsichtig, nimmt Zeiger-Ereignisse für die 3D-Szene) und HUD.
   HUD der Gasse: „Zurück", „?", zwei Pfeile, Box-Schilder (DOM, an 3D-Ankern ausgerichtet,
   `pointer-events: none`: ein Tipp auf ein Schild trifft die Box dahinter). Belegte Box: Name des
@@ -649,17 +669,20 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
 - Tipps: `screens/help/help-panel.js` (aus `controls-help.js` herausgelöst) zeigt den Abschnitt
   `ride` oder `stable`; im Stall als Ansicht `help`, im Menü mit Umschalter (R37).
 - Testhaken: `__zhfTest.stable()` → `{ view, box, selection, held, run, settled, lost, level,
-  horses, spots, anchors, buttons }`; `__zhfTest.stableEnter(entry, facts)` startet den Automaten
+  horses, boxes, spots, anchors, buttons }`; `__zhfTest.stableEnter(entry, facts)` startet den Automaten
   neu mit überschriebenen Fakten (z. B. `pending`), damit Ansichten prüfbar sind, bevor ihr
   Einstieg im Spiel erreichbar ist (der Prüfweg nutzt einen vorbereiteten Spielstand; `pending`
   enthält nur Boxen mit vermerkter Bedingung, die noch frei sind). Felder: `settled` ist `false`,
   solange das Spiel eine Bewegung ausführt (vom Spiel ausgeführte Striche, Reaktion, Ablauf,
   Einzug, Kamerafahrt, Satteln); Browser-Tests warten auf `settled` statt auf feste Zeiten.
-  `horses[]` nennt je Pferd Box, Name, Größe, offene Bedürfnisse, `saddled`, `blanketVisible` und
-  `wet`. `buttons` nennt alle sichtbaren Buttons mit Kennung, Rechteck und „ausgegraut", auch die
+  Ruhe-Bewegungen, ein gehaltener Huf und trocknendes Fell zählen dabei nicht als Bewegung.
+  `horses[]` nennt je Pferd Box, Name, Größe, offene Bedürfnisse, `saddled`, `blanketVisible`,
+  `wet` und den gehobenen Huf; `boxes[]` nennt je Box Zustand der Box, Heu in der Krippe und
+  Wasserstand der Tränke (alles aus `debugState()` der Szene, STA-013). `buttons` nennt alle sichtbaren Buttons mit Kennung, Rechteck und „ausgegraut", auch die
   der Auswahl-Dateien. `test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
-  Szenenwechsel), STA-013 (Einstieg `harness=stable`: startet `render-harness.js` statt des
-  Startbildschirms; der Einstieg liegt ganz in `test-hooks.js`, `main.js` bleibt unverändert) und STA-016 (`stable()`, `stableEnter()`);
+  Szenenwechsel), STA-013 (Einstieg `harness=stable`: meldet die Prüf-Seite als Bildschirm an und öffnet sie
+  unmittelbar nach dem Start anstelle des Startbildschirms; der Einstieg liegt ganz in
+  `test-hooks.js`, `main.js` bleibt unverändert) und STA-016 (`stable()`, `stableEnter()`);
   spätere Tickets ändern sie nicht. `render-harness.js` legt STA-013 an, STA-024 ergänzt sie.
   `__zhfTest.gpuMemory()`; Harness
   `?testhooks&harness=stable&level=…` mit fester Tour für Sicht-QA und Geräte-Messung. Die
@@ -754,7 +777,7 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
 - SRT-Konzept: Jedes Ticket ändert nur die Sätze zu seinem Verhalten und lässt die übrigen Sätze
   einer Regel stehen. Parallele Tickets ändern nie dieselbe Regel (Regel 24: erst STA-009, danach
   STA-015). Die Begriffe „Reiteinheit" und „reine Reitzeit" trägt STA-008 als Verweis ein. STA-024
-  prüft jede Zeile der Tabelle „Auswirkungen auf den Springreiten-Trainer" gegen den Endstand.
+  prüft jede Zeile der Liste „Auswirkungen auf den Springreiten-Trainer" gegen den Endstand.
 - Fällt die Prüfung im Ritt (STA-015) wegen des Körperbaus oder der Sprung-Bewegung des Ponys
   durch, behebt STA-015 das nur in den Modulen aus STA-009 (`horse/profile.js`, Posen, Bewegung),
   nie in `horse/index.js`; braucht die Korrektur `horse/index.js`, folgt sie nach STA-011.
