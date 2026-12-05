@@ -58,12 +58,12 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | Datei | Inhalt |
 | --- | --- |
 | `domain/horse/appearance.js` (ändern) | `COATS` + `'dun'`, `'palomino'`; `SIZES = ['horse','pony']`; `DEFAULT_APPEARANCE` + `size: 'horse'` |
-| `domain/stable/boxes.js` | `BOX_COUNT = 8`, `BOXES`: je Box Einzugs-Bedingung und Vorgaben (R2, R25, R27) |
+| `domain/stable/boxes.js` | `BOX_COUNT = 8`, `BOXES`: je Box Einzugs-Bedingung und Vorgaben (R2, R25, R27); `neighbourBox` (R4, R6) |
 | `domain/stable/grooming.js` | `TOOLS`, `SPOTS`, `TOOL_SPOTS`, Fortschritts-Funktionen (R19) |
 | `domain/stable/horse-record.js` | `createStartHorse`, `createMoveInHorse`, `sanitizeHorse`, `openNeeds`, `hasOpenNeeds` |
 | `domain/stable/care.js` | Pflege-Zustandsautomat je Pferd (R14, R16–R23), `REACTIONS` |
 | `domain/stable/unlocks.js` | `metBoxes(facts)` – welche Boxen ihre Bedingung erfüllen (R25) |
-| `domain/stable/roster.js` | Bestand: Nachbar-Boxen, anstehende Einzüge, Einzug, Zurücksetzen (R4, R6, R8, R33) |
+| `domain/stable/roster.js` | Bestand: anstehende Einzüge, Einzug, Zurücksetzen (R8, R33) |
 | `domain/sim/tuning.js` (ändern) | `TUNING.stable`, `TUNING.sizes`; einzige Stelle für Spielwerte |
 | `domain/sim/size-tuning.js` | `tuningForSize(size, base = TUNING)` – längenabhängige Abstände (R12, R13) |
 | `domain/progress/progress.js` (ändern) | Bestleistung merkt sich `horseBox` (R31) |
@@ -175,6 +175,9 @@ BOXES = [
   { box: 7, condition: { kind: 'cared',  value: 5 }, defaults: { nameKey: 'horse.default.box7', size: 'pony',  coat: 'dun',      marking: 'star'  } },
   { box: 8, condition: { kind: 'cared',  value: 15 }, defaults: { nameKey: 'horse.default.box8', size: 'horse', coat: 'black',   marking: 'snip'  } },
 ]
+// Nachbar einer Box: in der Gasse Box ± 1 (auch frei), in der Nahansicht das nächste belegte Pferd.
+// Liegt bei den Daten (STA-001), damit Fachlogik (STA-002) und Navigation (STA-003) parallel starten.
+neighbourBox(occupied /* number[] */, box, dir /* -1|1 */, { occupiedOnly }) -> number | null
 // grooming.js
 TOOLS = ['curry', 'dandy', 'body', 'sponge', 'comb', 'hoofPick']   // vorgeschlagene Reihenfolge (R19)
 SPOTS = ['neckShoulder', 'backBelly', 'croup',                     // Körper
@@ -200,7 +203,6 @@ setBlanket(horse, on)
 // unlocks.js
 metBoxes(facts /* { finishedCourses: number[], badgeCount, caredCount } */) -> number[]
 // roster.js
-neighbourBox(horses, box, dir /* -1|1 */, { occupiedOnly }) -> number | null
 pendingMoveIns(stable) -> number[]
 moveIn(stable, box) -> stable             // legt das Pferd aus den Vorgaben an (R27)
 resetStable(stable) -> stable             // R33
@@ -215,7 +217,7 @@ Reaktionen (`REACTIONS`, geschlossene Liste; jede Pflege-Funktion liefert genau 
 | Wasser | `drinks` (Durst erfüllt) | `notThirsty` |
 | Strich | `dirtFalls`, bei fertiger Stelle `spotDone`, bei fertigem Werkzeug `toolDone` | `alreadyClean` (Sauberkeit nicht offen oder Stelle schon fertig) |
 | Streicheln | `enjoysPet` | – |
-| Ausmisten | `mucked` | `boxTidy` |
+| Ausmisten | `mucked` (schmutzig) | `boxTidy` (sauber) bzw. `needsBedding` (schon ausgemistet: freundlicher Hinweis auf frisches Stroh, R21) |
 | Einstreuen | `bedded` | `boxTidy` (sauber) bzw. `needsMucking` (schmutzig; Button ist dann ausgegraut) |
 | Trockenführen / Abspritzen | `walkStart` / `washStart` | dieselbe Reaktion |
 | Decke | `blanketOn` / `blanketOff` | – |
@@ -282,9 +284,10 @@ createRidingUnit({ store, tuning = TUNING }) -> {
 
 Beginn: liest `selectedBox`, nimmt die Decke ab (R22). Bedürfnisse entstehen höchstens einmal je
 Reiteinheit: bei `courseFinished()` oder sobald die Summe aus `addRidingTime` den Wert
-`minRidingTimeS` erreicht (R14). Die Ritt-Sitzung ruft `addRidingTime(dt)` in `step(dt)` auf,
-außer in der Vorstart-Phase eines Parcours; Pause, Ergebnisanzeige, Parcours-Auswahl und
-Hintergrund zählen von selbst nicht, weil `step` dann nicht läuft. `ui/riding-unit-gate.js` meldet
+`minRidingTimeS` erreicht (R14). Die Ritt-Sitzung ruft `addRidingTime(dt)` in jedem `step(dt)`
+auf, in dem geritten werden kann: im Vorstart nach „Los", im Parcours-Ritt und im freien Modus
+(Begriff „reine Reitzeit" des Konzepts). Vorstart-Karte, Pause, Ergebnisanzeige, Parcours-Auswahl
+und Hintergrund zählen von selbst nicht, weil `step` dann nicht läuft. `ui/riding-unit-gate.js` meldet
 Bildschirmwechsel (`app` Ereignis `screen`) an `onScreen`; welche Bildschirme beginnen und beenden,
 entscheidet `riding-unit.js`.
 
@@ -338,6 +341,22 @@ SELECTION_ITEMS = { feed: ['hay', 'water', 'oats', 'carrot', 'apple'], groom: TO
 | `editor` (`edit`) | → `close` | – | – | – |
 | `rideChoice` | → `close` (kein Einzug) | – | – | `ride` → `leave` (`free` bzw. `course`) |
 
+Ergänzende Festlegungen:
+
+- `helpOpen` wirkt nur in `aisle` und in `close` ohne offene Auswahl; bei offener Auswahl und
+  laufendem Ablauf gibt es den ?-Button nicht (R6, R37).
+- `pick` in `afterRide`: `dryWalk` und `wash` starten den Ablauf, `blanket` schaltet die Decke um;
+  keiner der drei ändert `held` (die Hand bleibt gewählt, R20). Ein ausgegrauter Button
+  (Einstreuen in schmutziger Box) sendet kein `pick`.
+- Der Effekt `moveIn` entsteht beim Eintritt in die Ansicht `moveIn(box)`, also mit dem Beginn der
+  Einzugs-Animation; der Einzug ist damit sofort gespeichert (R26). `moveInDone` meldet nur das
+  Ende der Animation.
+- `openRide` → `select`, `rideChoice`: Die Wahl ist sofort bedienbar; „Zurück" bricht ein noch
+  laufendes Satteln ab (`play('saddleUp').cancel()`, R28).
+- Geht während `run` die 3D-Darstellung verloren, sendet der Bildschirm `back` (Ablauf endet wie
+  mit „Zurück", R10, R22). Im Hintergrund (Fenster versteckt) läuft keine Zeit; der Ablauf geht
+  danach weiter.
+
 Einstieg (R8): `queue = [help, falls !helpSeen] + [moveIn(b) für b in pending aufsteigend] + Ziel`;
 Ziel ist `aisle(selectedBox)` bei `menu`, sonst `close(selectedBox)`. Nach `moveIn` folgt immer der
 Editor im Modus `afterMoveIn`. „Zurück" aus `rideChoice` und der Wechsel zum Nachbarpferd lösen
@@ -380,17 +399,34 @@ SceneModule = { kind, scene, compileRoot, setQuality(preset, opts), applyQuality
   per `setQuality`. Im Stall ruft niemand `governor.frame` auf: keine Messung, kein Umstufen (R9).
 - Kontextverlust, Wiederherstellung und die Folgen für die Stufe (SRT-R4) gelten für die jeweils
   aktive Szene. Der Lease des Absturzwächters bleibt Sache des Bildschirms (wie im Ride-Screen).
+- Geht die 3D-Darstellung mitten in einem Szenenwechsel verloren (alte Szene schon freigegeben,
+  Zielszene noch im Aufbau), wird der Wechsel nach der Wiederherstellung zu Ende geführt: Danach
+  ist die Zielszene vollständig aktiv, das Promise von `useScene` löst auf, die Folgen für die
+  Stufe sind die eines normalen Verlusts (R10). Schlägt der Aufbau fehl oder kommt die Darstellung
+  nicht zurück, lehnt das Promise ab; der aufrufende Bildschirm zeigt die Hinweis-Ebene (R10).
 - `engine.run(fn)` rendert die aktive Szene.
 
 ### Stall-Szene (`view3d/stable/`)
 
 Layout (`layout.js`, Meter): Stallgasse entlang +X, 4,0 m breit, 3,6 m hoch; 8 Boxen in einer Reihe
 auf der −Z-Seite, je 3,5 × 3,5 m, Box 1 am Eingang (`x = 1,75 + 3,6 · (box − 1)`); Waschplatz
-4 × 4 m am Ende der Gasse. Boxfront: untere Holzwand, darüber Gitter, Schiebetür in der Mitte.
-Krippe mit Heu an einer Seitenwand, Tränke an der anderen, Einstreu auf dem Boden. Das Pferd steht
-parallel zur Front, eine Körperseite zur Gasse, Kopf zur Krippe: Alle 14 Stellen sind von der Tür
-aus ohne Drehen erreichbar (R19); die abgewandten Beine und Hufe bekommen vergrößerte
-Treffer-Volumen.
+4 × 4 m am Ende der Gasse. Boxfront: untere Holzwand 1,2 m hoch, darüber Gitter bis 2,2 m,
+Schiebetür in der Mitte (öffnet für Trockenführen, Abspritzen und Einzug). Einstreu auf dem Boden.
+
+Stellung in der Box (für alle Boxen gleich): Das Pferd steht parallel zur Front, eine Körperseite
+zur Gasse, Kopf in Richtung Eingang (−X). Die Seitenwand vor dem Kopf heißt Kopfwand. Die Krippe
+hängt an der Kopfwand mittig vor dem Pferd, die Tränke in der hinteren Ecke der Kopfwand
+(Kopfwand/Rückwand), getrennt von der Krippe. Das Maul erreicht beide, ohne dass ein Huf den Boden
+verlässt oder das Pferd sich dreht (Pferd und Pony; R18, R19); Krippe und Tränke sind zwei
+unterscheidbare Kopf-Ziele (R15). Höhe und Lage sind so gewählt, dass in der Nahansicht weder
+Krippe noch Tränke vom Pferd oder Pony verdeckt werden (R36).
+
+Schnittansicht (R6): In der Nahansicht und in `rideChoice` ist die Front der gezeigten Box (Holzwand,
+Gitter, Tür) ausgeblendet; die Kamera steht in der Gasse und sieht das ganze Pferd bis zu den Hufen,
+die Krippe und die Tränke. Die Front blendet beim Hineingleiten aus und beim Zurückgleiten in die
+Gasse wieder ein (bei `prefers-reduced-motion` ohne Übergang). In der Gasse steht jede Front; Pferd
+und Pony sind über der Holzwand durch das Gitter zu erkennen (R4). Alle 14 Stellen sind so ohne
+Drehen erreichbar (R19); die abgewandten Beine und Hufe bekommen vergrößerte Treffer-Volumen.
 
 ```js
 createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
@@ -400,6 +436,7 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   onSettled(fn),                    // Kamera angekommen
   horse(box) -> StableHorse | null,
   setBoxState(box, state, { animate }),
+  setSupplies(box, { hay, water }, { animate }),   // Krippe mit/ohne Heu, Tränke gefüllt/fast leer (R15)
   anchors(box) -> { sign, door, manger, trough, bedding, mouth, closeTarget },    // Weltkoordinaten
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
   pick(ray, filter) -> Hit | null,
@@ -407,12 +444,37 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   burst(kind /* 'dust' | 'straw' | 'water' */, point, strength),
 }
 Hit = { kind: 'box', box } | { kind: 'spot', spot, point } | { kind: 'pet', point }
-    | { kind: 'mouth' | 'trough' | 'bedding', point }
+    | { kind: 'horse', point } | { kind: 'mouth' | 'trough' | 'bedding', point }
 StableHorse = { setAppearance({ coat, marking, size }), setTier('full' | 'calm'),
   setLook({ dirt: {[spot]: 0..1}, sweat: 0..1, wet: 0..1 }), setBlanket(on), setTack(t /* 0..1 */),
   setCare({ head: 'manger' | 'trough' | 'camera' | null, eating: boolean, hoof: SpotId | null }),
   emote(kind /* 'content' | 'snort' | 'nudge' | 'whinny' | 'full' | 'chew' | 'drink' */) }
 ```
+
+Festlegungen zur Schnittstelle:
+
+- `setRoster` ist der einzige Weg, auf dem der Pflege-Zustand in die Szene kommt
+  (`stable-horses.js`): Es setzt je Pferd Aussehen, `setLook().dirt` (aus `spotDirt`), Schweiß,
+  Decke und die Ruhe-Haltung (`setCare().head`: `'manger'` bei offenem Hunger, sonst `'trough'` bei
+  offenem Durst, sonst `null`; `eating` nur ohne offenen Hunger, R9, R15) sowie je Box
+  `setSupplies` (Heu sichtbar, solange kein Hunger offen ist; Tränke gefüllt, solange kein Durst
+  offen ist; freie Box: Krippe und Tränke leer). Ein Einzug erscheint nicht über `setRoster`
+  in der Box, sondern über `play('moveIn')` (Pferd startet am Eingang der Gasse).
+- Treffer: In der Gasse gehört das Pferd zum Treffer-Volumen seiner Box (`kind: 'box'`, R4).
+  In der Nahansicht liefert `pick` je nach Filter: mit Werkzeug die Stelle (`spot`), mit der Hand
+  `pet` (Hals und Schulter, auch auf der Decke), mit Futter `mouth` (großzügiges Volumen um den
+  ganzen Kopf, Ziel beim Ziehen) oder `horse` (irgendeine Stelle des Pferdes, Ziel beim Antippen;
+  R18), mit Wasser `trough`, mit Mistgabel oder Stroh `bedding`.
+- „Nass" gehört zur Zeitleiste des Abspritzens: am Ende des Ablaufs `wet = 1`, danach trocknet das
+  Fell in fester Zeit (Darstellungs-Konstante in `sequences.js`, etwa 25 s). Es wird nicht
+  gespeichert; nach Verlassen des Stalls oder Neuladen ist das Fell trocken (R22).
+- Glanz: `emote('content')` lässt das Fell für einige Sekunden glänzen und klingt ohne Sprung aus
+  (R17); kein eigenes Feld in `setLook`.
+- Sattel und Decke: Solange `setTack(t)` mit `t > 0` gilt, wird die Decke nicht gezeichnet (R28);
+  `setBlanket` bleibt davon unberührt. Die Decke bedeckt Rücken, Bauch, Kruppe und Schulter; Kopf,
+  Hals, Beine, Hufe, Mähne und Schweif bleiben frei. Auch ruhig dargestellte Pferde zeigen sie.
+- Zufriedene Reaktion nach Trockenführen/Abspritzen: Der Bildschirm zeigt sie, sobald `play().done`
+  auflöst oder der Ablauf abgebrochen wurde und das Pferd wieder in der Box steht (R17).
 
 Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })`):
 
@@ -467,9 +529,18 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   Sprachwechsel selbst neu. Ablauf beim Öffnen: Schleier → `engine.useScene('stable')` →
   `enterStable` → Darstellung.
 - Aufbau: Bühne (`.stable-stage`, durchsichtig, nimmt Zeiger-Ereignisse für die 3D-Szene) und HUD.
-  HUD der Gasse: „Zurück", „?", zwei Pfeile, Box-Schilder (DOM, an 3D-Ankern ausgerichtet). HUD der
+  HUD der Gasse: „Zurück", „?", zwei Pfeile, Box-Schilder (DOM, an 3D-Ankern ausgerichtet,
+  `pointer-events: none`: ein Tipp auf ein Schild trifft die Box dahinter). Belegte Box: Name des
+  Pferdes; freie Box: Symbol und kurzer Text der Bedingung (R4, R5). HUD der
   Nahansicht: „Zurück", Name, Bedürfnis-Symbole, „?", zwei Pfeile, sieben Buttons. Eine offene
-  Auswahl **ersetzt** die sieben Buttons und die Pfeile durch ihre Buttons plus „Zurück" (R6).
+  Auswahl **ersetzt** die sieben Buttons, die Pfeile und den ?-Button durch ihre Buttons plus
+  „Zurück" (R6).
+- Laden: Schlägt `useScene('stable')` fehl oder geht die 3D-Darstellung hinter dem Schleier
+  verloren, erscheint die Hinweis-Ebene wie bei jedem Verlust (R10); das Kind bleibt nie hinter
+  dem Schleier hängen.
+- „Aussehen/Name" (`appearance-editor.js`): Die Liste der Wahl-Buttons darf bei kleinen Fenstern
+  scrollen; „Zurück" bzw. „Weiter", das Namensfeld und das ganze Pferd im freien Rechteck bleiben
+  sichtbar (R36).
 - `stable-layout.js` (rein) berechnet aus der Fenstergröße Reihen/Spalten der Buttons und das freie
   Rechteck für das Pferd; die Kamera richtet sich danach (`closeShot`). Smoke prüft bei 568 × 320,
   dass kein Button verdeckt ist und kein Button eine Körperstelle, das Maul, die Tränke oder die
@@ -477,15 +548,24 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
 - Symbole: Inline-SVG (`stable-icons.js`) plus kurze Beschriftung aus i18n; keine Dateien.
 - Zeiger: `input/pointer-surface.js` (Pointer Events mit Capture, `touch-action: none` auf der
   Bühne), `input/stroke-gesture.js` (rein: ein Strich = zusammenhängender Weg von mindestens
-  `strokeMinTravel` × kürzere Bildschirmseite auf derselben Stelle). Das gewählte Werkzeug/Futter
-  folgt dem Zeiger als DOM-Symbol (`drag-ghost.js`); beim Antippen führt das Spiel die Bewegung an
-  der Stelle selbst aus (R23).
+  `strokeMinTravel` × kürzere Bildschirmseite auf derselben Stelle; hin und her zählt je
+  Mindestweg einen weiteren Strich). Loslassen ohne gezählten Strich ist ein Tipp auf das Ziel unter
+  dem Loslass-Punkt. Ein Ziehen beginnt auf dem Button des Werkzeugs/Futters (wählt es zugleich)
+  oder, wenn es schon gewählt ist, auf der Bühne (R23). `pointercancel` ergibt weder Tipp noch
+  Ziel (gezählte Striche bleiben), weitere Finger werden ignoriert, Loslassen außerhalb der Bühne
+  ergibt kein Ziel. Das gewählte Werkzeug/Futter bzw. die Hand folgt dem Zeiger als DOM-Symbol
+  (`drag-ghost.js`, gehört zu STA-016); beim Antippen und beim Button „Streicheln" führt das Spiel
+  die Bewegung an der Stelle selbst aus (R20, R23). Ein neuer Tipp wirkt sofort: Der Zustand
+  ändert sich mit dem Tipp, eine noch laufende Bewegung springt zur neuen Stelle, es gibt keine
+  Warteschlange (R23).
 - `reactions.js` (rein): `ReactionId → { emote, sfx, burst, bubbleKey }`; vollständig für alle
   `REACTIONS` (Test). Texte neutral-freundlich (R15).
-- Tastatur: eigener `keydown`-Handler des Bildschirms (nur solange `app.current === 'stable'`,
-  nicht in Eingabefeldern): Pfeil links/rechts, Enter, Esc.
+- Tastatur: eigener `keydown`-Handler des Bildschirms (nur solange `app.current === 'stable'`):
+  Pfeil links/rechts, Enter, Esc. Esc wirkt auch, wenn das Namensfeld den Fokus hat (R7, R26);
+  Pfeiltasten und Enter wirken in Eingabefeldern nicht.
 - 3D-Verlust: `ui/graphics-lost-overlay.js` (Hinweis; nach `createRestoreWatchdog` „Bitte lade die
-  Seite neu" mit Button), Zustand des Automaten bleibt im Speicher (R10). Lease des Absturzwächters
+  Seite neu" mit Button; bei manuell gewählter Stufe über Niedrig zusätzlich der Hinweis, die
+  Grafik niedriger zu stellen, SRT-R4), Zustand des Automaten bleibt im Speicher (R10). Lease des Absturzwächters
   und fps-Anzeige wie im Ride-Screen (R9, R10).
 - Ankündigungen: `announce-toast.js` (aus `badge-toast.js` verallgemeinert) für „neues Pferd";
   Ergebnisanzeige zeigt neue Pferde als Zeile; Menü-Eintrag `stable` trägt ein Zeichen, solange
@@ -493,7 +573,9 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
 - Tipps: `screens/help/help-panel.js` (aus `controls-help.js` herausgelöst) zeigt den Abschnitt
   `ride` oder `stable`; im Stall als Ansicht `help`, im Menü mit Umschalter (R37).
 - Testhaken: `__zhfTest.stable()` → `{ view, box, selection, held, run, settled, lost, level,
-  horses, spots, anchors, buttons }`; `__zhfTest.gpuMemory()`; Harness
+  horses, spots, anchors, buttons }`; `__zhfTest.stableEnter(entry, facts)` startet den Automaten
+  neu mit überschriebenen Fakten (z. B. `pending`), damit Ansichten prüfbar sind, bevor ihr
+  Einstieg im Spiel erreichbar ist; `__zhfTest.gpuMemory()`; Harness
   `?testhooks&harness=stable&level=…` mit fester Tour für Sicht-QA und Geräte-Messung.
 
 ## Klang (`audio/`)
@@ -523,7 +605,7 @@ Neuer Bereich `i18n/stable.js` (DE + EN, in `STRING_AREAS`): `menu.stable`, `men
   Einzugs-Bedingungen („mindestens", Reihenfolge), Bereinigung, Migration v1→v2 (mit/ohne Namen,
   mit Fortschritt, defekte Daten), Zustandsautomat (ganze Übergangstabelle, jede Einstiegsart,
   Einzug während des Besuchs, Esc = „Weiter"), Reiteinheit (45 s reine Reitzeit über mehrere Ritte,
-  Vorstart/Pause zählen nicht, höchstens einmal), Zurücksetzen. Eigenschafts-Test: Beliebige Folgen
+  Vorstart nach „Los" zählt, Vorstart-Karte/Pause zählen nicht, höchstens einmal), Zurücksetzen. Eigenschafts-Test: Beliebige Folgen
   von Pflege-Aktionen erzeugen nie ein Bedürfnis (R14).
 - **Adapter (reine Helfer):** Layout, Kamera (Pony und Pferd passen bei 568 × 320 ins freie
   Rechteck), Wege, Treffer-Mathematik, Strich-Erkennung, Reaktions-Tabelle, Stufen-Regel,
@@ -544,16 +626,21 @@ Neuer Bereich `i18n/stable.js` (DE + EN, in `STRING_AREAS`): `menu.stable`, `men
 | 0 | STA-001 | Verträge: Konstanten, Spielwerte, Fellfarben | PR „Grundlagen" (unsichtbar bis auf zwei neue Fellfarben in „Mein Pferd") |
 | 1 | STA-002, 003, 004, 005, 006 | Fachlogik, Navigation, Engine-Slots, Pferde-Stufen, Klang | PR „Grundlagen" |
 | 2 | STA-007, 008, 009, 010, 011, 012, 013, 014, 015 | Spielstand v2, Reiteinheit, Pony-Körperbau, Pflege-Optik, Pflege-Bewegung, Stall-Szene, Stall-Pferde/Kamera/Abläufe, Zeigen & Wischen, Pony beim Reiten | PR „Grundlagen" |
-| 3 | STA-016, 017 | Stall-Bildschirm (ersetzt „Mein Pferd"), „Aussehen/Name" | PR „Stall" |
-| 4 | STA-018, 019, 020, 021, 022, 023 | Füttern/Streicheln, Putzen, Box/Nach dem Ritt, Reiten, neue Pferde, Tipps | PR „Stall" |
+| 3 | STA-016, 017 | Stall-Bildschirm (ersetzt „Mein Pferd", mit Streicheln), „Aussehen/Name" | PR „Stall" |
+| 4 | STA-018, 019, 020, 021, 022, 023 | Füttern/Tränken, Putzen, Box/Nach dem Ritt, Reiten, neue Pferde, Tipps (Reihenfolge: 018–021 parallel, dann 022, dann 023) | PR „Stall" |
 | 5 | STA-024 | Abschluss: Leistung, Gesamt-Smoke, Sicht-QA, Doku | PR „Stall" |
 
-- Die Wellen 0–2 ändern nichts Sichtbares außer den zwei neuen Fellfarben; sie werden gemeinsam
-  nach `main` gebracht. Der Stall wird erst mit dem zweiten PR sichtbar (dann vollständig).
+- Reihenfolge in Welle 2: `horse/index.js`-Kette STA-009 → STA-010 → STA-011; Szenen-Kette
+  STA-012 → STA-013 → STA-014 (STA-011 braucht zusätzlich das Layout aus STA-012, STA-013 und
+  STA-014 das Pony aus STA-009).
+- Die Wellen 0–2 ändern nichts Sichtbares außer den zwei neuen Fellfarben (und den Details des
+  Falben) in „Mein Pferd"; sie werden gemeinsam nach `main` gebracht. Einzugs-Bedingungen, die
+  zwischen den beiden PRs erfüllt werden, werden still vermerkt und beim ersten Start mit Stall wie
+  schon erfüllte Bedingungen behandelt (nur das Zeichen am Menü-Eintrag, R26). Der Stall wird erst mit dem zweiten PR sichtbar (dann vollständig).
 - Heikle Dateien haben zu jeder Zeit genau einen Besitzer: `engine.js` (STA-004), `horse/index.js`
   (STA-005 legt alle Haken an; STA-009–011 füllen je ihr eigenes Modul), `ride-session.js`
   (STA-008, danach STA-015), `ride-screen.js` (STA-007 nur Lesezugriff auf das gewählte Pferd,
-  danach STA-015, danach STA-021), `stable-screen.js` (STA-016; spätere Tickets ergänzen eigene
+  danach STA-015, danach STA-021, danach STA-022), `stable-screen.js` (STA-016; spätere Tickets ergänzen eigene
   Module und je eine Registrierzeile), `main.js` (nie parallel).
 
 ## Entscheidungen
@@ -575,4 +662,7 @@ Neuer Bereich `i18n/stable.js` (DE + EN, in `STRING_AREAS`): `menu.stable`, `men
 | Box-Schilder und Symbole als DOM | scharfe Schrift, Sprachen, Bedienhilfen | Text-Texturen in 3D |
 | Werkzeug folgt dem Zeiger als DOM-Symbol | keine Werkzeug-Modelle, gleich für Ziehen und Antippen | 3D-Werkzeuge an der Oberfläche |
 | Atmosphäre auf dem Effekte-Bus | folgt Regler/Stumm/Pause von selbst (R35) | Variante der Menü-Musik |
+| Schnittansicht: Front der Box in der Nahansicht ausgeblendet | alle 14 Stellen, Krippe und Tränke sicher sichtbar und antippbar (R19, R36), auch bei 568 × 320 | offene Tür mit Weitwinkel; niedrige Wand mit hoher Kamera; Front ganz aus Gitter |
+| Krippe vor dem Kopf, Tränke in der hinteren Ecke der Kopfwand | Maul erreicht beide ohne Drehen und ohne Schritt; zwei unterscheidbare Kopf-Ziele | Tränke an der gegenüberliegenden Seitenwand (unerreichbar); Pferd dreht sich in der Box um |
+| Decke unter dem Sattel nur ausgeblendet | R22 bleibt (Decke geht erst zu Beginn der Reiteinheit ab), kein Sattel auf der Decke | Satteln nimmt die Decke ab; Sattel über der Decke |
 | Auslieferung in zwei PRs, Grundlagen zuerst | heikle Umbauten (Engine, Spielstand) werden früh und getrennt geprüft; kein halber Stall sichtbar | ein einziger großer PR; sichtbare Zwischenstände |
