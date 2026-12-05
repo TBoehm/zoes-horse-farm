@@ -208,6 +208,55 @@ describe('hair motion in the real horse', () => {
   });
 });
 
+describe('pelvis in the real horse (rule 24)', () => {
+  /** Runs a gait and returns the ranges of the pelvis bone (spineRear) and the tail root. */
+  function pelvisRange(state, seconds = 4) {
+    const horse = createHorse({ quality: 'low', rider: false, tack: false, rng: createRng(3) });
+    const pelvis = horse.object.getObjectByName('spineRear');
+    const tail = horse.object.getObjectByName('tail1');
+    const p = new THREE.Vector3();
+    const r = {
+      roll: [Infinity, -Infinity],
+      pitch: [Infinity, -Infinity],
+      tailY: [Infinity, -Infinity],
+    };
+    const widen = (range, v) => {
+      range[0] = Math.min(range[0], v);
+      range[1] = Math.max(range[1], v);
+    };
+    for (let i = 0; i < seconds * 60; i++) {
+      horse.update(FRAME, { turnRate: 0, y: 0, ...state });
+      if (i < 90) continue; // settle into the gait
+      widen(r.roll, pelvis.rotation.z);
+      widen(r.pitch, pelvis.rotation.x);
+      horse.object.updateMatrixWorld(true);
+      widen(r.tailY, tail.getWorldPosition(p).y);
+    }
+    horse.dispose();
+    return r;
+  }
+  const deg = (range) => ((range[1] - range[0]) * 180) / Math.PI;
+
+  it('rolls in the walk (about 4-6 degrees peak to peak is visible)', () => {
+    expect(deg(pelvisRange({ gait: 'walk', speed: 1.6 }).roll)).toBeGreaterThan(3);
+  });
+
+  it('lifts and lowers the tail root in the trot by a few centimetres', () => {
+    const { tailY } = pelvisRange({ gait: 'trot', speed: 3.2 });
+    expect(tailY[1] - tailY[0]).toBeGreaterThan(0.03);
+  });
+
+  it('rocks about the pitch axis in the canter', () => {
+    expect(deg(pelvisRange({ gait: 'canter', speed: 6 }).pitch)).toBeGreaterThan(4);
+  });
+
+  it('stands still at halt', () => {
+    const r = pelvisRange({ gait: 'halt', speed: 0 }, 2);
+    expect(deg(r.roll)).toBeLessThan(0.1);
+    expect(r.tailY[1] - r.tailY[0]).toBeLessThan(0.005);
+  });
+});
+
 describe('footfall events', () => {
   function ride(name, level = 'low') {
     const horse = createHorse({ quality: level, rider: false, rng: createRng(1) });

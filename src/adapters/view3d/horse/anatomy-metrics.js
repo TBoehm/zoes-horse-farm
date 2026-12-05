@@ -16,10 +16,10 @@ export const topline = (z) => {
   return s.cy + s.up;
 };
 
-/** Underline (y) of the torso at z. */
+/** Underline (y) of the torso at z on the midline (the notch between the buttocks included). */
 export const underline = (z) => {
   const s = torsoSection(z);
-  return s.cy - s.down;
+  return s.cy - s.down + s.notch;
 };
 
 /** Height of the withers: highest point of the topline over the front half of the back. */

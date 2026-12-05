@@ -113,10 +113,28 @@ describe.each(LEVELS)('hindquarters seen from behind (%s)', (level) => {
     expect(hindquarterGap(g)).toBeLessThanOrEqual(0.005);
   });
 
-  it('the back of the thigh runs close to the line from the point of buttock to the hock', () => {
-    // side view: no deep bite between the buttocks and the gaskin (thigh muscles behind the leg)
-    for (const y of [1.1, 1.0, 0.9]) {
-      expect(rearOutlineZ(g, y), `rear outline at y = ${y}`).toBeLessThanOrEqual(TORSO_Z0 + 0.2);
+  it('the back of the thigh stays within 8-12 cm of the point of buttock (no shelf under the buttock)', () => {
+    // side view: the outline falls smoothly from the buttock to the stifle crease; the real
+    // horse has no 15 cm bite between the point of buttock and the gaskin
+    for (const [y, tol] of [
+      [1.15, 0.08],
+      [1.1, 0.08],
+      [1.0, 0.12],
+    ]) {
+      expect(rearOutlineZ(g, y), `rear outline at y = ${y}`).toBeLessThanOrEqual(TORSO_Z0 + tol);
+    }
+  });
+
+  it('the hindquarters are widest at the stifle, not at the hips (rear view of the thigh part)', () => {
+    const w = (y) => widthAt(g, y, -0.95, -0.3);
+    const stifle = w(1.0);
+    for (const y of [1.05, 1.1, 1.15, 1.2])
+      expect(w(y), `y = ${y}`).toBeLessThanOrEqual(stifle + 0.01);
+    // no waist between the croup and the stifle (dip of at most 2 cm)
+    let widest = 0;
+    for (let y = 1.4; y >= 0.95; y -= 0.05) {
+      widest = Math.max(widest, w(y));
+      expect(widest - w(y), `dip at y = ${y.toFixed(2)}`).toBeLessThanOrEqual(0.02);
     }
   });
 });
@@ -204,6 +222,16 @@ describe.each(LEVELS)('hindquarters in motion, side view (%s)', (level) => {
     'rein-back': [{ gait: 'back', speed: 0.6 }, 3, 12],
     'take-off': [{ gait: 'canter', speed: 6, jump: { phase: 'takeoff', progress: 0.8 } }, 0.7, 6],
     flight: [{ gait: 'canter', speed: 6, jump: { phase: 'flight', progress: 0.5 } }, 0.7, 6],
+    'flight (femur folded forward)': [
+      { gait: 'canter', speed: 6, jump: { phase: 'flight', progress: 0.3 } },
+      0.7,
+      6,
+    ],
+    'flight (late)': [
+      { gait: 'canter', speed: 6, jump: { phase: 'flight', progress: 0.7 } },
+      0.7,
+      6,
+    ],
   };
   for (const [name, [state, seconds, every]] of Object.entries(POSES)) {
     it(`${name}: no see-through hole in the thigh`, () => {

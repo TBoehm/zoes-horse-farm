@@ -370,7 +370,7 @@ expliziten Wächter, wo nötig):
 - Hindernisse: `holdRearBack` macht einen Rückwärtsschritt rückgängig (Position und Richtung), wenn der
   Hinterhand-Punkt (`horse.rearLength` hinter dem Bezugspunkt) in einen gesperrten Bereich geriete
   (längs der Stangen mit `reinBack.rearClearance` statt `horse.frontMargin`, denn Schweif und Kruppe
-  reichen ≈ 0,27 m hinter den Punkt),
+  reichen Kruppe ≈ 0,02 m und Schweif ≈ 0,19 m hinter den Punkt),
   auch wenn er schon darin steht (direkt nach einer Landung). Drehen im Halt und Vorwärtsreiten
   bleiben unberührt.
 - Zaun/Hindernis halten auf: Bleibt die Rückwärtsstrecke eines Schritts unter

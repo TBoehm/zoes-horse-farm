@@ -98,12 +98,12 @@ const samples = (n, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => ler
 // z, topline, underline, half width, height of the widest point (0 bottom .. 1 top),
 // top taper, bottom taper, notch at the bottom between the legs
 const TORSO = table([
-  [-0.82, 1.46, 1.16, 0.07, 0.5, 0.78, 0.8, 0.0],
-  [-0.78, 1.53, 1.04, 0.155, 0.56, 0.9, 0.62, 0.1],
-  [-0.7, 1.6, 1.015, 0.208, 0.6, 0.9, 0.6, 0.18],
-  [-0.59, 1.645, 1.0, 0.25, 0.62, 0.95, 0.62, 0.14],
-  [-0.44, 1.66, 0.99, 0.28, 0.64, 0.95, 0.66, 0.04],
-  [-0.3, 1.63, 0.94, 0.29, 0.58, 0.92, 0.9, 0.0],
+  [-0.82, 1.46, 1.16, 0.07, 0.5, 0.78, 0.8, 0.2],
+  [-0.78, 1.53, 0.95, 0.17, 0.4, 0.8, 0.8, 0.4],
+  [-0.7, 1.6, 0.94, 0.225, 0.4, 0.82, 0.8, 0.34],
+  [-0.59, 1.645, 0.95, 0.265, 0.42, 0.94, 0.8, 0.26],
+  [-0.44, 1.66, 0.96, 0.29, 0.47, 1.0, 0.8, 0.12],
+  [-0.3, 1.63, 0.94, 0.29, 0.58, 0.96, 0.9, 0.0],
   [-0.14, 1.595, 0.865, 0.296, 0.48, 0.86, 0.86, 0.0],
   [0.02, 1.575, 0.84, 0.298, 0.42, 0.65, 0.86, 0.0],
   [0.17, 1.578, 0.85, 0.29, 0.42, 0.55, 0.86, 0.0],
@@ -265,9 +265,9 @@ const FRONT_SECT = table([
 ]);
 const HIND_SECT = table([
   [0.0, 0.06, 0.05, 0.07],
-  [1.0, 0.075, 0.06, 0.16],
-  [1.5, 0.09, 0.08, 0.3],
-  [2.0, 0.1, 0.085, 0.22],
+  [1.0, 0.115, 0.06, 0.2],
+  [1.5, 0.11, 0.08, 0.37],
+  [2.0, 0.1, 0.085, 0.27],
   [2.3, 0.095, 0.075, 0.3],
   [2.6, 0.08, 0.064, 0.17],
   [2.88, 0.052, 0.044, 0.08],
@@ -294,6 +294,9 @@ function legChain(front, side) {
   const coronet = P[3].clone().lerp(hoof, 0.5);
   return { chain: [top, ...P, coronet], hoof };
 }
+
+/** Share of the pelvis bone in the back-facing vertices of the upper hind leg. */
+const HAM_PELVIS_SHARE = 0.4;
 
 function makeLeg(front, side) {
   const { chain } = legChain(front, side);
@@ -324,7 +327,15 @@ function makeLeg(front, side) {
       const [w, f, b] = sect(toK(u));
       return oval(a, { w, up: f, down: b, nUp: 2.1, nDown: 2.1 });
     },
-    weights: (u) => chainWeights(u, ju.slice(1, 5), bones, blends),
+    weights: (u, a) => {
+      const w = chainWeights(u, ju.slice(1, 5), bones, blends);
+      if (front) return w;
+      // the back of the thigh (hamstring lobe) stays with the pelvis while the femur swings
+      // forward, so it does not curl up into a flap under the buttock in the jump
+      const share =
+        HAM_PELVIS_SHARE * smoothstep(0, 0.8, -Math.sin(a)) * (1 - smoothstep(1.3, 2.2, toK(u)));
+      return [...w.map(([n, x]) => [n, x * (1 - share)]), ['spineRear', share]];
+    },
   });
   return { loft, ju, kToU };
 }
