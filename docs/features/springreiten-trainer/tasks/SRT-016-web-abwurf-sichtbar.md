@@ -39,7 +39,10 @@ Vorderhufe liegen im Absprung 0,15 m vor dem Bezugspunkt (Boden unter Brust), di
 Flug/Landung 0,95 m dahinter (Ruhe: 1,315 m; `horse.rearLength` 1,5 m ist die Kruppe und gilt
 weiter nur für Zaun und Rückwärtsrichten). Der View legt die Hufe der berührenden Beine genau auf
 diese Abstände und auf Stangenoberkante. Bei schrägem Anreiten liegen die Abstände am Körper und
-zählen entlang der Sprungachse mit cos(Winkel). Die Berührung hält der View, bis die Stange
+zählen entlang der Sprungachse mit cos(Winkel). Den seitlichen Abstand der beiden Hufe eines
+Paars (vorn rund ±0,16 m, hinten ±0,12 m) gleicht der View dabei nicht aus: Schräg stehen sie
+entlang der Sprungachse zusätzlich um ±0,16 · sin(Winkel) versetzt (bei 28° rund ±0,075 m), und
+die Messung im Test lässt diesen Anteil weg. Die Berührung hält der View, bis die Stange
 gefallen ist (`horse.jump.fallen`), und löst sie danach über Zeit (nicht Sprungparameter J), damit
 sie bei jeder Bildrate am Fall-Frame sichtbar ist: vorn 0,1 s, hinten 0,2 s (die Beingelenke
 drehen höchstens 20 rad/s; bei 0,1 s peitschten die Hinterhufe nach vorn). Bei sehr nahem Absprung
@@ -130,7 +133,7 @@ mit Messwerten):
   Fall -0,049 m, Oxer 0,7/0,7 bei 8 m/s, 0°, Absprung 0,64 m, Absprung + 32 Bilder); der saubere
   Sprung vom selben Absprung tut das nur einmal (0,039 m). Neu mit SRT-016 (auf `work/srt-017`
   gab es keine Haltung und einen höheren Flug), betrifft also die Aussage „In 9 von 423 …" oben
-  zusätzlich. Abgedeckt in [SRT-018](SRT-018-web-abwurf-beine-stange.md), AK 3; Test:
+  zusätzlich. Abgedeckt in [SRT-018](SRT-018-web-abwurf-beine-stange.md), AK 4; Test:
   `knock.test.js` › oxer, hind contact on the front rail (Hufe am Pol).
 - Schnelle Hinterkontakt-Abwürfe (7-8 m/s oder 20°, Absprung zwischen Zonenmitte und fernem Rand):
   die 0,2 s Lösung der Hinterhufe überlappt die Landung, die Hufe schwingen zurück, vor und wieder
@@ -140,7 +143,8 @@ mit Messwerten):
   mit 0,38-0,42 m/Bild. Versuch, die Lösung kürzer zu machen, wenn bis zur Landung wenig Zeit
   bleibt (Lösung endet vor J = 2, mindestens 0,1 s): in einem Sweep von 36 Fällen stieg die Zahl
   der Ausreißer von 8 auf 15 (die schnelle Lösung peitscht), deshalb verworfen. Wache:
-  `continuity.test.js` › fast hind contact stays below the measured worst hoof step (≤ 0,5 m/Bild).
+  `continuity.test.js` › fast hind contact stays below the measured worst hoof step (≤ 0,5 m/Bild). Verfolgt in
+  [SRT-018](SRT-018-web-abwurf-beine-stange.md), AK 4.
 - Lösen der Vorderhufe nach einer Vorderberührung: Die Vorderhufe bewegen sich relativ zum Pferd
   bis 0,55 m je Bild im Absprung und 0,46 m im Lösen, der saubere Sprung vom selben Absprung
   0,16-0,17 m (Steilsprung 0,7 m bei 5,8 m/s, Selbstsprung am letzten Punkt); Kreuz 0,45 m im Trab
@@ -172,7 +176,10 @@ Kein neues UI. Nur Bewegung des Pferdes und Zeitpunkt des Stangenfalls ändern s
   können (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance; src/domain/sim/jump.test.js › Contact group of a knockdown › a knocked jump flies lower than a clean one but above the pole; src/adapters/view3d/horse/poses.test.js › knocked jump poses › at the contact the hooves are at the pole top and at the contact offset)
 - [x] In den geprüften Anritten beginnt die Stange erst zu fallen, wenn die Hufe des berührenden
   Beinpaars an der Stange sind: Im Bild des Falls liegt jeder Huf des Paars höchstens 0,15 m
-  entlang und 0,1 m in der Höhe neben der Stange, gemessen am gerenderten Modell. Fällt die Stange
+  entlang und 0,1 m in der Höhe neben der Stange, gemessen am gerenderten Modell entlang der
+  Körperachse des Pferdes und auf die Sprungrichtung umgerechnet. Der seitliche Abstand der beiden
+  Hufe zählt dabei nicht mit: Bei schrägem Anreiten liegt ein Huf deshalb bis etwa 0,075 m weiter
+  von der Stange (bei 28° insgesamt bis 0,173 m). Fällt die Stange
   durch die Hinterbeine, fällt sie später als bei einer Berührung mit den Vorderbeinen (Regel 23).
   Geprüfte Anritte: (a) gerade, Absprung 0,30 bis 0,70 m vor der Stange, bei 60 und 30 Bildern je
   Sekunde, für Steilsprung 0,7 m und Oxer 0,7/0,7 bei 5,8 m/s und für das Kreuz 0,45 m bei 3,0 und
@@ -192,7 +199,8 @@ Kein neues UI. Nur Bewegung des Pferdes und Zeitpunkt des Stangenfalls ändern s
 - [x] Fehlerpunkte, Meldung „Stange gefallen!" und Wiederaufbau verhalten sich wie bisher
   (Regeln 23, 26, 29, 31, 32, 41). (Nachweis: src/domain/sim/riding-sim.test.js › Knockdown and poles (rule 23) › knockdown: railDown when crossing, rails updated, landed knocked (Events, Rebuild unveraendert; Wertung nicht angefasst))
 - [x] Übergang in die Streif-Bewegung und zurück ist geschmeidig, ohne Ruckeln (Regel 24);
-  dokumentierte Ausnahmen: schnelle Hinterkontakt-Abwürfe bei 7-8 m/s und das Lösen der Vorderhufe nach einer
+  dokumentierte Ausnahmen: schnelle Hinterkontakt-Abwürfe (7-8 m/s, auch schräg bis 20°) und das
+  Lösen der Vorderhufe nach einer
   Berührung, beide durch Tests „nicht schlechter als gemessen“ bewacht und in SRT-018 nachverfolgt
   (siehe Bekannte Einschränkungen). (Nachweis: src/adapters/view3d/horse/continuity.test.js › knocked jumps: no pop in the take-off, the contact, the release or the landing (13 abgeworfene Sprünge aus der echten Sim am echten Pferd: Körper ≤ 0,15 rad, Reiter ≤ 0,15 rad, Beingelenk ≤ 0,35 rad je Bild, Beschleunigung ≤ 0,3); src/adapters/view3d/horse/poses.test.js › envelope / release / time state; src/adapters/view3d/horse/continuity.test.js › the hind hooves come back from the pole without a whip (Hinterhuf ≤ 0,2 m je Bild relativ zum Pferd nach dem Fall; der saubere Sprung liegt bis etwa 0,18 m))
 

@@ -170,6 +170,10 @@ export function measureKnocked(scenario) {
             .copy(HOOF_REST[leg])
             .sub(FETLOCK_REST[leg])
             .applyMatrix4(byName[PASTERN[leg]].matrixWorld);
+          // dz runs along the body axis, projected onto the jump (cos). The sideways stance of
+          // the hoof (hoof.x) is left out on purpose: on an angled approach the two hooves of a
+          // pair sit a further |x| * sin(angle) apart along the jump (about 0.075 m at 28 deg),
+          // which the view does not compensate (SRT-016 criterion 2, SRT-018).
           return { dy: hoof.y - h.jump.contactTop, dz: front + hoof.z * Math.cos(angle) - rail };
         }),
       });
