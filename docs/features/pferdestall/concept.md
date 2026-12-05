@@ -97,11 +97,14 @@ Abzeichen).
    2. alle anstehenden Einzüge nacheinander in Reihenfolge der Box-Nummer (Regel 26),
    3. das Ziel des Einstiegs: über das Hauptmenü die Gasse vor der Box des gewählten Pferdes, über
       „Zum Stall" die Nahansicht des gerittenen Pferdes.
-      Wird eine Einzugs-Bedingung erfüllt, während das Kind im Stall ist (Regel 24), findet der Einzug
-      statt, sobald es mit „Zurück" aus der Nahansicht in die Gasse wechselt; danach steht die Kamera
-      in der Gasse vor der Box des eingezogenen Pferdes (bei mehreren: des zuletzt eingezogenen). Der
-      Wechsel zum Nachbarpferd, eine Auswahl, „Aussehen/Name" und „Reiten" lösen keinen Einzug aus;
-      verlässt das Kind den Stall mit „Reiten", findet der Einzug beim nächsten Öffnen des Stalls statt.
+
+   Einzug während eines Stallbesuchs: Wird eine Einzugs-Bedingung erfüllt, während das Kind im Stall
+   ist (Regel 24), findet der Einzug statt, sobald es mit „Zurück" aus der Nahansicht in die Gasse
+   wechselt; danach steht die Kamera in der Gasse vor der Box des eingezogenen Pferdes (bei
+   mehreren: des zuletzt eingezogenen). Der Wechsel zum Nachbarpferd, eine Auswahl, „Aussehen/Name"
+   und „Reiten" lösen keinen Einzug aus; verlässt das Kind den Stall mit „Reiten", findet der Einzug
+   beim nächsten Öffnen des Stalls statt.
+
 9. Leistung: Der Stall MUSS die beim Reiten erreichte bzw. eingestellte Grafikstufe nutzen; die
    Automatik misst im Stall nicht und stuft dort nicht um (Regel 4 des Springreiten-Trainers misst
    nur beim Reiten). Auf „Hoch" MÜSSEN sich alle Pferde bewegen (stehen, Kopf drehen, Ohren spielen,
