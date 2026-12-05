@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TUNING } from './tuning.js';
 import {
+  contactGroup,
   difficultyOf,
   gaitAllows,
   safeAngle,
@@ -125,9 +126,9 @@ describe('Jumpability and target ranges', () => {
     expect(selfMinSpeed(oxer85, TUNING)).toBeGreaterThan(TUNING.speeds.canterMin);
   });
 
-  it('angle tolerance 10–12°, narrower for heavy obstacles', () => {
-    expect(safeAngle(cross, TUNING) / DEG).toBeLessThanOrEqual(12);
-    expect(safeAngle(oxer85, TUNING) / DEG).toBeGreaterThanOrEqual(10);
+  it('angle tolerance 14–16°, narrower for heavy obstacles', () => {
+    expect(safeAngle(cross, TUNING) / DEG).toBeLessThanOrEqual(16);
+    expect(safeAngle(oxer85, TUNING) / DEG).toBeGreaterThanOrEqual(14);
     expect(safeAngle(oxer85, TUNING)).toBeLessThan(safeAngle(cross, TUNING));
     expect(difficultyOf(oxer85, TUNING)).toBeGreaterThan(difficultyOf(cross, TUNING));
   });
@@ -179,7 +180,7 @@ describe('Knockdown risk (rules 15, 18, 19, 20)', () => {
 
   it('rises monotonically with the angle beyond the tolerance', () => {
     let prev = 0;
-    for (const a of [15, 22, 30]) {
+    for (const a of [18, 24, 30]) {
       const r = takeoffRisk(vertical60, { ...core(vertical60, 5.8), angle: a * DEG }, TUNING);
       expect(r).toBeGreaterThan(prev);
       prev = r;
@@ -209,7 +210,39 @@ describe('Knockdown risk (rules 15, 18, 19, 20)', () => {
     for (const el of all) {
       const s = core(el, speedBand(el, TUNING).min + 0.3);
       const self = takeoffRisk(el, { ...s, self: true }, TUNING);
-      expect(self).toBeGreaterThanOrEqual(0.3);
+      expect(self).toBeGreaterThanOrEqual(0.2);
+    }
+  });
+
+  it('self jump stays riskier than the same takeoff with Space', () => {
+    for (const el of all) {
+      const s = core(el, speedBand(el, TUNING).min + 0.3);
+      const withSpace = takeoffRisk(el, s, TUNING);
+      const self = takeoffRisk(el, { ...s, self: true }, TUNING);
+      expect(self).toBeGreaterThan(withSpace + 0.1);
+    }
+  });
+
+  it('decent approach (speed in range, <= 0.3 m off the zone, <= 15 deg): <= 8 % at cross/vertical <= 0.7 m', () => {
+    const kinds = ['cross', 'vertical'];
+    for (const kind of kinds) {
+      for (const height of [0.3, 0.4, 0.5, 0.6, 0.7]) {
+        const el = { id: 'x', kind, height, spread: 0 };
+        const band = speedBand(el, TUNING);
+        for (const v of [band.min, (band.min + band.max) / 2, band.max]) {
+          const z = zoneForElement(el, v, TUNING);
+          for (const d of [z.far + 0.3, z.near - 0.3, z.center]) {
+            for (const a of [0, 8, 15]) {
+              const r = takeoffRisk(
+                el,
+                { gait: 'canter', speed: v, distance: d, angle: a * DEG },
+                TUNING,
+              );
+              expect(r).toBeLessThanOrEqual(0.08);
+            }
+          }
+        }
+      }
     }
   });
 
@@ -221,5 +254,21 @@ describe('Knockdown risk (rules 15, 18, 19, 20)', () => {
     );
     expect(r).toBeLessThanOrEqual(TUNING.jump.risk.max);
     expect(r).toBeGreaterThan(0.8);
+  });
+});
+
+describe('Contact group of a knockdown (rule 23)', () => {
+  it('too close: forelegs, too far: hind legs, deterministic', () => {
+    const z = zoneForElement(vertical60, 5.8, TUNING);
+    expect(contactGroup(z.near - 0.2, z)).toBe('front');
+    expect(contactGroup(z.center, z)).toBe('front');
+    expect(contactGroup(z.center + 0.01, z)).toBe('hind');
+    expect(contactGroup(z.far + 0.5, z)).toBe('hind');
+  });
+
+  it('a knocked jump flies lower than a clean one but above the pole', () => {
+    const f = TUNING.jump.flight;
+    expect(f.knockClearance).toBeGreaterThan(0);
+    expect(f.knockClearance).toBeLessThan(f.clearance / 2);
   });
 });

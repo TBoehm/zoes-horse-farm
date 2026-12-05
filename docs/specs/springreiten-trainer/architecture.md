@@ -326,7 +326,8 @@ const sim = createRidingSim({ obstacles, rules, rng = createRng(1), tuning = TUN
 sim.reset({ x, z, heading });           // Halt, kein Galopp
 const events = sim.step(dt, input);     // input = InputState
 sim.horse  // { x, z, heading, speed (< 0 = Rückwärtsrichten), gait: 'halt'|'walk'|'trot'|'canter'|'back', gallop,
-           //   y, jump: null|{ phase: 'takeoff'|'flight'|'landing', progress 0..1, elementId },
+           //   y, jump: null|{ phase: 'takeoff'|'flight'|'landing', progress 0..1, elementId,
+           //                contact: null|'front'|'hind' (only on a knocked jump) },
            //   hop: null|{ progress }, refusal: null|{ type: 'stop'|'runout', elementId, progress },
            //   turnRate }
 sim.rails  // Map elementId → boolean[] (true = Stange liegt oben)
@@ -340,10 +341,21 @@ sim.zoneFor(elementId, dir, speed) → { far, near, lastPoint, reach }  // Abst�
 rules.canRefuse(elementId, dir) → bool   // freier Modus: true; Parcours: nur an der Reihe + Richtung + Ritt
 ```
 Events (Array, je Step): `{type:'takeoff', elementId, dir, self, risk}`,
-`{type:'railDown', elementId, rail, dir}` (dir = jump direction ±1), `{type:'landed', elementId, dir, knocked: bool}`
+`{type:'railDown', elementId, rail, dir}` (dir = jump direction ±1; emitted at the moment of contact,
+see below), `{type:'landed', elementId, dir, knocked: bool}`
 (Sprung gezählt), `{type:'refusal', elementId, dir, reason:'gait'|'speed'|'angle'}`,
 `{type:'swerve', elementId}`, `{type:'hop'}`, `{type:'fenceStop'}`,
 `{type:'gallopEnded', reason:'refusal'|'fence'}`.
+
+Abwurf sichtbar (Regel 23, SRT-016): Ob eine Stange fällt, wird weiter beim Absprung gewürfelt
+(`takeoffRisk`, Regel 18; Stangenwahl am Oxer `chooseRail`). Bei einem Abwurf bestimmt
+`contactGroup(distance, zone)` deterministisch das berührende Beinpaar (Absprung bis zur
+Zonenmitte = zu dicht → `'front'`, dahinter = zu weit → `'hind'`) und der Flug-Scheitel sinkt auf
+`el.height + flight.knockClearance` (sauberer Sprung: `flight.clearance`, unverändert). `railDown`
+kommt erst, wenn der Berührpunkt die Stange erreicht: `front` = Bodenpunkt unter Brust/Vorderbeinen
+(`horse.x/z`), `hind` = dieser Punkt `horse.rearLength` entlang der Blickrichtung zurück. Die
+Hinterbeine berühren also später. `horse.jump.contact` gibt dem View das Beinpaar für die
+Streif-Haltung (`view3d/horse/poses.js` `addKnockDelta`, weicher Verlauf über den Sprungparameter).
 Weitere Regeln der Sim: Eine Leertaste kurz vor der Landung wird gepuffert und wirkt nach der
 Landung auf das nächste Element in Reichweite (Kombination, Teil b); sie wird nie zu einem Hop.
 Der Aufprall auf Ständer/Hindernis ohne Sprung lässt das Pferd seitlich ausweichen (`swerve`) bei

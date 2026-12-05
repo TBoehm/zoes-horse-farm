@@ -24,6 +24,7 @@ import {
 import { updateReinBack } from './rein-back.js';
 import {
   blockExtents,
+  contactGroup,
   gaitAllows,
   landingDistance,
   railLayout,
@@ -277,6 +278,9 @@ export function createRidingSim({
     );
     // The knockdown is decided before the jump; in the safe core (risk 0) there is no random draw
     const fallRail = risk > 0 && rng() < risk ? chooseRail(el, info, zone) : -1;
+    // A knocked jump flies low enough for the hooves to reach the pole (rule 23); the pole falls
+    // when the touching pair of legs (front point or hindquarters) reaches it.
+    const contact = fallRail >= 0 ? contactGroup(info.distance, zone) : null;
     const u0 = toLocal(el, horse.x, horse.z).along * info.dir;
     const uEnd = (el.spread || 0) / 2 + landingDistance(el, info.distance, T);
     jump = {
@@ -285,7 +289,8 @@ export function createRidingSim({
       traveled: 0,
       path: (uEnd - u0) / Math.cos(info.angle),
       v: Math.max(horse.speed, T.jump.flight.minSpeed),
-      peak: el.height + T.jump.flight.clearance,
+      peak: el.height + (contact ? T.jump.flight.knockClearance : T.jump.flight.clearance),
+      contact,
       crossings: railLayout(el).map((r) => ({
         rail: r.rail,
         u: r.along * info.dir,
@@ -315,14 +320,22 @@ export function createRidingSim({
       phase = 'landing';
       progress = (s - (1 - f.landingShare)) / f.landingShare;
     }
-    horse.jump = { phase, progress: clamp(progress, 0, 1), elementId: jump.el.id };
+    horse.jump = {
+      phase,
+      progress: clamp(progress, 0, 1),
+      elementId: jump.el.id,
+      contact: jump.contact,
+    };
     horse.y = jump.peak * Math.sin(Math.PI * s);
   }
 
-  function crossRails(u, events) {
+  // `u`: front point (ground under chest/forelegs), `uHind`: hindquarters, both along the jump
+  // direction. A falling pole is released by the touching pair of legs only.
+  function crossRails(u, uHind, events) {
     const up = rails.get(jump.el.id);
     for (const c of jump.crossings) {
-      if (c.done || u < c.u) continue;
+      const at = c.falls && jump.contact === 'hind' ? uHind : u;
+      if (c.done || at < c.u) continue;
       c.done = true;
       if (c.falls && up[c.rail]) {
         up[c.rail] = false;
@@ -337,7 +350,10 @@ export function createRidingSim({
     jump.traveled += jump.v * dt;
     const s = Math.min(1, jump.traveled / jump.path);
     const u = toLocal(jump.el, horse.x, horse.z).along * jump.dir;
-    crossRails(s >= 1 ? Infinity : u, events);
+    const hx = horse.x - Math.sin(horse.heading) * T.horse.rearLength;
+    const hz = horse.z - Math.cos(horse.heading) * T.horse.rearLength;
+    const uHind = toLocal(jump.el, hx, hz).along * jump.dir;
+    crossRails(s >= 1 ? Infinity : u, s >= 1 ? Infinity : uHind, events);
     if (s >= 1) {
       events.push({ type: 'landed', elementId: jump.el.id, dir: jump.dir, knocked: jump.knocked });
       jump = null;

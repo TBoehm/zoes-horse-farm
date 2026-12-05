@@ -1,7 +1,7 @@
 ---
 id: SRT-016
 title: Abwurf sichtbar und seltener – Stange fällt erst bei Berührung
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/springreiten-trainer/concept.md
 priority: p1
@@ -45,20 +45,20 @@ Anreiten deutlich seltener vor.
 Kein neues UI. Nur Bewegung des Pferdes und Zeitpunkt des Stangenfalls ändern sich.
 
 ## Akzeptanzkriterien
-- [ ] Bei einem Abwurf ist der höchste Punkt des Sprungs deutlich niedriger als bei einem sauberen
-  Sprung über dasselbe Hindernis, so dass Vorder- oder Hinterbeine die Stange erreichen (Regel 23).
-- [ ] Die Stange beginnt erst zu fallen, wenn das berührende Beinpaar die Stange erreicht; fällt die
+- [x] Bei einem Abwurf ist der höchste Punkt des Sprungs deutlich niedriger als bei einem sauberen
+  Sprung über dasselbe Hindernis, so dass Vorder- oder Hinterbeine die Stange erreichen (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance; src/domain/sim/jump.test.js › Contact group of a knockdown › a knocked jump flies lower than a clean one but above the pole)
+- [x] Die Stange beginnt erst zu fallen, wenn das berührende Beinpaar die Stange erreicht; fällt die
   Stange durch die Hinterbeine, fällt sie später als bei einer Berührung mit den Vorderbeinen
-  (Regel 23).
-- [ ] Beim Oxer gilt das für die gewählte Stange (vordere oder hintere) (Regel 23).
-- [ ] Ein sauberer Sprung ist in Flughöhe, Ablauf und Ergebnis unverändert (Regeln 18, 23).
-- [ ] Im Galopp mit Tempo im Zielbereich, bis 0,3 m neben der Absprungzone und bis 15° schräg
-  beträgt das Abwurfrisiko bei Kreuzen und Steilsprüngen bis 0,7 m höchstens 8 % (Regel 18).
-- [ ] Innerhalb der Absprungzone und Toleranzen bleibt das Risiko 0; mit größerer Abweichung steigt
-  es weiter an; selbst springen bleibt riskanter als mit Space (Regeln 18, 20).
-- [ ] Fehlerpunkte, Meldung „Stange gefallen!" und Wiederaufbau verhalten sich wie bisher
-  (Regeln 23, 26, 29, 31, 32, 41).
-- [ ] Übergang in die Streif-Bewegung und zurück ist geschmeidig, ohne Ruckeln (Regel 24).
+  (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › the rail falls only when the contact point has reached it (front legs) und › hind contact falls after the front point passed the rail by about rearLength; src/adapters/view3d/horse/poses.test.js › knocked jump poses (rule 23))
+- [x] Beim Oxer gilt das für die gewählte Stange (vordere oder hintere) (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › oxer: the contact applies to the chosen rail (near: first, far: second))
+- [x] Ein sauberer Sprung ist in Flughöhe, Ablauf und Ergebnis unverändert (Regeln 18, 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › a clean jump is identical with and without risk (same peak, no contact flag) und › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance)
+- [x] Im Galopp mit Tempo im Zielbereich, bis 0,3 m neben der Absprungzone und bis 15° schräg
+  beträgt das Abwurfrisiko bei Kreuzen und Steilsprüngen bis 0,7 m höchstens 8 % (Regel 18). (Nachweis: src/domain/sim/jump.test.js › Knockdown risk › decent approach (speed in range, <= 0.3 m off the zone, <= 15 deg): <= 8 % at cross/vertical <= 0.7 m)
+- [x] Innerhalb der Absprungzone und Toleranzen bleibt das Risiko 0; mit größerer Abweichung steigt
+  es weiter an; selbst springen bleibt riskanter als mit Space (Regeln 18, 20). (Nachweis: src/domain/sim/jump.test.js › Knockdown risk › safe core: exactly 0 across the whole zone, target range and angle tolerance; rises monotonically with ...; self jump stays riskier than the same takeoff with Space)
+- [x] Fehlerpunkte, Meldung „Stange gefallen!" und Wiederaufbau verhalten sich wie bisher
+  (Regeln 23, 26, 29, 31, 32, 41). (Nachweis: src/domain/sim/riding-sim.test.js › Knockdown and poles (rule 23) › knockdown: railDown when crossing, rails updated, landed knocked (Events, Rebuild unveraendert; Wertung nicht angefasst))
+- [x] Übergang in die Streif-Bewegung und zurück ist geschmeidig, ohne Ruckeln (Regel 24). (Nachweis: src/adapters/view3d/horse/poses.test.js › knocked jump poses (rule 23) › envelope is 0 outside the window, 1 at the peak and continuous)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 15, 18, 20, 23, 24

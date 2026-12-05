@@ -106,6 +106,15 @@ export function takeoffRisk(element, { gait, speed, distance, angle, self = fals
   return Math.min(r.max, 1 - clean);
 }
 
+/**
+ * Which pair of legs touches the pole on a knockdown (rule 23): a takeoff at or before the zone
+ * center is too close (the forelegs strike), a takeoff beyond it is too far (the hind legs trail
+ * into the pole). Deterministic, no random draw.
+ */
+export function contactGroup(takeoffDistance, zone) {
+  return takeoffDistance <= zone.center ? 'front' : 'hind';
+}
+
 /** Poles of an element with their local position along n (rail 0 at −spread/2). */
 export function railLayout(element) {
   if (element.kind === 'oxer') {

@@ -303,8 +303,10 @@ describe('Knockdown and poles (rule 23)', () => {
     expect(ofType(events, 'railDown')).toEqual([
       { type: 'railDown', elementId: 'c', rail: 0, dir: 1 },
     ]);
-    expect(railAt).toBeGreaterThanOrEqual(0);
-    expect(railAt).toBeLessThan(0.2);
+    // takeoff at the far edge of the reach: the hindquarters touch, so the chest is already about
+    // rearLength past the pole when it falls (rule 23)
+    expect(railAt).toBeGreaterThan(TUNING.horse.rearLength * 0.8);
+    expect(railAt).toBeLessThan(TUNING.horse.rearLength * 1.2);
     expect(sim.rails.get('c')).toEqual([false]);
     expect(ofType(events, 'landed')).toEqual([
       { type: 'landed', elementId: 'c', dir: 1, knocked: true },
@@ -340,6 +342,131 @@ describe('Knockdown and poles (rule 23)', () => {
       sim.rebuildAll();
       expect(sim.rails.get('o')).toEqual([true, true]);
     }
+  });
+});
+
+/**
+ * One jump over `el` with a fixed rng; records the highest horse.y and the along positions of the
+ * front point and the hind point (rearLength behind) when railDown is emitted.
+ */
+function observeJump(
+  el,
+  rng,
+  { dir = 1, speed = S.trotMax, distance = null, gallop = false } = {},
+) {
+  const sim = makeSim([el], { rng });
+  const z = zoneForElement(el, speed, TUNING);
+  placeBefore(sim, el, z.reach - 0.05, { dir, speed, gallop });
+  let takeoffSeen = false;
+  let maxY = 0;
+  const falls = [];
+  const input = gallop ? { gallop: true } : {};
+  const driver =
+    distance === null ? () => ({ ...input, jump: !takeoffSeen }) : pressAt(input, distance);
+  const { events } = drive(sim, driver, {
+    maxT: 4,
+    onStep: (s, ev) => {
+      if (ofType(ev, 'takeoff').length) takeoffSeen = true;
+      maxY = Math.max(maxY, s.horse.y);
+      for (const e of ofType(ev, 'railDown')) {
+        const h = s.horse;
+        const hx = h.x - Math.sin(h.heading) * TUNING.horse.rearLength;
+        const hz = h.z - Math.cos(h.heading) * TUNING.horse.rearLength;
+        falls.push({
+          rail: e.rail,
+          front: toLocal(el, h.x, h.z).along * dir,
+          hind: toLocal(el, hx, hz).along * dir,
+          contact: h.jump?.contact,
+        });
+      }
+    },
+  });
+  return { sim, events, maxY, falls };
+}
+
+describe('Visible rail contact on a knockdown (rule 23, SRT-016)', () => {
+  const cross = () => makeElement('cross', 0.45, { id: 'c' });
+
+  it('knocked jump peaks only slightly above the rail, clean jump keeps the full clearance', () => {
+    const knocked = observeJump(cross(), () => 0);
+    const clean = observeJump(cross(), () => 0.999);
+    expect(ofType(knocked.events, 'railDown')).toHaveLength(1);
+    expect(ofType(clean.events, 'railDown')).toHaveLength(0);
+    expect(clean.maxY).toBeCloseTo(0.45 + TUNING.jump.flight.clearance, 2);
+    expect(knocked.maxY).toBeCloseTo(0.45 + TUNING.jump.flight.knockClearance, 2);
+    expect(knocked.maxY).toBeLessThan(clean.maxY - 0.15);
+  });
+
+  it('a clean jump is identical with and without risk (same peak, no contact flag)', () => {
+    const el = cross();
+    const sim = makeSim([el], { rng: () => 0.999 });
+    const z = zoneForElement(el, S.trotMax, TUNING);
+    placeBefore(sim, el, z.reach - 0.05, { speed: S.trotMax });
+    let flagged = false;
+    drive(sim, () => ({ jump: true }), {
+      maxT: 4,
+      onStep: (s) => {
+        if (s.horse.jump && s.horse.jump.contact) flagged = true;
+      },
+    });
+    expect(flagged).toBe(false);
+  });
+
+  it('the rail falls only when the contact point has reached it (front legs)', () => {
+    const el = cross();
+    const z = zoneForElement(el, 5.8, TUNING);
+    const o = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.near - 0.1 });
+    expect(o.falls).toHaveLength(1);
+    expect(o.falls[0].contact).toBe('front');
+    expect(o.falls[0].front).toBeGreaterThanOrEqual(0);
+    expect(o.falls[0].front).toBeLessThan(0.2);
+  });
+
+  it('hind contact: the rail falls later, when the hindquarters reach it', () => {
+    const el = makeElement('oxer', 0.7, { id: 'o', spread: 0.6 });
+    const z = zoneForElement(el, 5.8, TUNING);
+    // too far from the rail (above the zone center) -> hind legs touch
+    const hind = observeJump(el, () => 0, {
+      speed: 5.8,
+      gallop: true,
+      distance: z.far + 0.3,
+    });
+    // too close (below the zone center) -> front legs touch
+    const front = observeJump(el, () => 0, {
+      speed: 5.8,
+      gallop: true,
+      distance: z.near - 0.1,
+    });
+    expect(hind.falls).toHaveLength(1);
+    expect(front.falls).toHaveLength(1);
+    expect(hind.falls[0].contact).toBe('hind');
+    expect(front.falls[0].contact).toBe('front');
+    // hind contact: the hind point is at the rail, the chest is already well past it
+    expect(hind.falls[0].front - hind.falls[0].hind).toBeGreaterThan(1);
+    expect(front.falls[0].front - front.falls[0].hind).toBeGreaterThan(1);
+  });
+
+  it('hind contact falls after the front point passed the rail by about rearLength', () => {
+    const el = makeElement('vertical', 0.6, { id: 'v' });
+    const z = zoneForElement(el, 5.8, TUNING);
+    const hind = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.far + 0.3 });
+    const front = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.near - 0.1 });
+    expect(front.falls[0].front).toBeLessThan(0.2);
+    expect(hind.falls[0].front).toBeGreaterThan(TUNING.horse.rearLength * 0.8);
+    expect(hind.falls[0].hind).toBeGreaterThanOrEqual(0);
+    expect(hind.falls[0].hind).toBeLessThan(0.3);
+  });
+
+  it('oxer: the contact applies to the chosen rail (near: first, far: second)', () => {
+    const el = makeElement('oxer', 0.7, { id: 'o', spread: 0.6 });
+    const z = zoneForElement(el, 5.8, TUNING);
+    const near = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.near - 0.1 });
+    const far = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.far + 0.3 });
+    expect(near.falls.map((f) => f.rail)).toEqual([0]);
+    expect(far.falls.map((f) => f.rail)).toEqual([1]);
+    // front contact at the first pole, hind contact at the second pole
+    expect(near.falls[0].front).toBeCloseTo(-0.3, 0);
+    expect(far.falls[0].hind).toBeCloseTo(0.3, 0);
   });
 });
 
@@ -385,7 +512,7 @@ describe('Self jump and refusal (rules 20, 22)', () => {
     const take = ofType(events, 'takeoff');
     expect(take).toHaveLength(1);
     expect(take[0].self).toBe(true);
-    expect(take[0].risk).toBeGreaterThanOrEqual(0.3);
+    expect(take[0].risk).toBeGreaterThanOrEqual(0.2);
     expect(ofType(events, 'landed')).toHaveLength(1);
     expect(ofType(events, 'refusal')).toHaveLength(0);
   });

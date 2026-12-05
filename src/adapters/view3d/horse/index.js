@@ -42,7 +42,15 @@ import { createJointLimiter, limitJoint } from './joint-limit.js';
 import { clamp, lerp, smoothstep } from './math.js';
 import { createLife, gestureHead, stepLife } from './life.js';
 import { createMotion, neckCarriage, stepMotion } from './motion.js';
-import { JUMP_KEYS, LEG_OFFSET, POSE_KEYS, POSE_SIZE, STOP_POSE, samplePoses } from './poses.js';
+import {
+  JUMP_KEYS,
+  LEG_OFFSET,
+  POSE_KEYS,
+  POSE_SIZE,
+  STOP_POSE,
+  addKnockDelta,
+  samplePoses,
+} from './poses.js';
 import { EAR_ANCHOR, EYE, REST, SADDLE_SEAT, createSkeletonBones } from './skeleton.js';
 import { createReins } from './reins.js';
 import { GRAPHICS_LEVELS } from '../../../application/graphics-levels.js';
@@ -300,7 +308,13 @@ export function createHorse(options = {}) {
     // --- blend poses (jump, hop, refusal) ------------------------------------------------
     pose.fill(0);
     let W = 0;
-    if (m.jumpWeight > 1e-3) W += addPose(samplePoses(JUMP_KEYS, m.jumpJ, tmpPose), m.jumpWeight);
+    if (m.jumpWeight > 1e-3) {
+      W += addPose(samplePoses(JUMP_KEYS, m.jumpJ, tmpPose), m.jumpWeight);
+      // knocked jump: the touching pair of legs trails low (rule 23)
+      if (state.jump && state.jump.contact) {
+        addKnockDelta(pose, state.jump.contact, m.jumpJ, m.jumpWeight);
+      }
+    }
     if (m.hopWeight > 1e-3) {
       samplePoses(JUMP_KEYS, m.hopJ, tmpPose);
       const hw = m.hopWeight * (1 - m.jumpWeight);

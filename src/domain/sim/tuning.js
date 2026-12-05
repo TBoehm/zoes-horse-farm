@@ -147,7 +147,7 @@ export const TUNING = {
     // farther than this share of the near edge
     lastPoint: { lead: 0.12, min: 0.3, maxShareOfNear: 0.9 },
     // angle tolerance of the safe core
-    safeAngle: { base: 12 * DEG, perDifficulty: 2 * DEG },
+    safeAngle: { base: 16 * DEG, perDifficulty: 2 * DEG },
     // target speed range (m/s)
     speedBand: {
       crossMin: 2.6,
@@ -163,11 +163,11 @@ export const TUNING = {
     // knockdown risk per deviation, scaled with severity = base + gain · difficulty
     risk: {
       perSpeed: 0.22, // per m/s outside the target range
-      perDistance: 0.4, // per m outside the takeoff zone
-      perDegree: 0.02, // per degree above the angle tolerance
+      perDistance: 0.2, // per m outside the takeoff zone
+      perDegree: 0.012, // per degree above the angle tolerance
       severityBase: 0.5,
       severityGain: 1.5,
-      selfBase: 0.3,
+      selfBase: 0.2,
       selfPerDifficulty: 0.2,
       factorCap: 0.95,
       max: 0.9,
@@ -182,6 +182,8 @@ export const TUNING = {
       takeoffShare: 0.2,
       landingShare: 0.25,
       clearance: 0.25,
+      // peak above the rail on a knockdown: the hooves reach the pole (rule 23)
+      knockClearance: 0.05,
     },
     hop: { duration: 0.4, height: 0.2 },
     // oxer, risk > 0 in the middle of the zone: chance that the pole crossed first is chosen

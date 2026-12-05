@@ -120,3 +120,33 @@ export function samplePoses(keys, J, out = new Array(POSE_SIZE)) {
   }
   return out;
 }
+
+// Knocked jump (rule 23): the pair of legs that touches the pole is not tucked up fully but
+// trails low and loose, so the child sees which legs brush the rail. Additive delta on top of the
+// jump pose, faded in and out with a smooth envelope over J, so no pop at any transition (rule 24).
+// Leg order [LF, RF, LH, RH], each [dz, dy, flex, past] as in JUMP_KEYS.
+const KNOCK_LEGS = {
+  front: { legs: [0, 1], window: [0.95, 1.35, 1.85], delta: [-0.06, -0.38, -1.1, -0.6] },
+  hind: { legs: [2, 3], window: [1.45, 1.85, 2.3], delta: [-0.1, -0.26, -0.35, -0.5] },
+};
+
+/** Smooth 0..1..0 envelope (raised cosine) with start, peak and end on the J axis. */
+export function knockEnvelope(contact, J) {
+  const k = KNOCK_LEGS[contact];
+  if (!k) return 0;
+  const [a, m, b] = k.window;
+  if (J <= a || J >= b) return 0;
+  const t = J < m ? (J - a) / (m - a) : (b - J) / (b - m);
+  return 0.5 - 0.5 * Math.cos(Math.PI * t);
+}
+
+/** Adds the knock delta for `contact` at jump parameter J, scaled by `weight`, into `out`. */
+export function addKnockDelta(out, contact, J, weight = 1) {
+  const k = KNOCK_LEGS[contact];
+  const e = knockEnvelope(contact, J) * weight;
+  if (!k || e <= 0) return out;
+  for (const leg of k.legs) {
+    for (let j = 0; j < 4; j++) out[LEG_OFFSET + leg * 4 + j] += k.delta[j] * e;
+  }
+  return out;
+}
