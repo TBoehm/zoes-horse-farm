@@ -1,7 +1,7 @@
 // Conformation measurements of the horse model in the rest pose (rule 24, SRT-017), as pure helper
 // functions: they read the torso table and the generated body mesh, never the scene. The tests use
 // them to keep the proportions of a real riding horse (withers ≈ 1.65 m) from drifting.
-import { TORSO_Z0, TORSO_Z1, torsoSection } from './geometry.js';
+import { TAIL_PTS, TORSO_Z0, TORSO_Z1, torsoSection } from './geometry.js';
 import { REST } from './anatomy.js';
 
 const range = (a, b, step) => {
@@ -31,15 +31,14 @@ export const croupHeight = () => Math.max(...range(TORSO_Z0 + 0.02, -0.3, 0.01).
 /** Length of the body: point of shoulder (front end of the torso) to point of buttock. */
 export const bodyLength = () => TORSO_Z1 - TORSO_Z0;
 
-/** How far the point of buttock reaches behind the root of the tail (m, ≥ 0). */
-export const buttockOverhang = () => Math.max(0, REST.tail[0][2] - TORSO_Z0);
+/** How far the point of buttock reaches behind the visible root of the tail hair (m, ≥ 0). */
+export const buttockOverhang = () => Math.max(0, TAIL_PTS[0][2] - TORSO_Z0);
 
 /**
- * Plumb line from the point of buttock: how far it falls behind the hock (m, negative = in front of
- * it) and behind the hoof of the standing horse.
+ * Plumb line from the point of buttock: how far it falls behind the hock joint of the standing
+ * horse (m, negative = in front of it).
  */
 export const plumbBehindHock = () => REST.hind.hock[2] - TORSO_Z0;
-export const plumbBehindHoof = () => REST.hind.hoof[2] - TORSO_Z0;
 
 /**
  * Full width of the mesh (largest |x| × 2) in the horizontal plane at height y, over a range of z:
@@ -81,7 +80,7 @@ export const rearWidth = (geometry, y) => widthAt(geometry, y, ...REAR);
 /** Width over the points of the hip (tubera coxae), where the pelvis is widest at the top. */
 export const hipWidth = (geometry) => widthAt(geometry, 1.5, -0.45, -0.25);
 
-/** Height and z of the point of the hock of the standing horse (rest pose). */
+/** Height of the point of the hock of the standing horse (rest pose). */
 export const hockHeight = () => REST.hind.hock[1];
 
 /**
@@ -108,6 +107,50 @@ export function rearOutlineZ(geometry, y, minX = 0.11) {
   }
   return m;
 }
+
+/** Front-most point (largest z) of the mesh in the horizontal plane at height y. */
+export function frontOutlineZ(geometry, y) {
+  const p = geometry.attributes.position.array;
+  const idx = geometry.index.array;
+  let m = -Infinity;
+  const edge = (a, b) => {
+    const ya = p[a * 3 + 1] - y;
+    const yb = p[b * 3 + 1] - y;
+    if (ya * yb > 0 || ya === yb) return;
+    const t = ya / (ya - yb);
+    m = Math.max(m, p[a * 3 + 2] + t * (p[b * 3 + 2] - p[a * 3 + 2]));
+  };
+  for (let i = 0; i < idx.length; i += 3) {
+    edge(idx[i], idx[i + 1]);
+    edge(idx[i + 1], idx[i + 2]);
+    edge(idx[i + 2], idx[i]);
+  }
+  return m;
+}
+
+/**
+ * The geometry without the hair (tail, mane, forelock: aMat.x = 1) as a view with the same
+ * attributes and a reduced index, so the body outline can be measured without the tail.
+ */
+export function withoutHair(geometry) {
+  const mat = geometry.attributes.aMat.array;
+  const idx = geometry.index.array;
+  const keep = [];
+  for (let i = 0; i < idx.length; i += 3)
+    if ([0, 1, 2].every((k) => mat[idx[i + k] * 4] < 0.5))
+      keep.push(idx[i], idx[i + 1], idx[i + 2]);
+  return { attributes: geometry.attributes, index: { array: keep } };
+}
+
+/** Point of buttock read from the mesh: rear-most point of the hair-free body at croup height. */
+export const pointOfButtockZ = (bare) =>
+  Math.min(...range(1.15, 1.45, 0.01).map((y) => rearOutlineZ(bare, y, 0)));
+
+/**
+ * Point of shoulder read from the mesh: front outline of the chest at two thirds of the withers
+ * height (higher up, the outline runs on into the neck).
+ */
+export const pointOfShoulderZ = (bare) => frontOutlineZ(bare, (2 / 3) * withersHeight());
 
 /**
  * Side view: the parts of [z0, z1] that the mesh does not cover in the horizontal plane at height
@@ -164,8 +207,8 @@ export function hindquarterGap(geometry) {
 
 /**
  * Side view of posed vertices: area (m²) of the see-through holes inside the silhouette of the
- * left half of the body (x ≥ `midline`, so the tail is left out) within the box [z0, z1] × [y0, y1]. The triangles are rasterised
- * into a grid; background cells that cannot reach the border of the box are holes (open air next
+ * left half of the body (x ≥ `midline`, so the tail is left out) within the box [z0, z1] × [y0, y1].
+ * The triangles are rasterised into a grid; background cells that cannot reach the border of the box are holes (open air next
  * to the body does not count). `positions` is a flat x, y, z array, `index` the triangle indices.
  */
 export function enclosedHoleArea(positions, index, [z0, z1, y0, y1], cell = 0.01, midline = 0.08) {

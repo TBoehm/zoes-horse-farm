@@ -186,12 +186,12 @@ describe('pelvis motion (rule 24)', () => {
     expect(deg(peak(s.roll))).toBeLessThanOrEqual(6);
   });
 
-  it('trot: the pelvis rolls about ±2–4° and the tail root rises and falls 5–10 cm', () => {
+  it('trot: the pelvis rolls about ±2–4° and the tail root rises and falls 5–8 cm', () => {
     const s = sweep('trot', TUNING.speeds.trotMedium);
     expect(deg(peak(s.roll))).toBeGreaterThanOrEqual(2);
     expect(deg(peak(s.roll))).toBeLessThanOrEqual(4);
     expect(croupRange(s)).toBeGreaterThanOrEqual(0.05);
-    expect(croupRange(s)).toBeLessThanOrEqual(0.1);
+    expect(croupRange(s)).toBeLessThanOrEqual(0.08);
   });
 
   it('canter: the croup visibly lowers when the hind legs reach under, and rolls with the lead', () => {
