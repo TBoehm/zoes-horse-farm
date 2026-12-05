@@ -4,7 +4,7 @@
 import { BOX_COUNT, neighbourBox } from '../domain/stable/boxes.js';
 import { TOOLS } from '../domain/stable/grooming.js';
 
-/** Items that can be picked per selection (rule 36). */
+/** Items that can be picked per selection (rules 6, 18, 19, 21, 22). */
 export const SELECTION_ITEMS = Object.freeze({
   feed: Object.freeze(['hay', 'water', 'oats', 'carrot', 'apple']),
   groom: TOOLS,
@@ -31,7 +31,7 @@ export const SELECTION_ITEMS = Object.freeze({
  */
 
 const RUN_KINDS = ['dryWalk', 'wash'];
-const LEAVE_TARGETS = { free: 'free', course: 'course' };
+const RIDE_MODES = ['free', 'course'];
 
 const flowState = (view, box, extra = {}) => ({
   view,
@@ -176,8 +176,8 @@ function reduceClose(state, event, facts) {
 
 function reduceRideChoice(state, event) {
   if (event.type === 'back') return same(flowState('close', state.box));
-  if (event.type === 'ride' && Object.hasOwn(LEAVE_TARGETS, event.mode)) {
-    return { state, effects: [{ type: 'leave', to: LEAVE_TARGETS[event.mode] }] };
+  if (event.type === 'ride' && RIDE_MODES.includes(event.mode)) {
+    return { state, effects: [{ type: 'leave', to: event.mode }] };
   }
   return same(state);
 }

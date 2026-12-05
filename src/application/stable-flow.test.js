@@ -568,10 +568,24 @@ describe('move-in during a visit', () => {
       ev('back'),
       ev('open', { selection: 'feed' }),
       ev('back'),
+      ev('helpOpen'),
+      ev('helpDone'),
     );
     expect(r.state.view).toBe('close');
+    expect(r.state.box).toBe(7);
+    expect(r.state.selection).toBeNull();
     expect(r.all.filter((e) => e.type === 'moveIn')).toEqual([]);
-    expect(r.all).toEqual([{ type: 'select', box: 7 }]);
+    expect(r.all).toEqual([{ type: 'select', box: 7 }, { type: 'markHelpSeen' }]);
+  });
+
+  it('help from the aisle with a pending move-in returns to the aisle', () => {
+    const start = enterStable({ entry: 'toStable' }, facts());
+    const inAisle = play(start, facts(), ev('back'));
+    expect(inAisle.state.view).toBe('aisle');
+    const f = facts({ pending: [5] });
+    const r = play(inAisle, f, ev('helpOpen'), ev('helpDone'));
+    expect(r.all).toEqual([{ type: 'markHelpSeen' }]);
+    expect(r.state).toEqual(inAisle.state);
   });
 
   it('after leaving, enterStable with the same pending shows the move-in', () => {
@@ -619,6 +633,7 @@ const exampleEvents = (f, ownBox) => {
     ev('pick', { item: 'hay' }),
     ev('pick', { item: 'fork' }),
     ev('pick', { item: 'blanket' }),
+    ev('pick', { item: 'wash' }),
     ev('openEditor'),
     ev('openRide'),
     ev('ride', { mode: 'free' }),
