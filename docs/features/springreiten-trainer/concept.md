@@ -259,6 +259,14 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Übergänge in und aus dem Sprung, Verweigerung und Halt laufen ohne sichtbares Springen oder
     Ruckeln der Beine, des Körpers und des Reiters; die Hufe rutschen nicht über den Boden.
     Der Reiter geht beim Sprung in den leichten Sitz und gibt mit den Händen am Hals nach.
+    Körperbau (Spieltest 2026-12-05: „der Popo wirkt zu dick"): Das Pferd MUSS die Proportionen
+    eines Reitpferds haben: Körperlänge (Buggelenk bis Sitzbeinhöcker) etwa 1,0–1,05 × Widerristhöhe,
+    Kruppe etwa so hoch wie der Widerrist; von hinten ist die Hinterhand nicht breiter als die
+    breiteste Stelle des Rumpfs, am Becken oben breit und zum Sprunggelenk deutlich schmaler; der
+    Sitzbeinhöcker steht nur wenige Zentimeter (höchstens etwa 10 cm) hinter dem Schweifansatz, ohne
+    Wulst darunter; im Stand fällt das Lot vom Sitzbeinhöcker auf Sprunggelenk und hinteres
+    Röhrbein. In Schritt, Trab und Galopp MUSS sich das Becken im Takt sichtbar mitbewegen (heben,
+    senken, leicht kippen und rollen), statt starr zu bleiben.
     Das Pferd kann den Platz nicht verlassen. Trifft es frontal auf die Umzäunung, MUSS es stoppen
     und ist danach im Halt (Galopp aus, wie Regel 22); trifft es schräg auf, MUSS es mit
     unverändertem Tempo daran entlanggleiten. Ab wann „frontal" gilt, ist ein Spielwert.
