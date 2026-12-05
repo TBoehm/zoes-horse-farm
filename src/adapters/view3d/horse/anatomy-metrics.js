@@ -83,3 +83,28 @@ export const hipWidth = (geometry) => widthAt(geometry, 1.5, -0.45, -0.25);
 
 /** Height and z of the point of the hock of the standing horse (rest pose). */
 export const hockHeight = () => REST.hind.hock[1];
+
+/**
+ * Rear-most point (smallest z) of the mesh in the horizontal plane at height y, looking only at
+ * parts at least `minX` away from the midline (so the tail is left out): the outline of the
+ * buttocks and the back of the thigh in the side view.
+ */
+export function rearOutlineZ(geometry, y, minX = 0.11) {
+  const p = geometry.attributes.position.array;
+  const idx = geometry.index.array;
+  let m = Infinity;
+  const edge = (a, b) => {
+    const ya = p[a * 3 + 1] - y;
+    const yb = p[b * 3 + 1] - y;
+    if (ya * yb > 0 || ya === yb) return;
+    const t = ya / (ya - yb);
+    if (Math.abs(p[a * 3] + t * (p[b * 3] - p[a * 3])) < minX) return;
+    m = Math.min(m, p[a * 3 + 2] + t * (p[b * 3 + 2] - p[a * 3 + 2]));
+  };
+  for (let i = 0; i < idx.length; i += 3) {
+    edge(idx[i], idx[i + 1]);
+    edge(idx[i + 1], idx[i + 2]);
+    edge(idx[i + 2], idx[i]);
+  }
+  return m;
+}

@@ -158,7 +158,7 @@ export function legSample(gait, leg, phi, v, f, lead = 1, out = {}) {
  * Pelvis motion (rule 24, SRT-017): extra rotation of the hindquarters against the trunk, in rad.
  * Peak values per gait: the pelvis rolls ±5° in the walk (the hip of the swinging hind leg rises),
  * ±3° in the trot; the croup tilts about ±2° (trot), lowers when the hind legs reach under in the
- * canter. In the halt it is still. `lever` is the distance of the croup from the pelvis pivot.
+ * canter. In the halt it is still.
  */
 export const PELVIS = Object.freeze({
   rollWalk: 0.09,
@@ -167,7 +167,6 @@ export const PELVIS = Object.freeze({
   pitchWalk: 0.025,
   pitchTrot: 0.035,
   pitchCanter: 0.09,
-  lever: 0.4,
 });
 
 /** Body motion per gait: bob, pitch, head nod, roll, pelvis roll and pitch (+ = croup up). */
@@ -209,8 +208,9 @@ export function bodySample(gait, phi, v, lead = 1, out = {}) {
     out.pitch = 0.07 * Math.sin(TAU * (phi - 0.33));
     out.neck = 0.11 * Math.sin(TAU * (phi - 0.28));
     out.roll = 0.012 * lead * Math.sin(TAU * (phi - 0.2));
-    // the croup is down when the hind legs land (≈ phase 0.5) and up when they push off
-    out.pelvisPitch = PELVIS.pitchCanter * Math.cos(TAU * (phi - 0.95));
+    // the croup is lowest in the middle of the hind support (≈ phase 0.25: the right hind is on
+    // the ground from 0 to 0.33, the left hind from 0.22 to 0.55) and highest in the suspension
+    out.pelvisPitch = PELVIS.pitchCanter * Math.cos(TAU * (phi - 0.75));
     out.pelvisRoll = PELVIS.rollCanter * lead * Math.sin(TAU * (phi - 0.2));
   }
   return out;

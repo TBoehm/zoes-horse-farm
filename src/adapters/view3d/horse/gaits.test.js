@@ -3,7 +3,6 @@ import { TUNING } from '../../../domain/sim/tuning.js';
 import {
   GAITS,
   MAX_STANCE_TRAVEL,
-  PELVIS,
   legPhase,
   bodySample,
   legSample,
@@ -11,6 +10,7 @@ import {
   swingEnds,
   swingTravel,
 } from './gaits.js';
+import { REST } from './anatomy.js';
 
 describe('gaits: cadence and stride length (riding-theory values)', () => {
   it('walk ≈ 55/min, trot ≈ 80/min, canter ≈ 100/min at typical speed', () => {
@@ -166,9 +166,11 @@ describe('pelvis motion (rule 24)', () => {
   };
   const peak = (a) => Math.max(...a.map(Math.abs));
   const deg = (r) => (r * 180) / Math.PI;
-  // crest of the croup in the trot/canter: body bob plus the tilt of the pelvis over its lever
+  // tail root (the croup behind the pelvis pivot): body bob plus the tilt of the pelvis over the
+  // distance from the pivot (spineRear) to the tail root, taken from the rig
+  const LEVER = REST.spineRear[2] - REST.tail[0][2];
   const croupRange = (s) => {
-    const y = s.bob.map((b, i) => b + PELVIS.lever * s.pitch[i]);
+    const y = s.bob.map((b, i) => b + LEVER * s.pitch[i]);
     return Math.max(...y) - Math.min(...y);
   };
 
@@ -184,7 +186,7 @@ describe('pelvis motion (rule 24)', () => {
     expect(deg(peak(s.roll))).toBeLessThanOrEqual(6);
   });
 
-  it('trot: the pelvis rolls about ±2–4° and the croup rises and falls 5–10 cm', () => {
+  it('trot: the pelvis rolls about ±2–4° and the tail root rises and falls 5–10 cm', () => {
     const s = sweep('trot', TUNING.speeds.trotMedium);
     expect(deg(peak(s.roll))).toBeGreaterThanOrEqual(2);
     expect(deg(peak(s.roll))).toBeLessThanOrEqual(4);
@@ -198,6 +200,18 @@ describe('pelvis motion (rule 24)', () => {
     expect(deg(peak(s.roll))).toBeGreaterThanOrEqual(1.5);
     const r = sweep('canter', 6, -1);
     expect(r.roll.every((v, i) => Math.abs(v + s.roll[i]) < 1e-9)).toBe(true);
+  });
+
+  it('canter: the croup is lowest while a hind leg is on the ground (mid hind support)', () => {
+    for (const lead of [1, -1]) {
+      const s = sweep('canter', 6, lead);
+      const low = s.pitch.indexOf(Math.min(...s.pitch)) / s.pitch.length;
+      const hindStance = (phi) =>
+        [2, 3].filter((k) => legSample('canter', k, phi, 6, 1.7, lead, {}).stance).length;
+      expect(hindStance(low), `lead ${lead}, lowest at phase ${low}`).toBeGreaterThanOrEqual(1);
+      // and it is the middle of the support, not an edge of it
+      expect(hindStance(low - 0.1) + hindStance(low + 0.1)).toBeGreaterThanOrEqual(1);
+    }
   });
 
   it('walk: the hip of the swinging hind leg rises (left hind swings → left hip up)', () => {

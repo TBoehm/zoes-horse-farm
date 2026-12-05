@@ -741,8 +741,16 @@ Rückwärtsrichten und Halt. Bausteine, alle rein (ohne three.js) und einzeln ge
   deutlich schmaler. Die Maße messen die reinen Hilfsfunktionen in `horse/anatomy-metrics.js` (Torso-
   Tabelle und Mesh, alle Stufen), abgesichert in `anatomy-metrics.test.js`. Das Becken (`spineRear`)
   rollt und kippt mit der Gangart (`gaits.js` `PELVIS`, `bodySample` → `pelvisRoll`/`pelvisPitch`; Schritt
-  ±5°, Trab ±3°, Galopp Kruppe senkt sich beim Untertreten, im Halt still); die Bein-IK läuft danach in
-  der Becken-Ebene, die Hufe rutschen also nicht. `HORSE_EXTENT.back` (grasende Pferde) ist auf die
+  ±5°, Trab ±3°, Galopp Kruppe senkt sich in der Mitte der Hinterhand-Stütze, im Halt still). Die
+  Oberschenkel hängen am Becken: damit die Hinterbeine bei der Rollbewegung nicht wie ein Pendel
+  seitlich schwingen, rollt der Oberschenkelknochen (`Lfemur`/`Rfemur`, Euler-Reihenfolge ZYX) um
+  das Hüftgelenk gegen das Becken zurück, und die Bein-IK löst in diesem zurückgerollten Rahmen
+  (`index.js`, Hinterbeine). Die Hufe rutschen so auch seitlich nicht (`continuity.test.js` misst
+  3D und über die ganze Standphase). Die Amplitude der Becken-Rollbewegung in Schritt und
+  Rückwärtsrichten folgt einer geglätteten Geschwindigkeit (`motion.js` `bodySpeed`), damit ein
+  Stopp innerhalb eines Frames das Becken nicht schnappen lässt. Die Rückseite der Oberschenkel
+  (Hinterbacke bis Sprunggelenk) trägt je Bein ein eigenes Muskel-Loft (`makeHamstring`).
+  `HORSE_EXTENT.back` (grasende Pferde) ist auf die
   kürzere Länge angepasst.
 - **Hufmodell** (`horse/legs.js`: `createLegModel`, `blendGait`, `stepLegs`, `allPlanted`; `horse/gaits.js`
   `swingEnds`): jedes Bein hat **einen** Hufpfad, dessen Phase sich beim Gangwechsel allmählich

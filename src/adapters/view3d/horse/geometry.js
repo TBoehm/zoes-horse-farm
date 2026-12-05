@@ -30,11 +30,12 @@ const hash = (i) => {
 /** Segment counts per quality level: [rings along, segments around]. */
 export const DETAIL = {
   low: {
-    torso: [20, 14],
+    torso: [18, 14],
     neck: [9, 10],
     head: [12, 10],
-    leg: [16, 7],
-    tail: [8, 6],
+    leg: [15, 7],
+    ham: [5, 5],
+    tail: [7, 6],
     mane: [12, 2],
     forelock: [3, 2],
     ear: [4, 5],
@@ -54,6 +55,7 @@ export const DETAIL = {
     neck: [16, 16],
     head: [20, 16],
     leg: [30, 11],
+    ham: [10, 10],
     tail: [16, 9],
     mane: [30, 3],
     forelock: [6, 4],
@@ -74,6 +76,7 @@ export const DETAIL = {
     neck: [26, 24],
     head: [30, 24],
     leg: [46, 15],
+    ham: [14, 14],
     tail: [26, 14],
     mane: [52, 4],
     forelock: [9, 6],
@@ -99,11 +102,11 @@ const samples = (n, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => ler
 // top taper, bottom taper, notch at the bottom between the legs
 const TORSO = table([
   [-0.82, 1.46, 1.24, 0.07, 0.5, 0.78, 0.8, 0.0],
-  [-0.78, 1.53, 1.16, 0.155, 0.5, 0.82, 0.8, 0.04],
-  [-0.7, 1.6, 1.08, 0.208, 0.5, 0.88, 0.82, 0.12],
-  [-0.59, 1.645, 1.0, 0.25, 0.5, 0.97, 0.84, 0.1],
-  [-0.44, 1.66, 0.99, 0.285, 0.56, 1.0, 0.8, 0.04],
-  [-0.3, 1.63, 0.94, 0.29, 0.54, 1.0, 0.84, 0.0],
+  [-0.78, 1.53, 1.16, 0.155, 0.56, 0.9, 0.62, 0.1],
+  [-0.7, 1.6, 1.08, 0.208, 0.6, 1.0, 0.6, 0.18],
+  [-0.59, 1.645, 1.0, 0.25, 0.62, 1.1, 0.62, 0.14],
+  [-0.44, 1.66, 0.99, 0.28, 0.64, 1.12, 0.66, 0.04],
+  [-0.3, 1.63, 0.94, 0.29, 0.58, 1.06, 0.8, 0.0],
   [-0.14, 1.595, 0.865, 0.296, 0.48, 0.86, 0.86, 0.0],
   [0.02, 1.575, 0.84, 0.298, 0.42, 0.65, 0.86, 0.0],
   [0.17, 1.578, 0.85, 0.29, 0.42, 0.55, 0.86, 0.0],
@@ -267,8 +270,8 @@ const HIND_SECT = table([
   [0.0, 0.06, 0.05, 0.07],
   [1.0, 0.075, 0.06, 0.1],
   [1.5, 0.09, 0.08, 0.13],
-  [2.0, 0.1, 0.085, 0.22],
-  [2.3, 0.095, 0.075, 0.18],
+  [2.0, 0.1, 0.085, 0.17],
+  [2.3, 0.095, 0.075, 0.15],
   [2.6, 0.085, 0.064, 0.15],
   [2.88, 0.058, 0.046, 0.08],
   [3.0, 0.058, 0.05, 0.075],
@@ -327,6 +330,43 @@ function makeLeg(front, side) {
     weights: (u) => chainWeights(u, ju.slice(1, 5), bones, blends),
   });
   return { loft, ju, kToU };
+}
+
+// Back-of-thigh muscle mass (hamstring, "Hose") of a hind leg: runs from the point of buttock down
+// to the gaskin and carries the outline of the buttocks and the thigh in the plumb line from the
+// point of buttock to the hock. Without it the round torso end hangs behind thin legs.
+const HAM_PTS = [
+  [0.07, 1.47, -0.72],
+  [0.11, 1.24, -0.735],
+  [0.135, 0.95, -0.7],
+  [0.14, 0.74, -0.72],
+  [0.14, 0.6, -0.765],
+];
+// u, lateral half width, front, back
+const HAM_SECT = table([
+  [0.0, 0.05, 0.05, 0.04],
+  [0.3, 0.095, 0.13, 0.075],
+  [0.6, 0.09, 0.14, 0.06],
+  [0.82, 0.065, 0.09, 0.045],
+  [1.0, 0.045, 0.045, 0.03],
+]);
+
+function makeHamstring(side) {
+  const curve = new THREE.CatmullRomCurve3(
+    HAM_PTS.map(([x, y, z]) => V([x * side, y, z])),
+    false,
+    'centripetal',
+  );
+  const p = side > 0 ? 'L' : 'R';
+  return new Loft({
+    frame: curveFrames(curve),
+    section: (u, a) => {
+      const [w, f, b] = HAM_SECT(u);
+      return oval(a, { w, up: f, down: b, nUp: 2.1, nDown: 2.1 });
+    },
+    weights: (u) =>
+      chainWeights(u, [0.3, 0.68], ['spineRear', `${p}femur`, `${p}tibia`], [0.15, 0.12]),
+  });
 }
 
 function addHoof(builder, front, side, nh, radial) {
@@ -490,6 +530,13 @@ export function buildBodyGeometry(boneIndex, level = 'medium') {
       });
       addHoof(b, front, side, D.hoof[0], D.hoof[1]);
     }
+  }
+  for (const side of SIDES) {
+    makeHamstring(side).build(b, {
+      uSamples: samples(D.ham[0]),
+      radial: D.ham[1],
+      aOffset: Math.PI / 2,
+    });
   }
 
   // ears

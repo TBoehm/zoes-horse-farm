@@ -10,12 +10,13 @@ import {
   hipWidth,
   hockHeight,
   plumbBehindHock,
+  rearOutlineZ,
   rearWidth,
   topline,
   underline,
   withersHeight,
 } from './anatomy-metrics.js';
-import { buildBodyGeometry } from './geometry.js';
+import { TORSO_Z0, buildBodyGeometry } from './geometry.js';
 import { createSkeletonBones } from './skeleton.js';
 
 const LEVELS = ['low', 'medium', 'high'];
@@ -83,9 +84,27 @@ describe.each(LEVELS)('hindquarters seen from behind (%s)', (level) => {
     expect(ratio).toBeLessThanOrEqual(0.33);
   });
 
-  it('taper clearly towards the hock (at most 70 % of the widest point)', () => {
+  // The hocks stand 0.28 m apart and have a diameter of about 0.1 m, so the hock width cannot go
+  // much below 0.38 m: about two thirds of the widest point (0.59 m) is the achievable taper
+  it('taper towards the hock (at most 68 % of the widest point)', () => {
     const widest = Math.max(...HEIGHTS.map((y) => rearWidth(g, y)));
-    expect(rearWidth(g, hockHeight())).toBeLessThanOrEqual(0.7 * widest);
+    expect(rearWidth(g, hockHeight())).toBeLessThanOrEqual(0.68 * widest);
+  });
+
+  it('never get wider again from the stifle down to the hock (1 cm tolerance)', () => {
+    let last = Infinity;
+    for (let y = 1.0; y >= hockHeight(); y -= 0.05) {
+      const w = rearWidth(g, y);
+      expect(w, `width at y = ${y.toFixed(2)}`).toBeLessThanOrEqual(last + 0.01);
+      last = w;
+    }
+  });
+
+  it('the back of the thigh runs close to the line from the point of buttock to the hock', () => {
+    // side view: no deep bite between the buttocks and the gaskin (thigh muscles behind the leg)
+    for (const y of [1.1, 1.0, 0.9]) {
+      expect(rearOutlineZ(g, y), `rear outline at y = ${y}`).toBeLessThanOrEqual(TORSO_Z0 + 0.1);
+    }
   });
 });
 
