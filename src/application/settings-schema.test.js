@@ -137,3 +137,22 @@ describe('controls help flag', () => {
     expect(settings.sanitize({ controlsHelpSeen: 'yes' }, {}).controlsHelpSeen).toBe(false);
   });
 });
+
+describe('horse section', () => {
+  const horse = getSections().get('horse');
+
+  it('keeps the dun and palomino coats', () => {
+    for (const coat of ['dun', 'palomino']) {
+      expect(horse.sanitize({ coat }, {}).coat).toBe(coat);
+    }
+  });
+
+  it('guard: the defaults carry no size (the save format is unchanged)', () => {
+    expect(Object.keys(horse.defaults({})).sort()).toEqual([
+      'coat',
+      'marking',
+      'name',
+      'nameAnswered',
+    ]);
+  });
+});

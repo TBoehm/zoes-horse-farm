@@ -154,6 +154,14 @@ describe('setAppearance', () => {
     expect(setAppearance(store, { coat: 'pinto' })).toEqual({ coat: 'pinto', marking: 'snip' });
   });
 
+  it('saves the dun and palomino coats', () => {
+    const store = fakeStore();
+    expect(setAppearance(store, { coat: 'dun' }).coat).toBe('dun');
+    expect(store.data.horse.coat).toBe('dun');
+    expect(setAppearance(store, { coat: 'palomino' }).coat).toBe('palomino');
+    expect(store.data.horse.coat).toBe('palomino');
+  });
+
   it('ignores values that are not part of the offered choices', () => {
     const store = fakeStore({ horse: { coat: 'grey', marking: 'snip' } });
     expect(setAppearance(store, { coat: 'purple', marking: 'none' })).toEqual({
@@ -164,6 +172,18 @@ describe('setAppearance', () => {
 });
 
 describe('appearanceOptions', () => {
+  it('offers the seven coats in order', () => {
+    expect(appearanceOptions().coats).toEqual([
+      'chestnut',
+      'bay',
+      'black',
+      'grey',
+      'pinto',
+      'dun',
+      'palomino',
+    ]);
+  });
+
   it('offers the coats and markings of the horse domain', () => {
     const { coats, markings } = appearanceOptions();
     expect(coats).toContain('bay');

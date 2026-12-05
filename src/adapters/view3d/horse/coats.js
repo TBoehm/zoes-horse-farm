@@ -72,6 +72,32 @@ const PALETTE = {
     dapple: 0,
     pinto: 1,
   },
+  dun: {
+    base: [0.66, 0.53, 0.36],
+    dark: [0.52, 0.41, 0.27],
+    belly: [0.74, 0.62, 0.45],
+    hair: [0.05, 0.04, 0.035],
+    points: 0,
+    pointColor: [0.06, 0.05, 0.045],
+    muzzle: [0.16, 0.11, 0.09],
+    hoof: [0.13, 0.11, 0.1],
+    white: WHITE,
+    dapple: 0,
+    pinto: 0,
+  },
+  palomino: {
+    base: [0.78, 0.57, 0.25],
+    dark: [0.66, 0.46, 0.19],
+    belly: [0.86, 0.68, 0.38],
+    hair: [0.93, 0.89, 0.78],
+    points: 0,
+    pointColor: [0.7, 0.5, 0.22],
+    muzzle: [0.3, 0.2, 0.15],
+    hoof: [0.24, 0.19, 0.15],
+    white: WHITE,
+    dapple: 0,
+    pinto: 0,
+  },
 };
 
 export function normalizeAppearance(a = {}) {

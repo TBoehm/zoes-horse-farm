@@ -378,7 +378,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 ### Pferd anpassen
 
 43. Das Kind MUSS dem Pferd einen Namen geben (1–16 Zeichen) sowie Fellfarbe (Fuchs, Brauner,
-    Rappe, Schimmel, Schecke) und Kopfabzeichen (keins, Stern, Blesse, Schnippe) wählen können. Die
+    Rappe, Schimmel, Schecke, Falbe, Palomino) und Kopfabzeichen (keins, Stern, Blesse, Schnippe) wählen können. Die
     Wahl ist rein optisch und gilt in allen Modi. WENN das Spiel zum ersten Mal startet, MUSS es
     nach dem Pferdenamen fragen; die Frage erscheint bei jedem Start, bis sie beantwortet oder
     übersprungen wurde (auch bei Spielständen ohne Namen). Wird sie übersprungen, heißt das Pferd

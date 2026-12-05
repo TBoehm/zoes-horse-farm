@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { COATS, MARKINGS } from '../../../domain/horse/appearance.js';
 import { coatParams, markingIndex, normalizeAppearance } from './coats.js';
+import { applyAppearance, createCoatUniforms } from './material.js';
 
 describe('coat colours and markings', () => {
-  it('offers the five coats and four head markings of rule 43', () => {
-    expect(COATS).toEqual(['chestnut', 'bay', 'black', 'grey', 'pinto']);
+  it('offers the seven coats and four head markings of rule 43', () => {
+    expect(COATS).toEqual(['chestnut', 'bay', 'black', 'grey', 'pinto', 'dun', 'palomino']);
     expect(MARKINGS).toEqual(['none', 'star', 'blaze', 'snip']);
   });
 
@@ -50,6 +51,96 @@ describe('coat colours and markings', () => {
     const contrast = (coat) => lum(coatParams(coat).white) - lum(coatParams(coat).base);
     expect(contrast('bay')).toBeGreaterThan(0.5);
     expect(contrast('grey')).toBeLessThan(0.2);
+  });
+
+  const saturation = (c) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
+  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+  it('dun: sandy body with a black mane and tail, no dark legs yet', () => {
+    const p = coatParams('dun');
+    expect(p.base[0]).toBeGreaterThan(p.base[1]);
+    expect(p.base[1]).toBeGreaterThan(p.base[2]);
+    expect(lum(p.base)).toBeGreaterThan(0.4);
+    expect(lum(p.base)).toBeLessThan(0.7);
+    expect(lum(p.hair)).toBeLessThan(0.08);
+    expect(p.points).toBe(0);
+  });
+
+  it('palomino: golden body with a pale mane and tail', () => {
+    const p = coatParams('palomino');
+    expect(p.base[0]).toBeGreaterThan(p.base[1]);
+    expect(p.base[1]).toBeGreaterThan(p.base[2]);
+    expect(p.base[2]).toBeLessThan(0.5 * p.base[0]);
+    expect(lum(p.hair)).toBeGreaterThan(0.8);
+    expect(p.points).toBe(0);
+  });
+
+  it('dun is less saturated than palomino', () => {
+    expect(saturation(coatParams('dun').base)).toBeLessThan(
+      saturation(coatParams('palomino').base),
+    );
+  });
+
+  it('dun and palomino are recognisable against every other coat (body or mane/tail clearly differs)', () => {
+    for (const a of ['dun', 'palomino']) {
+      for (const b of COATS.filter((coat) => coat !== a)) {
+        const pa = coatParams(a);
+        const pb = coatParams(b);
+        const clear = distance(pa.base, pb.base) >= 0.3 || distance(pa.hair, pb.hair) >= 0.5;
+        expect(clear, `${a} vs ${b}`).toBe(true);
+      }
+    }
+  });
+
+  it('markings are clear on dun and palomino', () => {
+    for (const coat of ['dun', 'palomino']) {
+      const p = coatParams(coat);
+      expect(lum(p.white) - lum(p.base), coat).toBeGreaterThan(0.25);
+    }
+  });
+
+  it('applyAppearance sets the palette of every coat (body colour differs per coat)', () => {
+    const seen = new Set();
+    for (const coat of COATS) {
+      const uniforms = createCoatUniforms();
+      applyAppearance(uniforms, { coat });
+      seen.add(uniforms.uBase.value.getHex());
+      expect(uniforms.uPoints.value, coat).toBe(coatParams(coat).points);
+      expect(uniforms.uPinto.value, coat).toBe(coatParams(coat).pinto);
+    }
+    expect(seen.size).toBe(COATS.length);
+  });
+
+  it('guard: the five original coats keep their values', () => {
+    const expected = {
+      chestnut: {
+        base: [0.52, 0.24, 0.1],
+        hair: [0.72, 0.45, 0.22],
+        points: 0,
+        dapple: 0,
+        pinto: 0,
+      },
+      bay: { base: [0.36, 0.19, 0.09], hair: [0.035, 0.03, 0.028], points: 1, dapple: 0, pinto: 0 },
+      black: {
+        base: [0.075, 0.068, 0.068],
+        hair: [0.03, 0.028, 0.028],
+        points: 0.6,
+        dapple: 0,
+        pinto: 0,
+      },
+      grey: {
+        base: [0.86, 0.86, 0.84],
+        hair: [0.9, 0.89, 0.86],
+        points: 0.55,
+        dapple: 1,
+        pinto: 0,
+      },
+      pinto: { base: [0.33, 0.17, 0.08], hair: [0.08, 0.06, 0.05], points: 0, dapple: 0, pinto: 1 },
+    };
+    for (const [coat, values] of Object.entries(expected)) {
+      const p = coatParams(coat);
+      for (const key of Object.keys(values)) expect(p[key], `${coat}.${key}`).toEqual(values[key]);
+    }
   });
 
   it('markingIndex: none 0, star 1, blaze 2, snip 3', () => {

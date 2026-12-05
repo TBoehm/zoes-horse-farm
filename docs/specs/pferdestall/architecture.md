@@ -59,7 +59,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | --- | --- |
 | `domain/horse/appearance.js` (ändern) | `COATS` + `'dun'`, `'palomino'`; `SIZES = ['horse','pony']`; `DEFAULT_APPEARANCE` + `size: 'horse'` |
 | `domain/stable/boxes.js` | `BOX_COUNT = 8`, `BOXES`: je Box Einzugs-Bedingung und Vorgaben (R2, R25, R27); `neighbourBox` (R4, R6) |
-| `domain/stable/grooming.js` | `TOOLS`, `SPOTS`, `TOOL_SPOTS`, Fortschritts-Funktionen (R19) |
+| `domain/stable/grooming.js` | `TOOLS`, `SPOTS`, `TOOL_SPOTS`, `BODY_TOOLS` (R19, R22), Fortschritts-Funktionen (R19) |
 | `domain/stable/horse-record.js` | `createStartHorse`, `createMoveInHorse`, `sanitizeHorse`, `openNeeds`, `hasOpenNeeds` |
 | `domain/stable/care.js` | Pflege-Zustandsautomat je Pferd (R14, R16–R23), `REACTIONS` |
 | `domain/stable/unlocks.js` | `metBoxes(facts)` – welche Boxen ihre Bedingung erfüllen (R25) |
@@ -234,6 +234,21 @@ Spielwerte (`TUNING.stable`): `minRidingTimeS: 45`, `extrasLimit: 3`, `strokesPe
 (≤ 1 min). `TUNING.sizes = { horse: {…}, pony: {…} }` enthält nur die längenabhängigen Werte
 (`horse.radius`, `horse.rearLength`, daraus folgend Stopp- und Rückwärts-Abstände);
 `tuningForSize('horse')` liefert exakt die bisherigen Werte.
+
+Festlegungen zu den Konstanten und Spielwerten (STA-001):
+
+- `neighbourBox`: Der vierte Parameter ist optional; ohne ihn gilt `occupiedOnly: false` (Regel der
+  Gasse). `occupied` darf unsortiert sein und wird nicht verändert; Werte außerhalb 1–8 zählen
+  nicht. Die Startbox muss nicht belegt sein und ist nie das Ergebnis. Ist `box` keine ganze Zahl
+  von 1 bis 8 oder `dir` weder −1 noch 1, ist das Ergebnis `null`.
+- `BOXES`, `TOOLS`, `SPOTS`, `TOOL_SPOTS`, `BODY_TOOLS` und `SIZES` sind eingefroren (auch die
+  verschachtelten Objekte und Listen). Wer daraus einen Zustand baut, kopiert die Werte.
+- Die Vorgaben von Box 1 (Größe, Fellfarbe, Abzeichen) kommen aus `DEFAULT_APPEARANCE`
+  (`domain/horse/appearance.js`), damit das Vorgabe-Aussehen nur an einer Stelle steht.
+- `TUNING.sizes[size]` hat genau die Schlüssel `radius` und `rearLength`; sie ersetzen
+  `TUNING.horse.radius` bzw. `TUNING.horse.rearLength`. Pferd: 0,8 und 1,5 (die bisherigen Werte).
+  Pony vorläufig: 0,68 und 1,27 (Werte des Pferdes × 1,40 / 1,65, auf 0,01 m gerundet); STA-015
+  legt sie endgültig fest. Bis `size-tuning.js` (STA-015) liest niemand `TUNING.sizes`.
 
 ## Anwendungs-Dienste
 
