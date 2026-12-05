@@ -82,28 +82,29 @@ Abzeichen).
 6. Die Nahansicht MUSS zeigen: das Pferd groß in seiner Box, seinen Namen, seine offenen Bedürfnisse
    als Symbole und sieben große Symbol-Buttons: Füttern, Putzen, Streicheln, Box, Nach dem Ritt,
    Aussehen/Name, Reiten. Alle sieben sind immer sichtbar. Füttern, Putzen, Box und Nach dem Ritt
-   öffnen je eine Auswahl ihrer Futter, Werkzeuge bzw. Aktionen (Regeln 18, 19, 21, 22). Die
-   Pfeil-Buttons wechseln in der Nahansicht zum nächsten belegten Pferd in dieser Richtung (freie
-   Boxen werden übersprungen); gibt es in einer Richtung kein weiteres Pferd, ist der Pfeil
-   ausgegraut und ohne Wirkung.
+   öffnen je eine Auswahl ihrer Futter, Werkzeuge bzw. Aktionen (Regeln 18, 19, 21, 22). „Streicheln" wählt die Hand (Regel 20). Die Pfeil-Buttons (am PC auch die Pfeiltasten) wechseln in
+   der Nahansicht zum nächsten belegten Pferd in dieser Richtung (freie Boxen werden übersprungen);
+   gibt es in einer Richtung kein weiteres Pferd, ist der Pfeil ausgegraut und ohne Wirkung.
 7. Rückwege: Jede Auswahl (Regel 6) und „Aussehen/Name" MÜSSEN mit „Zurück" in die Nahansicht
    führen, die Nahansicht mit „Zurück" in die Gasse, die Gasse mit „Zurück" ins Hauptmenü. Am PC
    wirkt Esc wie „Zurück". „Zurück" sieht aus wie im übrigen Spiel (Regel 57 des
-   Springreiten-Trainers).
-8. Einstieg in den Stall: WENN das Kind den Stall öffnet (über das Hauptmenü oder mit „Zum Stall",
-   Regel 29), MUSS in dieser Reihenfolge erscheinen, was ansteht:
+   Springreiten-Trainers). Ausnahme ist „Aussehen/Name" direkt nach einem Einzug (Regel 26).
+8. Einstieg in den Stall: Das Kind öffnet den Stall über das Hauptmenü, mit „Zum Stall" (Regel 29)
+   oder mit „Zurück" aus der Parcours-Auswahl (Regel 28). WENN es den Stall öffnet, MUSS in dieser
+   Reihenfolge erscheinen, was ansteht:
    1. der Abschnitt „Stall" der Bedienungs-Tipps, solange er noch nie mit „Verstanden" geschlossen
       wurde (Regel 37),
    2. alle anstehenden Einzüge nacheinander in Reihenfolge der Box-Nummer (Regel 26),
    3. das Ziel des Einstiegs: über das Hauptmenü die Gasse vor der Box des gewählten Pferdes, über
-      „Zum Stall" die Nahansicht des gerittenen Pferdes.
+      „Zum Stall" und über „Zurück" aus der Parcours-Auswahl die Nahansicht des gewählten Pferdes.
 
    Einzug während eines Stallbesuchs: Wird eine Einzugs-Bedingung erfüllt, während das Kind im Stall
    ist (Regel 24), findet der Einzug statt, sobald es mit „Zurück" aus der Nahansicht in die Gasse
    wechselt; danach steht die Kamera in der Gasse vor der Box des eingezogenen Pferdes (bei
    mehreren: des zuletzt eingezogenen). Der Wechsel zum Nachbarpferd, eine Auswahl, „Aussehen/Name"
-   und „Reiten" lösen keinen Einzug aus; verlässt das Kind den Stall mit „Reiten", findet der Einzug
-   beim nächsten Öffnen des Stalls statt.
+   und „Reiten" lösen keinen Einzug aus; verlässt das Kind den Stall über die Wahl nach „Reiten"
+   (Regel 28), findet der Einzug beim nächsten Öffnen des Stalls statt. „Zurück" aus der Wahl selbst
+   ist kein Öffnen des Stalls (das Kind hat ihn nicht verlassen).
 
 9. Leistung: Der Stall MUSS die beim Reiten erreichte bzw. eingestellte Grafikstufe nutzen; die
    Automatik misst im Stall nicht und stuft dort nicht um (Regel 4 des Springreiten-Trainers misst
@@ -153,7 +154,9 @@ Abzeichen).
     verändern sich Bedürfnisse und Box nie, auch nicht über Tage. Mehrmals reiten ohne Versorgung
     dazwischen addiert nichts.
 15. Offene Bedürfnisse MÜSSEN im Stall am Pferd sichtbar sein (Schmutzflecken im Fell, Schweiß, Pferd
-    dreht den Kopf zum Futter bzw. zur Tränke) und in der Nahansicht als Symbole. Auf dem Reitplatz
+    dreht den Kopf zum Futter bzw. zur Tränke) und in der Nahansicht als Symbole. Auf „Niedrig" und
+    „Mittel" MUSS das nur das voll dargestellte Pferd zeigen (Regel 9); vereinfacht dargestellte
+    Pferde zeigen keine Bedürfnisse. Auf dem Reitplatz
     sieht jedes Pferd immer gepflegt aus. Texte und Darstellung sind neutral-freundlich („Möchtest du
     Heu geben?"), nie traurig, vorwurfsvoll oder drängend.
 16. Ein Pferd mit offenen Bedürfnissen MUSS trotzdem jederzeit geritten werden können. Alle
@@ -187,8 +190,11 @@ Abzeichen).
     haben; jedes Werkzeug zeigt, ob es fertig ist. Die Spielwerte MÜSSEN so gewählt sein, dass ein
     vollständiges Putzen mit Ziehen höchstens etwa 2 Minuten und mit Antippen (Regel 23) höchstens
     etwa 1 Minute dauert.
-20. Streicheln: Das Kind MUSS das Pferd an Hals und Schulter streicheln können; das Pferd reagiert
-    (Schnauben, Ohren entspannt, stupst mit der Nase).
+20. Streicheln: Das Kind MUSS das Pferd an Hals und Schulter streicheln können, durch Ziehen über
+    die Stelle oder durch Antippen; das Pferd reagiert (Schnauben, Ohren entspannt, stupst mit der
+    Nase). In der Nahansicht ist immer genau eines gewählt: die Hand, ein Werkzeug oder ein Futter.
+    Die Hand ist beim Öffnen der Nahansicht gewählt und wieder, sobald eine Auswahl geschlossen wird;
+    der Button „Streicheln" wählt sie ebenfalls und ist hervorgehoben, solange sie gewählt ist.
 21. Box: Das Kind MUSS die Box ausmisten (Mistgabel) und danach frisch einstreuen können. Eine Box
     hat drei Zustände: schmutzig, ausgemistet, sauber. Ausmisten macht aus „schmutzig"
     „ausgemistet", Einstreuen aus „ausgemistet" „sauber"; Einstreuen ist erst nach dem Ausmisten
@@ -243,9 +249,14 @@ Abzeichen).
     Ritt), erscheint sie als kurze Einblendung ohne Unterbrechung, nach der Einblendung der
     Auszeichnung, und nicht noch einmal in der Ergebnisanzeige. Im Stall (Versorgt-Zähler) erscheint
     sie als kurze Einblendung.
+    Solange Einzüge anstehen, MUSS der Menüeintrag „Stall" im Hauptmenü ein kleines Zeichen für ein
+    neues Pferd tragen. Für Bedingungen, die ein bestehender Spielstand beim ersten Start dieser
+    Version schon erfüllt (Regel 25), gibt es keine eigene Ankündigung; das Zeichen genügt.
     Der Einzug selbst (Pferd kommt in seine Box, Freude) findet im Stall statt (Regel 8). Nach dem
     Einzug zeigt das Spiel die Vorgaben des Pferdes (Regel 27) in „Aussehen/Name"; das Kind kann sie
-    ändern oder mit „Weiter" übernehmen und jederzeit später ändern.
+    ändern und später jederzeit wieder ändern. Dort gibt es statt „Zurück" nur „Weiter" (am PC wirkt
+    Esc wie „Weiter"): Es übernimmt die angezeigten Werte und setzt die Reihenfolge fort (nächster
+    anstehender Einzug, danach das Ziel nach Regel 8).
 27. Die Vorgaben neuer Pferde stehen fest je Box (kein Zufall). Der Vorgabe-Name folgt der
     eingestellten Sprache, solange das Kind keinen eigenen Namen vergeben hat (wie „Blitz"/„Flash" in
     Regel 43 des Springreiten-Trainers):
@@ -268,8 +279,9 @@ Abzeichen).
 28. In der Nahansicht MUSS „Reiten" das Pferd zum gewählten Pferd machen, es in der Box sichtbar
     satteln (kurze Animation, kein eigener Schritt) und die Wahl „Freier Modus" oder „Parcours"
     zeigen. Die Wahl erscheint im Stall (Stall-Atmosphäre, Regel 35); die Parcours-Auswahl ist die
-    bekannte Anzeige mit Menü-Melodie. Hat das Kind den Stall über „Reiten" verlassen, MUSS „Zurück"
-    aus der Wahl und aus der Parcours-Auswahl in die Nahansicht dieses Pferdes führen, auch wenn die
+    bekannte Anzeige mit Menü-Melodie. „Zurück" aus der Wahl führt in die Nahansicht. Hat das Kind den
+    Stall über diese Wahl verlassen („Parcours" oder „Freier Modus"), MUSS „Zurück" aus der
+    Parcours-Auswahl in den Stall zur Nahansicht dieses Pferdes führen (Regel 8), auch wenn die
     Parcours-Auswahl nach einem Ritt über „Zur Auswahl" erreicht wurde; das gilt, bis das Kind das
     nächste Mal im Hauptmenü oder im Stall war. Das Pferd steht in der Nahansicht dann wieder ohne
     Sattel und bleibt das gewählte Pferd. „Zum Menü" führt immer ins Hauptmenü.
@@ -305,18 +317,27 @@ Abzeichen).
 34. Es MUSS synthetisierte Geräusche geben für Kauen, Bürsten, abfallenden Schmutz, Wasser, Schnauben
     und Wiehern; sie folgen den Lautstärke-Einstellungen für Effekte.
 35. Im Stall läuft keine Musik; stattdessen MUSS eine leise, synthetisierte Stall-Atmosphäre zu hören
-    sein (z. B. Schnauben, Kauen, Rascheln im Stroh, Vögel), die dem Effekte-Regler folgt.
+    sein (z. B. Schnauben, Kauen, Rascheln im Stroh, Vögel), die dem Effekte-Regler folgt. Das gilt
+    auch für die Stall-Tipps (Regel 37), „Aussehen/Name" und die Wahl nach „Reiten", wenn sie aus dem
+    Stall geöffnet werden.
 36. Die sieben Buttons der Nahansicht und die Buttons ihrer Auswahlen (Futter, Werkzeuge, Aktionen)
     MÜSSEN mindestens 64 × 64 Pixel groß sein, mit sichtbarem Abstand; „Reiten" ist der größte.
     „Zurück", der ?-Button und die Pfeil-Buttons MÜSSEN mindestens 44 × 44 Pixel groß sein (wie im
     übrigen Spiel). Passen die Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten.
     Bis hinunter zu 568 × 320 Pixeln im Querformat DARF kein Button verdeckt sein oder Scrollen
     brauchen.
-37. Die Bedienungs-Tipps (Regel 56 des Springreiten-Trainers) MÜSSEN einen Abschnitt „Stall" bekommen
-    (Boxen wechseln, Nahansicht öffnen, Werkzeug bzw. Futter ziehen oder antippen, Reiten). WENN das
-    Kind den Stall öffnet und diesen Abschnitt noch nie mit „Verstanden" geschlossen hat, MUSS er
-    von selbst erscheinen (wie Regel 56 des Springreiten-Trainers); danach MUSS er über einen
-    ?-Button in Gasse und Nahansicht jederzeit wieder geöffnet werden können.
+37. Die Bedienungs-Tipps (Regel 56 des Springreiten-Trainers) MÜSSEN einen eigenen Abschnitt „Stall"
+    bekommen (Boxen wechseln, Nahansicht öffnen, Werkzeug bzw. Futter ziehen oder antippen,
+    streicheln, Reiten), kurz, mit Symbolen und für die aktuelle Eingabeart, umschaltbar wie die
+    Übersicht. Der Abschnitt hat einen eigenen Merker, getrennt von dem der Übersicht:
+    - WENN das Kind den Stall öffnet und den Abschnitt „Stall" noch nie mit „Verstanden" geschlossen
+      hat, MUSS er von selbst erscheinen (nur dieser Abschnitt, nicht die Übersicht zum Reiten).
+    - Der ?-Button in Gasse und Nahansicht MUSS nur den Abschnitt „Stall" öffnen.
+    - Die Übersicht, die über das Hauptmenü geöffnet wird, MUSS einen Umschalter „Reiten"/„Stall"
+      haben und so auch den Abschnitt „Stall" zeigen. Beim ersten Start und aus dem Pausemenü zeigt
+      die Übersicht wie bisher nur das Reiten.
+    - „Verstanden" im Abschnitt „Stall" setzt nur dessen Merker, egal von wo er geöffnet wurde;
+      „Verstanden" in der Übersicht zum Reiten setzt nur deren Merker.
 
 ## Grenzfälle
 
@@ -364,6 +385,7 @@ der Umsetzung dieses Konzepts angepasst:
   Abstände des Ponys (Regel 12 hier).
 - Regel 9 (Rückwärtsrichten) und Regel 24 (Stopp an der Umzäunung): Abstände folgen der Länge des
   Ponys (Regel 12 hier).
+- Regeln 13 und 14: Kamera und Reiter-Sicht folgen der Größe des Ponys (Regel 12 hier).
 - Regel 4: Die Speicher-Abschätzung gilt auch für den Stall; Stall und Reitplatz liegen nie
   gleichzeitig im Grafikspeicher; Verlust der 3D-Darstellung im Stall.
 - Regel 24: Körperbau des Ponys (Regel 12 hier).
@@ -374,9 +396,11 @@ der Umsetzung dieses Konzepts angepasst:
 - Regel 48: Fortschritt löschen (Regel 33 hier).
 - Regel 49: Ankündigung erfüllter Einzugs-Bedingungen wie Auszeichnungen (Regel 26 hier).
 - Regel 51: keine Musik im Stall, Stall-Atmosphäre.
-- Regel 53: Menüeintrag „Stall" statt „Mein Pferd".
+- Regel 53: Menüeintrag „Stall" statt „Mein Pferd", mit Zeichen für anstehende Einzüge (Regel 26
+  hier).
 - Regel 54: Ausnahme: „Stall" ersetzt den bestehenden Eintrag „Mein Pferd"; „Parcours" und „Freier
   Modus" reiten mit dem gewählten Pferd.
 - Regel 55: Parcours-Auswahl zeigt zur Bestleistung den Pferdenamen.
-- Regel 56: Abschnitt „Stall" in den Bedienungs-Tipps.
+- Regel 56: Abschnitt „Stall" in den Bedienungs-Tipps mit eigenem Merker und Umschalter (Regel 37
+  hier).
 - Der Begriff „Ritt" bleibt unverändert; neu sind hier „Reiteinheit" und „reine Reitzeit".
