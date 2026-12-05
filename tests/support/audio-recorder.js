@@ -20,6 +20,9 @@ function param() {
     setTargetAtTime(v, t, timeConstant) {
       this.calls.push({ kind: 'target', v, t, timeConstant });
     },
+    cancelScheduledValues(t) {
+      this.calls.push({ kind: 'cancel', t });
+    },
   };
 }
 
@@ -36,10 +39,14 @@ export function makeRecorder(seed = 1) {
       detune: param(),
       started: null,
       stopped: null,
+      disconnected: false,
       connect(to) {
         this.next = to;
         this.targets.push(to);
         return to;
+      },
+      disconnect() {
+        this.disconnected = true;
       },
       start(t, offset) {
         this.started = { t, offset };
@@ -53,6 +60,7 @@ export function makeRecorder(seed = 1) {
   };
   const ctx = {
     sampleRate: 8000,
+    currentTime: 0,
     createGain: () => node('gain'),
     createOscillator: () => node('osc'),
     createBufferSource: () => node('source'),

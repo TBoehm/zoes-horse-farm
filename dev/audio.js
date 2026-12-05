@@ -1,5 +1,5 @@
 // Demo for src/adapters/audio (development only, not shipped).
-import { createAudio } from '../src/adapters/audio/index.js';
+import { WATER_REPEAT_S, createAudio } from '../src/adapters/audio/index.js';
 
 const audio = createAudio({ musicVolume: 0.5, musicMuted: false, sfxVolume: 0.5, sfxMuted: false });
 audio.installUnlock(window);
@@ -52,6 +52,20 @@ $('gait').addEventListener('change', (e) => {
   resetCycle();
 });
 
+// Running water: plays at once and then every WATER_REPEAT_S for as long as the box is ticked
+let waterTimer = null;
+$('waterLoop').addEventListener('change', (e) => {
+  clearInterval(waterTimer);
+  waterTimer = null;
+  if (!e.target.checked) return;
+  audio.sfx.water();
+  waterTimer = setInterval(() => audio.sfx.water(), WATER_REPEAT_S * 1000);
+});
+
+$('ambience').addEventListener('change', (e) =>
+  audio.setAmbience(e.target.checked ? 'stable' : null),
+);
+
 $('musicWanted').addEventListener('change', (e) => audio.setMusicWanted(e.target.checked));
 $('hidden').addEventListener('change', (e) => audio.setHidden(e.target.checked));
 $('paused').addEventListener('change', (e) => audio.setPaused(e.target.checked));
@@ -70,7 +84,8 @@ function renderStatus() {
   const s = audio.getState();
   $('status').textContent =
     `unlocked: ${s.unlocked}  running: ${s.running}  music playing: ${s.musicPlaying}\n` +
-    `background: ${s.hidden}  paused: ${s.paused}  failed: ${s.failed}`;
+    `background: ${s.hidden}  paused: ${s.paused}  failed: ${s.failed}\n` +
+    `ambience: ${s.ambience}  ambience playing: ${s.ambiencePlaying}`;
 }
 setInterval(renderStatus, 250);
 renderStatus();
