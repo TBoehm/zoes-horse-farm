@@ -1,6 +1,6 @@
 # Pferdestall (Konzept)
 
-Status: Entwurf · Stand: 2026-12-05 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+Status: freigegeben · Stand: 2026-12-05 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
 
 ## Ziel
 
@@ -81,8 +81,12 @@ Abzeichen).
    und keine Mahnung.
 6. Die Nahansicht MUSS zeigen: das Pferd groß in seiner Box, seinen Namen, seine offenen Bedürfnisse
    als Symbole und sieben große Symbol-Buttons: Füttern, Putzen, Streicheln, Box, Nach dem Ritt,
-   Aussehen/Name, Reiten. Alle sieben sind immer sichtbar. Füttern, Putzen, Box und Nach dem Ritt
-   öffnen je eine Auswahl ihrer Futter, Werkzeuge bzw. Aktionen (Regeln 18, 19, 21, 22). „Streicheln" wählt die Hand (Regel 20). Die Pfeil-Buttons (am PC auch die Pfeiltasten) wechseln in
+   Aussehen/Name, Reiten. Alle sieben sind in der Nahansicht immer vorhanden, unabhängig von offenen
+   Bedürfnissen. Füttern, Putzen, Box und Nach dem Ritt öffnen je eine Auswahl ihrer Futter,
+   Werkzeuge bzw. Aktionen (Regeln 18, 19, 21, 22). Eine offene Auswahl ersetzt die sieben Buttons
+   und die Pfeile durch ihre eigenen Buttons, bis sie mit „Zurück" geschlossen wird; es ist immer
+   höchstens eine Auswahl offen. Das Öffnen einer Auswahl wählt noch nichts; erst ein Tipp auf ein
+   Futter oder Werkzeug wählt es (Regel 20). „Streicheln" streichelt das Pferd (Regel 20). Die Pfeil-Buttons (am PC auch die Pfeiltasten) wechseln in
    der Nahansicht zum nächsten belegten Pferd in dieser Richtung (freie Boxen werden übersprungen);
    gibt es in einer Richtung kein weiteres Pferd, ist der Pfeil ausgegraut und ohne Wirkung.
 7. Rückwege: Jede Auswahl (Regel 6) und „Aussehen/Name" MÜSSEN mit „Zurück" in die Nahansicht
@@ -116,7 +120,8 @@ Abzeichen).
    aufgebaut wird. Die Speicher-Abschätzung der Grafikstufen (Regel 4 des Springreiten-Trainers)
    MUSS für den Stall genauso gelten wie für den Reitplatz: Auf jeder Stufe DARF der Stall nicht
    mehr Grafikspeicher brauchen als der Reitplatz auf dieser Stufe. Auf der beim Reiten automatisch erreichten Stufe MÜSSEN auch im Stall im Mittel
-   mindestens 50 fps erreicht werden (wie Regel 3 des Springreiten-Trainers).
+   mindestens 50 fps erreicht werden (wie Regel 3 des Springreiten-Trainers). Ist die
+   Bildraten-Anzeige eingeschaltet, zeigt sie die Bildrate auch im Stall.
 10. Der Absturzschutz gilt im Stall wie beim Reiten. FALLS im Stall die 3D-Darstellung verloren geht,
     DANN MUSS eine Hinweis-Ebene über dem Stall erscheinen (Hinweis; nach Zeitablauf „Bitte lade die
     Seite neu" mit Button, wie im Pausemenü beim Reiten); nach der Wiederherstellung MUSS der Stall
@@ -131,7 +136,8 @@ Abzeichen).
     Kopfabzeichen: keins, Stern, Blesse, Schnippe.
 12. Ein Pony MUSS sichtbar kleiner sein (Widerristhöhe etwa 1,40 m statt 1,65 m) und typische
     Pony-Merkmale haben: dichtere, längere Mähne und längerer Schweif, im Verhältnis kürzere Beine
-    (Brusttiefe etwa die Hälfte der Widerristhöhe) und ein kräftigerer Rumpf; die Körperlänge darf
+    (Brusttiefe am Widerrist 0,50–0,55 × Widerristhöhe; beim Pferd sind es etwa 0,45) und ein
+    kräftigerer Rumpf; die Körperlänge darf
     1,0–1,1 × Widerristhöhe betragen. Die übrigen Körperbau-Regeln für das Pferd (Regel 24 des
     Springreiten-Trainers: Kruppenhöhe, Hinterhand, Sitzbeinhöcker, Lot, Beckenbewegung) gelten
     unverändert. Sattel und Kamera MÜSSEN zur Größe passen. Der Reiter bleibt gleich groß und sitzt
@@ -171,7 +177,8 @@ Abzeichen).
 ### Pflege
 
 18. Füttern: Das Kind MUSS Heu, Hafer, Karotte und Apfel geben und Wasser auffüllen können, durch
-    Ziehen zum Maul bzw. zur Tränke oder durch Antippen von Futter und dann Pferd. Nur Heu stillt den
+    Ziehen zum Maul bzw. zur Tränke oder durch Antippen von Futter und dann Pferd (bei Wasser: dann
+    Tränke). Nur Heu stillt den
     Hunger, nur Wasser den Durst. Hafer, Karotte und Apfel sind Extras mit einer gemeinsamen Grenze
     je Pferd (Anzahl ist ein Spielwert, Richtwert 3); ist sie erreicht, zeigt das Pferd freundlich,
     dass es satt ist, und nimmt kein Extra mehr. Die Grenze wird wieder frei, sobald für dieses Pferd
@@ -182,7 +189,7 @@ Abzeichen).
     Werkzeug ist hervorgehoben); eine andere Reihenfolge ist erlaubt und wird nicht bestraft. Jedes
     Werkzeug wirkt an seinen Körperstellen: Striegel und Kardätsche an den drei Stellen des Körpers
     (Hals und Schulter, Rücken und Bauch, Kruppe), Wurzelbürste an den vier Beinen, Schwamm am Kopf,
-    Mähnenkamm an Mähne und Schweif, Hufkratzer an den vier Hufen. Alle Stellen MÜSSEN in der
+    Mähnenkamm an zwei Stellen (Mähne, Schweif), Hufkratzer an den vier Hufen. Alle Stellen MÜSSEN in der
     Nahansicht erreichbar sein, ohne das Pferd zu drehen. Eine
     Körperstelle ist für ein Werkzeug fertig, wenn es dort eine feste Zahl Striche ausgeführt hat
     (Spielwert, Richtwert 3 Striche je Stelle). Das
@@ -190,11 +197,13 @@ Abzeichen).
     haben; jedes Werkzeug zeigt, ob es fertig ist. Die Spielwerte MÜSSEN so gewählt sein, dass ein
     vollständiges Putzen mit Ziehen höchstens etwa 2 Minuten und mit Antippen (Regel 23) höchstens
     etwa 1 Minute dauert.
-20. Streicheln: Das Kind MUSS das Pferd an Hals und Schulter streicheln können, durch Ziehen über
-    die Stelle oder durch Antippen; das Pferd reagiert (Schnauben, Ohren entspannt, stupst mit der
-    Nase). In der Nahansicht ist immer genau eines gewählt: die Hand, ein Werkzeug oder ein Futter.
-    Die Hand ist beim Öffnen der Nahansicht gewählt und wieder, sobald eine Auswahl geschlossen wird;
-    der Button „Streicheln" wählt sie ebenfalls und ist hervorgehoben, solange sie gewählt ist.
+20. Streicheln: Das Kind MUSS das Pferd an Hals und Schulter streicheln können: durch Ziehen über
+    die Stelle oder Antippen der Stelle, solange die Hand gewählt ist, oder durch einen Tipp auf den
+    Button „Streicheln" (das Spiel streichelt dann selbst am Hals). Das Pferd reagiert (Schnauben,
+    Ohren entspannt, stupst mit der Nase). In der Nahansicht ist immer genau eines gewählt: die
+    Hand, ein Werkzeug oder ein Futter. Die Hand ist gewählt, wenn die Nahansicht geöffnet wird,
+    wenn eine Auswahl geöffnet wird (bis das Kind dort etwas wählt) und wenn eine Auswahl
+    geschlossen wird.
 21. Box: Das Kind MUSS die Box ausmisten (Mistgabel) und danach frisch einstreuen können. Eine Box
     hat drei Zustände: schmutzig, ausgemistet, sauber. Ausmisten macht aus „schmutzig"
     „ausgemistet", Einstreuen aus „ausgemistet" „sauber"; Einstreuen ist erst nach dem Ausmisten
@@ -203,21 +212,23 @@ Abzeichen).
 22. Nach dem Ritt: Das Kind MUSS das Pferd trockenführen oder abspritzen können; beides ist
     gleichwertig und erfüllt das Bedürfnis „verschwitzt". Beides startet mit einem Tipp und läuft
     dann von selbst ab (Dauer ist ein Spielwert, Richtwert 10–15 Sekunden): Beim Trockenführen geht
-    das Pferd im Schritt mit der Kamera durch die Stallgasse und zurück in seine Box; beim Abspritzen
-    geht es zum Waschplatz am Ende der Stallgasse und wird mit dem Wasserstrahl abgespritzt.
-    „Verschwitzt" ist mit dem Start des Ablaufs erfüllt und gespeichert. Während des Ablaufs sind
-    die sieben Buttons und die Pfeile ohne Wirkung; „Zurück" bzw. Esc beendet den Ablauf vorzeitig,
-    das Pferd steht dann sofort wieder in seiner Box (Nahansicht). Wird die App währenddessen
-    geschlossen, steht das Pferd beim nächsten Öffnen in seiner Box. Außerdem MUSS das Kind dem Pferd
-    jederzeit eine Decke auflegen und wieder abnehmen können. Die Decke ist nur zum Anschauen und
-    nur im Stall sichtbar. Sie wird automatisch abgenommen, wenn das Kind ein Putzwerkzeug für den
-    Körper benutzt (Striegel, Kardätsche), wenn das Abspritzen beginnt und zu Beginn jeder
-    Reiteinheit; beim Trockenführen bleibt sie aufgelegt.
+    das Pferd im Schritt mit der Kamera durch die Stallgasse und zurück in seine Box; beim
+    Abspritzen geht es zum Waschplatz am Ende der Stallgasse und wird mit dem Wasserstrahl
+    abgespritzt. „Verschwitzt" ist mit dem Start des Ablaufs erfüllt und gespeichert. Während des
+    Ablaufs sind die Buttons der Auswahl ohne Wirkung; „Zurück" bzw. Esc beendet den Ablauf
+    vorzeitig, das Pferd steht dann sofort wieder in seiner Box (Nahansicht). Wird die App
+    währenddessen geschlossen, steht das Pferd beim nächsten Öffnen in seiner Box. Nach dem Ablauf
+    (regulär oder vorzeitig beendet) ist die Auswahl geschlossen. Außerdem MUSS das Kind dem Pferd
+    jederzeit eine Decke auflegen und wieder abnehmen können (dritte Aktion der Auswahl „Nach dem
+    Ritt"). Die Decke ist nur zum Anschauen und nur im Stall sichtbar. Sie wird automatisch
+    abgenommen, wenn das Kind ein Putzwerkzeug für den Körper benutzt (Striegel, Kardätsche), wenn
+    das Abspritzen beginnt und zu Beginn jeder Reiteinheit; beim Trockenführen bleibt sie aufgelegt.
 23. Jede Pflege-Aktion mit Ziehen (Füttern, Putzen, Streicheln, Ausmisten, Einstreuen) MUSS auch ohne
     Ziehen bedienbar sein: Antippen bzw. Anklicken des Werkzeugs oder Futters und dann der
     Körperstelle bzw. des Pferdes oder der Box; das Spiel führt die Bewegung dann an dieser Stelle
     selbst aus. Beim Putzen macht ein Tipp auf eine Körperstelle diese Stelle für das gewählte
-    Werkzeug ganz fertig (das Spiel führt alle Striche aus). Am PC genügt die Maus.
+    Werkzeug ganz fertig (das Spiel führt alle Striche aus). Beim Streicheln genügt ein Tipp auf
+    Hals oder Schulter oder auf den Button „Streicheln". Am PC genügt die Maus.
 
 ### Neue Pferde
 
@@ -256,10 +267,12 @@ Abzeichen).
     Einzug zeigt das Spiel die Vorgaben des Pferdes (Regel 27) in „Aussehen/Name"; das Kind kann sie
     ändern und später jederzeit wieder ändern. Dort gibt es statt „Zurück" nur „Weiter" (am PC wirkt
     Esc wie „Weiter"): Es übernimmt die angezeigten Werte und setzt die Reihenfolge fort (nächster
-    anstehender Einzug, danach das Ziel nach Regel 8).
+    anstehender Einzug, danach das Ziel nach Regel 8). Ein unveränderter Vorgabe-Name gilt dabei
+    nicht als eigener Name (Regel 27).
 27. Die Vorgaben neuer Pferde stehen fest je Box (kein Zufall). Der Vorgabe-Name folgt der
     eingestellten Sprache, solange das Kind keinen eigenen Namen vergeben hat (wie „Blitz"/„Flash" in
-    Regel 43 des Springreiten-Trainers):
+    Regel 43 des Springreiten-Trainers); als eigener Name zählt nur ein Name, der sich vom
+    Vorgabe-Namen der eingestellten Sprache unterscheidet:
 
     | Box | Name Deutsch / Englisch | Größe | Fellfarbe | Abzeichen |
     | --- | ----------------------- | ----- | --------- | --------- |
@@ -279,7 +292,8 @@ Abzeichen).
 28. In der Nahansicht MUSS „Reiten" das Pferd zum gewählten Pferd machen, es in der Box sichtbar
     satteln (kurze Animation, kein eigener Schritt) und die Wahl „Freier Modus" oder „Parcours"
     zeigen. Die Wahl erscheint im Stall (Stall-Atmosphäre, Regel 35); die Parcours-Auswahl ist die
-    bekannte Anzeige mit Menü-Melodie. „Zurück" aus der Wahl führt in die Nahansicht. Hat das Kind den
+    bekannte Anzeige mit Menü-Melodie. „Zurück" aus der Wahl führt in die Nahansicht (Pferd wieder ohne Sattel, es bleibt das
+    gewählte Pferd). Hat das Kind den
     Stall über diese Wahl verlassen („Parcours" oder „Freier Modus"), MUSS „Zurück" aus der
     Parcours-Auswahl in den Stall zur Nahansicht dieses Pferdes führen (Regel 8), auch wenn die
     Parcours-Auswahl nach einem Ritt über „Zur Auswahl" erreicht wurde; das gilt, bis das Kind das
@@ -325,7 +339,8 @@ Abzeichen).
     „Zurück", der ?-Button und die Pfeil-Buttons MÜSSEN mindestens 44 × 44 Pixel groß sein (wie im
     übrigen Spiel). Passen die Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten.
     Bis hinunter zu 568 × 320 Pixeln im Querformat DARF kein Button verdeckt sein oder Scrollen
-    brauchen.
+    brauchen, und alle Körperstellen aus Regel 19, das Maul, die Tränke und die Box MÜSSEN für
+    Antippen und Ziehen frei bleiben (nicht von Buttons verdeckt).
 37. Die Bedienungs-Tipps (Regel 56 des Springreiten-Trainers) MÜSSEN einen eigenen Abschnitt „Stall"
     bekommen (Boxen wechseln, Nahansicht öffnen, Werkzeug bzw. Futter ziehen oder antippen,
     streicheln, Reiten), kurz, mit Symbolen und für die aktuelle Eingabeart, umschaltbar wie die
@@ -387,7 +402,8 @@ der Umsetzung dieses Konzepts angepasst:
   Ponys (Regel 12 hier).
 - Regeln 13 und 14: Kamera und Reiter-Sicht folgen der Größe des Ponys (Regel 12 hier).
 - Regel 4: Die Speicher-Abschätzung gilt auch für den Stall; Stall und Reitplatz liegen nie
-  gleichzeitig im Grafikspeicher; Verlust der 3D-Darstellung im Stall.
+  gleichzeitig im Grafikspeicher; Verlust der 3D-Darstellung im Stall; die Bildraten-Anzeige
+  erscheint auch im Stall.
 - Regel 24: Körperbau des Ponys (Regel 12 hier).
 - Regel 35: „Zum Stall" und Ankündigung neuer Pferde in der Ergebnisanzeige.
 - Regeln 38 und 40: „Zum Stall" im Pausemenü, zählt vor dem Ziel als Abbruch.
