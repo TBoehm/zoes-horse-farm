@@ -1,0 +1,285 @@
+---
+id: STA-018
+title: Füttern und Tränken – Heu, Wasser und Extras
+status: ready-for-dev
+platform: web
+feature: docs/features/pferdestall/concept.md
+priority: p1
+depends_on: [STA-016, STA-010, STA-011, STA-014]
+effort: M
+---
+## Kontext
+Betroffene Produkt-Plattformen: web (alle Geräte); der native Port (Branch `kmp-cmp`) übernimmt die
+Regeln später.
+
+Auslöser: Konzept „Pferdestall" (freigegeben, Stand 2026-12-05). Nach dem Reiten hat das Pferd
+Hunger und Durst. Das Kind gibt ihm Heu und Wasser wie im echten Stall, dazu kleine Extras (Hafer,
+Karotte, Apfel).
+
+Welle 4 laut Architektur (PR „Stall"), parallel zu STA-019, STA-020 und STA-021. Für das Kind
+sichtbar.
+
+Ist (nach STA-016): Der Button „Füttern" der Nahansicht öffnet eine leere Auswahl mit „Zurück". Die
+Datei dafür (`selections/feed.js`) hat STA-016 mit fester Schnittstelle und leerem Inhalt angelegt
+und registriert. Die Bausteine sind vorhanden, aber nicht verbunden:
+- Fachlogik der Pflege (STA-002), Speichern (STA-007), Geräusche (STA-006).
+- Glanz des Fells (STA-010); Kauen, Trinken und Reaktionen als Bewegung (STA-011).
+- Krippe (leer oder mit Heu) und Tränke (wenig Wasser oder gefüllt) je Box (STA-012).
+- Der Bestand steuert die Szene: Kopfhaltung des Pferdes, Krippe und Tränke zeigen Hunger und Durst
+  schon beim Öffnen des Stalls (STA-013).
+- Treffer für Kopf, Pferd und Tränke; Ziehen ab Button oder im Bild (STA-014).
+- Gemeinsamer Pflege-Weg (`care-runner.js`, STA-016): Er ruft die Pflege auf, zeigt die Reaktion
+  (Bewegung, Geräusch, Text), führt die Szene aus dem Bestand nach, zeigt bei „versorgt" die
+  zufriedene Reaktion und meldet neue Pferde an eine Registrier-Stelle. Streicheln nutzt ihn schon.
+- Symbol am Zeiger und Zuordnung jeder Reaktion zu Bewegung, Geräusch und Text (STA-016).
+
+Soll: Die Auswahl „Füttern" zeigt Heu, Wasser, Hafer, Karotte und Apfel. Das Kind füttert und tränkt
+durch Ziehen oder Antippen; das Pferd reagiert sichtbar und hörbar, Krippe und Tränke füllen sich.
+
+Datei-Ownership laut Architektur: Dieses Ticket füllt nur `selections/feed.js`, ergänzt nur seinen
+Abschnitt in `i18n/stable.js` und `styles/stable.css` (Abschnitt von STA-016 angelegt) und legt eine
+eigene Smoke-Datei an. `stable-screen.js` und `platform/test-hooks.js` gehören STA-016 und bleiben
+unverändert. So teilen die parallelen Tickets STA-018 bis STA-021 keine Datei.
+
+## Ziel
+Das Kind stillt Hunger und Durst seines Pferdes selbst, verwöhnt es mit ein paar Extras und sieht
+und hört, wie das Pferd frisst und zufrieden ist.
+
+## Scope
+- In:
+  - Regel 18: Heu, Hafer, Karotte und Apfel geben, Wasser auffüllen; Ziehen oder Antippen; nur Heu
+    stillt den Hunger, nur Wasser den Durst; Grenze für Extras; Kauen. Beim Antippen zählt jede
+    Stelle des Pferdes, beim Ziehen der Kopf; woanders passiert nichts, das Futter bleibt gewählt.
+  - Regel 20 (Teil): In der Auswahl ist ein Futter statt der Hand gewählt; die Hand ist beim Öffnen
+    und nach dem Schließen gewählt.
+  - Regel 23: Füttern und Tränken ohne Ziehen; Ziehen ab dem Button des Futters oder, wenn es schon
+    gewählt ist, direkt im Bild; ein neuer Tipp wirkt sofort.
+  - Regeln 15, 16, 17 für Hunger und Durst: Offener Hunger bzw. Durst ist am Pferd (Kopfhaltung), an
+    Krippe und Tränke und als Symbol zu sehen und verschwindet nach Heu bzw. Wasser; freundliche
+    Reaktion ohne offenes Bedürfnis; zufriedene Reaktion beim letzten Bedürfnis; neutral-freundliche
+    Texte.
+  - Regel 24: Der Versorgt-Zähler steigt, wenn Heu oder Wasser das letzte offene Bedürfnis erfüllt.
+  - Regel 34 (Teil): Kauen und Wasser sind zu hören.
+  - Module laut Architektur: Dieses Ticket füllt
+    `src/adapters/ui/screens/stable/selections/feed.js` (Buttons der Auswahl, gewähltes Futter,
+    Ziele, Aufruf des Pflege-Wegs). Was die Datei dafür bekommt, legt die feste Schnittstelle der
+    Auswahl-Dateien fest (Architektur „Oberfläche", angelegt von STA-016): Platz für ihre Buttons,
+    Lesemodell des Pferdes, Stall-Szene (Treffer, Abläufe und `horse(box)` für die Haltung des
+    Pferdes), Navigation, Pflege-Weg, Zeiger-Fläche, Symbol am Zeiger und die Meldungen des
+    Bildschirms. Die Buttons legt die Datei in ihrem Platz an, jeden mit Kennung;
+    nur so erscheinen sie im Testhaken (`buttons`). `selections.js` (Rahmen der Auswahlen),
+    `stable-screen.js`, `care-runner.js`, `reactions.js`, `drag-ghost.js` und `stable-icons.js`
+    gehören STA-016 und bleiben unverändert; STA-016 hat die Datei schon registriert. Die Symbole
+    der fünf Futter enthält `stable-icons.js` schon (STA-016); dieses Ticket braucht dafür keine
+    eigenen Symbole. Fehlt an einer festen Schnittstelle doch etwas, gilt die Zusatz-Regel der
+    Architektur („Feste Schnittstellen"): nur additiv erweitern, im Bericht nennen, in der
+    Architektur nachtragen; ein weiteres Symbol liegt dann in der eigenen Datei dieses Tickets.
+  - Jede Fütter-Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den
+    Aktionen `feed` und `water`; dieses Ticket baut keinen eigenen Weg. Es übergibt dem Pflege-Weg
+    die Aktion, die Box und den Trefferpunkt. Der Pflege-Weg ruft `careFor` aus
+    `src/application/stable-service.js`, zeigt die Reaktion über `reactions.js` (Bewegung, Klang
+    `chew` bzw. `water`, Sprechblase), führt die Szene aus dem Bestand nach (`setRoster`:
+    Kopfhaltung, Krippe und Tränke über `setSupplies`; STA-013, Darstellung STA-012), zeigt bei
+    `cared` die zufriedene Reaktion (`emote('content')` mit Schnauben und Wiehern, löst den Glanz
+    mit aus) und meldet `newHorses` an die Registrier-Stelle. Dieses Ticket prüft das Ergebnis Ende
+    zu Ende.
+  - Die Zuordnung in `reactions.js` ist für dieses Ticket fest (STA-016, Scope und
+    Akzeptanzkriterien): `eats` mit der Bewegung „Kauen" und Klang `chew`; `drinks` mit der
+    Bewegung „Trinken" und Klang `water`; `full` mit der Bewegung „satt" ohne Klang `chew`. Dieses
+    Ticket ändert `reactions.js` nicht.
+  - Zeiger: Treffer über `stable.pick` mit `mouth` (ganzer Kopf, Ziel beim Ziehen), `horse` (jede
+    Stelle des Pferdes, Ziel beim Antippen) und `trough`. Die Futter-Buttons meldet die Datei bei
+    der Zeiger-Fläche als Startpunkt eines Ziehens an (`input/pointer-surface.js`, STA-014); das
+    gewählte Futter folgt dem Zeiger über `drag-ghost.js` (STA-016). Beim Antippen führt das
+    Symbol die Bewegung an der Stelle selbst aus; ein neuer Tipp lässt sie sofort an der neuen
+    Stelle beginnen, ohne Warteschlange. Beides kann `drag-ghost.js` schon für alle fünf Futter
+    (STA-016); dieses Ticket ruft die Datei nur auf.
+  - Texte und Styles: Beschriftungen der fünf Futter (`stable.item.*`, DE und EN) im eigenen
+    Abschnitt von `i18n/stable.js`; Styles der Auswahl im eigenen Abschnitt von `styles/stable.css`.
+  - Eigene Smoke-Datei `tests/smoke/stable-feed.spec.js` (Füttern und Tränken mit Antippen, mit
+    Ziehen ab Button und mit Ziehen im Bild; Krippe und Tränke; Grenze für Extras; 568 × 320
+    Pixel). Das Ziehen ab Button wird hier Ende zu Ende im Browser nachgewiesen (Zeiger-Auswertung
+    aus STA-014), auch dass es die Seite nicht scrollt und nicht zoomt.
+  - Die Smoke-Datei liest den Stand über `__zhfTest.stable()` (STA-016): gewähltes Futter (`held`),
+    offene Bedürfnisse je Pferd (`horses`), Lage von Kopf, Körperstellen, Krippe und Tränke
+    (`spots`, `anchors`), Buttons mit Kennung, Rechteck und „ausgegraut" (`buttons`). Sie wartet
+    auf `settled` statt auf feste Zeiten. Den Stand von Krippe und Tränke liest sie aus `boxes`
+    (Heu in der Krippe, Wasserstand der Tränke); Bildschirmfotos der Nahansicht vor und nach dem
+    Füttern kommen nur zusätzlich dazu.
+- Out:
+  - Gemeinsamer Pflege-Weg (Pflege aufrufen, Reaktion zeigen, Szene aus dem Bestand nachführen,
+    zufriedene Reaktion bei „versorgt" auslösen, neue Pferde an die Registrier-Stelle melden),
+    Rahmen der Auswahlen, Anlegen und Registrieren von `selections/feed.js`, Anlegen der Abschnitte
+    in `i18n/stable.js` und `styles/stable.css`, `tests/smoke/stable.spec.js`: STA-016.
+  - Fachlogik (welche Reaktion, Grenze für Extras, „versorgt"): STA-002. Speichern und
+    Versorgt-Zähler im Spielstand: STA-007.
+  - Wann Hunger und Durst entstehen und wann die Grenze für Extras wieder frei wird (Regeln 14, 18):
+    STA-002, STA-008.
+  - Kauen, Trinken, Kopfbewegung und zufriedene Reaktion als Bewegung (Regeln 15, 17, 18): STA-011.
+    Glänzendes Fell (Regel 17): Darstellung STA-010, ausgelöst mit der zufriedenen Reaktion aus
+    STA-011. Die Klänge selbst (Regel 34): STA-006.
+  - Aussehen von Krippe (leer, mit Heu) und Tränke (wenig Wasser, gefüllt) und ihre Lage in der Box
+    (Regel 15): STA-012. Krippe, Tränke und Kopfhaltung aus dem Bestand setzen, auch beim Öffnen des
+    Stalls und nach dem Neuladen; Krippe und Tränke zeigen Hunger und Durst in jeder belegten Box,
+    die Zeichen am Pferd nur bei voll dargestellten Pferden (Regeln 9, 15): STA-013.
+  - Treffer für Kopf, Pferd und Tränke; Ziehen ab Button oder im Bild; abgebrochener Zeiger, zweiter
+    Finger, Loslassen außerhalb des Bildes (Regeln 18, 23): STA-014. Dass die Zeiger-Fläche und die
+    angemeldeten Buttons kein Scrollen, kein Zoomen und kein Markieren zulassen, prüft STA-014 als
+    Eigenschaft der Zeiger-Fläche (Unit-Test). Im Browser weist STA-016 es für das Ziehen im Bild
+    mit der Hand nach; dieses Ticket weist es für das Ziehen ab dem Button nach.
+  - Testhaken `__zhfTest.stable()` mit seinen Feldern, auch für die Buttons dieser Auswahl:
+    STA-016.
+  - Sieben Buttons, Bedürfnis-Symbole, Streicheln mit Hand und Button, Symbol am Zeiger, Zuordnung
+    Reaktion zu Bewegung, Geräusch und Text (Regeln 6, 15, 20): STA-016. Vorderwand der Box in der
+    Nahansicht ausblenden (Regel 6): STA-013.
+  - Kein ?-Button bei offener Auswahl (Regeln 6, 37): STA-023.
+  - Einblendung „neues Pferd", wenn der Versorgt-Zähler eine Einzugs-Bedingung erfüllt (Regeln 24,
+    26): STA-022 (hängt die Ankündigung an die Registrier-Stelle aus STA-016).
+  - Putzen: STA-019. Box und Nach dem Ritt: STA-020.
+  - Reiten trotz offener Bedürfnisse (Regel 16): STA-021.
+
+## Design (SSoT)
+Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle und der Abschnitt „Oberfläche" der
+Architektur. Symbole sind Inline-Grafiken mit kurzer Beschriftung. Krippe und Tränke sind in der
+Nahansicht frei zu sehen, weil die Vorderwand der Box dort ausgeblendet ist (Regel 6).
+
+| Ansicht/Zustand | Sichtbar | Hinweise zu Größe und Farbe (Regel 36, SRT-Regel 57) |
+| --- | --- | --- |
+| Auswahl „Füttern" offen, nichts gewählt | fünf Buttons in dieser Reihenfolge: Heu, Wasser, Hafer, Karotte, Apfel; dazu „Zurück". Sie ersetzen die sieben Buttons, die Pfeile und den ?-Button (kommt mit STA-023). Die Hand ist gewählt. | Futter-Buttons mindestens 64 × 64 Pixel mit sichtbarem Abstand. „Zurück" hell mit Rahmen, mindestens 44 × 44 Pixel. |
+| Futter gewählt | der Button ist als gewählt markiert; das Futter folgt dem Zeiger | Markierung nicht nur über Farbe (Rahmen oder Zeichen) |
+| Hunger offen | Krippe leer; Symbol für Hunger; das Pferd dreht den Kopf zum Futter (zur Krippe) | Darstellung neutral-freundlich, nie traurig oder drängend (Regel 15) |
+| Durst offen | wenig Wasser in der Tränke; Symbol für Durst; das Pferd dreht den Kopf zur Tränke. Sind Hunger und Durst zugleich offen, dreht es ihn zum Futter. | wie oben |
+| Heu gegeben bei offenem Hunger | Heu liegt in der Krippe; das Pferd kaut; Symbol für Hunger verschwindet | |
+| Tränke aufgefüllt bei offenem Durst | die Tränke ist gefüllt; Symbol für Durst verschwindet | |
+| Pferd frisst ein Extra | Pferd kaut; kurzer freundlicher Text | Text als Sprechblase, verdeckt weder Kopf noch Tränke |
+| Satt, kein Durst oder Grenze für Extras erreicht | freundliche Reaktion des Pferdes, kurzer Text; Krippe und Tränke bleiben, wie sie sind | Texte neutral-freundlich, nie drängend (Regel 15) |
+| Futter woanders losgelassen oder angetippt | nichts passiert; das Futter bleibt gewählt | keine Meldung |
+| Letztes offenes Bedürfnis erfüllt | zufriedene Reaktion: Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern | |
+| 568 × 320 Pixel im Querformat | alle Buttons ohne Scrollen sichtbar; Pferd und Tränke frei | Passen die Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten |
+
+## Akzeptanzkriterien
+### Auswahl
+- [ ] Die Auswahl „Füttern" zeigt genau fünf Futter-Buttons: Heu, Wasser, Hafer, Karotte und Apfel.
+  Anderes Futter gibt es nicht (Regel 18).
+- [ ] Das Öffnen der Auswahl wählt noch nichts: Die Hand ist gewählt, bis das Kind ein Futter
+  antippt (Regel 20).
+- [ ] Ein Tipp auf ein Futter wählt es. Das gewählte Futter ist erkennbar markiert; es ist immer
+  genau eines gewählt: die Hand oder ein Futter (Regel 20).
+- [ ] Ein gewähltes Futter bleibt gewählt, auch nach dem Füttern, bis das Kind ein anderes wählt
+  oder die Auswahl schließt (Regeln 18, 20).
+- [ ] „Zurück" (am PC auch Esc) schließt die Auswahl und führt in die Nahansicht; danach ist wieder
+  die Hand gewählt (Regeln 7, 20).
+
+### Füttern und Tränken
+- [ ] Zieht das Kind Heu, Hafer, Karotte oder Apfel zum Maul und lässt es am Kopf des Pferdes los,
+  bekommt das Pferd dieses Futter. Beim Ziehen zählt der ganze Kopf des Pferdes (Regel 18).
+- [ ] Zieht das Kind Wasser zur Tränke und lässt es dort los, wird die Tränke aufgefüllt (Regel 18).
+- [ ] Ein Ziehen darf auf dem Button eines Futters beginnen; das wählt dieses Futter zugleich. Ist
+  ein Futter schon gewählt, darf das Ziehen auch direkt im Bild beginnen (Regel 23).
+- [ ] Ein Ziehen, das auf dem Button eines Futters beginnt und ins Bild führt, scrollt die Seite
+  nicht und zoomt sie nicht; geprüft im Browser mit dem Finger (Regeln 18, 23).
+- [ ] Ohne Ziehen: Tippt das Kind erst ein Futter und dann das Pferd an, bekommt das Pferd dieses
+  Futter; dabei zählt jede Stelle des Pferdes. Bei Wasser tippt es danach die Tränke an. Das Spiel
+  führt die Bewegung dann selbst aus (Regeln 18, 23).
+- [ ] Ein Futter, das woanders losgelassen oder angetippt wird, bewirkt nichts und bleibt gewählt.
+  Das gilt für Heu, Hafer, Karotte und Apfel neben dem Pferd oder an der Tränke, beim Ziehen auch am
+  Körper statt am Kopf, und für Wasser am Pferd oder neben der Tränke. Es gibt keine Reaktion und
+  keine Meldung, und kein Stand ändert sich (Regel 18).
+- [ ] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch eine Bewegung ausführt; nichts
+  wird aufgestaut. Beispiel: Tippt das Kind mit gewählter Karotte zweimal schnell nacheinander das
+  Pferd an, bekommt das Pferd sofort zwei Karotten, solange die Grenze für Extras das zulässt
+  (Regel 23).
+- [ ] Am PC geht beides allein mit der Maus, durch Ziehen oder durch Anklicken (Regel 23).
+- [ ] Heu stillt den Hunger: Das Symbol für Hunger verschwindet aus der Nahansicht. Der Durst
+  bleibt, wie er war (Regeln 15, 18).
+- [ ] Wasser stillt den Durst: Das Symbol für Durst verschwindet aus der Nahansicht. Der Hunger
+  bleibt, wie er war (Regeln 15, 18).
+- [ ] Hafer, Karotte und Apfel stillen weder Hunger noch Durst (Regel 18).
+- [ ] Frisst das Pferd Heu oder ein Extra, kaut es sichtbar und hörbar (Regeln 18, 34).
+- [ ] Beim Auffüllen der Tränke ist Wasser zu hören (Regel 34).
+- [ ] Kauen und Wasser folgen Lautstärke und Stumm der Effekte (Regel 34).
+
+### Hunger und Durst sind zu sehen
+- [ ] Solange bei einem Pferd Hunger offen ist, ist in seiner Nahansicht die Krippe leer; ist kein
+  Hunger offen, liegt Heu darin (Regel 15).
+- [ ] Solange bei einem Pferd Durst offen ist, steht in seiner Nahansicht wenig Wasser in der
+  Tränke; ist kein Durst offen, ist die Tränke gefüllt (Regel 15).
+- [ ] Gibt das Kind bei offenem Hunger Heu, liegt danach sichtbar Heu in der Krippe. Füllt es bei
+  offenem Durst Wasser auf, ist die Tränke danach sichtbar gefüllt (Regeln 15, 18).
+- [ ] Heu ohne offenen Hunger, Wasser ohne offenen Durst und Extras ändern Krippe und Tränke nicht
+  (Regeln 15, 16).
+- [ ] Ist bei einem Pferd nur Hunger offen, dreht es in der Nahansicht den Kopf zum Futter; ist nur
+  Durst offen, dreht es ihn zur Tränke. Sind Hunger und Durst zugleich offen, dreht es ihn zum
+  Futter (Regel 15).
+- [ ] Sind Hunger und Durst zugleich offen und gibt das Kind Heu, dreht das Pferd den Kopf danach
+  zur Tränke (Regel 15).
+- [ ] Nach dem Neuladen der Seite zeigen Krippe, Tränke, Kopfhaltung und Symbole wieder den
+  gespeicherten Stand von Hunger und Durst (Regeln 15, 32).
+
+### Extras
+- [ ] Hafer, Karotte und Apfel haben je Pferd eine gemeinsame Grenze (Richtwert 3). Bis dahin frisst
+  das Pferd jedes Extra (Regel 18).
+- [ ] Ist die Grenze erreicht, zeigt das Pferd freundlich, dass es satt ist, und nimmt kein Extra
+  mehr, egal welches (Regel 18).
+- [ ] Die Grenze gilt je Pferd: Ein anderes Pferd nimmt weiter Extras bis zu seiner eigenen Grenze
+  (Regel 18).
+- [ ] Extras gehen auch ohne offenes Bedürfnis und zählen dann genauso auf die Grenze. Heu und
+  Wasser zählen nicht auf die Grenze (Regeln 16, 18).
+
+### Ohne offenes Bedürfnis und letztes Bedürfnis
+- [ ] Heu ohne offenen Hunger und Wasser ohne offenen Durst sind möglich: Das Pferd reagiert
+  freundlich (zeigt zum Beispiel, dass es satt ist), und kein Bedürfnis ändert sich (Regel 16).
+- [ ] Auch ein neues, noch nie gerittenes Pferd kann gefüttert und getränkt werden (Regel 16).
+- [ ] Stillt Heu oder Wasser das letzte offene Bedürfnis des Pferdes, reagiert es sichtbar
+  zufrieden: Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern (Regel 17).
+- [ ] In diesem Moment steigt der Versorgt-Zähler um genau 1. Extras sowie Heu und Wasser ohne
+  offenes Bedürfnis erhöhen ihn nicht (Regel 24).
+
+### Speichern, Texte, Größen
+- [ ] Nach jedem Füttern und Tränken ist der neue Stand sofort gespeichert: Wird die Seite direkt
+  danach neu geladen, sind Hunger, Durst und gegebene Extras dieses Pferdes wie davor (Regel 32).
+- [ ] Alle Texte der Auswahl und der Reaktionen sind neutral-freundlich (Beispiel: „Möchtest du Heu
+  geben?"), nie traurig, vorwurfsvoll oder drängend; es gibt sie auf Deutsch und Englisch (Regel 15,
+  SRT-Regel 6).
+- [ ] Die fünf Futter-Buttons sind mindestens 64 × 64 Pixel groß und haben sichtbaren Abstand.
+  „Zurück" ist mindestens 44 × 44 Pixel groß und sieht aus wie im übrigen Spiel (Regel 36,
+  SRT-Regel 57).
+- [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist bei offener Auswahl kein Button verdeckt,
+  und keiner braucht Scrollen. Das Pferd mit Kopf und Maul und die Tränke sind nicht von Buttons
+  verdeckt (Regel 36).
+
+## Links
+- Konzept: [../concept.md](../concept.md) Regeln 6, 7, 15, 16, 17, 18, 20, 23, 24, 32, 34, 36;
+  Begriff „Extras"; Nicht-Ziel „Kein schädliches Futter"; Grenzfall „Pflege abgebrochen"
+- SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
+  Regeln 6, 57. Dieses Ticket ändert das SRT-Konzept nicht.
+- Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
+  Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg, feste Dateien und eigene Abschnitte, feste
+  Schnittstellen mit der Zusatz-Regel, Zeiger, Reaktionen, Testhaken), „Fachlogik" (Tabelle
+  „Reaktionen", Spielwerte),
+  „Anwendungs-Dienste" (stable-service.js, stable-flow.js), „3D" (Stall-Szene: Layout mit Krippe und
+  Tränke, `setRoster`, `setSupplies`, Treffer), „Klang", „Tests" (eigene Smoke-Datei, warten auf
+  `settled`), „Umsetzungswellen und Datei-Ownership"
+- Vorgänger: STA-016 (Stall-Bildschirm mit gemeinsamem Pflege-Weg und der Datei der Auswahl),
+  STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-014 (Zeigen und Wischen)
+- Nachfolger: STA-022 (neue Pferde)
+- Verwandt: STA-002 (Fachlogik), STA-006 (Klang), STA-007 (Spielstand), STA-012 (Krippe und Tränke),
+  STA-013 (Bestand in der Szene), STA-023 (?-Button)
+- Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
+
+## Definition of Ready
+- [x] Ziel klar, nutzersichtbares Ergebnis benannt
+- [x] Fachlichkeit geplant; UI designt oder "kein UI"
+- [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
+- [x] Ziel-Plattform gesetzt
+- [x] Betroffene Produkt-Plattformen benannt
+- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
+- [x] Akzeptanzkriterien einzeln prüfbar
+- [x] Abhängigkeiten benannt, passend zu depends_on
+- [x] Aufwand geschätzt
+
+## Definition of Done
+- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [ ] Quality Gates grün, Review ohne blocker/major
+- [ ] Konzept/Doku nachgezogen
+- [ ] PR/MR gemerged

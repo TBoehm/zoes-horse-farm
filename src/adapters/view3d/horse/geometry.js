@@ -17,6 +17,7 @@ import {
   table,
   torusData,
 } from './loft.js';
+import { blendSeamNormals } from './seam-normals.js';
 import { MANE_BLEND, MANE_SPLIT, MANE_U, NECK, neckCurve, neckJoints } from './neck.js';
 import { EAR, EYE, HEAD, REST, SIDES, headPoint, lidPole } from './skeleton.js';
 
@@ -98,29 +99,32 @@ const samples = (n, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => ler
 // z, topline, underline, half width, height of the widest point (0 bottom .. 1 top),
 // top taper, bottom taper, notch at the bottom between the legs
 const TORSO = table([
-  [-0.97, 1.43, 1.25, 0.08, 0.5, 0.75, 0.8, 0.0],
-  [-0.93, 1.52, 1.08, 0.165, 0.5, 0.78, 0.75, 0.08],
-  [-0.85, 1.585, 0.98, 0.235, 0.5, 0.8, 0.8, 0.16],
-  [-0.73, 1.635, 0.92, 0.27, 0.46, 0.78, 0.82, 0.19],
-  [-0.59, 1.665, 0.95, 0.28, 0.44, 0.74, 0.84, 0.12],
-  [-0.44, 1.66, 0.99, 0.275, 0.42, 0.68, 0.8, 0.04],
-  [-0.3, 1.63, 0.94, 0.285, 0.4, 0.66, 0.84, 0.0],
-  [-0.14, 1.595, 0.865, 0.298, 0.42, 0.62, 0.86, 0.0],
-  [0.02, 1.575, 0.84, 0.3, 0.42, 0.6, 0.86, 0.0],
+  [-0.82, 1.47, 1.22, 0.05, 0.5, 0.78, 0.8, 0.1],
+  [-0.78, 1.53, 1.16, 0.17, 0.4, 0.8, 0.8, 0.15],
+  [-0.7, 1.6, 1.06, 0.225, 0.4, 0.82, 0.8, 0.18],
+  [-0.59, 1.645, 1.0, 0.265, 0.42, 0.94, 0.8, 0.15],
+  [-0.44, 1.66, 0.96, 0.29, 0.47, 1.0, 0.8, 0.12],
+  [-0.3, 1.63, 0.94, 0.29, 0.58, 0.96, 0.9, 0.0],
+  [-0.14, 1.595, 0.865, 0.296, 0.48, 0.86, 0.86, 0.0],
+  [0.02, 1.575, 0.84, 0.298, 0.42, 0.65, 0.86, 0.0],
   [0.17, 1.578, 0.85, 0.29, 0.42, 0.55, 0.86, 0.0],
   [0.31, 1.61, 0.885, 0.265, 0.42, 0.46, 0.86, 0.0],
   [0.44, 1.655, 0.91, 0.24, 0.43, 0.36, 0.86, 0.0],
   [0.57, 1.635, 0.94, 0.225, 0.44, 0.42, 0.85, 0.02],
-  [0.69, 1.56, 0.97, 0.225, 0.46, 0.5, 0.82, 0.04],
-  [0.79, 1.46, 1.0, 0.22, 0.48, 0.6, 0.8, 0.06],
-  [0.87, 1.41, 1.04, 0.2, 0.48, 0.7, 0.8, 0.06],
-  [0.93, 1.35, 1.08, 0.165, 0.46, 0.76, 0.8, 0.04],
-  [0.965, 1.3, 1.12, 0.1, 0.45, 0.8, 0.8, 0.0],
+  [0.655, 1.565, 0.97, 0.225, 0.46, 0.5, 0.82, 0.04],
+  [0.745, 1.465, 1.0, 0.22, 0.48, 0.6, 0.8, 0.06],
+  [0.82, 1.41, 1.04, 0.2, 0.48, 0.7, 0.8, 0.06],
+  [0.87, 1.35, 1.08, 0.165, 0.46, 0.76, 0.8, 0.04],
+  [0.9, 1.3, 1.12, 0.1, 0.45, 0.8, 0.8, 0.0],
 ]);
-const TZ0 = -0.97;
-const TZ1 = 0.965;
+/** Rear and front end of the torso table (point of buttock, point of shoulder), model space. */
+export const TORSO_Z0 = -0.82;
+export const TORSO_Z1 = 0.9;
+const TZ0 = TORSO_Z0;
+const TZ1 = TORSO_Z1;
 
-function torsoSection(z) {
+/** Torso cross-section parameters at z (rest pose, model space). */
+export function torsoSection(z) {
   const [top, bottom, w, m, upW, downW, notch] = TORSO(z);
   const H = top - bottom;
   return { cy: bottom + m * H, w, up: (1 - m) * H, down: m * H, upW, downW, notch };
@@ -261,14 +265,15 @@ const FRONT_SECT = table([
   [5.0, 0.05, 0.047, 0.045],
 ]);
 const HIND_SECT = table([
-  [0.0, 0.06, 0.05, 0.07],
-  [1.0, 0.075, 0.06, 0.1],
-  [1.5, 0.1, 0.085, 0.17],
-  [2.0, 0.115, 0.09, 0.3],
-  [2.3, 0.105, 0.08, 0.23],
-  [2.6, 0.085, 0.064, 0.15],
-  [2.88, 0.058, 0.046, 0.08],
-  [3.0, 0.058, 0.05, 0.075],
+  [0.0, 0.03, 0.025, 0.03],
+  [0.6, 0.07, 0.045, 0.09],
+  [1.0, 0.108, 0.06, 0.17],
+  [1.5, 0.11, 0.09, 0.35],
+  [2.0, 0.1, 0.09, 0.4],
+  [2.3, 0.08, 0.08, 0.3],
+  [2.6, 0.066, 0.066, 0.18],
+  [2.88, 0.052, 0.046, 0.09],
+  [3.0, 0.05, 0.048, 0.075],
   [3.1, 0.05, 0.045, 0.06],
   [3.3, 0.039, 0.033, 0.048],
   [3.6, 0.036, 0.031, 0.046],
@@ -287,10 +292,22 @@ function legChain(front, side) {
     : [R.hip, R.stifle, R.hock, R.fetlock];
   const P = pts.map((p) => V([p[0] * side, p[1], p[2]]));
   const hoof = V([R.hoof[0] * side, R.hoof[1], R.hoof[2]]);
-  const top = P[0].clone().addScaledVector(P[0].clone().sub(P[1]), 0.15);
+  const top = P[0].clone().addScaledVector(P[0].clone().sub(P[1]), 0.3);
   const coronet = P[3].clone().lerp(hoof, 0.5);
   return { chain: [top, ...P, coronet], hoof };
 }
+
+/** Section positions (k) between which the hind-leg sections turn from upright to the leg direction. */
+const UPRIGHT_K0 = 3.5;
+const UPRIGHT_K1 = 3.95;
+const X_AXIS = V([1, 0, 0]);
+const DOWN = V([0, -1, 0]);
+
+/** Distances (m) from the torso within which thigh normals blend into the torso normals. */
+const SEAM_BLEND = { near: 0.03, far: 0.13 };
+
+/** Share of the pelvis bone in the back-facing vertices of the upper hind leg. */
+const HAM_PELVIS_SHARE = 0.3;
 
 function makeLeg(front, side) {
   const { chain } = legChain(front, side);
@@ -313,15 +330,37 @@ function makeLeg(front, side) {
   const bones = front
     ? [`${p}scapula`, `${p}humerus`, `${p}forearm`, `${p}fcannon`, `${p}fpastern`]
     : ['spineRear', `${p}femur`, `${p}tibia`, `${p}hcannon`, `${p}hpastern`];
-  const blends = (front ? [0.07, 0.05, 0.035, 0.03] : [0.08, 0.06, 0.04, 0.03]).map((b) => b / len);
+  const blends = (front ? [0.07, 0.05, 0.035, 0.03] : [0.08, 0.11, 0.04, 0.03]).map((b) => b / len);
   const sect = front ? FRONT_SECT : HIND_SECT;
+  // The hind leg is monotonic in y, so its sections can be sliced horizontally: from the thigh down
+  // to the fetlock they stand upright (back axis = -Z) and only turn to the leg direction at the
+  // pastern. Frames perpendicular to the sloping femur would let the hamstring mass hang down
+  // under the buttock and fold over itself at the stifle.
+  const curveFrame = curveFrames(curve);
+  const smoothFrame = (u) => {
+    const f = curveFrame(u);
+    const wv = 1 - smoothstep(UPRIGHT_K0, UPRIGHT_K1, toK(u));
+    if (wv < 1e-4) return f;
+    const t = f.t.clone().lerp(DOWN, wv).normalize();
+    const n = new THREE.Vector3().crossVectors(t, X_AXIS).normalize();
+    const b = new THREE.Vector3().crossVectors(n, t).normalize();
+    return { o: f.o, t, n, b };
+  };
   const loft = new Loft({
-    frame: curveFrames(curve),
+    frame: front ? curveFrame : smoothFrame,
     section: (u, a) => {
       const [w, f, b] = sect(toK(u));
       return oval(a, { w, up: f, down: b, nUp: 2.1, nDown: 2.1 });
     },
-    weights: (u) => chainWeights(u, ju.slice(1, 5), bones, blends),
+    weights: (u, a) => {
+      const w = chainWeights(u, ju.slice(1, 5), bones, blends);
+      if (front) return w;
+      // the back of the thigh (hamstring lobe) stays with the pelvis while the femur swings
+      // forward, so it does not curl up into a flap under the buttock in the jump
+      const share =
+        HAM_PELVIS_SHARE * smoothstep(-0.2, 1, -Math.sin(a)) * (1 - smoothstep(0.6, 2.2, toK(u)));
+      return [...w.map(([n, x]) => [n, x * (1 - share)]), ['spineRear', share]];
+    },
   });
   return { loft, ju, kToU };
 }
@@ -400,13 +439,17 @@ function addEyelids(builder, D) {
 
 // ------------------------------------------------------------------------------------------
 // Tail
-const TAIL_PTS = [
-  [0, 1.58, -0.8],
-  [0, 1.5, -0.95],
-  [0, 1.31, -1.045],
-  [0, 1.04, -1.075],
-  [0, 0.78, -1.065],
-  [0, 0.55, -1.03],
+/**
+ * Centre line of the tail hair. The first point lies 3 cm in front of the tail bone (REST.tail[0])
+ * so the hair grows out of the croup instead of starting at its end.
+ */
+export const TAIL_PTS = [
+  [0, 1.55, -0.74],
+  [0, 1.47, -0.88],
+  [0, 1.31, -0.965],
+  [0, 1.04, -0.995],
+  [0, 0.78, -0.985],
+  [0, 0.55, -0.95],
 ];
 const TAILT = table([
   [0.0, 0.052],
@@ -444,6 +487,25 @@ function makeTail() {
 
 // ------------------------------------------------------------------------------------------
 
+/**
+ * The upper hind leg is a separate loft that cuts through the side of the torso. Its vertices
+ * next to the torso take over the torso normals, so the cut line does not show as a seam.
+ */
+function smoothThighSeam(geo, torsoVertices, thighRanges) {
+  const pos = geo.attributes.position.array;
+  const normals = geo.attributes.normal.array;
+  const anchors = [];
+  for (let i = 0; i < torsoVertices; i++)
+    if (pos[i * 3 + 1] > 0.9 && pos[i * 3 + 2] < 0.1) anchors.push(i);
+  const targets = [];
+  for (const [from, to] of thighRanges) for (let i = from; i < to; i++) targets.push(i);
+  blendSeamNormals(pos, normals, targets, anchors, {
+    ...SEAM_BLEND,
+    fade: (i) => smoothstep(0.95, 1.2, pos[i * 3 + 1]),
+  });
+  geo.attributes.normal.needsUpdate = true;
+}
+
 /** Builds the coat geometry (skinned, one draw call). */
 export function buildBodyGeometry(boneIndex, level = 'medium') {
   const D = DETAIL[level] || DETAIL.medium;
@@ -454,10 +516,12 @@ export function buildBodyGeometry(boneIndex, level = 'medium') {
   torso.build(b, {
     uSamples: samples(D.torso[0]),
     radial: D.torso[1],
-    capStart: { len: 0.035, rings: 2 },
+    capStart: { len: 0.008, rings: 2 },
     capEnd: { len: 0.035, rings: 2 },
     aOffset: Math.PI / 2,
   });
+  const torsoVertices = b.pos.length / 3;
+  const thighRanges = [];
 
   const neck = makeNeck();
   neck.build(b, {
@@ -479,16 +543,17 @@ export function buildBodyGeometry(boneIndex, level = 'medium') {
   for (const front of [true, false]) {
     for (const side of SIDES) {
       const { loft } = makeLeg(front, side);
+      const first = b.pos.length / 3;
       loft.build(b, {
         uSamples: samples(D.leg[0]),
         radial: D.leg[1],
         capStart: { len: 0.04, rings: 1 },
         aOffset: Math.PI / 2,
       });
+      if (!front) thighRanges.push([first, b.pos.length / 3]);
       addHoof(b, front, side, D.hoof[0], D.hoof[1]);
     }
   }
-
   // ears
   for (const side of SIDES) {
     const base = EAR.base(side);
@@ -586,6 +651,7 @@ export function buildBodyGeometry(boneIndex, level = 'medium') {
   });
 
   const geo = b.build();
+  smoothThighSeam(geo, torsoVertices, thighRanges);
   geo.setAttribute('aRest', geo.attributes.position.clone());
   return geo;
 }

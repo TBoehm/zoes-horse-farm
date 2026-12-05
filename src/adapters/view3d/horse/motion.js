@@ -70,7 +70,8 @@ export function createMotion({ rng = null } = {}) {
     model,
     legs: model.legs,
     moving: false,
-    body: { bob: 0, pitch: 0, neck: 0, roll: 0 },
+    bodySpeed: { walk: 0, back: 0 }, // smoothed speed for the pelvis amplitude
+    body: { bob: 0, pitch: 0, neck: 0, roll: 0, pelvisRoll: 0, pelvisPitch: 0 },
     jumpWeight: 0,
     jumpJ: 0,
     hopWeight: 0,
@@ -248,14 +249,25 @@ export function stepMotion(m, dt, state) {
   B.pitch = 0;
   B.neck = 0;
   B.roll = 0;
+  B.pelvisRoll = 0;
+  B.pelvisPitch = 0;
   for (const g of MOVING_GAITS) {
     const wg = w[g];
     if (wg < 1e-4) continue;
-    bodySample(g, m.phi, g === 'walk' && gait === 'halt' ? 0.3 : v, m.leadBlend, tmpBody);
+    // the amplitude of the walk and rein-back pelvis follows a smoothed speed: a stop within one
+    // frame (fence, blocked rein-back) must not snap the croup
+    let bv = v;
+    if (g === 'walk' || g === 'back') {
+      m.bodySpeed[g] = approach(m.bodySpeed[g], g === 'walk' && gait === 'halt' ? 0.3 : v, 6, dt);
+      bv = m.bodySpeed[g];
+    }
+    bodySample(g, m.phi, bv, m.leadBlend, tmpBody);
     B.bob += wg * tmpBody.bob;
     B.pitch += wg * tmpBody.pitch;
     B.neck += wg * tmpBody.neck;
     B.roll += wg * tmpBody.roll;
+    B.pelvisRoll += wg * tmpBody.pelvisRoll;
+    B.pelvisPitch += wg * tmpBody.pelvisPitch;
   }
   return falls;
 }

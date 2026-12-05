@@ -53,6 +53,7 @@ vi.mock('./ik.js', async (importOriginal) => {
     },
   };
 });
+import { measureKnocked } from '../../../../tests/support/knock-helper.js';
 import {
   FRAME,
   SEQUENCES,
@@ -72,6 +73,8 @@ const LIMITS = {
   pitch: 0.03, // rad
   neck: 0.045, // rad
   roll: 0.02, // rad
+  pelvisRoll: 0.02, // rad
+  pelvisPitch: 0.02, // rad
   weight: 0.08, // gait weights (cross-fade of ≈ 0.5 s)
   jumpWeight: 0.25,
   hopWeight: 0.2,
@@ -111,7 +114,9 @@ function trackMotion(name) {
         }
         prev[k] = { world, planted };
       });
-      for (const c of ['bob', 'pitch', 'neck', 'roll']) tr.sample(`body.${c}`, m.body[c], t, tag);
+      for (const c of ['bob', 'pitch', 'neck', 'roll', 'pelvisRoll', 'pelvisPitch']) {
+        tr.sample(`body.${c}`, m.body[c], t, tag);
+      }
       for (const k of ['halt', 'walk', 'trot', 'canter', 'back']) {
         tr.sample(`weight.${k}`, m.weights[k], t, tag);
       }
@@ -274,6 +279,16 @@ const LEG_ACCEL = 0.3; // rad, change of the per-frame rotation from one frame t
 const ROOT_STEP = 0.08; // m per frame (the take-off rotates the body about the hind feet)
 const HOOF_STEP = 0.2; // m per frame, hoof relative to the body
 const IK_SLIDE = 0.004; // m per frame, planted hoof relative to the ground (IK error)
+const HIND_DRIFT = 0.003; // m, planted hind hoof over one stance (straight rides: 0.1-0.6 mm)
+// sequences with turns, the refusal and a lead change: the bend of the spine moves the hip a bit
+// (3.2-3.8 mm, 3.4 mm already before the pelvis moved); turning on the spot 8.4 mm
+const HIND_DRIFT_BY_SEQUENCE = {
+  leadChange: 0.004,
+  jumpTrot: 0.004,
+  refusalStop: 0.004,
+  spot: 0.009,
+};
+const STANCE_DRIFT = 0.02; // m, planted hoof (x, y, z) from the start to the end of one stance
 // What the joint limiter may change (see limiterProbe). Measured: corrections of 0.10-0.15 rad in
 // the steady canter and up to 0.22 rad at the start of the canter and in the lead change; a
 // swinging hoof deviates by up to 5.5 cm from the unlimited pose (12.6 cm in the run-out).
@@ -323,7 +338,8 @@ function trackHorse(name, { unlimited = false } = {}) {
   const worst = { body: { v: 0, w: '' } };
   const legs = createLegTracker();
   const prevHoof = [null, null, null, null];
-  const hoof = { step: 0, slide: 0, where: '' };
+  const hoof = { step: 0, slide: 0, drift: 0, hindDrift: 0, where: '' };
+  const anchor = [null, null, null, null]; // world position where a stance started
   const root = { prev: null, step: 0, where: '' };
   const v = new THREE.Vector3();
   const hoofFrames = []; // per frame and leg: the hoof in the horse frame (null while planted)
@@ -366,14 +382,24 @@ function trackHorse(name, { unlimited = false } = {}) {
           const d = Math.hypot(v.z - prevHoof[k].z, v.y - prevHoof[k].y);
           if (d > hoof.step) hoof.step = d;
           if (planted && prevHoof[k].planted) {
-            const s = Math.abs(v.z + z - prevHoof[k].world);
+            // 3D: a sideways slide (e.g. from the pelvis roll) must fail as well
+            const s = Math.hypot(
+              v.x - prevHoof[k].x,
+              v.y - prevHoof[k].y,
+              v.z + z - prevHoof[k].world,
+            );
+            const a = anchor[k];
+            const drift = Math.hypot(v.x - a.x, v.y - a.y, v.z + z - a.world);
+            if (drift > hoof.drift) hoof.drift = drift;
+            if (k >= 2 && drift > hoof.hindDrift) hoof.hindDrift = drift;
             if (s > hoof.slide) {
               hoof.slide = s;
               hoof.where = `leg ${k} ${tag}`;
             }
           }
         }
-        prevHoof[k] = { z: v.z, y: v.y, world: v.z + z, planted };
+        if (!(planted && prevHoof[k]?.planted)) anchor[k] = { x: v.x, y: v.y, world: v.z + z };
+        prevHoof[k] = { x: v.x, z: v.z, y: v.y, world: v.z + z, planted };
       }
       const p = byName.root.position;
       if (root.prev) {
@@ -435,6 +461,15 @@ describe('full animation continuity at 60 fps (bones of the real horse)', () => 
       expect(root.step, `root at ${root.where}`).toBeLessThanOrEqual(ROOT_STEP);
       expect(hoof.step).toBeLessThanOrEqual(HOOF_STEP);
       expect(hoof.slide, `hoof ${hoof.where}`).toBeLessThanOrEqual(IK_SLIDE);
+      // over a whole stance (not only per frame): no slow sideways swing either
+      expect(hoof.drift, 'drift of a planted hoof over one stance (m)').toBeLessThanOrEqual(
+        STANCE_DRIFT,
+      );
+      // the hind hooves sit under a rolling pelvis: they must not creep sideways either, far below
+      // the limit that the turns of the front hooves need (the roll alone made them drift 8 mm)
+      expect(hoof.hindDrift, 'drift of a planted hind hoof (m)').toBeLessThanOrEqual(
+        HIND_DRIFT_BY_SEQUENCE[name] ?? HIND_DRIFT,
+      );
     });
 
     it(`${name}: the joint limiter only smooths small kinks of the IK`, () => {
@@ -539,4 +574,130 @@ describe('jumps from every gait: no pop in the take-off or the landing', () => {
       expect(worst.rider.v, `rider bone ${worst.rider.w}`).toBeLessThanOrEqual(JUMP_RIDER_LIMIT);
     });
   }
+});
+
+// --- knocked jumps (rule 23): the real sim drives the real horse, the touching legs go to the pole
+
+describe('knocked jumps: no pop in the take-off, the contact, the release or the landing', () => {
+  const vertical = { kind: 'vertical', height: 0.7, speed: 5.8 };
+  const oxer = { kind: 'oxer', height: 0.7, spread: 0.7, speed: 5.8 };
+  const crossTrot = { kind: 'cross', height: 0.45, speed: 3.0 };
+  const crossCanter = { kind: 'cross', height: 0.45, speed: 5.5 };
+  const cases = [
+    ['vertical 0.7, last take-off point (front)', vertical, (z) => z.lastPoint, 0],
+    ['vertical 0.7, 0.3 m too close (front)', vertical, (z) => z.near - 0.3, 0],
+    ['vertical 0.7, 0.1 m too close (front)', vertical, (z) => z.near - 0.1, 0],
+    ['vertical 0.7, too far (hind)', vertical, (z) => z.far + 0.3, 0],
+    ['vertical 0.7, at the reach (hind)', vertical, (z) => z.reach - 0.05, 0],
+    ['vertical 0.7, 15 deg, too close', vertical, (z) => z.near - 0.1, 15],
+    ['oxer 0.7/0.7, too close (front)', oxer, (z) => z.near - 0.1, 0],
+    ['oxer 0.7/0.7, last take-off point', oxer, (z) => z.lastPoint + 0.1, 0],
+    ['oxer 0.7/0.7, too far (hind)', oxer, (z) => z.far + 0.3, 0],
+    ['cross 0.45 at trot, too close', crossTrot, (z) => z.near - 0.2, 0],
+    ['cross 0.45 at trot, too far', crossTrot, (z) => z.far + 0.3, 0],
+    ['cross 0.45 at canter, last take-off point', crossCanter, (z) => z.lastPoint + 0.02, 0],
+    ['cross 0.45 at canter, too far', crossCanter, (z) => z.far + 0.3, 0],
+  ];
+  it.each(cases)('%s', (name, scenario, dist, angle) => {
+    const r = measureKnocked({ ...scenario, dist, angle });
+    expect(r.falls, 'the pole fell').toHaveLength(1);
+    const labelled = /\((front|hind)\)$/.exec(name);
+    if (labelled) expect(r.falls[0].contact, 'contact named in the label').toBe(labelled[1]);
+    const w = r.worst;
+    expect(w.body.v, `body bone ${w.body.w}`).toBeLessThanOrEqual(ROT_LIMIT.body);
+    expect(w.rider.v, `rider bone ${w.rider.w}`).toBeLessThanOrEqual(JUMP_RIDER_LIMIT);
+    expect(w.legStep.v, `leg joint ${w.legStep.w}`).toBeLessThanOrEqual(JUMP_LEG_LIMIT);
+    expect(w.legAccel.v, `leg joint ${w.legAccel.w}`).toBeLessThanOrEqual(LEG_ACCEL);
+  });
+});
+
+// The touching hind hooves stay at the pole while the body flies on; the release must bring them
+// back without a whip (the clean jump moves them by up to about 0.18 m per frame relative to the
+// horse at the same phase).
+describe('knocked jumps: the hind hooves come back from the pole without a whip', () => {
+  const HIND_HOOF_STEP = 0.2;
+  const hindCases = [
+    ['vertical 0.7 at gallop, too far', { kind: 'vertical', height: 0.7, speed: 5.8 }, 0.3, 0],
+    ['vertical 0.7 at gallop, at the reach', { kind: 'vertical', height: 0.7, speed: 5.8 }, -1, 0],
+    ['oxer 0.7/0.7, too far', { kind: 'oxer', height: 0.7, spread: 0.7, speed: 5.8 }, 0.3, 0],
+    ['cross 0.45 at trot, too far', { kind: 'cross', height: 0.45, speed: 3.0 }, 0.3, 0],
+    ['cross 0.45 at canter, too far', { kind: 'cross', height: 0.45, speed: 5.5 }, 0.3, 0],
+    ['cross 0.45 at canter, at the reach', { kind: 'cross', height: 0.45, speed: 5.5 }, -1, 0],
+    [
+      'vertical 0.7 at gallop, 15 deg, too far',
+      { kind: 'vertical', height: 0.7, speed: 5.8 },
+      0.3,
+      15,
+    ],
+  ];
+  it.each(hindCases)('%s', (_name, scenario, past, angle) => {
+    // past >= 0: that far beyond the far edge of the zone; -1: just short of the reach
+    const dist = (z) => (past < 0 ? z.reach - 0.05 : z.far + past);
+    const r = measureKnocked({ ...scenario, dist, angle });
+    expect(r.falls, 'the pole fell').toHaveLength(1);
+    const w = r.worst.hindHoofStep;
+    expect(w.v, `hind hoof ${w.w}`).toBeLessThanOrEqual(HIND_HOOF_STEP);
+  });
+});
+
+// Fast hind-contact knocks (7-8 m/s, take-off between zone centre and far edge): the 0.2 s release
+// of the hind hooves overlaps the landing, so they swing back, forward and back again. This is
+// measured, not fixed (a shorter release made it worse: more cases above 0.2 m/frame, SRT-018):
+// the guard keeps it from getting worse than the measured worst case (0.49 m/frame at 8 m/s,
+// where the clean landing already moves the hooves 0.3-0.4 m/frame).
+describe('knocked jumps: fast hind contact stays below the measured worst hoof step', () => {
+  const FAST_HIND_HOOF_STEP = 0.5;
+  const fastCases = [
+    ['oxer 0.7/0.7 at 8 m/s', { kind: 'oxer', height: 0.7, spread: 0.7, speed: 8 }, 0],
+    ['oxer 0.7/0.7 at 7.5 m/s', { kind: 'oxer', height: 0.7, spread: 0.7, speed: 7.5 }, 0],
+    ['vertical 0.7 at 8 m/s', { kind: 'vertical', height: 0.7, speed: 8 }, 0],
+    ['vertical 0.7 at 7.5 m/s, 20 deg', { kind: 'vertical', height: 0.7, speed: 7.5 }, 20],
+  ];
+  it.each(fastCases)('%s', (_name, scenario, angle) => {
+    const dist = (z) => (z.center + z.far) / 2;
+    const r = measureKnocked({ ...scenario, dist, angle });
+    expect(r.falls, 'the pole fell').toHaveLength(1);
+    expect(r.worst.hindHoofStep.v, `hind hoof ${r.worst.hindHoofStep.w}`).toBeLessThanOrEqual(
+      FAST_HIND_HOOF_STEP,
+    );
+    expect(r.worst.legStep.v, `leg joint ${r.worst.legStep.w}`).toBeLessThanOrEqual(JUMP_LEG_LIMIT);
+    expect(r.worst.legAccel.v, `leg joint ${r.worst.legAccel.w}`).toBeLessThanOrEqual(LEG_ACCEL);
+  });
+});
+
+// Fore-hoof release after a front contact (known limitation, SRT-018): the held fore hooves leave
+// the pole over CONTACT_RELEASE (0.1 s), faster than the clean jump moves them from the same
+// take-off (0.16-0.17 m per frame for vertical 0.7 m at 5.8 m/s). The filmstrips show no
+// single-frame pop. The guard keeps the release from getting faster than measured: each bound is
+// about 10 % above the worst fore-hoof step (m per frame, relative to the horse) in the 20 frames
+// after the fall, measured on the bones of the real model at 60 fps.
+describe('knocked jumps: the fore hooves leave the pole no faster than measured', () => {
+  const vertical = { kind: 'vertical', height: 0.7, speed: 5.8 };
+  const oxer = { kind: 'oxer', height: 0.7, spread: 0.7, speed: 5.8 };
+  const crossTrot = { kind: 'cross', height: 0.45, speed: 3.0 };
+  const crossCanter = { kind: 'cross', height: 0.45, speed: 5.5 };
+  // [name, scenario, take-off distance, measured worst step (m/frame), bound (m/frame)]
+  const foreCases = [
+    ['vertical 0.7 at 5.8 m/s, last point', vertical, (z) => z.lastPoint, 0.443, 0.49],
+    ['vertical 0.7 at 5.8 m/s, 0.3 m too close', vertical, (z) => z.near - 0.3, 0.461, 0.51],
+    ['cross 0.45 at trot, last point', crossTrot, (z) => z.lastPoint, 0.298, 0.33],
+    [
+      'cross 0.45 at canter, last point + 0.02 m',
+      crossCanter,
+      (z) => z.lastPoint + 0.02,
+      0.518,
+      0.57,
+    ],
+    ['oxer 0.7/0.7 at 5.8 m/s, last point', oxer, (z) => z.lastPoint, 0.375, 0.41],
+  ];
+  it.each(foreCases)(
+    '%s: at most the bound (measured step in the table)',
+    (_name, scenario, dist, _measured, bound) => {
+      const r = measureKnocked({ ...scenario, dist });
+      expect(r.falls, 'the pole fell').toHaveLength(1);
+      expect(r.falls[0].contact, 'front contact').toBe('front');
+      const w = r.worst.foreHoofStep;
+      expect(w.v, `fore hoof ${w.w}`).toBeLessThanOrEqual(bound);
+    },
+  );
 });

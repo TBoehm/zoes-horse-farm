@@ -1,7 +1,7 @@
 // Horse rest (bind) pose as pure data: meters, Y up, facing +Z, origin on the ground below the
 // body centre (the adapter shifts the model, see index.js).
-// Warmblood: withers ≈ 1.65 m, body point of shoulder–point of buttock ≈ 1.9 m,
-// nose–tail ≈ 2.6 m.
+// Riding horse: withers ≈ 1.65 m, body point of shoulder–point of buttock ≈ 1.72 m
+// (1.04 × withers), nose–tail root ≈ 2.4 m.
 
 export const SIDES = [1, -1]; // left (+X), right (−X) as seen by horse/rider
 export const LEG_NAMES = ['LF', 'RF', 'LH', 'RH']; // leg index 0..3 (onFootfall)
@@ -21,10 +21,10 @@ export const REST = {
   },
   hind: {
     hip: [0.16, 1.3, -0.56],
-    stifle: [0.2, 0.98, -0.36],
-    hock: [0.165, 0.55, -0.74],
-    fetlock: [0.155, 0.17, -0.7],
-    hoof: [0.155, 0.0, -0.615],
+    stifle: [0.185, 0.98, -0.36],
+    hock: [0.12, 0.55, -0.74],
+    fetlock: [0.12, 0.17, -0.7],
+    hoof: [0.12, 0.0, -0.615],
   },
   neck: [
     [0, 1.36, 0.6],
@@ -33,10 +33,10 @@ export const REST = {
   ],
   head: [0, 2.05, 1.41],
   tail: [
-    [0, 1.56, -0.84],
-    [0, 1.46, -0.98],
-    [0, 1.25, -1.05],
-    [0, 0.99, -1.07],
-    [0, 0.74, -1.06],
+    [0, 1.53, -0.77],
+    [0, 1.44, -0.9],
+    [0, 1.25, -0.97],
+    [0, 0.99, -0.99],
+    [0, 0.74, -0.98],
   ],
 };

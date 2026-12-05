@@ -106,6 +106,67 @@ export function takeoffRisk(element, { gait, speed, distance, angle, self = fals
   return Math.min(r.max, 1 - clean);
 }
 
+/**
+ * Which pair of legs touches the pole on a knockdown (rule 23): a takeoff at or before the zone
+ * center is too close (the forelegs strike), a takeoff beyond it is too far (the hind legs trail
+ * into the pole). Deterministic, no random draw.
+ */
+export function contactGroup(takeoffDistance, zone) {
+  return takeoffDistance <= zone.center ? 'front' : 'hind';
+}
+
+/**
+ * Share (0..1) of the jump at which the touching hooves reach the falling pole at `railU`.
+ * The fore hooves are contact.frontLead ahead of the reference point, the hind hooves
+ * contact.hindLag behind it; `u0`/`uEnd` are the along positions of the reference point at the
+ * start and the end of the jump (it moves linearly between them). A pole beyond the landing
+ * falls at the landing (1), one before the start at once (0). The hooves are offset along the
+ * body, which an angled approach turns by `angle` (rad) against the jump axis: along the axis
+ * the offset counts by cos(angle).
+ */
+export function contactShare(group, { railU, u0, uEnd, angle = 0 }, T) {
+  const c = T.jump.contact;
+  const k = Math.cos(angle);
+  const u = group === 'front' ? railU - c.frontLead * k : railU + c.hindLag * k;
+  return Math.min(1, Math.max(0, (u - u0) / (uEnd - u0)));
+}
+
+/**
+ * When and where the touching hooves meet the falling pole: `share` of the jump and `offset` of
+ * the hooves from the reference point (fore: ahead, hind: behind). The legs need contact.minDelay
+ * seconds to get to the pole after the take-off starts, so a contact that the geometry puts into
+ * the first instants (a very close take-off) waits for that time; the chest is past the pole by
+ * then and the hooves trail behind it, still at the pole, but by contact.maxTrail at most (a
+ * foreleg does not trail further under the body): if the wait would let them trail further, the
+ * pole falls earlier, when they are maxTrail behind. `duration` (s) is the time of the whole
+ * jump; `angle` as in contactShare. `offset` is in body units (m along the horse).
+ */
+export function contactMoment(group, { railU, u0, uEnd, duration, angle = 0 }, T) {
+  const c = T.jump.contact;
+  const k = Math.cos(angle);
+  const raw = contactShare(group, { railU, u0, uEnd, angle }, T);
+  const wait = Math.min(1, c.minDelay / Math.max(duration, 1e-6));
+  const limit = (railU + c.maxTrail * k - u0) / (uEnd - u0);
+  const earliest = Math.max(0, Math.min(wait, limit));
+  if (raw >= earliest) {
+    return { share: raw, offset: group === 'front' ? c.frontLead : -c.hindLag };
+  }
+  return { share: earliest, offset: (railU - (u0 + earliest * (uEnd - u0))) / k };
+}
+
+/** Phase and progress (0..1 within the phase) at a share of the whole jump. */
+export function jumpPhase(share, flight) {
+  if (share < flight.takeoffShare)
+    return { phase: 'takeoff', progress: share / flight.takeoffShare };
+  if (share < 1 - flight.landingShare) {
+    return {
+      phase: 'flight',
+      progress: (share - flight.takeoffShare) / (1 - flight.takeoffShare - flight.landingShare),
+    };
+  }
+  return { phase: 'landing', progress: (share - (1 - flight.landingShare)) / flight.landingShare };
+}
+
 /** Poles of an element with their local position along n (rail 0 at −spread/2). */
 export function railLayout(element) {
   if (element.kind === 'oxer') {
