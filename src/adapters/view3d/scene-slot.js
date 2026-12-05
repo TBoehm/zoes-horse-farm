@@ -1,9 +1,10 @@
 // Scene slots of the engine (STA-004): at most one scene holds GPU objects at a time (rule 9 of the
 // stable concept). `createSceneSlot` is the flow of a switch and knows no three.js and no DOM:
 // everything it needs is handed in. SCENES is the table of the scenes the engine can show.
-import * as THREE from 'three';
 import { createArenaScene } from './arena-scene.js';
-import { collectGpuObjects, createRestoreWatchdog, releaseNow } from './resilience.js';
+import { createRestoreWatchdog } from './resilience.js';
+import { createStableScene } from './stable/stable-scene.js';
+import { createRng } from './textures.js';
 
 const SHADOW_PROGRAM_TYPES = new Set(['MeshDepthMaterial', 'MeshDistanceMaterial']);
 
@@ -174,53 +175,9 @@ export function gpuMemoryOf(info) {
   };
 }
 
-/**
- * The small second scene that stands for the stable until STA-012 replaces its table entry: a
- * coloured background, a light, a ground and a cube with a 2 x 2 texture. Nothing is culled, so
- * geometry and texture are uploaded at every camera and have to be given back again. No random
- * numbers, no files, no texts.
- */
-function createTestScene(_renderer, { release = releaseNow } = {}) {
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x8fb4d8);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x556655, 1.5));
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2),
-    new THREE.MeshLambertMaterial({ color: 0x6b8f4e }),
-  );
-  const texture = new THREE.DataTexture(
-    new Uint8Array([255, 255, 255, 255, 200, 80, 60, 255, 60, 80, 200, 255, 255, 255, 255, 255]),
-    2,
-    2,
-  );
-  texture.needsUpdate = true;
-  const cube = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshLambertMaterial({ map: texture }),
-  );
-  cube.position.set(0, 0.5, -4);
-  ground.frustumCulled = false;
-  cube.frustumCulled = false;
-  scene.add(ground, cube);
-  const gpuObjects = () => collectGpuObjects(scene);
-  return {
-    kind: 'stable',
-    scene,
-    compileRoot: scene,
-    setQuality() {},
-    applyQualityStage() {},
-    syncAnisotropy() {},
-    restoreAfterContextLoss() {},
-    evictGpu() {
-      for (const object of gpuObjects()) release(object);
-    },
-    gpuObjects,
-    update() {},
-    dispose() {
-      for (const object of gpuObjects()) object.dispose();
-    },
-  };
-}
-
 /** The scenes of the engine: kind → (renderer, { quality, release }) → scene module. */
-export const SCENES = Object.freeze({ arena: createArenaScene, stable: createTestScene });
+export const SCENES = Object.freeze({
+  arena: createArenaScene,
+  // the stable draws its own seeded random numbers (straw, manure): the same build looks the same
+  stable: (renderer, options) => createStableScene(renderer, { rng: createRng(12), ...options }),
+});

@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { createGpuTracker } from '../../../tests/support/gpu-tracker.js';
+import { installFakeCanvas } from '../../../tests/support/fake-canvas.js';
+import { QUALITY_PRESETS } from './quality.js';
 import { createGpuEpoch } from './resilience.js';
 import { createSceneSlot, gpuMemoryOf, measuresRiding, SCENES } from './scene-slot.js';
 
@@ -465,16 +467,29 @@ describe('SCENES', () => {
   });
 });
 
-describe('test scene (replaced by STA-012)', () => {
-  const renderer = { shadowMap: { enabled: false } };
-  const build = (release) =>
-    SCENES.stable(renderer, { quality: { characterDetail: 'low' }, release });
+describe('stable entry of the scene table', () => {
+  const renderer = { shadowMap: { enabled: false }, capabilities: { getMaxAnisotropy: () => 8 } };
+  const build = (release) => SCENES.stable(renderer, { quality: QUALITY_PRESETS.low, release });
+  const signature = (scene) => {
+    const parts = [];
+    scene.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      parts.push([
+        o.name,
+        o.isInstancedMesh ? o.count : 1,
+        Array.from(o.geometry.attributes.position.array.slice(0, 12)),
+        o.isInstancedMesh ? Array.from(o.instanceMatrix.array) : [],
+      ]);
+    });
+    return JSON.stringify(parts);
+  };
+
+  beforeAll(() => installFakeCanvas());
 
   it('fills every member of the scene module interface', () => {
     const scene = build();
     expect(scene.kind).toBe('stable');
     expect(scene.scene.isScene).toBe(true);
-    expect(scene.compileRoot).toBe(scene.scene);
     for (const name of [
       'setQuality',
       'applyQualityStage',
@@ -488,16 +503,16 @@ describe('test scene (replaced by STA-012)', () => {
       expect(typeof scene[name], name).toBe('function');
     }
     expect(() => {
-      scene.setQuality({}, { gpu: true });
-      scene.applyQualityStage('density', {});
-      scene.syncAnisotropy({});
+      scene.setQuality(QUALITY_PRESETS.low, { gpu: true });
+      scene.applyQualityStage('density', QUALITY_PRESETS.low);
+      scene.syncAnisotropy(QUALITY_PRESETS.low);
       scene.restoreAfterContextLoss();
       scene.update(0.016, new THREE.PerspectiveCamera());
     }).not.toThrow();
     scene.dispose();
   });
 
-  it('puts geometries and a texture on the GPU and gives all of them back', () => {
+  it('puts geometries and textures on the GPU and gives all of them back', () => {
     const epoch = createGpuEpoch();
     const scene = build(epoch.release);
     const tracker = createGpuTracker({ scene: scene.scene, renderer });
@@ -512,12 +527,11 @@ describe('test scene (replaced by STA-012)', () => {
     scene.dispose();
   });
 
-  it('is drawn with any camera: nothing is culled', () => {
-    const scene = build();
-    const meshes = [];
-    scene.scene.traverse((o) => o.isMesh && meshes.push(o));
-    expect(meshes.length).toBeGreaterThanOrEqual(2);
-    expect(meshes.every((m) => m.frustumCulled === false)).toBe(true);
-    scene.dispose();
+  it('builds the same stable twice', () => {
+    const a = build();
+    const b = build();
+    expect(signature(a)).toBe(signature(b));
+    a.dispose();
+    b.dispose();
   });
 });

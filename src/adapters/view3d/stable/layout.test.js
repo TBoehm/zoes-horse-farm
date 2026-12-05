@@ -1,0 +1,280 @@
+import { describe, expect, it } from 'vitest';
+import { BOX_COUNT } from '../../../domain/stable/boxes.js';
+import { STABLE_LAYOUT, barOffsets, boxLayout, horsePlace, stableParts } from './layout.js';
+
+const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
+const rel = (value, box) => value - boxLayout(box).x0;
+
+describe('boxes in a row', () => {
+  it('has eight boxes in one row on the -Z side of a straight aisle along +X', () => {
+    expect(BOXES).toHaveLength(8);
+    for (const b of BOXES) {
+      const l = boxLayout(b);
+      expect(l.center.z).toBeLessThan(0);
+      expect(l.x1 - l.x0).toBeCloseTo(3.5, 9);
+      expect(l.center.x).toBeCloseTo(l.x0 + 1.75, 9);
+    }
+    expect(STABLE_LAYOUT.aisle.z0).toBe(0);
+    expect(STABLE_LAYOUT.aisle.z1 - STABLE_LAYOUT.aisle.z0).toBe(4);
+  });
+
+  it('numbers the boxes from the entrance: x grows with the number, box 1 starts at 0', () => {
+    expect(boxLayout(1).x0).toBe(0);
+    for (let b = 2; b <= 8; b += 1) {
+      expect(boxLayout(b).center.x).toBeGreaterThan(boxLayout(b - 1).center.x);
+      expect(boxLayout(b).x0 - boxLayout(b - 1).x0).toBeCloseTo(3.6, 9);
+    }
+    expect(boxLayout(8).x1).toBeCloseTo(28.7, 9);
+    expect(STABLE_LAYOUT.aisle.x1).toBeCloseTo(28.8, 9);
+    expect(STABLE_LAYOUT.aisle.entrance).toEqual({ x: 0, z: 2 });
+  });
+
+  it('throws for a box outside 1..8', () => {
+    for (const bad of [0, 9, -1, 1.5, '1', null, undefined]) {
+      expect(() => boxLayout(bad)).toThrow(/box/i);
+      expect(() => horsePlace(bad, 'horse')).toThrow(/box/i);
+    }
+  });
+});
+
+describe('wash bay', () => {
+  const w = STABLE_LAYOUT.washBay;
+
+  it('lies behind box 8 at the end of the aisle and is 4 x 4 m', () => {
+    expect(w.x0).toBeCloseTo(boxLayout(8).x1 + 0.1, 9);
+    expect(w.x1 - w.x0).toBeCloseTo(4, 9);
+    expect(w.z1 - w.z0).toBe(4);
+    expect(w.z0).toBe(STABLE_LAYOUT.aisle.z0);
+  });
+
+  it('has the drain in the middle, the hose at the side wall and the place of a horse', () => {
+    expect(w.drain.x).toBeCloseTo((w.x0 + w.x1) / 2, 9);
+    expect(w.drain.z).toBeCloseTo((w.z0 + w.z1) / 2, 9);
+    expect(w.holder.z).toBe(4);
+    expect(w.holder.x).toBe(31.8);
+    expect(w.nozzle.y).toBe(1.2);
+    expect(w.place.x).toBeGreaterThan(w.x0);
+    expect(w.place.x).toBeLessThan(w.x1);
+    expect(w.place.heading).toBeCloseTo(Math.PI / 2, 9);
+  });
+});
+
+describe('front and door', () => {
+  const f = STABLE_LAYOUT.front;
+
+  it('has wood up to 1.2 m, bars up to 2.2 m and a door of 1.26 x 2.2 m in the middle', () => {
+    expect(f.woodHeight).toBe(1.2);
+    expect(f.gridTop).toBe(2.2);
+    expect(f.railY).toBe(2.4);
+    for (const b of BOXES) {
+      const l = boxLayout(b);
+      expect(l.front.woodHeight).toBe(1.2);
+      expect(l.front.gridTop).toBe(2.2);
+      expect((l.front.opening.x0 + l.front.opening.x1) / 2).toBeCloseTo(l.center.x, 9);
+      expect(l.front.opening.x1 - l.front.opening.x0).toBeCloseTo(1.2, 9);
+      expect(l.door.closedX).toBeCloseTo(l.center.x, 9);
+      expect(l.door.width).toBe(1.26);
+      expect(l.door.height).toBe(2.2);
+    }
+  });
+
+  it('puts the door on the aisle side of the front and opens it by 1.2 m towards +X', () => {
+    const l = boxLayout(3);
+    expect(l.door.z0).toBeGreaterThanOrEqual(l.front.z1);
+    expect(l.door.openX - l.door.closedX).toBeCloseTo(1.2, 9);
+  });
+
+  it('leaves a clear passage for a horse when the door is open', () => {
+    const l = boxLayout(5);
+    const bladeStart = l.door.openX - l.door.width / 2;
+    const passage = bladeStart - l.front.opening.x0;
+    expect(passage).toBeGreaterThanOrEqual(1.1);
+    // a horse is at most 0.55 m wide: half of it plus 0.05 m fit in half of the opening
+    expect(0.55 / 2 + 0.05).toBeLessThanOrEqual(1.2 / 2);
+    // the rail over the opening is higher than the highest horse (2.35 m) plus a margin
+    expect(l.front.opening.height).toBe(2.4);
+  });
+
+  it('spaces the bars about 0.15 m apart', () => {
+    for (const width of [1.15, 1.26]) {
+      const bars = barOffsets(width);
+      const gaps = bars.slice(1).map((x, i) => x - bars[i]);
+      for (const gap of gaps) {
+        expect(gap).toBeGreaterThan(0.13);
+        expect(gap).toBeLessThanOrEqual(0.17);
+      }
+      expect(bars[0]).toBeGreaterThan(0);
+      expect(bars.at(-1)).toBeLessThan(width);
+    }
+  });
+});
+
+describe('fittings of a box', () => {
+  it('hangs the manger on the head wall, in front of the horse, at rim height 0.85 m', () => {
+    for (const b of BOXES) {
+      const l = boxLayout(b);
+      const m = l.manger;
+      expect(m.min.x).toBeCloseTo(l.headWallX, 9);
+      expect(m.max.x - m.min.x).toBeCloseTo(0.45, 9);
+      expect(m.max.z - m.min.z).toBeCloseTo(0.6, 9);
+      expect((m.min.z + m.max.z) / 2).toBeCloseTo(l.place.horse.z, 9);
+      expect(m.rim).toBe(0.85);
+      expect(m.depth).toBe(0.25);
+    }
+  });
+
+  it('puts the trough in the back corner of the head wall at rim height 0.75 m', () => {
+    for (const b of BOXES) {
+      const l = boxLayout(b);
+      const t = l.trough;
+      expect(t.center.x - t.radius).toBeGreaterThanOrEqual(l.headWallX);
+      expect(t.center.x - l.headWallX).toBeCloseTo(0.62, 9);
+      expect(t.center.z).toBeCloseTo(-3.15, 9);
+      expect(t.center.z - t.radius).toBeGreaterThan(-3.5);
+      expect(t.rim).toBe(0.75);
+      expect(t.depth).toBe(0.1);
+    }
+  });
+
+  it('keeps manger and trough apart by at least 0.3 m', () => {
+    const l = boxLayout(1);
+    const m = l.manger;
+    const t = l.trough;
+    const dx = Math.max(m.min.x - t.center.x, 0, t.center.x - m.max.x);
+    const dz = Math.max(m.min.z - t.center.z, 0, t.center.z - m.max.z);
+    expect(Math.hypot(dx, dz) - t.radius).toBeGreaterThanOrEqual(0.3);
+  });
+
+  it('has the same fittings relative to x0 in every box', () => {
+    const base = boxLayout(1);
+    for (const b of BOXES) {
+      const l = boxLayout(b);
+      expect(rel(l.manger.min.x, b)).toBeCloseTo(base.manger.min.x, 9);
+      expect(rel(l.manger.max.x, b)).toBeCloseTo(base.manger.max.x, 9);
+      expect(l.manger.min.z).toBe(base.manger.min.z);
+      expect(rel(l.trough.center.x, b)).toBeCloseTo(base.trough.center.x, 9);
+      expect(l.trough.center.z).toBe(base.trough.center.z);
+      expect(rel(l.sign.x, b)).toBeCloseTo(base.sign.x, 9);
+      expect(rel(l.bedding.min.x, b)).toBeCloseTo(base.bedding.min.x, 9);
+      expect(rel(l.place.horse.x, b)).toBeCloseTo(base.place.horse.x, 9);
+      expect(rel(l.place.pony.x, b)).toBeCloseTo(base.place.pony.x, 9);
+    }
+  });
+
+  it('lets the bedding cover the inner floor minus 0.05 m and puts the sign on the front plate', () => {
+    const l = boxLayout(2);
+    expect(l.bedding.min.x).toBeCloseTo(l.x0 + 0.05, 9);
+    expect(l.bedding.max.x).toBeCloseTo(l.x1 - 0.05, 9);
+    expect(l.bedding.min.z).toBeCloseTo(-3.45, 9);
+    expect(l.bedding.max.z).toBeCloseTo(-0.05, 9);
+    expect(l.sign.y).toBe(2);
+    expect(l.sign.z).toBeGreaterThan(l.front.z1);
+    const plate = l.front.plates[0];
+    expect(l.sign.x).toBeCloseTo((plate.x0 + plate.x1) / 2, 9);
+  });
+});
+
+describe('place of horse and pony', () => {
+  it('puts the chest of both sizes 0.95 m in front of the head wall, in every box', () => {
+    for (const b of BOXES) {
+      for (const size of ['horse', 'pony']) {
+        const p = horsePlace(b, size);
+        const l = boxLayout(b);
+        expect(p.chestX - l.headWallX).toBeCloseTo(0.95, 9);
+        // the chest is 0.20 m (horse) or 0.20 * 1.40 / 1.65 m (pony) in front of the origin
+        expect(p.x - 0.2 * p.scale).toBeCloseTo(p.chestX, 9);
+      }
+    }
+  });
+
+  it('turns the head to -X and puts the pony on its own centre line', () => {
+    const horse = horsePlace(4, 'horse');
+    const pony = horsePlace(4, 'pony');
+    expect(horse.heading).toBeCloseTo(-Math.PI / 2, 9);
+    expect(pony.heading).toBeCloseTo(-Math.PI / 2, 9);
+    expect(horse.z).toBe(-2.35);
+    expect(pony.z).toBe(-2.5);
+    expect(pony.scale).toBeCloseTo(1.4 / 1.65, 9);
+    expect(horse.scale).toBe(1);
+    expect(boxLayout(4).place).toEqual({ horse, pony });
+  });
+
+  it('treats an unknown size as a horse', () => {
+    expect(horsePlace(1, 'x')).toEqual(horsePlace(1, 'horse'));
+  });
+});
+
+describe('fixed parts', () => {
+  const parts = stableParts();
+  const intersects = (p, region) =>
+    p.min.x < region.max.x &&
+    p.max.x > region.min.x &&
+    p.min.y < region.max.y &&
+    p.max.y > region.min.y &&
+    p.min.z < region.max.z &&
+    p.max.z > region.min.z;
+
+  it('has named parts of the four materials with min below max', () => {
+    expect(new Set(parts.map((p) => p.material))).toEqual(
+      new Set(['shell', 'wood', 'metal', 'light']),
+    );
+    for (const p of parts) {
+      expect(p.name).toBeTruthy();
+      expect(p.min.x).toBeLessThan(p.max.x);
+      expect(p.min.y).toBeLessThan(p.max.y);
+      expect(p.min.z).toBeLessThan(p.max.z);
+    }
+  });
+
+  it('keeps the aisle free from the entrance to the wash bay', () => {
+    const aisle = { min: { x: 0.05, y: 0.02, z: 0.15 }, max: { x: 28.75, y: 2.6, z: 3.85 } };
+    expect(parts.filter((p) => intersects(p, aisle)).map((p) => p.name)).toEqual([]);
+    // also the fronts and the doors of all boxes stay out of it, with every door open
+    for (const b of BOXES) {
+      const l = boxLayout(b);
+      expect(l.front.z1).toBeLessThanOrEqual(0.15);
+      expect(l.door.z1).toBeLessThanOrEqual(0.15);
+    }
+  });
+
+  it('does not put anything into the free space of a box', () => {
+    for (const b of BOXES) {
+      const l = boxLayout(b);
+      const space = {
+        min: { x: l.x0 + 0.01, y: 0.02, z: -3.49 },
+        max: { x: l.x1 - 0.01, y: 3.0, z: -0.01 },
+      };
+      const names = parts.filter((p) => intersects(p, space)).map((p) => p.name);
+      expect(names).toEqual([]);
+    }
+  });
+
+  it('has closed outer walls: rear wall, entrance side and the end of the row', () => {
+    const names = parts.map((p) => p.name);
+    for (const n of ['rearWall.lower', 'rearWall.upper', 'entrance.west', 'boxRow.endWall']) {
+      expect(names).toContain(n);
+    }
+    const rear = parts.find((p) => p.name === 'rearWall.upper');
+    expect(rear.max.y).toBe(3.6);
+  });
+
+  it('builds the partitions like the front: wood to 1.2 m, bars to 2.2 m', () => {
+    for (let b = 1; b < BOX_COUNT; b += 1) {
+      const wood = parts.find((p) => p.name === `partition.${b}.wood`);
+      expect(wood.max.y).toBe(1.2);
+      const bars = parts.filter((p) => p.name === `partition.${b}.bar`);
+      expect(bars.length).toBeGreaterThan(10);
+      for (const bar of bars) {
+        expect(bar.max.y).toBe(2.2);
+        expect(bar.shape).toBe('prism');
+      }
+    }
+  });
+
+  it('puts the hose of the wash bay at the side wall', () => {
+    const holder = parts.find((p) => p.name === 'washBay.holder');
+    expect(holder.material).toBe('metal');
+    expect(holder.max.z).toBeCloseTo(4, 9);
+    expect(parts.find((p) => p.name === 'washBay.hose').material).toBe('metal');
+  });
+});

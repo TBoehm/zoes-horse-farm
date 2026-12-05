@@ -1,0 +1,465 @@
+// Limits, fixed gear allowance and memory of the stable (STA-012, rule 9 of the stable concept).
+import { beforeAll, describe, expect, it } from 'vitest';
+import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
+import { createGpuTracker } from '../../../../tests/support/gpu-tracker.js';
+import { sceneStats } from '../../../../tests/support/scene-stats.js';
+import { createRng } from '../textures.js';
+import { createStableScene } from './stable-scene.js';
+import {
+  GEAR_ALLOWANCE,
+  STABLE_LIMITS,
+  STABLE_STATIC_MB,
+  STABLE_TEXTURES,
+  gearAllowance,
+  horseLoad,
+  stableHorses,
+} from './stable-budget.js';
+import { horseTier } from './stable-lod.js';
+import {
+  QUALITY_PRESETS,
+  estimateGpuMemoryMB,
+  estimateStableMB,
+  fitPresetToBudget,
+} from '../quality.js';
+import {
+  HORSE_EXTRAS,
+  HORSE_GEOMETRY,
+  horseDrawCalls,
+  horseGeometryBytes,
+  horseTriangles,
+} from '../horse/render-metrics.js';
+
+const LEVELS = ['low', 'medium', 'high'];
+const MIB = 1024 * 1024;
+const ALL_BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+const occupied = (size) => ALL_BOXES.map((box) => ({ box, size }));
+
+describe('limits', () => {
+  it('holds the limits of the architecture per level and is frozen', () => {
+    expect(STABLE_LIMITS.low).toEqual({ triangles: 40000, drawCalls: 20, staticTriangles: 5500 });
+    expect(STABLE_LIMITS.medium).toEqual({
+      triangles: 50000,
+      drawCalls: 24,
+      staticTriangles: 8000,
+    });
+    expect(STABLE_LIMITS.high).toEqual({ triangles: 110000, drawCalls: 30, staticTriangles: 9000 });
+    expect(Object.isFrozen(STABLE_LIMITS)).toBe(true);
+    expect(Object.isFrozen(STABLE_LIMITS.low)).toBe(true);
+  });
+
+  it('holds the texture sizes and the static megabytes per level', () => {
+    expect(STABLE_TEXTURES).toEqual({ low: 128, medium: 256, high: 512 });
+    expect(STABLE_STATIC_MB).toEqual({ low: 1.5, medium: 1.75, high: 2 });
+  });
+});
+
+describe('gear allowance', () => {
+  it('is frozen and has a blanket and a saddle entry per detail level', () => {
+    expect(Object.isFrozen(GEAR_ALLOWANCE)).toBe(true);
+    for (const kind of ['blanket', 'saddle']) {
+      expect(Object.isFrozen(GEAR_ALLOWANCE[kind])).toBe(true);
+      for (const detail of LEVELS) {
+        const entry = GEAR_ALLOWANCE[kind][detail];
+        expect(Object.isFrozen(entry)).toBe(true);
+        expect(entry.triangles).toBeGreaterThan(0);
+        expect(entry.drawCalls).toBeGreaterThan(0);
+        expect(entry.bytes).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it.each(LEVELS)('covers the saddle gear and the reins of the horse model on %s', (detail) => {
+    const saddle = GEAR_ALLOWANCE.saddle[detail];
+    const tack = HORSE_GEOMETRY.horse.tack[detail];
+    expect(saddle.triangles).toBeGreaterThanOrEqual(tack.triangles + HORSE_EXTRAS.reins.triangles);
+    expect(saddle.bytes).toBeGreaterThanOrEqual(tack.bytes + HORSE_EXTRAS.reins.bytes);
+    expect(saddle.drawCalls).toBeGreaterThanOrEqual(
+      horseDrawCalls({ tier: 'full', tack: true }) - horseDrawCalls({ tier: 'full', tack: false }),
+    );
+  });
+
+  it.each(LEVELS)('saddle is at least the blanket on %s', (detail) => {
+    for (const key of ['triangles', 'drawCalls', 'bytes']) {
+      expect(GEAR_ALLOWANCE.saddle[detail][key]).toBeGreaterThanOrEqual(
+        GEAR_ALLOWANCE.blanket[detail][key],
+      );
+    }
+  });
+
+  it('a blanket is about 30 percent of the body', () => {
+    for (const detail of LEVELS) {
+      const body = HORSE_GEOMETRY.horse.body[detail].triangles;
+      expect(GEAR_ALLOWANCE.blanket[detail].triangles).toBeGreaterThanOrEqual(body * 0.3);
+    }
+  });
+
+  it('gearAllowance picks the saddle for the focus horse and the blanket otherwise', () => {
+    for (const detail of LEVELS) {
+      expect(gearAllowance({ detail, focus: true })).toBe(GEAR_ALLOWANCE.saddle[detail]);
+      expect(gearAllowance({ detail, focus: false })).toBe(GEAR_ALLOWANCE.blanket[detail]);
+      expect(gearAllowance({ detail })).toBe(GEAR_ALLOWANCE.blanket[detail]);
+    }
+  });
+
+  it('an unknown detail counts as low', () => {
+    expect(gearAllowance({ detail: 'x', focus: true })).toBe(GEAR_ALLOWANCE.saddle.low);
+  });
+});
+
+describe('stableHorses', () => {
+  it.each(LEVELS)('follows horseTier for every focus box on %s', (level) => {
+    for (const focusBox of [...ALL_BOXES, null]) {
+      const horses = stableHorses({ level, boxes: occupied('horse'), focusBox });
+      expect(horses).toHaveLength(8);
+      for (const h of horses) {
+        const tier = horseTier({ level, box: h.box, focusBox });
+        expect(h).toMatchObject({ size: 'horse', tier: tier.tier, detail: tier.detail });
+        expect(h.focus).toBe(h.box === focusBox);
+      }
+    }
+  });
+
+  it('a focus on a free box means nobody is in front of the camera', () => {
+    const horses = stableHorses({ level: 'high', boxes: [{ box: 1, size: 'horse' }], focusBox: 5 });
+    expect(horses).toEqual([
+      { box: 1, size: 'horse', tier: 'full', detail: 'medium', focus: false },
+    ]);
+  });
+
+  it('keeps the size of each horse', () => {
+    const horses = stableHorses({
+      level: 'low',
+      boxes: [
+        { box: 1, size: 'horse' },
+        { box: 2, size: 'pony' },
+      ],
+      focusBox: 2,
+    });
+    expect(horses.map((h) => h.size)).toEqual(['horse', 'pony']);
+  });
+
+  it('no boxes give no horses', () => {
+    expect(stableHorses({ level: 'low', boxes: [], focusBox: null })).toEqual([]);
+  });
+});
+
+describe('horseLoad', () => {
+  const load = (level, boxes, focusBox) => horseLoad(stableHorses({ level, boxes, focusBox }));
+
+  it('is zero without horses', () => {
+    expect(horseLoad([])).toEqual({ triangles: 0, drawCalls: 0, bytes: 0 });
+  });
+
+  it('adds the model and the gear of one horse', () => {
+    const horse = { size: 'horse', tier: 'full', detail: 'medium', focus: true };
+    const gear = GEAR_ALLOWANCE.saddle.medium;
+    const result = horseLoad([horse]);
+    expect(result.triangles).toBe(horseTriangles(horse) + gear.triangles);
+    expect(result.drawCalls).toBe(horseDrawCalls(horse) + gear.drawCalls);
+    expect(result.bytes).toBe(horseGeometryBytes([horse]) + gear.bytes);
+  });
+
+  it('counts the shared calm body once for eight calm horses of one size', () => {
+    const calm = { size: 'horse', tier: 'calm', detail: 'low', focus: false };
+    const eight = Array.from({ length: 8 }, () => calm);
+    const result = horseLoad(eight);
+    const gear = GEAR_ALLOWANCE.blanket.low;
+    expect(result.bytes).toBe(HORSE_GEOMETRY.horse.calmBody.low.bytes + 8 * gear.bytes);
+    expect(result.triangles).toBe(8 * (horseTriangles(calm) + gear.triangles));
+  });
+
+  it('counts the geometry once per size when horses and ponies stand together', () => {
+    const calm = (size) => ({ size, tier: 'calm', detail: 'low', focus: false });
+    const both = horseLoad([calm('horse'), calm('pony'), calm('horse'), calm('pony')]);
+    const gear = GEAR_ALLOWANCE.blanket.low;
+    expect(both.bytes).toBe(2 * HORSE_GEOMETRY.horse.calmBody.low.bytes + 4 * gear.bytes);
+  });
+
+  it('a pony counts like a horse', () => {
+    const one = (size) => horseLoad([{ size, tier: 'full', detail: 'low', focus: false }]);
+    expect(one('pony')).toEqual(one('horse'));
+  });
+
+  it.each(LEVELS)('eight horses with the stable stay within the limit on %s', (level) => {
+    const limit = STABLE_LIMITS[level];
+    for (const size of ['horse', 'pony']) {
+      for (const focusBox of [...ALL_BOXES, null]) {
+        const result = load(level, occupied(size), focusBox);
+        expect(result.triangles + limit.staticTriangles).toBeLessThanOrEqual(limit.triangles);
+      }
+    }
+    const mixed = ALL_BOXES.map((box) => ({ box, size: box % 2 ? 'horse' : 'pony' }));
+    for (const focusBox of [...ALL_BOXES, null]) {
+      const result = load(level, mixed, focusBox);
+      expect(result.triangles + limit.staticTriangles).toBeLessThanOrEqual(limit.triangles);
+    }
+  });
+
+  it('the focus horse costs the saddle allowance, the others the blanket allowance', () => {
+    const withFocus = load('low', occupied('horse'), 3);
+    const noFocus = load('low', occupied('horse'), null);
+    expect(withFocus.triangles).toBeGreaterThan(noFocus.triangles);
+  });
+});
+
+describe('estimateStableMB', () => {
+  const WINDOW = { cssWidth: 1280, cssHeight: 800, devicePixelRatio: 1 };
+  const textureMB = (level) => (2 * STABLE_TEXTURES[level] ** 2 * 4 * (4 / 3)) / MIB;
+
+  it('counts frame buffer, baseline, textures and static part of the empty stable on low', () => {
+    // no antialiasing: two colour buffers and one depth buffer of 4 bytes per pixel
+    const frame = (1280 * 800 * 12) / MIB;
+    const expected = frame + 16 + textureMB('low') + STABLE_STATIC_MB.low;
+    expect(estimateStableMB(QUALITY_PRESETS.low, WINDOW)).toBeCloseTo(expected, 6);
+  });
+
+  it('counts the multisampled frame buffer like the arena', () => {
+    const preset = { ...QUALITY_PRESETS.low, antialias: true };
+    const plain = estimateStableMB(QUALITY_PRESETS.low, WINDOW);
+    const aa = estimateStableMB(preset, WINDOW);
+    const arena =
+      estimateGpuMemoryMB(preset, WINDOW) - estimateGpuMemoryMB(QUALITY_PRESETS.low, WINDOW);
+    expect(aa - plain).toBeCloseTo(arena, 6);
+  });
+
+  it.each(LEVELS)('counts the textures and the static part of %s', (level) => {
+    const small = { ...WINDOW, cssWidth: 100, cssHeight: 100 };
+    const preset = { ...QUALITY_PRESETS[level], antialias: false, pixelRatio: 1 };
+    const frame = (100 * 100 * 12) / MIB;
+    expect(estimateStableMB(preset, small)).toBeCloseTo(
+      frame + 16 + textureMB(level) + STABLE_STATIC_MB[level],
+      6,
+    );
+  });
+
+  it('is larger by exactly the bytes of the horses', () => {
+    const horses = stableHorses({
+      level: 'medium',
+      boxes: occupied('horse'),
+      focusBox: 2,
+    });
+    const preset = QUALITY_PRESETS.medium;
+    const delta = estimateStableMB(preset, WINDOW, { horses }) - estimateStableMB(preset, WINDOW);
+    expect(delta).toBeCloseTo(horseLoad(horses).bytes / MIB, 9);
+  });
+
+  it('shadows, environment map, scenery and the textures of the world do not count', () => {
+    const base = QUALITY_PRESETS.high;
+    const plain = estimateStableMB(base, WINDOW);
+    const other = {
+      ...base,
+      shadows: false,
+      shadowMapSize: 0,
+      envMap: false,
+      envDensity: 0,
+      grassTufts: 0,
+      grazingHorses: 0,
+    };
+    expect(estimateStableMB(other, WINDOW)).toBe(plain);
+    const hugeTextures = [{ width: 4096, height: 4096, normal: false }];
+    expect(estimateStableMB(base, { ...WINDOW, textures: hugeTextures })).toBe(plain);
+  });
+
+  it('does not change the estimate of the arena', () => {
+    expect(estimateGpuMemoryMB(QUALITY_PRESETS.low, WINDOW)).toBeCloseTo(
+      (1280 * 800 * 12) / MIB + 16 + 0.2 * 2 + 16 / 1024 + (2 * 512 * 512 * 4 * (4 / 3)) / MIB,
+      6,
+    );
+  });
+});
+
+const MIXES = {
+  horses: occupied('horse'),
+  ponies: occupied('pony'),
+  mixed: ALL_BOXES.map((box) => ({ box, size: box % 2 ? 'horse' : 'pony' })),
+};
+
+describe('the stable never needs more memory than the arena (rule 9)', () => {
+  const stableMB = (preset, ctx, boxes, focusBox) =>
+    estimateStableMB(preset, ctx, {
+      horses: stableHorses({ level: preset.level, boxes, focusBox }),
+    });
+
+  it.each(LEVELS)('on %s with eight horses, every mix and every focus box', (level) => {
+    const ctx = { cssWidth: 1280, cssHeight: 800, devicePixelRatio: 1.5 };
+    const arena = estimateGpuMemoryMB(QUALITY_PRESETS[level], ctx);
+    for (const boxes of Object.values(MIXES)) {
+      for (const focusBox of [...ALL_BOXES, null]) {
+        expect(stableMB(QUALITY_PRESETS[level], ctx, boxes, focusBox)).toBeLessThanOrEqual(arena);
+      }
+    }
+  });
+
+  it('for every result of fitPresetToBudget over windows, ratios, antialiasing and budgets', () => {
+    const windows = [
+      [568, 320],
+      [1024, 768],
+      [1280, 800],
+      [1920, 1080],
+      [2560, 1440],
+    ];
+    for (const level of LEVELS) {
+      for (const [cssWidth, cssHeight] of windows) {
+        for (const devicePixelRatio of [1, 1.5, 2, 3]) {
+          for (const antialias of [true, false]) {
+            for (const budget of [64, 96, 160, 256, 512, 1024]) {
+              const ctx = { cssWidth, cssHeight, devicePixelRatio, antialias };
+              const { preset } = fitPresetToBudget(QUALITY_PRESETS[level], ctx, budget);
+              const arena = estimateGpuMemoryMB(preset, ctx);
+              for (const boxes of Object.values(MIXES)) {
+                const stable = stableMB(preset, ctx, boxes, 3);
+                expect(stable).toBeLessThanOrEqual(arena);
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('also with the textures of a real world', () => {
+    const textures = [
+      { width: 512, height: 512, normal: false },
+      { width: 512, height: 512, normal: false },
+    ];
+    for (const level of LEVELS) {
+      const ctx = { cssWidth: 1280, cssHeight: 800, devicePixelRatio: 2, textures };
+      const { preset } = fitPresetToBudget(QUALITY_PRESETS[level], ctx, 96);
+      expect(stableMB(preset, ctx, MIXES.mixed, 2)).toBeLessThanOrEqual(
+        estimateGpuMemoryMB(preset, ctx),
+      );
+    }
+  });
+});
+
+describe('the real stable scene', () => {
+  beforeAll(() => installFakeCanvas());
+
+  const renderer = () => ({
+    shadowMap: { enabled: true },
+    capabilities: { getMaxAnisotropy: () => 8 },
+  });
+  const build = (level) =>
+    createStableScene(renderer(), { quality: QUALITY_PRESETS[level], rng: createRng(12) });
+  const run = (stable, seconds) => {
+    for (let t = 0; t < seconds - 1e-9; t += 0.1) stable.update(0.1);
+  };
+  const startEffects = (stable) => {
+    stable.burst('dust', { x: 10, y: 0.2, z: -2 }, 1);
+    stable.burst('straw', { x: 11, y: 0.5, z: -2 }, 1);
+    stable.burst('water', { x: 12, y: 0.8, z: -2 }, 1);
+  };
+  const bytesOf = (root) => {
+    let bytes = 0;
+    const seen = new Set();
+    root.traverse((o) => {
+      if (!o.geometry || seen.has(o.geometry)) return;
+      seen.add(o.geometry);
+      for (const a of Object.values(o.geometry.attributes)) bytes += a.array.byteLength;
+      if (o.geometry.index) bytes += o.geometry.index.array.byteLength;
+      if (o.isInstancedMesh) bytes += o.instanceMatrix.array.byteLength;
+    });
+    return bytes;
+  };
+
+  it('stays within the draw calls with all three effects running', () => {
+    for (const level of LEVELS) {
+      const stable = build(level);
+      startEffects(stable);
+      run(stable, 0.3);
+      expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
+      stable.dispose();
+    }
+  });
+
+  it('stays within the draw calls with fronts hidden, half hidden and a door open', () => {
+    for (const level of LEVELS) {
+      const stable = build(level);
+      stable.setFront(1, false);
+      stable.setFront(2, false, { animate: true });
+      stable.setDoor(3, true);
+      stable.setDoor(4, true, { animate: true });
+      startEffects(stable);
+      run(stable, 0.2);
+      expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
+      stable.dispose();
+    }
+  });
+
+  it('keeps the triangles of the stable below the static limit', () => {
+    for (const level of LEVELS) {
+      const stable = build(level);
+      expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(
+        STABLE_LIMITS[level].staticTriangles,
+      );
+      startEffects(stable);
+      run(stable, 0.2);
+      expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(
+        STABLE_LIMITS[level].staticTriangles,
+      );
+      stable.dispose();
+    }
+  });
+
+  it('keeps the eight horses of every occupancy with the stable below the triangle limit', () => {
+    for (const level of LEVELS) {
+      for (const boxes of Object.values(MIXES)) {
+        for (const focusBox of [null, 1, 3, 8]) {
+          const load = horseLoad(stableHorses({ level, boxes, focusBox }));
+          expect(load.triangles).toBeLessThanOrEqual(STABLE_LIMITS[level].triangles);
+          expect(load.triangles + STABLE_LIMITS[level].staticTriangles).toBeLessThanOrEqual(
+            STABLE_LIMITS[level].triangles,
+          );
+        }
+      }
+    }
+  });
+
+  it('holds geometry, instance buffers and effect pools within STABLE_STATIC_MB', () => {
+    for (const level of LEVELS) {
+      const stable = build(level);
+      expect(bytesOf(stable.scene) / (1024 * 1024)).toBeLessThanOrEqual(STABLE_STATIC_MB[level]);
+      stable.dispose();
+    }
+  });
+
+  it('builds both textures with the edge of the level', () => {
+    for (const level of LEVELS) {
+      const stable = build(level);
+      const edges = new Set();
+      stable.scene.traverse((o) => {
+        for (const m of [o.material].flat()) {
+          if (m?.map) edges.add(m.map.image.width);
+        }
+      });
+      expect([...edges]).toEqual([STABLE_TEXTURES[level]]);
+      stable.dispose();
+    }
+  });
+
+  it('gives everything back on evictGpu, after high to low and after a lost context', () => {
+    const gpuOf = (stable) => {
+      const tracker = createGpuTracker({ scene: stable.scene, renderer: renderer() });
+      tracker.compile(stable.compileRoot);
+      return tracker;
+    };
+    const empty = { programs: 0, materials: 0, geometries: 0, instanced: 0 };
+    for (const level of LEVELS) {
+      const stable = build(level);
+      const tracker = gpuOf(stable);
+      expect(tracker.snapshot().geometries).toBeGreaterThan(0);
+      stable.evictGpu();
+      expect(tracker.snapshot()).toEqual(empty);
+      stable.dispose();
+    }
+    // high to low: the old textures and pools are freed, then everything goes
+    const stable = build('high');
+    const high = gpuOf(stable);
+    stable.setQuality(QUALITY_PRESETS.low, { gpu: true });
+    const low = gpuOf(stable);
+    stable.evictGpu();
+    expect(high.snapshot()).toEqual(empty);
+    expect(low.snapshot()).toEqual(empty);
+    stable.dispose();
+  });
+});
