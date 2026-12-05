@@ -31,10 +31,11 @@ Ist (nach STA-016, SRT-012, STA-021 und STA-022):
   Speicherfeld für den eigenen Merker gibt es seit STA-007.
 
 Datei-Ownership laut Architektur:
-- Im Stall-Bildschirm ergänzt dieses Ticket ein eigenes Modul (Ansicht der Tipps und ?-Button) und
-  eine Registrierzeile in `stable-screen.js`. Die Architektur nennt für dieses Modul keinen
+- Im Stall-Bildschirm ergänzt dieses Ticket ein eigenes Modul (Ansicht der Tipps, ?-Button, Merker)
+  und eine Registrierzeile in `stable-screen.js`. Die Architektur nennt für dieses Modul keinen
   Dateinamen. Die übrigen Dateien des Stall-Bildschirms bleiben unverändert; den Platz des
-  ?-Buttons hält das Layout aus STA-016 schon frei.
+  ?-Buttons hält das Layout aus STA-016 schon frei. Bei offener Auswahl ersetzt der Rahmen der
+  Auswahlen aus STA-016 diesen Platz durch die Buttons der Auswahl.
 - Es ergänzt nur seinen Abschnitt in `i18n/stable.js` und `styles/stable.css` (beide von STA-016
   angelegt) und legt eine eigene Smoke-Datei an. `tests/smoke/stable.spec.js` gehört STA-016.
 - Dieses Ticket läuft in Welle 4 allein (nach STA-022). Es gibt keine parallele Änderung an
@@ -195,8 +196,8 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
 - [ ] Nach „Verstanden" ist das Kind wieder in der Ansicht, aus der es den Abschnitt geöffnet hat:
   in der Gasse vor derselben Box bzw. in der Nahansicht desselben Pferdes (Regel 37).
 - [ ] Bei offener Auswahl gibt es den ?-Button nicht: Solange „Füttern", „Putzen", „Box" oder „Nach
-  dem Ritt" offen ist, ist er nicht zu sehen. Das gilt auch während Trockenführen und Abspritzen
-  (Regeln 6, 37).
+  dem Ritt" offen ist, ist er nicht zu sehen, auch nicht ausgegraut. Das gilt auch während
+  Trockenführen und Abspritzen (Regeln 6, 37).
 - [ ] Ist die Auswahl geschlossen (mit „Zurück" oder nach Trockenführen bzw. Abspritzen), ist der
   ?-Button wieder da (Regeln 6, 22, 37).
 - [ ] In „Aussehen/Name", in der Wahl nach „Reiten" und während eines Einzugs gibt es keinen
@@ -260,11 +261,13 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
   „Schichten und neue Module" (`help-sections.js`, `help-panel.js`), „Datenformat"
   (`settings.stableHelpSeen`), „i18n", „Tests" (Smoke), „Umsetzungswellen und Datei-Ownership"
   (Reihenfolge in Welle 4, `stable-screen.js`)
-- Vorgänger: STA-016 (Stall-Bildschirm);
-  [SRT-012](../../springreiten-trainer/tasks/SRT-012-web-bedienungs-tipps.md) (Bedienungs-Tipps);
-  STA-021 („Zum Stall", „Zurück" aus der Parcours-Auswahl); STA-022 (Einzüge nach den Tipps)
+- Vorgänger: STA-016 (Stall-Bildschirm, Layout mit Platz für den ?-Button, Abschnitte in Texten und
+  Styles); [SRT-012](../../springreiten-trainer/tasks/SRT-012-web-bedienungs-tipps.md)
+  (Bedienungs-Tipps); STA-021 („Zum Stall", „Zurück" aus der Parcours-Auswahl); STA-022 (Einzüge
+  nach den Tipps)
+- Nachfolger: STA-024 (Gesamt-Prüfung)
 - Verwandt: STA-003 (Navigation), STA-006 (Klang), STA-007 (Speicherfeld des Merkers), STA-018 bis
-  STA-020 (Auswahlen, die den ?-Button ersetzen), STA-024 (Gesamt-Prüfung)
+  STA-020 (Auswahlen, die den ?-Button ersetzen)
 - Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
 ## Definition of Ready

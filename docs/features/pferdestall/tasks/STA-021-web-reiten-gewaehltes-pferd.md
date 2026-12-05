@@ -91,9 +91,10 @@ direkt zu diesem Pferd zurück.
     - Dieses Ticket füllt `src/adapters/ui/screens/stable/ride-choice.js` (Ansicht `rideChoice`:
       Buttons der Wahl, Satteln, Rückweg, Start). `stable-screen.js` und `stable-hud.js` gehören
       STA-016 und bleiben unverändert; eine Registrierzeile ist nicht nötig. Was das Modul braucht
-      (Szene, Navigation mit ihren Effekten, Stall-Dienst, Weg zum Verlassen des Stalls, Meldung
-      bei Verlust und Wiederherstellung der 3D-Darstellung), gibt ihm die feste Schnittstelle aus
-      STA-016. Kamera und ausgeblendete Vorderwand wie in der Nahansicht (STA-013).
+      (Szene, Navigation mit ihren Effekten, Stall-Dienst und Dienste der App, Weg zum Verlassen
+      des Stalls, Meldung bei Verlust und Wiederherstellung der 3D-Darstellung), gibt ihm die feste
+      Schnittstelle aus STA-016. Kamera und ausgeblendete Vorderwand wie in der Nahansicht
+      (STA-013).
     - Satteln über `stable.play('saddleUp', box)` (Ablauf aus STA-013; Sattel, Zaum und die nicht
       gezeichnete Decke aus STA-010). Die Wahl wartet nicht auf das Ende des Ablaufs. Beim Rückweg
       in die Nahansicht wird ein noch laufendes Satteln abgebrochen (`cancel()`), und das Pferd

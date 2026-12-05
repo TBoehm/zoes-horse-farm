@@ -97,30 +97,32 @@ ein Pferd wartet, erlebt im Stall den Einzug und gibt dem Pferd Namen und Ausseh
     - Dieses Ticket füllt `src/adapters/ui/screens/stable/move-in.js` (Ansicht `moveIn`). Es
       ersetzt den Zwischenstand aus STA-016 (Einzugs-Schritt ohne Animation sofort abgeschlossen).
       Eine Registrierzeile ist nicht nötig. Was das Modul braucht (Szene, Navigation, Lesemodell
-      des Stalls, Registrier-Stelle für neue Pferde, zufriedene Reaktion, Meldung bei Verlust der
-      3D-Darstellung), gibt ihm die feste Schnittstelle aus STA-016.
+      des Stalls, Nachführen des Bestands, Registrier-Stelle für neue Pferde, zufriedene Reaktion,
+      Meldung bei Verlust der 3D-Darstellung), gibt ihm die feste Schnittstelle aus STA-016.
     - Ablauf im Modul: Es startet `stable.play('moveIn', box)` aus STA-013 und zeigt den Text
       `stable.moveIn`. Im Bild erscheint das Pferd über `play('moveIn')`, nicht über `setRoster`.
-      Ist das Pferd angekommen, führt das Modul den Bestand nach (`setRoster` mit dem Lesemodell):
-      Die Szene übernimmt das Pferd ohne Sprung, und Krippe und Tränke der Box sind gefüllt
-      (STA-013). Das Modul ruft `setSupplies` nicht selbst auf. Danach zeigt es die zufriedene
-      Reaktion des Pferdes (`emote('content')` aus STA-011 mit Glanz aus STA-010, Schnauben und
-      Wiehern aus STA-006) auf demselben Weg wie der gemeinsame Pflege-Weg; es baut keine zweite
-      Fassung dieser Reaktion. Zum Schluss meldet es `moveInDone`.
+      Ist das Pferd angekommen, führt das Modul den Bestand nach, über die eine Stelle des
+      Stall-Bildschirms dafür (Szene über `setRoster`, Anzeige aus dem Lesemodell; STA-016): Die
+      Szene übernimmt das Pferd ohne Sprung, und Krippe und Tränke der Box sind gefüllt (STA-013).
+      Das Modul ruft `setSupplies` nicht selbst auf. Danach zeigt es die zufriedene Reaktion des
+      Pferdes (`emote('content')` aus STA-011 mit Glanz aus STA-010, Schnauben und Wiehern aus
+      STA-006) über die einzeln abrufbare zufriedene Reaktion des gemeinsamen Pflege-Wegs; es baut
+      keine zweite Fassung dieser Reaktion. Zum Schluss meldet es dem Stall-Bildschirm das Ende
+      des Schritts; der Bildschirm meldet der Navigation `moveInDone` (STA-016).
     - Der Effekt `moveIn` der Navigation entsteht mit dem Eintritt in die Ansicht `moveIn`; beginnt
       der Einstieg direkt mit einem Einzug, liefert ihn schon `enterStable`. Der Stall-Bildschirm
       führt ihn seit STA-016 aus: Er legt das Pferd sofort über `moveIn(store, box)` aus
       `src/application/stable-service.js` an (damit gespeichert). Dieses Ticket ändert daran
       nichts; es prüft es mit dem Einzug im Spiel.
     - Verlust der 3D-Darstellung während des Einzugs: Das Modul beendet den Ablauf sofort
-      (`cancel()`, das Pferd steht in seiner Box) und meldet `moveInDone` (Navigation aus STA-003,
-      Hinweis-Ebene aus STA-016). Auch dann führt es den Bestand nach. Die zufriedene Reaktion
-      wird in diesem Fall nicht nachgeholt.
-    - Einstiegs-Reihenfolge: Der Stall-Bildschirm gibt der Navigation ab diesem Ticket die
-      anstehenden Einzüge mit (`facts.pending` aus `pendingMoveIns`), beim Öffnen und während des
-      Besuchs. Die Stelle dafür gehört zur festen Schnittstelle von `move-in.js`; bis zu diesem
-      Ticket liefert die Datei dort keine Einzüge. Die Ansicht `editor` (`afterMoveIn`) stellt
-      `appearance-editor.js` aus STA-017 dar.
+      (`cancel()`, das Pferd steht in seiner Box), führt den Bestand nach und meldet das Ende des
+      Schritts, sodass die Navigation `moveInDone` bekommt (Navigation aus STA-003, Hinweis-Ebene
+      aus STA-016). Die zufriedene Reaktion wird in diesem Fall nicht nachgeholt.
+    - Einstiegs-Reihenfolge: Der Stall-Bildschirm fragt `move-in.js` nach den anstehenden Einzügen
+      für die Fakten der Navigation (`facts.pending`; feste Schnittstelle aus STA-016). Ab diesem
+      Ticket liefert die Datei sie aus `pendingMoveIns`, beim Öffnen und während des Besuchs; bis
+      dahin liefert sie keine. Die Ansicht `editor` (`afterMoveIn`) stellt `appearance-editor.js`
+      aus STA-017 dar.
     - `src/adapters/ui/announce-toast.js` (aus `screens/profile/badge-toast.js` verallgemeinert,
       samt Unit-Test): Einblendung „neues Pferd" beim Reiten und im Stall; Text `stable.announce`.
       Die Einblendung der Auszeichnungen nutzt danach dasselbe Modul und bleibt für das Kind
@@ -138,7 +140,8 @@ ein Pferd wartet, erlebt im Stall den Einzug und gibt dem Pferd Namen und Ausseh
     - Texte und Styles: `stable.moveIn`, `stable.announce`, `menu.stableNew` und `results.newHorse`
       (DE und EN) im eigenen Abschnitt von `i18n/stable.js`; Styles für Einzug und Zeichen am
       Menüeintrag im eigenen Abschnitt von `styles/stable.css`. Der bestehende Text
-      `reset.question` (Deutsch und Englisch) wird ergänzt.
+      `reset.question` (Deutsch und Englisch) wird an seiner bisherigen Stelle ergänzt
+      (`i18n/profile.js`).
     - Eigene Smoke-Datei `tests/smoke/stable-move-in.spec.js` (Ergebnisanzeige mit Ankündigung,
       Einblendung beim Reiten und im Stall, Zeichen am Menüeintrag, Einzug bei allen drei
       Einstiegen, zwei Einzüge nacheinander, Einzug während eines Besuchs, Neuladen und Verlust der
