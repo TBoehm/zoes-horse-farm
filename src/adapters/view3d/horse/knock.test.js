@@ -1,5 +1,6 @@
 // Knocked jumps (rule 23, SRT-016) on the real horse model: at the frame of the railDown event the
-// touching hooves are at the pole, whatever the take-off distance, the speed and the frame rate.
+// touching hooves are at the pole, for the approaches listed in SRT-016 criterion 2 (take-off
+// sweeps at 60 and 30 fps, beyond the zone, angled 20/28 deg, oxer hind contact on the front rail).
 // The sim runs with the real frame time and feeds the real horse; the hooves are measured on the
 // bones of the rendered model.
 import { describe, expect, it } from 'vitest';

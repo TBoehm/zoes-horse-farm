@@ -15,7 +15,8 @@ Regel später.
 Folgeticket zu den bekannten Einschränkungen von [SRT-016](SRT-016-web-abwurf-sichtbar.md). Es ist
 älteres Verhalten (auf `work/srt-017` und auf SRT-016 gleich), der Abwurf (Regel 23) macht es nur
 sichtbarer. Regel 23 verlangt, dass ein sauberer Sprung unverändert bleibt; dieses Ticket ändert
-bewusst die Beinhaltung des sauberen Sprungs, damit die Beine nicht mehr durch stehende Stangen laufen.
+bewusst die Beinhaltung des sauberen Sprungs, damit die Beine nicht mehr durch stehende Stangen
+laufen.
 
 Messung am gerenderten Modell (Abstand jedes Vertex des Skinned Mesh zu den Stangenzylindern aus
 `polesOf`, saubere Sprünge mit Risiko 0):
@@ -115,8 +116,8 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 - [ ] Nach einer Vorderberührung bewegen sich die Vorderhufe je Bild höchstens 1,15-mal so schnell
   (relativ zum Pferd) wie im sauberen Sprung vom selben Absprung (Regel 24).
 - [ ] Die Hufposition am Fall-Frame (knock.test.js) und die Geschmeidigkeit (continuity.test.js)
-  bleiben innerhalb der Grenzen, die die bestehenden Tests setzen, soweit AK 6 sie nicht
-  verschärft; die Wachen „nicht schlechter als gemessen“ werden dann auf die neuen Grenzen
+  bleiben innerhalb der Grenzen, die die bestehenden Tests setzen, soweit AK 4 und AK 6 sie
+  nicht verschärfen; die Wachen „nicht schlechter als gemessen“ werden dann auf die neuen Grenzen
   gesetzt (Regeln 23, 24).
 
 ## Links

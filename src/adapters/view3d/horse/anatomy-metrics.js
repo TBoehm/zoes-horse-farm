@@ -208,8 +208,9 @@ export function hindquarterGap(geometry) {
 /**
  * Side view of posed vertices: area (m²) of the see-through holes inside the silhouette of the
  * left half of the body (x ≥ `midline`, so the tail is left out) within the box [z0, z1] × [y0, y1].
- * The triangles are rasterised into a grid; background cells that cannot reach the border of the box are holes (open air next
- * to the body does not count). `positions` is a flat x, y, z array, `index` the triangle indices.
+ * The triangles are rasterised into a grid; background cells that cannot reach the border of the
+ * box are holes (open air next to the body does not count). `positions` is a flat x, y, z array,
+ * `index` the triangle indices.
  */
 export function enclosedHoleArea(positions, index, [z0, z1, y0, y1], cell = 0.01, midline = 0.08) {
   const nz = Math.ceil((z1 - z0) / cell);
@@ -232,7 +233,7 @@ export function enclosedHoleArea(positions, index, [z0, z1, y0, y1], cell = 0.01
     if (Math.abs(area) < 1e-12) continue;
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
-        // a cell is covered when its centre lies in the triangle or the triangle touches it closely
+        // a cell is covered when its centre lies in the triangle
         const cz = i + 0.5;
         const cy = j + 0.5;
         const w0 = ((zs[1] - cz) * (ys[2] - cy) - (zs[2] - cz) * (ys[1] - cy)) / area;

@@ -8,7 +8,8 @@ das „Wie": Module, Schnittstellen, Koordinaten, Datei-Ownership. Abweichungen 
 
 - Vite 8 (statisch, `base: './'`), Vanilla-JS ES-Module (kein TypeScript, keine Typprüfung als Gate),
   three.js 0.186 (`import * as THREE from 'three'`).
-- Tests: Vitest (`src/**/*.test.js` und `tests/**/*.test.js`, Umgebung `node`; DOM-Tests per `// @vitest-environment jsdom`).
+- Tests: Vitest (`src/**/*.test.js` und `tests/**/*.test.js`, Umgebung `node`; DOM-Tests per
+  `// @vitest-environment jsdom`).
 - Lint: ESLint 10 flat config, Format: Prettier (singleQuote, printWidth 100).
 - Smoke: Playwright gegen `vite preview` (Port 4173; `SMOKE_PORT` wählt einen anderen Port, damit
   parallele Checkouts ihre Smoke-Tests gleichzeitig laufen lassen können), nur in Chromium (lokal und in CI; `SMOKE_BROWSERS`
@@ -96,9 +97,11 @@ erzwingt die Grenzen.
 
 ### Ports (als Parameter injiziert)
 
-- `store`: `{ get(section), update(section, fn), updateThrough(section, fn), onChange(section, fn) }` – Adapter:
-  `adapters/storage`. `update` gibt den **bereinigten** neuen Bereich zurück (nicht, was die Funktion geliefert hat).
-  `updateThrough` ändert nur einen Bereich gegen den gespeicherten Stand (siehe unten).
+- `store`:
+  `{ get(section), update(section, fn), updateThrough(section, fn), onChange(section, fn) }` –
+  Adapter: `adapters/storage`. `update` gibt den **bereinigten** neuen Bereich zurück (nicht, was
+  die Funktion geliefert hat). `updateThrough` ändert nur einen Bereich gegen den gespeicherten
+  Stand (siehe unten).
 - `clock`: `{ nowIso(), nowMs() }` für Auszeichnungs-Datum und Zeitspannen (Absturzwächter); Zeit im Spiel
   kommt als `dt`.
 - `rng`: `() => number` in [0, 1) – Domain nutzt nie `Math.random()` direkt.
@@ -787,11 +790,12 @@ Rückwärtsrichten und Halt. Bausteine, alle rein (ohne three.js) und einzeln ge
   Schweifschläge; der `rng` wird injiziert (`createHorse({ rng })`), Tests sind deterministisch.
 - **Körperbau und Beckenbewegung** (SRT-017, Regel 24): Das Rumpfmodell (`horse/geometry.js`
   `TORSO`, Ruhepose `horse/anatomy.js`) hat Widerrist 1,66 m, Kruppe 1,66 m, Körperlänge Buggelenk
-  bis Sitzbeinhöcker 1,72 m (1,04 × Widerrist), Sitzbeinhöcker 8 cm hinter dem sichtbaren Schweifansatz (Haarnetz `TAIL_PTS[0]`, 3 cm vor dem Schweifknochen),
-  Hinterhand von hinten höchstens so breit wie der Rumpf (0,60 m), ≈ 0,50 m (0,30–0,31 × Widerrist)
-  über den Hüfthöckern, Sprunggelenke deutlich schmaler. Die Maße messen die reinen Hilfsfunktionen
-  in `horse/anatomy-metrics.js` (Torso-Tabelle und Mesh, alle Stufen; Körperlänge und Lot zusätzlich
-  am Mesh gemessen, das Lot auch am stehenden, geposten Pferd), abgesichert in
+  bis Sitzbeinhöcker 1,72 m (1,04 × Widerrist), Sitzbeinhöcker 8 cm hinter dem sichtbaren
+  Schweifansatz (Haarnetz `TAIL_PTS[0]`, 3 cm vor dem Schweifknochen), Hinterhand von hinten
+  höchstens so breit wie der Rumpf (0,60 m), ≈ 0,50 m (0,30–0,31 × Widerrist) über den Hüfthöckern,
+  Sprunggelenke deutlich schmaler. Die Maße messen die reinen Hilfsfunktionen in
+  `horse/anatomy-metrics.js` (Torso-Tabelle und Mesh, alle Stufen; Körperlänge und Lot zusätzlich am
+  Mesh gemessen, das Lot auch am stehenden, geposten Pferd), abgesichert in
   `anatomy-metrics.test.js`. Das Becken (`spineRear`) rollt und kippt mit der Gangart (`gaits.js`
   `PELVIS`, `bodySample` → `pelvisRoll`/`pelvisPitch`; Schritt ±5°, Trab ±3°, Galopp Kruppe senkt
   sich in der Mitte der Hinterhand-Stütze, im Halt still). Die Oberschenkel hängen am Becken: damit

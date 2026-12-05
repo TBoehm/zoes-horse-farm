@@ -285,7 +285,7 @@ describe('Contact moment of a knockdown (rule 23)', () => {
   });
 
   it('contactMoment: a contact in the first instants of the jump waits for the legs to reach it', () => {
-    // a long jump of 1.2 s: the raw front contact comes at a share of about 0.04
+    // a long jump of 1.2 s: the raw front contact comes at a share of about 0.065
     const early = { ...span, railU: 0, u0: -0.3, uEnd: 2, duration: 1.2 };
     const raw = contactShare('front', early, TUNING);
     expect(raw * early.duration).toBeLessThan(C.minDelay);
@@ -298,7 +298,7 @@ describe('Contact moment of a knockdown (rule 23)', () => {
   });
 
   it('contactMoment: the hooves trail the chest by maxTrail at most, the pole falls earlier then', () => {
-    // fast and short: the legs would have to wait 0.15 s, the chest would be 0.8 m past the pole
+    // fast and short: the legs would have to wait 0.15 s, the chest would be 0.58 m past the pole
     const fast = { railU: 0, u0: -0.3, uEnd: 5, duration: 0.9 };
     const wait = C.minDelay / fast.duration;
     const m = contactMoment('front', fast, TUNING);
