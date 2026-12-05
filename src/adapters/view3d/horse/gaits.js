@@ -154,36 +154,64 @@ export function legSample(gait, leg, phi, v, f, lead = 1, out = {}) {
   return out;
 }
 
-/** Body motion per gait: bob, pitch, head nod, roll. */
+/**
+ * Pelvis motion (rule 24, SRT-017): extra rotation of the hindquarters against the trunk, in rad.
+ * Peak values per gait: the pelvis rolls ±5° in the walk (the hip of the swinging hind leg rises),
+ * ±3° in the trot; the croup tilts about ±2° (trot), lowers when the hind legs reach under in the
+ * canter. In the halt it is still. `lever` is the distance of the croup from the pelvis pivot.
+ */
+export const PELVIS = Object.freeze({
+  rollWalk: 0.09,
+  rollTrot: 0.052,
+  rollCanter: 0.04,
+  pitchWalk: 0.025,
+  pitchTrot: 0.035,
+  pitchCanter: 0.09,
+  lever: 0.4,
+});
+
+/** Body motion per gait: bob, pitch, head nod, roll, pelvis roll and pitch (+ = croup up). */
 export function bodySample(gait, phi, v, lead = 1, out = {}) {
   const TAU = Math.PI * 2;
   out.bob = 0;
   out.pitch = 0;
   out.neck = 0;
   out.roll = 0;
+  out.pelvisRoll = 0;
+  out.pelvisPitch = 0;
   if (gait === 'walk') {
     const a = clamp(v / 1.6, 0, 1);
     out.bob = -0.012 * a * (0.5 + 0.5 * Math.cos(2 * TAU * (phi - 0.12)));
     // head nods twice per cycle, low when a foreleg lands
     out.neck = 0.06 * a * Math.cos(2 * TAU * (phi - 0.3));
     out.roll = 0.018 * a * Math.sin(TAU * (phi - 0.1));
+    // the left hip rises while the left hind leg swings (phase 0.6 … 1 of its cycle, middle 0.8)
+    out.pelvisRoll = PELVIS.rollWalk * a * Math.sin(TAU * (phi - 0.55));
+    out.pelvisPitch = PELVIS.pitchWalk * a * Math.cos(2 * TAU * (phi - 0.3));
   } else if (gait === 'trot') {
     const d = GAITS.trot.duty(v);
     out.bob = -0.045 * (0.5 + 0.5 * Math.cos(2 * TAU * (phi - d / 2)));
     out.neck = 0.015 * Math.cos(2 * TAU * (phi - d / 2));
     out.roll = 0.006 * Math.sin(TAU * phi);
+    out.pelvisRoll = PELVIS.rollTrot * Math.sin(TAU * phi);
+    // the croup is lowest in the middle of each diagonal stance (like the bob)
+    out.pelvisPitch = -PELVIS.pitchTrot * Math.cos(2 * TAU * (phi - d / 2));
   } else if (gait === 'back') {
     // calm: small bob once per beat, the head follows the diagonal steps a little
     const a = clamp(v / BACK_REF_SPEED, 0, 1);
     out.bob = -0.012 * a * (0.5 + 0.5 * Math.cos(2 * TAU * (phi - 0.1)));
     out.neck = 0.03 * a * Math.cos(2 * TAU * (phi - 0.1));
     out.roll = 0.008 * a * Math.sin(TAU * phi);
+    out.pelvisRoll = 0.5 * PELVIS.rollWalk * a * Math.sin(TAU * phi);
   } else if (gait === 'canter') {
     out.bob = -0.065 * (0.5 + 0.5 * Math.cos(TAU * (phi - 0.36)));
     // rocking: nose up when the hindquarters land, nose down on the leading foreleg
     out.pitch = 0.07 * Math.sin(TAU * (phi - 0.33));
     out.neck = 0.11 * Math.sin(TAU * (phi - 0.28));
     out.roll = 0.012 * lead * Math.sin(TAU * (phi - 0.2));
+    // the croup is down when the hind legs land (≈ phase 0.5) and up when they push off
+    out.pelvisPitch = PELVIS.pitchCanter * Math.cos(TAU * (phi - 0.95));
+    out.pelvisRoll = PELVIS.rollCanter * lead * Math.sin(TAU * (phi - 0.2));
   }
   return out;
 }

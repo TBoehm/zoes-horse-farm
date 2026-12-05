@@ -1,7 +1,7 @@
 ---
 id: SRT-017
 title: Pferde-Anatomie – Hinterhand, Körperlänge und Beckenbewegung wie beim echten Reitpferd
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/springreiten-trainer/concept.md
 priority: p1
@@ -50,22 +50,22 @@ Kein neues UI. Referenz sind die Messtabelle oben und Vorher/Nachher-Bilder (Sei
 schräg hinten, Draufsicht) mit 10-cm-Raster, die dem PR beigelegt werden.
 
 ## Akzeptanzkriterien
-- [ ] Körperlänge (Buggelenk bis Sitzbeinhöcker) liegt zwischen 1,00 und 1,05 × Widerristhöhe;
-  Kruppenhöhe weicht höchstens 2 cm von der Widerristhöhe ab (Regel 24).
-- [ ] Von hinten ist die Hinterhand (inklusive Oberschenkel) an keiner Höhe breiter als die
+- [x] Körperlänge (Buggelenk bis Sitzbeinhöcker) liegt zwischen 1,00 und 1,05 × Widerristhöhe;
+  Kruppenhöhe weicht höchstens 2 cm von der Widerristhöhe ab (Regel 24). (Nachweis: src/adapters/view3d/horse/anatomy-metrics.test.js › body proportions (side view) › body length … is 1.00–1.05 × withers height / croup height is within 2 cm of the withers height)
+- [x] Von hinten ist die Hinterhand (inklusive Oberschenkel) an keiner Höhe breiter als die
   breiteste Stelle des Rumpfs; die Breite an den Hüfthöckern liegt bei 0,30–0,33 × Widerristhöhe;
-  zum Sprunggelenk wird das Bein deutlich schmaler (Regel 24).
-- [ ] Der Sitzbeinhöcker steht höchstens 0,10 m hinter dem Schweifansatz; unter dem Schweif gibt es
-  keinen Wulst (Unterlinie der Hinterbacken steigt zum Bein hin an) (Regel 24).
-- [ ] Im Stand liegt das Lot vom Sitzbeinhöcker höchstens 0,10 m hinter dem Sprunggelenk bzw.
-  hinteren Röhrbein (Regel 24).
-- [ ] In Schritt, Trab und Galopp hebt/senkt, kippt und rollt sich das Becken sichtbar im Takt der
-  Gangart; im Halt steht es ruhig (Regel 24).
-- [ ] Sattel und Reiter sitzen weiterhin korrekt auf dem Rücken; Hufe rutschen nicht, Sprünge,
-  Verweigerung und Rückwärtsrichten bleiben geschmeidig (Regel 24).
-- [ ] Alle Grafikstufen zeigen dieselbe Form; Bildrate und Speicherbudget je Stufe bleiben im
-  bisherigen Rahmen (Regeln 3, 4).
-- [ ] Fellfarben und Abzeichen sitzen weiterhin an der richtigen Stelle (Regel 43).
+  zum Sprunggelenk wird das Bein deutlich schmaler (Regel 24). (Nachweis: src/adapters/view3d/horse/anatomy-metrics.test.js › hindquarters seen from behind (low/medium/high) › are nowhere wider than the widest point of the trunk / are 0.30–0.33 × withers height wide over the points of the hip / taper clearly towards the hock)
+- [x] Der Sitzbeinhöcker steht höchstens 0,10 m hinter dem Schweifansatz; unter dem Schweif gibt es
+  keinen Wulst (Unterlinie der Hinterbacken steigt zum Bein hin an) (Regel 24). (Nachweis: src/adapters/view3d/horse/anatomy-metrics.test.js › the point of buttock reaches at most 0.10 m behind the root of the tail / the underline of the buttocks rises towards the end of the body)
+- [x] Im Stand liegt das Lot vom Sitzbeinhöcker höchstens 0,10 m hinter dem Sprunggelenk bzw.
+  hinteren Röhrbein (Regel 24). (Nachweis: src/adapters/view3d/horse/anatomy-metrics.test.js › plumb line from the point of buttock falls at most 0.10 m behind the hock)
+- [x] In Schritt, Trab und Galopp hebt/senkt, kippt und rollt sich das Becken sichtbar im Takt der
+  Gangart; im Halt steht es ruhig (Regel 24). (Nachweis: src/adapters/view3d/horse/gaits.test.js › pelvis motion (rule 24) › walk / trot / canter / stands still at the halt; motion.test.js › pelvis motion in the motion state)
+- [x] Sattel und Reiter sitzen weiterhin korrekt auf dem Rücken; Hufe rutschen nicht, Sprünge,
+  Verweigerung und Rückwärtsrichten bleiben geschmeidig (Regel 24). (Nachweis: Sattel und Reiter hängen am Wurzelknochen, nicht am Becken; Hufe: continuity.test.js und legs.test.js unverändert grün, die Bein-IK folgt dem Becken; Sprung/Verweigerung/Rückwärts: Smoke-Test und Vorher/Nachher-Bilder)
+- [x] Alle Grafikstufen zeigen dieselbe Form; Bildrate und Speicherbudget je Stufe bleiben im
+  bisherigen Rahmen (Regeln 3, 4). (Nachweis: anatomy-metrics.test.js › same shape at all graphics levels; horse.test.js › detail per level (GPU cost))
+- [x] Fellfarben und Abzeichen sitzen weiterhin an der richtigen Stelle (Regel 43). (Nachweis: coats.test.js unverändert grün; die Formänderung betrifft nur Torso-Tabelle und Beinprofile, Fell und Abzeichen laufen über aFace/aMat)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 3, 4, 24, 43

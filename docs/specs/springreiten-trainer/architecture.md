@@ -734,6 +734,16 @@ Rückwärtsrichten und Halt. Bausteine, alle rein (ohne three.js) und einzeln ge
   `IDLE_GESTURES`, `createRandomTimer`): zufällige Abstände für Lidschlag (nach Messwerten ca. 8–19 pro
   Minute, bei Aufmerksamkeit seltener), Leerlauf-Gesten im Halt (Kopfschütteln, Werfen, Scharren) und
   Schweifschläge; der `rng` wird injiziert (`createHorse({ rng })`), Tests sind deterministisch.
+- **Körperbau und Beckenbewegung** (SRT-017, Regel 24): Das Rumpfmodell (`horse/geometry.js` `TORSO`,
+  Ruhepose `horse/anatomy.js`) hat Widerrist 1,66 m, Kruppe 1,66 m, Körperlänge Buggelenk bis
+  Sitzbeinhöcker 1,72 m (1,04 × Widerrist), Sitzbeinhöcker 5 cm hinter dem Schweifansatz, Hinterhand
+  von hinten höchstens so breit wie der Rumpf (0,60 m), 0,53 m über den Hüfthöckern, Sprunggelenke
+  deutlich schmaler. Die Maße messen die reinen Hilfsfunktionen in `horse/anatomy-metrics.js` (Torso-
+  Tabelle und Mesh, alle Stufen), abgesichert in `anatomy-metrics.test.js`. Das Becken (`spineRear`)
+  rollt und kippt mit der Gangart (`gaits.js` `PELVIS`, `bodySample` → `pelvisRoll`/`pelvisPitch`; Schritt
+  ±5°, Trab ±3°, Galopp Kruppe senkt sich beim Untertreten, im Halt still); die Bein-IK läuft danach in
+  der Becken-Ebene, die Hufe rutschen also nicht. `HORSE_EXTENT.back` (grasende Pferde) ist auf die
+  kürzere Länge angepasst.
 - **Hufmodell** (`horse/legs.js`: `createLegModel`, `blendGait`, `stepLegs`, `allPlanted`; `horse/gaits.js`
   `swingEnds`): jedes Bein hat **einen** Hufpfad, dessen Phase sich beim Gangwechsel allmählich
   angleicht (keine Pose-Überblendung zweier Gangarten); im Stand ist der Huf am Boden verankert (rutscht

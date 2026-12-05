@@ -20,7 +20,7 @@ Konzept: [../concept.md](../concept.md)
 | [SRT-014](SRT-014-web-automatik-hocharbeiten.md) | Automatik startet auf „Niedrig" und stuft dynamisch hoch | in-review | web | p1 | M | SRT-008, SRT-013 |
 | [SRT-015](SRT-015-web-versionsanzeige.md) | Versionsanzeige in den Einstellungen und in der Debug-Anzeige | in-review | web | p2 | S | SRT-001, SRT-008 |
 | [SRT-016](SRT-016-web-abwurf-sichtbar.md) | Abwurf sichtbar und seltener – Stange fällt erst bei Berührung | ready-for-dev | web | p1 | M | SRT-003, SRT-011 |
-| [SRT-017](SRT-017-web-pferde-anatomie.md) | Pferde-Anatomie – Hinterhand, Körperlänge und Beckenbewegung wie beim echten Reitpferd | ready-for-dev | web | p1 | L | SRT-011 |
+| [SRT-017](SRT-017-web-pferde-anatomie.md) | Pferde-Anatomie – Hinterhand, Körperlänge und Beckenbewegung wie beim echten Reitpferd | in-review | web | p1 | L | SRT-011 |
 
 Empfohlene Reihenfolge: SRT-001 → SRT-002 → SRT-003 → SRT-004 → SRT-005 → SRT-006.
 Umsetzung je Ticket mit `/implement-feature <ID>`.

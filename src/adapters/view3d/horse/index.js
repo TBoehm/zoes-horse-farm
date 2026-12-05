@@ -335,7 +335,12 @@ export function createHorse(options = {}) {
     const bend = pose[PI.bend];
     const turnBend = m.bend + m.runoutWeight * m.runoutDir * 0.4;
     B.spineFront.rotation.set(bend * 0.55, turnBend * 0.3, 0);
-    B.spineRear.rotation.set(-bend * 0.45, -turnBend * 0.22, 0);
+    // pelvis: tilts and rolls with the gait (the hind-leg IK follows, so no hoof slides)
+    B.spineRear.rotation.set(
+      -bend * 0.45 + m.body.pelvisPitch * G,
+      -turnBend * 0.22,
+      m.body.pelvisRoll * G,
+    );
     B.belly.scale.set(1 + 0.014 * breath, 1 + 0.01 * breath, 1);
 
     // --- neck, head, ears, tail ----------------------------------------------------------

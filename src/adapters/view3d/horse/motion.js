@@ -70,7 +70,7 @@ export function createMotion({ rng = null } = {}) {
     model,
     legs: model.legs,
     moving: false,
-    body: { bob: 0, pitch: 0, neck: 0, roll: 0 },
+    body: { bob: 0, pitch: 0, neck: 0, roll: 0, pelvisRoll: 0, pelvisPitch: 0 },
     jumpWeight: 0,
     jumpJ: 0,
     hopWeight: 0,
@@ -248,6 +248,8 @@ export function stepMotion(m, dt, state) {
   B.pitch = 0;
   B.neck = 0;
   B.roll = 0;
+  B.pelvisRoll = 0;
+  B.pelvisPitch = 0;
   for (const g of MOVING_GAITS) {
     const wg = w[g];
     if (wg < 1e-4) continue;
@@ -256,6 +258,8 @@ export function stepMotion(m, dt, state) {
     B.pitch += wg * tmpBody.pitch;
     B.neck += wg * tmpBody.neck;
     B.roll += wg * tmpBody.roll;
+    B.pelvisRoll += wg * tmpBody.pelvisRoll;
+    B.pelvisPitch += wg * tmpBody.pelvisPitch;
   }
   return falls;
 }
