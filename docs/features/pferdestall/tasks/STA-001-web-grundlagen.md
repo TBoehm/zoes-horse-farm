@@ -299,9 +299,9 @@ Nachbar-Regel (noch nicht sichtbar; Fachlogik und Navigation nutzen dieselbe Reg
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: alle 31 Akzeptanzkriterien oben
   abgehakt, Nachweis je Zeile)
-- [?] Quality Gates grün, Review ohne blocker/major (Gates grün: lint, format, 1649 Unit-Tests,
-  Build, 98 Smoke-Tests. Nicht hier prüfbar: Das Ergebnis des Reviews liegt bei der Koordination und
-  steht nicht im Repository.)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: nach der Integration lint, format,
+  1847 Unit-Tests, Build und 98 Smoke-Tests grün; eine Review-Runde mit drei unabhängigen Prüfern
+  (Code, Standards, Sicht-QA) ohne blocker/major.)
 - [x] Konzept/Doku nachgezogen (Nachweis: docs/features/springreiten-trainer/concept.md Regel 43
   nennt 7 Fellfarben; docs/specs/pferdestall/architecture.md „Festlegungen zu den Konstanten und
   Spielwerten (STA-001)"; docs/specs/pferdestall/STA-001-grundlagen.md)

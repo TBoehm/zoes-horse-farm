@@ -4,7 +4,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 
 | ID | Titel | Status | Plattform | Priorität | Aufwand | Welle | hängt ab von |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [STA-001](STA-001-web-grundlagen.md) | Grundlagen – Boxen, Vorgaben, Putz-Stellen, Größen, Spielwerte, zwei neue Fellfarben | ready-for-dev | web | p1 | S | 0 | SRT-005 |
+| [STA-001](STA-001-web-grundlagen.md) | Grundlagen – Boxen, Vorgaben, Putz-Stellen, Größen, Spielwerte, zwei neue Fellfarben | in-review | web | p1 | S | 0 | SRT-005 |
 | [STA-002](STA-002-web-stall-fachlogik.md) | Stall-Fachlogik – Bedürfnisse, Pflege, Einzugs-Bedingungen, Bestand | ready-for-dev | web | p1 | L | 1 | STA-001 |
 | [STA-003](STA-003-web-stall-navigation.md) | Stall-Navigation – Ansichten, Rückwege, Einstiegs-Reihenfolge | ready-for-dev | web | p1 | M | 1 | STA-001 |
 | [STA-004](STA-004-web-engine-szenenwechsel.md) | Engine – Stall und Reitplatz nie gleichzeitig im Grafikspeicher | ready-for-dev | web | p1 | L | 1 | SRT-013, SRT-014, SRT-016, SRT-017 |
