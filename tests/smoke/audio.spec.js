@@ -6,15 +6,22 @@ import {
   audioState,
   createKeys,
   NAMED,
+  openGame,
   openGameMenu,
+  screenName,
   setTabHidden,
   sfxCounts,
   startFreeRide,
   storeSection,
   watchPage,
+  webglOrSkip,
 } from './helpers.js';
 
 test.use({ viewport: { width: 640, height: 400 } });
+
+// No existing screen asks for the stable ambience (STA-016 adds the first one)
+const expectNoAmbience = async (page) =>
+  expect(await audioState(page)).toMatchObject({ ambience: null, ambiencePlaying: false });
 
 test.describe('audio', () => {
   test('nothing starts before the first interaction, then the sound is unlocked', async ({
@@ -27,8 +34,18 @@ test.describe('audio', () => {
     expect(before).toMatchObject({ unlocked: false, musicPlaying: false });
     // the menu wants music, but it only starts after a user gesture (rule 52)
     expect(before.musicWanted).toBe(true);
+    await expectNoAmbience(page);
     await page.locator('[data-entry="settings"]').click();
     await expect.poll(async () => (await audioState(page)).unlocked).toBe(true);
+    expect((await audioState(page)).sfxCounts).toMatchObject({
+      chew: 0,
+      brush: 0,
+      dirtFall: 0,
+      water: 0,
+      snort: 0,
+      whinny: 0,
+      straw: 0,
+    });
     await page.waitForLoadState('networkidle');
     // everything is synthesized: no audio, media or sound files were requested
     expect(watch.forbidden).toEqual([]);
@@ -42,19 +59,24 @@ test.describe('audio', () => {
     await openGameMenu(page, test, browserName);
     await page.locator('[data-entry="settings"]').click();
     expect((await audioState(page)).musicWanted).toBe(true);
+    await expectNoAmbience(page);
     await page.locator('[data-action="back"]').click();
     await startFreeRide(page);
     expect((await audioState(page)).musicWanted).toBe(false);
+    await expectNoAmbience(page);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => window.__zhfTest.ride().paused);
     expect(await audioState(page)).toMatchObject({ musicWanted: false, paused: true });
+    await expectNoAmbience(page);
     // settings opened from the pause menu: still no music
     await page.locator('[data-action="settings"]').click();
     await expect(page.locator('.panel-settings')).toBeVisible();
     expect((await audioState(page)).musicWanted).toBe(false);
+    await expectNoAmbience(page);
     await page.locator('.panel-settings [data-action="back"]').click();
     await page.locator('[data-action="quit"]').click();
     await expect.poll(async () => (await audioState(page)).musicWanted).toBe(true);
+    await expectNoAmbience(page);
   });
 
   test('music is also wanted on the pre-start card, none in the pre-start ride', async ({
@@ -66,9 +88,11 @@ test.describe('audio', () => {
     await page.locator('[data-course="1"]').click();
     await expect(page.locator('canvas.course-plan')).toBeVisible();
     expect((await audioState(page)).musicWanted).toBe(true);
+    await expectNoAmbience(page);
     await page.locator('[data-action="go"]').click();
     await page.waitForFunction(() => window.__zhfTest.ride());
     expect((await audioState(page)).musicWanted).toBe(false);
+    await expectNoAmbience(page);
   });
 
   test('volume and mute of both channels are saved separately and survive a reload', async ({
@@ -134,6 +158,45 @@ test.describe('audio', () => {
     await expect.poll(async () => (await audioState(page)).running).toBe(true);
     expect((await audioState(page)).sfxCounts).toMatchObject({ startSignal: 0, finishSignal: 0 });
   });
+
+  test('no existing screen asks for the stable ambience', async ({ page, browserName }) => {
+    test.setTimeout(120_000);
+    await openGame(page);
+    await webglOrSkip(page, test, browserName);
+    // first start: name question, controls help, then the menu
+    const skip = page.locator('[data-action="skip"]');
+    const helpDone = page.locator('[data-action="help-done"]');
+    for (let i = 0; i < 10 && (await screenName(page)) !== 'menu'; i++) {
+      await expectNoAmbience(page);
+      if (await skip.isVisible()) await skip.click();
+      else if (await helpDone.isVisible()) await helpDone.click();
+      else await page.waitForTimeout(200);
+    }
+    expect(await screenName(page)).toBe('menu');
+    await expectNoAmbience(page);
+    const entries = await page
+      .locator('[data-screen="menu"] [data-entry]')
+      .evaluateAll((els) => els.map((el) => el.dataset.entry));
+    expect(entries).toEqual(expect.arrayContaining(['courses', 'badges', 'help', 'settings']));
+    // every menu entry except the free ride (covered below) and the future stable entry, which
+    // is the first one allowed to ask for the ambience
+    for (const id of entries.filter((entry) => !['free', 'stable'].includes(entry))) {
+      await page.evaluate(() => window.__zhfTest.go('menu'));
+      await expect(page.locator('[data-screen="menu"]')).toBeVisible();
+      await page.locator(`[data-screen="menu"] [data-entry="${id}"]`).click();
+      await expect.poll(() => screenName(page)).not.toBe('menu');
+      await expectNoAmbience(page);
+    }
+    // free ride, pause menu, help from the pause menu
+    await page.evaluate(() => window.__zhfTest.go('ride', { mode: 'free' }));
+    await page.waitForFunction(() => window.__zhfTest.ride());
+    await expectNoAmbience(page);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.__zhfTest.ride().paused);
+    await page.locator('[data-action="help"]').click();
+    await page.waitForFunction(() => window.__zhfTest.stack().length === 2);
+    await expectNoAmbience(page);
+  });
 });
 
 // Effects are counted in the audio state (sfxCounts), so that the smoke tests can see which signals
@@ -191,6 +254,7 @@ test.describe('start signal and effects', () => {
     await expect.poll(async () => (await audioState(page)).running).toBe(true);
     await page.waitForTimeout(400);
     expect((await sfxCounts(page)).startSignal).toBe(0);
+    await expectNoAmbience(page);
     await page.locator('[data-action="go"]').click();
     await page.waitForFunction(() => window.__zhfTest.ride());
     expect((await sfxCounts(page)).startSignal).toBe(1);

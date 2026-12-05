@@ -1,6 +1,6 @@
 // Effects: pure synthesis. Each function schedules its sounds from time `t` onto the output `out`.
 
-import { jitter, noiseBurst, tone } from './dsp.js';
+import { jitter, noiseBed, noiseBurst, tone } from './dsp.js';
 import { midiToFreq } from './logic.js';
 
 // Sand surface: dull thud (sine with pitch drop) + soft noise + a short mid-range "clop".
@@ -149,4 +149,197 @@ export function finishSignal(v, out, t) {
   run.forEach((midi, i) => chime(v, out, t + i * 0.09, midi, 0.32, 0.3));
   const end = t + run.length * 0.09 + 0.04;
   for (const midi of [72, 76, 79, 84, 88]) chime(v, out, end, midi, 0.2, 0.9);
+}
+
+// ---- Stable sounds (care, horse voices, bedding) ----
+// All of them are synthesised from the building blocks in dsp.js; the characteristic values come
+// from the references below. Each voice is a single sound that ends by itself.
+
+// Interval at which the care runner repeats `water` while the tap runs, and the fade of its noise
+// beds. With equal-power fades of WATER_FADE_S and a hold of WATER_REPEAT_S - WATER_FADE_S, the
+// overlap of two plays keeps the level constant (no gap, no bump).
+export const WATER_REPEAT_S = 0.4;
+const WATER_FADE_S = 0.2;
+
+// Chewing hay: 1.36 chews per second (UK Vet Equine, "The significance of chewing in horses").
+// Three bites, each a dull crunch (band-passed noise) with a few sharp crackles on top.
+export function chew(v, out, t) {
+  for (let i = 0; i < 3; i++) {
+    const at = t + i * 0.74 + (i ? (v.rng() - 0.5) * 0.06 : 0);
+    const vol = jitter(v, 0.12);
+    noiseBurst(v, out, at, {
+      freq: 850 * jitter(v, 0.1),
+      q: 1.1,
+      attack: 0.02,
+      decay: 0.17,
+      peak: 0.85 * vol,
+    });
+    noiseBurst(v, out, at, {
+      filter: 'lowpass',
+      freq: 320,
+      attack: 0.01,
+      decay: 0.09,
+      peak: 0.45 * vol,
+    });
+    for (let k = 0; k < 3; k++) {
+      noiseBurst(v, out, at + 0.02 + v.rng() * 0.1, {
+        freq: 1300 * jitter(v, 0.15),
+        q: 2.5,
+        attack: 0.001,
+        decay: 0.014,
+        peak: 0.4 * vol,
+      });
+    }
+  }
+}
+
+// One brush stroke (shorter than the 0.45 s auto-stroke of the care gesture): rising band of
+// noise with a soft attack, plus airy highs.
+export function brush(v, out, t) {
+  noiseBurst(v, out, t, {
+    freq: 2300,
+    freqEnd: 3600,
+    q: 0.8,
+    attack: 0.12,
+    hold: 0.06,
+    decay: 0.25,
+    peak: 0.42 * jitter(v, 0.1),
+  });
+  noiseBurst(v, out, t + 0.02, {
+    filter: 'highpass',
+    freq: 5200,
+    attack: 0.1,
+    decay: 0.2,
+    peak: 0.1,
+  });
+}
+
+// Dirt falling off: seven grains of noise that get quieter, then a little dull dust.
+export function dirtFall(v, out, t) {
+  for (let i = 0; i < 7; i++) {
+    const at = t + 0.04 + i * 0.038 + (i ? (v.rng() - 0.5) * 0.02 : 0);
+    noiseBurst(v, out, at, {
+      freq: 500 + v.rng() * 900,
+      q: 2,
+      attack: 0.001,
+      decay: 0.02 + v.rng() * 0.015,
+      peak: 1.3 * (1 - i / 9),
+    });
+  }
+  noiseBurst(v, out, t + 0.03, {
+    filter: 'lowpass',
+    freq: 420,
+    attack: 0.02,
+    decay: 0.16,
+    peak: 0.35,
+  });
+}
+
+// Running water: noise with rising sine bubbles (A. Farnell, "Designing Sound", practices 12
+// "Bubbles" and 13 "Running Water"). The beds fade with equal power so that repeats join
+// seamlessly (https://web.dev/articles/webaudio-intro).
+export function water(v, out, t) {
+  const hold = WATER_REPEAT_S - WATER_FADE_S;
+  noiseBed(v, out, t, { freq: 1500, q: 0.6, fade: WATER_FADE_S, hold, peak: 0.34 });
+  noiseBed(v, out, t, {
+    filter: 'highpass',
+    freq: 4500,
+    q: 0.7,
+    fade: WATER_FADE_S,
+    hold,
+    peak: 0.07,
+  });
+  for (let i = 0; i < 4; i++) {
+    const f = 520 + v.rng() * 900;
+    tone(v, out, t + 0.03 + i * 0.1 + v.rng() * 0.06, {
+      freq: f,
+      freqEnd: f * 1.6,
+      glide: 0.05,
+      attack: 0.004,
+      decay: 0.06,
+      peak: 0.1,
+    });
+  }
+}
+
+// Snort: a more or less pulsed, broadband sound of forceful exhalation through the nostrils
+// (Stomp et al. 2018, PLOS ONE). Twelve pulses about 28 Hz apart over a falling breath of air.
+export function snort(v, out, t) {
+  noiseBurst(v, out, t, {
+    freq: 1700,
+    freqEnd: 650,
+    q: 0.8,
+    attack: 0.04,
+    decay: 0.5,
+    peak: 0.3,
+  });
+  noiseBurst(v, out, t, { filter: 'highpass', freq: 3200, attack: 0.03, decay: 0.3, peak: 0.06 });
+  for (let i = 0; i < 12; i++) {
+    const at = t + 0.02 + i * 0.036 + (v.rng() - 0.5) * 0.008;
+    const arc = i < 2 ? 0.7 + 0.15 * i : 1 - (i - 2) / 13;
+    noiseBurst(v, out, at, {
+      freq: 800 * jitter(v, 0.1),
+      q: 0.7,
+      attack: 0.004,
+      decay: 0.03,
+      peak: 0.7 * arc,
+    });
+  }
+}
+
+// Whinny: two simultaneous, not harmonically related fundamentals, a high voice around 1500 Hz
+// and a low one around 200 Hz (Briefer et al. 2015; Scientific American). The high voice rises
+// quickly to a climax and then falls slowly; the low voice is the high one divided by 7.3.
+const WHINNY_HIGH_HZ = [
+  1500, 1900, 2150, 2100, 2000, 1880, 1760, 1640, 1520, 1400, 1290, 1190, 1100, 1020,
+];
+
+export function whinny(v, out, t) {
+  WHINNY_HIGH_HZ.forEach((freq, i) => {
+    const at = t + i * 0.085;
+    const vol = (i < 2 ? 0.6 + 0.2 * i : 1 - (i - 2) / 16) * jitter(v, 0.06);
+    tone(v, out, at, {
+      type: 'triangle',
+      freq,
+      freqEnd: freq * 0.94,
+      glide: 0.08,
+      attack: 0.015,
+      decay: 0.12,
+      peak: 0.34 * vol,
+    });
+    const low = freq / 7.3;
+    tone(v, out, at, {
+      type: 'sawtooth',
+      freq: low,
+      freqEnd: low * 0.94,
+      glide: 0.08,
+      attack: 0.02,
+      decay: 0.12,
+      peak: 0.1 * vol,
+    });
+  });
+  noiseBurst(v, out, t, {
+    freq: 2100,
+    freqEnd: 1100,
+    q: 1.2,
+    attack: 0.08,
+    hold: 0.5,
+    decay: 0.6,
+    peak: 0.05,
+  });
+}
+
+// Straw: a soft sweep of high noise with twelve sharp crackles scattered over half a second.
+export function straw(v, out, t) {
+  noiseBurst(v, out, t, { freq: 2600, q: 0.5, attack: 0.1, hold: 0.1, decay: 0.35, peak: 0.16 });
+  for (let i = 0; i < 12; i++) {
+    noiseBurst(v, out, t + 0.02 + v.rng() * 0.45, {
+      filter: i % 3 === 0 ? 'highpass' : 'bandpass',
+      freq: 3000 + v.rng() * 3500,
+      q: 1.5,
+      attack: 0.001,
+      decay: 0.01 + v.rng() * 0.02,
+      peak: 0.45 * (0.4 + v.rng() * 0.6),
+    });
+  }
 }
