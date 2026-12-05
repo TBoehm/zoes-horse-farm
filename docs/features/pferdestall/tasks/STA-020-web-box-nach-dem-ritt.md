@@ -76,22 +76,28 @@ kann dem Pferd eine Decke auflegen.
     des Lesemodells; Ziele; Start und Ende der Abläufe; Aufruf des Pflege-Wegs). Was die Dateien
     dafür bekommen, legt die feste Schnittstelle der Auswahl-Dateien fest (Architektur
     „Oberfläche", angelegt von STA-016): Platz für ihre Buttons, Lesemodell des Pferdes,
-    Stall-Szene (Treffer, Abläufe), Navigation (auch `runStart` und `runEnd`), Pflege-Weg,
-    Zeiger-Fläche, Symbol am Zeiger und die Meldungen des Bildschirms (Effekt `cancelRun`, Verlust
-    und Wiederherstellung der 3D-Darstellung, Bestand nachgeführt). Die Buttons legen die Dateien
-    in ihrem Platz an, jeden mit Kennung; nur so erscheinen sie im Testhaken (`buttons`).
+    Stall-Szene (Treffer, Abläufe und `horse(box)` für die Haltung des Pferdes), Navigation (auch
+    `runStart` und `runEnd`), Pflege-Weg, Zeiger-Fläche, Symbol am Zeiger und die Meldungen des
+    Bildschirms (Effekt `cancelRun`, Verlust und Wiederherstellung der 3D-Darstellung, Bestand
+    nachgeführt). Die Buttons legen die Dateien in ihrem Platz an, jeden mit Kennung; nur so
+    erscheinen sie im Testhaken (`buttons`).
     `selections.js` (Rahmen der Auswahlen), `stable-screen.js`, `care-runner.js`, `reactions.js`,
     `drag-ghost.js` und `stable-icons.js` gehören STA-016 und bleiben unverändert; STA-016 hat
     beide Dateien schon registriert. Die Symbole der fünf Aktionen (Mistgabel, Stroh,
-    Trockenführen, Abspritzen, Decke) enthält `stable-icons.js` schon (STA-016); dieses Ticket legt
-    keine eigenen Symbole an.
+    Trockenführen, Abspritzen, Decke) enthält `stable-icons.js` schon (STA-016); dieses Ticket
+    braucht dafür keine eigenen Symbole. Fehlt an einer festen Schnittstelle doch etwas, gilt die
+    Zusatz-Regel der Architektur („Feste Schnittstellen"): nur additiv erweitern, im Bericht
+    nennen, in der Architektur nachtragen; ein weiteres Symbol liegt dann in der eigenen Datei
+    dieses Tickets.
   - Jede Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den Aktionen
     `muckOut`, `bedDown`, `dryWalk`, `wash` und `blanket`; dieses Ticket baut keinen eigenen Weg.
     Es übergibt dem Pflege-Weg die Aktion, die Box und, bei Ausmisten und Einstreuen, den Punkt des
     Treffers. Der Pflege-Weg ruft `careFor` aus `src/application/stable-service.js`, zeigt die
     Reaktion über `reactions.js` (Bewegung, Stroh über `burst('straw')`, Klang `straw`,
     Sprechblase, auch für den Hinweis `needsBedding`), führt die Szene aus dem Bestand nach
-    (`setRoster`) und meldet `newHorses` an die Registrier-Stelle.
+    (`setRoster`) und meldet `newHorses` an die Registrier-Stelle: sofort mit dem Ergebnis der
+    Pflege, auch beim Start von Trockenführen und Abspritzen. Aufgeschoben wird nur die
+    zufriedene Reaktion (siehe unten).
   - Die Zuordnung in `reactions.js` ist für dieses Ticket fest (STA-016, Scope und
     Akzeptanzkriterien): `bedded` mit Klang `straw` und Stroh (`burst('straw')`) am Trefferpunkt;
     `mucked` mit Stroh (`burst('straw')`) am Trefferpunkt; `washStart` ohne Wasser-Geräusch. Den
@@ -99,13 +105,14 @@ kann dem Pferd eine Decke auflegen.
     Ticket ändert `reactions.js` nicht.
   - Wasser-Geräusch beim Abspritzen (Architektur „Oberfläche", gemeinsamer Pflege-Weg, und
     „Klang"; Regel 34): Es beginnt und endet mit dem Wasserstrahl, nicht mit dem Tipp auf
-    Abspritzen, auch bei vorzeitigem Ende. Der Ablauf meldet Beginn und Ende des Strahls (`onJet`
-    mit genau einem `start` und genau einem `end`, auch beim Abbruch; STA-013).
-    `selections/after-ride.js` verbindet diese Meldungen mit „Wasser an" und „Wasser aus" des
-    Pflege-Wegs (STA-016). Der Pflege-Weg wiederholt den Klang `water` so lange im Abstand, den
-    STA-006 festlegt; einen eigenen Zugang zum Klang hat die Auswahl-Datei nicht (feste
-    Schnittstelle). Nach dem letzten Abspielen klingt `water` von selbst in weniger als einer
-    Sekunde aus (STA-006).
+    Abspritzen, auch bei vorzeitigem Ende. Der Ablauf meldet Beginn und Ende des Strahls über
+    `onJet` (STA-013): höchstens ein `start` und zu jedem `start` genau ein `end`, auch beim
+    Abbruch. Wird der Ablauf abgebrochen, bevor der Strahl beginnt, kommt keine Meldung; dann ist
+    kein Wasser zu hören. `selections/after-ride.js` verbindet diese Meldungen mit „Wasser an"
+    und „Wasser aus" des Pflege-Wegs (STA-016). Der Pflege-Weg wiederholt den Klang `water` so
+    lange im Abstand, den STA-006 festlegt; einen eigenen Zugang zum Klang hat die Auswahl-Datei
+    nicht (feste Schnittstelle). Nach dem letzten Abspielen klingt `water` von selbst in weniger
+    als einer Sekunde aus (STA-006).
   - Box in der Szene: Den Zustand der Box beim Öffnen des Stalls setzt der Bestand (`setRoster`,
     STA-013). Nach Ausmisten und Einstreuen führt der Pflege-Weg die Szene aus dem Bestand nach;
     damit zeigt die Box den neuen Zustand. Decke und Schweiß am Pferd folgen genauso. Dieses Ticket
@@ -113,8 +120,13 @@ kann dem Pferd eine Decke auflegen.
   - Abläufe (in `selections/after-ride.js`): Start über `stable.play('dryWalk' | 'wash')`, gemeldet
     an `src/application/stable-flow.js` als `runStart`; reguläres Ende (`play().done`) als `runEnd`;
     beim Effekt `cancelRun` ruft das Modul `cancel()`. Geht während eines Ablaufs die 3D-Darstellung
-    verloren, meldet das Modul der Navigation `back`. Was das Modul dafür braucht (Szene,
-    Navigation, Pflege-Weg, Meldung bei Verlust der 3D-Darstellung), gibt ihm die feste
+    verloren, sendet das Modul der Navigation `back` (es hat den Ablauf gestartet); der Ablauf
+    endet damit wie mit „Zurück". Nur dieses Modul sendet dann `back`: Der Bildschirm (STA-016)
+    reicht nur die Meldung „Verlust" weiter und sendet selbst kein `back`. Die zufriedene
+    Reaktion nach einem so beendeten Ablauf kommt erst nach der Wiederherstellung; die Meldung
+    „Wiederherstellung" erreicht das Modul deshalb auch dann, wenn die Auswahl schon geschlossen
+    ist (siehe nächster Punkt). Was das Modul dafür braucht (Szene, Navigation, Pflege-Weg,
+    Meldungen bei Verlust und Wiederherstellung der 3D-Darstellung), gibt ihm die feste
     Schnittstelle aus STA-016. Das Nachführen des Bestands gleich nach dem Start stört den
     laufenden Ablauf nicht (STA-013).
   - Zufriedene Reaktion nach einem Ablauf: Meldet der Start `cared`, zeigt der Pflege-Weg die
@@ -276,6 +288,8 @@ Architektur. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
   und Stumm der Effekte (Regel 34).
 - [ ] Endet das Abspritzen vorzeitig, endet das Wasser-Geräusch mit dem Wasserstrahl: Spätestens
   eine Sekunde danach ist kein Wasser mehr zu hören (Regeln 22, 34).
+- [ ] Bricht das Abspritzen ab, bevor Wasser fließt, ist kein Wasser-Geräusch zu hören
+  (Regeln 22, 34).
 - [ ] Beide Abläufe sind gleichwertig und erfüllen „verschwitzt" mit ihrem Start: Ab dem Start ist
   „verschwitzt" erfüllt und gespeichert (Regel 22).
 - [ ] Beide Abläufe sind auch ohne offenes „verschwitzt" möglich und laufen genauso ab; kein
@@ -343,7 +357,8 @@ Architektur. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
   Wasser-Geräusch, feste Dateien und eigene Abschnitte, feste Schnittstellen, Zeiger, Reaktionen,
   3D-Verlust, Testhaken), „Fachlogik" (care.js, Tabelle „Reaktionen", Spielwerte),
   „Anwendungs-Dienste" (stable-service.js; stable-flow.js mit den Zeilen „Auswahl offen" und „`run`
-  läuft" der Übergangstabelle und den ergänzenden Festlegungen), „3D" (Stall-Szene: `setRoster` mit
+  läuft" der Übergangstabelle und den ergänzenden Festlegungen, auch zum Verlust während eines
+  Ablaufs), „3D" (Stall-Szene: Festlegungen zur Schnittstelle mit `onJet`, `setRoster` mit
   Zustand der Box, Fronten während der Abläufe, Abläufe, „Nass", zufriedene Reaktion nach einem
   Ablauf), „Klang", „Tests" (eigene Smoke-Datei, warten auf `settled`), „Umsetzungswellen und
   Datei-Ownership"

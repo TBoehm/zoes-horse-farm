@@ -64,13 +64,16 @@ und hört, wie das Pferd frisst und zufrieden ist.
     `src/adapters/ui/screens/stable/selections/feed.js` (Buttons der Auswahl, gewähltes Futter,
     Ziele, Aufruf des Pflege-Wegs). Was die Datei dafür bekommt, legt die feste Schnittstelle der
     Auswahl-Dateien fest (Architektur „Oberfläche", angelegt von STA-016): Platz für ihre Buttons,
-    Lesemodell des Pferdes, Stall-Szene, Navigation, Pflege-Weg, Zeiger-Fläche, Symbol am Zeiger und
-    die Meldungen des Bildschirms. Die Buttons legt die Datei in ihrem Platz an, jeden mit Kennung;
+    Lesemodell des Pferdes, Stall-Szene (Treffer, Abläufe und `horse(box)` für die Haltung des
+    Pferdes), Navigation, Pflege-Weg, Zeiger-Fläche, Symbol am Zeiger und die Meldungen des
+    Bildschirms. Die Buttons legt die Datei in ihrem Platz an, jeden mit Kennung;
     nur so erscheinen sie im Testhaken (`buttons`). `selections.js` (Rahmen der Auswahlen),
     `stable-screen.js`, `care-runner.js`, `reactions.js`, `drag-ghost.js` und `stable-icons.js`
     gehören STA-016 und bleiben unverändert; STA-016 hat die Datei schon registriert. Die Symbole
-    der fünf Futter enthält `stable-icons.js` schon (STA-016); dieses Ticket legt keine eigenen
-    Symbole an.
+    der fünf Futter enthält `stable-icons.js` schon (STA-016); dieses Ticket braucht dafür keine
+    eigenen Symbole. Fehlt an einer festen Schnittstelle doch etwas, gilt die Zusatz-Regel der
+    Architektur („Feste Schnittstellen"): nur additiv erweitern, im Bericht nennen, in der
+    Architektur nachtragen; ein weiteres Symbol liegt dann in der eigenen Datei dieses Tickets.
   - Jede Fütter-Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den
     Aktionen `feed` und `water`; dieses Ticket baut keinen eigenen Weg. Es übergibt dem Pflege-Weg
     die Aktion, die Box und den Trefferpunkt. Der Pflege-Weg ruft `careFor` aus
@@ -252,7 +255,8 @@ Nahansicht frei zu sehen, weil die Vorderwand der Box dort ausgeblendet ist (Reg
   Regeln 6, 57. Dieses Ticket ändert das SRT-Konzept nicht.
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg, feste Dateien und eigene Abschnitte, feste
-  Schnittstellen, Zeiger, Reaktionen, Testhaken), „Fachlogik" (Tabelle „Reaktionen", Spielwerte),
+  Schnittstellen mit der Zusatz-Regel, Zeiger, Reaktionen, Testhaken), „Fachlogik" (Tabelle
+  „Reaktionen", Spielwerte),
   „Anwendungs-Dienste" (stable-service.js, stable-flow.js), „3D" (Stall-Szene: Layout mit Krippe und
   Tränke, `setRoster`, `setSupplies`, Treffer), „Klang", „Tests" (eigene Smoke-Datei, warten auf
   `settled`), „Umsetzungswellen und Datei-Ownership"

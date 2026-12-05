@@ -191,7 +191,9 @@ ihren Zustand klar erkennt. Er braucht auf keiner Grafikstufe mehr Grafikspeiche
     Tickets): STA-013.
   - Weicher Schatten-Fleck unter jedem Stall-Pferd (Architektur, Tabelle „Darstellungs-Stufen",
     Zeile „Schatten"): STA-013. Er ist kein Teil des Stalls ohne Pferde; die Obergrenzen dieses
-    Tickets für den Stall ohne Pferde gelten ohne ihn. STA-013 zählt ihn im Pferde-Budget.
+    Tickets für den Stall ohne Pferde gelten ohne ihn. STA-013 zählt ihn im Dreiecks-Budget des
+    Pferdes. Er hat keine eigene Textur und deshalb keinen Anteil in der Speicher-Abschätzung
+    (`estimateStableMB`).
   - Budget-Test mit den echten Kennzahlen von Decke, Sattel und Zaum aus STA-010 und die Abweichung
     zum festen Ansatz: STA-024 (ergänzt dafür `stable-budget.test.js` aus diesem Ticket).
   - Heu-Menge in der Krippe und Wasserstand in der Tränke je nach Hunger und Durst (Regel 15):

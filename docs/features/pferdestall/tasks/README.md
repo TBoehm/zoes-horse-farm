@@ -16,7 +16,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-010](STA-010-web-pflege-optik.md) | Pflege-Optik – Schmutz, Schweiß, nasses Fell, Decke, Sattel, Falbe | ready-for-dev | web | p1 | L | 2 | STA-001, STA-005, STA-009 |
 | [STA-011](STA-011-web-pflege-bewegung.md) | Pflege-Bewegung – Fressen, Trinken, Hufe geben, Reaktionen | ready-for-dev | web | p1 | L | 2 | STA-005, STA-009, STA-010, STA-012 |
 | [STA-012](STA-012-web-stall-szene.md) | Stall-Szene – Stallgasse, 8 Boxen, Waschplatz | ready-for-dev | web | p1 | L | 2 | STA-001, STA-004, STA-005 |
-| [STA-013](STA-013-web-stall-pferde-kamera.md) | Stall-Pferde, Kamera und Abläufe – Gasse, Nahansicht, Trockenführen, Abspritzen, Einzug | ready-for-dev | web | p1 | L | 2 | STA-005, STA-009, STA-012 |
+| [STA-013](STA-013-web-stall-pferde-kamera.md) | Stall-Pferde, Kamera und Abläufe – Gasse, Nahansicht, Trockenführen, Abspritzen, Einzug | ready-for-dev | web | p1 | L | 2 | STA-005, STA-009, STA-010, STA-011, STA-012 |
 | [STA-014](STA-014-web-zeigen-wischen.md) | Zeigen und Wischen – Boxen, Körperstellen, Maul, Tränke und Box treffen | ready-for-dev | web | p1 | M | 2 | STA-005, STA-009, STA-012, STA-013 |
 | [STA-015](STA-015-web-pony-reiten.md) | Pony beim Reiten – Abstände, Kamera und Reiter-Sicht passen zur Größe | ready-for-dev | web | p1 | M | 2 | STA-007, STA-008, STA-009 |
 | [STA-016](STA-016-web-stall-bildschirm.md) | Stall-Bildschirm – „Stall" ersetzt „Mein Pferd": Gasse und Nahansicht | ready-for-dev | web | p1 | L | 3 | STA-003, STA-004, STA-006, STA-007, STA-011, STA-013, STA-014 |
@@ -33,13 +33,14 @@ Reihenfolge (Wellen laut Architektur):
 
 - Welle 0: STA-001.
 - Welle 1 (parallel): STA-002, STA-003, STA-004, STA-005, STA-006.
-- Welle 2: STA-007 → STA-008 → STA-015; STA-009 → STA-010 → STA-011; STA-012 → STA-013 → STA-014
-  (STA-011 braucht zusätzlich STA-012; STA-013 und STA-014 brauchen STA-009).
+- Welle 2: STA-007 → STA-008 → STA-015 (STA-015 braucht zusätzlich STA-009);
+  STA-009 → STA-010 → STA-011; STA-012 parallel zu STA-009 und STA-010 (STA-011 braucht STA-012);
+  danach STA-013, danach STA-014.
 - Welle 3: STA-016 → STA-017.
 - Welle 4: STA-018, STA-019, STA-020, STA-021 parallel, dann STA-022, dann STA-023.
 - Welle 5: STA-024.
 
-Auslieferung in zwei Pull Requests: „Grundlagen" (Wellen 0 bis 2, für das Kind unsichtbar bis auf die
-zwei neuen Fellfarben) und „Stall" (Wellen 3 bis 5, der Stall wird sichtbar).
+Auslieferung in zwei Pull Requests: „Grundlagen" (Wellen 0 bis 2, für das Kind unsichtbar bis auf
+die zwei neuen Fellfarben) und „Stall" (Wellen 3 bis 5, der Stall wird sichtbar).
 
 Umsetzung je Ticket mit `/implement-feature <ID>`.

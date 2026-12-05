@@ -46,7 +46,9 @@ Ticket, eine Fassung); danach ändert nur dieses Ticket die Datei. In `i18n/stab
 STA-001) und `styles/stable.css` hat STA-016 für jedes spätere Ticket einen eigenen Abschnitt
 angelegt; dieses Ticket ergänzt nur seinen Abschnitt. `stable-screen.js`, `platform/test-hooks.js`
 und die Smoke-Datei `tests/smoke/stable.spec.js` gehören STA-016 und bleiben unverändert; dieses
-Ticket legt eine eigene Smoke-Datei an.
+Ticket legt eine eigene Smoke-Datei an. Fehlt an einer festen Schnittstelle doch etwas, gilt die
+Zusatz-Regel der Architektur („Feste Schnittstellen"): nur additiv erweitern, im Bericht nennen,
+in der Architektur nachtragen; ein weiteres Symbol liegt dann in der eigenen Datei dieses Tickets.
 
 ## Ziel
 Das Kind bestimmt bei jedem Pferd auch die Größe und sieht die Wahl sofort am Pferd. Bei einem neuen
@@ -80,8 +82,9 @@ Pferd bestätigt es die Vorgaben mit einem Tipp auf „Weiter" oder ändert sie 
     Stall-Dienst, die Navigation (Zustand lesen, auch `editorMode`; Ereignisse senden, auch
     `editorDone`), das Nachführen des Bestands und den Platz für ihre Bedienelemente. „Zurück" in
     „Aussehen/Name" legt `appearance-editor.js` selbst in diesem Platz an (seit STA-016, mit
-    Kennung), nicht das HUD des Bildschirms; das HUD zeigt in der Ansicht `editor` kein eigenes
-    „Zurück". In der Fassung „nach dem Einzug" legt dieses Ticket dort statt „Zurück" den Button
+    Kennung), nicht das HUD des Bildschirms; das HUD zeigt in der Ansicht `editor` keine eigenen
+    Buttons (STA-016): kein „Zurück", keine Pfeile, keine sieben Buttons, kein Platz für den
+    ?-Button. In der Fassung „nach dem Einzug" legt dieses Ticket dort statt „Zurück" den Button
     „Weiter" an. Auch die Buttons der Größe legt dieses Ticket in diesem Platz an. Jeder Button
     bekommt eine Kennung; nur so erscheint er im Testhaken (`buttons`).
   - Texte und Styles: Text `editor.continue` (DE und EN) im eigenen Abschnitt von `i18n/stable.js`;

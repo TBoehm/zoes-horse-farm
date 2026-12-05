@@ -79,7 +79,9 @@ Pflege-Optik und Pflege-Bewegung finden am Pferd feste Andockstellen vor.
       `setAppearance({ size })` kennen die Größe, lassen vorerst aber nur `horse` zu;
       `setTier('full' | 'calm')`, feste Hüllkugel (`boundingSphere`), Zugriff auf die Knochen
       (`bones`; daran hängt STA-014 die Treffer-Volumen), Haken `setLook`, `setBlanket`, `setTack`,
-      `setCare`, `emote` (alle leer).
+      `setCare`, `emote` (alle noch ohne Wirkung). `emote(kind)` liefert schon die Dauer der
+      Reaktions-Bewegung in Sekunden; in diesem Ticket ist das 0, STA-011 füllt den Haken
+      (Architektur, Festlegungen zur Schnittstelle).
     - Datei-Ownership von `horse/index.js` laut Architektur: STA-005 legt alle Haken an. Danach
       füllen STA-009 (Größe `pony`), STA-010 (`setLook`, `setBlanket`, `setTack`) und STA-011
       (`setCare`, `emote`) nacheinander je ihr eigenes Modul (Kette STA-009 → STA-010 → STA-011).
@@ -110,7 +112,8 @@ Pflege-Optik und Pflege-Bewegung finden am Pferd feste Andockstellen vor.
     „Darstellungs-Stufen"): STA-013, dort als Akzeptanzkriterium.
   - Weicher Schatten-Fleck unter jedem Stall-Pferd (Architektur, Tabelle „Darstellungs-Stufen",
     Zeile „Schatten"): STA-013. Er ist kein Teil des Pferdes, und die Kennzahlen dieses Tickets
-    nennen ihn nicht; STA-013 zählt ihn im Pferde-Budget mit.
+    nennen ihn nicht; STA-013 zählt ihn im Dreiecks-Budget des Pferdes mit. Er hat keine eigene
+    Textur und deshalb keinen Anteil in der Speicher-Abschätzung.
   - Treffer-Volumen an den Knochen des Pferdes (STA-014).
   - Speicher-Abschätzung und Budgets des Stalls (STA-012; rechnet mit den Kennzahlen der Pferde aus
     diesem Ticket: Dreiecke je Detailstufe, geteilte Geometrie je Größe und Detailstufe). Nachweis
@@ -169,6 +172,8 @@ Kein UI. Es ändert sich nur, wie Pferde intern dargestellt werden; am Bild von 
 - [ ] Jedes Pferd nimmt Angaben zu Schmutz, Schweiß und Nässe, zur Decke, zum Sattel, zur
   Pflege-Haltung (Kopf, Fressen, Huf) und zu Reaktionen schon entgegen. Sie lösen keinen Fehler aus
   und ändern in diesem Ticket nichts am Bild (Regeln 15, 17, 22, 28).
+- [ ] Jede Reaktion nennt schon die Dauer ihrer Bewegung in Sekunden. In diesem Ticket ist das 0,
+  weil sich noch nichts bewegt (Regel 17).
 
 ### Bestehendes bleibt
 - [ ] Das Reitpferd sieht auf allen drei Grafikstufen aus wie vorher und bewegt sich wie vorher.

@@ -119,10 +119,10 @@ und der Sattel erscheint sichtbar. Auf dem Reitplatz sieht jedes Pferd weiter ge
   - Datei-Ownership laut Architektur: `src/adapters/view3d/horse/index.js` hat zu jeder Zeit genau
     einen Besitzer (Kette STA-009 → STA-010 → STA-011, nach STA-005). Dieses Ticket ist das zweite
     Glied: Es füllt seine eigenen Module und bindet dort nur `setLook`, `setBlanket` und `setTack`
-    an. Die Haken `setCare` und `emote` bleiben leer; STA-011 füllt sie und ruft aus
-    `emote('content')` die Glanz-Funktion dieses Tickets auf. Die Module aus STA-009 (`profile.js`,
-    Posen, Bewegung) liest dieses Ticket nur: Dort korrigiert bei Bedarf STA-015 (parallel, Prüfung
-    im Ritt).
+    an. Die Haken `setCare` und `emote` bleiben ohne Wirkung (`emote` liefert weiter die Dauer 0
+    aus STA-005); STA-011 füllt sie und ruft aus `emote('content')` die Glanz-Funktion dieses
+    Tickets auf. Die Module aus STA-009 (`profile.js`, Posen, Bewegung) liest dieses Ticket nur:
+    Dort korrigiert bei Bedarf STA-015 (parallel, Prüfung im Ritt).
   - Nasses Fell und Glanz sind reine Darstellung. Sie sind kein Bedürfnis und stehen nicht im
     Spielstand.
   - Kennzahlen: Dreiecke und Draw Calls von Decke, Sattel und Zaum je Detailstufe sind abrufbar,

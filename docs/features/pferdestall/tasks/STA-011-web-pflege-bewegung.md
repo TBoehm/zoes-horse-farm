@@ -61,7 +61,8 @@ Ist:
   (`src/adapters/view3d/horse/life.js`).
 - Nur die grasenden Pferde der Koppel senken den Kopf zum Fressen
   (`src/adapters/view3d/horse/grazing.js`); diese Bewegung ist fest an die Koppel gebunden.
-- STA-005 hat am Pferd die Haken für Pflege-Haltung und Reaktionen angelegt. Sie sind noch leer.
+- STA-005 hat am Pferd die Haken für Pflege-Haltung und Reaktionen angelegt. Sie sind noch ohne
+  Wirkung; eine Reaktion nennt als Dauer ihrer Bewegung noch 0 Sekunden.
 - STA-010 liefert den Glanz des Fells als Darstellung. Noch löst ihn nichts aus.
 - STA-012 legt fest, wo das Pferd je Größe steht und wo Krippe und Tränke in der Box hängen.
 
@@ -118,11 +119,12 @@ den Huf und zeigt mit Kopf und Ohren, was es möchte und dass es sich wohlfühlt
     - `setCare` übernimmt nur die übergebenen Felder (Architektur, Festlegungen zur Schnittstelle):
       Ein Feld, das ein Aufruf nicht nennt, bleibt, wie es ist. Der Bestand (`setRoster`, STA-013)
       setzt nur Kopfziel und Fressen (`head`, `eating`), nie den gehobenen Huf. Den Huf (`hoof`)
-      hebt allein die Putz-Auswahl (STA-019) und setzt ihn wieder ab: beim Wechsel der Stelle oder
-      des Werkzeugs, beim Schließen der Auswahl und beim Verlassen der Nahansicht. Dieses Ticket
-      liefert dazu die Bewegung: Huf heben, gehoben halten (auch zwischen den Strichen) und ruhig
-      absetzen. Nennt ein Aufruf einen anderen Huf, setzt das Pferd erst den bisherigen ab und hebt
-      dann den neuen.
+      hebt allein die Putz-Auswahl (STA-019) über `stable.horse(box).setCare({ hoof })` und setzt
+      ihn wieder ab: beim Wechsel der Stelle oder des Werkzeugs, beim Schließen der Auswahl und
+      beim Verlassen der Nahansicht. Das Stall-Pferd merkt sich die zuletzt gesetzten Werte; daraus
+      liest `debugState()` der Szene (STA-013). Dieses Ticket liefert dazu die Bewegung: Huf
+      heben, gehoben halten (auch zwischen den Strichen) und ruhig absetzen. Nennt ein Aufruf
+      einen anderen Huf, setzt das Pferd erst den bisherigen ab und hebt dann den neuen.
     - Reaktionen (`emote`), je eine Bewegung:
 
       | `emote` | Zu sehen |
@@ -137,6 +139,12 @@ den Huf und zeigt mit Kopf und Ohren, was es möchte und dass es sich wohlfühlt
 
     - `emote('content')` ruft zusätzlich die Glanz-Funktion aus STA-010 auf. Es gibt keinen zweiten
       Weg, den Glanz auszulösen.
+    - `emote(kind)` liefert die Dauer der Reaktions-Bewegung in Sekunden (Architektur,
+      Festlegungen zur Schnittstelle); bei `content` nur die Bewegung, ohne das Ausklingen des
+      Glanzes. Den Haken hat STA-005 angelegt (liefert dort 0); dieses Ticket füllt ihn. Der
+      Pflege-Weg (STA-016) hält damit `settled` für diese Dauer auf falsch und meldet das Ende der
+      einzeln abgerufenen zufriedenen Reaktion (STA-022). Test zuerst: Unit-Test, dass jede der
+      sieben Reaktionen eine Dauer über 0 nennt und ihre Bewegung nach dieser Dauer beendet ist.
     - Die Lage von Krippe und Tränke relativ zum Platz des Pferdes kommt aus dem Layout
       (`src/adapters/view3d/stable/layout.js`, STA-012), je Größe. Sie ist in allen Boxen gleich.
       Das Pferd liest sie dort selbst; STA-013 gibt nur das Kopf-Ziel vor (`setCare`), keine
@@ -268,6 +276,9 @@ Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
   (Regeln 15, 16).
 - [ ] Jede Reaktions-Bewegung ist kurz und endet von selbst. Danach steht das Pferd wieder wie vor
   der Reaktion (Regeln 17, 20, 21).
+- [ ] Jede Reaktion nennt beim Auslösen die Dauer ihrer Bewegung in Sekunden. Nach dieser Dauer ist
+  die Bewegung zu Ende. Bei der zufriedenen Reaktion zählt das Ausklingen des Glanzes nicht zur
+  Dauer (Regeln 17, 20).
 
 ### Geschmeidig
 - [ ] Jede Pflege-Bewegung beginnt aus dem ruhigen Stehen und endet darin, ohne Sprung oder Ruck an
@@ -297,11 +308,12 @@ Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Pferd (`view3d/horse/`)", „Stall-Szene (`view3d/stable/`)" (Layout, Stellung in der
-  Box, Schnittstelle des Stall-Pferds, Festlegungen zu Ruhe-Haltung, gehobenem Huf und Glanz,
-  Tabelle „Darstellungs-Stufen"), „Fachlogik (domain/stable)" (Tabelle „Reaktionen"), „Oberfläche"
-  (Zuordnung Reaktion zu Bewegung), „Umsetzungswellen und Datei-Ownership" (Kette in Welle 2;
-  am Layout erst dieses Ticket, dann STA-013),
-  „Entscheidungen" (Krippe vor dem Kopf, Tränke in der hinteren Ecke der Kopfwand)
+  Box, Schnittstelle des Stall-Pferds, Festlegungen zu Ruhe-Haltung, gehobenem Huf, Glanz und
+  Dauer einer Reaktion, Tabelle „Darstellungs-Stufen"), „Fachlogik (domain/stable)" (Tabelle
+  „Reaktionen"), „Oberfläche" (Zuordnung Reaktion zu Bewegung, Pflege-Weg mit der Dauer aus
+  `emote`), „Umsetzungswellen und Datei-Ownership" (Kette in Welle 2; am Layout erst dieses
+  Ticket, dann STA-013), „Entscheidungen" (Krippe vor dem Kopf, Tränke in der hinteren Ecke der
+  Kopfwand)
 - Vorgänger: STA-005 (Pferde-Darstellung mit Haken), STA-009 (Pony-Körperbau), STA-010
   (Pflege-Optik: Glanz; voriges Glied der Kette), STA-012 (Stall-Szene: Platz des Pferdes je Größe,
   Lage von Krippe und Tränke)

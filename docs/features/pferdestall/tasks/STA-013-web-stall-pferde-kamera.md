@@ -114,8 +114,12 @@ Abläufe von selbst ab.
   „Engine: Szenen-Slots"), und `setRoster` entfernt dann auch das Pferd aus dieser Box. Die
   Stufen-Regel `stable-lod.js` aus STA-005 wird hier angewendet.
 - In: `setRoster` setzt nur Kopfziel und Fressen, nie den gehobenen Huf (`hoof`). `setCare`
-  übernimmt nur die übergebenen Felder (STA-011). Den Huf hebt allein die Putz-Auswahl (STA-019)
-  und setzt ihn wieder ab.
+  übernimmt nur die übergebenen Felder (STA-011). Den Huf hebt allein die Putz-Auswahl
+  (`selections/groom.js`, STA-019) über `stable.horse(box).setCare({ hoof })` und setzt ihn
+  wieder ab. Das Stall-Pferd merkt sich die zuletzt gesetzten Werte; daraus liest `debugState()`.
+- In: `emote(kind)` des Stall-Pferds (`horse(box)`) liefert die Dauer der Reaktions-Bewegung in
+  Sekunden, so wie das Pferd sie nennt (STA-011; bei `content` ohne das Ausklingen des Glanzes).
+  Der Pflege-Weg (STA-016) rechnet mit dieser Dauer.
 - In: `setRoster` setzt nur Schmutz und Schweiß (`setLook` mit `dirt` und `sweat`), nie den Wert
   „nass" (`wet`). `setLook` übernimmt nur die übergebenen Werte (STA-010). „Nass" setzt allein die
   Zeitleiste des Abspritzens; ein Nachführen des Bestands ändert den Stand der Nässe nicht
@@ -124,7 +128,8 @@ Abläufe von selbst ab.
   auf seinem Weg.
 - In: Jedes Stall-Pferd bekommt auf jeder Grafikstufe einen weichen Schatten-Fleck am Boden
   (`stable-horses.js`; keine Echtzeit-Schatten). Er folgt dem Pferd in den Abläufen und zählt im
-  Pferde-Budget.
+  Dreiecks-Budget des Pferdes. Er hat keine eigene Textur und deshalb keinen Anteil in der
+  Speicher-Abschätzung (`estimateStableMB`).
 - In: Wiederherstellung nach einem Verlust der 3D-Darstellung (`restoreAfterContextLoss` der
   Stall-Szene; Architektur „Engine: Szenen-Slots"): Die Szene stellt auch die Teile dieses Tickets
   selbst wieder her. Das sind alle Pferde mit Aussehen, Schmutz und Schweiß, Decke, Sattel,
@@ -138,9 +143,12 @@ Abläufe von selbst ab.
   (benannter Wert). Mit den echten Kennzahlen aus STA-010 rechnet STA-024.
 - In: Jedes Pferd steht an dem Platz, den `layout.js` (STA-012) für seine Größe nennt: Die Brust
   steht bei Pferd und Pony im selben Abstand zur Kopfwand.
-- In: Ein Einzug erscheint nicht über `setRoster` in der Box, sondern über `play('moveIn')`. Wird
-  der Bestand danach nachgeführt, übernimmt `setRoster` das eingezogene Pferd ohne Sprung und füllt
-  Krippe und Tränke der Box.
+- In: Ein Einzug erscheint nicht über `setRoster` in der Box, sondern über
+  `play('moveIn', box, { appearance })`: `opts` trägt das Aussehen des neuen Pferdes
+  (`{ size, coat, marking }` aus dem Lesemodell), und die Szene legt damit das Pferd am Eingang
+  der Stallgasse an. Ohne diese Angabe gibt es keinen Einzug. Wird der Bestand danach
+  nachgeführt, übernimmt `setRoster` das eingezogene Pferd ohne Sprung und füllt Krippe und
+  Tränke der Box.
 - In: Die Zeitleisten in `sequences.js` steuern Pferd, Kamera, Tür der Box, Wasserstrahl, Sattel
   (`setTack`) und den Wert „nass" (`setLook().wet`). Während Trockenführen, Abspritzen und Einzug
   stehen alle Vorderwände. „Nass" steigt, sobald der Wasserstrahl das Pferd trifft. Die Trocken-Zeit
@@ -148,15 +156,17 @@ Abläufe von selbst ab.
   Trocknen gehört nicht zum Ablauf: `play('wash').done` löst auf, sobald das Pferd wieder in
   seiner Box steht, nicht erst, wenn das Fell trocken ist; danach trocknet das Fell weiter.
 - In: Der Ablauf Abspritzen meldet dem Aufrufer Beginn und Ende des Wasserstrahls: `play('wash')`
-  liefert zusätzlich `onJet(fn)` und meldet darüber genau ein `start` und genau ein `end`, auch
-  bei `cancel()` (kein `start` ohne `end`). Der Aufrufer schaltet damit das Wasser-Geräusch
-  (Auswahl „Nach dem Ritt" aus STA-020 über „Wasser an" und „Wasser aus" des Pflege-Wegs aus
-  STA-016; Regel 34). Dieses Ticket spielt selbst keinen Klang.
+  liefert zusätzlich `onJet(fn)` und meldet darüber höchstens ein `start` und zu jedem `start`
+  genau ein `end`, auch bei `cancel()`. Wird der Ablauf abgebrochen, bevor der Strahl beginnt,
+  kommt keine Meldung. Der Aufrufer schaltet damit das Wasser-Geräusch (Auswahl „Nach dem Ritt"
+  aus STA-020 über „Wasser an" und „Wasser aus" des Pflege-Wegs aus STA-016; Regel 34). Dieses
+  Ticket spielt selbst keinen Klang.
 - In: Prüf-Seite `?testhooks&harness=stable&level=…` (`src/adapters/platform/render-harness.js`) mit
   fester Tour und festem Beispiel-Bestand, für Sicht-Prüfung und spätere Messung am Gerät. Dieses
   Ticket legt `render-harness.js` an; STA-024 nutzt die Prüf-Seite für die Sicht-Prüfung und
   ergänzt sie um Messwerte. Für den Einzug nimmt die Tour ein Pferd des Beispiel-Bestands aus
-  seiner Box und lässt es neu einziehen.
+  seiner Box und lässt es neu einziehen; sein Aussehen aus dem Beispiel-Bestand gibt sie dem
+  Ablauf mit (`play('moveIn', box, { appearance })`).
 - In: Einstieg der Prüf-Seite `harness=stable`: Er liegt ganz in
   `src/adapters/platform/test-hooks.js`, meldet die Prüf-Seite (`render-harness.js`) als
   Bildschirm an und öffnet sie unmittelbar nach dem Start anstelle des Startbildschirms;
@@ -169,10 +179,12 @@ Abläufe von selbst ab.
   (`saddled`), ob seine Decke gezeichnet wird (`blanketVisible`), wie nass sein Fell ist (`wet`)
   und welchen Huf es gehoben hat (`hoof`), und je Box den Zustand der Box (`state`), Heu in der
   Krippe (`hay`) und den Wasserstand der Tränke (`water`). Die Angaben folgen dem Bild. Das
-  Stall-Pferd hat laut Architektur nur Setzer; die Szene führt den Stand dafür selbst, auch für
-  den Huf, den die Putz-Auswahl (STA-019) direkt am Pferd hebt. `debugState()` ist die Grundlage
-  für den Testhaken in STA-016 (Felder `settled`, `horses`, `boxes`) und für die Prüf-Seite. Den
-  Testhaken selbst baut STA-016.
+  Stall-Pferd (`StableHorse`) merkt sich dafür die zuletzt gesetzten Werte, und `debugState()`
+  liest daraus: auch den Huf, den die Putz-Auswahl (STA-019) über
+  `stable.horse(box).setCare({ hoof })` direkt am Pferd hebt, und den Sattel, den die Wahl nach
+  „Reiten" (STA-021) direkt setzt. `debugState()` ist die Grundlage für den Testhaken in STA-016
+  (Felder `settled`, `horses`, `boxes`) und für die Prüf-Seite. Den Testhaken selbst baut
+  STA-016.
 - In: `runPlaying` ist wahr, solange ein mit `play` gestarteter Ablauf läuft: vom Start, bis sein
   `done` auflöst oder er mit `cancel()` beendet ist. Dann steht das Pferd in seiner Box
   (Trockenführen, Abspritzen, Einzug) bzw. Sattel und Zaum sind ganz aufgelegt oder
@@ -236,6 +248,9 @@ Pferde in den Boxen:
   betroffene Box sofort den neuen Stand; die übrigen Pferde bleiben unverändert stehen (Regel 4).
 - [ ] Zieht ein Pferd ein, erscheint es nicht vorab in seiner Box: Die Box ist bis zum Beginn des
   Einzugs leer, und zu Beginn des Einzugs steht das Pferd am Eingang der Stallgasse (Regel 26).
+- [ ] Das einziehende Pferd zeigt vom Beginn des Einzugs an die Größe, die Fellfarbe und das
+  Kopfabzeichen, die dem Einzug mitgegeben wurden. Ohne diese Angabe gibt es keinen Einzug: Es
+  erscheint kein Pferd (Regeln 26, 27).
 - [ ] Wird der Bestand nach einem Einzug nachgeführt, bleibt das eingezogene Pferd ohne Sprung an
   seinem Platz stehen, und Krippe und Tränke seiner Box sind gefüllt (Regeln 15, 27).
 - [ ] Geht die 3D-Darstellung verloren, während der Stall gezeigt wird, stehen nach der
@@ -338,7 +353,8 @@ Darstellungs-Stufen:
   innerhalb der Obergrenzen der Architektur für Dreiecke; gezählt wird mit den echten Pferden
   einschließlich ihrer Schatten am Boden. Die Speicher-Abschätzung des Stalls zählt alle acht
   Pferde mit, dazu Decken, Sattel und Zaum mit dem festen Ansatz der Abschätzung, und bleibt auf
-  jeder Stufe höchstens so groß wie die des Reitplatzes auf dieser Stufe (Regel 9).
+  jeder Stufe höchstens so groß wie die des Reitplatzes auf dieser Stufe. Die Schatten am Boden
+  brauchen keine eigene Textur und haben deshalb keinen Anteil an der Abschätzung (Regel 9).
 
 Abläufe:
 - [ ] Trockenführen: Das Pferd verlässt seine Box, geht im Schritt durch die Stallgasse und zurück
@@ -393,14 +409,17 @@ Prüfung:
 - [ ] Der Stall gibt an, ob die Kamera gerade fährt und ob gerade ein Ablauf läuft. Für jedes
   Pferd gibt er an, ob es gesattelt ist, ob seine Decke im Bild zu sehen ist, ob sein Fell nass
   ist und welchen Huf es gehoben hat. Für jede Box gibt er an, in welchem Zustand sie ist, ob Heu
-  in der Krippe liegt und wie voll die Tränke ist. Die Angaben folgen dem Bild
+  in der Krippe liegt und wie voll die Tränke ist. Die Angaben folgen dem Bild, auch wenn ein
+  Sattel oder ein gehobener Huf direkt am Pferd gesetzt wurde und nicht über den Bestand
   (Regeln 4, 15, 19, 21, 22, 28).
 - [ ] Ein Ablauf gilt als laufend von seinem Start, bis das Pferd in seiner Box steht
   (Trockenführen, Abspritzen, Einzug) bzw. bis Sattel und Zaum ganz aufgelegt oder zurückgenommen
   sind (Satteln). Während das Fell nach dem Abspritzen trocknet, gibt der Stall keinen laufenden
   Ablauf an (Regeln 22, 26, 28).
-- [ ] Beim Abspritzen werden Beginn und Ende des Wasserstrahls genau einmal gemeldet, auch bei
-  vorzeitigem Ende; auf einen gemeldeten Beginn folgt immer ein gemeldetes Ende (Regel 22).
+- [ ] Beim Abspritzen wird der Beginn des Wasserstrahls höchstens einmal gemeldet, und auf jeden
+  gemeldeten Beginn folgt genau ein gemeldetes Ende, auch bei vorzeitigem Ende. Endet das
+  Abspritzen, bevor der Wasserstrahl beginnt, wird weder ein Beginn noch ein Ende gemeldet
+  (Regel 22).
 - [ ] Eine Prüf-Seite, die nur mit eingeschalteten Testhaken erreichbar ist, erscheint dann statt
   des Startbildschirms und zeigt den Stall auf einer wählbaren Grafikstufe mit einem festen
   Beispiel-Bestand: acht belegte Boxen, Pferde und Ponys, alle sieben Fellfarben, ein Pferd mit

@@ -66,13 +66,17 @@ wird.
     „gewählt" und „fertig" aus `toolsDone` und `suggestedTool` des Lesemodells; Striche und Tipps
     auf die Körperstellen; Huf heben und absetzen; Aufruf des Pflege-Wegs). Was die Datei dafür
     bekommt, legt die feste Schnittstelle der Auswahl-Dateien fest (Architektur „Oberfläche",
-    angelegt von STA-016): Platz für ihre Buttons, Lesemodell des Pferdes, Stall-Szene, Navigation,
+    angelegt von STA-016): Platz für ihre Buttons, Lesemodell des Pferdes, Stall-Szene (Treffer,
+    Abläufe und `horse(box)` für die Haltung des Pferdes, etwa den gehobenen Huf), Navigation,
     Pflege-Weg, Zeiger-Fläche, Symbol am Zeiger und die Meldungen des Bildschirms. Die Buttons legt
     die Datei in ihrem Platz an, jeden mit Kennung; nur so erscheinen sie im Testhaken (`buttons`).
     `selections.js` (Rahmen der Auswahlen), `stable-screen.js`, `care-runner.js`, `reactions.js`,
     `drag-ghost.js` und `stable-icons.js` gehören STA-016 und bleiben unverändert; STA-016 hat die
     Datei schon registriert. Die Symbole der sechs Werkzeuge enthält `stable-icons.js` schon
-    (STA-016); dieses Ticket legt keine eigenen Symbole an.
+    (STA-016); dieses Ticket braucht dafür keine eigenen Symbole. Fehlt an einer festen
+    Schnittstelle doch etwas, gilt die Zusatz-Regel der Architektur („Feste Schnittstellen"): nur
+    additiv erweitern, im Bericht nennen, in der Architektur nachtragen; ein weiteres Symbol liegt
+    dann in der eigenen Datei dieses Tickets.
   - Jede Putz-Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den
     Aktionen `groomStroke` (ein Strich) und `groomSpot` (Antippen); dieses Ticket baut keinen
     eigenen Weg. Der Pflege-Weg ruft `careFor` aus `src/application/stable-service.js`, zeigt die
@@ -96,15 +100,17 @@ wird.
     für eine vorgegebene Zahl Striche (STA-016); dieses Ticket ruft die Datei nur auf und gibt
     ihr die Zahl der Striche vor.
   - Huf heben und absetzen (Architektur, Festlegungen zur Schnittstelle der Stall-Szene): Trifft
-    der Hufkratzer einen Huf (Strich oder Antippen), hebt das Pferd diesen Huf (`setCare` mit
-    `hoof`, Bewegung aus STA-011). Den Huf hebt allein diese Auswahl-Datei, und nur sie setzt ihn
-    wieder ab: beim Wechsel der Stelle (anderer Huf; das Pferd hebt dann diesen) oder des
+    der Hufkratzer einen Huf (Strich oder Antippen), hebt das Pferd diesen Huf. Die Datei setzt
+    ihn über `stable.horse(box).setCare({ hoof })` (Zugang `horse(box)` aus der festen
+    Schnittstelle, Bewegung aus STA-011). Den Huf hebt allein diese Auswahl-Datei, und nur sie
+    setzt ihn wieder ab: beim Wechsel der Stelle (anderer Huf; das Pferd hebt dann diesen) oder des
     Werkzeugs, beim Schließen der Auswahl und beim Verlassen der Nahansicht. Zwischen den Strichen
     bleibt der Huf gehoben: Die Haltung übernimmt nur übergebene Angaben (STA-011), und das
     Nachführen des Bestands nach jedem Strich setzt nur Kopfziel und Fressen, nie den Huf
     (STA-013). Nachweis: Unit-Test der Regel, welcher Huf nach welcher Eingabe gehoben ist, mit
     nachgestellter Szene; im Browser über den gehobenen Huf, den der Testhaken je Pferd nennt
-    (`horses`); Bildschirmfotos kommen nur zusätzlich dazu.
+    (`horses`; das Stall-Pferd merkt sich den zuletzt gesetzten Wert, STA-013); Bildschirmfotos
+    kommen nur zusätzlich dazu.
   - Nachweis der Dauer (Regel 19), Teil 1: Unit-Test der Rechnung mit den Spielwerten
     `TUNING.stable.strokesPerSpot` und `TUNING.stable.autoStrokeS`. Dazu kommen Annahmen über das
     Kind. Sie sind Annahmen dieses Tickets, keine Messwerte und keine Spielwerte, und stehen als
@@ -299,10 +305,11 @@ den Spielwerten kommen die Striche je Stelle und die Dauer eines Strichs, den da
   Regeln 6, 57. Dieses Ticket ändert das SRT-Konzept nicht.
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg, feste Dateien und eigene Abschnitte, feste
-  Schnittstellen, Zeiger, Reaktionen, Testhaken), „Fachlogik" (grooming.js, Tabelle „Reaktionen",
-  Spielwerte mit Richtwert-Prüfung zu Regel 19), „Anwendungs-Dienste" (stable-service.js,
-  stable-flow.js), „3D" (Stall-Szene: `setRoster`, Treffer, Festlegungen zur Schnittstelle mit
-  Haltung und gehobenem Huf; Pferd), „Klang", „Tests" (eigene Smoke-Datei, warten auf `settled`),
+  Schnittstellen mit `horse(box)` und der Zusatz-Regel, Zeiger, Reaktionen, Testhaken),
+  „Fachlogik" (grooming.js, Tabelle „Reaktionen", Spielwerte mit Richtwert-Prüfung zu Regel 19),
+  „Anwendungs-Dienste" (stable-service.js, stable-flow.js), „3D" (Stall-Szene: `setRoster`,
+  Treffer, Festlegungen zur Schnittstelle mit Haltung und gehobenem Huf; Pferd), „Klang", „Tests"
+  (eigene Smoke-Datei, warten auf `settled`),
   „Umsetzungswellen und Datei-Ownership"
 - Vorgänger: STA-016 (Stall-Bildschirm mit gemeinsamem Pflege-Weg und der Datei der Auswahl),
   STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-014 (Zeigen und Wischen)

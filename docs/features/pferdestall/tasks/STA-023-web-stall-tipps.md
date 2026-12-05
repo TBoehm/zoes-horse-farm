@@ -38,6 +38,9 @@ Datei-Ownership laut Architektur:
   Stall-Bildschirms und der Testhaken (`src/adapters/platform/test-hooks.js`) gehören STA-016 und
   bleiben unverändert. Den Platz des ?-Buttons hält das Layout aus STA-016 schon frei. Bei offener
   Auswahl ersetzt der Rahmen der Auswahlen aus STA-016 diesen Platz durch die Buttons der Auswahl.
+  Fehlt an einer festen Schnittstelle doch etwas, gilt die Zusatz-Regel der Architektur („Feste
+  Schnittstellen"): nur additiv erweitern, im Bericht nennen, in der Architektur nachtragen; ein
+  weiteres Symbol liegt dann in der eigenen Datei dieses Tickets.
 - Es ergänzt nur seinen Abschnitt in `i18n/stable.js` und `styles/stable.css` (Abschnitt von
   STA-016 angelegt) und legt eine eigene Smoke-Datei an. `tests/smoke/stable.spec.js` gehört
   STA-016.
@@ -78,7 +81,10 @@ Das Kind weiß beim ersten Stallbesuch, wie es den Stall bedient, und kann die S
   - Module laut Architektur:
     - `src/adapters/ui/screens/help/help-panel.js` (aus `controls-help.js` herausgelöst): zeigt den
       Abschnitt `ride` oder `stable`.
-    - `src/adapters/ui/screens/help-content.js`: Zeilen des Abschnitts „Stall" je Eingabeart.
+    - `src/adapters/ui/screens/help-content.js`: Zeilen des Abschnitts „Stall" je Eingabeart. Die
+      Symbole der Zeilen kommen nur aus `stable-icons.js` (STA-016); dieses Ticket ändert die
+      Datei nicht und braucht dafür keine eigenen Symbole. Tasten zeigt der Abschnitt als
+      Tastenkappen wie die bestehende Übersicht.
     - `src/application/help-sections.js`: welcher Abschnitt und welcher Umschalter je Herkunft
       (erster Start, Hauptmenü, Pausemenü, Stall) und welches Ziel „Verstanden" hat. Test zuerst:
       Unit-Test je Herkunft für Abschnitt, Umschalter und Ziel von „Verstanden".
@@ -96,12 +102,15 @@ Das Kind weiß beim ersten Stallbesuch, wie es den Stall bedient, und kann die S
       frei gehaltenen Platz in Gasse und Nahansicht und gibt ihm eine Kennung (so nennt ihn der
       Testhaken, STA-016); ein Tipp darauf meldet der Navigation `helpOpen`. Gibt es den Platz
       nicht, gibt es auch den ?-Button nicht (nicht vorhanden, nicht ausgegraut): bei offener
-      Auswahl und laufendem Ablauf und in den Ansichten ohne dieses HUD („Aussehen/Name", Wahl nach
-      „Reiten", Einzug; der Bildschirm aus STA-016 gibt den Platz nur in Gasse und Nahansicht). In
-      der Ansicht `help` (von selbst über `enterStable`, solange der Merker nicht gesetzt ist, oder
-      über den ?-Button) zeigt sie über `help-panel.js` den Abschnitt `stable`; „Verstanden" meldet
-      der Navigation `helpDone`. Den Effekt `markHelpSeen` führt sie aus: Merker setzen und
-      speichern (bis zu diesem Ticket ohne Wirkung, STA-016).
+      Auswahl und laufendem Ablauf und in den übrigen Ansichten („Aussehen/Name", Wahl nach
+      „Reiten", Einzug und die Ansicht der Tipps selbst; das HUD aus STA-016 gibt den Platz nur in
+      Gasse und Nahansicht). In der Ansicht `help` (von selbst über `enterStable`, solange der
+      Merker nicht gesetzt ist, oder über den ?-Button) zeigt sie über `help-panel.js` den
+      Abschnitt `stable`; „Verstanden" meldet der Navigation `helpDone`. Das HUD aus STA-016 zeigt
+      in der Ansicht `help` keine Buttons (kein „Zurück", keine Pfeile, keine sieben Buttons, kein
+      Platz für den ?-Button); sichtbar ist dort nur, was diese Datei in ihren Platz für die
+      Ansicht der Tipps legt. Den Effekt `markHelpSeen` führt sie aus: Merker setzen und speichern
+      (bis zu diesem Ticket ohne Wirkung, STA-016).
     - Texte `help.section.{ride,stable}` und `help.stable.*` (Deutsch und Englisch) im eigenen
       Abschnitt von `i18n/stable.js`; Styles für den ?-Button und die Ansicht der Tipps im Stall im
       eigenen Abschnitt von `styles/stable.css`.
@@ -126,8 +135,9 @@ Das Kind weiß beim ersten Stallbesuch, wie es den Stall bedient, und kann die S
   - Die Einstiege „Zum Stall" und „Zurück" aus der Parcours-Auswahl (Regeln 28, 29): STA-021.
   - Gasse, Nahansicht und ihr Layout mit freiem Platz für den ?-Button (Regeln 4, 6, 36), Rahmen
     der Auswahlen, Anlegen und Registrieren von `stable-help.js` mit fester Schnittstelle, kein
-    Platz für den ?-Button bei offener Auswahl und laufendem Ablauf, Testhaken mit seinen Feldern
-    (`settled`, sichtbare Buttons), Anlegen der Abschnitte in `i18n/stable.js` und
+    Platz für den ?-Button bei offener Auswahl und laufendem Ablauf, HUD ohne Buttons in der
+    Ansicht der Tipps und während eines Einzugs, die Symbole in `stable-icons.js`, Testhaken mit
+    seinen Feldern (`settled`, sichtbare Buttons), Anlegen der Abschnitte in `i18n/stable.js` und
     `styles/stable.css`, `tests/smoke/stable.spec.js`: STA-016.
   - Buttons der Auswahlen, die den ?-Button ersetzen (Regel 6): STA-018 bis STA-020.
   - Stall-Atmosphäre als Klang (Regel 35): STA-006; in Gasse und Nahansicht: STA-016.
@@ -145,7 +155,7 @@ Umschalter der Eingabeart, Liste aus Zeilen „Symbol bzw. Tastenkappe und kurze
 
 | Ansicht/Zustand | Sichtbar | Hinweise zu Größe und Farbe (Regel 36, SRT-Regel 57) |
 | --- | --- | --- |
-| Abschnitt „Stall", von selbst beim Öffnen des Stalls | Überschrift, Umschalter der Eingabeart (aktuelle vorgewählt), Zeilen des Abschnitts, „Verstanden". Kein Umschalter „Reiten"/„Stall", kein „Zurück" | „Verstanden" grün, mindestens 44 × 44 Pixel. Keine Musik, Stall-Atmosphäre. Esc schließt den Abschnitt nicht |
+| Abschnitt „Stall", von selbst beim Öffnen des Stalls | Überschrift, Umschalter der Eingabeart (aktuelle vorgewählt), Zeilen des Abschnitts, „Verstanden". Kein Umschalter „Reiten"/„Stall", kein „Zurück". Vom Stall sind dabei keine Buttons zu sehen: keine Pfeile, keine sieben Buttons, kein ?-Button | „Verstanden" grün, mindestens 44 × 44 Pixel. Keine Musik, Stall-Atmosphäre. Esc schließt den Abschnitt nicht |
 | Abschnitt „Stall", über den ?-Button | wie oben | wie oben |
 | Gasse und Nahansicht (keine Auswahl offen) | ?-Button an dem Platz, den STA-016 frei hält | ?-Button hell mit Rahmen (zurückhaltender Button), mindestens 44 × 44 Pixel; verdeckt keine Körperstelle, nicht das Maul, die Tränke oder die Box |
 | Nahansicht mit offener Auswahl | Den ?-Button gibt es hier nicht: Die Buttons der Auswahl ersetzen ihn, wie die sieben Buttons und die Pfeile (Regel 6) | Er ist nicht vorhanden, also weder ausgegraut noch verdeckt. Nach dem Schließen der Auswahl ist er wieder da |
@@ -212,6 +222,9 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
 ### Schließen nur mit „Verstanden"
 - [ ] Der Abschnitt „Stall" im Stall (von selbst oder über den ?-Button geöffnet) hat kein „Zurück".
   Esc schließt ihn nicht; geschlossen wird er nur mit „Verstanden" (Regeln 8, 37).
+- [ ] Solange der Abschnitt im Stall offen ist, sind vom Stall keine Buttons zu sehen: kein
+  „Zurück", keine Pfeile, keine sieben Buttons und kein ?-Button. Zu sehen sind nur die
+  Bedienelemente des Abschnitts (Regeln 8, 37).
 - [ ] Solange der Abschnitt im Stall offen ist, wechseln die Pfeiltasten keine Box, und Enter öffnet
   keine Nahansicht (Regeln 8, 37).
 
@@ -281,13 +294,14 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
   Regeln 6, 10, 51, 56, 57. Dieses Ticket passt dort an: Regel 56 (siehe Scope).
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche" (Tipps, feste Dateien mit `stable-help.js`, „Feste Schnittstellen", HUD
-  von Gasse und Nahansicht, Abschnitte in `i18n/stable.js` und `styles/stable.css`, Testhaken mit
-  seinen Feldern), „Anwendungs-Dienste" („stable-flow.js (rein)" mit den Zeilen `help` der
-  Übergangstabelle, der „Ergänzenden Festlegung" zu `helpOpen` und „Einstieg (R8)"), „Schichten
-  und neue Module" (`help-sections.js`, `help-panel.js`), „Datenformat"
-  (`settings.stableHelpSeen`), „i18n", „Tests" (Smoke, `help.spec.js`), „Umsetzungswellen und
-  Datei-Ownership" (Reihenfolge in Welle 4, `stable-screen.js`, SRT-Konzept)
+  Abschnitte „Oberfläche" (Tipps, feste Dateien mit `stable-help.js`, „Feste Schnittstellen" mit
+  den Symbolen und der Zusatz-Regel, HUD je Ansicht, Abschnitte in `i18n/stable.js` und
+  `styles/stable.css`, Testhaken mit seinen Feldern), „Anwendungs-Dienste" („stable-flow.js
+  (rein)" mit den Zeilen `help` der Übergangstabelle, der „Ergänzenden Festlegung" zu `helpOpen`
+  und „Einstieg (R8)"), „Schichten und neue Module" (`help-sections.js`, `help-panel.js`),
+  „Datenformat" (`settings.stableHelpSeen`), „i18n", „Tests" (Smoke, `help.spec.js`),
+  „Umsetzungswellen und Datei-Ownership" (Reihenfolge in Welle 4, `stable-screen.js`,
+  SRT-Konzept)
 - Vorgänger: STA-016 (Stall-Bildschirm, Layout mit Platz für den ?-Button, `stable-help.js` mit
   fester Schnittstelle und leerem Inhalt, Testhaken, Abschnitte in Texten und Styles);
   [SRT-012](../../springreiten-trainer/tasks/SRT-012-web-bedienungs-tipps.md)

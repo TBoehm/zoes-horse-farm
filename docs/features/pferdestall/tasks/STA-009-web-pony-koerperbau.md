@@ -106,7 +106,8 @@ allen Gangarten und im Sprung so geschmeidig wie das Pferd, und der Reiter sitzt
   - Datei-Ownership laut Architektur: `src/adapters/view3d/horse/index.js` hat zu jeder Zeit genau
     einen Besitzer (Kette STA-009 → STA-010 → STA-011, nach STA-005). Dieses Ticket ist das erste
     Glied: Es schaltet dort nur die Größe `pony` frei. Die Haken für Pflege-Optik (`setLook`,
-    `setBlanket`, `setTack`) und Pflege-Bewegung (`setCare`, `emote`) bleiben leer.
+    `setBlanket`, `setTack`) und Pflege-Bewegung (`setCare`, `emote`) bleiben ohne Wirkung;
+    `emote` liefert weiter die Dauer 0 aus STA-005.
   - Korrekturen nach diesem Ticket (Architektur, „Umsetzungswellen und Datei-Ownership"): STA-010
     und STA-011 füllen je ihr eigenes Modul. Fällt die Prüfung im Ritt in STA-015 wegen des
     Körperbaus oder der Sprung-Bewegung des Ponys durch, behebt STA-015 das nur in den Modulen

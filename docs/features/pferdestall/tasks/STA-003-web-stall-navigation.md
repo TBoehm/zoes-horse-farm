@@ -55,10 +55,12 @@ Kind ändert sich noch nichts; der Stall-Bildschirm (STA-016) ruft diese Logik a
     mehrere Einzüge aufeinander, entsteht der Effekt je Box erst mit dem Eintritt in ihren Einzug.
     `moveInDone` meldet nur das Ende und führt zu „Aussehen/Name"; der Effekt entsteht dabei nicht
     noch einmal.
-  - Verlust der 3D-Darstellung (Regel 10): Der Automat hat dafür kein eigenes Ereignis. Der
-    Bildschirm meldet bei laufendem Ablauf `back` und bei laufendem Einzug dessen Ende
-    (`moveInDone`; der Einzug gilt als abgeschlossen). Beides steht in den „Ergänzenden
-    Festlegungen" der Architektur. Der Automat behandelt beides wie sonst auch.
+  - Verlust der 3D-Darstellung (Regel 10): Der Automat hat dafür kein eigenes Ereignis. Bei
+    laufendem Ablauf sendet nur die Auswahl „Nach dem Ritt" (`selections/after-ride.js`, STA-020)
+    `back`; der Bildschirm reicht ihr nur die Meldung „Verlust" weiter und sendet selbst kein
+    `back`. Bei laufendem Einzug meldet `move-in.js` (STA-022) das Ende des Schritts, und der
+    Bildschirm sendet `moveInDone` (der Einzug gilt als abgeschlossen). Beides steht in den
+    „Ergänzenden Festlegungen" der Architektur. Der Automat behandelt beides wie sonst auch.
   - Regel 28 (Rückweg aus der Parcours-Auswahl): `application/ride-origin.js`
     (`createRideOrigin`), Merker nur im Arbeitsspeicher.
   - Der Automat speichert nichts und kennt keine Oberfläche. Er meldet, was zu tun ist
@@ -126,8 +128,10 @@ Kind ändert sich noch nichts; der Stall-Bildschirm (STA-016) ruft diese Logik a
     der Auswahlen aus STA-016 an die offene Auswahl weiter.
   - Einstreuen ausgrauen, solange die Box schmutzig ist, und dafür nichts an die Navigation melden
     (Regel 21): STA-020.
-  - Verlust der 3D-Darstellung erkennen, Hinweis-Ebene zeigen und der Navigation melden
-    (Regel 10): STA-016; bei laufendem Ablauf: STA-020; bei laufendem Einzug: STA-022.
+  - Verlust der 3D-Darstellung erkennen und Hinweis-Ebene zeigen (Regel 10): STA-016. Der
+    Navigation melden: bei laufendem Ablauf STA-020 (die Auswahl „Nach dem Ritt" sendet „Zurück"),
+    bei laufendem Einzug STA-022 (meldet das Ende des Schritts; der Bildschirm aus STA-016 sendet
+    dann das Ende des Einzugs).
   - Gewähltes Pferd speichern: STA-007 (Dienst); ausgeführt wird der Effekt „Pferd wählen" ab
     STA-021.
   - Satteln im Bild (auch: „Zurück" bricht ein noch laufendes Satteln ab; Decke nicht zu sehen,
