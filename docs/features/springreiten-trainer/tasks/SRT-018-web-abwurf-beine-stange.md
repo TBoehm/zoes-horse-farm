@@ -57,6 +57,9 @@ Messung am gerenderten Modell (Abstand jedes Vertex des Skinned Mesh zu den Stan
   der Toleranz, 7,3 % bei 7 m/s, 10,8 % bei 8 m/s, Zahlen in SRT-016. Ein Huf liegt meist 1-4
   Bilder (17-67 ms bei 60 fps) vor oder nach dem Fall innerhalb der Toleranz; Ausnahme Oxer 0,7 bei
   8 m/s, 20°, Selbstsprung (nächster Huf 15 cm über der Stange, 2 Bilder nach Fallbeginn).
+  Gerade Anritte mit 6,2 bis 6,5 m/s und nahem Absprung verfehlen die Toleranz knapp (Steilsprung
+  0,7 m bei 6,2 m/s am nahen Zonenrand: dz -0,156; Kreuz 0,45 m bei 6,4 und 6,5 m/s am letzten
+  Punkt: +0,167 und +0,160).
 - Lösen der Vorderhufe nach einer Vorderberührung: die Vorderhufe bewegen sich relativ zum Pferd
   bis 0,55 m je Bild im Absprung und 0,46 m im Lösen, der saubere Sprung vom selben Absprung
   0,16-0,17 m (Steilsprung 0,7 m bei 5,8 m/s, Selbstsprung am letzten Punkt); Kreuz 0,45 m im
@@ -67,10 +70,13 @@ Messung am gerenderten Modell (Abstand jedes Vertex des Skinned Mesh zu den Stan
 Mögliche Abhilfe (zu prüfen): Wenn die Vorderbeine die Stange nicht rechtzeitig erreichen
 (`maxTrail`-Zweig), die Hinterbeine die Berührung übernehmen lassen (sie kommen bei 8 m/s rund
 0,15 s nach dem Absprung an) oder die Stange auf das nächste Bild warten lassen, in dem ein
-berührender Huf innerhalb der Toleranz liegt. Außerdem: Mindest-Landeabstand (`landMin` 1,2 m)
-über den Hinterhuf-Versatz (rund 1,3 m) plus Rand heben, oder eine Hinterbein-Anzieh-Pose in der Landung; Vorderbeine im
-letzten Galoppsprung vor nahem Absprung hinter der Zaunebene halten; Schwanz in der Landung heben;
-Vorderhufe über der stehenden vorderen Stange halten, wenn die hintere fällt.
+berührender Huf innerhalb der Toleranz liegt. Weitere Möglichkeit: Der Abwurf steht schon beim
+Absprung fest; der View könnte den sichtbaren Fall deshalb an die gerenderte Berührung knüpfen
+(erstes Bild, in dem ein berührender Huf in der Toleranz liegt, mit einer Höchstwartezeit).
+Außerdem: Mindest-Landeabstand (`landMin` 1,2 m) über den Hinterhuf-Versatz (rund 1,3 m) plus
+Rand heben, oder eine Hinterbein-Anzieh-Pose in der Landung; Vorderbeine im letzten Galoppsprung
+vor nahem Absprung hinter der Zaunebene halten; Schwanz in der Landung heben; Vorderhufe über der
+stehenden vorderen Stange halten, wenn die hintere fällt.
 
 ## Ziel
 Kein Bein und kein Schwanz läuft sichtbar durch eine stehende Stange; ein Abwurf wirkt als
@@ -79,9 +85,9 @@ Berührung, nicht als Durchdringen.
 ## Scope
 - In: Beinhaltung im Absprung und in der Landung sauberer und abgeworfener Sprünge, Schwanz in der
   Landung, Landeabstand (`tuning.js`), für Kreuz, Steilsprung, Oxer und Kombinationen;
-  Zeitpunkt des Falls im vollen Galopp (7 bis 8 m/s) bei Absprung vom nahen Zonenrand bis zum
-  letzten Absprungpunkt und bei später Leertaste sowie beim schrägen Anreiten (20-28°) am letzten
-  Punkt; Lösen der Vorderhufe nach einer Berührung.
+  sichtbare Berührung bei jedem Abwurf, auch bei den Anritten, die SRT-016 nicht prüft (voller
+  Galopp 7 bis 8 m/s, schräge Anritte mit nahem Absprung, späte Leertaste); bildgenau muss sie
+  nicht sein (Entscheidung des Nutzers 2026-12-05); Lösen der Vorderhufe nach einer Berührung.
 - Out: Risiko-Regeln (Regel 18), Fehlerpunkte, Sterne, Wiederaufbau.
 
 ## Design (SSoT)
@@ -99,16 +105,18 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 - [ ] Oxer mit Hinterkontakt auf der vorderen Stange: kein Hinterfessel in der stehenden hinteren
   Stange (auch bei 8 m/s); schnelle Hinterkontakt-Abwürfe (7-8 m/s) schwingen die Hinterhufe nicht
   zurück-vor-zurück (Hufschritt höchstens das 1,15-fache des sauberen Sprungs) (Regeln 23, 24).
-- [ ] Am Fall-Frame liegen die Hufe des berührenden Beinpaars (jeder Huf des Paars, nicht nur
-  einer) höchstens 0,15 m entlang und 0,1 m in der Höhe von der Stange, auch bei 7-8 m/s für
-  Absprünge vom nahen Zonenrand bis zum letzten Absprungpunkt und späte Leertaste (letzter Punkt +
-  0,05 m) sowie schräg (0-28°, ab etwa 5,8 m/s am letzten Punkt und bei später Leertaste); gemessen
-  genau wie in knock.test.js (Regel 23).
+- [ ] Bei jedem Abwurf ist eine Berührung zu sehen: Ein Huf des berührenden Beinpaars liegt
+  spätestens 4 Bilder (bei 60 Bildern je Sekunde) vor oder nach dem Beginn des Falls höchstens
+  0,15 m entlang und 0,1 m in der Höhe neben der Stange. Das gilt für jedes Tempo vom Trab
+  (3,0 m/s) bis zum vollen Galopp (8 m/s), gerade und schräg bis 28°, Absprung vom letzten
+  Absprungpunkt (auch späte Leertaste) bis zur Reichweite, für Kreuz 0,45 m, Steilsprung 0,7 m und
+  0,85 m und Oxer 0,7/0,7, auch für den bekannten Fall Oxer 0,7 bei 8 m/s, 20°, Selbstsprung.
+  Bildgenau muss die Berührung nicht sein (Entscheidung des Nutzers 2026-12-05) (Regel 23).
 - [ ] Nach einer Vorderberührung bewegen sich die Vorderhufe je Bild höchstens 1,15-mal so schnell
   (relativ zum Pferd) wie im sauberen Sprung vom selben Absprung (Regel 24).
 - [ ] Die Hufposition am Fall-Frame (knock.test.js) und die Geschmeidigkeit (continuity.test.js)
-  bleiben innerhalb der Grenzen, die die bestehenden Tests setzen, soweit AK 5 und AK 6 sie nicht
-  verschärfen; die Wachen „nicht schlechter als gemessen“ werden dann auf die neuen Grenzen
+  bleiben innerhalb der Grenzen, die die bestehenden Tests setzen, soweit AK 6 sie nicht
+  verschärft; die Wachen „nicht schlechter als gemessen“ werden dann auf die neuen Grenzen
   gesetzt (Regeln 23, 24).
 
 ## Links
