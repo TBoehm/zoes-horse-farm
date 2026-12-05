@@ -431,9 +431,6 @@ Prüfung:
 - [ ] Die Prüf-Seite fährt eine feste Tour: Gasse von Box 1 bis Box 8, Nahansicht eines Pferdes und
   eines Ponys mit ausgeblendeter Vorderwand, Trockenführen, Abspritzen mit Trocknen, Einzug eines
   Pferdes in eine dafür frei gemachte Box, Satteln (Regel 9).
-- [ ] Beim Wechsel des Fokus-Pferdes (Stufe „Mittel") ändert sich an keinem Pferd das Fell: keine
-  Beinwickel tauchen auf oder verschwinden, die Schattierung bleibt gleich (Übergabe aus STA-005
-  an STA-010; Bildvergleich vor und nach dem Wechsel).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 5, 6, 9, 10, 12, 15, 19, 21, 22, 26, 27, 28, 32,

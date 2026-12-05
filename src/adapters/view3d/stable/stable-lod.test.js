@@ -28,7 +28,8 @@ describe('horseTier', () => {
         });
 
         it(`shows no full horse in front of a free box, null or undefined (${boxes.length} horses)`, () => {
-          for (const focus of [4.5, 99, null, undefined]) {
+          const free = boxes === FEW_BOXES ? [2, 5] : [];
+          for (const focus of [...free, 4.5, 99, null, undefined]) {
             const result = tiersFor(level, boxes, focus);
             for (const r of result) expect(r).toEqual({ tier: 'calm', detail: 'low' });
           }

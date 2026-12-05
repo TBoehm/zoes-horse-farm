@@ -453,6 +453,8 @@ describe('calm tier', () => {
         calmOf(b).geometry.attributes.position.array,
       ),
     ).toBeLessThan(1e-5);
+    a.dispose();
+    b.dispose();
   });
 
   it('takes an unknown tier as full and ignores it in setTier', () => {
