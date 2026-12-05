@@ -1,7 +1,7 @@
 ---
 id: STA-004
 title: Engine – Stall und Reitplatz nie gleichzeitig im Grafikspeicher
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -140,94 +140,198 @@ Geprüft wird über den Testzugang.
 
 Wechsel:
 
-- [ ] Beim Wechsel vom Reitplatz zur zweiten Szene ist der Reitplatz aus dem Grafikspeicher
+- [x] Beim Wechsel vom Reitplatz zur zweiten Szene ist der Reitplatz aus dem Grafikspeicher
   freigegeben, bevor die zweite Szene dort aufgebaut wird. Zu keinem Zeitpunkt des Wechsels liegen
-  beide gleichzeitig im Grafikspeicher (Regel 9).
-- [ ] Nach dem Wechsel liegen vom Reitplatz (samt Pferd, Reiter, Hindernissen und Umgebung) keine
-  Geometrien und keine Texturen mehr im Grafikspeicher (Regel 9).
-- [ ] Beides gilt genauso für den Rückweg von der zweiten Szene zum Reitplatz (Regel 9).
-- [ ] Nach dem Rückweg zeigt der Reitplatz dasselbe wie vor dem Wechsel: die geltende Grafikstufe
+  beide gleichzeitig im Grafikspeicher (Regel 9). (Nachweis: src/adapters/view3d/scene-slot.test.js
+  › createSceneSlot switching › frees, announces, builds, activates and announces in this order; ›
+  never lets two scenes hold GPU objects; tests/smoke/graphics-scenes.spec.js › S1 (Grafikspeicher
+  beim Ereignis `sceneEvicted` frei, bevor die zweite Szene aufgebaut wird))
+- [x] Nach dem Wechsel liegen vom Reitplatz (samt Pferd, Reiter, Hindernissen und Umgebung) keine
+  Geometrien und keine Texturen mehr im Grafikspeicher (Regel 9). (Nachweis:
+  src/adapters/view3d/arena-scene.test.js › giving the arena back › leaves nothing on the GPU and
+  disposes every texture, at every level; › also frees what a downgrade from high to low detached
+  from the scene; src/adapters/view3d/world-budget.test.js › gpuObjects after a downgrade;
+  tests/smoke/graphics-scenes.spec.js › S1 (Niedrig) und S4 (Mittel): nach der Freigabe 0 Geometrien
+  und kein Programm der Szene; höchstens eine Textur bleibt, die DFG-Tabelle von three.js, die zu
+  keiner Szene gehört)
+- [x] Beides gilt genauso für den Rückweg von der zweiten Szene zum Reitplatz (Regel 9). (Nachweis:
+  src/adapters/view3d/scene-slot.test.js › createSceneSlot switching › goes back without building
+  the scene a second time (Freigabe vor Aktivierung); › test scene (replaced by STA-012) › puts
+  geometries and a texture on the GPU and gives all of them back;
+  tests/smoke/graphics-scenes.spec.js › S1 (Rückweg: Grafikspeicher bei `sceneEvicted` frei))
+- [x] Nach dem Rückweg zeigt der Reitplatz dasselbe wie vor dem Wechsel: die geltende Grafikstufe
   (ohne Verlust dazwischen dieselbe wie vorher), dieselben Hindernisse, dasselbe Pferd mit seinem
-  Aussehen. Es lässt sich sofort reiten (Regel 9).
-- [ ] Nach zehn Wechseln hin und zurück liegt nicht mehr im Grafikspeicher als nach dem ersten Hin
+  Aussehen. Es lässt sich sofort reiten (Regel 9). (Nachweis: tests/smoke/graphics-scenes.spec.js ›
+  S1 (Stufe und Hindernisse wie vorher, Bildprobe, Reiten direkt danach);
+  src/adapters/view3d/scene-slot.test.js › goes back without building the scene a second time
+  (dieselbe Instanz von Welt und Pferd, das Aussehen bleibt am Pferd);
+  src/adapters/view3d/arena-scene.test.js › looks the same after the next compile as before it was
+  given back. Das Fell wird im Browser nicht eigens verglichen)
+- [x] Nach zehn Wechseln hin und zurück liegt nicht mehr im Grafikspeicher als nach dem ersten Hin
   und Zurück: Die Zahl der Geometrien, Texturen und Shader-Programme wächst nicht (Regel 9).
+  (Nachweis: tests/smoke/graphics-scenes.spec.js › S1: nach zehn weiteren Hin-und-Zurück sind
+  Geometrien, Texturen, Programme und Schatten-Programme je ≤ dem Stand nach dem ersten Hin und
+  Zurück)
 
 Grafikstufe:
 
-- [ ] Die zweite Szene wird in der Grafikstufe dargestellt, die gerade gilt: die beim Reiten
-  automatisch erreichte oder die eingestellte (Regel 9).
-- [ ] Solange die zweite Szene aktiv ist, misst die Automatik nicht und stuft nicht um, auch nicht
-  bei dauerhaft niedriger oder dauerhaft hoher Bildrate (Regel 9).
-- [ ] Nach dem Rückweg zum Reitplatz misst die Automatik beim Reiten wieder wie bisher. Bilder aus
+- [x] Die zweite Szene wird in der Grafikstufe dargestellt, die gerade gilt: die beim Reiten
+  automatisch erreichte oder die eingestellte (Regel 9). (Nachweis:
+  src/adapters/view3d/scene-slot.test.js › activates with setQuality(preset, { gpu: true }) and the
+  preset it is given then; › waits for the restore before it activates and uses the preset of that
+  moment; src/adapters/view3d/engine.js: `currentPreset()` liefert das Preset der geltenden Stufe
+  (`fitFor(level)`) samt ihrer Auflösung; tests/smoke/graphics-scenes.spec.js › S3 (Niedrig nach dem
+  Verlust), S4 (Mittel). Die Test-Szene hat selbst keinen stufenabhängigen Inhalt; den bringt
+  STA-012)
+- [x] Solange die zweite Szene aktiv ist, misst die Automatik nicht und stuft nicht um, auch nicht
+  bei dauerhaft niedriger oder dauerhaft hoher Bildrate (Regel 9). (Nachweis:
+  src/adapters/view3d/scene-slot.test.js › measuresRiding › is true only while measuring, in the
+  arena, with no switch running; tests/smoke/graphics-scenes.spec.js › S2 (dauerhaft hohe Bildrate:
+  Stufe und Spielstand bleiben Niedrig, 0 gemessene Sekunden), S3 (dauerhaft niedrige Bildrate:
+  Stufe bleibt Mittel, 0 gemessene Sekunden))
+- [x] Nach dem Rückweg zum Reitplatz misst die Automatik beim Reiten wieder wie bisher. Bilder aus
   der Zeit in der zweiten Szene und aus dem Wechsel zählen nicht mit (Regel 9, SRT-Regel 4).
+  (Nachweis: tests/smoke/graphics-scenes.spec.js › S2 (gemessene Zeit bleibt 0 bis zur Rückkehr und
+  wächst erst wieder auf dem Reitplatz); src/adapters/view3d/scene-slot.test.js › measuresRiding
+  (ein laufender Wechsel zählt nicht); src/adapters/view3d/engine.js verwirft bei `sceneChanged` die
+  laufende Messung (`interruptQuality`); tests/smoke/graphics-upgrade.spec.js unverändert grün)
 
 Verlust der 3D-Darstellung:
 
-- [ ] Geht die 3D-Darstellung verloren, während die zweite Szene aktiv ist, zeigt das Spiel nach
-  der Wiederherstellung wieder die zweite Szene, vollständig (Regel 10).
-- [ ] Die Folgen für die Grafikstufe sind dabei dieselben wie beim Reiten: Bei „Automatisch" geht
-  die Stufe auf Niedrig und ist gespeichert, und die Stufe, auf der der Verlust geschah, ist für
-  das Hochstufen gesperrt (gespeichert, bis „Automatisch" neu gewählt wird): Die Automatik stuft
-  beim Reiten danach nicht wieder auf sie hoch. Bei manuell gewählter Stufe über Niedrig bleibt die
+- [x] Geht die 3D-Darstellung verloren, während die zweite Szene aktiv ist, zeigt das Spiel nach der
+  Wiederherstellung wieder die zweite Szene, vollständig (Regel 10). (Nachweis:
+  tests/smoke/graphics-scenes.spec.js › S3: nach der Wiederherstellung ist `stable` aktiv, es werden
+  Bilder gezeichnet, die Szene hat wieder Programme im Grafikspeicher, keine Fehler- oder
+  WebGL-Meldung)
+- [x] Die Folgen für die Grafikstufe sind dabei dieselben wie beim Reiten: Bei „Automatisch" geht
+  die Stufe auf Niedrig und ist gespeichert, und die Stufe, auf der der Verlust geschah, ist für das
+  Hochstufen gesperrt (gespeichert, bis „Automatisch" neu gewählt wird): Die Automatik stuft beim
+  Reiten danach nicht wieder auf sie hoch. Bei manuell gewählter Stufe über Niedrig bleibt die
   Stufe, und der Hinweis, die Grafik niedriger zu stellen, ist vorgemerkt. Ein Verlust im
   Hintergrund oder kurz nach der Rückkehr ändert nichts: keine andere Stufe, keine Sperre, kein
-  Hinweis (Regel 10, SRT-Regel 4).
-- [ ] Nach einem Verlust in der zweiten Szene und der Wiederherstellung funktioniert der Rückweg
-  zum Reitplatz: Der Reitplatz ist vollständig da, in der dann geltenden Grafikstufe, und es lässt
-  sich reiten (Regel 10).
-- [ ] Geht die 3D-Darstellung beim Reiten verloren, verhält sich das Spiel wie vor diesem Ticket:
+  Hinweis (Regel 10, SRT-Regel 4). (Nachweis: tests/smoke/graphics-scenes.spec.js › S3 (Automatik,
+  Verlust in der zweiten Szene: Niedrig gespeichert, Mittel gesperrt, kein Hinweis), S4 (manuell
+  Mittel: Stufe bleibt, Hinweis erscheint beim Weiterreiten; die Verluste liegen dort auf dem
+  Reitplatz und im Wechsel); der Stufen-Block im Verlust-Handler von src/adapters/view3d/engine.js
+  ist gegenüber c13700f unverändert und hängt nicht von der Szene ab;
+  src/adapters/view3d/quality-upgrade.test.js › nextUpgradeLevel › never goes to a blocked level,
+  and does not jump over it; src/adapters/view3d/quality.test.js › levelAfterContextLoss
+  (Hintergrund, kurz nach der Rückkehr), beide unverändert)
+- [x] Nach einem Verlust in der zweiten Szene und der Wiederherstellung funktioniert der Rückweg zum
+  Reitplatz: Der Reitplatz ist vollständig da, in der dann geltenden Grafikstufe, und es lässt sich
+  reiten (Regel 10). (Nachweis: tests/smoke/graphics-scenes.spec.js › S3: Rückweg nach dem Verlust,
+  Grafikspeicher dazwischen frei, Stufe Niedrig, Bildprobe, Reiten)
+- [x] Geht die 3D-Darstellung beim Reiten verloren, verhält sich das Spiel wie vor diesem Ticket:
   Pause, Wiederherstellung, weiterspielbar, dieselben Folgen für die Grafikstufe (SRT-Regel 4).
+  (Nachweis: tests/smoke/graphics.spec.js › WebGL context loss (rule 4) › the ride pauses on loss
+  and can go on after the restore und tests/smoke/graphics-crash.spec.js, beide unverändert und
+  grün; tests/smoke/graphics-scenes.spec.js › S4 (Verlust beim Reiten, Wiederherstellung, wieder
+  Bilder); Stufen-Block im Verlust-Handler von src/adapters/view3d/engine.js unverändert)
 
 Verlust der 3D-Darstellung mitten im Wechsel:
 
-- [ ] Geht die 3D-Darstellung verloren, nachdem die verlassene Szene freigegeben ist und bevor die
+- [x] Geht die 3D-Darstellung verloren, nachdem die verlassene Szene freigegeben ist und bevor die
   Zielszene fertig aufgebaut ist, wird der Wechsel nach der Wiederherstellung zu Ende geführt:
-  Danach ist die Zielszene vollständig aktiv, nicht die verlassene Szene und kein leeres Bild
-  (Regel 10).
-- [ ] Das gilt in beiden Richtungen: vom Reitplatz zur zweiten Szene und zurück. Nach dem Rückweg
-  lässt sich reiten (Regel 10).
-- [ ] Der Wechsel meldet sein Ende erst, wenn die Zielszene nach der Wiederherstellung vollständig
-  aktiv ist, nicht schon beim Verlust (Regel 10).
-- [ ] Die Folgen für die Grafikstufe sind dieselben wie bei jedem anderen Verlust: Bei
-  „Automatisch" geht die Stufe auf Niedrig und ist gespeichert, die Zielszene erscheint in dieser
-  Stufe, und die Stufe, auf der der Verlust geschah, ist für das Hochstufen gesperrt (gespeichert,
-  bis „Automatisch" neu gewählt wird): Die Automatik stuft beim Reiten danach nicht wieder auf sie
-  hoch. Bei manuell gewählter Stufe über Niedrig bleibt die Stufe, und der Hinweis, die Grafik
-  niedriger zu stellen, ist vorgemerkt. Ein Verlust im Hintergrund oder kurz nach der Rückkehr
-  ändert Stufe, Sperre und Hinweis nicht; der Wechsel wird auch dann zu Ende geführt (Regel 10,
-  SRT-Regel 4).
-- [ ] Auch nach einem Verlust mitten im Wechsel liegt von der verlassenen Szene nichts im
+  Danach ist die Zielszene vollständig aktiv, nicht die verlassene Szene und kein leeres Bild (Regel
+  10). (Nachweis: src/adapters/view3d/scene-slot.test.js › createSceneSlot with a lost context ›
+  waits for the restore before it activates and uses the preset of that moment; › activates again
+  when the context is lost while the shaders compile; › activates again when loss and restore both
+  happen while the shaders compile; tests/smoke/graphics-scenes.spec.js › S4 (nach der
+  Wiederherstellung ist die Zielszene aktiv und zeichnet))
+- [x] Das gilt in beiden Richtungen: vom Reitplatz zur zweiten Szene und zurück. Nach dem Rückweg
+  lässt sich reiten (Regel 10). (Nachweis: tests/smoke/graphics-scenes.spec.js › S4: Verlust bei
+  `sceneEvicted` auf dem Weg zur zweiten Szene und auf dem Rückweg, danach Bildprobe und Reiten)
+- [x] Der Wechsel meldet sein Ende erst, wenn die Zielszene nach der Wiederherstellung vollständig
+  aktiv ist, nicht schon beim Verlust (Regel 10). (Nachweis: src/adapters/view3d/scene-slot.test.js
+  › waits for the restore before it activates and uses the preset of that moment (Promise offen bis
+  `contextRestored()`); tests/smoke/graphics-scenes.spec.js › S4 (Anforderung `pending` und keine
+  aktive Szene, solange die Darstellung verloren ist; `done` erst danach))
+- [x] Die Folgen für die Grafikstufe sind dieselben wie bei jedem anderen Verlust: Bei „Automatisch"
+  geht die Stufe auf Niedrig und ist gespeichert, die Zielszene erscheint in dieser Stufe, und die
+  Stufe, auf der der Verlust geschah, ist für das Hochstufen gesperrt (gespeichert, bis
+  „Automatisch" neu gewählt wird): Die Automatik stuft beim Reiten danach nicht wieder auf sie hoch.
+  Bei manuell gewählter Stufe über Niedrig bleibt die Stufe, und der Hinweis, die Grafik niedriger
+  zu stellen, ist vorgemerkt. Ein Verlust im Hintergrund oder kurz nach der Rückkehr ändert Stufe,
+  Sperre und Hinweis nicht; der Wechsel wird auch dann zu Ende geführt (Regel 10, SRT-Regel 4).
+  (Nachweis: src/adapters/view3d/scene-slot.test.js › activates again when the context is lost while
+  the shaders compile (Zielszene mit dem dann geltenden Preset; der Slot führt jeden Wechsel zu
+  Ende, gleich wie der Verlust gewertet wird); tests/smoke/graphics-scenes.spec.js › S4 (manuell
+  Mittel: Stufe bleibt, Hinweis beim Weiterreiten), S3 (derselbe, unveränderte Stufen-Block bei
+  Automatik: Niedrig gespeichert, Mittel gesperrt); src/adapters/view3d/quality.test.js ›
+  levelAfterContextLoss und src/adapters/view3d/quality-upgrade.test.js › nextUpgradeLevel
+  unverändert. Automatik mit Verlust mitten im Wechsel läuft nicht als eigener Browser-Ablauf; der
+  Nachweis setzt sich aus diesen Teilen zusammen)
+- [x] Auch nach einem Verlust mitten im Wechsel liegt von der verlassenen Szene nichts im
   Grafikspeicher, und es liegt dort nicht mehr als nach einem Wechsel ohne Verlust auf derselben
-  Grafikstufe (Regeln 9, 10).
-- [ ] Kommt die 3D-Darstellung nach einem Verlust mitten im Wechsel nicht innerhalb der Wartezeit
-  zurück, nach der das Spiel beim Reiten „Bitte lade die Seite neu" zeigt, meldet der Wechsel
-  einen Fehler, statt ohne Ende zu warten (Regel 10).
-- [ ] Schlägt der Aufbau der Zielszene fehl, meldet der Wechsel ebenfalls einen Fehler (Regel 10).
+  Grafikstufe (Regeln 9, 10). (Nachweis: tests/smoke/graphics-scenes.spec.js › S4: Grafikspeicher
+  bei jedem `sceneEvicted` frei; nach dem Wechsel mit Verlust Geometrien, Texturen und Programme der
+  Szene je ≤ dem Wert desselben Wechsels ohne Verlust auf Mittel;
+  src/adapters/view3d/resilience.test.js › detachFromLostContext › lets the epoch release the object
+  normally after the restore)
+- [x] Kommt die 3D-Darstellung nach einem Verlust mitten im Wechsel nicht innerhalb der Wartezeit
+  zurück, nach der das Spiel beim Reiten „Bitte lade die Seite neu" zeigt, meldet der Wechsel einen
+  Fehler, statt ohne Ende zu warten (Regel 10). (Nachweis: src/adapters/view3d/scene-slot.test.js ›
+  gives up after the time of the restore watchdog, and works again afterwards (nach 7999 ms offen,
+  nach 8000 ms Fehler); src/adapters/view3d/scene-slot.js nutzt `createRestoreWatchdog` ohne eigene
+  Wartezeit, denselben Wächter wie src/adapters/ui/screens/ride-screen.js;
+  src/adapters/view3d/resilience.test.js › createRestoreWatchdog › waits about 8 s by default)
+- [x] Schlägt der Aufbau der Zielszene fehl, meldet der Wechsel ebenfalls einen Fehler (Regel 10).
+  (Nachweis: src/adapters/view3d/scene-slot.test.js › createSceneSlot failures › rejects when the
+  build throws, and builds again with the next request; › frees the target and has no active scene
+  when the activation throws without a loss)
 
 Wechsel angefordert, während ein anderer läuft:
 
-- [ ] Wird ein Wechsel angefordert, während ein anderer noch läuft (z. B. zurück zum Reitplatz,
+- [x] Wird ein Wechsel angefordert, während ein anderer noch läuft (z. B. zurück zum Reitplatz,
   solange die zweite Szene noch aufgebaut wird oder nach einem Verlust auf die Wiederherstellung
-  wartet), liegen auch dann zu keinem Zeitpunkt beide Szenen gleichzeitig im Grafikspeicher
-  (Regel 9).
-- [ ] Sind die so angeforderten Wechsel abgearbeitet, ist die zuletzt angeforderte Szene
-  vollständig aktiv, auch wenn das die Szene ist, die vor dem ersten Wechsel aktiv war (Regel 9).
-- [ ] Jede dieser Anforderungen meldet ein Ende oder einen Fehler; keine bleibt ohne Meldung
-  (Regel 9).
+  wartet), liegen auch dann zu keinem Zeitpunkt beide Szenen gleichzeitig im Grafikspeicher (Regel
+  9). (Nachweis: src/adapters/view3d/scene-slot.test.js › runs four requests made without waiting in
+  order, one scene on the GPU at a time; › keeps a request made while it waits for the restore in
+  line; tests/smoke/graphics-scenes.spec.js › S5 (Grafikspeicher bei jedem `sceneEvicted` frei, auch
+  über einen Verlust hinweg))
+- [x] Sind die so angeforderten Wechsel abgearbeitet, ist die zuletzt angeforderte Szene vollständig
+  aktiv, auch wenn das die Szene ist, die vor dem ersten Wechsel aktiv war (Regel 9). (Nachweis:
+  src/adapters/view3d/scene-slot.test.js › runs four requests made without waiting in order, one
+  scene on the GPU at a time; tests/smoke/graphics-scenes.spec.js › S5 (beide Male ist am Ende
+  wieder `arena` aktiv, Bildprobe, Reiten))
+- [x] Jede dieser Anforderungen meldet ein Ende oder einen Fehler; keine bleibt ohne Meldung (Regel
+  9). (Nachweis: src/adapters/view3d/scene-slot.test.js › runs four requests made without waiting in
+  order, one scene on the GPU at a time; › does not stop the next request when one fails; › gives up
+  after the time of the restore watchdog, and works again afterwards;
+  tests/smoke/graphics-scenes.spec.js › S5 (keine Anforderung bleibt `pending`))
 
 Reiten unverändert:
 
-- [ ] Beim Reiten verhalten sich die Automatik (Herunterstufen und Hochstufen), der Stufenwechsel
-  in den Einstellungen ohne Neustart und die Absturz-Erkennung wie vor diesem Ticket
-  (SRT-Regel 4).
-- [ ] Der Reitplatz braucht je Grafikstufe nicht mehr Dreiecke, Draw Calls, Shader-Programme und
+- [x] Beim Reiten verhalten sich die Automatik (Herunterstufen und Hochstufen), der Stufenwechsel in
+  den Einstellungen ohne Neustart und die Absturz-Erkennung wie vor diesem Ticket (SRT-Regel 4).
+  (Nachweis: tests/smoke/graphics.spec.js, tests/smoke/graphics-upgrade.spec.js und
+  tests/smoke/graphics-crash.spec.js unverändert und grün; src/adapters/view3d/quality.js,
+  quality-upgrade.js, quality-stages.js mit ihren Tests und src/application gegenüber c13700f
+  unverändert)
+- [x] Der Reitplatz braucht je Grafikstufe nicht mehr Dreiecke, Draw Calls, Shader-Programme und
   geschätzten Grafikspeicher als auf dem Basis-Branch zu Beginn dieses Tickets, auf dem SRT-016 und
-  SRT-017 schon enthalten sind (SRT-Regeln 3, 4).
-- [ ] „Mein Pferd" zeigt das Pferd in der Vorschau wie vor diesem Ticket (SRT-Regel 43).
-- [ ] Für das Kind ändert sich nichts Sichtbares: Das Hauptmenü hat dieselben Einträge wie bisher,
-  und die zweite Szene ist im normalen Spiel nicht erreichbar (SRT-Regel 53).
-- [ ] Nach dem Start des Spiels ist der Reitplatz die aktive Szene: Hauptmenü, Reiten und „Mein
-  Pferd" zeigen ihn wie vor diesem Ticket (Regel 9).
+  SRT-017 schon enthalten sind (SRT-Regeln 3, 4). (Nachweis:
+  src/adapters/view3d/world-budget.test.js › the world per level (bestehende Tests und
+  Vergleichswerte unverändert, grün) und src/adapters/view3d/world-stages.test.js unverändert;
+  src/adapters/view3d/world.js: nur `gpuObjects()` und Kommentare geändert;
+  src/adapters/view3d/horse/* und die Speicher-Abschätzung in src/adapters/view3d/quality.js
+  unverändert; src/adapters/view3d/arena-scene.js baut Welt und Pferd wie zuvor engine.js)
+- [x] „Mein Pferd" zeigt das Pferd in der Vorschau wie vor diesem Ticket (SRT-Regel 43). (Nachweis:
+  tests/smoke/profile.spec.js › my horse (Vorschau mit Bildprobe) unverändert und grün;
+  src/adapters/ui gegenüber c13700f unverändert; src/adapters/view3d/arena-scene.test.js › exposes
+  the world and the horse, and the horse hangs in the scene)
+- [x] Für das Kind ändert sich nichts Sichtbares: Das Hauptmenü hat dieselben Einträge wie bisher,
+  und die zweite Szene ist im normalen Spiel nicht erreichbar (SRT-Regel 53). (Nachweis:
+  tests/smoke/profile.spec.js › main menu entries › all entries of rule 53 in order, with the horse
+  name in the greeting und tests/smoke/app.spec.js unverändert und grün; src/main.js,
+  src/adapters/ui und die i18n-Dateien unverändert; `useScene` wird in src nur von
+  src/adapters/platform/test-hooks.js aufgerufen, das es nur mit `?testhooks` gibt)
+- [x] Nach dem Start des Spiels ist der Reitplatz die aktive Szene: Hauptmenü, Reiten und „Mein
+  Pferd" zeigen ihn wie vor diesem Ticket (Regel 9). (Nachweis:
+  src/adapters/view3d/scene-slot.test.js › createSceneSlot start › builds the initial scene at once
+  and makes it active without an activation; tests/smoke/graphics-scenes.spec.js › S1 bis S5 (vor
+  der ersten Anforderung ist `arena` aktiv); tests/smoke/ride.spec.js, tests/smoke/profile.spec.js
+  und tests/smoke/app.spec.js unverändert und grün)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 10; Abschnitt „Auswirkungen auf den
@@ -272,7 +376,17 @@ Reiten unverändert:
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: alle 27 Akzeptanzkriterien oben sind
+  mit Nachweis abgehakt; voller Gate-Lauf grün, siehe nächste Zeile)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: gates.sh full auf af8cf8f, 2. Lauf:
+  lint, format, test (1897 Tests), build und smoke (103 Tests) grün. Im 1. Lauf lief
+  src/adapters/view3d/arena-scene.test.js › giving the arena back › leaves nothing on the GPU and
+  disposes every texture, at every level unter paralleler Last ins 5-s-Zeitlimit (5,3 s, kein
+  fehlgeschlagener Vergleich; allein gestartet 1,8 s), die anderen vier Gates waren grün. 1
+  Review-Runde mit frischen Opus-Reviewern (Code, Standards), danach 0 blocker/major offen)
+- [x] Konzept/Doku nachgezogen (Nachweis: docs/features/springreiten-trainer/concept.md Regel 4
+  (neuer Punkt: Stall und Reitplatz nie gleichzeitig im Grafikspeicher);
+  docs/specs/pferdestall/architecture.md („Festlegungen zum Szenenwechsel (STA-004)", Engine-API,
+  Testhaken); docs/specs/springreiten-trainer/architecture.md (Engine-API, Freigabe nach einem
+  Kontextverlust); docs/specs/pferdestall/STA-004-engine-szenenwechsel.md)
 - [ ] PR/MR gemerged
