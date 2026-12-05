@@ -240,13 +240,13 @@ describe('pelvis in the real horse (rule 24)', () => {
   it('rolls in the walk (about ±4-6 degrees, i.e. 8-12 degrees peak to peak)', () => {
     const roll = deg(pelvisRange({ gait: 'walk', speed: 1.6 }).roll);
     expect(roll).toBeGreaterThan(8);
-    expect(roll).toBeLessThan(14);
+    expect(roll).toBeLessThan(12);
   });
 
   it('lifts and lowers the tail root in the trot by a few centimetres', () => {
     const { tailY } = pelvisRange({ gait: 'trot', speed: 3.2 });
     expect(tailY[1] - tailY[0]).toBeGreaterThan(0.05);
-    expect(tailY[1] - tailY[0]).toBeLessThan(0.1);
+    expect(tailY[1] - tailY[0]).toBeLessThan(0.085);
   });
 
   it('rocks about the pitch axis in the canter', () => {

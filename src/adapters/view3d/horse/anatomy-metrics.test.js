@@ -17,12 +17,16 @@ import {
   rearOutlineZ,
   rearWidth,
   topline,
+  pointOfButtockZ,
+  pointOfShoulderZ,
   underline,
   widthAt,
+  withoutHair,
   withersHeight,
 } from './anatomy-metrics.js';
-import { TORSO_Z0, buildBodyGeometry } from './geometry.js';
+import { TORSO_Z0, buildBodyGeometry, torsoSection } from './geometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { REST } from './anatomy.js';
 import { createHorse } from './index.js';
 import { createSkeletonBones } from './skeleton.js';
 import { createRng } from '../textures.js';
@@ -42,6 +46,15 @@ describe('body proportions (side view)', () => {
     const ratio = bodyLength() / withersHeight();
     expect(ratio).toBeGreaterThanOrEqual(1.0);
     expect(ratio).toBeLessThanOrEqual(1.05);
+  });
+
+  it('measured on the mesh: body length is 1.00-1.05 × withers height, plumb line at most 0.10 m behind the hock', () => {
+    const bare = withoutHair(geometry.high);
+    const buttock = pointOfButtockZ(bare);
+    const length = pointOfShoulderZ(bare) - buttock;
+    expect(length / withersHeight()).toBeGreaterThanOrEqual(1.0);
+    expect(length / withersHeight()).toBeLessThanOrEqual(1.05);
+    expect(Math.abs(REST.hind.hock[2] - buttock)).toBeLessThanOrEqual(0.1);
   });
 
   it('croup height is within 2 cm of the withers height', () => {
@@ -69,12 +82,21 @@ describe('body proportions (side view)', () => {
     expect(topline(-0.8)).toBeGreaterThan(underline(-0.8));
   });
 
-  it('croup slopes down towards the tail (≈ 15–30°) from its highest point', () => {
-    const z0 = -0.44;
+  it('the torso end never folds over itself (underline plus notch stays below the topline)', () => {
+    // the notch lifts the bottom centre; on the short end sections it must not reach the top,
+    // or the surface turns inside out next to the tail root
+    for (let z = -0.82; z <= 0.9; z += 0.01) {
+      const { cy, up, down, notch } = torsoSection(z);
+      expect(cy - down + notch, `z = ${z.toFixed(2)}`).toBeLessThanOrEqual(cy + up - 0.03);
+    }
+  });
+
+  it('croup slopes down towards the tail (≈ 18–27°) from its highest point to the root of the tail', () => {
+    const z0 = -0.44; // highest point of the croup (topline maximum of the torso table)
     const z1 = -0.77; // root of the tail
     const slope = Math.atan((topline(z0) - topline(z1)) / (z0 - z1));
-    expect((slope * 180) / Math.PI).toBeGreaterThan(15);
-    expect((slope * 180) / Math.PI).toBeLessThan(30);
+    expect((slope * 180) / Math.PI).toBeGreaterThan(18);
+    expect((slope * 180) / Math.PI).toBeLessThan(27);
   });
 });
 
@@ -131,6 +153,19 @@ describe.each(LEVELS)('hindquarters seen from behind (%s)', (level) => {
     }
   });
 
+  it('the rump end has no tab or ledge on the midline (tail left out)', () => {
+    // the rump end of the torso sits right under the tail root: the outline there neither pokes
+    // out behind the point of buttock nor steps backwards as it goes down
+    const bare = withoutHair(g);
+    let last = -Infinity;
+    for (let y = 1.45; y >= 1.15; y -= 0.01) {
+      const z = rearOutlineZ(bare, y, 0);
+      expect(z, `y = ${y.toFixed(2)}`).toBeGreaterThanOrEqual(TORSO_Z0 - 0.01);
+      expect(z, `step at y = ${y.toFixed(2)}`).toBeGreaterThanOrEqual(last - 0.03);
+      last = Math.max(last, z);
+    }
+  });
+
   it('the back of the thigh runs as one line from the buttock to the stifle (no hook or ledge)', () => {
     // side view: from the point of buttock down, the outline only moves forward (2 cm tolerance, 6 cm on the
     // coarse low level)
@@ -154,6 +189,33 @@ describe.each(LEVELS)('hindquarters seen from behind (%s)', (level) => {
       widest = Math.max(widest, w(y));
       expect(widest - w(y), `dip at y = ${y.toFixed(2)}`).toBeLessThanOrEqual(0.02);
     }
+  });
+});
+
+describe('standing horse (posed)', () => {
+  it('plumb line from the point of buttock falls at most 0.10 m behind the hock bone', () => {
+    const horse = createHorse({ quality: 'high', rider: false, tack: false, rng: createRng(4) });
+    for (let i = 0; i < 90; i++) horse.update(1 / 60, { gait: 'halt', speed: 0 });
+    horse.object.updateMatrixWorld(true);
+    const body = horse.object.getObjectByName('horse-body');
+    const n = body.geometry.attributes.position.count;
+    const pos = new Float32Array(n * 3);
+    const v = new THREE.Vector3();
+    for (let k = 0; k < n; k++) {
+      body.getVertexPosition(k, v);
+      pos.set([v.x, v.y, v.z], k * 3);
+    }
+    const posed = withoutHair({
+      attributes: { position: { array: pos }, aMat: body.geometry.attributes.aMat },
+      index: body.geometry.index,
+    });
+    const hock = new THREE.Vector3();
+    body.skeleton.getBoneByName('Lhcannon').getWorldPosition(hock);
+    body.worldToLocal(hock); // the mesh vertices are in the local space of the body
+    const plumb = hock.z - pointOfButtockZ(posed);
+    horse.dispose();
+    expect(plumb).toBeLessThanOrEqual(0.1);
+    expect(plumb).toBeGreaterThanOrEqual(-0.1);
   });
 });
 
@@ -212,6 +274,7 @@ describe('measurement helpers on known shapes', () => {
 describe.each(LEVELS)('hindquarters in motion, side view (%s)', (level) => {
   const BOX = [-1.0, -0.2, 0.55, 1.5]; // z0, z1, y0, y1 around the hind leg
   const MAX_HOLE = 0.0008; // m² (8 cm²)
+  const MAX_STEP = 0.045; // m (measured: at most 0.04)
 
   function worstHole(horse, state, seconds, every) {
     const body = horse.object.getObjectByName('horse-body');
@@ -228,6 +291,35 @@ describe.each(LEVELS)('hindquarters in motion, side view (%s)', (level) => {
         pos.set([v.x, v.y, v.z], k * 3);
       }
       worst = Math.max(worst, enclosedHoleArea(pos, body.geometry.index.array, BOX));
+    }
+    return worst;
+  }
+
+  // largest backwards step of the rear outline of the hindquarters (side view, point of buttock
+  // down to the gaskin, hair left out) over a run: a hook or ledge under the buttock
+  function worstStep(horse, state, seconds, every) {
+    const body = horse.object.getObjectByName('horse-body');
+    const g = body.geometry;
+    const n = g.attributes.position.count;
+    const pos = new Float32Array(n * 3);
+    const v = new THREE.Vector3();
+    const keep = withoutHair(g);
+    const view = { attributes: { position: { array: pos } }, index: keep.index };
+    let worst = 0;
+    for (let i = 0; i < seconds * 60; i++) {
+      horse.update(1 / 60, state);
+      if (i < 30 || i % every) continue;
+      horse.object.updateMatrixWorld(true);
+      for (let k = 0; k < n; k++) {
+        body.getVertexPosition(k, v);
+        pos.set([v.x, v.y, v.z], k * 3);
+      }
+      let last = -Infinity;
+      for (let y = 1.3; y >= 1.12; y -= 0.02) {
+        const z = rearOutlineZ(view, y, 0.04);
+        worst = Math.max(worst, last - z);
+        last = Math.max(last, z);
+      }
     }
     return worst;
   }
@@ -258,6 +350,24 @@ describe.each(LEVELS)('hindquarters in motion, side view (%s)', (level) => {
       horse.dispose();
       expect(hole).toBeLessThanOrEqual(MAX_HOLE);
     });
+
+    // walk, trot and rein-back are left out: there the thigh legitimately trails behind the buttock
+    const inScope = [
+      'canter',
+      'take-off',
+      'flight',
+      'flight (femur folded forward)',
+      'flight (late)',
+    ];
+    it.runIf(inScope.includes(name))(
+      `${name}: no hook or ledge under the buttock (rear outline)`,
+      () => {
+        const horse = createHorse({ quality: level, rider: false, tack: false, rng: createRng(4) });
+        const step = worstStep(horse, state, seconds, every);
+        horse.dispose();
+        expect(step).toBeLessThanOrEqual(MAX_STEP);
+      },
+    );
   }
 });
 

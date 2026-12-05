@@ -108,6 +108,50 @@ export function rearOutlineZ(geometry, y, minX = 0.11) {
   return m;
 }
 
+/** Front-most point (largest z) of the mesh in the horizontal plane at height y. */
+export function frontOutlineZ(geometry, y) {
+  const p = geometry.attributes.position.array;
+  const idx = geometry.index.array;
+  let m = -Infinity;
+  const edge = (a, b) => {
+    const ya = p[a * 3 + 1] - y;
+    const yb = p[b * 3 + 1] - y;
+    if (ya * yb > 0 || ya === yb) return;
+    const t = ya / (ya - yb);
+    m = Math.max(m, p[a * 3 + 2] + t * (p[b * 3 + 2] - p[a * 3 + 2]));
+  };
+  for (let i = 0; i < idx.length; i += 3) {
+    edge(idx[i], idx[i + 1]);
+    edge(idx[i + 1], idx[i + 2]);
+    edge(idx[i + 2], idx[i]);
+  }
+  return m;
+}
+
+/**
+ * The geometry without the hair (tail, mane, forelock: aMat.x = 1) as a view with the same
+ * attributes and a reduced index, so the body outline can be measured without the tail.
+ */
+export function withoutHair(geometry) {
+  const mat = geometry.attributes.aMat.array;
+  const idx = geometry.index.array;
+  const keep = [];
+  for (let i = 0; i < idx.length; i += 3)
+    if ([0, 1, 2].every((k) => mat[idx[i + k] * 4] < 0.5))
+      keep.push(idx[i], idx[i + 1], idx[i + 2]);
+  return { attributes: geometry.attributes, index: { array: keep } };
+}
+
+/** Point of buttock read from the mesh: rear-most point of the hair-free body at croup height. */
+export const pointOfButtockZ = (bare) =>
+  Math.min(...range(1.15, 1.45, 0.01).map((y) => rearOutlineZ(bare, y, 0)));
+
+/**
+ * Point of shoulder read from the mesh: front outline of the chest at two thirds of the withers
+ * height (higher up, the outline runs on into the neck).
+ */
+export const pointOfShoulderZ = (bare) => frontOutlineZ(bare, (2 / 3) * withersHeight());
+
 /**
  * Side view: the parts of [z0, z1] that the mesh does not cover in the horizontal plane at height
  * y, as [from, to] intervals (union of the z extents of all triangle cuts, any x). A gap means
