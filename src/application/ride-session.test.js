@@ -10,6 +10,9 @@ import { PROGRESS_DEFAULTS } from '../domain/progress/progress.js';
 import { createCourseRider } from '../../tests/support/autopilot.js';
 import { fakeHost } from '../../tests/support/test-host.js';
 import { fakeStore, fixedClock, seededRng } from '../../tests/support/test-ports.js';
+import { createRidingUnit } from './riding-unit.js';
+import { careFor, pendingMoveIns, selectHorse } from './stable-service.js';
+import { createMoveInHorse, freshGrooming } from '../domain/stable/horse-record.js';
 
 const DT = 1 / 60;
 const NOW = '2026-01-02T03:04:05.000Z';
@@ -888,5 +891,413 @@ describe('abort without credit (rules 40, 49)', () => {
     // only instant badges may come up during an aborted ride
     const announced = ofType([...commands, ...more], 'badges').flatMap((c) => c.ids);
     for (const id of announced) expect(['firstJump', 'jumpMouse']).toContain(id);
+  });
+});
+
+// --- riding unit, horse of the ride and new horses (STA-008) ---
+
+/** Stand-in for the riding unit that records what the session reports. */
+function spyUnit() {
+  const calls = [];
+  return {
+    calls,
+    addRidingTime: (dt) => calls.push(['time', dt]),
+    courseFinished: () => calls.push(['courseFinished']),
+  };
+}
+
+const cleanResult = {
+  courseId: 1,
+  timeCs: 5000,
+  faults: { knockdowns: 0, refusals: 0, timeFaults: 0, total: 0 },
+  stars: 3,
+  cleanOxer: false,
+  cleanCombination: false,
+};
+
+/** A mode that ends the ride in its first step. */
+const finishingNow = (result = cleanResult) => ({
+  ...createFreeMode(),
+  update: () => ({
+    finished: { screen: 'results', result, params: { courseId: result.courseId } },
+  }),
+});
+
+const stableWithHorse3 = (extra = {}) => ({
+  horses: { 1: fakeStore().data.stable.horses[1], 3: createMoveInHorse(3) },
+  metBoxes: [2, 3],
+  ...extra,
+});
+
+const badgeStamps = (...ids) => Object.fromEntries(ids.map((id) => [id, NOW]));
+
+function sessionWith({ mode = createFreeMode(), store = fakeStore(), ridingUnit } = {}) {
+  const session = createRideSession({
+    mode,
+    store,
+    clock: fixedClock(NOW),
+    rng: seededRng(1),
+    ridingUnit,
+  });
+  return { session, store };
+}
+
+/** Steps for `seconds` of sim time without input (free mode). */
+function idle(session, seconds) {
+  for (let t = 0; t < seconds - 1e-9; t += DT) session.step(DT, {});
+}
+
+/** Rides course 1 to the end with the autopilot; returns the commands. */
+function rideToEnd(rider) {
+  const commands = [];
+  for (let t = 0; t < 400 && !commands.some((c) => c.type === 'finished'); t += DT) {
+    commands.push(...rider.step().commands);
+  }
+  return commands;
+}
+
+const finishedOf = (commands) => ofType(commands, 'finished')[0];
+
+describe('pure riding time reported to the riding unit (R14)', () => {
+  it('reports every step of a free ride', () => {
+    const ridingUnit = spyUnit();
+    const { session } = sessionWith({ ridingUnit });
+    session.step(0.02, {});
+    session.step(0.05, {});
+    expect(ridingUnit.calls).toEqual([
+      ['time', 0.02],
+      ['time', 0.05],
+    ]);
+  });
+
+  it('reports the steps of a course ride from the pre-start phase on', () => {
+    const ridingUnit = spyUnit();
+    const { session } = sessionWith({ mode: createCourseMode({ courseId: 1 }), ridingUnit });
+    expect(session.view.hud.phase).toBe('prestart');
+    session.step(DT, {});
+    expect(ridingUnit.calls).toEqual([['time', DT]]);
+  });
+
+  it('reports nothing after the end of the ride (results screen)', () => {
+    const ridingUnit = spyUnit();
+    const { session } = sessionWith({ mode: finishingNow(), ridingUnit });
+    session.step(DT, {});
+    const before = ridingUnit.calls.length;
+    session.step(DT, {});
+    session.step(DT, {});
+    expect(ridingUnit.calls).toHaveLength(before);
+  });
+
+  it('reports a finished ride once, after its last step, and aborted rides never', () => {
+    const ridingUnit = spyUnit();
+    const { session } = sessionWith({ mode: finishingNow(), ridingUnit });
+    session.step(DT, {});
+    expect(ridingUnit.calls).toEqual([['time', DT], ['courseFinished']]);
+    session.step(DT, {});
+    expect(ridingUnit.calls.filter(([kind]) => kind === 'courseFinished')).toHaveLength(1);
+
+    const aborted = spyUnit();
+    const rider = createCourseRider(1, { ridingUnit: aborted });
+    for (let i = 0; i < 600; i++) rider.step();
+    rider.session.restart();
+    expect(aborted.calls.some(([kind]) => kind === 'courseFinished')).toBe(false);
+  });
+
+  it('works without a riding unit', () => {
+    const { session } = sessionWith({ mode: finishingNow() });
+    expect(() => session.step(DT, {})).not.toThrow();
+  });
+});
+
+describe('riding unit with the real service', () => {
+  const openCount = (store, box = 1) => {
+    const { needs } = store.data.stable.horses[box];
+    return [needs.hunger, needs.thirst, needs.sweaty, needs.grooming !== null].filter(Boolean)
+      .length;
+  };
+  const rideScreen = (unit) => unit.onScreen('ride');
+
+  it('a finished course ride opens the needs of the horse', () => {
+    const store = fakeStore();
+    const ridingUnit = createRidingUnit({ store });
+    rideScreen(ridingUnit);
+    const rider = createCourseRider(1, { store, ridingUnit });
+    const finished = finishedOf(rideToEnd(rider));
+    expect(finished).toBeDefined();
+    expect(store.data.stable.horses[1].needs).toMatchObject({
+      hunger: true,
+      thirst: true,
+      sweaty: true,
+    });
+    expect(store.data.stable.horses[1].needs.grooming).toEqual(freshGrooming());
+    expect(store.data.stable.horses[1].boxState).toBe('dirty');
+    expect(store.data.stable.horses[1].extrasGiven).toBe(0);
+  });
+
+  it('free riding opens the needs only with the minimum riding time', () => {
+    const store = fakeStore();
+    const ridingUnit = createRidingUnit({ store });
+    rideScreen(ridingUnit);
+    const { session } = sessionWith({ store, ridingUnit });
+    idle(session, 44);
+    expect(openCount(store)).toBe(0);
+    idle(session, 2);
+    expect(openCount(store)).toBe(4);
+  });
+
+  it('an aborted course ride under the minimum leaves the horse as it was', () => {
+    const store = fakeStore();
+    const before = structuredClone(store.data.stable);
+    const ridingUnit = createRidingUnit({ store });
+    rideScreen(ridingUnit);
+    const rider = createCourseRider(1, { store, ridingUnit });
+    for (let t = 0; t < 30; t += DT) rider.step();
+    rider.session.restart();
+    expect(store.data.stable.horses).toEqual(before.horses);
+    expect(openCount(store)).toBe(0);
+  });
+
+  it('continuing the same unit after an abort reaches the minimum', () => {
+    const store = fakeStore();
+    const ridingUnit = createRidingUnit({ store });
+    rideScreen(ridingUnit);
+    const rider = createCourseRider(1, { store, ridingUnit });
+    for (let t = 0; t < 30; t += DT) rider.step();
+    rider.session.restart();
+    expect(openCount(store)).toBe(0);
+    for (let t = 0; t < 16; t += DT) rider.step();
+    expect(openCount(store)).toBe(4);
+  });
+
+  it('two aborted course rides in new sessions add up in one unit', () => {
+    const store = fakeStore();
+    const ridingUnit = createRidingUnit({ store });
+    rideScreen(ridingUnit);
+    const first = createCourseRider(1, { store, ridingUnit });
+    for (let t = 0; t < 30; t += DT) first.step();
+    first.session.restart();
+    for (const name of ['results', 'courseSelect', 'prestart', 'ride']) ridingUnit.onScreen(name);
+    expect(openCount(store)).toBe(0);
+    const second = createCourseRider(1, { store, ridingUnit });
+    for (let t = 0; t < 16; t += DT) second.step();
+    expect(openCount(store)).toBe(4);
+  });
+
+  it('restarting the session keeps the unit and its time', () => {
+    const store = fakeStore();
+    const ridingUnit = createRidingUnit({ store });
+    rideScreen(ridingUnit);
+    const { session } = sessionWith({ store, ridingUnit });
+    idle(session, 30);
+    session.restart();
+    expect(openCount(store)).toBe(0);
+    idle(session, 16);
+    expect(openCount(store)).toBe(4);
+  });
+
+  it('care given after the first finished ride stays given in the second one of the unit', () => {
+    const store = fakeStore();
+    const ridingUnit = createRidingUnit({ store });
+    rideScreen(ridingUnit);
+    expect(finishedOf(rideToEnd(createCourseRider(1, { store, ridingUnit })))).toBeDefined();
+    for (const name of ['results', 'prestart', 'ride']) ridingUnit.onScreen(name);
+    careFor(store, 1, { type: 'feed', food: 'hay' });
+    expect(finishedOf(rideToEnd(createCourseRider(1, { store, ridingUnit })))).toBeDefined();
+    expect(store.data.stable.horses[1].needs.hunger).toBe(false);
+  });
+
+  it('a horse with open needs rides exactly like a cared-for one', () => {
+    const open = fakeStore();
+    const base = fakeStore();
+    const unit = createRidingUnit({ store: open });
+    unit.onScreen('ride');
+    unit.courseFinished();
+    expect(openCount(open)).toBe(4);
+    const z = zoneForElement(cross, TUNING.speeds.trotMax, TUNING);
+    const rideOnce = (store) => {
+      const mode = crossMode({ distance: z.near + 0.3, speed: TUNING.speeds.trotMax });
+      const { session } = sessionWith({ mode, store });
+      return pressOnce(session, landedIn).events.concat({ end: { ...session.view.horse } });
+    };
+    expect(rideOnce(open)).toEqual(rideOnce(base));
+  });
+});
+
+describe('the horse of the ride (R31)', () => {
+  it('saves the box of the selected horse with a new best and reports it', () => {
+    const store = fakeStore({ stable: stableWithHorse3({ selectedBox: 3 }) });
+    const { session } = sessionWith({ mode: finishingNow(), store });
+    const finished = finishedOf(session.step(DT, {}).commands);
+    expect(store.data.progress.courses['1'].horseBox).toBe(3);
+    expect(finished.params.horseBox).toBe(3);
+  });
+
+  it('reads the horse once when the session is created', () => {
+    const store = fakeStore({ stable: stableWithHorse3({ selectedBox: 3 }) });
+    const { session } = sessionWith({ mode: finishingNow(), store });
+    selectHorse(store, 1);
+    const finished = finishedOf(session.step(DT, {}).commands);
+    expect(finished.params.horseBox).toBe(3);
+    expect(store.data.progress.courses['1'].horseBox).toBe(3);
+  });
+
+  it('does not change unlock, stars and counters', () => {
+    const asBox = (selectedBox) => {
+      const store = fakeStore({ stable: stableWithHorse3({ selectedBox }) });
+      sessionWith({ mode: finishingNow(), store }).session.step(DT, {});
+      const { courses, ...rest } = store.data.progress;
+      return { rest, stars: courses['1'].stars };
+    };
+    expect(asBox(3)).toEqual(asBox(1));
+  });
+});
+
+describe('new horses noted at once (R25, R26)', () => {
+  const metBoxes = (store) => store.data.stable.metBoxes;
+
+  /** Rides course 1 with the autopilot until the start line is crossed and a jump counted. */
+  function rideUntilFirstJump(store) {
+    const rider = createCourseRider(1, { store });
+    const commands = [];
+    for (let t = 0; t < 120 && store.data.progress.jumps < 1; t += DT) {
+      commands.push(...rider.step().commands);
+    }
+    expect(store.data.progress.jumps).toBeGreaterThanOrEqual(1);
+    return { rider, commands };
+  }
+
+  /** Jumps the cross once; returns all commands of the ride. */
+  function jumpOnce(store) {
+    const z = zoneForElement(cross, TUNING.speeds.trotMax, TUNING);
+    const mode = crossMode({ distance: z.near + 0.3, speed: TUNING.speeds.trotMax });
+    const { session } = sessionWith({ mode, store });
+    return pressOnce(session, landedIn).commands;
+  }
+
+  it('a first course 1 ride notes box 2 and reports it with the ride, not as a command', () => {
+    const store = fakeStore();
+    const commands = rideToEnd(createCourseRider(1, { store }));
+    expect(metBoxes(store)).toContain(2);
+    expect(pendingMoveIns(store)).toContain(2);
+    expect(finishedOf(commands).params.newHorses).toContain(2);
+    expect(ofType(commands, 'newHorses')).toEqual([]);
+  });
+
+  it('a second finished ride of course 1 reports nothing new', () => {
+    const store = fakeStore();
+    rideToEnd(createCourseRider(1, { store }));
+    const commands = rideToEnd(createCourseRider(1, { store }));
+    expect(finishedOf(commands).params.newHorses).toEqual([]);
+    expect(ofType(commands, 'newHorses')).toEqual([]);
+  });
+
+  it('the third badge by the first jump notes box 5 and commands it right after the badges', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('clean', 'oxerPro') } });
+    const commands = jumpOnce(store);
+    const at = commands.findIndex((c) => c.type === 'badges');
+    expect(commands[at].ids).toEqual(['firstJump']);
+    expect(commands[at + 1]).toEqual({ type: 'newHorses', boxes: [5] });
+    expect(metBoxes(store)).toContain(5);
+  });
+
+  it('a jump in the pre-start phase notes box 5 at once, right after the badges', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('clean', 'oxerPro') } });
+    const first = courseById(1).obstacles[0].elements[0];
+    const zone = zoneForElement(first, TUNING.speeds.trotMax, TUNING);
+    const dist = zone.near + 0.3;
+    const mode = createCourseMode({ courseId: 1 });
+    mode.startPose = () => ({
+      x: first.x - Math.sin(first.rot) * dist,
+      z: first.z - Math.cos(first.rot) * dist,
+      heading: first.rot,
+      speed: TUNING.speeds.trotMax,
+      gallop: false,
+    });
+    const { session } = sessionWith({ mode, store });
+    expect(session.view.hud.phase).toBe('prestart');
+    const out = pressOnce(session, landedIn);
+    expect(ofType(out.events, 'landed')).toHaveLength(1);
+    expect(session.view.hud.phase).toBe('prestart');
+    const at = out.commands.findIndex((c) => c.type === 'badges');
+    expect(out.commands[at].ids).toEqual(['firstJump']);
+    expect(out.commands[at + 1]).toEqual({ type: 'newHorses', boxes: [5] });
+    expect(metBoxes(store)).toContain(5);
+  });
+
+  it('a box noted mid-ride stays noted when the ride is aborted afterwards', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('clean', 'oxerPro') } });
+    const { rider, commands } = rideUntilFirstJump(store);
+    const at = commands.findIndex((c) => c.type === 'badges');
+    expect(commands[at + 1]).toEqual({ type: 'newHorses', boxes: [5] });
+    const more = rider.session.restart().commands;
+    expect(ofType([...commands, ...more], 'finished')).toEqual([]);
+    expect(metBoxes(store)).toContain(5);
+    expect(pendingMoveIns(store)).toContain(5);
+    expect(metBoxes(store)).not.toContain(2);
+  });
+
+  it('one mid-ride box and one ride-end box in the same ride are each reported once', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('clean', 'oxerPro') } });
+    const commands = rideToEnd(createCourseRider(1, { store }));
+    expect(ofType(commands, 'newHorses')).toEqual([{ type: 'newHorses', boxes: [5] }]);
+    expect(finishedOf(commands).params.newHorses).toEqual([2]);
+  });
+
+  it('a box noted mid-ride is not reported again at the end of the ride', () => {
+    const store = fakeStore({
+      progress: { unlocked: 1, badges: badgeStamps('clean', 'oxerPro') },
+    });
+    jumpOnce(store);
+    const commands = rideToEnd(createCourseRider(1, { store }));
+    expect(finishedOf(commands).params.newHorses).toEqual([2]);
+  });
+
+  it('ride-end badges and the course together are reported in one list', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('firstJump', 'jumpMouse') } });
+    const { session } = sessionWith({ mode: finishingNow(), store });
+    const finished = finishedOf(session.step(DT, {}).commands);
+    expect(finished.params.newHorses).toEqual([2, 5]);
+    expect(ofType(session.step(DT, {}).commands, 'newHorses')).toEqual([]);
+  });
+
+  it('two met conditions at the same moment mid-ride come as one ascending command', () => {
+    const store = fakeStore({
+      progress: {
+        badges: badgeStamps('clean', 'oxerPro'),
+        courses: { 1: { faults: 0, timeCs: 5000, stars: 3 } },
+        unlocked: 2,
+      },
+    });
+    const commands = jumpOnce(store);
+    expect(ofType(commands, 'newHorses')).toEqual([{ type: 'newHorses', boxes: [2, 5] }]);
+  });
+
+  it('keeps the order of the pending move-ins ascending, whichever is noted first', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('clean', 'oxerPro') } });
+    jumpOnce(store);
+    rideToEnd(createCourseRider(1, { store }));
+    expect(pendingMoveIns(store)).toEqual([2, 5]);
+  });
+
+  it('an aborted ride after the first jump does not note box 2', () => {
+    const store = fakeStore();
+    const rider = createCourseRider(1, { store });
+    for (let t = 0; t < 120 && store.data.progress.jumps < 1; t += DT) rider.step();
+    expect(store.data.progress.jumps).toBeGreaterThanOrEqual(1);
+    rider.session.restart();
+    expect(metBoxes(store)).not.toContain(2);
+  });
+
+  it('three badges without course 3 note box 5 but not box 3', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('clean', 'oxerPro') } });
+    jumpOnce(store);
+    expect(metBoxes(store)).toContain(5);
+    expect(metBoxes(store)).not.toContain(3);
+  });
+
+  it('the notes are in the store at once (saved, not only in memory)', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('clean', 'oxerPro') } });
+    jumpOnce(store);
+    expect(store.data.stable.metBoxes).toEqual([5]);
   });
 });

@@ -42,7 +42,25 @@ describe('finishRide', () => {
     expect(out.unlockedCourse).toBe(2);
     expect(store.data.progress.unlocked).toBe(2);
     expect(store.data.progress.finishedRides).toBe(1);
-    expect(store.data.progress.courses['1']).toEqual({ faults: 0, timeCs: 5000, stars: 3 });
+    expect(store.data.progress.courses['1']).toEqual({
+      faults: 0,
+      timeCs: 5000,
+      stars: 3,
+      horseBox: 1,
+    });
+  });
+
+  it('stores the horse of the ride with a new best result', () => {
+    const store = fakeStore();
+    finishRide(store, fixedClock(), clean(1), { horseBox: 3 });
+    expect(store.data.progress.courses['1'].horseBox).toBe(3);
+  });
+
+  it('keeps the horse of the better old result', () => {
+    const store = fakeStore();
+    finishRide(store, fixedClock(), clean(1, 4000), { horseBox: 3 });
+    finishRide(store, fixedClock(), clean(1, 4500), { horseBox: 2 });
+    expect(store.data.progress.courses['1'].horseBox).toBe(3);
   });
 
   it('awards end-of-ride badges with the clock time', () => {

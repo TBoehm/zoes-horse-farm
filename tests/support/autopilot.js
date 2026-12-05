@@ -176,8 +176,9 @@ function count(events, type) {
  * stop half way, e.g. an aborted ride).
  * @param {number} courseId
  * @param {{ store?: object, speed?: number, canter?: boolean, jitterS?: number,
- *   seed?: number }} [opts]
- *   defaults: the pace of the course (trot → medium trot, canter → medium canter with gallop)
+ *   seed?: number, ridingUnit?: object }} [opts]
+ *   defaults: the pace of the course (trot → medium trot, canter → medium canter with gallop);
+ *   `ridingUnit` is handed to the ride session (without one no needs arise)
  * @returns {{ session: object, store: object, course: object,
  *   step: () => { events: object[], commands: object[] } }}
  */
@@ -190,12 +191,14 @@ export function createCourseRider(courseId, opts = {}) {
     canter = !trot,
     jitterS = 0,
     seed = 1,
+    ridingUnit,
   } = opts;
   const session = createRideSession({
     mode: createCourseMode({ courseId }),
     store,
     clock: fixedClock(),
     rng: createRng(seed),
+    ridingUnit,
   });
   const pilot = createAutopilot({
     route: routeOf(course),

@@ -4,10 +4,14 @@
 // and time, shows `view` and executes the returned commands. No DOM, no three.js.
 import { createRidingSim } from '../domain/sim/riding-sim.js';
 import { finishRide, recordJump } from './progress-service.js';
+import { selectedHorse, syncMoveIns } from './stable-service.js';
 import { createSoundMapper } from './ride-sounds.js';
 
 // Shared result for steps without commands/events (read only): no allocation per frame.
 const NONE = Object.freeze([]);
+
+// Stand-in for the riding unit when none is given (e.g. autopilot tests): reports go nowhere.
+const NO_RIDING_UNIT = Object.freeze({ addRidingTime() {}, courseFinished() {} });
 
 /**
  * @param {object} deps
@@ -15,14 +19,22 @@ const NONE = Object.freeze([]);
  * @param {object} deps.store store port { get, update, onChange }
  * @param {{ nowIso(): string }} deps.clock clock port (badge dates)
  * @param {() => number} deps.rng random source in [0, 1)
+ * @param {{ addRidingTime(dt: number): void, courseFinished(): void }} [deps.ridingUnit] gets the
+ *   pure riding time of every step and the end of a finished course ride (stable concept R14)
  *
  * Commands returned by restart()/step():
  *   { type: 'endGallop' }  { type: 'resetTouchGallop' }  { type: 'feedback', key }
- *   { type: 'badges', ids }  { type: 'sound', name }  (takeoff, landing, railDown, finishSignal)
+ *   { type: 'badges', ids }  { type: 'newHorses', boxes }
+ *   { type: 'sound', name }  (takeoff, landing, railDown, finishSignal)
+ *   `newHorses` comes right after `badges` when instant badges met a move-in condition (R25);
+ *   the UI ignores it for now.
  *   { type: 'finished', screen, params }  (course ride ended, progress is already saved;
- *   a { type: 'sound', name: 'finishSignal' } comes right before it)
+ *   a { type: 'sound', name: 'finishSignal' } comes right before it; `params` carry `horseBox`
+ *   and `newHorses`, the boxes whose move-in condition this ride met)
  */
-export function createRideSession({ mode, store, clock, rng }) {
+export function createRideSession({ mode, store, clock, rng, ridingUnit = NO_RIDING_UNIT }) {
+  // The horse of the ride (best result memory, R31): the selected one when the session starts
+  const horseBox = selectedHorse(store).box;
   const sim = createRidingSim({ obstacles: mode.obstacles, rules: mode.rules, rng });
   let rebuilds = [];
   let finished = false;
@@ -80,7 +92,12 @@ export function createRideSession({ mode, store, clock, rng }) {
       if (e.type === 'landed') {
         // Every jump over an obstacle counts, saved at once (rules 40, 45)
         const ids = recordJump(store, clock);
-        if (ids.length) commands.push({ type: 'badges', ids });
+        if (ids.length) {
+          commands.push({ type: 'badges', ids });
+          // badges may meet a move-in condition: note it at once, never lose it (R25, R26)
+          const boxes = syncMoveIns(store);
+          if (boxes.length) commands.push({ type: 'newHorses', boxes });
+        }
       }
       if (e.type === 'railDown') fallDirs.set(e.elementId, e.dir);
     }
@@ -104,8 +121,14 @@ export function createRideSession({ mode, store, clock, rng }) {
   function finish({ screen, result, params }) {
     finished = true;
     commands.push({ type: 'sound', name: 'finishSignal' });
-    const outcome = finishRide(store, clock, result);
-    commands.push({ type: 'finished', screen, params: { ...params, result, ...outcome } });
+    const outcome = finishRide(store, clock, result, { horseBox });
+    ridingUnit.courseFinished();
+    const newHorses = syncMoveIns(store);
+    commands.push({
+      type: 'finished',
+      screen,
+      params: { ...params, result, ...outcome, horseBox, newHorses },
+    });
   }
 
   function takeCommands() {
@@ -135,6 +158,7 @@ export function createRideSession({ mode, store, clock, rng }) {
    */
   function step(dt, input) {
     if (finished) return { events: NONE, commands: NONE };
+    ridingUnit.addRidingTime(dt);
     prev.x = sim.horse.x;
     prev.z = sim.horse.z;
     const events = sim.step(dt, input);

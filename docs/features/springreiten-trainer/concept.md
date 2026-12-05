@@ -22,6 +22,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 | Parcours | Feste Folge nummerierter Hindernisse mit Start- und Ziellinie und erlaubter Zeit. „Anzahl Hindernisse" = Anzahl Nummern. |
 | Ritt | Ein Durchgang durch einen Parcours vom Überqueren der Startlinie bis zur Ziellinie (beendet) oder bis zum Abbruch. |
 | Vorstart | Phase zwischen „Los" auf der Vorstart-Karte und dem Überqueren der Startlinie. |
+| Reiteinheit, reine Reitzeit | Siehe Begriffe im [Pferdestall-Konzept](../pferdestall/concept.md). Der Begriff „Ritt" bleibt wie oben (nur Parcours). |
 | Freier Modus | Reitplatz mit fester Übungsaufstellung, ohne Reihenfolge, Zeit und Wertung. |
 | Gangart | Halt, Schritt, Trab, Galopp. |
 | Anreiten | Das Pferd ist näher als der Anreitabstand vor einem Hindernis, und sein aktueller Kurs würde das Hindernis zwischen den Ständern treffen. Ein Kurs, der am Hindernis vorbeiführt, ist kein Anreiten. |

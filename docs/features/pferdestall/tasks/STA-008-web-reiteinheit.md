@@ -1,7 +1,7 @@
 ---
 id: STA-008
 title: Reiteinheit – Bedürfnisse entstehen durch Reiten, neue Pferde werden erkannt
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -122,129 +122,209 @@ Text nennt weder Name noch Box (Regel 26).
 
 ## Akzeptanzkriterien
 ### Bedürfnisse entstehen durch Reiten
-- [ ] Wird ein Parcours-Ritt beendet, sind beim gerittenen Pferd (dem gewählten Pferd) Hunger,
+- [x] Wird ein Parcours-Ritt beendet, sind beim gerittenen Pferd (dem gewählten Pferd) Hunger,
   Durst, Sauberkeit und „verschwitzt" offen, seine Box ist schmutzig, und die Grenze für Extras ist
-  wieder frei (Regel 14).
-- [ ] Im freien Modus gilt dasselbe, sobald die reine Reitzeit der Reiteinheit die Mindest-Reitzeit
-  erreicht (Spielwert, Richtwert 45 Sekunden) (Regel 14).
-- [ ] Dasselbe gilt im Parcours ohne beendeten Ritt, sobald die reine Reitzeit die Mindest-Reitzeit
-  erreicht. Ein abgebrochener Ritt zählt nur über seine Reitzeit, nicht als beendeter Ritt
-  (Regel 14).
-- [ ] Schon erreichter Teilfortschritt der Pflege verfällt in diesem Moment, z. B. schon fertige
-  Putz-Werkzeuge und Körperstellen (Regel 14).
-- [ ] Das ist sofort gespeichert: Wird die App direkt danach geschlossen oder neu geladen, sind die
+  wieder frei (Regel 14). (Nachweis: `riding-unit.test.js` › „a finished course ride opens the four
+  needs and dirties the box"; `ride-session.test.js` › „riding unit with the real service" › „a
+  finished course ride opens the needs of the horse"; Smoke `courses.spec.js` › „a complete ride of
+  course 1")
+- [x] Im freien Modus gilt dasselbe, sobald die reine Reitzeit der Reiteinheit die Mindest-Reitzeit
+  erreicht (Spielwert, Richtwert 45 Sekunden) (Regel 14). (Nachweis: `riding-unit.test.js` › „riding
+  time counts: below the limit nothing opens, at the limit it does", „time without a finished course
+  opens the needs too (free riding)"; `ride-session.test.js` › „free riding opens the needs only
+  with the minimum riding time"; `tuning.test.js` (`minRidingTimeS` 45))
+- [x] Dasselbe gilt im Parcours ohne beendeten Ritt, sobald die reine Reitzeit die Mindest-Reitzeit
+  erreicht. Ein abgebrochener Ritt zählt nur über seine Reitzeit, nicht als beendeter Ritt (Regel
+  14). (Nachweis: `ride-session.test.js` › „an aborted course ride under the minimum leaves the
+  horse as it was", „continuing the same unit after an abort reaches the minimum", „reports a
+  finished ride once, after its last step, and aborted rides never")
+- [x] Schon erreichter Teilfortschritt der Pflege verfällt in diesem Moment, z. B. schon fertige
+  Putz-Werkzeuge und Körperstellen (Regel 14). (Nachweis: `riding-unit.test.js` › „a horse with
+  partly done care is opened afresh")
+- [x] Das ist sofort gespeichert: Wird die App direkt danach geschlossen oder neu geladen, sind die
   vier Bedürfnisse beim nächsten Start offen, die Box ist schmutzig und die Grenze für Extras frei
-  (Regel 14).
-- [ ] Bedürfnisse entstehen nur beim gerittenen Pferd. Der Zustand aller anderen Pferde bleibt
-  unverändert (Regel 14).
-- [ ] Eine Reiteinheit ohne beendeten Ritt, deren reine Reitzeit unter der Mindest-Reitzeit bleibt,
-  ändert an Bedürfnissen, Box und Extras nichts (Regel 14).
-- [ ] Je Reiteinheit entstehen Bedürfnisse höchstens einmal: Weitere Reitzeit oder ein weiterer
-  beendeter Ritt in derselben Reiteinheit ändern den Zustand des Pferdes nicht noch einmal
-  (Regel 14).
-- [ ] Mehrmals reiten ohne Versorgung dazwischen addiert nichts: Nach zwei Reiteinheiten ist der
-  Zustand des Pferdes derselbe wie nach einer (Regel 14).
-- [ ] Wird ein Pferd mit teilweise erfüllten Bedürfnissen erneut geritten und entstehen dabei
-  wieder Bedürfnisse, sind wieder alle vier offen (Regel 14).
-- [ ] Der Versorgt-Zähler ändert sich durch Reiten nicht (Regel 24).
-- [ ] Ohne Reiten entstehen keine Bedürfnisse, und keine Box wird schmutzig: Hauptmenü,
+  (Regel 14). (Nachweis: `riding-unit.test.js` › „the needs are saved at once and a reload does not
+  change them back", „a reload mid-ride forgets the time but keeps what was opened"; Smoke
+  `courses.spec.js` › „a complete ride of course 1" (nach `page.reload()`))
+- [x] Bedürfnisse entstehen nur beim gerittenen Pferd. Der Zustand aller anderen Pferde bleibt
+  unverändert (Regel 14). (Nachweis: `riding-unit.test.js` › „only the ridden horse changes"; Smoke
+  `courses.spec.js` › „a complete ride of course 1" (nur Box 1 im Stall))
+- [x] Eine Reiteinheit ohne beendeten Ritt, deren reine Reitzeit unter der Mindest-Reitzeit bleibt,
+  ändert an Bedürfnissen, Box und Extras nichts (Regel 14). (Nachweis: `riding-unit.test.js` ›
+  „leaving to the menu after less than the minimum time changes nothing"; `ride-session.test.js` ›
+  „an aborted course ride under the minimum leaves the horse as it was")
+- [x] Je Reiteinheit entstehen Bedürfnisse höchstens einmal: Weitere Reitzeit oder ein weiterer
+  beendeter Ritt in derselben Reiteinheit ändern den Zustand des Pferdes nicht noch einmal (Regel
+  14). (Nachweis: `riding-unit.test.js` › „opens only once per unit, so care given in between stays
+  given"; `ride-session.test.js` › „care given after the first finished ride stays given in the
+  second one of the unit")
+- [x] Mehrmals reiten ohne Versorgung dazwischen addiert nichts: Nach zwei Reiteinheiten ist der
+  Zustand des Pferdes derselbe wie nach einer (Regel 14). (Nachweis: `riding-unit.test.js` › „two
+  finished units open the same as one")
+- [x] Wird ein Pferd mit teilweise erfüllten Bedürfnissen erneut geritten und entstehen dabei wieder
+  Bedürfnisse, sind wieder alle vier offen (Regel 14). (Nachweis: `riding-unit.test.js` › „a second
+  unit opens the needs again, also when two needs were met meanwhile", „a horse with partly done
+  care is opened afresh")
+- [x] Der Versorgt-Zähler ändert sich durch Reiten nicht (Regel 24). (Nachweis:
+  `riding-unit.test.js` › „does not touch the cared-for counter")
+- [x] Ohne Reiten entstehen keine Bedürfnisse, und keine Box wird schmutzig: Hauptmenü,
   Parcours-Auswahl, Vorstart-Karte, Einstellungen und vergangene Zeit (auch Tage) ändern daran
-  nichts (Regel 14).
-- [ ] Ein Pferd mit offenen Bedürfnissen kann jederzeit geritten werden und reitet und springt wie
-  ein Pferd ohne offene Bedürfnisse (Regel 16).
+  nichts (Regel 14). (Nachweis: `riding-unit.test.js` › „screens without riding change nothing in
+  the stable", „has no clock: it needs only a store" (Modul ohne Uhr, Zeit nur als `dt`))
+- [x] Ein Pferd mit offenen Bedürfnissen kann jederzeit geritten werden und reitet und springt wie
+  ein Pferd ohne offene Bedürfnisse (Regel 16). (Nachweis: `ride-session.test.js` › „a horse with
+  open needs rides exactly like a cared-for one")
 
 ### Reine Reitzeit und Reiteinheit
-- [ ] Zur reinen Reitzeit zählt die Zeit, in der geritten werden kann: Vorstart nach „Los",
-  Parcours-Ritt und freier Modus (Regel 14).
-- [ ] Nicht zur reinen Reitzeit zählen: Pause, Vorstart-Karte, Ergebnisanzeige, Parcours-Auswahl
-  und Zeit, in der die App im Hintergrund ist (Regel 14).
-- [ ] Die reine Reitzeit summiert sich über alle Ritte (beendet oder abgebrochen) und den freien
+- [x] Zur reinen Reitzeit zählt die Zeit, in der geritten werden kann: Vorstart nach „Los",
+  Parcours-Ritt und freier Modus (Regel 14). (Nachweis: `ride-session.test.js` › „reports every step
+  of a free ride", „reports the steps of a course ride from the pre-start phase on"; Smoke
+  `courses.spec.js` › „pre-start, HUD and pause in a course")
+- [x] Nicht zur reinen Reitzeit zählen: Pause, Vorstart-Karte, Ergebnisanzeige, Parcours-Auswahl und
+  Zeit, in der die App im Hintergrund ist (Regel 14). (Nachweis: Smoke `courses.spec.js` ›
+  „pre-start, HUD and pause in a course" (Vorstart-Karte, verdeckter Tab, Pause, Parcours-Auswahl
+  ohne Zeitzuwachs); `ride-session.test.js` › „reports nothing after the end of the ride (results
+  screen)")
+- [x] Die reine Reitzeit summiert sich über alle Ritte (beendet oder abgebrochen) und den freien
   Modus derselben Reiteinheit. Beispiel: Zwei abgebrochene Ritte, die zusammen die Mindest-Reitzeit
-  erreichen, lassen die Bedürfnisse entstehen (Regel 14).
-- [ ] Eine Reiteinheit beginnt mit dem Betreten des Reitplatzes (Vorstart bzw. freier Modus).
+  erreichen, lassen die Bedürfnisse entstehen (Regel 14). (Nachweis: `riding-unit.test.js` › „short
+  rides over several screens add up"; `ride-session.test.js` › „two aborted course rides in new
+  sessions add up in one unit")
+- [x] Eine Reiteinheit beginnt mit dem Betreten des Reitplatzes (Vorstart bzw. freier Modus).
   Vorstart, Parcours-Ritte (beendet oder abgebrochen), Ergebnisanzeige, Parcours-Auswahl nach „Zur
   Auswahl" oder „Nächster Parcours" und freier Modus dazwischen gehören zur selben Reiteinheit
-  (Regel 14).
-- [ ] „Neu starten" im Pausemenü beendet die Reiteinheit nicht: Die bisherige reine Reitzeit bleibt
+  (Regel 14). (Nachweis: `riding-unit.test.js` › „the unit survives course select, pre-start, riding
+  again and the results screen", „a second riding screen while one runs does not start a new unit";
+  `riding-unit-gate.test.js`)
+- [x] „Neu starten" im Pausemenü beendet die Reiteinheit nicht: Die bisherige reine Reitzeit bleibt
   erhalten und zählt weiter. Beispiel beim Richtwert 45 Sekunden: 30 Sekunden freier Modus, „Neu
-  starten", weitere 15 Sekunden freier Modus lassen die Bedürfnisse entstehen (Regel 14,
-  SRT-Regel 39).
-- [ ] „Nochmal" in der Ergebnisanzeige beendet die Reiteinheit nicht: Der nächste Ritt gehört zur
+  starten", weitere 15 Sekunden freier Modus lassen die Bedürfnisse entstehen (Regel 14, SRT-Regel
+  39). (Nachweis: `ride-session.test.js` › „restarting the session keeps the unit and its time";
+  Smoke `courses.spec.js` › „pre-start, HUD and pause in a course" („Start again"))
+- [x] „Nochmal" in der Ergebnisanzeige beendet die Reiteinheit nicht: Der nächste Ritt gehört zur
   selben Reiteinheit und ändert den Zustand des Pferdes nicht noch einmal (Regel 14, SRT-Regel 35).
-- [ ] Eine Reiteinheit endet erst, wenn das Kind ins Hauptmenü oder in den Stall zurückkehrt oder
+  (Nachweis: `riding-unit.test.js` › „care given between two finished rides of one unit stays";
+  `ride-session.test.js` › „care given after the first finished ride stays given in the second one
+  of the unit")
+- [x] Eine Reiteinheit endet erst, wenn das Kind ins Hauptmenü oder in den Stall zurückkehrt oder
   die App geschlossen bzw. neu geladen wird. Die nächste Reiteinheit beginnt mit reiner Reitzeit 0.
-  Beispiel beim Richtwert 45 Sekunden: 30 Sekunden freier Modus, zurück ins Hauptmenü, wieder
-  30 Sekunden freier Modus lassen keine Bedürfnisse entstehen (Regel 14).
-- [ ] Wird die App während des Reitens geschlossen oder neu geladen, bleiben schon entstandene
+  Beispiel beim Richtwert 45 Sekunden: 30 Sekunden freier Modus, zurück ins Hauptmenü, wieder 30
+  Sekunden freier Modus lassen keine Bedürfnisse entstehen (Regel 14). (Nachweis:
+  `riding-unit.test.js` › „ends at the screen …", „time before the menu does not count for a later
+  unit", „the stable ends the unit as well"; Smoke `courses.spec.js` › „pre-start, HUD and pause in
+  a course" (zurück ins Hauptmenü beendet die Reiteinheit))
+- [x] Wird die App während des Reitens geschlossen oder neu geladen, bleiben schon entstandene
   Bedürfnisse bestehen. Waren noch keine entstanden, sind Bedürfnisse, Box und Extras danach
-  unverändert (Regel 14).
-- [ ] Das Konzept des Springreiten-Trainers nennt bei seinen Begriffen einen Verweis auf
+  unverändert (Regel 14). (Nachweis: `riding-unit.test.js` › „reloading (a new unit on the same
+  store) starts without time or unit", „a reload mid-ride forgets the time but keeps what was
+  opened"; Smoke `courses.spec.js` › „a complete ride of course 1" (Neuladen))
+- [x] Das Konzept des Springreiten-Trainers nennt bei seinen Begriffen einen Verweis auf
   „Reiteinheit" und „reine Reitzeit" im Stall-Konzept. Der Begriff „Ritt" steht dort unverändert
-  (Regel 14).
+  (Regel 14). (Nachweis: `docs/features/springreiten-trainer/concept.md`, Tabelle „Begriffe", Zeile
+  „Reiteinheit, reine Reitzeit"; Zeile „Ritt" unverändert (`git diff`))
 
 ### Decke
-- [ ] Zu Beginn jeder Reiteinheit ist die Decke des gerittenen Pferdes abgenommen, und das ist
-  gespeichert (Regel 22).
-- [ ] Ohne Betreten des Reitplatzes bleibt eine aufgelegte Decke aufgelegt, z. B. wenn das Kind die
-  Parcours-Auswahl öffnet und mit „Zurück" wieder verlässt (Regeln 22, 28).
+- [x] Zu Beginn jeder Reiteinheit ist die Decke des gerittenen Pferdes abgenommen, und das ist
+  gespeichert (Regel 22). (Nachweis: `riding-unit.test.js` › „comes off when the unit starts",
+  „stays off after a reload", „comes off only for the ridden horse")
+- [x] Ohne Betreten des Reitplatzes bleibt eine aufgelegte Decke aufgelegt, z. B. wenn das Kind die
+  Parcours-Auswahl öffnet und mit „Zurück" wieder verlässt (Regeln 22, 28). (Nachweis:
+  `riding-unit.test.js` › „stays on when the unit does not start (menu, course select, pre-start,
+  results)")
 
 ### Bestleistung und Pferd
-- [ ] Eine neue Bestleistung merkt sich, mit welchem Pferd sie geritten wurde. Das ist gespeichert
-  und nach dem Neuladen vorhanden (Regeln 31, 32).
-- [ ] Überbietet ein anderes Pferd eine Bestleistung, gehört sie danach diesem Pferd. Ein beendeter
-  Ritt, der keine neue Bestleistung ist, ändert das gemerkte Pferd nicht (Regel 31).
-- [ ] Bestleistungen aus der Zeit vor dem Stall gehören zum Startpferd (Regel 31).
-- [ ] Die Angaben der Parcours-Auswahl enthalten zu jeder Bestleistung den aktuellen Namen ihres
+- [x] Eine neue Bestleistung merkt sich, mit welchem Pferd sie geritten wurde. Das ist gespeichert
+  und nach dem Neuladen vorhanden (Regeln 31, 32). (Nachweis: `progress.test.js` › „stores the box
+  of the horse with a new best"; `ride-session.test.js` › „saves the box of the selected horse with
+  a new best and reports it"; Smoke `courses.spec.js` › „a complete ride of course 1" (`horseBox` 1,
+  auch nach dem Neuladen))
+- [x] Überbietet ein anderes Pferd eine Bestleistung, gehört sie danach diesem Pferd. Ein beendeter
+  Ritt, der keine neue Bestleistung ist, ändert das gemerkte Pferd nicht (Regel 31). (Nachweis:
+  `progress.test.js` › „a better result replaces the horse, a worse one keeps it (stars may still
+  rise)", „a worse ride with more stars keeps the horse of the best result")
+- [x] Bestleistungen aus der Zeit vor dem Stall gehören zum Startpferd (Regel 31). (Nachweis:
+  `progress.test.js` › „bestHorseBox", „keeps an old entry without horseBox when no new best comes";
+  `course-catalog.test.js` › „an entry without horse box counts as the start horse")
+- [x] Die Angaben der Parcours-Auswahl enthalten zu jeder Bestleistung den aktuellen Namen ihres
   Pferdes: Wird das Pferd umbenannt, gilt der neue Name auch für seine früheren Bestleistungen
-  (Regel 31).
-- [ ] Parcours-Freischaltung, Sterne, Bestleistungen, Auszeichnungen und Zähler gelten gemeinsam
-  für alle Pferde: Ein beendeter Ritt mit einem anderen Pferd als dem Startpferd schaltet frei,
-  zählt und wertet wie ein Ritt mit dem Startpferd (Regel 31).
-- [ ] Die Angaben zu einem beendeten Ritt, aus denen die Ergebnisanzeige entsteht, enthalten den
+  (Regel 31). (Nachweis: `course-catalog.test.js` › „shows the current name when the horse was
+  renamed afterwards", „names box and default name key of the horse of the best result")
+- [x] Parcours-Freischaltung, Sterne, Bestleistungen, Auszeichnungen und Zähler gelten gemeinsam für
+  alle Pferde: Ein beendeter Ritt mit einem anderen Pferd als dem Startpferd schaltet frei, zählt
+  und wertet wie ein Ritt mit dem Startpferd (Regel 31). (Nachweis: `progress.test.js` › „unlock,
+  stars and counters do not depend on the horse (R31)"; `ride-session.test.js` › „does not change
+  unlock, stars and counters")
+- [x] Die Angaben zu einem beendeten Ritt, aus denen die Ergebnisanzeige entsteht, enthalten den
   Namen des Pferdes, mit dem der Ritt geritten wurde. Geprüft an den Angaben, nicht an der Anzeige
-  (Regel 30).
+  (Regel 30). (Nachweis: `result-summary.test.js` › „names the horse of the ride by its box", „uses
+  the current name of that horse")
 
 ### Neue Pferde erkennen
-- [ ] Wird mit einem beendeten Ritt eine Einzugs-Bedingung erstmals erfüllt (Parcours 1, 3 oder 5
+- [x] Wird mit einem beendeten Ritt eine Einzugs-Bedingung erstmals erfüllt (Parcours 1, 3 oder 5
   beendet; 3 oder 6 Auszeichnungen durch eine Auszeichnung „bei Rittende"), ist sie sofort als
-  erfüllt gespeichert, und der Einzug in genau diese Box steht an (Regeln 25, 32).
-- [ ] In diesem Fall melden die Angaben der Ergebnisanzeige dieses Ritts das neue Pferd. Ein
-  Ereignis für eine Einblendung gibt es dafür nicht (Regel 26).
-- [ ] Wird eine Einzugs-Bedingung mitten im Reiten durch eine „sofort" vergebene Auszeichnung
+  erfüllt gespeichert, und der Einzug in genau diese Box steht an (Regeln 25, 32). (Nachweis:
+  `ride-session.test.js` › „a first course 1 ride notes box 2 and reports it with the ride, not as a
+  command", „the notes are in the store at once (saved, not only in memory)"; Smoke
+  `courses.spec.js` › „a complete ride of course 1" (`metBoxes` enthält 2))
+- [x] In diesem Fall melden die Angaben der Ergebnisanzeige dieses Ritts das neue Pferd. Ein
+  Ereignis für eine Einblendung gibt es dafür nicht (Regel 26). (Nachweis: `ride-session.test.js` ›
+  „a first course 1 ride notes box 2 and reports it with the ride, not as a command";
+  `result-summary.test.js` › „passes the new horses on, as sorted unique whole boxes from 2 to 8")
+- [x] Wird eine Einzugs-Bedingung mitten im Reiten durch eine „sofort" vergebene Auszeichnung
   erstmals erfüllt (auch im Vorstart, im freien Modus und in einem später abgebrochenen Ritt), ist
-  sie sofort als erfüllt gespeichert, und der Einzug steht an (Regeln 25, 32).
-- [ ] In diesem Fall meldet das Spiel das neue Pferd als eigenes Ereignis direkt nach dem Ereignis
-  der Auszeichnung, ohne das Reiten zu unterbrechen. In den Angaben der Ergebnisanzeige eines
-  danach beendeten Ritts steht dieses Pferd nicht noch einmal (Regel 26).
-- [ ] Werden zum selben Zeitpunkt zwei Bedingungen erfüllt (beide bei Rittende oder beide im selben
+  sie sofort als erfüllt gespeichert, und der Einzug steht an (Regeln 25, 32). (Nachweis:
+  `ride-session.test.js` › „the third badge by the first jump notes box 5 …" (freier Modus), „a jump
+  in the pre-start phase notes box 5 at once …", „a box noted mid-ride stays noted when the ride is
+  aborted afterwards")
+- [x] In diesem Fall meldet das Spiel das neue Pferd als eigenes Ereignis direkt nach dem Ereignis
+  der Auszeichnung, ohne das Reiten zu unterbrechen. In den Angaben der Ergebnisanzeige eines danach
+  beendeten Ritts steht dieses Pferd nicht noch einmal (Regel 26). (Nachweis: `ride-session.test.js`
+  › „the third badge by the first jump notes box 5 and commands it right after the badges", „a box
+  noted mid-ride is not reported again at the end of the ride")
+- [x] Werden zum selben Zeitpunkt zwei Bedingungen erfüllt (beide bei Rittende oder beide im selben
   Moment mitten im Reiten), stehen beide Einzüge an, und beide neuen Pferde stehen in derselben
-  Meldung, in Reihenfolge der Box-Nummer (Regeln 25, 26).
-- [ ] Wird im selben Ritt eine Bedingung mitten im Reiten und eine andere bei Rittende erfüllt,
-  wird jedes der beiden Pferde genau einmal gemeldet: das eine als eigenes Ereignis, das andere in
-  den Angaben der Ergebnisanzeige (Regel 26).
-- [ ] Anstehende Einzüge stehen immer in Reihenfolge der Box-Nummer an, egal in welcher Reihenfolge
+  Meldung, in Reihenfolge der Box-Nummer (Regeln 25, 26). (Nachweis: `ride-session.test.js` ›
+  „ride-end badges and the course together are reported in one list" ([2, 5]), „two met conditions
+  at the same moment mid-ride come as one ascending command")
+- [x] Wird im selben Ritt eine Bedingung mitten im Reiten und eine andere bei Rittende erfüllt, wird
+  jedes der beiden Pferde genau einmal gemeldet: das eine als eigenes Ereignis, das andere in den
+  Angaben der Ergebnisanzeige (Regel 26). (Nachweis: `ride-session.test.js` › „one mid-ride box and
+  one ride-end box in the same ride are each reported once")
+- [x] Anstehende Einzüge stehen immer in Reihenfolge der Box-Nummer an, egal in welcher Reihenfolge
   ihre Bedingungen erfüllt wurden. Beispiel: Erst Box 5, dann Box 2 erfüllt ergibt die Reihenfolge
-  Box 2, Box 5 (Regel 8).
-- [ ] Jede Bedingung wird nur beim ersten Erfüllen erkannt: Ein weiterer beendeter Ritt desselben
-  Parcours und eine schon früher erfüllte Bedingung melden kein neues Pferd (Regel 25).
-- [ ] Ein abgebrochener Ritt erfüllt keine Bedingung „Parcours beendet" (Regel 25, SRT-Regel 40).
-- [ ] Eine Bedingung wird unabhängig davon erkannt, ob Boxen mit kleinerer Nummer noch frei sind:
+  Box 2, Box 5 (Regel 8). (Nachweis: `ride-session.test.js` › „keeps the order of the pending
+  move-ins ascending, whichever is noted first")
+- [x] Jede Bedingung wird nur beim ersten Erfüllen erkannt: Ein weiterer beendeter Ritt desselben
+  Parcours und eine schon früher erfüllte Bedingung melden kein neues Pferd (Regel 25). (Nachweis:
+  `ride-session.test.js` › „a second finished ride of course 1 reports nothing new")
+- [x] Ein abgebrochener Ritt erfüllt keine Bedingung „Parcours beendet" (Regel 25, SRT-Regel 40).
+  (Nachweis: `ride-session.test.js` › „an aborted ride after the first jump does not note box 2")
+- [x] Eine Bedingung wird unabhängig davon erkannt, ob Boxen mit kleinerer Nummer noch frei sind:
   Werden z. B. 3 Auszeichnungen erreicht, bevor Parcours 3 beendet ist, steht der Einzug in Box 5 an
-  (Regel 25).
+  (Regel 25). (Nachweis: `ride-session.test.js` › „three badges without course 3 note box 5 but not
+  box 3")
 
 ### Solange der Stall noch nicht sichtbar ist
-- [ ] Solange der Stall noch nicht sichtbar ist (Stand nach diesem Ticket), erscheint für eine beim
-  Reiten erfüllte Einzugs-Bedingung keine Ankündigung: keine Einblendung beim Reiten und keine
-  Zeile in der Ergebnisanzeige (Regel 26).
-- [ ] Solange der Stall noch nicht sichtbar ist, geht dabei nichts verloren: Eine beim Reiten
+- [x] Solange der Stall noch nicht sichtbar ist (Stand nach diesem Ticket), erscheint für eine beim
+  Reiten erfüllte Einzugs-Bedingung keine Ankündigung: keine Einblendung beim Reiten und keine Zeile
+  in der Ergebnisanzeige (Regel 26). (Nachweis: `newHorses` wird in `src/adapters` nirgends
+  ausgewertet, i18n und `courses/screens.js` unverändert (`git diff`); Smoke `courses.spec.js` › „a
+  complete ride of course 1" mit unveränderten Erwartungen an die Ergebnisanzeige grün)
+- [x] Solange der Stall noch nicht sichtbar ist, geht dabei nichts verloren: Eine beim Reiten
   erfüllte Einzugs-Bedingung bleibt als erfüllt gespeichert, und ihr Einzug steht auch nach dem
-  Neuladen weiter an (Regeln 25, 26, 32).
+  Neuladen weiter an (Regeln 25, 26, 32). (Nachweis: Smoke `courses.spec.js` › „a complete ride of
+  course 1" (nach dem Neuladen `metBoxes` enthält 2, Stall nur mit Box 1, Einzug steht an);
+  `ride-session.test.js` › „the notes are in the store at once (saved, not only in memory)")
 
 ### Bestehendes bleibt
-- [ ] Wertung, Sterne, Freischaltung, Sprungzähler und Auszeichnungen (sofort und bei Rittende)
+- [x] Wertung, Sterne, Freischaltung, Sprungzähler und Auszeichnungen (sofort und bei Rittende)
   verhalten sich wie bisher; ein abgebrochener Ritt bleibt ohne Wertung (SRT-Regeln 35, 40, 49).
-- [ ] Die Ergebnisanzeige ist nach diesem Ticket unverändert: Sie sieht aus wie bisher und zeigt
-  den Pferdenamen an derselben Stelle wie bisher (Regel 30, SRT-Regel 35).
+  (Nachweis: alle bestehenden Unit-Tests (u. a. `ride-session.test.js` › „abort without credit
+  (rules 40, 49)") und Smokes grün, nur Erwartungen um `horseBox: 1` ergänzt; `gates.sh … full`)
+- [x] Die Ergebnisanzeige ist nach diesem Ticket unverändert: Sie sieht aus wie bisher und zeigt den
+  Pferdenamen an derselben Stelle wie bisher (Regel 30, SRT-Regel 35). (Nachweis:
+  `src/adapters/ui/screens/courses/screens.js` und i18n unverändert (`git diff`); bestehende
+  Ergebnisanzeige-Smokes in `courses.spec.js` grün)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 8, 14, 16, 22, 24, 25, 26, 28, 30, 31, 32; Begriffe
@@ -277,7 +357,12 @@ Text nennt weder Name noch Box (Regel 26).
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: jedes Kriterium oben mit Unit- bzw.
+  Smoke-Test belegt)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: `gates.sh … full` auf `c628652`:
+  lint, format, test (2482 bestanden), build, smoke (112 bestanden) grün; 2 Review-Runden, 0
+  blocker/major)
+- [x] Konzept/Doku nachgezogen (Nachweis: SRT-Konzept Begriffe „Reiteinheit, reine Reitzeit",
+  Architektur `docs/specs/pferdestall/architecture.md` Abschnitt „Festlegungen zur Reiteinheit
+  (STA-008)" und Mini-Spec `docs/specs/pferdestall/STA-008-reiteinheit.md`)
 - [ ] PR/MR gemerged

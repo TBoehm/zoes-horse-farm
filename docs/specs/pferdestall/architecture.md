@@ -98,7 +98,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | `ui/` | `graphics-lost-overlay.js` (nur Stall; der Ritt-Bildschirm behält seinen bisherigen Hinweis), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
 | `input/` | `pointer-surface.js`, `stroke-gesture.js` (rein) |
 | `audio/` | `sfx.js` (+ Stall-Geräusche), `ambience.js` |
-| `platform/` | `test-hooks.js` (`stable()`, `gpuMemory()`, `useScene()`, `scene()`), `render-harness.js` |
+| `platform/` | `test-hooks.js` (`stable()`, `gpuMemory()`, `useScene()`, `scene()`, `ridingUnit()`), `render-harness.js` |
 
 `src/main.js` bleibt reine Verdrahtung (Registrierung, Dienste `ridingUnit`, `rideOrigin`).
 
@@ -368,6 +368,29 @@ entscheidet `riding-unit.js`.
   `{ type: 'badges', ids }` (R26).
 - Bei beendetem Ritt: `finishRide(store, clock, result, { horseBox })`, `ridingUnit.courseFinished()`,
   `syncMoveIns` → `finished.params.newHorses` (R26; keine Einblendung).
+
+Festlegungen zur Reiteinheit (STA-008; Einzelheiten in `STA-008-reiteinheit.md`), alle additiv:
+
+- `riding-unit.js`: `onScreen('ride')` beginnt nur, wenn keine Reiteinheit läuft (`box` =
+  `selectedBox`, reine Reitzeit 0, Decke ab); `'menu'` und `'stable'` beenden sie (`box: null`,
+  Zeit 0); jeder andere Name (auch `null`) ändert nichts. `addRidingTime(dt)` und
+  `courseFinished()` wirken nur in einer laufenden Reiteinheit; `dt` zählt nur als endliche Zahl
+  `> 0`. Zusätzlicher Getter `ridingTimeS` (summiert, solange die Reiteinheit läuft). Bedürfnisse
+  über `stable-service.applyRideNeeds(store, box)`, Decke über `takeOffBlanket(store, box)`.
+- `ride-session.js`: `ridingUnit` ist optional (ohne ihn, z. B. im Autopiloten, entstehen keine
+  Bedürfnisse); `addRidingTime(dt)` steht am Anfang jedes `step`, der nicht nach dem Rittende
+  kommt. Das Pferd des Ritts ist `selectedHorse(store).box` beim Erzeugen der Sitzung;
+  `finished.params` enthält zusätzlich `horseBox`.
+- `domain/progress/progress.js`: `applyFinishedRide(progress, result, { horseBox } = {})` schreibt
+  bei neuer Bestleistung `horseBox` (ganze Zahl 1–8, sonst 1); ohne neue Bestleistung bleibt das
+  gemerkte Pferd. Neu `bestHorseBox(entry) -> 1..8` (fehlt/ungültig = 1). `sanitizeProgress`
+  bleibt unverändert.
+- `result-summary.js`: zusätzlich `horse: { box, name, nameKey }` (Box aus `horseBox`, sonst das
+  gewählte Pferd) und `newHorses: number[]`. `course-catalog.js`: je Parcours zusätzlich
+  `bestHorse: { box, name, nameKey } | null` (Box nach `bestHorseBox`; freie Box → Box 1).
+- `ui/riding-unit-gate.js`: `installRidingUnitGate(app, ridingUnit) -> off`. `main.js` legt den
+  Dienst als `app.services.ridingUnit` an; `test-hooks.js` liest ihn mit `ridingUnit()` →
+  `{ active, box, ridingTimeS } | null`.
 
 ### stable-flow.js (rein)
 
