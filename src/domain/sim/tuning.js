@@ -98,8 +98,9 @@ export const TUNING = {
     // when fence or obstacle hold the hindquarters back, the backward travel of a step falls
     // below this share of the intended distance: the horse stops (until S is released)
     blockedShare: 0.98,
-    // clearance (m) the rear point keeps from an obstacle's pole line while backing: the tail and
-    // buttocks reach ≈ 0.27 m behind the rear point (the fence uses horse.rearMargin = 0.3)
+    // clearance (m) the rear point keeps from an obstacle's pole line while backing: the
+    // buttocks reach ≈ 0.02 m and the tail ≈ 0.19 m behind the rear point (the fence uses
+    // horse.rearMargin = 0.3)
     rearClearance: 0.35,
   },
 

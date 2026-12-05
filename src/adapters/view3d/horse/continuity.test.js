@@ -72,6 +72,8 @@ const LIMITS = {
   pitch: 0.03, // rad
   neck: 0.045, // rad
   roll: 0.02, // rad
+  pelvisRoll: 0.02, // rad
+  pelvisPitch: 0.02, // rad
   weight: 0.08, // gait weights (cross-fade of ≈ 0.5 s)
   jumpWeight: 0.25,
   hopWeight: 0.2,
@@ -111,7 +113,9 @@ function trackMotion(name) {
         }
         prev[k] = { world, planted };
       });
-      for (const c of ['bob', 'pitch', 'neck', 'roll']) tr.sample(`body.${c}`, m.body[c], t, tag);
+      for (const c of ['bob', 'pitch', 'neck', 'roll', 'pelvisRoll', 'pelvisPitch']) {
+        tr.sample(`body.${c}`, m.body[c], t, tag);
+      }
       for (const k of ['halt', 'walk', 'trot', 'canter', 'back']) {
         tr.sample(`weight.${k}`, m.weights[k], t, tag);
       }
@@ -274,6 +278,16 @@ const LEG_ACCEL = 0.3; // rad, change of the per-frame rotation from one frame t
 const ROOT_STEP = 0.08; // m per frame (the take-off rotates the body about the hind feet)
 const HOOF_STEP = 0.2; // m per frame, hoof relative to the body
 const IK_SLIDE = 0.004; // m per frame, planted hoof relative to the ground (IK error)
+const HIND_DRIFT = 0.003; // m, planted hind hoof over one stance (straight rides: 0.1-0.6 mm)
+// sequences with turns, the refusal and a lead change: the bend of the spine moves the hip a bit
+// (3.2-3.8 mm, 3.4 mm already before the pelvis moved); turning on the spot 8.4 mm
+const HIND_DRIFT_BY_SEQUENCE = {
+  leadChange: 0.004,
+  jumpTrot: 0.004,
+  refusalStop: 0.004,
+  spot: 0.009,
+};
+const STANCE_DRIFT = 0.02; // m, planted hoof (x, y, z) from the start to the end of one stance
 // What the joint limiter may change (see limiterProbe). Measured: corrections of 0.10-0.15 rad in
 // the steady canter and up to 0.22 rad at the start of the canter and in the lead change; a
 // swinging hoof deviates by up to 5.5 cm from the unlimited pose (12.6 cm in the run-out).
@@ -323,7 +337,8 @@ function trackHorse(name, { unlimited = false } = {}) {
   const worst = { body: { v: 0, w: '' } };
   const legs = createLegTracker();
   const prevHoof = [null, null, null, null];
-  const hoof = { step: 0, slide: 0, where: '' };
+  const hoof = { step: 0, slide: 0, drift: 0, hindDrift: 0, where: '' };
+  const anchor = [null, null, null, null]; // world position where a stance started
   const root = { prev: null, step: 0, where: '' };
   const v = new THREE.Vector3();
   const hoofFrames = []; // per frame and leg: the hoof in the horse frame (null while planted)
@@ -366,14 +381,24 @@ function trackHorse(name, { unlimited = false } = {}) {
           const d = Math.hypot(v.z - prevHoof[k].z, v.y - prevHoof[k].y);
           if (d > hoof.step) hoof.step = d;
           if (planted && prevHoof[k].planted) {
-            const s = Math.abs(v.z + z - prevHoof[k].world);
+            // 3D: a sideways slide (e.g. from the pelvis roll) must fail as well
+            const s = Math.hypot(
+              v.x - prevHoof[k].x,
+              v.y - prevHoof[k].y,
+              v.z + z - prevHoof[k].world,
+            );
+            const a = anchor[k];
+            const drift = Math.hypot(v.x - a.x, v.y - a.y, v.z + z - a.world);
+            if (drift > hoof.drift) hoof.drift = drift;
+            if (k >= 2 && drift > hoof.hindDrift) hoof.hindDrift = drift;
             if (s > hoof.slide) {
               hoof.slide = s;
               hoof.where = `leg ${k} ${tag}`;
             }
           }
         }
-        prevHoof[k] = { z: v.z, y: v.y, world: v.z + z, planted };
+        if (!(planted && prevHoof[k]?.planted)) anchor[k] = { x: v.x, y: v.y, world: v.z + z };
+        prevHoof[k] = { x: v.x, z: v.z, y: v.y, world: v.z + z, planted };
       }
       const p = byName.root.position;
       if (root.prev) {
@@ -435,6 +460,15 @@ describe('full animation continuity at 60 fps (bones of the real horse)', () => 
       expect(root.step, `root at ${root.where}`).toBeLessThanOrEqual(ROOT_STEP);
       expect(hoof.step).toBeLessThanOrEqual(HOOF_STEP);
       expect(hoof.slide, `hoof ${hoof.where}`).toBeLessThanOrEqual(IK_SLIDE);
+      // over a whole stance (not only per frame): no slow sideways swing either
+      expect(hoof.drift, 'drift of a planted hoof over one stance (m)').toBeLessThanOrEqual(
+        STANCE_DRIFT,
+      );
+      // the hind hooves sit under a rolling pelvis: they must not creep sideways either, far below
+      // the limit that the turns of the front hooves need (the roll alone made them drift 8 mm)
+      expect(hoof.hindDrift, 'drift of a planted hind hoof (m)').toBeLessThanOrEqual(
+        HIND_DRIFT_BY_SEQUENCE[name] ?? HIND_DRIFT,
+      );
     });
 
     it(`${name}: the joint limiter only smooths small kinks of the IK`, () => {

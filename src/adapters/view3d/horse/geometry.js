@@ -98,29 +98,32 @@ const samples = (n, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => ler
 // z, topline, underline, half width, height of the widest point (0 bottom .. 1 top),
 // top taper, bottom taper, notch at the bottom between the legs
 const TORSO = table([
-  [-0.97, 1.43, 1.25, 0.08, 0.5, 0.75, 0.8, 0.0],
-  [-0.93, 1.52, 1.08, 0.165, 0.5, 0.78, 0.75, 0.08],
-  [-0.85, 1.585, 0.98, 0.235, 0.5, 0.8, 0.8, 0.16],
-  [-0.73, 1.635, 0.92, 0.27, 0.46, 0.78, 0.82, 0.19],
-  [-0.59, 1.665, 0.95, 0.28, 0.44, 0.74, 0.84, 0.12],
-  [-0.44, 1.66, 0.99, 0.275, 0.42, 0.68, 0.8, 0.04],
-  [-0.3, 1.63, 0.94, 0.285, 0.4, 0.66, 0.84, 0.0],
-  [-0.14, 1.595, 0.865, 0.298, 0.42, 0.62, 0.86, 0.0],
-  [0.02, 1.575, 0.84, 0.3, 0.42, 0.6, 0.86, 0.0],
+  [-0.82, 1.46, 1.16, 0.07, 0.5, 0.78, 0.8, 0.2],
+  [-0.78, 1.53, 0.95, 0.17, 0.4, 0.8, 0.8, 0.4],
+  [-0.7, 1.6, 0.94, 0.225, 0.4, 0.82, 0.8, 0.34],
+  [-0.59, 1.645, 0.95, 0.265, 0.42, 0.94, 0.8, 0.26],
+  [-0.44, 1.66, 0.96, 0.29, 0.47, 1.0, 0.8, 0.12],
+  [-0.3, 1.63, 0.94, 0.29, 0.58, 0.96, 0.9, 0.0],
+  [-0.14, 1.595, 0.865, 0.296, 0.48, 0.86, 0.86, 0.0],
+  [0.02, 1.575, 0.84, 0.298, 0.42, 0.65, 0.86, 0.0],
   [0.17, 1.578, 0.85, 0.29, 0.42, 0.55, 0.86, 0.0],
   [0.31, 1.61, 0.885, 0.265, 0.42, 0.46, 0.86, 0.0],
   [0.44, 1.655, 0.91, 0.24, 0.43, 0.36, 0.86, 0.0],
   [0.57, 1.635, 0.94, 0.225, 0.44, 0.42, 0.85, 0.02],
-  [0.69, 1.56, 0.97, 0.225, 0.46, 0.5, 0.82, 0.04],
-  [0.79, 1.46, 1.0, 0.22, 0.48, 0.6, 0.8, 0.06],
-  [0.87, 1.41, 1.04, 0.2, 0.48, 0.7, 0.8, 0.06],
-  [0.93, 1.35, 1.08, 0.165, 0.46, 0.76, 0.8, 0.04],
-  [0.965, 1.3, 1.12, 0.1, 0.45, 0.8, 0.8, 0.0],
+  [0.655, 1.565, 0.97, 0.225, 0.46, 0.5, 0.82, 0.04],
+  [0.745, 1.465, 1.0, 0.22, 0.48, 0.6, 0.8, 0.06],
+  [0.82, 1.41, 1.04, 0.2, 0.48, 0.7, 0.8, 0.06],
+  [0.87, 1.35, 1.08, 0.165, 0.46, 0.76, 0.8, 0.04],
+  [0.9, 1.3, 1.12, 0.1, 0.45, 0.8, 0.8, 0.0],
 ]);
-const TZ0 = -0.97;
-const TZ1 = 0.965;
+/** Rear and front end of the torso table (point of buttock, point of shoulder), model space. */
+export const TORSO_Z0 = -0.82;
+export const TORSO_Z1 = 0.9;
+const TZ0 = TORSO_Z0;
+const TZ1 = TORSO_Z1;
 
-function torsoSection(z) {
+/** Torso cross-section parameters at z (rest pose, model space). */
+export function torsoSection(z) {
   const [top, bottom, w, m, upW, downW, notch] = TORSO(z);
   const H = top - bottom;
   return { cy: bottom + m * H, w, up: (1 - m) * H, down: m * H, upW, downW, notch };
@@ -262,13 +265,13 @@ const FRONT_SECT = table([
 ]);
 const HIND_SECT = table([
   [0.0, 0.06, 0.05, 0.07],
-  [1.0, 0.075, 0.06, 0.1],
-  [1.5, 0.1, 0.085, 0.17],
-  [2.0, 0.115, 0.09, 0.3],
-  [2.3, 0.105, 0.08, 0.23],
-  [2.6, 0.085, 0.064, 0.15],
-  [2.88, 0.058, 0.046, 0.08],
-  [3.0, 0.058, 0.05, 0.075],
+  [1.0, 0.115, 0.06, 0.2],
+  [1.5, 0.11, 0.08, 0.37],
+  [2.0, 0.1, 0.085, 0.27],
+  [2.3, 0.095, 0.075, 0.3],
+  [2.6, 0.08, 0.064, 0.17],
+  [2.88, 0.052, 0.044, 0.08],
+  [3.0, 0.05, 0.048, 0.075],
   [3.1, 0.05, 0.045, 0.06],
   [3.3, 0.039, 0.033, 0.048],
   [3.6, 0.036, 0.031, 0.046],
@@ -292,6 +295,9 @@ function legChain(front, side) {
   return { chain: [top, ...P, coronet], hoof };
 }
 
+/** Share of the pelvis bone in the back-facing vertices of the upper hind leg. */
+const HAM_PELVIS_SHARE = 0.4;
+
 function makeLeg(front, side) {
   const { chain } = legChain(front, side);
   const curve = new THREE.CatmullRomCurve3(chain, false, 'centripetal');
@@ -313,7 +319,7 @@ function makeLeg(front, side) {
   const bones = front
     ? [`${p}scapula`, `${p}humerus`, `${p}forearm`, `${p}fcannon`, `${p}fpastern`]
     : ['spineRear', `${p}femur`, `${p}tibia`, `${p}hcannon`, `${p}hpastern`];
-  const blends = (front ? [0.07, 0.05, 0.035, 0.03] : [0.08, 0.06, 0.04, 0.03]).map((b) => b / len);
+  const blends = (front ? [0.07, 0.05, 0.035, 0.03] : [0.08, 0.11, 0.04, 0.03]).map((b) => b / len);
   const sect = front ? FRONT_SECT : HIND_SECT;
   const loft = new Loft({
     frame: curveFrames(curve),
@@ -321,7 +327,15 @@ function makeLeg(front, side) {
       const [w, f, b] = sect(toK(u));
       return oval(a, { w, up: f, down: b, nUp: 2.1, nDown: 2.1 });
     },
-    weights: (u) => chainWeights(u, ju.slice(1, 5), bones, blends),
+    weights: (u, a) => {
+      const w = chainWeights(u, ju.slice(1, 5), bones, blends);
+      if (front) return w;
+      // the back of the thigh (hamstring lobe) stays with the pelvis while the femur swings
+      // forward, so it does not curl up into a flap under the buttock in the jump
+      const share =
+        HAM_PELVIS_SHARE * smoothstep(0, 0.8, -Math.sin(a)) * (1 - smoothstep(1.3, 2.2, toK(u)));
+      return [...w.map(([n, x]) => [n, x * (1 - share)]), ['spineRear', share]];
+    },
   });
   return { loft, ju, kToU };
 }
@@ -401,12 +415,12 @@ function addEyelids(builder, D) {
 // ------------------------------------------------------------------------------------------
 // Tail
 const TAIL_PTS = [
-  [0, 1.58, -0.8],
-  [0, 1.5, -0.95],
-  [0, 1.31, -1.045],
-  [0, 1.04, -1.075],
-  [0, 0.78, -1.065],
-  [0, 0.55, -1.03],
+  [0, 1.55, -0.74],
+  [0, 1.47, -0.88],
+  [0, 1.31, -0.965],
+  [0, 1.04, -0.995],
+  [0, 0.78, -0.985],
+  [0, 0.55, -0.95],
 ];
 const TAILT = table([
   [0.0, 0.052],
@@ -488,7 +502,6 @@ export function buildBodyGeometry(boneIndex, level = 'medium') {
       addHoof(b, front, side, D.hoof[0], D.hoof[1]);
     }
   }
-
   // ears
   for (const side of SIDES) {
     const base = EAR.base(side);

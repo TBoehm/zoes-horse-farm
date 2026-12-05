@@ -4,11 +4,13 @@ import {
   GAITS,
   MAX_STANCE_TRAVEL,
   legPhase,
+  bodySample,
   legSample,
   offsetsFor,
   swingEnds,
   swingTravel,
 } from './gaits.js';
+import { REST } from './anatomy.js';
 
 describe('gaits: cadence and stride length (riding-theory values)', () => {
   it('walk ≈ 55/min, trot ≈ 80/min, canter ≈ 100/min at typical speed', () => {
@@ -148,5 +150,88 @@ describe('swingEnds (hoof speed at lift-off and touch-down)', () => {
     for (let u = 0; u <= 1; u += 0.01)
       min = Math.min(min, swingTravel(u) - 2.4 * 0.3 * swingEnds(u));
     expect(min).toBeGreaterThan(-0.2);
+  });
+});
+
+describe('pelvis motion (rule 24)', () => {
+  const sweep = (gait, v, lead = 1) => {
+    const out = { roll: [], pitch: [], bob: [] };
+    for (let i = 0; i < 200; i++) {
+      const b = bodySample(gait, i / 200, v, lead, {});
+      out.roll.push(b.pelvisRoll);
+      out.pitch.push(b.pelvisPitch);
+      out.bob.push(b.bob);
+    }
+    return out;
+  };
+  const peak = (a) => Math.max(...a.map(Math.abs));
+  const deg = (r) => (r * 180) / Math.PI;
+  // tail root (the croup behind the pelvis pivot): body bob plus the tilt of the pelvis over the
+  // distance from the pivot (spineRear) to the tail root, taken from the rig
+  const LEVER = REST.spineRear[2] - REST.tail[0][2];
+  const croupRange = (s) => {
+    const y = s.bob.map((b, i) => b + LEVER * s.pitch[i]);
+    return Math.max(...y) - Math.min(...y);
+  };
+
+  it('stands still at the halt (no gait weight, no pelvis motion)', () => {
+    const b = bodySample('halt', 0.3, 0, 1, {});
+    expect(b.pelvisRoll ?? 0).toBe(0);
+    expect(b.pelvisPitch ?? 0).toBe(0);
+  });
+
+  it('walk: the pelvis rolls about ±4–6°', () => {
+    const s = sweep('walk', 1.6);
+    expect(deg(peak(s.roll))).toBeGreaterThanOrEqual(4);
+    expect(deg(peak(s.roll))).toBeLessThanOrEqual(6);
+  });
+
+  it('trot: the pelvis rolls about ±2–4° and the tail root rises and falls 5–10 cm', () => {
+    const s = sweep('trot', TUNING.speeds.trotMedium);
+    expect(deg(peak(s.roll))).toBeGreaterThanOrEqual(2);
+    expect(deg(peak(s.roll))).toBeLessThanOrEqual(4);
+    expect(croupRange(s)).toBeGreaterThanOrEqual(0.05);
+    expect(croupRange(s)).toBeLessThanOrEqual(0.1);
+  });
+
+  it('canter: the croup visibly lowers when the hind legs reach under, and rolls with the lead', () => {
+    const s = sweep('canter', 6);
+    expect(Math.max(...s.pitch) - Math.min(...s.pitch)).toBeGreaterThan(0.1);
+    expect(deg(peak(s.roll))).toBeGreaterThanOrEqual(1.5);
+    const r = sweep('canter', 6, -1);
+    expect(r.roll.every((v, i) => Math.abs(v + s.roll[i]) < 1e-9)).toBe(true);
+  });
+
+  it('canter: the croup is lowest while a hind leg is on the ground (mid hind support)', () => {
+    for (const lead of [1, -1]) {
+      const s = sweep('canter', 6, lead);
+      const low = s.pitch.indexOf(Math.min(...s.pitch)) / s.pitch.length;
+      const hindStance = (phi) =>
+        [2, 3].filter((k) => legSample('canter', k, phi, 6, 1.7, lead, {}).stance).length;
+      expect(hindStance(low), `lead ${lead}, lowest at phase ${low}`).toBeGreaterThanOrEqual(1);
+      // and it is the middle of the support, not an edge of it
+      expect(hindStance(low - 0.1) + hindStance(low + 0.1)).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('walk: the hip of the swinging hind leg rises (left hind swings → left hip up)', () => {
+    // left hind leg (offset 0): swing is the second part of its cycle, around phase 0.8
+    const swing = bodySample('walk', 0.8, 1.6, 1, {});
+    const stance = bodySample('walk', 0.3, 1.6, 1, {});
+    expect(swing.pelvisRoll).toBeGreaterThan(0.05);
+    expect(stance.pelvisRoll).toBeLessThan(-0.05);
+  });
+
+  it('is continuous over the stride (no jump between phase 0 and 1)', () => {
+    for (const [gait, v] of [
+      ['walk', 1.6],
+      ['trot', 3.2],
+      ['canter', 6],
+    ]) {
+      const a = bodySample(gait, 0, v, 1, {});
+      const b = bodySample(gait, 1, v, 1, {});
+      expect(Math.abs(a.pelvisRoll - b.pelvisRoll)).toBeLessThan(1e-9);
+      expect(Math.abs(a.pelvisPitch - b.pelvisPitch)).toBeLessThan(1e-9);
+    }
   });
 });

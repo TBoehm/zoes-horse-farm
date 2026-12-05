@@ -146,6 +146,14 @@ export const SEQUENCES = {
     { for: 3, gait: 'trot', speed: 3 },
     { for: 2, gait: 'halt', speed: 0 },
   ],
+  // frontal stop at the fence out of the walk and out of the rein-back (SRT-017: the pelvis
+  // amplitude must not snap)
+  walkIntoFence: [
+    { for: 2, gait: 'walk', speed: 1.6 },
+    { for: 1.5, gait: 'halt', speed: 0 },
+    { for: 1.5, gait: 'back', speed: -0.5 },
+    { for: 1.5, gait: 'halt', speed: 0 },
+  ],
   // run-out to the side
   runout: [
     { for: 3, gait: 'canter', speed: 6 },
