@@ -250,6 +250,38 @@ Festlegungen zu den Konstanten und Spielwerten (STA-001):
   Pony vorläufig: 0,68 und 1,27 (Werte des Pferdes × 1,40 / 1,65, auf 0,01 m gerundet); STA-015
   legt sie endgültig fest. Bis `size-tuning.js` (STA-015) liest niemand `TUNING.sizes`.
 
+Festlegungen zur Fachlogik (STA-002; Einzelheiten in `STA-002-stall-fachlogik.md`):
+
+- Signaturen in `horse-record.js`: `createStartHorse({ name, coat, marking } = {})` (Größe immer
+  `'horse'`, R3; jedes ungültige Feld fällt auf die Vorgabe von Box 1), `createMoveInHorse(box)
+  -> HorseRecord | null` (`null` außerhalb 1–8), `sanitizeHorse(raw, box, tuning) -> HorseRecord`,
+  `openNeeds(horse) -> NeedId[]`, `hasOpenNeeds(horse) -> boolean`.
+- Zusätzliche Exporte: `horse-record.js`: `NEEDS = ['hunger', 'thirst', 'grooming', 'sweaty']`
+  (Reihenfolge von `openNeeds` und `HorseView.open`) und `freshGrooming()`; `care.js`:
+  `EXTRAS` und `isCared(result) -> boolean`. `REACTIONS` ist eine eingefrorene Liste der 18
+  Kennungen der Tabelle „Reaktionen".
+- `tuning` ist in `domain/stable` der Block `TUNING.stable` (gelesen werden `extrasLimit` und
+  `strokesPerSpot`); der Parameter hat `TUNING.stable` als Vorgabewert, `strokesPerSpot` der vier
+  Putz-Funktionen entsprechend `TUNING.stable.strokesPerSpot`.
+- „Versorgt" (`CareOutcome.cared`) hat eine Definition: `isCared(result)` ⇔ `satisfied !== null`
+  und das Pferd hat danach kein offenes Bedürfnis.
+- Offene Sauberkeit hat immer die volle Form: jedes Werkzeug mit jeder seiner Stellen, Striche als
+  ganze Zahl `0..strokesPerSpot` (`freshGrooming()`: 17 × 0). Die Bereinigung ergänzt fehlende
+  Paare mit 0. Die Putz-Funktionen lesen tolerant (fehlender Eintrag = 0, mehr Striche = fertig);
+  für ein Paar außerhalb von `TOOL_SPOTS` sind `spotDone` und `toolDone` immer `false`.
+- Keine Funktion verändert ihre Eingabe. Ändert eine Pflege-Aktion nichts, ist `result.horse`
+  dasselbe Objekt wie die Eingabe (ebenso `moveIn` → dasselbe `stable`). Unbekannte Felder von
+  Pferd, `needs` und Bereich bleiben erhalten (SRT-R47).
+- Unzulässige Eingaben (unbekanntes Futter, unbekannter Ablauf, `on` kein Boolean, unbekanntes
+  Werkzeug, Stelle außerhalb von `TOOL_SPOTS[tool]`) ändern nichts und liefern `reaction: null`.
+- `sanitizeHorse` begrenzt `extrasGiven` auf `0..extrasLimit` (endliche Zahl abgerundet, sonst 0)
+  und liefert für ein unlesbares Pferd die Vorgaben seiner Box.
+- `metBoxes(facts)`: `finishedCourses` enthält Parcours-Nummern als Zahlen; fehlende oder ungültige
+  Fakten zählen als 0 bzw. leer; Ergebnis aufsteigend.
+- `moveIn(stable, box)` wirkt nur für einen anstehenden Einzug (`box` in `pendingMoveIns(stable)`);
+  sonst bleibt alles, wie es ist. `resetStable` behält vom Startpferd Name, Größe, Fellfarbe,
+  Abzeichen sowie `nameAnswered` und unbekannte Felder des Bereichs.
+
 ## Anwendungs-Dienste
 
 ### stable-service.js (Funktionen mit `store` als erstem Parameter, wie die übrigen Dienste)
