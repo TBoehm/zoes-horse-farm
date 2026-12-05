@@ -24,12 +24,13 @@ const NO_RIDING_UNIT = Object.freeze({ addRidingTime() {}, courseFinished() {} }
  *
  * Commands returned by restart()/step():
  *   { type: 'endGallop' }  { type: 'resetTouchGallop' }  { type: 'feedback', key }
- *   { type: 'badges', ids }  { type: 'newHorses', boxes }  { type: 'sound', name }  (takeoff, landing, railDown, finishSignal)
+ *   { type: 'badges', ids }  { type: 'newHorses', boxes }
+ *   { type: 'sound', name }  (takeoff, landing, railDown, finishSignal)
+ *   `newHorses` comes right after `badges` when instant badges met a move-in condition (R25);
+ *   the UI ignores it for now.
  *   { type: 'finished', screen, params }  (course ride ended, progress is already saved;
  *   a { type: 'sound', name: 'finishSignal' } comes right before it; `params` carry `horseBox`
  *   and `newHorses`, the boxes whose move-in condition this ride met)
- *   `newHorses` comes right after `badges` when instant badges met a move-in condition (R25); the
- *   UI ignores it for now.
  */
 export function createRideSession({ mode, store, clock, rng, ridingUnit = NO_RIDING_UNIT }) {
   // The horse of the ride (best result memory, R31): the selected one when the session starts

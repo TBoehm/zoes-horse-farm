@@ -2,7 +2,7 @@
 // the riding arena until the main menu or the stable is entered again (or the page is reloaded).
 // It adds up the pure riding time and opens the needs of the ridden horse once per unit: at the
 // end of a finished course ride or when the pure riding time reaches the minimum (R14). The blanket
-// comes off when the unit starts (R22). It needs no clock: time arrives only as frame steps.
+// comes off when the unit starts (R22). Time arrives only as frame steps (dt); no time source is injected.
 // All writes to the stable go through stable-service.
 import { TUNING } from '../domain/sim/tuning.js';
 import { applyRideNeeds, selectedHorse, takeOffBlanket } from './stable-service.js';

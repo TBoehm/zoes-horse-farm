@@ -1069,13 +1069,17 @@ describe('riding unit with the real service', () => {
     expect(openCount(store)).toBe(4);
   });
 
-  it('two aborted rides in new sessions add up in one unit', () => {
+  it('two aborted course rides in new sessions add up in one unit', () => {
     const store = fakeStore();
     const ridingUnit = createRidingUnit({ store });
     rideScreen(ridingUnit);
-    idle(sessionWith({ store, ridingUnit }).session, 30);
+    const first = createCourseRider(1, { store, ridingUnit });
+    for (let t = 0; t < 30; t += DT) first.step();
+    first.session.restart();
     for (const name of ['results', 'courseSelect', 'prestart', 'ride']) ridingUnit.onScreen(name);
-    idle(sessionWith({ store, ridingUnit }).session, 16);
+    expect(openCount(store)).toBe(0);
+    const second = createCourseRider(1, { store, ridingUnit });
+    for (let t = 0; t < 16; t += DT) second.step();
     expect(openCount(store)).toBe(4);
   });
 
@@ -1151,6 +1155,17 @@ describe('the horse of the ride (R31)', () => {
 describe('new horses noted at once (R25, R26)', () => {
   const metBoxes = (store) => store.data.stable.metBoxes;
 
+  /** Rides course 1 with the autopilot until the start line is crossed and a jump counted. */
+  function rideUntilFirstJump(store) {
+    const rider = createCourseRider(1, { store });
+    const commands = [];
+    for (let t = 0; t < 120 && store.data.progress.jumps < 1; t += DT) {
+      commands.push(...rider.step().commands);
+    }
+    expect(store.data.progress.jumps).toBeGreaterThanOrEqual(1);
+    return { rider, commands };
+  }
+
   /** Jumps the cross once; returns all commands of the ride. */
   function jumpOnce(store) {
     const z = zoneForElement(cross, TUNING.speeds.trotMax, TUNING);
@@ -1183,6 +1198,49 @@ describe('new horses noted at once (R25, R26)', () => {
     expect(commands[at].ids).toEqual(['firstJump']);
     expect(commands[at + 1]).toEqual({ type: 'newHorses', boxes: [5] });
     expect(metBoxes(store)).toContain(5);
+  });
+
+  it('a jump in the pre-start phase notes box 5 at once, right after the badges', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('clean', 'oxerPro') } });
+    const first = courseById(1).obstacles[0].elements[0];
+    const zone = zoneForElement(first, TUNING.speeds.trotMax, TUNING);
+    const dist = zone.near + 0.3;
+    const mode = createCourseMode({ courseId: 1 });
+    mode.startPose = () => ({
+      x: first.x - Math.sin(first.rot) * dist,
+      z: first.z - Math.cos(first.rot) * dist,
+      heading: first.rot,
+      speed: TUNING.speeds.trotMax,
+      gallop: false,
+    });
+    const { session } = sessionWith({ mode, store });
+    expect(session.view.hud.phase).toBe('prestart');
+    const out = pressOnce(session, landedIn);
+    expect(ofType(out.events, 'landed')).toHaveLength(1);
+    expect(session.view.hud.phase).toBe('prestart');
+    const at = out.commands.findIndex((c) => c.type === 'badges');
+    expect(out.commands[at].ids).toEqual(['firstJump']);
+    expect(out.commands[at + 1]).toEqual({ type: 'newHorses', boxes: [5] });
+    expect(metBoxes(store)).toContain(5);
+  });
+
+  it('a box noted mid-ride stays noted when the ride is aborted afterwards', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('clean', 'oxerPro') } });
+    const { rider, commands } = rideUntilFirstJump(store);
+    const at = commands.findIndex((c) => c.type === 'badges');
+    expect(commands[at + 1]).toEqual({ type: 'newHorses', boxes: [5] });
+    const more = rider.session.restart().commands;
+    expect(ofType([...commands, ...more], 'finished')).toEqual([]);
+    expect(metBoxes(store)).toContain(5);
+    expect(pendingMoveIns(store)).toContain(5);
+    expect(metBoxes(store)).not.toContain(2);
+  });
+
+  it('one mid-ride box and one ride-end box in the same ride are each reported once', () => {
+    const store = fakeStore({ progress: { badges: badgeStamps('clean', 'oxerPro') } });
+    const commands = rideToEnd(createCourseRider(1, { store }));
+    expect(ofType(commands, 'newHorses')).toEqual([{ type: 'newHorses', boxes: [5] }]);
+    expect(finishedOf(commands).params.newHorses).toEqual([2]);
   });
 
   it('a box noted mid-ride is not reported again at the end of the ride', () => {

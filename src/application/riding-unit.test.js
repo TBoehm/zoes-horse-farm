@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createRidingUnit } from './riding-unit.js';
 import { careFor, selectHorse, stableView } from './stable-service.js';
 import { TUNING } from '../domain/sim/tuning.js';
-import { freshGrooming } from '../domain/stable/horse-record.js';
-import { createMoveInHorse } from '../domain/stable/horse-record.js';
+import { createMoveInHorse, freshGrooming } from '../domain/stable/horse-record.js';
 import { fakeStore } from '../../tests/support/test-ports.js';
 
 const MIN = TUNING.stable.minRidingTimeS;
