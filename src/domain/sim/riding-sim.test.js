@@ -363,11 +363,11 @@ describe('Knockdown and poles (rule 23)', () => {
 function observeJump(
   el,
   rng,
-  { dir = 1, speed = S.trotMax, distance = null, gallop = false } = {},
+  { dir = 1, speed = S.trotMax, distance = null, gallop = false, angle = 0 } = {},
 ) {
   const sim = makeSim([el], { rng });
   const z = zoneForElement(el, speed, TUNING);
-  placeBefore(sim, el, z.reach - 0.05, { dir, speed, gallop });
+  placeBefore(sim, el, z.reach - 0.05, { dir, speed, gallop, angle: angle * DEG });
   let takeoffSeen = false;
   let maxY = 0;
   let fallShare = null;
@@ -519,6 +519,41 @@ describe('Visible rail contact on a knockdown (rule 23, SRT-016)', () => {
     // the chest is past the pole, the hooves trail behind it, not further than maxTrail
     expect(offset).toBeLessThan(0);
     expect(offset).toBeGreaterThanOrEqual(-C.maxTrail);
+  });
+
+  it('angled approach: the hoof offsets count along the jump by cos(angle), at the fall and after it', () => {
+    const angle = 28;
+    const k = Math.cos(angle * DEG);
+    const el = makeElement('vertical', 0.6, { id: 'v' });
+    const z = zoneForElement(el, 5.8, TUNING);
+    for (const [group, distance] of [
+      ['hind', z.far + 0.3],
+      ['front', z.near - 0.1],
+    ]) {
+      const o = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance, angle });
+      expect(o.falls).toHaveLength(1);
+      expect(o.falls[0].contact).toBe(group);
+      // the hooves are offset along the body: along the jump the offset is shorter by cos(angle)
+      const past = o.falls[0].front + o.falls[0].offset * k;
+      expect(past).toBeGreaterThanOrEqual(0);
+      expect(past).toBeLessThan(STEP);
+      // after the fall the announced offset keeps them at the pole: front + offset * cos = pole
+      const sim = makeSim([el], { rng: () => 0 });
+      placeBefore(sim, el, z.reach - 0.05, { speed: 5.8, gallop: true, angle: angle * DEG });
+      const press = pressAt({ gallop: true }, distance);
+      const hoofs = [];
+      drive(sim, press, {
+        maxT: 4,
+        onStep: (s) => {
+          const j = s.horse.jump;
+          if (j?.fallen) {
+            hoofs.push(toLocal(el, s.horse.x, s.horse.z).along + j.contactOffset * k);
+          }
+        },
+      });
+      expect(hoofs.length).toBeGreaterThan(3);
+      for (const h of hoofs) expect(h).toBeCloseTo(0, 6);
+    }
   });
 
   it('hind legs: the pole falls when the hind hooves reach it', () => {

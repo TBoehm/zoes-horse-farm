@@ -384,8 +384,11 @@ Vorderbeine, `CONTACT_RELEASE_HIND` 0,2 s für die Hinterbeine (die Gelenke dreh
 `hoofPoint` rechnet die Huf-Position einer Pose rein nach. Nachweis der Kopplung am gerenderten
 Modell: `view3d/horse/knock.test.js` (Hufe am Fall-Frame, auch schräg), `continuity.test.js` ›
 knocked jumps (über `tests/support/knock-helper.js`) und `poses.test.js`. Das Risiko ordentlichen
-Anreitens ist in `risk` gesenkt (Regel 18): `selfBase` ist dabei von 0,3 auf 0,2 gesenkt (selbst
-springen bleibt riskanter als mit Space; vom Nutzer mit „sichtbar und seltener“ gebilligt).
+Anreitens ist gesenkt (Regel 18, höchstens 8 %): Der sichere Kern ist breiter
+(`jump.safeAngle.base` 12° → 16°, mit der Schwierigkeit schmaler; Anritte bis etwa 14-16° sind
+immer sauber), in `risk` sind `perDistance` 0,4 → 0,2 und `perDegree` 0,02 → 0,012 gesenkt, und
+`selfBase` ist von 0,3 auf 0,2 gesenkt (selbst springen bleibt riskanter als mit Space; vom Nutzer
+mit „sichtbar und seltener“ gebilligt).
 Weitere Regeln der Sim: Eine Leertaste kurz vor der Landung wird gepuffert und wirkt nach der
 Landung auf das nächste Element in Reichweite (Kombination, Teil b); sie wird nie zu einem Hop.
 Der Aufprall auf Ständer/Hindernis ohne Sprung lässt das Pferd seitlich ausweichen (`swerve`) bei

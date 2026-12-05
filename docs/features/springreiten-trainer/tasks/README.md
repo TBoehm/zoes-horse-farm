@@ -21,7 +21,7 @@ Konzept: [../concept.md](../concept.md)
 | [SRT-015](SRT-015-web-versionsanzeige.md) | Versionsanzeige in den Einstellungen und in der Debug-Anzeige | in-review | web | p2 | S | SRT-001, SRT-008 |
 | [SRT-016](SRT-016-web-abwurf-sichtbar.md) | Abwurf sichtbar und seltener – Stange fällt erst bei Berührung | in-review | web | p1 | M | SRT-003, SRT-011 |
 | [SRT-017](SRT-017-web-pferde-anatomie.md) | Pferde-Anatomie – Hinterhand, Körperlänge und Beckenbewegung wie beim echten Reitpferd | in-review | web | p1 | L | SRT-011 |
-| [SRT-018](SRT-018-web-abwurf-beine-stange.md) | Beine durchdringen stehende Stangen – Landung, nahe Absprünge, Schwanz | ready | web | p2 | M | SRT-016, SRT-017 |
+| [SRT-018](SRT-018-web-abwurf-beine-stange.md) | Beine durchdringen stehende Stangen – Landung, nahe Absprünge, Schwanz | draft | web | p2 | M | SRT-016, SRT-017 |
 
 Empfohlene Reihenfolge: SRT-001 → SRT-002 → SRT-003 → SRT-004 → SRT-005 → SRT-006.
 Umsetzung je Ticket mit `/implement-feature <ID>`.

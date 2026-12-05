@@ -30,6 +30,8 @@ Soll (Konzept-Abgleich 2026-12-05, Regeln 18 und 23 ergänzt):
 | Flug bei Abwurf | wie sauberer Sprung | erkennbar tiefer, Vorder- oder Hinterbeine streifen die Stange |
 | Zeitpunkt des Falls | Brust über der Stange | Moment der Berührung |
 | Risiko ordentlicher Anlauf (≤ 0,3 m, ≤ 15°, Kreuz/Steil ≤ 0,7 m) | 9–20 % | höchstens 8 % |
+| Sicherer Kern: Winkeltoleranz `jump.safeAngle.base` | 12° | 16° (schmaler mit der Schwierigkeit; Anritte bis etwa 14-16° sind immer sauber, Regel 18) |
+| Risiko je Meter außerhalb der Zone `risk.perDistance` / je Grad über der Toleranz `risk.perDegree` | 0,4 / 0,02 | 0,2 / 0,012 (Grund: ordentlicher Anlauf höchstens 8 %) |
 | Selbstsprung ohne Space (Risiko-Grundwert `risk.selfBase`) | 0,3 | 0,2 (bleibt riskanter als mit Space; Entscheidung 2026-12-05: gehört zu „seltener“, vom Nutzer gebilligt) |
 
 Berührpunkte (Nacharbeit nach QA, am gerenderten Modell der SRT-017-Anatomie gemessen): Die
@@ -50,14 +52,31 @@ neben der Stangenhöhe und höchstens 0,15 m neben der Stange: Absprungabstand 0
 0,02-m-Schritten bei 60 fps (0,04 m bei 30 fps) für Steilsprung 0,7 m und Oxer 0,7/0,7 im Galopp,
 Kreuz 0,45 m im Trab und Galopp, jeweils gerade; zusätzlich Steilsprung 0,7/0,85 m und Oxer bei
 20° und 28° (Absprung in und hinter der Zone). Außerhalb dieses Bereichs gilt die Toleranz nicht:
-Beim Selbstsprung (Absprung am letzten Punkt, 0,3 m) im vollen Galopp (7-7,5 m/s) oder bei
-20-28° fällt die Stange bei Vorderkontakt, wenn die Vorderhufe 0,16-0,41 m hinter der Stange
-(Kreuz 0,45 m bei 7,5 m/s: 0,41 m, Steilsprung 0,7 m bei 7,5 m/s: 0,25 m, Steilsprung 0,85 m bei
-6,2 m/s, 20°: 0,27 m) in der Luft sind (Höhe 0,01-0,12 m über der Oberkante). Grund: Die Vorderbeine
-reichen nicht so weit zurück, wie `maxTrail` die Hufe hinter der Brust zulässt; ein kleineres
+Beim Selbstsprung (Absprung am letzten Punkt, 0,3 m) und bei späten Leertaste-Drücken (letzter
+Punkt + 0,05 m) im vollen Galopp (7-8 m/s; 8 m/s ist `canterMax` und wird mit gehaltenem W erreicht)
+oder bei 20-28° fällt die Stange bei Vorderkontakt, bevor die Beine sie erreichen können
+(`maxTrail`-Zweig von `contactMoment`: die Stange fällt rund 0,09 s nach Absprungbeginn). Gemessen
+in 634 Abwürfen am gerenderten Modell (Kreuz 0,45 m, Steilsprung 0,7/0,85 m, Oxer 0,7/0,7;
+4,5-8 m/s; 0°/10°/20°): in 19 Läufen berührt am Fall-Frame kein Huf die Stange innerhalb von
+0,15 m entlang und 0,1 m Höhe; nach Abwurf-Risiko gewichtet 3,4 % insgesamt, 0 % bis 6,5 m/s,
+7,3 % bei 7 m/s, 10,8 % bei 8 m/s. Beispiele: Steilsprung 0,85 m bei 8 m/s: Hufe +0,47 m
+entlang/+0,06 m Höhe und -0,31 m/+0,17 m; Oxer 0,7 bei 8 m/s: +0,32/+0,03 und -0,37/+0,20;
+Vorderkontakt bei 7-7,5 m/s: Hufe 0,16-0,41 m hinter der Stange (Kreuz 0,45 m bei 7,5 m/s: 0,41 m,
+Steilsprung 0,7 m bei 7,5 m/s: 0,25 m, Steilsprung 0,85 m bei 6,2 m/s, 20°: 0,27 m). Bei 8 m/s
+liegen die Hufe zu beiden Seiten der Stange (vordere Hufe bis 0,45 m dahinter, hintere bis 0,52 m
+davor und bis 0,375 m über der Oberkante); in 15 von 72 Läufen eines Phasen-Sweeps (Selbstsprung,
+0,3 m) ist das berührende Beinpaar am Fall-Frame mehr als 0,10 m von der Stange entfernt (schlimmster
+Fall 0,238 m). Die echten Berührungen liegen 3-4 Bilder früher (Vorderbein läuft beim Absprung durch
+die Stange, älteres Verhalten) und 1-3 Bilder später (die Haltung zieht die Hufe auf die fallende
+Stange zurück, das liest sich als kurzes Zurückpeitschen); die ganze Folge dauert rund 67 ms
+innerhalb eines Sprungs von 11 Bildern, im Bild davor beträgt der Abstand bis 0,2 m (0,07-0,22 m).
+Meist streift ein Huf die Stange 1-12 cm darüber innerhalb von 2-3 Bildern nach dem Fall und es
+bleibt ein Schlag; Ausnahme: Oxer 0,7 bei 8 m/s, 20°, Selbstsprung, wo der nächste Huf 2 Bilder
+nach Fallbeginn 15 cm über der Stange liegt. Grund: Bei diesen Geschwindigkeiten lässt der
+`maxTrail`-Zweig die Stange fallen, bevor der View die Beine zur Stange bewegen kann; ein kleineres
 `maxTrail` (0,2-0,3 m) wurde gemessen und war nicht besser, weil dann der Sweep 0,30-0,70 m die
-Toleranz verfehlt. Die Hufe streifen die Stange im Bild trotzdem (5-10 cm darüber im Bild davor),
-sie schweben nicht.
+Toleranz verfehlt. Bewusst nicht in diesem Ticket behoben (Risiko: ein Eingriff in die
+Fallzeit verschiebt die gemessenen Sweeps), nachverfolgt in SRT-018.
 
 Bekannte Einschränkungen (nicht Teil dieses Tickets; Folgeticket [SRT-018](SRT-018-web-abwurf-beine-stange.md)
 mit Messwerten):
@@ -78,6 +97,25 @@ mit Messwerten):
   z. B. Steilsprung 0,85 m bei 6,2 m/s Selbstsprung: RF-Huf durch die Ebene der Stange 6 Bilder vor der
   Berührung). Beim Oxer mit Berührung der hinteren Stange streifen die Vorderhufe die stehende
   vordere Stange 0,00-0,10 m über der Oberkante.
+- Oxer, Hinterkontakt auf der VORDEREN Stange (Absprung zwischen Zonenmitte und fernem Rand mit
+  Risiko > 0 durch Winkel oder Tempo, 50-%-Stangenwahl trifft die vordere): die gehaltenen
+  Hinterhufe werden über 0,2 s gelöst und erreichen die stehende hintere Stange 0,7 m weiter bei
+  etwa Stangenhöhe. Sweep 5,8-8 m/s, 0-25°, je 6 Absprünge: in 13 von 30 Abwürfen steckt ein
+  Hinterfessel 1,1-4,9 cm für 1 Bild in der stehenden hinteren Stange bei der Landung (schlimmster
+  Fall -0,049 m, Oxer 0,7/0,7 bei 8 m/s, 0°, Absprung 0,64 m, Absprung + 32 Bilder); der saubere
+  Sprung vom selben Absprung tut das nur einmal (0,039 m). Neu mit SRT-016 (auf `work/srt-017`
+  gab es keine Haltung und einen höheren Flug), betrifft also die Aussage „In 9 von 423 …" oben
+  zusätzlich. Abgedeckt in [SRT-018](SRT-018-web-abwurf-beine-stange.md), AK 3; Test:
+  `knock.test.js` › oxer, hind contact on the front rail (Hufe am Pol).
+- Schnelle Hinterkontakt-Abwürfe (7-8 m/s oder 20°, Absprung zwischen Zonenmitte und fernem Rand):
+  die 0,2 s Lösung der Hinterhufe überlappt die Landung, die Hufe schwingen zurück, vor und wieder
+  zurück. In 9 von 97 Fällen ist der Hufschritt relativ zum Pferd über 0,2 m/Bild und mehr als
+  1,15-mal der des sauberen Sprungs (Oxer 0,7 bei 8 m/s: 0,49 gegenüber 0,32 m/Bild; Steilsprung 0,7
+  bei 7,5 m/s, 20°: 0,39 gegenüber 0,25); bei 8 m/s bewegt die saubere Landung die Hinterhufe schon
+  mit 0,38-0,42 m/Bild. Versuch, die Lösung kürzer zu machen, wenn bis zur Landung wenig Zeit
+  bleibt (Lösung endet vor J = 2, mindestens 0,1 s): in einem Sweep von 36 Fällen stieg die Zahl
+  der Ausreißer von 8 auf 15 (die schnelle Lösung peitscht), deshalb verworfen. Wache:
+  `continuity.test.js` › fast hind contact stays below the measured worst hoof step (≤ 0,5 m/Bild).
 ## Ziel
 Ein Abwurf ist für das Kind nachvollziehbar (es sieht die Berührung) und kommt bei ordentlichem
 Anreiten deutlich seltener vor.

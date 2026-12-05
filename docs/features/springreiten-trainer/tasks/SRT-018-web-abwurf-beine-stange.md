@@ -1,7 +1,7 @@
 ---
 id: SRT-018
 title: Beine durchdringen stehende Stangen – Landung, nahe Absprünge, Schwanz
-status: ready
+status: draft
 platform: web
 feature: docs/features/springreiten-trainer/concept.md
 priority: p2
@@ -35,6 +35,19 @@ Messung am gerenderten Modell (Abstand jedes Vertex des Skinned Mesh zu den Stan
   stehende Stange; in 9 von 423 Abwürfen kommt ein Durchdringen dazu, das der saubere Sprung vom
   selben Absprung nicht hat (meist letzter Absprungpunkt, z. B. Steilsprung 0,85 m bei 6,2 m/s
   Selbstsprung: RF-Huf durch die Stangenebene, 6 Bilder vor der Berührung).
+- Oxer, Hinterkontakt auf der vorderen Stange (Absprung zwischen Zonenmitte und fernem Rand, Risiko
+  > 0, 50-%-Wahl trifft die vordere): die gehaltenen Hinterhufe erreichen die stehende hintere
+  Stange 0,7 m weiter bei Stangenhöhe. Sweep 5,8-8 m/s, 0-25°, je 6 Absprünge: in 13 von 30
+  Abwürfen steckt ein Hinterfessel 1,1-4,9 cm für 1 Bild in der Stange (schlimmster Fall
+  -0,049 m: Oxer 0,7/0,7 bei 8 m/s, 0°, Absprung 0,64 m, Absprung + 32 Bilder). Der saubere Sprung
+  vom selben Absprung nur einmal (0,039 m).
+- Schnelle Hinterkontakt-Abwürfe (7-8 m/s oder 20°): die 0,2 s Lösung der Hinterhufe überlappt die
+  Landung (zurück, vor, zurück), in 9 von 97 Fällen über 0,2 m/Bild und mehr als das 1,15-fache des
+  sauberen Sprungs (Oxer 0,7 bei 8 m/s: 0,49 gegenüber 0,32). Eine kürzere Lösung bei wenig Restzeit
+  wurde probiert und verschlechterte den Sweep (8 → 15 von 36), deshalb offen.
+- Vollgalopp-Selbstsprung (7-8 m/s) und späte Leertaste: die Stange fällt (`maxTrail`-Zweig von
+  `contactMoment`), bevor die Hufe sie erreichen; Hufe am Fall-Frame bis 0,24 m von der Stange
+  entfernt, 19 von 634 Abwürfen, Zahlen in SRT-016.
 
 Mögliche Abhilfe (zu prüfen): Mindest-Landeabstand (`landMin` 1,2 m) über den Hinterhuf-Versatz
 (rund 1,3 m) plus Rand heben, oder eine Hinterbein-Anzieh-Pose in der Landung; Vorderbeine im
@@ -62,6 +75,9 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 - [ ] Beim Abwurf kommt kein Durchdringen einer stehenden Stange hinzu, das der saubere Sprung vom
   selben Absprung nicht hat; beim Oxer mit Berührung der hinteren Stange laufen die Vorderhufe nicht
   durch die stehende vordere (Regel 23).
+- [ ] Oxer mit Hinterkontakt auf der vorderen Stange: kein Hinterfessel in der stehenden hinteren
+  Stange (auch bei 8 m/s); schnelle Hinterkontakt-Abwürfe (7-8 m/s) schwingen die Hinterhufe nicht
+  zurück-vor-zurück (Hufschritt höchstens das 1,15-fache des sauberen Sprungs) (Regeln 23, 24).
 - [ ] Die Hufposition am Fall-Frame (SRT-016, knock.test.js) und die Geschmeidigkeit (continuity.test.js)
   bleiben innerhalb der bestehenden Grenzen (Regeln 23, 24).
 
@@ -75,7 +91,7 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 - [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
 - [x] Ziel-Plattform gesetzt
 - [x] Betroffene Produkt-Plattformen benannt
-- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
+- [ ] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand (offen: Regel 23 sagt „Bei einem sauberen Sprung bleibt alles wie bisher“; dieses Ticket ändert die Beinhaltung des sauberen Sprungs bewusst. Regel 23 per plan-feature-Ablauf anpassen: ein sauberer Sprung darf nicht sichtbar durch stehende Stangen laufen; danach Review und Status ready-for-dev)
 - [x] Akzeptanzkriterien einzeln prüfbar
 - [x] Abhängigkeiten benannt, passend zu depends_on
 - [x] Aufwand geschätzt

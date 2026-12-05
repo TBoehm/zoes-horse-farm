@@ -106,3 +106,42 @@ describe('knocked jump: hind hooves at the pole, take-offs beyond the zone', () 
     }, 60000);
   }
 });
+
+// Oxer, take-off between the zone centre and the far edge with some risk: the hind legs touch, and
+// the rail choice (50 %) may pick the FRONT rail (rng 0), which the hind hooves reach while the
+// back rail still stands 0.7 m further on (known limitation SRT-018: the held hind hoof can touch
+// the standing back rail for a frame at the landing).
+describe('knocked jump: oxer, hind contact on the front rail', () => {
+  for (const [speed, angle] of [
+    [5.8, 20],
+    [7.5, 0],
+    [8, 0],
+  ]) {
+    it(`oxer 0.7/0.7 at ${speed} m/s, ${angle} deg: the hind hooves are at the front pole`, () => {
+      const bad = [];
+      let rides = 0;
+      for (const share of [0.2, 0.5, 0.8]) {
+        const r = measureKnocked({
+          kind: 'oxer',
+          height: 0.7,
+          spread: 0.7,
+          speed,
+          angle,
+          dist: (z) => z.center + (z.far - z.center) * share,
+        });
+        const downs = r.events.filter((e) => e.type === 'railDown');
+        if (downs.length === 0) continue;
+        expect(downs).toHaveLength(1);
+        expect(downs[0].rail, 'the front rail fell').toBe(0);
+        rides++;
+        for (const h of r.falls[0].hooves) {
+          if (Math.abs(h.dy) > HEIGHT_TOLERANCE || Math.abs(h.dz) > ALONG_TOLERANCE) {
+            bad.push(`${share}: dy ${h.dy.toFixed(2)}, dz ${h.dz.toFixed(2)}`);
+          }
+        }
+      }
+      expect(rides).toBeGreaterThan(0);
+      expect(bad).toEqual([]);
+    }, 60000);
+  }
+});

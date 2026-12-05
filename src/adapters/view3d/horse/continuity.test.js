@@ -637,3 +637,28 @@ describe('knocked jumps: the hind hooves come back from the pole without a whip'
     expect(w.v, `hind hoof ${w.w}`).toBeLessThanOrEqual(HIND_HOOF_STEP);
   });
 });
+
+// Fast hind-contact knocks (7-8 m/s, take-off between zone centre and far edge): the 0.2 s release
+// of the hind hooves overlaps the landing, so they swing back, forward and back again. This is
+// measured, not fixed (a shorter release made it worse: more cases above 0.2 m/frame, SRT-018):
+// the guard keeps it from getting worse than the measured worst case (0.49 m/frame at 8 m/s,
+// where the clean landing already moves the hooves 0.3-0.4 m/frame).
+describe('knocked jumps: fast hind contact stays below the measured worst hoof step', () => {
+  const FAST_HIND_HOOF_STEP = 0.5;
+  const fastCases = [
+    ['oxer 0.7/0.7 at 8 m/s', { kind: 'oxer', height: 0.7, spread: 0.7, speed: 8 }, 0],
+    ['oxer 0.7/0.7 at 7.5 m/s', { kind: 'oxer', height: 0.7, spread: 0.7, speed: 7.5 }, 0],
+    ['vertical 0.7 at 8 m/s', { kind: 'vertical', height: 0.7, speed: 8 }, 0],
+    ['vertical 0.7 at 7.5 m/s, 20 deg', { kind: 'vertical', height: 0.7, speed: 7.5 }, 20],
+  ];
+  it.each(fastCases)('%s', (_name, scenario, angle) => {
+    const dist = (z) => (z.center + z.far) / 2;
+    const r = measureKnocked({ ...scenario, dist, angle });
+    expect(r.falls, 'the pole fell').toHaveLength(1);
+    expect(r.worst.hindHoofStep.v, `hind hoof ${r.worst.hindHoofStep.w}`).toBeLessThanOrEqual(
+      FAST_HIND_HOOF_STEP,
+    );
+    expect(r.worst.legStep.v, `leg joint ${r.worst.legStep.w}`).toBeLessThanOrEqual(JUMP_LEG_LIMIT);
+    expect(r.worst.legAccel.v, `leg joint ${r.worst.legAccel.w}`).toBeLessThanOrEqual(LEG_ACCEL);
+  });
+});
