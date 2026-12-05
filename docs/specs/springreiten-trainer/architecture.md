@@ -749,9 +749,16 @@ Rückwärtsrichten und Halt. Bausteine, alle rein (ohne three.js) und einzeln ge
   3D und über die ganze Standphase). Die Amplitude der Becken-Rollbewegung in Schritt und
   Rückwärtsrichten folgt einer geglätteten Geschwindigkeit (`motion.js` `bodySpeed`), damit ein
   Stopp innerhalb eines Frames das Becken nicht schnappen lässt. Die Rückseite der Oberschenkel
-  (Hinterbacke bis Sprunggelenk) trägt je Bein ein eigenes Muskel-Loft (`makeHamstring`).
-  `HORSE_EXTENT.back` (grasende Pferde) ist auf die
-  kürzere Länge angepasst.
+  (Hinterbacke bis Sprunggelenk) gehört zum Beinprofil `HIND_SECT` (ein geschlossenes Volumen,
+  kein getrenntes Muskel-Loft); `anatomy-metrics.test.js` prüft, dass die Seitenansicht keine
+  Lücke hat (`hindquarterGap`) und dass das geskinnte Modell in allen Gangarten, beim Rückwärts-
+  richten und im Sprung keine Löcher im Oberschenkel zeigt (`enclosedHoleArea`). Der Hinterhuf
+  steht enger (Hufabstand 0,24 m statt 0,31 m), das Sprunggelenk ist höchstens 0,60 × so breit wie
+  die breiteste Stelle. Das Becken rollt um den Knochen `spineRear`, die Hüftgelenke liegen 6 cm
+  tiefer: der Oberschenkel dreht darum um das Hüftgelenk um die Gegenrollung plus einen kleinen
+  Abduktionswinkel (`index.js` `hipRoll`), damit der Huf unter dem verschobenen Hüftgelenk
+  bleibt (Drift der Hinterhufe ≤ 3 mm). `HORSE_EXTENT.back` (grasende Pferde) ist auf die kürzere
+  Länge angepasst.
 - **Hufmodell** (`horse/legs.js`: `createLegModel`, `blendGait`, `stepLegs`, `allPlanted`; `horse/gaits.js`
   `swingEnds`): jedes Bein hat **einen** Hufpfad, dessen Phase sich beim Gangwechsel allmählich
   angleicht (keine Pose-Überblendung zweier Gangarten); im Stand ist der Huf am Boden verankert (rutscht

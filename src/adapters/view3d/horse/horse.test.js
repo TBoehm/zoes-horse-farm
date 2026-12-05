@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../textures.js';
+import { REST } from './anatomy.js';
 import { buildBodyGeometry, buildTackGeometry } from './geometry.js';
 import { createHorse } from './index.js';
 import { FRAME, SEQUENCES, runScript } from '../../../../tests/support/sequence-helper.js';
@@ -235,7 +236,8 @@ describe('footfall events', () => {
     for (const e of [...canter, ...trot, ...walk]) {
       expect(e.leg).toBeGreaterThanOrEqual(0);
       expect(e.leg).toBeLessThanOrEqual(3);
-      expect(Math.abs(Math.abs(e.x) - 0.16)).toBeLessThan(0.02); // under the leg
+      const under = e.leg < 2 ? REST.front.hoof[0] : REST.hind.hoof[0];
+      expect(Math.abs(Math.abs(e.x) - under)).toBeLessThan(0.02); // under the leg
       expect(e.y).toBe(0);
       expect(Math.abs(e.z)).toBeLessThan(1.3);
     }

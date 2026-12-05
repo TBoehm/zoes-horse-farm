@@ -231,6 +231,7 @@ export function createHorse(options = {}) {
   const mHip = new THREE.Matrix4();
   const mHipRoll = new THREE.Matrix4();
   const hipPivot = new THREE.Vector3();
+  const hipRoll = [0, 0]; // roll of the left and right femur about the hip (rad)
   const v3 = new THREE.Vector3();
   const down = new THREE.Vector3();
   const rotOut = new Array(5);
@@ -345,7 +346,15 @@ export function createHorse(options = {}) {
     // their IK plane stays vertical and the hooves do not swing sideways.
     const pelvisRoll = m.body.pelvisRoll * G;
     B.spineRear.rotation.set(-bend * 0.45 + m.body.pelvisPitch * G, -turnBend * 0.22, pelvisRoll);
-    for (let leg = 2; leg < 4; leg++) legBones[leg][0].rotation.z = -pelvisRoll;
+    for (let leg = 2; leg < 4; leg++) {
+      // The roll turns about the pelvis bone, which sits above the hip joints, so each hip also
+      // moves sideways by dx. The leg abducts a little more so that its hoof stays under the
+      // shifted hip (planar IK cannot correct a sideways offset).
+      const hp = legBones[leg][0].position;
+      const dx = hp.x * (Math.cos(pelvisRoll) - 1) - hp.y * Math.sin(pelvisRoll);
+      hipRoll[leg - 2] = -pelvisRoll + Math.asin(clamp(-dx / REST.hind.hip[1], -1, 1));
+      legBones[leg][0].rotation.z = hipRoll[leg - 2];
+    }
     B.belly.scale.set(1 + 0.014 * breath, 1 + 0.01 * breath, 1);
 
     // --- neck, head, ears, tail ----------------------------------------------------------
@@ -460,7 +469,7 @@ export function createHorse(options = {}) {
         inv
           .copy(mRear)
           .multiply(mHip.makeTranslation(hipPivot.x, hipPivot.y, hipPivot.z))
-          .multiply(mHipRoll.makeRotationZ(-pelvisRoll))
+          .multiply(mHipRoll.makeRotationZ(hipRoll[leg - 2]))
           .multiply(mHip.makeTranslation(-hipPivot.x, -hipPivot.y, -hipPivot.z))
           .invert();
       }

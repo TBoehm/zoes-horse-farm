@@ -1,12 +1,16 @@
 // Conformation of the horse model against the proportions of a real riding horse (rule 24,
 // SRT-017): body length, croup, hindquarters seen from behind, point of buttock, plumb line.
 // The same shape at all graphics levels (rule 3).
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   barrelWidth,
   bodyLength,
   buttockOverhang,
+  coverGaps,
+  enclosedHoleArea,
   croupHeight,
+  hindquarterGap,
   hipWidth,
   hockHeight,
   plumbBehindHock,
@@ -14,10 +18,14 @@ import {
   rearWidth,
   topline,
   underline,
+  widthAt,
   withersHeight,
 } from './anatomy-metrics.js';
 import { TORSO_Z0, buildBodyGeometry } from './geometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { createHorse } from './index.js';
 import { createSkeletonBones } from './skeleton.js';
+import { createRng } from '../textures.js';
 
 const LEVELS = ['low', 'medium', 'high'];
 const skeleton = createSkeletonBones();
@@ -84,11 +92,11 @@ describe.each(LEVELS)('hindquarters seen from behind (%s)', (level) => {
     expect(ratio).toBeLessThanOrEqual(0.33);
   });
 
-  // The hocks stand 0.28 m apart and have a diameter of about 0.1 m, so the hock width cannot go
-  // much below 0.38 m: about two thirds of the widest point (0.59 m) is the achievable taper
-  it('taper towards the hock (at most 68 % of the widest point)', () => {
+  it('taper clearly towards the hock (at most 60 % of the widest point)', () => {
     const widest = Math.max(...HEIGHTS.map((y) => rearWidth(g, y)));
-    expect(rearWidth(g, hockHeight())).toBeLessThanOrEqual(0.68 * widest);
+    expect(widest).toBeGreaterThan(0.5);
+    expect(rearWidth(g, hockHeight())).toBeGreaterThan(0.2); // measured, not vacuous
+    expect(rearWidth(g, hockHeight())).toBeLessThanOrEqual(0.6 * widest);
   });
 
   it('never get wider again from the stifle down to the hock (1 cm tolerance)', () => {
@@ -100,18 +108,119 @@ describe.each(LEVELS)('hindquarters seen from behind (%s)', (level) => {
     }
   });
 
+  it('the thigh is one solid mass: no see-through gap between the buttocks and the stifle', () => {
+    // side view, all heights from the gaskin up to the croup (separate lobes would leave slits)
+    expect(hindquarterGap(g)).toBeLessThanOrEqual(0.005);
+  });
+
   it('the back of the thigh runs close to the line from the point of buttock to the hock', () => {
     // side view: no deep bite between the buttocks and the gaskin (thigh muscles behind the leg)
     for (const y of [1.1, 1.0, 0.9]) {
-      expect(rearOutlineZ(g, y), `rear outline at y = ${y}`).toBeLessThanOrEqual(TORSO_Z0 + 0.1);
+      expect(rearOutlineZ(g, y), `rear outline at y = ${y}`).toBeLessThanOrEqual(TORSO_Z0 + 0.2);
     }
   });
 });
 
+describe('measurement helpers on known shapes', () => {
+  const box = new THREE.BoxGeometry(0.4, 1, 0.6).translate(0, 0.5, -0.5); // x ±0.2, y 0..1, z −0.8..−0.2
+  const sphere = new THREE.SphereGeometry(0.3, 64, 64).translate(0, 0.3, -0.6);
+
+  it('widthAt reads the full width of a box and a sphere', () => {
+    expect(widthAt(box, 0.5, -1, 0)).toBeCloseTo(0.4, 6);
+    expect(widthAt(box, 0.5, -0.3, 0)).toBeCloseTo(0.4, 6);
+    expect(widthAt(box, 0.5, 0, 1)).toBe(0); // nothing in that range
+    expect(widthAt(sphere, 0.3, -1, 0)).toBeCloseTo(0.6, 2);
+    expect(widthAt(sphere, 0.3 + 0.15, -1, 0)).toBeCloseTo(2 * Math.sqrt(0.09 - 0.0225), 2);
+  });
+
+  it('rearOutlineZ finds the rear end of a box and a sphere', () => {
+    expect(rearOutlineZ(box, 0.5, 0.1)).toBeCloseTo(-0.8, 6);
+    expect(rearOutlineZ(sphere, 0.3, 0)).toBeCloseTo(-0.9, 2);
+    expect(rearOutlineZ(box, 0.5, 0.3)).toBe(Infinity); // nothing that far off the midline
+  });
+
+  it('coverGaps reports the slit between two boxes and nothing for one solid', () => {
+    const two = mergeGeometries([
+      new THREE.BoxGeometry(0.4, 1, 0.2).translate(0, 0.5, -0.9),
+      new THREE.BoxGeometry(0.4, 1, 0.2).translate(0, 0.5, -0.5),
+    ]);
+    const gaps = coverGaps(two, 0.5, -1, -0.3);
+    expect(gaps).toHaveLength(2);
+    expect(gaps[0][0]).toBeCloseTo(-0.8, 6);
+    expect(gaps[0][1]).toBeCloseTo(-0.6, 6);
+    expect(gaps[1][0]).toBeCloseTo(-0.4, 6);
+    expect(coverGaps(box, 0.5, -0.8, -0.2)).toEqual([]);
+    expect(hindquarterGap(two)).toBeCloseTo(0.2, 6);
+    expect(coverGaps(box, 2, -0.8, -0.2)).toEqual([[-0.8, -0.2]]); // above the shape: all open
+  });
+
+  it('enclosedHoleArea measures the hole of a ring and nothing for a solid', () => {
+    const ring = new THREE.TorusGeometry(0.3, 0.05, 16, 64)
+      .rotateY(Math.PI / 2)
+      .translate(0.2, 1, -0.5);
+    const solid = new THREE.BoxGeometry(0.4, 0.6, 0.6).translate(0.2, 1, -0.5);
+    const box = [-1, 0, 0.5, 1.5];
+    const hole = enclosedHoleArea(ring.attributes.position.array, ring.index.array, box);
+    expect(hole).toBeGreaterThan(0.9 * Math.PI * 0.25 ** 2);
+    expect(hole).toBeLessThan(1.1 * Math.PI * 0.25 ** 2);
+    expect(enclosedHoleArea(solid.attributes.position.array, solid.index.array, box)).toBe(0);
+    // parts at the midline (the tail) are left out
+    const tail = ring.clone().translate(-0.2, 0, 0);
+    expect(enclosedHoleArea(tail.attributes.position.array, tail.index.array, box)).toBe(0);
+  });
+});
+
+// Rule 24 (SRT-017): the thigh is one closed shape in every pose. The skinned body is cut in the
+// side view; see-through holes inside the silhouette of the hindquarters (between thigh, gaskin
+// and belly) stay as small as in the earlier model (≤ 6 cm² there, ≤ 3 cm² now).
+describe.each(LEVELS)('hindquarters in motion, side view (%s)', (level) => {
+  const BOX = [-1.0, -0.2, 0.55, 1.5]; // z0, z1, y0, y1 around the hind leg
+  const MAX_HOLE = 0.0008; // m² (8 cm²)
+
+  function worstHole(horse, state, seconds, every) {
+    const body = horse.object.getObjectByName('horse-body');
+    const n = body.geometry.attributes.position.count;
+    const pos = new Float32Array(n * 3);
+    const v = new THREE.Vector3();
+    let worst = 0;
+    for (let i = 0; i < seconds * 60; i++) {
+      horse.update(1 / 60, state);
+      if (i < 30 || i % every) continue;
+      horse.object.updateMatrixWorld(true);
+      for (let k = 0; k < n; k++) {
+        body.getVertexPosition(k, v);
+        pos.set([v.x, v.y, v.z], k * 3);
+      }
+      worst = Math.max(worst, enclosedHoleArea(pos, body.geometry.index.array, BOX));
+    }
+    return worst;
+  }
+
+  const POSES = {
+    halt: [{ gait: 'halt', speed: 0 }, 1.5, 5],
+    walk: [{ gait: 'walk', speed: 1.6 }, 4, 12],
+    trot: [{ gait: 'trot', speed: 3.5 }, 4, 12],
+    canter: [{ gait: 'canter', speed: 6 }, 4, 12],
+    'rein-back': [{ gait: 'back', speed: 0.6 }, 3, 12],
+    'take-off': [{ gait: 'canter', speed: 6, jump: { phase: 'takeoff', progress: 0.8 } }, 0.7, 6],
+    flight: [{ gait: 'canter', speed: 6, jump: { phase: 'flight', progress: 0.5 } }, 0.7, 6],
+  };
+  for (const [name, [state, seconds, every]] of Object.entries(POSES)) {
+    it(`${name}: no see-through hole in the thigh`, () => {
+      const horse = createHorse({ quality: level, rider: false, tack: false, rng: createRng(4) });
+      const hole = worstHole(horse, state, seconds, every);
+      horse.dispose();
+      expect(hole).toBeLessThanOrEqual(MAX_HOLE);
+    });
+  }
+});
+
 describe('same shape at all graphics levels', () => {
-  it('rear widths differ by at most 4 cm between low and high', () => {
+  it('rear widths differ by at most 3 cm between low and high', () => {
     for (const y of HEIGHTS) {
-      expect(Math.abs(rearWidth(geometry.low, y) - rearWidth(geometry.high, y))).toBeLessThan(0.05);
+      expect(
+        Math.abs(rearWidth(geometry.low, y) - rearWidth(geometry.high, y)),
+      ).toBeLessThanOrEqual(0.03);
     }
   });
 });

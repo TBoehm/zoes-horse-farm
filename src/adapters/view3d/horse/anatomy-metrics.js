@@ -108,3 +108,125 @@ export function rearOutlineZ(geometry, y, minX = 0.11) {
   }
   return m;
 }
+
+/**
+ * Side view: the parts of [z0, z1] that the mesh does not cover in the horizontal plane at height
+ * y, as [from, to] intervals (union of the z extents of all triangle cuts, any x). A gap means
+ * that one can see through the body from the side at that height.
+ */
+export function coverGaps(geometry, y, z0, z1) {
+  const p = geometry.attributes.position.array;
+  const idx = geometry.index.array;
+  const cuts = [];
+  for (let i = 0; i < idx.length; i += 3) {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let k = 0; k < 3; k++) {
+      const a = idx[i + k];
+      const b = idx[i + ((k + 1) % 3)];
+      const ya = p[a * 3 + 1] - y;
+      const yb = p[b * 3 + 1] - y;
+      if (ya * yb > 0 || ya === yb) continue;
+      const z = p[a * 3 + 2] + (ya / (ya - yb)) * (p[b * 3 + 2] - p[a * 3 + 2]);
+      lo = Math.min(lo, z);
+      hi = Math.max(hi, z);
+    }
+    if (hi >= lo) cuts.push([lo, hi]);
+  }
+  cuts.sort((a, b) => a[0] - b[0]);
+  const gaps = [];
+  let reach = z0;
+  for (const [lo, hi] of cuts) {
+    if (lo > reach && reach < z1) gaps.push([reach, Math.min(lo, z1)]);
+    reach = Math.max(reach, hi);
+    if (reach >= z1) break;
+  }
+  if (reach < z1) gaps.push([reach, z1]);
+  return gaps.filter(([a, b]) => b - a > 1e-6);
+}
+
+/**
+ * Widest see-through gap (m) of the hindquarters in the side view: from the rear outline of the
+ * buttocks (parts at least 0.11 m off the midline, the tail left out) to the stifle, over the
+ * heights between the gaskin and the croup.
+ */
+export function hindquarterGap(geometry) {
+  let widest = 0;
+  for (const y of range(0.6, 1.4, 0.02)) {
+    const rear = rearOutlineZ(geometry, y);
+    // only slits with mass in front of them count: open air in front of the gaskin is just air
+    for (const [a, b] of coverGaps(geometry, y, rear, -0.3)) {
+      if (b < -0.3 - 1e-9) widest = Math.max(widest, b - a);
+    }
+  }
+  return widest;
+}
+
+/**
+ * Side view of posed vertices: area (m²) of the see-through holes inside the silhouette of the
+ * left half of the body (x ≥ `midline`, so the tail is left out) within the box [z0, z1] × [y0, y1]. The triangles are rasterised
+ * into a grid; background cells that cannot reach the border of the box are holes (open air next
+ * to the body does not count). `positions` is a flat x, y, z array, `index` the triangle indices.
+ */
+export function enclosedHoleArea(positions, index, [z0, z1, y0, y1], cell = 0.01, midline = 0.08) {
+  const nz = Math.ceil((z1 - z0) / cell);
+  const ny = Math.ceil((y1 - y0) / cell);
+  const filled = new Uint8Array(nz * ny);
+  const px = (i) => positions[i * 3];
+  const pz = (i) => (positions[i * 3 + 2] - z0) / cell;
+  const py = (i) => (positions[i * 3 + 1] - y0) / cell;
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [index[t], index[t + 1], index[t + 2]];
+    // the left half only, without the parts near the midline (the tail hangs close to the thighs)
+    if (px(a) + px(b) + px(c) < 3 * midline) continue;
+    const zs = [pz(a), pz(b), pz(c)];
+    const ys = [py(a), py(b), py(c)];
+    const i0 = Math.max(0, Math.floor(Math.min(...zs)));
+    const i1 = Math.min(nz - 1, Math.floor(Math.max(...zs)));
+    const j0 = Math.max(0, Math.floor(Math.min(...ys)));
+    const j1 = Math.min(ny - 1, Math.floor(Math.max(...ys)));
+    const area = (zs[1] - zs[0]) * (ys[2] - ys[0]) - (zs[2] - zs[0]) * (ys[1] - ys[0]);
+    if (Math.abs(area) < 1e-12) continue;
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        // a cell is covered when its centre lies in the triangle or the triangle touches it closely
+        const cz = i + 0.5;
+        const cy = j + 0.5;
+        const w0 = ((zs[1] - cz) * (ys[2] - cy) - (zs[2] - cz) * (ys[1] - cy)) / area;
+        const w1 = ((zs[2] - cz) * (ys[0] - cy) - (zs[0] - cz) * (ys[2] - cy)) / area;
+        const w2 = 1 - w0 - w1;
+        if (w0 >= -1e-9 && w1 >= -1e-9 && w2 >= -1e-9) filled[j * nz + i] = 1;
+      }
+    }
+  }
+  // flood fill the open air from the border of the box
+  const air = new Uint8Array(nz * ny);
+  const stack = [];
+  const push = (i, j) => {
+    if (i < 0 || j < 0 || i >= nz || j >= ny) return;
+    const k = j * nz + i;
+    if (filled[k] || air[k]) return;
+    air[k] = 1;
+    stack.push(k);
+  };
+  for (let i = 0; i < nz; i++) {
+    push(i, 0);
+    push(i, ny - 1);
+  }
+  for (let j = 0; j < ny; j++) {
+    push(0, j);
+    push(nz - 1, j);
+  }
+  while (stack.length) {
+    const k = stack.pop();
+    const i = k % nz;
+    const j = (k - i) / nz;
+    push(i + 1, j);
+    push(i - 1, j);
+    push(i, j + 1);
+    push(i, j - 1);
+  }
+  let holes = 0;
+  for (let k = 0; k < filled.length; k++) if (!filled[k] && !air[k]) holes++;
+  return holes * cell * cell;
+}
