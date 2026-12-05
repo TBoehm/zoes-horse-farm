@@ -1,7 +1,7 @@
 ---
 id: STA-001
 title: Grundlagen – Boxen, Vorgaben, Putz-Stellen, Größen, Spielwerte, zwei neue Fellfarben
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -114,80 +114,158 @@ Namen.
 ## Akzeptanzkriterien
 Sichtbar für das Kind:
 
-- [ ] „Mein Pferd" bietet 7 Fellfarben zur Wahl: Fuchs, Brauner, Rappe, Schimmel, Schecke, Falbe,
-  Palomino (Regel 11).
-- [ ] Falbe und Palomino lassen sich wählen. Das Pferd zeigt die gewählte Fellfarbe sofort in der
+- [x] „Mein Pferd" bietet 7 Fellfarben zur Wahl: Fuchs, Brauner, Rappe, Schimmel, Schecke, Falbe,
+  Palomino (Regel 11). (Nachweis: tests/smoke/profile.spec.js › my horse › coat and marking can be
+  changed, are saved and used when riding (7 Buttons in dieser Reihenfolge);
+  src/application/horse-service.test.js › appearanceOptions › offers the seven coats in order;
+  src/domain/horse/appearance.test.js › horse appearance values › offers the seven coats in order,
+  the five original ones first)
+- [x] Falbe und Palomino lassen sich wählen. Das Pferd zeigt die gewählte Fellfarbe sofort in der
   Vorschau und danach beim Reiten im Parcours und im freien Modus (Regel 11, SRT-Regel 43).
-- [ ] Die Wahl von Falbe oder Palomino ist sofort gespeichert und nach dem Neuladen der Seite noch
-  gewählt (Regel 11, SRT-Regel 45).
-- [ ] Falbe und Palomino sind am Pferd als eigene Fellfarben erkennbar: Sie unterscheiden sich
-  sichtbar voneinander und von den fünf bisherigen (Regel 11).
-- [ ] Jedes der vier Kopfabzeichen (keins, Stern, Blesse, Schnippe) lässt sich mit Falbe und mit
-  Palomino kombinieren (Regel 11).
-- [ ] Die Namen der beiden neuen Fellfarben stehen in der Auswahl auf Deutsch und auf Englisch
-  (Regel 11, SRT-Regel 6).
-- [ ] Alle sieben Fellfarben-Buttons sind mindestens 44 × 44 Pixel groß und im Touch-Modus
-  erreichbar (SRT-Regel 10).
-- [ ] Die fünf bisherigen Fellfarben und die vier Kopfabzeichen sehen aus wie vor diesem Ticket;
-  ein bestehender Spielstand zeigt sein Pferd unverändert (Regel 11, SRT-Regel 43).
+  (Nachweis: tests/smoke/profile.spec.js › my horse › dun and palomino are offered, shown on the
+  horse, saved with every marking and used when riding (Bildprobe der Vorschau; freier Ritt und
+  Parcours 1 starten ohne Fehler); src/adapters/ui/screens/ride-screen.js setzt bei jedem Ritt-Start
+  das gespeicherte Aussehen am selben Pferd, das auch die Vorschau zeigt; Sichtprüfung an Bildern
+  der Vorschau und beider Ritt-Modi aus dem Build)
+- [x] Die Wahl von Falbe oder Palomino ist sofort gespeichert und nach dem Neuladen der Seite noch
+  gewählt (Regel 11, SRT-Regel 45). (Nachweis: tests/smoke/profile.spec.js › my horse › dun and
+  palomino are offered, shown on the horse, saved with every marking and used when riding
+  (Spielstand nach jedem Klick, Auswahl nach Neuladen); src/application/horse-service.test.js ›
+  setAppearance › saves the dun and palomino coats; src/application/settings-schema.test.js › horse
+  section › keeps the dun and palomino coats)
+- [x] Falbe und Palomino sind am Pferd als eigene Fellfarben erkennbar: Sie unterscheiden sich
+  sichtbar voneinander und von den fünf bisherigen (Regel 11). (Nachweis:
+  src/adapters/view3d/horse/coats.test.js › coat colours and markings › dun and palomino are
+  recognisable against every other coat (body or mane/tail clearly differs) / dun is less saturated
+  than palomino / applyAppearance sets the palette of every coat (body colour differs per coat);
+  Bildprobe gegen den Rappen im Smoke-Test „my horse › dun and palomino are offered, shown on the
+  horse, saved with every marking and used when riding"; Sichtprüfung an Bildern aller 7 Fellfarben
+  aus dem Build)
+- [x] Jedes der vier Kopfabzeichen (keins, Stern, Blesse, Schnippe) lässt sich mit Falbe und mit
+  Palomino kombinieren (Regel 11). (Nachweis: tests/smoke/profile.spec.js › my horse › dun and
+  palomino are offered, shown on the horse, saved with every marking and used when riding (alle 8
+  Kombinationen gespeichert und als gewählt angezeigt); src/adapters/view3d/horse/coats.test.js ›
+  coat colours and markings › markings are clear on dun and palomino)
+- [x] Die Namen der beiden neuen Fellfarben stehen in der Auswahl auf Deutsch und auf Englisch
+  (Regel 11, SRT-Regel 6). (Nachweis: tests/smoke/profile.spec.js › my horse › dun and palomino are
+  offered, shown on the horse, saved with every marking and used when riding (englisch „Dun",
+  „Palomino") und › my horse on a phone (touch mode) › seven coat buttons, each at least 44 x 44;
+  dun and palomino can be tapped and are saved (deutsch „Falbe", „Palomino");
+  src/adapters/ui/i18n/stable.test.js › stable texts (STA-001) › coat and size names)
+- [x] Alle sieben Fellfarben-Buttons sind mindestens 44 × 44 Pixel groß und im Touch-Modus
+  erreichbar (SRT-Regel 10). (Nachweis: tests/smoke/profile.spec.js › my horse on a phone (touch
+  mode) › seven coat buttons, each at least 44 x 44; dun and palomino can be tapped and are saved)
+- [x] Die fünf bisherigen Fellfarben und die vier Kopfabzeichen sehen aus wie vor diesem Ticket;
+  ein bestehender Spielstand zeigt sein Pferd unverändert (Regel 11, SRT-Regel 43). (Nachweis:
+  src/adapters/view3d/horse/coats.test.js › coat colours and markings › guard: the five original
+  coats keep their values; git diff 5b1886e: src/adapters/view3d/horse/coats.js nur ergänzt,
+  material.js und die übrigen Pferde-Dateien unverändert; src/application/settings-schema.test.js ›
+  horse section › guard: the defaults carry no size (the save format is unchanged);
+  tests/smoke/profile.spec.js › my horse › coat and marking can be changed, are saved and used when
+  riding und › delete progress › only in the settings of the main menu, only after confirming, keeps
+  settings and horse)
 
 Daten (noch nicht sichtbar; geprüft wird, was festgelegt ist):
 
-- [ ] Als Größen sind genau Pferd und Pony festgelegt; ohne Wahl gilt Pferd (Regeln 3, 11).
-- [ ] Die Namen beider Größen liegen auf Deutsch und auf Englisch vor (Regel 11, SRT-Regel 6).
-- [ ] Es sind genau 8 Boxen festgelegt. Box 1 gehört dem Startpferd und hat keine
-  Einzugs-Bedingung; jede der Boxen 2 bis 8 hat genau eine (Regel 2).
-- [ ] Die Einzugs-Bedingungen sind genau diese: Box 2 Parcours 1 beendet, Box 3 Parcours 3 beendet,
+- [x] Als Größen sind genau Pferd und Pony festgelegt; ohne Wahl gilt Pferd (Regeln 3, 11).
+  (Nachweis: src/domain/horse/appearance.test.js › horse appearance values › offers the sizes horse
+  and pony, frozen / the default appearance is a bay horse with a star, frozen)
+- [x] Die Namen beider Größen liegen auf Deutsch und auf Englisch vor (Regel 11, SRT-Regel 6).
+  (Nachweis: src/adapters/ui/i18n/stable.test.js › stable texts (STA-001) › coat and size names /
+  every coat, marking and size has a text in both languages)
+- [x] Es sind genau 8 Boxen festgelegt. Box 1 gehört dem Startpferd und hat keine
+  Einzugs-Bedingung; jede der Boxen 2 bis 8 hat genau eine (Regel 2). (Nachweis:
+  src/domain/stable/boxes.test.js › BOXES › has eight boxes numbered 1 to 8 / box 1 has no
+  condition, every other box exactly one)
+- [x] Die Einzugs-Bedingungen sind genau diese: Box 2 Parcours 1 beendet, Box 3 Parcours 3 beendet,
   Box 4 Parcours 5 beendet, Box 5 3 Auszeichnungen erhalten, Box 6 6 Auszeichnungen erhalten,
-  Box 7 Versorgt-Zähler erreicht 5, Box 8 Versorgt-Zähler erreicht 15 (Regel 25).
-- [ ] Die Vorgaben neuer Pferde stehen je Box fest, ohne Zufall: Box 2 Pony, Palomino, Blesse;
+  Box 7 Versorgt-Zähler erreicht 5, Box 8 Versorgt-Zähler erreicht 15 (Regel 25). (Nachweis:
+  src/domain/stable/boxes.test.js › BOXES › the move-in conditions)
+- [x] Die Vorgaben neuer Pferde stehen je Box fest, ohne Zufall: Box 2 Pony, Palomino, Blesse;
   Box 3 Pferd, Rappe, Stern; Box 4 Pferd, Schimmel, kein Abzeichen; Box 5 Pony, Schecke, Schnippe;
   Box 6 Pferd, Fuchs, Blesse; Box 7 Pony, Falbe, Stern; Box 8 Pferd, Rappe, Schnippe (Regel 27).
-- [ ] Die Vorgabe-Namen liegen auf Deutsch und auf Englisch vor: Box 2 Sonne / Sunny, Box 3 Komet /
+  (Nachweis: src/domain/stable/boxes.test.js › BOXES › the defaults of every box (constants, no
+  randomness))
+- [x] Die Vorgabe-Namen liegen auf Deutsch und auf Englisch vor: Box 2 Sonne / Sunny, Box 3 Komet /
   Comet, Box 4 Wolke / Cloud, Box 5 Keks / Cookie, Box 6 Flamme / Flame, Box 7 Karamell / Caramel,
-  Box 8 Luna / Luna (Regel 27).
-- [ ] Die Vorgaben des Startpferds in Box 1 sind: Name „Blitz" (Englisch „Flash"), Größe Pferd,
-  Brauner, Stern (Regel 3, SRT-Regel 43).
-- [ ] Jede Vorgabe nutzt nur Größen, Fellfarben und Abzeichen, die das Kind nach Regel 11 auch
-  selbst wählen kann (Regeln 11, 27).
-- [ ] Es sind genau 6 Putzwerkzeuge festgelegt, in dieser vorgeschlagenen Reihenfolge: Striegel,
-  Wurzelbürste, Kardätsche, Schwamm, Mähnenkamm, Hufkratzer (Regel 19).
-- [ ] Es sind genau 14 Körperstellen festgelegt: Hals und Schulter, Rücken und Bauch, Kruppe, die
-  vier Beine, Kopf, Mähne, Schweif, die vier Hufe (Regel 19).
-- [ ] Jedes Werkzeug gehört genau zu seinen Stellen: Striegel und Kardätsche je zu den drei Stellen
+  Box 8 Luna / Luna (Regel 27). (Nachweis: src/adapters/ui/i18n/stable.test.js › stable texts
+  (STA-001) › default names of boxes 2 to 8)
+- [x] Die Vorgaben des Startpferds in Box 1 sind: Name „Blitz" (Englisch „Flash"), Größe Pferd,
+  Brauner, Stern (Regel 3, SRT-Regel 43). (Nachweis: src/domain/stable/boxes.test.js › BOXES › box 1
+  starts with the default appearance of the horse domain; src/adapters/ui/i18n/stable.test.js ›
+  stable texts (STA-001) › the default names of the eight boxes (rule 27);
+  src/domain/horse/appearance.test.js › horse appearance values › the default appearance is a bay
+  horse with a star, frozen)
+- [x] Jede Vorgabe nutzt nur Größen, Fellfarben und Abzeichen, die das Kind nach Regel 11 auch
+  selbst wählen kann (Regeln 11, 27). (Nachweis: src/domain/stable/boxes.test.js › BOXES › every
+  default uses selectable values only)
+- [x] Es sind genau 6 Putzwerkzeuge festgelegt, in dieser vorgeschlagenen Reihenfolge: Striegel,
+  Wurzelbürste, Kardätsche, Schwamm, Mähnenkamm, Hufkratzer (Regel 19). (Nachweis:
+  src/domain/stable/grooming.test.js › grooming data › has the six tools in the suggested order)
+- [x] Es sind genau 14 Körperstellen festgelegt: Hals und Schulter, Rücken und Bauch, Kruppe, die
+  vier Beine, Kopf, Mähne, Schweif, die vier Hufe (Regel 19). (Nachweis:
+  src/domain/stable/grooming.test.js › grooming data › has the 14 body spots, unique)
+- [x] Jedes Werkzeug gehört genau zu seinen Stellen: Striegel und Kardätsche je zu den drei Stellen
   des Körpers (Hals und Schulter, Rücken und Bauch, Kruppe), Wurzelbürste zu den vier Beinen,
   Schwamm zum Kopf, Mähnenkamm zu Mähne und Schweif, Hufkratzer zu den vier Hufen. Das sind
-  zusammen 17 Paare aus Werkzeug und Stelle (Regel 19).
-- [ ] Jede der 14 Körperstellen gehört zu mindestens einem Werkzeug (Regel 19).
-- [ ] Striegel und Kardätsche sind als die Putzwerkzeuge für den Körper gekennzeichnet, die die
-  Decke abnehmen; die anderen vier Werkzeuge nicht (Regel 22).
-- [ ] Die Mindest-Reitzeit ist als Spielwert festgelegt (Richtwert 45 Sekunden) (Regel 14).
-- [ ] Die gemeinsame Grenze für Extras je Pferd ist als Spielwert festgelegt (Richtwert 3)
-  (Regel 18).
-- [ ] Die Zahl der Striche je Körperstelle ist als Spielwert festgelegt (Richtwert 3 Striche je
-  Stelle) (Regel 19).
-- [ ] Die Dauer von Trockenführen und Abspritzen ist als Spielwert festgelegt und liegt im
-  Richtwert von 10 bis 15 Sekunden (Regel 22).
-- [ ] Mit den festgelegten Spielwerten dauern die vom Spiel ausgeführten Striche eines
+  zusammen 17 Paare aus Werkzeug und Stelle (Regel 19). (Nachweis:
+  src/domain/stable/grooming.test.js › grooming data › assigns spots to tools (17 pairs), keys equal
+  TOOLS)
+- [x] Jede der 14 Körperstellen gehört zu mindestens einem Werkzeug (Regel 19). (Nachweis:
+  src/domain/stable/grooming.test.js › grooming data › every spot belongs to at least one tool and
+  only known spots are used)
+- [x] Striegel und Kardätsche sind als die Putzwerkzeuge für den Körper gekennzeichnet, die die
+  Decke abnehmen; die anderen vier Werkzeuge nicht (Regel 22). (Nachweis:
+  src/domain/stable/grooming.test.js › grooming data › the blanket comes off with curry comb and
+  body brush, the tools of the body spots)
+- [x] Die Mindest-Reitzeit ist als Spielwert festgelegt (Richtwert 45 Sekunden) (Regel 14).
+  (Nachweis: src/domain/sim/tuning.test.js › stable values (STA-001) › the minimum riding time is 45
+  seconds (rule 14))
+- [x] Die gemeinsame Grenze für Extras je Pferd ist als Spielwert festgelegt (Richtwert 3)
+  (Regel 18). (Nachweis: src/domain/sim/tuning.test.js › stable values (STA-001) › the extras limit
+  is 3, a whole number (rule 18))
+- [x] Die Zahl der Striche je Körperstelle ist als Spielwert festgelegt (Richtwert 3 Striche je
+  Stelle) (Regel 19). (Nachweis: src/domain/sim/tuning.test.js › stable values (STA-001) › a spot
+  needs 3 strokes, a whole number (rule 19))
+- [x] Die Dauer von Trockenführen und Abspritzen ist als Spielwert festgelegt und liegt im
+  Richtwert von 10 bis 15 Sekunden (Regel 22). (Nachweis: src/domain/sim/tuning.test.js › stable
+  values (STA-001) › the dry walk and the wash last 10 to 15 seconds (rule 22); festgelegt sind 12
+  Sekunden)
+- [x] Mit den festgelegten Spielwerten dauern die vom Spiel ausgeführten Striche eines
   vollständigen Putzens mit Antippen (17 Paare mal Striche je Stelle) zusammen weniger als
-  1 Minute (Regel 19).
-- [ ] Alle Spielwerte des Stalls stehen an derselben einen Stelle wie die übrigen Spielwerte des
-  Spiels und nirgends ein zweites Mal (Regeln 14, 18, 19, 22).
-- [ ] Für die längenabhängigen Abstände (Stopp am Zaun, Rückwärtsrichten an Hindernissen und Zaun)
+  1 Minute (Regel 19). (Nachweis: src/domain/stable/grooming.test.js › grooming data › grooming by
+  tapping takes less than a minute (rule 19: 17 pairs x strokes x stroke time); 17 × 3 × 0,45 s =
+  22,95 s)
+- [x] Alle Spielwerte des Stalls stehen an derselben einen Stelle wie die übrigen Spielwerte des
+  Spiels und nirgends ein zweites Mal (Regeln 14, 18, 19, 22). (Nachweis:
+  src/domain/sim/tuning.test.js › stable values (STA-001) › has exactly the six keys; Suche über
+  src: die sechs Namen aus TUNING.stable stehen außerhalb von Tests nur in src/domain/sim/tuning.js)
+- [x] Für die längenabhängigen Abstände (Stopp am Zaun, Rückwärtsrichten an Hindernissen und Zaun)
   sind je Größe eigene Werte hinterlegt: für das Pferd genau die bisherigen, für das Pony vorläufig
   die Werte des Pferdes mal 1,40 / 1,65 (Verhältnis der Widerristhöhen), also kürzere (Regel 12).
-- [ ] Beim Reiten ändert sich nichts: Das Pferd hält am Zaun und richtet rückwärts mit denselben
-  Abständen wie vor diesem Ticket (SRT-Regeln 9, 24).
+  (Nachweis: src/domain/sim/tuning.test.js › size values (STA-001) › has one entry per size with
+  radius and rearLength / the horse values equal the existing horse values / the preliminary pony
+  values are the horse values times 1.40 and 1.65, and smaller; Pferd 0,8 m und 1,5 m, Pony 0,68 m
+  und 1,27 m)
+- [x] Beim Reiten ändert sich nichts: Das Pferd hält am Zaun und richtet rückwärts mit denselben
+  Abständen wie vor diesem Ticket (SRT-Regeln 9, 24). (Nachweis: git diff 5b1886e -- src/domain/sim:
+  nur Ergänzungen in tuning.js und tuning.test.js; kein Produktionscode liest TUNING.sizes oder
+  TUNING.stable; src/domain/sim/movement.test.js, rein-back.test.js und riding-sim.test.js sowie
+  tests/smoke/ride.spec.js (Stopp am Zaun, Rückwärtsrichten) unverändert grün)
 
 Nachbar-Regel (noch nicht sichtbar; Fachlogik und Navigation nutzen dieselbe Regel):
 
-- [ ] Nachbar in der Gasse: Von jeder Box aus ist der Nachbar die Box mit der nächsten Box-Nummer
+- [x] Nachbar in der Gasse: Von jeder Box aus ist der Nachbar die Box mit der nächsten Box-Nummer
   in dieser Richtung, auch wenn sie frei ist. Jenseits von Box 1 und Box 8 gibt es keinen Nachbarn
-  (Regel 4).
-- [ ] Nachbar in der Nahansicht: Von einer Box aus ist der Nachbar die Box des nächsten belegten
+  (Regel 4). (Nachweis: src/domain/stable/boxes.test.js › neighbourBox in the aisle (occupiedOnly
+  false) › is box plus direction, also when the neighbour is free / does not depend on the occupied
+  boxes / gives null beyond box 1 and box 8)
+- [x] Nachbar in der Nahansicht: Von einer Box aus ist der Nachbar die Box des nächsten belegten
   Pferdes in dieser Richtung; freie Boxen werden übersprungen. Gibt es in einer Richtung kein
   weiteres Pferd, gibt es dort keinen Nachbarn. Mit nur einem Pferd im Stall gilt das für beide
-  Richtungen (Regel 6).
+  Richtungen (Regel 6). (Nachweis: src/domain/stable/boxes.test.js › neighbourBox in the close-up
+  (occupiedOnly true) › finds the next occupied box in both directions / gives null past the last
+  occupied box / a single horse has no neighbour)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 2, 3, 4, 6, 11, 12, 14, 18, 19, 22, 25, 27;
@@ -219,7 +297,12 @@ Nachbar-Regel (noch nicht sichtbar; Fachlogik und Navigation nutzen dieselbe Reg
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: alle 31 Akzeptanzkriterien oben
+  abgehakt, Nachweis je Zeile)
+- [?] Quality Gates grün, Review ohne blocker/major (Gates grün: lint, format, 1649 Unit-Tests,
+  Build, 98 Smoke-Tests. Nicht hier prüfbar: Das Ergebnis des Reviews liegt bei der Koordination und
+  steht nicht im Repository.)
+- [x] Konzept/Doku nachgezogen (Nachweis: docs/features/springreiten-trainer/concept.md Regel 43
+  nennt 7 Fellfarben; docs/specs/pferdestall/architecture.md „Festlegungen zu den Konstanten und
+  Spielwerten (STA-001)"; docs/specs/pferdestall/STA-001-grundlagen.md)
 - [ ] PR/MR gemerged
