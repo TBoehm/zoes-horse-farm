@@ -1,0 +1,148 @@
+---
+id: STA-005
+title: Pferde-Darstellung – geteilte Geometrie, ruhige Stufe, Pflege-Haken
+status: ready-for-dev
+platform: web
+feature: docs/features/pferdestall/concept.md
+priority: p1
+depends_on: [SRT-017]
+effort: M
+---
+## Kontext
+Betroffene Produkt-Plattformen: web (alle Geräte); der native Port (Branch `kmp-cmp`) übernimmt die
+Regeln später.
+
+Auslöser: Im Stall stehen bis zu 8 Pferde gleichzeitig im Bild (Konzept Pferdestall, Regeln 2, 4
+und 9). Die Pferde-Darstellung ist bisher für ein einzelnes Reitpferd gebaut.
+
+Welle 1 laut Architektur (PR „Grundlagen"). Für das Kind unsichtbar: Reitpferd und Koppel-Pferde
+sehen aus wie vorher. Der Stall, der die neuen Stufen nutzt, kommt mit STA-013 und STA-016.
+
+Diagnose (Ist):
+- Jedes Pferd baut seine eigene Geometrie auf (`createHorse` in
+  `src/adapters/view3d/horse/index.js`), auch jedes grasende Pferd der Koppel. Acht Pferde im Stall
+  bräuchten achtmal den Grafikspeicher für dieselbe Form.
+- Es gibt nur die voll animierte Darstellung. Eine ruhige, eingefrorene Stufe fehlt.
+- Das Pferd selbst hat keine feste Hüllkugel: Es wird immer gezeichnet, auch außerhalb des Bildes.
+  Nur die Koppel setzt ihren grasenden Pferden von außen eine eigene Hüllkugel
+  (`src/adapters/view3d/horse/grazing.js`).
+- Für Pflege-Optik (Schmutz, Decke, Sattel) und Pflege-Bewegung gibt es am Pferd keine
+  Andockstellen.
+
+Soll:
+
+| | Ist | Soll |
+| --- | --- | --- |
+| Geometrie | je Pferd eine eigene | geteilt je Größe und Detailstufe, mit Zähler |
+| Darstellungs-Stufen | nur voll animiert | „voll" und „ruhig" (eine Pose, eingefroren, vereinfacht) |
+| Zeichnen außerhalb des Bildes | Reitpferd immer; Koppel mit eigener Hüllkugel | feste Hüllkugel am Pferd; ruhige Pferde werden außerhalb des Bildes nicht gezeichnet |
+| Pflege am Pferd | keine Andockstellen | Haken für Pflege-Optik, Decke, Sattel, Pflege-Haltung und Reaktionen, noch ohne Wirkung |
+| Welches Pferd ist voll dargestellt | nicht geregelt | reine Stufen-Regel je Grafikstufe (Regel 9) |
+
+## Ziel
+Viele Pferde lassen sich gleichzeitig zeigen, ohne mehr Grafikspeicher für ihre Form und ohne
+Rechenaufwand für die Pferde, die gerade nicht im Mittelpunkt stehen. Die Tickets für Pony,
+Pflege-Optik und Pflege-Bewegung finden am Pferd feste Andockstellen vor.
+
+## Scope
+- In:
+  - Regel 9: ruhige, vereinfachte Pferde auf „Niedrig" und „Mittel", alle Pferde bewegt auf „Hoch";
+    viele Pferde ohne mehr Grafikspeicher für ihre Form.
+  - Regel 15: vereinfacht dargestellte Pferde zeigen keine Bedürfnisse.
+  - Module laut Architektur (Abschnitte „Pferd (`view3d/horse/`)" und „Stall-Szene
+    (`view3d/stable/`)", Tabelle „Darstellungs-Stufen"):
+    - `src/adapters/view3d/horse/geometry-cache.js`: geteilte Geometrie, Schlüssel
+      (Teil, Detail, Größe), mit Zähler.
+    - `src/adapters/view3d/horse/index.js`: `createHorse({ tier, geometryCache, size })` (Größe
+      vorerst nur `horse`), `setTier('full' | 'calm')`, feste Hüllkugel (`boundingSphere`), Haken
+      `setLook`, `setBlanket`, `setTack`, `setCare`, `emote` (alle leer). STA-005 legt alle Haken
+      an, damit die Datei zu jeder Zeit genau einen Besitzer hat.
+    - `src/adapters/view3d/stable/stable-lod.js` (rein): `horseTier({ level, box, focusBox })`.
+- Out:
+  - Pony-Körperbau und Größe `pony` (STA-009).
+  - Schmutz, Schweiß, nasses Fell, Decke, Sattel am Pferd (STA-010).
+  - Fressen, Trinken, Huf geben, Reaktionen (STA-011).
+  - Pferde im Stall anordnen, Kamera, Wechsel der Stufe beim Wechsel der Box, halbe Bildrate der
+    übrigen Pferde auf „Hoch" (STA-013).
+  - Speicher-Abschätzung und Budgets des Stalls (STA-012).
+  - Bedürfnisse am voll dargestellten Pferd und als Symbole (STA-010, STA-011, STA-016).
+
+## Design (SSoT)
+Kein UI. Es ändert sich nur, wie Pferde intern dargestellt werden; am Bild von Reitpferd und Koppel
+ändert sich nichts.
+
+## Akzeptanzkriterien
+### Stufen-Regel
+- [ ] Auf den Grafikstufen „Niedrig" und „Mittel" gilt genau ein Pferd als voll dargestellt und
+  animiert: das Pferd, vor dessen Box die Kamera steht bzw. dessen Nahansicht offen ist. Alle
+  übrigen Pferde gelten als ruhig und vereinfacht (Regel 9).
+- [ ] Auf der Grafikstufe „Hoch" gilt kein Pferd als ruhig: Alle Pferde sind bewegt (Regel 9).
+- [ ] Wechselt das Pferd vor der Kamera, gilt auf „Niedrig" und „Mittel" danach das bisherige Pferd
+  als ruhig und das neue als voll dargestellt (Regel 9).
+
+### Ruhiges Pferd
+- [ ] Ein ruhiges Pferd steht in einer natürlichen Stand-Pose still: Körper, Beine, Kopf, Ohren,
+  Mähne und Schweif bewegen sich nicht (Regel 9).
+- [ ] Ein ruhiges Pferd wird nicht in jedem Bild neu berechnet: Für seine Pose fällt je Bild keine
+  Animations-Rechnung an (Regel 9).
+- [ ] Ein ruhiges Pferd ist vereinfacht: Es hat nicht mehr Dreiecke als ein Pferd auf der
+  Grafikstufe „Niedrig" (Regel 9).
+- [ ] Ein ruhiges Pferd zeigt kein Zeichen eines Bedürfnisses, auch wenn bei ihm Bedürfnisse offen
+  sind: keine Schmutzflecken, kein Schweiß, der Kopf ist nicht zu Futter oder Tränke gedreht
+  (Regel 15).
+- [ ] Wechselt ein Pferd zwischen ruhig und voll dargestellt, gibt es keinen sichtbaren Sprung der
+  Pose: Die Bewegung beginnt aus der ruhigen Pose heraus und endet in ihr (Regel 9, SRT-Regel 24).
+- [ ] Ein ruhiges Pferd, das ganz außerhalb des Bildes steht, wird nicht gezeichnet. Ragt es ins
+  Bild, ist es vollständig zu sehen und verschwindet nicht am Bildrand (Regel 9).
+
+### Geteilte Geometrie
+- [ ] Acht Pferde derselben Größe und derselben Detailstufe teilen sich die Geometrie: Im
+  Grafikspeicher liegt sie einmal, nicht achtmal (Regel 9).
+- [ ] Pferde mit geteilter Geometrie zeigen weiter jedes seine eigene Fellfarbe und sein eigenes
+  Kopfabzeichen (Regeln 9, 11).
+- [ ] Wird ein Pferd entfernt, bleibt die geteilte Geometrie für die übrigen Pferde erhalten. Erst
+  wenn das letzte Pferd entfernt ist, das sie nutzt, ist sie aus dem Grafikspeicher freigegeben
+  (Regel 9).
+- [ ] Ein Wechsel der Grafikstufe und die Wiederherstellung nach einem Verlust der 3D-Darstellung
+  funktionieren mit geteilter Geometrie wie vorher: Danach sind alle Pferde vollständig zu sehen
+  (Regel 9, SRT-Regel 4).
+
+### Haken für Pflege
+- [ ] Jedes Pferd nimmt Angaben zu Schmutz, Schweiß und Nässe, zur Decke, zum Sattel, zur
+  Pflege-Haltung (Kopf, Fressen, Huf) und zu Reaktionen schon entgegen. Sie lösen keinen Fehler aus
+  und ändern in diesem Ticket nichts am Bild (Regeln 9, 15).
+
+### Bestehendes bleibt
+- [ ] Das Reitpferd sieht auf allen drei Grafikstufen aus wie vorher und bewegt sich wie vorher.
+  Dreiecke und Draw Calls von Pferd und Reiter sind auf keiner Stufe höher als vorher
+  (SRT-Regeln 3, 4, 24).
+- [ ] Die grasenden Pferde der Koppel sehen aus und bewegen sich wie vorher und brauchen nicht mehr
+  Grafikspeicher als vorher (SRT-Regeln 3, 4).
+
+## Links
+- Konzept: [../concept.md](../concept.md) Regeln 9, 15 (dazu 2, 4, 11)
+- Architektur:
+  [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
+  Abschnitte „Pferd (`view3d/horse/`)", „Stall-Szene (`view3d/stable/`)" (Tabelle
+  „Darstellungs-Stufen"), „Umsetzungswellen und Datei-Ownership"
+- SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
+  Regeln 3, 4, 24
+- Vorgänger: [SRT-017](../../springreiten-trainer/tasks/SRT-017-web-pferde-anatomie.md)
+- Nachfolger: STA-009, STA-010, STA-011, STA-013
+
+## Definition of Ready
+- [x] Ziel klar, nutzersichtbares Ergebnis benannt
+- [x] Fachlichkeit geplant; UI designt oder "kein UI"
+- [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
+- [x] Ziel-Plattform gesetzt
+- [x] Betroffene Produkt-Plattformen benannt
+- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
+- [x] Akzeptanzkriterien einzeln prüfbar
+- [x] Abhängigkeiten benannt, passend zu depends_on
+- [x] Aufwand geschätzt
+
+## Definition of Done
+- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [ ] Quality Gates grün, Review ohne blocker/major
+- [ ] Konzept/Doku nachgezogen
+- [ ] PR/MR gemerged

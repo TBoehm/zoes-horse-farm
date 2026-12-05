@@ -1,0 +1,284 @@
+---
+id: STA-002
+title: Stall-Fachlogik – Bedürfnisse, Pflege, Einzugs-Bedingungen, Bestand
+status: ready-for-dev
+platform: web
+feature: docs/features/pferdestall/concept.md
+priority: p1
+depends_on: [STA-001]
+effort: L
+---
+## Kontext
+Betroffene Produkt-Plattformen: web (alle Geräte); der native Port (Branch `kmp-cmp`) übernimmt die
+Regeln später.
+
+Auslöser: Leitidee 3 der Architektur: Pflege ist Fachlogik. Jede Pflege-Aktion ändert den Zustand
+eines Pferdes nach den Regeln des Konzepts und liefert genau eine Reaktion. Oberfläche, 3D und
+Klang bilden die Reaktion später nur ab und enthalten selbst keine Regeln. Deshalb entsteht die
+Fachlogik zuerst, als reine Funktionen und vollständig per Test abgesichert (TDD).
+
+Welle laut Architektur: 1 (PR „Grundlagen").
+
+Sichtbar für das Kind: nichts. Es gibt noch keinen Stall-Bildschirm und keinen Spielstand für den
+Stall. STA-001 liefert die festen Daten (Boxen, Vorgaben, Werkzeuge, Stellen, Spielwerte).
+
+## Ziel
+Alle Regeln zu Bedürfnissen, Pflege, Einzugs-Bedingungen und Bestand liegen als reine, geprüfte
+Fachlogik vor. Für das Kind ändert sich noch nichts; alle späteren Stall-Tickets rufen diese Logik
+auf, statt Regeln selbst zu entscheiden.
+
+## Scope
+- In:
+  - Regel 3 und Regel 27 (Startzustand): `domain/stable/horse-record.js` (`createStartHorse`,
+    `createMoveInHorse`, `sanitizeHorse`, `openNeeds`, `hasOpenNeeds`).
+  - Regel 14 (Wirkung auf das Pferd), Regeln 16 bis 23 (Pflege): `domain/stable/care.js`
+    (`applyRideNeeds`, `feed`, `water`, `groomStroke`, `groomSpot`, `pet`, `muckOut`, `bedDown`,
+    `canBedDown`, `startAftercare`, `setBlanket`, `REACTIONS`).
+  - Regel 19 (Fortschritt beim Putzen): `domain/stable/grooming.js` (`spotDone`, `toolDone`,
+    `suggestedTool`, `spotDirt`).
+  - Regel 24 (Übergang „versorgt"): ergibt sich aus der Rückgabe der Pflege-Funktionen und
+    `hasOpenNeeds`.
+  - Regel 25 („mindestens", Box fest): `domain/stable/unlocks.js` (`metBoxes`).
+  - Regeln 4, 6, 8, 33 (Bestand): `domain/stable/roster.js` (`neighbourBox`, `pendingMoveIns`,
+    `moveIn`, `resetStable`).
+  - Reine Funktionen ohne Speichern, ohne Zeit, ohne Zufall, ohne Oberfläche. Spielwerte kommen
+    als Parameter aus `TUNING.stable`.
+  - Die Liste der Reaktionen ist geschlossen. Zuordnung der Wörter in den Akzeptanzkriterien:
+
+    | Reaktion im Ticket | Architektur (`REACTIONS`) |
+    | --- | --- |
+    | frisst | `eats` |
+    | satt | `full` |
+    | trinkt | `drinks` |
+    | kein Durst | `notThirsty` |
+    | Schmutz fällt ab | `dirtFalls` |
+    | Stelle fertig | `spotDone` |
+    | Werkzeug fertig | `toolDone` |
+    | schon sauber | `alreadyClean` |
+    | genießt das Streicheln | `enjoysPet` |
+    | ausgemistet | `mucked` |
+    | eingestreut | `bedded` |
+    | Box ist in Ordnung | `boxTidy` |
+    | erst ausmisten | `needsMucking` |
+    | Trockenführen beginnt, Abspritzen beginnt | `walkStart`, `washStart` |
+    | Decke aufgelegt, Decke abgenommen | `blanketOn`, `blanketOff` |
+- Out:
+  - Speichern, Versorgt-Zähler erhöhen, Lesemodell für Oberfläche und 3D: STA-007.
+  - Wann Bedürfnisse entstehen (Reiteinheit, reine Reitzeit) und Decke ab zu Beginn einer
+    Reiteinheit: STA-008.
+  - Navigation und was gerade gewählt ist (Regel 20, zweiter Teil): STA-003.
+  - Darstellung von Schmutz, Schweiß, Glanz und Decke: STA-010. Bewegungen des Pferdes: STA-011.
+  - Zufriedene Reaktion beim letzten Bedürfnis, sichtbar und hörbar (Regel 17): STA-010, STA-011,
+    STA-018 bis STA-020.
+  - Bedienung der Pflege mit Ziehen und Antippen (Regel 23), Texte und Klang der Reaktionen:
+    STA-014, STA-018, STA-019, STA-020.
+  - Ablauf von Trockenführen und Abspritzen (Dauer, vorzeitig beenden): STA-013, STA-020.
+  - Reiten trotz offener Bedürfnisse (Regel 16, erster Satz): STA-021.
+  - Ankündigung und Einzugs-Moment: STA-022. „Fortschritt löschen" im Spielstand: STA-007;
+    Sicherheitsabfrage: STA-022.
+
+## Design (SSoT)
+Kein UI. Reine Fachlogik; die Reaktionen werden erst mit STA-010, STA-011 und STA-018 bis STA-020
+sichtbar und hörbar.
+
+## Akzeptanzkriterien
+Geprüft wird die Fachlogik. „Reaktion" meint die Rückmeldung der Fachlogik auf eine Pflege-Aktion
+(Wörter siehe Tabelle im Scope).
+
+Startzustand:
+
+- [ ] Das Startpferd beginnt mit Größe Pferd, ohne offene Bedürfnisse, ohne gegebene Extras, mit
+  sauberer Box und ohne Decke. Das gilt für ein neues Startpferd (kein eigener Name, Brauner,
+  Stern) und für eines, das Name, Fellfarbe und Abzeichen eines bestehenden Pferdes übernimmt
+  (Regel 3, SRT-Regel 43).
+- [ ] Ein Pferd, das in eine der Boxen 2 bis 8 einzieht, hat Größe, Fellfarbe und Abzeichen aus den
+  Vorgaben seiner Box und keinen eigenen Namen (es gilt der Vorgabe-Name). Es beginnt ohne offene
+  Bedürfnisse, ohne gegebene Extras, mit sauberer Box und ohne Decke (Regel 27).
+- [ ] Ein Pferd mit fehlerhaften Angaben wird lesbar gemacht: Jede lesbare Angabe bleibt, jede
+  unlesbare fällt auf die Vorgabe seiner Box zurück. Ein Putz-Stand behält nur bekannte Werkzeuge
+  und Stellen und höchstens die festgelegte Zahl Striche je Stelle; ein Putz-Stand, in dem alles
+  fertig ist, gilt als erfüllte Sauberkeit (SRT-Regel 47).
+
+Bedürfnisse entstehen (Wirkung auf das Pferd):
+
+- [ ] Entstehen für ein Pferd Bedürfnisse, sind danach Hunger, Durst, Sauberkeit und „verschwitzt"
+  offen, seine Box ist schmutzig, und die Grenze für Extras ist wieder frei (kein Extra gilt als
+  gegeben) (Regel 14).
+- [ ] Ein schon erreichter Teilfortschritt verfällt dabei: Beim Putzen ist danach für jedes
+  Werkzeug wieder jede seiner Stellen offen, und jede der 14 Körperstellen ist wieder voll
+  schmutzig (Regel 14).
+- [ ] Entstehen Bedürfnisse mehrmals nacheinander ohne Pflege dazwischen, ist der Zustand des
+  Pferdes derselbe wie nach dem ersten Mal (Regel 14).
+- [ ] Hat das Kind nur einen Teil erfüllt (z. B. Hunger und Durst) und entstehen erneut
+  Bedürfnisse, sind wieder alle vier offen (Regel 14).
+- [ ] Keine Folge von Pflege-Aktionen, in beliebiger Reihenfolge und Anzahl, öffnet ein Bedürfnis
+  oder macht eine Box schmutzig (Regeln 14, 21).
+
+Füttern und Tränken:
+
+- [ ] Heu bei offenem Hunger: Der Hunger ist erfüllt, Reaktion „frisst". Durst, Sauberkeit und
+  „verschwitzt" bleiben, wie sie waren (Regel 18).
+- [ ] Heu ohne offenen Hunger: Kein Bedürfnis ändert sich, Reaktion „satt" (Regel 16).
+- [ ] Wasser bei offenem Durst: Der Durst ist erfüllt, Reaktion „trinkt". Hunger, Sauberkeit und
+  „verschwitzt" bleiben, wie sie waren (Regel 18).
+- [ ] Wasser ohne offenen Durst: Kein Bedürfnis ändert sich, Reaktion „kein Durst" (Regel 16).
+- [ ] Hafer, Karotte und Apfel erfüllen kein Bedürfnis, auch nicht bei offenem Hunger. Solange die
+  Grenze nicht erreicht ist, ist die Reaktion „frisst" (Regel 18).
+- [ ] Hafer, Karotte und Apfel zählen zusammen auf eine gemeinsame Grenze je Pferd (Richtwert 3).
+  Ist sie erreicht, ist die Reaktion auf jedes weitere Extra „satt", und die Zahl der gegebenen
+  Extras steigt nicht weiter (Regel 18).
+- [ ] Extras zählen gleich, ob das Pferd offene Bedürfnisse hat oder nicht (Regel 16).
+- [ ] Keine Pflege-Aktion macht die Grenze wieder frei. Sie wird frei, sobald für dieses Pferd
+  Bedürfnisse entstehen (Regel 18).
+
+Putzen:
+
+- [ ] Ein Strich mit einem Werkzeug an einer seiner Stellen zählt nur für dieses Werkzeug an dieser
+  Stelle. Solange er die Stelle nicht fertig macht, ist die Reaktion „Schmutz fällt ab" (Regel 19).
+- [ ] Eine Stelle ist für ein Werkzeug fertig, sobald es dort die festgelegte Zahl Striche
+  ausgeführt hat (Richtwert 3 Striche je Stelle), und nicht früher. Der Strich, der sie fertig
+  macht, liefert „Stelle fertig" (Regel 19).
+- [ ] Ein Werkzeug ist fertig, wenn alle seine Stellen fertig sind. Der Strich, der das Werkzeug
+  fertig macht, liefert „Werkzeug fertig" (Regel 19).
+- [ ] Antippen einer Stelle macht sie für das gewählte Werkzeug ganz fertig, egal wie viele Striche
+  dort schon gezählt waren; Reaktion „Stelle fertig" bzw. „Werkzeug fertig" (Regel 23).
+- [ ] Die Sauberkeit ist erfüllt, sobald alle 6 Werkzeuge alle ihre Stellen fertig haben (17 Paare
+  aus Werkzeug und Stelle), und nicht früher (Regel 19).
+- [ ] Die Reihenfolge ist frei: Jede Reihenfolge der Werkzeuge und Stellen führt zur erfüllten
+  Sauberkeit, ohne Nachteil gegenüber der vorgeschlagenen Reihenfolge (Regel 19).
+- [ ] Vorgeschlagen ist immer das erste noch nicht fertige Werkzeug in der Reihenfolge Striegel,
+  Wurzelbürste, Kardätsche, Schwamm, Mähnenkamm, Hufkratzer. Ist die Sauberkeit nicht offen, gibt
+  es keinen Vorschlag (Regel 19).
+- [ ] Für jedes Werkzeug lässt sich ablesen, ob es fertig ist. Ist die Sauberkeit nicht offen, gilt
+  jedes Werkzeug als fertig (Regel 19).
+- [ ] Für jede der 14 Körperstellen lässt sich ablesen, wie schmutzig sie noch ist: voll schmutzig,
+  wenn die Sauberkeit gerade offen wurde; mit jedem Strich eines ihrer Werkzeuge weniger; sauber,
+  wenn alle Werkzeuge dieser Stelle dort fertig sind oder die Sauberkeit nicht offen ist
+  (Regel 19).
+- [ ] Ein Werkzeug wirkt nur an seinen Stellen: An einer anderen Stelle (z. B. Hufkratzer am Kopf)
+  ändert sich nichts, und es gibt keine Reaktion (Regel 19).
+- [ ] Ein Strich oder Antippen an einer schon fertigen Stelle oder bei nicht offener Sauberkeit
+  ändert den Putz-Stand nicht; Reaktion „schon sauber" (Regel 16).
+- [ ] Striegel und Kardätsche nehmen bei jedem Strich und bei jedem Antippen eine aufgelegte Decke
+  ab, auch wenn die Sauberkeit nicht offen ist. Wurzelbürste, Schwamm, Mähnenkamm und Hufkratzer
+  lassen die Decke aufgelegt (Regeln 16, 22).
+
+Streicheln:
+
+- [ ] Streicheln liefert immer die Reaktion „genießt das Streicheln" und ändert weder Bedürfnisse
+  noch Extras, Box oder Decke (Regeln 16, 20).
+
+Box:
+
+- [ ] Ausmisten macht aus einer schmutzigen Box eine ausgemistete; Reaktion „ausgemistet"
+  (Regel 21).
+- [ ] Einstreuen macht aus einer ausgemisteten Box eine saubere; Reaktion „eingestreut" (Regel 21).
+- [ ] Einstreuen ist genau dann nicht wählbar, wenn die Box schmutzig ist. Wird es dort trotzdem
+  ausgelöst, ändert sich nichts; Reaktion „erst ausmisten" (Regel 21).
+- [ ] In einer sauberen Box ändern Ausmisten und Einstreuen nichts; Reaktion „Box ist in Ordnung"
+  (Regel 21).
+- [ ] Ausmisten in einer schon ausgemisteten Box ändert nichts; Reaktion „Box ist in Ordnung"
+  (Regel 21).
+- [ ] Ausmisten und Einstreuen ändern kein Bedürfnis, und der Zustand der Box zählt nicht zu den
+  offenen Bedürfnissen (Regel 17).
+
+Nach dem Ritt und Decke:
+
+- [ ] Der Start von Trockenführen erfüllt „verschwitzt" sofort, Reaktion „Trockenführen beginnt".
+  Der Start von Abspritzen erfüllt „verschwitzt" sofort, Reaktion „Abspritzen beginnt". Beides ist
+  gleichwertig (Regel 22).
+- [ ] Ohne offenes „verschwitzt" liefern beide dieselbe Reaktion wie sonst, und kein Bedürfnis
+  ändert sich (Regel 16).
+- [ ] Der Start von Abspritzen nimmt eine aufgelegte Decke ab, auch ohne offenes „verschwitzt".
+  Beim Trockenführen bleibt sie aufgelegt (Regeln 16, 22).
+- [ ] Die Decke lässt sich jederzeit auflegen und abnehmen, mit und ohne offene Bedürfnisse;
+  Reaktion „Decke aufgelegt" bzw. „Decke abgenommen". Das ändert kein Bedürfnis (Regeln 16, 22).
+
+Pflege ohne offenes Bedürfnis:
+
+- [ ] An einem Pferd ohne offene Bedürfnisse (z. B. neu eingezogen) ist jede Pflege-Aktion möglich.
+  Sie liefert an jeder zulässigen Stelle genau eine freundliche Reaktion aus der festen Liste und
+  ändert kein Bedürfnis (Regel 16).
+- [ ] Die Zahl der gegebenen Extras, der Zustand der Box und die Decke ändern sich dabei genauso
+  wie bei einem Pferd mit offenen Bedürfnissen (Regel 16).
+
+Versorgt:
+
+- [ ] Jede Pflege-Aktion meldet, welches Bedürfnis sie erfüllt hat, oder dass sie keines erfüllt
+  hat (Regel 17).
+- [ ] „Versorgt" ergibt sich genau bei der Aktion, die das letzte offene Bedürfnis erfüllt, egal
+  welches der vier das ist und in welcher Reihenfolge die anderen erfüllt wurden (Regeln 17, 24).
+- [ ] An einem Pferd ohne offene Bedürfnisse (z. B. neu eingezogen) ergibt keine Pflege-Aktion
+  „versorgt" (Regeln 16, 24).
+- [ ] „Versorgt" hängt nicht von der Box ab: Es ergibt sich auch bei schmutziger Box, und Ausmisten
+  oder Einstreuen ergeben nie „versorgt" (Regel 17).
+- [ ] Entstehen mehrmals Bedürfnisse, bevor alle erfüllt sind, ergibt das spätere Erfüllen aller
+  vier genau einmal „versorgt" (Regel 24).
+
+Einzugs-Bedingungen:
+
+- [ ] Die Bedingung von Box 2, 3 bzw. 4 ist erfüllt, sobald Parcours 1, 3 bzw. 5 mindestens einmal
+  beendet wurde (Regel 25).
+- [ ] Die Bedingung von Box 5 bzw. 6 ist ab 3 bzw. 6 erhaltenen Auszeichnungen erfüllt, auch bei
+  mehr (Regel 25).
+- [ ] Die Bedingung von Box 7 bzw. 8 ist ab einem Versorgt-Zähler von 5 bzw. 15 erfüllt, auch bei
+  mehr (Regel 25).
+- [ ] Jede Box hängt nur an ihrer eigenen Bedingung: Ist z. B. nur die Bedingung von Box 5 erfüllt,
+  gilt nur Box 5 als erfüllt, auch wenn die Boxen 2 bis 4 noch frei sind (Regel 25).
+- [ ] Sind mehrere Bedingungen zugleich erfüllt, werden ihre Boxen in Reihenfolge der Box-Nummer
+  genannt (Regeln 8, 25).
+- [ ] Ohne beendeten Parcours, ohne Auszeichnung und mit Versorgt-Zähler 0 ist keine Bedingung
+  erfüllt (Regel 25).
+
+Bestand:
+
+- [ ] Ein Einzug steht für jede Box an, deren Bedingung als erfüllt vermerkt ist und die noch kein
+  Pferd hat. Mehrere stehen in Reihenfolge der Box-Nummer an (Regeln 8, 25).
+- [ ] Ein Einzug belegt genau seine Box mit einem Pferd im Startzustand nach Regel 27. Danach steht
+  für diese Box kein Einzug mehr an; die anderen Pferde und das gewählte Pferd bleiben unverändert
+  (Regeln 25, 27).
+- [ ] Jede Bedingung bringt genau ein Pferd: Für eine belegte Box steht nie wieder ein Einzug an,
+  auch wenn ihre Bedingung weiter erfüllt ist (Regel 25).
+- [ ] Nachbar in der Gasse: Von jeder Box aus ist der Nachbar die Box mit der nächsten Box-Nummer
+  in dieser Richtung, auch wenn sie frei ist. Jenseits von Box 1 und Box 8 gibt es keinen Nachbarn
+  (Regel 4).
+- [ ] Nachbar in der Nahansicht: das nächste belegte Pferd in dieser Richtung; freie Boxen werden
+  übersprungen. Gibt es in einer Richtung kein weiteres Pferd, gibt es dort keinen Nachbarn. Mit
+  nur einem Pferd im Stall gilt das für beide Richtungen (Regel 6).
+- [ ] Zurücksetzen entfernt alle Pferde außer dem Startpferd. Das Startpferd behält Name, Größe,
+  Fellfarbe und Abzeichen und ist danach das gewählte Pferd (Regel 33).
+- [ ] Nach dem Zurücksetzen ist der Versorgt-Zähler 0, keine Einzugs-Bedingung ist als erfüllt
+  vermerkt, kein Einzug steht an, und das Startpferd hat keine offenen Bedürfnisse, keine gegebenen
+  Extras, eine saubere Box und keine Decke (Regel 33).
+
+## Links
+- Konzept: [../concept.md](../concept.md) Regeln 3, 4, 6, 8, 14, 16, 17, 18, 19, 20, 21, 22, 23,
+  24, 25, 27, 33; Begriffe „Bedürfnis", „Zustand der Box", „Extras", „Versorgt"; Grenzfälle „Pferd
+  mit offenen Bedürfnissen wird erneut geritten", „Alle 8 Boxen belegt", „Zwei Bedingungen
+  gleichzeitig erfüllt", „Nur ein Pferd im Stall"
+- Springreiten-Trainer-Konzept:
+  [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md) Regeln 43, 47
+  (bleiben unverändert; Bezug der Akzeptanzkriterien)
+- Architektur:
+  [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
+  Abschnitte „Leitideen" (3, 5), „Schichten und neue Module" (domain), „Datenformat"
+  (`HorseRecord`, Bereinigung), „Fachlogik (domain/stable)" mit der Tabelle „Reaktionen", „Tests"
+- Vorgänger: STA-001
+- Nachfolger (bauen direkt auf dieser Logik auf): STA-007
+
+## Definition of Ready
+- [x] Ziel klar, nutzersichtbares Ergebnis benannt
+- [x] Fachlichkeit geplant; UI designt oder "kein UI"
+- [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
+- [x] Ziel-Plattform gesetzt
+- [x] Betroffene Produkt-Plattformen benannt
+- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
+- [x] Akzeptanzkriterien einzeln prüfbar
+- [x] Abhängigkeiten benannt, passend zu depends_on
+- [x] Aufwand geschätzt
+
+## Definition of Done
+- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [ ] Quality Gates grün, Review ohne blocker/major
+- [ ] Konzept/Doku nachgezogen
+- [ ] PR/MR gemerged

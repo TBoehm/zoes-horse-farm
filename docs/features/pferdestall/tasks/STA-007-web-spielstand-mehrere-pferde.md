@@ -1,0 +1,238 @@
+---
+id: STA-007
+title: Spielstand – mehrere Pferde, Übernahme des bisherigen Pferdes, Fortschritt löschen
+status: ready-for-dev
+platform: web
+feature: docs/features/pferdestall/concept.md
+priority: p1
+depends_on: [STA-002]
+effort: L
+---
+## Kontext
+Betroffene Produkt-Plattformen: web (alle Geräte); der native Port (Branch `kmp-cmp`) übernimmt die
+Regeln später.
+
+Auslöser: Konzept Pferdestall, Regeln 3, 32 und 33. Das Kind hat künftig bis zu 8 Pferde mit
+eigenem Zustand. Der Spielstand kennt bisher genau ein Pferd.
+
+Welle 2 laut Architektur (PR „Grundlagen"). Für das Kind unsichtbar: „Mein Pferd", Begrüßung und
+Ergebnisanzeige sehen aus wie vorher. Weitere Pferde kommen erst mit dem Stall dazu (ab STA-016).
+
+Diagnose (Ist):
+- Der Spielstand hat einen Bereich `horse` mit Name, Fellfarbe, Kopfabzeichen und dem Merker, ob
+  die Namensfrage beantwortet wurde (`src/application/settings-schema.js`).
+- `SAVE_VERSION` ist 1. Es gibt keine Migrationen; jeder Bereich bereinigt nur sich selbst.
+- „Fortschritt löschen" setzt nur den Bereich `progress` zurück.
+- Begrüßung, Ride-Screen, „Mein Pferd" und Ergebnisanzeige lesen `store.get('horse')`.
+
+Soll:
+
+| | Ist | Soll |
+| --- | --- | --- |
+| Pferde im Spielstand | eines (Bereich `horse`) | bis zu 8, je Box eines (Bereich `stable`); Box 1 ist immer vorhanden |
+| Zustand je Pferd | Name, Fellfarbe, Abzeichen | dazu Größe, Bedürfnisse mit Teilfortschritt, gegebene Extras, Zustand der Box, Decke |
+| Stall-Werte | keine | gewähltes Pferd, Versorgt-Zähler, erfüllte Einzugs-Bedingungen (anstehende Einzüge daraus abgeleitet) |
+| Version | 1, keine Migration | 2; eine Migration übernimmt das bisherige Pferd als Startpferd |
+| „Fortschritt löschen" | setzt den Fortschritt zurück | setzt Fortschritt und Stall zurück (Regel 33) |
+
+## Ziel
+Der Spielstand trägt den ganzen Stall. Das bisherige Pferd des Kindes ist ohne Verlust das
+Startpferd, jede Änderung an einem Pferd ist sofort gespeichert, und „Fortschritt löschen" setzt
+auch den Stall zurück.
+
+## Scope
+- In:
+  - Regel 3 (Übernahme, Startzustand), Regel 24 (Versorgt-Zähler erhöhen und speichern), Regel 25
+    (schon erfüllte Bedingungen als anstehende Einzüge vermerken), Regel 27 (Vorgabe-Name und
+    eigener Name), Regel 30 (Begrüßung, Ergebnisanzeige und Reiten nutzen das gewählte Pferd),
+    Regel 32, Regel 33; Grenzfälle „Spielstand ohne Pferdenamen" und „Speichern nicht möglich".
+  - Module laut Architektur (Abschnitte „Datenformat", „Migration v1 → v2", „stable-service.js"):
+    - `src/application/save-schema.js`: `SAVE_VERSION = 2`, `registerMigration`, `migrateSave`.
+      `src/adapters/storage/local-store.js` ruft `migrateSave` einmal nach dem Lesen und vor der
+      Bereinigung der Bereiche auf.
+    - `src/application/stable-schema.js`: Bereich `stable` (Bereinigung, Vorgaben), Migration 2,
+      Einstellungsfeld `stableHelpSeen`. Der Bereich `horse` ist nicht mehr registriert; seine
+      Daten bleiben im Spielstand stehen.
+    - `src/application/stable-service.js`: einziger Schreiber des Bereichs `stable` (`stableView`,
+      `horseView`, `selectedHorse`, `selectHorse`, `renameHorse`, `setHorseAppearance`, `careFor`,
+      `applyRideNeeds`, `takeOffBlanket`, `syncMoveIns`, `pendingMoveIns`, `moveIn`,
+      `resetStable`). `syncMoveIns` wird beim App-Start aufgerufen (Ergebnis ignoriert) und in
+      `careFor` nach einem „versorgt"; noch nicht aus der Ritt-Sitzung.
+    - `src/application/horse-service.js` und `src/application/start-flow.js` arbeiten auf dem
+      Stall-Bereich (Namensfrage, Anzeige-Name).
+    - `src/application/progress-service.js`: `resetProgress` setzt auch den Stall zurück.
+    - Alle Leser von `store.get('horse')` lesen das gewählte Pferd: Begrüßung
+      (`src/adapters/ui/screens/profile/register.js`), `src/adapters/ui/screens/ride-screen.js`
+      (nur Lesezugriff), „Mein Pferd" (`src/adapters/ui/screens/profile/my-horse-screen.js`,
+      bearbeitet das Startpferd), Ergebnisanzeige (`src/adapters/ui/screens/courses/screens.js`).
+    - `tests/support/test-ports.js`.
+  - SRT-Konzept anpassen: Regel 44 (Speicherung mehrerer Pferde und des Stall-Zustands), Regel 48
+    (Verhalten von „Fortschritt löschen").
+- Out:
+  - Vorgaben je Box und Vorgabe-Namen als Daten und Texte (Regel 27): STA-001.
+  - Pflege-Regeln selbst (was eine Aktion bewirkt, wann ein Pferd versorgt ist): STA-002. Hier
+    nur Speichern und Zähler.
+  - Wann Bedürfnisse durch Reiten entstehen und wann die Decke abgenommen wird: STA-008.
+  - Je Bestleistung das Pferd speichern (Regeln 31, 32): STA-008.
+  - Neue Pferde beim Reiten erkennen: STA-008.
+  - Größe beim Reiten (Pony): STA-015.
+  - Stall-Oberfläche, Wegfall von „Mein Pferd", Name und Aussehen je Pferd im Stall: STA-016.
+    Größe wählen: STA-017. Pferd mit „Reiten" wählen und Satteln (Regeln 28, 30): STA-021.
+  - Ankündigung, Zeichen am Menü-Eintrag, Einzugs-Moment und Text der Sicherheitsabfrage
+    (Regeln 26, 33): STA-022.
+  - Setzen des Tipps-Merkers durch „Verstanden" (Regel 37): STA-023.
+
+## Design (SSoT)
+Kein UI. „Mein Pferd", Begrüßung und Ergebnisanzeige sehen aus wie bisher; es ändert sich nur,
+woher ihre Daten kommen.
+
+## Akzeptanzkriterien
+### Übernahme des bisherigen Pferdes
+- [ ] Ein Spielstand der bisherigen Version zeigt nach dem ersten Start dieser Version sein Pferd
+  mit unverändertem Namen, unveränderter Fellfarbe und unverändertem Kopfabzeichen als Startpferd in
+  Box 1 (Regel 3).
+- [ ] Dieses Startpferd hat die Größe Pferd, keine offenen Bedürfnisse, keine gegebenen Extras,
+  eine saubere Box und keine Decke (Regel 3).
+- [ ] Das Startpferd ist das gewählte Pferd (Regel 3).
+- [ ] Der Fortschritt des bisherigen Spielstands ist vollständig da: Freigeschaltete Parcours,
+  Sterne, Bestleistungen, Auszeichnungen mit Datum, Zähler und Einstellungen sind unverändert
+  (Regel 3, SRT-Regel 47).
+- [ ] Die Übernahme geschieht nur einmal: Ändert das Kind danach Name oder Aussehen, gelten bei
+  jedem weiteren Start die geänderten Werte (Regeln 3, 32).
+- [ ] Ein bestehender Spielstand, in dem die Namensfrage schon beantwortet oder übersprungen wurde
+  oder der schon einen gültigen Namen hat, fragt nach der Übernahme nicht erneut nach dem Namen
+  (Regel 3, SRT-Regel 43).
+- [ ] Ein bestehender Spielstand ohne Pferdenamen und ohne beantwortete Namensfrage: Das Startpferd
+  heißt „Blitz" (Englisch: „Flash"), und die Namensfrage erscheint wie bisher bei jedem Start, bis
+  sie beantwortet oder übersprungen wurde (SRT-Regel 43).
+- [ ] Die Pferde-Daten des bisherigen Spielstands stehen nach dem Speichern mit dieser Version
+  unverändert weiter im Spielstand (SRT-Regel 47).
+
+### Neuer Spielstand
+- [ ] Ein neuer Spielstand hat genau ein Pferd: das Startpferd in Box 1 mit dem Vorgabe-Namen der
+  Sprache („Blitz" bzw. „Flash"), Fellfarbe Brauner, Kopfabzeichen Stern und Größe Pferd, ohne
+  offene Bedürfnisse, ohne gegebene Extras, mit sauberer Box und ohne Decke. Es ist das gewählte
+  Pferd (Regeln 2, 3, SRT-Regel 43).
+- [ ] In einem neuen Spielstand steht der Versorgt-Zähler auf 0, keine Einzugs-Bedingung gilt als
+  erfüllt, und kein Einzug steht an (Regeln 24, 25).
+- [ ] Bei einem neuen Spielstand erscheint die Namensfrage wie bisher vor den Bedienungs-Tipps und
+  dem Hauptmenü. Beantworten und Überspringen wirken wie bisher (SRT-Regeln 43, 56).
+
+### Speichern
+- [ ] Je Pferd sind Name, Größe, Fellfarbe und Kopfabzeichen gespeichert: Eine Änderung ist nach dem
+  Neuladen vorhanden (Regel 32).
+- [ ] Je Pferd ist der Stand jedes Bedürfnisses gespeichert, einschließlich Teilfortschritt beim
+  Putzen (z. B. schon fertige Werkzeuge und Körperstellen): Nach dem Neuladen ist er unverändert
+  (Regel 32).
+- [ ] Je Pferd sind die gegebenen Extras, der Zustand der Box (schmutzig, ausgemistet, sauber) und
+  die Decke gespeichert: Nach dem Neuladen sind sie unverändert (Regel 32).
+- [ ] Das gewählte Pferd, der Versorgt-Zähler, die erfüllten Einzugs-Bedingungen und die
+  anstehenden Einzüge sind gespeichert: Nach dem Neuladen sind sie unverändert (Regel 32).
+- [ ] Gespeichert wird sofort bei jeder Änderung, ohne Speichern-Button: Wird die App direkt nach
+  einer Änderung geschlossen oder neu geladen, ist die Änderung beim nächsten Start vorhanden
+  (Regel 32).
+- [ ] Der Merker, ob der Abschnitt „Stall" der Bedienungs-Tipps schon mit „Verstanden" geschlossen
+  wurde, zählt zu den Einstellungen: Ist er gesetzt, bleibt er nach dem Neuladen gesetzt (Regel 32).
+- [ ] Kann der Browser nicht speichern, wirken alle Änderungen am Stall in der laufenden Sitzung
+  weiter. Das Spiel bleibt bedienbar und zeigt den bekannten Hinweis einmal je Sitzung
+  (SRT-Regel 46).
+
+### Fehlerhafte Daten
+- [ ] Sind die Stall-Daten teilweise unlesbar, startet das Spiel trotzdem. Lesbare Felder bleiben
+  erhalten, unlesbare bekommen ihre Vorgabe (SRT-Regel 47).
+- [ ] Das Startpferd in Box 1 ist immer vorhanden, auch wenn seine Daten fehlen oder unlesbar sind
+  (Regel 2, SRT-Regel 47).
+- [ ] Zeigt das gewählte Pferd im Spielstand auf eine Box ohne Pferd, gilt das Startpferd als
+  gewählt (SRT-Regel 47).
+- [ ] Daten im Spielstand, die diese Version nicht kennt, bleiben beim Speichern unverändert
+  erhalten (SRT-Regel 47).
+
+### Name
+- [ ] Ein Pferd ohne eigenen Namen zeigt den Vorgabe-Namen seiner Box in der eingestellten Sprache.
+  Nach einem Sprachwechsel zeigt es den Vorgabe-Namen der neuen Sprache (Regel 27).
+- [ ] Wird als Name genau der Vorgabe-Name der eingestellten Sprache eingegeben, zählt das nicht als
+  eigener Name: Der Name folgt weiter der Sprache (Regel 27).
+- [ ] Ein eigener Name bleibt bei einem Sprachwechsel unverändert (Regel 27).
+- [ ] Ein ungültiger Name (nach Entfernen der Leerzeichen am Rand leer oder länger als 16 Zeichen)
+  wird nicht gespeichert; es gilt der letzte gültige Name (Regel 11, SRT-Regel 43).
+
+### Gewähltes Pferd in Menü und beim Reiten
+- [ ] Die Begrüßung im Hauptmenü zeigt den Namen des gewählten Pferdes, auch wenn ein anderes Pferd
+  als das Startpferd gewählt ist (Regel 30).
+- [ ] Die Ergebnisanzeige zeigt den Namen des gewählten Pferdes, auch wenn ein anderes Pferd als
+  das Startpferd gewählt ist (Regel 30).
+- [ ] „Parcours" und „Freier Modus" im Hauptmenü reiten mit Fellfarbe und Kopfabzeichen des
+  gewählten Pferdes (Regel 30).
+- [ ] „Mein Pferd" zeigt und ändert weiter Name, Fellfarbe und Kopfabzeichen des Startpferdes. Jede
+  Änderung ist sofort am Pferd sichtbar und gespeichert (Regel 32, SRT-Regel 43).
+
+### Versorgt-Zähler und Einzüge
+- [ ] Wird das letzte offene Bedürfnis eines Pferdes erfüllt, steigt der Versorgt-Zähler um 1 und
+  ist sofort gespeichert (Regel 24).
+- [ ] Der Versorgt-Zähler gilt über alle Pferde: Werden zwei verschiedene Pferde versorgt, steigt
+  er um 2 (Regel 24).
+- [ ] Wurde ein Pferd mehrmals geritten und dann einmal versorgt, steigt der Zähler um 1 (Regel 24).
+- [ ] Eine Pflege-Aktion, die nicht das letzte offene Bedürfnis erfüllt, und jede Pflege-Aktion an
+  einem Pferd ohne offene Bedürfnisse ändern den Zähler nicht (Regeln 16, 24).
+- [ ] Erreicht der Versorgt-Zähler 5 bzw. 15, ist die Einzugs-Bedingung von Box 7 bzw. Box 8 als
+  erfüllt gespeichert, und der Einzug steht an (Regel 25).
+- [ ] Ein bestehender Spielstand, der Einzugs-Bedingungen schon erfüllt, hat nach dem Start dieser
+  Version genau diese Einzüge als anstehend gespeichert, in Reihenfolge der Box-Nummer. Beispiel:
+  Parcours 1 und 3 beendet und 3 Auszeichnungen erhalten ergibt anstehende Einzüge für Box 2, 3
+  und 5 (Regel 25).
+- [ ] Für diese schon erfüllten Bedingungen erscheint keine Ankündigung: keine Einblendung und kein
+  Eintrag in einer Ergebnisanzeige (Regel 26).
+- [ ] Eine einmal erfüllte Bedingung bleibt erfüllt und wird kein zweites Mal vermerkt: Jede
+  Bedingung bringt genau ein Pferd (Regel 25).
+- [ ] Nach einem Einzug steht das neue Pferd mit den Vorgaben seiner Box (Vorgabe-Name, Größe,
+  Fellfarbe, Kopfabzeichen) im Spielstand, ohne offene Bedürfnisse, ohne gegebene Extras, mit
+  sauberer Box und ohne Decke. Der Einzug steht nicht mehr an. Nach dem Neuladen ist das unverändert
+  (Regeln 27, 32).
+
+### Fortschritt löschen
+- [ ] „Fortschritt löschen" entfernt alle Pferde außer dem Startpferd (Regel 33).
+- [ ] Das Startpferd behält dabei Name, Größe, Fellfarbe und Kopfabzeichen und ist danach das
+  gewählte Pferd (Regel 33).
+- [ ] Danach sind Versorgt-Zähler, erfüllte Einzugs-Bedingungen und anstehende Einzüge wie beim
+  ersten Start: Zähler 0, keine Bedingung erfüllt, kein Einzug steht an (Regel 33).
+- [ ] Danach ist der Zustand des Startpferds wie beim ersten Start: keine offenen Bedürfnisse,
+  keine gegebenen Extras, saubere Box, keine Decke (Regel 33).
+- [ ] Die Einstellungen bleiben erhalten, auch der Merker für den Abschnitt „Stall" der
+  Bedienungs-Tipps (Regeln 32, 33).
+- [ ] Nach dem Löschen lassen sich die Pferde neu verdienen: Wird eine Einzugs-Bedingung erneut
+  erfüllt, steht ihr Einzug wieder an (Regel 33).
+- [ ] Parcours-Freischaltung, Bestleistungen, Sterne, Auszeichnungen und Zähler werden wie bisher
+  zurückgesetzt (SRT-Regel 48).
+- [ ] Der Zustand nach „Fortschritt löschen" ist sofort gespeichert und nach dem Neuladen derselbe
+  (Regeln 32, 33).
+
+## Links
+- Konzept: [../concept.md](../concept.md) Regeln 2, 3, 11, 16, 24, 25, 26, 27, 30, 32, 33;
+  Grenzfälle „Spielstand ohne Pferdenamen", „Speichern nicht möglich"
+- Architektur:
+  [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
+  Abschnitte „Datenformat" („Spielstand v2", „Migration v1 → v2"), „Anwendungs-Dienste"
+  („stable-service.js"), „Entscheidungen" (Migration auf Speicher-Ebene; anstehende Einzüge
+  abgeleitet)
+- SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
+  Regeln 43, 46, 47, 56; anzupassen mit diesem Ticket: Regeln 44 und 48
+- Vorgänger: STA-002; bisheriger Stand aus
+  [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md)
+- Nachfolger: STA-008, STA-015, STA-016, STA-022
+
+## Definition of Ready
+- [x] Ziel klar, nutzersichtbares Ergebnis benannt
+- [x] Fachlichkeit geplant; UI designt oder "kein UI"
+- [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
+- [x] Ziel-Plattform gesetzt
+- [x] Betroffene Produkt-Plattformen benannt
+- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
+- [x] Akzeptanzkriterien einzeln prüfbar
+- [x] Abhängigkeiten benannt, passend zu depends_on
+- [x] Aufwand geschätzt
+
+## Definition of Done
+- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [ ] Quality Gates grün, Review ohne blocker/major
+- [ ] Konzept/Doku nachgezogen
+- [ ] PR/MR gemerged

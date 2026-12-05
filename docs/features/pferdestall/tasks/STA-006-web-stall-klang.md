@@ -1,0 +1,138 @@
+---
+id: STA-006
+title: Stall-Klang – Pflege-Geräusche und Stall-Atmosphäre
+status: ready-for-dev
+platform: web
+feature: docs/features/pferdestall/concept.md
+priority: p1
+depends_on: [SRT-006]
+effort: M
+---
+## Kontext
+Betroffene Produkt-Plattformen: web (alle Geräte); der native Port (Branch `kmp-cmp`) übernimmt die
+Regeln später.
+
+Auslöser: Konzept Pferdestall, Regeln 34 und 35. Pflege soll hörbar sein (Kauen, Bürsten,
+abfallender Schmutz, Wasser, Schnauben, Wiehern). Im Stall läuft keine Musik, stattdessen eine leise
+Stall-Atmosphäre.
+
+Welle 1 laut Architektur (PR „Grundlagen"). Für das Kind unsichtbar und noch nicht hörbar: Noch kein
+Bildschirm nutzt die neuen Klänge. Sie werden mit STA-016 (Atmosphäre) und STA-018 bis STA-020
+(Pflege-Geräusche) hörbar.
+
+Diagnose (Ist):
+- Es gibt sechs Effekte (Hufschlag, Absprung, Landung, fallende Stange, Startsignal, Zielsignal)
+  und die Menü-Melodie (SRT-006).
+- Jeder Bildschirm gibt nur an, ob die Menü-Melodie laufen soll (`music`). `music-gate.js` setzt
+  das um. Eine zweite Klang-Angabe je Bildschirm gibt es nicht.
+
+Soll:
+
+| | Ist | Soll |
+| --- | --- | --- |
+| Effekte | 6 (Reiten) | dazu 7 für den Stall: Kauen, Bürsten, abfallender Schmutz, Wasser, Schnauben, Wiehern, Rascheln im Stroh |
+| Klang je Bildschirm | Menü-Melodie ja oder nein | Menü-Melodie, Stall-Atmosphäre oder nichts |
+| Stall-Atmosphäre | keine | leise, endlos, aus einzelnen Klängen, auf dem Effekte-Kanal |
+
+## Ziel
+Alle Klänge für den Stall liegen bereit: je Pflege-Geräusch ein eigener Klang und eine leise
+Stall-Atmosphäre, die ein Bildschirm statt der Menü-Melodie verlangen kann. Beides folgt dem
+Effekte-Regler.
+
+## Scope
+- In:
+  - Regel 34: synthetisierte Geräusche für Kauen, Bürsten, abfallenden Schmutz, Wasser, Schnauben
+    und Wiehern; sie folgen den Lautstärke-Einstellungen für Effekte.
+  - Regel 35: Stall-Atmosphäre statt Musik, folgt dem Effekte-Regler. Hier entsteht der Klang und
+    die Möglichkeit, ihn je Bildschirm zu verlangen.
+  - Module laut Architektur (Abschnitt „Klang (`audio/`)"):
+    - `src/adapters/audio/sfx.js`: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw`;
+      eingetragen in `SFX_NAMES` und `audio.sfx.*` (`src/adapters/audio/index.js`).
+    - `src/adapters/audio/ambience.js`: Stall-Atmosphäre als geplante Einzelklänge auf dem
+      Effekte-Bus; `audio.setAmbience('stable' | null)`, `getState().ambience`.
+    - `src/adapters/ui/music-gate.js` liest `ambience` aus dem Bildschirm-Deskriptor;
+      `src/adapters/ui/app.js` reicht das Feld im Ereignis `screen` weiter,
+      `src/adapters/ui/audio-wiring.js` verdrahtet es.
+- Out:
+  - Welche Pflege-Aktion welches Geräusch auslöst (Zuordnung Reaktion zu Geräusch): STA-018
+    (Kauen, Wasser), STA-019 (Bürsten, abfallender Schmutz), STA-020 (Wasser, Stroh).
+  - Der Stall-Bildschirm, der die Atmosphäre verlangt, auch für Stall-Tipps, „Aussehen/Name" und
+    die Wahl nach „Reiten" (STA-016, STA-021, STA-023).
+  - Neue Regler oder Einstellungen: keine. Es gilt der bestehende Effekte-Regler.
+  - SRT-Konzept Regel 51 anpassen (keine Musik im Stall): STA-016.
+
+## Design (SSoT)
+Kein UI. Es gibt keinen neuen Regler und keinen neuen Bildschirm; Lautstärke und Stumm der neuen
+Klänge kommen vom bestehenden Effekte-Regler.
+
+## Akzeptanzkriterien
+### Pflege-Geräusche
+- [ ] Für Kauen, Bürsten, abfallenden Schmutz, Wasser, Schnauben und Wiehern gibt es je einen
+  eigenen Klang. Jeder der sechs lässt sich einzeln abspielen und ist als dieses Geräusch zu
+  erkennen (Regel 34).
+- [ ] Für das Rascheln im Stroh gibt es einen eigenen Klang, der sich einzeln abspielen lässt
+  (Regel 35).
+- [ ] Alle neuen Klänge entstehen zur Laufzeit im Spiel; es wird keine Audio-Datei geladen
+  (Regel 34, SRT-Regel 2).
+- [ ] Die neuen Geräusche folgen dem Effekte-Regler: Ein leiserer Regler macht sie leiser. Steht
+  der Regler auf 0 oder sind die Effekte stumm, ist keines zu hören (Regel 34, SRT-Regel 52).
+- [ ] Musik-Regler und Musik-Stumm ändern die neuen Geräusche nicht (Regel 34, SRT-Regel 52).
+- [ ] Ist die App im Hintergrund, ist keines der neuen Geräusche zu hören (SRT-Regel 51).
+- [ ] Vor der ersten Interaktion des Kindes entsteht kein Ton; danach sind die neuen Geräusche zu
+  hören (SRT-Regel 52).
+
+### Stall-Atmosphäre
+- [ ] Verlangt ein Bildschirm die Stall-Atmosphäre, ist eine Stall-Atmosphäre aus einzelnen, zur
+  Laufzeit erzeugten Klängen zu hören (z. B. Schnauben, Kauen, Rascheln im Stroh, Vögel) (Regel 35).
+- [ ] Die Atmosphäre ist leise: Bei gleicher Stellung des Effekte-Reglers ist sie leiser als die
+  Pflege-Geräusche (Regel 35).
+- [ ] Die Atmosphäre läuft ohne Ende weiter, solange der Bildschirm offen ist. Es gibt kein Knacken
+  und keine hörbare Naht zwischen Wiederholungen (Regel 35).
+- [ ] Die Atmosphäre folgt dem Effekte-Regler: Ein leiserer Regler macht sie sofort leiser. Steht
+  der Regler auf 0 oder sind die Effekte stumm, ist sie nicht zu hören; danach läuft sie von selbst
+  weiter (Regel 35, SRT-Regel 52).
+- [ ] Musik-Regler und Musik-Stumm ändern die Atmosphäre nicht (Regel 35, SRT-Regel 52).
+- [ ] Ist die App im Hintergrund oder sind die Effekte durch eine Pause angehalten, ist die
+  Atmosphäre nicht zu hören. Danach läuft sie von selbst weiter (Regel 35, SRT-Regel 51).
+- [ ] Vor der ersten Interaktion des Kindes entsteht keine Atmosphäre; nach der ersten Interaktion
+  beginnt sie von selbst, wenn der Bildschirm sie verlangt (Regel 35, SRT-Regel 52).
+
+### Musik und Atmosphäre je Bildschirm
+- [ ] Ein Bildschirm, der die Stall-Atmosphäre verlangt, spielt keine Menü-Melodie. Ein Bildschirm
+  mit Menü-Melodie spielt keine Stall-Atmosphäre. Beide sind nie gleichzeitig zu hören (Regel 35,
+  SRT-Regel 51).
+- [ ] Beim Wechsel zu einem Bildschirm ohne Stall-Atmosphäre endet die Atmosphäre ohne Knacken
+  (Regel 35).
+- [ ] Bleibt die Stall-Atmosphäre beim Wechsel zwischen zwei Bildschirmen verlangt, läuft sie ohne
+  Unterbrechung und ohne Neustart weiter (Regel 35).
+- [ ] Alle bisherigen Bildschirme klingen wie vorher: Menü-Melodie in den Menüs, auf der
+  Vorstart-Karte und in der Ergebnisanzeige, keine Musik beim Reiten und im Pausemenü. Noch kein
+  Bildschirm spielt die Stall-Atmosphäre (SRT-Regel 51).
+
+## Links
+- Konzept: [../concept.md](../concept.md) Regeln 34, 35
+- Architektur:
+  [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
+  Abschnitte „Klang (`audio/`)", „Oberfläche (`ui/screens/stable/`)" (Bildschirm-Deskriptor mit
+  `music: false, ambience: 'stable'`), „Entscheidungen" (Atmosphäre auf dem Effekte-Bus)
+- SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
+  Regeln 2, 51, 52
+- Vorgänger: [SRT-006](../../springreiten-trainer/tasks/SRT-006-web-klang.md)
+- Nachfolger: STA-016, STA-018, STA-019, STA-020
+
+## Definition of Ready
+- [x] Ziel klar, nutzersichtbares Ergebnis benannt
+- [x] Fachlichkeit geplant; UI designt oder "kein UI"
+- [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
+- [x] Ziel-Plattform gesetzt
+- [x] Betroffene Produkt-Plattformen benannt
+- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
+- [x] Akzeptanzkriterien einzeln prüfbar
+- [x] Abhängigkeiten benannt, passend zu depends_on
+- [x] Aufwand geschätzt
+
+## Definition of Done
+- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [ ] Quality Gates grün, Review ohne blocker/major
+- [ ] Konzept/Doku nachgezogen
+- [ ] PR/MR gemerged
