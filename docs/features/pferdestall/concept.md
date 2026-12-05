@@ -63,7 +63,8 @@ Abzeichen).
 4. Der Stall MUSS als 3D-Szene erscheinen: eine Stallgasse mit Boxen, in jeder belegten Box steht das
    Pferd sichtbar. Das Kind bewegt sich nicht selbst durch den Stall: Die Kamera gleitet beim
    Antippen bzw. Anklicken einer Box oder mit zwei Pfeil-Buttons (auch Pfeiltasten) von Box zu Box.
-   [KLÄRUNG NÖTIG: Wo steht die Kamera beim Öffnen des Stalls?]
+   Beim Öffnen steht die Kamera vor der Box des gewählten Pferdes; zieht gerade ein Pferd ein, vor
+   dessen Box.
 5. Freie Boxen MÜSSEN ohne Pferd erscheinen und mit einem Symbol und kurzem Text zeigen, welche
    Bedingung dieser Box (Regel 22) das Pferd einziehen lässt. Sie zeigen keinen Fortschrittsbalken und keine Mahnung.
 6. WENN das Kind eine belegte Box antippt bzw. auswählt, MUSS die Nahansicht dieses Pferdes
@@ -88,8 +89,10 @@ Abzeichen).
 9. Ein Pony MUSS sichtbar kleiner sein (etwa 1,40 m statt 1,65 m Widerristhöhe) und typische
    Pony-Merkmale haben: dichtere, längere Mähne und längerer Schweif, im Verhältnis kürzere Beine und
    ein kräftigerer Rumpf. Die Körperbau-Regeln für das Pferd (Regel 24 des Springreiten-Trainers)
-   gelten sinngemäß. Sattel und Kamera MÜSSEN zur Größe passen. [KLÄRUNG NÖTIG: Bleibt der Reiter
-   gleich groß, und folgen die Abstände für Zaun und Rückwärtsrichten der kürzeren Länge des Ponys?]
+   gelten sinngemäß. Sattel und Kamera MÜSSEN zur Größe passen. Der Reiter bleibt gleich groß
+   und sitzt auf dem Pony entsprechend tiefer. Abstände, die von der sichtbaren Länge des Pferdes
+   abhängen (Stopp am Zaun, Rückwärtsrichten an Hindernissen und Zaun), MÜSSEN der kürzeren Länge des
+   Ponys folgen; alle Sprung-Spielwerte bleiben gleich (Regel 10).
 10. Pferd und Pony MÜSSEN beim Reiten und Springen dieselben Regeln und Spielwerte haben
     (Absprungzone, Risiko, Tempo, Wendigkeit, Wertung).
 
@@ -118,8 +121,8 @@ Abzeichen).
     Ziehen zum Maul bzw. zur Tränke oder durch Antippen von Futter und dann Pferd. Nur Heu stillt den
     Hunger, nur Wasser den Durst. Hafer, Karotte und Apfel sind begrenzte Extras; ist die Grenze
     erreicht, zeigt das Pferd freundlich, dass es satt ist. Wie viele Extras, ist ein Spielwert.
-    [KLÄRUNG NÖTIG: Wann wird die Grenze für Extras wieder frei – nach jeder Reiteinheit oder bei
-    jedem Stallbesuch?] Das Pferd kaut sichtbar und hörbar.
+    Die Grenze gilt je Pferd und wird nach jeder Reiteinheit dieses Pferdes (Regel 11) wieder frei.
+    Das Pferd kaut sichtbar und hörbar.
 16. Putzen: Es MUSS 6 Werkzeuge geben, in der echten Reihenfolge vorgeschlagen: Striegel,
     Wurzelbürste, Kardätsche, Schwamm (Kopf), Mähnenkamm, Hufkratzer. Das Kind wischt mit dem Werkzeug
     über das Pferd; Schmutz fällt sichtbar und hörbar ab. Die Reihenfolge ist ein Vorschlag (das
@@ -135,9 +138,9 @@ Abzeichen).
     Einstreuen ist die Box sauber. Eine Box wird nur durch eine Reiteinheit ihres Pferdes schmutzig
     (Regel 11).
 19. Nach dem Ritt: Ein verschwitztes Pferd MUSS trockengeführt oder abgespritzt werden können; beides
-    ist gleichwertig und erfüllt das Bedürfnis „verschwitzt". [KLÄRUNG NÖTIG: Wo und wie werden
-    Trockenführen und Abspritzen gezeigt (z. B. Führen durch die Stallgasse, Waschplatz am
-    Gassenende, oder nur als Animation in der Box)?]
+    ist gleichwertig und erfüllt das Bedürfnis „verschwitzt". Beim Trockenführen geht das Pferd im
+    Schritt mit der Kamera durch die Stallgasse und zurück in seine Box; beim Abspritzen geht es zum
+    Waschplatz am Ende der Stallgasse und wird mit dem Wasserstrahl abgespritzt.
     Danach kann das Kind eine Decke auflegen und wieder abnehmen. Die Decke ist nur zum Anschauen und
     nur im Stall sichtbar; beim Satteln (Regel 24) wird sie automatisch abgenommen.
 20. Jede Pflege-Aktion MUSS auch ohne Ziehen bedienbar sein: Antippen bzw. Anklicken eines Werkzeugs
@@ -202,10 +205,20 @@ Abzeichen).
     ersten Start sein, damit die Pferde wieder neu verdient werden können. Die Sicherheitsabfrage MUSS
     sagen, dass die anderen Pferde ausziehen.
 
-### Klang
+### Klang und Bedienung
 
 29. Es MUSS synthetisierte Geräusche geben für Kauen, Bürsten, abfallenden Schmutz, Wasser, Schnauben
     und Wiehern; sie folgen den Lautstärke-Einstellungen für Effekte.
+30. Im Stall läuft keine Musik; stattdessen MUSS eine leise, synthetisierte Stall-Atmosphäre zu hören
+    sein (z. B. Schnauben, Kauen, Rascheln im Stroh, Vögel), die dem Effekte-Regler folgt.
+31. Buttons im Stall MÜSSEN mindestens 64 × 64 Pixel groß sein, mit sichtbarem Abstand; „Reiten" ist
+    der größte. Auf breiten Bildschirmen stehen die Buttons der Nahansicht in einer Leiste; auf
+    kleinen Bildschirmen (bis hinunter zu 568 × 320 Pixeln im Querformat) in zwei Reihen bzw.
+    Spalten, ohne dass ein Button verdeckt ist oder gescrollt werden muss.
+32. Die Bedienungs-Tipps (Regel 56 des Springreiten-Trainers) MÜSSEN einen Abschnitt „Stall" bekommen
+    (Boxen wechseln, Werkzeug bzw. Futter ziehen oder antippen, Reiten). WENN das Kind den Stall zum
+    ersten Mal öffnet, MUSS dieser Abschnitt einmal von selbst erscheinen; danach MUSS er über einen
+    ?-Button im Stall jederzeit wieder geöffnet werden können.
 
 ## Grenzfälle
 
@@ -230,7 +243,8 @@ Eine Ziel-Plattform (Web). Abweichungen nach Eingabeart:
 | --- | --- | --- |
 | Box wählen, Aktion wählen | Klick | Antippen |
 | Putzen, Füttern | Maus ziehen; alternativ Werkzeug anklicken, dann Pferd | Finger ziehen; alternativ antippen, dann Pferd |
-| Buttons | wie Touch | groß, mindestens etwa 2 × 2 cm, mit Abstand |
+| Boxen wechseln | Box anklicken, Pfeil-Buttons oder Pfeiltasten | Box antippen oder Pfeil-Buttons |
+| Buttons | wie Touch | mindestens 64 × 64 Pixel, mit Abstand (Regel 31) |
 
 ## Auswirkungen auf den Springreiten-Trainer
 
@@ -240,5 +254,6 @@ der Freigabe dieses Konzepts angepasst: Nicht-Ziel „weitere Spielbereiche … 
 (Speicherung mehrerer Pferde), Regel 48 (Fortschritt löschen), Regel 53 (Menüeintrag „Stall" statt
 „Mein Pferd"), Regel 54 (Ausnahme: „Stall" ersetzt den bestehenden Eintrag „Mein Pferd", und
 „Parcours" sowie „Freier Modus" reiten mit dem gewählten Pferd), Regel 55 (Parcours-Auswahl zeigt
-zur Bestleistung den Pferdenamen), Regeln 35 und 38 („Zum Stall" in Ergebnisanzeige und Pausemenü),
+zur Bestleistung den Pferdenamen), Regeln 35 und 38 („Zum Stall" in Ergebnisanzeige und Pausemenü), Regel 51 (keine Musik im Stall,
+Stall-Atmosphäre), Regel 56 (Abschnitt „Stall" in den Bedienungs-Tipps),
 Begriff „Ritt" bleibt unverändert (neu: „Reiteinheit" in diesem Konzept).
