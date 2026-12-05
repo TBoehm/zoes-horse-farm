@@ -137,7 +137,8 @@ progress.courses[id].horseBox: 1  // Pferd der Bestleistung (R31); fehlt = 1 (St
 - Anstehende Einzüge werden abgeleitet: `metBoxes` ohne die Boxen, die schon ein Pferd haben
   (aufsteigend). Damit sind „erfüllte Bedingungen" und „anstehende Einzüge" (R32) gespeichert, ohne
   dass zwei Listen auseinanderlaufen können.
-- Bereinigung (`sanitize`): Box-Schlüssel außerhalb 1–8 entfallen; Box 1 wird aus den Vorgaben neu
+- Bereinigung (`sanitize`): Schlüssel von `horses` außerhalb `'1'`–`'8'` bleiben unverändert
+  stehen (SRT-R47), zählen aber nicht als Pferd (STA-007); Box 1 wird aus den Vorgaben neu
   erzeugt, falls sie fehlt oder unlesbar ist; jedes Feld einzeln mit Rückfall auf die Vorgabe;
   `grooming` nur mit bekannten Werkzeugen/Stellen, Striche auf `0..strokesPerSpot` begrenzt, ein
   vollständiger Fortschritt wird zu `null`; `selectedBox` ohne Pferd → 1; `metBoxes` nur 2–8,
@@ -149,8 +150,9 @@ progress.courses[id].horseBox: 1  // Pferd der Bestleistung (R31); fehlt = 1 (St
 - `save-schema.js`: `registerMigration({ toVersion, migrate(raw) -> raw })`, `migrateSave(raw)`
   wendet alle Migrationen mit `toVersion > (raw.version ?? 1)` in Reihenfolge an und setzt
   `version`. Migrationen sind rein und idempotent und sehen den **ganzen** rohen Spielstand.
-- `storage/local-store.js` ruft `migrateSave` einmal nach dem Lesen und vor der Bereinigung der
-  Bereiche auf.
+- `storage/local-store.js` ruft `migrateSave` nach jedem Lesen des gespeicherten Spielstands auf
+  (beim Start vor der Bereinigung der Bereiche und in `updateThrough` auf den gelesenen Stand), damit
+  kein Schreibweg einen Spielstand der Version 1 ohne Übernahme als Version 2 speichert (STA-007).
 - Migration 2 (`stable-schema.js`): Fehlt `raw.stable` und ist `raw.horse` ein Objekt, entsteht
   `stable` mit dem Startpferd aus `raw.horse` (Name, Fellfarbe, Abzeichen; Größe Pferd, keine
   Bedürfnisse, keine Extras, saubere Box, keine Decke; R3), `selectedBox: 1`, `caredCount: 0`,
@@ -287,7 +289,7 @@ Festlegungen zur Fachlogik (STA-002; Einzelheiten in `STA-002-stall-fachlogik.md
 ### stable-service.js (Funktionen mit `store` als erstem Parameter, wie die übrigen Dienste)
 
 ```js
-stableView(store) -> { selectedBox, caredCount, pending: number[],
+stableView(store) -> { selectedBox, caredCount, pending: number[], nameAnswered,
   boxes: [{ box, condition, horse: HorseView | null }] }          // immer 8 Einträge
 horseView(store, box) -> HorseView | null
 HorseView = { box, name /* string|null */, nameKey, size, coat, marking,
@@ -304,6 +306,7 @@ syncMoveIns(store) -> number[]                                    // neu erfüll
 pendingMoveIns(store) -> number[]
 moveIn(store, box) -> HorseView                                   // Einzug (R8, R26, R27)
 resetStable(store) -> void                                        // R33
+setNameAnswered(store) -> void                                    // SRT-R43 (STA-007)
 CareAction = { type: 'feed', food } | { type: 'water' } | { type: 'groomStroke', tool, spot }
   | { type: 'groomSpot', tool, spot } | { type: 'pet' } | { type: 'muckOut' } | { type: 'bedDown' }
   | { type: 'dryWalk' } | { type: 'wash' } | { type: 'blanket', on: boolean }
@@ -317,6 +320,24 @@ CareOutcome = { reaction: ReactionId | null, satisfied: NeedId | null,
 ergänzt `metBoxes` und liefert nur die neu hinzugekommenen Boxen. Aufrufer: App-Start (Ergebnis
 wird ignoriert), `careFor` (nach einem `cared`), Ritt-Sitzung (nach Sprung-Auszeichnungen und nach
 einem beendeten Ritt).
+
+Festlegungen zum Spielstand (STA-007; Einzelheiten in `STA-007-spielstand-mehrere-pferde.md`):
+
+- Additiv: `stableView(store)` liefert zusätzlich `nameAnswered: boolean`; neu ist
+  `setNameAnswered(store) -> void` (Namensfrage beantwortet/übersprungen, SRT-R43). Damit bleibt
+  `stable-service.js` einziger Schreiber; `horse-service.js` ruft nur diese Funktionen auf.
+- Box ohne Pferd: `selectHorse`, `applyRideNeeds`, `takeOffBlanket` ändern nichts,
+  `renameHorse` liefert `false`, `setHorseAppearance` liefert `null`, `careFor` liefert
+  `{ reaction: null, satisfied: null, cared: false, blanketRemoved: false, newHorses: [] }`.
+  `moveIn` liefert die `HorseView` der Box nach dem Aufruf (`null`, wenn die Box frei bleibt).
+- Geschrieben wird nur, wenn sich der Bereich ändert. `blanketRemoved` ⇔ vorher Decke, nachher
+  keine. `newHorses` enthält nur Boxen, deren Bedingung erst durch den gestiegenen `caredCount`
+  erfüllt ist; andere dabei vermerkte Bedingungen bleiben still (wie beim App-Start).
+- Fakten für `syncMoveIns`: `finishedCourses` = Parcours 1–5 mit Eintrag in `progress.courses`,
+  `badgeCount` = Zahl der bekannten Auszeichnungen in `progress.badges`.
+- `registerMigration` verlangt eine ganze Zahl `toVersion >= 2`, je Version höchstens eine
+  Migration. `migrateSave` ist rein; `raw.version` gilt nur als ganze Zahl ≥ 1 (sonst 1), das
+  Ergebnis trägt `version = max(raw.version, SAVE_VERSION)`.
 
 ### riding-unit.js
 
