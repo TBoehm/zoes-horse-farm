@@ -5,6 +5,7 @@ import {
   POSE_KEYS,
   POSE_SIZE,
   CONTACT_RELEASE,
+  CONTACT_RELEASE_HIND,
   applyContact,
   contactEnvelope,
   contactRelease,
@@ -79,6 +80,12 @@ describe('knocked jump poses (rule 23)', () => {
     }
   });
 
+  it('release: the hind hooves take longer than the fore hooves to come back', () => {
+    expect(CONTACT_RELEASE_HIND).toBeGreaterThan(CONTACT_RELEASE);
+    expect(contactRelease(CONTACT_RELEASE, CONTACT_RELEASE_HIND)).toBeGreaterThan(0);
+    expect(contactRelease(CONTACT_RELEASE_HIND, CONTACT_RELEASE_HIND)).toBe(0);
+  });
+
   it('resetContactState clears the time state', () => {
     const state = createContactState();
     state.sinceFall = 0.05;
@@ -108,6 +115,23 @@ describe('knocked jump poses (rule 23)', () => {
         Math.floor(CONTACT_RELEASE / frame) - 2,
       );
       for (let i = 1; i < es.length; i++) expect(es[i]).toBeLessThanOrEqual(es[i - 1]);
+    });
+
+    it('a hind contact is released over the longer hind time', () => {
+      const state = createContactState();
+      const hind = { ...c(1.9), group: 'hind' };
+      applyContact(natural(1.9), hind, { state, dt: frame, fallen: true });
+      let t = 0;
+      while (t < CONTACT_RELEASE + 2 * frame) {
+        applyContact(natural(1.9), hind, { state, dt: frame, fallen: true });
+        t += frame;
+      }
+      expect(state.e).toBeGreaterThan(0.1);
+      while (t < CONTACT_RELEASE_HIND + 2 * frame) {
+        applyContact(natural(1.9), hind, { state, dt: frame, fallen: true });
+        t += frame;
+      }
+      expect(state.e).toBe(0);
     });
 
     it('the pitch change from flattening the body is slew-limited per second', () => {

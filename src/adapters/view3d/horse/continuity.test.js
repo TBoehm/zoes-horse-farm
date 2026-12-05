@@ -608,3 +608,32 @@ describe('knocked jumps: no pop in the take-off, the contact, the release or the
     expect(w.legAccel.v, `leg joint ${w.legAccel.w}`).toBeLessThanOrEqual(LEG_ACCEL);
   });
 });
+
+// The touching hind hooves stay at the pole while the body flies on; the release must bring them
+// back without a whip (the clean jump moves them by up to about 0.18 m per frame relative to the
+// horse at the same phase).
+describe('knocked jumps: the hind hooves come back from the pole without a whip', () => {
+  const HIND_HOOF_STEP = 0.2;
+  const hindCases = [
+    ['vertical 0.7 at gallop, too far', { kind: 'vertical', height: 0.7, speed: 5.8 }, 0.3, 0],
+    ['vertical 0.7 at gallop, at the reach', { kind: 'vertical', height: 0.7, speed: 5.8 }, -1, 0],
+    ['oxer 0.7/0.7, too far', { kind: 'oxer', height: 0.7, spread: 0.7, speed: 5.8 }, 0.3, 0],
+    ['cross 0.45 at trot, too far', { kind: 'cross', height: 0.45, speed: 3.0 }, 0.3, 0],
+    ['cross 0.45 at canter, too far', { kind: 'cross', height: 0.45, speed: 5.5 }, 0.3, 0],
+    ['cross 0.45 at canter, at the reach', { kind: 'cross', height: 0.45, speed: 5.5 }, -1, 0],
+    [
+      'vertical 0.7 at gallop, 15 deg, too far',
+      { kind: 'vertical', height: 0.7, speed: 5.8 },
+      0.3,
+      15,
+    ],
+  ];
+  it.each(hindCases)('%s', (_name, scenario, past, angle) => {
+    // past >= 0: that far beyond the far edge of the zone; -1: just short of the reach
+    const dist = (z) => (past < 0 ? z.reach - 0.05 : z.far + past);
+    const r = measureKnocked({ ...scenario, dist, angle });
+    expect(r.falls, 'the pole fell').toHaveLength(1);
+    const w = r.worst.hindHoofStep;
+    expect(w.v, `hind hoof ${w.w}`).toBeLessThanOrEqual(HIND_HOOF_STEP);
+  });
+});

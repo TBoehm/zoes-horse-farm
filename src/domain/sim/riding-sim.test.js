@@ -504,17 +504,21 @@ describe('Visible rail contact on a knockdown (rule 23, SRT-016)', () => {
       {
         maxT: 4,
         onStep: (s, ev, t) => {
-          if (ofType(ev, 'takeoff').length) takeoffAt = t;
-          if (ofType(ev, 'railDown').length) {
-            fallAt = t;
-            offset = s.horse.jump.contactOffset;
+          if (ofType(ev, 'takeoff').length) {
+            takeoffAt = t;
+            offset = s.horse.jump.contactOffset; // announced at the take-off
           }
+          if (ofType(ev, 'railDown').length) fallAt = t;
         },
       },
     );
-    expect(fallAt - takeoffAt).toBeGreaterThanOrEqual(C.minDelay - 2 / 60);
-    // the chest is past the pole, the hooves trail behind it
+    // the legs wait minDelay, unless the hooves would then trail more than maxTrail behind the
+    // chest: the pole falls when they are maxTrail behind (within the frames of the fall)
+    const waited = fallAt - takeoffAt >= C.minDelay - 2 / 60;
+    if (!waited) expect(offset).toBeCloseTo(-C.maxTrail, 9);
+    // the chest is past the pole, the hooves trail behind it, not further than maxTrail
     expect(offset).toBeLessThan(0);
+    expect(offset).toBeGreaterThanOrEqual(-C.maxTrail);
   });
 
   it('hind legs: the pole falls when the hind hooves reach it', () => {

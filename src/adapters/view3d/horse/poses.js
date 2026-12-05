@@ -140,8 +140,10 @@ const CONTACT_SINK = 0.02;
 const CONTACT_RISE = { front: 1.4, hind: 0.8 };
 // J-based release, used when no time state is given
 const CONTACT_FALL = 0.5;
-// the contact is released over this time (s) once the pole has fallen
+// the contact is released over this time (s) once the pole has fallen; the hind hooves are held
+// further behind the body and need longer to come back (the leg joints turn at most 20 rad/s)
 export const CONTACT_RELEASE = 0.1;
+export const CONTACT_RELEASE_HIND = 0.2;
 // the body pitch that the reach needs to flatten changes by at most this much per second (rad)
 const CONTACT_PITCH_SLEW = 8;
 // lowest leg pose height (m above the rest hoof) the legs reach down to in the contact pose: a
@@ -180,11 +182,14 @@ export function contactEnvelope(J, Jc, group = 'front', held = undefined) {
   return 0.5 + 0.5 * Math.cos((Math.PI * (Jc - J)) / (Jc - start));
 }
 
-/** Factor 1 → 0 of the release `t` seconds after the pole has fallen (raised cosine). */
-export function contactRelease(t) {
+/**
+ * Factor 1 → 0 of the release `t` seconds after the pole has fallen (raised cosine) over
+ * `duration` s (CONTACT_RELEASE for the forelegs, CONTACT_RELEASE_HIND for the hind legs).
+ */
+export function contactRelease(t, duration = CONTACT_RELEASE) {
   if (t <= 0) return 1;
-  if (t >= CONTACT_RELEASE) return 0;
-  return 0.5 + 0.5 * Math.cos((Math.PI * t) / CONTACT_RELEASE);
+  if (t >= duration) return 0;
+  return 0.5 + 0.5 * Math.cos((Math.PI * t) / duration);
 }
 
 /**
@@ -224,7 +229,8 @@ export function applyContact(out, c, time = null) {
   if (time) {
     const st = time.state;
     st.sinceFall = time.fallen ? (st.sinceFall < 0 ? 0 : st.sinceFall + time.dt) : -1;
-    held = time.fallen ? contactRelease(st.sinceFall) : 1;
+    const release = c.group === 'hind' ? CONTACT_RELEASE_HIND : CONTACT_RELEASE;
+    held = time.fallen ? contactRelease(st.sinceFall, release) : 1;
   }
   const e = contactEnvelope(c.J, c.Jc, c.group, held);
   if (time) time.state.e = e;

@@ -296,7 +296,11 @@ export function createRidingSim({
     const v = Math.max(horse.speed, T.jump.flight.minSpeed);
     const path = (uEnd - u0) / Math.cos(info.angle);
     const moment = contact
-      ? contactMoment(contact, { railU: falling.u, u0, uEnd, duration: path / v }, T)
+      ? contactMoment(
+          contact,
+          { railU: falling.u, u0, uEnd, duration: path / v, angle: info.angle },
+          T,
+        )
       : null;
     jump = {
       el,
@@ -306,6 +310,7 @@ export function createRidingSim({
       v,
       peak: el.height + (contact ? T.jump.flight.knockClearance : T.jump.flight.clearance),
       contact,
+      cos: Math.cos(info.angle),
       // phase and progress at which the hooves reach the falling pole; the view centres its leg
       // pose on it, the pole falls at the same moment (crossRails)
       contactShare: moment ? moment.share : null,
@@ -335,7 +340,8 @@ export function createRidingSim({
       contactAt: jump.contactAt,
       contactTop: jump.contactTop,
       // the touching hooves stay at the pole while it falls (and while the view releases them)
-      contactOffset: jump.falling?.done && u !== null ? jump.falling.u - u : jump.contactOffset,
+      contactOffset:
+        jump.falling?.done && u !== null ? (jump.falling.u - u) / jump.cos : jump.contactOffset,
       // the falling pole has been released (the view holds the touch until then)
       fallen: !!jump.falling?.done,
     };
@@ -350,7 +356,9 @@ export function createRidingSim({
     const k = T.jump.contact;
     for (const c of jump.crossings) {
       let at = u;
-      if (c.falls) at = jump.contact === 'hind' ? u - k.hindLag : u + k.frontLead;
+      if (c.falls) {
+        at = jump.contact === 'hind' ? u - k.hindLag * jump.cos : u + k.frontLead * jump.cos;
+      }
       // the falling pole waits until the hooves have had time to get to it (contactMoment)
       if (c.done || at < c.u || (c.falls && s < jump.contactShare)) continue;
       c.done = true;

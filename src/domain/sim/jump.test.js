@@ -297,6 +297,31 @@ describe('Contact moment of a knockdown (rule 23)', () => {
     expect(m.offset).toBeLessThan(C.frontLead);
   });
 
+  it('contactMoment: the hooves trail the chest by maxTrail at most, the pole falls earlier then', () => {
+    // fast and short: the legs would have to wait 0.15 s, the chest would be 0.8 m past the pole
+    const fast = { railU: 0, u0: -0.3, uEnd: 5, duration: 0.9 };
+    const wait = C.minDelay / fast.duration;
+    const m = contactMoment('front', fast, TUNING);
+    expect(m.share).toBeLessThan(wait);
+    expect(m.offset).toBeCloseTo(-C.maxTrail, 6);
+    const chest = fast.u0 + m.share * (fast.uEnd - fast.u0);
+    expect(chest + m.offset).toBeCloseTo(0, 6);
+  });
+
+  it('contactMoment: an angled approach counts the hoof offsets along the jump by cos(angle)', () => {
+    const angle = 28 * DEG;
+    const k = Math.cos(angle);
+    const hind = { ...span, railU: 0, duration: 1.2, angle };
+    const s = contactShare('hind', hind, TUNING);
+    expect(s).toBeCloseTo((C.hindLag * k - span.u0) / (span.uEnd - span.u0), 6);
+    const early = { railU: 0, u0: -0.3, uEnd: 5, duration: 0.9, angle };
+    const m = contactMoment('front', early, TUNING);
+    const chest = early.u0 + m.share * (early.uEnd - early.u0);
+    // the offset is in body units: along the jump it is shorter by cos(angle)
+    expect(chest + m.offset * k).toBeCloseTo(0, 6);
+    expect(m.offset).toBeCloseTo(-C.maxTrail, 6);
+  });
+
   it('contactMoment: a later contact keeps its share and the fixed hoof offset', () => {
     const late = { ...span, railU: 0, duration: 1.2 };
     for (const group of ['front', 'hind']) {

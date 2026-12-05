@@ -48,6 +48,8 @@ export function rideKnocked(scenario, onFrame) {
   return { el, frames: frame, events: all };
 }
 
+// frames after the fall of the pole over which the hoof step is measured
+const HOOF_WINDOW = 20;
 const PASTERN = ['Lfpastern', 'Rfpastern', 'Lhpastern', 'Rhpastern'];
 const HOOF_REST = [REST.front.hoof, REST.front.hoof, REST.hind.hoof, REST.hind.hoof].map(
   (h, i) => new THREE.Vector3(i % 2 === 0 ? h[0] : -h[0], h[1], h[2]),
@@ -78,7 +80,13 @@ export function measureKnocked(scenario) {
     rider: { ...none },
     legStep: { ...none },
     legAccel: { ...none },
+    // largest per-frame move (m) of a hoof relative to the horse (not the world), over the frames
+    // from the fall of the pole to HOOF_WINDOW frames later: the release of the touch
+    hoofStep: { ...none },
+    hindHoofStep: { ...none },
   };
+  let fellAt = scenario.hoofFrom ?? -1;
+  const prevHoof = [null, null, null, null];
   const falls = [];
   const prevQ = new Map();
   const prevX = new Map();
@@ -122,6 +130,26 @@ export function measureKnocked(scenario) {
         } else if (BODY_BONE.test(b.name) && a > worst.body.v) {
           worst.body = { v: a, w: `${b.name}@${frame}` };
         }
+      }
+    }
+    if (fellAt < 0 && events.some((e) => e.type === 'railDown')) fellAt = frame;
+    if (fellAt >= 0 && frame <= fellAt + HOOF_WINDOW && h.jump) {
+      const byName = Object.fromEntries(bones.map((b) => [b.name, b]));
+      for (let leg = 0; leg < 4; leg++) {
+        hoof
+          .copy(HOOF_REST[leg])
+          .sub(FETLOCK_REST[leg])
+          .applyMatrix4(byName[PASTERN[leg]].matrixWorld);
+        horse.object.worldToLocal(hoof);
+        const prev = prevHoof[leg];
+        if (prev) {
+          const d = Math.hypot(hoof.z - prev.z, hoof.y - prev.y);
+          if (d > worst.hoofStep.v) worst.hoofStep = { v: d, w: `${PASTERN[leg]}@${frame}` };
+          if (leg >= 2 && d > worst.hindHoofStep.v) {
+            worst.hindHoofStep = { v: d, w: `${PASTERN[leg]}@${frame}` };
+          }
+        }
+        prevHoof[leg] = { z: hoof.z, y: hoof.y };
       }
     }
     for (const e of events) {

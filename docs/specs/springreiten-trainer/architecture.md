@@ -328,7 +328,10 @@ const events = sim.step(dt, input);     // input = InputState
 sim.horse  // { x, z, heading, speed (< 0 = Rückwärtsrichten), gait: 'halt'|'walk'|'trot'|'canter'|'back', gallop,
            //   y, jump: null|{ phase: 'takeoff'|'flight'|'landing', progress 0..1, elementId,
            //                contact: null|'front'|'hind', contactAt: null|{phase, progress},
-           //                contactTop: null|m, contactOffset: null|m (all four only on a knocked jump) },
+           //                contactTop: null|m, contactOffset: null|m (diese vier nur bei einem Abwurf;
+           //                contactOffset: Hufabstand zum Bezugspunkt in m am Pferd, vorn +, hinten −,
+           //                folgt nach dem Fall der Stange, damit der Huf an ihr bleibt),
+           //                fallen: bool (bei jedem Sprung; true, sobald die Abwurfstange gefallen ist) },
            //   hop: null|{ progress }, refusal: null|{ type: 'stop'|'runout', elementId, progress },
            //   turnRate }
 sim.rails  // Map elementId → boolean[] (true = Stange liegt oben)
@@ -342,8 +345,8 @@ sim.zoneFor(elementId, dir, speed) → { far, near, lastPoint, reach }  // Abst�
 rules.canRefuse(elementId, dir) → bool   // freier Modus: true; Parcours: nur an der Reihe + Richtung + Ritt
 ```
 Events (Array, je Step): `{type:'takeoff', elementId, dir, self, risk}`,
-`{type:'railDown', elementId, rail, dir}` (dir = jump direction ±1; emitted at the moment of contact,
-see below), `{type:'landed', elementId, dir, knocked: bool}`
+`{type:'railDown', elementId, rail, dir}` (dir = Sprungrichtung ±1; wird im Moment der Berührung
+ausgegeben, siehe unten), `{type:'landed', elementId, dir, knocked: bool}`
 (Sprung gezählt), `{type:'refusal', elementId, dir, reason:'gait'|'speed'|'angle'}`,
 `{type:'swerve', elementId}`, `{type:'hop'}`, `{type:'fenceStop'}`,
 `{type:'gallopEnded', reason:'refusal'|'fence'}`.
@@ -357,16 +360,30 @@ kommt erst, wenn die **Hufe** des berührenden Beinpaars die Stange erreichen: B
 Bodenpunkt unter Brust/Vorderbeinen (`horse.x/z`); die Vorderhufe liegen `jump.contact.frontLead`
 davor, die Hinterhufe `jump.contact.hindLag` dahinter (am gerenderten Modell der SRT-017-Anatomie
 gemessen, siehe `tuning.js`; `horse.rearLength` bleibt Zaun/Rückwärtsrichten und ist hier nicht
-gemeint). `contactShare(group, {railU, u0, uEnd})` liefert den Sprunganteil, an dem das passiert;
-`jumpPhase` macht daraus Phase/Fortschritt = `horse.jump.contactAt`. Die Hinterbeine berühren also
-später. Der View (`view3d/horse/poses.js` `applyContact`) bekommt Beinpaar, `contactAt`,
-`contactTop` (Stangenoberkante) und `contactOffset` und legt die Hufe der berührenden Beine um
-diesen Moment (weicher Verlauf über den Sprungparameter, `contactEnvelope`) exakt auf
+gemeint). Die Hufabstände liegen am Körper; bei schrägem Anreiten zählen sie entlang der
+Sprungachse mit `cos(angle)` (`contactShare`, `crossRails`; `contactOffset` bleibt in Pferde-Metern).
+`contactShare(group, {railU, u0, uEnd, angle}, T)` liefert den Sprunganteil, an dem die Hufe die
+Stange geometrisch erreichen. `contactMoment(group, {railU, u0, uEnd, duration, angle}, T)` macht
+daraus den tatsächlichen Moment `{ share, offset }`: Die Beine brauchen `contact.minDelay` (0,15 s)
+nach Absprungbeginn, also wartet ein geometrisch früherer Kontakt (sehr naher Absprung) darauf; die
+Brust ist dann an der Stange vorbei und die Hufe liegen hinter ihr an der Stange, aber höchstens
+`contact.maxTrail` (0,4 m). Würde das Warten sie weiter zurückfallen lassen, fällt die Stange
+früher, wenn sie `maxTrail` hinter der Brust sind (`share` = Grenzwert, `offset` = −maxTrail). Die
+Sim hält die Stange bis `s >= contactShare` und gibt `railDown` erst dann aus; `jumpPhase` macht aus
+dem Anteil Phase/Fortschritt = `horse.jump.contactAt`. Die Hinterbeine berühren also später.
+Der View (`view3d/horse/poses.js` `applyContact`) bekommt Beinpaar, `contactAt`, `contactTop`
+(Stangenoberkante), `contactOffset` und `fallen` und legt die Hufe der berührenden Beine um diesen
+Moment (weicher Verlauf über den Sprungparameter, `contactEnvelope`, Gewicht je Bein) exakt auf
 Stangenhöhe und auf den Hufabstand; der Körper wird dafür nur so weit abgeflacht, wie die Beine
-nach unten reichen. `hoofPoint` rechnet die Huf-Position einer Pose rein nach (Test
-`poses.test.js` › ties the view to the domain). Beim Wegfallen der Pose-Gewichtung (Anlauf des
-Sprungs) steigt `motion.js` bei Abwurf-Sprüngen schneller ein (`JUMP_SLEW_CONTACT`), weil der
-Kontakt bei sehr dichtem Absprung gleich nach dem Absprung liegt. Das Risiko ordentlichen
+nach unten reichen (Anstellwinkel zeitlich begrenzt, Regel 24). Der View hält die Berührung, bis
+`fallen` gesetzt ist (bei niedriger Bildrate kann der Fall-Frame mehrere Zehntel J nach dem Moment
+liegen), und löst sie danach über **Zeit**, nicht über J: `CONTACT_RELEASE` 0,1 s für die
+Vorderbeine, `CONTACT_RELEASE_HIND` 0,2 s für die Hinterbeine (die Gelenke drehen höchstens
+20 rad/s; sonst peitschen die Hinterhufe vor). `contactOffset` folgt nach dem Fall der Stange
+(`riding-sim.js` `syncJumpView`: Pole minus Brustpunkt), damit der gehaltene Huf an ihr bleibt.
+`hoofPoint` rechnet die Huf-Position einer Pose rein nach. Nachweis der Kopplung am gerenderten
+Modell: `view3d/horse/knock.test.js` (Hufe am Fall-Frame, auch schräg), `continuity.test.js` ›
+knocked jumps (über `tests/support/knock-helper.js`) und `poses.test.js`. Das Risiko ordentlichen
 Anreitens ist in `risk` gesenkt (Regel 18): `selfBase` ist dabei von 0,3 auf 0,2 gesenkt (selbst
 springen bleibt riskanter als mit Space; vom Nutzer mit „sichtbar und seltener“ gebilligt).
 Weitere Regeln der Sim: Eine Leertaste kurz vor der Landung wird gepuffert und wirkt nach der

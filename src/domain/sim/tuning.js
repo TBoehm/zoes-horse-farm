@@ -202,7 +202,8 @@ export const TUNING = {
       // waits, and the hooves then trail behind the chest at the pole instead of the legs popping
       // up to it within a frame or two.
       minDelay: 0.15,
-      // ... by this far behind the chest (m) at most (a foreleg does not trail further)
+      // ... by this far behind the chest (m) at most (a foreleg does not trail further; 0.2-0.3
+      // measured worse on the rendered model: the forelegs then miss the pole by more)
       maxTrail: 0.4,
     },
     hop: { duration: 0.4, height: 0.2 },
