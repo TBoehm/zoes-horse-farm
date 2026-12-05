@@ -61,7 +61,7 @@ describe('body proportions (side view)', () => {
     expect(Math.abs(croupHeight() - withersHeight())).toBeLessThanOrEqual(0.02);
   });
 
-  it('the point of buttock reaches at most 0.10 m behind the root of the tail', () => {
+  it('the point of buttock reaches at most 0.10 m behind the visible root of the tail', () => {
     expect(buttockOverhang()).toBeLessThanOrEqual(0.1);
   });
 
@@ -91,12 +91,12 @@ describe('body proportions (side view)', () => {
     }
   });
 
-  it('croup slopes down towards the tail (≈ 18–27°) from its highest point to the root of the tail', () => {
+  it('croup slopes down towards the tail (≈ 19–26°) from its highest point to the tail root', () => {
     const z0 = -0.44; // highest point of the croup (topline maximum of the torso table)
     const z1 = -0.77; // root of the tail
     const slope = Math.atan((topline(z0) - topline(z1)) / (z0 - z1));
-    expect((slope * 180) / Math.PI).toBeGreaterThan(18);
-    expect((slope * 180) / Math.PI).toBeLessThan(27);
+    expect((slope * 180) / Math.PI).toBeGreaterThan(19);
+    expect((slope * 180) / Math.PI).toBeLessThan(26);
   });
 });
 
@@ -359,15 +359,14 @@ describe.each(LEVELS)('hindquarters in motion, side view (%s)', (level) => {
       'flight (femur folded forward)',
       'flight (late)',
     ];
-    it.runIf(inScope.includes(name))(
-      `${name}: no hook or ledge under the buttock (rear outline)`,
-      () => {
+    if (inScope.includes(name)) {
+      it(`${name}: no hook or ledge under the buttock (rear outline)`, () => {
         const horse = createHorse({ quality: level, rider: false, tack: false, rng: createRng(4) });
         const step = worstStep(horse, state, seconds, every);
         horse.dispose();
         expect(step).toBeLessThanOrEqual(MAX_STEP);
-      },
-    );
+      });
+    }
   }
 });
 

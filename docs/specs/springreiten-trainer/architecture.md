@@ -736,7 +736,7 @@ Rückwärtsrichten und Halt. Bausteine, alle rein (ohne three.js) und einzeln ge
   Schweifschläge; der `rng` wird injiziert (`createHorse({ rng })`), Tests sind deterministisch.
 - **Körperbau und Beckenbewegung** (SRT-017, Regel 24): Das Rumpfmodell (`horse/geometry.js`
   `TORSO`, Ruhepose `horse/anatomy.js`) hat Widerrist 1,66 m, Kruppe 1,66 m, Körperlänge Buggelenk
-  bis Sitzbeinhöcker 1,72 m (1,04 × Widerrist), Sitzbeinhöcker 5 cm hinter dem Schweifansatz,
+  bis Sitzbeinhöcker 1,72 m (1,04 × Widerrist), Sitzbeinhöcker 8 cm hinter dem sichtbaren Schweifansatz (Haarnetz `TAIL_PTS[0]`, 3 cm vor dem Schweifknochen),
   Hinterhand von hinten höchstens so breit wie der Rumpf (0,60 m), ≈ 0,50 m (0,30–0,31 × Widerrist)
   über den Hüfthöckern, Sprunggelenke deutlich schmaler. Die Maße messen die reinen Hilfsfunktionen
   in `horse/anatomy-metrics.js` (Torso-Tabelle und Mesh, alle Stufen; Körperlänge und Lot zusätzlich
@@ -756,7 +756,7 @@ Rückwärtsrichten und Halt. Bausteine, alle rein (ohne three.js) und einzeln ge
   `makeLeg` `smoothFrame`) und drehen erst am Fesselbein in die Beinrichtung, sonst hängt die
   Hinterbacke nach unten und faltet sich am Kniegelenk; `anatomy-metrics.test.js` prüft, dass die
   Seitenansicht keine Lücke hat (`hindquarterGap`) und dass das geskinnte Modell in allen Gangarten,
-  beim Rückwärts- richten und im Sprung keine Löcher im Oberschenkel zeigt (`enclosedHoleArea`). Der
+  beim Rückwärtsrichten und im Sprung keine Löcher im Oberschenkel zeigt (`enclosedHoleArea`). Der
   Hinterhuf steht enger (Hufabstand 0,24 m statt 0,31 m), das Sprunggelenk ist höchstens 0,60 × so
   breit wie die breiteste Stelle. Das Becken rollt um den Knochen `spineRear`, die Hüftgelenke
   liegen 6 cm tiefer: der Oberschenkel dreht darum um das Hüftgelenk um die Gegenrollung plus einen

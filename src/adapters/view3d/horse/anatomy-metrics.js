@@ -1,7 +1,7 @@
 // Conformation measurements of the horse model in the rest pose (rule 24, SRT-017), as pure helper
 // functions: they read the torso table and the generated body mesh, never the scene. The tests use
 // them to keep the proportions of a real riding horse (withers ≈ 1.65 m) from drifting.
-import { TORSO_Z0, TORSO_Z1, torsoSection } from './geometry.js';
+import { TAIL_PTS, TORSO_Z0, TORSO_Z1, torsoSection } from './geometry.js';
 import { REST } from './anatomy.js';
 
 const range = (a, b, step) => {
@@ -31,8 +31,8 @@ export const croupHeight = () => Math.max(...range(TORSO_Z0 + 0.02, -0.3, 0.01).
 /** Length of the body: point of shoulder (front end of the torso) to point of buttock. */
 export const bodyLength = () => TORSO_Z1 - TORSO_Z0;
 
-/** How far the point of buttock reaches behind the root of the tail (m, ≥ 0). */
-export const buttockOverhang = () => Math.max(0, REST.tail[0][2] - TORSO_Z0);
+/** How far the point of buttock reaches behind the visible root of the tail hair (m, ≥ 0). */
+export const buttockOverhang = () => Math.max(0, TAIL_PTS[0][2] - TORSO_Z0);
 
 /**
  * Plumb line from the point of buttock: how far it falls behind the hock joint of the standing
@@ -207,8 +207,8 @@ export function hindquarterGap(geometry) {
 
 /**
  * Side view of posed vertices: area (m²) of the see-through holes inside the silhouette of the
- * left half of the body (x ≥ `midline`, so the tail is left out) within the box [z0, z1] × [y0, y1]. The triangles are rasterised
- * into a grid; background cells that cannot reach the border of the box are holes (open air next
+ * left half of the body (x ≥ `midline`, so the tail is left out) within the box [z0, z1] × [y0, y1].
+ * The triangles are rasterised into a grid; background cells that cannot reach the border of the box are holes (open air next
  * to the body does not count). `positions` is a flat x, y, z array, `index` the triangle indices.
  */
 export function enclosedHoleArea(positions, index, [z0, z1, y0, y1], cell = 0.01, midline = 0.08) {

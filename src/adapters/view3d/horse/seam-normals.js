@@ -5,7 +5,8 @@ import { smoothstep } from './math.js';
 
 /**
  * Turns the normals of `targets` (vertex ids) towards the normal of the nearest vertex of
- * `anchors`: fully within `near`, not at all beyond `far`, smoothly in between; the optional `fade(vertexId)` (0..1) scales the effect per vertex.
+ * `anchors`: fully within `near`, not at all beyond `far`, smoothly in between; the optional
+ * `fade(vertexId)` (0..1) scales the effect per vertex.
  * Mutates `normals` (flat xyz array); `positions` is flat xyz as well.
  */
 export function blendSeamNormals(

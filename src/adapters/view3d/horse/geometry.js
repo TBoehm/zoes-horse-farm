@@ -99,10 +99,10 @@ const samples = (n, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => ler
 // z, topline, underline, half width, height of the widest point (0 bottom .. 1 top),
 // top taper, bottom taper, notch at the bottom between the legs
 const TORSO = table([
-  [-0.82, 1.47, 1.22, 0.05, 0.5, 0.78, 0.8, 0.2],
-  [-0.78, 1.53, 1.1, 0.17, 0.4, 0.8, 0.8, 0.3],
-  [-0.7, 1.6, 0.98, 0.225, 0.4, 0.82, 0.8, 0.34],
-  [-0.59, 1.645, 0.96, 0.265, 0.42, 0.94, 0.8, 0.26],
+  [-0.82, 1.47, 1.22, 0.05, 0.5, 0.78, 0.8, 0.1],
+  [-0.78, 1.53, 1.16, 0.17, 0.4, 0.8, 0.8, 0.15],
+  [-0.7, 1.6, 1.06, 0.225, 0.4, 0.82, 0.8, 0.18],
+  [-0.59, 1.645, 1.0, 0.265, 0.42, 0.94, 0.8, 0.15],
   [-0.44, 1.66, 0.96, 0.29, 0.47, 1.0, 0.8, 0.12],
   [-0.3, 1.63, 0.94, 0.29, 0.58, 0.96, 0.9, 0.0],
   [-0.14, 1.595, 0.865, 0.296, 0.48, 0.86, 0.86, 0.0],
@@ -303,10 +303,10 @@ const UPRIGHT_K1 = 3.95;
 const X_AXIS = V([1, 0, 0]);
 const DOWN = V([0, -1, 0]);
 
-/** Share of the pelvis bone in the back-facing vertices of the upper hind leg. */
 /** Distances (m) from the torso within which thigh normals blend into the torso normals. */
 const SEAM_BLEND = { near: 0.03, far: 0.13 };
 
+/** Share of the pelvis bone in the back-facing vertices of the upper hind leg. */
 const HAM_PELVIS_SHARE = 0.3;
 
 function makeLeg(front, side) {
@@ -439,7 +439,11 @@ function addEyelids(builder, D) {
 
 // ------------------------------------------------------------------------------------------
 // Tail
-const TAIL_PTS = [
+/**
+ * Centre line of the tail hair. The first point lies 3 cm in front of the tail bone (REST.tail[0])
+ * so the hair grows out of the croup instead of starting at its end.
+ */
+export const TAIL_PTS = [
   [0, 1.55, -0.74],
   [0, 1.47, -0.88],
   [0, 1.31, -0.965],
