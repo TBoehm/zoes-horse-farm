@@ -349,16 +349,20 @@ Ergänzende Festlegungen:
   keiner der drei ändert `held` (die Hand bleibt gewählt, R20). Ein ausgegrauter Button
   (Einstreuen in schmutziger Box) sendet kein `pick`.
 - Der Effekt `moveIn` entsteht beim Eintritt in die Ansicht `moveIn(box)`, also mit dem Beginn der
-  Einzugs-Animation; der Einzug ist damit sofort gespeichert (R26). Beginnt der Einstieg direkt
-  mit einem Einzug, liefert schon `enterStable` diesen Effekt. `moveInDone` meldet nur das Ende der
-  Animation. Geht während eines Einzugs die 3D-Darstellung verloren, sendet der Bildschirm
-  `moveInDone` (der Einzug gilt als abgeschlossen, R10); nach der Wiederherstellung steht das Pferd
-  in seiner Box.
+  Einzugs-Animation; der Einzug ist damit sofort gespeichert (R26). Beginnt der Einstieg direkt mit
+  einem Einzug, liefert schon `enterStable` diesen Effekt. `moveInDone` meldet nur das Ende der
+  Animation. Geht während eines Einzugs die 3D-Darstellung verloren, meldet `move-in.js` das Ende
+  des Schritts, und der Bildschirm sendet `moveInDone` (der Einzug gilt als abgeschlossen, R10);
+  nach der Wiederherstellung steht das Pferd in seiner Box.
 - `openRide` → `select`, `rideChoice`: Die Wahl ist sofort bedienbar; „Zurück" bricht ein noch
   laufendes Satteln ab (`play('saddleUp').cancel()`, R28).
-- Geht während `run` die 3D-Darstellung verloren, sendet der Bildschirm `back` (Ablauf endet wie
-  mit „Zurück", R10, R22). Im Hintergrund (Fenster versteckt) läuft keine Zeit; der Ablauf geht
-  danach weiter.
+- Geht während `run` die 3D-Darstellung verloren, sendet die Auswahl „Nach dem Ritt"
+  (`selections/after-ride.js`, sie hat den Ablauf gestartet) `back` (Ablauf endet wie mit „Zurück",
+  R10, R22); der Bildschirm reicht nur die Meldung „Verlust" weiter und sendet selbst kein `back`.
+  Die zufriedene Reaktion nach einem so beendeten Ablauf kommt erst nach der Wiederherstellung
+  (R17); die Meldung „Wiederherstellung" erreicht die Auswahl-Datei deshalb auch dann, wenn die
+  Auswahl schon geschlossen ist. Im Hintergrund (Fenster versteckt) läuft keine Zeit; der Ablauf
+  geht danach weiter.
 
 Einstieg (R8): `queue = [help, falls !helpSeen] + [moveIn(b) für b in pending aufsteigend] + Ziel`;
 Ziel ist `aisle(selectedBox)` bei `menu`, sonst `close(selectedBox)`. Nach `moveIn` folgt immer der
@@ -467,17 +471,33 @@ Hit = { kind: 'box', box } | { kind: 'spot', spot, point } | { kind: 'pet', poin
 StableHorse = { setAppearance({ coat, marking, size }), setTier('full' | 'calm'),
   setLook({ dirt: {[spot]: 0..1}, sweat: 0..1, wet: 0..1 }), setBlanket(on), setTack(t /* 0..1 */),
   setCare({ head: 'manger' | 'trough' | 'camera' | null, eating: boolean, hoof: SpotId | null }),
-  emote(kind /* 'content' | 'snort' | 'nudge' | 'whinny' | 'full' | 'chew' | 'drink' */) }
+  emote(kind /* 'content' | 'snort' | 'nudge' | 'whinny' | 'full' | 'chew' | 'drink' */)
+    -> seconds }
 ```
 
 Festlegungen zur Schnittstelle:
 
-- `play('wash')` meldet über `onJet` genau ein `start` und genau ein `end`, auch bei `cancel()`
-  (kein `start` ohne `end`); der Aufrufer schaltet damit das Wasser-Geräusch.
+- `play('wash')` meldet über `onJet` höchstens ein `start` und zu jedem `start` genau ein `end`,
+  auch bei `cancel()`. Wird der Ablauf abgebrochen, bevor der Strahl beginnt, kommt keine Meldung.
+  Der Aufrufer schaltet damit das Wasser-Geräusch.
+- `play('moveIn', box, { appearance })` bekommt in `opts` das Aussehen des neuen Pferdes
+  (`{ size, coat, marking }` aus dem Lesemodell) und legt damit das Pferd am Eingang der Gasse an;
+  ohne diese Angabe gibt es keinen Einzug.
+- `debugState().runPlaying` ist wahr vom Start eines mit `play` gestarteten Ablaufs, bis `done`
+  auflöst oder `cancel()` gerufen wurde. `play('wash').done` löst auf, sobald das Pferd wieder in
+  der Box steht; das Trocknen des Fells danach gehört nicht zum Ablauf.
+- `emote(kind)` liefert die Dauer der Reaktions-Bewegung in Sekunden (bei `content` nur die
+  Bewegung, ohne das Ausklingen des Glanzes). Den Haken legt STA-005 an (liefert 0), STA-011
+  füllt ihn.
+- Verlust der 3D-Darstellung: Die Stall-Szene stellt Pferde, Sattel, Decke, Haltung, gehobenen
+  Huf, Schatten-Flecken, Kamera und Schnittansicht selbst wieder her (`restoreAfterContextLoss`);
+  ein neues `setRoster` ist dafür nicht nötig (R10).
 - `setCare` übernimmt nur die übergebenen Felder. `setRoster` setzt nur Kopfziel und Fressen
   (`head`, `eating`), nie den gehobenen Huf. Den Huf (`hoof`) hebt allein die Putz-Auswahl
-  (`selections/groom.js`, STA-019) und setzt ihn wieder ab: beim Wechsel der Stelle oder des
-  Werkzeugs, beim Schließen der Auswahl und beim Verlassen der Nahansicht.
+  (`selections/groom.js`, STA-019) über `stable.horse(box).setCare({ hoof })` und setzt ihn
+  wieder ab: beim Wechsel der Stelle oder des Werkzeugs, beim Schließen der Auswahl und beim
+  Verlassen der Nahansicht. Das Stall-Pferd (`StableHorse`) merkt sich die zuletzt gesetzten
+  Werte; daraus liest `debugState()`.
 - `setLook` übernimmt ebenfalls nur die übergebenen Werte. `setRoster` setzt nur `dirt` und
   `sweat`, nie `wet`; `wet` setzt allein die Zeitleiste des Abspritzens. Ein Nachführen des
   Bestands ändert den Stand der Nässe nicht.
@@ -518,7 +538,7 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
 | --- | --- | --- | --- |
 | Pferd vor der Kamera | `full`, Detail `low`, animiert | `full`, Detail `medium`, animiert | `full`, Detail `high`, animiert |
 | übrige Pferde | `calm`: Detail `low`, eine ruhige Pose, eingefroren, kein Zeichen von Bedürfnissen (R15) | wie Niedrig | animiert, Detail `medium`, halbe Bildrate; Fressen nur ohne offenen Hunger (R9) |
-| Schatten | keine Echtzeit-Schatten, ein weicher Fleck je Pferd (`stable-horses.js`, STA-013: folgt dem Pferd in den Abläufen, zählt im Pferde-Budget) | wie Niedrig | wie Niedrig |
+| Schatten | keine Echtzeit-Schatten, ein weicher Fleck je Pferd (`stable-horses.js`, STA-013: folgt dem Pferd in den Abläufen, zählt im Dreiecks-Budget des Pferdes; ohne eigene Textur, deshalb kein Anteil in `estimateStableMB`) | wie Niedrig | wie Niedrig |
 | Dreiecke gesamt (Obergrenze) | 40 000 | 50 000 | 110 000 |
 | Draw Calls statisch | ≤ 20 | ≤ 24 | ≤ 30 |
 
@@ -564,7 +584,8 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   `{ el, music: false, ambience: 'stable', rerenderOnLang: false, destroy }` und zeichnet Texte bei
   Sprachwechsel selbst neu. Ablauf beim Öffnen: Schleier → `engine.useScene('stable')` →
   `enterStable` → Darstellung. Ablauf beim Verlassen (Effekt `leave`): Schleier →
-  `engine.useScene('arena')` → `app.go(…)`; wird der Bildschirm ohne `leave` abgebaut, fordert
+  `engine.useScene('arena')` → `app.go(…)`. Der Schleier deckt sofort (kein Einblenden) und blendet
+  erst aus, wenn das Ziel steht; wird der Bildschirm ohne `leave` abgebaut, fordert
   `destroy()` die Szene `arena` ebenfalls an. Alle anderen Bildschirme bleiben unverändert und
   fordern keine Szene an: Außerhalb des Stalls ist immer der Reitplatz aktiv (R9).
 - `care-runner.js` (STA-016) ist der eine Weg für jede Pflege-Aktion: `careFor` aufrufen, die
@@ -574,8 +595,11 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   STA-018 bis STA-020 rufen ihn nur auf. Der Aufrufer übergibt Aktion, Box und, wo vorhanden, den
   Trefferpunkt (Bewegung und Staub an der Stelle). Bei Trockenführen und Abspritzen schiebt der
   Pflege-Weg die zufriedene Reaktion auf, bis der Aufrufer das Ende oder den Abbruch des Ablaufs
-  meldet (R17). Die zufriedene Reaktion ist auch einzeln abrufbar (nach einem Einzug, STA-022); es
-  gibt nur diese eine Fassung. Beim Abspritzen beginnt und endet das Wasser-Geräusch mit dem
+  meldet (R17). Die Meldung `newHorses` kommt sofort mit dem Ergebnis von `careFor`, auch beim
+  Start von Trockenführen und Abspritzen; aufgeschoben wird nur die zufriedene Reaktion. Die
+  zufriedene Reaktion ist auch einzeln abrufbar (nach einem Einzug, STA-022) und meldet ihr Ende;
+  es gibt nur diese eine Fassung. Solange eine Reaktions-Bewegung läuft (Dauer aus `emote`), hält
+  der Pflege-Weg `settled` auf falsch. Beim Abspritzen beginnt und endet das Wasser-Geräusch mit dem
   Wasserstrahl: Der Pflege-Weg bietet dafür „Wasser an" und „Wasser aus" an (wiederholt den
   kurzen Klang, siehe „Klang"); die Reaktion `washStart` spielt selbst kein Wasser. `setRoster` während eines laufenden Ablaufs stört den Ablauf nicht (das geführte
   Pferd bleibt auf seinem Weg).
@@ -592,10 +616,11 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
 - Feste Schnittstellen (STA-016 legt sie an, die Tickets dahinter füllen nur den Inhalt):
   - Auswahl-Dateien (`selections/*.js`): Der Rahmen `selections.js` öffnet und schließt sie. Sie
     bekommen den Platz für ihre Buttons, das Lesemodell des Pferdes, die Stall-Szene (Treffer,
-    Abläufe), die Navigation (Zustand lesen, Ereignisse senden, auch `runStart`/`runEnd`), den
-    Pflege-Weg, die Zeiger-Fläche (Tipp, Strich, Ziehen im Bild, Start eines Ziehens auf einem
-    ihrer Buttons), das Symbol am Zeiger und die Meldungen des Bildschirms (Effekt `cancelRun`,
-    Verlust und Wiederherstellung der 3D-Darstellung, Bestand nachgeführt).
+    Abläufe und `horse(box)` für die Haltung des Pferdes, etwa den gehobenen Huf), die Navigation
+    (Zustand lesen, Ereignisse senden, auch `runStart`/`runEnd`), den Pflege-Weg, die Zeiger-Fläche
+    (Tipp, Strich, Ziehen im Bild, Start eines Ziehens auf einem ihrer Buttons), das Symbol am
+    Zeiger und die Meldungen des Bildschirms (Effekt `cancelRun`, Verlust und Wiederherstellung der
+    3D-Darstellung, Bestand nachgeführt).
   - `ride-choice.js`: wird mit der Ansicht `rideChoice` geöffnet und geschlossen; bekommt die
     Effekte `select` und `leave` (Ziele freier Modus und Parcours-Auswahl), die Box, den Platz für
     ihre Buttons, die Stall-Szene, die Navigation, den Stall-Dienst, die Dienste der App, den einen
@@ -615,20 +640,32 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
     Ansicht `help` nicht erreichbar.
   - `appearance-editor.js` (Fassung aus STA-016): bekommt die Box, das Lesemodell des Pferdes, den
     Stall-Dienst, die Navigation (Zustand lesen, auch `editorMode`; Ereignisse senden, auch
-    `editorDone`), das Nachführen des Bestands und den Platz für seine Bedienelemente; STA-017
-    ändert danach nur diese Datei.
+    `editorDone`), das Nachführen des Bestands und den Platz für seine Bedienelemente. „Zurück"
+    legt die Datei selbst in diesem Platz an (sendet `back`); das HUD zeigt in der Ansicht `editor`
+    kein eigenes „Zurück". In der Fassung „nach dem Einzug" steht dort stattdessen „Weiter"
+    (STA-017). STA-017 ändert danach nur diese Datei.
   - Jeder Platz für Buttons verlangt beim Anlegen eines Buttons eine Kennung; nur so erscheint der
     Button im Testhaken (`buttons`).
   - `stable-icons.js` (STA-016) enthält schon alle Symbole für Futter, Werkzeuge, Hand, Mistgabel,
-    Stroh, Trockenführen, Abspritzen und Decke (alle `stable.item.*`) sowie die Bedürfnis-Symbole;
-    spätere Tickets ändern die Datei nicht.
+    Stroh, Trockenführen, Abspritzen und Decke (alle `stable.item.*`), die Bedürfnis-Symbole und
+    die Symbole der zwei Buttons der Wahl nach „Reiten" (freier Modus, Parcours); spätere Tickets
+    ändern die Datei nicht. Die Stall-Tipps (STA-023) nutzen nur diese Symbole. Das Symbol „neues
+    Pferd" liegt in `announce-toast.js` (STA-022); `menu.js` und die Ergebnisanzeige nutzen es von
+    dort.
+  - Fehlt einem späteren Ticket an einer festen Schnittstelle etwas, erweitert es sie nur additiv
+    (ein weiteres Feld oder ein weiterer Parameter, kein Umbau, kein geändertes Verhalten für
+    andere), nennt das in seinem Bericht und trägt es hier nach. Ein weiteres Symbol liegt dann in
+    der eigenen Datei des Tickets.
 - Aufbau: Bühne (`.stable-stage`, durchsichtig, nimmt Zeiger-Ereignisse für die 3D-Szene) und HUD.
   HUD der Gasse: „Zurück", „?", zwei Pfeile, Box-Schilder (DOM, an 3D-Ankern ausgerichtet,
   `pointer-events: none`: ein Tipp auf ein Schild trifft die Box dahinter). Belegte Box: Name des
   Pferdes; freie Box: Symbol und kurzer Text der Bedingung (R4, R5). HUD der
   Nahansicht: „Zurück", Name, Bedürfnis-Symbole, „?", zwei Pfeile, sieben Buttons. Eine offene
   Auswahl **ersetzt** die sieben Buttons, die Pfeile und den ?-Button durch ihre Buttons plus
-  „Zurück" (R6).
+  „Zurück" (R6). In den Ansichten `moveIn` und `help` zeigt das HUD keine Buttons (kein „Zurück",
+  keine Pfeile, keine sieben Buttons, kein Platz für den ?-Button); sichtbar ist dort nur, was
+  `move-in.js` bzw. `stable-help.js` in ihren Platz legen. In `editor` zeigt das HUD ebenfalls
+  keine eigenen Buttons, in `rideChoice` nur „Zurück".
 - Laden: Schlägt `useScene('stable')` fehl oder geht die 3D-Darstellung hinter dem Schleier
   verloren, erscheint die Hinweis-Ebene wie bei jedem Verlust (R10); das Kind bleibt nie hinter
   dem Schleier hängen.
@@ -653,9 +690,13 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   ändert sich mit dem Tipp, eine noch laufende Bewegung springt zur neuen Stelle, es gibt keine
   Warteschlange (R23).
 - `reactions.js` (rein): `ReactionId → { emote, sfx, burst, bubbleKey }`; vollständig für alle
-  `REACTIONS` (Test). Texte neutral-freundlich (R15). Fest: `enjoysPet` → `emote('nudge')` mit
-  Schnauben (R20, R34); die zufriedene Reaktion (R17) → `emote('content')` (Ohren entspannt,
-  Glanz) mit Schnauben und Wiehern.
+  `REACTIONS` (Test). Texte neutral-freundlich (R15). `sfx` nennt einen Klang oder eine Liste von
+  Klängen. Fest: `enjoysPet` → `emote('nudge')` mit Schnauben (R20, R34); die zufriedene Reaktion
+  (R17) → `emote('content')` (Ohren entspannt, Glanz) mit Schnauben und Wiehern; `eats` →
+  `emote('chew')` mit Klang `chew`; `drinks` → `emote('drink')` mit Klang `water`; `full` →
+  `emote('full')` ohne `chew` (R16, R18); `dirtFalls`, `spotDone` und `toolDone` → Klänge `brush`
+  und `dirtFall` und `burst('dust')` am Trefferpunkt; `alreadyClean` → kein Staub, kein `dirtFall`
+  (R19); `bedded` → Klang `straw` und `burst('straw')`; `mucked` → `burst('straw')` (R21).
 - Tastatur: eigener `keydown`-Handler des Bildschirms (nur solange `app.current === 'stable'`):
   Pfeil links/rechts, Enter, Esc. Esc wirkt auch, wenn das Namensfeld den Fokus hat (R7, R26);
   Pfeiltasten und Enter wirken in Eingabefeldern nicht.
