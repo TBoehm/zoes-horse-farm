@@ -368,7 +368,10 @@ daraus den tatsächlichen Moment `{ share, offset }`: Die Beine brauchen `contac
 nach Absprungbeginn, also wartet ein geometrisch früherer Kontakt (sehr naher Absprung) darauf; die
 Brust ist dann an der Stange vorbei und die Hufe liegen hinter ihr an der Stange, aber höchstens
 `contact.maxTrail` (0,4 m). Würde das Warten sie weiter zurückfallen lassen, fällt die Stange
-früher, wenn sie `maxTrail` hinter der Brust sind (`share` = Grenzwert, `offset` = −maxTrail). Die
+früher, wenn sie `maxTrail` hinter der Brust sind (`share` = Grenzwert, `offset` = −maxTrail);
+in diesem Zweig (voller Galopp 7-8 m/s, schräg ab etwa 5,8 m/s) sind die Hufe am Fall-Frame nicht
+immer an der Stange, sondern bis etwa 0,45 m entlang und 0,26 m in der Höhe entfernt (bekannter
+Rest, nachverfolgt in SRT-018, AK 5). Die
 Sim hält die Stange bis `s >= contactShare` und gibt `railDown` erst dann aus; `jumpPhase` macht aus
 dem Anteil Phase/Fortschritt = `horse.jump.contactAt`. Die Hinterbeine berühren also später.
 Der View (`view3d/horse/poses.js` `applyContact`) bekommt Beinpaar, `contactAt`, `contactTop`

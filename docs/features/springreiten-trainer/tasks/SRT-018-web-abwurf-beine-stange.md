@@ -47,11 +47,16 @@ Messung am gerenderten Modell (Abstand jedes Vertex des Skinned Mesh zu den Stan
   Landung (zurück, vor, zurück), in 9 von 97 Fällen über 0,2 m/Bild und mehr als das 1,15-fache des
   sauberen Sprungs (Oxer 0,7 bei 8 m/s: 0,49 gegenüber 0,32). Eine kürzere Lösung bei wenig Restzeit
   wurde probiert und verschlechterte den Sweep (8 → 15 von 36), deshalb offen.
-- Vollgalopp-Selbstsprung (7-8 m/s) und späte Leertaste: die Stange fällt (`maxTrail`-Zweig von
-  `contactMoment`), bevor die Hufe sie erreichen; Hufe am Fall-Frame bis 0,24 m von der Stange
-  entfernt, 19 von 634 Abwürfen, Zahlen in SRT-016 (0 % der Abwürfe bis 6,5 m/s, 7,3 % bei
-  7 m/s, 10,8 % bei 8 m/s). In jedem gemessenen Fall liegt ein Huf 1-2 Bilder (17-50 ms) vor oder
-  nach dem Fall innerhalb der Toleranz.
+- Vollgalopp (7-8 m/s, Absprung vom nahen Zonenrand bis zum letzten Absprungpunkt, späte
+  Leertaste) und schräges Anreiten (20-28°, Absprung am letzten Punkt, ab etwa 5,8 m/s): die Stange
+  fällt (`maxTrail`-Zweig von `contactMoment`), bevor die Hufe sie erreichen; die Hufe des
+  berührenden Paars sind am Fall-Frame bis etwa 0,45 m entlang und 0,26 m in der Höhe entfernt
+  (Steilsprung 0,7 m bei 8 m/s, 10°, Selbstsprung: -0,42/0,26; 0°, naher Zonenrand: -0,34/0,17;
+  Steilsprung 0,7 m bei 5,8 m/s, 28°: -0,23/0,08; Steilsprung 0,85 m bei 6,2 m/s, 20°: +0,27/0,04).
+  Im Sweep (nur der lockerere Maßstab „ein Huf irgendeines Beins“) 19 von 634 Abwürfen ohne Huf in
+  der Toleranz, 7,3 % bei 7 m/s, 10,8 % bei 8 m/s, Zahlen in SRT-016. Ein Huf liegt meist 1-4
+  Bilder (17-67 ms bei 60 fps) vor oder nach dem Fall innerhalb der Toleranz; Ausnahme Oxer 0,7 bei
+  8 m/s, 20°, Selbstsprung (nächster Huf 15 cm über der Stange, 2 Bilder nach Fallbeginn).
 - Lösen der Vorderhufe nach einer Vorderberührung: die Vorderhufe bewegen sich relativ zum Pferd
   bis 0,55 m je Bild im Absprung und 0,46 m im Lösen, der saubere Sprung vom selben Absprung
   0,16-0,17 m (Steilsprung 0,7 m bei 5,8 m/s, Selbstsprung am letzten Punkt); Kreuz 0,45 m im
@@ -74,8 +79,9 @@ Berührung, nicht als Durchdringen.
 ## Scope
 - In: Beinhaltung im Absprung und in der Landung sauberer und abgeworfener Sprünge, Schwanz in der
   Landung, Landeabstand (`tuning.js`), für Kreuz, Steilsprung, Oxer und Kombinationen;
-  Zeitpunkt des Falls im vollen Galopp (7 bis 8 m/s) bei Absprung am letzten Absprungpunkt und
-  bei später Leertaste; Lösen der Vorderhufe nach einer Berührung.
+  Zeitpunkt des Falls im vollen Galopp (7 bis 8 m/s) bei Absprung vom nahen Zonenrand bis zum
+  letzten Absprungpunkt und bei später Leertaste sowie beim schrägen Anreiten (20-28°) am letzten
+  Punkt; Lösen der Vorderhufe nach einer Berührung.
 - Out: Risiko-Regeln (Regel 18), Fehlerpunkte, Sterne, Wiederaufbau.
 
 ## Design (SSoT)
@@ -93,9 +99,11 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 - [ ] Oxer mit Hinterkontakt auf der vorderen Stange: kein Hinterfessel in der stehenden hinteren
   Stange (auch bei 8 m/s); schnelle Hinterkontakt-Abwürfe (7-8 m/s) schwingen die Hinterhufe nicht
   zurück-vor-zurück (Hufschritt höchstens das 1,15-fache des sauberen Sprungs) (Regeln 23, 24).
-- [ ] Am Fall-Frame liegt ein berührender Huf höchstens 0,15 m entlang und 0,1 m in der Höhe von
-  der Stange, auch bei 7-8 m/s für Selbstsprung (letzter Absprungpunkt) und späte Leertaste
-  (letzter Punkt + 0,05 m); gemessen wie in knock.test.js (Regel 23).
+- [ ] Am Fall-Frame liegen die Hufe des berührenden Beinpaars (jeder Huf des Paars, nicht nur
+  einer) höchstens 0,15 m entlang und 0,1 m in der Höhe von der Stange, auch bei 7-8 m/s für
+  Absprünge vom nahen Zonenrand bis zum letzten Absprungpunkt und späte Leertaste (letzter Punkt +
+  0,05 m) sowie schräg (0-28°, ab etwa 5,8 m/s am letzten Punkt und bei später Leertaste); gemessen
+  genau wie in knock.test.js (Regel 23).
 - [ ] Nach einer Vorderberührung bewegen sich die Vorderhufe je Bild höchstens 1,15-mal so schnell
   (relativ zum Pferd) wie im sauberen Sprung vom selben Absprung (Regel 24).
 - [ ] Die Hufposition am Fall-Frame (knock.test.js) und die Geschmeidigkeit (continuity.test.js)

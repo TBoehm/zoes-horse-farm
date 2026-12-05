@@ -54,25 +54,35 @@ Kreuz 0,45 m im Trab und Galopp, jeweils gerade; zusätzlich Steilsprung 0,7/0,8
 20° und 28° (Absprung in und hinter der Zone). Außerhalb dieses Bereichs gilt die Toleranz nicht:
 Beim Selbstsprung (Absprung am letzten Punkt, 0,3 m) und bei späten Leertaste-Drücken (letzter
 Punkt + 0,05 m) im vollen Galopp (7-8 m/s; 8 m/s ist `canterMax` und wird mit gehaltenem W erreicht)
-oder bei 20-28° fällt die Stange bei Vorderkontakt, bevor die Beine sie erreichen können
-(`maxTrail`-Zweig von `contactMoment`: die Stange fällt rund 0,09 s nach Absprungbeginn). Gemessen
+oder bei 20-28° (Absprung am letzten Punkt oder bei später Leertaste, ab etwa 5,8 m/s; vom
+Zonenmitte nach außen hält die Toleranz) fällt die Stange bei Vorderkontakt, bevor die Beine sie
+erreichen können (`maxTrail`-Zweig von `contactMoment`: die Stange fällt rund 0,09 s nach Absprungbeginn). Gemessen
 in 634 Abwürfen am gerenderten Modell (Kreuz 0,45 m, Steilsprung 0,7/0,85 m, Oxer 0,7/0,7;
-4,5-8 m/s; 0°/10°/20°): in 19 Läufen berührt am Fall-Frame kein Huf die Stange innerhalb von
-0,15 m entlang und 0,1 m Höhe; nach Abwurf-Risiko gewichtet 3,4 % insgesamt, 0 % bis 6,5 m/s,
-7,3 % bei 7 m/s, 10,8 % bei 8 m/s. Beispiele: Steilsprung 0,85 m bei 8 m/s: Hufe +0,47 m
+4,5-8 m/s; 0°/10°/20°): in 19 Läufen berührt am Fall-Frame kein einziger Huf (der lockerere Maßstab: ein Huf
+irgendeines Beins) die Stange innerhalb von 0,15 m entlang und 0,1 m Höhe; nach Abwurf-Risiko
+gewichtet 3,4 % insgesamt, 0 % bis 6,5 m/s, 7,3 % bei 7 m/s, 10,8 % bei 8 m/s. Diese Anteile
+zählen nur Läufe ganz ohne Huf in der Toleranz; der strengere Maßstab von AK 2 (jeder Huf des
+berührenden Paars) wird bei Absprung am letzten Punkt schräg schon ab 5,8 m/s verfehlt (siehe
+unten und AK 2). Beispiele: Steilsprung 0,85 m bei 8 m/s: Hufe +0,47 m
 entlang/+0,06 m Höhe und -0,31 m/+0,17 m; Oxer 0,7 bei 8 m/s: +0,32/+0,03 und -0,37/+0,20;
 Vorderkontakt bei 7-7,5 m/s: Hufe 0,16-0,41 m hinter der Stange (Kreuz 0,45 m bei 7,5 m/s: 0,41 m,
 Steilsprung 0,7 m bei 7,5 m/s: 0,25 m, Steilsprung 0,85 m bei 6,2 m/s, 20°: 0,27 m). Bei 8 m/s
-liegen die Hufe zu beiden Seiten der Stange (vordere Hufe bis 0,45 m dahinter, hintere bis 0,52 m
+liegen die Hufe zu beiden Seiten der Stange (vordere Hufe bis 0,45 m dahinter, am Fall-Frame bis
+0,42 m entlang und 0,26 m Höhe: Steilsprung 0,7 m bei 8 m/s, 10°, Selbstsprung; hintere bis 0,52 m
 davor und bis 0,375 m über der Oberkante); in 15 von 72 Läufen eines Phasen-Sweeps (Selbstsprung,
 0,3 m) ist das berührende Beinpaar am Fall-Frame mehr als 0,10 m von der Stange entfernt (schlimmster
-Fall 0,238 m). Die echten Berührungen liegen 3-4 Bilder früher (Vorderbein läuft beim Absprung durch
+Fall 0,238 m). Messungen am Fall-Frame (60 fps, rng zieht immer Abwurf, jeder Huf des berührenden Paars,
+Absprung am letzten Punkt wenn nicht anders genannt): Steilsprung 0,7 m bei 5,8 m/s, 28°: dz -0,23/dy 0,08
+und -0,17/0,05 (in ±4 Bildern kein Bild mit einem Huf in beiden Toleranzen); Steilsprung 0,85 m bei
+6,2 m/s, 20°: +0,27/0,04; Steilsprung 0,7 m bei 6,5 m/s, 20°: +0,17/0,02; Steilsprung 0,7 m bei
+8 m/s, 0°, Absprung am nahen Zonenrand (nicht letzter Punkt): -0,34/0,17. Gerade Anritte bis
+6,5 m/s halten die Toleranz über die ganze Zone und ab 0,30 m. Die echten Berührungen liegen 3-4 Bilder früher (Vorderbein läuft beim Absprung durch
 die Stange, älteres Verhalten) und 1-3 Bilder später (die Haltung zieht die Hufe auf die fallende
 Stange zurück, das liest sich als kurzes Zurückpeitschen); die ganze Folge dauert rund 67 ms
 innerhalb eines Sprungs von 11 Bildern, im Bild davor beträgt der Abstand bis 0,2 m (0,07-0,22 m).
 Meist streift ein Huf die Stange 1-12 cm darüber innerhalb von 2-3 Bildern nach dem Fall und es
-bleibt ein Schlag; Ausnahme: Oxer 0,7 bei 8 m/s, 20°, Selbstsprung, wo der nächste Huf 2 Bilder
-nach Fallbeginn 15 cm über der Stange liegt. Grund: Bei diesen Geschwindigkeiten lässt der
+bleibt ein Schlag; Ausnahme (nicht innerhalb von 1-2 Bildern): Oxer 0,7 bei 8 m/s, 20°,
+Selbstsprung, wo der nächste Huf 2 Bilder nach Fallbeginn 15 cm über der Stange liegt. Grund: Bei diesen Geschwindigkeiten lässt der
 `maxTrail`-Zweig die Stange fallen, bevor der View die Beine zur Stange bewegen kann; ein kleineres
 `maxTrail` (0,2-0,3 m) wurde gemessen und war nicht besser, weil dann der Sweep 0,30-0,70 m die
 Toleranz verfehlt. Bewusst nicht in diesem Ticket behoben (Risiko: ein Eingriff in die
@@ -80,11 +90,14 @@ Fallzeit verschiebt die gemessenen Sweeps), nachverfolgt in SRT-018 (Scope und e
 Akzeptanzkriterium dort).
 
 Entscheidung 2026-12-05 (Koordinator, vom Nutzer delegiert): Der Rest im vollen Galopp (7 bis
-8 m/s, Absprung am letzten Absprungpunkt oder späte Leertaste, 0 % der Abwürfe bis 6,5 m/s, 7,3 %
-bei 7 m/s, 10,8 % bei 8 m/s) wird für SRT-016 akzeptiert und in SRT-018 verfolgt. In jedem
-gemessenen Fall liegt ein Huf 1-2 Bilder vor oder nach dem Fall an der Stange (Toleranz 0,15 m
-entlang, 0,1 m Höhe); „die Stange fällt ohne jede Berührung“ kommt nicht mehr vor. Keine
-Code-Änderung dafür in SRT-016; AK 2 nennt Bereich und Ausnahme.
+8 m/s, Absprung vom nahen Zonenrand bis zum letzten Absprungpunkt oder späte Leertaste, 7,3 % der
+Abwürfe bei 7 m/s, 10,8 % bei 8 m/s; das Maß „kein Huf in der Toleranz“) und bei schrägem
+Anreiten (20-28°, Absprung am letzten Punkt oder späte Leertaste, ab etwa 5,8 m/s) wird für
+SRT-016 akzeptiert und in SRT-018 verfolgt. Ein Huf liegt am Fall-Frame in jedem gemessenen Fall
+ausser dem Oxer bei 8 m/s, 20° (siehe Kontext) innerhalb von 1-4 Bildern vor oder nach dem Fall an
+der Stange (Toleranz 0,15 m entlang, 0,1 m Höhe); „die Stange fällt ohne jede Berührung“ kommt nicht
+mehr vor. Die Hufe des Paars sind am Fall-Frame bis etwa 0,45 m entlang und 0,26 m Höhe entfernt.
+Keine Code-Änderung dafür in SRT-016; AK 2 nennt Bereich und Ausnahme.
 
 Bekannte Einschränkungen (nicht Teil dieses Tickets; Folgeticket [SRT-018](SRT-018-web-abwurf-beine-stange.md)
 mit Messwerten):
@@ -149,27 +162,34 @@ Kein neues UI. Nur Bewegung des Pferdes und Zeitpunkt des Stangenfalls ändern s
 - [x] Bei einem Abwurf ist der höchste Punkt des Sprungs deutlich niedriger als bei einem sauberen
   Sprung über dasselbe Hindernis, so dass Vorder- oder Hinterbeine die Stange erreichen (Regel 23); dass die Hufe die Stange
   erreichen, gilt im Bereich von AK 2, nicht im vollen Galopp bei Absprung am letzten Punkt (dort
-  bis 2 Bilder daneben, siehe AK 2 und SRT-018). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance; src/domain/sim/jump.test.js › Contact group of a knockdown › a knocked jump flies lower than a clean one but above the pole; src/adapters/view3d/horse/poses.test.js › knocked jump poses › at the contact the hooves are at the pole top and at the contact offset; src/adapters/view3d/horse/knock.test.js › knocked jump: the hooves are at the pole at the frame it falls (Hufhöhe am Fall-Frame ≤ 0,1 m neben der Stangenoberkante, Absprungabstand-Sweep in 0,02-m-Schritten bei 60 und 30 fps, am gerenderten Modell gemessen))
+  bis 4 Bilder daneben, auch schräg ab etwa 5,8 m/s, siehe AK 2 und SRT-018). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance; src/domain/sim/jump.test.js › Contact group of a knockdown › a knocked jump flies lower than a clean one but above the pole; src/adapters/view3d/horse/poses.test.js › knocked jump poses › at the contact the hooves are at the pole top and at the contact offset; src/adapters/view3d/horse/knock.test.js › knocked jump: the hooves are at the pole at the frame it falls (Hufhöhe am Fall-Frame ≤ 0,1 m neben der Stangenoberkante, Absprungabstand-Sweep in 0,02-m-Schritten bei 60 und 30 fps, am gerenderten Modell gemessen))
 - [x] Die Stange beginnt erst zu fallen, wenn die Hufe des berührenden Beinpaars die Stange
   erreichen (Hufe höchstens 0,15 m entlang und 0,1 m in der Höhe von der Stange); fällt die Stange durch die
   Hinterbeine, fällt sie später als bei einer Berührung mit den Vorderbeinen (Regel 23). Das gilt
-  für Anritte bis 6,5 m/s über die ganze Absprungzone und davor ab 0,30 m sowie schräg bis 28°;
-  im vollen Galopp (7 bis 8 m/s) mit Absprung am letzten Absprungpunkt oder bei später Leertaste
-  fällt die Stange höchstens 2 Bilder (17-50 ms) vor oder nach der Berührung, die Hufe sind am
-  Fall-Frame bis 0,24 m entfernt (Regel 23; Rest in SRT-018, AK 5). (Nachweis für den Bereich:
+  für gerade Anritte bis 6,5 m/s über die ganze Absprungzone und davor ab 0,30 m sowie schräg bis
+  28° ab der Zonenmitte nach außen. Ausnahme (Regel 23; Rest in SRT-018, AK 5): im vollen Galopp
+  (7 bis 8 m/s) mit Absprung vom nahen Zonenrand bis zum letzten Absprungpunkt (+ 0,05 m bei
+  später Leertaste) und bei schrägem Anreiten (20-28°) mit Absprung am letzten Punkt oder bei
+  später Leertaste ab etwa 5,8 m/s fällt die Stange bei Vorderkontakt, bevor die Beine sie
+  erreichen: die Berührung liegt bis zu 3-4 Bilder (50-67 ms bei 60 fps) vor oder nach dem Fall,
+  die Hufe des Paars sind am Fall-Frame bis etwa 0,45 m entlang und 0,26 m in der Höhe entfernt
+  (Oxer 0,7 bei 8 m/s, 20°, Selbstsprung: der nächste Huf 15 cm über der Stange, 2 Bilder nach dem
+  Fall). (Nachweis für den Bereich:
   src/adapters/view3d/horse/knock.test.js › take-off sweep 0,30-0,70 m bei 60 und 30 fps für
   Steilsprung 0,7 m und Oxer 0,7/0,7 bei 5,8 m/s, Kreuz 0,45 m bei 3,0 und 5,5 m/s, › angled
-  approach 20°/28° bei 5,8 und 6,2 m/s, › take-offs beyond the zone (Hinterbeine), › oxer, hind
+  approach 20°/28° bei 5,8 und 6,2 m/s (Absprung bei (Mitte + nah)/2, Mitte und hinter dem fernen
+  Rand; nicht am letzten Punkt), › take-offs beyond the zone (Hinterbeine), › oxer, hind
   contact on the front rail (auch 7,5 und 8 m/s); src/domain/sim/riding-sim.test.js › Visible rail
   contact on a knockdown › front legs: the pole falls when the fore hooves reach it und › hind
   legs: the pole falls when the hind hooves reach it und › the pole falls at the announced contact
   share und › front and hind contact fall at different moments of the same jump geometry;
   src/domain/sim/jump.test.js › Contact moment of a knockdown › front contact / hind contact /
-  contactMoment / the hooves trail the chest by maxTrail at most / an angled approach counts the
-  hoof offsets by cos(angle); riding-sim.test.js › very close take-off: the pole falls after the
-  legs had time. Die Tests laufen bis 6,2 m/s; die Aussage „0 % bis 6,5 m/s“ stammt aus der Messung
-  in 634 Abwürfen im Kontext oben, die Vollgalopp-Zahlen (7 bis 8 m/s) ebenfalls aus dieser
-  Messung und werden in SRT-018 mit eigenem Kriterium verfolgt.)
+  contactMoment / the hooves trail the chest by maxTrail at most / contactMoment: an
+  angled approach counts the hoof offsets along the jump by cos(angle); riding-sim.test.js › very close take-off: the pole falls after the
+  legs had time. Die Tests laufen bis 6,2 m/s; gerade Anritte bis 6,5 m/s am nahen Rand und am letzten
+  Punkt sind einmalig nachgemessen (dz höchstens 0,07 m), die Prozentzahlen im Kontext zählen nur
+  Läufe ganz ohne Huf in der Toleranz. Die Ausnahme (Vollgalopp, schräg am letzten Punkt) wird in
+  SRT-018 mit eigenem Kriterium verfolgt, die Messungen stehen im Kontext oben.)
 - [x] Beim Oxer gilt das für die gewählte Stange (vordere oder hintere) (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › oxer: the contact applies to the chosen rail (near: first, far: second), Hufe an der Stange mit Toleranz eines Schritts)
 - [x] Ein sauberer Sprung ist in Flughöhe, Ablauf und Ergebnis unverändert (Regeln 18, 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › a clean jump carries no contact flag and no contact data und › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance (Scheitel sauber `clearance`, Abwurf `knockClearance`))
 - [x] Im Galopp mit Tempo im Zielbereich, bis 0,3 m neben der Absprungzone und bis 15° schräg
