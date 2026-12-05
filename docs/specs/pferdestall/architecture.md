@@ -94,7 +94,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | `view3d/horse/` | `geometry-cache.js`, `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `blanket.js`, `care-motion.js` (rein) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
 | `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-icons.js`, `drag-ghost.js` |
-| `ui/` | `graphics-lost-overlay.js` (geteilt), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
+| `ui/` | `graphics-lost-overlay.js` (nur Stall; der Ritt-Bildschirm behält seinen bisherigen Hinweis), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
 | `input/` | `pointer-surface.js`, `stroke-gesture.js` (rein) |
 | `audio/` | `sfx.js` (+ Stall-Geräusche), `ambience.js` |
 | `platform/` | `test-hooks.js` (`stable()`, `gpuMemory()`), `render-harness.js` |
@@ -390,6 +390,9 @@ SceneModule = { kind, scene, compileRoot, setQuality(preset, opts), applyQuality
   dispose() }
 ```
 
+- Die Szenen sind in `scene-slot.js` in einer Tabelle angemeldet (`arena`, `stable`). STA-004
+  meldet unter `stable` eine kleine Test-Szene an; STA-012 ersetzt nur diesen Eintrag durch die
+  Stall-Szene. `engine.js` wird dafür nicht geändert.
 - `useScene` gibt zuerst die GPU-Seite der bisher aktiven Szene frei (`evictGpu`: `dispose()` aller
   Geometrien, Texturen, Materialien, Umgebungs- und Schatten-Ziele; die CPU-Daten bleiben, three.js
   lädt sie beim nächsten Rendern wieder hoch), dann wird die Zielszene aufgebaut bzw. wieder
@@ -450,6 +453,7 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   setBoxState(box, state, { animate }),
   setSupplies(box, { hay, water }, { animate }),   // Krippe mit/ohne Heu, Tränke gefüllt/fast leer (R15)
   anchors(box) -> { sign, door, manger, trough, bedding, mouth, closeTarget },    // Weltkoordinaten
+  spotPoints(box) -> { [SpotId]: point },   // Mitte jeder Körperstelle (STA-014, aus hit-volumes.js)
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
   pick(ray, filter) -> Hit | null,
   play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' */, box, opts) -> { done: Promise, cancel() },
@@ -465,6 +469,10 @@ StableHorse = { setAppearance({ coat, marking, size }), setTier('full' | 'calm')
 
 Festlegungen zur Schnittstelle:
 
+- `setCare` übernimmt nur die übergebenen Felder. `setRoster` setzt nur Kopfziel und Fressen
+  (`head`, `eating`), nie den gehobenen Huf. Den Huf (`hoof`) hebt allein die Putz-Auswahl
+  (`selections/groom.js`, STA-019) und setzt ihn wieder ab: beim Wechsel der Stelle oder des
+  Werkzeugs, beim Schließen der Auswahl und beim Verlassen der Nahansicht.
 - `setRoster` ist der einzige Weg, auf dem der Pflege-Zustand in die Szene kommt
   (`stable-horses.js`, STA-013): Es setzt je Pferd Aussehen, `setLook().dirt` (aus `spotDirt`),
   Schweiß, Decke und die Ruhe-Haltung (`setCare().head`: `'manger'` bei offenem Hunger, sonst
@@ -502,7 +510,7 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
 | --- | --- | --- | --- |
 | Pferd vor der Kamera | `full`, Detail `low`, animiert | `full`, Detail `medium`, animiert | `full`, Detail `high`, animiert |
 | übrige Pferde | `calm`: Detail `low`, eine ruhige Pose, eingefroren, kein Zeichen von Bedürfnissen (R15) | wie Niedrig | animiert, Detail `medium`, halbe Bildrate; Fressen nur ohne offenen Hunger (R9) |
-| Schatten | keine Echtzeit-Schatten, ein weicher Fleck je Pferd | wie Niedrig | wie Niedrig |
+| Schatten | keine Echtzeit-Schatten, ein weicher Fleck je Pferd (`stable-horses.js`, STA-013: folgt dem Pferd in den Abläufen, zählt im Pferde-Budget) | wie Niedrig | wie Niedrig |
 | Dreiecke gesamt (Obergrenze) | 40 000 | 50 000 | 110 000 |
 | Draw Calls statisch | ≤ 20 | ≤ 24 | ≤ 30 |
 
@@ -646,7 +654,10 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   Einzug, Kamerafahrt, Satteln); Browser-Tests warten auf `settled` statt auf feste Zeiten.
   `horses[]` nennt je Pferd Box, Name, Größe, offene Bedürfnisse, `saddled`, `blanketVisible` und
   `wet`. `buttons` nennt alle sichtbaren Buttons mit Kennung, Rechteck und „ausgegraut", auch die
-  der Auswahl-Dateien. `test-hooks.js` gehört STA-016; spätere Tickets ändern sie nicht.
+  der Auswahl-Dateien. `test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
+  Szenenwechsel), STA-013 (Einstieg `harness=stable`: startet `render-harness.js` statt des
+  Startbildschirms; `main.js` bleibt unverändert) und STA-016 (`stable()`, `stableEnter()`);
+  spätere Tickets ändern sie nicht. `render-harness.js` legt STA-013 an, STA-024 ergänzt sie.
   `__zhfTest.gpuMemory()`; Harness
   `?testhooks&harness=stable&level=…` mit fester Tour für Sicht-QA und Geräte-Messung. Die
   Prüf-Seite (STA-013) nutzt einen festen Beispiel-Bestand: 8 belegte Boxen, beide Größen, alle
@@ -731,6 +742,13 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   (STA-008, danach STA-015), `ride-screen.js` (STA-007 nur Lesezugriff auf das gewählte Pferd,
   danach STA-008 nur die Übergabe von `ridingUnit` an die Ritt-Sitzung, danach STA-015, danach
   STA-021, danach STA-022), `stable-screen.js` (STA-016; spätere Tickets füllen nur ihre feste Datei), `main.js` (nie parallel).
+- SRT-Konzept: Jedes Ticket ändert nur die Sätze zu seinem Verhalten und lässt die übrigen Sätze
+  einer Regel stehen. Parallele Tickets ändern nie dieselbe Regel (Regel 24: erst STA-009, danach
+  STA-015). Die Begriffe „Reiteinheit" und „reine Reitzeit" trägt STA-008 als Verweis ein. STA-024
+  prüft jede Zeile der Tabelle „Auswirkungen auf den Springreiten-Trainer" gegen den Endstand.
+- Fällt die Prüfung im Ritt (STA-015) wegen des Körperbaus oder der Sprung-Bewegung des Ponys
+  durch, behebt STA-015 das nur in den Modulen aus STA-009 (`horse/profile.js`, Posen, Bewegung),
+  nie in `horse/index.js`; braucht die Korrektur `horse/index.js`, folgt sie nach STA-011.
 
 ## Entscheidungen
 
