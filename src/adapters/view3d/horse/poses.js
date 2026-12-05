@@ -125,16 +125,25 @@ export function samplePoses(keys, J, out = new Array(POSE_SIZE)) {
 // Knocked jump (rule 23): the touching pair of legs is moved so that its hooves reach the pole.
 // The domain announces the group, the pole top and the share of the jump at which the hooves reach
 // the pole (horse.jump.contact*), plus the offsets of the hooves from the reference point
-// (TUNING.jump.contact). Around that moment the view blends the hoof position of the two legs
-// towards "pole top, contact offset", whatever the natural jump pose is at that moment. The
-// blend is a smooth envelope over J, so there is no pop at any transition (rule 24).
+// (TUNING.jump.contact) and whether the pole has fallen yet (horse.jump.fallen). Towards that
+// moment the view blends the hoof position of the two legs towards "pole top, contact offset",
+// whatever the natural jump pose is at that moment. The blend rises over J (so it starts at 0 at
+// the start of the jump), is held until the pole has fallen (a frame may land a little after the
+// contact share, and at a low frame rate several tenths of J) and is released over a fixed time,
+// not over J, so that the release takes the same number of frames however fast the take-off is.
+// Rule 24: the flattening of the body pitch that the reach needs is slew-limited per second.
 // Leg order [LF, RF, LH, RH], each [dz, dy, flex, past] as in JUMP_KEYS.
-const CONTACT_LEGS = { front: [0, 1], hind: [2, 3] };
+export const CONTACT_LEGS = { front: [0, 1], hind: [2, 3] };
 // the hoof gets this far into the pole line (m) so the touch reads as a touch
 const CONTACT_SINK = 0.02;
-// the legs move to the pole over this much of J before the contact and release over this much after
+// the legs move to the pole over this much of J before the contact (but not before J = 0)
 const CONTACT_RISE = { front: 1.4, hind: 0.8 };
+// J-based release, used when no time state is given
 const CONTACT_FALL = 0.5;
+// the contact is released over this time (s) once the pole has fallen
+export const CONTACT_RELEASE = 0.1;
+// the body pitch that the reach needs to flatten changes by at most this much per second (rad)
+const CONTACT_PITCH_SLEW = 8;
 // lowest leg pose height (m above the rest hoof) the legs reach down to in the contact pose: a
 // foreleg cannot stretch fully in the air (soft reach zone in index.js), a hind leg can
 const CONTACT_REACH_MIN = { front: 0.14, hind: -0.03 };
@@ -142,22 +151,51 @@ const REST_Z = [REST.front.hoof[2], REST.front.hoof[2], REST.hind.hoof[2], REST.
 // the horse object origin is the ground under the front hooves at rest
 const ORIGIN_Z = REST.front.hoof[2];
 
-/** Smooth 0..1..0 envelope (raised cosine) around the contact parameter Jc. */
-export function contactEnvelope(J, Jc, group = 'front') {
+/** Time state of the contact pose of one horse (reset it when no knocked jump runs). */
+export function createContactState() {
+  return { sinceFall: -1, pitch: null, e: 0 };
+}
+
+export function resetContactState(state) {
+  state.sinceFall = -1;
+  state.pitch = null;
+  state.e = 0;
+  return state;
+}
+
+/**
+ * Smooth 0..1..0 envelope (raised cosine) around the contact parameter Jc. It rises over J up to
+ * Jc (from 0 at J = 0 at the earliest). After Jc it falls over CONTACT_FALL of J, or, with
+ * `held` (0..1), it is that factor instead (1 while the pole is still up).
+ */
+export function contactEnvelope(J, Jc, group = 'front', held = undefined) {
   const rise = CONTACT_RISE[group] ?? CONTACT_RISE.front;
-  if (J <= Jc - rise || J >= Jc + CONTACT_FALL) return 0;
-  const t = J < Jc ? (Jc - J) / rise : (J - Jc) / CONTACT_FALL;
-  return 0.5 + 0.5 * Math.cos(Math.PI * t);
+  if (J >= Jc) {
+    if (held !== undefined) return held;
+    if (J >= Jc + CONTACT_FALL) return 0;
+    return 0.5 + 0.5 * Math.cos((Math.PI * (J - Jc)) / CONTACT_FALL);
+  }
+  const start = Math.max(0, Jc - rise);
+  if (J <= start) return 0;
+  return 0.5 + 0.5 * Math.cos((Math.PI * (Jc - J)) / (Jc - start));
+}
+
+/** Factor 1 → 0 of the release `t` seconds after the pole has fallen (raised cosine). */
+export function contactRelease(t) {
+  if (t <= 0) return 1;
+  if (t >= CONTACT_RELEASE) return 0;
+  return 0.5 + 0.5 * Math.cos((Math.PI * t) / CONTACT_RELEASE);
 }
 
 /**
  * Hoof of `leg` in a pose vector, relative to the horse origin on the ground (before the lift by
  * the domain height y): `along` ahead of the origin, `height` above the ground. The body pitch
- * turns the leg pose about the ground pivot, as the body is placed in index.js.
+ * turns the leg pose about the ground pivot, as the body is placed in index.js. `w`: weight of the
+ * pose in the body (pitch and pivot count by this much).
  */
-export function hoofPoint(pose, leg, out = { along: 0, height: 0 }) {
-  const p = pose[0];
-  const piv = pose[6];
+export function hoofPoint(pose, leg, out = { along: 0, height: 0 }, w = 1) {
+  const p = pose[0] * w;
+  const piv = pose[6] * w;
   const o = LEG_OFFSET + leg * 4;
   const yb = pose[o + 1];
   const zb = REST_Z[leg] + pose[o] - piv;
@@ -168,18 +206,34 @@ export function hoofPoint(pose, leg, out = { along: 0, height: 0 }) {
 
 /**
  * Moves the touching legs of the jump pose `out` (unweighted) so that at J == Jc their hooves are
- * at `lead` ahead of the origin (negative: behind) and at the pole top `top`, the body being `y`
+ * at `offset` ahead of the origin (negative: behind) and at the pole top `top`, the body being `y`
  * above the ground. Elsewhere the hooves blend smoothly back to the natural pose.
- * @param {{group: 'front'|'hind', J: number, Jc: number, top: number, y: number, offset: number}} c
+ * `w` is the weight of the jump pose in the body (the pitch and the pivot only count by this much
+ * when the horse is built, so the hoof target is computed for the pitch that is really there).
+ * With `time` ({ state, dt, fallen }) the release is by time and the pitch change is slew-limited;
+ * the envelope of this frame is left in time.state.e.
+ * @param {{group: 'front'|'hind', J: number, Jc: number, top: number, y: number, offset: number,
+ *   w?: number}} c
+ * @param {{state: {sinceFall: number, pitch: number|null, e: number}, dt: number, fallen: boolean}} [time]
  */
-export function applyContact(out, c) {
+export function applyContact(out, c, time = null) {
   const legs = CONTACT_LEGS[c.group];
-  const e = contactEnvelope(c.J, c.Jc, c.group);
-  if (!legs || e <= 0) return out;
-  const piv = out[6];
+  if (!legs) return out;
+  const w = c.w ?? 1;
+  let held;
+  if (time) {
+    const st = time.state;
+    st.sinceFall = time.fallen ? (st.sinceFall < 0 ? 0 : st.sinceFall + time.dt) : -1;
+    held = time.fallen ? contactRelease(st.sinceFall) : 1;
+  }
+  const e = contactEnvelope(c.J, c.Jc, c.group, held);
+  if (time) time.state.e = e;
+  if (e <= 0 && !(time && time.state.pitch !== null)) return out;
+  const piv = out[6] * w;
   // wanted hoof points (relative to the ground pivot frame, before the pitch is changed)
+  const p0 = out[0];
   const want = legs.map((leg) => {
-    const nat = hoofPoint(out, leg);
+    const nat = hoofPoint(out, leg, undefined, w);
     return {
       leg,
       dyNat: out[LEG_OFFSET + leg * 4 + 1],
@@ -189,32 +243,39 @@ export function applyContact(out, c) {
   });
   // A nose-up pitch lifts the forelegs so far that they cannot reach down to the pole: flatten the
   // body just enough for the hooves to get there (at most fully, towards 0).
-  const p0 = out[0];
   let k = 1;
   const reachMin = CONTACT_REACH_MIN[c.group];
-  if (Math.min(...want.map((w) => bodyDy(w, p0))) < reachMin) {
+  if (e > 0 && Math.min(...want.map((q) => bodyDy(q, p0 * w))) < reachMin) {
     let lo = 0;
     let hi = 1;
     for (let i = 0; i < 14; i++) {
       const mid = (lo + hi) / 2;
-      if (Math.min(...want.map((w) => bodyDy(w, p0 * mid))) < reachMin) hi = mid;
+      if (Math.min(...want.map((q) => bodyDy(q, p0 * w * mid))) < reachMin) hi = mid;
       else lo = mid;
     }
     k = lo;
   }
-  const p = p0 * k;
+  let p = p0 * k;
+  if (time) {
+    // the pitch of the body that is really shown changes by at most this much per second
+    const st = time.state;
+    const last = st.pitch ?? p0;
+    p = last + clamp(p - last, -CONTACT_PITCH_SLEW * time.dt, CONTACT_PITCH_SLEW * time.dt);
+    st.pitch = e <= 0 && Math.abs(p - p0) < 1e-4 ? null : p;
+  }
   out[0] = p;
-  const sp = Math.sin(p);
-  const cp = Math.cos(p);
-  for (const w of want) {
-    const o = LEG_OFFSET + w.leg * 4;
-    const dy = bodyDy(w, p);
-    out[o] = -w.h * sp + w.a * cp - (REST_Z[w.leg] - piv);
+  const pa = p * w; // the pitch of the body as it is built
+  const sp = Math.sin(pa);
+  const cp = Math.cos(pa);
+  for (const q of want) {
+    const o = LEG_OFFSET + q.leg * 4;
+    const dy = bodyDy(q, pa);
+    out[o] = -q.h * sp + q.a * cp - (REST_Z[q.leg] - piv);
     out[o + 1] = dy;
     // the leg unfolds as far as the hoof comes down
-    const q = smooth01((w.dyNat - 0.02) / 0.18);
-    const r = clamp(dy / Math.max(w.dyNat, 1e-3), 0, 1);
-    const f = 1 + (r - 1) * q;
+    const f1 = smooth01((q.dyNat - 0.02) / 0.18);
+    const r = clamp(dy / Math.max(q.dyNat, 1e-3), 0, 1);
+    const f = 1 + (r - 1) * f1;
     out[o + 2] *= f;
     out[o + 3] *= f;
   }

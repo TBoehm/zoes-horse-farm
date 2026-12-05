@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TUNING } from './tuning.js';
 import {
   contactGroup,
+  contactMoment,
   contactShare,
   difficultyOf,
   jumpPhase,
@@ -281,6 +282,28 @@ describe('Contact moment of a knockdown (rule 23)', () => {
     const h = contactShare('hind', { ...span, railU: 0 }, TUNING);
     expect(h).toBeCloseTo((0 + C.hindLag - span.u0) / (span.uEnd - span.u0), 6);
     expect(h - f).toBeCloseTo((C.hindLag + C.frontLead) / (span.uEnd - span.u0), 6);
+  });
+
+  it('contactMoment: a contact in the first instants of the jump waits for the legs to reach it', () => {
+    // a long jump of 1.2 s: the raw front contact comes at a share of about 0.04
+    const early = { ...span, railU: 0, u0: -0.3, uEnd: 2, duration: 1.2 };
+    const raw = contactShare('front', early, TUNING);
+    expect(raw * early.duration).toBeLessThan(C.minDelay);
+    const m = contactMoment('front', early, TUNING);
+    expect(m.share * early.duration).toBeCloseTo(C.minDelay, 6);
+    // the hooves are at the pole when it falls: the chest is past the pole, the offset is behind it
+    const chest = early.u0 + m.share * (early.uEnd - early.u0);
+    expect(chest + m.offset).toBeCloseTo(0, 6);
+    expect(m.offset).toBeLessThan(C.frontLead);
+  });
+
+  it('contactMoment: a later contact keeps its share and the fixed hoof offset', () => {
+    const late = { ...span, railU: 0, duration: 1.2 };
+    for (const group of ['front', 'hind']) {
+      const m = contactMoment(group, late, TUNING);
+      expect(m.share).toBeCloseTo(contactShare(group, late, TUNING), 9);
+      expect(m.offset).toBe(group === 'front' ? C.frontLead : -C.hindLag);
+    }
   });
 
   it('stays inside the jump (0..1), also for poles at the very start or beyond the landing', () => {

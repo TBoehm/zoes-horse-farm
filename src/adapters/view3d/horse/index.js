@@ -48,8 +48,11 @@ import {
   POSE_KEYS,
   POSE_SIZE,
   STOP_POSE,
+  CONTACT_LEGS,
   applyContact,
+  createContactState,
   jumpParam,
+  resetContactState,
   samplePoses,
 } from './poses.js';
 import { EAR_ANCHOR, EYE, REST, SADDLE_SEAT, createSkeletonBones } from './skeleton.js';
@@ -234,6 +237,7 @@ export function createHorse(options = {}) {
   const eTmp = new THREE.Euler();
   const pose = new Array(POSE_SIZE).fill(0);
   const tmpPose = new Array(POSE_SIZE).fill(0);
+  const contactState = createContactState();
   const mFront = new THREE.Matrix4();
   const mRear = new THREE.Matrix4();
   const inv = new THREE.Matrix4();
@@ -316,19 +320,28 @@ export function createHorse(options = {}) {
     // --- blend poses (jump, hop, refusal) ------------------------------------------------
     pose.fill(0);
     let W = 0;
+    let contactGroup = null; // the group of legs held at the pole of a knocked jump
     if (m.jumpWeight > 1e-3) {
       samplePoses(JUMP_KEYS, m.jumpJ, tmpPose);
       // knocked jump: the touching hooves go to the pole (rule 23)
       const j = state.jump;
       if (j && j.contact && j.contactAt) {
-        applyContact(tmpPose, {
-          group: j.contact,
-          J: m.jumpJ,
-          Jc: jumpParam(j.contactAt),
-          top: j.contactTop,
-          y,
-          offset: j.contactOffset,
-        });
+        applyContact(
+          tmpPose,
+          {
+            group: j.contact,
+            J: m.jumpJ,
+            Jc: jumpParam(j.contactAt),
+            top: j.contactTop,
+            y,
+            offset: j.contactOffset,
+            w: m.jumpWeight,
+          },
+          { state: contactState, dt, fallen: !!j.fallen },
+        );
+        contactGroup = j.contact;
+      } else {
+        resetContactState(contactState);
       }
       W += addPose(tmpPose, m.jumpWeight);
     }
@@ -504,11 +517,17 @@ export function createHorse(options = {}) {
       down.set(0, -1, 0).transformDirection(inv);
       const a = angD(down.z, down.y);
       const o = LEG_OFFSET + leg * 4;
-      const hz = lerp(v3.z, rigL.H.z + pose[o] / Math.max(W, 1e-4), W);
-      const hy = lerp(v3.y, rigL.H.y + pose[o + 1] / Math.max(W, 1e-4), W);
-      const flex = L.flex * G + pose[o + 2];
-      const pastFold = L.past * G + pose[o + 3];
-      const past = rigL.t4 + a * (1 - 0.7 * W) + L.sink * 6 * G - pastFold;
+      // The legs at the pole of a knocked jump follow the pose by the contact envelope even while
+      // the jump weight of the body is still coming in (a close take-off touches the pole within
+      // a few frames); the envelope starts at 0, so nothing pops.
+      const Wl =
+        contactGroup && CONTACT_LEGS[contactGroup].includes(leg) ? W + (1 - W) * contactState.e : W;
+      const Wn = Math.max(W, 1e-4);
+      const hz = lerp(v3.z, rigL.H.z + pose[o] / Wn, Wl);
+      const hy = lerp(v3.y, rigL.H.y + pose[o + 1] / Wn, Wl);
+      const flex = L.flex * (1 - Wl) + (pose[o + 2] / Wn) * Wl;
+      const pastFold = L.past * (1 - Wl) + (pose[o + 3] / Wn) * Wl;
+      const past = rigL.t4 + a * (1 - 0.7 * Wl) + L.sink * 6 * (1 - Wl) - pastFold;
       if (front) {
         const scap = scapulaSlide(hz - rigL.H.z);
         solveFront(rigL, hz, hy, past, flex, scap, rotOut, soft);

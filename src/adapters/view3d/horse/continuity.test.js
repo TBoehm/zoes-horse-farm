@@ -53,6 +53,7 @@ vi.mock('./ik.js', async (importOriginal) => {
     },
   };
 });
+import { measureKnocked } from '../../../../tests/support/knock-helper.js';
 import {
   FRAME,
   SEQUENCES,
@@ -573,4 +574,37 @@ describe('jumps from every gait: no pop in the take-off or the landing', () => {
       expect(worst.rider.v, `rider bone ${worst.rider.w}`).toBeLessThanOrEqual(JUMP_RIDER_LIMIT);
     });
   }
+});
+
+// --- knocked jumps (rule 23): the real sim drives the real horse, the touching legs go to the pole
+
+describe('knocked jumps: no pop in the take-off, the contact, the release or the landing', () => {
+  const vertical = { kind: 'vertical', height: 0.7, speed: 5.8 };
+  const oxer = { kind: 'oxer', height: 0.7, spread: 0.7, speed: 5.8 };
+  const crossTrot = { kind: 'cross', height: 0.45, speed: 3.0 };
+  const crossCanter = { kind: 'cross', height: 0.45, speed: 5.5 };
+  const cases = [
+    ['vertical 0.7, last take-off point (front)', vertical, (z) => z.lastPoint, 0],
+    ['vertical 0.7, 0.3 m too close (front)', vertical, (z) => z.near - 0.3, 0],
+    ['vertical 0.7, 0.1 m too close (front)', vertical, (z) => z.near - 0.1, 0],
+    ['vertical 0.7, too far (hind)', vertical, (z) => z.far + 0.3, 0],
+    ['vertical 0.7, at the reach (hind)', vertical, (z) => z.reach - 0.05, 0],
+    ['vertical 0.7, 15 deg, too close', vertical, (z) => z.near - 0.1, 15],
+    ['oxer 0.7/0.7, too close (front)', oxer, (z) => z.near - 0.1, 0],
+    ['oxer 0.7/0.7, last take-off point', oxer, (z) => z.lastPoint + 0.1, 0],
+    ['oxer 0.7/0.7, too far (hind)', oxer, (z) => z.far + 0.3, 0],
+    ['cross 0.45 at trot, too close', crossTrot, (z) => z.near - 0.2, 0],
+    ['cross 0.45 at trot, too far', crossTrot, (z) => z.far + 0.3, 0],
+    ['cross 0.45 at canter, last take-off point', crossCanter, (z) => z.lastPoint + 0.02, 0],
+    ['cross 0.45 at canter, too far', crossCanter, (z) => z.far + 0.3, 0],
+  ];
+  it.each(cases)('%s', (_name, scenario, dist, angle) => {
+    const r = measureKnocked({ ...scenario, dist, angle });
+    expect(r.falls, 'the pole fell').toHaveLength(1);
+    const w = r.worst;
+    expect(w.body.v, `body bone ${w.body.w}`).toBeLessThanOrEqual(ROT_LIMIT.body);
+    expect(w.rider.v, `rider bone ${w.rider.w}`).toBeLessThanOrEqual(JUMP_RIDER_LIMIT);
+    expect(w.legStep.v, `leg joint ${w.legStep.w}`).toBeLessThanOrEqual(JUMP_LEG_LIMIT);
+    expect(w.legAccel.v, `leg joint ${w.legAccel.w}`).toBeLessThanOrEqual(LEG_ACCEL);
+  });
 });

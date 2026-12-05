@@ -197,6 +197,13 @@ export const TUNING = {
     contact: {
       frontLead: 0.15,
       hindLag: 0.95,
+      // The legs need this long (s) after the take-off starts to get to the pole (the leg joints
+      // turn at most 20 rad/s): a contact that the geometry puts earlier (a very close take-off)
+      // waits, and the hooves then trail behind the chest at the pole instead of the legs popping
+      // up to it within a frame or two.
+      minDelay: 0.15,
+      // ... by this far behind the chest (m) at most (a foreleg does not trail further)
+      maxTrail: 0.4,
     },
     hop: { duration: 0.4, height: 0.2 },
     // oxer, risk > 0 in the middle of the zone: chance that the pole crossed first is chosen

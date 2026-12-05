@@ -128,6 +128,26 @@ export function contactShare(group, { railU, u0, uEnd }, T) {
   return Math.min(1, Math.max(0, (u - u0) / (uEnd - u0)));
 }
 
+/**
+ * When and where the touching hooves meet the falling pole: `share` of the jump and `offset` of
+ * the hooves from the reference point (fore: ahead, hind: behind). The legs need contact.minDelay
+ * seconds to get to the pole after the take-off starts, so a contact that the geometry puts into
+ * the first instants (a very close take-off) waits for that time; the chest is past the pole by
+ * then and the hooves trail behind it, still at the pole, but by contact.maxTrail at most (a
+ * foreleg does not trail further under the body). `duration` (s) is the time of the whole jump.
+ */
+export function contactMoment(group, { railU, u0, uEnd, duration }, T) {
+  const c = T.jump.contact;
+  const raw = contactShare(group, { railU, u0, uEnd }, T);
+  const wait = Math.min(1, c.minDelay / Math.max(duration, 1e-6));
+  const limit = (railU + c.maxTrail - u0) / (uEnd - u0);
+  const earliest = Math.max(0, Math.min(wait, limit));
+  if (raw >= earliest) {
+    return { share: raw, offset: group === 'front' ? c.frontLead : -c.hindLag };
+  }
+  return { share: earliest, offset: railU - (u0 + earliest * (uEnd - u0)) };
+}
+
 /** Phase and progress (0..1 within the phase) at a share of the whole jump. */
 export function jumpPhase(share, flight) {
   if (share < flight.takeoffShare)

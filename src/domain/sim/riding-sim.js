@@ -25,7 +25,7 @@ import { updateReinBack } from './rein-back.js';
 import {
   blockExtents,
   contactGroup,
-  contactShare,
+  contactMoment,
   gaitAllows,
   jumpPhase,
   landingDistance,
@@ -293,27 +293,28 @@ export function createRidingSim({
       done: false,
     }));
     const falling = crossings.find((c) => c.falls);
+    const v = Math.max(horse.speed, T.jump.flight.minSpeed);
+    const path = (uEnd - u0) / Math.cos(info.angle);
+    const moment = contact
+      ? contactMoment(contact, { railU: falling.u, u0, uEnd, duration: path / v }, T)
+      : null;
     jump = {
       el,
       dir: info.dir,
       traveled: 0,
-      path: (uEnd - u0) / Math.cos(info.angle),
-      v: Math.max(horse.speed, T.jump.flight.minSpeed),
+      path,
+      v,
       peak: el.height + (contact ? T.jump.flight.knockClearance : T.jump.flight.clearance),
       contact,
       // phase and progress at which the hooves reach the falling pole; the view centres its leg
       // pose on it, the pole falls at the same moment (crossRails)
-      contactAt: contact
-        ? jumpPhase(contactShare(contact, { railU: falling.u, u0, uEnd }, T), T.jump.flight)
-        : null,
+      contactShare: moment ? moment.share : null,
+      contactAt: moment ? jumpPhase(moment.share, T.jump.flight) : null,
       contactTop: contact ? el.height : null,
       // hoof offset along the jump from the reference point: fore hooves ahead, hind hooves behind
-      contactOffset: contact
-        ? contact === 'front'
-          ? T.jump.contact.frontLead
-          : -T.jump.contact.hindLag
-        : null,
+      contactOffset: moment ? moment.offset : null,
       crossings,
+      falling,
       knocked: false,
     };
     hop = null;
@@ -323,7 +324,8 @@ export function createRidingSim({
     syncJumpView(0);
   }
 
-  function syncJumpView(s) {
+  // `u`: front point along the jump direction (for the offset of the hooves after the fall)
+  function syncJumpView(s, u = null) {
     const { phase, progress } = jumpPhase(s, T.jump.flight);
     horse.jump = {
       phase,
@@ -332,21 +334,25 @@ export function createRidingSim({
       contact: jump.contact,
       contactAt: jump.contactAt,
       contactTop: jump.contactTop,
-      contactOffset: jump.contactOffset,
+      // the touching hooves stay at the pole while it falls (and while the view releases them)
+      contactOffset: jump.falling?.done && u !== null ? jump.falling.u - u : jump.contactOffset,
+      // the falling pole has been released (the view holds the touch until then)
+      fallen: !!jump.falling?.done,
     };
     horse.y = jump.peak * Math.sin(Math.PI * s);
   }
 
-  // `u`: front point (ground under chest/forelegs) along the jump direction. A falling pole is
+  // `u`: front point (ground under chest/forelegs) along the jump direction, `s`: share of the jump. A falling pole is
   // released by the touching hooves only: the fore hooves are contact.frontLead ahead of the front
   // point, the hind hooves contact.hindLag behind it (the same geometry as contactShare).
-  function crossRails(u, events) {
+  function crossRails(u, s, events) {
     const up = rails.get(jump.el.id);
     const k = T.jump.contact;
     for (const c of jump.crossings) {
       let at = u;
       if (c.falls) at = jump.contact === 'hind' ? u - k.hindLag : u + k.frontLead;
-      if (c.done || at < c.u) continue;
+      // the falling pole waits until the hooves have had time to get to it (contactMoment)
+      if (c.done || at < c.u || (c.falls && s < jump.contactShare)) continue;
       c.done = true;
       if (c.falls && up[c.rail]) {
         up[c.rail] = false;
@@ -361,7 +367,7 @@ export function createRidingSim({
     jump.traveled += jump.v * dt;
     const s = Math.min(1, jump.traveled / jump.path);
     const u = toLocal(jump.el, horse.x, horse.z).along * jump.dir;
-    crossRails(s >= 1 ? Infinity : u, events);
+    crossRails(s >= 1 ? Infinity : u, s, events);
     if (s >= 1) {
       events.push({ type: 'landed', elementId: jump.el.id, dir: jump.dir, knocked: jump.knocked });
       jump = null;
@@ -369,7 +375,7 @@ export function createRidingSim({
       horse.y = 0;
       return;
     }
-    syncJumpView(s);
+    syncJumpView(s, u);
   }
 
   // ---- Last takeoff point, refusal, evasion ------------------------
