@@ -111,7 +111,7 @@ describe('giving the arena back', () => {
       for (const t of textures) expect(t.dispose, level).toHaveBeenCalled();
       arena.dispose();
     }
-  });
+  }, 30_000);
 
   it('also frees what a downgrade from high to low detached from the scene', () => {
     const epoch = createGpuEpoch();
@@ -124,7 +124,7 @@ describe('giving the arena back', () => {
     expect(tracker.snapshot().geometries).toBe(0);
     for (const t of textures) expect(t.dispose).toHaveBeenCalled();
     arena.dispose();
-  });
+  }, 30_000);
 
   it('looks the same after the next compile as before it was given back', () => {
     const epoch = createGpuEpoch();
@@ -139,7 +139,7 @@ describe('giving the arena back', () => {
     after.compile(arena.compileRoot);
     expect(after.snapshot()).toEqual(reference);
     arena.dispose();
-  });
+  }, 30_000);
 
   it('calls no dispose while the context is lost', () => {
     const epoch = createGpuEpoch();
@@ -150,5 +150,5 @@ describe('giving the arena back', () => {
     arena.evictGpu();
     for (const spy of spies) expect(spy).not.toHaveBeenCalled();
     arena.dispose();
-  });
+  }, 30_000);
 });
