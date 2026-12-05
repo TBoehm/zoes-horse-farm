@@ -27,8 +27,10 @@ Flecken, Decke und Sattel richten sich nach dem Körper des jeweiligen Pferdes. 
 STA-009 (Vorgänger); die Akzeptanzkriterien zum Pony werden damit nachgewiesen.
 
 Prüfweg: Der Stall ist erst mit STA-016 im Browser erreichbar, die Pferde im Stall stellt STA-013
-auf (gleiche Welle, kein Vorgänger). Dieses Ticket weist seine Kriterien deshalb am einzelnen Pferd
-nach: mit Unit-Tests und mit Bildern und Bildfolgen je Zustand, die dem PR beiliegen.
+auf (Nachfolger; folgt auf STA-011). Dieses Ticket weist seine Kriterien deshalb am einzelnen Pferd
+nach: mit Unit-Tests und mit Bildern und Bildfolgen je Zustand, die dem PR beiliegen. STA-013 prüft
+seine Kriterien später mit den echten Darstellungen dieses Tickets und zeigt sie auf seiner
+Prüf-Seite im Bild.
 
 Ist:
 - Das Fell kennt Fellfarbe und Kopfabzeichen (`src/adapters/view3d/horse/material.js`,
@@ -106,6 +108,9 @@ und der Sattel erscheint sichtbar. Auf dem Reitplatz sieht jedes Pferd weiter ge
     - Füllt die Haken `setLook({ dirt, sweat, wet })`, `setBlanket(on)` und `setTack(t)` aus
       STA-005. Solange `setTack(t)` mit `t > 0` gilt, wird die Decke nicht gezeichnet;
       `setBlanket` bleibt davon unberührt.
+    - `setLook` übernimmt nur die übergebenen Werte (Festlegung dieses Tickets; für `setCare` legt
+      die Architektur dasselbe fest). Schmutz und Schweiß setzt der Bestand, den Wert „nass" die
+      Zeitleiste des Abspritzens (beide STA-013); keiner überschreibt den anderen.
     - Die Pflege-Optik ist eine eigene Programm-Variante nur für Stall-Pferde. Das Reitpferd behält
       sein bisheriges Programm.
     - In der ruhigen Stufe (`setTier('calm')`) zeigt das Pferd die Werte aus `setLook` nicht (kein
@@ -114,12 +119,16 @@ und der Sattel erscheint sichtbar. Auf dem Reitplatz sieht jedes Pferd weiter ge
     einen Besitzer (Kette STA-009 → STA-010 → STA-011, nach STA-005). Dieses Ticket ist das zweite
     Glied: Es füllt seine eigenen Module und bindet dort nur `setLook`, `setBlanket` und `setTack`
     an. Die Haken `setCare` und `emote` bleiben leer; STA-011 füllt sie und ruft aus
-    `emote('content')` die Glanz-Funktion dieses Tickets auf.
+    `emote('content')` die Glanz-Funktion dieses Tickets auf. Die Module aus STA-009 (`profile.js`,
+    Posen, Bewegung) liest dieses Ticket nur: Dort korrigiert bei Bedarf STA-015 (parallel, Prüfung
+    im Ritt).
   - Nasses Fell und Glanz sind reine Darstellung. Sie sind kein Bedürfnis und stehen nicht im
     Spielstand.
   - Kennzahlen: Dreiecke und Draw Calls von Decke, Sattel und Zaum je Detailstufe sind abrufbar,
     so wie die Kennzahlen der Pferde aus STA-005, und im PR genannt. STA-012 rechnet in seiner
-    Abschätzung mit einem festen Ansatz dafür, weil es parallel läuft.
+    Abschätzung mit einem festen Ansatz dafür (benannter Wert), weil es parallel läuft; STA-013
+    zählt mit demselben Ansatz. STA-024 rechnet den Budget-Test mit den echten Kennzahlen dieses
+    Tickets und nennt die Abweichung zum Ansatz.
   - Tests: Unit-Tests für die reinen Teile (Schmutz je Körperstelle und Stufe, Ausklingen des
     Glanzes, Decke nicht gezeichnet, solange gesattelt, ruhige Stufe ohne Schmutz, Schweiß und
     Nässe, Kennzahlen). Eine eigene Smoke-Datei braucht dieses Ticket nicht: Im Browser ist außer
@@ -133,7 +142,8 @@ und der Sattel erscheint sichtbar. Auf dem Reitplatz sieht jedes Pferd weiter ge
     Weitergabe aus dem Bestand an das Pferd: STA-013.
   - Glanz auslösen: Auslöser in der zufriedenen Reaktion (Regel 17): STA-011. Wann die zufriedene
     Reaktion kommt: gemeinsamer Pflege-Weg des Stall-Bildschirms (STA-016), den STA-018 bis STA-020
-    nur aufrufen; ihr Zeitpunkt nach Trockenführen und Abspritzen: STA-020; beim Einzug: STA-022.
+    nur aufrufen; nach Trockenführen und Abspritzen zeigt er sie erst, wenn STA-020 das Ende oder
+    den Abbruch des Ablaufs meldet; beim Einzug: STA-022.
   - Wann das Fell nass wird, wie nass es nach einem vorzeitigen Ende bleibt und wie lange es
     trocknet (Zeitleiste des Abspritzens, etwa 25 Sekunden; nicht gespeichert, nach dem Verlassen
     des Stalls trocken; Regel 22): STA-013. Start und Folgen des Abspritzens: STA-020.
@@ -148,8 +158,9 @@ und der Sattel erscheint sichtbar. Auf dem Reitplatz sieht jedes Pferd weiter ge
   - Putzen bedienen: STA-019. Decke auflegen und abnehmen bedienen: STA-020.
   - Symbole offener Bedürfnisse in der Nahansicht: STA-016.
   - Speicher-Abschätzung und Obergrenzen des Stalls einschließlich Decken, Sattel und Zaum
-    (Regel 9): STA-012 (Abschätzung mit festem Ansatz), STA-013 (Nachweis mit echten Pferden),
-    STA-024 (Messwerte der Tour, darunter ein Pferd mit Decke und das Satteln).
+    (Regel 9): STA-012 (Abschätzung mit festem Ansatz), STA-013 (Nachweis mit echten Pferden;
+    Decken, Sattel und Zaum mit demselben Ansatz), STA-024 (Budget-Test mit den echten Kennzahlen
+    dieses Tickets; Messwerte der Tour, darunter ein Pferd mit Decke und das Satteln).
   - Pony-Körperbau: STA-009. Palette von Falbe und Palomino (Fell, Mähne, Schweif): STA-001.
 
 ## Design (SSoT)
@@ -190,6 +201,9 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   trocknen. So sieht ein Pferd aus, dessen Abspritzen vorzeitig beendet wurde (Regel 22).
 - [ ] Schmutz und Schweiß lassen sich gleichzeitig zeigen, ohne dass eines das andere unkenntlich
   macht. So sieht ein Pferd nach dem Reiten aus (Regeln 14, 15).
+- [ ] Werden für ein Pferd nur Schmutz oder Schweiß neu vorgegeben, während sein Fell nass ist,
+  ändert das den gezeigten Stand der Nässe nicht. Wird nur die Nässe neu vorgegeben, bleiben
+  Schmutz und Schweiß, wie sie sind (Regeln 15, 22).
 - [ ] Schmutz, Schweiß und Nässe ändern nur Fell, Haar und Hufe. Körperform und Haltung bleiben
   gleich; das Pferd wirkt nicht krank, mager, traurig oder verwahrlost (Regel 15).
 
@@ -285,9 +299,10 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   „Umsetzungswellen und Datei-Ownership"
 - Vorgänger: STA-001 (Fellfarben, Körperstellen), STA-005 (Pferde-Darstellung mit Haken und ruhiger
   Stufe), STA-009 (Pony-Körperbau; voriges Glied der Kette)
-- Gleiche Welle, parallel: STA-007, STA-008, STA-012, STA-013, STA-014, STA-015
-- Nachfolger: STA-011 (nächstes Glied der Kette; löst den Glanz aus), STA-017, STA-018, STA-019,
-  STA-020, STA-021
+- Gleiche Welle, parallel: STA-007, STA-008, STA-012, STA-015
+- Nachfolger: STA-011 (nächstes Glied der Kette; löst den Glanz aus), danach STA-013, STA-014;
+  STA-017, STA-018, STA-019, STA-020, STA-021, STA-024 (Budget-Test mit den Kennzahlen dieses
+  Tickets)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

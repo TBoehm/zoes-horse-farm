@@ -20,14 +20,17 @@ die Tränke frei zu sehen sind (Regel 6). Krippe und Tränke jeder Box zeigen Hu
 (Regel 9).
 
 Welle 2 laut Architektur (PR „Grundlagen"), erstes Glied der Szenen-Kette STA-012 → STA-013 →
-STA-014. Für das Kind unsichtbar: Der Stall ist erst mit STA-016 über das Hauptmenü erreichbar. Bis
-dahin ist die Szene nur über den Testzugang aus STA-004 zu sehen (Wechsel zur zweiten Szene und
-zurück).
+STA-014. Dieses Ticket läuft parallel zu STA-009 und STA-010. Danach folgen STA-011 (braucht das
+Layout), STA-013 (braucht STA-011 und dieses Ticket) und STA-014. Für das Kind unsichtbar: Der Stall
+ist erst mit STA-016 über das Hauptmenü erreichbar. Bis dahin ist die Szene nur über den Testzugang
+aus STA-004 zu sehen (Wechsel zur zweiten Szene und zurück).
 
 Ist:
 - Es gibt eine 3D-Szene: den Reitplatz (`src/adapters/view3d/world.js`).
 - STA-004 liefert die Szenen-Slots der Engine und zum Nachweis eine minimale Test-Szene, die über
-  den Testzugang erreichbar ist, dazu die Abfrage des Grafikspeichers für Tests.
+  den Testzugang erreichbar ist, dazu die Abfrage des Grafikspeichers für Tests. Die Szenen sind in
+  einer Tabelle angemeldet; die Test-Szene steht dort schon unter der Kennung des Stalls
+  (`stable`).
 - Die Speicher-Abschätzung der Grafikstufen (`estimateGpuMemoryMB` in
   `src/adapters/view3d/quality.js`) kennt nur den Reitplatz.
 - STA-001 hat die Zahl der Boxen festgelegt.
@@ -77,8 +80,10 @@ Speicher und Obergrenzen:
 - Decken, Sattel und Zaum gehen mit einem festen Ansatz je Pferd ein, weil STA-010 parallel läuft.
   Der Ansatz ist ein benannter, abrufbarer Wert. STA-010 nennt die echten Kennzahlen von Decke,
   Sattel und Zaum.
-- STA-013 weist Abschätzung und Obergrenzen mit acht echten Pferden und Ponys nach. Die Messwerte
-  mit Decke und Sattel im Bild liefert die Tour in STA-024.
+- STA-013 weist Abschätzung und Obergrenzen mit acht echten Pferden und Ponys nach und zählt
+  Decken, Sattel und Zaum dabei mit demselben Ansatz. STA-024 rechnet den Budget-Test mit den
+  echten Kennzahlen aus STA-010 und nennt die Abweichung zum Ansatz. Die Messwerte mit Decke und
+  Sattel im Bild liefert die Tour in STA-024.
 
 Prüfung von Krippe und Tränke: Ob das Maul sie erreicht und ob das Pferd sie verdeckt, prüft dieses
 Ticket rechnerisch am Layout.
@@ -89,11 +94,13 @@ Ticket rechnerisch am Layout.
 - Platz: Das Layout nennt den Platz des Pferdes je Größe. Die Brust steht bei Pferd und Pony im
   selben Abstand zur Kopfwand; das kürzere Pony steht also nicht in der Mitte der Box, sondern
   gleich nah an Krippe und Tränke wie das Pferd.
-- Nachweis mit dem echten Pferd und dem echten Pony: STA-011 weist nach, dass das Maul Krippe und
-  Tränke erreicht (bewegtes Pferd), STA-013, dass Pferd und Pony sie in der Nahansicht nicht
-  verdecken. Scheitert einer dieser Nachweise, passt das jeweilige Ticket die Werte im Layout an
-  (Platz je Größe, Höhe und Lage von Krippe und Tränke). Die rechnerischen Prüfungen dieses Tickets
-  sind so gebaut, dass sie für angepasste Werte weiter gelten und grün bleiben.
+- Nachweis mit dem echten Pferd und dem echten Pony: Erst weist STA-011 nach, dass das Maul Krippe
+  und Tränke erreicht (bewegtes Pferd), danach STA-013, dass Pferd und Pony sie in der Nahansicht
+  nicht verdecken. Scheitert einer dieser Nachweise, passt das jeweilige Ticket die Werte im Layout
+  an (Platz je Größe, Höhe und Lage von Krippe und Tränke). Es passt immer nur ein Ticket zur Zeit
+  die Werte an: erst STA-011, dann STA-013, nie parallel. Die rechnerischen Prüfungen dieses
+  Tickets sind so gebaut, dass sie für angepasste Werte weiter gelten. Sie bleiben als Tests
+  bestehen und müssen nach jeder Anpassung grün sein.
 
 ## Ziel
 Es gibt einen hellen, freundlichen Stall als 3D-Szene, in dem man die 8 Boxen, ihre Ausstattung und
@@ -130,7 +137,8 @@ ihren Zustand klar erkennt. Er braucht auf keiner Grafikstufe mehr Grafikspeiche
       Kopfwand, Krippen, Tränken, Einstreu, Schildern und Waschplatz; Platz und Richtung des
       Pferdes je Größe (`horse`, `pony`; Brust im selben Abstand zur Kopfwand). Einzige Quelle für
       diese Lage. STA-011 und STA-013 lesen sie von hier und dürfen die Werte anpassen, falls ihr
-      Nachweis mit dem echten Pferd oder Pony scheitert (siehe Kontext).
+      Nachweis mit dem echten Pferd oder Pony scheitert: nacheinander, erst STA-011, dann STA-013
+      (siehe Kontext).
     - `src/adapters/view3d/stable/stable-scene.js`: Szenen-Modul `createStableScene` für
       `engine.useScene('stable')` mit Grafikstufe, Freigabe und Wiederherstellung; `layout`;
       `setBoxState(box, state, { animate })`; `setSupplies(box, { hay, water }, { animate })`; dazu
@@ -142,14 +150,20 @@ ihren Zustand klar erkennt. Er braucht auf keiner Grafikstufe mehr Grafikspeiche
     - `src/adapters/view3d/stable/particles.js`: Staub, Stroh, Wasser.
     - Licht ohne Echtzeit-Schatten (Abschnitt „Entscheidungen").
     - `estimateStableMB(preset, ctx, { horses })` in `src/adapters/view3d/quality.js`.
+    - Der feste Ansatz für Decken, Sattel und Zaum je Pferd ist ein benannter, abrufbarer Wert.
+      Speicher-Abschätzung und Budget-Test rechnen mit ihm; STA-013 zählt mit demselben Wert.
     - `src/adapters/view3d/stable/stable-budget.test.js`: Dreiecke und Draw Calls je Stufe, Speicher
       höchstens wie der Reitplatz, Freigabe ohne Reste im Grafikspeicher.
   - Datei-Ownership laut Architektur: Dieses Ticket legt `stable-scene.js` an. Danach ergänzen
     STA-013 (`setRoster`, `setFocus`, `onSettled`, `horse`, `anchors`, `project`, `play`, `burst`)
-    und STA-014 (`pick`) die Datei nacheinander (Szenen-Kette), nie parallel. An der Engine ändert
-    dieses Ticket nur die Stelle, an der STA-004 die zweite Szene angemeldet hat (Test-Szene wird
-    Stall-Szene). `engine.js` gehört STA-004 und ist in Welle 1 fertig; kein anderes Ticket der
-    Welle 2 ändert die Datei.
+    und STA-014 (`pick`, `spotPoints`) die Datei nacheinander (Szenen-Kette), nie parallel.
+  - Anmeldung der Szene (Architektur, „Engine: Szenen-Slots"): Die Szenen sind in
+    `src/adapters/view3d/scene-slot.js` in einer Tabelle angemeldet (`arena`, `stable`). STA-004
+    hat unter `stable` eine kleine Test-Szene angemeldet. Dieses Ticket ersetzt nur diesen Eintrag
+    durch die Stall-Szene; die Kennung bleibt, und der Aufbau der Test-Szene dort entfällt.
+    `engine.js` ändert dieses Ticket nicht: Die Datei gehört STA-004 und ist in Welle 1 fertig;
+    kein Ticket der Welle 2 ändert sie. Auch `src/adapters/platform/test-hooks.js` ändert dieses
+    Ticket nicht (dort nacheinander STA-004, STA-013, STA-016).
   - Die Stall-Szene ersetzt die Test-Szene aus STA-004 als zweite Szene der Engine. Sie bleibt nur
     über den Testzugang aus STA-004 erreichbar. `tests/smoke/graphics-scenes.spec.js` aus STA-004
     bleibt unverändert und grün.
@@ -159,14 +173,25 @@ ihren Zustand klar erkennt. Er braucht auf keiner Grafikstufe mehr Grafikspeiche
     3D-Darstellung im Stall ist die Szene wieder da. `tests/smoke/stable.spec.js` gehört STA-016,
     `tests/smoke/stable-harness.spec.js` STA-013.
   - Bilder des leeren Stalls je Grafikstufe für die Sicht-Prüfung.
-  - SRT-Konzept anpassen: Regel 4 (Die Speicher-Abschätzung gilt auch für den Stall).
+  - SRT-Konzept anpassen: Regel 4 (Die Speicher-Abschätzung gilt auch für den Stall). Dieses
+    Ticket ergänzt nur diesen Satz und lässt die übrigen Sätze der Regel stehen. Regel 4 ist auf
+    drei Tickets verteilt, die nacheinander laufen: STA-004 (Stall und Reitplatz liegen nie
+    gleichzeitig im Grafikspeicher; schon erledigt), dieses Ticket, danach STA-016 (Verlust der
+    3D-Darstellung im Stall, Bildraten-Anzeige im Stall). Parallele Tickets ändern nie dieselbe
+    Regel des SRT-Konzepts; in Welle 2 ändert nur dieses Ticket Regel 4.
 - Out:
   - Pferde in den Boxen (an dem Platz, den das Layout je Größe nennt), Kamera für Gasse und
     Nahansicht, Front beim Wechsel der Kamera aus- und einblenden, Fronten und Tür während der
     Abläufe (alle Fronten stehen, die Tür steht offen, solange das Pferd hindurchgeht), Abläufe
     (Trockenführen, Abspritzen, Einzug, Satteln), Auslösen der Effekte, Lage der Anker auf dem
     Bildschirm, Prüf-Seite mit fester Tour und Beispiel-Bestand, Nachweis von Abschätzung und
-    Obergrenzen mit acht echten Pferden: STA-013.
+    Obergrenzen mit acht echten Pferden (Decken, Sattel und Zaum mit dem festen Ansatz dieses
+    Tickets): STA-013.
+  - Weicher Schatten-Fleck unter jedem Stall-Pferd (Architektur, Tabelle „Darstellungs-Stufen",
+    Zeile „Schatten"): STA-013. Er ist kein Teil des Stalls ohne Pferde; die Obergrenzen dieses
+    Tickets für den Stall ohne Pferde gelten ohne ihn. STA-013 zählt ihn im Pferde-Budget.
+  - Budget-Test mit den echten Kennzahlen von Decke, Sattel und Zaum aus STA-010 und die Abweichung
+    zum festen Ansatz: STA-024 (ergänzt dafür `stable-budget.test.js` aus diesem Ticket).
   - Heu-Menge in der Krippe und Wasserstand in der Tränke je nach Hunger und Durst (Regel 15):
     Setzen aus dem Bestand, in jeder Box und schon beim Öffnen des Stalls: STA-013. Prüfung Ende zu
     Ende (Heu geben füllt die Krippe, Wasser füllt die Tränke): STA-018. Gefüllte Krippe und Tränke
@@ -315,6 +340,9 @@ Front je Zustand der Box und je Stand von Krippe und Tränke, Waschplatz.
   auf „Hoch" (Obergrenzen der Architektur). Gerechnet wird mit den Dreiecken der Pferde je
   Detailstufe und einem festen Ansatz für Decken, Sattel und Zaum; ein Pony zählt wie ein Pferd
   (Regel 9).
+- [ ] Der feste Ansatz für Decken, Sattel und Zaum je Pferd ist ein benannter Wert, der sich
+  abrufen lässt. Speicher-Abschätzung und Obergrenze für Dreiecke rechnen mit genau diesem Wert
+  (Regel 9).
 
 ### Szenenwechsel
 - [ ] Der Stall ist die zweite Szene neben dem Reitplatz. Beim Wechsel in den Stall und zurück
@@ -340,22 +368,26 @@ Front je Zustand der Box und je Stand von Krippe und Tränke, Waschplatz.
   (Regel 4)
 - Springreiten-Trainer-Konzept:
   [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md) Regel 4 (wird
-  angepasst: Die Speicher-Abschätzung gilt auch für den Stall); Regeln 2, 3, 53 (dieses Ticket
-  ändert sie nicht; Bezug der Akzeptanzkriterien)
+  angepasst: Die Speicher-Abschätzung gilt auch für den Stall; nach STA-004, vor STA-016);
+  Regeln 2, 3, 53 (dieses Ticket ändert sie nicht; Bezug der Akzeptanzkriterien)
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Engine: Szenen-Slots", „Stall-Szene (`view3d/stable/`)" (Layout, Stellung in der Box,
-  Schnittansicht, Schnittstelle der Szene mit `setBoxState` und `setSupplies`, Tabelle
-  „Darstellungs-Stufen", Speicher), „Tests" (Budget), „Entscheidungen" (keine Echtzeit-Schatten,
-  Szenen-Slots, Schnittansicht, Krippe vor dem Kopf und Tränke in der hinteren Ecke der Kopfwand),
-  „Umsetzungswellen und Datei-Ownership" (Szenen-Kette in Welle 2)
-- Vorgänger: STA-001 (Zahl der Boxen), STA-004 (Szenen-Slots der Engine, Testzugang, Abfrage des
-  Grafikspeichers), STA-005 (Pferde-Darstellung: Körpermaße und Kennzahlen für Prüfung,
-  Abschätzung und Obergrenzen)
+  Abschnitte „Engine: Szenen-Slots" (Anmeldung der Szenen in `scene-slot.js`), „Stall-Szene
+  (`view3d/stable/`)" (Layout, Stellung in der Box, Schnittansicht, Schnittstelle der Szene mit
+  `setBoxState` und `setSupplies`, Tabelle „Darstellungs-Stufen", Speicher), „Tests" (Budget),
+  „Entscheidungen" (keine Echtzeit-Schatten, Szenen-Slots, Schnittansicht, Krippe vor dem Kopf und
+  Tränke in der hinteren Ecke der Kopfwand), „Umsetzungswellen und Datei-Ownership" (Reihenfolge in
+  Welle 2; nur ein Ticket zur Zeit passt das Layout an; SRT-Konzept: jedes Ticket ändert nur seine
+  Sätze)
+- Vorgänger: STA-001 (Zahl der Boxen), STA-004 (Szenen-Slots der Engine mit dem Eintrag `stable`
+  in `scene-slot.js`, Testzugang, Abfrage des Grafikspeichers; ändert Regel 4 des SRT-Konzepts vor
+  diesem Ticket), STA-005 (Pferde-Darstellung: Körpermaße und Kennzahlen für Prüfung, Abschätzung
+  und Obergrenzen)
 - Gleiche Welle, parallel: STA-007, STA-008, STA-009, STA-010, STA-015
-- Nachfolger: STA-011 (Maul erreicht Krippe und Tränke), STA-013 (schaltet Front, Tür, Vorräte und
-  Zustand der Box; nächstes Glied der Szenen-Kette), STA-014 (darauf aufbauend STA-016, STA-018,
-  STA-020, STA-022)
+- Nachfolger: STA-011 (Maul erreicht Krippe und Tränke; passt bei Bedarf zuerst das Layout an),
+  danach STA-013 (schaltet Front, Tür, Vorräte und Zustand der Box; nächstes Glied der
+  Szenen-Kette), STA-014 (darauf aufbauend STA-016, STA-018, STA-020, STA-022), STA-024
+  (Budget-Test mit den echten Kennzahlen aus STA-010)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

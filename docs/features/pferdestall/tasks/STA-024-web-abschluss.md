@@ -24,7 +24,10 @@ ausgeliefert.
 
 Ist (nach STA-001 bis STA-023):
 - Der Stall ist vollständig bedienbar. Budgets (Dreiecke, Draw Calls) und Speicher-Abschätzung sind
-  je Baustein per Test abgesichert (STA-004, STA-005, STA-012).
+  je Baustein per Test abgesichert (STA-004, STA-005, STA-012) und mit acht echten Pferden
+  nachgewiesen (STA-013). Decke, Sattel und Zaum gehen dabei mit einem festen Ansatz ein, einem
+  benannten Wert aus STA-012. Ihre echten Kennzahlen liegen seit STA-010 vor; gerechnet hat damit
+  noch niemand.
 - Die Prüf-Seite des Stalls (aus STA-013) zeigt je Grafikstufe einen festen Beispiel-Bestand: 8
   belegte Boxen, Pferde und Ponys, alle sieben Fellfarben, ein Pferd mit allen offenen Bedürfnissen
   (Schmutz, Schweiß, leere Krippe, wenig Wasser), ein Pferd mit Decke, eine schmutzige und eine
@@ -44,7 +47,19 @@ Ist (nach STA-001 bis STA-023):
   STA-022), aber nicht über alle Ansichten des fertigen Stalls.
 - README, Projektregeln und die Architektur des Springreiten-Trainers beschreiben den Stall noch
   nicht vollständig. Die Stellen des SRT-Konzepts wurden von den einzelnen Tickets angepasst; ein
-  Abgleich gegen die ganze Liste fehlt.
+  Abgleich gegen die ganze Liste fehlt. Mehrere Regeln haben mehrere Tickets nacheinander geändert,
+  jedes nur die Sätze zu seinem Verhalten (SRT-Regeln 4, 24, 35, 43, 48, 53, 54).
+
+Datei-Ownership laut Architektur:
+- `src/adapters/platform/render-harness.js` hat STA-013 angelegt; dieses Ticket ergänzt sie.
+- Den Testhaken (`src/adapters/platform/test-hooks.js`) haben nacheinander STA-004
+  (`gpuMemory()`, Zugang zum Szenenwechsel), STA-013 (Einstieg `harness=stable`: startet
+  `render-harness.js` statt des Startbildschirms) und STA-016 (`stable()`, `stableEnter()`)
+  geändert. Dieses Ticket ändert ihn nicht; `src/main.js` bleibt für die Prüf-Seite unverändert.
+- `stable-budget.test.js` hat STA-012 angelegt; dieses Ticket ergänzt den Test.
+- Dieses Ticket legt eine eigene Smoke-Datei an. Die Smoke-Dateien der übrigen Tickets bleiben
+  unverändert (Ausnahme `stable-harness.spec.js`, siehe Scope).
+- Welle 5 hat nur dieses Ticket; es gibt keine parallele Änderung.
 
 ## Ziel
 Der fertige Stall ist als Ganzes nachgewiesen: Der Kreis aus Reiten, Pflegen und wieder Reiten läuft
@@ -65,24 +80,32 @@ beschrieben, und die Dokumentation stimmt.
     Krippe und Tränke, Zustände der Box, Decke und Sattel. Die Sicht-Prüfung nutzt den festen
     Beispiel-Bestand der Prüf-Seite aus STA-013.
   - Alle Grenzfälle des Konzepts, geprüft am fertigen Spiel.
-  - Nicht-Ziele als Prüfung: kein Bedürfnis-Verfall über echte Zeit, kein Einfluss der Pflege auf
-    das Reiten.
+  - Nicht-Ziele als Prüfung: kein Bedürfnis-Verfall über echte Zeit; keine Erinnerungen oder
+    Benachrichtigungen, kein Hinweis außerhalb des Stalls auf unversorgte Pferde, keine Tages- oder
+    Serien-Zählung (Prüfung per Suche im Code und im Durchlauf); kein Einfluss der Pflege auf das
+    Reiten.
   - Module laut Architektur (Abschnitte „Oberfläche", „Tests"):
-    - `src/adapters/platform/render-harness.js`: Die feste Tour je Grafikstufe aus STA-013
-      (`?testhooks&harness=stable&level=…`) wird um Putzen ergänzt. Je Ansicht zeigt sie Messwerte:
-      Bildrate, Bildzeit, Draw Calls, Dreiecke, Speicher-Abschätzung (`estimateStableMB`). Der feste
-      Beispiel-Bestand aus STA-013 bleibt unverändert; er enthält schon alles für die Sicht-Prüfung
-      (beide Größen, alle sieben Fellfarben, alle offenen Bedürfnisse, Decke, schmutzige und
-      ausgemistete Box).
+    - `src/adapters/platform/render-harness.js` (von STA-013 angelegt): Die feste Tour je
+      Grafikstufe aus STA-013 (`?testhooks&harness=stable&level=…`) wird um Putzen ergänzt. Je
+      Ansicht zeigt sie Messwerte: Bildrate, Bildzeit, Draw Calls, Dreiecke, Speicher-Abschätzung
+      (`estimateStableMB`). Der feste Beispiel-Bestand aus STA-013 bleibt unverändert; er enthält
+      schon alles für die Sicht-Prüfung (beide Größen, alle sieben Fellfarben, alle offenen
+      Bedürfnisse, Decke, schmutzige und ausgemistete Box). Der Einstieg `harness=stable` im
+      Testhaken (STA-013) bleibt unverändert.
     - Eigene Smoke-Datei `tests/smoke/stable-overall.spec.js`: Gesamt-Ablauf, Grenzfälle, 568 × 320
       Pixel in allen Ansichten (auch Ergebnisanzeige und Pausemenü), Verlust der 3D-Darstellung je
       Ansicht (in der Wahl nach „Reiten" samt Sattel und Decke), zehn Szenenwechsel über
-      `__zhfTest.gpuMemory()`; Zustand über `__zhfTest.stable()`. `tests/smoke/stable.spec.js`
-      (STA-016) und die Smoke-Dateien der übrigen Tickets bleiben unverändert.
-      `tests/smoke/stable-harness.spec.js` (STA-013) passt dieses Ticket nur an, wenn die ergänzte
-      Tour sie bricht.
+      `__zhfTest.gpuMemory()` (STA-004). Zustand über `__zhfTest.stable()` (STA-016): Ansicht,
+      Box, offene Auswahl, gewähltes Werkzeug oder Futter, laufender Ablauf, Verlust (`lost`),
+      Stufe (`level`), je Pferd offene Bedürfnisse, `saddled`, `blanketVisible` und `wet`, Lage der
+      Körperstellen und der Buttons. Der Test wartet auf `settled` statt auf feste Zeiten.
+      `tests/smoke/stable.spec.js` (STA-016) und die Smoke-Dateien der übrigen Tickets bleiben
+      unverändert. `tests/smoke/stable-harness.spec.js` (STA-013) passt dieses Ticket nur an, wenn
+      die ergänzte Tour sie bricht.
     - `src/adapters/view3d/stable/stable-budget.test.js` (aus STA-012): Budgets und Speicher mit
-      vollem Stall (8 Pferde, Pferd und Pony gemischt).
+      vollem Stall (8 Pferde, Pferd und Pony gemischt). Der Test rechnet Decke, Sattel und Zaum
+      jetzt mit den echten Kennzahlen aus STA-010 statt mit dem festen Ansatz (benannter Wert aus
+      STA-012, mit dem auch STA-013 gezählt hat). Die Abweichung zum Ansatz wird im PR genannt.
     - Test der Ritt-Sitzung (`src/application/ride-session.js`) mit fester Eingabefolge, festem
       `rng` und fester `clock`: gleiche Ergebnisse mit offenen Bedürfnissen und ganz versorgt.
   - Sicht-Prüfung: Tour je Stufe mit dem Beispiel-Bestand aus STA-013, Bilder je Ansicht, Prüfung
@@ -94,9 +117,13 @@ beschrieben, und die Dokumentation stimmt.
     Speicherstand), `CLAUDE.md` (Schichten-Übersicht nennt den Stall),
     `docs/specs/springreiten-trainer/architecture.md` (Engine mit Szenen-Slots, Spielstand und
     Migration, Bedienungs-Tipps mit Abschnitten, Stall-Atmosphäre, Speicher-Abschätzung).
-  - Abgleich: Jede Stelle der Liste „Auswirkungen auf den Springreiten-Trainer" des Stall-Konzepts
-    ist in `docs/features/springreiten-trainer/concept.md` angepasst. Fehlt eine Stelle, wird sie
-    hier nachgezogen.
+  - Abgleich: Jede Zeile der Liste „Auswirkungen auf den Springreiten-Trainer" des Stall-Konzepts
+    wird gegen den Endstand von `docs/features/springreiten-trainer/concept.md` geprüft und ist
+    dort vollständig umgesetzt: die beiden Nicht-Ziele, jede genannte Regel mit allen genannten
+    Teilen und der Verweis auf „Reiteinheit" und „reine Reitzeit" bei den Begriffen (STA-008; der
+    Begriff „Ritt" bleibt unverändert). Bei Regeln, die mehrere Tickets nacheinander geändert
+    haben (SRT-Regeln 4, 24, 35, 43, 48, 53, 54), stehen im Endstand die Sätze aller beteiligten
+    Tickets. Fehlt eine Stelle oder ein Teil, wird er hier nachgezogen.
 - Out:
   - Neue Funktionen. Jedes Verhalten gehört seinem Ticket (STA-001 bis STA-023), z. B. die
     Hinweis-Ebene (STA-016), das Ende eines Ablaufs bei Verlust der 3D-Darstellung (STA-020), der
@@ -135,10 +162,20 @@ Werkzeug für Messung und Sicht-Prüfung und nur mit Test-Parameter erreichbar.
   Reihenfolge: der Abschnitt „Stall" der Bedienungs-Tipps, der Einzug, „Aussehen/Name" mit „Weiter"
   und das Ziel des Einstiegs (Regeln 8, 26, 37).
 
-### Kein Verfall über Zeit, kein Einfluss auf das Reiten
+### Kein Verfall über Zeit, keine Erinnerungen, kein Einfluss auf das Reiten
 - [ ] Vergangene Zeit ändert nichts (Nicht-Ziel des Konzepts): Wird das Datum des Geräts um mehrere
   Tage vorgestellt und die App neu geöffnet, sind bei allen Pferden Bedürfnisse, gegebene Extras,
   Zustand der Box und Decke unverändert (Regel 14).
+- [ ] Das Spiel erinnert nie an den Stall (Nicht-Ziel des Konzepts): Es fragt nicht nach der
+  Erlaubnis für Benachrichtigungen und schickt keine, weder bei geöffneter noch bei geschlossener
+  App. Nachweis: Suche im Code und Durchlauf (Regeln 14, 15).
+- [ ] Außerhalb des Stalls weist nichts auf unversorgte Pferde hin (Nicht-Ziel des Konzepts): Mit
+  vier offenen Bedürfnissen und schmutziger Box zeigen Hauptmenü, Parcours-Auswahl, Vorstart, Ritt,
+  Pausemenü und Ergebnisanzeige weder ein Symbol noch einen Text dazu. Der Menüeintrag „Stall"
+  trägt ein Zeichen nur, solange ein Einzug ansteht (Regeln 15, 26).
+- [ ] Es gibt keine Tages- und keine Serien-Zählung (Nicht-Ziel des Konzepts): Nichts im Spiel hängt
+  davon ab, an welchen oder an wie vielen Tagen gespielt wurde, und keine Anzeige nennt Tage oder
+  Serien. Nachweis: Suche im Code und Durchlauf (Regeln 14, 25).
 - [ ] Pflege beeinflusst das Reiten nicht (Nicht-Ziel des Konzepts): Dasselbe Pferd liefert mit vier
   offenen Bedürfnissen und ganz versorgt bei gleichen Eingaben dieselben Sprung-Ergebnisse, Zeiten
   und Fehlerpunkte. Nachweis: automatisierter Test der Ritt-Sitzung mit fester Eingabefolge, festem
@@ -186,6 +223,12 @@ Werkzeug für Messung und Sicht-Prüfung und nur mit Test-Parameter erreichbar.
 - [ ] Mit 8 belegten Boxen, Pferde und Ponys gemischt, braucht der Stall laut Speicher-Abschätzung
   auf keiner Stufe mehr Grafikspeicher als der Reitplatz auf derselben Stufe. Das gilt auch, nachdem
   eine Stufe an die vorsichtige Grenze des Geräts angepasst wurde (Regel 9, SRT-Regel 4).
+- [ ] Die Obergrenze für Dreiecke und die Speicher-Abschätzung des vollen Stalls sind mit den echten
+  Kennzahlen von Decke, Sattel und Zaum gerechnet statt mit dem festen Ansatz. Auch damit bleibt
+  der Stall auf jeder Stufe innerhalb der Obergrenzen der Architektur und braucht nicht mehr
+  Grafikspeicher als der Reitplatz (Regel 9).
+- [ ] Die Abweichung zwischen den echten Kennzahlen von Decke, Sattel und Zaum und dem festen Ansatz
+  ist im PR in Zahlen genannt (Regel 9).
 - [ ] Stall und Reitplatz liegen nie gleichzeitig im Grafikspeicher: Nach jedem Wechsel sind von der
   verlassenen Szene keine Geometrien und Texturen mehr im Grafikspeicher. Das gilt für jeden Weg in
   den Stall (Hauptmenü, „Zum Stall", „Zurück" aus der Parcours-Auswahl) und jeden Weg hinaus
@@ -289,10 +332,18 @@ Werkzeug für Messung und Sicht-Prüfung und nur mit Test-Parameter erreichbar.
   Decke (Regeln 22, 28).
 
 ### Doku
-- [ ] Jede Stelle der Liste „Auswirkungen auf den Springreiten-Trainer" des Stall-Konzepts ist im
-  Konzept des Springreiten-Trainers angepasst (dort die beiden genannten Nicht-Ziele und die Regeln
-  der Liste); beide Konzepte widersprechen sich an keiner Stelle (SRT-Regeln 4, 9, 13, 14, 24, 35,
-  38, 40, 43, 44, 48, 49, 51, 53, 54, 55, 56).
+- [ ] Jede Zeile der Liste „Auswirkungen auf den Springreiten-Trainer" des Stall-Konzepts ist im
+  Konzept des Springreiten-Trainers vollständig umgesetzt: die beiden genannten Nicht-Ziele und
+  jede genannte Regel mit allen in der Zeile genannten Teilen (SRT-Regeln 4, 9, 13, 14, 24, 35, 38,
+  40, 43, 44, 48, 49, 51, 53, 54, 55, 56).
+- [ ] Bei jeder Regel, die mehrere Tickets nacheinander geändert haben, stehen im Endstand die Sätze
+  aller beteiligten Tickets; kein späteres Ticket hat einen früheren Satz entfernt (SRT-Regeln 4,
+  24, 35, 43, 48, 53, 54).
+- [ ] Das Konzept des Springreiten-Trainers nennt bei seinen Begriffen einen Verweis auf
+  „Reiteinheit" und „reine Reitzeit" im Stall-Konzept; der Begriff „Ritt" ist dort unverändert
+  (Regel 14).
+- [ ] Beide Konzepte widersprechen sich an keiner Stelle (SRT-Regeln 4, 9, 13, 14, 24, 35, 38, 40,
+  43, 44, 48, 49, 51, 53, 54, 55, 56).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 10, 36 sowie für Gesamt-Ablauf und
@@ -300,19 +351,24 @@ Werkzeug für Messung und Sicht-Prüfung und nur mit Test-Parameter erreichbar.
   (alle), „Auswirkungen auf den Springreiten-Trainer"
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 3, 4, 5, 7, 43, 46 und alle Stellen aus „Auswirkungen auf den Springreiten-Trainer". Dieses
-  Ticket gleicht ab, ob jede dieser Stellen angepasst ist, und zieht fehlende nach.
+  Ticket gleicht jede Zeile der Liste gegen den Endstand ab und zieht Fehlendes nach.
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „3D" (Tabelle „Darstellungs-Stufen" mit den Budgets, Engine: Szenen-Slots),
-  „Oberfläche" (Laden, Verlassen, 3D-Verlust, Testhaken, Prüf-Seite mit Beispiel-Bestand), „Tests"
-  (eigene Smoke-Datei je Ticket, Sicht-QA, Bildrate), „Umsetzungswellen und Datei-Ownership"
+  „Oberfläche" (Laden, Verlassen, 3D-Verlust, Testhaken mit seinen Feldern und der Reihenfolge
+  seiner Besitzer, Prüf-Seite mit Beispiel-Bestand, `render-harness.js`), „Tests" (eigene
+  Smoke-Datei je Ticket, Sicht-QA, Bildrate), „Umsetzungswellen und Datei-Ownership"
+  (SRT-Konzept: Abgleich jeder Zeile gegen den Endstand)
 - SRT-Architektur:
   [../../../specs/springreiten-trainer/architecture.md](../../../specs/springreiten-trainer/architecture.md)
   (wird nachgezogen)
 - Vorgänger: STA-001 bis STA-023 (alle). Besonders: STA-013 (Prüf-Seite mit Tour und
-  Beispiel-Bestand), STA-012 (Budgets und Speicher-Abschätzung), STA-016 (Hinweis-Ebene, Laden und
-  Verlassen), STA-021 (Sattel nach einer Wiederherstellung in der Wahl), STA-022 (Einzug bei
-  Verlust)
+  Beispiel-Bestand, `render-harness.js`, Einstieg `harness=stable`), STA-012 (Budgets,
+  Speicher-Abschätzung, fester Ansatz für Decke, Sattel und Zaum), STA-010 (echte Kennzahlen von
+  Decke, Sattel und Zaum), STA-004 (Messung des Grafikspeichers im Testhaken), STA-016
+  (Hinweis-Ebene, Laden und Verlassen, Testhaken des Stalls), STA-008 (Verweis auf „Reiteinheit"
+  und „reine Reitzeit" im SRT-Konzept), STA-021 (Sattel nach einer Wiederherstellung in der Wahl),
+  STA-022 (Einzug bei Verlust)
 - Grafikstufen und Absturzschutz beim Reiten:
   [SRT-013](../../springreiten-trainer/tasks/SRT-013-web-mittel-absturz.md),
   [SRT-014](../../springreiten-trainer/tasks/SRT-014-web-automatik-hocharbeiten.md)

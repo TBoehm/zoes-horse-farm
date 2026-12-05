@@ -22,7 +22,7 @@ der Pferde-Darstellung. Für das Kind unsichtbar: Die Bewegungen sind erst im St
 STA-016). Ausgelöst werden sie dort über den gemeinsamen Pflege-Weg des Stall-Bildschirms
 (STA-016, mit Streicheln als erster Aktion), den die Pflege-Tickets STA-018 bis STA-020 nur
 aufrufen, und beim Einzug (STA-022). Die Ruhe-Haltung (Kopf-Ziel, Fressen) setzt STA-013 aus dem
-Bestand.
+Bestand. Den Huf lässt allein die Putz-Auswahl heben und wieder absetzen (STA-019).
 
 Vorgänger: STA-005 (Haken für Pflege-Haltung und Reaktionen), STA-009 (Pony-Körperbau), STA-010
 (Darstellung des Glanzes), STA-012 (Platz des Pferdes je Größe, Lage von Krippe und Tränke). Die
@@ -45,10 +45,13 @@ STA-009 parallel lief. Dieses Ticket weist das Erreichen mit dem echten, bewegte
 echten Pony aus STA-009 nach. Scheitert der Nachweis, passt dieses Ticket die Werte im Layout an
 (Platz des Pferdes je Größe, Höhe und Lage von Krippe und Tränke); die rechnerischen Prüfungen aus
 STA-012 bleiben dabei grün. Dass Pferd und Pony Krippe und Tränke in der Nahansicht nicht
-verdecken, weist STA-013 nach (gleiche Regel für das Anpassen).
+verdecken, weist danach STA-013 nach (gleiche Regel für das Anpassen). STA-013 folgt auf dieses
+Ticket, nie parallel: Es passt immer nur ein Ticket zur Zeit die Werte im Layout an, erst dieses,
+dann STA-013. Die Nachweise dieses Tickets bleiben als Tests bestehen und müssen nach einer
+Anpassung durch STA-013 grün sein.
 
 Prüfweg: Der Stall ist erst mit STA-016 im Browser erreichbar, die Pferde im Stall stellt STA-013
-auf (gleiche Welle, kein Vorgänger). Dieses Ticket weist seine Kriterien deshalb am einzelnen Pferd
+auf (Nachfolger dieses Tickets). Dieses Ticket weist seine Kriterien deshalb am einzelnen Pferd
 und Pony nach, das an seinem Platz laut Layout in einer Box der Stall-Szene aus STA-012 steht: mit
 Unit-Tests und mit kurzen Bildfolgen je Bewegung, die dem PR beiliegen.
 
@@ -72,7 +75,7 @@ Soll:
 | Kopf zur Tränke | nur Durst offen | Kopf zur Tränke in der hinteren Ecke gewandt |
 | Kauen | Pferd bekommt Futter | Unterkiefer kaut |
 | Trinken | Tränke wird aufgefüllt | Maul an der Tränke, trinkt |
-| Huf geben | Hufkratzer an einem Huf | hebt diesen Huf und hält ihn |
+| Huf geben | Hufkratzer an einem Huf | hebt diesen Huf und hält ihn gehoben, auch zwischen den Strichen, bis er wieder abgesetzt werden soll |
 | Reaktion auf Streicheln | Streicheln | Ohren entspannt, Schnauben, stupst mit der Nase |
 | zufrieden | letztes offenes Bedürfnis erfüllt; Freude beim Einzug | Ohren entspannt, Schnauben, Wiehern; dazu glänzt das Fell für einige Sekunden |
 | satt | Futter ohne Hunger oder Extras-Grenze erreicht | freundliche Bewegung, frisst nicht |
@@ -112,6 +115,14 @@ den Huf und zeigt mit Kopf und Ohren, was es möchte und dass es sich wohlfühlt
       Bein als Funktion der Zeit; Zeit und Zufall werden hereingereicht.
     - Füllt die Haken `setCare({ head, eating, hoof })` und `emote(kind)` aus STA-005. Kopf-Ziele
       (`head`): `manger` (Krippe), `trough` (Tränke), `camera` (zum Kind), `null` (keins).
+    - `setCare` übernimmt nur die übergebenen Felder (Architektur, Festlegungen zur Schnittstelle):
+      Ein Feld, das ein Aufruf nicht nennt, bleibt, wie es ist. Der Bestand (`setRoster`, STA-013)
+      setzt nur Kopfziel und Fressen (`head`, `eating`), nie den gehobenen Huf. Den Huf (`hoof`)
+      hebt allein die Putz-Auswahl (STA-019) und setzt ihn wieder ab: beim Wechsel der Stelle oder
+      des Werkzeugs, beim Schließen der Auswahl und beim Verlassen der Nahansicht. Dieses Ticket
+      liefert dazu die Bewegung: Huf heben, gehoben halten (auch zwischen den Strichen) und ruhig
+      absetzen. Nennt ein Aufruf einen anderen Huf, setzt das Pferd erst den bisherigen ab und hebt
+      dann den neuen.
     - Reaktionen (`emote`), je eine Bewegung:
 
       | `emote` | Zu sehen |
@@ -132,13 +143,17 @@ den Huf und zeigt mit Kopf und Ohren, was es möchte und dass es sich wohlfühlt
       Koordinaten. Es entsteht keine zweite Quelle für diese Lage.
   - Datei-Ownership laut Architektur: `src/adapters/view3d/horse/index.js` hat zu jeder Zeit genau
     einen Besitzer (Kette STA-009 → STA-010 → STA-011, nach STA-005). Dieses Ticket ist das letzte
-    Glied: Es füllt sein eigenes Modul und bindet dort nur `setCare` und `emote` an.
+    Glied: Es füllt sein eigenes Modul und bindet dort nur `setCare` und `emote` an. Die Module aus
+    STA-009 (`profile.js`, Posen, Bewegung) liest dieses Ticket nur: Dort korrigiert bei Bedarf
+    STA-015 (parallel, Prüfung im Ritt). Braucht eine solche Korrektur `horse/index.js`, folgt sie
+    nach diesem Ticket.
   - Layout anpassen, falls nötig: Scheitert der Nachweis „Maul erreicht Krippe und Tränke" mit dem
     echten Pferd oder Pony, passt dieses Ticket die Werte in `layout.js` an (Platz des Pferdes je
     Größe, Höhe und Lage von Krippe und Tränke). Es ändert nur Werte, nicht die Schnittstelle des
     Layouts; die rechnerischen Prüfungen aus STA-012 (Erreichen, Nicht-Verdecken, Obergrenzen)
-    bleiben grün. STA-013 kann dieselben Werte aus demselben Grund anpassen (Verdecken in der
-    Nahansicht).
+    bleiben grün. STA-013 folgt auf dieses Ticket und kann dieselben Werte danach aus demselben
+    Grund anpassen (Verdecken in der Nahansicht), nie zur selben Zeit. Die Nachweise dieses Tickets
+    bleiben als Tests bestehen und müssen danach grün sein.
   - Alle Bewegungen sind geschmeidig nach SRT-Regel 24.
   - Kurze Bildfolgen je Bewegung für die Sicht-Prüfung, für Pferd und Pony.
   - Tests: Unit-Tests für `care-motion.js` (Haltung je Ziel und Reaktion, Übergänge, Erreichen von
@@ -149,7 +164,9 @@ den Huf und zeigt mit Kopf und Ohren, was es möchte und dass es sich wohlfühlt
   - Welche Pflege-Aktion welche Bewegung auslöst: Die Zuordnung jeder Reaktion zu Bewegung,
     Geräusch und Text und der gemeinsame Pflege-Weg, der sie zeigt, gehören STA-016 (Streicheln ist
     dort die erste Aktion). STA-018 (Füttern und Tränken), STA-019 (Putzen) und STA-020 (Box und
-    Nach dem Ritt) rufen ihn nur auf. Huf heben beim Hufkratzer auslösen: STA-019. Einzug: STA-022.
+    Nach dem Ritt) rufen ihn nur auf. Einzug: STA-022.
+  - Wann der Huf beim Hufkratzer gehoben und wieder abgesetzt wird (Regel 19): STA-019. Dass das
+    Nachführen des Bestands einen gehobenen Huf nicht absetzt: STA-013.
   - Wann die zufriedene Reaktion kommt (Regeln 17, 26): bei „versorgt" über den gemeinsamen
     Pflege-Weg (STA-016); nach Trockenführen oder Abspritzen erst, wenn das Pferd wieder in seiner
     Box steht (STA-020); nach dem Einzug (STA-022).
@@ -220,10 +237,15 @@ Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
   Vorderbeine, bei Pferd und Pony (Regeln 9, 12, 18).
 
 ### Huf geben
-- [ ] Wird ein Huf ausgekratzt, hebt das Pferd genau diesen Huf an und hält ihn, solange dort
-  gekratzt wird. Danach setzt es ihn ruhig wieder ab (Regel 19).
-- [ ] Das gilt für jeden der vier Hufe einzeln. Es ist nie mehr als ein Huf zugleich angehoben
+- [ ] Soll das Pferd einen Huf geben, hebt es genau diesen Huf an und hält ihn gehoben, bis er
+  wieder abgesetzt werden soll, auch über mehrere Striche hinweg. Dann setzt es ihn ruhig wieder ab
   (Regel 19).
+- [ ] Das gilt für jeden der vier Hufe einzeln. Es ist nie mehr als ein Huf zugleich angehoben:
+  Soll das Pferd einen anderen Huf geben, setzt es erst den bisherigen ab und hebt dann den neuen
+  (Regel 19).
+- [ ] Die Haltung ändert sich nur in dem Teil, der neu vorgegeben wird: Ein gehobener Huf bleibt
+  gehoben, wenn nur Kopf-Ziel oder Fressen neu vorgegeben werden. Kopf-Ziel und Fressen bleiben,
+  wie sie sind, wenn nur der Huf neu vorgegeben wird (Regeln 15, 19).
 - [ ] Solange ein Huf angehoben ist, stehen die anderen drei Hufe fest am Boden und rutschen nicht.
   Das Pferd bleibt an seinem Platz (Regel 19, SRT-Regel 24).
 
@@ -275,16 +297,18 @@ Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Pferd (`view3d/horse/`)", „Stall-Szene (`view3d/stable/`)" (Layout, Stellung in der
-  Box, Schnittstelle des Stall-Pferds, Festlegungen zu Ruhe-Haltung und Glanz, Tabelle
-  „Darstellungs-Stufen"), „Fachlogik (domain/stable)" (Tabelle „Reaktionen"), „Oberfläche"
-  (Zuordnung Reaktion zu Bewegung), „Umsetzungswellen und Datei-Ownership" (Kette in Welle 2),
+  Box, Schnittstelle des Stall-Pferds, Festlegungen zu Ruhe-Haltung, gehobenem Huf und Glanz,
+  Tabelle „Darstellungs-Stufen"), „Fachlogik (domain/stable)" (Tabelle „Reaktionen"), „Oberfläche"
+  (Zuordnung Reaktion zu Bewegung), „Umsetzungswellen und Datei-Ownership" (Kette in Welle 2;
+  am Layout erst dieses Ticket, dann STA-013),
   „Entscheidungen" (Krippe vor dem Kopf, Tränke in der hinteren Ecke der Kopfwand)
 - Vorgänger: STA-005 (Pferde-Darstellung mit Haken), STA-009 (Pony-Körperbau), STA-010
   (Pflege-Optik: Glanz; voriges Glied der Kette), STA-012 (Stall-Szene: Platz des Pferdes je Größe,
   Lage von Krippe und Tränke)
-- Gleiche Welle, parallel: STA-007, STA-008, STA-013, STA-014, STA-015
-- Nachfolger: STA-016 (gemeinsamer Pflege-Weg, Streicheln, Zuordnung Reaktion zu Bewegung),
-  STA-018, STA-019, STA-020 (darauf aufbauend STA-022)
+- Gleiche Welle, parallel: STA-007, STA-008, STA-015
+- Nachfolger: STA-013 (Stall-Pferde: Ruhe-Haltung aus dem Bestand, Nachweis „nicht verdeckt" am
+  Layout; danach STA-014), STA-016 (gemeinsamer Pflege-Weg, Streicheln, Zuordnung Reaktion zu
+  Bewegung), STA-018, STA-019 (lässt den Huf heben und absetzen), STA-020 (darauf aufbauend STA-022)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

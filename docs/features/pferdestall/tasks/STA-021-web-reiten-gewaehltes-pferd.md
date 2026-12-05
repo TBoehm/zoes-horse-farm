@@ -52,13 +52,20 @@ mit Decke.
 
 Datei-Ownership laut Architektur:
 - Im Stall-Bildschirm füllt dieses Ticket nur `ride-choice.js`, ergänzt nur seinen Abschnitt in
-  `i18n/stable.js` und `styles/stable.css` (beide von STA-016 angelegt) und legt eine eigene
+  `i18n/stable.js` und `styles/stable.css` (Abschnitt von STA-016 angelegt) und legt eine eigene
   Smoke-Datei an. So teilen die parallelen Tickets STA-018 bis STA-021 keine Datei.
+  `stable-screen.js` und der Testhaken (`src/adapters/platform/test-hooks.js`) gehören STA-016
+  und bleiben unverändert.
 - Außerhalb des Stall-Bildschirms ändert von diesen vier Tickets nur dieses Ticket Dateien:
   `ride-screen.js`, die Parcours-Auswahl und Ergebnisanzeige (`courses/screens.js`), `src/main.js`
   und den bestehenden Smoke-Test `tests/smoke/courses.spec.js`.
 - Kette von `ride-screen.js`: STA-007 (nur lesen), STA-008 (nur die Übergabe der Reiteinheit),
   STA-015, dieses Ticket, danach STA-022. STA-016 ändert die Datei nicht.
+- Kette von `courses/screens.js`: dieses Ticket, danach STA-022. Kette von
+  `tests/smoke/courses.spec.js`: STA-008, danach dieses Ticket.
+- SRT-Konzept: Von den parallelen Tickets STA-018 bis STA-021 ändert es nur dieses Ticket. Zwei
+  seiner Regeln ändern mehrere Tickets nacheinander: Regel 54 erst STA-016, dann dieses Ticket;
+  Regel 35 erst dieses Ticket, dann STA-022.
 
 ## Ziel
 Das Kind reitet mit jedem seiner Pferde: Es tippt im Stall auf „Reiten", sieht, wie das Pferd
@@ -90,11 +97,15 @@ direkt zu diesem Pferd zurück.
   - Module laut Architektur:
     - Dieses Ticket füllt `src/adapters/ui/screens/stable/ride-choice.js` (Ansicht `rideChoice`:
       Buttons der Wahl, Satteln, Rückweg, Start). `stable-screen.js` und `stable-hud.js` gehören
-      STA-016 und bleiben unverändert; eine Registrierzeile ist nicht nötig. Was das Modul braucht
-      (Szene, Navigation mit ihren Effekten, Stall-Dienst und Dienste der App, Weg zum Verlassen
-      des Stalls, Meldung bei Verlust und Wiederherstellung der 3D-Darstellung), gibt ihm die feste
-      Schnittstelle aus STA-016. Kamera und ausgeblendete Vorderwand wie in der Nahansicht
-      (STA-013).
+      STA-016 und bleiben unverändert; eine Registrierzeile ist nicht nötig. Was das Modul braucht,
+      gibt ihm die feste Schnittstelle aus STA-016 (Architektur, „Feste Schnittstellen"): Es wird
+      mit der Ansicht `rideChoice` geöffnet und geschlossen und bekommt die Effekte `select` und
+      `leave` (Ziele freier Modus und Parcours-Auswahl), die Box, den Platz für seine Buttons, die
+      Stall-Szene, die Navigation, den Stall-Dienst, die Dienste der App, den einen Weg zum
+      Verlassen des Stalls und die Meldungen bei Verlust und Wiederherstellung der 3D-Darstellung.
+      „Zurück" zeigt schon die leere Wahl aus STA-016. Die beiden Buttons der Wahl legt das Modul
+      in dem Platz an, den es bekommt, und gibt jedem eine Kennung; so nennt sie der Testhaken
+      (STA-016). Kamera und ausgeblendete Vorderwand wie in der Nahansicht (STA-013).
     - Satteln über `stable.play('saddleUp', box)` (Ablauf aus STA-013; Sattel, Zaum und die nicht
       gezeichnete Decke aus STA-010). Die Wahl wartet nicht auf das Ende des Ablaufs. Beim Rückweg
       in die Nahansicht wird ein noch laufendes Satteln abgebrochen (`cancel()`), und das Pferd
@@ -126,19 +137,26 @@ direkt zu diesem Pferd zurück.
     - Eigene Smoke-Datei `tests/smoke/stable-ride.spec.js` (Wahl sofort bedienbar, Satteln und
       „Zurück" mitten im Satteln, Decke unter dem Sattel, Start in den freien Modus und in die
       Parcours-Auswahl, „Zurück" aus der Parcours-Auswahl, „Zum Stall" aus Ergebnisanzeige und
-      Pausemenü, Verlust der 3D-Darstellung in der Wahl, Atmosphäre in der Wahl, 568 × 320 Pixel);
-      Zustand über `__zhfTest.stable()`. Im bestehenden `tests/smoke/courses.spec.js` wird nur
+      Pausemenü, Verlust der 3D-Darstellung in der Wahl, Atmosphäre in der Wahl, 568 × 320 Pixel).
+      Zustand über `__zhfTest.stable()` (STA-016): Ansicht (`view`), je Pferd `saddled` und
+      `blanketVisible`, Lage und Größe der Buttons der Wahl (`buttons`). Der Test wartet auf
+      `settled` statt auf feste Zeiten; die Tipps „mitten im Satteln" setzt er, solange `settled`
+      noch falsch ist. Im bestehenden `tests/smoke/courses.spec.js` (nach STA-008) wird nur
       angepasst, was durch die neuen Buttons und den Pferdenamen bricht.
   - SRT-Konzept anpassen: Regel 35 („Zum Stall" in der Ergebnisanzeige), Regel 38 („Zum Stall" im
     Pausemenü), Regel 40 („Zum Stall" zählt vor dem Ziel als Abbruch), Regel 54 (Ausnahme:
     „Parcours" und „Freier Modus" reiten mit dem gewählten Pferd), Regel 55 (Parcours-Auswahl zeigt
-    zur Bestleistung den Pferdenamen).
+    zur Bestleistung den Pferdenamen). Dieses Ticket ändert in jeder Regel nur die Sätze zu seinem
+    Verhalten und lässt die übrigen Sätze stehen. Regel 54 hat STA-016 schon ergänzt („Stall"
+    ersetzt „Mein Pferd"); diese Fassung bleibt stehen. In Regel 35 ergänzt später STA-022 den
+    Satz zur Ankündigung neuer Pferde.
 - Out:
   - Navigations-Logik (Ansichten, Rückwege, Wahl sofort bedienbar, Merker „über die Wahl
     verlassen"): STA-003. Dieses Ticket bindet sie an.
   - Anlegen und Registrieren von `ride-choice.js` mit fester Schnittstelle, Rahmen des
     Stall-Bildschirms, Anlegen der Abschnitte in `i18n/stable.js` und `styles/stable.css`,
-    `tests/smoke/stable.spec.js`: STA-016.
+    `tests/smoke/stable.spec.js`, Testhaken mit seinen Feldern (`settled`, `saddled`,
+    `blanketVisible`, sichtbare Buttons auch der Wahl): STA-016.
   - Gewähltes Pferd speichern (Regel 32): STA-007.
   - Reiteinheit, Bedürfnisse durch Reiten, Decke ab zu Beginn der Reiteinheit, Pferd zur
     Bestleistung und Name des gerittenen Pferdes als Daten (Regeln 14, 22, 31): STA-008.
@@ -156,7 +174,9 @@ direkt zu diesem Pferd zurück.
     werden dafür nicht geändert. Freigabe der Szenen und Wechsel nacheinander: STA-004.
   - Hinweis-Ebene bei Verlust der 3D-Darstellung und „im selben Zustand weiter bedienbar" für
     Ansicht und Box, auch in der Wahl (Regel 10): STA-016. Dieses Ticket liefert dazu nur den
-    Sattel nach der Wiederherstellung (siehe In). Prüfung am fertigen Stall: STA-024.
+    Sattel nach der Wiederherstellung (siehe In). Prüfung am fertigen Stall: STA-024. Die
+    Hinweis-Ebene (`graphics-lost-overlay.js`) nutzt nur der Stall; der Reit-Bildschirm behält
+    seinen bisherigen Hinweis und wird dafür nicht geändert.
   - Schritt „Einzüge" der Einstiegs-Reihenfolge, Ankündigung neuer Pferde in der Ergebnisanzeige
     und Einblendung „neues Pferd" beim Reiten (Regeln 8, 26): STA-022. Dort wird auch geprüft, dass
     „Zurück" aus der Wahl bei anstehendem Einzug keinen Einzug auslöst.
@@ -309,16 +329,17 @@ Architektur. Die Wahl ist eine Ansicht des Stall-Bildschirms: Das Pferd steht we
   55 (siehe Scope).
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche" (Ablauf beim Öffnen und Verlassen, feste Dateien, Testhaken),
-  „Anwendungs-Dienste" („stable-flow.js (rein)" mit den Zeilen `close` und `rideChoice` der
-  Übergangstabelle, den „Ergänzenden Festlegungen" zu `openRide` und „Einstieg (R8)";
-  „ride-origin.js"; „stable-service.js"), „3D" (Engine: Szenen-Slots; Stall-Szene: Schnittansicht,
-  `play('saddleUp')`, `setTack`, „Sattel und Decke"), „i18n", „Tests" (Smoke), „Umsetzungswellen
-  und Datei-Ownership" (`ride-screen.js`, `main.js`)
-- Vorgänger: STA-016 (Stall-Bildschirm mit „Reiten", leerer Wahl in `ride-choice.js` und dem Weg
-  zum Verlassen des Stalls), STA-008 (Reiteinheit, Pferd zur Bestleistung), STA-015 (gewähltes
-  Pferd mit Aussehen und Größe auf dem Reitplatz), STA-010 (Sattel und Zaum am Stall-Pferd, Decke
-  unter dem Sattel nicht zu sehen)
+  Abschnitte „Oberfläche" (Ablauf beim Öffnen und Verlassen, feste Dateien, „Feste
+  Schnittstellen", Testhaken mit seinen Feldern), „Anwendungs-Dienste" („stable-flow.js (rein)"
+  mit den Zeilen `close` und `rideChoice` der Übergangstabelle, den „Ergänzenden Festlegungen" zu
+  `openRide` und „Einstieg (R8)"; „ride-origin.js"; „stable-service.js"), „3D" (Engine:
+  Szenen-Slots; Stall-Szene: Schnittansicht, `play('saddleUp')`, `setTack`, „Sattel und Decke"),
+  „i18n", „Tests" (Smoke), „Umsetzungswellen und Datei-Ownership" (`ride-screen.js`, `main.js`,
+  SRT-Konzept)
+- Vorgänger: STA-016 (Stall-Bildschirm mit „Reiten", leerer Wahl in `ride-choice.js`, dem Weg zum
+  Verlassen des Stalls und dem Testhaken), STA-008 (Reiteinheit, Pferd zur Bestleistung, Name des
+  gerittenen Pferdes in den Angaben zum Ritt), STA-015 (gewähltes Pferd mit Aussehen und Größe auf
+  dem Reitplatz), STA-010 (Sattel und Zaum am Stall-Pferd, Decke unter dem Sattel nicht zu sehen)
 - Nachfolger: STA-022 (neue Pferde), STA-023 (Stall-Tipps)
 - Verwandt: STA-003 (Navigation), STA-004 (Szenenwechsel), STA-007 (Spielstand), STA-013 (Ablauf
   „Satteln", Kamera der Wahl), STA-020 (Decke auflegen), STA-024 (Gesamt-Prüfung)
