@@ -1,7 +1,7 @@
 // Save data in the browser (rules 44–47): save immediately, load robustly, preserve unknown data.
 import { createEmitter } from '../../shared/events.js';
 import { isPlainObject } from '../../shared/math.js';
-import { SAVE_VERSION, getSections } from '../../application/save-schema.js';
+import { SAVE_VERSION, getSections, migrateSave } from '../../application/save-schema.js';
 
 export const SAVE_KEY = 'zoes-horse-farm.save';
 const SESSION_NOTICE_KEY = 'zoes-horse-farm.saveNoticeShown';
@@ -68,7 +68,8 @@ export function createStore({
   noticeMarker = historyNoticeMarker(),
 } = {}) {
   const emitter = createEmitter();
-  const raw = readStored(backend, SAVE_KEY) ?? {};
+  // every read of the stored save goes through the migrations (an old tab may have written version 1)
+  const raw = migrateSave(readStored(backend, SAVE_KEY) ?? {});
   const data = {};
   let canSave = probe(backend);
   let noticeShownInMemory = false;
@@ -142,7 +143,8 @@ export function createStore({
      */
     updateThrough(name, fn) {
       const section = sectionOf(name);
-      const stored = readStored(backend, SAVE_KEY);
+      const read = readStored(backend, SAVE_KEY);
+      const stored = read && migrateSave(read);
       const base = stored ?? raw;
       const current = stored && name in stored ? section.sanitize(stored[name], env) : data[name];
       const next = section.sanitize(fn(structuredClone(current)), env);

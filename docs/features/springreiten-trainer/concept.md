@@ -394,7 +394,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 
 44. Im Browser gespeichert werden MÜSSEN: freigeschaltete Parcours, Bestleistung (Fehler und Zeit)
     und beste Sternzahl je Parcours, erhaltene Auszeichnungen mit Datum, Zähler (beendete
-    Parcours-Ritte, Sprünge), Pferd (Name, Fellfarbe, Kopfabzeichen) und Einstellungen (Sprache,
+    Parcours-Ritte, Sprünge), die Pferde und der Zustand des Stalls (alle Werte nach Regel 32 des
+    Stall-Konzepts, auch das Pferd je Bestleistung) und Einstellungen (Sprache,
     Lautstärke und Stumm je Kanal (Musik, Effekte), Grafikstufe und ob „Automatisch",
     Bildraten-Anzeige, Absprung-Hilfe je Modus, Kamera, ob die Bedienungs-Tipps schon geschlossen
     wurden). Wo der Browser es anbietet, MUSS dauerhafter Speicher angefordert werden. Bekannte
@@ -413,7 +414,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 48. In den Einstellungen MUSS „Fortschritt löschen" mit Sicherheitsabfrage möglich sein, nur wenn die
     Einstellungen aus dem Hauptmenü geöffnet wurden (nicht aus dem Pausemenü). Danach
     sind Parcours-Freischaltung, Bestleistungen, Sterne, Auszeichnungen und Zähler wie beim ersten
-    Start; Einstellungen und Pferd bleiben erhalten.
+    Start; Einstellungen bleiben erhalten; vom Stall bleibt nur das Startpferd mit Name, Größe und
+    Aussehen, alle anderen Pferde ziehen aus, und Versorgt-Zähler, erfüllte Einzugs-Bedingungen und
+    Zustand des Startpferds sind wie beim ersten Start (Regel 33 des Stall-Konzepts).
 
 ### Auszeichnungen
 

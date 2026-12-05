@@ -5,7 +5,7 @@ import { fakeStore } from '../../tests/support/test-ports.js';
 const store = ({ named = true, helpSeen = false } = {}) =>
   fakeStore({
     settings: { controlsHelpSeen: helpSeen },
-    horse: { nameAnswered: named, name: null },
+    stable: { nameAnswered: named },
   });
 
 describe('startSequence', () => {
@@ -33,7 +33,7 @@ describe('nextStartScreen', () => {
   it('walks the sequence as the steps get done', () => {
     const s = fakeStore({ settings: { controlsHelpSeen: false } });
     expect(nextStartScreen(s)).toBe('namePrompt');
-    s.update('horse', (horse) => ({ ...horse, nameAnswered: true }));
+    s.update('stable', (stable) => ({ ...stable, nameAnswered: true }));
     expect(nextStartScreen(s)).toBe('controlsHelp');
     s.update('settings', (settings) => ({ ...settings, controlsHelpSeen: true }));
     expect(nextStartScreen(s)).toBe('menu');

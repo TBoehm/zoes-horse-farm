@@ -1,20 +1,29 @@
-// Horse use cases: name question (rule 43), renaming, appearance, display name.
-// Name rules live in domain/horse; this service validates through them and persists via the store.
+// Horse use cases for the name question and "My horse": always the horse in box 1 (the start horse).
+// Name rules live in domain/horse; this service validates through them and calls the stable service,
+// which is the only writer of the stable area.
 import { COATS, MARKINGS } from '../domain/horse/appearance.js';
 import { cleanName, NAME_MAX_LENGTH } from '../domain/horse/horse-name.js';
+import {
+  horseView,
+  renameHorse,
+  setHorseAppearance,
+  setNameAnswered,
+  stableView,
+} from './stable-service.js';
 
 /** Longest name the rules accept (single constant, defined in the domain). */
 export { NAME_MAX_LENGTH };
+
+const START_BOX = 1;
 
 export const isValidName = (input) => cleanName(input) !== null;
 
 /**
  * True while the first-start name question was neither answered nor skipped (rule 43).
- * An older save that has a valid name but no answered flag counts as answered.
+ * A horse with an own name never needs the question (an older save with a name but no flag).
  */
 export function needsNamePrompt(store) {
-  const horse = store.get('horse');
-  return !horse.nameAnswered && cleanName(horse.name) === null;
+  return !stableView(store).nameAnswered && horseView(store, START_BOX).name === null;
 }
 
 /**
@@ -24,13 +33,9 @@ export function needsNamePrompt(store) {
  * @param {{ defaultName?: string }} [options] the language default name
  * @returns {boolean} false if the input is invalid (nothing is saved)
  */
-function saveName(store, input, { defaultName } = {}) {
-  const typed = cleanName(input);
-  if (typed === null) return false;
-  const name = defaultName !== undefined && typed === defaultName ? null : typed;
-  const current = store.get('horse');
-  if (name === current.name && current.nameAnswered) return true;
-  store.update('horse', (horse) => ({ ...horse, name, nameAnswered: true }));
+function saveName(store, input, options) {
+  if (!renameHorse(store, START_BOX, input, options)) return false;
+  setNameAnswered(store);
   return true;
 }
 
@@ -42,7 +47,7 @@ export const rename = saveName;
 
 /** "Skip": the language default name stays, the question counts as answered. */
 export function skipName(store) {
-  store.update('horse', (horse) => ({ ...horse, name: null, nameAnswered: true }));
+  setNameAnswered(store);
 }
 
 /** The selectable coats and markings. */
@@ -55,12 +60,11 @@ export function appearanceOptions() {
  * @returns {{ coat: string, marking: string }} the saved appearance
  */
 export function setAppearance(store, { coat, marking } = {}) {
-  const next = store.update('horse', (horse) => ({
-    ...horse,
-    coat: COATS.includes(coat) ? coat : horse.coat,
-    marking: MARKINGS.includes(marking) ? marking : horse.marking,
-  }));
-  return { coat: next.coat, marking: next.marking };
+  const { coat: savedCoat, marking: savedMarking } = setHorseAppearance(store, START_BOX, {
+    coat,
+    marking,
+  });
+  return { coat: savedCoat, marking: savedMarking };
 }
 
 /** Own name, else the language default name. */

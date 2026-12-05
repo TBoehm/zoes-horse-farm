@@ -42,6 +42,7 @@ import { registerProfile } from './adapters/ui/screens/profile/register.js';
 import { registerControlsHelp } from './adapters/ui/screens/controls-help.js';
 import { registerCourses } from './adapters/ui/screens/courses/register.js';
 import { nextStartScreen } from './application/start-flow.js';
+import { syncMoveIns } from './application/stable-service.js';
 import { registerAudio } from './adapters/ui/audio-wiring.js';
 
 function boot() {
@@ -65,6 +66,8 @@ function boot() {
   }
 
   store.flush();
+  // notes the move-in conditions an existing save already meets (silent, stable concept R26)
+  syncMoveIns(store);
   requestPersistentStorage();
 
   const inputMode = createInputMode({ device: detectDevice(window), target: window });

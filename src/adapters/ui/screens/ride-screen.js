@@ -14,6 +14,7 @@ import { trapTab } from '../../input/focus-trap.js';
 import { createRideMode } from '../../../application/modes/index.js';
 import { createRideSession } from '../../../application/ride-session.js';
 import { canStart } from '../../../application/course-catalog.js';
+import { selectedHorse } from '../../../application/stable-service.js';
 import { showBadgeToast } from './profile/badge-toast.js';
 
 const HUDS = {};
@@ -242,7 +243,9 @@ export function createRideScreen(ctx, params = {}, { rng }) {
     const view = session.view;
     applyLines(view.lines);
     renderHud(view.hud);
-    horse.setAppearance(store.get('horse'));
+    // the size of the horse follows with the pony ride (STA-015)
+    const { coat, marking } = selectedHorse(store);
+    horse.setAppearance({ coat, marking });
     placeHorse(view.horse);
     cameraRig.snap();
     governor.interrupt();
