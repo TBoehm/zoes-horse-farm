@@ -26,8 +26,10 @@ Messung am gerenderten Modell (Abstand jedes Vertex des Skinned Mesh zu den Stan
   um die Landung durch die Kreuzstangen. Das ist der Standardsprung für Anfänger. Im Galopp 7 von 9.
 - Oxer 0,7/0,7: die hintere Stange wird in 112 von 120 sauberen Läufen durchdrungen (Hinterbeine
   oder Schwanz).
-- Sehr naher Absprung (0,3-0,55 m): das vordere Bein (Knie oder Röhrbein) läuft im Absprung-Bild
-  durch die Stange; bei Vorderkontakt-Abwürfen etwa 7 Bilder vor der Berührung, die sie fallen lässt.
+- Nahe Absprünge (0,3-0,7 m, Kante der Zone bei etwa 0,7 m): das vordere Bein (Knie oder
+  Röhrbein) läuft im Absprung-Bild durch die Stange; bei Vorderkontakt-Abwürfen etwa 7 Bilder vor
+  der Berührung, die sie fallen lässt. Beispiel an der Zonenkante: Steilsprung 0,7 m bei 5,8 m/s,
+  Absprung 0,66 m, linkes Vorder-Röhrbein 4,7 cm in der obersten Stange.
 - Beim Abwurf: Oxer mit Vorderkontakt, die stehende hintere Stange wird in 118 von 120 Läufen
   durchdrungen (Landungsdurchdringung, nicht nur `knockClearance`); bei Berührung der hinteren
   Stange streifen die Vorderhufe die stehende vordere 0,00-0,10 m über der Oberkante. 100 von 423
@@ -47,10 +49,21 @@ Messung am gerenderten Modell (Abstand jedes Vertex des Skinned Mesh zu den Stan
   wurde probiert und verschlechterte den Sweep (8 → 15 von 36), deshalb offen.
 - Vollgalopp-Selbstsprung (7-8 m/s) und späte Leertaste: die Stange fällt (`maxTrail`-Zweig von
   `contactMoment`), bevor die Hufe sie erreichen; Hufe am Fall-Frame bis 0,24 m von der Stange
-  entfernt, 19 von 634 Abwürfen, Zahlen in SRT-016.
+  entfernt, 19 von 634 Abwürfen, Zahlen in SRT-016 (0 % der Abwürfe bis 6,5 m/s, 7,3 % bei
+  7 m/s, 10,8 % bei 8 m/s). In jedem gemessenen Fall liegt ein Huf 1-2 Bilder (17-50 ms) vor oder
+  nach dem Fall innerhalb der Toleranz.
+- Lösen der Vorderhufe nach einer Vorderberührung: die Vorderhufe bewegen sich relativ zum Pferd
+  bis 0,55 m je Bild im Absprung und 0,46 m im Lösen, der saubere Sprung vom selben Absprung
+  0,16-0,17 m (Steilsprung 0,7 m bei 5,8 m/s, Selbstsprung am letzten Punkt); Kreuz 0,45 m im
+  Trab 0,45 m gegenüber 0,15 m (Berührung bei 0,26-0,30). Die Filmstreifen zeigen kein
+  Einzelbild-Springen; die Vorderbeine paddeln nach dem Fall rund 12 Bilder. Wache:
+  `continuity.test.js` › the fore hooves leave the pole no faster than measured.
 
-Mögliche Abhilfe (zu prüfen): Mindest-Landeabstand (`landMin` 1,2 m) über den Hinterhuf-Versatz
-(rund 1,3 m) plus Rand heben, oder eine Hinterbein-Anzieh-Pose in der Landung; Vorderbeine im
+Mögliche Abhilfe (zu prüfen): Wenn die Vorderbeine die Stange nicht rechtzeitig erreichen
+(`maxTrail`-Zweig), die Hinterbeine die Berührung übernehmen lassen (sie kommen bei 8 m/s rund
+0,15 s nach dem Absprung an) oder die Stange auf das nächste Bild warten lassen, in dem ein
+berührender Huf innerhalb der Toleranz liegt. Außerdem: Mindest-Landeabstand (`landMin` 1,2 m)
+über den Hinterhuf-Versatz (rund 1,3 m) plus Rand heben, oder eine Hinterbein-Anzieh-Pose in der Landung; Vorderbeine im
 letzten Galoppsprung vor nahem Absprung hinter der Zaunebene halten; Schwanz in der Landung heben;
 Vorderhufe über der stehenden vorderen Stange halten, wenn die hintere fällt.
 
@@ -60,9 +73,10 @@ Berührung, nicht als Durchdringen.
 
 ## Scope
 - In: Beinhaltung im Absprung und in der Landung sauberer und abgeworfener Sprünge, Schwanz in der
-  Landung, Landeabstand (`tuning.js`), für Kreuz, Steilsprung, Oxer und Kombinationen.
-- Out: Risiko-Regeln (Regel 18), Zeitpunkt des Falls und Hufposition am Fall-Frame (SRT-016),
-  Fehlerpunkte, Sterne, Wiederaufbau.
+  Landung, Landeabstand (`tuning.js`), für Kreuz, Steilsprung, Oxer und Kombinationen;
+  Zeitpunkt des Falls im vollen Galopp (7 bis 8 m/s) bei Absprung am letzten Absprungpunkt und
+  bei später Leertaste; Lösen der Vorderhufe nach einer Berührung.
+- Out: Risiko-Regeln (Regel 18), Fehlerpunkte, Sterne, Wiederaufbau.
 
 ## Design (SSoT)
 Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabstand) ändern sich.
@@ -71,15 +85,23 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 - [ ] Bei sauberem Sprung (Risiko 0) durchdringt kein Vertex von Beinen und Schwanz die stehenden
   Stangenzylinder um mehr als 1 cm, für Steilsprung 0,7 m, Kreuz 0,45 m (Trab und Galopp) und
   Oxer 0,7/0,7, über die ganze Absprungzone (Messung am gerenderten Modell wie oben) (Regel 23).
-- [ ] Bei sehr nahem Absprung (0,3-0,55 m) durchdringt das vordere Bein die Stange im Absprung nicht (Regel 23).
+- [ ] Bei nahem Absprung (0,3-0,7 m, bis zur Zonenkante) durchdringt das vordere Bein die Stange
+  im Absprung nicht, auch beim Kreuz 0,45 m im Trab (Regel 23).
 - [ ] Beim Abwurf kommt kein Durchdringen einer stehenden Stange hinzu, das der saubere Sprung vom
   selben Absprung nicht hat; beim Oxer mit Berührung der hinteren Stange laufen die Vorderhufe nicht
   durch die stehende vordere (Regel 23).
 - [ ] Oxer mit Hinterkontakt auf der vorderen Stange: kein Hinterfessel in der stehenden hinteren
   Stange (auch bei 8 m/s); schnelle Hinterkontakt-Abwürfe (7-8 m/s) schwingen die Hinterhufe nicht
   zurück-vor-zurück (Hufschritt höchstens das 1,15-fache des sauberen Sprungs) (Regeln 23, 24).
-- [ ] Die Hufposition am Fall-Frame (SRT-016, knock.test.js) und die Geschmeidigkeit (continuity.test.js)
-  bleiben innerhalb der bestehenden Grenzen (Regeln 23, 24).
+- [ ] Am Fall-Frame liegt ein berührender Huf höchstens 0,15 m entlang und 0,1 m in der Höhe von
+  der Stange, auch bei 7-8 m/s für Selbstsprung (letzter Absprungpunkt) und späte Leertaste
+  (letzter Punkt + 0,05 m); gemessen wie in knock.test.js (Regel 23).
+- [ ] Nach einer Vorderberührung bewegen sich die Vorderhufe je Bild höchstens 1,15-mal so schnell
+  (relativ zum Pferd) wie im sauberen Sprung vom selben Absprung (Regel 24).
+- [ ] Die Hufposition am Fall-Frame (knock.test.js) und die Geschmeidigkeit (continuity.test.js)
+  bleiben innerhalb der Grenzen, die die bestehenden Tests setzen, soweit AK 5 und AK 6 sie nicht
+  verschärfen; die Wachen „nicht schlechter als gemessen“ werden dann auf die neuen Grenzen
+  gesetzt (Regeln 23, 24).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 23, 24

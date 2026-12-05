@@ -348,9 +348,10 @@ export function createRidingSim({
     horse.y = jump.peak * Math.sin(Math.PI * s);
   }
 
-  // `u`: front point (ground under chest/forelegs) along the jump direction, `s`: share of the jump. A falling pole is
-  // released by the touching hooves only: the fore hooves are contact.frontLead ahead of the front
-  // point, the hind hooves contact.hindLag behind it (the same geometry as contactShare).
+  // `u`: front point (ground under chest/forelegs) along the jump direction, `s`: share of the
+  // jump. A falling pole is released by the touching hooves only: the fore hooves are
+  // contact.frontLead ahead of the front point, the hind hooves contact.hindLag behind it (the
+  // same geometry as contactShare).
   function crossRails(u, s, events) {
     const up = rails.get(jump.el.id);
     const k = T.jump.contact;

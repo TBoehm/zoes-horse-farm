@@ -83,6 +83,7 @@ export function measureKnocked(scenario) {
     // largest per-frame move (m) of a hoof relative to the horse (not the world), over the frames
     // from the fall of the pole to HOOF_WINDOW frames later: the release of the touch
     hoofStep: { ...none },
+    foreHoofStep: { ...none },
     hindHoofStep: { ...none },
   };
   let fellAt = scenario.hoofFrom ?? -1;
@@ -145,8 +146,11 @@ export function measureKnocked(scenario) {
         if (prev) {
           const d = Math.hypot(hoof.z - prev.z, hoof.y - prev.y);
           if (d > worst.hoofStep.v) worst.hoofStep = { v: d, w: `${PASTERN[leg]}@${frame}` };
-          if (leg >= 2 && d > worst.hindHoofStep.v) {
-            worst.hindHoofStep = { v: d, w: `${PASTERN[leg]}@${frame}` };
+          const group = leg >= 2 ? worst.hindHoofStep : worst.foreHoofStep;
+          if (d > group.v) {
+            const next = { v: d, w: `${PASTERN[leg]}@${frame}` };
+            if (leg >= 2) worst.hindHoofStep = next;
+            else worst.foreHoofStep = next;
           }
         }
         prevHoof[leg] = { z: hoof.z, y: hoof.y };
@@ -160,6 +164,7 @@ export function measureKnocked(scenario) {
       const legs = h.jump.contact === 'front' ? [0, 1] : [2, 3];
       falls.push({
         frame,
+        contact: h.jump.contact,
         hooves: legs.map((leg) => {
           hoof
             .copy(HOOF_REST[leg])

@@ -76,7 +76,15 @@ nach Fallbeginn 15 cm über der Stange liegt. Grund: Bei diesen Geschwindigkeite
 `maxTrail`-Zweig die Stange fallen, bevor der View die Beine zur Stange bewegen kann; ein kleineres
 `maxTrail` (0,2-0,3 m) wurde gemessen und war nicht besser, weil dann der Sweep 0,30-0,70 m die
 Toleranz verfehlt. Bewusst nicht in diesem Ticket behoben (Risiko: ein Eingriff in die
-Fallzeit verschiebt die gemessenen Sweeps), nachverfolgt in SRT-018.
+Fallzeit verschiebt die gemessenen Sweeps), nachverfolgt in SRT-018 (Scope und eigenes
+Akzeptanzkriterium dort).
+
+Entscheidung 2026-12-05 (Koordinator, vom Nutzer delegiert): Der Rest im vollen Galopp (7 bis
+8 m/s, Absprung am letzten Absprungpunkt oder späte Leertaste, 0 % der Abwürfe bis 6,5 m/s, 7,3 %
+bei 7 m/s, 10,8 % bei 8 m/s) wird für SRT-016 akzeptiert und in SRT-018 verfolgt. In jedem
+gemessenen Fall liegt ein Huf 1-2 Bilder vor oder nach dem Fall an der Stange (Toleranz 0,15 m
+entlang, 0,1 m Höhe); „die Stange fällt ohne jede Berührung“ kommt nicht mehr vor. Keine
+Code-Änderung dafür in SRT-016; AK 2 nennt Bereich und Ausnahme.
 
 Bekannte Einschränkungen (nicht Teil dieses Tickets; Folgeticket [SRT-018](SRT-018-web-abwurf-beine-stange.md)
 mit Messwerten):
@@ -116,6 +124,14 @@ mit Messwerten):
   bleibt (Lösung endet vor J = 2, mindestens 0,1 s): in einem Sweep von 36 Fällen stieg die Zahl
   der Ausreißer von 8 auf 15 (die schnelle Lösung peitscht), deshalb verworfen. Wache:
   `continuity.test.js` › fast hind contact stays below the measured worst hoof step (≤ 0,5 m/Bild).
+- Lösen der Vorderhufe nach einer Vorderberührung: Die Vorderhufe bewegen sich relativ zum Pferd
+  bis 0,55 m je Bild im Absprung und 0,46 m im Lösen, der saubere Sprung vom selben Absprung
+  0,16-0,17 m (Steilsprung 0,7 m bei 5,8 m/s, Selbstsprung am letzten Punkt); Kreuz 0,45 m im Trab
+  (Selbstsprung, Berührung bei 0,26-0,30) 0,45 m gegenüber 0,15 m. Die Filmstreifen zeigen kein
+  Einzelbild-Springen; die Vorderbeine paddeln nach dem Fall rund 12 Bilder. Wache:
+  `continuity.test.js` › the fore hooves leave the pole no faster than measured (je Fall höchstens
+  10 % über dem gemessenen Wert, 0,298-0,518 m/Bild). Folgeticket
+  [SRT-018](SRT-018-web-abwurf-beine-stange.md), AK 6.
 ## Ziel
 Ein Abwurf ist für das Kind nachvollziehbar (es sieht die Berührung) und kommt bei ordentlichem
 Anreiten deutlich seltener vor.
@@ -131,10 +147,29 @@ Kein neues UI. Nur Bewegung des Pferdes und Zeitpunkt des Stangenfalls ändern s
 
 ## Akzeptanzkriterien
 - [x] Bei einem Abwurf ist der höchste Punkt des Sprungs deutlich niedriger als bei einem sauberen
-  Sprung über dasselbe Hindernis, so dass Vorder- oder Hinterbeine die Stange erreichen (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance; src/domain/sim/jump.test.js › Contact group of a knockdown › a knocked jump flies lower than a clean one but above the pole; src/adapters/view3d/horse/poses.test.js › knocked jump poses › at the contact the hooves are at the pole top and at the contact offset; src/adapters/view3d/horse/knock.test.js › knocked jump: the hooves are at the pole at the frame it falls (Hufhöhe am Fall-Frame ≤ 0,1 m neben der Stangenoberkante, Absprungabstand-Sweep in 0,02-m-Schritten bei 60 und 30 fps, am gerenderten Modell gemessen))
-- [x] Die Stange beginnt erst zu fallen, wenn die Hufe des berührenden Beinpaars die Stange erreichen;
-  fällt die Stange durch die Hinterbeine, fällt sie später als bei einer Berührung mit den
-  Vorderbeinen (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › front legs: the pole falls when the fore hooves reach it und › hind legs: the pole falls when the hind hooves reach it und › the pole falls at the announced contact share und › front and hind contact fall at different moments of the same jump geometry; src/domain/sim/jump.test.js › Contact moment of a knockdown › front contact / hind contact / contactMoment; src/domain/sim/riding-sim.test.js › very close take-off: the pole falls after the legs had time; src/adapters/view3d/horse/knock.test.js (Hufe ≤ 0,15 m neben der Stange, Sweep wie oben, auch Hinterbeine bis zur Reichweite und schräge Anritte 20°/28°); src/domain/sim/jump.test.js › Contact moment of a knockdown › the hooves trail the chest by maxTrail at most / an angled approach counts the hoof offsets by cos(angle))
+  Sprung über dasselbe Hindernis, so dass Vorder- oder Hinterbeine die Stange erreichen (Regel 23); dass die Hufe die Stange
+  erreichen, gilt im Bereich von AK 2, nicht im vollen Galopp bei Absprung am letzten Punkt (dort
+  bis 2 Bilder daneben, siehe AK 2 und SRT-018). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance; src/domain/sim/jump.test.js › Contact group of a knockdown › a knocked jump flies lower than a clean one but above the pole; src/adapters/view3d/horse/poses.test.js › knocked jump poses › at the contact the hooves are at the pole top and at the contact offset; src/adapters/view3d/horse/knock.test.js › knocked jump: the hooves are at the pole at the frame it falls (Hufhöhe am Fall-Frame ≤ 0,1 m neben der Stangenoberkante, Absprungabstand-Sweep in 0,02-m-Schritten bei 60 und 30 fps, am gerenderten Modell gemessen))
+- [x] Die Stange beginnt erst zu fallen, wenn die Hufe des berührenden Beinpaars die Stange
+  erreichen (Hufe höchstens 0,15 m entlang und 0,1 m in der Höhe von der Stange); fällt die Stange durch die
+  Hinterbeine, fällt sie später als bei einer Berührung mit den Vorderbeinen (Regel 23). Das gilt
+  für Anritte bis 6,5 m/s über die ganze Absprungzone und davor ab 0,30 m sowie schräg bis 28°;
+  im vollen Galopp (7 bis 8 m/s) mit Absprung am letzten Absprungpunkt oder bei später Leertaste
+  fällt die Stange höchstens 2 Bilder (17-50 ms) vor oder nach der Berührung, die Hufe sind am
+  Fall-Frame bis 0,24 m entfernt (Regel 23; Rest in SRT-018, AK 5). (Nachweis für den Bereich:
+  src/adapters/view3d/horse/knock.test.js › take-off sweep 0,30-0,70 m bei 60 und 30 fps für
+  Steilsprung 0,7 m und Oxer 0,7/0,7 bei 5,8 m/s, Kreuz 0,45 m bei 3,0 und 5,5 m/s, › angled
+  approach 20°/28° bei 5,8 und 6,2 m/s, › take-offs beyond the zone (Hinterbeine), › oxer, hind
+  contact on the front rail (auch 7,5 und 8 m/s); src/domain/sim/riding-sim.test.js › Visible rail
+  contact on a knockdown › front legs: the pole falls when the fore hooves reach it und › hind
+  legs: the pole falls when the hind hooves reach it und › the pole falls at the announced contact
+  share und › front and hind contact fall at different moments of the same jump geometry;
+  src/domain/sim/jump.test.js › Contact moment of a knockdown › front contact / hind contact /
+  contactMoment / the hooves trail the chest by maxTrail at most / an angled approach counts the
+  hoof offsets by cos(angle); riding-sim.test.js › very close take-off: the pole falls after the
+  legs had time. Die Tests laufen bis 6,2 m/s; die Aussage „0 % bis 6,5 m/s“ stammt aus der Messung
+  in 634 Abwürfen im Kontext oben, die Vollgalopp-Zahlen (7 bis 8 m/s) ebenfalls aus dieser
+  Messung und werden in SRT-018 mit eigenem Kriterium verfolgt.)
 - [x] Beim Oxer gilt das für die gewählte Stange (vordere oder hintere) (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › oxer: the contact applies to the chosen rail (near: first, far: second), Hufe an der Stange mit Toleranz eines Schritts)
 - [x] Ein sauberer Sprung ist in Flughöhe, Ablauf und Ergebnis unverändert (Regeln 18, 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › a clean jump carries no contact flag and no contact data und › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance (Scheitel sauber `clearance`, Abwurf `knockClearance`))
 - [x] Im Galopp mit Tempo im Zielbereich, bis 0,3 m neben der Absprungzone und bis 15° schräg
@@ -143,7 +178,10 @@ Kein neues UI. Nur Bewegung des Pferdes und Zeitpunkt des Stangenfalls ändern s
   es weiter an; selbst springen bleibt riskanter als mit Space (Regeln 18, 20). (Nachweis: src/domain/sim/jump.test.js › Knockdown risk › safe core: exactly 0 across the whole zone, target range and angle tolerance; rises monotonically with ...; self jump stays riskier than the same takeoff with Space)
 - [x] Fehlerpunkte, Meldung „Stange gefallen!" und Wiederaufbau verhalten sich wie bisher
   (Regeln 23, 26, 29, 31, 32, 41). (Nachweis: src/domain/sim/riding-sim.test.js › Knockdown and poles (rule 23) › knockdown: railDown when crossing, rails updated, landed knocked (Events, Rebuild unveraendert; Wertung nicht angefasst))
-- [x] Übergang in die Streif-Bewegung und zurück ist geschmeidig, ohne Ruckeln (Regel 24). (Nachweis: src/adapters/view3d/horse/continuity.test.js › knocked jumps: no pop in the take-off, the contact, the release or the landing (13 abgeworfene Sprünge aus der echten Sim am echten Pferd: Körper ≤ 0,15 rad, Reiter ≤ 0,15 rad, Beingelenk ≤ 0,35 rad je Bild, Beschleunigung ≤ 0,3); src/adapters/view3d/horse/poses.test.js › envelope / release / time state; src/adapters/view3d/horse/continuity.test.js › the hind hooves come back from the pole without a whip (Hinterhuf ≤ 0,2 m je Bild relativ zum Pferd nach dem Fall; der saubere Sprung liegt bis etwa 0,18 m))
+- [x] Übergang in die Streif-Bewegung und zurück ist geschmeidig, ohne Ruckeln (Regel 24);
+  dokumentierte Ausnahmen: schnelle Hinterkontakt-Abwürfe bei 7-8 m/s und das Lösen der Vorderhufe nach einer
+  Berührung, beide durch Tests „nicht schlechter als gemessen“ bewacht und in SRT-018 nachverfolgt
+  (siehe Bekannte Einschränkungen). (Nachweis: src/adapters/view3d/horse/continuity.test.js › knocked jumps: no pop in the take-off, the contact, the release or the landing (13 abgeworfene Sprünge aus der echten Sim am echten Pferd: Körper ≤ 0,15 rad, Reiter ≤ 0,15 rad, Beingelenk ≤ 0,35 rad je Bild, Beschleunigung ≤ 0,3); src/adapters/view3d/horse/poses.test.js › envelope / release / time state; src/adapters/view3d/horse/continuity.test.js › the hind hooves come back from the pole without a whip (Hinterhuf ≤ 0,2 m je Bild relativ zum Pferd nach dem Fall; der saubere Sprung liegt bis etwa 0,18 m))
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 15, 18, 20, 23, 24

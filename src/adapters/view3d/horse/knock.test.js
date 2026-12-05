@@ -56,7 +56,7 @@ describe('knocked jump on an angled approach: the hoof offsets count along the j
   };
   for (const [name, scenario] of Object.entries(angled)) {
     for (const angle of [20, 28]) {
-      it(`${name}, ${angle} deg: front contact take-offs of the zone, hind contact beyond it`, () => {
+      it(`${name}, ${angle} deg: take-offs in the zone and beyond it`, () => {
         const bad = [];
         let rides = 0;
         const dists = [
@@ -83,7 +83,7 @@ describe('knocked jump on an angled approach: the hoof offsets count along the j
   }
 });
 
-describe('knocked jump: hind hooves at the pole, take-offs beyond the zone', () => {
+describe('knocked jump: the touching hooves are at the pole, take-offs beyond the zone', () => {
   for (const [name, scenario] of Object.entries(jumps)) {
     it(`${name}: from the far edge to the reach`, () => {
       const bad = [];

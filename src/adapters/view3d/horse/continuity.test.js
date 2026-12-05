@@ -598,9 +598,11 @@ describe('knocked jumps: no pop in the take-off, the contact, the release or the
     ['cross 0.45 at canter, last take-off point', crossCanter, (z) => z.lastPoint + 0.02, 0],
     ['cross 0.45 at canter, too far', crossCanter, (z) => z.far + 0.3, 0],
   ];
-  it.each(cases)('%s', (_name, scenario, dist, angle) => {
+  it.each(cases)('%s', (name, scenario, dist, angle) => {
     const r = measureKnocked({ ...scenario, dist, angle });
     expect(r.falls, 'the pole fell').toHaveLength(1);
+    const labelled = /\((front|hind)\)$/.exec(name);
+    if (labelled) expect(r.falls[0].contact, 'contact named in the label').toBe(labelled[1]);
     const w = r.worst;
     expect(w.body.v, `body bone ${w.body.w}`).toBeLessThanOrEqual(ROT_LIMIT.body);
     expect(w.rider.v, `rider bone ${w.rider.w}`).toBeLessThanOrEqual(JUMP_RIDER_LIMIT);
@@ -661,4 +663,41 @@ describe('knocked jumps: fast hind contact stays below the measured worst hoof s
     expect(r.worst.legStep.v, `leg joint ${r.worst.legStep.w}`).toBeLessThanOrEqual(JUMP_LEG_LIMIT);
     expect(r.worst.legAccel.v, `leg joint ${r.worst.legAccel.w}`).toBeLessThanOrEqual(LEG_ACCEL);
   });
+});
+
+// Fore-hoof release after a front contact (known limitation, SRT-018): the held fore hooves leave
+// the pole over CONTACT_RELEASE (0.1 s), faster than the clean jump moves them from the same
+// take-off (0.16-0.17 m per frame for vertical 0.7 m at 5.8 m/s). The filmstrips show no
+// single-frame pop. The guard keeps the release from getting faster than measured: each bound is
+// about 10 % above the worst fore-hoof step (m per frame, relative to the horse) in the 20 frames
+// after the fall, measured on the bones of the real model at 60 fps.
+describe('knocked jumps: the fore hooves leave the pole no faster than measured', () => {
+  const vertical = { kind: 'vertical', height: 0.7, speed: 5.8 };
+  const oxer = { kind: 'oxer', height: 0.7, spread: 0.7, speed: 5.8 };
+  const crossTrot = { kind: 'cross', height: 0.45, speed: 3.0 };
+  const crossCanter = { kind: 'cross', height: 0.45, speed: 5.5 };
+  // [name, scenario, take-off distance, measured worst step (m/frame), bound (m/frame)]
+  const foreCases = [
+    ['vertical 0.7 at 5.8 m/s, last point', vertical, (z) => z.lastPoint, 0.443, 0.49],
+    ['vertical 0.7 at 5.8 m/s, 0.3 m too close', vertical, (z) => z.near - 0.3, 0.461, 0.51],
+    ['cross 0.45 at trot, last point', crossTrot, (z) => z.lastPoint, 0.298, 0.33],
+    [
+      'cross 0.45 at canter, last point + 0.02 m',
+      crossCanter,
+      (z) => z.lastPoint + 0.02,
+      0.518,
+      0.57,
+    ],
+    ['oxer 0.7/0.7 at 5.8 m/s, last point', oxer, (z) => z.lastPoint, 0.375, 0.41],
+  ];
+  it.each(foreCases)(
+    '%s: at most the bound (measured step in the table)',
+    (_name, scenario, dist, _measured, bound) => {
+      const r = measureKnocked({ ...scenario, dist });
+      expect(r.falls, 'the pole fell').toHaveLength(1);
+      expect(r.falls[0].contact, 'front contact').toBe('front');
+      const w = r.worst.foreHoofStep;
+      expect(w.v, `fore hoof ${w.w}`).toBeLessThanOrEqual(bound);
+    },
+  );
 });
