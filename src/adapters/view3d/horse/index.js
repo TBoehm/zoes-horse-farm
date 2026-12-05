@@ -16,12 +16,28 @@
 // CURRENT position and heading of horse.object, so call it after the object has been placed.
 // `onFootfall(gait, leg)` is still called for 'step' events (sound).
 //
+// Stable additions (STA-005, see docs/specs/pferdestall/architecture.md); a horse without them is
+// the riding horse, as before:
+//   createHorse({ tier: 'full' | 'calm', geometryCache, cull: false, size })
+//   tier       'calm' = one static mesh 'horse-calm' in a fixed pose (no animation work, culled outside
+//              the view); horse.setTier(tier) changes it: full → calm glides for 0.4 s (needs
+//              update(dt) calls), calm → full is immediate. Call setQuality(level) before setTier.
+//   geometryCache  shared geometry per (part, detail, size), see geometry-cache.js; without one the
+//              horse keeps a private cache. The owner of a shared cache disposes it after the horses.
+//   cull       body and tack are frustum-culled with the fixed horse.boundingSphere
+//   size       accepted; the horse is shown as 'horse' until STA-009 (horse.size tells what is shown)
+//   horse.bones (name → bone), horse.boundingSphere, horse.tier
+//   care hooks: setLook, setBlanket, setTack, setCare do nothing yet; emote(kind) returns 0. They are
+//   filled by STA-010 (setLook, setBlanket, setTack) and STA-011 (setCare, emote).
+//
 // Height: the integration puts sim.horse.y on object.position.y; the model does not apply y again
 // but keeps stance hooves on the ground (ground = −y in model space).
 import * as THREE from 'three';
 import { createRider } from '../rider.js';
 import { createRng } from '../textures.js';
 import { normalizeAppearance } from './coats.js';
+import { bakeSkinnedGeometry } from './calm-geometry.js';
+import { createGeometryCache } from './geometry-cache.js';
 import { bitRingPoint, buildBodyGeometry, buildTackGeometry, reinRestPoint } from './geometry.js';
 import {
   angD,
@@ -64,6 +80,18 @@ import { releaseNow } from '../resilience.js';
 const ORIGIN_OFFSET_Z = REST.front.hoof[2];
 
 const LEG_PREFIX = ['L', 'R', 'L', 'R'];
+
+// Bounding sphere of a horse in the frame of its rig (the horse moves its head down to the grass, so
+// it is larger than the standing horse): the skinned meshes are culled with it when `cull` is set.
+// Measured: the farthest body vertex is 2.113 m from the centre (stand with gestures, grazing,
+// walk, turns).
+const BOUNDS = Object.freeze({ center: [0, 1.0, 0], radius: 2.3 });
+// Seconds that a horse takes to glide into the calm pose when it changes from 'full' to 'calm'
+const CALM_SETTLE_S = 0.4;
+// The state of the calm pose: standing on four hooves
+const HALT = Object.freeze({ gait: 'halt', speed: 0, turnRate: 0, y: 0 });
+const SIZES = Object.freeze(['horse']); // STA-009 adds 'pony'
+const TIERS = Object.freeze(['full', 'calm']);
 
 // Dust strength of a footfall per gait (a landing after a jump is always stronger)
 const STEP_STRENGTH = { walk: 0.12, trot: 0.5, canter: 0.8, back: 0.1 };
@@ -113,7 +141,19 @@ export function createHorse(options = {}) {
     rng = createRng(options.seed ?? 7),
     // cast shadows (default: from medium up); the horses of the paddock do not
     castShadow = null,
+    // STA-005: shared geometry (the owner calls geometryCache.dispose() after the horses), frustum
+    // culling with a fixed bounding sphere, size and tier; without them a horse is the riding horse
+    geometryCache = null,
+    cull = false,
+    tier: tier0 = 'full',
   } = options;
+  // the shown size is always 'horse' until STA-009 builds the pony; the key carries the shown size
+  const size = SIZES[0];
+  const ownCache = !geometryCache;
+  const cache = geometryCache ?? createGeometryCache({ release });
+  let tier = TIERS.includes(tier0) ? tier0 : 'full'; // the tier that was asked for last
+  // what is shown: 'full', 'settle' (full → calm glide) or 'calm'
+  let phase = 'full';
   let level = GRAPHICS_LEVELS.includes(q0) ? q0 : 'medium';
   let appearance = normalizeAppearance(options);
 
@@ -132,18 +172,27 @@ export function createHorse(options = {}) {
 
   const uniforms = createCoatUniforms();
   applyAppearance(uniforms, appearance);
-  const body = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+  // the geometry of a mesh that draws nothing (not bound yet, or the horse is calm); never drawn
+  const emptyGeometry = new THREE.BufferGeometry();
+  const body = new THREE.SkinnedMesh(emptyGeometry, new THREE.MeshBasicMaterial());
   body.name = 'horse-body';
   // bandages are part of the tack geometry, so a horse without tack has none
   const tack = withTack
-    ? new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial())
+    ? new THREE.SkinnedMesh(emptyGeometry, new THREE.MeshBasicMaterial())
     : null;
   if (tack) tack.name = 'horse-tack';
   for (const m of [body, tack]) {
     if (!m) continue;
-    m.frustumCulled = false;
+    m.frustumCulled = cull;
+    if (cull)
+      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(...BOUNDS.center), BOUNDS.radius);
     rig.add(m);
   }
+  // the shared geometries that this horse holds (cache keys), null = none
+  const held = { body: null, tack: null, calm: null };
+  const cacheKey = (part, detail) => ({ part, detail, size });
+  let materialLevel = null; // the level that the materials of body and tack were made for
+  let calmMesh = null; // 'horse-calm', made when the horse is calm for the first time
 
   // leg rigs in the local frames of spineFront / spineRear
   const F = REST.front;
@@ -200,21 +249,32 @@ export function createHorse(options = {}) {
   const bitLocal = [1, -1].map((s) => bitRingPoint(s).sub(new THREE.Vector3(...REST.head)));
   const restLocal = [1, -1].map((s) => reinRestPoint(s).sub(new THREE.Vector3(...REST.spineFront)));
 
-  function applyQuality() {
-    release(body.geometry);
-    release(body.material);
-    body.geometry = buildBodyGeometry(skel.index, level);
-    body.material = createCoatMaterial(level, uniforms);
+  /** Takes the geometry of `part` for the current level; the old one is given back first. */
+  function swapGeometry(mesh, part, build) {
+    if (held[part]) cache.release(held[part]);
+    held[part] = cacheKey(part, level);
+    mesh.geometry = cache.acquire(held[part], build);
+  }
+
+  function applyQuality({ geometry = true } = {}) {
+    const remake = materialLevel !== level;
+    if (geometry) swapGeometry(body, 'body', () => buildBodyGeometry(skel.index, level));
+    if (remake) {
+      release(body.material);
+      body.material = createCoatMaterial(level, uniforms);
+    }
     // Always bind with the rest-pose matrix: the object may have been moved since (quality change)
     body.bind(skeleton, bindMatrix);
     if (tack) {
-      release(tack.geometry);
-      release(tack.material);
-      tack.geometry = buildTackGeometry(skel.index, level);
-      tack.material = createVertexColorMaterial(level, 0.55);
-      reins.setMaterial(tack.material);
+      if (geometry) swapGeometry(tack, 'tack', () => buildTackGeometry(skel.index, level));
+      if (remake) {
+        release(tack.material);
+        tack.material = createVertexColorMaterial(level, 0.55);
+        reins.setMaterial(tack.material);
+      }
       tack.bind(skeleton, bindMatrix);
     }
+    materialLevel = level;
     const shadows = castShadow ?? level !== 'low';
     for (const m of [body, tack, reins?.mesh]) if (m) m.castShadow = shadows;
     rider?.setQuality(level);
@@ -222,10 +282,10 @@ export function createHorse(options = {}) {
   // bind matrices in the rest pose (object not transformed yet)
   object.updateMatrixWorld(true);
   const bindMatrix = body.matrixWorld.clone();
-  applyQuality();
+  applyQuality({ geometry: tier !== 'calm' });
 
-  const motion = createMotion({ rng });
-  const life = createLife({ rng });
+  let motion = createMotion({ rng });
+  let life = createLife({ rng });
   const footfalls = [];
   const footfallPool = []; // the event objects, reused every frame
   let footfallCount = 0;
@@ -260,6 +320,11 @@ export function createHorse(options = {}) {
   const tmpB = new THREE.Vector3();
   const objMatrix = new THREE.Matrix4();
 
+  const boundingSphere = new THREE.Sphere(
+    new THREE.Vector3(BOUNDS.center[0], BOUNDS.center[1], BOUNDS.center[2] - ORIGIN_OFFSET_Z),
+    BOUNDS.radius,
+  );
+
   const api = {
     object,
     earAnchor,
@@ -267,31 +332,230 @@ export function createHorse(options = {}) {
     rider,
     footfalls,
     update,
+    /** The shown size ('horse' until STA-009), see the size note above. */
+    get size() {
+      return size;
+    },
+    /** The tier that was asked for last ('full' | 'calm'); a change to 'calm' glides first. */
+    get tier() {
+      return tier;
+    },
+    /** Name → bone of the skeleton (read only; STA-014 hangs the hit volumes on them). */
+    bones: B,
+    /** Fixed bounding sphere in the frame of `object` that holds the horse in every pose. */
+    boundingSphere,
     /** Contact point of a footfall event in world space (uses the current object transform). */
     footfallWorld(ev, out = new THREE.Vector3()) {
       objMatrix.compose(object.position, object.quaternion, object.scale);
       return out.set(ev.x, ev.y, ev.z).applyMatrix4(objMatrix);
     },
     setAppearance(a) {
-      appearance = applyAppearance(uniforms, { ...appearance, ...a });
+      // `size` is accepted and ignored until STA-009 (the horse is always shown as 'horse')
+      const rest = { ...a };
+      delete rest.size;
+      appearance = applyAppearance(uniforms, { ...appearance, ...rest });
     },
     setQuality(l) {
       if (!GRAPHICS_LEVELS.includes(l) || l === level) return;
       level = l;
-      applyQuality();
+      // a calm horse only remembers the level; its geometry and materials follow with 'full'
+      if (phase === 'calm') rider?.setQuality(level);
+      else applyQuality();
+    },
+    /** 'full' (animated) or 'calm' (static); order for callers: setQuality first, then setTier. */
+    setTier(next) {
+      if (!TIERS.includes(next) || next === tier) return;
+      tier = next;
+      if (next === 'calm') {
+        if (phase === 'full') beginSettle();
+      } else if (phase === 'calm') {
+        leaveCalm();
+      }
+      // (while the horse glides into the calm pose, the glide runs to its end; see settle)
+    },
+    // --- hooks for the care tickets: they take anything and do nothing yet ----------------------
+    /** Dirt, sweat, wetness, shine (STA-010 fills this hook). */
+    setLook() {},
+    /** Blanket on or off (STA-010 fills this hook). */
+    setBlanket() {},
+    /** Saddle and bridle of the stable horse (STA-010 fills this hook). */
+    setTack() {},
+    /** Care posture: head, eating, hoof (STA-011 fills this hook). */
+    setCare() {},
+    /** A reaction; returns its duration in seconds, 0 until STA-011 fills this hook. */
+    emote() {
+      return 0;
     },
     dispose() {
       // through `release`, so that objects of a lost context are not freed with GL calls
-      release(body.geometry);
-      release(tack?.geometry);
+      for (const part of ['body', 'tack', 'calm']) {
+        if (held[part]) cache.release(held[part]);
+        held[part] = null;
+      }
+      release(emptyGeometry);
       release(body.material);
       release(tack?.material);
+      release(calmMesh?.material);
       reins?.dispose(release);
       rider?.dispose();
       release(skeleton.boneTexture);
       object.removeFromParent();
+      if (ownCache) cache.dispose();
     },
   };
+
+  // --- tiers: 'full' animates every frame, 'calm' is a static mesh in one fixed pose -------------
+  // (STA-005; details in docs/specs/pferdestall/STA-005-pferde-darstellung.md)
+
+  /** The animation state of a new horse: the next calm pose does not depend on what came before. */
+  function resetAnimation() {
+    motion = createMotion({ rng });
+    life = createLife({ rng });
+    for (const limiters of legLimiters) {
+      for (const limiter of limiters) {
+        limiter.x = 0;
+        limiter.v = 0;
+        limiter.primed = false;
+      }
+    }
+    airborne = 0;
+    resetContactState(contactState);
+  }
+
+  const bones = skeleton.bones;
+  const poseBuffer = () => ({
+    position: bones.map(() => new THREE.Vector3()),
+    quaternion: bones.map(() => new THREE.Quaternion()),
+    scale: bones.map(() => new THREE.Vector3()),
+    blink: 0,
+    flare: 0,
+  });
+  const settleStart = poseBuffer();
+  const settleTarget = poseBuffer();
+  let settleTime = 0;
+
+  function readBones(into) {
+    bones.forEach((bone, i) => {
+      into.position[i].copy(bone.position);
+      into.quaternion[i].copy(bone.quaternion);
+      into.scale[i].copy(bone.scale);
+    });
+    into.blink = uniforms.uBlink.value;
+    into.flare = uniforms.uFlare.value;
+  }
+
+  function writeBones(from) {
+    bones.forEach((bone, i) => {
+      bone.position.copy(from.position[i]);
+      bone.quaternion.copy(from.quaternion[i]);
+      bone.scale.copy(from.scale[i]);
+    });
+    uniforms.uBlink.value = from.blink;
+    uniforms.uFlare.value = from.flare;
+  }
+
+  /** Fresh animation state, then one step of zero length at a halt: the calm pose. */
+  function poseCalm() {
+    resetAnimation();
+    animate(0, HALT, false);
+  }
+
+  /** full → calm: remembers where the bones are, computes the calm pose and glides there. */
+  function beginSettle() {
+    readBones(settleStart);
+    poseCalm();
+    readBones(settleTarget);
+    writeBones(settleStart);
+    object.updateMatrixWorld(true);
+    settleTime = 0;
+    phase = 'settle';
+  }
+
+  /** One step of the glide into the calm pose; ends in the pose exactly. */
+  function settle(dtIn) {
+    footfalls.length = 0;
+    footfallCount = 0;
+    settleTime += clamp(dtIn || 0, 0, 0.1);
+    if (settleTime >= CALM_SETTLE_S) {
+      writeBones(settleTarget);
+    } else {
+      const k = smoothstep(0, 1, settleTime / CALM_SETTLE_S);
+      bones.forEach((bone, i) => {
+        bone.position.lerpVectors(settleStart.position[i], settleTarget.position[i], k);
+        bone.quaternion.slerpQuaternions(settleStart.quaternion[i], settleTarget.quaternion[i], k);
+        bone.scale.lerpVectors(settleStart.scale[i], settleTarget.scale[i], k);
+      });
+      uniforms.uBlink.value = lerp(settleStart.blink, settleTarget.blink, k);
+      uniforms.uFlare.value = lerp(settleStart.flare, settleTarget.flare, k);
+    }
+    object.updateMatrixWorld(true);
+    updateReins();
+    if (settleTime >= CALM_SETTLE_S) {
+      if (tier === 'calm') enterCalm();
+      else phase = 'full'; // asked for 'full' again meanwhile: the animation goes on from the pose
+    }
+    return footfalls;
+  }
+
+  /** The low body of the horse baked in the pose it has now (a cache entry: 'calmBody'). */
+  function bakeCalmBody() {
+    object.updateMatrixWorld(true);
+    const key = cacheKey('body', 'low');
+    const template = cache.acquire(key, () => buildBodyGeometry(skel.index, 'low'));
+    const baked = bakeSkinnedGeometry(template, body);
+    cache.release(key);
+    return baked;
+  }
+
+  /** The bones are in the calm pose: show the baked mesh only and let go of everything else. */
+  function enterCalm() {
+    held.calm = cacheKey('calmBody', 'low');
+    const geometry = cache.acquire(held.calm, bakeCalmBody);
+    for (const part of ['body', 'tack']) {
+      if (held[part]) cache.release(held[part]);
+      held[part] = null;
+    }
+    body.geometry = emptyGeometry;
+    if (tack) tack.geometry = emptyGeometry;
+    // three.js makes a new bone texture when a skinned mesh is drawn again
+    release(skeleton.boneTexture);
+    skeleton.boneTexture = null;
+    if (!calmMesh) {
+      calmMesh = new THREE.Mesh(geometry, createCoatMaterial('low', uniforms));
+      calmMesh.name = 'horse-calm';
+      calmMesh.frustumCulled = true;
+      calmMesh.castShadow = castShadow ?? false;
+      rig.add(calmMesh);
+    }
+    calmMesh.geometry = geometry;
+    calmMesh.visible = true;
+    setPartsVisible(false);
+    phase = 'calm';
+  }
+
+  /** calm → full: at once, the animation goes on from the calm pose. */
+  function leaveCalm() {
+    calmMesh.visible = false;
+    calmMesh.geometry = emptyGeometry;
+    cache.release(held.calm);
+    held.calm = null;
+    applyQuality(); // geometry, and the materials if the level changed meanwhile
+    setPartsVisible(true);
+    phase = 'full';
+  }
+
+  function setPartsVisible(visible) {
+    body.visible = visible;
+    if (tack) tack.visible = visible;
+    if (reins) reins.mesh.visible = visible;
+    if (rider) rider.object.visible = visible;
+  }
+
+  if (tier === 'calm') {
+    // a calm horse never holds the full geometries: pose (no motion has run yet), bake, switch
+    poseCalm();
+    enterCalm();
+  }
 
   function limitLeg(leg, k, target, dt, planted) {
     const f = planted ? STANCE_LIMIT_FACTOR : 1;
@@ -310,7 +574,12 @@ export function createHorse(options = {}) {
     return w;
   }
 
-  function update(dtIn, state = {}) {
+  /**
+   * The animation core: poses the bones, the shader uniforms, the rider and the reins for a step
+   * of `dt` and returns the footfalls of the step (indices of the legs). `withRider = false`
+   * leaves the rider alone (computing the calm pose must not move a rider).
+   */
+  function animate(dtIn, state, withRider = true) {
     const dt = clamp(dtIn || 0, 0, 0.1);
     const m = motion;
     const falls = stepMotion(m, dt, state);
@@ -543,7 +812,7 @@ export function createHorse(options = {}) {
     }
 
     // --- rider ---------------------------------------------------------------------------
-    if (rider) {
+    if (rider && withRider) {
       riderCtx.weights = m.weights;
       riderCtx.phi = m.phi;
       riderCtx.lead = m.leadBlend;
@@ -559,14 +828,19 @@ export function createHorse(options = {}) {
 
     // --- world matrices, ear anchor, reins -----------------------------------------------
     object.updateMatrixWorld(true);
-    rider?.lateUpdate(dt);
+    if (withRider) rider?.lateUpdate(dt);
     object.matrixWorld.decompose(tmpA, qObj, tmpB);
     B.head.matrixWorld.decompose(tmpA, qHead, tmpB);
     eX.set(pitch * 0.4, 0, -roll * 0.5);
     qWant.setFromEuler(eX);
     earAnchor.quaternion.copy(qHead.invert().multiply(qObj).multiply(qWant));
     earAnchor.updateMatrixWorld(true);
+    updateReins();
+    return falls;
+  }
 
+  /** Bit → hands (or the neck without a rider): the reins follow the head and the rider. */
+  function updateReins() {
     mInvRig.copy(rig.matrixWorld).invert();
     const handTargets = rider ? rider.hands : null;
     for (let s = 0; reins && s < 2; s++) {
@@ -580,11 +854,21 @@ export function createHorse(options = {}) {
       reins.setRein(s, bit, hand, handTargets ? 0.06 : 0.02);
     }
     reins?.commit();
+  }
 
+  function update(dtIn, state = {}) {
+    if (phase === 'calm') {
+      footfalls.length = 0;
+      footfallCount = 0;
+      return footfalls;
+    }
+    if (phase === 'settle') return settle(dtIn);
+    const falls = animate(dtIn, state);
+    const m = motion;
     // --- footfalls (dust, sound) ---------------------------------------------------------
     footfalls.length = 0;
     footfallCount = 0;
-    const groundY = -y || 0; // (−0 → 0)
+    const groundY = -(state.y || 0) || 0; // (−0 → 0)
     const strength = STEP_STRENGTH[state.gait] ?? 0.3;
     for (let i = 0; i < falls.length; i++) {
       const leg = falls[i];

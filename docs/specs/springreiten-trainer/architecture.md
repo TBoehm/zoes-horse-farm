@@ -551,6 +551,9 @@ world.dispose()
 const horse = createHorse({ coat, marking, quality, rider = true, tack = true, castShadow = null, rng });
                                                      // → { object, earAnchor, ... }; rider/tack = false und
                                                      // castShadow = false: das grasende Pferd der Koppel
+                                                     // Weitere Angaben (STA-005: tier, geometryCache, cull, size,
+                                                     // setTier, bones, boundingSphere, Pflege-Haken): siehe
+                                                     // pferdestall/architecture.md, „Pferd (view3d/horse/)"
 horse.object                                         // THREE.Group, schaut nach +Z
 horse.update(dt, sim.horse)                          // Gangart-/Sprung-Animation (Gangart 'back':
                                                      // Zweitakt-Diagonale rückwärts, Huf läuft im Stand nach vorn);

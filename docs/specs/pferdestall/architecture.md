@@ -92,7 +92,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | `view3d/engine.js` (ändern), `view3d/scene-slot.js`, `view3d/arena-scene.js` | Szenen-Slots, GPU-Freigabe, szenen-unabhängiger Kontextverlust |
 | `view3d/resilience.js`, `view3d/world.js` (nur ergänzen, STA-004) | `detachFromLostContext`; `world.gpuObjects()` nennt auch die Material-Paare samt Texturen |
 | `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.test.js` |
-| `view3d/horse/` | `geometry-cache.js`, `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `blanket.js`, `care-motion.js` (rein) |
+| `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `blanket.js`, `care-motion.js` (rein) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
 | `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-icons.js`, `drag-ghost.js` |
 | `ui/` | `graphics-lost-overlay.js` (nur Stall; der Ritt-Bildschirm behält seinen bisherigen Hinweis), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
@@ -749,6 +749,55 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   Programm und sieht immer gepflegt aus (R15).
 - Treffer (`pick-math.js`, `hit-volumes.js`): analytische Strahl-Tests gegen Kapseln/Quader, die an
   Knochen hängen; kein `THREE.Raycaster` gegen die Skinned-Mesh.
+
+Festlegungen zur Pferde-Darstellung (STA-005):
+
+- Ein Pferd ohne die neuen Angaben verhält sich wie vor dem Stall (Reitpferd): eigener, privater
+  Geometrie-Cache, immer gezeichnet. Neue Angaben von `createHorse`: `tier`, `geometryCache`,
+  `size` und `cull = false`. Mit `cull: true` werden Körper und Sattelzeug mit der festen Hüllkugel
+  außerhalb des Sichtkegels nicht gezeichnet; Koppel und Stall setzen es.
+- `horse.boundingSphere`: feste `THREE.Sphere` im Bezugssystem von `horse.object`, Mittelpunkt
+  `(0, 1,0, −0,7)`, Radius 2,3 m (umschließt Stand mit Gesten, Grasen, Schritt und Wenden mit
+  0,19 m Reserve; die Pflege-Haltungen aus STA-011 müssen darin bleiben). `horse.bones`: Karte
+  Name → Knochen des Skeletts, nur zum Lesen. `horse.tier` und `horse.size` nennen den Stand.
+- Größe: Bis STA-009 wird jede Größe als `horse` dargestellt (`horse.size` ist `'horse'`), ohne
+  Fehler.
+- `geometry-cache.js`: `createGeometryCache({ release, retain = false })` mit `acquire({ part,
+  detail, size }, build)`, `release(key)`, `count(key)`, `entries()`, `dispose()`. Teile: `body`,
+  `tack`, `calmBody`; Zügel und Reiter sind nicht geteilt. Gibt der letzte Nutzer frei, verlässt
+  die Geometrie den Grafikspeicher. Mit `retain` bleiben ihre Daten im Arbeitsspeicher für die
+  nächste Nutzung; der Stall setzt es, damit ein Wechsel des Pferdes vor der Kamera nichts neu
+  aufbaut (ein Aufbau dauert 40–50 ms). Der Besitzer des Caches ruft nach dem `dispose()` der
+  Pferde `dispose()` des Caches.
+- `calm`: ein statisches Mesh `horse-calm` ohne Skinning. Seine Geometrie ist die `low`-Geometrie
+  des Körpers, in der ruhigen Pose gebacken (`calm-geometry.js`: `bakeSkinnedGeometry(geometry,
+  mesh)`; Teil `calmBody`), immer Detail `low`, 1 Draw Call, 3202 Dreiecke, mit genauer Hüllkugel.
+  Es zeigt nur den Körper; die Decke am ruhigen Pferd backt STA-010 mit derselben Funktion. Das
+  Fell-Material `low` ohne Skinning ist eine eigene Programm-Variante: STA-012/013 kompilieren sie
+  vor und übergeben dem Vorab-Kompilieren nur sichtbare Objekte (versteckte Meshes ruhiger Pferde
+  bekämen sonst Programme). In `calm` rechnet `update()` nichts.
+- Ruhige Pose: der Stand eines frisch erzeugten Pferdes im ersten Bild (Halt, Kopf oben, Augen
+  offen, keine Geste). `full` → `calm`: Die Knochen gleiten in 0,4 s in diese Pose, dann wird
+  umgeschaltet; so lange braucht das Pferd weiter `update(dt)`. `calm` → `full`: sofort, die
+  Bewegung beginnt in der ruhigen Pose. Aufrufer setzen erst die Detailstufe (`setQuality`), dann
+  `setTier`; in `calm` wird die Detailstufe nur gemerkt.
+- `stable-lod.js`: `horseTier({ level, box, focusBox })` liefert `{ tier, detail }`. Vor der Kamera
+  steht das Pferd mit `box === focusBox`; `focusBox` darf `null` oder eine freie Box sein (dann
+  zählt jedes Pferd zu den übrigen). Übrige Pferde auf „Hoch": `full` mit Detail `medium`; die
+  halbe Bildrate ist kein Teil des Ergebnisses (STA-013). `level` ist der Name der Grafikstufe.
+- `render-metrics.js` (rein): `HORSE_GEOMETRY[size][part][detail] = { vertices, triangles,
+  bytes }`, `HORSE_EXTRAS`, `horseParts`, `horseTriangles`, `horseDrawCalls`,
+  `horseGeometryBytes(horses)` (jede Geometrie je `(Teil, Detail, Größe)` einmal, dazu je voll
+  dargestelltem Pferd 4096 B Knochen-Textur). Ohne Reiter und ohne Schatten-Fleck. STA-009 trägt
+  die Zeilen für `pony` nach.
+- Übergabe an STA-010 (bindend, `material.js` gehört nicht zu STA-005): Das Fell-Material `low`
+  malt die weißen Beinwickel immer, auch ohne Sattelzeug. Ein Stall-Pferd hat `tack: false`; ruhige
+  Pferde (`calm`, immer `low`) und Pferde mit Detail `low` zeigen die Wickel dadurch, das
+  Fokus-Pferd (`full`/`medium`) nicht, und beim Wechsel des Fokus erscheinen und verschwinden die
+  Wickel. STA-010 (`setTack`, `material.js`) schaltet die gemalten Wickel mit einem Schalter am
+  Fell-Material (z. B. `uWraps`) ab, wenn das Pferd kein Sattelzeug hat; das Mesh `horse-calm`
+  nutzt denselben Schalter. So sehen ruhige und volle Pferde im Stall gleich aus. Prüfung bei
+  STA-010 und STA-013 (siehe dort).
 
 ## Oberfläche (`ui/screens/stable/`)
 
