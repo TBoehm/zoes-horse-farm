@@ -3,6 +3,7 @@
 import { isPlainObject } from '../../shared/math.js';
 import { BADGE_IDS, COURSE_COUNT, COURSE_IDS } from './badges.js';
 import { isBetterResult } from '../course/scoring.js';
+import { BOX_COUNT } from '../stable/boxes.js';
 
 export const PROGRESS_DEFAULTS = Object.freeze({
   unlocked: 1,
@@ -76,11 +77,22 @@ export function sanitizeProgress(raw) {
   };
 }
 
+const isBox = (value) => Number.isInteger(value) && value >= 1 && value <= BOX_COUNT;
+
 /**
- * Applies a FINISHED ride (never pass aborted rides, rule 40).
+ * Box of the horse that rode the best result of a course entry (stable concept R31); an entry
+ * from before the stable (or an invalid one) counts as the start horse.
+ */
+export function bestHorseBox(entry) {
+  return isBox(entry?.horseBox) ? entry.horseBox : 1;
+}
+
+/**
+ * Applies a FINISHED ride (never pass aborted rides, rule 40). `horseBox`: box of the horse that
+ * rode it; it is stored only with a new best result (stable concept R31).
  * @returns {{ progress: object, isNewBest: boolean, unlockedCourse: number|null }}
  */
-export function applyFinishedRide(progress, result) {
+export function applyFinishedRide(progress, result, { horseBox } = {}) {
   const key = String(result.courseId);
   const courseId = Number(result.courseId);
   if (!Number.isInteger(courseId) || courseId < 1 || courseId > COURSE_COUNT) {
@@ -90,7 +102,9 @@ export function applyFinishedRide(progress, result) {
   const candidate = { faults: result.faults.total, timeCs: result.timeCs };
   const previous = progress.courses?.[key];
   const isNewBest = isBetterResult(candidate, previous);
-  const best = isNewBest ? candidate : { faults: previous.faults, timeCs: previous.timeCs };
+  const best = isNewBest
+    ? { ...candidate, horseBox: isBox(horseBox) ? horseBox : 1 }
+    : { faults: previous.faults, timeCs: previous.timeCs };
 
   const next = Math.min(COURSE_COUNT, courseId + 1);
   const unlockedCourse = next > progress.unlocked ? next : null;

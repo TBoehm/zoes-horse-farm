@@ -3,6 +3,7 @@ import {
   PROGRESS_DEFAULTS,
   addJump,
   applyFinishedRide,
+  bestHorseBox,
   resetProgress,
   sanitizeProgress,
 } from './progress.js';
@@ -141,18 +142,88 @@ describe('sanitizeProgress', () => {
   });
 });
 
+describe('applyFinishedRide with the horse of the ride', () => {
+  it('stores the box of the horse with a new best', () => {
+    const r = applyFinishedRide(fresh(), ride(1, 4, 6000), { horseBox: 3 });
+    expect(r.progress.courses['1']).toEqual({ faults: 4, timeCs: 6000, stars: 2, horseBox: 3 });
+  });
+
+  it.each([undefined, 0, 9, 2.5, '3', null, NaN])('invalid box %s becomes box 1', (horseBox) => {
+    const r = applyFinishedRide(fresh(), ride(1, 4, 6000), { horseBox });
+    expect(r.progress.courses['1'].horseBox).toBe(1);
+  });
+
+  it('works without the options argument', () => {
+    expect(applyFinishedRide(fresh(), ride(1, 4, 6000)).progress.courses['1'].horseBox).toBe(1);
+  });
+
+  it('a better result replaces the horse, a worse one keeps it (stars may still rise)', () => {
+    let p = applyFinishedRide(fresh(), ride(1, 8, 7000), { horseBox: 3 }).progress;
+    p = applyFinishedRide(p, ride(1, 4, 6000), { horseBox: 2 }).progress;
+    expect(p.courses['1'].horseBox).toBe(2);
+    const worse = applyFinishedRide(p, ride(1, 12, 9000), { horseBox: 5 });
+    expect(worse.isNewBest).toBe(false);
+    expect(worse.progress.courses['1'].horseBox).toBe(2);
+  });
+
+  it('a worse ride with more stars keeps the horse of the best result', () => {
+    const p = applyFinishedRide(fresh(), ride(1, 0, 6000), { horseBox: 4 }).progress;
+    const q = applyFinishedRide(p, ride(1, 9, 5000), { horseBox: 6 }).progress;
+    expect(q.courses['1']).toMatchObject({ faults: 0, timeCs: 6000, horseBox: 4 });
+  });
+
+  it('keeps an old entry without horseBox when no new best comes', () => {
+    const p = { ...fresh(), courses: { 1: { faults: 0, timeCs: 4000, stars: 3 } }, unlocked: 2 };
+    const r = applyFinishedRide(p, ride(1, 4, 9000), { horseBox: 3 });
+    expect(r.progress.courses['1']).not.toHaveProperty('horseBox');
+  });
+
+  it('unlock, stars and counters do not depend on the horse (R31)', () => {
+    const a = applyFinishedRide(fresh(), ride(2, 2, 6000), { horseBox: 3 });
+    const b = applyFinishedRide(fresh(), ride(2, 2, 6000), { horseBox: 1 });
+    expect(a.unlockedCourse).toBe(b.unlockedCourse);
+    expect(a.isNewBest).toBe(b.isNewBest);
+    const strip = ({ courses, ...rest }) => ({
+      ...rest,
+      stars: courses['2'].stars,
+    });
+    expect(strip(a.progress)).toEqual(strip(b.progress));
+  });
+});
+
+describe('bestHorseBox', () => {
+  it.each([
+    [{ horseBox: 3 }, 3],
+    [{ horseBox: 8 }, 8],
+    [{}, 1],
+    [{ horseBox: 0 }, 1],
+    [{ horseBox: 9 }, 1],
+    [{ horseBox: 2.5 }, 1],
+    [{ horseBox: '3' }, 1],
+    [null, 1],
+    [undefined, 1],
+  ])('%j gives box %s', (entry, box) => {
+    expect(bestHorseBox(entry)).toBe(box);
+  });
+});
+
 describe('applyFinishedRide', () => {
   it('first finished ride is always a best and stores faults, time, stars', () => {
     const r = applyFinishedRide(fresh(), ride(1, 8, 7000));
     expect(r.isNewBest).toBe(true);
-    expect(r.progress.courses['1']).toEqual({ faults: 8, timeCs: 7000, stars: 1 });
+    expect(r.progress.courses['1']).toEqual({ faults: 8, timeCs: 7000, stars: 1, horseBox: 1 });
   });
 
   it('replaces the best only if better', () => {
     let p = applyFinishedRide(fresh(), ride(1, 4, 6000)).progress;
     const worse = applyFinishedRide(p, ride(1, 4, 6001));
     expect(worse.isNewBest).toBe(false);
-    expect(worse.progress.courses['1']).toEqual({ faults: 4, timeCs: 6000, stars: 2 });
+    expect(worse.progress.courses['1']).toEqual({
+      faults: 4,
+      timeCs: 6000,
+      stars: 2,
+      horseBox: 1,
+    });
     const better = applyFinishedRide(worse.progress, ride(1, 4, 5999));
     expect(better.isNewBest).toBe(true);
     expect(better.progress.courses['1']).toMatchObject({ faults: 4, timeCs: 5999 });
@@ -174,7 +245,7 @@ describe('applyFinishedRide', () => {
     // faster with the same faults: stars stay
     let p = applyFinishedRide(fresh(), ride(3, 2, 6000)).progress;
     p = applyFinishedRide(p, ride(3, 2, 5000)).progress;
-    expect(p.courses['3']).toEqual({ faults: 2, timeCs: 5000, stars: 2 });
+    expect(p.courses['3']).toEqual({ faults: 2, timeCs: 5000, stars: 2, horseBox: 1 });
   });
 
   it('every finished ride unlocks the next course (rule 37)', () => {

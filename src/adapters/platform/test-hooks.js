@@ -170,6 +170,11 @@ export function installTestHooks({ app, store, inputMode, target = window }) {
     stack: () => app.stack,
     ride: () => snapshotRide(app.services.ride, app),
     store: (section) => store.get(section),
+    // The riding unit of the stable (STA-008): is one running, for which box, pure riding time
+    ridingUnit: () => {
+      const unit = app.services.ridingUnit;
+      return unit ? { active: unit.active, box: unit.box, ridingTimeS: unit.ridingTimeS } : null;
+    },
     audio: () => app.services.audio?.getState?.() ?? null,
     touchMode: () => inputMode.touch,
     go: (name, params) => app.go(name, params),

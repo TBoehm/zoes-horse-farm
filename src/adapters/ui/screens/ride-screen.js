@@ -42,7 +42,13 @@ export function createRideScreen(ctx, params = {}, { rng }) {
   }
   const engine = getEngine(ctx);
   const { world, horse, cameraRig, governor } = engine;
-  const session = createRideSession({ mode: createRideMode(params), store, clock, rng });
+  const session = createRideSession({
+    mode: createRideMode(params),
+    store,
+    clock,
+    rng,
+    ridingUnit: services.ridingUnit,
+  });
   const hudView = session.view.hud ? HUDS[session.modeId]?.() : null;
 
   // --- DOM ---
