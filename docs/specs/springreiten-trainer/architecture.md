@@ -10,7 +10,8 @@ das „Wie": Module, Schnittstellen, Koordinaten, Datei-Ownership. Abweichungen 
   three.js 0.186 (`import * as THREE from 'three'`).
 - Tests: Vitest (`src/**/*.test.js` und `tests/**/*.test.js`, Umgebung `node`; DOM-Tests per `// @vitest-environment jsdom`).
 - Lint: ESLint 10 flat config, Format: Prettier (singleQuote, printWidth 100).
-- Smoke: Playwright gegen `vite preview` (Port 4173), nur in Chromium (lokal und in CI; `SMOKE_BROWSERS`
+- Smoke: Playwright gegen `vite preview` (Port 4173; `SMOKE_PORT` wählt einen anderen Port, damit
+  parallele Checkouts ihre Smoke-Tests gleichzeitig laufen lassen können), nur in Chromium (lokal und in CI; `SMOKE_BROWSERS`
   erlaubt Einzelversuche in anderen Browsern, CI nutzt das nicht). Die Specs sind echte Smoke-Tests: Sie
   zeigen das Zusammenspiel im Browser; Regeln und Grenzwerte sind Unit-Tests (Vitest).
 - PWA: vite-plugin-pwa (generateSW, kein skipWaiting/clientsClaim → neue Version erst nach

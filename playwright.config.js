@@ -4,6 +4,9 @@ import { defineConfig, devices } from '@playwright/test';
 // in CI Playwright installs the matching browsers itself.
 const chromiumPath = process.env.PW_CHROMIUM_PATH;
 const browsers = (process.env.SMOKE_BROWSERS || 'chromium').split(',');
+// Parallel checkouts (git worktrees) can run their smoke tests side by side on their own port.
+const port = Number(process.env.SMOKE_PORT) || 4173;
+const baseURL = `http://localhost:${port}/`;
 const GPU_ARGS = [
   '--use-angle=swiftshader',
   '--enable-unsafe-swiftshader',
@@ -39,12 +42,12 @@ export default defineConfig({
   retries: 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: 'http://localhost:4173/',
+    baseURL,
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: 'npm run preview',
-    url: 'http://localhost:4173/',
+    command: `npx vite preview --port ${port} --strictPort`,
+    url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },
