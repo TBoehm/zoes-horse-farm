@@ -48,20 +48,21 @@ export function releaseNow(object) {
 }
 
 /**
- * Tells which GPU objects must not be released with GL calls any more (rule 4).
+ * Tells which GPU objects must not be released with GL calls (rule 4).
  *
  * three.js (r186) registers 'dispose' listeners in the bookkeeping instances that exist when an
  * object is uploaded. A restored context gets new instances (initGLContext), but the old
  * listeners stay on the objects: disposing an object that was uploaded before the loss would
  * delete handles of the lost context ("INVALID_OPERATION: delete: object does not belong to this
- * context", seen in WebKit; Chromium logs it as a warning). The GPU memory went away with the
- * context, so such an object is only forgotten. `contextLost(objects)` is called with everything
- * that lived on the GPU at that moment (collectGpuObjects), `release(object)` replaces
- * `object.dispose()` wherever the view frees GPU objects while it runs. Without a loss nothing
- * changes: every object is disposed. While the context is lost no GL call is made at all.
- * Known limit: an object that survives a loss and is uploaded again stays on the GPU when it is
- * released later (one generation of rebuilt objects per loss), which is the price of never
- * logging a GL error.
+ * context", seen in WebKit; Chromium logs it as a warning). While the context is lost no GL call
+ * is made at all: `release(object)` replaces `object.dispose()` wherever the view frees GPU
+ * objects while it runs, and does nothing during a loss.
+ *
+ * The objects that were on the GPU at the moment of the loss are handed to
+ * `detachFromLostContext` (below) while the context is lost: their GL calls have no effect then,
+ * but three.js removes its stale listeners, so after the restore they are uploaded again and can
+ * be released normally. `contextLost(objects)` still accepts objects that are only forgotten
+ * (never released again); the engine passes none.
  */
 export function createGpuEpoch() {
   const stale = new WeakSet();
@@ -86,6 +87,25 @@ export function createGpuEpoch() {
       object.dispose();
     },
   };
+}
+
+/**
+ * Disposes the given objects while the WebGL context is lost (see createGpuEpoch). The GL calls of
+ * the browser are ignored on a lost context; what matters is that three.js drops its dispose
+ * listeners and bookkeeping for the object. One object that throws does not stop the others; the
+ * first error is thrown at the end.
+ */
+export function detachFromLostContext(objects = []) {
+  let failure = null;
+  for (const object of objects) {
+    if (!object) continue;
+    try {
+      object.dispose();
+    } catch (err) {
+      failure ??= err;
+    }
+  }
+  if (failure) throw failure;
 }
 
 const hasTexture = (value) => Boolean(value && value.isTexture);

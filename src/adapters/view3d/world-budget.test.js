@@ -626,3 +626,44 @@ describe('grazing horses and hoof dust', () => {
     world.dispose();
   });
 });
+
+describe('gpuObjects after a downgrade', () => {
+  const texturesOf = (material) =>
+    ['map', 'normalMap', 'alphaMap'].map((key) => material[key]).filter(Boolean);
+
+  it('still lists the materials and textures that the lower level detached from the scene', () => {
+    installFakeCanvas();
+    const world = createWorld(renderer, { quality: 'low' });
+    world.setObstacles(OBSTACLES, { flags: true });
+    showLevel(world, 'high');
+    // what the meshes carry on high; meshes that go away with the level (grazing horses) are freed
+    // by their own release and do not count
+    const atHigh = new Map();
+    world.scene.traverse((o) => {
+      if (!o.material) return;
+      const materials = [o.material].flat().filter(Boolean);
+      atHigh.set(o, [...materials, ...materials.flatMap(texturesOf)]);
+    });
+    const remembered = new Set();
+    showLevel(world, 'low');
+    const stillThere = new Set();
+    world.scene.traverse((o) => stillThere.add(o));
+    for (const [node, materials] of atHigh) {
+      if (!stillThere.has(node)) continue;
+      materials.forEach((object) => remembered.add(object));
+    }
+    const listed = new Set(world.gpuObjects());
+    const missing = [...remembered].filter((o) => !listed.has(o));
+    expect(missing.map((o) => o.type ?? o.constructor.name)).toEqual([]);
+    // the normal maps of the standard materials are gone from the scene on low, but not from the list
+    const inScene = new Set();
+    world.scene.traverse((o) => {
+      for (const m of [o.material].flat().filter(Boolean))
+        texturesOf(m).forEach((t) => inScene.add(t));
+    });
+    const detached = [...remembered].filter((o) => o.isTexture && !inScene.has(o));
+    expect(detached.length).toBeGreaterThan(0);
+    expect(detached.every((t) => listed.has(t))).toBe(true);
+    world.dispose();
+  });
+});

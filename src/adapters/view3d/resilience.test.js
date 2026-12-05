@@ -5,6 +5,7 @@ import {
   createGpuEpoch,
   createRenderGate,
   createRestoreWatchdog,
+  detachFromLostContext,
   releaseNow,
   watchContextLoss,
 } from './resilience.js';
@@ -254,6 +255,50 @@ describe('createGpuEpoch', () => {
     const gpu = createGpuEpoch();
     expect(() => gpu.release(null)).not.toThrow();
     expect(() => gpu.release(undefined)).not.toThrow();
+  });
+});
+
+describe('detachFromLostContext', () => {
+  it('disposes every object exactly once and skips missing ones', () => {
+    const a = disposable();
+    const b = disposable();
+    detachFromLostContext([a, null, b, undefined]);
+    expect(a.dispose).toHaveBeenCalledTimes(1);
+    expect(b.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps going when one object throws and throws the first error at the end', () => {
+    const first = new Error('first');
+    const bad = {
+      dispose: vi.fn(() => {
+        throw first;
+      }),
+    };
+    const worse = {
+      dispose: vi.fn(() => {
+        throw new Error('second');
+      }),
+    };
+    const ok = disposable();
+    expect(() => detachFromLostContext([bad, worse, ok])).toThrow(first);
+    expect(ok.dispose).toHaveBeenCalledTimes(1);
+    expect(worse.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts an empty list', () => {
+    expect(() => detachFromLostContext([])).not.toThrow();
+    expect(() => detachFromLostContext()).not.toThrow();
+  });
+
+  it('lets the epoch release the object normally after the restore', () => {
+    const gpu = createGpuEpoch();
+    const obj = disposable();
+    gpu.contextLost();
+    detachFromLostContext([obj]);
+    gpu.contextRestored();
+    expect(obj.dispose).toHaveBeenCalledTimes(1);
+    gpu.release(obj);
+    expect(obj.dispose).toHaveBeenCalledTimes(2);
   });
 });
 

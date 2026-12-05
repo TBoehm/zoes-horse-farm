@@ -130,6 +130,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
      den Grafikspeicher dieser Stufe abschätzen und mit einer vorsichtigen Grenze für das Gerät
      vergleichen; passt sie nicht, MUSS es zuerst die Auflösung, dann die Schattenqualität, dann die
      Dichte von Gras und Umgebung senken, bis sie passt. Die gewählte Stufe bleibt eingestellt.
+   - Stall und Reitplatz ([Pferdestall](../pferdestall/concept.md), Regel 9) DÜRFEN nie gleichzeitig
+     im Grafikspeicher liegen: Beim Wechsel MUSS die eine Szene freigegeben sein, bevor die andere
+     aufgebaut wird.
    - WENN eine manuell gewählte Stufe über 5 Sekunden im Mittel unter 30 fps läuft (gemessen wie
      oben), MUSS das Spiel einmal je Ritt bzw. freiem Modus einen kurzen Hinweis zeigen, dass die
      Grafik für das Gerät zu hoch ist; die Stufe bleibt.

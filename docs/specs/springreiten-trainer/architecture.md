@@ -534,9 +534,12 @@ world.syncAnisotropy(level | preset)                // Anisotropie der Texturen;
                                                     // gezeichnet wird (Textur-Neuupload)
 world.restoreAfterContextLoss()                     // nach wiederhergestelltem WebGL-Kontext: PMREM-
                                                     // Umgebungslicht neu rendern (altes Ziel und alte
-                                                    // Schatten-Map nur vergessen, nicht disposen);
+                                                    // Schatten-Map nur vergessen, nicht disposen: sie hängen
+                                                    // schon abgemeldet, siehe detachFromLostContext);
                                                     // die Schatten-Map baut three.js neu
-world.gpuObjects()                                  // alles mit GPU-Ressourcen (für createGpuEpoch)
+world.gpuObjects()                                  // alles mit GPU-Ressourcen, auch beide Varianten jedes
+                                                    // Material-Paars samt Texturen (detachFromLostContext,
+                                                    // evictGpu der Szene)
 world.emitHoofDust(x, y, z, strength)               // Hufstaub an einem Aufsetzpunkt (Weltkoordinaten); nur wenn
                                                     // strength >= 0.3 (kein Schritt), der Punkt auf dem Sand des
                                                     // Reitplatzes liegt (isOnArenaSand, 0,2 m vom Zaun) und die
@@ -870,14 +873,17 @@ Rückwärtsrichten und Halt. Bausteine, alle rein (ohne three.js) und einzeln ge
 
 ```js
 engine.contextLost                    // true, solange der WebGL-Kontext weg ist
-engine.on('contextLost' | 'contextRestored', fn) → unsubscribe
+engine.on('contextLost' | 'contextRestored' | 'sceneEvicted' | 'sceneChanged', fn) → unsubscribe
+engine.useScene('arena' | 'stable') → Promise  // STA-004: Szenenwechsel, höchstens eine Szene im Grafikspeicher;
+engine.scene, engine.stable, engine.sceneState(), engine.gpuMemory()   // Einzelheiten und Verträge:
+                                      // docs/specs/pferdestall/architecture.md, „Engine: Szenen-Slots“
 ```
 - **Kontextverlust:** `watchContextLoss` meldet Verlust/Wiederherstellung und ruft zur Sicherheit
   `preventDefault` auf (ohne das gäbe es nie eine Wiederherstellung; three.js r186 tut es in
   `onContextLost` bereits selbst, wir verlassen uns nicht darauf). Der Ritt-Bildschirm abonniert beides:
   bei Verlust pausiert er, „Weiter“ ist gesperrt und ein Hinweis steht im Pausenmenü; nach der
   Wiederherstellung (Engine: three.js hat seinen Zustand selbst neu aufgebaut, dann
-  `world.restoreAfterContextLoss()`, Resize, Shader-Vorkompilierung) wird „Weiter“ wieder frei,
+  `restoreAfterContextLoss()` der aktiven Szene, Resize, Shader-Vorkompilierung) wird „Weiter“ wieder frei,
   der Ritt bleibt pausiert, bis das Kind fortsetzt. Beginnt ein Ritt bei verlorenem Kontext, startet
   er pausiert.
 - **Kommt der Kontext nicht zurück:** Ein Wächter (`createRestoreWatchdog`, Konstante
@@ -910,28 +916,30 @@ engine.on('contextLost' | 'contextRestored', fn) → unsubscribe
   (`engine.takeGraphicsHint()` liest und löscht ihn); der Ritt-Bildschirm zeigt ihn als Toast
   `ride.graphicsContextLost`, sobald das Kind nach der Wiederherstellung fortsetzt (oder ein neuer
   Ritt beginnt).
-- **GPU-Objekte vor einem Kontextverlust werden nie mit GL-Aufrufen freigegeben
-  (`createGpuEpoch`, `collectGpuObjects` in `view3d/resilience.js`):** three.js (r186) hängt die
-  `dispose`-Listener an Objekte, sobald sie hochgeladen werden, und zwar in die damaligen
-  Verwaltungsinstanzen (`WebGLTextures`, `WebGLGeometries`, `WebGLAttributes`). Nach der
-  Wiederherstellung (`initGLContext`) gibt es neue Instanzen, die alten Listener bleiben. Wird ein
-  Objekt von vor dem Verlust danach verworfen (z. B. `obstacles.setObstacles` beim nächsten Ritt),
-  löschen sie Handles des verlorenen Kontexts: `INVALID_OPERATION: delete: object does not belong
+- **Während eines Kontextverlusts gibt es keine wirksamen GL-Aufrufe; die GPU-Objekte werden dabei
+  abgemeldet (`createGpuEpoch`, `detachFromLostContext`, `collectGpuObjects` in
+  `view3d/resilience.js`, STA-004):** three.js (r186) hängt die `dispose`-Listener an Objekte, sobald
+  sie hochgeladen werden, und zwar in die damaligen Verwaltungsinstanzen (`WebGLTextures`,
+  `WebGLGeometries`, `WebGLAttributes`). Nach der Wiederherstellung (`initGLContext`) gibt es neue
+  Instanzen, die alten Listener bleiben. Würde ein Objekt von vor dem Verlust danach verworfen,
+  löschten sie Handles des verlorenen Kontexts: `INVALID_OPERATION: delete: object does not belong
   to this context` (WebKit: error, Chromium: warning). Regel: Die Engine ruft beim Verlust
-  `gpuEpoch.contextLost(world.gpuObjects())` (Geometrien, Materialien samt Texturen, Skelett-
-  Texturen, Schatten-Maps, Umgebungs-Ziel – alles, was gezeichnet und damit hochgeladen wurde) und
-  beim Wiederherstellen `contextRestored()`. Jede Stelle, die zur Laufzeit GPU-Objekte ersetzt
+  `gpuEpoch.contextLost()` (ohne Objekte; ab da macht `release` keinen GL-Aufruf) und danach
+  `detachFromLostContext(objekte)` mit den GPU-Objekten der Szene, die gerade welche haben kann
+  (`slot.live.gpuObjects()`: Geometrien, Materialien samt Texturen, Skelett-Texturen, Schatten-Maps,
+  Umgebungs-Ziel – alles, was gezeichnet und damit hochgeladen wurde). `detachFromLostContext` ruft
+  für jedes Objekt `dispose()`: Auf dem verlorenen Kontext sind die GL-Aufrufe wirkungslos, three.js
+  entfernt aber seine Listener und seine Buchführung. Nach der Wiederherstellung werden die Objekte
+  neu hochgeladen und lassen sich später normal freigeben; es gibt keine „stale"-Objekte und keine
+  Generation, die auf der GPU bleibt. Jede Stelle, die zur Laufzeit GPU-Objekte ersetzt
   (Pferd/Reiter bei Stufenwechsel, Hindernisse, Linien, Hervorhebung, Schatten-Map,
   Umgebungs-Ziel), gibt sie über `release(objekt)` statt `objekt.dispose()` frei (Option
-  `release`, Standard `releaseNow`). `release` ruft `dispose()` nur auf, wenn das Objekt nicht
-  markiert und der Kontext nicht gerade verloren ist; sonst wird es nur vergessen (der GPU-Speicher
-  ging mit dem Kontext). Ohne Verlust ändert sich nichts. Nach einem Verlust sind neu gebaute
-  Objekte unmarkiert und werden normal freigegeben. Bekannte Grenze: Ein Objekt, das den Verlust
-  überlebt und neu hochgeladen wird, bleibt beim späteren `release` auf der GPU (eine
-  Generation pro Verlust); Schatten-Map und Umgebungs-Ziel sind davon ausgenommen, weil
-  `restoreAfterContextLoss` sie verwirft und three.js sie neu baut. Der Smoke-Test zählt
-  `WebGL: INVALID_*`-Meldungen aller Typen (`watchPage`), damit Chromium findet, was WebKit als
-  Fehler meldet.
+  `release`, Standard `releaseNow`); `release` tut nichts, solange der Kontext verloren ist. Ohne
+  Verlust ändert sich nichts. Der Smoke-Test zählt `WebGL: INVALID_*`-Meldungen aller Typen
+  (`watchPage`), damit Chromium findet, was WebKit als Fehler meldet. (Vor STA-004 galt: Objekte,
+  die einen Verlust überlebten, wurden nur vergessen und blieben bei der Freigabe auf der GPU – die
+  „bekannte Grenze"; sie entfällt, weil der Stall nach jedem Verlust ohne Rest freigegeben werden
+  muss.)
 - **Gestufter Stufenwechsel (`view3d/quality-stages.js`):** Ein Wechsel mitten im Ritt (Governor
   oder manuell) geschieht nicht in einem Frame, sondern in kleinen Schritten, weil ein Frame mit
   allen neuen Shadern, neuer Schatten-Map, neuem Zeichenpuffer und neu hochgeladenen Texturen den
