@@ -473,6 +473,9 @@ Festlegungen zur Schnittstelle:
   (`head`, `eating`), nie den gehobenen Huf. Den Huf (`hoof`) hebt allein die Putz-Auswahl
   (`selections/groom.js`, STA-019) und setzt ihn wieder ab: beim Wechsel der Stelle oder des
   Werkzeugs, beim Schließen der Auswahl und beim Verlassen der Nahansicht.
+- `setLook` übernimmt ebenfalls nur die übergebenen Werte. `setRoster` setzt nur `dirt` und
+  `sweat`, nie `wet`; `wet` setzt allein die Zeitleiste des Abspritzens. Ein Nachführen des
+  Bestands ändert den Stand der Nässe nicht.
 - `setRoster` ist der einzige Weg, auf dem der Pflege-Zustand in die Szene kommt
   (`stable-horses.js`, STA-013): Es setzt je Pferd Aussehen, `setLook().dirt` (aus `spotDirt`),
   Schweiß, Decke und die Ruhe-Haltung (`setCare().head`: `'manger'` bei offenem Hunger, sonst
@@ -656,7 +659,7 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
   `wet`. `buttons` nennt alle sichtbaren Buttons mit Kennung, Rechteck und „ausgegraut", auch die
   der Auswahl-Dateien. `test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
   Szenenwechsel), STA-013 (Einstieg `harness=stable`: startet `render-harness.js` statt des
-  Startbildschirms; `main.js` bleibt unverändert) und STA-016 (`stable()`, `stableEnter()`);
+  Startbildschirms; der Einstieg liegt ganz in `test-hooks.js`, `main.js` bleibt unverändert) und STA-016 (`stable()`, `stableEnter()`);
   spätere Tickets ändern sie nicht. `render-harness.js` legt STA-013 an, STA-024 ergänzt sie.
   `__zhfTest.gpuMemory()`; Harness
   `?testhooks&harness=stable&level=…` mit fester Tour für Sicht-QA und Geräte-Messung. Die
@@ -668,6 +671,12 @@ horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,
   `sfx.js`, `audio.sfx.*`); folgen dem Effekte-Regler (R34).
+- Alle Effekte sind einmalige Klänge; es gibt keine Start/Stopp-Schnittstelle. `water` klingt
+  mindestens 0,5 s und blendet am Ende aus. Für das Abspritzen wiederholt der Pflege-Weg
+  (`care-runner.js`, STA-016) den Klang, solange der Wasserstrahl läuft, im Abstand einer benannten
+  Konstante neben dem Klang (0,4 s, STA-006): durchgehend Wasser ohne Lücke und ohne Knacken, Ende
+  mit dem Strahl (auch bei vorzeitigem Ende). Beginn und Ende des Strahls meldet die Auswahl „Nach
+  dem Ritt" (STA-020).
 - `audio.setAmbience('stable' | null)`: leise, synthetisierte Stall-Atmosphäre als geplante
   Einzelklänge auf dem Effekte-Bus (folgt Regler, Stummschaltung, Pause, Hintergrund);
   `getState().ambience`. `music-gate.js` setzt sie aus dem Bildschirm-Deskriptor (`ambience`) (R35).
@@ -707,7 +716,7 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   STA-019 `stable-groom.spec.js`, STA-020 `stable-box-after-ride.spec.js`, STA-021
   `stable-ride.spec.js`, STA-022 `stable-move-in.spec.js`, STA-023 `stable-help.spec.js`, STA-024
   `stable-overall.spec.js`. Bestehende Dateien ändern nacheinander: `profile.spec.js` (STA-001,
-  STA-007, STA-016, STA-022), `courses.spec.js` (STA-008, STA-021), `audio.spec.js` (STA-006),
+  STA-007, STA-016, STA-022), `courses.spec.js` (STA-008, STA-021), `ride.spec.js` (nur STA-007), `audio.spec.js` (STA-006),
   `help.spec.js` (STA-023). STA-002, 003, 005, 009, 010, 011 und 014 haben keine Smoke-Datei
   (Unit-Tests, Bilder; im Browser erst über spätere Tickets erreichbar). Die Smoke-Dateien von
   STA-018 bis STA-020 weisen auch nach, dass ein Ziehen ab dem Button die Seite nicht scrollt und
