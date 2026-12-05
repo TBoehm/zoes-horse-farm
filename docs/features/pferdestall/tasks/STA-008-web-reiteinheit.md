@@ -1,7 +1,7 @@
 ---
 id: STA-008
 title: Reiteinheit – Bedürfnisse entstehen durch Reiten, neue Pferde werden erkannt
-status: concept
+status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -16,9 +16,10 @@ Auslöser: Konzept Pferdestall, Regel 14. Pferde werden nur durch Reiten hungrig
 und verschwitzt, nie durch Wartezeit. Beim Reiten werden außerdem Einzugs-Bedingungen erfüllt
 (Regeln 25, 26), und eine Bestleistung merkt sich ihr Pferd (Regel 31).
 
-Welle 2 laut Architektur (PR „Grundlagen"). Für das Kind unsichtbar: Bedürfnisse und neue Pferde
-stehen nur im Spielstand. Zu sehen sind die Bedürfnisse erst im Stall (ab STA-016), die Ankündigung
-neuer Pferde kommt mit STA-022.
+Welle 2 laut Architektur (PR „Grundlagen"), zweites Glied der Kette STA-007 → STA-008 → STA-015.
+Parallel laufen in Welle 2 STA-009 bis STA-014; mit ihnen teilt dieses Ticket keine Datei. Für das
+Kind unsichtbar: Bedürfnisse und neue Pferde stehen nur im Spielstand. Zu sehen sind die
+Bedürfnisse erst im Stall (ab STA-016), die Ankündigung neuer Pferde kommt mit STA-022.
 
 Zwischenstand zwischen den beiden PRs: Der PR „Grundlagen" wird vor dem PR „Stall" ausgeliefert.
 Einzugs-Bedingungen, die das Kind in dieser Zeit beim Reiten erfüllt, werden still vermerkt: Sie
@@ -72,24 +73,33 @@ sind sicher vermerkt, und jede Bestleistung kennt ihr Pferd.
     - `src/application/ride-session.js`: Abhängigkeit `ridingUnit`; `syncMoveIns` nach
       Sofort-Auszeichnungen (Kommando `{ type: 'newHorses', boxes }` direkt nach
       `{ type: 'badges', ids }`) und nach einem beendeten Ritt (`finished.params.newHorses`).
+      Datei-Ownership laut Architektur: erst dieses Ticket, danach STA-015 (Spielwerte der Größe).
     - `src/adapters/ui/screens/ride-screen.js`: nur die Übergabe des Dienstes `ridingUnit` an die
-      Ritt-Sitzung (die Sitzung entsteht dort, eine Zeile). Die Datei hat weiter zu jeder Zeit
-      genau einen Besitzer: STA-007, dann dieses Ticket, dann STA-015. Offen: Die Architektur
-      (Abschnitt „Umsetzungswellen und Datei-Ownership") nennt dieses Ticket in der Reihenfolge
-      für `ride-screen.js` noch nicht. Sie wird vor der Umsetzung ergänzt; bis dahin bleibt die
-      DoR-Zeile zum dokumentierten Stand offen.
+      Ritt-Sitzung (die Sitzung entsteht dort, eine Zeile). Reihenfolge der Besitzer laut
+      Architektur (Abschnitt „Umsetzungswellen und Datei-Ownership"): STA-007 (nur Lesezugriff auf
+      das gewählte Pferd), STA-008 (nur diese Übergabe), STA-015, STA-021, STA-022. Das Kommando
+      `newHorses` wertet der Reit-Bildschirm erst mit STA-022 aus.
     - `src/domain/progress/progress.js` und `src/application/progress-service.js`:
       `finishRide(store, clock, result, { horseBox })`, Feld `horseBox` je Bestleistung.
     - `src/application/result-summary.js`: neue Pferde und Name des gerittenen Pferdes.
     - `src/application/course-catalog.js`: Pferd zur Bestleistung als Daten.
-    - Verdrahtung in `src/main.js` (Dienst `ridingUnit`).
+    - Verdrahtung in `src/main.js` (Dienst `ridingUnit`, `riding-unit-gate.js`). `main.js` wird nie
+      parallel geändert: in Welle 2 erst STA-007, danach dieses Ticket.
+  - Tests: Unit-Tests laut Architektur (Abschnitt „Tests": Reiteinheit über mehrere Ritte, Vorstart
+    nach „Los" zählt, Vorstart-Karte und Pause zählen nicht, höchstens einmal). Dazu ein Fall im
+    bestehenden Smoke-Test `tests/smoke/courses.spec.js`: Nach einem beendeten Parcours-Ritt im
+    Browser sind die Bedürfnisse des gerittenen Pferdes im Spielstand offen (sichert die
+    Verdrahtung ab). Eine eigene Smoke-Datei braucht dieses Ticket nicht.
 - Out:
   - Was das Entstehen der Bedürfnisse am Pferd ändert (Fachlogik): STA-002. Speichern am Pferd und
     Abnehmen der Decke als Dienst: STA-007. Hier nur der Zeitpunkt.
   - Einzugs-Bedingungen über den Versorgt-Zähler (Box 7 und 8): STA-007.
-  - Einblendung „neues Pferd", Zeile in der Ergebnisanzeige, Text der Ankündigung (ohne Name und
-    Box, Regel 26), Zeichen am Menü-Eintrag, Einzug: STA-022.
+  - Einblendung „neues Pferd" beim Reiten (Auswerten des Ereignisses im Reit-Bildschirm), Zeile in
+    der Ergebnisanzeige, Text der Ankündigung (ohne Name und Box, Regel 26), Zeichen am
+    Menü-Eintrag, Einzug: STA-022. Bis dahin wertet niemand die Meldungen dieses Tickets aus.
   - Anzeige des Pferdenamens zur Bestleistung in der Parcours-Auswahl: STA-021.
+  - Die Ergebnisanzeige liest den Pferdenamen bis STA-021 weiter über das gewählte Pferd (Stand
+    aus STA-007); STA-021 stellt sie auf die Angaben aus diesem Ticket um.
   - „Zum Stall" in Ergebnisanzeige und Pausemenü: STA-021.
   - Längenabhängige Abstände und Größe des Ponys beim Reiten: STA-015.
   - Darstellung der Bedürfnisse im Stall: STA-010, STA-011, STA-013, STA-016.
@@ -228,11 +238,14 @@ Text nennt weder Name noch Box (Regel 26).
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Anwendungs-Dienste" („stable-service.js", „riding-unit.js", „ride-session.js
   (Erweiterung)"), „Datenformat" („Spielstand v2", Feld `horseBox`), „Tests", „Umsetzungswellen und
-  Datei-Ownership" (Zwischenstand zwischen den beiden PRs, `ride-session.js`, `ride-screen.js`)
+  Datei-Ownership" (Zwischenstand zwischen den beiden PRs, `ride-session.js`, `ride-screen.js`,
+  `main.js`)
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Begriffe „Ritt" und „Vorstart", Regeln 26, 35, 39, 40, 49
 - Vorgänger: STA-007 (Spielstand und Stall-Dienst; bringt die Fachlogik aus STA-002 mit)
-- Nachfolger: STA-015, STA-021, STA-022
+- Nachfolger: STA-015 (Pony beim Reiten), STA-021 („Zum Stall", Pferdename in Ergebnisanzeige und
+  Parcours-Auswahl), STA-022 (Ankündigung neuer Pferde)
+- Gleiche Welle, parallel: STA-009, STA-010, STA-011, STA-012, STA-013, STA-014
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
@@ -240,7 +253,7 @@ Text nennt weder Name noch Box (Regel 26).
 - [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
 - [x] Ziel-Plattform gesetzt
 - [x] Betroffene Produkt-Plattformen benannt
-- [ ] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
+- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
 - [x] Akzeptanzkriterien einzeln prüfbar
 - [x] Abhängigkeiten benannt, passend zu depends_on
 - [x] Aufwand geschätzt

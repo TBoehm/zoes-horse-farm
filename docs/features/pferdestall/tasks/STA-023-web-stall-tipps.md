@@ -30,6 +30,16 @@ Ist (nach STA-016, SRT-012, STA-021 und STA-022):
 - Die Navigation (STA-003) kennt den Schritt „Tipps" und den Weg über den ?-Button schon. Das
   Speicherfeld für den eigenen Merker gibt es seit STA-007.
 
+Datei-Ownership laut Architektur:
+- Im Stall-Bildschirm ergänzt dieses Ticket ein eigenes Modul (Ansicht der Tipps und ?-Button) und
+  eine Registrierzeile in `stable-screen.js`. Die Architektur nennt für dieses Modul keinen
+  Dateinamen. Die übrigen Dateien des Stall-Bildschirms bleiben unverändert; den Platz des
+  ?-Buttons hält das Layout aus STA-016 schon frei.
+- Es ergänzt nur seinen Abschnitt in `i18n/stable.js` und `styles/stable.css` (beide von STA-016
+  angelegt) und legt eine eigene Smoke-Datei an. `tests/smoke/stable.spec.js` gehört STA-016.
+- Dieses Ticket läuft in Welle 4 allein (nach STA-022). Es gibt keine parallele Änderung an
+  `stable-screen.js`, den Dateien der Bedienungs-Tipps und `tests/smoke/help.spec.js`.
+
 Soll:
 
 | Geöffnet | Zeigt | Umschalter „Reiten"/„Stall" | „Verstanden" führt |
@@ -64,10 +74,22 @@ Das Kind weiß beim ersten Stallbesuch, wie es den Stall bedient, und kann die S
       (erster Start, Hauptmenü, Pausemenü, Stall).
     - Stall-Bildschirm: Ansicht `help` (von selbst über `enterStable` mit `facts.helpSeen`, über den
       ?-Button mit `helpOpen`; `helpDone` mit dem Effekt `markHelpSeen`), ?-Button im HUD von Gasse
-      und Nahansicht (bei offener Auswahl nicht vorhanden); eigenes Modul plus eine Registrierzeile
-      in `stable-screen.js`.
-    - Merker `settings.stableHelpSeen` (Feld aus STA-007) lesen und setzen.
-    - Texte `help.section.{ride,stable}` und `help.stable.*` (Deutsch und Englisch).
+      und Nahansicht. Bei offener Auswahl und bei laufendem Ablauf gibt es den ?-Button nicht (er
+      ist nicht vorhanden, nicht ausgegraut). Eigenes Modul plus eine Registrierzeile in
+      `stable-screen.js`.
+    - Über die Registrierung liefert das Modul dem Stall-Bildschirm den Merker für die Fakten der
+      Navigation (`facts.helpSeen` aus `settings.stableHelpSeen`, Feld aus STA-007; bis zu diesem
+      Ticket gilt er dort fest als gesetzt) und führt den Effekt `markHelpSeen` aus (Merker setzen
+      und speichern; bis zu diesem Ticket ohne Wirkung, STA-016).
+    - Texte `help.section.{ride,stable}` und `help.stable.*` (Deutsch und Englisch) im eigenen
+      Abschnitt von `i18n/stable.js`; Styles für den ?-Button und die Ansicht der Tipps im Stall im
+      eigenen Abschnitt von `styles/stable.css`.
+    - Eigene Smoke-Datei `tests/smoke/stable-help.spec.js` (Abschnitt von selbst bei allen drei
+      Einstiegen, vor einem anstehenden Einzug, ?-Button in Gasse und Nahansicht, kein ?-Button bei
+      offener Auswahl und laufendem Ablauf, „Verstanden" führt zurück, Merker getrennt, Atmosphäre,
+      568 × 320 Pixel); Zustand und Lage der Buttons über `__zhfTest.stable()`. Im bestehenden
+      `tests/smoke/help.spec.js` kommt der Umschalter „Reiten"/„Stall" der Übersicht aus dem
+      Hauptmenü dazu; erster Start und Pausemenü bleiben dort unverändert geprüft.
   - SRT-Konzept anpassen: Regel 56 (Abschnitt „Stall" mit eigenem Merker und Umschalter).
 - Out:
   - Navigations-Logik für den Schritt „Tipps", den Rückweg nach dem ?-Button und dafür, dass
@@ -77,7 +99,9 @@ Das Kind weiß beim ersten Stallbesuch, wie es den Stall bedient, und kann die S
     Merker.
   - Schritt 2 der Einstiegs-Reihenfolge (Einzüge, Regeln 8, 26): STA-022.
   - Die Einstiege „Zum Stall" und „Zurück" aus der Parcours-Auswahl (Regeln 28, 29): STA-021.
-  - Gasse, Nahansicht und ihr Layout mit freiem Platz für den ?-Button (Regeln 4, 6, 36): STA-016.
+  - Gasse, Nahansicht und ihr Layout mit freiem Platz für den ?-Button (Regeln 4, 6, 36), Rahmen
+    der Auswahlen, Anlegen der Abschnitte in `i18n/stable.js` und `styles/stable.css`,
+    `tests/smoke/stable.spec.js`: STA-016.
   - Buttons der Auswahlen, die den ?-Button ersetzen (Regel 6): STA-018 bis STA-020.
   - Stall-Atmosphäre als Klang (Regel 35): STA-006; in Gasse und Nahansicht: STA-016.
   - Hinweis-Ebene bei Verlust der 3D-Darstellung, auch während die Stall-Tipps offen sind
@@ -97,7 +121,8 @@ Umschalter der Eingabeart, Liste aus Zeilen „Symbol bzw. Tastenkappe und kurze
 | Abschnitt „Stall", von selbst beim Öffnen des Stalls | Überschrift, Umschalter der Eingabeart (aktuelle vorgewählt), Zeilen des Abschnitts, „Verstanden". Kein Umschalter „Reiten"/„Stall", kein „Zurück" | „Verstanden" grün, mindestens 44 × 44 Pixel. Keine Musik, Stall-Atmosphäre. Esc schließt den Abschnitt nicht |
 | Abschnitt „Stall", über den ?-Button | wie oben | wie oben |
 | Gasse und Nahansicht (keine Auswahl offen) | ?-Button an dem Platz, den STA-016 frei hält | ?-Button hell mit Rahmen (zurückhaltender Button), mindestens 44 × 44 Pixel; verdeckt keine Körperstelle, nicht das Maul, die Tränke oder die Box |
-| Nahansicht mit offener Auswahl, auch während Trockenführen und Abspritzen | kein ?-Button: Die Buttons der Auswahl ersetzen ihn, wie die sieben Buttons und die Pfeile (Regel 6) | nach dem Schließen der Auswahl ist der ?-Button wieder da |
+| Nahansicht mit offener Auswahl | Den ?-Button gibt es hier nicht: Die Buttons der Auswahl ersetzen ihn, wie die sieben Buttons und die Pfeile (Regel 6) | Er ist nicht vorhanden, also weder ausgegraut noch verdeckt. Nach dem Schließen der Auswahl ist er wieder da |
+| Trockenführen oder Abspritzen läuft | Den ?-Button gibt es hier nicht (die Auswahl „Nach dem Ritt" ist noch offen) | wie oben. Nach dem Ablauf ist die Auswahl geschlossen und der ?-Button wieder da |
 | „Aussehen/Name", Wahl nach „Reiten", Einzug | kein ?-Button | Regel 37 nennt den ?-Button nur für Gasse und Nahansicht |
 | Übersicht aus dem Hauptmenü | Umschalter „Reiten"/„Stall", Umschalter der Eingabeart, Zeilen des gewählten Abschnitts, „Verstanden" | Der Umschalter steht beim Öffnen auf „Reiten" (Regel 37). Er sieht aus wie der bestehende Umschalter der Eingabeart; der gewählte Wert ist nicht nur an der Farbe erkennbar. Menü-Melodie wie bisher |
 | Übersicht beim ersten Start und aus dem Pausemenü | wie bisher: nur das Reiten, kein Umschalter „Reiten"/„Stall" | unverändert |
@@ -229,11 +254,12 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
   Regeln 6, 10, 51, 56, 57. Dieses Ticket passt dort an: Regel 56 (siehe Scope).
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche" (Tipps, HUD von Gasse und Nahansicht), „Anwendungs-Dienste"
-  („stable-flow.js (rein)" mit den Zeilen `help` der Übergangstabelle, der „Ergänzenden Festlegung"
-  zu `helpOpen` und „Einstieg (R8)"), „Schichten und neue Module" (`help-sections.js`,
-  `help-panel.js`), „Datenformat" (`settings.stableHelpSeen`), „i18n", „Umsetzungswellen und
-  Datei-Ownership" (Reihenfolge in Welle 4)
+  Abschnitte „Oberfläche" (Tipps, HUD von Gasse und Nahansicht, Abschnitte in `i18n/stable.js` und
+  `styles/stable.css`, Testhaken), „Anwendungs-Dienste" („stable-flow.js (rein)" mit den Zeilen
+  `help` der Übergangstabelle, der „Ergänzenden Festlegung" zu `helpOpen` und „Einstieg (R8)"),
+  „Schichten und neue Module" (`help-sections.js`, `help-panel.js`), „Datenformat"
+  (`settings.stableHelpSeen`), „i18n", „Tests" (Smoke), „Umsetzungswellen und Datei-Ownership"
+  (Reihenfolge in Welle 4, `stable-screen.js`)
 - Vorgänger: STA-016 (Stall-Bildschirm);
   [SRT-012](../../springreiten-trainer/tasks/SRT-012-web-bedienungs-tipps.md) (Bedienungs-Tipps);
   STA-021 („Zum Stall", „Zurück" aus der Parcours-Auswahl); STA-022 (Einzüge nach den Tipps)

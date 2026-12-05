@@ -20,18 +20,26 @@ Welle 4 laut Architektur (PR „Stall"), parallel zu STA-018, STA-020 und STA-02
 sichtbar.
 
 Ist (nach STA-016): Der Button „Putzen" der Nahansicht öffnet eine leere Auswahl mit „Zurück". Die
-Bausteine sind vorhanden, aber nicht verbunden:
+Datei dafür (`selections/groom.js`) hat STA-016 mit fester Schnittstelle und leerem Inhalt angelegt
+und registriert. Die Bausteine sind vorhanden, aber nicht verbunden:
 - Putz-Fortschritt je Werkzeug und Körperstelle (STA-002), Speichern (STA-007), Geräusche (STA-006).
 - Schmutz je Körperstelle, Decke und Glanz des Fells (STA-010); Huf geben und Reaktionen als
   Bewegung (STA-011).
 - Der Bestand steuert die Szene: Das Pferd zeigt seinen Schmutz schon beim Öffnen des Stalls
   (STA-013).
 - Treffer der Körperstellen, Erkennung eines Strichs, Ziehen ab Button oder im Bild (STA-014).
+- Gemeinsamer Pflege-Weg (`care-runner.js`, STA-016): Er ruft die Pflege auf, zeigt die Reaktion
+  (Bewegung, Staub, Geräusch, Text), führt die Szene aus dem Bestand nach, zeigt bei „versorgt" die
+  zufriedene Reaktion und meldet neue Pferde an eine Registrier-Stelle. Streicheln nutzt ihn schon.
 - Symbol am Zeiger, das beim Antippen die Bewegung selbst ausführt, und Zuordnung jeder Reaktion zu
   Bewegung, Geräusch und Text (STA-016).
 
 Soll: Die Auswahl „Putzen" zeigt die sechs Werkzeuge. Das Kind wischt über das Pferd oder tippt die
 Stellen an; der Schmutz fällt Stelle für Stelle ab, bis das Pferd sauber ist.
+
+Datei-Ownership laut Architektur: Dieses Ticket füllt nur `selections/groom.js`, ergänzt nur seinen
+Abschnitt in `i18n/stable.js` und `styles/stable.css` (beide von STA-016 angelegt) und legt eine
+eigene Smoke-Datei an. So teilen die parallelen Tickets STA-018 bis STA-021 keine Datei.
 
 ## Ziel
 Das Kind putzt sein Pferd wie im echten Stall und sieht und hört bei jedem Strich, wie es sauberer
@@ -52,45 +60,71 @@ wird.
   - Regel 24: Der Versorgt-Zähler steigt, wenn das Putzen das letzte offene Bedürfnis erfüllt.
   - Regel 34 (Teil): Bürsten und abfallender Schmutz sind zu hören.
   - Regel 32 (Teil) und Grenzfall „Pflege abgebrochen": Der Teilfortschritt bleibt.
-  - Module laut Architektur: eigenes Modul `src/adapters/ui/screens/stable/groom-selection.js`,
-    angemeldet mit einer Zeile in `selections.js`; Pflege über `careFor` (`groomStroke`,
-    `groomSpot`) aus `src/application/stable-service.js`; Anzeige aus `toolsDone`, `suggestedTool`
-    und `spotDirt` des Lesemodells; Reaktion über `reactions.js` (STA-016) auf Bewegung (`emote`),
-    Staub (`burst('dust')`) und Klang (`brush`, `dirtFall`); meldet `careFor` `cared`, folgt die
-    zufriedene Reaktion (`emote('content')`, löst den Glanz mit aus).
-  - Nach jeder Aktion bekommt die Szene den neuen Bestand (`setRoster`): Schmutz je Körperstelle und
-    Decke folgen daraus (STA-013, Optik STA-010).
-  - Zeiger: Striche aus `input/stroke-gesture.js`; die Werkzeug-Buttons sind Startpunkt eines
-    Ziehens (`input/pointer-surface.js`, STA-014); das gewählte Werkzeug folgt dem Zeiger über
-    `drag-ghost.js` (STA-016). Beim Antippen führt das Symbol die Striche an der Stelle selbst aus
-    (`TUNING.stable.autoStrokeS` je Strich); ein neuer Tipp lässt die Bewegung zur neuen Stelle
-    springen, ohne Warteschlange.
+  - Module laut Architektur: Dieses Ticket füllt
+    `src/adapters/ui/screens/stable/selections/groom.js` (Buttons der Auswahl mit Vorschlag,
+    „gewählt" und „fertig" aus `toolsDone` und `suggestedTool` des Lesemodells; Striche und Tipps
+    auf die Körperstellen; Aufruf des Pflege-Wegs). `selections.js` (Rahmen der Auswahlen),
+    `stable-screen.js`, `care-runner.js` und `reactions.js` gehören STA-016 und bleiben
+    unverändert; eine Registrierzeile ist nicht nötig.
+  - Jede Putz-Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den
+    Aktionen `groomStroke` (ein Strich) und `groomSpot` (Antippen); dieses Ticket baut keinen
+    eigenen Weg. Der Pflege-Weg ruft `careFor` aus `src/application/stable-service.js`, zeigt die
+    Reaktion über `reactions.js` (Bewegung, Staub `burst('dust')` an der getroffenen Stelle, Klang
+    `brush` und `dirtFall`, Sprechblase), führt die Szene aus dem Bestand nach (`setRoster`: Schmutz
+    je Körperstelle aus `spotDirt` und Decke; STA-013, Optik STA-010), zeigt bei `cared` die
+    zufriedene Reaktion (`emote('content')`, löst den Glanz mit aus) und meldet `newHorses` an die
+    Registrier-Stelle. Dieses Ticket übergibt die Aktion und den Punkt des Treffers und prüft das
+    Ergebnis Ende zu Ende.
+  - Zeiger: Treffer `spot` über `stable.pick`; Striche aus `input/stroke-gesture.js`; die
+    Werkzeug-Buttons sind Startpunkt eines Ziehens (`input/pointer-surface.js`, STA-014); das
+    gewählte Werkzeug folgt dem Zeiger über `drag-ghost.js` (STA-016). Beim Antippen führt das
+    Symbol die Striche an der Stelle selbst aus (`TUNING.stable.autoStrokeS` je Strich); ein neuer
+    Tipp lässt die Bewegung zur neuen Stelle springen, ohne Warteschlange.
   - Darstellung „Huf heben": Beim Hufkratzer hebt das Pferd den Huf (`setCare` mit `hoof`, Bewegung
     aus STA-011). Dafür gibt es kein eigenes Akzeptanzkriterium; Regel 19 verlangt es nicht.
-  - Nachweis der Dauer (Regel 19): Unit-Test der Rechnung mit `TUNING.stable.strokesPerSpot` und
-    `TUNING.stable.autoStrokeS`. Die Annahmen der Rechnung stehen als Konstanten im Test, nicht in
-    den Spielwerten: 2 Sekunden je Strich beim Ziehen, 2 Sekunden je Werkzeug-Wechsel, 1 Sekunde je
-    Tipp. Dazu ein Durchlauf nur mit Antippen mit Zeitmessung in `tests/smoke/stable.spec.js`.
-  - Beschriftungen der sechs Werkzeuge (`stable.item.*`, DE und EN).
+  - Nachweis der Dauer (Regel 19), Teil 1: Unit-Test der Rechnung mit den Spielwerten
+    `TUNING.stable.strokesPerSpot` und `TUNING.stable.autoStrokeS`. Dazu kommen Annahmen über das
+    Kind. Sie sind Annahmen dieses Tickets, keine Messwerte und keine Spielwerte, und stehen als
+    benannte Konstanten im Test: 2 Sekunden je Strich beim Ziehen, 2 Sekunden je Werkzeug-Wechsel,
+    1 Sekunde je Tipp; beim Antippen sieht das Kind zu, bis das Spiel die Striche an der Stelle
+    ausgeführt hat.
+  - Nachweis der Dauer, Teil 2: ein Durchlauf nur mit Antippen mit Zeitmessung in der Smoke-Datei.
+    Er tippt jede Stelle erst an, wenn das Spiel die Striche an der vorigen Stelle fertig
+    ausgeführt hat: Nach jedem Tipp auf eine Stelle wartet er die Dauer dieser Striche ab (Striche
+    je Stelle mal Dauer je Strich aus den Spielwerten). Ohne diese Wartezeit wäre der Durchlauf
+    sofort fertig, weil jeder Tipp sofort wirkt (Regel 23), und würde nichts messen.
+  - Texte und Styles: Beschriftungen der sechs Werkzeuge (`stable.item.*`, DE und EN) im eigenen
+    Abschnitt von `i18n/stable.js`; Styles der Auswahl (Vorschlag, gewählt, fertig) im eigenen
+    Abschnitt von `styles/stable.css`.
+  - Eigene Smoke-Datei `tests/smoke/stable-groom.spec.js` (Putzen mit Antippen, mit Ziehen ab
+    Button und mit Ziehen im Bild; Durchlauf mit Zeitmessung; Decke; 568 × 320 Pixel); Lage der
+    Körperstellen und Buttons über `__zhfTest.stable()`. Das Ziehen ab Button wird hier Ende zu Ende
+    im Browser nachgewiesen (Zeiger-Auswertung aus STA-014).
 - Out:
+  - Gemeinsamer Pflege-Weg (Pflege aufrufen, Reaktion zeigen, Szene aus dem Bestand nachführen,
+    zufriedene Reaktion bei „versorgt" auslösen, neue Pferde an die Registrier-Stelle melden),
+    Rahmen der Auswahlen, Anlegen und Registrieren von `selections/groom.js`, Anlegen der Abschnitte
+    in `i18n/stable.js` und `styles/stable.css`, `tests/smoke/stable.spec.js`: STA-016.
   - Regeln des Putz-Fortschritts (Stelle fertig, Werkzeug fertig, Vorschlag, „versorgt"): STA-002.
-    Speichern: STA-007.
+    Speichern: STA-007. Die Spielwerte selbst (Striche je Stelle, Dauer eines vom Spiel
+    ausgeführten Strichs): STA-001.
   - Wann Sauberkeit offen wird und ein Teilfortschritt verfällt (Regel 14): STA-002, STA-008.
   - Aussehen des Schmutzes je Körperstelle und der Decke am Pferd (Regeln 15, 22): STA-010.
     Glänzendes Fell (Regel 17): Darstellung STA-010, ausgelöst mit der zufriedenen Reaktion aus
     STA-011. Schmutz und Decke aus dem Bestand setzen, auch beim Öffnen des Stalls (Regel 15):
-    STA-013. Huf geben und Reaktionen als Bewegung: STA-011. Die Klänge selbst (Regel 34): STA-006.
+    STA-013. Huf geben und Reaktionen als Bewegung: STA-011. Staub als Effekt der Szene: STA-012,
+    STA-013. Die Klänge selbst (Regel 34): STA-006.
   - Treffer der Körperstellen (auch abgewandte Beine und Hufe); was als Strich zählt (hin und her
     zählt je Mindest-Weg einen weiteren Strich); Ziehen ab Button oder im Bild; abgebrochener
     Zeiger, zweiter Finger, Loslassen außerhalb des Bildes (Regeln 19, 23): STA-014.
   - Sieben Buttons, Bedürfnis-Symbole, Streicheln mit Hand und Button, Symbol am Zeiger, Zuordnung
-    Reaktion zu Bewegung, Geräusch und Text, ausgeblendete Vorderwand in der Nahansicht (Regeln 6,
-    15, 20): STA-016.
+    Reaktion zu Bewegung, Geräusch und Text (Regeln 6, 15, 20): STA-016. Vorderwand der Box in der
+    Nahansicht ausblenden, Stellung des Pferdes in der Box (Regeln 6, 19): STA-013.
   - Kein ?-Button bei offener Auswahl (Regeln 6, 37): STA-023.
   - Decke auflegen und abnehmen, Decke ab beim Abspritzen (Regel 22): STA-020. Decke ab zu Beginn
     jeder Reiteinheit (Regel 22): STA-008.
   - Einblendung „neues Pferd", wenn der Versorgt-Zähler eine Einzugs-Bedingung erfüllt (Regeln 24,
-    26): STA-022.
+    26): STA-022 (hängt die Ankündigung an die Registrier-Stelle aus STA-016).
   - Füttern und Tränken: STA-018.
 
 ## Design (SSoT)
@@ -162,16 +196,22 @@ zeigen, die sich klar unterscheiden müssen: Vorschlag, gewählt, fertig.
   bei Pferd und Pony (Regel 19).
 
 ### Dauer
+Annahmen der Rechnung: 2 Sekunden je Strich beim Ziehen, 2 Sekunden je Werkzeug-Wechsel, 1 Sekunde
+je Tipp. Das sind Annahmen dieses Tickets über das Kind, keine Messwerte und keine Spielwerte. Aus
+den Spielwerten kommen die Striche je Stelle und die Dauer eines Strichs, den das Spiel ausführt.
 - [ ] Ein vollständiges Putzen eines Pferdes mit offener Sauberkeit (alle 6 Werkzeuge, alle Stellen)
-  dauert nur mit Ziehen höchstens etwa 2 Minuten. Nachweis durch Rechnung mit den Spielwerten: Die
-  Zahl der nötigen Striche (17 Paare aus Werkzeug und Stelle mal Striche je Stelle; mit dem
-  Richtwert 51 Striche) zu je 2 Sekunden plus 6 Werkzeug-Wechsel zu je 2 Sekunden ergibt höchstens
-  120 Sekunden (Regel 19).
-- [ ] Dasselbe Putzen dauert nur mit Antippen höchstens etwa 1 Minute. Nachweis durch Rechnung mit
-  den Spielwerten: 23 Tipps (6 Werkzeuge, 17 Stellen) zu je 1 Sekunde plus die Dauer aller Striche,
-  die das Spiel selbst ausführt, ergeben höchstens 60 Sekunden (Regeln 19, 23).
-- [ ] Ein automatischer Durchlauf, der ein Pferd mit offener Sauberkeit nur mit Antippen vollständig
-  putzt, ist in höchstens 60 Sekunden fertig; danach ist Sauberkeit erfüllt (Regeln 19, 23).
+  dauert nur mit Ziehen höchstens etwa 2 Minuten. Nachweis durch Rechnung: Die Zahl der nötigen
+  Striche aus den Spielwerten (17 Paare aus Werkzeug und Stelle mal Striche je Stelle; mit dem
+  Richtwert 51 Striche), mit den Annahmen 2 Sekunden je Strich und 2 Sekunden je Werkzeug-Wechsel
+  bei 6 Wechseln, ergibt höchstens 120 Sekunden (Regel 19).
+- [ ] Dasselbe Putzen dauert nur mit Antippen höchstens etwa 1 Minute. Nachweis durch Rechnung:
+  23 Tipps (6 Werkzeuge, 17 Stellen) mit der Annahme 1 Sekunde je Tipp, plus die Dauer aller
+  Striche, die das Spiel selbst ausführt (aus den Spielwerten), ergeben höchstens 60 Sekunden
+  (Regeln 19, 23).
+- [ ] Ein automatischer Durchlauf putzt ein Pferd mit offener Sauberkeit nur mit Antippen
+  vollständig. Er tippt jede Stelle erst an, wenn das Spiel die Striche an der vorigen Stelle
+  fertig ausgeführt hat (wie ein Kind, das zusieht), und ist so in höchstens 60 Sekunden fertig;
+  danach ist Sauberkeit erfüllt (Regeln 19, 23).
 
 ### Sauberes Pferd, letztes Bedürfnis, Decke
 - [ ] Ist Sauberkeit nicht offen (zum Beispiel bei einem neuen, noch nie gerittenen Pferd), sind
@@ -183,7 +223,8 @@ zeigen, die sich klar unterscheiden müssen: Vorschlag, gewählt, fertig.
 - [ ] Trägt das Pferd eine Decke und benutzt das Kind Striegel oder Kardätsche am Pferd (Strich oder
   Antippen), wird die Decke automatisch abgenommen. Das gilt auch, wenn Sauberkeit nicht offen ist
   (Regeln 16, 22).
-- [ ] Wurzelbürste, Schwamm, Mähnenkamm und Hufkratzer nehmen die Decke nicht ab (Regel 22).
+- [ ] Wurzelbürste, Schwamm, Mähnenkamm und Hufkratzer nehmen die Decke nicht ab; sie wirken an
+  ihren Stellen auch bei aufgelegter Decke (Regeln 19, 22).
 
 ### Stand behalten
 - [ ] Jeder Fortschritt ist sofort gespeichert. Schließt das Kind mitten im Putzen die Auswahl,
@@ -207,13 +248,16 @@ zeigen, die sich klar unterscheiden müssen: Vorschlag, gewählt, fertig.
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 6, 57. Dieses Ticket ändert das SRT-Konzept nicht.
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche" (Zeiger, Reaktionen), „Fachlogik" (grooming.js, Tabelle „Reaktionen",
-  Spielwerte mit Richtwert-Prüfung zu Regel 19), „Anwendungs-Dienste" (stable-service.js,
-  stable-flow.js), „3D" (Stall-Szene: `setRoster`, Treffer; Pferd), „Klang"
-- Vorgänger: STA-016 (Stall-Bildschirm), STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-014
-  (Zeigen und Wischen)
-- Verwandt: STA-002 (Fachlogik), STA-006 (Klang), STA-007 (Spielstand), STA-013 (Bestand in der
-  Szene), STA-020 (Decke), STA-022 (neue Pferde), STA-023 (?-Button)
+  Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg, feste Dateien und eigene Abschnitte, Zeiger,
+  Reaktionen, Testhaken), „Fachlogik" (grooming.js, Tabelle „Reaktionen", Spielwerte mit
+  Richtwert-Prüfung zu Regel 19), „Anwendungs-Dienste" (stable-service.js, stable-flow.js), „3D"
+  (Stall-Szene: `setRoster`, Treffer; Pferd), „Klang", „Tests" (eigene Smoke-Datei),
+  „Umsetzungswellen und Datei-Ownership"
+- Vorgänger: STA-016 (Stall-Bildschirm mit gemeinsamem Pflege-Weg und der Datei der Auswahl),
+  STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-014 (Zeigen und Wischen)
+- Nachfolger: STA-022 (neue Pferde)
+- Verwandt: STA-001 (Spielwerte), STA-002 (Fachlogik), STA-006 (Klang), STA-007 (Spielstand),
+  STA-012 (Staub), STA-013 (Bestand in der Szene), STA-020 (Decke), STA-023 (?-Button)
 - Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
 ## Definition of Ready

@@ -20,19 +20,30 @@ Welle 4 laut Architektur (PR „Stall"), parallel zu STA-018, STA-019 und STA-02
 sichtbar.
 
 Ist (nach STA-016): Die Buttons „Box" und „Nach dem Ritt" der Nahansicht öffnen je eine leere
-Auswahl mit „Zurück". Die Bausteine sind vorhanden, aber nicht verbunden:
+Auswahl mit „Zurück". Die Dateien dafür (`selections/box.js`, `selections/after-ride.js`) hat
+STA-016 mit fester Schnittstelle und leerem Inhalt angelegt und registriert. Die Bausteine sind
+vorhanden, aber nicht verbunden:
 - Fachlogik (STA-002), Navigation für laufende Abläufe (STA-003), Speichern (STA-007), Geräusche
   (STA-006).
 - Decke, Schweiß, nasses Fell und Glanz am Pferd (STA-010); Reaktionen als Bewegung (STA-011).
-- Die drei Zustände der Box in der Szene (STA-012).
-- Die Abläufe Trockenführen und Abspritzen samt Abbruch; das Fell ist am Ende des Abspritzens nass
-  und trocknet von selbst (STA-013).
+- Die drei Zustände der Box in der Szene (STA-012). Der Bestand setzt den gespeicherten Zustand
+  jeder Box schon beim Öffnen des Stalls (STA-013).
+- Die Abläufe Trockenführen und Abspritzen samt Abbruch, Vorderwänden und Tür; das Fell wird beim
+  Abspritzen nass und trocknet von selbst (STA-013).
 - Treffer für die Box; Ziehen ab Button oder im Bild (STA-014).
+- Gemeinsamer Pflege-Weg (`care-runner.js`, STA-016): Er ruft die Pflege auf, zeigt die Reaktion
+  (Bewegung, Geräusch, Text), führt die Szene aus dem Bestand nach, zeigt bei „versorgt" die
+  zufriedene Reaktion und meldet neue Pferde an eine Registrier-Stelle. Streicheln nutzt ihn schon.
 - Symbol am Zeiger, Hinweis-Ebene bei Verlust der 3D-Darstellung und Zuordnung jeder Reaktion zu
   Bewegung, Geräusch und Text (STA-016).
 
 Soll: Beide Auswahlen sind gefüllt und wirken. Die Box wird in zwei Schritten sauber. Trockenführen
 und Abspritzen starten mit einem Tipp und laufen von selbst ab.
+
+Datei-Ownership laut Architektur: Dieses Ticket füllt nur `selections/box.js` und
+`selections/after-ride.js`, ergänzt nur seinen Abschnitt in `i18n/stable.js` und `styles/stable.css`
+(beide von STA-016 angelegt) und legt eine eigene Smoke-Datei an. So teilen die parallelen Tickets
+STA-018 bis STA-021 keine Datei.
 
 ## Ziel
 Das Kind versorgt sein Pferd nach dem Reiten wie im echten Stall, macht die Box wieder schön und
@@ -57,34 +68,59 @@ kann dem Pferd eine Decke auflegen.
   - Regel 24: Der Versorgt-Zähler steigt mit dem Start, wenn er das letzte offene Bedürfnis erfüllt.
   - Regel 34 (Teil): Wasser ist beim Abspritzen zu hören, Rascheln von Stroh beim Einstreuen.
   - Grenzfall „Trockenführen oder Abspritzen vorzeitig beendet oder App dabei geschlossen".
-  - Module laut Architektur: eigene Module `src/adapters/ui/screens/stable/box-selection.js` und
-    `aftercare-selection.js`, angemeldet mit je einer Zeile in `selections.js`; Pflege über
-    `careFor` (`muckOut`, `bedDown`, `dryWalk`, `wash`, `blanket`) aus
-    `src/application/stable-service.js`; Anzeige aus `boxState`, `canBedDown` und `blanket` des
-    Lesemodells; Reaktion über `reactions.js` (STA-016) auf Bewegung, Stroh und Wasser (`burst`),
-    Klang (`water`, `straw`) und Sprechblase (auch für den Hinweis `needsBedding`).
-  - Box in der Szene über `setBoxState`: beim Öffnen des Stalls aus `boxState` des Lesemodells, nach
-    Ausmisten und Einstreuen mit `animate`. Decke und Schweiß am Pferd folgen dem Bestand
-    (`setRoster`, STA-013).
-  - Abläufe über `stable.play('dryWalk' | 'wash')` mit `cancel()`, gemeldet an
-    `src/application/stable-flow.js` als `runStart` und `runEnd`, Abbruch über den Effekt
-    `cancelRun`. Geht während eines Ablaufs die 3D-Darstellung verloren, sendet der Bildschirm
-    `back`. Meldet `careFor` beim Start `cared`, folgt die zufriedene Reaktion (`emote('content')`)
-    erst, wenn `play().done` auflöst oder der Ablauf abgebrochen wurde und das Pferd wieder in der
-    Box steht.
+  - Module laut Architektur: Dieses Ticket füllt `src/adapters/ui/screens/stable/selections/box.js`
+    und `selections/after-ride.js` (Buttons der Auswahlen aus `boxState`, `canBedDown` und `blanket`
+    des Lesemodells; Ziele; Start und Ende der Abläufe; Aufruf des Pflege-Wegs). `selections.js`
+    (Rahmen der Auswahlen), `stable-screen.js`, `care-runner.js` und `reactions.js` gehören STA-016
+    und bleiben unverändert; eine Registrierzeile ist nicht nötig.
+  - Jede Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den Aktionen
+    `muckOut`, `bedDown`, `dryWalk`, `wash` und `blanket`; dieses Ticket baut keinen eigenen Weg.
+    Der Pflege-Weg ruft `careFor` aus `src/application/stable-service.js`, zeigt die Reaktion über
+    `reactions.js` (Bewegung, Stroh und Wasser über `burst`, Klang `water` und `straw`, Sprechblase,
+    auch für den Hinweis `needsBedding`), führt die Szene aus dem Bestand nach (`setRoster`) und
+    meldet `newHorses` an die Registrier-Stelle.
+  - Box in der Szene: Den Zustand der Box beim Öffnen des Stalls setzt der Bestand (`setRoster`,
+    STA-013). Nach Ausmisten und Einstreuen führt der Pflege-Weg die Szene aus dem Bestand nach;
+    damit zeigt die Box den neuen Zustand. Decke und Schweiß am Pferd folgen genauso. Dieses Ticket
+    ruft `setBoxState` nicht selbst auf; es prüft beides Ende zu Ende.
+  - Abläufe (in `selections/after-ride.js`): Start über `stable.play('dryWalk' | 'wash')`, gemeldet
+    an `src/application/stable-flow.js` als `runStart`; reguläres Ende (`play().done`) als `runEnd`;
+    beim Effekt `cancelRun` ruft das Modul `cancel()`. Geht während eines Ablaufs die 3D-Darstellung
+    verloren, meldet das Modul der Navigation `back`. Was das Modul dafür braucht (Szene,
+    Navigation, Pflege-Weg, Meldung bei Verlust der 3D-Darstellung), gibt ihm die feste
+    Schnittstelle aus STA-016.
+  - Zufriedene Reaktion nach einem Ablauf: Meldet der Start `cared`, zeigt der Pflege-Weg die
+    zufriedene Reaktion (`emote('content')`) nicht sofort, sondern erst, wenn `play().done` auflöst
+    oder der Ablauf abgebrochen wurde und das Pferd wieder in der Box steht. Dieses Ticket übergibt
+    dem Pflege-Weg dafür das Ende des Ablaufs; es baut keine zweite zufriedene Reaktion.
   - Zeiger: Treffer `bedding` über `stable.pick`; die Buttons Mistgabel und Stroh sind Startpunkt
     eines Ziehens (`input/pointer-surface.js`, STA-014); Mistgabel bzw. Stroh folgen dem Zeiger über
     `drag-ghost.js` (STA-016).
-  - Beschriftungen der Aktionen (`stable.item.*`, DE und EN); Abschnitte „Box" und „Nach dem Ritt"
-    in `tests/smoke/stable.spec.js`.
+  - Texte und Styles: Beschriftungen der Aktionen (`stable.item.*`, DE und EN) im eigenen Abschnitt
+    von `i18n/stable.js`; Styles beider Auswahlen (gewählt, ausgegraut) im eigenen Abschnitt von
+    `styles/stable.css`.
+  - Eigene Smoke-Datei `tests/smoke/stable-box-after-ride.spec.js` (Box in zwei Schritten mit
+    Antippen und mit Ziehen ab Button; Ablauf starten und vorzeitig beenden; Verlust der
+    3D-Darstellung im Ablauf; Decke; 568 × 320 Pixel); Zustand und Lage der Ziele über
+    `__zhfTest.stable()`. Das Ziehen ab Button wird hier Ende zu Ende im Browser nachgewiesen
+    (Zeiger-Auswertung aus STA-014).
 - Out:
+  - Gemeinsamer Pflege-Weg (Pflege aufrufen, Reaktion zeigen, Szene aus dem Bestand nachführen,
+    zufriedene Reaktion bei „versorgt" auslösen, auch aufgeschoben bis zum Ende eines Ablaufs; neue
+    Pferde an die Registrier-Stelle melden), Rahmen der Auswahlen, Anlegen und Registrieren von
+    `selections/box.js` und `selections/after-ride.js`, Anlegen der Abschnitte in `i18n/stable.js`
+    und `styles/stable.css`, `tests/smoke/stable.spec.js`: STA-016.
   - Fachlogik (Zustände der Box, Hinweis in der ausgemisteten Box, „verschwitzt", Decke,
     „versorgt"): STA-002. Speichern: STA-007.
   - Wann die Box schmutzig wird und „verschwitzt" entsteht (Regeln 14, 21): STA-002, STA-008.
-  - Aussehen der drei Zustände der Box (Regel 21): STA-012.
-  - Weg, Kamera, Tür, Dauer und sofortiges Zurückstellen des Pferdes bei Trockenführen und
-    Abspritzen; nasses Fell am Ende des Abspritzens, ob das Fell nach einem vorzeitigen Ende nass
-    ist, und die Zeit, in der es trocknet (Regel 22): STA-013. Diese Zeit ist eine feste Größe der
+  - Aussehen der drei Zustände der Box (Regel 21): STA-012. Zustand jeder Box beim Öffnen des Stalls
+    aus dem Spielstand setzen (Regeln 21, 32): STA-013 (Bestand).
+  - Weg, Kamera, Dauer und sofortiges Zurückstellen des Pferdes bei Trockenführen und Abspritzen;
+    Vorderwände und Tür dabei (alle Vorderwände stehen, die Tür der Box steht offen, solange das
+    Pferd hindurchgeht; zurück in der Nahansicht ist die Vorderwand wieder ausgeblendet): STA-013.
+  - Nasses Fell: Es wird nass, sobald der Wasserstrahl das Pferd trifft; nach einem vorzeitigen
+    Ende bleibt der erreichte Stand und trocknet; ruhig dargestellte Pferde zeigen kein nasses Fell;
+    die Zeit, in der es trocknet (Regel 22): STA-013. Diese Zeit ist eine feste Größe der
     Darstellung, kein Spielwert. Dieses Ticket startet und beendet die Abläufe.
   - Aussehen der Decke (auch an ruhig dargestellten Pferden), Schweiß und nasses Fell (Regeln 15,
     22): STA-010. Glänzendes Fell (Regel 17): Darstellung STA-010, ausgelöst mit der zufriedenen
@@ -103,7 +139,7 @@ kann dem Pferd eine Decke auflegen.
     Reaktion zu Bewegung, Geräusch und Text (Regeln 6, 15, 20): STA-016.
   - Kein ?-Button bei offener Auswahl und während eines Ablaufs (Regeln 6, 37): STA-023.
   - Einblendung „neues Pferd", wenn der Versorgt-Zähler eine Einzugs-Bedingung erfüllt (Regeln 24,
-    26): STA-022.
+    26): STA-022 (hängt die Ankündigung an die Registrier-Stelle aus STA-016).
   - Füttern und Tränken: STA-018. Putzen: STA-019.
 
 ## Design (SSoT)
@@ -117,11 +153,11 @@ Architektur. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
 | Box ausgemistet | Box sieht ausgemistet aus; Einstreuen ist wählbar. Mistgabel in dieser Box: freundlicher Hinweis, dass jetzt frisches Stroh fehlt; keine Änderung | Hinweis als Sprechblase, neutral-freundlich (Regel 15) |
 | Box sauber | Box sieht sauber aus; beide Aktionen zeigen nur eine kurze freundliche Reaktion | Texte neutral-freundlich (Regel 15) |
 | Auswahl „Nach dem Ritt" offen | drei Buttons: Trockenführen, Abspritzen, Decke; dazu „Zurück". Die Hand bleibt gewählt, auch nach einem Tipp auf einen der drei. | wie oben. Der Decken-Button zeigt, was er tut: auflegen oder abnehmen. |
-| Trockenführen läuft | Pferd geht im Schritt mit der Kamera durch die Stallgasse und zurück in seine Box; eine aufgelegte Decke bleibt | Buttons der Auswahl ohne Wirkung; „Zurück" bleibt sichtbar und bedienbar |
+| Trockenführen läuft | Pferd geht im Schritt mit der Kamera durch die Stallgasse und zurück in seine Box; eine aufgelegte Decke bleibt. Alle Vorderwände stehen; die Tür der Box ist offen, solange das Pferd hindurchgeht (STA-013). | Buttons der Auswahl ohne Wirkung; „Zurück" bleibt sichtbar und bedienbar |
 | Abspritzen läuft | Pferd geht zum Waschplatz am Ende der Stallgasse, Wasserstrahl; eine aufgelegte Decke ist abgenommen | wie oben |
-| Ablauf beendet (regulär, vorzeitig oder durch Verlust der 3D-Darstellung) | Pferd steht in seiner Box; Nahansicht mit den sieben Buttons; die Auswahl ist geschlossen; Symbol für „verschwitzt" ist weg | |
+| Ablauf beendet (regulär, vorzeitig oder durch Verlust der 3D-Darstellung) | Pferd steht in seiner Box; Nahansicht mit den sieben Buttons und ausgeblendeter Vorderwand; die Auswahl ist geschlossen; Symbol für „verschwitzt" ist weg | |
 | Start hat das letzte offene Bedürfnis erfüllt | zufriedene Reaktion erst, wenn das Pferd wieder in seiner Box steht: Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern | |
-| Nach dem Abspritzen | das Fell ist kurz nass und trocknet von selbst | Aussehen aus STA-010, Zeit bis trocken aus STA-013 (etwa 25 Sekunden); nur zum Anschauen, nicht gespeichert |
+| Nach dem Abspritzen | das Fell ist kurz nass und trocknet von selbst | Aussehen aus STA-010; wann es nass wird und die Zeit bis trocken aus STA-013 (etwa 25 Sekunden); nur zum Anschauen, nicht gespeichert |
 | Decke aufgelegt | Decke am Pferd in der Box, in Gasse und Nahansicht, auch an ruhig dargestellten Pferden | |
 | 568 × 320 Pixel im Querformat | alle Buttons ohne Scrollen sichtbar; die Box ist frei | Passen die Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten |
 
@@ -240,15 +276,19 @@ Architektur. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 6, 57. Dieses Ticket ändert das SRT-Konzept nicht.
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche" (Zeiger, Reaktionen, 3D-Verlust), „Fachlogik" (care.js, Tabelle
-  „Reaktionen", Spielwerte), „Anwendungs-Dienste" (stable-service.js; stable-flow.js mit den Zeilen
-  „Auswahl offen" und „`run` läuft" der Übergangstabelle und den ergänzenden Festlegungen), „3D"
-  (Stall-Szene: `setBoxState`, Abläufe, „Nass", zufriedene Reaktion nach einem Ablauf), „Klang"
-- Vorgänger: STA-016 (Stall-Bildschirm), STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-013
-  (Stall-Pferde, Kamera und Abläufe), STA-014 (Zeigen und Wischen)
+  Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg, feste Dateien und eigene Abschnitte, Zeiger,
+  Reaktionen, 3D-Verlust, Testhaken), „Fachlogik" (care.js, Tabelle „Reaktionen", Spielwerte),
+  „Anwendungs-Dienste" (stable-service.js; stable-flow.js mit den Zeilen „Auswahl offen" und „`run`
+  läuft" der Übergangstabelle und den ergänzenden Festlegungen), „3D" (Stall-Szene: `setRoster` mit
+  Zustand der Box, Fronten während der Abläufe, Abläufe, „Nass", zufriedene Reaktion nach einem
+  Ablauf), „Klang", „Tests" (eigene Smoke-Datei), „Umsetzungswellen und Datei-Ownership"
+- Vorgänger: STA-016 (Stall-Bildschirm mit gemeinsamem Pflege-Weg und den Dateien der Auswahlen),
+  STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-013 (Stall-Pferde, Kamera, Abläufe, Zustand
+  der Box aus dem Bestand), STA-014 (Zeigen und Wischen)
+- Nachfolger: STA-022 (neue Pferde)
 - Verwandt: STA-002 (Fachlogik), STA-003 (Navigation), STA-006 (Klang), STA-007 (Spielstand),
   STA-008 (Reiteinheit), STA-012 (Stall-Szene), STA-019 (Putzen), STA-021 (Decke beim Satteln),
-  STA-022 (neue Pferde), STA-023 (?-Button)
+  STA-023 (?-Button)
 - Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
 ## Definition of Ready

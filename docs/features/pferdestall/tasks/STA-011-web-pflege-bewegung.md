@@ -19,20 +19,38 @@ sie zufrieden oder satt sind (Regeln 16, 17).
 
 Welle 2 laut Architektur (PR „Grundlagen"), letztes Glied der Kette STA-009 → STA-010 → STA-011 an
 der Pferde-Darstellung. Für das Kind unsichtbar: Die Bewegungen sind erst im Stall zu sehen (ab
-STA-016). Ausgelöst werden sie durch Streicheln (STA-016), Pflege (STA-018 bis STA-020) und Einzug
-(STA-022).
+STA-016). Ausgelöst werden sie dort über den gemeinsamen Pflege-Weg des Stall-Bildschirms
+(STA-016, mit Streicheln als erster Aktion), den die Pflege-Tickets STA-018 bis STA-020 nur
+aufrufen, und beim Einzug (STA-022). Die Ruhe-Haltung (Kopf-Ziel, Fressen) setzt STA-013 aus dem
+Bestand.
 
 Vorgänger: STA-005 (Haken für Pflege-Haltung und Reaktionen), STA-009 (Pony-Körperbau), STA-010
-(Darstellung des Glanzes), STA-012 (Lage von Krippe und Tränke). Die Akzeptanzkriterien zum Pony,
-zum Glanz und zum Erreichen von Krippe und Tränke werden damit nachgewiesen.
+(Darstellung des Glanzes), STA-012 (Platz des Pferdes je Größe, Lage von Krippe und Tränke). Die
+Akzeptanzkriterien zum Pony, zum Glanz und zum Erreichen von Krippe und Tränke werden damit
+nachgewiesen.
 
 Stellung in der Box laut Architektur, in allen Boxen gleich:
 - Das Pferd steht parallel zur Front der Box, mit einer Körperseite zur Stallgasse und dem Kopf in
   Richtung Eingang. Die Seitenwand vor dem Kopf heißt Kopfwand.
+- Das Layout aus STA-012 nennt den Platz des Pferdes je Größe: Die Brust steht bei Pferd und Pony
+  im selben Abstand zur Kopfwand.
 - Die Krippe hängt an der Kopfwand mittig vor dem Pferd. Die Tränke hängt in der hinteren Ecke der
   Kopfwand, getrennt von der Krippe.
 - Das Maul erreicht beide, ohne dass ein Huf den Boden verlässt und ohne dass sich das Pferd dreht.
   Krippe und Tränke sind zwei unterscheidbare Kopf-Ziele.
+
+Nachweis am Layout: STA-012 hat rechnerisch geprüft, dass das Maul von Pferd und Pony Krippe und
+Tränke erreicht. Das Pony hat STA-012 dabei als Pferd im Maßstab 1,40 : 1,65 gerechnet, weil
+STA-009 parallel lief. Dieses Ticket weist das Erreichen mit dem echten, bewegten Pferd und dem
+echten Pony aus STA-009 nach. Scheitert der Nachweis, passt dieses Ticket die Werte im Layout an
+(Platz des Pferdes je Größe, Höhe und Lage von Krippe und Tränke); die rechnerischen Prüfungen aus
+STA-012 bleiben dabei grün. Dass Pferd und Pony Krippe und Tränke in der Nahansicht nicht
+verdecken, weist STA-013 nach (gleiche Regel für das Anpassen).
+
+Prüfweg: Der Stall ist erst mit STA-016 im Browser erreichbar, die Pferde im Stall stellt STA-013
+auf (gleiche Welle, kein Vorgänger). Dieses Ticket weist seine Kriterien deshalb am einzelnen Pferd
+und Pony nach, das an seinem Platz laut Layout in einer Box der Stall-Szene aus STA-012 steht: mit
+Unit-Tests und mit kurzen Bildfolgen je Bewegung, die dem PR beiliegen.
 
 Ist:
 - Das Pferd kennt die Bewegungen des Reitens und kleine Lebenszeichen: Blinzeln, Atmen,
@@ -42,7 +60,7 @@ Ist:
   (`src/adapters/view3d/horse/grazing.js`); diese Bewegung ist fest an die Koppel gebunden.
 - STA-005 hat am Pferd die Haken für Pflege-Haltung und Reaktionen angelegt. Sie sind noch leer.
 - STA-010 liefert den Glanz des Fells als Darstellung. Noch löst ihn nichts aus.
-- STA-012 legt fest, wo Krippe und Tränke in der Box hängen.
+- STA-012 legt fest, wo das Pferd je Größe steht und wo Krippe und Tränke in der Box hängen.
 
 Soll:
 
@@ -59,8 +77,13 @@ Soll:
 | zufrieden | letztes offenes Bedürfnis erfüllt; Freude beim Einzug | Ohren entspannt, Schnauben, Wiehern; dazu glänzt das Fell für einige Sekunden |
 | satt | Futter ohne Hunger oder Extras-Grenze erreicht | freundliche Bewegung, frisst nicht |
 
-Welches Kopf-Ziel für ein Pferd gilt, gibt STA-013 aus dem Bestand vor (bei Hunger und Durst
-zugleich das Futter, Regel 15). Dieses Ticket liefert die Bewegung zu jedem Ziel.
+Welches Kopf-Ziel für ein Pferd gilt und ob es am Heu fressen darf, gibt STA-013 aus dem Bestand
+vor (bei Hunger und Durst zugleich das Futter, Regel 15). Dieses Ticket liefert die Bewegung zu
+jedem Ziel.
+
+Reaktionen als Ganzes: Die Zuordnung in STA-016 nennt je Reaktion der Pflege genau eine Bewegung.
+Deshalb sind die Reaktion auf Streicheln und die zufriedene Reaktion je als eine Bewegung abrufbar,
+die alle ihre Teile enthält (Tabelle im Scope).
 
 ## Ziel
 Ein Pferd im Stall wirkt lebendig und antwortet erkennbar auf jede Pflege: Es frisst, trinkt, gibt
@@ -87,35 +110,66 @@ den Huf und zeigt mit Kopf und Ohren, was es möchte und dass es sich wohlfühlt
     (`view3d/stable/`)", Schnittstelle des Stall-Pferds):
     - `src/adapters/view3d/horse/care-motion.js` (rein): Haltung von Kopf, Hals, Ohren, Kiefer und
       Bein als Funktion der Zeit; Zeit und Zufall werden hereingereicht.
-    - Füllt die Haken `setCare({ head, eating, hoof })` und `emote(kind)` aus STA-005. Kopf-Ziele:
-      Krippe, Tränke, Kamera, keins. Reaktionen: `content`, `snort`, `nudge`, `whinny`, `full`,
-      `chew`, `drink`.
+    - Füllt die Haken `setCare({ head, eating, hoof })` und `emote(kind)` aus STA-005. Kopf-Ziele
+      (`head`): `manger` (Krippe), `trough` (Tränke), `camera` (zum Kind), `null` (keins).
+    - Reaktionen (`emote`), je eine Bewegung:
+
+      | `emote` | Zu sehen |
+      | --- | --- |
+      | `content` | zufrieden: Ohren entspannt, Schnauben, Wiehern; löst den Glanz mit aus |
+      | `nudge` | Reaktion auf Streicheln: Ohren entspannt, Schnauben, stupst mit der Nase |
+      | `snort` | Schnauben allein |
+      | `whinny` | Wiehern allein |
+      | `full` | satt: nimmt das Futter nicht, kaut nicht |
+      | `chew` | Kauen |
+      | `drink` | Trinken an der Tränke |
+
     - `emote('content')` ruft zusätzlich die Glanz-Funktion aus STA-010 auf. Es gibt keinen zweiten
       Weg, den Glanz auszulösen.
-    - Die Lage von Krippe und Tränke relativ zum Pferd kommt aus dem Layout
-      (`src/adapters/view3d/stable/layout.js`, STA-012), je Größe. Es entsteht keine zweite Quelle
-      für diese Lage.
+    - Die Lage von Krippe und Tränke relativ zum Platz des Pferdes kommt aus dem Layout
+      (`src/adapters/view3d/stable/layout.js`, STA-012), je Größe. Sie ist in allen Boxen gleich.
+      Das Pferd liest sie dort selbst; STA-013 gibt nur das Kopf-Ziel vor (`setCare`), keine
+      Koordinaten. Es entsteht keine zweite Quelle für diese Lage.
+  - Datei-Ownership laut Architektur: `src/adapters/view3d/horse/index.js` hat zu jeder Zeit genau
+    einen Besitzer (Kette STA-009 → STA-010 → STA-011, nach STA-005). Dieses Ticket ist das letzte
+    Glied: Es füllt sein eigenes Modul und bindet dort nur `setCare` und `emote` an.
+  - Layout anpassen, falls nötig: Scheitert der Nachweis „Maul erreicht Krippe und Tränke" mit dem
+    echten Pferd oder Pony, passt dieses Ticket die Werte in `layout.js` an (Platz des Pferdes je
+    Größe, Höhe und Lage von Krippe und Tränke). Es ändert nur Werte, nicht die Schnittstelle des
+    Layouts; die rechnerischen Prüfungen aus STA-012 (Erreichen, Nicht-Verdecken, Obergrenzen)
+    bleiben grün. STA-013 kann dieselben Werte aus demselben Grund anpassen (Verdecken in der
+    Nahansicht).
   - Alle Bewegungen sind geschmeidig nach SRT-Regel 24.
   - Kurze Bildfolgen je Bewegung für die Sicht-Prüfung, für Pferd und Pony.
+  - Tests: Unit-Tests für `care-motion.js` (Haltung je Ziel und Reaktion, Übergänge, Erreichen von
+    Krippe und Tränke für beide Größen am Layout, Hufe am Boden). Eine eigene Smoke-Datei braucht
+    dieses Ticket nicht: Im Browser ist nichts Neues erreichbar. Die bestehenden Smoke-Tests
+    bleiben unverändert und grün.
 - Out:
-  - Welche Pflege-Aktion welche Bewegung auslöst: Zuordnung Reaktion zu Bewegung und Streicheln in
-    STA-016, Füttern und Tränken in STA-018, Putzen in STA-019, Box und Nach dem Ritt in STA-020,
-    Einzug in STA-022.
-  - Wann die zufriedene Reaktion kommt (letztes offenes Bedürfnis erfüllt; nach Trockenführen oder
-    Abspritzen erst, wenn das Pferd wieder in seiner Box steht; nach dem Einzug; Regeln 17, 26):
-    STA-018 bis STA-020 und STA-022.
-  - Welche Pferde sich je Grafikstufe bewegen und welches Kopf-Ziel ein Pferd aus seinen offenen
-    Bedürfnissen bekommt (bei Hunger und Durst zugleich das Futter, Regel 15): STA-013.
-  - Klang zu Kauen, Schnauben, Wiehern und Wasser (Regel 34): STA-006; ausgelöst in STA-016,
-    STA-018 bis STA-020 und STA-022.
+  - Welche Pflege-Aktion welche Bewegung auslöst: Die Zuordnung jeder Reaktion zu Bewegung,
+    Geräusch und Text und der gemeinsame Pflege-Weg, der sie zeigt, gehören STA-016 (Streicheln ist
+    dort die erste Aktion). STA-018 (Füttern und Tränken), STA-019 (Putzen) und STA-020 (Box und
+    Nach dem Ritt) rufen ihn nur auf. Huf heben beim Hufkratzer auslösen: STA-019. Einzug: STA-022.
+  - Wann die zufriedene Reaktion kommt (Regeln 17, 26): bei „versorgt" über den gemeinsamen
+    Pflege-Weg (STA-016); nach Trockenführen oder Abspritzen erst, wenn das Pferd wieder in seiner
+    Box steht (STA-020); nach dem Einzug (STA-022).
+  - Welche Pferde sich je Grafikstufe bewegen, die halbe Bildrate der übrigen Pferde auf „Hoch",
+    welches Kopf-Ziel ein Pferd aus seinen offenen Bedürfnissen bekommt (bei Hunger und Durst
+    zugleich das Futter, Regel 15) und ob es am Heu fressen darf (nur ohne offenen Hunger,
+    Regel 9): STA-013.
+  - Klang zu Kauen, Schnauben, Wiehern und Wasser (Regel 34): STA-006. Zuordnung Reaktion zu
+    Geräusch und Auslösen über den gemeinsamen Pflege-Weg: STA-016 (genutzt von STA-018 bis
+    STA-020); beim Einzug: STA-022.
   - Aussehen des Glanzes (Stärke, Dauer, Ausklingen) sowie Schmutz, Schweiß, nasses Fell, Decke und
     Sattel (Regeln 15, 17, 22, 28): STA-010.
   - Gehen im Schritt bei Trockenführen, Abspritzen und Einzug: STA-013.
-  - Lage und Aussehen von Krippe und Tränke, auch leer oder mit Heu und wenig Wasser oder gefüllt
-    (Regel 15): STA-012. Krippe und Tränke aus dem Bestand setzen: STA-013. Füttern und Tränken Ende
-    zu Ende: STA-018.
+  - Heu-Menge in der Krippe und Wasserstand in der Tränke (Regel 15): Darstellung der Stände (leer
+    oder mit Heu, wenig Wasser oder gefüllt) und Lage von Krippe und Tränke: STA-012. Setzen aus
+    dem Bestand: STA-013. Füttern und Tränken Ende zu Ende: STA-018.
+  - Platz des Pferdes je Größe in der Box als Wert des Layouts: STA-012. Pferde an diesen Platz
+    stellen: STA-013.
   - Pony-Körperbau: STA-009. Treffer an gedrehtem Kopf und angehobenen Hufen: STA-014.
-  - Texte und Symbole zu den Reaktionen: STA-016, STA-018 bis STA-020, STA-022.
+  - Texte zu den Reaktionen: STA-016 (für alle Reaktionen der Pflege); Text beim Einzug: STA-022.
 
 ## Design (SSoT)
 Kein UI. Es ändert sich nur die Bewegung des Pferdes im Stall; Referenz sind die Tabelle im Kontext,
@@ -154,7 +208,12 @@ Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
 - [ ] Bekommt das Pferd Futter, kaut es sichtbar: Der Unterkiefer bewegt sich mehrmals (Regel 18).
 - [ ] Beim Trinken senkt das Pferd das Maul zur Tränke und trinkt erkennbar (Regel 18).
 - [ ] Das Maul erreicht das Heu in der Krippe und das Wasser in der gefüllten Tränke, bei Pferd und
-  Pony (Regeln 12, 18).
+  Pony. Geprüft wird mit dem echten Pferd und dem echten Pony an dem Platz, den das Layout für ihre
+  Größe nennt (Regeln 12, 18).
+- [ ] Auch nach diesem Ticket hängt die Krippe an der Kopfwand mittig vor dem Pferd und die Tränke
+  in der hinteren Ecke der Kopfwand, und die Brust steht bei Pferd und Pony im selben Abstand zur
+  Kopfwand. Das gilt auch dann, wenn dieses Ticket für den Nachweis den Platz des Pferdes oder die
+  Lage von Krippe oder Tränke angepasst hat (Regeln 15, 18).
 - [ ] Beim Fressen, beim Trinken und beim Wenden des Kopfes zu Krippe oder Tränke verlässt kein Huf
   den Boden: Das Pferd macht keinen Schritt und dreht sich nicht (Regeln 18, 19).
 - [ ] Kopf und Hals durchdringen bei keiner dieser Bewegungen Krippe, Tränke, Wände, Brust oder
@@ -170,9 +229,11 @@ Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
 
 ### Reaktionen
 - [ ] Es gibt sieben Reaktions-Bewegungen, die sich im Bild voneinander unterscheiden lassen:
-  zufrieden, Schnauben, Stupsen mit der Nase, Wiehern, satt, Kauen, Trinken (Regeln 16, 17, 18, 20).
+  zufrieden, Reaktion auf Streicheln (mit Stupsen der Nase), Schnauben allein, Wiehern allein, satt,
+  Kauen, Trinken (Regeln 16, 17, 18, 20).
 - [ ] Beim Streicheln reagiert das Pferd erkennbar: Die Ohren gehen in eine entspannte Stellung, es
-  schnaubt (sichtbar an Nüstern und Kopf) und stupst mit der Nase (Regel 20).
+  schnaubt (sichtbar an Nüstern und Kopf) und stupst mit der Nase. Alle drei Teile gehören zu einer
+  Reaktions-Bewegung (Regel 20).
 - [ ] Die zufriedene Reaktion ist erkennbar: Ohren entspannt, Schnauben und Wiehern als Bewegung von
   Kopf und Maul (Regel 17).
 - [ ] Mit der zufriedenen Reaktion glänzt das Fell des Pferdes für einige Sekunden. Bei keiner
@@ -219,9 +280,11 @@ Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
   (Zuordnung Reaktion zu Bewegung), „Umsetzungswellen und Datei-Ownership" (Kette in Welle 2),
   „Entscheidungen" (Krippe vor dem Kopf, Tränke in der hinteren Ecke der Kopfwand)
 - Vorgänger: STA-005 (Pferde-Darstellung mit Haken), STA-009 (Pony-Körperbau), STA-010
-  (Pflege-Optik: Glanz), STA-012 (Stall-Szene: Lage von Krippe und Tränke)
+  (Pflege-Optik: Glanz; voriges Glied der Kette), STA-012 (Stall-Szene: Platz des Pferdes je Größe,
+  Lage von Krippe und Tränke)
 - Gleiche Welle, parallel: STA-007, STA-008, STA-013, STA-014, STA-015
-- Nachfolger: STA-018, STA-019, STA-020 (darauf aufbauend STA-022)
+- Nachfolger: STA-016 (gemeinsamer Pflege-Weg, Streicheln, Zuordnung Reaktion zu Bewegung),
+  STA-018, STA-019, STA-020 (darauf aufbauend STA-022)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

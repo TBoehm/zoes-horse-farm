@@ -16,14 +16,18 @@ Auslöser: Konzept „Pferdestall" (freigegeben, Stand 2026-12-05). Das Kind ges
 selbst: Name, Größe (Pferd oder Pony), Fellfarbe und Kopfabzeichen. Neue Pferde ziehen mit festen
 Vorgaben ein; das Kind sieht sie direkt nach dem Einzug und kann sie ändern.
 
-Welle 3 laut Architektur (PR „Stall"). Für das Kind sichtbar.
+Welle 3 laut Architektur (PR „Stall"), nach STA-016. Für das Kind sichtbar.
 
 | | Ist (nach STA-016) | Soll |
 | --- | --- | --- |
 | Umfang von „Aussehen/Name" | Name, Fellfarbe (7), Kopfabzeichen (4) je Pferd | zusätzlich Größe: Pferd oder Pony |
 | Vorschau | Fellfarbe und Abzeichen sofort am Pferd in der Box | auch die Größe sofort am Pferd in der Box |
 | Kleine Fenster | die Liste der Wahl-Buttons darf scrollen; „Zurück", Namensfeld und das ganze Pferd bleiben sichtbar | gilt genauso mit den Buttons der Größe und mit „Weiter" |
-| Nach einem Einzug | keine eigene Fassung | Vorgaben der Box vorgewählt, statt „Zurück" nur „Weiter" |
+| Fassungen | nur eine Fassung, mit „Zurück" | zusätzlich die Fassung „nach dem Einzug": Vorgaben der Box vorgewählt, statt „Zurück" nur „Weiter" |
+
+Bis zu diesem Ticket zeigt „Aussehen/Name" nur eine Fassung. Nach dem Einzugs-Schritt, der bis
+STA-022 nur über den Testhaken erreichbar ist, setzen dort „Zurück" und Esc die Reihenfolge der
+Navigation fort (Zwischenstand aus STA-016). Die Fassung „nach dem Einzug" liefert dieses Ticket.
 
 Das Pony selbst (Körperbau) liefert STA-009, die Fellfarben am Stall-Pferd liefert STA-010. Den
 Moment des Einzugs davor (Pferd kommt in seine Box) zeigt erst STA-022.
@@ -31,9 +35,17 @@ Moment des Einzugs davor (Pferd kommt in seine Box) zeigt erst STA-022.
 Prüfweg für die Fassung „nach dem Einzug": Im Spiel ist sie erst mit STA-022 erreichbar, weil
 STA-016 den Einstieg direkt zum Ziel führt. Bis dahin wird sie über den Testhaken
 `__zhfTest.stableEnter(entry, facts)` geprüft (nur mit `?testhooks`, Architektur „Oberfläche"). Der
-Testhaken startet den Stall mit einem anstehenden Einzug (`facts.pending`). STA-016 schließt den
-Einzugs-Schritt bis STA-022 ohne Animation sofort ab; danach erscheint „Aussehen/Name" in der
-Fassung „nach dem Einzug".
+Prüfweg nutzt einen vorbereiteten Spielstand: Die Bedingung einer Box ist dort vermerkt, und diese
+Box ist noch frei. Der Testhaken startet den Stall mit diesem anstehenden Einzug; `facts.pending`
+nennt nur solche Boxen. STA-016 schließt den Einzugs-Schritt bis STA-022 ohne Animation sofort ab
+(`move-in.js` mit leerem Inhalt) und legt das Pferd an; danach erscheint „Aussehen/Name" für dieses
+Pferd.
+
+Datei-Ownership: `appearance-editor.js` legt STA-016 an (Welle 3, vor diesem Ticket); danach ändert
+nur dieses Ticket die Datei. Laut Architektur hat STA-016 in `i18n/stable.js` und
+`styles/stable.css` für jedes spätere Ticket einen eigenen Abschnitt angelegt; dieses Ticket ergänzt
+nur seinen Abschnitt. Die Smoke-Datei `tests/smoke/stable.spec.js` gehört STA-016; dieses Ticket
+legt eine eigene an.
 
 ## Ziel
 Das Kind bestimmt bei jedem Pferd auch die Größe und sieht die Wahl sofort am Pferd. Bei einem neuen
@@ -52,30 +64,40 @@ Pferd bestätigt es die Vorgaben mit einem Tipp auf „Weiter" oder ändert sie 
   - Regel 36 (Teil): Wahl-Buttons mindestens 44 × 44 Pixel. Bei kleinen Fenstern scrollt nur die
     Liste der Wahl-Buttons; „Zurück" bzw. „Weiter", das Namensfeld und das ganze Pferd bleiben
     sichtbar. Das gilt auch mit den Buttons der Größe und in der Fassung „nach dem Einzug".
-  - Module laut Architektur: `src/adapters/ui/screens/stable/appearance-editor.js` (Wahl der Größe,
-    Modus `afterMoveIn` neben `edit`), Vorschau am Stall-Pferd über `setAppearance({ size })`,
-    Speichern über `setHorseAppearance` und `renameHorse` aus `src/application/stable-service.js`,
-    Text `editor.continue` (DE und EN). Die Ansicht folgt dem Zustand `editor` mit `editorMode` aus
-    `src/application/stable-flow.js`. Das freie Rechteck für das Pferd kommt aus `stable-layout.js`
-    (STA-016).
-  - Prüfung der Fassung „nach dem Einzug" in `tests/smoke/stable.spec.js` über den Testhaken
-    `__zhfTest.stableEnter` (siehe Kontext).
+  - Module laut Architektur: `src/adapters/ui/screens/stable/appearance-editor.js` (aus STA-016;
+    hier kommen die Wahl der Größe und der Modus `afterMoveIn` neben `edit` dazu). Gespeichert wird
+    über `setHorseAppearance` und `renameHorse` aus `src/application/stable-service.js`. Die Größe
+    erscheint am Stall-Pferd auf demselben Weg wie Fellfarbe und Abzeichen in STA-016: Nach der
+    Änderung wird der Bestand nachgeführt (`setRoster`, STA-013); die Szene setzt daraus Größe und
+    Standposition. Die Ansicht folgt dem Zustand `editor` mit `editorMode` aus
+    `src/application/stable-flow.js`; „Weiter" meldet `editorDone`, Esc (`back`) wirkt in diesem
+    Modus genauso (Navigation aus STA-003). Das freie Rechteck für das Pferd kommt aus
+    `stable-layout.js` (STA-016).
+  - Texte und Styles: Text `editor.continue` (DE und EN) im eigenen Abschnitt von `i18n/stable.js`;
+    die Bezeichnungen der Größen (`size.horse`, `size.pony`) gibt es seit STA-001. Styles für die
+    Buttons der Größe und für „Weiter" im eigenen Abschnitt von `styles/stable.css`.
+  - Eigene Smoke-Datei `tests/smoke/stable-appearance.spec.js`: Größe wählen aus der Nahansicht;
+    Fassung „nach dem Einzug" über den Testhaken `__zhfTest.stableEnter` mit vorbereitetem
+    Spielstand (siehe Kontext); 568 × 320 Pixel.
 - Out:
   - Einzugs-Moment (Pferd kommt in seine Box, Freude), Ankündigung, Zeichen am Menü-Eintrag und die
     Reihenfolge beim Öffnen des Stalls im Spiel (Regeln 8, 26): STA-022.
   - Der Einzug gilt mit seinem Beginn als geschehen und gespeichert (Regel 26): STA-003
     (Navigation), STA-022 (im Spiel).
   - Testhaken `__zhfTest.stableEnter` und der bis STA-022 ohne Animation sofort abgeschlossene
-    Einzugs-Schritt: STA-016.
+    Einzugs-Schritt, der das Pferd anlegt und speichert (`move-in.js` mit leerem Inhalt): STA-016.
+    Animation des Einzugs (füllt `move-in.js`): STA-022.
   - Was nach „Weiter" folgt (nächster anstehender Einzug, danach das Ziel des Einstiegs, Regeln 8,
     26): Navigation aus STA-003, im Spiel sichtbar mit STA-022.
   - Tastatur des Stall-Bildschirms, auch Esc im Namensfeld (Regeln 7, 26): STA-016. Dieses Ticket
     prüft Esc für „Weiter".
   - Liste der Wahl-Buttons, die bei kleinen Fenstern scrollt, mit dem bisherigen Umfang (Regel 36):
     STA-016.
-  - Körperbau des Ponys (Regel 12): STA-009. Kamera-Ausschnitt nach einem Wechsel der Größe
-    (Regel 36): STA-013. Abstände, Kamera und Reiter-Sicht des Ponys beim Reiten (Regeln 12, 13,
-    30): STA-015.
+  - Abschnitte für dieses Ticket in `i18n/stable.js` und `styles/stable.css` anlegen;
+    `tests/smoke/stable.spec.js`: STA-016.
+  - Körperbau des Ponys (Regel 12): STA-009. Kamera-Ausschnitt und Standposition in der Box nach
+    einem Wechsel der Größe (Regeln 12, 36): STA-013 (Standposition je Größe aus dem Layout,
+    STA-012). Abstände, Kamera und Reiter-Sicht des Ponys beim Reiten (Regeln 12, 13, 30): STA-015.
   - Darstellung der 7 Fellfarben und der Abzeichen am Stall-Pferd (Regel 11): STA-001 (Farben),
     STA-010 (Falbe mit Aalstrich und dunklen Beinen).
   - Namensfrage beim ersten Start, Speicherformat, Vorgabe-Name im Spielstand (Regeln 27, 32,
@@ -124,8 +146,8 @@ seiner Box und dient als Vorschau.
 - [ ] „Zurück" sieht aus wie im übrigen Spiel: hell mit Rahmen (Regel 7, SRT-Regel 57).
 
 ### Nach einem Einzug
-Prüfweg bis STA-022: Der Stall wird über den Testhaken mit einem anstehenden Einzug gestartet (siehe
-Kontext).
+Prüfweg bis STA-022: Der Stall wird über den Testhaken mit einem vorbereiteten Spielstand und einem
+anstehenden Einzug gestartet (siehe Kontext).
 - [ ] Direkt nach einem Einzug zeigt „Aussehen/Name" die Vorgaben dieser Box aus der Tabelle in
   Regel 27: Der Vorgabe-Name steht in der eingestellten Sprache im Namensfeld, Größe, Fellfarbe und
   Abzeichen sind vorgewählt, und das Pferd in der Box sieht so aus. Beispiel Box 2 auf Deutsch:
@@ -176,13 +198,14 @@ Kontext).
   Regeln 6, 10, 43, 57. Dieses Ticket ändert das SRT-Konzept nicht. Regel 43 passen STA-001 (Liste
   der Fellfarben) und STA-016 (Aussehen je Pferd, Größe) an.
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche" („Aussehen/Name", Tastatur, Testhaken), „Anwendungs-Dienste"
-  (stable-service.js, stable-flow.js), „Datenformat" (HorseRecord), „Fachlogik" (Vorgaben je Box),
-  „i18n"
-- Vorgänger: STA-016 (Stall-Bildschirm mit „Aussehen/Name" und Testhaken), STA-009 (Pony), STA-010
-  (Fellfarben am Stall-Pferd)
-- Verwandt: STA-003 (Navigation), STA-007 (Spielstand), STA-013 (Kamera in der Nahansicht), STA-022
-  (Einzug)
+  Abschnitte „Oberfläche" („Aussehen/Name", feste Dateien und eigene Abschnitte, Tastatur,
+  Testhaken), „Anwendungs-Dienste" (stable-service.js, stable-flow.js), „Datenformat" (HorseRecord),
+  „Fachlogik" (Vorgaben je Box), „i18n", „Tests" (eigene Smoke-Datei)
+- Vorgänger: STA-016 (Stall-Bildschirm mit „Aussehen/Name", Testhaken und eigenem Abschnitt in
+  Texten und Styles), STA-009 (Pony), STA-010 (Fellfarben am Stall-Pferd)
+- Nachfolger: STA-022 (Einzug im Spiel, zeigt danach die Fassung „nach dem Einzug")
+- Verwandt: STA-001 (Bezeichnungen der Größen), STA-003 (Navigation), STA-007 (Spielstand), STA-013
+  (Kamera in der Nahansicht)
 - Bisher „Mein Pferd": [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md);
   Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 

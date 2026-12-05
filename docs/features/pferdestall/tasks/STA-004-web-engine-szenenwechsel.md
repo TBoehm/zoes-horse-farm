@@ -18,10 +18,14 @@ verschwand (SRT-008), und „Mittel" stürzte ab, weil beim Stufenwechsel Neues 
 solange das Alte noch belegt war (SRT-013). Ein Stall, der zusätzlich zum Reitplatz im Speicher
 liegt, würde dasselbe Problem wieder auslösen.
 
-Welle laut Architektur: 1 (PR „Grundlagen").
+Welle laut Architektur: 1 (PR „Grundlagen"), parallel zu STA-002, STA-003, STA-005 und STA-006.
+Dieses Ticket teilt mit keinem von ihnen eine Datei.
 
 Sichtbar für das Kind: nichts. Den Stall gibt es noch nicht. Zum Nachweis dient eine minimale
 zweite Test-Szene, die nur über den Testzugang erreichbar ist und für den späteren Stall steht.
+Im Spiel wechselt später nur der Stall-Bildschirm die Szene: beim Öffnen zum Stall und beim
+Verlassen zurück zum Reitplatz (STA-016). Alle anderen Bildschirme bleiben unverändert; außerhalb
+des Stalls ist immer der Reitplatz aktiv.
 
 Vergleichsbasis: „Vor diesem Ticket" meint überall den Stand des Basis-Branches zu Beginn dieses
 Tickets. SRT-016 (Abwurf sichtbar) und SRT-017 (Pferde-Anatomie) ändern das Pferd auf dem Reitplatz
@@ -31,6 +35,7 @@ und sind dann schon auf `main`; deshalb stehen beide in depends_on.
 | --- | --- | --- |
 | Szenen | Die Engine baut beim Start genau eine Welt (Reitplatz mit Pferd) und hält sie dauerhaft im Grafikspeicher | Die Engine kennt mehrere Szenen und hält höchstens eine im Grafikspeicher |
 | Wechsel | gibt es nicht | Erst wird die verlassene Szene freigegeben, dann die Zielszene aufgebaut |
+| Wechsel angefordert, während ein anderer läuft | gibt es nicht | Die Wechsel laufen nacheinander; am Ende ist die zuletzt angeforderte Szene aktiv |
 | Verlust der 3D-Darstellung | fest mit dem Reitplatz verdrahtet | gilt für die Szene, die gerade aktiv ist; ein Verlust mitten im Wechsel lässt den Wechsel nicht hängen |
 | Automatik | misst beim Reiten | misst weiter nur beim Reiten; die aktive Szene nutzt die geltende Stufe |
 
@@ -45,6 +50,10 @@ gefahrlos dazukommen.
   - Regel 9 (Teile): Stall und Reitplatz nie gleichzeitig im Grafikspeicher; Freigabe vor Aufbau;
     die aktive Szene nutzt die geltende Grafikstufe; keine Messung und kein Umstufen außerhalb des
     Reitens.
+  - Regel 9 (Teil „nie gleichzeitig", mehrere Anforderungen): Wird ein Wechsel angefordert, während
+    ein anderer noch läuft, laufen die Wechsel nacheinander. Nie liegen beide Szenen im
+    Grafikspeicher, am Ende ist die zuletzt angeforderte Szene aktiv, und jede Anforderung meldet
+    ihr Ende oder einen Fehler (Architektur, „Engine: Szenen-Slots").
   - Regel 10 (Teile): Verlust und Wiederherstellung der 3D-Darstellung gelten für die aktive
     Szene; Folgen für die Grafikstufe wie SRT-Regel 4. Der Hinweis, die Grafik niedriger zu
     stellen (manuell gewählte Stufe über Niedrig), wird hier nur vorgemerkt.
@@ -52,25 +61,44 @@ gefahrlos dazukommen.
     Szenenwechsel verloren (verlassene Szene schon freigegeben, Zielszene noch im Aufbau), wird der
     Wechsel nach der Wiederherstellung zu Ende geführt; `useScene` löst erst danach auf. Kommt die
     Darstellung nicht zurück oder schlägt der Aufbau fehl, lehnt `useScene` ab. „Kommt nicht
-    zurück" heißt: nicht innerhalb der Wartezeit, nach der das Spiel beim Reiten „Bitte lade die
-    Seite neu" zeigt (`createRestoreWatchdog`).
+    zurück" heißt: nicht innerhalb der Wartezeit des bestehenden Wiederherstellungs-Wächters
+    (`createRestoreWatchdog`), nach der das Spiel beim Reiten „Bitte lade die Seite neu" zeigt. Es
+    gibt dafür keine zweite, eigene Wartezeit.
+  - Beim Start ist wie bisher der Reitplatz aktiv. Kein bestehender Bildschirm fordert eine Szene
+    an: Hauptmenü, `ride-screen.js` und „Mein Pferd" werden dafür nicht geändert.
   - Module: `view3d/scene-slot.js`, `view3d/arena-scene.js` (der Reitplatz als Szenen-Modul),
     Umbau `view3d/engine.js` (`useScene`, `engine.scene`, Ereignis `sceneChanged`, Freigabe über
     `evictGpu`, Verlust und Wiederherstellung unabhängig von der Szene).
-  - Testhaken `gpuMemory()` in `platform/test-hooks.js`.
-  - Eine minimale zweite Test-Szene zum Nachweis, nur über den Testzugang erreichbar.
+  - Testhaken `gpuMemory()` in `platform/test-hooks.js`, dazu ein Weg, über den Testzugang zur
+    zweiten Szene und zurück zu wechseln. Die Testhaken des Stalls (`stable()`, `stableEnter`)
+    ergänzt später STA-016.
+  - Eine minimale zweite Test-Szene zum Nachweis, nur über den Testzugang erreichbar. Sie steht
+    für die zweite Szene der Engine, bis STA-012 sie durch die Stall-Szene ersetzt.
   - `engine.world` und `engine.horse` bleiben für den Ride-Screen und „Mein Pferd" nutzbar. Alle
     bestehenden Grafik-Smokes (`graphics.spec.js`, `graphics-crash.spec.js`,
     `graphics-upgrade.spec.js`) bleiben grün.
+  - Eigene Smoke-Datei `tests/smoke/graphics-scenes.spec.js` (Wechsel hin und zurück, zehn
+    Wechsel, Verlust in der zweiten Szene und mitten im Wechsel, Wechsel während eines laufenden
+    Wechsels). Kein anderes Ticket der Welle 1 ändert diese Datei. Der Smoke-Test hängt nicht vom
+    Inhalt der zweiten Szene ab: Er bleibt gültig und grün, wenn STA-012 die Test-Szene durch die
+    Stall-Szene ersetzt (der Wechsel über den Testzugang bleibt dabei bestehen).
+  - Datei-Ownership: `engine.js` gehört laut Architektur diesem Ticket; `scene-slot.js` und
+    `arena-scene.js` sind neu. `src/main.js` ändert dieses Ticket nicht: Die Engine entsteht in
+    `engine.js`, und der Testzugang erreicht sie über die Dienste der App.
   - SRT-Konzept anpassen: Regel 4 (Stall und Reitplatz liegen nie gleichzeitig im Grafikspeicher).
 - Out:
   - Stall-Szene (Gasse, Boxen, Waschplatz) und Speicher-Abschätzung des Stalls samt Anpassung von
     SRT-Regel 4 dazu: STA-012.
   - Pferde mit geteilter Geometrie und ruhiger Stufe: STA-005. Stall-Pferde, Kamera, Bewegung
     aller Pferde auf „Hoch": STA-013.
+  - Wer im Spiel wann die Szene wechselt: nur der Stall-Bildschirm, beim Öffnen (Schleier, Stall
+    laden) und beim Verlassen (Schleier, Reitplatz laden, Ziel öffnen): STA-016. Die neuen Wege in
+    den Stall und aus dem Stall (Wahl nach „Reiten", „Zum Stall", „Zurück" aus der
+    Parcours-Auswahl) nutzen denselben Weg: STA-021.
   - Stall-Bildschirm mit Schleier während des Wechsels, Absturzschutz im Stall, Hinweis-Ebene bei
     Verlust der 3D-Darstellung (auch während der Stall geladen wird und wenn der Wechsel einen
-    Fehler meldet), „im selben Zustand weiter bedienbar", Bildraten-Anzeige im Stall: STA-016.
+    Fehler meldet), „im selben Zustand weiter bedienbar", Bildraten-Anzeige im Stall, dazu die
+    Anpassung von SRT-Regel 4 für diese Teile: STA-016.
   - Anzeige des vorgemerkten Hinweises, die Grafik niedriger zu stellen, in der Hinweis-Ebene des
     Stalls: STA-016. Beim Reiten zeigt ihn der Reit-Bildschirm wie bisher.
   - Folgen eines Verlusts für laufendes Trockenführen, Abspritzen und einen laufenden Einzug
@@ -115,9 +143,12 @@ Verlust der 3D-Darstellung:
 - [ ] Geht die 3D-Darstellung verloren, während die zweite Szene aktiv ist, zeigt das Spiel nach
   der Wiederherstellung wieder die zweite Szene, vollständig (Regel 10).
 - [ ] Die Folgen für die Grafikstufe sind dabei dieselben wie beim Reiten: Bei „Automatisch" geht
-  die Stufe auf Niedrig und ist gespeichert. Bei manuell gewählter Stufe über Niedrig bleibt die
+  die Stufe auf Niedrig und ist gespeichert, und die Stufe, auf der der Verlust geschah, ist für
+  das Hochstufen gesperrt (gespeichert, bis „Automatisch" neu gewählt wird): Die Automatik stuft
+  beim Reiten danach nicht wieder auf sie hoch. Bei manuell gewählter Stufe über Niedrig bleibt die
   Stufe, und der Hinweis, die Grafik niedriger zu stellen, ist vorgemerkt. Ein Verlust im
-  Hintergrund oder kurz nach der Rückkehr ändert nichts (Regel 10, SRT-Regel 4).
+  Hintergrund oder kurz nach der Rückkehr ändert nichts: keine andere Stufe, keine Sperre, kein
+  Hinweis (Regel 10, SRT-Regel 4).
 - [ ] Nach einem Verlust in der zweiten Szene und der Wiederherstellung funktioniert der Rückweg
   zum Reitplatz: Der Reitplatz ist vollständig da, in der dann geltenden Grafikstufe, und es lässt
   sich reiten (Regel 10).
@@ -135,10 +166,12 @@ Verlust der 3D-Darstellung mitten im Wechsel:
 - [ ] Der Wechsel meldet sein Ende erst, wenn die Zielszene nach der Wiederherstellung vollständig
   aktiv ist, nicht schon beim Verlust (Regel 10).
 - [ ] Die Folgen für die Grafikstufe sind dieselben wie bei jedem anderen Verlust: Bei
-  „Automatisch" geht die Stufe auf Niedrig und ist gespeichert, und die Zielszene erscheint in
-  dieser Stufe. Bei manuell gewählter Stufe über Niedrig bleibt die Stufe, und der Hinweis, die
-  Grafik niedriger zu stellen, ist vorgemerkt. Ein Verlust im Hintergrund oder kurz nach der
-  Rückkehr ändert Stufe und Hinweis nicht; der Wechsel wird auch dann zu Ende geführt (Regel 10,
+  „Automatisch" geht die Stufe auf Niedrig und ist gespeichert, die Zielszene erscheint in dieser
+  Stufe, und die Stufe, auf der der Verlust geschah, ist für das Hochstufen gesperrt (gespeichert,
+  bis „Automatisch" neu gewählt wird): Die Automatik stuft beim Reiten danach nicht wieder auf sie
+  hoch. Bei manuell gewählter Stufe über Niedrig bleibt die Stufe, und der Hinweis, die Grafik
+  niedriger zu stellen, ist vorgemerkt. Ein Verlust im Hintergrund oder kurz nach der Rückkehr
+  ändert Stufe, Sperre und Hinweis nicht; der Wechsel wird auch dann zu Ende geführt (Regel 10,
   SRT-Regel 4).
 - [ ] Auch nach einem Verlust mitten im Wechsel liegt von der verlassenen Szene nichts im
   Grafikspeicher, und es liegt dort nicht mehr als nach einem Wechsel ohne Verlust auf derselben
@@ -147,6 +180,17 @@ Verlust der 3D-Darstellung mitten im Wechsel:
   zurück, nach der das Spiel beim Reiten „Bitte lade die Seite neu" zeigt, meldet der Wechsel
   einen Fehler, statt ohne Ende zu warten (Regel 10).
 - [ ] Schlägt der Aufbau der Zielszene fehl, meldet der Wechsel ebenfalls einen Fehler (Regel 10).
+
+Wechsel angefordert, während ein anderer läuft:
+
+- [ ] Wird ein Wechsel angefordert, während ein anderer noch läuft (z. B. zurück zum Reitplatz,
+  solange die zweite Szene noch aufgebaut wird oder nach einem Verlust auf die Wiederherstellung
+  wartet), liegen auch dann zu keinem Zeitpunkt beide Szenen gleichzeitig im Grafikspeicher
+  (Regel 9).
+- [ ] Sind die so angeforderten Wechsel abgearbeitet, ist die zuletzt angeforderte Szene
+  vollständig aktiv, auch wenn das die Szene ist, die vor dem ersten Wechsel aktiv war (Regel 9).
+- [ ] Jede dieser Anforderungen meldet ein Ende oder einen Fehler; keine bleibt ohne Meldung
+  (Regel 9).
 
 Reiten unverändert:
 
@@ -159,6 +203,8 @@ Reiten unverändert:
 - [ ] „Mein Pferd" zeigt das Pferd in der Vorschau wie vor diesem Ticket (SRT-Regel 43).
 - [ ] Für das Kind ändert sich nichts Sichtbares: Das Hauptmenü hat dieselben Einträge wie bisher,
   und die zweite Szene ist im normalen Spiel nicht erreichbar (SRT-Regel 53).
+- [ ] Nach dem Start des Spiels ist der Reitplatz die aktive Szene: Hauptmenü, Reiten und „Mein
+  Pferd" zeigen ihn wie vor diesem Ticket (Regel 9).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 10; Abschnitt „Auswirkungen auf den
@@ -169,8 +215,9 @@ Reiten unverändert:
   (dieses Ticket ändert sie nicht; Bezug der Akzeptanzkriterien)
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Leitideen" (2), „Engine: Szenen-Slots" (auch: Verlust mitten im Szenenwechsel),
-  „Oberfläche" (Laden, 3D-Verlust: Anzeige in STA-016), „Tests", „Entscheidungen" (Szenen-Slots mit
+  Abschnitte „Leitideen" (2), „Engine: Szenen-Slots" (auch: Verlust mitten im Szenenwechsel,
+  Wechsel nacheinander, Wartezeit), „Oberfläche" (Ablauf beim Öffnen und Verlassen, Laden,
+  3D-Verlust: alles in STA-016), „Tests", „Entscheidungen" (Szenen-Slots mit
   GPU-Freigabe; ein Renderer, eine Kamera), „Umsetzungswellen und Datei-Ownership" (`engine.js`
   gehört STA-004)
 - Architektur Springreiten-Trainer:
@@ -182,7 +229,9 @@ Reiten unverändert:
   [SRT-017](../../springreiten-trainer/tasks/SRT-017-web-pferde-anatomie.md) (beide ändern das
   Pferd auf dem Reitplatz; ihr Stand ist die Vergleichsbasis dieses Tickets)
 - Vorgeschichte: [SRT-008](../../springreiten-trainer/tasks/SRT-008-web-grafik-verschwindet.md)
-- Nachfolger (bauen direkt auf den Szenen-Slots auf): STA-012, STA-016
+- Nachfolger (bauen direkt auf den Szenen-Slots auf): STA-012 (ersetzt die Test-Szene durch die
+  Stall-Szene), STA-016 (wechselt die Szene beim Öffnen und Verlassen des Stalls)
+- Gleiche Welle, parallel: STA-002, STA-003, STA-005, STA-006
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

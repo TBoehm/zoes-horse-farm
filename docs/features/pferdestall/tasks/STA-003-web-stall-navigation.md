@@ -19,7 +19,8 @@ dieses Bildschirms. Welche Ansicht auf welche Eingabe folgt, regeln die Regeln 4
 Besuchs, Rückweg aus der Parcours-Auswahl). Deshalb entsteht die Navigation zuerst als reine Logik,
 die vollständig per Test geprüft ist; der Bildschirm stellt später nur ihren Zustand dar.
 
-Welle laut Architektur: 1 (PR „Grundlagen").
+Welle laut Architektur: 1 (PR „Grundlagen"), parallel zu STA-002, STA-004, STA-005 und STA-006.
+Dieses Ticket teilt mit keinem von ihnen eine Datei.
 
 Sichtbar für das Kind: nichts. Es gibt noch keinen Stall-Bildschirm. STA-001 liefert die Boxen,
 die Liste der Putzwerkzeuge und die Nachbar-Regel der Boxen; die Navigation nutzt sie und hat
@@ -34,9 +35,11 @@ Kind ändert sich noch nichts; der Stall-Bildschirm (STA-016) ruft diese Logik a
 - In:
   - Regeln 4, 6, 7, 8, 20, 22, 26, 28 und die Navigations-Teile der Regeln 10 und 37 als
     Zustandsautomat: `application/stable-flow.js` (`enterStable`, `reduceStable`,
-    `SELECTION_ITEMS`). Verbindlich sind die Übergangstabelle und die „Ergänzenden Festlegungen" im
-    Abschnitt „stable-flow.js (rein)" der Architektur; jede Zeile und jede Festlegung ist durch
-    mindestens ein Akzeptanzkriterium abgedeckt.
+    `SELECTION_ITEMS`). Beide Funktionen liefern den neuen Zustand und das, was die Navigation
+    verlangt (`{ state, effects }`). Verbindlich sind die Übergangstabelle und die „Ergänzenden
+    Festlegungen" im Abschnitt „stable-flow.js (rein)" der Architektur; jede Zeile, jede Zelle
+    „wirkungslos" bzw. „–" und jede Festlegung ist durch mindestens ein Akzeptanzkriterium
+    abgedeckt.
   - Nachbar in der Gasse und in der Nahansicht (Regeln 4, 6): Der Automat ruft `neighbourBox` aus
     `domain/stable/boxes.js` (STA-001) auf. Er enthält keine eigene Nachbar-Regel.
   - Tipps über den ?-Button (Regeln 6, 37): `helpOpen` wirkt nur in der Gasse und in der
@@ -47,21 +50,30 @@ Kind ändert sich noch nichts; der Stall-Bildschirm (STA-016) ruft diese Logik a
     Abspritzen starten den Ablauf, „Decke" legt die Decke auf oder nimmt sie ab. Für einen
     ausgegrauten Button bekommt der Automat kein `pick`.
   - Einzug (Regel 26): Der Effekt `moveIn` entsteht mit dem Eintritt in die Ansicht `moveIn(box)`,
-    also mit dem Beginn des Einzugs, auch wenn der Einstieg direkt dort beginnt. `moveInDone`
-    meldet nur das Ende und führt zu „Aussehen/Name".
+    also mit dem Beginn des Einzugs. Beginnt der Einstieg direkt mit einem Einzug (keine Tipps
+    fällig), enthält schon die Rückgabe von `enterStable` diesen Effekt für diese Box. Folgen
+    mehrere Einzüge aufeinander, entsteht der Effekt je Box erst mit dem Eintritt in ihren Einzug.
+    `moveInDone` meldet nur das Ende und führt zu „Aussehen/Name"; der Effekt entsteht dabei nicht
+    noch einmal.
   - Verlust der 3D-Darstellung (Regel 10): Der Automat hat dafür kein eigenes Ereignis. Der
-    Bildschirm meldet bei laufendem Ablauf `back` (Architektur, „Ergänzende Festlegungen") und bei
-    laufendem Einzug dessen Ende (`moveInDone`; folgt aus Regel 10, „ein laufender Einzug gilt als
-    abgeschlossen"). Der Automat behandelt beides wie sonst auch.
+    Bildschirm meldet bei laufendem Ablauf `back` und bei laufendem Einzug dessen Ende
+    (`moveInDone`; der Einzug gilt als abgeschlossen). Beides steht in den „Ergänzenden
+    Festlegungen" der Architektur. Der Automat behandelt beides wie sonst auch.
   - Regel 28 (Rückweg aus der Parcours-Auswahl): `application/ride-origin.js`
     (`createRideOrigin`), Merker nur im Arbeitsspeicher.
   - Der Automat speichert nichts und kennt keine Oberfläche. Er meldet, was zu tun ist
     (`markHelpSeen`, `moveIn`, `select`, `leave`, `cancelRun`); ausgeführt wird das von späteren
-    Tickets.
+    Tickets. Die Fakten (belegte Boxen, gewähltes Pferd, anstehende Einzüge, Tipps-Merker) bekommt
+    er bei jedem Aufruf als Eingabe und übernimmt sie, wie sie kommen.
+  - Datei-Ownership: `application/stable-flow.js` und `application/ride-origin.js` sind neu und
+    gehören nur diesem Ticket. Kein Smoke-Test: Es gibt nichts Sichtbares; geprüft wird per
+    Unit-Test (ganze Übergangstabelle, jede Einstiegsart, Einzug während des Besuchs; Abschnitt
+    „Tests" der Architektur).
   - Zuordnung der Wörter in den Akzeptanzkriterien:
 
     | Im Ticket | Architektur |
     | --- | --- |
+    | Öffnen des Stalls über das Hauptmenü, „Zum Stall", „Zurück" aus der Parcours-Auswahl | `enterStable` mit `entry` `menu`, `toStable`, `courseBack` |
     | Gasse, Nahansicht | `aisle`, `close` |
     | Tipps-Abschnitt | `help` |
     | Einzug | `moveIn` |
@@ -73,7 +85,7 @@ Kind ändert sich noch nichts; der Stall-Bildschirm (STA-016) ruft diese Logik a
     | „Zurück" (auch Esc), Pfeil (auch Pfeiltasten), Enter, Box antippen | `back`, `arrow`, `enter`, `tapBox` |
     | ?-Button, „Verstanden" | `helpOpen`, `helpDone` |
     | Tipp auf einen Button einer Auswahl | `pick` |
-    | Beginn und Ende eines Einzugs | Eintritt in `moveIn` mit Effekt `moveIn`, `moveInDone` |
+    | Beginn und Ende eines Einzugs | Eintritt in `moveIn` mit Effekt `moveIn` (auch aus `enterStable`), `moveInDone` |
     | „Weiter" | `editorDone` |
     | Start und reguläres Ende eines Ablaufs | `runStart`, `runEnd` |
     | verlangt (Merker setzen, Box beziehen, Pferd wählen, Stall verlassen, Ablauf beenden) | Effekte `markHelpSeen`, `moveIn`, `select`, `leave`, `cancelRun` |
@@ -85,20 +97,30 @@ Kind ändert sich noch nichts; der Stall-Bildschirm (STA-016) ruft diese Logik a
     STA-014 (Treffer), STA-016 (Schild). Die Navigation bekommt nur „Box antippen".
   - Kamera-Fahrten zwischen Boxen und in die Nahansicht, Vorderwand der Box in der Nahansicht
     ausblenden (Regel 6): STA-013.
-  - Einzug im Bild (Pferd kommt in seine Box): STA-013 (Ablauf), STA-022 (Einbau). Einzug
-    speichern: STA-007 (Dienst), ausgelöst vom Stall-Bildschirm (STA-016 als Zwischenstand ohne
-    Animation, STA-022). Ankündigung, Zeichen am Menü: STA-022.
-  - Inhalt von „Aussehen/Name": STA-016 (Name, Fellfarbe, Abzeichen), STA-017 (Größe; „Weiter"
-    übernimmt die angezeigten Werte).
+  - Einzug im Bild (Pferd kommt in seine Box): STA-013 (Ablauf), STA-022 (füllt die Ansicht des
+    Einzugs). Effekt „Box beziehen" ausführen (Einzug speichern): Dienst aus STA-007, aufgerufen
+    vom Stall-Bildschirm (STA-016; dort ist der Einzugs-Schritt bis STA-022 ohne Animation sofort
+    abgeschlossen und nur über den Testhaken erreichbar). Anstehende Einzüge an die Navigation
+    übergeben, Ankündigung, Zeichen am Menü: STA-022.
+  - Testhaken, der die Navigation mit überschriebenen Fakten neu startet: STA-016. Der Prüfweg
+    nutzt einen vorbereiteten Spielstand; die überschriebenen anstehenden Einzüge nennen nur Boxen
+    mit vermerkter Bedingung, die noch frei sind.
+  - Inhalt von „Aussehen/Name": STA-016 (Name, Fellfarbe, Abzeichen; nur die Fassung mit
+    „Zurück"), STA-017 (Größe; Fassung nach dem Einzug mit „Weiter", das die angezeigten Werte
+    übernimmt).
   - Inhalt der Stall-Tipps, ?-Button zeichnen (auch: bei offener Auswahl nicht vorhanden), Merker
-    lesen und setzen: STA-023 (Speicherfeld: STA-007).
-  - Wirkung der Pflege: STA-002. Streicheln mit Button und Hand: STA-016. Bedienung der
-    Auswahlen: STA-018, STA-019, STA-020.
+    lesen und setzen, offene Tipps an die Navigation übergeben: STA-023 (Speicherfeld: STA-007).
+  - Wirkung der Pflege: STA-002. Streicheln mit Button und Hand, Rahmen der Auswahlen und der
+    gemeinsame Pflege-Weg: STA-016. Inhalt und Bedienung der Auswahlen: STA-018, STA-019, STA-020.
+  - Effekt „Stall verlassen" ausführen (Schleier, Reitplatz wieder laden, Ziel öffnen; Regel 9):
+    STA-016 (Hauptmenü), STA-021 (freier Modus und Parcours-Auswahl). Mechanik des Szenenwechsels:
+    STA-004.
   - Einstreuen ausgrauen, solange die Box schmutzig ist, und dafür nichts an die Navigation melden
     (Regel 21): STA-020.
   - Verlust der 3D-Darstellung erkennen, Hinweis-Ebene zeigen und der Navigation melden
     (Regel 10): STA-016; bei laufendem Ablauf: STA-020; bei laufendem Einzug: STA-022.
-  - Gewähltes Pferd speichern: STA-007.
+  - Gewähltes Pferd speichern: STA-007 (Dienst); ausgeführt wird der Effekt „Pferd wählen" ab
+    STA-021.
   - Satteln im Bild (auch: „Zurück" bricht ein noch laufendes Satteln ab; Decke nicht zu sehen,
     solange gesattelt), „Zum Stall", „Zum Menü" und Einbau des Rückwegs in Parcours-Auswahl,
     Ergebnisanzeige und Pausemenü: STA-013 (Ablauf „Satteln"), STA-021.
@@ -122,20 +144,26 @@ Einstieg in den Stall:
   erscheint er bei jedem der drei Einstiege zuerst (Regel 8).
 - [ ] „Verstanden" verlangt, den Merker des Abschnitts „Stall" zu setzen, und setzt die Reihenfolge
   fort (Regeln 8, 37).
-- [ ] „Zurück", Pfeile und Enter bewirken im Tipps-Abschnitt nichts; nur „Verstanden" schließt ihn
-  (Regel 8).
+- [ ] „Zurück", Pfeile, Enter und ein Tipp auf eine Box bewirken im Tipps-Abschnitt nichts; nur
+  „Verstanden" schließt ihn (Regeln 8, 37).
 - [ ] Stehen Einzüge an, folgen sie nach den Tipps (falls diese fällig sind) nacheinander in
   Reihenfolge der Box-Nummer. Zu jedem gehört: Einzug des Pferdes, danach „Aussehen/Name" dieses
   Pferdes mit „Weiter" (Regeln 8, 26).
 - [ ] Mit dem Beginn eines Einzugs verlangt die Navigation sofort, dass das Pferd seine Box
-  bezieht. Der Einzug gilt damit als geschehen, auch wenn er nicht bis zum Ende abläuft. Das gilt
-  auch, wenn der Einstieg direkt mit einem Einzug beginnt (Regel 26).
+  bezieht. Der Einzug gilt damit als geschehen, auch wenn er nicht bis zum Ende abläuft (Regel 26).
+- [ ] Beginnt der Einstieg direkt mit einem Einzug (keine Tipps fällig), verlangt die Navigation
+  schon mit dem Öffnen des Stalls, dass das Pferd seine Box bezieht, ohne eine weitere Eingabe
+  (Regeln 8, 26).
+- [ ] Folgen mehrere Einzüge aufeinander, verlangt die Navigation für jedes Pferd genau einmal,
+  dass es seine Box bezieht: je mit dem Beginn seines Einzugs, nicht früher (Regeln 8, 26).
 - [ ] Das Ende eines Einzugs führt zu „Aussehen/Name" dieses Pferdes mit „Weiter". Die Navigation
   verlangt dabei nicht noch einmal, dass das Pferd seine Box bezieht (Regel 26).
 - [ ] Gilt ein laufender Einzug nach einem Verlust der 3D-Darstellung als abgeschlossen, wird der
-  Navigation sein Ende gemeldet; es wirkt wie das reguläre Ende (Regeln 10, 26).
-- [ ] Während eines Einzugs bewirken „Zurück", Pfeile und Enter nichts; er läuft von selbst ab
-  (Regel 26).
+  Navigation sein Ende gemeldet. Es wirkt wie das reguläre Ende: „Aussehen/Name" dieses Pferdes mit
+  „Weiter" folgt, und die Navigation verlangt nicht noch einmal, dass das Pferd seine Box bezieht
+  (Regeln 10, 26).
+- [ ] Während eines Einzugs bewirken „Zurück", Pfeile, Enter und ein Tipp auf eine Box nichts; er
+  läuft von selbst ab (Regel 26).
 - [ ] In „Aussehen/Name" nach einem Einzug setzt „Weiter" die Reihenfolge fort: nächster
   anstehender Einzug, danach das Ziel des Einstiegs. Esc wirkt dort wie „Weiter"; einen Rückweg in
   die Nahansicht gibt es dort nicht (Regeln 7, 26).
@@ -171,7 +199,11 @@ Nahansicht:
   übersprungen. Die Nahansicht bleibt offen, die Hand bleibt gewählt (Regeln 6, 20).
 - [ ] Gibt es in einer Richtung kein weiteres Pferd, bewirkt der Pfeil in diese Richtung nichts.
   Mit nur einem Pferd im Stall bewirken beide Pfeile nichts (Regel 6).
-- [ ] Enter bewirkt in der Nahansicht nichts (Regel 4).
+- [ ] Enter bewirkt in der Nahansicht nichts, auch bei offener Auswahl und während eines Ablaufs
+  (Regel 4).
+- [ ] Ein Tipp auf eine Box bewirkt in der Nahansicht für die Navigation nichts, auch bei offener
+  Auswahl und während eines Ablaufs: Ansicht, Box, offene Auswahl und was gewählt ist, bleiben, wie
+  sie waren (Regeln 4, 23).
 
 Tipps über den ?-Button:
 
@@ -185,8 +217,8 @@ Tipps über den ?-Button:
   Ablauf läuft, lässt sich der Tipps-Abschnitt nicht öffnen (Regeln 6, 37).
 - [ ] In „Aussehen/Name", in der Wahl nach „Reiten" und während eines Einzugs lässt sich der
   Tipps-Abschnitt nicht öffnen; den ?-Button gibt es nur in Gasse und Nahansicht (Regel 37).
-- [ ] Auch im Tipps-Abschnitt, der über den ?-Button geöffnet wurde, bewirken „Zurück", Pfeile und
-  Enter nichts; nur „Verstanden" schließt ihn (Regel 37).
+- [ ] Auch im Tipps-Abschnitt, der über den ?-Button geöffnet wurde, bewirken „Zurück", Pfeile,
+  Enter und ein Tipp auf eine Box nichts; nur „Verstanden" schließt ihn (Regel 37).
 
 Auswahlen:
 
@@ -196,6 +228,9 @@ Auswahlen:
   Trockenführen, Abspritzen und Decke (Regeln 6, 18, 19, 21, 22).
 - [ ] Es ist höchstens eine Auswahl offen: Solange eine Auswahl offen ist, lassen sich keine
   weitere Auswahl, nicht „Aussehen/Name" und nicht „Reiten" öffnen (Regel 6).
+- [ ] Auch in „Aussehen/Name", in der Wahl nach „Reiten", im Tipps-Abschnitt und während eines
+  Einzugs lassen sich die Auswahlen, „Aussehen/Name" und „Reiten" nicht öffnen; sie gehören zur
+  Nahansicht (Regel 6).
 - [ ] Das Öffnen einer Auswahl wählt nichts: Die Hand ist gewählt, bis das Kind dort ein Futter
   oder Werkzeug antippt (Regeln 6, 20).
 - [ ] Ein Tipp auf ein Futter oder Werkzeug wählt es; ein Tipp auf ein anderes wählt stattdessen
@@ -229,6 +264,8 @@ Trockenführen und Abspritzen (laufender Ablauf):
 
 - [ ] „Aussehen/Name" in der Nahansicht öffnet es für dieses Pferd mit „Zurück" (nicht mit
   „Weiter"). „Zurück" führt in die Nahansicht desselben Pferdes (Regel 7).
+- [ ] In „Aussehen/Name" bewirken Pfeile, Enter und ein Tipp auf eine Box nichts, mit „Zurück" wie
+  mit „Weiter" (Regeln 7, 26).
 
 „Reiten" und die Wahl:
 
@@ -242,6 +279,7 @@ Trockenführen und Abspritzen (laufender Ablauf):
   (Regel 8).
 - [ ] „Freier Modus" verlässt den Stall in den freien Modus, „Parcours" in die Parcours-Auswahl
   (Regel 28).
+- [ ] In der Wahl bewirken Pfeile, Enter und ein Tipp auf eine Box nichts (Regel 28).
 
 Einzug während eines Stallbesuchs:
 
@@ -283,6 +321,9 @@ Rückweg aus der Parcours-Auswahl:
   „ride-origin.js", „Tests"
 - Vorgänger: STA-001 (Boxen, Werkzeuge, Nachbar-Regel der Boxen)
 - Nachfolger (bauen direkt auf dieser Logik auf): STA-016
+- Verwandt (binden Teile der Navigation an, über STA-016): STA-020 (laufender Ablauf), STA-021
+  (Wahl, Rückweg aus der Parcours-Auswahl), STA-022 (Einzüge), STA-023 (Tipps)
+- Gleiche Welle, parallel: STA-002, STA-004, STA-005, STA-006
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

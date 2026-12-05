@@ -20,17 +20,25 @@ Welle 4 laut Architektur (PR „Stall"), parallel zu STA-019, STA-020 und STA-02
 sichtbar.
 
 Ist (nach STA-016): Der Button „Füttern" der Nahansicht öffnet eine leere Auswahl mit „Zurück". Die
-Bausteine sind vorhanden, aber nicht verbunden:
+Datei dafür (`selections/feed.js`) hat STA-016 mit fester Schnittstelle und leerem Inhalt angelegt
+und registriert. Die Bausteine sind vorhanden, aber nicht verbunden:
 - Fachlogik der Pflege (STA-002), Speichern (STA-007), Geräusche (STA-006).
 - Glanz des Fells (STA-010); Kauen, Trinken und Reaktionen als Bewegung (STA-011).
 - Krippe (leer oder mit Heu) und Tränke (wenig Wasser oder gefüllt) je Box (STA-012).
 - Der Bestand steuert die Szene: Kopfhaltung des Pferdes, Krippe und Tränke zeigen Hunger und Durst
   schon beim Öffnen des Stalls (STA-013).
 - Treffer für Kopf, Pferd und Tränke; Ziehen ab Button oder im Bild (STA-014).
+- Gemeinsamer Pflege-Weg (`care-runner.js`, STA-016): Er ruft die Pflege auf, zeigt die Reaktion
+  (Bewegung, Geräusch, Text), führt die Szene aus dem Bestand nach, zeigt bei „versorgt" die
+  zufriedene Reaktion und meldet neue Pferde an eine Registrier-Stelle. Streicheln nutzt ihn schon.
 - Symbol am Zeiger und Zuordnung jeder Reaktion zu Bewegung, Geräusch und Text (STA-016).
 
 Soll: Die Auswahl „Füttern" zeigt Heu, Wasser, Hafer, Karotte und Apfel. Das Kind füttert und tränkt
 durch Ziehen oder Antippen; das Pferd reagiert sichtbar und hörbar, Krippe und Tränke füllen sich.
+
+Datei-Ownership laut Architektur: Dieses Ticket füllt nur `selections/feed.js`, ergänzt nur seinen
+Abschnitt in `i18n/stable.js` und `styles/stable.css` (beide von STA-016 angelegt) und legt eine
+eigene Smoke-Datei an. So teilen die parallelen Tickets STA-018 bis STA-021 keine Datei.
 
 ## Ziel
 Das Kind stillt Hunger und Durst seines Pferdes selbst, verwöhnt es mit ein paar Extras und sieht
@@ -51,21 +59,33 @@ und hört, wie das Pferd frisst und zufrieden ist.
     Texte.
   - Regel 24: Der Versorgt-Zähler steigt, wenn Heu oder Wasser das letzte offene Bedürfnis erfüllt.
   - Regel 34 (Teil): Kauen und Wasser sind zu hören.
-  - Module laut Architektur: eigenes Modul `src/adapters/ui/screens/stable/feed-selection.js`,
-    angemeldet mit einer Zeile in `selections.js`; Pflege über `careFor` (`feed`, `water`) aus
-    `src/application/stable-service.js`; Reaktion über `reactions.js` (STA-016) auf Bewegung
-    (`emote`, `setCare`), Klang (`chew`, `water`) und Sprechblase; meldet `careFor` `cared`, folgt
-    die zufriedene Reaktion (`emote('content')`, löst den Glanz mit aus).
-  - Nach jeder Aktion bekommt die Szene den neuen Bestand (`setRoster`): Kopfhaltung, Krippe und
-    Tränke (`setSupplies`) folgen daraus (STA-013, Darstellung STA-012). Dieses Ticket prüft das
-    Ende zu Ende.
+  - Module laut Architektur: Dieses Ticket füllt
+    `src/adapters/ui/screens/stable/selections/feed.js` (Buttons der Auswahl, gewähltes Futter,
+    Ziele, Aufruf des Pflege-Wegs). `selections.js` (Rahmen der Auswahlen), `stable-screen.js`,
+    `care-runner.js` und `reactions.js` gehören STA-016 und bleiben unverändert; eine
+    Registrierzeile ist nicht nötig.
+  - Jede Fütter-Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den
+    Aktionen `feed` und `water`; dieses Ticket baut keinen eigenen Weg. Der Pflege-Weg ruft
+    `careFor` aus `src/application/stable-service.js`, zeigt die Reaktion über `reactions.js`
+    (Bewegung, Klang `chew` bzw. `water`, Sprechblase), führt die Szene aus dem Bestand nach
+    (`setRoster`: Kopfhaltung, Krippe und Tränke über `setSupplies`; STA-013, Darstellung STA-012),
+    zeigt bei `cared` die zufriedene Reaktion (`emote('content')`, löst den Glanz mit aus) und
+    meldet `newHorses` an die Registrier-Stelle. Dieses Ticket prüft das Ergebnis Ende zu Ende.
   - Zeiger: Treffer über `stable.pick` mit `mouth` (ganzer Kopf, Ziel beim Ziehen), `horse` (jede
     Stelle des Pferdes, Ziel beim Antippen) und `trough`; die Futter-Buttons sind Startpunkt eines
     Ziehens (`input/pointer-surface.js`, STA-014); das gewählte Futter folgt dem Zeiger über
     `drag-ghost.js` (STA-016).
-  - Beschriftungen der fünf Futter (`stable.item.*`, DE und EN); Abschnitt „Füttern" in
-    `tests/smoke/stable.spec.js`.
+  - Texte und Styles: Beschriftungen der fünf Futter (`stable.item.*`, DE und EN) im eigenen
+    Abschnitt von `i18n/stable.js`; Styles der Auswahl im eigenen Abschnitt von `styles/stable.css`.
+  - Eigene Smoke-Datei `tests/smoke/stable-feed.spec.js` (Füttern und Tränken mit Antippen, mit
+    Ziehen ab Button und mit Ziehen im Bild; Krippe und Tränke; Grenze für Extras; 568 × 320 Pixel);
+    Lage der Ziele und Buttons über `__zhfTest.stable()`. Das Ziehen ab Button wird hier Ende zu
+    Ende im Browser nachgewiesen (Zeiger-Auswertung aus STA-014).
 - Out:
+  - Gemeinsamer Pflege-Weg (Pflege aufrufen, Reaktion zeigen, Szene aus dem Bestand nachführen,
+    zufriedene Reaktion bei „versorgt" auslösen, neue Pferde an die Registrier-Stelle melden),
+    Rahmen der Auswahlen, Anlegen und Registrieren von `selections/feed.js`, Anlegen der Abschnitte
+    in `i18n/stable.js` und `styles/stable.css`, `tests/smoke/stable.spec.js`: STA-016.
   - Fachlogik (welche Reaktion, Grenze für Extras, „versorgt"): STA-002. Speichern und
     Versorgt-Zähler im Spielstand: STA-007.
   - Wann Hunger und Durst entstehen und wann die Grenze für Extras wieder frei wird (Regeln 14, 18):
@@ -75,16 +95,16 @@ und hört, wie das Pferd frisst und zufrieden ist.
     STA-011. Die Klänge selbst (Regel 34): STA-006.
   - Aussehen von Krippe (leer, mit Heu) und Tränke (wenig Wasser, gefüllt) und ihre Lage in der Box
     (Regel 15): STA-012. Krippe, Tränke und Kopfhaltung aus dem Bestand setzen, auch beim Öffnen des
-    Stalls und nach dem Neuladen; welche Pferde auf „Niedrig" und „Mittel" Bedürfnisse zeigen
-    (Regeln 9, 15): STA-013.
+    Stalls und nach dem Neuladen; Krippe und Tränke zeigen Hunger und Durst in jeder belegten Box,
+    die Zeichen am Pferd nur bei voll dargestellten Pferden (Regeln 9, 15): STA-013.
   - Treffer für Kopf, Pferd und Tränke; Ziehen ab Button oder im Bild; abgebrochener Zeiger, zweiter
     Finger, Loslassen außerhalb des Bildes; Ziehen ohne Scrollen der Seite (Regeln 18, 23): STA-014.
   - Sieben Buttons, Bedürfnis-Symbole, Streicheln mit Hand und Button, Symbol am Zeiger, Zuordnung
-    Reaktion zu Bewegung, Geräusch und Text, ausgeblendete Vorderwand in der Nahansicht (Regeln 6,
-    15, 20): STA-016.
+    Reaktion zu Bewegung, Geräusch und Text (Regeln 6, 15, 20): STA-016. Vorderwand der Box in der
+    Nahansicht ausblenden (Regel 6): STA-013.
   - Kein ?-Button bei offener Auswahl (Regeln 6, 37): STA-023.
   - Einblendung „neues Pferd", wenn der Versorgt-Zähler eine Einzugs-Bedingung erfüllt (Regeln 24,
-    26): STA-022.
+    26): STA-022 (hängt die Ankündigung an die Registrier-Stelle aus STA-016).
   - Putzen: STA-019. Box und Nach dem Ritt: STA-020.
   - Reiten trotz offener Bedürfnisse (Regel 16): STA-021.
 
@@ -202,13 +222,16 @@ Nahansicht frei zu sehen, weil die Vorderwand der Box dort ausgeblendet ist (Reg
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 6, 57. Dieses Ticket ändert das SRT-Konzept nicht.
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche" (Zeiger, Reaktionen), „Fachlogik" (Tabelle „Reaktionen", Spielwerte),
-  „Anwendungs-Dienste" (stable-service.js, stable-flow.js), „3D" (Stall-Szene: Layout mit Krippe und
-  Tränke, `setRoster`, `setSupplies`, Treffer), „Klang"
-- Vorgänger: STA-016 (Stall-Bildschirm), STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-014
-  (Zeigen und Wischen)
+  Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg, feste Dateien und eigene Abschnitte, Zeiger,
+  Reaktionen, Testhaken), „Fachlogik" (Tabelle „Reaktionen", Spielwerte), „Anwendungs-Dienste"
+  (stable-service.js, stable-flow.js), „3D" (Stall-Szene: Layout mit Krippe und Tränke, `setRoster`,
+  `setSupplies`, Treffer), „Klang", „Tests" (eigene Smoke-Datei), „Umsetzungswellen und
+  Datei-Ownership"
+- Vorgänger: STA-016 (Stall-Bildschirm mit gemeinsamem Pflege-Weg und der Datei der Auswahl),
+  STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-014 (Zeigen und Wischen)
+- Nachfolger: STA-022 (neue Pferde)
 - Verwandt: STA-002 (Fachlogik), STA-006 (Klang), STA-007 (Spielstand), STA-012 (Krippe und Tränke),
-  STA-013 (Bestand in der Szene), STA-022 (neue Pferde), STA-023 (?-Button)
+  STA-013 (Bestand in der Szene), STA-023 (?-Button)
 - Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
 ## Definition of Ready

@@ -26,6 +26,10 @@ Alles andere zeigt erst der Stall (STA-016 und folgende).
 Flecken, Decke und Sattel richten sich nach dem Körper des jeweiligen Pferdes. Das Pony liefert
 STA-009 (Vorgänger); die Akzeptanzkriterien zum Pony werden damit nachgewiesen.
 
+Prüfweg: Der Stall ist erst mit STA-016 im Browser erreichbar, die Pferde im Stall stellt STA-013
+auf (gleiche Welle, kein Vorgänger). Dieses Ticket weist seine Kriterien deshalb am einzelnen Pferd
+nach: mit Unit-Tests und mit Bildern und Bildfolgen je Zustand, die dem PR beiliegen.
+
 Ist:
 - Das Fell kennt Fellfarbe und Kopfabzeichen (`src/adapters/view3d/horse/material.js`,
   `coats.js`). Schmutz, Schweiß, nasses Fell und Glanz gibt es nicht.
@@ -42,10 +46,11 @@ Soll (Aussehen je Zustand):
 | --- | --- |
 | Schmutz an einer Körperstelle | Flecken im Fell dieser Stelle (bei Mähne, Schweif und Hufen an Haar und Huf); die Menge nimmt mit dem Putz-Fortschritt in Stufen ab |
 | verschwitzt | Fell an Sattellage und Hals dunkler und feucht |
-| nass (nach dem Abspritzen) | Fell am ganzen Körper dunkler mit nassem Glanz; stufenlos von ganz nass bis trocken |
+| nass (beim und nach dem Abspritzen) | Fell am ganzen Körper dunkler mit nassem Glanz; stufenlos zwischen trocken und ganz nass |
 | Glanz (zufriedene Reaktion) | sauberes Fell mit deutlichen Glanzlichtern, für einige Sekunden; klingt von selbst und ohne Sprung aus |
 | Decke aufgelegt | Decke über Rücken, Bauch, Kruppe und Schulter; Kopf, Hals, Beine, Hufe, Mähne und Schweif frei |
-| gesattelt | Sattel und Zaum wie beim Reitpferd; sie erscheinen in einer kurzen Animation; eine aufgelegte Decke ist nicht zu sehen, solange das Pferd gesattelt ist |
+| gesattelt | Sattel und Zaum wie beim Reitpferd; sie erscheinen in einem weichen Übergang; eine aufgelegte Decke ist vom Beginn des Sattelns an nicht zu sehen (sie verschwindet auf einmal, ohne eigenen Übergang) und ist nach dem vollständigen Abnehmen von Sattel und Zaum auf einmal wieder da |
+| ruhig und vereinfacht dargestellt | nur die Decke; kein Schmutz, kein Schweiß, kein nasses Fell |
 | Falbe | sandfarbenes Fell, dunkler Aalstrich, dunkle Beine, Mähne und Schweif dunkel |
 | auf dem Reitplatz | immer gepflegt: nur Fellfarbe, Abzeichen, Sattel und Zaum |
 
@@ -57,15 +62,20 @@ Wer was steuert (Festlegungen der Architektur):
 - Glanz: Dieses Ticket liefert die Darstellung, also wie stark das Fell glänzt, wie lange (einige
   Sekunden) und wie der Glanz ausklingt. Ausgelöst wird er mit der zufriedenen Reaktion; den
   Auslöser baut STA-011. Geprüft wird hier an der Darstellung selbst.
-- Nass: Dieses Ticket liefert nur die Darstellung des Werts „nass" (von ganz nass bis trocken). Den
-  Wert steuert die Zeitleiste des Abspritzens in STA-013: am Ende des Abspritzens ganz nass, danach
-  trocknet das Fell von selbst in etwa 25 Sekunden. Nass wird nicht gespeichert; nach dem Verlassen
-  des Stalls ist das Fell trocken.
+- Nass: Dieses Ticket liefert nur die Darstellung des Werts „nass" (stufenlos zwischen trocken und
+  ganz nass). Den Wert steuert die Zeitleiste des Abspritzens in STA-013: Er steigt, sobald der
+  Wasserstrahl das Pferd trifft, und ist am Ende des Abspritzens ganz nass; bei vorzeitigem Ende
+  bleibt der erreichte Wert. Danach trocknet das Fell von selbst in etwa 25 Sekunden. Nass wird
+  nicht gespeichert; nach dem Verlassen des Stalls ist das Fell trocken.
 - Sattel: Dieses Ticket liefert das Aussehen von „ohne" bis „ganz aufgelegt". Dauer und
   Zurücknehmen des Sattelns steuert STA-013, den Auslöser „Reiten" baut STA-021.
 - Decke: Ob eine Decke aufgelegt ist, steht im Bestand (STA-002, STA-007) und kommt über STA-013
   an das Pferd. Solange das Pferd gesattelt ist, wird die Decke nur nicht gezeichnet; aufgelegt
-  bleibt sie.
+  bleibt sie. Die Decke bekommt beim Satteln keinen eigenen Übergang: Sie ist weg, sobald das
+  Satteln beginnt, und wieder da, sobald Sattel und Zaum ganz abgenommen sind.
+- Ruhig dargestellte Pferde: Die ruhige, vereinfachte Darstellung zeigt nur die Decke. Schmutz,
+  Schweiß und nasses Fell zeigt sie nicht, auch wenn für das Pferd Werte dafür gesetzt sind.
+  Welches Pferd wann voll oder ruhig dargestellt ist und welche Werte es bekommt, regelt STA-013.
 
 ## Ziel
 Man sieht einem Pferd im Stall an, was es braucht und was das Kind schon geschafft hat: Schmutz
@@ -80,7 +90,7 @@ und der Sattel erscheint sichtbar. Auf dem Reitplatz sieht jedes Pferd weiter ge
     Sprung ausklingt.
   - Regel 19 (Teil): Schmutz je Körperstelle, der beim Putzen sichtbar weniger wird (14 Stellen).
   - Regel 22 (Teil): Decke am Pferd, nur im Stall sichtbar, auch am ruhig dargestellten Pferd;
-    nasses Fell als Darstellung des Werts „nass".
+    nasses Fell als Darstellung des Werts „nass" (nicht am ruhig dargestellten Pferd).
   - Regel 28 (Teil): Sattel und Zaum erscheinen sichtbar am Pferd; eine Decke ist nicht zu sehen,
     solange das Pferd gesattelt ist.
   - Regel 11 (Teil): Falbe mit Aalstrich und dunklen Beinen; alle 7 Fellfarben mit allen 4
@@ -98,36 +108,55 @@ und der Sattel erscheint sichtbar. Auf dem Reitplatz sieht jedes Pferd weiter ge
       `setBlanket` bleibt davon unberührt.
     - Die Pflege-Optik ist eine eigene Programm-Variante nur für Stall-Pferde. Das Reitpferd behält
       sein bisheriges Programm.
+    - In der ruhigen Stufe (`setTier('calm')`) zeigt das Pferd die Werte aus `setLook` nicht (kein
+      Schmutz, kein Schweiß, kein nasses Fell); `setBlanket` wirkt auch dort.
+  - Datei-Ownership laut Architektur: `src/adapters/view3d/horse/index.js` hat zu jeder Zeit genau
+    einen Besitzer (Kette STA-009 → STA-010 → STA-011, nach STA-005). Dieses Ticket ist das zweite
+    Glied: Es füllt seine eigenen Module und bindet dort nur `setLook`, `setBlanket` und `setTack`
+    an. Die Haken `setCare` und `emote` bleiben leer; STA-011 füllt sie und ruft aus
+    `emote('content')` die Glanz-Funktion dieses Tickets auf.
   - Nasses Fell und Glanz sind reine Darstellung. Sie sind kein Bedürfnis und stehen nicht im
     Spielstand.
+  - Kennzahlen: Dreiecke und Draw Calls von Decke, Sattel und Zaum je Detailstufe sind abrufbar,
+    so wie die Kennzahlen der Pferde aus STA-005, und im PR genannt. STA-012 rechnet in seiner
+    Abschätzung mit einem festen Ansatz dafür, weil es parallel läuft.
+  - Tests: Unit-Tests für die reinen Teile (Schmutz je Körperstelle und Stufe, Ausklingen des
+    Glanzes, Decke nicht gezeichnet, solange gesattelt, ruhige Stufe ohne Schmutz, Schweiß und
+    Nässe, Kennzahlen). Eine eigene Smoke-Datei braucht dieses Ticket nicht: Im Browser ist außer
+    den Details des Falben nichts Neues erreichbar, und diese werden an Bildern geprüft. Die
+    bestehenden Smoke-Tests bleiben unverändert und grün (`tests/smoke/profile.spec.js` und
+    `tests/smoke/ride.spec.js` ändert in Welle 2 nur STA-007).
 - Out:
   - Wann ein Bedürfnis offen ist, Putz-Fortschritt, wann die Decke abgenommen wird (Regeln 14, 19,
     22): STA-002. Speichern: STA-007. Bedürfnisse durch Reiten: STA-008.
   - Welche Pferde im Stall ihre Zeichen bekommen (voll oder ruhig je Grafikstufe) und die
     Weitergabe aus dem Bestand an das Pferd: STA-013.
   - Glanz auslösen: Auslöser in der zufriedenen Reaktion (Regel 17): STA-011. Wann die zufriedene
-    Reaktion kommt: STA-018, STA-019, STA-020; beim Einzug STA-022.
-  - Wann das Fell nass ist und wie lange es trocknet (Zeitleiste des Abspritzens, etwa
-    25 Sekunden; nicht gespeichert, nach dem Verlassen des Stalls trocken; Regel 22): STA-013.
-    Start und Folgen des Abspritzens: STA-020.
+    Reaktion kommt: gemeinsamer Pflege-Weg des Stall-Bildschirms (STA-016), den STA-018 bis STA-020
+    nur aufrufen; ihr Zeitpunkt nach Trockenführen und Abspritzen: STA-020; beim Einzug: STA-022.
+  - Wann das Fell nass wird, wie nass es nach einem vorzeitigen Ende bleibt und wie lange es
+    trocknet (Zeitleiste des Abspritzens, etwa 25 Sekunden; nicht gespeichert, nach dem Verlassen
+    des Stalls trocken; Regel 22): STA-013. Start und Folgen des Abspritzens: STA-020.
   - Kopf zu Futter und Tränke, Ohren, Schnauben, Wiehern, Huf geben (Regeln 15, 17, 19, 20):
     STA-011.
   - Ablauf Satteln (Dauer, Zurücknehmen): STA-013. Auslöser „Reiten" und Rückweg aus der Wahl:
     STA-021.
   - Streicheln an Hals und Schulter zählt auch auf der Decke (Treffer, Regel 20): STA-014. Putzen
     der freien Stellen bei aufgelegter Decke: STA-019.
-  - Staub beim Putzen als Effekt: STA-012 (Effekt), STA-019 (Auslöser). Geräusche: STA-006.
+  - Staub beim Putzen: STA-012 (Effekt), STA-013 (Auslösen an der Szene), ausgelöst über den
+    gemeinsamen Pflege-Weg (STA-016) beim Putzen (STA-019). Geräusche: STA-006.
   - Putzen bedienen: STA-019. Decke auflegen und abnehmen bedienen: STA-020.
   - Symbole offener Bedürfnisse in der Nahansicht: STA-016.
   - Speicher-Abschätzung und Obergrenzen des Stalls einschließlich Decken, Sattel und Zaum
-    (Regel 9): STA-012 (Abschätzung), STA-013 (Nachweis mit echten Pferden).
+    (Regel 9): STA-012 (Abschätzung mit festem Ansatz), STA-013 (Nachweis mit echten Pferden),
+    STA-024 (Messwerte der Tour, darunter ein Pferd mit Decke und das Satteln).
   - Pony-Körperbau: STA-009. Palette von Falbe und Palomino (Fell, Mähne, Schweif): STA-001.
 
 ## Design (SSoT)
 Kein UI. Es ändert sich nur das Aussehen des Pferdes; Referenz sind die Tabelle im Kontext und
 Bilder je Zustand (alle Fellfarben, Grafikstufen „Niedrig" und „Hoch"), die dem PR beiliegen, dazu
-je eine Bildfolge für das Ausklingen des Glanzes, für das Trocknen und für das Erscheinen von
-Sattel und Zaum.
+je eine Bildfolge für das Ausklingen des Glanzes, für das Nasswerden und Trocknen und für das
+Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
 
 ## Akzeptanzkriterien
 ### Schmutz
@@ -153,9 +182,12 @@ Sattel und Zaum.
 - [ ] Schweiß ist auf jeder der 7 Fellfarben zu erkennen (Regeln 11, 15).
 - [ ] Ganz nasses Fell sieht nass aus: am ganzen Körper dunkler und mit nassem Glanz, klar zu
   unterscheiden vom trockenen Fell und vom Schweiß (Regel 22).
-- [ ] Die Nässe lässt sich stufenlos zeigen: Von ganz nass bis trocken wird das Fell gleichmäßig
-  heller und verliert den nassen Glanz, ohne sichtbaren Sprung. Ganz trocken sieht es aus wie ohne
-  Nässe (Regel 22).
+- [ ] Die Nässe lässt sich stufenlos zeigen, in beiden Richtungen: Beim Nasswerden wird das Fell
+  gleichmäßig dunkler und bekommt den nassen Glanz, beim Trocknen wird es gleichmäßig heller und
+  verliert ihn, jeweils ohne sichtbaren Sprung. Ganz trocken sieht es aus wie ohne Nässe
+  (Regel 22).
+- [ ] Jeder Stand zwischen trocken und ganz nass lässt sich halten und von dort aus weiter
+  trocknen. So sieht ein Pferd aus, dessen Abspritzen vorzeitig beendet wurde (Regel 22).
 - [ ] Schmutz und Schweiß lassen sich gleichzeitig zeigen, ohne dass eines das andere unkenntlich
   macht. So sieht ein Pferd nach dem Reiten aus (Regeln 14, 15).
 - [ ] Schmutz, Schweiß und Nässe ändern nur Fell, Haar und Hufe. Körperform und Haltung bleiben
@@ -183,22 +215,26 @@ Sattel und Zaum.
   beim Trockenführen bleibt sie am Körper, ohne dass Fell durchragt (Regel 22).
 - [ ] Ist die Decke abgenommen, ist sie nicht mehr zu sehen. Das Pferd zeigt darunter seinen
   aktuellen Schmutz und Schweiß (Regel 22).
-- [ ] Ein ruhig und vereinfacht dargestelltes Pferd zeigt eine aufgelegte Decke, aber keinen Schmutz
-  und keinen Schweiß (Regeln 15, 22).
+- [ ] Ein ruhig und vereinfacht dargestelltes Pferd zeigt eine aufgelegte Decke, aber keinen
+  Schmutz, keinen Schweiß und kein nasses Fell, auch wenn bei ihm Bedürfnisse offen sind oder sein
+  Fell gerade noch trocknet (Regeln 9, 15, 22).
 - [ ] Auf dem Reitplatz trägt kein Pferd eine Decke (Regel 22).
 
 ### Sattel und Zaum
 - [ ] Ein Pferd im Stall steht ohne Sattel und Zaum, solange es nicht gesattelt wird (Regel 28).
-- [ ] Beim Satteln erscheinen Sattel und Zaum in einem weichen Übergang am Pferd, ohne Sprung im
-  Bild. Am Ende liegen sie wie beim Reitpferd: der Sattel in der Sattellage, der Zaum am Kopf
-  (Regel 28).
+- [ ] Beim Satteln erscheinen Sattel und Zaum in einem weichen Übergang am Pferd; an Sattel und
+  Zaum selbst gibt es dabei keinen Sprung im Bild. Am Ende liegen sie wie beim Reitpferd: der Sattel
+  in der Sattellage, der Zaum am Kopf (Regel 28).
 - [ ] Sattel und Zaum lassen sich wieder abnehmen, auch mitten im Übergang. Danach steht das Pferd
   ohne Sattel und Zaum da wie zuvor (Regel 28).
 - [ ] Sattel und Zaum passen auf Pferd und Pony (Regeln 12, 28).
 - [ ] Trägt das Pferd eine Decke, ist sie vom Beginn des Sattelns an nicht zu sehen, solange das
   Pferd gesattelt ist: Der Sattel liegt nie auf der Decke (Regel 28).
-- [ ] Sind Sattel und Zaum wieder abgenommen (Rückweg aus der Wahl nach „Reiten"), ist die Decke
-  wieder zu sehen, ohne dass sie neu aufgelegt wurde (Regeln 22, 28).
+- [ ] Die Decke verschwindet mit dem Beginn des Sattelns auf einmal, ohne eigenen Übergang
+  (Regel 28).
+- [ ] Sind Sattel und Zaum wieder ganz abgenommen (Rückweg aus der Wahl nach „Reiten"), ist die
+  Decke auf einmal wieder zu sehen, ohne eigenen Übergang und ohne dass sie neu aufgelegt wurde
+  (Regeln 22, 28).
 
 ### Fellfarben
 - [ ] Der Falbe hat einen dunklen Aalstrich entlang der Rückenlinie und dunkle Beine. Mähne und
@@ -226,7 +262,8 @@ Sattel und Zaum.
   je Pferd kommt keine eigene Textur in den Grafikspeicher (Regel 9, SRT-Regel 2).
 - [ ] Sattel und Zaum brauchen am Stall-Pferd nicht mehr Dreiecke und Draw Calls als am Reitpferd
   derselben Detailstufe (Regel 9).
-- [ ] Für die Decke sind Dreiecke und Draw Calls je Detailstufe im PR genannt, damit die
+- [ ] Für Decke, Sattel und Zaum am Stall-Pferd lässt sich je Detailstufe abrufen, wie viele
+  Dreiecke und Draw Calls sie brauchen. Die Werte sind im PR genannt, damit die
   Speicher-Abschätzung des Stalls sie mitzählen kann (Regel 9).
 - [ ] Nach einem Wechsel der Grafikstufe und nach der Wiederherstellung einer verlorenen
   3D-Darstellung zeigt das Pferd denselben Schmutz, denselben Schweiß, dieselbe Decke und denselben
@@ -246,8 +283,8 @@ Sattel und Zaum.
   „Fachlogik (domain/stable)" (Körperstellen, sichtbarer Schmutz je Stelle), „Entscheidungen"
   (Schmutz als Flecken im Fell-Shader; Decke unter dem Sattel nur ausgeblendet),
   „Umsetzungswellen und Datei-Ownership"
-- Vorgänger: STA-001 (Fellfarben, Körperstellen), STA-005 (Pferde-Darstellung mit Haken), STA-009
-  (Pony-Körperbau)
+- Vorgänger: STA-001 (Fellfarben, Körperstellen), STA-005 (Pferde-Darstellung mit Haken und ruhiger
+  Stufe), STA-009 (Pony-Körperbau; voriges Glied der Kette)
 - Gleiche Welle, parallel: STA-007, STA-008, STA-012, STA-013, STA-014, STA-015
 - Nachfolger: STA-011 (nächstes Glied der Kette; löst den Glanz aus), STA-017, STA-018, STA-019,
   STA-020, STA-021

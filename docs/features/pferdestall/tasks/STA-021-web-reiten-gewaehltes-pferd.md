@@ -22,7 +22,10 @@ STA-022 und STA-023. Für das Kind sichtbar.
 Ist (nach STA-016, STA-008, STA-015 und STA-010):
 - „Reiten" in der Nahansicht öffnet die Wahl als leere Ansicht mit „Zurück" (Zwischenstand aus
   STA-016). Das Pferd wird dabei nicht zum gewählten Pferd, es wird nicht gesattelt, und kein Ritt
-  startet.
+  startet. Die Datei dafür (`ride-choice.js`) hat STA-016 mit fester Schnittstelle und leerem
+  Inhalt angelegt und registriert.
+- Der Stall-Bildschirm lädt beim Verlassen selbst den Reitplatz wieder (Schleier, Reitplatz laden,
+  Ziel öffnen; STA-016). Bisher gibt es nur das Ziel Hauptmenü.
 - Sattel und Zaum am Stall-Pferd (STA-010) und der Ablauf „Satteln" (STA-013) liegen vor. Niemand
   löst sie aus.
 - „Parcours" und „Freier Modus" im Hauptmenü reiten mit dem gewählten Pferd (Aussehen und Größe).
@@ -47,6 +50,16 @@ Prüfweg: Mehrere Pferde gibt es im Spiel erst mit STA-022, eine Decke erst mit 
 Bis dahin wird mit vorbereiteten Spielständen geprüft: mehrere Pferde im Stall, ein Pony, ein Pferd
 mit Decke.
 
+Datei-Ownership laut Architektur:
+- Im Stall-Bildschirm füllt dieses Ticket nur `ride-choice.js`, ergänzt nur seinen Abschnitt in
+  `i18n/stable.js` und `styles/stable.css` (beide von STA-016 angelegt) und legt eine eigene
+  Smoke-Datei an. So teilen die parallelen Tickets STA-018 bis STA-021 keine Datei.
+- Außerhalb des Stall-Bildschirms ändert von diesen vier Tickets nur dieses Ticket Dateien:
+  `ride-screen.js`, die Parcours-Auswahl und Ergebnisanzeige (`courses/screens.js`), `src/main.js`
+  und den bestehenden Smoke-Test `tests/smoke/courses.spec.js`.
+- Kette von `ride-screen.js`: STA-007 (nur lesen), STA-008 (nur die Übergabe der Reiteinheit),
+  STA-015, dieses Ticket, danach STA-022. STA-016 ändert die Datei nicht.
+
 ## Ziel
 Das Kind reitet mit jedem seiner Pferde: Es tippt im Stall auf „Reiten", sieht, wie das Pferd
 gesattelt wird, und wählt freien Modus oder Parcours. Nach dem Reiten kommt es mit „Zum Stall"
@@ -61,7 +74,11 @@ direkt zu diesem Pferd zurück.
   - Regel 8 (Teil): Einstiege „Zum Stall" und „Zurück" aus der Parcours-Auswahl mit dem Ziel
     Nahansicht des gewählten Pferdes; „Zurück" aus der Wahl ist kein Öffnen des Stalls.
   - Regel 9 (Teil): Wechsel zwischen Stall und Reitplatz auf den neuen Wegen (aus der Wahl, mit „Zum
-    Stall", mit „Zurück" aus der Parcours-Auswahl). Die Mechanik liefern STA-004 und STA-016.
+    Stall", mit „Zurück" aus der Parcours-Auswahl). Die Mechanik liefern STA-004 (Szenenwechsel)
+    und STA-016 (der Stall-Bildschirm lädt beim Öffnen den Stall und beim Verlassen den Reitplatz).
+    Dieses Ticket nutzt denselben Weg und fordert selbst keine Szene an.
+  - Regel 10 (Teil): Nach einer Wiederherstellung der 3D-Darstellung in der Wahl steht das Pferd
+    weiter gesattelt und ohne sichtbare Decke.
   - Regel 16 (Teil): Ein Pferd mit offenen Bedürfnissen ist jederzeit reitbar.
   - Regel 22 (Teil): Satteln und „Zurück" aus der Wahl nehmen eine aufgelegte Decke nicht ab; sie
     bleibt bis zum Beginn der Reiteinheit aufgelegt.
@@ -71,24 +88,46 @@ direkt zu diesem Pferd zurück.
   - Regel 35 (Teil): Wahl im Stall mit Stall-Atmosphäre; Parcours-Auswahl mit Menü-Melodie.
   - Regel 36 (Teil): Größe der Buttons der Wahl und von „Zum Stall"; 568 × 320 Pixel.
   - Module laut Architektur:
-    - `src/adapters/ui/screens/stable/ride-choice.js` (Ansicht `rideChoice`), angemeldet mit einer
-      Zeile in `stable-screen.js`; Texte `stable.ride.{title,free,course}`. Kamera und
-      ausgeblendete Vorderwand wie in der Nahansicht (STA-013).
+    - Dieses Ticket füllt `src/adapters/ui/screens/stable/ride-choice.js` (Ansicht `rideChoice`:
+      Buttons der Wahl, Satteln, Rückweg, Start). `stable-screen.js` und `stable-hud.js` gehören
+      STA-016 und bleiben unverändert; eine Registrierzeile ist nicht nötig. Was das Modul braucht
+      (Szene, Navigation mit ihren Effekten, Stall-Dienst, Weg zum Verlassen des Stalls, Meldung
+      bei Verlust und Wiederherstellung der 3D-Darstellung), gibt ihm die feste Schnittstelle aus
+      STA-016. Kamera und ausgeblendete Vorderwand wie in der Nahansicht (STA-013).
     - Satteln über `stable.play('saddleUp', box)` (Ablauf aus STA-013; Sattel, Zaum und die nicht
       gezeichnete Decke aus STA-010). Die Wahl wartet nicht auf das Ende des Ablaufs. Beim Rückweg
       in die Nahansicht wird ein noch laufendes Satteln abgebrochen (`cancel()`), und das Pferd
       steht ohne Sattel (`setTack(0)`). `setBlanket` bleibt dabei unberührt.
+    - Wiederherstellung in der Wahl: Der Sattel steht nicht im Bestand, aus dem die Szene nach
+      einer Wiederherstellung gesetzt wird. Das Modul setzt ihn danach wieder (`setTack`), damit
+      das Pferd weiter gesattelt und die Decke weiter nicht zu sehen ist.
     - Effekte der Navigation ausführen: `select` über `selectHorse` aus
-      `src/application/stable-service.js`; `leave` (`free`, `course`) mit `rideOrigin.leftStable()`.
+      `src/application/stable-service.js`. `leave` (`free`, `course`): erst
+      `rideOrigin.leftStable()`, dann der Weg zum Verlassen des Stalls aus STA-016 (Schleier,
+      `engine.useScene('arena')`, Ziel öffnen). Dieses Ticket ergänzt nur die Ziele freier Modus
+      und Parcours-Auswahl; es baut keinen zweiten Weg.
     - `src/application/ride-origin.js` (Logik aus STA-003) verdrahten: Dienst `rideOrigin` in
       `src/main.js`, Bildschirmwechsel an `onScreen`; „Zurück" der Parcours-Auswahl über
-      `courseSelectBack()`.
+      `courseSelectBack()`. `main.js` wird nie parallel geändert: Von den Tickets STA-018 bis
+      STA-021 ändert nur dieses die Datei.
     - `src/adapters/ui/screens/courses/screens.js`: „Zurück" der Parcours-Auswahl, Pferdename zur
       Bestleistung (Daten aus `course-catalog.js`), „Zum Stall" in der Ergebnisanzeige
-      (`results.toStable`), Pferdename aus `result-summary.js`.
-    - `src/adapters/ui/screens/ride-screen.js`: „Zum Stall" im Pausemenü (`pause.toStable`). Die
-      Datei gehört laut Architektur nach STA-015 diesem Ticket und danach STA-022.
+      (`results.toStable`), Pferdename aus `result-summary.js` (Angaben aus STA-008; bisher las
+      die Ergebnisanzeige das gewählte Pferd).
+    - `src/adapters/ui/screens/ride-screen.js`: „Zum Stall" im Pausemenü (`pause.toStable`).
+      Reihenfolge der Besitzer siehe Kontext.
     - Einstieg in den Stall über `app.go('stable', { entry })` mit `toStable` bzw. `courseBack`.
+      Parcours-Auswahl, Ergebnisanzeige und Reit-Bildschirm fordern dabei keine Szene an; den
+      Stall lädt der Stall-Bildschirm beim Öffnen (STA-016).
+    - Texte und Styles: `stable.ride.{title,free,course}`, `results.toStable` und
+      `pause.toStable` (DE und EN) im eigenen Abschnitt von `i18n/stable.js`; Styles der Wahl im
+      eigenen Abschnitt von `styles/stable.css`.
+    - Eigene Smoke-Datei `tests/smoke/stable-ride.spec.js` (Wahl sofort bedienbar, Satteln und
+      „Zurück" mitten im Satteln, Decke unter dem Sattel, Start in den freien Modus und in die
+      Parcours-Auswahl, „Zurück" aus der Parcours-Auswahl, „Zum Stall" aus Ergebnisanzeige und
+      Pausemenü, Verlust der 3D-Darstellung in der Wahl, Atmosphäre in der Wahl, 568 × 320 Pixel);
+      Zustand über `__zhfTest.stable()`. Im bestehenden `tests/smoke/courses.spec.js` wird nur
+      angepasst, was durch die neuen Buttons und den Pferdenamen bricht.
   - SRT-Konzept anpassen: Regel 35 („Zum Stall" in der Ergebnisanzeige), Regel 38 („Zum Stall" im
     Pausemenü), Regel 40 („Zum Stall" zählt vor dem Ziel als Abbruch), Regel 54 (Ausnahme:
     „Parcours" und „Freier Modus" reiten mit dem gewählten Pferd), Regel 55 (Parcours-Auswahl zeigt
@@ -96,6 +135,9 @@ direkt zu diesem Pferd zurück.
 - Out:
   - Navigations-Logik (Ansichten, Rückwege, Wahl sofort bedienbar, Merker „über die Wahl
     verlassen"): STA-003. Dieses Ticket bindet sie an.
+  - Anlegen und Registrieren von `ride-choice.js` mit fester Schnittstelle, Rahmen des
+    Stall-Bildschirms, Anlegen der Abschnitte in `i18n/stable.js` und `styles/stable.css`,
+    `tests/smoke/stable.spec.js`: STA-016.
   - Gewähltes Pferd speichern (Regel 32): STA-007.
   - Reiteinheit, Bedürfnisse durch Reiten, Decke ab zu Beginn der Reiteinheit, Pferd zur
     Bestleistung und Name des gerittenen Pferdes als Daten (Regeln 14, 22, 31): STA-008.
@@ -107,10 +149,13 @@ direkt zu diesem Pferd zurück.
     Vorderwand in der Wahl (Regeln 6, 28): STA-013.
   - Decke auflegen und abnehmen (Regel 22): STA-020.
   - Begrüßung im Hauptmenü mit dem Namen des gewählten Pferdes (Regel 30): STA-016.
-  - Reitplatz nach dem Stall wieder anfordern (Hauptmenü, Reiten, Parcours-Auswahl) und der
-    Lade-Schleier des Stalls (Regel 9): STA-016. Freigabe der Szenen: STA-004.
-  - Hinweis-Ebene bei Verlust der 3D-Darstellung und „im selben Zustand weiter bedienbar", auch in
-    der Wahl (Regel 10): STA-016. Prüfung in der Wahl am fertigen Stall: STA-024.
+  - Reitplatz beim Verlassen des Stalls wieder laden (Schleier, Reitplatz laden, Ziel öffnen) und
+    der Lade-Schleier beim Öffnen des Stalls (Regel 9): STA-016 (Stall-Bildschirm). Kein anderer
+    Bildschirm fordert eine Szene an; `ride-screen.js`, die Parcours-Auswahl und das Hauptmenü
+    werden dafür nicht geändert. Freigabe der Szenen und Wechsel nacheinander: STA-004.
+  - Hinweis-Ebene bei Verlust der 3D-Darstellung und „im selben Zustand weiter bedienbar" für
+    Ansicht und Box, auch in der Wahl (Regel 10): STA-016. Dieses Ticket liefert dazu nur den
+    Sattel nach der Wiederherstellung (siehe In). Prüfung am fertigen Stall: STA-024.
   - Schritt „Einzüge" der Einstiegs-Reihenfolge, Ankündigung neuer Pferde in der Ergebnisanzeige
     und Einblendung „neues Pferd" beim Reiten (Regeln 8, 26): STA-022. Dort wird auch geprüft, dass
     „Zurück" aus der Wahl bei anstehendem Einzug keinen Einzug auslöst.
@@ -128,6 +173,8 @@ Architektur. Die Wahl ist eine Ansicht des Stall-Bildschirms: Das Pferd steht we
 | Wahl nach „Reiten" | Pferd gesattelt in seiner Box, ganz zu sehen wie in der Nahansicht (Vorderwand der Box ausgeblendet); zwei Buttons „Freier Modus" und „Parcours"; dazu „Zurück". Die sieben Buttons und die Pfeile sind nicht zu sehen; einen ?-Button gibt es hier nicht (STA-023) | „Freier Modus" und „Parcours" grün (Buttons für das Weitermachen), mit Symbol und Beschriftung, mindestens 64 × 64 Pixel mit sichtbarem Abstand (sie sind die Buttons der Wahl, Regel 36). „Zurück" hell mit Rahmen, mindestens 44 × 44 Pixel. Keine Musik, Stall-Atmosphäre |
 | Wahl, Pferd trägt eine Decke | Vom Beginn des Sattelns an ist die Decke nicht zu sehen; das Pferd zeigt Sattel und Zaum | Die Decke bleibt aufgelegt (Regel 22); sie wird nur nicht gezeichnet (STA-010) |
 | „Zurück" aus der Wahl, auch während des Sattelns | Nahansicht mit den sieben Buttons; Pferd sofort ohne Sattel und Zaum; eine aufgelegte Decke ist wieder zu sehen | Ein noch laufendes Satteln endet sofort |
+| Wahl, 3D-Darstellung geht verloren und kommt zurück | Hinweis-Ebene über der Wahl (STA-016). Danach die Wahl wie zuvor: Pferd gesattelt, keine Decke zu sehen, beide Buttons und „Zurück" bedienbar | Regel 10 |
+| „Freier Modus" bzw. „Parcours" getippt | Schleier, bis der Reitplatz geladen ist; danach der freie Modus bzw. die Parcours-Auswahl | Schleier und Laden aus STA-016 |
 | Parcours-Auswahl | die bekannte Anzeige; bei jedem Parcours mit Bestleistung steht zusätzlich der Name des Pferdes | „Zurück" unverändert hell mit Rahmen. Menü-Melodie |
 | Ergebnisanzeige | wie bisher; der Pferdename an der bisherigen Stelle; zusätzlich Button „Zum Stall" | „Zum Stall" hell mit Rahmen wie „Zur Auswahl", mindestens 44 × 44 Pixel |
 | Pausemenü (Parcours und freier Modus) | wie bisher; zusätzlich Button „Zum Stall" | „Zum Stall" hell mit Rahmen wie „Zur Auswahl" bzw. „Zum Menü", mindestens 44 × 44 Pixel |
@@ -163,6 +210,9 @@ Architektur. Die Wahl ist eine Ansicht des Stall-Bildschirms: Das Pferd steht we
 - [ ] Die Decke bleibt bis zum Beginn der Reiteinheit aufgelegt: Geht das Kind über „Parcours" in
   die Parcours-Auswahl und mit „Zurück" wieder in den Stall, ohne einen Parcours gewählt zu haben,
   trägt das Pferd seine Decke noch (Regeln 22, 28).
+- [ ] Geht in der Wahl die 3D-Darstellung verloren und kommt zurück, steht das Pferd weiter
+  gesattelt und ohne sichtbare Decke in seiner Box, und „Freier Modus", „Parcours" und „Zurück"
+  sind weiter bedienbar (Regeln 10, 28).
 
 ### „Zurück" aus der Wahl
 - [ ] „Zurück" (am PC auch Esc) aus der Wahl führt in die Nahansicht dieses Pferdes. Das Pferd steht
@@ -250,25 +300,27 @@ Architektur. Die Wahl ist eine Ansicht des Stall-Bildschirms: Das Pferd steht we
   Deutsch und auf Englisch (Regeln 28, 29, SRT-Regel 6).
 
 ## Links
-- Konzept: [../concept.md](../concept.md) Regeln 6, 7, 8, 9, 15, 16, 22, 27, 28, 29, 30, 31, 32, 35,
-  36; Begriffe „Gewähltes Pferd", „Reiteinheit"; Nicht-Ziel „Keine Pflicht-Pflege vor dem Reiten;
-  Satteln geschieht automatisch"
+- Konzept: [../concept.md](../concept.md) Regeln 6, 7, 8, 9, 10, 15, 16, 22, 27, 28, 29, 30, 31, 32,
+  35, 36; Begriffe „Gewähltes Pferd", „Reiteinheit"; Nicht-Ziel „Keine Pflicht-Pflege vor dem
+  Reiten; Satteln geschieht automatisch"
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 6, 10, 35, 38, 39, 40, 51, 54, 55, 57. Dieses Ticket passt dort an: Regeln 35, 38, 40, 54,
   55 (siehe Scope).
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche", „Anwendungs-Dienste" („stable-flow.js (rein)" mit den Zeilen `close` und
-  `rideChoice` der Übergangstabelle, den „Ergänzenden Festlegungen" zu `openRide` und „Einstieg
-  (R8)"; „ride-origin.js"; „stable-service.js"), „3D" (Stall-Szene: Schnittansicht,
-  `play('saddleUp')`, `setTack`, „Sattel und Decke"), „i18n", „Umsetzungswellen und
-  Datei-Ownership" (`ride-screen.js`)
-- Vorgänger: STA-016 (Stall-Bildschirm mit „Reiten" und leerer Wahl), STA-008 (Reiteinheit, Pferd
-  zur Bestleistung), STA-015 (gewähltes Pferd mit Aussehen und Größe auf dem Reitplatz), STA-010
-  (Sattel und Zaum am Stall-Pferd, Decke unter dem Sattel nicht zu sehen)
-- Verwandt: STA-003 (Navigation), STA-007 (Spielstand), STA-013 (Ablauf „Satteln", Kamera der
-  Wahl), STA-020 (Decke auflegen), STA-022 (Einzüge beim Öffnen, Einblendung beim Reiten), STA-023
-  (Stall-Tipps beim Öffnen), STA-024 (Gesamt-Prüfung)
+  Abschnitte „Oberfläche" (Ablauf beim Öffnen und Verlassen, feste Dateien, Testhaken),
+  „Anwendungs-Dienste" („stable-flow.js (rein)" mit den Zeilen `close` und `rideChoice` der
+  Übergangstabelle, den „Ergänzenden Festlegungen" zu `openRide` und „Einstieg (R8)";
+  „ride-origin.js"; „stable-service.js"), „3D" (Engine: Szenen-Slots; Stall-Szene: Schnittansicht,
+  `play('saddleUp')`, `setTack`, „Sattel und Decke"), „i18n", „Tests" (Smoke), „Umsetzungswellen
+  und Datei-Ownership" (`ride-screen.js`, `main.js`)
+- Vorgänger: STA-016 (Stall-Bildschirm mit „Reiten", leerer Wahl in `ride-choice.js` und dem Weg
+  zum Verlassen des Stalls), STA-008 (Reiteinheit, Pferd zur Bestleistung), STA-015 (gewähltes
+  Pferd mit Aussehen und Größe auf dem Reitplatz), STA-010 (Sattel und Zaum am Stall-Pferd, Decke
+  unter dem Sattel nicht zu sehen)
+- Nachfolger: STA-022 (neue Pferde), STA-023 (Stall-Tipps)
+- Verwandt: STA-003 (Navigation), STA-004 (Szenenwechsel), STA-007 (Spielstand), STA-013 (Ablauf
+  „Satteln", Kamera der Wahl), STA-020 (Decke auflegen), STA-024 (Gesamt-Prüfung)
 - Bisherige Anzeigen: [SRT-004](../../springreiten-trainer/tasks/SRT-004-web-parcours.md)
   (Parcours-Auswahl, Ergebnisanzeige, Pausemenü); Button-Farben:
   [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)

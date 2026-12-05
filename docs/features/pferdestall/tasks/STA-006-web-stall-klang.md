@@ -16,9 +16,17 @@ Auslöser: Konzept Pferdestall, Regeln 34 und 35. Pflege soll hörbar sein (Kaue
 abfallender Schmutz, Wasser, Rascheln von Stroh beim Einstreuen, Schnauben, Wiehern). Im Stall
 läuft keine Musik, stattdessen eine leise Stall-Atmosphäre.
 
-Welle 1 laut Architektur (PR „Grundlagen"). Für das Kind unsichtbar und noch nicht hörbar: Noch kein
-Bildschirm nutzt die neuen Klänge. Sie werden mit STA-016 (Atmosphäre, Schnauben beim Streicheln)
-und STA-018 bis STA-020 (Pflege-Geräusche) hörbar.
+Welle 1 laut Architektur (PR „Grundlagen"), parallel zu STA-002, STA-003, STA-004 und STA-005.
+Dieses Ticket teilt mit keinem von ihnen eine Datei. Für das Kind unsichtbar und noch nicht hörbar:
+Noch kein Bildschirm nutzt die neuen Klänge.
+
+Hörbar werden sie mit dem Stall (PR „Stall"):
+- STA-016 verlangt die Atmosphäre, ordnet jeder Reaktion ihr Geräusch zu und baut den gemeinsamen
+  Pflege-Weg, der das Geräusch einer Reaktion abspielt. Dort sind zuerst das Schnauben beim
+  Streicheln und Schnauben und Wiehern der zufriedenen Reaktion zu hören.
+- STA-018 bis STA-020 nutzen diesen Weg für ihre Pflege-Aktionen (Kauen, Wasser, Bürsten,
+  abfallender Schmutz, Rascheln von Stroh).
+- STA-022 lässt Schnauben und Wiehern bei der Freude nach einem Einzug hören.
 
 Diagnose (Ist):
 - Es gibt sechs Effekte (Hufschlag, Absprung, Landung, fallende Stange, Startsignal, Zielsignal)
@@ -54,14 +62,25 @@ Effekte-Regler.
     - `src/adapters/ui/music-gate.js` liest `ambience` aus dem Bildschirm-Deskriptor;
       `src/adapters/ui/app.js` reicht das Feld im Ereignis `screen` weiter,
       `src/adapters/ui/audio-wiring.js` verdrahtet es.
+  - Tests: Unit-Tests der neuen Klänge und der Atmosphäre mit falschem AudioContext (Architektur,
+    Abschnitt „Tests"). Der bestehende Smoke-Test `tests/smoke/audio.spec.js` bleibt grün und prüft
+    zusätzlich, dass kein bestehender Bildschirm die Stall-Atmosphäre verlangt. Der Testzugang
+    liest den Klang-Zustand schon (`getState()`); `platform/test-hooks.js` und `src/main.js` ändert
+    dieses Ticket nicht. Im Browser hörbar geprüft wird die Atmosphäre erst mit dem Stall (Smoke
+    von STA-016: Atmosphäre an, Musik aus).
 - Out:
-  - Welche Reaktion welches Geräusch auslöst: Die Zuordnung jeder Reaktion zu ihrem Geräusch und
-    das Schnauben beim Streicheln gehören zu STA-016. Die Auslöser je Pflege-Aktion gehören zu
-    STA-018 (Kauen, Wasser), STA-019 (Bürsten, abfallender Schmutz) und STA-020 (Wasser beim
-    Abspritzen, Rascheln von Stroh beim Einstreuen). Schnauben und Wiehern der zufriedenen Reaktion
-    (Regel 17) lösen STA-018 bis STA-020 aus.
-  - Der Stall-Bildschirm, der die Atmosphäre verlangt, auch für Stall-Tipps, „Aussehen/Name" und
-    die Wahl nach „Reiten" (STA-016, STA-021, STA-023).
+  - Welche Reaktion welches Geräusch auslöst: Die Zuordnung jeder Reaktion zu ihrem Geräusch
+    gehört zu STA-016 (`reactions.js`).
+  - Auslöser der Geräusche: Jede Pflege-Aktion läuft über den gemeinsamen Pflege-Weg aus STA-016
+    (`care-runner.js`); er spielt das Geräusch der Reaktion ab. STA-016 löst darüber das Schnauben
+    beim Streicheln und Schnauben und Wiehern der zufriedenen Reaktion (Regel 17) aus. STA-018
+    (Kauen, Wasser), STA-019 (Bürsten, abfallender Schmutz) und STA-020 (Wasser beim Abspritzen,
+    Rascheln von Stroh beim Einstreuen) rufen diesen Weg für ihre Aktionen nur auf. Schnauben und
+    Wiehern bei der Freude nach einem Einzug (Regel 26): STA-022.
+  - Der Stall-Bildschirm, der die Atmosphäre verlangt: STA-016. Stall-Tipps, „Aussehen/Name" und
+    die Wahl nach „Reiten" sind laut Architektur Ansichten dieses einen Bildschirms; die Atmosphäre
+    läuft dort durch. Geprüft wird das in STA-016 („Aussehen/Name"), STA-021 (Wahl) und STA-023
+    (Stall-Tipps, wenn sie aus dem Stall geöffnet werden).
   - Neue Regler oder Einstellungen: keine. Es gilt der bestehende Effekte-Regler.
   - SRT-Konzept Regel 51 anpassen (keine Musik im Stall): STA-016.
 
@@ -118,12 +137,16 @@ Klänge kommen vom bestehenden Effekte-Regler.
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Klang (`audio/`)", „Oberfläche (`ui/screens/stable/`)" (Bildschirm-Deskriptor mit
-  `music: false, ambience: 'stable'`), „Entscheidungen" (Atmosphäre auf dem Effekte-Bus)
+  `music: false, ambience: 'stable'`; gemeinsamer Pflege-Weg `care-runner.js`; Zuordnung in
+  `reactions.js`), „Tests", „Entscheidungen" (Atmosphäre auf dem Effekte-Bus)
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 2, 51, 52
 - Vorgänger: [SRT-006](../../springreiten-trainer/tasks/SRT-006-web-klang.md)
-- Nachfolger: STA-016 (nutzt Atmosphäre und Geräusche direkt); darüber STA-018, STA-019, STA-020
-  (Pflege-Geräusche)
+- Nachfolger: STA-016 (verlangt die Atmosphäre, ordnet die Geräusche zu, löst sie über den
+  gemeinsamen Pflege-Weg aus). Darüber nutzen die Klänge: STA-018, STA-019, STA-020
+  (Pflege-Aktionen), STA-021 und STA-023 (Atmosphäre in Wahl und Stall-Tipps), STA-022 (Freude beim
+  Einzug)
+- Gleiche Welle, parallel: STA-002, STA-003, STA-004, STA-005
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

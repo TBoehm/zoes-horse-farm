@@ -15,8 +15,10 @@ Regeln später.
 Auslöser: Konzept Pferdestall, Regeln 3, 32 und 33. Das Kind hat künftig bis zu 8 Pferde mit
 eigenem Zustand. Der Spielstand kennt bisher genau ein Pferd.
 
-Welle 2 laut Architektur (PR „Grundlagen"). Für das Kind unsichtbar: „Mein Pferd", Begrüßung und
-Ergebnisanzeige sehen aus wie vorher. Weitere Pferde kommen erst mit dem Stall dazu (ab STA-016).
+Welle 2 laut Architektur (PR „Grundlagen"), erstes Glied der Kette STA-007 → STA-008 → STA-015.
+Parallel laufen in Welle 2 STA-009 bis STA-014; mit ihnen teilt dieses Ticket keine Datei. Für das
+Kind unsichtbar: „Mein Pferd", Begrüßung und Ergebnisanzeige sehen aus wie vorher. Weitere Pferde
+kommen erst mit dem Stall dazu (ab STA-016).
 
 Zwischenstand bis STA-016:
 - „Mein Pferd" bleibt bestehen und zeigt und ändert das Startpferd (Box 1). STA-016 ersetzt den
@@ -65,8 +67,8 @@ auch den Stall zurück.
     - `src/application/stable-schema.js`: Bereich `stable` (Bereinigung, Vorgaben), Migration 2,
       Einstellungsfeld `stableHelpSeen`. Die Angaben eines einzelnen Pferdes bereinigt die reine
       Funktion `sanitizeHorse` aus STA-002; hier kommt die Bereinigung des ganzen Bereichs dazu
-      (Boxen 1 bis 8, Box 1 immer vorhanden, gewähltes Pferd, erfüllte Bedingungen, unbekannte
-      Felder bleiben).
+      (Boxen 1 bis 8, Box 1 immer vorhanden, gewähltes Pferd, erfüllte Bedingungen nur für die
+      Boxen 2 bis 8 und für jede belegte Box, unbekannte Felder bleiben).
     - `src/application/settings-schema.js`: Der Bereich `horse` ist nicht mehr registriert; seine
       Daten bleiben im Spielstand stehen.
     - `src/application/stable-service.js`: einziger Schreiber des Bereichs `stable` (`stableView`,
@@ -74,7 +76,13 @@ auch den Stall zurück.
       `applyRideNeeds`, `takeOffBlanket`, `syncMoveIns`, `pendingMoveIns`, `moveIn`,
       `resetStable`). `syncMoveIns` wird beim App-Start aufgerufen (Ergebnis ignoriert) und in
       `careFor` nach einem „versorgt" (Ergebnis in `CareOutcome.newHorses`); noch nicht aus der
-      Ritt-Sitzung.
+      Ritt-Sitzung (STA-008).
+    - Das Lesemodell (`stableView`, `horseView`) ist die Eingabe für den Bestand der Stall-Szene
+      (STA-013) und für den Stall-Bildschirm (STA-016). `careFor` liefert `CareOutcome` mit
+      `reaction`, `satisfied`, `cared`, `blanketRemoved` und `newHorses`; Aufrufer ist später der
+      gemeinsame Pflege-Weg des Stall-Bildschirms (STA-016).
+    - `src/main.js`: nur die Verdrahtung des Aufrufs von `syncMoveIns` beim App-Start. `main.js`
+      wird nie parallel geändert: in Welle 2 erst dieses Ticket, danach STA-008.
     - `src/application/horse-service.js` und `src/application/start-flow.js` arbeiten auf dem
       Stall-Bereich (Namensfrage, Anzeige-Name).
     - `src/application/progress-service.js`: `resetProgress` setzt auch den Stall zurück.
@@ -83,10 +91,14 @@ auch den Stall zurück.
       (nur Lesezugriff), Ergebnisanzeige (`src/adapters/ui/screens/courses/screens.js`). „Mein
       Pferd" (`src/adapters/ui/screens/profile/my-horse-screen.js`) zeigt und ändert bis STA-016
       das Startpferd (Box 1).
+    - Datei-Ownership von `ride-screen.js` laut Architektur: STA-007 (nur Lesezugriff auf das
+      gewählte Pferd), danach STA-008 (nur die Übergabe der Reiteinheit an die Ritt-Sitzung),
+      danach STA-015, STA-021, STA-022.
     - Tests: `tests/support/test-ports.js`. Die Smoke-Tests `tests/smoke/profile.spec.js` und
       `tests/smoke/ride.spec.js` lesen den Bereich `stable` (Box 1 bzw. gewähltes Pferd) statt
-      `horse`. Ihre vorbereiteten Spielstände mit dem Bereich `horse` bleiben als Spielstände der
-      bisherigen Version gültig.
+      `horse`. Die vorbereiteten Spielstände der Smoke-Tests mit dem Bereich `horse` (auch in
+      `tests/smoke/helpers.js`) bleiben als Spielstände der bisherigen Version gültig; sie prüfen
+      damit die Übernahme im Browser. Eine eigene Smoke-Datei braucht dieses Ticket nicht.
   - SRT-Konzept anpassen: Regel 44 (Speicherung mehrerer Pferde und des Stall-Zustands), Regel 48
     (Verhalten von „Fortschritt löschen").
 - Out:
@@ -100,9 +112,15 @@ auch den Stall zurück.
   - Größe beim Reiten (Pony): STA-015.
   - Stall-Oberfläche, Wegfall von „Mein Pferd", Name und Aussehen je Pferd im Stall: STA-016.
     Größe wählen: STA-017. Pferd mit „Reiten" wählen und Satteln (Regeln 28, 30): STA-021.
-  - Wann ein Einzug beginnt (Regeln 8, 26): STA-003. Ankündigung (auch im Stall, wenn der
-    Versorgt-Zähler 5 bzw. 15 erreicht), Zeichen am Menü-Eintrag, Einzug im Bild und Text der
+  - Wann ein Einzug beginnt (Regeln 8, 26): STA-003. Den Einzug beim Beginn des Einzugs-Schritts
+    speichern lassen (Aufruf des Dienstes): der Stall-Bildschirm, in STA-016 als Zwischenstand über
+    den Testhaken, im Spiel mit STA-022. Ankündigung (auch im Stall, wenn der Versorgt-Zähler 5
+    bzw. 15 erreicht; die Meldung dieses Tickets nimmt die Registrier-Stelle des gemeinsamen
+    Pflege-Wegs aus STA-016 entgegen), Zeichen am Menü-Eintrag, Einzug im Bild und Text der
     Sicherheitsabfrage (Regeln 26, 33): STA-022.
+  - Pflege-Zustand, Zustand der Box und Vorräte aus dem Lesemodell in die Stall-Szene setzen
+    (Regeln 15, 21): STA-013. Pflege-Aktionen über die Oberfläche auslösen: STA-016 (gemeinsamer
+    Pflege-Weg, Streicheln), STA-018 bis STA-020.
   - Nasses Fell nach dem Abspritzen (Regel 22) wird nicht gespeichert; es gehört zur Darstellung
     (STA-013). Krippe und Tränke je Box (Regel 15) folgen den gespeicherten Bedürfnissen und haben
     keinen eigenen Wert im Spielstand (STA-012, STA-013).
@@ -172,6 +190,9 @@ woher ihre Daten kommen.
   gewählt (SRT-Regel 47).
 - [ ] Daten im Spielstand, die diese Version nicht kennt, bleiben beim Speichern unverändert
   erhalten (SRT-Regel 47).
+- [ ] Steht im Spielstand in einer der Boxen 2 bis 8 ein Pferd, ohne dass die Einzugs-Bedingung
+  dieser Box als erfüllt vermerkt ist, gilt die Bedingung nach dem Laden als erfüllt: Das Pferd
+  bleibt, und für diese Box steht kein Einzug an (Regel 25, SRT-Regel 47).
 
 ### Name
 - [ ] Ein Pferd ohne eigenen Namen zeigt den Vorgabe-Namen seiner Box in der eingestellten Sprache.
@@ -243,13 +264,14 @@ woher ihre Daten kommen.
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Datenformat" („Spielstand v2", „Migration v1 → v2"), „Anwendungs-Dienste"
   („stable-service.js"), „Umsetzungswellen und Datei-Ownership" (Zwischenstand zwischen den beiden
-  PRs, `ride-screen.js`), „Entscheidungen" (Migration auf Speicher-Ebene; anstehende Einzüge
-  abgeleitet)
+  PRs, `ride-screen.js`, `main.js`), „Entscheidungen" (Migration auf Speicher-Ebene; anstehende
+  Einzüge abgeleitet)
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 43, 46, 47, 56; anzupassen mit diesem Ticket: Regeln 44 und 48
 - Vorgänger: STA-002 (Fachlogik und Bereinigung je Pferd); bisheriger Stand aus
   [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md)
-- Nachfolger: STA-008, STA-015, STA-016
+- Nachfolger: STA-008 (Reiteinheit), STA-015 (Pony beim Reiten), STA-016 (Stall-Bildschirm)
+- Gleiche Welle, parallel: STA-009, STA-010, STA-011, STA-012, STA-013, STA-014
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

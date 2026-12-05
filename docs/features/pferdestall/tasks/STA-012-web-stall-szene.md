@@ -21,11 +21,13 @@ die Tränke frei zu sehen sind (Regel 6). Krippe und Tränke jeder Box zeigen Hu
 
 Welle 2 laut Architektur (PR „Grundlagen"), erstes Glied der Szenen-Kette STA-012 → STA-013 →
 STA-014. Für das Kind unsichtbar: Der Stall ist erst mit STA-016 über das Hauptmenü erreichbar. Bis
-dahin ist die Szene nur über den Testzugang zu sehen.
+dahin ist die Szene nur über den Testzugang aus STA-004 zu sehen (Wechsel zur zweiten Szene und
+zurück).
 
 Ist:
 - Es gibt eine 3D-Szene: den Reitplatz (`src/adapters/view3d/world.js`).
-- STA-004 liefert die Szenen-Slots der Engine und zum Nachweis eine minimale Test-Szene.
+- STA-004 liefert die Szenen-Slots der Engine und zum Nachweis eine minimale Test-Szene, die über
+  den Testzugang erreichbar ist, dazu die Abfrage des Grafikspeichers für Tests.
 - Die Speicher-Abschätzung der Grafikstufen (`estimateGpuMemoryMB` in
   `src/adapters/view3d/quality.js`) kennt nur den Reitplatz.
 - STA-001 hat die Zahl der Boxen festgelegt.
@@ -39,11 +41,12 @@ Soll (Teile der Szene; Maße und Lage stehen im Layout der Architektur):
 | Stallgasse | gerade Gasse, Eingang bei Box 1, vom Eingang bis zum Waschplatz frei |
 | 8 Boxen | in einer Reihe an einer Seite der Gasse, in Reihenfolge der Box-Nummer |
 | Front der Box (Vorderwand) | unten Holzwand (1,2 m hoch), darüber Gitter (bis 2,2 m), Schiebetür in der Mitte; je Box einzeln aus- und einblendbar |
-| Tür | je Box zu öffnen und zu schließen; durch die offene Tür passt ein Pferd |
-| Platz des Pferdes | parallel zur Front, eine Körperseite zur Gasse, Kopf in Richtung Eingang; in allen Boxen gleich |
+| Tür | je Box einzeln zu öffnen und zu schließen; durch die offene Tür passt ein Pferd |
+| Platz des Pferdes | parallel zur Front, eine Körperseite zur Gasse, Kopf in Richtung Eingang; in allen Boxen gleich. Je Größe ein Platz: Die Brust steht bei Pferd und Pony im selben Abstand zur Kopfwand |
 | Kopfwand | die Seitenwand vor dem Kopf des Pferdes |
-| Krippe | an der Kopfwand mittig vor dem Pferd; leer oder mit Heu |
-| Tränke | in der hinteren Ecke der Kopfwand, getrennt von der Krippe; wenig Wasser oder gefüllt |
+| Krippe | an der Kopfwand mittig vor dem Pferd; je Box schaltbar: leer oder mit Heu |
+| Tränke | in der hinteren Ecke der Kopfwand, getrennt von der Krippe; je Box schaltbar: wenig Wasser oder gefüllt |
+| Freie Box | Krippe leer, Tränke mit wenig Wasser, Einstreu sauber |
 | Einstreu | auf dem Boden jeder Box |
 | Box schmutzig | Mist und dunkle Einstreu |
 | Box ausgemistet | kein Mist, nur wenig alte Einstreu |
@@ -56,12 +59,15 @@ Das Konzept nennt die drei Zustände der Box, legt ihr Aussehen aber nicht fest.
 echter Stall-Praxis und der Architektur (Einstreu, Mist, Heu).
 
 Wer was steuert:
-- Dieses Ticket baut die schaltbaren Teile der Szene: Front je Box (aus- und einblenden), Tür
-  (öffnen und schließen), Krippe und Tränke (je zwei Stände), Zustand der Box (drei Zustände),
-  Effekte.
-- STA-013 schaltet Front, Tür, Krippe und Tränke: die Front beim Wechsel der Kamera zwischen Gasse
-  und Nahansicht, die Tür in den Abläufen, Krippe und Tränke aus dem Bestand.
-- STA-020 setzt den Zustand der Box.
+- Dieses Ticket baut die schaltbaren Teile der Szene: Front je Box (aus- und einblenden), Tür je
+  Box (öffnen und schließen), Vorräte je Box (Krippe und Tränke, je zwei Stände), Zustand der Box
+  (drei Zustände), Effekte.
+- STA-013 schaltet sie: die Front beim Wechsel der Kamera zwischen Gasse und Nahansicht, die Tür in
+  den Abläufen (Trockenführen, Abspritzen, Einzug), Krippe, Tränke und den Zustand der Box aus dem
+  Bestand. Das gilt in jeder Box und unabhängig von der Grafikstufe, schon beim Öffnen des Stalls.
+- Nach einer Pflege-Aktion führt der gemeinsame Pflege-Weg des Stall-Bildschirms (STA-016) die
+  Szene aus dem Bestand nach. STA-018 prüft Krippe und Tränke Ende zu Ende, STA-020 den Zustand der
+  Box.
 
 Speicher und Obergrenzen:
 - Dieses Ticket liefert die Speicher-Abschätzung und die Obergrenzen des Stalls. Es rechnet die
@@ -69,12 +75,25 @@ Speicher und Obergrenzen:
 - Ein Pony zählt wie ein Pferd, aber mit eigenem Geometrie-Satz je Größe. STA-009 hält fest, dass
   ein Pony nicht mehr Dreiecke und Draw Calls hat als ein Pferd.
 - Decken, Sattel und Zaum gehen mit einem festen Ansatz je Pferd ein, weil STA-010 parallel läuft.
-- STA-013 weist Abschätzung und Obergrenzen mit acht echten Pferden nach.
+  Der Ansatz ist ein benannter, abrufbarer Wert. STA-010 nennt die echten Kennzahlen von Decke,
+  Sattel und Zaum.
+- STA-013 weist Abschätzung und Obergrenzen mit acht echten Pferden und Ponys nach. Die Messwerte
+  mit Decke und Sattel im Bild liefert die Tour in STA-024.
 
 Prüfung von Krippe und Tränke: Ob das Maul sie erreicht und ob das Pferd sie verdeckt, prüft dieses
-Ticket rechnerisch am Layout mit den Körpermaßen beider Größen (Pferd aus der Pferde-Darstellung
-von STA-005, Pony nach Regel 12, weil STA-009 parallel läuft). Mit bewegtem Pferd und Pony weist es
-STA-011 nach, in der echten Nahansicht STA-013.
+Ticket rechnerisch am Layout.
+- Pferd: Körpermaße aus der Pferde-Darstellung von STA-005 (Maße aus SRT-017).
+- Pony: Maße des Pferdes mal 1,40 : 1,65, dem Verhältnis der Widerristhöhen (Regel 12). Das ist
+  dieselbe Grundlage wie für die vorläufigen Pony-Abstände in STA-001. Der echte Pony-Körperbau
+  kommt aus STA-009, das parallel läuft.
+- Platz: Das Layout nennt den Platz des Pferdes je Größe. Die Brust steht bei Pferd und Pony im
+  selben Abstand zur Kopfwand; das kürzere Pony steht also nicht in der Mitte der Box, sondern
+  gleich nah an Krippe und Tränke wie das Pferd.
+- Nachweis mit dem echten Pferd und dem echten Pony: STA-011 weist nach, dass das Maul Krippe und
+  Tränke erreicht (bewegtes Pferd), STA-013, dass Pferd und Pony sie in der Nahansicht nicht
+  verdecken. Scheitert einer dieser Nachweise, passt das jeweilige Ticket die Werte im Layout an
+  (Platz je Größe, Höhe und Lage von Krippe und Tränke). Die rechnerischen Prüfungen dieses Tickets
+  sind so gebaut, dass sie für angepasste Werte weiter gelten und grün bleiben.
 
 ## Ziel
 Es gibt einen hellen, freundlichen Stall als 3D-Szene, in dem man die 8 Boxen, ihre Ausstattung und
@@ -88,23 +107,35 @@ ihren Zustand klar erkennt. Er braucht auf keiner Grafikstufe mehr Grafikspeiche
   - Regel 6 (Teil): Die Vorderwand jeder Box mit Tür lässt sich einzeln aus- und einblenden.
   - Regel 9 (Teil): Speicher-Abschätzung für den Stall, auf jeder Stufe höchstens so groß wie die
     des Reitplatzes; Obergrenzen für Dreiecke und Draw Calls je Stufe.
-  - Regel 15 (Teil): Krippe (leer oder mit Heu) und Tränke (wenig Wasser oder gefüllt) je Box
-    schaltbar; die Darstellung ist neutral-freundlich.
-  - Regel 18 (Teil): Krippe und Tränke in jeder Box, für das Maul von Pferd und Pony erreichbar.
+  - Regel 15 (Teil): Vorräte je Box schaltbar: Krippe (leer oder mit Heu) und Tränke (wenig Wasser
+    oder gefüllt); freie Box: Krippe leer, Tränke mit wenig Wasser; die Darstellung ist
+    neutral-freundlich.
+  - Regel 18 (Teil): Krippe und Tränke in jeder Box, für das Maul von Pferd und Pony erreichbar;
+    Platz des Pferdes je Größe (Brust im selben Abstand zur Kopfwand).
   - Regeln 19, 36 (Teil): Bei ausgeblendeter Front verdeckt kein Bauteil das Innere der Box; Krippe
     und Tränke hängen so, dass Pferd und Pony sie nicht verdecken.
   - Regel 21 (Teil): Die drei Zustände der Box sind in der Szene sichtbar.
-  - Regel 22 (Teil): Waschplatz am Ende der Stallgasse; die Tür öffnet für die Abläufe (auch für den
-    Einzug, Regel 26).
+  - Regel 22 (Teil): Waschplatz am Ende der Stallgasse; die Tür jeder Box lässt sich für die Abläufe
+    öffnen (auch für den Einzug, Regel 26).
+  - Schaltbare Teile je Box, die dieses Ticket baut und STA-013 bedient:
+    - Vorräte je Box schaltbar (Krippe leer oder mit Heu, Tränke wenig Wasser oder gefüllt), sofort
+      oder mit kurzem Übergang.
+    - Front je Box ein- und ausblendbar (Holzwand, Gitter und Tür zusammen), sofort oder mit kurzem
+      Übergang.
+    - Tür je Box zu öffnen und zu schließen, unabhängig vom Ein- und Ausblenden der Front.
+    - Zustand der Box je Box (schmutzig, ausgemistet, sauber), sofort oder mit kurzem Übergang.
   - Module laut Architektur (Abschnitte „Stall-Szene (`view3d/stable/`)" und „Engine:
     Szenen-Slots"):
     - `src/adapters/view3d/stable/layout.js` (rein): Maße und Lage von Gasse, Boxen, Fronten, Türen,
-      Kopfwand, Platz und Richtung des Pferdes, Krippen, Tränken, Einstreu, Schildern und
-      Waschplatz. Einzige Quelle für diese Lage.
-    - `src/adapters/view3d/stable/stable-scene.js`: Szenen-Modul für `engine.useScene('stable')`
-      mit Grafikstufe, Freigabe und Wiederherstellung; `setBoxState(box, state, { animate })`;
-      `setSupplies(box, { hay, water }, { animate })`; dazu Schalter der Szene für Front (aus- und
-      einblenden) und Tür (öffnen und schließen), die STA-013 über `setFocus` und `play` bedient.
+      Kopfwand, Krippen, Tränken, Einstreu, Schildern und Waschplatz; Platz und Richtung des
+      Pferdes je Größe (`horse`, `pony`; Brust im selben Abstand zur Kopfwand). Einzige Quelle für
+      diese Lage. STA-011 und STA-013 lesen sie von hier und dürfen die Werte anpassen, falls ihr
+      Nachweis mit dem echten Pferd oder Pony scheitert (siehe Kontext).
+    - `src/adapters/view3d/stable/stable-scene.js`: Szenen-Modul `createStableScene` für
+      `engine.useScene('stable')` mit Grafikstufe, Freigabe und Wiederherstellung; `layout`;
+      `setBoxState(box, state, { animate })`; `setSupplies(box, { hay, water }, { animate })`; dazu
+      Schalter der Szene für Front (aus- und einblenden) und Tür (öffnen und schließen), die STA-013
+      über `setFocus` und `play` bedient.
     - `src/adapters/view3d/stable/bedding.js`: Einstreu und Mist je Zustand der Box.
     - `src/adapters/view3d/stable/props.js`: Fronten aus Holzwand, Gitter und Tür, Krippen mit Heu,
       Tränken mit Wasser.
@@ -113,27 +144,49 @@ ihren Zustand klar erkennt. Er braucht auf keiner Grafikstufe mehr Grafikspeiche
     - `estimateStableMB(preset, ctx, { horses })` in `src/adapters/view3d/quality.js`.
     - `src/adapters/view3d/stable/stable-budget.test.js`: Dreiecke und Draw Calls je Stufe, Speicher
       höchstens wie der Reitplatz, Freigabe ohne Reste im Grafikspeicher.
+  - Datei-Ownership laut Architektur: Dieses Ticket legt `stable-scene.js` an. Danach ergänzen
+    STA-013 (`setRoster`, `setFocus`, `onSettled`, `horse`, `anchors`, `project`, `play`, `burst`)
+    und STA-014 (`pick`) die Datei nacheinander (Szenen-Kette), nie parallel. An der Engine ändert
+    dieses Ticket nur die Stelle, an der STA-004 die zweite Szene angemeldet hat (Test-Szene wird
+    Stall-Szene). `engine.js` gehört STA-004 und ist in Welle 1 fertig; kein anderes Ticket der
+    Welle 2 ändert die Datei.
   - Die Stall-Szene ersetzt die Test-Szene aus STA-004 als zweite Szene der Engine. Sie bleibt nur
-    über den Testzugang erreichbar.
+    über den Testzugang aus STA-004 erreichbar. `tests/smoke/graphics-scenes.spec.js` aus STA-004
+    bleibt unverändert und grün.
+  - Eigene Smoke-Datei `tests/smoke/stable-scene.spec.js`: Der Stall lässt sich über den Testzugang
+    auf jeder Grafikstufe aufbauen; nach dem Wechsel zurück zum Reitplatz liegen keine Reste des
+    Stalls im Grafikspeicher (`__zhfTest.gpuMemory()` aus STA-004); nach einem Verlust der
+    3D-Darstellung im Stall ist die Szene wieder da. `tests/smoke/stable.spec.js` gehört STA-016,
+    `tests/smoke/stable-harness.spec.js` STA-013.
   - Bilder des leeren Stalls je Grafikstufe für die Sicht-Prüfung.
   - SRT-Konzept anpassen: Regel 4 (Die Speicher-Abschätzung gilt auch für den Stall).
 - Out:
-  - Pferde in den Boxen, Kamera für Gasse und Nahansicht, Front beim Wechsel der Kamera aus- und
-    einblenden, Krippe und Tränke aus dem Bestand setzen, Abläufe (Trockenführen, Abspritzen,
-    Einzug, Satteln) samt Öffnen der Tür darin, Auslösen der Effekte, Lage der Anker auf dem
-    Bildschirm, Prüf-Seite mit fester Tour, Nachweis von Abschätzung und Obergrenzen mit acht
-    echten Pferden: STA-013.
+  - Pferde in den Boxen (an dem Platz, den das Layout je Größe nennt), Kamera für Gasse und
+    Nahansicht, Front beim Wechsel der Kamera aus- und einblenden, Fronten und Tür während der
+    Abläufe (alle Fronten stehen, die Tür steht offen, solange das Pferd hindurchgeht), Abläufe
+    (Trockenführen, Abspritzen, Einzug, Satteln), Auslösen der Effekte, Lage der Anker auf dem
+    Bildschirm, Prüf-Seite mit fester Tour und Beispiel-Bestand, Nachweis von Abschätzung und
+    Obergrenzen mit acht echten Pferden: STA-013.
+  - Heu-Menge in der Krippe und Wasserstand in der Tränke je nach Hunger und Durst (Regel 15):
+    Setzen aus dem Bestand, in jeder Box und schon beim Öffnen des Stalls: STA-013. Prüfung Ende zu
+    Ende (Heu geben füllt die Krippe, Wasser füllt die Tränke): STA-018. Gefüllte Krippe und Tränke
+    nach einem Einzug (Regel 27): STA-013 (Bestand), ausgelöst von STA-022.
+  - Zustand der Box je nach Spielstand (Regeln 21, 32): Setzen aus dem Bestand, schon beim Öffnen
+    des Stalls: STA-013. Ausmisten und Einstreuen bedienen und Prüfung Ende zu Ende: STA-020.
+  - Den Bestand nach einer Pflege-Aktion in die Szene nachführen: gemeinsamer Pflege-Weg des
+    Stall-Bildschirms (STA-016).
   - Treffer für Boxen, Maul, Tränke und Einstreu: STA-014.
   - Stall-Bildschirm, Box-Schilder mit Name bzw. Einzugs-Bedingung (Regeln 4, 5), Schleier beim
-    Wechsel, Hinweis-Ebene bei Verlust der 3D-Darstellung, Bildraten-Anzeige: STA-016.
-  - Wann eine Box welchen Zustand hat (Regeln 14, 21): STA-002, STA-007, STA-008. Zustand der Box in
-    der Szene setzen, Ausmisten und Einstreuen bedienen: STA-020.
-  - Wann Hunger und Durst offen sind (Regeln 14, 18): STA-002, STA-008. Heu geben und Wasser
-    auffüllen, Ende zu Ende mit sichtbar gefüllter Krippe und Tränke: STA-018.
-  - Bewegung des Pferdes zu Krippe und Tränke (Kopf wenden, Fressen, Trinken): STA-011.
+    Wechsel, Hinweis-Ebene bei Verlust der 3D-Darstellung, Bildraten-Anzeige, Testhaken des Stalls:
+    STA-016.
+  - Wann eine Box welchen Zustand hat (Regeln 14, 21): STA-002, STA-007, STA-008.
+  - Wann Hunger und Durst offen sind (Regeln 14, 18): STA-002, STA-008.
+  - Bewegung des Pferdes zu Krippe und Tränke (Kopf wenden, Fressen, Trinken) und Nachweis mit dem
+    echten Pferd und Pony, dass das Maul sie erreicht: STA-011. Nachweis in der Nahansicht, dass
+    Pferd und Pony sie nicht verdecken: STA-013.
   - Stall und Reitplatz nie gleichzeitig im Grafikspeicher als Mechanik der Engine: STA-004.
-  - Geteilte Geometrie und ruhige Stufe der Pferde: STA-005. Pony-Körperbau: STA-009. Aussehen von
-    Decke, Sattel und Zaum: STA-010.
+  - Geteilte Geometrie, ruhige Stufe und Kennzahlen der Pferde: STA-005. Pony-Körperbau: STA-009.
+    Aussehen und Kennzahlen von Decke, Sattel und Zaum: STA-010.
   - Mindestens 50 fps im Stall, Messung am Gerät (Regel 9): STA-024.
   - Stall-Atmosphäre (Regel 35): STA-006.
 
@@ -180,12 +233,17 @@ Front je Zustand der Box und je Stand von Krippe und Tränke, Waschplatz.
 - [ ] Die Krippe hängt an der Kopfwand mittig vor dem Platz des Pferdes, die Tränke in der hinteren
   Ecke der Kopfwand. Das ist in allen 8 Boxen gleich (Regeln 15, 18).
 - [ ] Krippe und Tränke sind getrennt und klar voneinander zu unterscheiden (Regeln 15, 18).
+- [ ] Für Pferd und Pony ist je ein Platz in der Box festgelegt, in allen 8 Boxen gleich: parallel
+  zur Front, eine Körperseite zur Gasse, Kopf zur Kopfwand. Die Brust steht bei Pferd und Pony im
+  selben Abstand zur Kopfwand (Regeln 12, 18, 19).
 - [ ] Krippe und Tränke hängen so, dass ein Pferd (Widerristhöhe etwa 1,65 m) und ein Pony (etwa
   1,40 m) von ihrem Platz aus Heu und Wasser mit dem Maul erreichen können, ohne Schritt und ohne
-  Drehen. Geprüft wird rechnerisch mit den Körpermaßen beider Größen (Regeln 12, 18, 19).
+  Drehen. Geprüft wird rechnerisch: das Pferd mit seinen Körpermaßen, das Pony mit den Maßen des
+  Pferdes im Verhältnis 1,40 : 1,65 (Regeln 12, 18, 19).
 - [ ] Bei ausgeblendeter Front verdeckt ein Pferd oder Pony, das ruhig an seinem Platz steht, aus
   der Stallgasse mit Blick gerade auf die Box weder die Krippe noch die Tränke. Geprüft wird
-  rechnerisch mit den Körpermaßen beider Größen (Regeln 6, 12, 36).
+  rechnerisch: das Pferd mit seinen Körpermaßen, das Pony mit den Maßen des Pferdes im Verhältnis
+  1,40 : 1,65 (Regeln 6, 12, 36).
 
 ### Krippe und Tränke
 - [ ] Die Krippe jeder Box kann leer sein oder Heu enthalten. Die Tränke jeder Box kann wenig Wasser
@@ -291,10 +349,13 @@ Front je Zustand der Box und je Stand von Krippe und Tränke, Waschplatz.
   „Darstellungs-Stufen", Speicher), „Tests" (Budget), „Entscheidungen" (keine Echtzeit-Schatten,
   Szenen-Slots, Schnittansicht, Krippe vor dem Kopf und Tränke in der hinteren Ecke der Kopfwand),
   „Umsetzungswellen und Datei-Ownership" (Szenen-Kette in Welle 2)
-- Vorgänger: STA-001 (Zahl der Boxen), STA-004 (Szenen-Slots der Engine), STA-005
-  (Pferde-Darstellung: Kennzahlen für Abschätzung und Obergrenzen)
+- Vorgänger: STA-001 (Zahl der Boxen), STA-004 (Szenen-Slots der Engine, Testzugang, Abfrage des
+  Grafikspeichers), STA-005 (Pferde-Darstellung: Körpermaße und Kennzahlen für Prüfung,
+  Abschätzung und Obergrenzen)
 - Gleiche Welle, parallel: STA-007, STA-008, STA-009, STA-010, STA-015
-- Nachfolger: STA-011, STA-013, STA-014 (darauf aufbauend STA-016, STA-018, STA-020)
+- Nachfolger: STA-011 (Maul erreicht Krippe und Tränke), STA-013 (schaltet Front, Tür, Vorräte und
+  Zustand der Box; nächstes Glied der Szenen-Kette), STA-014 (darauf aufbauend STA-016, STA-018,
+  STA-020, STA-022)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

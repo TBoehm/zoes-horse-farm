@@ -17,7 +17,8 @@ eines Pferdes nach den Regeln des Konzepts und liefert genau eine Reaktion. Ober
 Klang bilden die Reaktion später nur ab und enthalten selbst keine Regeln. Deshalb entsteht die
 Fachlogik zuerst, als reine Funktionen und vollständig per Test abgesichert (TDD).
 
-Welle laut Architektur: 1 (PR „Grundlagen").
+Welle laut Architektur: 1 (PR „Grundlagen"), parallel zu STA-003, STA-004, STA-005 und STA-006.
+Dieses Ticket teilt mit keinem von ihnen eine Datei.
 
 Sichtbar für das Kind: nichts. Es gibt noch keinen Stall-Bildschirm und keinen Spielstand für den
 Stall. STA-001 liefert die festen Daten (Boxen, Vorgaben, Werkzeuge, Stellen, Spielwerte) und die
@@ -36,16 +37,22 @@ auf, statt Regeln selbst zu entscheiden.
     (`applyRideNeeds`, `feed`, `water`, `groomStroke`, `groomSpot`, `pet`, `muckOut`, `bedDown`,
     `canBedDown`, `startAftercare`, `setBlanket`, `REACTIONS`).
   - Regel 19 (Fortschritt beim Putzen): `domain/stable/grooming.js` (`spotDone`, `toolDone`,
-    `suggestedTool`, `spotDirt`).
+    `suggestedTool`, `spotDirt`). Die Datei hat STA-001 mit den Konstanten angelegt; dieses Ticket
+    ergänzt dort nur diese Funktionen.
   - Regel 24 (Übergang „versorgt"): ergibt sich aus der Rückgabe der Pflege-Funktionen und
     `hasOpenNeeds`.
   - Regel 25 („mindestens", Box fest): `domain/stable/unlocks.js` (`metBoxes`).
   - Regeln 8, 25, 27, 33 (Bestand): `domain/stable/roster.js` (`pendingMoveIns`, `moveIn`,
-    `resetStable`).
+    `resetStable`). Ein Einzug in eine Box, die schon ein Pferd hat, ändert nichts.
   - Bereinigung fehlerhafter Pferde-Angaben als reine Funktion (`sanitizeHorse`, SRT-Regel 47);
-    STA-007 nutzt sie für den Spielstand.
+    STA-007 nutzt sie für den Spielstand. Die Zahl der gegebenen Extras wird dabei auf 0 bis zur
+    Grenze begrenzt (Architektur, Abschnitt „Datenformat").
   - Reine Funktionen ohne Speichern, ohne Zeit, ohne Zufall, ohne Oberfläche. Spielwerte kommen
     als Parameter aus `TUNING.stable`.
+  - Datei-Ownership: `horse-record.js`, `care.js`, `unlocks.js` und `roster.js` (alle in
+    `domain/stable/`) sind neu und gehören nur diesem Ticket. Kein Smoke-Test: Es gibt nichts
+    Sichtbares; geprüft wird per Unit-Test (TDD), dazu der Eigenschafts-Test aus dem Abschnitt
+    „Tests" der Architektur (beliebige Folgen von Pflege-Aktionen erzeugen nie ein Bedürfnis).
   - Die Liste der Reaktionen ist geschlossen. Zuordnung der Wörter in den Akzeptanzkriterien:
 
     | Reaktion im Ticket | Architektur (`REACTIONS`) |
@@ -74,27 +81,37 @@ auf, statt Regeln selbst zu entscheiden.
     Reiteinheit: STA-008.
   - Navigation und was gerade gewählt ist (Regel 20, zweiter Teil): STA-003.
   - Darstellung von Schmutz, Schweiß, Glanz und Decke: STA-010. Bewegungen des Pferdes: STA-011.
-  - Kopf zum Futter bzw. zur Tränke, Krippe und Tränke zeigen Hunger und Durst (Regel 15): STA-011,
-    STA-012, STA-013, STA-018. Die Fachlogik liefert dafür nur, welche Bedürfnisse offen sind.
+  - Kopf zum Futter bzw. zur Tränke, Krippe und Tränke zeigen Hunger und Durst (Regel 15): STA-011
+    (Bewegung des Kopfes), STA-012 (Krippe und Tränke je Box schaltbar), STA-013 (setzt Haltung,
+    Krippe und Tränke aus dem Bestand), STA-018 (Prüfung Ende zu Ende). Die Fachlogik liefert dafür
+    nur, welche Bedürfnisse offen sind.
+  - Zustand der Box im Bild (Regeln 21, 32): STA-012 (Darstellung der drei Zustände), STA-013
+    (setzt ihn aus dem Bestand), STA-020 (Ausmisten und Einstreuen bedienen). Die Fachlogik liefert
+    nur den Zustand.
   - Nasses Fell nach dem Abspritzen (Regel 22; nur zum Anschauen, nicht gespeichert, kein Teil des
-    Pferde-Zustands): STA-010, STA-013.
-  - Zufriedene Reaktion beim letzten Bedürfnis, sichtbar und hörbar (Regel 17): STA-010, STA-011,
-    STA-018 bis STA-020. Ihr Zeitpunkt nach Trockenführen und Abspritzen (erst wenn das Pferd wieder
-    in seiner Box steht): STA-020.
+    Pferde-Zustands): STA-010 (Darstellung), STA-013 (Ablauf).
+  - Zufriedene Reaktion beim letzten Bedürfnis, sichtbar und hörbar (Regel 17): STA-010 (Glanz),
+    STA-011 (Bewegung), STA-006 (Klang). Ausgelöst wird sie vom gemeinsamen Pflege-Weg des
+    Stall-Bildschirms (STA-016); STA-018 bis STA-020 rufen ihn nur auf. Ihr Zeitpunkt nach
+    Trockenführen und Abspritzen (erst wenn das Pferd wieder in seiner Box steht): STA-020.
+  - Zuordnung jeder Reaktion zu Bewegung, Klang und Text: STA-016 (vollständig für die Liste
+    dieses Tickets). Streicheln ist dort die erste Aktion; die übrigen Aktionen: STA-018 bis
+    STA-020.
   - Bedienung der Pflege mit Ziehen und Antippen (Regeln 18, 23: welche Stelle zählt, Futter
-    bleibt gewählt, ein neuer Tipp wirkt sofort), Texte und Klang der Reaktionen: STA-014, STA-018,
-    STA-019, STA-020.
+    bleibt gewählt, ein neuer Tipp wirkt sofort): STA-014, STA-018, STA-019, STA-020.
   - Einstreuen ausgrauen, solange die Box schmutzig ist (Regel 21): STA-020. Die Fachlogik sagt
     nur, ob Einstreuen wählbar ist.
   - Ablauf von Trockenführen und Abspritzen (Dauer, vorzeitig beenden): STA-013, STA-020.
   - Reiten trotz offener Bedürfnisse (Regel 16, erster Satz): STA-021.
-  - Ankündigung und Einzugs-Moment: STA-022. Ab wann ein Einzug als geschehen gilt (Regel 26):
-    STA-003 (Navigation), STA-007 (Speichern), STA-022. „Fortschritt löschen" im Spielstand:
-    STA-007; Sicherheitsabfrage: STA-022.
+  - Neu erfüllte Einzugs-Bedingungen nach einer Pflege melden: STA-007 (Dienst), STA-016
+    (Registrier-Stelle im gemeinsamen Pflege-Weg). Ankündigung und Einzugs-Moment: STA-022. Ab wann
+    ein Einzug als geschehen gilt (Regel 26): STA-003 (Navigation), STA-007 (Speichern), STA-022.
+    „Fortschritt löschen" im Spielstand: STA-007; Sicherheitsabfrage: STA-022.
 
 ## Design (SSoT)
-Kein UI. Reine Fachlogik; die Reaktionen werden erst mit STA-010, STA-011 und STA-018 bis STA-020
-sichtbar und hörbar.
+Kein UI. Reine Fachlogik; die Reaktionen werden erst im Stall-Bildschirm sichtbar und hörbar:
+Streicheln mit STA-016, die übrigen Aktionen mit STA-018 bis STA-020 (Darstellung aus STA-010 und
+STA-011, Klang aus STA-006).
 
 ## Akzeptanzkriterien
 Geprüft wird die Fachlogik. „Reaktion" meint die Rückmeldung der Fachlogik auf eine Pflege-Aktion
@@ -113,6 +130,9 @@ Startzustand:
   unlesbare fällt auf die Vorgabe seiner Box zurück. Ein Putz-Stand behält nur bekannte Werkzeuge
   und Stellen und höchstens die festgelegte Zahl Striche je Stelle; ein Putz-Stand, in dem alles
   fertig ist, gilt als erfüllte Sauberkeit (SRT-Regel 47).
+- [ ] Beim Lesbar-Machen wird die Zahl der gegebenen Extras auf 0 bis zur festgelegten Grenze
+  begrenzt: Eine lesbare, aber zu große Zahl (z. B. 7 bei Grenze 3) bleibt nicht stehen, sondern
+  gilt als die Grenze (Regel 18, SRT-Regel 47).
 
 Bedürfnisse entstehen (Wirkung auf das Pferd):
 
@@ -262,6 +282,8 @@ Bestand:
   (Regeln 25, 27).
 - [ ] Jede Bedingung bringt genau ein Pferd: Für eine belegte Box steht nie wieder ein Einzug an,
   auch wenn ihre Bedingung weiter erfüllt ist (Regel 25).
+- [ ] Ein Einzug in eine Box, die schon ein Pferd hat, ändert nichts: Das Pferd behält Name,
+  Aussehen und Zustand (Regeln 25, 27, SRT-Regel 47).
 - [ ] Zurücksetzen entfernt alle Pferde außer dem Startpferd. Das Startpferd behält Name, Größe,
   Fellfarbe und Abzeichen und ist danach das gewählte Pferd (Regel 33).
 - [ ] Nach dem Zurücksetzen ist der Versorgt-Zähler 0, keine Einzugs-Bedingung ist als erfüllt
@@ -282,6 +304,7 @@ Bestand:
   (`HorseRecord`, Bereinigung), „Fachlogik (domain/stable)" mit der Tabelle „Reaktionen", „Tests"
 - Vorgänger: STA-001 (feste Daten, Spielwerte; die Nachbar-Regel der Boxen liegt dort)
 - Nachfolger (bauen direkt auf dieser Logik auf): STA-007
+- Gleiche Welle, parallel: STA-003, STA-004, STA-005, STA-006
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

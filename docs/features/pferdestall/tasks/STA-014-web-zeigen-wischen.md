@@ -19,8 +19,9 @@ Box).
 
 Ist: Das Spiel wertet Zeiger nur für Buttons und den Joystick aus. Es kann nicht feststellen, welche
 Box oder welche Stelle am Pferd unter dem Finger liegt, und kennt kein Wischen. STA-013 stellt die
-Pferde in die Boxen (eine Körperseite zur Stallgasse, Kopf vor Krippe und Tränke) und blendet in der
-Nahansicht die Vorderwand der gezeigten Box aus.
+Pferde in die Boxen (eine Körperseite zur Stallgasse, Kopf vor Krippe und Tränke), blendet in der
+Nahansicht die Vorderwand der gezeigten Box aus und gibt an, wo Krippe, Tränke, Boden der Box und
+Schild auf dem Bildschirm liegen.
 
 Soll: Die Pflege lebt davon, dass das Kind Dinge im Stall trifft: eine Box antippen, mit dem
 Striegel über den Rücken wischen, eine Karotte zum Kopf des Pferdes ziehen. Dieses Ticket liefert
@@ -34,13 +35,32 @@ Festlegungen aus Konzept und Architektur, die dieses Ticket umsetzt:
 - In der Gasse gehört das Pferd zum Treffer seiner Box (Regel 4). Die Box-Schilder aus STA-016
   fangen keine Zeiger ab; ein Tipp auf ein Schild trifft die Box dahinter.
 - Beim Füttern zählt beim Antippen jede Stelle des Pferdes, beim Ziehen nur der Kopf (Regel 18). Der
-  Treffer am Kopf ist großzügig: Er umfasst den ganzen Kopf, nicht nur das Maul.
+  Treffer am Kopf ist großzügig: Er umfasst den ganzen Kopf, nicht nur das Maul. Hält das Pferd den
+  Kopf an Krippe oder Tränke, kann dieser Treffer auf dem Bildschirm über ihnen liegen; dann gilt
+  der Kopf.
+- Die abgewandten Beine und Hufe bekommen vergrößerte Treffer, damit alle 14 Körperstellen ohne
+  Drehen erreichbar sind (Regel 19).
 - Ein Ziehen darf auf dem Button des Werkzeugs bzw. Futters beginnen oder, wenn es schon gewählt
   ist, direkt im Bild (Regel 23). Die Zeiger-Auswertung nimmt deshalb auch ein Ziehen an, das auf
   einem Button der Oberfläche beginnt und ins Bild führt.
 - Treffer werden rechnerisch gegen einfache Volumen geprüft, die an den Knochen des Pferdes hängen.
   Das ist ohne Browser testbar und folgt jeder Bewegung des Pferdes. Die Volumen folgen auch dem
   Pony-Körperbau aus STA-009 (Vorgänger).
+
+Prüfweg: Der Stall ist erst ab STA-016 im Browser bedienbar, Buttons für Futter und Werkzeuge gibt
+es erst ab STA-018 bis STA-020. Dieses Ticket hat deshalb keine eigene Smoke-Datei.
+- Treffer werden als Unit-Test nachgewiesen (Strahl gegen die Volumen, für Pferd und Pony, mit den
+  Kameras aus STA-013).
+- Die Zeiger-Kriterien werden als Unit-Test der Auswertung mit Ereignisfolgen nachgewiesen: Maus,
+  Finger, Stift, Beginn auf einem Button, Abbruch, zweiter Zeiger, Loslassen außerhalb.
+- „Kein Scrollen, kein Zoomen" und das Ziehen ab Button werden Ende zu Ende im Smoke späterer
+  Tickets nachgewiesen: im Bild mit der Hand in STA-016 (`tests/smoke/stable.spec.js`), ab Button in
+  STA-018 bis STA-020 (je eigene Smoke-Datei).
+
+Gleiche Welle, aber kein Vorgänger: STA-010 (Decke) und STA-011 (Kopf drehen, Huf heben).
+Akzeptanzkriterien, die eine Decke oder eine Bewegung des Pferdes nennen, werden hier an den Knochen
+und Haken aus STA-005 geprüft (Kopf gedreht und Huf gehoben als vorgegebene Stellung der Knochen,
+Decke als gesetzter Haken). Im Bild sichtbar werden sie mit STA-010 und STA-011 (gemeinsamer PR).
 
 ## Ziel
 Jeder Tipp und jedes Wischen im Stall landet verlässlich auf dem, was das Kind meint: der Box, der
@@ -55,19 +75,29 @@ Körperstelle, dem Pferd, der Tränke oder dem Boden der Box.
   Ziel; Ziehen ab Button oder im Bild; Antippen; ein neuer Tipp wirkt sofort; am PC genügt die
   Maus).
 - In, Module laut Architektur: `src/adapters/view3d/stable/pick-math.js` (rein),
-  `src/adapters/view3d/stable/hit-volumes.js`, `pick(ray, filter)` an der Stall-Szene mit den
-  Treffern `box`, `spot`, `pet`, `horse`, `mouth`, `trough`, `bedding`,
-  `src/adapters/input/pointer-surface.js`, `src/adapters/input/stroke-gesture.js` (rein).
-- In: `pointer-surface.js` wertet Zeiger auf der Bühne aus und nimmt zusätzlich ein Ziehen an, das
-  auf einem dafür angemeldeten Button beginnt. Abbruch (`pointercancel`), zweiter Finger und
-  Loslassen außerhalb der Bühne sind geregelt.
+  `src/adapters/view3d/stable/hit-volumes.js`, `pick(ray, filter)` an der Stall-Szene
+  (`stable-scene.js`, nach STA-012 und STA-013) mit den Treffern `box`, `spot`, `pet`, `horse`,
+  `mouth`, `trough`, `bedding`, `src/adapters/input/pointer-surface.js`,
+  `src/adapters/input/stroke-gesture.js` (rein).
+- In: Treffer je Filter laut Architektur: in der Gasse `box` (das Pferd gehört zum Volumen seiner
+  Box); in der Nahansicht mit Werkzeug `spot`, mit der Hand `pet`, mit Futter `mouth` (Ziel beim
+  Ziehen) oder `horse` (Ziel beim Antippen), mit Wasser `trough`, mit Mistgabel oder Stroh
+  `bedding`.
+- In: `pointer-surface.js` wertet Zeiger auf der Bühne aus (Pointer Events mit Capture,
+  `touch-action: none`) und nimmt zusätzlich ein Ziehen an, das auf einem dafür angemeldeten Button
+  beginnt. Abbruch (`pointercancel`), zweiter Finger und Loslassen außerhalb der Bühne sind
+  geregelt.
 - In: Bildschirm-Koordinaten aller Ziele für Tests (Grundlage für den Testhaken des
-  Stall-Bildschirms in STA-016 und für die Prüfung nach Regel 36).
+  Stall-Bildschirms in STA-016 und für die Prüfung nach Regel 36). Die Lage von Schild, Krippe,
+  Tränke und Boden der Box auf dem Bildschirm liefert schon STA-013; hier kommen die Körperstellen
+  und der Kopf des Pferdes dazu.
 - In: Der Mindest-Weg eines Strichs ist ein Spielwert (`TUNING.stable.strokeMinTravel` aus STA-001,
   Anteil der kürzeren Bildschirmseite).
 - Out: Was ein Treffer bewirkt: Box öffnen und Streicheln (STA-016), Füttern und Tränken (STA-018),
   Putzen (STA-019), Ausmisten und Einstreuen (STA-020). Dazu gehört, dass ein Futter gewählt bleibt,
   wenn es kein Ziel trifft (STA-018).
+- Out: Zeiger an die Bühne des Stall-Bildschirms anbinden, Nachweis „kein Scrollen, kein Zoomen" im
+  Browser (STA-016); Ziehen ab Button im Browser (STA-018 bis STA-020).
 - Out: Wie viele Striche eine Körperstelle fertig machen und was Antippen dort bewirkt (Fachlogik,
   STA-002).
 - Out: Buttons, ihr Layout und der freie Bereich um das Pferd; Box-Schilder; Symbol der Hand, des
@@ -118,8 +148,11 @@ Treffer in der Nahansicht:
 - [ ] Bei gewähltem Wasser trifft der Zeiger an der Tränke die Tränke, beim Antippen und beim
   Loslassen nach einem Ziehen. Am Pferd und an der Krippe gibt es mit Wasser keinen Treffer
   (Regel 18).
-- [ ] Ein Futter, das neben dem Pferd, an der Tränke oder an der Krippe losgelassen oder angetippt
-  wird, ergibt keinen Treffer (Regel 18).
+- [ ] Ein Futter, das neben dem Pferd, an der Tränke oder an der Krippe außerhalb des Treffers am
+  Kopf losgelassen oder angetippt wird, ergibt keinen Treffer (Regel 18).
+- [ ] Hält das Pferd den Kopf an Krippe oder Tränke und liegt der Punkt des Loslassens bzw.
+  Antippens im Treffer am Kopf, gilt bei gewähltem Futter der Kopf, auch wenn der Punkt zugleich auf
+  der Krippe oder der Tränke liegt (Regel 18).
 - [ ] Bei gewählter Mistgabel oder gewähltem Stroh trifft der Zeiger auf dem Boden der Box die Box
   als Ziel (Regeln 21, 23).
 - [ ] Die Treffer folgen der Bewegung des Pferdes: Dreht es den Kopf oder hebt es einen Huf, trifft
@@ -174,6 +207,9 @@ Antippen, Ziehen und Wischen:
   „Entscheidungen" (rechnerische Treffer), „Tests"
 - Vorgänger: STA-005 (Pferde-Darstellung), STA-009 (Pony-Körperbau), STA-012 (Stall-Szene), STA-013
   (Stall-Pferde und Kamera)
+- Gleiche Welle, kein Vorgänger: STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung)
+- Nachfolger: STA-016 (Stall-Bildschirm), STA-018 (Füttern und Tränken), STA-019 (Putzen), STA-020
+  (Box und Nach dem Ritt)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

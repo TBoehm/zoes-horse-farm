@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-001, STA-005, SRT-017]
+depends_on: [STA-001, STA-005, SRT-016, SRT-017]
 effort: L
 ---
 ## Kontext
@@ -19,11 +19,16 @@ verkleinertes Pferd, es hat einen eigenen Körperbau (Regel 12). Es reitet und s
 
 Welle 2 laut Architektur (PR „Grundlagen"), erstes Glied der Kette STA-009 → STA-010 → STA-011 an
 der Pferde-Darstellung. Für das Kind unsichtbar: Ein Pony ist erst im Stall zu sehen (STA-016 und
-folgende; Größe wählen mit STA-017) und mit STA-015 und STA-021 auf dem Reitplatz. Bis dahin zeigen
-Reitplatz, Koppel und „Mein Pferd" weiter nur die Größe Pferd.
+folgende; Größe wählen mit STA-017). Auf dem Reitplatz stellt es STA-015 dar; das Kind sieht es
+dort erst mit STA-017 und STA-021. Bis dahin zeigen Reitplatz, Koppel und „Mein Pferd" weiter nur
+die Größe Pferd.
 
-Vergleichsbasis: „Vor diesem Ticket" meint den Stand zu Beginn dieses Tickets, mit SRT-016 (Abwurf
-sichtbar), SRT-017 (Pferde-Anatomie) und STA-005.
+Vorgänger: STA-001 (Werte der Größen), STA-005 (Pferde-Darstellung mit geteilter Geometrie),
+SRT-016 (sichtbare Berührung beim Abwurf) und SRT-017 (Pferde-Anatomie, Körpermaße). Alle vier sind
+zu Beginn dieses Tickets auf dem Basis-Branch.
+
+Vergleichsbasis: „Vor diesem Ticket" meint den Stand zu Beginn dieses Tickets, mit SRT-016,
+SRT-017 und STA-005.
 
 Ist:
 - Es gibt genau einen Körperbau: das Reitpferd mit etwa 1,65 m Widerristhöhe. Ruhepose, Form,
@@ -33,7 +38,8 @@ Ist:
   Haltung, mit der das Pferd bei einem Abwurf die Stange streift (SRT-016), sind feste Werte für
   das Pferd.
 - STA-005 kennt die Angabe der Größe an der Pferde-Darstellung, lässt aber nur die Größe Pferd zu.
-  Die geteilte Geometrie hat die Größe schon im Schlüssel.
+  Die geteilte Geometrie hat die Größe schon im Schlüssel. Die Kennzahlen der Pferde-Darstellung
+  (Dreiecke je Detailstufe) gibt es nur für die Größe Pferd.
 - STA-001 hat die Werte Pferd und Pony festgelegt und für das Pony vorläufige Abstände hinterlegt
   (Werte des Pferdes mal 1,40 : 1,65, dem Verhältnis der Widerristhöhen).
 
@@ -52,9 +58,15 @@ Soll:
 | Sprung | sauber über die Stange; beim Abwurf sichtbare Berührung (SRT-Regel 23) | genauso, mit der Beinhaltung des Ponys |
 
 Sprung: Flughöhen und Abwurf-Risiko kommen aus der Reit-Simulation und sind für beide Größen gleich
-(Regel 13). Dieses Ticket passt nur die Haltung des Ponys an, damit sein Sprung zu diesen Flughöhen
-passt. Geprüft wird hier an der Pferde-Darstellung mit denselben Sprung-Vorgaben wie beim Pferd.
-Auf dem Reitplatz ist das Pony erst mit STA-015 zu sehen; STA-015 prüft den Sprung dort im Ritt.
+(Regel 13). Dieses Ticket liefert die Sprung-Bewegung des Ponys selbst: die Beinhaltung über dem
+Hindernis beim sauberen Sprung und die sichtbare Berührung der Stange beim Abwurf. Geprüft wird
+hier an der Pferde-Darstellung mit denselben Sprung-Vorgaben wie beim Pferd. Auf dem Reitplatz ist
+das Pony erst mit STA-015 zu sehen; STA-015 prüft den Sprung dort nur noch im Ritt.
+
+Fällt die Prüfung im Ritt in STA-015 durch, gibt es zwei mögliche Ursachen. Liegt sie in der
+Sprung-Bewegung oder im Körperbau, wird sie in den Modulen dieses Tickets behoben, und die
+Akzeptanzkriterien dieses Tickets gelten danach weiter. Liegt sie in den Längen-Werten je Größe,
+korrigiert STA-015 diese Werte.
 
 ## Ziel
 Ein Pony sieht aus wie ein echtes Pony und nicht wie ein verkleinertes Pferd. Es bewegt sich in
@@ -69,7 +81,8 @@ allen Gangarten und im Sprung so geschmeidig wie das Pferd, und der Reiter sitzt
     die Grundlage für die Wahl der Größe in STA-017.
   - Regel 13 (Teil) und SRT-Regel 23: Das Pony springt wie das Pferd. Bei einem sauberen Sprung
     geht es sichtbar über die Stange, bei einem Abwurf berührt es die Stange sichtbar. Die
-    Sprung-Bewegung liest ihre Maße dafür aus dem Größenprofil (Grundlage: SRT-016).
+    Sprung-Bewegung liest ihre Maße dafür aus dem Größenprofil (Grundlage: die Streif-Bewegung aus
+    SRT-016).
   - Module laut Architektur (Abschnitt „Pferd (`view3d/horse/`)"):
     - `src/adapters/view3d/horse/profile.js`: Größenprofil mit Ruhepose und Geometrie-Tabellen je
       Größe. Die Größe ist ein Profil an der Quelle und keine Skalierung des fertigen Pferdes
@@ -80,21 +93,37 @@ allen Gangarten und im Sprung so geschmeidig wie das Pferd, und der Reiter sitzt
       Hindernis und Streif-Haltung beim Abwurf je Profil.
     - `createHorse({ size })` und `setAppearance({ size })` mit den Größen `horse` und `pony`; ein
       Wechsel der Größe tauscht die Geometrie zwischen zwei Bildern.
+    - Geteilte Geometrie (`geometry-cache.js` aus STA-005) auch für die Größe `pony`: eigener
+      Geometrie-Satz je Größe und Detailstufe, voll dargestellt und ruhig.
     - Mähne und Schweif des Ponys; Sattel, Zaum, Zügel, Bandagen und Sitz des Reiters je Profil.
     - Maße beider Profile über `anatomy-metrics.js` aus SRT-017.
     - Durchgängigkeits-Prüfungen der Bewegung (`continuity.test.js`) für beide Profile.
+  - Datei-Ownership laut Architektur: `src/adapters/view3d/horse/index.js` hat zu jeder Zeit genau
+    einen Besitzer (Kette STA-009 → STA-010 → STA-011, nach STA-005). Dieses Ticket ist das erste
+    Glied: Es schaltet dort nur die Größe `pony` frei. Die Haken für Pflege-Optik (`setLook`,
+    `setBlanket`, `setTack`) und Pflege-Bewegung (`setCare`, `emote`) bleiben leer.
+  - Die Kennzahlen der Pferde-Darstellung aus STA-005 (Dreiecke je Detailstufe, voll dargestellt
+    und ruhig; geteilte Geometrie je Größe und Detailstufe) sind auch für die Größe Pony abrufbar.
+    STA-013 zählt damit die echten Pferde und Ponys im Stall.
   - Render-Vergleich Pferd neben Pony für die Sicht-Prüfung, dazu Bildfolgen des Sprungs (sauber
     und mit Abwurf) für beide Größen.
   - Das Maß der sichtbaren Länge im Stand (vorderster bis hinterster Punkt des Körpers) für beide
     Profile, abrufbar über `anatomy-metrics.js`, auch getrennt nach vorn und nach hinten vom
     Bezugspunkt der Reit-Simulation aus. An diesem Maß prüft STA-015 die vorläufigen Abstände aus
     STA-001.
+  - Tests: Unit-Tests für die Maße beider Profile, die Sprung-Haltung (sauber und mit Abwurf), die
+    Durchgängigkeit der Bewegung und die Kennzahlen. Eine eigene Smoke-Datei braucht dieses Ticket
+    nicht: Im Browser ist nichts Neues erreichbar. Die bestehenden Smoke-Tests bleiben unverändert
+    und grün (`tests/smoke/ride.spec.js` und `tests/smoke/profile.spec.js` ändert in Welle 2 nur
+    STA-007).
   - SRT-Konzept anpassen: Regel 24 (Körperbau des Ponys).
 - Out:
   - Abstände am Zaun und beim Rückwärtsrichten, Kamera und Reiter-Sicht beim Reiten, Pony auf dem
-    Reitplatz (Regeln 12, 13, 30): STA-015. STA-015 prüft dort auch den Sprung des Ponys im Ritt
-    (sauber und mit Abwurf); die Sprung-Bewegung selbst entsteht hier.
-  - Vorläufige Pony-Abstände als Werte (Regel 12): STA-001. Endgültig festlegen: STA-015.
+    Reitplatz (Regeln 12, 13, 30): STA-015. STA-015 prüft dort den Sprung des Ponys nur im Ritt
+    (sauber und mit Abwurf, Stange fällt im Moment der Berührung); die Sprung-Bewegung und die
+    sichtbare Berührung selbst liefert dieses Ticket.
+  - Vorläufige Pony-Abstände als Werte (Regel 12): STA-001. An der sichtbaren Länge aus diesem
+    Ticket prüfen, endgültig festlegen und bei Bedarf korrigieren: STA-015.
   - Flughöhen und Abwurf-Risiko (Regel 13, SRT-Regel 18): Reit-Simulation, für beide Größen gleich
     und hier unverändert. Wann die Stange fällt, bestimmt weiter die Simulation; mit den
     längenabhängigen Werten des Ponys prüft das STA-015 im Ritt.
@@ -103,7 +132,13 @@ allen Gangarten und im Sprung so geschmeidig wie das Pferd, und der Reiter sitzt
   - Schmutz, Decke, Sattel-Animation, Aalstrich des Falben am Pony: STA-010.
   - Fressen, Trinken, Huf geben, Reaktionen des Ponys: STA-011.
   - Pony in der Box, Kamera der Nahansicht je Größe: STA-013. Treffer am Pony: STA-014.
-  - Geteilte Geometrie und ruhige Stufe als Mechanik: STA-005.
+  - Platz des Ponys in der Box (Brust im selben Abstand zur Kopfwand wie beim Pferd) und die
+    rechnerische Prüfung, dass es Krippe und Tränke erreicht und nicht verdeckt: STA-012. STA-012
+    läuft parallel und rechnet das Pony deshalb als Pferd im Maßstab 1,40 : 1,65. Den Nachweis mit
+    dem Pony aus diesem Ticket führen STA-011 (Maul erreicht Krippe und Tränke) und STA-013 (Pony
+    verdeckt sie nicht); sie passen bei Bedarf die Werte im Layout an.
+  - Geteilte Geometrie und ruhige Stufe als Mechanik: STA-005. Nachweis der Obergrenzen des Stalls
+    mit echten Pferden und Ponys: STA-013.
 
 ## Design (SSoT)
 Kein UI. Referenz für den Körperbau sind die Tabelle im Kontext und der Render-Vergleich von Pferd
@@ -222,12 +257,13 @@ eine Bildfolge des Sprungs (sauber und mit Abwurf) für beide Größen.
   Abschnitte „Begriffe im Code", „Pferd (`view3d/horse/`)", „Tests" (Pony-Maße, Sicht-QA),
   „Entscheidungen" (Pony als Profil an der Quelle), „Umsetzungswellen und Datei-Ownership"
 - Vorgänger: STA-001 (Werte der Größen, vorläufige Pony-Abstände), STA-005 (Pferde-Darstellung),
+  [SRT-016](../../springreiten-trainer/tasks/SRT-016-web-abwurf-sichtbar.md) (sichtbare Berührung
+  beim Abwurf; Grundlage der Streif-Haltung je Profil),
   [SRT-017](../../springreiten-trainer/tasks/SRT-017-web-pferde-anatomie.md) (Körperbau des Pferdes,
   Körpermaße)
-- Verwandt: [SRT-016](../../springreiten-trainer/tasks/SRT-016-web-abwurf-sichtbar.md) (sichtbare
-  Berührung beim Abwurf; zu Beginn dieses Tickets schon auf `main`)
 - Gleiche Welle, parallel: STA-007, STA-008, STA-012
-- Nachfolger: STA-010, STA-011, STA-013, STA-014, STA-015, STA-017
+- Nachfolger: STA-010 (nächstes Glied der Kette), STA-011, STA-013, STA-014, STA-015 (prüft den
+  Sprung im Ritt und die Abstände an der sichtbaren Länge), STA-017
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

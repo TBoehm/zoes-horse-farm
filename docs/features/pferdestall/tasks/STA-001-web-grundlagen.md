@@ -19,7 +19,8 @@ Tickets der Welle 1 parallel starten können. Dazu gehört die Nachbar-Regel der
 bzw. welches Pferd als nächstes kommt): Fachlogik (STA-002) und Navigation (STA-003) brauchen sie
 beide und starten parallel, deshalb liegt sie bei den Daten.
 
-Welle laut Architektur: 0 (PR „Grundlagen").
+Welle laut Architektur: 0 (PR „Grundlagen"). Welle 0 hat nur dieses Ticket; es läuft vor allen
+anderen Stall-Tickets.
 
 Sichtbar für das Kind: nur die zwei neuen Fellfarben Falbe und Palomino in „Mein Pferd". Alle
 anderen Inhalte sind Daten, die noch kein Bildschirm anzeigt.
@@ -54,7 +55,8 @@ Kind kann sein Pferd schon jetzt als Falbe oder Palomino gestalten und reiten.
     `size.horse`, `size.pony` in i18n (DE + EN); Fell-Palette für Falbe und Palomino in
     `view3d/horse/coats.js`, damit jede Fellfarbe darstellbar ist.
   - Regeln 19 und 22 (Werkzeuge und Stellen als Daten): `domain/stable/grooming.js`, nur die
-    Konstanten `TOOLS`, `SPOTS`, `TOOL_SPOTS`, `BODY_TOOLS`.
+    Konstanten `TOOLS`, `SPOTS`, `TOOL_SPOTS`, `BODY_TOOLS`. Dieses Ticket legt die Datei an; die
+    Fortschritts-Funktionen ergänzt STA-002 in derselben Datei.
   - Regeln 14, 18, 19, 22 (Spielwerte): `TUNING.stable` in `domain/sim/tuning.js`
     (`minRidingTimeS`, `extrasLimit`, `strokesPerSpot`, `aftercareDurationS`, `strokeMinTravel`,
     `autoStrokeS`).
@@ -64,8 +66,14 @@ Kind kann sein Pferd schon jetzt als Falbe oder Palomino gestalten und reiten.
     am Körperbau aus STA-009 und legt sie endgültig fest.
   - Sichtbar: „Mein Pferd" bietet 7 statt 5 Fellfarben. Tests, die genau 5 Fellfarben erwarten,
     werden angepasst (Smoke `tests/smoke/profile.spec.js`, `view3d/horse/coats.test.js`).
-  - Die neuen Texte stehen laut Architektur im Bereich `i18n/stable.js`; STA-016 ergänzt dort die
-    übrigen Stall-Texte.
+  - Smoke: Die sichtbare Änderung liegt in „Mein Pferd" und wird im bestehenden
+    `tests/smoke/profile.spec.js` geprüft; eine neue Smoke-Datei entsteht nicht. Welle 0 hat nur
+    dieses Ticket, also ändert kein anderes Ticket die Datei zur selben Zeit (danach: STA-007, dann
+    STA-016).
+  - Die neuen Texte stehen laut Architektur im neuen Bereich `i18n/stable.js`. Dieses Ticket legt
+    die Datei mit seinen Texten an und nimmt sie in `STRING_AREAS` auf. STA-016 legt dort später je
+    Ticket des PRs „Stall" einen eigenen Abschnitt an; die Texte dieses Tickets bleiben unverändert
+    stehen.
   - SRT-Konzept anpassen: Regel 43 (Liste der Fellfarben: Fuchs, Brauner, Rappe, Schimmel, Schecke,
     Falbe, Palomino). Sonst wäre der dokumentierte Stand zwischen dem PR „Grundlagen" und dem PR
     „Stall" falsch.
@@ -73,13 +81,15 @@ Kind kann sein Pferd schon jetzt als Falbe oder Palomino gestalten und reiten.
   - Aalstrich und dunkle Beine des Falben, Fellfarben unter Schmutz: STA-010. Hier entsteht nur
     die Palette (Fell, Mähne, Schweif).
   - Größe wählen: STA-017. Körperbau des Ponys: STA-009.
-  - Längenabhängige Abstände beim Reiten anwenden und die Pony-Werte endgültig festlegen: STA-015.
+  - Längenabhängige Abstände beim Reiten anwenden (`domain/sim/size-tuning.js`) und die Pony-Werte
+    endgültig festlegen bzw. korrigieren: STA-015.
   - Fortschritts-Funktionen des Putzens, Pflege, Einzugs-Logik, Bestand (anstehende Einzüge, Einzug,
     Zurücksetzen): STA-002.
   - Pfeile und Pfeiltasten an die Nachbar-Regel anbinden: STA-003 (Navigation), STA-016 (Buttons,
     Ausgrauen).
   - Spielstand mit mehreren Pferden und Größe im Spielstand: STA-007.
-  - Texte der Einzugs-Bedingungen an freien Boxen (Regel 5) und alle übrigen Stall-Texte: STA-016.
+  - Texte der Einzugs-Bedingungen an freien Boxen (Regel 5): STA-016. Alle übrigen Stall-Texte:
+    STA-016 und die Tickets danach, je in ihrem Abschnitt von `i18n/stable.js`.
   - Nachweis der Putz-Dauer am fertigen Putzen (Regel 19): STA-019.
   - SRT-Konzept Regel 43, übrige Teile (Größe, Aussehen je Pferd): STA-016.
   - Alles, was einen Zustand hält oder ändert.

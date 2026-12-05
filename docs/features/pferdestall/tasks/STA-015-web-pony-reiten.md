@@ -24,7 +24,7 @@ Ist:
   Pferd aus SRT-017.
 - Standard-Kamera und Reiter-Sicht haben feste Abstände und Höhen für das Pferd.
 - Der Ritt-Bildschirm zeigt seit STA-007 Fellfarbe und Abzeichen des gewählten Pferdes, aber immer
-  in der Größe Pferd.
+  in der Größe Pferd. Seit STA-008 übergibt er der Ritt-Sitzung die Reiteinheit.
 - STA-009 liefert den Pony-Körperbau, die sichtbare Länge im Stand für Pferd und Pony (vorderster
   bis hinterster Punkt) und die Sprung-Bewegung des Ponys: Beinhaltung über dem Hindernis beim
   fehlerfreien Sprung und sichtbare Stangenberührung beim Abwurf.
@@ -45,6 +45,11 @@ Messung der Abstände: Die Abstände am Zaun und beim Rückwärtsrichten werden 
 beider Größen gemessen (sichtbare Länge aus `anatomy-metrics.js`, Spielwerte aus `tuningForSize`),
 als Unit-Test. Die Vergleichsbilder dienen nur der Sicht-Prüfung.
 
+Prüfung im Ritt: Fällt die Prüfung von Sprung und Berührung des Ponys durch, gibt es zwei mögliche
+Ursachen. Liegt sie in der Sprung-Bewegung oder der Pferde-Darstellung, wird sie in den Modulen von
+STA-009 behoben. Liegt sie in den hier gesetzten Längen-Werten des Ponys, korrigiert dieses Ticket
+diese Werte.
+
 ## Ziel
 Ein Pony reitet und springt genau wie ein Pferd und sieht dabei richtig aus: Es hält passend vor
 Zaun und Hindernis, und beide Kameras zeigen es so gut wie das Pferd.
@@ -54,10 +59,16 @@ Zaun und Hindernis, und beide Kameras zeigen es so gut wie das Pferd.
   (sonst dieselben Regeln und Spielwerte), Regel 30 (Reiten mit dem gewählten Pferd: Aussehen und
   Größe).
 - In, Module laut Architektur: `src/domain/sim/size-tuning.js` (`tuningForSize`), `TUNING.sizes` in
-  `src/domain/sim/tuning.js` (Pony-Werte an der sichtbaren Länge aus STA-009 prüfen und festlegen),
-  `src/application/ride-session.js` (Simulation mit den Spielwerten der Größe),
-  `src/adapters/ui/screens/ride-screen.js` (Aussehen und Größe des gewählten Pferdes),
-  `src/adapters/view3d/camera.js` (Standard-Kamera und Reiter-Sicht je Größe).
+  `src/domain/sim/tuning.js` (vorläufige Pony-Werte aus STA-001 an der sichtbaren Länge aus STA-009
+  prüfen, endgültig festlegen und bei Bedarf korrigieren), `src/application/ride-session.js`
+  (Simulation mit den Spielwerten der Größe), `src/adapters/ui/screens/ride-screen.js` (Aussehen und
+  Größe des gewählten Pferdes), `src/adapters/view3d/camera.js` (Standard-Kamera und Reiter-Sicht je
+  Größe).
+- In, Datei-Ownership laut Architektur: `ride-session.js` gehört nach STA-008 diesem Ticket.
+  `ride-screen.js` gehört nach STA-007 (nur Lesezugriff) und STA-008 (nur Übergabe der Reiteinheit)
+  diesem Ticket, danach STA-021 und STA-022.
+- In: Smoke in einer eigenen Datei `tests/smoke/ride-pony.spec.js` (vorbereiteter Spielstand, in dem
+  das gewählte Pferd ein Pony ist); `tests/smoke/ride.spec.js` bleibt unverändert.
 - In: SRT-Konzept anpassen: Nicht-Ziel „Keine Pferde mit unterschiedlichen Eigenschaften" (Ausnahme
   für die längenabhängigen Abstände des Ponys), Regel 9 (Rückwärtsrichten) und Regel 24 (Stopp an
   der Umzäunung): Abstände folgen der Länge des Ponys; Regeln 13 und 14: Kamera und Reiter-Sicht
@@ -65,13 +76,15 @@ Zaun und Hindernis, und beide Kameras zeigen es so gut wie das Pferd.
 - Out: Pony-Körperbau, Sattel und Sitz des Reiters (STA-009).
 - Out: Sprung-Bewegung des Ponys (Beinhaltung über dem Hindernis, sichtbare Stangenberührung beim
   Abwurf) und jede andere Änderung an der Pferde-Darstellung (STA-009). Dieses Ticket prüft den
-  Sprung nur im Ritt; zeigt die Prüfung einen Fehler, wird er in den Modulen von STA-009 behoben.
+  Sprung nur im Ritt. Zeigt die Prüfung einen Fehler in der Sprung-Bewegung, wird er in den Modulen
+  von STA-009 behoben. Liegt die Ursache in den hier gesetzten Längen-Werten je Größe, gehört die
+  Korrektur dieser Werte zu diesem Ticket.
 - Out: Größe wählen (STA-017). Ein anderes Pferd zum Reiten wählen, Sattel-Animation, „Zum Stall"
   (STA-021).
 - Out: Name des gewählten Pferdes in Begrüßung und Ergebnisanzeige (STA-007, STA-016, STA-021).
 - Out: Reiteinheit und Bedürfnisse durch Reiten (STA-008).
-- Out: Den Reitplatz nach einem Stallbesuch wieder laden: Der Ritt-Bildschirm fordert seine Szene
-  beim Öffnen an (STA-016).
+- Out: Den Reitplatz nach einem Stallbesuch wieder laden. Das macht der Stall-Bildschirm beim
+  Verlassen (STA-016); der Ritt-Bildschirm fordert keine Szene an.
 - Out: Jede Änderung an Absprungzone, Risiko, Tempo, Wendigkeit oder Wertung.
 
 ## Design (SSoT)
@@ -128,6 +141,7 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   angepasst), Regel 23 (gilt auch für das Pony)
 - Vorgänger: STA-007 (Spielstand mit gewähltem Pferd), STA-008 (Reiteinheit), STA-009
   (Pony-Körperbau, sichtbare Länge, Sprung des Ponys)
+- Nachfolger: STA-021 (Reiten mit dem gewählten Pferd)
 - Verwandt: [SRT-007](../../springreiten-trainer/tasks/SRT-007-web-spieltest-feedback.md)
   (Rückwärtsrichten), [SRT-016](../../springreiten-trainer/tasks/SRT-016-web-abwurf-sichtbar.md)
   (sichtbare Berührung beim Abwurf),

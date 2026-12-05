@@ -24,15 +24,20 @@ Ist (nach STA-016, STA-017, STA-008 und STA-018 bis STA-021):
   STA-008). Zu sehen ist davon nichts: keine Ankündigung, kein Zeichen, kein Einzug. Die Boxen 2 bis
   8 bleiben frei.
 - Die Ritt-Sitzung meldet neue Pferde (bei Rittende in den Angaben der Ergebnisanzeige, mitten im
-  Reiten als eigenes Ereignis). Die Pflege (STA-018 bis STA-020) meldet sie, wenn der
-  Versorgt-Zähler 5 bzw. 15 erreicht. Niemand zeigt die Meldungen an.
+  Reiten als eigenes Ereignis; STA-008). Im Stall meldet der gemeinsame Pflege-Weg
+  (`care-runner.js`, STA-016; genutzt von STA-018 bis STA-020) neue Pferde an seine
+  Registrier-Stelle, wenn der Versorgt-Zähler 5 bzw. 15 erreicht. Niemand zeigt die Meldungen an.
 - Der Stall-Bildschirm gibt der Navigation keine anstehenden Einzüge mit und führt beim Öffnen
   direkt zum Ziel des Einstiegs. Die Navigation (STA-003) kennt die Reihenfolge mit Einzügen und den
   Einzug während eines Besuchs schon.
 - Der Einzugs-Schritt ist nur über den Testhaken erreichbar und wird dort ohne Animation sofort
-  abgeschlossen (Zwischenstand aus STA-016).
+  abgeschlossen (Zwischenstand aus STA-016). Die Datei dafür (`move-in.js`) hat STA-016 mit fester
+  Schnittstelle und leerem Inhalt angelegt und registriert. Den Einzug speichert der
+  Stall-Bildschirm schon mit dem Beginn dieses Schritts (STA-016, Dienst aus STA-007).
 - „Aussehen/Name" hat die Fassung „nach dem Einzug" mit „Weiter" (STA-017). Der Ablauf, in dem das
-  Pferd vom Eingang der Stallgasse in seine Box geht, liegt in der Szene vor (STA-013).
+  Pferd vom Eingang der Stallgasse in seine Box geht, liegt in der Szene vor (STA-013). Der Bestand
+  setzt Krippe und Tränke jeder Box; in einer freien Box ist die Krippe leer, und in der Tränke
+  steht wenig Wasser (STA-013).
 - Die drei Einstiege in den Stall gibt es: Hauptmenü (STA-016), „Zum Stall" und „Zurück" aus der
   Parcours-Auswahl (STA-021).
 - „Fortschritt löschen" entfernt schon alle Pferde außer dem Startpferd (STA-007); die
@@ -55,6 +60,16 @@ Soll:
 Die Ankündigung nennt weder Name noch Box: „Ein neues Pferd zieht in deinen Stall ein!". Der Einzug
 läuft von selbst ab und gilt als geschehen und gespeichert, sobald er beginnt (Regel 26).
 
+Datei-Ownership laut Architektur:
+- Im Stall-Bildschirm füllt dieses Ticket nur `move-in.js`, ergänzt nur seinen Abschnitt in
+  `i18n/stable.js` und `styles/stable.css` (beide von STA-016 angelegt) und legt eine eigene
+  Smoke-Datei an. `stable-screen.js`, `care-runner.js` und `tests/smoke/stable.spec.js` gehören
+  STA-016 und bleiben unverändert.
+- Kette von `ride-screen.js`: STA-007 (nur lesen), STA-008 (nur die Übergabe der Reiteinheit),
+  STA-015, STA-021, danach dieses Ticket. STA-016 ändert die Datei nicht.
+- Dieses Ticket läuft in Welle 4 allein (nach STA-018 bis STA-021, vor STA-023). Es gibt keine
+  parallele Änderung an `courses/screens.js`, `menu.js` und den bestehenden Smoke-Tests.
+
 ## Ziel
 Das Kind erfährt sofort, wenn es ein neues Pferd verdient hat, sieht am Menüeintrag „Stall", dass
 ein Pferd wartet, erlebt im Stall den Einzug und gibt dem Pferd Namen und Aussehen.
@@ -70,7 +85,8 @@ ein Pferd wartet, erlebt im Stall den Einzug und gibt dem Pferd Namen und Ausseh
   - Regel 8 (Teil): Schritt 2 der Einstiegs-Reihenfolge (alle anstehenden Einzüge in Reihenfolge der
     Box-Nummer) und Einzug während eines Stallbesuchs.
   - Regel 10 (Teil): Geht während eines Einzugs die 3D-Darstellung verloren, gilt der Einzug als
-    abgeschlossen.
+    abgeschlossen; danach steht das Pferd in seiner Box, und „Aussehen/Name" erscheint.
+  - Regel 15 (Teil): Nach dem Einzug sind Krippe und Tränke der bezogenen Box gefüllt.
   - Regel 24 (Teil): Einblendung im Stall, wenn der Versorgt-Zähler eine Bedingung erfüllt.
   - Regel 27: Ein neues Pferd erscheint mit den Vorgaben seiner Box und ohne offene Bedürfnisse, mit
     sauberer Box und ohne Decke.
@@ -78,34 +94,62 @@ ein Pferd wartet, erlebt im Stall den Einzug und gibt dem Pferd Namen und Ausseh
   - Grenzfälle „Alle 8 Boxen belegt", „Zwei Bedingungen gleichzeitig erfüllt", „Bedingung im freien
     Modus erfüllt", „Bedingung in der Nahansicht erfüllt".
   - Module laut Architektur:
-    - `src/adapters/ui/screens/stable/move-in.js` (Ansicht `moveIn`): startet den Ablauf
-      `stable.play('moveIn', box)` aus STA-013 und zeigt den Text `stable.moveIn`. Nach dem Ankommen
-      folgt die zufriedene Reaktion des Pferdes (`emote('content')` aus STA-011 mit Glanz aus
-      STA-010, Schnauben und Wiehern aus STA-006), danach meldet das Modul `moveInDone`. Angemeldet
-      mit einer Zeile in `stable-screen.js`. Es ersetzt den Zwischenstand aus STA-016
-      (Einzugs-Schritt ohne Animation sofort abgeschlossen).
-    - Der Effekt `moveIn` der Navigation entsteht mit dem Eintritt in die Ansicht `moveIn`. Er legt
-      das Pferd sofort über `moveIn(store, box)` aus `src/application/stable-service.js` an (damit
-      gespeichert). Im Bild erscheint das Pferd über `play('moveIn')`, nicht über `setRoster`.
-      Krippe und Tränke der bezogenen Box setzt der Bildschirm dabei über `setSupplies` (Heu
-      darin, gefüllt).
-    - Verlust der 3D-Darstellung während des Einzugs: Der Bildschirm beendet den Ablauf sofort
+    - Dieses Ticket füllt `src/adapters/ui/screens/stable/move-in.js` (Ansicht `moveIn`). Es
+      ersetzt den Zwischenstand aus STA-016 (Einzugs-Schritt ohne Animation sofort abgeschlossen).
+      Eine Registrierzeile ist nicht nötig. Was das Modul braucht (Szene, Navigation, Lesemodell
+      des Stalls, Registrier-Stelle für neue Pferde, zufriedene Reaktion, Meldung bei Verlust der
+      3D-Darstellung), gibt ihm die feste Schnittstelle aus STA-016.
+    - Ablauf im Modul: Es startet `stable.play('moveIn', box)` aus STA-013 und zeigt den Text
+      `stable.moveIn`. Im Bild erscheint das Pferd über `play('moveIn')`, nicht über `setRoster`.
+      Ist das Pferd angekommen, führt das Modul den Bestand nach (`setRoster` mit dem Lesemodell):
+      Die Szene übernimmt das Pferd ohne Sprung, und Krippe und Tränke der Box sind gefüllt
+      (STA-013). Das Modul ruft `setSupplies` nicht selbst auf. Danach zeigt es die zufriedene
+      Reaktion des Pferdes (`emote('content')` aus STA-011 mit Glanz aus STA-010, Schnauben und
+      Wiehern aus STA-006) auf demselben Weg wie der gemeinsame Pflege-Weg; es baut keine zweite
+      Fassung dieser Reaktion. Zum Schluss meldet es `moveInDone`.
+    - Der Effekt `moveIn` der Navigation entsteht mit dem Eintritt in die Ansicht `moveIn`; beginnt
+      der Einstieg direkt mit einem Einzug, liefert ihn schon `enterStable`. Der Stall-Bildschirm
+      führt ihn seit STA-016 aus: Er legt das Pferd sofort über `moveIn(store, box)` aus
+      `src/application/stable-service.js` an (damit gespeichert). Dieses Ticket ändert daran
+      nichts; es prüft es mit dem Einzug im Spiel.
+    - Verlust der 3D-Darstellung während des Einzugs: Das Modul beendet den Ablauf sofort
       (`cancel()`, das Pferd steht in seiner Box) und meldet `moveInDone` (Navigation aus STA-003,
-      Hinweis-Ebene aus STA-016).
-    - Einstiegs-Reihenfolge: Der Stall-Bildschirm gibt der Navigation die anstehenden Einzüge mit
-      (`facts.pending` aus `pendingMoveIns`), beim Öffnen und während des Besuchs. Er stellt die
-      Ansichten `moveIn` und `editor` (`afterMoveIn`, Inhalt aus STA-017) dar.
-    - `src/adapters/ui/announce-toast.js` (aus `screens/profile/badge-toast.js` verallgemeinert):
-      Einblendung „neues Pferd" beim Reiten und im Stall (`CareOutcome.newHorses` der Pflege aus
-      STA-018 bis STA-020); Text `stable.announce`.
-    - `src/adapters/ui/screens/ride-screen.js`: Das Kommando `newHorses` der Ritt-Sitzung löst die
-      Einblendung aus, nach den Einblendungen der Auszeichnungen. Die Datei gehört laut Architektur
-      nach STA-021 diesem Ticket (Kette STA-015, STA-021, STA-022).
+      Hinweis-Ebene aus STA-016). Auch dann führt es den Bestand nach. Die zufriedene Reaktion
+      wird in diesem Fall nicht nachgeholt.
+    - Einstiegs-Reihenfolge: Der Stall-Bildschirm gibt der Navigation ab diesem Ticket die
+      anstehenden Einzüge mit (`facts.pending` aus `pendingMoveIns`), beim Öffnen und während des
+      Besuchs. Die Stelle dafür gehört zur festen Schnittstelle von `move-in.js`; bis zu diesem
+      Ticket liefert die Datei dort keine Einzüge. Die Ansicht `editor` (`afterMoveIn`) stellt
+      `appearance-editor.js` aus STA-017 dar.
+    - `src/adapters/ui/announce-toast.js` (aus `screens/profile/badge-toast.js` verallgemeinert,
+      samt Unit-Test): Einblendung „neues Pferd" beim Reiten und im Stall; Text `stable.announce`.
+      Die Einblendung der Auszeichnungen nutzt danach dasselbe Modul und bleibt für das Kind
+      unverändert.
+    - Ankündigung im Stall: Dieses Ticket hängt die Einblendung an die Registrier-Stelle des
+      gemeinsamen Pflege-Wegs (`care-runner.js`, STA-016). Sie bekommt dort `newHorses` jeder
+      Pflege-Aktion, egal aus welcher Auswahl. `care-runner.js` bleibt unverändert.
+    - `src/adapters/ui/screens/ride-screen.js`: Das Kommando `newHorses` der Ritt-Sitzung (STA-008)
+      löst die Einblendung aus, nach den Einblendungen der Auszeichnungen. Reihenfolge der Besitzer
+      siehe Kontext.
     - Ergebnisanzeige (`src/adapters/ui/screens/courses/screens.js`, nach STA-021): Zeile
-      `results.newHorse` aus den Angaben von `result-summary.js`.
+      `results.newHorse` aus den Angaben von `result-summary.js` (STA-008).
     - `src/adapters/ui/menu.js`: Zeichen am Eintrag `stable`, solange `pendingMoveIns` nicht leer
       ist; Text `menu.stableNew`.
-    - `reset.question` (Deutsch und Englisch) ergänzt.
+    - Texte und Styles: `stable.moveIn`, `stable.announce`, `menu.stableNew` und `results.newHorse`
+      (DE und EN) im eigenen Abschnitt von `i18n/stable.js`; Styles für Einzug und Zeichen am
+      Menüeintrag im eigenen Abschnitt von `styles/stable.css`. Der bestehende Text
+      `reset.question` (Deutsch und Englisch) wird ergänzt.
+    - Eigene Smoke-Datei `tests/smoke/stable-move-in.spec.js` (Ergebnisanzeige mit Ankündigung,
+      Einblendung beim Reiten und im Stall, Zeichen am Menüeintrag, Einzug bei allen drei
+      Einstiegen, zwei Einzüge nacheinander, Einzug während eines Besuchs, Neuladen und Verlust der
+      3D-Darstellung während des Einzugs, Krippe und Tränke nach dem Einzug, Sicherheitsabfrage,
+      568 × 320 Pixel); Zustand über `__zhfTest.stable()`. Der Prüfweg nutzt vorbereitete
+      Spielstände mit vermerkter Bedingung und freier Box.
+    - Bestehende Smoke-Tests bleiben grün. Angepasst wird nur, was durch dieses Ticket bricht:
+      `tests/smoke/profile.spec.js` (Einblendung der Auszeichnung nach dem Umbau, Text der
+      Sicherheitsabfrage). Die Smoke-Datei von STA-017 (`tests/smoke/stable-appearance.spec.js`)
+      erreicht „Aussehen/Name" nach dem Einzug über den Testhaken jetzt erst nach dem Ablauf;
+      bricht sie dadurch, passt dieses Ticket sie an.
   - SRT-Konzept anpassen: Regel 35 (Ankündigung neuer Pferde in der Ergebnisanzeige), Regel 48
     (Text der Sicherheitsabfrage; Verweis auf Regel 33 des Stall-Konzepts), Regel 49 (Ankündigung
     erfüllter Einzugs-Bedingungen wie Auszeichnungen), Regel 53 (Zeichen für anstehende Einzüge am
@@ -116,26 +160,36 @@ ein Pferd wartet, erlebt im Stall den Einzug und gibt dem Pferd Namen und Ausseh
     bestehender Spielstand beim Start), STA-008 (beim Reiten).
   - Navigations-Logik für Reihenfolge, Einzug während des Besuchs und „gilt mit seinem Beginn als
     geschehen" (Regeln 8, 26): STA-003. Dieses Ticket bindet sie an.
-  - Weg des Pferdes in die Box, Tür, Kamera dabei und das sofortige Beenden des Ablaufs (Regel 26):
-    STA-013.
+  - Anlegen und Registrieren von `move-in.js` mit fester Schnittstelle, Speichern des Einzugs mit
+    dem Beginn des Einzugs-Schritts (Aufruf des Dienstes), gemeinsamer Pflege-Weg mit der
+    Registrier-Stelle für neue Pferde, Anlegen der Abschnitte in `i18n/stable.js` und
+    `styles/stable.css`, `tests/smoke/stable.spec.js`: STA-016.
+  - Weg des Pferdes in die Box, Vorderwände und Tür dabei (alle Vorderwände stehen, die Tür der Box
+    steht offen, solange das Pferd hindurchgeht), Kamera und das sofortige Beenden des Ablaufs
+    (Regel 26): STA-013.
   - Zufriedene Reaktion als Bewegung: STA-011. Glänzendes Fell: STA-010. Klänge: STA-006.
+    Zuordnung der zufriedenen Reaktion zu Bewegung und Geräusch: STA-016.
   - Inhalt von „Aussehen/Name" nach dem Einzug: Vorgaben vorgewählt, „Weiter", Esc wie „Weiter",
     Vorgabe-Name folgt der Sprache; Neuladen, während „Aussehen/Name" nach dem Einzug offen ist
     (Regeln 26, 27): STA-017.
   - Startzustand „ohne gegebene Extras" (Regel 27): STA-002.
   - Schild der Box: freie Box mit Symbol und Text der Bedingung, belegte Box mit dem Namen des
     Pferdes (Regeln 4, 5): STA-016.
-  - Krippe und Tränke in der Szene, ihr Aussehen leer und gefüllt (Regel 15): STA-012, STA-013.
-    Dieses Ticket setzt sie nur für die bezogene Box.
+  - Krippe und Tränke in der Szene, ihr Aussehen leer und gefüllt (Regel 15): STA-012. Krippe und
+    Tränke aus dem Bestand setzen, auch für die frisch bezogene Box, und das eingezogene Pferd ohne
+    Sprung übernehmen: STA-013. Dieses Ticket löst nach dem Einzug nur das Nachführen des Bestands
+    aus.
   - Hinweis-Ebene bei Verlust der 3D-Darstellung und Wiederherstellung (Regel 10): STA-016.
   - Schritt 1 der Einstiegs-Reihenfolge (Stall-Tipps vor den Einzügen) und kein ?-Button während
     eines Einzugs (Regeln 8, 37): STA-023.
   - Was „Fortschritt löschen" entfernt und zurücksetzt (Regel 33): STA-007.
-  - Versorgt-Zähler erhöhen (Regel 24): STA-002, STA-007; Pflege über die Oberfläche: STA-018 bis
-    STA-020.
+  - Versorgt-Zähler erhöhen (Regel 24): STA-002, STA-007; Pflege über die Oberfläche: STA-016
+    (gemeinsamer Pflege-Weg), STA-018 bis STA-020.
   - „Zum Stall" und „Zurück" aus der Parcours-Auswahl als Einstiege, Button „Zum Stall" in der
     Ergebnisanzeige (Regeln 28, 29): STA-021.
-  - Testhaken `__zhfTest.stableEnter`: STA-016. Er bleibt bestehen.
+  - Testhaken `__zhfTest.stableEnter`: STA-016. Er bleibt bestehen; sein Prüfweg nutzt weiter einen
+    vorbereiteten Spielstand mit vermerkter Bedingung und freier Box, und die überschriebenen
+    anstehenden Einzüge nennen nur solche Boxen.
 
 ## Design (SSoT)
 Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle und der Abschnitt „Oberfläche" der
@@ -148,10 +202,11 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 | Reiten (Vorstart, Ritt, freier Modus), Bedingung durch eine Auszeichnung „sofort" erfüllt | kurze Einblendung mit Symbol und dem Text der Ankündigung, nach der Einblendung der Auszeichnung | sieht aus und verhält sich wie die Einblendung einer Auszeichnung: klein, verschwindet von selbst, verdeckt keine Bedienelemente |
 | Stall, Versorgt-Zähler erfüllt eine Bedingung | kurze Einblendung mit Symbol und dem Text der Ankündigung | wie oben; verdeckt keinen Button |
 | Hauptmenü, mindestens ein Einzug steht an | Eintrag „Stall" mit kleinem Zeichen für ein neues Pferd | Symbol am Eintrag, nicht nur über Farbe erkennbar; freundlich, nicht drängend (kein Rot, kein Blinken). Der Eintrag selbst bleibt wie die übrigen Menü-Einträge |
-| Einzug | Kamera vor der Box des neuen Pferdes; das Pferd kommt vom Eingang der Stallgasse durch die Tür in seine Box (Ablauf aus STA-013); dazu ein kurzer fröhlicher Text. Ist es angekommen, zeigt es Freude mit der zufriedenen Reaktion (Ohren entspannt, Schnauben, glänzendes Fell, Wiehern). Danach erscheint von selbst „Aussehen/Name" | läuft von selbst ab: keine Buttons, kein „Zurück", kein ?-Button; Tipps und Tasten bewirken nichts. Stall-Atmosphäre |
+| Einzug | Kamera in der Stallgasse, das neue Pferd im Bild; es kommt vom Eingang der Stallgasse durch die offene Tür in seine Box (Ablauf aus STA-013; alle Vorderwände stehen); dazu ein kurzer fröhlicher Text. Ist es angekommen, zeigt es Freude mit der zufriedenen Reaktion (Ohren entspannt, Schnauben, glänzendes Fell, Wiehern). Danach erscheint von selbst „Aussehen/Name" | läuft von selbst ab: keine Buttons, kein „Zurück", kein ?-Button; Tipps und Tasten bewirken nichts. Stall-Atmosphäre |
 | Einzug, 3D-Darstellung geht verloren | Hinweis-Ebene (STA-016). Nach der Wiederherstellung steht das Pferd in seiner Box, und „Aussehen/Name" mit „Weiter" erscheint | der Einzug gilt als abgeschlossen (Regel 10) |
 | „Aussehen/Name" nach dem Einzug | Vorgaben der Box vorgewählt; nur „Weiter" | wie in STA-017: „Weiter" grün |
-| Gasse nach dem Einzug | das Pferd steht in seiner Box; das Schild der Box zeigt seinen Namen statt der Bedingung | Schild aus STA-016 |
+| Box nach dem Einzug | das Pferd steht in seiner Box; in der Krippe liegt Heu, die Tränke ist gefüllt; die Box sieht sauber aus | Krippe und Tränke aus dem Bestand (STA-013); bis zum Einzug war die Krippe leer, und in der Tränke stand wenig Wasser |
+| Gasse nach dem Einzug | das Schild der Box zeigt den Namen des Pferdes statt der Bedingung | Schild aus STA-016 |
 | Sicherheitsabfrage „Fortschritt löschen" | bisherige Frage, ergänzt um den Satz, dass die anderen Pferde ausziehen; „Löschen", „Abbrechen" | unverändert: „Löschen" rot, „Abbrechen" hell mit Rahmen; bei 568 × 320 Pixeln vollständig sichtbar |
 
 ## Akzeptanzkriterien
@@ -261,8 +316,11 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   seiner Box aus der Tabelle in Regel 27; das gilt für jede der Boxen 2 bis 8. Beispiel Box 7 auf
   Deutsch: „Karamell", Pony, Falbe, Stern (Regel 27).
 - [ ] Ein neues Pferd beginnt ohne offene Bedürfnisse, mit sauberer Box und ohne Decke: Seine
-  Nahansicht zeigt kein Bedürfnis-Symbol, in der Krippe liegt Heu, die Tränke ist gefüllt, die Box
-  sieht sauber aus, und das Pferd trägt keine Decke (Regeln 15, 27).
+  Nahansicht zeigt kein Bedürfnis-Symbol, die Box sieht sauber aus, und das Pferd trägt keine Decke
+  (Regel 27).
+- [ ] Nach dem Einzug sind Krippe und Tränke der bezogenen Box gefüllt: In der Krippe liegt Heu,
+  und die Tränke ist gefüllt. Das gilt auch nach einem Einzug, bei dem die 3D-Darstellung verloren
+  ging (Regeln 15, 27).
 - [ ] Der Einzug bleibt gespeichert: Nach „Weiter" und einem Neuladen der Seite steht das Pferd in
   seiner Box, mit den zuletzt gewählten Werten (Regeln 26, 32).
 - [ ] Sind alle 7 Bedingungen erfüllt und alle Einzüge erfolgt, sind alle 8 Boxen belegt: Die Gasse
@@ -297,18 +355,23 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   Regeln 6, 35, 48, 49, 53, 57. Dieses Ticket passt dort an: Regeln 35, 48, 49, 53 (siehe Scope).
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche" (Ankündigungen, Testhaken), „Anwendungs-Dienste" („stable-service.js" mit
-  `syncMoveIns`, `pendingMoveIns`, `moveIn`; „stable-flow.js (rein)" mit den Zeilen `moveIn`,
-  `editor` (`afterMoveIn`) und `close` der Übergangstabelle, den „Ergänzenden Festlegungen" zum
-  Effekt `moveIn` und „Einstieg (R8)"; „ride-session.js (Erweiterung)"), „Datenformat" (anstehende
-  Einzüge), „3D" (Stall-Szene: `play('moveIn')`, `setRoster`; Abläufe: Einzug), „i18n",
-  „Umsetzungswellen und Datei-Ownership" (`ride-screen.js`, Zwischenstand zwischen den PRs)
-- Vorgänger: STA-016 (Stall-Bildschirm), STA-017 („Aussehen/Name" nach dem Einzug), STA-008 (neue
-  Pferde beim Reiten erkennen), STA-018, STA-019, STA-020 (Pflege, die den Versorgt-Zähler erhöht),
-  STA-021 („Zum Stall", „Zurück" aus der Parcours-Auswahl, `ride-screen.js`)
+  Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg mit Registrier-Stelle, feste Dateien,
+  Ankündigungen, Testhaken), „Anwendungs-Dienste" („stable-service.js" mit `syncMoveIns`,
+  `pendingMoveIns`, `moveIn`; „stable-flow.js (rein)" mit den Zeilen `moveIn`, `editor`
+  (`afterMoveIn`) und `close` der Übergangstabelle, den „Ergänzenden Festlegungen" zum Effekt
+  `moveIn` und zum Verlust während eines Einzugs und „Einstieg (R8)"; „ride-session.js
+  (Erweiterung)"), „Datenformat" (anstehende Einzüge), „3D" (Stall-Szene: `play('moveIn')`,
+  `setRoster` mit Vorräten nach dem Einzug, Fronten während der Abläufe; Abläufe: Einzug), „i18n",
+  „Tests" (Smoke), „Umsetzungswellen und Datei-Ownership" (`ride-screen.js`, Zwischenstand
+  zwischen den PRs)
+- Vorgänger: STA-016 (Stall-Bildschirm mit `move-in.js` und Registrier-Stelle für neue Pferde),
+  STA-017 („Aussehen/Name" nach dem Einzug), STA-008 (neue Pferde beim Reiten erkennen), STA-018,
+  STA-019, STA-020 (Pflege, die den Versorgt-Zähler erhöht), STA-021 („Zum Stall", „Zurück" aus
+  der Parcours-Auswahl, `ride-screen.js`)
+- Nachfolger: STA-023 (Stall-Tipps vor den Einzügen)
 - Verwandt: STA-002 (Fachlogik), STA-003 (Navigation), STA-006 (Klang), STA-007 (Spielstand,
   „Fortschritt löschen"), STA-010 (Glanz), STA-011 (zufriedene Reaktion), STA-013 (Ablauf
-  „Einzug"), STA-023 (Stall-Tipps vor den Einzügen)
+  „Einzug", Bestand mit Krippe und Tränke)
 - Bisherige Auszeichnungen und „Fortschritt löschen":
   [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md); Ergebnisanzeige:
   [SRT-004](../../springreiten-trainer/tasks/SRT-004-web-parcours.md); Button-Farben:

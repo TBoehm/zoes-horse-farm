@@ -15,8 +15,12 @@ Regeln später.
 Auslöser: Im Stall stehen bis zu 8 Pferde gleichzeitig im Bild (Konzept Pferdestall, Regeln 2, 4
 und 9). Die Pferde-Darstellung ist bisher für ein einzelnes Reitpferd gebaut.
 
-Welle 1 laut Architektur (PR „Grundlagen"). Für das Kind unsichtbar: Reitpferd und Koppel-Pferde
-sehen aus wie vorher. Der Stall, der die neuen Stufen nutzt, kommt mit STA-013 und STA-016.
+Welle 1 laut Architektur (PR „Grundlagen"), parallel zu STA-002, STA-003, STA-004 und STA-006.
+Dieses Ticket teilt mit keinem von ihnen eine Datei; die Engine und die Szene des Reitplatzes
+gehören STA-004 und bleiben hier unberührt. Für das Kind unsichtbar: Reitpferd und Koppel-Pferde
+sehen aus wie vorher. „Wie vorher" meint den Stand zu Beginn dieses Tickets (mit SRT-017). Der
+Stall, der die neuen Stufen nutzt, kommt mit STA-013 (Stall-Pferde, Prüf-Seite) und STA-016
+(Stall-Bildschirm).
 
 Diagnose (Ist):
 - Jedes Pferd baut seine eigene Geometrie auf (`createHorse` in
@@ -49,6 +53,10 @@ Stufen-Regel laut Architektur (Tabelle „Darstellungs-Stufen"):
 Steht die Kamera vor einer freien Box (Regel 4 erlaubt das), gibt es kein Pferd vor der Kamera:
 Dann zählen alle Pferde zu den übrigen.
 
+Die Architektur nennt in derselben Tabelle für die übrigen Pferde auf „Hoch" zusätzlich die halbe
+Bildrate. Sie gehört nicht zur Stufen-Regel dieses Tickets: Die Regel liefert nur „bewegt" und die
+Detailstufe; die halbe Bildrate ist ein Akzeptanzkriterium von STA-013.
+
 ## Ziel
 Viele Pferde lassen sich gleichzeitig zeigen, ohne mehr Grafikspeicher für ihre Form und ohne
 Rechenaufwand für die Pferde, die gerade nicht im Mittelpunkt stehen. Die Tickets für Pony,
@@ -65,22 +73,39 @@ Pflege-Optik und Pflege-Bewegung finden am Pferd feste Andockstellen vor.
     (`view3d/stable/`)", Tabelle „Darstellungs-Stufen"):
     - `src/adapters/view3d/horse/geometry-cache.js`: geteilte Geometrie, Schlüssel
       (Teil, Detail, Größe), mit Zähler.
-    - `src/adapters/view3d/horse/index.js`: `createHorse({ tier, geometryCache, size })` (Größe
-      vorerst nur `horse`), `setTier('full' | 'calm')`, feste Hüllkugel (`boundingSphere`), Haken
-      `setLook`, `setBlanket`, `setTack`, `setCare`, `emote` (alle leer). STA-005 legt alle Haken
-      an, damit die Datei zu jeder Zeit genau einen Besitzer hat.
+    - `src/adapters/view3d/horse/index.js`: `createHorse({ tier, geometryCache, size })` und
+      `setAppearance({ size })` kennen die Größe, lassen vorerst aber nur `horse` zu;
+      `setTier('full' | 'calm')`, feste Hüllkugel (`boundingSphere`), Zugriff auf die Knochen
+      (`bones`; daran hängt STA-014 die Treffer-Volumen), Haken `setLook`, `setBlanket`, `setTack`,
+      `setCare`, `emote` (alle leer).
+    - Datei-Ownership von `horse/index.js` laut Architektur: STA-005 legt alle Haken an. Danach
+      füllen STA-009 (Größe `pony`), STA-010 (`setLook`, `setBlanket`, `setTack`) und STA-011
+      (`setCare`, `emote`) nacheinander je ihr eigenes Modul (Kette STA-009 → STA-010 → STA-011).
+      So hat die Datei zu jeder Zeit genau einen Besitzer.
     - `src/adapters/view3d/stable/stable-lod.js` (rein): `horseTier({ level, box, focusBox })`
       liefert je Pferd Darstellungs-Stufe und Detailstufe.
+  - Kennzahlen der Pferde-Darstellung als abrufbare Werte (nicht nur als Text im PR): Dreiecke
+    eines Pferdes je Detailstufe, voll dargestellt und ruhig, und welche Geometrie je Größe und
+    Detailstufe geteilt wird. STA-012 rechnet damit die Speicher-Abschätzung und die Obergrenzen
+    des Stalls.
+  - Tests: Unit-Tests für Stufen-Regel, geteilte Geometrie (Zähler, Freigabe) und Kennzahlen. Die
+    bestehenden Tests und Smoke-Tests zu Reitpferd und Koppel bleiben grün. Eine eigene Smoke-Datei
+    braucht dieses Ticket nicht: Im Browser ist nichts Neues erreichbar. Stall-Pferde im Bild prüft
+    STA-013 über die Prüf-Seite.
 - Out:
   - Regel 15 (vereinfacht dargestellte Pferde zeigen keine Bedürfnisse; nur das voll dargestellte
     Pferd zeigt sie): STA-013 gibt den Pflege-Zustand aus dem Bestand nur an die Pferde weiter, die
     ihn zeigen sollen. In diesem Ticket sind die Haken ohne Wirkung; ein Nachweis wäre hier leer.
   - Pony-Körperbau und Größe `pony` (STA-009).
   - Schmutz, Schweiß, nasses Fell, Glanz, Decke und Sattel am Pferd, auch die Decke am ruhig
-    dargestellten Pferd (STA-010).
-  - Fressen, Trinken, Huf geben, Reaktionen (STA-011).
-  - Pferde im Stall anordnen, Kamera, Anwenden der Stufen-Regel beim Wechsel der Box, halbe
-    Bildrate der übrigen Pferde auf „Hoch" (STA-013).
+    dargestellten Pferd (STA-010). Dass ruhig dargestellte Pferde kein nasses Fell zeigen: STA-010
+    (Darstellung), STA-013 (welches Pferd welchen Wert bekommt).
+  - Fressen, Trinken, Huf geben, Reaktionen (STA-011). Fressen am Heu nur, solange kein Hunger
+    offen ist (Regel 9): STA-011 (Bewegung), STA-013 (aus dem Bestand gesetzt).
+  - Pferde im Stall anordnen, Kamera, Anwenden der Stufen-Regel beim Wechsel der Box (STA-013).
+  - Halbe Bildrate der übrigen Pferde auf „Hoch" (Regel 9; Architektur, Tabelle
+    „Darstellungs-Stufen"): STA-013, dort als Akzeptanzkriterium.
+  - Treffer-Volumen an den Knochen des Pferdes (STA-014).
   - Speicher-Abschätzung und Budgets des Stalls (STA-012; rechnet mit den Kennzahlen der Pferde aus
     diesem Ticket: Dreiecke je Detailstufe, geteilte Geometrie je Größe und Detailstufe). Nachweis
     mit acht echten Pferden: STA-013.
@@ -130,6 +155,10 @@ Kein UI. Es ändert sich nur, wie Pferde intern dargestellt werden; am Bild von 
   funktionieren mit geteilter Geometrie wie vorher: Danach sind alle Pferde vollständig zu sehen
   (Regel 9, SRT-Regel 4).
 
+### Kennzahlen
+- [ ] Abrufbar ist, wie viele Dreiecke ein voll dargestelltes Pferd auf jeder Detailstufe und ein
+  ruhiges Pferd haben. Die Angaben stimmen mit den gezeichneten Pferden überein (Regel 9).
+
 ### Haken für Pflege
 - [ ] Jedes Pferd nimmt Angaben zu Schmutz, Schweiß und Nässe, zur Decke, zum Sattel, zur
   Pflege-Haltung (Kopf, Fressen, Huf) und zu Reaktionen schon entgegen. Sie lösen keinen Fehler aus
@@ -149,10 +178,14 @@ Kein UI. Es ändert sich nur, wie Pferde intern dargestellt werden; am Bild von 
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Pferd (`view3d/horse/`)", „Stall-Szene (`view3d/stable/`)" (Schnittstelle
   `StableHorse`, Tabelle „Darstellungs-Stufen"), „Umsetzungswellen und Datei-Ownership"
+  (`horse/index.js`)
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 3, 4, 24
 - Vorgänger: [SRT-017](../../springreiten-trainer/tasks/SRT-017-web-pferde-anatomie.md)
-- Nachfolger: STA-009, STA-010, STA-011, STA-012, STA-013, STA-014
+- Nachfolger: STA-009 (Pony), STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-012
+  (Kennzahlen für Abschätzung und Obergrenzen), STA-013 (Stufen-Regel anwenden, halbe Bildrate),
+  STA-014 (Treffer-Volumen)
+- Gleiche Welle, parallel: STA-002, STA-003, STA-004, STA-006
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
