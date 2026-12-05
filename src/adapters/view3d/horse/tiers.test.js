@@ -311,7 +311,7 @@ describe('culling, bounds, size, bones', () => {
     const v = new THREE.Vector3();
     let worst = 0;
     const check = () => {
-      for (let i = 0; i < mesh.geometry.attributes.position.count; i += 3) {
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
         mesh.getVertexPosition(i, v);
         v.applyMatrix4(rig.matrix);
         worst = Math.max(worst, v.distanceTo(horse.boundingSphere.center));

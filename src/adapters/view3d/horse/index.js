@@ -423,20 +423,15 @@ export function createHorse(options = {}) {
   }
 
   const bones = skeleton.bones;
-  const settleStart = {
+  const poseBuffer = () => ({
     position: bones.map(() => new THREE.Vector3()),
     quaternion: bones.map(() => new THREE.Quaternion()),
     scale: bones.map(() => new THREE.Vector3()),
     blink: 0,
     flare: 0,
-  };
-  const settleTarget = {
-    position: bones.map(() => new THREE.Vector3()),
-    quaternion: bones.map(() => new THREE.Quaternion()),
-    scale: bones.map(() => new THREE.Vector3()),
-    blink: 0,
-    flare: 0,
-  };
+  });
+  const settleStart = poseBuffer();
+  const settleTarget = poseBuffer();
   let settleTime = 0;
 
   function readBones(into) {

@@ -633,6 +633,14 @@ Festlegungen zur Pferde-Darstellung (STA-005):
   `horseGeometryBytes(horses)` (jede Geometrie je `(Teil, Detail, Größe)` einmal, dazu je voll
   dargestelltem Pferd 4096 B Knochen-Textur). Ohne Reiter und ohne Schatten-Fleck. STA-009 trägt
   die Zeilen für `pony` nach.
+- Übergabe an STA-010 (bindend, `material.js` gehört nicht zu STA-005): Das Fell-Material `low`
+  malt die weißen Beinwickel immer, auch ohne Sattelzeug. Ein Stall-Pferd hat `tack: false`; ruhige
+  Pferde (`calm`, immer `low`) und Pferde mit Detail `low` zeigen die Wickel dadurch, das
+  Fokus-Pferd (`full`/`medium`) nicht, und beim Wechsel des Fokus erscheinen und verschwinden die
+  Wickel. STA-010 (`setTack`, `material.js`) schaltet die gemalten Wickel mit einem Schalter am
+  Fell-Material (z. B. `uWraps`) ab, wenn das Pferd kein Sattelzeug hat; das Mesh `horse-calm`
+  nutzt denselben Schalter. So sehen ruhige und volle Pferde im Stall gleich aus. Prüfung bei
+  STA-010 und STA-013 (siehe dort).
 
 ## Oberfläche (`ui/screens/stable/`)
 

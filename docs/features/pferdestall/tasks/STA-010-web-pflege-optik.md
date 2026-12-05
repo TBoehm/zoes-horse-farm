@@ -284,6 +284,9 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
 - [ ] Nach einem Wechsel der Grafikstufe und nach der Wiederherstellung einer verlorenen
   3D-Darstellung zeigt das Pferd denselben Schmutz, denselben Schweiß, dieselbe Decke und denselben
   Sattel wie davor (Regel 10, SRT-Regel 4).
+- [ ] Gemalte Beinwickel der Stufe `low` hängen am Sattelzeug: Ein Pferd ohne Sattelzeug zeigt sie
+  in keiner Detailstufe und auch nicht als ruhiges Pferd (`horse-calm`); `setTack` schaltet sie mit
+  dem Sattelzeug (Übergabe aus STA-005, siehe Festlegungen zur Pferde-Darstellung).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 11, 15, 17, 19, 22, 28 (dazu 9, 10, 12, 14, 20),
