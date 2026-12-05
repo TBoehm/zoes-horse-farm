@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COATS, MARKINGS, SIZES } from '../../../domain/horse/appearance.js';
+import { BOXES } from '../../../domain/stable/boxes.js';
 import { cleanName } from '../../../domain/horse/horse-name.js';
 import { STRING_AREAS } from './index.js';
 import strings from './stable.js';
@@ -73,5 +74,38 @@ describe('stable texts (STA-001)', () => {
         if (key.startsWith('horse.default.')) expect(cleanName(text), `${lang} ${key}`).toBe(text);
       }
     }
+  });
+
+  it('every box has a default name text in both languages', () => {
+    for (const lang of ['de', 'en']) {
+      const texts = all(lang);
+      for (const { box, defaults } of BOXES) {
+        expect(texts[defaults.nameKey], `${lang} box ${box}`).toBeTruthy();
+      }
+    }
+  });
+
+  it('the default names of the eight boxes (rule 27)', () => {
+    const names = (lang) => BOXES.map((b) => all(lang)[b.defaults.nameKey]);
+    expect(names('de')).toEqual([
+      'Blitz',
+      'Sonne',
+      'Komet',
+      'Wolke',
+      'Keks',
+      'Flamme',
+      'Karamell',
+      'Luna',
+    ]);
+    expect(names('en')).toEqual([
+      'Flash',
+      'Sunny',
+      'Comet',
+      'Cloud',
+      'Cookie',
+      'Flame',
+      'Caramel',
+      'Luna',
+    ]);
   });
 });
