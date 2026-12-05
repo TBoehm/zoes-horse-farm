@@ -13,9 +13,9 @@ Betroffene Produkt-Plattformen: web (alle Geräte); der native Port (Branch `kmp
 Regeln später.
 
 Auslöser: Konzept „Pferdestall" (freigegeben 2026-12-05). Welle 2 laut Architektur (PR
-„Grundlagen"), Szenen-Kette STA-012 → STA-013 → STA-014. Für das Kind noch unsichtbar: Die Wirkung
-zeigt sich erst mit STA-016 (Box antippen, Streicheln) und STA-018 bis STA-020 (Füttern, Putzen,
-Box).
+„Grundlagen"), Szenen-Kette STA-012 → STA-013 → STA-014; STA-013 folgt seinerseits auf STA-010 und
+STA-011. Für das Kind noch unsichtbar: Die Wirkung zeigt sich erst mit STA-016 (Box antippen,
+Streicheln) und STA-018 bis STA-020 (Füttern, Putzen, Box).
 
 Ist: Das Spiel wertet Zeiger nur für Buttons und den Joystick aus. Es kann nicht feststellen, welche
 Box oder welche Stelle am Pferd unter dem Finger liegt, und kennt kein Wischen. STA-013 stellt die
@@ -53,14 +53,17 @@ es erst ab STA-018 bis STA-020. Dieses Ticket hat deshalb keine eigene Smoke-Dat
   Kameras aus STA-013).
 - Die Zeiger-Kriterien werden als Unit-Test der Auswertung mit Ereignisfolgen nachgewiesen: Maus,
   Finger, Stift, Beginn auf einem Button, Abbruch, zweiter Zeiger, Loslassen außerhalb.
-- „Kein Scrollen, kein Zoomen" und das Ziehen ab Button werden Ende zu Ende im Smoke späterer
-  Tickets nachgewiesen: im Bild mit der Hand in STA-016 (`tests/smoke/stable.spec.js`), ab Button in
-  STA-018 bis STA-020 (je eigene Smoke-Datei).
+- „Kein Scrollen, kein Zoomen, kein Markieren" wird hier als Eigenschaft der Zeiger-Fläche
+  nachgewiesen (Unit-Test: Die Fläche und die angemeldeten Buttons erlauben kein Scrollen, kein
+  Zoomen und kein Markieren, und ein Ziehen unterdrückt das Standard-Verhalten des Browsers).
+- Ende zu Ende im Browser weisen es spätere Tickets nach, je mit einem Akzeptanzkriterium: mit der
+  Hand im Bild STA-016 (`tests/smoke/stable.spec.js`), ab dem Button STA-018 bis STA-020 (je eigene
+  Smoke-Datei).
 
-Gleiche Welle, aber kein Vorgänger: STA-010 (Decke) und STA-011 (Kopf drehen, Huf heben).
-Akzeptanzkriterien, die eine Decke oder eine Bewegung des Pferdes nennen, werden hier an den Knochen
-und Haken aus STA-005 geprüft (Kopf gedreht und Huf gehoben als vorgegebene Stellung der Knochen,
-Decke als gesetzter Haken). Im Bild sichtbar werden sie mit STA-010 und STA-011 (gemeinsamer PR).
+Schon fertig über STA-013: STA-010 (Decke) und STA-011 (Kopf drehen, Huf heben). Sie sind keine
+direkten Vorgänger, liegen aber vor STA-013. Akzeptanzkriterien, die eine Decke oder eine Bewegung
+des Pferdes nennen, werden deshalb mit der echten Decke und den echten Bewegungen geprüft (Kopf an
+Krippe oder Tränke, gehobener Huf), nicht mit vorgegebenen Stellungen der Knochen.
 
 ## Ziel
 Jeder Tipp und jedes Wischen im Stall landet verlässlich auf dem, was das Kind meint: der Box, der
@@ -77,8 +80,8 @@ Körperstelle, dem Pferd, der Tränke oder dem Boden der Box.
 - In, Module laut Architektur: `src/adapters/view3d/stable/pick-math.js` (rein),
   `src/adapters/view3d/stable/hit-volumes.js`, `pick(ray, filter)` an der Stall-Szene
   (`stable-scene.js`, nach STA-012 und STA-013) mit den Treffern `box`, `spot`, `pet`, `horse`,
-  `mouth`, `trough`, `bedding`, `src/adapters/input/pointer-surface.js`,
-  `src/adapters/input/stroke-gesture.js` (rein).
+  `mouth`, `trough`, `bedding`, dazu `spotPoints(box)` an der Stall-Szene,
+  `src/adapters/input/pointer-surface.js`, `src/adapters/input/stroke-gesture.js` (rein).
 - In: Treffer je Filter laut Architektur: in der Gasse `box` (das Pferd gehört zum Volumen seiner
   Box); in der Nahansicht mit Werkzeug `spot`, mit der Hand `pet`, mit Futter `mouth` (Ziel beim
   Ziehen) oder `horse` (Ziel beim Antippen), mit Wasser `trough`, mit Mistgabel oder Stroh
@@ -87,17 +90,24 @@ Körperstelle, dem Pferd, der Tränke oder dem Boden der Box.
   `touch-action: none`) und nimmt zusätzlich ein Ziehen an, das auf einem dafür angemeldeten Button
   beginnt. Abbruch (`pointercancel`), zweiter Finger und Loslassen außerhalb der Bühne sind
   geregelt.
+- In: Die Zeiger-Fläche und die angemeldeten Buttons erlauben kein Scrollen, kein Zoomen und kein
+  Markieren von Text, und ein Ziehen unterdrückt das Standard-Verhalten des Browsers. Das wird hier
+  als Eigenschaft der Zeiger-Fläche geprüft (Unit-Test).
 - In: Bildschirm-Koordinaten aller Ziele für Tests (Grundlage für den Testhaken des
   Stall-Bildschirms in STA-016 und für die Prüfung nach Regel 36). Die Lage von Schild, Krippe,
-  Tränke und Boden der Box auf dem Bildschirm liefert schon STA-013; hier kommen die Körperstellen
-  und der Kopf des Pferdes dazu.
+  Tränke, Boden der Box und Maul auf dem Bildschirm liefert schon STA-013 (`anchors`, `project`).
+  Hier kommt `spotPoints(box)` dazu: je Körperstelle ein Punkt (laut Architektur ihre Mitte,
+  berechnet aus `hit-volumes.js`), an dem ein Tipp genau diese Stelle trifft; der Kopf ist eine
+  dieser Stellen. STA-016 nutzt `spotPoints` für die Bildschirm-Koordinaten der Stellen im
+  Testhaken.
 - In: Der Mindest-Weg eines Strichs ist ein Spielwert (`TUNING.stable.strokeMinTravel` aus STA-001,
   Anteil der kürzeren Bildschirmseite).
 - Out: Was ein Treffer bewirkt: Box öffnen und Streicheln (STA-016), Füttern und Tränken (STA-018),
   Putzen (STA-019), Ausmisten und Einstreuen (STA-020). Dazu gehört, dass ein Futter gewählt bleibt,
   wenn es kein Ziel trifft (STA-018).
-- Out: Zeiger an die Bühne des Stall-Bildschirms anbinden, Nachweis „kein Scrollen, kein Zoomen" im
-  Browser (STA-016); Ziehen ab Button im Browser (STA-018 bis STA-020).
+- Out: Zeiger an die Bühne des Stall-Bildschirms anbinden (STA-016). Nachweis „kein Scrollen, kein
+  Zoomen" Ende zu Ende im Browser: mit der Hand im Bild (STA-016), bei einem Ziehen ab dem Button
+  (STA-018 bis STA-020).
 - Out: Wie viele Striche eine Körperstelle fertig machen und was Antippen dort bewirkt (Fachlogik,
   STA-002).
 - Out: Buttons, ihr Layout und der freie Bereich um das Pferd; Box-Schilder; Symbol der Hand, des
@@ -108,7 +118,7 @@ Körperstelle, dem Pferd, der Tränke oder dem Boden der Box.
   begann.
 - Out: Kamera, Stellung des Pferdes in der Box und Aus- und Einblenden der Vorderwand (STA-013).
   Lage von Krippe und Tränke, Vorderwand und Tür (STA-012). Pony-Körperbau (STA-009). Decke am Pferd
-  (STA-010).
+  (STA-010). Kopf drehen und Huf heben als Bewegung (STA-011).
 - Out: Tastatur im Stall (STA-016).
 
 ## Design (SSoT)
@@ -195,8 +205,10 @@ Antippen, Ziehen und Wischen:
 - [ ] Maus, Finger und Stift führen bei gleicher Bewegung zum selben Ergebnis. Am PC genügt die
   Maus: Klick ist Antippen, Bewegen mit gedrückter Taste ist Ziehen; Bewegen ohne gedrückte Taste
   zählt nicht (Regel 23).
-- [ ] Ziehen und Wischen im Stall scrollen oder zoomen die Seite nicht und markieren keinen Text,
-  auch wenn das Ziehen auf einem Button beginnt (Regeln 18, 19).
+- [ ] Die Zeiger-Fläche des Stalls und jeder dafür angemeldete Button lassen bei Ziehen und
+  Wischen kein Scrollen und kein Zoomen der Seite und kein Markieren von Text zu, und ein Ziehen
+  unterdrückt das Standard-Verhalten des Browsers, auch wenn es auf einem Button beginnt. Geprüft
+  wird das hier per Unit-Test als Eigenschaft der Zeiger-Fläche (Regeln 23, 36).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 6, 18, 19, 20, 21, 23, 36; Abschnitt
@@ -207,7 +219,8 @@ Antippen, Ziehen und Wischen:
   „Entscheidungen" (rechnerische Treffer), „Tests"
 - Vorgänger: STA-005 (Pferde-Darstellung), STA-009 (Pony-Körperbau), STA-012 (Stall-Szene), STA-013
   (Stall-Pferde und Kamera)
-- Gleiche Welle, kein Vorgänger: STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung)
+- Über STA-013 schon fertig: STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung)
+- Gleiche Welle, parallel: STA-007, STA-008, STA-015 (Spielstand-Kette)
 - Nachfolger: STA-016 (Stall-Bildschirm), STA-018 (Füttern und Tränken), STA-019 (Putzen), STA-020
   (Box und Nach dem Ritt)
 

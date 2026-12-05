@@ -38,8 +38,9 @@ Soll: Die Auswahl „Putzen" zeigt die sechs Werkzeuge. Das Kind wischt über da
 Stellen an; der Schmutz fällt Stelle für Stelle ab, bis das Pferd sauber ist.
 
 Datei-Ownership laut Architektur: Dieses Ticket füllt nur `selections/groom.js`, ergänzt nur seinen
-Abschnitt in `i18n/stable.js` und `styles/stable.css` (beide von STA-016 angelegt) und legt eine
-eigene Smoke-Datei an. So teilen die parallelen Tickets STA-018 bis STA-021 keine Datei.
+Abschnitt in `i18n/stable.js` und `styles/stable.css` (Abschnitt von STA-016 angelegt) und legt eine
+eigene Smoke-Datei an. `stable-screen.js` und `platform/test-hooks.js` gehören STA-016 und bleiben
+unverändert. So teilen die parallelen Tickets STA-018 bis STA-021 keine Datei.
 
 ## Ziel
 Das Kind putzt sein Pferd wie im echten Stall und sieht und hört bei jedem Strich, wie es sauberer
@@ -63,9 +64,14 @@ wird.
   - Module laut Architektur: Dieses Ticket füllt
     `src/adapters/ui/screens/stable/selections/groom.js` (Buttons der Auswahl mit Vorschlag,
     „gewählt" und „fertig" aus `toolsDone` und `suggestedTool` des Lesemodells; Striche und Tipps
-    auf die Körperstellen; Aufruf des Pflege-Wegs). `selections.js` (Rahmen der Auswahlen),
-    `stable-screen.js`, `care-runner.js` und `reactions.js` gehören STA-016 und bleiben
-    unverändert; eine Registrierzeile ist nicht nötig.
+    auf die Körperstellen; Huf heben und absetzen; Aufruf des Pflege-Wegs). Was die Datei dafür
+    bekommt, legt die feste Schnittstelle der Auswahl-Dateien fest (Architektur „Oberfläche",
+    angelegt von STA-016): Platz für ihre Buttons, Lesemodell des Pferdes, Stall-Szene, Navigation,
+    Pflege-Weg, Zeiger-Fläche, Symbol am Zeiger und die Meldungen des Bildschirms. `selections.js`
+    (Rahmen der Auswahlen), `stable-screen.js`, `care-runner.js`, `reactions.js`, `drag-ghost.js`
+    und `stable-icons.js` gehören STA-016 und bleiben unverändert; eine Registrierzeile ist nicht
+    nötig. Symbole der sechs Werkzeuge, die `stable-icons.js` nicht schon enthält, liegen in der
+    eigenen Datei.
   - Jede Putz-Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den
     Aktionen `groomStroke` (ein Strich) und `groomSpot` (Antippen); dieses Ticket baut keinen
     eigenen Weg. Der Pflege-Weg ruft `careFor` aus `src/application/stable-service.js`, zeigt die
@@ -73,15 +79,23 @@ wird.
     `brush` und `dirtFall`, Sprechblase), führt die Szene aus dem Bestand nach (`setRoster`: Schmutz
     je Körperstelle aus `spotDirt` und Decke; STA-013, Optik STA-010), zeigt bei `cared` die
     zufriedene Reaktion (`emote('content')`, löst den Glanz mit aus) und meldet `newHorses` an die
-    Registrier-Stelle. Dieses Ticket übergibt die Aktion und den Punkt des Treffers und prüft das
-    Ergebnis Ende zu Ende.
-  - Zeiger: Treffer `spot` über `stable.pick`; Striche aus `input/stroke-gesture.js`; die
-    Werkzeug-Buttons sind Startpunkt eines Ziehens (`input/pointer-surface.js`, STA-014); das
-    gewählte Werkzeug folgt dem Zeiger über `drag-ghost.js` (STA-016). Beim Antippen führt das
-    Symbol die Striche an der Stelle selbst aus (`TUNING.stable.autoStrokeS` je Strich); ein neuer
-    Tipp lässt die Bewegung zur neuen Stelle springen, ohne Warteschlange.
-  - Darstellung „Huf heben": Beim Hufkratzer hebt das Pferd den Huf (`setCare` mit `hoof`, Bewegung
-    aus STA-011). Dafür gibt es kein eigenes Akzeptanzkriterium; Regel 19 verlangt es nicht.
+    Registrier-Stelle. Dieses Ticket übergibt dem Pflege-Weg die Aktion, die Box und den Punkt des
+    Treffers und prüft das Ergebnis Ende zu Ende.
+  - Zeiger: Treffer `spot` über `stable.pick`; Striche aus `input/stroke-gesture.js`. Die
+    Werkzeug-Buttons meldet die Datei bei der Zeiger-Fläche als Startpunkt eines Ziehens an
+    (`input/pointer-surface.js`, STA-014); das gewählte Werkzeug folgt dem Zeiger über
+    `drag-ghost.js` (STA-016). Beim Antippen führt das Symbol die Striche an der Stelle selbst aus
+    (`TUNING.stable.autoStrokeS` je Strich); ein neuer Tipp lässt die Bewegung zur neuen Stelle
+    springen, ohne Warteschlange.
+  - Huf heben und absetzen (Architektur, Festlegungen zur Schnittstelle der Stall-Szene): Trifft
+    der Hufkratzer einen Huf (Strich oder Antippen), hebt das Pferd diesen Huf (`setCare` mit
+    `hoof`, Bewegung aus STA-011). Den Huf hebt allein diese Auswahl-Datei, und nur sie setzt ihn
+    wieder ab: beim Wechsel der Stelle (anderer Huf; das Pferd hebt dann diesen) oder des
+    Werkzeugs, beim Schließen der Auswahl und beim Verlassen der Nahansicht. Zwischen den Strichen
+    bleibt der Huf gehoben: Die Haltung übernimmt nur übergebene Angaben (STA-011), und das
+    Nachführen des Bestands nach jedem Strich setzt nur Kopfziel und Fressen, nie den Huf
+    (STA-013). Nachweis: Unit-Test der Regel, welcher Huf nach welcher Eingabe gehoben ist, mit
+    nachgestellter Szene; im Bild an Bildschirmfotos (der Testhaken nennt den gehobenen Huf nicht).
   - Nachweis der Dauer (Regel 19), Teil 1: Unit-Test der Rechnung mit den Spielwerten
     `TUNING.stable.strokesPerSpot` und `TUNING.stable.autoStrokeS`. Dazu kommen Annahmen über das
     Kind. Sie sind Annahmen dieses Tickets, keine Messwerte und keine Spielwerte, und stehen als
@@ -89,17 +103,23 @@ wird.
     1 Sekunde je Tipp; beim Antippen sieht das Kind zu, bis das Spiel die Striche an der Stelle
     ausgeführt hat.
   - Nachweis der Dauer, Teil 2: ein Durchlauf nur mit Antippen mit Zeitmessung in der Smoke-Datei.
-    Er tippt jede Stelle erst an, wenn das Spiel die Striche an der vorigen Stelle fertig
-    ausgeführt hat: Nach jedem Tipp auf eine Stelle wartet er die Dauer dieser Striche ab (Striche
-    je Stelle mal Dauer je Strich aus den Spielwerten). Ohne diese Wartezeit wäre der Durchlauf
-    sofort fertig, weil jeder Tipp sofort wirkt (Regel 23), und würde nichts messen.
+    Er tippt die nächste Stelle erst an, wenn das Spiel die Striche an der vorigen Stelle fertig
+    ausgeführt hat: Nach jedem Tipp wartet er, bis `settled` im Testhaken wieder wahr ist, nicht
+    eine feste Zeit. Ohne dieses Warten wäre der Durchlauf sofort fertig, weil jeder Tipp sofort
+    wirkt (Regel 23), und würde nichts messen. Die Grenze von 60 Sekunden bleibt. Voraussetzung:
+    Ein gehaltener Huf hält `settled` nicht auf falsch; die Liste zu `settled` in der Architektur
+    nennt ihn nicht als Bewegung des Spiels.
   - Texte und Styles: Beschriftungen der sechs Werkzeuge (`stable.item.*`, DE und EN) im eigenen
     Abschnitt von `i18n/stable.js`; Styles der Auswahl (Vorschlag, gewählt, fertig) im eigenen
     Abschnitt von `styles/stable.css`.
   - Eigene Smoke-Datei `tests/smoke/stable-groom.spec.js` (Putzen mit Antippen, mit Ziehen ab
-    Button und mit Ziehen im Bild; Durchlauf mit Zeitmessung; Decke; 568 × 320 Pixel); Lage der
-    Körperstellen und Buttons über `__zhfTest.stable()`. Das Ziehen ab Button wird hier Ende zu Ende
-    im Browser nachgewiesen (Zeiger-Auswertung aus STA-014).
+    Button und mit Ziehen im Bild; Durchlauf mit Zeitmessung; Decke; 568 × 320 Pixel). Das Ziehen ab
+    Button wird hier Ende zu Ende im Browser nachgewiesen (Zeiger-Auswertung aus STA-014), auch
+    dass es die Seite nicht scrollt und nicht zoomt.
+  - Die Smoke-Datei liest den Stand über `__zhfTest.stable()` (STA-016): gewähltes Werkzeug
+    (`held`), offene Bedürfnisse und sichtbare Decke je Pferd (`horses` mit `blanketVisible`), Lage
+    der Körperstellen (`spots`), Buttons mit Kennung, Rechteck und „ausgegraut" (`buttons`). Sie
+    wartet auf `settled` statt auf feste Zeiten.
 - Out:
   - Gemeinsamer Pflege-Weg (Pflege aufrufen, Reaktion zeigen, Szene aus dem Bestand nachführen,
     zufriedene Reaktion bei „versorgt" auslösen, neue Pferde an die Registrier-Stelle melden),
@@ -112,11 +132,19 @@ wird.
   - Aussehen des Schmutzes je Körperstelle und der Decke am Pferd (Regeln 15, 22): STA-010.
     Glänzendes Fell (Regel 17): Darstellung STA-010, ausgelöst mit der zufriedenen Reaktion aus
     STA-011. Schmutz und Decke aus dem Bestand setzen, auch beim Öffnen des Stalls (Regel 15):
-    STA-013. Huf geben und Reaktionen als Bewegung: STA-011. Staub als Effekt der Szene: STA-012,
-    STA-013. Die Klänge selbst (Regel 34): STA-006.
-  - Treffer der Körperstellen (auch abgewandte Beine und Hufe); was als Strich zählt (hin und her
-    zählt je Mindest-Weg einen weiteren Strich); Ziehen ab Button oder im Bild; abgebrochener
-    Zeiger, zweiter Finger, Loslassen außerhalb des Bildes (Regeln 19, 23): STA-014.
+    STA-013. Huf geben (heben, halten, ruhig absetzen; nie mehr als ein Huf zugleich) und
+    Reaktionen als Bewegung; dass die Haltung nur übergebene Angaben übernimmt: STA-011. Dass das
+    Nachführen des Bestands einen gehobenen Huf nicht absetzt: STA-013. Staub als Effekt der Szene:
+    STA-012, STA-013. Die Klänge selbst (Regel 34): STA-006.
+  - Treffer der Körperstellen (auch abgewandte Beine und Hufe, auch am gehobenen Huf); was als
+    Strich zählt (hin und her zählt je Mindest-Weg einen weiteren Strich); Ziehen ab Button oder im
+    Bild; abgebrochener Zeiger, zweiter Finger, Loslassen außerhalb des Bildes (Regeln 19, 23):
+    STA-014. Dass die Zeiger-Fläche und die angemeldeten Buttons kein Scrollen, kein Zoomen und
+    kein Markieren zulassen, prüft STA-014 als Eigenschaft der Zeiger-Fläche (Unit-Test). Im
+    Browser weist STA-016 es für das Ziehen im Bild mit der Hand nach; dieses Ticket weist es für
+    das Ziehen ab dem Button nach.
+  - Testhaken `__zhfTest.stable()` mit seinen Feldern, auch `settled` und die Buttons dieser
+    Auswahl: STA-016.
   - Sieben Buttons, Bedürfnis-Symbole, Streicheln mit Hand und Button, Symbol am Zeiger, Zuordnung
     Reaktion zu Bewegung, Geräusch und Text (Regeln 6, 15, 20): STA-016. Vorderwand der Box in der
     Nahansicht ausblenden, Stellung des Pferdes in der Box (Regeln 6, 19): STA-013.
@@ -140,7 +168,8 @@ zeigen, die sich klar unterscheiden müssen: Vorschlag, gewählt, fertig.
 | Strich an einer Stelle des Werkzeugs | Schmutz fällt ab (Staub), die Stelle zeigt weniger Schmutz | |
 | Antippen einer Stelle des Werkzeugs | die Stelle ist sofort fertig; das Spiel führt die Striche an dieser Stelle selbst aus | |
 | Neuer Tipp, während das Spiel noch Striche ausführt | der neue Tipp wirkt sofort; die Bewegung des Spiels wechselt zur neuen Stelle | nichts wird aufgestaut |
-| Hufkratzer an einem Huf | das Pferd hebt diesen Huf (Bewegung aus STA-011) | nur Darstellung, kein Akzeptanzkriterium |
+| Hufkratzer an einem Huf | das Pferd hebt diesen Huf und hält ihn auch zwischen den Strichen gehoben | Bewegung aus STA-011 |
+| Anderer Huf, anderes Werkzeug, Auswahl geschlossen oder Nahansicht verlassen | das Pferd setzt den gehobenen Huf wieder ab; bei einem anderen Huf hebt es danach diesen | es ist nie mehr als ein Huf zugleich gehoben |
 | Werkzeug fertig | Zeichen „fertig" am Button | Zeichen mit eigener Form (zum Beispiel Haken), nicht nur Farbe |
 | Pferd sauber | alle sechs Buttons zeigen „fertig", keiner ist hervorgehoben; Putzen zeigt eine kurze freundliche Reaktion | Texte neutral-freundlich (Regel 15) |
 | Letztes offenes Bedürfnis erfüllt | zufriedene Reaktion: Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern | |
@@ -178,6 +207,8 @@ zeigen, die sich klar unterscheiden müssen: Vorschlag, gewählt, fertig.
   „fertig" (Regel 19).
 - [ ] Ein Ziehen darf auf dem Button eines Werkzeugs beginnen; das wählt dieses Werkzeug zugleich.
   Ist ein Werkzeug schon gewählt, darf das Ziehen auch direkt im Bild beginnen (Regel 23).
+- [ ] Ein Ziehen, das auf dem Button eines Werkzeugs beginnt und ins Bild führt, scrollt die Seite
+  nicht und zoomt sie nicht; geprüft im Browser mit dem Finger (Regeln 19, 23).
 - [ ] Ohne Ziehen: Tippt das Kind mit gewähltem Werkzeug eine seiner Stellen an, ist die Stelle für
   dieses Werkzeug sofort ganz fertig, und das Spiel führt dort alle Striche selbst aus (Regel 23).
 - [ ] Ein neuer Tipp wirkt sofort, auch während das Spiel noch Striche ausführt: Tippt das Kind
@@ -194,6 +225,15 @@ zeigen, die sich klar unterscheiden müssen: Vorschlag, gewählt, fertig.
   zu sehen. Solange ein Werkzeug nicht fertig ist, bleibt Sauberkeit offen (Regeln 15, 19).
 - [ ] Alle Körperstellen aus Regel 19 sind in der Nahansicht erreichbar, ohne das Pferd zu drehen,
   bei Pferd und Pony (Regel 19).
+
+### Hufe auskratzen
+- [ ] Trifft der Hufkratzer einen Huf, durch einen Strich oder durch Antippen, hebt das Pferd genau
+  diesen Huf (Regel 19).
+- [ ] Der Huf bleibt zwischen den Strichen gehoben: Das Pferd setzt ihn nicht nach jedem Strich ab,
+  auch wenn nach dem Strich Schmutz abfällt und der Stall den neuen Stand zeigt (Regel 19).
+- [ ] Das Pferd setzt den gehobenen Huf wieder ab, sobald das Kind einen anderen Huf auskratzt (dann
+  hebt es diesen), ein anderes Werkzeug wählt, die Auswahl schließt oder die Nahansicht verlässt
+  (Regel 19).
 
 ### Dauer
 Annahmen der Rechnung: 2 Sekunden je Strich beim Ziehen, 2 Sekunden je Werkzeug-Wechsel, 1 Sekunde
@@ -248,10 +288,11 @@ den Spielwerten kommen die Striche je Stelle und die Dauer eines Strichs, den da
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 6, 57. Dieses Ticket ändert das SRT-Konzept nicht.
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg, feste Dateien und eigene Abschnitte, Zeiger,
-  Reaktionen, Testhaken), „Fachlogik" (grooming.js, Tabelle „Reaktionen", Spielwerte mit
-  Richtwert-Prüfung zu Regel 19), „Anwendungs-Dienste" (stable-service.js, stable-flow.js), „3D"
-  (Stall-Szene: `setRoster`, Treffer; Pferd), „Klang", „Tests" (eigene Smoke-Datei),
+  Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg, feste Dateien und eigene Abschnitte, feste
+  Schnittstellen, Zeiger, Reaktionen, Testhaken), „Fachlogik" (grooming.js, Tabelle „Reaktionen",
+  Spielwerte mit Richtwert-Prüfung zu Regel 19), „Anwendungs-Dienste" (stable-service.js,
+  stable-flow.js), „3D" (Stall-Szene: `setRoster`, Treffer, Festlegungen zur Schnittstelle mit
+  Haltung und gehobenem Huf; Pferd), „Klang", „Tests" (eigene Smoke-Datei, warten auf `settled`),
   „Umsetzungswellen und Datei-Ownership"
 - Vorgänger: STA-016 (Stall-Bildschirm mit gemeinsamem Pflege-Weg und der Datei der Auswahl),
   STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-014 (Zeigen und Wischen)

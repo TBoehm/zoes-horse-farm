@@ -16,9 +16,11 @@ Auslöser: Konzept Pferdestall, Regeln 3, 32 und 33. Das Kind hat künftig bis z
 eigenem Zustand. Der Spielstand kennt bisher genau ein Pferd.
 
 Welle 2 laut Architektur (PR „Grundlagen"), erstes Glied der Kette STA-007 → STA-008 → STA-015.
-Parallel laufen in Welle 2 STA-009 bis STA-014; mit ihnen teilt dieses Ticket keine Datei. Für das
-Kind unsichtbar: „Mein Pferd", Begrüßung und Ergebnisanzeige sehen aus wie vorher. Weitere Pferde
-kommen erst mit dem Stall dazu (ab STA-016).
+Parallel laufen in Welle 2 STA-009 bis STA-014; mit ihnen teilt dieses Ticket keine Code- und keine
+Test-Datei. Das SRT-Konzept ändern in Welle 2 mehrere Tickets, aber nie dieselbe Regel: Die
+Regeln 44 und 48 ändert dort nur dieses Ticket. Für das Kind unsichtbar: „Mein Pferd", Begrüßung
+und Ergebnisanzeige sehen aus wie vorher. Weitere Pferde kommen erst mit dem Stall dazu (ab
+STA-016).
 
 Zwischenstand bis STA-016:
 - „Mein Pferd" bleibt bestehen und zeigt und ändert das Startpferd (Box 1). STA-016 ersetzt den
@@ -99,8 +101,15 @@ auch den Stall zurück.
       `horse`. Die vorbereiteten Spielstände der Smoke-Tests mit dem Bereich `horse` (auch in
       `tests/smoke/helpers.js`) bleiben als Spielstände der bisherigen Version gültig; sie prüfen
       damit die Übernahme im Browser. Eine eigene Smoke-Datei braucht dieses Ticket nicht.
-  - SRT-Konzept anpassen: Regel 44 (Speicherung mehrerer Pferde und des Stall-Zustands), Regel 48
-    (Verhalten von „Fortschritt löschen").
+      `tests/smoke/profile.spec.js` ändern nacheinander STA-001 → STA-007 → STA-016 → STA-022
+      (Architektur, Abschnitt „Tests"); `tests/smoke/ride.spec.js` ändert in Welle 2 nur dieses
+      Ticket.
+  - SRT-Konzept anpassen: Regel 44 (Speicherung mehrerer Pferde und des Stall-Zustands, mit
+    Verweis auf Regel 32 des Stall-Konzepts; sie nennt alle gespeicherten Werte, auch das Pferd je
+    Bestleistung aus STA-008), Regel 48 (Verhalten von „Fortschritt löschen": was entfernt,
+    zurückgesetzt und behalten wird). Dieses Ticket ändert in beiden Regeln nur die Sätze zu seinem
+    Verhalten und lässt die übrigen Sätze stehen. Regel 48 ist geteilt: Den Satz zur
+    Sicherheitsabfrage ergänzt später STA-022.
 - Out:
   - Vorgaben je Box und Vorgabe-Namen als Daten und Texte (Regel 27): STA-001.
   - Pflege-Regeln selbst (was eine Aktion bewirkt, wann ein Pferd versorgt ist) und die Bereinigung
@@ -263,11 +272,12 @@ woher ihre Daten kommen.
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Datenformat" („Spielstand v2", „Migration v1 → v2"), „Anwendungs-Dienste"
-  („stable-service.js"), „Umsetzungswellen und Datei-Ownership" (Zwischenstand zwischen den beiden
-  PRs, `ride-screen.js`, `main.js`), „Entscheidungen" (Migration auf Speicher-Ebene; anstehende
-  Einzüge abgeleitet)
+  („stable-service.js"), „Tests" (Reihenfolge für `profile.spec.js`), „Umsetzungswellen und
+  Datei-Ownership" (Zwischenstand zwischen den beiden PRs, `ride-screen.js`, `main.js`,
+  SRT-Konzept), „Entscheidungen" (Migration auf Speicher-Ebene; anstehende Einzüge abgeleitet)
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
-  Regeln 43, 46, 47, 56; anzupassen mit diesem Ticket: Regeln 44 und 48
+  Regeln 43, 46, 47, 56; anzupassen mit diesem Ticket: Regel 44 und Regel 48 (dort nur das
+  Verhalten; den Satz zur Sicherheitsabfrage ergänzt STA-022)
 - Vorgänger: STA-002 (Fachlogik und Bereinigung je Pferd); bisheriger Stand aus
   [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md)
 - Nachfolger: STA-008 (Reiteinheit), STA-015 (Pony beim Reiten), STA-016 (Stall-Bildschirm)

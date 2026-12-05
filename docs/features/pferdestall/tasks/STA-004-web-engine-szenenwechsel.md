@@ -21,11 +21,12 @@ liegt, würde dasselbe Problem wieder auslösen.
 Welle laut Architektur: 1 (PR „Grundlagen"), parallel zu STA-002, STA-003, STA-005 und STA-006.
 Dieses Ticket teilt mit keinem von ihnen eine Datei.
 
-Sichtbar für das Kind: nichts. Den Stall gibt es noch nicht. Zum Nachweis dient eine minimale
-zweite Test-Szene, die nur über den Testzugang erreichbar ist und für den späteren Stall steht.
-Im Spiel wechselt später nur der Stall-Bildschirm die Szene: beim Öffnen zum Stall und beim
-Verlassen zurück zum Reitplatz (STA-016). Alle anderen Bildschirme bleiben unverändert; außerhalb
-des Stalls ist immer der Reitplatz aktiv.
+Sichtbar für das Kind: nichts. Den Stall gibt es noch nicht. Zum Nachweis dient eine minimale zweite
+Test-Szene, die nur über den Testzugang erreichbar ist und für den späteren Stall steht. Sie ist
+schon unter der Kennung des Stalls angemeldet; STA-012 ersetzt später nur diesen einen Eintrag durch
+die Stall-Szene. Im Spiel wechselt später nur der Stall-Bildschirm die Szene: beim Öffnen zum Stall
+und beim Verlassen zurück zum Reitplatz (STA-016). Alle anderen Bildschirme bleiben unverändert;
+außerhalb des Stalls ist immer der Reitplatz aktiv.
 
 Vergleichsbasis: „Vor diesem Ticket" meint überall den Stand des Basis-Branches zu Beginn dieses
 Tickets. SRT-016 (Abwurf sichtbar) und SRT-017 (Pferde-Anatomie) ändern das Pferd auf dem Reitplatz
@@ -67,13 +68,23 @@ gefahrlos dazukommen.
   - Beim Start ist wie bisher der Reitplatz aktiv. Kein bestehender Bildschirm fordert eine Szene
     an: Hauptmenü, `ride-screen.js` und „Mein Pferd" werden dafür nicht geändert.
   - Module: `view3d/scene-slot.js`, `view3d/arena-scene.js` (der Reitplatz als Szenen-Modul),
-    Umbau `view3d/engine.js` (`useScene`, `engine.scene`, Ereignis `sceneChanged`, Freigabe über
-    `evictGpu`, Verlust und Wiederherstellung unabhängig von der Szene).
-  - Testhaken `gpuMemory()` in `platform/test-hooks.js`, dazu ein Weg, über den Testzugang zur
-    zweiten Szene und zurück zu wechseln. Die Testhaken des Stalls (`stable()`, `stableEnter`)
-    ergänzt später STA-016.
-  - Eine minimale zweite Test-Szene zum Nachweis, nur über den Testzugang erreichbar. Sie steht
-    für die zweite Szene der Engine, bis STA-012 sie durch die Stall-Szene ersetzt.
+    Umbau `view3d/engine.js` (`useScene`, `engine.scene`, `engine.stable`, Ereignis `sceneChanged`,
+    Freigabe über `evictGpu`, Verlust und Wiederherstellung unabhängig von der Szene).
+  - Anmeldung der Szenen (Architektur, „Engine: Szenen-Slots"): Die Szenen sind in
+    `scene-slot.js` in einer Tabelle angemeldet, unter den Kennungen `arena` (Reitplatz) und
+    `stable`. Unter `stable` meldet dieses Ticket eine kleine Test-Szene an. `stable` ist schon die
+    Kennung des späteren Stalls: `useScene('stable')` und `engine.stable` liefern, was dort
+    angemeldet ist. STA-012 ersetzt nur diesen Eintrag durch die Stall-Szene; `engine.js` wird
+    dafür nicht mehr geändert.
+  - Die Test-Szene ist minimal, erfüllt die Schnittstelle einer Szene (`SceneModule` der
+    Architektur) und ist nur über den Testzugang erreichbar. Sie steht für die zweite Szene der
+    Engine, bis STA-012 ihren Eintrag ersetzt. Ihr Aufbau liegt bei ihrem Eintrag in
+    `scene-slot.js` (keine eigene Datei) und entfällt mit dem Ersetzen.
+  - Testhaken in `platform/test-hooks.js`: `gpuMemory()` und ein Zugang zum Szenenwechsel (zur
+    zweiten Szene und zurück, über die Kennungen `stable` und `arena`). Die Datei ändern laut
+    Architektur nacheinander dieses Ticket, danach STA-013 (Einstieg `harness=stable`: startet die
+    Prüf-Seite `render-harness.js` statt des Startbildschirms) und danach STA-016 (`stable()`,
+    `stableEnter()`); spätere Tickets ändern sie nicht. In Welle 1 ändert sie nur dieses Ticket.
   - `engine.world` und `engine.horse` bleiben für den Ride-Screen und „Mein Pferd" nutzbar. Alle
     bestehenden Grafik-Smokes (`graphics.spec.js`, `graphics-crash.spec.js`,
     `graphics-upgrade.spec.js`) bleiben grün.
@@ -81,14 +92,24 @@ gefahrlos dazukommen.
     Wechsel, Verlust in der zweiten Szene und mitten im Wechsel, Wechsel während eines laufenden
     Wechsels). Kein anderes Ticket der Welle 1 ändert diese Datei. Der Smoke-Test hängt nicht vom
     Inhalt der zweiten Szene ab: Er bleibt gültig und grün, wenn STA-012 die Test-Szene durch die
-    Stall-Szene ersetzt (der Wechsel über den Testzugang bleibt dabei bestehen).
+    Stall-Szene ersetzt (der Wechsel über den Testzugang bleibt dabei bestehen, mit denselben
+    Kennungen). Er wartet auf das gemeldete Ende eines Wechsels, nicht auf feste Zeiten.
   - Datei-Ownership: `engine.js` gehört laut Architektur diesem Ticket; `scene-slot.js` und
-    `arena-scene.js` sind neu. `src/main.js` ändert dieses Ticket nicht: Die Engine entsteht in
-    `engine.js`, und der Testzugang erreicht sie über die Dienste der App.
+    `arena-scene.js` sind neu. In `scene-slot.js` ändert danach nur STA-012 den Eintrag `stable`.
+    `test-hooks.js` ändern nacheinander dieses Ticket, STA-013 und STA-016 (siehe oben).
+    `src/main.js` ändert dieses Ticket nicht: Die Engine entsteht in `engine.js`, und der
+    Testzugang erreicht sie über die Dienste der App.
   - SRT-Konzept anpassen: Regel 4 (Stall und Reitplatz liegen nie gleichzeitig im Grafikspeicher).
+    Regel 4 ist auf drei Tickets verteilt, die nacheinander laufen: Dieses Ticket ergänzt nur
+    diesen Satz und lässt die übrigen Sätze der Regel stehen. Danach ergänzen STA-012 (die
+    Speicher-Abschätzung gilt auch für den Stall) und STA-016 (Verlust der 3D-Darstellung im
+    Stall, Bildraten-Anzeige im Stall) je ihre Sätze.
 - Out:
   - Stall-Szene (Gasse, Boxen, Waschplatz) und Speicher-Abschätzung des Stalls samt Anpassung von
-    SRT-Regel 4 dazu: STA-012.
+    SRT-Regel 4 dazu: STA-012. STA-012 ersetzt dafür nur den Eintrag `stable` in `scene-slot.js`.
+  - Prüf-Seite des Stalls (`render-harness.js`) und ihr Einstieg `harness=stable` in
+    `test-hooks.js`: STA-013 (Ergänzung der Prüf-Seite: STA-024). Testhaken des Stalls
+    (`stable()`, `stableEnter()`): STA-016.
   - Pferde mit geteilter Geometrie und ruhiger Stufe: STA-005. Stall-Pferde, Kamera, Bewegung
     aller Pferde auf „Hoch": STA-013.
   - Wer im Spiel wann die Szene wechselt: nur der Stall-Bildschirm, beim Öffnen (Schleier, Stall
@@ -215,11 +236,12 @@ Reiten unverändert:
   (dieses Ticket ändert sie nicht; Bezug der Akzeptanzkriterien)
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Leitideen" (2), „Engine: Szenen-Slots" (auch: Verlust mitten im Szenenwechsel,
-  Wechsel nacheinander, Wartezeit), „Oberfläche" (Ablauf beim Öffnen und Verlassen, Laden,
-  3D-Verlust: alles in STA-016), „Tests", „Entscheidungen" (Szenen-Slots mit
-  GPU-Freigabe; ein Renderer, eine Kamera), „Umsetzungswellen und Datei-Ownership" (`engine.js`
-  gehört STA-004)
+  Abschnitte „Leitideen" (2), „Engine: Szenen-Slots" (auch: Anmeldung der Szenen in
+  `scene-slot.js`, Verlust mitten im Szenenwechsel, Wechsel nacheinander, Wartezeit), „Oberfläche"
+  (Ablauf beim Öffnen und Verlassen, Laden, 3D-Verlust: alles in STA-016; Testhaken: Reihenfolge
+  an `test-hooks.js`), „Tests" (Smoke-Datei `graphics-scenes.spec.js`), „Entscheidungen"
+  (Szenen-Slots mit GPU-Freigabe; ein Renderer, eine Kamera), „Umsetzungswellen und
+  Datei-Ownership" (`engine.js` gehört STA-004; SRT-Konzept: jedes Ticket ändert nur seine Sätze)
 - Architektur Springreiten-Trainer:
   [../../../specs/springreiten-trainer/architecture.md](../../../specs/springreiten-trainer/architecture.md)
   (Engine, Grafikstufen, Absturzwächter)
@@ -229,8 +251,11 @@ Reiten unverändert:
   [SRT-017](../../springreiten-trainer/tasks/SRT-017-web-pferde-anatomie.md) (beide ändern das
   Pferd auf dem Reitplatz; ihr Stand ist die Vergleichsbasis dieses Tickets)
 - Vorgeschichte: [SRT-008](../../springreiten-trainer/tasks/SRT-008-web-grafik-verschwindet.md)
-- Nachfolger (bauen direkt auf den Szenen-Slots auf): STA-012 (ersetzt die Test-Szene durch die
-  Stall-Szene), STA-016 (wechselt die Szene beim Öffnen und Verlassen des Stalls)
+- Nachfolger (bauen direkt auf den Szenen-Slots auf): STA-012 (ersetzt den Eintrag `stable` in
+  `scene-slot.js`: aus der Test-Szene wird die Stall-Szene), STA-016 (wechselt die Szene beim
+  Öffnen und Verlassen des Stalls)
+- Reihenfolge an `test-hooks.js`: dieses Ticket, danach STA-013 (Einstieg der Prüf-Seite), danach
+  STA-016 (Testhaken des Stalls)
 - Gleiche Welle, parallel: STA-002, STA-003, STA-005, STA-006
 
 ## Definition of Ready

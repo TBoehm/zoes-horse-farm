@@ -41,11 +41,12 @@ nennt nur solche Boxen. STA-016 schließt den Einzugs-Schritt bis STA-022 ohne A
 (`move-in.js` mit leerem Inhalt) und legt das Pferd an; danach erscheint „Aussehen/Name" für dieses
 Pferd.
 
-Datei-Ownership: `appearance-editor.js` legt STA-016 an (Welle 3, vor diesem Ticket); danach ändert
-nur dieses Ticket die Datei. Laut Architektur hat STA-016 in `i18n/stable.js` und
-`styles/stable.css` für jedes spätere Ticket einen eigenen Abschnitt angelegt; dieses Ticket ergänzt
-nur seinen Abschnitt. Die Smoke-Datei `tests/smoke/stable.spec.js` gehört STA-016; dieses Ticket
-legt eine eigene an.
+Datei-Ownership laut Architektur: `appearance-editor.js` legt STA-016 an (Welle 3, vor diesem
+Ticket, eine Fassung); danach ändert nur dieses Ticket die Datei. In `i18n/stable.js` (Datei seit
+STA-001) und `styles/stable.css` hat STA-016 für jedes spätere Ticket einen eigenen Abschnitt
+angelegt; dieses Ticket ergänzt nur seinen Abschnitt. `stable-screen.js`, `platform/test-hooks.js`
+und die Smoke-Datei `tests/smoke/stable.spec.js` gehören STA-016 und bleiben unverändert; dieses
+Ticket legt eine eigene Smoke-Datei an.
 
 ## Ziel
 Das Kind bestimmt bei jedem Pferd auch die Größe und sieht die Wahl sofort am Pferd. Bei einem neuen
@@ -73,18 +74,27 @@ Pferd bestätigt es die Vorgaben mit einem Tipp auf „Weiter" oder ändert sie 
     `src/application/stable-flow.js`; „Weiter" meldet `editorDone`, Esc (`back`) wirkt in diesem
     Modus genauso (Navigation aus STA-003). Das freie Rechteck für das Pferd kommt aus
     `stable-layout.js` (STA-016).
+  - Im Stall-Bildschirm ändert dieses Ticket nur `appearance-editor.js`. Dafür muss die Fassung
+    aus STA-016 schon bekommen, was beide Fassungen brauchen: die Box, das Lesemodell des Pferdes,
+    den Stall-Dienst, die Navigation (Zustand mit `editorMode` lesen, Ereignisse senden), das
+    Nachführen des Bestands und den Platz für ihre Bedienelemente.
   - Texte und Styles: Text `editor.continue` (DE und EN) im eigenen Abschnitt von `i18n/stable.js`;
     die Bezeichnungen der Größen (`size.horse`, `size.pony`) gibt es seit STA-001. Styles für die
     Buttons der Größe und für „Weiter" im eigenen Abschnitt von `styles/stable.css`.
   - Eigene Smoke-Datei `tests/smoke/stable-appearance.spec.js`: Größe wählen aus der Nahansicht;
     Fassung „nach dem Einzug" über den Testhaken `__zhfTest.stableEnter` mit vorbereitetem
-    Spielstand (siehe Kontext); 568 × 320 Pixel.
+    Spielstand (siehe Kontext); 568 × 320 Pixel. Die Smoke-Datei wartet auf die Ansicht
+    „Aussehen/Name" über den Zustand des Testhakens (`view` in `__zhfTest.stable()`), nicht auf
+    eine feste Zeit. So bleibt sie gültig, wenn STA-022 den Einzugs-Schritt mit der Animation
+    füllt. Nach einem Wechsel der Größe wartet sie auf `settled` (Kamerafahrt beendet). Name und
+    Größe des Pferdes liest sie aus `horses`.
 - Out:
   - Einzugs-Moment (Pferd kommt in seine Box, Freude), Ankündigung, Zeichen am Menü-Eintrag und die
     Reihenfolge beim Öffnen des Stalls im Spiel (Regeln 8, 26): STA-022.
   - Der Einzug gilt mit seinem Beginn als geschehen und gespeichert (Regel 26): STA-003
     (Navigation), STA-022 (im Spiel).
-  - Testhaken `__zhfTest.stableEnter` und der bis STA-022 ohne Animation sofort abgeschlossene
+  - Testhaken `__zhfTest.stable()` (mit `view`, `settled` und `horses`) und
+    `__zhfTest.stableEnter` sowie der bis STA-022 ohne Animation sofort abgeschlossene
     Einzugs-Schritt, der das Pferd anlegt und speichert (`move-in.js` mit leerem Inhalt): STA-016.
     Animation des Einzugs (füllt `move-in.js`): STA-022.
   - Was nach „Weiter" folgt (nächster anstehender Einzug, danach das Ziel des Einstiegs, Regeln 8,

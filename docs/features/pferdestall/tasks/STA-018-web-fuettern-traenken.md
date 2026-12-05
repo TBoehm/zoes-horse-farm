@@ -37,8 +37,9 @@ Soll: Die Auswahl „Füttern" zeigt Heu, Wasser, Hafer, Karotte und Apfel. Das 
 durch Ziehen oder Antippen; das Pferd reagiert sichtbar und hörbar, Krippe und Tränke füllen sich.
 
 Datei-Ownership laut Architektur: Dieses Ticket füllt nur `selections/feed.js`, ergänzt nur seinen
-Abschnitt in `i18n/stable.js` und `styles/stable.css` (beide von STA-016 angelegt) und legt eine
-eigene Smoke-Datei an. So teilen die parallelen Tickets STA-018 bis STA-021 keine Datei.
+Abschnitt in `i18n/stable.js` und `styles/stable.css` (Abschnitt von STA-016 angelegt) und legt eine
+eigene Smoke-Datei an. `stable-screen.js` und `platform/test-hooks.js` gehören STA-016 und bleiben
+unverändert. So teilen die parallelen Tickets STA-018 bis STA-021 keine Datei.
 
 ## Ziel
 Das Kind stillt Hunger und Durst seines Pferdes selbst, verwöhnt es mit ein paar Extras und sieht
@@ -61,26 +62,37 @@ und hört, wie das Pferd frisst und zufrieden ist.
   - Regel 34 (Teil): Kauen und Wasser sind zu hören.
   - Module laut Architektur: Dieses Ticket füllt
     `src/adapters/ui/screens/stable/selections/feed.js` (Buttons der Auswahl, gewähltes Futter,
-    Ziele, Aufruf des Pflege-Wegs). `selections.js` (Rahmen der Auswahlen), `stable-screen.js`,
-    `care-runner.js` und `reactions.js` gehören STA-016 und bleiben unverändert; eine
-    Registrierzeile ist nicht nötig.
+    Ziele, Aufruf des Pflege-Wegs). Was die Datei dafür bekommt, legt die feste Schnittstelle der
+    Auswahl-Dateien fest (Architektur „Oberfläche", angelegt von STA-016): Platz für ihre Buttons,
+    Lesemodell des Pferdes, Stall-Szene, Navigation, Pflege-Weg, Zeiger-Fläche, Symbol am Zeiger und
+    die Meldungen des Bildschirms. `selections.js` (Rahmen der Auswahlen), `stable-screen.js`,
+    `care-runner.js`, `reactions.js`, `drag-ghost.js` und `stable-icons.js` gehören STA-016 und
+    bleiben unverändert; eine Registrierzeile ist nicht nötig. Symbole der fünf Futter, die
+    `stable-icons.js` nicht schon enthält, liegen in der eigenen Datei.
   - Jede Fütter-Aktion läuft über den gemeinsamen Pflege-Weg `care-runner.js` (STA-016) mit den
-    Aktionen `feed` und `water`; dieses Ticket baut keinen eigenen Weg. Der Pflege-Weg ruft
-    `careFor` aus `src/application/stable-service.js`, zeigt die Reaktion über `reactions.js`
-    (Bewegung, Klang `chew` bzw. `water`, Sprechblase), führt die Szene aus dem Bestand nach
-    (`setRoster`: Kopfhaltung, Krippe und Tränke über `setSupplies`; STA-013, Darstellung STA-012),
-    zeigt bei `cared` die zufriedene Reaktion (`emote('content')`, löst den Glanz mit aus) und
-    meldet `newHorses` an die Registrier-Stelle. Dieses Ticket prüft das Ergebnis Ende zu Ende.
+    Aktionen `feed` und `water`; dieses Ticket baut keinen eigenen Weg. Es übergibt dem Pflege-Weg
+    die Aktion, die Box und den Trefferpunkt. Der Pflege-Weg ruft `careFor` aus
+    `src/application/stable-service.js`, zeigt die Reaktion über `reactions.js` (Bewegung, Klang
+    `chew` bzw. `water`, Sprechblase), führt die Szene aus dem Bestand nach (`setRoster`:
+    Kopfhaltung, Krippe und Tränke über `setSupplies`; STA-013, Darstellung STA-012), zeigt bei
+    `cared` die zufriedene Reaktion (`emote('content')` mit Schnauben und Wiehern, löst den Glanz
+    mit aus) und meldet `newHorses` an die Registrier-Stelle. Dieses Ticket prüft das Ergebnis Ende
+    zu Ende.
   - Zeiger: Treffer über `stable.pick` mit `mouth` (ganzer Kopf, Ziel beim Ziehen), `horse` (jede
-    Stelle des Pferdes, Ziel beim Antippen) und `trough`; die Futter-Buttons sind Startpunkt eines
-    Ziehens (`input/pointer-surface.js`, STA-014); das gewählte Futter folgt dem Zeiger über
-    `drag-ghost.js` (STA-016).
+    Stelle des Pferdes, Ziel beim Antippen) und `trough`. Die Futter-Buttons meldet die Datei bei
+    der Zeiger-Fläche als Startpunkt eines Ziehens an (`input/pointer-surface.js`, STA-014); das
+    gewählte Futter folgt dem Zeiger über `drag-ghost.js` (STA-016).
   - Texte und Styles: Beschriftungen der fünf Futter (`stable.item.*`, DE und EN) im eigenen
     Abschnitt von `i18n/stable.js`; Styles der Auswahl im eigenen Abschnitt von `styles/stable.css`.
   - Eigene Smoke-Datei `tests/smoke/stable-feed.spec.js` (Füttern und Tränken mit Antippen, mit
-    Ziehen ab Button und mit Ziehen im Bild; Krippe und Tränke; Grenze für Extras; 568 × 320 Pixel);
-    Lage der Ziele und Buttons über `__zhfTest.stable()`. Das Ziehen ab Button wird hier Ende zu
-    Ende im Browser nachgewiesen (Zeiger-Auswertung aus STA-014).
+    Ziehen ab Button und mit Ziehen im Bild; Krippe und Tränke; Grenze für Extras; 568 × 320
+    Pixel). Das Ziehen ab Button wird hier Ende zu Ende im Browser nachgewiesen (Zeiger-Auswertung
+    aus STA-014), auch dass es die Seite nicht scrollt und nicht zoomt.
+  - Die Smoke-Datei liest den Stand über `__zhfTest.stable()` (STA-016): gewähltes Futter (`held`),
+    offene Bedürfnisse je Pferd (`horses`), Lage von Kopf, Körperstellen, Krippe und Tränke
+    (`spots`, `anchors`), Buttons mit Kennung, Rechteck und „ausgegraut" (`buttons`). Sie wartet
+    auf `settled` statt auf feste Zeiten. Den Stand von Krippe und Tränke nennt der Testhaken
+    nicht; ihn belegen Bildschirmfotos der Nahansicht vor und nach dem Füttern.
 - Out:
   - Gemeinsamer Pflege-Weg (Pflege aufrufen, Reaktion zeigen, Szene aus dem Bestand nachführen,
     zufriedene Reaktion bei „versorgt" auslösen, neue Pferde an die Registrier-Stelle melden),
@@ -98,7 +110,12 @@ und hört, wie das Pferd frisst und zufrieden ist.
     Stalls und nach dem Neuladen; Krippe und Tränke zeigen Hunger und Durst in jeder belegten Box,
     die Zeichen am Pferd nur bei voll dargestellten Pferden (Regeln 9, 15): STA-013.
   - Treffer für Kopf, Pferd und Tränke; Ziehen ab Button oder im Bild; abgebrochener Zeiger, zweiter
-    Finger, Loslassen außerhalb des Bildes; Ziehen ohne Scrollen der Seite (Regeln 18, 23): STA-014.
+    Finger, Loslassen außerhalb des Bildes (Regeln 18, 23): STA-014. Dass die Zeiger-Fläche und die
+    angemeldeten Buttons kein Scrollen, kein Zoomen und kein Markieren zulassen, prüft STA-014 als
+    Eigenschaft der Zeiger-Fläche (Unit-Test). Im Browser weist STA-016 es für das Ziehen im Bild
+    mit der Hand nach; dieses Ticket weist es für das Ziehen ab dem Button nach.
+  - Testhaken `__zhfTest.stable()` mit seinen Feldern, auch für die Buttons dieser Auswahl:
+    STA-016.
   - Sieben Buttons, Bedürfnis-Symbole, Streicheln mit Hand und Button, Symbol am Zeiger, Zuordnung
     Reaktion zu Bewegung, Geräusch und Text (Regeln 6, 15, 20): STA-016. Vorderwand der Box in der
     Nahansicht ausblenden (Regel 6): STA-013.
@@ -146,6 +163,8 @@ Nahansicht frei zu sehen, weil die Vorderwand der Box dort ausgeblendet ist (Reg
 - [ ] Zieht das Kind Wasser zur Tränke und lässt es dort los, wird die Tränke aufgefüllt (Regel 18).
 - [ ] Ein Ziehen darf auf dem Button eines Futters beginnen; das wählt dieses Futter zugleich. Ist
   ein Futter schon gewählt, darf das Ziehen auch direkt im Bild beginnen (Regel 23).
+- [ ] Ein Ziehen, das auf dem Button eines Futters beginnt und ins Bild führt, scrollt die Seite
+  nicht und zoomt sie nicht; geprüft im Browser mit dem Finger (Regeln 18, 23).
 - [ ] Ohne Ziehen: Tippt das Kind erst ein Futter und dann das Pferd an, bekommt das Pferd dieses
   Futter; dabei zählt jede Stelle des Pferdes. Bei Wasser tippt es danach die Tränke an. Das Spiel
   führt die Bewegung dann selbst aus (Regeln 18, 23).
@@ -222,11 +241,11 @@ Nahansicht frei zu sehen, weil die Vorderwand der Box dort ausgeblendet ist (Reg
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 6, 57. Dieses Ticket ändert das SRT-Konzept nicht.
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
-  Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg, feste Dateien und eigene Abschnitte, Zeiger,
-  Reaktionen, Testhaken), „Fachlogik" (Tabelle „Reaktionen", Spielwerte), „Anwendungs-Dienste"
-  (stable-service.js, stable-flow.js), „3D" (Stall-Szene: Layout mit Krippe und Tränke, `setRoster`,
-  `setSupplies`, Treffer), „Klang", „Tests" (eigene Smoke-Datei), „Umsetzungswellen und
-  Datei-Ownership"
+  Abschnitte „Oberfläche" (gemeinsamer Pflege-Weg, feste Dateien und eigene Abschnitte, feste
+  Schnittstellen, Zeiger, Reaktionen, Testhaken), „Fachlogik" (Tabelle „Reaktionen", Spielwerte),
+  „Anwendungs-Dienste" (stable-service.js, stable-flow.js), „3D" (Stall-Szene: Layout mit Krippe und
+  Tränke, `setRoster`, `setSupplies`, Treffer), „Klang", „Tests" (eigene Smoke-Datei, warten auf
+  `settled`), „Umsetzungswellen und Datei-Ownership"
 - Vorgänger: STA-016 (Stall-Bildschirm mit gemeinsamem Pflege-Weg und der Datei der Auswahl),
   STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-014 (Zeigen und Wischen)
 - Nachfolger: STA-022 (neue Pferde)

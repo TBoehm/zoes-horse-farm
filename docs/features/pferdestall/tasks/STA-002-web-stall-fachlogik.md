@@ -92,20 +92,24 @@ auf, statt Regeln selbst zu entscheiden.
     Pferde-Zustands): STA-010 (Darstellung), STA-013 (Ablauf).
   - Zufriedene Reaktion beim letzten Bedürfnis, sichtbar und hörbar (Regel 17): STA-010 (Glanz),
     STA-011 (Bewegung), STA-006 (Klang). Ausgelöst wird sie vom gemeinsamen Pflege-Weg des
-    Stall-Bildschirms (STA-016); STA-018 bis STA-020 rufen ihn nur auf. Ihr Zeitpunkt nach
-    Trockenführen und Abspritzen (erst wenn das Pferd wieder in seiner Box steht): STA-020.
+    Stall-Bildschirms (STA-016); STA-018 bis STA-020 rufen ihn nur auf. Erfüllt der Start von
+    Trockenführen oder Abspritzen das letzte Bedürfnis, kommt sie erst, wenn das Pferd wieder in
+    seiner Box steht: Der Pflege-Weg schiebt sie auf (STA-016), bis STA-020 das Ende oder den
+    Abbruch des Ablaufs meldet.
   - Zuordnung jeder Reaktion zu Bewegung, Klang und Text: STA-016 (vollständig für die Liste
     dieses Tickets). Streicheln ist dort die erste Aktion; die übrigen Aktionen: STA-018 bis
     STA-020.
   - Bedienung der Pflege mit Ziehen und Antippen (Regeln 18, 23: welche Stelle zählt, Futter
-    bleibt gewählt, ein neuer Tipp wirkt sofort): STA-014, STA-018, STA-019, STA-020.
+    bleibt gewählt, ein neuer Tipp wirkt sofort): STA-014, STA-016 (Streicheln), STA-018, STA-019,
+    STA-020.
   - Einstreuen ausgrauen, solange die Box schmutzig ist (Regel 21): STA-020. Die Fachlogik sagt
     nur, ob Einstreuen wählbar ist.
   - Ablauf von Trockenführen und Abspritzen (Dauer, vorzeitig beenden): STA-013, STA-020.
   - Reiten trotz offener Bedürfnisse (Regel 16, erster Satz): STA-021.
   - Neu erfüllte Einzugs-Bedingungen nach einer Pflege melden: STA-007 (Dienst), STA-016
     (Registrier-Stelle im gemeinsamen Pflege-Weg). Ankündigung und Einzugs-Moment: STA-022. Ab wann
-    ein Einzug als geschehen gilt (Regel 26): STA-003 (Navigation), STA-007 (Speichern), STA-022.
+    ein Einzug als geschehen gilt (Regel 26): STA-003 (Navigation), STA-007 (Speichern), STA-016
+    (lässt den Einzug mit dem Beginn des Einzugs-Schritts speichern), STA-022 (Einzug im Spiel).
     „Fortschritt löschen" im Spielstand: STA-007; Sicherheitsabfrage: STA-022.
 
 ## Design (SSoT)
@@ -301,7 +305,8 @@ Bestand:
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Leitideen" (3, 5), „Schichten und neue Module" (domain), „Datenformat"
-  (`HorseRecord`, Bereinigung), „Fachlogik (domain/stable)" mit der Tabelle „Reaktionen", „Tests"
+  (`HorseRecord`, Bereinigung), „Fachlogik (domain/stable)" mit der Tabelle „Reaktionen",
+  „Oberfläche" (gemeinsamer Pflege-Weg: zeigt die Reaktionen dieses Tickets, STA-016), „Tests"
 - Vorgänger: STA-001 (feste Daten, Spielwerte; die Nachbar-Regel der Boxen liegt dort)
 - Nachfolger (bauen direkt auf dieser Logik auf): STA-007
 - Gleiche Welle, parallel: STA-003, STA-004, STA-005, STA-006

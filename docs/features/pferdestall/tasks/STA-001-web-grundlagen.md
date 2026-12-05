@@ -67,16 +67,19 @@ Kind kann sein Pferd schon jetzt als Falbe oder Palomino gestalten und reiten.
   - Sichtbar: „Mein Pferd" bietet 7 statt 5 Fellfarben. Tests, die genau 5 Fellfarben erwarten,
     werden angepasst (Smoke `tests/smoke/profile.spec.js`, `view3d/horse/coats.test.js`).
   - Smoke: Die sichtbare Änderung liegt in „Mein Pferd" und wird im bestehenden
-    `tests/smoke/profile.spec.js` geprüft; eine neue Smoke-Datei entsteht nicht. Welle 0 hat nur
-    dieses Ticket, also ändert kein anderes Ticket die Datei zur selben Zeit (danach: STA-007, dann
-    STA-016).
+    `tests/smoke/profile.spec.js` geprüft; eine neue Smoke-Datei entsteht nicht. Diese Datei ändern
+    laut Architektur nacheinander STA-001 → STA-007 → STA-016 → STA-022, nie zwei Tickets zur
+    selben Zeit. Welle 0 hat nur dieses Ticket.
   - Die neuen Texte stehen laut Architektur im neuen Bereich `i18n/stable.js`. Dieses Ticket legt
-    die Datei mit seinen Texten an und nimmt sie in `STRING_AREAS` auf. STA-016 legt dort später je
-    Ticket des PRs „Stall" einen eigenen Abschnitt an; die Texte dieses Tickets bleiben unverändert
+    die Datei mit seinen Texten an (Fellfarben, Größen, Vorgabe-Namen) und nimmt sie in
+    `STRING_AREAS` auf. STA-016 ergänzt dort später seine eigenen Texte und legt je späterem Ticket
+    (STA-017 bis STA-023) einen eigenen Abschnitt an; die Texte dieses Tickets bleiben unverändert
     stehen.
   - SRT-Konzept anpassen: Regel 43 (Liste der Fellfarben: Fuchs, Brauner, Rappe, Schimmel, Schecke,
     Falbe, Palomino). Sonst wäre der dokumentierte Stand zwischen dem PR „Grundlagen" und dem PR
-    „Stall" falsch.
+    „Stall" falsch. Regel 43 ist auf zwei Tickets verteilt: Dieses Ticket ändert nur die Liste der
+    Fellfarben und lässt die übrigen Sätze der Regel stehen; Größe und Aussehen je Pferd ergänzt
+    später STA-016.
 - Out:
   - Aalstrich und dunkle Beine des Falben, Fellfarben unter Schmutz: STA-010. Hier entsteht nur
     die Palette (Fell, Mähne, Schweif).
@@ -198,8 +201,9 @@ Nachbar-Regel (noch nicht sichtbar; Fachlogik und Navigation nutzen dieselbe Reg
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Begriffe im Code", „Schichten und neue Module" (domain), „Fachlogik (domain/stable)"
-  (Konstanten, `neighbourBox` und Spielwerte), „i18n", „Oberfläche", „Umsetzungswellen und
-  Datei-Ownership"
+  (Konstanten, `neighbourBox` und Spielwerte), „i18n", „Oberfläche" (wer `i18n/stable.js` anlegt
+  und wer dort Abschnitte ergänzt), „Tests" (Reihenfolge an `profile.spec.js`),
+  „Umsetzungswellen und Datei-Ownership" (SRT-Konzept: jedes Ticket ändert nur seine Sätze)
 - Vorgänger: [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md)
 - Nachfolger (bauen direkt auf diesen Daten auf): STA-002, STA-003, STA-009, STA-010, STA-012
 

@@ -55,7 +55,9 @@ Dann zählen alle Pferde zu den übrigen.
 
 Die Architektur nennt in derselben Tabelle für die übrigen Pferde auf „Hoch" zusätzlich die halbe
 Bildrate. Sie gehört nicht zur Stufen-Regel dieses Tickets: Die Regel liefert nur „bewegt" und die
-Detailstufe; die halbe Bildrate ist ein Akzeptanzkriterium von STA-013.
+Detailstufe; die halbe Bildrate ist ein Akzeptanzkriterium von STA-013. Dieselbe Tabelle nennt in
+der Zeile „Schatten" einen weichen Schatten-Fleck je Stall-Pferd. Auch er gehört zu STA-013 und
+nicht zur Pferde-Darstellung dieses Tickets.
 
 ## Ziel
 Viele Pferde lassen sich gleichzeitig zeigen, ohne mehr Grafikspeicher für ihre Form und ohne
@@ -87,7 +89,8 @@ Pflege-Optik und Pflege-Bewegung finden am Pferd feste Andockstellen vor.
   - Kennzahlen der Pferde-Darstellung als abrufbare Werte (nicht nur als Text im PR): Dreiecke
     eines Pferdes je Detailstufe, voll dargestellt und ruhig, und welche Geometrie je Größe und
     Detailstufe geteilt wird. STA-012 rechnet damit die Speicher-Abschätzung und die Obergrenzen
-    des Stalls.
+    des Stalls. Die Körpermaße des Pferdes ändert dieses Ticket nicht: Sie bleiben die aus SRT-017;
+    STA-012 prüft damit Krippe und Tränke am Layout.
   - Tests: Unit-Tests für Stufen-Regel, geteilte Geometrie (Zähler, Freigabe) und Kennzahlen. Die
     bestehenden Tests und Smoke-Tests zu Reitpferd und Koppel bleiben grün. Eine eigene Smoke-Datei
     braucht dieses Ticket nicht: Im Browser ist nichts Neues erreichbar. Stall-Pferde im Bild prüft
@@ -105,6 +108,9 @@ Pflege-Optik und Pflege-Bewegung finden am Pferd feste Andockstellen vor.
   - Pferde im Stall anordnen, Kamera, Anwenden der Stufen-Regel beim Wechsel der Box (STA-013).
   - Halbe Bildrate der übrigen Pferde auf „Hoch" (Regel 9; Architektur, Tabelle
     „Darstellungs-Stufen"): STA-013, dort als Akzeptanzkriterium.
+  - Weicher Schatten-Fleck unter jedem Stall-Pferd (Architektur, Tabelle „Darstellungs-Stufen",
+    Zeile „Schatten"): STA-013. Er ist kein Teil des Pferdes, und die Kennzahlen dieses Tickets
+    nennen ihn nicht; STA-013 zählt ihn im Pferde-Budget mit.
   - Treffer-Volumen an den Knochen des Pferdes (STA-014).
   - Speicher-Abschätzung und Budgets des Stalls (STA-012; rechnet mit den Kennzahlen der Pferde aus
     diesem Ticket: Dreiecke je Detailstufe, geteilte Geometrie je Größe und Detailstufe). Nachweis
@@ -183,8 +189,8 @@ Kein UI. Es ändert sich nur, wie Pferde intern dargestellt werden; am Bild von 
   Regeln 3, 4, 24
 - Vorgänger: [SRT-017](../../springreiten-trainer/tasks/SRT-017-web-pferde-anatomie.md)
 - Nachfolger: STA-009 (Pony), STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-012
-  (Kennzahlen für Abschätzung und Obergrenzen), STA-013 (Stufen-Regel anwenden, halbe Bildrate),
-  STA-014 (Treffer-Volumen)
+  (Kennzahlen für Abschätzung und Obergrenzen), STA-013 (Stufen-Regel anwenden, halbe Bildrate,
+  Schatten-Fleck je Pferd), STA-014 (Treffer-Volumen)
 - Gleiche Welle, parallel: STA-002, STA-003, STA-004, STA-006
 
 ## Definition of Ready

@@ -110,11 +110,18 @@ Kind ändert sich noch nichts; der Stall-Bildschirm (STA-016) ruft diese Logik a
     übernimmt).
   - Inhalt der Stall-Tipps, ?-Button zeichnen (auch: bei offener Auswahl nicht vorhanden), Merker
     lesen und setzen, offene Tipps an die Navigation übergeben: STA-023 (Speicherfeld: STA-007).
+    STA-023 füllt dafür die feste Datei `stable-help.js`, die STA-016 mit leerem Inhalt anlegt. Bis
+    dahin gilt der Merker für die Navigation als gesetzt, es gibt keinen ?-Button (das Layout hält
+    nur seinen Platz frei), und „Merker setzen" bleibt ohne Wirkung.
   - Wirkung der Pflege: STA-002. Streicheln mit Button und Hand, Rahmen der Auswahlen und der
     gemeinsame Pflege-Weg: STA-016. Inhalt und Bedienung der Auswahlen: STA-018, STA-019, STA-020.
   - Effekt „Stall verlassen" ausführen (Schleier, Reitplatz wieder laden, Ziel öffnen; Regel 9):
     STA-016 (Hauptmenü), STA-021 (freier Modus und Parcours-Auswahl). Mechanik des Szenenwechsels:
     STA-004.
+  - Trockenführen und Abspritzen im Bild, Start und reguläres Ende eines Ablaufs an die Navigation
+    melden und den Effekt „Ablauf beenden" ausführen (das Pferd steht sofort wieder in seiner Box;
+    Regel 22): STA-013 (Ablauf), STA-020 (Auswahl „Nach dem Ritt"). Den Effekt reicht der Rahmen
+    der Auswahlen aus STA-016 an die offene Auswahl weiter.
   - Einstreuen ausgrauen, solange die Box schmutzig ist, und dafür nichts an die Navigation melden
     (Regel 21): STA-020.
   - Verlust der 3D-Darstellung erkennen, Hinweis-Ebene zeigen und der Navigation melden
@@ -318,7 +325,8 @@ Rückweg aus der Parcours-Auswahl:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Leitideen" (1), „Begriffe im Code", „Fachlogik (domain/stable)" (`neighbourBox`),
   „stable-flow.js (rein)" mit der Übergangstabelle und den „Ergänzenden Festlegungen",
-  „ride-origin.js", „Tests"
+  „ride-origin.js", „Oberfläche" (feste Schnittstellen: welche Datei welche Fakten liefert und
+  welchen Effekt bekommt), „Tests"
 - Vorgänger: STA-001 (Boxen, Werkzeuge, Nachbar-Regel der Boxen)
 - Nachfolger (bauen direkt auf dieser Logik auf): STA-016
 - Verwandt (binden Teile der Navigation an, über STA-016): STA-020 (laufender Ablauf), STA-021

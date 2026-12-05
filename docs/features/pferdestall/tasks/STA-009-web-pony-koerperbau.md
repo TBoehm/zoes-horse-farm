@@ -63,10 +63,15 @@ Hindernis beim sauberen Sprung und die sichtbare Berührung der Stange beim Abwu
 hier an der Pferde-Darstellung mit denselben Sprung-Vorgaben wie beim Pferd. Auf dem Reitplatz ist
 das Pony erst mit STA-015 zu sehen; STA-015 prüft den Sprung dort nur noch im Ritt.
 
-Fällt die Prüfung im Ritt in STA-015 durch, gibt es zwei mögliche Ursachen. Liegt sie in der
-Sprung-Bewegung oder im Körperbau, wird sie in den Modulen dieses Tickets behoben, und die
-Akzeptanzkriterien dieses Tickets gelten danach weiter. Liegt sie in den Längen-Werten je Größe,
-korrigiert STA-015 diese Werte.
+Fällt die Prüfung im Ritt in STA-015 durch, gibt es zwei mögliche Ursachen. Liegt sie in den
+Längen-Werten je Größe, korrigiert STA-015 diese Werte. Liegt sie in der Sprung-Bewegung oder im
+Körperbau, behebt STA-015 sie nur in den Modulen dieses Tickets (Größenprofil, Posen, Bewegung),
+nie in `src/adapters/view3d/horse/index.js`: Diese Datei gehört bis STA-011 der Pferde-Kette.
+Braucht die Korrektur diese Datei, folgt sie nach STA-011. Die Akzeptanzkriterien dieses Tickets
+gelten nach jeder Korrektur weiter.
+
+SRT-Konzept: Parallele Tickets ändern nie dieselbe Regel. Regel 24 ändert zuerst dieses Ticket
+(Körperbau des Ponys), danach STA-015 (Stopp an der Umzäunung).
 
 ## Ziel
 Ein Pony sieht aus wie ein echtes Pony und nicht wie ein verkleinertes Pferd. Es bewegt sich in
@@ -102,6 +107,11 @@ allen Gangarten und im Sprung so geschmeidig wie das Pferd, und der Reiter sitzt
     einen Besitzer (Kette STA-009 → STA-010 → STA-011, nach STA-005). Dieses Ticket ist das erste
     Glied: Es schaltet dort nur die Größe `pony` frei. Die Haken für Pflege-Optik (`setLook`,
     `setBlanket`, `setTack`) und Pflege-Bewegung (`setCare`, `emote`) bleiben leer.
+  - Korrekturen nach diesem Ticket (Architektur, „Umsetzungswellen und Datei-Ownership"): STA-010
+    und STA-011 füllen je ihr eigenes Modul. Fällt die Prüfung im Ritt in STA-015 wegen des
+    Körperbaus oder der Sprung-Bewegung des Ponys durch, behebt STA-015 das nur in den Modulen
+    dieses Tickets (`profile.js`, Posen, Bewegung), nie in `horse/index.js`. Braucht die Korrektur
+    `horse/index.js`, folgt sie nach STA-011.
   - Die Kennzahlen der Pferde-Darstellung aus STA-005 (Dreiecke je Detailstufe, voll dargestellt
     und ruhig; geteilte Geometrie je Größe und Detailstufe) sind auch für die Größe Pony abrufbar.
     STA-013 zählt damit die echten Pferde und Ponys im Stall.
@@ -116,7 +126,12 @@ allen Gangarten und im Sprung so geschmeidig wie das Pferd, und der Reiter sitzt
     nicht: Im Browser ist nichts Neues erreichbar. Die bestehenden Smoke-Tests bleiben unverändert
     und grün (`tests/smoke/ride.spec.js` und `tests/smoke/profile.spec.js` ändert in Welle 2 nur
     STA-007).
-  - SRT-Konzept anpassen: Regel 24 (Körperbau des Ponys).
+  - SRT-Konzept anpassen: Regel 24 (Körperbau des Ponys nach Regel 12 des Stall-Konzepts). Dieses
+    Ticket ändert in der Regel nur die Sätze zum Körperbau und lässt die übrigen Sätze stehen.
+    Regel 24 ist auf zwei Tickets verteilt, die nacheinander laufen: erst dieses Ticket, danach
+    STA-015. STA-015 übernimmt die Fassung aus diesem Ticket und ergänzt nur die Sätze zum Stopp an
+    der Umzäunung. Parallele Tickets ändern nie dieselbe Regel des SRT-Konzepts (Architektur,
+    „Umsetzungswellen und Datei-Ownership").
 - Out:
   - Abstände am Zaun und beim Rückwärtsrichten, Kamera und Reiter-Sicht beim Reiten, Pony auf dem
     Reitplatz (Regeln 12, 13, 30): STA-015. STA-015 prüft dort den Sprung des Ponys nur im Ritt
@@ -135,8 +150,9 @@ allen Gangarten und im Sprung so geschmeidig wie das Pferd, und der Reiter sitzt
   - Platz des Ponys in der Box (Brust im selben Abstand zur Kopfwand wie beim Pferd) und die
     rechnerische Prüfung, dass es Krippe und Tränke erreicht und nicht verdeckt: STA-012. STA-012
     läuft parallel und rechnet das Pony deshalb als Pferd im Maßstab 1,40 : 1,65. Den Nachweis mit
-    dem Pony aus diesem Ticket führen STA-011 (Maul erreicht Krippe und Tränke) und STA-013 (Pony
-    verdeckt sie nicht); sie passen bei Bedarf die Werte im Layout an.
+    dem Pony aus diesem Ticket führen nacheinander STA-011 (Maul erreicht Krippe und Tränke) und
+    danach STA-013 (Pony verdeckt sie nicht); sie passen bei Bedarf die Werte im Layout an, nie
+    beide zur selben Zeit.
   - Geteilte Geometrie und ruhige Stufe als Mechanik: STA-005. Nachweis der Obergrenzen des Stalls
     mit echten Pferden und Ponys: STA-013.
 
@@ -250,12 +266,15 @@ eine Bildfolge des Sprungs (sauber und mit Abwurf) für beide Größen.
   „Auswirkungen auf den Springreiten-Trainer" (Regel 24)
 - Springreiten-Trainer-Konzept:
   [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md) Regel 24 (wird
-  angepasst: Körperbau des Ponys); Regeln 3, 4, 23, 43 (dieses Ticket ändert sie nicht; Bezug der
-  Akzeptanzkriterien); Regel 18 (Abwurf-Risiko; unverändert, nur zur Abgrenzung im Scope)
+  angepasst: Körperbau des Ponys; den Stopp an der Umzäunung ergänzt danach STA-015); Regeln 3, 4,
+  23, 43 (dieses Ticket ändert sie nicht; Bezug der Akzeptanzkriterien); Regel 18 (Abwurf-Risiko;
+  unverändert, nur zur Abgrenzung im Scope)
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Begriffe im Code", „Pferd (`view3d/horse/`)", „Tests" (Pony-Maße, Sicht-QA),
   „Entscheidungen" (Pony als Profil an der Quelle), „Umsetzungswellen und Datei-Ownership"
+  (`horse/index.js`; SRT-Konzept: Regel 24 erst STA-009, danach STA-015; Korrekturen aus der
+  Prüfung im Ritt nur in den Modulen dieses Tickets)
 - Vorgänger: STA-001 (Werte der Größen, vorläufige Pony-Abstände), STA-005 (Pferde-Darstellung),
   [SRT-016](../../springreiten-trainer/tasks/SRT-016-web-abwurf-sichtbar.md) (sichtbare Berührung
   beim Abwurf; Grundlage der Streif-Haltung je Profil),
@@ -263,7 +282,9 @@ eine Bildfolge des Sprungs (sauber und mit Abwurf) für beide Größen.
   Körpermaße)
 - Gleiche Welle, parallel: STA-007, STA-008, STA-012
 - Nachfolger: STA-010 (nächstes Glied der Kette), STA-011, STA-013, STA-014, STA-015 (prüft den
-  Sprung im Ritt und die Abstände an der sichtbaren Länge), STA-017
+  Sprung im Ritt und die Abstände an der sichtbaren Länge; ändert Regel 24 des SRT-Konzepts nach
+  diesem Ticket; behebt Fehler an Körperbau oder Sprung-Bewegung nur in den Modulen dieses
+  Tickets), STA-017
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

@@ -17,9 +17,11 @@ und verschwitzt, nie durch Wartezeit. Beim Reiten werden außerdem Einzugs-Bedin
 (Regeln 25, 26), und eine Bestleistung merkt sich ihr Pferd (Regel 31).
 
 Welle 2 laut Architektur (PR „Grundlagen"), zweites Glied der Kette STA-007 → STA-008 → STA-015.
-Parallel laufen in Welle 2 STA-009 bis STA-014; mit ihnen teilt dieses Ticket keine Datei. Für das
-Kind unsichtbar: Bedürfnisse und neue Pferde stehen nur im Spielstand. Zu sehen sind die
-Bedürfnisse erst im Stall (ab STA-016), die Ankündigung neuer Pferde kommt mit STA-022.
+Parallel laufen in Welle 2 STA-009 bis STA-014; mit ihnen teilt dieses Ticket keine Code- und keine
+Test-Datei. Das SRT-Konzept ändern in Welle 2 mehrere Tickets, aber nie dieselbe Stelle: Dieses
+Ticket ändert dort nur die Begriffe, keine Regel. Für das Kind unsichtbar: Bedürfnisse und neue
+Pferde stehen nur im Spielstand. Zu sehen sind die Bedürfnisse erst im Stall (ab STA-016), die
+Ankündigung neuer Pferde kommt mit STA-022.
 
 Zwischenstand zwischen den beiden PRs: Der PR „Grundlagen" wird vor dem PR „Stall" ausgeliefert.
 Einzugs-Bedingungen, die das Kind in dieser Zeit beim Reiten erfüllt, werden still vermerkt: Sie
@@ -89,7 +91,13 @@ sind sicher vermerkt, und jede Bestleistung kennt ihr Pferd.
     nach „Los" zählt, Vorstart-Karte und Pause zählen nicht, höchstens einmal). Dazu ein Fall im
     bestehenden Smoke-Test `tests/smoke/courses.spec.js`: Nach einem beendeten Parcours-Ritt im
     Browser sind die Bedürfnisse des gerittenen Pferdes im Spielstand offen (sichert die
-    Verdrahtung ab). Eine eigene Smoke-Datei braucht dieses Ticket nicht.
+    Verdrahtung ab). Eine eigene Smoke-Datei braucht dieses Ticket nicht. `courses.spec.js` ändern
+    nacheinander STA-008 und, in Welle 4, STA-021 (Architektur, Abschnitt „Tests").
+  - SRT-Konzept anpassen: Bei den Begriffen steht ein Verweis auf „Reiteinheit" und „reine
+    Reitzeit" im Stall-Konzept; der Begriff „Ritt" bleibt unverändert (Konzept, Abschnitt
+    „Auswirkungen auf den Springreiten-Trainer", letzte Zeile; Architektur, Abschnitt
+    „Umsetzungswellen und Datei-Ownership"). Eine Regel des SRT-Konzepts ändert dieses Ticket
+    nicht.
 - Out:
   - Was das Entstehen der Bedürfnisse am Pferd ändert (Fachlogik): STA-002. Speichern am Pferd und
     Abnehmen der Decke als Dienst: STA-007. Hier nur der Zeitpunkt.
@@ -99,7 +107,9 @@ sind sicher vermerkt, und jede Bestleistung kennt ihr Pferd.
     Menü-Eintrag, Einzug: STA-022. Bis dahin wertet niemand die Meldungen dieses Tickets aus.
   - Anzeige des Pferdenamens zur Bestleistung in der Parcours-Auswahl: STA-021.
   - Die Ergebnisanzeige liest den Pferdenamen bis STA-021 weiter über das gewählte Pferd (Stand
-    aus STA-007); STA-021 stellt sie auf die Angaben aus diesem Ticket um.
+    aus STA-007); STA-021 stellt sie auf die Angaben aus diesem Ticket um und prüft die Anzeige.
+    `src/adapters/ui/screens/courses/screens.js` ändert dieses Ticket nicht; hier wird der Name
+    nur an den Angaben geprüft (Unit-Test).
   - „Zum Stall" in Ergebnisanzeige und Pausemenü: STA-021.
   - Längenabhängige Abstände und Größe des Ponys beim Reiten: STA-015.
   - Darstellung der Bedürfnisse im Stall: STA-010, STA-011, STA-013, STA-016.
@@ -167,6 +177,9 @@ Text nennt weder Name noch Box (Regel 26).
 - [ ] Wird die App während des Reitens geschlossen oder neu geladen, bleiben schon entstandene
   Bedürfnisse bestehen. Waren noch keine entstanden, sind Bedürfnisse, Box und Extras danach
   unverändert (Regel 14).
+- [ ] Das Konzept des Springreiten-Trainers nennt bei seinen Begriffen einen Verweis auf
+  „Reiteinheit" und „reine Reitzeit" im Stall-Konzept. Der Begriff „Ritt" steht dort unverändert
+  (Regel 14).
 
 ### Decke
 - [ ] Zu Beginn jeder Reiteinheit ist die Decke des gerittenen Pferdes abgenommen, und das ist
@@ -186,8 +199,9 @@ Text nennt weder Name noch Box (Regel 26).
 - [ ] Parcours-Freischaltung, Sterne, Bestleistungen, Auszeichnungen und Zähler gelten gemeinsam
   für alle Pferde: Ein beendeter Ritt mit einem anderen Pferd als dem Startpferd schaltet frei,
   zählt und wertet wie ein Ritt mit dem Startpferd (Regel 31).
-- [ ] Die Angaben der Ergebnisanzeige nennen den Namen des Pferdes, mit dem der Ritt geritten
-  wurde. Die Ergebnisanzeige zeigt ihn an derselben Stelle wie bisher (Regel 30).
+- [ ] Die Angaben zu einem beendeten Ritt, aus denen die Ergebnisanzeige entsteht, enthalten den
+  Namen des Pferdes, mit dem der Ritt geritten wurde. Geprüft an den Angaben, nicht an der Anzeige
+  (Regel 30).
 
 ### Neue Pferde erkennen
 - [ ] Wird mit einem beendeten Ritt eine Einzugs-Bedingung erstmals erfüllt (Parcours 1, 3 oder 5
@@ -228,6 +242,8 @@ Text nennt weder Name noch Box (Regel 26).
 ### Bestehendes bleibt
 - [ ] Wertung, Sterne, Freischaltung, Sprungzähler und Auszeichnungen (sofort und bei Rittende)
   verhalten sich wie bisher; ein abgebrochener Ritt bleibt ohne Wertung (SRT-Regeln 35, 40, 49).
+- [ ] Die Ergebnisanzeige ist nach diesem Ticket unverändert: Sie sieht aus wie bisher und zeigt
+  den Pferdenamen an derselben Stelle wie bisher (Regel 30, SRT-Regel 35).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 8, 14, 16, 22, 24, 25, 26, 28, 30, 31, 32; Begriffe
@@ -237,11 +253,12 @@ Text nennt weder Name noch Box (Regel 26).
 - Architektur:
   [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Anwendungs-Dienste" („stable-service.js", „riding-unit.js", „ride-session.js
-  (Erweiterung)"), „Datenformat" („Spielstand v2", Feld `horseBox`), „Tests", „Umsetzungswellen und
-  Datei-Ownership" (Zwischenstand zwischen den beiden PRs, `ride-session.js`, `ride-screen.js`,
-  `main.js`)
+  (Erweiterung)"), „Datenformat" („Spielstand v2", Feld `horseBox`), „Tests" (auch Reihenfolge für
+  `courses.spec.js`), „Umsetzungswellen und Datei-Ownership" (Zwischenstand zwischen den beiden
+  PRs, `ride-session.js`, `ride-screen.js`, `main.js`, SRT-Konzept)
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
-  Begriffe „Ritt" und „Vorstart", Regeln 26, 35, 39, 40, 49
+  Begriffe „Ritt" und „Vorstart", Regeln 26, 35, 39, 40, 49; anzupassen mit diesem Ticket: Begriffe
+  (Verweis auf „Reiteinheit" und „reine Reitzeit")
 - Vorgänger: STA-007 (Spielstand und Stall-Dienst; bringt die Fachlogik aus STA-002 mit)
 - Nachfolger: STA-015 (Pony beim Reiten), STA-021 („Zum Stall", Pferdename in Ergebnisanzeige und
   Parcours-Auswahl), STA-022 (Ankündigung neuer Pferde)

@@ -25,7 +25,8 @@ Hörbar werden sie mit dem Stall (PR „Stall"):
   Pflege-Weg, der das Geräusch einer Reaktion abspielt. Dort sind zuerst das Schnauben beim
   Streicheln und Schnauben und Wiehern der zufriedenen Reaktion zu hören.
 - STA-018 bis STA-020 nutzen diesen Weg für ihre Pflege-Aktionen (Kauen, Wasser, Bürsten,
-  abfallender Schmutz, Rascheln von Stroh).
+  abfallender Schmutz, Rascheln von Stroh). Beim Abspritzen (STA-020) beginnt und endet das
+  Wasser-Geräusch mit dem Wasserstrahl.
 - STA-022 lässt Schnauben und Wiehern bei der Freude nach einem Einzug hören.
 
 Diagnose (Ist):
@@ -56,7 +57,15 @@ Effekte-Regler.
     die Möglichkeit, ihn je Bildschirm zu verlangen.
   - Module laut Architektur (Abschnitt „Klang (`audio/`)"):
     - `src/adapters/audio/sfx.js`: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw`;
-      eingetragen in `SFX_NAMES` und `audio.sfx.*` (`src/adapters/audio/index.js`).
+      eingetragen in `SFX_NAMES` und `audio.sfx.*` (`src/adapters/audio/index.js`). Wie die
+      bisherigen Effekte ist jeder ein Einzelklang: Ein Aufruf spielt ihn einmal, und er endet von
+      selbst. Es gibt keine Schleife, und ein einzelner Klang lässt sich nicht von außen beenden
+      (Pause und Hintergrund schneiden wie bisher alle Effekte ab).
+    - `water` klingt bei zwei Aktionen: Wasser auffüllen (STA-018) und Wasserstrahl beim Abspritzen
+      (STA-020). Laut Architektur (Abschnitt „Oberfläche", gemeinsamer Pflege-Weg) beginnt und
+      endet das Wasser-Geräusch beim Abspritzen mit dem Wasserstrahl; der Strahl kann mit „Zurück"
+      vorzeitig enden (Regel 22). `water` ist deshalb kurz: Der Aufrufer wiederholt es, solange
+      Wasser zu hören sein soll, und danach endet es von selbst.
     - `src/adapters/audio/ambience.js`: Stall-Atmosphäre als geplante Einzelklänge auf dem
       Effekte-Bus; `audio.setAmbience('stable' | null)`, `getState().ambience`.
     - `src/adapters/ui/music-gate.js` liest `ambience` aus dem Bildschirm-Deskriptor;
@@ -67,7 +76,9 @@ Effekte-Regler.
     zusätzlich, dass kein bestehender Bildschirm die Stall-Atmosphäre verlangt. Der Testzugang
     liest den Klang-Zustand schon (`getState()`); `platform/test-hooks.js` und `src/main.js` ändert
     dieses Ticket nicht. Im Browser hörbar geprüft wird die Atmosphäre erst mit dem Stall (Smoke
-    von STA-016: Atmosphäre an, Musik aus).
+    von STA-016: Atmosphäre an, Musik aus). Eine eigene Smoke-Datei braucht dieses Ticket nicht;
+    `tests/smoke/audio.spec.js` ändert im Feature Pferdestall nur dieses Ticket (Architektur,
+    Abschnitt „Tests").
 - Out:
   - Welche Reaktion welches Geräusch auslöst: Die Zuordnung jeder Reaktion zu ihrem Geräusch
     gehört zu STA-016 (`reactions.js`).
@@ -77,6 +88,9 @@ Effekte-Regler.
     (Kauen, Wasser), STA-019 (Bürsten, abfallender Schmutz) und STA-020 (Wasser beim Abspritzen,
     Rascheln von Stroh beim Einstreuen) rufen diesen Weg für ihre Aktionen nur auf. Schnauben und
     Wiehern bei der Freude nach einem Einzug (Regel 26): STA-022.
+  - Wann das Wasser-Geräusch beim Abspritzen beginnt und endet (mit dem Wasserstrahl) und wer es
+    so lange wiederholt: STA-020 über den gemeinsamen Pflege-Weg (STA-016). Dieses Ticket liefert
+    nur den Klang, der das zulässt.
   - Der Stall-Bildschirm, der die Atmosphäre verlangt: STA-016. Stall-Tipps, „Aussehen/Name" und
     die Wahl nach „Reiten" sind laut Architektur Ansichten dieses einen Bildschirms; die Atmosphäre
     läuft dort durch. Geprüft wird das in STA-016 („Aussehen/Name"), STA-021 (Wahl) und STA-023
@@ -93,6 +107,10 @@ Klänge kommen vom bestehenden Effekte-Regler.
 - [ ] Für Kauen, Bürsten, abfallenden Schmutz, Wasser, Rascheln von Stroh, Schnauben und Wiehern
   gibt es je einen eigenen Klang. Jeder der sieben lässt sich einzeln abspielen und ist als dieses
   Geräusch zu erkennen (Regel 34).
+- [ ] Wird das Wasser-Geräusch in kurzen Abständen wiederholt, ist durchgehend Wasser zu hören,
+  ohne Knacken: So lässt es sich so lange hören, wie ein Wasserstrahl läuft (Regel 34).
+- [ ] Nach dem letzten Abspielen endet das Wasser-Geräusch von selbst in weniger als einer Sekunde
+  (Regel 34).
 - [ ] Alle neuen Klänge entstehen zur Laufzeit im Spiel; es wird keine Audio-Datei geladen
   (Regel 34, SRT-Regel 2).
 - [ ] Die neuen Geräusche folgen dem Effekte-Regler: Ein leiserer Regler macht sie leiser. Steht

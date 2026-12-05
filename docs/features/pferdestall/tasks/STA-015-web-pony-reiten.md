@@ -14,9 +14,10 @@ Regeln später.
 
 Auslöser: Konzept „Pferdestall" (freigegeben 2026-12-05): Drei der neuen Pferde sind Ponys, und
 jedes Pferd kann zum Pony gemacht werden (Regeln 11, 27). Welle 2 laut Architektur (PR
-„Grundlagen"). Für das Kind noch unsichtbar: Ein Pony kommt erst mit STA-017 (Größe wählen) und
-STA-021 (anderes Pferd reiten) auf den Reitplatz. Bis dahin wird mit einem vorbereiteten Spielstand
-geprüft, in dem das gewählte Pferd ein Pony ist.
+„Grundlagen"), letztes Glied der Spielstand-Kette STA-007 → STA-008 → STA-015; dazu braucht dieses
+Ticket das Pony aus STA-009. Für das Kind noch unsichtbar: Ein Pony kommt erst mit STA-017 (Größe
+wählen) und STA-021 (anderes Pferd reiten) auf den Reitplatz. Bis dahin wird mit einem vorbereiteten
+Spielstand geprüft, in dem das gewählte Pferd ein Pony ist.
 
 Ist:
 - Die Reit-Simulation kennt eine feste Pferdelänge. Der Abstand zum Zaun und die Länge der
@@ -46,9 +47,15 @@ beider Größen gemessen (sichtbare Länge aus `anatomy-metrics.js`, Spielwerte 
 als Unit-Test. Die Vergleichsbilder dienen nur der Sicht-Prüfung.
 
 Prüfung im Ritt: Fällt die Prüfung von Sprung und Berührung des Ponys durch, gibt es zwei mögliche
-Ursachen. Liegt sie in der Sprung-Bewegung oder der Pferde-Darstellung, wird sie in den Modulen von
-STA-009 behoben. Liegt sie in den hier gesetzten Längen-Werten des Ponys, korrigiert dieses Ticket
-diese Werte.
+Ursachen. Liegt sie in den hier gesetzten Längen-Werten des Ponys, korrigiert dieses Ticket diese
+Werte. Liegt sie im Körperbau oder in der Sprung-Bewegung des Ponys, behebt dieses Ticket sie nur in
+den Modulen aus STA-009 (`horse/profile.js`, Posen, Bewegung), nie in `horse/index.js`. Braucht die
+Korrektur `horse/index.js`, folgt sie nach STA-011: Diese Datei hat zu jeder Zeit genau einen
+Besitzer, und bis STA-011 gehört sie der Pferde-Kette (STA-009 → STA-010 → STA-011). Die
+Akzeptanzkriterien von STA-009 bleiben nach einer Korrektur erfüllt.
+
+SRT-Konzept: Parallele Tickets ändern nie dieselbe Regel. Regel 24 ändert zuerst STA-009
+(Körperbau des Ponys), danach dieses Ticket (Stopp an der Umzäunung).
 
 ## Ziel
 Ein Pony reitet und springt genau wie ein Pferd und sieht dabei richtig aus: Es hält passend vor
@@ -67,18 +74,24 @@ Zaun und Hindernis, und beide Kameras zeigen es so gut wie das Pferd.
 - In, Datei-Ownership laut Architektur: `ride-session.js` gehört nach STA-008 diesem Ticket.
   `ride-screen.js` gehört nach STA-007 (nur Lesezugriff) und STA-008 (nur Übergabe der Reiteinheit)
   diesem Ticket, danach STA-021 und STA-022.
+- In, nur wenn die Prüfung im Ritt wegen des Körperbaus oder der Sprung-Bewegung des Ponys
+  durchfällt: Korrektur in den Modulen aus STA-009 (`src/adapters/view3d/horse/profile.js`, Posen,
+  Bewegung). `src/adapters/view3d/horse/index.js` ändert dieses Ticket nie; braucht die Korrektur
+  diese Datei, folgt sie nach STA-011.
 - In: Smoke in einer eigenen Datei `tests/smoke/ride-pony.spec.js` (vorbereiteter Spielstand, in dem
   das gewählte Pferd ein Pony ist); `tests/smoke/ride.spec.js` bleibt unverändert.
 - In: SRT-Konzept anpassen: Nicht-Ziel „Keine Pferde mit unterschiedlichen Eigenschaften" (Ausnahme
   für die längenabhängigen Abstände des Ponys), Regel 9 (Rückwärtsrichten) und Regel 24 (Stopp an
   der Umzäunung): Abstände folgen der Länge des Ponys; Regeln 13 und 14: Kamera und Reiter-Sicht
-  folgen der Größe.
-- Out: Pony-Körperbau, Sattel und Sitz des Reiters (STA-009).
-- Out: Sprung-Bewegung des Ponys (Beinhaltung über dem Hindernis, sichtbare Stangenberührung beim
-  Abwurf) und jede andere Änderung an der Pferde-Darstellung (STA-009). Dieses Ticket prüft den
-  Sprung nur im Ritt. Zeigt die Prüfung einen Fehler in der Sprung-Bewegung, wird er in den Modulen
-  von STA-009 behoben. Liegt die Ursache in den hier gesetzten Längen-Werten je Größe, gehört die
-  Korrektur dieser Werte zu diesem Ticket.
+  folgen der Größe. Dieses Ticket ändert in jeder Regel nur die Sätze zu seinem Verhalten und lässt
+  die übrigen Sätze stehen. Regel 24: Dieses Ticket übernimmt die Fassung aus STA-009 (Körperbau
+  des Ponys) und ergänzt nur die Sätze zum Stopp an der Umzäunung.
+- Out: Pony-Körperbau, Sattel und Sitz des Reiters bauen (STA-009).
+- Out: Sprung-Bewegung des Ponys bauen (Beinhaltung über dem Hindernis, sichtbare Stangenberührung
+  beim Abwurf) und jede andere Änderung an der Pferde-Darstellung (STA-009). Dieses Ticket prüft
+  den Sprung nur im Ritt; eine Korrektur gibt es nur in den oben genannten Grenzen. Liegt die
+  Ursache in den hier gesetzten Längen-Werten je Größe, gehört die Korrektur dieser Werte zu diesem
+  Ticket.
 - Out: Größe wählen (STA-017). Ein anderes Pferd zum Reiten wählen, Sattel-Animation, „Zum Stall"
   (STA-021).
 - Out: Name des gewählten Pferdes in Begrüßung und Ergebnisanzeige (STA-007, STA-016, STA-021).
@@ -138,9 +151,10 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   Ritt-Sitzung), „3D" (Pferd: Größe als Profil), „Umsetzungswellen und Datei-Ownership"
 - Springreiten-Trainer-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Nicht-Ziel „Keine Pferde mit unterschiedlichen Eigenschaften", Regeln 9, 13, 14, 24 (werden
-  angepasst), Regel 23 (gilt auch für das Pony)
+  angepasst; Regel 24 nach STA-009), Regel 23 (gilt auch für das Pony)
 - Vorgänger: STA-007 (Spielstand mit gewähltem Pferd), STA-008 (Reiteinheit), STA-009
-  (Pony-Körperbau, sichtbare Länge, Sprung des Ponys)
+  (Pony-Körperbau, sichtbare Länge, Sprung des Ponys; ändert Regel 24 des SRT-Konzepts zuerst)
+- Gleiche Welle, parallel: STA-010, STA-011, STA-012, STA-013, STA-014
 - Nachfolger: STA-021 (Reiten mit dem gewählten Pferd)
 - Verwandt: [SRT-007](../../springreiten-trainer/tasks/SRT-007-web-spieltest-feedback.md)
   (Rückwärtsrichten), [SRT-016](../../springreiten-trainer/tasks/SRT-016-web-abwurf-sichtbar.md)
