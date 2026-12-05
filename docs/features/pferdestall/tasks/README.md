@@ -10,7 +10,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-004](STA-004-web-engine-szenenwechsel.md) | Engine – Stall und Reitplatz nie gleichzeitig im Grafikspeicher | in-review | web | p1 | L | 1 | SRT-013, SRT-014, SRT-016, SRT-017 |
 | [STA-005](STA-005-web-pferde-darstellung.md) | Pferde-Darstellung – geteilte Geometrie, ruhige Stufe, Pflege-Haken | ready-for-dev | web | p1 | M | 1 | SRT-017 |
 | [STA-006](STA-006-web-stall-klang.md) | Stall-Klang – Pflege-Geräusche und Stall-Atmosphäre | in-review | web | p1 | M | 1 | SRT-006 |
-| [STA-007](STA-007-web-spielstand-mehrere-pferde.md) | Spielstand – mehrere Pferde, Übernahme des bisherigen Pferdes, Fortschritt löschen | ready-for-dev | web | p1 | L | 2 | STA-002 |
+| [STA-007](STA-007-web-spielstand-mehrere-pferde.md) | Spielstand – mehrere Pferde, Übernahme des bisherigen Pferdes, Fortschritt löschen | in-review | web | p1 | L | 2 | STA-002 |
 | [STA-008](STA-008-web-reiteinheit.md) | Reiteinheit – Bedürfnisse entstehen durch Reiten, neue Pferde werden erkannt | ready-for-dev | web | p1 | M | 2 | STA-007 |
 | [STA-009](STA-009-web-pony-koerperbau.md) | Pony – kleiner Körperbau mit Pony-Merkmalen | ready-for-dev | web | p1 | L | 2 | STA-001, STA-005, SRT-016, SRT-017 |
 | [STA-010](STA-010-web-pflege-optik.md) | Pflege-Optik – Schmutz, Schweiß, nasses Fell, Decke, Sattel, Falbe | ready-for-dev | web | p1 | L | 2 | STA-001, STA-005, STA-009 |
