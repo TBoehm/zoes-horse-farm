@@ -98,8 +98,9 @@ export const TUNING = {
     // when fence or obstacle hold the hindquarters back, the backward travel of a step falls
     // below this share of the intended distance: the horse stops (until S is released)
     blockedShare: 0.98,
-    // clearance (m) the rear point keeps from an obstacle's pole line while backing: the tail and
-    // buttocks reach ≈ 0.27 m behind the rear point (the fence uses horse.rearMargin = 0.3)
+    // clearance (m) the rear point keeps from an obstacle's pole line while backing: the
+    // buttocks reach ≈ 0.02 m and the tail ≈ 0.19 m behind the rear point (the fence uses
+    // horse.rearMargin = 0.3)
     rearClearance: 0.35,
   },
 
@@ -147,7 +148,7 @@ export const TUNING = {
     // farther than this share of the near edge
     lastPoint: { lead: 0.12, min: 0.3, maxShareOfNear: 0.9 },
     // angle tolerance of the safe core
-    safeAngle: { base: 12 * DEG, perDifficulty: 2 * DEG },
+    safeAngle: { base: 16 * DEG, perDifficulty: 2 * DEG },
     // target speed range (m/s)
     speedBand: {
       crossMin: 2.6,
@@ -163,11 +164,13 @@ export const TUNING = {
     // knockdown risk per deviation, scaled with severity = base + gain · difficulty
     risk: {
       perSpeed: 0.22, // per m/s outside the target range
-      perDistance: 0.4, // per m outside the takeoff zone
-      perDegree: 0.02, // per degree above the angle tolerance
+      perDistance: 0.2, // per m outside the takeoff zone
+      perDegree: 0.012, // per degree above the angle tolerance
       severityBase: 0.5,
       severityGain: 1.5,
-      selfBase: 0.3,
+      // base risk of a self-jump (no Space); lowered from 0.3 with SRT-016 ("rarer knockdowns"),
+      // it stays well above the risk with Space (jump.test.js)
+      selfBase: 0.2,
       selfPerDifficulty: 0.2,
       factorCap: 0.95,
       max: 0.9,
@@ -182,6 +185,26 @@ export const TUNING = {
       takeoffShare: 0.2,
       landingShare: 0.25,
       clearance: 0.25,
+      // peak above the rail on a knockdown: the hooves reach the pole (rule 23)
+      knockClearance: 0.05,
+    },
+    // Where the touching hooves are relative to the reference point (the ground under the chest)
+    // while a knocked jump passes the pole (rule 23). Measured on the rendered horse model
+    // (SRT-017 anatomy: hind hooves 1.315 m behind the reference point at rest), in the jump
+    // pose: the fore hooves reach slightly ahead of the chest, the hind hooves trail about a
+    // metre behind it (not rearLength = buttock, which only serves the fence and rein-back).
+    // The view moves the touching hooves to exactly these offsets and to the pole top.
+    contact: {
+      frontLead: 0.15,
+      hindLag: 0.95,
+      // The legs need this long (s) after the take-off starts to get to the pole (the leg joints
+      // turn at most 20 rad/s): a contact that the geometry puts earlier (a very close take-off)
+      // waits, and the hooves then trail behind the chest at the pole instead of the legs popping
+      // up to it within a frame or two.
+      minDelay: 0.15,
+      // ... by this far behind the chest (m) at most (a foreleg does not trail further; 0.2-0.3
+      // measured worse on the rendered model: the forelegs then miss the pole by more)
+      maxTrail: 0.4,
     },
     hop: { duration: 0.4, height: 0.2 },
     // oxer, risk > 0 in the middle of the zone: chance that the pole crossed first is chosen

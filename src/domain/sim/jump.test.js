@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { TUNING } from './tuning.js';
 import {
+  contactGroup,
+  contactMoment,
+  contactShare,
   difficultyOf,
+  jumpPhase,
   gaitAllows,
   safeAngle,
   selfMinSpeed,
@@ -125,9 +129,9 @@ describe('Jumpability and target ranges', () => {
     expect(selfMinSpeed(oxer85, TUNING)).toBeGreaterThan(TUNING.speeds.canterMin);
   });
 
-  it('angle tolerance 10–12°, narrower for heavy obstacles', () => {
-    expect(safeAngle(cross, TUNING) / DEG).toBeLessThanOrEqual(12);
-    expect(safeAngle(oxer85, TUNING) / DEG).toBeGreaterThanOrEqual(10);
+  it('angle tolerance 14–16°, narrower for heavy obstacles', () => {
+    expect(safeAngle(cross, TUNING) / DEG).toBeLessThanOrEqual(16);
+    expect(safeAngle(oxer85, TUNING) / DEG).toBeGreaterThanOrEqual(14);
     expect(safeAngle(oxer85, TUNING)).toBeLessThan(safeAngle(cross, TUNING));
     expect(difficultyOf(oxer85, TUNING)).toBeGreaterThan(difficultyOf(cross, TUNING));
   });
@@ -179,7 +183,7 @@ describe('Knockdown risk (rules 15, 18, 19, 20)', () => {
 
   it('rises monotonically with the angle beyond the tolerance', () => {
     let prev = 0;
-    for (const a of [15, 22, 30]) {
+    for (const a of [18, 24, 30]) {
       const r = takeoffRisk(vertical60, { ...core(vertical60, 5.8), angle: a * DEG }, TUNING);
       expect(r).toBeGreaterThan(prev);
       prev = r;
@@ -209,7 +213,39 @@ describe('Knockdown risk (rules 15, 18, 19, 20)', () => {
     for (const el of all) {
       const s = core(el, speedBand(el, TUNING).min + 0.3);
       const self = takeoffRisk(el, { ...s, self: true }, TUNING);
-      expect(self).toBeGreaterThanOrEqual(0.3);
+      expect(self).toBeGreaterThanOrEqual(0.2);
+    }
+  });
+
+  it('self jump stays riskier than the same takeoff with Space', () => {
+    for (const el of all) {
+      const s = core(el, speedBand(el, TUNING).min + 0.3);
+      const withSpace = takeoffRisk(el, s, TUNING);
+      const self = takeoffRisk(el, { ...s, self: true }, TUNING);
+      expect(self).toBeGreaterThan(withSpace + 0.1);
+    }
+  });
+
+  it('decent approach (speed in range, <= 0.3 m off the zone, <= 15 deg): <= 8 % at cross/vertical <= 0.7 m', () => {
+    const kinds = ['cross', 'vertical'];
+    for (const kind of kinds) {
+      for (const height of [0.3, 0.4, 0.5, 0.6, 0.7]) {
+        const el = { id: 'x', kind, height, spread: 0 };
+        const band = speedBand(el, TUNING);
+        for (const v of [band.min, (band.min + band.max) / 2, band.max]) {
+          const z = zoneForElement(el, v, TUNING);
+          for (const d of [z.far + 0.3, z.near - 0.3, z.center]) {
+            for (const a of [0, 8, 15]) {
+              const r = takeoffRisk(
+                el,
+                { gait: 'canter', speed: v, distance: d, angle: a * DEG },
+                TUNING,
+              );
+              expect(r).toBeLessThanOrEqual(0.08);
+            }
+          }
+        }
+      }
     }
   });
 
@@ -221,5 +257,108 @@ describe('Knockdown risk (rules 15, 18, 19, 20)', () => {
     );
     expect(r).toBeLessThanOrEqual(TUNING.jump.risk.max);
     expect(r).toBeGreaterThan(0.8);
+  });
+});
+
+describe('Contact moment of a knockdown (rule 23)', () => {
+  const C = TUNING.jump.contact;
+  const span = { u0: -1, uEnd: 2 };
+
+  it('the fore hooves lead the reference point, the hind hooves trail it by about a metre', () => {
+    expect(C.frontLead).toBeGreaterThan(0);
+    expect(C.frontLead).toBeLessThan(0.4);
+    expect(C.hindLag).toBeGreaterThan(0.7);
+    expect(C.hindLag).toBeLessThan(TUNING.horse.rearLength);
+  });
+
+  it('front contact: the share where the fore hooves reach the pole', () => {
+    const s = contactShare('front', { ...span, railU: 0 }, TUNING);
+    // the reference point has to be frontLead short of the pole
+    expect(s).toBeCloseTo((0 - C.frontLead - span.u0) / (span.uEnd - span.u0), 6);
+  });
+
+  it('hind contact: the share where the hind hooves reach the pole, later than the front', () => {
+    const f = contactShare('front', { ...span, railU: 0 }, TUNING);
+    const h = contactShare('hind', { ...span, railU: 0 }, TUNING);
+    expect(h).toBeCloseTo((0 + C.hindLag - span.u0) / (span.uEnd - span.u0), 6);
+    expect(h - f).toBeCloseTo((C.hindLag + C.frontLead) / (span.uEnd - span.u0), 6);
+  });
+
+  it('contactMoment: a contact in the first instants of the jump waits for the legs to reach it', () => {
+    // a long jump of 1.2 s: the raw front contact comes at a share of about 0.04
+    const early = { ...span, railU: 0, u0: -0.3, uEnd: 2, duration: 1.2 };
+    const raw = contactShare('front', early, TUNING);
+    expect(raw * early.duration).toBeLessThan(C.minDelay);
+    const m = contactMoment('front', early, TUNING);
+    expect(m.share * early.duration).toBeCloseTo(C.minDelay, 6);
+    // the hooves are at the pole when it falls: the chest is past the pole, the offset is behind it
+    const chest = early.u0 + m.share * (early.uEnd - early.u0);
+    expect(chest + m.offset).toBeCloseTo(0, 6);
+    expect(m.offset).toBeLessThan(C.frontLead);
+  });
+
+  it('contactMoment: the hooves trail the chest by maxTrail at most, the pole falls earlier then', () => {
+    // fast and short: the legs would have to wait 0.15 s, the chest would be 0.8 m past the pole
+    const fast = { railU: 0, u0: -0.3, uEnd: 5, duration: 0.9 };
+    const wait = C.minDelay / fast.duration;
+    const m = contactMoment('front', fast, TUNING);
+    expect(m.share).toBeLessThan(wait);
+    expect(m.offset).toBeCloseTo(-C.maxTrail, 6);
+    const chest = fast.u0 + m.share * (fast.uEnd - fast.u0);
+    expect(chest + m.offset).toBeCloseTo(0, 6);
+  });
+
+  it('contactMoment: an angled approach counts the hoof offsets along the jump by cos(angle)', () => {
+    const angle = 28 * DEG;
+    const k = Math.cos(angle);
+    const hind = { ...span, railU: 0, duration: 1.2, angle };
+    const s = contactShare('hind', hind, TUNING);
+    expect(s).toBeCloseTo((C.hindLag * k - span.u0) / (span.uEnd - span.u0), 6);
+    const early = { railU: 0, u0: -0.3, uEnd: 5, duration: 0.9, angle };
+    const m = contactMoment('front', early, TUNING);
+    const chest = early.u0 + m.share * (early.uEnd - early.u0);
+    // the offset is in body units: along the jump it is shorter by cos(angle)
+    expect(chest + m.offset * k).toBeCloseTo(0, 6);
+    expect(m.offset).toBeCloseTo(-C.maxTrail, 6);
+  });
+
+  it('contactMoment: a later contact keeps its share and the fixed hoof offset', () => {
+    const late = { ...span, railU: 0, duration: 1.2 };
+    for (const group of ['front', 'hind']) {
+      const m = contactMoment(group, late, TUNING);
+      expect(m.share).toBeCloseTo(contactShare(group, late, TUNING), 9);
+      expect(m.offset).toBe(group === 'front' ? C.frontLead : -C.hindLag);
+    }
+  });
+
+  it('stays inside the jump (0..1), also for poles at the very start or beyond the landing', () => {
+    expect(contactShare('front', { ...span, railU: -5 }, TUNING)).toBe(0);
+    expect(contactShare('hind', { ...span, railU: 5 }, TUNING)).toBe(1);
+  });
+
+  it('jumpPhase maps the share onto takeoff, flight and landing', () => {
+    const f = TUNING.jump.flight;
+    expect(jumpPhase(0, f)).toEqual({ phase: 'takeoff', progress: 0 });
+    expect(jumpPhase(f.takeoffShare / 2, f).phase).toBe('takeoff');
+    expect(jumpPhase(0.5, f).phase).toBe('flight');
+    const l = jumpPhase(1 - f.landingShare / 2, f);
+    expect(l.phase).toBe('landing');
+    expect(l.progress).toBeCloseTo(0.5, 6);
+  });
+});
+
+describe('Contact group of a knockdown (rule 23)', () => {
+  it('too close: forelegs, too far: hind legs, deterministic', () => {
+    const z = zoneForElement(vertical60, 5.8, TUNING);
+    expect(contactGroup(z.near - 0.2, z)).toBe('front');
+    expect(contactGroup(z.center, z)).toBe('front');
+    expect(contactGroup(z.center + 0.01, z)).toBe('hind');
+    expect(contactGroup(z.far + 0.5, z)).toBe('hind');
+  });
+
+  it('a knocked jump flies lower than a clean one but above the pole', () => {
+    const f = TUNING.jump.flight;
+    expect(f.knockClearance).toBeGreaterThan(0);
+    expect(f.knockClearance).toBeLessThan(f.clearance / 2);
   });
 });

@@ -42,7 +42,19 @@ import { createJointLimiter, limitJoint } from './joint-limit.js';
 import { clamp, lerp, smoothstep } from './math.js';
 import { createLife, gestureHead, stepLife } from './life.js';
 import { createMotion, neckCarriage, stepMotion } from './motion.js';
-import { JUMP_KEYS, LEG_OFFSET, POSE_KEYS, POSE_SIZE, STOP_POSE, samplePoses } from './poses.js';
+import {
+  JUMP_KEYS,
+  LEG_OFFSET,
+  POSE_KEYS,
+  POSE_SIZE,
+  STOP_POSE,
+  CONTACT_LEGS,
+  applyContact,
+  createContactState,
+  jumpParam,
+  resetContactState,
+  samplePoses,
+} from './poses.js';
 import { EAR_ANCHOR, EYE, REST, SADDLE_SEAT, createSkeletonBones } from './skeleton.js';
 import { createReins } from './reins.js';
 import { GRAPHICS_LEVELS } from '../../../application/graphics-levels.js';
@@ -157,6 +169,9 @@ export function createHorse(options = {}) {
       ? [B[`${p}scapula`], B[`${p}humerus`], B[`${p}forearm`], B[`${p}fcannon`], B[`${p}fpastern`]]
       : [B[`${p}femur`], B[`${p}tibia`], B[`${p}hcannon`], B[`${p}hpastern`]];
   });
+  // femur: counter-roll about z first, then the IK swing about x (see the pelvis in update)
+  legBones[2][0].rotation.order = 'ZYX';
+  legBones[3][0].rotation.order = 'ZYX';
   const legX = [F.hoof[0], -F.hoof[0], H.hoof[0], -H.hoof[0]];
   const legZ = [F.hoof[2], F.hoof[2], H.hoof[2], H.hoof[2]];
 
@@ -222,9 +237,14 @@ export function createHorse(options = {}) {
   const eTmp = new THREE.Euler();
   const pose = new Array(POSE_SIZE).fill(0);
   const tmpPose = new Array(POSE_SIZE).fill(0);
+  const contactState = createContactState();
   const mFront = new THREE.Matrix4();
   const mRear = new THREE.Matrix4();
   const inv = new THREE.Matrix4();
+  const mHip = new THREE.Matrix4();
+  const mHipRoll = new THREE.Matrix4();
+  const hipPivot = new THREE.Vector3();
+  const hipRoll = [0, 0]; // roll of the left and right femur about the hip (rad)
   const v3 = new THREE.Vector3();
   const down = new THREE.Vector3();
   const rotOut = new Array(5);
@@ -300,7 +320,31 @@ export function createHorse(options = {}) {
     // --- blend poses (jump, hop, refusal) ------------------------------------------------
     pose.fill(0);
     let W = 0;
-    if (m.jumpWeight > 1e-3) W += addPose(samplePoses(JUMP_KEYS, m.jumpJ, tmpPose), m.jumpWeight);
+    let contactGroup = null; // the group of legs held at the pole of a knocked jump
+    if (m.jumpWeight > 1e-3) {
+      samplePoses(JUMP_KEYS, m.jumpJ, tmpPose);
+      // knocked jump: the touching hooves go to the pole (rule 23)
+      const j = state.jump;
+      if (j && j.contact && j.contactAt) {
+        applyContact(
+          tmpPose,
+          {
+            group: j.contact,
+            J: m.jumpJ,
+            Jc: jumpParam(j.contactAt),
+            top: j.contactTop,
+            y,
+            offset: j.contactOffset,
+            w: m.jumpWeight,
+          },
+          { state: contactState, dt, fallen: !!j.fallen },
+        );
+        contactGroup = j.contact;
+      } else {
+        resetContactState(contactState);
+      }
+      W += addPose(tmpPose, m.jumpWeight);
+    }
     if (m.hopWeight > 1e-3) {
       samplePoses(JUMP_KEYS, m.hopJ, tmpPose);
       const hw = m.hopWeight * (1 - m.jumpWeight);
@@ -335,7 +379,19 @@ export function createHorse(options = {}) {
     const bend = pose[PI.bend];
     const turnBend = m.bend + m.runoutWeight * m.runoutDir * 0.4;
     B.spineFront.rotation.set(bend * 0.55, turnBend * 0.3, 0);
-    B.spineRear.rotation.set(-bend * 0.45, -turnBend * 0.22, 0);
+    // pelvis: tilts and rolls with the gait. The hind legs counter-roll at the hip (below), so
+    // their IK plane stays vertical and the hooves do not swing sideways.
+    const pelvisRoll = m.body.pelvisRoll * G;
+    B.spineRear.rotation.set(-bend * 0.45 + m.body.pelvisPitch * G, -turnBend * 0.22, pelvisRoll);
+    for (let leg = 2; leg < 4; leg++) {
+      // The roll turns about the pelvis bone, which sits above the hip joints, so each hip also
+      // moves sideways by dx. The leg abducts a little more so that its hoof stays under the
+      // shifted hip (planar IK cannot correct a sideways offset).
+      const hp = legBones[leg][0].position;
+      const dx = hp.x * (Math.cos(pelvisRoll) - 1) - hp.y * Math.sin(pelvisRoll);
+      hipRoll[leg - 2] = -pelvisRoll + Math.asin(clamp(-dx / REST.hind.hip[1], -1, 1));
+      legBones[leg][0].rotation.z = hipRoll[leg - 2];
+    }
     B.belly.scale.set(1 + 0.014 * breath, 1 + 0.01 * breath, 1);
 
     // --- neck, head, ears, tail ----------------------------------------------------------
@@ -442,7 +498,18 @@ export function createHorse(options = {}) {
     for (let leg = 0; leg < 4; leg++) {
       const front = leg < 2;
       const rigL = front ? frontRig : hindRig;
-      inv.copy(front ? mFront : mRear).invert();
+      if (front) {
+        inv.copy(mFront).invert();
+      } else {
+        // rig frame of a hind leg: the pelvis frame counter-rolled about the hip joint
+        hipPivot.copy(legBones[leg][0].position);
+        inv
+          .copy(mRear)
+          .multiply(mHip.makeTranslation(hipPivot.x, hipPivot.y, hipPivot.z))
+          .multiply(mHipRoll.makeRotationZ(hipRoll[leg - 2]))
+          .multiply(mHip.makeTranslation(-hipPivot.x, -hipPivot.y, -hipPivot.z))
+          .invert();
+      }
       const L = m.legs[leg];
       const planted = L.stance && !L.squaring && W < 0.02 && y <= 1e-3;
       // gait target in rig space (ground = −y because the integration lifts the object by y)
@@ -450,11 +517,17 @@ export function createHorse(options = {}) {
       down.set(0, -1, 0).transformDirection(inv);
       const a = angD(down.z, down.y);
       const o = LEG_OFFSET + leg * 4;
-      const hz = lerp(v3.z, rigL.H.z + pose[o] / Math.max(W, 1e-4), W);
-      const hy = lerp(v3.y, rigL.H.y + pose[o + 1] / Math.max(W, 1e-4), W);
-      const flex = L.flex * G + pose[o + 2];
-      const pastFold = L.past * G + pose[o + 3];
-      const past = rigL.t4 + a * (1 - 0.7 * W) + L.sink * 6 * G - pastFold;
+      // The legs at the pole of a knocked jump follow the pose by the contact envelope even while
+      // the jump weight of the body is still coming in (a close take-off touches the pole within
+      // a few frames); the envelope starts at 0, so nothing pops.
+      const Wl =
+        contactGroup && CONTACT_LEGS[contactGroup].includes(leg) ? W + (1 - W) * contactState.e : W;
+      const Wn = Math.max(W, 1e-4);
+      const hz = lerp(v3.z, rigL.H.z + pose[o] / Wn, Wl);
+      const hy = lerp(v3.y, rigL.H.y + pose[o + 1] / Wn, Wl);
+      const flex = L.flex * (1 - Wl) + (pose[o + 2] / Wn) * Wl;
+      const pastFold = L.past * (1 - Wl) + (pose[o + 3] / Wn) * Wl;
+      const past = rigL.t4 + a * (1 - 0.7 * Wl) + L.sink * 6 * (1 - Wl) - pastFold;
       if (front) {
         const scap = scapulaSlide(hz - rigL.H.z);
         solveFront(rigL, hz, hy, past, flex, scap, rotOut, soft);

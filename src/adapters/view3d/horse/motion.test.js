@@ -298,3 +298,37 @@ describe('turn lean and bend (agile steering, SRT-009)', () => {
     expect(turnBend(-1)).toBeGreaterThan(0);
   });
 });
+
+describe('pelvis motion in the motion state (rule 24)', () => {
+  const sample = (gait, speed) => {
+    const m = createMotion();
+    const st = { gait, speed, turnRate: 0, jump: null, hop: null, refusal: null };
+    for (let t = 0; t < 3; t += 1 / 120) stepMotion(m, 1 / 120, st);
+    let roll = 0;
+    let pitch = 0;
+    for (let t = 0; t < 2; t += 1 / 120) {
+      stepMotion(m, 1 / 120, st);
+      roll = Math.max(roll, Math.abs(m.body.pelvisRoll));
+      pitch = Math.max(pitch, Math.abs(m.body.pelvisPitch));
+    }
+    return { roll, pitch };
+  };
+
+  it('the pelvis is still at the halt', () => {
+    const s = sample('halt', 0);
+    expect(s.roll).toBe(0);
+    expect(s.pitch).toBe(0);
+  });
+
+  it('the pelvis moves in walk, trot and canter', () => {
+    for (const [gait, speed] of [
+      ['walk', 1.6],
+      ['trot', 3.2],
+      ['canter', 6],
+    ]) {
+      const s = sample(gait, speed);
+      expect(s.roll).toBeGreaterThan(0.03);
+      expect(s.pitch).toBeGreaterThan(0.02);
+    }
+  });
+});

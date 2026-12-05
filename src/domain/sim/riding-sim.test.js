@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARENA, COMBI_DISTANCE, TUNING } from './tuning.js';
 import { approachInfo, toLocal, wrapAngle } from './geometry.js';
-import { blockExtents, speedBand, zoneForElement } from './jump.js';
+import { blockExtents, railLayout, speedBand, zoneForElement } from './jump.js';
 import { createRidingSim } from './riding-sim.js';
 import { createRng } from './rng.js';
 import {
@@ -28,6 +28,16 @@ const CANTER = { gallop: true };
 const atCenter = (sim, a) =>
   sim.zoneFor(a.elementId, a.dir, sim.horse.speed).far * 0.5 +
   sim.zoneFor(a.elementId, a.dir, sim.horse.speed).near * 0.5;
+
+/** Share of the whole jump (0..1) from the announced phase and progress. */
+const jumpShare = (j) => {
+  const f = TUNING.jump.flight;
+  if (!j) return 1;
+  if (j.phase === 'takeoff') return j.progress * f.takeoffShare;
+  if (j.phase === 'flight')
+    return f.takeoffShare + j.progress * (1 - f.takeoffShare - f.landingShare);
+  return 1 - f.landingShare + j.progress * f.landingShare;
+};
 
 const untilQuiet = (s) => !s.horse.jump && !s.horse.refusal && s.horse.z > 4;
 
@@ -303,8 +313,10 @@ describe('Knockdown and poles (rule 23)', () => {
     expect(ofType(events, 'railDown')).toEqual([
       { type: 'railDown', elementId: 'c', rail: 0, dir: 1 },
     ]);
-    expect(railAt).toBeGreaterThanOrEqual(0);
-    expect(railAt).toBeLessThan(0.2);
+    // takeoff at the far edge of the reach: the hind hooves touch, so the chest is already about
+    // hindLag + hoof lead past the pole when it falls (rule 23)
+    expect(railAt).toBeGreaterThan(TUNING.jump.contact.hindLag * 0.8);
+    expect(railAt).toBeLessThan(TUNING.jump.contact.hindLag * 1.2);
     expect(sim.rails.get('c')).toEqual([false]);
     expect(ofType(events, 'landed')).toEqual([
       { type: 'landed', elementId: 'c', dir: 1, knocked: true },
@@ -340,6 +352,282 @@ describe('Knockdown and poles (rule 23)', () => {
       sim.rebuildAll();
       expect(sim.rails.get('o')).toEqual([true, true]);
     }
+  });
+});
+
+/**
+ * One jump over `el` with a fixed rng; records the highest horse.y and, when railDown is emitted,
+ * the along positions of the front point and of the two contact points (fore hooves: frontLead
+ * ahead of the front point, hind hooves: hindLag behind it) plus the jump share.
+ */
+function observeJump(
+  el,
+  rng,
+  { dir = 1, speed = S.trotMax, distance = null, gallop = false, angle = 0 } = {},
+) {
+  const sim = makeSim([el], { rng });
+  const z = zoneForElement(el, speed, TUNING);
+  placeBefore(sim, el, z.reach - 0.05, { dir, speed, gallop, angle: angle * DEG });
+  let takeoffSeen = false;
+  let maxY = 0;
+  let fallShare = null;
+  let fallenBefore = false;
+  // the offset of the touching hooves announced at the take-off (it follows the pole after the fall)
+  let offset0 = null;
+  const falls = [];
+  const input = gallop ? { gallop: true } : {};
+  const driver =
+    distance === null ? () => ({ ...input, jump: !takeoffSeen }) : pressAt(input, distance);
+  const { events } = drive(sim, driver, {
+    maxT: 4,
+    onStep: (s, ev) => {
+      if (ofType(ev, 'takeoff').length) {
+        takeoffSeen = true;
+        offset0 = s.horse.jump.contactOffset;
+      }
+      maxY = Math.max(maxY, s.horse.y);
+      if (s.horse.jump?.fallen && !ofType(ev, 'railDown').length && !falls.length) {
+        fallenBefore = true;
+      }
+      for (const e of ofType(ev, 'railDown')) {
+        const h = s.horse;
+        fallShare = jumpShare(h.jump);
+        const front = toLocal(el, h.x, h.z).along * dir;
+        falls.push({
+          rail: e.rail,
+          front,
+          // the touching hooves are announced offset from the reference point
+          foreHoof: front + offset0,
+          hindHoof: front + offset0,
+          contact: h.jump?.contact,
+          share: h.jump?.contactAt ? jumpShare(h.jump.contactAt) : null,
+          top: h.jump?.contactTop,
+          offset: offset0,
+          fallen: h.jump?.fallen,
+        });
+      }
+    },
+  });
+  return { sim, events, maxY, falls, fallShare, fallenBefore };
+}
+
+describe('Visible rail contact on a knockdown (rule 23, SRT-016)', () => {
+  const cross = () => makeElement('cross', 0.45, { id: 'c' });
+
+  it('knocked jump peaks only slightly above the rail, clean jump keeps the full clearance', () => {
+    const knocked = observeJump(cross(), () => 0);
+    const clean = observeJump(cross(), () => 0.999);
+    expect(ofType(knocked.events, 'railDown')).toHaveLength(1);
+    expect(ofType(clean.events, 'railDown')).toHaveLength(0);
+    expect(clean.maxY).toBeCloseTo(0.45 + TUNING.jump.flight.clearance, 2);
+    expect(knocked.maxY).toBeCloseTo(0.45 + TUNING.jump.flight.knockClearance, 2);
+    expect(knocked.maxY).toBeLessThan(clean.maxY - 0.15);
+  });
+
+  it('a clean jump carries no contact flag and no contact data', () => {
+    const el = cross();
+    const sim = makeSim([el], { rng: () => 0.999 });
+    const z = zoneForElement(el, S.trotMax, TUNING);
+    placeBefore(sim, el, z.reach - 0.05, { speed: S.trotMax });
+    let flagged = false;
+    drive(sim, () => ({ jump: true }), {
+      maxT: 4,
+      onStep: (s) => {
+        const j = s.horse.jump;
+        if (j && (j.contact || j.contactAt !== null || j.contactTop !== null)) flagged = true;
+        if (j && (j.contactOffset !== null || j.fallen)) flagged = true;
+      },
+    });
+    expect(flagged).toBe(false);
+  });
+
+  const C = TUNING.jump.contact;
+  // one frame at gallop moves the horse about 0.1 m
+  const STEP = 0.12;
+
+  it('front legs: the pole falls when the fore hooves reach it', () => {
+    const el = cross();
+    const z = zoneForElement(el, 5.8, TUNING);
+    const o = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.near - 0.1 });
+    expect(o.falls).toHaveLength(1);
+    expect(o.falls[0].contact).toBe('front');
+    expect(o.falls[0].foreHoof).toBeGreaterThanOrEqual(0);
+    expect(o.falls[0].foreHoof).toBeLessThan(STEP);
+    expect(o.falls[0].top).toBe(0.45);
+  });
+
+  it('the announced hoof offsets: fore hooves ahead (or trailing at a close take-off), hind behind', () => {
+    const el = cross();
+    const z = zoneForElement(el, 3.0, TUNING);
+    const front = observeJump(el, () => 0, { speed: 3.0, distance: z.near - 0.1 });
+    expect(front.falls[0].contact).toBe('front');
+    expect(front.falls[0].offset).toBeLessThanOrEqual(C.frontLead);
+    expect(front.falls[0].offset).toBeGreaterThanOrEqual(-C.maxTrail - 0.05);
+    const hind = observeJump(el, () => 0, { speed: 3.0, distance: z.far + 0.3 });
+    expect(hind.falls[0].contact).toBe('hind');
+    expect(hind.falls[0].offset).toBe(-C.hindLag);
+  });
+
+  it('after the fall the announced hoof offset keeps the hooves at the pole', () => {
+    const el = makeElement('vertical', 0.7, { id: 'v' });
+    const z = zoneForElement(el, 5.8, TUNING);
+    const sim = makeSim([el], { rng: () => 0 });
+    placeBefore(sim, el, z.near - 0.1, { speed: 5.8, gallop: true });
+    const rail = railLayout(el)[0].along;
+    const hoofs = [];
+    drive(
+      sim,
+      { gallop: true, jump: true },
+      {
+        maxT: 4,
+        onStep: (s) => {
+          const j = s.horse.jump;
+          if (j?.fallen) hoofs.push(toLocal(el, s.horse.x, s.horse.z).along + j.contactOffset);
+        },
+      },
+    );
+    expect(hoofs.length).toBeGreaterThan(5);
+    for (const h of hoofs) expect(h).toBeCloseTo(rail, 6);
+  });
+
+  it('a very close take-off: the pole falls after the legs had time, the hooves are at it', () => {
+    const el = makeElement('vertical', 0.7, { id: 'v' });
+    const z = zoneForElement(el, 5.8, TUNING);
+    const sim = makeSim([el], { rng: () => 0 });
+    placeBefore(sim, el, z.lastPoint + 0.02, { speed: 5.8, gallop: true });
+    let takeoffAt = null;
+    let fallAt = null;
+    let offset = null;
+    drive(
+      sim,
+      { gallop: true, jump: true },
+      {
+        maxT: 4,
+        onStep: (s, ev, t) => {
+          if (ofType(ev, 'takeoff').length) {
+            takeoffAt = t;
+            offset = s.horse.jump.contactOffset; // announced at the take-off
+          }
+          if (ofType(ev, 'railDown').length) fallAt = t;
+        },
+      },
+    );
+    // the legs wait minDelay, unless the hooves would then trail more than maxTrail behind the
+    // chest: the pole falls when they are maxTrail behind (within the frames of the fall)
+    const waited = fallAt - takeoffAt >= C.minDelay - 2 / 60;
+    if (!waited) expect(offset).toBeCloseTo(-C.maxTrail, 9);
+    // the chest is past the pole, the hooves trail behind it, not further than maxTrail
+    expect(offset).toBeLessThan(0);
+    expect(offset).toBeGreaterThanOrEqual(-C.maxTrail);
+  });
+
+  it('angled approach: the hoof offsets count along the jump by cos(angle), at the fall and after it', () => {
+    const angle = 28;
+    const k = Math.cos(angle * DEG);
+    const el = makeElement('vertical', 0.6, { id: 'v' });
+    const z = zoneForElement(el, 5.8, TUNING);
+    for (const [group, distance] of [
+      ['hind', z.far + 0.3],
+      ['front', z.near - 0.1],
+    ]) {
+      const o = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance, angle });
+      expect(o.falls).toHaveLength(1);
+      expect(o.falls[0].contact).toBe(group);
+      // the hooves are offset along the body: along the jump the offset is shorter by cos(angle)
+      const past = o.falls[0].front + o.falls[0].offset * k;
+      expect(past).toBeGreaterThanOrEqual(0);
+      expect(past).toBeLessThan(STEP);
+      // after the fall the announced offset keeps them at the pole: front + offset * cos = pole
+      const sim = makeSim([el], { rng: () => 0 });
+      placeBefore(sim, el, z.reach - 0.05, { speed: 5.8, gallop: true, angle: angle * DEG });
+      const press = pressAt({ gallop: true }, distance);
+      const hoofs = [];
+      drive(sim, press, {
+        maxT: 4,
+        onStep: (s) => {
+          const j = s.horse.jump;
+          if (j?.fallen) {
+            hoofs.push(toLocal(el, s.horse.x, s.horse.z).along + j.contactOffset * k);
+          }
+        },
+      });
+      expect(hoofs.length).toBeGreaterThan(3);
+      for (const h of hoofs) expect(h).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('hind legs: the pole falls when the hind hooves reach it', () => {
+    const el = makeElement('vertical', 0.6, { id: 'v' });
+    const z = zoneForElement(el, 5.8, TUNING);
+    const hind = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.far + 0.3 });
+    expect(hind.falls[0].contact).toBe('hind');
+    expect(hind.falls[0].hindHoof).toBeGreaterThanOrEqual(0);
+    expect(hind.falls[0].hindHoof).toBeLessThan(STEP);
+    expect(hind.falls[0].offset).toBe(-C.hindLag);
+    // the chest is about hindLag past the pole by then
+    expect(hind.falls[0].front).toBeCloseTo(C.hindLag, 1);
+  });
+
+  it('the pole falls at the announced contact share (the view centres its leg pose on it)', () => {
+    const el = makeElement('vertical', 0.6, { id: 'v' });
+    const z = zoneForElement(el, 5.8, TUNING);
+    for (const distance of [z.near - 0.1, z.far + 0.3, z.reach - 0.05]) {
+      const o = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance });
+      expect(o.falls).toHaveLength(1);
+      const { share } = o.falls[0];
+      expect(share).toBeGreaterThanOrEqual(0);
+      expect(share).toBeLessThanOrEqual(1);
+      // the progress of the jump is announced for the same frame (phase + progress)
+      expect(Math.abs(o.fallShare - share)).toBeLessThan(0.08);
+    }
+  });
+
+  it('announces that the pole has fallen from the frame of the railDown event on', () => {
+    const el = cross();
+    const z = zoneForElement(el, 5.8, TUNING);
+    const o = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.near - 0.1 });
+    expect(o.fallenBefore).toBe(false);
+    expect(o.falls[0].fallen).toBe(true);
+    const sim = makeSim([el], { rng: () => 0 });
+    placeBefore(sim, el, z.near - 0.1, { speed: 5.8, gallop: true });
+    let last = null;
+    drive(
+      sim,
+      { gallop: true, jump: true },
+      {
+        maxT: 4,
+        onStep: (s) => {
+          if (s.horse.jump) last = s.horse.jump;
+        },
+      },
+    );
+    expect(last.fallen).toBe(true);
+  });
+
+  it('front and hind contact fall at different moments of the same jump geometry', () => {
+    const el = makeElement('vertical', 0.6, { id: 'v' });
+    const z = zoneForElement(el, 5.8, TUNING);
+    const hind = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.far + 0.3 });
+    const front = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.near - 0.1 });
+    // the front point is about frontLead short of the pole when the fore hooves reach it, and
+    // about hindLag beyond it when the hind hooves do: far past the pole when the hind falls
+    expect(front.falls[0].foreHoof).toBeGreaterThanOrEqual(0);
+    expect(front.falls[0].foreHoof).toBeLessThan(STEP);
+    expect(hind.falls[0].front - front.falls[0].front).toBeGreaterThan(0.5);
+  });
+
+  it('oxer: the contact applies to the chosen rail (near: first, far: second)', () => {
+    const el = makeElement('oxer', 0.7, { id: 'o', spread: 0.6 });
+    const z = zoneForElement(el, 5.8, TUNING);
+    const near = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.near - 0.1 });
+    const far = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.far + 0.3 });
+    expect(near.falls.map((f) => f.rail)).toEqual([0]);
+    expect(far.falls.map((f) => f.rail)).toEqual([1]);
+    // fore hooves at the first pole (-0.3), hind hooves at the second pole (+0.3)
+    expect(near.falls[0].foreHoof - -0.3).toBeGreaterThanOrEqual(0);
+    expect(near.falls[0].foreHoof - -0.3).toBeLessThan(STEP);
+    expect(far.falls[0].hindHoof - 0.3).toBeGreaterThanOrEqual(0);
+    expect(far.falls[0].hindHoof - 0.3).toBeLessThan(STEP);
   });
 });
 
@@ -385,7 +673,7 @@ describe('Self jump and refusal (rules 20, 22)', () => {
     const take = ofType(events, 'takeoff');
     expect(take).toHaveLength(1);
     expect(take[0].self).toBe(true);
-    expect(take[0].risk).toBeGreaterThanOrEqual(0.3);
+    expect(take[0].risk).toBeGreaterThanOrEqual(0.2);
     expect(ofType(events, 'landed')).toHaveLength(1);
     expect(ofType(events, 'refusal')).toHaveLength(0);
   });

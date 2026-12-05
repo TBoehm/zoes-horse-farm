@@ -327,7 +327,12 @@ const sim = createRidingSim({ obstacles, rules, rng = createRng(1), tuning = TUN
 sim.reset({ x, z, heading });           // Halt, kein Galopp
 const events = sim.step(dt, input);     // input = InputState
 sim.horse  // { x, z, heading, speed (< 0 = Rückwärtsrichten), gait: 'halt'|'walk'|'trot'|'canter'|'back', gallop,
-           //   y, jump: null|{ phase: 'takeoff'|'flight'|'landing', progress 0..1, elementId },
+           //   y, jump: null|{ phase: 'takeoff'|'flight'|'landing', progress 0..1, elementId,
+           //                contact: null|'front'|'hind', contactAt: null|{phase, progress},
+           //                contactTop: null|m, contactOffset: null|m (diese vier nur bei einem Abwurf;
+           //                contactOffset: Hufabstand zum Bezugspunkt in m am Pferd, vorn +, hinten −,
+           //                folgt nach dem Fall der Stange, damit der Huf an ihr bleibt),
+           //                fallen: bool (bei jedem Sprung; true, sobald die Abwurfstange gefallen ist) },
            //   hop: null|{ progress }, refusal: null|{ type: 'stop'|'runout', elementId, progress },
            //   turnRate }
 sim.rails  // Map elementId → boolean[] (true = Stange liegt oben)
@@ -341,10 +346,55 @@ sim.zoneFor(elementId, dir, speed) → { far, near, lastPoint, reach }  // Abst�
 rules.canRefuse(elementId, dir) → bool   // freier Modus: true; Parcours: nur an der Reihe + Richtung + Ritt
 ```
 Events (Array, je Step): `{type:'takeoff', elementId, dir, self, risk}`,
-`{type:'railDown', elementId, rail, dir}` (dir = jump direction ±1), `{type:'landed', elementId, dir, knocked: bool}`
+`{type:'railDown', elementId, rail, dir}` (dir = Sprungrichtung ±1; wird im Moment der Berührung
+ausgegeben, siehe unten), `{type:'landed', elementId, dir, knocked: bool}`
 (Sprung gezählt), `{type:'refusal', elementId, dir, reason:'gait'|'speed'|'angle'}`,
 `{type:'swerve', elementId}`, `{type:'hop'}`, `{type:'fenceStop'}`,
 `{type:'gallopEnded', reason:'refusal'|'fence'}`.
+
+Abwurf sichtbar (Regel 23, SRT-016): Ob eine Stange fällt, wird weiter beim Absprung gewürfelt
+(`takeoffRisk`, Regel 18; Stangenwahl am Oxer `chooseRail`). Bei einem Abwurf bestimmt
+`contactGroup(distance, zone)` deterministisch das berührende Beinpaar (Absprung bis zur
+Zonenmitte = zu dicht → `'front'`, dahinter = zu weit → `'hind'`) und der Flug-Scheitel sinkt auf
+`el.height + flight.knockClearance` (sauberer Sprung: `flight.clearance`, unverändert). `railDown`
+kommt erst, wenn die **Hufe** des berührenden Beinpaars die Stange erreichen: Bezugspunkt ist der
+Bodenpunkt unter Brust/Vorderbeinen (`horse.x/z`); die Vorderhufe liegen `jump.contact.frontLead`
+davor, die Hinterhufe `jump.contact.hindLag` dahinter (am gerenderten Modell der SRT-017-Anatomie
+gemessen, siehe `tuning.js`; `horse.rearLength` bleibt Zaun/Rückwärtsrichten und ist hier nicht
+gemeint). Die Hufabstände liegen am Körper; bei schrägem Anreiten zählen sie entlang der
+Sprungachse mit `cos(angle)` (`contactShare`, `crossRails`; `contactOffset` bleibt in Pferde-Metern).
+`contactShare(group, {railU, u0, uEnd, angle}, T)` liefert den Sprunganteil, an dem die Hufe die
+Stange geometrisch erreichen. `contactMoment(group, {railU, u0, uEnd, duration, angle}, T)` macht
+daraus den tatsächlichen Moment `{ share, offset }`: Die Beine brauchen `contact.minDelay` (0,15 s)
+nach Absprungbeginn, also wartet ein geometrisch früherer Kontakt (sehr naher Absprung) darauf; die
+Brust ist dann an der Stange vorbei und die Hufe liegen hinter ihr an der Stange, aber höchstens
+`contact.maxTrail` (0,4 m). Würde das Warten sie weiter zurückfallen lassen, fällt die Stange
+früher, wenn sie `maxTrail` hinter der Brust sind (`share` = Grenzwert, `offset` = −maxTrail);
+in diesem Zweig (voller Galopp 7-8 m/s, schräg mit nahem Absprung ab etwa 5,8 m/s, gerade mit
+nahem Absprung ab etwa 6,2 m/s knapp) sind die Hufe am Fall-Frame nicht immer an der Stange,
+sondern bis etwa 0,45 m entlang und 0,26 m in der Höhe entfernt; die Berührung liegt dann wenige
+Bilder vor oder nach dem Fall (vom Nutzer akzeptiert, 2026-12-05; SRT-016 prüft die in seinem AK 2
+genannten Anritte, den einen Fall ohne Berührung verfolgt SRT-018, AK 5). Die
+Sim hält die Stange bis `s >= contactShare` und gibt `railDown` erst dann aus; `jumpPhase` macht aus
+dem Anteil Phase/Fortschritt = `horse.jump.contactAt`. Die Hinterbeine berühren also später.
+Der View (`view3d/horse/poses.js` `applyContact`) bekommt Beinpaar, `contactAt`, `contactTop`
+(Stangenoberkante), `contactOffset` und `fallen` und legt die Hufe der berührenden Beine um diesen
+Moment (weicher Verlauf über den Sprungparameter, `contactEnvelope`, Gewicht je Bein) exakt auf
+Stangenhöhe und auf den Hufabstand; der Körper wird dafür nur so weit abgeflacht, wie die Beine
+nach unten reichen (Anstellwinkel zeitlich begrenzt, Regel 24). Der View hält die Berührung, bis
+`fallen` gesetzt ist (bei niedriger Bildrate kann der Fall-Frame mehrere Zehntel J nach dem Moment
+liegen), und löst sie danach über **Zeit**, nicht über J: `CONTACT_RELEASE` 0,1 s für die
+Vorderbeine, `CONTACT_RELEASE_HIND` 0,2 s für die Hinterbeine (die Gelenke drehen höchstens
+20 rad/s; sonst peitschen die Hinterhufe vor). `contactOffset` folgt nach dem Fall der Stange
+(`riding-sim.js` `syncJumpView`: Pole minus Brustpunkt), damit der gehaltene Huf an ihr bleibt.
+`hoofPoint` rechnet die Huf-Position einer Pose rein nach. Nachweis der Kopplung am gerenderten
+Modell: `view3d/horse/knock.test.js` (Hufe am Fall-Frame, auch schräg), `continuity.test.js` ›
+knocked jumps (über `tests/support/knock-helper.js`) und `poses.test.js`. Das Risiko ordentlichen
+Anreitens ist gesenkt (Regel 18, höchstens 8 %): Der sichere Kern ist breiter
+(`jump.safeAngle.base` 12° → 16°, mit der Schwierigkeit schmaler; Anritte bis etwa 14-16° sind
+immer sauber), in `risk` sind `perDistance` 0,4 → 0,2 und `perDegree` 0,02 → 0,012 gesenkt, und
+`selfBase` ist von 0,3 auf 0,2 gesenkt (selbst springen bleibt riskanter als mit Space; vom Nutzer
+mit „sichtbar und seltener“ gebilligt).
 Weitere Regeln der Sim: Eine Leertaste kurz vor der Landung wird gepuffert und wirkt nach der
 Landung auf das nächste Element in Reichweite (Kombination, Teil b); sie wird nie zu einem Hop.
 Der Aufprall auf Ständer/Hindernis ohne Sprung lässt das Pferd seitlich ausweichen (`swerve`) bei
@@ -371,7 +421,7 @@ expliziten Wächter, wo nötig):
 - Hindernisse: `holdRearBack` macht einen Rückwärtsschritt rückgängig (Position und Richtung), wenn der
   Hinterhand-Punkt (`horse.rearLength` hinter dem Bezugspunkt) in einen gesperrten Bereich geriete
   (längs der Stangen mit `reinBack.rearClearance` statt `horse.frontMargin`, denn Schweif und Kruppe
-  reichen ≈ 0,27 m hinter den Punkt),
+  reichen Kruppe ≈ 0,02 m und Schweif ≈ 0,19 m hinter den Punkt),
   auch wenn er schon darin steht (direkt nach einer Landung). Drehen im Halt und Vorwärtsreiten
   bleiben unberührt.
 - Zaun/Hindernis halten auf: Bleibt die Rückwärtsstrecke eines Schritts unter
@@ -735,6 +785,45 @@ Rückwärtsrichten und Halt. Bausteine, alle rein (ohne three.js) und einzeln ge
   `IDLE_GESTURES`, `createRandomTimer`): zufällige Abstände für Lidschlag (nach Messwerten ca. 8–19 pro
   Minute, bei Aufmerksamkeit seltener), Leerlauf-Gesten im Halt (Kopfschütteln, Werfen, Scharren) und
   Schweifschläge; der `rng` wird injiziert (`createHorse({ rng })`), Tests sind deterministisch.
+- **Körperbau und Beckenbewegung** (SRT-017, Regel 24): Das Rumpfmodell (`horse/geometry.js`
+  `TORSO`, Ruhepose `horse/anatomy.js`) hat Widerrist 1,66 m, Kruppe 1,66 m, Körperlänge Buggelenk
+  bis Sitzbeinhöcker 1,72 m (1,04 × Widerrist), Sitzbeinhöcker 8 cm hinter dem sichtbaren Schweifansatz (Haarnetz `TAIL_PTS[0]`, 3 cm vor dem Schweifknochen),
+  Hinterhand von hinten höchstens so breit wie der Rumpf (0,60 m), ≈ 0,50 m (0,30–0,31 × Widerrist)
+  über den Hüfthöckern, Sprunggelenke deutlich schmaler. Die Maße messen die reinen Hilfsfunktionen
+  in `horse/anatomy-metrics.js` (Torso-Tabelle und Mesh, alle Stufen; Körperlänge und Lot zusätzlich
+  am Mesh gemessen, das Lot auch am stehenden, geposten Pferd), abgesichert in
+  `anatomy-metrics.test.js`. Das Becken (`spineRear`) rollt und kippt mit der Gangart (`gaits.js`
+  `PELVIS`, `bodySample` → `pelvisRoll`/`pelvisPitch`; Schritt ±5°, Trab ±3°, Galopp Kruppe senkt
+  sich in der Mitte der Hinterhand-Stütze, im Halt still). Die Oberschenkel hängen am Becken: damit
+  die Hinterbeine bei der Rollbewegung nicht wie ein Pendel seitlich schwingen, rollt der
+  Oberschenkelknochen (`Lfemur`/`Rfemur`, Euler-Reihenfolge ZYX) um das Hüftgelenk gegen das Becken
+  zurück, und die Bein-IK löst in diesem zurückgerollten Rahmen (`index.js`, Hinterbeine). Die Hufe
+  rutschen so auch seitlich nicht (`continuity.test.js` misst 3D und über die ganze Standphase). Die
+  Amplitude der Becken-Rollbewegung in Schritt und Rückwärtsrichten folgt einer geglätteten
+  Geschwindigkeit (`motion.js` `bodySpeed`), damit ein Stopp innerhalb eines Frames das Becken nicht
+  schnappen lässt. Die Rückseite der Oberschenkel (Hinterbacke bis Sprunggelenk) gehört zum
+  Beinprofil `HIND_SECT` (ein geschlossenes Volumen, kein getrenntes Muskel-Loft); die
+  Hinterbeinschnitte stehen vom Oberschenkel bis zum Fesselgelenk aufrecht (waagerecht geschnitten,
+  `makeLeg` `smoothFrame`) und drehen erst am Fesselbein in die Beinrichtung, sonst hängt die
+  Hinterbacke nach unten und faltet sich am Kniegelenk; `anatomy-metrics.test.js` prüft, dass die
+  Seitenansicht keine Lücke hat (`hindquarterGap`) und dass das geskinnte Modell in allen Gangarten,
+  beim Rückwärtsrichten und im Sprung keine Löcher im Oberschenkel zeigt (`enclosedHoleArea`). Der
+  Hinterhuf steht enger (Hufabstand 0,24 m statt 0,31 m), das Sprunggelenk ist höchstens 0,60 × so
+  breit wie die breiteste Stelle. Das Becken rollt um den Knochen `spineRear`, die Hüftgelenke
+  liegen 6 cm tiefer: der Oberschenkel dreht darum um das Hüftgelenk um die Gegenrollung plus einen
+  kleinen Abduktionswinkel (`index.js` `hipRoll`), damit der Huf unter dem verschobenen Hüftgelenk
+  bleibt (Drift der Hinterhufe ≤ 3 mm auf geraden Strecken; Wendungen bis 4 mm, Drehen auf der
+  Stelle 9 mm). `HORSE_EXTENT.back` (grasende Pferde) ist auf die kürzere Länge angepasst. Das
+  Rumpfende (Hinterbacken unter dem Schweifansatz) ist ein geschlossenes, rundes Ende: die Kerbe
+  (`notch`, absolut in m) bleibt auf den letzten Reihen kleiner als der Querschnitt hoch ist (sonst
+  faltet sich die Fläche um), und die Endkappe ist nur 8 mm lang, damit kein Brett hinter dem
+  Schweifansatz absteht (Tests: `the torso end never folds over itself`, `the rump end has no tab or
+  ledge on the midline`, am Mesh ohne Haar). Der Oberschenkel schneidet seitlich durch den Rumpf;
+  damit die Schnittlinie nicht als Naht im Licht steht, übernehmen die Oberschenkel-Eckpunkte nahe
+  am Rumpf dessen Normalen (`horse/seam-normals.js` `blendSeamNormals`, 3–13 cm Übergang). Der
+  Beckenanteil der Hinterbacke (`HAM_PELVIS_SHARE`) läuft über k 0,6–2,2 aus, damit im Galopp und
+  Sprung keine Stufe unter der Hinterbacke entsteht (Test: `no hook or ledge under the buttock`,
+  Galopp, Absprung und Flug, höchstens 4,5 cm Rücksprung der Außenlinie).
 - **Hufmodell** (`horse/legs.js`: `createLegModel`, `blendGait`, `stepLegs`, `allPlanted`; `horse/gaits.js`
   `swingEnds`): jedes Bein hat **einen** Hufpfad, dessen Phase sich beim Gangwechsel allmählich
   angleicht (keine Pose-Überblendung zweier Gangarten); im Stand ist der Huf am Boden verankert (rutscht

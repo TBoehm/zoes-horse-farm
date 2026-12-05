@@ -24,7 +24,7 @@ export const GRAZER_STATES = Object.freeze({
  * (head up, the farthest), behind (tail) and to the sides, over all poses of a paddock horse.
  * Measured on the model, and checked against it in grazing.test.js.
  */
-export const HORSE_EXTENT = Object.freeze({ front: 1.22, back: 2.05, side: 0.8 });
+export const HORSE_EXTENT = Object.freeze({ front: 1.22, back: 1.97, side: 0.8 });
 
 const BODY_RADIUS = (HORSE_EXTENT.back + HORSE_EXTENT.front) / 2 + 0.075;
 
