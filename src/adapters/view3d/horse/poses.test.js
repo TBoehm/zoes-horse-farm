@@ -4,11 +4,24 @@ import {
   LEG_OFFSET,
   POSE_KEYS,
   POSE_SIZE,
-  addKnockDelta,
+  applyContact,
+  contactEnvelope,
+  hoofPoint,
   jumpParam,
-  knockEnvelope,
   samplePoses,
 } from './poses.js';
+import { TUNING } from '../../../domain/sim/tuning.js';
+import { railLayout, zoneForElement } from '../../../domain/sim/jump.js';
+import { toLocal } from '../../../domain/sim/geometry.js';
+import {
+  DEG,
+  drive,
+  makeElement,
+  makeSim,
+  ofType,
+  placeBefore,
+  pressAt,
+} from '../../../../tests/support/sim-utils.js';
 
 describe('jump poses', () => {
   it('Phase + progress → J ∈ [0, 3]', () => {
@@ -36,44 +49,125 @@ describe('jump poses', () => {
 });
 
 describe('knocked jump poses (rule 23)', () => {
-  const zero = () => new Array(POSE_SIZE).fill(0);
+  const C = TUNING.jump.contact;
+  const natural = (J) => samplePoses(JUMP_KEYS, J);
 
-  it('envelope is 0 outside the window, 1 at the peak and continuous', () => {
-    for (const c of ['front', 'hind']) {
-      expect(knockEnvelope(c, 0)).toBe(0);
-      expect(knockEnvelope(c, 3)).toBe(0);
-      let prev = 0;
-      let max = 0;
-      for (let J = 0; J <= 3; J += 0.01) {
-        const e = knockEnvelope(c, J);
-        expect(Math.abs(e - prev)).toBeLessThan(0.1);
-        prev = e;
-        max = Math.max(max, e);
-      }
-      expect(max).toBeGreaterThan(0.99);
+  it('envelope is 0 outside the window, 1 at the contact and continuous', () => {
+    expect(contactEnvelope(0, 1.5)).toBe(0);
+    expect(contactEnvelope(3, 1.5)).toBe(0);
+    expect(contactEnvelope(1.5, 1.5)).toBeCloseTo(1, 9);
+    let prev = 0;
+    for (let J = 0; J <= 3; J += 0.01) {
+      const e = contactEnvelope(J, 1.5);
+      expect(Math.abs(e - prev)).toBeLessThan(0.1);
+      prev = e;
     }
-    expect(knockEnvelope(null, 1.5)).toBe(0);
   });
 
-  it('front contact lowers only the forelegs, hind contact only the hind legs', () => {
-    const front = addKnockDelta(zero(), 'front', 1.35);
-    const hind = addKnockDelta(zero(), 'hind', 1.85);
-    const dy = (v, leg) => v[LEG_OFFSET + leg * 4 + 1];
-    expect(dy(front, 0)).toBeLessThan(0);
-    expect(dy(front, 1)).toBeLessThan(0);
-    expect(dy(front, 2)).toBe(0);
-    expect(dy(hind, 2)).toBeLessThan(0);
-    expect(dy(hind, 3)).toBeLessThan(0);
-    expect(dy(hind, 0)).toBe(0);
+  it('hoofPoint: hooves rest on the ground at the rest offsets', () => {
+    const rest = new Array(POSE_SIZE).fill(0);
+    expect(hoofPoint(rest, 0).height).toBeCloseTo(0, 6);
+    expect(hoofPoint(rest, 0).along).toBeCloseTo(0, 6);
+    // the hind hooves stand about 1.3 m behind the origin since the SRT-017 anatomy
+    expect(hoofPoint(rest, 2).along).toBeLessThan(-1.2);
+    expect(hoofPoint(rest, 2).along).toBeGreaterThan(-1.4);
   });
 
-  it('hind legs brush later than the forelegs', () => {
-    expect(knockEnvelope('front', 1.35)).toBeGreaterThan(knockEnvelope('hind', 1.35));
-    expect(knockEnvelope('hind', 1.85)).toBeGreaterThan(knockEnvelope('front', 1.85));
+  it('front contact moves only the forelegs, hind contact only the hind legs', () => {
+    for (const [group, J, legs] of [
+      ['front', 1.2, [0, 1]],
+      ['hind', 2.1, [2, 3]],
+    ]) {
+      const base = natural(J);
+      const out = applyContact(natural(J), { group, J, Jc: J, top: 0.7, y: 0.5, offset: 0 });
+      for (let leg = 0; leg < 4; leg++) {
+        const o = LEG_OFFSET + leg * 4;
+        const same = [0, 1, 2, 3].every((k) => out[o + k] === base[o + k]);
+        expect(same).toBe(!legs.includes(leg));
+      }
+    }
   });
 
-  it('does nothing without a contact or with zero weight', () => {
-    expect(addKnockDelta(zero(), null, 1.5)).toEqual(zero());
-    expect(addKnockDelta(zero(), 'front', 1.35, 0)).toEqual(zero());
+  it('at the contact the hooves are at the pole top and at the contact offset', () => {
+    for (const [group, J, offset] of [
+      ['front', 1.2, C.frontLead],
+      ['hind', 2.1, -C.hindLag],
+    ]) {
+      const out = applyContact(natural(J), { group, J, Jc: J, top: 0.7, y: 0.5, offset });
+      for (const leg of group === 'front' ? [0, 1] : [2, 3]) {
+        const h = hoofPoint(out, leg);
+        expect(0.5 + h.height).toBeCloseTo(0.7, 1);
+        expect(h.along).toBeCloseTo(offset, 2);
+      }
+    }
+  });
+
+  it('does nothing without a contact group or far from the contact', () => {
+    const J = 1.2;
+    expect(
+      applyContact(natural(J), { group: null, J, Jc: J, top: 0.7, y: 0.5, offset: 0 }),
+    ).toEqual(natural(J));
+    expect(
+      applyContact(natural(0.05), {
+        group: 'front',
+        J: 0.05,
+        Jc: 1.5,
+        top: 0.7,
+        y: 0.5,
+        offset: 0,
+      }),
+    ).toEqual(natural(0.05));
+  });
+
+  // The domain says when and where the hooves meet the pole; the view must put the hooves there.
+  // Replays knocked jumps of the sim and checks the hooves of the pose at the railDown frame.
+  describe('ties the view to the domain: the hooves are at the pole when it falls', () => {
+    const cases = [
+      ['vertical 0.7, too close 0.3 m', 'vertical', 0.7, 0, 5.8, (z) => z.near - 0.3, 0],
+      ['vertical 0.7, too close 0.1 m', 'vertical', 0.7, 0, 5.8, (z) => z.near - 0.1, 0],
+      ['vertical 0.7, zone, 20 deg', 'vertical', 0.7, 0, 5.8, (z) => z.center - 0.5, 20],
+      ['vertical 0.7, too far 0.3 m', 'vertical', 0.7, 0, 5.8, (z) => z.far + 0.3, 0],
+      ['vertical 0.7, far reach', 'vertical', 0.7, 0, 5.8, (z) => z.reach - 0.05, 0],
+      ['oxer 0.7 near rail', 'oxer', 0.7, 0.7, 5.8, (z) => z.near - 0.1, 0],
+      ['oxer 0.7 far rail', 'oxer', 0.7, 0.7, 5.8, (z) => z.far + 0.3, 0],
+      ['cross 0.45 trot', 'cross', 0.45, 0, 3.0, (z) => z.far + 0.3, 0],
+    ];
+    it.each(cases)('%s', (_name, kind, height, spread, speed, dist, angle) => {
+      const el = makeElement(kind, height, { id: 'e', spread });
+      const sim = makeSim([el], { rng: () => 0 });
+      const z = zoneForElement(el, speed, TUNING);
+      const gallop = speed > 4;
+      placeBefore(sim, el, 12, { speed, gallop, angle: angle * DEG });
+      const press = pressAt(gallop ? { gallop: true } : {}, dist(z));
+      let checked = 0;
+      drive(sim, press, {
+        maxT: 6,
+        onStep: (s, events) => {
+          for (const e of ofType(events, 'railDown')) {
+            const h = s.horse;
+            const J = jumpParam(h.jump);
+            const pose = applyContact(natural(J), {
+              group: h.jump.contact,
+              J,
+              Jc: jumpParam(h.jump.contactAt),
+              top: h.jump.contactTop,
+              y: h.y,
+              offset: h.jump.contactOffset,
+            });
+            const legs = h.jump.contact === 'front' ? [0, 1] : [2, 3];
+            const rail = railLayout(el).find((r) => r.rail === e.rail).along;
+            const front = toLocal(el, h.x, h.z).along;
+            for (const leg of legs) {
+              const p = hoofPoint(pose, leg);
+              // height: hoof at the pole top (within 0.1 m); along: at the pole (within 0.15 m)
+              expect(Math.abs(h.y + p.height - height)).toBeLessThan(0.1);
+              expect(Math.abs(front + p.along * Math.cos(angle * DEG) - rail)).toBeLessThan(0.15);
+            }
+            checked++;
+          }
+        },
+      });
+      expect(checked).toBe(1);
+    });
   });
 });

@@ -168,6 +168,8 @@ export const TUNING = {
       perDegree: 0.012, // per degree above the angle tolerance
       severityBase: 0.5,
       severityGain: 1.5,
+      // base risk of a self-jump (no Space); lowered from 0.3 with SRT-016 ("rarer knockdowns"),
+      // it stays well above the risk with Space (jump.test.js)
       selfBase: 0.2,
       selfPerDifficulty: 0.2,
       factorCap: 0.95,
@@ -185,6 +187,16 @@ export const TUNING = {
       clearance: 0.25,
       // peak above the rail on a knockdown: the hooves reach the pole (rule 23)
       knockClearance: 0.05,
+    },
+    // Where the touching hooves are relative to the reference point (the ground under the chest)
+    // while a knocked jump passes the pole (rule 23). Measured on the rendered horse model
+    // (SRT-017 anatomy: hind hooves 1.315 m behind the reference point at rest), in the jump
+    // pose: the fore hooves reach slightly ahead of the chest, the hind hooves trail about a
+    // metre behind it (not rearLength = buttock, which only serves the fence and rein-back).
+    // The view moves the touching hooves to exactly these offsets and to the pole top.
+    contact: {
+      frontLead: 0.15,
+      hindLag: 0.95,
     },
     hop: { duration: 0.4, height: 0.2 },
     // oxer, risk > 0 in the middle of the zone: chance that the pole crossed first is chosen

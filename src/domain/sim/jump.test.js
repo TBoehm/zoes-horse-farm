@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { TUNING } from './tuning.js';
 import {
   contactGroup,
+  contactShare,
   difficultyOf,
+  jumpPhase,
   gaitAllows,
   safeAngle,
   selfMinSpeed,
@@ -254,6 +256,46 @@ describe('Knockdown risk (rules 15, 18, 19, 20)', () => {
     );
     expect(r).toBeLessThanOrEqual(TUNING.jump.risk.max);
     expect(r).toBeGreaterThan(0.8);
+  });
+});
+
+describe('Contact moment of a knockdown (rule 23)', () => {
+  const C = TUNING.jump.contact;
+  const span = { u0: -1, uEnd: 2 };
+
+  it('the fore hooves lead the reference point, the hind hooves trail it by about a metre', () => {
+    expect(C.frontLead).toBeGreaterThan(0);
+    expect(C.frontLead).toBeLessThan(0.4);
+    expect(C.hindLag).toBeGreaterThan(0.7);
+    expect(C.hindLag).toBeLessThan(TUNING.horse.rearLength);
+  });
+
+  it('front contact: the share where the fore hooves reach the pole', () => {
+    const s = contactShare('front', { ...span, railU: 0 }, TUNING);
+    // the reference point has to be frontLead short of the pole
+    expect(s).toBeCloseTo((0 - C.frontLead - span.u0) / (span.uEnd - span.u0), 6);
+  });
+
+  it('hind contact: the share where the hind hooves reach the pole, later than the front', () => {
+    const f = contactShare('front', { ...span, railU: 0 }, TUNING);
+    const h = contactShare('hind', { ...span, railU: 0 }, TUNING);
+    expect(h).toBeCloseTo((0 + C.hindLag - span.u0) / (span.uEnd - span.u0), 6);
+    expect(h - f).toBeCloseTo((C.hindLag + C.frontLead) / (span.uEnd - span.u0), 6);
+  });
+
+  it('stays inside the jump (0..1), also for poles at the very start or beyond the landing', () => {
+    expect(contactShare('front', { ...span, railU: -5 }, TUNING)).toBe(0);
+    expect(contactShare('hind', { ...span, railU: 5 }, TUNING)).toBe(1);
+  });
+
+  it('jumpPhase maps the share onto takeoff, flight and landing', () => {
+    const f = TUNING.jump.flight;
+    expect(jumpPhase(0, f)).toEqual({ phase: 'takeoff', progress: 0 });
+    expect(jumpPhase(f.takeoffShare / 2, f).phase).toBe('takeoff');
+    expect(jumpPhase(0.5, f).phase).toBe('flight');
+    const l = jumpPhase(1 - f.landingShare / 2, f);
+    expect(l.phase).toBe('landing');
+    expect(l.progress).toBeCloseTo(0.5, 6);
   });
 });
 

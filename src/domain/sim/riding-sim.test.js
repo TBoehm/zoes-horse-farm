@@ -29,6 +29,16 @@ const atCenter = (sim, a) =>
   sim.zoneFor(a.elementId, a.dir, sim.horse.speed).far * 0.5 +
   sim.zoneFor(a.elementId, a.dir, sim.horse.speed).near * 0.5;
 
+/** Share of the whole jump (0..1) from the announced phase and progress. */
+const jumpShare = (j) => {
+  const f = TUNING.jump.flight;
+  if (!j) return 1;
+  if (j.phase === 'takeoff') return j.progress * f.takeoffShare;
+  if (j.phase === 'flight')
+    return f.takeoffShare + j.progress * (1 - f.takeoffShare - f.landingShare);
+  return 1 - f.landingShare + j.progress * f.landingShare;
+};
+
 const untilQuiet = (s) => !s.horse.jump && !s.horse.refusal && s.horse.z > 4;
 
 describe('Contract', () => {
@@ -303,10 +313,10 @@ describe('Knockdown and poles (rule 23)', () => {
     expect(ofType(events, 'railDown')).toEqual([
       { type: 'railDown', elementId: 'c', rail: 0, dir: 1 },
     ]);
-    // takeoff at the far edge of the reach: the hindquarters touch, so the chest is already about
-    // rearLength past the pole when it falls (rule 23)
-    expect(railAt).toBeGreaterThan(TUNING.horse.rearLength * 0.8);
-    expect(railAt).toBeLessThan(TUNING.horse.rearLength * 1.2);
+    // takeoff at the far edge of the reach: the hind hooves touch, so the chest is already about
+    // hindLag + hoof lead past the pole when it falls (rule 23)
+    expect(railAt).toBeGreaterThan(TUNING.jump.contact.hindLag * 0.8);
+    expect(railAt).toBeLessThan(TUNING.jump.contact.hindLag * 1.2);
     expect(sim.rails.get('c')).toEqual([false]);
     expect(ofType(events, 'landed')).toEqual([
       { type: 'landed', elementId: 'c', dir: 1, knocked: true },
@@ -346,8 +356,9 @@ describe('Knockdown and poles (rule 23)', () => {
 });
 
 /**
- * One jump over `el` with a fixed rng; records the highest horse.y and the along positions of the
- * front point and the hind point (rearLength behind) when railDown is emitted.
+ * One jump over `el` with a fixed rng; records the highest horse.y and, when railDown is emitted,
+ * the along positions of the front point and of the two contact points (fore hooves: frontLead
+ * ahead of the front point, hind hooves: hindLag behind it) plus the jump share.
  */
 function observeJump(
   el,
@@ -359,6 +370,7 @@ function observeJump(
   placeBefore(sim, el, z.reach - 0.05, { dir, speed, gallop });
   let takeoffSeen = false;
   let maxY = 0;
+  let fallShare = null;
   const falls = [];
   const input = gallop ? { gallop: true } : {};
   const driver =
@@ -370,18 +382,22 @@ function observeJump(
       maxY = Math.max(maxY, s.horse.y);
       for (const e of ofType(ev, 'railDown')) {
         const h = s.horse;
-        const hx = h.x - Math.sin(h.heading) * TUNING.horse.rearLength;
-        const hz = h.z - Math.cos(h.heading) * TUNING.horse.rearLength;
+        fallShare = jumpShare(h.jump);
+        const C = TUNING.jump.contact;
+        const front = toLocal(el, h.x, h.z).along * dir;
         falls.push({
           rail: e.rail,
-          front: toLocal(el, h.x, h.z).along * dir,
-          hind: toLocal(el, hx, hz).along * dir,
+          front,
+          foreHoof: front + C.frontLead,
+          hindHoof: front - C.hindLag,
           contact: h.jump?.contact,
+          share: h.jump?.contactAt ? jumpShare(h.jump.contactAt) : null,
+          top: h.jump?.contactTop,
         });
       }
     },
   });
-  return { sim, events, maxY, falls };
+  return { sim, events, maxY, falls, fallShare };
 }
 
 describe('Visible rail contact on a knockdown (rule 23, SRT-016)', () => {
@@ -397,7 +413,7 @@ describe('Visible rail contact on a knockdown (rule 23, SRT-016)', () => {
     expect(knocked.maxY).toBeLessThan(clean.maxY - 0.15);
   });
 
-  it('a clean jump is identical with and without risk (same peak, no contact flag)', () => {
+  it('a clean jump carries no contact flag and no contact data', () => {
     const el = cross();
     const sim = makeSim([el], { rng: () => 0.999 });
     const z = zoneForElement(el, S.trotMax, TUNING);
@@ -406,55 +422,63 @@ describe('Visible rail contact on a knockdown (rule 23, SRT-016)', () => {
     drive(sim, () => ({ jump: true }), {
       maxT: 4,
       onStep: (s) => {
-        if (s.horse.jump && s.horse.jump.contact) flagged = true;
+        const j = s.horse.jump;
+        if (j && (j.contact || j.contactAt !== null || j.contactTop !== null)) flagged = true;
       },
     });
     expect(flagged).toBe(false);
   });
 
-  it('the rail falls only when the contact point has reached it (front legs)', () => {
+  const C = TUNING.jump.contact;
+  // one frame at gallop moves the horse about 0.1 m
+  const STEP = 0.12;
+
+  it('front legs: the pole falls when the fore hooves reach it', () => {
     const el = cross();
     const z = zoneForElement(el, 5.8, TUNING);
     const o = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.near - 0.1 });
     expect(o.falls).toHaveLength(1);
     expect(o.falls[0].contact).toBe('front');
-    expect(o.falls[0].front).toBeGreaterThanOrEqual(0);
-    expect(o.falls[0].front).toBeLessThan(0.2);
+    expect(o.falls[0].foreHoof).toBeGreaterThanOrEqual(0);
+    expect(o.falls[0].foreHoof).toBeLessThan(STEP);
+    expect(o.falls[0].top).toBe(0.45);
   });
 
-  it('hind contact: the rail falls later, when the hindquarters reach it', () => {
-    const el = makeElement('oxer', 0.7, { id: 'o', spread: 0.6 });
+  it('hind legs: the pole falls when the hind hooves reach it', () => {
+    const el = makeElement('vertical', 0.6, { id: 'v' });
     const z = zoneForElement(el, 5.8, TUNING);
-    // too far from the rail (above the zone center) -> hind legs touch
-    const hind = observeJump(el, () => 0, {
-      speed: 5.8,
-      gallop: true,
-      distance: z.far + 0.3,
-    });
-    // too close (below the zone center) -> front legs touch
-    const front = observeJump(el, () => 0, {
-      speed: 5.8,
-      gallop: true,
-      distance: z.near - 0.1,
-    });
-    expect(hind.falls).toHaveLength(1);
-    expect(front.falls).toHaveLength(1);
+    const hind = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.far + 0.3 });
     expect(hind.falls[0].contact).toBe('hind');
-    expect(front.falls[0].contact).toBe('front');
-    // hind contact: the hind point is at the rail, the chest is already well past it
-    expect(hind.falls[0].front - hind.falls[0].hind).toBeGreaterThan(1);
-    expect(front.falls[0].front - front.falls[0].hind).toBeGreaterThan(1);
+    expect(hind.falls[0].hindHoof).toBeGreaterThanOrEqual(0);
+    expect(hind.falls[0].hindHoof).toBeLessThan(STEP);
+    // the chest is about hindLag past the pole by then
+    expect(hind.falls[0].front).toBeCloseTo(C.hindLag, 1);
   });
 
-  it('hind contact falls after the front point passed the rail by about rearLength', () => {
+  it('the pole falls at the announced contact share (the view centres its leg pose on it)', () => {
+    const el = makeElement('vertical', 0.6, { id: 'v' });
+    const z = zoneForElement(el, 5.8, TUNING);
+    for (const distance of [z.near - 0.1, z.far + 0.3, z.reach - 0.05]) {
+      const o = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance });
+      expect(o.falls).toHaveLength(1);
+      const { share } = o.falls[0];
+      expect(share).toBeGreaterThanOrEqual(0);
+      expect(share).toBeLessThanOrEqual(1);
+      // the progress of the jump is announced for the same frame (phase + progress)
+      expect(o.fallShare).toBeCloseTo(share, 1);
+    }
+  });
+
+  it('front and hind contact fall at different moments of the same jump geometry', () => {
     const el = makeElement('vertical', 0.6, { id: 'v' });
     const z = zoneForElement(el, 5.8, TUNING);
     const hind = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.far + 0.3 });
     const front = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.near - 0.1 });
-    expect(front.falls[0].front).toBeLessThan(0.2);
-    expect(hind.falls[0].front).toBeGreaterThan(TUNING.horse.rearLength * 0.8);
-    expect(hind.falls[0].hind).toBeGreaterThanOrEqual(0);
-    expect(hind.falls[0].hind).toBeLessThan(0.3);
+    // the front point is about frontLead short of the pole when the fore hooves reach it, and
+    // about hindLag beyond it when the hind hooves do: far past the pole when the hind falls
+    expect(front.falls[0].front + C.frontLead).toBeGreaterThanOrEqual(0);
+    expect(front.falls[0].front + C.frontLead).toBeLessThan(STEP);
+    expect(hind.falls[0].front - front.falls[0].front).toBeGreaterThan(1);
   });
 
   it('oxer: the contact applies to the chosen rail (near: first, far: second)', () => {
@@ -464,9 +488,11 @@ describe('Visible rail contact on a knockdown (rule 23, SRT-016)', () => {
     const far = observeJump(el, () => 0, { speed: 5.8, gallop: true, distance: z.far + 0.3 });
     expect(near.falls.map((f) => f.rail)).toEqual([0]);
     expect(far.falls.map((f) => f.rail)).toEqual([1]);
-    // front contact at the first pole, hind contact at the second pole
-    expect(near.falls[0].front).toBeCloseTo(-0.3, 0);
-    expect(far.falls[0].hind).toBeCloseTo(0.3, 0);
+    // fore hooves at the first pole (-0.3), hind hooves at the second pole (+0.3)
+    expect(near.falls[0].foreHoof - -0.3).toBeGreaterThanOrEqual(0);
+    expect(near.falls[0].foreHoof - -0.3).toBeLessThan(STEP);
+    expect(far.falls[0].hindHoof - 0.3).toBeGreaterThanOrEqual(0);
+    expect(far.falls[0].hindHoof - 0.3).toBeLessThan(STEP);
   });
 });
 

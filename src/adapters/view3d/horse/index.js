@@ -48,7 +48,8 @@ import {
   POSE_KEYS,
   POSE_SIZE,
   STOP_POSE,
-  addKnockDelta,
+  applyContact,
+  jumpParam,
   samplePoses,
 } from './poses.js';
 import { EAR_ANCHOR, EYE, REST, SADDLE_SEAT, createSkeletonBones } from './skeleton.js';
@@ -316,11 +317,20 @@ export function createHorse(options = {}) {
     pose.fill(0);
     let W = 0;
     if (m.jumpWeight > 1e-3) {
-      W += addPose(samplePoses(JUMP_KEYS, m.jumpJ, tmpPose), m.jumpWeight);
-      // knocked jump: the touching pair of legs trails low (rule 23)
-      if (state.jump && state.jump.contact) {
-        addKnockDelta(pose, state.jump.contact, m.jumpJ, m.jumpWeight);
+      samplePoses(JUMP_KEYS, m.jumpJ, tmpPose);
+      // knocked jump: the touching hooves go to the pole (rule 23)
+      const j = state.jump;
+      if (j && j.contact && j.contactAt) {
+        applyContact(tmpPose, {
+          group: j.contact,
+          J: m.jumpJ,
+          Jc: jumpParam(j.contactAt),
+          top: j.contactTop,
+          y,
+          offset: j.contactOffset,
+        });
       }
+      W += addPose(tmpPose, m.jumpWeight);
     }
     if (m.hopWeight > 1e-3) {
       samplePoses(JUMP_KEYS, m.hopJ, tmpPose);

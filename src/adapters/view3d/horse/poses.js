@@ -2,6 +2,7 @@
 // A pose vector holds body/neck values and, per leg, the hoof offset relative to the rest position
 // in the local frame of the leg's parent bone (i.e. body-relative), plus flexions.
 import { clamp } from '../../../shared/math.js';
+import { REST } from './anatomy.js';
 
 export const POSE_KEYS = [
   'pitch', // body pitch, + = nose down (rad)
@@ -121,32 +122,111 @@ export function samplePoses(keys, J, out = new Array(POSE_SIZE)) {
   return out;
 }
 
-// Knocked jump (rule 23): the pair of legs that touches the pole is not tucked up fully but
-// trails low and loose, so the child sees which legs brush the rail. Additive delta on top of the
-// jump pose, faded in and out with a smooth envelope over J, so no pop at any transition (rule 24).
+// Knocked jump (rule 23): the touching pair of legs is moved so that its hooves reach the pole.
+// The domain announces the group, the pole top and the share of the jump at which the hooves reach
+// the pole (horse.jump.contact*), plus the offsets of the hooves from the reference point
+// (TUNING.jump.contact). Around that moment the view blends the hoof position of the two legs
+// towards "pole top, contact offset", whatever the natural jump pose is at that moment. The
+// blend is a smooth envelope over J, so there is no pop at any transition (rule 24).
 // Leg order [LF, RF, LH, RH], each [dz, dy, flex, past] as in JUMP_KEYS.
-const KNOCK_LEGS = {
-  front: { legs: [0, 1], window: [0.95, 1.35, 1.85], delta: [-0.06, -0.38, -1.1, -0.6] },
-  hind: { legs: [2, 3], window: [1.45, 1.85, 2.3], delta: [-0.1, -0.26, -0.35, -0.5] },
-};
+const CONTACT_LEGS = { front: [0, 1], hind: [2, 3] };
+// the hoof gets this far into the pole line (m) so the touch reads as a touch
+const CONTACT_SINK = 0.02;
+// the legs move to the pole over this much of J before the contact and release over this much after
+const CONTACT_RISE = { front: 1.4, hind: 0.8 };
+const CONTACT_FALL = 0.5;
+// lowest leg pose height (m above the rest hoof) the legs reach down to in the contact pose: a
+// foreleg cannot stretch fully in the air (soft reach zone in index.js), a hind leg can
+const CONTACT_REACH_MIN = { front: 0.14, hind: -0.03 };
+const REST_Z = [REST.front.hoof[2], REST.front.hoof[2], REST.hind.hoof[2], REST.hind.hoof[2]];
+// the horse object origin is the ground under the front hooves at rest
+const ORIGIN_Z = REST.front.hoof[2];
 
-/** Smooth 0..1..0 envelope (raised cosine) with start, peak and end on the J axis. */
-export function knockEnvelope(contact, J) {
-  const k = KNOCK_LEGS[contact];
-  if (!k) return 0;
-  const [a, m, b] = k.window;
-  if (J <= a || J >= b) return 0;
-  const t = J < m ? (J - a) / (m - a) : (b - J) / (b - m);
-  return 0.5 - 0.5 * Math.cos(Math.PI * t);
+/** Smooth 0..1..0 envelope (raised cosine) around the contact parameter Jc. */
+export function contactEnvelope(J, Jc, group = 'front') {
+  const rise = CONTACT_RISE[group] ?? CONTACT_RISE.front;
+  if (J <= Jc - rise || J >= Jc + CONTACT_FALL) return 0;
+  const t = J < Jc ? (Jc - J) / rise : (J - Jc) / CONTACT_FALL;
+  return 0.5 + 0.5 * Math.cos(Math.PI * t);
 }
 
-/** Adds the knock delta for `contact` at jump parameter J, scaled by `weight`, into `out`. */
-export function addKnockDelta(out, contact, J, weight = 1) {
-  const k = KNOCK_LEGS[contact];
-  const e = knockEnvelope(contact, J) * weight;
-  if (!k || e <= 0) return out;
-  for (const leg of k.legs) {
-    for (let j = 0; j < 4; j++) out[LEG_OFFSET + leg * 4 + j] += k.delta[j] * e;
+/**
+ * Hoof of `leg` in a pose vector, relative to the horse origin on the ground (before the lift by
+ * the domain height y): `along` ahead of the origin, `height` above the ground. The body pitch
+ * turns the leg pose about the ground pivot, as the body is placed in index.js.
+ */
+export function hoofPoint(pose, leg, out = { along: 0, height: 0 }) {
+  const p = pose[0];
+  const piv = pose[6];
+  const o = LEG_OFFSET + leg * 4;
+  const yb = pose[o + 1];
+  const zb = REST_Z[leg] + pose[o] - piv;
+  out.height = yb * Math.cos(p) - zb * Math.sin(p);
+  out.along = piv + yb * Math.sin(p) + zb * Math.cos(p) - ORIGIN_Z;
+  return out;
+}
+
+/**
+ * Moves the touching legs of the jump pose `out` (unweighted) so that at J == Jc their hooves are
+ * at `lead` ahead of the origin (negative: behind) and at the pole top `top`, the body being `y`
+ * above the ground. Elsewhere the hooves blend smoothly back to the natural pose.
+ * @param {{group: 'front'|'hind', J: number, Jc: number, top: number, y: number, offset: number}} c
+ */
+export function applyContact(out, c) {
+  const legs = CONTACT_LEGS[c.group];
+  const e = contactEnvelope(c.J, c.Jc, c.group);
+  if (!legs || e <= 0) return out;
+  const piv = out[6];
+  // wanted hoof points (relative to the ground pivot frame, before the pitch is changed)
+  const want = legs.map((leg) => {
+    const nat = hoofPoint(out, leg);
+    return {
+      leg,
+      dyNat: out[LEG_OFFSET + leg * 4 + 1],
+      h: nat.height + (c.top - CONTACT_SINK - c.y - nat.height) * e,
+      a: nat.along + (c.offset - nat.along) * e + ORIGIN_Z - piv,
+    };
+  });
+  // A nose-up pitch lifts the forelegs so far that they cannot reach down to the pole: flatten the
+  // body just enough for the hooves to get there (at most fully, towards 0).
+  const p0 = out[0];
+  let k = 1;
+  const reachMin = CONTACT_REACH_MIN[c.group];
+  if (Math.min(...want.map((w) => bodyDy(w, p0))) < reachMin) {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2;
+      if (Math.min(...want.map((w) => bodyDy(w, p0 * mid))) < reachMin) hi = mid;
+      else lo = mid;
+    }
+    k = lo;
+  }
+  const p = p0 * k;
+  out[0] = p;
+  const sp = Math.sin(p);
+  const cp = Math.cos(p);
+  for (const w of want) {
+    const o = LEG_OFFSET + w.leg * 4;
+    const dy = bodyDy(w, p);
+    out[o] = -w.h * sp + w.a * cp - (REST_Z[w.leg] - piv);
+    out[o + 1] = dy;
+    // the leg unfolds as far as the hoof comes down
+    const q = smooth01((w.dyNat - 0.02) / 0.18);
+    const r = clamp(dy / Math.max(w.dyNat, 1e-3), 0, 1);
+    const f = 1 + (r - 1) * q;
+    out[o + 2] *= f;
+    out[o + 3] *= f;
   }
   return out;
+}
+
+// leg pose height (body frame) of the wanted hoof point for the body pitch p
+function bodyDy(w, p) {
+  return w.h * Math.cos(p) + w.a * Math.sin(p);
+}
+
+function smooth01(x) {
+  const t = clamp(x, 0, 1);
+  return t * t * (3 - 2 * t);
 }

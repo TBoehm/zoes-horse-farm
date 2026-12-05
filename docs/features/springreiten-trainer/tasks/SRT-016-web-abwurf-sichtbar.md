@@ -30,7 +30,14 @@ Soll (Konzept-Abgleich 2026-12-05, Regeln 18 und 23 ergänzt):
 | Flug bei Abwurf | wie sauberer Sprung | erkennbar tiefer, Vorder- oder Hinterbeine streifen die Stange |
 | Zeitpunkt des Falls | Brust über der Stange | Moment der Berührung |
 | Risiko ordentlicher Anlauf (≤ 0,3 m, ≤ 15°, Kreuz/Steil ≤ 0,7 m) | 9–20 % | höchstens 8 % |
+| Selbstsprung ohne Space (Risiko-Grundwert `risk.selfBase`) | 0,3 | 0,2 (bleibt riskanter als mit Space; Entscheidung 2026-12-05: gehört zu „seltener“, vom Nutzer gebilligt) |
 
+Berührpunkte (Nacharbeit nach QA, am gerenderten Modell der SRT-017-Anatomie gemessen): Die
+Vorderhufe liegen im Absprung 0,15 m vor dem Bezugspunkt (Boden unter Brust), die Hinterhufe im
+Flug/Landung 0,95 m dahinter (Ruhe: 1,315 m; `horse.rearLength` 1,5 m ist die Kruppe und gilt
+weiter nur für Zaun und Rückwärtsrichten). Der View legt die Hufe der berührenden Beine genau auf
+diese Abstände und auf Stangenoberkante; gemessen am Fall-Frame liegen die Hufe höchstens 0,1 m
+neben der Stangenhöhe und höchstens 0,15 m neben der Stange.
 ## Ziel
 Ein Abwurf ist für das Kind nachvollziehbar (es sieht die Berührung) und kommt bei ordentlichem
 Anreiten deutlich seltener vor.
@@ -46,19 +53,19 @@ Kein neues UI. Nur Bewegung des Pferdes und Zeitpunkt des Stangenfalls ändern s
 
 ## Akzeptanzkriterien
 - [x] Bei einem Abwurf ist der höchste Punkt des Sprungs deutlich niedriger als bei einem sauberen
-  Sprung über dasselbe Hindernis, so dass Vorder- oder Hinterbeine die Stange erreichen (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance; src/domain/sim/jump.test.js › Contact group of a knockdown › a knocked jump flies lower than a clean one but above the pole)
-- [x] Die Stange beginnt erst zu fallen, wenn das berührende Beinpaar die Stange erreicht; fällt die
-  Stange durch die Hinterbeine, fällt sie später als bei einer Berührung mit den Vorderbeinen
-  (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › the rail falls only when the contact point has reached it (front legs) und › hind contact falls after the front point passed the rail by about rearLength; src/adapters/view3d/horse/poses.test.js › knocked jump poses (rule 23))
-- [x] Beim Oxer gilt das für die gewählte Stange (vordere oder hintere) (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › oxer: the contact applies to the chosen rail (near: first, far: second))
-- [x] Ein sauberer Sprung ist in Flughöhe, Ablauf und Ergebnis unverändert (Regeln 18, 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › a clean jump is identical with and without risk (same peak, no contact flag) und › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance)
+  Sprung über dasselbe Hindernis, so dass Vorder- oder Hinterbeine die Stange erreichen (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance; src/domain/sim/jump.test.js › Contact group of a knockdown › a knocked jump flies lower than a clean one but above the pole; src/adapters/view3d/horse/poses.test.js › knocked jump poses › at the contact the hooves are at the pole top and at the contact offset und › ties the view to the domain: the hooves are at the pole when it falls (Hufhöhe am Fall-Frame ≤ 0,1 m neben der Stangenoberkante, 8 Fälle))
+- [x] Die Stange beginnt erst zu fallen, wenn die Hufe des berührenden Beinpaars die Stange erreichen;
+  fällt die Stange durch die Hinterbeine, fällt sie später als bei einer Berührung mit den
+  Vorderbeinen (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › front legs: the pole falls when the fore hooves reach it und › hind legs: the pole falls when the hind hooves reach it und › the pole falls at the announced contact share und › front and hind contact fall at different moments of the same jump geometry; src/domain/sim/jump.test.js › Contact moment of a knockdown › front contact / hind contact; src/adapters/view3d/horse/poses.test.js › knocked jump poses › ties the view to the domain: the hooves are at the pole when it falls (Hufe ≤ 0,15 m neben der Stange); Sichtprüfung am Render-Harness am Fall-Frame: Stangenoberkante vs. unterster Hufvertex 0,01–0,04 m)
+- [x] Beim Oxer gilt das für die gewählte Stange (vordere oder hintere) (Regel 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › oxer: the contact applies to the chosen rail (near: first, far: second), Hufe an der Stange mit Toleranz eines Schritts)
+- [x] Ein sauberer Sprung ist in Flughöhe, Ablauf und Ergebnis unverändert (Regeln 18, 23). (Nachweis: src/domain/sim/riding-sim.test.js › Visible rail contact on a knockdown › a clean jump carries no contact flag and no contact data und › knocked jump peaks only slightly above the rail, clean jump keeps the full clearance (Scheitel sauber `clearance`, Abwurf `knockClearance`))
 - [x] Im Galopp mit Tempo im Zielbereich, bis 0,3 m neben der Absprungzone und bis 15° schräg
   beträgt das Abwurfrisiko bei Kreuzen und Steilsprüngen bis 0,7 m höchstens 8 % (Regel 18). (Nachweis: src/domain/sim/jump.test.js › Knockdown risk › decent approach (speed in range, <= 0.3 m off the zone, <= 15 deg): <= 8 % at cross/vertical <= 0.7 m)
 - [x] Innerhalb der Absprungzone und Toleranzen bleibt das Risiko 0; mit größerer Abweichung steigt
   es weiter an; selbst springen bleibt riskanter als mit Space (Regeln 18, 20). (Nachweis: src/domain/sim/jump.test.js › Knockdown risk › safe core: exactly 0 across the whole zone, target range and angle tolerance; rises monotonically with ...; self jump stays riskier than the same takeoff with Space)
 - [x] Fehlerpunkte, Meldung „Stange gefallen!" und Wiederaufbau verhalten sich wie bisher
   (Regeln 23, 26, 29, 31, 32, 41). (Nachweis: src/domain/sim/riding-sim.test.js › Knockdown and poles (rule 23) › knockdown: railDown when crossing, rails updated, landed knocked (Events, Rebuild unveraendert; Wertung nicht angefasst))
-- [x] Übergang in die Streif-Bewegung und zurück ist geschmeidig, ohne Ruckeln (Regel 24). (Nachweis: src/adapters/view3d/horse/poses.test.js › knocked jump poses (rule 23) › envelope is 0 outside the window, 1 at the peak and continuous)
+- [x] Übergang in die Streif-Bewegung und zurück ist geschmeidig, ohne Ruckeln (Regel 24). (Nachweis: src/adapters/view3d/horse/poses.test.js › knocked jump poses (rule 23) › envelope is 0 outside the window, 1 at the contact and continuous)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 15, 18, 20, 23, 24

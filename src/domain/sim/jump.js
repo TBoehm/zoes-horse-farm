@@ -115,6 +115,32 @@ export function contactGroup(takeoffDistance, zone) {
   return takeoffDistance <= zone.center ? 'front' : 'hind';
 }
 
+/**
+ * Share (0..1) of the jump at which the touching hooves reach the falling pole at `railU`.
+ * The fore hooves are contact.frontLead ahead of the reference point, the hind hooves
+ * contact.hindLag behind it; `u0`/`uEnd` are the along positions of the reference point at the
+ * start and the end of the jump (it moves linearly between them). A pole beyond the landing
+ * falls at the landing (1), one before the start at once (0).
+ */
+export function contactShare(group, { railU, u0, uEnd }, T) {
+  const c = T.jump.contact;
+  const u = group === 'front' ? railU - c.frontLead : railU + c.hindLag;
+  return Math.min(1, Math.max(0, (u - u0) / (uEnd - u0)));
+}
+
+/** Phase and progress (0..1 within the phase) at a share of the whole jump. */
+export function jumpPhase(share, flight) {
+  if (share < flight.takeoffShare)
+    return { phase: 'takeoff', progress: share / flight.takeoffShare };
+  if (share < 1 - flight.landingShare) {
+    return {
+      phase: 'flight',
+      progress: (share - flight.takeoffShare) / (1 - flight.takeoffShare - flight.landingShare),
+    };
+  }
+  return { phase: 'landing', progress: (share - (1 - flight.landingShare)) / flight.landingShare };
+}
+
 /** Poles of an element with their local position along n (rail 0 at −spread/2). */
 export function railLayout(element) {
   if (element.kind === 'oxer') {

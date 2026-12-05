@@ -26,6 +26,8 @@ const LEAD_CHANGE = Object.freeze({ minTurn: 0.3, delay: 0.4, blendOmega: 7 });
 // starts in the middle, e.g. after a restart).
 const JUMP_IN = 0.5;
 const JUMP_OUT = [2.4, 3.0];
+// a knocked jump (rule 23) may touch the pole right after take-off: its pose is in at once
+const JUMP_SLEW_CONTACT = 40;
 const JUMP_SLEW = 11; // 14 made the quick tuck-in of a trot jump turn the forearm by 0.6 rad per frame
 // Landing events: progress of the landing phase when the forehand and the hindquarters touch down
 const LAND = Object.freeze({ front: 0.3, hind: 0.6, hindStrength: 0.65 });
@@ -167,7 +169,7 @@ export function stepMotion(m, dt, state) {
   if (state.jump) {
     m.jumpJ = jumpParam(state.jump);
     const wanted = jumpWeightFor(m.jumpJ);
-    const maxStep = JUMP_SLEW * dt;
+    const maxStep = (state.jump.contact ? JUMP_SLEW_CONTACT : JUMP_SLEW) * dt;
     m.jumpWeight += clamp(wanted - m.jumpWeight, -maxStep, maxStep);
   } else {
     // interrupted jump (restart): fade the pose out

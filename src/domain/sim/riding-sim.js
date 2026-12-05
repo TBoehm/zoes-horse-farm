@@ -25,7 +25,9 @@ import { updateReinBack } from './rein-back.js';
 import {
   blockExtents,
   contactGroup,
+  contactShare,
   gaitAllows,
+  jumpPhase,
   landingDistance,
   railLayout,
   selfMinSpeed,
@@ -279,10 +281,18 @@ export function createRidingSim({
     // The knockdown is decided before the jump; in the safe core (risk 0) there is no random draw
     const fallRail = risk > 0 && rng() < risk ? chooseRail(el, info, zone) : -1;
     // A knocked jump flies low enough for the hooves to reach the pole (rule 23); the pole falls
-    // when the touching pair of legs (front point or hindquarters) reaches it.
+    // when the touching hooves (fore: ahead of the front point, hind: behind it, see
+    // T.jump.contact) reach it.
     const contact = fallRail >= 0 ? contactGroup(info.distance, zone) : null;
     const u0 = toLocal(el, horse.x, horse.z).along * info.dir;
     const uEnd = (el.spread || 0) / 2 + landingDistance(el, info.distance, T);
+    const crossings = railLayout(el).map((r) => ({
+      rail: r.rail,
+      u: r.along * info.dir,
+      falls: r.rail === fallRail,
+      done: false,
+    }));
+    const falling = crossings.find((c) => c.falls);
     jump = {
       el,
       dir: info.dir,
@@ -291,12 +301,19 @@ export function createRidingSim({
       v: Math.max(horse.speed, T.jump.flight.minSpeed),
       peak: el.height + (contact ? T.jump.flight.knockClearance : T.jump.flight.clearance),
       contact,
-      crossings: railLayout(el).map((r) => ({
-        rail: r.rail,
-        u: r.along * info.dir,
-        falls: r.rail === fallRail,
-        done: false,
-      })),
+      // phase and progress at which the hooves reach the falling pole; the view centres its leg
+      // pose on it, the pole falls at the same moment (crossRails)
+      contactAt: contact
+        ? jumpPhase(contactShare(contact, { railU: falling.u, u0, uEnd }, T), T.jump.flight)
+        : null,
+      contactTop: contact ? el.height : null,
+      // hoof offset along the jump from the reference point: fore hooves ahead, hind hooves behind
+      contactOffset: contact
+        ? contact === 'front'
+          ? T.jump.contact.frontLead
+          : -T.jump.contact.hindLag
+        : null,
+      crossings,
       knocked: false,
     };
     hop = null;
@@ -307,34 +324,28 @@ export function createRidingSim({
   }
 
   function syncJumpView(s) {
-    const f = T.jump.flight;
-    let phase;
-    let progress;
-    if (s < f.takeoffShare) {
-      phase = 'takeoff';
-      progress = s / f.takeoffShare;
-    } else if (s < 1 - f.landingShare) {
-      phase = 'flight';
-      progress = (s - f.takeoffShare) / (1 - f.takeoffShare - f.landingShare);
-    } else {
-      phase = 'landing';
-      progress = (s - (1 - f.landingShare)) / f.landingShare;
-    }
+    const { phase, progress } = jumpPhase(s, T.jump.flight);
     horse.jump = {
       phase,
       progress: clamp(progress, 0, 1),
       elementId: jump.el.id,
       contact: jump.contact,
+      contactAt: jump.contactAt,
+      contactTop: jump.contactTop,
+      contactOffset: jump.contactOffset,
     };
     horse.y = jump.peak * Math.sin(Math.PI * s);
   }
 
-  // `u`: front point (ground under chest/forelegs), `uHind`: hindquarters, both along the jump
-  // direction. A falling pole is released by the touching pair of legs only.
-  function crossRails(u, uHind, events) {
+  // `u`: front point (ground under chest/forelegs) along the jump direction. A falling pole is
+  // released by the touching hooves only: the fore hooves are contact.frontLead ahead of the front
+  // point, the hind hooves contact.hindLag behind it (the same geometry as contactShare).
+  function crossRails(u, events) {
     const up = rails.get(jump.el.id);
+    const k = T.jump.contact;
     for (const c of jump.crossings) {
-      const at = c.falls && jump.contact === 'hind' ? uHind : u;
+      let at = u;
+      if (c.falls) at = jump.contact === 'hind' ? u - k.hindLag : u + k.frontLead;
       if (c.done || at < c.u) continue;
       c.done = true;
       if (c.falls && up[c.rail]) {
@@ -350,10 +361,7 @@ export function createRidingSim({
     jump.traveled += jump.v * dt;
     const s = Math.min(1, jump.traveled / jump.path);
     const u = toLocal(jump.el, horse.x, horse.z).along * jump.dir;
-    const hx = horse.x - Math.sin(horse.heading) * T.horse.rearLength;
-    const hz = horse.z - Math.cos(horse.heading) * T.horse.rearLength;
-    const uHind = toLocal(jump.el, hx, hz).along * jump.dir;
-    crossRails(s >= 1 ? Infinity : u, s >= 1 ? Infinity : uHind, events);
+    crossRails(s >= 1 ? Infinity : u, events);
     if (s >= 1) {
       events.push({ type: 'landed', elementId: jump.el.id, dir: jump.dir, knocked: jump.knocked });
       jump = null;
