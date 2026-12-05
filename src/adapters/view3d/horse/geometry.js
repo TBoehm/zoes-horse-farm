@@ -98,7 +98,7 @@ const samples = (n, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, i) => ler
 // z, topline, underline, half width, height of the widest point (0 bottom .. 1 top),
 // top taper, bottom taper, notch at the bottom between the legs
 const TORSO = table([
-  [-0.82, 1.46, 1.16, 0.07, 0.5, 0.78, 0.8, 0.2],
+  [-0.82, 1.46, 1.16, 0.07, 0.5, 0.78, 0.8, 0.4],
   [-0.78, 1.53, 0.95, 0.17, 0.4, 0.8, 0.8, 0.4],
   [-0.7, 1.6, 0.94, 0.225, 0.4, 0.82, 0.8, 0.34],
   [-0.59, 1.645, 0.95, 0.265, 0.42, 0.94, 0.8, 0.26],
@@ -264,13 +264,14 @@ const FRONT_SECT = table([
   [5.0, 0.05, 0.047, 0.045],
 ]);
 const HIND_SECT = table([
-  [0.0, 0.06, 0.05, 0.07],
-  [1.0, 0.115, 0.06, 0.2],
-  [1.5, 0.11, 0.08, 0.37],
-  [2.0, 0.1, 0.085, 0.27],
-  [2.3, 0.095, 0.075, 0.3],
-  [2.6, 0.08, 0.064, 0.17],
-  [2.88, 0.052, 0.044, 0.08],
+  [0.0, 0.03, 0.025, 0.03],
+  [0.6, 0.07, 0.045, 0.09],
+  [1.0, 0.108, 0.06, 0.17],
+  [1.5, 0.11, 0.09, 0.35],
+  [2.0, 0.1, 0.09, 0.4],
+  [2.3, 0.08, 0.08, 0.3],
+  [2.6, 0.066, 0.066, 0.18],
+  [2.88, 0.052, 0.046, 0.09],
   [3.0, 0.05, 0.048, 0.075],
   [3.1, 0.05, 0.045, 0.06],
   [3.3, 0.039, 0.033, 0.048],
@@ -290,13 +291,19 @@ function legChain(front, side) {
     : [R.hip, R.stifle, R.hock, R.fetlock];
   const P = pts.map((p) => V([p[0] * side, p[1], p[2]]));
   const hoof = V([R.hoof[0] * side, R.hoof[1], R.hoof[2]]);
-  const top = P[0].clone().addScaledVector(P[0].clone().sub(P[1]), 0.15);
+  const top = P[0].clone().addScaledVector(P[0].clone().sub(P[1]), 0.3);
   const coronet = P[3].clone().lerp(hoof, 0.5);
   return { chain: [top, ...P, coronet], hoof };
 }
 
+/** Section positions (k) between which the hind-leg sections turn from upright to the leg direction. */
+const UPRIGHT_K0 = 3.5;
+const UPRIGHT_K1 = 3.95;
+const X_AXIS = V([1, 0, 0]);
+const DOWN = V([0, -1, 0]);
+
 /** Share of the pelvis bone in the back-facing vertices of the upper hind leg. */
-const HAM_PELVIS_SHARE = 0.4;
+const HAM_PELVIS_SHARE = 0.3;
 
 function makeLeg(front, side) {
   const { chain } = legChain(front, side);
@@ -321,8 +328,22 @@ function makeLeg(front, side) {
     : ['spineRear', `${p}femur`, `${p}tibia`, `${p}hcannon`, `${p}hpastern`];
   const blends = (front ? [0.07, 0.05, 0.035, 0.03] : [0.08, 0.11, 0.04, 0.03]).map((b) => b / len);
   const sect = front ? FRONT_SECT : HIND_SECT;
+  // The hind leg is monotonic in y, so its sections can be sliced horizontally: from the thigh down
+  // to the fetlock they stand upright (back axis = -Z) and only turn to the leg direction at the
+  // pastern. Frames perpendicular to the sloping femur would let the hamstring mass hang down
+  // under the buttock and fold over itself at the stifle.
+  const curveFrame = curveFrames(curve);
+  const smoothFrame = (u) => {
+    const f = curveFrame(u);
+    const wv = 1 - smoothstep(UPRIGHT_K0, UPRIGHT_K1, toK(u));
+    if (wv < 1e-4) return f;
+    const t = f.t.clone().lerp(DOWN, wv).normalize();
+    const n = new THREE.Vector3().crossVectors(t, X_AXIS).normalize();
+    const b = new THREE.Vector3().crossVectors(n, t).normalize();
+    return { o: f.o, t, n, b };
+  };
   const loft = new Loft({
-    frame: curveFrames(curve),
+    frame: front ? curveFrame : smoothFrame,
     section: (u, a) => {
       const [w, f, b] = sect(toK(u));
       return oval(a, { w, up: f, down: b, nUp: 2.1, nDown: 2.1 });
@@ -333,7 +354,7 @@ function makeLeg(front, side) {
       // the back of the thigh (hamstring lobe) stays with the pelvis while the femur swings
       // forward, so it does not curl up into a flap under the buttock in the jump
       const share =
-        HAM_PELVIS_SHARE * smoothstep(0, 0.8, -Math.sin(a)) * (1 - smoothstep(1.3, 2.2, toK(u)));
+        HAM_PELVIS_SHARE * smoothstep(0, 0.8, -Math.sin(a)) * (1 - smoothstep(1.0, 1.8, toK(u)));
       return [...w.map(([n, x]) => [n, x * (1 - share)]), ['spineRear', share]];
     },
   });

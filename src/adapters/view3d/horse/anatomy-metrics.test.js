@@ -125,10 +125,28 @@ describe.each(LEVELS)('hindquarters seen from behind (%s)', (level) => {
     }
   });
 
-  it('the hindquarters are widest at the stifle, not at the hips (rear view of the thigh part)', () => {
+  it('no part of the mesh reaches behind the point of buttock (no knobs at the rump end)', () => {
+    for (let y = 0.9; y <= 1.5; y += 0.05) {
+      expect(rearOutlineZ(g, y), `y = ${y.toFixed(2)}`).toBeGreaterThanOrEqual(TORSO_Z0 - 0.01);
+    }
+  });
+
+  it('the back of the thigh runs as one line from the buttock to the stifle (no hook or ledge)', () => {
+    // side view: from the point of buttock down, the outline only moves forward (2 cm tolerance, 6 cm on the
+    // coarse low level)
+    const tol = level === 'low' ? 0.06 : 0.02;
+    let last = -Infinity;
+    for (let y = 1.3; y >= 0.9; y -= 0.02) {
+      const z = rearOutlineZ(g, y);
+      expect(z, `y = ${y.toFixed(2)}`).toBeGreaterThanOrEqual(last - tol);
+      last = Math.max(last, z);
+    }
+  });
+
+  it('the hindquarters are no wider at the hips than at the stifle (rear view of the thigh part)', () => {
     const w = (y) => widthAt(g, y, -0.95, -0.3);
     const stifle = w(1.0);
-    for (const y of [1.05, 1.1, 1.15, 1.2])
+    for (const y of [1.05, 1.1, 1.15, 1.2, 1.3, 1.4])
       expect(w(y), `y = ${y}`).toBeLessThanOrEqual(stifle + 0.01);
     // no waist between the croup and the stifle (dip of at most 2 cm)
     let widest = 0;
@@ -190,7 +208,7 @@ describe('measurement helpers on known shapes', () => {
 
 // Rule 24 (SRT-017): the thigh is one closed shape in every pose. The skinned body is cut in the
 // side view; see-through holes inside the silhouette of the hindquarters (between thigh, gaskin
-// and belly) stay as small as in the earlier model (≤ 6 cm² there, ≤ 3 cm² now).
+// and belly) stay below 8 cm² (measured: at most 3 cm²).
 describe.each(LEVELS)('hindquarters in motion, side view (%s)', (level) => {
   const BOX = [-1.0, -0.2, 0.55, 1.5]; // z0, z1, y0, y1 around the hind leg
   const MAX_HOLE = 0.0008; // m² (8 cm²)

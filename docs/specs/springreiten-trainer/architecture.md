@@ -737,7 +737,7 @@ Rückwärtsrichten und Halt. Bausteine, alle rein (ohne three.js) und einzeln ge
 - **Körperbau und Beckenbewegung** (SRT-017, Regel 24): Das Rumpfmodell (`horse/geometry.js` `TORSO`,
   Ruhepose `horse/anatomy.js`) hat Widerrist 1,66 m, Kruppe 1,66 m, Körperlänge Buggelenk bis
   Sitzbeinhöcker 1,72 m (1,04 × Widerrist), Sitzbeinhöcker 5 cm hinter dem Schweifansatz, Hinterhand
-  von hinten höchstens so breit wie der Rumpf (0,60 m), 0,53 m über den Hüfthöckern, Sprunggelenke
+  von hinten höchstens so breit wie der Rumpf (0,60 m), ≈ 0,50 m (0,30–0,31 × Widerrist) über den Hüfthöckern, Sprunggelenke
   deutlich schmaler. Die Maße messen die reinen Hilfsfunktionen in `horse/anatomy-metrics.js` (Torso-
   Tabelle und Mesh, alle Stufen), abgesichert in `anatomy-metrics.test.js`. Das Becken (`spineRear`)
   rollt und kippt mit der Gangart (`gaits.js` `PELVIS`, `bodySample` → `pelvisRoll`/`pelvisPitch`; Schritt
@@ -750,14 +750,16 @@ Rückwärtsrichten und Halt. Bausteine, alle rein (ohne three.js) und einzeln ge
   Rückwärtsrichten folgt einer geglätteten Geschwindigkeit (`motion.js` `bodySpeed`), damit ein
   Stopp innerhalb eines Frames das Becken nicht schnappen lässt. Die Rückseite der Oberschenkel
   (Hinterbacke bis Sprunggelenk) gehört zum Beinprofil `HIND_SECT` (ein geschlossenes Volumen,
-  kein getrenntes Muskel-Loft); `anatomy-metrics.test.js` prüft, dass die Seitenansicht keine
+  kein getrenntes Muskel-Loft); die Hinterbeinschnitte stehen vom Oberschenkel bis zum Fesselgelenk aufrecht (waagerecht
+  geschnitten, `makeLeg` `smoothFrame`) und drehen erst am Fesselbein in die Beinrichtung, sonst
+  hängt die Hinterbacke nach unten und faltet sich am Kniegelenk; `anatomy-metrics.test.js` prüft, dass die Seitenansicht keine
   Lücke hat (`hindquarterGap`) und dass das geskinnte Modell in allen Gangarten, beim Rückwärts-
   richten und im Sprung keine Löcher im Oberschenkel zeigt (`enclosedHoleArea`). Der Hinterhuf
   steht enger (Hufabstand 0,24 m statt 0,31 m), das Sprunggelenk ist höchstens 0,60 × so breit wie
   die breiteste Stelle. Das Becken rollt um den Knochen `spineRear`, die Hüftgelenke liegen 6 cm
   tiefer: der Oberschenkel dreht darum um das Hüftgelenk um die Gegenrollung plus einen kleinen
   Abduktionswinkel (`index.js` `hipRoll`), damit der Huf unter dem verschobenen Hüftgelenk
-  bleibt (Drift der Hinterhufe ≤ 3 mm). `HORSE_EXTENT.back` (grasende Pferde) ist auf die kürzere
+  bleibt (Drift der Hinterhufe ≤ 3 mm auf geraden Strecken; Wendungen bis 4 mm, Drehen auf der Stelle 9 mm). `HORSE_EXTENT.back` (grasende Pferde) ist auf die kürzere
   Länge angepasst.
 - **Hufmodell** (`horse/legs.js`: `createLegModel`, `blendGait`, `stepLegs`, `allPlanted`; `horse/gaits.js`
   `swingEnds`): jedes Bein hat **einen** Hufpfad, dessen Phase sich beim Gangwechsel allmählich

@@ -35,11 +35,10 @@ export const bodyLength = () => TORSO_Z1 - TORSO_Z0;
 export const buttockOverhang = () => Math.max(0, REST.tail[0][2] - TORSO_Z0);
 
 /**
- * Plumb line from the point of buttock: how far it falls behind the hock (m, negative = in front of
- * it) and behind the hoof of the standing horse.
+ * Plumb line from the point of buttock: how far it falls behind the hock joint of the standing
+ * horse (m, negative = in front of it).
  */
 export const plumbBehindHock = () => REST.hind.hock[2] - TORSO_Z0;
-export const plumbBehindHoof = () => REST.hind.hoof[2] - TORSO_Z0;
 
 /**
  * Full width of the mesh (largest |x| × 2) in the horizontal plane at height y, over a range of z:
@@ -81,7 +80,7 @@ export const rearWidth = (geometry, y) => widthAt(geometry, y, ...REAR);
 /** Width over the points of the hip (tubera coxae), where the pelvis is widest at the top. */
 export const hipWidth = (geometry) => widthAt(geometry, 1.5, -0.45, -0.25);
 
-/** Height and z of the point of the hock of the standing horse (rest pose). */
+/** Height of the point of the hock of the standing horse (rest pose). */
 export const hockHeight = () => REST.hind.hock[1];
 
 /**
