@@ -1,0 +1,849 @@
+import { describe, expect, it } from 'vitest';
+import { enterStable, reduceStable, SELECTION_ITEMS } from './stable-flow.js';
+import { TOOLS } from '../domain/stable/grooming.js';
+import { seededRng } from '../../tests/support/test-ports.js';
+
+const deepFreeze = (value) => {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.values(value).forEach(deepFreeze);
+  }
+  return value;
+};
+const facts = (over = {}) =>
+  deepFreeze({ occupied: [1, 3, 7], selectedBox: 3, pending: [], helpSeen: true, ...over });
+const ev = (type, extra = {}) => deepFreeze({ type, ...extra });
+
+/** Applies events one after another and collects every effect (including the start effects). */
+function play(start, f, ...events) {
+  let current = start;
+  const all = [...start.effects];
+  for (const event of events) {
+    current = reduceStable(deepFreeze(current.state), event, f);
+    all.push(...current.effects);
+  }
+  return { ...current, all };
+}
+const enter = (entry, f, ...events) => play(enterStable({ entry }, f), f, ...events);
+const shape = (s) => ({
+  view: s.view,
+  box: s.box,
+  selection: s.selection,
+  held: s.held,
+  run: s.run,
+});
+const at = (view, box, extra = {}) => ({
+  view,
+  box,
+  selection: null,
+  held: 'hand',
+  run: null,
+  ...extra,
+});
+const normal = (view, box, extra = {}) => ({
+  view,
+  box,
+  queue: [],
+  selection: null,
+  held: 'hand',
+  run: null,
+  editorMode: 'edit',
+  helpReturn: null,
+  ...extra,
+});
+const expectInert = (result, f, events, label = '') => {
+  for (const event of events) {
+    const next = reduceStable(result.state, event, f);
+    expect(next.state, `${label} ${JSON.stringify(event)} keeps the state`).toBe(result.state);
+    expect(next.effects, `${label} ${JSON.stringify(event)} has no effects`).toEqual([]);
+  }
+};
+const inClose = (f, ...events) => enter('toStable', f, ...events);
+const inSelection = (selection, f = facts(), ...more) =>
+  inClose(f, ev('open', { selection }), ...more);
+
+describe('SELECTION_ITEMS', () => {
+  it('lists the items of the four selections', () => {
+    expect(SELECTION_ITEMS.feed).toEqual(['hay', 'water', 'oats', 'carrot', 'apple']);
+    expect(SELECTION_ITEMS.box).toEqual(['fork', 'straw']);
+    expect(SELECTION_ITEMS.afterRide).toEqual(['dryWalk', 'wash', 'blanket']);
+    expect(SELECTION_ITEMS.groom).toBe(TOOLS);
+  });
+
+  it('is frozen, including its lists', () => {
+    expect(Object.isFrozen(SELECTION_ITEMS)).toBe(true);
+    for (const list of Object.values(SELECTION_ITEMS)) expect(Object.isFrozen(list)).toBe(true);
+  });
+});
+
+describe('enterStable target', () => {
+  it('menu leads to the aisle in front of the selected horse', () => {
+    expect(enterStable({ entry: 'menu' }, facts())).toEqual({
+      state: normal('aisle', 3),
+      effects: [],
+    });
+  });
+
+  it('toStable and courseBack lead to the close view of the selected horse', () => {
+    for (const entry of ['toStable', 'courseBack']) {
+      expect(enterStable({ entry }, facts({ selectedBox: 7 }))).toEqual({
+        state: normal('close', 7),
+        effects: [],
+      });
+    }
+  });
+
+  it('a missing or unknown entry counts as menu', () => {
+    for (const arg of [undefined, {}, { entry: 'bogus' }, { entry: null }]) {
+      expect(enterStable(arg, facts()).state).toEqual(normal('aisle', 3));
+    }
+  });
+
+  it('does not modify its input and gives a fresh effects array per call', () => {
+    const f = facts({ helpSeen: false, pending: [5, 2] });
+    const a = enterStable(deepFreeze({ entry: 'menu' }), f);
+    const b = enterStable({ entry: 'menu' }, f);
+    expect(a).toEqual(b);
+    expect(a.effects).not.toBe(b.effects);
+    expect(f.pending).toEqual([5, 2]);
+  });
+});
+
+describe('entry sequence', () => {
+  it('help comes first for every entry, also with pending move-ins', () => {
+    for (const entry of ['menu', 'toStable', 'courseBack']) {
+      const r = enter(entry, facts({ helpSeen: false, pending: [2] }));
+      expect(r.state.view).toBe('help');
+      expect(r.state.box).toBe(3);
+      expect(r.effects).toEqual([]);
+    }
+  });
+
+  it('helpDone marks the help as seen and continues with the next step', () => {
+    const r = enter('menu', facts({ helpSeen: false }), ev('helpDone'));
+    expect(r.effects).toEqual([{ type: 'markHelpSeen' }]);
+    expect(shape(r.state)).toEqual(at('aisle', 3));
+  });
+
+  it('helpDone before a move-in yields markHelpSeen then moveIn', () => {
+    const r = enter('toStable', facts({ helpSeen: false, pending: [2] }), ev('helpDone'));
+    expect(r.effects).toEqual([{ type: 'markHelpSeen' }, { type: 'moveIn', box: 2 }]);
+  });
+
+  it('move-ins run in ascending order, each followed by the editor', () => {
+    const f = facts({ helpSeen: false, pending: [5, 2] });
+    const r1 = enter('menu', f, ev('helpDone'));
+    expect([r1.state.view, r1.state.box]).toEqual(['moveIn', 2]);
+    const r2 = play(r1, f, ev('moveInDone'));
+    expect([r2.state.view, r2.state.box, r2.state.editorMode]).toEqual([
+      'editor',
+      2,
+      'afterMoveIn',
+    ]);
+    expect(r2.effects).toEqual([]);
+    const r3 = play(r2, f, ev('editorDone'));
+    expect([r3.state.view, r3.state.box]).toEqual(['moveIn', 5]);
+  });
+
+  it('the moveIn effect is created on entering the step, at all three entries', () => {
+    for (const entry of ['menu', 'toStable', 'courseBack']) {
+      expect(enterStable({ entry }, facts({ pending: [4] })).effects).toEqual([
+        { type: 'moveIn', box: 4 },
+      ]);
+    }
+  });
+
+  it('all effects of two move-ins are moveIn(2) and moveIn(5), the second after editorDone', () => {
+    const f = facts({ pending: [2, 5] });
+    const start = enterStable({ entry: 'menu' }, f);
+    const afterFirst = play(start, f, ev('moveInDone'));
+    expect(afterFirst.all).toEqual([{ type: 'moveIn', box: 2 }]);
+    const done = play(afterFirst, f, ev('editorDone'));
+    expect([...afterFirst.all, ...done.all]).toEqual([
+      { type: 'moveIn', box: 2 },
+      { type: 'moveIn', box: 5 },
+    ]);
+  });
+
+  it('graphics loss during a move-in arrives as moveInDone and counts as finished', () => {
+    const f = facts({ pending: [4] });
+    const r = enter('menu', f, ev('moveInDone'));
+    expect(r.state.view).toBe('editor');
+    expect(r.state.editorMode).toBe('afterMoveIn');
+    expect(r.effects).toEqual([]);
+  });
+
+  it('back in the editor after a move-in works like editorDone', () => {
+    const f = facts({ pending: [2, 5] });
+    const viaBack = enter('menu', f, ev('moveInDone'), ev('back'));
+    const viaDone = enter('menu', f, ev('moveInDone'), ev('editorDone'));
+    expect(viaBack.state).toEqual(viaDone.state);
+    expect(viaBack.all).toEqual(viaDone.all);
+  });
+
+  it('the goal after the move-ins is the entry target, never the move-in box', () => {
+    const f = facts({ pending: [5], selectedBox: 3 });
+    expect(shape(enter('menu', f, ev('moveInDone'), ev('editorDone')).state)).toEqual(
+      at('aisle', 3),
+    );
+    expect(shape(enter('toStable', f, ev('moveInDone'), ev('editorDone')).state)).toEqual(
+      at('close', 3),
+    );
+    expect(shape(enter('courseBack', f, ev('moveInDone'), ev('back')).state)).toEqual(
+      at('close', 3),
+    );
+  });
+
+  it('plays the whole sequence help, moveIn 2, editor 2, moveIn 5, editor 5, aisle', () => {
+    const f = facts({ helpSeen: false, pending: [5, 2] });
+    const r = enter(
+      'menu',
+      f,
+      ev('helpDone'),
+      ev('moveInDone'),
+      ev('editorDone'),
+      ev('moveInDone'),
+      ev('editorDone'),
+    );
+    expect(r.state).toEqual(normal('aisle', 3));
+    expect(r.all).toEqual([
+      { type: 'markHelpSeen' },
+      { type: 'moveIn', box: 2 },
+      { type: 'moveIn', box: 5 },
+    ]);
+  });
+
+  it('a started sequence stays fixed when the facts change later', () => {
+    const f = facts({ pending: [2] });
+    const start = enterStable({ entry: 'menu' }, f);
+    const r = play(start, facts({ pending: [2, 6] }), ev('moveInDone'), ev('editorDone'));
+    expect(r.state).toEqual(normal('aisle', 3));
+    expect(r.all).toEqual([{ type: 'moveIn', box: 2 }]);
+  });
+});
+
+describe('aisle', () => {
+  const aisle = (box = 3, f = facts()) => ({ state: normal('aisle', box), f });
+
+  it('arrow moves to the neighbour box in both directions, also to free boxes', () => {
+    const f = facts();
+    for (let box = 1; box <= 8; box += 1) {
+      for (const dir of [-1, 1]) {
+        const r = reduceStable(normal('aisle', box), ev('arrow', { dir }), f);
+        const target = box + dir;
+        if (target < 1 || target > 8) {
+          expect(r.state).toEqual(normal('aisle', box));
+        } else {
+          expect(r.state).toEqual(normal('aisle', target));
+        }
+        expect(r.effects).toEqual([]);
+      }
+    }
+  });
+
+  it('arrow at the edges keeps the very same state', () => {
+    const f = facts();
+    const first = normal('aisle', 1);
+    expect(reduceStable(first, ev('arrow', { dir: -1 }), f).state).toBe(first);
+    const last = normal('aisle', 8);
+    expect(reduceStable(last, ev('arrow', { dir: 1 }), f).state).toBe(last);
+  });
+
+  it('enter opens the close view only for an occupied box', () => {
+    const f = facts();
+    expect(reduceStable(normal('aisle', 3), ev('enter'), f).state).toEqual(normal('close', 3));
+    const free = normal('aisle', 4);
+    const r = reduceStable(free, ev('enter'), f);
+    expect(r.state).toBe(free);
+    expect(r.effects).toEqual([]);
+  });
+
+  it('tapBox on an occupied other box opens its close view', () => {
+    const r = reduceStable(normal('aisle', 3), ev('tapBox', { box: 7 }), facts());
+    expect(r.state).toEqual(normal('close', 7));
+  });
+
+  it('tapBox on a free box moves the aisle view there', () => {
+    const r = reduceStable(normal('aisle', 3), ev('tapBox', { box: 5 }), facts());
+    expect(r.state).toEqual(normal('aisle', 5));
+  });
+
+  it('tapBox on the own free box and on an invalid box changes nothing', () => {
+    const own = normal('aisle', 4);
+    expect(reduceStable(own, ev('tapBox', { box: 4 }), facts()).state).toBe(own);
+    for (const box of [0, 9, 2.5, '3', null, undefined, NaN]) {
+      expectInert(aisle(), facts(), [ev('tapBox', { box })], 'invalid box');
+    }
+  });
+
+  it('back leaves to the menu and keeps the state', () => {
+    const s = normal('aisle', 3);
+    const r = reduceStable(s, ev('back'), facts());
+    expect(r.state).toBe(s);
+    expect(r.effects).toEqual([{ type: 'leave', to: 'menu' }]);
+  });
+});
+
+describe('close view', () => {
+  it('back without pending move-ins returns to the aisle of the same box', () => {
+    const r = inClose(facts(), ev('back'));
+    expect(r.state).toEqual(normal('aisle', 3));
+    expect(r.effects).toEqual([]);
+  });
+
+  it('arrow jumps to the next occupied horse in the direction', () => {
+    const f = facts();
+    expect(inClose(f, ev('arrow', { dir: 1 })).state).toEqual(normal('close', 7));
+    expect(inClose(f, ev('arrow', { dir: -1 })).state).toEqual(normal('close', 1));
+  });
+
+  it('arrow at the edge and with only one horse changes nothing', () => {
+    const f = facts({ selectedBox: 7 });
+    const r = inClose(f);
+    expect(reduceStable(r.state, ev('arrow', { dir: 1 }), f).state).toBe(r.state);
+    const lone = facts({ occupied: [1], selectedBox: 1 });
+    const l = inClose(lone);
+    expectInert(l, lone, [ev('arrow', { dir: 1 }), ev('arrow', { dir: -1 })], 'lone horse');
+  });
+
+  it('every way into the close view ends in the normal form', () => {
+    const f = facts();
+    const viaTap = enter('menu', f, ev('tapBox', { box: 7 }));
+    expect(viaTap.state).toEqual(normal('close', 7));
+    const viaBackFromSelection = inSelection('box', f, ev('pick', { item: 'fork' }), ev('back'));
+    expect(viaBackFromSelection.state).toEqual(normal('close', 3));
+    const viaEditor = inClose(f, ev('openEditor'), ev('back'));
+    expect(viaEditor.state).toEqual(normal('close', 3));
+    const viaRide = inClose(f, ev('openRide'), ev('back'));
+    expect(viaRide.state).toEqual(normal('close', 3));
+  });
+});
+
+describe('selections', () => {
+  it('open opens each selection with the hand held', () => {
+    for (const selection of Object.keys(SELECTION_ITEMS)) {
+      const r = inSelection(selection);
+      expect(r.state).toEqual(normal('close', 3, { selection }));
+      expect(r.effects).toEqual([]);
+    }
+  });
+
+  it('pick selects every item of feed, groom and box', () => {
+    for (const selection of ['feed', 'groom', 'box']) {
+      for (const item of SELECTION_ITEMS[selection]) {
+        const r = inSelection(selection, facts(), ev('pick', { item }));
+        expect(r.state.held).toBe(item);
+        expect(r.state.selection).toBe(selection);
+        expect(r.effects).toEqual([]);
+      }
+    }
+  });
+
+  it('picking another item switches, picking the same again changes nothing', () => {
+    const f = facts();
+    const r = inSelection('feed', f, ev('pick', { item: 'hay' }), ev('pick', { item: 'oats' }));
+    expect(r.state.held).toBe('oats');
+    expectInert(r, f, [ev('pick', { item: 'oats' })], 'same item');
+  });
+
+  it('a foreign or invalid item changes nothing', () => {
+    const f = facts();
+    const r = inSelection('feed', f);
+    expectInert(
+      r,
+      f,
+      [
+        ev('pick', { item: 'fork' }),
+        ev('pick', { item: 'bogus' }),
+        ev('pick'),
+        ev('pick', { item: null }),
+      ],
+      'foreign item',
+    );
+  });
+
+  it('back closes the selection and puts the hand back', () => {
+    const r = inSelection('groom', facts(), ev('pick', { item: 'comb' }), ev('back'));
+    expect(r.state).toEqual(normal('close', 3));
+    expect(r.effects).toEqual([]);
+  });
+
+  it('open with an unknown selection changes nothing', () => {
+    const f = facts();
+    const r = inClose(f);
+    expectInert(
+      r,
+      f,
+      [ev('open', { selection: 'bogus' }), ev('open', { selection: 'toString' }), ev('open')],
+      'unknown selection',
+    );
+  });
+});
+
+describe('aftercare run', () => {
+  it('pick of the three items changes nothing, also blanket', () => {
+    const f = facts();
+    const r = inSelection('afterRide', f);
+    expectInert(
+      r,
+      f,
+      SELECTION_ITEMS.afterRide.map((item) => ev('pick', { item })),
+      'afterRide',
+    );
+    expect(r.state.held).toBe('hand');
+  });
+
+  it('runStart sets the run for both kinds and leaves the hand', () => {
+    for (const kind of ['dryWalk', 'wash']) {
+      const r = inSelection('afterRide', facts(), ev('runStart', { kind }));
+      expect(r.state).toEqual(normal('close', 3, { selection: 'afterRide', run: kind }));
+      expect(r.effects).toEqual([]);
+    }
+  });
+
+  it('runStart with another kind or while running changes nothing', () => {
+    const f = facts();
+    const idle = inSelection('afterRide', f);
+    expectInert(idle, f, [ev('runStart', { kind: 'blanket' }), ev('runStart')], 'bad kind');
+    const running = inSelection('afterRide', f, ev('runStart', { kind: 'wash' }));
+    expectInert(running, f, [ev('runStart', { kind: 'dryWalk' })], 'while running');
+  });
+
+  it('back during a run cancels it and closes the selection', () => {
+    const r = inSelection('afterRide', facts(), ev('runStart', { kind: 'wash' }), ev('back'));
+    expect(r.state).toEqual(normal('close', 3));
+    expect(r.effects).toEqual([{ type: 'cancelRun' }]);
+  });
+
+  it('runEnd closes the selection without an effect', () => {
+    const r = inSelection('afterRide', facts(), ev('runStart', { kind: 'wash' }), ev('runEnd'));
+    expect(r.state).toEqual(normal('close', 3));
+    expect(r.effects).toEqual([]);
+  });
+
+  it('a late runEnd after cancelRun changes nothing', () => {
+    const f = facts();
+    const r = inSelection('afterRide', f, ev('runStart', { kind: 'wash' }), ev('back'));
+    expectInert(r, f, [ev('runEnd')], 'late runEnd');
+  });
+
+  it('graphics loss during a run arrives as back and ends the run like back', () => {
+    const r = inSelection('afterRide', facts(), ev('runStart', { kind: 'dryWalk' }), ev('back'));
+    expect(r.state.run).toBe(null);
+    expect(r.state.selection).toBe(null);
+    expect(r.effects).toEqual([{ type: 'cancelRun' }]);
+  });
+});
+
+describe('appearance editor', () => {
+  it('openEditor opens the editor in edit mode in front of the same box', () => {
+    const r = inClose(facts(), ev('openEditor'));
+    expect(r.state).toEqual(normal('editor', 3));
+    expect(r.effects).toEqual([]);
+  });
+
+  it('back returns to the close view without a move-in', () => {
+    const f = facts({ pending: [5] });
+    const start = { state: normal('editor', 3), effects: [] };
+    const r = play(start, f, ev('back'));
+    expect(r.state).toEqual(normal('close', 3));
+    expect(r.effects).toEqual([]);
+  });
+
+  it('editorDone in edit mode changes nothing', () => {
+    const f = facts();
+    expectInert({ state: normal('editor', 3) }, f, [ev('editorDone')], 'edit mode');
+  });
+});
+
+describe('ride choice', () => {
+  it('openRide selects the box and opens the choice', () => {
+    const f = facts({ selectedBox: 3 });
+    const r = enter('toStable', f, ev('arrow', { dir: 1 }), ev('openRide'));
+    expect(r.state).toEqual(normal('rideChoice', 7));
+    expect(r.effects).toEqual([{ type: 'select', box: 7 }]);
+  });
+
+  it('ride leaves with free or course and keeps the state', () => {
+    const f = facts();
+    const start = inClose(f, ev('openRide'));
+    for (const [mode, to] of [
+      ['free', 'free'],
+      ['course', 'course'],
+    ]) {
+      const r = reduceStable(start.state, ev('ride', { mode }), f);
+      expect(r.state).toBe(start.state);
+      expect(r.effects).toEqual([{ type: 'leave', to }]);
+    }
+  });
+
+  it('back returns to the close view without effects', () => {
+    const r = inClose(facts(), ev('openRide'), ev('back'));
+    expect(r.state).toEqual(normal('close', 3));
+    expect(r.effects).toEqual([]);
+  });
+
+  it('back with helpSeen false and pending move-ins triggers nothing', () => {
+    const f = facts({ helpSeen: false, pending: [2] });
+    const start = { state: normal('rideChoice', 3), effects: [] };
+    const r = play(start, f, ev('back'));
+    expect(r.state).toEqual(normal('close', 3));
+    expect(r.effects).toEqual([]);
+  });
+});
+
+describe('help button', () => {
+  it('helpOpen in the aisle and in the close view opens the help with the way back', () => {
+    const f = facts();
+    for (const [start, view] of [
+      [enter('menu', f), 'aisle'],
+      [inClose(f), 'close'],
+    ]) {
+      const r = reduceStable(start.state, ev('helpOpen'), f);
+      expect(r.state.view).toBe('help');
+      expect(r.state.box).toBe(3);
+      expect(r.state.helpReturn).toEqual(start.state);
+      expect(r.state.helpReturn.view).toBe(view);
+      expect(r.effects).toEqual([]);
+    }
+  });
+
+  it('helpDone returns to the previous state and marks the help as seen', () => {
+    const f = facts();
+    for (const start of [enter('menu', f), inClose(f)]) {
+      const r = play(start, f, ev('helpOpen'), ev('helpDone'));
+      expect(r.state).toEqual(start.state);
+      expect(r.effects).toEqual([{ type: 'markHelpSeen' }]);
+    }
+  });
+
+  it('helpDone also marks the help when it is already seen', () => {
+    const r = enter('menu', facts({ helpSeen: true }), ev('helpOpen'), ev('helpDone'));
+    expect(r.effects).toEqual([{ type: 'markHelpSeen' }]);
+  });
+});
+
+describe('move-in during a visit', () => {
+  // The visit starts without pending horses; a horse arrives (pending) while the child is in the stable.
+  const visit = (laterFacts, ...events) => {
+    const start = enterStable({ entry: 'toStable' }, facts());
+    return play(start, laterFacts, ...events);
+  };
+
+  it('back from the close view with pending [5] moves that horse in, then the aisle at 5', () => {
+    const f = facts({ pending: [5] });
+    const r = visit(f, ev('back'));
+    expect(r.state.view).toBe('moveIn');
+    expect(r.state.box).toBe(5);
+    expect(r.effects).toEqual([{ type: 'moveIn', box: 5 }]);
+    const done = play(r, f, ev('moveInDone'), ev('editorDone'));
+    expect(done.state).toEqual(normal('aisle', 5));
+  });
+
+  it('pending [8, 2] moves in ascending order and ends in the aisle at 8', () => {
+    const f = facts({ pending: [8, 2] });
+    const r = visit(
+      f,
+      ev('back'),
+      ev('moveInDone'),
+      ev('editorDone'),
+      ev('moveInDone'),
+      ev('editorDone'),
+    );
+    expect(r.all).toEqual([
+      { type: 'moveIn', box: 2 },
+      { type: 'moveIn', box: 8 },
+    ]);
+    expect(r.state).toEqual(normal('aisle', 8));
+  });
+
+  it('switching horses, the editor and the ride choice trigger no move-in', () => {
+    const f = facts({ pending: [5] });
+    const r = visit(
+      f,
+      ev('arrow', { dir: 1 }),
+      ev('openEditor'),
+      ev('back'),
+      ev('openRide'),
+      ev('back'),
+      ev('open', { selection: 'feed' }),
+      ev('back'),
+    );
+    expect(r.state.view).toBe('close');
+    expect(r.all.filter((e) => e.type === 'moveIn')).toEqual([]);
+    expect(r.all).toEqual([{ type: 'select', box: 7 }]);
+  });
+
+  it('after leaving, enterStable with the same pending shows the move-in', () => {
+    const f = facts({ pending: [5] });
+    const away = visit(f, ev('openRide'), ev('ride', { mode: 'free' }));
+    expect(away.effects).toEqual([{ type: 'leave', to: 'free' }]);
+    const back = enterStable({ entry: 'courseBack' }, f);
+    expect(back.effects).toEqual([{ type: 'moveIn', box: 5 }]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Guard: every no-op cell of the transition table.
+
+const EVENT_TYPES = [
+  'back',
+  'arrow',
+  'enter',
+  'tapBox',
+  'open',
+  'pick',
+  'openEditor',
+  'openRide',
+  'ride',
+  'helpOpen',
+  'helpDone',
+  'moveInDone',
+  'editorDone',
+  'runStart',
+  'runEnd',
+];
+
+const exampleEvents = (f, ownBox) => {
+  const occupied = f.occupied.find((b) => b !== ownBox);
+  const free = [1, 2, 3, 4, 5, 6, 7, 8].find((b) => !f.occupied.includes(b) && b !== ownBox);
+  return [
+    ev('back'),
+    ev('arrow', { dir: -1 }),
+    ev('arrow', { dir: 1 }),
+    ev('enter'),
+    ev('tapBox', { box: ownBox }),
+    ev('tapBox', { box: occupied }),
+    ev('tapBox', { box: free }),
+    ...Object.keys(SELECTION_ITEMS).map((selection) => ev('open', { selection })),
+    ev('pick', { item: 'hay' }),
+    ev('pick', { item: 'fork' }),
+    ev('pick', { item: 'blanket' }),
+    ev('openEditor'),
+    ev('openRide'),
+    ev('ride', { mode: 'free' }),
+    ev('ride', { mode: 'course' }),
+    ev('helpOpen'),
+    ev('helpDone'),
+    ev('moveInDone'),
+    ev('editorDone'),
+    ev('runStart', { kind: 'wash' }),
+    ev('runStart', { kind: 'dryWalk' }),
+    ev('runEnd'),
+    ev('nonsense'),
+    deepFreeze({}),
+  ];
+};
+
+describe('inert cells', () => {
+  const f = facts();
+  // Each position: state to test, the event types that may act (all others must be inert).
+  const positions = {
+    'help at entry': [
+      enterStable({ entry: 'menu' }, facts({ helpSeen: false })).state,
+      ['helpDone'],
+    ],
+    'help via ? button from the aisle': [
+      reduceStable(normal('aisle', 3), ev('helpOpen'), f).state,
+      ['helpDone'],
+    ],
+    'help via ? button from the close view': [
+      reduceStable(normal('close', 3), ev('helpOpen'), f).state,
+      ['helpDone'],
+    ],
+    moveIn: [enterStable({ entry: 'menu' }, facts({ pending: [4] })).state, ['moveInDone']],
+    'editor after move-in': [
+      reduceStable(
+        enterStable({ entry: 'menu' }, facts({ pending: [4] })).state,
+        ev('moveInDone'),
+        f,
+      ).state,
+      ['back', 'editorDone'],
+    ],
+    'editor edit': [normal('editor', 3), ['back']],
+    aisle: [normal('aisle', 3), ['back', 'arrow', 'enter', 'tapBox', 'helpOpen']],
+    'close without selection': [
+      normal('close', 3),
+      ['back', 'arrow', 'open', 'openEditor', 'openRide', 'helpOpen'],
+    ],
+    'close with feed': [normal('close', 3, { selection: 'feed' }), ['back', 'pick']],
+    'close with groom': [normal('close', 3, { selection: 'groom' }), ['back', 'pick']],
+    'close with box': [normal('close', 3, { selection: 'box', held: 'fork' }), ['back', 'pick']],
+    'close with afterRide': [normal('close', 3, { selection: 'afterRide' }), ['back', 'runStart']],
+    'close with run': [
+      normal('close', 3, { selection: 'afterRide', run: 'wash' }),
+      ['back', 'runEnd'],
+    ],
+    rideChoice: [normal('rideChoice', 3), ['back', 'ride']],
+  };
+
+  for (const [name, [state, active]] of Object.entries(positions)) {
+    it(`${name}: all other event types are inert`, () => {
+      deepFreeze(state);
+      for (const event of exampleEvents(f, state.box)) {
+        if (active.includes(event.type)) continue;
+        const r = reduceStable(state, event, f);
+        expect(r.state, `${name} ${JSON.stringify(event)}`).toBe(state);
+        expect(r.effects, `${name} ${JSON.stringify(event)}`).toEqual([]);
+      }
+    });
+  }
+
+  it('covers all event types', () => {
+    const covered = new Set(
+      exampleEvents(f, 3)
+        .map((e) => e.type)
+        .filter(Boolean),
+    );
+    for (const type of EVENT_TYPES) expect(covered.has(type)).toBe(true);
+  });
+
+  it('missing or malformed events are inert', () => {
+    const s = normal('close', 3);
+    for (const event of [undefined, null, {}, { type: 5 }, 'back']) {
+      const r = reduceStable(s, event, f);
+      expect(r.state).toBe(s);
+      expect(r.effects).toEqual([]);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
+// Guard: seeded random walk with invariants.
+
+describe('random walk', () => {
+  const VIEWS = ['help', 'moveIn', 'editor', 'aisle', 'close', 'rideChoice'];
+  const FIELDS = [
+    'view',
+    'box',
+    'queue',
+    'selection',
+    'held',
+    'run',
+    'editorMode',
+    'helpReturn',
+  ].sort();
+
+  function randomEvent(rng) {
+    const pickOf = (list) => list[Math.floor(rng() * list.length)];
+    const type = pickOf([...EVENT_TYPES, 'bogus']);
+    switch (type) {
+      case 'arrow':
+        return { type, dir: pickOf([-1, 1, 0, 2]) };
+      case 'tapBox':
+        return { type, box: pickOf([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 2.5, 'x']) };
+      case 'open':
+        return { type, selection: pickOf(['feed', 'groom', 'box', 'afterRide', 'bogus']) };
+      case 'pick':
+        return {
+          type,
+          item: pickOf(['hay', 'water', 'fork', 'straw', 'comb', 'blanket', 'wash', 'bogus']),
+        };
+      case 'ride':
+        return { type, mode: pickOf(['free', 'course', 'bogus']) };
+      case 'runStart':
+        return { type, kind: pickOf(['dryWalk', 'wash', 'blanket', 'bogus']) };
+      default:
+        return { type };
+    }
+  }
+
+  it('keeps all invariants over 200 seeds of 60 events', () => {
+    const seen = {
+      views: new Set(),
+      run: false,
+      held: false,
+      helpButton: false,
+      visitMoveIn: false,
+    };
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const rng = seededRng(seed);
+      const world = {
+        occupied: [1, 3, 7],
+        selectedBox: 3,
+        pending: [],
+        helpSeen: seed % 2 === 0,
+      };
+      const entry = ['menu', 'toStable', 'courseBack'][seed % 3];
+      if (seed % 5 === 0) world.pending = [2, 5];
+      const apply = (result, event) => {
+        const { state, effects } = result;
+        // I1
+        expect(Object.keys(state).sort()).toEqual(FIELDS);
+        expect(VIEWS).toContain(state.view);
+        expect(state.box).toBeGreaterThanOrEqual(1);
+        expect(state.box).toBeLessThanOrEqual(8);
+        // I2
+        if (state.held !== 'hand') {
+          expect(state.view).toBe('close');
+          expect(['feed', 'groom', 'box']).toContain(state.selection);
+          expect(SELECTION_ITEMS[state.selection]).toContain(state.held);
+          seen.held = true;
+        }
+        // I3
+        if (state.selection !== null) expect(state.view).toBe('close');
+        if (state.run !== null) {
+          expect(state.selection).toBe('afterRide');
+          seen.run = true;
+        }
+        // I4
+        const sequence =
+          state.view === 'moveIn' ||
+          (state.view === 'editor' && state.editorMode === 'afterMoveIn') ||
+          (state.view === 'help' && state.helpReturn === null);
+        if (sequence) {
+          expect(state.queue.length).toBeGreaterThan(0);
+          expect(['aisle', 'close']).toContain(state.queue[state.queue.length - 1].view);
+        } else {
+          expect(state.queue).toEqual([]);
+        }
+        // I5
+        const moves = effects.filter((e) => e.type === 'moveIn');
+        if (moves.length > 0) {
+          expect(state.view).toBe('moveIn');
+          expect(moves.map((m) => m.box)).toEqual([state.box]);
+          expect(world.pending).toContain(state.box);
+        }
+        // I6
+        if (event && result.state === result.prev) {
+          expect(effects.every((e) => e.type === 'leave')).toBe(true);
+        }
+        seen.views.add(state.view);
+        if (state.view === 'help' && state.helpReturn) seen.helpButton = true;
+        for (const effect of effects) {
+          if (effect.type === 'moveIn') {
+            world.pending = world.pending.filter((b) => b !== effect.box);
+            world.occupied = [...world.occupied, effect.box];
+          }
+          if (effect.type === 'select') world.selectedBox = effect.box;
+          if (effect.type === 'markHelpSeen') world.helpSeen = true;
+        }
+      };
+      const snapshot = () => deepFreeze(structuredClone(world));
+      let current = enterStable({ entry }, snapshot());
+      apply({ ...current, prev: null }, null);
+      for (let step = 0; step < 60; step += 1) {
+        if (current.state.view === 'close' && current.state.selection === null && rng() < 0.05) {
+          const free = [1, 2, 4, 5, 6, 8].find((b) => !world.occupied.includes(b));
+          if (free && !world.pending.includes(free)) world.pending = [...world.pending, free];
+        }
+        const event = randomEvent(rng);
+        const before = current.state;
+        const inputBefore = structuredClone(before);
+        const next = reduceStable(before, deepFreeze(event), snapshot());
+        expect(before).toEqual(inputBefore);
+        if (current.state.view === 'close' && next.effects.some((e) => e.type === 'moveIn')) {
+          seen.visitMoveIn = true;
+        }
+        apply({ ...next, prev: before }, event);
+        current = next;
+        if (next.effects.some((e) => e.type === 'leave')) break;
+      }
+    }
+    for (const view of VIEWS) expect(seen.views.has(view)).toBe(true);
+    expect(seen.run).toBe(true);
+    expect(seen.held).toBe(true);
+    expect(seen.helpButton).toBe(true);
+    expect(seen.visitMoveIn).toBe(true);
+  });
+});

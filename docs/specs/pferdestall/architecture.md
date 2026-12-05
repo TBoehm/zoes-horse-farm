@@ -384,6 +384,33 @@ Ziel ist `aisle(selectedBox)` bei `menu`, sonst `close(selectedBox)`. Nach `move
 Editor im Modus `afterMoveIn`. „Zurück" aus `rideChoice` und der Wechsel zum Nachbarpferd lösen
 keinen Einzug aus.
 
+Festlegungen zur Navigation (STA-003):
+
+- `Step = { view: 'help' } | { view: 'moveIn', box } | { view: 'aisle' | 'close', box }`. Der letzte
+  Schritt einer Folge ist immer ihr Ziel; „Aussehen/Name" nach dem Einzug ist kein eigener Schritt.
+  Eine begonnene Folge steht fest: Spätere Fakten ändern `queue` nicht. `pending` wird aufsteigend
+  sortiert, sonst übernimmt der Automat die Fakten ungeprüft. Ein fehlendes oder unbekanntes
+  `entry` zählt als `'menu'`.
+- Normalform: Jeder Zustand hat alle acht Felder. Außerhalb von `close` gilt `selection: null`,
+  `held: 'hand'`, `run: null`; außerhalb von `editor` gilt `editorMode: 'edit'`; `helpReturn` ist
+  nur in `help` über den ?-Button gesetzt; `queue` ist außerhalb einer Folge leer. In `help` beim
+  Einstieg ist `box` die Box des gewählten Pferdes.
+- „Wirkungslos" heißt: derselbe Zustand (dieselbe Referenz) und `effects: []`. Das gilt auch für
+  unbekannte Ereignisse und ungültige Werte (Box außerhalb 1–8, unbekannte Auswahl, Item einer
+  anderen Auswahl, unbekannter Modus oder Ablauf), für `editorDone` im Modus `edit` und für
+  `runEnd` ohne laufenden Ablauf.
+- `pick` wählt nur ein Item der offenen Auswahl `feed`, `groom` oder `box`; das schon gewählte Item
+  erneut anzutippen ändert nichts (kein Abwählen). In `afterRide` ändert `pick` den Zustand nie und
+  hat keinen Effekt; ob dort ein Button wirkt, liest die Auswahl-Datei aus `run` (während eines
+  Ablaufs keiner). `runStart` wirkt nur bei offener Auswahl `afterRide` ohne laufenden Ablauf, mit
+  `kind` `dryWalk` oder `wash`.
+- Effekte stehen in der Reihenfolge ihres Entstehens (`helpDone` vor einem Einzug: `markHelpSeen`,
+  dann `moveIn`). Mit `leave` bleibt der Zustand, wie er ist; der Bildschirm führt `leave` einmal
+  aus und sendet danach keine Ereignisse mehr.
+- Fakten je Aufruf: `enterStable` liest `selectedBox`, `pending` und `helpSeen`; `reduceStable`
+  liest `occupied` (`aisle`: `enter`, `tapBox`; `close`: `arrow`) und `pending` (nur `back` aus
+  `close` ohne offene Auswahl).
+
 ### ride-origin.js
 
 ```js
@@ -393,6 +420,10 @@ createRideOrigin() -> { leftStable(), onScreen(name), courseSelectBack() -> { sc
 `leftStable()` wird beim Verlassen über die Wahl nach „Reiten" gerufen. `courseSelectBack()` liefert
 danach `{ screen: 'stable', params: { entry: 'courseBack' } }`, sonst `{ screen: 'menu' }`. Der Merker
 wird gelöscht, sobald `onScreen('menu')` oder `onScreen('stable')` gemeldet wird (R28).
+Festlegungen (STA-003): `courseSelectBack()` fragt nur ab und ändert den Merker nicht; das Ziel
+Hauptmenü hat kein Feld `params` (Aufruf: `app.go(target.screen, target.params)`). Jeder andere
+Name an `onScreen` (auch `null`) lässt den Merker stehen. `leftStable()` wird unmittelbar vor dem
+Verlassen des Stalls gerufen; mehrfach gerufen wirkt es wie einmal.
 
 ## 3D
 
