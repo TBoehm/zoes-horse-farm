@@ -5,7 +5,7 @@
 import { createArenaScene } from './arena-scene.js';
 import { createRestoreWatchdog } from './resilience.js';
 import { createStableScene } from './stable/stable-scene.js';
-import { createRng } from './textures.js';
+import { STABLE_SEED, createRng } from './textures.js';
 
 const SHADOW_PROGRAM_TYPES = new Set(['MeshDepthMaterial', 'MeshDistanceMaterial']);
 
@@ -180,5 +180,6 @@ export function gpuMemoryOf(info) {
 export const SCENES = Object.freeze({
   arena: createArenaScene,
   // the stable draws its own seeded random numbers (straw, manure): the same build looks the same
-  stable: (renderer, options) => createStableScene(renderer, { rng: createRng(12), ...options }),
+  stable: (renderer, options) =>
+    createStableScene(renderer, { ...options, rng: createRng(STABLE_SEED) }),
 });

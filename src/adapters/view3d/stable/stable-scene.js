@@ -9,7 +9,7 @@
 //   burst('dust' | 'straw' | 'water', point, strength, { from })
 //   boxInfo(box)                                     { state, hay, water, front, door } (the targets)
 //
-// `animate` fails to be true: the change is shown at once. A transition runs in update(dt, camera)
+// Without `animate: true` the change is shown at once. A transition runs in update(dt, camera)
 // (dt capped at 0.1 s). Defaults: clean, manger empty, little water, front shown, door closed.
 // `rng` is the seeded generator of the scene (see SCENES.stable); there is no other source of chance.
 import * as THREE from 'three';
@@ -50,7 +50,12 @@ export const STABLE_LIGHTS = Object.freeze({
 
 const MAX_STEP_S = 0.1;
 // the instanced meshes are never culled and their bounds must not go stale when instances change
-const BOUNDS = new THREE.Sphere(new THREE.Vector3(16.4, 1.5, 0.3), 24);
+const BOUNDS = (() => {
+  const { washBay, aisle, ceiling, box } = STABLE_LAYOUT;
+  const min = new THREE.Vector3(0, 0, -box.depth);
+  const max = new THREE.Vector3(washBay.x1, ceiling, aisle.z1);
+  return new THREE.Box3(min, max).getBoundingSphere(new THREE.Sphere());
+})();
 
 const checkBox = (box) => {
   if (!Number.isInteger(box) || box < 1 || box > BOX_COUNT) {
@@ -60,7 +65,7 @@ const checkBox = (box) => {
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
-/** A value that runs to a target: `at(value)` jumps, `to(target, seconds)` runs. */
+/** A value that runs from `from` to `target` (see aim, advance and settle). */
 function createTween(initial) {
   return { value: initial, from: initial, target: initial, t: 1, seconds: 0 };
 }
@@ -122,7 +127,7 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
   );
 
   const fronts = createFrontSet(materials);
-  const fittings = createFittings(materials);
+  const fittings = createFittings(materials, rng);
   const bedding = createBeddingSet({ materials, rng, level, release });
   const effects = createParticles({ level, rng, release });
   scene.add(...fronts.meshes, ...fittings.meshes, bedding.group, effects.group);
@@ -239,8 +244,9 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
       if (!animate) b.look.value = 1;
       show(box);
     },
-    setSupplies(box, { hay, water } = {}, { animate = false } = {}) {
+    setSupplies(box, supplies, { animate = false } = {}) {
       checkBox(box);
+      const { hay, water } = supplies ?? {};
       const b = boxes[box - 1];
       let changed = false;
       if (hay !== undefined)

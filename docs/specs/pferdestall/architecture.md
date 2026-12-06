@@ -639,6 +639,7 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   debugState() -> { cameraMoving, runPlaying, horses: { [box]: { saddled, blanketVisible, wet, hoof } },
     boxes: { [box]: { state, hay, water } } },      // nur lesen, für Testhaken und Prüf-Seite (STA-013)
   burst(kind /* 'dust' | 'straw' | 'water' */, point, strength, { from }),   // STA-012; from: Anfang des Wasserstrahls
+  boxInfo(box),                        // STA-012: { state, hay, water, front, door } (Zielwerte; Tests, debugState in STA-013)
 }
 Hit = { kind: 'box', box } | { kind: 'spot', spot, point } | { kind: 'pet', point }
     | { kind: 'horse', point } | { kind: 'mouth' | 'trough' | 'bedding', point }
@@ -747,13 +748,14 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   Mini-Spec. STA-011 und STA-013 passen nur Werte an, nie Namen.
 - Schnittstelle: `setBoxState`, `setSupplies` (`hay`, `water` als Wahrheitswerte, nur übergebene Felder),
   `setFront`, `setDoor` und `burst` ändern nur ihre Box bzw. ihren Effekt; `animate` fehlt = sofort.
+  `boxInfo(box)` ergänzt additiv die Zielwerte einer Box (STA-013 baut `debugState()` darauf).
   Vorgaben: sauber, Krippe leer, wenig Wasser, Front steht, Tür zu. Übergänge laufen in `update(dt)`;
   `evictGpu()` und `restoreAfterContextLoss()` setzen laufende Übergänge sofort auf ihr Ziel. Front
   und Tür sind unabhängig: eine ausgeblendete Front verbirgt auch ihre Tür, deren Stellung bleibt.
   `burst` legt STA-012 an (Effekte sind Akzeptanzkriterium dort); STA-013 löst ihn nur aus.
 - Darstellung: alle Meshes `frustumCulled = false` (kleiner Innenraum, Hochladen unabhängig von der
   Kamera), keine Echtzeit-Schatten (`setQuality` setzt `renderer.shadowMap.enabled = false`), kein
-  `scene.environment`, Hintergrund nur als Farbe, Lambert (Wasser Phong), zwei prozedurale Texturen
+  `scene.environment`, Hintergrund nur als Farbe, Lambert (Wasser: Lambert mit Eigenleuchten, deckend), zwei prozedurale Texturen
   (Holz, Stroh) je Stufe 128² / 256² / 512². Ausblenden der Front: geordnetes Dithern über ein
   Instanz-Attribut (kein Transparenz-Durchgang, keine zusätzlichen Draw Calls), ganz ausgeblendet
   Null-Matrix. Effekte sind immer sichtbar mit leerem Zeichenbereich (werden mit vorkompiliert).

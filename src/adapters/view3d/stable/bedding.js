@@ -16,15 +16,16 @@
 //                        setLevel(level)
 import * as THREE from 'three';
 import { releaseNow } from '../resilience.js';
+import { BOX_COUNT } from '../../../domain/stable/boxes.js';
 import { boxLayout } from './layout.js';
-import { NULL_MATRIX } from './props.js';
+import { COLORS, NULL_MATRIX } from './props.js';
 
 const rgb = (hex) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 
 export const BOX_STATES = Object.freeze(['dirty', 'mucked', 'clean']);
 export const MANURE_COUNT = 5;
 
-const MANURE_COLOR = Object.freeze(rgb(0x6b4a2b));
+const MANURE_COLOR = Object.freeze(rgb(COLORS.manure));
 
 const freezeLook = (look) => Object.freeze({ ...look, color: Object.freeze(look.color) });
 
@@ -120,7 +121,7 @@ export function strawSpots(rng, count) {
 /** Straws on the bedding of one box, by level. */
 export const STRAWS_PER_BOX = Object.freeze({ low: 6, medium: 10, high: 16 });
 
-const BOXES = Array.from({ length: 8 }, (_, i) => i + 1);
+const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
 const matrix = new THREE.Matrix4();
 const position = new THREE.Vector3();
 const scale = new THREE.Vector3();
@@ -256,6 +257,5 @@ export function createBeddingSet({ materials, rng, level = 'low', release = rele
       buildStraw(nextLevel);
       for (const box of BOXES) apply(box, looks[box - 1]);
     },
-    geometries: [slab, heap, blade],
   };
 }

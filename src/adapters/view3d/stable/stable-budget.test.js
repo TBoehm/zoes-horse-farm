@@ -3,7 +3,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { createGpuTracker } from '../../../../tests/support/gpu-tracker.js';
 import { sceneStats } from '../../../../tests/support/scene-stats.js';
-import { createRng } from '../textures.js';
+import { createGpuEpoch, detachFromLostContext } from '../resilience.js';
+import { STABLE_SEED, createRng } from '../textures.js';
+import { createWorld } from '../world.js';
 import { createStableScene } from './stable-scene.js';
 import {
   GEAR_ALLOWANCE,
@@ -318,17 +320,22 @@ describe('the stable never needs more memory than the arena (rule 9)', () => {
   });
 
   it('also with the textures of a real world', () => {
-    const textures = [
-      { width: 512, height: 512, normal: false },
-      { width: 512, height: 512, normal: false },
-    ];
+    installFakeCanvas();
+    const gl = { shadowMap: { enabled: false }, capabilities: { getMaxAnisotropy: () => 8 } };
+    const world = createWorld(gl, { quality: 'low' });
     for (const level of LEVELS) {
+      // the stages of a climb, without the environment map (it needs a real GL context)
+      for (const id of ['density', 'materials', 'shadows'])
+        world.applyQualityStage(id, { ...QUALITY_PRESETS[level], envMap: false });
+      const textures = world.textureSizes();
+      expect(textures.length).toBeGreaterThan(0);
       const ctx = { cssWidth: 1280, cssHeight: 800, devicePixelRatio: 2, textures };
       const { preset } = fitPresetToBudget(QUALITY_PRESETS[level], ctx, 96);
       expect(stableMB(preset, ctx, MIXES.mixed, 2)).toBeLessThanOrEqual(
         estimateGpuMemoryMB(preset, ctx),
       );
     }
+    world.dispose();
   });
 });
 
@@ -339,8 +346,12 @@ describe('the real stable scene', () => {
     shadowMap: { enabled: true },
     capabilities: { getMaxAnisotropy: () => 8 },
   });
-  const build = (level) =>
-    createStableScene(renderer(), { quality: QUALITY_PRESETS[level], rng: createRng(12) });
+  const build = (level, extra = {}) =>
+    createStableScene(renderer(), {
+      quality: QUALITY_PRESETS[level],
+      rng: createRng(STABLE_SEED),
+      ...extra,
+    });
   const run = (stable, seconds) => {
     for (let t = 0; t < seconds - 1e-9; t += 0.1) stable.update(0.1);
   };
@@ -429,7 +440,7 @@ describe('the real stable scene', () => {
       const edges = new Set();
       stable.scene.traverse((o) => {
         for (const m of [o.material].flat()) {
-          if (m?.map) edges.add(m.map.image.width);
+          if (m?.map && !m.map.isDataTexture) edges.add(m.map.image.width); // not the effect sprite
         }
       });
       expect([...edges]).toEqual([STABLE_TEXTURES[level]]);
@@ -461,5 +472,21 @@ describe('the real stable scene', () => {
     expect(high.snapshot()).toEqual(empty);
     expect(low.snapshot()).toEqual(empty);
     stable.dispose();
+    // a lost context: after the loss the tracker is empty, the restored scene compiles again and
+    // gives everything back
+    const epoch = createGpuEpoch();
+    const lostScene = build('medium', { release: epoch.release });
+    const before = gpuOf(lostScene);
+    expect(before.snapshot().geometries).toBeGreaterThan(0);
+    epoch.contextLost([]);
+    detachFromLostContext(lostScene.gpuObjects());
+    expect(before.snapshot()).toEqual(empty);
+    epoch.contextRestored();
+    lostScene.restoreAfterContextLoss();
+    const after = gpuOf(lostScene);
+    expect(after.snapshot().geometries).toBeGreaterThan(0);
+    lostScene.evictGpu();
+    expect(after.snapshot()).toEqual(empty);
+    lostScene.dispose();
   });
 });

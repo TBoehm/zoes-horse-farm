@@ -15,10 +15,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { STABLE_LAYOUT, barOffsets, boxLayout } from './layout.js';
-import { createCanvas } from '../textures.js';
+import { createCanvas, createRng, jitterVertices } from '../textures.js';
 import { STABLE_TEXTURES } from './stable-budget.js';
 
 export const REVEAL_KEY = 'stable-reveal';
+const HAY_SEED = 0x4a79;
 
 /** Thresholds of the 4 x 4 Bayer matrix (the same numbers are in the fragment shader). */
 export const BAYER_4X4 = Object.freeze([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]);
@@ -62,11 +63,13 @@ const float stableBayer[16] = float[16](${BAYER_4X4.map((n) => n.toFixed(1)).joi
 // --- colours ----------------------------------------------------------------------------------
 
 export const COLORS = Object.freeze({
-  hay: 0xc9b35a,
+  hay: 0xd0c068,
   trough: 0xb9c2c9,
-  water: 0x5fb4e6,
+  water: 0x3c9be0,
   manure: 0x6b4a2b,
   straw: 0xe0c36a,
+  flyingStraw: 0xf6e7a0,
+  rail: 0xb58b5c,
   woodWall: 0xf4e2c4,
   mangerOuter: 0xb98a54,
   mangerInner: 0xfff1d0,
@@ -77,12 +80,9 @@ const PART_COLORS = [
   [/^washBay\.floor/, 0xa9c4d6],
   [/^floor/, 0xd2c9b6],
   [/^ceiling/, 0xf6f1e6],
-  [/^beam/, 0xb58b5c],
-  [
-    /^(rearWall|partition)\.[^.]*\.?(lower|wood)$|^rearWall\.lower|^partition\.\d+\.wood/,
-    COLORS.woodWall,
-  ],
-  [/^partition\.\d+\.(rail|base)/, 0xb58b5c],
+  [/^beam/, COLORS.rail],
+  [/^(rearWall\.lower|partition\.\d+\.wood)$/, COLORS.woodWall],
+  [/^partition\.\d+\.(rail|base)/, COLORS.rail],
   [/^partition\.\d+\.bar/, COLORS.bars],
   [/^washBay\.drain/, 0x6c757d],
   [/^washBay\.holder/, 0x7d8790],
@@ -163,10 +163,46 @@ function projectUv(geometry, tile = 1) {
   return geometry;
 }
 
-const solidBox = (min, max) => {
-  const g = new THREE.BoxGeometry(max.x - min.x, max.y - min.y, max.z - min.z);
+/**
+ * A box as non-indexed triangles. `hidden` lists the sides that nobody sees (a face that stands on
+ * the floor or against a wall): 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz'. They are left out, which
+ * saves triangles (the stable has a budget).
+ */
+const solidBox = (min, max, hidden = []) => {
+  const g = new THREE.BoxGeometry(max.x - min.x, max.y - min.y, max.z - min.z).toNonIndexed();
   g.translate((min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2);
-  return g.toNonIndexed();
+  if (!hidden.length) return g;
+  const normal = g.attributes.normal;
+  const keep = [];
+  for (let t = 0; t < normal.count; t += 3) {
+    const x = normal.getX(t);
+    const y = normal.getY(t);
+    const z = normal.getZ(t);
+    const side =
+      Math.abs(x) > 0.5
+        ? x > 0
+          ? 'px'
+          : 'nx'
+        : Math.abs(y) > 0.5
+          ? y > 0
+            ? 'py'
+            : 'ny'
+          : z > 0
+            ? 'pz'
+            : 'nz';
+    if (!hidden.includes(side)) keep.push(t);
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [name, attribute] of Object.entries(g.attributes)) {
+    const size = attribute.itemSize;
+    const array = new Float32Array(keep.length * 3 * size);
+    keep.forEach((t, i) => {
+      for (let k = 0; k < 3 * size; k += 1) array[i * 3 * size + k] = attribute.array[t * size + k];
+    });
+    out.setAttribute(name, new THREE.BufferAttribute(array, size));
+  }
+  g.dispose();
+  return out;
 };
 
 const PRISM_RADIUS = STABLE_LAYOUT.front.barWidth / 2;
@@ -178,8 +214,40 @@ function prismGeometry(height) {
   return g.toNonIndexed();
 }
 
-/** A bar of a part box (shape 'prism') or the box itself. */
+const torus = (radius, tube, radial, tubular) =>
+  new THREE.TorusGeometry(radius, tube, radial, tubular).toNonIndexed();
+
+/** The hose on its holder: a thick loop filling the box (axis z). */
+function coilGeometry(part) {
+  const size = { x: part.max.x - part.min.x, y: part.max.y - part.min.y };
+  const tube = 0.03;
+  const g = torus(Math.min(size.x, size.y) / 2 - tube, tube, 4, 8);
+  g.translate(
+    (part.min.x + part.max.x) / 2,
+    (part.min.y + part.max.y) / 2,
+    (part.min.z + part.max.z) / 2,
+  );
+  return g;
+}
+
+/** The tie ring on the end wall: a small torus standing on the wall (axis x). */
+function ringGeometry(part) {
+  const size = { y: part.max.y - part.min.y, z: part.max.z - part.min.z };
+  const tube = 0.015;
+  const g = torus(Math.min(size.y, size.z) / 2 - tube, tube, 3, 8);
+  g.rotateY(Math.PI / 2);
+  g.translate(
+    (part.min.x + part.max.x) / 2,
+    (part.min.y + part.max.y) / 2,
+    (part.min.z + part.max.z) / 2,
+  );
+  return g;
+}
+
+/** A bar of a part box (shape 'prism'), a hose coil, a ring or the box itself. */
 function partGeometry(part) {
+  if (part.shape === 'coil') return coilGeometry(part);
+  if (part.shape === 'ring') return ringGeometry(part);
   if (part.shape !== 'prism') return solidBox(part.min, part.max);
   const g = prismGeometry(part.max.y - part.min.y);
   g.translate((part.min.x + part.max.x) / 2, part.min.y, (part.min.z + part.max.z) / 2);
@@ -303,15 +371,10 @@ export function createStableMaterials(textures) {
     frontWood,
     bars,
     manger: lambert({ vertexColors: true }),
-    hay: lambert({ map: textures.straw, color: COLORS.hay }),
+    hay: lambert({ map: textures.straw, color: COLORS.hay, side: THREE.DoubleSide }),
     trough: lambert({ vertexColors: true, side: THREE.DoubleSide }),
-    water: new THREE.MeshPhongMaterial({
-      color: COLORS.water,
-      specular: 0xffffff,
-      shininess: 90,
-      transparent: true,
-      opacity: 0.85,
-    }),
+    // opaque and saturated: a clear surface would show the grey bowl through it and read as empty
+    water: lambert({ color: COLORS.water, emissive: 0x0a3a66 }),
     bedding: lambert({ map: textures.straw }),
     manure: lambert({ color: COLORS.manure }),
     straw: lambert({ color: COLORS.straw, side: THREE.DoubleSide }),
@@ -345,7 +408,8 @@ function instanced(name, geometry, material, count, { reveal = false } = {}) {
   return mesh;
 }
 
-const BOXES = Array.from({ length: STABLE_LAYOUT.box.count }, (_, i) => i + 1);
+const BOX_COUNT = STABLE_LAYOUT.box.count;
+const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
 
 /** The front (wood, bars, rails) and the door of every box; `apply` switches one box. */
 export function createFrontSet(materials) {
@@ -355,13 +419,13 @@ export function createFrontSet(materials) {
   const plateWidth = l1.front.plates[0].x1 - l1.front.plates[0].x0;
   const v = (x, y, z) => ({ x, y, z });
 
-  const plate = solidBox(v(0, 0, f.thickness * 0), v(plateWidth, f.woodHeight, f.thickness));
+  const plate = solidBox(v(0, 0, 0), v(plateWidth, f.woodHeight, f.thickness), ['ny']);
   paintAll(plate, 0xffffff);
   projectUv(plate);
 
   const door = mergeGeometries(
     [
-      solidBox(v(-d.width / 2, 0.02, d.z0), v(d.width / 2, f.woodHeight, d.z1)),
+      solidBox(v(-d.width / 2, 0.02, d.z0), v(d.width / 2, f.woodHeight, d.z1), ['ny']),
       solidBox(v(-d.width / 2, d.height - 0.06, d.z0), v(d.width / 2, d.height, d.z1)),
       solidBox(v(-d.width / 2, f.woodHeight, d.z0), v(-d.width / 2 + 0.05, d.height - 0.06, d.z1)),
       solidBox(v(d.width / 2 - 0.05, f.woodHeight, d.z0), v(d.width / 2, d.height - 0.06, d.z1)),
@@ -379,32 +443,37 @@ export function createFrontSet(materials) {
     [
       v(l1.front.plates[0].x0, f.gridTop, 0),
       v(l1.front.plates[0].x1, f.gridTop + 0.06, f.thickness),
-      0xb58b5c,
+      COLORS.rail,
     ],
     [
       v(l1.front.plates[1].x0, f.gridTop, 0),
       v(l1.front.plates[1].x1, f.gridTop + 0.06, f.thickness),
-      0xb58b5c,
+      COLORS.rail,
     ],
     [
       v(opening.x0 - 0.03, run.y0, 0.06),
       v(l1.door.openX + d.width / 2 + 0.07, run.y1, 0.12),
       0x6e7881,
     ],
-    [v(opening.x0 - 0.08, 0, 0), v(opening.x0, f.railY, 0.08), 0xa5927a],
-    [v(opening.x1, 0, 0), v(opening.x1 + 0.08, f.railY, 0.08), 0xa5927a],
+    [v(opening.x0 - 0.08, 0, 0), v(opening.x0, f.railY, 0.08), 0xa5927a, ['ny']],
+    [v(opening.x1, 0, 0), v(opening.x1 + 0.08, f.railY, 0.08), 0xa5927a, ['ny']],
   ];
   const rails = mergeGeometries(
-    railParts.map(([min, max, hex]) => paintAll(solidBox(min, max), hex)),
+    railParts.map(([min, max, hex, hidden]) => paintAll(solidBox(min, max, hidden), hex)),
     false,
   );
 
-  const frontWood = instanced('stable-front-wood', plate, materials.frontWood, 16, {
+  // per box: the bars of both plates and of the door (the instances of one box are together)
+  const plateBars = l1.front.plates.reduce((n, pl) => n + barOffsets(pl.x1 - pl.x0).length, 0);
+  const barsPerBox = plateBars + barOffsets(d.width).length;
+  const frontWood = instanced('stable-front-wood', plate, materials.frontWood, BOX_COUNT * 2, {
     reveal: true,
   });
-  const doors = instanced('stable-door', door, materials.frontWood, 8, { reveal: true });
-  const bars = instanced('stable-bars', bar, materials.bars, 8 * 24, { reveal: true });
-  const railMesh = instanced('stable-rails', rails, materials.bars, 8, { reveal: true });
+  const doors = instanced('stable-door', door, materials.frontWood, BOX_COUNT, { reveal: true });
+  const bars = instanced('stable-bars', bar, materials.bars, BOX_COUNT * barsPerBox, {
+    reveal: true,
+  });
+  const railMesh = instanced('stable-rails', rails, materials.bars, BOX_COUNT, { reveal: true });
   const meshes = [frontWood, doors, bars, railMesh];
 
   const doorBars = barOffsets(d.width);
@@ -433,14 +502,19 @@ export function createFrontSet(materials) {
     let k = 0;
     for (const p of l.front.plates) {
       for (const off of barOffsets(p.x1 - p.x0)) {
-        write(bars, index * 24 + k, m(compose(p.x0 + off, f.woodHeight, f.thickness / 2)), reveal);
+        write(
+          bars,
+          index * barsPerBox + k,
+          m(compose(p.x0 + off, f.woodHeight, f.thickness / 2)),
+          reveal,
+        );
         k += 1;
       }
     }
     for (const off of doorBars) {
       write(
         bars,
-        index * 24 + k,
+        index * barsPerBox + k,
         m(
           compose(
             doorX - d.width / 2 + off,
@@ -467,35 +541,49 @@ export function createFrontSet(materials) {
 
 // --- manger, hay, trough, water -------------------------------------------------------------------
 
+/** The heap rises 0.22 m over the rim of the manger, so the hay overflows the lip. */
+export const HAY_OVER_RIM_M = 0.22;
+
 /** Hay in the manger at amount k 0..1: a mound that rises from the floor of the manger. */
 export function hayShape(k) {
   const m = boxLayout(1).manger;
   const base = m.rim - m.depth;
-  const height = (m.rim + 0.12 - base) * k;
+  const height = (m.rim + HAY_OVER_RIM_M - base) * k;
   return {
     base,
     height,
     top: base + height,
-    rx: (m.max.x - m.min.x) / 2 - 0.045,
-    rz: (m.max.z - m.min.z) / 2 - 0.04,
+    // wider than the inside, so that at the lip it is as wide as the outside of the manger
+    rx: (m.max.x - m.min.x) / 2 + 0.04,
+    rz: (m.max.z - m.min.z) / 2 + 0.03,
     x: m.center.x,
     z: m.center.z,
   };
 }
 
-const WATER_RADIUS = 0.145;
+const WATER_UNDER_RIM_LITTLE_M = 0.022; // k = 0: a little water, 2.2 cm under the rim
+const WATER_UNDER_RIM_M = 0.004; // k = 1: nearly to the rim
+const BOWL_FLOOR_RADIUS = 0.12;
+const BOWL_WALL_THICKNESS = 0.02;
 
-/** Water in the trough at amount k 0..1: a little at the bottom, or up to 1.5 cm below the rim. */
+/** Radius of the inside of the bowl at height y (the profile of troughGeometry). */
+function bowlInnerRadius(y) {
+  const t = boxLayout(1).trough;
+  const u = Math.min(1, Math.max(0, (y - (t.rim - t.depth)) / t.depth));
+  return BOWL_FLOOR_RADIUS + (t.radius - BOWL_WALL_THICKNESS - BOWL_FLOOR_RADIUS) * u;
+}
+
+/**
+ * Water in the trough at amount k 0..1. The bowl is wide and shallow, so that from the aisle (a
+ * view of about 7 degrees down) the surface is seen at both levels: a little is 2.2 cm under the
+ * rim, full nearly at the rim. The disc always fills the bowl at its level.
+ */
 export function waterShape(k) {
   const t = boxLayout(1).trough;
-  const low = t.rim - t.depth + 0.02;
-  const full = t.rim - 0.015;
-  return {
-    y: low + (full - low) * k,
-    radius: WATER_RADIUS * (0.6 + 0.4 * k),
-    x: t.center.x,
-    z: t.center.z,
-  };
+  const low = t.rim - WATER_UNDER_RIM_LITTLE_M;
+  const full = t.rim - WATER_UNDER_RIM_M;
+  const y = low + (full - low) * k;
+  return { y, radius: bowlInnerRadius(y) - 0.004, x: t.center.x, z: t.center.z };
 }
 
 function mangerGeometry() {
@@ -505,14 +593,18 @@ function mangerGeometry() {
   const floorY = m.rim - m.depth;
   const outer = COLORS.mangerOuter;
   const inner = COLORS.mangerInner;
-  const piece = (min, max, faces) =>
-    paintFaces(solidBox(min, max), { py: 0xcfa36a, ...faces }, outer);
+  const piece = (min, max, faces, hidden) =>
+    paintFaces(solidBox(min, max, hidden), { py: 0xcfa36a, ...faces }, outer);
   return mergeGeometries(
     [
-      piece(v(m.min.x, m.min.y, m.min.z), v(m.max.x, floorY, m.max.z), { py: inner }),
-      piece(v(m.min.x + w, floorY, m.min.z), v(m.max.x - w, m.rim, m.min.z + w), { pz: inner }),
-      piece(v(m.min.x + w, floorY, m.max.z - w), v(m.max.x - w, m.rim, m.max.z), { nz: inner }),
-      piece(v(m.max.x - w, floorY, m.min.z), v(m.max.x, m.rim, m.max.z), { nx: inner }),
+      piece(v(m.min.x, m.min.y, m.min.z), v(m.max.x, floorY, m.max.z), { py: inner }, ['ny', 'nx']),
+      piece(v(m.min.x + w, floorY, m.min.z), v(m.max.x - w, m.rim, m.min.z + w), { pz: inner }, [
+        'ny',
+      ]),
+      piece(v(m.min.x + w, floorY, m.max.z - w), v(m.max.x - w, m.rim, m.max.z), { nz: inner }, [
+        'ny',
+      ]),
+      piece(v(m.max.x - w, floorY, m.min.z), v(m.max.x, m.rim, m.max.z), { nx: inner }, ['ny']),
     ],
     false,
   );
@@ -520,18 +612,17 @@ function mangerGeometry() {
 
 function troughGeometry() {
   const t = boxLayout(1).trough;
-  // profile (radius, height) of a shallow bowl: outer wall up to the rim, inner wall down (four
-  // segments and six sides: the stable has to stay within its triangle budget)
+  // profile (radius, height) of a wide shallow bowl: outer wall up to the rim, inner wall down
+  // (four segments and eight sides: the stable has to stay within its triangle budget)
   const profile = [
     [0.1, t.rim - t.depth - 0.03],
     [t.radius + 0.01, t.rim],
-    [t.radius - 0.02, t.rim],
-    [0.1, t.rim - t.depth],
-    [0, t.rim - t.depth],
+    [t.radius - BOWL_WALL_THICKNESS, t.rim],
+    [BOWL_FLOOR_RADIUS, t.rim - t.depth], // the floor stays open: the water always covers it
   ];
   const bowl = new THREE.LatheGeometry(
     profile.map(([x, y]) => new THREE.Vector2(x, y)),
-    6,
+    8,
   ).toNonIndexed();
   bowl.translate(t.center.x, 0, t.center.z);
   paintAll(bowl, COLORS.trough);
@@ -545,22 +636,65 @@ function troughGeometry() {
 }
 
 /** Manger, hay, trough and water of every box. */
-export function createFittings(materials) {
-  const manger = instanced('stable-manger', mangerGeometry(), materials.manger, 8);
-  const trough = instanced('stable-trough', troughGeometry(), materials.trough, 8);
-  const hayGeometry = new THREE.SphereGeometry(
-    1,
-    7,
-    2,
-    0,
-    Math.PI * 2,
-    0,
-    Math.PI / 2,
-  ).toNonIndexed();
-  const hay = instanced('stable-hay', hayGeometry, materials.hay, 8);
-  const waterGeometry = new THREE.CircleGeometry(1, 10);
+/**
+ * A heap of loose hay in unit space (x, z in -1..1, y in 0..1): a jagged half sphere and a few
+ * blades that hang over the edge. The jitter is fixed by `rng`, so every box has the same heap.
+ */
+export function hayGeometry(rng) {
+  const dome = jitterVertices(
+    new THREE.SphereGeometry(1, 6, 2, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(),
+    0.2,
+    rng,
+  );
+  // keep the unit size: nothing under the base, the top at 1, nothing wider than 1
+  const position = dome.attributes.position;
+  let maxY = 0;
+  let maxR = 0;
+  for (let i = 0; i < position.count; i += 1) {
+    position.setY(i, Math.max(0, position.getY(i)));
+    maxY = Math.max(maxY, position.getY(i));
+    maxR = Math.max(maxR, Math.abs(position.getX(i)), Math.abs(position.getZ(i)));
+  }
+  for (let i = 0; i < position.count; i += 1) {
+    position.setXYZ(i, position.getX(i) / maxR, position.getY(i) / maxY, position.getZ(i) / maxR);
+  }
+  dome.computeVertexNormals();
+  // blades: a thin strip from the surface over the lip, bent down
+  const blades = [];
+  const count = 5;
+  for (let i = 0; i < count; i += 1) {
+    const angle = (i / count) * Math.PI * 2 + rng() * 0.6;
+    const [cx, cz] = [Math.cos(angle), Math.sin(angle)];
+    const tangent = [-cz * 0.07, cx * 0.07];
+    const y0 = 0.42 + rng() * 0.12;
+    const reach = 1.06 + rng() * 0.08;
+    const out = (r, y, side) => [cx * r + tangent[0] * side, y, cz * r + tangent[1] * side];
+    const a = out(0.84, y0, -1);
+    const b = out(0.84, y0, 1);
+    const c = out(reach, y0 - 0.2, -0.4);
+    const d = out(reach, y0 - 0.2, 0.4);
+    const g = new THREE.BufferGeometry().setFromPoints(
+      [a, b, c, b, d, c].map((q) => new THREE.Vector3(...q)),
+    );
+    g.setAttribute(
+      'uv',
+      new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1]), 2),
+    );
+    blades.push(g);
+  }
+  for (const g of blades) g.computeVertexNormals();
+  const merged = mergeGeometries([dome, ...blades], false);
+  for (const g of [dome, ...blades]) g.dispose();
+  return merged;
+}
+
+export function createFittings(materials, rng = createRng(HAY_SEED)) {
+  const manger = instanced('stable-manger', mangerGeometry(), materials.manger, BOX_COUNT);
+  const trough = instanced('stable-trough', troughGeometry(), materials.trough, BOX_COUNT);
+  const hay = instanced('stable-hay', hayGeometry(rng), materials.hay, BOX_COUNT);
+  const waterGeometry = new THREE.CircleGeometry(1, 8);
   waterGeometry.rotateX(-Math.PI / 2);
-  const water = instanced('stable-water', waterGeometry, materials.water, 8);
+  const water = instanced('stable-water', waterGeometry, materials.water, BOX_COUNT);
 
   for (const box of BOXES) {
     const x0 = boxLayout(box).x0;

@@ -101,7 +101,7 @@ describe('materials', () => {
     textures = createStableTextures('low', createRng(1));
   });
 
-  it('is Lambert everywhere, Phong for the water and Basic for lamps and windows', () => {
+  it('is Lambert everywhere (the water opaque and saturated) and Basic for lamps and windows', () => {
     const m = createStableMaterials(textures);
     for (const key of [
       'shell',
@@ -115,11 +115,12 @@ describe('materials', () => {
       'bedding',
       'manure',
       'straw',
+      'water',
     ]) {
       expect(m[key].isMeshLambertMaterial, key).toBe(true);
     }
-    expect(m.water.isMeshPhongMaterial).toBe(true);
-    expect(m.water.transparent).toBe(true);
+    expect(m.water.transparent).toBe(false);
+    expect(m.water.emissive.getHex()).toBeGreaterThan(0);
     expect(m.lamps.isMeshBasicMaterial).toBe(true);
   });
 
@@ -236,17 +237,17 @@ describe('front set', () => {
     set.apply(3, { reveal: 1, door: 0 });
   });
 
-  it('slides the door and its bars by 1.2 m towards +X when it opens', () => {
+  it('slides the door and its bars by 1.23 m towards +X when it opens', () => {
     const closedBar = instanceBox(set.bars, 4 * 24 + 16).min.x;
     set.apply(5, { reveal: 1, door: 1 });
     const l = boxLayout(5);
     const door = instanceBox(set.door, 4);
     expect((door.min.x + door.max.x) / 2).toBeCloseTo(l.door.openX, 4);
-    expect(instanceBox(set.bars, 4 * 24 + 16).min.x - closedBar).toBeCloseTo(1.2, 4);
+    expect(instanceBox(set.bars, 4 * 24 + 16).min.x - closedBar).toBeCloseTo(1.23, 4);
     // the fixed bars of the front do not move
     set.apply(5, { reveal: 1, door: 0.5 });
     const half = instanceBox(set.door, 4);
-    expect((half.min.x + half.max.x) / 2).toBeCloseTo(l.door.closedX + 0.6, 4);
+    expect((half.min.x + half.max.x) / 2).toBeCloseTo(l.door.closedX + 1.23 / 2, 4);
     // the other doors stay shut
     expect((instanceBox(set.door, 3).min.x + instanceBox(set.door, 3).max.x) / 2).toBeCloseTo(
       boxLayout(4).door.closedX,
@@ -305,10 +306,10 @@ describe('manger, trough, hay and water', () => {
     }
   });
 
-  it('shows hay at least 0.1 m above the rim, rising from below', () => {
+  it('shows hay 0.2 m and more above the rim, rising from below', () => {
     fit.setHay(2, 1);
     const full = instanceBox(fit.hay, 1);
-    expect(full.max.y).toBeGreaterThanOrEqual(0.85 + 0.1);
+    expect(full.max.y).toBeGreaterThanOrEqual(0.85 + 0.2);
     expect(full.min.y).toBeCloseTo(hayShape(1).base, 4);
     fit.setHay(2, 0.5);
     const half = instanceBox(fit.hay, 1);
@@ -322,22 +323,36 @@ describe('manger, trough, hay and water', () => {
     expect(isNull(fit.hay, 2)).toBe(true);
   });
 
-  it('raises the water by at least 0.06 m and widens it', () => {
+  it('shows the water surface in both states from the eye height in the aisle', () => {
+    const t = boxLayout(1).trough;
     const low = waterShape(0);
     const full = waterShape(1);
-    expect(full.y - low.y).toBeGreaterThanOrEqual(0.06);
-    expect(low.radius / full.radius).toBeCloseTo(0.6, 4);
-    expect(full.y).toBeCloseTo(0.75 - 0.015, 4);
-    expect(low.y).toBeCloseTo(0.75 - 0.1 + 0.02, 4);
+    // 'little' is 2.2 cm under the rim: a view down at 7 degrees over a rim 0.2 m wide still sees it
+    expect(t.rim - low.y).toBeLessThanOrEqual(0.025);
+    expect(t.rim - low.y).toBeGreaterThanOrEqual(0.02);
+    expect(t.rim - full.y).toBeLessThanOrEqual(0.005);
+    expect(full.y - low.y).toBeGreaterThanOrEqual(0.015);
+    // the disc fills the bowl at its level (no grey ring), and the bowl is wide
+    expect(low.radius).toBeGreaterThanOrEqual(0.14);
+    expect(full.radius).toBeGreaterThan(low.radius);
+    expect(full.radius).toBeLessThan(t.radius);
     fit.setWater(4, 1);
     const box = instanceBox(fit.water, 3);
     expect(box.max.y).toBeCloseTo(full.y, 4);
     expect((box.max.x - box.min.x) / 2).toBeCloseTo(full.radius, 4);
     fit.setWater(4, 0);
-    expect((instanceBox(fit.water, 3).max.x - instanceBox(fit.water, 3).min.x) / 2).toBeCloseTo(
-      low.radius,
-      6,
-    );
+    const small = instanceBox(fit.water, 3);
+    expect((small.max.x - small.min.x) / 2).toBeCloseTo(low.radius, 6);
+  });
+
+  it('keeps the water inside the bowl at every level', () => {
+    const t = boxLayout(1).trough;
+    for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+      const s = waterShape(k);
+      expect(s.y).toBeGreaterThan(t.rim - t.depth);
+      expect(s.y).toBeLessThan(t.rim);
+      expect(s.radius).toBeLessThan(t.radius - 0.02);
+    }
   });
 
   it('looks the same on every level (the shapes take no level)', () => {
@@ -348,8 +363,8 @@ describe('manger, trough, hay and water', () => {
   it('has a clean light manger inside and tells manger and trough apart by shape and colour', () => {
     expect(hexLuminance(COLORS.mangerInner)).toBeGreaterThanOrEqual(hexLuminance(COLORS.woodWall));
     expect(COLORS.trough).toBe(0xb9c2c9);
-    expect(COLORS.hay).toBe(0xc9b35a);
-    expect(COLORS.water).toBe(0x5fb4e6);
+    expect(COLORS.hay).toBe(0xd0c068);
+    expect(COLORS.water).toBe(0x3c9be0);
     expect(COLORS.trough).not.toBe(COLORS.mangerOuter);
     // the manger is a long box, the trough round
     const manger = instanceBox(fit.manger, 0);
@@ -374,35 +389,21 @@ describe('fixed parts as geometry', () => {
       const own = parts.filter((p) => p.material === material);
       const position = geometry.attributes.position;
       const eps = 1e-4;
-      const inAny = (v) =>
-        own.some(
-          (p) =>
-            v.x >= p.min.x - eps &&
-            v.x <= p.max.x + eps &&
-            v.y >= p.min.y - eps &&
-            v.y <= p.max.y + eps &&
-            v.z >= p.min.z - eps &&
-            v.z <= p.max.z + eps,
-        );
+      const inPart = (p, v) =>
+        v.x >= p.min.x - eps &&
+        v.x <= p.max.x + eps &&
+        v.y >= p.min.y - eps &&
+        v.y <= p.max.y + eps &&
+        v.z >= p.min.z - eps &&
+        v.z <= p.max.z + eps;
       const v = new THREE.Vector3();
       for (let t = 0; t < position.count; t += 3) {
         // a triangle lies in a part when all three corners lie in the same part
         const ok = own.some((p) =>
-          [0, 1, 2].every((k) => {
-            v.fromBufferAttribute(position, t + k);
-            return (
-              v.x >= p.min.x - eps &&
-              v.x <= p.max.x + eps &&
-              v.y >= p.min.y - eps &&
-              v.y <= p.max.y + eps &&
-              v.z >= p.min.z - eps &&
-              v.z <= p.max.z + eps
-            );
-          }),
+          [0, 1, 2].every((k) => inPart(p, v.fromBufferAttribute(position, t + k))),
         );
         expect(ok, `${material} triangle ${t / 3}`).toBe(true);
       }
-      expect(inAny).toBeTypeOf('function');
     }
   });
 

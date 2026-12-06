@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createRng } from '../textures.js';
 import { STABLE_LAYOUT } from './layout.js';
-import { FX_POOLS, createParticles } from './particles.js';
+import { FX_POOLS, JET_POINTS, createParticles } from './particles.js';
 
 const LEVELS = ['low', 'medium', 'high'];
 const POINT = { x: 5, y: 0.5, z: -1 };
@@ -146,7 +146,7 @@ describe('effects at any point', () => {
     for (const strength of [0, 0.5, 1]) {
       const fx = make('high');
       fx.burst('water', POINT, strength, { from: { x: 0, y: 1.2, z: 0 } });
-      const splashes = fx.alive.water - 14;
+      const splashes = fx.alive.water - JET_POINTS;
       expect(splashes).toBeGreaterThanOrEqual(8);
       expect(splashes).toBeLessThanOrEqual(20);
     }
@@ -257,5 +257,73 @@ describe('ring buffer', () => {
       return [...fx.points.geometry.attributes.position.array];
     };
     expect(run()).toEqual(run());
+  });
+});
+
+describe('what a child sees', () => {
+  const sizeAt = (fx, i) => fx.points.geometry.attributes.aSize.getX(i);
+  const alphaAt = (fx, i) => fx.points.geometry.attributes.color.getW(i);
+
+  it('draws round soft sprites with a size and an alpha of their own', () => {
+    const fx = make();
+    expect(fx.points.material.map).toBeTruthy();
+    expect(fx.points.geometry.attributes.color.itemSize).toBe(4);
+    expect(fx.points.geometry.attributes.aSize.itemSize).toBe(1);
+    const alpha = fx.points.material.map.image.data;
+    const size = fx.points.material.map.image.width;
+    const centre = alpha[(Math.floor(size / 2) * size + Math.floor(size / 2)) * 4 + 3];
+    const corner = alpha[3];
+    expect(centre).toBe(255);
+    expect(corner).toBe(0);
+  });
+
+  it('makes dust puffs of at least 0.3 m that grow and fade out', () => {
+    const fx = make();
+    fx.burst('dust', POINT, 1);
+    expect(sizeAt(fx, 0)).toBeGreaterThanOrEqual(0.3);
+    const first = alphaAt(fx, 0);
+    step(fx, 0.3);
+    expect(sizeAt(fx, 0)).toBeGreaterThan(0.3);
+    expect(alphaAt(fx, 0)).toBeLessThan(first);
+  });
+
+  it('makes saturated blue water drops of 0.06 to 0.16 m', () => {
+    const fx = make();
+    fx.burst('water', { x: 2, y: 0.5, z: 2 }, 1, { from: { x: 2, y: 1.2, z: 3.5 } });
+    const color = fx.points.geometry.attributes.color;
+    for (let i = 0; i < JET_POINTS; i += 1) {
+      expect(sizeAt(fx, i)).toBeGreaterThanOrEqual(0.06);
+      expect(sizeAt(fx, i)).toBeLessThanOrEqual(0.16 + 1e-6);
+      expect(color.getZ(i)).toBeGreaterThan(color.getX(i) + 0.4); // blue, not white
+    }
+  });
+
+  it('keeps the jet one stream: no gap between neighbours bigger than 0.15 m', () => {
+    const from = { x: 2, y: 1.2, z: 3.5 };
+    const to = { x: 2.8, y: 0.9, z: 2 };
+    const fx = make();
+    fx.burst('water', to, 0.5, { from });
+    for (let moment = 0; moment < 2; moment += 1) {
+      step(fx, 0.15); // the jet runs for 0.4 s: look at two moments
+      const line = livePoints(fx)
+        .filter((p) => p.distanceTo(new THREE.Vector3(to.x, to.y, to.z)) > 0.5)
+        .sort(
+          (a, b) =>
+            a.distanceTo(new THREE.Vector3(from.x, from.y, from.z)) -
+            b.distanceTo(new THREE.Vector3(from.x, from.y, from.z)),
+        );
+      expect(line.length).toBeGreaterThanOrEqual(8);
+      for (let i = 1; i < line.length; i += 1)
+        expect(line[i].distanceTo(line[i - 1])).toBeLessThanOrEqual(0.15);
+    }
+  });
+
+  it('makes straws at least 0.04 m wide and lighter than the bedding', () => {
+    const fx = make();
+    fx.straw.geometry.computeBoundingBox();
+    const box = fx.straw.geometry.boundingBox;
+    expect(box.max.x - box.min.x).toBeGreaterThanOrEqual(0.04 - 1e-6);
+    // the bedding straw is 0xe0c36a: the flying straws are lighter
+    expect(fx.straw.material.color.getHex()).toBe(0xf6e7a0);
   });
 });

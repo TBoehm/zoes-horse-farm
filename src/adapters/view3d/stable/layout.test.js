@@ -78,10 +78,10 @@ describe('front and door', () => {
     }
   });
 
-  it('puts the door on the aisle side of the front and opens it by 1.2 m towards +X', () => {
+  it('puts the door on the aisle side of the front and opens it by 1.23 m towards +X', () => {
     const l = boxLayout(3);
     expect(l.door.z0).toBeGreaterThanOrEqual(l.front.z1);
-    expect(l.door.openX - l.door.closedX).toBeCloseTo(1.2, 9);
+    expect(l.door.openX - l.door.closedX).toBeCloseTo(1.23, 9);
   });
 
   it('leaves a clear passage for a horse when the door is open', () => {
@@ -89,8 +89,10 @@ describe('front and door', () => {
     const bladeStart = l.door.openX - l.door.width / 2;
     const passage = bladeStart - l.front.opening.x0;
     expect(passage).toBeGreaterThanOrEqual(1.1);
-    // a horse is at most 0.55 m wide: half of it plus 0.05 m fit in half of the opening
-    expect(0.55 / 2 + 0.05).toBeLessThanOrEqual(1.2 / 2);
+    // the open leaf lies outside the opening: it starts at its edge or beyond
+    expect(bladeStart).toBeGreaterThanOrEqual(l.front.opening.x1 - 1e-9);
+    // a horse is at most 0.55 m wide: half of it plus 0.05 m fit in the free half of the opening
+    expect(bladeStart - l.center.x).toBeGreaterThanOrEqual(0.55 / 2 + 0.05);
     // the rail over the opening is higher than the highest horse (2.35 m) plus a margin
     expect(l.front.opening.height).toBe(2.4);
   });
@@ -132,7 +134,7 @@ describe('fittings of a box', () => {
       expect(t.center.z).toBeCloseTo(-3.15, 9);
       expect(t.center.z - t.radius).toBeGreaterThan(-3.5);
       expect(t.rim).toBe(0.75);
-      expect(t.depth).toBe(0.1);
+      expect(t.depth).toBe(0.06);
     }
   });
 

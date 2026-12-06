@@ -6,9 +6,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { collectGpuObjects, createGpuEpoch, detachFromLostContext } from '../resilience.js';
 import { QUALITY_PRESETS } from '../quality.js';
-import { createRng } from '../textures.js';
+import { STABLE_SEED, createRng } from '../textures.js';
 import { beddingLook, luminanceOf } from './bedding.js';
 import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
+import { hayShape, waterShape } from './props.js';
 import { STABLE_LIGHTS, TRANSITION_S, createStableScene } from './stable-scene.js';
 
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -20,7 +21,7 @@ const renderer = () => ({
 const build = (level = 'low', extra = {}) =>
   createStableScene(renderer(), {
     quality: QUALITY_PRESETS[level],
-    rng: createRng(12),
+    rng: createRng(STABLE_SEED),
     ...extra,
   });
 
@@ -64,20 +65,47 @@ const PER_BOX = {
   'stable-bedding': 1,
   'stable-manure': 5,
 };
-const without = (stable, name, box) => {
-  const before = snapshot(stable);
+/**
+ * Remembers the instance data of every mesh; the returned check fails when anything changed except
+ * the meshes in `allowed` of box `box` (matrices and reveal values are both compared).
+ */
+const without = (stable, allowed, box) => {
+  const names = [allowed].flat().filter(Boolean);
+  const read = () => {
+    const out = {};
+    stable.scene.traverse((o) => {
+      if (!o.isInstancedMesh) return;
+      const reveals = o.geometry.getAttribute('aReveal');
+      out[o.name] = {
+        matrices: [...o.instanceMatrix.array],
+        reveals: reveals && [...reveals.array],
+      };
+    });
+    return out;
+  };
+  const before = read();
   return () => {
-    const after = snapshot(stable);
+    const after = read();
     for (const [n, per] of Object.entries(PER_BOX)) {
       for (const b of BOXES) {
-        const o = (b - 1) * per * 16;
-        const same = before[n].slice(o, o + per * 16).every((e, i) => e === after[n][o + i]);
-        if (n === name && b === box) continue;
-        expect(same, `${n} of box ${b} changed`).toBe(true);
+        if (names.includes(n) && b === box) continue;
+        const o = (b - 1) * per;
+        const same = before[n].matrices
+          .slice(o * 16, (o + per) * 16)
+          .every((e, i) => e === after[n].matrices[o * 16 + i]);
+        expect(same, `${n} of box ${b} changed (matrices)`).toBe(true);
+        if (before[n].reveals) {
+          const sameReveal = before[n].reveals
+            .slice(o, o + per)
+            .every((e, i) => e === after[n].reveals[o + i]);
+          expect(sameReveal, `${n} of box ${b} changed (reveal)`).toBe(true);
+        }
       }
     }
   };
 };
+
+const FRONT_MESHES = ['stable-front-wood', 'stable-door', 'stable-bars', 'stable-rails'];
 
 describe('contract', () => {
   it('fills the scene module interface and the stable additions', () => {
@@ -253,7 +281,10 @@ describe('defaults', () => {
       });
       expect(isNull(mesh(stable, 'stable-hay'), b - 1)).toBe(true);
       expect(isNull(mesh(stable, 'stable-water'), b - 1)).toBe(false);
-      expect(instanceBox(mesh(stable, 'stable-water'), b - 1).max.y).toBeCloseTo(0.67, 3);
+      expect(instanceBox(mesh(stable, 'stable-water'), b - 1).max.y).toBeCloseTo(
+        waterShape(0).y,
+        3,
+      );
       const slab = instanceBox(mesh(stable, 'stable-bedding'), b - 1);
       expect(slab.max.y).toBeCloseTo(beddingLook('clean').height, 4);
       for (let i = 0; i < 5; i += 1)
@@ -312,25 +343,16 @@ describe('errors', () => {
 describe('front', () => {
   it.each(BOXES)('hides the front of box %i and leaves all others (at once)', (box) => {
     const stable = build();
-    const check = without(stable, null, null);
+    const check = without(stable, FRONT_MESHES, box);
     stable.setFront(box, false);
     for (const name of ['stable-front-wood', 'stable-door', 'stable-bars', 'stable-rails']) {
       const per = PER_BOX[name];
       for (let i = 0; i < per; i += 1)
         expect(isNull(mesh(stable, name), (box - 1) * per + i)).toBe(true);
     }
-    // the other boxes did not change
-    const after = snapshot(stable);
-    for (const b of BOXES) {
-      if (b === box) continue;
-      for (const [name, per] of Object.entries(PER_BOX)) {
-        const o = (b - 1) * per * 16;
-        expect(after[name].slice(o, o + per * 16).every((e) => e !== undefined)).toBe(true);
-      }
-    }
+    check();
     expect(stable.boxInfo(box).front).toBe(false);
     for (const b of BOXES) if (b !== box) expect(stable.boxInfo(b).front).toBe(true);
-    expect(check).toBeTypeOf('function');
     stable.dispose();
   });
 
@@ -388,7 +410,7 @@ describe('front', () => {
 describe('door', () => {
   it.each(BOXES)('opens only the door of box %i', (box) => {
     const stable = build();
-    const check = without(stable, 'stable-door', box);
+    const check = without(stable, ['stable-door', 'stable-bars'], box);
     stable.setDoor(box, true);
     const door = instanceBox(mesh(stable, 'stable-door'), box - 1);
     expect((door.min.x + door.max.x) / 2).toBeCloseTo(boxLayout(box).door.openX, 3);
@@ -396,12 +418,12 @@ describe('door', () => {
     expect(instanceBox(bars, (box - 1) * 24 + 16).min.x).toBeGreaterThan(
       boxLayout(box).door.closedX,
     );
-    // the bars of the door move too, the others of the box stay: the check allows that mesh
+    // the bars of the door move too; nothing else of any box changes
+    check();
     for (const b of BOXES) {
       if (b === box) continue;
       expect(stable.boxInfo(b).door).toBe(false);
     }
-    expect(check).toBeTypeOf('function');
     stable.setDoor(box, false);
     const closed = instanceBox(mesh(stable, 'stable-door'), box - 1);
     expect((closed.min.x + closed.max.x) / 2).toBeCloseTo(boxLayout(box).door.closedX, 3);
@@ -473,7 +495,9 @@ describe('supplies', () => {
       const check = without(stable, 'stable-hay', box);
       stable.setSupplies(box, { hay: true });
       expect(isNull(mesh(stable, 'stable-hay'), box - 1)).toBe(false);
-      expect(instanceBox(mesh(stable, 'stable-hay'), box - 1).max.y).toBeGreaterThanOrEqual(0.95);
+      expect(instanceBox(mesh(stable, 'stable-hay'), box - 1).max.y).toBeGreaterThanOrEqual(
+        0.95 + 0.1,
+      );
       expect(stable.boxInfo(box)).toMatchObject({ hay: true, water: false });
       check();
       stable.dispose();
@@ -486,7 +510,10 @@ describe('supplies', () => {
       stable.setSupplies(box, { hay: true });
       const check = without(stable, 'stable-water', box);
       stable.setSupplies(box, { water: true });
-      expect(instanceBox(mesh(stable, 'stable-water'), box - 1).max.y).toBeCloseTo(0.735, 3);
+      expect(instanceBox(mesh(stable, 'stable-water'), box - 1).max.y).toBeCloseTo(
+        waterShape(1).y,
+        3,
+      );
       expect(stable.boxInfo(box)).toMatchObject({ hay: true, water: true });
       check();
       stable.setSupplies(box, { water: false });
@@ -502,13 +529,13 @@ describe('supplies', () => {
     for (let i = 0; i < 3; i += 1) stable.update(0.1);
     const hay = instanceBox(mesh(stable, 'stable-hay'), 1).max.y;
     expect(hay).toBeGreaterThan(0.62);
-    expect(hay).toBeLessThan(0.97);
+    expect(hay).toBeLessThan(hayShape(1).top);
     const water = instanceBox(mesh(stable, 'stable-water'), 1).max.y;
-    expect(water).toBeGreaterThan(0.67);
-    expect(water).toBeLessThan(0.735);
+    expect(water).toBeGreaterThan(waterShape(0).y);
+    expect(water).toBeLessThan(waterShape(1).y);
     for (let i = 0; i < 5; i += 1) stable.update(0.1);
-    expect(instanceBox(mesh(stable, 'stable-hay'), 1).max.y).toBeCloseTo(0.97, 3);
-    expect(instanceBox(mesh(stable, 'stable-water'), 1).max.y).toBeCloseTo(0.735, 3);
+    expect(instanceBox(mesh(stable, 'stable-hay'), 1).max.y).toBeCloseTo(hayShape(1).top, 3);
+    expect(instanceBox(mesh(stable, 'stable-water'), 1).max.y).toBeCloseTo(waterShape(1).y, 3);
     stable.dispose();
   });
 });
@@ -517,14 +544,14 @@ describe('state of the box', () => {
   it.each(['dirty', 'mucked', 'clean'])('shows %s in one box and leaves the others', (state) => {
     const stable = build();
     stable.setBoxState(1, 'mucked');
-    const check = without(stable, 'stable-bedding', 5);
+    const check = without(stable, ['stable-bedding', 'stable-manure', 'stable-straw'], 5);
     stable.setBoxState(5, state);
     const slab = instanceBox(mesh(stable, 'stable-bedding'), 4);
     expect(slab.max.y).toBeCloseTo(beddingLook(state).height, 4);
     const heaps = [0, 1, 2, 3, 4].map((i) => isNull(mesh(stable, 'stable-manure'), 20 + i));
     expect(heaps.every(Boolean)).toBe(state !== 'dirty');
     expect(stable.boxInfo(5).state).toBe(state);
-    expect(check).toBeTypeOf('function');
+    check();
     stable.dispose();
   });
 
@@ -621,7 +648,10 @@ describe('the same parts on every level', () => {
     expect(mesh(stable, 'stable-fx-points').geometry.attributes.position.count).toBe(192);
     expect(released).toContain(straw);
     const textures = collectGpuObjects(stable.scene).filter((o) => o.isTexture);
-    expect(textures.every((t) => t.image.width === 512)).toBe(true);
+    // the fixed 32 px sprite of the effects is the only texture that does not follow the level
+    const levelTextures = textures.filter((t) => !t.isDataTexture);
+    expect(levelTextures.length).toBeGreaterThan(0);
+    expect(levelTextures.every((t) => t.image.width === 512)).toBe(true);
     stable.dispose();
   });
 
@@ -662,14 +692,11 @@ describe('the building is free in the aisle', () => {
     );
     const offenders = [];
     stable.scene.traverse((o) => {
-      if (!o.isMesh || o.name === 'stable-fx-straw') return;
-      if (o.isInstancedMesh) {
-        for (let i = 0; i < o.count; i += 1) {
-          if (!isNull(o, i) && instanceBox(o, i).intersectsBox(region))
-            offenders.push(`${o.name} ${i}`);
-        }
-      } else if (o.name !== 'stable-shell' && o.name !== 'stable-lamps') {
-        o.geometry.computeBoundingBox();
+      // the merged meshes are checked triangle by triangle below
+      if (!o.isInstancedMesh || o.name === 'stable-fx-straw') return;
+      for (let i = 0; i < o.count; i += 1) {
+        if (!isNull(o, i) && instanceBox(o, i).intersectsBox(region))
+          offenders.push(`${o.name} ${i}`);
       }
     });
     expect(offenders).toEqual([]);
@@ -718,7 +745,7 @@ describe('view into a box', () => {
       // the near rim of the manger (its inside is hidden behind it from the aisle)
       new THREE.Vector3(l.manger.center.x, l.manger.rim, l.manger.max.z - 0.02),
       // the far half of the water surface (the near rim hides the near half from shallow views)
-      new THREE.Vector3(l.trough.center.x, 0.735, l.trough.center.z - 0.08),
+      new THREE.Vector3(l.trough.center.x, waterShape(1).y, l.trough.center.z - 0.08),
       new THREE.Vector3(bed.min.x + 0.1, 0.12, bed.min.z + 0.1),
       new THREE.Vector3(bed.max.x - 0.1, 0.12, bed.min.z + 0.1),
       new THREE.Vector3(bed.min.x + 0.1, 0.12, bed.max.z - 0.1),
@@ -736,6 +763,20 @@ describe('view into a box', () => {
           `${hit.object.name} from ${camera.toArray()} at ${hit.point.toArray()} towards ${target.toArray()}`,
         ).toBeLessThanOrEqual(0.05);
       }
+    }
+    stable.dispose();
+  });
+
+  it('sees the far part of the water also when there is only a little, from 1.7 m', () => {
+    const stable = build();
+    stable.setFront(3, false);
+    stable.scene.updateMatrixWorld(true);
+    const l = boxLayout(3);
+    const target = new THREE.Vector3(l.trough.center.x, waterShape(0).y, l.trough.center.z - 0.14);
+    for (const z of [2.5, 3.9]) {
+      const hit = firstHit(stable, new THREE.Vector3(l.center.x, 1.7, z), target);
+      expect(hit.object.name).toBe('stable-water');
+      expect(hit.point.distanceTo(target)).toBeLessThanOrEqual(0.05);
     }
     stable.dispose();
   });
@@ -798,7 +839,7 @@ describe('give back, restore and loss', () => {
     expect(
       instanceBox(mesh(stable, 'stable-door'), 2).max.x - boxLayout(3).door.closedX,
     ).toBeGreaterThan(1.2);
-    expect(instanceBox(mesh(stable, 'stable-hay'), 3).max.y).toBeCloseTo(0.97, 3);
+    expect(instanceBox(mesh(stable, 'stable-hay'), 3).max.y).toBeCloseTo(hayShape(1).top, 3);
     expect(instanceBox(mesh(stable, 'stable-bedding'), 4).max.y).toBeCloseTo(0.09, 4);
     stable.dispose();
   });

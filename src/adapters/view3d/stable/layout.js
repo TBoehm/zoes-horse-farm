@@ -40,9 +40,9 @@ export const STABLE_LAYOUT = Object.freeze({
     barWidth: 0.03,
     railY: 2.4,
   }),
-  door: Object.freeze({ width: 1.26, height: 2.2, z0: 0.07, z1: 0.11, travel: 1.2 }),
+  door: Object.freeze({ width: 1.26, height: 2.2, z0: 0.07, z1: 0.11, travel: 1.23 }),
   manger: Object.freeze({ length: 0.6, width: 0.45, rim: 0.85, depth: 0.25, wall: 0.04 }),
-  trough: Object.freeze({ dx: 0.62, z: -3.15, radius: 0.17, rim: 0.75, depth: 0.1 }),
+  trough: Object.freeze({ dx: 0.62, z: -3.15, radius: 0.2, rim: 0.75, depth: 0.06 }),
   // the chest of the horse model stands this far in front of the origin (TORSO_Z1 - hoof z)
   chestAhead: 0.2,
   chestToHeadWall: 0.95,
@@ -255,7 +255,7 @@ export function stableParts() {
     'metal',
     [w.holder.x - 0.2, 1.2, w.holder.z - 0.2],
     [w.holder.x + 0.2, 1.5, w.holder.z - 0.08],
-    'box',
+    'coil',
   );
   add(
     'washBay.nozzle',
@@ -264,6 +264,6 @@ export function stableParts() {
     [w.nozzle.x + 0.04, w.nozzle.y + 0.15, w.nozzle.z + 0.04],
     'box',
   );
-  add('washBay.ring', 'metal', [xEnd - 0.05, 1.4, 1.93], [xEnd, 1.55, 2.07], 'box');
+  add('washBay.ring', 'metal', [xEnd - 0.06, 1.4, 1.9], [xEnd, 1.6, 2.1], 'ring');
   return parts;
 }
