@@ -161,6 +161,12 @@ function createSceneHooks(app, contextLoss) {
       };
     },
     gpuMemory: () => app.services.engine?.gpuMemory() ?? null,
+    // The state of the free texture files of the stable (STA-025a): { assets: { requested, loaded,
+    // failed, pending } }, null before the stable was built. Later tickets add fields.
+    stable() {
+      const state = app.services.engine?.stable?.debugState();
+      return state ? { assets: { ...state.assets } } : null;
+    },
   };
 }
 

@@ -1,15 +1,41 @@
 // Shared checks for smoke tests: console errors and forbidden files (rule 2).
+import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
+
+/** The files of the asset register (paths relative to public/); no other media file may be fetched. */
+const REGISTER = JSON.parse(
+  readFileSync(new URL('../../assets/manifest.json', import.meta.url), 'utf8'),
+);
+export const REGISTER_FILES = REGISTER.assets.flatMap((asset) => asset.files.map((f) => f.path));
+export const isRegisterFile = (pathname) =>
+  REGISTER_FILES.some((path) => pathname.endsWith(`/${path}`));
 
 const ALLOWED_FILES = [/\/icon\.svg$/, /\/generated\/[\w-]+\.png$/];
 const FORBIDDEN_EXT =
   /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg|mp3|wav|ogg|m4a|aac|flac|webm|mp4|glb|gltf|obj|fbx|ktx2?|basis|hdr|exr|woff2?|ttf|otf|eot)(\?|$)/i;
 
-export function watchPage(page) {
+/**
+ * Collects console errors and forbidden requests. With `allowBlockedMedia` the browser's lines
+ * "Failed to load resource" for files of the register (a test blocks them on purpose) go to
+ * `blocked` (url, text) instead of `errors`; console warnings are always collected in `warnings`.
+ */
+export function watchPage(page, { allowBlockedMedia = false } = {}) {
   const errors = [];
   const forbidden = [];
+  const blocked = [];
+  const warnings = [];
   page.on('console', (msg) => {
-    if (msg.type() === 'error' || /Missing text/.test(msg.text())) errors.push(msg.text());
+    if (msg.type() === 'warning') warnings.push(msg.text());
+    const url = msg.location()?.url ?? '';
+    if (
+      allowBlockedMedia &&
+      msg.type() === 'error' &&
+      /Failed to load resource/.test(msg.text()) &&
+      url &&
+      isRegisterFile(new URL(url).pathname)
+    ) {
+      blocked.push({ url, text: msg.text() });
+    } else if (msg.type() === 'error' || /Missing text/.test(msg.text())) errors.push(msg.text());
     // Chromium logs WebGL errors (e.g. deleting a handle of a lost context) only as warnings,
     // WebKit as errors: count both, so that Chromium catches what WebKit would
     else if (/WebGL: INVALID_/.test(msg.text())) errors.push(`[${msg.type()}] ${msg.text()}`);
@@ -18,12 +44,13 @@ export function watchPage(page) {
   page.on('request', (req) => {
     const url = req.url();
     const type = req.resourceType();
-    if (ALLOWED_FILES.some((re) => re.test(new URL(url).pathname))) return;
+    const pathname = new URL(url).pathname;
+    if (ALLOWED_FILES.some((re) => re.test(pathname)) || isRegisterFile(pathname)) return;
     if (['image', 'media', 'font'].includes(type) || FORBIDDEN_EXT.test(url)) {
       forbidden.push(`${type} ${url}`);
     }
   });
-  return { errors, forbidden };
+  return { errors, forbidden, blocked, warnings };
 }
 
 // Browsers in which WebGL MUST be available in the test (otherwise the test fails instead of

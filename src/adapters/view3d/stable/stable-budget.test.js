@@ -1,6 +1,7 @@
 // Limits, fixed gear allowance and memory of the stable (STA-012, rule 9 of the stable concept).
 import { beforeAll, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
+import { stableAssetPlan } from './stable-asset-plan.js';
 import { createGpuTracker } from '../../../../tests/support/gpu-tracker.js';
 import { sceneStats } from '../../../../tests/support/scene-stats.js';
 import { createGpuEpoch, detachFromLostContext } from '../resilience.js';
@@ -11,7 +12,6 @@ import {
   GEAR_ALLOWANCE,
   STABLE_LIMITS,
   STABLE_STATIC_MB,
-  STABLE_TEXTURES,
   gearAllowance,
   horseLoad,
   stableHorses,
@@ -38,19 +38,24 @@ const occupied = (size) => ALL_BOXES.map((box) => ({ box, size }));
 
 describe('limits', () => {
   it('holds the limits of the architecture per level and is frozen', () => {
-    expect(STABLE_LIMITS.low).toEqual({ triangles: 40000, drawCalls: 20, staticTriangles: 5500 });
+    // STA-025a: the limits of the whole plan of STA-025a + STA-025b (before: 40000 / 20 / 5500,
+    // 50000 / 24 / 8000, 110000 / 30 / 9000)
+    expect(STABLE_LIMITS.low).toEqual({ triangles: 42500, drawCalls: 22, staticTriangles: 8000 });
     expect(STABLE_LIMITS.medium).toEqual({
-      triangles: 50000,
-      drawCalls: 24,
-      staticTriangles: 8000,
+      triangles: 51500,
+      drawCalls: 26,
+      staticTriangles: 9500,
     });
-    expect(STABLE_LIMITS.high).toEqual({ triangles: 110000, drawCalls: 30, staticTriangles: 9000 });
+    expect(STABLE_LIMITS.high).toEqual({
+      triangles: 110500,
+      drawCalls: 30,
+      staticTriangles: 9500,
+    });
     expect(Object.isFrozen(STABLE_LIMITS)).toBe(true);
     expect(Object.isFrozen(STABLE_LIMITS.low)).toBe(true);
   });
 
-  it('holds the texture sizes and the static megabytes per level', () => {
-    expect(STABLE_TEXTURES).toEqual({ low: 128, medium: 256, high: 512 });
+  it('holds the static megabytes per level', () => {
     expect(STABLE_STATIC_MB).toEqual({ low: 1.5, medium: 1.75, high: 2 });
   });
 });
@@ -206,7 +211,9 @@ describe('horseLoad', () => {
 
 describe('estimateStableMB', () => {
   const WINDOW = { cssWidth: 1280, cssHeight: 800, devicePixelRatio: 1 };
-  const textureMB = (level) => (2 * STABLE_TEXTURES[level] ** 2 * 4 * (4 / 3)) / MIB;
+  // the textures of the plan of the level, RGBA with a full mipmap chain (STA-025a)
+  const textureMB = (level) =>
+    stableAssetPlan(level).reduce((sum, { edge }) => sum + (edge ** 2 * 4 * (4 / 3)) / MIB, 0);
 
   it('takes the same context shapes as the arena estimate, also none at all', () => {
     for (const ctx of [undefined, {}, { cssWidth: 640 }, WINDOW]) {
@@ -451,7 +458,7 @@ describe('the real stable scene', () => {
     }
   });
 
-  it('builds both textures with the edge of the level', () => {
+  it('builds the canvas stand-ins of wood and straw with the edge of the level', () => {
     for (const level of LEVELS) {
       const stable = build(level);
       const edges = new Set();
@@ -460,7 +467,7 @@ describe('the real stable scene', () => {
           if (m?.map && !m.map.isDataTexture) edges.add(m.map.image.width); // not the effect sprite
         }
       });
-      expect([...edges]).toEqual([STABLE_TEXTURES[level]]);
+      expect([...edges]).toEqual([{ low: 128, medium: 256, high: 512 }[level]]);
       stable.dispose();
     }
   });

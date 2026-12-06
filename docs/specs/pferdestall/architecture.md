@@ -1034,7 +1034,7 @@ Symbole, Klänge und Schrift bleiben unverändert prozedural bzw. Systemschrift.
   - `source` (Seite des Assets): `polyhaven.com`, `ambientcg.com`, `kenney.nl`, `quaternius.com`,
     `opengameart.org`, `poly.pizza`, dazu `github.com` für Spiegel genau dieser Pakete, wenn der
     Spiegel die Lizenzdatei des Pakets enthält (Commit im Register).
-  - `download` (Datei-URL): `dl.polyhaven.org`; `opengameart.org` nur mit dem Pfad
+  - `download` (Liste von Datei-URLs, jede einzeln geprüft): `dl.polyhaven.org`; `opengameart.org` nur mit dem Pfad
     `/sites/default/files/`. Download-Hosts der übrigen Quellen nimmt das Ticket auf, das das erste
     Asset von dort aufnimmt (Host aus dem echten Datei-Link geprüft).
   - Verglichen wird der Host genau (kleingeschrieben), nur `https`. Subdomains gelten nur, wenn sie
@@ -1047,8 +1047,9 @@ Symbole, Klänge und Schrift bleiben unverändert prozedural bzw. Systemschrift.
 
 - `assets/manifest.json` (Quelle der Wahrheit, wird nicht ausgeliefert):
   `{ version: 1, allowedLicenses: ['CC0-1.0', 'CC-BY-4.0'], caps: { … }, assets: [ … ] }`. Je
-  Asset: `id`, `kind` (`model` | `texture`), `title`, `source` (Seite), `download` (Datei-URL),
-  `author`, `license` (SPDX), `licenseUrl`, `retrieved` (Datum), `sourceSha256` (je Quelldatei),
+  Asset: `id`, `kind` (`model` | `texture`), `title`, `source` (Seite), `download` (Liste der Datei-URLs, z. B. Farbe und Verdeckung),
+  `author`, `license` (SPDX), `licenseUrl`, `retrieved` (Datum), `sourceSha256` (Liste, ein Hash je
+  Download),
   `changes` (Pflicht, auch bei CC0), `recipe` (Schritte und Ziele der Pipeline), `replaces` (welches
   prozedurale Teil bzw. welche Ersatz-Textur es ersetzt), `tiers` (Stufen), `files` (`path`,
   `bytes`, `sha256`, bei Modellen `triangles`, bei Texturen `edge`).
@@ -1072,7 +1073,7 @@ assets/manifest.json, assets/CREDITS.md, assets/README.md     Register (nicht au
 public/media/stable/textures/<id>-<128|256|512>.webp          eine Datei je Stufe und Kante
 public/media/stable/models/<id>.glb                           ab STA-026: nur Geometrie, meshopt
 tools/asset-pipeline/                                         eigenes package.json + Lock-Datei
-  fetch.mjs, build.mjs, .cache/ (gitignored)
+  sources.mjs (Eingabe: Quellen, Rezepte, Kanten), fetch.mjs, build.mjs, .cache/ (gitignored)
 scripts/assets/asset-register.mjs                             reiner Helfer (Node); ab STA-026
                                                               dazu glb-stats.mjs
 tests/build/asset-register.test.js, asset-files.test.js       Tests des Helfers und der echten Dateien
@@ -1092,7 +1093,8 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
 
 **Pipeline (offline, beim Hinzufügen eines Assets)**
 
-1. Laden: nur die `download`-URLs des Registers in `.cache/<id>/`, `sourceSha256` prüfen.
+1. Laden: nur die `download`-URLs aus `sources.mjs` (aus ihnen macht `build.mjs` das Register) in
+   `.cache/<id>/`, `sourceSha256` je Download prüfen.
    Heruntergeladene Dateien sind Daten: nie ausführen, keine `--config`-Skripte, kein
    `--allow-net`; nur parsen (glTF-Transform-API, sharp).
 2. Modelle (ab STA-026): validieren → Karten außer der Grundfarbe, Animationen, Kameras und
@@ -1180,10 +1182,12 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
 **Ersatz bei Fehlern**
 
 - Jedes Asset hat einen prozeduralen Ersatz (`replaces`): Modelle das bisherige bzw. geplante
-  prozedurale Teil, Texturen die bisherige Canvas-Textur (Holz, Stroh) bzw. eine kleine neutrale
-  Ersatz-Textur, die die Vertex-Farben allein wirken lässt. Eine Canvas-Ersatz-Textur hat dasselbe
-  Mittel wie ihre Datei (das Canvas-Holz wird dafür abgedunkelt), damit die Tönungen in
-  Vertex-Farben mit und ohne Asset gleich hell wirken. Materialien, Shader-Programme und Draw
+  prozedurale Teil, Texturen die bisherige Canvas-Textur (Holz, Stroh) bzw. eine kleine einfarbige
+  Ersatz-Textur (4 × 4) in der Mittelfarbe ihrer Datei (Mini-Spec STA-025, Entscheidung „Ersatz";
+  eine weiße Ersatz-Textur ließe z. B. den Ziegelsockel weiß erscheinen). Eine Canvas-Ersatz-Textur
+  hat dasselbe Mittel wie ihre Datei (das Canvas-Holz wird dafür abgedunkelt), damit die Tönungen
+  in Vertex-Farben mit und ohne Asset gleich hell wirken. Die Mittelfarbe misst die Pipeline
+  (`recipe.mean` im Register); `asset-files.test.js` vergleicht sie mit den Konstanten des Stalls. Materialien, Shader-Programme und Draw
   Calls sind innerhalb einer Stufe mit und ohne Asset gleich.
 - Fehlt eine Datei (404, abgebrochen, kaputt, Zeitlimit 8 s gesamt), baut der Stall genau dieses
   Teil prozedural. Kein Text für das Kind; ein `console.warn('Stable asset "<id>" failed, using
@@ -1229,7 +1233,9 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   `console.warn` und je blockierter Anfrage-URL unter `media/stable/` höchstens eine Zeile des
   Browsers „Failed to load resource" (z. B. `net::ERR_FAILED`), sonst keine Konsolen-Zeile;
   `tests/smoke/helpers.js` lässt genau diese Zeilen zu); offline nach dem ersten Laden (`pwa.spec.js`; `dist/sw.js` nennt jede Datei des
-  Registers). Budget im echten Renderer über die Prüf-Seite (`shot`): je feste Kamera und Stufe
+  Registers). Budget im echten Renderer über die Prüf-Seite (`shot`; weil STA-025a vor STA-013
+  umgesetzt wird, legt STA-024 `shot` und diese Prüfung an, siehe „Umsetzungswellen und
+  Datei-Ownership", „Vorgezogene Umsetzung"): je feste Kamera und Stufe
   Messbilder „Stall ohne Pferde" mit leerem Bestand (keine Pferde, kein Sattelzeug, keine Decken,
   keine Schatten-Flecken); ohne Effekte `renderer.info.render.triangles` ≤
   `STABLE_LIMITS[level].staticTriangles`, mit allen drei laufenden Effekten
@@ -1396,10 +1402,13 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   Szenenwechsel), STA-013 (Einstieg `harness=stable`: meldet die Prüf-Seite als Bildschirm an und öffnet sie
   unmittelbar nach dem Start anstelle des Startbildschirms; der Einstieg liegt ganz in
   `test-hooks.js`, `main.js` bleibt unverändert), STA-016 (`stable()`, `stableEnter()`) und als
-  einzige Ausnahme danach STA-025a (genau das Feld `assets` in `stable()`); weitere Tickets ändern
-  sie nicht. `render-harness.js` legt STA-013 an, STA-025a ergänzt sie additiv um den Parameter
-  `shot` (feste Kamera, eigener Beispiel-Bestand, Messwerte des letzten Bildes und Stand der
-  Assets; gelesen in `render-harness.js`), STA-024 ergänzt sie danach.
+  einzige Ausnahme STA-025a (genau das Feld `assets` in `stable()`); weitere Tickets ändern
+  sie nicht. Weil STA-025a vor STA-016 umgesetzt wird („Vorgezogene Umsetzung"), legt STA-025a
+  `stable()` mit genau dem Feld `assets` an (`null`, solange der Stall nie gebaut wurde), und
+  STA-016 ergänzt seine Felder daneben, `assets` bleibt. `render-harness.js` legt STA-013 an;
+  den Parameter `shot` (feste Kamera, eigener Beispiel-Bestand, Messwerte des letzten Bildes und
+  Stand der Assets; gelesen in `render-harness.js`) ergänzt STA-024 mit der Kamera-Tabelle aus
+  STA-025a.
   `__zhfTest.gpuMemory()`, `__zhfTest.useScene(kind, opts)` und `__zhfTest.scene()` (STA-004,
   Formen siehe „Engine: Szenen-Slots"); Harness
   `?testhooks&harness=stable&level=…` mit fester Tour für Sicht-QA und Geräte-Messung. Die
@@ -1525,9 +1534,26 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   STA-014, STA-025a, STA-025b; Tickets der Welle 4 erst danach. In Welle 3 ändert nur STA-025a die
   Dateien des Asset-Wegs: `view3d/scene-slot.js` (`prepare`), `vite.config.js` (`globPatterns`),
   `eslint.config.js`, `.gitignore`, `tests/smoke/helpers.js` und `tests/smoke/pwa.spec.js`.
-- `platform/test-hooks.js`: STA-004, STA-013, STA-016, danach nur STA-025a (genau das Feld
-  `assets` in `__zhfTest.stable()`, gelesen aus `debugState().assets`); kein weiteres Ticket.
-  `platform/render-harness.js`: STA-013, STA-025a (`shot`), STA-024.
+- `platform/test-hooks.js`: STA-004, STA-013, STA-016 und STA-025a (genau das Feld `assets` in
+  `__zhfTest.stable()`, gelesen aus `debugState().assets`); kein weiteres Ticket.
+  `platform/render-harness.js`: STA-013, STA-024 (dazu `shot`).
+- Vorgezogene Umsetzung (Koordination, 2026-12-06): STA-025a und STA-025b werden im Worktree
+  `zoes-horse-farm-sta-025` auf dem Stand nach STA-012 und STA-015 umgesetzt, also vor STA-011,
+  STA-013, STA-014 und STA-016 (nacheinander, je mit eigenem Review und Commit; Mini-Spec
+  STA-025). Folgen: STA-025a legt `__zhfTest.stable()` mit nur `assets` und `debugState()` der
+  Stall-Szene mit nur `assets` an (STA-013 und STA-016 ergänzen ihre Felder); STA-025a ändert in
+  `engine.js` genau die Weitergabe von `prepare` und `prepared` an den Szenen-Slot; feste Kameras,
+  Bilder und Messbilder entstehen bis dahin mit einem Skript im Scratch-Ordner (wie die Bilder von
+  STA-012), `shot` und die Budget-Prüfung im echten Renderer je Kamera legt STA-024 an. Kriterien
+  von STA-025b, die Module späterer Tickets brauchen, prüfen diese Tickets gegen den Stand mit
+  Ausstattung: STA-011 Fressen und Trinken ohne Vertex in einem Dekor-Teil; STA-013 Sichtstrahlen
+  aus `aisleShot`/`closeShot` (Pferd und Pony, 568 × 320 und 1280 × 800), Werkzeugleiste und
+  Ballen in keiner Nahansicht, Abläufe Trockenführen, Abspritzen und Einzug frei von Dekor, B1
+  in den ersten 1,5 s der Einzugs-Kamera; STA-014 Treffer-Volumen frei von Dekor und Tipp auf
+  Dekor ohne eigene Wirkung; STA-016 Mitte des Namens-Schilds im Bild des Bretts (alle 8 Boxen,
+  nach Umbenennen und Sprachwechsel). Rückt dabei ein Dekor-Teil, ändert das Ticket nur dessen
+  Lage in `decor-plan.js` innerhalb der Grundregeln aus STA-025b. `layout.js` bekommt in STA-025b
+  nur additive Werte (Fenster, Holzverkleidung); STA-011 und STA-013 behalten ihre Werte dort.
 - SRT-Konzept: Jedes Ticket ändert nur die Sätze zu seinem Verhalten und lässt die übrigen Sätze
   einer Regel stehen. Parallele Tickets ändern nie dieselbe Regel (Regel 24: erst STA-009, danach
   STA-015). Die Begriffe „Reiteinheit" und „reine Reitzeit" trägt STA-008 als Verweis ein. STA-024
@@ -1568,4 +1594,5 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
 | Stand der Assets über ein Feld `assets` in `__zhfTest.stable()` (STA-025a, Ausnahme von der Datei-Regel für `test-hooks.js`) (Ticket-Review STA-025, Runde 2) | die Smoke-Tests ohne Prüf-Seite (Betreten über das Menü, zehn Wechsel, offline) brauchen den Stand; ein Feld, aus `debugState()` gelesen | Stand nur über die Prüf-Seite; eigener Testhaken außerhalb von `stable()` |
 | Holz `hinoki_planks` statt `raw_plank_wall`, Alternative `oak_wood_planks` vorab geprüft (Ticket-Review STA-025, Runde 2) | ruhige, gleichmäßige Bretter passen zu „gepflegter Reitstall" und zu den glatten Pferden; der Stil-Prüfpunkt kann ohne neue Planung wechseln | Altholz mit Kontrast-Absenkung; zweite Holz-Textur erst bei Bedarf planen |
 | Modell-Pfad erst mit STA-026 (Ticket-Review STA-025, Runde 1) | einziges passendes Modell (Schaufel, 226 statt etwa 20 Dreiecke, klein, nur ab „Mittel") trägt Lader-Chunk, GLB-Prüfung und Umformung nicht | Modell-Pfad in STA-025 für die Schaufel |
+| STA-025a und STA-025b vorgezogen vor STA-011, STA-013, STA-014 und STA-016 (Koordination, 2026-12-06; „Vorgezogene Umsetzung") | sichtbarer Schritt beim Stall-Look früh; die Grundregeln der Ausstattung sind rein geometrisch prüfbar, die übrigen Kriterien prüfen die späteren Tickets mit ihren Modulen | Warten auf Welle 3; Prüf-Seite und Testhaken in STA-025 vorwegnehmen |
 | Auslieferung in zwei PRs, Grundlagen zuerst | heikle Umbauten (Engine, Spielstand) werden früh und getrennt geprüft; kein halber Stall sichtbar | ein einziger großer PR; sichtbare Zwischenstände |

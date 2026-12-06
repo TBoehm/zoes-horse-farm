@@ -342,3 +342,32 @@ describe('scene switch hooks (STA-004)', () => {
     });
   });
 });
+
+describe('stable hook (STA-025a)', () => {
+  const install = (services) => {
+    const target = {};
+    installTestHooks({ app: fakeApp(services), store: { get: () => ({}) }, inputMode: {}, target });
+    return target.__zhfTest;
+  };
+  const assets = { requested: ['a'], loaded: ['a'], failed: [], pending: 0 };
+
+  it('is null without an engine and before the stable was built', () => {
+    expect(install({}).stable()).toBeNull();
+    expect(install({ engine: { stable: null } }).stable()).toBeNull();
+  });
+
+  it('reads the state of the assets of the stable scene anew at every call', () => {
+    let state = assets;
+    const hooks = install({ engine: { stable: { debugState: () => ({ assets: state }) } } });
+    expect(hooks.stable()).toEqual({ assets });
+    state = { ...assets, pending: 2 };
+    expect(hooks.stable().assets.pending).toBe(2);
+  });
+
+  it('has exactly the key assets (later tickets add their own)', () => {
+    const hooks = install({
+      engine: { stable: { debugState: () => ({ assets, other: 1 }) } },
+    });
+    expect(Object.keys(hooks.stable())).toEqual(['assets']);
+  });
+});

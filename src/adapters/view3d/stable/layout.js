@@ -8,9 +8,13 @@
 //                           sign, place } of box 1..8, in world coordinates; throws for others
 //   horsePlace(box, size) { x, z, heading, scale, chestX } of a 'horse' or 'pony' (heading is the
 //                           rotation about Y of horse.object; the head points to -X, the head wall)
-//   stableParts()         the fixed parts as axis-aligned boxes { name, material, min, max, shape? }
-//                         with material 'shell' | 'wood' | 'metal' | 'light'; the meshes stable-shell,
-//                         stable-wood, stable-metal and stable-lamps are built from them
+//   stableParts(level)    the fixed parts as axis-aligned boxes { name, material, min, max, shape? }
+//                         with material 'shell' | 'wood' | 'metal' | 'light' | 'paving' | 'brick' |
+//                         'tiles' | 'rubber' (STA-025a: the aisle floor, the plinths and the wash bay
+//                         surfaces are cut out of the shell along the material borders; the tiles and
+//                         the rubber floor only from 'medium' up); one mesh per material (stable-shell,
+//                         stable-wood, stable-metal, stable-lamps, stable-paving, stable-brick,
+//                         stable-tiles, stable-rubber)
 //
 // The fronts, doors, bars and rails are not in stableParts(): they switch (props.js), and
 // boxLayout(box) tells where they stand. Everything that belongs to a box stands at the same place
@@ -169,8 +173,13 @@ const part = (name, material, min, max, shape) =>
     ...(shape ? { shape } : {}),
   });
 
+/** Height up to which the aisle wall, the entrance and the end of the row are brick. */
+const BRICK_HEIGHT = 1.2;
+/** Height up to which the wash bay walls are tiled (from 'medium' up). */
+const TILE_HEIGHT = 1.6;
+
 /** All fixed parts of the stable as axis-aligned boxes (see the header). */
-export function stableParts() {
+export function stableParts(level = 'low') {
   const parts = [];
   const add = (name, material, [x0, y0, z0], [x1, y1, z1], shape) =>
     parts.push(part(name, material, { x: x0, y: y0, z: z0 }, { x: x1, y: y1, z: z1 }, shape));
@@ -179,7 +188,11 @@ export function stableParts() {
   const rowEnd = L.aisle.x1; // outer end of the box row (without the wall of 0.1 m)
   const f = L.front;
 
-  add('floor', 'shell', [-WALL, -0.1, -INNER - WALL], [xEnd + WALL, 0, L.aisle.z1 + WALL]);
+  // floor: the box row (under the bedding) and the wash bay stay shell, the aisle is paving
+  const tiled = level !== 'low';
+  add('floor', 'shell', [-WALL, -0.1, -INNER - WALL], [xEnd + WALL, 0, 0]);
+  add('floor.wash', 'shell', [L.washBay.x0, -0.1, 0], [xEnd + WALL, 0, L.aisle.z1 + WALL]);
+  add('floor.aisle', 'paving', [-WALL, -0.1, 0], [L.washBay.x0, 0, L.aisle.z1 + WALL]);
   add('ceiling', 'shell', [-WALL, H, -INNER - WALL], [xEnd + WALL, H + 0.1, L.aisle.z1 + WALL]);
   for (let i = 0; i <= BOX_COUNT + 1; i += 1) {
     const x = Math.min(i * PITCH, xEnd - 0.2);
@@ -189,15 +202,27 @@ export function stableParts() {
   // outer walls: rear wall (wood below, plaster above), aisle wall with windows, end walls
   add('rearWall.lower', 'wood', [-WALL, 0, -INNER - WALL], [rowEnd, f.woodHeight, -INNER]);
   add('rearWall.upper', 'shell', [-WALL, f.woodHeight, -INNER - WALL], [rowEnd, H, -INNER]);
-  add('aisleWall', 'shell', [-WALL, 0, L.aisle.z1], [xEnd + WALL, H, L.aisle.z1 + WALL]);
-  add('washBay.sideWall', 'shell', [rowEnd, 0, -WALL], [xEnd + WALL, H, 0]);
-  add('washBay.endWall', 'shell', [xEnd, 0, -WALL], [xEnd + WALL, H, L.aisle.z1]);
+  // brick plinth up to 1.2 m, plaster above (the parts keep the name of the plaster part and get
+  // the brick part as `<name>.lower`)
+  const plinth = (name, [x0, z0, x1, z1]) => {
+    add(`${name}.lower`, 'brick', [x0, 0, z0], [x1, BRICK_HEIGHT, z1]);
+    add(name, 'shell', [x0, BRICK_HEIGHT, z0], [x1, H, z1]);
+  };
+  plinth('aisleWall', [-WALL, L.aisle.z1, xEnd + WALL, L.aisle.z1 + WALL]);
+  // the wash bay walls: tiles up to 1.6 m from 'medium' up, plain plaster on 'low'
+  const washWall = (name, [x0, z0], [x1, z1]) => {
+    if (!tiled) return add(name, 'shell', [x0, 0, z0], [x1, H, z1]);
+    add(`${name}.lower`, 'tiles', [x0, 0, z0], [x1, TILE_HEIGHT, z1]);
+    return add(name, 'shell', [x0, TILE_HEIGHT, z0], [x1, H, z1]);
+  };
+  washWall('washBay.sideWall', [rowEnd, -WALL], [xEnd + WALL, 0]);
+  washWall('washBay.endWall', [xEnd, -WALL], [xEnd + WALL, L.aisle.z1]);
   // the entrance: two jambs and a lintel (the opening stays free: z 0.5 .. 3.5, y up to 3.0)
-  add('entrance.west', 'shell', [-WALL, 0, -INNER - WALL], [0, H, 0.5]);
-  add('entrance.east', 'shell', [-WALL, 0, 3.5], [0, H, L.aisle.z1 + WALL]);
+  plinth('entrance.west', [-WALL, -INNER - WALL, 0, 0.5]);
+  plinth('entrance.east', [-WALL, 3.5, 0, L.aisle.z1 + WALL]);
   add('entrance.lintel', 'shell', [-WALL, 3.0, 0.5], [0, H, 3.5]);
   // the end wall of box 8 towards the wash bay
-  add('boxRow.endWall', 'shell', [rowEnd - WALL, 0, -INNER], [rowEnd, H, 0]);
+  plinth('boxRow.endWall', [rowEnd - WALL, -INNER, rowEnd, 0]);
 
   // windows in the aisle wall, light, at the back of the aisle (z above 3.85)
   for (let i = 0; i < BOX_COUNT + 1; i += 1) {
@@ -236,7 +261,7 @@ export function stableParts() {
 
   // wash bay: floor inlay, drain, hose with holder, tie ring
   const w = L.washBay;
-  add('washBay.floor', 'shell', [w.x0, 0, w.z0], [w.x1, 0.004, w.z1]);
+  add('washBay.floor', tiled ? 'rubber' : 'paving', [w.x0, 0, w.z0], [w.x1, 0.004, w.z1]);
   add(
     'washBay.drain',
     'metal',

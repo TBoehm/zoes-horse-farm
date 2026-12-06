@@ -1,7 +1,8 @@
 // Graphics quality levels (concept rules 3, 4): presets, GPU memory budget and the downgrade
 // governor (the upgrade governor is in quality-upgrade.js). Pure, no three.js.
 import { FOREGROUND_GRACE_S, GRAPHICS_LEVELS } from '../../application/graphics-levels.js';
-import { STABLE_STATIC_MB, STABLE_TEXTURES, horseLoad } from './stable/stable-budget.js';
+import { STABLE_STATIC_MB, horseLoad } from './stable/stable-budget.js';
+import { stableAssetPlan } from './stable/stable-asset-plan.js';
 
 export const QUALITY_PRESETS = Object.freeze({
   low: Object.freeze({
@@ -261,19 +262,21 @@ function sceneContentMB(preset) {
 
 /**
  * GPU memory (MiB) the stable needs on a level (rule 9 of the stable concept: never more than the
- * arena on the same level). Counted: the drawing buffer like the arena, the baseline, the two stable
- * textures with mipmaps, the geometry, instance buffers and effect pools of the stable
- * (STABLE_STATIC_MB, which also covers the 32 px effect sprite) and the horses (`horses`:
- * [{ size, tier, detail, focus }], see
- * stable/stable-budget.js). There is no shadow map, no environment map and no scenery;
+ * arena on the same level). Counted: the drawing buffer like the arena, the baseline, the textures
+ * of the plan of the level (stable/stable-asset-plan.js) with mipmaps, the geometry, instance
+ * buffers and effect pools of the stable (STABLE_STATIC_MB, which also covers the 32 px effect
+ * sprite) and the horses (`horses`: [{ size, tier, detail, focus }], see stable/stable-budget.js).
+ * There is no shadow map, no environment map and no scenery;
  * `ctx.textures` (the textures of the arena) is not read. ctx: like estimateGpuMemoryMB.
  */
 export function estimateStableMB(preset, ctx = {}, { horses = [] } = {}) {
   const m = GPU_MEMORY_MODEL;
-  const level = STABLE_TEXTURES[preset.level] ? preset.level : 'low';
-  const edge = STABLE_TEXTURES[level];
-  // wood and straw: two RGBA textures with a full mipmap chain
-  const textureBytes = 2 * edge * edge * m.textureBytesPerTexel * m.textureMipFactor;
+  const level = STABLE_STATIC_MB[preset.level] ? preset.level : 'low';
+  // every texture of the plan: RGBA with a full mipmap chain
+  const textureBytes = stableAssetPlan(level).reduce(
+    (sum, { edge }) => sum + edge * edge * m.textureBytesPerTexel * m.textureMipFactor,
+    0,
+  );
   const bytes = frameBufferBytes(preset, ctx) + textureBytes + horseLoad(horses).bytes;
   return bytes / MIB + m.baselineMB + STABLE_STATIC_MB[level];
 }

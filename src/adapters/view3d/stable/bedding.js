@@ -121,6 +121,9 @@ export function strawSpots(rng, count) {
 /** Straws on the bedding of one box, by level. */
 const STRAWS_PER_BOX = Object.freeze({ low: 6, medium: 10, high: 16 });
 
+/** Share of the texture height that the side faces of the bedding slab show. */
+const SIDE_STRIP = 0.04;
+
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
 const color = new THREE.Color();
 
@@ -130,6 +133,12 @@ export function createBeddingSet({ materials, rng, level = 'low', release = rele
 
   const slab = new THREE.BoxGeometry(1, 1, 1);
   slab.translate(0, 0.5, 0);
+  // the side faces are about 0.1 m high but 3.4 m wide: sample a thin strip of the texture instead
+  // of all of it, or the straw is stretched into streaks (the top keeps the whole texture)
+  const slabUv = slab.attributes.uv;
+  for (let i = 0; i < slabUv.count; i += 1) {
+    if (Math.abs(slab.attributes.normal.getY(i)) < 0.5) slabUv.setY(i, slabUv.getY(i) * SIDE_STRIP);
+  }
   const bedding = instanced('stable-bedding', slab, materials.bedding, BOXES.length);
   for (let i = 0; i < BOXES.length; i += 1) bedding.setColorAt(i, color.setRGB(1, 1, 1));
 

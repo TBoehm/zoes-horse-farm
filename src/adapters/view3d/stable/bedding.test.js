@@ -209,6 +209,19 @@ describe('bedding meshes', () => {
     return mesh.geometry.boundingBox.clone().applyMatrix4(matrixAt(mesh, i));
   };
 
+  it('maps the thin side faces of the bedding to a thin strip of the texture, not all of it', () => {
+    const slab = make().bedding.geometry;
+    const uv = slab.attributes.uv;
+    const normal = slab.attributes.normal;
+    let sides = 0;
+    for (let i = 0; i < uv.count; i += 1) {
+      if (Math.abs(normal.getY(i)) > 0.5) continue; // top and bottom keep the whole texture
+      sides += 1;
+      expect(uv.getY(i)).toBeLessThanOrEqual(0.05 + 1e-6);
+    }
+    expect(sides).toBe(16);
+  });
+
   it('names its meshes and has one bedding instance per box, five heaps and n straws per box', () => {
     for (const [level, n] of [
       ['low', 6],

@@ -6,3 +6,6 @@ playwright-report/
 coverage/
 *.log
 .DS_Store
+
+# asset pipeline: downloaded sources and 3x3 seam views
+tools/asset-pipeline/.cache/

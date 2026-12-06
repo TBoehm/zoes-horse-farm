@@ -1,11 +1,15 @@
-// The things in the stable (STA-012): textures and materials, the fixed building as merged
+// The things in the stable (STA-012, STA-025): textures and materials, the fixed building as merged
 // geometry, the fronts of the boxes (wood, bars, door, rails) that fade in and out by ordered
-// dithering, and manger, hay, trough and water. Everything is made at run time (rule 2 of the
-// springreiten concept: no image, font or model files). Positions come from layout.js only.
+// dithering, and manger, hay, trough and water. The shapes are made at run time; the surfaces carry
+// free CC0 textures (STA-025a, loaded by view3d/assets and handed in), and every texture has a
+// built-in stand-in made here (canvas wood and straw, a 4 x 4 colour for the rest) that looks like
+// it, so a missing file only makes the stable look simpler. Positions come from layout.js only.
 //
-//   createStableTextures(level, rng)      { wood, straw } canvas textures, 128 / 256 / 512 per level
+//   createStableTextures(level, assets)   { [id]: texture } for the plan of the level: the file of
+//                                         `assets` or its stand-in (see createFallbackTexture)
 //   createStableMaterials(textures)       every material of the stable by name
-//   buildPartGeometries(parts)            { shell, wood, metal, light } merged from stableParts()
+//   buildPartGeometries(parts, level)     { shell, wood, metal, light, paving, brick, tiles, rubber }
+//                                         merged from stableParts(level)
 //   createFrontSet(materials)             the switchable fronts: apply(box, { reveal, door })
 //   createFittings(materials, rng)        manger, hay, trough, water: setHay(box, k), setWater(box, k)
 //   patchReveal(material)                 ordered dithering by the instance attribute `aReveal`
@@ -15,8 +19,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { STABLE_LAYOUT, barOffsets, boxLayout } from './layout.js';
-import { createCanvas } from '../textures.js';
-import { STABLE_TEXTURES } from './stable-budget.js';
+import { createCanvas, createRng } from '../textures.js';
+import { stableAssetPlan } from './stable-asset-plan.js';
 
 export const REVEAL_KEY = 'stable-reveal';
 /** The posts of the door opening end this far from the front plane, before the door blade (z0). */
@@ -78,12 +82,72 @@ export const COLORS = Object.freeze({
   bars: 0x8f9aa5,
 });
 
+/**
+ * Mean colour (sRGB 0..1) of every texture file, measured by the pipeline (`recipe.mean` in the
+ * register; tests/build/asset-files.test.js compares them). The stand-ins have the same mean and the
+ * tints below are rated against it, so the stable looks equally bright with and without the files.
+ */
+export const FALLBACK_MEAN = Object.freeze({
+  'stable-wood': Object.freeze([0.585, 0.454, 0.315]),
+  'stable-straw': Object.freeze([0.784, 0.631, 0.384]),
+  'stable-paving': Object.freeze([0.479, 0.407, 0.323]),
+  'stable-brick': Object.freeze([0.505, 0.344, 0.245]),
+  'stable-plaster': Object.freeze([0.754, 0.718, 0.705]),
+  'stable-tiles': Object.freeze([0.776, 0.751, 0.69]),
+  'stable-rubber': Object.freeze([0.37, 0.381, 0.427]),
+});
+
+/** Each stand-in draws its random numbers from its own seed: the rng of the scene is not touched. */
+export const FALLBACK_SEED = Object.freeze({ 'stable-wood': 0x5701, 'stable-straw': 0x5702 });
+
+/** Metres of the world per repetition of a texture (uv are in metres). Straw: see STRAW_REPEAT. */
+export const TEXTURE_REPEAT_M = Object.freeze({
+  'stable-wood': 1.9,
+  'stable-paving': 2.0,
+  'stable-brick': 2.0,
+  'stable-plaster': 2.5,
+  // the file shows 16 columns and 5 rows of tiles: 15 cm x 48 cm, a little bigger than real ones so
+  // that they read as tiles at the distance of the camera
+  'stable-tiles': 2.4,
+  'stable-rubber': 2.0,
+});
+/** The bedding slab has uv 0..1 over its face, which is 3.4 m wide: about one metre per repetition. */
+const STRAW_REPEAT = 3.4;
+
+const linearOf = (srgb) => {
+  const c = new THREE.Color().setRGB(srgb[0], srgb[1], srgb[2], THREE.SRGBColorSpace);
+  return [c.r, c.g, c.b];
+};
+const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/**
+ * Vertex colour (linear, may be over 1) that makes a surface with the texture `id` look like the
+ * colour `hex` on average: target divided by the mean of the texture.
+ */
+export function tintToward(id, hex) {
+  const target = new THREE.Color(hex);
+  const mean = linearOf(FALLBACK_MEAN[id]);
+  return [target.r / mean[0], target.g / mean[1], target.b / mean[2]];
+}
+
+/** Target linear luminance of the wood cladding of the rear wall below 1.2 m (the trough corner). */
+export const WOOD_CLADDING_LUMINANCE = 0.45;
+const woodMeanLuminance = luminance(linearOf(FALLBACK_MEAN['stable-wood']));
+/** Grey tint with which the cladding reaches that luminance: target / mean of the wood file. */
+export const WOOD_CLADDING_TINT = WOOD_CLADDING_LUMINANCE / woodMeanLuminance;
+
+/** Aisle paving and wash bay colours (sRGB hex): the paving is light and warm, the wash bay darker. */
+const AISLE_PAVING = 0xc9bca6;
+const WASH_PAVING_LOW = 0x4a4f55;
+const RUBBER = 0x6e7378;
+const TILES = 0xe8e4da;
+const BRICK = 0xc4a08c;
+
+/** [pattern, sRGB hex colour] of the parts that partColor does not handle by their material. */
 const PART_COLORS = [
-  [/^washBay\.floor/, 0xa9c4d6],
   [/^floor/, 0xd2c9b6],
   [/^ceiling/, 0xf6f1e6],
   [/^beam/, COLORS.rail],
-  [/^(rearWall\.lower|partition\.\d+\.wood)$/, COLORS.woodWall],
   [/^partition\.\d+\.(rail|base)/, COLORS.rail],
   [/^partition\.\d+\.bar/, COLORS.bars],
   [/^washBay\.drain/, 0x6c757d],
@@ -96,7 +160,30 @@ const PART_COLORS = [
 ];
 const SHELL_COLOR = 0xf2eadb;
 
-function partColor(name) {
+/**
+ * Colour of a part. Surfaces with a file texture get a tint that divides by the mean of the texture
+ * (see tintToward); shell parts do so from "medium" up, where the shell carries the plaster texture.
+ */
+function partColor(part, level) {
+  const { name, material } = part;
+  if (material === 'paving') {
+    return tintToward('stable-paving', /^washBay/.test(name) ? WASH_PAVING_LOW : AISLE_PAVING);
+  }
+  if (material === 'brick') return tintToward('stable-brick', BRICK);
+  if (material === 'tiles') return tintToward('stable-tiles', TILES);
+  if (material === 'rubber') return tintToward('stable-rubber', RUBBER);
+  if (name === 'rearWall.lower') {
+    return [WOOD_CLADDING_TINT, WOOD_CLADDING_TINT, WOOD_CLADDING_TINT];
+  }
+  if (material === 'wood') {
+    return /^partition\.\d+\.wood$/.test(name) ? [1, 1, 1] : partColorHex(name);
+  }
+  const hex = partColorHex(name);
+  if (material === 'shell' && level !== 'low') return tintToward('stable-plaster', hex);
+  return hex;
+}
+
+function partColorHex(name) {
   for (const [pattern, hex] of PART_COLORS) if (pattern.test(name)) return hex;
   return SHELL_COLOR;
 }
@@ -112,11 +199,16 @@ const sideOf = (x, y, z) => {
   return z > 0 ? 'pz' : 'nz';
 };
 
-function paintAll(geometry, hex) {
+/** Paints every vertex: `color` is a hex number or a linear [r, g, b] (which may exceed 1). */
+function paintAll(geometry, color) {
   const n = geometry.attributes.position.count;
   const colors = new Float32Array(n * 3);
-  tmpColor.set(hex);
-  for (let i = 0; i < n; i += 1) tmpColor.toArray(colors, i * 3);
+  const triple = Array.isArray(color) ? color : tmpColor.set(color).toArray();
+  for (let i = 0; i < n; i += 1) {
+    colors[i * 3] = triple[0];
+    colors[i * 3 + 1] = triple[1];
+    colors[i * 3 + 2] = triple[2];
+  }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return geometry;
 }
@@ -241,18 +333,41 @@ function partGeometry(part) {
   return g;
 }
 
-/** The fixed building as four merged geometries (vertex colours, uv in metres). */
-export function buildPartGeometries(parts) {
-  const lists = { shell: [], wood: [], metal: [], light: [] };
+/** A geometry without triangles that still has the attributes of the others. */
+function emptyGeometry() {
+  const g = new THREE.BufferGeometry();
+  for (const [name, size] of [
+    ['position', 3],
+    ['normal', 3],
+    ['color', 3],
+    ['uv', 2],
+  ]) {
+    g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(0), size));
+  }
+  return g;
+}
+
+/** The fixed building as eight merged geometries (vertex colours, uv in metres). */
+export function buildPartGeometries(parts, level = 'low') {
+  const lists = {
+    shell: [],
+    wood: [],
+    metal: [],
+    light: [],
+    paving: [],
+    brick: [],
+    tiles: [],
+    rubber: [],
+  };
   for (const part of parts) {
     const g = partGeometry(part);
-    paintAll(g, partColor(part.name));
+    paintAll(g, partColor(part, level));
     projectUv(g);
     lists[part.material].push(g);
   }
   const out = {};
   for (const [key, list] of Object.entries(lists)) {
-    out[key] = list.length ? mergeGeometries(list, false) : new THREE.BufferGeometry();
+    out[key] = list.length ? mergeGeometries(list, false) : emptyGeometry();
     for (const g of list) g.dispose();
   }
   return out;
@@ -272,15 +387,18 @@ function canvasTexture(canvas, repeat) {
 }
 
 const channel = (v) => Math.max(0, Math.min(255, Math.round(v)));
+const rgb255 = (mean, scale = 1) => mean.map((m) => channel((m * 255) / scale));
+/** Mean of the brightness factor of a plank in woodCanvas (0.92 .. 1.06). */
+const WOOD_PLANK_LIGHT_MEAN = 0.99;
 
-function woodCanvas(size, rng) {
+function woodCanvas(size, rng, [baseR, baseG, baseB]) {
   const canvas = createCanvas(size, size);
   const ctx = canvas.getContext('2d');
   const planks = 6;
   const h = size / planks;
   for (let i = 0; i < planks; i += 1) {
     const light = 0.92 + rng() * 0.14;
-    ctx.fillStyle = `rgb(${channel(214 * light)},${channel(176 * light)},${channel(122 * light)})`;
+    ctx.fillStyle = `rgb(${channel(baseR * light)},${channel(baseG * light)},${channel(baseB * light)})`;
     ctx.fillRect(0, i * h, size, h);
     // grain: thin darker lines along the board
     for (let k = 0; k < 9; k += 1) {
@@ -313,10 +431,10 @@ function woodCanvas(size, rng) {
   return canvas;
 }
 
-function strawCanvas(size, rng) {
+function strawCanvas(size, rng, [baseR, baseG, baseB]) {
   const canvas = createCanvas(size, size);
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#e6d28e';
+  ctx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
   ctx.fillRect(0, 0, size, size);
   const strokes = Math.round((size * size) / 40);
   ctx.lineCap = 'round';
@@ -337,32 +455,108 @@ function strawCanvas(size, rng) {
   return canvas;
 }
 
-/** Wood (one tile per metre) and straw (three tiles over a box floor) at the size of the level. */
-export function createStableTextures(level, rng) {
-  const size = STABLE_TEXTURES[level] ?? STABLE_TEXTURES.low;
-  const wood = canvasTexture(woodCanvas(size, rng), 1);
-  const straw = canvasTexture(strawCanvas(size, rng), 3);
-  return { wood, straw, size };
+/** A 4 x 4 texture in one colour (the stand-in of the textures without a canvas version). */
+function plainTexture(mean) {
+  const data = new Uint8Array(4 * 4 * 4);
+  const [r, g, b] = rgb255(mean);
+  for (let i = 0; i < 16; i += 1) data.set([r, g, b, 255], i * 4);
+  const texture = new THREE.DataTexture(data, 4, 4, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
 }
+
+/** Sets how often a texture repeats per metre of the surface (see TEXTURE_REPEAT_M). */
+export function setTextureRepeat(id, texture) {
+  const repeat = id === 'stable-straw' ? STRAW_REPEAT : 1 / TEXTURE_REPEAT_M[id];
+  texture.repeat.set(repeat, repeat);
+  return texture;
+}
+
+/**
+ * The built-in stand-in of the texture `id` at `edge` px: canvas wood and canvas straw (seed of
+ * their own, mean colour of the file), a 4 x 4 plain colour for the rest. Marked `userData.fallback`.
+ */
+export function createFallbackTexture(id, edge) {
+  const mean = FALLBACK_MEAN[id];
+  let texture;
+  if (id === 'stable-wood') {
+    const base = rgb255(mean, WOOD_PLANK_LIGHT_MEAN);
+    texture = canvasTexture(woodCanvas(edge, createRng(FALLBACK_SEED[id]), base), 1);
+  } else if (id === 'stable-straw') {
+    texture = canvasTexture(strawCanvas(edge, createRng(FALLBACK_SEED[id]), rgb255(mean)), 1);
+  } else {
+    texture = plainTexture(mean);
+  }
+  texture.userData.fallback = true;
+  texture.userData.id = id;
+  return setTextureRepeat(id, texture);
+}
+
+/**
+ * The textures of the plan of `level` by id: the file from `assets.textures` where there is one,
+ * otherwise its stand-in. A file texture is taken over as it is (the scene owns it from now on). The
+ * files were loaded for `assets.level`, which can differ from `level` when the level changed while
+ * they loaded: a file counts only where its edge is the edge of the plan of `level`; every other
+ * prepared texture is released here, so none stays behind unseen.
+ */
+export function createStableTextures(level, assets = null) {
+  const out = {};
+  const files = assets?.textures ?? {};
+  const loadedEdge = new Map(stableAssetPlan(assets?.level ?? level).map((e) => [e.id, e.edge]));
+  const used = new Set();
+  for (const { id, edge } of stableAssetPlan(level)) {
+    const file = files[id];
+    if (file && loadedEdge.get(id) === edge) {
+      file.userData.id = id;
+      out[id] = setTextureRepeat(id, file);
+      used.add(file);
+    } else {
+      out[id] = createFallbackTexture(id, edge);
+    }
+  }
+  for (const file of Object.values(files)) if (!used.has(file)) file.dispose();
+  return out;
+}
+
+/** Which materials show which texture (the ids of stableAssetPlan). */
+export const TEXTURE_USERS = Object.freeze({
+  'stable-wood': ['wood', 'frontWood'],
+  'stable-straw': ['hay', 'bedding'],
+  'stable-paving': ['paving'],
+  'stable-brick': ['brick'],
+  'stable-plaster': ['shell'],
+  'stable-tiles': ['tiles'],
+  'stable-rubber': ['rubber'],
+});
 
 /** Every material of the stable by name; fronts and bars dither (see patchReveal). */
 export function createStableMaterials(textures) {
   const lambert = (options) => new THREE.MeshLambertMaterial(options);
-  const frontWood = patchReveal(lambert({ map: textures.wood, vertexColors: true }));
+  const mapped = (id) => lambert({ map: textures[id] ?? null, vertexColors: true });
+  const frontWood = patchReveal(mapped('stable-wood'));
   const bars = patchReveal(lambert({ vertexColors: true }));
   return {
-    shell: lambert({ vertexColors: true }),
-    wood: lambert({ map: textures.wood, vertexColors: true }),
+    // plaster on "medium" and "high"; on "low" the shell is a plain vertex colour
+    shell: mapped('stable-plaster'),
+    wood: mapped('stable-wood'),
+    paving: mapped('stable-paving'),
+    brick: mapped('stable-brick'),
+    tiles: mapped('stable-tiles'),
+    rubber: mapped('stable-rubber'),
     metal: lambert({ vertexColors: true }),
     lamps: new THREE.MeshBasicMaterial({ vertexColors: true }),
     frontWood,
     bars,
     manger: lambert({ vertexColors: true }),
-    hay: lambert({ map: textures.straw, color: COLORS.hay, side: THREE.DoubleSide }),
+    hay: lambert({ map: textures['stable-straw'], color: COLORS.hay, side: THREE.DoubleSide }),
     trough: lambert({ vertexColors: true, side: THREE.DoubleSide }),
     // opaque and saturated: a clear surface would show the grey bowl through it and read as empty
     water: lambert({ color: COLORS.water, emissive: 0x0a3a66 }),
-    bedding: lambert({ map: textures.straw }),
+    bedding: lambert({ map: textures['stable-straw'] }),
     manure: lambert({ color: COLORS.manure }),
     straw: lambert({ color: COLORS.straw, side: THREE.DoubleSide }),
   };

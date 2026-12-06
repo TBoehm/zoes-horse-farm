@@ -11,7 +11,16 @@
 //
 // Without `animate: true` the change is shown at once. A transition runs in update(dt, camera)
 // (dt capped at 0.1 s). Defaults: clean, manger empty, little water, front shown, door closed.
-// `rng` is the seeded generator of the scene (see SCENES.stable); there is no other source of chance.
+// `rng` is the seeded generator of the scene (see SCENES.stable); the stand-in textures of missing
+// files take seeds of their own, so no file changes the random course of the scene.
+//
+// Textures (STA-025a): `assets` ({ level, textures, failed }, the result of the preparation of the
+// slot) holds the free texture files of the level; every texture the plan of the level names
+// (stable-asset-plan.js) is such a file or, where it is missing, its built-in stand-in. A change of
+// the level shows the geometry of the new level at once and asks `loadTier(level)` for the files
+// (never rejects; the answer only swaps `map`).
+//
+//   debugState()     { assets: { requested, loaded, failed, pending } } (the test hook of STA-025)
 import * as THREE from 'three';
 import { collectGpuObjects, releaseNow } from '../resilience.js';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
@@ -19,12 +28,16 @@ import { beddingLook, createBeddingSet, mixLook } from './bedding.js';
 import { STABLE_LAYOUT, checkBox, stableParts } from './layout.js';
 import { createParticles } from './particles.js';
 import {
+  TEXTURE_USERS,
   buildPartGeometries,
+  createFallbackTexture,
   createFittings,
   createFrontSet,
   createStableMaterials,
   createStableTextures,
+  setTextureRepeat,
 } from './props.js';
+import { stableAssetPlan } from './stable-asset-plan.js';
 
 /** Seconds of the transitions (a presentation value, no game value). */
 export const TRANSITION_S = Object.freeze({
@@ -92,7 +105,24 @@ function settle(tween) {
   tween.value = tween.target;
 }
 
-export function createStableScene(renderer, { quality, release = releaseNow, rng }) {
+/** The merged meshes of the fixed building: the part material → the name of its mesh. */
+const PART_MESHES = Object.freeze({
+  shell: 'stable-shell',
+  wood: 'stable-wood',
+  metal: 'stable-metal',
+  light: 'stable-lamps',
+  paving: 'stable-paving',
+  brick: 'stable-brick',
+  tiles: 'stable-tiles',
+  rubber: 'stable-rubber',
+});
+
+const isFile = (texture) => Boolean(texture) && !texture.userData.fallback;
+
+export function createStableScene(
+  renderer,
+  { quality, release = releaseNow, rng, assets = null, loadTier = null },
+) {
   let level = quality?.level ?? 'low';
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(STABLE_LIGHTS.background);
@@ -108,22 +138,51 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
     scene.add(light);
   }
 
-  let textures = createStableTextures(level, rng);
+  // textures by id: files where there are some, stand-ins elsewhere (see the header)
+  let disposed = false;
+  let anisotropy = 1;
+  let tierToken = 0; // only the answer to the last request counts
+  let pending = 0;
+  const warned = new Set();
+  const warnFailed = (id) => {
+    console.warn(`Stable asset "${id}" failed, using the built-in shape`);
+    warned.add(id);
+  };
+  let textures = createStableTextures(level, assets);
+  for (const { id, edge } of stableAssetPlan(level)) {
+    if (isFile(textures[id])) textures[id].userData.edge = edge;
+  }
+  for (const id of assets?.failed ?? []) {
+    if (!isFile(textures[id]) && textures[id]) warnFailed(id);
+  }
   const materials = createStableMaterials(textures);
 
-  const built = buildPartGeometries(stableParts());
   const named = (name, geometry, material) => {
     const m = new THREE.Mesh(geometry, material);
     m.name = name;
     m.frustumCulled = false;
     return m;
   };
-  scene.add(
-    named('stable-shell', built.shell, materials.shell),
-    named('stable-wood', built.wood, materials.wood),
-    named('stable-metal', built.metal, materials.metal),
-    named('stable-lamps', built.light, materials.lamps),
-  );
+  const partMeshes = {};
+  for (const [key, name] of Object.entries(PART_MESHES)) {
+    partMeshes[key] = named(
+      name,
+      new THREE.BufferGeometry(),
+      materials[key === 'light' ? 'lamps' : key],
+    );
+  }
+  /** Builds the fixed building of the level and swaps it in; a mesh without triangles is hidden. */
+  function buildParts() {
+    const built = buildPartGeometries(stableParts(level), level);
+    for (const [key, mesh] of Object.entries(partMeshes)) {
+      const old = mesh.geometry;
+      mesh.geometry = built[key];
+      mesh.visible = (built[key].attributes.position?.count ?? 0) > 0;
+      release(old);
+    }
+  }
+  buildParts();
+  scene.add(...Object.values(partMeshes));
 
   const fronts = createFrontSet(materials);
   const fittings = createFittings(materials, rng);
@@ -158,22 +217,109 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
   }
   for (let box = 1; box <= BOX_COUNT; box += 1) show(box);
 
+  /** Releases a texture that is not used any more and gives its canvas back. */
+  function retire(texture) {
+    release(texture);
+    if (texture.userData.fallback && texture.image && 'width' in texture.image) {
+      texture.image.width = texture.image.height = 0;
+    }
+  }
+
+  const applyAnisotropy = (texture) => {
+    if (texture.anisotropy !== anisotropy) {
+      texture.anisotropy = anisotropy;
+      texture.needsUpdate = true;
+    }
+  };
+
+  /** Puts the textures on the materials; a map that appears or goes changes the shader program. */
+  function bindTextures() {
+    for (const [id, users] of Object.entries(TEXTURE_USERS)) {
+      const texture = textures[id] ?? null;
+      for (const key of users) {
+        const material = materials[key];
+        const changesProgram = Boolean(material.map) !== Boolean(texture);
+        material.map = texture;
+        if (changesProgram) material.needsUpdate = true;
+      }
+    }
+  }
+
+  /** Asks `loadTier` for the files of the level and swaps them in when the answer is still wanted. */
+  async function requestTier() {
+    const mine = (tierToken += 1);
+    const plan = stableAssetPlan(level);
+    const needed = plan.filter(
+      ({ id, edge }) => !(isFile(textures[id]) && textures[id].userData.edge === edge),
+    );
+    if (!needed.length) {
+      pending = 0;
+      return;
+    }
+    pending = needed.length;
+    let answer;
+    try {
+      answer = loadTier ? await loadTier(level) : null;
+    } catch {
+      answer = null; // no answer counts as: every file failed
+    }
+    const given = answer?.textures ?? {};
+    if (disposed || mine !== tierToken) {
+      for (const texture of Object.values(given)) release(texture);
+      return;
+    }
+    pending = 0;
+    for (const { id, edge } of plan) {
+      const have = textures[id];
+      const incoming = given[id];
+      const current = isFile(have) && have.userData.edge === edge;
+      if (incoming && !current) {
+        incoming.userData.id = id;
+        incoming.userData.edge = edge;
+        setTextureRepeat(id, incoming);
+        applyAnisotropy(incoming);
+        if (have) retire(have);
+        textures[id] = incoming;
+      } else if (incoming) {
+        release(incoming);
+      } else if (!current) {
+        if (!warned.has(id) || isFile(have)) warnFailed(id);
+        if (!have || isFile(have) || have.userData.edge !== edge) {
+          const stand = createFallbackTexture(id, edge);
+          stand.userData.edge = edge;
+          applyAnisotropy(stand);
+          if (have) retire(have);
+          textures[id] = stand;
+        }
+      }
+    }
+    bindTextures();
+  }
+
   function applyLevel(preset) {
     renderer.shadowMap.enabled = false;
     const next = preset?.level ?? level;
     if (next === level) return;
     level = next;
-    const old = textures;
-    textures = createStableTextures(level, rng);
-    materials.wood.map = textures.wood;
-    materials.frontWood.map = textures.wood;
-    materials.hay.map = textures.straw;
-    materials.bedding.map = textures.straw;
-    release(old.wood);
-    release(old.straw);
+    buildParts();
+    // what the new plan names stays (in its old edge until the answer), new ids start as stand-ins
+    const kept = {};
+    for (const { id, edge } of stableAssetPlan(level)) {
+      if (textures[id]) {
+        kept[id] = textures[id];
+      } else {
+        kept[id] = createFallbackTexture(id, edge);
+        kept[id].userData.edge = edge;
+        applyAnisotropy(kept[id]);
+      }
+    }
+    for (const [id, texture] of Object.entries(textures)) if (!kept[id]) retire(texture);
+    textures = kept;
+    bindTextures();
     bedding.setLevel(level);
     scene.traverse(fixBounds);
     effects.setLevel(level);
+    requestTier();
   }
 
   function settleAll() {
@@ -184,6 +330,8 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
   }
 
   const gpuObjects = () => collectGpuObjects(scene);
+  // files prepared for another level than the one that is built: fetch the right ones
+  if (assets && assets.level !== level) requestTier();
 
   const compileRoot = {
     traverse(fn) {
@@ -206,16 +354,21 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
       applyLevel(preset);
     },
     syncAnisotropy(preset) {
-      const anisotropy = Math.min(
-        preset?.anisotropy ?? 1,
-        renderer.capabilities.getMaxAnisotropy(),
-      );
-      for (const t of [textures.wood, textures.straw]) {
-        if (t.anisotropy !== anisotropy) {
-          t.anisotropy = anisotropy;
-          t.needsUpdate = true;
-        }
-      }
+      anisotropy = Math.min(preset?.anisotropy ?? 1, renderer.capabilities.getMaxAnisotropy());
+      for (const t of Object.values(textures)) applyAnisotropy(t);
+    },
+    /** The state of the texture files, for the test hook `__zhfTest.stable()`. */
+    debugState() {
+      const plan = stableAssetPlan(level).map(({ id }) => id);
+      const loaded = plan.filter((id) => isFile(textures[id]));
+      return {
+        assets: {
+          requested: plan,
+          loaded,
+          failed: pending > 0 ? [] : plan.filter((id) => !loaded.includes(id)),
+          pending,
+        },
+      };
     },
     /** Transitions end at once; three.js uploads everything again from the CPU data. */
     restoreAfterContextLoss() {
@@ -287,9 +440,16 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
     },
 
     dispose() {
+      disposed = true;
+      tierToken += 1;
       effects.dispose();
       for (const object of gpuObjects()) object.dispose();
-      for (const t of [textures.wood, textures.straw]) t.dispose();
+      for (const t of Object.values(textures)) {
+        t.dispose();
+        if (t.userData.fallback && t.image && 'width' in t.image)
+          t.image.width = t.image.height = 0;
+        t.image = null;
+      }
     },
   };
 }

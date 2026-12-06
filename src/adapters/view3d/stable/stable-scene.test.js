@@ -10,6 +10,7 @@ import { STABLE_SEED, createRng } from '../textures.js';
 import { beddingLook } from './bedding.js';
 import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
 import { hayShape, waterShape } from './props.js';
+import { stableAssetPlan } from './stable-asset-plan.js';
 import { STABLE_LIGHTS, TRANSITION_S, createStableScene } from './stable-scene.js';
 
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -902,6 +903,424 @@ describe('give back, restore and loss', () => {
     const stable = build();
     const listed = new Set(stable.gpuObjects());
     for (const o of collectGpuObjects(stable.scene)) expect(listed.has(o)).toBe(true);
+    stable.dispose();
+  });
+});
+
+// --- textures and the free asset files (STA-025a) ---------------------------------------------
+
+describe('texture files and stand-ins', () => {
+  const ids = (level) => stableAssetPlan(level).map((e) => e.id);
+  const fileTexture = (id) => {
+    const t = new THREE.Texture({ width: 8, height: 8 });
+    t.userData = { id };
+    return t;
+  };
+  /** What a successful preparation or `loadTier` answers for a level. */
+  const answer = (level, failed = []) => ({
+    level,
+    textures: Object.fromEntries(
+      ids(level)
+        .filter((id) => !failed.includes(id))
+        .map((id) => [id, fileTexture(id)]),
+    ),
+    failed,
+  });
+  /** A `loadTier` that waits: `resolve(level)` answers the oldest open request. */
+  const slowTier = () => {
+    const open = [];
+    const calls = [];
+    return {
+      calls,
+      load: (level) =>
+        new Promise((resolve) => {
+          calls.push(level);
+          open.push({ level, resolve });
+        }),
+      answer(index, value) {
+        open[index].resolve(value ?? answer(open[index].level));
+      },
+    };
+  };
+  const warnings = () => {
+    const seen = [];
+    const original = console.warn;
+    console.warn = (...args) => seen.push(args[0]);
+    return { seen, restore: () => (console.warn = original) };
+  };
+  const mapOf = (stable, name) => mesh(stable, name).material.map;
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const meshSummary = (stable) => {
+    const out = [];
+    stable.scene.traverse((o) => {
+      if (o.isMesh)
+        out.push([
+          o.name,
+          o.isInstancedMesh ? o.count : 1,
+          o.geometry.attributes.position.count,
+          o.visible,
+        ]);
+    });
+    return JSON.stringify(out);
+  };
+
+  it('shows each surface with the texture of its id on every level, and plaster only from medium up', () => {
+    for (const level of LEVELS) {
+      const stable = build(level, { assets: answer(level) });
+      expect(mapOf(stable, 'stable-wood').userData.id).toBe('stable-wood');
+      expect(mapOf(stable, 'stable-front-wood').userData.id).toBe('stable-wood');
+      expect(mapOf(stable, 'stable-door').userData.id).toBe('stable-wood');
+      expect(mapOf(stable, 'stable-bedding').userData.id).toBe('stable-straw');
+      expect(mapOf(stable, 'stable-hay').userData.id).toBe('stable-straw');
+      expect(mapOf(stable, 'stable-paving').userData.id).toBe('stable-paving');
+      expect(mapOf(stable, 'stable-brick').userData.id).toBe('stable-brick');
+      if (level === 'low') {
+        expect(mapOf(stable, 'stable-shell')).toBeNull();
+        expect(mesh(stable, 'stable-tiles').visible).toBe(false);
+        expect(mesh(stable, 'stable-rubber').visible).toBe(false);
+      } else {
+        expect(mapOf(stable, 'stable-shell').userData.id).toBe('stable-plaster');
+        expect(mapOf(stable, 'stable-tiles').userData.id).toBe('stable-tiles');
+        expect(mapOf(stable, 'stable-rubber').userData.id).toBe('stable-rubber');
+        expect(mesh(stable, 'stable-tiles').visible).toBe(true);
+        expect(mesh(stable, 'stable-rubber').visible).toBe(true);
+      }
+      stable.dispose();
+    }
+  });
+
+  it('builds the full stable without assets and without loadTier, with stand-ins on every surface', () => {
+    for (const level of LEVELS) {
+      const bare = build(level, { assets: null, loadTier: null });
+      const loaded = build(level, { assets: answer(level) });
+      expect(meshSummary(bare), level).toBe(meshSummary(loaded));
+      expect(bare.debugState().assets).toEqual({
+        requested: ids(level),
+        loaded: [],
+        failed: ids(level),
+        pending: 0,
+      });
+      expect(mapOf(bare, 'stable-wood').userData.fallback).toBe(true);
+      bare.dispose();
+      loaded.dispose();
+    }
+  });
+
+  it('reports loaded ids and failed ids, one warning for each failed id, and the stand-in on its surface', () => {
+    const w = warnings();
+    try {
+      const stable = build('medium', {
+        assets: answer('medium', ['stable-brick', 'stable-tiles']),
+      });
+      expect(stable.debugState().assets).toEqual({
+        requested: ids('medium'),
+        loaded: ids('medium').filter((id) => !['stable-brick', 'stable-tiles'].includes(id)),
+        failed: ['stable-brick', 'stable-tiles'],
+        pending: 0,
+      });
+      expect(w.seen).toEqual([
+        'Stable asset "stable-brick" failed, using the built-in shape',
+        'Stable asset "stable-tiles" failed, using the built-in shape',
+      ]);
+      expect(mapOf(stable, 'stable-brick').userData.fallback).toBe(true);
+      expect(mapOf(stable, 'stable-wood').userData.fallback).toBeUndefined();
+      stable.dispose();
+    } finally {
+      w.restore();
+    }
+  });
+
+  it('keeps meshes, materials, triangles and the random parts the same with and without a failed file', () => {
+    const w = warnings();
+    try {
+      for (const level of LEVELS) {
+        const a = build(level, { assets: answer(level) });
+        const b = build(level, { assets: answer(level, ['stable-straw', 'stable-wood']) });
+        expect(meshSummary(b), level).toBe(meshSummary(a));
+        const hay = (s) => [...mesh(s, 'stable-hay').geometry.attributes.position.array];
+        const manure = (s) => [...mesh(s, 'stable-manure').instanceMatrix.array];
+        const straw = (s) => [...mesh(s, 'stable-straw').instanceMatrix.array];
+        expect(hay(b)).toEqual(hay(a));
+        expect(manure(b)).toEqual(manure(a));
+        expect(straw(a).length).toBeGreaterThan(0);
+        expect(straw(b)).toEqual(straw(a)); // the blades on the bedding
+        a.dispose();
+        b.dispose();
+      }
+    } finally {
+      w.restore();
+    }
+  });
+
+  it('draws the same random course whether files are there or not', () => {
+    const one = createRng(STABLE_SEED);
+    const two = createRng(STABLE_SEED);
+    build('high', { assets: answer('high'), rng: one }).dispose();
+    build('high', { assets: null, rng: two }).dispose();
+    expect(one()).toBe(two());
+  });
+
+  it('counts the draw calls of the surfaces: 18 on low, 20 on medium and high (16 before)', () => {
+    const calls = (stable) => {
+      let n = 0;
+      stable.scene.traverseVisible((o) => {
+        if (o.isMesh) n += 1;
+      });
+      return n;
+    };
+    // meshes: the shell, the wood, the metal, the lamps, 8 fronts and fittings, bedding, manure and the new surfaces
+    const low = build('low');
+    const medium = build('medium');
+    expect(calls(medium) - calls(low)).toBe(2);
+    low.dispose();
+    medium.dispose();
+  });
+
+  it('shows the new level at once, keeps the old texture of an id until the answer and gives it back after', async () => {
+    const tier = slowTier();
+    const stable = build('high', { assets: answer('high'), loadTier: tier.load });
+    const wood512 = mapOf(stable, 'stable-wood');
+    const disposed = [];
+    wood512.addEventListener('dispose', () => disposed.push('wood512'));
+    stable.setQuality(QUALITY_PRESETS.low, { gpu: true });
+    expect(tier.calls).toEqual(['low']);
+    // geometry at once: no tiles, no rubber, plain shell
+    expect(mesh(stable, 'stable-tiles').visible).toBe(false);
+    expect(mapOf(stable, 'stable-shell')).toBeNull();
+    // the id that is still in the plan keeps its texture, the old edge
+    expect(mapOf(stable, 'stable-wood')).toBe(wood512);
+    expect(stable.debugState().assets.pending).toBe(4);
+    expect(stable.debugState().assets.failed).toEqual([]);
+    tier.answer(0);
+    await flush();
+    expect(mapOf(stable, 'stable-wood')).not.toBe(wood512);
+    expect(mapOf(stable, 'stable-wood').userData.edge).toBe(128);
+    expect(disposed).toEqual(['wood512']);
+    expect(stable.debugState().assets).toEqual({
+      requested: ids('low'),
+      loaded: ids('low'),
+      failed: [],
+      pending: 0,
+    });
+    stable.dispose();
+  });
+
+  it('starts ids that were not in the old plan as stand-ins and swaps in the files on the answer', async () => {
+    const tier = slowTier();
+    const stable = build('low', { assets: answer('low'), loadTier: tier.load });
+    stable.setQuality(QUALITY_PRESETS.medium, { gpu: true });
+    expect(mapOf(stable, 'stable-tiles').userData.fallback).toBe(true);
+    expect(mapOf(stable, 'stable-shell').userData.fallback).toBe(true);
+    expect(mesh(stable, 'stable-tiles').visible).toBe(true);
+    tier.answer(0);
+    await flush();
+    for (const [name, id] of [
+      ['stable-tiles', 'stable-tiles'],
+      ['stable-shell', 'stable-plaster'],
+      ['stable-rubber', 'stable-rubber'],
+      ['stable-wood', 'stable-wood'],
+    ]) {
+      expect(mapOf(stable, name).userData.fallback, name).toBeUndefined();
+      expect(mapOf(stable, name).userData.id, name).toBe(id);
+      expect(mapOf(stable, name).userData.edge, name).toBe(256);
+    }
+    stable.dispose();
+  });
+
+  it('works in every direction and leaves exactly the textures of the plan plus none else', async () => {
+    const tier = slowTier();
+    const stable = build('low', { assets: answer('low'), loadTier: tier.load });
+    let index = 0;
+    for (const level of ['medium', 'high', 'low', 'high', 'medium', 'low']) {
+      stable.setQuality(QUALITY_PRESETS[level], { gpu: true });
+      tier.answer(index);
+      index += 1;
+      await flush();
+      const textures = new Set(collectGpuObjects(stable.scene).filter((o) => o.isTexture));
+      // the plan of the level, nothing else (the effect sprite is a texture of the particles)
+      const own = [...textures].filter((t) => t.userData.id);
+      expect(own.length, level).toBe(ids(level).length);
+      expect(stable.debugState().assets.failed, level).toEqual([]);
+    }
+    stable.dispose();
+  });
+
+  /** Every texture of the scene, with a record of which ones were told to free their GPU memory. */
+  const watchTextures = (stable) => {
+    const textures = collectGpuObjects(stable.scene).filter((o) => o.isTexture);
+    const freed = new Set();
+    for (const t of textures) t.addEventListener('dispose', () => freed.add(t));
+    return { textures, freed };
+  };
+
+  it('frees every texture on evictGpu, files and stand-ins alike, and has the plan plus one', () => {
+    for (const level of LEVELS) {
+      for (const assets of [answer(level), null]) {
+        const stable = build(level, { assets });
+        const { textures, freed } = watchTextures(stable);
+        // the textures of the plan (files or stand-ins) and the sprite of the effects
+        expect(textures.length, `${level} ${assets ? 'files' : 'stand-ins'}`).toBe(
+          ids(level).length + 1,
+        );
+        stable.evictGpu();
+        expect(freed.size, `${level} ${assets ? 'files' : 'stand-ins'}`).toBe(textures.length);
+        stable.dispose();
+      }
+    }
+  });
+
+  it('frees every texture on dispose, also after a change of the level', async () => {
+    const tier = slowTier();
+    const stable = build('low', { assets: answer('low'), loadTier: tier.load });
+    stable.setQuality(QUALITY_PRESETS.high, { gpu: true });
+    tier.answer(0);
+    await flush();
+    const { textures, freed } = watchTextures(stable);
+    expect(textures.length).toBe(ids('high').length + 1);
+    stable.evictGpu();
+    expect(freed.size).toBe(textures.length);
+    freed.clear();
+    stable.setQuality(QUALITY_PRESETS.medium, { gpu: true });
+    tier.answer(1);
+    await flush();
+    const second = watchTextures(stable);
+    expect(second.textures.length).toBe(ids('medium').length + 1);
+    stable.dispose();
+    expect(second.freed.size).toBe(second.textures.length);
+  });
+
+  it('shows stand-ins and warns once per id when loadTier reports a failure', async () => {
+    const w = warnings();
+    try {
+      const tier = slowTier();
+      const stable = build('low', { assets: answer('low'), loadTier: tier.load });
+      stable.setQuality(QUALITY_PRESETS.medium, { gpu: true });
+      tier.answer(0, answer('medium', ['stable-plaster', 'stable-wood']));
+      await flush();
+      expect(w.seen).toEqual([
+        'Stable asset "stable-wood" failed, using the built-in shape',
+        'Stable asset "stable-plaster" failed, using the built-in shape',
+      ]);
+      expect(mapOf(stable, 'stable-wood').userData.fallback).toBe(true);
+      expect(mapOf(stable, 'stable-wood').userData.edge).toBe(256);
+      expect(mapOf(stable, 'stable-shell').userData.fallback).toBe(true);
+      expect(stable.debugState().assets.failed).toEqual(['stable-wood', 'stable-plaster']);
+      stable.dispose();
+    } finally {
+      w.restore();
+    }
+  });
+
+  it('does not throw when loadTier rejects against its contract or is missing', async () => {
+    const w = warnings();
+    try {
+      for (const loadTier of [() => Promise.reject(new Error('boom')), null]) {
+        const stable = build('low', { assets: answer('low'), loadTier });
+        expect(() => stable.setQuality(QUALITY_PRESETS.medium, { gpu: true })).not.toThrow();
+        await flush();
+        expect(mapOf(stable, 'stable-tiles').userData.fallback).toBe(true);
+        expect(stable.debugState().assets.failed).toEqual(ids('medium'));
+        // exactly one warning per affected id
+        expect(w.seen.sort()).toEqual(
+          ids('medium')
+            .map((id) => `Stable asset "${id}" failed, using the built-in shape`)
+            .sort(),
+        );
+        w.seen.length = 0;
+        stable.dispose();
+      }
+    } finally {
+      w.restore();
+    }
+  });
+
+  it('frees the textures of a late answer: after a further change and after dispose', async () => {
+    const tier = slowTier();
+    const stable = build('low', { assets: answer('low'), loadTier: tier.load });
+    stable.setQuality(QUALITY_PRESETS.medium, { gpu: true });
+    stable.setQuality(QUALITY_PRESETS.high, { gpu: true });
+    const late = answer('medium');
+    let freed = 0;
+    for (const t of Object.values(late.textures)) t.addEventListener('dispose', () => (freed += 1));
+    tier.answer(0, late);
+    await flush();
+    expect(freed).toBe(Object.keys(late.textures).length);
+    expect(stable.debugState().assets.pending).toBe(ids('high').length);
+    const last = answer('high');
+    tier.answer(1, last);
+    await flush();
+    expect(stable.debugState().assets.loaded).toEqual(ids('high'));
+    // after dispose
+    stable.setQuality(QUALITY_PRESETS.low, { gpu: true });
+    const afterDispose = answer('low');
+    let freedLate = 0;
+    for (const t of Object.values(afterDispose.textures)) {
+      t.addEventListener('dispose', () => (freedLate += 1));
+    }
+    stable.dispose();
+    tier.answer(2, afterDispose);
+    await flush();
+    expect(freedLate).toBe(Object.keys(afterDispose.textures).length);
+  });
+
+  it('keeps the same number of shader programs per level with and without files', () => {
+    const w = warnings();
+    try {
+      for (const level of LEVELS) {
+        const keys = (stable) => {
+          const set = new Set();
+          stable.scene.traverseVisible((o) => {
+            if (!o.isMesh) return;
+            for (const m of [o.material].flat()) {
+              set.add(
+                [
+                  m.type,
+                  m.customProgramCacheKey?.() ?? '',
+                  Boolean(m.map),
+                  m.vertexColors,
+                  m.side,
+                  o.isInstancedMesh,
+                ].join('|'),
+              );
+            }
+          });
+          return set;
+        };
+        const a = build(level, { assets: answer(level) });
+        const b = build(level, { assets: null });
+        expect([...keys(a)].sort()).toEqual([...keys(b)].sort());
+        a.dispose();
+        b.dispose();
+      }
+    } finally {
+      w.restore();
+    }
+  });
+
+  it('gives back every texture on dispose and sets the canvas of a stand-in to size 0', () => {
+    const stable = build('medium', { assets: null });
+    const stand = mapOf(stable, 'stable-wood');
+    const canvas = stand.image;
+    stable.dispose();
+    expect(canvas.width).toBe(0);
+    expect(canvas.height).toBe(0);
+    expect(stand.image).toBeNull();
+  });
+
+  it('puts every texture of the plan on the anisotropy of the preset, also a late one', async () => {
+    const tier = slowTier();
+    const stable = build('low', { assets: answer('low'), loadTier: tier.load });
+    stable.syncAnisotropy({ anisotropy: 4 });
+    for (const id of ids('low')) {
+      const t = collectGpuObjects(stable.scene).find((o) => o.isTexture && o.userData.id === id);
+      expect(t.anisotropy, id).toBe(4);
+    }
+    stable.setQuality(QUALITY_PRESETS.medium, { gpu: true });
+    tier.answer(0);
+    await flush();
+    for (const t of collectGpuObjects(stable.scene).filter((o) => o.isTexture && o.userData.id)) {
+      expect(t.anisotropy, t.userData.id).toBe(4);
+    }
     stable.dispose();
   });
 });

@@ -1,275 +1,152 @@
-# STA-025 – Stall-Details (Mini-Spec, Planungsstand)
+# STA-025 – Stall-Details (Mini-Spec für STA-025a und STA-025b)
 
-Tickets (Ticket-Review Runde 2: STA-025 geteilt):
-`docs/features/pferdestall/tasks/STA-025a-web-asset-weg.md` (Asset-Weg für Texturen,
-Stil-Prüfpunkt, Obergrenzen) und `docs/features/pferdestall/tasks/STA-025b-web-stall-details.md`
-(Ausstattung und Licht) · Welle 3 (nach STA-016, parallel zu STA-017; STA-025b nach STA-025a).
-Diese Mini-Spec gilt für beide. Diese Datei legt die Planung an: Sie hält die Messwerte und Methoden der
-Planung fest, damit sie ohne den Scratch-Ordner der Planung nachvollziehbar sind, den Prototyp
-der Dreiecks-Zählung und die Prüfung der freien Assets (Entscheidung des Product Owners vom
-2026-12-06, Architektur „Freie Assets"). Die Umsetzung ergänzt Outcome, Scope, Constraints, Files, Tasks und
-Verification nach dem Muster der übrigen Mini-Specs (je Ticket ein Abschnitt) und trägt in
-Schritt 1 von STA-025a die Ausgangswerte ein (Abschnitt „Ausgangswerte"). `Rn` = Regel im Stall-Konzept.
+Tickets: `docs/features/pferdestall/tasks/STA-025a-web-asset-weg.md` (Phase A) und `STA-025b-web-stall-details.md` (Phase B) · Worktree `zoes-horse-farm-sta-025`, Branch `work/sta-025`, Ausgangs-Commit `f0a9f59` (Code = `096735b`: STA-001 bis STA-009, STA-012, STA-015). Messwerte, Methoden, Asset-Prüfung und alle offenen Nachweise stehen im Anhang [STA-025-messwerte.md](STA-025-messwerte.md) („Anhang"). `aN` / `bN` = N-tes Akzeptanzkriterium von STA-025a / STA-025b in Ticket-Reihenfolge. `Rn` = Regel im Stall-Konzept. `<scratch>` = `/tmp/claude-0/s/349728683545/scratchpad/sta/STA-025`, `<scratchpad>` = `/tmp/claude-0/s/349728683545/scratchpad`. Gates: `<scratchpad>/bin/gates.sh /home/user/zoes-horse-farm-sta-025 fast|full`.
 
-## Messwerte der Planung
+## Outcome
 
-Gemessen am Stand `096735b` (nur STA-012 und STA-015 umgesetzt) in Node: echte Module, falsche
-Canvas aus `tests/support/fake-canvas.js`, Zählung mit `tests/support/scene-stats.js` (zählt
-`InstancedMesh` mit `count × Dreiecke`, auch verborgene Instanzen mit Null-Matrix; Punkte als
-Anzahl / 3). Nach STA-013, STA-014 und STA-016 sind die Werte in Schritt 1 der Umsetzung neu zu
-messen (Schritt 1 von STA-025a); weichen sie ab, gelten die neuen und werden hier nachgetragen.
+- Phase A: Sieben CC0-Texturen (Holz, Stroh, Pflaster, Ziegel, Putz, Fliesen, Gummi) kommen über Register, Pipeline und Precache geprüft und offline in die App und liegen auf den Flächen der Szene aus STA-012; fehlt eine Datei, steht dieselbe Szene mit Ersatz-Textur. Neue Obergrenzen des Gesamtplans; Stil-Prüfpunkt mit den echten Pferden bestanden.
+- Phase B: Gasse, Boxen, Waschplatz und Hof wirken wie ein gepflegter echter Reitstall: gebackenes warmes Licht, Ziegelsockel, Holzdecke, Fenster mit Ausblick, Namensschild-Brett und Halfter an jeder Box, ausgestatteter Waschplatz, Einstreu mit weichem Rand, Dekoration je Stufe A / A + B / A + B + C.
+- Die Pferde bleiben der Blickfang; Krippe, Tränke, Platz, Front, Tür und Schild-Anker unverändert; jede Stufe in `STABLE_LIMITS` (statisch 8 000 / 9 500 / 9 500, gesamt 42 500 / 51 500 / 110 500, Draw Calls 22 / 26 / 30).
+- Vorher-/Nachher-Bilder derselben Kameras liegen als `<scratch>/before-*.png`, `after-a-*.png`, `after-*.png` vor; alle fünf Gates grün, je Phase ein Commit nach QA ohne blocker/major.
 
-| Stufe | statische Dreiecke | Obergrenze heute | mit allen drei Effekten | Draw Calls des Stalls ohne Pferde, ohne / mit Effekten | echte Geometrie und Puffer | `STABLE_STATIC_MB` |
-| --- | --- | --- | --- | --- | --- | --- |
-| Niedrig | 5 470 | 5 500 | 5 494 | 16 / 17 | 0,288 MiB | 1,5 |
-| Mittel | 5 534 | 8 000 | 5 558 | 16 / 17 | 0,293 MiB | 1,75 |
-| Hoch | 5 630 | 9 000 | 5 654 | 16 / 17 | 0,299 MiB | 2,0 |
+## Scope
 
-- Dreiecke je Mesh (Niedrig): shell 252 (11 Quader zu 12 Dreiecken für Boden, Decke, obere
-  Rückwand, Gassenwand, zwei Waschplatz-Wände, drei Eingangs-Teile, Endwand, Waschplatz-Boden; dazu
-  10 Balken zu 12), wood 264, metal 1 114 (davon Trennwand-Stäbe 7 × 23 × 6 = 966), lamps 168
-  (5 Lampen und 9 Fenster zu 12), front-wood 160, door 368, bars 1 152, rails 448, manger 224,
-  hay 360, trough 448, water 80, bedding 96, manure 240, straw 96 / 160 / 256 (Stufe).
-- Ungünstigste Belegung mit 8 Pferden (`horseLoad(stableHorses(…))` über alle Mischungen von Pferd
-  und Pony und alle Fokus-Boxen, mit `GEAR_ALLOWANCE`): 34 016 / 41 344 / 100 626 Dreiecke. Abstand
-  zwischen Stall-Obergrenze plus Pferden und Gesamt-Obergrenze: 40 000 − 34 016 − 5 500 = 484,
-  50 000 − 41 344 − 8 000 = 656, 110 000 − 100 626 − 9 000 = 374. Diesen Abstand brauchen STA-013
-  (Schatten-Fleck) und STA-024 (echte Werte von Decke, Sattel, Zaum); STA-025 hebt deshalb die
-  Gesamt-Obergrenze genau um die Anhebung der Stall-Obergrenze.
-- Speicher: kleinster Abstand `estimateGpuMemoryMB(reitplatz) − estimateStableMB` über das Raster von
-  `stable-budget.test.js` (Fenster 568 × 320 bis 2 560 × 1 440, DPR 1 / 1,5 / 2 / 3, Kantenglättung
-  an/aus, Grenzen 64–1 024 MiB): 0,618 MiB auf „Niedrig" (1 024 × 768, DPR 1, Kantenglättung an,
-  Grenze 64 MiB), 15,7 MiB auf „Mittel", 11,8 MiB auf „Hoch". Eine RGBA-Textur 128² mit Mipmaps
-  kostet 128² · 4 · 4/3 B = 0,083 MiB.
-- Kopf im Gitter (Prüf-Modell aus `placement.test.js`: ruhiges Mesh, Box 2; Pony = Pferd × 1,40 /
-  1,65): alle Vertices mit x < x0 + 1,0 aus den vier Prüf-Kameras (x = Box-Mitte, y ∈ {1,3; 1,7},
-  z ∈ {2,5; 3,9}) auf die Ebene z = 0,10 projiziert. Pferd x0 + 0,71 … x0 + 1,39, y 1,19–2,00;
-  Pony x0 + 0,81 … x0 + 1,39, y 1,09–1,80; Rumpf hinter Tür und rechter Platte x0 + 1,0 …
-  x0 + 3,03. Daraus das freie Fenster für das Namensschild-Brett: x0 + 0,40 … x0 + 0,70,
-  y 1,90–2,12.
-- Erreichen (Modell aus `placement.test.js`, Box 2): Pferd `neck1` bei (x0 + 1,25; 1,36; −2,35),
-  0,9 · L = 1,517, Abstand zum Heu 1,065, zum Wasser 1,187; Pony `neck1` bei (x0 + 1,205; 1,154;
-  −2,5), 0,9 · L = 1,287, Heu 0,995, Wasser 0,963. Krippe, Tränke und Platz bleiben deshalb
-  unverändert.
-- Körper (ruhiges Mesh, Box 2): Pferd x0 + 0,04 … x0 + 3,03, bis y 2,19 (Ohren), z −2,64 … −2,06;
-  Pony x0 + 0,18 … x0 + 2,72, bis y 1,89, z −2,77 … −2,23. Waschplatz: Pferd Nase x ≈ 32,31,
-  Schweif x ≈ 29,32, z 1,71–2,29; Wasserstrahl von der Düse (31,8; 1,2; 3,8) zum Pferd.
-- Tränken-Ecke (Methode aus STA-012): Box 3, Front ausgeblendet, Zustand schmutzig, Heu und Wasser
-  voll, Kamera (Box-Mitte; 1,7; 3,8) → (Box-Mitte; 0,75; −2,4), Bildwinkel 60°, 1 280 × 800,
-  ACES-Tonemapping, Ausgabe sRGB; Mittel der linearen relativen Leuchtdichte (sRGB-Pixel
-  linearisiert, 0,2126 R + 0,7152 G + 0,0722 B) über 16 × 16 Pixel um die Projektion von
-  (x0 + 0,62; 0,6; −3,35). Gemessen 0,33 auf allen Stufen, gefordert ≥ 0,3. Der Punkt liegt
-  unter 1,2 m, also unter dem dunkleren Band der Holzverkleidung (A11).
-- Fellfarben (`horse/coats.js`, sRGB): Schimmel `base` [0,86; 0,86; 0,84] → lineare relative
-  Leuchtdichte 0,713; Palomino `base` [0,78; 0,57; 0,25] → 0,328. Ein Holzton bis 0,178 (linear)
-  ist damit mindestens 0,15 dunkler als beide, zum Beispiel sRGB [0,58; 0,42; 0,27] → 0,172.
-- Holz-Textur `hinoki_planks` (Poly Haven, 1k-Grundfarbe, auf 256² verkleinert): Mittel sRGB
-  [0,60; 0,47; 0,32], Mittel der linearen relativen Leuchtdichte 0,208. Die Kontrast-Absenkung des
-  Rezepts (`k = 0,8` um das Mittel) ändert das Mittel nicht. Alternative `oak_wood_planks`:
-  [0,64; 0,46; 0,33], 0,214. Zum Vergleich das verworfene `raw_plank_wall`: [0,65; 0,51; 0,34],
-  0,251.
-- Holz-Tönungen (Ticket STA-025b, „Design"; Vertex-Farben als Float32, Werte über 1 erlaubt):
-  festgelegt als Ziel-Leuchtdichte, Tönung = Ziel / Mittel der gewählten Datei. So gelten die
-  Kriterien bei einem Wechsel auf die Alternative ohne neue Rechnung.
+- In (Phase A): alles aus STA-025a „Scope/In" außer Prüf-Seite `shot` und Smoke über die Prüf-Seite (Entscheidung „Vorgänger"): Register `assets/`, Pipeline `tools/asset-pipeline/`, `scripts/assets/asset-register.mjs`, `view3d/assets/asset-loader.js`, `stable-asset-plan.js`, `prepare` im Szenen-Slot, Texturen auf den Flächen, Ersatz, Stufenwechsel, Obergrenzen, `estimateStableMB`, Testhaken `stable().assets`, Smoke `stable-assets.spec.js`, Offline in `pwa.spec.js`, Stil-Prüfpunkt.
+- In (Phase B, erst nach bestandenem Stil-Prüfpunkt und Commit von Phase A): alles aus STA-025b „Scope/In" (A1–A20, B1–B2, C1–C4, Bausteine, `decor-plan.js`, `decor.js`, `baked-light.js`, Einstreu-Rand, Lichtstimmung); Smoke `stable-details.spec.js` über `useScene`.
+- In (beide): Scratch-Skript `<scratch>/render-sta025.mjs` für Bilder und Messungen; Anhang mit Ausgangswerten, Messwerten, Stil-Befund, geänderten Test-Erwartungen, Vereinfachungen.
+- Out: Prüf-Seite `render-harness.js` und `shot` (STA-013/STA-024); `closeShot`, Abläufe, Bestand in der Szene (STA-013); Treffer (STA-014); Stall-Bildschirm, DOM-Schilder, Menü-Eintrag (STA-016); Fress-/Trink-Posen (STA-011); Modelle und Modell-Pfad (STA-026); CC-BY, Credits-Zeile, Normal-Karten, KTX2; Assets am Reitplatz; Messung am Gerät (STA-024); Ticket-Status und Index (Koordination).
 
-  | Fläche | Ziel (linear) | Tönung Hinoki (0,208) | Tönung Oak (0,214) | Grund |
-  | --- | --- | --- | --- | --- |
-  | Band 1,2–2,2 m der Rückwand (STA-025b, A11) | 0,17 | × 0,82 | × 0,79 | ≤ 0,178, Schimmel und Palomino heben sich ab |
-  | Holzverkleidung unter 1,2 m (STA-025a) | 0,45 | × 2,2 | × 2,1 | Tränken-Ecke so hell wie heute |
-  | Decke (STA-025b, A6) | 0,48 | × 2,3 | × 2,25 | Decke bekommt nur die Bodenfarbe des Himmelslichts |
-  | Balken (STA-025b, A6) | 0,19 | × 0,9 | × 0,9 | dunkler als die Decke |
-  | übrige Holzflächen | Mittel der Datei | × 1 | × 1 | – |
+## Constraints
 
-  Rechnung Band: 0,208 · 0,82 = 0,171 ≤ 0,178 (ohne gebackenes Licht, wie im Kriterium).
-- Canvas-Holz aus STA-012 (Ersatz, `woodCanvas` in `props.js`): Grundton rgb(214, 176, 122) mal
-  Helligkeit je Brett 0,92–1,06 (Mittel 0,99), Maserung nicht gerechnet (sie dunkelt nur ab, die
-  Rechnung liegt also auf der sicheren Seite): Mittel sRGB [0,83; 0,68; 0,47], linear 0,457. Mit
-  der Tönung × 0,82 läge das Band bei 0,375, über 0,178. Deshalb wird das Canvas-Holz als Ersatz
-  auf das Mittel der Datei abgedunkelt: Grundton rgb(155, 121, 82) (mal 0,99 → sRGB
-  [0,60; 0,47; 0,32], linear 0,208). Mit × 0,82 liegt das Band dann mit und ohne Assets bei etwa
-  0,17. Bei einem Wechsel auf die Alternative wird der Grundton auf deren Mittel gesetzt.
-- Tränken-Ecke mit dem dunkleren Holz: Heute (Canvas-Holz, linear 0,457, Tönung 1,0) gemessen 0,33.
-  Mit Mittel 0,208 bekommt die Holzverkleidung unter 1,2 m die Tönung × 2,2 (0,208 · 2,2 = 0,458,
-  so hell wie heute). Damit bleibt die Ecke mit und ohne Assets so hell wie heute; gemessen wird
-  im Stil-Prüfpunkt und in der Umsetzung.
+1. MUST: Englisch in Code, Kommentaren, Testnamen, Meldungen, Dateinamen; kein nutzersichtbarer Text (keine i18n-Änderung). TDD: in jedem Schritt erst der Test, rot gesehen, dann Code. Kein `Math.random`/`Date.now` in `src/adapters/view3d/{stable,assets}`; Zufall nur aus der Szenen-`rng` oder festen abgeleiteten Seeds.
+2. MUST: Verträge der Architektur „Freie Assets", „Engine: Szenen-Slots", „Stall-Szene" einhalten: `createStableScene(renderer, { quality, release, rng, assets = null, loadTier = null })`, `loadStableTier(level)` und `loadAssets` lehnen nie ab, `debugState().assets = { requested, loaded, failed, pending }`, `PREPARE.stable`, `SCENES.stable(renderer, opts, prepared)`.
+3. MUST NOT: in `src/adapters/view3d/stable/` Lader, `fetch`, Datei-URLs oder `media/`; kein Code unter `src/` liest `assets/manifest.json`; URLs entstehen nur in `assetUrl` (`view3d/assets/`).
+4. MUST: Dateien unter `public/media/` nur aus der Pipeline mit Register (genau die sieben Texturen; Holz `hinoki_planks`, `oak_wood_planks` nur nach dem Stil-Prüfpunkt); Downloads nur lesen, nie ausführen; Pipeline-Abhängigkeiten nur in `tools/asset-pipeline/package.json` (`sharp` exakt 0.35.6) mit eigener Lock-Datei; danach `npx prettier --write assets` (Prettier prüft `assets/`).
+5. MUST: Bestehende Tests grün; geändert werden nur die Erwartungen aus a26 und b43, jede mit alt → neu und Grund im Anhang „Geänderte Test-Erwartungen"; der Vertrag aus `props.test.js` („jedes Dreieck liegt in einem Quader seines Materials") wird um neue Teile erweitert, nie abgeschwächt; bestehende Fälle in `layout.test.js` und `placement.test.js` bleiben unverändert grün (neue Fälle erlaubt).
+6. MUST: In `layout.js` ändern sich nur Wände, Böden, Decke und Fenster (Material-Kennungen, Teilung an Materialgrenzen, Öffnungen, Holzverkleidung bis 2,2 m, Boxenfenster); Krippe, Tränke, `horsePlace`, Front, Tür und `sign` bleiben zahlengleich. `tuning.js` unberührt (keine Spielwerte); Darstellungs-Konstanten in ihren Modulen.
+7. MUST: Shader-Programme nach Phase A je Stufe gleich dem Ausgangswert, nach Phase B „Niedrig" gleich, „Mittel"/„Hoch" + 1 (`stable-glow`); innerhalb einer Stufe mit und ohne Assets gleich. `STABLE_LIMITS` setzt Phase A, Phase B ändert es nicht.
+8. MUST NOT ändern: `view3d/horse/**` (STA-010 läuft parallel; Lesen und Importieren erlaubt), `main.js`, `ui/**`, `domain/**`, `application/**`, `tuning.js`, i18n, `arena-scene.js`, `world*.js`, `resilience.js`, `stable-lod.js`, `tests/support/**`, Ticket-Dateien, andere Worktrees; `engine.js` nur wie in Entscheidung „Slot"; kein `render-harness.js` anlegen.
+9. MUST NOT: pushen, rebasen, Commits ändern, Branch wechseln, Scratch ins Repo legen; Dev-/Vorschau-Server nur auf Port > 5000 und danach beenden; nie zwei Gate-Läufe zugleich, `full` im Hintergrund.
 
-## Prototyp der Dreiecks-Zählung
+- Entscheidung: „Vorgänger" – STA-011/013/014/016 fehlen im Worktree. Ersatzwege: Bilder und Messbilder mit `render-sta025.mjs` (eigener Renderer, Muster `render-stable.mjs` aus STA-012), Browser-Smokes über `__zhfTest.useScene('stable')` statt Menü und Prüf-Seite, Stufe fest wie in `stable-scene.spec.js` (`graphicsAuto: false`), Ausgangswerte der Programme als Konstanten mit Verweis auf den Anhang; Kriterien, die deren Module brauchen, prüfen jetzt Ersatz-Tests (Verification) und später diese Tickets (Architektur „Vorgezogene Umsetzung", in diesem Schritt eingetragen).
+- Entscheidung: „Phasen" – A und B nacheinander in diesem Worktree, je Phase `full`-Gates, frischer Opus-QA, eigener Commit. Phase B beginnt erst nach bestandenem Stil-Prüfpunkt; fällt er auch mit `oak_wood_planks` durch: Halt, Meldung an die Koordination.
+- Entscheidung: „Slot" – `scene-slot.js` exportiert `PREPARE = { stable: (level) => loadStableTier(level) }`; `createSceneSlot({ …, prepare = async () => null })` ruft für eine nie gebaute Szene `await prepare(kind)` vor `evictGpu` der alten Szene (Fehler → `null`), dann `build(kind, prepared)`. `engine.js` genau zwei Stellen: `build: (kind, prepared) => SCENES[kind](renderer, {…}, prepared)` und `prepare: (kind) => PREPARE[kind]?.(fitFor(level).level) ?? null`.
+- Entscheidung: „Testhaken" – `__zhfTest.stable()` = `{ assets }` aus `app.services.engine?.stable?.debugState().assets`, sonst `null`; `stable-scene.js` bekommt `debugState()` mit nur `assets` (`requested`, `loaded`, `failed` = ID-Listen in Plan-Reihenfolge, `pending` = Zahl offener IDs). STA-013/016 ergänzen ihre Felder.
+- Entscheidung: „Plan" – `stableAssetPlan(level)` → eingefrorene Liste `[{ id, edge }]` in der Reihenfolge wood, straw, paving, brick, plaster, tiles, rubber (Stufen und Kanten aus STA-025a); unbekannte Stufe → „Niedrig". Meter je Wiederholung als `TEXTURE_REPEAT_M` in `props.js` (1,9 / 1,0 / 2,0 / 2,0 / 2,5 / 2,5 / 2,0; bei Oak Holz 1,2), UVs in Metern.
+- Entscheidung: „Ersatz" – Ersatz-Texturen entstehen nur für fehlende IDs, jede mit eigenem festem Seed (`FALLBACK_SEED` in `props.js`; die Szenen-`rng` zieht dafür nichts mehr): Canvas-Holz und Canvas-Stroh aus STA-012 in der Kante des Plans, Grundton auf die Mittelfarbe der Datei gesetzt (Holz rgb(155, 121, 82) für Hinoki); übrige IDs eine 4 × 4-`DataTexture` in der Mittelfarbe der Datei. Mittelfarben als `FALLBACK_MEAN` in `props.js`; die Pipeline schreibt sie als `recipe.mean` (sRGB 0–1, drei Werte, 3 Nachkommastellen) ins Register; `asset-files.test.js` vergleicht (± 1/255). Architektur „Ersatz bei Fehlern" in diesem Schritt angepasst.
+- Entscheidung: „Laden" – `loadAssets` mit einem gemeinsamen Zeitlimit von 8 s für alle Einträge; was danach noch ankommt, wird sofort freigegeben. `loadTexture` = `TextureLoader.loadAsync`, `SRGBColorSpace`, `RepeatWrapping`, Mipmaps; Anisotropie über `syncAnisotropy` für alle Datei-Texturen.
+- Entscheidung: „Stufen" – `setQuality` baut die stufenabhängigen Geometrien (`stable-shell`, `stable-paving`, `stable-tiles`, `stable-rubber`, Raster, Dekor der Stufe) sofort neu und gibt die alten über `release` frei; `stable-shell` setzt `map` (Putz ab „Mittel", `null` auf „Niedrig") mit `needsUpdate = true`. Meshes, die eine Stufe nicht hat, bleiben im Szenengraph mit `visible = false`.
+- Entscheidung: „Kameras" – Tabelle aus STA-025a „Feste Kameras" (`aisle`, `boxes`, `wash`, `entrance`); statt `closeShot` `close-<b>` für Box 2, 3, 6: Front ausgeblendet, Auge (Box-Mitte; 1,6; 3,6), Ziel (Box-Mitte; 1,0; −2,0), 62°. Bestand wie `<scratchpad>/shots/stall.mjs` (`createHorse({ tier: 'calm' })` an `horsePlace`, Beispiel-Bestand aus STA-025a); 1280 × 800, Pixel-Verhältnis 1, ACES, sRGB. Messbild A/B ohne Pferde über `renderer.info.render`; Programme zusätzlich in der App (`?testhooks`, `useScene('stable')`, `gpuMemory()`).
+- Entscheidung: „Ersatz-Prüfungen Phase B" – Sichtstrahlen, Gitterband und Blick in die Box mit den Kameras der STA-012-Tests (x = Box-Mitte, y ∈ {1,3; 1,7}, z ∈ {2,5; 3,9}) und dem Prüf-Modell aus `placement.test.js`; „nicht in der Nahansicht" (b32) über die Sichtkegel von `close-<b>` und der STA-012-Kameras (58°, Seitenverhältnis 568/320 und 1280/800). Treffer, Abläufe, Einzugs-Kamera, Fress-Posen und DOM-Schild-Mitte prüfen STA-014 / STA-013 / STA-011 / STA-016.
+- Entscheidung: „Precache" – `pwa.spec.js` summiert die Größen aller Dateien des Precache-Manifests aus `dist/sw.js` (≤ 2 MiB) und prüft, dass jede Register-Datei darin steht.
+- Entscheidung: „Halfter-Farben" – 8 Akzentfarben `HALTER_COLORS` in `decor.js` (mäßig gesättigt: rot, blau, grün, violett, orange, türkis, pink, gelb), Box b → Farbe b; Brett, Haken und Riegel `aTintMask` = 0.
 
-Zählung nach Bauregel (nur sichtbare Flächen, je Fläche 2 Dreiecke), nicht an gebauten Meshes. Die
-Umsetzung ersetzt sie durch Tests mit den echten Meshes.
+## Files
 
-- `gridCells(rect, step, extra)`: Zahl der Zellen eines Rechtecks, geschnitten an jedem Vielfachen
-  von `step` (absolut, damit die Zellen über alle Flächen gleich liegen) und an den Linien `extra`
-  (Fenster, Materialgrenzen); Dreiecke = 2 × Zellen.
-- Gassenboden (jede Stufe, Ticket-Review Runde 2): Schnittlinien an den Mitten der Lichtflecken
-  statt an Vielfachen von 1,2 m, damit jeder Lichtfleck auf einem Vertex liegt (Gouraud). Spalten
-  1,8 m (Linien an jedem x0 und jeder Box-Mitte x0 + 1,8; Lampen-Mitte x0 + 1,75, Fenster-Mitte
-  x0 + 1,9) über x 0 … 28,8 = 16 Spalten; Zeilen an z 0; 0,3; 2,0; 3,6; 4,0 = 4 Zeilen; 64 Zellen
-  statt 96 im Raster von 1,2 m (− 64 Dreiecke). Der dunklere Rand reicht damit 0,3 m vor den
-  Fronten und 0,4 m vor der Gassenwand. An den Wänden gibt es keine eigenen Rand-Zeilen (auf
-  „Niedrig" sind nur etwa 200 Dreiecke frei); der Rand verläuft dort bis zur nächsten Zeile.
-- Gummi- und Fliesen-Flächen (Zelle 1,2 m, jede Stufe): Waschplatz-Boden 16, Fliesen bis 1,6 m an
-  drei Waschplatz-Wänden 24; Ziegelsockel siehe A5.
-- Putz, Holz, Decke (Raster 1,2 m auf „Mittel"/„Hoch", 2,4 m auf „Niedrig"): Gassenwand 1,2–1,5 m
-  24 / 12, Fensterband 1,5–2,6 m zwischen den 9 Fenstern 19 / 14, 2,6–3,6 m 28 / 14; Waschplatz-Wände
-  über 1,6 m 16 / 8; Eingang 4; obere Rückwände 48 / 32; Kopfwand Box 1 und Endwand Box 8 4; Decke
-  (Balken alle 3,6 m; zwei Zellen je Feld, Zeilen Boxen / Gasse vorn / Gasse hinten) 60 / 20;
-  Holzverkleidung der Rückwand bis 2,2 m (Grenze bei 1,2 m) 48 / 32; dazu Box-Böden 2 und
-  Außenseiten des Eingangs 6 Dreiecke.
-- Ergebnis A1: 718 / 496 Dreiecke (vor Runde 2 mit dem Gassenboden im Raster von 1,2 m: 782 /
-  560), abzüglich der ersetzten Quader (11 × 12 shell + 12 wood = 144): netto + 574 (Mittel, Hoch)
-  / + 352 (Niedrig). Die Schnitte an den Materialgrenzen aus STA-025a gehen darin auf.
+- Owns (neu): diese Spec, Anhang `STA-025-messwerte.md` (aus dem Entwurf dieser Datei verschoben); `assets/{manifest.json,CREDITS.md,README.md}`; `tools/asset-pipeline/{package.json,package-lock.json,sources.mjs,fetch.mjs,build.mjs}`; `public/media/stable/textures/*.webp`; `scripts/assets/asset-register.mjs`; `tests/build/{asset-register,asset-files}.test.js`; `src/adapters/view3d/assets/asset-loader.js` + Test; in `view3d/stable/`: `stable-asset-plan.js`, `decor-plan.js`, `decor.js`, `baked-light.js` je mit Test; `tests/smoke/{stable-assets,stable-details}.spec.js`.
+- Owns (ändern): `view3d/stable/{props,stable-scene,bedding,layout,stable-budget}.js` und ihre Tests, `placement.test.js` (nur neue Fälle); `view3d/scene-slot.js` + Test; `view3d/engine.js` (zwei Stellen); `view3d/quality.js` (nur `estimateStableMB`); `platform/test-hooks.js` + Test (nur `stable()`); `vite.config.js` (`globPatterns` + `webp`), `eslint.config.js` (`tools/**` im Node-Block), `.gitignore` (`tools/asset-pipeline/.cache/`), `tests/smoke/helpers.js` (erlaubte Dateien aus dem Register, erlaubte Konsolen-Zeilen), `tests/smoke/pwa.spec.js`; `docs/specs/pferdestall/architecture.md` (schon ergänzt; weitere Änderungen nur mit Eintrag hier).
+- Reads: Tickets STA-025a/b, Konzept, beide Architekturen, Spec STA-012, `horse/{index,coats}.js`, `textures.js`, `resilience.js`, `flower-geometry.js`, `tests/support/{fake-canvas,gpu-tracker,scene-stats}.js`, `tests/smoke/stable-scene.spec.js`, `<scratch>/research-*.md`, `<scratchpad>/assets-dl/` (nur parsen), `<scratchpad>/shots/stall.mjs`.
+- Forbidden: alles aus Constraint 8, Projekt-`package.json`/`package-lock.json`, `playwright.config.js`, `vitest.config.js`.
 
-| Teil | Bauregel | Dreiecke |
-| --- | --- | --- |
-| A4 Rinne | ein flacher Streifen (Pflaster selbst in A1) | 2 |
-| A5 Sockel, Leiste | Ziegel 28 Zellen (Gassenwand 24, Eingang 4), Leiste 3 Stücke zu 6 | 74 |
-| A6 Lichtband | ein Streifen | 2 |
-| A7 Gassenlampen | Gehäuse 5 Flächen + Leuchtstreifen; ersetzt die 5 Quader | 0 |
-| A8 Gassenfenster | je Fenster Laibung 8, Rahmen vorn und innen 16, Sprossenkreuz 12, Fensterbank 10; ersetzt 9 Quader | 9 × 46 − 108 = 306 |
-| A9 Ausblick | Geometrie mit Vertex-Farben: Himmel und Hügelband je Gassenfenster 4, Eingang 8, je Boxenfenster 4; ab „Mittel" Bäume und Hecke 120 | 76 (+ 120) |
-| A10 Hof, Hufeisen | Pflaster 15 Zellen, Kulisse, Hufeisen 5 Flächen | 40 |
-| A11 Boxenfenster | Öffnung in der oberen Rückwand: Rahmen 8, Stäbe 6, Zellgrenzen 2, Laibung 4 je Box | 160 |
-| A12 Boxenlampen | Gehäuse 10 + Streifen 2 je Box | 96 |
-| A13 Namensschild-Brett | Vorderseite mit Rand 10, Kanten 8, Hufeisen 10 je Box | 224 |
-| A14 Halfter am Haken | Haken 6, Halfter 6 Streifen zu 2, Strick 12, Rest 6 je Box | 288 |
-| A15 Türriegel | 8 je Box | 64 |
-| A16 Gassenwand | 2 Feuerlöscher zu 28, Stalltafel 30, 2 Hakenleisten zu 10 mit je 3 Halftern zu 30, Werkzeugleiste mit Besen und prozeduraler Schaufel 38, 2 Hufeisen zu 10 | 344 |
-| A17 Einstreu-Rand | 8 schräge Flächen je Box | 128 |
-| A19 Waschplatz | 2 Ringe zu 36, Regal 10, 3 Flaschen zu 18, Eimer 24 (Schwamm, Schweißmesser und Haken gestrichen, Ticket-Review Runde 2) | 160 |
-| A20 Fronten, Trennwände | nur Vertex-Farben | 0 |
-| B1 Hof | 6 Ballen zu 10 (eigenes Mesh `stable-bales`), Schubkarre 50, 2 Kübel zu 28 | 166 → 170 |
-| B2 Lichtschein | 5 Ringe zu 8, Lichtfleck vom Eingang 12, Rest 8 | 60 |
-| C1 Staub | 50 Punkte (Zählung Anzahl / 3) | 17 |
-| C2 Katze | Körper 48, Kopf 12, Ohren 2, Schwanz 8; statisch in `stable-metal` | 70 |
-| C3 Schwalbennest | Schale 32, Kotbrett 10 | 42 |
-| C4 Halme vor den Türen | 3 je Tür, je 1 | 24 |
+## Tasks
 
-| | Niedrig | Mittel | Hoch |
-| --- | --- | --- | --- |
-| heute | 5 470 | 5 534 | 5 630 |
-| A1 netto | + 352 | + 574 | + 574 |
-| übrige A-Teile | + 1 964 | + 1 964 | + 1 964 |
-| B (B1, B2, Bäume im Ausblick) | – | + 350 | + 350 |
-| C | – | – | + 153 |
-| Plan | ≈ 7 790 | ≈ 8 420 | ≈ 8 670 |
-| Obergrenze statisch | 8 000 | 9 500 | 9 500 |
-| Reserve | ≈ 210 | ≈ 1 080 | ≈ 830 |
+Nach jedem Schritt `gates.sh … fast`; vor jedem Commit `full` im Hintergrund.
 
-Ohne Modell (Ticket-Review Runde 1, Modell-Pfad nach STA-026): Die Schaufel bleibt prozedural
-(in A16 enthalten); vorher standen + 206 Dreiecke ab „Mittel" im Plan.
+1. A0: `<scratch>/render-sta025.mjs` schreiben; vor jeder Änderung: `before-*.png` (vier Kameras und `close-2` × drei Stufen, `close-3`/`close-6` auf „Mittel"/„Hoch"), Messbilder A/B, Programme, Tränken-Ecke, Streuung rechtes Drittel; Zahlen in den Anhang „Ausgangswerte".
+2. A1 Rot → Grün: `asset-register.test.js` (Fälle aus a4 und a5, Pflichtfelder inkl. `recipe.mean`) → `validateRegister(register, files)`.
+3. A2 Rot → Grün: `stable-asset-plan.test.js` (Stufen, Kanten, Reihenfolge, unbekannt → „Niedrig", eingefroren) → `stable-asset-plan.js`.
+4. A3 Rot → Grün: `asset-loader.test.js` (`assetUrl`; `loadAssets` mit falschem `load`: fehlend, kaputt, Zeitlimit mit Fake-Timern, verspätete Antwort freigegeben, nie ablehnend) → `asset-loader.js`.
+5. A4: Pipeline (`fetch.mjs`: nur `download`-URLs, sha256 prüfen; `build.mjs`: Rezept, 3 × 3-Kachel, WebP q80, `recipe.mean`, Register schreiben, Kachelbild in `.cache/<id>/`); `npm ci` nur dort; ausführen; `CREDITS.md`, `README.md`; Prettier über `assets/`.
+6. A5 Rot → Grün: `asset-files.test.js` (a1–a3, a6–a9, `FALLBACK_MEAN` gegen `recipe.mean`, Kante aus VP8/VP8L/VP8X) gegen die echten Dateien.
+7. A6 Rot → Grün: `scene-slot.test.js` (`prepare` vor `evictGpu` und `build`, je Szene einmal, Fehler → `build(kind, null)`, Reihenfolge) → `scene-slot.js`, `engine.js`.
+8. A7 Rot → Grün: `props.test.js` (Materialien und Programm-Schlüssel je Stufe, Flächen-Schnitte, Meter-UVs, Ersatz-Texturen mit Seeds und Mittel, Tönung Ziel 0,45 unter 1,2 m) → `props.js`, `layout.js` (Material-Kennungen und Teilung in `stableParts`).
+9. A8 Rot → Grün: `stable-scene.test.js` (a17, a18, a20–a23, a27, a28, `debugState`) → `stable-scene.js`.
+10. A9 Rot → Grün: `stable-budget.test.js` (neue `STABLE_LIMITS`, mit/ohne Assets, Front- und Tür-Fälle, Speicher mit Plan) → `stable-budget.js`, `quality.js`.
+11. A10 Rot → Grün: `test-hooks.test.js` (`stable()` = `{ assets }` bzw. `null`) → `test-hooks.js`; dann `vite.config.js`, `eslint.config.js`, `.gitignore`, `helpers.js`, Kopf-Kommentar in `props.js`.
+12. A11: `stable-assets.spec.js` und `pwa.spec.js` (Offline, Precache) schreiben; `full`-Gates.
+13. A12: `after-a-*.png` (alle Stufen; `aisle`/`wash` „Hoch" mit blockierten Medien), Messwerte und Tränken-Ecke in den Anhang; Stil-Prüfpunkt durch frischen Opus-QA (Bilder und Kachelbilder); bei Befund Rezept, dann Oak; Befund in den Anhang; Commit Phase A.
+14. B1 Rot → Grün: `baked-light.test.js` (`gridCells` mit `extra`, Faktoren für Lichtflecken, Kanten, Ecken) → `baked-light.js`.
+15. B2 Rot → Grün: `decor-plan.test.js` (freie Zonen Gasse, Hof, Eingang, Waschplatz, Kopf; Brett-Fenster; Teile je Stufe; je Box gleich relativ zu x0; erlaubte Arten je Ort) → `decor-plan.js`.
+16. B3 Rot → Grün: `decor.test.js` (Bausteine mit Maßen, ohne Zustand, freigebbar; Halfter-Farben) → `decor.js`.
+17. B4 Rot → Grün: `layout.test.js` neue Fälle (Fenster-Öffnungen, Verkleidung 2,2 m, Boxenfenster) → `layout.js`.
+18. B5 Rot → Grün: `props.test.js` (Schnittlinien, gebackenes Licht an Vertices, Decke in `stable-wood`, Lampen, Fenster, Ausblick, Hof, Heu-Tönung, Band ≤ 0,178, `aTint`/`aTintMask` im Reveal-Patch auf dem echten Lambert-Shader) → `props.js`.
+19. B6 Rot → Grün: `bedding.test.js` (Rand je Zustand, Höhe innerhalb des Rands) → `bedding.js`.
+20. B7 Rot → Grün: `stable-scene.test.js` (Teile je Stufe, Ausblenden mit der Front, Textur-Tausch neuer Meshes, Freigabe, Lichtstimmung, Bestrahlung ≥ 0,55) → `stable-scene.js`.
+21. B8 Rot → Grün: Sicht-, Verdeckungs- und Körper-Tests (Entscheidung „Ersatz-Prüfungen Phase B") in `placement.test.js`/`stable-scene.test.js`; `stable-budget.test.js` gegen unveränderte Grenzen, bei Bedarf Vereinfachungen in der Reihenfolge aus STA-025b.
+22. B9: `stable-details.spec.js`; `after-*.png`, Streuung, Tränken-Ecke, Messwerte, Vereinfachungen und geänderte Erwartungen in den Anhang; Sicht-QA durch frischen Opus; `full`-Gates; Commit Phase B.
 
-Ticket-Review Runde 2: Gassenboden mit Schnittlinien an den Lichtflecken (− 64 je Stufe), A19
-ohne Schwamm, Schweißmesser und Haken (− 26). Vorher ≈ 7 880 / 8 510 / 8 760.
+## Verification
 
-Die Reserve auf „Niedrig" ist klein. Liegt die Messung mit den echten Meshes darüber, gilt die
-Reihenfolge der Vereinfachungen aus STA-025b (Abschnitt „Budget"); das Ergebnis steht dann hier.
+- a1, a2, a3, a6, a7: `tests/build/asset-files.test.js` (Register ↔ Dateien ↔ Plan in beiden Richtungen, CREDITS, sha256, Bytes, Kante); a7 dazu `grep -rn "manifest.json" src` leer.
+- a4, a5: `tests/build/asset-register.test.js` (je Fehlerfall ein Test, Host-Fälle aus a5).
+- a8: `asset-files.test.js` (Datei ≤ 160 KiB, Stall ≤ 512 KiB, Medien ≤ 768 KiB); `pwa.spec.js` (Precache ≤ 2 MiB nach dem Build).
+- a9: `asset-files.test.js` (Lock-Datei in `tools/asset-pipeline/`, kein `sharp` im Projekt-`package.json`); `assets/README.md` im QA.
+- a10: `test-hooks.test.js` (Schlüssel von `stable()` = `['assets']`; STA-016 ergänzt).
+- a11, a12, a14, a15, a24: `stable-assets.spec.js` über `useScene('stable')` je Stufe (geladen; zehn Wechsel; blockierte Medien mit erlaubten Konsolen-Zeilen; Geometrien und Programme geladen = blockiert; Verlust und Wiederaufnahme).
+- a13: `pwa.spec.js` (offline je Stufe `assets.failed` leer; `dist/sw.js` nennt jede Register-Datei).
+- a16: `asset-loader.test.js`. a17, a18, a20, a21, a22, a23, a27: `stable-scene.test.js` (mit `gpu-tracker`, falschem `loadTier`, Programm-Schlüsseln der Materialien).
+- a19: `stable-scene.test.js` (Tracker nach `evictGpu`/`dispose` leer, Texturen = Plan + 1); `stable-assets.spec.js` (netto frei, nach zehn Wechseln ≤ nach dem ersten).
+- a25: `grep -rnE "Loader|fetch\(|media/|\.(png|jpe?g|webp|glb|gltf|woff2?)" src/adapters/view3d/stable` leer.
+- a26, b43: alle Gates grün; Anhang „Geänderte Test-Erwartungen" nennt jede Änderung; Test-Diff im QA.
+- a28: `props.test.js`/`stable-scene.test.js` (`map` je Mesh und Stufe; „Niedrig": Putz und Waschplatz-Wände ohne Karte).
+- a29: `props.test.js` (Begrenzungen von Gasse, Boxen, Waschplatz, Eingang gleich; Quader-Vertrag); „view into a box" in `stable-scene.test.js` und `placement.test.js` grün (Tests aus STA-013/014 gibt es noch nicht).
+- a30, b6: `render-sta025.mjs` (Tränken-Ecke ≥ 0,3 je Stufe, mit und ohne Medien), Zahlen im Anhang.
+- a31: frischer Opus-QA an `after-a-*` und den Kachelbildern; Befund im Anhang. a32, b1: Bilder in `<scratch>` (vorher, nach A, nach B, blockiert).
+- a33, a34, b37, b38, b40: `stable-budget.test.js` (Grenzen, alle Belegungen und Fokus-Boxen, Front- und Tür-Fälle, mit/ohne Assets, Speicher ≤ Reitplatz im Raster aus STA-012).
+- a35, b39: Node-Zählung in `stable-budget.test.js` (Gate); echter Renderer je Kamera und Stufe mit `render-sta025.mjs`, Werte im Anhang; Programme in `stable-assets.spec.js`/`stable-details.spec.js` („Niedrig" = Ausgangswert, „Mittel"/„Hoch" ≤ + 1); Smoke je Kamera folgt mit `shot` in STA-024.
+- a36: `stable-budget.test.js` (`estimateStableMB` zählt die Kanten aus `stableAssetPlan`).
+- b2, b4, b7: `decor-plan.test.js` (Teile je Stufe vorhanden) und Sicht-QA an `after-aisle-*`, `after-boxes-*`, `after-wash-*`.
+- b3: `render-sta025.mjs` (Standardabweichung ≥ 2 × Ausgangswert je Stufe), Zahlen im Anhang.
+- b5: `props.test.js` (Mittel × Tönung des Bands ≤ 0,178 für Datei- und Canvas-Holz, gegen `base` aus `horse/coats.js`).
+- b8: `stable-scene.test.js` (Sichtbarkeit bzw. Zeichenbereich je Stufe: A, A + B, A + B + C); Bild `entrance`.
+- b9, b15, b16, b17, b19, b26: jetzt `decor-plan.test.js` (Hof-, Gassen-, Waschplatz- und Kopf-Zonen; Front-Dekor nur linke Platte und Türblatt; Brett am Anker); voller Nachweis in STA-013 / STA-014 / STA-011 / STA-016 (Architektur „Vorgezogene Umsetzung").
+- b10: frischer Opus-QA an allen `after-*`. b11, b12, b21, b31: `decor-plan.test.js`.
+- b13, b14, b22: `placement.test.js`/`stable-scene.test.js` mit den STA-012-Kameras (Krippe, Tränke, Füllstand, Einstreu-Ecken, Wände, Kopf-Umrisse; Schild-Anker nur durch das Brett).
+- b18: bestehende Fälle von `layout.test.js` und `placement.test.js` grün; Werte von Krippe, Tränke, `horsePlace`, Front, Tür, `sign` gleich (Test gegen die Zahlen von `f0a9f59`).
+- b20: `placement.test.js` (ruhig am Platz und auf dem Waschplatz kein Vertex in einem Dekor-Teil); Wenden und Hinausführen in STA-013.
+- b23: `bedding.test.js` (Leuchtdichte, Mist und Höhe innen unverändert; Rand je Zustand).
+- b24, b25, b27, b28: `decor.test.js`/`stable-scene.test.js` (Lage, Fenster x0 + 0,40 … 0,70 / y 1,90–2,12, z < 0,10, keine Zusatz-Geometrie, Null-Matrix bei ausgeblendeter Front); b25 Texturen ohne Schrift im QA.
+- b29, b33: `stable-scene.test.js` (Dekor gleich relativ zu x0, unverändert durch `setBoxState`/`setSupplies`/`setDoor`; gleicher Seed mit und ohne Assets).
+- b30: `props.test.js` (Farbe je Box, `REVEAL_KEY`, Attribute an jedem Reveal-Mesh, Patch auf echtem Lambert).
+- b32: `decor-plan.test.js` (kein Vertex von Werkzeugleiste und Ballen in den Sichtkegeln der Nah-Kameras); `closeShot` in STA-013.
+- b34: `stable-scene.test.js` (keine Schatten, Punktlichter, Nebel, Umgebungs-Karte; Bestrahlung ≥ 0,55). b35, b36: `props.test.js`/`baked-light.test.js` an den gebauten Meshes.
+- b41: Anhang „Vereinfachungen". b42: `stable-scene.test.js` (`assets = null`, `loadTier = null`). b44: `decor.test.js`.
 
-Draw Calls des Stalls ohne Pferde, mit laufenden Effekten (Tabelle in STA-025a): heute 17; nach
-STA-025a 19 / 21 / 21; nach STA-025b 20 / 24 / 25 (mit `stable-bales` ab „Mittel"); Obergrenzen
-22 / 26 / 30.
+## References
 
-## Freie Assets: Prüfung in der Planung
+- Tickets STA-025a, STA-025b; Konzept R4, R5, R6, R9, R10, R15, R18, R19, R21, R22, R26, R36, SRT-R2; Architektur „Freie Assets", „Engine: Szenen-Slots", „Stall-Szene", „Oberfläche", „Umsetzungswellen und Datei-Ownership" (Punkt „Vorgezogene Umsetzung"), „Entscheidungen"; Spec STA-012 (Muster `render-stable.mjs`, Tränken-Methode); Anhang STA-025-messwerte.md.
+- Recherche der Planung (`<scratch>/research-*.md`), Quellen in den Tickets; Lizenz Poly Haven https://polyhaven.com/license, OpenGameArt „Hay" https://opengameart.org/content/hay-0.
+- WebP-Kopf (VP8X-Leinwand je 24 Bit „Minus One") – https://developers.google.com/speed/webp/docs/riff_container; VP8-Rahmenkopf (14 Bit Breite/Höhe nach Startcode `9d 01 2a`) – RFC 6386 §9.1.
+- three.js Freigabe – https://threejs.org/manual/en/how-to-dispose-of-objects.html; `TextureLoader.loadAsync`, `Material.needsUpdate` beim Wechsel von `map` – https://threejs.org/docs/; sharp 0.35.6 (npm, Stand 2026-12-06).
 
-Downloads nur in den Scratch-Ordner der Planung, je Asset ein eigener Ordner, nur geparst (three.js
-r186 in headless Chromium mit eigenem Server auf einem Port über 5100, danach gestoppt), nie
-ausgeführt. Lizenz je Quelle auf der Seite bzw. in der Lizenzdatei gelesen.
 
-| ID | Quelle | Autor | Lizenz (Fundstelle) | Größe 1k-Quelle | Plan nach der Pipeline |
-| --- | --- | --- | --- | --- | --- |
-| `stable-wood` | <https://polyhaven.com/a/hinoki_planks> | Charlotte Baglioni | CC0 (polyhaven.com/license; Autor über `api.polyhaven.com/info/hinoki_planks`) | 1,89 m je Kachel; 1k `diff` 527 974 B, `arm` 427 287 B | WebP 2 / 5 / 16 KB (128 / 256 / 512), vor der Kontrast-Absenkung gemessen |
-| `stable-wood` (vorab freigegebene Alternative) | <https://polyhaven.com/a/oak_wood_planks> | Dimitrios Savva | CC0 (wie oben) | 1,2 m; 1k `diff` 696 814 B, `arm` 959 397 B | WebP 1 / 5 / 22 KB |
-| (verworfen, Runde 2) | <https://polyhaven.com/a/raw_plank_wall> | Dimitrios Savva | CC0 | 1,87 m | WebP 2 / 7 / 22 KB; Altholz-Flickwerk, siehe „Holz-Vergleich" |
-| `stable-straw` | <https://opengameart.org/content/hay-0> (`haytexture_loopable.png`, 512²; der Autor schreibt nur „should be loopable", Nahtfreiheit prüft die Pipeline im 3 × 3-Kachelbild) | RedBirdTheCardinal | CC0 (Lizenzfeld der Seite) | – | 7 / 32 / 129 KB |
-| `stable-paving` | <https://polyhaven.com/a/rectangular_paving> | Dimitrios Savva | CC0 | 2,0 m | 1 / 2 / 9 KB |
-| `stable-brick` | <https://polyhaven.com/a/large_red_bricks> | Rob Tuytel | CC0 | 2,0 m | 4 / 15 / 55 KB |
-| `stable-plaster` | <https://polyhaven.com/a/painted_plaster_wall> | Amal Kumar | CC0 | 2,0 m | 256: 1 KB |
-| `stable-tiles` | <https://polyhaven.com/a/long_white_tiles> | Jenelle van Heerden, Sergej Majboroda | CC0 | 1,27 m | 256: 8 KB |
-| `stable-rubber` | <https://polyhaven.com/a/rubber_tiles> | Amal Kumar | CC0 | 2,0 m | 256: < 1 KB |
-| `tool-shovel` (nicht aufgenommen, Kandidat für STA-026) | <https://opengameart.org/content/low-poly-tools> (`shovel01.gltf`) | Squareish Design (sjolle) | CC0 (`Licence.txt` im Paket: „Creative Common zero 1.0") | 226 Dreiecke, 1,39 m | GLB 5,9 KB, 226 Dreiecke |
+## Abweichungen der Umsetzung von STA-025a
 
-- Textur-Größen: mit PIL kodiert (WebP q80) aus den 1k-Quellen; die Pipeline mit sharp darf leicht
-  abweichen, die Obergrenzen gelten.
-- Vereinfachen (Prototyp der Pipeline: glTF-Transform 4.5.1, meshoptimizer, Fehlergrenze 0,05 und
-  0,2): Squareish-Eimer `bucket01` bleibt bei 312 Dreiecken (Ziel 150 bzw. 220 nicht erreicht),
-  Poly-Haven-Eimer 5 116 → bestenfalls 368. Deshalb bleibt der Eimer prozedural.
-- Stil: In den Test-Bildern der Recherche (`tex-set-*.png`, `tex-oga-hay.png`) wirken helle, warme
-  Foto-Texturen besser als zu dunkle (altes Holz, Fischgrät-Pflaster, rohes Gummi). Diese Bilder
-  zeigen aber nur einen Kapsel-Platzhalter, nicht die echten Pferde; über das Zusammenspiel mit
-  den glatten Lambert-Pferden sagen sie nichts. `raw_plank_wall` (Tags „weathered, chipped, worn,
-  scratched, discolored, damaged, roughhewn") ist Palettenholz: kurze Bretter, Stoßfugen,
-  grün-graue Schlieren, einzelne dunkle Bretter; in `tex-set-high-box.png` und `tex-set-high.png`
-  beherrscht es jede Holzfläche. Deshalb in Runde 2 ersetzt (Holz-Vergleich unten) und
-  Stil-Prüfpunkt mit den echten Pferden vor der Ausstattung (unten).
-
-### Holz-Vergleich (Ticket-Review Runde 2)
-
-Poly-Haven-Holztexturen, 1k-Grundfarbe, je Datei: Mittel sRGB, Mittel der linearen relativen
-Leuchtdichte L, Streuung zwischen Brettern (Standardabweichung von L über 16 × 16 Blöcke, geteilt
-durch deren Mittel; je kleiner, desto ruhiger), WebP q80 aus der 1k-Quelle (PIL). Lizenz aller
-Poly-Haven-Assets CC0, Autor je Asset über `api.polyhaven.com/info/<id>`.
-
-| ID | Autor | Mittel sRGB | L | Streuung Bretter | Befund |
-| --- | --- | --- | --- | --- | --- |
-| `hinoki_planks` | Charlotte Baglioni | [0,60; 0,47; 0,32] | 0,208 | 0,06 | gewählt: lange, gleichmäßige waagerechte Bretter, kleine Astlöcher, nahtlos im 3 × 3-Kachelbild |
-| `oak_wood_planks` | Dimitrios Savva | [0,64; 0,46; 0,33] | 0,214 | 0,08 | Alternative: ruhig, wirkt eher wie lackierter Boden |
-| `raw_plank_wall` | Dimitrios Savva | [0,65; 0,51; 0,34] | 0,251 | 0,18 | verworfen: Altholz-Flickwerk |
-| `wooden_floor_02` | Charlotte Baglioni, Rico Cilliers | [0,72; 0,53; 0,38] | 0,296 | 0,18 | verworfen: kurze Stücke, Flickwerk |
-| `kitchen_wood` | Rob Tuytel | [0,44; 0,37; 0,28] | 0,121 | 0,19 | verworfen: grau, grob |
-| `japanese_cedar_planks` | Charlotte Baglioni, Rico Cilliers | [0,67; 0,38; 0,04] | 0,179 | 0,21 | verworfen: stark orange gesättigt |
-| `plank_flooring_02` | Dario Barresi, Dimitrios Savva | [0,60; 0,39; 0,08] | 0,163 | 0,04 | verworfen: gelb gesättigt, große dunkle Astlöcher |
-| `wood_table` | Dimitrios Savva | [0,39; 0,25; 0,16] | 0,067 | 0,19 | verworfen: zu dunkel |
-| `stained_pine` | Dario Barresi, Jenelle van Heerden | [0,36; 0,20; 0,12] | 0,047 | 0,03 | verworfen: zu dunkel |
-| `wooden_gate` | Amal Kumar | [0,26; 0,16; 0,10] | 0,029 | 0,22 | verworfen: zu dunkel |
-| `plank_flooring_04` | Dimitrios Savva | [0,25; 0,14; 0,09] | 0,025 | 0,16 | verworfen: zu dunkel |
-- Lizenz-Stichprobe im Ticket-Review Runde 2 ohne Befund: über die Poly-Haven-API
-  `raw_plank_wall`, `long_white_tiles`, `painted_plaster_wall`, `rubber_tiles`, `large_red_bricks`,
-  `rectangular_paving` (CC0, Autoren wie in der Tabelle), `hay-0` auf OpenGameArt (CC0,
-  RedBirdTheCardinal, `haytexture_loopable.png` 627 647 B); in der Planung danach `hinoki_planks`
-  und `oak_wood_planks` (CC0, Autoren wie oben, Dateien der 1k-Quelle vorhanden).
-- Lizenz-Stichprobe im Ticket-Review Runde 1 ohne Befund: `hay-0` (CC0, RedBirdTheCardinal, Datei
-  512² geprüft), `low-poly-tools` (CC0, sjolle), `raw_plank_wall` (CC0, Dimitrios Savva, 1,9 m),
-  dazu über die API `large_red_bricks` (Rob Tuytel) und `rectangular_paving` (Dimitrios Savva), beide
-  2 m.
-- Höhe der Decke im Bild: Die Decke bekommt nur die Bodenfarbe des Himmelslichts; mit
-  `raw_plank_wall` brauchte sie in den Test-Bildern etwa × 1,9 (Ziel 0,48), die Balken × 0,75
-  (Ziel 0,19). Für `hinoki_planks` siehe „Holz-Tönungen".
-
-## Ausgangswerte (Schritt 1 von STA-025a)
-
-Vor jeder Änderung an der Szene, mit der um `shot` erweiterten Prüf-Seite (STA-025a, Scope) auf dem
-Stand nach STA-016 gemessen und hier als Zahlen eingetragen; die Smoke-Datei vergleicht später mit
-diesen Zahlen, nicht mit Bildern außerhalb des Repos.
-
-- Leuchtdichte der Tränken-Ecke (Methode oben) je Stufe: offen (Planung 0,33).
-- Draw Calls und Dreiecke des echten Renderers je fester Kamera und Stufe: im Bild mit
-  Beispiel-Bestand, im Messbild A „Stall ohne Pferde" ohne Effekte (Dreiecke) und im Messbild B
-  mit allen drei laufenden Effekten (Draw Calls) (STA-025a, „Feste Kameras"): offen. Die Differenz
-  „Bild mit Bestand − Messbild B" (Pferde, Sattelzeug, Decken, Schatten-Flecken) wird nur
-  festgehalten; dafür gibt es keine Obergrenze.
-- Zahl der Shader-Programme im Stall je Stufe (`gpuMemory().programs − shadowPrograms`): offen.
-- Standardabweichung der linearen relativen Leuchtdichte (Pixel x ≥ 2/3 der Breite, y 20–80 %
-  der Höhe, 1280 × 800, Pixel-Verhältnis 1) in der Gassen-Übersicht je Stufe: offen. Die
-  Ausgangsbilder der Planung (Pixel-Verhältnis 2) gelten dafür nicht.
-
-## Stil-Prüfpunkt (STA-025a, vor STA-025b)
-
-Bilder `aisle`, `boxes` und `closeShot` von Box 2 (Fuchs), Box 3 (Schimmel) und Box 6 (Rappe) auf
-„Mittel" und „Hoch", Beispiel-Bestand, Texturen auf den Flächen aus STA-025a (STA-025a, Scope).
-Prüfung durch einen frischen Opus-QA-Agenten (STA-025a, Kriterium „Stil-Prüfpunkt").
-
-- Bilder, Befund und gewählte Rezept-Werte (Kontrast, Helligkeit), gewählte Holz-Datei
-  (`hinoki_planks` oder die Alternative `oak_wood_planks`) und die daraus gerechneten Tönungen:
-  offen.
-- Leuchtdichte der Tränken-Ecke mit Assets und mit blockierten Medien: offen.
-
-## Geänderte Test-Erwartungen
-
-Je Ticket die Liste der Erwartungen in bestehenden Tests, die mit Absicht geändert wurden (alt →
-neu, Grund); kein Test wird abgeschwächt.
-
-- STA-025a: offen (erwartet: `STABLE_LIMITS`, Dreiecke je Mesh von `stable-shell`, Material-Test,
-  Textur-Test).
-- STA-025b: offen (erwartet: Dreiecke je Mesh von `stable-shell`, `stable-wood`, `stable-paving`,
-  `stable-brick`, `stable-tiles`, `stable-rubber`, `stable-lamps`; Geometrie der Einstreu; Liste
-  der Meshes und Attribute).
+- Das Register führt `download` und `sourceSha256` als Listen (eine Quelldatei je Eintrag, z. B.
+  Farbe und Umgebungsverdeckung); der Prüfer verlangt je Download einen Hash.
+- Der Ziegelsockel läuft an der ganzen Gassenwand, auch auf dem Stück der Waschbox.
+- Pipeline-Eingabe ist `tools/asset-pipeline/sources.mjs` (Quellen, Rezepte, Kanten je Stufe);
+  `build.mjs` macht daraus die Dateien und das Register `assets/manifest.json`. `fetch.mjs` liest
+  ebenfalls `sources.mjs`, nicht das Register. Rezept-Schritte neben Helligkeit und Kontrast:
+  `crop` (Ausschnitt der Quelle), `healVertical` (Randzeilen abschneiden und überblenden) und
+  `quality` (WebP-Qualität).
+- Die Pipeline und der Prüfer tragen Lizenz-Liste (`CC0-1.0`, `CC-BY-4.0`) und Größen-Obergrenzen
+  fest im Code (`scripts/assets/asset-register.mjs`); die Kopien im Register werden nur
+  verglichen, ein Register kann sie nicht erweitern.
+- Holzflächen mit Datei bleiben bis auf die Verkleidung unter 1,2 m und die Boxen-Platten
+  (Tönung 1) getönt: Trennwand-Streben und -Sockel mit `COLORS.rail`, das Türblatt mit
+  `0xf2d9b0`. Grund: Die dunkleren Streben heben das helle Brett optisch ab; STA-025b darf das mit
+  dem Holz-Material ändern.
+- Stroh-Wiederholung 3,4 je Meter wegen der UV der Einstreu (3,4 m breite Fläche, 1 m je
+  Wiederholung wie vorgegeben; keine Abweichung im Maß). Die Seitenflächen der Einstreu-Platte
+  zeigen nur 4 % der Texturhöhe (`SIDE_STRIP` in `bedding.js`), sonst wären sie gestreckt.
+- Fliesen: Wiederholung 2,4 m je Ausschnitt (16 Spalten × 5 Reihen), Fliesen also etwa 15 × 48 cm
+  und damit etwas größer als echte (7,5 × 25 cm), damit sie sich in der Entfernung der Kamera als
+  Fliesen lesen und nicht als Gitter.
+- `createStableTextures` nimmt eine vorbereitete Datei nur, wenn ihre Kante der Kante des Plans der
+  Stufe entspricht (die Stufe kann sich während des Ladens ändern); alle nicht benutzten
+  vorbereiteten Texturen werden dort freigegeben, und der Szenen-Slot gibt sie frei, wenn der Bau
+  der Szene wirft.
+- Tönung = Zielfarbe / Mittelwert der Textur (linear); Ersatztexturen tragen den Mittelwert aus
+  `recipe.mean` (±1/255 geprüft).
+- STA-025b (Dekor, gebackenes Licht, Fenster, Schilder, Halfter) ist nicht umgesetzt.

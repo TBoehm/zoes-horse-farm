@@ -8,7 +8,6 @@
 //   gearAllowance({ detail, focus })     the entry that counts for one horse
 //   stableHorses({ level, boxes, focusBox })   [{ box, size, tier, detail, focus }]
 //   horseLoad(horses)       { triangles, drawCalls, bytes } of a group of such horses
-//   STABLE_TEXTURES         edge of the two stable textures per level
 //   STABLE_STATIC_MB        geometry, instance buffers, effect pools and the effect sprite (32 px)
 //                           of the stable per level
 import { horseDrawCalls, horseGeometryBytes, horseTriangles } from '../horse/render-metrics.js';
@@ -20,9 +19,10 @@ const freeze = (value) => {
 };
 
 export const STABLE_LIMITS = freeze({
-  low: { triangles: 40000, drawCalls: 20, staticTriangles: 5500 },
-  medium: { triangles: 50000, drawCalls: 24, staticTriangles: 8000 },
-  high: { triangles: 110000, drawCalls: 30, staticTriangles: 9000 },
+  // the limits of the whole plan STA-025a + STA-025b (textures, then furnishing and light)
+  low: { triangles: 42500, drawCalls: 22, staticTriangles: 8000 },
+  medium: { triangles: 51500, drawCalls: 26, staticTriangles: 9500 },
+  high: { triangles: 110500, drawCalls: 30, staticTriangles: 9500 },
 });
 
 /**
@@ -43,9 +43,6 @@ export const GEAR_ALLOWANCE = freeze({
     high: { triangles: 7500, drawCalls: 2, bytes: 278528 },
   },
 });
-
-/** Two RGBA textures (wood and straw) with mipmaps per level. */
-export const STABLE_TEXTURES = freeze({ low: 128, medium: 256, high: 512 });
 
 export const STABLE_STATIC_MB = freeze({ low: 1.5, medium: 1.75, high: 2 });
 

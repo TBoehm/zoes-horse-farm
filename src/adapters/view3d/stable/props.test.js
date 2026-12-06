@@ -10,6 +10,12 @@ import {
   NULL_MATRIX,
   REVEAL_KEY,
   buildPartGeometries,
+  FALLBACK_MEAN,
+  FALLBACK_SEED,
+  TEXTURE_REPEAT_M,
+  TEXTURE_USERS,
+  WOOD_CLADDING_TINT,
+  createFallbackTexture,
   createFittings,
   createFrontSet,
   createStableMaterials,
@@ -17,8 +23,10 @@ import {
   ditherVisible,
   hayShape,
   patchReveal,
+  tintToward,
   waterShape,
 } from './props.js';
+import { stableAssetPlan } from './stable-asset-plan.js';
 
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
 const hexLuminance = (hex) =>
@@ -120,7 +128,7 @@ describe('reveal patch', () => {
 describe('materials', () => {
   let textures;
   beforeAll(() => {
-    textures = createStableTextures('low', createRng(1));
+    textures = createStableTextures('low');
   });
 
   it('is Lambert everywhere (the water opaque and saturated) and Basic for lamps and windows', () => {
@@ -153,16 +161,211 @@ describe('materials', () => {
     expect(m.shell.customProgramCacheKey()).not.toBe(REVEAL_KEY);
   });
 
-  it('makes square textures of the size of the level', () => {
+  it('makes the stand-ins of wood and straw square, at the edge of the plan of the level', () => {
     for (const [level, size] of [
       ['low', 128],
       ['medium', 256],
       ['high', 512],
     ]) {
-      const t = createStableTextures(level, createRng(1));
-      expect(t.wood.image.width).toBe(size);
-      expect(t.wood.image.height).toBe(size);
-      expect(t.straw.image.width).toBe(size);
+      const t = createStableTextures(level);
+      expect(t['stable-wood'].image.width).toBe(size);
+      expect(t['stable-wood'].image.height).toBe(size);
+      expect(t['stable-straw'].image.width).toBe(size);
+    }
+  });
+});
+
+describe('textures of the plan', () => {
+  const fakeFile = () => {
+    const t = new THREE.Texture({ width: 4, height: 4 });
+    t.userData = {};
+    return t;
+  };
+
+  it('has one texture per id of the plan of the level and none for the others', () => {
+    for (const level of ['low', 'medium', 'high']) {
+      expect(Object.keys(createStableTextures(level))).toEqual(
+        stableAssetPlan(level).map((e) => e.id),
+      );
+    }
+  });
+
+  it('takes the file texture of an id and makes a stand-in only for a missing id', () => {
+    const file = fakeFile();
+    const t = createStableTextures('low', { textures: { 'stable-brick': file }, failed: [] });
+    expect(t['stable-brick']).toBe(file);
+    expect(t['stable-brick'].userData.fallback).toBeUndefined();
+    for (const id of ['stable-wood', 'stable-straw', 'stable-paving']) {
+      expect(t[id].userData.fallback, id).toBe(true);
+    }
+  });
+
+  it('gives every canvas stand-in a seed of its own, apart from the seed of the scene', () => {
+    const seeds = Object.values(FALLBACK_SEED);
+    expect(Object.keys(FALLBACK_SEED)).toEqual(['stable-wood', 'stable-straw']);
+    expect(new Set([...seeds, STABLE_SEED]).size).toBe(3);
+    expect(() => createStableTextures('medium')).not.toThrow();
+  });
+
+  it('draws the canvas wood and straw the same with and without files for the other textures', () => {
+    // a canvas double that records every call of the 2D context, per canvas
+    const drawn = [];
+    class RecordingCanvas {
+      constructor(width, height) {
+        this.width = width;
+        this.height = height;
+        const log = [];
+        drawn.push(log);
+        const image = (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
+        this.context = new Proxy(
+          {},
+          {
+            get: (_t, key) => {
+              if (key === 'createImageData' || key === 'getImageData') return image;
+              if (key === 'createLinearGradient' || key === 'createRadialGradient') {
+                return () => ({ addColorStop: () => {} });
+              }
+              return (...args) => log.push([String(key), ...args]);
+            },
+            set: (_t, key, value) => {
+              log.push([`set ${String(key)}`, value]);
+              return true;
+            },
+          },
+        );
+      }
+      getContext() {
+        return this.context;
+      }
+    }
+    const saved = globalThis.OffscreenCanvas;
+    globalThis.OffscreenCanvas = RecordingCanvas;
+    try {
+      createStableTextures('medium', null);
+      const without = drawn.splice(0);
+      const files = { 'stable-brick': fakeFile(), 'stable-paving': fakeFile() };
+      createStableTextures('medium', { level: 'medium', textures: files, failed: [] });
+      const withFiles = drawn.splice(0);
+      expect(without.length).toBe(2); // wood and straw only
+      expect(withFiles).toEqual(without);
+      expect(without[0].length).toBeGreaterThan(10);
+    } finally {
+      globalThis.OffscreenCanvas = saved;
+    }
+  });
+
+  it('takes a prepared file only at the edge that the plan of the level has', () => {
+    // prepared for 'high' (512 px wood, brick ...), built as 'low' (128 px): the files do not fit
+    const high = Object.fromEntries(stableAssetPlan('high').map(({ id }) => [id, fakeFile()]));
+    const disposed = [];
+    for (const [id, t] of Object.entries(high))
+      t.addEventListener('dispose', () => disposed.push(id));
+    const t = createStableTextures('low', { level: 'high', textures: high, failed: [] });
+    for (const { id } of stableAssetPlan('low')) {
+      expect(t[id].userData.fallback, id).toBe(true);
+    }
+    expect(Object.keys(t)).toEqual(stableAssetPlan('low').map((e) => e.id));
+    // every prepared texture that is not used is released, none stays behind
+    expect(disposed.sort()).toEqual(Object.keys(high).sort());
+  });
+
+  it('keeps a prepared file of an id whose edge is the same on both levels', () => {
+    // 'medium' and 'high' both use 256 px for plaster, tiles and rubber
+    const files = Object.fromEntries(
+      ['stable-plaster', 'stable-tiles', 'stable-rubber', 'stable-wood'].map((id) => [
+        id,
+        fakeFile(),
+      ]),
+    );
+    const t = createStableTextures('medium', { level: 'high', textures: files, failed: [] });
+    for (const id of ['stable-plaster', 'stable-tiles', 'stable-rubber']) {
+      expect(t[id], id).toBe(files[id]);
+    }
+    expect(t['stable-wood'].userData.fallback).toBe(true); // 512 px file, 256 px plan
+  });
+
+  it('gives a stand-in the mean colour of its file: plain colour for the textures without canvas', () => {
+    for (const id of [
+      'stable-paving',
+      'stable-brick',
+      'stable-plaster',
+      'stable-tiles',
+      'stable-rubber',
+    ]) {
+      const t = createFallbackTexture(id, 256);
+      expect(t.isDataTexture, id).toBe(true);
+      const [r, g, b] = FALLBACK_MEAN[id].map((c) => Math.round(c * 255));
+      expect(Array.from(t.image.data.slice(0, 4)), id).toEqual([r, g, b, 255]);
+    }
+  });
+
+  it('sets the repeat from the metres per repetition', () => {
+    for (const [id, metres] of Object.entries(TEXTURE_REPEAT_M)) {
+      const t = createFallbackTexture(id, 128);
+      expect(t.repeat.x, id).toBeCloseTo(1 / metres, 9);
+      expect(t.wrapS).toBe(THREE.RepeatWrapping);
+    }
+  });
+
+  it('tints the cladding under 1.2 m to the target luminance 0.45 (the trough corner stays bright)', () => {
+    const mean = new THREE.Color().setRGB(...FALLBACK_MEAN['stable-wood'], THREE.SRGBColorSpace);
+    const lum = 0.2126 * mean.r + 0.7152 * mean.g + 0.0722 * mean.b;
+    expect(lum * WOOD_CLADDING_TINT).toBeCloseTo(0.45, 6);
+    const built = buildPartGeometries(stableParts(), 'low');
+    const color = built.wood.attributes.color;
+    const position = built.wood.attributes.position;
+    // the rear wall below 1.2 m (z < -3.5) carries the tint, the partitions and the rails do not
+    let tinted = 0;
+    for (let i = 0; i < position.count; i += 1) {
+      if (position.getZ(i) < -3.5 && position.getY(i) <= 1.2) {
+        expect(color.getX(i)).toBeCloseTo(WOOD_CLADDING_TINT, 5);
+        tinted += 1;
+      }
+    }
+    expect(tinted).toBeGreaterThan(0);
+  });
+
+  it('tints a surface with a texture toward its colour: tint times mean is the colour', () => {
+    const [r, g, b] = tintToward('stable-brick', 0xd9a58a);
+    const mean = new THREE.Color().setRGB(...FALLBACK_MEAN['stable-brick'], THREE.SRGBColorSpace);
+    const target = new THREE.Color(0xd9a58a);
+    expect(r * mean.r).toBeCloseTo(target.r, 6);
+    expect(g * mean.g).toBeCloseTo(target.g, 6);
+    expect(b * mean.b).toBeCloseTo(target.b, 6);
+  });
+});
+
+describe('materials of the surfaces', () => {
+  const sharedKey = (m) => `${m.type}|${m.vertexColors}|${Boolean(m.map)}|${m.side}`;
+
+  it('has the new meshes of the surfaces with a Lambert material, a map and vertex colours', () => {
+    const m = createStableMaterials(createStableTextures('medium'));
+    for (const key of ['paving', 'brick', 'tiles', 'rubber', 'shell']) {
+      expect(m[key].isMeshLambertMaterial, key).toBe(true);
+      expect(m[key].vertexColors, key).toBe(true);
+      expect(m[key].map, key).toBeTruthy();
+    }
+    const low = createStableMaterials(createStableTextures('low'));
+    expect(low.shell.map).toBeNull();
+    for (const key of ['paving', 'brick']) expect(low[key].map, key).toBeTruthy();
+  });
+
+  it('reuses a shader program of today for every new material', () => {
+    const m = createStableMaterials(createStableTextures('medium'));
+    const today = sharedKey(m.wood);
+    for (const key of ['paving', 'brick', 'tiles', 'rubber', 'shell']) {
+      expect(sharedKey(m[key]), key).toBe(today);
+    }
+    expect(sharedKey(createStableMaterials(createStableTextures('low')).shell)).toBe(
+      sharedKey(m.metal),
+    );
+  });
+
+  it('shows the same texture of an id on every material that uses it', () => {
+    const textures = createStableTextures('high');
+    const m = createStableMaterials(textures);
+    for (const [id, users] of Object.entries(TEXTURE_USERS)) {
+      for (const key of users) expect(m[key].map, `${id} ${key}`).toBe(textures[id]);
     }
   });
 });
@@ -170,7 +373,7 @@ describe('materials', () => {
 describe('front set', () => {
   let set;
   beforeAll(() => {
-    const textures = createStableTextures('low', createRng(1));
+    const textures = createStableTextures('low');
     set = createFrontSet(createStableMaterials(textures));
   });
 
@@ -317,7 +520,7 @@ describe('front set', () => {
 describe('manger, trough, hay and water', () => {
   let fit;
   beforeAll(() => {
-    const textures = createStableTextures('low', createRng(1));
+    const textures = createStableTextures('low');
     fit = createFittings(createStableMaterials(textures), createRng(STABLE_SEED));
   });
 
@@ -403,9 +606,7 @@ describe('manger, trough, hay and water', () => {
   });
 
   it('throws without the scene rng: no second source of chance', () => {
-    expect(() =>
-      createFittings(createStableMaterials(createStableTextures('low', createRng(1)))),
-    ).toThrow(/rng/);
+    expect(() => createFittings(createStableMaterials(createStableTextures('low')))).toThrow(/rng/);
   });
 
   it('builds the hay from many thin blades and a ragged outline, not from broad straps', () => {
@@ -484,10 +685,23 @@ describe('manger, trough, hay and water', () => {
 });
 
 describe('fixed parts as geometry', () => {
-  it('puts every triangle inside the box of one part of its material', () => {
-    const parts = stableParts();
-    const built = buildPartGeometries(parts);
-    for (const material of ['shell', 'wood', 'metal', 'light']) {
+  it('puts every triangle inside the box of one part of its material, on every level', () => {
+    for (const level of ['low', 'medium', 'high']) assertTrianglesInParts(level);
+  });
+
+  function assertTrianglesInParts(level) {
+    const parts = stableParts(level);
+    const built = buildPartGeometries(parts, level);
+    for (const material of [
+      'shell',
+      'wood',
+      'metal',
+      'light',
+      'paving',
+      'brick',
+      'tiles',
+      'rubber',
+    ]) {
       const geometry = built[material];
       expect(geometry, material).toBeTruthy();
       const own = parts.filter((p) => p.material === material);
@@ -506,10 +720,10 @@ describe('fixed parts as geometry', () => {
         const ok = own.some((p) =>
           [0, 1, 2].every((k) => inPart(p, v.fromBufferAttribute(position, t + k))),
         );
-        expect(ok, `${material} triangle ${t / 3}`).toBe(true);
+        expect(ok, `${level} ${material} triangle ${t / 3}`).toBe(true);
       }
     }
-  });
+  }
 
   it('gives every vertex a colour, a normal and a uv', () => {
     const built = buildPartGeometries(stableParts());

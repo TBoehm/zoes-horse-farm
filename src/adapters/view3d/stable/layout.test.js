@@ -206,6 +206,8 @@ describe('place of horse and pony', () => {
   });
 });
 
+const byNameOf = (list, name) => list.find((p) => p.name === name);
+
 describe('fixed parts', () => {
   const parts = stableParts();
   const intersects = (p, region) =>
@@ -216,15 +218,53 @@ describe('fixed parts', () => {
     p.min.z < region.max.z &&
     p.max.z > region.min.z;
 
-  it('has named parts of the four materials with min below max', () => {
+  it('has named parts of the materials of the level with min below max', () => {
     expect(new Set(parts.map((p) => p.material))).toEqual(
-      new Set(['shell', 'wood', 'metal', 'light']),
+      new Set(['shell', 'wood', 'metal', 'light', 'paving', 'brick']),
     );
+    for (const level of ['medium', 'high']) {
+      expect(new Set(stableParts(level).map((p) => p.material))).toEqual(
+        new Set(['shell', 'wood', 'metal', 'light', 'paving', 'brick', 'tiles', 'rubber']),
+      );
+    }
     for (const p of parts) {
       expect(p.name).toBeTruthy();
       expect(p.min.x).toBeLessThan(p.max.x);
       expect(p.min.y).toBeLessThan(p.max.y);
       expect(p.min.z).toBeLessThan(p.max.z);
+    }
+  });
+
+  it('cuts the surfaces along the material borders and changes no outline (STA-025a)', () => {
+    const byName = (list, name) => list.find((p) => p.name === name);
+    const brick = byName(parts, 'aisleWall.lower');
+    const plaster = byName(parts, 'aisleWall');
+    expect(brick.material).toBe('brick');
+    expect([brick.min.y, brick.max.y, plaster.min.y, plaster.max.y]).toEqual([0, 1.2, 1.2, 3.6]);
+    for (const n of ['entrance.west', 'entrance.east', 'boxRow.endWall']) {
+      expect(byName(parts, `${n}.lower`).material, n).toBe('brick');
+      expect(byName(parts, `${n}.lower`).max.y, n).toBe(1.2);
+    }
+    expect(byName(parts, 'floor.aisle').material).toBe('paving');
+    // the whole floor, as before, covers the same ground
+    const floors = parts.filter((p) => p.name.startsWith('floor'));
+    expect(Math.min(...floors.map((p) => p.min.x))).toBe(-0.1);
+    expect(Math.max(...floors.map((p) => p.max.x))).toBeCloseTo(32.9, 9);
+    expect(Math.min(...floors.map((p) => p.min.z))).toBe(-3.6);
+    expect(Math.max(...floors.map((p) => p.max.z))).toBeCloseTo(4.1, 9);
+  });
+
+  it('puts the wash bay on paving on low, tiles and rubber from medium up', () => {
+    expect(byNameOf(parts, 'washBay.floor').material).toBe('paving');
+    expect(byNameOf(parts, 'washBay.sideWall.lower')).toBeUndefined();
+    for (const level of ['medium', 'high']) {
+      const list = stableParts(level);
+      expect(byNameOf(list, 'washBay.floor').material).toBe('rubber');
+      for (const n of ['washBay.sideWall', 'washBay.endWall']) {
+        expect(byNameOf(list, `${n}.lower`).material).toBe('tiles');
+        expect(byNameOf(list, `${n}.lower`).max.y).toBe(1.6);
+        expect(byNameOf(list, n).min.y).toBe(1.6);
+      }
     }
   });
 
