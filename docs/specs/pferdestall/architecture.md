@@ -715,6 +715,7 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   spotPoints(box) -> { [SpotId]: point },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014b)
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
   pick(ray, filter) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b
+  rayAt(x, y) -> Ray | null,        // STA-014a: Strahl durch einen Punkt der Zeichenfläche (CSS-Pixel ab oben links)
   play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' */, box, opts) -> { done: Promise, cancel() },
                                     // 'saddleUp' ab STA-013a, die übrigen ab STA-013b
                                     // 'wash' zusätzlich onJet(fn): 'start' und 'end' des Wasserstrahls
@@ -727,6 +728,7 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
 }
 Hit = { kind: 'box', box } | { kind: 'spot', spot, point } | { kind: 'pet', point }
     | { kind: 'horse', point } | { kind: 'mouth' | 'trough' | 'bedding', point }
+Ray = { origin: { x, y, z }, direction: { x, y, z } }   // STA-014a; ein THREE.Ray passt ebenfalls
 StableHorse = { setAppearance({ coat, marking, size }), setTier('full' | 'calm'),
   setLook({ dirt: {[spot]: 0..1}, sweat: 0..1, wet: 0..1 }), setBlanket(on), setTack(t /* 0..1 */),
   setCare({ head: 'manger' | 'trough' | 'camera' | null, eating: boolean, hoof: SpotId | null }),
@@ -957,6 +959,32 @@ Festlegungen zu Stall-Pferden und Kamera (STA-013a, Mini-Spec
   Wurzel-Elements (`data-step`, `data-settled`, `data-state` = JSON aus `debugState()` und
   projizierten Ankern der gezeigten Box); mit `stepwise` geht sie erst auf das Dokument-Ereignis
   `zhf-harness-next` weiter. Kein eigener Text außer der Bildraten-Anzeige.
+
+Festlegungen zu Box-Treffer und Zeiger-Fläche (STA-014a, Mini-Spec
+`docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md`; additiv zum Vertrag oben):
+
+- `pick-math.js` (rein): je Box ein achsenparalleles Volumen `boxVolume(box)`, `x ∈ [x0 − 0,05,
+  x1 + 0,05]` (halbe Trennwand je Seite, die Reihe hat keine Lücke), `y ∈ [0, railY + 0,06]`
+  (Oberkante der Laufschiene, 2,46 m), `z ∈ [−3,5, 0,15]` (Front mit allem, was nach der Regel
+  `front` aus `decor-plan.js` an ihr sitzen darf). Es umfasst Box, Front, geschlossene Tür mit
+  Riegel, Brett, Haken, Halfter und die Hülle von Pferd und Pony über dem Boden an ihrem Platz
+  (`HORSE_EXTENTS`, `horsePlace`; Tests halten das fest). Nur die Laufschiene der Tür ragt um den
+  Weg der Tür (0,13 m) über die Trennwand; ein Tipp auf diesen Streifen trifft die Nachbarbox. Strahl gegen Quader nach dem Slab-Verfahren; Treffer ist das
+  Volumen, in das der Strahl zuerst eintritt (bei gleichem Abstand die kleinere Box-Nummer).
+- `pick(ray, 'box')` hängt nur vom Strahl ab, nicht von Belegung, Front, Tür, Stufe, Dekor oder
+  Ansicht; welcher Filter in welcher Ansicht gilt, entscheidet der Aufrufer (`stable-pointer.js`).
+  Die Filter `spot`, `pet`, `horse`, `mouth`, `trough`, `bedding` liefern bis STA-014b `null`, jeder
+  andere Filter wirft `Error`. `rayAt(x, y)` rechnet wie `project` mit der Kamera des letzten
+  `update` und `renderer.getSize` (Richtung normiert), vor dem ersten `update` `null`.
+- `input/pointer-surface.js`: `createPointerSurface(element, { minTravel })` → `{ on(type, fn) → off,
+  dispose() }` mit `down` `{ x, y, travel: 0, threshold, pointerType }`, `move` und `cancel` `{ x, y,
+  travel, pointerType }`, `up` `{ x, y, travel, inside, pointerType }` und danach `tap` `{ x, y,
+  pointerType }` (nur bei `inside` und `travel < threshold`). `x`, `y` in CSS-Pixeln ab der oberen
+  linken Ecke des Elements; `travel` = Länge des Weges seit dem Drücken; `threshold` =
+  `minTravel` (Vorgabe `TUNING.stable.strokeMinTravel`) × kürzere Seite des Elements beim Drücken.
+  Ausgewertet wird nur der erste gedrückte Zeiger (Maus nur mit der Haupttaste); alle Meldungen
+  kommen synchron im Handler des Browser-Ereignisses, ohne Warteschlange. Die Fläche setzt
+  `touch-action: none` und `user-select: none` am Element und nimmt sie mit `dispose` zurück.
 
 ### Pferd (`view3d/horse/`)
 
