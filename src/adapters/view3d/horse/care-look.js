@@ -2,8 +2,9 @@
 // point of the horse belongs to, and the values behind dirt, sweat, wetness, shine, the blanket and
 // the saddle gear. No three.js, no DOM, no state at module level, no clock: time only comes in as a
 // number. The shader text of material.js is built from the same constants (SPOT_GLSL, the numbers of
-// DIRT, SWEAT, WET), so JS and GLSL cannot drift apart. All numbers are display constants, not game
-// values.
+// DIRT, SWEAT, WET); the branches of the GLSL functions are written out a second time next to their
+// JS twins (spotAt, sweatMask, dirtThreshold, dirtShift, wetColor), and a change has to be made on
+// both sides. All numbers are display constants, not game values.
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { REST } from './anatomy.js';
 import { clamp, lerp, smoothstep } from './math.js';
@@ -136,23 +137,45 @@ export { SPOT };
 
 /**
  * `threshold`: the noise value (0..1) above which a patch begins, at dirt 1 and at the lowest dirt
- * (full + span · (1 − a)^exponent); `edge`: width of the soft rim; `maxCover`: share of a spot that
- * the patches cover at full dirt (measured on the pictures); `opacity` of a patch; `faceFront`:
- * factor on the dirt at the front of the face, so the markings stay free; `none`: threshold of a
- * clean spot (above every noise value).
+ * (full + span · (1 − a)^exponent); `edge`: width of the soft rim of a patch; `opacity`: the most a
+ * patch covers the coat; `mottle`: the share of the opacity that the fine noise takes away at its
+ * weakest (a patch is mottled, not a flat shape); `topBias` / `lowBias`: how much less dirt the
+ * top line (withers, head) and how much more the lower body (belly, flanks) get, as a shift of the
+ * threshold between `heightTop` and `heightLow` (y in the rest space); `faceFront`: factor on the
+ * dirt at the front of the face, so the markings stay free; `none`: threshold of a clean spot
+ * (above every noise value and its soft rim).
  */
 export const DIRT = Object.freeze({
   full: 0.54,
   span: 0.23,
   exponent: 1.2,
   none: 1.2,
-  edge: 0.06,
-  maxCover: 0.4,
+  edge: 0.18,
   opacity: 0.8,
+  mottle: 0.45,
+  topBias: 0.1,
+  lowBias: 0.12,
+  heightTop: Object.freeze([0.9, 1.7]),
+  heightLow: Object.freeze([0.7, 1.15]),
+  // a shift of the threshold per spot (negative: more dirt): small spots and hair show dirt in less
+  // area, so their patches are bigger; the legs gather a little more
+  spotBias: Object.freeze({
+    legFL: -0.04,
+    legFR: -0.04,
+    legHL: -0.04,
+    legHR: -0.04,
+    head: -0.2,
+    mane: -0.28,
+    tail: -0.12,
+    hoofFL: -0.25,
+    hoofFR: -0.25,
+    hoofHL: -0.25,
+    hoofHR: -0.25,
+  }),
   faceFront: 0.2,
   // dry earth on a dark ground, dark mud on a light ground (sRGB), the change at this luminance
-  dust: Object.freeze([0.72, 0.6, 0.43]),
-  mud: Object.freeze([0.22, 0.15, 0.1]),
+  dust: Object.freeze([0.44, 0.36, 0.27]),
+  mud: Object.freeze([0.42, 0.35, 0.27]),
   switchLuma: Object.freeze([0.15, 0.2]),
   // noise scales (per metre): coarse patches; medium and high add a second octave and fine crumbs
   scale: 7,
@@ -178,13 +201,34 @@ export function dirtTint(ground) {
   return DUST.map((v, i) => lerp(v, MUD[i], t));
 }
 
+const BODY_SPOT_COUNT = 3; // neckShoulder, backBelly, croup: the first spots of SPOTS
+
+/**
+ * The shift of the threshold for a spot (an index in SPOTS) at height y (rest space): the three body
+ * spots get less dirt towards the top line and more on the lower body; every spot has its own bias
+ * (`DIRT.spotBias`).
+ */
+export function dirtShift(y, spot) {
+  const height =
+    DIRT.topBias * smoothstep(DIRT.heightTop[0], DIRT.heightTop[1], y) -
+    DIRT.lowBias * (1 - smoothstep(DIRT.heightLow[0], DIRT.heightLow[1], y));
+  return (spot < BODY_SPOT_COUNT ? height : 0) + (DIRT.spotBias[SPOTS[spot]] ?? 0);
+}
+
 const vec3 = (c) => `vec3(${c.map(g).join(', ')})`;
 
-/** GLSL text of dirtThreshold and dirtTint. */
+/** GLSL text of dirtThreshold, dirtShift and dirtTint. */
 export const DIRT_GLSL = /* glsl */ `
 float hzDirtThreshold(float a){
   if (!(a > 0.0)) return ${g(DIRT.none)};
   return ${g(DIRT.full)} + ${g(DIRT.span)} * pow(1.0 - clamp(a, 0.0, 1.0), ${g(DIRT.exponent)});
+}
+float hzDirtShift(float y, int spot){
+  float s = spot < ${BODY_SPOT_COUNT} ? ${g(DIRT.topBias)} * smoothstep(${g(DIRT.heightTop[0])}, ${g(DIRT.heightTop[1])}, y) - ${g(DIRT.lowBias)} * (1.0 - smoothstep(${g(DIRT.heightLow[0])}, ${g(DIRT.heightLow[1])}, y)) : 0.0;
+${SPOTS.filter((name) => DIRT.spotBias[name])
+  .map((name) => `  if (spot == ${SPOT[name]}) s += ${g(DIRT.spotBias[name])};`)
+  .join('\n')}
+  return s;
 }
 vec3 hzDirtTint(vec3 ground){
   float t = smoothstep(${g(DIRT.switchLuma[0])}, ${g(DIRT.switchLuma[1])}, dot(ground, vec3(0.2126, 0.7152, 0.0722)));
@@ -199,14 +243,15 @@ vec3 hzDirtTint(vec3 ground){
 const band = (v, lo, hi, e) => smoothstep(lo - e, lo + e, v) * (1 - smoothstep(hi - e, hi + e, v));
 
 export const SWEAT = Object.freeze({
-  darken: 0.3,
-  gloss: 0.6,
+  darken: 0.5,
+  gloss: 0.7,
   foam: Object.freeze([0.93, 0.9, 0.8]),
-  foamOpacity: 0.85,
-  foamScale: 24,
-  foamEdge: Object.freeze([0.5, 0.72]),
-  saddle: Object.freeze({ z0: -0.3, z1: 0.55, edge: 0.05, y0: 1.16, y1: 1.3, rim: 0.12 }),
-  girth: Object.freeze({ z0: 0.26, z1: 0.42, edge: 0.03 }),
+  foamOpacity: 0.28,
+  // the lather is streaky: the noise is stretched along the body (scale per metre on x, y, z)
+  foamScale: Object.freeze([34, 34, 9]),
+  foamEdge: Object.freeze([0.66, 0.9]),
+  saddle: Object.freeze({ z0: -0.3, z1: 0.55, edge: 0.12, y0: 1.0, y1: 1.25, rim: 0.12 }),
+  girth: Object.freeze({ z0: 0.26, z1: 0.42, edge: 0.08 }),
   neck: Object.freeze({ z0: 0.6, z1: 1.3, edge: 0.04, y0: 1.4, y1: 1.5, x0: 0.02, x1: 0.06 }),
   chest: Object.freeze({ z0: 0.78, z1: 0.95, edge: 0.03, y0: 1.0, y1: 1.45, ye: 0.05 }),
 });
@@ -265,29 +310,44 @@ vec2 hzSweatZone(vec3 p, int spot){
 // a wet shine; everything is linear in the wetness
 
 export const WET = Object.freeze({
-  pow: 1.6,
-  scale: 0.85,
-  saturation: 1.15,
+  // the colour is scaled by one factor (the hue stays): dark coats keep more, light coats get darker
+  scale: Object.freeze([0.55, 0.37]),
+  scaleLuma: Object.freeze([0.1, 0.6]),
+  saturation: 1.0,
   gloss: 0.9,
   clump: 0.25,
-  // the shine: roughness of a fully glossy surface, exponent and strength of the highlight
+  // the shine: roughness of a fully glossy surface; a sharp and a broad highlight of the lights,
+  // the broad one and the whole shine stronger on light coats (their ground is bright, so a
+  // highlight shows only when it is strong)
   roughness: 0.18,
   specPower: 48,
   specGain: 0.45,
+  broadPower: 12,
+  broadGain: 0.3,
+  lightGain: 3,
 });
+
+/** How light a ground colour is for the shine (0 dark .. 1 light), from its luminance. */
+export function lightness(ground) {
+  return smoothstep(WET.scaleLuma[0], WET.scaleLuma[1], luminance(ground));
+}
 
 /** The colour (linear rgb) of a ground colour at wetness 0..1. */
 export function wetColor(dry, wet) {
-  const soaked = dry.map((v) => Math.max(v, 0) ** WET.pow * WET.scale);
+  const factor = lerp(WET.scale[0], WET.scale[1], lightness(dry));
+  const soaked = dry.map((v) => Math.max(v, 0) * factor);
   const l = luminance(soaked);
   const saturated = soaked.map((v) => Math.max(l + (v - l) * WET.saturation, 0));
   return dry.map((v, i) => lerp(v, saturated[i], clamp(wet, 0, 1)));
 }
 
-/** GLSL text of wetColor at wetness 1 (the caller mixes by uWet). */
+/** GLSL text: wetColor at wetness 1 (the caller mixes by uWet) and the lightness for the shine. */
 export const WET_GLSL = /* glsl */ `
+float hzLightness(vec3 ground){
+  return smoothstep(${g(WET.scaleLuma[0])}, ${g(WET.scaleLuma[1])}, dot(ground, vec3(0.2126, 0.7152, 0.0722)));
+}
 vec3 hzSoaked(vec3 dry){
-  vec3 soaked = pow(max(dry, vec3(0.0)), vec3(${g(WET.pow)})) * ${g(WET.scale)};
+  vec3 soaked = max(dry, vec3(0.0)) * mix(${g(WET.scale[0])}, ${g(WET.scale[1])}, hzLightness(dry));
   float l = dot(soaked, vec3(0.2126, 0.7152, 0.0722));
   return max(vec3(l) + (soaked - vec3(l)) * ${g(WET.saturation)}, vec3(0.0));
 }

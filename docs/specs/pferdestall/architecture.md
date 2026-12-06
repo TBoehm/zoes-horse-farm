@@ -899,8 +899,8 @@ Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md
   Angabe `blanket` in `horseParts`/`horseTriangles`/`horseDrawCalls`/`horseGeometryBytes` (gezählt
   nur ohne Sattelzeug) und `gearMetrics({ size, detail, tier })` → `{ blanket, saddle }` mit je
   `{ triangles, drawCalls, bytes }` (`saddle` = `tack` + Zügel), passend zu `GEAR_ALLOWANCE`
-  (STA-012); STA-024 vergleicht beide. Gemessen (Pferd = Pony): Decke 504 / 1320 / 2944 Dreiecke
-  (`low` / `medium` / `high`; 18 144 / 47 520 / 105 984 Byte), gebackene Decke 504 Dreiecke, 12 096 Byte;
+  (STA-012); STA-024 vergleicht beide. Gemessen (Pferd = Pony): Decke 728 / 1320 / 2944 Dreiecke
+  (`low` / `medium` / `high`; 26 208 / 47 520 / 105 984 Byte), gebackene Decke 728 Dreiecke, 17 472 Byte;
   Sattelzeug = Sattel + Zügel (2 Draw Calls, in `calm` 0).
 - Programme für das Vorab-Kompilieren (STA-012/013): Fell `low`/`std` mit `HORSE_CARE` (mit
   Skinning), Sattelzeug-Einblendung `low`/`std` (mit Skinning), Decke `vertexColors` mit Skinning

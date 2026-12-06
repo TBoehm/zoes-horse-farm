@@ -190,7 +190,6 @@ vec3 horseCoat(){
   col = mix(col, col * 0.35 + vec3(0.02), vMat.w);
   return col;
 }
-
 `;
 
 // The care look of a stable horse (program variant HORSE_CARE); only these programs contain it.
@@ -198,6 +197,7 @@ const CARE_FN = /* glsl */ `
 uniform float uDirt[14];
 uniform float uSweat, uWet, uShine;
 float hzGloss = 0.0;
+float hzLight = 0.0;
 ${SPOT_GLSL}
 ${DIRT_GLSL}
 ${SWEAT_GLSL}
@@ -206,6 +206,7 @@ ${WET_GLSL}
 vec3 horseCare(vec3 col){
   vec3 p = vRest;
   int spot = hzSpot(p, vMat, vFace);
+  hzLight = hzLightness(col);
   float gloss = 0.0;
   if (uWet > 0.0) {
     col = mix(col, hzSoaked(col), uWet);
@@ -219,7 +220,7 @@ vec3 horseCare(vec3 col){
     float s = uSweat * zone.x;
     if (s > 0.0) {
       col *= 1.0 - ${f(SWEAT.darken)} * s;
-      float lather = smoothstep(${f(SWEAT.foamEdge[0])}, ${f(SWEAT.foamEdge[1])}, hzNoise(p * ${f(SWEAT.foamScale)}) * 0.5 + 0.5);
+      float lather = smoothstep(${f(SWEAT.foamEdge[0])}, ${f(SWEAT.foamEdge[1])}, hzNoise(p * vec3(${SWEAT.foamScale.map((c) => f(c)).join(', ')})) * 0.5 + 0.5);
       col = mix(col, vec3(${SWEAT.foam.map((c) => f(c)).join(', ')}), lather * zone.y * ${f(SWEAT.foamOpacity)} * smoothstep(0.0, 0.4, s));
       gloss = max(gloss, ${f(SWEAT.gloss)} * s);
     }
@@ -235,13 +236,16 @@ vec3 horseCare(vec3 col){
 #endif
       float n01 = n * 0.5 + 0.5;
       float thr = hzDirtThreshold(a);
+      thr += hzDirtShift(p.y, spot);
       float dirtPatch = smoothstep(thr, thr + ${f(DIRT.edge)}, n01);
 #ifndef HORSE_LOW
       float crumb = smoothstep(0.76, 0.88, hzNoise(p * ${f(DIRT.crumbs)} + 2.0)) * smoothstep(thr - 0.12, thr, n01);
       dirtPatch = max(dirtPatch, crumb);
 #endif
       if (spot == ${SPOT.head}) dirtPatch *= mix(1.0, ${f(DIRT.faceFront)}, smoothstep(0.1, 0.5, vFace.z));
-      col = mix(col, hzDirtTint(col), dirtPatch * ${f(DIRT.opacity)});
+      // the patch is mottled: the fine noise takes part of its opacity away
+      float mottle = 1.0 - ${f(DIRT.mottle)} * (hzNoise(p * ${f(DIRT.crumbs * 0.5)} + 7.0) * 0.5 + 0.5);
+      col = mix(col, hzDirtTint(col), dirtPatch * ${f(DIRT.opacity)} * mottle);
     }
   }
   float shine = uShine * clamp(1.0 - vMat.z - vMat.w, 0.0, 1.0);
@@ -380,9 +384,11 @@ vRest = aRest; vMat = aMat; vFace = aFace;`,
     for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
       vec3 hzL = directionalLights[i].direction;
       vec3 hzH = normalize(hzL + geometryViewDir);
-      hzSpec += directionalLights[i].color * pow(saturate(dot(geometryNormal, hzH)), ${f(WET.specPower)}) * saturate(dot(geometryNormal, hzL));
+      float hzNH = saturate(dot(geometryNormal, hzH));
+      float hzLobe = pow(hzNH, ${f(WET.specPower)}) * ${f(WET.specGain)} + pow(hzNH, ${f(WET.broadPower)}) * ${f(WET.broadGain)} * hzLight;
+      hzSpec += directionalLights[i].color * hzLobe * saturate(dot(geometryNormal, hzL));
     }
-    totalEmissiveRadiance += hzSpec * hzGloss * ${f(WET.specGain)};
+    totalEmissiveRadiance += hzSpec * hzGloss * (1.0 + ${f(WET.lightGain)} * hzLight);
   }
 #endif`,
       );

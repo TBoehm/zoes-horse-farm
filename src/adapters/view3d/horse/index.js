@@ -1144,7 +1144,7 @@ export function createHorse(options = {}) {
     if (!reins || !tackOn) return;
     mInvRig.copy(rig.matrixWorld).invert();
     const handTargets = rider ? rider.hands : null;
-    for (let s = 0; reins && s < 2; s++) {
+    for (let s = 0; s < 2; s++) {
       const bit = tmpA.copy(bitLocal[s]).applyMatrix4(B.head.matrixWorld).applyMatrix4(mInvRig);
       let hand;
       if (handTargets) {
@@ -1154,7 +1154,7 @@ export function createHorse(options = {}) {
       }
       reins.setRein(s, bit, hand, handTargets ? 0.06 : 0.02);
     }
-    reins?.commit();
+    reins.commit();
   }
 
   /** Moves the shine on (full and blend tier) and gives the level to the shader. */

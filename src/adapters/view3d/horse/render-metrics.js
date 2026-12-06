@@ -39,12 +39,12 @@ export const HORSE_GEOMETRY = freeze({
     },
     // the blanket (STA-010): skinned in the full and blend tier, baked low in the calm tier
     blanket: {
-      low: { vertices: 252, triangles: 504, bytes: 18144 },
+      low: { vertices: 364, triangles: 728, bytes: 26208 },
       medium: { vertices: 660, triangles: 1320, bytes: 47520 },
       high: { vertices: 1472, triangles: 2944, bytes: 105984 },
     },
     calmBlanket: {
-      low: { vertices: 252, triangles: 504, bytes: 12096 },
+      low: { vertices: 364, triangles: 728, bytes: 17472 },
     },
   },
   // the pony is built from the same tables (profile.js): the same counts as the horse
@@ -63,12 +63,12 @@ export const HORSE_GEOMETRY = freeze({
       low: { vertices: 1681, triangles: 3202, bytes: 126796 },
     },
     blanket: {
-      low: { vertices: 252, triangles: 504, bytes: 18144 },
+      low: { vertices: 364, triangles: 728, bytes: 26208 },
       medium: { vertices: 660, triangles: 1320, bytes: 47520 },
       high: { vertices: 1472, triangles: 2944, bytes: 105984 },
     },
     calmBlanket: {
-      low: { vertices: 252, triangles: 504, bytes: 12096 },
+      low: { vertices: 364, triangles: 728, bytes: 17472 },
     },
   },
 });

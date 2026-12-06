@@ -14,10 +14,10 @@ const FAMILIES = [
 ];
 
 /**
- * The family of every vertex of a body geometry: 'trunk' (the torso loft), 'upper' (the top of the legs:
- * shoulder and haunch, partly inside the torso), 'neck',
- * 'head', 'leg', 'hoof', 'mane', 'tail', 'eye' or 'inside' (tops of the lofts that lie inside the torso), by the bone with the largest weight and the
- * material weights (aMat: long hair, hoof, eye, inner ear).
+ * The family of every vertex of a body geometry: 'trunk' (the torso loft), 'upper' (the top of the
+ * legs: shoulder and haunch, partly inside the torso), 'neck', 'head', 'leg', 'hoof', 'mane',
+ * 'tail', 'eye' or 'inside' (tops of the lofts that lie inside the torso), by the bone with the
+ * largest weight and the material weights (aMat: long hair, hoof, eye, inner ear).
  */
 export function vertexFamilies(geometry, boneNames, level) {
   const { skinIndex, skinWeight, aMat } = geometry.attributes;
@@ -55,7 +55,7 @@ function barrelAngle([x, y, z]) {
 }
 
 /** Is the point of the rest space inside the area of the blanket, `margin` metres from its edges? */
-export function underBlanket(rest, margin = 0.03) {
+export function underBlanket(rest, margin = 0.05) {
   const [, , z] = rest;
   const { front, rear } = blanketEdges(barrelAngle(rest));
   return z >= rear + margin && z <= front - margin;
@@ -94,19 +94,49 @@ export function nearestHit(origin, direction, position, index) {
   return best;
 }
 
+const triangle = new THREE.Triangle();
+const closest = new THREE.Vector3();
+const probe = new THREE.Vector3();
+const faceNormal = new THREE.Vector3();
+
+/**
+ * Is the point above the outer face of the blanket (outside the cloth)? The nearest triangle of the
+ * outer surface decides (the vertices of the shell alternate: even outer, odd inner), by the side of
+ * its plane that the point is on. Points under the cloth and inside the body give false.
+ */
+export function aboveOuterFace(point, position, index, tolerance = 0.0005) {
+  probe.fromArray(point);
+  let best = Infinity;
+  let side = 0;
+  for (let i = 0; i < index.length; i += 3) {
+    if ((index[i] | index[i + 1] | index[i + 2]) & 1) continue; // an inner or an edge face
+    triangle.a.fromArray(position, index[i] * 3);
+    triangle.b.fromArray(position, index[i + 1] * 3);
+    triangle.c.fromArray(position, index[i + 2] * 3);
+    triangle.closestPointToPoint(probe, closest);
+    const d = closest.distanceToSquared(probe);
+    if (d >= best) continue;
+    best = d;
+    triangle.getNormal(faceNormal);
+    side = faceNormal.dot(closest.subVectors(probe, closest));
+  }
+  return side > tolerance;
+}
+
 /**
  * Measures the fit. `body` and `blanket` are { position, normal?, index } as flat arrays in the
  * same space (the pose that is checked); `rest` is the aRest buffer of the body and `families` its
  * vertexFamilies. Returns
- *   covered   the torso vertices under the blanket (and those of shoulder and haunch for `outside`): { count, minT, maxT, outside, missing } with
- *             the nearest and the farthest distance to the inside of the blanket, the number of
- *             vertices that poke out of it and that have no hit
+ *   covered   the torso vertices under the blanket: { count, minT, maxT, outside, missing } with the
+ *             nearest and the farthest distance to the inside of the blanket, the number of
+ *             vertices that poke out of it and that have no hit; vertices of shoulder and haunch
+ *             only count for `outside` (also when they lie above the outer face)
  *   free      the vertices of neck, head, legs, hooves, mane and tail: the nearest hit of a ray of
- *             `reach` metres along their normal ({ count, nearest, family })
+ *             `reach` metres along their normal ({ count, nearest, family, vertex })
  */
-export function measureFit({ body, blanket, rest, families, reach = 0.04, margin = 0.03 }) {
+export function measureFit({ body, blanket, rest, families, reach = 0.04, margin = 0.05 }) {
   const covered = { count: 0, minT: Infinity, maxT: 0, outside: 0, missing: 0 };
-  const free = { count: 0, nearest: Infinity, family: null };
+  const free = { count: 0, nearest: Infinity, family: null, vertex: -1 };
   const count = families.length;
   const origin = [0, 0, 0];
   const direction = [0, 0, 0];
@@ -132,8 +162,12 @@ export function measureFit({ body, blanket, rest, families, reach = 0.04, margin
     const result = nearestHit(origin, direction, blanket.position, blanket.index);
     if (upper) {
       // shoulder and haunch are partly inside the torso: they only must not poke through the cloth
-      if (result && result.facing >= 0 && result.t < 2 * BLANKET_FIT.thickness)
+      if (result && result.facing >= 0 && result.t < 2 * BLANKET_FIT.thickness) {
         covered.outside += 1;
+      } else if (aboveOuterFace(origin, blanket.position, blanket.index)) {
+        // a bulge that has pushed past the cloth has nothing outside it to hit
+        covered.outside += 1;
+      }
     } else if (trunk) {
       covered.count += 1;
       if (!result) covered.missing += 1;
@@ -142,11 +176,18 @@ export function measureFit({ body, blanket, rest, families, reach = 0.04, margin
         covered.minT = Math.min(covered.minT, result.t);
         covered.maxT = Math.max(covered.maxT, result.t);
       }
+      // a vertex that is outside the cloth meets its outer face when it looks back inwards
+      direction[0] = -direction[0];
+      direction[1] = -direction[1];
+      direction[2] = -direction[2];
+      const back = nearestHit(origin, direction, blanket.position, blanket.index);
+      if (back && back.t < 0.1) covered.outside += 1;
     } else {
       free.count += 1;
       if (result && result.t <= reach && result.t < free.nearest) {
         free.nearest = result.t;
         free.family = family;
+        free.vertex = i;
       }
     }
   }

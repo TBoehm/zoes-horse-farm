@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BLANKET } from './care-look.js';
 import { BLANKET_FIT, BLANKET_GRID, blanketEdges, buildBlanketGeometry } from './blanket.js';
-import { buffers, measureFit, vertexFamilies } from './blanket-check.js';
+import { buffers, underBlanket, measureFit, vertexFamilies } from './blanket-check.js';
 import { buildBodyGeometry } from './geometry.js';
 import { PROFILES } from './profile.js';
 import { createSkeletonBones } from './skeleton.js';
@@ -31,7 +31,7 @@ function build(size, level) {
 
 describe('blanket geometry', () => {
   it('has the grids of the three levels and the triangles that follow from them', () => {
-    expect(BLANKET_GRID).toEqual({ low: [8, 14], medium: [14, 22], high: [22, 32] });
+    expect(BLANKET_GRID).toEqual({ low: [12, 14], medium: [14, 22], high: [22, 32] });
     const triangles = {};
     for (const level of LEVELS) {
       const { blanket } = build('horse', level);
@@ -62,16 +62,33 @@ describe('blanket geometry', () => {
   it('has skin weights of the torso that add up to 1, and vertex colours of the cloth', () => {
     const { blanket, names } = build('horse', 'medium');
     const { skinIndex, skinWeight, color } = blanket.attributes;
-    const trunk = new Set(['root', 'spineFront', 'spineRear', 'belly']);
+    // the bones that carry the torso loft of the body: the blanket has no others
+    const body = build('horse', 'medium');
+    const trunkVertices = vertexFamilies(body.body, body.names, 'medium');
+    const trunkBones = new Set();
+    const bodySkin = body.body.attributes;
+    for (let i = 0; i < trunkVertices.length; i++) {
+      if (trunkVertices[i] !== 'trunk') continue;
+      for (let k = 0; k < 4; k++) {
+        if (bodySkin.skinWeight.getComponent(i, k) > 0) {
+          trunkBones.add(names[bodySkin.skinIndex.getComponent(i, k)]);
+        }
+      }
+    }
+    expect(trunkBones.has('spineFront')).toBe(true);
+    expect(trunkBones.has('spineRear')).toBe(true);
+    const used = new Set();
     for (let i = 0; i < skinWeight.count; i++) {
       let sum = 0;
-      for (let k = 0; k < 4; k++) sum += skinWeight.getComponent(i, k);
+      for (let k = 0; k < 4; k++) {
+        const weight = skinWeight.getComponent(i, k);
+        sum += weight;
+        if (weight > 0) used.add(names[skinIndex.getComponent(i, k)]);
+      }
       expect(sum).toBeCloseTo(1, 5);
-      expect(
-        trunk.has(names[skinIndex.getComponent(i, 0)]) ||
-          names[skinIndex.getComponent(i, 0)].length > 0,
-      ).toBe(true);
     }
+    for (const bone of used) expect(trunkBones.has(bone), bone).toBe(true);
+    expect(used.size).toBeGreaterThan(3);
     const bodyColour = linear(BLANKET.body);
     const trimColour = linear(BLANKET.trim);
     let trim = 0;
@@ -87,12 +104,37 @@ describe('blanket geometry', () => {
     expect(blanket.attributes.aRest).toBeUndefined(); // vertex colours only, no coat pattern
   });
 
+  it('has a clean border of trim on every level: the colour changes within a centimetre', () => {
+    for (const level of LEVELS) {
+      const { blanket } = build('horse', level);
+      const [rows, columns] = BLANKET_GRID[level];
+      const { position, color } = blanket.attributes;
+      const trim = linear(BLANKET.trim);
+      const isTrim = (v) =>
+        [0, 1, 2].every((k) => Math.abs(color.getComponent(v, k) - trim[k]) < 1e-5);
+      // the vertices are made row by row, outer and inner vertex of each point of the grid
+      const outer = (row, column) => 2 * (row * columns + column);
+      for (let column = 0; column < columns; column++) {
+        for (const [last, first] of [
+          [1, 2],
+          [rows - 1, rows - 2],
+        ]) {
+          expect(isTrim(outer(last, column))).toBe(true);
+          expect(isTrim(outer(first, column))).toBe(false);
+          const a = new THREE.Vector3().fromBufferAttribute(position, outer(last, column));
+          const b = new THREE.Vector3().fromBufferAttribute(position, outer(first, column));
+          expect(a.distanceTo(b)).toBeLessThan(0.012);
+        }
+      }
+    }
+  });
+
   it('ends in front of the tail root and behind the neck: the edges stay on the barrel', () => {
     for (let a = 0; a < Math.PI * 2; a += 0.1) {
       const { front, rear } = blanketEdges(a);
-      expect(front).toBeLessThan(0.55);
-      expect(rear).toBeGreaterThan(-0.6);
-      expect(front - rear).toBeGreaterThan(0.3);
+      expect(front).toBeLessThan(0.7);
+      expect(rear).toBeGreaterThan(-0.78);
+      expect(front - rear).toBeGreaterThan(0.25);
     }
   });
 
@@ -120,4 +162,53 @@ describe('blanket geometry', () => {
       }, 60000);
     }
   }
+
+  describe('the fit check', () => {
+    const { names, body, blanket } = build('horse', 'high');
+    const families = vertexFamilies(body, names, 'high');
+    const rest = body.attributes.aRest.array;
+    const measure = (position) =>
+      measureFit({
+        body: { ...buffers(body), position },
+        blanket: buffers(blanket),
+        rest,
+        families,
+      }).covered;
+
+    it('finds nothing wrong with the geometry as it is', () => {
+      expect(measure(body.attributes.position.array).outside).toBe(0);
+    });
+
+    it('sees a torso vertex that has pushed out through the cloth, normal pointing away', () => {
+      const position = body.attributes.position.array.slice();
+      const normal = body.attributes.normal.array;
+      let moved = 0;
+      for (let i = 0; i < families.length && moved < 3; i++) {
+        if (families[i] !== 'trunk' || Math.abs(rest[i * 3 + 2]) > 0.1 || rest[i * 3 + 1] < 1.3) {
+          continue;
+        }
+        for (let k = 0; k < 3; k++) position[i * 3 + k] += normal[i * 3 + k] * 0.05;
+        moved += 1;
+      }
+      expect(moved).toBe(3);
+      expect(measure(position).outside).toBeGreaterThanOrEqual(3);
+    });
+
+    it('sees a shoulder or haunch vertex that lies beyond the torso and out of the cloth', () => {
+      const position = body.attributes.position.array.slice();
+      let moved = 0;
+      for (let i = 0; i < families.length && moved < 2; i++) {
+        if (families[i] !== 'upper') continue;
+        const p = [rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]];
+        if (!underBlanket(p) || Math.hypot(p[0], p[1] - 1.15) < 0.15) continue;
+        // out of the cloth along the radius of the barrel
+        const length = Math.hypot(p[0], p[1] - 1.15);
+        position[i * 3] += (p[0] / length) * 0.6;
+        position[i * 3 + 1] += ((p[1] - 1.15) / length) * 0.6;
+        moved += 1;
+      }
+      expect(moved).toBe(2);
+      expect(measure(position).outside).toBeGreaterThanOrEqual(1);
+    });
+  });
 });

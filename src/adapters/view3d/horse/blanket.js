@@ -19,7 +19,7 @@ import { PROFILES } from './profile.js';
 
 /** Grid of the shell per detail level: [rows along the body, columns around the barrel]. */
 export const BLANKET_GRID = Object.freeze({
-  low: Object.freeze([8, 14]),
+  low: Object.freeze([12, 14]),
   medium: Object.freeze([14, 22]),
   high: Object.freeze([22, 32]),
 });
@@ -29,20 +29,22 @@ export const BLANKET_FIT = Object.freeze({ inset: 0.024, thickness: 0.008 });
 
 // edge of the blanket by sin(a) around the barrel (1 top, 0 side, -1 belly): z in front and behind
 const FRONT = table([
-  [-1, 0.2],
-  [-0.5, 0.22],
-  [-0.2, 0.3],
-  [0.1, 0.54],
+  [-1, 0.16],
+  [-0.5, 0.24],
+  [-0.2, 0.4],
+  [0.1, 0.66],
+  [0.3, 0.56],
   [0.5, 0.46],
-  [1, 0.26],
+  [1, 0.36],
 ]);
 const REAR = table([
-  [-1, -0.12],
-  [-0.5, -0.14],
+  [-1, -0.1],
+  [-0.5, -0.12],
   [-0.25, -0.2],
-  [0.1, -0.5],
-  [0.5, -0.56],
-  [1, -0.52],
+  [0, -0.5],
+  [0.1, -0.66],
+  [0.5, -0.64],
+  [1, -0.58],
 ]);
 
 /** Front and rear edge (z, reference space) of the blanket at the angle `a` around the barrel. */
@@ -56,7 +58,24 @@ const linear = (srgb) => {
   const c = new THREE.Color().setRGB(srgb[0], srgb[1], srgb[2], THREE.SRGBColorSpace);
   return [c.r, c.g, c.b];
 };
-const TRIM_WIDTH = 0.06; // share of the rows at the front and the rear edge that is trim
+// The trim is two rows of vertices at each edge (colour of the trim) and a third row a few millimetres
+// further in (colour of the cloth), so the colour changes within `TRIM_SEAM`, also on the coarse grid.
+const TRIM_WIDTH = 0.02; // m
+const TRIM_SEAM = 0.006; // m
+
+/**
+ * Where row `i` of `rows` lies between the rear edge (0) and the front edge (1) of a stretch `span`
+ * metres long: rows 0 and 1 are the trim, row 2 follows `TRIM_SEAM` later, the rest is even.
+ */
+function rowFraction(i, rows, span) {
+  const trim = TRIM_WIDTH / span;
+  const seam = (TRIM_WIDTH + TRIM_SEAM) / span;
+  if (i <= 0) return 0;
+  if (i === 1) return trim;
+  if (i >= rows) return 1;
+  if (i === rows - 1) return 1 - trim;
+  return seam + (1 - 2 * seam) * ((i - 2) / (rows - 4));
+}
 
 /**
  * The blanket geometry for a detail level ('low' | 'medium' | 'high') and a size profile. Bones as
@@ -75,12 +94,15 @@ export function buildBlanketGeometry(boneIndex, level = 'medium', profile = PROF
     map: (su, sv) => {
       const a = sv * TAU;
       const { front, rear } = blanketEdges(a);
-      const z = lerp(rear, front, su);
+      const z = lerp(rear, front, rowFraction(Math.round(su * rows), rows, front - rear));
       return [(z - TORSO_Z0) / (TORSO_Z1 - TORSO_Z0), a];
     },
     thickness: () => BLANKET_FIT.inset + BLANKET_FIT.thickness,
     inset: BLANKET_FIT.inset,
-    attrs: (su) => ({ color: Math.min(su, 1 - su) < TRIM_WIDTH ? trim : body }),
+    attrs: (su) => {
+      const row = Math.round(su * rows);
+      return { color: row <= 1 || row >= rows - 1 ? trim : body };
+    },
   });
   return builder.build();
 }

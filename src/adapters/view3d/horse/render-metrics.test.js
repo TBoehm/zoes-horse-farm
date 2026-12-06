@@ -236,9 +236,9 @@ describe('blanket rows and gear metrics (STA-010)', () => {
     expect(horseParts({ tier: 'calm', blanket: true, tack: true })).toEqual([
       { part: 'calmBody', detail: 'low' },
     ]);
-    expect(horseTriangles({ blanket: true })).toBe(3202 + 504);
+    expect(horseTriangles({ blanket: true })).toBe(3202 + 728);
     expect(horseTriangles({ blanket: true, tack: true })).toBe(3202 + 1228 + 160);
-    expect(horseTriangles({ tier: 'calm', blanket: true })).toBe(3202 + 504);
+    expect(horseTriangles({ tier: 'calm', blanket: true })).toBe(3202 + 728);
     expect(horseDrawCalls({ blanket: true })).toBe(2);
     expect(horseDrawCalls({ tier: 'calm', blanket: true })).toBe(2);
     expect(horseDrawCalls({ blanket: true, tack: true })).toBe(3);
@@ -274,7 +274,7 @@ describe('blanket rows and gear metrics (STA-010)', () => {
     );
     expect(gearMetrics({ tier: 'blend', detail: 'high' }).blanket.triangles).toBe(2944);
     const calm = gearMetrics({ tier: 'calm', detail: 'high' });
-    expect(calm.blanket).toEqual({ triangles: 504, drawCalls: 1, bytes: 12096 });
+    expect(calm.blanket).toEqual({ triangles: 728, drawCalls: 1, bytes: 17472 });
     expect(calm.saddle).toEqual({ triangles: 0, drawCalls: 0, bytes: 0 });
   });
 });

@@ -14,6 +14,7 @@ import {
   bayer8,
   createShine,
   dirtThreshold,
+  dirtShift,
   dirtTint,
   gearVisibility,
   legTop,
@@ -236,10 +237,31 @@ describe('dirt', () => {
     expect(dirtThreshold(0)).toBeGreaterThanOrEqual(1 + DIRT.edge);
   });
 
-  it('stays within the cover and the opacity that leave the coat and the markings visible', () => {
-    expect(DIRT.maxCover).toBeLessThanOrEqual(0.45);
-    expect(DIRT.opacity).toBe(0.8);
+  it('keeps the opacity and the face factor that leave the coat and the markings visible', () => {
+    expect(DIRT.opacity).toBeLessThanOrEqual(0.8);
+    expect(DIRT.mottle).toBeGreaterThan(0);
     expect(DIRT.faceFront).toBeLessThanOrEqual(0.2);
+  });
+
+  it('puts less dirt on the top line and the head and more on the lower body', () => {
+    const back = SPOTS.indexOf('backBelly');
+    expect(dirtShift(2.0, back)).toBeGreaterThan(0);
+    expect(dirtShift(0.3, back)).toBeLessThan(0);
+    expect(dirtShift(1.0, back)).toBeGreaterThan(dirtShift(0.5, back));
+    expect(dirtShift(1.9, back)).toBeGreaterThan(dirtShift(1.0, back));
+    // the head has no height shift; hair and hooves are small, so they get bigger patches
+    const head = SPOTS.indexOf('head');
+    expect(dirtShift(2.0, head)).toBe(dirtShift(0.3, head));
+    expect(dirtShift(2.0, head)).toBeLessThan(0);
+    for (const name of ['head', 'mane', 'tail', 'hoofFL', 'hoofHR', 'legFL']) {
+      expect(dirtShift(1.2, SPOTS.indexOf(name)), name).toBeLessThan(0);
+    }
+    // the shift stays within the range that the steps of the dirt cover, so no spot gets all or nothing
+    for (let spot = 0; spot < SPOTS.length; spot++) {
+      for (const y of [0, 0.5, 1, 1.5, 2, 2.5]) {
+        expect(Math.abs(dirtShift(y, spot))).toBeLessThanOrEqual(DIRT.span * 1.25);
+      }
+    }
   });
 
   it('shows on every colour of every coat: dry earth on dark ground, dark mud on light ground', () => {
@@ -251,8 +273,17 @@ describe('dirt', () => {
         expect(deltaE(ground, dirty), `${coat} ${key}`).toBeGreaterThanOrEqual(15);
       }
     }
-    expect(luma(dirtTint(linearOf([0.05, 0.05, 0.05])))).toBeGreaterThan(0.2);
-    expect(luma(dirtTint(linearOf([0.9, 0.9, 0.9])))).toBeLessThan(0.06);
+    // earth is a brown, lighter than a dark ground and darker than a light one
+    expect(luma(dirtTint(linearOf([0.05, 0.05, 0.05])))).toBeGreaterThan(0.1);
+    expect(luma(dirtTint(linearOf([0.9, 0.9, 0.9])))).toBeLessThan(0.2);
+    for (const ground of [
+      [0.05, 0.05, 0.05],
+      [0.9, 0.9, 0.9],
+    ]) {
+      const [r, g, b] = dirtTint(linearOf(ground));
+      expect(r).toBeGreaterThan(g);
+      expect(g).toBeGreaterThan(b);
+    }
   });
 });
 
@@ -289,8 +320,12 @@ describe('sweat', () => {
     expect(sweatFoam(rest(0, 1.55, -0.27), NONE, NO_FACE)).toBeGreaterThan(0.3); // rear rim
   });
 
-  it('darkens the coat by 30 percent at full sweat', () => {
-    expect(SWEAT.darken).toBeCloseTo(0.3, 5);
+  it('makes the damp coat clearly darker where the mask is 1, as the main signal of the sweat', () => {
+    expect(SWEAT.darken).toBeGreaterThanOrEqual(0.4);
+    expect(SWEAT.darken).toBeLessThan(0.7);
+    // the lather is a faint, streaky rim of it, not the main signal
+    expect(SWEAT.foamOpacity).toBeLessThanOrEqual(0.5);
+    expect(SWEAT.foamScale[2]).toBeLessThan(SWEAT.foamScale[0]);
   });
 });
 

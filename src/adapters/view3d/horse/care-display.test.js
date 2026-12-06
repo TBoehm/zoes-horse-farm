@@ -2,7 +2,7 @@
 // shine, blanket, saddle gear, changes of appearance, quality and tier, loss of the 3D context, and
 // what stays as it was on the riding horse.
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { sceneStats } from '../../../../tests/support/scene-stats.js';
 import { createGpuEpoch } from '../resilience.js';
@@ -181,6 +181,31 @@ const uniformsOf = (horse) => {
   return shader.uniforms;
 };
 
+/** The pose of every bone of the body, so that a change of the pose shows. */
+const poseOf = (horse) =>
+  named(horse, 'horse-body').skeleton.bones.map((bone) => [
+    ...bone.position.toArray(),
+    ...bone.quaternion.toArray(),
+  ]);
+
+/** Everything that tells what is on the screen: look values, uniforms, meshes and counts. */
+function snapshot(horse) {
+  const uniforms = uniformsOf(horse);
+  return {
+    care: horse.careState(),
+    uniforms: {
+      dirt: [...uniforms.uDirt.value],
+      sweat: uniforms.uSweat.value,
+      wet: uniforms.uWet.value,
+      shine: uniforms.uShine.value,
+      wraps: uniforms.uWraps.value,
+      marking: uniforms.uMarking.value,
+    },
+    visible: visibleNames(horse),
+    stats: sceneStats(horse.object),
+  };
+}
+
 describe('look', () => {
   it('only a horse with the option care has a care look', () => {
     const { horse } = stable();
@@ -249,6 +274,48 @@ describe('look', () => {
     );
   });
 
+  it('holds a wet value while time passes and dries on from it', () => {
+    const { horse } = stable();
+    const uniforms = uniformsOf(horse);
+    horse.setLook({ wet: 0.4 });
+    for (let i = 0; i < 600; i++) {
+      horse.update(DT, HALT);
+      expect(horse.careState().wet).toBe(0.4);
+      expect(uniforms.uWet.value).toBe(0.4);
+    }
+    horse.setLook({ wet: 0.2 });
+    run(horse, 1);
+    expect(uniforms.uWet.value).toBe(0.2);
+    horse.setLook({ wet: 0 });
+    run(horse, 1);
+    expect(horse.careState().wet).toBe(0);
+    expect(uniforms.uWet.value).toBe(0);
+  });
+
+  it('changes only fur, hair and hooves: bones, meshes and counts stay as they are', () => {
+    for (const quality of ['low', 'high']) {
+      const { horse } = stable({ quality, seed: 3 });
+      horse.setBlanket(true);
+      run(horse, 0.5);
+      const names = visibleNames(horse);
+      const tree = [];
+      horse.object.traverse((o) => tree.push([o.name, o.type, o.children.length]));
+      const stats = sceneStats(horse.object);
+      const pose = poseOf(horse);
+      horse.setLook({ dirt: Object.fromEntries(SPOTS.map((name) => [name, 1])), sweat: 1, wet: 1 });
+      // nothing moved by the look itself (no time has passed)
+      expect(poseOf(horse)).toEqual(pose);
+      expect(visibleNames(horse)).toEqual(names);
+      const after = [];
+      horse.object.traverse((o) => after.push([o.name, o.type, o.children.length]));
+      expect(after).toEqual(tree);
+      expect(sceneStats(horse.object)).toEqual(stats);
+      horse.setLook({ dirt: {}, sweat: 0, wet: 0 });
+      expect(poseOf(horse)).toEqual(pose);
+      expect(sceneStats(horse.object)).toEqual(stats);
+    }
+  });
+
   it('keeps the look across calm, quality, size and appearance changes', () => {
     const { horse } = stable();
     const look = { dirt: { hoofHL: 0.9, croup: 0.3 }, sweat: 0.2, wet: 0.6 };
@@ -315,6 +382,26 @@ describe('shine', () => {
     horse.setTier('full');
     run(horse, 1);
     expect(uniforms.uShine.value).toBe(0);
+  });
+
+  it('on wet fur keeps the wetness and moves in small steps', () => {
+    const { horse } = stable();
+    const uniforms = uniformsOf(horse);
+    horse.setLook({ wet: 0.8 });
+    horse.shine();
+    let previous = uniforms.uShine.value;
+    let top = 0;
+    for (let i = 0; i < 6 * 60; i++) {
+      horse.update(DT, HALT);
+      expect(uniforms.uWet.value).toBe(0.8);
+      expect(horse.careState().wet).toBe(0.8);
+      expect(Math.abs(uniforms.uShine.value - previous)).toBeLessThanOrEqual(0.05);
+      previous = uniforms.uShine.value;
+      top = Math.max(top, previous);
+    }
+    expect(top).toBe(1);
+    expect(previous).toBe(0);
+    expect(uniforms.uWet.value).toBe(0.8);
   });
 
   it('does nothing without care', () => {
@@ -510,6 +597,82 @@ describe('changes', () => {
     );
   });
 
+  it('keeps the care look and the gear as they are when the coat, the marking or the size changes', () => {
+    for (const gear of ['blanket', 'tack']) {
+      const { horse } = stable();
+      horse.setLook({ dirt: { head: 0.7, hoofFR: 0.3 }, sweat: 0.4, wet: 0.5 });
+      if (gear === 'blanket') horse.setBlanket(true);
+      else horse.setTack(1);
+      run(horse, 0.2);
+      const before = snapshot(horse);
+      for (const marking of ['none', 'star', 'blaze', 'snip']) {
+        horse.setAppearance({ marking });
+        const now = snapshot(horse);
+        expect(now.care, `${gear} ${marking}`).toEqual(before.care);
+        expect(now.uniforms.dirt).toEqual(before.uniforms.dirt);
+        expect([now.uniforms.sweat, now.uniforms.wet, now.uniforms.wraps]).toEqual([
+          before.uniforms.sweat,
+          before.uniforms.wet,
+          before.uniforms.wraps,
+        ]);
+        expect(now.visible).toEqual(before.visible);
+        expect(now.stats).toEqual(before.stats);
+      }
+      horse.setAppearance({ coat: 'palomino' });
+      expect(horse.careState()).toEqual(before.care);
+      expect(visibleNames(horse)).toEqual(before.visible);
+      horse.setAppearance({ size: 'pony' });
+      expect(horse.careState()).toEqual(before.care);
+      expect(visibleNames(horse)).toEqual(before.visible);
+    }
+  });
+
+  it('shows the same after every change of quality: values, uniforms, meshes and counts', () => {
+    const qualities = ['low', 'medium', 'high'];
+    for (const gear of ['blanket', 'tack']) {
+      const { horse } = stable();
+      horse.setLook({ dirt: { croup: 0.6, legHL: 1 }, sweat: 0.3, wet: 0.7 });
+      if (gear === 'blanket') horse.setBlanket(true);
+      else horse.setTack(1);
+      run(horse, 0.2);
+      for (const from of qualities) {
+        for (const to of qualities) {
+          horse.setQuality(from);
+          const start = snapshot(horse);
+          horse.setQuality(to);
+          const mid = snapshot(horse);
+          expect(mid.care).toEqual(start.care);
+          expect(mid.uniforms).toEqual(start.uniforms);
+          expect(mid.visible).toEqual(start.visible);
+          horse.setQuality(from);
+          expect(snapshot(horse), `${gear} ${from} ${to} ${from}`).toEqual(start);
+        }
+      }
+    }
+  });
+
+  it('shows the same after a round trip through the calm tier', () => {
+    for (const gear of ['blanket', 'tack']) {
+      const { horse } = stable();
+      horse.setLook({ dirt: { head: 0.9 }, sweat: 0.5, wet: 0.2 });
+      if (gear === 'blanket') horse.setBlanket(true);
+      else horse.setTack(1);
+      run(horse, 0.2);
+      const before = snapshot(horse);
+      horse.setTier('calm');
+      run(horse, 1);
+      horse.setTier('full');
+      run(horse, 1);
+      const after = snapshot(horse);
+      expect(after.care).toEqual(before.care);
+      expect(after.visible).toEqual(before.visible);
+      expect(after.stats).toEqual(before.stats);
+      expect(after.uniforms.dirt).toEqual(before.uniforms.dirt);
+      expect(after.uniforms.wet).toBe(before.uniforms.wet);
+      expect(after.uniforms.wraps).toBe(before.uniforms.wraps);
+    }
+  });
+
   it('uses no textures and gives everything back on dispose', () => {
     const { horse, cache } = stable();
     horse.setBlanket(true);
@@ -532,17 +695,34 @@ describe('changes', () => {
     const horse = createHorse({ ...BARE, geometryCache: cache, release: epoch.release });
     horse.setLook({ dirt: { head: 0.8 }, wet: 0.5 });
     horse.setBlanket(true);
-    const before = horse.careState();
+    run(horse, 0.2);
+    const before = snapshot(horse);
+    // what the horse has on the GPU now: nothing of it is disposed while the context is lost
+    const objects = [];
+    horse.object.traverse((o) => {
+      if (o.geometry) objects.push(o.geometry);
+      if (o.material) objects.push(o.material);
+    });
+    const disposed = objects.map((object) => vi.spyOn(object, 'dispose'));
     epoch.contextLost();
     horse.setTier('calm');
     run(horse, 1);
     horse.setBlanket(false);
     horse.setTack(1);
     horse.setTack(0);
+    // the objects of a lost context are not disposed
+    expect(disposed.length).toBeGreaterThan(2);
+    for (const spy of disposed) expect(spy).not.toHaveBeenCalled();
     epoch.contextRestored();
+    for (const spy of disposed) spy.mockRestore();
     horse.setTier('full');
     horse.setBlanket(true);
-    expect(horse.careState()).toEqual(before);
+    run(horse, 1);
+    expect(horse.careState()).toEqual(before.care);
+    const after = snapshot(horse);
+    expect(after.uniforms).toEqual(before.uniforms);
+    expect(after.visible).toEqual(before.visible);
+    expect(after.stats).toEqual(before.stats);
     expect(parts(cache)).toEqual(['horse/body/medium', 'horse/blanket/medium']);
     horse.dispose();
     expect(cache.entries()).toEqual([]);

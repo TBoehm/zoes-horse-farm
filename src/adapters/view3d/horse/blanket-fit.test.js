@@ -2,7 +2,7 @@
 // are baked in the pose they have, and the fit is measured as in the rest pose (blanket.test.js):
 // nothing of the body pokes through, the blanket stays close, neck, head, legs, mane and tail stay free.
 import { describe, expect, it } from 'vitest';
-import { measureFit, vertexFamilies } from './blanket-check.js';
+import { buffers, measureFit, vertexFamilies } from './blanket-check.js';
 import { bakeSkinnedGeometry } from './calm-geometry.js';
 import { createHorse } from './index.js';
 
@@ -16,12 +16,6 @@ const SCRIPT = [
   { frames: 180, state: { gait: 'walk', speed: 1.5, turnRate: 0.6, y: 0 } },
   { frames: 180, state: { gait: 'walk', speed: 1.5, turnRate: -0.6, y: 0 } },
 ];
-
-const buffersOf = (geometry) => ({
-  position: geometry.attributes.position.array,
-  normal: geometry.attributes.normal.array,
-  index: geometry.index.array,
-});
 
 function walkThrough(size, level) {
   const horse = createHorse({
@@ -53,8 +47,8 @@ function walkThrough(size, level) {
       if (frame % EVERY !== 0) continue;
       horse.object.updateMatrixWorld(true);
       const result = measureFit({
-        body: buffersOf(bakeSkinnedGeometry(body.geometry, body)),
-        blanket: buffersOf(bakeSkinnedGeometry(blanket.geometry, blanket)),
+        body: buffers(bakeSkinnedGeometry(body.geometry, body)),
+        blanket: buffers(bakeSkinnedGeometry(blanket.geometry, blanket)),
         rest,
         families,
         reach: CLEARANCE,
