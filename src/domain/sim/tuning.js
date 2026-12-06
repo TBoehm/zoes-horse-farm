@@ -271,11 +271,14 @@ export const TUNING = {
     autoStrokeS: 0.45,
   },
 
-  // length-dependent distances per horse size (m) (R12); nothing reads them yet.
-  // horse = the values of TUNING.horse; pony = preliminary (horse x 1.40 / 1.65), set by STA-015
+  // length-dependent distances per horse size (m) (R12), applied by tuningForSize (size-tuning.js).
+  // horse = the values of TUNING.horse; pony = final (STA-015): radius 0.8 x the front length ratio
+  // of the model (0.849) = 0.68; rearLength 1.29 (not the plain height ratio 1.27): the longer pony
+  // tail then reaches no further behind the rear point than the horse's, and the hindquarters keep
+  // no more than the horse's distance to fence and pole.
   sizes: {
     horse: { radius: 0.8, rearLength: 1.5 },
-    pony: { radius: 0.68, rearLength: 1.27 },
+    pony: { radius: 0.68, rearLength: 1.29 },
   },
 };
 

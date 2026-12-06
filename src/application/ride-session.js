@@ -3,6 +3,7 @@
 // badges, the jump aid, feedback and the end of a course ride. The UI adapter only feeds input
 // and time, shows `view` and executes the returned commands. No DOM, no three.js.
 import { createRidingSim } from '../domain/sim/riding-sim.js';
+import { tuningForSize } from '../domain/sim/size-tuning.js';
 import { finishRide, recordJump } from './progress-service.js';
 import { selectedHorse, syncMoveIns } from './stable-service.js';
 import { createSoundMapper } from './ride-sounds.js';
@@ -34,8 +35,16 @@ const NO_RIDING_UNIT = Object.freeze({ addRidingTime() {}, courseFinished() {} }
  */
 export function createRideSession({ mode, store, clock, rng, ridingUnit = NO_RIDING_UNIT }) {
   // The horse of the ride (best result memory, R31): the selected one when the session starts
-  const horseBox = selectedHorse(store).box;
-  const sim = createRidingSim({ obstacles: mode.obstacles, rules: mode.rules, rng });
+  const selected = selectedHorse(store);
+  const horseBox = selected.box;
+  // its size sets the length-dependent distances (fence stop, rein-back); all else is the same
+  const horseSize = selected.size;
+  const sim = createRidingSim({
+    obstacles: mode.obstacles,
+    rules: mode.rules,
+    rng,
+    tuning: tuningForSize(horseSize),
+  });
   let rebuilds = [];
   let finished = false;
   let commands = [];
@@ -175,6 +184,8 @@ export function createRideSession({ mode, store, clock, rng, ridingUnit = NO_RID
     restart,
     step,
     modeId: mode.id,
+    /** Size of the horse of this ride ('horse' | 'pony'), see tuningForSize. */
+    horseSize,
     obstacles: mode.obstacles,
     flags: mode.flags,
     quitLabelKey: mode.quitLabelKey,

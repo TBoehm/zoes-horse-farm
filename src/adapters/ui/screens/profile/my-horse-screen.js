@@ -107,7 +107,7 @@ export function createMyHorseScreen(ctx) {
   world.setAid(null);
   world.highlight(null);
   world.setLines(null);
-  horse.setAppearance({ coat: horseData.coat, marking: horseData.marking });
+  horse.setAppearance({ coat: horseData.coat, marking: horseData.marking, size: horseData.size });
   horse.object.position.set(0, 0, 0);
   horse.object.rotation.y = 0;
   let angle = 0.9;

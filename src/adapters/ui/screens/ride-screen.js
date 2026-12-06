@@ -249,9 +249,9 @@ export function createRideScreen(ctx, params = {}, { rng }) {
     const view = session.view;
     applyLines(view.lines);
     renderHud(view.hud);
-    // the size of the horse follows with the pony ride (STA-015)
+    // the selected horse in its size (a pony is smaller: STA-015)
     const { coat, marking } = selectedHorse(store);
-    horse.setAppearance({ coat, marking });
+    horse.setAppearance({ coat, marking, size: session.horseSize });
     placeHorse(view.horse);
     cameraRig.snap();
     governor.interrupt();
@@ -420,6 +420,7 @@ export function createRideScreen(ctx, params = {}, { rng }) {
   }
 
   cameraRig.setMode(settings.get().camera);
+  cameraRig.setSize(session.horseSize);
   restart();
   // The context may have been lost while no ride was running: start paused then
   if (engine.contextLost) onContextLost();

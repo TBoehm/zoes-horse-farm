@@ -392,6 +392,42 @@ Festlegungen zur Reiteinheit (STA-008; Einzelheiten in `STA-008-reiteinheit.md`)
   Dienst als `app.services.ridingUnit` an; `test-hooks.js` liest ihn mit `ridingUnit()` →
   `{ active, box, ridingTimeS } | null`.
 
+Festlegungen zum Pony beim Reiten (STA-015; Einzelheiten in `STA-015-pony-reiten.md`), alle
+additiv:
+
+- `domain/sim/size-tuning.js`: `tuningForSize(size, base = TUNING)` liefert für `'horse'` und jede
+  unbekannte Größe `base` selbst (dasselbe Objekt, das Reitpferd bleibt bitgleich), für `'pony'`
+  ein eingefrorenes `{ ...base, horse: { ...base.horse, ...base.sizes.pony } }`. Endgültige
+  Pony-Werte: `radius: 0.68` (wie vorläufig), `rearLength: 1.29` (korrigiert von 1,27).
+- Messung der Abstände (statt „Nasenspitze bis Zaun > 0"): Das Pferd reicht schon heute im Stand
+  mit dem Kopf 0,19 m über die Zaun-Innenseite (Kopf über, nicht durch den Zaun). Zaun-Innenseite
+  = `ARENA/2 + FENCE.offset − FENCE.post/2`, Oberkante = Pfostenhöhe `FENCE_HEIGHT.arena`
+  (`arena.js` exportiert die Konstante). Geprüft wird: nichts unterhalb der Oberkante liegt
+  jenseits der Innenseite; Abstand des vordersten Punkts unterhalb der Oberkante > 0 und beim
+  Pony ≤ Pferd; Überstand der Nasenspitze beim Pony ≤ Pferd; Abstand des hintersten Punkts
+  (`standingLength().rear`) zu Zaun-Innenseite bzw. Stangen-Oberfläche > 0 und beim Pony ≤ Pferd.
+- `ride-session.js`: Größe und Box des Ritts kommen aus `selectedHorse(store)` beim Erzeugen;
+  neu die Eigenschaft `horseSize` (`'horse' | 'pony'`). Modi und Wertung behalten `TUNING`.
+- `view3d/camera-math.js`: `followFraming(size)` (rein) → `{ back, height, lookAhead,
+  lookHeight, stiffness }`; Pony = Werte des Pferdes, `height` und `lookHeight` um die tiefere
+  Sitzhöhe (`SADDLE_SEAT[1] − profileFor(size).seat[1]`) gesenkt. `camera.js`:
+  `cameraRig.setSize(size)` (ändert den Modus nicht); die Reiter-Sicht folgt dem Ohr-Anker ohne
+  eigene Werte.
+- `ride-screen.js` setzt `horse.setAppearance({ coat, marking, size: session.horseSize })` und
+  `cameraRig.setSize(session.horseSize)`; `my-horse-screen.js` gibt die Größe von Box 1 mit.
+  `test-hooks.js`: `ride()` zusätzlich `horseSize` und `camera` (Position), neu `horseSize()`.
+- Gemessene Werte (`view3d/size-distances.test.js`, Reitpferd / Pony): vorderster Punkt unterhalb der
+  Zaun-Oberkante 0,685 m / 0,49 m vor der Innenseite; Überstand der Nasenspitze 0,19 m / 0,15 m;
+  Hinterhand zur Zaun-Innenseite 0,392 m / 0,381 m, zur Stangen-Oberfläche 0,272 m / 0,261 m. Der
+  Pony-Schweif reicht mit `rearLength` 1,29 höchstens 0,01 m weiter hinter den Hinterpunkt als der
+  des Pferdes (mit 1,27 reichte er 0,022 m zu weit: der Wert wurde deshalb von 1,27 auf 1,29 angehoben).
+- Die Sitz-Absenkung des Ponys gegenüber dem Pferd beträgt 0,254 m: Standard-Kamera des Ponys
+  `height` 3,346 m, `lookHeight` 0,846 m. `tests/support/knock-helper.js` reitet mit `tuningForSize`
+  der Größe des Szenarios; `knock`-, `continuity`- und `jump-clearance`-Tests laufen damit unverändert
+  grün (keine Korrektur in `profile.js`, `poses.js`, `motion.js` nötig).
+- Smoke `tests/smoke/ride-pony.spec.js` nutzt einen vorbereiteten Spielstand (Box 2 = Pony, gewählt).
+- `profile.cadence` des Ponys bleibt 1.
+
 ### stable-flow.js (rein)
 
 ```js

@@ -49,7 +49,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 - Keine Online-Funktionen: kein Konto, kein Server, keine Bestenliste, kein Multiplayer, kein Sync zwischen Geräten.
 - Kein Export/Import des Spielstands.
 - Keine mehreren Profile; ein Spielstand je Browser.
-- Keine Pferde mit unterschiedlichen Eigenschaften; Anpassung ist rein optisch. Der Reiter ist nicht anpassbar.
+- Keine Pferde mit unterschiedlichen Eigenschaften; Anpassung ist rein optisch. Der Reiter ist nicht
+  anpassbar. Ausnahme: Beim Pony folgen der Stopp an der Umzäunung und das Rückwärtsrichten seiner
+  kürzeren Länge (Stall-Regel R12); Sprung, Tempo, Wendigkeit und Wertung bleiben gleich.
 - Kein Parcours-Editor; der freie Modus hat eine feste Aufstellung.
 - Kein Sturz und kein Ausschluss.
 - Keine weiteren Hindernisarten (Mauer, Wassergraben) und kein Gelände außerhalb des Reitplatzes in dieser Version.
@@ -172,6 +174,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
    Schritt) und dabei lenkbar sein; WENN losgelassen wird, MUSS es anhalten. W, Galopp oder Joystick
    nach oben beenden das Rückwärtsgehen. Rückwärts wird nicht gesprungen (Space wirkt nicht),
    Hindernisse und Umzäunung halten das Pferd auf, und Start- oder Ziellinie zählen rückwärts nicht.
+   Beim Pony halten Hindernis und Umzäunung die kürzere Hinterhand entsprechend näher auf (Stall-Regel R12).
 10. Touch (Tablet/Handy): links ein virtueller Joystick, rechts große Buttons „Galopp" und
     „Springen" (wie Space), dazu Buttons für Pause und Kamera.
     - Joystick hoch/runter ändert das Tempo, solange ausgelenkt, wie W/S; je weiter ausgelenkt,
@@ -196,10 +199,12 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 ### Kamera
 
 13. Die Standard-Kamera MUSS schräg hinter und über Pferd und Reiter mitlaufen, so dass das nächste
-    Hindernis und die Distanz dazu einschätzbar sind.
+    Hindernis und die Distanz dazu einschätzbar sind. Beim Pony passt sie zu seiner kleineren Größe
+    und tieferen Sitzhöhe, Reiter und Hindernis bleiben ganz im Bild (Stall-Regel R12).
 14. Per C bzw. Kamera-Button MUSS zwischen Standard-Kamera und Reiter-Sicht (zwischen den
     Pferdeohren) umgeschaltet werden können. Die zuletzt gewählte Kamera wird gespeichert (Regel 44).
-    Eine Kamera-Auswahl in den Einstellungen gibt es nicht.
+    Eine Kamera-Auswahl in den Einstellungen gibt es nicht. Beim Pony zeigt die Reiter-Sicht den Blick
+    zwischen den Pony-Ohren aus der tieferen Sitzhöhe; die gewählte Kamera gilt für beide Größen.
 
 ### Reiten und Springen
 
@@ -276,7 +281,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     die übrigen Körperbau-Sätze gelten unverändert.
     Das Pferd kann den Platz nicht verlassen. Trifft es frontal auf die Umzäunung, MUSS es stoppen
     und ist danach im Halt (Galopp aus, wie Regel 22); trifft es schräg auf, MUSS es mit
-    unverändertem Tempo daran entlanggleiten. Ab wann „frontal" gilt, ist ein Spielwert.
+    unverändertem Tempo daran entlanggleiten. Ab wann „frontal" gilt, ist ein Spielwert. Beim Pony
+    folgt der Stopp-Abstand vor der Umzäunung seiner kürzeren Länge (Stall-Regel R12).
 
 ### Gewerteter Parcours
 

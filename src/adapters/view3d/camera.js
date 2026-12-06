@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {
   FOLLOW_HEADING_MAX_RATE,
   FOLLOW_HEADING_STIFFNESS,
+  followFraming,
   followHeading,
   RIDER_HEADING_STIFFNESS,
 } from './camera-math.js';
@@ -11,19 +12,14 @@ import {
 export const CAMERA_MODES = ['follow', 'rider'];
 
 const RIDER_VIEW = { back: 0.5, up: 0.24, lookDown: 1.0 };
-const FOLLOW = {
-  back: 7.5,
-  height: 3.6,
-  lookAhead: 6,
-  lookHeight: 1.1,
-  stiffness: 5,
-};
 // The camera heading trails the horse's heading (constants and reasoning: camera-math.js), so the
 // quick turns of the agile steering (SRT-009) sweep the view calmly. The rider view's look
 // direction trails only slightly.
 
 export function createCameraRig(camera) {
   let mode = 'follow';
+  // the horse size sets the framing of the follow camera; the rider view hangs on the ear anchor
+  let follow = followFraming('horse');
   let initialized = false;
   let camHeading = 0;
   let headingReady = false;
@@ -47,11 +43,11 @@ export function createCameraRig(camera) {
     const fz = Math.cos(camHeading);
     // When jumping, lift the camera only halfway so the jump stays visible
     const lift = (state.y ?? 0) * 0.5;
-    desiredPos.set(state.x - fx * FOLLOW.back, FOLLOW.height + lift, state.z - fz * FOLLOW.back);
+    desiredPos.set(state.x - fx * follow.back, follow.height + lift, state.z - fz * follow.back);
     desiredLook.set(
-      state.x + fx * FOLLOW.lookAhead,
-      FOLLOW.lookHeight + lift,
-      state.z + fz * FOLLOW.lookAhead,
+      state.x + fx * follow.lookAhead,
+      follow.lookHeight + lift,
+      state.z + fz * follow.lookAhead,
     );
   }
 
@@ -64,6 +60,10 @@ export function createCameraRig(camera) {
       mode = next;
       initialized = false;
       headingReady = false;
+    },
+    /** Frames for the size of the horse ('horse' | 'pony', unknown = horse); the mode stays. */
+    setSize(size) {
+      follow = followFraming(size);
     },
     toggle() {
       this.setMode(mode === 'follow' ? 'rider' : 'follow');
@@ -99,7 +99,7 @@ export function createCameraRig(camera) {
         look.copy(desiredLook);
         initialized = true;
       } else {
-        const k = 1 - Math.exp(-FOLLOW.stiffness * dt);
+        const k = 1 - Math.exp(-follow.stiffness * dt);
         pos.lerp(desiredPos, k);
         look.lerp(desiredLook, Math.min(1, k * 1.6));
       }

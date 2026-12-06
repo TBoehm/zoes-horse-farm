@@ -81,6 +81,9 @@ function snapshotRide(ride, app) {
     hud: view.hud ? JSON.parse(JSON.stringify(view.hud)) : null,
     obstacles: snapshotObstacles(ride.session.obstacles),
     horsePosition: ride.engine.horse.object.position.toArray().map((n) => round(n)),
+    // the size of the horse that is shown and the position of the camera (STA-015)
+    horseSize: ride.session.horseSize,
+    camera: ride.engine.camera.position.toArray().map((n) => round(n)),
     app: app.stack,
   };
 }
@@ -171,6 +174,8 @@ export function installTestHooks({ app, store, inputMode, target = window }) {
     ride: () => snapshotRide(app.services.ride, app),
     store: (section) => store.get(section),
     // The riding unit of the stable (STA-008): is one running, for which box, pure riding time
+    // The size of the horse shown in the arena right now ('horse' | 'pony'), null without an engine
+    horseSize: () => app.services.engine?.horse.size ?? null,
     ridingUnit: () => {
       const unit = app.services.ridingUnit;
       return unit ? { active: unit.active, box: unit.box, ridingTimeS: unit.ridingTimeS } : null;

@@ -1301,3 +1301,65 @@ describe('new horses noted at once (R25, R26)', () => {
     expect(store.data.stable.metBoxes).toEqual([5]);
   });
 });
+
+describe('the size of the selected horse (STA-015, R12, R13)', () => {
+  const ponyStable = () =>
+    stableWithHorse3({
+      horses: { 1: fakeStore().data.stable.horses[1], 2: createMoveInHorse(2) },
+      metBoxes: [2],
+      selectedBox: 2,
+    });
+  const storeFor = (size) => (size === 'pony' ? fakeStore({ stable: ponyStable() }) : fakeStore());
+
+  it('createMoveInHorse(2) is a pony, the start horse is a horse', () => {
+    expect(createMoveInHorse(2).size).toBe('pony');
+    expect(fakeStore().data.stable.horses[1].size).toBe('horse');
+  });
+
+  it('reports the size of the horse selected when the session starts', () => {
+    expect(sessionWith({ store: storeFor('horse') }).session.horseSize).toBe('horse');
+    expect(sessionWith({ store: storeFor('pony') }).session.horseSize).toBe('pony');
+  });
+
+  it('keeps the size of the start of the ride when the selection changes later', () => {
+    const store = storeFor('pony');
+    const { session } = sessionWith({ store });
+    selectHorse(store, 1);
+    expect(session.horseSize).toBe('pony');
+  });
+
+  it('the free ride stops frontally at the fence at the radius of the size', () => {
+    const stop = (size) => {
+      const { session } = sessionWith({ store: storeFor(size) });
+      const ride = (input, maxT) => run(session, input, { maxT });
+      ride({ throttle: 1, gallop: true }, 40);
+      ride({}, 3);
+      return session.view.horse.z;
+    };
+    expect(stop('horse')).toBeCloseTo(35 - TUNING.sizes.horse.radius, 2);
+    expect(stop('pony')).toBeCloseTo(35 - TUNING.sizes.pony.radius, 2);
+  });
+
+  it('courses 1 to 5 give the pony the same events, faults, time and stars as the horse', () => {
+    for (const courseId of [1, 2, 3, 4, 5]) {
+      for (const seed of [1, 2, 3]) {
+        const rides = ['horse', 'pony'].map((size) => {
+          const rider = createCourseRider(courseId, { store: storeFor(size), jitterS: 0.25, seed });
+          const events = [];
+          let finished = null;
+          for (let t = 0; t < 600 && !finished; t += DT) {
+            const out = rider.step();
+            events.push(...out.events);
+            finished = out.commands.find((c) => c.type === 'finished') ?? null;
+          }
+          return { events, result: finished?.params.result ?? null, size: rider.session.horseSize };
+        });
+        expect(rides[0].size).toBe('horse');
+        expect(rides[1].size).toBe('pony');
+        expect(rides[0].result).not.toBeNull();
+        expect(rides[1].events).toEqual(rides[0].events);
+        expect(rides[1].result).toEqual(rides[0].result);
+      }
+    }
+  }, 60_000);
+});
