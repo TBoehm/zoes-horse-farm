@@ -1,7 +1,7 @@
 ---
 id: STA-013a
 title: Stall-Pferde und Kamera – Pferde in den Boxen, Gasse, Nahansicht, Satteln
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -403,7 +403,8 @@ Prüfung:
   Beispiel-Bestand: acht belegte Boxen, Pferde und Ponys, alle sieben Fellfarben, ein Pferd mit
   allen offenen Bedürfnissen (Schmutz, Schweiß, leere Krippe, wenig Wasser), ein Pferd mit Decke,
   eine schmutzige und eine ausgemistete Box (Regeln 9, 15, 21, 22; Nachweis: Smoke
-  stable-harness.spec.js).
+  stable-harness.spec.js für Ablauf, ausgemistete Box und Decke vor dem Satteln; render-harness.test.js
+  und test-hooks.test.js für den festen Beispiel-Bestand mit Größen und allen sieben Fellfarben).
 - [x] Im Verlauf der Tour sind am Pferd im Bild zu sehen: Schmutz und Schweiß beim Pferd mit allen
   offenen Bedürfnissen, die Decke beim Pferd mit Decke sowie Sattel und Zaum beim Satteln (Regeln
   15, 22, 28; Nachweis: Smoke stable-harness.spec.js mit Bildern der Tour, Sicht-Prüfung im QA).
@@ -420,22 +421,30 @@ Kreuzprüfungen mit der Ausstattung aus STA-025b:
   Tränke, Füllstandsanzeige und Einstreu zuerst kein Dekor-Teil; zum Schild-Anker trifft er zuerst
   höchstens das Namensschild-Brett, dessen Vorderseite hinter dem Anker liegt. Geprüft für jede Box,
   in der Nahansicht für Pferd und Pony und für die festen freien Bildbereiche bei 568 × 320 und 1280
-  × 800. Die Sichtstrahlen zu den 14 Körperstellen prüft STA-014b (Regeln 6, 36; Nachweis: Unit-Test
-  stable-camera.test.js gegen decor-plan.js).
+  × 800. Das Maul ist dabei die echte Lage aus den Ankern der Pferde-Szene, die Füllstandsanzeige
+  die Säule an der Rückwand. Die Sichtstrahlen zu den 14 Körperstellen prüft STA-014b (Regeln 6, 36;
+  Nachweis: Unit-Test stable-camera.test.js gegen decor-plan.js).
 - [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Werkzeugleiste (A16),
   Ballen und Schubkarre (B1) liegen in keiner Nahansicht einer Box im Bild (Fix-Runde 2026-12-06: die
   Schubkarre steht im Hof weit im Westen, damit sie neben Box 1 nicht wie ein Angebot zum Ausmisten wirkt): Für jede Box, Pferd und Pony, 568 × 320
-  und 1280 × 800 liegt kein Vertex dieser Teile im Sichtkegel von closeShot (Regeln 4, 18; Nachweis: Unit-Test stable-camera.test.js gegen decor-plan.js).
+  und 1280 × 800 liegt kein Punkt des Volumens dieser Teile im Sichtkegel von closeShot (Regeln 4, 18; Nachweis: Unit-Test stable-camera.test.js gegen decor-plan.js).
 
 ## Offene Punkte
 Stand 2026-12-06, Umsetzung STA-013a (Medium und kleiner, blockieren nicht):
-- Kreuzprüfung X1 (Sichtstrahlen): stable-camera.test.js prüft die Strahlen zu Krippe, Tränke,
-  Einstreu und Schild-Anker gegen alle festen Dekor-Teile (decor-plan.js) für jede Box, Pferd und
-  Pony und alle festen Bildbereiche. Strahlen zu Maul und Füllstandsanzeige sind dort noch nicht
-  geprüft; die Maul-Lage liefert stable-horses.js erst über die Anker der Szene. Nachzuholen im
-  QA oder mit STA-013b.
-- Kreuzprüfung X2 (Sichtkegel) ist als Projektion der Eckpunkte der Teile geprüft (Werkzeugleiste,
-  Ballen, Schubkarre), nicht als Vertex-Test der fertigen Geometrie.
+- Kreuzprüfung X2 (Sichtkegel) prüft ein dichtes Raster im Volumen jedes Teils (Werkzeugleiste,
+  Ballen, Schubkarre), nicht die Eckpunkte der fertigen Geometrie.
+- Kopfabzeichen (Stern, Blesse, Schnippe) sind in keiner Stall-Ansicht zu sehen: das Pferd steht im
+  Profil, die Abzeichen liegen nur auf der Stirnseite des Kopfes (horse/material.js). Für STA-017
+  (Aussehen ändern) und STA-016a weitergeben; Optionen: Nahkamera leicht von vorn, oder das Abzeichen
+  greift ein Stück auf die Kopfseite über (Besitzer STA-005/STA-010).
+- Schmutz und Schweiß beim Pferd in Box 2 sind auf der Tour nur schwach zu sehen (dunklerer
+  Braunton an Rumpf und Hals). Für STA-010 und Zoes Geräteprüfung vormerken; ein hellerer Fellton im
+  Beispiel (grau, Palomino) würde es auf der Prüf-Seite leichter erkennbar machen.
+- Das Streicheln-Ziel (`pet`) ist ein fester Punkt im Ruhe-Raum (PET_REST_POINT in
+  stable-horses.js); ein Test belegt, dass er in der Zone neckShoulder liegt, die Lage auf der
+  Körperoberfläche ist nicht geprüft (STA-016a platziert dort die Hand).
+- Die Prüf-Seite speichert die gewählte Grafikstufe als manuelle Stufe (render-harness.js, im Kopf
+  beschrieben); nach einer Geräteprüfung muss „Automatisch" neu gewählt werden.
 - Optik (Schatten-Fleck, Lichtlage, Größe von Pferd im Bild) ist nur an Bildern der Tour auf
   SwiftShader gesehen; die Abnahme macht Zoe am echten Gerät.
 - Die Prüf-Seite erzeugt beim Fotografieren eine Chromium-Treibermeldung („GPU stall due to

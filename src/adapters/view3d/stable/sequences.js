@@ -1,6 +1,6 @@
 // The sequences of the stable (STA-013a): the timeline of the saddling and the runner that drives it
-// (pure: no three.js, no DOM, no clock; the scene calls update(dt)). Trockenführen, Abspritzen and
-// Einzug come with STA-013b; `play` refuses them (and everything else) without changing anything.
+// (pure: no three.js, no DOM, no clock; the scene calls update(dt)). dryWalk, wash and moveIn come
+// with STA-013b; `play` refuses them (and everything else) without changing anything.
 //
 //   createSequences({ horse })   horse(box) → the stable horse of the box (needs setTack) or null
 //     .play('saddleUp', box)     → { done: Promise<{ cancelled }>, cancel() }; setTack(t > 0) at once
@@ -24,7 +24,6 @@ export function saddleTack(s) {
 
 export function createSequences({ horse }) {
   let run = null; // { kind, box, s, resolve }
-  let lastBox = null; // the horse that was saddled last: `cancel` works after the end as well
 
   function finish(cancelled) {
     const current = run;
@@ -51,7 +50,6 @@ export function createSequences({ horse }) {
         resolve = r;
       });
       run = { kind, box, s: 0, resolve };
-      lastBox = box;
       horse(box).setTack(saddleTack(0));
       return {
         done,
@@ -78,10 +76,6 @@ export function createSequences({ horse }) {
     },
     abortFor(box) {
       if (run?.box === box) cancelRun(box);
-    },
-    /** The box that was saddled last (for the debug state); null before any run. */
-    get lastBox() {
-      return lastBox;
     },
   };
 }

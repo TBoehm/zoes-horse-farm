@@ -19,6 +19,8 @@ import {
 } from './stable-camera.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
+import { waterShape } from './props.js';
+import { createStableHorses, rosterTargets } from './stable-horses.js';
 
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
 const SIZES = ['horse', 'pony'];
@@ -506,13 +508,45 @@ describe('the view is not blocked by the decor (X1, X2)', () => {
     return [...parts, ...front];
   };
 
-  const targets = (box) => {
+  /** The mouth of the real animal of `size` standing in `box` (from the anchors of the stable). */
+  const mouthOf = (box, size) => {
+    const stable = createStableHorses({ level: 'low' });
+    stable.apply(
+      rosterTargets([
+        {
+          box,
+          condition: null,
+          horse: {
+            box,
+            size,
+            coat: 'bay',
+            marking: 'star',
+            open: [],
+            spotDirt: {},
+            boxState: 'clean',
+            blanket: false,
+          },
+        },
+      ]),
+    );
+    return stable.anchors(box).mouth;
+  };
+
+  const targets = (box, size) => {
     const l = boxLayout(box);
     const { min, max } = l.manger;
     const t = l.trough;
+    const gauge = waterShape(1).gauge;
     return {
       manger: { x: (min.x + max.x) / 2, y: max.y, z: (min.z + max.z) / 2 },
       trough: { x: t.center.x, y: t.rim, z: t.center.z },
+      // the blue column of the level gauge stands on the rear wall in line with the bowl
+      gauge: {
+        x: t.center.x,
+        y: (gauge.base + gauge.top) / 2,
+        z: -STABLE_LAYOUT.box.depth + 0.035,
+      },
+      mouth: mouthOf(box, size),
       bedding: {
         x: (l.bedding.min.x + l.bedding.max.x) / 2,
         y: 0.01,
@@ -522,55 +556,75 @@ describe('the view is not blocked by the decor (X1, X2)', () => {
     };
   };
 
-  it('no solid decor part lies on the ray from the shot to manger, trough, bedding and sign', () => {
+  it('no solid decor part lies on the ray from the shot to mouth, manger, trough, gauge, bedding and sign (X1)', () => {
+    let boards = 0;
     for (const box of BOXES) {
       const parts = solid(box);
-      const poses = [
-        aisleShot(STABLE_LAYOUT, box),
-        ...TEST_RECTS.flatMap((rect) =>
-          SIZES.map((size) => closeShot(STABLE_LAYOUT, box, size, rect)),
-        ),
-      ];
-      for (const pose of poses) {
-        for (const [what, target] of Object.entries(targets(box))) {
-          const to = toVec(target);
-          const from = toVec(pose.position);
-          const end = from.clone().lerp(to, 1 - 0.02 / from.distanceTo(to));
-          for (const part of parts) {
-            // the name board carries the sign anchor itself: its front lies behind the anchor
-            if (what === 'sign' && part.name.startsWith('nameBoard')) continue;
-            expect(
-              segmentHitsBox(from, end, part.min, part.max),
-              `box ${box} ${what} blocked by ${part.name}`,
-            ).toBe(false);
+      for (const size of SIZES) {
+        const poses = [
+          aisleShot(STABLE_LAYOUT, box),
+          ...TEST_RECTS.map((rect) => closeShot(STABLE_LAYOUT, box, size, rect)),
+        ];
+        for (const pose of poses) {
+          for (const [what, target] of Object.entries(targets(box, size))) {
+            const to = toVec(target);
+            const from = toVec(pose.position);
+            const end = from.clone().lerp(to, 1 - 0.02 / from.distanceTo(to));
+            for (const part of parts) {
+              if (what === 'sign' && part.name.startsWith('nameBoard')) {
+                // the anchor stands in front of the board: its front face lies behind the anchor
+                expect(from.z, 'the shot is on the aisle side of the sign').toBeGreaterThan(to.z);
+                expect(part.max.z, `${part.name} lies behind the sign anchor`).toBeLessThanOrEqual(
+                  to.z,
+                );
+                boards += 1;
+                continue;
+              }
+              expect(
+                segmentHitsBox(from, end, part.min, part.max),
+                `box ${box} ${size} ${what} blocked by ${part.name}`,
+              ).toBe(false);
+            }
           }
         }
       }
     }
+    expect(boards).toBeGreaterThan(0);
   });
 
   it('tool rack, bales and wheelbarrow are in no close view (X2)', () => {
     const named = decorParts('high').filter((p) => /^(toolRack|bale|wheelbarrow)/.test(p.name));
     expect(named.length).toBeGreaterThan(0);
+    const STEPS = 8;
+    const seen = [];
     for (const box of BOXES) {
       for (const size of SIZES) {
         for (const rect of TEST_RECTS) {
           const pose = closeShot(STABLE_LAYOUT, box, size, rect);
           for (const part of named) {
-            for (const x of [part.min.x, part.max.x]) {
-              for (const y of [part.min.y, part.max.y]) {
-                for (const z of [part.min.z, part.max.z]) {
-                  const px = projectToView(pose, { x, y, z }, rect);
+            // the whole volume of the part, not only its corners: a part that straddles the view
+            // has corners on both sides
+            for (let i = 0; i <= STEPS; i += 1) {
+              for (let j = 0; j <= STEPS; j += 1) {
+                for (let k = 0; k <= STEPS; k += 1) {
+                  const at = (lo, hi, n) => lo + ((hi - lo) * n) / STEPS;
+                  const px = projectToView(
+                    pose,
+                    {
+                      x: at(part.min.x, part.max.x, i),
+                      y: at(part.min.y, part.max.y, j),
+                      z: at(part.min.z, part.max.z, k),
+                    },
+                    rect,
+                  );
                   const inside =
                     Boolean(px) &&
                     px.x >= rect.x &&
                     px.x <= rect.x + rect.width &&
                     px.y >= rect.y &&
                     px.y <= rect.y + rect.height;
-                  expect(
-                    inside,
-                    `${part.name} box ${box} ${size} ${rect.width}x${rect.height}`,
-                  ).toBe(false);
+                  if (inside)
+                    seen.push(`${part.name} box ${box} ${size} ${rect.width}x${rect.height}`);
                 }
               }
             }
@@ -578,5 +632,6 @@ describe('the view is not blocked by the decor (X1, X2)', () => {
         }
       }
     }
+    expect([...new Set(seen)]).toEqual([]);
   });
 });

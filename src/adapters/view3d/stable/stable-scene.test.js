@@ -1839,6 +1839,31 @@ describe('horses, camera and sequences (STA-013a)', () => {
       expect(one.head).toBe('trough');
       expect(stable.debugState().boxes[1]).toEqual({ state: 'mucked', hay: true, water: false });
       expect(stable.debugState().horses[1].blanketVisible).toBe(true);
+      // the blanket goes again and the box is bedded anew
+      stable.setRoster([
+        { box: 1, condition: null, horse: view(1, { blanket: false, boxState: 'clean' }) },
+      ]);
+      expect(stable.horse(1).careState().blanket).toBe(false);
+      expect(stable.debugState().horses[1].blanketVisible).toBe(false);
+      expect(stable.debugState().boxes[1]).toEqual({ state: 'clean', hay: true, water: true });
+    });
+
+    it('fills manger and trough of a box that gets a horse while the stable is open (P4)', () => {
+      const stable = buildH('medium');
+      stable.setRoster(roster({}, [1, 2, 3]));
+      expect(stable.debugState().boxes[4]).toEqual({ state: 'clean', hay: false, water: false });
+      expect(stable.horse(4)).toBeNull();
+      stable.setRoster([
+        ...roster({}, [1, 2, 3]),
+        {
+          box: 4,
+          condition: null,
+          horse: view(4, { size: 'pony', coat: 'dun', marking: 'blaze' }),
+        },
+      ]);
+      expect(stable.horse(4).size).toBe('pony');
+      expect(stable.debugState().boxes[4]).toEqual({ state: 'clean', hay: true, water: true });
+      expect(Object.keys(stable.debugState().horses)).toEqual(['1', '2', '3', '4']);
     });
 
     it('changes size, coat and marking of one horse and leaves the others alone (P3)', () => {
@@ -1905,6 +1930,43 @@ describe('horses, camera and sequences (STA-013a)', () => {
       expect(settled).toHaveBeenCalledTimes(2);
     });
 
+    it('in the aisle horse and pony are seen over the wood wall, not through it (S1)', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      stable.setRoster(
+        HORSE_BOXES.map((box) => ({
+          box,
+          condition: null,
+          horse: view(box, { size: box % 2 ? 'horse' : 'pony' }),
+        })),
+      );
+      for (const box of HORSE_BOXES) {
+        stable.setFocus(box, 'aisle', { immediate: true });
+        stable.update(1 / 60, camera);
+        arrive(stable, camera);
+        stable.scene.updateMatrixWorld(true);
+        const animal = stable.horse(box).object;
+        const mouth = stable.anchors(box).mouth;
+        const from = new THREE.Vector3(...Object.values(at(camera)));
+        const to = new THREE.Vector3(mouth.x, mouth.y, mouth.z);
+        const dir = to.clone().sub(from).normalize();
+        // it crosses the front plane above the wood
+        const crossing = from.y + dir.y * ((0 - from.z) / dir.z);
+        expect(crossing, `box ${box} crossing height`).toBeGreaterThan(
+          STABLE_LAYOUT.front.woodHeight,
+        );
+        // and, bars of the grid apart (the animal is seen through them), the first thing it
+        // meets is the animal itself and not the wood
+        const hits = new THREE.Raycaster(from, dir, 0, from.distanceTo(to) + 0.5)
+          .intersectObjects(stable.scene.children, true)
+          .filter((h) => h.object.visible && h.object.name !== 'stable-bars');
+        const first = hits[0]?.object;
+        let owner = first;
+        while (owner && owner !== animal) owner = owner.parent;
+        expect(owner, `box ${box} first hit ${first?.name}`).toBe(animal);
+      }
+    });
+
     it('the same request twice starts nothing, a stop unsubscribes', () => {
       const stable = buildH('low');
       const camera = lens();
@@ -1969,16 +2031,16 @@ describe('horses, camera and sequences (STA-013a)', () => {
       stable.update(1 / 60, camera);
       stable.setFocus(8, 'aisle');
       tick(stable, camera, 0.4);
+      const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+      const earlier = at(camera);
+      stable.update(1 / 60, camera);
       const before = at(camera);
+      const step = dist(before, earlier); // the speed of the glide in metres per frame
+      expect(step).toBeGreaterThan(0.005);
       stable.setFocus(3, 'aisle');
       stable.update(1 / 60, camera);
-      expect(
-        Math.hypot(
-          camera.position.x - before.x,
-          camera.position.y - before.y,
-          camera.position.z - before.z,
-        ),
-      ).toBeLessThan(0.7);
+      // the speed carries over: the next step is no bigger than the one before, plus a little
+      expect(dist(at(camera), before)).toBeLessThan(step + 0.03);
       arrive(stable, camera);
       expect(near(at(camera), aisleShot(STABLE_LAYOUT, 3).position)).toBe(true);
     });

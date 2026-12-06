@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { SPOTS } from '../../../domain/stable/grooming.js';
+import { SPOT, spotAt } from '../horse/care-look.js';
 import { createHorse } from '../horse/index.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace } from './layout.js';
@@ -11,6 +12,7 @@ import { horseTier } from './stable-lod.js';
 import {
   CALM_CARE,
   HORSE_CARE_IDLE,
+  PET_REST_POINT,
   SHADOW_ELLIPSE,
   createStableHorses,
   rosterTargets,
@@ -116,6 +118,16 @@ function build(level = 'low', extra = {}) {
   return { stable, parent, heights };
 }
 const targets = (boxes) => rosterTargets(boxes);
+/** makeHorse that records the options each horse was created with and spies on its setAppearance. */
+const recordingMaker = () => {
+  const made = new Map(); // box → { options, appearance }
+  const makeHorse = (options) => {
+    const horse = createHorse(options);
+    made.set(options.seed - 100, { options, appearance: vi.spyOn(horse, 'setAppearance') });
+    return horse;
+  };
+  return { made, makeHorse };
+};
 const worldVertices = (horse) => {
   horse.object.updateMatrixWorld(true);
   const out = [];
@@ -133,7 +145,8 @@ const worldVertices = (horse) => {
 
 describe('the horses in their boxes (P1, P2, P3, P4)', () => {
   it('stands a horse in each occupied box with size, coat and marking, none in a free box', () => {
-    const { stable } = build('low');
+    const { made, makeHorse } = recordingMaker();
+    const { stable } = build('low', { makeHorse });
     stable.apply(
       targets([
         entry(1, view(1, { coat: 'chestnut', marking: 'blaze' })),
@@ -146,6 +159,12 @@ describe('the horses in their boxes (P1, P2, P3, P4)', () => {
     expect(stable.horse(1).size).toBe('horse');
     expect(stable.horse(4)).toBeNull();
     expect(stable.boxes()).toEqual([1, 3]);
+    expect(made.get(1).options).toMatchObject({
+      size: 'horse',
+      coat: 'chestnut',
+      marking: 'blaze',
+    });
+    expect(made.get(3).options).toMatchObject({ size: 'pony', coat: 'gray', marking: 'snip' });
   });
 
   it('puts every animal at its place from layout.js, head towards the entrance, all alike (P2)', () => {
@@ -185,11 +204,13 @@ describe('the horses in their boxes (P1, P2, P3, P4)', () => {
     }
   });
 
-  it('puts a new horse at its place at once and changes only what changed (P3, P4)', () => {
-    const { stable, parent } = build('low');
+  it('changes only the horse that changed: size, coat and marking reach that horse alone (P3)', () => {
+    const { made, makeHorse } = recordingMaker();
+    const { stable, parent } = build('low', { makeHorse });
     stable.apply(targets(full()));
     const before = BOXES.map((box) => stable.horse(box));
     const objects = BOXES.map((box) => stable.horse(box).object);
+    for (const { appearance } of made.values()) appearance.mockClear();
     const changed = full();
     changed[2] = entry(3, view(3, { size: 'pony', coat: 'black', marking: 'none' }));
     const careBefore = BOXES.map((box) => JSON.stringify(stable.horse(box).careState()));
@@ -197,12 +218,39 @@ describe('the horses in their boxes (P1, P2, P3, P4)', () => {
     for (const box of BOXES) {
       expect(stable.horse(box)).toBe(before[box - 1]);
       expect(stable.horse(box).object).toBe(objects[box - 1]);
-      if (box !== 3)
+      if (box !== 3) {
         expect(JSON.stringify(stable.horse(box).careState())).toBe(careBefore[box - 1]);
+        expect(made.get(box).appearance).not.toHaveBeenCalled();
+      }
     }
+    expect(made.get(3).appearance).toHaveBeenCalledWith({ size: 'pony' });
+    expect(made.get(3).appearance).toHaveBeenCalledWith({ coat: 'black', marking: 'none' });
     expect(stable.horse(3).size).toBe('pony');
     expect(stable.horse(3).object.position.z).toBeCloseTo(horsePlace(3, 'pony').z, 9);
     expect(parent.getObjectsByProperty('name', 'horse')).toHaveLength(8);
+  });
+
+  it('puts a horse that joins a free box in its place at once, with size, coat and marking (P4)', () => {
+    const { made, makeHorse } = recordingMaker();
+    const { stable } = build('low', { makeHorse });
+    const without4 = full().filter((e) => e.box !== 4);
+    stable.apply(targets(without4));
+    expect(stable.horse(4)).toBeNull();
+    const kept = [1, 2, 3, 5, 6, 7, 8].map((box) => stable.horse(box));
+    stable.apply(
+      targets([...without4, entry(4, view(4, { size: 'pony', coat: 'dun', marking: 'blaze' }))]),
+    );
+    const joined = stable.horse(4);
+    expect(joined).not.toBeNull();
+    expect(joined.size).toBe('pony');
+    const place = horsePlace(4, 'pony');
+    expect(joined.object.position.x).toBeCloseTo(place.x, 9);
+    expect(joined.object.position.z).toBeCloseTo(place.z, 9);
+    expect(joined.object.rotation.y).toBeCloseTo(-Math.PI / 2, 9);
+    expect(made.get(4).options).toMatchObject({ size: 'pony', coat: 'dun', marking: 'blaze' });
+    expect([1, 2, 3, 5, 6, 7, 8].map((box) => stable.horse(box))).toEqual(kept);
+    expect(stable.boxes()).toEqual(BOXES);
+    expect(stable.shadow.count).toBe(8);
   });
 
   it('removes a horse that is not in the roster any more and frees its object', () => {
@@ -517,6 +565,24 @@ describe('the soft shadow spot (D5)', () => {
     expect(stable.shadow.material.depthWrite).toBe(false);
   });
 
+  it('faces up, so that the cameras above see the spot and back-face culling keeps it', () => {
+    const { stable } = build('low');
+    stable.apply(targets([entry(1, view(1))]));
+    stable.update(0.016);
+    const g = stable.shadow.geometry;
+    const pos = g.attributes.position;
+    const corner = (i) => new THREE.Vector3().fromBufferAttribute(pos, i);
+    const m = new THREE.Matrix4();
+    stable.shadow.getMatrixAt(0, m);
+    const normal = new THREE.Vector3();
+    for (let i = 0; i < g.index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => corner(g.index.getX(i + k)).applyMatrix4(m));
+      new THREE.Triangle(a, b, c).getNormal(normal);
+      expect(normal.y).toBeGreaterThan(0.99);
+    }
+    expect(stable.shadow.material.side).toBe(THREE.FrontSide);
+  });
+
   it('follows the horse and is smaller under a pony', () => {
     const { stable } = build('low');
     stable.apply(targets([entry(1, view(1)), entry(2, view(2, { size: 'pony' }))]));
@@ -536,6 +602,14 @@ describe('the soft shadow spot (D5)', () => {
 });
 
 describe('anchors (T1)', () => {
+  it('puts the pet spot inside the neckShoulder zone, on the aisle side', () => {
+    const [x, , z] = PET_REST_POINT;
+    expect(x).toBeGreaterThan(0);
+    // not hair, hoof, eye or ear; away from the head plane's face coordinate (-1 = outside the head loft)
+    expect(spotAt(PET_REST_POINT, [0, 0, 0, 0], [-1, 0, 0])).toBe(SPOT.neckShoulder);
+    expect(z).toBeGreaterThanOrEqual(0.26);
+  });
+
   it('gives mouth and pet that follow the bones and lie on the aisle side', () => {
     const { stable } = build('high');
     stable.apply(targets([entry(2, view(2)), entry(6, view(6, { size: 'pony' }))]));

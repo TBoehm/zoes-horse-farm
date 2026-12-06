@@ -2,7 +2,9 @@
 // It replaces the start screen (test-hooks.js registers it and sends the first `app.go` here),
 // shows the stable with a fixed example roster and drives a fixed tour: the aisle in front of the
 // boxes 1 to 8, the close view of a horse (box 2) and of a pony (box 3), saddling and taking the
-// gear off again; the tour then starts again. Nothing is written to the save game.
+// gear off again; the tour then starts again. Nothing is written to the save game; the one exception
+// is the graphics setting: the chosen level is saved as the manual level (automatic graphics off), so
+// after a device check the player has to select "Automatic" again.
 //
 //   harnessRequested(search), harnessSearch(search)   the URL
 //   harnessBoxes()                                   the example roster (StableView.boxes)

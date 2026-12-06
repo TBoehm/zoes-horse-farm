@@ -102,7 +102,6 @@ function createStableHorse(raw) {
   let detail = 'low';
   const pushCare = () => raw.setCare(raw.tier === 'calm' ? { ...CALM_CARE } : { ...kept });
   return {
-    raw,
     get object() {
       return raw.object;
     },
@@ -157,7 +156,7 @@ function shadowGeometry() {
     colors.push(rgb.r, rgb.g, rgb.b, 0);
   }
   const index = [];
-  for (let i = 0; i < triangles; i += 1) index.push(0, 1 + i, 1 + ((i + 1) % triangles));
+  for (let i = 0; i < triangles; i += 1) index.push(0, 1 + ((i + 1) % triangles), 1 + i);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
@@ -167,13 +166,16 @@ function shadowGeometry() {
 
 // --- anchors ----------------------------------------------------------------------------------
 
+/** The pet spot in the rest space: neck and shoulder on the left side (+x, the aisle side), at the bone neck1. */
+export const PET_REST_POINT = Object.freeze([0.26, 1.32, 0.7]);
+
 /** Mouth (middle of the two bit rings, in the frame of the head bone) and pet spot (neck bone). */
 function anchorOffsets(size) {
   const profile = profileFor(size);
   const ring = (side) => new THREE.Vector3(...restPoint(profile, bitRingPoint(side).toArray()));
   const mouth = ring(1).add(ring(-1)).multiplyScalar(0.5);
   // the spot of neck and shoulder on the left side of the horse (+x, the side of the aisle)
-  const pet = new THREE.Vector3(...restPoint(profile, [0.26, 1.32, 0.7]));
+  const pet = new THREE.Vector3(...restPoint(profile, [...PET_REST_POINT]));
   return { mouth, pet };
 }
 
@@ -240,7 +242,7 @@ export function createStableHorses({
     stable.setLevelAndTier(detail, tier);
     place(box, stable);
     group.add(stable.object);
-    const entry = { stable, last: null, owed: 0 };
+    const entry = { stable, raw, last: null, owed: 0 };
     horses.set(box, entry);
     return entry;
   }
@@ -249,32 +251,29 @@ export function createStableHorses({
     const entry = horses.get(box);
     if (!entry) return;
     horses.delete(box);
-    entry.stable.raw.dispose();
+    entry.raw.dispose();
   }
 
   function sync(box, target) {
     const entry = horses.get(box) ?? create(box, target);
-    const next = target;
     const prev = entry.last;
-    entry.last = next;
+    entry.last = target;
     const s = entry.stable;
-    const a = next.appearance;
-    if (!prev || a.size !== prev.appearance.size) {
-      if (prev) {
-        s.setAppearance({ size: a.size });
-        place(box, s);
-      }
+    const a = target.appearance;
+    if (prev && a.size !== prev.appearance.size) {
+      s.setAppearance({ size: a.size });
+      place(box, s);
     }
     if (!prev || a.coat !== prev.appearance.coat || a.marking !== prev.appearance.marking) {
       s.setAppearance({ coat: a.coat, marking: a.marking });
     }
     const look = {};
-    if (!prev || JSON.stringify(prev.dirt) !== JSON.stringify(next.dirt)) look.dirt = next.dirt;
-    if (!prev || prev.sweat !== next.sweat) look.sweat = next.sweat;
+    if (!prev || JSON.stringify(prev.dirt) !== JSON.stringify(target.dirt)) look.dirt = target.dirt;
+    if (!prev || prev.sweat !== target.sweat) look.sweat = target.sweat;
     if (Object.keys(look).length) s.setLook(look);
-    if (!prev || prev.blanket !== next.blanket) s.setBlanket(next.blanket);
-    if (!prev || prev.care.head !== next.care.head || prev.care.eating !== next.care.eating) {
-      s.setCare(next.care);
+    if (!prev || prev.blanket !== target.blanket) s.setBlanket(target.blanket);
+    if (!prev || prev.care.head !== target.care.head || prev.care.eating !== target.care.eating) {
+      s.setCare(target.care);
     }
   }
 

@@ -97,6 +97,14 @@ for (const level of LEVELS) {
       if (step === 'aisle-1') {
         expect(state.scene.boxes[1]).toEqual({ state: 'clean', hay: true, water: true });
       }
+      if (step === 'aisle-4') {
+        // box 4 was mucked out
+        expect(state.scene.boxes[4].state).toBe('mucked');
+      }
+      if (step === 'aisle-3') {
+        // the horse of box 3 wears its blanket before it is saddled
+        expect(state.scene.horses[3].blanketVisible).toBe(true);
+      }
       if (step === 'saddle-3') {
         expect(state.scene.horses[3]).toMatchObject({ saddled: true, blanketVisible: false });
         expect(state.scene.runPlaying).toBe(false);
