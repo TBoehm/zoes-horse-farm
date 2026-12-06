@@ -16,7 +16,7 @@ Canvas aus `tests/support/fake-canvas.js`, Zählung mit `tests/support/scene-sta
 Anzahl / 3). Nach STA-013, STA-014 und STA-016 sind die Werte in Schritt 1 der Umsetzung neu zu
 messen; weichen sie ab, gelten die neuen und werden hier nachgetragen.
 
-| Stufe | statische Dreiecke | Obergrenze heute | mit allen drei Effekten | Draw Calls statisch / mit Effekten | echte Geometrie und Puffer | `STABLE_STATIC_MB` |
+| Stufe | statische Dreiecke | Obergrenze heute | mit allen drei Effekten | Draw Calls des Stalls ohne Pferde, ohne / mit Effekten | echte Geometrie und Puffer | `STABLE_STATIC_MB` |
 | --- | --- | --- | --- | --- | --- | --- |
 | Niedrig | 5 470 | 5 500 | 5 494 | 16 / 17 | 0,288 MiB | 1,5 |
 | Mittel | 5 534 | 8 000 | 5 558 | 16 / 17 | 0,293 MiB | 1,75 |
@@ -61,10 +61,20 @@ messen; weichen sie ab, gelten die neuen und werden hier nachgetragen.
   Leuchtdichte 0,713; Palomino `base` [0,78; 0,57; 0,25] → 0,328. Ein Holzton bis 0,178 (linear)
   ist damit mindestens 0,15 dunkler als beide, zum Beispiel sRGB [0,58; 0,42; 0,27] → 0,172.
 - Holz-Textur `raw_plank_wall` (Poly Haven, 1k-Grundfarbe): Mittel sRGB [0,66; 0,51; 0,35],
-  lineare relative Leuchtdichte 0,251. Für ≤ 0,178 im Band 1,2–2,2 m braucht die Vertex-Tönung
-  dort etwa × 0,68 (ohne gebackenes Licht gerechnet, wie im Kriterium). Unter 1,2 m bleibt die
-  Tönung ≥ 1,0; reicht das für die Tränken-Ecke (≥ 0,3) nicht, darf sie dort bis × 1,3 gehen
-  (Vertex-Farben als Float32, wie die Decke mit × 1,9).
+  lineare relative Leuchtdichte 0,251. Die Kontrast-Absenkung des Rezepts (`k = 0,6` um das
+  Mittel) ändert das Mittel nicht. Für ≤ 0,178 im Band 1,2–2,2 m braucht die Vertex-Tönung dort
+  etwa × 0,68 (0,251 · 0,68 = 0,171; ohne gebackenes Licht gerechnet, wie im Kriterium).
+- Canvas-Holz aus STA-012 (Ersatz, `woodCanvas` in `props.js`): Grundton rgb(214, 176, 122) mal
+  Helligkeit je Brett 0,92–1,06 (Mittel 0,99), Maserung nicht gerechnet (sie dunkelt nur ab, die
+  Rechnung liegt also auf der sicheren Seite): Mittel sRGB [0,83; 0,68; 0,47], linear 0,457. Mit
+  derselben Tönung × 0,68 läge das Band bei 0,311, über 0,178. Deshalb wird das Canvas-Holz als
+  Ersatz auf das Mittel der Datei abgedunkelt: Grundton rgb(170, 131, 90) (mal 0,99 →
+  sRGB [0,66; 0,51; 0,35], linear 0,25). Mit × 0,68 liegt das Band dann mit und ohne Assets bei
+  etwa 0,17.
+- Tränken-Ecke mit dem dunkleren Holz: Heute (Canvas-Holz, linear 0,457, Tönung 1,0) gemessen 0,33.
+  Mit Mittel 0,25 bekommt die Holzverkleidung unter 1,2 m die Tönung × 1,8 (0,25 · 1,8 = 0,45, so
+  hell wie heute; Vertex-Farben als Float32, wie die Decke mit × 1,9). Damit bleibt die Ecke mit
+  und ohne Assets so hell wie heute; gemessen wird im Stil-Prüfpunkt und in der Umsetzung.
 
 ## Prototyp der Dreiecks-Zählung
 
@@ -100,7 +110,6 @@ Umsetzung ersetzt sie durch Tests mit den echten Meshes.
 | A14 Halfter am Haken | Haken 6, Halfter 6 Streifen zu 2, Strick 12, Rest 6 je Box | 288 |
 | A15 Türriegel | 8 je Box | 64 |
 | A16 Gassenwand | 2 Feuerlöscher zu 28, Stalltafel 30, 2 Hakenleisten zu 10 mit je 3 Halftern zu 30, Werkzeugleiste mit Besen und prozeduraler Schaufel 38, 2 Hufeisen zu 10 | 344 |
-| Modell `tool-shovel` | ab „Mittel" statt der prozeduralen Schaufel (≈ 20) | + 206 |
 | A17 Einstreu-Rand | 8 schräge Flächen je Box | 128 |
 | A19 Waschplatz | 2 Ringe zu 36, Regal 10, 3 Flaschen zu 18, Schwamm 10, Schweißmesser 10, Haken 6, Eimer 24 | 186 |
 | A20 Fronten, Trennwände | nur Vertex-Farben | 0 |
@@ -117,11 +126,13 @@ Umsetzung ersetzt sie durch Tests mit den echten Meshes.
 | A1 netto | + 416 | + 638 | + 638 |
 | übrige A-Teile | + 1 990 | + 1 990 | + 1 990 |
 | B (B1, B2, Bäume im Ausblick) | – | + 350 | + 350 |
-| Modell netto | – | + 206 | + 206 |
 | C | – | – | + 153 |
-| Plan | ≈ 7 880 | ≈ 8 720 | ≈ 8 970 |
+| Plan | ≈ 7 880 | ≈ 8 510 | ≈ 8 760 |
 | Obergrenze statisch | 8 000 | 9 500 | 9 500 |
-| Reserve | ≈ 120 | ≈ 780 | ≈ 530 |
+| Reserve | ≈ 120 | ≈ 990 | ≈ 740 |
+
+Ohne Modell (Ticket-Review Runde 1, Modell-Pfad nach STA-026): Die Schaufel bleibt prozedural
+(in A16 enthalten); vorher standen + 206 Dreiecke ab „Mittel" im Plan.
 
 Die Reserve auf „Niedrig" ist klein. Liegt die Messung mit den echten Meshes darüber, gilt die
 Reihenfolge der Vereinfachungen aus dem Ticket (Abschnitt „Budget"); das Ergebnis steht dann hier.
@@ -134,23 +145,31 @@ ausgeführt. Lizenz je Quelle auf der Seite bzw. in der Lizenzdatei gelesen.
 
 | ID | Quelle | Autor | Lizenz (Fundstelle) | Größe 1k-Quelle | Plan nach der Pipeline |
 | --- | --- | --- | --- | --- | --- |
-| `stable-wood` | <https://polyhaven.com/a/raw_plank_wall> | Dimitrios Savva | CC0 (polyhaven.com/license) | 1,87 m je Kachel | WebP 2 / 7 / 21 KB (128 / 256 / 512) |
-| `stable-straw` | <https://opengameart.org/content/hay-0> (`haytexture_loopable.png`, 512², nahtlos) | RedBirdTheCardinal | CC0 (Lizenzfeld der Seite) | – | 7 / 32 / 129 KB |
+| `stable-wood` | <https://polyhaven.com/a/raw_plank_wall> | Dimitrios Savva | CC0 (polyhaven.com/license) | 1,87 m je Kachel | WebP 2 / 7 / 21 KB (128 / 256 / 512), vor der Kontrast-Absenkung gemessen |
+| `stable-straw` | <https://opengameart.org/content/hay-0> (`haytexture_loopable.png`, 512²; der Autor schreibt nur „should be loopable", Nahtfreiheit prüft die Pipeline im 3 × 3-Kachelbild) | RedBirdTheCardinal | CC0 (Lizenzfeld der Seite) | – | 7 / 32 / 129 KB |
 | `stable-paving` | <https://polyhaven.com/a/rectangular_paving> | Dimitrios Savva | CC0 | 2,0 m | 1 / 2 / 9 KB |
 | `stable-brick` | <https://polyhaven.com/a/large_red_bricks> | Rob Tuytel | CC0 | 2,0 m | 4 / 15 / 55 KB |
 | `stable-plaster` | <https://polyhaven.com/a/painted_plaster_wall> | Amal Kumar | CC0 | 2,0 m | 256: 1 KB |
 | `stable-tiles` | <https://polyhaven.com/a/long_white_tiles> | Jenelle van Heerden, Sergej Majboroda | CC0 | 1,27 m | 256: 8 KB |
 | `stable-rubber` | <https://polyhaven.com/a/rubber_tiles> | Amal Kumar | CC0 | 2,0 m | 256: < 1 KB |
-| `tool-shovel` | <https://opengameart.org/content/low-poly-tools> (`shovel01.gltf`) | Squareish Design (sjolle) | CC0 (`Licence.txt` im Paket: „Creative Common zero 1.0") | 226 Dreiecke, 1,39 m | GLB 5,9 KB, 226 Dreiecke |
+| `tool-shovel` (nicht aufgenommen, Kandidat für STA-026) | <https://opengameart.org/content/low-poly-tools> (`shovel01.gltf`) | Squareish Design (sjolle) | CC0 (`Licence.txt` im Paket: „Creative Common zero 1.0") | 226 Dreiecke, 1,39 m | GLB 5,9 KB, 226 Dreiecke |
 
 - Textur-Größen: mit PIL kodiert (WebP q80) aus den 1k-Quellen; die Pipeline mit sharp darf leicht
   abweichen, die Obergrenzen gelten.
 - Vereinfachen (Prototyp der Pipeline: glTF-Transform 4.5.1, meshoptimizer, Fehlergrenze 0,05 und
   0,2): Squareish-Eimer `bucket01` bleibt bei 312 Dreiecken (Ziel 150 bzw. 220 nicht erreicht),
   Poly-Haven-Eimer 5 116 → bestenfalls 368. Deshalb bleibt der Eimer prozedural.
-- Stil: In den Test-Bildern der Recherche passen helle, warme Foto-Texturen zu den glatten
-  Lambert-Pferden; zu dunkle (altes Holz, Fischgrät-Pflaster, rohes Gummi) nicht. Die Schaufel von
-  Squareish Design hat realistische Proportionen und eine neutrale Palette.
+- Stil: In den Test-Bildern der Recherche (`tex-set-*.png`, `tex-oga-hay.png`) wirken helle, warme
+  Foto-Texturen besser als zu dunkle (altes Holz, Fischgrät-Pflaster, rohes Gummi). Diese Bilder
+  zeigen aber nur einen Kapsel-Platzhalter, nicht die echten Pferde; über das Zusammenspiel mit
+  den glatten Lambert-Pferden sagen sie nichts. `raw_plank_wall` heißt bei Poly Haven „weathered,
+  chipped, damaged, discolored" und wirkt in `tex-set-high-box.png` wie kontrastreiches Altholz mit
+  dunklen Brettern und Astlöchern, auf allen Holzflächen zugleich. Deshalb: Kontrast-Absenkung im
+  Rezept (`k = 0,6`) und Stil-Prüfpunkt mit den echten Pferden vor der Ausstattung (unten).
+- Lizenz-Stichprobe im Ticket-Review Runde 1 ohne Befund: `hay-0` (CC0, RedBirdTheCardinal, Datei
+  512² geprüft), `low-poly-tools` (CC0, sjolle), `raw_plank_wall` (CC0, Dimitrios Savva, 1,9 m),
+  dazu über die API `large_red_bricks` (Rob Tuytel) und `rectangular_paving` (Dimitrios Savva), beide
+  2 m.
 - Höhe der Decke im Bild: `raw_plank_wall` an der Decke braucht etwa × 1,9 (die Decke bekommt nur
   die Bodenfarbe des Himmelslichts), Balken × 0,75.
 
@@ -161,8 +180,21 @@ Stand nach STA-016 gemessen und hier als Zahlen eingetragen; die Smoke-Datei ver
 diesen Zahlen, nicht mit Bildern außerhalb des Repos.
 
 - Leuchtdichte der Tränken-Ecke (Methode oben) je Stufe: offen (Planung 0,33).
-- Draw Calls und Dreiecke des echten Renderers je fester Kamera und Stufe: offen.
+- Draw Calls und Dreiecke des echten Renderers je fester Kamera und Stufe: im Bild mit
+  Beispiel-Bestand, im Messbild A „Stall ohne Pferde" ohne Effekte (Dreiecke) und im Messbild B
+  mit allen drei laufenden Effekten (Draw Calls) (Ticket, „Feste Kameras"): offen. Die Differenz
+  „Bild mit Bestand − Messbild B" (Pferde, Sattelzeug, Decken, Schatten-Flecken) wird nur
+  festgehalten; dafür gibt es keine Obergrenze.
 - Zahl der Shader-Programme im Stall je Stufe (`gpuMemory().programs − shadowPrograms`): offen.
 - Standardabweichung der linearen relativen Leuchtdichte (Pixel x ≥ 2/3 der Breite, y 20–80 %
   der Höhe, 1280 × 800, Pixel-Verhältnis 1) in der Gassen-Übersicht je Stufe: offen. Die
   Ausgangsbilder der Planung (Pixel-Verhältnis 2) gelten dafür nicht.
+
+## Stil-Prüfpunkt (nach dem Asset-Weg, vor der Ausstattung)
+
+Bilder `aisle`, `boxes` und `closeShot` von Box 2 (Fuchs), Box 3 (Schimmel) und Box 6 (Rappe) auf
+„Mittel" und „Hoch", Beispiel-Bestand, Texturen auf der Geometrie aus STA-012 (Ticket, Scope).
+Prüfung durch einen frischen Opus-QA-Agenten (Ticket, Kriterium „Stil-Prüfpunkt").
+
+- Bilder, Befund und gewählte Rezept-Werte (Kontrast, Tönungen): offen.
+- Leuchtdichte der Tränken-Ecke mit Assets und mit blockierten Medien: offen.

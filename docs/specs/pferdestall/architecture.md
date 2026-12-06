@@ -95,7 +95,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | `view3d/engine.js` (ändern), `view3d/scene-slot.js`, `view3d/arena-scene.js` | Szenen-Slots, GPU-Freigabe, szenen-unabhängiger Kontextverlust |
 | `view3d/resilience.js`, `view3d/world.js` (nur ergänzen, STA-004) | `detachFromLostContext`; `world.gpuObjects()` nennt auch die Material-Paare samt Texturen |
 | `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.js` (rein, STA-012), `stable-budget.test.js`; ab STA-025 `decor-plan.js` (rein), `decor.js`, `baked-light.js` (rein), `stable-asset-plan.js` (rein) |
-| `view3d/assets/` (ab STA-025) | `gltf-assets.js` (Lader: `GLTFLoader` + `MeshoptDecoder` per dynamischem `import()`, `TextureLoader`, Zeitlimit, nie ablehnend), `stable-geometry.js` (rein: `toStableGeometry`) |
+| `view3d/assets/` (ab STA-025) | `asset-loader.js` (`assetUrl` rein, einzige URL-Bildung; `loadAssets` rein mit eingespritztem `load`, Zeitlimit, nie ablehnend; `loadTexture` mit `TextureLoader`; `loadStableTier(level)`); ab STA-026 der Modell-Pfad (`GLTFLoader` + `MeshoptDecoder` per dynamischem `import()`, `toStableGeometry`) |
 | `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `blanket.js`, `care-motion.js` (rein) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
 | `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-icons.js`, `drag-ghost.js` |
@@ -574,7 +574,8 @@ SceneModule = { kind, scene, compileRoot, setQuality(preset, opts), applyQuality
   meldet unter `stable` eine kleine Test-Szene an; STA-012 ersetzt nur diesen Eintrag durch die
   Stall-Szene. `engine.js` wird dafür nicht geändert.
 - Vorbereiten (ab STA-025, Abschnitt „Freie Assets"): `createSceneSlot({ …, prepare })` mit einer
-  zweiten Tabelle `PREPARE` (`stable: () => loadStableAssets(level)`). Ein Wechsel zu einer noch
+  zweiten Tabelle `PREPARE` (`stable: (level) => loadStableTier(level)` mit der Stufe, die die
+  Szene beim Aufbau bekommt). Ein Wechsel zu einer noch
   nie gebauten Szene ruft zuerst `prepare(kind)` auf (Netz bzw. Service-Worker-Cache und Parsen,
   nur CPU-Daten), danach wie bisher `evictGpu` der alten Szene, `sceneEvicted` und `build(kind,
   prepared)`. `prepare` läuft je Szene höchstens einmal je Seitenaufruf, lehnt nie ab (Fehler und
@@ -794,9 +795,9 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
 | übrige Pferde | `calm`: Detail `low`, eine ruhige Pose, eingefroren, kein Zeichen von Bedürfnissen (R15) | wie Niedrig | animiert, Detail `medium`, halbe Bildrate; Fressen nur ohne offenen Hunger (R9) |
 | Schatten | keine Echtzeit-Schatten, ein weicher Fleck je Pferd (`stable-horses.js`, STA-013: folgt dem Pferd in den Abläufen, zählt im Dreiecks-Budget des Pferdes; ohne eigene Textur, deshalb kein Anteil in `estimateStableMB`) | wie Niedrig | wie Niedrig |
 | Dreiecke gesamt (Obergrenze) | 40 000 (ab STA-025: 42 500) | 50 000 (ab STA-025: 51 500) | 110 000 (ab STA-025: 110 500) |
-| Draw Calls statisch | ≤ 20 (ab STA-025: ≤ 22) | ≤ 24 (ab STA-025: ≤ 26) | ≤ 30 |
+| Draw Calls des Stalls ohne Pferde, mit laufenden Effekten | ≤ 20 (ab STA-025: ≤ 22) | ≤ 24 (ab STA-025: ≤ 26) | ≤ 30 |
 | Ausstattung (ab STA-025) | Prio A | Prio A + B | Prio A + B + C |
-| Freie Assets (ab STA-025) | 4 Texturen 128² | 7 Texturen 256², 1 Modell | 4 Texturen 512² + 3 Texturen 256², 1 Modell |
+| Freie Assets (ab STA-025) | 4 Texturen 128² | 7 Texturen 256² | 4 Texturen 512² + 3 Texturen 256² |
 
 - `calm`-Pferde teilen sich eine Geometrie je Größe (`horse/geometry-cache.js`, Schlüssel
   `(Teil, Detail, Größe)`, mit Zähler) und werden außerhalb des Sichtkegels nicht gezeichnet.
@@ -841,7 +842,10 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   bleiben als Ersatz) je Stufe 128² / 256² / 512². Ausblenden der Front: geordnetes Dithern über ein
   Instanz-Attribut (kein Transparenz-Durchgang, keine zusätzlichen Draw Calls), ganz ausgeblendet
   Null-Matrix. Effekte sind immer sichtbar mit leerem Zeichenbereich (werden mit vorkompiliert).
-- Budget (`stable-budget.js`, rein): `STABLE_LIMITS` (Tabelle oben, dazu Dreiecke des Stalls ohne
+- Budget (`stable-budget.js`, rein): `STABLE_LIMITS` (Tabelle oben; `drawCalls` sind die Draw
+  Calls des Stalls ohne Pferde, mit laufenden Effekten; Pferde, Sattelzeug, Decken und
+  Schatten-Flecken aus `stable-horses.js` zählen dort nicht, sie gehen über `horseLoad` in die
+  Dreiecke gesamt ein; dazu Dreiecke des Stalls ohne
   Pferde: 5 500 / 8 000 / 9 000, ab STA-025 8 000 / 9 500 / 9 500), `GEAR_ALLOWANCE` (fester Ansatz je Pferd und Detailstufe: `blanket`
   für jedes Pferd, `saddle` = Sattel und Zaum statt Decke für das Pferd vor der Kamera; Satteln gibt es
   nur dort, R28), `gearAllowance`, `stableHorses`, `horseLoad`. `estimateStableMB(preset, ctx,
@@ -860,18 +864,19 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   (Waschplatz-Boden). Neue Meshes ohne eigene Textur: `stable-front-decor` (8 Instanzen, Material
   der Gitterstäbe, blendet mit der Front aus), ab „Mittel" `stable-glow` (Lichtschein als flache
   Bodenflecken und Ringe über 2,6 m, additiv), auf „Hoch" `stable-dust` (Punkte über 2,6 m mit dem
-  Material der Effekt-Punkte). Modelle werden in `stable-metal` (Lambert, Vertex-Farben, ohne
-  Karte) zusammengefasst und kosten keinen Draw Call. Der Ausblick hinter Fenstern und Eingang ist
-  Geometrie mit Vertex-Farben im unbeleuchteten Material von `stable-lamps`. Licht in Vertex-Farben
-  gebacken (`baked-light.js`), weiter ohne Echtzeit-Schatten, Punktlichter, Nebel, Normal-Karten und
-  Umgebungs-Karte. Stufen-Regel: gleiche Teile auf jeder Stufe, außer Halme, Effekt-Pools, Raster
-  der Putz-, Holz- und Deckenflächen (auf „Niedrig" gröber), Dekoration der Stufen B und C,
-  Texturen je Stufe und Modelle (ab „Mittel"; auf „Niedrig" ihr prozeduraler Ersatz). Statische
-  Dreiecke 8 000 / 9 500 / 9 500, Dreiecke gesamt 42 500 / 51 500 / 110 500, Draw Calls mit
-  laufenden Effekten 22 / 26 / 30; `estimateStableMB` zählt die Texturen der Stufe aus
-  `stableAssetPlan(level)`.
+  Material der Effekt-Punkte). Modelle gibt es erst ab STA-026; sie werden dann in `stable-metal`
+  (Lambert, Vertex-Farben, ohne Karte) zusammengefasst und kosten keinen Draw Call. Der Ausblick
+  hinter Fenstern und Eingang ist Geometrie mit Vertex-Farben im unbeleuchteten Material von
+  `stable-lamps`. Licht in Vertex-Farben gebacken (`baked-light.js`), weiter ohne
+  Echtzeit-Schatten, Punktlichter, Nebel, Normal-Karten und Umgebungs-Karte. Stufen-Regel: gleiche Teile auf jeder Stufe, außer Halme, Effekt-Pools, Raster
+  der Putz-, Holz- und Deckenflächen (auf „Niedrig" gröber), Dekoration der Stufen B und C und
+  Texturen je Stufe. Statische Dreiecke 8 000 / 9 500 / 9 500, Dreiecke gesamt 42 500 / 51 500 /
+  110 500, Draw Calls des Stalls ohne Pferde, mit laufenden Effekten 22 / 26 / 30;
+  `estimateStableMB` zählt die Texturen der Stufe aus `stableAssetPlan(level)`.
   `SCENES.stable = (renderer, opts, prepared) => createStableScene(renderer, { ...opts, rng:
-  createRng(STABLE_SEED), assets: prepared })`; `assets = null` baut genau den prozeduralen Stall.
+  createRng(STABLE_SEED), assets: prepared, loadTier: loadStableTier })`; `assets = null` und
+  `loadTier = null` bauen genau den prozeduralen Stall (Verhalten beim Stufenwechsel: Abschnitt
+  „Freie Assets", „Lader und Lebenszyklus").
 
 ### Pferd (`view3d/horse/`)
 
@@ -990,7 +995,10 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
 Entscheidung vom 2026-12-06: Der Product Owner hat entschieden, dass freie Assets aus dem Internet
 (3D-Modelle, Texturen) genutzt werden dürfen; nicht alles muss selbst gebaut werden. Das ersetzt
 die frühere Leitidee 4 „Keine Asset-Dateien" und die gleichlautende Regel im
-Springreiten-Trainer-Vertrag. Erster Nutzer ist STA-025 (Stall-Details). Prozedural bleibt der
+Springreiten-Trainer-Vertrag. Erster Nutzer ist STA-025 (Stall-Details, nur Texturen); den
+Modell-Pfad legt erst STA-026 an, sobald ein konkretes Modell sichtbar mehr bringt als seine
+prozedurale Form (Ticket-Review STA-025, Runde 1: die einzige passende Schaufel trug ihn nicht).
+Was unten zu Modellen steht, gilt ab dann. Prozedural bleibt der
 Normalfall, wo eine eigene Form genauso gut aussieht; ein Asset wird genommen, wenn es sichtbar
 besser ist oder Arbeit spart und in Budget und Stil passt. Pferde, Reiter, Schmutz, Decke,
 Symbole, Klänge und Schrift bleiben unverändert prozedural bzw. Systemschrift.
@@ -1007,10 +1015,18 @@ Symbole, Klänge und Schrift bleiben unverändert prozedural bzw. Systemschrift.
 - Verboten: NC, ND, SA, „nur mit Erlaubnis", unklare oder widersprüchliche Lizenzangaben (z. B.
   CC0 auf der Seite, aber „please give credit" im Readme), gerippte Spiel-Assets, alles aus oder
   nach einem bestimmten kommerziellen Spiel, Assets mit Schrift, Ziffern, Logos oder Marken.
-- Erlaubte Quellen (Host-Liste im Register-Test): `polyhaven.com`, `ambientcg.com`, `kenney.nl`,
-  `quaternius.com`, `opengameart.org`, `poly.pizza`, dazu GitHub-Spiegel genau dieser Pakete, wenn
-  der Spiegel die Lizenzdatei des Pakets enthält (Commit im Register). Die Lizenz wird auf der
-  Quellseite bzw. in der Lizenzdatei des Pakets geprüft, nicht aus dem Gedächtnis.
+- Erlaubte Quellen, je Feld des Registers eine eigene Host-Liste (`validateRegister`):
+  - `source` (Seite des Assets): `polyhaven.com`, `ambientcg.com`, `kenney.nl`, `quaternius.com`,
+    `opengameart.org`, `poly.pizza`, dazu `github.com` für Spiegel genau dieser Pakete, wenn der
+    Spiegel die Lizenzdatei des Pakets enthält (Commit im Register).
+  - `download` (Datei-URL): `dl.polyhaven.org`; `opengameart.org` nur mit dem Pfad
+    `/sites/default/files/`. Download-Hosts der übrigen Quellen nimmt das Ticket auf, das das erste
+    Asset von dort aufnimmt (Host aus dem echten Datei-Link geprüft).
+  - Verglichen wird der Host genau (kleingeschrieben), nur `https`. Subdomains gelten nur, wenn sie
+    selbst gelistet sind (`dl.polyhaven.org` ist für `download` erlaubt, für `source` nicht;
+    `x.dl.polyhaven.org` und `polyhaven.com.example.org` nirgends).
+- Die Lizenz wird auf der Quellseite bzw. in der Lizenzdatei des Pakets geprüft, nicht aus dem
+  Gedächtnis.
 
 **Register (Manifest) und Credits**
 
@@ -1021,6 +1037,14 @@ Symbole, Klänge und Schrift bleiben unverändert prozedural bzw. Systemschrift.
   `changes` (Pflicht, auch bei CC0), `recipe` (Schritte und Ziele der Pipeline), `replaces` (welches
   prozedurale Teil bzw. welche Ersatz-Textur es ersetzt), `tiers` (Stufen), `files` (`path`,
   `bytes`, `sha256`, bei Modellen `triangles`, bei Texturen `edge`).
+- Das Register wird nicht ausgeliefert, und kein Code unter `src/` liest es. Was die Laufzeit
+  braucht (IDs, Kanten je Stufe, bei Modellen die Dreiecke), hält `stableAssetPlan` als eigene
+  Konstanten; `tests/build/asset-files.test.js` prüft, dass Plan und Register genau
+  übereinstimmen (beide Richtungen: jede ID des Plans hat einen Eintrag mit dieser Stufe in
+  `tiers` und eine Datei mit dieser Kante, jeder Eintrag erscheint im Plan genau auf seinen
+  `tiers`, bei Modellen dieselben Dreiecke). Die URL entsteht nur in `view3d/assets/`
+  (`assetUrl({ id, edge })` → `media/stable/textures/<id>-<edge>.webp`, relativ wegen
+  `base: './'`); `view3d/stable/` kennt nur IDs und Kanten.
 - `assets/CREDITS.md`: menschenlesbar, ein Eintrag je Asset (Titel, Autor, Quelle, Lizenz,
   Änderungen), auch für CC0 (Poly Haven bittet darum). Ein Test prüft, dass jede `id` und jede
   `source` des Registers darin steht.
@@ -1030,76 +1054,110 @@ Symbole, Klänge und Schrift bleiben unverändert prozedural bzw. Systemschrift.
 
 ```
 assets/manifest.json, assets/CREDITS.md, assets/README.md     Register (nicht ausgeliefert)
-public/media/stable/models/<id>.glb                           nur Geometrie, meshopt, keine Bilder
 public/media/stable/textures/<id>-<128|256|512>.webp          eine Datei je Stufe und Kante
+public/media/stable/models/<id>.glb                           ab STA-026: nur Geometrie, meshopt
 tools/asset-pipeline/                                         eigenes package.json + Lock-Datei
   fetch.mjs, build.mjs, .cache/ (gitignored)
-scripts/assets/asset-register.mjs, glb-stats.mjs              reine Helfer (Node)
-tests/build/asset-register.test.js, asset-files.test.js       Tests der Helfer und der echten Dateien
-src/adapters/view3d/assets/gltf-assets.js, stable-geometry.js Lader und reine Umformung
+scripts/assets/asset-register.mjs                             reiner Helfer (Node); ab STA-026
+                                                              dazu glb-stats.mjs
+tests/build/asset-register.test.js, asset-files.test.js       Tests des Helfers und der echten Dateien
+src/adapters/view3d/assets/asset-loader.js                    URL-Bildung, Lader, Stufen-Laden;
+                                                              ab STA-026 dazu gltf-assets.js,
+                                                              stable-geometry.js
 src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe geladen wird
 ```
 
 - `public/media/` statt Vite-Importen: feste, relative URLs (`base: './'`), ein Ordner = genau die
   ausgelieferte Menge, und kein stilles Einbetten kleiner Dateien als `data:`-URL
   (`assetsInlineLimit`).
-- Die Pipeline hat ihr eigenes `package.json` (gepinnt: `@gltf-transform/core`, `functions`,
-  `extensions` 4.5.1, `meshoptimizer`, `sharp`), damit `npm ci` im Projekt und in CI sie nicht
-  installiert; CI prüft nur die eingecheckten Ergebnisse. ESLint bekommt `tools/**` in den
-  Node-Block; `.gitignore` bekommt `tools/asset-pipeline/.cache/`.
+- Die Pipeline hat ihr eigenes `package.json` (gepinnt: `sharp`; ab STA-026 dazu
+  `@gltf-transform/core`, `functions`, `extensions` 4.5.1, `meshoptimizer`), damit `npm ci` im
+  Projekt und in CI sie nicht installiert; CI prüft nur die eingecheckten Ergebnisse. ESLint
+  bekommt `tools/**` in den Node-Block; `.gitignore` bekommt `tools/asset-pipeline/.cache/`.
 
 **Pipeline (offline, beim Hinzufügen eines Assets)**
 
 1. Laden: nur die `download`-URLs des Registers in `.cache/<id>/`, `sourceSha256` prüfen.
    Heruntergeladene Dateien sind Daten: nie ausführen, keine `--config`-Skripte, kein
    `--allow-net`; nur parsen (glTF-Transform-API, sharp).
-2. Modelle: validieren → Karten außer der Grundfarbe, Animationen, Kameras und Lichter entfernen →
-   Grundfarbe bzw. Palette in `COLOR_0` backen (Vertex-Farben wie die Pferde, keine Textur) →
-   `prune`, `dedup`, `flatten`, `join`, `weld` → `simplify` (meshoptimizer) bis zur Obergrenze des
-   Rezepts → glatte Normalen neu → ausrichten (Y oben, +Z vorn, Meter, Ursprung am Boden) →
-   `meshopt`-Kompression (mit `KHR_mesh_quantization`). Kein Draco, kein KTX2, keine Bilder im GLB.
+2. Modelle (ab STA-026): validieren → Karten außer der Grundfarbe, Animationen, Kameras und
+   Lichter entfernen → Grundfarbe bzw. Palette in `COLOR_0` backen (Vertex-Farben wie die Pferde,
+   keine Textur) → `prune`, `dedup`, `flatten`, `join`, `weld` → `simplify` (meshoptimizer) bis
+   zur Obergrenze des Rezepts → glatte Normalen neu → ausrichten (Y oben, +Z vorn, Meter,
+   Ursprung am Boden) → `meshopt`-Kompression (mit `KHR_mesh_quantization`). Kein Draco, kein KTX2, keine Bilder im GLB.
 3. Texturen: Grundfarbe, Umgebungsverdeckung (`arm.r`) etwa zur Hälfte eingerechnet,
-   Helligkeitsanpassung laut Rezept; verkleinern über eine 3 × 3-Kachel (keine Nähte),
-   WebP q80 je Kante 128 / 256 / 512. Keine Normal-, Rauheits- oder Metall-Karten (der Stall ist
-   Lambert).
+   Helligkeits- und Kontrastanpassung laut Rezept (Kontrast `k`: je Kanal `m + k · (v − m)` um das
+   Mittel der Quelle); verkleinern über eine 3 × 3-Kachel (keine Nähte), WebP q80 je Kante 128 /
+   256 / 512; dazu je Textur ein 3 × 3-Kachelbild in `.cache/<id>/` für die Sichtprüfung auf
+   Nähte. Keine Normal-, Rauheits- oder Metall-Karten (der Stall ist Lambert).
 4. Schreiben: Bytes, sha256, Dreiecke bzw. Kante ins Register. Die Pipeline ist bei gleichen
-   Versionen byte-gleich; maßgeblich sind die eingecheckten Hashes, CI baut nie neu.
+   Versionen auf derselben Plattform byte-gleich (über Plattformen hinweg nicht zugesagt, sharp und
+   libwebp können abweichen); maßgeblich sind die eingecheckten Hashes, CI baut nie neu.
 
 **Lader und Lebenszyklus**
 
-- `gltf-assets.js` lädt `GLTFLoader` und `MeshoptDecoder` per dynamischem `import()` (eigener
-  JS-Chunk, etwa 20 KB gzip, wird mit `**/*.js` vorgeladen) und Texturen per `TextureLoader`
-  (`HTMLImageElement`, bleibt nach `dispose()` und Kontextverlust gültig; `SRGBColorSpace`,
-  `RepeatWrapping`, Anisotropie über `syncAnisotropy`). `loadAssets({ entries, load, timeoutMs })`
-  lädt parallel (`Promise.allSettled`), lehnt nie ab und liefert `{ models, textures, failed }`.
-- Geladen wird im Schritt `prepare` des Szenen-Slots (Abschnitt „Engine: Szenen-Slots"), vor dem
-  Freigeben der alten Szene; `view3d/stable/` bleibt ohne Lader und ohne `fetch` (die Suche aus
-  STA-012 A36 bleibt leer). `toStableGeometry(mesh)` (rein) macht aus quantisierter
-  glTF-Geometrie Float32-Attribute ohne Index mit angewandter Matrix und den Attributen des
-  Ziel-Meshes, damit sie mit `mergeGeometries` in ein bestehendes Mesh passt.
-- Stufenwechsel im Stall: Modelle sind für „Mittel" und „Hoch" gleich und werden einmal geladen;
-  Texturen der neuen Stufe lädt `setQuality` nach (aus dem Precache), zeigt bis dahin die alten
-  und gibt die alten danach frei.
+- `asset-loader.js` (`view3d/assets/`): `assetUrl({ id, edge })` (rein, einzige URL-Bildung),
+  `loadTexture(url)` per `TextureLoader` (`HTMLImageElement`, bleibt nach `dispose()` und
+  Kontextverlust gültig; `SRGBColorSpace`, `RepeatWrapping`, Anisotropie über `syncAnisotropy`),
+  `loadAssets({ entries, load, timeoutMs })` (rein mit eingespritztem `load`): lädt parallel
+  (`Promise.allSettled`), lehnt nie ab und liefert `{ textures, failed }`. `loadStableTier(level)`
+  = `loadAssets` über die Einträge von `stableAssetPlan(level)` mit `loadTexture` und 8 s
+  Zeitlimit → `Promise<{ level, textures: { [id]: Texture }, failed: [id] }>`; lehnt nie ab,
+  Ersatz je Textur (eine fehlende ID steht in `failed`, die übrigen kommen).
+- Ab STA-026: `GLTFLoader` und `MeshoptDecoder` per dynamischem `import()` (eigener JS-Chunk,
+  etwa 70 KB roh, etwa 20 KB gzip, wird mit `**/*.js` vorgeladen); `toStableGeometry(mesh)` (rein)
+  macht aus quantisierter glTF-Geometrie Float32-Attribute ohne Index mit angewandter Matrix und
+  den Attributen des Ziel-Meshes, damit sie mit `mergeGeometries` in ein bestehendes Mesh passt.
+- Erster Aufbau: Geladen wird im Schritt `prepare` des Szenen-Slots (Abschnitt „Engine:
+  Szenen-Slots"), vor dem Freigeben der alten Szene; das Ergebnis kommt als `assets` in
+  `createStableScene`. `view3d/stable/` bleibt ohne Lader, ohne `fetch` und ohne Datei-URLs (die
+  Suche aus STA-012 A36, ergänzt um `media/` und `webp`, bleibt leer).
+- Stufenwechsel im Stall: `prepare` läuft je Szene nur einmal; danach lädt die Szene über die
+  eingespritzte Funktion `loadTier` (aus `SCENES.stable`, also aus `view3d/assets/`):
+
+  ```js
+  createStableScene(renderer, { quality, release, rng, assets = null, loadTier = null })
+  // assets:   { level, textures: { [id]: Texture }, failed: [id] }  (Ergebnis von prepare)
+  // loadTier: (level) => Promise<{ level, textures, failed }>       (lehnt nie ab, Ersatz je Textur)
+  ```
+
+  `setQuality` baut Meshes und Ausstattung der neuen Stufe sofort (wie bisher, synchron). Jedes
+  Material bekommt sofort eine Textur: dieselbe ID in der Kante der neuen Stufe, falls die Szene
+  sie schon hält; sonst bis zur Antwort die alte Textur derselben ID (andere Kante); eine ID, die
+  es auf der alten Stufe nicht gab, bis dahin ihre Ersatz-Textur. So steht das Programm jedes
+  Materials sofort fest; die Antwort von `loadTier` tauscht nur `map` (kein neues Programm, kein
+  neuer Draw Call). Nach der Antwort trägt jede Fläche die Textur des Plans, IDs aus `failed` ihre
+  Ersatz-Textur (je ID ein `console.warn`), und alle Texturen, die der Plan der neuen Stufe nicht
+  mehr nennt, werden freigegeben. Gilt nur für die letzte Anforderung: Eine Antwort, die nach
+  einem weiteren Wechsel oder nach `dispose()` kommt, wird sofort freigegeben und nicht angezeigt.
+  Fehlt `loadTier` (`null`) oder lehnt es entgegen dem Vertrag ab, gelten alle neu nötigen IDs als
+  `failed`; `setQuality` wirft nie. Während des Nachladens zählt `__zhfTest.stable().assets.pending`
+  die offenen IDs.
+- Programme: Innerhalb einer Stufe sind Materialien und Programme mit und ohne Asset gleich (die
+  Ersatz-Textur sitzt im selben Material). Zwischen „Niedrig" und „Mittel" wechselt `stable-shell`
+  ausdrücklich das Programm (auf „Niedrig" ohne Karte, ab „Mittel" mit Putz-Karte); es wird beim
+  Stufenwechsel kompiliert. Weitere Programm-Wechsel durch einen Stufenwechsel gibt es nicht.
+- Modelle (ab STA-026) sind für „Mittel" und „Hoch" gleich und werden einmal geladen.
 
 **Budgets**
 
 | Grenze | Wert | geprüft durch |
 | --- | --- | --- |
-| je Modell-Datei | ≤ 64 KiB, Dreiecke ≤ Rezept-Obergrenze, keine Bilder, nur `EXT_meshopt_compression` und `KHR_mesh_quantization` | `asset-files.test.js` |
+| je Modell-Datei (ab STA-026) | ≤ 64 KiB, Dreiecke ≤ Rezept-Obergrenze, keine Bilder, nur `EXT_meshopt_compression` und `KHR_mesh_quantization` | `asset-files.test.js` |
 | je Textur-Datei | ≤ 160 KiB, Kante = Suffix, ≤ 512 | `asset-files.test.js` |
 | je Szene (alle Dateien des Stalls, alle Stufen) | ≤ 512 KiB | `asset-files.test.js` |
 | alle Medien (`public/media/`) | ≤ 768 KiB | `asset-files.test.js` |
 | Precache gesamt (`dist/sw.js`) | ≤ 2 MiB (heute 976 KiB); keine Datei über 4 MiB (Build-Fehler von vite-plugin-pwa) | Build-Test bzw. `pwa.spec.js` |
 | Grafikspeicher der Szene | Texturen der Stufe in `estimateStableMB`, weiter ≤ Reitplatz | `stable-budget.test.js` |
-| Dreiecke und Draw Calls | `stableAssetPlan(level)`: prozedurale Dreiecke − ersetzte Teile + Modell-Dreiecke aus dem Register ≤ `STABLE_LIMITS`; Modelle kosten keinen Draw Call | `stable-asset-plan.test.js` |
+| Dreiecke und Draw Calls | Texturen kosten keine Dreiecke; ab STA-026: prozedurale Dreiecke − ersetzte Teile + Modell-Dreiecke aus den Konstanten von `stableAssetPlan(level)` (gegen das Register geprüft) ≤ `STABLE_LIMITS`; Modelle kosten keinen Draw Call | `stable-asset-plan.test.js`, `asset-files.test.js` |
 
 **Zuordnung zu den Grafikstufen**
 
 - Texturen: eine Datei je Stufe (Kante 128 / 256 / 512 laut Plan). „Niedrig" lädt nur die
   Texturen, deren Fläche dort einen Draw Call wert ist (Speicher-Abstand zum Reitplatz dort nur
   etwa 0,6 MiB); die übrigen Flächen bleiben dort Vertex-Farbe.
-- Modelle: nur ab „Mittel"; auf „Niedrig" steht ihr prozeduraler Ersatz (das Dreiecks-Budget dort
-  ist knapp, und auf kleinen Geräten sieht man den Unterschied nicht).
+- Modelle (ab STA-026): nur ab „Mittel"; auf „Niedrig" steht ihr prozeduraler Ersatz (das
+  Dreiecks-Budget dort ist knapp, und auf kleinen Geräten sieht man den Unterschied nicht).
 - `stableAssetPlan(level)` ist die einzige Stelle, die das festlegt; unbekannte Stufe → „Niedrig".
 - Alle Stufen werden vorgeladen (Precache), damit ein Stufenwechsel auch offline Texturen hat.
 
@@ -1107,8 +1165,10 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
 
 - Jedes Asset hat einen prozeduralen Ersatz (`replaces`): Modelle das bisherige bzw. geplante
   prozedurale Teil, Texturen die bisherige Canvas-Textur (Holz, Stroh) bzw. eine kleine neutrale
-  Ersatz-Textur, die die Vertex-Farben allein wirken lässt. Materialien, Shader-Programme und Draw
-  Calls sind mit und ohne Asset gleich.
+  Ersatz-Textur, die die Vertex-Farben allein wirken lässt. Eine Canvas-Ersatz-Textur hat dasselbe
+  Mittel wie ihre Datei (das Canvas-Holz wird dafür abgedunkelt), damit die Tönungen in
+  Vertex-Farben mit und ohne Asset gleich hell wirken. Materialien, Shader-Programme und Draw
+  Calls sind innerhalb einer Stufe mit und ohne Asset gleich.
 - Fehlt eine Datei (404, abgebrochen, kaputt, Zeitlimit 8 s gesamt), baut der Stall genau dieses
   Teil prozedural. Kein Text für das Kind; ein `console.warn('Stable asset "<id>" failed, using
   the built-in shape', err)` und der Stand in `__zhfTest.stable().assets = { requested, loaded,
@@ -1121,31 +1181,42 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
 - `evictGpu()` gibt Geometrien, Materialien und Texturen der Assets wie alle anderen frei; die
   CPU-Daten (Geometrie, Bild) bleiben und werden beim nächsten Rendern wieder hochgeladen (gleicher
   Weg wie nach Kontextverlust).
-- Der endgültige `dispose()` gibt alles frei und löst die Verweise auf Bilder und geparste
-  Geometrien (bei `ImageBitmap` zusätzlich `close()`, nur dort, nie in `evictGpu()`).
-- Ein Stufenwechsel gibt die Texturen der alten Stufe frei (Test mit `gpu-tracker`: „Hoch →
-  Niedrig gibt die 512er frei").
+- Der endgültige `dispose()` gibt alles frei und löst die Verweise auf Bilder (ab STA-026 auch auf
+  geparste Geometrien; bei `ImageBitmap` zusätzlich `close()`, nur dort, nie in `evictGpu()`).
+- Ein Stufenwechsel gibt nach der Antwort von `loadTier` die Texturen der alten Stufe frei, die der
+  neue Plan nicht nennt (Test mit `gpu-tracker`: „Hoch → Niedrig gibt die 512er frei"), und eine
+  verspätete Antwort sofort.
 
 **Tests**
 
-- Reine Helfer zuerst (TDD, Vitest): `glbStats(bytes)` (Dreiecke, Bilder, Erweiterungen, externe
-  URIs; Fehlerfälle), `validateRegister(register, files)` (Datei ohne Eintrag und Eintrag ohne
-  Datei, Lizenz nicht erlaubt, Pflichtfelder, Host nicht erlaubt, Größen, sha256-Form),
-  `stableAssetPlan(level)` (je Stufe, Budget gegen `STABLE_LIMITS`), `toStableGeometry`
-  (mit einer echten eingecheckten GLB: Float32, ohne Index, Matrix angewandt, `mergeGeometries`
-  nicht `null`), `loadAssets` mit falschem `load` (ein Fehler, Zeitlimit, nie ablehnend),
+- Reine Helfer zuerst (TDD, Vitest): `validateRegister(register, files)` (Datei ohne Eintrag und
+  Eintrag ohne Datei, Lizenz nicht erlaubt, Pflichtfelder, Host je Feld nicht erlaubt mit den Fällen
+  aus „Lizenzen", Größen, sha256-Form), `stableAssetPlan(level)` (je Stufe, unbekannte Stufe →
+  „Niedrig", Budget gegen `STABLE_LIMITS`), `assetUrl`, `loadAssets` mit falschem `load` (ein
+  Fehler, eine kaputte Datei, Zeitlimit, nie ablehnend), `createStableScene` mit falschem
+  `loadTier` (Stufenwechsel in jede Richtung, `failed`, Ablehnen, `null`, verspätete Antwort nach
+  weiterem Wechsel und nach `dispose()`; kein Wurf, nichts bleibt im `gpu-tracker`),
   `scene-slot.js` mit `prepare` (vor `evictGpu` und `build`, nur einmal, Fehler → `build(kind,
-  null)`, Reihenfolge).
+  null)`, Reihenfolge). Ab STA-026: `glbStats(bytes)` (Dreiecke, Bilder, Erweiterungen, externe
+  URIs; Fehlerfälle) und `toStableGeometry` (mit einer echten eingecheckten GLB: Float32, ohne
+  Index, Matrix angewandt, `mergeGeometries` nicht `null`).
 - Datei-Test `tests/build/asset-files.test.js`: echtes Register gegen `public/media/` (sha256,
-  Bytes, Dreiecke, Kanten aus dem WebP-Kopf, Budgets, CREDITS vollständig; bei CC-BY auch der
-  i18n-Eintrag in DE und EN).
+  Bytes, Kanten aus dem WebP-Kopf, Budgets, CREDITS vollständig; bei CC-BY auch der i18n-Eintrag in
+  DE und EN; ab STA-026 Dreiecke) und gegen `stableAssetPlan` (IDs, Stufen, Kanten, `assetUrl`;
+  beide Richtungen).
 - Smoke: Im Stall `assets.failed = []`, `pending = 0`, `loaded` = Plan der Stufe; keine Antwort
   ≥ 400; nur Dateien aus dem Register werden geladen (die Liste der erlaubten Dateien in
   `tests/smoke/helpers.js` liest das Register), jede höchstens einmal über zehn Wechsel; „netto
   frei" nach dem Verlassen; Kontextverlust; Ersatz bei blockierten Medien
   (`page.route('**/media/stable/**', r => r.abort())`, nur die erwarteten Konsolen-Zeilen
   erlaubt); offline nach dem ersten Laden (`pwa.spec.js`; `dist/sw.js` nennt jede Datei des
-  Registers).
+  Registers). Budget im echten Renderer über die Prüf-Seite (`shot`): je feste Kamera und Stufe
+  Messbilder „Stall ohne Pferde" mit leerem Bestand (keine Pferde, kein Sattelzeug, keine Decken,
+  keine Schatten-Flecken); ohne Effekte `renderer.info.render.triangles` ≤
+  `STABLE_LIMITS[level].staticTriangles`, mit allen drei laufenden Effekten
+  `renderer.info.render.calls` ≤ `STABLE_LIMITS[level].drawCalls`; im Bild mit Beispiel-Bestand
+  `renderer.info.render.triangles` ≤ `STABLE_LIMITS[level].triangles`. Für die Draw Calls von Stall
+  und Pferden zusammen gibt es keine Obergrenze.
 
 **Wer Assets aufnehmen darf**
 
@@ -1463,6 +1534,8 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
 | Licht im Stall in Vertex-Farben gebacken (STA-025) | Lichtflecken, Verläufe und dunklere Ecken ohne Kosten je Fragment, ohne Draw Call, testbar in Node | Punktlichter je Lampe; Licht-Karten als Textur; Echtzeit-Schatten |
 | Ausstattung als reine Dekoration in bestehenden Meshes (STA-025) | Pferde bleiben der Blickfang; Treffer, Kamera und Budget bleiben gültig; kein zweiter Zustandsweg | antippbare Dekoration; Ausstattung je nach Belegung; eigene Meshes je Teil |
 | Freie Assets nach Register, CC0 bevorzugt (Product Owner, 2026-12-06) | echte Material-Texturen heben den Stall am stärksten; Lizenz, Budget und Offline-Betrieb bleiben prüfbar | alles prozedural; Assets ohne Register; Laufzeit-Download ohne Precache |
-| Modelle als GLB (nur Geometrie, Vertex-Farben, meshopt) in `public/media`, Texturen als WebP je Stufe | kein Decoder-Download, offline über den Precache, quantisierte Geometrie, in Node parsbar | Draco, KTX2/Basis (Transcoder mehrere 100 KB); Bilder im GLB; Vite-Importe mit `?url` (kleine Dateien werden zu `data:`-URLs) |
-| Lader im Schritt `prepare` des Szenen-Slots | Szene im ersten Bild vollständig, Stall-Code bleibt ohne Lader, Ersatz pro Asset | Nachladen nach dem ersten Bild; Laden in `createStableScene` |
+| Modelle als GLB (nur Geometrie, Vertex-Farben, meshopt) in `public/media` (ab STA-026), Texturen als WebP je Stufe | kein Decoder-Download, offline über den Precache, quantisierte Geometrie, in Node parsbar | Draco, KTX2/Basis (Transcoder mehrere 100 KB); Bilder im GLB; Vite-Importe mit `?url` (kleine Dateien werden zu `data:`-URLs) |
+| Lader im Schritt `prepare` des Szenen-Slots, beim Stufenwechsel über eingespritztes `loadTier` | Szene im ersten Bild vollständig, Stall-Code bleibt ohne Lader, Ersatz pro Asset; der Stufenwechsel braucht keinen zweiten `prepare` | Nachladen nach dem ersten Bild; Laden in `createStableScene`; Stufenwechsel nur mit Ersatz-Texturen |
+| Register nicht ausgeliefert, Plan mit eigenen Konstanten, Abgleich im Datei-Test (Ticket-Review STA-025, Runde 1) | kein Register (URLs, Hashes, Rezepte) im Bundle, `src` liest nichts außerhalb von `src`, Abweichungen fallen im Test auf | Plan importiert `assets/manifest.json`; von der Pipeline erzeugtes Modul mit dem Index |
+| Modell-Pfad erst mit STA-026 (Ticket-Review STA-025, Runde 1) | einziges passendes Modell (Schaufel, 226 statt etwa 20 Dreiecke, klein, nur ab „Mittel") trägt Lader-Chunk, GLB-Prüfung und Umformung nicht | Modell-Pfad in STA-025 für die Schaufel |
 | Auslieferung in zwei PRs, Grundlagen zuerst | heikle Umbauten (Engine, Spielstand) werden früh und getrennt geprüft; kein halber Stall sichtbar | ein einziger großer PR; sichtbare Zwischenstände |

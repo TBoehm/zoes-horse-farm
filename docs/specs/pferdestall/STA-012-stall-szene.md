@@ -148,9 +148,12 @@ Nach jedem Schritt `gates.sh /home/user/zoes-horse-farm-sta-012 fast`; `full` im
   kommen aus Textur-Dateien (Abschnitt „Freie Assets" der Architektur; die Canvas-Texturen bleiben
   als Ersatz); neue Meshes `stable-paving`, `stable-brick`, `stable-front-decor`, ab „Mittel"
   `stable-tiles`, `stable-rubber`, `stable-glow`, auf „Hoch" `stable-dust`; `stable-shell` ab
-  „Mittel" mit Putz-Textur; Modelle ab „Mittel" in `stable-metal`; Stufen unterscheiden sich
-  zusätzlich in Texturen, Modellen, dem Raster der Putz-, Holz- und Deckenflächen und der
+  „Mittel" mit Putz-Textur; das Canvas-Holz wird als Ersatz auf das Mittel der Holz-Datei
+  abgedunkelt; Stufen unterscheiden sich
+  zusätzlich in Texturen, dem Raster der Putz-, Holz- und Deckenflächen und der
   Dekoration der Stufen B und C; geänderte Licht-Werte (`STABLE_LIGHTS`) und Farben (`COLORS`) bei
-  gleichen Namen; statische Dreiecke 8 000 / 9 500 / 9 500, Draw Calls 22 / 26 / 30. Constraint 2
-  („keine Asset-Dateien, kein Loader, kein `fetch`") gilt für `view3d/stable/` weiter; geladen
-  wird nur in `view3d/assets/` im Schritt `prepare` des Szenen-Slots.
+  gleichen Namen; statische Dreiecke 8 000 / 9 500 / 9 500, Draw Calls des Stalls ohne Pferde,
+  mit laufenden Effekten 22 / 26 / 30. Constraint 2 („keine Asset-Dateien, kein Loader, kein
+  `fetch`") gilt für `view3d/stable/` weiter; geladen wird nur in `view3d/assets/`, beim ersten
+  Aufbau im Schritt `prepare` des Szenen-Slots, beim Stufenwechsel über das eingespritzte
+  `loadTier`. Modelle kommen erst mit STA-026.

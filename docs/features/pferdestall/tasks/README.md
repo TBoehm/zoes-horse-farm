@@ -29,6 +29,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-023](STA-023-web-stall-tipps.md) | Stall-Tipps – eigener Abschnitt, ?-Button, Umschalter | ready-for-dev | web | p1 | M | 4 | STA-016, SRT-012, STA-021, STA-022 |
 | [STA-024](STA-024-web-abschluss.md) | Abschluss – Leistung, Speicher, Gesamt-Prüfung, Doku | ready-for-dev | web | p1 | M | 5 | STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013, STA-014, STA-015, STA-016, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022, STA-023, STA-025 |
 | [STA-025](STA-025-web-stall-details.md) | Stall-Details – Stallgasse und Boxen wirken wie ein echter Stall | ready-for-dev | web | p1 | XL | 3 | STA-011, STA-012, STA-013, STA-014, STA-016 |
+| [STA-026](STA-026-web-modell-pfad.md) | Modell-Pfad – freie 3D-Modelle im Stall laden | draft | web | p2 | L | – | STA-025 |
 
 Reihenfolge (Wellen laut Architektur):
 
@@ -41,6 +42,7 @@ Reihenfolge (Wellen laut Architektur):
 - Welle 4 (beginnt erst nach STA-025): STA-018, STA-019, STA-020, STA-021 parallel, dann STA-022,
   dann STA-023.
 - Welle 5: STA-024.
+- Ohne Welle: STA-026 (Entwurf; wird geplant, sobald ein konkretes Modell feststeht).
 
 Auslieferung in zwei Pull Requests: „Grundlagen" (Wellen 0 bis 2, für das Kind unsichtbar bis auf
 die zwei neuen Fellfarben) und „Stall" (Wellen 3 bis 5, der Stall wird sichtbar).
