@@ -92,7 +92,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | `view3d/engine.js` (ändern), `view3d/scene-slot.js`, `view3d/arena-scene.js` | Szenen-Slots, GPU-Freigabe, szenen-unabhängiger Kontextverlust |
 | `view3d/resilience.js`, `view3d/world.js` (nur ergänzen, STA-004) | `detachFromLostContext`; `world.gpuObjects()` nennt auch die Material-Paare samt Texturen |
 | `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.test.js` |
-| `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `blanket.js`, `care-motion.js` (rein) |
+| `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `care-look.js` (rein), `blanket.js`, `care-motion.js` (rein) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
 | `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-icons.js`, `drag-ghost.js` |
 | `ui/` | `graphics-lost-overlay.js` (nur Stall; der Ritt-Bildschirm behält seinen bisherigen Hinweis), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
@@ -756,18 +756,21 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
 ### Pferd (`view3d/horse/`)
 
 ```js
-createHorse({ coat, marking, size = 'horse', quality, rider, tack, tier = 'full', geometryCache, … })
+createHorse({ coat, marking, size = 'horse', quality, rider, tack, tier = 'full', geometryCache,
+  care = false, … })                            // care: Stall-Pferd mit Pflege-Optik (STA-010)
 horse.setAppearance({ coat, marking, size })   // Größe wechselt die Geometrie (nicht mitten im Bild)
 horse.setTier(tier)  horse.setLook(look)  horse.setBlanket(on)  horse.setTack(t)
 horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
+horse.shine()  horse.careState()               // STA-010: Glanz starten (Aufrufer emote('content')), Stand lesen
 ```
 
 - Größe als Profil an der Quelle (`profile.js`: Ruhepose und Geometrie-Tabellen je Größe), nicht als
   Skalierung des Objekts (Reiter, IK-Reichweiten und absolute Maße würden sonst nicht stimmen).
   Pony: Widerrist 1,40 m, Brusttiefe/Widerrist 0,50–0,55, Körperlänge 1,0–1,1 × Widerrist, dichtere
   und längere Mähne, längerer Schweif (R12); geprüft über `anatomy-metrics.js` (SRT-017).
-- Pflege-Optik im bestehenden Fell-Shader ohne UVs: Schmutz als Uniform-Feld von Flecken im
-  Ruheraum, jeder Fleck gehört zu einer Stelle (`setLook().dirt`), dazu Schweiß und „nass". Die
+- Pflege-Optik im bestehenden Fell-Shader ohne UVs: Schmutz als Flecken im Ruheraum, jeder Fleck
+  gehört zu einer Stelle (Stelle je Pixel aus Ruhelage und Material, Menge je Stelle als
+  Uniform-Feld aus `setLook().dirt`; STA-010), dazu Schweiß und „nass". Die
   Pflege-Optik ist eine eigene Programm-Variante (`#define`), das Reitpferd behält sein bisheriges
   Programm und sieht immer gepflegt aus (R15).
 - Treffer (`pick-math.js`, `hit-volumes.js`): analytische Strahl-Tests gegen Kapseln/Quader, die an
@@ -864,6 +867,44 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
   Schweif) und Haar-Maße. STA-015 prüft daran die Abstände je Größe.
 - `tests/support/knock-helper.js` nimmt `scenario.size` (Vorgabe `horse`); `knock.test.js` und
   `continuity.test.js` laufen für beide Größen mit denselben Grenzen.
+
+Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md`):
+
+- `createHorse({ care: true })` ist das Stall-Pferd: Fell-Programm mit `#define HORSE_CARE`
+  (Schlüssel `zhf-horse-coat-low-care` / `-std-care`), Sattelzeug mit Einblende-Programm
+  (`zhf-tack-fade-low` / `-std`). Ohne `care` bleiben `setLook`, `setBlanket`, `setTack` und
+  `shine` ohne Wirkung (Reitpferd, Koppel, „Mein Pferd"; R15, R22). STA-013 legt Stall-Pferde mit
+  `rider: false, tack: false, care: true` an; `tack` nennt bei `care` nur den Anfangswert von `t`.
+- Reine Teile in `horse/care-look.js` (kein three.js): Zonen der 14 Stellen im Ruheraum
+  (`spotAt`), Schmutz-, Schweiß-, Nässe- und Glanz-Werte, Decken-Farben, Sichtbarkeit von Decke und
+  Sattelzeug. Darstellungs-Konstanten, keine Spielwerte. Der Shader-Text entsteht aus denselben
+  Konstanten.
+- Ruhige Stufe: `horse-calm` behält das Fell-Programm `low` ohne `HORSE_CARE` (kein Schmutz,
+  Schweiß, Nass, Glanz). Neue Uniforms für alle Pferde: `uWraps` (gemalte Wickel, Vorgabe 1;
+  beim Stall-Pferd = Einblendung des Sattelzeugs) und `uDorsal` (Aalstrich des Falben, R11, auch
+  beim Reitpferd).
+- Glanz: `horse.shine()` startet ihn (Hülle in `care-look.js`, etwa 5 s, ohne Sprung, auch beim
+  erneuten Auslösen); er läuft mit `update(dt)` und endet beim Wechsel nach `calm`. STA-011 ruft
+  ihn aus `emote('content')`; `emote` liefert weiter nur die Dauer der Bewegung.
+- `horse.careState()` liefert eine Kopie des Stands (`dirt`, `sweat`, `wet`, `shine`, `blanket`,
+  `tack`, `blanketVisible`, `tackVisible`), nur zum Lesen (Tests, Prüf-Bilder).
+- Decke (`blanket.js`): Schale über dem Rumpf-Loft (`makeTorso`, aus `geometry.js` exportiert), mit
+  `place` des Profils, Gewichte des Rumpfs; Mesh `horse-blanket` (Cache-Teil `blanket`, je Detail)
+  und am ruhigen Pferd `horse-calm-blanket` (Teil `calmBlanket`, `low`, mit `bakeSkinnedGeometry`
+  gebacken). Je ein Draw Call. Solange `t > 0`, ist keines davon sichtbar.
+- Sattelzeug am Stall-Pferd: dieselbe Geometrie `tack` und Zügel wie am Reitpferd, erst ab `t > 0`
+  geholt bzw. angelegt; bei `t = 0` wird `tack` freigegeben. Bei `t = 1` gleicht es Bild für Bild
+  dem Reitpferd ohne Reiter.
+- `render-metrics.js` (additiv): Zeilen `blanket` (je Detail) und `calmBlanket` (`low`) je Größe,
+  Angabe `blanket` in `horseParts`/`horseTriangles`/`horseDrawCalls`/`horseGeometryBytes` (gezählt
+  nur ohne Sattelzeug) und `gearMetrics({ size, detail, tier })` → `{ blanket, saddle }` mit je
+  `{ triangles, drawCalls, bytes }` (`saddle` = `tack` + Zügel), passend zu `GEAR_ALLOWANCE`
+  (STA-012); STA-024 vergleicht beide.
+- Programme für das Vorab-Kompilieren (STA-012/013): Fell `low`/`std` mit `HORSE_CARE` (mit
+  Skinning), Sattelzeug-Einblendung `low`/`std` (mit Skinning), Decke `vertexColors` mit Skinning
+  (wie das Sattelzeug des Reitpferds) und ohne Skinning (`horse-calm-blanket`).
+- Übergabe an STA-011: Die Pflege-Haltungen (Kopf zu Krippe und Tränke, gehobener Huf) halten den
+  Decken-Test `blanket-fit.test.js` grün (kein Fell durch die Decke, Beine frei).
 
 ## Oberfläche (`ui/screens/stable/`)
 

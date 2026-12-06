@@ -161,7 +161,7 @@ function torsoWeights(p) {
   return out;
 }
 
-function makeTorso() {
+export function makeTorso() {
   return new Loft({
     frame: (u) => {
       const z = lerp(TZ0, TZ1, u);

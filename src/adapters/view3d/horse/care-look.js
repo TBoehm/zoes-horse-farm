@@ -1,0 +1,426 @@
+// The care look of a stable horse as pure data and functions (STA-010): which of the 14 body spots a
+// point of the horse belongs to, and the values behind dirt, sweat, wetness, shine, the blanket and
+// the saddle gear. No three.js, no DOM, no state at module level, no clock: time only comes in as a
+// number. The shader text of material.js is built from the same constants (SPOT_GLSL, the numbers of
+// DIRT, SWEAT, WET), so JS and GLSL cannot drift apart. All numbers are display constants, not game
+// values.
+import { SPOTS } from '../../../domain/stable/grooming.js';
+import { REST } from './anatomy.js';
+import { clamp, lerp, smoothstep } from './math.js';
+
+const SPOT = Object.freeze(Object.fromEntries(SPOTS.map((name, i) => [name, i])));
+
+// ---------------------------------------------------------------------------------------------
+// Body spots: a point of the rest space (aRest, the reference space of the horse at every size)
+// with its material weights (aMat: long hair, hoof, eye, inner ear) and head coordinates (aFace)
+
+/** Belly line of the torso (z, y): the underline of the torso table in geometry.js (measured). */
+const LEG_TOP = Object.freeze(
+  [
+    [-0.82, 1.22],
+    [-0.78, 1.16],
+    [-0.7, 1.06],
+    [-0.59, 1.0],
+    [-0.44, 0.96],
+    [-0.3, 0.94],
+    [-0.14, 0.865],
+    [0.02, 0.84],
+    [0.17, 0.85],
+    [0.31, 0.885],
+    [0.44, 0.91],
+    [0.57, 0.94],
+    [0.655, 0.97],
+    [0.745, 1.0],
+    [0.82, 1.04],
+    [0.87, 1.08],
+    [0.9, 1.12],
+  ].map((p) => Object.freeze(p)),
+);
+
+/**
+ * Limits of the zones, measured on the reference geometry (the bones with the largest weight):
+ * `zShoulder` and `zCroup` separate neck and shoulder, back and belly, croup (where the skin weights
+ * of the front and rear spine bones are equal); `zSplit` is the middle between front and hind hooves;
+ * a point is a leg when it lies `legMargin` below the belly line (and in front of `legMaxZ`); the
+ * head begins at a plane through the poll (`head`: point and normal in the sagittal plane, `d`).
+ */
+export const SPOT_ZONES = Object.freeze({
+  zShoulder: 0.26,
+  zCroup: -0.26,
+  zSplit: (REST.front.hoof[2] + REST.hind.hoof[2]) / 2,
+  legMargin: 0.03,
+  legMaxZ: 0.92,
+  head: Object.freeze({ y: 2.05, z: 1.41, ny: 0.69, nz: 0.72, d: -0.02 }),
+  legTop: LEG_TOP,
+});
+
+/** y of the belly line at z (the legs hang below it); constant beyond the ends of the table. */
+export function legTop(z) {
+  if (z <= LEG_TOP[0][0]) return LEG_TOP[0][1];
+  for (let i = 1; i < LEG_TOP.length; i++) {
+    if (z <= LEG_TOP[i][0]) {
+      const [z0, y0] = LEG_TOP[i - 1];
+      const [z1, y1] = LEG_TOP[i];
+      return y0 + ((z - z0) / (z1 - z0)) * (y1 - y0);
+    }
+  }
+  return LEG_TOP[LEG_TOP.length - 1][1];
+}
+
+/** 0 left front, 1 right front, 2 left hind, 3 right hind (left is +x, front is in front of zSplit). */
+const quarter = (x, z) => (x >= 0 ? 0 : 1) + (z >= SPOT_ZONES.zSplit ? 0 : 2);
+
+/**
+ * The index in SPOTS (domain/stable/grooming.js) of the spot that the point belongs to, or -1 for
+ * eyes and the inside of the ears (they never get dirt).
+ * @param {number[]} rest  x, y, z in the rest space
+ * @param {number[]} mat   long hair, hoof, eye, inner ear (0..1)
+ * @param {number[]} face  s along the head (-1 outside the head loft), lateral, front-ness
+ */
+export function spotAt(rest, mat, face) {
+  const [x, y, z] = rest;
+  if (mat[2] > 0.5 || mat[3] > 0.5) return -1;
+  if (mat[0] > 0.5) return z >= 0 ? SPOT.mane : SPOT.tail;
+  if (mat[1] > 0.5) return SPOT.hoofFL + quarter(x, z);
+  const h = SPOT_ZONES.head;
+  if (face[0] >= 0 || h.ny * (y - h.y) + h.nz * (z - h.z) >= h.d) return SPOT.head;
+  if (z <= SPOT_ZONES.legMaxZ && y < legTop(z) - SPOT_ZONES.legMargin) {
+    return SPOT.legFL + quarter(x, z);
+  }
+  if (z >= SPOT_ZONES.zShoulder) return SPOT.neckShoulder;
+  if (z <= SPOT_ZONES.zCroup) return SPOT.croup;
+  return SPOT.backBelly;
+}
+
+const g = (value) => value.toFixed(4);
+
+function legTopGlsl() {
+  const terms = [];
+  for (let i = 1; i < LEG_TOP.length; i++) {
+    const [z0, y0] = LEG_TOP[i - 1];
+    const [z1, y1] = LEG_TOP[i];
+    terms.push(`  y += ${g((y1 - y0) / (z1 - z0))} * clamp(z - (${g(z0)}), 0.0, ${g(z1 - z0)});`);
+  }
+  return `float hzLegTop(float z){
+  float y = ${g(LEG_TOP[0][1])};
+${terms.join('\n')}
+  return y;
+}`;
+}
+
+/**
+ * GLSL text of `spotAt`: `int hzSpot(vec3 p, vec4 m, vec3 f)` (the index in SPOTS or -1) and
+ * `float hzLegTop(float z)`, made from the constants above. It needs no other function.
+ */
+export const SPOT_GLSL = /* glsl */ `
+${legTopGlsl()}
+int hzQuarter(float x, float z){
+  return (x >= 0.0 ? 0 : 1) + (z >= ${g(SPOT_ZONES.zSplit)} ? 0 : 2);
+}
+int hzSpot(vec3 p, vec4 m, vec3 f){
+  if (m.z > 0.5 || m.w > 0.5) return -1;
+  if (m.x > 0.5) return p.z >= 0.0 ? ${SPOT.mane} : ${SPOT.tail};
+  if (m.y > 0.5) return ${SPOT.hoofFL} + hzQuarter(p.x, p.z);
+  if (f.x >= 0.0 || ${g(SPOT_ZONES.head.ny)} * (p.y - ${g(SPOT_ZONES.head.y)}) + ${g(SPOT_ZONES.head.nz)} * (p.z - ${g(SPOT_ZONES.head.z)}) >= ${g(SPOT_ZONES.head.d)}) return ${SPOT.head};
+  if (p.z <= ${g(SPOT_ZONES.legMaxZ)} && p.y < hzLegTop(p.z) - ${g(SPOT_ZONES.legMargin)}) return ${SPOT.legFL} + hzQuarter(p.x, p.z);
+  if (p.z >= ${g(SPOT_ZONES.zShoulder)}) return ${SPOT.neckShoulder};
+  if (p.z <= ${g(SPOT_ZONES.zCroup)}) return ${SPOT.croup};
+  return ${SPOT.backBelly};
+}
+`;
+
+export { SPOT };
+
+// ---------------------------------------------------------------------------------------------
+// Dirt: patches of noise in the rest space, the amount per spot decides how much of the noise shows
+
+/**
+ * `threshold`: the noise value (0..1) above which a patch begins, at dirt 1 and at the lowest dirt
+ * (full + span · (1 − a)^exponent); `edge`: width of the soft rim; `maxCover`: share of a spot that
+ * the patches cover at full dirt (measured on the pictures); `opacity` of a patch; `faceFront`:
+ * factor on the dirt at the front of the face, so the markings stay free; `none`: threshold of a
+ * clean spot (above every noise value).
+ */
+export const DIRT = Object.freeze({
+  full: 0.54,
+  span: 0.23,
+  exponent: 1.2,
+  none: 1.2,
+  edge: 0.06,
+  maxCover: 0.4,
+  opacity: 0.8,
+  faceFront: 0.2,
+  // dry earth on a dark ground, dark mud on a light ground (sRGB), the change at this luminance
+  dust: Object.freeze([0.72, 0.6, 0.43]),
+  mud: Object.freeze([0.22, 0.15, 0.1]),
+  switchLuma: Object.freeze([0.15, 0.2]),
+  // noise scales (per metre): coarse patches; medium and high add a second octave and fine crumbs
+  scale: 7,
+  scaleFine: 15,
+  crumbs: 70,
+});
+
+const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const linearOf = (srgb) => srgb.map(toLinear);
+const luminance = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const DUST = linearOf(DIRT.dust);
+const MUD = linearOf(DIRT.mud);
+
+/** Noise threshold for a dirt amount a (0..1): falls with every stroke; a = 0 shows nothing. */
+export function dirtThreshold(a) {
+  if (!(a > 0)) return DIRT.none;
+  return DIRT.full + DIRT.span * (1 - clamp(a, 0, 1)) ** DIRT.exponent;
+}
+
+/** The colour (linear rgb) of the dirt on a ground colour (linear rgb). */
+export function dirtTint(ground) {
+  const t = smoothstep(DIRT.switchLuma[0], DIRT.switchLuma[1], luminance(ground));
+  return DUST.map((v, i) => lerp(v, MUD[i], t));
+}
+
+const vec3 = (c) => `vec3(${c.map(g).join(', ')})`;
+
+/** GLSL text of dirtThreshold and dirtTint. */
+export const DIRT_GLSL = /* glsl */ `
+float hzDirtThreshold(float a){
+  if (!(a > 0.0)) return ${g(DIRT.none)};
+  return ${g(DIRT.full)} + ${g(DIRT.span)} * pow(1.0 - clamp(a, 0.0, 1.0), ${g(DIRT.exponent)});
+}
+vec3 hzDirtTint(vec3 ground){
+  float t = smoothstep(${g(DIRT.switchLuma[0])}, ${g(DIRT.switchLuma[1])}, dot(ground, vec3(0.2126, 0.7152, 0.0722)));
+  return mix(${vec3(DUST)}, ${vec3(MUD)}, t);
+}
+`;
+
+// ---------------------------------------------------------------------------------------------
+// Sweat: saddle area, girth, the sides of the neck along the reins and the chest; the lather
+// (latherin) is cream white and sits where leather rubs: girth, neck, the rims of the saddle area
+
+const band = (v, lo, hi, e) => smoothstep(lo - e, lo + e, v) * (1 - smoothstep(hi - e, hi + e, v));
+
+export const SWEAT = Object.freeze({
+  darken: 0.3,
+  gloss: 0.6,
+  foam: Object.freeze([0.93, 0.9, 0.8]),
+  foamOpacity: 0.85,
+  foamScale: 24,
+  foamEdge: Object.freeze([0.5, 0.72]),
+  saddle: Object.freeze({ z0: -0.3, z1: 0.55, edge: 0.05, y0: 1.16, y1: 1.3, rim: 0.12 }),
+  girth: Object.freeze({ z0: 0.26, z1: 0.42, edge: 0.03 }),
+  neck: Object.freeze({ z0: 0.6, z1: 1.3, edge: 0.04, y0: 1.4, y1: 1.5, x0: 0.02, x1: 0.06 }),
+  chest: Object.freeze({ z0: 0.78, z1: 0.95, edge: 0.03, y0: 1.0, y1: 1.45, ye: 0.05 }),
+});
+
+function sweatParts(rest, mat, face) {
+  const spot = spotAt(rest, mat, face);
+  if (spot < 0 || spot > SPOT.croup) return null;
+  const [x, y, z] = rest;
+  const S = SWEAT.saddle;
+  const pad = band(z, S.z0, S.z1, S.edge) * smoothstep(S.y0, S.y1, y);
+  const G = SWEAT.girth;
+  const girth = band(z, G.z0, G.z1, G.edge);
+  const N = SWEAT.neck;
+  const neck =
+    band(z, N.z0, N.z1, N.edge) * smoothstep(N.y0, N.y1, y) * smoothstep(N.x0, N.x1, Math.abs(x));
+  const C = SWEAT.chest;
+  const chest = band(z, C.z0, C.z1, C.edge) * band(y, C.y0, C.y1, C.ye);
+  // the rims of the area under the saddle: the first and the last S.rim metres
+  const rim = pad * (1 - band(z, S.z0 + S.rim, S.z1 - S.rim, S.edge));
+  return {
+    mask: Math.max(pad, girth, neck, chest),
+    foam: Math.max(girth, neck, rim),
+  };
+}
+
+/** How much sweat a point carries at full sweat (0..1); 0 on head, legs, hooves, hair and eyes. */
+export function sweatMask(rest, mat, face) {
+  return sweatParts(rest, mat, face)?.mask ?? 0;
+}
+
+/** How much of that is lather (0..1): girth, neck and the rims of the saddle area. */
+export function sweatFoam(rest, mat, face) {
+  const parts = sweatParts(rest, mat, face);
+  return parts ? Math.min(parts.foam, parts.mask) : 0;
+}
+
+/** GLSL text: `vec2 hzSweatZone(vec3 p, int spot)` is (sweat, lather); it needs SPOT_GLSL's spot. */
+export const SWEAT_GLSL = /* glsl */ `
+float hzBand(float v, float lo, float hi, float e){
+  return smoothstep(lo - e, lo + e, v) * (1.0 - smoothstep(hi - e, hi + e, v));
+}
+vec2 hzSweatZone(vec3 p, int spot){
+  if (spot < 0 || spot > ${SPOT.croup}) return vec2(0.0);
+  float pad = hzBand(p.z, ${g(SWEAT.saddle.z0)}, ${g(SWEAT.saddle.z1)}, ${g(SWEAT.saddle.edge)}) * smoothstep(${g(SWEAT.saddle.y0)}, ${g(SWEAT.saddle.y1)}, p.y);
+  float girth = hzBand(p.z, ${g(SWEAT.girth.z0)}, ${g(SWEAT.girth.z1)}, ${g(SWEAT.girth.edge)});
+  float neck = hzBand(p.z, ${g(SWEAT.neck.z0)}, ${g(SWEAT.neck.z1)}, ${g(SWEAT.neck.edge)}) * smoothstep(${g(SWEAT.neck.y0)}, ${g(SWEAT.neck.y1)}, p.y) * smoothstep(${g(SWEAT.neck.x0)}, ${g(SWEAT.neck.x1)}, abs(p.x));
+  float chest = hzBand(p.z, ${g(SWEAT.chest.z0)}, ${g(SWEAT.chest.z1)}, ${g(SWEAT.chest.edge)}) * hzBand(p.y, ${g(SWEAT.chest.y0)}, ${g(SWEAT.chest.y1)}, ${g(SWEAT.chest.ye)});
+  float rim = pad * (1.0 - hzBand(p.z, ${g(SWEAT.saddle.z0 + SWEAT.saddle.rim)}, ${g(SWEAT.saddle.z1 - SWEAT.saddle.rim)}, ${g(SWEAT.saddle.edge)}));
+  float mask = max(max(pad, girth), max(neck, chest));
+  return vec2(mask, min(max(max(girth, neck), rim), mask));
+}
+`;
+
+// ---------------------------------------------------------------------------------------------
+// Wet fur: darker and more saturated (rough surfaces get darker when wet), strands clump together,
+// a wet shine; everything is linear in the wetness
+
+export const WET = Object.freeze({
+  pow: 1.6,
+  scale: 0.85,
+  saturation: 1.15,
+  gloss: 0.9,
+  clump: 0.25,
+  // the shine: roughness of a fully glossy surface, exponent and strength of the highlight
+  roughness: 0.18,
+  specPower: 48,
+  specGain: 0.45,
+});
+
+/** The colour (linear rgb) of a ground colour at wetness 0..1. */
+export function wetColor(dry, wet) {
+  const soaked = dry.map((v) => Math.max(v, 0) ** WET.pow * WET.scale);
+  const l = luminance(soaked);
+  const saturated = soaked.map((v) => Math.max(l + (v - l) * WET.saturation, 0));
+  return dry.map((v, i) => lerp(v, saturated[i], clamp(wet, 0, 1)));
+}
+
+/** GLSL text of wetColor at wetness 1 (the caller mixes by uWet). */
+export const WET_GLSL = /* glsl */ `
+vec3 hzSoaked(vec3 dry){
+  vec3 soaked = pow(max(dry, vec3(0.0)), vec3(${g(WET.pow)})) * ${g(WET.scale)};
+  float l = dot(soaked, vec3(0.2126, 0.7152, 0.0722));
+  return max(vec3(l) + (soaked - vec3(l)) * ${g(WET.saturation)}, vec3(0.0));
+}
+`;
+
+// ---------------------------------------------------------------------------------------------
+// Shine: it rises, holds and fades on its own (the caller adds the time that has passed)
+
+export const SHINE = Object.freeze({ riseS: 0.4, holdUntilS: 2.5, endS: 5.0 });
+
+// The rise is mostly linear (a pure smoothstep over 0.4 s changes by more than 0.05 in one frame at
+// 60 fps): 70 percent linear, 30 percent smoothstep, steepest 2.9 per second.
+const rise = (x) => 0.7 * x + 0.3 * smoothstep(0, 1, x);
+
+/** The shine (0..1) `t` seconds after it was started. */
+export function shineLevel(t) {
+  if (!(t > 0) || t >= SHINE.endS) return 0;
+  if (t < SHINE.riseS) return rise(t / SHINE.riseS);
+  if (t <= SHINE.holdUntilS) return 1;
+  return 1 - smoothstep(0, 1, (t - SHINE.holdUntilS) / (SHINE.endS - SHINE.holdUntilS));
+}
+
+/** The time on the rising branch at which the shine has the given level (0..1). */
+function riseTime(level) {
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (rise(mid) < level) lo = mid;
+    else hi = mid;
+  }
+  return ((lo + hi) / 2) * SHINE.riseS;
+}
+
+/** A shine that has not been started: `level` 0..1, `active`, and the time since the start. */
+export function createShine() {
+  return { active: false, t: 0, level: 0 };
+}
+
+/** Starts the shine, or starts it again from the level it has now (no jump). */
+export function startShine(shine) {
+  shine.t = shine.level > 0 ? riseTime(shine.level) : 0;
+  shine.active = true;
+}
+
+/** Moves the shine on by `dt` seconds. */
+export function stepShine(shine, dt) {
+  if (!shine.active) return;
+  shine.t += Math.max(0, dt);
+  if (shine.t >= SHINE.endS) {
+    shine.active = false;
+    shine.t = 0;
+    shine.level = 0;
+    return;
+  }
+  shine.level = shineLevel(shine.t);
+}
+
+// ---------------------------------------------------------------------------------------------
+// What a caller sets: dirt per spot, sweat and wetness
+
+/** A clean look: dirt 0 on every spot, no sweat, dry. */
+export function createLook() {
+  return { dirt: Object.fromEntries(SPOTS.map((name) => [name, 0])), sweat: 0, wet: 0 };
+}
+
+const unit = (v) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : 0);
+
+/**
+ * The look after `setLook(look)`: a field that is there is taken, the others stay as they were. The
+ * dirt replaces the whole map (a missing or invalid spot is 0, foreign keys are left out; anything
+ * that is not an object means no dirt anywhere). Numbers are limited to 0..1, anything that is not
+ * a finite number is 0. Input that is not an object changes nothing. Returns a new object.
+ */
+export function sanitizeLook(prev, look) {
+  const next = { dirt: { ...prev.dirt }, sweat: prev.sweat, wet: prev.wet };
+  if (!look || typeof look !== 'object') return next;
+  if (look.dirt !== undefined) {
+    const dirt = look.dirt && typeof look.dirt === 'object' ? look.dirt : {};
+    for (const name of SPOTS) next.dirt[name] = unit(Object.hasOwn(dirt, name) ? dirt[name] : 0);
+  }
+  if (look.sweat !== undefined) next.sweat = unit(look.sweat);
+  if (look.wet !== undefined) next.wet = unit(look.wet);
+  return next;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Gear: blanket and saddle gear
+
+/** Blanket colours (sRGB): royal blue with a gold trim, apart from every coat colour. */
+export const BLANKET = Object.freeze({
+  body: Object.freeze([0.16, 0.32, 0.68]),
+  trim: Object.freeze([0.95, 0.8, 0.35]),
+});
+
+/**
+ * What is drawn: the blanket (on and no saddle gear started: t = 0) and the saddle gear (t > 0 and
+ * not a calm horse). A calm horse shows the blanket only. Never both.
+ */
+export function gearVisibility({ blanket, t, tier }) {
+  return { blanket: Boolean(blanket) && t === 0, tack: t > 0 && tier !== 'calm' };
+}
+
+/** How much of the saddle gear is faded in (0..1) at `t` (0 none, 1 complete). */
+export function tackFade(t) {
+  return smoothstep(0, 1, clamp(t, 0, 1));
+}
+
+// A pixel of the faded-in saddle gear is drawn when its threshold in an ordered 8 x 8 (Bayer) pattern
+// is below the fade: no transparency, no sorting, and at fade 1 every pixel is drawn.
+
+/** Threshold (0..1, in steps of 1/64) of the pixel (x, y) in the 8 x 8 Bayer pattern. */
+export function bayer8(x, y) {
+  const px = ((x % 8) + 8) % 8;
+  const py = ((y % 8) + 8) % 8;
+  const c = px ^ py;
+  const bit = (v, k) => (v >> k) & 1;
+  const index =
+    (bit(c, 0) << 5) |
+    (bit(py, 0) << 4) |
+    (bit(c, 1) << 3) |
+    (bit(py, 1) << 2) |
+    (bit(c, 2) << 1) |
+    bit(py, 2);
+  return (index + 0.5) / 64;
+}
+
+/** GLSL text of bayer8: `float hzBayer(vec2 fragCoord)`. */
+export const BAYER_GLSL = /* glsl */ `
+float hzBayer(vec2 fc){
+  ivec2 q = ivec2(mod(floor(fc), 8.0));
+  int c = q.x ^ q.y;
+  int index = ((c & 1) << 5) | ((q.y & 1) << 4) | (((c >> 1) & 1) << 3) | (((q.y >> 1) & 1) << 2) | (((c >> 2) & 1) << 1) | ((q.y >> 2) & 1);
+  return (float(index) + 0.5) / 64.0;
+}
+`;

@@ -1,8 +1,12 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { bakeSkinnedGeometry } from './calm-geometry.js';
+import { buildBlanketGeometry } from './blanket.js';
 import { buildBodyGeometry, buildTackGeometry } from './geometry.js';
 import {
   HORSE_EXTRAS,
   HORSE_GEOMETRY,
+  gearMetrics,
   horseDrawCalls,
   horseGeometryBytes,
   horseParts,
@@ -190,5 +194,87 @@ describe('pony rows (STA-009)', () => {
         HORSE_GEOMETRY.pony.body.low.bytes +
         3 * HORSE_EXTRAS.boneTextureBytes,
     );
+  });
+});
+
+describe('blanket rows and gear metrics (STA-010)', () => {
+  const sizes = ['horse', 'pony'];
+
+  it('match the real blanket geometries of both sizes and the baked calm blanket', () => {
+    for (const size of sizes) {
+      const skeleton = createSkeletonBones(PROFILES[size]);
+      for (const detail of DETAILS) {
+        const blanket = buildBlanketGeometry(skeleton.index, detail, PROFILES[size]);
+        expect(HORSE_GEOMETRY[size].blanket[detail]).toEqual(rowOf(blanket));
+      }
+      const low = buildBlanketGeometry(skeleton.index, 'low', PROFILES[size]);
+      expect(HORSE_GEOMETRY[size].calmBlanket.low).toEqual(rowOf(low, ['skinIndex', 'skinWeight']));
+      const mesh = new THREE.SkinnedMesh(low);
+      const group = new THREE.Group();
+      group.add(skeleton.root, mesh);
+      group.updateMatrixWorld(true);
+      mesh.bind(new THREE.Skeleton(skeleton.list));
+      mesh.updateMatrixWorld(true);
+      const baked = bakeSkinnedGeometry(low, mesh);
+      expect(rowOf(baked)).toEqual(HORSE_GEOMETRY[size].calmBlanket.low);
+    }
+  });
+
+  it('counts the blanket only without tack', () => {
+    expect(horseParts({ detail: 'medium', blanket: true })).toEqual([
+      { part: 'body', detail: 'medium' },
+      { part: 'blanket', detail: 'medium' },
+    ]);
+    expect(horseParts({ detail: 'medium', blanket: true, tack: true })).toEqual([
+      { part: 'body', detail: 'medium' },
+      { part: 'tack', detail: 'medium' },
+    ]);
+    expect(horseParts({ tier: 'calm', blanket: true })).toEqual([
+      { part: 'calmBody', detail: 'low' },
+      { part: 'calmBlanket', detail: 'low' },
+    ]);
+    expect(horseParts({ tier: 'calm', blanket: true, tack: true })).toEqual([
+      { part: 'calmBody', detail: 'low' },
+    ]);
+    expect(horseTriangles({ blanket: true })).toBe(3202 + 504);
+    expect(horseTriangles({ blanket: true, tack: true })).toBe(3202 + 1228 + 160);
+    expect(horseTriangles({ tier: 'calm', blanket: true })).toBe(3202 + 504);
+    expect(horseDrawCalls({ blanket: true })).toBe(2);
+    expect(horseDrawCalls({ tier: 'calm', blanket: true })).toBe(2);
+    expect(horseDrawCalls({ blanket: true, tack: true })).toBe(3);
+    expect(horseDrawCalls({ tier: 'calm', blanket: true, tack: true })).toBe(1);
+  });
+
+  it('adds the bytes of the blanket once per size, detail and kind', () => {
+    const horses = [
+      { detail: 'low', blanket: true },
+      { detail: 'low', blanket: true },
+      { tier: 'calm', blanket: true },
+    ];
+    expect(horseGeometryBytes(horses)).toBe(
+      HORSE_GEOMETRY.horse.body.low.bytes +
+        HORSE_GEOMETRY.horse.blanket.low.bytes +
+        HORSE_GEOMETRY.horse.calmBody.low.bytes +
+        HORSE_GEOMETRY.horse.calmBlanket.low.bytes +
+        2 * HORSE_EXTRAS.boneTextureBytes,
+    );
+  });
+
+  it('tells what the gear adds: blanket and saddle (tack + reins)', () => {
+    const horse = gearMetrics({ detail: 'medium' });
+    expect(horse.blanket).toEqual({ triangles: 1320, drawCalls: 1, bytes: 47520 });
+    expect(horse.saddle).toEqual({
+      triangles: HORSE_GEOMETRY.horse.tack.medium.triangles + HORSE_EXTRAS.reins.triangles,
+      drawCalls: 2,
+      bytes: HORSE_GEOMETRY.horse.tack.medium.bytes + HORSE_EXTRAS.reins.bytes,
+    });
+    expect(gearMetrics()).toEqual(gearMetrics({ size: 'horse', detail: 'low', tier: 'full' }));
+    expect(gearMetrics({ size: 'giraffe', detail: 'high' })).toEqual(
+      gearMetrics({ detail: 'high' }),
+    );
+    expect(gearMetrics({ tier: 'blend', detail: 'high' }).blanket.triangles).toBe(2944);
+    const calm = gearMetrics({ tier: 'calm', detail: 'high' });
+    expect(calm.blanket).toEqual({ triangles: 504, drawCalls: 1, bytes: 12096 });
+    expect(calm.saddle).toEqual({ triangles: 0, drawCalls: 0, bytes: 0 });
   });
 });

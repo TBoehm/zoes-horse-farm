@@ -5,7 +5,8 @@ import { COATS, DEFAULT_APPEARANCE, MARKINGS } from '../../../domain/horse/appea
 const WHITE = [0.93, 0.92, 0.9];
 
 // base: main coat, dark: topline/dapple net, belly: underside, hair: mane/tail,
-// points: amount of dark lower legs (pointColor), muzzle: muzzle/nostril skin, hoof: horn
+// points: amount of dark lower legs (pointColor), muzzle: muzzle/nostril skin, hoof: horn,
+// dorsal: dark dorsal stripe in pointColor (1 on the dun, 0 otherwise)
 const PALETTE = {
   chestnut: {
     base: [0.52, 0.24, 0.1],
@@ -19,6 +20,7 @@ const PALETTE = {
     white: WHITE,
     dapple: 0,
     pinto: 0,
+    dorsal: 0,
   },
   bay: {
     base: [0.36, 0.19, 0.09],
@@ -32,6 +34,7 @@ const PALETTE = {
     white: WHITE,
     dapple: 0,
     pinto: 0,
+    dorsal: 0,
   },
   black: {
     base: [0.075, 0.068, 0.068],
@@ -45,6 +48,7 @@ const PALETTE = {
     white: WHITE,
     dapple: 0,
     pinto: 0,
+    dorsal: 0,
   },
   grey: {
     base: [0.86, 0.86, 0.84],
@@ -58,6 +62,7 @@ const PALETTE = {
     white: [0.95, 0.95, 0.94],
     dapple: 1,
     pinto: 0,
+    dorsal: 0,
   },
   pinto: {
     base: [0.33, 0.17, 0.08],
@@ -71,19 +76,21 @@ const PALETTE = {
     white: WHITE,
     dapple: 0,
     pinto: 1,
+    dorsal: 0,
   },
   dun: {
     base: [0.66, 0.53, 0.36],
     dark: [0.52, 0.41, 0.27],
     belly: [0.74, 0.62, 0.45],
     hair: [0.05, 0.04, 0.035],
-    points: 0,
+    points: 1,
     pointColor: [0.06, 0.05, 0.045],
     muzzle: [0.16, 0.11, 0.09],
     hoof: [0.13, 0.11, 0.1],
     white: WHITE,
     dapple: 0,
     pinto: 0,
+    dorsal: 1,
   },
   palomino: {
     base: [0.78, 0.57, 0.25],
@@ -97,6 +104,7 @@ const PALETTE = {
     white: WHITE,
     dapple: 0,
     pinto: 0,
+    dorsal: 0,
   },
 };
 

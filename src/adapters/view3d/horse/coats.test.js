@@ -56,14 +56,20 @@ describe('coat colours and markings', () => {
   const saturation = (c) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-  it('dun: sandy body with a black mane and tail, no dark legs yet', () => {
+  it('dun: sandy body with a black mane and tail, dark legs and a dark dorsal stripe', () => {
     const p = coatParams('dun');
     expect(p.base[0]).toBeGreaterThan(p.base[1]);
     expect(p.base[1]).toBeGreaterThan(p.base[2]);
     expect(lum(p.base)).toBeGreaterThan(0.4);
     expect(lum(p.base)).toBeLessThan(0.7);
     expect(lum(p.hair)).toBeLessThan(0.08);
-    expect(p.points).toBe(0);
+    expect(p.points).toBe(1);
+    expect(lum(p.pointColor)).toBeLessThan(0.08);
+    expect(p.dorsal).toBe(1);
+  });
+
+  it('only the dun has a dorsal stripe', () => {
+    for (const coat of COATS) expect(coatParams(coat).dorsal, coat).toBe(coat === 'dun' ? 1 : 0);
   });
 
   it('palomino: golden body with a pale mane and tail', () => {
@@ -107,6 +113,7 @@ describe('coat colours and markings', () => {
       seen.add(uniforms.uBase.value.getHex());
       expect(uniforms.uPoints.value, coat).toBe(coatParams(coat).points);
       expect(uniforms.uPinto.value, coat).toBe(coatParams(coat).pinto);
+      expect(uniforms.uDorsal.value, coat).toBe(coatParams(coat).dorsal);
     }
     expect(seen.size).toBe(COATS.length);
   });
