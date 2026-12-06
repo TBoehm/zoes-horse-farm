@@ -343,13 +343,13 @@ unverändert.
   ohne gebackenes Licht) eine lineare relative Leuchtdichte von höchstens 0,178, also mindestens
   0,15 unter der Grundfarbe (`base`) von Palomino (0,328) und Schimmel (0,713), mit und ohne
   Assets (mit `stable-wood` und mit dem Canvas-Holz als Ersatz; Rechnung in der Mini-Spec)
-  (Regel 4). (Nachweis: `src/adapters/view3d/stable/props.test.js` (Block „tints of the wood“, mit und ohne Assets); Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (Band 0,17 Zielwert, gemessen unter 0,178))
+  (Regel 4). (Nachweis: `src/adapters/view3d/stable/props.test.js` (Block „tints of the wood“, mit und ohne Assets); Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt zur Holz-Tönung, Band))
 - [x] Die Tränken-Ecke bleibt hell: Die nach der Methode der Mini-Spec gemessene Leuchtdichte bei
-  (x0 + 0,62; 0,6; −3,35) ist auf jeder Stufe mindestens 0,3, mit und ohne Assets (Regel 15). OFFENE ABWEICHUNG von Entwurf A2 („nicht dunkler als nach STA-025a“): gemessen 0,390 mit Dateien und 0,370 / 0,377 / 0,377 gesperrt gegenüber 0,425 und 0,404 / 0,412 / 0,412 nach STA-025a (etwa 8 Prozent dunkler, durch die wärmere Stimmung A3); das Kriterium (≥ 0,3) hält, die Entscheidung, ob A3 vor A2 geht, trifft der Koordinator oder Product Owner (Mini-Spec „Review-Runde 3“). (Nachweis: Messung je Stufe und mit/ohne Medien (sechs Werte) in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Gemessene Werte nach STA-025a und nach STA-025b“, Tränken-Ecke); stützend: `src/adapters/view3d/stable/baked-light.test.js` („never below 1 there“), `src/adapters/view3d/stable/props.test.js` (Block „baked light“, innen nie dunkler als ohne Licht; Block „tints of the wood“, Verkleidung))
+  (x0 + 0,62; 0,6; −3,35) ist auf jeder Stufe mindestens 0,3, mit und ohne Assets (Regel 15). Koordinator-Entscheid 2026-12-06: A3 (wärmere Stimmung) geht vor A2 (Tränken-Ecke nicht dunkler als nach STA-025a); es gilt das Kriterium ≥ 0,3, Werte im Anhang der Mini-Spec. (Nachweis: Messung je Stufe und mit/ohne Medien (sechs Werte) in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Gemessene Werte nach STA-025a und nach STA-025b“, Tränken-Ecke, und „Entscheidungen der Review-Runde 3“); stützend: `src/adapters/view3d/stable/baked-light.test.js` („never below 1 there“), `src/adapters/view3d/stable/props.test.js` (Block „baked light“, innen nie dunkler als ohne Licht; Block „tints of the wood“, Verkleidung))
 - [x] Der Waschplatz zeigt: Fliesen bis 1,6 m, Boden mit dunklerem nassem Bereich um den Abfluss,
   Anbinderinge an beiden Seitenwänden und an der Stirnwand, Wandregal mit Flaschen, Eimer, grünen
   Schlauch; keinen Schwamm, kein Schweißmesser und nichts anderes, das wie ein Putzwerkzeug aus
-  STA-019 aussieht (Regeln 4, 22). (Nachweis: Bild `after-b-wash-*`; Messung des Rings von 0,6 m um den Abfluss gegen den Boden in 1,5 m auf jeder Stufe, mit und ohne Medien, im Anhang; `src/adapters/view3d/stable/props.test.js` (Block „baked light“, Boden am Abfluss dunkler als 1,5 m entfernt, kein Lichtschein auf dem Waschplatz), `src/adapters/view3d/stable/baked-light.test.js` (nasser Bereich um den Abfluss), `src/adapters/view3d/stable/decor-plan.test.js` (kein Lichtfleck am Boden des Waschplatzes))
+  STA-019 aussieht (Regeln 4, 22). (Nachweis: Bild `after-b-wash-*`; Messung des Rings um den Abfluss gegen den Boden auf jeder Stufe, mit und ohne Medien, im Anhang (Messung des nassen Bereichs um den Abfluss); `src/adapters/view3d/stable/props.test.js` (Block „baked light“, Boden am Abfluss dunkler als 1,5 m entfernt, kein Lichtschein auf dem Waschplatz), `src/adapters/view3d/stable/baked-light.test.js` (nasser Bereich um den Abfluss), `src/adapters/view3d/stable/decor-plan.test.js` (kein Lichtfleck am Boden des Waschplatzes))
 - [x] Die Teile der Stufen sind genau die der Tabelle: Ein Test über den Szenengraphen (Zeichenbereich
   bzw. Sichtbarkeit je Stufe) zeigt auf „Niedrig" nur A, auf „Mittel" A + B, auf „Hoch" A + B + C;
   das Eingangs-Bild zeigt auf „Mittel" und „Hoch" Ballen,
@@ -361,7 +361,7 @@ unverändert.
   Pferden (glatt, halb-realistisch, keine Foto-Fremdkörper, kein Spielzeug-Look); die Pferde
   bleiben der Blickfang; nichts ragt durch Gitter, Türen oder Wände; keine sichtbaren Kachel-Nähte;
   keine Anlehnung an ein bestimmtes Spiel. Die Abnahme durch den Product Owner an denselben
-  Bildern ist eine subjektive Abnahme (Regel 4). (Nicht abschließend prüfbar: Die Bilder `after-b-*` liegen vor und vier Review-Runden frischer Opus-Agenten mit Sicht-Linse liefen, doch nach der letzten Runde sind noch 2 blocker/major offen und die Abnahme des Product Owners am echten Gerät ist subjektiv und steht aus.)
+  Bildern ist eine subjektive Abnahme (Regel 4). (Nachweis: Bilder `after-b-*` und die Sicht-Linse der frischen QA; der Haken folgt, sobald die QA der abschließenden Fix-Runde 0 blocker/major meldet; die Abnahme der Optik macht Zoe am echten Gerät, siehe „Offene Punkte“.)
 
 ### Kamera, Treffer und Wege
 - [x] Kein Teil steht in der freien Gasse vom Eingang bis zum Waschplatz, auch nicht bei offenen
@@ -401,7 +401,7 @@ unverändert.
   innen sind bündig (höchstens 3 cm) oder liegen über 2,4 m (Regeln 18, 21). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` (`partViolations`, Block „free spaces“: Boden, Kopf-Bereich, Bündigkeit höchstens 3 cm, Wand-Teile über 2,4 m), `src/adapters/view3d/stable/placement.test.js` (kein Vertex von Pferd und Pony in einem Dekor-Teil))
 - [x] Die Prüfungen aus STA-012 zum Blick in die Box (Krippe, Tränke, Einstreu-Ecken, Seiten- und
   Rückwand, Füllstand) und zu Krippe und Tränke, die das Pferd nicht verdeckt, sind unverändert
-  grün (Regeln 6, 15). (Nachweis: Tests aus STA-012 zum Blick in die Box grün (Gate test); geändert ist nur die Lage der Einstreu-Ziele in „shows the inside of a box without its front, from the aisle“ (0,1 → 0,2 → 0,5 m vom Rand, wegen des breiten weichen Rands), sie ist unter „Geänderte Test-Erwartungen“ im Anhang benannt)
+  grün (Regeln 6, 15). (Nachweis: Tests aus STA-012 zum Blick in die Box grün (Gate test); geändert ist nur die Lage der Einstreu-Ziele in „shows the inside of a box without its front, from the aisle“ (die vier Einstreu-Ziele liegen jetzt 0,15 m von den Wänden auf der Oberfläche des Kissens, per Strahl von oben gefunden, statt 0,1 m in fester Höhe 0,12 m, wegen des breiten weichen Rands), sie ist unter „Geänderte Test-Erwartungen“ im Anhang benannt)
 - [x] Die drei Zustände der Box sind mit dem neuen Rand weiter auf einen Blick zu unterscheiden; die
   Tests der Einstreu aus STA-012 zu Leuchtdichte und Mist sind unverändert grün, die Prüfung der
   Höhe gilt weiter für die Fläche innerhalb des Rands; ein Wechsel zeigt den Rand passend zum
@@ -461,7 +461,7 @@ unverändert.
 - [x] Auf jeder Stufe gelten die Obergrenzen aus STA-025a unverändert (`STABLE_LIMITS` nicht
   geändert): statische Dreiecke höchstens 8 000 / 9 500 / 9 500, Draw Calls des Stalls ohne Pferde
   höchstens 22 / 26 / 30 mit laufenden Effekten, auch mit ausgeblendeter, halb ausgeblendeter
-  Front und offener Tür, mit und ohne Assets (Node-Tests in `stable-budget.test.js`) (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Block „the real stable scene“); `STABLE_LIMITS` unverändert; Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (statische Dreiecke 7 974 / 9 207 / 9 465 nach Review-Runde 3, Draw Calls Messbild B 20 / 24 / 25))
+  Front und offener Tür, mit und ohne Assets (Node-Tests in `stable-budget.test.js`) (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Block „the real stable scene“); `STABLE_LIMITS` unverändert; Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitte zu statischen Dreiecken und Draw Calls, Stand der letzten Review-Runde))
 - [x] Stall und acht Pferde in jeder Belegung und mit jeder Box vor der Kamera bleiben unter
   42 500 / 51 500 / 110 500 Dreiecken (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Stall plus acht Pferde unter den Obergrenzen))
 - [x] (→ STA-024, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Im Browser (Smoke `stable-details.spec.js` über die Prüf-Seite, vier feste Kameras, jede
@@ -475,7 +475,7 @@ unverändert.
   Anpassung an die Speicher-Grenze des Geräts höchstens so groß wie die des Reitplatzes; die echte
   Geometrie mit der Dekoration bleibt im angesetzten Anteil (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Block „the stable never needs more memory than the arena“), Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md`)
 - [x] Welche Teile auf „Niedrig" vereinfacht wurden (Liste in „Budget"), steht mit den gemessenen
-  Dreiecken in der Mini-Spec (Regel 9). (Nachweis: `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Vereinfachungen auf Niedrig“: 8 098 → 7 938, nach Runde 1 7 970, nach Runde 2 7 974 (Abschnitte „Review-Runde 1“ und „Review-Runde 2“)))
+  Dreiecken in der Mini-Spec (Regel 9). (Nachweis: `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Vereinfachungen auf Niedrig“ und die Abschnitte „Review-Runde 1“ bis „Review-Runde 3“))
 - [x] Ohne Assets (Unit-Test): `createStableScene` mit `assets = null` und `loadTier = null` baut
   den vollständigen Stall dieses Tickets (alle Dekor-Teile der Stufe, Raster, gebackenes Licht,
   Fenster, Lampen, Einstreu-Rand; dieselben Meshes und Dreiecke wie mit Assets), jede Fläche mit
@@ -492,6 +492,22 @@ unverändert.
 - [x] Halfter mit Strick, Namensschild-Brett, Eimer, Heuballen, Strohballen und Schubkarre lassen
   sich einzeln als Baustein erzeugen, haben die Maße aus der Liste, tragen keinen Zustand und
   lassen sich wieder freigeben (Regeln 4, 21). (Nachweis: `src/adapters/view3d/stable/decor.test.js` (Block „building blocks“: Maße, kein Zustand, `dispose`))
+
+## Offene Punkte
+
+(Nur blocker und major blockieren; alles Weitere steht hier, Entscheidung 2026-12-06.)
+
+- Koordinator-Entscheid 2026-12-06: nach 4 Review-Runden eine abschließende Fix-Runde mit frischer QA.
+- Koordinator-Entscheid 2026-12-06: A3 (wärmere Stimmung) geht vor A2 (Tränken-Ecke nicht dunkler als
+  nach STA-025a); es gilt das Kriterium ≥ 0,3. Werte im Anhang der Mini-Spec.
+- Abnahme der Optik: Zoe prüft den Stall am echten Tablet (Stil, Wärme, Pferde als Blickfang); Optik
+  und Geschmacksfragen blockieren das Ticket nicht.
+- Optische Feinheit: Das Rinnengitter (`gutterGrate` in `decor-plan.js`, `grateShape` in `decor.js`)
+  wirkt wie eine gestrichelte Straßenmarkierung; nicht geändert, Zoe entscheidet am Gerät.
+- Frühere medium- und kleinere Befunde aus den Review-Runden 1 bis 4 bleiben als Feinschliff offen
+  (Entscheidungen und Versuche je Runde in `docs/specs/pferdestall/STA-025-messwerte.md`, Abschnitte
+  „Entscheidungen der Review-Runde 1“ bis „3“); Eimer, Feuerlöscher und Leuchten bleiben prozedural
+  (Modell-Pfad: STA-026).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regel 4 (ergänzt um die Ausstattung als Dekoration),
@@ -532,7 +548,7 @@ unverändert.
 - [x] Aufwand geschätzt (L: Ausstattung, Licht und Einstreu-Rand auf dem Asset-Weg aus STA-025a)
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (offen: die Sicht-Prüfung steht auf „[?]“, ihre Abnahme durch den Product Owner am Gerät steht aus)
-- [ ] Quality Gates grün, Review ohne blocker/major (offen: alle fünf Gates grün (lint, format, test 3403/3403, build, smoke 145/145), aber nach 4 Review-Runden frischer Opus-Agenten (Linsen Code, Standards, Sicht) sind noch 2 blocker/major offen; Entscheidung beim Koordinator)
+- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (offen: die Sicht-Prüfung steht auf „[?]“ bis zur QA der abschließenden Fix-Runde; Zoes Abnahme am Gerät steht unter „Offene Punkte“)
+- [ ] Quality Gates grün, Review ohne blocker/major (offen: nach der abschließenden Fix-Runde (siehe „Offene Punkte“) prüft eine frische QA; erst bei 0 blocker/major setzt der Koordinator diesen Haken)
 - [x] Konzept/Doku nachgezogen (Nachweis: `docs/features/pferdestall/concept.md` (Regel 4, Änderungseintrag 2026-12-06 nennt STA-025b), `docs/specs/pferdestall/architecture.md` (Umsetzungswellen, `layout.js` in STA-025b), `docs/specs/pferdestall/STA-025-stall-details.md` und `docs/specs/pferdestall/STA-025-messwerte.md` (Messwerte, Entscheidungen der Review-Runden, geänderte Test-Erwartungen), Übergaben in den Tickets STA-011, STA-013a, STA-013b, STA-014a, STA-014b, STA-016a und STA-024)
 - [ ] PR/MR gemerged

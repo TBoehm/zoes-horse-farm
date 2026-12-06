@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
+import { decorParts } from './decor-plan.js';
 import { STABLE_LAYOUT, barOffsets, boxLayout, horsePlace, stableParts } from './layout.js';
 
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
@@ -414,6 +415,19 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
     expect(floor.step.u).toBeCloseTo(1.8, 9);
     expect(floor.extra.v).toEqual([0.3, 2.0, 3.6, 4.0]);
     expect(floor.rect).toEqual({ u0: 0, u1: 28.8, v0: 0, v1: 4.0 });
+  });
+
+  it('covers the threshold of the entrance (x -0.1 .. 0) without a gap between yard and aisle', () => {
+    const aisle = byName(parts, 'floor.aisle');
+    const yard = decorParts('low').find((p) => p.name === 'yard.paving');
+    // the cells of the aisle floor start at x 0, so the yard paving has to reach exactly there
+    expect(aisle.grid.rect.u0).toBe(0);
+    expect(yard.max.x).toBeGreaterThanOrEqual(aisle.grid.rect.u0);
+    // the whole entrance (z 0.5 .. 3.5) is covered by the yard paving next to the aisle cells
+    expect(yard.min.z).toBeLessThanOrEqual(0.5);
+    expect(yard.max.z).toBeGreaterThanOrEqual(3.5);
+    expect(aisle.grid.rect.v0).toBeLessThanOrEqual(0.5);
+    expect(aisle.grid.rect.v1).toBeGreaterThanOrEqual(3.5);
   });
 
   it('shows the view outside as light parts behind the windows and the entrance', () => {

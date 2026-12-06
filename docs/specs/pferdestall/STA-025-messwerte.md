@@ -369,9 +369,9 @@ neu, Grund); kein Test wird abgeschwächt.
     Vertex-Farben). Grund: die Platte mit Seitenflächen ist durch das Kissen ersetzt (Entscheidung
     „Einstreu"); die Seitenflächen gibt es nicht mehr.
   - `stable-scene.test.js`, „shows the inside of a box without its front, from the aisle": die vier
-    Einstreu-Ziele lagen 0,1 m von den Wänden (jetzt im Rand von 0,14 m) → 0,2 m von den Wänden;
-    nach der Review-Runde 1 (Rand 12 % statt 4 % der Breite, Rand also etwa 0,4 m breit) → 0,5 m von
-    den Wänden (jeweils auf der Fläche innen). Die Zielhöhe 0,12 m, die Toleranz 0,05 m und alle
+    Einstreu-Ziele lagen 0,1 m von den Wänden in der festen Höhe 0,12 m; jetzt liegen sie 0,15 m von
+    den Wänden auf der Oberfläche des Kissens (`beddingPoint`: ein Strahl von oben auf das Mesh
+    `stable-bedding` liefert die Höhe, die am weichen Rand ansteigt). Die Toleranz 0,05 m und alle
     anderen Ziele sind gleich.
   - `bedding.test.js`, „rises to 1.3 times the height …": die Randpunkte der Front (rechte Ecke und
     Mitte liegen um 1,2 % bzw. 3 % der Tiefe zurückgezogen, damit die Vorderkante keine gerade Linie
@@ -449,11 +449,10 @@ Schubkarre, Kübel und Lichtschein gibt es erst ab „Mittel", Katze, Nest, Halm
   Paar `after-b-{aisle,wash}-high-blocked.png`). Die Zahlen der Tabellen oben sind die dieses Laufs.
   Die Runden-Zahlen 7 970 / 9 029 / 9 287 (Runde 1) und 7 974 / 9 045 / 9 303 (Runde 2) gelten für
   frühere Stände.
-- Tränken-Ecke: offene Abweichung von A2 („nicht dunkler als nach STA-025a“), unverändert
-  gegenüber Runde 2 (0,390 mit Dateien, 0,370 / 0,377 / 0,377 gesperrt, gegenüber 0,425 und 0,404 /
-  0,412 / 0,412 nach STA-025a). Der Boxen-Faktor ist nicht die Ursache (Versuch in Runde 2). Die
-  Entscheidung, ob A3 (wärmere Stimmung) vor A2 geht, trifft der Koordinator oder Product Owner; bis
-  dahin bleibt die Abweichung im Ticket STA-025b als offener Punkt vermerkt. Kriterium b6 (≥ 0,3) hält.
+- Tränken-Ecke: Werte unverändert gegenüber Runde 2 (0,390 mit Dateien, 0,370 / 0,377 / 0,377
+  gesperrt, gegenüber 0,425 und 0,404 / 0,412 / 0,412 nach STA-025a). Der Boxen-Faktor ist nicht die
+  Ursache (Versuch in Runde 2). Koordinator-Entscheid 2026-12-06: A3 (wärmere Stimmung) geht vor A2
+  (Tränken-Ecke nicht dunkler als nach STA-025a); es gilt das Kriterium ≥ 0,3 (b6), es hält.
 - Rinne mit Gitter: Entscheidung: ab „Mittel“ liegt über dem Streifen der Rinne ein Gitter aus
   kurzen Stäben und Schlitzen von 0,5 m (Teil `gutterGrate`, Prio B, Form `grate` mit `cells`, 57
   Zellen = 114 Dreiecke, abwechselnd hellgrau und dunkel). Auf „Niedrig“ bleibt der graue Streifen
@@ -493,7 +492,7 @@ Schubkarre, Kübel und Lichtschein gibt es erst ab „Mittel", Katze, Nest, Halm
   auch unter dem Wert vor STA-025a, 0,384). Ein Versuch, den Faktor `BAKED_LIGHT.box` von 1,1 / 1,07 /
   1,03 auf 1,2 / 1,17 / 1,12 anzuheben, brachte nur 0,3855 / 0,3926 / 0,3927 (die Ecke liegt im
   Schatten der Tränke, das Boxenlicht greift dort kaum) und wurde verworfen. Kriterium b6 (alle sechs
-  Werte ≥ 0,3) hält mit Abstand. Das Ziel muss der Koordinator oder Product Owner annehmen.
+  Werte ≥ 0,3) hält mit Abstand. Der Koordinator hat A3 vor A2 entschieden (2026-12-06, siehe Runde 3).
 - Rinne ohne Gitter (in Runde 3 ab „Mittel“ ersetzt, siehe oben): Entscheidung: die Rinne (A4) bleibt ein grauer Streifen (2 Dreiecke); ein Gitter
   aus kurzen Abschnitten kostete bei 28,5 m Länge über 400 Dreiecke und füllte die Reserve von
   „mittel“ (455) fast ganz. Das ist eine Vereinfachung gegenüber A4.
@@ -630,8 +629,8 @@ Stufe, mit und ohne Medien (Kriterium b6, alle sechs Werte ≥ 0,3):
 | mittel  | 0,390       | 0,377                 |
 | hoch    | 0,390       | 0,377                 |
 
-(Die Werte sind in Runde 3 unverändert; offene Abweichung von A2, siehe „Entscheidungen der
-Review-Runde 3“.)
+(Die Werte sind in Runde 3 unverändert; zu A2 gegen A3 gilt der Koordinator-Entscheid 2026-12-06,
+siehe „Entscheidungen der Review-Runde 3“.)
 
 Standardabweichung der Gassen-Übersicht im rechten Drittel (x ≥ 2/3, y 160 … 640 von 800, lineare
 Leuchtdichte; Mittel 0,402 / 0,403 / 0,403): niedrig 0,2585, mittel 0,2594, hoch 0,2598 (≥ 0,181,

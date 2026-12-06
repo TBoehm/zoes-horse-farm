@@ -94,7 +94,7 @@ function allParts() {
     ...onlySeen('ny'),
     color: 0xfff4d6,
   });
-  add('yard.paving', 'paving', [-4.2, -0.1, -1.0], [-0.1, 0, 5.0], 'A', 'box', {
+  add('yard.paving', 'paving', [-4.2, -0.1, -1.0], [0, 0, 5.0], 'A', 'box', {
     ...onlySeen('py'),
     color: 0xaeb0b2,
   });
