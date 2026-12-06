@@ -552,6 +552,13 @@ unverändert.
 - Eimer, Feuerlöscher und Leuchten bleiben prozedural (Modell-Pfad: STA-026). Das Aufräumen der
   gemeinsamen Quad-Hilfen in `decor.js` ist erledigt (`rect` und `frame` im Builder, Fix-Runde).
 
+- Koordinator-Entscheid 2026-12-06, Ergebnis der abschließenden Bild-Prüfung (nur medium und kleiner, nicht in STA-025b behoben; Optik entscheidet Zoe am Gerät):
+  - Schmaler Streifen Ausblick zwischen Fensterrahmen und Laibung, wenn ein Gassenfenster schräg gesehen wird.
+  - Benachbarte Gassenfenster zeigen denselben Baum gespiegelt; der Ausblick wirkt wiederholt.
+  - Auf „Niedrig" endet das nahe Hügelband am Anfang des Hof-Flügels in einem spitzen Keil.
+  - Die Fliesen der Waschecke heben sich kaum von der Wand ab; ihre Kante liegt knapp unter dem Fensterbrett.
+  - Das Schwalbennest (nur „Hoch") wirkt wie ein kleines dunkles Brett.
+
 ## Links
 - Konzept: [../concept.md](../concept.md) Regel 4 (ergänzt um die Ausstattung als Dekoration),
   Regeln 5, 6, 9, 10, 15, 18, 19, 21, 22, 26, 36; Nicht-Ziele (kein Weide- und Koppelbereich, kein
@@ -592,6 +599,6 @@ unverändert.
 
 ## Definition of Done
 - [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (offen: die Sicht-Prüfung steht auf „[?]“ bis zur QA der abschließenden Fix-Runde; Zoes Abnahme am Gerät steht unter „Offene Punkte“)
-- [ ] Quality Gates grün, Review ohne blocker/major (offen: nach der abschließenden Fix-Runde (siehe „Offene Punkte“) prüft eine frische QA; erst bei 0 blocker/major setzt der Koordinator diesen Haken)
+- [x] Quality Gates grün, Review ohne blocker/major (Koordinator 2026-12-06: abschließende Bild-Prüfung nach der letzten Fix-Runde ohne blocker/major; alle fünf Gates grün)
 - [x] Konzept/Doku nachgezogen (Nachweis: `docs/features/pferdestall/concept.md` (Regel 4, Änderungseintrag 2026-12-06 nennt STA-025b), `docs/specs/pferdestall/architecture.md` (Umsetzungswellen, `layout.js` in STA-025b), `docs/specs/pferdestall/STA-025-stall-details.md` und `docs/specs/pferdestall/STA-025-messwerte.md` (Messwerte, Entscheidungen der Review-Runden, geänderte Test-Erwartungen), Übergaben in den Tickets STA-011, STA-013a, STA-013b, STA-014a, STA-014b, STA-016a und STA-024)
 - [ ] PR/MR gemerged
