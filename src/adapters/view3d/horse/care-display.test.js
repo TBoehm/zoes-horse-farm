@@ -96,13 +96,25 @@ describe('material: the care program', () => {
     });
   }
 
-  it('has one noise octave on low and two plus fine crumbs on medium and high', () => {
+  it('has two noise octaves on low and a third plus fine crumbs on medium and high', () => {
     const text = (level) =>
       compile(createCoatMaterial(level, createCoatUniforms({ care: true }), { care: true }))
         .fragmentShader;
     // the second octave and the crumbs sit inside "#ifndef HORSE_LOW", which low does not compile
     expect(text('low')).toMatch(/#ifndef HORSE_LOW\n\s+n = n \* 0\.65/);
     expect(text('low')).toMatch(/#ifndef HORSE_LOW\n\s+float crumb/);
+  });
+
+  it('gives the sweat sheen no light-coat boost and a cap, so sweat never bleaches a grey', () => {
+    for (const level of ['low', 'medium', 'high']) {
+      const text = compile(
+        createCoatMaterial(level, createCoatUniforms({ care: true }), { care: true }),
+      ).fragmentShader;
+      // the boost multiplies the wet and shine part only; the sweat part is added capped
+      expect(text).toMatch(/hzSpec \* hzLit \* \(1\.0 \+ [\d.]+ \* hzLight\)/);
+      expect(text).toMatch(/min\(hzSpec \* hzGlossSweat, vec3\(0\.1000\)\)/);
+      expect(text).not.toMatch(/hzGlossSweat[^;]*hzLight/);
+    }
   });
 
   it('declares no variable with a reserved word of GLSL ES 3.0 (a shader that does not compile)', () => {

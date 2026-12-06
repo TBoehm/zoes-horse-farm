@@ -129,10 +129,22 @@ describe('blanket geometry', () => {
     }
   });
 
+  it('covers the shoulder at the side and the belly strip, wider than before', () => {
+    // the side (sin a = 0): the edge lies over the shoulder blade, far in front of the girth (z 0.26..0.42)
+    expect(blanketEdges(0).front).toBeGreaterThanOrEqual(0.7);
+    // the belly (sin a = -1): the walk of the legs (5 mm clearance, blanket-fit.test.js) limits the strip
+    const belly = blanketEdges(-Math.PI / 2);
+    expect(belly.front).toBeGreaterThanOrEqual(0.15);
+    expect(belly.rear).toBeLessThanOrEqual(-0.1);
+    expect(belly.front - belly.rear).toBeGreaterThanOrEqual(0.25);
+    // the top (sin a = 1): the front edge ends at the withers, behind the mane
+    expect(blanketEdges(Math.PI / 2).front).toBeLessThanOrEqual(0.4);
+  });
+
   it('ends in front of the tail root and behind the neck: the edges stay on the barrel', () => {
     for (let a = 0; a < Math.PI * 2; a += 0.1) {
       const { front, rear } = blanketEdges(a);
-      expect(front).toBeLessThan(0.7);
+      expect(front).toBeLessThan(0.9);
       expect(rear).toBeGreaterThan(-0.78);
       expect(front - rear).toBeGreaterThan(0.25);
     }

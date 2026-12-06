@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { BLANKET } from './care-look.js';
 import { TORSO_Z0, TORSO_Z1, makeTorso } from './geometry.js';
 import { MeshBuilder, buildShell, lerp, table } from './loft.js';
+import { smoothstep } from './math.js';
 import { PROFILES } from './profile.js';
 
 /** Grid of the shell per detail level: [rows along the body, columns around the barrel]. */
@@ -25,22 +26,31 @@ export const BLANKET_GRID = Object.freeze({
 });
 
 /** Distance (m) of the inside of the blanket from the torso surface, and the thickness of the cloth. */
-export const BLANKET_FIT = Object.freeze({ inset: 0.024, thickness: 0.008 });
+export const BLANKET_FIT = Object.freeze({
+  inset: 0.028,
+  thickness: 0.008,
+  // over the shoulder blade (it moves under the cloth in the walk) the cloth lies this much higher,
+  // from z = shoulderFrom to shoulderTo
+  shoulderLift: 0.021,
+  shoulderFrom: 0.4,
+  shoulderTo: 0.7,
+});
 
 // edge of the blanket by sin(a) around the barrel (1 top, 0 side, -1 belly): z in front and behind
 const FRONT = table([
   [-1, 0.16],
-  [-0.5, 0.24],
-  [-0.2, 0.4],
-  [0.1, 0.66],
-  [0.3, 0.56],
+  [-0.5, 0.22],
+  [-0.2, 0.36],
+  [0, 0.74],
+  [0.15, 0.58],
+  [0.3, 0.52],
   [0.5, 0.46],
   [1, 0.36],
 ]);
 const REAR = table([
   [-1, -0.1],
-  [-0.5, -0.12],
-  [-0.25, -0.2],
+  [-0.5, -0.1],
+  [-0.25, -0.22],
   [0, -0.5],
   [0.1, -0.66],
   [0.5, -0.64],
@@ -77,6 +87,12 @@ function rowFraction(i, rows, span) {
   return seam + (1 - 2 * seam) * ((i - 2) / (rows - 4));
 }
 
+/** Distance of the inside of the cloth from the torso at z: higher over the shoulder blade. */
+export function insetAt(z) {
+  const { inset, shoulderLift, shoulderFrom, shoulderTo } = BLANKET_FIT;
+  return inset + shoulderLift * smoothstep(shoulderFrom, shoulderTo, z);
+}
+
 /**
  * The blanket geometry for a detail level ('low' | 'medium' | 'high') and a size profile. Bones as
  * the torso: the weights are those of the torso loft at the base point.
@@ -87,18 +103,20 @@ export function buildBlanketGeometry(boneIndex, level = 'medium', profile = PROF
   const body = linear(BLANKET.body);
   const trim = linear(BLANKET.trim);
   const torso = makeTorso();
+  const zAt = (su, sv) => {
+    const { front, rear } = blanketEdges(sv * TAU);
+    return lerp(rear, front, rowFraction(Math.round(su * rows), rows, front - rear));
+  };
   buildShell(builder, torso, {
     nu: rows,
     nv: columns,
     closedV: true,
     map: (su, sv) => {
-      const a = sv * TAU;
-      const { front, rear } = blanketEdges(a);
-      const z = lerp(rear, front, rowFraction(Math.round(su * rows), rows, front - rear));
-      return [(z - TORSO_Z0) / (TORSO_Z1 - TORSO_Z0), a];
+      const z = zAt(su, sv);
+      return [(z - TORSO_Z0) / (TORSO_Z1 - TORSO_Z0), sv * TAU];
     },
-    thickness: () => BLANKET_FIT.inset + BLANKET_FIT.thickness,
-    inset: BLANKET_FIT.inset,
+    thickness: (su, sv) => insetAt(zAt(su, sv)) + BLANKET_FIT.thickness,
+    inset: (su, sv) => insetAt(zAt(su, sv)),
     attrs: (su) => {
       const row = Math.round(su * rows);
       return { color: row <= 1 || row >= rows - 1 ? trim : body };

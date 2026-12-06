@@ -62,6 +62,7 @@ import {
   sanitizeLook,
   startShine,
   stepShine,
+  stopShine,
   tackFade,
 } from './care-look.js';
 import { SIZES } from '../../../domain/horse/appearance.js';
@@ -639,8 +640,7 @@ export function createHorse(options = {}) {
     if (held.calmBlanket) {
       // a baked blanket of the pose before (size change): bake it again
       calmBlanketMesh.geometry = emptyGeometry;
-      cache.release(held.calmBlanket);
-      held.calmBlanket = null;
+      dropGeometry('calmBlanket');
     }
     held.calm = cacheKey('calmBody', 'low');
     const geometry = cache.acquire(held.calm, bakeCalmBody);
@@ -666,8 +666,7 @@ export function createHorse(options = {}) {
     phase = 'calm';
     if (care) {
       // no shine in the calm pose
-      shine.active = false;
-      shine.level = 0;
+      stopShine(shine);
       uniforms.uShine.value = 0;
     }
     refreshGear();

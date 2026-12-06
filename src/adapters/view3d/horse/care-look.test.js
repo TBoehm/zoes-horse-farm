@@ -6,6 +6,7 @@ import { SPOTS, TOOLS, TOOL_SPOTS, spotDirt } from '../../../domain/stable/groom
 import {
   BLANKET,
   DIRT,
+  DIRT_COLOR,
   SHINE,
   SPOT_ZONES,
   SWEAT,
@@ -13,9 +14,11 @@ import {
   createLook,
   bayer8,
   createShine,
+  foamOpacity,
+  lightness,
+  stopShine,
   dirtThreshold,
   dirtShift,
-  dirtTint,
   gearVisibility,
   legTop,
   sanitizeLook,
@@ -249,6 +252,10 @@ describe('dirt', () => {
     expect(dirtShift(0.3, back)).toBeLessThan(0);
     expect(dirtShift(1.0, back)).toBeGreaterThan(dirtShift(0.5, back));
     expect(dirtShift(1.9, back)).toBeGreaterThan(dirtShift(1.0, back));
+    // the top line stays almost clean at full dirt, the lower body is covered (a child sees dust and
+    // mud gather low, not a coat pattern)
+    expect(dirtThreshold(1) + dirtShift(1.75, back)).toBeGreaterThanOrEqual(0.72);
+    expect(dirtThreshold(1) + dirtShift(0.9, back)).toBeLessThanOrEqual(0.35);
     // the head has no height shift; hair and hooves are small, so they get bigger patches
     const head = SPOTS.indexOf('head');
     expect(dirtShift(2.0, head)).toBe(dirtShift(0.3, head));
@@ -264,26 +271,25 @@ describe('dirt', () => {
     }
   });
 
-  it('shows on every colour of every coat: dry earth on dark ground, dark mud on light ground', () => {
+  it('shows on every colour of every coat: one earth colour that stands out from all grounds', () => {
     for (const coat of COATS) {
       const params = coatParams(coat);
       for (const key of COAT_COLOURS) {
         const ground = linearOf(params[key]);
-        const dirty = mix(ground, dirtTint(ground), DIRT.opacity);
+        const dirty = mix(ground, DIRT_COLOR, DIRT.opacity);
         expect(deltaE(ground, dirty), `${coat} ${key}`).toBeGreaterThanOrEqual(15);
       }
     }
-    // earth is a brown, lighter than a dark ground and darker than a light one
-    expect(luma(dirtTint(linearOf([0.05, 0.05, 0.05])))).toBeGreaterThan(0.1);
-    expect(luma(dirtTint(linearOf([0.9, 0.9, 0.9])))).toBeLessThan(0.2);
-    for (const ground of [
-      [0.05, 0.05, 0.05],
-      [0.9, 0.9, 0.9],
-    ]) {
-      const [r, g, b] = dirtTint(linearOf(ground));
-      expect(r).toBeGreaterThan(g);
-      expect(g).toBeGreaterThan(b);
-    }
+    // earth is a brown: lighter than black and darker than white
+    expect(luma(DIRT_COLOR)).toBeGreaterThan(0.1);
+    expect(luma(DIRT_COLOR)).toBeLessThan(0.2);
+    const [r, g, b] = DIRT_COLOR;
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
+  });
+
+  it('shows less on long hair than on the body', () => {
+    expect(DIRT.hairOpacity).toBeLessThanOrEqual(0.6);
   });
 });
 
@@ -320,12 +326,38 @@ describe('sweat', () => {
     expect(sweatFoam(rest(0, 1.55, -0.27), NONE, NO_FACE)).toBeGreaterThan(0.3); // rear rim
   });
 
+  it('keeps the lather to narrow bands: the rims, a girth strip, the neck, never the whole pad', () => {
+    let covered = 0;
+    let samples = 0;
+    for (let z = SWEAT.saddle.z0; z <= SWEAT.saddle.z1; z += 0.01) {
+      samples += 1;
+      if (sweatFoam(rest(0, 1.55, z), NONE, NO_FACE) > 0.3) covered += 1;
+    }
+    // along the pad (0.85 m): the two rims (0.05 m each) and the girth strip (0.10 m), a third at most
+    expect(covered / samples).toBeLessThan(0.35);
+    expect(SWEAT.girth.z1 - SWEAT.girth.z0).toBeLessThanOrEqual(0.12);
+    expect(SWEAT.saddle.rim).toBeLessThanOrEqual(0.06);
+  });
+
+  it('draws the lather as long streaks along the body, not as dashes or dots', () => {
+    expect(SWEAT.foamScale[0] / SWEAT.foamScale[2]).toBeGreaterThanOrEqual(15);
+    expect(SWEAT.foamScale[0]).toBe(SWEAT.foamScale[1]);
+  });
+
+  it('shows the lather faintly on a dark coat and more on a light one', () => {
+    const black = linearOf(coatParams('black').base);
+    const white = linearOf([0.9, 0.9, 0.88]);
+    expect(lightness(black)).toBeLessThan(0.2);
+    expect(foamOpacity(black)).toBeLessThanOrEqual(0.1);
+    expect(foamOpacity(white)).toBeGreaterThanOrEqual(0.25);
+    expect(foamOpacity(white)).toBeLessThanOrEqual(0.5);
+  });
+
   it('makes the damp coat clearly darker where the mask is 1, as the main signal of the sweat', () => {
     expect(SWEAT.darken).toBeGreaterThanOrEqual(0.4);
     expect(SWEAT.darken).toBeLessThan(0.7);
     // the lather is a faint, streaky rim of it, not the main signal
     expect(SWEAT.foamOpacity).toBeLessThanOrEqual(0.5);
-    expect(SWEAT.foamScale[2]).toBeLessThan(SWEAT.foamScale[0]);
   });
 });
 
@@ -416,8 +448,9 @@ describe('shine', () => {
     expect(shine.level).toBe(0);
     startShine(shine);
     stepShine(shine, 1);
-    shine.active = false;
-    shine.level = 0;
+    expect(shine.level).toBe(1);
+    stopShine(shine);
+    expect(shine).toEqual(createShine());
     stepShine(shine, 1);
     expect(shine.level).toBe(0);
   });
@@ -516,13 +549,15 @@ describe('gear', () => {
     }
   });
 
-  it('fades the saddle gear in steadily: 0 at t = 0, 1 at t = 1', () => {
+  it('fades the saddle gear in steadily inside a short dithered phase: 0 at t = 0, 1 at t = 1', () => {
     expect(tackFade(0)).toBe(0);
     expect(tackFade(1)).toBe(1);
     let last = 0;
     for (let t = 0.01; t <= 1.0001; t += 0.01) {
       const v = tackFade(t);
-      expect(v).toBeGreaterThan(last);
+      // the dithered phase is short: nothing before 0.2, complete from 0.8
+      if (t > 0.21 && t < 0.79) expect(v).toBeGreaterThan(last);
+      else expect(v).toBeGreaterThanOrEqual(last);
       expect(v - last).toBeLessThan(0.05);
       last = v;
     }
