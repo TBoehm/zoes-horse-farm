@@ -553,7 +553,7 @@ const BOWL_WALL_THICKNESS = 0.02;
 const GAUGE_WIDTH_M = 0.07; // blue column of the level gauge
 const GAUGE_STAND_M = 0.012; // the column starts this far under the lowest water level
 const GAUGE_STRETCH = 7; // the column is this many times as tall as the water is over its foot
-const GAUGE_FRAME_HEIGHT_M = 0.36; // holds the full column with about 1 cm to spare
+const GAUGE_FRAME_HEIGHT_M = 0.36; // holds the full column with 1.4 cm to spare
 const GAUGE_FRAME_HALF_WIDTH_M = 0.05;
 const GAUGE_FRAME_DEPTH_M = 0.03;
 /** Distance of the face of the gauge column from the rear wall. */

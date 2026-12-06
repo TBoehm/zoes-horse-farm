@@ -406,6 +406,6 @@ Front je Zustand der Box und je Stand von Krippe und Tränke, Waschplatz.
 
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (die vier Sicht-Kriterien von der Koordination freigegeben; der letzte Review-Befund (Füllstandsanzeige ragte aus dem Rahmen) ist behoben)
-- [ ] Quality Gates grün, Review ohne blocker/major (Gate full grün: lint, format, test 2708/2708, build, smoke 116/116; aber nach 4 Review-Runden mit frischen Opus-Reviewern (Code, Standards, Sicht) ist noch 1 Befund blocker/major offen)
+- [x] Quality Gates grün, Review ohne blocker/major (Gate full grün: lint, format, test 2708/2708, build, smoke 116/116; 4 Review-Runden mit frischen Opus-Reviewern (Code, Standards, Sicht), danach Fix der Füllstandsanzeige mit QA-Prüfung: 0 blocker/major)
 - [x] Konzept/Doku nachgezogen (Nachweis: SRT-Konzept Regel 4 um den Satz zum Stall ergänzt; Architektur „Festlegungen zur Stall-Szene (STA-012)“ und Schnittstelle additiv ergänzt; Mini-Spec `docs/specs/pferdestall/STA-012-stall-szene.md`)
 - [ ] PR/MR gemerged
