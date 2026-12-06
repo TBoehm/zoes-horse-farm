@@ -219,8 +219,10 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   und feucht. Ohne „verschwitzt" ist davon nichts zu sehen (Regel 15).
   (Nachweis: `care-look.test.js` „covers the saddle area, the girth, the sides of the neck and the
   chest“, „leaves head, legs, hooves, hair, eyes and the croup alone“, „makes the damp coat
-  clearly darker where the mask is 1“; Bilder `sweat` (Sattellage und Hals dunkler mit feuchtem
-  Schimmer))
+  clearly darker where the mask is 1“, „keeps the sheen cap of the sweat small on every coat
+  except black“; Bild-Prüfung `render-care.mjs sweatdark` (alle Farben außer Rappe, `low`/`high`,
+  Pferd und Pony, Seitenkamera: mindestens 90 % der geänderten Pixel dunkler, höchstens 10 % mehr
+  als 10 % heller); Bilder `sweat` (Sattellage und Hals dunkler mit feuchtem Schimmer))
 - [x] Schweiß ist auf jeder der 7 Fellfarben zu erkennen (Regeln 11, 15).
   (Nachweis: Bild-Prüfung `render-care.mjs` am Stand 54287ee `checks2`: Schweiß ändert auf allen 7
   Farben `low`/`high` sichtbar Pixel (16 763–22 041; Rappe 490/557 als feuchter Schimmer und

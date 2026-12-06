@@ -8,25 +8,27 @@ import {
   DIRT,
   DIRT_COLOR,
   SHINE,
+  SPOT,
   SPOT_ZONES,
   SWEAT,
   WET,
-  createLook,
   bayer8,
+  createLook,
   createShine,
-  foamOpacity,
-  lightness,
-  stopShine,
-  dirtThreshold,
   dirtShift,
+  dirtThreshold,
+  foamOpacity,
   gearVisibility,
   legTop,
+  lightness,
   sanitizeLook,
   shineLevel,
   spotAt,
   startShine,
   stepShine,
+  stopShine,
   sweatFoam,
+  sweatGlossCap,
   sweatMask,
   sweatSheen,
   tackFade,
@@ -36,8 +38,6 @@ import { coatParams } from './coats.js';
 import { buildBodyGeometry, torsoSection } from './geometry.js';
 import { PROFILES } from './profile.js';
 import { createSkeletonBones } from './skeleton.js';
-
-const SPOT = Object.fromEntries(SPOTS.map((name, i) => [name, i]));
 
 // Which spots touch each other on the animal: a vertex may only ever be put into its own spot or a
 // neighbour (never left for right, front for hind, mane for tail, hoof for a non-leg).
@@ -346,6 +346,15 @@ describe('sweat', () => {
   it('keeps the sweat sheen faint: the dark damp coat is the main sign', () => {
     expect(SWEAT.gloss).toBeLessThanOrEqual(0.3);
     expect(SWEAT.glossCap).toBeLessThanOrEqual(0.06);
+  });
+
+  it('keeps the sheen cap of the sweat small on every coat except black, so the damp coat stays darker', () => {
+    const cap = (coat) => sweatGlossCap(linearOf(coatParams(coat).base));
+    expect(cap('black')).toBeCloseTo(SWEAT.glossCap, 6);
+    for (const coat of COATS.filter((c) => c !== 'black')) {
+      expect(cap(coat), coat).toBeLessThanOrEqual(SWEAT.glossCapCoat + 1e-6);
+    }
+    expect(SWEAT.glossCapCoat).toBeLessThan(SWEAT.glossCap / 4);
   });
 
   it('puts the lather on the girth, the neck and the rims of the saddle area only', () => {

@@ -182,6 +182,13 @@ export const DIRT = Object.freeze({
   scaleBroad: 0.4,
   broadShare: 0.4,
   scaleFine: 15,
+  // small spots get finer patches: the noise scale factor of a hoof and of a leg (1 elsewhere)
+  patchScale: Object.freeze({ hoof: 3.2, leg: 2.0 }),
+  // the crumbs are a band of a third noise; they join a patch from `crumbReach` below its threshold
+  crumbBand: Object.freeze([0.76, 0.88]),
+  crumbReach: 0.12,
+  // the face front shows less dirt, fading in over this range of the face coordinate
+  faceFade: Object.freeze([0.1, 0.5]),
   crumbs: 70,
 });
 
@@ -248,6 +255,11 @@ export const SWEAT = Object.freeze({
   // the sweat shine is a faint sheen (the dark, damp coat is the main sign): only the narrow lobe, no
   // light-coat boost, and a cap so a convex joint cannot blow out
   glossCap: 0.06,
+  // on every coat but black the cap is far smaller: a flat sheen added to a mid-dark damp coat
+  // lifts it above the clean coat (a pale grey "saddle pad"); black has no other sign. The cap
+  // falls between the two luminances (linear) of the ground colour.
+  glossCapCoat: 0.006,
+  glossCapLuma: Object.freeze([0.012, 0.03]),
   saddle: Object.freeze({
     z0: -0.3,
     z1: 0.55,
@@ -312,10 +324,22 @@ export function foamOpacity(ground) {
   return lerp(SWEAT.foamOpacityDark, SWEAT.foamOpacity, lightness(ground));
 }
 
+/** The cap of the sweat sheen on a ground colour (linear rgb): full on black, small on every other coat. */
+export function sweatGlossCap(ground) {
+  return lerp(
+    SWEAT.glossCap,
+    SWEAT.glossCapCoat,
+    smoothstep(SWEAT.glossCapLuma[0], SWEAT.glossCapLuma[1], luminance(ground)),
+  );
+}
+
 /** GLSL text: `vec3 hzSweatZone(vec3 p, int spot)` is (sweat, lather, sheen); it needs SPOT_GLSL's spot. */
 export const SWEAT_GLSL = /* glsl */ `
 float hzBand(float v, float lo, float hi, float e){
   return smoothstep(lo - e, lo + e, v) * (1.0 - smoothstep(hi - e, hi + e, v));
+}
+float hzSweatCap(vec3 ground){
+  return mix(${g(SWEAT.glossCap)}, ${g(SWEAT.glossCapCoat)}, smoothstep(${g(SWEAT.glossCapLuma[0])}, ${g(SWEAT.glossCapLuma[1])}, dot(ground, vec3(0.2126, 0.7152, 0.0722))));
 }
 float hzFoamOpacity(float light){
   return mix(${g(SWEAT.foamOpacityDark)}, ${g(SWEAT.foamOpacity)}, light);

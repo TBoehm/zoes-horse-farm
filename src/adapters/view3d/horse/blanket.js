@@ -8,7 +8,7 @@
 // The shape is the torso loft itself: the inside lies `insetAt(z)` above the torso surface
 // (`BLANKET_FIT.inset`, higher over the shoulder blade) and the cloth is `BLANKET_FIT.thickness`
 // thick, so nothing of the coat shows through, and nothing that is not covered
-// touches it). The front and rear edge run along the angle around the barrel: at the top the front
+// touches it. The front and rear edge run along the angle around the barrel: at the top the front
 // edge ends at the withers, at the sides it covers the shoulder to the girth, below it ends behind
 // the elbows; the rear edge ends in front of the tail root, at the sides over the haunch, below in
 // front of the fold of the stifle. A pony is made from the same table through `profile.place`.

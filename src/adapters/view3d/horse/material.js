@@ -199,6 +199,7 @@ uniform float uSweat, uWet, uShine;
 float hzGloss = 0.0;
 float hzGlossSweat = 0.0;
 float hzLight = 0.0;
+float hzSweatCapV = 0.0;
 ${SPOT_GLSL}
 ${DIRT_GLSL}
 ${SWEAT_GLSL}
@@ -208,6 +209,7 @@ vec3 horseCare(vec3 col){
   vec3 p = vRest;
   int spot = hzSpot(p, vMat, vFace);
   hzLight = hzLightness(col);
+  hzSweatCapV = hzSweatCap(col);
   float gloss = 0.0;
   float glossSweat = 0.0;
   if (uWet > 0.0) {
@@ -231,7 +233,7 @@ vec3 horseCare(vec3 col){
     float a = uDirt[spot];
     if (a > 0.0) {
       // small spots (legs, hooves) get finer patches
-      float k = spot >= ${SPOT.hoofFL} ? 3.2 : (spot >= ${SPOT.legFL} && spot <= ${SPOT.legHR} ? 2.0 : 1.0);
+      float k = spot >= ${SPOT.hoofFL} ? ${f(DIRT.patchScale.hoof)} : (spot >= ${SPOT.legFL} && spot <= ${SPOT.legHR} ? ${f(DIRT.patchScale.leg)} : 1.0);
       float n = hzNoise(p * ${f(DIRT.scale)} * k + vec3(5.1, 2.3, 9.7));
       // a second, broader octave: the patches differ in size
       n = mix(n, hzNoise(p * ${f(DIRT.scale * DIRT.scaleBroad)} * k + vec3(3.7, 6.1, 1.9)), ${f(DIRT.broadShare)});
@@ -243,10 +245,10 @@ vec3 horseCare(vec3 col){
       thr += hzDirtShift(p.y, spot);
       float dirtPatch = smoothstep(thr, thr + ${f(DIRT.edge)}, n01);
 #ifndef HORSE_LOW
-      float crumb = smoothstep(0.76, 0.88, hzNoise(p * ${f(DIRT.crumbs)} + 2.0)) * smoothstep(thr - 0.12, thr, n01);
+      float crumb = smoothstep(${f(DIRT.crumbBand[0])}, ${f(DIRT.crumbBand[1])}, hzNoise(p * ${f(DIRT.crumbs)} + 2.0)) * smoothstep(thr - ${f(DIRT.crumbReach)}, thr, n01);
       dirtPatch = max(dirtPatch, crumb);
 #endif
-      if (spot == ${SPOT.head}) dirtPatch *= mix(1.0, ${f(DIRT.faceFront)}, smoothstep(0.1, 0.5, vFace.z));
+      if (spot == ${SPOT.head}) dirtPatch *= mix(1.0, ${f(DIRT.faceFront)}, smoothstep(${f(DIRT.faceFade[0])}, ${f(DIRT.faceFade[1])}, vFace.z));
       // the patch is mottled: the fine noise takes part of its opacity away
       float mottle = 1.0 - ${f(DIRT.mottle)} * (hzNoise(p * ${f(DIRT.crumbs * 0.5)} + 7.0) * 0.5 + 0.5);
       col = mix(col, hzDirtColor, dirtPatch * ${f(DIRT.opacity)} * mottle * mix(1.0, ${f(DIRT.hairOpacity)}, vMat.x));
@@ -400,7 +402,7 @@ vRest = aRest; vMat = aMat; vFace = aFace;`,
       hzSpecNarrow += directionalLights[i].color * hzNarrow * hzLambert;
     }
     float hzLit = hzGloss - hzGlossSweat;
-    totalEmissiveRadiance += hzSpec * hzLit * (1.0 + ${f(WET.lightGain)} * hzLight) + min(hzSpecNarrow * hzGlossSweat, vec3(${f(SWEAT.glossCap)}));
+    totalEmissiveRadiance += hzSpec * hzLit * (1.0 + ${f(WET.lightGain)} * hzLight) + min(hzSpecNarrow * hzGlossSweat, vec3(hzSweatCapV));
   }
 #endif`,
       );

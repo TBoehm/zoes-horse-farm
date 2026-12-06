@@ -159,6 +159,7 @@ describe('blanket geometry', () => {
           blanket: buffers(blanket),
           rest: body.attributes.aRest.array,
           families: vertexFamilies(body, names, level),
+          outsideMargin: 0, // at rest nothing pokes through up to the edge itself
         });
         const { covered, free } = result;
         expect(covered.count).toBeGreaterThan(60);

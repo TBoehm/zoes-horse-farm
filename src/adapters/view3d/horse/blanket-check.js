@@ -134,7 +134,15 @@ export function aboveOuterFace(point, position, index, tolerance = 0.0005) {
  *   free      the vertices of neck, head, legs, hooves, mane and tail: the nearest hit of a ray of
  *             `reach` metres along their normal ({ count, nearest, family, vertex })
  */
-export function measureFit({ body, blanket, rest, families, reach = 0.04, margin = 0.05 }) {
+export function measureFit({
+  body,
+  blanket,
+  rest,
+  families,
+  reach = 0.04,
+  margin = 0.05,
+  outsideMargin = margin,
+}) {
   const covered = { count: 0, minT: Infinity, maxT: 0, outside: 0, missing: 0 };
   const free = { count: 0, nearest: Infinity, family: null, vertex: -1 };
   const count = families.length;
@@ -148,7 +156,12 @@ export function measureFit({ body, blanket, rest, families, reach = 0.04, margin
       continue;
     }
     const restPoint = [rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]];
-    if ((trunk || upper) && !underBlanket(restPoint, margin)) continue;
+    // the distance band and the missing hits skip a strip of `margin` along the edge (rays on the
+    // coarse grid leave through it); "pokes through" is counted up to `outsideMargin` of the edge
+    // (as `margin` by default; at rest 0 holds, see blanket.test.js; in motion the shoulder moves
+    // under the cloth edge, so the strip of the edge is left out there, see the spec)
+    const inCore = !(trunk || upper) || underBlanket(restPoint, margin);
+    if ((trunk || upper) && !underBlanket(restPoint, outsideMargin)) continue;
     origin[0] = body.position[i * 3];
     origin[1] = body.position[i * 3 + 1];
     origin[2] = body.position[i * 3 + 2];
@@ -169,10 +182,11 @@ export function measureFit({ body, blanket, rest, families, reach = 0.04, margin
         covered.outside += 1;
       }
     } else if (trunk) {
-      covered.count += 1;
-      if (!result) covered.missing += 1;
-      else if (result.facing >= 0) covered.outside += 1;
-      else {
+      if (inCore) covered.count += 1;
+      if (!result) {
+        if (inCore) covered.missing += 1;
+      } else if (result.facing >= 0) covered.outside += 1;
+      else if (inCore) {
         covered.minT = Math.min(covered.minT, result.t);
         covered.maxT = Math.max(covered.maxT, result.t);
       }
