@@ -8,6 +8,7 @@ import {
   horseParts,
   horseTriangles,
 } from './render-metrics.js';
+import { PROFILES } from './profile.js';
 import { createSkeletonBones } from './skeleton.js';
 
 const DETAILS = ['low', 'medium', 'high'];
@@ -154,6 +155,40 @@ describe('horseGeometryBytes', () => {
     expect(horseGeometryBytes([{}])).toBe(body('low') + boneTexture);
     expect(horseGeometryBytes([{ size: 'giraffe' }, { size: 'horse' }])).toBe(
       body('low') + 2 * boneTexture,
+    );
+  });
+});
+
+describe('pony rows (STA-009)', () => {
+  const { index } = createSkeletonBones();
+
+  it('match the real pony geometries and are not larger than the horse rows', () => {
+    for (const detail of DETAILS) {
+      const body = buildBodyGeometry(index, detail, PROFILES.pony);
+      const tack = buildTackGeometry(index, detail, PROFILES.pony);
+      expect(HORSE_GEOMETRY.pony.body[detail]).toEqual(rowOf(body));
+      expect(HORSE_GEOMETRY.pony.tack[detail]).toEqual(rowOf(tack));
+      for (const part of ['body', 'tack']) {
+        for (const key of ['vertices', 'triangles', 'bytes'])
+          expect(HORSE_GEOMETRY.pony[part][detail][key]).toBeLessThanOrEqual(
+            HORSE_GEOMETRY.horse[part][detail][key],
+          );
+      }
+    }
+    const low = buildBodyGeometry(index, 'low', PROFILES.pony);
+    expect(HORSE_GEOMETRY.pony.calmBody.low).toEqual(rowOf(low, ['skinIndex', 'skinWeight']));
+  });
+
+  it('count the pony as a size of its own', () => {
+    expect(horseTriangles({ size: 'pony', detail: 'medium' })).toBe(
+      HORSE_GEOMETRY.pony.body.medium.triangles,
+    );
+    expect(Object.isFrozen(HORSE_GEOMETRY.pony.body.low)).toBe(true);
+    const horses = [{ size: 'horse' }, { size: 'pony' }, { size: 'pony' }];
+    expect(horseGeometryBytes(horses)).toBe(
+      HORSE_GEOMETRY.horse.body.low.bytes +
+        HORSE_GEOMETRY.pony.body.low.bytes +
+        3 * HORSE_EXTRAS.boneTextureBytes,
     );
   });
 });

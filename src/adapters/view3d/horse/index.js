@@ -25,7 +25,12 @@
 //   geometryCache  shared geometry per (part, detail, size), see geometry-cache.js; without one the
 //              horse keeps a private cache. The owner of a shared cache disposes it after the horses.
 //   cull       body and tack are frustum-culled with the fixed horse.boundingSphere
-//   size       accepted; the horse is shown as 'horse' until STA-009 (horse.size tells what is shown)
+//   size       'horse' (default) or 'pony' (STA-009, profile.js): the pony is built from the same
+//              tables through the `place` map of its profile, with the leg meters, the cadence and
+//              the jump poses of its size, and the rider's seat lower; horse.size tells what is
+//              shown. horse.setAppearance({ size }) changes the size at once: bones, binding,
+//              rigs, seat, anchors and geometry follow, and the animal stands calm in the new size
+//              (a calm horse is baked again, a glide into the calm pose ends); coat and marking stay.
 //   horse.bones (name → bone), horse.boundingSphere, horse.tier
 //   care hooks: setLook, setBlanket, setTack, setCare do nothing yet; emote(kind) returns 0. They are
 //   filled by STA-010 (setLook, setBlanket, setTack) and STA-011 (setCare, emote).
@@ -37,6 +42,7 @@ import { createRider } from '../rider.js';
 import { createRng } from '../textures.js';
 import { normalizeAppearance } from './coats.js';
 import { bakeSkinnedGeometry } from './calm-geometry.js';
+import { SIZES } from '../../../domain/horse/appearance.js';
 import { createGeometryCache } from './geometry-cache.js';
 import { bitRingPoint, buildBodyGeometry, buildTackGeometry, reinRestPoint } from './geometry.js';
 import {
@@ -59,25 +65,22 @@ import { clamp, lerp, smoothstep } from './math.js';
 import { createLife, gestureHead, stepLife } from './life.js';
 import { createMotion, neckCarriage, stepMotion } from './motion.js';
 import {
-  JUMP_KEYS,
   LEG_OFFSET,
   POSE_KEYS,
   POSE_SIZE,
-  STOP_POSE,
   CONTACT_LEGS,
   applyContact,
   createContactState,
   jumpParam,
+  posesFor,
   resetContactState,
   samplePoses,
 } from './poses.js';
-import { EAR_ANCHOR, EYE, REST, SADDLE_SEAT, createSkeletonBones } from './skeleton.js';
+import { profileFor, restPoint } from './profile.js';
+import { EAR_ANCHOR, EYE, createSkeletonBones } from './skeleton.js';
 import { createReins } from './reins.js';
 import { GRAPHICS_LEVELS } from '../../../application/graphics-levels.js';
 import { releaseNow } from '../resilience.js';
-
-/** Distance body centre → simulation reference point (ground below the forelegs). */
-const ORIGIN_OFFSET_Z = REST.front.hoof[2];
 
 const LEG_PREFIX = ['L', 'R', 'L', 'R'];
 
@@ -90,7 +93,6 @@ const BOUNDS = Object.freeze({ center: [0, 1.0, 0], radius: 2.3 });
 const CALM_SETTLE_S = 0.4;
 // The state of the calm pose: standing on four hooves
 const HALT = Object.freeze({ gait: 'halt', speed: 0, turnRate: 0, y: 0 });
-const SIZES = Object.freeze(['horse']); // STA-009 adds 'pony'
 const TIERS = Object.freeze(['full', 'calm']);
 
 // Dust strength of a footfall per gait (a landing after a jump is always stronger)
@@ -147,8 +149,12 @@ export function createHorse(options = {}) {
     cull = false,
     tier: tier0 = 'full',
   } = options;
-  // the shown size is always 'horse' until STA-009 builds the pony; the key carries the shown size
-  const size = SIZES[0];
+  // the shown size (profile.js); the geometry keys carry it
+  let profile = profileFor(options.size);
+  let size = profile.size;
+  // distance body centre → simulation reference point (ground below the forelegs)
+  let originOffset = profile.rest.front.hoof[2];
+  let poses = posesFor(profile); // key poses and hoof reference points of the size
   const ownCache = !geometryCache;
   const cache = geometryCache ?? createGeometryCache({ release });
   let tier = TIERS.includes(tier0) ? tier0 : 'full'; // the tier that was asked for last
@@ -161,10 +167,10 @@ export function createHorse(options = {}) {
   object.name = 'horse';
   const rig = new THREE.Group();
   rig.name = 'horse-rig';
-  rig.position.z = -ORIGIN_OFFSET_Z;
+  rig.position.z = -originOffset;
   object.add(rig);
 
-  const skel = createSkeletonBones();
+  const skel = createSkeletonBones(profile);
   const B = skel.bones;
   rig.add(skel.root);
   object.updateMatrixWorld(true);
@@ -195,23 +201,38 @@ export function createHorse(options = {}) {
   let calmMesh = null; // 'horse-calm', made when the horse is calm for the first time
 
   // leg rigs in the local frames of spineFront / spineRear
-  const F = REST.front;
-  const H = REST.hind;
-  const frontRig = makeFrontRig(
-    rigPoint(F.scapula, REST.spineFront),
-    rigPoint(F.shoulder, REST.spineFront),
-    rigPoint(F.elbow, REST.spineFront),
-    rigPoint(F.knee, REST.spineFront),
-    rigPoint(F.fetlock, REST.spineFront),
-    rigPoint(F.hoof, REST.spineFront),
-  );
-  const hindRig = makeHindRig(
-    rigPoint(H.hip, REST.spineRear),
-    rigPoint(H.stifle, REST.spineRear),
-    rigPoint(H.hock, REST.spineRear),
-    rigPoint(H.fetlock, REST.spineRear),
-    rigPoint(H.hoof, REST.spineRear),
-  );
+  let frontRig = null;
+  let hindRig = null;
+  const legX = [0, 0, 0, 0];
+  const legZ = [0, 0, 0, 0];
+  /** Rigs and hoof positions from the rest pose of the profile (made again on a size change). */
+  function makeRigs() {
+    const R = profile.rest;
+    const F = R.front;
+    const H = R.hind;
+    frontRig = makeFrontRig(
+      rigPoint(F.scapula, R.spineFront),
+      rigPoint(F.shoulder, R.spineFront),
+      rigPoint(F.elbow, R.spineFront),
+      rigPoint(F.knee, R.spineFront),
+      rigPoint(F.fetlock, R.spineFront),
+      rigPoint(F.hoof, R.spineFront),
+    );
+    hindRig = makeHindRig(
+      rigPoint(H.hip, R.spineRear),
+      rigPoint(H.stifle, R.spineRear),
+      rigPoint(H.hock, R.spineRear),
+      rigPoint(H.fetlock, R.spineRear),
+      rigPoint(H.hoof, R.spineRear),
+    );
+    legX[0] = F.hoof[0];
+    legX[1] = -F.hoof[0];
+    legX[2] = H.hoof[0];
+    legX[3] = -H.hoof[0];
+    legZ[0] = legZ[1] = F.hoof[2];
+    legZ[2] = legZ[3] = H.hoof[2];
+  }
+  makeRigs();
   const legBones = [0, 1, 2, 3].map((i) => {
     const p = LEG_PREFIX[i];
     return i < 2
@@ -221,33 +242,42 @@ export function createHorse(options = {}) {
   // femur: counter-roll about z first, then the IK swing about x (see the pelvis in update)
   legBones[2][0].rotation.order = 'ZYX';
   legBones[3][0].rotation.order = 'ZYX';
-  const legX = [F.hoof[0], -F.hoof[0], H.hoof[0], -H.hoof[0]];
-  const legZ = [F.hoof[2], F.hoof[2], H.hoof[2], H.hoof[2]];
 
-  // rider on the saddle
+  // rider on the saddle (the seat of the size)
   let rider = null;
+  const seatRider = () => {
+    const [sx, sy, sz] = profile.seat;
+    const r = profile.rest.root;
+    rider.object.position.set(sx - r[0], sy - r[1], sz - r[2]);
+  };
   if (withRider) {
     rider = createRider({ quality: level, release });
-    rider.object.position.set(
-      SADDLE_SEAT.x - REST.root[0],
-      SADDLE_SEAT.y - REST.root[1],
-      SADDLE_SEAT.z - REST.root[2],
-    );
+    seatRider();
     B.root.add(rider.object);
   }
 
   // ear anchor (rider view), looking forward
   const earAnchor = new THREE.Object3D();
   earAnchor.name = 'horse-ear-anchor';
-  const earLocal = EAR_ANCHOR().sub(new THREE.Vector3(...REST.head));
-  earAnchor.position.copy(earLocal);
   B.head.add(earAnchor);
 
   // reins (dynamic, bit → hands or neck)
   const reins = withTack ? createReins() : null;
   if (reins) rig.add(reins.mesh);
-  const bitLocal = [1, -1].map((s) => bitRingPoint(s).sub(new THREE.Vector3(...REST.head)));
-  const restLocal = [1, -1].map((s) => reinRestPoint(s).sub(new THREE.Vector3(...REST.spineFront)));
+  const bitLocal = [new THREE.Vector3(), new THREE.Vector3()];
+  const restLocal = [new THREE.Vector3(), new THREE.Vector3()];
+  const placed = (v) => new THREE.Vector3(...restPoint(profile, v.toArray()));
+  /** Anchors that are given in the reference space: ear anchor, bit rings, resting point of the reins. */
+  function placeAnchors() {
+    const head = new THREE.Vector3(...profile.rest.head);
+    const front = new THREE.Vector3(...profile.rest.spineFront);
+    earAnchor.position.copy(placed(EAR_ANCHOR()).sub(head));
+    [1, -1].forEach((s, i) => {
+      bitLocal[i].copy(placed(bitRingPoint(s))).sub(head);
+      restLocal[i].copy(placed(reinRestPoint(s))).sub(front);
+    });
+  }
+  placeAnchors();
 
   /** Takes the geometry of `part` for the current level; the old one is given back first. */
   function swapGeometry(mesh, part, build) {
@@ -258,7 +288,7 @@ export function createHorse(options = {}) {
 
   function applyQuality({ geometry = true } = {}) {
     const remake = materialLevel !== level;
-    if (geometry) swapGeometry(body, 'body', () => buildBodyGeometry(skel.index, level));
+    if (geometry) swapGeometry(body, 'body', () => buildBodyGeometry(skel.index, level, profile));
     if (remake) {
       release(body.material);
       body.material = createCoatMaterial(level, uniforms);
@@ -266,7 +296,7 @@ export function createHorse(options = {}) {
     // Always bind with the rest-pose matrix: the object may have been moved since (quality change)
     body.bind(skeleton, bindMatrix);
     if (tack) {
-      if (geometry) swapGeometry(tack, 'tack', () => buildTackGeometry(skel.index, level));
+      if (geometry) swapGeometry(tack, 'tack', () => buildTackGeometry(skel.index, level, profile));
       if (remake) {
         release(tack.material);
         tack.material = createVertexColorMaterial(level, 0.55);
@@ -284,7 +314,7 @@ export function createHorse(options = {}) {
   const bindMatrix = body.matrixWorld.clone();
   applyQuality({ geometry: tier !== 'calm' });
 
-  let motion = createMotion({ rng });
+  let motion = createMotion({ rng, profile });
   let life = createLife({ rng });
   const footfalls = [];
   const footfallPool = []; // the event objects, reused every frame
@@ -321,7 +351,7 @@ export function createHorse(options = {}) {
   const objMatrix = new THREE.Matrix4();
 
   const boundingSphere = new THREE.Sphere(
-    new THREE.Vector3(BOUNDS.center[0], BOUNDS.center[1], BOUNDS.center[2] - ORIGIN_OFFSET_Z),
+    new THREE.Vector3(BOUNDS.center[0], BOUNDS.center[1], BOUNDS.center[2] - originOffset),
     BOUNDS.radius,
   );
 
@@ -332,7 +362,7 @@ export function createHorse(options = {}) {
     rider,
     footfalls,
     update,
-    /** The shown size ('horse' until STA-009), see the size note above. */
+    /** The shown size ('horse' | 'pony'), see the size note above. */
     get size() {
       return size;
     },
@@ -350,10 +380,11 @@ export function createHorse(options = {}) {
       return out.set(ev.x, ev.y, ev.z).applyMatrix4(objMatrix);
     },
     setAppearance(a) {
-      // `size` is accepted and ignored until STA-009 (the horse is always shown as 'horse')
+      // coat and marking go to the shader at once; a size change rebuilds the animal (see applySize)
       const rest = { ...a };
       delete rest.size;
       appearance = applyAppearance(uniforms, { ...appearance, ...rest });
+      if (a && a.size !== undefined) applySize(SIZES.includes(a.size) ? a.size : 'horse');
     },
     setQuality(l) {
       if (!GRAPHICS_LEVELS.includes(l) || l === level) return;
@@ -409,7 +440,7 @@ export function createHorse(options = {}) {
 
   /** The animation state of a new horse: the next calm pose does not depend on what came before. */
   function resetAnimation() {
-    motion = createMotion({ rng });
+    motion = createMotion({ rng, profile });
     life = createLife({ rng });
     for (const limiters of legLimiters) {
       for (const limiter of limiters) {
@@ -501,7 +532,7 @@ export function createHorse(options = {}) {
   function bakeCalmBody() {
     object.updateMatrixWorld(true);
     const key = cacheKey('body', 'low');
-    const template = cache.acquire(key, () => buildBodyGeometry(skel.index, 'low'));
+    const template = cache.acquire(key, () => buildBodyGeometry(skel.index, 'low', profile));
     const baked = bakeSkinnedGeometry(template, body);
     cache.release(key);
     return baked;
@@ -557,6 +588,70 @@ export function createHorse(options = {}) {
     enterCalm();
   }
 
+  // --- size change -------------------------------------------------------------------------------
+
+  /**
+   * Shows the horse in another size (profile.js) at once: bones in the rest pose of the size, new
+   * inverse bind matrices and binding (the object counts as a unit while they are computed), rigs,
+   * hoof positions, seat of the rider, anchors, bounding sphere, then the geometry (the old keys are
+   * given back, the new ones taken), and last the calm pose of the new size from a fresh animation
+   * state. A calm horse is baked again; a glide into the calm pose ends at once. Nothing happens
+   * for the size that is shown.
+   */
+  function applySize(next) {
+    if (next === size) return;
+    profile = profileFor(next);
+    size = next;
+    poses = posesFor(profile);
+    originOffset = profile.rest.front.hoof[2];
+
+    // bones: rest pose of the new size (the hierarchy and the names are the same)
+    const fresh = createSkeletonBones(profile);
+    skel.list.forEach((bone, i) => {
+      const f = fresh.list[i];
+      bone.position.copy(f.position);
+      bone.quaternion.copy(f.quaternion);
+      bone.scale.set(1, 1, 1);
+      bone.userData.rest.copy(f.userData.rest);
+      if (f.userData.restQuaternion) bone.userData.restQuaternion.copy(f.userData.restQuaternion);
+    });
+    rig.position.z = -originOffset;
+    // binding: world matrices of the rest pose with the object as a unit, as when it was made
+    const { position, quaternion, scale } = object;
+    const saved = [position.clone(), quaternion.clone(), scale.clone()];
+    object.position.set(0, 0, 0);
+    object.quaternion.identity();
+    object.scale.set(1, 1, 1);
+    object.updateMatrixWorld(true);
+    skeleton.calculateInverses();
+    bindMatrix.copy(body.matrixWorld);
+    body.bind(skeleton, bindMatrix);
+    tack?.bind(skeleton, bindMatrix);
+    object.position.copy(saved[0]);
+    object.quaternion.copy(saved[1]);
+    object.scale.copy(saved[2]);
+    object.updateMatrixWorld(true);
+
+    makeRigs();
+    if (rider) seatRider();
+    placeAnchors();
+    boundingSphere.center.z = BOUNDS.center[2] - originOffset;
+
+    // geometry and pose
+    if (phase === 'calm') {
+      cache.release(held.calm);
+      held.calm = null;
+      poseCalm();
+      enterCalm();
+    } else {
+      // 'full' or gliding into the calm pose: the glide ends here
+      phase = 'full';
+      applyQuality();
+      poseCalm();
+      if (tier === 'calm') enterCalm();
+    }
+  }
+
   function limitLeg(leg, k, target, dt, planted) {
     const f = planted ? STANCE_LIMIT_FACTOR : 1;
     return limitJoint(
@@ -591,7 +686,7 @@ export function createHorse(options = {}) {
     let W = 0;
     let contactGroup = null; // the group of legs held at the pole of a knocked jump
     if (m.jumpWeight > 1e-3) {
-      samplePoses(JUMP_KEYS, m.jumpJ, tmpPose);
+      samplePoses(poses.jumpKeys, m.jumpJ, tmpPose);
       // knocked jump: the touching hooves go to the pole (rule 23)
       const j = state.jump;
       if (j && j.contact && j.contactAt) {
@@ -607,6 +702,7 @@ export function createHorse(options = {}) {
             w: m.jumpWeight,
           },
           { state: contactState, dt, fallen: !!j.fallen },
+          poses,
         );
         contactGroup = j.contact;
       } else {
@@ -615,13 +711,13 @@ export function createHorse(options = {}) {
       W += addPose(tmpPose, m.jumpWeight);
     }
     if (m.hopWeight > 1e-3) {
-      samplePoses(JUMP_KEYS, m.hopJ, tmpPose);
+      samplePoses(poses.jumpKeys, m.hopJ, tmpPose);
       const hw = m.hopWeight * (1 - m.jumpWeight);
       // hop = small jump: 40 % pose amplitude
       for (let i = 0; i < POSE_SIZE; i++) if (i !== PI.pivot) tmpPose[i] *= 0.4;
       W += addPose(tmpPose, hw);
     }
-    if (m.stopWeight > 1e-3) W += addPose(STOP_POSE, m.stopWeight * (1 - Math.min(1, W)));
+    if (m.stopWeight > 1e-3) W += addPose(poses.stopPose, m.stopWeight * (1 - Math.min(1, W)));
     if (W > 1) {
       for (let i = 0; i < POSE_SIZE; i++) pose[i] /= W;
       W = 1;
@@ -636,11 +732,11 @@ export function createHorse(options = {}) {
     const lift = m.body.bob * G + pose[PI.dy] + m.weights.halt * 0.004 * breath;
     const roll = m.lean + m.body.roll * G + m.runoutWeight * m.runoutDir * -0.1;
     const root = B.root;
-    const ry = REST.root[1] + lift;
+    const ry = profile.rest.root[1] + lift;
     const dz0 = -pivotZ;
     // rotation about (y = 0, z = pivotZ)
     root.position.set(
-      -Math.sin(roll) * REST.root[1],
+      -Math.sin(roll) * profile.rest.root[1],
       ry * Math.cos(pitch) - dz0 * Math.sin(pitch),
       pivotZ + ry * Math.sin(pitch) + dz0 * Math.cos(pitch),
     );
@@ -658,7 +754,7 @@ export function createHorse(options = {}) {
       // shifted hip (planar IK cannot correct a sideways offset).
       const hp = legBones[leg][0].position;
       const dx = hp.x * (Math.cos(pelvisRoll) - 1) - hp.y * Math.sin(pelvisRoll);
-      hipRoll[leg - 2] = -pelvisRoll + Math.asin(clamp(-dx / REST.hind.hip[1], -1, 1));
+      hipRoll[leg - 2] = -pelvisRoll + Math.asin(clamp(-dx / profile.rest.hind.hip[1], -1, 1));
       legBones[leg][0].rotation.z = hipRoll[leg - 2];
     }
     B.belly.scale.set(1 + 0.014 * breath, 1 + 0.01 * breath, 1);
@@ -763,7 +859,7 @@ export function createHorse(options = {}) {
     // leg straight and bend it in a single frame when the target comes back (see softReach)
     airborne += (smoothstep(0, AIRBORNE_RAMP, y) - airborne) * (1 - Math.exp(-AIRBORNE_RATE * dt));
     if (airborne < 1e-3) airborne = 0;
-    const soft = lerp(GROUND_SOFT_REACH, AIRBORNE_SOFT_REACH, airborne);
+    const soft = lerp(GROUND_SOFT_REACH, AIRBORNE_SOFT_REACH, airborne) * profile.softReach;
     for (let leg = 0; leg < 4; leg++) {
       const front = leg < 2;
       const rigL = front ? frontRig : hindRig;
@@ -879,7 +975,7 @@ export function createHorse(options = {}) {
         strength,
         legX[leg],
         groundY,
-        legZ[leg] + m.legs[leg].dz - ORIGIN_OFFSET_Z,
+        legZ[leg] + m.legs[leg].dz - originOffset,
       );
     }
     pushLanding(0, m.landing.front, 0.12, state.gait, groundY);
@@ -918,7 +1014,7 @@ export function createHorse(options = {}) {
         power,
         legX[leg],
         groundY,
-        legZ[leg] + reach - ORIGIN_OFFSET_Z,
+        legZ[leg] + reach - originOffset,
       );
     }
   }

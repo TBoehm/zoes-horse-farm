@@ -3,7 +3,15 @@
 // (index.js) turns this into bone rotations. Rule 24: everything here changes continuously – the
 // gait weights are critically damped springs, the legs keep their own phase and plant their hooves
 // (legs.js), jump and refusal weights follow smooth progress curves.
-import { GAITS, GAIT_KEYS, approach, blendedFrequency, bodySample, bump } from './gaits.js';
+import {
+  GAITS,
+  GAIT_KEYS,
+  approach,
+  blendedFrequency,
+  bodySample,
+  bump,
+  scaleOf,
+} from './gaits.js';
 import { allPlanted, blendGait, createLegModel, stepLegs } from './legs.js';
 import { clamp, smoothstep } from './math.js';
 import { jumpParam } from './poses.js';
@@ -56,10 +64,15 @@ function jumpWeightFor(J) {
   return smoothstep(0, JUMP_IN, J) * (1 - smoothstep(JUMP_OUT[0], JUMP_OUT[1], J));
 }
 
-/** options.rng: random numbers for the idle gestures (without it there are none). */
-export function createMotion({ rng = null } = {}) {
-  const model = createLegModel();
+/**
+ * options.rng: random numbers for the idle gestures (without it there are none); options.profile:
+ * the size (profile.js, default the horse): the leg meters and the cadence follow from it.
+ */
+export function createMotion({ rng = null, profile = null } = {}) {
+  const scale = scaleOf(profile);
+  const model = createLegModel(scale);
   return {
+    scale,
     weights: { halt: 1, walk: 0, trot: 0, canter: 0, back: 0 },
     springs: Object.fromEntries(GAIT_KEYS.map((k) => [k, createSpring(k === 'halt' ? 1 : 0)])),
     phi: 0,
@@ -160,7 +173,7 @@ export function stepMotion(m, dt, state) {
   // it fades with the moving gaits
   const vf = gait === 'halt' ? Math.max(v, 0.9 * Math.abs(turn)) : v;
   blendGait(m.model, w, v, vf, dt);
-  m.freq = moving ? m.model.fn : blendedFrequency(w, vf);
+  m.freq = moving ? m.model.fn : blendedFrequency(w, vf, m.scale);
   m.phi = (m.phi + m.freq * dt) % 1;
 
   // jump, hop, refusal
@@ -240,7 +253,7 @@ export function stepMotion(m, dt, state) {
       m.runoutWeight < 0.01 &&
       allPlanted(m.legs);
     const g = m.gesture.step(dt, calm);
-    if (g.id === 'paw' && g.weight > 0) scrapeHoof(m.legs[g.leg], g);
+    if (g.id === 'paw' && g.weight > 0) scrapeHoof(m.legs[g.leg], g, m.scale.len);
   }
 
   // body
@@ -277,12 +290,12 @@ export function stepMotion(m, dt, state) {
  * set down again. g.weight (0..1, smooth) scales the whole motion, so it starts and ends without
  * a pop.
  */
-function scrapeHoof(leg, g) {
+function scrapeHoof(leg, g, len) {
   const reach = smoothstep(0, 0.4, g.t) * (1 - smoothstep(g.duration - 0.45, g.duration, g.t));
   const drag = 0.5 + 0.5 * Math.cos(2 * Math.PI * 1.7 * (g.t - 0.4)); // 1 = forward, 0 = back
   const k = g.weight * reach;
-  leg.dz += k * (0.16 + 0.2 * drag);
-  leg.y += k * (0.05 + 0.07 * drag);
+  leg.dz += k * len * (0.16 + 0.2 * drag);
+  leg.y += k * len * (0.05 + 0.07 * drag);
   leg.flex += k * (0.9 + 0.3 * drag);
   leg.past += k * 0.7;
 }

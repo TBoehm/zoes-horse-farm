@@ -271,6 +271,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Wulst darunter; im Stand fällt das Lot vom Sitzbeinhöcker auf Sprunggelenk und hinteres
     Röhrbein. In Schritt, Trab und Galopp MUSS sich das Becken im Takt sichtbar mitbewegen (heben,
     senken, leicht kippen und rollen), statt starr zu bleiben.
+    Das Pony (Größe `pony` im Stall, Stall-Regel R12) hat die Proportionen eines Ponys: Widerrist
+    etwa 1,40 m, Brusttiefe 0,50–0,55 × Widerristhöhe, Körperlänge etwa 1,0–1,1 × Widerristhöhe;
+    die übrigen Körperbau-Sätze gelten unverändert.
     Das Pferd kann den Platz nicht verlassen. Trifft es frontal auf die Umzäunung, MUSS es stoppen
     und ist danach im Halt (Galopp aus, wie Regel 22); trifft es schräg auf, MUSS es mit
     unverändertem Tempo daran entlanggleiten. Ab wann „frontal" gilt, ist ein Spielwert.
