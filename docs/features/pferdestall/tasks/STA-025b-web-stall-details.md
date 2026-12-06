@@ -358,12 +358,12 @@ unverändert.
   Schubkarre und Blumenkübel, auf „Hoch" zusätzlich die Katze (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „the same parts on every level“, Zeichenbereich je Stufe), `src/adapters/view3d/stable/decor-plan.test.js` (`decorParts`))
 - [x] (→ STA-013b, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Zu Beginn des Einzugs (Folge-Kamera aus STA-013b, die ersten 1,5 s, alle 0,1 s abgetastet)
   liegt auf „Mittel" und „Hoch" mindestens ein Teil von B1 im Bild (Regel 26). (Plan-Anteil: `decor-plan.test.js` (Block „decorParts“, B1 in Sicht); die Abtastung der Folge-Kamera des Einzugs liegt in STA-013b, dort als „Aus STA-025b übernommen“ (→ STA-013b))
-- [?] Sicht-Prüfung durch einen frischen Opus-QA-Agenten an den Bildern: Der Stall wirkt wie ein
+- [x] Sicht-Prüfung durch einen frischen Opus-QA-Agenten an den Bildern: Der Stall wirkt wie ein
   gepflegter echter Reitstall, hell, warm und freundlich; die Texturen passen im Stil zu den
   Pferden (glatt, halb-realistisch, keine Foto-Fremdkörper, kein Spielzeug-Look); die Pferde
   bleiben der Blickfang; nichts ragt durch Gitter, Türen oder Wände; keine sichtbaren Kachel-Nähte;
   keine Anlehnung an ein bestimmtes Spiel. Die Abnahme durch den Product Owner an denselben
-  Bildern ist eine subjektive Abnahme (Regel 4). (Nachweis: Bilder `after-b-*` und die Sicht-Linse der frischen QA; der Haken folgt, sobald die QA der abschließenden Fix-Runde 0 blocker/major meldet; die Abnahme der Optik macht Zoe am echten Gerät, siehe „Offene Punkte“.)
+  Bildern ist eine subjektive Abnahme (Regel 4). (Nachweis: Bilder `after-b-*` und die Sicht-Linse der frischen QA; abschließende Bild-Prüfung nach der letzten Fix-Runde ohne blocker/major, Koordinator 2026-12-06; die Abnahme der Optik macht Zoe am echten Gerät, siehe „Offene Punkte“.)
 
 ### Kamera, Treffer und Wege
 - [x] Kein Teil steht in der freien Gasse vom Eingang bis zum Waschplatz, auch nicht bei offenen
@@ -598,7 +598,7 @@ unverändert.
 - [x] Aufwand geschätzt (L: Ausstattung, Licht und Einstreu-Rand auf dem Asset-Weg aus STA-025a)
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (offen: die Sicht-Prüfung steht auf „[?]“ bis zur QA der abschließenden Fix-Runde; Zoes Abnahme am Gerät steht unter „Offene Punkte“)
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Übergaben an STA-011, STA-013a, STA-013b, STA-014a, STA-014b, STA-016a und STA-024 sind dort als Kriterien eingetragen; Zoes Abnahme der Optik am Gerät steht unter „Offene Punkte“)
 - [x] Quality Gates grün, Review ohne blocker/major (Koordinator 2026-12-06: abschließende Bild-Prüfung nach der letzten Fix-Runde ohne blocker/major; alle fünf Gates grün)
 - [x] Konzept/Doku nachgezogen (Nachweis: `docs/features/pferdestall/concept.md` (Regel 4, Änderungseintrag 2026-12-06 nennt STA-025b), `docs/specs/pferdestall/architecture.md` (Umsetzungswellen, `layout.js` in STA-025b), `docs/specs/pferdestall/STA-025-stall-details.md` und `docs/specs/pferdestall/STA-025-messwerte.md` (Messwerte, Entscheidungen der Review-Runden, geänderte Test-Erwartungen), Übergaben in den Tickets STA-011, STA-013a, STA-013b, STA-014a, STA-014b, STA-016a und STA-024)
 - [ ] PR/MR gemerged
