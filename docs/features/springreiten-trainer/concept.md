@@ -50,8 +50,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 - Kein Export/Import des Spielstands.
 - Keine mehreren Profile; ein Spielstand je Browser.
 - Keine Pferde mit unterschiedlichen Eigenschaften; Anpassung ist rein optisch. Der Reiter ist nicht
-  anpassbar. Ausnahme: Beim Pony folgen der Stopp an der Umzäunung und das Rückwärtsrichten seiner
-  kürzeren Länge (Stall-Regel R12); Sprung, Tempo, Wendigkeit und Wertung bleiben gleich.
+  anpassbar. Ausnahme: Beim Pony passen der Stopp an der Umzäunung und das Rückwärtsrichten zu seinem
+  Körper (Stall-Regel R12); Sprung, Tempo, Wendigkeit und Wertung bleiben gleich.
 - Kein Parcours-Editor; der freie Modus hat eine feste Aufstellung.
 - Kein Sturz und kein Ausschluss.
 - Keine weiteren Hindernisarten (Mauer, Wassergraben) und kein Gelände außerhalb des Reitplatzes in dieser Version.
@@ -282,7 +282,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Das Pferd kann den Platz nicht verlassen. Trifft es frontal auf die Umzäunung, MUSS es stoppen
     und ist danach im Halt (Galopp aus, wie Regel 22); trifft es schräg auf, MUSS es mit
     unverändertem Tempo daran entlanggleiten. Ab wann „frontal" gilt, ist ein Spielwert. Beim Pony
-    folgt der Stopp-Abstand vor der Umzäunung seiner kürzeren Länge (Stall-Regel R12).
+    passt der Stopp-Abstand vor der Umzäunung zu seinem Körper (Stall-Regel R12).
 
 ### Gewerteter Parcours
 

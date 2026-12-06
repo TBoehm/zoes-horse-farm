@@ -148,8 +148,10 @@ Abzeichen).
     Springreiten-Trainers: Kruppenhöhe, Hinterhand, Sitzbeinhöcker, Lot, Beckenbewegung) gelten
     unverändert. Sattel und Kamera MÜSSEN zur Größe passen. Der Reiter bleibt gleich groß und sitzt
     auf dem Pony entsprechend tiefer. Abstände, die von der sichtbaren Länge des Pferdes abhängen
-    (Stopp am Zaun, Rückwärtsrichten an Hindernissen und Zaun), MÜSSEN der kürzeren Länge des Ponys
-    folgen.
+    (Stopp am Zaun, Rückwärtsrichten an Hindernissen und Zaun), MÜSSEN zum Körper des Ponys passen:
+    Beim Rückwärtsrichten folgen sie seiner kürzeren Länge. Beim Stopp vorn MUSS der Abstand so
+    gewählt sein, dass der tiefer getragene Kopf auch in den Ruhe-Gesten nie in den Zaun taucht; er
+    darf wie beim Pferd über den Zaun reichen.
 13. Pferd und Pony MÜSSEN beim Reiten und Springen dieselben Regeln und Spielwerte haben
     (Absprungzone, Risiko, Tempo, Wendigkeit, Wertung), außer den längenabhängigen Abständen nach
     Regel 12.

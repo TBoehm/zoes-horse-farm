@@ -113,17 +113,21 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   pony; box 1 is a horse“ (Vorstart und nach dem Start) und „the pony has the coat of its box“;
   `ride-screen.js` gibt Fellfarbe, Abzeichen und Größe gemeinsam an `setAppearance`; Abzeichen am
   Pony aus STA-009 `pony-display.test.js`; voller Gate-Lauf grün)
-- [ ] Das Pony stoppt frontal vor dem Zaun, ohne dass Kopf, Hals oder Brust durch den Zaun ragen.
-  Der Abstand zwischen seinem vordersten Punkt im Stand (Nasenspitze) und dem Zaun ist dabei größer
-  als 0 und höchstens so groß wie derselbe Abstand beim Pferd, gemessen an den Körpermaßen beider
-  Größen (Regel 12).
-  Offen: Der erste Satz ist erfüllt (`size-distances.test.js`: nichts unterhalb der Zaun-Oberkante
-  jenseits der Innenseite, Kopf nur über dem Zaun), der zweite nicht: Das Pferd ragt im Stand schon
-  heute mit der Nasenspitze 0,19 m über die Zaun-Innenseite (Abstand < 0), das Pony bleibt 0,017 m
-  davor; Abstand Pony ≤ Pferd ist damit nicht erfüllt und zusammen mit dem unveränderten Pferd
-  (letztes Kriterium) unerfüllbar. Der Pony-Radius ist mit 0,84 m sogar größer als der des Pferdes
-  (0,8 m). Die Umsetzung prüft eine Ersatz-Messung (Mini-Spec „Entscheidung (Widerspruch A2)“); die
-  braucht eine Entscheidung der Koordination.
+- [x] Das Pony stoppt frontal vor dem Zaun, ohne dass Kopf, Hals oder Brust durch den Zaun ragen;
+  der Kopf darf wie beim Pferd über den Zaun reichen, auch in den Ruhe-Gesten im Halt nie in die
+  Pfosten tauchen. Der Abstand des vordersten Punkts unterhalb der Zaun-Oberkante (Brust/Hals) zur
+  Zaun-Innenseite ist größer als 0 und höchstens so groß wie beim Pferd, und die Nasenspitze reicht
+  höchstens so weit über die Innenseite wie beim Pferd (Regel 12).
+  **Entscheidung der Koordination (2026-12-06):** Die ursprüngliche Fassung (Abstand Nasenspitze–Zaun
+  > 0 und ≤ Pferd) war mit dem unveränderten Pferd (letztes Kriterium) unerfüllbar, weil die Nase des
+  Pferdes schon heute 0,19 m über die Zaun-Innenseite reicht. Es gilt die Messung der Mini-Spec
+  „Entscheidung (Widerspruch A2)“. Damit der tiefer getragene Pony-Kopf in den Ruhe-Gesten nicht in
+  die Pfosten taucht, ist der Stopp-Radius des Ponys 0,84 m (Pferd 0,8 m); das Pony bleibt vorn also
+  4 cm weiter weg, Regel 12 ist entsprechend präzisiert.
+  (Nachweis: `src/adapters/view3d/size-distances.test.js` mit Reiter über 60 s Leerlauf-Gesten,
+  Seeds 1–3: tiefster Punkt jenseits der Innenseite Pony 1,310 m, Pferd 1,337 m, Grenze 1,28 m;
+  Brust-Abstand Pony 0,039 m ≤ Pferd 0,444 m; Nasen-Überstand Pony −0,017 m ≤ Pferd 0,19 m; Smoke
+  „the fence stops the pony head-on“; voller Gate-Lauf grün)
 - [x] Beim Rückwärtsrichten hält das Pony an Hindernissen und am Zaun so an, dass die Hinterhand
   nicht hineinragt. Der Abstand zwischen dem hintersten Punkt der Hinterhand und dem Hindernis bzw.
   Zaun ist dabei größer als 0 und höchstens so groß wie derselbe Abstand beim Pferd, gemessen an den
@@ -216,7 +220,7 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
   (Offen: Kriterium 2 (Abstand der Nasenspitze zum Zaun) ist nicht erfüllt, siehe dort.)
 - [x] Quality Gates grün, Review ohne blocker/major
   (Nachweis: voller Gate-Lauf grün (lint, format, 2876 Unit-Tests, build, 121 Smoke-Tests); 3

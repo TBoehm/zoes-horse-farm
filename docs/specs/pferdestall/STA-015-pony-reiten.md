@@ -27,7 +27,7 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
 1. MUST: Schichten laut CLAUDE.md (ESLint); `camera-math.js` bleibt rein (nur `horse/profile.js`, `horse/anatomy.js`).
 2. MUST: TDD für `size-tuning.js`, `tuning.js`, `ride-session.js`; Kamera über `followFraming` (Test) und `camera.test.js`;
    `ride-screen.js`, `my-horse-screen.js`, `test-hooks.js` sichert der Smoke.
-3. MUST: Spielwerte nur in `tuning.js`; einzige Wert-Änderung `TUNING.sizes.pony.rearLength` 1.27 → 1.29 (+ Kommentar).
+3. MUST: Spielwerte nur in `tuning.js`; Wert-Änderungen `TUNING.sizes.pony.radius` 0.68 → 0.84 und `rearLength` 1.27 → 1.29 (+ Kommentar).
    Kamera-Werte sind Darstellungs-Konstanten und bleiben in `view3d` (wie heute in `camera.js`).
 4. MUST: Reitpferd bitgleich (A13): `tuningForSize('horse') === TUNING`; `followFraming('horse')` = heutige Zahlen;
    bestehende Tests (`movement`, `riding-sim`, `knock`, `continuity`, `jump-clearance`, SRT-016/017, `ride.spec.js`)
@@ -49,7 +49,7 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
   `ARENA/2 − radius`): (a) kein Punkt von Körper, Haar, Zaum, Zügeln liegt jenseits der Zaun-Innenseite
   (`ARENA/2 + FENCE.offset − FENCE.post/2`) tiefer als `FENCE_HEIGHT.arena + 0.03` (Kopf über, nie durch den Zaun);
   (b) Abstand des vordersten Punkts unterhalb `FENCE_HEIGHT.arena` (Brust/Hals) zur Innenseite > 0, Pony ≤ Pferd;
-  (c) Überstand der Nasenspitze (`standingLength().front`) über die Innenseite: Pony ≤ Pferd. Gemessen: Pferd (a) 1,43 m,
+  (c) Überstand der Nasenspitze (`standingLength().front`) über die Innenseite: Pony ≤ Pferd. Gemessen (ohne Reiter, ein Stand-Frame, überholt): Pferd (a) 1,43 m,
   (b) 0,685 m, (c) 0,19 m; Pony mit 0,68 über die Leerlauf-Gesten: (a) 1,217 m (rot, bis 6 cm unter dem Limit; die Schnauze taucht in die Pfosten), mit 0,84: (a) 1,310 m, (b) 0,039 m, (c) −0,017 m (Seeds 1–3; bei 0,82: (a) 1,281 m, zu knapp am Limit).
 - Entscheidung (Review Runde 2): `radius` des Ponys 0,84 (nicht 0,8 × front-Verhältnis 0,849 = 0,68): das Pony mit Reiter senkt den Kopf in den Leerlauf-Gesten tiefer; bei 0,80 liegt (a) noch bei 1,249 m. Beim Pferd gelten unverändert (a) 1,337 m, (b) 0,444 m, (c) 0,19 m (mit Reiter über die Leerlauf-Gesten). Der Pony-Radius ist damit größer als der des Pferdes.
 - Entscheidung: `rearLength` des Ponys 1,29: Hinterhand (`standingLength().rear`) zur Zaun-Innenseite (Hinterpunkt
@@ -75,7 +75,7 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
 ## Files
 
 - Owns: neu `src/domain/sim/size-tuning.js`, `size-tuning.test.js`, `pony-ride.test.js`; `src/domain/sim/tuning.js`
-  (nur `sizes.pony.rearLength` + Kommentar), `tuning.test.js` (nur der STA-001-Pony-Test); `src/application/
+  (nur `sizes.pony.radius`/`rearLength` + Kommentar), `tuning.test.js` (nur der STA-001-Pony-Test); `src/application/
   ride-session.js`, `ride-session.test.js`; `src/adapters/view3d/camera-math.js`, `camera-math.test.js`, `camera.js`,
   neu `camera.test.js`, neu `size-distances.test.js`; `arena.js` (nur Export); `src/adapters/ui/screens/ride-screen.js`;
   `ui/screens/profile/my-horse-screen.js` (eine Zeile); `src/adapters/platform/test-hooks.js` (additiv);
@@ -113,8 +113,8 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
    `test-hooks.js`: `ride().horseSize`, `ride().camera` ([x, y, z] gerundet), `horseSize()` (Arena-Pferd oder `null`).
 10. Smoke `ride-pony.spec.js` (siehe Verification); vorbereiteter Spielstand wie STA-007 in `ride.spec.js`
     (`stable.horses` mit Box 2 `{ size: 'pony', coat, marking }`, `selectedBox: 2`, `metBoxes: [2]`).
-11. SRT-Konzept: Nicht-Ziel „… Ausnahme: beim Pony folgen Stopp an der Umzäunung und Rückwärtsrichten seiner kürzeren
-    Länge (Stall-Regel R12)"; R9 Satz zu Hindernis/Umzäunung beim Pony; R13 Kamera passend zu Größe und Sitzhöhe des
+11. SRT-Konzept: Nicht-Ziel „… Ausnahme: beim Pony passen Stopp an der Umzäunung und Rückwärtsrichten zu seinem
+    Körper (Stall-Regel R12, präzisiert nach A2)"; R9 Satz zu Hindernis/Umzäunung beim Pony; R13 Kamera passend zu Größe und Sitzhöhe des
     Ponys; R14 Reiter-Sicht tiefer zwischen den Pony-Ohren, gewählte Kamera gilt für beide Größen; R24 (Fassung STA-009
     behalten) nur ein Satz: Stopp-Abstand vor der Umzäunung folgt beim Pony seiner Länge.
 12. Vergleichsbilder (Playwright-Skript im Scratch, Port > 5000, Server danach stoppen): Pferd/Pony frontal am Zaun,
