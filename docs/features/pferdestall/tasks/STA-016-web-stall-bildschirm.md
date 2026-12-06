@@ -727,6 +727,10 @@ Sprache und Grenzfälle:
 - [ ] Kann das Gerät oder der Browser kein 3D darstellen, erscheint wie bisher beim App-Start der
   Hinweis statt der ganzen App; der Stall ist dann nicht erreichbar, wie im Grenzfall „Kein 3D
   möglich" beschrieben (SRT-Regel 7).
+- [ ] Aus STA-025b übernommen: An allen 8 Boxen liegt die Mitte des DOM-Namens-Schilds in der
+  Gassen-Ansicht innerhalb des Bildes des Namensschild-Bretts (`closeShot`/Anker aus
+  `src/adapters/view3d/stable/decor-plan.js`), auch nach einer Namensänderung und einem Sprachwechsel;
+  an einer freien Box bleibt das Brett leer (Regeln 4, 5).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20,

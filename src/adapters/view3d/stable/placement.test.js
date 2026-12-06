@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createHorse } from '../horse/index.js';
 import { HEAD } from '../horse/skeleton.js';
 import { STABLE_LAYOUT, barOffsets, boxLayout, horsePlace, stableParts } from './layout.js';
+import { decorParts } from './decor-plan.js';
 import { hayShape } from './props.js';
 
 const SIZES = ['horse', 'pony'];
@@ -244,6 +245,42 @@ describe.each(SIZES)('a %s in the wash bay', (size) => {
     for (const o of fittings) {
       const hit = vertices.find((p) => inside(p, o.min, o.max, 0.005));
       expect(hit && o.name).toBeFalsy();
+    }
+  });
+});
+
+// --- STA-025b: the decoration leaves the place of the horses free ------------------------------------
+
+describe.each(SIZES)('decoration around a %s (STA-025b)', (size) => {
+  const parts = decorParts('high');
+
+  it.each(BOXES_TO_CHECK)('has no decoration in the body of the horse in box %i', (box) => {
+    const { vertices } = standing[`${size}${box}`];
+    for (const o of parts) {
+      const hit = vertices.find((p) => inside(p, o.min, o.max, 0.005));
+      expect(hit && `${o.name} at ${hit.toArray().map((n) => n.toFixed(2))}`).toBeFalsy();
+    }
+  });
+
+  it('has no decoration in the body of the horse in the wash bay', () => {
+    const w = STABLE_LAYOUT.washBay;
+    const { vertices } = standAt(w.place, size === 'pony' ? STABLE_LAYOUT.ponyScale : 1);
+    for (const o of parts) {
+      const hit = vertices.find((p) => inside(p, o.min, o.max, 0.005));
+      expect(hit && o.name).toBeFalsy();
+    }
+  });
+
+  it('keeps the name board and the halter of the front out of the head of the horse', () => {
+    for (const box of BOXES_TO_CHECK) {
+      const l = boxLayout(box);
+      const { vertices } = standing[`${size}${box}`];
+      // the decoration of the front lies on the left plate, in front of the plane z = 0.15
+      const plate = {
+        min: { x: l.x0, y: 0.9, z: -0.05 },
+        max: { x: l.x0 + 1.15, y: 2.2, z: 0.15 },
+      };
+      expect(vertices.find((p) => inside(p, plate.min, plate.max))).toBeUndefined();
     }
   });
 });

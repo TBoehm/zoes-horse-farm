@@ -1,0 +1,1173 @@
+// The things of the decoration of the stable (STA-025b), made at run time (nothing is loaded): the
+// reusable building blocks, the shapes of the parts of decor-plan.js, the instanced decoration of
+// the fronts and the drifting dust. Positions and sizes come from decor-plan.js and layout.js.
+//
+//   Building blocks (one function each; the geometry has `position`, `normal`, `color`, no state,
+//   free it with `geometry.dispose()`; the origin is named at each one):
+//     halterGeometry()          halter on its hook with a rope: origin = the tip of the hook, hanging
+//                               down (-Y), front side +Z; `aTintMask` is 1 on the strap and the rope
+//     signBoardGeometry()       name board 0.24 x 0.16 x 0.02: origin = its centre, front +Z; it has a
+//                               horseshoe on top and no writing
+//     bucketGeometry(color)     bucket Ø 0.30 / 0.22 m, 0.27 m high, 12 sides: origin = the middle of the bottom
+//     hayBaleGeometry()         bale 0.9 x 0.35 x 0.45 (x, y, z): origin = the middle of the bottom
+//     strawBaleGeometry()       the same in the colour of straw
+//     wheelbarrowGeometry()     wheelbarrow 1.2 x 0.6 x 0.6, long along X: origin = the middle of the
+//                               ground below it
+//   DECOR_SHAPES                shape name -> (part) => geometry inside the box of the part (see
+//                               buildPartGeometries in props.js)
+//   createFrontDecor(materials) { mesh, apply(box, reveal) }: name board, hook and halter on the left
+//                               plate of every front (one instanced mesh, 'stable-front-decor')
+//   createDust(pointMaterial)   { points, update(dt) }: dust in the light of the entrance
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { HALTER_COLORS } from './decor-plan.js';
+import { STABLE_LAYOUT, boxLayout } from './layout.js';
+import { COLORS, NULL_MATRIX, compose, faceQuad, instanced, tintToward } from './props.js';
+import { createRng } from '../textures.js';
+
+/** Seed of the random numbers of the decoration (apart from the scene: nothing there moves). */
+export const DECOR_SEED = 0xdec0;
+
+const BOX_COUNT = STABLE_LAYOUT.box.count;
+const tmp = new THREE.Color();
+
+/** A colour of the builder: a hex number (sRGB) or `{ rgb: [r, g, b] }` (linear). */
+const linear = (c) => (typeof c === 'number' ? tmp.set(c).toArray() : c.rgb);
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+const OUT = Object.freeze({
+  px: [1, 0, 0],
+  nx: [-1, 0, 0],
+  py: [0, 1, 0],
+  ny: [0, -1, 0],
+  pz: [0, 0, 1],
+  nz: [0, 0, -1],
+});
+
+/** Collects flat triangles with colours (and a tint mask) and makes a geometry of them. */
+function createBuilder() {
+  const position = [];
+  const normal = [];
+  const color = [];
+  const mask = [];
+  /** A triangle; `facing` is the direction the front side must point to (flips the winding). */
+  function tri(a, b, c, colors, facing, m = 0) {
+    const n = cross(sub(b, a), sub(c, a));
+    const length = Math.hypot(...n);
+    if (length < 1e-12) return;
+    const flip = Boolean(facing) && dot(n, facing) < 0;
+    const unit = n.map((v) => (flip ? -v : v) / length);
+    const points = [a, b, c];
+    const list = Array.isArray(colors) ? colors : [colors, colors, colors];
+    for (const k of flip ? [0, 2, 1] : [0, 1, 2]) {
+      position.push(...points[k]);
+      normal.push(...unit);
+      color.push(...linear(list[k]));
+      mask.push(m);
+    }
+  }
+  /** A quad a, b, c, d (in order around it); colours: one, or one for each corner. */
+  function quad(a, b, c, d, colors, facing, m = 0) {
+    const list = Array.isArray(colors) ? colors : [colors, colors, colors, colors];
+    tri(a, b, c, [list[0], list[1], list[2]], facing, m);
+    tri(a, c, d, [list[0], list[2], list[3]], facing, m);
+  }
+  /** A box with the sides left out that are in `hidden`; `colors` is one colour or { side: colour }. */
+  function box(min, max, colors, { hidden = [], mask: m = 0 } = {}) {
+    for (const side of ['px', 'nx', 'py', 'ny', 'pz', 'nz']) {
+      if (hidden.includes(side)) continue;
+      const [a, b, c, d] = faceQuad(
+        side,
+        { x: min[0], y: min[1], z: min[2] },
+        { x: max[0], y: max[1], z: max[2] },
+      );
+      const own =
+        typeof colors === 'object' && !('rgb' in colors) ? (colors[side] ?? colors.all) : colors;
+      quad(a, b, c, d, own, OUT[side], m);
+    }
+  }
+  /**
+   * A frustum along Y from y0 (radius r0) to y1 (radius r1) with `sides` sides. `caps` is 'top',
+   * 'bottom' or 'both'; `inward` makes the wall face the axis (the inside of a vessel).
+   */
+  function frustum(
+    cx,
+    cz,
+    y0,
+    y1,
+    r0,
+    r1,
+    sides,
+    colors,
+    { caps = 'none', inward = false, m = 0, rotate = 0 } = {},
+  ) {
+    const at = (i, r, y) => {
+      const a = rotate + (i / sides) * Math.PI * 2;
+      return [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r];
+    };
+    const [wall, capTop, capBottom] = Array.isArray(colors) ? colors : [colors, colors, colors];
+    for (let i = 0; i < sides; i += 1) {
+      const mid = rotate + ((i + 0.5) / sides) * Math.PI * 2;
+      const facing = [Math.cos(mid) * (inward ? -1 : 1), 0, Math.sin(mid) * (inward ? -1 : 1)];
+      quad(at(i, r0, y0), at(i + 1, r0, y0), at(i + 1, r1, y1), at(i, r1, y1), wall, facing, m);
+      if (caps === 'top' || caps === 'both') {
+        tri([cx, y1, cz], at(i, r1, y1), at(i + 1, r1, y1), capTop, OUT.py, m);
+      }
+      if (caps === 'bottom' || caps === 'both') {
+        tri([cx, y0, cz], at(i, r0, y0), at(i + 1, r0, y0), capBottom, OUT.ny, m);
+      }
+    }
+  }
+  function build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(position), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normal), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(color), 3));
+    g.userData.mask = new Float32Array(mask);
+    return g;
+  }
+  return { tri, quad, box, frustum, build };
+}
+
+/** A builder geometry with the mask as the vertex attribute `aTintMask` (for the front decoration). */
+const withMask = (g) => {
+  g.setAttribute('aTintMask', new THREE.BufferAttribute(g.userData.mask, 1));
+  return g;
+};
+const plain = (g) => {
+  delete g.userData.mask;
+  return g;
+};
+
+// --- building blocks ------------------------------------------------------------------------------
+
+const LEATHER = 0xffffff; // the strap and the rope are white: aTint gives them the colour of the box
+const STEEL = 0x8d949b;
+
+/** Halter with rope (see the header). The loop is 0.25 x 0.30 m, the rope ends 0.55 m under the hook. */
+export function halterGeometry() {
+  const b = createBuilder();
+  const front = OUT.pz;
+  // the hook: a small peg that carries the halter
+  b.box([-0.02, -0.02, 0], [0.02, 0.02, 0.05], STEEL, { hidden: ['nz'] });
+  const z = 0.06;
+  const crown = (x0, x1, y0, y1) => {
+    b.quad([x0, y0, z], [x0 + 0.03, y0, z], [x1 + 0.03, y1, z], [x1, y1, z], LEATHER, front, 1);
+  };
+  // the crown strap runs over the hook down to both sides; the cheek straps on to the noseband
+  crown(-0.01, -0.125, -0.02, -0.13);
+  crown(0.01 - 0.03, 0.125 - 0.03, -0.02, -0.13);
+  const strap = (x, y0, y1) =>
+    b.quad(
+      [x, y0, z + 0.005],
+      [x + 0.03, y0, z + 0.005],
+      [x + 0.03, y1, z + 0.005],
+      [x, y1, z + 0.005],
+      LEATHER,
+      front,
+      1,
+    );
+  strap(-0.125, -0.13, -0.22);
+  strap(0.095, -0.13, -0.22);
+  // the noseband: a flat ring in front of the face of the horse
+  const nz = z + 0.015;
+  const ring = (x0, x1, y0, y1) =>
+    b.quad([x0, y0, nz], [x1, y0, nz], [x1, y1, nz], [x0, y1, nz], LEATHER, front, 1);
+  ring(-0.125, 0.125, -0.22, -0.245); // top
+  ring(-0.125, 0.125, -0.295, -0.32); // bottom
+  ring(-0.125, -0.1, -0.245, -0.295); // left
+  ring(0.1, 0.125, -0.245, -0.295); // right
+  // the ring under the chin and the rope
+  b.quad(
+    [-0.02, -0.32, nz],
+    [0.02, -0.32, nz],
+    [0.02, -0.36, nz],
+    [-0.02, -0.36, nz],
+    STEEL,
+    front,
+    0,
+  );
+  b.quad(
+    [-0.012, -0.36, nz],
+    [0.012, -0.36, nz],
+    [0.012, -0.55, nz],
+    [-0.012, -0.55, nz],
+    LEATHER,
+    front,
+    1,
+  );
+  b.quad(
+    [-0.025, -0.52, nz],
+    [0.025, -0.52, nz],
+    [0.025, -0.55, nz],
+    [-0.025, -0.55, nz],
+    LEATHER,
+    front,
+    1,
+  );
+  return withMask(b.build());
+}
+
+/** Name board 0.24 x 0.16 x 0.02 with a light border, a dark middle and a horseshoe on top; no writing. */
+export function signBoardGeometry() {
+  const b = createBuilder();
+  const [w, h, t] = [0.24, 0.16, 0.02];
+  const [x, y, zf] = [w / 2, h / 2, t / 2];
+  const dark = 0x5b3c25;
+  const light = 0xd9b98a;
+  b.box([-x, -y, -zf], [x, y, zf], dark, { hidden: ['nz', 'pz'] });
+  const border = 0.022;
+  const f = zf + 0.0005;
+  const strip = (x0, y0, x1, y1) =>
+    b.quad([x0, y0, f], [x1, y0, f], [x1, y1, f], [x0, y1, f], light, OUT.pz);
+  strip(-x, y - border, x, y);
+  strip(-x, -y, x, -y + border);
+  strip(-x, -y + border, -x + border, y - border);
+  strip(x - border, -y + border, x, y - border);
+  b.quad(
+    [-x + border, -y + border, f],
+    [x - border, -y + border, f],
+    [x - border, y - border, f],
+    [-x + border, y - border, f],
+    0x7a5434,
+    OUT.pz,
+  );
+  // a small horseshoe (opening up) on the top edge of the board
+  const r = 0.02;
+  const base = y + 0.005;
+  const pts = [-1, 0, 1].map((k) => [k * r, base + (k === 0 ? 0 : r), f]);
+  const shoe = 0xc9ced3;
+  b.quad(
+    [pts[0][0] - 0.006, base, f],
+    [pts[0][0] + 0.006, base, f],
+    [pts[0][0] + 0.006, base + r, f],
+    [pts[0][0] - 0.006, base + r, f],
+    shoe,
+    OUT.pz,
+  );
+  b.quad(
+    [pts[2][0] - 0.006, base, f],
+    [pts[2][0] + 0.006, base, f],
+    [pts[2][0] + 0.006, base + r, f],
+    [pts[2][0] - 0.006, base + r, f],
+    shoe,
+    OUT.pz,
+  );
+  b.quad(
+    [pts[0][0] - 0.006, base, f],
+    [pts[2][0] + 0.006, base, f],
+    [pts[2][0] + 0.006, base + 0.008, f],
+    [pts[0][0] - 0.006, base + 0.008, f],
+    shoe,
+    OUT.pz,
+  );
+  return plain(b.build());
+}
+
+/** Bucket Ø 0.30 m on top and 0.22 m below, 0.27 m high, 12 sides, a dark floor inside. */
+export function bucketGeometry(color = 0x2f7fd0) {
+  const b = createBuilder();
+  const [rTop, rBottom, height] = [0.15, 0.11, 0.27];
+  const inner = new THREE.Color(color).multiplyScalar(0.55).getHex();
+  b.frustum(0, 0, 0, height, rBottom, rTop, 12, color, {});
+  b.frustum(0, 0, 0.02, height - 0.002, rBottom - 0.008, rTop - 0.008, 12, inner, { inward: true });
+  b.frustum(0, 0, 0.02, 0.0201, rBottom - 0.008, rBottom - 0.008, 12, [inner, inner, 0x16365e], {
+    caps: 'top',
+  });
+  return plain(b.build());
+}
+
+const BALE = Object.freeze({ x: 0.9, y: 0.35, z: 0.45 });
+const STRAP = 0x6b5a3a;
+
+function baleGeometry(base) {
+  const b = createBuilder();
+  const [hx, hz] = [BALE.x / 2, BALE.z / 2];
+  const e = 0.004;
+  // the body is e smaller than the bale on top and in depth: the straps lie on it and end at the bale size
+  b.box([-hx, 0, -hz + e], [hx, BALE.y - e, hz - e], { rgb: base }, { hidden: ['ny'] });
+  // two straps around the bale: over the top and down the two long sides
+  for (const x of [-0.27, 0.27]) {
+    const w = 0.012;
+    b.quad(
+      [x - w, BALE.y, -hz],
+      [x + w, BALE.y, -hz],
+      [x + w, BALE.y, hz],
+      [x - w, BALE.y, hz],
+      STRAP,
+      OUT.py,
+    );
+    b.quad([x - w, 0, hz], [x + w, 0, hz], [x + w, BALE.y, hz], [x - w, BALE.y, hz], STRAP, OUT.pz);
+    b.quad(
+      [x - w, 0, -hz],
+      [x + w, 0, -hz],
+      [x + w, BALE.y, -hz],
+      [x - w, BALE.y, -hz],
+      STRAP,
+      OUT.nz,
+    );
+  }
+  return plain(b.build());
+}
+
+/** Bale of hay (greener than straw), 0.9 x 0.35 x 0.45 m (x, y, z), lying. */
+export const hayBaleGeometry = () => baleGeometry(tintToward('stable-straw', COLORS.hay));
+/** Bale of straw, 0.9 x 0.35 x 0.45 m (x, y, z), lying. */
+export const strawBaleGeometry = () => baleGeometry(tintToward('stable-straw', COLORS.straw));
+
+/** Wheelbarrow 1.2 x 0.6 x 0.6 m, long along X (the handles at +X), with a tub, a wheel and legs. */
+export function wheelbarrowGeometry() {
+  const b = createBuilder();
+  const tub = 0xc84b3a;
+  const inside = 0x8f3226;
+  const frame = 0x3b4148;
+  // the tub: a bowl that is wider at the top
+  const bottom = { x0: -0.46, x1: 0.1, y: 0.26, z: 0.18 };
+  const top = { x0: -0.52, x1: 0.22, y: 0.52, z: 0.3 };
+  const corner = (r, sx, sz) => [sx < 0 ? r.x0 : r.x1, r.y, sz * r.z];
+  const ring = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
+  for (let i = 0; i < 4; i += 1) {
+    const [s0, s1] = [ring[i], ring[(i + 1) % 4]];
+    const wall = [
+      corner(bottom, ...s0),
+      corner(bottom, ...s1),
+      corner(top, ...s1),
+      corner(top, ...s0),
+    ];
+    const mid = [0, 0, 0].map((_, k) => wall.reduce((s, p) => s + p[k], 0) / 4);
+    const out = [mid[0] - (bottom.x0 + bottom.x1) / 2, 0, mid[2]];
+    b.quad(...wall, tub, out);
+    b.quad(
+      ...wall,
+      inside,
+      out.map((v) => -v),
+    );
+  }
+  b.quad(
+    corner(bottom, -1, -1),
+    corner(bottom, 1, -1),
+    corner(bottom, 1, 1),
+    corner(bottom, -1, 1),
+    tub,
+    OUT.ny,
+  );
+  b.quad(
+    corner(bottom, -1, -1),
+    corner(bottom, 1, -1),
+    corner(bottom, 1, 1),
+    corner(bottom, -1, 1),
+    inside,
+    OUT.py,
+  );
+  // handles from the tub to the back, and two legs
+  for (const z of [-0.2, 0.2]) {
+    b.box([0.1, 0.38, z - 0.02], [0.6, 0.42, z + 0.02], frame, { hidden: ['nx'] });
+    b.box([0.4, 0, z - 0.02], [0.44, 0.38, z + 0.02], frame, { hidden: ['ny'] });
+  }
+  // the wheel in front: a short drum on the axle
+  const wheel = createBuilder();
+  wheel.frustum(0, 0, -0.04, 0.04, 0.2, 0.2, 8, [0x2b2f33, 0x4a4f55, 0x4a4f55], { caps: 'both' });
+  const wg = wheel.build();
+  wg.rotateX(Math.PI / 2);
+  wg.translate(-0.4, 0.2, 0);
+  const body = b.build();
+  const merged = mergeGeometries(
+    [body, wg].map((g) => (delete g.userData.mask, g)),
+    false,
+  );
+  body.dispose();
+  wg.dispose();
+  return merged;
+}
+
+// --- shapes of the parts ---------------------------------------------------------------------------
+
+/** Where a flat part is seen from: a map (u, v, depth) → point, depth from the far to the near side. */
+function planeOf(part) {
+  const { min, max } = part;
+  switch (part.facing ?? 'nz') {
+    case 'pz':
+      return {
+        u: [min.x, max.x],
+        v: [min.y, max.y],
+        thickness: max.z - min.z,
+        at: (u, v, d) => [u, v, min.z + d],
+        out: OUT.pz,
+      };
+    case 'px':
+      return {
+        u: [min.z, max.z],
+        v: [min.y, max.y],
+        thickness: max.x - min.x,
+        at: (u, v, d) => [min.x + d, v, u],
+        out: OUT.px,
+      };
+    case 'nx':
+      return {
+        u: [min.z, max.z],
+        v: [min.y, max.y],
+        thickness: max.x - min.x,
+        at: (u, v, d) => [max.x - d, v, u],
+        out: OUT.nx,
+      };
+    default:
+      return {
+        u: [min.x, max.x],
+        v: [min.y, max.y],
+        thickness: max.z - min.z,
+        at: (u, v, d) => [u, v, max.z - d],
+        out: OUT.nz,
+      };
+  }
+}
+
+const seeded = (part) => createRng(DECOR_SEED + (part.seed ?? 0) * 7919);
+
+/** A polygon in a plane (fan from the first point). */
+function polygon(builder, plane, points, d, colors) {
+  const p = points.map(([u, v]) => plane.at(u, v, d));
+  for (let i = 1; i + 1 < p.length; i += 1) {
+    builder.tri(p[0], p[i], p[i + 1], [colors[0], colors[i], colors[i + 1]], plane.out);
+  }
+}
+
+/** The view outside: a sky that gets lighter to the horizon and two ridges of hills. */
+function outlookShape(part) {
+  const b = createBuilder();
+  const plane = planeOf(part);
+  const [u0, u1] = plane.u;
+  const [v0, v1] = plane.v;
+  const t = plane.thickness;
+  const height = v1 - v0;
+  const skyTop = 0xa6d3ee;
+  const skyLow = 0xeaf4f2;
+  polygon(
+    b,
+    plane,
+    [
+      [u0, v0],
+      [u1, v0],
+      [u1, v1],
+      [u0, v1],
+    ],
+    t * 0.3,
+    [skyLow, skyLow, skyTop, skyTop],
+  );
+  const span = u1 - u0;
+  // a ridge: the foot line and then the tops from right to left (a polygon in the plane)
+  const ridge = (tops, depth, foot, crest) => {
+    const pts = [
+      [u0, v0],
+      [u1, v0],
+    ];
+    const colors = [foot, foot];
+    for (const [at, h] of [...tops].reverse()) {
+      pts.push([u0 + at * span, v0 + h * height]);
+      colors.push(crest);
+    }
+    polygon(b, plane, pts, depth, colors);
+  };
+  ridge(
+    [
+      [0, 0.3],
+      [0.35, 0.38],
+      [0.7, 0.3],
+      [1, 0.34],
+    ],
+    t * 0.6,
+    0xa9c98a,
+    0xbcd79c,
+  );
+  ridge(
+    [
+      [0, 0.16],
+      [0.3, 0.1],
+      [0.62, 0.18],
+      [1, 0.12],
+    ],
+    t,
+    0x86b66a,
+    0x92c074,
+  );
+  return plain(b.build());
+}
+
+/** A tree in front of the view: a trunk and a crown (a double pyramid of eight triangles). */
+function treeShape(part) {
+  const b = createBuilder();
+  const plane = planeOf(part);
+  const rng = seeded(part);
+  const [u0, u1] = plane.u;
+  const [v0, v1] = plane.v;
+  const t = plane.thickness;
+  const mid = (u0 + u1) / 2;
+  const trunkTop = v0 + (v1 - v0) * 0.45;
+  const trunk = 0x7a5b3d;
+  polygon(
+    b,
+    plane,
+    [
+      [mid - 0.03, v0],
+      [mid + 0.03, v0],
+      [mid + 0.025, trunkTop],
+      [mid - 0.025, trunkTop],
+    ],
+    t * 0.5,
+    [trunk, trunk, trunk, trunk],
+  );
+  const green = [0x6faa5a, 0x7fb865, 0x5f9a4f][Math.floor(rng() * 3)];
+  const dark = new THREE.Color(green).multiplyScalar(0.8).getHex();
+  const r = (u1 - u0) / 2;
+  const cy = trunkTop + (v1 - trunkTop) * 0.45;
+  const ring = [
+    [mid, v1],
+    [mid + r, cy],
+    [mid, trunkTop - 0.02],
+    [mid - r, cy],
+  ];
+  const edge = (q) => plane.at(q[0], q[1], t * 0.55);
+  const nearApex = plane.at(mid, cy, t);
+  const farApex = plane.at(mid, cy, t * 0.1);
+  ring.forEach((q, i) => {
+    const next = ring[(i + 1) % 4];
+    const shade = i % 2 === 0 ? green : dark;
+    b.tri(edge(q), edge(next), nearApex, [shade, shade, shade], plane.out);
+    b.tri(
+      edge(q),
+      edge(next),
+      farApex,
+      [dark, dark, dark],
+      plane.out.map((v) => -v),
+    );
+  });
+  return plain(b.build());
+}
+
+/** A low hedge in front of the view: a dark green band with a ragged top edge. */
+function hedgeShape(part) {
+  const b = createBuilder();
+  const plane = planeOf(part);
+  const [u0, u1] = plane.u;
+  const [v0, v1] = plane.v;
+  const d = plane.thickness;
+  const n = 6;
+  const pts = [
+    [u0, v0],
+    [u1, v0],
+  ];
+  for (let i = n; i >= 0; i -= 1) pts.push([u0 + ((u1 - u0) * i) / n, v1 - (i % 2 ? 0.07 : 0)]);
+  const colors = pts.map((_, k) => (k < 2 ? 0x5f9a4f : 0x78b062));
+  polygon(b, plane, pts, d, colors);
+  return plain(b.build());
+}
+
+/** A lamp over the aisle: a dark housing and a bright strip of light on its underside. */
+function lampShape(part) {
+  const b = createBuilder();
+  const { min, max } = part;
+  const m = [min.x, min.y, min.z];
+  const x = [max.x, max.y, max.z];
+  const housing = 0x3a3f45;
+  b.box(m, x, housing, { hidden: ['py', 'ny'] });
+  const rim = 0.05;
+  const y = min.y - 0.0;
+  b.quad(
+    [m[0], y, m[2]],
+    [x[0], y, m[2]],
+    [x[0], y, m[2] + rim],
+    [m[0], y, m[2] + rim],
+    housing,
+    OUT.ny,
+  );
+  b.quad(
+    [m[0], y, x[2] - rim],
+    [x[0], y, x[2] - rim],
+    [x[0], y, x[2]],
+    [m[0], y, x[2]],
+    housing,
+    OUT.ny,
+  );
+  b.quad(
+    [m[0] + 0.02, y, m[2] + rim],
+    [x[0] - 0.02, y, m[2] + rim],
+    [x[0] - 0.02, y, x[2] - rim],
+    [m[0] + 0.02, y, x[2] - rim],
+    0xfff0c0,
+    OUT.ny,
+  );
+  b.quad(
+    [m[0], y, m[2] + rim],
+    [m[0] + 0.02, y, m[2] + rim],
+    [m[0] + 0.02, y, x[2] - rim],
+    [m[0], y, x[2] - rim],
+    housing,
+    OUT.ny,
+  );
+  b.quad(
+    [x[0] - 0.02, y, m[2] + rim],
+    [x[0], y, m[2] + rim],
+    [x[0], y, x[2] - rim],
+    [x[0] - 0.02, y, x[2] - rim],
+    housing,
+    OUT.ny,
+  );
+  return plain(b.build());
+}
+
+/** A lamp on the rear wall of a box: a dark housing with a bright face. */
+function wallLampShape(part) {
+  const b = createBuilder();
+  const { min, max } = part;
+  const m = [min.x, min.y, min.z];
+  const x = [max.x, max.y, max.z];
+  b.box(m, x, 0x3a3f45, { hidden: ['nz', 'pz'] });
+  const z = x[2];
+  b.quad(
+    [m[0] + 0.03, m[1] + 0.025, z],
+    [x[0] - 0.03, m[1] + 0.025, z],
+    [x[0] - 0.03, x[1] - 0.025, z],
+    [m[0] + 0.03, x[1] - 0.025, z],
+    0xfff0c0,
+    OUT.pz,
+  );
+  b.quad(
+    [m[0], m[1], z],
+    [x[0], m[1], z],
+    [x[0], m[1] + 0.025, z],
+    [m[0], m[1] + 0.025, z],
+    0x3a3f45,
+    OUT.pz,
+  );
+  b.quad(
+    [m[0], x[1] - 0.025, z],
+    [x[0], x[1] - 0.025, z],
+    [x[0], x[1], z],
+    [m[0], x[1], z],
+    0x3a3f45,
+    OUT.pz,
+  );
+  b.quad(
+    [m[0], m[1] + 0.025, z],
+    [m[0] + 0.03, m[1] + 0.025, z],
+    [m[0] + 0.03, x[1] - 0.025, z],
+    [m[0], x[1] - 0.025, z],
+    0x3a3f45,
+    OUT.pz,
+  );
+  b.quad(
+    [x[0] - 0.03, m[1] + 0.025, z],
+    [x[0], m[1] + 0.025, z],
+    [x[0], x[1] - 0.025, z],
+    [x[0] - 0.03, x[1] - 0.025, z],
+    0x3a3f45,
+    OUT.pz,
+  );
+  return plain(b.build());
+}
+
+/** A horseshoe (opening up) in the plane of the part: eight segments of a ring, flat. */
+function horseshoeShape(part) {
+  const b = createBuilder();
+  const plane = planeOf(part);
+  const d = plane.thickness;
+  const cu = (plane.u[0] + plane.u[1]) / 2;
+  const R = Math.min(plane.u[1] - plane.u[0], plane.v[1] - plane.v[0]) / 2;
+  const r = R * 0.62;
+  const cv = plane.v[0] + R;
+  const a0 = -Math.PI / 2 - 2.0;
+  const steps = 8;
+  const at = (i, radius) => {
+    const a = a0 + (i / steps) * 4.0;
+    return [cu + Math.cos(a) * radius, cv + Math.sin(a) * radius];
+  };
+  for (let i = 0; i < steps; i += 1) {
+    const [p0, p1, p2, p3] = [at(i, R), at(i + 1, R), at(i + 1, r), at(i, r)];
+    polygon(b, plane, [p0, p1, p2, p3], d, [0x9aa1a8, 0x9aa1a8, 0x7e858c, 0x7e858c]);
+  }
+  return plain(b.build());
+}
+
+/** Fire extinguisher: a red body, a dark neck and valve, a hose. Axis Y, the middle of the box. */
+function extinguisherShape(part) {
+  const b = createBuilder();
+  const cx = (part.min.x + part.max.x) / 2;
+  const cz = (part.min.z + part.max.z) / 2;
+  const r = (part.max.x - part.min.x) / 2;
+  const y0 = part.min.y;
+  const height = part.max.y - part.min.y;
+  b.frustum(cx, cz, y0, y0 + height * 0.74, r, r, 6, [0xc9372c, 0xc9372c, 0x8e2820], {
+    caps: 'both',
+  });
+  b.frustum(cx, cz, y0 + height * 0.74, y0 + height * 0.88, r, r * 0.4, 6, 0xb02f25, {});
+  b.frustum(
+    cx,
+    cz,
+    y0 + height * 0.88,
+    part.max.y,
+    r * 0.4,
+    r * 0.4,
+    6,
+    [0x2b2f33, 0x2b2f33, 0x2b2f33],
+    { caps: 'top' },
+  );
+  return plain(b.build());
+}
+
+/** The notice board: cork in a wooden frame with a few coloured sheets (no writing). */
+function noticeBoardShape(part) {
+  const b = createBuilder();
+  const plane = planeOf(part);
+  const [u0, u1] = plane.u;
+  const [v0, v1] = plane.v;
+  const d = plane.thickness;
+  const rect = (a0, b0, a1, b1, depth, color) =>
+    polygon(
+      b,
+      plane,
+      [
+        [a0, b0],
+        [a1, b0],
+        [a1, b1],
+        [a0, b1],
+      ],
+      depth,
+      [color, color, color, color],
+    );
+  const border = 0.04;
+  rect(u0, v0, u1, v1, d * 0.4, 0xc7a574);
+  const frame = 0x6b4a30;
+  rect(u0, v0, u1, v0 + border, d, frame);
+  rect(u0, v1 - border, u1, v1, d, frame);
+  rect(u0, v0 + border, u0 + border, v1 - border, d, frame);
+  rect(u1 - border, v0 + border, u1, v1 - border, d, frame);
+  const sheets = [
+    [0.12, 0.55, 0.3, 0.88, 0xf4f1e8],
+    [0.38, 0.5, 0.58, 0.85, 0xf2d35c],
+    [0.65, 0.58, 0.86, 0.9, 0xf08d86],
+    [0.2, 0.12, 0.42, 0.42, 0x8fc7e8],
+    [0.55, 0.14, 0.78, 0.45, 0xa6d68d],
+  ];
+  for (const [a0, b0, a1, b1, color] of sheets) {
+    rect(
+      u0 + a0 * (u1 - u0),
+      v0 + b0 * (v1 - v0),
+      u0 + a1 * (u1 - u0),
+      v0 + b1 * (v1 - v0),
+      d * 0.8,
+      color,
+    );
+  }
+  return plain(b.build());
+}
+
+/** A halter on the plane `z` (facing -Z, the aisle), the strap and the rope in the colour `hex`. */
+function hangHalter(u, y, z, hex) {
+  const g = halterGeometry();
+  const mask = g.getAttribute('aTintMask');
+  const color = g.getAttribute('color');
+  tmp.set(hex);
+  for (let i = 0; i < color.count; i += 1) {
+    if (mask.getX(i) > 0.5) color.setXYZ(i, tmp.r, tmp.g, tmp.b);
+  }
+  g.deleteAttribute('aTintMask');
+  g.rotateY(Math.PI); // built facing +Z, hung to face the aisle
+  g.translate(u, y, z);
+  return g;
+}
+
+/** A strip with hooks and three halters in different colours. */
+function halterRackShape(part) {
+  const plane = planeOf(part);
+  const [u0, u1] = plane.u;
+  const b = createBuilder();
+  const [m, x] = [part.min, part.max];
+  b.box([m.x, 1.44, m.z + 0.05], [x.x, 1.52, x.z], 0x6b4a30, { hidden: ['pz', 'ny'] });
+  const pieces = [plainOf(b)];
+  const rng = seeded(part);
+  const start = Math.floor(rng() * 8);
+  const count = part.halters ?? 3;
+  for (let k = 0; k < count; k += 1) {
+    const u = u0 + ((k + 0.5) / count) * (u1 - u0);
+    pieces.push(hangHalter(u, 1.44, part.max.z, HALTER_COLORS[(start + k * 3) % 8]));
+  }
+  const merged = mergeGeometries(pieces, false);
+  for (const g of pieces) g.dispose();
+  return merged;
+}
+
+const plainOf = (builder) => plain(builder.build());
+
+/** A strip with a broom and a shovel hung by their handles (no accent colours). */
+function toolRackShape(part) {
+  const b = createBuilder();
+  const [m, x] = [part.min, part.max];
+  const zf = m.z + 0.03;
+  const wood = 0x8a6a45;
+  b.box([m.x, 1.6, m.z + 0.04], [x.x, 1.68, x.z], 0x6b4a30, { hidden: ['pz', 'ny'] });
+  const broomX = m.x + 0.2;
+  b.box([broomX - 0.015, 0.78, zf], [broomX + 0.015, 1.62, zf + 0.03], wood, {
+    hidden: ['pz', 'py', 'ny'],
+  });
+  b.box([broomX - 0.04, 0.72, zf - 0.01], [broomX + 0.04, 0.8, zf + 0.04], 0x6b4a30, {
+    hidden: ['pz'],
+  });
+  b.box([broomX - 0.14, 0.6, zf - 0.02], [broomX + 0.14, 0.72, zf + 0.05], 0xc9a96a, {
+    hidden: ['pz', 'ny'],
+  });
+  const shovelX = m.x + 0.65;
+  b.box([shovelX - 0.015, 0.84, zf], [shovelX + 0.015, 1.62, zf + 0.03], wood, {
+    hidden: ['pz', 'py', 'ny'],
+  });
+  b.box([shovelX - 0.09, 0.62, zf - 0.005], [shovelX + 0.09, 0.84, zf + 0.025], 0x8a9099, {
+    hidden: ['pz', 'py'],
+  });
+  return plainOf(b);
+}
+
+/** A shelf with three bottles (no labels), on the plane of the part. */
+function shelfShape(part) {
+  const b = createBuilder();
+  const plane = planeOf(part);
+  const d = plane.thickness;
+  const [u0, u1] = plane.u;
+  const y = part.min.y;
+  const plank = [plane.at(u0, y, 0), plane.at(u1, y, d)];
+  const lo = [Math.min(plank[0][0], plank[1][0]), y, Math.min(plank[0][2], plank[1][2])];
+  const hi = [Math.max(plank[0][0], plank[1][0]), y + 0.03, Math.max(plank[0][2], plank[1][2])];
+  b.box(lo, hi, 0x6b4a30, {});
+  const colors = [0xd04a3a, 0x3d8f5a, 0x3d6fb8];
+  colors.forEach((color, k) => {
+    const u = u0 + ((k + 0.5) / 3) * (u1 - u0);
+    const [cx, , cz] = plane.at(u, y + 0.03, d * 0.5);
+    b.frustum(cx, cz, y + 0.03, y + 0.2, 0.034, 0.034, 4, [color, color, color], { caps: 'top' });
+    b.frustum(cx, cz, y + 0.2, y + 0.26, 0.012, 0.012, 4, 0xe8e6df, { caps: 'top' });
+  });
+  return plainOf(b);
+}
+
+/** The ring of the wash bay on a wall of the aisle direction (axis Z). */
+function ringZShape(part) {
+  const r = Math.min(part.max.x - part.min.x, part.max.y - part.min.y) / 2;
+  const tube = 0.015;
+  const g = new THREE.TorusGeometry(r - tube, tube, 3, 6).toNonIndexed();
+  g.deleteAttribute('uv');
+  const steel = new THREE.Color(0x9aa3a9).toArray();
+  const count = g.getAttribute('position').count;
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) colors.set(steel, i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  g.translate(
+    (part.min.x + part.max.x) / 2,
+    (part.min.y + part.max.y) / 2,
+    (part.min.z + part.max.z) / 2,
+  );
+  return g;
+}
+
+/** The drain: five bars of steel with dark slots between them. */
+function grateShape(part) {
+  const b = createBuilder();
+  const { min, max } = part;
+  const slot = 0x2c3238;
+  const bar = 0x9aa3a9;
+  const n = 5;
+  for (let i = 0; i < n; i += 1) {
+    const x0 = min.x + ((max.x - min.x) * i) / n;
+    const x1 = min.x + ((max.x - min.x) * (i + 1)) / n;
+    const c = i % 2 === 0 ? bar : slot;
+    b.quad(
+      [x0, max.y, max.z],
+      [x1, max.y, max.z],
+      [x1, max.y, min.z],
+      [x0, max.y, min.z],
+      c,
+      OUT.py,
+    );
+  }
+  return plainOf(b);
+}
+
+/** A bucket in the box of the part (centred on x and z, standing on the bottom of the box). */
+function bucketShape(part) {
+  const g = bucketGeometry(part.color ?? 0x2f7fd0);
+  g.translate((part.min.x + part.max.x) / 2, part.min.y, (part.min.z + part.max.z) / 2);
+  return g;
+}
+
+function placed(geometry, part, rotate = false) {
+  const size = { x: part.max.x - part.min.x, z: part.max.z - part.min.z };
+  if (rotate || size.z > size.x) geometry.rotateY(Math.PI / 2);
+  geometry.translate((part.min.x + part.max.x) / 2, part.min.y, (part.min.z + part.max.z) / 2);
+  return geometry;
+}
+
+/** A flower pot with soil, a green mound and a few flowers. */
+function planterShape(part) {
+  const b = createBuilder();
+  const cx = (part.min.x + part.max.x) / 2;
+  const cz = (part.min.z + part.max.z) / 2;
+  const r = Math.min(part.max.x - part.min.x, part.max.z - part.min.z) / 2;
+  const rng = seeded(part);
+  const pot = 0xc1704a;
+  b.frustum(cx, cz, 0, 0.3, r * 0.7, r, 8, [pot, 0x8f4e30, pot], { caps: 'top' });
+  b.frustum(cx, cz, 0.3, 0.3, r * 0.95, r * 0.95, 8, 0x4a3326, { caps: 'top' });
+  b.frustum(cx, cz, 0.3, 0.42, r * 0.85, r * 0.2, 6, 0x5f9a4f, {});
+  const petals = [0xe9525a, 0xf6d04d, 0xf2f0e8, 0xf08fb8, 0x9a7cd0];
+  for (let k = 0; k < 5; k += 1) {
+    const a = rng() * Math.PI * 2;
+    const rad = rng() * r * 0.6;
+    const [fx, fz] = [cx + Math.cos(a) * rad, cz + Math.sin(a) * rad];
+    const top = 0.46 + rng() * 0.07;
+    const c = petals[k % petals.length];
+    b.quad(
+      [fx - 0.004, 0.36, fz],
+      [fx + 0.004, 0.36, fz],
+      [fx + 0.004, top, fz],
+      [fx - 0.004, top, fz],
+      0x4f8a3f,
+      OUT.pz,
+    );
+    b.frustum(fx, fz, top, top + 0.02, 0.035, 0.012, 5, [c, c, c], { caps: 'top' });
+  }
+  return plainOf(b);
+}
+
+/** A sleeping cat, curled up: a flat body, a round head with two ears, a tail around. */
+function catShape(part) {
+  const b = createBuilder();
+  const cx = (part.min.x + part.max.x) / 2;
+  const cz = (part.min.z + part.max.z) / 2;
+  const y = part.min.y;
+  const fur = 0x9a958e;
+  const dark = 0x6f6a64;
+  b.frustum(cx, cz, y, y + 0.14, 0.2, 0.17, 8, [fur, fur, dark], { caps: 'top' });
+  b.frustum(cx, cz, y + 0.14, y + 0.2, 0.17, 0.07, 8, [fur, fur, fur], { caps: 'top' });
+  const hx = cx + 0.2;
+  const hz = cz - 0.06;
+  b.frustum(hx, hz, y + 0.04, y + 0.15, 0.1, 0.09, 6, [fur, fur, fur], { caps: 'top' });
+  for (const s of [-1, 1]) {
+    b.tri(
+      [hx - 0.02, y + 0.15, hz + s * 0.07],
+      [hx + 0.03, y + 0.15, hz + s * 0.07],
+      [hx, y + 0.22, hz + s * 0.06],
+      [dark, dark, 0xe3b1a8],
+      OUT.py,
+    );
+  }
+  b.box([cx - 0.2, y + 0.02, cz + 0.17], [cx + 0.12, y + 0.07, cz + 0.22], dark, {
+    hidden: ['ny'],
+  });
+  return plainOf(b);
+}
+
+/** A swallow's nest, a cup of mud, with a small board under it that catches the droppings. */
+function nestShape(part) {
+  const b = createBuilder();
+  const cx = (part.min.x + part.max.x) / 2;
+  const depth = part.max.z - part.min.z;
+  const cz = part.max.z - depth / 2;
+  const y = part.min.y;
+  const mud = 0x8a6a4a;
+  b.box([part.min.x + 0.03, y, part.min.z], [part.max.x - 0.03, y + 0.02, part.max.z], 0x6b4a30, {
+    hidden: ['pz', 'nz'],
+  });
+  b.frustum(cx, cz, y + 0.02, y + 0.14, depth * 0.3, depth / 2, 8, [mud, mud, mud], {
+    caps: 'bottom',
+  });
+  b.frustum(cx, cz, y + 0.04, y + 0.14, depth * 0.25, depth * 0.45, 8, 0x4a3a2a, { inward: true });
+  return plainOf(b);
+}
+
+/** Three loose straws lying flat in front of a door. */
+function strawBitsShape(part) {
+  const b = createBuilder();
+  const rng = seeded(part);
+  const y = part.max.y;
+  for (let k = 0; k < 3; k += 1) {
+    const x = part.min.x + 0.1 + rng() * (part.max.x - part.min.x - 0.2);
+    const z = part.min.z + 0.1 + rng() * (part.max.z - part.min.z - 0.2);
+    const a = rng() * Math.PI;
+    const len = 0.14 + rng() * 0.06;
+    const [dx, dz] = [Math.cos(a) * len, Math.sin(a) * len];
+    b.tri(
+      [x - dx / 2, y, z - dz / 2],
+      [x + dx / 2, y, z + dz / 2],
+      [x + dz * 0.04, y, z - dx * 0.04],
+      0xe6c870,
+      OUT.py,
+    );
+  }
+  return plainOf(b);
+}
+
+/** A soft spot (or halo) of light: an octagon, bright in the middle, black at the edge (additive). */
+function glowSpotShape(part) {
+  const b = createBuilder();
+  const up = !(part.hidden ?? []).includes('py');
+  const cx = (part.min.x + part.max.x) / 2;
+  const cz = (part.min.z + part.max.z) / 2;
+  const [rx, rz] = [(part.max.x - part.min.x) / 2, (part.max.z - part.min.z) / 2];
+  const y = up ? part.max.y - 0.0005 : part.min.y + 0.0005;
+  const centre = 0x4a3a1e;
+  for (let i = 0; i < 8; i += 1) {
+    const [a0, a1] = [(i / 8) * Math.PI * 2, ((i + 1) / 8) * Math.PI * 2];
+    b.tri(
+      [cx, y, cz],
+      [cx + Math.cos(a0) * rx, y, cz + Math.sin(a0) * rz],
+      [cx + Math.cos(a1) * rx, y, cz + Math.sin(a1) * rz],
+      [centre, 0x000000, 0x000000],
+      up ? OUT.py : OUT.ny,
+    );
+  }
+  return plainOf(b);
+}
+
+/** The bale and wheelbarrow shapes in the box of their part. */
+const baleShape = (make) => (part) => placed(make(), part);
+const wheelbarrowShape = (part) => placed(wheelbarrowGeometry(), part);
+
+export const DECOR_SHAPES = Object.freeze({
+  outlook: outlookShape,
+  tree: treeShape,
+  hedge: hedgeShape,
+  lamp: lampShape,
+  wallLamp: wallLampShape,
+  horseshoe: horseshoeShape,
+  extinguisher: extinguisherShape,
+  noticeBoard: noticeBoardShape,
+  halterRack: halterRackShape,
+  toolRack: toolRackShape,
+  shelf: shelfShape,
+  ringZ: ringZShape,
+  grate: grateShape,
+  bucket: bucketShape,
+  hayBale: baleShape(hayBaleGeometry),
+  strawBale: baleShape(strawBaleGeometry),
+  wheelbarrow: wheelbarrowShape,
+  planter: planterShape,
+  cat: catShape,
+  nest: nestShape,
+  strawBits: strawBitsShape,
+  glowSpot: glowSpotShape,
+});
+
+// --- the front decoration -----------------------------------------------------------------------
+
+const HOOK_AT = Object.freeze({ x: 0.85, y: 1.1, z: 0.06 });
+const BOARD_AT = Object.freeze({ x: 0.575, y: 2.0, z: 0.07 });
+
+/**
+ * Name board, hook and halter of one front in the frame of box 1 (x0 = 0): the geometry has
+ * `aTintMask` (1 on the strap and the rope of the halter, so that the colour of the box shows there).
+ */
+function frontDecorGeometry() {
+  const pieces = [];
+  const place = (g, x, y, z, mask) => {
+    g.translate(x, y, z);
+    if (!g.getAttribute('aTintMask')) {
+      g.setAttribute(
+        'aTintMask',
+        new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(mask), 1),
+      );
+    }
+    pieces.push(g);
+  };
+  place(signBoardGeometry(), BOARD_AT.x, BOARD_AT.y, BOARD_AT.z, 0);
+  place(halterGeometry(), HOOK_AT.x, HOOK_AT.y, HOOK_AT.z, 0);
+  const merged = mergeGeometries(pieces, false);
+  for (const g of pieces) g.dispose();
+  return merged;
+}
+
+/** Linear colour of a halter colour (sRGB hex). */
+const halterTint = (box) => new THREE.Color(HALTER_COLORS[box - 1]).toArray();
+
+/**
+ * The decoration of the left plate of every front: one instance per box, with the halter in the
+ * colour of the box (instance attribute `aTint`, see patchReveal). `apply(box, reveal)` shows it
+ * with the front: reveal 0 hides it (null matrix), 1 shows it, between the dithering fades it.
+ */
+export function createFrontDecor(materials) {
+  const geometry = frontDecorGeometry();
+  const mesh = instanced('stable-front-decor', geometry, materials.bars, BOX_COUNT, {
+    reveal: true,
+  });
+  const tint = geometry.getAttribute('aTint');
+  const revealAttribute = geometry.getAttribute('aReveal');
+  for (let box = 1; box <= BOX_COUNT; box += 1) {
+    const [r, g, b] = halterTint(box);
+    tint.setXYZ(box - 1, r, g, b);
+  }
+  tint.needsUpdate = true;
+  function apply(box, reveal) {
+    const x0 = boxLayout(box).x0;
+    mesh.setMatrixAt(box - 1, reveal <= 0 ? NULL_MATRIX : compose(x0, 0, 0));
+    revealAttribute.setX(box - 1, reveal);
+    mesh.instanceMatrix.needsUpdate = true;
+    revealAttribute.needsUpdate = true;
+  }
+  for (let box = 1; box <= BOX_COUNT; box += 1) apply(box, 1);
+  return { mesh, apply };
+}
+
+// --- dust ------------------------------------------------------------------------------------------
+
+export const DUST_COUNT = 50;
+const DUST_AREA = Object.freeze({ x: [0.3, 6], y: [2.7, 3.5], z: [0.5, 3.5] });
+const DUST_SIZE_M = 0.05;
+
+/**
+ * Dust motes that drift slowly in the light of the entrance, only over 2.6 m. They use the material
+ * of the effect points (attributes `position`, `color` as rgba and `aSize`); their places come from
+ * the generator of the decoration and move only in `update(dt)`.
+ */
+export function createDust(pointMaterial) {
+  const rng = createRng(DECOR_SEED);
+  const geometry = new THREE.BufferGeometry();
+  const position = new Float32Array(DUST_COUNT * 3);
+  const color = new Float32Array(DUST_COUNT * 4);
+  const size = new Float32Array(DUST_COUNT).fill(DUST_SIZE_M);
+  const phase = new Float32Array(DUST_COUNT);
+  const between = ([lo, hi]) => lo + (hi - lo) * rng();
+  for (let i = 0; i < DUST_COUNT; i += 1) {
+    position.set([between(DUST_AREA.x), between(DUST_AREA.y), between(DUST_AREA.z)], i * 3);
+    color.set([1, 0.95, 0.82, 0.35 + 0.3 * rng()], i * 4);
+    phase[i] = rng() * Math.PI * 2;
+  }
+  const home = position.slice();
+  geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(color, 4));
+  geometry.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  const points = new THREE.Points(geometry, pointMaterial);
+  points.name = 'stable-dust';
+  points.frustumCulled = false;
+  let time = 0;
+  /** Drifts the motes (a slow circle around their place; no random numbers). */
+  const update = (dt) => {
+    time += dt;
+    for (let i = 0; i < DUST_COUNT; i += 1) {
+      const a = time * 0.12 + phase[i];
+      position[i * 3] = home[i * 3] + Math.sin(a) * 0.35;
+      position[i * 3 + 1] = Math.min(
+        DUST_AREA.y[1],
+        Math.max(DUST_AREA.y[0], home[i * 3 + 1] + Math.sin(a * 0.7 + 1) * 0.12),
+      );
+      position[i * 3 + 2] = home[i * 3 + 2] + Math.cos(a) * 0.25;
+    }
+    geometry.attributes.position.needsUpdate = true;
+  };
+  update(0);
+  return { points, update };
+}

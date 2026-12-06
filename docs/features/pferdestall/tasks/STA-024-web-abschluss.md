@@ -351,6 +351,10 @@ Werkzeug für Messung und Sicht-Prüfung und nur mit Test-Parameter erreichbar.
   (Regel 14).
 - [ ] Beide Konzepte widersprechen sich an keiner Stelle (SRT-Regeln 4, 9, 13, 14, 24, 35, 38, 40,
   43, 44, 48, 49, 51, 53, 54, 55, 56).
+- [ ] Aus STA-025b übernommen: Der Smoke je fester Kamera (Parameter `shot`) und Stufe prüft mit
+  Dekor-Teilen und mit blockierten Medien Dreiecke (Messbild A), Draw Calls (Messbild B) und
+  Shader-Programme gegen `STABLE_LIMITS`; die Werte von STA-025b stehen in
+  `docs/specs/pferdestall/STA-025-messwerte.md` (Regeln 9, 10).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 10, 36 sowie für Gesamt-Ablauf und

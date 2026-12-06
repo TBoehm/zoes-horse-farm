@@ -431,6 +431,14 @@ Prüfung:
 - [ ] Die Prüf-Seite fährt eine feste Tour: Gasse von Box 1 bis Box 8, Nahansicht eines Pferdes und
   eines Ponys mit ausgeblendeter Vorderwand, Trockenführen, Abspritzen mit Trocknen, Einzug eines
   Pferdes in eine dafür frei gemachte Box, Satteln (Regel 9).
+- [ ] Aus STA-025b übernommen: (1) Die ersten 1,5 s der Folge-Kamera des Einzugs, alle 0,1 s
+  abgetastet, zeigen auf „Mittel“ und „Hoch“ mindestens ein Teil von B1 im Bild (Regel 26). (2) Für
+  `aisleShot` und `closeShot` jeder Box (Pferd und Pony, 568 × 320 und 1280 × 800) trifft ein
+  Sichtstrahl zu Körperstellen, Maul, Krippe, Tränke, Füllstandsanzeige und Einstreu zuerst kein
+  Dekor-Teil; kein Vertex von Werkzeugleiste (A16) und Ballen (B1) liegt im Sichtkegel von
+  `closeShot` (Regeln 4, 6, 18, 36). (3) In den Abläufen Trockenführen, Abspritzen, Einzug, Wenden und
+  Hinausführen liegt, alle 0,1 s abgetastet, kein Dekor-Teil zwischen Folge-Kamera und Pferd und kein
+  Vertex des Pferdes in einem Dekor-Teil (Regeln 19, 22, 26).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 5, 6, 9, 10, 12, 15, 19, 21, 22, 26, 27, 28, 32,

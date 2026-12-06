@@ -240,7 +240,19 @@ describe('fixed parts', () => {
     const brick = byName(parts, 'aisleWall.lower');
     const plaster = byName(parts, 'aisleWall');
     expect(brick.material).toBe('brick');
-    expect([brick.min.y, brick.max.y, plaster.min.y, plaster.max.y]).toEqual([0, 1.2, 1.2, 3.6]);
+    // the plaster is split at the top of the windows (STA-025b): the part above has no cells, the
+    // outline of the wall is the same
+    const top = byName(parts, 'aisleWall.top');
+    expect(top.material).toBe('shell');
+    expect([brick.min.y, brick.max.y, plaster.min.y, plaster.max.y, top.min.y, top.max.y]).toEqual([
+      0, 1.2, 1.2, 2.6, 2.6, 3.6,
+    ]);
+    expect([top.min.x, top.max.x, top.min.z, top.max.z]).toEqual([
+      plaster.min.x,
+      plaster.max.x,
+      plaster.min.z,
+      plaster.max.z,
+    ]);
     for (const n of ['entrance.west', 'entrance.east', 'boxRow.endWall']) {
       expect(byName(parts, `${n}.lower`).material, n).toBe('brick');
       expect(byName(parts, `${n}.lower`).max.y, n).toBe(1.2);
@@ -318,5 +330,131 @@ describe('fixed parts', () => {
     expect(holder.material).toBe('metal');
     expect(holder.max.z).toBeCloseTo(4, 9);
     expect(parts.find((p) => p.name === 'washBay.hose').material).toBe('metal');
+  });
+});
+
+describe('fixed parts of STA-025b (furnishing and light)', () => {
+  const parts = stableParts('medium');
+  const lowParts = stableParts('low');
+  const byName = (list, name) => list.find((p) => p.name === name);
+
+  it('makes the ceiling and the beams of wood', () => {
+    expect(byName(parts, 'ceiling').material).toBe('wood');
+    const beams = parts.filter((p) => p.name.startsWith('beam.'));
+    expect(beams.length).toBe(BOX_COUNT + 2);
+    for (const b of beams) expect(b.material).toBe('wood');
+  });
+
+  it('builds the rear wall as wood to 1.2 m, a wood band to 2.2 m and plaster above', () => {
+    const [lower, band, upper] = ['rearWall.lower', 'rearWall.band', 'rearWall.upper'].map((n) =>
+      byName(parts, n),
+    );
+    expect([lower.min.y, lower.max.y]).toEqual([0, 1.2]);
+    expect([band.min.y, band.max.y, band.material]).toEqual([1.2, 2.2, 'wood']);
+    expect([upper.min.y, upper.max.y, upper.material]).toEqual([2.2, 3.6, 'shell']);
+    expect(band.min.x).toBe(lower.min.x);
+    expect(band.max.x).toBe(lower.max.x);
+  });
+
+  it('puts a window in the rear wall of every box, the same relative to x0', () => {
+    const holes = byName(parts, 'rearWall.upper').openings;
+    expect(holes).toHaveLength(BOX_COUNT);
+    for (let b = 1; b <= BOX_COUNT; b += 1) {
+      const x0 = boxLayout(b).x0;
+      const h = holes[b - 1];
+      expect([h.u0 - x0, h.u1 - x0, h.v0, h.v1].map((n) => +n.toFixed(6))).toEqual([2, 3, 2.3, 3]);
+    }
+  });
+
+  it('opens the aisle wall for the nine windows and the wash bay wall for the last one', () => {
+    const holes = byName(parts, 'aisleWall').openings;
+    expect(holes).toHaveLength(BOX_COUNT);
+    holes.forEach((h, i) => {
+      expect(h.u0).toBeCloseTo(1.2 + i * 3.6, 9);
+      expect(h.u1 - h.u0).toBeCloseTo(1.4, 9);
+      expect([h.v0, h.v1]).toEqual([1.5, 2.6]);
+    });
+    const wash = byName(parts, 'washBay.aisleWall');
+    expect(wash.min.x).toBeCloseTo(28.8, 9);
+    expect(wash.openings).toHaveLength(1);
+    expect(wash.openings[0].u0).toBeCloseTo(1.2 + 8 * 3.6, 9);
+  });
+
+  it('lets the window of the wash bay cut the band of tiles', () => {
+    const tiles = byName(parts, 'washBay.aisleWall.lower');
+    expect(tiles.material).toBe('tiles');
+    expect(tiles.max.y).toBe(1.6);
+    expect(tiles.openings).toEqual([expect.objectContaining({ v0: 1.5, v1: 1.6 })]);
+    const upper = byName(parts, 'washBay.aisleWall');
+    expect(upper.openings[0]).toEqual(expect.objectContaining({ v0: 1.6, v1: 2.6 }));
+  });
+
+  it('ends the aisle wall at 28.8 m and gives the wash bay its own wall of tiles', () => {
+    expect(byName(parts, 'aisleWall').max.x).toBeCloseTo(28.8, 9);
+    expect(byName(parts, 'aisleWall.lower').max.x).toBeCloseTo(28.8, 9);
+    expect(byName(parts, 'washBay.aisleWall.lower').material).toBe('tiles');
+    expect(byName(lowParts, 'washBay.aisleWall').material).toBe('shell');
+    expect(byName(lowParts, 'washBay.aisleWall').grid.band).toEqual({
+      below: 1.6,
+      color: 0xdde6ea,
+    });
+  });
+
+  it('gives the grid parts the visible side and no grid to the others', () => {
+    expect(byName(parts, 'aisleWall').grid.side).toBe('nz');
+    expect(byName(parts, 'rearWall.upper').grid.side).toBe('pz');
+    expect(byName(parts, 'ceiling').grid.side).toBe('ny');
+    expect(byName(parts, 'floor.aisle').grid.side).toBe('py');
+    expect(byName(parts, 'washBay.endWall').grid.side).toBe('nx');
+    expect(byName(parts, 'partition.1.wood').grid).toBeUndefined();
+  });
+
+  it('cuts the aisle floor at every x0, every box centre and the lines of the light', () => {
+    const floor = byName(parts, 'floor.aisle').grid;
+    expect(floor.step.u).toBeCloseTo(1.8, 9);
+    expect(floor.extra.v).toEqual([0.3, 2.0, 3.6, 4.0]);
+    expect(floor.rect).toEqual({ u0: 0, u1: 28.8, v0: 0, v1: 4.0 });
+  });
+
+  it('shows the view outside as light parts behind the windows and the entrance', () => {
+    for (let i = 0; i <= BOX_COUNT; i += 1) {
+      const w = byName(parts, `window.${i}`);
+      expect([w.material, w.shape, w.facing]).toEqual(['light', 'outlook', 'nz']);
+      expect(w.min.z).toBeGreaterThan(4.1);
+      expect(w.max.z - w.min.z).toBeLessThan(0.05);
+      const [a, b] = [1.2 + i * 3.6, 2.6 + i * 3.6];
+      expect(w.min.x).toBeLessThan(a);
+      expect(w.max.x).toBeGreaterThan(b);
+    }
+    const entrance = byName(parts, 'entrance.outlook');
+    expect([entrance.material, entrance.facing]).toEqual(['light', 'px']);
+    expect(entrance.max.x).toBeLessThan(-4);
+  });
+
+  it('makes the lamps of the aisle lamps and keeps them above 3 m', () => {
+    const lamps = parts.filter((p) => p.name.startsWith('lamp.'));
+    expect(lamps).toHaveLength(5);
+    for (const l of lamps) {
+      expect([l.material, l.shape]).toEqual(['light', 'lamp']);
+      expect(l.min.y).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('cuts the floor of the wash bay at the drain', () => {
+    const floor = byName(parts, 'washBay.floor').grid;
+    expect(floor.extra).toEqual({ u: [30.8], v: [2.0] });
+    expect(byName(parts, 'washBay.drain').shape).toBe('grate');
+  });
+
+  it('changes neither the front, the door, the manger, the trough, the place nor the sign', () => {
+    const l = boxLayout(2);
+    expect(l.sign).toEqual({ x: 3.6 + 0.575, y: 2.0, z: 0.1 });
+    expect(l.trough.center.x).toBeCloseTo(3.6 + 0.62, 9);
+    expect(l.manger.rim).toBe(0.85);
+    expect(l.front.woodHeight).toBe(1.2);
+    expect(l.door.width).toBe(1.26);
+    expect(horsePlace(2, 'horse')).toEqual(
+      expect.objectContaining({ x: 3.6 + 0.95 + 0.2, z: -2.35 }),
+    );
   });
 });

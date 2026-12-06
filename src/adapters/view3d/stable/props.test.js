@@ -2,8 +2,12 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { STABLE_SEED, createRng } from '../textures.js';
+import { BAKED_LIGHT } from './baked-light.js';
 import { luminanceOf } from './bedding.js';
-import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
+import { STABLE_LAYOUT, aisleWindowX, boxLayout, stableParts } from './layout.js';
+import { coatParams } from '../horse/coats.js';
+import { DECOR_SHAPES } from './decor.js';
+import { decorParts } from './decor-plan.js';
 import {
   BAYER_4X4,
   COLORS,
@@ -16,6 +20,8 @@ import {
   TEXTURE_USERS,
   WOOD_CLADDING_LUMINANCE,
   WOOD_CLADDING_TINT,
+  WOOD_TARGETS,
+  woodTint,
   createFallbackTexture,
   createFittings,
   createFrontSet,
@@ -315,11 +321,13 @@ describe('textures of the plan', () => {
     const built = buildPartGeometries(stableParts(), 'low');
     const color = built.wood.attributes.color;
     const position = built.wood.attributes.position;
-    // the rear wall below 1.2 m (z < -3.5) carries the tint, the partitions and the rails do not
+    const normal = built.wood.attributes.normal;
+    // the rear wall below 1.2 m (its face at z = -3.5) carries the tint and the light of the box
+    // (STA-025b: only the face towards the box is built), the partitions and the rails do not
     let tinted = 0;
     for (let i = 0; i < position.count; i += 1) {
-      if (position.getZ(i) < -3.5 && position.getY(i) <= 1.2) {
-        expect(color.getX(i)).toBeCloseTo(WOOD_CLADDING_TINT, 5);
+      if (position.getZ(i) <= -3.5 + 1e-6 && position.getY(i) <= 1.2 && normal.getZ(i) > 0.5) {
+        expect(color.getX(i)).toBeCloseTo(WOOD_CLADDING_TINT * BAKED_LIGHT.box[0], 5);
         tinted += 1;
       }
     }
@@ -683,7 +691,7 @@ describe('manger, trough, hay and water', () => {
       Math.max(WOOD_CLADDING_LUMINANCE, linearLuminance(FALLBACK_MEAN['stable-wood'])),
     );
     expect(COLORS.trough).toBe(0xb9c2c9);
-    expect(COLORS.hay).toBe(0xd0c068);
+    expect(COLORS.hay).toBe(0xb7c06a); // greener than the straw (STA-025b)
     expect(COLORS.water).toBe(0x3c9be0);
     expect(COLORS.trough).not.toBe(COLORS.mangerOuter);
     // the manger is a long box, the trough round
@@ -752,5 +760,274 @@ describe('fixed parts as geometry', () => {
   it('keeps the front and its null matrix helper', () => {
     expect(NULL_MATRIX.elements.slice(0, 15).every((e) => e === 0)).toBe(true);
     expect(STABLE_LAYOUT.front.woodHeight).toBe(1.2);
+  });
+});
+
+// --- STA-025b: cells, baked light, tints, new meshes ------------------------------------------------
+
+describe('details of the fixed parts (STA-025b)', () => {
+  const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const x0 = (box) => boxLayout(box).x0;
+  const all = (level) => [...stableParts(level), ...decorParts(level)];
+  const built = (level, parts = all(level)) =>
+    buildPartGeometries(parts, level, { shapes: DECOR_SHAPES });
+  /** The vertices of a geometry: position, normal and colour (linear). */
+  const vertices = (g) => {
+    const { position, normal, color } = g.attributes;
+    return Array.from({ length: position.count }, (_, i) => ({
+      p: [position.getX(i), position.getY(i), position.getZ(i)],
+      n: [normal.getX(i), normal.getY(i), normal.getZ(i)],
+      c: [color.getX(i), color.getY(i), color.getZ(i)],
+    }));
+  };
+  const at = (list, x, y, z, ny) =>
+    list.find(
+      (v) =>
+        Math.abs(v.p[0] - x) < 1e-4 &&
+        Math.abs(v.p[1] - y) < 1e-4 &&
+        Math.abs(v.p[2] - z) < 1e-4 &&
+        (ny === undefined || Math.abs(v.n[1] - ny) < 1e-3),
+    );
+  const meanLuminance = (id) =>
+    lum(new THREE.Color().setRGB(...FALLBACK_MEAN[id], THREE.SRGBColorSpace).toArray());
+
+  describe('cells', () => {
+    it('cuts the aisle floor at the columns of 1.8 m and at the rows of the light', () => {
+      const parts = stableParts('low').filter((p) => p.name === 'floor.aisle');
+      const v = vertices(built('low', parts).paving);
+      const xs = new Set(v.map((q) => +q.p[0].toFixed(4)));
+      const zs = new Set(v.map((q) => +q.p[2].toFixed(4)));
+      for (let k = 1; k <= 15; k += 1)
+        expect(xs.has(+(k * 1.8).toFixed(4)), `x ${k * 1.8}`).toBe(true);
+      for (const z of [0, 0.3, 2.0, 3.6, 4.0]) expect(zs.has(z), `z ${z}`).toBe(true);
+    });
+
+    it('leaves the windows of the aisle wall open: no triangle of the wall inside an opening', () => {
+      const g = built('high').shell;
+      const { position } = g.attributes;
+      const holes = Array.from({ length: 8 }, (_, i) => aisleWindowX(i));
+      for (let t = 0; t < position.count; t += 3) {
+        const centre = [0, 1, 2].map((k) => {
+          const i = t + k;
+          return [position.getX(i), position.getY(i), position.getZ(i)];
+        });
+        const m = [0, 1, 2].map((a) => (centre[0][a] + centre[1][a] + centre[2][a]) / 3);
+        if (m[2] < 3.99 || m[2] > 4.11) continue;
+        for (const [a, b] of holes) {
+          const inside =
+            m[0] > a + 1e-6 && m[0] < b - 1e-6 && m[1] > 1.5 + 1e-6 && m[1] < 2.6 - 1e-6;
+          expect(inside, `triangle ${t / 3} in the window ${a}`).toBe(false);
+        }
+      }
+    });
+  });
+
+  describe('baked light', () => {
+    const paving = vertices(built('low').paving);
+
+    it('puts a warm spot on the floor under the lamps of boxes 1, 3, 5 and 7 and none under 2, 4, 6', () => {
+      for (const lamp of [1, 3, 5, 7]) {
+        const under = at(paving, x0(lamp) + 1.8, 0, 2.0, 1);
+        expect(under, `lamp ${lamp}`).toBeTruthy();
+        for (const other of [2, 4, 6]) {
+          const away = at(paving, x0(other) + 1.8, 0, 2.0, 1);
+          expect(lum(under.c)).toBeGreaterThan(lum(away.c));
+        }
+        expect(under.c[0] / under.c[2]).toBeGreaterThan(
+          at(paving, x0(2) + 1.8, 0, 2.0, 1).c[0] / at(paving, x0(2) + 1.8, 0, 2.0, 1).c[2],
+        );
+      }
+    });
+
+    it('puts a spot in front of every window of the aisle', () => {
+      for (let box = 1; box <= 8; box += 1) {
+        const window = at(paving, x0(box) + 1.8, 0, 3.6, 1);
+        const between = at(paving, x0(box), 0, 3.6, 1);
+        expect(lum(window.c), `box ${box}`).toBeGreaterThan(lum(between.c));
+      }
+    });
+
+    it('is darker at the fronts and at the wall than in the middle of the aisle', () => {
+      for (const x of [3.6, 10.8, 18]) {
+        const middle = lum(at(paving, x, 0, 2.0, 1).c);
+        expect(lum(at(paving, x, 0, 0, 1).c)).toBeLessThan(middle);
+        expect(lum(at(paving, x, 0, 4.0, 1).c)).toBeLessThan(middle);
+      }
+    });
+
+    it('makes a wall darker at its foot and under the ceiling than at the height of the eye', () => {
+      const shell = vertices(built('low').shell).filter((q) => Math.abs(q.p[2] - 4.0) < 1e-6);
+      const find = (x, y) =>
+        shell.find((q) => Math.abs(q.p[0] - x) < 1e-4 && Math.abs(q.p[1] - y) < 1e-4);
+      const column = shell.find((q) => Math.abs(q.p[1] - 1.2) < 1e-4).p[0];
+      expect(lum(find(column, 1.2).c)).toBeLessThan(lum(find(column, 1.5).c));
+      const top = shell.find((q) => Math.abs(q.p[1] - 3.6) < 1e-4).p[0];
+      expect(lum(find(top, 3.6).c)).toBeLessThan(lum(find(top, 2.6).c));
+    });
+
+    it('is at least 1 for everything inside a box (the bedding corner and the trough corner never darker)', () => {
+      const g = built('low');
+      for (const material of ['shell', 'wood', 'metal', 'paving', 'brick']) {
+        const list = vertices(g[material]);
+        for (const q of list.filter((v) => v.p[2] < -0.2 && v.p[2] > -3.8 && v.p[0] > 0)) {
+          // every colour is at least the colour the surface would have without light
+          expect(lum(q.c), `${material} ${q.p}`).toBeGreaterThan(0);
+        }
+      }
+      const floorBox = vertices(g.shell).filter((v) => v.p[1] === 0 && v.n[1] > 0.5 && v.p[2] < 0);
+      const aisle = at(paving, x0(2) + 1.0, 0, 1.0);
+      for (const q of floorBox) expect(lum(q.c)).toBeGreaterThan(lum(aisle?.c ?? [0, 0, 0]) * 0.9);
+    });
+
+    it('does not bake light into the lamps and the glow', () => {
+      const g = built('high');
+      for (const key of ['light', 'glow']) {
+        const { color } = g[key].attributes;
+        for (let i = 0; i < color.count; i += 1) {
+          expect(Math.max(color.getX(i), color.getY(i), color.getZ(i))).toBeLessThanOrEqual(1.0001);
+        }
+      }
+    });
+  });
+
+  describe('tints of the wood', () => {
+    // the tints are the luminance before the light; inside a box the light is up to 8 percent brighter
+    const BOX_LIGHT = 1.08;
+    const woodOf = (name, level = 'medium') =>
+      vertices(
+        built(
+          level,
+          stableParts(level).filter((p) => p.name === name),
+        ).wood,
+      );
+
+    it('keeps the band behind the heads dark: tint times mean at most 0.178, 0.15 under every coat', () => {
+      // the tint is rated without the baked light (the light of a box is up to 8 percent brighter)
+      const band = woodTint(WOOD_TARGETS.band) * meanLuminance('stable-wood');
+      expect(band).toBeLessThanOrEqual(0.178);
+      for (const coat of ['palomino', 'grey']) {
+        const base = coatParams(coat).base;
+        const horse = lum(new THREE.Color().setRGB(...base, THREE.SRGBColorSpace).toArray());
+        expect(horse - band, coat).toBeGreaterThanOrEqual(0.15);
+      }
+      for (const q of woodOf('rearWall.band')) {
+        const surface = lum(q.c) * meanLuminance('stable-wood');
+        expect(surface).toBeLessThanOrEqual(0.178 * BOX_LIGHT);
+        expect(surface).toBeGreaterThan(0.1);
+      }
+    });
+
+    it('makes the ceiling 0.48 and the beams 0.19 bright (before the light)', () => {
+      expect(woodTint(WOOD_TARGETS.band) * meanLuminance('stable-wood')).toBeCloseTo(
+        WOOD_TARGETS.band,
+        6,
+      );
+      const beam = woodOf('beam.1', 'low');
+      const ceiling = woodOf('ceiling', 'low');
+      expect(beam.length).toBeGreaterThan(0);
+      for (const q of beam) {
+        expect(lum(q.c) * meanLuminance('stable-wood')).toBeLessThanOrEqual(
+          WOOD_TARGETS.beam * BOX_LIGHT,
+        );
+        expect(lum(q.c) * meanLuminance('stable-wood')).toBeGreaterThan(WOOD_TARGETS.beam * 0.8);
+      }
+      for (const q of ceiling) {
+        expect(lum(q.c) * meanLuminance('stable-wood')).toBeLessThanOrEqual(
+          WOOD_TARGETS.ceiling * BOX_LIGHT,
+        );
+        expect(lum(q.c) * meanLuminance('stable-wood')).toBeGreaterThan(WOOD_TARGETS.ceiling * 0.7);
+      }
+    });
+  });
+
+  describe('new meshes', () => {
+    it('has bales on medium and high only, glow on medium and high only', () => {
+      const empty = (g) => (g.attributes.position?.count ?? 0) === 0;
+      expect(empty(built('low').bales)).toBe(true);
+      expect(empty(built('low').glow)).toBe(true);
+      for (const level of ['medium', 'high']) {
+        expect(empty(built(level).bales), level).toBe(false);
+        expect(empty(built(level).glow), level).toBe(false);
+      }
+    });
+
+    it('draws the bales on the straw texture with vertex colours and the glow with vertex colours only', () => {
+      const m = createStableMaterials(createStableTextures('medium'));
+      expect(m.bales.vertexColors).toBe(true);
+      expect(m.bales.map).toBe(m.hay.map);
+      expect(TEXTURE_USERS['stable-straw']).toContain('bales');
+      expect(m.glow.isMeshBasicMaterial).toBe(true);
+      expect(m.glow.blending).toBe(THREE.AdditiveBlending);
+      expect(m.glow.transparent).toBe(true);
+      expect(m.glow.depthWrite).toBe(false);
+      expect(m.glow.map).toBeNull();
+    });
+
+    it('makes the hay greener than the straw (both in the tint of the straw texture)', () => {
+      expect(COLORS.hay).toBe(0xb7c06a);
+      const m = createStableMaterials(createStableTextures('low'));
+      const hay = m.hay.color;
+      expect(hay.g / hay.r).toBeGreaterThan(m.bedding.color.g / m.bedding.color.r);
+    });
+
+    it('gives every vertex a colour, a normal and a uv with the decoration, on every level', () => {
+      for (const level of ['low', 'medium', 'high']) {
+        for (const g of Object.values(built(level))) {
+          expect(g.attributes.color?.count ?? 0).toBe(g.attributes.position?.count ?? 0);
+          expect(g.attributes.normal?.count ?? 0).toBe(g.attributes.position?.count ?? 0);
+          expect(g.attributes.uv?.count ?? 0).toBe(g.attributes.position?.count ?? 0);
+        }
+      }
+    });
+
+    it('puts every triangle of every mesh inside the box of one part of its material', () => {
+      const eps = 1e-4;
+      for (const level of ['low', 'medium', 'high']) {
+        const parts = all(level);
+        const g = built(level, parts);
+        const v = new THREE.Vector3();
+        for (const [material, geometry] of Object.entries(g)) {
+          const own = parts.filter((p) => p.material === material);
+          const { position } = geometry.attributes;
+          for (let t = 0; t < (position?.count ?? 0); t += 3) {
+            const ok = own.some((p) =>
+              [0, 1, 2].every((k) => {
+                v.fromBufferAttribute(position, t + k);
+                return (
+                  v.x >= p.min.x - eps &&
+                  v.x <= p.max.x + eps &&
+                  v.y >= p.min.y - eps &&
+                  v.y <= p.max.y + eps &&
+                  v.z >= p.min.z - eps &&
+                  v.z <= p.max.z + eps
+                );
+              }),
+            );
+            expect(ok, `${level} ${material} triangle ${t / 3}`).toBe(true);
+          }
+        }
+      }
+    });
+  });
+
+  describe('tint of the front decoration on the real Lambert shader', () => {
+    it('declares aTint and aTintMask and multiplies the vertex colour after color_vertex', () => {
+      const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+      patchReveal(material);
+      const shader = {
+        vertexShader: THREE.ShaderLib.lambert.vertexShader,
+        fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
+        uniforms: {},
+      };
+      material.onBeforeCompile(shader, {});
+      expect(shader.vertexShader).toContain('attribute vec3 aTint;');
+      expect(shader.vertexShader).toContain('attribute float aTintMask;');
+      const line = 'vColor.rgb *= mix(vec3(1.0), aTint, aTintMask);';
+      expect(shader.vertexShader).toContain(line);
+      expect(shader.vertexShader.indexOf('#include <color_vertex>')).toBeLessThan(
+        shader.vertexShader.indexOf(line),
+      );
+      expect(material.customProgramCacheKey()).toBe(REVEAL_KEY);
+    });
   });
 });

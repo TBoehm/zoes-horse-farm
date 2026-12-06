@@ -10,8 +10,9 @@
 // color: sRGB 0..1; height in metres; coverage 0..1 of the floor area; manure 0..1 (the size of the
 // heaps, 1 = five full heaps); straw 0..1 (the share of the straws that lie there).
 //
+//   cushionGeometry()    the soft cushion of the bedding (inner face and a sloped rim, STA-025b)
 //   createBeddingSet({ materials, rng, level, release })   the meshes of all boxes: stable-bedding
-//                        (one slab per box), stable-manure (five heaps per box), stable-straw
+//                        (one cushion per box), stable-manure (five heaps per box), stable-straw
 //                        (6 / 10 / 16 straws per box by level); apply(box, look), lookOf(box),
 //                        setLevel(level)
 import * as THREE from 'three';
@@ -121,8 +122,56 @@ export function strawSpots(rng, count) {
 /** Straws on the bedding of one box, by level. */
 const STRAWS_PER_BOX = Object.freeze({ low: 6, medium: 10, high: 16 });
 
-/** Share of the texture height that the side faces of the bedding slab show. */
-const SIDE_STRIP = 0.04;
+/** The rim of the cushion rises to this many times the height at the walls (and falls to 0 at the front). */
+export const RIM_HEIGHT = 1.3;
+/** The rim is this wide on each side, as a share of the width and the depth of the cushion. */
+export const RIM_WIDTH = 0.04;
+
+/**
+ * The bedding of one box as a soft cushion in the unit frame (x and z from -0.5 to 0.5, the front
+ * at +z, height 1 = the height of the bedding): a flat inner face at height 1 (2 triangles) and a rim
+ * of eight sloped faces (16 triangles) that rises to 1.3 at the head wall, the rear wall and the
+ * partitions and falls to 0 at the front. Flat shaded, uv in the plane (the texture runs on over the
+ * rim), no side faces. Scaled by the instance matrix to width, height and depth.
+ */
+export function cushionGeometry() {
+  const a = 0.5 - RIM_WIDTH;
+  const ring = (half, wall, front) => {
+    // eight points around, clockwise seen from above, starting at the corner (-x, -z)
+    const [x, z] = [half, half];
+    return [
+      [-x, wall, -z],
+      [0, wall, -z],
+      [x, wall, -z],
+      [x, wall, 0],
+      [x, front, z],
+      [0, front, z],
+      [-x, front, z],
+      [-x, wall, 0],
+    ];
+  };
+  const outer = ring(0.5, RIM_HEIGHT, 0);
+  const inner = ring(a, 1, 1);
+  const tris = [];
+  for (let i = 0; i < 8; i += 1) {
+    const j = (i + 1) % 8;
+    const quad = [outer[i], outer[j], inner[j], inner[i]];
+    tris.push(quad[0], quad[2], quad[1], quad[0], quad[3], quad[2]);
+  }
+  const corner = (k) => inner[k * 2];
+  tris.push(corner(0), corner(2), corner(1), corner(0), corner(3), corner(2));
+  const position = new Float32Array(tris.length * 3);
+  const uv = new Float32Array(tris.length * 2);
+  tris.forEach(([x, y, z], i) => {
+    position.set([x, y, z], i * 3);
+    uv.set([x + 0.5, z + 0.5], i * 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
 
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
 const color = new THREE.Color();
@@ -131,14 +180,7 @@ export function createBeddingSet({ materials, rng, level = 'low', release = rele
   const group = new THREE.Group();
   group.name = 'stable-bedding-set';
 
-  const slab = new THREE.BoxGeometry(1, 1, 1);
-  slab.translate(0, 0.5, 0);
-  // the side faces are about 0.1 m high but 3.4 m wide: sample a thin strip of the texture instead
-  // of all of it, or the straw is stretched into streaks (the top keeps the whole texture)
-  const slabUv = slab.attributes.uv;
-  for (let i = 0; i < slabUv.count; i += 1) {
-    if (Math.abs(slab.attributes.normal.getY(i)) < 0.5) slabUv.setY(i, slabUv.getY(i) * SIDE_STRIP);
-  }
+  const slab = cushionGeometry();
   const bedding = instanced('stable-bedding', slab, materials.bedding, BOXES.length);
   for (let i = 0; i < BOXES.length; i += 1) bedding.setColorAt(i, color.setRGB(1, 1, 1));
 

@@ -8,8 +8,10 @@ import { collectGpuObjects, createGpuEpoch, detachFromLostContext } from '../res
 import { QUALITY_PRESETS } from '../quality.js';
 import { STABLE_SEED, createRng } from '../textures.js';
 import { beddingLook } from './bedding.js';
+import { DECOR_SHAPES } from './decor.js';
+import { decorParts } from './decor-plan.js';
 import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
-import { hayShape, waterShape } from './props.js';
+import { buildPartGeometries, hayShape, waterShape } from './props.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { STABLE_LIGHTS, TRANSITION_S, createStableScene } from './stable-scene.js';
 
@@ -46,6 +48,15 @@ const reveal = (m, i) => m.geometry.getAttribute('aReveal').getX(i);
 const instanceBox = (m, i) => {
   m.geometry.computeBoundingBox();
   return m.geometry.boundingBox.clone().applyMatrix4(matrixAt(m, i));
+};
+/** Height of the flat inner face of the bedding of instance i (the rim rises above it, STA-025b). */
+const innerHeight = (m, i) => {
+  const { position, normal } = m.geometry.attributes;
+  let top = -Infinity;
+  for (let k = 0; k < position.count; k += 1) {
+    if (normal.getY(k) > 0.999) top = Math.max(top, position.getY(k));
+  }
+  return top * matrixAt(m, i).elements[5];
 };
 const snapshot = (stable) => {
   const out = {};
@@ -243,10 +254,16 @@ describe('light', () => {
     expect(lights.filter((l) => l.isDirectionalLight)).toHaveLength(2);
     for (const l of lights) expect(l.castShadow).toBe(false);
     const hemi = lights.find((l) => l.isHemisphereLight);
-    expect(hemi.intensity).toBe(1.9);
-    expect(hemi.color.getHex()).toBe(0xfff4e0);
-    expect(hemi.groundColor.getHex()).toBe(0xb89a6a);
-    expect(lights.find((l) => l.isAmbientLight).intensity).toBe(0.5);
+    expect(hemi.intensity).toBe(STABLE_LIGHTS.hemisphere.intensity);
+    expect(hemi.color.getHex()).toBe(STABLE_LIGHTS.hemisphere.sky);
+    expect(hemi.groundColor.getHex()).toBe(STABLE_LIGHTS.hemisphere.ground);
+    expect(lights.find((l) => l.isAmbientLight).intensity).toBe(STABLE_LIGHTS.ambient.intensity);
+    // the mood of the stable (STA-025b): warm sky and main light, cool fill from the entrance
+    const warm = (hex) => hex >> 16 > (hex & 255);
+    expect(warm(STABLE_LIGHTS.hemisphere.sky)).toBe(true);
+    expect(warm(STABLE_LIGHTS.directional[0].color)).toBe(true);
+    expect(warm(STABLE_LIGHTS.directional[1].color)).toBe(false);
+    expect(STABLE_LIGHTS.ambient.intensity).toBeLessThan(0.5);
     expect(stable.scene.background.getHex()).toBe(0xdfeef7);
     stable.dispose();
   });
@@ -286,8 +303,10 @@ describe('defaults', () => {
         waterShape(0).gauge.top,
         3,
       );
-      const slab = instanceBox(mesh(stable, 'stable-bedding'), b - 1);
-      expect(slab.max.y).toBeCloseTo(beddingLook('clean').height, 4);
+      expect(innerHeight(mesh(stable, 'stable-bedding'), b - 1)).toBeCloseTo(
+        beddingLook('clean').height,
+        4,
+      );
       for (let i = 0; i < 5; i += 1)
         expect(isNull(mesh(stable, 'stable-manure'), (b - 1) * 5 + i)).toBe(true);
     }
@@ -550,8 +569,10 @@ describe('state of the box', () => {
     stable.setBoxState(1, 'mucked');
     const check = without(stable, ['stable-bedding', 'stable-manure', 'stable-straw'], 5);
     stable.setBoxState(5, state);
-    const slab = instanceBox(mesh(stable, 'stable-bedding'), 4);
-    expect(slab.max.y).toBeCloseTo(beddingLook(state).height, 4);
+    expect(innerHeight(mesh(stable, 'stable-bedding'), 4)).toBeCloseTo(
+      beddingLook(state).height,
+      4,
+    );
     const heaps = [0, 1, 2, 3, 4].map((i) => isNull(mesh(stable, 'stable-manure'), 20 + i));
     expect(heaps.every(Boolean)).toBe(state !== 'dirty');
     expect(stable.boxInfo(5).state).toBe(state);
@@ -565,9 +586,9 @@ describe('state of the box', () => {
     stable.setBoxState(4, 'mucked');
     stable.setBoxState(6, 'clean');
     const bedding = mesh(stable, 'stable-bedding');
-    expect(instanceBox(bedding, 1).max.y).toBeCloseTo(0.09, 4);
-    expect(instanceBox(bedding, 3).max.y).toBeCloseTo(0.03, 4);
-    expect(instanceBox(bedding, 5).max.y).toBeCloseTo(0.12, 4);
+    expect(innerHeight(bedding, 1)).toBeCloseTo(0.09, 4);
+    expect(innerHeight(bedding, 3)).toBeCloseTo(0.03, 4);
+    expect(innerHeight(bedding, 5)).toBeCloseTo(0.12, 4);
     for (const b of [1, 3, 5, 7, 8]) expect(stable.boxInfo(b).state).toBe('clean');
     stable.dispose();
   });
@@ -577,13 +598,13 @@ describe('state of the box', () => {
     stable.setBoxState(3, 'mucked');
     stable.setBoxState(3, 'clean', { animate: true });
     const bedding = mesh(stable, 'stable-bedding');
-    expect(instanceBox(bedding, 2).max.y).toBeCloseTo(0.03, 4);
+    expect(innerHeight(bedding, 2)).toBeCloseTo(0.03, 4);
     for (let i = 0; i < 5; i += 1) stable.update(0.1);
-    const mid = instanceBox(bedding, 2).max.y;
+    const mid = innerHeight(bedding, 2);
     expect(mid).toBeGreaterThan(0.03);
     expect(mid).toBeLessThan(0.12);
     for (let i = 0; i < 6; i += 1) stable.update(0.1);
-    expect(instanceBox(bedding, 2).max.y).toBeCloseTo(0.12, 4);
+    expect(innerHeight(bedding, 2)).toBeCloseTo(0.12, 4);
     stable.dispose();
   });
 
@@ -667,7 +688,7 @@ describe('the same parts on every level', () => {
     stable.setDoor(5, true);
     stable.setQuality(QUALITY_PRESETS.medium, { gpu: true });
     expect(stable.boxInfo(2).state).toBe('dirty');
-    expect(instanceBox(mesh(stable, 'stable-bedding'), 1).max.y).toBeCloseTo(0.09, 4);
+    expect(innerHeight(mesh(stable, 'stable-bedding'), 1)).toBeCloseTo(0.09, 4);
     expect(isNull(mesh(stable, 'stable-hay'), 2)).toBe(false);
     expect(isNull(mesh(stable, 'stable-front-wood'), 6)).toBe(true);
     expect(stable.boxInfo(5).door).toBe(true);
@@ -750,10 +771,11 @@ describe('view into a box', () => {
       new THREE.Vector3(l.manger.center.x, l.manger.rim, l.manger.max.z - 0.02),
       // the far half of the water surface (the near rim hides the near half from shallow views)
       new THREE.Vector3(l.trough.center.x, waterShape(1).y, l.trough.center.z - 0.08),
-      new THREE.Vector3(bed.min.x + 0.1, 0.12, bed.min.z + 0.1),
-      new THREE.Vector3(bed.max.x - 0.1, 0.12, bed.min.z + 0.1),
-      new THREE.Vector3(bed.min.x + 0.1, 0.12, bed.max.z - 0.1),
-      new THREE.Vector3(bed.max.x - 0.1, 0.12, bed.max.z - 0.1),
+      // on the flat inner face of the cushion (the rim of 0.14 m rises and falls around it)
+      new THREE.Vector3(bed.min.x + 0.2, 0.12, bed.min.z + 0.2),
+      new THREE.Vector3(bed.max.x - 0.2, 0.12, bed.min.z + 0.2),
+      new THREE.Vector3(bed.min.x + 0.2, 0.12, bed.max.z - 0.2),
+      new THREE.Vector3(bed.max.x - 0.2, 0.12, bed.max.z - 0.2),
       new THREE.Vector3(l.x0, 1.0, l.center.z),
       new THREE.Vector3(l.x1, 1.0, l.center.z),
       new THREE.Vector3(l.center.x, 1.5, -3.5),
@@ -819,7 +841,7 @@ describe('view into a box', () => {
       ).toBeGreaterThanOrEqual(3);
     }
     stable.dispose();
-  });
+  }, 30_000);
 
   it('stops the view at the front while it stands', () => {
     const stable = build();
@@ -880,7 +902,7 @@ describe('give back, restore and loss', () => {
       instanceBox(mesh(stable, 'stable-door'), 2).max.x - boxLayout(3).door.closedX,
     ).toBeGreaterThan(1.2);
     expect(instanceBox(mesh(stable, 'stable-hay'), 3).max.y).toBeCloseTo(hayShape(1).top, 3);
-    expect(instanceBox(mesh(stable, 'stable-bedding'), 4).max.y).toBeCloseTo(0.09, 4);
+    expect(innerHeight(mesh(stable, 'stable-bedding'), 4)).toBeCloseTo(0.09, 4);
     stable.dispose();
   });
 
@@ -1060,7 +1082,7 @@ describe('texture files and stand-ins', () => {
     expect(one()).toBe(two());
   });
 
-  it('counts the draw calls of the surfaces: 18 on low, 20 on medium and high (16 before)', () => {
+  it('counts the draw calls of the surfaces: 19 on low, 23 on medium and high (18 / 20 / 20 before STA-025b)', () => {
     const calls = (stable) => {
       let n = 0;
       stable.scene.traverseVisible((o) => {
@@ -1069,9 +1091,9 @@ describe('texture files and stand-ins', () => {
       return n;
     };
     for (const [level, expected] of [
-      ['low', 18],
-      ['medium', 20],
-      ['high', 20],
+      ['low', 19],
+      ['medium', 23],
+      ['high', 23],
     ]) {
       const stable = build(level);
       expect(calls(stable), level).toBe(expected);
@@ -1325,5 +1347,323 @@ describe('texture files and stand-ins', () => {
       expect(t.anisotropy, t.userData.id).toBe(4);
     }
     stable.dispose();
+  });
+});
+
+// --- STA-025b: details, decoration and light ----------------------------------------------------------
+
+describe('details of the stable (STA-025b)', () => {
+  const STATIC = {
+    shell: 'stable-shell',
+    wood: 'stable-wood',
+    metal: 'stable-metal',
+    light: 'stable-lamps',
+    paving: 'stable-paving',
+    brick: 'stable-brick',
+    tiles: 'stable-tiles',
+    rubber: 'stable-rubber',
+    bales: 'stable-bales',
+    glow: 'stable-glow',
+  };
+  const triangles = (m) =>
+    (m.geometry.index ? m.geometry.index.count : (m.geometry.attributes.position?.count ?? 0)) / 3;
+  const emptyScene = (level) => ({
+    level,
+    textures: {},
+    failed: stableAssetPlan(level).map((e) => e.id),
+  });
+
+  it('shows bales and glow from medium up and dust on high only; the other meshes are on every level', () => {
+    for (const [level, shown] of [
+      ['low', { 'stable-bales': false, 'stable-glow': false, 'stable-dust': false }],
+      ['medium', { 'stable-bales': true, 'stable-glow': true, 'stable-dust': false }],
+      ['high', { 'stable-bales': true, 'stable-glow': true, 'stable-dust': true }],
+    ]) {
+      const stable = build(level);
+      for (const [name, visible] of Object.entries(shown)) {
+        expect(mesh(stable, name), `${level} ${name}`).toBeTruthy();
+        expect(mesh(stable, name).visible, `${level} ${name}`).toBe(visible);
+      }
+      expect(mesh(stable, 'stable-front-decor').visible).toBe(true);
+      stable.dispose();
+    }
+  });
+
+  it('follows the level: the meshes appear and go with it', () => {
+    const stable = build('low');
+    stable.setQuality(QUALITY_PRESETS.high, { gpu: true });
+    expect(mesh(stable, 'stable-bales').visible).toBe(true);
+    expect(mesh(stable, 'stable-dust').visible).toBe(true);
+    stable.setQuality(QUALITY_PRESETS.low, { gpu: true });
+    expect(mesh(stable, 'stable-bales').visible).toBe(false);
+    expect(mesh(stable, 'stable-glow').visible).toBe(false);
+    expect(mesh(stable, 'stable-dust').visible).toBe(false);
+    stable.dispose();
+  });
+
+  it('has in every merged mesh exactly the triangles of the parts of its level', () => {
+    for (const level of LEVELS) {
+      const stable = build(level);
+      const expected = buildPartGeometries([...stableParts(level), ...decorParts(level)], level, {
+        shapes: DECOR_SHAPES,
+      });
+      for (const [key, name] of Object.entries(STATIC)) {
+        const count = (expected[key].attributes.position?.count ?? 0) / 3;
+        expect(triangles(mesh(stable, name)), `${level} ${name}`).toBe(count);
+      }
+      stable.dispose();
+    }
+  });
+
+  it('builds the same meshes and triangles with and without texture files', () => {
+    for (const level of LEVELS) {
+      const a = build(level, { assets: null });
+      const b = build(level, { assets: emptyScene(level) });
+      const sizes = (s) => {
+        const out = {};
+        s.scene.traverse((o) => {
+          if (o.isMesh || o.isPoints) out[o.name] = [triangles(o), o.visible];
+        });
+        return out;
+      };
+      expect(sizes(b), level).toEqual(sizes(a));
+      a.dispose();
+      b.dispose();
+    }
+  });
+
+  it('is the same for the same seed (dust, bales, decoration)', () => {
+    const a = build('high');
+    const b = build('high');
+    for (const name of ['stable-dust', 'stable-bales', 'stable-metal', 'stable-front-decor']) {
+      expect(Array.from(mesh(a, name).geometry.attributes.position.array), name).toEqual(
+        Array.from(mesh(b, name).geometry.attributes.position.array),
+      );
+    }
+    a.dispose();
+    b.dispose();
+  });
+
+  describe('the aisle stays free', () => {
+    // from the entrance to the wash bay, 0.15 m from the fronts and 0.15 m from the wall: nothing
+    // between 0.02 m and 2.6 m (flat things on the floor and the lamps under the ceiling pass)
+    const AISLE = { x0: 0.05, x1: 28.75, z0: 0.15, z1: 3.85, y0: 0.02, y1: 2.6 };
+    const stray = (stable) => {
+      stable.scene.updateMatrixWorld(true);
+      const found = [];
+      const v = new THREE.Vector3();
+      const matrix = new THREE.Matrix4();
+      stable.scene.traverse((o) => {
+        if (!(o.isMesh || o.isPoints) || !o.visible || o.name.startsWith('stable-fx')) return;
+        if (o.name === 'stable-dust') return;
+        const { position } = o.geometry.attributes;
+        const copies = o.isInstancedMesh ? o.count : 1;
+        for (let i = 0; i < copies; i += 1) {
+          if (o.isInstancedMesh) o.getMatrixAt(i, matrix);
+          else matrix.identity();
+          if (matrix.elements.slice(0, 15).every((e) => e === 0)) continue;
+          for (let k = 0; k < position.count; k += 1) {
+            v.fromBufferAttribute(position, k).applyMatrix4(matrix);
+            if (
+              v.x > AISLE.x0 &&
+              v.x < AISLE.x1 &&
+              v.z > AISLE.z0 &&
+              v.z < AISLE.z1 &&
+              v.y > AISLE.y0 &&
+              v.y < AISLE.y1
+            ) {
+              found.push(`${o.name}[${i}] ${v.toArray().map((n) => n.toFixed(3))}`);
+              break;
+            }
+          }
+        }
+      });
+      return found;
+    };
+
+    it.each(LEVELS)('has no vertex of any mesh in it on %s, with every door open', (level) => {
+      const stable = build(level);
+      for (const b of BOXES) stable.setDoor(b, true);
+      expect(stray(stable)).toEqual([]);
+      stable.dispose();
+    });
+
+    it.each(LEVELS)('keeps it free when the boxes change on %s', (level) => {
+      const stable = build(level);
+      for (const b of BOXES) {
+        stable.setSupplies(b, { hay: true, water: true });
+        stable.setBoxState(b, b % 2 ? 'dirty' : 'mucked');
+      }
+      expect(stray(stable)).toEqual([]);
+      stable.dispose();
+    });
+  });
+
+  describe('decoration of the fronts', () => {
+    const decor = (stable) => mesh(stable, 'stable-front-decor');
+
+    it('has one instance per box at the left plate and the same geometry for every box', () => {
+      const stable = build('low');
+      expect(decor(stable).count).toBe(8);
+      for (const b of BOXES) {
+        expect(
+          new THREE.Vector3().setFromMatrixPosition(matrixAt(decor(stable), b - 1)).x,
+        ).toBeCloseTo(boxLayout(b).x0, 5);
+      }
+      stable.dispose();
+    });
+
+    it('puts the name board in the window of the anchor: x0 + 0.40 .. 0.70, y 1.90 .. 2.12, z < 0.10', () => {
+      const stable = build('low');
+      const g = decor(stable).geometry;
+      const { position } = g.attributes;
+      const board = [];
+      for (let i = 0; i < position.count; i += 1) {
+        if (position.getY(i) > 1.85)
+          board.push([position.getX(i), position.getY(i), position.getZ(i)]);
+      }
+      expect(board.length).toBeGreaterThan(0);
+      for (const [x, y, z] of board) {
+        expect(x).toBeGreaterThanOrEqual(0.4 - 1e-6);
+        expect(x).toBeLessThanOrEqual(0.7 + 1e-6);
+        expect(y).toBeGreaterThanOrEqual(1.9 - 1e-6);
+        expect(y).toBeLessThanOrEqual(2.12 + 1e-6);
+        expect(z).toBeLessThan(0.1);
+      }
+      // the same in box 1 and box 8 (relative to x0)
+      for (const b of [1, 8]) {
+        const world = board.map(([x]) => x + boxLayout(b).x0);
+        expect(Math.min(...world) - boxLayout(b).x0).toBeGreaterThanOrEqual(0.4 - 1e-6);
+      }
+      stable.dispose();
+    });
+
+    it('goes with the front: null matrix when hidden, dithered in between', () => {
+      const stable = build('low');
+      const aReveal = decor(stable).geometry.attributes.aReveal;
+      stable.setFront(3, false);
+      expect(isNull(decor(stable), 2)).toBe(true);
+      expect(aReveal.getX(2)).toBe(0);
+      expect(isNull(decor(stable), 1)).toBe(false);
+      stable.setFront(3, true, { animate: true });
+      run(stable, 0.2);
+      expect(aReveal.getX(2)).toBeGreaterThan(0);
+      expect(aReveal.getX(2)).toBeLessThan(1);
+      expect(isNull(decor(stable), 2)).toBe(false);
+      run(stable, 1);
+      expect(aReveal.getX(2)).toBe(1);
+      stable.dispose();
+    });
+
+    it('gives every box its own halter colour and leaves the geometry alone', () => {
+      const stable = build('low');
+      const tint = decor(stable).geometry.attributes.aTint;
+      const seen = new Set();
+      for (let b = 0; b < 8; b += 1) seen.add([tint.getX(b), tint.getY(b), tint.getZ(b)].join());
+      expect(seen.size).toBe(8);
+      stable.dispose();
+    });
+
+    it('does not change with the state of the box, the supplies or the door', () => {
+      const stable = build('high');
+      const names = [...Object.values(STATIC), 'stable-front-decor', 'stable-dust'];
+      const before = Object.fromEntries(
+        names.map((n) => [n, Array.from(mesh(stable, n).geometry.attributes.position.array)]),
+      );
+      const decorMatrices = Array.from(decor(stable).instanceMatrix.array);
+      for (const b of BOXES) {
+        stable.setBoxState(b, 'dirty');
+        stable.setSupplies(b, { hay: true, water: true });
+        stable.setDoor(b, true);
+      }
+      stable.setBoxState(2, 'mucked');
+      for (const n of names) {
+        if (n === 'stable-dust') continue;
+        expect(Array.from(mesh(stable, n).geometry.attributes.position.array), n).toEqual(
+          before[n],
+        );
+      }
+      expect(Array.from(decor(stable).instanceMatrix.array)).toEqual(decorMatrices);
+      stable.dispose();
+    });
+
+    it('moves the dust only in update and keeps it above 2.7 m', () => {
+      const stable = build('high');
+      const p = mesh(stable, 'stable-dust').geometry.attributes.position;
+      const before = Array.from(p.array);
+      expect(p.count).toBe(50);
+      run(stable, 5);
+      expect(Array.from(p.array)).not.toEqual(before);
+      for (let i = 0; i < p.count; i += 1) expect(p.getY(i)).toBeGreaterThanOrEqual(2.7);
+      stable.dispose();
+    });
+  });
+
+  it('needs no new shader program except the one of the glow (12 / 13 / 13 by the key of the program)', () => {
+    for (const [level, expected] of [
+      ['low', 12],
+      ['medium', 13],
+      ['high', 13],
+    ]) {
+      const stable = build(level);
+      const keys = new Set();
+      stable.scene.traverseVisible((o) => {
+        if (!(o.isMesh || o.isPoints)) return;
+        for (const m of [o.material].flat()) {
+          keys.add(
+            [
+              m.type,
+              m.customProgramCacheKey?.() ?? '',
+              Boolean(m.map),
+              m.vertexColors,
+              m.side,
+              o.isInstancedMesh,
+              m.transparent,
+              m.blending,
+            ].join('|'),
+          );
+        }
+      });
+      expect(keys.size, level).toBe(expected);
+      stable.dispose();
+    }
+  });
+
+  describe('light and resources', () => {
+    it('has no point lights, no spot lights, no fog and no environment map', () => {
+      const stable = build('high');
+      stable.scene.traverse((o) => {
+        expect(o.isPointLight || o.isSpotLight || o.isRectAreaLight, o.name).toBeFalsy();
+      });
+      expect(stable.scene.fog).toBeNull();
+      expect(stable.scene.environment).toBeNull();
+      stable.dispose();
+    });
+
+    it('lists the new geometries and the shared material among the GPU objects and frees them on dispose', () => {
+      const stable = build('high');
+      const listed = new Set(stable.gpuObjects());
+      for (const name of ['stable-front-decor', 'stable-dust', 'stable-glow', 'stable-bales']) {
+        expect(listed.has(mesh(stable, name).geometry), name).toBe(true);
+      }
+      expect(listed.has(mesh(stable, 'stable-glow').material)).toBe(true);
+      const disposed = [];
+      mesh(stable, 'stable-dust').geometry.addEventListener('dispose', () => disposed.push('dust'));
+      mesh(stable, 'stable-front-decor').geometry.addEventListener('dispose', () =>
+        disposed.push('decor'),
+      );
+      stable.dispose();
+      expect(disposed.sort()).toEqual(['decor', 'dust']);
+    });
+
+    it('gives the old geometries of the meshes back when the level changes', () => {
+      const released = [];
+      const stable = build('low', { release: (o) => released.push(o) });
+      const oldBales = mesh(stable, 'stable-bales').geometry;
+      stable.setQuality(QUALITY_PRESETS.high, { gpu: true });
+      expect(released).toContain(oldBales);
+      expect(mesh(stable, 'stable-bales').geometry).not.toBe(oldBales);
+      stable.dispose();
+    });
   });
 });

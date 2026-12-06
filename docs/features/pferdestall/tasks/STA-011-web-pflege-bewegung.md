@@ -299,6 +299,10 @@ Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
 - [ ] Das Reitpferd bewegt sich auf dem Reitplatz wie vor diesem Ticket. Dort gibt es keine
   Pflege-Bewegungen (Regel 15, SRT-Regel 24).
 - [ ] Die grasenden Pferde der Koppel bewegen sich wie vor diesem Ticket (SRT-Regel 3).
+- [ ] Aus STA-025b übernommen: Beim Fressen und Trinken (Posen aus STA-011) liegt kein Vertex von
+  Pferd oder Pony in einem Dekor-Teil der Box (`decorParts`, `src/adapters/view3d/stable/decor-plan.js`),
+  und das Pony erreicht die Tränke wie vorher; die Prüfung läuft über die echte Stall-Szene mit allen
+  Dekor-Teilen auf jeder Stufe (Regeln 18, 22).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 15, 16, 17, 18, 19, 20 (dazu 12, 21, 26)

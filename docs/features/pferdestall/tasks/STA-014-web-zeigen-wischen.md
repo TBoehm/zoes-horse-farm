@@ -209,6 +209,10 @@ Antippen, Ziehen und Wischen:
   Wischen kein Scrollen und kein Zoomen der Seite und kein Markieren von Text zu, und ein Ziehen
   unterdrückt das Standard-Verhalten des Browsers, auch wenn es auf einem Button beginnt. Geprüft
   wird das hier per Unit-Test als Eigenschaft der Zeiger-Fläche (Regeln 23, 36).
+- [ ] Aus STA-025b übernommen: Die Treffer aus STA-014 sind mit allen Dekor-Teilen der Stall-Szene
+  unverändert: Kein Dekor-Teil schneidet die Treffer-Volumen von Körperstellen, Maul, Streicheln,
+  Krippe, Tränke und Einstreu; ein Tipp auf ein Dekor-Teil trifft, was die Treffer ohnehin liefern
+  (Box, Einstreu oder nichts) (Regeln 19, 36).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 6, 18, 19, 20, 21, 23, 36; Abschnitt

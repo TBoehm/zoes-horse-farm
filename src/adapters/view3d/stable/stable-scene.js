@@ -25,6 +25,8 @@ import * as THREE from 'three';
 import { collectGpuObjects, releaseNow } from '../resilience.js';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
 import { beddingLook, createBeddingSet, mixLook } from './bedding.js';
+import { DECOR_SHAPES, createDust, createFrontDecor } from './decor.js';
+import { decorParts } from './decor-plan.js';
 import { STABLE_LAYOUT, checkBox, stableParts } from './layout.js';
 import { createParticles } from './particles.js';
 import {
@@ -51,13 +53,13 @@ export const TRANSITION_S = Object.freeze({
 /** Light of the stable: bright, soft, no shadows. Directions point from the surface to the light. */
 export const STABLE_LIGHTS = Object.freeze({
   background: 0xdfeef7,
-  hemisphere: Object.freeze({ sky: 0xfff4e0, ground: 0xb89a6a, intensity: 1.9 }),
-  ambient: Object.freeze({ color: 0xffffff, intensity: 0.5 }),
+  hemisphere: Object.freeze({ sky: 0xffe8c4, ground: 0xa88760, intensity: 2.0 }),
+  ambient: Object.freeze({ color: 0xffffff, intensity: 0.4 }),
   directional: Object.freeze([
-    // from the aisle and from above
-    Object.freeze({ color: 0xffffff, intensity: 1.2, position: Object.freeze([3, 9, 6]) }),
-    // from the entrance
-    Object.freeze({ color: 0xfff0dc, intensity: 0.5, position: Object.freeze([-10, 3, -9]) }),
+    // warm, from the windows of the aisle and from above
+    Object.freeze({ color: 0xffe6c0, intensity: 1.0, position: Object.freeze([2, 8, 7]) }),
+    // cool fill from the entrance
+    Object.freeze({ color: 0xdce8ff, intensity: 0.55, position: Object.freeze([-10, 3, -4]) }),
   ]),
 });
 
@@ -115,7 +117,12 @@ const PART_MESHES = Object.freeze({
   brick: 'stable-brick',
   tiles: 'stable-tiles',
   rubber: 'stable-rubber',
+  bales: 'stable-bales',
+  glow: 'stable-glow',
 });
+
+/** Levels that show the motes of dust in the light of the entrance (decoration C). */
+const DUST_LEVELS = Object.freeze(['high']);
 
 const isFile = (texture) => Boolean(texture) && !texture.userData.fallback;
 
@@ -173,7 +180,9 @@ export function createStableScene(
   }
   /** Builds the fixed building of the level and swaps it in; a mesh without triangles is hidden. */
   function buildParts() {
-    const built = buildPartGeometries(stableParts(level), level);
+    const built = buildPartGeometries([...stableParts(level), ...decorParts(level)], level, {
+      shapes: DECOR_SHAPES,
+    });
     for (const [key, mesh] of Object.entries(partMeshes)) {
       const old = mesh.geometry;
       mesh.geometry = built[key];
@@ -188,7 +197,17 @@ export function createStableScene(
   const fittings = createFittings(materials, rng);
   const bedding = createBeddingSet({ materials, rng, level, release });
   const effects = createParticles({ level, rng, release });
-  scene.add(...fronts.meshes, ...fittings.meshes, bedding.group, effects.group);
+  const frontDecor = createFrontDecor(materials);
+  const dust = createDust(effects.pointMaterial);
+  dust.points.visible = DUST_LEVELS.includes(level);
+  scene.add(
+    ...fronts.meshes,
+    frontDecor.mesh,
+    ...fittings.meshes,
+    bedding.group,
+    effects.group,
+    dust.points,
+  );
   const fixBounds = (object) => {
     if (object.isInstancedMesh) object.boundingSphere = BOUNDS.clone();
   };
@@ -211,6 +230,7 @@ export function createStableScene(
   function show(box) {
     const b = boxes[box - 1];
     fronts.apply(box, { reveal: b.front.value, door: b.door.value });
+    frontDecor.apply(box, b.front.value);
     fittings.setHay(box, b.hay.value);
     fittings.setWater(box, b.water.value);
     bedding.apply(box, shownLook(b));
@@ -321,6 +341,7 @@ export function createStableScene(
     textures = kept;
     bindTextures();
     bedding.setLevel(level);
+    dust.points.visible = DUST_LEVELS.includes(level);
     scene.traverse(fixBounds);
     effects.setLevel(level);
     requestTier();
@@ -441,6 +462,7 @@ export function createStableScene(
         if (moved) show(i + 1);
       });
       effects.update(step);
+      if (dust.points.visible) dust.update(step);
     },
 
     dispose() {

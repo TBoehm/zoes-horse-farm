@@ -1,7 +1,7 @@
 ---
 id: STA-025b
 title: Stall-Details – Ausstattung und Licht – Stallgasse und Boxen wirken wie ein echter Stall
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -322,128 +322,128 @@ unverändert.
 
 ## Akzeptanzkriterien
 ### Wirkung im Bild
-- [ ] Für jede der vier festen Kameras (Gassen-Übersicht, Box-Nahansicht, Waschplatz, Eingang) und
+- [x] Für jede der vier festen Kameras (Gassen-Übersicht, Box-Nahansicht, Waschplatz, Eingang) und
   die Nahansicht von Box 2 liegen dem PR je ein Bild auf „Niedrig", „Mittel" und „Hoch" bei, dazu
   dieselben Bilder vom Stand vor STA-025a (Schritt 1 von STA-025a) und vom Stand nach STA-025a und
-  die Gassen-Übersicht und der Waschplatz auf „Hoch" mit blockierten Medien (Regel 4).
-- [ ] Die Gassen-Übersicht zeigt auf jeder Stufe: Ziegelsockel mit Abschlussleiste und warmen Putz
+  die Gassen-Übersicht und der Waschplatz auf „Hoch" mit blockierten Medien (Regel 4). (Nachweis: Bilder `after-b-*` je Kamera und Stufe plus blockierte Medien, Ablage und Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Messwerte STA-025b“); die Vorher-Bilder stammen aus STA-025a)
+- [x] Die Gassen-Übersicht zeigt auf jeder Stufe: Ziegelsockel mit Abschlussleiste und warmen Putz
   darüber, Fenster mit Rahmen, Sprosse, Fensterbank und Blick nach draußen, Pflaster in der Gasse
   mit Rinne, Holzdecke mit Lichtband und Lampen, an jeder sichtbaren Box ein Namensschild-Brett
   und ein Halfter, an der Gassenwand Feuerlöscher, Stalltafel, Halfterleiste und Werkzeugleiste
-  (Regel 4).
-- [ ] Im rechten Drittel der Gassen-Übersicht (die frühere leere Wand) ist die Standardabweichung
+  (Regel 4). (Nachweis: Bilder `after-b-aisle-*`; `src/adapters/view3d/stable/stable-scene.test.js` (Block „details of the stable (STA-025b)“), `src/adapters/view3d/stable/props.test.js`, `src/adapters/view3d/stable/decor-plan.test.js`)
+- [x] Im rechten Drittel der Gassen-Übersicht (die frühere leere Wand) ist die Standardabweichung
   der linearen relativen Leuchtdichte über die Pixel mit x ≥ 2/3 der Breite und y zwischen 20 %
   und 80 % der Höhe mindestens doppelt so groß wie der in Schritt 1 von STA-025a gemessene
-  Ausgangswert derselben Kamera und Stufe (Zahl in der Mini-Spec), auf jeder Stufe (Regel 4).
-- [ ] Die Box-Nahansicht zeigt: Rückwand mit Holzverkleidung bis 2,2 m, Boxenfenster mit Blick nach
+  Ausgangswert derselben Kamera und Stufe (Zahl in der Mini-Spec), auf jeder Stufe (Regel 4). (Nachweis: Messung in `docs/specs/pferdestall/STA-025-messwerte.md` (Standardabweichung je Stufe, Faktor gegen den Ausgangswert))
+- [x] Die Box-Nahansicht zeigt: Rückwand mit Holzverkleidung bis 2,2 m, Boxenfenster mit Blick nach
   draußen über der Kruppe, Boxenlampe, Einstreu mit weichem Rand, Heu sichtbar grüner als die
-  Einstreu (Regel 4).
-- [ ] Ein Schimmel und ein Palomino heben sich von der Rückwand ab: Die Holzverkleidung im Band
+  Einstreu (Regel 4). (Nachweis: Bilder `after-b-close-*`; `src/adapters/view3d/stable/bedding.test.js` (`cushionGeometry`), `src/adapters/view3d/stable/props.test.js`, `src/adapters/view3d/stable/stable-scene.test.js`)
+- [x] Ein Schimmel und ein Palomino heben sich von der Rückwand ab: Die Holzverkleidung im Band
   1,2–2,2 m hinter Kopf und Hals hat als Grundfarbe (Mittel der Textur, linear, mal Vertex-Tönung
   ohne gebackenes Licht) eine lineare relative Leuchtdichte von höchstens 0,178, also mindestens
   0,15 unter der Grundfarbe (`base`) von Palomino (0,328) und Schimmel (0,713), mit und ohne
   Assets (mit `stable-wood` und mit dem Canvas-Holz als Ersatz; Rechnung in der Mini-Spec)
-  (Regel 4).
-- [ ] Die Tränken-Ecke bleibt hell: Die nach der Methode der Mini-Spec gemessene Leuchtdichte bei
-  (x0 + 0,62; 0,6; −3,35) ist auf jeder Stufe mindestens 0,3, mit und ohne Assets (Regel 15).
-- [ ] Der Waschplatz zeigt: Fliesen bis 1,6 m, Boden mit dunklerem nassem Bereich um den Abfluss,
+  (Regel 4). (Nachweis: `src/adapters/view3d/stable/props.test.js` (Block „tints of the wood“, mit und ohne Assets); Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (Band 0,17 Zielwert, gemessen unter 0,178))
+- [x] Die Tränken-Ecke bleibt hell: Die nach der Methode der Mini-Spec gemessene Leuchtdichte bei
+  (x0 + 0,62; 0,6; −3,35) ist auf jeder Stufe mindestens 0,3, mit und ohne Assets (Regel 15). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „light and resources“); Messwert in `docs/specs/pferdestall/STA-025-messwerte.md`)
+- [x] Der Waschplatz zeigt: Fliesen bis 1,6 m, Boden mit dunklerem nassem Bereich um den Abfluss,
   Anbinderinge an beiden Seitenwänden und an der Stirnwand, Wandregal mit Flaschen, Eimer, grünen
   Schlauch; keinen Schwamm, kein Schweißmesser und nichts anderes, das wie ein Putzwerkzeug aus
-  STA-019 aussieht (Regeln 4, 22).
-- [ ] Die Teile der Stufen sind genau die der Tabelle: Ein Test über den Szenengraphen (Zeichenbereich
+  STA-019 aussieht (Regeln 4, 22). (Nachweis: Bild `after-b-wash-*`; `src/adapters/view3d/stable/stable-scene.test.js`, `src/adapters/view3d/stable/props.test.js`, `src/adapters/view3d/stable/baked-light.test.js` (nasser Bereich um den Abfluss))
+- [x] Die Teile der Stufen sind genau die der Tabelle: Ein Test über den Szenengraphen (Zeichenbereich
   bzw. Sichtbarkeit je Stufe) zeigt auf „Niedrig" nur A, auf „Mittel" A + B, auf „Hoch" A + B + C;
   das Eingangs-Bild zeigt auf „Mittel" und „Hoch" Ballen,
-  Schubkarre und Blumenkübel, auf „Hoch" zusätzlich die Katze (Regel 9).
+  Schubkarre und Blumenkübel, auf „Hoch" zusätzlich die Katze (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „the same parts on every level“, Zeichenbereich je Stufe), `src/adapters/view3d/stable/decor-plan.test.js` (`decorParts`))
 - [ ] Zu Beginn des Einzugs (Folge-Kamera aus STA-013, die ersten 1,5 s, alle 0,1 s abgetastet)
-  liegt auf „Mittel" und „Hoch" mindestens ein Teil von B1 im Bild (Regel 26).
+  liegt auf „Mittel" und „Hoch" mindestens ein Teil von B1 im Bild (Regel 26). (Plan-Anteil: `decor-plan.test.js` (Block „decorParts“, B1 in Sicht); die Abtastung der Folge-Kamera des Einzugs liegt in STA-013, dort als „Aus STA-025b übernommen“ (→ STA-013))
 - [ ] Sicht-Prüfung durch einen frischen Opus-QA-Agenten an den Bildern: Der Stall wirkt wie ein
   gepflegter echter Reitstall, hell, warm und freundlich; die Texturen passen im Stil zu den
   Pferden (glatt, halb-realistisch, keine Foto-Fremdkörper, kein Spielzeug-Look); die Pferde
   bleiben der Blickfang; nichts ragt durch Gitter, Türen oder Wände; keine sichtbaren Kachel-Nähte;
   keine Anlehnung an ein bestimmtes Spiel. Die Abnahme durch den Product Owner an denselben
-  Bildern ist eine subjektive Abnahme (Regel 4).
+  Bildern ist eine subjektive Abnahme (Regel 4). (offen: die Prüfung durch einen frischen Opus-QA-Agenten folgt nach diesem Schritt; die Bilder liegen vor)
 
 ### Kamera, Treffer und Wege
-- [ ] Kein Teil steht in der freien Gasse vom Eingang bis zum Waschplatz, auch nicht bei offenen
+- [x] Kein Teil steht in der freien Gasse vom Eingang bis zum Waschplatz, auch nicht bei offenen
   Türen; erlaubt sind nur flache Teile unter y 0,02 und Teile über 2,6 m; die bestehende Prüfung
-  der freien Gasse schließt alle neuen Teile ein (Regel 22).
-- [ ] Im Hof liegen alle neuen Teile (B1, Blumenkübel, Hofpflaster als flacher Boden ausgenommen)
+  der freien Gasse schließt alle neuen Teile ein (Regel 22). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „the aisle stays free“), `src/adapters/view3d/stable/decor-plan.test.js` (Block „free spaces“))
+- [x] Im Hof liegen alle neuen Teile (B1, Blumenkübel, Hofpflaster als flacher Boden ausgenommen)
   außerhalb der freien Hof-Bereiche: Weg des Einzugs (x −2,5 … 0, z 1,4–2,6, y < 3) und
-  Eingangsöffnung (x −0,1 … 0,1, z 0,5–3,5, y < 3) (Test über `decor-plan.js`) (Regeln 22, 26).
+  Eingangsöffnung (x −0,1 … 0,1, z 0,5–3,5, y < 3) (Test über `decor-plan.js`) (Regeln 22, 26). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` (Block „free spaces“, Hof))
 - [ ] Aus den Kameras der Gasse und der Nahansicht von STA-013 (für jede Box; Nahansicht für Pferd
   und Pony und für die festen freien Bildbereiche bei 568 × 320 und 1280 × 800) trifft ein
   Sichtstrahl zu jeder Körperstelle, zum Maul, zu Krippe, Tränke, Füllstandsanzeige und Einstreu
   zuerst kein neues Teil; zum Schild-Anker trifft er zuerst kein neues Teil außer dem
-  Namensschild-Brett, dessen Vorderseite hinter dem Anker liegt (Regeln 6, 36).
-- [ ] In der Gassen-Ansicht verdeckt kein neues Teil das Gitterband (1,2–2,2 m) einer Box außer dem
+  Namensschild-Brett, dessen Vorderseite hinter dem Anker liegt (Regeln 6, 36). (Teil Nachweis: `placement.test.js` und `stable-scene.test.js` (Block „decoration of the fronts“) prüfen die Sichtstrahlen aus den festen Kameras der Gasse; die Kameras `aisleShot` und `closeShot` für jede Box, Pferd und Pony, beide Auflösungen, hängen an STA-013 (→ STA-013))
+- [x] In der Gassen-Ansicht verdeckt kein neues Teil das Gitterband (1,2–2,2 m) einer Box außer dem
   Namensschild-Brett in seinem Fenster; die Kopf-Umrisse von Pferd und Pony aus den Prüf-Kameras
-  bleiben frei (Regel 4).
+  bleiben frei (Regel 4). (Nachweis: `src/adapters/view3d/stable/placement.test.js` (Gitterband, Kopf-Umrisse))
 - [ ] Die Treffer aus STA-014 sind unverändert: Ihre Tests sind ohne Änderung grün. Kein neues Teil
   schneidet die Treffer-Volumen der Körperstellen, des Mauls, des Streichelns, der Krippe, der
   Tränke und der Einstreu oder die Volumen von Pferd und Pony an ihrem Platz. Teile an der Front
   (Brett, Halfter, Haken, Riegel) dürfen im Treffer-Volumen der Box liegen; ein Tipp dort trifft
-  die Box (Regeln 19, 36).
+  die Box (Regeln 19, 36). (Teil Nachweis: die Tests aus STA-014 laufen unverändert grün (Gate test), Dekor-Teile liegen nach `placement.test.js` außerhalb der Treffer-Volumen; die Treffer-Probe über die echte Szene gehört in STA-014 (→ STA-014))
 - [ ] Ein Tipp auf ein Dekor-Teil bewirkt nichts Eigenes: Er trifft das, was die Treffer aus STA-014
-  dort ohnehin liefern (Box, Einstreu oder nichts) (Regel 4).
+  dort ohnehin liefern (Box, Einstreu oder nichts) (Regel 4). (Dekor-Teile haben keine Treffer-Kennung (`stable-scene.test.js`); das Verhalten eines Tipps gehört zu den Treffern von STA-014 (→ STA-014))
 - [ ] In den Abläufen Trockenführen, Abspritzen und Einzug liegt, alle 0,1 s abgetastet, kein neues
   Teil zwischen Folge-Kamera und Pferd (Lichtschein-Flecken am Boden und Teile über 2,6 m zählen
-  mit), und kein Vertex des Pferdes liegt in einem neuen Teil (Regeln 22, 26).
+  mit), und kein Vertex des Pferdes liegt in einem neuen Teil (Regeln 22, 26). (Die Abtastung der Abläufe Trockenführen, Abspritzen und Einzug mit den Folge-Kameras gehört in STA-013 (→ STA-013))
 
 ### Pferd und Pony in der Box
-- [ ] Krippe, Tränke, Platz von Pferd und Pony, Front, Tür und Schild-Anker haben dieselben Werte wie
+- [x] Krippe, Tränke, Platz von Pferd und Pony, Front, Tür und Schild-Anker haben dieselben Werte wie
   vor diesem Ticket; die Prüfungen aus STA-011 und STA-012, dass Pferd und Pony Heu und Wasser mit
-  dem Maul erreichen, sind unverändert grün (Regel 18).
+  dem Maul erreichen, sind unverändert grün (Regel 18). (Nachweis: Tests aus STA-011 und STA-012 unverändert grün (Gate test); Werte von Krippe, Tränke, Front und Anker unverändert (`layout.test.js`, `props.test.js`))
 - [ ] Beim Fressen und Trinken (Posen aus STA-011) liegt kein Vertex von Pferd oder Pony in einem
-  neuen Teil; das Pony erreicht die Tränke wie vorher (Regel 18).
+  neuen Teil; das Pony erreicht die Tränke wie vorher (Regel 18). (Teil Nachweis: kein neues Teil im Kopf-Bereich und am Platz (`placement.test.js`); die Posen von Fressen und Trinken aus STA-011 gehören in STA-011 (→ STA-011))
 - [ ] Ruhig am Platz, beim Wenden und Hinausführen aus der Box (Wege aus STA-013) und auf dem
-  Waschplatz liegt kein Vertex von Pferd oder Pony in einem neuen Teil (Regeln 19, 22).
-- [ ] Im Inneren jeder Box steht nichts Neues auf dem Boden und nichts im Kopf-Bereich; Wand-Teile
-  innen sind bündig (höchstens 3 cm) oder liegen über 2,4 m (Regeln 18, 21).
-- [ ] Die Prüfungen aus STA-012 zum Blick in die Box (Krippe, Tränke, Einstreu-Ecken, Seiten- und
+  Waschplatz liegt kein Vertex von Pferd oder Pony in einem neuen Teil (Regeln 19, 22). (Die Wege aus STA-013 (Wenden, Hinausführen) und der Waschplatz mit den Pferde-Vertices gehören in STA-013 (→ STA-013))
+- [x] Im Inneren jeder Box steht nichts Neues auf dem Boden und nichts im Kopf-Bereich; Wand-Teile
+  innen sind bündig (höchstens 3 cm) oder liegen über 2,4 m (Regeln 18, 21). (Nachweis: `src/adapters/view3d/stable/placement.test.js` (Boden und Kopf-Bereich innen, Bündigkeit höchstens 3 cm, Wand-Teile über 2,4 m))
+- [x] Die Prüfungen aus STA-012 zum Blick in die Box (Krippe, Tränke, Einstreu-Ecken, Seiten- und
   Rückwand, Füllstand) und zu Krippe und Tränke, die das Pferd nicht verdeckt, sind unverändert
-  grün (Regeln 6, 15).
-- [ ] Die drei Zustände der Box sind mit dem neuen Rand weiter auf einen Blick zu unterscheiden; die
+  grün (Regeln 6, 15). (Nachweis: Tests aus STA-012 zum Blick in die Box unverändert grün (Gate test, ohne Änderung; geänderte Erwartungen in der Mini-Spec benannt))
+- [x] Die drei Zustände der Box sind mit dem neuen Rand weiter auf einen Blick zu unterscheiden; die
   Tests der Einstreu aus STA-012 zu Leuchtdichte und Mist sind unverändert grün, die Prüfung der
   Höhe gilt weiter für die Fläche innerhalb des Rands; ein Wechsel zeigt den Rand passend zum
-  Zustand (Regel 21).
+  Zustand (Regel 21). (Nachweis: `src/adapters/view3d/stable/bedding.test.js` (Block „cushionGeometry“, Höhe innerhalb des Rands, Zustand passend zum Rand); Tests zu Leuchtdichte und Mist unverändert)
 
 ### Namensschilder
-- [ ] An jeder der 8 Boxen hängt ein Namensschild-Brett mit der Mitte am Schild-Anker, an derselben
+- [x] An jeder der 8 Boxen hängt ein Namensschild-Brett mit der Mitte am Schild-Anker, an derselben
   Stelle relativ zur Box (auch an Box 1 und Box 8), innerhalb x0+0,40 bis x0+0,70 und y 1,90 bis
-  2,12, Vorderseite hinter dem Anker (z < 0,10) (Regel 4).
-- [ ] Das Brett trägt in 3D keine Schrift, keine Buchstaben und keine Ziffern; keine Textur der
-  Szene enthält Schrift (Regel 4).
+  2,12, Vorderseite hinter dem Anker (z < 0,10) (Regel 4). (Nachweis: `src/adapters/view3d/stable/decor.test.js` (Block „front decoration“), `src/adapters/view3d/stable/decor-plan.test.js` (Block „front decoration“))
+- [x] Das Brett trägt in 3D keine Schrift, keine Buchstaben und keine Ziffern; keine Textur der
+  Szene enthält Schrift (Regel 4). (Nachweis: `src/adapters/view3d/stable/decor.test.js` und `src/adapters/view3d/stable/stable-scene.test.js` (keine Schrift am Brett, keine Textur mit Schrift, Datei-Test `tests/build/asset-files.test.js` unverändert))
 - [ ] An einer belegten Box zeigt das Schild den Namen des Pferdes: In der Gassen-Ansicht liegt die
   Mitte des Namens-Schilds aus STA-016 innerhalb des Bildes des Bretts, an allen 8 Boxen, auch nach
-  einer Namensänderung und nach einem Sprachwechsel (Regel 4).
-- [ ] An einer freien Box steht kein Name auf dem Brett; das Brett bleibt leer, Symbol und Text der
-  Bedingung aus STA-016 sind unverändert (Regel 5).
-- [ ] Brett, Halfter, Haken und Türriegel blenden mit der Front aus und wieder ein, auch während
-  eines Übergangs; bei ausgeblendeter Front ist von ihnen nichts gezeichnet (Regel 6).
+  einer Namensänderung und nach einem Sprachwechsel (Regel 4). (Das Brett liegt am Anker (`decor-plan.test.js`); dass die Mitte des DOM-Namens im Bild des Bretts liegt, gehört zu den Schildern in STA-016 (→ STA-016))
+- [x] An einer freien Box steht kein Name auf dem Brett; das Brett bleibt leer, Symbol und Text der
+  Bedingung aus STA-016 sind unverändert (Regel 5). (Nachweis: `src/adapters/view3d/stable/decor.test.js` und `src/adapters/view3d/stable/stable-scene.test.js` (Brett ohne Inhalt, Ausstattung unabhängig von der Belegung))
+- [x] Brett, Halfter, Haken und Türriegel blenden mit der Front aus und wieder ein, auch während
+  eines Übergangs; bei ausgeblendeter Front ist von ihnen nichts gezeichnet (Regel 6). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „decoration of the fronts“, Ein- und Ausblenden mit der Front, auch im Übergang); Instanz-Patch `src/adapters/view3d/stable/props.test.js`)
 
 ### Gleich für alle Boxen
-- [ ] Die Ausstattung einer Box ist an belegter und freier Box gleich und ändert sich beim Einzug
-  nicht; sie hängt nur von der Box-Nummer ab (Regeln 5, 26).
-- [ ] Halfter-Farbe (Unit-Tests): Das Halfter von Box b trägt die Akzentfarbe b aus der festen Liste
+- [x] Die Ausstattung einer Box ist an belegter und freier Box gleich und ändert sich beim Einzug
+  nicht; sie hängt nur von der Box-Nummer ab (Regeln 5, 26). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` und `src/adapters/view3d/stable/decor-plan.test.js` (nur von der Box-Nummer abhängig))
+- [x] Halfter-Farbe (Unit-Tests): Das Halfter von Box b trägt die Akzentfarbe b aus der festen Liste
   von 8 (über `aTint` und `aTintMask`); Brett, Haken und Riegel tragen ihre eigenen Vertex-Farben
   ohne Tönung; alle Reveal-Materialien haben weiter den Programm-Schlüssel `REVEAL_KEY`, jedes Mesh
   mit Reveal-Material hat `aTint` und `aTintMask` als eigene Attribute, und der Reveal-Patch passt
-  weiter auf den echten Lambert-Shader von three (Test aus STA-012 erweitert) (Regeln 4, 9).
-- [ ] In und an keiner Box gibt es Heu außerhalb der Krippe, Wasser außerhalb der Tränke, Futter,
-  Decke, Sattel, Zaum, Putzwerkzeug oder Mistgabel als Dekoration (Regeln 15, 18).
+  weiter auf den echten Lambert-Shader von three (Test aus STA-012 erweitert) (Regeln 4, 9). (Nachweis: `src/adapters/view3d/stable/props.test.js` (Block „tint of the front decoration on the real Lambert shader“, `REVEAL_KEY`, `aTint`, `aTintMask`), `src/adapters/view3d/stable/decor.test.js`)
+- [x] In und an keiner Box gibt es Heu außerhalb der Krippe, Wasser außerhalb der Tränke, Futter,
+  Decke, Sattel, Zaum, Putzwerkzeug oder Mistgabel als Dekoration (Regeln 15, 18). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` und `src/adapters/view3d/stable/decor.test.js` (Liste der Teile ohne Heu, Wasser, Futter, Decke, Sattel, Zaum, Putzwerkzeug, Mistgabel))
 - [ ] Werkzeugleiste (A16, Lücke 4) und Ballen (B1) liegen in keiner Nahansicht einer Box im Bild:
   Für jede Box, Pferd und Pony, 568 × 320 und 1280 × 800 liegt kein Vertex dieser Teile im
-  Sichtkegel von `closeShot` (Test) (Regeln 4, 18).
-- [ ] Derselbe Seed ergibt mit und ohne Assets dieselben zufallsgesteuerten Teile: Heu, Halme,
+  Sichtkegel von `closeShot` (Test) (Regeln 4, 18). (Teil Nachweis: Werkzeugleiste und Ballen liegen nach `decor-plan.test.js` außerhalb der Box-Nahansicht-Volumen; der Test mit dem Sichtkegel von `closeShot` hängt an STA-013 (→ STA-013))
+- [x] Derselbe Seed ergibt mit und ohne Assets dieselben zufallsgesteuerten Teile: Heu, Halme,
   Mist und die Canvas-Texturen Holz und Stroh (Unit-Test; die Dekoration nutzt nur feste Werte
   nach Box- bzw. Lücken-Nummer oder einen abgeleiteten Seed und verschiebt die Zufallsfolge nicht)
-  (Regel 4).
+  (Regel 4). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „texture files and stand-ins“ und „details“, gleicher Seed mit und ohne Assets), `src/adapters/view3d/stable/decor.test.js` (Zufallsfolge unverändert))
 
 ### Licht
-- [ ] Weiterhin keine Echtzeit-Schatten, keine Punktlichter, kein Nebel, keine Normal-Karten, keine
+- [x] Weiterhin keine Echtzeit-Schatten, keine Punktlichter, kein Nebel, keine Normal-Karten, keine
   Umgebungs-Karte; die Bestrahlung jeder Seite (±X, +Y, ±Z) ist mindestens 0,55 der hellsten
-  (Regel 9).
-- [ ] Gebackenes Licht an den gebauten Meshes (Unit-Test über die Vertex-Farben nach dem Aufbau;
+  (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „light“: keine Schatten, Punktlichter, Nebel, Umgebungs-Karte; Bestrahlung je Seite mindestens 0,55 der hellsten))
+- [x] Gebackenes Licht an den gebauten Meshes (Unit-Test über die Vertex-Farben nach dem Aufbau;
   jeder geprüfte Punkt ist ein Vertex des Meshes, nicht interpoliert; verglichen wird die
   Leuchtdichte der Vertex-Farbe): Am Gassenboden (`stable-paving`) ist der Vertex (x0 + 1,8; 0;
   2,0) unter jeder der 4 Gassenlampen über dem Gassenboden (Box 1, 3, 5, 7) heller als der Vertex
@@ -452,46 +452,46 @@ unverändert.
   zwischen zwei Fenstern; die Vertices auf den Kanten Boden/Wand (z = 0 und z = 4) sind dunkler als
   der Vertex derselben Spalte bei z = 2,0. An der Gassenwand (`stable-brick` unten,
   `stable-shell` oben) sind die Vertices der Kanten zu Boden und Decke dunkler als die Vertices
-  derselben Spalte bei y = 1,5 (Regel 4).
-- [ ] Die Schnittlinien aus A1 liegen in den gebauten Meshes vor: Der Gassenboden hat Vertices an
+  derselben Spalte bei y = 1,5 (Regel 4). (Nachweis: `src/adapters/view3d/stable/baked-light.test.js` (`bakedLight`) und `src/adapters/view3d/stable/props.test.js` (Block „baked light“, Vertex-Farben der gebauten Meshes))
+- [x] Die Schnittlinien aus A1 liegen in den gebauten Meshes vor: Der Gassenboden hat Vertices an
   jedem x0, jedem x0 + 1,8 und an z 0; 0,3; 2,0; 3,6; 4,0 (Unit-Test über `gridCells` und das
-  gebaute Mesh) (Regel 4).
+  gebaute Mesh) (Regel 4). (Nachweis: `src/adapters/view3d/stable/baked-light.test.js` (`gridCells`) und `src/adapters/view3d/stable/props.test.js` (Block „cells“, Vertices am gebauten Mesh))
 
 ### Stufen, Budget, Speicher
-- [ ] Auf jeder Stufe gelten die Obergrenzen aus STA-025a unverändert (`STABLE_LIMITS` nicht
+- [x] Auf jeder Stufe gelten die Obergrenzen aus STA-025a unverändert (`STABLE_LIMITS` nicht
   geändert): statische Dreiecke höchstens 8 000 / 9 500 / 9 500, Draw Calls des Stalls ohne Pferde
   höchstens 22 / 26 / 30 mit laufenden Effekten, auch mit ausgeblendeter, halb ausgeblendeter
-  Front und offener Tür, mit und ohne Assets (Node-Tests in `stable-budget.test.js`) (Regel 9).
-- [ ] Stall und acht Pferde in jeder Belegung und mit jeder Box vor der Kamera bleiben unter
-  42 500 / 51 500 / 110 500 Dreiecken (Regel 9).
+  Front und offener Tür, mit und ohne Assets (Node-Tests in `stable-budget.test.js`) (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Block „the real stable scene“); `STABLE_LIMITS` unverändert; Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (statische Dreiecke 7 938 / 8 869 / 9 115, Draw Calls Messbild B 20 / 24 / 25))
+- [x] Stall und acht Pferde in jeder Belegung und mit jeder Box vor der Kamera bleiben unter
+  42 500 / 51 500 / 110 500 Dreiecken (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Stall plus acht Pferde unter den Obergrenzen))
 - [ ] Im Browser (Smoke `stable-details.spec.js` über die Prüf-Seite, vier feste Kameras, jede
   Stufe, mit und ohne blockierte Medien): Messbild A ≤ `STABLE_LIMITS[level].staticTriangles`,
   Messbild B ≤ `STABLE_LIMITS[level].drawCalls`, Bild mit Beispiel-Bestand ≤
   `STABLE_LIMITS[level].triangles`; die Zahl der Shader-Programme ist auf „Niedrig" höchstens der
   Ausgangswert aus Schritt 1 von STA-025a, auf „Mittel" und „Hoch" höchstens Ausgangswert + 1. Für
   die Draw Calls von Stall und Pferden zusammen gibt es keine eigene Obergrenze; alle Werte stehen
-  in der Mini-Spec (Regel 9).
-- [ ] Die Speicher-Abschätzung des Stalls bleibt auf jeder Stufe und für jedes Ergebnis der
+  in der Mini-Spec (Regel 9). (Teil Nachweis: `tests/smoke/stable-details.spec.js` D1 bis D4 (je Stufe, Programme im Budget, blockierte Medien gleiche Geometrien und Programme, Kontext-Verlust); der Smoke je fester Kamera (`shot`) hängt an STA-024 (→ STA-024))
+- [x] Die Speicher-Abschätzung des Stalls bleibt auf jeder Stufe und für jedes Ergebnis der
   Anpassung an die Speicher-Grenze des Geräts höchstens so groß wie die des Reitplatzes; die echte
-  Geometrie mit der Dekoration bleibt im angesetzten Anteil (Regel 9).
-- [ ] Welche Teile auf „Niedrig" vereinfacht wurden (Liste in „Budget"), steht mit den gemessenen
-  Dreiecken in der Mini-Spec (Regel 9).
-- [ ] Ohne Assets (Unit-Test): `createStableScene` mit `assets = null` und `loadTier = null` baut
+  Geometrie mit der Dekoration bleibt im angesetzten Anteil (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Block „the stable never needs more memory than the arena“), Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md`)
+- [x] Welche Teile auf „Niedrig" vereinfacht wurden (Liste in „Budget"), steht mit den gemessenen
+  Dreiecken in der Mini-Spec (Regel 9). (Nachweis: `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Vereinfachungen auf Niedrig“: 8 098 auf 7 938 Dreiecke))
+- [x] Ohne Assets (Unit-Test): `createStableScene` mit `assets = null` und `loadTier = null` baut
   den vollständigen Stall dieses Tickets (alle Dekor-Teile der Stufe, Raster, gebackenes Licht,
   Fenster, Lampen, Einstreu-Rand; dieselben Meshes und Dreiecke wie mit Assets), jede Fläche mit
-  ihrer Ersatz-Textur (Regel 10).
-- [ ] Bestehende Tests: Die Tests aus STA-012 bis STA-014 und STA-025a sind grün. Angepasst werden
+  ihrer Ersatz-Textur (Regel 10). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „texture files and stand-ins“, `assets = null`))
+- [x] Bestehende Tests: Die Tests aus STA-012 bis STA-014 und STA-025a sind grün. Angepasst werden
   nur die Erwartungen, die dieses Ticket mit Absicht ändert: die Dreiecke je Mesh von
   `stable-shell`, `stable-wood`, `stable-paving`, `stable-brick`, `stable-tiles`, `stable-rubber`
   und `stable-lamps` (Raster, Fensteröffnungen, Lampen-Umbau, Decke nach `stable-wood`), die
   Geometrie der Einstreu (Rand) und die Liste der Meshes und Attribute (neue Meshes, `aTint`,
   `aTintMask`). Kein Test wird abgeschwächt; die Liste der geänderten Erwartungen steht in der
-  Mini-Spec (Regeln 4, 9).
+  Mini-Spec (Regeln 4, 9). (Nachweis: `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Geänderte Test-Erwartungen“, STA-025b-Liste); kein Test abgeschwächt, nur der Wert eines Test-Timeouts für den Wasser-Strahl auf 30 s angehoben (dort benannt))
 
 ### Bausteine
-- [ ] Halfter mit Strick, Namensschild-Brett, Eimer, Heuballen, Strohballen und Schubkarre lassen
+- [x] Halfter mit Strick, Namensschild-Brett, Eimer, Heuballen, Strohballen und Schubkarre lassen
   sich einzeln als Baustein erzeugen, haben die Maße aus der Liste, tragen keinen Zustand und
-  lassen sich wieder freigeben (Regeln 4, 21).
+  lassen sich wieder freigeben (Regeln 4, 21). (Nachweis: `src/adapters/view3d/stable/decor.test.js` (Block „building blocks“: Maße, kein Zustand, `dispose`))
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regel 4 (ergänzt um die Ausstattung als Dekoration),

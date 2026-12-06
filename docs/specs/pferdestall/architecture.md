@@ -1553,7 +1553,11 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   Dekor ohne eigene Wirkung; STA-016 Mitte des Namens-Schilds im Bild des Bretts (alle 8 Boxen,
   nach Umbenennen und Sprachwechsel). Rückt dabei ein Dekor-Teil, ändert das Ticket nur dessen
   Lage in `decor-plan.js` innerhalb der Grundregeln aus STA-025b. `layout.js` bekommt in STA-025b
-  nur additive Werte (Fenster, Holzverkleidung); STA-011 und STA-013 behalten ihre Werte dort.
+  nur additive Felder und Werte von Wänden, Decke und Fenstern (Raster-Seite und Öffnungen der
+  Flächen, Holzverkleidung der Rückwand bis 2,2 m, Decke und Balken aus `wood`, Gassenwand am
+  Waschplatz mit Fliesen, Fenster-Teile als Ausblick hinter der Öffnung; Mini-Spec STA-025,
+  Entscheidung „layout"); Krippe, Tränke, Platz, Front, Tür und Schild-Anker bleiben, STA-011 und
+  STA-013 behalten ihre Werte dort.
 - SRT-Konzept: Jedes Ticket ändert nur die Sätze zu seinem Verhalten und lässt die übrigen Sätze
   einer Regel stehen. Parallele Tickets ändern nie dieselbe Regel (Regel 24: erst STA-009, danach
   STA-015). Die Begriffe „Reiteinheit" und „reine Reitzeit" trägt STA-008 als Verweis ein. STA-024

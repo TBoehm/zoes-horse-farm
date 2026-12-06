@@ -1,0 +1,344 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import {
+  BOARD_WINDOW,
+  HALTER_COLORS,
+  YARD_FREE,
+  decorParts,
+  frontDecorParts,
+  partViolations,
+} from './decor-plan.js';
+import { STABLE_LAYOUT, boxLayout } from './layout.js';
+
+const LEVELS = ['low', 'medium', 'high'];
+const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+const names = (level) => decorParts(level).map((p) => p.name);
+const byName = (level, name) => decorParts(level).find((p) => p.name === name);
+const rel = (v, box) => +(v - boxLayout(box).x0).toFixed(6);
+
+describe('decorParts', () => {
+  it('lists parts in the format of the fixed parts, frozen, with a prio', () => {
+    for (const level of LEVELS) {
+      const list = decorParts(level);
+      expect(list.length).toBeGreaterThan(50);
+      for (const p of list) {
+        expect(Object.isFrozen(p), p.name).toBe(true);
+        expect(['A', 'B', 'C']).toContain(p.prio);
+        expect(['shell', 'wood', 'metal', 'light', 'paving', 'bales', 'glow']).toContain(
+          p.material,
+        );
+        for (const axis of ['x', 'y', 'z']) expect(p.min[axis], p.name).toBeLessThan(p.max[axis]);
+      }
+      expect(new Set(names(level)).size).toBe(names(level).length);
+    }
+  });
+
+  it('holds only the priorities of the level: A, then A and B, then A, B and C', () => {
+    const prios = (level) => [...new Set(decorParts(level).map((p) => p.prio))].sort();
+    expect(prios('low')).toEqual(['A']);
+    expect(prios('medium')).toEqual(['A', 'B']);
+    expect(prios('high')).toEqual(['A', 'B', 'C']);
+    for (const name of names('low')) expect(names('medium')).toContain(name);
+    for (const name of names('medium')) expect(names('high')).toContain(name);
+  });
+
+  it('takes an unknown level as low', () => {
+    expect(names('ultra')).toEqual(names('low'));
+  });
+
+  it('has every thing of the table on its level', () => {
+    const all = names('high');
+    const has = (re) => all.filter((n) => re.test(n));
+    expect(has(/^window\.\d\.frame\.left$/)).toHaveLength(9); // A8
+    expect(has(/^window\.\d\.sill$/)).toHaveLength(9);
+    expect(has(/^boxLamp\.\d$/)).toHaveLength(8); // A12
+    expect(has(/^boxWindow\.\d\.frame|^boxWindow\.\d\.left/).length).toBeGreaterThan(0);
+    expect(has(/^boxWindow\.\d\.outlook$/)).toHaveLength(8); // A11
+    expect(has(/^gutter$/)).toHaveLength(1); // A4
+    expect(has(/^plinthTrim$/)).toHaveLength(1); // A5
+    expect(has(/^ceilingBand$/)).toHaveLength(1); // A6
+    expect(has(/^entrance\.horseshoe$/)).toHaveLength(1); // A10
+    expect(has(/^yard\.paving$/)).toHaveLength(1);
+    expect(has(/^extinguisher\./)).toHaveLength(2); // A16
+    expect(has(/^noticeBoard\.0$/)).toHaveLength(1);
+    expect(has(/^halterRack\./)).toHaveLength(2);
+    expect(has(/^toolRack\.4$/)).toHaveLength(1);
+    expect(has(/^horseshoe\.\d$/)).toHaveLength(2);
+    for (const n of [
+      'washBay.ring.side',
+      'washBay.ring.aisle',
+      'washBay.shelf',
+      'washBay.bucket',
+    ]) {
+      expect(all, n).toContain(n); // A19
+    }
+  });
+
+  it('puts the extinguishers, racks and horseshoes into the gaps of the aisle wall', () => {
+    const gap = (g) => [2.6 + g * 3.6, 4.8 + g * 3.6];
+    const inGap = (p, g) => p.min.x >= gap(g)[0] - 1e-9 && p.max.x <= gap(g)[1] + 1e-9;
+    expect(inGap(byName('low', 'extinguisher.0'), 0)).toBe(true);
+    expect(inGap(byName('low', 'extinguisher.7'), 7)).toBe(true);
+    expect(inGap(byName('low', 'noticeBoard.0'), 0)).toBe(true);
+    expect(inGap(byName('low', 'halterRack.2'), 2)).toBe(true);
+    expect(inGap(byName('low', 'halterRack.5'), 5)).toBe(true);
+    expect(inGap(byName('low', 'toolRack.4'), 4)).toBe(true);
+    expect(inGap(byName('low', 'horseshoe.3'), 3)).toBe(true);
+    expect(inGap(byName('low', 'horseshoe.6'), 6)).toBe(true);
+    const e = byName('low', 'extinguisher.0');
+    expect(e.max.x - e.min.x).toBeCloseTo(0.12, 9);
+    expect([e.min.y, e.max.y]).toEqual([0.9, 1.4]);
+    const board = byName('low', 'noticeBoard.0');
+    expect(board.max.x - board.min.x).toBeCloseTo(0.9, 9);
+    expect(board.max.y - board.min.y).toBeCloseTo(0.6, 9);
+  });
+
+  it('shows the yard, the glow and the trees from medium up, the cat, nest and straws only on high', () => {
+    const only = (level, re) => names(level).filter((n) => re.test(n));
+    for (const re of [/^bale\./, /^wheelbarrow$/, /^planter\./, /^glow\./, /^tree\./, /^hedge\./]) {
+      expect(only('low', re), String(re)).toEqual([]);
+      expect(only('medium', re).length, String(re)).toBeGreaterThan(0);
+    }
+    for (const re of [/^cat$/, /^swallowNest$/, /^straws\./]) {
+      expect(only('low', re)).toEqual([]);
+      expect(only('medium', re)).toEqual([]);
+      expect(only('high', re).length).toBeGreaterThan(0);
+    }
+    expect(only('medium', /^bale\./)).toHaveLength(6);
+    expect(decorParts('medium').filter((p) => p.shape === 'hayBale')).toHaveLength(2);
+    expect(decorParts('medium').filter((p) => p.shape === 'strawBale')).toHaveLength(4);
+  });
+
+  it('puts the same things in every box, the same relative to x0', () => {
+    const family = (prefix) =>
+      BOXES.map((b) =>
+        decorParts('high')
+          .filter((p) => new RegExp(`^${prefix}\\.${b}(\\.|$)`).test(p.name))
+          .map((p) => [
+            p.name.replace(`.${b}`, ''),
+            p.material,
+            p.shape,
+            rel(p.min.x, b),
+            rel(p.max.x, b),
+            p.min.y,
+            p.max.y,
+            p.min.z,
+            p.max.z,
+          ]),
+      );
+    for (const prefix of ['boxLamp', 'boxWindow', 'straws']) {
+      const [first, ...others] = family(prefix);
+      expect(first.length, prefix).toBeGreaterThan(0);
+      for (const other of others) expect(other, prefix).toEqual(first);
+    }
+  });
+});
+
+describe('free spaces', () => {
+  it('lets no part of any level break a rule of the free aisle, box, wall, wash bay or yard', () => {
+    for (const level of LEVELS) {
+      for (const p of decorParts(level))
+        expect(partViolations(p), `${level} ${p.name}`).toEqual([]);
+    }
+  });
+
+  it('finds the violations that it is for', () => {
+    const box = (min, max) => ({
+      min: { x: min[0], y: min[1], z: min[2] },
+      max: { x: max[0], y: max[1], z: max[2] },
+    });
+    expect(partViolations(box([10, 1, 2], [10.2, 1.2, 2.2]))).toContain('aisle');
+    expect(partViolations(box([10, 0, 1], [10.2, 0.01, 2.2]))).not.toContain('aisle');
+    expect(partViolations(box([10, 2.7, 1], [10.2, 3, 2.2]))).not.toContain('aisle');
+    expect(partViolations(box([2.7, 1, 3.8], [3, 1.4, 4]))).toContain('aisle'); // z 3.8 < 3.85
+    expect(partViolations(box([9.6, 1, 3.86], [9.7, 1.4, 4]))).toContain('wall'); // not between windows
+    expect(partViolations(box([10, 1, 3.86], [10.3, 1.4, 4]))).toEqual([]); // gap 2: 9.8 .. 12.0
+    expect(partViolations(box([13.5, 1, 3.9], [13.6, 1.4, 4]))).toEqual([]); // gap 3
+    expect(partViolations(box([1.5, 1, 3.9], [1.6, 1.4, 4]))).toContain('wall'); // before a box camera
+    expect(partViolations(box([1.5, 1, 3.96], [1.6, 1.4, 4]))).not.toContain('wall');
+    expect(partViolations(box([0.5, 0.1, -3.5], [0.9, 0.5, -3.1]))).toContain('box'); // on the floor
+    expect(partViolations(box([0.2, 1, -3.5], [0.6, 1.4, -3.4]))).toContain('box'); // head space
+    expect(partViolations(box([2, 1, -3.5], [2.1, 1.4, -3.4]))).toContain('box'); // not flush
+    expect(partViolations(box([2, 2.5, -3.5], [2.1, 2.9, -3.4]))).not.toContain('box'); // over 2.4 m
+    expect(partViolations(box([31, 0.5, 1.8], [31.2, 0.9, 2.2]))).toContain('wash');
+    expect(partViolations(box([-1, 0.5, 1.8], [-0.8, 0.9, 2.2]))).toContain('yard');
+    expect(partViolations(box([-1, -0.1, 1.8], [-0.8, 0, 2.2]))).toEqual([]); // flat paving
+  });
+
+  it('keeps the yard free for the way of the arrival and the opening of the entrance', () => {
+    expect(YARD_FREE).toHaveLength(2);
+    for (const level of ['medium', 'high']) {
+      for (const p of decorParts(level).filter((q) => q.min.x < 0 && q.max.y > 0.02)) {
+        for (const r of YARD_FREE) {
+          const inside =
+            p.min.x <= r.max.x &&
+            p.max.x >= r.min.x &&
+            p.min.y <= r.max.y &&
+            p.max.y >= r.min.y &&
+            p.min.z <= r.max.z &&
+            p.max.z >= r.min.z;
+          expect(inside, `${level} ${p.name}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('puts nothing operable in or on a box: no hay, water, food, blanket, saddle, tack or tool', () => {
+    const banned =
+      /hay|water|feed|food|blanket|saddle|bridle|pitchfork|fork|broom|shovel|sponge|brush/i;
+    for (const p of decorParts('high')) {
+      const inBox = p.max.z <= 0 && p.min.z >= -3.5 && p.max.x <= 28.8;
+      if (inBox) {
+        expect(p.name, p.name).not.toMatch(banned);
+        expect(['bales', 'glow']).not.toContain(p.material);
+      }
+    }
+    for (const p of frontDecorParts()) expect(p.name).not.toMatch(banned);
+  });
+
+  it('keeps the tools of the aisle wall and the bales out of every close view of a box', () => {
+    const parts = decorParts('high').filter(
+      (p) => p.name === 'toolRack.4' || p.material === 'bales',
+    );
+    expect(parts.length).toBe(7);
+    const corners = (p) =>
+      [p.min.x, p.max.x].flatMap((x) =>
+        [p.min.y, p.max.y].flatMap((y) =>
+          [p.min.z, p.max.z].map((z) => new THREE.Vector3(x, y, z)),
+        ),
+      );
+    for (const [w, h] of [
+      [568, 320],
+      [1280, 800],
+    ]) {
+      for (const fov of [58, 62]) {
+        for (const b of BOXES) {
+          const cx = boxLayout(b).center.x;
+          for (const y of [1.3, 1.7]) {
+            for (const z of [2.5, 3.9]) {
+              const cam = new THREE.PerspectiveCamera(fov, w / h, 0.1, 80);
+              cam.position.set(cx, y, z);
+              cam.lookAt(cx, 1.0, -2.0);
+              cam.updateMatrixWorld(true);
+              const frustum = new THREE.Frustum().setFromProjectionMatrix(
+                new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+              );
+              for (const p of parts) {
+                const box = new THREE.Box3().setFromPoints(corners(p));
+                expect(frustum.intersectsBox(box), `box ${b} ${p.name} ${w}x${h} ${fov}`).toBe(
+                  false,
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('leaves the sight lines from the cameras of the aisle to the horse and the bars of every box free', () => {
+    // The cameras of the tests of STA-012: x in the middle of the box, y 1.3 or 1.7, z 2.5 or 3.9.
+    // The targets: the body and the head of the horse at its place and the grid band of the front.
+    const parts = decorParts('high').filter((p) => p.max.y > 0.02);
+    const hits = (from, to, p) => {
+      const box = new THREE.Box3(
+        new THREE.Vector3(p.min.x, p.min.y, p.min.z),
+        new THREE.Vector3(p.max.x, p.max.y, p.max.z),
+      );
+      const ray = new THREE.Ray(from, to.clone().sub(from).normalize());
+      const at = ray.intersectBox(box, new THREE.Vector3());
+      return at !== null && at.distanceTo(from) < from.distanceTo(to) - 1e-6;
+    };
+    for (const b of BOXES) {
+      const l = boxLayout(b);
+      const place = l.place.horse;
+      const targets = [];
+      for (const dx of [-1.2, -0.8, -0.4, 0, 0.4, 0.8]) {
+        for (const y of [0.4, 0.9, 1.4, 1.65]) {
+          targets.push(new THREE.Vector3(place.x + dx, y, place.z));
+        }
+      }
+      for (let u = 0.15; u < 3.5; u += 0.3) {
+        for (const y of [1.3, 1.75, 2.15]) targets.push(new THREE.Vector3(l.x0 + u, y, 0.03));
+      }
+      for (const y of [1.3, 1.7]) {
+        for (const z of [2.5, 3.9]) {
+          const from = new THREE.Vector3(l.center.x, y, z);
+          for (const to of targets) {
+            for (const p of parts) {
+              expect(
+                hits(from, to, p),
+                `box ${b} ${p.name} from ${from.toArray()} to ${to.toArray()}`,
+              ).toBe(false);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('shows the bales and the wheelbarrow to the arrival camera of the entrance', () => {
+    const cam = new THREE.PerspectiveCamera(70, 1.6, 0.1, 80);
+    cam.position.set(6.0, 1.6, 2.2);
+    cam.lookAt(-3, 1.0, 2.4);
+    cam.updateMatrixWorld(true);
+    const frustum = new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+    );
+    const seen = decorParts('medium').filter((p) =>
+      frustum.intersectsBox(
+        new THREE.Box3(
+          new THREE.Vector3(p.min.x, p.min.y, p.min.z),
+          new THREE.Vector3(p.max.x, p.max.y, p.max.z),
+        ),
+      ),
+    );
+    expect(seen.some((p) => p.name.startsWith('bale.'))).toBe(true);
+  });
+});
+
+describe('front decoration', () => {
+  const front = frontDecorParts();
+  const get = (name) => front.find((p) => p.name === name);
+
+  it('has the name board, the hook and the halter, all prio A, relative to x0 = 0', () => {
+    expect(front.map((p) => p.name)).toEqual(['nameBoard', 'hook', 'halter']);
+    for (const p of front) expect(p.prio).toBe('A');
+    expect(Object.isFrozen(front)).toBe(true);
+  });
+
+  it('keeps everything on the left plate and in front of it by at most 0.15 m', () => {
+    const plate = boxLayout(1).front.plates[0];
+    for (const p of front) {
+      expect(p.min.x, p.name).toBeGreaterThanOrEqual(plate.x0);
+      expect(p.max.x, p.name).toBeLessThanOrEqual(plate.x1);
+      expect(p.min.z, p.name).toBeGreaterThanOrEqual(STABLE_LAYOUT.front.thickness - 1e-9);
+      expect(p.max.z, p.name).toBeLessThanOrEqual(0.15);
+    }
+  });
+
+  it('puts only the name board into the grid band between 1.2 and 2.2 m', () => {
+    for (const p of front) {
+      if (p.name !== 'nameBoard') expect(p.max.y, p.name).toBeLessThanOrEqual(1.2);
+    }
+  });
+
+  it('puts the board into the free window of the head, behind the sign anchor, centred on it', () => {
+    const board = get('nameBoard');
+    const sign = boxLayout(1).sign;
+    expect(board.min.x).toBeGreaterThanOrEqual(BOARD_WINDOW.dx0);
+    expect(board.max.x).toBeLessThanOrEqual(BOARD_WINDOW.dx1 + 1e-9);
+    expect(board.min.y).toBeGreaterThanOrEqual(BOARD_WINDOW.y0);
+    expect(board.max.y).toBeLessThanOrEqual(BOARD_WINDOW.y1 + 1e-9);
+    expect(board.max.z).toBeLessThan(BOARD_WINDOW.zMax);
+    expect(board.max.z).toBeLessThan(sign.z);
+    expect((board.min.x + board.max.x) / 2).toBeCloseTo(sign.x, 9);
+    expect(board.max.x - board.min.x).toBeCloseTo(0.24, 9);
+  });
+
+  it('has eight different accent colours for the halters', () => {
+    expect(HALTER_COLORS).toHaveLength(8);
+    expect(new Set(HALTER_COLORS).size).toBe(8);
+    expect(Object.isFrozen(HALTER_COLORS)).toBe(true);
+  });
+});

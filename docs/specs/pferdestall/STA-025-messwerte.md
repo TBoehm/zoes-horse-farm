@@ -252,9 +252,10 @@ Scratch-Skript `render-sta025.mjs` mit eigenem Renderer (Kamera-Tabelle und `clo
   allen drei Stufen im Scratch-Renderer; in der App (Smoke `stable-assets.spec.js`, Konstante
   `BASELINE_PROGRAMS`) 12 auf allen drei Stufen, also ein Programm weniger, nach STA-025a unverändert.
 - Standardabweichung der linearen relativen Leuchtdichte (Pixel x ≥ 2/3 der Breite, y 20–80 %
-  der Höhe, 1280 × 800, Pixel-Verhältnis 1) in der Gassen-Übersicht je Stufe: offen. Die
-  Ausgangsbilder der Planung (Pixel-Verhältnis 2) gelten dafür nicht. Gemessen: Mittelwert 0,651,
-  Standardabweichung 0,0903 (nur Stufe „Mittel" aufgenommen).
+  der Höhe, 1280 × 800, Pixel-Verhältnis 1) in der Gassen-Übersicht je Stufe: Mittelwert 0,651,
+  Standardabweichung 0,0903 auf „Niedrig", „Mittel" und „Hoch" (vor STA-025b aus den Bildern
+  `before-aisle-*.png` je Stufe nachgerechnet; die Ausgangsbilder der Planung mit Pixel-Verhältnis
+  2 gelten dafür nicht).
 
 ## Stil-Prüfpunkt (STA-025a, vor STA-025b)
 
@@ -343,18 +344,129 @@ neu, Grund); kein Test wird abgeschwächt.
   (Maximum aus `WOOD_CLADDING_LUMINANCE` und dem Mittelwert von `stable-wood`). Grund: `woodWall`
   färbt seit STA-025a keine Fläche mehr (Verkleidung und Trennwand-Holz sind getönte Textur); die
   Konstante ist entfernt, der Test prüft gegen die echte Farbe und wurde nicht schwächer.
-- STA-025b: offen (erwartet: Dreiecke je Mesh von `stable-shell`, `stable-wood`, `stable-paving`,
-  `stable-brick`, `stable-tiles`, `stable-rubber`, `stable-lamps`; Geometrie der Einstreu; Liste
-  der Meshes und Attribute).
+- STA-025b (alt → neu, Grund; kein Test wurde abgeschwächt, jede Zeile prüft weiter dasselbe oder
+  mehr):
+  - `stable-scene.test.js`, Test „puts the lights into the scene as announced": feste Werte
+    (Himmel `0xfff4e0`, Boden `0xb89a6a`, 1,9, Umgebung 0,5) → Vergleich mit `STABLE_LIGHTS`
+    (Himmel `0xffe8c4`, Boden `0xa88760`, 2,0, Umgebung 0,4, Hauptlicht `0xffe6c0` 1,0 bei
+    [2, 8, 7], Aufhelllicht `0xdce8ff` 0,55 bei [−10, 3, −4]) plus die Regeln „Himmel und
+    Hauptlicht warm (R > B), Aufhelllicht kühl (B > R), Umgebung < 0,5" (Design A3; der
+    Bestrahlungs-Test ≥ 0,55 blieb unverändert und ist grün).
+  - `stable-scene.test.js`, Test „counts the draw calls of the surfaces": 18 / 20 / 20 → 19 / 23 /
+    23 (Mini-Spec nannte 19 / 22 / 22; gemessen: `stable-front-decor` auf jeder Stufe, dazu
+    `stable-bales` und `stable-glow` ab „Mittel"; mit `stable-fx-points` und `stable-dust` gibt
+    das 20 / 24 / 25 wie in der Planung „≤ 20 / 24 / 25", die Pflicht 22 / 26 / 30 bleibt
+    eingehalten).
+  - Einstreu-Höhe (Regel „Höhe = Fläche innen"): `stable-scene.test.js` (`Defaults`, „state of the
+    box", Übergang, Stufenwechsel, Freigabe; sieben Stellen) und `bedding.test.js` („starts clean",
+    „mucked", „transition"): `boundingBox.max.y` der Platte → Höhe der ebenen Fläche innen
+    (Vertices mit Normale (0, 1, 0), mal Skalierung y). Der Rand steigt bis 1,3 × Höhe; das Maximum
+    wird zusätzlich geprüft (`RIM_HEIGHT`).
+  - `bedding.test.js`: Test „maps the thin side faces … to a thin strip" (16 Seitenvertices,
+    `SIDE_STRIP`) → Tests von `cushionGeometry` (18 Dreiecke: Fläche innen 2 + Rand 16, keine
+    senkrechten Seiten, alle Flächen blicken nach oben auch mit der Skalierung einer echten Box,
+    Rand 1,3 × Höhe an Kopf-, Rück- und Trennwand, 0 an der Front, UV in der Ebene, keine
+    Vertex-Farben). Grund: die Platte mit Seitenflächen ist durch das Kissen ersetzt (Entscheidung
+    „Einstreu"); die Seitenflächen gibt es nicht mehr.
+  - `stable-scene.test.js`, „shows the inside of a box without its front, from the aisle": die vier
+    Einstreu-Ziele lagen 0,1 m von den Wänden (jetzt im Rand von 0,14 m) → 0,2 m von den Wänden
+    (auf der Fläche innen). Die Zielhöhe 0,12 m, die Toleranz 0,05 m und alle anderen Ziele sind
+    gleich.
+  - `stable-scene.test.js`, „shows full water with at least three times the blue …": Zeitgrenze des
+    Tests 5 s → 30 s (der Test wirft 8 000 Sichtstrahlen gegen alle Dreiecke; mit +2 400 Dreiecken
+    brauchte er allein 4,0 s statt 2,1 s und lief unter Last über die Grenze). Keine Erwartung
+    geändert.
+  - `props.test.js`: `COLORS.hay` `0xd0c068` → `0xb7c06a` (A18); Test der Verkleidung („tints the
+    cladding under 1.2 m …"): Auswahl „z < −3,5 und y ≤ 1,2" (jetzt auch Band und Unterkante der
+    Fenster) → Vertices mit Normale +Z bei z ≤ −3,5 (nur die Fläche zur Box), Erwartung
+    `WOOD_CLADDING_TINT` × gebackener Faktor der Box (`BAKED_LIGHT.box[0]`, 1,1; Grund: das Licht ist
+    jetzt in den Vertex-Farben).
+  - `layout.test.js`, „cuts the surfaces along the material borders and changes no outline": Putz
+    der Gassenwand 1,2 … 3,6 m → `aisleWall` 1,2 … 2,6 m plus `aisleWall.top` 2,6 … 3,6 m
+    (Vereinfachung 1, siehe unten); der Test prüft jetzt beide Teile und dass sie zusammen
+    dieselbe Fläche wie vorher bedecken.
+  - Neu und ohne alte Erwartung: `baked-light.test.js`, `decor-plan.test.js`, `decor.test.js`,
+    `props.test.js` („details of the fixed parts"), `bedding.test.js` (`cushionGeometry`),
+    `particles.test.js` (`pointMaterial`), `placement.test.js` („decoration around"),
+    `stable-scene.test.js` („details of the stable") und `tests/smoke/stable-details.spec.js`.
+  - Dreiecke je Mesh in `stable-budget.test.js` und `stable-scene.test.js` sind nirgends fest
+    eingetragen (nur die Grenzen, die unverändert blieben); `STABLE_LIMITS` ist nicht geändert.
 
 ## Vereinfachungen auf „Niedrig" (STA-025b, „Budget")
 
-STA-025b: nicht umgesetzt (siehe Bericht).
+Der volle Plan ergab auf „Niedrig" 8 098 statische Dreiecke (Grenze 8 000). Gemessene Schritte
+(Node, `scene-stats`):
+
+1. Halfterleiste mit zwei statt drei Halftern (`halters` in `decorParts('low')`, Spec-Vereinfachung
+   2) und Feuerlöscher mit 6 statt 8 Seiten: 8 098 → 8 010.
+2. Kissen der Einstreu (Fläche innen 2 + Rand 16 = 18 Dreiecke je Box statt 12 der Platte):
+   8 010 → 8 058.
+3. Gassenwand über 2,6 m ohne Zellen (`aisleWall.top`, Spec-Vereinfachung 1), Flaschen im Regal mit
+   4 statt 6 Seiten, Anbinde-Ringe an Seiten- und Gassenwand des Waschplatzes mit 6 statt 8
+   Segmenten, Eimer ohne Bodenfläche: 8 058 → 7 938.
+
+Schritt 3 gilt auf allen Stufen (gleiche Teile, nur Mittel und Hoch haben mehr Reserve). Nicht
+nötig waren: Ornament nur ab „Mittel", Strick als Streifen, Rand mit vier Flächen.
+
+Der Rand der Einstreu hat auf allen Stufen 8 Flächen (16 Dreiecke), das Ornament des Bretts ist auf
+allen Stufen dabei; die Halfterleiste trägt auf „Mittel" und „Hoch" drei Halfter. Ballen,
+Schubkarre, Kübel und Lichtschein gibt es erst ab „Mittel", Katze, Nest, Halme und Staub nur auf
+„Hoch".
 
 ## Phasen-Commits
 
 Phase A (STA-025a) umfasst die Commits `894a6fa` (enthält die ganze Umsetzung, Betreff nennt nur
-Runde 1), `2835c8c` (Runde 2) und den Fix-Commit von Runde 3.
+Runde 1), `2835c8c` (Runde 2) und `b6b20c7` (Runde 3), dazu die Doku-Commits `64a5a2c`, `49543cd`
+und `50b75db` (Index). Phase B (STA-025b) beginnt auf `50b75db`.
+
+## Abweichungen der Umsetzung von STA-025a
+
+(Aus der Mini-Spec hierher verschoben, damit die Mini-Spec nur ihre sieben Abschnitte hat.)
+
+- Das Register führt `download` und `sourceSha256` als Listen (eine Quelldatei je Eintrag, z. B.
+  Farbe und Umgebungsverdeckung); der Prüfer verlangt je Download einen Hash.
+- Der Ziegelsockel läuft an der ganzen Gassenwand, auch auf dem Stück der Waschbox (STA-025b
+  ersetzt ihn dort durch Fliesen, Mini-Spec Entscheidung „layout").
+- Pipeline-Eingabe ist `tools/asset-pipeline/sources.mjs` (Quellen, Rezepte, Kanten je Stufe);
+  `build.mjs` macht daraus die Dateien und das Register `assets/manifest.json`. `fetch.mjs` liest
+  ebenfalls `sources.mjs`, nicht das Register. Rezept-Schritte neben Helligkeit und Kontrast:
+  `crop` (Ausschnitt der Quelle), `healVertical` (Randzeilen abschneiden und überblenden), `rotate`
+  (Vierteldrehung nach den Farbschritten, der Mittelwert bleibt gleich) und `quality` (WebP-Qualität).
+- Die Pipeline und der Prüfer tragen Lizenz-Liste (`CC0-1.0`, `CC-BY-4.0`) und Größen-Obergrenzen
+  fest im Code (`scripts/assets/asset-register.mjs`); die Kopien im Register werden nur
+  verglichen, ein Register kann sie nicht erweitern.
+- Holzflächen mit Datei bleiben bis auf die Verkleidung unter 1,2 m und die Boxen-Platten
+  (Tönung 1) getönt: Trennwand-Streben und -Sockel mit `COLORS.rail`, das Türblatt mit
+  `0xf2d9b0`. Grund: Die dunkleren Streben heben das helle Brett optisch ab; STA-025b darf das mit
+  dem Holz-Material ändern.
+- Stroh-Wiederholung 3,4 je Meter wegen der UV der Einstreu (3,4 m breite Fläche, 1 m je
+  Wiederholung wie vorgegeben; keine Abweichung im Maß). Die Seitenflächen der Einstreu-Platte
+  zeigen nur 4 % der Texturhöhe (`SIDE_STRIP` in `bedding.js`), sonst wären sie gestreckt.
+- Fliesen: Wiederholung 2,4 m je Ausschnitt. Der Ausschnitt ist um 90 Grad gedreht (`rotate: 90`,
+  Kontrast 0,3): 5 Spalten × 16 Reihen liegende Fliesen, etwa 48 × 15 cm und damit etwas größer als
+  echte (25 × 7,5 cm), damit sie sich in der Entfernung der Kamera als Fliesen lesen und nicht als
+  Zaun oder Gitter (siehe „Stil-Prüfpunkt", Runde 3, Fliesen).
+- `createStableTextures` nimmt eine vorbereitete Datei nur, wenn ihre Kante der Kante des Plans der
+  Stufe entspricht (die Stufe kann sich während des Ladens ändern); alle nicht benutzten
+  vorbereiteten Texturen werden dort freigegeben, und der Szenen-Slot gibt sie frei, wenn der Bau
+  der Szene wirft.
+- Tönung = Zielfarbe / Mittelwert der Textur (linear); Ersatztexturen tragen den Mittelwert aus
+  `recipe.mean` (±1/255 geprüft).
+
+## Ausgangslage für STA-025b (gemessen auf `50b75db`)
+
+- Streuung der Gassen-Übersicht vor STA-025a, aus `<scratch>/before-aisle-{low,medium,high}.png`
+  nachgerechnet (gleiche Methode wie `render-sta025.mjs`): 0,0903 auf allen drei Stufen (Mittel
+  0,651). Schwelle für STA-025b (Kriterium „rechtes Drittel"): ≥ 0,181 je Stufe. Nach STA-025a:
+  0,157 / 0,158 / 0,160 (reicht noch nicht).
+- Dreiecke je Mesh nach STA-025a (Node, `scene-stats`): shell 252, wood 264, metal 1 114, lamps
+  168, paving 24 / 12 / 12, brick 48, tiles – / 24 / 24, rubber – / 12 / 12; statisch 5 542 /
+  5 630 / 5 726. A1 ersetzt jetzt 216 (Niedrig) bzw. 240 (Mittel, Hoch) Dreiecke statt 144 (die
+  Quader von Pflaster, Ziegel, Fliesen und Gummi aus STA-025a gehen im Raster auf). Plan neu:
+  5 542 − 216 + 496 + 1 964 ≈ 7 786; 5 630 − 240 + 718 + 1 964 + 350 ≈ 8 422; 5 726 − 240 + 718 +
+  1 964 + 350 + 153 ≈ 8 671 (Reserve ≈ 214 / 1 078 / 829, wie geplant).
+- Draw Calls Messbild B 19 / 21 / 21 → Plan 20 / 24 / 25; Programme App 12 (alle Stufen), Scratch
+  13; Tränken-Ecke 0,425 (Dateien) bzw. 0,404–0,412 (gesperrt).
 
 ## Gemessene Werte nach STA-025a und nach STA-025b
 
@@ -383,3 +495,35 @@ Drittel, relative Leuchtdichte, vorher 0,0903 auf „Mittel"): niedrig 0,157, mi
 0,160, mit gesperrten Medien 0,156. Dateien: 15 WebP, zusammen 254440 Byte (Größen je Datei in
 `assets/manifest.json`; über der Obergrenze von 163840 Byte je Datei liegt keine, größte Datei Stroh
 512 mit 111232 Byte).
+
+Nach STA-025b (`<scratch>/after-b-measure.json`, `after-b-blk-measure.json`, Beispiel-Bestand,
+1280 × 800, Pixel-Verhältnis 1, Dateien geladen). Je Stufe und feste Kamera: Dreiecke Messbild A /
+Draw Calls Messbild B / Dreiecke und Draw Calls im Bild mit Beispiel-Bestand / Shader-Programme im
+Scratch-Renderer (13 / 14 / 14, das sind in der App 12 / 13 / 13 wie bei „Ausgangswerte": der
+Scratch-Renderer hat ein Programm mehr):
+
+| Stufe   | Messbild A | Messbild B | aisle      | boxes      | wash/entrance | close-2    | close-3    | close-6    | Programme (Scratch) |
+| ------- | ---------- | ---------- | ---------- | ---------- | ------------- | ---------- | ---------- | ---------- | ------------------- |
+| niedrig | 7938       | 20         | 27150 / 25 | 23948 / 24 | 11140 / 20    | 20746 / 23 | 23948 / 24 | 17544 / 22 | 13                  |
+| mittel  | 8869       | 24         | 28081 / 29 | 24879 / 28 | 12071 / 24    | 21677 / 27 | 24879 / 28 | 18475 / 26 | 14                  |
+| hoch    | 9115       | 25         | 28327 / 30 | 25125 / 29 | 12317 / 25    | 21923 / 28 | 25125 / 29 | 18721 / 27 | 14                  |
+
+Grenzen (unverändert): statisch 8 000 / 9 500 / 9 500, gesamt 42 500 / 51 500 / 110 500, Draw Calls
+22 / 26 / 30; Reserve statisch 62 / 631 / 385. Dreiecke je Mesh (niedrig / mittel / hoch): shell 416 /
+428 / 428, wood 816, metal 1 768 / 2 182 / 2 332, lamps 416 / 571 / 571, paving 180 / 130 / 130,
+brick 62 / 86 / 86, tiles – / 42 / 42, rubber – / 50 / 50, bales – / 132 / 132, glow – / 88 / 88,
+front-decor 448, bedding 144, straw 96 / 160 / 256 (die übrigen wie nach STA-025a). Draw Calls der
+Flächen (sichtbare Meshes ohne Punkte): 19 / 23 / 23; mit `stable-fx-points` und `stable-dust`
+20 / 24 / 25.
+
+Leuchtdichte der Tränken-Ecke (x0 + 0,62; 0,6; −3,35, Box 3 schmutzig, Front ausgeblendet; mit
+Dateien): niedrig 0,390, mittel 0,390, hoch 0,390 (≥ 0,3); mit gesperrten Medien auf „Hoch": 0,377.
+Standardabweichung der Gassen-Übersicht im rechten Drittel (x ≥ 2/3, y 160 … 640 von 800, lineare
+Leuchtdichte; Mittel 0,401 / 0,402 / 0,402): niedrig 0,259, mittel 0,260, hoch 0,260 (≥ 0,181,
+vorher 0,0903); gesperrt auf „Hoch" 0,260. Mit gesperrten Medien sind Messbild A (9 115) und
+Messbild B (25) gleich, die Programme gleich (Smoke `stable-details.spec.js`, D3).
+
+Band der Holzverkleidung (1,2 … 2,2 m): Tönung × Mittel der Holz-Textur = 0,170 ≤ 0,178 (gleich für
+die Datei und das Canvas-Holz, beide haben den Mittelwert aus `FALLBACK_MEAN`); unter Palomino
+(0,329) 0,159, unter Schimmel (0,713) 0,543. Mit dem gebackenen Licht der Box (× 1,07) liegt die
+Fläche bei 0,183.
