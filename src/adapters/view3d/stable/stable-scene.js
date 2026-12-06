@@ -163,6 +163,10 @@ const ZERO_VELOCITY = Object.freeze({
 });
 const FALLBACK_SIZE = Object.freeze({ width: 1280, height: 800 });
 
+/** Identity of a camera request; only the close shot depends on the size and the free area. */
+const focusKey = (mode, box, size, rect) =>
+  mode === 'close' ? `close/${box}/${size}/${JSON.stringify(rect)}` : `aisle/${box}`;
+
 export function createStableScene(
   renderer,
   {
@@ -584,7 +588,7 @@ export function createStableScene(
       if (f && f.mode === 'close') {
         const now = horses.horse(f.box);
         if (!now) api.setFocus(f.box, 'aisle');
-        else if (cam.key !== `${f.mode}/${f.box}/${now.size}/${JSON.stringify(f.rect)}`) {
+        else if (cam.key !== focusKey(f.mode, f.box, now.size, f.rect)) {
           api.setFocus(f.box, 'close', { viewRect: f.rect });
         }
       }
@@ -600,7 +604,8 @@ export function createStableScene(
       if (mode === 'close' && !horses.horse(box)) throw new Error(`Box ${box} has no horse`);
       const rect = viewRect ?? wholeView();
       const size = mode === 'close' ? horses.horse(box).size : '-';
-      const key = `${mode}/${box}/${size}/${JSON.stringify(rect)}`;
+      // the aisle shot does not depend on the free area, so a resize must not start a glide
+      const key = focusKey(mode, box, size, rect);
       if (key === cam.key && !immediate) return;
       const quick = reducedMotion();
       const animate = !quick && !immediate;

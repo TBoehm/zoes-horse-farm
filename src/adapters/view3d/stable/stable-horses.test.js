@@ -403,6 +403,27 @@ describe('the tiers per level (D1, D2, D3, B7)', () => {
     for (const box of BOXES) expect(high.stable.horse(box).tier).toBe('full');
   });
 
+  it('runs the care program on the full horse only and never on a calm one (B1, B7)', () => {
+    const hasCare = (stable, box, name) =>
+      stable.horse(box).object.getObjectByName(name).material.defines?.HORSE_CARE === '';
+    for (const level of ['low', 'medium', 'high']) {
+      const { stable } = build(level);
+      stable.apply(targets(full({ open: ['sweaty', 'hunger'] })));
+      stable.setFocus(2);
+      for (let i = 0; i < 40; i += 1) stable.update(1 / 30);
+      expect(hasCare(stable, 2, 'horse-body'), `${level} focus`).toBe(true);
+      for (const box of BOXES) {
+        if (box === 2) continue;
+        const tier = stable.horse(box).tier;
+        if (tier === 'full') expect(hasCare(stable, box, 'horse-body')).toBe(true);
+        else expect(hasCare(stable, box, 'horse-calm'), `${level} box ${box}`).toBe(false);
+      }
+    }
+    const high = build('high');
+    high.stable.apply(targets(full({ open: ['sweaty'] })));
+    for (const box of BOXES) expect(hasCare(high.stable, box, 'horse-body')).toBe(true);
+  });
+
   it('gives a calm horse the quiet hook state while it keeps its remembered values (R15)', () => {
     let hook;
     const { stable } = build('low', {

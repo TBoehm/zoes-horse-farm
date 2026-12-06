@@ -241,9 +241,11 @@ Schnittansicht, Festlegungen zur Schnittstelle, Stufen-Tabelle und Kamera-Vorgab
 
 ## Akzeptanzkriterien
 Pferde in den Boxen:
-- [x] In jeder belegten Box steht das Pferd dieser Box sichtbar, mit seiner Größe, seiner Fellfarbe
-  und seinem Kopfabzeichen; in einer freien Box steht kein Pferd (Regeln 4, 5; Nachweis: Unit-Test
-  stable-horses.test.js und Smoke stable-harness.spec.js).
+- [x] In jeder belegten Box steht das Pferd dieser Box sichtbar, mit seiner Größe und seiner
+  Fellfarbe, und sein Kopfabzeichen ist an das Pferd übergeben (`marking` in createHorse und
+  setAppearance); in einer freien Box steht kein Pferd (Regeln 4, 5; Nachweis: Unit-Test
+  stable-horses.test.js und Smoke stable-harness.spec.js). Die Sichtbarkeit des Kopfabzeichens im
+  Bild ist hier ausgenommen (Entscheid 2026-12-06 unten, Offene Punkte).
 - [x] Jedes Pferd und jedes Pony steht in seiner Box mit einer Körperseite zur Stallgasse und mit
   dem Kopf in Richtung Eingang der Stallgasse, vor Krippe und Tränke; in allen Boxen gleich herum.
   Die Brust steht bei Pferd und Pony im selben Abstand zur Wand vor dem Kopf (Regeln 4, 19;
@@ -427,16 +429,25 @@ Kreuzprüfungen mit der Ausstattung aus STA-025b:
 - [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Werkzeugleiste (A16),
   Ballen und Schubkarre (B1) liegen in keiner Nahansicht einer Box im Bild (Fix-Runde 2026-12-06: die
   Schubkarre steht im Hof weit im Westen, damit sie neben Box 1 nicht wie ein Angebot zum Ausmisten wirkt): Für jede Box, Pferd und Pony, 568 × 320
-  und 1280 × 800 liegt kein Punkt des Volumens dieser Teile im Sichtkegel von closeShot (Regeln 4, 18; Nachweis: Unit-Test stable-camera.test.js gegen decor-plan.js).
+  und 1280 × 800 liegt kein Punkt eines Rasters (9 × 9 × 9) im Hüllquader dieser Teile im Sichtkegel von closeShot (Regeln 4, 18; Nachweis: Unit-Test stable-camera.test.js gegen decor-plan.js).
 
 ## Offene Punkte
 Stand 2026-12-06, Umsetzung STA-013a (Medium und kleiner, blockieren nicht):
 - Kreuzprüfung X2 (Sichtkegel) prüft ein dichtes Raster im Volumen jedes Teils (Werkzeugleiste,
   Ballen, Schubkarre), nicht die Eckpunkte der fertigen Geometrie.
 - Kopfabzeichen (Stern, Blesse, Schnippe) sind in keiner Stall-Ansicht zu sehen: das Pferd steht im
-  Profil, die Abzeichen liegen nur auf der Stirnseite des Kopfes (horse/material.js). Für STA-017
-  (Aussehen ändern) und STA-016a weitergeben; Optionen: Nahkamera leicht von vorn, oder das Abzeichen
-  greift ein Stück auf die Kopfseite über (Besitzer STA-005/STA-010).
+  Profil, die Abzeichen liegen nur auf der Stirnseite des Kopfes (horse/material.js, Normale im
+  Mittel (−0,90; 0,45; 0)). Sichtbar wären sie nur von einem Standpunkt mit x < x0 der Box; bei Box 1
+  liegt der Korridor (x ab 0,8, Architektur) dafür nicht, `horse/**` darf dieses Ticket nicht
+  ändern. Entscheid 2026-12-06 (Vorschlag der Umsetzung, Bestätigung durch den Koordinator
+  ausstehend): AK P1 ist auf das Übergeben des Abzeichens an das Pferd verengt; die Sichtbarkeit im
+  Bild geht an STA-016a/STA-017 (Aussehen ändern: Nahkamera leicht von vorn, Korridor für Box 1) und
+  STA-005/STA-010 (Abzeichen greift auf die Kopfseite über).
+- Beim Satteln läuft die Rampe jetzt linear ab dem Beginn des Zeug-Einblendens (kein kahles Pony
+  nach der Decke); der Eindruck ist auf Zoes Gerät zu prüfen.
+- Nahansicht bei 568 × 320: die Ohren von Pony und Fuchs liegen etwa 15 bis 20 px unter dem oberen
+  Rand, weil die obere Leiste (Zurück, Name) von STA-016a noch nicht in den Test-Bereichen ist. Für
+  STA-016a: freier Bereich bei closeShot inklusive der oberen Leiste.
 - Schmutz und Schweiß beim Pferd in Box 2 sind auf der Tour nur schwach zu sehen (dunklerer
   Braunton an Rumpf und Hals). Für STA-010 und Zoes Geräteprüfung vormerken; ein hellerer Fellton im
   Beispiel (grau, Palomino) würde es auf der Prüf-Seite leichter erkennbar machen.

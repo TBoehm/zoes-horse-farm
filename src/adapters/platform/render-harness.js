@@ -24,7 +24,8 @@ import { getEngine } from '../view3d/engine.js';
 import { GRAPHICS_LEVELS } from '../../application/graphics-levels.js';
 
 export const HARNESS_SCREEN = 'stableHarness';
-export const HARNESS_NEXT_EVENT = 'zhf-harness-next';
+// the smoke test (tests/smoke/stable-harness.spec.js) sends this event by name
+const HARNESS_NEXT_EVENT = 'zhf-harness-next';
 
 const HOLD_S = 1.5;
 /** The close view leaves this many pixels at the bottom free (where the buttons will be). */

@@ -1930,6 +1930,25 @@ describe('horses, camera and sequences (STA-013a)', () => {
       expect(settled).toHaveBeenCalledTimes(2);
     });
 
+    it('a repeated aisle request after a resize starts no glide (K1)', () => {
+      let width = 1280;
+      const stable = createStableScene(
+        {
+          shadowMap: { enabled: true },
+          capabilities: { getMaxAnisotropy: () => 8 },
+          getSize: (v) => v.set(width, 800),
+        },
+        { quality: QUALITY_PRESETS.low, rng: createRng(STABLE_SEED) },
+      );
+      const camera = lens();
+      stable.setRoster(roster({}, [1, 3]));
+      stable.setFocus(3, 'aisle');
+      arrive(stable, camera);
+      width = 900;
+      stable.setFocus(3, 'aisle');
+      expect(stable.debugState().cameraMoving).toBe(false);
+    });
+
     it('in the aisle horse and pony are seen over the wood wall, not through it (S1)', () => {
       const stable = buildH('low');
       const camera = lens();

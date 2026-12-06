@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
+import { TACK_FADE, tackFade } from '../horse/care-look.js';
 import { SADDLE_UP_S, createSequences, saddleTack } from './sequences.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
 
@@ -16,9 +17,8 @@ function runner(boxes = [3]) {
 const lastTack = (h) => h.setTack.mock.calls.at(-1)?.[0];
 
 describe('saddleTack (A1)', () => {
-  it('goes from just above 0 to 1 in SADDLE_UP_S and never leaves 0..1', () => {
-    expect(saddleTack(0)).toBeGreaterThan(0);
-    expect(saddleTack(0)).toBeLessThan(0.01);
+  it('goes from the start of the gear fade to 1 in SADDLE_UP_S and never leaves 0..1', () => {
+    expect(saddleTack(0)).toBe(TACK_FADE[0]);
     expect(saddleTack(SADDLE_UP_S)).toBe(1);
     expect(saddleTack(SADDLE_UP_S * 3)).toBe(1);
     expect(saddleTack(-1)).toBeGreaterThan(0);
@@ -28,6 +28,16 @@ describe('saddleTack (A1)', () => {
       expect(t).toBeGreaterThanOrEqual(last);
       last = t;
     }
+  });
+
+  it('fades the gear in from the first frame by at most 1/20 of its pixels per frame (A2)', () => {
+    let last = tackFade(saddleTack(0));
+    for (let s = 1 / 60; s <= SADDLE_UP_S; s += 1 / 60) {
+      const now = tackFade(saddleTack(s));
+      expect(now - last).toBeLessThanOrEqual(0.05);
+      last = now;
+    }
+    expect(tackFade(saddleTack(0.1))).toBeGreaterThan(0);
   });
 });
 

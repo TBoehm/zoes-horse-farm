@@ -122,10 +122,6 @@ describe('aisleShot (K1)', () => {
       }
     }
   });
-
-  it('is the same for an occupied and a free box (it only depends on the box)', () => {
-    expect(aisleShot(STABLE_LAYOUT, 3)).toEqual(aisleShot(STABLE_LAYOUT, 3));
-  });
 });
 
 describe('glideSeconds (K2, K8)', () => {

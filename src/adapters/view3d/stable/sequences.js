@@ -8,6 +8,7 @@
 //     .playing                   true from the start until the end or cancel
 //     .settle()                  ends a running sequence at once with its target state
 //     .abortFor(box)             cancels the run of that box (its horse leaves)
+import { TACK_FADE } from '../horse/care-look.js';
 import { checkBox } from './layout.js';
 
 /** Seconds that saddle and bridle take to appear (a presentation value). */
@@ -15,11 +16,16 @@ export const SADDLE_UP_S = 1.2;
 const MIN_TACK = 1e-3;
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const smoothstep01 = (x) => x * x * (3 - 2 * x);
 
-/** How much of saddle and bridle is there `s` seconds after the start: above 0 from the start, 1 at the end. */
+/**
+ * How much of saddle and bridle is there `s` seconds after the start: a linear ramp from the start
+ * of the gear fade (TACK_FADE[0], so the gear starts to appear in the first frame and the pony is
+ * not bare after the blanket is gone) to 1 at the end. A linear ramp keeps the dither at most
+ * 1/20 of the gear pixels per frame (horse/care-look.js).
+ */
 export function saddleTack(s) {
-  return clamp(smoothstep01(clamp(s / SADDLE_UP_S, 0, 1)), MIN_TACK, 1);
+  const u = clamp(s / SADDLE_UP_S, 0, 1);
+  return clamp(TACK_FADE[0] + (1 - TACK_FADE[0]) * u, MIN_TACK, 1);
 }
 
 export function createSequences({ horse }) {

@@ -70,7 +70,7 @@ Ticket: `docs/features/pferdestall/tasks/STA-013a-web-stall-pferde-kamera.md` ·
 - D1, D2, D3: `stable-horses.test.js` mit `stable-lod.js` (Tier/Detail je Stufe und Fokus; Wechsel: neues Fokus-Pferd startet in der ruhigen Pose, Knochen vor/nach gleich, altes gleitet 0,4 s). D4: `stable-horses.test.js` (Zähler an `update`: Fokus jedes Bild, übrige jedes zweite mit 2 · dt). D5: `stable-horses.test.js` (je Pferd und Stufe ein Fleck-Instanz unter dem Pferd, Höhe über Einstreu) + `stable-budget.test.js` (`SHADOW_TRIANGLES` gezählt). D6: `stable-budget.test.js` (echte Szene, 8 Pferde gemischt, jeder Fokus, Decken, Fokus gesattelt: `sceneStats` ≤ `STABLE_LIMITS[level].triangles`; `estimateStableMB` mit dem Bestand ≤ Reitplatz; Schatten ohne Textur).
 - A1: `sequences.test.js` (`saddleTack` 0 → 1 in `SADDLE_UP_S`, kein Warten nötig, `cancel` mittendrin und danach → `setTack(0)`) + Smoke (Schritte `saddle-3`, `unsaddle-3`). A2: `sequences.test.js` (`blanketVisible` false ab dem ersten Bild, `careState().blanket` bleibt, nach `cancel` sichtbar).
 - T1: `stable-scene.test.js` (`anchors` je Box, `project` folgt Kamera und Knochen, `mouth`/`pet` null an freier Box). T2: `stable-scene.test.js` (alle Felder; `setTack`/`setCare({ hoof })` direkt am Pferd erscheinen). T3: `sequences.test.js` (`runPlaying` Start bis Ende bzw. `cancel`). T4: Smoke (nur mit `testhooks`, statt Startbildschirm, Stufe wählbar, Beispiel-Bestand in `data-state`) + `test-hooks.test.js`, `render-harness.test.js`. T5: Smoke (Bilder `close-2`, `close-3`, `saddle-3` über `testInfo.outputPath`) + Sicht-QA an den Kopien in `<scratch>`. T6: Smoke (Schrittfolge, `data-settled`, keine Konsolen-Fehler über `watchPage`). T7: `sequences.test.js` (`dryWalk`/`wash`/`moveIn`/unbekannt werfen, Szene unverändert).
-- X1: `stable-camera.test.js` gegen `decor-plan.js` (Strahlen aus `aisleShot`/`closeShot` zu Maul, Krippe, Tränke, Füllstandsanzeige, Einstreu: zuerst kein Dekor; Schild-Anker höchstens das Brett dahinter; je Box, Pferd/Pony, 568 × 320 und 1280 × 800). X2: `stable-camera.test.js` (kein Vertex von `toolRack.4`, `wheelbarrow`, Ballen im Sichtkegel von `closeShot`, gleiche Fälle).
+- X1: `stable-camera.test.js` gegen `decor-plan.js` (Strahlen aus `aisleShot`/`closeShot` zu Maul, Krippe, Tränke, Füllstandsanzeige, Einstreu: zuerst kein Dekor; Schild-Anker höchstens das Brett dahinter; je Box, Pferd/Pony, 568 × 320 und 1280 × 800). X2: `stable-camera.test.js` (kein Rasterpunkt im Hüllquader von `toolRack.4`, `wheelbarrow`, Ballen im Sichtkegel von `closeShot`, gleiche Fälle).
 
 ## References
 
@@ -89,6 +89,14 @@ Ticket: `docs/features/pferdestall/tasks/STA-013a-web-stall-pferde-kamera.md` ·
   bei 568 × 320 neben zwei Reihen Buttons (568 × 168 frei) bei Pferd 2,66 m und bei Pony 2,00 m.
 - Brust-Abstand zur Kopfwand: Pferd und Pony 0,95 m mit höchstens 0,01 m Abweichung; layout.js und
   decor-plan.js blieben unverändert.
-- Abweichungen von der Spec: keine. Ergänzt: Option `reducedMotion` der Szene, Parameter `search`
+- Abweichungen von der Spec: (1) `aimAt` richtet in bis zu 8 Schritten auf 0,25 px aus statt in 3
+  Schritten auf 1 px (strenger, gleiche Ergebnisse). (2) X2 beweist „kein Punkt eines 9 × 9 × 9-Rasters
+  im Hüllquader des Teils im Sichtkegel", nicht „kein Vertex". (3) P1 (Kopfabzeichen): Die
+  Abzeichen liegen nur auf der Stirnseite des Kopfes (Normale im Mittel (−0,90; 0,45; 0), Kopf bei
+  x0 + 0,16 m, Höhe 1,4 bis 2,0 m); sichtbar wären sie nur von einem Standpunkt mit x < x0, bei Box 1
+  also x < 0 (Korridor ab x = 0,8, aus der Architektur) oder bei Box 2 bis 8 nur mit einer Kamera
+  deutlich neben dem Eintritt der Box. Das gibt die Kamera nach Vertrag nicht her; die Übergabe an
+  STA-016a/STA-017 steht im Ticket. (4) `saddleTack` ist linear ab `TACK_FADE[0]` statt Smoothstep ab
+  0, damit das Zeug im ersten Bild zu erscheinen beginnt. Ergänzt: Option `reducedMotion` der Szene, Parameter `search`
   der Testhaken (Eintritt `harness=stable`).
 

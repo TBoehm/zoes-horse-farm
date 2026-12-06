@@ -14,6 +14,9 @@
 //   HORSE_EXTENTS                             hull box of the calm horse and pony (frame of horse.object)
 //   TEST_RECTS                                the fixed free areas that the unit tests fit into
 //   projectToView(pose, point, view)          pixel of a point, null when it is behind the camera
+//
+// The `layout` parameter of aisleShot and closeShot is reserved for the contract: the poses always
+// come from STABLE_LAYOUT (layout.js: boxLayout, horsePlace); a different layout is not supported.
 import { horsePlace, boxLayout } from './layout.js';
 
 /** Vertical field of view in degrees: the one of the engine camera, the scene never changes it. */
@@ -265,7 +268,7 @@ export function closeShot(layout, box, size, viewRect) {
 // --- the glide ------------------------------------------------------------------------------
 
 /** Box number (a real number) that the camera x stands in front of. */
-export const boxAtX = (x) => (x - FIRST_BOX_X) / BOX_PITCH + 1;
+const boxAtX = (x) => (x - FIRST_BOX_X) / BOX_PITCH + 1;
 
 export function glideSeconds(fromX, toBox, { reducedMotion = false } = {}) {
   if (reducedMotion) return GLIDE.reduced;
