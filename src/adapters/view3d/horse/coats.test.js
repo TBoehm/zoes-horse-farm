@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COATS, MARKINGS } from '../../../domain/horse/appearance.js';
-import { coatParams, markingIndex, normalizeAppearance } from './coats.js';
+import { DORSAL, coatParams, markingIndex, normalizeAppearance } from './coats.js';
 import { applyAppearance, createCoatUniforms } from './material.js';
 
 describe('coat colours and markings', () => {
@@ -70,6 +70,21 @@ describe('coat colours and markings', () => {
 
   it('only the dun has a dorsal stripe', () => {
     for (const coat of COATS) expect(coatParams(coat).dorsal, coat).toBe(coat === 'dun' ? 1 : 0);
+  });
+
+  it('makes the dorsal stripe wider at the withers than at the tail root, both of a sensible width', () => {
+    const [root, withers] = DORSAL.width; // half widths in metres
+    expect(withers).toBeGreaterThan(root);
+    expect(root).toBeGreaterThanOrEqual(0.01);
+    expect(withers).toBeLessThanOrEqual(0.08);
+    expect(DORSAL.widthZ[0]).toBeLessThan(DORSAL.widthZ[1]);
+    expect(DORSAL.solid).toBeGreaterThan(0);
+    expect(DORSAL.solid).toBeLessThan(1);
+    // the stripe fades in after the tail root and out before the neck: its limits are in order
+    expect(DORSAL.zRear[0]).toBeLessThan(DORSAL.zRear[1]);
+    expect(DORSAL.zFront[0]).toBeLessThan(DORSAL.zFront[1]);
+    expect(DORSAL.zRear[1]).toBeLessThan(DORSAL.zFront[0]);
+    expect(DORSAL.strength).toBeLessThanOrEqual(1);
   });
 
   it('palomino: golden body with a pale mane and tail', () => {

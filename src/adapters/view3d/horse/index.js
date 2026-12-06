@@ -645,10 +645,7 @@ export function createHorse(options = {}) {
     }
     held.calm = cacheKey('calmBody', 'low');
     const geometry = cache.acquire(held.calm, bakeCalmBody);
-    for (const part of ['body', 'tack']) {
-      if (held[part]) cache.release(held[part]);
-      held[part] = null;
-    }
+    for (const part of ['body', 'tack']) dropGeometry(part);
     body.geometry = emptyGeometry;
     if (tack) tack.geometry = emptyGeometry;
     // three.js makes a new bone texture when a skinned mesh is drawn again
@@ -780,7 +777,7 @@ export function createHorse(options = {}) {
         calmBlanketMesh = new THREE.Mesh(geometry, createVertexColorMaterial('low', 0.8));
         calmBlanketMesh.name = 'horse-calm-blanket';
         calmBlanketMesh.frustumCulled = true;
-        calmBlanketMesh.castShadow = castShadow ?? false;
+        calmBlanketMesh.castShadow = shadowsFor('low');
         rig.add(calmBlanketMesh);
       }
       calmBlanketMesh.geometry = geometry;

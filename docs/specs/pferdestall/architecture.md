@@ -768,9 +768,10 @@ horse.shine()  horse.careState()               // STA-010: Glanz starten (Aufruf
   Skalierung des Objekts (Reiter, IK-Reichweiten und absolute Maße würden sonst nicht stimmen).
   Pony: Widerrist 1,40 m, Brusttiefe/Widerrist 0,50–0,55, Körperlänge 1,0–1,1 × Widerrist, dichtere
   und längere Mähne, längerer Schweif (R12); geprüft über `anatomy-metrics.js` (SRT-017).
-- Pflege-Optik im bestehenden Fell-Shader ohne UVs: Schmutz als Flecken im Ruheraum, jeder Fleck
-  gehört zu einer Stelle (Stelle je Pixel aus Ruhelage und Material, Menge je Stelle als
-  Uniform-Feld aus `setLook().dirt`; STA-010), dazu Schweiß und „nass". Die
+- Pflege-Optik im bestehenden Fell-Shader ohne UVs: Schmutz nach Höhe im Ruheraum (Matsch-Strümpfe
+  an den Beinen, weiche Tönung an Bauch und Flanke, dünner Staubfilm an Rücken, Hals, Kopf und Haar),
+  jeder Schmutz gehört zu einer Stelle (Stelle je Pixel aus Ruhelage und Material, Menge je Stelle
+  als Uniform-Feld aus `setLook().dirt`; STA-010), dazu Schweiß und „nass". Die
   Pflege-Optik ist eine eigene Programm-Variante (`#define`), das Reitpferd behält sein bisheriges
   Programm und sieht immer gepflegt aus (R15).
 - Treffer (`pick-math.js`, `hit-volumes.js`): analytische Strahl-Tests gegen Kapseln/Quader, die an
@@ -791,10 +792,10 @@ Festlegungen zur Pferde-Darstellung (STA-005):
 - `geometry-cache.js`: `createGeometryCache({ release, retain = false })` mit `acquire({ part,
   detail, size }, build)`, `release(key)`, `count(key)`, `entries()`, `dispose()`. Teile: `body`,
   `tack`, `calmBody`, `blanket`, `calmBlanket` (STA-010); Zügel und Reiter sind nicht geteilt. Gibt
-  der letzte Nutzer frei, verlässt die Geometrie den Grafikspeicher. Mit `retain` bleiben ihre Daten im Arbeitsspeicher für die
-  nächste Nutzung; der Stall setzt es, damit ein Wechsel des Pferdes vor der Kamera nichts neu
-  aufbaut (ein Aufbau dauert 40–50 ms). Der Besitzer des Caches ruft nach dem `dispose()` der
-  Pferde `dispose()` des Caches.
+  der letzte Nutzer frei, verlässt die Geometrie den Grafikspeicher. Mit `retain` bleiben ihre
+  Daten im Arbeitsspeicher für die nächste Nutzung; der Stall setzt es, damit ein Wechsel des
+  Pferdes vor der Kamera nichts neu aufbaut (ein Aufbau dauert 40–50 ms). Der Besitzer des Caches
+  ruft nach dem `dispose()` der Pferde `dispose()` des Caches.
 - `calm`: ein statisches Mesh `horse-calm` ohne Skinning. Seine Geometrie ist die `low`-Geometrie
   des Körpers, in der ruhigen Pose gebacken (`calm-geometry.js`: `bakeSkinnedGeometry(geometry,
   mesh)`; Teil `calmBody`), immer Detail `low`, 1 Draw Call, 3202 Dreiecke, mit genauer Hüllkugel.
@@ -845,7 +846,7 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
   Skelett, Bein-Rigs, Sitz, Zügel- und Ohr-Anker kommen aus `profile.rest` bzw. `place`; nichts
   wird über `object.scale` skaliert.
 - `aRest` ist bei jeder Größe die Lage im Bezugsraum des Pferdes. Fellmuster, Abzeichen, gemalte
-  Wickel und alles, was STA-010 im Ruheraum festlegt (Schmutz-Flecken je Stelle, Aalstrich),
+  Wickel und alles, was STA-010 im Ruheraum festlegt (Schmutz nach Höhe je Stelle, Aalstrich),
   sitzen damit ohne eigene Pony-Werte an denselben Körperstellen. Neue Geometrie der Folge-Tickets
   (Decke, Stall-Sattel) baut über `MeshBuilder` mit `place` des Profils.
 - Bewegung und Sprung: `createMotion({ rng, profile })`; Gangarten, Huf-Modell und Posen lesen
@@ -1195,7 +1196,7 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
 | Ein Renderer, eine Kamera | Kantenglättung steht bei Kontext-Erzeugung fest; zweiter Kontext verdoppelt Speicher | zweiter Renderer/Canvas |
 | Keine Echtzeit-Schatten im Stall | Speicher sicher ≤ Reitplatz (R9); Innenlicht ist ohnehin weich | Schatten-Karten je Box |
 | Pony als Profil an der Quelle | Reiter, IK, absolute Maße bleiben richtig | `object.scale` |
-| Schmutz als Uniform-Flecken im Fell-Shader | keine UVs nötig, kein Neu-Kompilieren, Skinning-fest | Schmutz-Textur je Pferd; Decals |
+| Schmutz nach Höhe im Fell-Shader (Uniform je Stelle) | keine UVs nötig, kein Neu-Kompilieren, Skinning-fest, wirkt wie echter Matsch statt wie ein Muster | Schmutz-Textur je Pferd; Decals; Flecken-Rauschen |
 | Analytische Treffer gegen Knochen-Volumen | deterministisch, in Node testbar, schnell | `THREE.Raycaster` gegen Skinned-Mesh; Farb-Picking |
 | Box-Schilder und Symbole als DOM | scharfe Schrift, Sprachen, Bedienhilfen | Text-Texturen in 3D |
 | Werkzeug folgt dem Zeiger als DOM-Symbol | keine Werkzeug-Modelle, gleich für Ziehen und Antippen | 3D-Werkzeuge an der Oberfläche |

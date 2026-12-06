@@ -1,6 +1,6 @@
 // Test support: a JavaScript reference of the simplex noise of the coat shader (`hzNoise` in
 // material.js, 3D simplex noise by Ashima Arts and Stefan Gustavson). It is used by the tests that
-// check the dirt calibration (the share that dirt covers) against the real noise values. The
+// check the dirt (mud without holes or islands) against the real noise values. The
 // shader computes in 32-bit floats and its permutation depends on how a float is rounded (a
 // product that is 6 minus a hair counts as 6), so the numbers are rounded to 32 bits at those
 // places; a rare cell where the shader and this port round differently gives another value, which

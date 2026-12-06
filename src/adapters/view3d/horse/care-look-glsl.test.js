@@ -2,7 +2,6 @@
 // with its JS twins on the vertices of the horse and the pony: a change on one side only fails here.
 import { describe, expect, it } from 'vitest';
 import {
-  DIRT,
   BAYER_GLSL,
   DIRT_GLSL,
   DIRT_COLOR,
@@ -10,16 +9,17 @@ import {
   SPOT_GLSL,
   SWEAT_GLSL,
   bayer8,
-  dirtColor,
-  dirtEdge,
-  dirtOpacity,
-  dirtThreshold,
-  dirtTop,
-  dirtUniform,
+  dirtGrow,
+  dirtMatte,
   dirtVeil,
-  dirtWeight,
+  dustAlpha,
+  faceStrip,
   foamOpacity,
+  foamShare,
   lightness,
+  linearOf,
+  mudTop,
+  mudAlpha,
   spotAt,
   sweatFoam,
   sweatGlossCap,
@@ -156,19 +156,21 @@ function load(glsl, names, vectorNames = []) {
 
 const spotGlsl = load(SPOT_GLSL, ['hzLegTop', 'hzQuarter', 'hzSpot']);
 const dirtGlsl = load(DIRT_GLSL, [
-  'hzDirtUniform',
-  'hzDirtThreshold',
-  'hzDirtEdge',
-  'hzDirtTop',
+  'hzDirtGrow',
   'hzDirtVeil',
-  'hzDirtWeight',
-  'hzDirtOpacity',
+  'hzMudTop',
+  'hzFaceStrip',
+  'hzBodyTint',
+  'hzMudAlpha',
+  'hzDustAlpha',
+  'hzDirtMatte',
 ]);
 const sweatGlsl = load(`${SPOT_GLSL}${SWEAT_GLSL}`, [
   'hzLegTop',
   'hzBand',
   'hzCrest',
   'hzSweatCap',
+  'hzFoamShare',
   'hzFoamOpacity',
   'hzSweatZone',
 ]);
@@ -196,7 +198,7 @@ function vertices(size, level) {
 describe('GLSL twins of the care look', () => {
   for (const size of ['horse', 'pony']) {
     for (const level of ['low', 'high']) {
-      it(`gives the same spot, dirt weight and sweat on the ${size} on ${level}`, () => {
+      it(`gives the same spot, mud, dust and sweat on the ${size} on ${level}`, () => {
         const list = vertices(size, level);
         let spotMismatch = 0;
         for (const { rest, mat, face } of list) {
@@ -210,10 +212,12 @@ describe('GLSL twins of the care look', () => {
           // the GLSL text rounds its constants to four decimals: a vertex on a limit may differ
           if (gl !== js) spotMismatch += 1;
           if (js < 0) continue;
-          expect(dirtGlsl.hzDirtTop(y, js)).toBeCloseTo(dirtTop(y, js), 3);
-          expect(dirtGlsl.hzDirtWeight(y, js)).toBeCloseTo(dirtWeight(y, js), 3);
-          expect(dirtGlsl.hzDirtOpacity(y, js)).toBeCloseTo(dirtOpacity(y, js), 3);
-          expect(dirtGlsl.hzDirtEdge(js)).toBeCloseTo(dirtEdge(js), 3);
+          for (const a of [1 / 6, 0.5, 1]) {
+            for (const n01 of [0.2, 0.5, 0.8]) {
+              expect(dirtGlsl.hzMudAlpha(y, js, a, n01)).toBeCloseTo(mudAlpha(y, js, a, n01), 3);
+              expect(dirtGlsl.hzDustAlpha(y, js, a, n01)).toBeCloseTo(dustAlpha(y, js, a, n01), 3);
+            }
+          }
           const zone = sweatGlsl.hzSweatZone(vec(rest, 'x', 'y', 'z'), js);
           expect(zone.x).toBeCloseTo(sweatMask(rest, mat, face), 3);
           expect(zone.y).toBeCloseTo(sweatFoam(rest, mat, face), 3);
@@ -224,24 +228,44 @@ describe('GLSL twins of the care look', () => {
     }
   }
 
-  it('gives the same dirt threshold for every amount and weight', () => {
-    for (let a = 0; a <= 1.0001; a += 0.05) {
-      for (const weight of [0.1, 0.6, 1, 1.35, 1.5, 3]) {
-        for (const edge of [DIRT.edge, DIRT.edgeSoft]) {
-          expect(dirtGlsl.hzDirtThreshold(a, weight, edge)).toBeCloseTo(
-            dirtThreshold(a, weight, edge),
-            3,
-          );
+  it('gives the same mud and dust for every amount, height, noise value and spot', () => {
+    for (let spot = 0; spot < 14; spot++) {
+      for (let a = 0; a <= 1.0001; a += 0.05) {
+        for (const y of [0, 0.1, 0.3, 0.6, 0.9, 1.2, 1.5, 2.0]) {
+          for (const n01 of [0, 0.35, 0.5, 0.65, 1]) {
+            expect(dirtGlsl.hzMudAlpha(y, spot, a, n01), `${spot} ${a} ${y}`).toBeCloseTo(
+              mudAlpha(y, spot, a, n01),
+              3,
+            );
+            expect(dirtGlsl.hzDustAlpha(y, spot, a, n01), `${spot} ${a} ${y}`).toBeCloseTo(
+              dustAlpha(y, spot, a, n01),
+              3,
+            );
+          }
         }
       }
     }
   });
 
-  it('gives the same uniform number for the noise on low and on the other levels', () => {
-    for (let n = 0; n <= 1.0001; n += 0.05) {
-      for (const low of [true, false]) {
-        const sd = low ? DIRT.noiseSd.low : DIRT.noiseSd.std;
-        expect(dirtGlsl.hzDirtUniform(n, sd)).toBeCloseTo(dirtUniform(n, low), 3);
+  it('gives the same opacity growth and the same matte factor', () => {
+    for (let a = 0; a <= 1.0001; a += 0.1) {
+      expect(dirtGlsl.hzDirtGrow(a)).toBeCloseTo(dirtGrow(a), 4);
+    }
+    for (const mud of [0, 0.2, 0.5, 0.85]) {
+      for (const dust of [0, 0.1, 0.35]) {
+        expect(dirtGlsl.hzDirtMatte(mud, dust)).toBeCloseTo(dirtMatte(mud, dust), 4);
+      }
+    }
+  });
+
+  it('gives the same reach of the mud and the same strip of the face front', () => {
+    for (let a = -0.1; a <= 1.1; a += 0.05) {
+      expect(dirtGlsl.hzMudTop(a, 1)).toBeCloseTo(mudTop(a, 3), 4);
+      expect(dirtGlsl.hzMudTop(a, 0)).toBeCloseTo(mudTop(a, 0), 4);
+    }
+    for (let front = -1; front <= 1.001; front += 0.1) {
+      for (let lateral = -0.12; lateral <= 0.1201; lateral += 0.01) {
+        expect(dirtGlsl.hzFaceStrip(front, lateral)).toBeCloseTo(faceStrip(front, lateral), 3);
       }
     }
   });
@@ -254,17 +278,14 @@ describe('GLSL twins of the care look', () => {
     }
   });
 
-  it('writes the colours of the earth and of the dust into the text, as dirtColor has them', () => {
+  it('writes the colours of the mud and of the dust into the text', () => {
     const asText = (c) => c.map((v) => v.toFixed(4)).join(', ');
     expect(DIRT_GLSL).toContain(`hzDirtColor = vec3(${asText(DIRT_COLOR)})`);
     expect(DIRT_GLSL).toContain(`hzDustColor = vec3(${asText(DUST_COLOR)})`);
-    expect(dirtColor(0.5, 0)).toEqual([...DIRT_COLOR]);
-    expect(dirtColor(2.2, 0)).toEqual([...DUST_COLOR]);
   });
 
   it('gives the same sheen cap of the sweat as sweatGlossCap, for every coat and at the edges', () => {
-    const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    const grounds = COATS.map((coat) => coatParams(coat).base.map(toLinear));
+    const grounds = COATS.map((coat) => linearOf(coatParams(coat).base));
     for (const ground of [
       ...grounds,
       [0.012, 0.012, 0.012],
@@ -279,7 +300,13 @@ describe('GLSL twins of the care look', () => {
     }
   });
 
-  it('gives the same lather share and the same wet colour', () => {
+  it('gives the same noise share of the lather', () => {
+    for (let n = -0.2; n <= 1.2; n += 0.05) {
+      expect(sweatGlsl.hzFoamShare(n)).toBeCloseTo(foamShare(n), 4);
+    }
+  });
+
+  it('gives the same lather share and the same lightness', () => {
     for (const ground of [
       [0.01, 0.01, 0.01],
       [0.1, 0.06, 0.03],
@@ -295,8 +322,7 @@ describe('GLSL twins of the care look', () => {
   });
 
   it('gives the same wet colour as wetColor, for the ground colours of every coat', () => {
-    const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    const grounds = COATS.map((coat) => coatParams(coat).base.map(toLinear));
+    const grounds = COATS.map((coat) => linearOf(coatParams(coat).base));
     for (const ground of [...grounds, [0.01, 0.01, 0.01], [0.8, 0.8, 0.75], [0.5, 0.4, 0.3]]) {
       const soaked = wetGlsl.hzSoaked(vecOps.vec3(...ground));
       const twin = wetColor(ground, 1);

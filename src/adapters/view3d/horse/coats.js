@@ -4,6 +4,25 @@ import { COATS, DEFAULT_APPEARANCE, MARKINGS } from '../../../domain/horse/appea
 
 const WHITE = [0.93, 0.92, 0.9];
 
+/**
+ * The dorsal stripe of the dun (rest space, metres), used by the shader of material.js: half width
+ * at the tail root and at the withers (`width`, blended over `widthZ`), the share of the width that
+ * is solid (`solid`), the wandering of the edge (`wobble` metres, `wobbleScale` per metre along the
+ * back), the heights and lengths over which the stripe fades in (`y`, `zRear`) and out (`zFront`),
+ * and how dark it is (`strength`).
+ */
+export const DORSAL = Object.freeze({
+  width: Object.freeze([0.02, 0.05]),
+  widthZ: Object.freeze([-0.8, 0.5]),
+  solid: 0.3,
+  wobble: 0.004,
+  wobbleScale: 7,
+  y: Object.freeze([1.4, 1.5]),
+  zRear: Object.freeze([-0.8, -0.72]),
+  zFront: Object.freeze([0.5, 0.62]),
+  strength: 0.9,
+});
+
 // base: main coat, dark: topline/dapple net, belly: underside, hair: mane/tail,
 // points: amount of dark lower legs (pointColor), muzzle: muzzle/nostril skin, hoof: horn,
 // dorsal: dark dorsal stripe in pointColor (1 on the dun, 0 otherwise)

@@ -1,5 +1,5 @@
 // The JS reference of the shader noise (noise-reference.js) against `hzNoise`, the GLSL text of the
-// coat shader (material.js). The dirt calibration test of care-look.test.js runs on the reference, so
+// coat shader (material.js). The no-holes test of the mud in care-look.test.js runs on the reference, so
 // it must give the numbers that the shader gives: these values were measured on a WebGL2 context
 // (SwiftShader, 32-bit floats) with the GLSL text itself, one fragment per point.
 import { describe, expect, it } from 'vitest';

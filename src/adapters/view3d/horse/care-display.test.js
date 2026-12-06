@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { sceneStats } from '../../../../tests/support/scene-stats.js';
 import { collectGpuObjects, createGpuEpoch } from '../resilience.js';
-import { DIRT, SHINE, WET, glslFloat, tackFade } from './care-look.js';
+import { DIRT, SHINE, SPOT, SWEAT, WET, glslFloat, tackFade } from './care-look.js';
+import { bakeSkinnedGeometry } from './calm-geometry.js';
 import { createGeometryCache } from './geometry-cache.js';
 import { createHorse } from './index.js';
 import { HORSE_GEOMETRY, gearMetrics, horseTriangles } from './render-metrics.js';
@@ -96,37 +97,48 @@ describe('material: the care program', () => {
     });
   }
 
-  it('caps the light that the shine adds with a soft limit, so wet fur cannot clip to white', () => {
+  it('caps the light that the shine adds with a soft limit and scales it linearly with the gloss', () => {
     const text = compile(
       createCoatMaterial('high', createCoatUniforms({ care: true }), { care: true }),
     ).fragmentShader;
     expect(text).toContain(
-      `hzShineAdd = ${glslFloat(WET.specCap)} * (vec3(1.0) - exp(-hzShineAdd / ${glslFloat(WET.specCap)}));`,
+      `hzShineAdd = ${glslFloat(WET.specCap)} * (vec3(1.0) - exp(-hzShineAdd / ${glslFloat(WET.specCap)})) * hzLit;`,
     );
     expect(text).toContain('totalEmissiveRadiance += hzShineAdd');
   });
 
-  it('shows less dirt on long hair: the shader scales the opacity by the hair share of the vertex', () => {
+  it('writes the dust opacity of mane and tail into the shader text', () => {
     const material = createCoatMaterial('high', createCoatUniforms({ care: true }), { care: true });
     const text = compile(material).fragmentShader;
-    expect(text).toContain(`mix(1.0, ${glslFloat(DIRT.hairOpacity)}, vMat.x)`);
+    expect(text).toContain(`spot == ${SPOT.mane}) return ${glslFloat(DIRT.opacity.hair)} * veil;`);
   });
 
-  it('has two noise octaves on low and a third plus fine crumbs on medium and high', () => {
+  it('has one low-frequency noise octave for the dirt, the same on low and on the other levels', () => {
     for (const level of ['low', 'medium', 'high']) {
       const material = createCoatMaterial(level, createCoatUniforms({ care: true }), {
         care: true,
       });
       const text = compile(material).fragmentShader;
-      // the fine octave (and its spread) and the crumbs sit inside the part that low does not
-      // compile: `#ifdef HORSE_LOW` takes the spread of two octaves, `#else` adds the third
-      expect(text, level).toMatch(
-        /#ifdef HORSE_LOW\n\s+float sd = 0\.1350;\n#else\n\s+n = mix\(n, hzNoise\(p \* 15\.0000 \* k[^\n]*\n\s+float sd = 0\.1090;\n#endif/,
+      const dirtNoise = text.match(
+        /float n01 = hzNoise\(p \* ([\d.]+) \+ vec3\(5\.1, 2\.3, 9\.7\)\)/,
       );
-      expect(text, level).toMatch(/#ifndef HORSE_LOW\n[^\n]*crumbs[^\n]*\n\s+float crumb/);
+      expect(dirtNoise?.[1], level).toBe(glslFloat(DIRT.scale));
+      // no fine octave, no crumbs, and nothing in the dirt that depends on the level
+      expect(text, level).not.toContain('crumb');
+      expect(text, level).not.toMatch(/float sd = /);
       // and the define that decides which part is compiled belongs to low only
       expect(material.defines.HORSE_LOW, level).toBe(level === 'low' ? '' : undefined);
     }
+  });
+
+  it('takes the gloss away under dirt and keeps every gloss path behind its value', () => {
+    const text = compile(
+      createCoatMaterial('high', createCoatUniforms({ care: true }), { care: true }),
+    ).fragmentShader;
+    expect(text).toContain('if (uShine > 0.0 || gloss > 0.0 || glossSweat > 0.0)');
+    expect(text).toContain('matte = hzDirtMatte(mud, dust);');
+    expect(text).toContain('gloss *= keep;');
+    expect(text).toContain('glossSweat *= matte;');
   });
 
   it('fades the painted leg wraps of low with the dither of the saddle gear (care program only)', () => {
@@ -146,11 +158,11 @@ describe('material: the care program', () => {
         createCoatMaterial(level, createCoatUniforms({ care: true }), { care: true }),
       ).fragmentShader;
       // the boost multiplies the wet and shine part only; the sweat part is added capped
-      expect(text).toMatch(
-        /hzSpec \* hzLit \* \(1\.0 \+ mix\([\d.]+, [\d.]+, hzShineShare\) \* hzLight\)/,
-      );
+      expect(text).toMatch(/hzSpec \* \(1\.0 \+ mix\([\d.]+, [\d.]+, hzShineShare\) \* hzLight\)/);
       // only the narrow lobe, capped by a cap that follows the coat (small on all but black)
-      expect(text).toMatch(/min\(hzSpecNarrow \* hzGlossSweat, vec3\(hzSweatCapV\)\)/);
+      expect(text).toContain(
+        `min(hzSpecNarrow * ${glslFloat(SWEAT.specGain)} * hzGlossSweat, vec3(hzSweatCapV))`,
+      );
       expect(text).toMatch(/float hzSweatCap\(vec3 ground\)/);
       expect(text).not.toMatch(/hzGlossSweat[^;]*hzLight/);
     }
@@ -370,6 +382,34 @@ describe('look', () => {
       expect(sceneStats(horse.object)).toEqual(stats);
     }
   });
+
+  it('moves exactly like a horse without values: every bone and every vertex, frame for frame', () => {
+    // the same seed, the same updates (a halt with gestures and breathing, then a walk with turns);
+    // one horse has every care value at 1 for all of it, the other none: no pose may differ
+    const bare = stable({ quality: 'low', seed: 11 }).horse;
+    const cared = stable({ quality: 'low', seed: 11 }).horse;
+    cared.setLook({ dirt: Object.fromEntries(SPOTS.map((name) => [name, 1])), sweat: 1, wet: 1 });
+    cared.shine();
+    cared.setBlanket(true);
+    bare.setBlanket(true);
+    const WALK = { gait: 'walk', speed: 1.5, turnRate: 0.6, y: 0 };
+    const frames = [
+      ...Array.from({ length: 240 }, () => HALT),
+      ...Array.from({ length: 180 }, () => WALK),
+      ...Array.from({ length: 120 }, () => ({ ...WALK, turnRate: -0.6 })),
+    ];
+    const bakedOf = (horse) => {
+      const body = named(horse, 'horse-body');
+      horse.object.updateMatrixWorld(true);
+      return bakeSkinnedGeometry(body.geometry, body).attributes.position.array;
+    };
+    frames.forEach((state, i) => {
+      bare.update(DT, state);
+      cared.update(DT, state);
+      expect(poseOf(cared), `frame ${i}`).toEqual(poseOf(bare));
+      if (i % 30 === 0) expect(bakedOf(cared), `baked ${i}`).toEqual(bakedOf(bare));
+    });
+  }, 30000);
 
   it('keeps the look across calm, quality, size and appearance changes', () => {
     const { horse } = stable();
