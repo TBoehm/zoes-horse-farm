@@ -805,7 +805,8 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
   (tief eingefroren), `profileFor(size)` (unbekannte Größe → `horse`). Ein Profil nennt `size`,
   `rest` (Ruhepose wie `REST` aus `anatomy.js`), `seat` (Sitzpunkt des Reiters), `place`, die
   Haar-Werte (`hair`), die Ohrlänge (`earScale`, Faktor, Pony 0,85), die Bein- und Takt-Werte der
-  Bewegung (`legScale`, `cadence`, `softReach`) und die Sprung-Werte (`jump`). Das Pferd ist das Bezugs-Profil: `place === null`, alle Werte sind die
+  Bewegung (`legScale`, `cadence`, `softReach`) und die Sprung-Werte (`jump`). Das Pferd ist das
+  Bezugs-Profil: `place === null`, alle Werte sind die
   bisherigen Konstanten (das Reitpferd bleibt bitgleich).
 - „Geometrie-Tabellen je Größe" heißt: Die Form-Tabellen (Rumpf, Hals, Kopf, Beine, Sattelzeug)
   gibt es einmal, im Bezugsraum des Pferdes. Das Pony entsteht beim Bau aus ihnen über
@@ -826,7 +827,8 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
   Profil-Faktor (`cadence`); beim Pony ist er 1 (gemessen: ein höherer Takt verletzt die
   Gelenk-Grenzen aus Regel 24), STA-015 darf ihn stellen. Die weiche Reichweite der Bein-IK hat
   einen Profil-Faktor (`softReach`). Flughöhe, Zeitpunkt und Lage der Stangenberührung liefert die
-  Reit-Simulation für beide Größen gleich (R13); das Pony erreicht die Stange mit seinen eigenen Sprung-Werten.
+  Reit-Simulation für beide Größen gleich (R13); das Pony erreicht die Stange mit seinen eigenen
+  Sprung-Werten.
 - Größenwechsel: `setAppearance({ size })` stellt Skelett-Ruhelage, Bindung, Rigs, Sitz, Anker und
   Geometrie (Cache-Schlüssel mit der neuen Größe) sofort um und setzt das Tier in die ruhige Pose
   der neuen Größe (frischer Animations-Zustand; ein ruhiges Pferd wird neu gebacken, eine laufende

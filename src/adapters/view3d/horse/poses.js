@@ -102,8 +102,8 @@ export const STOP_POSE = pose(
 const LIFT_KEYS = [3, 4, 5];
 const sizedPoses = new WeakMap();
 
-function scalePose(pose, sz, len) {
-  const out = pose.slice();
+function scalePose(key, sz, len) {
+  const out = key.slice();
   out[PIVOT] *= sz;
   for (let leg = 0; leg < 4; leg++) {
     const o = LEG_OFFSET + leg * 4;
@@ -125,8 +125,8 @@ export function posesFor(profile = PROFILES.horse) {
     const restZ = restZOf(profile.rest);
     const sz = restZ[0] / REST_Z[0];
     const len = profile.legScale;
-    const jumpKeys = JUMP_KEYS.map((pose, k) => {
-      const out = scalePose(pose, sz, len);
+    const jumpKeys = JUMP_KEYS.map((key, k) => {
+      const out = scalePose(key, sz, len);
       if (LIFT_KEYS.includes(k)) {
         for (const leg of [2, 3]) out[LEG_OFFSET + leg * 4 + 1] += profile.jump.hindLift;
       }

@@ -50,13 +50,13 @@ const SQUARE = Object.freeze({
 });
 
 const FREEZE_SPEED = 0.1; // m/s: below this a stopped horse plants its legs
+// (All lengths of this model are those of the horse; model.scale.len makes them those of a size.)
 // Longest stance travel of a hoof (m): what the legs can reach with the IK of index.js, with a
 // margin to the full stretch: a hoof that touches down or lifts off at the full stretch makes the
 // joints snap (the IK angle follows acos of the reach). A faster gait shortens the duty factor
 // instead of stretching the stride (real horses do the same).
 const REACH_TRAVEL = 0.85;
 const MAX_TRAVEL = REACH_TRAVEL * 1.1; // m: the planted hoof never goes further than this
-// (all lengths of this model are those of the horse; model.scale.len makes them those of a size)
 
 const CONTACT_Y = 0.004; // m: lower than this the hoof counts as on the ground
 const MIN_PEAK = 0.02; // m: a swing lower than this does not make a footfall (stepping in place)
