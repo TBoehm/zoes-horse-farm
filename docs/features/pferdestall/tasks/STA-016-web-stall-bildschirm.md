@@ -109,8 +109,10 @@ Datei-Ownership laut Architektur:
 - `ride-screen.js` ändert dieses Ticket nicht (Kette: STA-007, STA-008, STA-015, STA-021, STA-022).
 - `src/adapters/platform/test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
   Szenenwechsel), STA-013 (Einstieg `harness=stable`) und dieses Ticket (`stable()`,
-  `stableEnter()`). Spätere Tickets ändern sie nicht. Die Felder des Testhakens tragen deshalb
-  schon hier, was die Smoke-Dateien von STA-017 bis STA-024 brauchen.
+  `stableEnter()`). Spätere Tickets ändern sie nicht, mit einer Ausnahme: STA-025a ergänzt
+  `stable()` um genau das Feld `assets` (Stand der Textur-Dateien, gelesen aus
+  `debugState().assets` der Stall-Szene; Ticket-Review STA-025, Runde 2). Die übrigen Felder des
+  Testhakens tragen deshalb schon hier, was die Smoke-Dateien von STA-017 bis STA-024 brauchen.
 - `tests/smoke/profile.spec.js` ändern nacheinander STA-001, STA-007, dieses Ticket und STA-022.
 - `i18n/stable.js` hat STA-001 angelegt; `styles/stable.css` legt dieses Ticket an. In beiden legt
   dieses Ticket je späterem Ticket (STA-017 bis STA-023) einen eigenen Abschnitt an; jedes Ticket
@@ -325,9 +327,10 @@ Pferd heran, streichelt es und ändert dort Name und Aussehen.
   des bisherigen Eintrags `horse`, Stall-Atmosphäre über den Bildschirm-Deskriptor (`music: false`,
   `ambience: 'stable'`).
 - In, Testhaken in `src/adapters/platform/test-hooks.js` (nach STA-004 und STA-013; spätere Tickets
-  ändern die Datei nicht):
+  ändern die Datei nicht, außer STA-025a mit genau dem Feld `assets` in `stable()`):
   - `__zhfTest.stable()` liefert `{ view, box, selection, held, run, settled, lost, level, horses,
-    boxes, spots, anchors, buttons }`.
+    boxes, spots, anchors, buttons }` (ab STA-025a zusätzlich `assets`; dieses Ticket legt das
+    Feld nicht an).
   - `settled` ist `false`, solange das Spiel eine Bewegung ausführt: vom Spiel ausgeführte Striche,
     Reaktion, Ablauf, Einzug, Kamerafahrt, Satteln. Das gilt auch für Bewegungen, die erst die
     Inhalte der festen Dateien auslösen: Abläufe, Einzug und Satteln laufen über die Stall-Szene,

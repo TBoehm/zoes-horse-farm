@@ -6,7 +6,7 @@ Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser au
 
 - 2026-12-06: Regel 4 um die Ausstattung von Stallgasse, Boxen und Waschplatz als Dekoration
   ergänzt. Auftrag des Product Owners („Stallgasse und Ställen fehlt es noch massiv an Details",
-  Urteil zu den Bildern aus STA-012); umgesetzt mit STA-025. Die übrigen Regeln sind unverändert.
+  Urteil zu den Bildern aus STA-012); umgesetzt mit STA-025a (Texturen) und STA-025b (Ausstattung und Licht). Die übrigen Regeln sind unverändert.
 
 ## Ziel
 

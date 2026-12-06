@@ -5,14 +5,15 @@ status: draft
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p2
-depends_on: [STA-025]
+depends_on: [STA-025b]
 effort: L
 ---
 ## Kontext
 Betroffene Produkt-Plattformen: web (alle Geräte).
 
 Der Product Owner hat am 2026-12-06 freie 3D-Modelle und Texturen aus dem Internet erlaubt
-(Architektur, Abschnitt „Freie Assets"). STA-025 nutzt davon nur Texturen. Im Ticket-Review von
+(Architektur, Abschnitt „Freie Assets"). STA-025a nutzt davon nur Texturen (das frühere STA-025
+ist seit Ticket-Review Runde 2 in STA-025a und STA-025b geteilt). Im Ticket-Review von
 STA-025 (Runde 1) wurde der Modell-Pfad hierher verschoben: Die Planung hat 55 freie Modelle im
 Stall gerendert, und ins Budget und in den Stil passte nur eine Schaufel („shovel01" aus „Low Poly
 Tools", Squareish Design, CC0, 226 Dreiecke) statt einer prozeduralen mit etwa 20 Dreiecken. Für
@@ -20,12 +21,12 @@ dieses eine kleine Teil lohnt der Pfad nicht.
 
 Dieses Ticket ist ein Entwurf. Es wird erst geplant (Ziel, Design, Akzeptanzkriterien, DoR), wenn
 ein konkretes Modell feststeht, das sichtbar mehr bringt als seine prozedurale Form und in Budget
-und Stil passt (Vergleichsbild prozedural gegen Modell in den festen Kameras aus STA-025). Hebt
-der Product Owner die Entscheidung bei der Abnahme von STA-025 auf, wird es vor Welle 4 geplant.
+und Stil passt (Vergleichsbild prozedural gegen Modell in den festen Kameras aus STA-025a, gegen die prozedurale Schaufel aus STA-025b). Hebt
+der Product Owner die Entscheidung bei der Abnahme von STA-025b auf, wird es vor Welle 4 geplant.
 
 ## Ziel
 Freie 3D-Modelle kommen geprüft, verzeichnet und offline verfügbar in den Stall, ohne dass Budget,
-Ersatz und Freigabe aus STA-025 aufweichen.
+Ersatz und Freigabe aus STA-025a aufweichen.
 
 ## Scope (vorläufig)
 - In: alles, was die Architektur unter „Freie Assets" mit „ab STA-026" kennzeichnet:
@@ -45,8 +46,8 @@ Ersatz und Freigabe aus STA-025 aufweichen.
 ## Links
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitt „Freie Assets"
-- Vorgänger: [STA-025](STA-025-web-stall-details.md) (Asset-Weg für Texturen, Budgets, feste
-  Kameras); Mini-Spec
+- Vorgänger: [STA-025a](STA-025a-web-asset-weg.md) (Asset-Weg für Texturen, Budgets, feste
+  Kameras), [STA-025b](STA-025b-web-stall-details.md) (prozedurale Schaufel, Ausstattung); Mini-Spec
   [../../../specs/pferdestall/STA-025-stall-details.md](../../../specs/pferdestall/STA-025-stall-details.md)
   (geprüfte Modell-Kandidaten)
 

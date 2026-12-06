@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-016, STA-010, STA-011, STA-014, STA-025]
+depends_on: [STA-016, STA-010, STA-011, STA-014, STA-025b]
 effort: M
 ---
 ## Kontext
@@ -312,7 +312,7 @@ den Spielwerten kommen die Striche je Stelle und die Dauer eines Strichs, den da
   (eigene Smoke-Datei, warten auf `settled`),
   „Umsetzungswellen und Datei-Ownership"
 - Vorgänger: STA-016 (Stall-Bildschirm mit gemeinsamem Pflege-Weg und der Datei der Auswahl),
-  STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-014 (Zeigen und Wischen), STA-025
+  STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-014 (Zeigen und Wischen), STA-025b
   (Stall-Details: Ausstattung, Licht und Budgets stehen, bevor die Bilder der Pflege entstehen)
 - Nachfolger: STA-022 (neue Pferde)
 - Verwandt: STA-001 (Spielwerte), STA-002 (Fachlogik), STA-006 (Klang), STA-007 (Spielstand),

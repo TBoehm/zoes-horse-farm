@@ -21,15 +21,16 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-015](STA-015-web-pony-reiten.md) | Pony beim Reiten – Abstände, Kamera und Reiter-Sicht passen zur Größe | in-review | web | p1 | M | 2 | STA-007, STA-008, STA-009 |
 | [STA-016](STA-016-web-stall-bildschirm.md) | Stall-Bildschirm – „Stall" ersetzt „Mein Pferd": Gasse und Nahansicht | ready-for-dev | web | p1 | L | 3 | STA-003, STA-004, STA-006, STA-007, STA-011, STA-013, STA-014 |
 | [STA-017](STA-017-web-aussehen-name.md) | Aussehen/Name – Größe wählen, Vorgaben nach dem Einzug bestätigen | ready-for-dev | web | p1 | M | 3 | STA-016, STA-009, STA-010 |
-| [STA-018](STA-018-web-fuettern-traenken.md) | Füttern und Tränken – Heu, Wasser und Extras | ready-for-dev | web | p1 | M | 4 | STA-016, STA-010, STA-011, STA-014, STA-025 |
-| [STA-019](STA-019-web-putzen.md) | Putzen – sechs Werkzeuge, Schmutz fällt ab | ready-for-dev | web | p1 | M | 4 | STA-016, STA-010, STA-011, STA-014, STA-025 |
-| [STA-020](STA-020-web-box-nach-dem-ritt.md) | Box und Nach dem Ritt – Ausmisten, Einstreuen, Trockenführen, Abspritzen, Decke | ready-for-dev | web | p1 | L | 4 | STA-016, STA-010, STA-011, STA-013, STA-014, STA-025 |
-| [STA-021](STA-021-web-reiten-gewaehltes-pferd.md) | Reiten mit dem gewählten Pferd – Satteln, Wahl, „Zum Stall" | ready-for-dev | web | p1 | L | 4 | STA-016, STA-008, STA-015, STA-010, STA-025 |
+| [STA-018](STA-018-web-fuettern-traenken.md) | Füttern und Tränken – Heu, Wasser und Extras | ready-for-dev | web | p1 | M | 4 | STA-016, STA-010, STA-011, STA-014, STA-025b |
+| [STA-019](STA-019-web-putzen.md) | Putzen – sechs Werkzeuge, Schmutz fällt ab | ready-for-dev | web | p1 | M | 4 | STA-016, STA-010, STA-011, STA-014, STA-025b |
+| [STA-020](STA-020-web-box-nach-dem-ritt.md) | Box und Nach dem Ritt – Ausmisten, Einstreuen, Trockenführen, Abspritzen, Decke | ready-for-dev | web | p1 | L | 4 | STA-016, STA-010, STA-011, STA-013, STA-014, STA-025b |
+| [STA-021](STA-021-web-reiten-gewaehltes-pferd.md) | Reiten mit dem gewählten Pferd – Satteln, Wahl, „Zum Stall" | ready-for-dev | web | p1 | L | 4 | STA-016, STA-008, STA-015, STA-010, STA-025b |
 | [STA-022](STA-022-web-neue-pferde.md) | Neue Pferde – Ankündigung, Einzug, Zeichen am Menü, Fortschritt löschen | ready-for-dev | web | p1 | M | 4 | STA-016, STA-017, STA-008, STA-018, STA-019, STA-020, STA-021 |
 | [STA-023](STA-023-web-stall-tipps.md) | Stall-Tipps – eigener Abschnitt, ?-Button, Umschalter | ready-for-dev | web | p1 | M | 4 | STA-016, SRT-012, STA-021, STA-022 |
-| [STA-024](STA-024-web-abschluss.md) | Abschluss – Leistung, Speicher, Gesamt-Prüfung, Doku | ready-for-dev | web | p1 | M | 5 | STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013, STA-014, STA-015, STA-016, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022, STA-023, STA-025 |
-| [STA-025](STA-025-web-stall-details.md) | Stall-Details – Stallgasse und Boxen wirken wie ein echter Stall | ready-for-dev | web | p1 | XL | 3 | STA-011, STA-012, STA-013, STA-014, STA-016 |
-| [STA-026](STA-026-web-modell-pfad.md) | Modell-Pfad – freie 3D-Modelle im Stall laden | draft | web | p2 | L | – | STA-025 |
+| [STA-024](STA-024-web-abschluss.md) | Abschluss – Leistung, Speicher, Gesamt-Prüfung, Doku | ready-for-dev | web | p1 | M | 5 | STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013, STA-014, STA-015, STA-016, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022, STA-023, STA-025a, STA-025b |
+| [STA-025a](STA-025a-web-asset-weg.md) | Asset-Weg für Texturen und Stil-Prüfpunkt – echte Material-Texturen im Stall | ready-for-dev | web | p1 | L | 3 | STA-011, STA-012, STA-013, STA-014, STA-016 |
+| [STA-025b](STA-025b-web-stall-details.md) | Stall-Details – Ausstattung und Licht – Stallgasse und Boxen wirken wie ein echter Stall | ready-for-dev | web | p1 | L | 3 | STA-011, STA-012, STA-013, STA-014, STA-016, STA-025a |
+| [STA-026](STA-026-web-modell-pfad.md) | Modell-Pfad – freie 3D-Modelle im Stall laden | draft | web | p2 | L | – | STA-025b |
 
 Reihenfolge (Wellen laut Architektur):
 
@@ -38,8 +39,9 @@ Reihenfolge (Wellen laut Architektur):
 - Welle 2: STA-007 → STA-008 → STA-015 (STA-015 braucht zusätzlich STA-009);
   STA-009 → STA-010 → STA-011; STA-012 parallel zu STA-009 und STA-010 (STA-011 braucht STA-012);
   danach STA-013, danach STA-014.
-- Welle 3: STA-016 → STA-017; STA-016 → STA-025 (parallel zu STA-017).
-- Welle 4 (beginnt erst nach STA-025): STA-018, STA-019, STA-020, STA-021 parallel, dann STA-022,
+- Welle 3: STA-016 → STA-017; STA-016 → STA-025a → STA-025b (parallel zu STA-017; STA-025 ist
+  seit Ticket-Review Runde 2 in diese zwei Tickets geteilt).
+- Welle 4 (beginnt erst nach STA-025b): STA-018, STA-019, STA-020, STA-021 parallel, dann STA-022,
   dann STA-023.
 - Welle 5: STA-024.
 - Ohne Welle: STA-026 (Entwurf; wird geplant, sobald ein konkretes Modell feststeht).

@@ -8,7 +8,7 @@ Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser au
   Internet. Entscheidung des Product Owners („Du darfst auch nach Modellen suchen, die es bereits im
   Internet gibt … Du musst nicht alles selber bauen."); Regeln zu Lizenz, Register, Budget und
   Ersatz in `docs/specs/pferdestall/architecture.md`, Abschnitt „Freie Assets". Erster Nutzer:
-  STA-025. Klänge und Schrift sind unverändert.
+  STA-025a (Texturen). Klänge und Schrift sind unverändert.
 
 ## Ziel
 
