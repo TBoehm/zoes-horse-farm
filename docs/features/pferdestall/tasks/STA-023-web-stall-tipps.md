@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-016, SRT-012, STA-021, STA-022]
+depends_on: [STA-016a, SRT-012, STA-021, STA-022b]
 effort: M
 ---
 ## Kontext
@@ -16,8 +16,20 @@ Auslöser: Konzept „Pferdestall" (freigegeben, Stand 2026-12-05), Regel 37. De
 bedient als das Reiten: Boxen wechseln, nah an ein Pferd herangehen, Werkzeug oder Futter ziehen
 oder antippen. Das Kind soll das beim ersten Besuch erfahren und jederzeit nachschauen können.
 
-Welle 4 laut Architektur (PR „Stall"), nach STA-022 und damit letztes Ticket der Welle. Für das
-Kind sichtbar.
+Welle 5 laut Architektur (Release 3), nach STA-022b und damit letztes Ticket der Welle. Für das Kind
+sichtbar.
+
+Umplanung 2026-12-06 (Entscheidung des Users: Stall-Bildschirm vorziehen): STA-013, STA-014, STA-016
+und STA-022 sind je in zwei Tickets geteilt; der Stall-Bildschirm kommt mit Release 2 vor der
+Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-013a (Pferde in den
+Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
+STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
+→ STA-014a (Box-Treffer, Zeiger-Auswertung) bzw. STA-014b (Treffer am Pferd, `spotPoints`); STA-016
+→ STA-016a (Stall-Bildschirm, gemeinsamer Pflege-Weg, feste Dateien, Testhaken) bzw. STA-016b (Hand
+am Zeiger, Streicheln mit der Hand, Feld `spots` im Testhaken); STA-022 → STA-022a (Einzug ohne
+Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug als Ablauf, Zeichen am
+Menüeintrag). In Release 2 gibt es im Stall keinen ?-Button und keinen Tipps-Schritt; dieses Ticket
+hebt das auf.
 
 Ist (nach STA-016, SRT-012, STA-021 und STA-022):
 - Die Bedienungs-Tipps sind eine Übersicht zum Reiten. Sie erscheint beim ersten Start von selbst
@@ -48,8 +60,8 @@ Datei-Ownership laut Architektur:
   (`controls-help.js`, daraus herausgelöst `help-panel.js`; `help-content.js`; neu
   `help-sections.js`) und die bestehende Smoke-Datei `tests/smoke/help.spec.js`. Diese ändert im
   Feature nur dieses Ticket.
-- Dieses Ticket läuft in Welle 4 allein (nach STA-022). Es gibt keine parallele Änderung an den
-  Dateien der Bedienungs-Tipps, an `tests/smoke/help.spec.js` und am SRT-Konzept. SRT-Regel 56
+- Dieses Ticket läuft in Welle 5 als letztes (nach STA-022b). Es gibt keine parallele Änderung an
+  den Dateien der Bedienungs-Tipps, an `tests/smoke/help.spec.js` und am SRT-Konzept. SRT-Regel 56
   ändert im Feature nur dieses Ticket.
 
 Soll:
@@ -177,6 +189,9 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
 | Reiten | Button „Reiten", dann „Freier Modus" oder „Parcours" | wie Tastatur/Maus |
 
 ## Akzeptanzkriterien
+Nachweis, wo ein Kriterium nichts anderes nennt: Smoke stable-help.spec.js; Kriterien zu den
+Bedienungs-Tipps im Hauptmenü zusätzlich Smoke help.spec.js.
+
 ### Abschnitt „Stall"
 - [ ] Die Bedienungs-Tipps haben einen eigenen Abschnitt „Stall". Er erklärt genau diese fünf
   Themen: Boxen wechseln, Nahansicht öffnen, Werkzeug bzw. Futter ziehen oder antippen, streicheln,
@@ -300,9 +315,9 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
   (rein)" mit den Zeilen `help` der Übergangstabelle, der „Ergänzenden Festlegung" zu `helpOpen`
   und „Einstieg (R8)"), „Schichten und neue Module" (`help-sections.js`, `help-panel.js`),
   „Datenformat" (`settings.stableHelpSeen`), „i18n", „Tests" (Smoke, `help.spec.js`),
-  „Umsetzungswellen und Datei-Ownership" (Reihenfolge in Welle 4, `stable-screen.js`,
+  „Umsetzungswellen und Datei-Ownership" (Reihenfolge in Welle 5, `stable-screen.js`,
   SRT-Konzept)
-- Vorgänger: STA-016 (Stall-Bildschirm, Layout mit Platz für den ?-Button, `stable-help.js` mit
+- Vorgänger: STA-016a (Stall-Bildschirm, Layout mit Platz für den ?-Button, `stable-help.js` mit
   fester Schnittstelle und leerem Inhalt, Testhaken, Abschnitte in Texten und Styles);
   [SRT-012](../../springreiten-trainer/tasks/SRT-012-web-bedienungs-tipps.md)
   (Bedienungs-Tipps); STA-021 („Zum Stall", „Zurück" aus der Parcours-Auswahl); STA-022 (Einzüge

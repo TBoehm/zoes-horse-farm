@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013, STA-014, STA-015, STA-016, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022, STA-023, STA-025a, STA-025b]
+depends_on: [STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013a, STA-013b, STA-014a, STA-014b, STA-015, STA-016a, STA-016b, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022a, STA-022b, STA-023, STA-025a, STA-025b]
 effort: M
 ---
 ## Kontext
@@ -18,11 +18,23 @@ prüfen lässt: der ganze Kreis aus Reiten und Pflegen, die Bildrate auf einem e
 Grafikspeicher mit vollem Stall, alle Ansichten auf dem kleinsten Bildschirm und alle Grenzfälle des
 Konzepts.
 
-Welle 5 laut Architektur, letztes Ticket des PRs „Stall". Für das Kind unsichtbar: Es kommt keine
-neue Funktion dazu. Der Stall ist danach als Ganzes geprüft und wird mit dem PR „Stall"
+Welle 6 laut Architektur, letztes Ticket von Release 3. Für das Kind unsichtbar: Es kommt keine neue
+Funktion dazu. Der Stall ist danach als Ganzes geprüft und wird mit Release 3 vollständig
 ausgeliefert.
 
-Ist (nach STA-001 bis STA-023):
+Umplanung 2026-12-06 (Entscheidung des Users: Stall-Bildschirm vorziehen): STA-013, STA-014, STA-016
+und STA-022 sind je in zwei Tickets geteilt; der Stall-Bildschirm kommt mit Release 2 vor der
+Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-013a (Pferde in den
+Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
+STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
+→ STA-014a (Box-Treffer, Zeiger-Auswertung) bzw. STA-014b (Treffer am Pferd, `spotPoints`); STA-016
+→ STA-016a (Stall-Bildschirm, gemeinsamer Pflege-Weg, feste Dateien, Testhaken) bzw. STA-016b (Hand
+am Zeiger, Streicheln mit der Hand, Feld `spots` im Testhaken); STA-022 → STA-022a (Einzug ohne
+Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug als Ablauf, Zeichen am
+Menüeintrag). Release 2 lief mit reduziertem Verhalten (Architektur „Release 2 – reduziertes
+Verhalten"); dieses Ticket weist nach, dass jede Einschränkung von dort im Endstand aufgehoben ist.
+
+Ist (nach STA-001 bis STA-023 mit den Teilen a und b):
 - Der Stall ist vollständig bedienbar. Budgets (Dreiecke, Draw Calls) und Speicher-Abschätzung sind
   je Baustein per Test abgesichert (STA-004, STA-005, STA-012) und mit acht echten Pferden
   nachgewiesen (STA-013). Decke, Sattel und Zaum gehen dabei mit einem festen Ansatz ein, einem
@@ -51,15 +63,17 @@ Ist (nach STA-001 bis STA-023):
   jedes nur die Sätze zu seinem Verhalten (SRT-Regeln 4, 24, 35, 43, 48, 53, 54).
 
 Datei-Ownership laut Architektur:
-- `src/adapters/platform/render-harness.js` hat STA-013 angelegt; dieses Ticket ergänzt sie.
-- Den Testhaken (`src/adapters/platform/test-hooks.js`) haben nacheinander STA-004
-  (`gpuMemory()`, Zugang zum Szenenwechsel), STA-013 (Einstieg `harness=stable`: startet
-  `render-harness.js` statt des Startbildschirms) und STA-016 (`stable()`, `stableEnter()`)
-  geändert. Dieses Ticket ändert ihn nicht; `src/main.js` bleibt für die Prüf-Seite unverändert.
+- `src/adapters/platform/render-harness.js` hat STA-013a angelegt und STA-013b ergänzt; dieses
+  Ticket ergänzt sie.
+- Den Testhaken (`src/adapters/platform/test-hooks.js`) haben nacheinander STA-004 (`gpuMemory()`,
+  Zugang zum Szenenwechsel), STA-025a (`stable()` mit `assets`), STA-013a (Einstieg
+  `harness=stable`: startet `render-harness.js` statt des Startbildschirms), STA-016a (`stable()`,
+  `stableEnter()`, `stableTestSelection()`) und STA-016b (Feld `spots`) geändert. Dieses Ticket
+  ändert ihn nicht; `src/main.js` bleibt für die Prüf-Seite unverändert.
 - `stable-budget.test.js` hat STA-012 angelegt; dieses Ticket ergänzt den Test.
 - Dieses Ticket legt eine eigene Smoke-Datei an. Die Smoke-Dateien der übrigen Tickets bleiben
   unverändert (Ausnahme `stable-harness.spec.js`, siehe Scope).
-- Welle 5 hat nur dieses Ticket; es gibt keine parallele Änderung.
+- Welle 6 hat nur dieses Ticket; es gibt keine parallele Änderung.
 
 ## Ziel
 Der fertige Stall ist als Ganzes nachgewiesen: Der Kreis aus Reiten, Pflegen und wieder Reiten läuft
@@ -142,6 +156,10 @@ Kein UI. Dieses Ticket baut keine neue Oberfläche für das Kind; die Prüf-Seit
 Werkzeug für Messung und Sicht-Prüfung und nur mit Test-Parameter erreichbar.
 
 ## Akzeptanzkriterien
+Nachweis, wo ein Kriterium nichts anderes nennt: Smoke stable-overall.spec.js; Leistung und
+Grafikspeicher zusätzlich Unit-Test stable-budget.test.js und Smoke stable-harness.spec.js;
+Sicht-Prüfung mit den Bildern der Prüf-Seite im QA; Doku durch Abgleich der Dokumente im QA.
+
 ### Gesamt-Ablauf
 - [ ] Der vollständige Kreis läuft ohne Fehlermeldung und ohne Hänger durch: einen Parcours-Ritt
   beenden, „Zum Stall", in der Nahansicht alle vier Bedürfnisse erfüllen (Heu geben, Wasser
@@ -339,6 +357,11 @@ Werkzeug für Messung und Sicht-Prüfung und nur mit Test-Parameter erreichbar.
   Decke (Regeln 22, 28).
 
 ### Doku
+- [ ] Jede Zeile der Tabelle „Release 2 – reduziertes Verhalten" der Architektur ist im Endstand
+  aufgehoben: Das dort genannte Verhalten zeigt der Stall vollständig, so wie es die genannte Regel
+  verlangt, und das Ticket, das die Einschränkung aufhebt, ist erledigt (Regeln 6, 8, 9, 15 bis 26,
+  34, 36, 37; Nachweis: Abgleich der Tabelle gegen Smoke stable-overall.spec.js und die
+  Smoke-Dateien der genannten Tickets im QA).
 - [ ] Jede Zeile der Liste „Auswirkungen auf den Springreiten-Trainer" des Stall-Konzepts ist im
   Konzept des Springreiten-Trainers vollständig umgesetzt: die beiden genannten Nicht-Ziele und
   jede genannte Regel mit allen in der Zeile genannten Teilen (SRT-Regeln 4, 9, 13, 14, 24, 35, 38,

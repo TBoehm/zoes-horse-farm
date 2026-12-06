@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-016, STA-010, STA-011, STA-013, STA-014, STA-025b]
+depends_on: [STA-016b, STA-010, STA-011, STA-013b, STA-014b, STA-025b]
 effort: L
 ---
 ## Kontext
@@ -16,11 +16,25 @@ Auslöser: Konzept „Pferdestall" (freigegeben, Stand 2026-12-05). Nach dem Rei
 verschwitzt und seine Box schmutzig. Im echten Stall wird das Pferd trockengeführt oder abgespritzt,
 die Box wird ausgemistet und frisch eingestreut. Eine Decke gibt es zum Anschauen dazu.
 
-Welle 4 laut Architektur (PR „Stall"), parallel zu STA-018, STA-019 und STA-021. Für das Kind
-sichtbar.
+Welle 5 laut Architektur (Release 3), parallel zu STA-018, STA-019. Für das Kind sichtbar.
 
-Ist (nach STA-016): Die Buttons „Box" und „Nach dem Ritt" der Nahansicht öffnen je eine leere
-Auswahl mit „Zurück". Die Dateien dafür (`selections/box.js`, `selections/after-ride.js`) hat
+Umplanung 2026-12-06 (Entscheidung des Users: Stall-Bildschirm vorziehen): STA-013, STA-014, STA-016
+und STA-022 sind je in zwei Tickets geteilt; der Stall-Bildschirm kommt mit Release 2 vor der
+Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-013a (Pferde in den
+Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
+STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
+→ STA-014a (Box-Treffer, Zeiger-Auswertung) bzw. STA-014b (Treffer am Pferd, `spotPoints`); STA-016
+→ STA-016a (Stall-Bildschirm, gemeinsamer Pflege-Weg, feste Dateien, Testhaken) bzw. STA-016b (Hand
+am Zeiger, Streicheln mit der Hand, Feld `spots` im Testhaken); STA-022 → STA-022a (Einzug ohne
+Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug als Ablauf, Zeichen am
+Menüeintrag). Neu für dieses Ticket: Beide Auswahl-Dateien melden mit ihrem Inhalt `available: true`
+(additives Feld der festen Schnittstelle aus STA-016a); erst dann ist ihre Buttons in der Nahansicht
+nicht mehr ausgegraut. Dieses Ticket hängt von STA-016b und STA-014b ab, weil es die Treffer am
+Pferd und das Feld `spots` im Testhaken braucht. Trockenführen und Abspritzen startet es über die
+Abläufe aus STA-013b.
+
+Ist (nach STA-016): Die Buttons „Box" und „Nach dem Ritt" der Nahansicht sind ausgegraut (leerer
+Inhalt, `available: false`). Die Dateien dafür (`selections/box.js`, `selections/after-ride.js`) hat
 STA-016 mit fester Schnittstelle und leerem Inhalt angelegt und registriert. Die Bausteine sind
 vorhanden, aber nicht verbunden:
 - Fachlogik (STA-002), Navigation für laufende Abläufe (STA-003), Speichern (STA-007), Geräusche
@@ -228,7 +242,13 @@ Architektur. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
 | 568 × 320 Pixel im Querformat | alle Buttons ohne Scrollen sichtbar; die Box ist frei | Passen die Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten |
 
 ## Akzeptanzkriterien
+Nachweis, wo ein Kriterium nichts anderes nennt: Smoke stable-box-after-ride.spec.js (Zustand über
+den Testhaken, Bildschirmfotos nur zusätzlich).
+
 ### Box
+Erst mit dem Inhalt dieses Tickets ist der Button „Box" und „Nach dem Ritt" in der Nahansicht nicht
+mehr ausgegraut und öffnet die Auswahl; in Release 2 war er ausgegraut (Regel 6; Nachweis: Smoke
+stable-box-after-ride.spec.js über die Buttons im Testhaken).
 - [ ] Die Auswahl „Box" zeigt zwei Aktionen: Ausmisten (Mistgabel) und Einstreuen (Regel 21).
 - [ ] Das Öffnen der Auswahl wählt noch nichts: Die Hand ist gewählt, bis das Kind eine Aktion
   antippt. „Zurück" (am PC auch Esc) schließt die Auswahl und führt in die Nahansicht; danach ist

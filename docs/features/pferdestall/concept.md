@@ -7,6 +7,13 @@ Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser au
 - 2026-12-06: Regel 4 um die Ausstattung von Stallgasse, Boxen und Waschplatz als Dekoration
   ergänzt. Auftrag des Product Owners („Stallgasse und Ställen fehlt es noch massiv an Details",
   Urteil zu den Bildern aus STA-012); umgesetzt mit STA-025a (Texturen) und STA-025b (Ausstattung und Licht). Die übrigen Regeln sind unverändert.
+- 2026-12-06: Auslieferung umgeplant (Entscheidung des Users: Stall-Bildschirm vorziehen). Vor der
+  Pflege kommt Release 2 „Stall ansehen, Pferd wählen und reiten"; bis Release 3 zeigt der Stall
+  vorübergehend reduziertes Verhalten. Welche Regeln das betrifft und welches Ticket die
+  Einschränkung aufhebt, steht in der Architektur („Release 2 – reduziertes Verhalten").
+  Einzugs-Bedingungen, die während Release 2 erfüllt werden, werden auch später nicht angekündigt;
+  steht ihr Einzug mit Release 3 noch an, trägt nur der Menüeintrag „Stall" das Zeichen (wie bei
+  schon erfüllten Bedingungen, Regel 26). Die Regeln selbst sind unverändert.
 
 ## Ziel
 

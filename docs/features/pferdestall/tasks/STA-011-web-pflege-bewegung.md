@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-005, STA-009, STA-010, STA-012]
+depends_on: [STA-005, STA-009, STA-010, STA-012, STA-013a]
 effort: L
 ---
 ## Kontext
@@ -17,12 +17,30 @@ drehen den Kopf, spielen mit den Ohren und fressen am Heu (Regel 9). Sie zeigen 
 dem Kopf (Regel 15), kauen sichtbar (Regel 18), reagieren auf Streicheln (Regel 20) und zeigen, dass
 sie zufrieden oder satt sind (Regeln 16, 17).
 
-Welle 2 laut Architektur (PR „Grundlagen"), letztes Glied der Kette STA-009 → STA-010 → STA-011 an
-der Pferde-Darstellung. Für das Kind unsichtbar: Die Bewegungen sind erst im Stall zu sehen (ab
-STA-016). Ausgelöst werden sie dort über den gemeinsamen Pflege-Weg des Stall-Bildschirms
-(STA-016, mit Streicheln als erster Aktion), den die Pflege-Tickets STA-018 bis STA-020 nur
-aufrufen, und beim Einzug (STA-022). Die Ruhe-Haltung (Kopf-Ziel, Fressen) setzt STA-013 aus dem
-Bestand. Den Huf lässt allein die Putz-Auswahl heben und wieder absetzen (STA-019).
+Welle 4 laut Architektur (Release 3), letztes Glied der Kette STA-009 → STA-010 → STA-011 an der
+Pferde-Darstellung; darf nach STA-013a beginnen, parallel zum Rest von Release 2. Ist es vor dem PR
+von Release 2 fertig, darf es mit Release 2 ausgeliefert werden (Architektur „Release 2 –
+reduziertes Verhalten").
+
+Umplanung 2026-12-06 (Entscheidung des Users: Stall-Bildschirm vorziehen): STA-013, STA-014, STA-016
+und STA-022 sind je in zwei Tickets geteilt; der Stall-Bildschirm kommt mit Release 2 vor der
+Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-013a (Pferde in den
+Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
+STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
+→ STA-014a (Box-Treffer, Zeiger-Auswertung) bzw. STA-014b (Treffer am Pferd, `spotPoints`); STA-016
+→ STA-016a (Stall-Bildschirm, gemeinsamer Pflege-Weg, feste Dateien, Testhaken) bzw. STA-016b (Hand
+am Zeiger, Streicheln mit der Hand, Feld `spots` im Testhaken); STA-022 → STA-022a (Einzug ohne
+Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug als Ablauf, Zeichen am
+Menüeintrag). Dieses Ticket folgt jetzt auf STA-013a statt davor: Am Layout passt erst STA-013a die
+Werte an (Ruhe-Haltung), dann dieses Ticket (Maul erreicht Krippe und Tränke), dann STA-013b
+(Verdecken mit den Kopf-Haltungen). Die Haken `setCare` und `emote` ruft STA-013a schon auf; erst
+mit diesem Ticket haben sie eine sichtbare Wirkung. Aus STA-025b prüft dieses Ticket, dass Pferd und
+Pony beim Fressen und Trinken kein Dekor-Teil durchdringen (Architektur „Vorgezogene Umsetzung").
+Für das Kind unsichtbar: Die Bewegungen sind erst im Stall zu sehen (ab STA-016). Ausgelöst werden
+sie dort über den gemeinsamen Pflege-Weg des Stall-Bildschirms (STA-016, mit Streicheln als erster
+Aktion), den die Pflege-Tickets STA-018 bis STA-020 nur aufrufen, und beim Einzug (STA-022). Die
+Ruhe-Haltung (Kopf-Ziel, Fressen) setzt STA-013 aus dem Bestand. Den Huf lässt allein die
+Putz-Auswahl heben und wieder absetzen (STA-019).
 
 Vorgänger: STA-005 (Haken für Pflege-Haltung und Reaktionen), STA-009 (Pony-Körperbau), STA-010
 (Darstellung des Glanzes), STA-012 (Platz des Pferdes je Größe, Lage von Krippe und Tränke). Die
@@ -202,7 +220,13 @@ die Stellung in der Box laut Architektur (Abschnitt „Stall-Szene (`view3d/stab
 Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
 
 ## Akzeptanzkriterien
+Nachweis, wo ein Kriterium nichts anderes nennt: Unit-Test care-motion.test.js; Kriterien, die etwas
+„im Bild" verlangen, zusätzlich mit den kurzen Bildfolgen je Bewegung (Sicht-Prüfung im QA).
+
 ### Stehen im Stall
+Beim Fressen und Trinken liegt kein Vertex von Pferd oder Pony in einem Dekor-Teil aus STA-025b; das
+Pony erreicht die Tränke wie vorher (Regel 18; Nachweis: Unit-Test care-motion.test.js gegen
+decor-plan.js).
 - [ ] Ein voll dargestelltes Pferd im Stall steht nicht starr: Es dreht von Zeit zu Zeit den Kopf
   und spielt mit den Ohren (Regel 9).
 - [ ] Ist bei einem Pferd kein Hunger offen, frisst es von Zeit zu Zeit am Heu: Es senkt das Maul
