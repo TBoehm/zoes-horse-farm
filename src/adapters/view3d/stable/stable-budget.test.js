@@ -208,6 +208,16 @@ describe('estimateStableMB', () => {
   const WINDOW = { cssWidth: 1280, cssHeight: 800, devicePixelRatio: 1 };
   const textureMB = (level) => (2 * STABLE_TEXTURES[level] ** 2 * 4 * (4 / 3)) / MIB;
 
+  it('takes the same context shapes as the arena estimate, also none at all', () => {
+    for (const ctx of [undefined, {}, { cssWidth: 640 }, WINDOW]) {
+      for (const level of ['low', 'medium', 'high']) {
+        const preset = QUALITY_PRESETS[level];
+        expect(Number.isFinite(estimateStableMB(preset, ctx)), `stable ${level}`).toBe(true);
+        expect(Number.isFinite(estimateGpuMemoryMB(preset, ctx)), `arena ${level}`).toBe(true);
+      }
+    }
+  });
+
   it('counts frame buffer, baseline, textures and static part of the empty stable on low', () => {
     // no antialiasing: two colour buffers and one depth buffer of 4 bytes per pixel
     const frame = (1280 * 800 * 12) / MIB;

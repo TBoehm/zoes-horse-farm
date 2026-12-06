@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { collectGpuObjects, releaseNow } from '../resilience.js';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
 import { beddingLook, createBeddingSet, mixLook } from './bedding.js';
-import { STABLE_LAYOUT, stableParts } from './layout.js';
+import { STABLE_LAYOUT, checkBox, stableParts } from './layout.js';
 import { createParticles } from './particles.js';
 import {
   buildPartGeometries,
@@ -57,12 +57,6 @@ const BOUNDS = (() => {
   return new THREE.Box3(min, max).getBoundingSphere(new THREE.Sphere());
 })();
 
-const checkBox = (box) => {
-  if (!Number.isInteger(box) || box < 1 || box > BOX_COUNT) {
-    throw new Error(`Unknown box ${String(box)}`);
-  }
-};
-
 const smooth = (t) => t * t * (3 - 2 * t);
 
 /** A value that runs from `from` to `target` (see aim, advance and settle). */
@@ -70,13 +64,18 @@ function createTween(initial) {
   return { value: initial, from: initial, target: initial, t: 1, seconds: 0 };
 }
 
-function aim(tween, target, seconds, animate) {
-  if (tween.target === target) return false;
-  tween.from = tween.value;
+/** Starts a run from `from` to `target`; without `animate` the target is shown at once. */
+function restart(tween, from, target, seconds, animate) {
+  tween.from = from;
   tween.target = target;
   tween.seconds = seconds;
   tween.t = animate ? 0 : 1;
-  if (!animate) tween.value = target;
+  tween.value = animate ? from : target;
+}
+
+function aim(tween, target, seconds, animate) {
+  if (tween.target === target) return false;
+  restart(tween, tween.value, target, seconds, animate);
   return true;
 }
 
@@ -236,12 +235,7 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
       b.fromLook = shownLook(b);
       b.toLook = target;
       b.state = state;
-      b.look.value = 0;
-      b.look.from = 0;
-      b.look.target = 1;
-      b.look.seconds = TRANSITION_S.boxState;
-      b.look.t = animate ? 0 : 1;
-      if (!animate) b.look.value = 1;
+      restart(b.look, 0, 1, TRANSITION_S.boxState, animate);
       show(box);
     },
     setSupplies(box, supplies, { animate = false } = {}) {

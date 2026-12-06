@@ -7,7 +7,7 @@
 //   createStableMaterials(textures)       every material of the stable by name
 //   buildPartGeometries(parts)            { shell, wood, metal, light } merged from stableParts()
 //   createFrontSet(materials)             the switchable fronts: apply(box, { reveal, door })
-//   createFittings(materials)             manger, hay, trough, water: setHay(box, k), setWater(box, k)
+//   createFittings(materials, rng)        manger, hay, trough, water: setHay(box, k), setWater(box, k)
 //   patchReveal(material)                 ordered dithering by the instance attribute `aReveal`
 //
 // Fronts and fittings are InstancedMeshes with one instance per box (several per box, in the order
@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { STABLE_LAYOUT, barOffsets, boxLayout } from './layout.js';
-import { createCanvas, createRng, jitterVertices } from '../textures.js';
+import { createCanvas, createRng } from '../textures.js';
 import { STABLE_TEXTURES } from './stable-budget.js';
 
 export const REVEAL_KEY = 'stable-reveal';
@@ -68,6 +68,7 @@ export const COLORS = Object.freeze({
   water: 0x3c9be0,
   manure: 0x6b4a2b,
   straw: 0xe0c36a,
+  enamel: 0xf1f3f4,
   flyingStraw: 0xf6e7a0,
   rail: 0xb58b5c,
   woodWall: 0xf4e2c4,
@@ -103,6 +104,13 @@ function partColor(name) {
 
 const tmpColor = new THREE.Color();
 
+/** The side of a box that a normal points to: 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz'. */
+const sideOf = (x, y, z) => {
+  if (Math.abs(x) > 0.5) return x > 0 ? 'px' : 'nx';
+  if (Math.abs(y) > 0.5) return y > 0 ? 'py' : 'ny';
+  return z > 0 ? 'pz' : 'nz';
+};
+
 function paintAll(geometry, hex) {
   const n = geometry.attributes.position.count;
   const colors = new Float32Array(n * 3);
@@ -121,18 +129,7 @@ function paintFaces(geometry, faces, fallback) {
     const x = normal.getX(i);
     const y = normal.getY(i);
     const z = normal.getZ(i);
-    const ax =
-      Math.abs(x) > 0.5
-        ? x > 0
-          ? 'px'
-          : 'nx'
-        : Math.abs(y) > 0.5
-          ? y > 0
-            ? 'py'
-            : 'ny'
-          : z > 0
-            ? 'pz'
-            : 'nz';
+    const ax = sideOf(x, y, z);
     tmpColor.set(faces[ax] ?? fallback);
     tmpColor.toArray(colors, i * 3);
   }
@@ -178,18 +175,7 @@ const solidBox = (min, max, hidden = []) => {
     const x = normal.getX(t);
     const y = normal.getY(t);
     const z = normal.getZ(t);
-    const side =
-      Math.abs(x) > 0.5
-        ? x > 0
-          ? 'px'
-          : 'nx'
-        : Math.abs(y) > 0.5
-          ? y > 0
-            ? 'py'
-            : 'ny'
-          : z > 0
-            ? 'pz'
-            : 'nz';
+    const side = sideOf(x, y, z);
     if (!hidden.includes(side)) keep.push(t);
   }
   const out = new THREE.BufferGeometry();
@@ -388,13 +374,17 @@ export const NULL_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
 const matrix = new THREE.Matrix4();
 const position = new THREE.Vector3();
 const scaleVector = new THREE.Vector3();
-const identity = new THREE.Quaternion();
+const rotation = new THREE.Quaternion();
+const axisY = new THREE.Vector3(0, 1, 0);
 
-function compose(x, y, z, sx = 1, sy = 1, sz = 1) {
-  return matrix.compose(position.set(x, y, z), identity, scaleVector.set(sx, sy, sz));
+/** The shared scratch matrix of position, scale and a turn about Y (use it at once). */
+export function compose(x, y, z, sx = 1, sy = 1, sz = 1, rotY = 0) {
+  rotation.setFromAxisAngle(axisY, rotY);
+  return matrix.compose(position.set(x, y, z), rotation, scaleVector.set(sx, sy, sz));
 }
 
-function instanced(name, geometry, material, count, { reveal = false } = {}) {
+/** An InstancedMesh with every instance hidden (null matrix); `reveal` adds `aReveal` (see patchReveal). */
+export function instanced(name, geometry, material, count, { reveal = false } = {}) {
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = name;
   mesh.frustumCulled = false;
@@ -542,48 +532,53 @@ export function createFrontSet(materials) {
 // --- manger, hay, trough, water -------------------------------------------------------------------
 
 /** The heap rises 0.22 m over the rim of the manger, so the hay overflows the lip. */
-export const HAY_OVER_RIM_M = 0.22;
+const HAY_OVER_RIM_M = 0.22;
 
-/** Hay in the manger at amount k 0..1: a mound that rises from the floor of the manger. */
+/**
+ * Hay in the manger at amount k 0..1. The heap is made at full size and shrinks uniformly about
+ * the middle of the manger floor (scale k), so the part below the rim always stays inside the
+ * manger (see hayGeometry).
+ */
 export function hayShape(k) {
   const m = boxLayout(1).manger;
   const base = m.rim - m.depth;
   const height = (m.rim + HAY_OVER_RIM_M - base) * k;
-  return {
-    base,
-    height,
-    top: base + height,
-    // wider than the inside, so that at the lip it is as wide as the outside of the manger
-    rx: (m.max.x - m.min.x) / 2 + 0.04,
-    rz: (m.max.z - m.min.z) / 2 + 0.03,
-    x: m.center.x,
-    z: m.center.z,
-  };
+  return { base, height, top: base + height, scale: k, x: m.center.x, z: m.center.z };
 }
 
 const WATER_UNDER_RIM_LITTLE_M = 0.022; // k = 0: a little water, 2.2 cm under the rim
 const WATER_UNDER_RIM_M = 0.004; // k = 1: nearly to the rim
-const BOWL_FLOOR_RADIUS = 0.12;
 const BOWL_WALL_THICKNESS = 0.02;
-
-/** Radius of the inside of the bowl at height y (the profile of troughGeometry). */
-function bowlInnerRadius(y) {
-  const t = boxLayout(1).trough;
-  const u = Math.min(1, Math.max(0, (y - (t.rim - t.depth)) / t.depth));
-  return BOWL_FLOOR_RADIUS + (t.radius - BOWL_WALL_THICKNESS - BOWL_FLOOR_RADIUS) * u;
-}
+const GAUGE_WIDTH_M = 0.07; // blue column of the level gauge
+const GAUGE_STAND_M = 0.005; // the column starts this far under the lowest water level
+const GAUGE_STRETCH = 14; // the column is this many times as tall as the water is over its foot
+const GAUGE_FRAME_HEIGHT_M = 0.345;
+const GAUGE_FRAME_HALF_WIDTH_M = 0.05;
+const GAUGE_FRAME_DEPTH_M = 0.03;
+/** Distance of the face of the gauge column from the rear wall. */
+const GAUGE_FILL_GAP_M = GAUGE_FRAME_DEPTH_M + 0.005;
 
 /**
  * Water in the trough at amount k 0..1. The bowl is wide and shallow, so that from the aisle (a
  * view of about 7 degrees down) the surface is seen at both levels: a little is 2.2 cm under the
- * rim, full nearly at the rim. The disc always fills the bowl at its level.
+ * rim, full nearly at the rim. The disc keeps its size. Because a level that is only centimetres
+ * apart cannot be told apart from a distance, a level gauge stands on the rear wall behind the
+ * bowl, over the rim: its blue column is `gauge.base .. gauge.top` (a few centimetres when there is
+ * a little, a third of a metre when it is full).
  */
 export function waterShape(k) {
   const t = boxLayout(1).trough;
   const low = t.rim - WATER_UNDER_RIM_LITTLE_M;
   const full = t.rim - WATER_UNDER_RIM_M;
   const y = low + (full - low) * k;
-  return { y, radius: bowlInnerRadius(y) - 0.004, x: t.center.x, z: t.center.z };
+  const base = low - GAUGE_STAND_M;
+  return {
+    y,
+    radius: t.radius - BOWL_WALL_THICKNESS - 0.004,
+    x: t.center.x,
+    z: t.center.z,
+    gauge: { base, top: base + (y - base) * GAUGE_STRETCH },
+  };
 }
 
 function mangerGeometry() {
@@ -612,89 +607,189 @@ function mangerGeometry() {
 
 function troughGeometry() {
   const t = boxLayout(1).trough;
-  // profile (radius, height) of a wide shallow bowl: outer wall up to the rim, inner wall down
-  // (four segments and eight sides: the stable has to stay within its triangle budget)
+  const floorY = t.rim - t.depth;
+  // profile (radius, height) of a wide shallow bowl with a straight inner wall: outer wall up to
+  // the rim, then the inner wall down (eight sides: the stable has to stay within its triangle
+  // budget; the floor stays open: the water always covers it)
   const profile = [
-    [0.1, t.rim - t.depth - 0.03],
+    [0.1, floorY - 0.03],
     [t.radius + 0.01, t.rim],
     [t.radius - BOWL_WALL_THICKNESS, t.rim],
-    [BOWL_FLOOR_RADIUS, t.rim - t.depth], // the floor stays open: the water always covers it
+    [t.radius - BOWL_WALL_THICKNESS, floorY],
   ];
   const bowl = new THREE.LatheGeometry(
     profile.map(([x, y]) => new THREE.Vector2(x, y)),
     8,
   ).toNonIndexed();
   bowl.translate(t.center.x, 0, t.center.z);
-  paintAll(bowl, COLORS.trough);
+  // light enamel inside (the water and the empty band over it stand out), grey outside
+  const normal = bowl.attributes.normal;
+  const position = bowl.attributes.position;
+  const colors = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i += 1) {
+    const inward =
+      normal.getX(i) * (position.getX(i) - t.center.x) +
+        normal.getZ(i) * (position.getZ(i) - t.center.z) <
+      0;
+    tmpColor.set(inward ? COLORS.enamel : COLORS.trough).toArray(colors, i * 3);
+  }
+  bowl.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   // bracket arm from the head wall to the underside of the bowl
   const arm = solidBox(
-    { x: boxLayout(1).x0, y: t.rim - t.depth - 0.09, z: t.center.z - 0.04 },
-    { x: t.center.x, y: t.rim - t.depth - 0.03, z: t.center.z + 0.04 },
+    { x: boxLayout(1).x0, y: floorY - 0.09, z: t.center.z - 0.04 },
+    { x: t.center.x, y: floorY - 0.03, z: t.center.z + 0.04 },
+    ['nx', 'ny', 'pz', 'px'],
   );
   paintAll(arm, 0x8e9aa3);
-  return mergeGeometries([bowl, arm], false);
+  // the frame of the level gauge on the rear wall, over the rim, in line with the bowl
+  const back = -STABLE_LAYOUT.box.depth;
+  const frame = solidBox(
+    {
+      x: t.center.x - GAUGE_FRAME_HALF_WIDTH_M,
+      y: gaugeBase() - 0.01,
+      z: back,
+    },
+    {
+      x: t.center.x + GAUGE_FRAME_HALF_WIDTH_M,
+      y: gaugeBase() - 0.01 + GAUGE_FRAME_HEIGHT_M,
+      z: back + GAUGE_FRAME_DEPTH_M,
+    },
+    ['nx', 'ny', 'nz', 'py'],
+  );
+  paintAll(frame, COLORS.enamel);
+  return mergeGeometries([bowl, arm, frame], false);
 }
 
-/** Manger, hay, trough and water of every box. */
+/** Height of the foot of the gauge column. */
+const gaugeBase = () => waterShape(0).gauge.base;
+
 /**
- * A heap of loose hay in unit space (x, z in -1..1, y in 0..1): a jagged half sphere and a few
- * blades that hang over the edge. The jitter is fixed by `rng`, so every box has the same heap.
+ * Water of one box in the space of its instance: the disc is one unit wide (the instance scales it
+ * to the radius) and lies at `y = 1`, the blue column of the level gauge stands from `y = 0` to
+ * `y = GAUGE_STRETCH`. The instance origin is the foot of the column and its height scale is the
+ * height of the water over that foot, so one matrix places both: the disc at the water level and
+ * a column that is GAUGE_STRETCH times as tall as that height.
  */
-export function hayGeometry(rng) {
-  const dome = jitterVertices(
-    new THREE.SphereGeometry(1, 6, 2, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(),
-    0.2,
-    rng,
+function waterGeometry() {
+  const t = boxLayout(1).trough;
+  const radius = waterShape(0).radius;
+  const disc = new THREE.CircleGeometry(1, 8);
+  disc.rotateX(-Math.PI / 2);
+  disc.translate(0, 1, 0);
+  const column = new THREE.PlaneGeometry(GAUGE_WIDTH_M / radius, GAUGE_STRETCH);
+  column.translate(
+    0,
+    GAUGE_STRETCH / 2,
+    (-STABLE_LAYOUT.box.depth + GAUGE_FILL_GAP_M - t.center.z) / radius,
   );
-  // keep the unit size: nothing under the base, the top at 1, nothing wider than 1
-  const position = dome.attributes.position;
-  let maxY = 0;
-  let maxR = 0;
-  for (let i = 0; i < position.count; i += 1) {
-    position.setY(i, Math.max(0, position.getY(i)));
-    maxY = Math.max(maxY, position.getY(i));
-    maxR = Math.max(maxR, Math.abs(position.getX(i)), Math.abs(position.getZ(i)));
+  const merged = mergeGeometries([disc, column], false);
+  disc.dispose();
+  column.dispose();
+  return merged;
+}
+
+/**
+ * A heap of loose hay in metres, at full size, about the middle of the manger floor (x, z) and
+ * with the floor of the manger at y = 0: a jagged five-sided mound and a few blades that hang over
+ * the lip. Below the rim (y < `rim - base`) the mound is inside the inner box of the manger; above
+ * it, it widens over the lip. The mound lies inside the cone from the floor centre through the
+ * rim, so it also stays inside the walls when the instance shrinks about that centre. The jitter
+ * is fixed by `rng`, so every box has the same heap.
+ */
+function hayGeometry(rng) {
+  const m = boxLayout(1).manger;
+  const rimY = m.rim - (m.rim - m.depth);
+  const top = rimY + HAY_OVER_RIM_M;
+  const halfX = (m.max.x - m.min.x) / 2;
+  const halfZ = (m.max.z - m.min.z) / 2;
+  const inner = { x: halfX - m.wall - 0.006, z: halfZ - m.wall - 0.006 };
+  // rings: height over the floor, half sizes
+  const rings = [
+    { y: 0, x: inner.x - 0.01, z: inner.z - 0.01 },
+    { y: rimY, x: inner.x, z: inner.z },
+    { y: rimY + 0.09, x: halfX + 0.025, z: halfZ + 0.02 },
+  ];
+  // the cone from the floor centre through the rim: x <= inner.x / rimY * y above the rim
+  const cone = { x: inner.x / rimY, z: inner.z / rimY };
+  const SIDES = 5;
+  const vertices = [];
+  const ringPoints = rings.map((ring) =>
+    Array.from({ length: SIDES }, (_, i) => {
+      const a = ((i + (rng() - 0.5) * 0.3) / SIDES) * Math.PI * 2;
+      const grow = 1 + (rng() - 0.5) * 0.08;
+      const y = ring.y > 0 ? ring.y + (rng() - 0.5) * 0.02 : 0;
+      const limitX = ring.y > rimY ? Math.min(ring.x * grow, cone.x * y) : ring.x;
+      const limitZ = ring.y > rimY ? Math.min(ring.z * grow, cone.z * y) : ring.z;
+      return new THREE.Vector3(Math.cos(a) * limitX, y, Math.sin(a) * limitZ);
+    }),
+  );
+  const apex = new THREE.Vector3((rng() - 0.5) * 0.04, top, (rng() - 0.5) * 0.04);
+  for (let r = 0; r + 1 < ringPoints.length; r += 1) {
+    for (let i = 0; i < SIDES; i += 1) {
+      const [a, b] = [ringPoints[r][i], ringPoints[r][(i + 1) % SIDES]];
+      const [c, d] = [ringPoints[r + 1][i], ringPoints[r + 1][(i + 1) % SIDES]];
+      vertices.push(a, c, b, b, c, d);
+    }
   }
-  for (let i = 0; i < position.count; i += 1) {
-    position.setXYZ(i, position.getX(i) / maxR, position.getY(i) / maxY, position.getZ(i) / maxR);
-  }
+  const last = ringPoints[ringPoints.length - 1];
+  for (let i = 0; i < SIDES; i += 1) vertices.push(last[i], apex, last[(i + 1) % SIDES]);
+  const dome = new THREE.BufferGeometry().setFromPoints(vertices);
+  dome.setAttribute('uv', new THREE.BufferAttribute(uvOfXZ(dome), 2));
   dome.computeVertexNormals();
-  // blades: a thin strip from the surface over the lip, bent down
+  // blades over the lip: out from the surface, over the rim, then down along the outside of the
+  // wall (not on the side of the head wall and not towards the rear wall, which nobody sees). Everything below the rim lies outside the outer box.
   const blades = [];
-  const count = 5;
-  for (let i = 0; i < count; i += 1) {
-    const angle = (i / count) * Math.PI * 2 + rng() * 0.6;
-    const [cx, cz] = [Math.cos(angle), Math.sin(angle)];
-    const tangent = [-cz * 0.07, cx * 0.07];
-    const y0 = 0.42 + rng() * 0.12;
-    const reach = 1.06 + rng() * 0.08;
-    const out = (r, y, side) => [cx * r + tangent[0] * side, y, cz * r + tangent[1] * side];
-    const a = out(0.84, y0, -1);
-    const b = out(0.84, y0, 1);
-    const c = out(reach, y0 - 0.2, -0.4);
-    const d = out(reach, y0 - 0.2, 0.4);
-    const g = new THREE.BufferGeometry().setFromPoints(
-      [a, b, c, b, d, c].map((q) => new THREE.Vector3(...q)),
-    );
-    g.setAttribute(
-      'uv',
-      new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 0, 1, 1, 0, 1]), 2),
-    );
+  const sides = [
+    { axis: 'x', sign: 1, along: [-0.1, 0.12] },
+    { axis: 'z', sign: 1, along: [-0.05, 0.1] },
+  ];
+  for (const { axis, sign, along } of sides) {
+    const half = axis === 'x' ? halfX : halfZ;
+    const t = along[0] + (rng() - 0.5) * 0.03;
+    const w = 0.025 + rng() * 0.01;
+    const point = (distance, y, lateral) =>
+      axis === 'x'
+        ? new THREE.Vector3(sign * distance, y, t + lateral)
+        : new THREE.Vector3(t + lateral, y, sign * distance);
+    const inside = (axis === 'x' ? inner.x : inner.z) - 0.01;
+    const path = [
+      [inside, rimY + 0.09],
+      [half + 0.03, rimY + 0.05],
+      [half + 0.045, rimY - 0.11 - rng() * 0.04],
+    ];
+    const left = path.map(([d, y]) => point(d, y, -w));
+    const right = path.map(([d, y]) => point(d, y, w));
+    const strip = [];
+    for (let i = 0; i + 1 < path.length; i += 1)
+      strip.push(left[i], right[i], left[i + 1], right[i], right[i + 1], left[i + 1]);
+    const g = new THREE.BufferGeometry().setFromPoints(strip);
+    g.setAttribute('uv', new THREE.BufferAttribute(uvOfXZ(g), 2));
+    g.computeVertexNormals();
     blades.push(g);
   }
-  for (const g of blades) g.computeVertexNormals();
   const merged = mergeGeometries([dome, ...blades], false);
+  merged.userData.domeVertexCount = dome.attributes.position.count;
   for (const g of [dome, ...blades]) g.dispose();
   return merged;
 }
 
+/** uv in metres from the plan of the points (the straw texture repeats over the heap). */
+function uvOfXZ(geometry) {
+  const position = geometry.attributes.position;
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i += 1) {
+    uv[i * 2] = position.getX(i) * 2 + position.getY(i);
+    uv[i * 2 + 1] = position.getZ(i) * 2 + position.getY(i);
+  }
+  return uv;
+}
+
+/** Manger, hay, trough and water of every box. */
 export function createFittings(materials, rng = createRng(HAY_SEED)) {
   const manger = instanced('stable-manger', mangerGeometry(), materials.manger, BOX_COUNT);
   const trough = instanced('stable-trough', troughGeometry(), materials.trough, BOX_COUNT);
   const hay = instanced('stable-hay', hayGeometry(rng), materials.hay, BOX_COUNT);
-  const waterGeometry = new THREE.CircleGeometry(1, 8);
-  waterGeometry.rotateX(-Math.PI / 2);
-  const water = instanced('stable-water', waterGeometry, materials.water, BOX_COUNT);
+  const water = instanced('stable-water', waterGeometry(), materials.water, BOX_COUNT);
 
   for (const box of BOXES) {
     const x0 = boxLayout(box).x0;
@@ -710,7 +805,7 @@ export function createFittings(materials, rng = createRng(HAY_SEED)) {
     const x0 = boxLayout(box).x0;
     hay.setMatrixAt(
       box - 1,
-      s.height <= 1e-4 ? NULL_MATRIX : compose(x0 + s.x, s.base, s.z, s.rx, s.height, s.rz),
+      s.height <= 1e-4 ? NULL_MATRIX : compose(x0 + s.x, s.base, s.z, s.scale, s.scale, s.scale),
     );
     hay.instanceMatrix.needsUpdate = true;
   }
@@ -719,7 +814,10 @@ export function createFittings(materials, rng = createRng(HAY_SEED)) {
   function setWater(box, k) {
     const s = waterShape(Math.min(1, Math.max(0, k)));
     const x0 = boxLayout(box).x0;
-    water.setMatrixAt(box - 1, compose(x0 + s.x, s.y, s.z, s.radius, 1, s.radius));
+    water.setMatrixAt(
+      box - 1,
+      compose(x0 + s.x, s.gauge.base, s.z, s.radius, s.y - s.gauge.base, s.radius),
+    );
     water.instanceMatrix.needsUpdate = true;
   }
 

@@ -184,7 +184,13 @@ const GPU_BUDGET_MODEL = Object.freeze({
  */
 function frameBufferBytes(
   preset,
-  { cssWidth, cssHeight, devicePixelRatio = 1, pixelRatio, antialias = preset.antialias },
+  {
+    cssWidth = 0,
+    cssHeight = 0,
+    devicePixelRatio = 1,
+    pixelRatio,
+    antialias = preset.antialias,
+  } = {},
 ) {
   const m = GPU_MEMORY_MODEL;
   const ratio = Math.min(devicePixelRatio, pixelRatio ?? preset.pixelRatio);
@@ -261,7 +267,7 @@ function sceneContentMB(preset) {
  * stable/stable-budget.js). There is no shadow map, no environment map and no scenery;
  * `ctx.textures` (the textures of the arena) is not read. ctx: like estimateGpuMemoryMB.
  */
-export function estimateStableMB(preset, ctx, { horses = [] } = {}) {
+export function estimateStableMB(preset, ctx = {}, { horses = [] } = {}) {
   const m = GPU_MEMORY_MODEL;
   const level = STABLE_TEXTURES[preset.level] ? preset.level : 'low';
   const edge = STABLE_TEXTURES[level];

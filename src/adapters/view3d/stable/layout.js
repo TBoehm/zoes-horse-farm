@@ -62,7 +62,8 @@ export const STABLE_LAYOUT = Object.freeze({
 const L = STABLE_LAYOUT;
 const v = (x, y, z) => Object.freeze({ x, y, z });
 
-const checkBox = (box) => {
+/** Throws for a box number that does not exist (1 to 8). */
+export const checkBox = (box) => {
   if (!Number.isInteger(box) || box < 1 || box > BOX_COUNT) {
     throw new Error(`Unknown box ${String(box)}`);
   }
@@ -75,7 +76,7 @@ export function barOffsets(width, spacing = L.front.barSpacing) {
 }
 
 /** Z of the bars of a partition (a bar in the middle of the wall, then every 0.15 m). */
-export function partitionBarZ() {
+function partitionBarZ() {
   const out = [];
   for (let k = -11; k <= 11; k += 1) out.push(-L.box.depth / 2 + k * L.front.barSpacing);
   return out;

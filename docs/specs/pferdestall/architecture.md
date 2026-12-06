@@ -741,7 +741,7 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   Eingang (`x = 0`) bis 28,8; Waschplatz `x ∈ [28,8, 32,8]`, `z ∈ [0, 4,0]` als Ende der Gasse
   (Abfluss in der Mitte, Schlauch an der Seitenwand gegenüber den Boxen). Kopfwand = Wand bei `x0 = 3,6·(box−1)`.
   Front in `z ∈ [0, 0,06]`; Türöffnung 1,2 m breit mittig, Laufschiene in 2,4 m Höhe (lichte Höhe
-  ≥ 1,4 × Widerristhöhe); das Türblatt (1,26 × 2,2 m) läuft auf der Gassenseite und öffnet um 1,2 m
+  ≥ 1,4 × Widerristhöhe); das Türblatt (1,26 × 2,2 m) läuft auf der Gassenseite und öffnet um 1,23 m (damit das offene Blatt ganz außerhalb der Öffnung von 1,2 m liegt)
   Richtung +X. Krippe an der Kopfwand mittig vor dem Pferd (Rand 0,85 m), Selbsttränke hinten an der
   Rückwand, 0,62 m von der Kopfwand (Rand 0,75 m; so verdeckt die Krippe sie aus der Gasse nicht). Platz je Größe: Brust 0,95 m vor der Kopfwand, Kopf Richtung −X
   (`heading = −π/2` für `horse.object`); Startwerte und Prüf-Modelle für Erreichen und Verdecken in der

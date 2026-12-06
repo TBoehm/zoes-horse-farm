@@ -282,7 +282,7 @@ describe('defaults', () => {
       expect(isNull(mesh(stable, 'stable-hay'), b - 1)).toBe(true);
       expect(isNull(mesh(stable, 'stable-water'), b - 1)).toBe(false);
       expect(instanceBox(mesh(stable, 'stable-water'), b - 1).max.y).toBeCloseTo(
-        waterShape(0).y,
+        waterShape(0).gauge.top,
         3,
       );
       const slab = instanceBox(mesh(stable, 'stable-bedding'), b - 1);
@@ -511,7 +511,7 @@ describe('supplies', () => {
       const check = without(stable, 'stable-water', box);
       stable.setSupplies(box, { water: true });
       expect(instanceBox(mesh(stable, 'stable-water'), box - 1).max.y).toBeCloseTo(
-        waterShape(1).y,
+        waterShape(1).gauge.top,
         3,
       );
       expect(stable.boxInfo(box)).toMatchObject({ hay: true, water: true });
@@ -531,11 +531,14 @@ describe('supplies', () => {
     expect(hay).toBeGreaterThan(0.62);
     expect(hay).toBeLessThan(hayShape(1).top);
     const water = instanceBox(mesh(stable, 'stable-water'), 1).max.y;
-    expect(water).toBeGreaterThan(waterShape(0).y);
-    expect(water).toBeLessThan(waterShape(1).y);
+    expect(water).toBeGreaterThan(waterShape(0).gauge.top);
+    expect(water).toBeLessThan(waterShape(1).gauge.top);
     for (let i = 0; i < 5; i += 1) stable.update(0.1);
     expect(instanceBox(mesh(stable, 'stable-hay'), 1).max.y).toBeCloseTo(hayShape(1).top, 3);
-    expect(instanceBox(mesh(stable, 'stable-water'), 1).max.y).toBeCloseTo(waterShape(1).y, 3);
+    expect(instanceBox(mesh(stable, 'stable-water'), 1).max.y).toBeCloseTo(
+      waterShape(1).gauge.top,
+      3,
+    );
     stable.dispose();
   });
 });
@@ -777,6 +780,42 @@ describe('view into a box', () => {
       const hit = firstHit(stable, new THREE.Vector3(l.center.x, 1.7, z), target);
       expect(hit.object.name).toBe('stable-water');
       expect(hit.point.distanceTo(target)).toBeLessThanOrEqual(0.05);
+    }
+    stable.dispose();
+  });
+
+  it('shows full water with at least three times the blue of a little water, from the aisle', () => {
+    const stable = build();
+    stable.setFront(3, false);
+    const l = boxLayout(3);
+    const t = l.trough;
+    /** Counts the rays of a grid over the trough and the rear wall above it that hit the water. */
+    const blue = (camera) => {
+      stable.scene.updateMatrixWorld(true);
+      let count = 0;
+      for (let ix = 0; ix < 40; ix += 1) {
+        for (let iy = 0; iy < 50; iy += 1) {
+          const target = new THREE.Vector3(
+            t.center.x - 0.25 + (ix / 39) * 0.5,
+            0.7 + (iy / 49) * 0.45,
+            t.center.z - 0.3,
+          );
+          const hit = firstHit(stable, camera, target);
+          if (hit && hit.object.name === 'stable-water') count += 1;
+        }
+      }
+      return count;
+    };
+    for (const camera of cameras(l)) {
+      stable.setSupplies(3, { water: false });
+      const little = blue(camera);
+      stable.setSupplies(3, { water: true });
+      const full = blue(camera);
+      expect(little, `little water from ${camera.toArray()}`).toBeGreaterThan(0);
+      expect(
+        full / little,
+        `${full} against ${little} from ${camera.toArray()}`,
+      ).toBeGreaterThanOrEqual(3);
     }
     stable.dispose();
   });

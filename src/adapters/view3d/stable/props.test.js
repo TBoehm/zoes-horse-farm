@@ -83,6 +83,28 @@ describe('reveal patch', () => {
     expect(shader.fragmentShader).toContain('discard');
   });
 
+  it('patches the real Lambert shader of three: every chunk it replaces is still there', () => {
+    const material = patchReveal(new THREE.MeshLambertMaterial());
+    const shader = {
+      vertexShader: THREE.ShaderLib.lambert.vertexShader,
+      fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
+    };
+    material.onBeforeCompile(shader);
+    for (const [text, inserted, original] of [
+      [shader.vertexShader, 'attribute float aReveal;', '#include <common>'],
+      [shader.vertexShader, 'vReveal = aReveal;', '#include <begin_vertex>'],
+      [shader.fragmentShader, 'varying float vReveal;', '#include <common>'],
+      [
+        shader.fragmentShader,
+        'if (vReveal <= stableThreshold) discard;',
+        '#include <clipping_planes_fragment>',
+      ],
+    ]) {
+      expect(text).toContain(inserted);
+      expect(text).toContain(original);
+    }
+  });
+
   it('uses the same thresholds in the shader as ditherVisible', () => {
     const material = patchReveal(new THREE.MeshLambertMaterial());
     const shader = fakeShader();
@@ -294,7 +316,9 @@ describe('manger, trough, hay and water', () => {
       expect(manger.min.z).toBeCloseTo(l.manger.min.z, 4);
       expect(manger.max.z).toBeCloseTo(l.manger.max.z, 4);
       const trough = instanceBox(fit.trough, b - 1);
-      expect(trough.max.y).toBeCloseTo(0.75, 4);
+      // the bowl stands at the rim 0.75 m, the gauge frame on the rear wall reaches over it
+      expect(trough.max.y).toBeGreaterThan(0.75);
+      expect(trough.max.y).toBeLessThan(1.1);
       expect((trough.min.x + trough.max.x) / 2).toBeGreaterThan(l.x0);
     }
   });
@@ -323,7 +347,43 @@ describe('manger, trough, hay and water', () => {
     expect(isNull(fit.hay, 2)).toBe(true);
   });
 
-  it('shows the water surface in both states from the eye height in the aisle', () => {
+  it('keeps the hay inside the manger below the rim and the blades outside its walls', () => {
+    const m = boxLayout(1).manger;
+    const eps = 1e-4;
+    const x0 = boxLayout(2).x0;
+    const half = { x: (m.max.x - m.min.x) / 2, z: (m.max.z - m.min.z) / 2 };
+    const matrix = new THREE.Matrix4();
+    const v = new THREE.Vector3();
+    const position = fit.hay.geometry.attributes.position;
+    const domeCount = fit.hay.geometry.userData.domeVertexCount;
+    expect(domeCount).toBeGreaterThan(0);
+    expect(domeCount).toBeLessThan(position.count);
+    for (const k of [1, 0.75, 0.5, 0.25]) {
+      fit.setHay(2, k);
+      fit.hay.getMatrixAt(1, matrix);
+      for (let i = 0; i < position.count; i += 1) {
+        v.fromBufferAttribute(position, i).applyMatrix4(matrix);
+        if (v.y >= m.rim) continue;
+        const dx = Math.abs(v.x - x0 - m.center.x);
+        const dz = Math.abs(v.z - m.center.z);
+        if (i < domeCount) {
+          // the heap: inside the inner box (a few millimetres from the wall)
+          expect(dx, `hay vertex ${i} at k=${k}`).toBeLessThanOrEqual(
+            half.x - m.wall - 0.002 + eps,
+          );
+          expect(dz, `hay vertex ${i} at k=${k}`).toBeLessThanOrEqual(
+            half.z - m.wall - 0.002 + eps,
+          );
+        } else if (k === 1) {
+          // a blade over the lip hangs outside the outer box
+          expect(dx >= half.x - eps || dz >= half.z - eps, `blade vertex ${i}`).toBe(true);
+        }
+      }
+    }
+    fit.setHay(2, 0);
+  });
+
+  it('keeps the water the same size and shows the amount on a level gauge on the rear wall', () => {
     const t = boxLayout(1).trough;
     const low = waterShape(0);
     const full = waterShape(1);
@@ -331,18 +391,26 @@ describe('manger, trough, hay and water', () => {
     expect(t.rim - low.y).toBeLessThanOrEqual(0.025);
     expect(t.rim - low.y).toBeGreaterThanOrEqual(0.02);
     expect(t.rim - full.y).toBeLessThanOrEqual(0.005);
-    expect(full.y - low.y).toBeGreaterThanOrEqual(0.015);
-    // the disc fills the bowl at its level (no grey ring), and the bowl is wide
     expect(low.radius).toBeGreaterThanOrEqual(0.14);
-    expect(full.radius).toBeGreaterThan(low.radius);
     expect(full.radius).toBeLessThan(t.radius);
+    // the gauge: the blue column of the full state is at least 0.2 m taller than the little one,
+    // and both stand over the rim of the bowl (so that the near rim does not hide them)
+    expect(full.gauge.top - low.gauge.top).toBeGreaterThanOrEqual(0.2);
+    expect(full.gauge.top / low.gauge.top).toBeGreaterThan(1);
+    expect(full.gauge.top - full.gauge.base).toBeGreaterThanOrEqual(
+      3 * (low.gauge.top - low.gauge.base),
+    );
+    expect(low.gauge.top).toBeGreaterThan(t.rim);
     fit.setWater(4, 1);
     const box = instanceBox(fit.water, 3);
-    expect(box.max.y).toBeCloseTo(full.y, 4);
-    expect((box.max.x - box.min.x) / 2).toBeCloseTo(full.radius, 4);
+    expect(box.max.y).toBeCloseTo(full.gauge.top, 4);
+    // the disc is inside the box, at its level
+    const probe = new THREE.Vector3(t.center.x + boxLayout(4).x0, full.y, t.center.z);
+    expect(box.containsPoint(probe)).toBe(true);
     fit.setWater(4, 0);
     const small = instanceBox(fit.water, 3);
-    expect((small.max.x - small.min.x) / 2).toBeCloseTo(low.radius, 6);
+    expect(small.max.y).toBeCloseTo(low.gauge.top, 4);
+    expect((small.max.x - small.min.x) / 2).toBeCloseTo((box.max.x - box.min.x) / 2, 6);
   });
 
   it('keeps the water inside the bowl at every level', () => {
@@ -352,6 +420,7 @@ describe('manger, trough, hay and water', () => {
       expect(s.y).toBeGreaterThan(t.rim - t.depth);
       expect(s.y).toBeLessThan(t.rim);
       expect(s.radius).toBeLessThan(t.radius - 0.02);
+      expect(s.gauge.top).toBeGreaterThan(s.gauge.base);
     }
   });
 

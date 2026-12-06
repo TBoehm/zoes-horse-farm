@@ -18,7 +18,7 @@ import * as THREE from 'three';
 import { releaseNow } from '../resilience.js';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
 import { boxLayout } from './layout.js';
-import { COLORS, NULL_MATRIX } from './props.js';
+import { COLORS, NULL_MATRIX, compose, instanced } from './props.js';
 
 const rgb = (hex) => [(hex >> 16) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
 
@@ -119,29 +119,10 @@ export function strawSpots(rng, count) {
 // --- the meshes ---------------------------------------------------------------------------------
 
 /** Straws on the bedding of one box, by level. */
-export const STRAWS_PER_BOX = Object.freeze({ low: 6, medium: 10, high: 16 });
+const STRAWS_PER_BOX = Object.freeze({ low: 6, medium: 10, high: 16 });
 
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
-const matrix = new THREE.Matrix4();
-const position = new THREE.Vector3();
-const scale = new THREE.Vector3();
-const quaternion = new THREE.Quaternion();
-const axisY = new THREE.Vector3(0, 1, 0);
 const color = new THREE.Color();
-
-function compose(x, y, z, sx, sy, sz, rotY = 0) {
-  quaternion.setFromAxisAngle(axisY, rotY);
-  return matrix.compose(position.set(x, y, z), quaternion, scale.set(sx, sy, sz));
-}
-
-function instances(name, geometry, material, count) {
-  const mesh = new THREE.InstancedMesh(geometry, material, count);
-  mesh.name = name;
-  mesh.frustumCulled = false;
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  for (let i = 0; i < count; i += 1) mesh.setMatrixAt(i, NULL_MATRIX);
-  return mesh;
-}
 
 export function createBeddingSet({ materials, rng, level = 'low', release = releaseNow }) {
   const group = new THREE.Group();
@@ -149,13 +130,13 @@ export function createBeddingSet({ materials, rng, level = 'low', release = rele
 
   const slab = new THREE.BoxGeometry(1, 1, 1);
   slab.translate(0, 0.5, 0);
-  const bedding = instances('stable-bedding', slab, materials.bedding, BOXES.length);
+  const bedding = instanced('stable-bedding', slab, materials.bedding, BOXES.length);
   for (let i = 0; i < BOXES.length; i += 1) bedding.setColorAt(i, color.setRGB(1, 1, 1));
 
   // a low open cone of six sides: a heap in six triangles (the stable's triangle budget)
   const heap = new THREE.ConeGeometry(1, 1, 6, 1, true).toNonIndexed();
   heap.translate(0, 0.5, 0);
-  const manure = instances('stable-manure', heap, materials.manure, BOXES.length * MANURE_COUNT);
+  const manure = instanced('stable-manure', heap, materials.manure, BOXES.length * MANURE_COUNT);
   const heaps = BOXES.map(() => manureSpots(rng));
 
   const blade = new THREE.PlaneGeometry(0.02, 0.28);
@@ -167,7 +148,7 @@ export function createBeddingSet({ materials, rng, level = 'low', release = rele
   function buildStraw(nextLevel) {
     const n = STRAWS_PER_BOX[nextLevel] ?? STRAWS_PER_BOX.low;
     const old = straw;
-    straw = instances('stable-straw', blade, materials.straw, BOXES.length * n);
+    straw = instanced('stable-straw', blade, materials.straw, BOXES.length * n);
     straws = BOXES.map(() => strawSpots(rng, n));
     if (old) {
       group.remove(old);

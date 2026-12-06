@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { releaseNow } from '../resilience.js';
 import { STABLE_LAYOUT } from './layout.js';
-import { COLORS } from './props.js';
+import { COLORS, NULL_MATRIX } from './props.js';
 
 /** Particles per pool and level: points (dust, jet, splashes) and straw instances. */
 export const FX_POOLS = Object.freeze({
@@ -21,9 +21,10 @@ export const FX_POOLS = Object.freeze({
 });
 
 const DUST_COLOR = new THREE.Color(0xcdb89a);
-const WATER_COLOR = new THREE.Color(0x4aa8e8);
+const WATER_COLOR = new THREE.Color(0x2f8fe0);
 const DUST_SIZE_M = [0.3, 0.55]; // a puff grows while it fades
-const JET_SIZE_M = 0.16;
+// a point is drawn at about half its size in metres (size attenuation), so the drops overlap
+const JET_SIZE_M = 0.3;
 const SPLASH_SIZE_M = 0.1;
 const SPRITE_PX = 32;
 const MAX_STEP_S = 0.1;
@@ -103,7 +104,6 @@ export function createParticles({ level = 'low', rng, release = releaseNow }) {
   const euler = new THREE.Euler();
   const scale = new THREE.Vector3();
   const place = new THREE.Vector3();
-  const zero = new THREE.Matrix4().makeScale(0, 0, 0);
 
   const between = (lo, hi) => lo + (hi - lo) * rng();
 
@@ -124,7 +124,7 @@ export function createParticles({ level = 'low', rng, release = releaseNow }) {
     nextStraw.name = 'stable-fx-straw';
     nextStraw.frustumCulled = false;
     nextStraw.count = 0;
-    for (let i = 0; i < pool.straws; i += 1) nextStraw.setMatrixAt(i, zero);
+    for (let i = 0; i < pool.straws; i += 1) nextStraw.setMatrixAt(i, NULL_MATRIX);
     if (old.geometry) group.remove(points);
     if (old.mesh) group.remove(straw);
     points = nextPoints;
@@ -295,7 +295,7 @@ export function createParticles({ level = 'low', rng, release = releaseNow }) {
       b.age += dt;
       if (b.age >= b.life) {
         b.alive = false;
-        straw.setMatrixAt(i, zero);
+        straw.setMatrixAt(i, NULL_MATRIX);
         continue;
       }
       top = i + 1;

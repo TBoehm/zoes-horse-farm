@@ -287,13 +287,13 @@ describe('what a child sees', () => {
     expect(alphaAt(fx, 0)).toBeLessThan(first);
   });
 
-  it('makes saturated blue water drops of 0.06 to 0.16 m', () => {
+  it('makes saturated blue water drops of 0.06 to 0.3 m, wide enough to overlap', () => {
     const fx = make();
     fx.burst('water', { x: 2, y: 0.5, z: 2 }, 1, { from: { x: 2, y: 1.2, z: 3.5 } });
     const color = fx.points.geometry.attributes.color;
     for (let i = 0; i < JET_POINTS; i += 1) {
       expect(sizeAt(fx, i)).toBeGreaterThanOrEqual(0.06);
-      expect(sizeAt(fx, i)).toBeLessThanOrEqual(0.16 + 1e-6);
+      expect(sizeAt(fx, i)).toBeLessThanOrEqual(0.3 + 1e-6);
       expect(color.getZ(i)).toBeGreaterThan(color.getX(i) + 0.4); // blue, not white
     }
   });
@@ -316,6 +316,19 @@ describe('what a child sees', () => {
       for (let i = 1; i < line.length; i += 1)
         expect(line[i].distanceTo(line[i - 1])).toBeLessThanOrEqual(0.15);
     }
+  });
+
+  it('patches the real points shader of three: every chunk it replaces is still there', () => {
+    const fx = make();
+    const shader = {
+      vertexShader: THREE.ShaderLib.points.vertexShader,
+      fragmentShader: THREE.ShaderLib.points.fragmentShader,
+    };
+    fx.points.material.onBeforeCompile(shader);
+    expect(shader.vertexShader).toContain('attribute float aSize;');
+    expect(shader.vertexShader).toContain('gl_PointSize = size * aSize;');
+    expect(shader.vertexShader).toContain('gl_PointSize = max(gl_PointSize, 4.0);');
+    expect(shader.vertexShader).toContain('#include <logdepthbuf_vertex>');
   });
 
   it('makes straws at least 0.04 m wide and lighter than the bedding', () => {
