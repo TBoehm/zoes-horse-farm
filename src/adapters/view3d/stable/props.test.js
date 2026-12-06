@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
-import { createRng } from '../textures.js';
+import { STABLE_SEED, createRng } from '../textures.js';
 import { luminanceOf } from './bedding.js';
 import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
 import {
@@ -225,6 +225,25 @@ describe('front set', () => {
     }
   });
 
+  it('keeps the door blade clear of the posts of the opening at every door position', () => {
+    const l = boxLayout(1);
+    const position = set.rails.geometry.attributes.position;
+    const [postLeft, postRight] = [new THREE.Box3(), new THREE.Box3()];
+    const v = new THREE.Vector3();
+    for (let i = 0; i < position.count; i += 1) {
+      v.fromBufferAttribute(position, i);
+      if (v.y >= l.front.railY - 0.01) continue; // the running rail, not the posts
+      (v.x < l.center.x ? postLeft : postRight).expandByPoint(v.clone());
+    }
+    expect(postLeft.isEmpty() || postRight.isEmpty()).toBe(false);
+    for (const door of [0, 0.5, 1]) {
+      set.apply(1, { reveal: 1, door });
+      const blade = instanceBox(set.door, 0);
+      for (const post of [postLeft, postRight]) expect(blade.intersectsBox(post)).toBe(false);
+    }
+    set.apply(1, { reveal: 1, door: 0 });
+  });
+
   it('hides one front at a time: null matrices there, the others untouched', () => {
     for (const b of BOXES) {
       const before = new Map(set.meshes.map((mesh) => [mesh, mesh.instanceMatrix.array.slice()]));
@@ -299,7 +318,7 @@ describe('manger, trough, hay and water', () => {
   let fit;
   beforeAll(() => {
     const textures = createStableTextures('low', createRng(1));
-    fit = createFittings(createStableMaterials(textures));
+    fit = createFittings(createStableMaterials(textures), createRng(STABLE_SEED));
   });
 
   it('has one of each per box at the place of the layout', () => {
@@ -383,13 +402,27 @@ describe('manger, trough, hay and water', () => {
     fit.setHay(2, 0);
   });
 
+  it('throws without the scene rng: no second source of chance', () => {
+    expect(() =>
+      createFittings(createStableMaterials(createStableTextures('low', createRng(1)))),
+    ).toThrow(/rng/);
+  });
+
+  it('builds the hay from many thin blades and a ragged outline, not from broad straps', () => {
+    const { blades, tufts } = fit.hay.geometry.userData;
+    expect(blades.count).toBeGreaterThanOrEqual(8);
+    expect(blades.count).toBeLessThanOrEqual(16);
+    expect(blades.maxWidth).toBeLessThanOrEqual(0.015);
+    expect(tufts).toBeGreaterThanOrEqual(2);
+  });
+
   it('keeps the water the same size and shows the amount on a level gauge on the rear wall', () => {
     const t = boxLayout(1).trough;
     const low = waterShape(0);
     const full = waterShape(1);
-    // 'little' is 2.2 cm under the rim: a view down at 7 degrees over a rim 0.2 m wide still sees it
-    expect(t.rim - low.y).toBeLessThanOrEqual(0.025);
-    expect(t.rim - low.y).toBeGreaterThanOrEqual(0.02);
+    // 'little' is 4 cm under the rim (a clearly lower disc when the bowl is seen from close by)
+    expect(t.rim - low.y).toBeLessThanOrEqual(0.045);
+    expect(t.rim - low.y).toBeGreaterThanOrEqual(0.035);
     expect(t.rim - full.y).toBeLessThanOrEqual(0.005);
     expect(low.radius).toBeGreaterThanOrEqual(0.14);
     expect(full.radius).toBeLessThan(t.radius);

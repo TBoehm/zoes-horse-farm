@@ -9,7 +9,8 @@
 //   stableHorses({ level, boxes, focusBox })   [{ box, size, tier, detail, focus }]
 //   horseLoad(horses)       { triangles, drawCalls, bytes } of a group of such horses
 //   STABLE_TEXTURES         edge of the two stable textures per level
-//   STABLE_STATIC_MB        geometry, instance buffers and effect pools of the stable per level
+//   STABLE_STATIC_MB        geometry, instance buffers, effect pools and the effect sprite (32 px)
+//                           of the stable per level
 import { horseDrawCalls, horseGeometryBytes, horseTriangles } from '../horse/render-metrics.js';
 import { horseTier } from './stable-lod.js';
 

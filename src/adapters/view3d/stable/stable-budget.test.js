@@ -374,6 +374,13 @@ describe('the real stable scene', () => {
     let bytes = 0;
     const seen = new Set();
     root.traverse((o) => {
+      // the 32 px effect sprite (RGBA, no mipmaps) counts as well
+      for (const m of [o.material].flat()) {
+        if (m?.map?.isDataTexture && !seen.has(m.map)) {
+          seen.add(m.map);
+          bytes += m.map.image.data.byteLength;
+        }
+      }
       if (!o.geometry || seen.has(o.geometry)) return;
       seen.add(o.geometry);
       for (const a of Object.values(o.geometry.attributes)) bytes += a.array.byteLength;

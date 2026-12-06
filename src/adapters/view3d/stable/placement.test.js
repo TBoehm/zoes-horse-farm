@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createHorse } from '../horse/index.js';
 import { HEAD } from '../horse/skeleton.js';
 import { STABLE_LAYOUT, barOffsets, boxLayout, horsePlace, stableParts } from './layout.js';
+import { hayShape } from './props.js';
 
 const SIZES = ['horse', 'pony'];
 const BOXES_TO_CHECK = [1, 2, 8];
@@ -165,7 +166,7 @@ describe.each(SIZES)('manger and trough for a %s', (size) => {
   const targets = (box) => {
     const l = boxLayout(box);
     return {
-      hay: new THREE.Vector3(l.manger.center.x, l.manger.rim + 0.12, l.manger.center.z),
+      hay: new THREE.Vector3(l.manger.center.x, hayShape(1).top, l.manger.center.z),
       water: new THREE.Vector3(l.trough.center.x, l.trough.rim, l.trough.center.z),
     };
   };

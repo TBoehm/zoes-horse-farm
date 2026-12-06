@@ -755,7 +755,7 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   `burst` legt STA-012 an (Effekte sind Akzeptanzkriterium dort); STA-013 löst ihn nur aus.
 - Darstellung: alle Meshes `frustumCulled = false` (kleiner Innenraum, Hochladen unabhängig von der
   Kamera), keine Echtzeit-Schatten (`setQuality` setzt `renderer.shadowMap.enabled = false`), kein
-  `scene.environment`, Hintergrund nur als Farbe, Lambert (Wasser: Lambert mit Eigenleuchten, deckend), zwei prozedurale Texturen
+  `scene.environment`, Hintergrund nur als Farbe, Lambert (Wasser: Lambert mit Eigenleuchten, deckend), zwei prozedurale Texturen (dazu eine 32-px-Punkt-Textur der Effekte, in `STABLE_STATIC_MB` enthalten)
   (Holz, Stroh) je Stufe 128² / 256² / 512². Ausblenden der Front: geordnetes Dithern über ein
   Instanz-Attribut (kein Transparenz-Durchgang, keine zusätzlichen Draw Calls), ganz ausgeblendet
   Null-Matrix. Effekte sind immer sichtbar mit leerem Zeichenbereich (werden mit vorkompiliert).

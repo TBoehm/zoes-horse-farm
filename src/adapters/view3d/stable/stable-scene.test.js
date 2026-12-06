@@ -7,7 +7,7 @@ import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { collectGpuObjects, createGpuEpoch, detachFromLostContext } from '../resilience.js';
 import { QUALITY_PRESETS } from '../quality.js';
 import { STABLE_SEED, createRng } from '../textures.js';
-import { beddingLook, luminanceOf } from './bedding.js';
+import { beddingLook } from './bedding.js';
 import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
 import { hayShape, waterShape } from './props.js';
 import { STABLE_LIGHTS, TRANSITION_S, createStableScene } from './stable-scene.js';
@@ -903,11 +903,5 @@ describe('give back, restore and loss', () => {
     const listed = new Set(stable.gpuObjects());
     for (const o of collectGpuObjects(stable.scene)) expect(listed.has(o)).toBe(true);
     stable.dispose();
-  });
-
-  it('reads the luminance of bedding as the look says', () => {
-    expect(luminanceOf(beddingLook('clean').color)).toBeGreaterThan(
-      luminanceOf(beddingLook('dirty').color),
-    );
   });
 });

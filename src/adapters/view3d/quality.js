@@ -263,7 +263,8 @@ function sceneContentMB(preset) {
  * GPU memory (MiB) the stable needs on a level (rule 9 of the stable concept: never more than the
  * arena on the same level). Counted: the drawing buffer like the arena, the baseline, the two stable
  * textures with mipmaps, the geometry, instance buffers and effect pools of the stable
- * (STABLE_STATIC_MB) and the horses (`horses`: [{ size, tier, detail, focus }], see
+ * (STABLE_STATIC_MB, which also covers the 32 px effect sprite) and the horses (`horses`:
+ * [{ size, tier, detail, focus }], see
  * stable/stable-budget.js). There is no shadow map, no environment map and no scenery;
  * `ctx.textures` (the textures of the arena) is not read. ctx: like estimateGpuMemoryMB.
  */
