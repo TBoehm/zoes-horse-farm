@@ -411,28 +411,41 @@ export function stableParts(level = 'low') {
   plinth('boxRow.endWall', [rowEnd - WALL, -INNER, rowEnd, 0]);
 
   // what is seen through the windows of the aisle wall and of the entrance (the view outside,
-  // unlit, 0.4 m behind the wall) and the lamps over the aisle (above 3 m)
+  // unlit, 0.4 m behind the wall) and the lamps over the aisle (above 3 m). The views of the windows
+  // join without a gap (one box pitch each, from the corner of the building to past its end), so a
+  // slanted look through a window meets the view of the next one; every second one is mirrored, so
+  // the hills go on from one to the next
+  const ridges = low ? 1 : 2;
+  const viewEdge = (i) => i * PITCH + 0.1;
   for (let i = 0; i < BOX_COUNT + 1; i += 1) {
-    const [a, b] = aisleWindowX(i);
-    add(`window.${i}`, 'light', [a - 0.6, 0.9, 4.4], [b + 0.6, 3.2, 4.42], 'outlook', {
+    const x0 = i === 0 ? -WALL : viewEdge(i);
+    const x1 = i === BOX_COUNT ? xEnd + 1 : viewEdge(i + 1);
+    add(`window.${i}`, 'light', [x0, 0.9, 4.4], [x1, 3.2, 4.42], 'outlook', {
       facing: 'nz',
-      ridges: low ? 1 : 2,
+      ridges,
+      ...(i % 2 ? { mirror: true } : {}),
     });
   }
   // behind the entrance the view outside wraps round the yard: a wall of hills to the west and a
-  // wing to the north (a camera in the aisle looks through the opening at a slant and must never
-  // see where the view ends); both 12 m high so that a steep look up still ends in sky, with the
-  // hills at the height of a 4.5 m backdrop (`horizon`); they stand 0.1 m below the floor and
-  // overlap at the corner, so that no thin line of background shows between them and the ground
+  // wing to the north and to the south (a camera in the aisle looks through the opening at a slant
+  // and must never see where the view ends); all 12 m high so that a steep look up still ends in
+  // sky, with the hills at the height of a 4.5 m backdrop (`horizon`); they stand 0.1 m below the
+  // floor and overlap at the corners, so that no thin line of background shows between them and
+  // the ground. The wings have the ridges of the wall of hills and start with its heights at the
+  // corner (the south wing mirrored), so the hills go on round the corners
+  const hills = { horizon: 4.5, ridges };
   add('entrance.outlook', 'light', [-4.22, -0.1, -4.62], [-4.2, 12, 7], 'outlook', {
     facing: 'px',
-    horizon: 4.5,
-    ridges: low ? 1 : 2,
+    ...hills,
   });
   add('entrance.outlook.north', 'light', [-4.22, -0.1, -4.62], [-WALL, 12, -4.6], 'outlook', {
     facing: 'pz',
-    horizon: 4.5,
-    ridges: 1, // the wing is seen only at a slant: one ridge on every level (budget)
+    ...hills,
+  });
+  add('entrance.outlook.south', 'light', [-4.22, -0.1, 6.98], [-WALL, 12, 7], 'outlook', {
+    facing: 'nz',
+    ...hills,
+    mirror: true,
   });
   for (let i = 0; i < BOX_COUNT + 1; i += 2) {
     const x = 1.55 + i * PITCH;

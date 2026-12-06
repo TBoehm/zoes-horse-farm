@@ -426,7 +426,9 @@ Weitere Formvarianten auf „Niedrig“ (Runden 1 bis 3 und Fix-Runde, Koordinat
 an Stelle der Schritte 3 bis 5): Eimer mit 8 statt 12 Seiten, Feuerlöscher mit 6 Seiten und ohne Hebel,
 Anbinde-Ringe mit 5 Segmenten, Flaschen mit 4 Seiten, Eimer und Feuerlöscher ohne Bodenfläche,
 Ausblick mit einer statt zwei Hügelketten (Fix-Runde: − 4 Dreiecke je Ausblick, 19 Teile, etwa − 76
-Dreiecke gegen + 12 für Flügel und Wiese), Rinnengitter und Ring um den Abfluss erst ab „Mittel“.
+Dreiecke gegen + 12 für Flügel und Wiese; seit der letzten Fix-Runde 20 Teile mit dem Flügel nach
+Süden), Rinnengitter und Ring um den Abfluss erst ab „Mittel“. Die Ausblicke der Boxenfenster haben
+seit der letzten Fix-Runde auf jeder Stufe nur eine Hügelkette (siehe dort).
 
 Der Rand der Einstreu hat auf allen Stufen 8 Flächen (16 Dreiecke), das Ornament des Bretts ist auf
 allen Stufen dabei; die Halfterleiste trägt auf „Mittel" und „Hoch" drei Halfter. Ballen,
@@ -555,9 +557,9 @@ Koordinator-Auftrag 2026-12-06 (Befunde aus Code-, Standards- und Sicht-QA):
   Kameras näher als x 0,8 an der Öffnung kommen in der Gasse nicht vor (die Nahansicht steht bei
   x ≥ 1,0). Bilder `after-b-close-1-*` und `after-b-diag-*` zeigen Nahansicht Box 1 und schräge
   Blicke zum Eingang.
-- Dreiecke: Flügel und Wiese kosten + 12 Dreiecke; der Flügel hat auf jeder Stufe nur eine Hügelkette,
-  und auf „Niedrig“ haben alle Ausblicke (je 19 Teile) nur eine Hügelkette (`ridges`, Vereinfachung auf
-  Niedrig, siehe dort).
+- Dreiecke: Flügel und Wiese kosten + 12 Dreiecke; der Flügel hatte auf jeder Stufe nur eine
+  Hügelkette (in der letzten Fix-Runde geändert, siehe dort), und auf „Niedrig“ haben alle Ausblicke
+  nur eine Hügelkette (`ridges`, Vereinfachung auf Niedrig, siehe dort).
 - Hofpflaster ohne gebackenes Licht (`unbaked`): seit der Verlängerung bis x 0 lag die Ecke
   (0, 0, −1) im Kasten des Gebäudes und bekam den Boxen-Faktor, ein warmer Verlauf zog sich diagonal
   über den Hof; Test „leaves the paving of the yard unlit“ in `props.test.js`.
@@ -582,6 +584,60 @@ Koordinator-Auftrag 2026-12-06 (Befunde aus Code-, Standards- und Sicht-QA):
   Liste im Ticket gelten die Varianten aus „Vereinfachungen auf Niedrig“ (Mini-Spec, Entscheidung
   „Vereinfachungen auf Niedrig“); die Architektur nennt sie in der Stufen-Regel.
 - Reihenfolge: die Abschnitte der Runden stehen jetzt in der Reihenfolge 1, 2, 3, 4.
+
+## Entscheidungen der letzten Fix-Runde: Ränder des Ausblicks (STA-025b)
+
+Koordinator-Auftrag 2026-12-06 nach der Prüf-Grenze (ein letzter Commit):
+
+- Eingang (major): eine Kamera an der Boxenseite vor Box 1 (z 0,3 … 0,7), die schräg durch den
+  Eingang nach Süden blickt, sah hinter dem Ende der Hügelwand (z 7) die Hintergrundfarbe
+  (Scratch-Bild vorher `r7/old-boxside*-high.png`, nachher `r7/chk-boxside*-*.png`, Kamera `boxside`
+  (2,0; 1,6; 0,4) → (−3; 1,3; 5) und `boxside2` (0,9; 1,4; 0,3) → (−2; 1,6; 6)). Neu ist der Flügel
+  `entrance.outlook.south` (x −4,22 … −0,1, z 6,98 … 7, y −0,1 … 12, Blick nach −z), so dass Hügelwand
+  und beide Flügel den Hof von drei Seiten schließen. Beide Flügel haben jetzt die Hügelketten der
+  Hügelwand (eine auf „Niedrig“, sonst zwei, Höhe `horizon` 4,5); der Nord-Flügel beginnt an der Ecke
+  mit den Höhen des Nord-Endes der Hügelwand, der Süd-Flügel ist gespiegelt (`mirror`, neu in
+  `outlookShape`: die Gipfel stehen bei 1 − at) und beginnt mit den Höhen des Süd-Endes. Damit
+  verschwindet die Pappkanten-Stufe an der Ecke. Tests: `decor-plan.test.js` („surrounds the opening
+  …“ jetzt auch mit Kameras bei z 0,3 und 0,7; vorher rot), `layout.test.js` (Süd-Flügel, „draws the
+  wings with the ridges of the wall of hills“), `decor.test.js` („mirrors the hills of an outlook“,
+  „lets the hills of the entrance go on round both corners of the yard“).
+- Fenster (medium): die Ausblicke der Gassenfenster (x ± 0,6 um die Öffnung) waren für schräge feste
+  Kameras zu schmal; in `aisle` zeigten die fernen Ränder der Fenster 0 und 1 die Hintergrundfarbe,
+  in `wash` der Rand von Fenster 8. Neu liegen die Ausblicke `window.i` lückenlos nebeneinander, je
+  eine Box-Teilung breit (Grenzen bei 3,6 · i + 0,1; der erste ab x −0,1, der letzte bis 33,8 hinter
+  dem Ende des Gebäudes), jeder zweite gespiegelt, so dass ein schräger Blick durch ein Fenster auf den
+  Ausblick des Nachbarn trifft und die Hügel ohne Stufe weiterlaufen. Gleich für die Boxenfenster:
+  `boxWindow.b.outlook` je eine Teilung (x0 + 0,7 … x0 + 4,3, der letzte 0,7 m länger), jeder zweite
+  gespiegelt. Keine zusätzlichen Dreiecke (nur breitere Quader). Test `decor-plan.test.js` („shows the
+  view outside through every window to the fixed cameras“): aus `aisle`, `entrance`, `boxes`, `wash`
+  und `close-1` … `close-8`, je bei Seitenverhältnis 1,6 und 568/320, trifft jeder Strahl, der beide
+  Flächen der Wand im Fenster passiert und im Sichtkegel liegt, einen Ausblick (vorher rot an
+  `window.0`, `window.1`, `window.8` und den Boxenfenstern 5 bis 8). Dazu `layout.test.js` („joins the
+  views behind the windows without a gap“), `decor-plan.test.js` („joins the views behind the box
+  windows without a gap“) und `decor.test.js` („lets the hills behind the windows go on from one
+  window to the next“).
+- Budget: Der Süd-Flügel kostet 6 Dreiecke auf „Niedrig“ und 10 auf „Mittel“ und „Hoch“, die zweite
+  Hügelkette des Nord-Flügels 4 auf „Mittel“ und „Hoch“. Mit laufenden Effekten lag „Hoch“ vorher bei
+  9 497 von 9 500; der Budget-Test schlug mit 9 511 fehl. Ausgleich (Formvariante, keine Änderung der
+  Grenzen): Die Ausblicke der Boxenfenster haben auf jeder Stufe eine Hügelkette (`ridges: 1` am
+  Teil, `levelPart` setzt keine Hügelketten mehr): Die nahe Kette reicht bis 0,18 der Höhe des
+  Ausblicks, also bis 2,17 m, das Fenster beginnt bei 2,3 m, und jede Kamera unter 2,3 m sieht durch
+  das Fenster nach oben, also nie auf diese Kette (Test „joins the views behind the box windows …“
+  prüft beides); − 4 Dreiecke je Boxenfenster, − 32 auf „Mittel“ und „Hoch“.
+- Statische Dreiecke (Node, `scene-stats`, ohne Effekte): 7 910 / 9 215 / 9 473 → 7 916 / 9 197 /
+  9 455; mit laufenden Effekten (wie im Budget-Test) 7 934 / 9 239 / 9 497 → 7 940 / 9 221 / 9 479.
+  Reserve statisch 84 / 303 / 45, mit Effekten 60 / 279 / 21 (Grenzen 8 000 / 9 500 / 9 500).
+- Geänderte Erwartung (Test aus STA-025b): „puts the same things in every box, the same relative to
+  x0“ vergleicht in der Familie `boxWindow` die Teile in der Box; der Ausblick hinter dem Fenster
+  liegt außerhalb der Box, schließt an die Nachbarn an und ist deshalb nicht mehr in jeder Box gleich
+  (gespiegelt bzw. am Ende länger). Seine Lage prüft der neue Test „joins the views behind the box
+  windows without a gap“.
+- Architektur: „Vorgezogene Umsetzung“ nennt jetzt als Constraint, dass STA-013a, STA-016a und
+  STA-020 in den unveränderten `STABLE_LIMITS` bleiben.
+- Bilder: alle `after-b-*` neu (siehe „Gemessene Werte nach STA-025a und nach STA-025b“); in keinem
+  Bild liegt ein Pixel der Hintergrundfarbe (sRGB 223, 238, 247, ± 1) (Prüf-Skript
+  `<scratch>/r7/clear.py`; vorher 7 146 Pixel in `after-b-aisle-*`).
 
 ## Phasen-Commits
 
@@ -666,28 +722,32 @@ Drittel, relative Leuchtdichte, vorher 0,0903 auf „Mittel"): niedrig 0,157, mi
 `assets/manifest.json`; über der Obergrenze von 163840 Byte je Datei liegt keine, größte Datei Stroh
 512 mit 111232 Byte).
 
-Nach STA-025b, Stand nach der abschließenden Fix-Runde (HEAD dieses Commits; `<scratch>/after-b-measure.json`
-mit Dateien, `after-b-blk-measure.json` mit gesperrten Medien; die Stände von Runde 3 liegen als
+Nach STA-025b, Stand nach der letzten Fix-Runde (Ränder des Ausblicks; HEAD dieses Commits;
+`<scratch>/after-b-measure.json` mit Dateien, `after-b-blk-measure.json` mit gesperrten Medien; der
+Stand der abschließenden Fix-Runde liegt in `<scratch>/r7/prev/`, die Stände von Runde 3 als
 `after-b-measure.round3.json` und `after-b-blk-measure.round3.json`, die Rundenstände 1 und 2 als
 `after-b-measure.round1.json`, `after-b-blk-measure.round1.json` und im Ordner `old-r3/`; alle
-Bilder `after-b-*.png` stammen aus demselben Lauf mit `--assets` bzw. `--block` und passen zu
-diesem Stand, auch `after-b-blk-*` und `after-b-{aisle,wash}-high-blocked.png`, dazu neu die Kameras
-`close-1` (Nahansicht Box 1) und `diag` (schräger Blick zum Eingang);
-Beispiel-Bestand, 1280 × 800, Pixel-Verhältnis 1).
+Bilder `after-b-*.png` stammen aus den Läufen dieser Fix-Runde mit `--assets` bzw. `--assets --block`
+und passen zu diesem Stand, auch `after-b-blk-*` und `after-b-{aisle,wash}-high-blocked.png`, dazu
+die Kameras `close-1` (Nahansicht Box 1), `diag` und `diag2` (schräge Blicke zum Eingang, aus
+`render-r5.mjs`, sonst gleich `render-sta025.mjs`); Beispiel-Bestand, 1280 × 800,
+Pixel-Verhältnis 1).
 Je Stufe und feste Kamera: Dreiecke Messbild A / Draw Calls Messbild B / Dreiecke und Draw Calls im
 Bild mit Beispiel-Bestand / Shader-Programme im Scratch-Renderer (13 / 14 / 14, das sind in der App
 12 / 13 / 13 wie bei „Ausgangswerte": der Scratch-Renderer hat ein Programm mehr):
 
 | Stufe   | Messbild A | Messbild B | aisle      | boxes      | wash/entrance | close-2    | close-3    | close-6    | Programme (Scratch) |
 | ------- | ---------- | ---------- | ---------- | ---------- | ------------- | ---------- | ---------- | ---------- | ------------------- |
-| niedrig | 7910       | 20         | 27122 / 25 | 23920 / 24 | 11112 / 20    | 20718 / 23 | 23920 / 24 | 17516 / 22 | 13                  |
-| mittel  | 9215       | 24         | 28427 / 29 | 25225 / 28 | 12417 / 24    | 22023 / 27 | 25225 / 28 | 18821 / 26 | 14                  |
-| hoch    | 9473       | 25         | 28685 / 30 | 25483 / 29 | 12675 / 25    | 22281 / 28 | 25483 / 29 | 19079 / 27 | 14                  |
+| niedrig | 7916       | 20         | 27128 / 25 | 23926 / 24 | 11118 / 20    | 20724 / 23 | 23926 / 24 | 17522 / 22 | 13                  |
+| mittel  | 9197       | 24         | 28409 / 29 | 25207 / 28 | 12399 / 24    | 22005 / 27 | 25207 / 28 | 18803 / 26 | 14                  |
+| hoch    | 9455       | 25         | 28667 / 30 | 25465 / 29 | 12657 / 25    | 22263 / 28 | 25465 / 29 | 19061 / 27 | 14                  |
 
-(Nahansicht Box 1 / `close-1`: 17516 / 22, 18821 / 26, 19079 / 27; schräger Blick `diag` wie `wash`.)
+(Nahansicht Box 1 / `close-1`: 17522 / 22, 18803 / 26, 19061 / 27; schräger Blick `diag` wie `wash`.
+Vor der letzten Fix-Runde: Messbild A 7910 / 9215 / 9473, alle Spalten um dieselbe Differenz.)
 
 Grenzen (unverändert): statisch 8 000 / 9 500 / 9 500, gesamt 42 500 / 51 500 / 110 500, Draw Calls
-22 / 26 / 30; Reserve statisch 90 / 285 / 27 (nach Runde 3: 26 / 293 / 35; nach Runde 2: 26 / 455 / 197; nach der ersten Umsetzung 62 / 631 / 385; die
+22 / 26 / 30; Reserve statisch 84 / 303 / 45, mit laufenden Effekten (Budget-Test) 60 / 279 / 21
+(vor der letzten Fix-Runde 90 / 285 / 27, mit Effekten 66 / 261 / 3; nach Runde 3: 26 / 293 / 35; nach Runde 2: 26 / 455 / 197; nach der ersten Umsetzung 62 / 631 / 385; die
 Review-Runde 1 hat das Halfter mit Backenstücken, Kehlriemen und D-Ringen, runde Baumkronen, die
 Katze, die Flaschen und den Riegel reicher gemacht, Dreiecke je Halfter 32 → 38). Draw Calls der
 Flächen: 19 / 23 / 23; mit `stable-fx-points` und `stable-dust` 20 / 24 / 25. Mit gesperrten Medien
@@ -702,12 +762,14 @@ Stufe, mit und ohne Medien (Kriterium b6, alle sechs Werte ≥ 0,3):
 | mittel  | 0,390       | 0,377                 |
 | hoch    | 0,390       | 0,377                 |
 
-(Fix-Runde: 0,390 / 0,390 / 0,390 mit Dateien, 0,370 / 0,377 / 0,377 gesperrt, unverändert; zu A2 gegen A3 gilt der Koordinator-Entscheid 2026-12-06,
+(Fix-Runden: 0,390 / 0,390 / 0,390 mit Dateien, 0,370 / 0,377 / 0,377 gesperrt, unverändert; zu A2 gegen A3 gilt der Koordinator-Entscheid 2026-12-06,
 siehe „Entscheidungen der Review-Runde 3“.)
 
 Standardabweichung der Gassen-Übersicht im rechten Drittel (x ≥ 2/3, y 160 … 640 von 800, lineare
-Leuchtdichte; Mittel 0,402 / 0,403 / 0,403): niedrig 0,2585, mittel 0,2594, hoch 0,2598 (≥ 0,181,
-vorher 0,0903); gesperrt 0,2592 / 0,2589 / 0,2590 (Fix-Runde unverändert). Smoke `stable-details.spec.js` (D3) prüft Messbild A und B
+Leuchtdichte; Mittel 0,397 / 0,398 / 0,398): niedrig 0,2517, mittel 0,2526, hoch 0,2531 (≥ 0,181,
+vorher 0,0903); gesperrt 0,2524 / 0,2521 / 0,2522. Vor der letzten Fix-Runde 0,2585 / 0,2594 /
+0,2598 und gesperrt 0,2592 / 0,2589 / 0,2590: das rechte Drittel zeigt in den Fenstern jetzt Hügel
+statt der Hintergrundfarbe. Smoke `stable-details.spec.js` (D3) prüft Messbild A und B
 und die Programme mit gesperrten Medien.
 
 Nasser Bereich um den Abfluss (mittlere Leuchtdichte der Pixel auf einem Ring von 0,6 m um den
@@ -725,7 +787,7 @@ in Runde 1: der Lichtschein-Fleck `glow.floor.8` unter der Lampe 8 lag über dem
 keinen Lichtfleck am Boden des Waschplatzes, und der nasse Bereich ist dunkler (0,45 statt 0,62),
 größer (Radius 1,4 m) und kühl (Rot stärker abgedunkelt als Blau).
 
-Vergleichsbasis der Wand-Prüfung (b35, `props.test.js`, Block „the wall of the aisle on low/medium“):
+Vergleichsbasis der Wand-Prüfung (b36, `props.test.js`, Block „the wall of the aisle on low/medium“):
 Der Ziegelsockel hat eine Vertex-Farbe, die die dunkle Ziegel-Textur aufhellt (Tönung über dem
 Mittel); gezeichnet wird Vertex-Farbe × Mittel der Textur (`FALLBACK_MEAN`, linear). Verglichen wird
 deshalb (1) am Ziegelsockel der Vertex bei y = 0 mit dem Vertex derselben Spalte bei y = 1,2 (reine
@@ -735,5 +797,5 @@ bei y = 1,5 sowie der Deckenkante (y = 3,6) gegen den Putz bei y = 1,5.
 
 Band der Holzverkleidung (1,2 … 2,2 m): Tönung × Mittel der Holz-Textur = 0,170 ≤ 0,178 (gleich für
 die Datei und das Canvas-Holz, beide haben den Mittelwert aus `FALLBACK_MEAN`); unter Palomino
-(0,329) 0,159, unter Schimmel (0,713) 0,543. Mit dem gebackenen Licht der Box (× 1,07) liegt die
+(0,328) 0,158, unter Schimmel (0,713) 0,543. Mit dem gebackenen Licht der Box (× 1,07) liegt die
 Fläche bei 0,183.

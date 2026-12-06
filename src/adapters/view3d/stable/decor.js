@@ -429,7 +429,8 @@ function polygon(builder, plane, points, d, colors) {
 
 /**
  * The view outside: a sky that gets lighter to the horizon and two ridges of hills (one on 'low':
- * `part.ridges`). `part.horizon` is the height the hills are drawn for (default: the whole box).
+ * `part.ridges`). `part.horizon` is the height the hills are drawn for (default: the whole box);
+ * `part.mirror` draws the hills from the other end, so that two views side by side join.
  */
 function outlookShape(part) {
   const b = createBuilder();
@@ -460,7 +461,10 @@ function outlookShape(part) {
       [u1, v0],
     ];
     const colors = [foot, foot];
-    for (const [at, h] of [...tops].reverse()) {
+    const placed = tops
+      .map(([at, h]) => [part.mirror ? 1 - at : at, h])
+      .sort((a, b) => b[0] - a[0]);
+    for (const [at, h] of placed) {
       pts.push([u0 + at * span, v0 + h * height]);
       colors.push(crest);
     }

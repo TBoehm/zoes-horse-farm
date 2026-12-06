@@ -453,6 +453,56 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
     expect(Math.max(wing.min.y, entrance.min.y)).toBeLessThan(-0.02);
     expect(wing.max.x).toBeGreaterThan(-0.2);
     expect(Math.min(wing.max.y, entrance.max.y)).toBeGreaterThanOrEqual(12);
+    // and a wing to the south, at the southern end of the wall of hills (seen from the yard)
+    const south = byName(parts, 'entrance.outlook.south');
+    expect([south.material, south.shape, south.facing]).toEqual(['light', 'outlook', 'nz']);
+    expect(south.min.x).toBeLessThanOrEqual(entrance.min.x);
+    expect(south.max.x).toBeGreaterThan(-0.2);
+    expect(south.min.z).toBeLessThanOrEqual(entrance.max.z);
+    expect(south.max.z).toBeGreaterThanOrEqual(entrance.max.z);
+    expect(south.min.y).toBeLessThan(-0.02);
+    expect(south.max.y).toBeGreaterThanOrEqual(12);
+  });
+
+  it('draws the wings with the ridges of the wall of hills, so that the hills go on round the corners', () => {
+    for (const level of ['low', 'medium', 'high']) {
+      const list = stableParts(level);
+      const hills = byName(list, 'entrance.outlook');
+      for (const name of ['entrance.outlook.north', 'entrance.outlook.south']) {
+        const wing = byName(list, name);
+        expect([wing.ridges, wing.horizon, wing.min.y], `${level} ${name}`).toEqual([
+          hills.ridges,
+          hills.horizon,
+          hills.min.y,
+        ]);
+      }
+    }
+    // the wall of hills runs from north (u0) to south (u1); the north wing starts at the corner
+    // (u0 = its west end), the south wing is mirrored so that its west end continues the south end
+    const list = stableParts('high');
+    expect(byName(list, 'entrance.outlook').mirror).toBeFalsy();
+    expect(byName(list, 'entrance.outlook.north').mirror).toBeFalsy();
+    expect(byName(list, 'entrance.outlook.south').mirror).toBe(true);
+  });
+
+  it('joins the views behind the windows without a gap, the hills mirrored from window to window', () => {
+    // a slanted look through a window passes the edge of its own view; the next view takes over
+    for (const level of ['low', 'high']) {
+      const list = stableParts(level);
+      const views = Array.from({ length: BOX_COUNT + 1 }, (_, i) => byName(list, `window.${i}`));
+      for (let i = 0; i < BOX_COUNT; i += 1) {
+        expect(views[i].max.x, `window.${i}`).toBe(views[i + 1].min.x);
+        expect(Boolean(views[i].mirror)).not.toBe(Boolean(views[i + 1].mirror));
+        expect([views[i].min.z, views[i].min.y, views[i].max.y]).toEqual([
+          views[i + 1].min.z,
+          views[i + 1].min.y,
+          views[i + 1].max.y,
+        ]);
+      }
+      // the first one starts at the corner of the building, the last one reaches past its end
+      expect(views[0].min.x).toBeLessThanOrEqual(0);
+      expect(views[BOX_COUNT].max.x).toBeGreaterThan(STABLE_LAYOUT.washBay.x1 + 0.1);
+    }
   });
 
   it('makes the lamps of the aisle lamps and keeps them above 3 m', () => {

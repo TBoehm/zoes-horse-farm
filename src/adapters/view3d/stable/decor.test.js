@@ -22,7 +22,7 @@ import {
   decorParts,
   frontDecorParts,
 } from './decor-plan.js';
-import { boxLayout } from './layout.js';
+import { boxLayout, stableParts } from './layout.js';
 import { NULL_MATRIX, createStableMaterials, createStableTextures } from './props.js';
 
 beforeAll(() => installFakeCanvas());
@@ -299,6 +299,67 @@ describe('shapes of the parts', () => {
     };
     expect(hills({ horizon: 4.5 })).toBeLessThan(2);
     expect(hills({})).toBeGreaterThan(3);
+  });
+
+  /** Heights of the hills (not the sky) of an outlook where its plane meets `[axis] = value`. */
+  const hillsAt = (part, axis, value) => {
+    const g = DECOR_SHAPES.outlook(part);
+    const position = g.getAttribute('position');
+    const heights = new Set();
+    for (let i = 6; i < position.count; i += 1) {
+      const at = { x: position.getX(i), z: position.getZ(i) }[axis];
+      const y = position.getY(i);
+      if (Math.abs(at - value) < 1e-6 && y > part.min.y + 1e-6) heights.add(+y.toFixed(6));
+    }
+    g.dispose();
+    return [...heights].sort((a, b) => a - b);
+  };
+
+  it('mirrors the hills of an outlook with `mirror`: its start shows what the end shows unmirrored', () => {
+    const view = { min: { x: 0, y: 0, z: 0 }, max: { x: 4, y: 3, z: 0.02 }, facing: 'nz' };
+    const n = (part) => {
+      const g = DECOR_SHAPES.outlook(part);
+      const count = triangles(g);
+      g.dispose();
+      return count;
+    };
+    expect(n({ ...view, mirror: true })).toBe(n(view));
+    expect(hillsAt({ ...view, mirror: true }, 'x', 0)).toEqual(hillsAt(view, 'x', 4));
+    expect(hillsAt({ ...view, mirror: true }, 'x', 4)).toEqual(hillsAt(view, 'x', 0));
+    expect(hillsAt(view, 'x', 0)).not.toEqual(hillsAt(view, 'x', 4));
+  });
+
+  it('lets the hills of the entrance go on round both corners of the yard (no step at the wings)', () => {
+    for (const level of ['low', 'high']) {
+      const parts = stableParts(level);
+      const get = (name) => parts.find((p) => p.name === name);
+      const hills = get('entrance.outlook');
+      const north = get('entrance.outlook.north');
+      const south = get('entrance.outlook.south');
+      // the wall of hills meets the north wing at its north end, the south wing at its south end;
+      // both wings meet it at their west end
+      const atNorth = hillsAt(hills, 'z', hills.min.z);
+      const atSouth = hillsAt(hills, 'z', hills.max.z);
+      expect(atNorth.length, level).toBe(hills.ridges);
+      expect(hillsAt(north, 'x', north.min.x), `${level} north`).toEqual(atNorth);
+      expect(hillsAt(south, 'x', south.min.x), `${level} south`).toEqual(atSouth);
+    }
+  });
+
+  it('lets the hills behind the windows go on from one window to the next', () => {
+    const parts = [...stableParts('high'), ...decorParts('high')];
+    const rows = [
+      parts.filter((p) => /^window\.\d$/.test(p.name)),
+      parts.filter((p) => /^boxWindow\.\d\.outlook$/.test(p.name)),
+    ];
+    for (const row of rows) {
+      const sorted = [...row].sort((a, b) => a.min.x - b.min.x);
+      expect(sorted.length).toBeGreaterThan(7);
+      for (let i = 0; i + 1 < sorted.length; i += 1) {
+        const [a, b] = [sorted[i], sorted[i + 1]];
+        expect(hillsAt(b, 'x', b.min.x), `${a.name} ${b.name}`).toEqual(hillsAt(a, 'x', a.max.x));
+      }
+    }
   });
 
   it('gives every tree its own height and crown: they are not all the same', () => {

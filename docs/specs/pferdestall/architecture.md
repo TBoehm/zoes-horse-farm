@@ -1728,6 +1728,11 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
   aus `wood`, Gassenwand am Waschplatz mit Fliesen, Fenster-Teile als Ausblick hinter der Öffnung;
   Mini-Spec STA-025, Entscheidung „layout"); Krippe, Tränke, Platz, Front, Tür und Schild-Anker
   bleiben, STA-013a, STA-011 und STA-013b behalten ihre Werte dort.
+  Constraint (Koordinator-Entscheid 2026-12-06): Nach STA-025b ist die Dreiecks-Reserve des Stalls
+  auf „Hoch“ fast aufgebraucht (Zahlen im Anhang der Mini-Spec STA-025). Spätere Tickets mit
+  Änderungen in `view3d/stable` (STA-013a, STA-016a, STA-020) bleiben in den unveränderten
+  `STABLE_LIMITS`; brauchen sie Dreiecke, vereinfachen sie zuerst an anderer Stelle (Formvarianten
+  je Stufe wie in `levelPart`), statt die Grenzen zu erhöhen.
 - SRT-Konzept: Jedes Ticket ändert nur die Sätze zu seinem Verhalten und lässt die übrigen Sätze
   einer Regel stehen. Parallele Tickets ändern nie dieselbe Regel (Regel 24: erst STA-009, danach
   STA-015). Die Begriffe „Reiteinheit" und „reine Reitzeit" trägt STA-008 als Verweis ein. STA-024

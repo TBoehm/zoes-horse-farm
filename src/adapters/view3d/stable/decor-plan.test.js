@@ -8,10 +8,11 @@ import {
   frontDecorParts,
   partViolations,
 } from './decor-plan.js';
-import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
+import { BOX_WINDOW, STABLE_LAYOUT, aisleWindowX, boxLayout, stableParts } from './layout.js';
 
 const LEVELS = ['low', 'medium', 'high'];
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+const BOX_COUNT = BOXES.length;
 const names = (level) => decorParts(level).map((p) => p.name);
 const byName = (level, name) => decorParts(level).find((p) => p.name === name);
 const rel = (v, box) => +(v - boxLayout(box).x0).toFixed(6);
@@ -136,9 +137,10 @@ describe('decorParts', () => {
   });
 
   it('surrounds the opening of the entrance with the view outside: no ray from the aisle leaves the world', () => {
-    // a camera in the aisle in front of box 1 (x 0.8 .. 3.6, z 3.3 .. 4.0, y 1.2 .. 1.8) looks at a
-    // slant through the opening (x 0, z 0.5 .. 3.5, y up to 2.9): the first thing behind the wall
-    // must always be a part (the hills, the wing, the paving, the meadow, a thing of the yard)
+    // a camera in the aisle in front of box 1 (x 0.8 .. 3.6, y 1.2 .. 1.8), on the side of the boxes
+    // (z 0.3, 0.7) or of the aisle wall (z 3.3 .. 4.0), looks at a slant through the opening (x 0,
+    // z 0.5 .. 3.5, y up to 2.9): the first thing behind the wall must always be a part (the hills,
+    // the wings, the paving, the meadow, a thing of the yard)
     const parts = [...stableParts('high'), ...decorParts('high')].map((p) => ({
       name: p.name,
       box: new THREE.Box3(
@@ -158,7 +160,7 @@ describe('decorParts', () => {
     };
     const seen = new Set();
     for (const cx of [0.8, 1.8, 2.7, 3.6]) {
-      for (const cz of [3.3, 3.65, 4.0]) {
+      for (const cz of [0.3, 0.7, 3.3, 3.65, 4.0]) {
         for (const cy of [1.2, 1.5, 1.8]) {
           const cam = new THREE.Vector3(cx, cy, cz);
           for (let z = 0.5; z <= 3.5; z += 0.25) {
@@ -175,10 +177,100 @@ describe('decorParts', () => {
         }
       }
     }
-    // the wing, the hills and the ground are really what the rays meet
-    for (const name of ['entrance.outlook', 'entrance.outlook.north', 'yard.paving']) {
+    // the wings, the hills and the ground are really what the rays meet
+    for (const name of [
+      'entrance.outlook',
+      'entrance.outlook.north',
+      'entrance.outlook.south',
+      'yard.paving',
+    ]) {
       expect(seen.has(name), name).toBe(true);
     }
+  });
+
+  it('shows the view outside through every window to the fixed cameras: no ray through a window leaves the world', () => {
+    // the fixed cameras of the pictures of STA-025 (eye, target, vertical fov), each at the aspect
+    // of the pictures (1.6) and of a small phone in landscape (568 x 320)
+    const poses = [
+      { eye: [0.5, 1.7, 3.3], target: [11, 1.3, -0.3], fov: 78 }, // aisle
+      { eye: [6.0, 1.6, 2.2], target: [-3.0, 1.0, 2.4], fov: 70 }, // entrance
+      {
+        eye: [boxLayout(4).x0 + 3.55, 1.45, 3.7],
+        target: [boxLayout(4).x0 + 3.55, 1.25, -2],
+        fov: 80,
+      }, // boxes
+      { eye: [26.8, 1.8, 3.4], target: [31, 0.9, 1.8], fov: 75 }, // wash
+      ...BOXES.map((b) => {
+        const cx = boxLayout(b).center.x;
+        return { eye: [cx, 1.6, 3.6], target: [cx, 1.0, -2.0], fov: 62 }; // close-N
+      }),
+    ];
+    const cameras = poses.flatMap(({ eye, target, fov }) =>
+      [1.6, 568 / 320].map((aspect) => {
+        const cam = new THREE.PerspectiveCamera(fov, aspect, 0.1, 80);
+        cam.position.set(...eye);
+        cam.lookAt(...target);
+        cam.updateMatrixWorld(true);
+        const frustum = new THREE.Frustum().setFromProjectionMatrix(
+          new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+        );
+        return { from: cam.position.clone(), frustum, name: `${eye} ${fov} ${aspect.toFixed(2)}` };
+      }),
+    );
+    const all = [...stableParts('low'), ...decorParts('low')];
+    const outlooks = all
+      .filter((p) => /^window\.\d$|^boxWindow\.\d\.outlook$/.test(p.name))
+      .map((p) => new THREE.Box3(new THREE.Vector3().copy(p.min), new THREE.Vector3().copy(p.max)));
+    expect(outlooks).toHaveLength(17);
+    // the openings: the inner and the outer face of the wall (aisle wall z 4.0 .. 4.1, rear wall
+    // z -3.5 .. -3.6) and the rectangle of the window
+    const openings = [
+      ...Array.from({ length: BOX_COUNT + 1 }, (_, i) => {
+        const [x0, x1] = aisleWindowX(i);
+        return { name: `window.${i}`, x0, x1, y0: 1.5, y1: 2.6, inner: 4.0, outer: 4.1 };
+      }),
+      ...BOXES.map((b) => {
+        const x0 = boxLayout(b).x0;
+        return {
+          name: `boxWindow.${b}`,
+          x0: x0 + BOX_WINDOW.dx0,
+          x1: x0 + BOX_WINDOW.dx1,
+          y0: BOX_WINDOW.y0,
+          y1: BOX_WINDOW.y1,
+          inner: -3.5,
+          outer: -3.6,
+        };
+      }),
+    ];
+    const N = 12;
+    const inside = (o, p) =>
+      p.x >= o.x0 - 1e-9 && p.x <= o.x1 + 1e-9 && p.y >= o.y0 - 1e-9 && p.y <= o.y1 + 1e-9;
+    let rays = 0;
+    for (const o of openings) {
+      for (const { from, frustum, name } of cameras) {
+        for (let i = 0; i <= N; i += 1) {
+          for (let j = 0; j <= N; j += 1) {
+            const x = o.x0 + ((o.x1 - o.x0) * i) / N;
+            const y = o.y0 + ((o.y1 - o.y0) * j) / N;
+            const at = new THREE.Vector3(x, y, o.outer);
+            const dir = at.clone().sub(from);
+            // the ray must come from inside, be seen by the camera and pass the inner face too
+            if (Math.sign(dir.z) !== Math.sign(o.outer - from.z) || !frustum.containsPoint(at)) {
+              continue;
+            }
+            const innerAt = from.clone().addScaledVector(dir, (o.inner - from.z) / dir.z);
+            if (!inside(o, innerAt)) continue;
+            rays += 1;
+            const ray = new THREE.Ray(at, dir.normalize());
+            expect(
+              outlooks.some((box) => ray.intersectsBox(box)),
+              `${o.name} from ${name} at x ${x.toFixed(2)} y ${y.toFixed(2)}`,
+            ).toBe(true);
+          }
+        }
+      }
+    }
+    expect(rays).toBeGreaterThan(1000);
   });
 
   it('puts the same things in every box, the same relative to x0', () => {
@@ -198,10 +290,31 @@ describe('decorParts', () => {
             p.max.z,
           ]),
       );
+    // the view behind the box window is outside the box: it joins the views of the neighbours (the
+    // last one is longer, see the next test), so it is the same in every box only inside the box
+    const inBox = (row) => row.filter((p) => p[0] !== 'boxWindow.outlook');
     for (const prefix of ['boxLamp', 'boxWindow', 'straws']) {
-      const [first, ...others] = family(prefix);
+      const [first, ...others] = family(prefix).map(inBox);
       expect(first.length, prefix).toBeGreaterThan(0);
       for (const other of others) expect(other, prefix).toEqual(first);
+    }
+  });
+
+  it('joins the views behind the box windows without a gap, with one ridge of hills on every level', () => {
+    for (const level of LEVELS) {
+      const views = BOXES.map((b) => byName(level, `boxWindow.${b}.outlook`));
+      for (let i = 0; i + 1 < views.length; i += 1) {
+        expect(views[i].max.x, views[i].name).toBe(views[i + 1].min.x);
+        expect(Boolean(views[i].mirror)).not.toBe(Boolean(views[i + 1].mirror));
+      }
+      for (const [b, view] of views.entries()) {
+        // the view covers its window with room for a slanted look
+        expect(view.min.x, view.name).toBeLessThan(boxLayout(b + 1).x0 + BOX_WINDOW.dx0 - 1);
+        expect(view.max.x, view.name).toBeGreaterThan(boxLayout(b + 1).x0 + BOX_WINDOW.dx1 + 1);
+        // the near ridge would stand below the window (the hills reach 0.18 of the height)
+        expect(view.ridges, view.name).toBe(1);
+        expect(view.min.y + 0.18 * (view.max.y - view.min.y)).toBeLessThan(BOX_WINDOW.y0);
+      }
     }
   });
 });

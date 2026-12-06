@@ -155,15 +155,22 @@ function allParts() {
         },
       );
     }
+    // the views join without a gap (one box pitch each, the last one longer) and every second one
+    // is mirrored: a slanted look through a window meets the hills of the next view. One ridge on
+    // every level: the near ridge (below 2.2 m) is never seen through a window that starts at 2.3 m
+    // from a camera below it (budget)
+    const viewEdge = (k) => k * PITCH + 0.7;
     add(
       `boxWindow.${b}.outlook`,
       'light',
-      [x0 + 1.6, 1.9, -3.9],
-      [x0 + 3.4, 3.4, -3.88],
+      [viewEdge(b - 1), 1.9, -3.9],
+      [b === BOX_COUNT ? viewEdge(b) + 0.7 : viewEdge(b), 3.4, -3.88],
       'A',
       'outlook',
       {
         facing: 'pz',
+        ridges: 1,
+        ...(b % 2 ? {} : { mirror: true }),
       },
     );
   }
@@ -330,13 +337,12 @@ const gapX = (g) => [AISLE_GAP.x0 + g * PITCH, AISLE_GAP.x1 + g * PITCH];
 
 const PLAN = Object.freeze(allParts());
 
-/** A part as the level draws it: on low the racks carry fewer halters, the bucket fewer sides, the extinguisher has no lever and the view outside one ridge of hills (budget). */
+/** A part as the level draws it: on low the racks carry fewer halters, the bucket fewer sides and the extinguisher has no lever (budget). */
 function levelPart(part, level) {
   const low = level === 'low';
   if (part.shape === 'halterRack') return Object.freeze({ ...part, halters: low ? 2 : 3 });
   if (part.shape === 'bucket') return Object.freeze({ ...part, sides: low ? 8 : 12 });
   if (part.shape === 'extinguisher') return Object.freeze({ ...part, lever: !low });
-  if (part.shape === 'outlook') return Object.freeze({ ...part, ridges: low ? 1 : 2 });
   return part;
 }
 

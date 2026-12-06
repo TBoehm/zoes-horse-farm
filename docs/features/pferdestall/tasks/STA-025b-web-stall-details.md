@@ -271,14 +271,14 @@ der Zählung in der Mini-Spec).
 | A11 | Rückwand jeder Box: Holzverkleidung bis 2,2 m statt 1,2 m (bündig); im Band 1,2–2,2 m hinter Kopf und Hals ein dunklerer Holzton (Ziel-Leuchtdichte 0,17), darunter wie nach STA-025a; Boxenfenster hinter der Kruppe (x0+2,0 … x0+3,0, y 2,3–3,0) als Öffnung mit Rahmen und 3 Stäben, bündig, Ausblick dahinter | Rückwand | A | 160 |
 | A12 | Boxenlampe je Box: Feuchtraumleuchte an der Rückwand (Mitte x0+1,75, y 2,9–3,05, ≤ 0,1 m tief) | Rückwand | A | 96 |
 | A13 | Namensschild-Brett je Box: 0,24 × 0,16 m, 2 cm dick, Mitte am Schild-Anker (x0+0,575, y 2,0), Vorderseite z < 0,10 (hinter dem Anker); dunkles Holz mit hellem Rand, kleines Hufeisen-Ornament oben (y 2,08–2,12); keine Schrift, keine Ziffern; Baustein | Front links | A | 224 |
-| A14 | Halfter mit Strick am Haken je Box: Haken an der linken Frontplatte (x0+0,85, y 1,10), Halfter-Schlaufe etwa 0,25 × 0,30 m bis y 0,8, Strick bis y 0,55, Tiefe z 0,06–0,14; Farbe fest nach Box-Nummer aus 8 Akzentfarben; Baustein. Mechanismus der Farbe: `patchReveal` bekommt ein zweites Instanz-Attribut `aTint` (vec3, je Box) und ein Vertex-Attribut `aTintMask` (0 oder 1); die Vertex-Farbe wird mit `mix(vec3(1.0), aTint, aTintMask)` multipliziert. Der Programm-Schlüssel bleibt `REVEAL_KEY`, es entsteht kein neues Programm. Jedes Mesh mit Reveal-Material bekommt beide Attribute ausdrücklich (`aTint` = 1, `aTintMask` = 0; nur die Vertices von Halfter und Strick in `stable-front-decor` haben `aTintMask` = 1), damit kein Mesh vom Standardwert eines fehlenden Attributs abhängt. Kein `instanceColor` (er färbte die ganze Instanz und gäbe eine eigene Programm-Variante) | Front links (Holz) | A | 288 |
+| A14 | Halfter mit Strick am Haken je Box: Haken an der linken Frontplatte (x0+0,85, y 1,10, z 0,06–0,11), Halfter mit Strick x0+0,70 … x0+1,00 (Breite 0,29 m), Strick in einer Schlinge bis y 0,51, Tiefe z 0,06–0,134; Farbe fest nach Box-Nummer aus 8 Akzentfarben; Baustein. Mechanismus der Farbe: `patchReveal` bekommt ein zweites Instanz-Attribut `aTint` (vec3, je Box) und ein Vertex-Attribut `aTintMask` (0 oder 1); die Vertex-Farbe wird mit `mix(vec3(1.0), aTint, aTintMask)` multipliziert. Der Programm-Schlüssel bleibt `REVEAL_KEY`, es entsteht kein neues Programm. Jedes Mesh mit Reveal-Material bekommt beide Attribute ausdrücklich (`aTint` = 1, `aTintMask` = 0; nur die Vertices von Halfter und Strick in `stable-front-decor` haben `aTintMask` = 1), damit kein Mesh vom Standardwert eines fehlenden Attributs abhängt. Kein `instanceColor` (er färbte die ganze Instanz und gäbe eine eigene Programm-Variante) | Front links (Holz) | A | 288 |
 | A15 | Türriegel am Türblatt (Teil der Tür, fährt mit; y 1,1, z ≤ 0,15) | Tür | A | 64 |
-| A16 | Gassenwand zwischen den Fenstern (Lücken 0–7, je 1–2 Teile, ≤ 0,15 m tief): Lücke 0 Feuerlöscher (rot, Ø 0,12 m, 0,5 m hoch, y 0,9–1,4) und Stalltafel (0,9 × 0,6 m, bunte Zettel und Magnete ohne Schrift); Lücke 2 und 5 Hakenleiste mit 3 Halftern und Stricken (Farben in den Vertex-Farben); Lücke 4 Werkzeugleiste mit Besen und Schaufel (prozedural, Stiele hängend, ohne Akzentfarbe); Lücke 3 und 6 Hufeisen; Lücke 7 Feuerlöscher | Gassenwand | A | 344 |
+| A16 | Gassenwand zwischen den Fenstern (Lücken 0–7, je 1–2 Teile, ≤ 0,15 m tief): Lücke g liegt bei x 2,6 + 3,6 g … 4,8 + 3,6 g; Lücke 0 Feuerlöscher (rot, Ø 0,11 m, 0,5 m hoch, y 0,9–1,4, z 3,86–3,97, Mitte 0,3 m nach Lückenbeginn) und Stalltafel (0,9 × 0,6 m, x 3,5–4,4, y 1,45–2,05, bunte Zettel und Magnete ohne Schrift); Lücke 2 und 5 Hakenleiste (1,0 × 0,72 m, 0,8 … 1,8 m nach Lückenbeginn, y 0,8–1,52) mit 3 Halftern und Stricken (auf „Niedrig“ 2; Farben in den Vertex-Farben); Lücke 4 Werkzeugleiste (0,8 … 1,8 m nach Lückenbeginn, y 0,6–1,68) mit Besen und Schaufel (prozedural, Stiele hängend, ohne Akzentfarbe); Lücke 3 und 6 Hufeisen (Mitte der Lücke, y 1,9–2,12); Lücke 7 Feuerlöscher am fernen Ende (Mitte 1,6 m nach Lückenbeginn) | Gassenwand | A | 344 |
 | A17 | Einstreu mit Rand: an den Wänden leicht aufgeschüttet, weiche, etwas dunklere Kante statt harter Platte; passend zu sauber, ausgemistet, schmutzig | Box-Boden | A | 128 |
 | A18 | Heu grüner als Stroh (Tönung der Stroh-Textur Richtung `#b7c06a` über die Farbe des Heu-Materials) | Krippe | A | 0 |
 | A19 | Waschplatz: Fliesen bis 1,6 m an Seitenwand, Stirnwand und Gassenwand des Waschplatzes (ab „Mittel" `stable-tiles` aus STA-025a, sonst helle, leicht blaue Vertex-Farbe), gerastert; Boden ab „Mittel" `stable-rubber`, sonst `stable-paving` anthrazit, dunkler „nasser" Bereich um den Abfluss (gebackenes Licht), Abfluss mit Gitter-Muster; je ein Anbindering an Seitenwand (z = 0) und Gassenwand (z = 4) bei x ≈ 32,4, y 1,7; Wandregal in der Ecke Stirnwand/Seitenwand (x 32,55 … 32,8, z 0,3–1,1, y 1,3) mit 3 bunten Flaschen ohne Etikett (kein Schwamm, kein Schweißmesser: Grundregeln); blauer Eimer (Baustein) in der Ecke (x 32,4 … 32,7, z 0,2–0,5); Schlauch grün in seinem bisherigen Quader | Waschplatz | A | 160 |
 | A20 | Fronten und Trennwände: dunklere Rahmenkanten, Sockel- bzw. Trittleiste unten als Tönung in Vertex-Farben | Fronten | A | 0 |
-| B1 | Hof: Stapel aus 4 Stroh- und 2 Heuballen (je 0,9 × 0,45 × 0,35 m, `stable-straw`, Heu über Vertex-Farben grüner) im eigenen Mesh `stable-bales` (nicht in `stable-bedding` oder `stable-hay`: das sind Instanzen je Box, die Ballen kämen 8-mal) bei x −1,0 … −2,0, z 2,7–3,4; Schubkarre bei x −1,2 … −2,4, z 0,6–1,2; 2 Blumenkübel neben dem Eingang (außen, z < 0,5 bzw. z > 3,5); alles außerhalb der freien Hof-Bereiche (Grundregeln); Lage so, dass die Folge-Kamera des Einzugs sie zu Beginn sieht (siehe Kriterien) | Hof | B | 170 |
+| B1 | Hof: Stapel aus 4 Stroh- und 2 Heuballen (je 0,9 × 0,45 × 0,35 m, `stable-straw`, Heu über Vertex-Farben grüner) im eigenen Mesh `stable-bales` (nicht in `stable-bedding` oder `stable-hay`: das sind Instanzen je Box, die Ballen kämen 8-mal) in drei Lagen bei x −2,09 … −1,08, z 2,65–3,55, bis 1,05 m hoch; Schubkarre mit der Länge entlang z bei x −3,8 … −3,2, z −0,1 … 1,1; 2 Blumenkübel vor dem Eingang im Bild der Eingangs-Kamera (x −0,95 … −0,45, z 0,6–1,05 und 2,95–3,4, 0,55 m hoch); alles außerhalb der freien Hof-Bereiche (Grundregeln); Lage so, dass die Folge-Kamera des Einzugs sie zu Beginn sieht (siehe Kriterien) | Hof | B | 170 |
 | B2 | Lichtschein: flacher, additiver Fleck auf dem Gassenboden unter jeder Gassenlampe und vor dem Eingang (y ≤ 0,015, schreibt keine Tiefe) und ein heller Ring an jeder Lampe über 3 m; keine schrägen Lichtbahnen im Raum der Gasse | Gasse | B | 60 |
 | C1 | Staubteilchen (40–60 Punkte), langsam treibend im Licht des Eingangs, nur über 2,6 m (y 2,7–3,5) | Gasse vorn, oben | C | 17 |
 | C2 | Schlafende Stallkatze auf dem Strohballen-Stapel, zusammengerollt, ohne Bewegung (statisch, Vertex-Farben im Material von `stable-metal`, kein eigener Draw Call) | Hof | C | 70 |
@@ -327,19 +327,19 @@ unverändert.
 - [x] Für jede der vier festen Kameras (Gassen-Übersicht, Box-Nahansicht, Waschplatz, Eingang) und
   die Nahansicht von Box 2 liegen dem PR je ein Bild auf „Niedrig", „Mittel" und „Hoch" bei, dazu
   dieselben Bilder vom Stand vor STA-025a (Schritt 1 von STA-025a) und vom Stand nach STA-025a und
-  die Gassen-Übersicht und der Waschplatz auf „Hoch" mit blockierten Medien (Regel 4). (Nachweis: Bilder `after-b-*` je Kamera und Stufe (mit Dateien) plus `after-b-blk-*` und `after-b-{aisle,wash}-high-blocked.png` (gesperrte Medien), alle in Review-Runde 3 am Stand dieses Commits neu erzeugt, Ablage und Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Gemessene Werte nach STA-025a und nach STA-025b“); die Vorher-Bilder stammen aus STA-025a)
+  die Gassen-Übersicht und der Waschplatz auf „Hoch" mit blockierten Medien (Regel 4). (Nachweis: Bilder `after-b-*` je Kamera und Stufe (mit Dateien) plus `after-b-blk-*` und `after-b-{aisle,wash}-high-blocked.png` (gesperrte Medien), alle in der letzten Fix-Runde (Ränder des Ausblicks, 2026-12-06) am Stand dieses Commits neu erzeugt, Ablage und Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Gemessene Werte nach STA-025a und nach STA-025b“); die Vorher-Bilder stammen aus STA-025a)
 - [x] Die Gassen-Übersicht zeigt auf jeder Stufe: Ziegelsockel mit Abschlussleiste und warmen Putz
   darüber, Fenster mit Rahmen, Sprosse, Fensterbank und Blick nach draußen, Pflaster in der Gasse
   mit Rinne, Holzdecke mit Lichtband und Lampen, an jeder sichtbaren Box ein Namensschild-Brett
   und ein Halfter, an der Gassenwand Feuerlöscher, Stalltafel, Halfterleiste und Werkzeugleiste
-  (Regel 4). (Nachweis: Bilder `after-b-aisle-*`; `src/adapters/view3d/stable/stable-scene.test.js` (Block „details of the stable (STA-025b)“), `src/adapters/view3d/stable/props.test.js`, `src/adapters/view3d/stable/decor-plan.test.js`)
+  (Regel 4). (Nachweis: Bilder `after-b-aisle-*`; `src/adapters/view3d/stable/stable-scene.test.js` (Block „details of the stable (STA-025b)“), `src/adapters/view3d/stable/props.test.js`, `src/adapters/view3d/stable/decor-plan.test.js` (auch Test „shows the view outside through every window to the fixed cameras“: jeder Strahl der festen Kameras durch ein Fenster trifft einen Ausblick), `src/adapters/view3d/stable/layout.test.js` (Test „joins the views behind the windows without a gap“))
 - [x] Im rechten Drittel der Gassen-Übersicht (die frühere leere Wand) ist die Standardabweichung
   der linearen relativen Leuchtdichte über die Pixel mit x ≥ 2/3 der Breite und y zwischen 20 %
   und 80 % der Höhe mindestens doppelt so groß wie der in Schritt 1 von STA-025a gemessene
   Ausgangswert derselben Kamera und Stufe (Zahl in der Mini-Spec), auf jeder Stufe (Regel 4). (Nachweis: Messung in `docs/specs/pferdestall/STA-025-messwerte.md` (Standardabweichung je Stufe, Faktor gegen den Ausgangswert))
 - [x] Die Box-Nahansicht zeigt: Rückwand mit Holzverkleidung bis 2,2 m, Boxenfenster mit Blick nach
   draußen über der Kruppe, Boxenlampe, Einstreu mit weichem Rand, Heu sichtbar grüner als die
-  Einstreu (Regel 4). (Nachweis: Bilder `after-b-close-*`; `src/adapters/view3d/stable/bedding.test.js` (`cushionGeometry`), `src/adapters/view3d/stable/props.test.js`, `src/adapters/view3d/stable/stable-scene.test.js`)
+  Einstreu (Regel 4). (Nachweis: Bilder `after-b-close-*`; `src/adapters/view3d/stable/decor-plan.test.js` (Tests „shows the view outside through every window to the fixed cameras“ und „joins the views behind the box windows without a gap“), `src/adapters/view3d/stable/bedding.test.js` (`cushionGeometry`), `src/adapters/view3d/stable/props.test.js`, `src/adapters/view3d/stable/stable-scene.test.js`)
 - [x] Ein Schimmel und ein Palomino heben sich von der Rückwand ab: Die Holzverkleidung im Band
   1,2–2,2 m hinter Kopf und Hals hat als Grundfarbe (Mittel der Textur, linear, mal Vertex-Tönung
   ohne gebackenes Licht) eine lineare relative Leuchtdichte von höchstens 0,178, also mindestens
@@ -375,7 +375,7 @@ unverändert.
 - [x] Hinter der Eingangsöffnung endet die Welt für keine Kamera in der Gasse sichtbar: Jeder
   Sichtstrahl aus der Gasse vor Box 1 durch die Öffnung trifft zuerst ein Teil (Hügelwand,
   Flügel, Pflaster, Wiese oder ein Teil des Hofs), und die Schubkarre liegt in keiner Nahansicht
-  einer Box (Regeln 4, 22). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` (Test „surrounds the opening of the entrance with the view outside“ und Block „free spaces“, Nah-Kegel), Bilder `after-b-close-1-*` und `after-b-diag-*` (Nahansicht Box 1 und schräger Blick zum Eingang))
+  einer Box (Regeln 4, 22). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` (Test „surrounds the opening of the entrance with the view outside“ mit Kameras an der Boxen- und an der Gassenseite und Block „free spaces“, Nah-Kegel), `src/adapters/view3d/stable/layout.test.js` (Flügel nach Norden und Süden, Test „draws the wings with the ridges of the wall of hills“), `src/adapters/view3d/stable/decor.test.js` (Test „lets the hills of the entrance go on round both corners of the yard“), Bilder `after-b-close-1-*`, `after-b-diag-*` und `after-b-diag2-*` (Nahansicht Box 1 und schräge Blicke zum Eingang))
 - [x] (→ STA-013a, Körperstellen → STA-014b, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Aus den Kameras der Gasse und der Nahansicht von STA-013a (für jede Box; Nahansicht für Pferd
   und Pony und für die festen freien Bildbereiche bei 568 × 320 und 1280 × 800) trifft ein
   Sichtstrahl zu jeder Körperstelle, zum Maul, zu Krippe, Tränke, Füllstandsanzeige und Einstreu
@@ -532,8 +532,23 @@ unverändert.
     dunklere, rauere Halbschale dicht unter dem Balken, Brett tiefer.
   - `decor.js` (`planterShape`): die Pflanzen wirken aus dem Eingang wie grüne Pyramiden; Vorschlag:
     weniger, größere Blüten über dem Laub oder ein rundlicher Busch.
-  - Optische Feinheit: das Rinnengitter (`gutterGrate` in `decor-plan.js`, `grateShape` in `decor.js`)
-    wirkt wie eine gestrichelte Straßenmarkierung; nicht geändert (Zoe entscheidet am Gerät).
+- Koordinator-Entscheid 2026-12-06: Nach Runde 4 und zwei abschließenden Fix-Runden stehen die
+  übrigen medium- und kleineren Befunde hier und werden in STA-025b nicht mehr behoben:
+  - Holz-Band (A11): mit gebackenem Licht etwas heller als die Obergrenze des Bands ohne Licht;
+    angenommen, Schimmel und Palomino heben sich weiter ab (Werte im Anhang der Mini-Spec).
+  - Licht-Test (`stable-scene.test.js`): prüft `STABLE_LIGHTS` nur noch über Regeln (Himmel warm,
+    Aufhelllicht kühl, Umgebung < 0,5), nicht mehr über feste Werte.
+  - Ziel-Tönungen von Decke und Balken (A6): der Test prüft sie mittelbar über Tönung × Mittel der
+    Holz-Textur, nicht an den gezeichneten Pixeln.
+  - Dreiecks-Reserve auf „Hoch“ fast aufgebraucht: die folgenden Tickets mit Änderungen in
+    `view3d/stable` (STA-013a, STA-016a, STA-020) müssen in `STABLE_LIMITS` bleiben (auch als
+    Constraint in der Architektur, „Vorgezogene Umsetzung“).
+  - Stufen-Regeln verteilt auf `layout.js` (`ridges`, Raster-Schritte), `decor-plan.js`
+    (`levelPart`, Prios) und `stable-scene.js` (Sichtbarkeit der Meshes); ein gemeinsamer Ort wäre
+    übersichtlicher.
+  - API nur für Tests: `bake: false` (`props.js`) und `frontDecorParts()` (`decor-plan.js`).
+  - Halfter an der Front wirkt aus der Entfernung wie ein Verbotsschild (Zoe entscheidet am Gerät).
+  - Lange Doku-Kommentare in den Köpfen von `layout.js`, `decor.js` und `stable-scene.js`.
 - Eimer, Feuerlöscher und Leuchten bleiben prozedural (Modell-Pfad: STA-026). Das Aufräumen der
   gemeinsamen Quad-Hilfen in `decor.js` ist erledigt (`rect` und `frame` im Builder, Fix-Runde).
 
