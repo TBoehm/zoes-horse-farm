@@ -223,6 +223,13 @@ Werkzeug für Messung und Sicht-Prüfung und nur mit Test-Parameter erreichbar.
 - [ ] Mit 8 belegten Boxen, Pferde und Ponys gemischt, braucht der Stall laut Speicher-Abschätzung
   auf keiner Stufe mehr Grafikspeicher als der Reitplatz auf derselben Stufe. Das gilt auch, nachdem
   eine Stufe an die vorsichtige Grenze des Geräts angepasst wurde (Regel 9, SRT-Regel 4).
+- [ ] Aus STA-025a übernommen (Koordinator-Entscheid 2026-12-06): Die Prüf-Seite kennt den
+  Parameter `shot` (feste Kamera aus der Kamera-Tabelle von STA-025a). Ein Smoke prüft je Stufe und
+  je fester Kamera, mit geladenen und mit blockierten Medien: im Messbild A „Stall ohne Pferde"
+  `renderer.info.render.triangles` ≤ `STABLE_LIMITS[level].staticTriangles`, im Messbild B
+  `renderer.info.render.calls` ≤ `STABLE_LIMITS[level].drawCalls`, im Bild mit dem Beispiel-Bestand
+  `renderer.info.render.triangles` ≤ `STABLE_LIMITS[level].triangles`; Dreiecke (A), Draw Calls (B)
+  und Shader-Programme sind mit blockierten Medien gleich wie mit geladenen (Regeln 9, 10).
 - [ ] Die Obergrenze für Dreiecke und die Speicher-Abschätzung des vollen Stalls sind mit den echten
   Kennzahlen von Decke, Sattel und Zaum gerechnet statt mit dem festen Ansatz. Auch damit bleibt
   der Stall auf jeder Stufe innerhalb der Obergrenzen der Architektur und braucht nicht mehr

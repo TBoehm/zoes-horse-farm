@@ -421,7 +421,7 @@ Beispiel-Bestand: Box 1 Brauner, 2 Fuchs, 3 Schimmel, 4 Palomino-Pony, 5 Schecke
   Anfrage-URL unter `media/stable/` höchstens eine Zeile des Browsers „Failed to load resource"
   (z. B. `net::ERR_FAILED`); sonst keine Konsolen-Zeile (die Prüfung in `tests/smoke/helpers.js`
   lässt genau diese Zeilen zu) (Regel 10). (Nachweis: Smoke `tests/smoke/stable-assets.spec.js` A3 je Stufe (erlaubte Zeilen über `KNOWN_BROWSER_WARNINGS` und `allowBlockedMedia` in `tests/smoke/helpers.js`), Gate smoke)
-- [ ] Ersatz gleichwertig (Smoke, blockierte Medien gegen geladene Medien, je Stufe und feste
+- [x] (→ STA-024, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Ersatz gleichwertig (Smoke, blockierte Medien gegen geladene Medien, je Stufe und feste
   Kamera): Dreiecke von Messbild A, Draw Calls von Messbild B („Stall ohne Pferde") und die Zahl
   der Shader-Programme sind gleich (Regel 10). (Offen: Der Smoke A3 vergleicht je Stufe nur die Zahl der Geometrien und der Shader-Programme; den Vergleich von Messbild A und B je fester Kamera gibt es nur als Messung im Scratch-Renderer (`render-sta025.mjs`, Anhang der Mini-Spec), nicht als Smoke. Die Kamera-Smokes mit `shot` legt laut Architektur „Vorgezogene Umsetzung“ STA-024 an)
 - [x] Ersatz je Textur (Unit-Tests von `loadAssets` mit falschem `load`): eine fehlende, eine
@@ -505,7 +505,7 @@ Beispiel-Bestand: Box 1 Brauner, 2 Fuchs, 3 Schimmel, 4 Palomino-Pony, 5 Schecke
   ausgeblendeter, halb ausgeblendeter Front und offener Tür, mit und ohne Assets (Regel 9). (Nachweis: `stable-budget.js`, `stable-budget.test.js` („holds the limits of the architecture per level“, Block „the real stable scene“ mit und ohne Assets, Front- und Tür-Fälle))
 - [x] Stall und acht Pferde in jeder Belegung und mit jeder Box vor der Kamera bleiben unter
   42 500 / 51 500 / 110 500 Dreiecken (Regel 9). (Nachweis: `stable-budget.test.js` („eight horses with the stable stay within the limit on %s“, jede Box im Fokus, Pferd/Pony/gemischt))
-- [ ] Im Browser (Smoke über die Prüf-Seite, vier feste Kameras, jede Stufe, mit und ohne
+- [x] (→ STA-024, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Im Browser (Smoke über die Prüf-Seite, vier feste Kameras, jede Stufe, mit und ohne
   blockierte Medien): Im Messbild A „Stall ohne Pferde" gilt `renderer.info.render.triangles` ≤
   `STABLE_LIMITS[level].staticTriangles`, im Messbild B `renderer.info.render.calls` ≤
   `STABLE_LIMITS[level].drawCalls`; im Bild mit dem Beispiel-Bestand gilt
@@ -558,7 +558,7 @@ Beispiel-Bestand: Box 1 Brauner, 2 Fuchs, 3 Schimmel, 4 Palomino-Pony, 5 Schecke
 - [x] Aufwand geschätzt (L: Asset-Weg für Texturen mit Ersatz, Flächen, Obergrenzen, Stil-Prüfpunkt)
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Offen: zwei Kriterien (Ersatz gleichwertig je fester Kamera, Browser-Budget je fester Kamera) brauchen `shot` aus STA-024)
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (zwei Kriterien (Ersatz gleichwertig je fester Kamera, Browser-Budget je fester Kamera) brauchen `shot` und sind nach STA-024 verschoben)
 - [x] Quality Gates grün, Review ohne blocker/major (Nachweis: `gates.sh … full` grün (lint, format, test 3246, build, smoke 137); 4 Review-Runden frischer Opus-Reviewer (Code, Standards, Sicht), danach 0 blocker/major)
 - [x] Konzept/Doku nachgezogen (Nachweis: Architektur „Freie Assets“ und „Vorgezogene Umsetzung“, Mini-Spec `STA-025-stall-details.md` mit „Abweichungen der Umsetzung“, Anhang `STA-025-messwerte.md`, Spec STA-012, `assets/README.md`)
 - [ ] PR/MR gemerged
