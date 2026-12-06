@@ -9,10 +9,11 @@ import { QUALITY_PRESETS } from '../quality.js';
 import { STABLE_SEED, createRng } from '../textures.js';
 import { beddingLook } from './bedding.js';
 import { DECOR_SHAPES } from './decor.js';
-import { decorParts } from './decor-plan.js';
+import { decorParts, frontDecorParts } from './decor-plan.js';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
-import { TEST_RECTS, aisleShot, closeShot } from './stable-camera.js';
+import { TEST_RECTS, aisleShot, closeShot, projectToView } from './stable-camera.js';
+import { boxVolume, rayThroughPixel } from './pick-math.js';
 import { REVEAL_KEY, buildPartGeometries, hayShape, waterShape } from './props.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { STABLE_LIGHTS, TRANSITION_S, createStableScene } from './stable-scene.js';
@@ -2373,6 +2374,383 @@ describe('horses, camera and sequences (STA-013a)', () => {
         object.addEventListener('dispose', () => disposed.push(object));
       stable.dispose();
       expect(disposed.length).toBeGreaterThan(10);
+    });
+  });
+});
+
+// --- box hits in the aisle and the ray of a screen point (STA-014a) -------------------------------
+
+describe('box hits in the aisle (STA-014a)', () => {
+  const L = STABLE_LAYOUT;
+  const VIEWS = [TEST_RECTS[2], TEST_RECTS[5]];
+  const p = (x, y, z) => ({ x, y, z });
+  const spotsOf = () => Object.fromEntries(SPOTS.map((spot) => [spot, 0]));
+  const horseView = (box, size) => ({
+    box,
+    size,
+    coat: 'bay',
+    marking: 'star',
+    open: [],
+    spotDirt: spotsOf(),
+    boxState: 'clean',
+    blanket: false,
+  });
+  // horses in 1, 3, 5, 7, ponies in 2, 6, free 4 and 8
+  const ROSTER = [
+    ...[1, 3, 5, 7].map((box) => ({ box, condition: null, horse: horseView(box, 'horse') })),
+    ...[2, 6].map((box) => ({ box, condition: null, horse: horseView(box, 'pony') })),
+  ];
+  const buildRoster = (level = 'low', roster = ROSTER) => {
+    const stable = createStableScene(
+      { ...renderer(), getSize: (v) => v.set(1280, 800) },
+      { quality: QUALITY_PRESETS[level], rng: createRng(STABLE_SEED) },
+    );
+    stable.setRoster(roster);
+    return stable;
+  };
+  const toward = (from, to) => ({
+    origin: from,
+    direction: p(to.x - from.x, to.y - from.y, to.z - from.z),
+  });
+  const shot = (box) => aisleShot(L, box);
+  const inView = (pose, w, view) => {
+    const px = projectToView(pose, w, view);
+    return !!px && px.x >= 0 && px.x <= view.viewWidth && px.y >= 0 && px.y <= view.viewHeight;
+  };
+  /** The box that the ray reaches through the plane z = 0.15 of the fronts, or null. */
+  const reference = (ray) => {
+    if (ray.direction.z >= 0) return null;
+    const t = (0.15 - ray.origin.z) / ray.direction.z;
+    const x = ray.origin.x + ray.direction.x * t;
+    const y = ray.origin.y + ray.direction.y * t;
+    for (const box of BOXES) {
+      const v = boxVolume(box);
+      if (x >= v.min.x && x < v.max.x && y >= v.min.y && y <= v.max.y) return box;
+    }
+    return null;
+  };
+  /**
+   * The shots that see the point `w` of box `box` through the front of that box: its own and,
+   * where the line of sight crosses the front plane inside this box, the neighbours (a point
+   * behind the partition is hidden by the front of the neighbour box and hits that one).
+   */
+  const seeing = (box, w) =>
+    [box - 1, box, box + 1].filter((from) => {
+      if (from < 1 || from > 8) return false;
+      const pose = shot(from);
+      return inView(pose, w, VIEWS[0]) && reference(toward(pose.position, w)) === box;
+    });
+  const hitBox = (stable, ray) => {
+    const hit = stable.pick(ray, 'box');
+    return hit === null ? null : hit.box;
+  };
+
+  it('answers the box filter with { kind, box } or null, the filters of STA-014b with null', () => {
+    const stable = buildRoster();
+    const c = boxLayout(3).center.x;
+    expect(stable.pick(toward(p(c, 1.6, 3.6), p(c, 1.2, 0)), 'box')).toEqual({
+      kind: 'box',
+      box: 3,
+    });
+    expect(stable.pick(toward(p(c, 1.6, 3.6), p(c, 0, 1)), 'box')).toBeNull();
+    for (const filter of ['spot', 'pet', 'horse', 'mouth', 'trough', 'bedding']) {
+      expect(stable.pick(toward(p(c, 1.6, 3.6), p(c, 1.2, 0)), filter), filter).toBeNull();
+    }
+    for (const bad of ['boxes', 'Box', '', undefined, null, 3]) {
+      expect(() => stable.pick(toward(p(c, 1.6, 3.6), p(c, 1.2, 0)), bad)).toThrow(/filter/i);
+    }
+  });
+
+  it('accepts a THREE.Ray', () => {
+    const stable = buildRoster();
+    const c = boxLayout(5).center.x;
+    const ray = new THREE.Ray(new THREE.Vector3(c, 1.6, 3.6), new THREE.Vector3(0, -0.1, -1));
+    expect(hitBox(stable, ray)).toBe(5);
+  });
+
+  describe('V1: exactly this box, occupied or free, also a neighbour half in the picture', () => {
+    it('hits the box at the middle of its plates, its door and its bars', () => {
+      const stable = buildRoster();
+      for (const box of BOXES) {
+        const l = boxLayout(box);
+        const spots = [
+          ...l.front.plates.map((pl) => p((pl.x0 + pl.x1) / 2, 0.6, 0.03)),
+          ...l.front.plates.map((pl) => p((pl.x0 + pl.x1) / 2, 1.7, 0.03)),
+          p(l.door.closedX, 1.0, 0.09),
+          p(l.door.closedX, 1.7, 0.09),
+        ];
+        for (const w of spots) {
+          expect(hitBox(stable, toward(shot(box).position, w)), `box ${box} ${w.x}`).toBe(box);
+        }
+      }
+    });
+
+    it('hits the neighbour at 8 px from the edge of the picture, none beyond the row', () => {
+      const stable = buildRoster();
+      for (const view of VIEWS) {
+        for (const box of BOXES) {
+          const pose = shot(box);
+          const y = view.viewHeight / 2;
+          const left = hitBox(stable, rayThroughPixel(pose, view, 8, y));
+          const right = hitBox(stable, rayThroughPixel(pose, view, view.viewWidth - 8, y));
+          expect(left, `box ${box} left`).toBe(box > 1 ? box - 1 : null);
+          expect(right, `box ${box} right`).toBe(box < 8 ? box + 1 : null);
+        }
+      }
+    });
+  });
+
+  describe('V2: the horse or pony in a box is a hit on this box', () => {
+    it('hits the box at mouth, pet spot and body, from its own shot and the neighbours', () => {
+      const stable = buildRoster();
+      let neighbours = 0;
+      for (const { box, horse } of ROSTER) {
+        const place = horsePlace(box, horse.size);
+        const body = p(place.x + 0.7, horse.size === 'pony' ? 1.25 : 1.3, place.z);
+        const anchors = stable.anchors(box);
+        for (const w of [anchors.mouth, anchors.pet, body]) {
+          const froms = seeing(box, w);
+          expect(froms).toContain(box);
+          neighbours += froms.length - 1;
+          for (const from of froms) {
+            const ray = toward(shot(from).position, w);
+            expect(hitBox(stable, ray), `box ${box} from ${from}`).toBe(box);
+          }
+        }
+      }
+      expect(neighbours).toBeGreaterThan(0);
+    });
+  });
+
+  describe('V3: the place of the sign is a hit on its box', () => {
+    it('hits the box at the sign, from its own shot and the neighbours', () => {
+      const stable = buildRoster();
+      let neighbours = 0;
+      for (const box of BOXES) {
+        const w = stable.anchors(box).sign;
+        const froms = seeing(box, w);
+        expect(froms).toContain(box);
+        neighbours += froms.length - 1;
+        for (const from of froms) {
+          expect(hitBox(stable, toward(shot(from).position, w)), `box ${box} from ${from}`).toBe(
+            box,
+          );
+        }
+      }
+      expect(neighbours).toBeGreaterThan(0);
+    });
+  });
+
+  describe('V4: floor, roof and wash bay are no hit', () => {
+    it('hits nothing on the floor of the aisle, the roof and in the wash bay', () => {
+      const stable = buildRoster();
+      const cx = boxLayout(8).center.x;
+      const targets = [
+        p(cx, 0, 1.0),
+        p(cx, 0, 3.0),
+        p(cx, 3.6, 2.0),
+        p(cx, 3.6, -1.5),
+        p(29.3, 0, 1.0),
+        p(29.3, 1.5, 0),
+      ];
+      for (const w of targets) {
+        expect(stable.pick(toward(shot(8).position, w), 'box'), `${w.x} ${w.y} ${w.z}`).toBeNull();
+      }
+    });
+  });
+
+  describe('V5: board, halter, hook and bolt of the front are a hit on their box', () => {
+    // the bolt of the door (props.js, createFrontSet): x from -width/2 + 0.12 to + 0.42 of the
+    // closed door, y 1.095 .. 1.125, z from door.z1 to door.z1 + 0.035
+    const bolt = (box) => {
+      const l = boxLayout(box);
+      return p(l.door.closedX - l.door.width / 2 + 0.27, 1.11, l.door.z1 + 0.0175);
+    };
+    const middle = (part, x0) =>
+      p(
+        (part.min.x + part.max.x) / 2 + x0,
+        (part.min.y + part.max.y) / 2,
+        (part.min.z + part.max.z) / 2,
+      );
+
+    it('hits the box at every part of the front decoration and at the bolt', () => {
+      const stable = buildRoster();
+      let neighbours = 0;
+      for (const box of BOXES) {
+        const x0 = boxLayout(box).x0;
+        const spots = [...frontDecorParts().map((part) => middle(part, x0)), bolt(box)];
+        for (const w of spots) {
+          const froms = seeing(box, w);
+          expect(froms).toContain(box);
+          neighbours += froms.length - 1;
+          for (const from of froms) {
+            const ray = toward(shot(from).position, w);
+            expect(hitBox(stable, ray), `box ${box} from ${from}`).toBe(box);
+          }
+        }
+      }
+      expect(neighbours).toBeGreaterThan(0);
+    });
+  });
+
+  describe('V6: the decoration has no effect of its own', () => {
+    it('gives null or the reference box at the middle of every decoration part', () => {
+      for (const level of LEVELS) {
+        const stable = buildRoster(level);
+        let checked = 0;
+        for (const part of decorParts(level)) {
+          const w = p(
+            (part.min.x + part.max.x) / 2,
+            (part.min.y + part.max.y) / 2,
+            (part.min.z + part.max.z) / 2,
+          );
+          for (const box of BOXES) {
+            const pose = shot(box);
+            if (!inView(pose, w, VIEWS[0])) continue;
+            const ray = toward(pose.position, w);
+            const hit = stable.pick(ray, 'box');
+            expect(hit === null || hit.kind === 'box', `${level} ${part.name}`).toBe(true);
+            expect(hit === null ? null : hit.box, `${level} ${part.name} from ${box}`).toBe(
+              reference(ray),
+            );
+            checked += 1;
+          }
+        }
+        expect(checked, level).toBeGreaterThan(100);
+      }
+    });
+
+    it('gives the same hits on every level and with other horses, on a grid of pixels', () => {
+      const other = [1, 2, 3, 4, 5, 6, 7, 8].map((box) => ({
+        box,
+        condition: null,
+        horse: horseView(box, box % 2 ? 'pony' : 'horse'),
+      }));
+      const grid = (stable) => {
+        const out = [];
+        for (const box of BOXES) {
+          for (let i = 0; i < 24; i += 1) {
+            for (let j = 0; j < 16; j += 1) {
+              const view = TEST_RECTS[2];
+              const ray = rayThroughPixel(
+                shot(box),
+                view,
+                ((i + 0.5) * view.viewWidth) / 24,
+                ((j + 0.5) * view.viewHeight) / 16,
+              );
+              out.push(hitBox(stable, ray));
+            }
+          }
+        }
+        return out;
+      };
+      const base = grid(buildRoster('low'));
+      expect(base.some((b) => b !== null)).toBe(true);
+      expect(base.some((b) => b === null)).toBe(true);
+      expect(grid(buildRoster('medium'))).toEqual(base);
+      expect(grid(buildRoster('high'))).toEqual(base);
+      expect(grid(buildRoster('high', other))).toEqual(base);
+      expect(grid(buildRoster('low', []))).toEqual(base);
+    });
+  });
+
+  describe('the volume holds the front', () => {
+    const RAIL_OVERHANG = 0.13;
+    it('holds every instance of the front meshes with its door closed, on every level', () => {
+      for (const level of LEVELS) {
+        const stable = buildRoster(level);
+        stable.scene.updateMatrixWorld(true);
+        let seen = 0;
+        for (const name of [
+          'stable-front-wood',
+          'stable-door',
+          'stable-bars',
+          'stable-rails',
+          'stable-front-decor',
+        ]) {
+          const m = mesh(stable, name);
+          for (let i = 0; i < m.count; i += 1) {
+            if (isNull(m, i)) continue;
+            const b = instanceBox(m, i);
+            const centre = (b.min.x + b.max.x) / 2;
+            const box = BOXES.find(
+              (k) => centre >= boxVolume(k).min.x && centre < boxVolume(k).max.x,
+            );
+            expect(box, `${level} ${name} ${i}`).toBeDefined();
+            const v = boxVolume(box);
+            const at = `${level} ${name} ${i} in box ${box}`;
+            expect(b.min.x, at).toBeGreaterThanOrEqual(v.min.x - 1e-5);
+            // the running rail reaches over the partition by the travel of the door (0.13 m, a sliver
+            // at the top; a tap on it hits the neighbour, behind box 8 nothing)
+            const overhang = name === 'stable-rails' ? RAIL_OVERHANG : 0;
+            expect(b.max.x, at).toBeLessThanOrEqual(v.max.x + overhang + 1e-5);
+            expect(b.min.y, at).toBeGreaterThanOrEqual(v.min.y - 1e-5);
+            expect(b.max.y, at).toBeLessThanOrEqual(v.max.y + 1e-5);
+            expect(b.min.z, at).toBeGreaterThanOrEqual(v.min.z - 1e-5);
+            expect(b.max.z, at).toBeLessThanOrEqual(v.max.z + 1e-5);
+            seen += 1;
+          }
+        }
+        expect(seen, level).toBeGreaterThan(100);
+      }
+    });
+  });
+
+  describe('rayAt', () => {
+    const lens = () => new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900);
+    const distanceToRay = (ray, w) => {
+      const d = p(w.x - ray.origin.x, w.y - ray.origin.y, w.z - ray.origin.z);
+      const along = d.x * ray.direction.x + d.y * ray.direction.y + d.z * ray.direction.z;
+      return Math.hypot(
+        d.x - along * ray.direction.x,
+        d.y - along * ray.direction.y,
+        d.z - along * ray.direction.z,
+      );
+    };
+
+    it('is null before the first update', () => {
+      expect(buildRoster().rayAt(100, 100)).toBeNull();
+    });
+
+    it('goes through a point that project() puts at the pixel, with a unit direction', () => {
+      const stable = buildRoster();
+      const camera = lens();
+      stable.setFocus(3, 'aisle', { immediate: true });
+      stable.update(0.016, camera);
+      for (const w of [p(8.5, 1.2, 0), p(7.3, 0.5, -1), p(10, 2, 0.1), p(9, 1.4, -2.3)]) {
+        const px = stable.project(w);
+        expect(px.visible).toBe(true);
+        const ray = stable.rayAt(px.x, px.y);
+        expect(Math.hypot(ray.direction.x, ray.direction.y, ray.direction.z)).toBeCloseTo(1, 9);
+        expect(distanceToRay(ray, w)).toBeLessThan(1e-4);
+      }
+    });
+
+    it('starts at the camera and serves pick: the middle of the picture hits the shown box', () => {
+      const stable = buildRoster();
+      const camera = lens();
+      stable.setFocus(5, 'aisle', { immediate: true });
+      stable.update(0.016, camera);
+      const ray = stable.rayAt(640, 400);
+      expect(ray.origin).toEqual({
+        x: camera.position.x,
+        y: camera.position.y,
+        z: camera.position.z,
+      });
+      expect(stable.pick(ray, 'box')).toEqual({ kind: 'box', box: 5 });
+    });
+
+    it('uses the size of the renderer', () => {
+      const stable = createStableScene(
+        { ...renderer(), getSize: (v) => v.set(568, 320) },
+        { quality: QUALITY_PRESETS.low, rng: createRng(STABLE_SEED) },
+      );
+      const camera = new THREE.PerspectiveCamera(58, 568 / 320, 0.1, 900);
+      stable.setFocus(2, 'aisle', { immediate: true });
+      stable.update(0.016, camera);
+      const w = p(5.5, 1, 0);
+      const px = stable.project(w);
+      expect(distanceToRay(stable.rayAt(px.x, px.y), w)).toBeLessThan(1e-4);
     });
   });
 });

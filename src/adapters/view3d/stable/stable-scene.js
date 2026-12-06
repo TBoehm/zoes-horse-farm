@@ -34,6 +34,16 @@
 //   project(point)                     { x, y, visible } on the screen (CSS pixels from the top left)
 //   debugState()                       also: cameraMoving, runPlaying, horses, boxes
 //
+// Hits (STA-014a, docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md):
+//
+//   pick(ray, filter)                  'box' → { kind: 'box', box } or null (pick-math.js: one cuboid
+//                                      per box, independent of view, horses and decoration); the
+//                                      filters of STA-014b ('spot', 'pet', 'horse', 'mouth',
+//                                      'trough', 'bedding') → null; any other filter throws
+//   rayAt(x, y)                        { origin, direction } through a point of the canvas (CSS
+//                                      pixels from the top left) with the camera of the last
+//                                      update, direction a unit vector; null before the first update
+//
 // Decoration (STA-025b): the fixed things of decor-plan.js (decorParts(level)) are merged into the
 // meshes of their material (`stable-bales` for the bales, `stable-glow` for the additive light on
 // the floor and round the lamps; the rest in the meshes of the building). The halter, the hook and
@@ -62,9 +72,13 @@ import {
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { aisleShot, closeShot, glidePose, glideSeconds } from './stable-camera.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
+import { pickBox } from './pick-math.js';
 import { createSequences } from './sequences.js';
 
 /** Seconds of the transitions (a presentation value, no game value). */
+/** The filters of `pick` that STA-014b brings (the answer is null until then). */
+const STAGE_TWO_FILTERS = Object.freeze(['spot', 'pet', 'horse', 'mouth', 'trough', 'bedding']);
+
 export const TRANSITION_S = Object.freeze({
   front: 0.4,
   door: 0.8,
@@ -679,6 +693,29 @@ export function createStableScene(
         y: ((1 - p.y) / 2) * height,
         visible: Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z >= -1 && p.z <= 1,
       };
+    },
+
+    /** What a ray hits: only the filter 'box' is answered here (see the header), the rest is null. */
+    pick(ray, filter) {
+      if (filter === 'box') {
+        const box = pickBox(ray);
+        return box === null ? null : { kind: 'box', box };
+      }
+      if (STAGE_TWO_FILTERS.includes(filter)) return null;
+      throw new Error(`Unknown pick filter ${String(filter)}`);
+    },
+
+    /** The ray through a point of the canvas with the camera of the last update, or null. */
+    rayAt(x, y) {
+      const camera = cam.lastCamera;
+      if (!camera) return null;
+      const { width, height } = viewSize();
+      const origin = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+      const far = new THREE.Vector3((2 * x) / width - 1, 1 - (2 * y) / height, 0.5).unproject(
+        camera,
+      );
+      const direction = far.sub(origin).normalize();
+      return { origin: plain(origin), direction: plain(direction) };
     },
 
     update(dt, camera) {
