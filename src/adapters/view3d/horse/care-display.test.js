@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { sceneStats } from '../../../../tests/support/scene-stats.js';
 import { collectGpuObjects, createGpuEpoch } from '../resilience.js';
-import { SHINE, tackFade } from './care-look.js';
+import { DIRT, SHINE, WET, glslFloat, tackFade } from './care-look.js';
 import { createGeometryCache } from './geometry-cache.js';
 import { createHorse } from './index.js';
 import { HORSE_GEOMETRY, gearMetrics, horseTriangles } from './render-metrics.js';
@@ -95,6 +95,22 @@ describe('material: the care program', () => {
       }
     });
   }
+
+  it('caps the light that the shine adds with a soft limit, so wet fur cannot clip to white', () => {
+    const text = compile(
+      createCoatMaterial('high', createCoatUniforms({ care: true }), { care: true }),
+    ).fragmentShader;
+    expect(text).toContain(
+      `hzShineAdd = ${glslFloat(WET.specCap)} * (vec3(1.0) - exp(-hzShineAdd / ${glslFloat(WET.specCap)}));`,
+    );
+    expect(text).toContain('totalEmissiveRadiance += hzShineAdd');
+  });
+
+  it('shows less dirt on long hair: the shader scales the opacity by the hair share of the vertex', () => {
+    const material = createCoatMaterial('high', createCoatUniforms({ care: true }), { care: true });
+    const text = compile(material).fragmentShader;
+    expect(text).toContain(`mix(1.0, ${glslFloat(DIRT.hairOpacity)}, vMat.x)`);
+  });
 
   it('has two noise octaves on low and a third plus fine crumbs on medium and high', () => {
     for (const level of ['low', 'medium', 'high']) {
@@ -210,10 +226,7 @@ const visibleNames = (horse) => {
 const parts = (cache) => cache.entries().map((e) => `${e.size}/${e.part}/${e.detail}`);
 const uniformsOf = (horse) => {
   // the uniforms are shared by body and calm mesh: read them from the compiled body program
-  const shader = { uniforms: {}, ...SHADER_INCLUDES };
-  const material = named(horse, 'horse-body').material;
-  material.onBeforeCompile(shader);
-  return shader.uniforms;
+  return compile(named(horse, 'horse-body').material).uniforms;
 };
 
 /** The pose of every bone of the body, so that a change of the pose shows. */
@@ -264,6 +277,13 @@ describe('look', () => {
     expect(named(riding, 'horse-blanket')).toBeUndefined();
     expect(named(riding, 'horse-tack')).toBeUndefined();
     expect(named(riding, 'horse-body').material.defines?.HORSE_CARE).toBeUndefined();
+  });
+
+  it('reports the saddle gear of a riding horse as drawn, not as the care state of a stable horse', () => {
+    const riding = createHorse({ rider: false, tack: true, quality: 'medium' });
+    expect(riding.careState()).toMatchObject({ tack: 1, tackVisible: true, blanketVisible: false });
+    const bare = createHorse({ rider: false, tack: false, quality: 'medium' });
+    expect(bare.careState()).toMatchObject({ tack: 0, tackVisible: false });
   });
 
   it('sets dirt per spot, sweat and wet fur and keeps what is not given', () => {
@@ -542,14 +562,35 @@ describe('saddling', () => {
     expect(horse.careState().tack).toBe(1);
   });
 
+  it('takes the saddle gear back from the middle of the fade: nothing is left of it', () => {
+    const { horse, cache } = stable({ quality: 'low' });
+    const uniforms = uniformsOf(horse);
+    const before = {
+      visible: visibleNames(horse),
+      parts: parts(cache),
+      wraps: uniforms.uWraps.value,
+      state: horse.careState(),
+    };
+    horse.setTack(0.5);
+    expect(visibleNames(horse)).toContain('horse-tack');
+    expect(uniforms.uWraps.value).toBeGreaterThan(0);
+    horse.setTack(0);
+    expect(visibleNames(horse)).toEqual(before.visible);
+    expect(parts(cache)).toEqual(before.parts);
+    expect(uniforms.uWraps.value).toBe(before.wraps);
+    expect(horse.careState()).toEqual(before.state);
+    // the dither of a gear that comes back starts from nothing again
+    horse.setTack(0.3);
+    expect(compile(named(horse, 'horse-tack').material).uniforms.uFade.value).toBe(0);
+  });
+
   it('drives the leg wraps and the dither with t and keeps the wraps off without gear', () => {
     const { horse } = stable({ quality: 'low' });
     const uniforms = uniformsOf(horse);
     expect(uniforms.uWraps.value).toBe(0);
     horse.setTack(0.5);
     const fade = named(horse, 'horse-tack').material;
-    const shader = { uniforms: {}, ...SHADER_INCLUDES };
-    fade.onBeforeCompile(shader);
+    const shader = compile(fade);
     expect(shader.uniforms.uFade.value).toBeCloseTo(tackFade(0.5), 5);
     expect(uniforms.uWraps.value).toBeCloseTo(tackFade(0.5), 5);
     expect(tackFade(0.5)).toBeGreaterThan(0);
@@ -724,8 +765,7 @@ describe('changes', () => {
     for (const material of materials) {
       for (const value of Object.values(material)) expect(value?.isTexture).not.toBe(true);
       // the shader uniforms that the program is given: no texture among them either
-      const shader = { uniforms: {}, ...SHADER_INCLUDES };
-      material.onBeforeCompile(shader);
+      const shader = compile(material);
       for (const value of Object.values(shader.uniforms)) {
         expect(value?.value?.isTexture, material.type).not.toBe(true);
       }

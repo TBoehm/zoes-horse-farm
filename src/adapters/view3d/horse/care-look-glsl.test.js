@@ -11,6 +11,7 @@ import {
   SWEAT_GLSL,
   bayer8,
   dirtColor,
+  dirtEdge,
   dirtOpacity,
   dirtThreshold,
   dirtTop,
@@ -157,6 +158,7 @@ const spotGlsl = load(SPOT_GLSL, ['hzLegTop', 'hzQuarter', 'hzSpot']);
 const dirtGlsl = load(DIRT_GLSL, [
   'hzDirtUniform',
   'hzDirtThreshold',
+  'hzDirtEdge',
   'hzDirtTop',
   'hzDirtVeil',
   'hzDirtWeight',
@@ -165,6 +167,7 @@ const dirtGlsl = load(DIRT_GLSL, [
 const sweatGlsl = load(`${SPOT_GLSL}${SWEAT_GLSL}`, [
   'hzLegTop',
   'hzBand',
+  'hzCrest',
   'hzSweatCap',
   'hzFoamOpacity',
   'hzSweatZone',
@@ -210,6 +213,7 @@ describe('GLSL twins of the care look', () => {
           expect(dirtGlsl.hzDirtTop(y, js)).toBeCloseTo(dirtTop(y, js), 3);
           expect(dirtGlsl.hzDirtWeight(y, js)).toBeCloseTo(dirtWeight(y, js), 3);
           expect(dirtGlsl.hzDirtOpacity(y, js)).toBeCloseTo(dirtOpacity(y, js), 3);
+          expect(dirtGlsl.hzDirtEdge(js)).toBeCloseTo(dirtEdge(js), 3);
           const zone = sweatGlsl.hzSweatZone(vec(rest, 'x', 'y', 'z'), js);
           expect(zone.x).toBeCloseTo(sweatMask(rest, mat, face), 3);
           expect(zone.y).toBeCloseTo(sweatFoam(rest, mat, face), 3);
@@ -223,7 +227,12 @@ describe('GLSL twins of the care look', () => {
   it('gives the same dirt threshold for every amount and weight', () => {
     for (let a = 0; a <= 1.0001; a += 0.05) {
       for (const weight of [0.1, 0.6, 1, 1.35, 1.5, 3]) {
-        expect(dirtGlsl.hzDirtThreshold(a, weight)).toBeCloseTo(dirtThreshold(a, weight), 3);
+        for (const edge of [DIRT.edge, DIRT.edgeSoft]) {
+          expect(dirtGlsl.hzDirtThreshold(a, weight, edge)).toBeCloseTo(
+            dirtThreshold(a, weight, edge),
+            3,
+          );
+        }
       }
     }
   });

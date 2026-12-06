@@ -52,6 +52,7 @@ function walkThrough(size, level) {
         rest,
         families,
         reach: CLEARANCE,
+        outsideMargin: 0, // up to the edge itself: no vertex pokes through anywhere
       });
       worst.checks += 1;
       worst.missing = Math.max(worst.missing, result.covered.missing);

@@ -76,7 +76,7 @@ const face = new THREE.Vector3();
  * ({ position, index } as flat arrays): { t, facing } with the distance and the sign of the face
  * against the ray (< 0: the ray meets the inside of the blanket), or null.
  */
-export function nearestHit(origin, direction, position, index) {
+function nearestHit(origin, direction, position, index) {
   ray.origin.fromArray(origin);
   ray.direction.fromArray(direction);
   let best = null;
@@ -105,7 +105,7 @@ const faceNormal = new THREE.Vector3();
  * outer surface decides (the vertices of the shell alternate: even outer, odd inner), by the side of
  * its plane that the point is on. Points under the cloth and inside the body give false.
  */
-export function aboveOuterFace(point, position, index, tolerance = 0.0005) {
+function aboveOuterFace(point, position, index, tolerance = 0.0005) {
   probe.fromArray(point);
   let best = Infinity;
   let side = 0;
@@ -159,8 +159,7 @@ export function measureFit({
     const restPoint = [rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]];
     // the distance band and the missing hits skip a strip of `margin` along the edge (rays on the
     // coarse grid leave through it); "pokes through" is counted up to `outsideMargin` of the edge
-    // (as `margin` by default; at rest 0 holds, see blanket.test.js; in motion the shoulder moves
-    // under the cloth edge, so the strip of the edge is left out there, see the spec)
+    // (as `margin` by default; at rest and in motion 0 holds: the tests pass `outsideMargin: 0`)
     const inCore = !(trunk || upper) || underBlanket(restPoint, margin);
     if ((trunk || upper) && !underBlanket(restPoint, outsideMargin)) continue;
     origin[0] = body.position[i * 3];

@@ -116,6 +116,9 @@ const LEG_PREFIX = ['L', 'R', 'L', 'R'];
 const BOUNDS = Object.freeze({ center: [0, 1.0, 0], radius: 2.3 });
 // Seconds that a horse takes to glide into the calm pose when it changes from 'full' to 'calm'
 const CALM_SETTLE_S = 0.4;
+// the longest step of one update (s): a long frame (a tab in the background) does not jump
+const MAX_DT = 0.1;
+const frameDt = (dt) => clamp(dt || 0, 0, MAX_DT);
 // The state of the calm pose: standing on four hooves
 const HALT = Object.freeze({ gait: 'halt', speed: 0, turnRate: 0, y: 0 });
 const TIERS = Object.freeze(['full', 'calm']);
@@ -490,16 +493,19 @@ export function createHorse(options = {}) {
     shine() {
       if (care && phase !== 'calm') startShine(shine);
     },
-    /** A copy of what is set and what shows (for tests and the images). */
+    /**
+     * A copy of what is set and what shows (for tests and the images). The riding horse (no `care`)
+     * has no care look; it reports its saddle gear (always drawn when `tack` is on).
+     */
     careState() {
-      const vis = currentVisibility();
+      const vis = care ? currentVisibility() : { blanket: false, tack: withTack };
       return {
         dirt: { ...look.dirt },
         sweat: look.sweat,
         wet: look.wet,
         shine: shine.level,
         blanket: blanketWanted,
-        tack: tackT,
+        tack: care ? tackT : Number(withTack),
         blanketVisible: vis.blanket,
         tackVisible: vis.tack,
       };
@@ -598,7 +604,7 @@ export function createHorse(options = {}) {
   function settle(dtIn) {
     footfalls.length = 0;
     footfallCount = 0;
-    settleTime += clamp(dtIn || 0, 0, 0.1);
+    settleTime += frameDt(dtIn);
     if (settleTime >= CALM_SETTLE_S) {
       writeBones(settleTarget);
     } else {
@@ -900,7 +906,7 @@ export function createHorse(options = {}) {
    * leaves the rider alone (computing the calm pose must not move a rider).
    */
   function animate(dtIn, state, withRider = true) {
-    const dt = clamp(dtIn || 0, 0, 0.1);
+    const dt = frameDt(dtIn);
     const m = motion;
     const falls = stepMotion(m, dt, state);
     const t = m.time;
@@ -1181,7 +1187,7 @@ export function createHorse(options = {}) {
   /** Moves the shine on (full and blend tier) and gives the level to the shader. */
   function stepShineFrame(dt) {
     if (!care || !shine.active) return;
-    stepShine(shine, clamp(dt || 0, 0, 0.1));
+    stepShine(shine, frameDt(dt));
     uniforms.uShine.value = shine.level;
   }
 

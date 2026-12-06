@@ -184,36 +184,33 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   und Hufen an Haar und Huf (Regel 15).
   (Nachweis: `care-look.test.js` „sends long hair to the mane … and to the tail“, „puts a hoof in
   its quarter“, „shows less on long hair than on the body“; Bild-Prüfung `render-care.mjs` am
-  Stand Review-Runde 6 (je Stelle Flecken: Mähne ≥ 103, Hufe ≥ 105, Schweif ≥ 496 geänderte Pixel auf
+  Stand des Fix-Commits (Review-Runde 7) (je Stelle Flecken: Mähne ≥ 103, Hufe ≥ 105, Schweif ≥ 366 geänderte Pixel auf
   der niedrigsten Stufe, `render-care.mjs a3`))
 - [x] Die Schmutzmenge einer Stelle folgt dem Putz-Fortschritt in Stufen: Nach jedem Strich ist dort
   sichtbar weniger Schmutz. Ist die Stelle für alle ihre Werkzeuge fertig (Richtwert 3 Striche je
   Werkzeug und Stelle), ist dort kein Schmutz mehr (Regel 19).
   (Nachweis: `care-look.test.js` „has a threshold that falls with every stroke of every spot, and
-  none without dirt“; Bild-Prüfung `render-care.mjs` am Stand Review-Runde 6 `a3` (Braune, `high`): `backBelly` 372/643/1034/1708/2983/4641,
-  `legFL` 706/1104/1394, `head` 2494/4030/5239 geänderte Pixel (jede Stufe mehr als die davor, jede
+  none without dirt“; Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7) `a3` (Braune, `high`): `backBelly` 443/753/1301/2410/4361/5685, `legFL` 558/936/1309, `head` 2494/4030/5239 geänderte Pixel (jede Stufe mehr als die davor, jede
   Stelle mindestens 100 Pixel auf der niedrigsten Stufe), Schmutz 0 bitgleich sauber)
 - [x] Steht ein Pferd ohne Decke mit einer Körperseite zur Kamera, ist der Schmutz jeder der 14
   Stellen im Bild zu erkennen, auch an den abgewandten Beinen und Hufen (Regeln 15, 19).
-  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand Review-Runde 6: Kamera auf einer Körperseite
-  (abgewandte Beine und Hufe aus der Gegenkamera), Pferd, 7 Farben, `low`/`high`: jede Stelle außer
-  dem Kopf ≥ 145 geänderte Pixel; der Kopf aus der Kamera „Kopf seitlich“ ≥ 2494)
+  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7): Kamera auf einer Körperseite
+  (abgewandte Beine und Hufe aus der Gegenkamera), Pferd, 7 Farben, `low`/`high`: jede Stelle außer dem Kopf ≥ 105 (Hufe), Mähne ≥ 145, sonst ≥ 120 geänderte Pixel; der Kopf aus der Kamera „Kopf seitlich“ ≥ 2494)
 - [x] Ein Pferd ohne Schmutz zeigt keinen einzigen Fleck. Ohne Schweiß und Nässe sieht es dann aus
   wie das gepflegte Pferd beim Reiten, nur ohne Sattel und Zaum (Regeln 15, 19).
-  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand 54287ee: Schmutz 0 bitgleich zum sauberen
+  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7): Schmutz 0 bitgleich zum sauberen
   Pferd (`zeroIsClean` 0 auf allen 7 Farben), sauberes Stall-Pferd gegen Reitpferd ohne Sattel und
   Zaum auf `medium`/`high` 0 Abweichung; auf `low` fehlen nur die gemalten Wickel, die laut
   Architektur (STA-005/STA-010) zum Sattelzeug gehören)
 - [x] Schmutzflecken sind auf jeder der 7 Fellfarben zu erkennen, auch auf Rappe und Schimmel
   (Regeln 11, 15).
   (Nachweis: `care-look.test.js` „shows on every colour of every coat: one earth colour that
-  stands out from all grounds“ (ΔE76 ≥ 15); Bild-Prüfung `render-care.mjs` am Stand 54287ee
-  `checks2`: jede Stelle auf allen 7 Farben erkennbar (Kopf mit ganzem Pferd im Bild 209 bis 965
-  geänderte Pixel))
+  stands out from all grounds“ (ΔE76 ≥ 15); Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7)
+  `checks2`: jede Stelle auf allen 7 Farben erkennbar (Kopf mit ganzem Pferd im Bild 94 bis 965 geänderte Pixel, alle übrigen Stellen ≥ 105))
 - [x] Unter Schmutz bleiben Fellfarbe und Kopfabzeichen erkennbar (Regel 11).
   (Nachweis: `care-look.test.js` „keeps the opacity and the face factor that leave the coat and
-  the markings visible“; Bild-Prüfung `render-care.mjs` am Stand 54287ee: alle 14 Stellen
-  schmutzig: 62–85 % der Pferde-Pixel unverändert, Abzeichen-Pixel 100 % unverändert (21
+  the markings visible“; Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7): alle 14 Stellen
+  schmutzig: 55,3–75 % der Pferde-Pixel unverändert (geändert 0,25–0,447), Abzeichen-Pixel 100 % unverändert (21
   Kombinationen, `markings`))
 
 ### Schweiß und nasses Fell
@@ -226,22 +223,20 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   Pferd und Pony, Seitenkamera: mindestens 90 % der geänderten Pixel dunkler, höchstens 10 % mehr
   als 10 % heller); Bilder `sweat` (Sattellage und Hals dunkler mit feuchtem Schimmer))
 - [x] Schweiß ist auf jeder der 7 Fellfarben zu erkennen (Regeln 11, 15).
-  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand Review-Runde 6 `checks2`: Schweiß ändert auf allen 7
-  Farben `low`/`high` sichtbar Pixel (mindestens 1739 auf Rappe `high`, sonst weit mehr); außer
+  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7) `checks2`: Schweiß ändert auf allen Farben außer Rappe `low`/`high` sichtbar Pixel (17 231 bis 21 529; auf Rappe ist er ein heller Schimmer: Kamera „Seite 1“ 3482 bzw. 3582 Pixel mit ΔE76 ≥ 8, in der vergrößerten Seitenkamera höchstens ΔE 6,9); außer
   Rappe sind mindestens 90 % der geänderten Pixel dunkler und höchstens 10 % mehr als 10 % heller
-  (`sweatdark`: 22 von 22 Läufen ok))
+  (`sweatdark`: 28 von 28 Läufen ok))
 - [x] Ganz nasses Fell sieht nass aus: am ganzen Körper dunkler und mit nassem Glanz, klar zu
   unterscheiden vom trockenen Fell und vom Schweiß (Regel 22).
   (Nachweis: `care-look.test.js` „darkens every colour of every coat except black at full
-  wetness“; Bild-Prüfung `render-care.mjs` am Stand Review-Runde 6 `checks2`: mittlere Leuchtdichte nass
-  0,65–0,79 × trocken (Rappe ausgenommen), Glanz-Pixel mindestens 2,17 × trocken auf allen 7
-  Farben `low`/`high`)
+  wetness“; Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7) `checks2`: mittlere Leuchtdichte nass
+  0,60–0,76 × trocken (Rappe ausgenommen), Streuung (99,5. Perzentil / Mittel) nass gegen trocken ≥ 1,5 auf allen Farben `low`/`high` (Rappe `low` 0,73), nichts überstrahlt)
 - [x] Die Nässe lässt sich stufenlos zeigen, in beiden Richtungen: Beim Nasswerden wird das Fell
   gleichmäßig dunkler und bekommt den nassen Glanz, beim Trocknen wird es gleichmäßig heller und
   verliert ihn, jeweils ohne sichtbaren Sprung. Ganz trocken sieht es aus wie ohne Nässe
   (Regel 22).
   (Nachweis: `care-display.test.js` „sets dirt per spot, sweat and wet fur and keeps what is not
-  given“; Bild-Prüfung `render-care.mjs` am Stand 54287ee Bildfolge Nass 0 → 1 → 0 (60 Bilder):
+  given“; Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7) Bildfolge Nass 0 → 1 → 0 (60 Bilder):
   monoton, größter Schritt 0,040 der Gesamtänderung, am Ende bitgleich trocken)
 - [x] Jeder Stand zwischen trocken und ganz nass lässt sich halten und von dort aus weiter
   trocknen. So sieht ein Pferd aus, dessen Abspritzen vorzeitig beendet wurde (Regel 22).
@@ -263,21 +258,21 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
 ### Glanz
 - [x] Wird der Glanz der zufriedenen Reaktion ausgelöst, glänzt das Fell sichtbar: Dasselbe saubere
   Pferd hat mit Glanz deutlich hellere Glanzlichter als ohne (Regel 17).
-  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand 54287ee: 99,5. Perzentil der Leuchtdichte mit
-  Glanz 1,20–1,36 × ohne (Rappe, Schimmel, Brauner); `care-display.test.js` „rises, holds and ends
+  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7): 99,5. Perzentil der Leuchtdichte mit
+  Glanz mindestens 1,15 × ohne (`render-care.mjs checks2`, 7 Farben); `care-display.test.js` „rises, holds and ends
   within five seconds“)
 - [x] Der Glanz hält einige Sekunden an und klingt dann von selbst aus, gleichmäßig und ohne
   Sprung. Danach sieht das Fell aus wie vor dem Glanz (Regel 17).
   (Nachweis: `care-look.test.js` „rises to the top in 0.4 s, holds until 2.5 s and has faded out
   at 5 s“, „never jumps by more than 0.05 between two frames of 1/60 s“, „starts again from the
-  current level, without a jump“; Bild-Prüfung `render-care.mjs` am Stand 54287ee: nach 6 s
+  current level, without a jump“; Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7): nach 6 s
   bitgleich zum Bild davor)
 - [x] Wird der Glanz ausgelöst, während das Fell noch nass ist (zufriedene Reaktion nach dem
   Abspritzen), gibt es keinen Sprung im Bild. Nach dem Ausklingen zeigt das Fell wieder seinen
   Stand der Nässe (Regeln 17, 22).
   (Nachweis: `care-display.test.js` „on wet fur keeps the wetness and moves in small steps“;
-  Bild-Prüfung `render-care.mjs` am Stand 54287ee `shineseq`: Nass 0,8 größter Sprung je Bild
-  0,048 der Änderung, am Ende bitgleich zu „nur nass 0,8“)
+  Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7) `shineseq`: Nass 0,8 größter Sprung je Bild
+  0,047 der Änderung, am Ende bitgleich zu „nur nass 0,8“)
 
 ### Decke
 - [x] Eine aufgelegte Decke liegt passend auf dem Pferd: Sie bedeckt Rücken, Bauch, Kruppe und
@@ -291,9 +286,8 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   Passungs-Fälle (Kopf, Hals, Beine, Mähne, Schweif frei))
 - [x] Unter der Decke scheinen kein Schmutz, kein Schweiß und keine Nässe durch. An den freien
   Stellen bleiben sie zu sehen (Regeln 15, 22).
-  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand 54287ee: alle Werte 1 mit Decke: 0 geänderte
-  Pixel auf der Decke (Pferd und Pony, jede Stufe), an den freien Stellen 12 205–14 080 geänderte
-  Pixel)
+  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7): alle Werte 1 mit Decke: 0 geänderte
+  Pixel auf der Decke (Pferd und Pony, jede Stufe), an den freien Stellen 15 783–17 333 geänderte Pixel (`checks`))
 - [x] Die Decke passt auf Pferd und Pony (Regeln 12, 22).
   (Nachweis: `blanket.test.js` und `blanket-fit.test.js` für Pferd und Pony auf jeder Detailstufe)
 - [x] Die Decke hebt sich auf jeder der 7 Fellfarben klar vom Fell ab (Regeln 11, 22).
@@ -306,14 +300,14 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
 - [x] Ist die Decke abgenommen, ist sie nicht mehr zu sehen. Das Pferd zeigt darunter seinen
   aktuellen Schmutz und Schweiß (Regel 22).
   (Nachweis: `care-display.test.js` „shows one skinned mesh in the full tier and holds the
-  geometry only while it shows“; Bild-Prüfung `render-care.mjs` am Stand 54287ee: Decke abgenommen
+  geometry only while it shows“; Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7): Decke abgenommen
   gegen nie aufgelegt 0 Byte Abweichung)
 - [x] Ein ruhig und vereinfacht dargestelltes Pferd zeigt eine aufgelegte Decke, aber keinen
   Schmutz, keinen Schweiß und kein nasses Fell, auch wenn bei ihm Bedürfnisse offen sind oder sein
   Fell gerade noch trocknet (Regeln 9, 15, 22).
   (Nachweis: `care-display.test.js` „gives a calm horse the baked blanket and nothing else of the
   gear“, „runs the care program for the body and the plain low program when calm“; Bild-Prüfung
-  `render-care.mjs` am Stand 54287ee: ruhig mit Decke und allen Werten 1 gegen ohne Werte
+  `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7): ruhig mit Decke und allen Werten 1 gegen ohne Werte
   bitgleich)
 - [x] Auf dem Reitplatz trägt kein Pferd eine Decke (Regel 22).
   (Nachweis: `care-display.test.js` „only a horse with the option care has a care look“;
@@ -328,7 +322,7 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   in der Sattellage, der Zaum am Kopf (Regel 28).
   (Nachweis: `care-look.test.js` „fades the saddle gear in steadily inside a short dithered
   phase“, „draws every pixel at fade 1 …“; `care-display.test.js` „looks like the riding horse
-  without a rider at t = 1“; Bild-Prüfung `render-care.mjs` am Stand 54287ee: `t = 1` gegen
+  without a rider at t = 1“; Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7): `t = 1` gegen
   Reitpferd ohne Reiter 0 Byte Abweichung (Pferd und Pony, jede Stufe))
 - [x] Sattel und Zaum lassen sich wieder abnehmen, auch mitten im Übergang. Danach steht das Pferd
   ohne Sattel und Zaum da wie zuvor (Regel 28).
@@ -336,7 +330,7 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   its geometry“ (auch aus der Mitte des Übergangs zurück))
 - [x] Sattel und Zaum passen auf Pferd und Pony (Regeln 12, 28).
   (Nachweis: `care-display.test.js` (Pony-Stall-Pferd, Zählung gleich dem Reitpony ohne Reiter);
-  Bild-Prüfung `render-care.mjs` am Stand 54287ee `saddle` Pony 0 Byte Abweichung)
+  Bild-Prüfung `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7) `saddle` Pony 0 Byte Abweichung)
 - [x] Trägt das Pferd eine Decke, ist sie vom Beginn des Sattelns an nicht zu sehen, solange das
   Pferd gesattelt ist: Der Sattel liegt nie auf der Decke (Regel 28).
   (Nachweis: `care-look.test.js` „shows the blanket only at t = 0 …“, „never shows the blanket and
@@ -374,7 +368,7 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
 - [x] Die fünf bisherigen Fellfarben und die vier Kopfabzeichen sehen am sauberen Pferd aus wie vor
   diesem Ticket (Regel 11, SRT-Regel 43).
   (Nachweis: `coats.test.js` „guard: the five original coats keep their values“; Bild-Prüfung
-  `render-care.mjs` am Stand 54287ee: 5 Farben × 4 Abzeichen (40 Bilder) und 8 Reitpferd-Bilder
+  `render-care.mjs` am Stand des Fix-Commits (Review-Runde 7): 5 Farben × 4 Abzeichen (40 Bilder) und 8 Reitpferd-Bilder
   byte-gleich zum Ausgangs-Commit)
 - [x] Ein Wechsel von Fellfarbe, Kopfabzeichen oder Größe ändert Schmutz, Schweiß, Decke und Sattel
   des Pferdes nicht (Regel 11).

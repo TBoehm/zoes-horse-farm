@@ -147,45 +147,53 @@ int hzSpot(vec3 p, vec4 m, vec3 f){
 /**
  * `cover` / `exponent` / `cap`: the share of a spot that dirt covers at amount `a` and weight 1 is
  * cover · a^exponent (a root: the first strokes already show), never more than `cap`; `edge`: width
- * of the soft rim of a patch in `u`; `none`: threshold of a clean spot (above every `u` and its rim);
+ * of the soft rim of a patch in `u` (`edgeSoft` on the legs and the tail, so their patch borders
+ * are not crisp); `none`: threshold of a clean spot (above every `u` and its widest rim);
  * `noiseSd`: spread of the noise on low (two octaves) and on medium and high (three); `logistic`:
  * steepness of the curve that makes `u` uniform; `opacity`: the most a patch covers the coat;
  * `mottle`: the share of the opacity that the fine noise takes away at its weakest (a patch is
- * mottled, not a flat shape); `lowWeight` / `topWeight` / `heightWeight`: on the three body spots the
- * dirt gathers low (belly, lower flank) and thins out towards the top line, as a weight on the area
- * between two heights (y in the rest space, the same on all three, so no edge shows where two spots meet); the top line carries a thin
- * dust film instead of patches (`opacityTop`, the `dust` colour, `veilMottle`: the share of the
- * film that its noise takes away at its weakest); `spotWeight`: more area for small spots and hair, so their
- * patches read; `faceFront`: factor on the dirt at the front of the face, so the markings stay free.
+ * mottled, not a flat shape). `lowWeight` / `topWeight` / `heightWeight`: on the three body spots
+ * the dirt gathers low (belly, lower flank) and thins out towards the top line, as a weight on the
+ * area between two heights (y in the rest space, the same on all three, so no edge shows where two
+ * spots meet); the top line carries a thin dust film instead of patches (`opacityTop`, the `dust`
+ * colour, `veilMottle`: the share of the film that its noise takes away at its weakest).
+ * `spotWeight`: more area for small spots and hair, so their patches read; `legRamp`: mud socks,
+ * the weight on a leg falls from the hoof (solid mud) to the knee (a few splashes) between the two
+ * heights; `tailRamp`: the weight on the tail is largest at its tip (heights of the tail, in the
+ * rest space); `faceFront`: factor on the dirt at the front of the face, so the markings stay free.
  */
+/**
+ * The face front (dirt, wet fur and the happy shine show less there, so the markings stay as they
+ * are): the effect fades in over this range of the face coordinate (front-ness, `aFace.z`).
+ */
+export const FACE_FADE = Object.freeze([0.1, 0.5]);
+
 export const DIRT = Object.freeze({
   cover: 0.5,
   exponent: 0.6,
   cap: 0.92,
-  none: 1.2,
+  none: 1.4,
   edge: 0.12,
+  edgeSoft: 0.3,
   noiseSd: Object.freeze({ low: 0.135, std: 0.109 }),
   logistic: 1.7,
   opacity: 0.8,
-  opacityTop: 0.3,
+  opacityTop: 0.36,
   mottle: 0.45,
   lowWeight: 1.5,
   topWeight: 0.6,
   heightWeight: Object.freeze([1.0, 1.5]),
   veilMottle: 0.5,
   spotWeight: Object.freeze({
-    legFL: 1.2,
-    legFR: 1.2,
-    legHL: 1.2,
-    legHR: 1.2,
     head: 1.3,
     mane: 1.5,
-    tail: 1.3,
     hoofFL: 1.5,
     hoofFR: 1.5,
     hoofHL: 1.5,
     hoofHR: 1.5,
   }),
+  legRamp: Object.freeze({ weight: Object.freeze([1.8, 0.6]), height: Object.freeze([0.25, 0.7]) }),
+  tailRamp: Object.freeze({ weight: Object.freeze([1.7, 0.6]), height: Object.freeze([0.7, 1.4]) }),
   faceFront: 0.2,
   // one earth colour (sRGB) for every coat: it stands out from the darkest and the lightest ground;
   // the dust film of the top line is a greyer, darker tan
@@ -193,9 +201,9 @@ export const DIRT = Object.freeze({
   dust: Object.freeze([0.5, 0.45, 0.38]),
   // long hair (mane, tail) shows less contrast, so the dirt does not read as a camouflage print
   hairOpacity: 0.55,
-  // noise scales (per metre): the patches; `scaleBroad` (a fraction of `scale`) adds a second, broader
-  // octave on every level, so patches differ in size; medium and high add a fine octave (`fineShare`
-  // of the sum) and crumbs
+  // noise scales (per metre): the patches; `scaleBroad` (a fraction of `scale`) adds a second,
+  // broader octave on every level, so patches differ in size; medium and high add a fine octave
+  // (`fineShare` of the sum) and crumbs
   scale: 7,
   scaleBroad: 0.4,
   broadShare: 0.4,
@@ -203,13 +211,12 @@ export const DIRT = Object.freeze({
   fineShare: 0.35,
   // small spots get finer patches: the noise scale factor of a hoof and of a leg (1 elsewhere)
   patchScale: Object.freeze({ hoof: 3.2, leg: 2.0 }),
-  // the crumbs are a band of a third noise; they join a patch from `crumbReach` (in `u`) below its
-  // threshold, and reach further on the lower body (`crumbLow` times more): the dirt there is splashed
+  // the crumbs are a band of a third noise; they join a patch from `crumbReach` (in `u`) below
+  // its threshold, and reach further on the lower body (`crumbLow` times more): the dirt there is
+  // splashed
   crumbBand: Object.freeze([0.76, 0.88]),
   crumbReach: 0.1,
   crumbLow: 1.0,
-  // the face front shows less dirt, fading in over this range of the face coordinate
-  faceFade: Object.freeze([0.1, 0.5]),
   crumbs: 70,
   // the mottle noise has this fraction of the crumb scale
   mottleScale: 0.5,
@@ -240,9 +247,16 @@ export function dirtCover(a, weight = 1) {
  * area: with it the soft patches cover `dirtCover(a, weight)` of the spot on average. Falls with
  * every stroke; a = 0 shows nothing.
  */
-export function dirtThreshold(a, weight = 1) {
+export function dirtThreshold(a, weight = 1, edge = DIRT.edge) {
   if (!(a > 0)) return DIRT.none;
-  return 1 - dirtCover(a, weight) - DIRT.edge / 2;
+  return 1 - dirtCover(a, weight) - edge / 2;
+}
+
+const isLeg = (spot) => spot >= SPOT.legFL && spot <= SPOT.legHR;
+
+/** The width of the soft rim of a patch (in `u`) on a spot: wider on the legs and the hair. */
+export function dirtEdge(spot) {
+  return isLeg(spot) || spot === SPOT.tail ? DIRT.edgeSoft : DIRT.edge;
 }
 
 const BODY_SPOT_COUNT = 3; // neckShoulder, backBelly, croup: the first spots of SPOTS
@@ -260,7 +274,18 @@ export function dirtTop(y, spot) {
  */
 export function dirtWeight(y, spot) {
   const body = lerp(DIRT.lowWeight, DIRT.topWeight, dirtTop(y, spot));
-  return (spot < BODY_SPOT_COUNT ? body : 1) * (DIRT.spotWeight[SPOTS[spot]] ?? 1);
+  const leg = lerp(
+    DIRT.legRamp.weight[0],
+    DIRT.legRamp.weight[1],
+    smoothstep(DIRT.legRamp.height[0], DIRT.legRamp.height[1], y),
+  );
+  const tail = lerp(
+    DIRT.tailRamp.weight[0],
+    DIRT.tailRamp.weight[1],
+    smoothstep(DIRT.tailRamp.height[0], DIRT.tailRamp.height[1], y),
+  );
+  const ramp = isLeg(spot) ? leg : spot === SPOT.tail ? tail : 1;
+  return (spot < BODY_SPOT_COUNT ? body : 1) * ramp * (DIRT.spotWeight[SPOTS[spot]] ?? 1);
 }
 
 /** The most a patch covers the coat at this point: full below, a thin film on the top line. */
@@ -285,9 +310,12 @@ export const DIRT_GLSL = /* glsl */ `
 float hzDirtUniform(float n01, float sd){
   return 1.0 / (1.0 + exp(-${g(DIRT.logistic)} * (n01 - 0.5) / sd));
 }
-float hzDirtThreshold(float a, float w){
+float hzDirtThreshold(float a, float w, float e){
   if (!(a > 0.0)) return ${g(DIRT.none)};
-  return 1.0 - min(${g(DIRT.cover)} * pow(clamp(a, 0.0, 1.0), ${g(DIRT.exponent)}) * max(w, 0.0), ${g(DIRT.cap)}) - ${g(DIRT.edge / 2)};
+  return 1.0 - min(${g(DIRT.cover)} * pow(clamp(a, 0.0, 1.0), ${g(DIRT.exponent)}) * max(w, 0.0), ${g(DIRT.cap)}) - e / 2.0;
+}
+float hzDirtEdge(int spot){
+  return (spot >= ${SPOT.legFL} && spot <= ${SPOT.legHR}) || spot == ${SPOT.tail} ? ${g(DIRT.edgeSoft)} : ${g(DIRT.edge)};
 }
 float hzDirtTop(float y, int spot){
   return spot < ${BODY_SPOT_COUNT} ? smoothstep(${g(DIRT.heightWeight[0])}, ${g(DIRT.heightWeight[1])}, y) : 0.0;
@@ -297,6 +325,8 @@ float hzDirtVeil(float a, float n01){
 }
 float hzDirtWeight(float y, int spot){
   float w = spot < ${BODY_SPOT_COUNT} ? mix(${g(DIRT.lowWeight)}, ${g(DIRT.topWeight)}, hzDirtTop(y, spot)) : 1.0;
+  if (spot >= ${SPOT.legFL} && spot <= ${SPOT.legHR}) w *= mix(${g(DIRT.legRamp.weight[0])}, ${g(DIRT.legRamp.weight[1])}, smoothstep(${g(DIRT.legRamp.height[0])}, ${g(DIRT.legRamp.height[1])}, y));
+  if (spot == ${SPOT.tail}) w *= mix(${g(DIRT.tailRamp.weight[0])}, ${g(DIRT.tailRamp.weight[1])}, smoothstep(${g(DIRT.tailRamp.height[0])}, ${g(DIRT.tailRamp.height[1])}, y));
 ${SPOTS.filter((name) => DIRT.spotWeight[name])
   .map((name) => `  if (spot == ${SPOT[name]}) w *= ${g(DIRT.spotWeight[name])};`)
   .join('\n')}
@@ -323,10 +353,13 @@ export const SWEAT = Object.freeze({
   // the share of the lather on a light and on a dark coat (cream white shows far more on black)
   foamOpacity: 0.28,
   foamOpacityDark: 0.03,
-  // the lather is a few soft patches: broad noise (scale per metre on x, y, z), a soft edge; `foamRamp`:
-  // the sweat amount over which the lather comes in
-  foamScale: Object.freeze([6, 6, 5]),
-  foamEdge: Object.freeze([0.5, 0.78]),
+  // the lather is streaks along its band, not round spots: noise that is stretched along the band
+  // (scale per metre along, across and over the width of the horse), a soft edge; `foamRamp`: the
+  // sweat amount over which the lather comes in
+  foamAlong: 5,
+  foamAcross: 30,
+  foamWide: 6,
+  foamEdge: Object.freeze([0.42, 0.66]),
   foamRamp: Object.freeze([0, 0.4]),
   // the sweat shine is a faint sheen (the dark, damp coat is the main sign): only the narrow lobe, no
   // light-coat boost, and a cap so a convex joint cannot blow out
@@ -336,6 +369,9 @@ export const SWEAT = Object.freeze({
   // falls between the two luminances (linear) of the ground colour.
   glossCapCoat: 0.006,
   glossCapLuma: Object.freeze([0.012, 0.03]),
+  // the crest line of the neck (y of the top of the neck at z, measured on the geometry): the reins
+  // rub below it; `slope` is the rise per metre in front of `z0`
+  crest: Object.freeze({ y0: 1.66, z0: 0.7, slope: 0.72 }),
   saddle: Object.freeze({
     z0: -0.3,
     z1: 0.55,
@@ -345,35 +381,69 @@ export const SWEAT = Object.freeze({
     rim: 0.05,
     rimEdge: 0.03,
   }),
-  girth: Object.freeze({ z0: 0.29, z1: 0.39, edge: 0.04 }),
-  neck: Object.freeze({ z0: 0.6, z1: 1.3, edge: 0.04, y0: 1.4, y1: 1.5, x0: 0.02, x1: 0.06 }),
-  // the chest band stays above the point of shoulder and the elbow (a convex joint, lit hard)
-  chest: Object.freeze({ z0: 0.74, z1: 0.86, edge: 0.03, y0: 1.2, y1: 1.45, ye: 0.05 }),
+  // the girth: a wide soft band, fading in above the belly line (`low`, heights above it) and out
+  // towards the withers (`high`); its lather sits on the lower part (`foamLow`)
+  girth: Object.freeze({
+    z0: 0.29,
+    z1: 0.39,
+    edge: 0.08,
+    low: Object.freeze([0.04, 0.2]),
+    high: Object.freeze([1.2, 1.45]),
+    foamLow: Object.freeze([0.2, 0.4]),
+  }),
+  // the sides of the neck: from the crest down (`depth`: where the sweat fades out, metres below the
+  // crest); the lather is a strip of `foamDepth` below the crest, where the reins rub
+  neck: Object.freeze({
+    z0: 0.62,
+    z1: 1.28,
+    edge: 0.1,
+    x0: 0.02,
+    x1: 0.06,
+    depth: Object.freeze([0.14, 0.34]),
+    foamDepth: Object.freeze([0.03, 0.13]),
+    foamEdge: 0.03,
+  }),
+  // the chest is a soft ellipse above the point of shoulder and the elbow (a convex joint, lit hard):
+  // no corner can show; `inner` / 1 are the limits of the fall-off in the squared, scaled distance
+  chest: Object.freeze({ z: 0.8, y: 1.33, rz: 0.16, ry: 0.22, inner: 0.25 }),
   // the sweat fades out towards the top of the legs (heights above the belly line, in metres): the
   // leg spots carry none, so without the fade the mask would end in a hard edge
   legFade: Object.freeze([-0.03, 0.12]),
 });
 
+/** The y of the crest line of the neck at z. */
+export function crestY(z) {
+  return SWEAT.crest.y0 + SWEAT.crest.slope * Math.max(z - SWEAT.crest.z0, 0);
+}
+
 function sweatParts(rest, mat, face) {
   const spot = spotAt(rest, mat, face);
   if (spot < 0 || spot > SPOT.croup) return null;
   const [x, y, z] = rest;
+  const top = legTop(z);
   const S = SWEAT.saddle;
   const pad = band(z, S.z0, S.z1, S.edge) * smoothstep(S.y0, S.y1, y);
   const G = SWEAT.girth;
-  const girth = band(z, G.z0, G.z1, G.edge);
+  const girth =
+    band(z, G.z0, G.z1, G.edge) *
+    smoothstep(top + G.low[0], top + G.low[1], y) *
+    (1 - smoothstep(G.high[0], G.high[1], y));
   const N = SWEAT.neck;
-  const neck =
-    band(z, N.z0, N.z1, N.edge) * smoothstep(N.y0, N.y1, y) * smoothstep(N.x0, N.x1, Math.abs(x));
+  const depth = crestY(z) - y;
+  const neckZ = band(z, N.z0, N.z1, N.edge) * smoothstep(N.x0, N.x1, Math.abs(x));
+  const neck = neckZ * (1 - smoothstep(N.depth[0], N.depth[1], depth));
+  const neckFoam = neckZ * band(depth, N.foamDepth[0], N.foamDepth[1], N.foamEdge);
   const C = SWEAT.chest;
-  const chest = band(z, C.z0, C.z1, C.edge) * band(y, C.y0, C.y1, C.ye);
+  const cz = (z - C.z) / C.rz;
+  const cy = (y - C.y) / C.ry;
+  const chest = 1 - smoothstep(C.inner, 1, cz * cz + cy * cy);
   // the front rim of the area under the saddle (towards the withers): the last S.rim metres
   const rim = pad * smoothstep(S.z1 - S.rim - S.rimEdge, S.z1 - S.rim + S.rimEdge, z);
-  const top = legTop(z);
+  const girthFoam = girth * (1 - smoothstep(top + G.foamLow[0], top + G.foamLow[1], y));
   const fade = smoothstep(top + SWEAT.legFade[0], top + SWEAT.legFade[1], y);
   return {
     mask: Math.max(pad, girth, neck, chest) * fade,
-    foam: Math.max(girth, neck, rim) * fade,
+    foam: Math.max(girthFoam, neckFoam, rim) * fade,
     // the chest only darkens: the sheen on the convex point of shoulder reads as a white blob
     sheen: Math.max(pad, girth, neck) * fade,
   };
@@ -420,16 +490,26 @@ float hzSweatCap(vec3 ground){
 float hzFoamOpacity(float light){
   return mix(${g(SWEAT.foamOpacityDark)}, ${g(SWEAT.foamOpacity)}, light);
 }
+float hzCrest(float z){
+  return ${g(SWEAT.crest.y0)} + ${g(SWEAT.crest.slope)} * max(z - ${g(SWEAT.crest.z0)}, 0.0);
+}
 vec3 hzSweatZone(vec3 p, int spot){
   if (spot < 0 || spot > ${SPOT.croup}) return vec3(0.0);
+  float top = hzLegTop(p.z);
   float pad = hzBand(p.z, ${g(SWEAT.saddle.z0)}, ${g(SWEAT.saddle.z1)}, ${g(SWEAT.saddle.edge)}) * smoothstep(${g(SWEAT.saddle.y0)}, ${g(SWEAT.saddle.y1)}, p.y);
-  float girth = hzBand(p.z, ${g(SWEAT.girth.z0)}, ${g(SWEAT.girth.z1)}, ${g(SWEAT.girth.edge)});
-  float neck = hzBand(p.z, ${g(SWEAT.neck.z0)}, ${g(SWEAT.neck.z1)}, ${g(SWEAT.neck.edge)}) * smoothstep(${g(SWEAT.neck.y0)}, ${g(SWEAT.neck.y1)}, p.y) * smoothstep(${g(SWEAT.neck.x0)}, ${g(SWEAT.neck.x1)}, abs(p.x));
-  float chest = hzBand(p.z, ${g(SWEAT.chest.z0)}, ${g(SWEAT.chest.z1)}, ${g(SWEAT.chest.edge)}) * hzBand(p.y, ${g(SWEAT.chest.y0)}, ${g(SWEAT.chest.y1)}, ${g(SWEAT.chest.ye)});
+  float girth = hzBand(p.z, ${g(SWEAT.girth.z0)}, ${g(SWEAT.girth.z1)}, ${g(SWEAT.girth.edge)}) * smoothstep(top + ${g(SWEAT.girth.low[0])}, top + ${g(SWEAT.girth.low[1])}, p.y) * (1.0 - smoothstep(${g(SWEAT.girth.high[0])}, ${g(SWEAT.girth.high[1])}, p.y));
+  float depth = hzCrest(p.z) - p.y;
+  float neckZ = hzBand(p.z, ${g(SWEAT.neck.z0)}, ${g(SWEAT.neck.z1)}, ${g(SWEAT.neck.edge)}) * smoothstep(${g(SWEAT.neck.x0)}, ${g(SWEAT.neck.x1)}, abs(p.x));
+  float neck = neckZ * (1.0 - smoothstep(${g(SWEAT.neck.depth[0])}, ${g(SWEAT.neck.depth[1])}, depth));
+  float neckFoam = neckZ * hzBand(depth, ${g(SWEAT.neck.foamDepth[0])}, ${g(SWEAT.neck.foamDepth[1])}, ${g(SWEAT.neck.foamEdge)});
+  float cz = (p.z - ${g(SWEAT.chest.z)}) / ${g(SWEAT.chest.rz)};
+  float cy = (p.y - ${g(SWEAT.chest.y)}) / ${g(SWEAT.chest.ry)};
+  float chest = 1.0 - smoothstep(${g(SWEAT.chest.inner)}, 1.0, cz * cz + cy * cy);
   float rim = pad * smoothstep(${g(SWEAT.saddle.z1 - SWEAT.saddle.rim - SWEAT.saddle.rimEdge)}, ${g(SWEAT.saddle.z1 - SWEAT.saddle.rim + SWEAT.saddle.rimEdge)}, p.z);
-  float fade = smoothstep(hzLegTop(p.z) + ${g(SWEAT.legFade[0])}, hzLegTop(p.z) + ${g(SWEAT.legFade[1])}, p.y);
+  float girthFoam = girth * (1.0 - smoothstep(top + ${g(SWEAT.girth.foamLow[0])}, top + ${g(SWEAT.girth.foamLow[1])}, p.y));
+  float fade = smoothstep(top + ${g(SWEAT.legFade[0])}, top + ${g(SWEAT.legFade[1])}, p.y);
   float mask = max(max(pad, girth), max(neck, chest)) * fade;
-  return vec3(mask, min(max(max(girth, neck), rim) * fade, mask), max(max(pad, girth), neck) * fade);
+  return vec3(mask, min(max(max(girthFoam, neckFoam), rim) * fade, mask), max(max(pad, girth), neck) * fade);
 }
 `;
 
@@ -439,7 +519,7 @@ vec3 hzSweatZone(vec3 p, int spot){
 
 export const WET = Object.freeze({
   // the colour is scaled by one factor (the hue stays): dark coats keep more, light coats get darker
-  scale: Object.freeze([0.5, 0.37]),
+  scale: Object.freeze([0.5, 0.33]),
   scaleLuma: Object.freeze([0.1, 0.6]),
   gloss: 0.9,
   clump: 0.25,
@@ -455,8 +535,9 @@ export const WET = Object.freeze({
   broadPower: 16,
   broadGain: 0.08,
   broadGainShine: 0.5,
-  lightGain: 14,
+  lightGain: 4,
   lightGainShine: 5,
+  specCap: 0.4,
   faceFront: 0.25,
 });
 
@@ -576,6 +657,12 @@ export function sanitizeLook(prev, look) {
 export const BLANKET = Object.freeze({
   body: Object.freeze([0.16, 0.32, 0.68]),
   trim: Object.freeze([0.95, 0.8, 0.35]),
+});
+
+/** The blanket colours in linear rgb (the vertex colours of the shell are linear). */
+export const BLANKET_LINEAR = Object.freeze({
+  body: Object.freeze(linearOf(BLANKET.body)),
+  trim: Object.freeze(linearOf(BLANKET.trim)),
 });
 
 /**

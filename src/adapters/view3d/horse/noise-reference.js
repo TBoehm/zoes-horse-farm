@@ -17,7 +17,7 @@ const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const C_X = 1 / 6;
 const C_Y = 1 / 3;
 const N_ = 0.142857142857;
-const NS = [N_ * 2, N_ * 0.5 - 1, F(N_)];
+const NS = [F(F(N_) * 2), F(F(F(N_) * 0.5) - 1), F(N_)];
 
 /** The noise (about -1..1) at a point: the same function as `hzNoise`. */
 export function simplexNoise(vx, vy, vz) {
@@ -44,9 +44,11 @@ export function simplexNoise(vx, vy, vz) {
   const j = p.map((v) => v - 49 * Math.floor(F(F(v * NS[2]) * NS[2])));
   const xi = j.map((v) => Math.floor(F(v * NS[2])));
   const yi = j.map((v, k) => Math.floor(v - 7 * xi[k]));
-  const x = xi.map((v) => v * NS[0] + NS[1]);
-  const y = yi.map((v) => v * NS[0] + NS[1]);
-  const h = x.map((v, k) => 1 - Math.abs(v) - Math.abs(y[k]));
+  // the grid of gradients lies on |x| + |y| = 1 for a whole class of cells: whether `h` is 0 or a
+  // hair above or below decides the gradient, so these values are rounded to 32 bits as well
+  const x = xi.map((v) => F(F(v * NS[0]) + NS[1]));
+  const y = yi.map((v) => F(F(v * NS[0]) + NS[1]));
+  const h = x.map((v, k) => F(F(1 - Math.abs(v)) - Math.abs(y[k])));
   const gradients = lanes.map((k) => {
     const shift = -step(h[k], 0);
     const gx = x[k] + (Math.floor(x[k]) * 2 + 1) * shift;

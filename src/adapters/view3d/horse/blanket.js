@@ -12,8 +12,7 @@
 // edge ends at the withers, at the sides it covers the shoulder to the girth, below it ends behind
 // the elbows; the rear edge ends in front of the tail root, at the sides over the haunch, below in
 // front of the fold of the stifle. A pony is made from the same table through `profile.place`.
-import * as THREE from 'three';
-import { BLANKET } from './care-look.js';
+import { BLANKET_LINEAR } from './care-look.js';
 import { TORSO_Z0, TORSO_Z1, makeTorso } from './geometry.js';
 import { MeshBuilder, buildShell } from './loft.js';
 import { lerp, smoothstep, table } from './math.js';
@@ -42,7 +41,7 @@ const FRONT = table([
   [-1, 0.16],
   [-0.5, 0.22],
   [-0.2, 0.36],
-  [0, 0.74],
+  [0, 0.7],
   [0.15, 0.58],
   [0.3, 0.52],
   [0.5, 0.46],
@@ -65,10 +64,6 @@ export function blanketEdges(a) {
 }
 
 const TAU = Math.PI * 2;
-const linear = (srgb) => {
-  const c = new THREE.Color().setRGB(srgb[0], srgb[1], srgb[2], THREE.SRGBColorSpace);
-  return [c.r, c.g, c.b];
-};
 // The trim is two rows of vertices at each edge (colour of the trim) and a third row a few millimetres
 // further in (colour of the cloth), so the colour changes within `TRIM_SEAM`, also on the coarse grid.
 const TRIM_WIDTH = 0.02; // m
@@ -89,7 +84,7 @@ function rowFraction(i, rows, span) {
 }
 
 /** Distance of the inside of the cloth from the torso at z: higher over the shoulder blade. */
-export function insetAt(z) {
+function insetAt(z) {
   const { inset, shoulderLift, shoulderFrom, shoulderTo } = BLANKET_FIT;
   return inset + shoulderLift * smoothstep(shoulderFrom, shoulderTo, z);
 }
@@ -101,8 +96,7 @@ export function insetAt(z) {
 export function buildBlanketGeometry(boneIndex, level = 'medium', profile = PROFILES.horse) {
   const [rows, columns] = BLANKET_GRID[level] ?? BLANKET_GRID.medium;
   const builder = new MeshBuilder(boneIndex, { color: 3 }, { place: profile.place });
-  const body = linear(BLANKET.body);
-  const trim = linear(BLANKET.trim);
+  const { body, trim } = BLANKET_LINEAR;
   const torso = makeTorso();
   const zAt = (su, sv) => {
     const { front, rear } = blanketEdges(sv * TAU);

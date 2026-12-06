@@ -16,10 +16,12 @@ import {
   WET,
   bayer8,
   createLook,
+  crestY,
   createShine,
   dirtColor,
   dirtCover,
   dirtOpacity,
+  dirtEdge,
   dirtThreshold,
   dirtTop,
   dirtUniform,
@@ -255,7 +257,7 @@ describe('dirt', () => {
       }
     }
     // no number `u` (0..1) plus the soft edge reaches the threshold of a clean spot
-    expect(dirtThreshold(0)).toBeGreaterThanOrEqual(1 + DIRT.edge);
+    expect(dirtThreshold(0)).toBeGreaterThanOrEqual(1 + Math.max(DIRT.edge, DIRT.edgeSoft));
   });
 
   it('makes every stroke show: the area that dirt covers grows in steps, the first one is large', () => {
@@ -305,7 +307,7 @@ describe('dirt', () => {
     // the head, the hair, the hooves and the legs are small: they get more area, at every height
     const head = SPOTS.indexOf('head');
     expect(dirtWeight(2.0, head)).toBe(dirtWeight(0.3, head));
-    for (const name of ['head', 'mane', 'tail', 'hoofFL', 'hoofHR', 'legFL']) {
+    for (const name of ['head', 'mane', 'hoofFL', 'hoofHR']) {
       expect(dirtWeight(1.2, SPOTS.indexOf(name)), name).toBeGreaterThan(1);
     }
     // no spot gets all or nothing: the cover at full dirt stays in 0.05 .. cap
@@ -316,6 +318,28 @@ describe('dirt', () => {
         expect(cover).toBeLessThanOrEqual(DIRT.cap);
       }
     }
+  });
+
+  it('makes mud socks: solid mud from the hoof up, a few splashes at the knee, soft patch borders', () => {
+    for (const name of ['legFL', 'legFR', 'legHL', 'legHR']) {
+      const leg = SPOTS.indexOf(name);
+      expect(dirtCover(1, dirtWeight(0.1, leg)), name).toBeGreaterThanOrEqual(0.85);
+      expect(dirtCover(1, dirtWeight(0.8, leg)), name).toBeLessThanOrEqual(0.35);
+      let last = Infinity;
+      for (let y = 0; y <= 0.9; y += 0.05) {
+        const w = dirtWeight(y, leg);
+        expect(w, `${name} ${y}`).toBeLessThanOrEqual(last + 1e-9);
+        last = w;
+      }
+      expect(dirtEdge(leg)).toBe(DIRT.edgeSoft);
+    }
+    // the tail takes most at its tip (low), little at its root; legs and tail have wider rims
+    const tail = SPOTS.indexOf('tail');
+    expect(dirtWeight(0.6, tail)).toBeGreaterThan(1.5 * dirtWeight(1.5, tail));
+    expect(dirtEdge(tail)).toBe(DIRT.edgeSoft);
+    expect(dirtEdge(SPOTS.indexOf('mane'))).toBe(DIRT.edge);
+    expect(dirtEdge(SPOTS.indexOf('backBelly'))).toBe(DIRT.edge);
+    expect(DIRT.edgeSoft).toBeGreaterThanOrEqual(2 * DIRT.edge);
   });
 
   it('lays a smooth dust film on the top line: it grows with the amount, has no edges, never exceeds it', () => {
@@ -381,11 +405,11 @@ describe('dirt', () => {
         expect(deltaE(ground, dirty), `${coat} ${key}`).toBeGreaterThanOrEqual(15);
       }
     }
-    // the dust film of the top line, thin as it is, still shows on the ground of every coat (delta E 5 or more)
+    // the dust film of the top line, thin as it is, still shows on the ground of every coat (delta E 6 or more)
     for (const coat of COATS) {
       const ground = linearOf(coatParams(coat).base);
       const dusty = mix(ground, DUST_COLOR, DIRT.opacityTop);
-      expect(deltaE(ground, dusty), `${coat} dust`).toBeGreaterThanOrEqual(5);
+      expect(deltaE(ground, dusty), `${coat} dust`).toBeGreaterThanOrEqual(6);
     }
     // earth is a brown: lighter than black and darker than white
     expect(luma(DIRT_COLOR)).toBeGreaterThan(0.1);
@@ -485,14 +509,65 @@ describe('sweat', () => {
     expect(SWEAT.saddle.rim).toBeLessThanOrEqual(0.06);
   });
 
-  it('draws the lather as a few soft patches that hang together, not as dashes or dots', () => {
-    // broad noise (a patch of 5 to 20 cm), at most a little stretched, with a soft edge
-    for (const scale of SWEAT.foamScale) {
-      expect(scale).toBeGreaterThanOrEqual(4);
-      expect(scale).toBeLessThanOrEqual(15);
-    }
-    expect(Math.max(...SWEAT.foamScale) / Math.min(...SWEAT.foamScale)).toBeLessThanOrEqual(2);
+  it('draws the lather as streaks along its band: noise stretched along the band, a soft edge', () => {
+    // the noise is at least five times finer across the band than along it, so a patch is an
+    // elongated streak (3 to 4 cm across, 20 cm along), never a round spot
+    expect(SWEAT.foamAcross / SWEAT.foamAlong).toBeGreaterThanOrEqual(5);
+    expect(SWEAT.foamAlong).toBeGreaterThanOrEqual(3);
+    expect(SWEAT.foamAcross).toBeLessThanOrEqual(60);
     expect(SWEAT.foamEdge[1] - SWEAT.foamEdge[0]).toBeGreaterThanOrEqual(0.2);
+  });
+
+  it('keeps the lather in narrow connected bands where the tack rubs, never in the open neck', () => {
+    // the crest line follows the top of the neck; the lather is a strip below it
+    expect(crestY(0.5)).toBeCloseTo(SWEAT.crest.y0, 9);
+    expect(crestY(1.3)).toBeGreaterThan(crestY(0.9));
+    const crest = crestY(1.0);
+    expect(sweatFoam(rest(0.1, crest - 0.08, 1.0), NONE, NO_FACE)).toBeGreaterThan(0.5);
+    // the open middle of the neck and its lower half carry none
+    for (const depth of [0.2, 0.3, 0.45]) {
+      expect(sweatFoam(rest(0.12, crest - depth, 1.0), NONE, NO_FACE), String(depth)).toBe(0);
+    }
+    // everywhere on the body that the lather reaches lies in one of the bands: the strip below the
+    // crest (at most 17 cm deep), the girth, or the rim of the saddle area (a 6 cm margin included)
+    const N = SWEAT.neck;
+    for (let z = -0.4; z <= 1.5; z += 0.02) {
+      for (let y = 0.8; y <= 2.2; y += 0.02) {
+        const foam = sweatFoam(rest(0.12, y, z), NONE, NO_FACE);
+        if (foam < 0.05) continue;
+        const inNeck =
+          crestY(z) - y >= N.foamDepth[0] - 0.06 && crestY(z) - y <= N.foamDepth[1] + 0.06;
+        const inGirth = z >= SWEAT.girth.z0 - 0.1 && z <= SWEAT.girth.z1 + 0.1;
+        const inRim = Math.abs(z - SWEAT.saddle.z1) <= SWEAT.saddle.rim + 0.06;
+        expect(inNeck || inGirth || inRim, `${z.toFixed(2)} ${y.toFixed(2)}`).toBe(true);
+      }
+    }
+  });
+
+  it('shapes the sweat from smooth fields: no box edge, no corner, no near-black blob at the belly', () => {
+    // no step larger than 0.2 between two points a centimetre apart, over the whole side of the horse
+    for (const along of ['y', 'z']) {
+      for (let a = -0.4; a <= 2.2; a += 0.05) {
+        let last = null;
+        for (let b = 0.7; b <= 2.2; b += 0.01) {
+          const p = along === 'y' ? rest(0.15, b, a) : rest(0.15, a, b - 0.4);
+          if (spotAt(p, NONE, NO_FACE) > SPOT.croup) {
+            last = null; // the head and the legs are separate spots: they carry no sweat at all
+            continue;
+          }
+          const m = sweatMask(p, NONE, NO_FACE);
+          if (last !== null) expect(Math.abs(m - last), `${along} ${a} ${b}`).toBeLessThan(0.2);
+          last = m;
+        }
+      }
+    }
+    // the girth fades out before the belly line, the chest is an ellipse that fades out radially
+    const top = legTop(0.34);
+    expect(sweatMask(rest(0.24, top + 0.03, 0.34), NONE, NO_FACE)).toBeLessThan(0.1);
+    expect(sweatMask(rest(0.12, 1.33 + 0.2, 0.8 + 0.15), NONE, NO_FACE)).toBeLessThan(0.1);
+    expect(SWEAT.girth.edge).toBeGreaterThanOrEqual(0.08);
+    expect(SWEAT.neck.edge).toBeGreaterThanOrEqual(0.08);
+    expect(SWEAT.neck.depth[1] - SWEAT.neck.depth[0]).toBeGreaterThanOrEqual(0.15);
   });
 
   it('shows the lather faintly on a dark coat and more on a light one', () => {
@@ -527,6 +602,22 @@ describe('wet fur', () => {
       }
     }
     expect(WET.gloss).toBeGreaterThan(0.5);
+  });
+
+  it('darkens a light coat a good deal at full wetness (the shine must not make it look like metal)', () => {
+    for (const coat of ['grey', 'palomino', 'dun']) {
+      const dry = linearOf(coatParams(coat).base);
+      expect(luma(wetColor(dry, 1)), coat).toBeLessThanOrEqual(luma(dry) * 0.55);
+    }
+  });
+
+  it('keeps the shine of wet fur small and capped, so a light coat cannot clip to white', () => {
+    // the light-coat boost of the sharp lobe is modest, the added light has a soft cap, and the broad
+    // lobe of wet fur is faint (the happy shine has its own, stronger one)
+    expect(WET.lightGain).toBeLessThanOrEqual(6);
+    expect(WET.broadGain).toBeLessThanOrEqual(0.1);
+    expect(WET.specCap).toBeLessThanOrEqual(0.5);
+    expect(WET.specCap).toBeGreaterThan(0);
   });
 });
 
@@ -703,18 +794,28 @@ describe('gear', () => {
   it('fades the saddle gear in steadily inside a short dithered phase: 0 at t = 0, 1 at t = 1', () => {
     expect(tackFade(0)).toBe(0);
     expect(tackFade(1)).toBe(1);
-    // the phase is a third of the saddling at most, and a frame of 1/60 of it changes at most 1/20
+    // the phase is a third of the saddling at most
     expect(TACK_FADE[1] - TACK_FADE[0]).toBeLessThanOrEqual(0.4);
     let last = 0;
     for (let t = 0.01; t <= 1.0001; t += 0.01) {
       const v = tackFade(t);
       if (t > TACK_FADE[0] + 0.011 && t < TACK_FADE[1] - 0.011) expect(v).toBeGreaterThan(last);
       else expect(v).toBeGreaterThanOrEqual(last);
-      expect(v - last).toBeLessThan(0.05 + 1e-9);
       last = v;
     }
     expect(tackFade(TACK_FADE[0])).toBe(0);
     expect(tackFade(TACK_FADE[1])).toBe(1);
+  });
+
+  it('changes the fade by at most 1/20 in one frame of 1/60 of the saddling (the pattern has 64 levels)', () => {
+    let worst = 0;
+    for (let t = 0; t <= 1; t += 1 / 600) {
+      const step = tackFade(Math.min(t + 1 / 60, 1)) - tackFade(t);
+      worst = Math.max(worst, step);
+    }
+    expect(worst).toBeLessThanOrEqual(0.05);
+    // a frame crosses three levels of the 8 x 8 pattern at most
+    expect(worst * 64).toBeLessThanOrEqual(3 + 1e-9);
   });
 
   it('limits a number to 0..1 and makes everything that is not a finite number 0', () => {
