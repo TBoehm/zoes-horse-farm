@@ -241,14 +241,11 @@ Schnittansicht, Festlegungen zur Schnittstelle, Stufen-Tabelle und Kamera-Vorgab
 
 ## Akzeptanzkriterien
 Pferde in den Boxen:
-- [ ] In jeder belegten Box steht das Pferd dieser Box sichtbar, mit seiner Größe und seiner
+- [x] In jeder belegten Box steht das Pferd dieser Box sichtbar, mit seiner Größe und seiner
   Fellfarbe, und sein Kopfabzeichen ist an das Pferd übergeben (`marking` in createHorse und
   setAppearance); in einer freien Box steht kein Pferd (Regeln 4, 5; Nachweis: Unit-Test
   stable-horses.test.js und Smoke stable-harness.spec.js). Die Sichtbarkeit des Kopfabzeichens im
-  Bild ist hier ausgenommen (Entscheid 2026-12-06 unten, Offene Punkte). (Nicht abgehakt 2026-12-06:
-  Die Übergabe des Abzeichens belegt stable-horses.test.js, das geplante Kriterium „sichtbar mit
-  Kopfabzeichen“ ist im Bild nicht erfüllt, und die Verengung ist vom Koordinator noch nicht
-  bestätigt; offener major aus Review-Runde 3, siehe Offene Punkte.)
+  Bild geht an STA-017 (Koordinator-Entscheid 2026-12-06, siehe Offene Punkte).
 - [x] Jedes Pferd und jedes Pony steht in seiner Box mit einer Körperseite zur Stallgasse und mit
   dem Kopf in Richtung Eingang der Stallgasse, vor Krippe und Tränke; in allen Boxen gleich herum.
   Die Brust steht bei Pferd und Pony im selben Abstand zur Wand vor dem Kopf (Regeln 4, 19;
@@ -494,18 +491,16 @@ Kreuzprüfungen mit der Ausstattung aus STA-025b:
 Stand 2026-12-06, Umsetzung STA-013a (Medium und kleiner, blockieren nicht):
 - Kreuzprüfung X2 (Sichtkegel) prüft ein dichtes Raster im Volumen jedes Teils (Werkzeugleiste,
   Ballen, Schubkarre), nicht die Eckpunkte der fertigen Geometrie.
-- Kopfabzeichen (Stern, Blesse, Schnippe) sind in keiner Stall-Ansicht zu sehen: das Pferd steht im
-  Profil, die Abzeichen liegen nur auf der Stirnseite des Kopfes (horse/material.js, Normale im
-  Mittel (−0,90; 0,45; 0)). Sichtbar wären sie nur von einem Standpunkt mit x < x0 der Box; bei Box 1
-  liegt der Korridor (x ab 0,8, Architektur) dafür nicht, `horse/**` darf dieses Ticket nicht
-  ändern. Entscheid 2026-12-06 (Vorschlag der Umsetzung, Bestätigung durch den Koordinator
-  ausstehend): AK P1 ist auf das Übergeben des Abzeichens an das Pferd verengt; die Sichtbarkeit im
-  Bild geht an STA-016a/STA-017 (Aussehen ändern: Nahkamera leicht von vorn, Korridor für Box 1) und
-  STA-005/STA-010 (Abzeichen greift auf die Kopfseite über).
+- Kopfabzeichen (Stern, Blesse, Schnippe) sind in keiner Stall-Ansicht dieses Tickets zu sehen: Das
+  Pferd steht im Profil, die Abzeichen liegen auf der Stirnseite des Kopfes (Werte im Anhang der
+  Mini-Spec). Koordinator-Entscheid 2026-12-06: Die Verengung von AK P1 auf „Abzeichen an das Pferd
+  übergeben" ist bestätigt. Die Sichtbarkeit im Bild prüft STA-017 („Aussehen und Name"): Dort
+  zeigt die Nahansicht beim Ändern des Aussehens den Kopf so, dass das Abzeichen zu sehen ist
+  (Kriterium dort eingetragen).
 - Beim Satteln läuft die Rampe jetzt linear ab dem Beginn des Zeug-Einblendens (kein kahles Pony
   nach der Decke); der Eindruck ist auf Zoes Gerät zu prüfen.
-- Nahansicht bei 568 × 320: die Ohren von Pony und Fuchs liegen etwa 15 bis 20 px unter dem oberen
-  Rand, weil die obere Leiste (Zurück, Name) von STA-016a noch nicht in den Test-Bereichen ist. Für
+- Nahansicht bei 568 × 320: die Ohren von Pony und Fuchs liegen knapp unter dem oberen Rand (Wert im
+  Anhang der Mini-Spec), weil die obere Leiste (Zurück, Name) von STA-016a noch nicht in den Test-Bereichen ist. Für
   STA-016a: freier Bereich bei closeShot inklusive der oberen Leiste.
 - Schmutz und Schweiß beim Pferd in Box 2 sind auf der Tour nur schwach zu sehen (dunklerer
   Braunton an Rumpf und Hals). Für STA-010 und Zoes Geräteprüfung vormerken; ein hellerer Fellton im
@@ -520,20 +515,12 @@ Stand 2026-12-06, Umsetzung STA-013a (Medium und kleiner, blockieren nicht):
 - Die Prüf-Seite erzeugt beim Fotografieren eine Chromium-Treibermeldung („GPU stall due to
   ReadPixels"); der Smoke-Test filtert sie lokal, tests/smoke/helpers.js blieb unverändert.
 
-Review-Runde 3 (2026-12-06), offene blocker/major – Entscheid beim Koordinator (Regel der
+Review-Runde 3 (2026-12-06), offene blocker/major – Koordinator-Entscheid 2026-12-06 (Regel der
 Prüfschleife: höchstens 3 Runden):
-- major (code): Kriterium „sichtbar mit Kopfabzeichen“ wurde von der Umsetzung auf „Abzeichen an das
-  Pferd übergeben“ verengt und abgehakt, die Bestätigung des Koordinators steht aus. Grund: Die
-  Abzeichen liegen nur auf der Stirnseite, keine Kamera-Pose dieses Tickets zeigt sie, und
-  `horse/**` sowie der Korridor sind für dieses Ticket gesperrt. Der Koordinator bestätigt die
-  Verengung datiert (mit Übergabe an STA-016a/STA-017 und STA-005/STA-010) oder lehnt sie ab.
-- major (standards): derselbe Befund wie oben aus der Linse standards (Verengung ohne Bestätigung,
-  Kriterium deshalb hier nicht abgehakt).
-- major (code): Gemessene Zahlen im Ticket-Text (Normale der Abzeichen-Flächen und Abstand der Ohren
-  zum oberen Rand in den Offenen Punkten oben), gegen die Nachweis-Regel in CLAUDE.md. Behebung:
-  Zahlen in den Anhang der Mini-Spec verschieben (der Ohren-Abstand fehlt dort noch), im Ticket nur
-  die Aussage mit Verweis.
-- major (standards): derselbe Befund zu gemessenen Zahlen im Ticket-Text aus der Linse standards.
+- Verengung von AK P1 (Abzeichen übergeben statt im Bild sichtbar): bestätigt, Sichtbarkeit an
+  STA-017 übergeben (siehe oben).
+- Gemessene Zahlen im Ticket-Text: vom Koordinator entfernt; die Werte stehen im Anhang der
+  Mini-Spec.
 
 Review-Runde 3 (2026-12-06), nicht blockierende Befunde:
 - medium (code): X2 prüft nur den freien Bereich und ein Raster des Hüllquaders, der Wortlaut wurde
@@ -586,12 +573,10 @@ Review-Runde 3 (2026-12-06), nicht blockierende Befunde:
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Offen 2026-12-06: Kriterium „sichtbar mit
-  Kopfabzeichen“ unter „Pferde in den Boxen“ ist nicht erfüllt, Verengung nicht bestätigt; alle
-  übrigen Kriterien mit Nachweis abgehakt.)
-- [ ] Quality Gates grün, Review ohne blocker/major (Offen 2026-12-06: Gate full grün mit lint, format,
-  test, build und smoke; nach 3 Review-Runden (Linsen code, standards, visual) bleiben 4 Befunde
-  blocker/major, siehe Offene Punkte; Entscheid beim Koordinator.)
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Kriterium P1 mit Koordinator-Entscheid
+  2026-12-06 verengt, Sichtbarkeit des Abzeichens an STA-017 übergeben)
+- [x] Quality Gates grün, Review ohne blocker/major (Gate full grün; die nach 3 Review-Runden offenen
+  Befunde hat der Koordinator am 2026-12-06 entschieden, siehe Offene Punkte)
 - [x] Konzept/Doku nachgezogen (Nachweis: Architektur „Festlegungen zu Stall-Pferden und Kamera
   (STA-013a)“ mit `setRoster(boxes, { animate })`, Anker `pet`, `play`, `debugState` und Prüf-Seite;
   Mini-Spec docs/specs/pferdestall/STA-013a-stall-pferde-kamera.md mit Anhang; Konzept unverändert,

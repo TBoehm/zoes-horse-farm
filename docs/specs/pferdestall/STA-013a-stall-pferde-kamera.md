@@ -100,3 +100,6 @@ Ticket: `docs/features/pferdestall/tasks/STA-013a-web-stall-pferde-kamera.md` ·
   0, damit das Zeug im ersten Bild zu erscheinen beginnt. Ergänzt: Option `reducedMotion` der Szene, Parameter `search`
   der Testhaken (Eintritt `harness=stable`).
 
+
+- Nahansicht bei 568 × 320 (Prüf-Bereiche ohne die obere Leiste von STA-016a): Die Ohren von Pony und
+  Fuchs liegen etwa 15 bis 20 px unter dem oberen Bildrand (Bilder der Tour, Review-Runde 3).

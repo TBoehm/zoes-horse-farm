@@ -168,6 +168,12 @@ Testhaken; Bildschirmfotos kommen nur zusätzlich dazu.
   abgeschnitten oder vom Bedienfeld verdeckt (Regel 36; Nachweis: Smoke stable-appearance.spec.js).
 - [ ] Eine neue Fellfarbe oder ein neues Abzeichen ist sofort am Pferd in der Box zu sehen, bei
   Pferd und Pony (Regel 11; Nachweis: Smoke stable-appearance.spec.js).
+- [ ] Aus STA-013a übernommen (Koordinator-Entscheid 2026-12-06): Beim Ändern des Aussehens zeigt
+  die Ansicht den Kopf des Pferdes bzw. Ponys so weit von vorn, dass Stern, Blesse und Schnippe im
+  Bild zu erkennen sind, in jeder Box, auch in Box 1. Die Stall-Pferde stehen im Profil, und die
+  Abzeichen liegen auf der Stirnseite; dafür darf dieses Ticket eine eigene Kamera-Pose in
+  stable-camera.js ergänzen (Regel 11; Nachweis: Unit-Test stable-camera.test.js mit Sichtstrahl
+  auf die Stirn und Smoke stable-appearance.spec.js).
 - [ ] Der Name darf 1 bis 16 Zeichen lang sein; Leerzeichen am Anfang und Ende werden entfernt. Eine
   danach leere oder zu lange Eingabe wird nicht gespeichert: Das Pferd behält den letzten gültigen
   Namen, auch wenn das Kind danach „Zurück" bzw. „Weiter" tippt (Regel 11, SRT-Regel 43; Nachweis:
