@@ -1,7 +1,7 @@
 ---
 id: STA-025a
 title: Asset-Weg für Texturen und Stil-Prüfpunkt – echte Material-Texturen im Stall
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -369,142 +369,142 @@ Beispiel-Bestand: Box 1 Brauner, 2 Fuchs, 3 Schimmel, 4 Palomino-Pony, 5 Schecke
 
 ## Akzeptanzkriterien
 ### Freie Assets: Lizenz, Register, Dateien
-- [ ] Jede Datei unter `public/media/` hat genau einen Eintrag in `assets/manifest.json`, und jeder
+- [x] Jede Datei unter `public/media/` hat genau einen Eintrag in `assets/manifest.json`, und jeder
   Eintrag hat seine Dateien. Die Assets sind genau die sieben Texturen aus „Freie Assets dieses
-  Tickets"; es gibt kein Modell (Datei-Test `tests/build/asset-files.test.js`) (SRT-Regel 2).
-- [ ] Jeder Eintrag nennt Titel, Quelle, Download-URL, Autor, Lizenz `CC0-1.0` mit Link,
+  Tickets"; es gibt kein Modell (Datei-Test `tests/build/asset-files.test.js`) (SRT-Regel 2). (Nachweis: `tests/build/asset-files.test.js` („contains exactly the seven stable textures and no model“, „has no validation errors“), Gate test)
+- [x] Jeder Eintrag nennt Titel, Quelle, Download-URL, Autor, Lizenz `CC0-1.0` mit Link,
   Abrufdatum, sha256 der Quelle, Änderungen, Rezept, Ersatz, Stufen und je Datei Pfad, Bytes,
-  sha256 und Kante (`validateRegister` am echten Register ohne Fehler) (SRT-Regel 2).
-- [ ] `assets/CREDITS.md` nennt jede ID und jede Quelle des Registers (Datei-Test) (SRT-Regel 2).
-- [ ] `validateRegister` meldet als Fehler (je Fall ein Unit-Test): Datei ohne Eintrag, Eintrag ohne
+  sha256 und Kante (`validateRegister` am echten Register ohne Fehler) (SRT-Regel 2). (Nachweis: `tests/build/asset-files.test.js` („has no validation errors“), Pflichtfelder in `scripts/assets/asset-register.mjs` (`REQUIRED`), Gate test)
+- [x] `assets/CREDITS.md` nennt jede ID und jede Quelle des Registers (Datei-Test) (SRT-Regel 2). (Nachweis: `tests/build/asset-files.test.js` („lists every id and source in CREDITS.md“))
+- [x] `validateRegister` meldet als Fehler (je Fall ein Unit-Test): Datei ohne Eintrag, Eintrag ohne
   Datei, eine Lizenz außer `CC0-1.0` und `CC-BY-4.0` (z. B. NC, ND, unbekannt), ein fehlendes
   Pflichtfeld, eine Datei oder Summe über der Obergrenze, einen sha256 in falscher Form
-  (SRT-Regel 2).
-- [ ] Hosts: `validateRegister` prüft `source` nur gegen die Seiten-Hosts und `download` nur gegen
+  (SRT-Regel 2). (Nachweis: `tests/build/asset-register.test.js` (je Fehlerfall ein Test), Gate test)
+- [x] Hosts: `validateRegister` prüft `source` nur gegen die Seiten-Hosts und `download` nur gegen
   die Download-Hosts der Architektur, genau und nur über `https`; Subdomains gelten nur, wenn sie
   selbst gelistet sind. Unit-Tests: `download` auf `dl.polyhaven.org` gilt, `source` auf
   `dl.polyhaven.org` ist ein Fehler, `download` auf `polyhaven.com.example.org`, auf
   `x.dl.polyhaven.org`, über `http` und auf `opengameart.org` außerhalb von
-  `/sites/default/files/` sind Fehler (SRT-Regel 2).
-- [ ] Die eingecheckten Dateien stimmen mit dem Register überein (sha256, Bytes), und jede
-  WebP-Datei hat die Kante ihres Namens (aus dem RIFF-Kopf) (Datei-Test) (SRT-Regel 2).
-- [ ] Plan und Register stimmen genau überein: Für jede Stufe nennt `stableAssetPlan(level)` genau
+  `/sites/default/files/` sind Fehler (SRT-Regel 2). (Nachweis: `tests/build/asset-register.test.js`, Block „validateRegister hosts“)
+- [x] Die eingecheckten Dateien stimmen mit dem Register überein (sha256, Bytes), und jede
+  WebP-Datei hat die Kante ihres Namens (aus dem RIFF-Kopf) (Datei-Test) (SRT-Regel 2). (Nachweis: `tests/build/asset-files.test.js` („matches bytes and sha256 of every file“, „gives every WebP file the edge of its name and of the register“))
+- [x] Plan und Register stimmen genau überein: Für jede Stufe nennt `stableAssetPlan(level)` genau
   die IDs, deren Eintrag diese Stufe in `tiers` hat, mit der Kante der Datei für diese Stufe, und
   für jeden Eintrag des Plans ist `public/` + `assetUrl({ id, edge })` eine Datei des Registers
   (Datei-Test, beide Richtungen). Kein Code unter `src/` liest `assets/manifest.json`
-  (`grep -rn "manifest.json" src` leer) (Regel 9, SRT-Regel 2).
-- [ ] Größen: jede Textur-Datei ≤ 160 KiB, alle Stall-Dateien zusammen ≤ 512 KiB, alle Medien
-  ≤ 768 KiB (Datei-Test), der Precache nach `npm run build` ≤ 2 MiB (Regel 9).
-- [ ] Die Pipeline läuft nur aus `tools/asset-pipeline/` mit eigener Lock-Datei; `npm ci` im
+  (`grep -rn "manifest.json" src` leer) (Regel 9, SRT-Regel 2). (Nachweis: `tests/build/asset-files.test.js` („agrees with stableAssetPlan in both directions“, „registers exactly the files…“, „is not read by any code under src“); `grep -rn "manifest.json" src` leer)
+- [x] Größen: jede Textur-Datei ≤ 160 KiB, alle Stall-Dateien zusammen ≤ 512 KiB, alle Medien
+  ≤ 768 KiB (Datei-Test), der Precache nach `npm run build` ≤ 2 MiB (Regel 9). (Nachweis: `tests/build/asset-files.test.js` („keeps the size limits“); Smoke `pwa.spec.js` „the precache names every file of the asset register and stays under 2 MiB“ nach Gate build)
+- [x] Die Pipeline läuft nur aus `tools/asset-pipeline/` mit eigener Lock-Datei; `npm ci` im
   Projekt installiert sie nicht; heruntergeladene Dateien werden nur gelesen. `assets/README.md`
-  beschreibt den Ablauf (SRT-Regel 2).
+  beschreibt den Ablauf (SRT-Regel 2). (Nachweis: `tests/build/asset-files.test.js` („keeps the pipeline apart: own lock file, sharp not in the project“); `tools/asset-pipeline/fetch.mjs` liest Downloads nur; Ablauf in `assets/README.md`)
 
 ### Freie Assets: Laden, Offline, Ersatz, Freigabe
-- [ ] Testhaken: `__zhfTest.stable()` liefert zusätzlich genau das Feld `assets = { requested,
+- [x] Testhaken: `__zhfTest.stable()` liefert zusätzlich genau das Feld `assets = { requested,
   loaded, failed, pending }` aus `debugState().assets` der Stall-Szene; alle übrigen Felder aus
   STA-016 sind unverändert (Unit-Test in `test-hooks.test.js`: Schlüssel von `stable()` = die
-  aus STA-016 plus `assets`) (Regel 10).
-- [ ] Beim Betreten des Stalls über das Menü auf jeder Stufe meldet `__zhfTest.stable().assets`:
+  aus STA-016 plus `assets`) (Regel 10). (Nachweis: `src/adapters/platform/test-hooks.test.js`, Block „stable hook (STA-025a)“; da STA-016 noch fehlt, ist der Schlüssel-Satz heute genau `assets` (Architektur „Vorgezogene Umsetzung“))
+- [x] Beim Betreten des Stalls über das Menü auf jeder Stufe meldet `__zhfTest.stable().assets`:
   `failed` leer, `pending` 0, `loaded` = `stableAssetPlan(level)`; keine Antwort hat einen Status
   ≥ 400; es werden nur Dateien aus dem Register geladen, alle anderen Bild-, Modell-, Schrift- und
-  Klang-Dateien bleiben verboten (Smoke) (SRT-Regel 2).
-- [ ] Über zehn Wechsel zwischen Reitplatz und Stall wird jede Asset-Datei höchstens einmal
-  geladen (Smoke) (Regel 9).
-- [ ] Offline: Nach dem ersten Laden mit aktivem Service Worker und danach ohne Netz öffnet der
+  Klang-Dateien bleiben verboten (Smoke) (SRT-Regel 2). (Nachweis: Smoke `tests/smoke/stable-assets.spec.js` A1 je Stufe, Gate smoke; Betreten über `__zhfTest.useScene('stable')`, weil der Menü-Eintrag erst mit STA-016 kommt (Mini-Spec, Entscheidung „Vorgänger“))
+- [x] Über zehn Wechsel zwischen Reitplatz und Stall wird jede Asset-Datei höchstens einmal
+  geladen (Smoke) (Regel 9). (Nachweis: Smoke `tests/smoke/stable-assets.spec.js` A2, Gate smoke)
+- [x] Offline: Nach dem ersten Laden mit aktivem Service Worker und danach ohne Netz öffnet der
   Stall auf jeder Stufe mit allen Assets (`__zhfTest.stable().assets.failed` leer); `dist/sw.js`
-  nennt jede Datei des Registers (`pwa.spec.js`) (SRT-Regel 2, Konzept „offline").
-- [ ] Ersatz im Browser (Smoke): Sind alle Medien blockiert
+  nennt jede Datei des Registers (`pwa.spec.js`) (SRT-Regel 2, Konzept „offline"). (Nachweis: Smoke `tests/smoke/pwa.spec.js` („opens the stable with all of its texture files offline on low/medium/high“, „the precache names every file of the asset register…“), Gate smoke)
+- [x] Ersatz im Browser (Smoke): Sind alle Medien blockiert
   (`page.route('**/media/stable/**', r => r.abort())`), öffnet der Stall auf jeder Stufe trotzdem:
   Der Wechsel endet, kein Schleier bleibt stehen, `__zhfTest.stable().assets.failed` nennt alle
   IDs des Plans, kein Text für das Kind. Erlaubte Konsolen-Zeilen: je fehlender ID genau ein
   `console.warn` („Stable asset "<id>" failed, using the built-in shape"), dazu je blockierter
   Anfrage-URL unter `media/stable/` höchstens eine Zeile des Browsers „Failed to load resource"
   (z. B. `net::ERR_FAILED`); sonst keine Konsolen-Zeile (die Prüfung in `tests/smoke/helpers.js`
-  lässt genau diese Zeilen zu) (Regel 10).
+  lässt genau diese Zeilen zu) (Regel 10). (Nachweis: Smoke `tests/smoke/stable-assets.spec.js` A3 je Stufe (erlaubte Zeilen über `KNOWN_BROWSER_WARNINGS` und `allowBlockedMedia` in `tests/smoke/helpers.js`), Gate smoke)
 - [ ] Ersatz gleichwertig (Smoke, blockierte Medien gegen geladene Medien, je Stufe und feste
   Kamera): Dreiecke von Messbild A, Draw Calls von Messbild B („Stall ohne Pferde") und die Zahl
-  der Shader-Programme sind gleich (Regel 10).
-- [ ] Ersatz je Textur (Unit-Tests von `loadAssets` mit falschem `load`): eine fehlende, eine
+  der Shader-Programme sind gleich (Regel 10). (Offen: Der Smoke A3 vergleicht je Stufe nur die Zahl der Geometrien und der Shader-Programme; den Vergleich von Messbild A und B je fester Kamera gibt es nur als Messung im Scratch-Renderer (`render-sta025.mjs`, Anhang der Mini-Spec), nicht als Smoke. Die Kamera-Smokes mit `shot` legt laut Architektur „Vorgezogene Umsetzung“ STA-024 an)
+- [x] Ersatz je Textur (Unit-Tests von `loadAssets` mit falschem `load`): eine fehlende, eine
   kaputte Datei und das Zeitlimit von 8 s ergeben je genau diese ID in `failed`, die übrigen in
-  `textures`; `loadAssets` lehnt nie ab (Regel 10).
-- [ ] Ersatz in der Szene (Unit-Test von `createStableScene` mit `assets` mit einer ID in `failed`):
+  `textures`; `loadAssets` lehnt nie ab (Regel 10). (Nachweis: `src/adapters/view3d/assets/asset-loader.test.js` (fehlend, kaputt, gemeinsames Zeitlimit 8 s, nie ablehnend))
+- [x] Ersatz in der Szene (Unit-Test von `createStableScene` mit `assets` mit einer ID in `failed`):
   Diese Fläche trägt ihre Ersatz-Textur; Materialien, Meshes und Dreiecke sind dieselben wie ohne
   `failed`, und die zufallsgesteuerten Teile (Heu, Halme, Mist, Canvas-Holz und -Stroh) sind
-  dieselben (Regeln 4, 10).
-- [ ] Ohne Assets (Unit-Test): `createStableScene` mit `assets = null` und `loadTier = null` baut
+  dieselben (Regeln 4, 10). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js`, Block „texture files and stand-ins“ („reports loaded ids and failed ids…“, „keeps meshes, materials, triangles and the random parts the same…“))
+- [x] Ohne Assets (Unit-Test): `createStableScene` mit `assets = null` und `loadTier = null` baut
   den vollständigen Stall dieses Tickets (alle Meshes der Tabelle „Stufen, Materialien und Draw
   Calls" mit Ticket 025a, dieselben Dreiecke wie mit Assets), jede Fläche mit ihrer Ersatz-Textur
-  (Regel 10).
-- [ ] Freigabe: Nach dem Verlassen des Stalls liegen von ihm keine Geometrien, Materialien und
+  (Regel 10). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` („builds the full stable without assets and without loadTier, with stand-ins on every surface“))
+- [x] Freigabe: Nach dem Verlassen des Stalls liegen von ihm keine Geometrien, Materialien und
   Texturen mehr im Grafikspeicher, auch nicht von Assets und neuen Meshes; nach zehn Wechseln
   liegt nicht mehr im Grafikspeicher als nach dem ersten; im Stall mit allen Assets ist die Zahl
   der Texturen = Plan der Stufe plus die Punkt-Textur der Effekte (Ersatz-Texturen entstehen nur
-  für fehlende IDs und werden freigegeben, sobald die Datei-Textur sie ersetzt) (Regel 9).
-- [ ] Stufenwechsel im Stall (Unit-Tests mit falschem `loadTier` und `gpu-tracker`): Ein Wechsel
+  für fehlende IDs und werden freigegeben, sobald die Datei-Textur sie ersetzt) (Regel 9). (Nachweis: `stable-scene.test.js` („frees every texture on evictGpu…, and has the plan plus one“, „frees every texture on dispose…“), `scene-slot.test.js` („puts geometries and textures on the GPU and gives all of them back“), Smoke `stable-assets.spec.js` A2)
+- [x] Stufenwechsel im Stall (Unit-Tests mit falschem `loadTier` und `gpu-tracker`): Ein Wechsel
   zwischen „Niedrig", „Mittel" und „Hoch" in jede Richtung zeigt sofort die Meshes der neuen
   Stufe; Texturen derselben ID behalten bis zur Antwort von `loadTier` die alte Kante, neue IDs
   zeigen bis dahin ihre Ersatz-Textur; nach der Antwort trägt jede Fläche die Textur des Plans der
   neuen Stufe, und Texturen und Geometrie der alten Stufe sind freigegeben („Hoch → Niedrig gibt
-  die 512er frei") (Regel 9).
-- [ ] Stufenwechsel mit Fehlern (Unit-Tests): Meldet `loadTier` eine ID in `failed`, lehnt es
+  die 512er frei") (Regel 9). (Nachweis: `stable-scene.test.js` („shows the new level at once, keeps the old texture of an id until the answer…“, „starts ids that were not in the old plan as stand-ins…“, „works in every direction…“))
+- [x] Stufenwechsel mit Fehlern (Unit-Tests): Meldet `loadTier` eine ID in `failed`, lehnt es
   entgegen dem Vertrag ab oder fehlt es (`null`), trägt jede betroffene Fläche ihre Ersatz-Textur;
   `setQuality` wirft nicht, je betroffener ID genau ein `console.warn`. Kommt eine Antwort, nachdem
   schon ein weiterer Wechsel oder `dispose()` lief, werden ihre Texturen sofort freigegeben und
-  nicht angezeigt. In allen Fällen bleibt keine Textur im `gpu-tracker` zurück (Regeln 9, 10).
-- [ ] Programme beim Stufenwechsel: Die Zahl der Shader-Programme ist während und nach dem
+  nicht angezeigt. In allen Fällen bleibt keine Textur im `gpu-tracker` zurück (Regeln 9, 10). (Nachweis: `stable-scene.test.js` („shows stand-ins and warns once per id when loadTier reports a failure“, „does not throw when loadTier rejects…“, „frees the textures of a late answer…“))
+- [x] Programme beim Stufenwechsel: Die Zahl der Shader-Programme ist während und nach dem
   Nachladen dieselbe; der einzige Programm-Wechsel ist der von `stable-shell` zwischen „Niedrig"
   (ohne Karte) und „Mittel"/„Hoch" (mit Putz-Karte); jedes neue Material hat den Programm-Schlüssel
-  eines Materials, das es heute schon gibt (Unit-Test über die Material-Schlüssel) (Regel 9).
-- [ ] Beim endgültigen Abbau gibt der Stall alle Texturen, Geometrien und Materialien frei, auch
+  eines Materials, das es heute schon gibt (Unit-Test über die Material-Schlüssel) (Regel 9). (Nachweis: `props.test.js` („reuses a shader program of today for every new material“), `stable-scene.test.js` („keeps the same number of shader programs per level with and without files“))
+- [x] Beim endgültigen Abbau gibt der Stall alle Texturen, Geometrien und Materialien frei, auch
   die der Assets und Ersatz-Texturen, löst die Verweise auf Bilder und setzt die Canvas-Flächen
-  seiner Canvas-Texturen auf die Größe 0 (Regel 9).
-- [ ] Nach einem Verlust der 3D-Darstellung im Stall ist er mit allen Texturen der Stufe wieder
+  seiner Canvas-Texturen auf die Größe 0 (Regel 9). (Nachweis: `stable-scene.test.js` („frees every texture on dispose, also after a change of the level“, „gives back every texture on dispose and sets the canvas of a stand-in to size 0“); `dispose()` in `stable-scene.js` setzt `image = null`)
+- [x] Nach einem Verlust der 3D-Darstellung im Stall ist er mit allen Texturen der Stufe wieder
   vollständig zu sehen; Geometrien, Texturen und Programme sind vorher und nachher gleich viele
-  (Regel 10).
-- [ ] `src/adapters/view3d/stable/` enthält weiter keinen Lader, kein `fetch` und keine Datei-URL
+  (Regel 10). (Nachweis: Smoke `stable-assets.spec.js` A4, `stable-scene.test.js` („survives the loss of the context with the states unchanged“), Gate smoke)
+- [x] `src/adapters/view3d/stable/` enthält weiter keinen Lader, kein `fetch` und keine Datei-URL
   (`grep -rnE "Loader|fetch\(|media/|\.(png|jpe?g|webp|glb|gltf|woff2?)" src/adapters/view3d/stable`
-  leer); geladen wird nur in `src/adapters/view3d/assets/` (Regel 4).
-- [ ] Bestehende Tests: Die Tests aus STA-012 bis STA-014 sind grün. Angepasst werden nur die
+  leer); geladen wird nur in `src/adapters/view3d/assets/` (Regel 4). (Nachweis: der genannte `grep` ist leer (geprüft am Stand dieses Commits))
+- [x] Bestehende Tests: Die Tests aus STA-012 bis STA-014 sind grün. Angepasst werden nur die
   Erwartungen, die dieses Ticket mit Absicht ändert: die Werte von `STABLE_LIMITS`
   (`stable-budget.test.js`), die Dreiecke je Mesh von `stable-shell` (Boden, Sockel und
   Waschplatz in die neuen Meshes umgezogen), der Material-Test (neue Materialien, `stable-shell`
   ab „Mittel" mit Karte) und der Textur-Test (Canvas-Holz auf das Mittel der Datei abgedunkelt,
   Canvas aus dem abgeleiteten Seed). Kein Test wird abgeschwächt; der Vertrag aus `props.test.js`
   („jedes Dreieck liegt in einem Quader seines Materials") wird um die neuen Meshes erweitert.
-  Die Liste der geänderten Erwartungen steht in der Mini-Spec (Regeln 4, 9).
-- [ ] Derselbe Seed ergibt mit und ohne Assets dieselben zufallsgesteuerten Teile: Heu, Halme,
-  Mist und die Canvas-Texturen Holz und Stroh (Unit-Test) (Regel 4).
+  Die Liste der geänderten Erwartungen steht in der Mini-Spec (Regeln 4, 9). (Nachweis: Gate test (3246 Tests grün); Liste der geänderten Erwartungen im Anhang `STA-025-messwerte.md`, „Geänderte Test-Erwartungen“; Tests von STA-013/014 gibt es im Worktree noch nicht)
+- [x] Derselbe Seed ergibt mit und ohne Assets dieselben zufallsgesteuerten Teile: Heu, Halme,
+  Mist und die Canvas-Texturen Holz und Stroh (Unit-Test) (Regel 4). (Nachweis: `stable-scene.test.js` („draws the same random course whether files are there or not“), `props.test.js` („draws the canvas wood and straw the same with and without files…“))
 
 ### Flächen, Kamera und Treffer
-- [ ] Jede Fläche trägt die Textur der Tabelle „Freie Assets dieses Tickets" auf ihrer Stufe
+- [x] Jede Fläche trägt die Textur der Tabelle „Freie Assets dieses Tickets" auf ihrer Stufe
   (Unit-Test über die Meshes und ihre `map`); auf „Niedrig" sind Putz und Waschplatz-Wände
-  Vertex-Farbe ohne Karte (Regel 4).
-- [ ] Die neuen Meshes ändern keine Form: Gasse, Boxen, Waschplatz und Eingang haben dieselben
+  Vertex-Farbe ohne Karte (Regel 4). (Nachweis: `stable-scene.test.js` („shows each surface with the texture of its id on every level, and plaster only from medium up“), `layout.test.js` („puts the wash bay on paving on low, tiles and rubber from medium up“))
+- [x] Die neuen Meshes ändern keine Form: Gasse, Boxen, Waschplatz und Eingang haben dieselben
   Begrenzungen wie vorher; die bestehenden Prüfungen der freien Gasse, des Durchdringens, der
   Sichtstrahlen und der Treffer aus STA-012 bis STA-014 schließen die neuen Meshes ein und sind
-  grün (Regeln 6, 19, 22, 36).
-- [ ] Die Tränken-Ecke bleibt hell: Die nach der Methode der Mini-Spec gemessene Leuchtdichte bei
-  (x0 + 0,62; 0,6; −3,35) ist auf jeder Stufe mindestens 0,3, mit und ohne Assets (Regel 15).
+  grün (Regeln 6, 19, 22, 36). (Nachweis: `layout.test.js` („cuts the surfaces along the material borders and changes no outline“), `props.test.js` (Quader-Vertrag), `stable-scene.test.js` („the building is free in the aisle“, „view into a box“); Treffer-Tests aus STA-014 gibt es im Worktree noch nicht)
+- [x] Die Tränken-Ecke bleibt hell: Die nach der Methode der Mini-Spec gemessene Leuchtdichte bei
+  (x0 + 0,62; 0,6; −3,35) ist auf jeder Stufe mindestens 0,3, mit und ohne Assets (Regel 15). (Nachweis: Messung `render-sta025.mjs` (Anhang „Stil-Prüfpunkt“): mit Dateien 0,425 / 0,425 / 0,425, Medien gesperrt 0,404 / 0,412 / 0,412; dazu `props.test.js` („tints the cladding under 1.2 m to the target luminance 0.45…“))
 
 ### Stil-Prüfpunkt
-- [ ] Nach dem Asset-Weg liegen die Bilder des Stil-Prüfpunkts (Scope) in der Mini-Spec, und ein
+- [x] Nach dem Asset-Weg liegen die Bilder des Stil-Prüfpunkts (Scope) in der Mini-Spec, und ein
   frischer Opus-QA-Agent hat sie freigegeben: Das Holz wirkt ruhig und gepflegt (keine einzelnen
   dunklen Bretter oder Astlöcher, die neben Rappe, Fuchs oder Schimmel stärker auffallen als das
   Pferd), Pflaster und Ziegel wirken hell und warm, die Pferde bleiben der Blickfang, keine
   sichtbaren Kachel-Nähte (auch in den 3 × 3-Kachelbildern der Pipeline). Befund, gewählte
   Rezept-Werte und gegebenenfalls der Wechsel auf die Alternative stehen in der Mini-Spec
-  (Regel 4).
-- [ ] Für jede der vier festen Kameras und die Nahansicht von Box 2 liegen dem PR je ein Bild auf
+  (Regel 4). (Nachweis: Anhang `STA-025-messwerte.md`, „Stil-Prüfpunkt“: frischer Opus-QA (Review Runde 3, Sicht-QA) freigegeben, `hinoki_planks` bleibt; Bilder und Kachelbilder im Scratch-Ordner)
+- [x] Für jede der vier festen Kameras und die Nahansicht von Box 2 liegen dem PR je ein Bild auf
   „Niedrig", „Mittel" und „Hoch" bei, dazu dieselben Bilder vom Stand vor diesem Ticket (Schritt
-  1) und die Gassen-Übersicht und der Waschplatz auf „Hoch" mit blockierten Medien (Regel 4).
+  1) und die Gassen-Übersicht und der Waschplatz auf „Hoch" mit blockierten Medien (Regel 4). (Nachweis: `/tmp/claude-0/s/349728683545/scratchpad/sta/STA-025/before-*.png`, `after-a-*.png` (vier Kameras und `close-2` × drei Stufen), `after-a-aisle-high-blocked.png`, `after-a-wash-high-blocked.png`; bereit zum Anhängen an den PR)
 
 ### Stufen, Budget, Speicher
-- [ ] `STABLE_LIMITS` hat die neuen Werte: statische Dreiecke 8 000 / 9 500 / 9 500, Draw Calls des
+- [x] `STABLE_LIMITS` hat die neuen Werte: statische Dreiecke 8 000 / 9 500 / 9 500, Draw Calls des
   Stalls ohne Pferde mit laufenden Effekten 22 / 26 / 30, Dreiecke gesamt 42 500 / 51 500 /
   110 500. Die Node-Tests in `stable-budget.test.js` halten sie auf jeder Stufe ein, auch mit
-  ausgeblendeter, halb ausgeblendeter Front und offener Tür, mit und ohne Assets (Regel 9).
-- [ ] Stall und acht Pferde in jeder Belegung und mit jeder Box vor der Kamera bleiben unter
-  42 500 / 51 500 / 110 500 Dreiecken (Regel 9).
+  ausgeblendeter, halb ausgeblendeter Front und offener Tür, mit und ohne Assets (Regel 9). (Nachweis: `stable-budget.js`, `stable-budget.test.js` („holds the limits of the architecture per level“, Block „the real stable scene“ mit und ohne Assets, Front- und Tür-Fälle))
+- [x] Stall und acht Pferde in jeder Belegung und mit jeder Box vor der Kamera bleiben unter
+  42 500 / 51 500 / 110 500 Dreiecken (Regel 9). (Nachweis: `stable-budget.test.js` („eight horses with the stable stay within the limit on %s“, jede Box im Fokus, Pferd/Pony/gemischt))
 - [ ] Im Browser (Smoke über die Prüf-Seite, vier feste Kameras, jede Stufe, mit und ohne
   blockierte Medien): Im Messbild A „Stall ohne Pferde" gilt `renderer.info.render.triangles` ≤
   `STABLE_LIMITS[level].staticTriangles`, im Messbild B `renderer.info.render.calls` ≤
@@ -512,11 +512,11 @@ Beispiel-Bestand: Box 1 Brauner, 2 Fuchs, 3 Schimmel, 4 Palomino-Pony, 5 Schecke
   `renderer.info.render.triangles` ≤ `STABLE_LIMITS[level].triangles`. Die Zahl der
   Shader-Programme ist auf „Niedrig" höchstens der Ausgangswert aus Schritt 1, auf „Mittel" und
   „Hoch" höchstens Ausgangswert + 1 (Platz für `stable-glow` aus STA-025b); nach diesem Ticket
-  gemessen gleich dem Ausgangswert. Alle Werte stehen in der Mini-Spec (Regel 9).
-- [ ] Die Speicher-Abschätzung des Stalls zählt die Texturen der Stufe aus `stableAssetPlan(level)`
+  gemessen gleich dem Ausgangswert. Alle Werte stehen in der Mini-Spec (Regel 9). (Offen: Es gibt keinen Smoke über die Prüf-Seite mit `shot` je fester Kamera; die Werte sind im Scratch-Renderer gemessen (Anhang „Gemessene Werte nach STA-025a“, alle unter den Grenzen, Programme gleich dem Ausgangswert) und der Smoke prüft nur die Programme je Stufe. Laut Architektur „Vorgezogene Umsetzung“ legt STA-024 `shot` und die Budget-Prüfung je Kamera an)
+- [x] Die Speicher-Abschätzung des Stalls zählt die Texturen der Stufe aus `stableAssetPlan(level)`
   in ihrer Kante und bleibt auf jeder Stufe und für jedes Ergebnis der Anpassung an die
   Speicher-Grenze des Geräts höchstens so groß wie die des Reitplatzes; die echte Geometrie
-  bleibt im angesetzten Anteil (Regel 9).
+  bleibt im angesetzten Anteil (Regel 9). (Nachweis: `stable-budget.test.js` (Blöcke „estimateStableMB“ und „the stable never needs more memory than the arena (rule 9)“, auch für jedes Ergebnis von `fitPresetToBudget`))
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 9, 10, 15
@@ -558,7 +558,7 @@ Beispiel-Bestand: Box 1 Brauner, 2 Fuchs, 3 Schimmel, 4 Palomino-Pony, 5 Schecke
 - [x] Aufwand geschätzt (L: Asset-Weg für Texturen mit Ersatz, Flächen, Obergrenzen, Stil-Prüfpunkt)
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Offen: zwei Kriterien (Ersatz gleichwertig je fester Kamera, Browser-Budget je fester Kamera) brauchen `shot` aus STA-024)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: `gates.sh … full` grün (lint, format, test 3246, build, smoke 137); 4 Review-Runden frischer Opus-Reviewer (Code, Standards, Sicht), danach 0 blocker/major)
+- [x] Konzept/Doku nachgezogen (Nachweis: Architektur „Freie Assets“ und „Vorgezogene Umsetzung“, Mini-Spec `STA-025-stall-details.md` mit „Abweichungen der Umsetzung“, Anhang `STA-025-messwerte.md`, Spec STA-012, `assets/README.md`)
 - [ ] PR/MR gemerged
