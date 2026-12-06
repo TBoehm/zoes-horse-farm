@@ -9,7 +9,7 @@
 //   bakedLight(p, n)                      linear factor [r, g, b] for the colour of a vertex at the
 //                                         point p with the normal n
 //   BAKED_LIGHT                           the values of the factor (frozen)
-import { STABLE_LAYOUT, boxLayout } from './layout.js';
+import { AISLE_LIGHT_ROWS, STABLE_LAYOUT, boxLayout } from './layout.js';
 
 const EPS = 1e-9;
 const L = STABLE_LAYOUT;
@@ -91,19 +91,28 @@ const spotAt = (dx, dz, radius) => {
   return t * t;
 };
 
-const lampXs = [1, 3, 5, 7].map((b) => boxLayout(b).x0 + 1.8);
-const windowXs = Array.from({ length: L.box.count }, (_, i) => boxLayout(i + 1).x0 + 1.8);
+const lampXs = [1, 3, 5, 7].map((b) => boxLayout(b).x0 + AISLE_LIGHT_ROWS.dx);
+const windowXs = Array.from(
+  { length: L.box.count },
+  (_, i) => boxLayout(i + 1).x0 + AISLE_LIGHT_ROWS.dx,
+);
 
 function floorLight(p) {
   const { lampSpot, windowSpot, floorEdge, wet } = BAKED_LIGHT;
   const f = [1, 1, 1];
   let spot = 0;
   for (const x of lampXs)
-    spot = Math.max(spot, lampSpot.gain * spotAt(p.x - x, p.z - 2.0, lampSpot.radius));
+    spot = Math.max(
+      spot,
+      lampSpot.gain * spotAt(p.x - x, p.z - AISLE_LIGHT_ROWS.lamp, lampSpot.radius),
+    );
   for (const c of [0, 1, 2]) f[c] += spot * lampSpot.color[c];
   let window = 0;
   for (const x of windowXs)
-    window = Math.max(window, windowSpot.gain * spotAt(p.x - x, p.z - 3.6, windowSpot.radius));
+    window = Math.max(
+      window,
+      windowSpot.gain * spotAt(p.x - x, p.z - AISLE_LIGHT_ROWS.window, windowSpot.radius),
+    );
   for (const c of [0, 1, 2]) f[c] += window * windowSpot.color[c];
   // edges: z = 0 (fronts), z = 4 (aisle wall), and the walls of the wash bay
   const edgeDistance = Math.min(Math.abs(p.z - 0), Math.abs(L.aisle.z1 - p.z));
@@ -111,7 +120,8 @@ function floorLight(p) {
   for (const c of [0, 1, 2]) f[c] *= k;
   // wet around the drain
   const d = L.washBay.drain;
-  const w = spotAt(p.x - d.x, p.z - d.z, wet.radius);
+  // a plateau rather than a peak (smooth, not squared): the wet patch has an edge a child can see
+  const w = smooth(clamp01(1 - Math.hypot(p.x - d.x, p.z - d.z) / wet.radius));
   if (p.x >= L.washBay.x0 - EPS) {
     for (const c of [0, 1, 2]) f[c] *= 1 - (1 - wet.dark) * w * wet.weights[c];
   }

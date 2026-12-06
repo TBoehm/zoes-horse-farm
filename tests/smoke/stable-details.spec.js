@@ -77,6 +77,10 @@ test.describe('stable details (STA-025b)', () => {
       expectProgramsInBudget(await gpuMemory(page), level);
       expect(watch.errors).toEqual([]);
       expect(watch.forbidden).toEqual([]);
+      expect(
+        watch.warnings.filter((w) => !KNOWN_BROWSER_WARNINGS.some((re) => re.test(w))),
+      ).toEqual([]);
+      expect(watch.logs).toEqual([]);
     });
   }
 

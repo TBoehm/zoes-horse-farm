@@ -22,6 +22,7 @@
 //                         ceiling and the beams are wood, the rear wall is wood to 2.2 m with a dark
 //                         band, the windows show the view outside (`outlook`), the lamps have a shape.
 //                         The decoration (decor-plan.js: decorParts) uses the same format.
+//   AISLE_LIGHT_ROWS                           the rows of the baked light on the aisle floor
 //   AISLE_WINDOW, BOX_WINDOW, aisleWindowX(i)   the windows of the aisle wall and of the rear wall
 //
 // The fronts, doors, bars and rails are not in stableParts(): they switch (props.js), and
@@ -200,12 +201,23 @@ const BRICK_HEIGHT = 1.2;
 const TILE_HEIGHT = 1.6;
 /** Height of the dark wood band of the rear wall (behind the heads of the horses) and of the plaster above. */
 const BAND_TOP = 2.2;
+/**
+ * z of the rows of the baked light on the aisle floor: the edge before the fronts, the lamps and the
+ * windows. The floor grid is cut at these lines, so vertex colours peak where the light does; `dx` is
+ * the distance of a lamp or window spot from the x0 of its box.
+ */
+export const AISLE_LIGHT_ROWS = Object.freeze({
+  frontEdge: 0.3,
+  lamp: 2.0,
+  window: 3.6,
+  dx: PITCH / 2,
+});
 /** The windows of the aisle wall: x of the first one, width, y range (one per box and one at the wash bay). */
 export const AISLE_WINDOW = Object.freeze({ x: 1.2, width: 1.4, y0: 1.5, y1: 2.6 });
 /** The window of a box in the rear wall, relative to `x0`. */
 export const BOX_WINDOW = Object.freeze({ dx0: 2.0, dx1: 3.0, y0: 2.3, y1: 3.0 });
 /** Colour of the cells of the wash bay walls under 1.6 m on 'low' (sRGB hex; light and bluish). */
-export const WASH_WALL_LOW_COLOR = 0xdde6ea;
+const WASH_WALL_LOW_COLOR = 0xdde6ea;
 
 /** x range of the window `i` (0..BOX_COUNT) of the aisle wall. */
 export const aisleWindowX = (i) => [
@@ -248,7 +260,9 @@ export function stableParts(level = 'low') {
     grid: {
       side: 'py',
       step: { u: PITCH / 2, v: Infinity },
-      extra: { v: [0.3, 2.0, 3.6, L.aisle.z1] },
+      extra: {
+        v: [AISLE_LIGHT_ROWS.frontEdge, AISLE_LIGHT_ROWS.lamp, AISLE_LIGHT_ROWS.window, L.aisle.z1],
+      },
       rect: { u0: 0, u1: L.washBay.x0, v0: 0, v1: L.aisle.z1 },
     },
   });
@@ -443,7 +457,18 @@ export function stableParts(level = 'low') {
     [w.x1, 0.004, w.z1],
     undefined,
     {
-      grid: { side: 'py', step: 1.2, extra: { u: [w.drain.x], v: [w.drain.z] } },
+      grid: {
+        side: 'py',
+        step: 1.2,
+        // from 'medium' up a ring of vertices at 0.5 m round the drain gives the wet look a shape
+        // ('low' stays under its triangle limit)
+        extra: tiled
+          ? {
+              u: [w.drain.x - 0.5, w.drain.x, w.drain.x + 0.5],
+              v: [w.drain.z - 0.5, w.drain.z, w.drain.z + 0.5],
+            }
+          : { u: [w.drain.x], v: [w.drain.z] },
+      },
     },
   );
   add(

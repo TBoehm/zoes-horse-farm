@@ -441,8 +441,10 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
   });
 
   it('cuts the floor of the wash bay at the drain', () => {
-    const floor = byName(parts, 'washBay.floor').grid;
-    expect(floor.extra).toEqual({ u: [30.8], v: [2.0] });
+    expect(byName(stableParts('low'), 'washBay.floor').grid.extra).toEqual({ u: [30.8], v: [2.0] });
+    // from 'medium' up there is also a ring of cut lines at 0.5 m round the drain
+    const ring = byName(stableParts('medium'), 'washBay.floor').grid.extra;
+    expect(ring).toEqual({ u: [30.3, 30.8, 31.3], v: [1.5, 2.0, 2.5] });
     expect(byName(parts, 'washBay.drain').shape).toBe('grate');
   });
 

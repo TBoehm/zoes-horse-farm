@@ -81,6 +81,11 @@ function allParts() {
     ...onlySeen('py'),
     color: 0x565c63,
   });
+  // the grate of the gutter (A4): short bars and slots of 0.5 m, laid over the strip (medium and up)
+  add('gutterGrate', 'metal', [0.1, 0.004, 0.2], [L.aisle.x1 - 0.1, 0.006, 0.32], 'B', 'grate', {
+    ...onlySeen('py'),
+    cells: Math.round((L.aisle.x1 - 0.2) / 0.5),
+  });
   add('plinthTrim', 'wood', [0, 1.2, 3.97], [L.aisle.x1, 1.26, 4.0], 'A', 'box', {
     ...onlySeen('nz', 'py'),
     color: 0x6b4a30,
@@ -188,7 +193,7 @@ function allParts() {
       facing: 'nz',
     });
   }
-  extinguisher(7, 0.4);
+  extinguisher(7, 1.6); // at the far end of the gap: the red does not pull the eye from the horse
 
   // --- the wash bay -------------------------------------------------------------------------------
   const xe = L.washBay.x1;

@@ -442,6 +442,43 @@ Schubkarre, Kübel und Lichtschein gibt es erst ab „Mittel", Katze, Nest, Halm
 - Die Schubkarre steht mit der Länge entlang z (Rad seitlich sichtbar): Teil x −2,1 … −1,5, z 0,1 …
   1,3.
 
+## Entscheidungen der Review-Runde 3 (STA-025b)
+
+- Bilder und Messdateien: alle `after-b-*`-Bilder und beide Mess-Dateien neu erzeugt am Stand dieses
+  Commits (Lauf mit `--assets` für `after-b-*`, mit `--block` für `after-b-blk-*` und das gesperrte
+  Paar `after-b-{aisle,wash}-high-blocked.png`). Die Zahlen der Tabellen oben sind die dieses Laufs.
+  Die Runden-Zahlen 7 970 / 9 029 / 9 287 (Runde 1) und 7 974 / 9 045 / 9 303 (Runde 2) gelten für
+  frühere Stände.
+- Tränken-Ecke: offene Abweichung von A2 („nicht dunkler als nach STA-025a“), unverändert
+  gegenüber Runde 2 (0,390 mit Dateien, 0,370 / 0,377 / 0,377 gesperrt, gegenüber 0,425 und 0,404 /
+  0,412 / 0,412 nach STA-025a). Der Boxen-Faktor ist nicht die Ursache (Versuch in Runde 2). Die
+  Entscheidung, ob A3 (wärmere Stimmung) vor A2 geht, trifft der Koordinator oder Product Owner; bis
+  dahin bleibt die Abweichung im Ticket STA-025b als offener Punkt vermerkt. Kriterium b6 (≥ 0,3) hält.
+- Rinne mit Gitter: Entscheidung: ab „Mittel“ liegt über dem Streifen der Rinne ein Gitter aus
+  kurzen Stäben und Schlitzen von 0,5 m (Teil `gutterGrate`, Prio B, Form `grate` mit `cells`, 57
+  Zellen = 114 Dreiecke, abwechselnd hellgrau und dunkel). Auf „Niedrig“ bleibt der graue Streifen
+  (Budget, Reserve 26); das ist die einzige verbleibende Vereinfachung gegenüber A4.
+- Nasser Bereich: ab „Mittel“ hat der Gummiboden des Waschplatzes einen Ring Schnittlinien bei ±0,5 m
+  um den Abfluss (Vertices dort, + 48 Dreiecke), und der Abfall des nassen Lichts ist glatt statt
+  quadratisch (Plateau statt Spitze). Ring 0,6 m gegen 1,5 m: Faktor 0,67 statt 0,83.
+  „Niedrig“ behält nur die Schnittlinien durch den Abfluss (Budget).
+- Statische Dreiecke danach 7 974 / 9 207 / 9 465 (Grenzen 8 000 / 9 500 / 9 500).
+- Feuerlöscher in Lücke 7 steht am fernen Ende der Lücke (dx 1,6 statt 0,4), damit das Rot im
+  Waschplatz-Bild nicht vom Pferd ablenkt. Die Katze hat ein rotes (ingwerfarbenes) Fell
+  (`0xc9803a`), damit sie sich vom Stroh und von den Planken abhebt.
+- Wandregal und Eimer im Waschplatz bleiben nach A19 in der Ecke Stirnwand/Seitenwand (z 0,3 … 1,1);
+  hinter dem Pferd sieht man sie aus der Kamera `wash` kaum. Entscheidung: Beleg ist das Bild ohne
+  Pferd (`after-b-wet-*`, `det/washNoHorse-*`); eine Verschiebung wäre eine Änderung von A19
+  (Planung).
+- Raster: die obere Rückwand (`rearWall.upper`, nur an den Fensterlöchern geschnitten) und die
+  Ziegelsockel der Eingangs- und der Endwand werden nicht im Raster von 1,2 m geschnitten, weil das
+  Licht dort konstant ist (Boxen z < 0) und die Leibungen klein sind.
+- Konstanten: `AISLE_LIGHT_ROWS` in `layout.js` (Zeilen 0,3 / 2,0 / 3,6, `dx` = Teilung / 2) ist
+  die einzige Quelle für das Raster des Gassenbodens und die Lichtflecken in `baked-light.js`.
+- Nicht umgesetzt (nur Kosmetik, ohne Wirkung auf ein Kriterium): gemeinsame Quad-Hilfen im
+  Builder von `decor.js` für Lampen-, Wandlampen- und Schild-Formen (Refactoring der Datei, 1 265
+  Zeilen, ohne Verhaltensänderung); als Folge-Aufräumen vermerkt.
+
 ## Entscheidungen der Review-Runde 2 (STA-025b)
 
 - Blumenkübel: stehen jetzt innerhalb der Öffnung des Eingangs-Bildes, `planter.0` x −0,95 … −0,45,
@@ -457,7 +494,7 @@ Schubkarre, Kübel und Lichtschein gibt es erst ab „Mittel", Katze, Nest, Halm
   1,03 auf 1,2 / 1,17 / 1,12 anzuheben, brachte nur 0,3855 / 0,3926 / 0,3927 (die Ecke liegt im
   Schatten der Tränke, das Boxenlicht greift dort kaum) und wurde verworfen. Kriterium b6 (alle sechs
   Werte ≥ 0,3) hält mit Abstand. Das Ziel muss der Koordinator oder Product Owner annehmen.
-- Rinne ohne Gitter: Entscheidung: die Rinne (A4) bleibt ein grauer Streifen (2 Dreiecke); ein Gitter
+- Rinne ohne Gitter (in Runde 3 ab „Mittel“ ersetzt, siehe oben): Entscheidung: die Rinne (A4) bleibt ein grauer Streifen (2 Dreiecke); ein Gitter
   aus kurzen Abschnitten kostete bei 28,5 m Länge über 400 Dreiecke und füllte die Reserve von
   „mittel“ (455) fast ganz. Das ist eine Vereinfachung gegenüber A4.
 - Feuerlöscher: Schlauch (ein dunkler Streifen vom Ventil bis zur halben Höhe, 2 Dreiecke) und auf
@@ -561,20 +598,24 @@ Drittel, relative Leuchtdichte, vorher 0,0903 auf „Mittel"): niedrig 0,157, mi
 `assets/manifest.json`; über der Obergrenze von 163840 Byte je Datei liegt keine, größte Datei Stroh
 512 mit 111232 Byte).
 
-Nach STA-025b, Stand nach Review-Runde 1 (`<scratch>/after-b-measure.json` mit Dateien,
-`after-b-blk-measure.json` mit gesperrten Medien; Beispiel-Bestand, 1280 × 800, Pixel-Verhältnis 1).
+Nach STA-025b, Stand nach Review-Runde 3 (HEAD dieses Commits; `<scratch>/after-b-measure.round3.json`
+mit Dateien, `after-b-blk-measure.round3.json` mit gesperrten Medien; die Rundenstände 1 und 2 liegen
+als `after-b-measure.round1.json`, `after-b-blk-measure.round1.json` und im Ordner `old-r3/`; alle
+Bilder `after-b-*.png` stammen aus demselben Lauf mit `--assets` bzw. `--block` und passen zu
+diesem Stand, auch `after-b-blk-*` und `after-b-{aisle,wash}-high-blocked.png`;
+Beispiel-Bestand, 1280 × 800, Pixel-Verhältnis 1).
 Je Stufe und feste Kamera: Dreiecke Messbild A / Draw Calls Messbild B / Dreiecke und Draw Calls im
 Bild mit Beispiel-Bestand / Shader-Programme im Scratch-Renderer (13 / 14 / 14, das sind in der App
 12 / 13 / 13 wie bei „Ausgangswerte": der Scratch-Renderer hat ein Programm mehr):
 
 | Stufe   | Messbild A | Messbild B | aisle      | boxes      | wash/entrance | close-2    | close-3    | close-6    | Programme (Scratch) |
 | ------- | ---------- | ---------- | ---------- | ---------- | ------------- | ---------- | ---------- | ---------- | ------------------- |
-| niedrig | 7970       | 20         | 27182 / 25 | 23980 / 24 | 11172 / 20    | 20778 / 23 | 23980 / 24 | 17576 / 22 | 13                  |
-| mittel  | 9029       | 24         | 28241 / 29 | 25039 / 28 | 12231 / 24    | 21837 / 27 | 25039 / 28 | 18635 / 26 | 14                  |
-| hoch    | 9287       | 25         | 28499 / 30 | 25297 / 29 | 12489 / 25    | 22095 / 28 | 25297 / 29 | 18893 / 27 | 14                  |
+| niedrig | 7974       | 20         | 27186 / 25 | 23984 / 24 | 11176 / 20    | 20782 / 23 | 23984 / 24 | 17580 / 22 | 13                  |
+| mittel  | 9207       | 24         | 28419 / 29 | 25217 / 28 | 12409 / 24    | 22015 / 27 | 25217 / 28 | 18813 / 26 | 14                  |
+| hoch    | 9465       | 25         | 28677 / 30 | 25475 / 29 | 12667 / 25    | 22273 / 28 | 25475 / 29 | 19071 / 27 | 14                  |
 
 Grenzen (unverändert): statisch 8 000 / 9 500 / 9 500, gesamt 42 500 / 51 500 / 110 500, Draw Calls
-22 / 26 / 30; Reserve statisch 30 / 471 / 213 (nach der ersten Umsetzung 62 / 631 / 385; die
+22 / 26 / 30; Reserve statisch 26 / 293 / 35 (nach Runde 2: 26 / 455 / 197; nach der ersten Umsetzung 62 / 631 / 385; die
 Review-Runde 1 hat das Halfter mit Backenstücken, Kehlriemen und D-Ringen, runde Baumkronen, die
 Katze, die Flaschen und den Riegel reicher gemacht, Dreiecke je Halfter 32 → 38). Draw Calls der
 Flächen: 19 / 23 / 23; mit `stable-fx-points` und `stable-dust` 20 / 24 / 25. Mit gesperrten Medien
@@ -589,9 +630,12 @@ Stufe, mit und ohne Medien (Kriterium b6, alle sechs Werte ≥ 0,3):
 | mittel  | 0,390       | 0,377                 |
 | hoch    | 0,390       | 0,377                 |
 
+(Die Werte sind in Runde 3 unverändert; offene Abweichung von A2, siehe „Entscheidungen der
+Review-Runde 3“.)
+
 Standardabweichung der Gassen-Übersicht im rechten Drittel (x ≥ 2/3, y 160 … 640 von 800, lineare
-Leuchtdichte; Mittel 0,401 / 0,403 / 0,402): niedrig 0,259, mittel 0,260, hoch 0,260 (≥ 0,181,
-vorher 0,0903); gesperrt je Stufe 0,259. Smoke `stable-details.spec.js` (D3) prüft Messbild A und B
+Leuchtdichte; Mittel 0,402 / 0,403 / 0,403): niedrig 0,2585, mittel 0,2594, hoch 0,2598 (≥ 0,181,
+vorher 0,0903); gesperrt 0,2592 / 0,2589 / 0,2590. Smoke `stable-details.spec.js` (D3) prüft Messbild A und B
 und die Programme mit gesperrten Medien.
 
 Nasser Bereich um den Abfluss (mittlere Leuchtdichte der Pixel auf einem Ring von 0,6 m um den
@@ -599,11 +643,12 @@ Abfluss gegen einen Ring von 1,5 m, Kamera `wash` ohne Pferd; Bild `after-b-wash
 
 | Stufe   | Ring 0,6 m / Ring 1,5 m mit Dateien | mit gesperrten Medien |
 | ------- | ----------------------------------- | --------------------- |
-| niedrig | 0,036 / 0,046                       | 0,038 / 0,047         |
-| mittel  | 0,132 / 0,159                       | 0,127 / 0,153         |
-| hoch    | 0,132 / 0,159                       | 0,127 / 0,153         |
+| niedrig | 0,029 / 0,045                       | 0,030 / 0,045         |
+| mittel  | 0,103 / 0,154                       | 0,099 / 0,148         |
+| hoch    | 0,103 / 0,154                       | 0,099 / 0,148         |
 
-Der Ring um den Abfluss ist auf jeder Stufe dunkler (Faktor 0,78 … 0,83). Ursache des gelben Flecks
+Der Ring um den Abfluss ist auf jeder Stufe dunkler (Faktor 0,65 … 0,67; in Runde 2 war es 0,78 …
+0,83, siehe „Entscheidungen der Review-Runde 3“). Ursache des gelben Flecks
 in Runde 1: der Lichtschein-Fleck `glow.floor.8` unter der Lampe 8 lag über dem Abfluss; es gibt jetzt
 keinen Lichtfleck am Boden des Waschplatzes, und der nasse Bereich ist dunkler (0,45 statt 0,62),
 größer (Radius 1,4 m) und kühl (Rot stärker abgedunkelt als Blau).

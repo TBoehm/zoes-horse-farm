@@ -183,8 +183,8 @@ export function createBeddingSet({ materials, rng, level = 'low', release = rele
   const group = new THREE.Group();
   group.name = 'stable-bedding-set';
 
-  const slab = cushionGeometry();
-  const bedding = instanced('stable-bedding', slab, materials.bedding, BOXES.length);
+  const cushion = cushionGeometry();
+  const bedding = instanced('stable-bedding', cushion, materials.bedding, BOXES.length);
   for (let i = 0; i < BOXES.length; i += 1) bedding.setColorAt(i, color.setRGB(1, 1, 1));
 
   // a low open cone of six sides: a heap in six triangles (the stable's triangle budget)

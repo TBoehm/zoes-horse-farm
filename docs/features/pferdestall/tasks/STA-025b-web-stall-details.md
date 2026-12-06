@@ -325,7 +325,7 @@ unverändert.
 - [x] Für jede der vier festen Kameras (Gassen-Übersicht, Box-Nahansicht, Waschplatz, Eingang) und
   die Nahansicht von Box 2 liegen dem PR je ein Bild auf „Niedrig", „Mittel" und „Hoch" bei, dazu
   dieselben Bilder vom Stand vor STA-025a (Schritt 1 von STA-025a) und vom Stand nach STA-025a und
-  die Gassen-Übersicht und der Waschplatz auf „Hoch" mit blockierten Medien (Regel 4). (Nachweis: Bilder `after-b-*` je Kamera und Stufe plus blockierte Medien, Ablage und Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Gemessene Werte nach STA-025a und nach STA-025b“); die Vorher-Bilder stammen aus STA-025a)
+  die Gassen-Übersicht und der Waschplatz auf „Hoch" mit blockierten Medien (Regel 4). (Nachweis: Bilder `after-b-*` je Kamera und Stufe (mit Dateien) plus `after-b-blk-*` und `after-b-{aisle,wash}-high-blocked.png` (gesperrte Medien), alle in Review-Runde 3 am Stand dieses Commits neu erzeugt, Ablage und Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Gemessene Werte nach STA-025a und nach STA-025b“); die Vorher-Bilder stammen aus STA-025a)
 - [x] Die Gassen-Übersicht zeigt auf jeder Stufe: Ziegelsockel mit Abschlussleiste und warmen Putz
   darüber, Fenster mit Rahmen, Sprosse, Fensterbank und Blick nach draußen, Pflaster in der Gasse
   mit Rinne, Holzdecke mit Lichtband und Lampen, an jeder sichtbaren Box ein Namensschild-Brett
@@ -345,7 +345,7 @@ unverändert.
   Assets (mit `stable-wood` und mit dem Canvas-Holz als Ersatz; Rechnung in der Mini-Spec)
   (Regel 4). (Nachweis: `src/adapters/view3d/stable/props.test.js` (Block „tints of the wood“, mit und ohne Assets); Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (Band 0,17 Zielwert, gemessen unter 0,178))
 - [x] Die Tränken-Ecke bleibt hell: Die nach der Methode der Mini-Spec gemessene Leuchtdichte bei
-  (x0 + 0,62; 0,6; −3,35) ist auf jeder Stufe mindestens 0,3, mit und ohne Assets (Regel 15). (Nachweis: Messung je Stufe und mit/ohne Medien (sechs Werte) in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Gemessene Werte nach STA-025a und nach STA-025b“, Tränken-Ecke); stützend: `src/adapters/view3d/stable/baked-light.test.js` („never below 1 there“), `src/adapters/view3d/stable/props.test.js` (Block „baked light“, innen nie dunkler als ohne Licht; Block „tints of the wood“, Verkleidung))
+  (x0 + 0,62; 0,6; −3,35) ist auf jeder Stufe mindestens 0,3, mit und ohne Assets (Regel 15). OFFENE ABWEICHUNG von Entwurf A2 („nicht dunkler als nach STA-025a“): gemessen 0,390 mit Dateien und 0,370 / 0,377 / 0,377 gesperrt gegenüber 0,425 und 0,404 / 0,412 / 0,412 nach STA-025a (etwa 8 Prozent dunkler, durch die wärmere Stimmung A3); das Kriterium (≥ 0,3) hält, die Entscheidung, ob A3 vor A2 geht, trifft der Koordinator oder Product Owner (Mini-Spec „Review-Runde 3“). (Nachweis: Messung je Stufe und mit/ohne Medien (sechs Werte) in `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Gemessene Werte nach STA-025a und nach STA-025b“, Tränken-Ecke); stützend: `src/adapters/view3d/stable/baked-light.test.js` („never below 1 there“), `src/adapters/view3d/stable/props.test.js` (Block „baked light“, innen nie dunkler als ohne Licht; Block „tints of the wood“, Verkleidung))
 - [x] Der Waschplatz zeigt: Fliesen bis 1,6 m, Boden mit dunklerem nassem Bereich um den Abfluss,
   Anbinderinge an beiden Seitenwänden und an der Stirnwand, Wandregal mit Flaschen, Eimer, grünen
   Schlauch; keinen Schwamm, kein Schweißmesser und nichts anderes, das wie ein Putzwerkzeug aus
@@ -461,7 +461,7 @@ unverändert.
 - [x] Auf jeder Stufe gelten die Obergrenzen aus STA-025a unverändert (`STABLE_LIMITS` nicht
   geändert): statische Dreiecke höchstens 8 000 / 9 500 / 9 500, Draw Calls des Stalls ohne Pferde
   höchstens 22 / 26 / 30 mit laufenden Effekten, auch mit ausgeblendeter, halb ausgeblendeter
-  Front und offener Tür, mit und ohne Assets (Node-Tests in `stable-budget.test.js`) (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Block „the real stable scene“); `STABLE_LIMITS` unverändert; Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (statische Dreiecke 7 970 / 9 029 / 9 287 nach Review-Runde 1, Draw Calls Messbild B 20 / 24 / 25))
+  Front und offener Tür, mit und ohne Assets (Node-Tests in `stable-budget.test.js`) (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Block „the real stable scene“); `STABLE_LIMITS` unverändert; Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md` (statische Dreiecke 7 974 / 9 207 / 9 465 nach Review-Runde 3, Draw Calls Messbild B 20 / 24 / 25))
 - [x] Stall und acht Pferde in jeder Belegung und mit jeder Box vor der Kamera bleiben unter
   42 500 / 51 500 / 110 500 Dreiecken (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Stall plus acht Pferde unter den Obergrenzen))
 - [x] (→ STA-024, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Im Browser (Smoke `stable-details.spec.js` über die Prüf-Seite, vier feste Kameras, jede

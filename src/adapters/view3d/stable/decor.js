@@ -922,7 +922,7 @@ function grateShape(part) {
   const { min, max } = part;
   const slot = 0x2c3238;
   const bar = 0x9aa3a9;
-  const n = 5;
+  const n = part.cells ?? 5;
   for (let i = 0; i < n; i += 1) {
     const x0 = min.x + ((max.x - min.x) * i) / n;
     const x1 = min.x + ((max.x - min.x) * (i + 1)) / n;
@@ -946,9 +946,9 @@ function bucketShape(part) {
   return g;
 }
 
-function placed(geometry, part, rotate = false) {
+function placed(geometry, part) {
   const size = { x: part.max.x - part.min.x, z: part.max.z - part.min.z };
-  if (rotate || size.z > size.x) geometry.rotateY(Math.PI / 2);
+  if (size.z > size.x) geometry.rotateY(Math.PI / 2);
   geometry.translate((part.min.x + part.max.x) / 2, part.min.y, (part.min.z + part.max.z) / 2);
   return geometry;
 }
@@ -993,8 +993,8 @@ function catShape(part) {
   const cx = (part.min.x + part.max.x) / 2;
   const cz = (part.min.z + part.max.z) / 2;
   const y = part.min.y;
-  const coat = 0x2b2a31;
-  const coatTop = 0x3b3a43;
+  const coat = 0xc9803a; // ginger: it stands out from the straw and from the dark planks
+  const coatTop = 0xdc9a52;
   const white = 0xf1ede4;
   const pink = 0xe3a8a0;
   const body = createBuilder();
@@ -1177,6 +1177,7 @@ function frontDecorGeometry() {
     FRONT_ANCHORS.board.z,
     0,
   );
+  // the halter has its own tint mask (aTintMask), the 0 is only the default for geometry without one
   place(halterGeometry(), FRONT_ANCHORS.hook.x, FRONT_ANCHORS.hook.y, FRONT_ANCHORS.hook.z, 0);
   const merged = mergeGeometries(pieces, false);
   for (const g of pieces) g.dispose();

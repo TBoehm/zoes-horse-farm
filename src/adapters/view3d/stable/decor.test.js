@@ -273,7 +273,7 @@ describe('shapes of the parts', () => {
     }
   });
 
-  it('keeps the cat inside its part, black and white, with its head level with or above the body', () => {
+  it('keeps the cat inside its part, ginger and white, with its head level with or above the body', () => {
     const part = decorParts('high').find((q) => q.name === 'cat');
     const g = DECOR_SHAPES.cat(part);
     const box = boundsOf(g);
@@ -283,14 +283,14 @@ describe('shapes of the parts', () => {
     const color = g.getAttribute('color');
     const position = g.getAttribute('position');
     let whiteAtFront = 0;
-    let darkAtBody = 0;
+    let gingerAtBody = 0;
     for (let i = 0; i < color.count; i += 1) {
       const l = color.getX(i) + color.getY(i) + color.getZ(i);
       if (l > 2 && position.getX(i) > (part.min.x + part.max.x) / 2 + 0.1) whiteAtFront += 1;
-      if (l < 0.3) darkAtBody += 1;
+      if (color.getX(i) > 0.4 && color.getZ(i) < 0.12) gingerAtBody += 1;
     }
     expect(whiteAtFront).toBeGreaterThan(6);
-    expect(darkAtBody).toBeGreaterThan(20);
+    expect(gingerAtBody).toBeGreaterThan(20);
     // two clear ears: triangles of about 4 cm that rise above the head
     expect(box.max.y - part.min.y).toBeGreaterThan(0.16);
     g.dispose();

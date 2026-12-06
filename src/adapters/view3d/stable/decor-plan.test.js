@@ -42,6 +42,15 @@ describe('decorParts', () => {
     for (const name of names('medium')) expect(names('high')).toContain(name);
   });
 
+  it('lays a grate of bars of about 0.5 m over the gutter from medium up (A4)', () => {
+    expect(names('low')).not.toContain('gutterGrate');
+    for (const level of ['medium', 'high']) {
+      const grate = byName(level, 'gutterGrate');
+      expect(grate.shape).toBe('grate');
+      expect((grate.max.x - grate.min.x) / grate.cells).toBeCloseTo(0.5, 1);
+    }
+  });
+
   it('takes an unknown level as low', () => {
     expect(names('ultra')).toEqual(names('low'));
   });
