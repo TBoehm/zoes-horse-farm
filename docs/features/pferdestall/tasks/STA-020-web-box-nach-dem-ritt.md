@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-016, STA-010, STA-011, STA-013, STA-014]
+depends_on: [STA-016, STA-010, STA-011, STA-013, STA-014, STA-025]
 effort: L
 ---
 ## Kontext
@@ -364,7 +364,8 @@ Architektur. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
   Datei-Ownership"
 - Vorgänger: STA-016 (Stall-Bildschirm mit gemeinsamem Pflege-Weg und den Dateien der Auswahlen),
   STA-010 (Pflege-Optik), STA-011 (Pflege-Bewegung), STA-013 (Stall-Pferde, Kamera, Abläufe, Zustand
-  der Box aus dem Bestand), STA-014 (Zeigen und Wischen)
+  der Box aus dem Bestand), STA-014 (Zeigen und Wischen), STA-025 (Stall-Details: Rand der Einstreu in
+  allen drei Zuständen, Ausstattung, Licht und Budgets stehen, bevor die Bilder der Pflege entstehen)
 - Nachfolger: STA-022 (neue Pferde)
 - Verwandt: STA-002 (Fachlogik), STA-003 (Navigation), STA-006 (Klang), STA-007 (Spielstand),
   STA-008 (Reiteinheit), STA-012 (Stall-Szene), STA-019 (Putzen), STA-021 (Decke beim Satteln),

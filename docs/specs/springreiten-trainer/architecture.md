@@ -19,9 +19,15 @@ das „Wie": Module, Schnittstellen, Koordinaten, Datei-Ownership. Abweichungen 
   Schließen aller Tabs).
 - Version (SRT-015, Regel 58): `vite.config.js` setzt per `define` die Konstante `__APP_VERSION__`
   (siehe „Versionsanzeige“).
-- **Keine Asset-Dateien.** Texturen nur zur Laufzeit (CanvasTexture / DataTexture / Vertex-Farben /
-  Shader), Klänge nur per WebAudio-Synthese, Schrift = Systemschrift. Einzige Datei-Ausnahme:
-  `public/icon.svg` (+ beim Build erzeugte PNGs in `public/generated/`).
+- **Asset-Dateien nur nach Register** (geändert am 2026-12-06, Entscheidung des Product Owners;
+  vorher „Keine Asset-Dateien"): Freie 3D-Modelle und Texturen aus dem Internet sind erlaubt, nur
+  nach den Regeln im Abschnitt „Freie Assets" von `docs/specs/pferdestall/architecture.md` (CC0
+  bevorzugt, CC BY 4.0 mit Namensnennung, sonst nichts; Register `assets/manifest.json`, Pipeline
+  `tools/asset-pipeline`, Dateien in `public/media/`, Budgets, prozeduraler Ersatz). Alles andere
+  entsteht weiter zur Laufzeit (CanvasTexture / DataTexture / Vertex-Farben / Shader), Klänge nur
+  per WebAudio-Synthese, Schrift = Systemschrift. Weitere Datei-Ausnahme wie bisher:
+  `public/icon.svg` (+ beim Build erzeugte PNGs in `public/generated/`). Der Reitplatz nutzt bis
+  auf Weiteres keine Asset-Dateien.
 
 ## Koordinaten und Einheiten
 

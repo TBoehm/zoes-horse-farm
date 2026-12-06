@@ -1,6 +1,12 @@
 # Pferdestall (Konzept)
 
-Status: freigegeben · Stand: 2026-12-05 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+
+Änderungen nach der Freigabe vom 2026-12-05:
+
+- 2026-12-06: Regel 4 um die Ausstattung von Stallgasse, Boxen und Waschplatz als Dekoration
+  ergänzt. Auftrag des Product Owners („Stallgasse und Ställen fehlt es noch massiv an Details",
+  Urteil zu den Bildern aus STA-012); umgesetzt mit STA-025. Die übrigen Regeln sind unverändert.
 
 ## Ziel
 
@@ -71,7 +77,9 @@ Abzeichen).
    Pferd sichtbar, und an der Box steht sein Name. Stallgasse, Boxen und Waschplatz MÜSSEN wie ein
    gepflegter echter Reitstall ausgestattet sein (Wände, Boden, Licht, Fenster mit Blick nach
    draußen, an jeder Box ein Namensschild). Diese Ausstattung ist Dekoration: Sie reagiert nicht auf
-   Antippen, ist an belegten und freien Boxen gleich und zeigt nichts, was es im Spiel nicht gibt.
+   Antippen und ist an belegten und freien Boxen gleich. Sie deutet keine Funktionen an, die es im
+   Spiel nicht gibt (z. B. Weide, Tierarzt, Hufschmied), und zeigt in und an den Boxen nichts, was
+   wie Futter, Wasser, eine Decke, Sattelzeug oder Pflegezeug aussieht.
    Das Kind bewegt sich nicht selbst durch den Stall. Es gibt zwei Ansichten:
    - Gasse: Die Kamera steht vor einer Box. Zwei Pfeil-Buttons (am PC auch die Pfeiltasten) lassen
      sie zur Nachbarbox gleiten, auch zu freien Boxen. An Box 1 und Box 8 endet die Reihe; der Pfeil

@@ -1,6 +1,14 @@
 # Springreiten-Trainer (Konzept)
 
-Status: freigegeben · Stand: 2026-12-05 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+
+Änderungen nach der Freigabe vom 2026-12-05:
+
+- 2026-12-06: Regel 2 und das Nicht-Ziel zu Dateien erlauben freie 3D-Modelle und Texturen aus dem
+  Internet. Entscheidung des Product Owners („Du darfst auch nach Modellen suchen, die es bereits im
+  Internet gibt … Du musst nicht alles selber bauen."); Regeln zu Lizenz, Register, Budget und
+  Ersatz in `docs/specs/pferdestall/architecture.md`, Abschnitt „Freie Assets". Erster Nutzer:
+  STA-025. Klänge und Schrift sind unverändert.
 
 ## Ziel
 
@@ -45,7 +53,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 
 ## Nicht-Ziele
 
-- Keine Bild-, Audio-, 3D-Modell- oder Schriftdateien; einzige Ausnahme sind App-Icon und Browser-Tab-Icon (Regel 2).
+- Keine Audio- oder Schriftdateien und keine Bild- oder 3D-Modell-Dateien außer freien Modellen und Texturen nach Regel 2 sowie App-Icon und Browser-Tab-Icon (Regel 2).
 - Keine Online-Funktionen: kein Konto, kein Server, keine Bestenliste, kein Multiplayer, kein Sync zwischen Geräten.
 - Kein Export/Import des Spielstands.
 - Keine mehreren Profile; ein Spielstand je Browser.
@@ -67,9 +75,15 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 1. Das Spiel MUSS als statische Seite (GitHub Pages) ohne Server-Logik laufen.
 2. Alle Grafik (Pferd, Reiter, Reitplatz, Hindernisse, Umgebung, Oberflächen) und alle Klänge MÜSSEN
    zur Laufzeit im Spiel erzeugt werden; es werden keine Bild-, Audio-, Modell- oder Schriftdateien
-   geladen. Schrift ist Systemschrift. Einzige Ausnahme: App-Icon und Browser-Tab-Icon dürfen als im
+   geladen. Schrift ist Systemschrift. Ausnahmen: App-Icon und Browser-Tab-Icon dürfen als im
    Projekt selbst erstellte Vektorgrafik-Datei vorliegen (kein Foto, kein fremdes Asset); daraus
    beim Build erzeugte Rastergrafiken (z. B. für Startbildschirm-Icons auf iPhone/iPad) sind erlaubt.
+   Freie 3D-Modelle und Texturen aus dem Internet DÜRFEN genutzt werden, wenn ihre Lizenz das ohne
+   weitere Bedingung als die Namensnennung erlaubt (bevorzugt gemeinfrei; mit Namensnennung nur,
+   wenn das Asset klar besser ist, und dann mit Nennung im Spiel), sie im
+   Projekt mit Quelle und Lizenz verzeichnet sind, das Spiel ohne sie weiter funktioniert und sie
+   nach dem ersten Laden auch offline verfügbar sind. Nicht erlaubt sind Assets aus oder nach einem
+   bestimmten kommerziellen Spiel.
 3. Der Look SOLL möglichst realistisch sein, solange die Ziel-Bildrate gehalten wird. Ziel-Bildrate
    ist **60 fps** auf der automatisch gewählten Grafikstufe; Stufe „Niedrig" SOLL 60 fps auch auf
    schwachen Geräten halten (keine feste Geräte-Untergrenze). Abnahmegrenze: Auf der automatisch

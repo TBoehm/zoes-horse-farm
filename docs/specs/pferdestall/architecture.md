@@ -23,8 +23,11 @@ Entscheidungen stehen in „Entscheidungen" am Ende.
 3. **Pflege ist Fachlogik.** Jede Pflege-Aktion läuft über genau einen Anwendungs-Aufruf
    (`careFor`), der den neuen Zustand speichert und eine `reaction` zurückgibt. Die Oberfläche bildet
    Reaktionen auf Animation, Klang und Darstellung ab und enthält keine Regeln.
-4. **Keine Asset-Dateien** (wie bisher): Stall, Schmutz, Decke, Symbole und Klänge entstehen zur
-   Laufzeit (Geometrie, Shader, Inline-SVG, WebAudio).
+4. **Prozedural zuerst, freie Assets nur mit Register** (geändert am 2026-12-06, Entscheidung
+   des Product Owners; vorher „Keine Asset-Dateien"): Pferde, Schmutz, Decke, Symbole und Klänge
+   entstehen weiter zur Laufzeit (Geometrie, Shader, Inline-SVG, WebAudio). Für Modelle und
+   Texturen der Stall-Szene dürfen freie Assets aus dem Internet genutzt werden, aber nur nach den
+   Regeln im Abschnitt „Freie Assets" (Lizenz, Register, Pipeline, Budgets, Ersatz bei Fehlern).
 5. **Pferde-ID = Box-Nummer** (1–8). Boxen sind fest, Pferde ziehen nie aus (außer „Fortschritt
    löschen").
 
@@ -91,7 +94,8 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | --- | --- |
 | `view3d/engine.js` (ändern), `view3d/scene-slot.js`, `view3d/arena-scene.js` | Szenen-Slots, GPU-Freigabe, szenen-unabhängiger Kontextverlust |
 | `view3d/resilience.js`, `view3d/world.js` (nur ergänzen, STA-004) | `detachFromLostContext`; `world.gpuObjects()` nennt auch die Material-Paare samt Texturen |
-| `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.js` (rein, STA-012), `stable-budget.test.js` |
+| `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.js` (rein, STA-012), `stable-budget.test.js`; ab STA-025 `decor-plan.js` (rein), `decor.js`, `baked-light.js` (rein), `stable-asset-plan.js` (rein) |
+| `view3d/assets/` (ab STA-025) | `gltf-assets.js` (Lader: `GLTFLoader` + `MeshoptDecoder` per dynamischem `import()`, `TextureLoader`, Zeitlimit, nie ablehnend), `stable-geometry.js` (rein: `toStableGeometry`) |
 | `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `blanket.js`, `care-motion.js` (rein) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
 | `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-icons.js`, `drag-ghost.js` |
@@ -569,6 +573,13 @@ SceneModule = { kind, scene, compileRoot, setQuality(preset, opts), applyQuality
 - Die Szenen sind in `scene-slot.js` in einer Tabelle angemeldet (`arena`, `stable`). STA-004
   meldet unter `stable` eine kleine Test-Szene an; STA-012 ersetzt nur diesen Eintrag durch die
   Stall-Szene. `engine.js` wird dafür nicht geändert.
+- Vorbereiten (ab STA-025, Abschnitt „Freie Assets"): `createSceneSlot({ …, prepare })` mit einer
+  zweiten Tabelle `PREPARE` (`stable: () => loadStableAssets(level)`). Ein Wechsel zu einer noch
+  nie gebauten Szene ruft zuerst `prepare(kind)` auf (Netz bzw. Service-Worker-Cache und Parsen,
+  nur CPU-Daten), danach wie bisher `evictGpu` der alten Szene, `sceneEvicted` und `build(kind,
+  prepared)`. `prepare` läuft je Szene höchstens einmal je Seitenaufruf, lehnt nie ab (Fehler und
+  Zeitlimit von 8 s ergeben Ersatzteile) und hält einen Wechsel, der danach angefordert wird, in
+  der Reihenfolge. Der Schleier steht während `prepare` wie während des Aufbaus.
 - `useScene` gibt zuerst die GPU-Seite der bisher aktiven Szene frei (`evictGpu`: `dispose()` aller
   Geometrien, Texturen, Materialien, Umgebungs- und Schatten-Ziele; die CPU-Daten bleiben, three.js
   lädt sie beim nächsten Rendern wieder hoch), dann wird die Zielszene aufgebaut bzw. wieder
@@ -782,8 +793,10 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
 | Pferd vor der Kamera | `full`, Detail `low`, animiert | `full`, Detail `medium`, animiert | `full`, Detail `high`, animiert |
 | übrige Pferde | `calm`: Detail `low`, eine ruhige Pose, eingefroren, kein Zeichen von Bedürfnissen (R15) | wie Niedrig | animiert, Detail `medium`, halbe Bildrate; Fressen nur ohne offenen Hunger (R9) |
 | Schatten | keine Echtzeit-Schatten, ein weicher Fleck je Pferd (`stable-horses.js`, STA-013: folgt dem Pferd in den Abläufen, zählt im Dreiecks-Budget des Pferdes; ohne eigene Textur, deshalb kein Anteil in `estimateStableMB`) | wie Niedrig | wie Niedrig |
-| Dreiecke gesamt (Obergrenze) | 40 000 | 50 000 | 110 000 |
-| Draw Calls statisch | ≤ 20 | ≤ 24 | ≤ 30 |
+| Dreiecke gesamt (Obergrenze) | 40 000 (ab STA-025: 42 500) | 50 000 (ab STA-025: 51 500) | 110 000 (ab STA-025: 110 500) |
+| Draw Calls statisch | ≤ 20 (ab STA-025: ≤ 22) | ≤ 24 (ab STA-025: ≤ 26) | ≤ 30 |
+| Ausstattung (ab STA-025) | Prio A | Prio A + B | Prio A + B + C |
+| Freie Assets (ab STA-025) | 4 Texturen 128² | 7 Texturen 256², 1 Modell | 4 Texturen 512² + 3 Texturen 256², 1 Modell |
 
 - `calm`-Pferde teilen sich eine Geometrie je Größe (`horse/geometry-cache.js`, Schlüssel
   `(Teil, Detail, Größe)`, mit Zähler) und werden außerhalb des Sichtkegels nicht gezeichnet.
@@ -824,11 +837,12 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
 - Darstellung: alle Meshes `frustumCulled = false` (kleiner Innenraum, Hochladen unabhängig von der
   Kamera), keine Echtzeit-Schatten (`setQuality` setzt `renderer.shadowMap.enabled = false`), kein
   `scene.environment`, Hintergrund nur als Farbe, Lambert (Wasser: Lambert mit Eigenleuchten, deckend), zwei prozedurale Texturen (dazu eine 32-px-Punkt-Textur der Effekte, in `STABLE_STATIC_MB` enthalten)
-  (Holz, Stroh) je Stufe 128² / 256² / 512². Ausblenden der Front: geordnetes Dithern über ein
+  (Holz, Stroh; ab STA-025 ersetzt durch die Textur-Dateien aus „Freie Assets", die prozeduralen
+  bleiben als Ersatz) je Stufe 128² / 256² / 512². Ausblenden der Front: geordnetes Dithern über ein
   Instanz-Attribut (kein Transparenz-Durchgang, keine zusätzlichen Draw Calls), ganz ausgeblendet
   Null-Matrix. Effekte sind immer sichtbar mit leerem Zeichenbereich (werden mit vorkompiliert).
 - Budget (`stable-budget.js`, rein): `STABLE_LIMITS` (Tabelle oben, dazu Dreiecke des Stalls ohne
-  Pferde: 5 500 / 8 000 / 9 000), `GEAR_ALLOWANCE` (fester Ansatz je Pferd und Detailstufe: `blanket`
+  Pferde: 5 500 / 8 000 / 9 000, ab STA-025 8 000 / 9 500 / 9 500), `GEAR_ALLOWANCE` (fester Ansatz je Pferd und Detailstufe: `blanket`
   für jedes Pferd, `saddle` = Sattel und Zaum statt Decke für das Pferd vor der Kamera; Satteln gibt es
   nur dort, R28), `gearAllowance`, `stableHorses`, `horseLoad`. `estimateStableMB(preset, ctx,
   { horses })` (`horses`: `[{ size, tier, detail, focus }]`) zählt Bildpuffer und Grundanteil wie der
@@ -836,6 +850,28 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   Geometrie und den Ansatz; Schatten-Karte, Umgebungs-Karte und `ctx.textures` zählen nicht.
 - Anmeldung: `SCENES.stable = (renderer, opts) => createStableScene(renderer, { ...opts, rng:
   createRng(STABLE_SEED) })`; die Test-Szene aus STA-004 entfällt.
+- Stall-Details (ab STA-025, Mini-Spec `docs/specs/pferdestall/STA-025-stall-details.md`):
+  Ausstattung als Dekoration (Konzept R4), Oberflächen mit den Texturen aus „Freie Assets".
+  Materialien (alle Lambert mit Vertex-Farben, Karten mit Meter-UVs und `RepeatWrapping`):
+  `stable-wood` und `stable-front-wood`/`stable-door` mit der Holz-Textur, `stable-bedding` und
+  `stable-hay` mit der Stroh-Textur (Heu grüner getönt), neu `stable-paving` (Gassenboden, Hof; auf
+  „Niedrig" auch der Waschplatz-Boden) und `stable-brick` (Sockel), ab „Mittel" `stable-shell` mit
+  der Putz-Textur, neu `stable-tiles` (Waschplatz-Fliesen) und `stable-rubber`
+  (Waschplatz-Boden). Neue Meshes ohne eigene Textur: `stable-front-decor` (8 Instanzen, Material
+  der Gitterstäbe, blendet mit der Front aus), ab „Mittel" `stable-glow` (Lichtschein als flache
+  Bodenflecken und Ringe über 2,6 m, additiv), auf „Hoch" `stable-dust` (Punkte über 2,6 m mit dem
+  Material der Effekt-Punkte). Modelle werden in `stable-metal` (Lambert, Vertex-Farben, ohne
+  Karte) zusammengefasst und kosten keinen Draw Call. Der Ausblick hinter Fenstern und Eingang ist
+  Geometrie mit Vertex-Farben im unbeleuchteten Material von `stable-lamps`. Licht in Vertex-Farben
+  gebacken (`baked-light.js`), weiter ohne Echtzeit-Schatten, Punktlichter, Nebel, Normal-Karten und
+  Umgebungs-Karte. Stufen-Regel: gleiche Teile auf jeder Stufe, außer Halme, Effekt-Pools, Raster
+  der Putz-, Holz- und Deckenflächen (auf „Niedrig" gröber), Dekoration der Stufen B und C,
+  Texturen je Stufe und Modelle (ab „Mittel"; auf „Niedrig" ihr prozeduraler Ersatz). Statische
+  Dreiecke 8 000 / 9 500 / 9 500, Dreiecke gesamt 42 500 / 51 500 / 110 500, Draw Calls mit
+  laufenden Effekten 22 / 26 / 30; `estimateStableMB` zählt die Texturen der Stufe aus
+  `stableAssetPlan(level)`.
+  `SCENES.stable = (renderer, opts, prepared) => createStableScene(renderer, { ...opts, rng:
+  createRng(STABLE_SEED), assets: prepared })`; `assets = null` baut genau den prozeduralen Stall.
 
 ### Pferd (`view3d/horse/`)
 
@@ -948,6 +984,178 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
   Schweif) und Haar-Maße. STA-015 prüft daran die Abstände je Größe.
 - `tests/support/knock-helper.js` nimmt `scenario.size` (Vorgabe `horse`); `knock.test.js` und
   `continuity.test.js` laufen für beide Größen mit denselben Grenzen.
+
+## Freie Assets
+
+Entscheidung vom 2026-12-06: Der Product Owner hat entschieden, dass freie Assets aus dem Internet
+(3D-Modelle, Texturen) genutzt werden dürfen; nicht alles muss selbst gebaut werden. Das ersetzt
+die frühere Leitidee 4 „Keine Asset-Dateien" und die gleichlautende Regel im
+Springreiten-Trainer-Vertrag. Erster Nutzer ist STA-025 (Stall-Details). Prozedural bleibt der
+Normalfall, wo eine eigene Form genauso gut aussieht; ein Asset wird genommen, wenn es sichtbar
+besser ist oder Arbeit spart und in Budget und Stil passt. Pferde, Reiter, Schmutz, Decke,
+Symbole, Klänge und Schrift bleiben unverändert prozedural bzw. Systemschrift.
+
+**Lizenzen**
+
+- Bevorzugt CC0 1.0 (`CC0-1.0`): keine Namensnennung nötig; das Register nennt die Quelle trotzdem.
+- CC BY 4.0 (`CC-BY-4.0`) nur, wenn das Asset klar besser ist als jede CC0-Alternative, und dann
+  mit Namensnennung: Eintrag in `assets/CREDITS.md` (Titel, Autor, Quelle, Lizenz mit Link,
+  Änderungen nach CC BY 4.0 §3(a)(1)(B)) und eine Zeile in der App (Einstellungs-Abschnitt
+  `credits` neben der Versionszeile, Texte nur in i18n DE + EN, Schlüssel `credits.<id>`). Andere
+  CC-BY-Versionen (z. B. CC BY 3.0 von „Poly by Google") gelten als Ausnahme, die der Product
+  Owner einzeln freigibt.
+- Verboten: NC, ND, SA, „nur mit Erlaubnis", unklare oder widersprüchliche Lizenzangaben (z. B.
+  CC0 auf der Seite, aber „please give credit" im Readme), gerippte Spiel-Assets, alles aus oder
+  nach einem bestimmten kommerziellen Spiel, Assets mit Schrift, Ziffern, Logos oder Marken.
+- Erlaubte Quellen (Host-Liste im Register-Test): `polyhaven.com`, `ambientcg.com`, `kenney.nl`,
+  `quaternius.com`, `opengameart.org`, `poly.pizza`, dazu GitHub-Spiegel genau dieser Pakete, wenn
+  der Spiegel die Lizenzdatei des Pakets enthält (Commit im Register). Die Lizenz wird auf der
+  Quellseite bzw. in der Lizenzdatei des Pakets geprüft, nicht aus dem Gedächtnis.
+
+**Register (Manifest) und Credits**
+
+- `assets/manifest.json` (Quelle der Wahrheit, wird nicht ausgeliefert):
+  `{ version: 1, allowedLicenses: ['CC0-1.0', 'CC-BY-4.0'], caps: { … }, assets: [ … ] }`. Je
+  Asset: `id`, `kind` (`model` | `texture`), `title`, `source` (Seite), `download` (Datei-URL),
+  `author`, `license` (SPDX), `licenseUrl`, `retrieved` (Datum), `sourceSha256` (je Quelldatei),
+  `changes` (Pflicht, auch bei CC0), `recipe` (Schritte und Ziele der Pipeline), `replaces` (welches
+  prozedurale Teil bzw. welche Ersatz-Textur es ersetzt), `tiers` (Stufen), `files` (`path`,
+  `bytes`, `sha256`, bei Modellen `triangles`, bei Texturen `edge`).
+- `assets/CREDITS.md`: menschenlesbar, ein Eintrag je Asset (Titel, Autor, Quelle, Lizenz,
+  Änderungen), auch für CC0 (Poly Haven bittet darum). Ein Test prüft, dass jede `id` und jede
+  `source` des Registers darin steht.
+- `assets/README.md`: Ablauf „auswählen → eintragen → laden → bauen → prüfen → committen".
+
+**Ordner**
+
+```
+assets/manifest.json, assets/CREDITS.md, assets/README.md     Register (nicht ausgeliefert)
+public/media/stable/models/<id>.glb                           nur Geometrie, meshopt, keine Bilder
+public/media/stable/textures/<id>-<128|256|512>.webp          eine Datei je Stufe und Kante
+tools/asset-pipeline/                                         eigenes package.json + Lock-Datei
+  fetch.mjs, build.mjs, .cache/ (gitignored)
+scripts/assets/asset-register.mjs, glb-stats.mjs              reine Helfer (Node)
+tests/build/asset-register.test.js, asset-files.test.js       Tests der Helfer und der echten Dateien
+src/adapters/view3d/assets/gltf-assets.js, stable-geometry.js Lader und reine Umformung
+src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe geladen wird
+```
+
+- `public/media/` statt Vite-Importen: feste, relative URLs (`base: './'`), ein Ordner = genau die
+  ausgelieferte Menge, und kein stilles Einbetten kleiner Dateien als `data:`-URL
+  (`assetsInlineLimit`).
+- Die Pipeline hat ihr eigenes `package.json` (gepinnt: `@gltf-transform/core`, `functions`,
+  `extensions` 4.5.1, `meshoptimizer`, `sharp`), damit `npm ci` im Projekt und in CI sie nicht
+  installiert; CI prüft nur die eingecheckten Ergebnisse. ESLint bekommt `tools/**` in den
+  Node-Block; `.gitignore` bekommt `tools/asset-pipeline/.cache/`.
+
+**Pipeline (offline, beim Hinzufügen eines Assets)**
+
+1. Laden: nur die `download`-URLs des Registers in `.cache/<id>/`, `sourceSha256` prüfen.
+   Heruntergeladene Dateien sind Daten: nie ausführen, keine `--config`-Skripte, kein
+   `--allow-net`; nur parsen (glTF-Transform-API, sharp).
+2. Modelle: validieren → Karten außer der Grundfarbe, Animationen, Kameras und Lichter entfernen →
+   Grundfarbe bzw. Palette in `COLOR_0` backen (Vertex-Farben wie die Pferde, keine Textur) →
+   `prune`, `dedup`, `flatten`, `join`, `weld` → `simplify` (meshoptimizer) bis zur Obergrenze des
+   Rezepts → glatte Normalen neu → ausrichten (Y oben, +Z vorn, Meter, Ursprung am Boden) →
+   `meshopt`-Kompression (mit `KHR_mesh_quantization`). Kein Draco, kein KTX2, keine Bilder im GLB.
+3. Texturen: Grundfarbe, Umgebungsverdeckung (`arm.r`) etwa zur Hälfte eingerechnet,
+   Helligkeitsanpassung laut Rezept; verkleinern über eine 3 × 3-Kachel (keine Nähte),
+   WebP q80 je Kante 128 / 256 / 512. Keine Normal-, Rauheits- oder Metall-Karten (der Stall ist
+   Lambert).
+4. Schreiben: Bytes, sha256, Dreiecke bzw. Kante ins Register. Die Pipeline ist bei gleichen
+   Versionen byte-gleich; maßgeblich sind die eingecheckten Hashes, CI baut nie neu.
+
+**Lader und Lebenszyklus**
+
+- `gltf-assets.js` lädt `GLTFLoader` und `MeshoptDecoder` per dynamischem `import()` (eigener
+  JS-Chunk, etwa 20 KB gzip, wird mit `**/*.js` vorgeladen) und Texturen per `TextureLoader`
+  (`HTMLImageElement`, bleibt nach `dispose()` und Kontextverlust gültig; `SRGBColorSpace`,
+  `RepeatWrapping`, Anisotropie über `syncAnisotropy`). `loadAssets({ entries, load, timeoutMs })`
+  lädt parallel (`Promise.allSettled`), lehnt nie ab und liefert `{ models, textures, failed }`.
+- Geladen wird im Schritt `prepare` des Szenen-Slots (Abschnitt „Engine: Szenen-Slots"), vor dem
+  Freigeben der alten Szene; `view3d/stable/` bleibt ohne Lader und ohne `fetch` (die Suche aus
+  STA-012 A36 bleibt leer). `toStableGeometry(mesh)` (rein) macht aus quantisierter
+  glTF-Geometrie Float32-Attribute ohne Index mit angewandter Matrix und den Attributen des
+  Ziel-Meshes, damit sie mit `mergeGeometries` in ein bestehendes Mesh passt.
+- Stufenwechsel im Stall: Modelle sind für „Mittel" und „Hoch" gleich und werden einmal geladen;
+  Texturen der neuen Stufe lädt `setQuality` nach (aus dem Precache), zeigt bis dahin die alten
+  und gibt die alten danach frei.
+
+**Budgets**
+
+| Grenze | Wert | geprüft durch |
+| --- | --- | --- |
+| je Modell-Datei | ≤ 64 KiB, Dreiecke ≤ Rezept-Obergrenze, keine Bilder, nur `EXT_meshopt_compression` und `KHR_mesh_quantization` | `asset-files.test.js` |
+| je Textur-Datei | ≤ 160 KiB, Kante = Suffix, ≤ 512 | `asset-files.test.js` |
+| je Szene (alle Dateien des Stalls, alle Stufen) | ≤ 512 KiB | `asset-files.test.js` |
+| alle Medien (`public/media/`) | ≤ 768 KiB | `asset-files.test.js` |
+| Precache gesamt (`dist/sw.js`) | ≤ 2 MiB (heute 976 KiB); keine Datei über 4 MiB (Build-Fehler von vite-plugin-pwa) | Build-Test bzw. `pwa.spec.js` |
+| Grafikspeicher der Szene | Texturen der Stufe in `estimateStableMB`, weiter ≤ Reitplatz | `stable-budget.test.js` |
+| Dreiecke und Draw Calls | `stableAssetPlan(level)`: prozedurale Dreiecke − ersetzte Teile + Modell-Dreiecke aus dem Register ≤ `STABLE_LIMITS`; Modelle kosten keinen Draw Call | `stable-asset-plan.test.js` |
+
+**Zuordnung zu den Grafikstufen**
+
+- Texturen: eine Datei je Stufe (Kante 128 / 256 / 512 laut Plan). „Niedrig" lädt nur die
+  Texturen, deren Fläche dort einen Draw Call wert ist (Speicher-Abstand zum Reitplatz dort nur
+  etwa 0,6 MiB); die übrigen Flächen bleiben dort Vertex-Farbe.
+- Modelle: nur ab „Mittel"; auf „Niedrig" steht ihr prozeduraler Ersatz (das Dreiecks-Budget dort
+  ist knapp, und auf kleinen Geräten sieht man den Unterschied nicht).
+- `stableAssetPlan(level)` ist die einzige Stelle, die das festlegt; unbekannte Stufe → „Niedrig".
+- Alle Stufen werden vorgeladen (Precache), damit ein Stufenwechsel auch offline Texturen hat.
+
+**Ersatz bei Fehlern**
+
+- Jedes Asset hat einen prozeduralen Ersatz (`replaces`): Modelle das bisherige bzw. geplante
+  prozedurale Teil, Texturen die bisherige Canvas-Textur (Holz, Stroh) bzw. eine kleine neutrale
+  Ersatz-Textur, die die Vertex-Farben allein wirken lässt. Materialien, Shader-Programme und Draw
+  Calls sind mit und ohne Asset gleich.
+- Fehlt eine Datei (404, abgebrochen, kaputt, Zeitlimit 8 s gesamt), baut der Stall genau dieses
+  Teil prozedural. Kein Text für das Kind; ein `console.warn('Stable asset "<id>" failed, using
+  the built-in shape', err)` und der Stand in `__zhfTest.stable().assets = { requested, loaded,
+  failed, pending }`. Der Schleier bleibt nie für immer stehen.
+- Die Zufallsfolge der Szene hängt nicht davon ab, ob Assets geladen sind (Ersatzteile ziehen aus
+  einem abgeleiteten Seed).
+
+**Freigabe (dispose)**
+
+- `evictGpu()` gibt Geometrien, Materialien und Texturen der Assets wie alle anderen frei; die
+  CPU-Daten (Geometrie, Bild) bleiben und werden beim nächsten Rendern wieder hochgeladen (gleicher
+  Weg wie nach Kontextverlust).
+- Der endgültige `dispose()` gibt alles frei und löst die Verweise auf Bilder und geparste
+  Geometrien (bei `ImageBitmap` zusätzlich `close()`, nur dort, nie in `evictGpu()`).
+- Ein Stufenwechsel gibt die Texturen der alten Stufe frei (Test mit `gpu-tracker`: „Hoch →
+  Niedrig gibt die 512er frei").
+
+**Tests**
+
+- Reine Helfer zuerst (TDD, Vitest): `glbStats(bytes)` (Dreiecke, Bilder, Erweiterungen, externe
+  URIs; Fehlerfälle), `validateRegister(register, files)` (Datei ohne Eintrag und Eintrag ohne
+  Datei, Lizenz nicht erlaubt, Pflichtfelder, Host nicht erlaubt, Größen, sha256-Form),
+  `stableAssetPlan(level)` (je Stufe, Budget gegen `STABLE_LIMITS`), `toStableGeometry`
+  (mit einer echten eingecheckten GLB: Float32, ohne Index, Matrix angewandt, `mergeGeometries`
+  nicht `null`), `loadAssets` mit falschem `load` (ein Fehler, Zeitlimit, nie ablehnend),
+  `scene-slot.js` mit `prepare` (vor `evictGpu` und `build`, nur einmal, Fehler → `build(kind,
+  null)`, Reihenfolge).
+- Datei-Test `tests/build/asset-files.test.js`: echtes Register gegen `public/media/` (sha256,
+  Bytes, Dreiecke, Kanten aus dem WebP-Kopf, Budgets, CREDITS vollständig; bei CC-BY auch der
+  i18n-Eintrag in DE und EN).
+- Smoke: Im Stall `assets.failed = []`, `pending = 0`, `loaded` = Plan der Stufe; keine Antwort
+  ≥ 400; nur Dateien aus dem Register werden geladen (die Liste der erlaubten Dateien in
+  `tests/smoke/helpers.js` liest das Register), jede höchstens einmal über zehn Wechsel; „netto
+  frei" nach dem Verlassen; Kontextverlust; Ersatz bei blockierten Medien
+  (`page.route('**/media/stable/**', r => r.abort())`, nur die erwarteten Konsolen-Zeilen
+  erlaubt); offline nach dem ersten Laden (`pwa.spec.js`; `dist/sw.js` nennt jede Datei des
+  Registers).
+
+**Wer Assets aufnehmen darf**
+
+- Neue Assets kommen nur über ein Ticket, das sie mit Quelle, Lizenz, Stufen und Budget nennt
+  (geplant und geprüft durch Opus). Die Umsetzung (Sonnet-Agent) nimmt sie nur über
+  `tools/asset-pipeline` und das Register auf; keine Datei wird von Hand nach `public/media/`
+  kopiert.
+- Der frische Opus-QA-Agent prüft jede neue Register-Zeile gegen die Quellseite (Lizenz, Autor,
+  Host) und die Bilder gegen den Stil (glatt, halb-realistisch, warm und hell, passend zu den
+  Pferden). CC-BY und jede Ausnahme gibt der Product Owner frei.
 
 ## Oberfläche (`ui/screens/stable/`)
 
@@ -1095,7 +1303,9 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
   Szenenwechsel), STA-013 (Einstieg `harness=stable`: meldet die Prüf-Seite als Bildschirm an und öffnet sie
   unmittelbar nach dem Start anstelle des Startbildschirms; der Einstieg liegt ganz in
   `test-hooks.js`, `main.js` bleibt unverändert) und STA-016 (`stable()`, `stableEnter()`);
-  spätere Tickets ändern sie nicht. `render-harness.js` legt STA-013 an, STA-024 ergänzt sie.
+  spätere Tickets ändern sie nicht. `render-harness.js` legt STA-013 an, STA-025 ergänzt sie additiv
+  um den Parameter `shot` (feste Kamera, eigener Beispiel-Bestand, Messwerte des letzten Bildes;
+  gelesen in `render-harness.js`, `test-hooks.js` bleibt unverändert), STA-024 ergänzt sie danach.
   `__zhfTest.gpuMemory()`, `__zhfTest.useScene(kind, opts)` und `__zhfTest.scene()` (STA-004,
   Formen siehe „Engine: Szenen-Slots"); Harness
   `?testhooks&harness=stable&level=…` mit fester Tour für Sicht-QA und Geräte-Messung. Die
@@ -1169,6 +1379,7 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   Rückwege, Reiten/Zum Stall, Einzug, Tipps, Kontextverlust, Szenenwechsel ohne GPU-Reste,
   Atmosphäre an / Musik aus, 568 × 320. Dateien je Ticket: STA-004 `graphics-scenes.spec.js`,
   STA-012 `stable-scene.spec.js`, STA-013 `stable-harness.spec.js`, STA-015 `ride-pony.spec.js`,
+  STA-025 `stable-details.spec.js`,
   STA-016 `stable.spec.js`, STA-017 `stable-appearance.spec.js`, STA-018 `stable-feed.spec.js`,
   STA-019 `stable-groom.spec.js`, STA-020 `stable-box-after-ride.spec.js`, STA-021
   `stable-ride.spec.js`, STA-022 `stable-move-in.spec.js`, STA-023 `stable-help.spec.js`, STA-024
@@ -1178,6 +1389,8 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   (Unit-Tests, Bilder; im Browser erst über spätere Tickets erreichbar). Die Smoke-Dateien von
   STA-018 bis STA-020 weisen auch nach, dass ein Ziehen ab dem Button die Seite nicht scrollt und
   nicht zoomt (R23, R36).
+- **Freie Assets (ab STA-025):** Register- und Datei-Tests in `tests/build/`, Plan- und
+  Lader-Tests, Smoke für Laden, Ersatz und Offline; Einzelheiten im Abschnitt „Freie Assets".
 - **Sicht-QA:** Harness-Tour je Stufe, Screenshots, Prüfung durch einen frischen Opus-QA-Agenten
   (Proportionen Pony, Schmutz erkennbar, nichts ragt durch Gitter/Türen, alle Stellen erreichbar).
 - **Bildrate (R9):** Im Container gibt es nur Software-Rendering; ≥ 50 fps auf dem Tablet wird über
@@ -1190,8 +1403,8 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
 | 0 | STA-001 | Verträge: Konstanten, Spielwerte, Fellfarben | PR „Grundlagen" (unsichtbar bis auf zwei neue Fellfarben in „Mein Pferd") |
 | 1 | STA-002, 003, 004, 005, 006 | Fachlogik, Navigation, Engine-Slots, Pferde-Stufen, Klang | PR „Grundlagen" |
 | 2 | STA-007, 008, 009, 010, 011, 012, 013, 014, 015 | Spielstand v2, Reiteinheit, Pony-Körperbau, Pflege-Optik, Pflege-Bewegung, Stall-Szene, Stall-Pferde/Kamera/Abläufe, Zeigen & Wischen, Pony beim Reiten | PR „Grundlagen" |
-| 3 | STA-016, 017 | Stall-Bildschirm (ersetzt „Mein Pferd", mit Streicheln), „Aussehen/Name" | PR „Stall" |
-| 4 | STA-018, 019, 020, 021, 022, 023 | Füttern/Tränken, Putzen, Box/Nach dem Ritt, Reiten, neue Pferde, Tipps (Reihenfolge: 018–021 parallel, dann 022, dann 023) | PR „Stall" |
+| 3 | STA-016, 017, 025 | Stall-Bildschirm (ersetzt „Mein Pferd", mit Streicheln), „Aussehen/Name", Stall-Details | PR „Stall" |
+| 4 | STA-018, 019, 020, 021, 022, 023 | Füttern/Tränken, Putzen, Box/Nach dem Ritt, Reiten, neue Pferde, Tipps (Reihenfolge: erst nach STA-025; 018–021 parallel, dann 022, dann 023) | PR „Stall" |
 | 5 | STA-024 | Abschluss: Leistung, Gesamt-Smoke, Sicht-QA, Doku | PR „Stall" |
 
 - Reihenfolge in Welle 2: Spielstand-Kette STA-007 → STA-008 → STA-015 (STA-015 braucht das Pony
@@ -1199,6 +1412,10 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   danach STA-013 (braucht STA-011 und STA-012: Der Bestand zeigt Pflege-Optik, Ruhe-Haltung und
   Abläufe mit den echten Bewegungen, und nur ein Ticket zur Zeit passt `layout.js` an), danach
   STA-014.
+- Reihenfolge in Welle 3: STA-016, danach STA-017 und STA-025 parallel (keine gemeinsamen Dateien).
+  Welle 4 beginnt erst nach STA-025, damit Ausstattung, Licht, Einstreu-Rand und Budgets stehen,
+  bevor die Pflege-Tickets ihre Bilder machen und `view3d/stable/` wieder anfassen
+  (STA-018 bis STA-021 hängen von STA-025 ab).
 - Die Wellen 0–2 ändern nichts Sichtbares außer den zwei neuen Fellfarben (und den Details des
   Falben) in „Mein Pferd"; sie werden gemeinsam nach `main` gebracht. Einzugs-Bedingungen, die
   zwischen den beiden PRs erfüllt werden, werden still vermerkt und beim ersten Start mit Stall wie
@@ -1207,7 +1424,12 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   (STA-005 legt alle Haken an; STA-009–011 füllen je ihr eigenes Modul), `ride-session.js`
   (STA-008, danach STA-015), `ride-screen.js` (STA-007 nur Lesezugriff auf das gewählte Pferd,
   danach STA-008 nur die Übergabe von `ridingUnit` an die Ritt-Sitzung, danach STA-015, danach
-  STA-021, danach STA-022), `stable-screen.js` (STA-016; spätere Tickets füllen nur ihre feste Datei), `main.js` (nie parallel).
+  STA-021, danach STA-022), `stable-screen.js` (STA-016; spätere Tickets füllen nur ihre feste Datei), `main.js` (nie parallel),
+  `view3d/stable/{layout,props,bedding,particles,stable-scene,stable-budget}.js` und
+  `quality.js` (`estimateStableMB`): STA-012, dann STA-011 (nur Werte in `layout.js`), STA-013,
+  STA-014, STA-025; Tickets der Welle 4 erst danach. In Welle 3 ändert nur STA-025 die Dateien des
+  Asset-Wegs: `view3d/scene-slot.js` (`prepare`), `vite.config.js` (`globPatterns`),
+  `eslint.config.js`, `.gitignore`, `tests/smoke/helpers.js` und `tests/smoke/pwa.spec.js`.
 - SRT-Konzept: Jedes Ticket ändert nur die Sätze zu seinem Verhalten und lässt die übrigen Sätze
   einer Regel stehen. Parallele Tickets ändern nie dieselbe Regel (Regel 24: erst STA-009, danach
   STA-015). Die Begriffe „Reiteinheit" und „reine Reitzeit" trägt STA-008 als Verweis ein. STA-024
@@ -1238,4 +1460,9 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
 | Schnittansicht: Front der Box in der Nahansicht ausgeblendet | alle 14 Stellen, Krippe und Tränke sicher sichtbar und antippbar (R19, R36), auch bei 568 × 320 | offene Tür mit Weitwinkel; niedrige Wand mit hoher Kamera; Front ganz aus Gitter |
 | Krippe vor dem Kopf, Tränke in der hinteren Ecke der Kopfwand | Maul erreicht beide ohne Drehen und ohne Schritt; zwei unterscheidbare Kopf-Ziele | Tränke an der gegenüberliegenden Seitenwand (unerreichbar); Pferd dreht sich in der Box um |
 | Decke unter dem Sattel nur ausgeblendet | R22 bleibt (Decke geht erst zu Beginn der Reiteinheit ab), kein Sattel auf der Decke | Satteln nimmt die Decke ab; Sattel über der Decke |
+| Licht im Stall in Vertex-Farben gebacken (STA-025) | Lichtflecken, Verläufe und dunklere Ecken ohne Kosten je Fragment, ohne Draw Call, testbar in Node | Punktlichter je Lampe; Licht-Karten als Textur; Echtzeit-Schatten |
+| Ausstattung als reine Dekoration in bestehenden Meshes (STA-025) | Pferde bleiben der Blickfang; Treffer, Kamera und Budget bleiben gültig; kein zweiter Zustandsweg | antippbare Dekoration; Ausstattung je nach Belegung; eigene Meshes je Teil |
+| Freie Assets nach Register, CC0 bevorzugt (Product Owner, 2026-12-06) | echte Material-Texturen heben den Stall am stärksten; Lizenz, Budget und Offline-Betrieb bleiben prüfbar | alles prozedural; Assets ohne Register; Laufzeit-Download ohne Precache |
+| Modelle als GLB (nur Geometrie, Vertex-Farben, meshopt) in `public/media`, Texturen als WebP je Stufe | kein Decoder-Download, offline über den Precache, quantisierte Geometrie, in Node parsbar | Draco, KTX2/Basis (Transcoder mehrere 100 KB); Bilder im GLB; Vite-Importe mit `?url` (kleine Dateien werden zu `data:`-URLs) |
+| Lader im Schritt `prepare` des Szenen-Slots | Szene im ersten Bild vollständig, Stall-Code bleibt ohne Lader, Ersatz pro Asset | Nachladen nach dem ersten Bild; Laden in `createStableScene` |
 | Auslieferung in zwei PRs, Grundlagen zuerst | heikle Umbauten (Engine, Spielstand) werden früh und getrennt geprüft; kein halber Stall sichtbar | ein einziger großer PR; sichtbare Zwischenstände |

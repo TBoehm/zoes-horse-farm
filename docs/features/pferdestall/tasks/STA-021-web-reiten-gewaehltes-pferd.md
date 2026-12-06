@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-016, STA-008, STA-015, STA-010]
+depends_on: [STA-016, STA-008, STA-015, STA-010, STA-025]
 effort: L
 ---
 ## Kontext
@@ -369,7 +369,8 @@ Architektur. Die Wahl ist eine Ansicht des Stall-Bildschirms: Das Pferd steht we
 - Vorgänger: STA-016 (Stall-Bildschirm mit „Reiten", leerer Wahl in `ride-choice.js`, dem Weg zum
   Verlassen des Stalls und dem Testhaken), STA-008 (Reiteinheit, Pferd zur Bestleistung, Name des
   gerittenen Pferdes in den Angaben zum Ritt), STA-015 (gewähltes Pferd mit Aussehen und Größe auf
-  dem Reitplatz), STA-010 (Sattel und Zaum am Stall-Pferd, Decke unter dem Sattel nicht zu sehen)
+  dem Reitplatz), STA-010 (Sattel und Zaum am Stall-Pferd, Decke unter dem Sattel nicht zu sehen),
+  STA-025 (Stall-Details: Ausstattung, Licht und Budgets stehen, bevor die Bilder der Wahl entstehen)
 - Nachfolger: STA-022 (neue Pferde), STA-023 (Stall-Tipps)
 - Verwandt: STA-003 (Navigation), STA-004 (Szenenwechsel), STA-007 (Spielstand), STA-013 (Ablauf
   „Satteln", Kamera der Wahl), STA-020 (Decke auflegen), STA-024 (Gesamt-Prüfung)
