@@ -493,6 +493,7 @@ export function createFallbackTexture(id, edge) {
   }
   texture.userData.fallback = true;
   texture.userData.id = id;
+  texture.userData.edge = edge;
   return setTextureRepeat(id, texture);
 }
 

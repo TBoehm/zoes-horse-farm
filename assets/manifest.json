@@ -246,17 +246,18 @@
         "0aa70e14117e9b1fbf726868675f6afa8fd62a2691f7ba3964f47796df06cd9c",
         "6bbaa09ff62436dd839a211d946ea2b09a07f1b5430408a415fd37bec594f829"
       ],
-      "changes": "Cropped to 16 grout-aligned columns and 5 rows of the source (498 x 512 px) so a tile is about 16 px wide at 256 px, base colour with half of the ambient occlusion multiplied in, contrast about the mean lowered to 0.45 (soft grout), scaled to 256 px over a 3x3 tile, WebP q80.",
+      "changes": "Cropped to 16 grout-aligned columns and 5 rows of the source (498 x 512 px) so a tile is about 16 px wide at 256 px, base colour with half of the ambient occlusion multiplied in, turned by 90 degrees so the tiles lie down like in a real wash bay, contrast about the mean lowered to 0.3 (very soft grout), scaled to 256 px over a 3x3 tile, WebP q80.",
       "recipe": {
         "ao": 0.5,
         "brightness": 1,
-        "contrast": 0.45,
+        "contrast": 0.3,
         "crop": {
           "left": 15,
           "top": 10,
           "width": 498,
           "height": 512
         },
+        "rotate": 90,
         "mean": [0.776, 0.751, 0.69]
       },
       "replaces": "vertex colour of the wash bay walls (plain 4 x 4 texture in the mean colour)",
@@ -264,8 +265,8 @@
       "files": [
         {
           "path": "media/stable/textures/stable-tiles-256.webp",
-          "bytes": 3230,
-          "sha256": "1cc77bb82ccaf99159ca1b11ea00d8ce65015df2ba839d51b2c6be99e96ec666",
+          "bytes": 2378,
+          "sha256": "fefe3daddde471dac08ef438f68324db86bb6231e13b55474eed32e4c343d221",
           "edge": 256
         }
       ]

@@ -90,11 +90,21 @@ describe('asset register and files', () => {
     }
   });
 
+  it('registers exactly the files that some level of stableAssetPlan requests', () => {
+    const registered = register.assets.flatMap((a) => a.files.map((f) => f.path)).sort();
+    const planned = ['low', 'medium', 'high']
+      .flatMap((level) => stableAssetPlan(level).map((entry) => assetUrl(entry)))
+      .filter((path, i, all) => all.indexOf(path) === i)
+      .sort();
+    expect(registered).toEqual(planned);
+  });
+
   it('lists every id and source in CREDITS.md', () => {
     const credits = read('assets/CREDITS.md').toString('utf8');
     for (const asset of register.assets) {
       expect(credits).toContain(asset.id);
       expect(credits).toContain(asset.source);
+      expect(credits, `${asset.id} changes`).toContain(asset.changes);
     }
   });
 

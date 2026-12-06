@@ -41,8 +41,12 @@ const SHA256 = /^[0-9a-f]{64}$/;
 
 // The rules live here, not in the register that is checked: a register must not widen its own
 // licence list or size caps. The register's own copies are only compared with these.
-const ALLOWED_LICENSES = Object.freeze(['CC0-1.0', 'CC-BY-4.0']);
-const CAPS = Object.freeze({ textureBytes: 163840, sceneBytes: 524288, totalBytes: 786432 });
+export const ALLOWED_LICENSES = Object.freeze(['CC0-1.0', 'CC-BY-4.0']);
+export const CAPS = Object.freeze({ textureBytes: 163840, sceneBytes: 524288, totalBytes: 786432 });
+const STABLE_PREFIX = 'media/stable/';
+/** The value when it is a non-empty list of strings, otherwise null. */
+const stringList = (v) =>
+  Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string') ? v : null;
 const unit = (n) => typeof n === 'number' && n >= 0 && n <= 1;
 
 function parseHttps(value) {
@@ -68,13 +72,12 @@ function downloadOk(value) {
 /** @returns {string[]} one message per problem. */
 export function validateRegister(register, files) {
   const errors = [];
-  const caps = CAPS;
-  const allowed = ALLOWED_LICENSES;
   const assets = Array.isArray(register?.assets) ? register.assets : [];
   const present = new Map((files ?? []).map((f) => [f.path, f.bytes]));
   const registered = new Set();
   const ids = new Set();
-  let sceneBytes = 0;
+  let stableBytes = 0;
+  let totalBytes = 0;
 
   const listed = register?.allowedLicenses;
   if (JSON.stringify(listed) !== JSON.stringify(ALLOWED_LICENSES)) {
@@ -95,22 +98,31 @@ export function validateRegister(register, files) {
     }
     if (ids.has(asset?.id)) errors.push(`${name}: duplicate id`);
     ids.add(asset?.id);
-    if (asset?.license !== undefined && !allowed.includes(asset.license)) {
+    if (asset?.license !== undefined && !ALLOWED_LICENSES.includes(asset.license)) {
       errors.push(`${name}: licence ${String(asset.license)} is not allowed`);
     }
     if (asset?.source !== undefined && !sourceOk(asset.source)) {
       errors.push(`${name}: source host not allowed (${String(asset.source)})`);
     }
-    const downloads = Array.isArray(asset?.download) ? asset.download : [];
-    for (const url of downloads) {
+    const downloads = stringList(asset?.download);
+    if (asset?.download !== undefined && !downloads) {
+      errors.push(`${name}: download needs a non-empty list of https links`);
+    }
+    for (const url of downloads ?? []) {
       if (!downloadOk(url)) errors.push(`${name}: download host not allowed (${String(url)})`);
     }
-    const hashes = Array.isArray(asset?.sourceSha256) ? asset.sourceSha256 : [];
     if (asset?.sourceSha256 !== undefined) {
-      if (hashes.length !== downloads.length) {
-        errors.push(`${name}: sourceSha256 needs one hash per download`);
+      const hashes = stringList(asset.sourceSha256);
+      if (!hashes) {
+        errors.push(`${name}: sourceSha256 needs a non-empty list of hashes`);
+      } else {
+        if (downloads && hashes.length !== downloads.length) {
+          errors.push(`${name}: sourceSha256 needs one hash per download`);
+        }
+        if (!hashes.every((h) => SHA256.test(h))) {
+          errors.push(`${name}: sourceSha256 has a bad form`);
+        }
       }
-      if (!hashes.every((h) => SHA256.test(h))) errors.push(`${name}: sourceSha256 has a bad form`);
     }
     const mean = asset?.recipe?.mean;
     if (
@@ -129,9 +141,10 @@ export function validateRegister(register, files) {
         continue;
       }
       const bytes = present.get(file.path);
-      sceneBytes += bytes;
-      if (bytes > caps.textureBytes) {
-        errors.push(`${file.path}: ${bytes} bytes is over the per-file cap ${caps.textureBytes}`);
+      totalBytes += bytes;
+      if (file.path.startsWith(STABLE_PREFIX)) stableBytes += bytes;
+      if (bytes > CAPS.textureBytes) {
+        errors.push(`${file.path}: ${bytes} bytes is over the per-file cap ${CAPS.textureBytes}`);
       }
     }
   }
@@ -139,11 +152,13 @@ export function validateRegister(register, files) {
   for (const path of present.keys()) {
     if (!registered.has(path)) errors.push(`${path}: file has no entry in the register`);
   }
-  if (sceneBytes > caps.sceneBytes) {
-    errors.push(`files add up to ${sceneBytes} bytes, over the scene cap ${caps.sceneBytes}`);
+  if (stableBytes > CAPS.sceneBytes) {
+    errors.push(
+      `stable files add up to ${stableBytes} bytes, over the scene cap ${CAPS.sceneBytes}`,
+    );
   }
-  if (sceneBytes > caps.totalBytes) {
-    errors.push(`files add up to ${sceneBytes} bytes, over the total cap ${caps.totalBytes}`);
+  if (totalBytes > CAPS.totalBytes) {
+    errors.push(`files add up to ${totalBytes} bytes, over the total cap ${CAPS.totalBytes}`);
   }
   return errors;
 }

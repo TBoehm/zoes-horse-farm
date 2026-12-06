@@ -133,6 +133,31 @@ describe('validateRegister', () => {
     expect(total.join('\n')).toMatch(/total cap/);
   });
 
+  it('counts only files under media/stable/ against the scene cap', () => {
+    const other = Array.from({ length: 6 }, (_, i) => ({
+      path: `media/arena/textures/arena-${i + 1}.webp`,
+      bytes: 150000,
+      sha256: SHA,
+      edge: 128,
+    }));
+    const errors = validateRegister(
+      register([entry({ files: other })]),
+      other.map(({ path, bytes }) => ({ path, bytes })),
+    ).join('\n');
+    expect(errors).not.toMatch(/scene cap/);
+    expect(errors).toMatch(/total cap/);
+  });
+
+  it.each([
+    ['a string download', { download: 'http://evil.example.org/x.jpg' }, /download needs/],
+    ['an empty download list', { download: [], sourceSha256: [] }, /download needs/],
+    ['a non-string download entry', { download: [5] }, /download needs/],
+    ['a string sourceSha256', { sourceSha256: 'nothex' }, /sourceSha256 needs a non-empty list/],
+    ['an empty sourceSha256 list', { sourceSha256: [] }, /sourceSha256 needs a non-empty list/],
+  ])('reports %s', (_name, overrides, pattern) => {
+    expect(validateRegister(register([entry(overrides)]), files()).join('\n')).toMatch(pattern);
+  });
+
   it('does not let the register widen the licence list or the caps', () => {
     const big = { path: 'media/stable/textures/stable-wood-128.webp', bytes: 200000 };
     const widened = register(

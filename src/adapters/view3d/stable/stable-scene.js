@@ -217,12 +217,17 @@ export function createStableScene(
   }
   for (let box = 1; box <= BOX_COUNT; box += 1) show(box);
 
-  /** Releases a texture that is not used any more and gives its canvas back. */
-  function retire(texture) {
-    release(texture);
+  /** Gives the canvas of a stand-in texture back (a file texture has no canvas of its own). */
+  function freeCanvas(texture) {
     if (texture.userData.fallback && texture.image && 'width' in texture.image) {
       texture.image.width = texture.image.height = 0;
     }
+  }
+
+  /** Releases a texture that is not used any more and gives its canvas back. */
+  function retire(texture) {
+    release(texture);
+    freeCanvas(texture);
   }
 
   const applyAnisotropy = (texture) => {
@@ -283,10 +288,10 @@ export function createStableScene(
       } else if (incoming) {
         release(incoming);
       } else if (!current) {
+        // warn once per id; again only when a file that was shown is lost
         if (!warned.has(id) || isFile(have)) warnFailed(id);
         if (!have || isFile(have) || have.userData.edge !== edge) {
           const stand = createFallbackTexture(id, edge);
-          stand.userData.edge = edge;
           applyAnisotropy(stand);
           if (have) retire(have);
           textures[id] = stand;
@@ -309,7 +314,6 @@ export function createStableScene(
         kept[id] = textures[id];
       } else {
         kept[id] = createFallbackTexture(id, edge);
-        kept[id].userData.edge = edge;
         applyAnisotropy(kept[id]);
       }
     }
@@ -446,8 +450,7 @@ export function createStableScene(
       for (const object of gpuObjects()) object.dispose();
       for (const t of Object.values(textures)) {
         t.dispose();
-        if (t.userData.fallback && t.image && 'width' in t.image)
-          t.image.width = t.image.height = 0;
+        freeCanvas(t);
         t.image = null;
       }
     },

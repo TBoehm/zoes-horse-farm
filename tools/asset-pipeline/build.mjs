@@ -7,7 +7,8 @@ import { mkdirSync, writeFileSync, statSync, readdirSync, rmSync } from 'node:fs
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
-import { CAPS, OUT_DIR, SOURCES } from './sources.mjs';
+import { ALLOWED_LICENSES, CAPS } from '../../scripts/assets/asset-register.mjs';
+import { OUT_DIR, SOURCES } from './sources.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const root = resolve(here, '../..');
@@ -76,7 +77,21 @@ async function recipeImage(asset) {
       out[p * 3 + c] = Math.round(clamp(mean[c] + k * (pixels[p * 3 + c] - mean[c])));
     }
   }
-  return { width, height, data: out, mean: mean.map((m) => Math.round((m / 255) * 1000) / 1000) };
+  const roundedMean = mean.map((m) => Math.round((m / 255) * 1000) / 1000);
+  if (asset.recipe.rotate) {
+    // a quarter turn makes upright source tiles lie down; the mean colour is unchanged
+    const turned = await sharp(out, { raw: { width, height, channels: 3 } })
+      .rotate(asset.recipe.rotate)
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return {
+      width: turned.info.width,
+      height: turned.info.height,
+      data: turned.data,
+      mean: roundedMean,
+    };
+  }
+  return { width, height, data: out, mean: roundedMean };
 }
 
 /** A 3 x 3 mosaic of the tile, scaled to 3 * edge, cropped to the middle tile: no seams. */
@@ -162,8 +177,8 @@ for (const asset of SOURCES) {
 }
 const register = {
   version: 1,
-  allowedLicenses: ['CC0-1.0', 'CC-BY-4.0'],
-  caps: CAPS,
+  allowedLicenses: [...ALLOWED_LICENSES],
+  caps: { ...CAPS },
   assets,
 };
 writeFileSync(join(root, 'assets/manifest.json'), `${JSON.stringify(register, null, 2)}\n`);

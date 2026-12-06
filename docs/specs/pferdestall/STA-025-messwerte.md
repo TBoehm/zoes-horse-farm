@@ -242,7 +242,7 @@ Scratch-Skript `render-sta025.mjs` mit eigenem Renderer (Kamera-Tabelle und `clo
   (Planung 0,33).
 - Draw Calls und Dreiecke des echten Renderers je fester Kamera und Stufe: im Bild mit
   Beispiel-Bestand, im Messbild A „Stall ohne Pferde" ohne Effekte (Dreiecke) und im Messbild B
-  mit allen drei laufenden Effekten (Draw Calls) (STA-025a, „Feste Kameras"): offen. Die Differenz
+  mit allen drei laufenden Effekten (Draw Calls) (STA-025a, „Feste Kameras"). Die Differenz
   „Bild mit Bestand − Messbild B" (Pferde, Sattelzeug, Decken, Schatten-Flecken) wird nur
   festgehalten; dafür gibt es keine Obergrenze. Gemessen (Messbild A Dreiecke / Messbild B Draw
   Calls): niedrig 5470 / 17, mittel 5534 / 17, hoch 5630 / 17. Gassen-Übersicht mit Bestand:
@@ -291,6 +291,13 @@ Prüfung durch einen frischen Opus-QA-Agenten (STA-025a, Kriterium „Stil-Prüf
   und Einstreu ab). Ein frischer Opus-QA-Agent stand dem Umsetzer auch in Runde 2 nicht zur
   Verfügung (kein Werkzeug zum Starten von Agenten): **Das Urteil des frischen Opus-QA bleibt offen
   und ist von der Koordination einzuholen, mit den Bildern oben und den `tile3x3.png`.**
+- Runde 3, Fliesen: Die Quelle hat hohe, schmale Fliesen (etwa 15 x 48 cm); aus den festen Kameras
+  wirkte das Band wie ein weißer Lattenzaun. Das Rezept dreht den Ausschnitt jetzt um 90 Grad
+  (`rotate: 90` in `sources.mjs`, Abweichung von der Planung, die nur Zuschnitt und Kontrast kannte)
+  und senkt den Kontrast von 0,45 auf 0,3. Neue Bilder `<scratch>/r3-wash-wash-{medium,high}.png`
+  und `r3-wash-aisle-medium.png`: liegende, helle Fliesen mit kaum sichtbarer Fuge, kein Zaun- oder
+  Gitterbild mehr; Datei `stable-tiles-256.webp` 2378 statt 3230 Bytes. Der Ziegelsockel endet bei
+  1,2 m weiterhin mitten in einer Reihe; eine Abdeckleiste folgt in STA-025b.
 - Leuchtdichte der Tränken-Ecke je Stufe, mit Dateien und mit gesperrten Medien (Ersatztexturen):
 
   | Stufe   | mit Dateien | Medien gesperrt |

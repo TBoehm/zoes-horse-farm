@@ -1,5 +1,6 @@
 // Limits, fixed gear allowance and memory of the stable (STA-012, rule 9 of the stable concept).
 import { beforeAll, describe, expect, it } from 'vitest';
+import * as THREE from 'three';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { createGpuTracker } from '../../../../tests/support/gpu-tracker.js';
@@ -369,6 +370,23 @@ describe('the real stable scene', () => {
       rng: createRng(STABLE_SEED),
       ...extra,
     });
+  /** What a successful preparation answers for a level: a file texture for every planned id. */
+  const prepared = (level) => ({
+    level,
+    textures: Object.fromEntries(
+      stableAssetPlan(level).map(({ id }) => {
+        const texture = new THREE.Texture({ width: 8, height: 8 });
+        texture.userData = { id };
+        return [id, texture];
+      }),
+    ),
+    failed: [],
+  });
+  /** Both cases of the limits: without asset files (stand-ins) and with them. */
+  const ASSET_CASES = [
+    ['without asset files', () => ({})],
+    ['with asset files', (level) => ({ assets: prepared(level) })],
+  ];
   const run = (stable, seconds) => {
     for (let t = 0; t < seconds - 1e-9; t += 0.1) stable.update(0.1);
   };
@@ -397,44 +415,53 @@ describe('the real stable scene', () => {
     return bytes;
   };
 
-  it('stays within the draw calls with all three effects running', () => {
-    for (const level of LEVELS) {
-      const stable = build(level);
-      startEffects(stable);
-      run(stable, 0.3);
-      expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
-      stable.dispose();
-    }
-  });
+  it.each(ASSET_CASES)(
+    'stays within the draw calls with all three effects running (%s)',
+    (_name, extra) => {
+      for (const level of LEVELS) {
+        const stable = build(level, extra(level));
+        startEffects(stable);
+        run(stable, 0.3);
+        expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
+        stable.dispose();
+      }
+    },
+  );
 
-  it('stays within the draw calls with fronts hidden, half hidden and a door open', () => {
-    for (const level of LEVELS) {
-      const stable = build(level);
-      stable.setFront(1, false);
-      stable.setFront(2, false, { animate: true });
-      stable.setDoor(3, true);
-      stable.setDoor(4, true, { animate: true });
-      startEffects(stable);
-      run(stable, 0.2);
-      expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
-      stable.dispose();
-    }
-  });
+  it.each(ASSET_CASES)(
+    'stays within the draw calls with fronts hidden, half hidden and a door open (%s)',
+    (_name, extra) => {
+      for (const level of LEVELS) {
+        const stable = build(level, extra(level));
+        stable.setFront(1, false);
+        stable.setFront(2, false, { animate: true });
+        stable.setDoor(3, true);
+        stable.setDoor(4, true, { animate: true });
+        startEffects(stable);
+        run(stable, 0.2);
+        expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
+        stable.dispose();
+      }
+    },
+  );
 
-  it('keeps the triangles of the stable below the static limit', () => {
-    for (const level of LEVELS) {
-      const stable = build(level);
-      expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(
-        STABLE_LIMITS[level].staticTriangles,
-      );
-      startEffects(stable);
-      run(stable, 0.2);
-      expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(
-        STABLE_LIMITS[level].staticTriangles,
-      );
-      stable.dispose();
-    }
-  });
+  it.each(ASSET_CASES)(
+    'keeps the triangles of the stable below the static limit (%s)',
+    (_name, extra) => {
+      for (const level of LEVELS) {
+        const stable = build(level, extra(level));
+        expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(
+          STABLE_LIMITS[level].staticTriangles,
+        );
+        startEffects(stable);
+        run(stable, 0.2);
+        expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(
+          STABLE_LIMITS[level].staticTriangles,
+        );
+        stable.dispose();
+      }
+    },
+  );
 
   it('keeps the eight horses of every occupancy with the stable below the triangle limit', () => {
     for (const level of LEVELS) {

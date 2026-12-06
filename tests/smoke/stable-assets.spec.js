@@ -182,6 +182,9 @@ test.describe('stable texture files (STA-025a)', () => {
         expect(blockedWatch.errors).toEqual([]);
         expect(blockedWatch.forbidden).toEqual([]);
         expect(watch.errors).toEqual([]);
+        // nothing for the child: no notice text (the stable entry veil belongs to STA-024)
+        await expect(blockedPage.locator('.notice-hint')).toHaveCount(0);
+        await expect(blockedPage.locator('.badge-toast')).toHaveCount(0);
         await blockedPage.close();
       });
     }

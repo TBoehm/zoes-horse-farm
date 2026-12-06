@@ -107,13 +107,14 @@ export const SOURCES = [
     recipe: {
       ao: 0.5,
       brightness: 1,
-      contrast: 0.45,
+      contrast: 0.3,
       crop: { left: 15, top: 10, width: 498, height: 512 },
+      rotate: 90,
     },
     replaces: 'vertex colour of the wash bay walls (plain 4 x 4 texture in the mean colour)',
     edges: { medium: 256, high: 256 },
     changes:
-      'Cropped to 16 grout-aligned columns and 5 rows of the source (498 x 512 px) so a tile is about 16 px wide at 256 px, base colour with half of the ambient occlusion multiplied in, contrast about the mean lowered to 0.45 (soft grout), scaled to 256 px over a 3x3 tile, WebP q80.',
+      'Cropped to 16 grout-aligned columns and 5 rows of the source (498 x 512 px) so a tile is about 16 px wide at 256 px, base colour with half of the ambient occlusion multiplied in, turned by 90 degrees so the tiles lie down like in a real wash bay, contrast about the mean lowered to 0.3 (very soft grout), scaled to 256 px over a 3x3 tile, WebP q80.',
   },
   {
     id: 'stable-rubber',
@@ -138,5 +139,4 @@ export const SOURCES = [
   ...s,
 }));
 
-export const CAPS = { textureBytes: 163840, sceneBytes: 524288, totalBytes: 786432 };
 export const OUT_DIR = 'public/media/stable/textures';

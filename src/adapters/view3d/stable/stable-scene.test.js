@@ -1068,12 +1068,15 @@ describe('texture files and stand-ins', () => {
       });
       return n;
     };
-    // meshes: the shell, the wood, the metal, the lamps, 8 fronts and fittings, bedding, manure and the new surfaces
-    const low = build('low');
-    const medium = build('medium');
-    expect(calls(medium) - calls(low)).toBe(2);
-    low.dispose();
-    medium.dispose();
+    for (const [level, expected] of [
+      ['low', 18],
+      ['medium', 20],
+      ['high', 20],
+    ]) {
+      const stable = build(level);
+      expect(calls(stable), level).toBe(expected);
+      stable.dispose();
+    }
   });
 
   it('shows the new level at once, keeps the old texture of an id until the answer and gives it back after', async () => {
