@@ -571,6 +571,17 @@ describe('dirt', () => {
     expect(DIRT.faceStrip[1]).toBeLessThanOrEqual(0.1);
   });
 
+  it('keeps the mud a warm grey-brown, not khaki or olive', () => {
+    const [r, g, b] = DIRT.earth;
+    const max = Math.max(r, g, b);
+    const hue = (60 * (g - b)) / (max - Math.min(r, g, b)); // red is the largest: 0 ... 60 degrees
+    expect(r).toBe(max);
+    expect(hue).toBeGreaterThan(20);
+    expect(hue).toBeLessThanOrEqual(36); // khaki [0.40, 0.37, 0.27] was 46 degrees
+    // red leads green by at least 0.06 (khaki: 0.03)
+    expect(r - g).toBeGreaterThanOrEqual(0.06);
+  });
+
   it('keeps mud and dust muted, clearly apart from chestnut, bay, dun and palomino', () => {
     const saturation = ([r, g, b]) => (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b);
     expect(saturation(DIRT.earth)).toBeLessThanOrEqual(0.35);
@@ -646,7 +657,8 @@ describe('sweat', () => {
     // at the front rim of the saddle area the pad and the chest ellipse are both partly there; the
     // sheen is the union of the pad, girth and neck (no chest), and there the pad is all of it
     let checked = 0;
-    for (let z = 0.6; z <= 0.74; z += 0.02) {
+    for (let i = 0; i <= 7; i++) {
+      const z = 0.6 + i * 0.02; // 0.6 ... 0.74
       const y = 1.5;
       const pad = sweatSheen(rest(0, y, z), NONE, NO_FACE);
       const chest = chestAt(y, z);
@@ -662,8 +674,10 @@ describe('sweat', () => {
   it('closes the shoulder: no dry wedge between the neck, the saddle area and the chest', () => {
     // the shoulder, from the withers down to just above the elbow, is as damp as its surroundings
     for (const x of [0.05, 0.14, 0.22, 0.3]) {
-      for (let y = 1.2; y <= 1.45; y += 0.025) {
-        for (let z = 0.55; z <= 0.75; z += 0.025) {
+      for (let i = 0; i <= 10; i++) {
+        const y = 1.2 + i * 0.025; // 1.2 ... 1.45
+        for (let j = 0; j <= 8; j++) {
+          const z = 0.55 + j * 0.025; // 0.55 ... 0.75
           expect(sweatMask(rest(x, y, z), NONE, NO_FACE), `${x} ${y} ${z}`).toBeGreaterThanOrEqual(
             0.85,
           );
@@ -712,6 +726,23 @@ describe('sweat', () => {
     expect(sweatFoam(rest(0, 1.55, SWEAT.saddle.z1 - 0.03), NONE, NO_FACE)).toBeGreaterThan(0.3); // front rim
     // no row of dots at the rear edge of the saddle area (from above it would read as a seam)
     expect(sweatFoam(rest(0, 1.55, -0.27), NONE, NO_FACE)).toBeLessThan(0.1);
+  });
+
+  it('puts the girth lather in a soft band where the strap rubs, not up to the withers', () => {
+    const G = SWEAT.girth;
+    const z = (G.z0 + G.z1) / 2;
+    const foamAt = (h) => sweatFoam(rest(0.24, legTop(z) + h, z), NONE, NO_FACE);
+    const mid = (G.foamBand[0] + G.foamBand[1]) / 2;
+    expect(foamAt(mid)).toBeGreaterThan(0.5);
+    // above the band the lather is gone, although the girth field itself reaches higher (it
+    // fades out only at y 1.2 ... 1.45)
+    const above = G.foamBand[1] + G.foamEdge + 0.02;
+    expect(legTop(z) + above).toBeLessThan(G.high[1] - 0.05);
+    expect(foamAt(above)).toBeLessThan(0.02);
+    // its edges are soft: no step of more than 0.15 between two heights 1 cm apart
+    for (let h = 0; h < 0.7; h += 0.01) {
+      expect(Math.abs(foamAt(h + 0.01) - foamAt(h)), `h ${h}`).toBeLessThan(0.15);
+    }
   });
 
   it('keeps the lather to narrow bands: the front rim, a girth strip, the neck, never the whole pad', () => {

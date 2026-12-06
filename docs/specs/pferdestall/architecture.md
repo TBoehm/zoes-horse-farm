@@ -896,7 +896,7 @@ Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md
   additiv), Gewichte des Rumpfs; Mesh `horse-blanket` (Cache-Teil `blanket`, je Detail) und am
   ruhigen Pferd `horse-calm-blanket` (Teil `calmBlanket`, `low`, mit `bakeSkinnedGeometry`
   gebacken). Je ein Draw Call. Solange `t > 0`, ist keines davon sichtbar.
-- Sattelzeug am Stall-Pferd: dieselbe Geometrie `tack` und Zügel wie am Reitpferd, erst ab `t > 0`
+- Sattelzeug am Stall-Pferd: dieselbe Geometrie `tack` und Zügel wie am Reitpferd (ohne Reiter liegen die Zügel über dem Hals, `rein-drape.js`: vom Gebiss in einer weichen Schlaufe an der Halsseite entlang bis auf den Kamm vor dem Widerrist, nie durch die Haut), erst ab `t > 0`
   geholt bzw. angelegt; bei `t = 0` wird `tack` freigegeben. Bei `t = 1` gleicht es Bild für Bild
   dem Reitpferd ohne Reiter. Das Einblenden (8 × 8-Dither) läuft nur zwischen `t` 0,35 und 0,72
   (`TACK_FADE`); die gemalten Wickel von `low` blenden mit demselben Dither ein; Sattelzeug und

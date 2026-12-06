@@ -379,14 +379,16 @@ export const SWEAT = Object.freeze({
     rimEdge: 0.03,
   }),
   // the girth: a wide soft band, fading in above the belly line (`low`, heights above it) and out
-  // towards the withers (`high`); its lather is a vertical band on the barrel, fading out above `foamLow`
+  // towards the withers (`high`); its lather is a soft band on the barrel where the strap rubs, at
+  // `foamBand` metres above the belly line (soft edges of `foamEdge`)
   girth: Object.freeze({
     z0: 0.29,
     z1: 0.39,
     edge: 0.08,
     low: Object.freeze([0.12, 0.4]),
     high: Object.freeze([1.2, 1.45]),
-    foamLow: Object.freeze([0.55, 0.85]),
+    foamBand: Object.freeze([0.22, 0.38]),
+    foamEdge: 0.05,
   }),
   // the sides of the neck: from the crest down (`depth`: where the sweat fades out, metres below the
   // crest); the lather is a strip of `foamDepth` below the crest, where the reins rub
@@ -436,7 +438,7 @@ function sweatParts(rest, mat, face) {
   const chest = 1 - smoothstep(C.inner, 1, cz * cz + cy * cy);
   // the front rim of the area under the saddle (towards the withers): the last S.rim metres
   const rim = pad * smoothstep(S.z1 - S.rim - S.rimEdge, S.z1 - S.rim + S.rimEdge, z);
-  const girthFoam = girth * (1 - smoothstep(top + G.foamLow[0], top + G.foamLow[1], y));
+  const girthFoam = girth * band(y - top, G.foamBand[0], G.foamBand[1], G.foamEdge);
   const fade = smoothstep(top + SWEAT.legFade[0], top + SWEAT.legFade[1], y);
   return {
     mask: union(pad, girth, neck, chest) * fade,
@@ -511,7 +513,7 @@ vec3 hzSweatZone(vec3 p, int spot){
   float cy = (p.y - ${g(SWEAT.chest.y)}) / ${g(SWEAT.chest.ry)};
   float chest = 1.0 - smoothstep(${g(SWEAT.chest.inner)}, 1.0, cz * cz + cy * cy);
   float rim = pad * smoothstep(${g(SWEAT.saddle.z1 - SWEAT.saddle.rim - SWEAT.saddle.rimEdge)}, ${g(SWEAT.saddle.z1 - SWEAT.saddle.rim + SWEAT.saddle.rimEdge)}, p.z);
-  float girthFoam = girth * (1.0 - smoothstep(top + ${g(SWEAT.girth.foamLow[0])}, top + ${g(SWEAT.girth.foamLow[1])}, p.y));
+  float girthFoam = girth * hzBand(p.y - top, ${g(SWEAT.girth.foamBand[0])}, ${g(SWEAT.girth.foamBand[1])}, ${g(SWEAT.girth.foamEdge)});
   float fade = smoothstep(top + ${g(SWEAT.legFade[0])}, top + ${g(SWEAT.legFade[1])}, p.y);
   float mask = (1.0 - (1.0 - pad) * (1.0 - girth) * (1.0 - neck) * (1.0 - chest)) * fade;
   float sheen = (1.0 - (1.0 - pad) * (1.0 - girth) * (1.0 - neck)) * fade;

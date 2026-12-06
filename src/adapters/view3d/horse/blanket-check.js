@@ -1,7 +1,8 @@
 // Measures how a blanket sits on a horse (STA-010): rays along the normals of the body vertices
 // against the triangles of the blanket. Used by the tests (blanket.test.js, blanket-fit.test.js and
-// care-look.test.js, which takes `dominantBone` from here) only; it has no side effects outside its own scratch vectors (module level, reused by every call)
-// and takes plain buffers, so it works for the rest pose and for a baked pose.
+// care-look.test.js, which takes `dominantBone` from here) only; it has no side effects outside its
+// own scratch vectors (module level, reused by every call) and takes plain buffers, so it works for
+// the rest pose and for a baked pose.
 import * as THREE from 'three';
 import { BLANKET_FIT, blanketEdges } from './blanket.js';
 import { DETAIL, torsoSection } from './geometry.js';

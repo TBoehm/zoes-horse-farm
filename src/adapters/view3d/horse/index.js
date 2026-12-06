@@ -68,7 +68,7 @@ import {
 } from './care-look.js';
 import { SIZES } from '../../../domain/horse/appearance.js';
 import { createGeometryCache } from './geometry-cache.js';
-import { bitRingPoint, buildBodyGeometry, buildTackGeometry, reinRestPoint } from './geometry.js';
+import { bitRingPoint, buildBodyGeometry, buildTackGeometry } from './geometry.js';
 import {
   angD,
   hindSweep,
@@ -103,6 +103,7 @@ import {
 } from './poses.js';
 import { profileFor, restPoint } from './profile.js';
 import { EAR_ANCHOR, EYE, createSkeletonBones } from './skeleton.js';
+import { reinBoneRest, reinDrape } from './rein-drape.js';
 import { createReins } from './reins.js';
 import { GRAPHICS_LEVELS } from '../../../application/graphics-levels.js';
 import { releaseNow } from '../resilience.js';
@@ -312,16 +313,24 @@ export function createHorse(options = {}) {
   let reins = withTack && !care ? createReins() : null;
   if (reins) rig.add(reins.mesh);
   const bitLocal = [new THREE.Vector3(), new THREE.Vector3()];
-  const restLocal = [new THREE.Vector3(), new THREE.Vector3()];
+  // no rider: the rein of each side is draped over the neck (rein-drape.js), each control point
+  // carried by its bone: { bone, local } with `local` relative to the rest position of the bone
+  const drape = [1, -1].map((s) =>
+    reinDrape(s).map(({ bone }) => ({ bone, local: new THREE.Vector3() })),
+  );
+  const drapeWorld = reinDrape(1).map(() => new THREE.Vector3());
   const placed = (v) => new THREE.Vector3(...restPoint(profile, v.toArray()));
   /** Anchors that are given in the reference space: ear anchor, bit rings, resting point of the reins. */
   function placeAnchors() {
     const head = new THREE.Vector3(...profile.rest.head);
-    const front = new THREE.Vector3(...profile.rest.spineFront);
     earAnchor.position.copy(placed(EAR_ANCHOR()).sub(head));
     [1, -1].forEach((s, i) => {
       bitLocal[i].copy(placed(bitRingPoint(s))).sub(head);
-      restLocal[i].copy(placed(reinRestPoint(s))).sub(front);
+      reinDrape(s).forEach(({ point, bone }, k) => {
+        drape[i][k].local
+          .copy(placed(point))
+          .sub(new THREE.Vector3(...reinBoneRest(profile.rest, bone)));
+      });
     });
   }
   placeAnchors();
@@ -1169,14 +1178,16 @@ export function createHorse(options = {}) {
     mInvRig.copy(rig.matrixWorld).invert();
     const handTargets = rider ? rider.hands : null;
     for (let s = 0; s < 2; s++) {
-      const bit = tmpA.copy(bitLocal[s]).applyMatrix4(B.head.matrixWorld).applyMatrix4(mInvRig);
-      let hand;
       if (handTargets) {
-        hand = tmpB.setFromMatrixPosition(handTargets[s].matrixWorld).applyMatrix4(mInvRig);
+        const bit = tmpA.copy(bitLocal[s]).applyMatrix4(B.head.matrixWorld).applyMatrix4(mInvRig);
+        const hand = tmpB.setFromMatrixPosition(handTargets[s].matrixWorld).applyMatrix4(mInvRig);
+        reins.setRein(s, bit, hand, 0.06);
       } else {
-        hand = tmpB.copy(restLocal[s]).applyMatrix4(B.spineFront.matrixWorld).applyMatrix4(mInvRig);
+        drape[s].forEach(({ bone, local }, k) => {
+          drapeWorld[k].copy(local).applyMatrix4(B[bone].matrixWorld).applyMatrix4(mInvRig);
+        });
+        reins.setReinPath(s, drapeWorld);
       }
-      reins.setRein(s, bit, hand, handTargets ? 0.06 : 0.02);
     }
     reins.commit();
   }

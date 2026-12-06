@@ -18,7 +18,7 @@ import {
   torusData,
 } from './loft.js';
 import { blendSeamNormals } from './seam-normals.js';
-import { MANE_BLEND, MANE_SPLIT, MANE_U, NECK, neckCurve, neckJoints } from './neck.js';
+import { MANE_BLEND, MANE_SPLIT, MANE_U, neckCurve, neckJoints, neckSection } from './neck.js';
 import { PROFILES } from './profile.js';
 import { EAR, EYE, HEAD, REST, SIDES, headPoint, lidPole } from './skeleton.js';
 
@@ -191,10 +191,7 @@ function makeNeck() {
   const len = curve.getLength();
   return new Loft({
     frame: curveFrames(curve),
-    section: (u, a) => {
-      const [w, up, down, upW] = NECK(u);
-      return oval(a, { w, up, down, upW, downW: 0.82, nUp: 2.2, nDown: 2.0 });
-    },
+    section: neckSection,
     weights: (u) =>
       chainWeights(
         u,
@@ -855,9 +852,4 @@ export function bitRingPoint(side) {
   const s = 0.585;
   const [w] = HEADT(s);
   return headPoint(s, -0.05, (w - 0.004) * side);
-}
-
-/** Rein resting point on the neck (no rider), rest-pose model space. */
-export function reinRestPoint(side) {
-  return new THREE.Vector3(0.11 * side, 1.66, 0.62);
 }
