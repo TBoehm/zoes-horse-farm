@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-011, STA-012, STA-013, STA-014, STA-016, STA-025a]
+depends_on: [STA-012, STA-025a]
 effort: L
 ---
 ## Kontext
