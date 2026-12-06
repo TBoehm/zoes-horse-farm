@@ -437,6 +437,8 @@ describe('manger, trough, hay and water', () => {
     fit.setWater(4, 1);
     const box = instanceBox(fit.water, 3);
     expect(box.max.y).toBeCloseTo(full.gauge.top, 4);
+    // the full column stays inside its white frame on the rear wall
+    expect(instanceBox(fit.trough, 3).max.y).toBeGreaterThanOrEqual(full.gauge.top);
     // the disc is inside the box, at its level
     const probe = new THREE.Vector3(t.center.x + boxLayout(4).x0, full.y, t.center.z);
     expect(box.containsPoint(probe)).toBe(true);

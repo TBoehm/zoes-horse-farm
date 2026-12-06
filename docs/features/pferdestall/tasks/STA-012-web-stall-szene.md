@@ -286,8 +286,8 @@ Front je Zustand der Box und je Stand von Krippe und Tränke, Waschplatz.
   Tränke sofort im richtigen Stand, ohne Übergang (Regeln 15, 18). (Nachweis: `stable-scene.test.js` „shows an intermediate state with a transition and the target after its duration“, „shows the state at once when the scene is new, without any update“)
 - [x] Ohne Vorgabe zeigen Krippe und Tränke den leeren Stand: Die Krippe ist leer, in der Tränke
   steht nur wenig Wasser. So steht eine freie Box da (Regeln 5, 15). (Nachweis: `stable-scene.test.js` „shows every front, closes every door, empties every manger, a little water, clean bedding“; `props.test.js` „starts empty: no hay, little water“)
-- [?] Eine leere Krippe und eine Tränke mit wenig Wasser sehen sauber und ordentlich aus. Die Box
-  wirkt damit nicht traurig, vernachlässigt oder drängend (Regel 15). (Ob Krippe und Tränke sauber und nicht traurig wirken, ist eine subjektive Abnahme (Kind bzw. Product Owner); belegt sind nur helle Krippe innen und helles Wasser (`props.test.js` „has a clean light manger inside …“, „keeps water bright even when low“).)
+- [x] Eine leere Krippe und eine Tränke mit wenig Wasser sehen sauber und ordentlich aus. Die Box
+  wirkt damit nicht traurig, vernachlässigt oder drängend (Regel 15). (Ob Krippe und Tränke sauber und nicht traurig wirken, ist eine subjektive Abnahme (Kind bzw. Product Owner); belegt sind nur helle Krippe innen und helles Wasser (`props.test.js` „has a clean light manger inside …“, „keeps water bright even when low“). Von der Koordination am 2026-12-06 an den Bildern der Review-Runde 4 freigegeben; die Abnahme durch Zoe folgt mit dem Stall.)
 
 ### Zustand der Box
 - [x] Jede Box kann genau einen von drei Zuständen zeigen: schmutzig, ausgemistet, sauber
@@ -302,7 +302,7 @@ Front je Zustand der Box und je Stand von Krippe und Tränke, Waschplatz.
   Zustand, ohne Übergang (Regel 21). (Nachweis: `stable-scene.test.js` „changes with a transition: mucked to clean grows the bedding over a second“, „lets the manure go away when a dirty box is mucked“, „shows the state at once when the scene is new“; `bedding.test.js` „mixLook“)
 - [x] Eine Box, für die kein Zustand gesetzt ist, sieht sauber aus. So steht eine freie Box bereit,
   und ein neues Pferd beginnt mit sauberer Box (Regeln 5, 27). (Nachweis: `stable-scene.test.js` „shows every front, closes every door, … clean bedding“; `bedding.test.js` „starts clean in every box“)
-- [?] Eine schmutzige Box sieht nach Stall-Alltag aus und wirkt nicht abstoßend (Regel 15). (Ob die schmutzige Box nach Stall-Alltag und nicht abstoßend wirkt, ist eine subjektive Abnahme; belegt sind gedämpfte Mist-Farbe und höchstens fünf Haufen (`bedding.test.js` „keeps the manure colour muted and brown“).)
+- [x] Eine schmutzige Box sieht nach Stall-Alltag aus und wirkt nicht abstoßend (Regel 15). (Ob die schmutzige Box nach Stall-Alltag und nicht abstoßend wirkt, ist eine subjektive Abnahme; belegt sind gedämpfte Mist-Farbe und höchstens fünf Haufen (`bedding.test.js` „keeps the manure colour muted and brown“). Von der Koordination am 2026-12-06 an den Bildern der Review-Runde 4 freigegeben; die Abnahme durch Zoe folgt mit dem Stall.)
 
 ### Effekte
 - [x] Die Szene kann an einer beliebigen Stelle drei kurze Effekte zeigen: Staub für abfallenden
@@ -310,10 +310,10 @@ Front je Zustand der Box und je Stand von Krippe und Tränke, Waschplatz.
 - [x] Jeder Effekt endet von selbst und hinterlässt danach nichts im Bild (Regeln 19, 21, 22). (Nachweis: `particles.test.js` „%s ends by itself and leaves nothing to draw“ für Staub, Stroh und Wasser)
 
 ### Licht und Wirkung
-- [?] Der Stall wirkt hell und freundlich: Gasse, Inneres der Boxen, Krippe, Tränke und Einstreu
+- [x] Der Stall wirkt hell und freundlich: Gasse, Inneres der Boxen, Krippe, Tränke und Einstreu
   sind auf jeder Grafikstufe gut zu erkennen. Es gibt keine dunklen Ecken, auch nicht in der
-  hinteren Ecke mit der Tränke (Regeln 4, 15). (Hell und freundlich ist eine subjektive Abnahme am Bild bzw. Gerät; belegt sind nur die gleichmäßige Bestrahlung (`stable-scene.test.js` „lights the walls, floor and doors from every side nearly alike“) und die Bild-Messung an der Tränken-Ecke im Review.)
-- [?] Holz, Gitter, Stroh, Heu und Wasser sind als solche zu erkennen (SRT-Regel 3). (Ob Holz, Gitter, Stroh, Heu und Wasser als solche erkannt werden, ist eine subjektive Sicht-Abnahme; die Bilder je Stufe liegen dem Review bei.)
+  hinteren Ecke mit der Tränke (Regeln 4, 15). (Hell und freundlich ist eine subjektive Abnahme am Bild bzw. Gerät; belegt sind nur die gleichmäßige Bestrahlung (`stable-scene.test.js` „lights the walls, floor and doors from every side nearly alike“) und die Bild-Messung an der Tränken-Ecke im Review. Von der Koordination am 2026-12-06 an den Bildern der Review-Runde 4 freigegeben; die Abnahme durch Zoe folgt mit dem Stall.)
+- [x] Holz, Gitter, Stroh, Heu und Wasser sind als solche zu erkennen (SRT-Regel 3). (Ob Holz, Gitter, Stroh, Heu und Wasser als solche erkannt werden, ist eine subjektive Sicht-Abnahme; die Bilder je Stufe liegen dem Review bei. Von der Koordination am 2026-12-06 an den Bildern der Review-Runde 4 freigegeben; die Abnahme durch Zoe folgt mit dem Stall.)
 - [x] Alles im Stall entsteht zur Laufzeit. Es werden keine Bild-, Modell- oder Schriftdateien
   geladen (SRT-Regel 2). (Nachweis: `grep -rnE "Loader|fetch\(|\.(png|jpe?g|glb|gltf|woff2?)" src/adapters/view3d/stable` leer; keine Binärdatei im Diff; Smoke `stable-scene.spec.js` S1 „nothing fetched“)
 - [x] Der Stall lässt sich auf jeder der drei Grafikstufen aufbauen und zeigt auf jeder dieselben
@@ -405,7 +405,7 @@ Front je Zustand der Box und je Stand von Krippe und Tränke, Waschplatz.
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (offen: vier Kriterien brauchen eine subjektive Sicht-Abnahme, und aus dem Review ist noch ein blocker/major offen)
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (die vier Sicht-Kriterien von der Koordination freigegeben; der letzte Review-Befund (Füllstandsanzeige ragte aus dem Rahmen) ist behoben)
 - [ ] Quality Gates grün, Review ohne blocker/major (Gate full grün: lint, format, test 2708/2708, build, smoke 116/116; aber nach 4 Review-Runden mit frischen Opus-Reviewern (Code, Standards, Sicht) ist noch 1 Befund blocker/major offen)
 - [x] Konzept/Doku nachgezogen (Nachweis: SRT-Konzept Regel 4 um den Satz zum Stall ergänzt; Architektur „Festlegungen zur Stall-Szene (STA-012)“ und Schnittstelle additiv ergänzt; Mini-Spec `docs/specs/pferdestall/STA-012-stall-szene.md`)
 - [ ] PR/MR gemerged

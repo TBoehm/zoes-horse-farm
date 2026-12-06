@@ -551,9 +551,9 @@ const WATER_UNDER_RIM_LITTLE_M = 0.04; // k = 0: a little water, 4 cm under the 
 const WATER_UNDER_RIM_M = 0.004; // k = 1: nearly to the rim
 const BOWL_WALL_THICKNESS = 0.02;
 const GAUGE_WIDTH_M = 0.07; // blue column of the level gauge
-const GAUGE_STAND_M = 0.005; // the column starts this far under the lowest water level
-const GAUGE_STRETCH = 14; // the column is this many times as tall as the water is over its foot
-const GAUGE_FRAME_HEIGHT_M = 0.345;
+const GAUGE_STAND_M = 0.012; // the column starts this far under the lowest water level
+const GAUGE_STRETCH = 7; // the column is this many times as tall as the water is over its foot
+const GAUGE_FRAME_HEIGHT_M = 0.36; // holds the full column with about 1 cm to spare
 const GAUGE_FRAME_HALF_WIDTH_M = 0.05;
 const GAUGE_FRAME_DEPTH_M = 0.03;
 /** Distance of the face of the gauge column from the rear wall. */
