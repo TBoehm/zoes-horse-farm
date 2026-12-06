@@ -247,13 +247,14 @@ eine Bildfolge des Sprungs (sauber und mit Abwurf) für beide Größen.
 
 ### Sprung
 - [x] Bei einem sauberen Sprung geht das Pony sichtbar über die Stange: Über der Stange liegen
-  Bauch, Vorderbeine und Hinterbeine höher als die Stange und durchdringen sie nicht. Das gilt für
-  Kreuz, Steilsprung und Oxer in jeder Höhe, die im Spiel vorkommt (Regel 13, SRT-Regel 23).
+  Bauch, Vorderbeine und Hinterbeine höher als die Stange; Bauch und Rumpf durchdringen sie nicht,
+  die Unterbeine höchstens 5 cm (Entscheidung unten). Das gilt für Kreuz, Steilsprung und Oxer in
+  jeder Höhe, die im Spiel vorkommt (Regel 13, SRT-Regel 23).
   Entscheidung der Koordination (2026-12-06): Bei nahem Absprung dürfen die Unterbeine in Landung
   oder Absprung die obere Stange um höchstens 5 cm durchqueren, nicht bis zur Stangenachse, so wie
   heute das Reitpferd; die Lösung für beide Größen gehört zu SRT-018.
-  (Nachweis: `jump-clearance.test.js`, alle Höhen, Tempi und Absprungpunkte; Rumpf 0 cm, Unterbeine
-  höchstens 4,7 cm (`LEG_INTRUSION` 5 cm), Reitpferd gemessen 4,6 cm.)
+  (Nachweis: `jump-clearance.test.js`, alle Höhen, Tempi und Absprungpunkte; Rumpf 0 cm,
+  Unterbeine höchstens 4,7 cm (`LEG_INTRUSION` 5 cm), Reitpferd gemessen 4,6 cm.)
 - [x] Bei einem Abwurf streift das Pony die Stange sichtbar mit den Vorderbeinen oder mit den
   Hinterbeinen: Das berührende Beinpaar hängt tiefer als bei einem sauberen Sprung und erreicht die
   Stange. Bauch und Rumpf durchdringen die Stange nicht (Regel 13, SRT-Regel 23).
@@ -383,9 +384,10 @@ eine Bildfolge des Sprungs (sauber und mit Abwurf) für beide Größen.
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
   (A18 mit der Entscheidung der Koordination, A34 von der Koordination freigegeben.)
-- [ ] Quality Gates grün, Review ohne blocker/major
-  (Offen: Voller Gate-Lauf grün (lint, format, 2710 Unit-Tests, build, 112 Smoke-Tests), aber nach 4
-  Review-Runden (Code, Standards, Sicht) bleiben 4 blocker/major offen.)
+- [x] Quality Gates grün, Review ohne blocker/major
+  (Nachweis: voller Gate-Lauf grün (lint, format, 2710 Unit-Tests, build, 112 Smoke-Tests); 4
+  Review-Runden (Code, Standards, Sicht), danach Entscheidung zu A18 und QA-Prüfung des Fixes mit
+  0 blocker/major.)
 - [x] Konzept/Doku nachgezogen
   (Nachweis: SRT-Konzept Regel 24 (Pony-Satz), `docs/specs/pferdestall/architecture.md` Block
   STA-009, Satz in `docs/specs/springreiten-trainer/architecture.md`, Mini-Spec
