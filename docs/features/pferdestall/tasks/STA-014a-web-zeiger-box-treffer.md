@@ -1,7 +1,7 @@
 ---
 id: STA-014a
 title: Zeiger und Box-Treffer – Box antippen, Zeiger-Fläche ohne Scrollen und Zoomen
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -107,50 +107,65 @@ die Wirkung mit STA-016a.
 
 ## Akzeptanzkriterien
 Treffer in der Gasse:
-- [ ] In der Gasse trifft ein Tipp bzw. Klick auf eine Box genau diese Box. Das gilt für belegte und
+- [x] In der Gasse trifft ein Tipp bzw. Klick auf eine Box genau diese Box. Das gilt für belegte und
   freie Boxen und auch für eine Nachbarbox, die nur teilweise im Bild ist (Regel 4; Nachweis:
-  Unit-Test stable-scene.test.js mit pick und Strahlen aus aisleShot).
-- [ ] In der Gasse trifft ein Tipp auf das Pferd oder Pony in einer Box (Kopf und Hals über der
+  Unit-Test stable-scene.test.js mit pick und Strahlen aus aisleShot). (Nachweis:
+  stable-scene.test.js V1, pick-math.test.js boxVolume/pickBox; Gate full grün 2026-12-06)
+- [x] In der Gasse trifft ein Tipp auf das Pferd oder Pony in einer Box (Kopf und Hals über der
   Holzwand, Körper hinter dem Gitter) die Box dieses Pferdes (Regel 4; Nachweis: Unit-Test
-  stable-scene.test.js mit pick und Strahlen aus aisleShot, Pferd und Pony).
-- [ ] In der Gasse trifft ein Tipp auf die Stelle, an der das Schild einer Box sitzt, diese Box
+  stable-scene.test.js mit pick und Strahlen aus aisleShot, Pferd und Pony). (Nachweis:
+  stable-scene.test.js V2, pick-math.test.js „holds the hull of horse and pony"; Gate full grün)
+- [x] In der Gasse trifft ein Tipp auf die Stelle, an der das Schild einer Box sitzt, diese Box
   (Regel 4; Nachweis: Unit-Test stable-scene.test.js mit pick und Strahlen aus aisleShot).
-- [ ] Ein Tipp auf den Boden oder das Dach der Stallgasse oder auf den Waschplatz trifft keine Box
+  (Nachweis: stable-scene.test.js V3; Gate full grün)
+- [x] Ein Tipp auf den Boden oder das Dach der Stallgasse oder auf den Waschplatz trifft keine Box
   (Regel 4; Nachweis: Unit-Test stable-scene.test.js mit pick und Strahlen aus aisleShot).
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Ein Tipp auf Brett,
+  (Nachweis: stable-scene.test.js V4, pick-math.test.js pickBox null-Fälle; Gate full grün)
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Ein Tipp auf Brett,
   Halfter, Haken oder Türriegel an der Front einer Box (Ausstattung aus STA-025b) trifft in der
   Gasse diese Box (Regeln 4, 36; Nachweis: Unit-Test stable-scene.test.js mit pick und Strahlen aus
-  aisleShot gegen decor-plan.js).
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Die Box-Treffer sind mit
+  aisleShot gegen decor-plan.js). (Nachweis: stable-scene.test.js V5 und „the volume holds the
+  front"; Gate full grün)
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Die Box-Treffer sind mit
   allen Dekor-Teilen der Stall-Szene unverändert: Ein Tipp auf ein Dekor-Teil bewirkt in der Gasse
   nichts Eigenes, er trifft, was die Box-Treffer ohnehin liefern (die Box oder nichts) (Regeln 4,
   36; Nachweis: Unit-Test stable-scene.test.js mit pick und Strahlen aus aisleShot gegen
-  decor-plan.js).
+  decor-plan.js). (Nachweis: stable-scene.test.js V6, alle drei Stufen und anderer Bestand; Gate
+  full grün)
 
 Tipp und Zeiger-Fläche:
-- [ ] Loslassen, nachdem der gedrückte Zeiger insgesamt weniger als den Mindest-Weg eines Strichs
+- [x] Loslassen, nachdem der gedrückte Zeiger insgesamt weniger als den Mindest-Weg eines Strichs
   (Spielwert) zurückgelegt hat, gilt als Tipp auf den Punkt des Loslassens. Hat er mindestens diesen
   Weg zurückgelegt, ist es kein Tipp (Regel 23; Nachweis: Unit-Test pointer-surface.test.js mit
-  Ereignisfolgen).
-- [ ] Jeder Tipp wird sofort gemeldet, auch wenn das Spiel gerade noch eine Bewegung ausführt; es
+  Ereignisfolgen). (Nachweis: pointer-surface.test.js V7; Gate full grün)
+- [x] Jeder Tipp wird sofort gemeldet, auch wenn das Spiel gerade noch eine Bewegung ausführt; es
   wird nichts zurückgehalten oder aufgestaut (Regel 23; Nachweis: Unit-Test pointer-surface.test.js
-  mit Ereignisfolgen).
-- [ ] Bricht das Gerät einen Zeiger ab (z. B. durch eine Systemgeste), ergibt das keinen Tipp und
+  mit Ereignisfolgen). (Nachweis: pointer-surface.test.js V8; Gate full grün)
+- [x] Bricht das Gerät einen Zeiger ab (z. B. durch eine Systemgeste), ergibt das keinen Tipp und
   kein Loslassen; die Zeiger-Fläche meldet den Abbruch (Regel 23; Nachweis: Unit-Test
-  pointer-surface.test.js mit Ereignisfolgen).
-- [ ] Solange ein Zeiger gedrückt ist, werden weitere gleichzeitige Zeiger (z. B. ein zweiter
+  pointer-surface.test.js mit Ereignisfolgen). (Nachweis: pointer-surface.test.js V9; Gate full grün)
+- [x] Solange ein Zeiger gedrückt ist, werden weitere gleichzeitige Zeiger (z. B. ein zweiter
   Finger) nicht ausgewertet (Regel 23; Nachweis: Unit-Test pointer-surface.test.js mit
-  Ereignisfolgen).
-- [ ] Wird der Zeiger außerhalb des Bildes losgelassen (z. B. über einem Button oder außerhalb des
+  Ereignisfolgen). (Nachweis: pointer-surface.test.js V10; Gate full grün)
+- [x] Wird der Zeiger außerhalb des Bildes losgelassen (z. B. über einem Button oder außerhalb des
   Fensters), ergibt das keinen Tipp im Bild (Regel 23; Nachweis: Unit-Test pointer-surface.test.js
-  mit Ereignisfolgen).
-- [ ] Maus, Finger und Stift führen bei gleicher Bewegung zum selben Ergebnis. Am PC genügt die
+  mit Ereignisfolgen). (Nachweis: pointer-surface.test.js V11; Gate full grün)
+- [x] Maus, Finger und Stift führen bei gleicher Bewegung zum selben Ergebnis. Am PC genügt die
   Maus: Klick ist Antippen, Bewegen mit gedrückter Taste ist Ziehen; Bewegen ohne gedrückte Taste
   zählt nicht (Regel 23; Nachweis: Unit-Test pointer-surface.test.js mit Ereignisfolgen).
-- [ ] Die Zeiger-Fläche des Stalls lässt bei Ziehen und Wischen kein Scrollen und kein Zoomen der
+  (Nachweis: pointer-surface.test.js V12; Gate full grün)
+- [x] Die Zeiger-Fläche des Stalls lässt bei Ziehen und Wischen kein Scrollen und kein Zoomen der
   Seite und kein Markieren von Text zu, und ein Ziehen unterdrückt das Standard-Verhalten des
   Browsers. Geprüft wird das hier per Unit-Test als Eigenschaft der Zeiger-Fläche (Regeln 23, 36;
-  Nachweis: Unit-Test pointer-surface.test.js).
+  Nachweis: Unit-Test pointer-surface.test.js). (Nachweis: pointer-surface.test.js V13; Gate full
+  grün; Ende zu Ende im Browser folgt mit STA-016a)
+
+Nachweise im Einzelnen (Unit-Tests; `stable-scene.test.js` im Block „box hits in the aisle
+(STA-014a)“, dazu `pick-math.test.js` für Strahl und Volumen; `pointer-surface.test.js`):
+- Box, auch frei und halb im Bild: V1. Pferd und Pony: V2. Schild: V3. Boden, Dach, Waschplatz: V4.
+- Brett, Halfter, Haken, Riegel: V5. Dekor ohne eigene Wirkung auf allen drei Stufen: V6.
+- Tipp gegen Mindest-Weg: V7. Sofort gemeldet: V8. Abbruch: V9. Zweiter Zeiger: V10.
+  Loslassen außerhalb: V11. Maus, Finger, Stift: V12. Kein Scrollen, Zoomen, Markieren: V13.
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 23, 36; Abschnitt „Plattform-Ausprägungen"
@@ -176,7 +191,23 @@ Tipp und Zeiger-Fläche:
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: alle 13 Kriterien oben mit Test
+  V1–V13 in stable-scene.test.js, pick-math.test.js, pointer-surface.test.js; Gate full grün)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Gate full 2026-12-06 grün – lint,
+  format, test, build, smoke; 1 Review-Runde durch frische Opus-Reviewer (Code, Standards), danach
+  0 blocker/major)
+- [x] Konzept/Doku nachgezogen (Nachweis: Mini-Spec
+  docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md, Architektur „Festlegungen zu Box-Treffer
+  und Zeiger-Fläche", `rayAt` und `Ray` im Vertrag der Stall-Szene; Konzept ohne Änderungsbedarf)
 - [ ] PR/MR gemerged
+
+## Offene Punkte
+Stand 2026-12-06, Umsetzung STA-014a (Medium und kleiner, blockieren nicht):
+- Die Laufschiene der Tür überragt das Box-Volumen um 0,13 m (Weg der Tür); ein Tipp auf diesen
+  Streifen am oberen Rand trifft die Nachbarbox, hinter Box 8 nichts. Ein Test hält die Obergrenze fest.
+- Die offene Tür (nur in Abläufen ab STA-013b) ragt 6 cm in das Volumen der Nachbarbox.
+- `-webkit-touch-callout` wird gesetzt, ist aber nur in Safari wirksam und in jsdom nicht lesbar; das
+  Verhalten im Browser prüft STA-016a Ende zu Ende.
+- Abnahme-Prüfung 2026-12-06 (nit): In `stable-scene.js` steht der Kommentar „Seconds of the
+  transitions" seit dem Einfügen von `STAGE_TWO_FILTERS` über dieser Konstante statt über
+  `TRANSITION_S`.
