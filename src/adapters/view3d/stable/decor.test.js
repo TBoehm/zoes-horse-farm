@@ -456,6 +456,11 @@ describe('dust', () => {
       for (let i = 0; i < 50; i += 1) {
         expect(p.getY(i)).toBeGreaterThanOrEqual(2.7);
         expect(p.getY(i)).toBeLessThanOrEqual(3.5);
+        // the whole drift stays inside the volume of the spec (x 0.3 .. 6, z 0.5 .. 3.5)
+        expect(p.getX(i)).toBeGreaterThanOrEqual(0.3);
+        expect(p.getX(i)).toBeLessThanOrEqual(6);
+        expect(p.getZ(i)).toBeGreaterThanOrEqual(0.5);
+        expect(p.getZ(i)).toBeLessThanOrEqual(3.5);
       }
     }
     expect(Array.from(p.array)).not.toEqual(before);

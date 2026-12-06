@@ -177,6 +177,11 @@ describe('free spaces', () => {
     expect(partViolations(box([0.2, 1, -3.5], [0.6, 1.4, -3.4]))).toContain('box'); // head space
     expect(partViolations(box([2, 1, -3.5], [2.1, 1.4, -3.4]))).toContain('box'); // not flush
     expect(partViolations(box([2, 2.5, -3.5], [2.1, 2.9, -3.4]))).not.toContain('box'); // over 2.4 m
+    expect(partViolations(box([3.7, 1, 0.02], [4, 1.5, 0.14]))).toContain('front'); // in the grid band
+    expect(partViolations(box([3.7, 0.5, 0.02], [4, 1, 0.14]))).not.toContain('front'); // on the plate
+    expect(partViolations(box([4.8, 0.5, 0.02], [5.1, 1, 0.14]))).toContain('front'); // not on the plate
+    expect(partViolations(box([3.7, 0.5, 0.02], [4, 1, 0.3]))).toContain('front'); // too deep
+    expect(partViolations(box([4.1, 1.9, 0.01], [4.2, 2.1, 0.09]))).not.toContain('front'); // the board
     expect(partViolations(box([31, 0.5, 1.8], [31.2, 0.9, 2.2]))).toContain('wash');
     expect(partViolations(box([-1, 0.5, 1.8], [-0.8, 0.9, 2.2]))).toContain('yard');
     expect(partViolations(box([-1, -0.1, 1.8], [-0.8, 0, 2.2]))).toEqual([]); // flat paving
@@ -294,7 +299,7 @@ describe('free spaces', () => {
     }
   });
 
-  it('shows the bales and the wheelbarrow to the arrival camera of the entrance', () => {
+  it('shows the bales to the arrival camera of the entrance', () => {
     const cam = new THREE.PerspectiveCamera(70, 1.6, 0.1, 80);
     cam.position.set(6.0, 1.6, 2.2);
     cam.lookAt(-3, 1.0, 2.4);
@@ -311,6 +316,37 @@ describe('free spaces', () => {
       ),
     );
     expect(seen.some((p) => p.name.startsWith('bale.'))).toBe(true);
+  });
+
+  it('shows both flower pots through the opening of the entrance camera', () => {
+    const cam = new THREE.PerspectiveCamera(70, 1.6, 0.1, 80);
+    cam.position.set(6.0, 1.6, 2.2);
+    cam.lookAt(-3, 1.0, 2.4);
+    cam.updateMatrixWorld(true);
+    const ndc = (x, y, z) => new THREE.Vector3(x, y, z).project(cam);
+    const range = (pts) => {
+      const xs = pts.map((v) => v.x);
+      const ys = pts.map((v) => v.y);
+      return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    };
+    // the opening as seen from the camera: the inner edge of the wall (x = -0.1) is the narrow one
+    const hole = range(
+      [-0.1, 0].flatMap((x) => [0.5, 3.5].flatMap((z) => [0, 3.0].map((y) => ndc(x, y, z)))),
+    );
+    const narrow = range([0.5, 3.5].flatMap((z) => [0, 3.0].map((y) => ndc(-0.1, y, z))));
+    const pots = decorParts('medium').filter((p) => /^planter\./.test(p.name));
+    expect(pots).toHaveLength(2);
+    for (const p of pots) {
+      const box = range(
+        [p.min.x, p.max.x].flatMap((x) =>
+          [p.min.y, p.max.y].flatMap((y) => [p.min.z, p.max.z].map((z) => ndc(x, y, z))),
+        ),
+      );
+      const w =
+        Math.min(box.x1, Math.min(hole.x1, narrow.x1)) -
+        Math.max(box.x0, Math.max(hole.x0, narrow.x0));
+      expect(w / (box.x1 - box.x0), p.name).toBeGreaterThan(0.9);
+    }
   });
 });
 
@@ -351,6 +387,19 @@ describe('front decoration', () => {
     expect(board.max.z).toBeLessThan(sign.z);
     expect((board.min.x + board.max.x) / 2).toBeCloseTo(sign.x, 9);
     expect(board.max.x - board.min.x).toBeCloseTo(0.24, 9);
+  });
+
+  it('breaks no rule of the fronts at any box', () => {
+    for (let b = 1; b <= STABLE_LAYOUT.box.count; b += 1) {
+      const x0 = boxLayout(b).x0;
+      for (const p of front) {
+        const moved = {
+          min: { ...p.min, x: p.min.x + x0 },
+          max: { ...p.max, x: p.max.x + x0 },
+        };
+        expect(partViolations(moved), `box ${b} ${p.name}`).toEqual([]);
+      }
+    }
   });
 
   it('has eight different accent colours for the halters', () => {

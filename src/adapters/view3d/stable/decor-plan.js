@@ -12,7 +12,7 @@
 //   partViolations(part)    which rules of the free spaces a part breaks (an empty list is good)
 //
 // Materials: shell, wood, metal, light (unlit), paving, bales (straw texture), glow (additive).
-import { STABLE_LAYOUT, aisleWindowX, boxLayout } from './layout.js';
+import { AISLE_WINDOW, BOX_WINDOW, STABLE_LAYOUT, aisleWindowX, boxLayout } from './layout.js';
 
 const L = STABLE_LAYOUT;
 const BOX_COUNT = L.box.count;
@@ -56,7 +56,7 @@ function allParts() {
   // --- the windows of the aisle wall: frame, bars, sill (the view outside is in stableParts) -------
   for (let i = 0; i <= BOX_COUNT; i += 1) {
     const [a, b] = aisleWindowX(i);
-    const [y0, y1] = [1.5, 2.6];
+    const { y0, y1 } = AISLE_WINDOW;
     const z = [3.985, 4.06];
     const wood = (suffix, [x0, yy0, x1, yy1], seen) =>
       add(`window.${i}.${suffix}`, 'wood', [x0, yy0, z[0]], [x1, yy1, z[1]], 'A', 'box', {
@@ -101,23 +101,24 @@ function allParts() {
   for (const b of BOXES) {
     const x0 = boxLayout(b).x0;
     add(`boxLamp.${b}`, 'light', [x0 + 1.55, 2.9, -3.5], [x0 + 1.95, 3.05, -3.4], 'A', 'wallLamp');
-    const [a, c] = [x0 + 2.0, x0 + 3.0];
+    const [a, c] = [x0 + BOX_WINDOW.dx0, x0 + BOX_WINDOW.dx1];
+    const { y0: wy0, y1: wy1 } = BOX_WINDOW;
     const frame = (suffix, [xa, ya, xb, yb], seen) =>
       add(`boxWindow.${b}.${suffix}`, 'wood', [xa, ya, -3.5], [xb, yb, -3.47], 'A', 'box', {
         ...onlySeen(...seen),
         color: DARK_WOOD,
       });
-    frame('left', [a, 2.3, a + 0.05, 3.0], ['pz', 'px']);
-    frame('right', [c - 0.05, 2.3, c, 3.0], ['pz', 'nx']);
-    frame('bottom', [a + 0.05, 2.3, c - 0.05, 2.35], ['pz', 'py']);
-    frame('top', [a + 0.05, 2.95, c - 0.05, 3.0], ['pz', 'ny']);
+    frame('left', [a, wy0, a + 0.05, wy1], ['pz', 'px']);
+    frame('right', [c - 0.05, wy0, c, wy1], ['pz', 'nx']);
+    frame('bottom', [a + 0.05, wy0, c - 0.05, wy0 + 0.05], ['pz', 'py']);
+    frame('top', [a + 0.05, wy1 - 0.05, c - 0.05, wy1], ['pz', 'ny']);
     for (let k = 1; k <= 3; k += 1) {
       const x = a + (k * (c - a)) / 4;
       add(
         `boxWindow.${b}.bar.${k}`,
         'metal',
-        [x - 0.01, 2.35, -3.5],
-        [x + 0.01, 2.95, -3.48],
+        [x - 0.01, wy0 + 0.05, -3.5],
+        [x + 0.01, wy1 - 0.05, -3.48],
         'A',
         'box',
         {
@@ -224,8 +225,8 @@ function allParts() {
   });
   // it stands with its length along z, so that the entrance camera sees the wheel at its side
   add('wheelbarrow', 'metal', [-2.1, 0, 0.1], [-1.5, 0.6, 1.3], 'B', 'wheelbarrow');
-  add('planter.0', 'metal', [-0.85, 0, 0.0], [-0.35, 0.55, 0.45], 'B', 'planter');
-  add('planter.1', 'metal', [-0.85, 0, 3.55], [-0.35, 0.55, 4.0], 'B', 'planter');
+  add('planter.0', 'metal', [-0.95, 0, 0.6], [-0.45, 0.55, 1.05], 'B', 'planter');
+  add('planter.1', 'metal', [-0.95, 0, 2.95], [-0.45, 0.55, 3.4], 'B', 'planter');
   // light on the floor under the lamps and inside the entrance, and a halo at every lamp
   for (let i = 0; i < BOX_COUNT + 1; i += 2) {
     const c = 1.75 + i * PITCH;
@@ -299,11 +300,12 @@ const gapX = (g) => [AISLE_GAP.x0 + g * PITCH, AISLE_GAP.x1 + g * PITCH];
 
 const PLAN = Object.freeze(allParts());
 
-/** A part as the level draws it: the racks carry fewer halters and the bucket fewer sides on low (budget). */
+/** A part as the level draws it: the racks carry fewer halters, the bucket fewer sides and the extinguisher no lever on low (budget). */
 function levelPart(part, level) {
   const low = level === 'low';
   if (part.shape === 'halterRack') return Object.freeze({ ...part, halters: low ? 2 : 3 });
   if (part.shape === 'bucket') return Object.freeze({ ...part, sides: low ? 8 : 12 });
+  if (part.shape === 'extinguisher') return Object.freeze({ ...part, lever: !low });
   return part;
 }
 
@@ -386,13 +388,13 @@ const region = (x0, x1, y0, y1, z0, z1) => ({
 });
 
 /** The free aisle (inclusive bounds): only flat spots under 2 cm and parts over 2.6 m may be in it. */
-export const FREE_AISLE = Object.freeze(region(0.05, L.aisle.x1 - 0.05, 0.02, 2.6, 0.15, 3.85));
+const FREE_AISLE = Object.freeze(region(0.05, L.aisle.x1 - 0.05, 0.02, 2.6, 0.15, 3.85));
 /** In front of the door of a box stand the cameras of the close view (relative to x0). */
-export const CAMERA_ZONE = Object.freeze({ dx0: 1.15, dx1: 2.35 });
+const CAMERA_ZONE = Object.freeze({ dx0: 1.15, dx1: 2.35 });
 /** The head space of a box, relative to x0. */
-export const HEAD_SPACE = Object.freeze(region(0, 1.3, 0.5, 2.2, -3.5, -1.6));
+const HEAD_SPACE = Object.freeze(region(0, 1.3, 0.5, 2.2, -3.5, -1.6));
 /** Free space of the wash bay: the horse, and the jet of water. */
-export const WASH_FREE = Object.freeze([
+const WASH_FREE = Object.freeze([
   region(29.1, 32.5, 0, 3.0, 1.5, 2.5),
   region(29.5, 32.3, 0.8, 1.6, 2.3, 3.8),
 ]);
@@ -411,6 +413,8 @@ const EPS = 1e-9;
  *          anywhere but between two windows
  * 'box'    in a box: on the floor, in the head space, or a wall part that is neither flush (<= 3 cm)
  *          nor over 2.4 m
+ * 'front'  at the fronts of the boxes (z 0 .. 0.15): only on the left plate (x0 .. x0 + 1.15),
+ *          at most 0.15 m deep, and in the grid band 1.2 .. 2.2 m only the name board
  * 'wash'   in the space of the horse or of the jet of the wash bay (flat things excepted)
  * 'yard'   on the arrival path of the yard or in the entrance opening (flat things excepted)
  */
@@ -456,6 +460,27 @@ export function partViolations(part) {
     if (standOff > 0.03 + EPS && part.min.y < 2.4 - EPS) out.push('box');
   }
   const flat = part.max.y <= 0.02; // paving and spots of light on the floor are no obstacle
+  const atFronts =
+    !flat && part.max.z > 0 && part.min.z < 0.15 && part.max.x > -0.1 && part.min.x < L.aisle.x1;
+  if (atFronts) {
+    const plate = BOXES.some((b) => {
+      const x0 = boxLayout(b).x0;
+      return part.min.x >= x0 - EPS && part.max.x <= x0 + 1.15 + EPS;
+    });
+    const inBand = part.min.y < 2.2 && part.max.y > 1.2;
+    const w = BOARD_WINDOW;
+    const asBoard = BOXES.some((b) => {
+      const x0 = boxLayout(b).x0;
+      return (
+        part.min.x >= x0 + w.dx0 - EPS &&
+        part.max.x <= x0 + w.dx1 + EPS &&
+        part.min.y >= w.y0 - EPS &&
+        part.max.y <= w.y1 + EPS &&
+        part.max.z < w.zMax
+      );
+    });
+    if (!plate || part.max.z > 0.15 + EPS || (inBand && !asBoard)) out.push('front');
+  }
   if (!flat && WASH_FREE.some((r) => overlaps(part, r))) out.push('wash');
   if (!flat && YARD_FREE.some((r) => overlaps(part, r))) out.push('yard');
   return out;

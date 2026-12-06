@@ -759,6 +759,16 @@ describe('view into a box', () => {
     return hits[0] ?? null;
   }
 
+  /** The point of the surface of the bedding above (x, z): the cushion rises towards its rim. */
+  function beddingPoint(stable, x, z) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x, 1, z), new THREE.Vector3(0, -1, 0), 0, 2);
+    const hit = ray
+      .intersectObjects(stable.scene.children, true)
+      .find((h) => h.object.name === 'stable-bedding');
+    expect(hit, `no bedding at ${x}, ${z}`).toBeDefined();
+    return hit.point;
+  }
+
   it('shows the inside of a box without its front, from the aisle', () => {
     const stable = build();
     stable.setSupplies(3, { water: true });
@@ -771,11 +781,13 @@ describe('view into a box', () => {
       new THREE.Vector3(l.manger.center.x, l.manger.rim, l.manger.max.z - 0.02),
       // the far half of the water surface (the near rim hides the near half from shallow views)
       new THREE.Vector3(l.trough.center.x, waterShape(1).y, l.trough.center.z - 0.08),
-      // on the flat inner face of the cushion (the rim, 12 percent of the width, rises and falls around it)
-      new THREE.Vector3(bed.min.x + 0.5, 0.12, bed.min.z + 0.5),
-      new THREE.Vector3(bed.max.x - 0.5, 0.12, bed.min.z + 0.5),
-      new THREE.Vector3(bed.min.x + 0.5, 0.12, bed.max.z - 0.5),
-      new THREE.Vector3(bed.max.x - 0.5, 0.12, bed.max.z - 0.5),
+      // the four corners of the bedding, 0.15 m from the walls, on the surface of the cushion
+      ...[
+        [bed.min.x + 0.15, bed.min.z + 0.15],
+        [bed.max.x - 0.15, bed.min.z + 0.15],
+        [bed.min.x + 0.15, bed.max.z - 0.15],
+        [bed.max.x - 0.15, bed.max.z - 0.15],
+      ].map(([x, z]) => beddingPoint(stable, x, z)),
       new THREE.Vector3(l.x0, 1.0, l.center.z),
       new THREE.Vector3(l.x1, 1.0, l.center.z),
       new THREE.Vector3(l.center.x, 1.5, -3.5),

@@ -560,6 +560,15 @@ describe('front set', () => {
     expect(lum(top[0].c)).toBeGreaterThan(lum(frontFace[0].c));
   });
 
+  it('puts the bolt on the closing edge of the door (the side it slides away from)', () => {
+    const bolt = boltOf();
+    const xs = bolt.map((q) => q.p[0]);
+    const door = STABLE_LAYOUT.door;
+    // the door slides towards +x to open, so it closes at -x
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(-door.width / 2 + 0.1 - 1e-6);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(-door.width / 2 + 0.45 + 1e-6);
+  });
+
   it('moves the bolt with the door blade when it opens', () => {
     const bolt = boltOf();
     const matrix = new THREE.Matrix4();

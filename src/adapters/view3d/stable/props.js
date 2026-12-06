@@ -428,7 +428,7 @@ export function faceQuad(side, min, max) {
   }
 }
 
-const NORMALS = Object.freeze({
+export const NORMALS = Object.freeze({
   px: [1, 0, 0],
   nx: [-1, 0, 0],
   py: [0, 1, 0],
@@ -903,9 +903,11 @@ export function createFrontSet(materials) {
       // stands out by 0.035 m (z <= 0.145)
       .concat(
         paintFaces(
-          solidBox(v(d.width / 2 - 0.42, 1.095, d.z1), v(d.width / 2 - 0.12, 1.125, d.z1 + 0.035), [
-            'nz',
-          ]),
+          solidBox(
+            v(-d.width / 2 + 0.12, 1.095, d.z1),
+            v(-d.width / 2 + 0.42, 1.125, d.z1 + 0.035),
+            ['nz'],
+          ),
           { py: BOLT_TOP_COLOR },
           BOLT_COLOR,
         ),

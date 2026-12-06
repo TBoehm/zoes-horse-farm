@@ -442,6 +442,42 @@ Schubkarre, Kübel und Lichtschein gibt es erst ab „Mittel", Katze, Nest, Halm
 - Die Schubkarre steht mit der Länge entlang z (Rad seitlich sichtbar): Teil x −2,1 … −1,5, z 0,1 …
   1,3.
 
+## Entscheidungen der Review-Runde 2 (STA-025b)
+
+- Blumenkübel: stehen jetzt innerhalb der Öffnung des Eingangs-Bildes, `planter.0` x −0,95 … −0,45,
+  z 0,6 … 1,05 (vor der Schubkarre) und `planter.1` x −0,95 … −0,45, z 2,95 … 3,4 (vor dem
+  Ballenstapel); sie liegen weder auf dem Ankunftsweg (x −2,5 … 0, z 1,4 … 2,6) noch in der Öffnung
+  (x ±0,1). Test in `decor-plan.test.js`: Projektion mit der Eingangs-Kamera, mehr als 90 Prozent der
+  Breite jedes Kübels liegen innerhalb der Öffnung.
+- Tränken-Ecke (A2 gegen A3): Entscheidung: die wärmere, dunklere Stimmung (A3: Umgebung 0,5 → 0,4,
+  Hauptlicht 1,2 → 1,0) geht der Klausel „nicht dunkler als nach STA-025a“ (A2) vor. Gemessen mit
+  derselben STA-012-Methode: nach STA-025a 0,425 mit Dateien und 0,404 / 0,412 / 0,412 gesperrt, nach
+  STA-025b 0,390 und 0,370 / 0,377 / 0,377 (etwa 8 Prozent dunkler; „niedrig“ gesperrt 0,370 liegt
+  auch unter dem Wert vor STA-025a, 0,384). Ein Versuch, den Faktor `BAKED_LIGHT.box` von 1,1 / 1,07 /
+  1,03 auf 1,2 / 1,17 / 1,12 anzuheben, brachte nur 0,3855 / 0,3926 / 0,3927 (die Ecke liegt im
+  Schatten der Tränke, das Boxenlicht greift dort kaum) und wurde verworfen. Kriterium b6 (alle sechs
+  Werte ≥ 0,3) hält mit Abstand. Das Ziel muss der Koordinator oder Product Owner annehmen.
+- Rinne ohne Gitter: Entscheidung: die Rinne (A4) bleibt ein grauer Streifen (2 Dreiecke); ein Gitter
+  aus kurzen Abschnitten kostete bei 28,5 m Länge über 400 Dreiecke und füllte die Reserve von
+  „mittel“ (455) fast ganz. Das ist eine Vereinfachung gegenüber A4.
+- Feuerlöscher: Schlauch (ein dunkler Streifen vom Ventil bis zur halben Höhe, 2 Dreiecke) und auf
+  „mittel“ und „hoch“ ein Hebel über dem Ventil (6 Dreiecke); der Rumpf ist etwas schlanker (0,82 des
+  Teils), damit der Schlauch im Teil bleibt. Statische Dreiecke danach 7 974 / 9 045 / 9 303, Reserve
+  26 / 455 / 197 (gesamt je +4 / +16 / +16 gegenüber der Tabelle oben).
+- Türriegel: sitzt jetzt an der Schließkante (−x, `−width/2 + 0,12 … + 0,42`), die Tür gleitet nach +x
+  auf. Test in `props.test.js`.
+- Staub (Entscheidung „Staub“): die Ausgangslage liegt in x 0,65 … 4 und z 0,8 … 3,2, so dass
+  das Treiben (±0,35 m in x, ±0,25 m in z) im Volumen der Spec bleibt (x 0,3 … 6, z 0,5 … 3,5, y
+  2,7 … 3,5); der Test prüft das über 60 s.
+- Front-Regel: `partViolations` kennt die Regel `front` (z 0 … 0,15): nur auf der linken Platte
+  (x0 … x0 + 1,15), höchstens 0,15 m tief, im Gitterband 1,2 … 2,2 m nur das Namensbrett. Die Teile der
+  Fronten laufen in einem Test durch diese Regel.
+- STA-012-Test „zeigt das Innere einer Box“: die vier Einstreu-Ziele liegen wieder 0,15 m von den
+  Wänden, auf der Oberfläche des Kissens (gemessen mit einem Strahl von oben auf `stable-bedding`),
+  damit die Ecken der Einstreu geprüft werden.
+- Fenster-Koordinaten kommen aus `AISLE_WINDOW` und `BOX_WINDOW` in `layout.js`.
+- Draw Calls der Flächen sind 19 / 23 / 23 (die Spec nennt jetzt dieselben Zahlen).
+
 ## Phasen-Commits
 
 Phase A (STA-025a) umfasst die Commits `894a6fa` (enthält die ganze Umsetzung, Betreff nennt nur

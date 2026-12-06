@@ -22,7 +22,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FRONT_ANCHORS, HALTER_COLORS } from './decor-plan.js';
 import { STABLE_LAYOUT, boxLayout } from './layout.js';
-import { COLORS, NULL_MATRIX, compose, faceQuad, instanced, tintToward } from './props.js';
+import { COLORS, NULL_MATRIX, compose, NORMALS, faceQuad, instanced, tintToward } from './props.js';
 import { createRng } from '../textures.js';
 
 /** Seed of the random numbers of the decoration (apart from the scene: nothing there moves). */
@@ -42,14 +42,7 @@ const cross = (a, b) => [
 ];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-const OUT = Object.freeze({
-  px: [1, 0, 0],
-  nx: [-1, 0, 0],
-  py: [0, 1, 0],
-  ny: [0, -1, 0],
-  pz: [0, 0, 1],
-  nz: [0, 0, -1],
-});
+const OUT = NORMALS;
 
 /** Collects flat triangles with colours (and a tint mask) and makes a geometry of them. */
 function createBuilder() {
@@ -387,10 +380,7 @@ export function wheelbarrowGeometry() {
   wg.rotateX(Math.PI / 2);
   wg.translate(-0.4, 0.2, 0);
   const body = b.build();
-  const merged = mergeGeometries(
-    [body, wg].map((g) => (delete g.userData.mask, g)),
-    false,
-  );
+  const merged = mergeGeometries([body, wg].map(plain), false);
   body.dispose();
   wg.dispose();
   return merged;
@@ -726,7 +716,7 @@ function horseshoeShape(part) {
   return plain(b.build());
 }
 
-/** Fire extinguisher: a red body, a dark neck and valve, a hose. Axis Y, the middle of the box. */
+/** Fire extinguisher: a red body, a dark neck and valve, a hose and a lever. Axis Y, the middle of the box. */
 function extinguisherShape(part) {
   const b = createBuilder();
   const cx = (part.min.x + part.max.x) / 2;
@@ -734,22 +724,42 @@ function extinguisherShape(part) {
   const r = (part.max.x - part.min.x) / 2;
   const y0 = part.min.y;
   const height = part.max.y - part.min.y;
+  // the body is a little slimmer than the box, so that the hose lies on its aisle side
+  const rb = r * 0.82;
   // the bottom is under the eye of every camera, it needs no cap
-  b.frustum(cx, cz, y0, y0 + height * 0.74, r, r, 6, [0xc9372c, 0xc9372c, 0x8e2820], {
+  b.frustum(cx, cz, y0, y0 + height * 0.74, rb, rb, 6, [0xc9372c, 0xc9372c, 0x8e2820], {
     caps: 'top',
   });
-  b.frustum(cx, cz, y0 + height * 0.74, y0 + height * 0.88, r, r * 0.4, 6, 0xb02f25, {});
+  b.frustum(cx, cz, y0 + height * 0.74, y0 + height * 0.88, rb, rb * 0.4, 6, 0xb02f25, {});
   b.frustum(
     cx,
     cz,
     y0 + height * 0.88,
     part.max.y,
-    r * 0.4,
-    r * 0.4,
+    rb * 0.4,
+    rb * 0.4,
     6,
     [0x2b2f33, 0x2b2f33, 0x2b2f33],
     { caps: 'top' },
   );
+  // the hose: a dark strip from the valve down the front of the body to about half height
+  b.box(
+    [cx - 0.008, y0 + height * 0.5, part.min.z],
+    [cx + 0.008, y0 + height * 0.9, part.min.z + 0.014],
+    0x1f2226,
+    { hidden: ['pz', 'py', 'ny', 'px', 'nx'] },
+  );
+  // the lever on top: a dark grip over the valve (not on low: budget)
+  if (part.lever !== false) {
+    b.box(
+      [cx - r, part.max.y - 0.02, cz - 0.012],
+      [cx + r * 0.5, part.max.y, cz + 0.012],
+      0x1f2226,
+      {
+        hidden: ['pz', 'nz', 'ny'],
+      },
+    );
+  }
   return plain(b.build());
 }
 
@@ -1046,10 +1056,7 @@ function catShape(part) {
   // the tail wraps around the front side of the body, with a white tip
   b.box([cx - 0.24, y, cz + 0.1], [cx + 0.06, y + 0.05, cz + 0.16], coat, { hidden: ['ny'] });
   b.box([cx + 0.06, y, cz + 0.08], [cx + 0.2, y + 0.05, cz + 0.14], white, { hidden: ['ny'] });
-  const merged = mergeGeometries(
-    [oval, plain(b.build())].map((g) => (delete g.userData.mask, g)),
-    false,
-  );
+  const merged = mergeGeometries([oval, b.build()].map(plain), false);
   oval.dispose();
   return merged;
 }
@@ -1210,7 +1217,7 @@ export function createFrontDecor(materials) {
 // --- dust ------------------------------------------------------------------------------------------
 
 export const DUST_COUNT = 50;
-const DUST_AREA = Object.freeze({ x: [0.45, 4], y: [2.7, 3.5], z: [0.8, 3.2] });
+const DUST_AREA = Object.freeze({ x: [0.65, 4], y: [2.7, 3.5], z: [0.8, 3.2] });
 const DUST_SIZE_M = 0.03;
 
 /**
