@@ -18,7 +18,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-012](STA-012-web-stall-szene.md) | Stall-Szene – Stallgasse, 8 Boxen, Waschplatz | in-review | web | p1 | L | 2 | STA-001, STA-004, STA-005 |
 | [STA-013](STA-013-web-stall-pferde-kamera.md) | Stall-Pferde, Kamera und Abläufe – Gasse, Nahansicht, Trockenführen, Abspritzen, Einzug | ready-for-dev | web | p1 | L | 2 | STA-005, STA-009, STA-010, STA-011, STA-012 |
 | [STA-014](STA-014-web-zeigen-wischen.md) | Zeigen und Wischen – Boxen, Körperstellen, Maul, Tränke und Box treffen | ready-for-dev | web | p1 | M | 2 | STA-005, STA-009, STA-012, STA-013 |
-| [STA-015](STA-015-web-pony-reiten.md) | Pony beim Reiten – Abstände, Kamera und Reiter-Sicht passen zur Größe | ready-for-dev | web | p1 | M | 2 | STA-007, STA-008, STA-009 |
+| [STA-015](STA-015-web-pony-reiten.md) | Pony beim Reiten – Abstände, Kamera und Reiter-Sicht passen zur Größe | in-review | web | p1 | M | 2 | STA-007, STA-008, STA-009 |
 | [STA-016](STA-016-web-stall-bildschirm.md) | Stall-Bildschirm – „Stall" ersetzt „Mein Pferd": Gasse und Nahansicht | ready-for-dev | web | p1 | L | 3 | STA-003, STA-004, STA-006, STA-007, STA-011, STA-013, STA-014 |
 | [STA-017](STA-017-web-aussehen-name.md) | Aussehen/Name – Größe wählen, Vorgaben nach dem Einzug bestätigen | ready-for-dev | web | p1 | M | 3 | STA-016, STA-009, STA-010 |
 | [STA-018](STA-018-web-fuettern-traenken.md) | Füttern und Tränken – Heu, Wasser und Extras | ready-for-dev | web | p1 | M | 4 | STA-016, STA-010, STA-011, STA-014 |
