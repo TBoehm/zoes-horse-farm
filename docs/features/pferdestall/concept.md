@@ -17,9 +17,9 @@ Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser au
   Release 2 beim nächsten Öffnen des Stalls ohne Animation ein; steht ihr Einzug mit Release 3 noch
   an, trägt nur der Menüeintrag „Stall" das Zeichen. In Release 2 gibt es auch das Zeichen am
   Menüeintrag noch nicht (es kommt mit STA-022b zusammen mit dem Symbol „neues Pferd"); Zoe sieht
-  ein verdientes Pferd also erst beim nächsten Öffnen des Stalls. Diese Ausnahme ist ein Vorschlag
-  der Planung; die Bestätigung des Product Owners steht aus (offener Punkt, vermerkt 2026-12-06),
-  ebenso die Frage, ob das Zeichen am Menüeintrag in Release 2 vorgezogen wird. Sonst sind die
+  ein verdientes Pferd also erst beim nächsten Öffnen des Stalls. Diese Ausnahme gilt per
+  Koordinator-Entscheid vom 2026-12-06 (Empfehlung übernommen, vom User jederzeit änderbar); das
+  Zeichen am Menüeintrag wird nicht in Release 2 vorgezogen. Sonst sind die
   Regeln unverändert.
 
 ## Ziel

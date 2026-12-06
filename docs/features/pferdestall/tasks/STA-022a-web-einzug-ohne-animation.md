@@ -1,7 +1,7 @@
 ---
 id: STA-022a
 title: Neue Pferde ziehen ein – ohne Animation; Fortschritt löschen
-status: draft
+status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -27,11 +27,9 @@ Release 2 erfüllt wird, wird nicht angekündigt, auch später nicht; ihr Pferd 
 Öffnen des Stalls ein. Die Bedingungen der Boxen 7 und 8 (Versorgt-Zähler) sind in Release 2 nicht
 erreichbar, weil es außer Streicheln keine Pflege gibt.
 
-Status `draft` (Review-Runde 2 der Umplanung, 2026-12-06): Zwei Punkte, auf denen dieses Ticket
-aufbaut, sind laut Konzept noch nicht vom Product Owner bestätigt (siehe „Offene Punkte"). Dieses
-Ticket beginnt erst nach dieser Entscheidung; bis dahin bleibt der DoR-Punkt „kein Widerspruch zum
-dokumentierten Stand" offen. Bestätigt der Product Owner die Vorgabe-Annahme, wird das Ticket ohne
-weitere Änderung ready-for-dev.
+Die zwei Punkte, auf denen dieses Ticket aufbaut (siehe „Offene Punkte"), sind per
+Koordinator-Entscheid vom 2026-12-06 nach der Vorgabe-Annahme entschieden; das Ticket ist damit
+ready-for-dev.
 
 Ist (nach STA-016a, STA-017 und STA-008):
 - Erfüllte Einzugs-Bedingungen sind im Spielstand vermerkt, und die Einzüge stehen an (STA-007,
@@ -231,6 +229,7 @@ Architektur.
   löschen")
 
 ## Offene Punkte
+- Koordinator-Entscheid 2026-12-06 (Auftrag des Users: Empfehlungen übernehmen, weniger Rückfragen): Vorgabe-Annahme übernommen, (a) bestätigt, (b) nein. Der User kann das jederzeit ändern; die Folgen stehen unten.
 - 2026-12-06 (Konzept, Änderungs-Eintrag 2026-12-06; aufgenommen in Review-Runde 2 der Umplanung):
   Die Bestätigung des Product Owners steht aus für (a) die dauerhafte Übergangs-Ausnahme zu Regel 26
   (Einzugs-Bedingungen, die in Release 2 erfüllt werden, bekommen keine eigene Ankündigung, auch
@@ -256,8 +255,8 @@ Architektur.
 - [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
 - [x] Ziel-Plattform gesetzt
 - [x] Betroffene Produkt-Plattformen benannt
-- [ ] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand (offen bis zur Entscheidung des
-  Product Owners, siehe „Offene Punkte")
+- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand (Koordinator-Entscheid
+  2026-12-06, siehe „Offene Punkte")
 - [x] Akzeptanzkriterien einzeln prüfbar
 - [x] Abhängigkeiten benannt, passend zu depends_on
 - [x] Aufwand geschätzt

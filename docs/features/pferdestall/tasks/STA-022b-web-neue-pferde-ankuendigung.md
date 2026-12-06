@@ -436,11 +436,12 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
 ## Offene Punkte
+- Koordinator-Entscheid 2026-12-06 (Auftrag des Users: Empfehlungen übernehmen, weniger Rückfragen): Vorgabe-Annahme übernommen, (a) bestätigt, (b) nein. Der User kann das jederzeit ändern; die Folgen stehen unten.
 - 2026-12-06 (Konzept, Änderungs-Eintrag 2026-12-06; aufgenommen in Review-Runde 2 der Umplanung):
   Die Bestätigung des Product Owners steht aus für (a) die dauerhafte Übergangs-Ausnahme zu Regel 26
   (in Release 2 erfüllte Einzugs-Bedingungen bekommen auch mit Release 3 keine eigene Ankündigung)
   und (b) die Frage, ob das Zeichen am Menüeintrag „Stall" schon mit Release 2 kommt. Die
-  Entscheidung fällt vor dem Start von STA-022a (dort Status `draft`).
+  Entscheidung ist gefallen (Koordinator-Entscheid oben).
   - Vorgabe-Annahme dieses Tickets: (a) bestätigt, (b) nein. Die letzte Zeile der Soll-Tabelle
     („schon erfüllt …", gilt auch für in Release 2 erfüllte Bedingungen) und das Zeichen am
     Menüeintrag in diesem Ticket folgen dieser Annahme.
