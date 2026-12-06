@@ -251,7 +251,7 @@ Festlegungen zu den Konstanten und Spielwerten (STA-001):
 - `TUNING.sizes[size]` hat genau die Schlüssel `radius` und `rearLength`; sie ersetzen
   `TUNING.horse.radius` bzw. `TUNING.horse.rearLength`. Pferd: 0,8 und 1,5 (die bisherigen Werte).
   Pony vorläufig: 0,68 und 1,27 (Werte des Pferdes × 1,40 / 1,65, auf 0,01 m gerundet); STA-015
-  hat sie endgültig festgelegt (0,84 und 1,29, siehe „Festlegungen zum Pony beim Reiten
+  hat sie endgültig festgelegt (0,90 und 1,29, siehe „Festlegungen zum Pony beim Reiten
   (STA-015)“). `size-tuning.js` (STA-015) liest `TUNING.sizes`.
 
 Festlegungen zur Fachlogik (STA-002; Einzelheiten in `STA-002-stall-fachlogik.md`):
@@ -399,12 +399,17 @@ additiv:
 - `domain/sim/size-tuning.js`: `tuningForSize(size, base = TUNING)` liefert für `'horse'` und jede
   unbekannte Größe `base` selbst (dasselbe Objekt, das Reitpferd bleibt bitgleich), für `'pony'`
   ein eingefrorenes `{ ...base, horse: { ...base.horse, ...base.sizes.pony } }`. Endgültige
-  Pony-Werte: `radius: 0.84` (korrigiert von 0,68: gemessen über die Leerlauf-Gesten im Halt am Zaun, mit Reiter, 60 s, Seeds 1–3), `rearLength: 1.29` (korrigiert von 1,27). Der Pony-Radius ist damit größer als der des Pferdes: der Kopf des Ponys mit Reiter taucht im Halt tiefer als der des Pferdes.
+  Pony-Werte: `radius: 0.90` (korrigiert von 0,68: gemessen über die Leerlauf-Gesten im Halt am Zaun und
+  über Stopp-Übergänge aus Trab, Canter und Galopp, mit Reiter, Seeds 1–3), `rearLength: 1.29` (korrigiert von
+  1,27). Der Pony-Radius ist damit größer als der des Pferdes: der tiefer getragene Pony-Kopf senkt sich in den
+  Leerlauf-Gesten und beim Stopp tiefer als der des Pferdes.
 - Messung der Abstände (statt „Nasenspitze bis Zaun > 0"): Das Pferd reicht schon heute im Stand
   mit dem Kopf 0,19 m über die Zaun-Innenseite (Kopf über, nicht durch den Zaun). Zaun-Innenseite
   = `ARENA/2 + FENCE.offset − FENCE.post/2`, Oberkante = Pfostenhöhe `FENCE_HEIGHT.arena`
-  (`arena.js` exportiert die Konstante). Geprüft wird: nichts unterhalb der Oberkante liegt
-  jenseits der Innenseite; Abstand des vordersten Punkts unterhalb der Oberkante > 0 und beim
+  (`arena.js` exportiert die Konstante). Gemessen wird mit Reiter, Seeds 1–3, schlechtester Frame:
+  60 s Leerlauf-Gesten im Halt (alle 6 Frames) und Stopp-Übergänge aus Trab, Canter und Galopp bei
+  sieben Schrittphasen (1 s nach dem Stopp, alle 2 Frames). Geprüft wird: nichts jenseits der
+  Innenseite liegt tiefer als die Oberkante + 0,03 m; Abstand des vordersten Punkts unterhalb der Oberkante > 0 und beim
   Pony ≤ Pferd; Überstand der Nasenspitze beim Pony ≤ Pferd; Abstand des hintersten Punkts
   (`standingLength().rear`) zu Zaun-Innenseite bzw. Stangen-Oberfläche > 0 und beim Pony ≤ Pferd.
 - `ride-session.js`: Größe und Box des Ritts kommen aus `selectedHorse(store)` beim Erzeugen;

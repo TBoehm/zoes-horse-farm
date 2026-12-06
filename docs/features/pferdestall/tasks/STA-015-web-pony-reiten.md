@@ -36,7 +36,7 @@ Soll:
 
 | | Pferd | Pony |
 | --- | --- | --- |
-| Stopp am Zaun, Rückwärtsrichten an Hindernis und Zaun | wie bisher | Abstand folgt der kürzeren Länge |
+| Stopp am Zaun, Rückwärtsrichten an Hindernis und Zaun | wie bisher | frontal: Kopf bleibt aus dem Zaun; rückwärts: Abstand folgt der kürzeren Länge |
 | Absprungzone, Risiko, Tempo, Wendigkeit, Wertung | wie bisher | genau wie beim Pferd |
 | Standard-Kamera und Reiter-Sicht | wie bisher | passend zur kleineren Größe und zur tieferen Sitzhöhe |
 | Darstellung auf dem Reitplatz | Größe Pferd | Pony-Körperbau aus STA-009 |
@@ -62,7 +62,7 @@ Ein Pony reitet und springt genau wie ein Pferd und sieht dabei richtig aus: Es 
 Zaun und Hindernis, und beide Kameras zeigen es so gut wie das Pferd.
 
 ## Scope
-- In: Regel 12 (Abstände folgen der kürzeren Länge des Ponys; Kamera passt zur Größe), Regel 13
+- In: Regel 12 (frontal hält der Kopf des Ponys aus dem Zaun, nur das Rückwärtsrichten folgt der kürzeren Länge des Ponys; Kamera passt zur Größe), Regel 13
   (sonst dieselben Regeln und Spielwerte), Regel 30 (Reiten mit dem gewählten Pferd: Aussehen und
   Größe).
 - In, Module laut Architektur: `src/domain/sim/size-tuning.js` (`tuningForSize`), `TUNING.sizes` in
@@ -82,7 +82,7 @@ Zaun und Hindernis, und beide Kameras zeigen es so gut wie das Pferd.
   das gewählte Pferd ein Pony ist); `tests/smoke/ride.spec.js` bleibt unverändert.
 - In: SRT-Konzept anpassen: Nicht-Ziel „Keine Pferde mit unterschiedlichen Eigenschaften" (Ausnahme
   für die längenabhängigen Abstände des Ponys), Regel 9 (Rückwärtsrichten) und Regel 24 (Stopp an
-  der Umzäunung): Abstände folgen der Länge des Ponys; Regeln 13 und 14: Kamera und Reiter-Sicht
+  der Umzäunung): frontal hält der Kopf aus dem Zaun, rückwärts folgt der Abstand der kürzeren Länge des Ponys; Regeln 13 und 14: Kamera und Reiter-Sicht
   folgen der Größe. Dieses Ticket ändert in jeder Regel nur die Sätze zu seinem Verhalten und lässt
   die übrigen Sätze stehen. Regel 24: Dieses Ticket übernimmt die Fassung aus STA-009 (Körperbau
   des Ponys) und ergänzt nur die Sätze zum Stopp an der Umzäunung.
@@ -121,12 +121,13 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   **Entscheidung der Koordination (2026-12-06):** Die ursprüngliche Fassung (Abstand Nasenspitze–Zaun
   > 0 und ≤ Pferd) war mit dem unveränderten Pferd (letztes Kriterium) unerfüllbar, weil die Nase des
   Pferdes schon heute 0,19 m über die Zaun-Innenseite reicht. Es gilt die Messung der Mini-Spec
-  „Entscheidung (Widerspruch A2)“. Damit der tiefer getragene Pony-Kopf in den Ruhe-Gesten nicht in
-  die Pfosten taucht, ist der Stopp-Radius des Ponys 0,84 m (Pferd 0,8 m); das Pony bleibt vorn also
-  4 cm weiter weg, Regel 12 ist entsprechend präzisiert.
-  (Nachweis: `src/adapters/view3d/size-distances.test.js` mit Reiter über 60 s Leerlauf-Gesten,
-  Seeds 1–3: tiefster Punkt jenseits der Innenseite Pony 1,310 m, Pferd 1,337 m, Grenze 1,28 m;
-  Brust-Abstand Pony 0,039 m ≤ Pferd 0,444 m; Nasen-Überstand Pony −0,017 m ≤ Pferd 0,19 m; Smoke
+  „Entscheidung (Widerspruch A2)“. Damit der tiefer getragene Pony-Kopf in den Leerlauf-Gesten und beim
+  Stopp aus Canter/Galopp nicht in die Pfosten oder durch den Zaun taucht, ist der Stopp-Radius des Ponys
+  0,90 m (Pferd 0,8 m); das Pony bleibt vorn also 10 cm weiter weg, Regel 12 ist entsprechend präzisiert.
+  (Nachweis: `src/adapters/view3d/size-distances.test.js` mit Reiter, Seeds 1–3, über 60 s Leerlauf-Gesten
+  und Stopp-Übergänge aus Trab, Canter und Galopp bei sieben Schrittphasen: tiefster Punkt jenseits der
+  Innenseite Pony 1,474 m, Pferd 1,290 m, Grenze 1,28 m (mit 0,84: 1,170 m rot, mit 0,89: 1,209 m rot);
+  Brust-Abstand Pony 0,008 m > 0 und ≤ Pferd 0,334 m; Nasen-Überstand Pony −0,077 m ≤ Pferd 0,19 m; Smoke
   „the fence stops the pony head-on“; voller Gate-Lauf grün)
 - [x] Beim Rückwärtsrichten hält das Pony an Hindernissen und am Zaun so an, dass die Hinterhand
   nicht hineinragt. Der Abstand zwischen dem hintersten Punkt der Hinterhand und dem Hindernis bzw.
@@ -188,7 +189,7 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   Rückwärtsrichten, beide Kameras und alle Ritt-Ergebnisse sind unverändert (Regel 13).
   (Nachweis: `size-tuning.test.js` `tuningForSize('horse') === TUNING`; `camera-math.test.js`
   `followFraming('horse')` exakt die bisherigen Werte; bestehende Tests und `tests/smoke/ride.spec.js`
-  unverändert grün; Smoke „after a pony ride "My horse" shows the riding horse of box 1“)
+  unverändert grün (`test-hooks.test.js` nur additiv um Tests der neuen Test-Haken erweitert); Smoke „after a pony ride "My horse" shows the riding horse of box 1“)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 12, 13, 30; Abschnitt „Auswirkungen auf den
@@ -221,7 +222,7 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
 
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-  (Offen: Kriterium 2 (Abstand der Nasenspitze zum Zaun) ist nicht erfüllt, siehe dort.)
+  (Kriterium 2 nach Entscheidung der Koordination 2026-12-06 neu gefasst, siehe dort.)
 - [x] Quality Gates grün, Review ohne blocker/major
   (Nachweis: voller Gate-Lauf grün (lint, format, 2876 Unit-Tests, build, 121 Smoke-Tests); 3
   Review-Runden (Code, Standards, Sicht), danach 0 blocker/major.)

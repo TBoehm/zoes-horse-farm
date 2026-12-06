@@ -272,16 +272,18 @@ export const TUNING = {
   },
 
   // length-dependent distances per horse size (m) (R12), applied by tuningForSize (size-tuning.js).
-  // horse = the values of TUNING.horse; pony = final (STA-015): radius 0.84, measured: the reference
-  // point of the stop sits 0.84 m before the arena edge so that, over the idle gestures at the
-  // fence (rider on, 60 s, several seeds), no point beyond the face is lower than the fence top
-  // + 0.03 m (the lower pony head with the rider dips with its gestures; the plain front length
-  // ratio 0.68 put the muzzle into the posts); rearLength 1.29 (not the plain height ratio 1.27):
-  // the longer pony tail then reaches no further behind the rear point than the horse's, and the
-  // hindquarters keep no more than the horse's distance to fence and pole.
+  // horse = the values of TUNING.horse; pony = final (STA-015): radius 0.90, measured: the reference
+  // point of the stop sits 0.90 m before the arena edge so that no point beyond the fence's inner
+  // face is lower than the fence top + 0.03 m, over the idle gestures at the fence (60 s) and over
+  // the stop transitions from trot, canter and gallop (the sim stops the reference point at once
+  // while the animation is still in the gait pose), rider on, seeds 1-3. The cause of the larger
+  // radius is the lower-carried pony head that dips with the idle gestures and the stop; the plain
+  // front length ratio 0.68 put the muzzle into the posts. rearLength 1.29 (not the plain height
+  // ratio 1.27): the longer pony tail then reaches no further behind the rear point than the
+  // horse's, and the hindquarters keep no more than the horse's distance to fence and pole.
   sizes: {
     horse: { radius: 0.8, rearLength: 1.5 },
-    pony: { radius: 0.84, rearLength: 1.29 },
+    pony: { radius: 0.9, rearLength: 1.29 },
   },
 };
 

@@ -6,7 +6,7 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
 ## Outcome
 
 - Die Ritt-Sitzung simuliert mit `tuningForSize(size)` des gewählten Pferdes; beim Pony sind nur `horse.radius`
-  (0,84) und `horse.rearLength` (1,29) anders, alles andere (Sprung, Tempo, Wendigkeit, Wertung) ist dasselbe Objekt.
+  (0,90) und `horse.rearLength` (1,29) anders, alles andere (Sprung, Tempo, Wendigkeit, Wertung) ist dasselbe Objekt.
 - Auf dem Reitplatz steht das gewählte Pferd in seiner Größe, Fellfarbe und seinem Abzeichen; Standard-Kamera und
   Reiter-Sicht passen zur Größe; die gewählte Kamera gilt für beide Größen.
 - Unit-Tests messen die Abstände an den Körpermaßen beider Größen; das Reitpferd bleibt bitgleich; alle fünf Gates grün.
@@ -27,12 +27,13 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
 1. MUST: Schichten laut CLAUDE.md (ESLint); `camera-math.js` bleibt rein (nur `horse/profile.js`, `horse/anatomy.js`).
 2. MUST: TDD für `size-tuning.js`, `tuning.js`, `ride-session.js`; Kamera über `followFraming` (Test) und `camera.test.js`;
    `ride-screen.js`, `my-horse-screen.js`, `test-hooks.js` sichert der Smoke.
-3. MUST: Spielwerte nur in `tuning.js`; Wert-Änderungen `TUNING.sizes.pony.radius` 0.68 → 0.84 und `rearLength` 1.27 → 1.29 (+ Kommentar).
+3. MUST: Spielwerte nur in `tuning.js`; Wert-Änderungen `TUNING.sizes.pony.radius` 0.68 → 0.90 und `rearLength` 1.27 → 1.29 (+ Kommentar).
    Kamera-Werte sind Darstellungs-Konstanten und bleiben in `view3d` (wie heute in `camera.js`).
 4. MUST: Reitpferd bitgleich (A13): `tuningForSize('horse') === TUNING`; `followFraming('horse')` = heutige Zahlen;
    bestehende Tests (`movement`, `riding-sim`, `knock`, `continuity`, `jump-clearance`, SRT-016/017, `ride.spec.js`)
-   bleiben unverändert grün. Einzige Test-Änderung: der STA-001-Test „preliminary pony values …" in `tuning.test.js`
-   wird durch „final pony values (STA-015)" ersetzt (das Ticket legt die Werte fest).
+   bleiben unverändert grün. Test-Änderungen nur: der STA-001-Test „preliminary pony values …" in `tuning.test.js`
+   wird durch „final pony values (STA-015)" ersetzt (das Ticket legt die Werte fest), und `test-hooks.test.js` wird
+   nur additiv um Tests der neuen Test-Haken erweitert (kein bestehender Test geändert).
 5. MUST: Verträge laut `architecture.md` Block „Festlegungen zum Pony beim Reiten (STA-015)" (schon eingetragen);
    weitere Erweiterungen additiv und im selben Schritt dort.
 6. MUST NOT: `horse/index.js` ändern (Besitz STA-009 → 010 → 011); braucht eine Korrektur diese Datei: anhalten,
@@ -43,15 +44,23 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
 8. MUST: Englisch in Code/Tests; keine Assets; kein Test abgeschwächt; Scratch nur im Scratch-Ordner STA-015;
    nach jedem Schritt `gates.sh … fast`, vor dem Commit `gates.sh … full` im Hintergrund.
 
-- Entscheidung (Widerspruch A2): Das Pferd reicht heute im Stand mit der Nasenspitze 0,19 m über die Zaun-Innenseite
-  (Nase 1,11 m vor dem Bezugspunkt in 1,48 m Höhe, Pfosten 1,25 m): „Abstand Nase–Zaun > 0 und ≤ Pferd" ist mit A13
-  unerfüllbar. Geprüft wird stattdessen (je Größe, Halt des Reitpferds mit Reiter über 60 s Leerlauf-Gesten und die Seeds 1–3, schlechtester Frame, frontal, Bezugspunkt bei
-  `ARENA/2 − radius`): (a) kein Punkt von Körper, Haar, Zaum, Zügeln liegt jenseits der Zaun-Innenseite
+- Entscheidung (Widerspruch A2): Das Pferd reicht heute im Stand mit der Nasenspitze 0,19 m über die
+  Zaun-Innenseite (Nase 1,11 m vor dem Bezugspunkt in 1,48 m Höhe, Pfosten 1,25 m): „Abstand Nase–Zaun > 0 und
+  ≤ Pferd" ist mit A13 unerfüllbar. Geprüft wird stattdessen (je Größe, Reittier mit Reiter, frontal, Bezugspunkt
+  bei `ARENA/2 − radius`, schlechtester Frame über die Seeds 1–3; Stichproben: Halt mit Leerlauf-Gesten über 60 s,
+  alle 6 Frames, und Stopp aus Trab, Canter und Galopp bei sieben Schrittphasen, 1 s nach dem Stopp, alle 2 Frames):
+  (a) kein Punkt von Körper, Haar, Zaum, Zügeln liegt jenseits der Zaun-Innenseite
   (`ARENA/2 + FENCE.offset − FENCE.post/2`) tiefer als `FENCE_HEIGHT.arena + 0.03` (Kopf über, nie durch den Zaun);
   (b) Abstand des vordersten Punkts unterhalb `FENCE_HEIGHT.arena` (Brust/Hals) zur Innenseite > 0, Pony ≤ Pferd;
-  (c) Überstand der Nasenspitze (`standingLength().front`) über die Innenseite: Pony ≤ Pferd. Gemessen (ohne Reiter, ein Stand-Frame, überholt): Pferd (a) 1,43 m,
-  (b) 0,685 m, (c) 0,19 m; Pony mit 0,68 über die Leerlauf-Gesten: (a) 1,217 m (rot, bis 6 cm unter dem Limit; die Schnauze taucht in die Pfosten), mit 0,84: (a) 1,310 m, (b) 0,039 m, (c) −0,017 m (Seeds 1–3; bei 0,82: (a) 1,281 m, zu knapp am Limit).
-- Entscheidung (Review Runde 2): `radius` des Ponys 0,84 (nicht 0,8 × front-Verhältnis 0,849 = 0,68): das Pony mit Reiter senkt den Kopf in den Leerlauf-Gesten tiefer; bei 0,80 liegt (a) noch bei 1,249 m. Beim Pferd gelten unverändert (a) 1,337 m, (b) 0,444 m, (c) 0,19 m (mit Reiter über die Leerlauf-Gesten). Der Pony-Radius ist damit größer als der des Pferdes.
+  (c) Überstand der Nasenspitze (`standingLength().front`) über die Innenseite: Pony ≤ Pferd.
+- Entscheidung (Review Runde 2 und 3): `radius` des Ponys 0,90 (nicht 0,8 × front-Verhältnis 0,849 = 0,68).
+  Ursache: der tiefer getragene Pony-Kopf senkt sich in den Leerlauf-Gesten und beim Stopp aus Canter/Galopp
+  (die Simulation hält den Bezugspunkt sofort an, die Animation steht noch in der Gangart-Pose) tiefer als der des
+  Pferdes. Kleinster Wert in 0,01-Schritten, der (a)–(c) für Leerlauf und Stopp-Übergänge erfüllt: 0,89 → (a) 1,209 m
+  (rot), 0,90 → (a) 1,474 m. Gemessen mit 0,90: Pony (a) 1,474 m (Grenze 1,28 m), (b) 0,008 m, (c) −0,077 m; Pferd
+  (a) 1,290 m, (b) 0,334 m, (c) 0,19 m. Der Pony-Radius ist damit größer als der des Pferdes. Verlauf: 0,84 galt nur
+  für den Leerlauf; der Stopp aus Canter/Galopp ließ den Pony-Kopf dort bis 5 cm durch den Zaun ragen (tiefster
+  Punkt jenseits 1,17 m).
 - Entscheidung: `rearLength` des Ponys 1,29: Hinterhand (`standingLength().rear`) zur Zaun-Innenseite (Hinterpunkt
   `rearMargin` innen) Pony 0,381 ≤ Pferd 0,392, zur Stangen-Oberfläche (`rearClearance − POLE_RADIUS`) 0,261 ≤ 0,272;
   zusätzlich reicht der längere Pony-Schweif (`rearTail`) höchstens 0,01 m weiter hinter den Hinterpunkt als beim Pferd
@@ -69,8 +78,9 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
 - Entscheidung: Das Arena-Pferd ist geteilt: „Mein Pferd" (Box 1) setzt die Größe mit (`size: horseData.size`).
 - Entscheidung: „Prüfung im Ritt" = `knock-helper.js` reitet mit `tuningForSize(scenario.size)`; damit laufen
   `knock.test.js`, `continuity.test.js`, `jump-clearance.test.js` mit den echten Ritt-Werten des Ponys; dazu Smoke
-  (Pony springt das Kreuz) und Vergleichsbilder (sauber, Abwurf). Restrisiko notiert: Die Geste `paw` senkt den Kopf
-  um geschätzt 5–8 cm; steht das Pony genau an einem Pfosten, kann die Maulunterseite (1,30 m) den Pfosten streifen.
+  (Pony springt das Kreuz) und Vergleichsbilder (sauber, Abwurf). Restrisiko notiert: Die Messung deckt Halt und Stopp
+  aus Trab, Canter und Galopp frontal ab; ein Stopp aus anderen Gangarten oder Winkeln (schräg) ist nicht gemessen,
+  dort gilt die Zaun-Berührung der Simulation unverändert wie beim Pferd.
 
 ## Files
 
@@ -78,7 +88,7 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
   (nur `sizes.pony.radius`/`rearLength` + Kommentar), `tuning.test.js` (nur der STA-001-Pony-Test); `src/application/
   ride-session.js`, `ride-session.test.js`; `src/adapters/view3d/camera-math.js`, `camera-math.test.js`, `camera.js`,
   neu `camera.test.js`, neu `size-distances.test.js`; `arena.js` (nur Export); `src/adapters/ui/screens/ride-screen.js`;
-  `ui/screens/profile/my-horse-screen.js` (eine Zeile); `src/adapters/platform/test-hooks.js` (additiv);
+  `ui/screens/profile/my-horse-screen.js` (eine Zeile); `src/adapters/platform/test-hooks.js`, `test-hooks.test.js` (beide additiv);
   `tests/support/knock-helper.js` (eine Zeile); neu `tests/smoke/ride-pony.spec.js`;
   `docs/features/springreiten-trainer/concept.md` (Nicht-Ziel, Regeln 9, 13, 14, 24: nur Sätze ergänzen);
   `docs/specs/pferdestall/architecture.md` (Block STA-015). Bedingt: `horse/profile.js`, `poses.js`, `motion.js`.
@@ -92,7 +102,7 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
 
 1. Rot: `size-tuning.test.js` (horse/unbekannt → dasselbe `base`; pony: nur `horse.radius`/`rearLength` aus
    `base.sizes.pony`, alle übrigen Blöcke `toBe` identisch, eingefroren; eigenes `base` wird genutzt). Grün: `size-tuning.js`.
-2. Rot: `tuning.test.js` „final pony values (STA-015)": `radius` 0.84, `rearLength` 1.29 (`rearLength` < Pferd). Grün: `tuning.js`.
+2. Rot: `tuning.test.js` „final pony values (STA-015)": `radius` 0.90, `rearLength` 1.29 (`rearLength` < Pferd). Grün: `tuning.js`.
 3. `size-distances.test.js` (Mess-Test nach Entscheidung A2/rearLength, inkl. Schweif-Kriterium; mit 1,27 rot, mit 1,29
    grün): Front (a)–(c) für beide Größen und Vergleich, Hinterhand zu Zaun und Stange > 0 und Pony ≤ Pferd.
 4. `pony-ride.test.js` (Domain, `makeSim(…, { tuning: tuningForSize(s) })`): A4 frontal (Bezugspunkt `ARENA/2 −
@@ -100,7 +110,7 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
    `rearMargin` bzw. `rearClearance`, Rückwärtsgehen endet); A5 Raster (Kreuz/Steil/Oxer × Tempo × Abstand in/außer Zone
    × Winkel × 3 Seeds): Ereignisse und Pferde-Zustand je Schritt Pferd = Pony; A6 10-s-Eingabefolge auf freier Fläche.
 5. Rot: `ride-session.test.js`: `horseSize` je gewähltem Pferd (Box 2 = `createMoveInHorse(2)`, Pony); Pony stoppt im
-   freien Modus frontal bei z = 35 − 0,84, Pferd bei 35 − 0,8; A7/A8: `createCourseRider` Parcours 1–5, Seeds 1–3, mit
+   freien Modus frontal bei z = 35 − 0,90, Pferd bei 35 − 0,8; A7/A8: `createCourseRider` Parcours 1–5, Seeds 1–3, mit
    `jitterS` (Abwürfe/Verweigerungen) → Pony und Pferd: gleiche Sprung-Ereignisse, Fehler, Zeit, Zeitfehler, Sterne.
    Grün: `ride-session.js` (`tuningForSize(selected.size)`, `horseSize`).
 6. Rot: `camera-math.test.js` `followFraming` (horse = 7.5/3.6/6/1.1/5 exakt, pony gesenkt um Sitz-Absenkung, unbekannt →
@@ -125,7 +135,7 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
 
 - A1: Smoke: frei und Parcours (Vorstart-Karte vor „Los" und nach „Los") `ride().horseSize` = `'pony'` mit Box 2,
   `'horse'` mit Box 1; Helligkeits-Probe grau vs. schwarz gefärbtes Pony (Fenster am Pony vermessen, wie STA-007).
-- A2: `size-distances.test.js` (a)–(c); Smoke: Pony frontal an den Zaun → Halt, Galopp aus, `horse.z` = 35 − 0,84 ± 0,01.
+- A2: `size-distances.test.js` (a)–(c); Smoke: Pony frontal an den Zaun → Halt, Galopp aus, `horse.z` = 35 − 0,90 ± 0,01.
 - A3: `size-distances.test.js` Hinterhand zu Zaun/Stange > 0, Pony ≤ Pferd; `pony-ride.test.js` rückwärts an Zaun/Hindernis.
 - A4: `pony-ride.test.js` frontal/schräg/rückwärts. A5: Sprung-Raster identisch; `size-tuning.test.js` (Blöcke `toBe`).
 - A6: `pony-ride.test.js` freie Fläche identischer Weg. A7, A8: `ride-session.test.js` Parcours 1–5 Pony = Pferd.

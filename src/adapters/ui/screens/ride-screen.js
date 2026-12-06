@@ -249,7 +249,8 @@ export function createRideScreen(ctx, params = {}, { rng }) {
     const view = session.view;
     applyLines(view.lines);
     renderHud(view.hud);
-    // the selected horse in its size (a pony is smaller: STA-015)
+    // the selected horse in its size (a pony is smaller: STA-015). Coat/marking come from the store
+    // and the size from the session (two sources); STA-021 (choosing another horse) must unify them.
     const { coat, marking } = selectedHorse(store);
     horse.setAppearance({ coat, marking, size: session.horseSize });
     placeHorse(view.horse);
