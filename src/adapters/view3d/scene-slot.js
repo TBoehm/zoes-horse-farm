@@ -1,6 +1,7 @@
 // Scene slots of the engine (STA-004): at most one scene holds GPU objects at a time (rule 9 of the
 // stable concept). `createSceneSlot` is the flow of a switch and knows no three.js and no DOM:
-// everything it needs is handed in. SCENES is the table of the scenes the engine can show.
+// everything it needs is handed in. SCENES is the table of the scenes the engine can show: the
+// arena and, since STA-012, the stable (stable/stable-scene.js).
 import { createArenaScene } from './arena-scene.js';
 import { createRestoreWatchdog } from './resilience.js';
 import { createStableScene } from './stable/stable-scene.js';

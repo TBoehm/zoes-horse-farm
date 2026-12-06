@@ -214,10 +214,10 @@ describe('light', () => {
     expect(lights.filter((l) => l.isDirectionalLight)).toHaveLength(2);
     for (const l of lights) expect(l.castShadow).toBe(false);
     const hemi = lights.find((l) => l.isHemisphereLight);
-    expect(hemi.intensity).toBe(1.6);
+    expect(hemi.intensity).toBe(1.9);
     expect(hemi.color.getHex()).toBe(0xfff4e0);
     expect(hemi.groundColor.getHex()).toBe(0xb89a6a);
-    expect(lights.find((l) => l.isAmbientLight).intensity).toBe(0.35);
+    expect(lights.find((l) => l.isAmbientLight).intensity).toBe(0.5);
     expect(stable.scene.background.getHex()).toBe(0xdfeef7);
     stable.dispose();
   });

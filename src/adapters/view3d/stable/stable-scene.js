@@ -38,8 +38,8 @@ export const TRANSITION_S = Object.freeze({
 /** Light of the stable: bright, soft, no shadows. Directions point from the surface to the light. */
 export const STABLE_LIGHTS = Object.freeze({
   background: 0xdfeef7,
-  hemisphere: Object.freeze({ sky: 0xfff4e0, ground: 0xb89a6a, intensity: 1.6 }),
-  ambient: Object.freeze({ color: 0xffffff, intensity: 0.35 }),
+  hemisphere: Object.freeze({ sky: 0xfff4e0, ground: 0xb89a6a, intensity: 1.9 }),
+  ambient: Object.freeze({ color: 0xffffff, intensity: 0.5 }),
   directional: Object.freeze([
     // from the aisle and from above
     Object.freeze({ color: 0xffffff, intensity: 1.2, position: Object.freeze([3, 9, 6]) }),

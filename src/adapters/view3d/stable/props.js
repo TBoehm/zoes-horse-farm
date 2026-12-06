@@ -67,9 +67,9 @@ export const COLORS = Object.freeze({
   water: 0x5fb4e6,
   manure: 0x6b4a2b,
   straw: 0xe0c36a,
-  woodWall: 0xd6b07a,
+  woodWall: 0xf4e2c4,
   mangerOuter: 0xb98a54,
-  mangerInner: 0xecd3a0,
+  mangerInner: 0xfff1d0,
   bars: 0x8f9aa5,
 });
 
