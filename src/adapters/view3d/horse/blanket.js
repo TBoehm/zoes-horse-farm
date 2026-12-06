@@ -15,8 +15,8 @@
 import * as THREE from 'three';
 import { BLANKET } from './care-look.js';
 import { TORSO_Z0, TORSO_Z1, makeTorso } from './geometry.js';
-import { MeshBuilder, buildShell, lerp, table } from './loft.js';
-import { smoothstep } from './math.js';
+import { MeshBuilder, buildShell } from './loft.js';
+import { lerp, smoothstep, table } from './math.js';
 import { PROFILES } from './profile.js';
 
 /** Grid of the shell per detail level: [rows along the body, columns around the barrel]. */

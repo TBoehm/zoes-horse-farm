@@ -64,6 +64,7 @@ import {
   stepShine,
   stopShine,
   tackFade,
+  unit,
 } from './care-look.js';
 import { SIZES } from '../../../domain/horse/appearance.js';
 import { createGeometryCache } from './geometry-cache.js';
@@ -366,8 +367,9 @@ export function createHorse(options = {}) {
     if (tack && tackOn) applyTack(geometry);
     if (blanketMesh && blanketSkinned) applyBlanket(geometry);
     materialLevel = level;
-    const shadows = castShadow ?? level !== 'low';
-    for (const m of [body, tack, reins?.mesh, blanketMesh]) if (m) m.castShadow = shadows;
+    const shadows = shadowsFor(level);
+    for (const m of [body, blanketMesh]) if (m) m.castShadow = shadows;
+    applyGearShadows();
     rider?.setQuality(level);
   }
   // bind matrices in the rest pose (object not transformed yet)
@@ -481,7 +483,7 @@ export function createHorse(options = {}) {
     /** 0..1: how much of saddle, bridle and reins is there (0 none; not a number is 0). */
     setTack(t) {
       if (!care) return;
-      tackT = typeof t === 'number' && Number.isFinite(t) ? clamp(t, 0, 1) : 0;
+      tackT = unit(t);
       refreshGear();
     },
     /** Starts the shine (again from the level it has); it runs with update(dt) until it ends. */
@@ -490,11 +492,7 @@ export function createHorse(options = {}) {
     },
     /** A copy of what is set and what shows (for tests and the images). */
     careState() {
-      const vis = gearVisibility({
-        blanket: blanketWanted,
-        t: tackT,
-        tier: phase === 'calm' ? 'calm' : 'full',
-      });
+      const vis = currentVisibility();
       return {
         dirt: { ...look.dirt },
         sweat: look.sweat,
@@ -514,10 +512,7 @@ export function createHorse(options = {}) {
     },
     dispose() {
       // through `release`, so that objects of a lost context are not freed with GL calls
-      for (const part of ['body', 'tack', 'calm', 'blanket', 'calmBlanket']) {
-        if (held[part]) cache.release(held[part]);
-        held[part] = null;
-      }
+      for (const part of ['body', 'tack', 'calm', 'blanket', 'calmBlanket']) dropGeometry(part);
       release(emptyGeometry);
       release(body.material);
       release(tack?.material);
@@ -697,6 +692,33 @@ export function createHorse(options = {}) {
     held[part] = null;
   }
 
+  /** What blanket and saddle gear ask for now (the gear rules of care-look.js). */
+  function currentVisibility() {
+    return gearVisibility({
+      blanket: blanketWanted,
+      t: tackT,
+      tier: phase === 'calm' ? 'calm' : 'full',
+    });
+  }
+
+  /** Whether the meshes cast shadows on a level (the option, else from medium up). */
+  function shadowsFor(forLevel) {
+    return castShadow ?? forLevel !== 'low';
+  }
+
+  /**
+   * The saddle gear casts its shadow only when it is complete: the shadow pass has no dither, so a
+   * shadow while the gear is only partly there would show the whole gear in one frame (and a
+   * shadow of gear that cannot be seen at all). A horse that is not a stable horse keeps the rule
+   * of its level.
+   */
+  function applyGearShadows() {
+    if (!tack) return;
+    const casts = shadowsFor(level) && (!care || fade.uFade.value >= 1);
+    tack.castShadow = casts;
+    if (reins) reins.mesh.castShadow = casts;
+  }
+
   /**
    * Shows what blanket and saddle gear ask for (gearVisibility) and holds the geometry only for
    * what is shown: the skinned blanket and the saddle gear in the full and blend tier, the baked
@@ -705,13 +727,12 @@ export function createHorse(options = {}) {
   function refreshGear() {
     if (!care) return;
     const calm = phase === 'calm';
-    const vis = gearVisibility({ blanket: blanketWanted, t: tackT, tier: calm ? 'calm' : 'full' });
-    const shadows = castShadow ?? level !== 'low';
+    const vis = currentVisibility();
+    const shadows = shadowsFor(level);
     if (vis.tack && !tackOn) {
       ensureTack();
       tackOn = true;
       applyTack(true);
-      tack.castShadow = reins.mesh.castShadow = shadows;
       tack.visible = true;
       reins.mesh.visible = true;
       object.updateMatrixWorld(true);
@@ -725,6 +746,7 @@ export function createHorse(options = {}) {
     }
     fade.uFade.value = tackFade(tackT);
     uniforms.uWraps.value = vis.tack ? fade.uFade.value : 0;
+    applyGearShadows();
 
     const wantSkinned = vis.blanket && !calm;
     if (wantSkinned && !blanketSkinned) {

@@ -7,16 +7,24 @@ import {
   BLANKET,
   DIRT,
   DIRT_COLOR,
+  DUST_COLOR,
   SHINE,
   SPOT,
   SPOT_ZONES,
   SWEAT,
+  TACK_FADE,
   WET,
   bayer8,
   createLook,
   createShine,
-  dirtShift,
+  dirtColor,
+  dirtCover,
+  dirtOpacity,
   dirtThreshold,
+  dirtTop,
+  dirtUniform,
+  dirtVeil,
+  dirtWeight,
   foamOpacity,
   gearVisibility,
   legTop,
@@ -32,12 +40,15 @@ import {
   sweatMask,
   sweatSheen,
   tackFade,
+  unit,
   wetColor,
 } from './care-look.js';
 import { coatParams } from './coats.js';
 import { buildBodyGeometry, torsoSection } from './geometry.js';
 import { PROFILES } from './profile.js';
 import { createSkeletonBones } from './skeleton.js';
+import { simplexNoise } from './noise-reference.js';
+import { smoothstep } from './math.js';
 
 // Which spots touch each other on the animal: a vertex may only ever be put into its own spot or a
 // neighbour (never left for right, front for hind, mane for tail, hoof for a non-leg).
@@ -226,19 +237,41 @@ describe('dirt', () => {
     return [...values].sort((a, b) => a - b);
   }
 
+  // the weights that a spot can have on the horse (the body spots at the heights of the torso)
+  const weightsOf = (spot) =>
+    [0.4, 0.9, 1.2, 1.5, 1.8, 2.2].map((y) => dirtWeight(y, SPOTS.indexOf(spot)));
+
   it('has a threshold that falls with every stroke of every spot, and none without dirt', () => {
     for (const spot of SPOTS) {
       const values = dirtValues(spot);
       expect(values[0]).toBe(0);
       expect(values[values.length - 1]).toBe(1);
-      for (let i = 1; i < values.length; i++) {
-        expect(dirtThreshold(values[i]), `${spot} ${values[i]}`).toBeLessThan(
-          dirtThreshold(values[i - 1]),
-        );
+      for (const weight of weightsOf(spot)) {
+        for (let i = 1; i < values.length; i++) {
+          expect(dirtThreshold(values[i], weight), `${spot} ${values[i]} ${weight}`).toBeLessThan(
+            dirtThreshold(values[i - 1], weight),
+          );
+        }
       }
     }
-    // no noise value (0..1) plus the soft edge reaches the threshold of a clean spot
+    // no number `u` (0..1) plus the soft edge reaches the threshold of a clean spot
     expect(dirtThreshold(0)).toBeGreaterThanOrEqual(1 + DIRT.edge);
+  });
+
+  it('makes every stroke show: the area that dirt covers grows in steps, the first one is large', () => {
+    for (const spot of SPOTS) {
+      const values = dirtValues(spot);
+      const full = dirtCover(1);
+      for (let i = 1; i < values.length; i++) {
+        const step = dirtCover(values[i]) - dirtCover(values[i - 1]);
+        // at weight 1 each stroke adds at least a tenth of what the full dirt covers, and the first
+        // stroke of a spot (the lowest step) at least a fifth
+        expect(step, `${spot} ${values[i]}`).toBeGreaterThanOrEqual(0.1 * full);
+        if (i === 1) expect(dirtCover(values[1]), spot).toBeGreaterThanOrEqual(0.2 * full);
+      }
+    }
+    expect(dirtCover(0)).toBe(0);
+    expect(dirtCover(1, 100)).toBe(DIRT.cap);
   });
 
   it('keeps the opacity and the face factor that leave the coat and the markings visible', () => {
@@ -247,27 +280,94 @@ describe('dirt', () => {
     expect(DIRT.faceFront).toBeLessThanOrEqual(0.2);
   });
 
-  it('puts less dirt on the top line and the head and more on the lower body', () => {
+  it('makes dirt gather low: most weight on the lower body, little on the top line, a thin dust film', () => {
     const back = SPOTS.indexOf('backBelly');
-    expect(dirtShift(2.0, back)).toBeGreaterThan(0);
-    expect(dirtShift(0.3, back)).toBeLessThan(0);
-    expect(dirtShift(1.0, back)).toBeGreaterThan(dirtShift(0.5, back));
-    expect(dirtShift(1.9, back)).toBeGreaterThan(dirtShift(1.0, back));
-    // the top line stays almost clean at full dirt, the lower body is covered (a child sees dust and
-    // mud gather low, not a coat pattern)
-    expect(dirtThreshold(1) + dirtShift(1.75, back)).toBeGreaterThanOrEqual(0.72);
-    expect(dirtThreshold(1) + dirtShift(0.9, back)).toBeLessThanOrEqual(0.35);
-    // the head has no height shift; hair and hooves are small, so they get bigger patches
+    expect(dirtWeight(0.5, back)).toBeCloseTo(DIRT.lowWeight, 9);
+    expect(dirtWeight(2.0, back)).toBeCloseTo(DIRT.topWeight, 9);
+    expect(dirtWeight(1.0, back)).toBeGreaterThan(dirtWeight(1.3, back));
+    expect(dirtWeight(1.3, back)).toBeGreaterThan(dirtWeight(1.75, back));
+    // at full dirt the lower body is mostly covered (a child sees dust and mud gather low, not a coat
+    // pattern); the top line takes less than half as patches (and shows a film instead, see below)
+    expect(dirtCover(1, dirtWeight(0.9, back))).toBeGreaterThanOrEqual(0.7);
+    expect(dirtCover(1, dirtWeight(1.75, back))).toBeLessThanOrEqual(0.4);
+    expect(dirtCover(1, dirtWeight(1.75, back))).toBeLessThan(
+      0.5 * dirtCover(1, dirtWeight(0.9, back)),
+    );
+    // the film on the top line is thin (low opacity, dust colour); below it is earth
+    expect(dirtOpacity(2.0, back)).toBeCloseTo(DIRT.opacityTop, 9);
+    expect(dirtOpacity(0.5, back)).toBeCloseTo(DIRT.opacity, 9);
+    expect(DIRT.opacityTop).toBeLessThanOrEqual(DIRT.opacity / 2);
+    dirtColor(2.0, back).forEach((v, i) => expect(v).toBeCloseTo(DUST_COLOR[i], 9));
+    dirtColor(0.5, back).forEach((v, i) => expect(v).toBeCloseTo(DIRT_COLOR[i], 9));
+    // only the body spots have a top line
+    expect(dirtTop(2.0, SPOTS.indexOf('legFL'))).toBe(0);
+    expect(dirtTop(2.0, SPOTS.indexOf('head'))).toBe(0);
+    // the head, the hair, the hooves and the legs are small: they get more area, at every height
     const head = SPOTS.indexOf('head');
-    expect(dirtShift(2.0, head)).toBe(dirtShift(0.3, head));
-    expect(dirtShift(2.0, head)).toBeLessThan(0);
+    expect(dirtWeight(2.0, head)).toBe(dirtWeight(0.3, head));
     for (const name of ['head', 'mane', 'tail', 'hoofFL', 'hoofHR', 'legFL']) {
-      expect(dirtShift(1.2, SPOTS.indexOf(name)), name).toBeLessThan(0);
+      expect(dirtWeight(1.2, SPOTS.indexOf(name)), name).toBeGreaterThan(1);
     }
-    // the shift stays within the range that the steps of the dirt cover, so no spot gets all or nothing
+    // no spot gets all or nothing: the cover at full dirt stays in 0.05 .. cap
     for (let spot = 0; spot < SPOTS.length; spot++) {
       for (const y of [0, 0.5, 1, 1.5, 2, 2.5]) {
-        expect(Math.abs(dirtShift(y, spot))).toBeLessThanOrEqual(DIRT.span * 1.25);
+        const cover = dirtCover(1, dirtWeight(y, spot));
+        expect(cover).toBeGreaterThanOrEqual(0.05);
+        expect(cover).toBeLessThanOrEqual(DIRT.cap);
+      }
+    }
+  });
+
+  it('lays a smooth dust film on the top line: it grows with the amount, has no edges, never exceeds it', () => {
+    expect(dirtVeil(0, 0.7)).toBe(0);
+    for (const n of [0, 0.3, 0.5, 0.8, 1]) {
+      let last = 0;
+      for (const a of [0.2, 0.4, 0.6, 0.8, 1]) {
+        const v = dirtVeil(a, n);
+        expect(v).toBeGreaterThan(last);
+        expect(v).toBeLessThanOrEqual(a);
+        last = v;
+      }
+    }
+    // the noise only thins the film (down to 1 - veilMottle), it does not make holes
+    expect(dirtVeil(1, 0)).toBeCloseTo(1 - DIRT.veilMottle, 9);
+    expect(dirtVeil(1, 1)).toBe(1);
+    expect(dirtVeil(1, -5)).toBeCloseTo(1 - DIRT.veilMottle, 9);
+    // the three body spots have the same top line, so no edge shows where two of them meet
+    const [neck, back, croup] = [0, 1, 2];
+    for (const y of [0.9, 1.2, 1.5, 2.2]) {
+      expect(dirtTop(y, neck)).toBe(dirtTop(y, back));
+      expect(dirtTop(y, croup)).toBe(dirtTop(y, back));
+    }
+    expect(dirtTop(2.2, neck)).toBe(1);
+  });
+
+  it('turns the noise into a number that is uniform enough: the patches cover the share asked for', () => {
+    expect(dirtUniform(0.5, true)).toBeCloseTo(0.5, 6);
+    expect(dirtUniform(0.2, false)).toBeLessThan(dirtUniform(0.8, false));
+    // the real noise of the shader (JS reference): the mean value of the patches (the soft rim
+    // included) is the cover that was asked for, within 0.04, on low (two octaves) and above (three)
+    const edge = DIRT.edge;
+    for (const low of [true, false]) {
+      let seed = 12345;
+      const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+      const samples = [];
+      for (let k = 0; k < 6000; k++) {
+        const q = (scale, [ox, oy, oz], at) =>
+          simplexNoise(at[0] * scale + ox, at[1] * scale + oy, at[2] * scale + oz);
+        const at = [random() * 40, random() * 40, random() * 40];
+        let n = q(DIRT.scale, [5.1, 2.3, 9.7], at);
+        n += (q(DIRT.scale * DIRT.scaleBroad, [3.7, 6.1, 1.9], at) - n) * DIRT.broadShare;
+        if (!low) n += (q(DIRT.scaleFine, [1.3, 8.2, 4.4], at) - n) * DIRT.fineShare;
+        samples.push(dirtUniform(n * 0.5 + 0.5, low));
+      }
+      for (const a of [1 / 6, 1 / 3, 0.5, 2 / 3, 5 / 6, 1]) {
+        const threshold = dirtThreshold(a);
+        const mean =
+          samples.reduce((sum, u) => sum + smoothstep(threshold, threshold + edge, u), 0) /
+          samples.length;
+        expect(mean, `${low ? 'low' : 'std'} ${a}`).toBeCloseTo(dirtCover(a), 1);
+        expect(Math.abs(mean - dirtCover(a)), `${low ? 'low' : 'std'} ${a}`).toBeLessThan(0.04);
       }
     }
   });
@@ -280,6 +380,12 @@ describe('dirt', () => {
         const dirty = mix(ground, DIRT_COLOR, DIRT.opacity);
         expect(deltaE(ground, dirty), `${coat} ${key}`).toBeGreaterThanOrEqual(15);
       }
+    }
+    // the dust film of the top line, thin as it is, still shows on the ground of every coat (delta E 5 or more)
+    for (const coat of COATS) {
+      const ground = linearOf(coatParams(coat).base);
+      const dusty = mix(ground, DUST_COLOR, DIRT.opacityTop);
+      expect(deltaE(ground, dusty), `${coat} dust`).toBeGreaterThanOrEqual(5);
     }
     // earth is a brown: lighter than black and darker than white
     expect(luma(DIRT_COLOR)).toBeGreaterThan(0.1);
@@ -357,29 +463,36 @@ describe('sweat', () => {
     expect(SWEAT.glossCapCoat).toBeLessThan(SWEAT.glossCap / 4);
   });
 
-  it('puts the lather on the girth, the neck and the rims of the saddle area only', () => {
+  it('puts the lather on the girth, the neck and the front rim of the saddle area only', () => {
     expect(sweatFoam(rest(0.24, 1.05, 0.34), NONE, NO_FACE)).toBeGreaterThan(0.5); // girth
     expect(sweatFoam(rest(0.1, 1.75, 0.95), NONE, NO_FACE)).toBeGreaterThan(0.5); // neck
     expect(sweatFoam(rest(0, 1.55, 0.1), NONE, NO_FACE)).toBeLessThan(0.1); // middle of the pad
-    expect(sweatFoam(rest(0, 1.55, -0.27), NONE, NO_FACE)).toBeGreaterThan(0.3); // rear rim
+    expect(sweatFoam(rest(0, 1.55, 0.52), NONE, NO_FACE)).toBeGreaterThan(0.3); // front rim
+    // no row of dots at the rear edge of the saddle area (from above it would read as a seam)
+    expect(sweatFoam(rest(0, 1.55, -0.27), NONE, NO_FACE)).toBeLessThan(0.1);
   });
 
-  it('keeps the lather to narrow bands: the rims, a girth strip, the neck, never the whole pad', () => {
+  it('keeps the lather to narrow bands: the front rim, a girth strip, the neck, never the whole pad', () => {
     let covered = 0;
     let samples = 0;
     for (let z = SWEAT.saddle.z0; z <= SWEAT.saddle.z1; z += 0.01) {
       samples += 1;
       if (sweatFoam(rest(0, 1.55, z), NONE, NO_FACE) > 0.3) covered += 1;
     }
-    // along the pad (0.85 m): the two rims (0.05 m each) and the girth strip (0.10 m), a third at most
+    // along the pad (0.85 m): the front rim (0.05 m) and the girth strip (0.10 m), a third at most
     expect(covered / samples).toBeLessThan(0.35);
     expect(SWEAT.girth.z1 - SWEAT.girth.z0).toBeLessThanOrEqual(0.12);
     expect(SWEAT.saddle.rim).toBeLessThanOrEqual(0.06);
   });
 
-  it('draws the lather as long streaks along the body, not as dashes or dots', () => {
-    expect(SWEAT.foamScale[0] / SWEAT.foamScale[2]).toBeGreaterThanOrEqual(15);
-    expect(SWEAT.foamScale[0]).toBe(SWEAT.foamScale[1]);
+  it('draws the lather as a few soft patches that hang together, not as dashes or dots', () => {
+    // broad noise (a patch of 5 to 20 cm), at most a little stretched, with a soft edge
+    for (const scale of SWEAT.foamScale) {
+      expect(scale).toBeGreaterThanOrEqual(4);
+      expect(scale).toBeLessThanOrEqual(15);
+    }
+    expect(Math.max(...SWEAT.foamScale) / Math.min(...SWEAT.foamScale)).toBeLessThanOrEqual(2);
+    expect(SWEAT.foamEdge[1] - SWEAT.foamEdge[0]).toBeGreaterThanOrEqual(0.2);
   });
 
   it('shows the lather faintly on a dark coat and more on a light one', () => {
@@ -590,15 +703,28 @@ describe('gear', () => {
   it('fades the saddle gear in steadily inside a short dithered phase: 0 at t = 0, 1 at t = 1', () => {
     expect(tackFade(0)).toBe(0);
     expect(tackFade(1)).toBe(1);
+    // the phase is a third of the saddling at most, and a frame of 1/60 of it changes at most 1/20
+    expect(TACK_FADE[1] - TACK_FADE[0]).toBeLessThanOrEqual(0.4);
     let last = 0;
     for (let t = 0.01; t <= 1.0001; t += 0.01) {
       const v = tackFade(t);
-      // the dithered phase is short: nothing before 0.2, complete from 0.8
-      if (t > 0.21 && t < 0.79) expect(v).toBeGreaterThan(last);
+      if (t > TACK_FADE[0] + 0.011 && t < TACK_FADE[1] - 0.011) expect(v).toBeGreaterThan(last);
       else expect(v).toBeGreaterThanOrEqual(last);
-      expect(v - last).toBeLessThan(0.05);
+      expect(v - last).toBeLessThan(0.05 + 1e-9);
       last = v;
     }
+    expect(tackFade(TACK_FADE[0])).toBe(0);
+    expect(tackFade(TACK_FADE[1])).toBe(1);
+  });
+
+  it('limits a number to 0..1 and makes everything that is not a finite number 0', () => {
+    for (const bad of [NaN, 'x', null, undefined, Infinity, -Infinity, {}, [], '0.5']) {
+      expect(unit(bad), String(bad)).toBe(0);
+    }
+    expect(unit(-1)).toBe(0);
+    expect(unit(7)).toBe(1);
+    expect(unit(0.25)).toBe(0.25);
+    expect(tackFade(NaN)).toBe(0);
   });
 
   it('draws every pixel at fade 1 and a growing share of them as the fade grows (Bayer 8 x 8)', () => {

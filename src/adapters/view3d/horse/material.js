@@ -22,6 +22,7 @@ import {
   SWEAT_GLSL,
   WET,
   WET_GLSL,
+  glslFloat,
 } from './care-look.js';
 import { MARKING_REGIONS, coatParams, markingIndex, normalizeAppearance } from './coats.js';
 import { SPOTS } from '../../../domain/stable/grooming.js';
@@ -73,7 +74,7 @@ float hzNoise(vec3 v){
 `;
 
 const R = MARKING_REGIONS;
-const f = (x) => x.toFixed(4);
+const f = glslFloat;
 
 const COAT_FN = /* glsl */ `
 uniform vec3 uBase, uDark, uBelly, uHair, uPointColor, uMuzzle, uHoof, uWhite;
@@ -82,6 +83,12 @@ varying vec3 vRest;
 varying vec4 vMat;
 varying vec3 vFace;
 ${NOISE}
+#ifdef HORSE_CARE
+${BAYER_GLSL}
+#endif
+float hzStrand(vec3 p){
+  return hzNoise(vec3(p.x * 70.0, p.y * 5.0, p.z * 70.0));
+}
 float hzPinto(vec3 p, float head){
   float n = hzNoise(p * vec3(1.5, 1.25, 1.5) + vec3(3.1, 0.4, 1.7)) * 0.8
           + hzNoise(p * 4.2 + 7.0) * 0.16;
@@ -121,15 +128,17 @@ vec3 horseCoat(){
   col = mix(col, uPointColor, legs * uPoints);
   // dark ear rims on the bay
   col = mix(col, uPointColor, smoothstep(2.18, 2.26, p.y) * uPoints * (1.0 - vMat.x));
-  // dun: dark dorsal stripe from the withers to the tail root, never on the head or the hair
+  // dun: dark dorsal stripe from the withers to the tail root, never on the head or the hair; broad
+  // and soft at the withers, narrowing towards the tail, with a smooth, slowly wandering edge
   if (uDorsal > 0.5) {
-    float stripe = 1.0 - smoothstep(0.016, 0.03, abs(p.x) + 0.007 * hzNoise(p * 26.0));
+    float width = mix(0.02, 0.05, smoothstep(-0.8, 0.5, p.z));
+    float stripe = 1.0 - smoothstep(width * 0.3, width, abs(p.x) + 0.004 * hzNoise(vec3(p.z * 7.0, 1.7, 3.1)));
     stripe *= smoothstep(1.4, 1.5, p.y) * smoothstep(-0.8, -0.72, p.z) * (1.0 - smoothstep(0.5, 0.62, p.z));
     stripe *= (1.0 - head) * (1.0 - vMat.x);
     col = mix(col, uPointColor, stripe * 0.9);
   }
   // long hair (mane, forelock, tail) with strands
-  float strand = hzNoise(vec3(p.x * 70.0, p.y * 5.0, p.z * 70.0));
+  float strand = hzStrand(p);
   col = mix(col, uHair * (1.0 + 0.22 * strand), vMat.x);
   // head: darker muzzle, markings, nostrils, mouth line
   if (head > 0.5) {
@@ -173,7 +182,13 @@ vec3 horseCoat(){
     cannon *= 1.0 - vMat.y;
     float trim = smoothstep(0.375, 0.395, p.y);
     vec3 wrapCol = mix(vec3(0.82, 0.82, 0.8), vec3(0.07, 0.1, 0.26), trim);
-    col = mix(col, wrapCol, cannon * step(p.y, 0.45) * uWraps);
+#ifdef HORSE_CARE
+    // the stable horse fades the wraps in with the same dither as its saddle gear
+    float wrapOn = step(hzBayer(gl_FragCoord.xy), uWraps);
+#else
+    float wrapOn = uWraps;
+#endif
+    col = mix(col, wrapCol, cannon * step(p.y, 0.45) * wrapOn);
   }
 #endif
   // hoof (light horn below a white leg), eye, inner ear
@@ -194,12 +209,13 @@ vec3 horseCoat(){
 
 // The care look of a stable horse (program variant HORSE_CARE); only these programs contain it.
 const CARE_FN = /* glsl */ `
-uniform float uDirt[14];
+uniform float uDirt[${SPOTS.length}];
 uniform float uSweat, uWet, uShine;
 float hzGloss = 0.0;
 float hzGlossSweat = 0.0;
 float hzLight = 0.0;
 float hzSweatCapV = 0.0;
+float hzShineShare = 0.0;
 ${SPOT_GLSL}
 ${DIRT_GLSL}
 ${SWEAT_GLSL}
@@ -215,7 +231,7 @@ vec3 horseCare(vec3 col){
   if (uWet > 0.0) {
     col = mix(col, hzSoaked(col), uWet);
     // wet strands clump together
-    float strand = hzNoise(vec3(p.x * 70.0, p.y * 5.0, p.z * 70.0)) * 0.5 + 0.5;
+    float strand = hzStrand(p) * 0.5 + 0.5;
     col *= 1.0 - ${f(WET.clump)} * uWet * vMat.x * strand;
     gloss = uWet * ${f(WET.gloss)};
   }
@@ -225,7 +241,7 @@ vec3 horseCare(vec3 col){
     if (s > 0.0) {
       col *= 1.0 - ${f(SWEAT.darken)} * s;
       float lather = smoothstep(${f(SWEAT.foamEdge[0])}, ${f(SWEAT.foamEdge[1])}, hzNoise(p * vec3(${SWEAT.foamScale.map((c) => f(c)).join(', ')})) * 0.5 + 0.5);
-      col = mix(col, vec3(${SWEAT.foam.map((c) => f(c)).join(', ')}), lather * zone.y * hzFoamOpacity(hzLight) * smoothstep(0.0, 0.4, s));
+      col = mix(col, vec3(${SWEAT.foam.map((c) => f(c)).join(', ')}), lather * zone.y * hzFoamOpacity(hzLight) * smoothstep(${f(SWEAT.foamRamp[0])}, ${f(SWEAT.foamRamp[1])}, s));
       glossSweat = ${f(SWEAT.gloss)} * uSweat * zone.z;
     }
   }
@@ -237,26 +253,40 @@ vec3 horseCare(vec3 col){
       float n = hzNoise(p * ${f(DIRT.scale)} * k + vec3(5.1, 2.3, 9.7));
       // a second, broader octave: the patches differ in size
       n = mix(n, hzNoise(p * ${f(DIRT.scale * DIRT.scaleBroad)} * k + vec3(3.7, 6.1, 1.9)), ${f(DIRT.broadShare)});
-#ifndef HORSE_LOW
-      n = n * 0.65 + hzNoise(p * ${f(DIRT.scaleFine)} * k + vec3(1.3, 8.2, 4.4)) * 0.35;
+#ifdef HORSE_LOW
+      float sd = ${f(DIRT.noiseSd.low)};
+#else
+      n = mix(n, hzNoise(p * ${f(DIRT.scaleFine)} * k + vec3(1.3, 8.2, 4.4)), ${f(DIRT.fineShare)});
+      float sd = ${f(DIRT.noiseSd.std)};
 #endif
       float n01 = n * 0.5 + 0.5;
-      float thr = hzDirtThreshold(a);
-      thr += hzDirtShift(p.y, spot);
-      float dirtPatch = smoothstep(thr, thr + ${f(DIRT.edge)}, n01);
+      float u = hzDirtUniform(n01, sd);
+      float thr = hzDirtThreshold(a, hzDirtWeight(p.y, spot));
+      float top = hzDirtTop(p.y, spot);
+      float dirtPatch = smoothstep(thr, thr + ${f(DIRT.edge)}, u);
 #ifndef HORSE_LOW
-      float crumb = smoothstep(${f(DIRT.crumbBand[0])}, ${f(DIRT.crumbBand[1])}, hzNoise(p * ${f(DIRT.crumbs)} + 2.0)) * smoothstep(thr - ${f(DIRT.crumbReach)}, thr, n01);
+      // crumbs: splashes at the rim of a patch, further out on the lower body
+      float crumb = smoothstep(${f(DIRT.crumbBand[0])}, ${f(DIRT.crumbBand[1])}, hzNoise(p * ${f(DIRT.crumbs)} + 2.0)) * smoothstep(thr - ${f(DIRT.crumbReach)} * (1.0 + ${f(DIRT.crumbLow)} * (1.0 - top)), thr, u);
       dirtPatch = max(dirtPatch, crumb);
 #endif
+      // the top line has a dust film, no patches
+      dirtPatch = mix(dirtPatch, hzDirtVeil(a, n01), top);
       if (spot == ${SPOT.head}) dirtPatch *= mix(1.0, ${f(DIRT.faceFront)}, smoothstep(${f(DIRT.faceFade[0])}, ${f(DIRT.faceFade[1])}, vFace.z));
       // the patch is mottled: the fine noise takes part of its opacity away
-      float mottle = 1.0 - ${f(DIRT.mottle)} * (hzNoise(p * ${f(DIRT.crumbs * 0.5)} + 7.0) * 0.5 + 0.5);
-      col = mix(col, hzDirtColor, dirtPatch * ${f(DIRT.opacity)} * mottle * mix(1.0, ${f(DIRT.hairOpacity)}, vMat.x));
+      float mottle = 1.0 - ${f(DIRT.mottle)} * (hzNoise(p * ${f(DIRT.crumbs * DIRT.mottleScale)} + 7.0) * 0.5 + 0.5);
+      col = mix(col, mix(hzDirtColor, hzDustColor, top), dirtPatch * hzDirtOpacity(p.y, spot) * mottle * mix(1.0, ${f(DIRT.hairOpacity)}, vMat.x));
     }
   }
   float shine = uShine * clamp(1.0 - vMat.z - vMat.w, 0.0, 1.0);
   // wet fur and the happy shine get the light-coat boost; the sweat sheen is a soft addition
+  // no stripe of shine along the nose bridge: the front of the face gets less
+  if (spot == ${SPOT.head}) {
+    float damp = mix(1.0, ${f(WET.faceFront)}, smoothstep(${f(DIRT.faceFade[0])}, ${f(DIRT.faceFade[1])}, vFace.z));
+    gloss *= damp;
+    shine *= damp;
+  }
   float lit = 1.0 - (1.0 - gloss) * (1.0 - shine);
+  hzShineShare = shine / max(gloss + shine, 0.0001);
   hzGlossSweat = max(glossSweat - lit, 0.0);
   hzGloss = lit + hzGlossSweat;
   return col;
@@ -396,13 +426,13 @@ vRest = aRest; vMat = aMat; vFace = aFace;`,
       vec3 hzH = normalize(hzL + geometryViewDir);
       float hzNH = saturate(dot(geometryNormal, hzH));
       float hzNarrow = pow(hzNH, ${f(WET.specPower)}) * ${f(WET.specGain)};
-      float hzLobe = hzNarrow + pow(hzNH, ${f(WET.broadPower)}) * ${f(WET.broadGain)} * hzLight;
+      float hzLobe = hzNarrow + pow(hzNH, ${f(WET.broadPower)}) * mix(${f(WET.broadGain)}, ${f(WET.broadGainShine)}, hzShineShare) * hzLight;
       float hzLambert = saturate(dot(geometryNormal, hzL));
       hzSpec += directionalLights[i].color * hzLobe * hzLambert;
       hzSpecNarrow += directionalLights[i].color * hzNarrow * hzLambert;
     }
     float hzLit = hzGloss - hzGlossSweat;
-    totalEmissiveRadiance += hzSpec * hzLit * (1.0 + ${f(WET.lightGain)} * hzLight) + min(hzSpecNarrow * hzGlossSweat, vec3(hzSweatCapV));
+    totalEmissiveRadiance += hzSpec * hzLit * (1.0 + mix(${f(WET.lightGain)}, ${f(WET.lightGainShine)}, hzShineShare) * hzLight) + min(hzSpecNarrow * hzGlossSweat, vec3(hzSweatCapV));
   }
 #endif`,
       );

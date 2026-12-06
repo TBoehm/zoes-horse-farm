@@ -2,17 +2,26 @@
 // with its JS twins on the vertices of the horse and the pony: a change on one side only fails here.
 import { describe, expect, it } from 'vitest';
 import {
+  DIRT,
   BAYER_GLSL,
   DIRT_GLSL,
+  DIRT_COLOR,
+  DUST_COLOR,
   SPOT_GLSL,
   SWEAT_GLSL,
   bayer8,
-  dirtShift,
+  dirtColor,
+  dirtOpacity,
   dirtThreshold,
+  dirtTop,
+  dirtUniform,
+  dirtVeil,
+  dirtWeight,
   foamOpacity,
   lightness,
   spotAt,
   sweatFoam,
+  sweatGlossCap,
   sweatMask,
   sweatSheen,
   wetColor,
@@ -124,6 +133,7 @@ function load(glsl, names, vectorNames = []) {
     )
     .replace(/\bfloat\(/g, 'Number(')
     .replace(/\bpow\(/g, 'Math.pow(')
+    .replace(/\bexp\(/g, 'Math.exp(')
     .replace(/\babs\(/g, 'Math.abs(')
     .replace(/\bmax\(/g, 'Math.max(')
     .replace(/\bmin\(/g, 'Math.min(');
@@ -144,10 +154,18 @@ function load(glsl, names, vectorNames = []) {
 }
 
 const spotGlsl = load(SPOT_GLSL, ['hzLegTop', 'hzQuarter', 'hzSpot']);
-const dirtGlsl = load(DIRT_GLSL, ['hzDirtThreshold', 'hzDirtShift']);
+const dirtGlsl = load(DIRT_GLSL, [
+  'hzDirtUniform',
+  'hzDirtThreshold',
+  'hzDirtTop',
+  'hzDirtVeil',
+  'hzDirtWeight',
+  'hzDirtOpacity',
+]);
 const sweatGlsl = load(`${SPOT_GLSL}${SWEAT_GLSL}`, [
   'hzLegTop',
   'hzBand',
+  'hzSweatCap',
   'hzFoamOpacity',
   'hzSweatZone',
 ]);
@@ -175,7 +193,7 @@ function vertices(size, level) {
 describe('GLSL twins of the care look', () => {
   for (const size of ['horse', 'pony']) {
     for (const level of ['low', 'high']) {
-      it(`gives the same spot, dirt shift and sweat on the ${size} on ${level}`, () => {
+      it(`gives the same spot, dirt weight and sweat on the ${size} on ${level}`, () => {
         const list = vertices(size, level);
         let spotMismatch = 0;
         for (const { rest, mat, face } of list) {
@@ -189,7 +207,9 @@ describe('GLSL twins of the care look', () => {
           // the GLSL text rounds its constants to four decimals: a vertex on a limit may differ
           if (gl !== js) spotMismatch += 1;
           if (js < 0) continue;
-          expect(dirtGlsl.hzDirtShift(y, js)).toBeCloseTo(dirtShift(y, js), 3);
+          expect(dirtGlsl.hzDirtTop(y, js)).toBeCloseTo(dirtTop(y, js), 3);
+          expect(dirtGlsl.hzDirtWeight(y, js)).toBeCloseTo(dirtWeight(y, js), 3);
+          expect(dirtGlsl.hzDirtOpacity(y, js)).toBeCloseTo(dirtOpacity(y, js), 3);
           const zone = sweatGlsl.hzSweatZone(vec(rest, 'x', 'y', 'z'), js);
           expect(zone.x).toBeCloseTo(sweatMask(rest, mat, face), 3);
           expect(zone.y).toBeCloseTo(sweatFoam(rest, mat, face), 3);
@@ -200,9 +220,53 @@ describe('GLSL twins of the care look', () => {
     }
   }
 
-  it('gives the same dirt threshold for every amount', () => {
+  it('gives the same dirt threshold for every amount and weight', () => {
     for (let a = 0; a <= 1.0001; a += 0.05) {
-      expect(dirtGlsl.hzDirtThreshold(a)).toBeCloseTo(dirtThreshold(a), 3);
+      for (const weight of [0.1, 0.6, 1, 1.35, 1.5, 3]) {
+        expect(dirtGlsl.hzDirtThreshold(a, weight)).toBeCloseTo(dirtThreshold(a, weight), 3);
+      }
+    }
+  });
+
+  it('gives the same uniform number for the noise on low and on the other levels', () => {
+    for (let n = 0; n <= 1.0001; n += 0.05) {
+      for (const low of [true, false]) {
+        const sd = low ? DIRT.noiseSd.low : DIRT.noiseSd.std;
+        expect(dirtGlsl.hzDirtUniform(n, sd)).toBeCloseTo(dirtUniform(n, low), 3);
+      }
+    }
+  });
+
+  it('gives the same dust film for every amount and noise value', () => {
+    for (let a = 0; a <= 1.0001; a += 0.1) {
+      for (let n = -0.2; n <= 1.2; n += 0.1) {
+        expect(dirtGlsl.hzDirtVeil(a, n)).toBeCloseTo(dirtVeil(a, n), 3);
+      }
+    }
+  });
+
+  it('writes the colours of the earth and of the dust into the text, as dirtColor has them', () => {
+    const asText = (c) => c.map((v) => v.toFixed(4)).join(', ');
+    expect(DIRT_GLSL).toContain(`hzDirtColor = vec3(${asText(DIRT_COLOR)})`);
+    expect(DIRT_GLSL).toContain(`hzDustColor = vec3(${asText(DUST_COLOR)})`);
+    expect(dirtColor(0.5, 0)).toEqual([...DIRT_COLOR]);
+    expect(dirtColor(2.2, 0)).toEqual([...DUST_COLOR]);
+  });
+
+  it('gives the same sheen cap of the sweat as sweatGlossCap, for every coat and at the edges', () => {
+    const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    const grounds = COATS.map((coat) => coatParams(coat).base.map(toLinear));
+    for (const ground of [
+      ...grounds,
+      [0.012, 0.012, 0.012],
+      [0.03, 0.03, 0.03],
+      [0.0, 0.0, 0.0],
+      [0.5, 0.4, 0.3],
+    ]) {
+      expect(sweatGlsl.hzSweatCap(vec(ground, 'x', 'y', 'z'))).toBeCloseTo(
+        sweatGlossCap(ground),
+        3,
+      );
     }
   });
 

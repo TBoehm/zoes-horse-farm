@@ -790,8 +790,8 @@ Festlegungen zur Pferde-Darstellung (STA-005):
   Fehler.
 - `geometry-cache.js`: `createGeometryCache({ release, retain = false })` mit `acquire({ part,
   detail, size }, build)`, `release(key)`, `count(key)`, `entries()`, `dispose()`. Teile: `body`,
-  `tack`, `calmBody`, `blanket`, `calmBlanket` (STA-010); Zügel und Reiter sind nicht geteilt. Gibt der letzte Nutzer frei, verlässt
-  die Geometrie den Grafikspeicher. Mit `retain` bleiben ihre Daten im Arbeitsspeicher für die
+  `tack`, `calmBody`, `blanket`, `calmBlanket` (STA-010); Zügel und Reiter sind nicht geteilt. Gibt
+  der letzte Nutzer frei, verlässt die Geometrie den Grafikspeicher. Mit `retain` bleiben ihre Daten im Arbeitsspeicher für die
   nächste Nutzung; der Stall setzt es, damit ein Wechsel des Pferdes vor der Kamera nichts neu
   aufbaut (ein Aufbau dauert 40–50 ms). Der Besitzer des Caches ruft nach dem `dispose()` der
   Pferde `dispose()` des Caches.
@@ -889,12 +889,16 @@ Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md
 - `horse.careState()` liefert eine Kopie des Stands (`dirt`, `sweat`, `wet`, `shine`, `blanket`,
   `tack`, `blanketVisible`, `tackVisible`), nur zum Lesen (Tests, Prüf-Bilder).
 - Decke (`blanket.js`): Schale über dem Rumpf-Loft (`makeTorso`, aus `geometry.js` exportiert), mit
-  `place` des Profils (`loft.js` `buildShell({ inset })`: Zahl oder Funktion (su, sv), STA-010, additiv), Gewichte des Rumpfs; Mesh `horse-blanket` (Cache-Teil `blanket`, je Detail)
-  und am ruhigen Pferd `horse-calm-blanket` (Teil `calmBlanket`, `low`, mit `bakeSkinnedGeometry`
+  `place` des Profils (`loft.js` `buildShell({ inset })`: Zahl oder Funktion (su, sv), STA-010,
+  additiv), Gewichte des Rumpfs; Mesh `horse-blanket` (Cache-Teil `blanket`, je Detail) und am
+  ruhigen Pferd `horse-calm-blanket` (Teil `calmBlanket`, `low`, mit `bakeSkinnedGeometry`
   gebacken). Je ein Draw Call. Solange `t > 0`, ist keines davon sichtbar.
 - Sattelzeug am Stall-Pferd: dieselbe Geometrie `tack` und Zügel wie am Reitpferd, erst ab `t > 0`
   geholt bzw. angelegt; bei `t = 0` wird `tack` freigegeben. Bei `t = 1` gleicht es Bild für Bild
-  dem Reitpferd ohne Reiter.
+  dem Reitpferd ohne Reiter. Das Einblenden (8 × 8-Dither) läuft nur zwischen `t` 0,35 und 0,72
+  (`TACK_FADE`); die gemalten Wickel von `low` blenden mit demselben Dither ein; Sattelzeug und
+  Zügel werfen ihren Schatten erst, wenn sie vollständig da sind (der Schattenpass hat keinen
+  Dither).
 - `render-metrics.js` (additiv): Zeilen `blanket` (je Detail) und `calmBlanket` (`low`) je Größe,
   Angabe `blanket` in `horseParts`/`horseTriangles`/`horseDrawCalls`/`horseGeometryBytes` (gezählt
   nur ohne Sattelzeug) und `gearMetrics({ size, detail, tier })` → `{ blanket, saddle }` mit je

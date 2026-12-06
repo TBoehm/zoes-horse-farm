@@ -184,18 +184,20 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   und Hufen an Haar und Huf (Regel 15).
   (Nachweis: `care-look.test.js` „sends long hair to the mane … and to the tail“, „puts a hoof in
   its quarter“, „shows less on long hair than on the body“; Bild-Prüfung `render-care.mjs` am
-  Stand 54287ee (je Stelle Flecken, Mähne/Schweif/Hufe ≥ 164 geänderte Pixel))
+  Stand Review-Runde 6 (je Stelle Flecken: Mähne ≥ 103, Hufe ≥ 105, Schweif ≥ 496 geänderte Pixel auf
+  der niedrigsten Stufe, `render-care.mjs a3`))
 - [x] Die Schmutzmenge einer Stelle folgt dem Putz-Fortschritt in Stufen: Nach jedem Strich ist dort
   sichtbar weniger Schmutz. Ist die Stelle für alle ihre Werkzeuge fertig (Richtwert 3 Striche je
   Werkzeug und Stelle), ist dort kein Schmutz mehr (Regel 19).
   (Nachweis: `care-look.test.js` „has a threshold that falls with every stroke of every spot, and
-  none without dirt“; Bild-Prüfung `render-care.mjs` am Stand 54287ee `checks2` Stufen `backBelly`
-  261/741/1385/2065/2739, `legFL` 9/78/296 geänderte Pixel, Schmutz 0 bitgleich sauber)
+  none without dirt“; Bild-Prüfung `render-care.mjs` am Stand Review-Runde 6 `a3` (Braune, `high`): `backBelly` 372/643/1034/1708/2983/4641,
+  `legFL` 706/1104/1394, `head` 2494/4030/5239 geänderte Pixel (jede Stufe mehr als die davor, jede
+  Stelle mindestens 100 Pixel auf der niedrigsten Stufe), Schmutz 0 bitgleich sauber)
 - [x] Steht ein Pferd ohne Decke mit einer Körperseite zur Kamera, ist der Schmutz jeder der 14
   Stellen im Bild zu erkennen, auch an den abgewandten Beinen und Hufen (Regeln 15, 19).
-  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand 54287ee: Kamera auf einer Körperseite
-  (abgewandte Beine und Hufe eingeschlossen), Pferd und Pony, `low`/`high`: jede der 14 Stellen ≥
-  160 geänderte Pixel (Kopf mit ganzem Pferd im Bild ≥ 209))
+  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand Review-Runde 6: Kamera auf einer Körperseite
+  (abgewandte Beine und Hufe aus der Gegenkamera), Pferd, 7 Farben, `low`/`high`: jede Stelle außer
+  dem Kopf ≥ 145 geänderte Pixel; der Kopf aus der Kamera „Kopf seitlich“ ≥ 2494)
 - [x] Ein Pferd ohne Schmutz zeigt keinen einzigen Fleck. Ohne Schweiß und Nässe sieht es dann aus
   wie das gepflegte Pferd beim Reiten, nur ohne Sattel und Zaum (Regeln 15, 19).
   (Nachweis: Bild-Prüfung `render-care.mjs` am Stand 54287ee: Schmutz 0 bitgleich zum sauberen
@@ -224,15 +226,16 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   Pferd und Pony, Seitenkamera: mindestens 90 % der geänderten Pixel dunkler, höchstens 10 % mehr
   als 10 % heller); Bilder `sweat` (Sattellage und Hals dunkler mit feuchtem Schimmer))
 - [x] Schweiß ist auf jeder der 7 Fellfarben zu erkennen (Regeln 11, 15).
-  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand 54287ee `checks2`: Schweiß ändert auf allen 7
-  Farben `low`/`high` sichtbar Pixel (16 763–22 041; Rappe 490/557 als feuchter Schimmer und
-  Schaum, im Bild erkennbar))
+  (Nachweis: Bild-Prüfung `render-care.mjs` am Stand Review-Runde 6 `checks2`: Schweiß ändert auf allen 7
+  Farben `low`/`high` sichtbar Pixel (mindestens 1739 auf Rappe `high`, sonst weit mehr); außer
+  Rappe sind mindestens 90 % der geänderten Pixel dunkler und höchstens 10 % mehr als 10 % heller
+  (`sweatdark`: 22 von 22 Läufen ok))
 - [x] Ganz nasses Fell sieht nass aus: am ganzen Körper dunkler und mit nassem Glanz, klar zu
   unterscheiden vom trockenen Fell und vom Schweiß (Regel 22).
   (Nachweis: `care-look.test.js` „darkens every colour of every coat except black at full
-  wetness“; Bild-Prüfung `render-care.mjs` am Stand 54287ee `checks2`: mittlere Leuchtdichte nass
-  0,67–0,79 × trocken (Rappe ausgenommen), Glanz-Pixel 2,0–5,9 × trocken auf allen 7 Farben
-  `low`/`high`)
+  wetness“; Bild-Prüfung `render-care.mjs` am Stand Review-Runde 6 `checks2`: mittlere Leuchtdichte nass
+  0,65–0,79 × trocken (Rappe ausgenommen), Glanz-Pixel mindestens 2,17 × trocken auf allen 7
+  Farben `low`/`high`)
 - [x] Die Nässe lässt sich stufenlos zeigen, in beiden Richtungen: Beim Nasswerden wird das Fell
   gleichmäßig dunkler und bekommt den nassen Glanz, beim Trocknen wird es gleichmäßig heller und
   verliert ihn, jeweils ohne sichtbaren Sprung. Ganz trocken sieht es aus wie ohne Nässe

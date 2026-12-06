@@ -3,9 +3,11 @@
 // the saddle gear. No three.js, no DOM, no state at module level, no clock: time only comes in as a
 // number. The shader text of material.js is built from the same constants (SPOT_GLSL, the numbers of
 // DIRT, SWEAT, WET); the branches of the GLSL functions are written out a second time next to their
-// JS twins (spotAt, sweatMask, dirtThreshold, dirtShift, wetColor, bayer8). care-look-glsl.test.js runs the
-// GLSL text as JS and compares it with the twins on the vertices of the horse and the pony, so a
-// change on one side only fails a test. All numbers are display constants, not game values.
+// JS twins (spotAt, sweatMask / sweatFoam / sweatSheen, sweatGlossCap, foamOpacity, dirtUniform,
+// dirtThreshold, dirtWeight, dirtOpacity, dirtColor, lightness, wetColor, bayer8).
+// care-look-glsl.test.js runs the GLSL text as JS and compares it with the twins on the vertices of
+// the horse and the pony, so a change on one side only fails a test. All numbers are display
+// constants, not game values.
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { REST } from './anatomy.js';
 import { clamp, lerp, smoothstep } from './math.js';
@@ -94,7 +96,13 @@ export function spotAt(rest, mat, face) {
   return SPOT.backBelly;
 }
 
-const g = (value) => value.toFixed(4);
+/** A number as GLSL text (four decimals): the one formatter of every shader text of the horse. */
+export const glslFloat = (value) => value.toFixed(4);
+const g = glslFloat;
+
+/** The luminance weights (linear rgb): the JS `luminance` and the GLSL texts use these. */
+const LUMA = Object.freeze([0.2126, 0.7152, 0.0722]);
+const LUMA_GLSL = `vec3(${LUMA.map(g).join(', ')})`;
 
 function legTopGlsl() {
   const terms = [];
@@ -132,126 +140,194 @@ int hzSpot(vec3 p, vec4 m, vec3 f){
 `;
 
 // ---------------------------------------------------------------------------------------------
-// Dirt: patches of noise in the rest space, the amount per spot decides how much of the noise shows
+// Dirt: patches of noise in the rest space. The noise value is first turned into an almost uniform
+// number `u` (0..1) with a logistic curve, so the area that a patch covers is the number that the
+// amount asks for: every stroke takes away a visible share, the last stroke is no exception.
 
 /**
- * `threshold`: the noise value (0..1) above which a patch begins, at dirt 1 and at the lowest dirt
- * (full + span · (1 − a)^exponent); `edge`: width of the soft rim of a patch; `opacity`: the most a
- * patch covers the coat; `mottle`: the share of the opacity that the fine noise takes away at its
- * weakest (a patch is mottled, not a flat shape); `topBias` / `lowBias`: how much less dirt the
- * top line (withers, head) and how much more the lower body (belly, flanks) get, as a shift of the
- * threshold between `heightTop` and `heightLow` (y in the rest space); `faceFront`: factor on the
- * dirt at the front of the face, so the markings stay free; `none`: threshold of a clean spot
- * (above every noise value and its soft rim).
+ * `cover` / `exponent` / `cap`: the share of a spot that dirt covers at amount `a` and weight 1 is
+ * cover · a^exponent (a root: the first strokes already show), never more than `cap`; `edge`: width
+ * of the soft rim of a patch in `u`; `none`: threshold of a clean spot (above every `u` and its rim);
+ * `noiseSd`: spread of the noise on low (two octaves) and on medium and high (three); `logistic`:
+ * steepness of the curve that makes `u` uniform; `opacity`: the most a patch covers the coat;
+ * `mottle`: the share of the opacity that the fine noise takes away at its weakest (a patch is
+ * mottled, not a flat shape); `lowWeight` / `topWeight` / `heightWeight`: on the three body spots the
+ * dirt gathers low (belly, lower flank) and thins out towards the top line, as a weight on the area
+ * between two heights (y in the rest space, the same on all three, so no edge shows where two spots meet); the top line carries a thin
+ * dust film instead of patches (`opacityTop`, the `dust` colour, `veilMottle`: the share of the
+ * film that its noise takes away at its weakest); `spotWeight`: more area for small spots and hair, so their
+ * patches read; `faceFront`: factor on the dirt at the front of the face, so the markings stay free.
  */
 export const DIRT = Object.freeze({
-  full: 0.54,
-  span: 0.23,
-  exponent: 1.2,
+  cover: 0.5,
+  exponent: 0.6,
+  cap: 0.92,
   none: 1.2,
-  edge: 0.18,
+  edge: 0.12,
+  noiseSd: Object.freeze({ low: 0.135, std: 0.109 }),
+  logistic: 1.7,
   opacity: 0.8,
+  opacityTop: 0.3,
   mottle: 0.45,
-  topBias: 0.25,
-  lowBias: 0.25,
-  heightTop: Object.freeze([1.45, 1.8]),
-  heightLow: Object.freeze([0.9, 1.5]),
-  // a shift of the threshold per spot (negative: more dirt): small spots and hair show dirt in less
-  // area, so their patches are bigger; the legs gather a little more
-  spotBias: Object.freeze({
-    legFL: -0.04,
-    legFR: -0.04,
-    legHL: -0.04,
-    legHR: -0.04,
-    head: -0.2,
-    mane: -0.28,
-    tail: -0.12,
-    hoofFL: -0.25,
-    hoofFR: -0.25,
-    hoofHL: -0.25,
-    hoofHR: -0.25,
+  lowWeight: 1.5,
+  topWeight: 0.6,
+  heightWeight: Object.freeze([1.0, 1.5]),
+  veilMottle: 0.5,
+  spotWeight: Object.freeze({
+    legFL: 1.2,
+    legFR: 1.2,
+    legHL: 1.2,
+    legHR: 1.2,
+    head: 1.3,
+    mane: 1.5,
+    tail: 1.3,
+    hoofFL: 1.5,
+    hoofFR: 1.5,
+    hoofHL: 1.5,
+    hoofHR: 1.5,
   }),
   faceFront: 0.2,
-  // one earth colour (sRGB) for every coat: it stands out from the darkest and the lightest ground
+  // one earth colour (sRGB) for every coat: it stands out from the darkest and the lightest ground;
+  // the dust film of the top line is a greyer, darker tan
   earth: Object.freeze([0.43, 0.355, 0.27]),
+  dust: Object.freeze([0.5, 0.45, 0.38]),
   // long hair (mane, tail) shows less contrast, so the dirt does not read as a camouflage print
   hairOpacity: 0.55,
   // noise scales (per metre): the patches; `scaleBroad` (a fraction of `scale`) adds a second, broader
-  // octave on every level, so patches differ in size; medium and high add fine noise and crumbs
+  // octave on every level, so patches differ in size; medium and high add a fine octave (`fineShare`
+  // of the sum) and crumbs
   scale: 7,
   scaleBroad: 0.4,
   broadShare: 0.4,
   scaleFine: 15,
+  fineShare: 0.35,
   // small spots get finer patches: the noise scale factor of a hoof and of a leg (1 elsewhere)
   patchScale: Object.freeze({ hoof: 3.2, leg: 2.0 }),
-  // the crumbs are a band of a third noise; they join a patch from `crumbReach` below its threshold
+  // the crumbs are a band of a third noise; they join a patch from `crumbReach` (in `u`) below its
+  // threshold, and reach further on the lower body (`crumbLow` times more): the dirt there is splashed
   crumbBand: Object.freeze([0.76, 0.88]),
-  crumbReach: 0.12,
+  crumbReach: 0.1,
+  crumbLow: 1.0,
   // the face front shows less dirt, fading in over this range of the face coordinate
   faceFade: Object.freeze([0.1, 0.5]),
   crumbs: 70,
+  // the mottle noise has this fraction of the crumb scale
+  mottleScale: 0.5,
 });
 
 const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const linearOf = (srgb) => srgb.map(toLinear);
-const luminance = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+const luminance = (c) => LUMA[0] * c[0] + LUMA[1] * c[1] + LUMA[2] * c[2];
 /** The colour of the dirt (linear rgb). */
 export const DIRT_COLOR = Object.freeze(linearOf(DIRT.earth));
+/** The colour of the dust film on the top line (linear rgb). */
+export const DUST_COLOR = Object.freeze(linearOf(DIRT.dust));
 
-/** Noise threshold for a dirt amount a (0..1): falls with every stroke; a = 0 shows nothing. */
-export function dirtThreshold(a) {
+/** The noise value (0..1) as an almost uniform number (0..1); `low` has fewer octaves. */
+export function dirtUniform(n01, low) {
+  const sd = low ? DIRT.noiseSd.low : DIRT.noiseSd.std;
+  return 1 / (1 + Math.exp((-DIRT.logistic * (n01 - 0.5)) / sd));
+}
+
+/** The share of a spot (0..1) that dirt covers at amount a (0..1) and a weight on the area. */
+export function dirtCover(a, weight = 1) {
+  if (!(a > 0)) return 0;
+  return Math.min(DIRT.cover * clamp(a, 0, 1) ** DIRT.exponent * Math.max(weight, 0), DIRT.cap);
+}
+
+/**
+ * The threshold in `u` above which a patch begins, for a dirt amount a (0..1) and a weight on the
+ * area: with it the soft patches cover `dirtCover(a, weight)` of the spot on average. Falls with
+ * every stroke; a = 0 shows nothing.
+ */
+export function dirtThreshold(a, weight = 1) {
   if (!(a > 0)) return DIRT.none;
-  return DIRT.full + DIRT.span * (1 - clamp(a, 0, 1)) ** DIRT.exponent;
+  return 1 - dirtCover(a, weight) - DIRT.edge / 2;
 }
 
 const BODY_SPOT_COUNT = 3; // neckShoulder, backBelly, croup: the first spots of SPOTS
 
+/** How much of the top line a point is (0 low on the body, 1 on the top line); 0 off the body spots. */
+export function dirtTop(y, spot) {
+  if (spot >= BODY_SPOT_COUNT) return 0;
+  return smoothstep(DIRT.heightWeight[0], DIRT.heightWeight[1], y);
+}
+
 /**
- * The shift of the threshold for a spot (an index in SPOTS) at height y (rest space): the three body
- * spots get less dirt towards the top line and more on the lower body; every spot has its own bias
- * (`DIRT.spotBias`).
+ * The weight on the area of dirt for a spot (an index in SPOTS) at height y (rest space): the three
+ * body spots get most of it on the lower body and little on the top line; the other spots have
+ * their own weight (`DIRT.spotWeight`).
  */
-export function dirtShift(y, spot) {
-  const height =
-    DIRT.topBias * smoothstep(DIRT.heightTop[0], DIRT.heightTop[1], y) -
-    DIRT.lowBias * (1 - smoothstep(DIRT.heightLow[0], DIRT.heightLow[1], y));
-  return (spot < BODY_SPOT_COUNT ? height : 0) + (DIRT.spotBias[SPOTS[spot]] ?? 0);
+export function dirtWeight(y, spot) {
+  const body = lerp(DIRT.lowWeight, DIRT.topWeight, dirtTop(y, spot));
+  return (spot < BODY_SPOT_COUNT ? body : 1) * (DIRT.spotWeight[SPOTS[spot]] ?? 1);
+}
+
+/** The most a patch covers the coat at this point: full below, a thin film on the top line. */
+export function dirtOpacity(y, spot) {
+  return lerp(DIRT.opacity, DIRT.opacityTop, dirtTop(y, spot));
+}
+
+/** The colour of the dirt (linear rgb) at this point: earth, turning to the dust of the top line. */
+export function dirtColor(y, spot) {
+  return DIRT_COLOR.map((v, i) => lerp(v, DUST_COLOR[i], dirtTop(y, spot)));
+}
+
+/** The dust film (0..1) of the top line at amount a and noise value n01: smooth, no patch edges. */
+export function dirtVeil(a, n01) {
+  return clamp(a, 0, 1) * lerp(1 - DIRT.veilMottle, 1, clamp(n01, 0, 1));
 }
 
 const vec3 = (c) => `vec3(${c.map(g).join(', ')})`;
 
-/** GLSL text of dirtThreshold and dirtShift, and the colour of the dirt. */
+/** GLSL text of the dirt functions above, and the colours of the dirt. */
 export const DIRT_GLSL = /* glsl */ `
-float hzDirtThreshold(float a){
-  if (!(a > 0.0)) return ${g(DIRT.none)};
-  return ${g(DIRT.full)} + ${g(DIRT.span)} * pow(1.0 - clamp(a, 0.0, 1.0), ${g(DIRT.exponent)});
+float hzDirtUniform(float n01, float sd){
+  return 1.0 / (1.0 + exp(-${g(DIRT.logistic)} * (n01 - 0.5) / sd));
 }
-float hzDirtShift(float y, int spot){
-  float s = spot < ${BODY_SPOT_COUNT} ? ${g(DIRT.topBias)} * smoothstep(${g(DIRT.heightTop[0])}, ${g(DIRT.heightTop[1])}, y) - ${g(DIRT.lowBias)} * (1.0 - smoothstep(${g(DIRT.heightLow[0])}, ${g(DIRT.heightLow[1])}, y)) : 0.0;
-${SPOTS.filter((name) => DIRT.spotBias[name])
-  .map((name) => `  if (spot == ${SPOT[name]}) s += ${g(DIRT.spotBias[name])};`)
+float hzDirtThreshold(float a, float w){
+  if (!(a > 0.0)) return ${g(DIRT.none)};
+  return 1.0 - min(${g(DIRT.cover)} * pow(clamp(a, 0.0, 1.0), ${g(DIRT.exponent)}) * max(w, 0.0), ${g(DIRT.cap)}) - ${g(DIRT.edge / 2)};
+}
+float hzDirtTop(float y, int spot){
+  return spot < ${BODY_SPOT_COUNT} ? smoothstep(${g(DIRT.heightWeight[0])}, ${g(DIRT.heightWeight[1])}, y) : 0.0;
+}
+float hzDirtVeil(float a, float n01){
+  return clamp(a, 0.0, 1.0) * mix(${g(1 - DIRT.veilMottle)}, 1.0, clamp(n01, 0.0, 1.0));
+}
+float hzDirtWeight(float y, int spot){
+  float w = spot < ${BODY_SPOT_COUNT} ? mix(${g(DIRT.lowWeight)}, ${g(DIRT.topWeight)}, hzDirtTop(y, spot)) : 1.0;
+${SPOTS.filter((name) => DIRT.spotWeight[name])
+  .map((name) => `  if (spot == ${SPOT[name]}) w *= ${g(DIRT.spotWeight[name])};`)
   .join('\n')}
-  return s;
+  return w;
+}
+float hzDirtOpacity(float y, int spot){
+  return mix(${g(DIRT.opacity)}, ${g(DIRT.opacityTop)}, hzDirtTop(y, spot));
 }
 const vec3 hzDirtColor = ${vec3(DIRT_COLOR)};
+const vec3 hzDustColor = ${vec3(DUST_COLOR)};
 `;
 
 // ---------------------------------------------------------------------------------------------
 // Sweat: saddle area, girth, the sides of the neck along the reins and the chest; the lather
-// (latherin) is cream white and sits where leather rubs: girth, neck, the rims of the saddle area
+// (latherin) is cream white and sits where leather rubs: girth, neck, the front rim of the saddle
+// area; it forms a few soft patches that hang together, not streaks
 
 const band = (v, lo, hi, e) => smoothstep(lo - e, lo + e, v) * (1 - smoothstep(hi - e, hi + e, v));
 
 export const SWEAT = Object.freeze({
-  darken: 0.5,
+  darken: 0.58,
   gloss: 0.25,
   foam: Object.freeze([0.93, 0.9, 0.8]),
   // the share of the lather on a light and on a dark coat (cream white shows far more on black)
   foamOpacity: 0.28,
-  foamOpacityDark: 0.09,
-  // the lather is streaky: the noise is stretched along the body (scale per metre on x, y, z)
-  foamScale: Object.freeze([60, 60, 3]),
-  foamEdge: Object.freeze([0.66, 0.9]),
+  foamOpacityDark: 0.03,
+  // the lather is a few soft patches: broad noise (scale per metre on x, y, z), a soft edge; `foamRamp`:
+  // the sweat amount over which the lather comes in
+  foamScale: Object.freeze([6, 6, 5]),
+  foamEdge: Object.freeze([0.5, 0.78]),
+  foamRamp: Object.freeze([0, 0.4]),
   // the sweat shine is a faint sheen (the dark, damp coat is the main sign): only the narrow lobe, no
   // light-coat boost, and a cap so a convex joint cannot blow out
   glossCap: 0.06,
@@ -291,8 +367,8 @@ function sweatParts(rest, mat, face) {
     band(z, N.z0, N.z1, N.edge) * smoothstep(N.y0, N.y1, y) * smoothstep(N.x0, N.x1, Math.abs(x));
   const C = SWEAT.chest;
   const chest = band(z, C.z0, C.z1, C.edge) * band(y, C.y0, C.y1, C.ye);
-  // the rims of the area under the saddle: the first and the last S.rim metres
-  const rim = pad * (1 - band(z, S.z0 + S.rim, S.z1 - S.rim, S.rimEdge));
+  // the front rim of the area under the saddle (towards the withers): the last S.rim metres
+  const rim = pad * smoothstep(S.z1 - S.rim - S.rimEdge, S.z1 - S.rim + S.rimEdge, z);
   const top = legTop(z);
   const fade = smoothstep(top + SWEAT.legFade[0], top + SWEAT.legFade[1], y);
   return {
@@ -308,7 +384,7 @@ export function sweatMask(rest, mat, face) {
   return sweatParts(rest, mat, face)?.mask ?? 0;
 }
 
-/** How much of that is lather (0..1): girth, neck and the rims of the saddle area. */
+/** How much of that is lather (0..1): girth, neck and the front rim of the saddle area. */
 export function sweatFoam(rest, mat, face) {
   const parts = sweatParts(rest, mat, face);
   return parts ? Math.min(parts.foam, parts.mask) : 0;
@@ -339,7 +415,7 @@ float hzBand(float v, float lo, float hi, float e){
   return smoothstep(lo - e, lo + e, v) * (1.0 - smoothstep(hi - e, hi + e, v));
 }
 float hzSweatCap(vec3 ground){
-  return mix(${g(SWEAT.glossCap)}, ${g(SWEAT.glossCapCoat)}, smoothstep(${g(SWEAT.glossCapLuma[0])}, ${g(SWEAT.glossCapLuma[1])}, dot(ground, vec3(0.2126, 0.7152, 0.0722))));
+  return mix(${g(SWEAT.glossCap)}, ${g(SWEAT.glossCapCoat)}, smoothstep(${g(SWEAT.glossCapLuma[0])}, ${g(SWEAT.glossCapLuma[1])}, dot(ground, ${LUMA_GLSL})));
 }
 float hzFoamOpacity(float light){
   return mix(${g(SWEAT.foamOpacityDark)}, ${g(SWEAT.foamOpacity)}, light);
@@ -350,7 +426,7 @@ vec3 hzSweatZone(vec3 p, int spot){
   float girth = hzBand(p.z, ${g(SWEAT.girth.z0)}, ${g(SWEAT.girth.z1)}, ${g(SWEAT.girth.edge)});
   float neck = hzBand(p.z, ${g(SWEAT.neck.z0)}, ${g(SWEAT.neck.z1)}, ${g(SWEAT.neck.edge)}) * smoothstep(${g(SWEAT.neck.y0)}, ${g(SWEAT.neck.y1)}, p.y) * smoothstep(${g(SWEAT.neck.x0)}, ${g(SWEAT.neck.x1)}, abs(p.x));
   float chest = hzBand(p.z, ${g(SWEAT.chest.z0)}, ${g(SWEAT.chest.z1)}, ${g(SWEAT.chest.edge)}) * hzBand(p.y, ${g(SWEAT.chest.y0)}, ${g(SWEAT.chest.y1)}, ${g(SWEAT.chest.ye)});
-  float rim = pad * (1.0 - hzBand(p.z, ${g(SWEAT.saddle.z0 + SWEAT.saddle.rim)}, ${g(SWEAT.saddle.z1 - SWEAT.saddle.rim)}, ${g(SWEAT.saddle.rimEdge)}));
+  float rim = pad * smoothstep(${g(SWEAT.saddle.z1 - SWEAT.saddle.rim - SWEAT.saddle.rimEdge)}, ${g(SWEAT.saddle.z1 - SWEAT.saddle.rim + SWEAT.saddle.rimEdge)}, p.z);
   float fade = smoothstep(hzLegTop(p.z) + ${g(SWEAT.legFade[0])}, hzLegTop(p.z) + ${g(SWEAT.legFade[1])}, p.y);
   float mask = max(max(pad, girth), max(neck, chest)) * fade;
   return vec3(mask, min(max(max(girth, neck), rim) * fade, mask), max(max(pad, girth), neck) * fade);
@@ -358,25 +434,30 @@ vec3 hzSweatZone(vec3 p, int spot){
 `;
 
 // ---------------------------------------------------------------------------------------------
-// Wet fur: darker and more saturated (rough surfaces get darker when wet), strands clump together,
-// a wet shine; everything is linear in the wetness
+// Wet fur: darker, the hue stays (rough surfaces get darker when wet), strands clump together, a wet
+// shine; everything is linear in the wetness
 
 export const WET = Object.freeze({
   // the colour is scaled by one factor (the hue stays): dark coats keep more, light coats get darker
-  scale: Object.freeze([0.55, 0.37]),
+  scale: Object.freeze([0.5, 0.37]),
   scaleLuma: Object.freeze([0.1, 0.6]),
-  saturation: 1.0,
   gloss: 0.9,
   clump: 0.25,
-  // the shine: roughness of a fully glossy surface; a sharp and a broad highlight of the lights,
-  // the broad one and the whole shine stronger on light coats (their ground is bright, so a
-  // highlight shows only when it is strong)
+  // the shine: roughness of a fully glossy surface; a sharp and a broad highlight of the lights. Wet
+  // fur keeps the broad one small (a wet grey must not look like polished metal: the darkening and
+  // small sharp glints carry the look); the happy shine gets a stronger, broader one on light coats
+  // (their ground is bright, so a highlight shows only when it is strong). `faceFront`: factor on
+  // the shine at the front of the face, so no stripe forms along the nose bridge and the markings
+  // stay as they are.
   roughness: 0.18,
-  specPower: 48,
+  specPower: 42,
   specGain: 0.45,
-  broadPower: 12,
-  broadGain: 0.3,
-  lightGain: 3,
+  broadPower: 16,
+  broadGain: 0.08,
+  broadGainShine: 0.5,
+  lightGain: 14,
+  lightGainShine: 5,
+  faceFront: 0.25,
 });
 
 /** How light a ground colour is for the shine (0 dark .. 1 light), from its luminance. */
@@ -388,20 +469,16 @@ export function lightness(ground) {
 export function wetColor(dry, wet) {
   const factor = lerp(WET.scale[0], WET.scale[1], lightness(dry));
   const soaked = dry.map((v) => Math.max(v, 0) * factor);
-  const l = luminance(soaked);
-  const saturated = soaked.map((v) => Math.max(l + (v - l) * WET.saturation, 0));
-  return dry.map((v, i) => lerp(v, saturated[i], clamp(wet, 0, 1)));
+  return dry.map((v, i) => lerp(v, soaked[i], clamp(wet, 0, 1)));
 }
 
 /** GLSL text: wetColor at wetness 1 (the caller mixes by uWet) and the lightness for the shine. */
 export const WET_GLSL = /* glsl */ `
 float hzLightness(vec3 ground){
-  return smoothstep(${g(WET.scaleLuma[0])}, ${g(WET.scaleLuma[1])}, dot(ground, vec3(0.2126, 0.7152, 0.0722)));
+  return smoothstep(${g(WET.scaleLuma[0])}, ${g(WET.scaleLuma[1])}, dot(ground, ${LUMA_GLSL}));
 }
 vec3 hzSoaked(vec3 dry){
-  vec3 soaked = max(dry, vec3(0.0)) * mix(${g(WET.scale[0])}, ${g(WET.scale[1])}, hzLightness(dry));
-  float l = dot(soaked, vec3(0.2126, 0.7152, 0.0722));
-  return max(vec3(l) + (soaked - vec3(l)) * ${g(WET.saturation)}, vec3(0.0));
+  return max(dry, vec3(0.0)) * mix(${g(WET.scale[0])}, ${g(WET.scale[1])}, hzLightness(dry));
 }
 `;
 
@@ -471,7 +548,8 @@ export function createLook() {
   return { dirt: Object.fromEntries(SPOTS.map((name) => [name, 0])), sweat: 0, wet: 0 };
 }
 
-const unit = (v) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : 0);
+/** A number limited to 0..1; anything that is not a finite number is 0. */
+export const unit = (v) => (typeof v === 'number' && Number.isFinite(v) ? clamp(v, 0, 1) : 0);
 
 /**
  * The look after `setLook(look)`: a field that is there is taken, the others stay as they were. The
@@ -508,10 +586,18 @@ export function gearVisibility({ blanket, t, tier }) {
   return { blanket: Boolean(blanket) && t === 0, tack: t > 0 && tier !== 'calm' };
 }
 
+/**
+ * The part of the saddling (0..1) in which the saddle gear is faded in with the dither: before it
+ * nothing is there, after it the gear is complete. The phase is short, so the grid pattern is on
+ * screen for little more than a third of the saddling; it is not shorter, because a frame may change
+ * at most 1/20 of the gear pixels (60 frames from 0 to 1, the ramp is linear; the pattern has 64
+ * levels, so a frame crosses 3 levels at most, 4.7 percent, when the phase is 0.37 long).
+ */
+export const TACK_FADE = Object.freeze([0.35, 0.72]);
+
 /** How much of the saddle gear is faded in (0..1) at `t` (0 none, 1 complete). */
 export function tackFade(t) {
-  // the dithered phase is short: nothing until 0.2, complete from 0.8
-  return smoothstep(0.2, 0.8, clamp(t, 0, 1));
+  return clamp((unit(t) - TACK_FADE[0]) / (TACK_FADE[1] - TACK_FADE[0]), 0, 1);
 }
 
 // A pixel of the faded-in saddle gear is drawn when its threshold in an ordered 8 x 8 (Bayer) pattern

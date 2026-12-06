@@ -5,8 +5,8 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { sceneStats } from '../../../../tests/support/scene-stats.js';
-import { createGpuEpoch } from '../resilience.js';
-import { SHINE } from './care-look.js';
+import { collectGpuObjects, createGpuEpoch } from '../resilience.js';
+import { SHINE, tackFade } from './care-look.js';
 import { createGeometryCache } from './geometry-cache.js';
 import { createHorse } from './index.js';
 import { HORSE_GEOMETRY, gearMetrics, horseTriangles } from './render-metrics.js';
@@ -97,12 +97,31 @@ describe('material: the care program', () => {
   }
 
   it('has two noise octaves on low and a third plus fine crumbs on medium and high', () => {
-    const text = (level) =>
-      compile(createCoatMaterial(level, createCoatUniforms({ care: true }), { care: true }))
-        .fragmentShader;
-    // the second octave and the crumbs sit inside "#ifndef HORSE_LOW", which low does not compile
-    expect(text('low')).toMatch(/#ifndef HORSE_LOW\n\s+n = n \* 0\.65/);
-    expect(text('low')).toMatch(/#ifndef HORSE_LOW\n\s+float crumb/);
+    for (const level of ['low', 'medium', 'high']) {
+      const material = createCoatMaterial(level, createCoatUniforms({ care: true }), {
+        care: true,
+      });
+      const text = compile(material).fragmentShader;
+      // the fine octave (and its spread) and the crumbs sit inside the part that low does not
+      // compile: `#ifdef HORSE_LOW` takes the spread of two octaves, `#else` adds the third
+      expect(text, level).toMatch(
+        /#ifdef HORSE_LOW\n\s+float sd = 0\.1350;\n#else\n\s+n = mix\(n, hzNoise\(p \* 15\.0000 \* k[^\n]*\n\s+float sd = 0\.1090;\n#endif/,
+      );
+      expect(text, level).toMatch(/#ifndef HORSE_LOW\n[^\n]*crumbs[^\n]*\n\s+float crumb/);
+      // and the define that decides which part is compiled belongs to low only
+      expect(material.defines.HORSE_LOW, level).toBe(level === 'low' ? '' : undefined);
+    }
+  });
+
+  it('fades the painted leg wraps of low with the dither of the saddle gear (care program only)', () => {
+    const wraps = (care) =>
+      compile(createCoatMaterial('low', createCoatUniforms({ care }), { care })).fragmentShader;
+    const care = wraps(true);
+    expect(care).toContain('#ifdef HORSE_CARE\n    // the stable horse fades the wraps in');
+    expect(care).toContain('float wrapOn = step(hzBayer(gl_FragCoord.xy), uWraps);');
+    expect(care).toContain('cannon * step(p.y, 0.45) * wrapOn');
+    // the riding horse takes the value as it is (the branch that is compiled has no dither)
+    expect(wraps(false)).toContain('#else\n    float wrapOn = uWraps;');
   });
 
   it('gives the sweat sheen no light-coat boost and a cap, so sweat never bleaches a grey', () => {
@@ -111,7 +130,9 @@ describe('material: the care program', () => {
         createCoatMaterial(level, createCoatUniforms({ care: true }), { care: true }),
       ).fragmentShader;
       // the boost multiplies the wet and shine part only; the sweat part is added capped
-      expect(text).toMatch(/hzSpec \* hzLit \* \(1\.0 \+ [\d.]+ \* hzLight\)/);
+      expect(text).toMatch(
+        /hzSpec \* hzLit \* \(1\.0 \+ mix\([\d.]+, [\d.]+, hzShineShare\) \* hzLight\)/,
+      );
       // only the narrow lobe, capped by a cap that follows the coat (small on all but black)
       expect(text).toMatch(/min\(hzSpecNarrow \* hzGlossSweat, vec3\(hzSweatCapV\)\)/);
       expect(text).toMatch(/float hzSweatCap\(vec3 ground\)/);
@@ -529,8 +550,10 @@ describe('saddling', () => {
     const fade = named(horse, 'horse-tack').material;
     const shader = { uniforms: {}, ...SHADER_INCLUDES };
     fade.onBeforeCompile(shader);
-    expect(shader.uniforms.uFade.value).toBeCloseTo(0.5, 5);
-    expect(uniforms.uWraps.value).toBeCloseTo(0.5, 5);
+    expect(shader.uniforms.uFade.value).toBeCloseTo(tackFade(0.5), 5);
+    expect(uniforms.uWraps.value).toBeCloseTo(tackFade(0.5), 5);
+    expect(tackFade(0.5)).toBeGreaterThan(0);
+    expect(tackFade(0.5)).toBeLessThan(1);
     horse.setTack(1);
     expect(uniforms.uWraps.value).toBe(1);
     horse.setTack(0);
@@ -694,13 +717,50 @@ describe('changes', () => {
     horse.setTack(0);
     horse.setTier('calm');
     run(horse, 1);
+    horse.setTier('full');
+    horse.setTack(1);
     const materials = [];
     horse.object.traverse((o) => o.material && materials.push(o.material));
     for (const material of materials) {
       for (const value of Object.values(material)) expect(value?.isTexture).not.toBe(true);
+      // the shader uniforms that the program is given: no texture among them either
+      const shader = { uniforms: {}, ...SHADER_INCLUDES };
+      material.onBeforeCompile(shader);
+      for (const value of Object.values(shader.uniforms)) {
+        expect(value?.value?.isTexture, material.type).not.toBe(true);
+      }
     }
+    // everything of the horse that can hold GPU resources: besides geometry and materials, the
+    // only texture is the bone texture of the skeleton (made at the first draw: none here yet)
+    const textures = collectGpuObjects(horse.object).filter((o) => o.isTexture);
+    const skeletons = new Set();
+    horse.object.traverse((o) => o.skeleton && skeletons.add(o.skeleton));
+    const bones = new Set([...skeletons].map((skeleton) => skeleton.boneTexture));
+    for (const texture of textures) expect(bones.has(texture)).toBe(true);
     horse.dispose();
     expect(cache.entries()).toEqual([]);
+  });
+
+  it('lets the saddle gear cast its shadow only when it is complete (the shadow pass has no dither)', () => {
+    const { horse } = stable({ quality: 'high' });
+    const casts = () => [
+      named(horse, 'horse-tack').castShadow,
+      named(horse, 'horse-reins').castShadow,
+    ];
+    horse.setTack(0.3);
+    expect(casts()).toEqual([false, false]);
+    horse.setTack(0.6);
+    expect(casts()).toEqual([false, false]);
+    horse.setTack(1);
+    expect(casts()).toEqual([true, true]);
+    horse.setTack(0.5);
+    expect(casts()).toEqual([false, false]);
+    // low has no shadows at all
+    horse.setQuality('low');
+    horse.setTack(1);
+    expect(casts()).toEqual([false, false]);
+    horse.setQuality('high');
+    expect(casts()).toEqual([true, true]);
   });
 
   it('keeps the look and gives geometry back through the epoch when the 3D context is lost', () => {
