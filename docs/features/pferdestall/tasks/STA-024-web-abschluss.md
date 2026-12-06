@@ -27,7 +27,8 @@ und STA-022 sind je in zwei Tickets geteilt; der Stall-Bildschirm kommt mit Rele
 Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-013a (Pferde in den
 Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
 STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
-→ STA-014a (Box-Treffer, Zeiger-Auswertung) bzw. STA-014b (Treffer am Pferd, `spotPoints`); STA-016
+→ STA-014a (Box-Treffer, Zeiger-Fläche mit Tipp) bzw. STA-014b (Treffer am Pferd, `spotPoints`,
+Strich-Auswertung mit Ziehen ab Button); STA-016
 → STA-016a (Stall-Bildschirm, Streicheln per Button, Pflege-Weg mit Streicheln, feste Dateien,
 Testhaken) bzw. STA-016b (Hand am Zeiger, Streicheln mit der Hand, Rahmen der Auswahlen, übriger
 Pflege-Weg mit zufriedener Reaktion, Aufschieben, Wasser und Registrier-Stelle, Zuordnung der
@@ -70,8 +71,9 @@ Datei-Ownership laut Architektur:
   Ticket ergänzt sie.
 - Den Testhaken (`src/adapters/platform/test-hooks.js`) haben nacheinander STA-004 (`gpuMemory()`,
   Zugang zum Szenenwechsel), STA-025a (`stable()` mit `assets`), STA-013a (Einstieg
-  `harness=stable`: startet `render-harness.js` statt des Startbildschirms), STA-016a (`stable()`,
-  `stableEnter()`, `stableTestSelection()`) und STA-016b (Feld `spots`) geändert. Dieses Ticket
+  `harness=stable`: startet `render-harness.js` statt des Startbildschirms), STA-016a (`stable()`
+  ohne `spots`, `stableEnter()`, `stableUnavailable()`) und STA-016b (Feld `spots` und
+  `stableTestSelection()`) geändert. Dieses Ticket
   ändert ihn nicht; `src/main.js` bleibt für die Prüf-Seite unverändert.
 - `stable-budget.test.js` hat STA-012 angelegt; dieses Ticket ergänzt den Test.
 - Dieses Ticket legt eine eigene Smoke-Datei an. Die Smoke-Dateien der übrigen Tickets bleiben
@@ -115,7 +117,8 @@ beschrieben, und die Dokumentation stimmt.
       `__zhfTest.gpuMemory()` (STA-004). Zustand über `__zhfTest.stable()` (STA-016): Ansicht,
       Box, offene Auswahl, gewähltes Werkzeug oder Futter, laufender Ablauf, Verlust (`lost`),
       Stufe (`level`), je Pferd offene Bedürfnisse, `saddled`, `blanketVisible` und `wet`, Lage der
-      Körperstellen und der Buttons. Der Test wartet auf `settled` statt auf feste Zeiten.
+      Körperstellen und der Buttons. Der Test wartet auf `settled` statt auf feste Zeiten. Im
+      Durchlauf meldet er jede Anfrage nach der Erlaubnis für Benachrichtigungen als Fehler.
       `tests/smoke/stable.spec.js` (STA-016) und die Smoke-Dateien der übrigen Tickets bleiben
       unverändert. `tests/smoke/stable-harness.spec.js` (STA-013) passt dieses Ticket nur an, wenn
       die ergänzte Tour sie bricht.
@@ -160,6 +163,10 @@ beschrieben, und die Dokumentation stimmt.
       Regeln und Abschnitte.
     - `README.md`, `CLAUDE.md` und die SRT-Architektur nennen den Stall an den im Scope genannten
       Stellen (je Stelle ein Stichwort im Skript).
+    - Suche im Code (Nicht-Ziele, Review-Runde 2 der Umplanung): In `src/` kommen `Notification`,
+      `requestPermission`, `showNotification` und `PushManager` nicht vor, und in `src/domain/` und
+      `src/application/` gibt es keine Zählung von Tagen oder Serien (Stichwörter wie `streak`,
+      `getDay`, `getDate`, `toDateString`). Ein Treffer ist ein Fehler.
 - Out:
   - Neue Funktionen. Jedes Verhalten gehört seinem Ticket (STA-001 bis STA-023), z. B. die
     Hinweis-Ebene (STA-016), das Ende eines Ablaufs bei Verlust der 3D-Darstellung (STA-020), der
@@ -178,175 +185,211 @@ Kein UI. Dieses Ticket baut keine neue Oberfläche für das Kind; die Prüf-Seit
 Werkzeug für Messung und Sicht-Prüfung und nur mit Test-Parameter erreichbar.
 
 ## Akzeptanzkriterien
-Nachweis, wo ein Kriterium nichts anderes nennt: Smoke stable-overall.spec.js; Leistung und
-Grafikspeicher zusätzlich Unit-Test stable-budget.test.js und Smoke stable-harness.spec.js;
-Sicht-Prüfung mit den Bildern je Ansicht und Stufe, die Smoke stable-overall.spec.js aus der Tour
-der Prüf-Seite ablegt; Doku mit dem Prüf-Skript check-stable-docs.mjs.
+Jedes Kriterium nennt seinen Nachweis (Review-Runde 2 der Umplanung, 2026-12-06). Die
+Sicht-Prüfung nutzt die Bilder je Ansicht und Stufe, die Smoke stable-overall.spec.js aus der Tour
+der Prüf-Seite ablegt. Gemessene Zahlen (Budgets, Abweichung zum Ansatz, Geräte-Messung) stehen nur
+im PR, nicht im Ticket.
 
 ### Gesamt-Ablauf
 - [ ] Der vollständige Kreis läuft ohne Fehlermeldung und ohne Hänger durch: einen Parcours-Ritt
   beenden, „Zum Stall", in der Nahansicht alle vier Bedürfnisse erfüllen (Heu geben, Wasser
   auffüllen, mit allen 6 Werkzeugen putzen, trockenführen oder abspritzen), danach „Reiten" und
-  erneut reiten (Regeln 14, 18, 19, 22, 28, 29).
+  erneut reiten (Regeln 14, 18, 19, 22, 28, 29; Nachweis: Smoke stable-overall.spec.js).
 - [ ] In diesem Ablauf hat das Pferd nach dem Ritt alle vier Bedürfnisse offen und eine schmutzige
   Box. Nach dem letzten erfüllten Bedürfnis reagiert es zufrieden, die Nahansicht zeigt kein
-  Bedürfnis-Symbol mehr, und der Versorgt-Zähler ist um genau 1 gestiegen (Regeln 14, 17, 24).
+  Bedürfnis-Symbol mehr, und der Versorgt-Zähler ist um genau 1 gestiegen (Regeln 14, 17, 24;
+  Nachweis: Smoke stable-overall.spec.js).
 - [ ] Ist das letzte erfüllte Bedürfnis „verschwitzt" (Start von Trockenführen oder Abspritzen),
-  reagiert das Pferd zufrieden, sobald es wieder in seiner Box steht (Regel 17).
+  reagiert das Pferd zufrieden, sobald es wieder in seiner Box steht (Regel 17; Nachweis: Smoke
+  stable-overall.spec.js).
 - [ ] Der Ablauf gelingt allein mit dem Finger und ebenso allein mit Maus und Tastatur; jede
-  Pflege-Aktion mit Ziehen gelingt dabei auch mit Antippen (Regel 23).
-- [ ] Der Ablauf gelingt mit einem Pferd und mit einem Pony (Regeln 12, 13).
+  Pflege-Aktion mit Ziehen gelingt dabei auch mit Antippen (Regel 23; Nachweis: Smoke
+  stable-overall.spec.js mit Touch-Eingabe und mit Maus und Tastatur).
+- [ ] Der Ablauf gelingt mit einem Pferd und mit einem Pony (Regeln 12, 13; Nachweis: Smoke
+  stable-overall.spec.js mit Pferd und Pony).
 - [ ] Ein neues Pferd lässt sich vollständig verdienen und reiten: Parcours 1 beenden, Ankündigung
   in der Ergebnisanzeige, Zeichen am Menüeintrag „Stall", Einzug in Box 2 beim Öffnen des Stalls,
-  „Aussehen/Name" mit „Weiter", danach mit diesem Pferd über „Reiten" reiten (Regeln 8, 25, 26, 28).
+  „Aussehen/Name" mit „Weiter", danach mit diesem Pferd über „Reiten" reiten (Regeln 8, 25, 26, 28;
+  Nachweis: Smoke stable-overall.spec.js).
 - [ ] Beim allerersten Öffnen des Stalls mit einem anstehenden Einzug erscheinen in dieser
   Reihenfolge: der Abschnitt „Stall" der Bedienungs-Tipps, der Einzug, „Aussehen/Name" mit „Weiter"
-  und das Ziel des Einstiegs (Regeln 8, 26, 37).
+  und das Ziel des Einstiegs (Regeln 8, 26, 37; Nachweis: Smoke stable-overall.spec.js).
 
 ### Kein Verfall über Zeit, keine Erinnerungen, kein Einfluss auf das Reiten
 - [ ] Vergangene Zeit ändert nichts (Nicht-Ziel des Konzepts): Wird das Datum des Geräts um mehrere
   Tage vorgestellt und die App neu geöffnet, sind bei allen Pferden Bedürfnisse, gegebene Extras,
-  Zustand der Box und Decke unverändert (Regel 14).
+  Zustand der Box und Decke unverändert (Regel 14; Nachweis: Smoke stable-overall.spec.js mit
+  vorgestelltem Datum des Geräts).
 - [ ] Das Spiel erinnert nie an den Stall (Nicht-Ziel des Konzepts): Es fragt nicht nach der
   Erlaubnis für Benachrichtigungen und schickt keine, weder bei geöffneter noch bei geschlossener
-  App. Nachweis: Suche im Code und Durchlauf (Regeln 14, 15).
+  App (Regeln 14, 15; Nachweis: Prüf-Skript check-stable-docs.mjs mit der Suche im Code nach
+  Benachrichtigungen und Smoke stable-overall.spec.js, der im Durchlauf jede Anfrage nach der
+  Erlaubnis für Benachrichtigungen als Fehler meldet).
 - [ ] Außerhalb des Stalls weist nichts auf unversorgte Pferde hin (Nicht-Ziel des Konzepts): Mit
   vier offenen Bedürfnissen und schmutziger Box zeigen Hauptmenü, Parcours-Auswahl, Vorstart, Ritt,
-  Pausemenü und Ergebnisanzeige weder ein Symbol noch einen Text dazu. Der Menüeintrag „Stall"
-  trägt ein Zeichen nur, solange ein Einzug ansteht (Regeln 15, 26).
+  Pausemenü und Ergebnisanzeige weder ein Symbol noch einen Text dazu. Der Menüeintrag „Stall" trägt
+  ein Zeichen nur, solange ein Einzug ansteht (Regeln 15, 26; Nachweis: Smoke
+  stable-overall.spec.js).
 - [ ] Es gibt keine Tages- und keine Serien-Zählung (Nicht-Ziel des Konzepts): Nichts im Spiel hängt
   davon ab, an welchen oder an wie vielen Tagen gespielt wurde, und keine Anzeige nennt Tage oder
-  Serien. Nachweis: Suche im Code und Durchlauf (Regeln 14, 25).
+  Serien (Regeln 14, 25; Nachweis: Prüf-Skript check-stable-docs.mjs mit der Suche im Code nach
+  Tages- und Serien-Zählung und Smoke stable-overall.spec.js mit vorgestelltem Datum des Geräts).
 - [ ] Pflege beeinflusst das Reiten nicht (Nicht-Ziel des Konzepts): Dasselbe Pferd liefert mit vier
   offenen Bedürfnissen und ganz versorgt bei gleichen Eingaben dieselben Sprung-Ergebnisse, Zeiten
-  und Fehlerpunkte. Nachweis: automatisierter Test der Ritt-Sitzung mit fester Eingabefolge, festem
-  Zufall und fester Uhr, einmal mit offenen Bedürfnissen und einmal versorgt; die Ergebnisse sind
-  identisch (Regel 16).
+  und Fehlerpunkte. Geprüft mit fester Eingabefolge, festem Zufall und fester Uhr, einmal mit
+  offenen Bedürfnissen und einmal versorgt; die Ergebnisse sind identisch (Regel 16; Nachweis:
+  Unit-Test ride-session.test.js).
 
 ### Grenzfälle des Konzepts
 - [ ] Spielstand ohne Pferdenamen: Das Startpferd heißt wie bisher „Blitz" bzw. „Flash", und die
-  Namensfrage erscheint beim Start wie bisher (Regel 3, SRT-Regel 43).
+  Namensfrage erscheint beim Start wie bisher (Regel 3, SRT-Regel 43; Nachweis: Smoke
+  stable-overall.spec.js mit vorbereitetem Spielstand).
 - [ ] Alle 8 Boxen belegt: Sind alle Bedingungen erfüllt und alle Einzüge erfolgt, gibt es keine
-  freie Box mehr; jede Bedingung hat genau ein Pferd gebracht (Regel 25).
+  freie Box mehr; jede Bedingung hat genau ein Pferd gebracht (Regel 25; Nachweis: Smoke
+  stable-overall.spec.js).
 - [ ] Zwei Bedingungen gleichzeitig erfüllt (im selben Ritt): Beide Pferde ziehen beim nächsten
-  Öffnen des Stalls ein, nacheinander, in Reihenfolge der Box-Nummer (Regeln 8, 25).
+  Öffnen des Stalls ein, nacheinander, in Reihenfolge der Box-Nummer (Regeln 8, 25; Nachweis: Smoke
+  stable-overall.spec.js).
 - [ ] Bedingung im freien Modus erfüllt (z. B. 3. Auszeichnung durch „Springmaus"): kurze
-  Einblendung ohne Unterbrechung; der Einzug findet beim nächsten Öffnen des Stalls statt
-  (Regel 26).
+  Einblendung ohne Unterbrechung; der Einzug findet beim nächsten Öffnen des Stalls statt (Regel 26;
+  Nachweis: Smoke stable-overall.spec.js).
 - [ ] Bedingung in der Nahansicht erfüllt (5. bzw. 15. Versorgung): kurze Einblendung; der Einzug
-  findet beim Wechsel in die Gasse statt (Regeln 8, 24, 26).
+  findet beim Wechsel in die Gasse statt (Regeln 8, 24, 26; Nachweis: Smoke stable-overall.spec.js).
 - [ ] App während des Reitens geschlossen oder neu geladen: Bedürfnisse, die schon entstanden sind,
-  bleiben; sonst ändert sich nichts (Regel 14).
+  bleiben; sonst ändert sich nichts (Regel 14; Nachweis: Smoke stable-overall.spec.js mit Neuladen
+  der Seite während des Ritts).
 - [ ] Pferd mit offenen Bedürfnissen wird erneut geritten: Entstehen erneut Bedürfnisse, sind wieder
-  alle vier offen; der Versorgt-Zähler ändert sich dadurch nicht (Regeln 14, 24).
+  alle vier offen; der Versorgt-Zähler ändert sich dadurch nicht (Regeln 14, 24; Nachweis: Smoke
+  stable-overall.spec.js).
 - [ ] Pflege abgebrochen: Verlässt das Kind den Stall mitten im Putzen oder schließt die App, bleibt
   der erreichte Zustand gespeichert; fertige Werkzeuge und Körperstellen sind beim nächsten Besuch
-  noch fertig (Regel 32).
+  noch fertig (Regel 32; Nachweis: Smoke stable-overall.spec.js mit Neuladen der Seite).
 - [ ] Trockenführen oder Abspritzen vorzeitig beendet oder App dabei geschlossen: „verschwitzt"
-  bleibt erfüllt, und das Pferd steht in seiner Box (Regel 22).
-- [ ] Nur ein Pferd im Stall: Beide Pfeile der Nahansicht sind ausgegraut und ohne Wirkung
-  (Regel 6).
+  bleibt erfüllt, und das Pferd steht in seiner Box (Regel 22; Nachweis: Smoke
+  stable-overall.spec.js mit Neuladen der Seite).
+- [ ] Nur ein Pferd im Stall: Beide Pfeile der Nahansicht sind ausgegraut und ohne Wirkung (Regel 6;
+  Nachweis: Smoke stable-overall.spec.js).
 - [ ] Speichern nicht möglich: Der Stall funktioniert in der Sitzung weiter (Pflege,
   Versorgt-Zähler, Einzug, Wahl des Pferdes); der Hinweis erscheint wie bisher einmal je Sitzung
-  (SRT-Regel 46).
+  (SRT-Regel 46; Nachweis: Smoke stable-overall.spec.js mit gesperrtem Speicher).
 - [ ] Kein 3D möglich: Beim App-Start erscheint wie bisher der kindgerechte Hinweis statt der ganzen
-  App, also auch statt des Stalls (SRT-Regel 7).
+  App, also auch statt des Stalls (SRT-Regel 7; Nachweis: Smoke stable-overall.spec.js mit
+  gesperrtem WebGL).
 - [ ] Offline: Nach dem ersten vollständigen Laden funktioniert ohne Internetverbindung alles: Stall
-  öffnen, pflegen, Einzug, Reiten aus dem Stall und „Zum Stall" (SRT-Regel 5).
+  öffnen, pflegen, Einzug, Reiten aus dem Stall und „Zum Stall" (SRT-Regel 5; Nachweis: Smoke
+  stable-overall.spec.js im Offline-Modus des Browsers).
 
 ### Leistung und Grafikspeicher
 - [ ] Die Prüf-Seite des Stalls fährt auf jeder der drei Grafikstufen eine feste Tour mit ihrem
   festen Beispiel-Bestand (8 belegte Boxen, Pferde und Ponys gemischt): Gasse entlang aller 8 Boxen,
   Nahansicht von Pferd und Pony, Putzen, Trockenführen, Abspritzen, Einzug und Satteln. Je Ansicht
-  zeigt sie Bildrate, Bildzeit, Draw Calls, Dreiecke und die Speicher-Abschätzung (Regel 9).
+  zeigt sie Bildrate, Bildzeit, Draw Calls, Dreiecke und die Speicher-Abschätzung (Regel 9;
+  Nachweis: Smoke stable-harness.spec.js).
 - [ ] Auf jeder Stufe bleiben die Messwerte der Tour innerhalb der Budgets der Architektur für
-  Dreiecke und Draw Calls (Regel 9).
+  Dreiecke und Draw Calls (Regel 9; Nachweis: Unit-Test stable-budget.test.js und Smoke
+  stable-harness.spec.js).
 - [ ] Mit 8 belegten Boxen, Pferde und Ponys gemischt, braucht der Stall laut Speicher-Abschätzung
   auf keiner Stufe mehr Grafikspeicher als der Reitplatz auf derselben Stufe. Das gilt auch, nachdem
-  eine Stufe an die vorsichtige Grenze des Geräts angepasst wurde (Regel 9, SRT-Regel 4).
+  eine Stufe an die vorsichtige Grenze des Geräts angepasst wurde (Regel 9, SRT-Regel 4; Nachweis:
+  Unit-Test stable-budget.test.js und Smoke stable-harness.spec.js).
 - [ ] Aus STA-025a übernommen (Koordinator-Entscheid 2026-12-06): Die Prüf-Seite kennt den
-  Parameter `shot` (feste Kamera aus der Kamera-Tabelle von STA-025a). Ein Smoke prüft je Stufe und
-  je fester Kamera, mit geladenen und mit blockierten Medien: im Messbild A „Stall ohne Pferde"
-  `renderer.info.render.triangles` ≤ `STABLE_LIMITS[level].staticTriangles`, im Messbild B
-  `renderer.info.render.calls` ≤ `STABLE_LIMITS[level].drawCalls`, im Bild mit dem Beispiel-Bestand
-  `renderer.info.render.triangles` ≤ `STABLE_LIMITS[level].triangles`; Dreiecke (A), Draw Calls (B)
-  und Shader-Programme sind mit blockierten Medien gleich wie mit geladenen (Regeln 9, 10).
+  Parameter shot (feste Kamera aus der Kamera-Tabelle von STA-025a). Je Stufe und je fester Kamera,
+  mit geladenen und mit blockierten Medien, gilt: Im Messbild A „Stall ohne Pferde" liegen die
+  gezeichneten Dreiecke höchstens bei der statischen Dreiecks-Obergrenze der Stufe, im Messbild B
+  die Draw Calls höchstens bei der Draw-Call-Obergrenze der Stufe und im Bild mit dem
+  Beispiel-Bestand die Dreiecke höchstens bei der Dreiecks-Obergrenze der Stufe (Obergrenzen aus
+  STABLE_LIMITS der Architektur). Dreiecke in A, Draw Calls in B und Shader-Programme sind mit
+  blockierten Medien gleich wie mit geladenen (Regeln 9, 10; Nachweis: Smoke
+  stable-harness.spec.js mit shot je Stufe und Kamera).
 - [ ] Die Obergrenze für Dreiecke und die Speicher-Abschätzung des vollen Stalls sind mit den echten
-  Kennzahlen von Decke, Sattel und Zaum gerechnet statt mit dem festen Ansatz. Auch damit bleibt
-  der Stall auf jeder Stufe innerhalb der Obergrenzen der Architektur und braucht nicht mehr
-  Grafikspeicher als der Reitplatz (Regel 9).
+  Kennzahlen von Decke, Sattel und Zaum gerechnet statt mit dem festen Ansatz. Auch damit bleibt der
+  Stall auf jeder Stufe innerhalb der Obergrenzen der Architektur und braucht nicht mehr
+  Grafikspeicher als der Reitplatz (Regel 9; Nachweis: Unit-Test stable-budget.test.js).
 - [ ] Die Abweichung zwischen den echten Kennzahlen von Decke, Sattel und Zaum und dem festen Ansatz
-  ist im PR in Zahlen genannt (Regel 9).
+  ist im PR in Zahlen genannt (Regel 9; Nachweis: Unit-Test stable-budget.test.js rechnet beide
+  Werte; die Abweichung in Zahlen steht im PR).
 - [ ] Stall und Reitplatz liegen nie gleichzeitig im Grafikspeicher: Nach jedem Wechsel sind von der
   verlassenen Szene keine Geometrien und Texturen mehr im Grafikspeicher. Das gilt für jeden Weg in
   den Stall (Hauptmenü, „Zum Stall", „Zurück" aus der Parcours-Auswahl) und jeden Weg hinaus
-  (Hauptmenü, „Freier Modus", „Parcours") (Regel 9).
+  (Hauptmenü, „Freier Modus", „Parcours") (Regel 9; Nachweis: Smoke stable-overall.spec.js über
+  gpuMemory im Testhaken).
 - [ ] Zehn Wechsel hin und her zwischen Reiten und Stall lassen den Grafikspeicher nicht wachsen:
   Nach dem zehnten Wechsel liegen nicht mehr Geometrien und Texturen im Grafikspeicher als nach dem
-  ersten (Regel 9).
+  ersten (Regel 9; Nachweis: Smoke stable-overall.spec.js über gpuMemory im Testhaken).
 - [ ] Der Stall nutzt die beim Reiten erreichte bzw. eingestellte Grafikstufe. Nach einem
   Stallbesuch ist die Stufe dieselbe wie davor, egal wie lange er dauert, mit „Automatisch" und mit
   manuell gewählter Stufe, sofern im Stall die 3D-Darstellung nicht verloren ging (dann Regel 10)
-  (Regel 9).
+  (Regel 9; Nachweis: Smoke stable-overall.spec.js über level im Testhaken).
 - [ ] Ist die Bildraten-Anzeige eingeschaltet, zeigt sie die Bildrate in jeder Ansicht des Stalls
-  (Regel 9).
+  (Regel 9; Nachweis: Smoke stable-overall.spec.js).
 - [ ] Geräte-Messung: Ein Messprotokoll mit Gerät, Browser, Stufe und den Messwerten je Ansicht
   liegt vor und belegt, dass der Stall auf einem echten Tablet auf der beim Reiten automatisch
   erreichten Stufe über die Tour im Mittel mindestens 50 fps erreicht. Oder die fehlende Messung ist
-  im PR benannt, und ein Folge-Ticket (Messung am Tablet) ist angelegt (Regel 9, SRT-Regel 3).
+  im PR benannt, und ein Folge-Ticket (Messung am Tablet) ist angelegt (Regel 9, SRT-Regel 3;
+  Nachweis: Messprotokoll im PR bzw. Folge-Ticket).
 - [ ] Nach einem Stallbesuch laufen Parcours und freier Modus wie davor: Der Reitplatz erscheint
   vollständig auf der Stufe, die nach dem Stallbesuch gilt, und Automatik, Stufenwechsel und
-  Absturzschutz verhalten sich beim Reiten wie bisher (Regel 9, SRT-Regel 4).
+  Absturzschutz verhalten sich beim Reiten wie bisher (Regel 9, SRT-Regel 4; Nachweis: Smoke
+  stable-overall.spec.js).
 
 ### Absturzschutz
 - [ ] Geht die 3D-Darstellung im Stall verloren, erscheint die Hinweis-Ebene über dem Stall, nach
   Zeitablauf mit „Bitte lade die Seite neu" und Button. Das gilt in Gasse, Nahansicht, bei offener
   Auswahl, während Trockenführen und Abspritzen, während eines Einzugs, in den Stall-Tipps, in
-  „Aussehen/Name" und in der Wahl nach „Reiten" (Regel 10).
+  „Aussehen/Name" und in der Wahl nach „Reiten" (Regel 10; Nachweis: Smoke stable-overall.spec.js).
 - [ ] Geht die 3D-Darstellung verloren, während der Stall geladen wird, erscheint dieselbe
   Hinweis-Ebene. Kommt die Darstellung zurück, öffnet sich der Stall wie sonst; das gilt für alle
-  drei Einstiege (Regeln 8, 10).
+  drei Einstiege (Regeln 8, 10; Nachweis: Smoke stable-overall.spec.js).
 - [ ] Nach der Wiederherstellung ist der Stall im selben Zustand weiter bedienbar: dieselbe Ansicht,
   dieselbe Box, dieselbe offene Auswahl, dasselbe gewählte Werkzeug oder Futter; Bedürfnisse und
   Putz-Fortschritt sind unverändert; in der Wahl nach „Reiten" steht das Pferd weiter gesattelt und
   ohne sichtbare Decke. Anders ist es nur bei einem laufenden Ablauf und einem laufenden Einzug (die
-  beiden nächsten Kriterien) (Regeln 10, 28).
+  beiden nächsten Kriterien) (Regeln 10, 28; Nachweis: Smoke stable-overall.spec.js).
 - [ ] Geht die 3D-Darstellung während Trockenführen oder Abspritzen verloren, endet der Ablauf wie
   mit „Zurück": Nach der Wiederherstellung steht das Pferd in seiner Box, die Auswahl ist
-  geschlossen, und „verschwitzt" bleibt erfüllt (Regeln 10, 22).
+  geschlossen, und „verschwitzt" bleibt erfüllt (Regeln 10, 22; Nachweis: Smoke
+  stable-overall.spec.js).
 - [ ] Geht die 3D-Darstellung während eines Einzugs verloren, gilt der Einzug als abgeschlossen:
   Nach der Wiederherstellung steht das Pferd in seiner Box, Krippe und Tränke der Box sind gefüllt,
   es folgt „Aussehen/Name" mit „Weiter", und der Einzug wiederholt sich nicht (Regeln 10, 15, 26,
-  27).
+  27; Nachweis: Smoke stable-overall.spec.js).
 - [ ] Die Folgen für die Grafikstufe sind dieselben wie beim Reiten: Mit „Automatisch" gilt danach
   „Niedrig" (gespeichert). Bei manuell gewählter Stufe über „Niedrig" zeigt die Hinweis-Ebene
   zusätzlich den Hinweis, die Grafik niedriger zu stellen. Ein Verlust im Hintergrund oder kurz nach
-  der Rückkehr zählt nicht (Regel 10, SRT-Regel 4).
+  der Rückkehr zählt nicht (Regel 10, SRT-Regel 4; Nachweis: Smoke stable-overall.spec.js).
 - [ ] Der Absturzschutz gilt im Stall wie beim Reiten: Wird das Spiel im Stall unerwartet beendet,
   zählt das beim nächsten Start wie ein Verlust der 3D-Darstellung; ein normales Schließen zählt
-  nicht (Regel 10, SRT-Regel 4).
+  nicht (Regel 10, SRT-Regel 4; Nachweis: Unit-Test crash-guard.test.js und Smoke
+  stable-overall.spec.js).
 
 ### Größen in allen Ansichten
 - [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist in keiner Ansicht des Stalls ein Button
   verdeckt, abgeschnitten oder nur durch Scrollen erreichbar: Gasse, Nahansicht, die vier Auswahlen,
   Wahl nach „Reiten", Abschnitt „Stall" der Tipps und Hinweis-Ebene. Geprüft bei 568 × 320 Pixeln,
-  bei einer Tablet-Größe und bei einer PC-Größe (Regel 36).
+  bei einer Tablet-Größe und bei einer PC-Größe (Regel 36; Nachweis: Smoke stable-overall.spec.js
+  bei 568 × 320, Tablet- und PC-Größe über buttons im Testhaken).
 - [ ] In „Aussehen/Name" (aus der Nahansicht und nach einem Einzug) scrollt bei kleinen Fenstern
   höchstens die Liste der Wahl-Buttons. „Zurück" bzw. „Weiter", das Namensfeld und das ganze Pferd
-  bleiben bis hinunter zu 568 × 320 Pixeln sichtbar (Regel 36).
+  bleiben bis hinunter zu 568 × 320 Pixeln sichtbar (Regel 36; Nachweis: Smoke
+  stable-overall.spec.js bei 568 × 320 über buttons im Testhaken).
 - [ ] Bei 568 × 320 Pixeln ist in der Ergebnisanzeige (mit neuen Auszeichnungen, zwei Zeilen für
   neue Pferde und „Zum Stall") und im Pausemenü (mit „Zum Stall") kein Button verdeckt, und keiner
-  braucht Scrollen (Regel 36).
+  braucht Scrollen (Regel 36; Nachweis: Smoke stable-overall.spec.js bei 568 × 320 über buttons im
+  Testhaken).
 - [ ] In der Nahansicht und bei jeder offenen Auswahl bleiben alle 14 Körperstellen aus Regel 19,
   das Maul, die Tränke und die Box frei von Buttons, für Pferd und Pony, bis hinunter zu 568 × 320
-  Pixeln (Regel 36).
+  Pixeln (Regel 36; Nachweis: Smoke stable-overall.spec.js bei 568 × 320 über spots, anchors und
+  buttons im Testhaken).
 - [ ] Alle 14 Körperstellen sind in der Nahansicht bei Pferd und Pony erreichbar, ohne das Pferd zu
-  drehen, auch bei 568 × 320 Pixeln (Regeln 19, 36).
+  drehen, auch bei 568 × 320 Pixeln (Regeln 19, 36; Nachweis: Smoke stable-overall.spec.js bei 568 ×
+  320 über spots im Testhaken).
 - [ ] Die sieben Buttons der Nahansicht, alle Buttons der vier Auswahlen und die Buttons „Freier
   Modus" und „Parcours" der Wahl nach „Reiten" sind mindestens 64 × 64 Pixel groß und haben
-  sichtbaren Abstand; „Reiten" ist der größte der sieben (Regel 36).
+  sichtbaren Abstand; „Reiten" ist der größte der sieben (Regel 36; Nachweis: Smoke
+  stable-overall.spec.js über buttons im Testhaken).
 - [ ] „Zurück", „Weiter", der ?-Button, die Pfeil-Buttons und die Wahl-Buttons in „Aussehen/Name"
-  sind mindestens 44 × 44 Pixel groß (Regel 36).
+  sind mindestens 44 × 44 Pixel groß (Regel 36; Nachweis: Smoke stable-overall.spec.js über buttons
+  im Testhaken).
 
 ### Sicht-Prüfung
 - [ ] Bilder der Tour auf allen drei Stufen liegen je Ansicht vor. Sie zeigen den festen
@@ -358,9 +401,11 @@ der Prüf-Seite ablegt; Doku mit dem Prüf-Skript check-stable-docs.mjs.
   oder Türen zu ragen (Regeln 4, 12, 15; Nachweis: Größe und Lage in der Box über debugState in
   Smoke stable-overall.spec.js, sonst die Bilder).
 - [ ] In den Bildern ist jede der sieben Fellfarben als eigene Fellfarbe erkennbar: Fuchs, Brauner,
-  Rappe, Schimmel, Schecke, Falbe, Palomino (Regel 11).
+  Rappe, Schimmel, Schecke, Falbe, Palomino (Regel 11; Nachweis: Bilder aus Smoke
+  stable-overall.spec.js und Sicht-Prüfung im PR).
 - [ ] In den Bildern sind die drei Zustände der Box auf einen Blick zu unterscheiden: schmutzig,
-  ausgemistet, sauber (Regel 21).
+  ausgemistet, sauber (Regel 21; Nachweis: Bilder aus Smoke stable-overall.spec.js und Sicht-Prüfung
+  im PR).
 - [ ] In den Bildern von „Niedrig" und „Mittel" ist nur das Pferd vor der Kamera bzw. in der
   Nahansicht voll dargestellt; die übrigen sind ruhig und vereinfacht und zeigen keine Bedürfnisse.
   Auf „Hoch" bewegen sich alle Pferde (Regeln 9, 15; Nachweis: Darstellung je Pferd über debugState
@@ -376,7 +421,7 @@ der Prüf-Seite ablegt; Doku mit dem Prüf-Skript check-stable-docs.mjs.
 - [ ] Krippe und Tränke zeigen in den Bildern das Bedürfnis, auf jeder Stufe und in jeder belegten
   Box: Beim Pferd mit allen offenen Bedürfnissen ist die Krippe leer, und in der Tränke steht wenig
   Wasser. Bei den Pferden ohne Hunger und Durst liegt Heu in der Krippe, und die Tränke ist gefüllt
-  (Regel 15).
+  (Regel 15; Nachweis: Bilder aus Smoke stable-overall.spec.js und Sicht-Prüfung im PR).
 - [ ] Decke: Ein Pferd mit Decke trägt sie in den Bildern von Gasse und Nahansicht sichtbar, auch
   als ruhig dargestelltes Pferd auf „Niedrig" und „Mittel" (Regeln 9, 22; Nachweis: Feld
   blanketVisible in Smoke stable-overall.spec.js, dazu die Bilder).
@@ -392,21 +437,22 @@ der Prüf-Seite ablegt; Doku mit dem Prüf-Skript check-stable-docs.mjs.
   34, 36, 37; Nachweis: Prüf-Skript check-stable-docs.mjs für den Status der Tickets, für das
   Verhalten Smoke stable-overall.spec.js und die Smoke-Dateien der genannten Tickets).
 - [ ] Jede Zeile der Liste „Auswirkungen auf den Springreiten-Trainer" des Stall-Konzepts ist im
-  Konzept des Springreiten-Trainers vollständig umgesetzt: die beiden genannten Nicht-Ziele und
-  jede genannte Regel mit allen in der Zeile genannten Teilen (SRT-Regeln 4, 9, 13, 14, 24, 35, 38,
-  40, 43, 44, 48, 49, 51, 53, 54, 55, 56).
+  Konzept des Springreiten-Trainers vollständig umgesetzt: die beiden genannten Nicht-Ziele und jede
+  genannte Regel mit allen in der Zeile genannten Teilen (SRT-Regeln 4, 9, 13, 14, 24, 35, 38, 40,
+  43, 44, 48, 49, 51, 53, 54, 55, 56; Nachweis: Prüf-Skript check-stable-docs.mjs).
 - [ ] Bei jeder Regel, die mehrere Tickets nacheinander geändert haben, stehen im Endstand die Sätze
   aller beteiligten Tickets; kein späteres Ticket hat einen früheren Satz entfernt (SRT-Regeln 4,
-  24, 35, 43, 48, 53, 54).
+  24, 35, 43, 48, 53, 54; Nachweis: Prüf-Skript check-stable-docs.mjs).
 - [ ] Das Konzept des Springreiten-Trainers nennt bei seinen Begriffen einen Verweis auf
   „Reiteinheit" und „reine Reitzeit" im Stall-Konzept; der Begriff „Ritt" ist dort unverändert
-  (Regel 14).
+  (Regel 14; Nachweis: Prüf-Skript check-stable-docs.mjs).
 - [ ] Alle Verweise zwischen beiden Konzepten (Regel-Nummern und Abschnitte) zeigen auf vorhandene
   Regeln und Abschnitte (SRT-Regeln 4, 9, 13, 14, 24, 35, 38, 40, 43, 44, 48, 49, 51, 53, 54, 55,
-  56).
+  56; Nachweis: Prüf-Skript check-stable-docs.mjs).
 - [ ] README, Projektregeln und SRT-Architektur nennen den Stall an den im Scope genannten Stellen:
   Prüf-Seite, Speicherstand, Schichten, Szenen-Slots, Spielstand mit Migration, Bedienungs-Tipps,
-  Stall-Atmosphäre und Speicher-Abschätzung (Regel 9, SRT-Regeln 4, 44, 51).
+  Stall-Atmosphäre und Speicher-Abschätzung (Regel 9, SRT-Regeln 4, 44, 51; Nachweis: Prüf-Skript
+  check-stable-docs.mjs).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 10, 36 sowie für Gesamt-Ablauf und

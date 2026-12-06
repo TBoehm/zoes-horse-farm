@@ -77,6 +77,13 @@ zeigt in der Box die Ruhe-Haltung, die zu seinen offenen Bedürfnissen passt.
   Zeit (Spielwert). Ob ein Fell nass ist, wird nicht gespeichert.
 - In: `setRoster` während eines laufenden Ablaufs stört den Ablauf nicht; ein eingezogenes Pferd
   übernimmt `setRoster` ohne Sprung.
+- In: Zusammenspiel von Einzug und Bestand (Architektur „Einzug und `setRoster`", Review-Runde 2
+  der Umplanung, 2026-12-06): Seit STA-013a legt `setRoster` ein Pferd, das im Bestand steht und in
+  der Szene fehlt, sofort in seiner Box an. Für den Einzug als Ablauf ruft der Aufrufer (STA-022b)
+  zwischen dem Dienst `moveIn` und `play('moveIn')` kein `setRoster` auf und führt den Bestand erst
+  nach dem Einzug nach. Wird `play('moveIn')` trotzdem für ein Pferd gestartet, das schon in seiner
+  Box steht (etwa nach einem Nachführen dazwischen), übernimmt der Ablauf dieses Pferd: Es steht
+  zu Beginn am Eingang der Gasse, und es gibt nie zwei Pferde für dieselbe Box.
 - In: `debugState()` meldet laufende Abläufe (`runPlaying`) und nasses Fell (`wet`) für die neuen
   Abläufe.
 - In: Prüf-Seite (`render-harness.js`, angelegt von STA-013a): Tour um Trockenführen, Abspritzen
@@ -105,6 +112,13 @@ Pferde in den Boxen:
 - [ ] Wird der Bestand nach einem Einzug nachgeführt, bleibt das eingezogene Pferd ohne Sprung an
   seinem Platz stehen, und Krippe und Tränke seiner Box sind gefüllt (Regeln 15, 27; Nachweis:
   Unit-Test stable-scene.test.js über debugState).
+- [ ] Wird ein Einzug für ein Pferd gestartet, das über den Bestand schon in seiner Box steht,
+  übernimmt der Einzug genau dieses Pferd: Mit dem Beginn des Einzugs steht es am Eingang der
+  Stallgasse und nicht mehr in der Box, und zu keinem Zeitpunkt gibt es zwei Pferde für dieselbe
+  Box. Wird der Bestand
+  zwischen dem Speichern des Einzugs und seinem Beginn nicht nachgeführt, erscheint das Pferd erst
+  mit dem Einzug (Regeln 26, 27; Nachweis: Unit-Test stable-scene.test.js über debugState und die
+  Zahl der Pferde der Szene).
 
 Pflege-Zustand aus dem Bestand:
 - [ ] Ist bei einem voll dargestellten Pferd Hunger offen, hält es den Kopf zum Futter an der

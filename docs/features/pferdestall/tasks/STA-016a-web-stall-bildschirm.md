@@ -44,7 +44,7 @@ Ist:
 - Die Bausteine aus Zwischen-Release 1 (Wellen 0 bis 2) und aus STA-013a und STA-014a sind fertig,
   aber nirgends zu sehen: Navigation (STA-003), Szenen-Wechsel (STA-004), Klang (STA-006),
   Spielstand mit mehreren Pferden und Stall-Dienst (STA-007), Stall-Szene mit Pferden, Kamera,
-  Schnittansicht und Satteln (STA-012, STA-013a), Box-Treffer und Zeiger-Auswertung (STA-014a).
+  Schnittansicht und Satteln (STA-012, STA-013a), Box-Treffer und Zeiger-Fläche mit Tipp (STA-014a).
 - Die Bewegungen des Pferdes zu den Reaktionen (STA-011) gibt es noch nicht: `emote` des
   Stall-Pferds liefert die Dauer 0 und zeigt nichts. Die Treffer am Pferd (STA-014b) gibt es noch
   nicht.
@@ -91,7 +91,12 @@ verfügbar). Fehlt einem späteren Ticket an einer festen Schnittstelle etwas, g
 dort: Es erweitert sie nur additiv, nennt das in seinem Bericht und trägt es in der Architektur
 nach.
 
-Stand in Release 2 (wird so ausgeliefert; Architektur „Release 2 – reduziertes Verhalten"):
+Stand in Release 2 (wird so ausgeliefert; Architektur „Release 2 – reduziertes Verhalten"). Was
+nur in Release 2 gilt (vier Buttons ausgegraut, Einzugs-Schritt sofort abgeschlossen, kein
+?-Button), prüft die eigene Smoke-Datei `tests/smoke/stable-release2.spec.js`, je Zustand ein
+eigener `test`-Block; das Ticket, das einen Zustand aufhebt, entfernt seinen Block (siehe
+Datei-Ownership). `tests/smoke/stable.spec.js` prüft nur Verhalten, das auch im Endstand gilt
+(Review-Runde 2 der Umplanung, 2026-12-06):
 - „Aussehen/Name" funktioniert ganz. „Streicheln" funktioniert per Button: Das Hand-Symbol streicht
   an der Streichel-Stelle (`anchors(box).pet`, STA-013a) über Hals und Schulter, das Pferd schnaubt,
   und ein kurzer freundlicher Text erscheint. Die Bewegung „stupsen" wird aufgerufen, ist aber erst
@@ -137,14 +142,22 @@ Datei-Ownership laut Architektur:
   STA-016b (je nur die Teile, die STA-016b laut seinem Scope ergänzt). `selections.js` legt
   STA-016b an. `stable-icons.js`, `stable-layout.js` und `tests/smoke/stable.spec.js` gehören
   diesem Ticket. Kein späteres Ticket ändert diese Dateien, auch STA-023 nicht: STA-017 bis STA-023
-  füllen nur ihre feste Datei.
+  füllen nur ihre feste Datei. `stable.spec.js` prüft deshalb nur Verhalten, das auch nach
+  STA-018 bis STA-023 gilt.
+- `tests/smoke/stable-release2.spec.js` legt dieses Ticket an, mit je einem eigenen `test`-Block für
+  „Füttern ausgegraut", „Putzen ausgegraut", „Box ausgegraut", „Nach dem Ritt ausgegraut",
+  „Einzugs-Schritt ohne Animation sofort abgeschlossen" und „kein ?-Button". Danach entfernt jedes
+  aufhebende Ticket genau seinen Block: STA-018 („Füttern"), STA-019 („Putzen"), STA-020 („Box",
+  „Nach dem Ritt"), STA-022b (Einzugs-Schritt), STA-023 (?-Button; danach ist die Datei leer, und
+  STA-023 löscht sie). STA-018 bis STA-020 dürfen das parallel tun, weil jedes nur seinen Block
+  ändert.
 - `appearance-editor.js` legt dieses Ticket an (eine Fassung); danach ändert es nur STA-017.
 - `ride-screen.js` ändert dieses Ticket nicht (Kette: STA-007, STA-008, STA-015, STA-021, STA-022b).
 - `src/adapters/platform/test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
   Szenenwechsel), STA-025a (`stable()` mit genau dem Feld `assets`, gelesen aus
   `debugState().assets` der Stall-Szene), STA-013a (Einstieg `harness=stable`), dieses Ticket
-  (`stable()` mit allen Feldern außer `spots`, `stableEnter()`) und STA-016b (das Feld `spots` und
-  `stableTestSelection()`). Die übrigen Felder des Testhakens tragen deshalb schon hier, was die
+  (`stable()` mit allen Feldern außer `spots`, `stableEnter()`, `stableUnavailable()`) und STA-016b
+  (das Feld `spots` und `stableTestSelection()`). Die übrigen Felder des Testhakens tragen deshalb schon hier, was die
   Smoke-Dateien von STA-017 bis STA-024 brauchen.
 - `tests/smoke/profile.spec.js` ändern nacheinander STA-001, STA-007, dieses Ticket, STA-022a und
   STA-022b.
@@ -362,6 +375,10 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
     (Körperstellen über `spotPoints(box)` aus STA-014b) ergänzt STA-016b.
   - `__zhfTest.stableEnter(entry, facts)` startet die Navigation neu mit überschriebenen Fakten
     (siehe Kontext, Prüfweg für den Einzugs-Schritt).
+  - `__zhfTest.stableUnavailable(name)` lässt die Auswahl `name` (`feed`, `groom`, `box`,
+    `afterRide`) bis zum Verlassen des Stalls `available: false` melden, auch wenn ihr Inhalt
+    verfügbar ist. So prüft `stable.spec.js` „ausgegraut, öffnet nichts" unabhängig davon, ob der
+    Inhalt schon da ist; im Spiel gibt es das nie.
 - In, Texte und Styles: `i18n/stable.js` (von STA-001 angelegt; Deutsch und Englisch; Texte dieses
   Tickets) und `styles/stable.css` (neu). In beiden legt dieses Ticket je späterem Ticket (STA-016b,
   STA-017 bis STA-023) einen eigenen Abschnitt an, getrennt durch Kommentarzeile und Leerzeilen.
@@ -382,7 +399,12 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
   Einzugs-Schritt). Sie wartet auf `settled` statt auf feste Zeiten. Sie weist für STA-014a Ende zu
   Ende nach, dass Ziehen im Bild die Seite nicht scrollt und nicht zoomt (über die Bühne in Gasse
   und Nahansicht; mit der Hand: STA-016b; ab dem Button: STA-018 bis STA-020). Jedes spätere Ticket
-  legt eine eigene Datei `tests/smoke/stable-<thema>.spec.js` an. `tests/smoke/profile.spec.js`
+  legt eine eigene Datei `tests/smoke/stable-<thema>.spec.js` an. Dazu legt dieses Ticket
+  `tests/smoke/stable-release2.spec.js` an (nur der Stand von Release 2; Blöcke und Kette siehe
+  Datei-Ownership). Damit `stable.spec.js` auch nach STA-022a und STA-023 grün bleibt, setzen ihre
+  vorbereiteten Spielstände `settings.stableHelpSeen: true` (Feld aus STA-007) und enthalten keine
+  erfüllte Bedingung mit freier Box; einzige Ausnahme ist der Prüfzugang für den Einzugs-Schritt.
+  `tests/smoke/profile.spec.js`
   anpassen: Menü-Reihenfolge mit „Stall"; die Fälle zu „Mein Pferd" entfallen dort, ihr Inhalt wird
   in der Stall-Smoke geprüft (Kette der Datei: STA-001, STA-007, dieses Ticket, STA-022a, STA-022b).
 - In: SRT-Konzept anpassen: Nicht-Ziel „weitere Spielbereiche … mehrere eigene Pferde" (verweist auf
@@ -423,8 +445,8 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
 - Out: Zeichen offener Bedürfnisse am Pferd, Zustand der Box, Krippe und Tränke in der Szene: Der
   Bestand setzt sie (STA-013a; Darstellung STA-010 und STA-012). Dieses Ticket übergibt nur den
   Bestand.
-- Out: Kamera, Aus- und Einblenden der Vorderwand (STA-013a). Treffer und Zeiger-Auswertung
-  (STA-014a, Treffer am Pferd STA-014b). Bewegungen des Pferdes zu den Reaktionen (STA-011), Glanz
+- Out: Kamera, Aus- und Einblenden der Vorderwand (STA-013a). Box-Treffer und Zeiger-Fläche
+  (STA-014a); Treffer am Pferd und Strich-Auswertung (STA-014b). Bewegungen des Pferdes zu den Reaktionen (STA-011), Glanz
   des Fells (STA-010), die Klänge selbst (STA-006).
 - Out: Wirkung der Pflege, auch dass Streicheln kein Bedürfnis erfüllt (STA-002). Speichern
   (STA-007).
@@ -518,9 +540,14 @@ Nahansicht:
 - [ ] Die Bedürfnis-Symbole sind neutral gestaltet (kein Rot, kein Blinken, kein Ausrufezeichen),
   und kein Text im Stall ist traurig, vorwurfsvoll oder drängend (Regel 15; Nachweis: Smoke
   stable.spec.js).
-- [ ] In Release 2 sind „Füttern", „Putzen", „Box" und „Nach dem Ritt" ausgegraut: Solange der
-  Inhalt ihrer Auswahl nicht verfügbar ist, stehen sie an ihrem Platz, sehen ausgegraut aus und
-  öffnen nichts; im Testhaken stehen sie als ausgegraut (Regel 6; Nachweis: Smoke stable.spec.js).
+- [ ] Meldet eine Auswahl, dass ihr Inhalt nicht verfügbar ist, steht ihr Button an seinem Platz,
+  sieht ausgegraut aus, ist an mehr als der Farbe als ausgegraut erkennbar und öffnet nichts; im
+  Testhaken steht er als ausgegraut. Geprüft für jeden der vier Buttons „Füttern", „Putzen", „Box"
+  und „Nach dem Ritt" (Regel 6; Nachweis: Smoke stable.spec.js mit dem Testhaken
+  stableUnavailable).
+- [ ] Release 2: Mit dem leeren Inhalt der vier Auswahlen sind „Füttern", „Putzen", „Box" und „Nach
+  dem Ritt" im Spiel ausgegraut und öffnen nichts (Regel 6, reduziert bis STA-018 bis STA-020;
+  Nachweis: Smoke stable-release2.spec.js, je Button ein eigener Block).
 - [ ] Die Pfeil-Buttons und am PC die Pfeiltasten wechseln in der Nahansicht zur Nahansicht des
   nächsten belegten Pferdes in dieser Richtung; freie Boxen werden übersprungen (Regel 6; Nachweis:
   Smoke stable.spec.js).
@@ -609,9 +636,10 @@ Größen und Farben:
   mindestens 64 × 64 Pixeln und „Zurück", ohne dass die beiden Kriterien davor verletzt werden
   (Regel 36; Nachweis: Unit-Test stable-layout.test.js bei 568 × 320).
 - [ ] In Gasse und Nahansicht bleibt bis hinunter zu 568 × 320 Pixeln im Querformat ein Platz von
-  mindestens 44 × 44 Pixeln für den ?-Button frei, den kein anderer Button belegt. Einen ?-Button
-  zeigt der Stall noch nicht (Regel 36; Nachweis: Unit-Test stable-layout.test.js und Smoke
-  stable.spec.js bei 568 × 320).
+  mindestens 44 × 44 Pixeln für den ?-Button frei, den kein anderer Button des Stalls belegt (Regel
+  36; Nachweis: Unit-Test stable-layout.test.js und Smoke stable.spec.js bei 568 × 320).
+- [ ] Release 2: Mit dem leeren Inhalt der Stall-Tipps zeigt der Stall keinen ?-Button (Regel 37,
+  reduziert bis STA-023; Nachweis: Smoke stable-release2.spec.js).
 - [ ] „Reiten" ist grün (Button für das Weitermachen), kein Button des Stalls ist rot, und die
   Schrift auf allen Buttons hat einen Kontrast von mindestens 4,5 : 1. Jeder Button ist an Symbol
   und Beschriftung erkennbar, nicht nur an der Farbe (SRT-Regel 57; Nachweis: Smoke stable.spec.js).
@@ -678,9 +706,13 @@ Absturzschutz:
 Prüfzugang für den Einzugs-Schritt:
 - [ ] Mit eingeschalteten Testhaken lässt sich der Stall mit einem vorgegebenen anstehenden Einzug
   öffnen, wenn im vorbereiteten Spielstand die Bedingung dieser Box vermerkt und die Box noch frei
-  ist. Der Einzugs-Schritt wird dann ohne Animation sofort abgeschlossen: Das Pferd steht mit den
-  Vorgaben seiner Box in seiner Box, ist gespeichert, und „Aussehen/Name" für dieses Pferd erscheint
-  (Regel 26; Nachweis: Smoke stable.spec.js über den Testhaken für den Einstieg).
+  ist. Nach dem Ende des Einzugs-Schritts (die Smoke-Datei wartet auf settled) steht das Pferd mit
+  den Vorgaben seiner Box in seiner Box, ist gespeichert, und „Aussehen/Name" für dieses Pferd
+  erscheint (Regel 26; Nachweis: Smoke stable.spec.js über den Testhaken für den Einstieg).
+- [ ] Release 2: Der Einzugs-Schritt wird mit dem leeren bzw. von STA-022a gefüllten Inhalt des
+  Einzugs ohne Animation sofort abgeschlossen; es erscheint kein Text des Einzugs (Regel 26,
+  reduziert bis STA-022b; Nachweis: Smoke stable-release2.spec.js über den Testhaken für den
+  Einstieg).
 
 Prüfzugang für Browser-Tests:
 - [ ] Mit eingeschalteten Testhaken gibt der Stall an, ob das Spiel gerade eine Bewegung ausführt:
@@ -711,8 +743,9 @@ Sprache und Grenzfälle:
   möglich" beschrieben (SRT-Regel 7; Nachweis: Smoke stable.spec.js).
 
 ## Links
-- Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 16, 17, 18, 19, 20,
-  21, 22, 23, 26, 27, 28, 30, 32, 34, 35, 36, 37; Abschnitte „Grenzfälle",
+- Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 20, 23, 26, 28, 30,
+  32, 34, 35, 36, 37 (Regeln 19, 21 und 22 nur für die Felder des Testhakens); Abschnitte
+  „Grenzfälle",
   „Plattform-Ausprägungen", „Auswirkungen auf den Springreiten-Trainer"
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Leitideen", „Anwendungs-Dienste" (Stall-Dienst; Navigation mit den ergänzenden
@@ -727,7 +760,8 @@ Sprache und Grenzfälle:
 - Vorgänger: STA-003 (Navigation), STA-004 (Szenen-Wechsel), STA-006 (Klang), STA-007 (Spielstand,
   Stall-Dienst), STA-013a (Stall-Pferde, Kamera, Bestand, Streichel-Stelle), STA-014a (Zeiger und
   Box-Treffer)
-- Gleiche Welle (Release 2): STA-017, STA-021, STA-022a
+- Gleiche Welle (Release 2): STA-025a, STA-025b, STA-013a und STA-014a (Vorgänger), STA-017,
+  STA-021, STA-022a
 - Nachfolger: STA-016b (Streicheln mit der Hand), STA-017 („Aussehen/Name"), STA-018 (Füttern und
   Tränken), STA-019 (Putzen), STA-020 (Box und Nach dem Ritt), STA-021 (Reiten), STA-022a und
   STA-022b (neue Pferde), STA-023 (Stall-Tipps, füllt `stable-help.js`), STA-024 (Abschluss)

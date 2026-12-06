@@ -6,7 +6,7 @@ platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
 depends_on: [STA-016a, STA-014b, STA-011]
-effort: M
+effort: L
 ---
 ## Kontext
 Betroffene Produkt-Plattformen: web (alle Geräte); der native Port (Branch `kmp-cmp`) übernimmt die
@@ -37,8 +37,8 @@ Ist (nach STA-016a, STA-014b und STA-011):
   Streicheln. Das Symbol am Zeiger (`drag-ghost.js`) kennt nur die Hand und eine Streich-Bewegung.
 - Der Testhaken `__zhfTest.stable()` nennt Buttons und Anker, aber keine Körperstellen; einen
   Test-Inhalt für eine Auswahl gibt es nicht.
-- STA-014b liefert die Treffer am Pferd (`pick` mit `pet`, `spot` und weiteren) und
-  `spotPoints(box)`. STA-011 liefert die Bewegungen hinter `emote` mit ihrer Dauer, auch „stupsen"
+- STA-014b liefert die Treffer am Pferd (`pick` mit `pet`, `spot` und weiteren), `spotPoints(box)`
+  und die Strich-Auswertung (`stroke-gesture.js`) für Tipp und Ziehen an Hals und Schulter. STA-011 liefert die Bewegungen hinter `emote` mit ihrer Dauer, auch „stupsen"
   und „zufrieden".
 
 Soll:
@@ -57,14 +57,22 @@ Soll:
 Datei-Ownership laut Architektur:
 - `stable-screen.js`, `care-runner.js`, `reactions.js`, `drag-ghost.js` und `stable-pointer.js`
   ändern nacheinander STA-016a und dieses Ticket; danach kein Ticket mehr. `selections.js` legt
-  dieses Ticket an; danach ändert sie kein Ticket. `stable-icons.js`, `stable-layout.js` und
-  `tests/smoke/stable.spec.js` gehören STA-016a und bleiben unverändert.
+  dieses Ticket an; danach ändert sie kein Ticket. `stable-icons.js`, `stable-layout.js`,
+  `tests/smoke/stable.spec.js` und `tests/smoke/stable-release2.spec.js` gehören STA-016a und
+  bleiben hier unverändert: Dieses Ticket hebt keinen Release-2-Zustand im Spiel auf (die vier
+  Buttons bleiben ausgegraut, bis STA-018 bis STA-020 ihren Inhalt liefern; der Test-Inhalt
+  `stableTestSelection` gilt nur in den eigenen Smoke-Dateien).
 - `src/adapters/platform/test-hooks.js`: nach STA-016a ändert dieses Ticket nur das Feld `spots` in
   `__zhfTest.stable()` und ergänzt `__zhfTest.stableTestSelection()`; danach kein Ticket mehr.
 - `i18n/stable.js` und `styles/stable.css`: nur der Abschnitt dieses Tickets (von STA-016a
   angelegt).
 - Die festen Auswahl-Dateien ändert dieses Ticket nicht; ihre Schnittstelle legt STA-016a an, ihren
   Inhalt liefern STA-018 bis STA-020.
+
+Aufwand (Review-Runde 2 der Umplanung, 2026-12-06): L statt M. Das Ticket hat 37
+Akzeptanzkriterien, zwei neue Smoke-Dateien, mit `selections.js` eine neue Datei und Änderungen an
+sechs bestehenden Dateien (`stable-screen.js`, `care-runner.js`, `reactions.js`, `drag-ghost.js`,
+`stable-pointer.js`, `test-hooks.js`); das ist fast so viel wie das bisherige STA-016 (L).
 
 ## Ziel
 Das Kind streichelt sein Pferd direkt mit der Hand im Bild, und alle Körperstellen bleiben auch auf

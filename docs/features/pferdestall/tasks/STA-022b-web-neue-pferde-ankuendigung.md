@@ -81,6 +81,10 @@ Datei-Ownership laut Architektur:
   STA-016b und bleiben unverändert. Fehlt an einer festen Schnittstelle doch etwas, gilt die
   Zusatz-Regel der Architektur („Feste Schnittstellen"): nur additiv erweitern, im Bericht nennen,
   in der Architektur nachtragen.
+- `tests/smoke/stable-release2.spec.js` (STA-016a, Stand von Release 2): Dieses Ticket entfernt dort
+  genau den Block „Einzugs-Schritt ohne Animation sofort abgeschlossen", weil der Einzug jetzt als
+  Ablauf läuft; der Block „kein ?-Button" bleibt bis STA-023 (Review-Runde 2 der Umplanung,
+  2026-12-06).
 - Kette von `ride-screen.js`: STA-007 (nur lesen), STA-008 (nur die Übergabe der Reiteinheit),
   STA-015, STA-021, danach dieses Ticket. STA-016a ändert die Datei nicht.
 - Kette von `courses/screens.js`: STA-021, danach dieses Ticket.
@@ -129,8 +133,10 @@ ein Pferd wartet, und erlebt im Stall, wie das Pferd in seine Box kommt und sich
       dabei das Aussehen des neuen Pferdes mit (`{ size, coat, marking }` aus dem Lesemodell des
       Stalls für diese Box); ohne diese Angabe gibt es keinen Einzug. Dazu zeigt es den Text
       `stable.moveIn` in dem Platz, den es dafür bekommt. Im Bild erscheint das Pferd über
-      `play('moveIn')`, nicht über `setRoster`. Ist das Pferd angekommen, führt das Modul den
-      Bestand nach, über die eine Stelle des Stall-Bildschirms dafür (Szene über `setRoster`,
+      `play('moveIn')`, nicht über `setRoster`: Zwischen dem Dienst `moveIn` und `play('moveIn')`
+      ruft der Stall-Bildschirm kein `setRoster` auf (Architektur „Einzug und `setRoster`"; den
+      Fall, dass das Pferd schon in der Box steht, deckt STA-013b ab). Ist das Pferd angekommen,
+      führt das Modul den Bestand nach, über die eine Stelle des Stall-Bildschirms dafür (Szene über `setRoster`,
       Anzeige aus dem Lesemodell; STA-016a): Die Szene übernimmt das Pferd ohne Sprung, und Krippe
       und Tränke der Box sind gefüllt (STA-013a, STA-013b). Das Modul ruft `setSupplies` nicht
       selbst auf. Danach zeigt es die zufriedene Reaktion des Pferdes (`emote('content')` aus
@@ -184,9 +190,15 @@ ein Pferd wartet, und erlebt im Stall, wie das Pferd in seine Box kommt und sich
     - Smoke-Datei `tests/smoke/stable-move-in.spec.js` (von STA-022a angelegt) ergänzen:
       Ergebnisanzeige mit Ankündigung, Einblendung beim Reiten und im Stall, Zeichen am Menüeintrag,
       Einzug mit Ablauf, Einzug während eines Besuchs, Neuladen und Verlust der 3D-Darstellung
-      während des Einzugs, 568 × 320 Pixel. Die Fälle aus STA-022a bleiben und laufen jetzt mit
-      Ablauf. Zustand über `__zhfTest.stable()` (STA-016a): Ansicht (`view`), Box, je Pferd Box,
-      Name, Größe und offene Bedürfnisse (`horses`), je Box Heu in der Krippe und Wasserstand der
+      während des Einzugs, 568 × 320 Pixel. Ersetzt werden zwei Fälle aus STA-022a: „Einzug ohne
+      Animation sofort, keine Freude-Reaktion, kein Text" wird zu „Einzug als Ablauf mit Text und
+      Freude", und „keine Ankündigung, kein Zeichen am Menüeintrag" gilt danach nur noch für
+      Bedingungen, die in Release 2 erfüllt wurden (Ankündigung bleibt aus, das Zeichen kommt,
+      solange der Einzug ansteht); für ab jetzt erfüllte Bedingungen prüft der Fall Ankündigung und
+      Zeichen nach der Soll-Tabelle. Alle übrigen Fälle aus STA-022a (Reihenfolge, Ziel, genau
+      einmal, gilt mit Beginn, Neuladen, Bestand, Krippe und Tränke, Fortschritt löschen, Texte)
+      bleiben und laufen jetzt mit Ablauf. Zustand über `__zhfTest.stable()` (STA-016a): Ansicht
+      (`view`), Box, je Pferd Box, Name, Größe und offene Bedürfnisse (`horses`), je Box Heu in der Krippe und Wasserstand der
       Tränke (`boxes`; so wird „Krippe und Tränke nach dem Einzug" geprüft, Bildschirmfotos nur
       zusätzlich), sichtbare Buttons (`buttons`). Der Test wartet auf `settled` statt auf feste
       Zeiten; während eines Einzugs ist `settled` falsch. Der Prüfweg nutzt vorbereitete Spielstände
@@ -422,6 +434,22 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md); Ergebnisanzeige:
   [SRT-004](../../springreiten-trainer/tasks/SRT-004-web-parcours.md); Button-Farben:
   [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
+
+## Offene Punkte
+- 2026-12-06 (Konzept, Änderungs-Eintrag 2026-12-06; aufgenommen in Review-Runde 2 der Umplanung):
+  Die Bestätigung des Product Owners steht aus für (a) die dauerhafte Übergangs-Ausnahme zu Regel 26
+  (in Release 2 erfüllte Einzugs-Bedingungen bekommen auch mit Release 3 keine eigene Ankündigung)
+  und (b) die Frage, ob das Zeichen am Menüeintrag „Stall" schon mit Release 2 kommt. Die
+  Entscheidung fällt vor dem Start von STA-022a (dort Status `draft`).
+  - Vorgabe-Annahme dieses Tickets: (a) bestätigt, (b) nein. Die letzte Zeile der Soll-Tabelle
+    („schon erfüllt …", gilt auch für in Release 2 erfüllte Bedingungen) und das Zeichen am
+    Menüeintrag in diesem Ticket folgen dieser Annahme.
+  - Folge, wenn (b) anders entschieden wird: `menu.js`, der Text `menu.stableNew` und das Symbol
+    „neues Pferd" gehen an STA-022a; dieses Ticket verallgemeinert das Symbol nur noch in
+    `announce-toast.js` und prüft das Zeichen weiter in stable-move-in.spec.js.
+  - Folge, wenn (a) abgelehnt wird: Ergebnisanzeige, Einblendung beim Reiten und
+    `announce-toast.js` gehen an STA-022a; dieses Ticket behält Einzug als Ablauf, Einblendung im
+    Stall und das Zeichen am Menüeintrag, der Aufwand sinkt auf S bis M.
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

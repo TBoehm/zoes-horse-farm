@@ -18,17 +18,17 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-012](STA-012-web-stall-szene.md) | Stall-Szene – Stallgasse, 8 Boxen, Waschplatz | in-review | web | p1 | L | 2 | STA-001, STA-004, STA-005 |
 | [STA-013a](STA-013a-web-stall-pferde-kamera.md) | Stall-Pferde und Kamera – Pferde in den Boxen, Gasse, Nahansicht, Satteln | ready-for-dev | web | p1 | L | 3 | STA-005, STA-009, STA-010, STA-012, STA-025b |
 | [STA-013b](STA-013b-web-stall-ablaeufe.md) | Stall-Abläufe – Trockenführen, Abspritzen, Einzug; Ruhe-Haltung im Bild | ready-for-dev | web | p1 | M | 4 | STA-013a, STA-011 |
-| [STA-014a](STA-014a-web-zeiger-box-treffer.md) | Zeiger und Box-Treffer – Box antippen, Antippen, Ziehen und Wischen auswerten | ready-for-dev | web | p1 | M | 3 | STA-012, STA-013a |
-| [STA-014b](STA-014b-web-koerperstellen-treffer.md) | Körperstellen-Treffer – Körperstellen, Streichel-Stelle, Maul, Tränke und Box treffen | ready-for-dev | web | p1 | M | 4 | STA-014a, STA-013b, STA-011 |
+| [STA-014a](STA-014a-web-zeiger-box-treffer.md) | Zeiger und Box-Treffer – Box antippen, Zeiger-Fläche ohne Scrollen und Zoomen | ready-for-dev | web | p1 | S | 3 | STA-012, STA-013a |
+| [STA-014b](STA-014b-web-koerperstellen-treffer.md) | Körperstellen-Treffer und Striche – Körperstellen, Maul, Tränke und Box treffen; Striche und Ziehen auswerten | ready-for-dev | web | p1 | M | 4 | STA-014a, STA-013b, STA-011 |
 | [STA-015](STA-015-web-pony-reiten.md) | Pony beim Reiten – Abstände, Kamera und Reiter-Sicht passen zur Größe | in-review | web | p1 | M | 2 | STA-007, STA-008, STA-009 |
 | [STA-016a](STA-016a-web-stall-bildschirm.md) | Stall-Bildschirm – „Stall" ersetzt „Mein Pferd": Gasse, Nahansicht, Streicheln per Button | ready-for-dev | web | p1 | L | 3 | STA-003, STA-004, STA-006, STA-007, STA-013a, STA-014a |
-| [STA-016b](STA-016b-web-streicheln-hand.md) | Streicheln mit der Hand und Pflege-Rahmen – Hand am Zeiger, Auswahlen, vollständiger Pflege-Weg | ready-for-dev | web | p1 | M | 4 | STA-016a, STA-014b, STA-011 |
+| [STA-016b](STA-016b-web-streicheln-hand.md) | Streicheln mit der Hand und Pflege-Rahmen – Hand am Zeiger, Auswahlen, vollständiger Pflege-Weg | ready-for-dev | web | p1 | L | 4 | STA-016a, STA-014b, STA-011 |
 | [STA-017](STA-017-web-aussehen-name.md) | Aussehen/Name – Größe wählen, Vorgaben nach dem Einzug bestätigen | ready-for-dev | web | p1 | M | 3 | STA-016a, STA-009, STA-010 |
 | [STA-018](STA-018-web-fuettern-traenken.md) | Füttern und Tränken – Heu, Wasser und Extras | ready-for-dev | web | p1 | M | 5 | STA-016b, STA-010, STA-011, STA-014b, STA-025b |
 | [STA-019](STA-019-web-putzen.md) | Putzen – sechs Werkzeuge, Schmutz fällt ab | ready-for-dev | web | p1 | M | 5 | STA-016b, STA-010, STA-011, STA-014b, STA-025b |
 | [STA-020](STA-020-web-box-nach-dem-ritt.md) | Box und Nach dem Ritt – Ausmisten, Einstreuen, Trockenführen, Abspritzen, Decke | ready-for-dev | web | p1 | L | 5 | STA-016b, STA-010, STA-011, STA-013b, STA-014b, STA-025b |
 | [STA-021](STA-021-web-reiten-gewaehltes-pferd.md) | Reiten mit dem gewählten Pferd – Satteln, Wahl, „Zum Stall" | ready-for-dev | web | p1 | L | 3 | STA-016a, STA-013a, STA-008, STA-015, STA-010 |
-| [STA-022a](STA-022a-web-einzug-ohne-animation.md) | Neue Pferde ziehen ein – ohne Animation; Fortschritt löschen | ready-for-dev | web | p1 | S | 3 | STA-016a, STA-017, STA-008 |
+| [STA-022a](STA-022a-web-einzug-ohne-animation.md) | Neue Pferde ziehen ein – ohne Animation; Fortschritt löschen | draft | web | p1 | S | 3 | STA-016a, STA-017, STA-008 |
 | [STA-022b](STA-022b-web-neue-pferde-ankuendigung.md) | Neue Pferde – Ankündigung, Einzug als Ablauf, Zeichen am Menü | ready-for-dev | web | p1 | M | 5 | STA-022a, STA-013b, STA-011, STA-018, STA-019, STA-020, STA-021 |
 | [STA-023](STA-023-web-stall-tipps.md) | Stall-Tipps – eigener Abschnitt, ?-Button, Umschalter | ready-for-dev | web | p1 | M | 5 | STA-016a, SRT-012, STA-021, STA-022b |
 | [STA-024](STA-024-web-abschluss.md) | Abschluss – Leistung, Speicher, Gesamt-Prüfung, Doku | ready-for-dev | web | p1 | M | 6 | STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013a, STA-013b, STA-014a, STA-014b, STA-015, STA-016a, STA-016b, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022a, STA-022b, STA-023, STA-025a, STA-025b |

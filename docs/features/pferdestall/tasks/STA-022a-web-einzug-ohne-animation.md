@@ -1,7 +1,7 @@
 ---
 id: STA-022a
 title: Neue Pferde ziehen ein – ohne Animation; Fortschritt löschen
-status: ready-for-dev
+status: draft
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -26,6 +26,12 @@ Reduziert in Release 2 (Architektur „Release 2 – reduziertes Verhalten"): Ei
 Release 2 erfüllt wird, wird nicht angekündigt, auch später nicht; ihr Pferd zieht beim nächsten
 Öffnen des Stalls ein. Die Bedingungen der Boxen 7 und 8 (Versorgt-Zähler) sind in Release 2 nicht
 erreichbar, weil es außer Streicheln keine Pflege gibt.
+
+Status `draft` (Review-Runde 2 der Umplanung, 2026-12-06): Zwei Punkte, auf denen dieses Ticket
+aufbaut, sind laut Konzept noch nicht vom Product Owner bestätigt (siehe „Offene Punkte"). Dieses
+Ticket beginnt erst nach dieser Entscheidung; bis dahin bleibt der DoR-Punkt „kein Widerspruch zum
+dokumentierten Stand" offen. Bestätigt der Product Owner die Vorgabe-Annahme, wird das Ticket ohne
+weitere Änderung ready-for-dev.
 
 Ist (nach STA-016a, STA-017 und STA-008):
 - Erfüllte Einzugs-Bedingungen sind im Spielstand vermerkt, und die Einzüge stehen an (STA-007,
@@ -83,7 +89,7 @@ das Kind gibt ihm gleich Namen und Aussehen.
   `pendingMoveIns` für die Fakten der Navigation (`facts.pending`), beim Öffnen des Stalls. In der
   Ansicht `moveIn` meldet sie das Ende des Schritts sofort, ohne Animation und ohne Text; der
   Stall-Bildschirm führt den Bestand nach (das Pferd steht über `setRoster` sofort in seiner Box,
-  STA-013a) und sendet der Navigation `moveInDone`, und „Aussehen/Name" erscheint mit „Weiter".
+  STA-013a; Architektur „Einzug und `setRoster`") und sendet der Navigation `moveInDone`, und „Aussehen/Name" erscheint mit „Weiter".
   An der Registrier-Stelle meldet sich die Datei noch nicht an.
 - In, Texte: `reset.question` (Deutsch und Englisch) in `i18n/profile.js` ergänzen. SRT-Konzept:
   Regel 48 (Text der Sicherheitsabfrage; Verweis auf Regel 33 des Stall-Konzepts), nur die Sätze zu
@@ -224,13 +230,34 @@ Architektur.
   [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md) („Fortschritt
   löschen")
 
+## Offene Punkte
+- 2026-12-06 (Konzept, Änderungs-Eintrag 2026-12-06; aufgenommen in Review-Runde 2 der Umplanung):
+  Die Bestätigung des Product Owners steht aus für (a) die dauerhafte Übergangs-Ausnahme zu Regel 26
+  (Einzugs-Bedingungen, die in Release 2 erfüllt werden, bekommen keine eigene Ankündigung, auch
+  nicht mit Release 3) und (b) die Frage, ob das Zeichen am Menüeintrag „Stall" schon mit Release 2
+  kommt.
+  - Vorgabe-Annahme dieses Tickets: (a) bestätigt, (b) nein. Die Soll-Tabelle (Spalte „Ankündigung
+    in Release 2") und die Kriterien unter „Bedingungen ohne Ankündigung" folgen dieser Annahme.
+  - Folge, wenn (b) anders entschieden wird (Zeichen schon in Release 2): Das Zeichen am Menüeintrag
+    wandert aus STA-022b in dieses Ticket. Der Scope wächst um `src/adapters/ui/menu.js` (Zeichen am
+    Eintrag `stable`, solange `pendingMoveIns` nicht leer ist; Text `menu.stableNew`) und um das
+    Symbol „neues Pferd", das dann dieses Ticket anlegt; STA-022b verallgemeinert es danach nur noch
+    in `announce-toast.js`. Die Datei-Ketten von `menu.js` und `announce-toast.js` in der
+    Architektur werden angepasst, das Kriterium „kein Zeichen am Menüeintrag" wird umgedreht und der
+    Aufwand steigt von S auf M.
+  - Folge, wenn (a) abgelehnt wird: Die Ankündigung muss schon in Release 2 kommen. Dann wandern die
+    Zeile in der Ergebnisanzeige, die Einblendung beim Reiten und `announce-toast.js` aus STA-022b in
+    dieses Ticket. Weil STA-021 dieselben Dateien ändert, läuft dieses Ticket dann nach STA-021
+    statt in derselben Welle parallel dazu, und der Aufwand steigt auf M.
+
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
 - [x] Fachlichkeit geplant; UI designt oder "kein UI"
 - [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
 - [x] Ziel-Plattform gesetzt
 - [x] Betroffene Produkt-Plattformen benannt
-- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
+- [ ] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand (offen bis zur Entscheidung des
+  Product Owners, siehe „Offene Punkte")
 - [x] Akzeptanzkriterien einzeln prüfbar
 - [x] Abhängigkeiten benannt, passend zu depends_on
 - [x] Aufwand geschätzt

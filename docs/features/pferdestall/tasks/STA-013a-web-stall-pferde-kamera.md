@@ -144,12 +144,16 @@ weich durch Gasse und Nahansicht, und das Satteln läuft als kurzer Ablauf von s
   an seinem Platz an (Einzug ohne Animation in Release 2, STA-022a). Krippe und Tränke seiner Box
   folgen dem Bestand wie bei jeder Box. Den Einzug als Ablauf (`play('moveIn')`, das Pferd kommt
   vom Eingang) liefert STA-013b; ein so angekommenes Pferd übernimmt `setRoster` dann ohne Sprung.
-- In: `setRoster` setzt nur Kopfziel und Fressen, nie den gehobenen Huf (`hoof`). `setCare`
-  übernimmt nur die übergebenen Felder (STA-011). Den Huf hebt allein die Putz-Auswahl
-  (`selections/groom.js`, STA-019) über `stable.horse(box).setCare({ hoof })` und setzt ihn
-  wieder ab. Das Stall-Pferd merkt sich die zuletzt gesetzten Werte; daraus liest `debugState()`.
-  Bis STA-011 haben `setCare` und `emote` keine sichtbare Wirkung; die gemerkten Werte gelten
-  trotzdem (Release 2, Regeln 9 und 15 reduziert).
+- In: `setRoster` setzt nur Kopfziel und Fressen, nie den gehobenen Huf (`hoof`). Den Huf hebt
+  allein die Putz-Auswahl (`selections/groom.js`, STA-019) über
+  `stable.horse(box).setCare({ hoof })` und setzt ihn wieder ab. Das Zusammenführen liefert dieses
+  Ticket, nicht STA-011 (Review-Runde 2 der Umplanung, 2026-12-06): Das Stall-Pferd in
+  `stable-horses.js` merkt sich die zuletzt gesetzten Werte (`head`, `eating`, `hoof`), übernimmt
+  bei `setCare` nur die übergebenen Felder und behält die übrigen. Den Haken `setCare` des Pferdes
+  aus STA-005 ruft es immer mit dem ganzen zusammengeführten Stand auf; STA-011 setzt dahinter nur
+  die Bewegung. Aus den gemerkten Werten liest `debugState()`. Das Kriterium zum gehobenen Huf beim
+  Nachführen ist damit ohne STA-011 erfüllbar. Bis STA-011 haben `setCare` und `emote` keine
+  sichtbare Wirkung; die gemerkten Werte gelten trotzdem (Release 2, Regeln 9 und 15 reduziert).
 - In: `emote(kind)` des Stall-Pferds (`horse(box)`) liefert die Dauer der Reaktions-Bewegung in
   Sekunden, so wie das Pferd sie nennt (bis STA-011: 0). Der Pflege-Weg (STA-016a) rechnet mit
   dieser Dauer.
@@ -186,8 +190,8 @@ weich durch Gasse und Nahansicht, und das Satteln läuft als kurzer Ablauf von s
   Bildschirm an und öffnet sie unmittelbar nach dem Start anstelle des Startbildschirms;
   `src/main.js` bleibt unverändert. Datei-Ownership laut Architektur: `test-hooks.js` ändern
   nacheinander STA-004 (`gpuMemory()`, Zugang zum Szenenwechsel), STA-025a (`stable()` mit nur
-  `assets`), dieses Ticket (nur dieser Einstieg), STA-016a (`stable()`, `stableEnter()`) und
-  STA-016b (nur das Feld `spots`).
+  `assets`), dieses Ticket (nur dieser Einstieg), STA-016a (`stable()` ohne `spots`, `stableEnter()`,
+  `stableUnavailable()`) und STA-016b (das Feld `spots` und `stableTestSelection()`).
 - In: Angaben für Tests an der Stall-Szene: `debugState()` (nur lesen) nennt, ob die Kamera
   gerade fährt (`cameraMoving`), ob gerade ein Ablauf läuft (`runPlaying`; hier nur das Satteln),
   je Pferd, ob es gesattelt ist (`saddled`), ob seine Decke gezeichnet wird (`blanketVisible`), wie

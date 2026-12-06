@@ -27,7 +27,8 @@ und STA-022 sind je in zwei Tickets geteilt; der Stall-Bildschirm kommt mit Rele
 Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-013a (Pferde in den
 Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
 STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
-→ STA-014a (Box-Treffer, Zeiger-Auswertung) bzw. STA-014b (Treffer am Pferd, `spotPoints`); STA-016
+→ STA-014a (Box-Treffer, Zeiger-Fläche mit Tipp) bzw. STA-014b (Treffer am Pferd, `spotPoints`,
+Strich-Auswertung mit Ziehen ab Button); STA-016
 → STA-016a (Stall-Bildschirm, Streicheln per Button, Pflege-Weg mit Streicheln, feste Dateien,
 Testhaken) bzw. STA-016b (Hand am Zeiger, Streicheln mit der Hand, Rahmen der Auswahlen, übriger
 Pflege-Weg mit zufriedener Reaktion, Aufschieben, Wasser und Registrier-Stelle, Zuordnung der
@@ -71,22 +72,26 @@ STA-009 parallel lief. STA-013a hat danach mit dem echten Pferd und Pony in Ruhe
 nachgewiesen, dass sie Krippe und Tränke in der Nahansicht nicht verdecken, und dafür bei Bedarf
 die Werte im Layout angepasst. Dieses Ticket weist das Erreichen mit dem echten, bewegten Pferd
 und dem echten Pony aus STA-009 nach. Scheitert der Nachweis, passt dieses Ticket die Werte im
-Layout an (Platz des Pferdes je Größe, Höhe und Lage von Krippe und Tränke); die Prüfungen aus
-STA-012, STA-025b und STA-013a bleiben dabei grün, ebenso die Tests von STA-014a, die Werte aus dem
-Layout lesen (STA-014a ändert das Layout nicht und darf parallel laufen). Mit den Kopf-Haltungen
+Layout an (Platz des Pferdes je Größe, Höhe und Lage von Krippe und Tränke); dabei bleiben alle bis
+dahin gemergten Unit- und Smoke-Tests grün, insbesondere `stable.spec.js` und die Prüfungen aus
+STA-012, STA-025b und STA-013a. STA-014a ändert das Layout nicht und darf parallel laufen; wird es
+nach diesem Ticket gemergt, prüft es gegen das Layout zum Zeitpunkt seines Merges. Mit den Kopf-Haltungen
 dieses Tickets weist danach STA-013b das Nicht-Verdecken erneut nach (gleiche Regel für das
 Anpassen). Reihenfolge am Layout, nie parallel: STA-013a, dann dieses Ticket, dann STA-013b. Die
 Nachweise dieses Tickets bleiben als Tests bestehen und müssen nach einer Anpassung durch STA-013b
 grün sein.
 
-Prüfweg: Die Pferde im Stall stellt STA-013a auf (Vorgänger), die Prüf-Seite der Stall-Szene
-(`?testhooks&harness=stable`) gibt es seit STA-013a, und den Stall-Bildschirm gibt es ab STA-016a,
-das je nach Reihenfolge parallel zu diesem Ticket entsteht. Dieses Ticket weist seine Kriterien
-deshalb am einzelnen Pferd und Pony nach, das an seinem Platz laut Layout in einer Box der
+Prüfweg: Die Pferde im Stall stellt STA-013a auf (Vorgänger), und den Stall-Bildschirm gibt es ab
+STA-016a, das je nach Reihenfolge parallel zu diesem Ticket entsteht. Die Prüf-Seite der Stall-Szene
+(`?testhooks&harness=stable`, STA-013a) nutzt dieses Ticket nicht und ändert weder
+`render-harness.js` noch `test-hooks.js` (Review-Runde 2 der Umplanung). Dieses Ticket weist seine
+Kriterien deshalb am einzelnen Pferd und Pony nach, das an seinem Platz laut Layout in einer Box der
 Stall-Szene steht: mit Unit-Tests (`care-motion.test.js`) und mit kurzen Bildfolgen je Bewegung aus
-einem Prüf-Skript dieses Tickets (`scripts/care-motion-frames.mjs`, Bilder über die Prüf-Seite mit
-festem Pferd und fester Bewegung), die dem PR beiliegen. Gemessene Zahlen stehen im PR. Die
-Abnahme der Optik macht Zoe am echten Gerät (CLAUDE.md).
+einem Prüf-Skript dieses Tickets im Scratch-Ordner (`care-motion-frames.mjs`, eigener Renderer mit
+der Stall-Szene wie `render-stable.mjs` aus STA-012 und `render-sta025.mjs` aus STA-025: festes
+Pferd bzw. Pony an seinem Platz laut Layout, feste Kamera aus `closeShot`, feste Bewegung über
+`horse(box).setCare` bzw. `emote`), die dem PR beiliegen. Das Skript wird nicht eingecheckt.
+Gemessene Zahlen stehen im PR. Die Abnahme der Optik macht Zoe am echten Gerät (CLAUDE.md).
 
 Ist:
 - Das Pferd kennt die Bewegungen des Reitens und kleine Lebenszeichen: Blinzeln, Atmen,
@@ -195,15 +200,20 @@ den Huf und zeigt mit Kopf und Ohren, was es möchte und dass es sich wohlfühlt
   - Layout anpassen, falls nötig: Scheitert der Nachweis „Maul erreicht Krippe und Tränke" mit dem
     echten Pferd oder Pony, passt dieses Ticket die Werte in `layout.js` an (Platz des Pferdes je
     Größe, Höhe und Lage von Krippe und Tränke). Es ändert nur Werte, nicht die Schnittstelle des
-    Layouts; die rechnerischen Prüfungen aus STA-012 (Erreichen, Nicht-Verdecken, Obergrenzen)
-    bleiben grün, ebenso die Prüfungen aus STA-025b und STA-013a und die Tests von STA-014a, die
-    Werte aus dem Layout lesen. STA-013a hat die Werte vor diesem Ticket angepasst (Ruhe-Haltung),
+    Layouts. Alle bis dahin gemergten Unit- und Smoke-Tests bleiben grün, insbesondere
+    `stable.spec.js` und die rechnerischen Prüfungen aus STA-012 (Erreichen, Nicht-Verdecken,
+    Obergrenzen), STA-025b und STA-013a. Wird STA-014a nach diesem Ticket gemergt, prüft es gegen
+    das Layout zum Zeitpunkt seines Merges. STA-013a hat die Werte vor diesem Ticket angepasst (Ruhe-Haltung),
     STA-013b folgt auf dieses Ticket und kann dieselben Werte danach aus demselben Grund anpassen
     (Verdecken mit den Kopf-Haltungen), nie zur selben Zeit. Die Nachweise dieses Tickets bleiben
     als Tests bestehen und müssen danach grün sein.
   - Alle Bewegungen sind geschmeidig nach SRT-Regel 24.
-  - Prüf-Skript `scripts/care-motion-frames.mjs`: kurze Bildfolgen je Bewegung für Pferd und Pony
-    über die Prüf-Seite (feste Kamera, festes Pferd, feste Bewegung), als Anhang im PR.
+  - Prüf-Skript `care-motion-frames.mjs` im Scratch-Ordner (nicht eingecheckt): kurze Bildfolgen
+    je Bewegung für Pferd und Pony mit eigenem Renderer und der Stall-Szene (wie `render-stable.mjs`
+    aus STA-012 und `render-sta025.mjs` aus STA-025): festes Pferd bzw. Pony an seinem Platz laut
+    Layout, feste Kamera aus `closeShot`, feste Bewegung über `horse(box).setCare` bzw. `emote`;
+    Bilder als Anhang im PR. `platform/render-harness.js` und `platform/test-hooks.js` ändert dieses
+    Ticket nicht (Architektur, Abschnitt „Umsetzungswellen und Datei-Ownership").
   - Tests: Unit-Tests für `care-motion.js` (Haltung je Ziel und Reaktion, Übergänge, Erreichen von
     Krippe und Tränke für beide Größen am Layout, Hufe am Boden). Eine eigene Smoke-Datei braucht
     dieses Ticket nicht: Im Browser ist nichts Neues erreichbar. Die bestehenden Smoke-Tests
@@ -296,8 +306,10 @@ Abnahme der Optik macht Zoe am echten Gerät.
 - [ ] Beim Fressen und Trinken liegt kein Punkt von Pferd oder Pony in einem Dekor-Teil aus
   STA-025b, und das Pony erreicht die Tränke wie vorher (Regel 18; Nachweis: Unit-Test care-motion.test.js gegen
   decor-plan.js).
-- [ ] Ändert dieses Ticket Werte im Layout, bleiben die Tests aus STA-012, STA-025b, STA-013a und
-  STA-014a grün (Regeln 4, 18; Nachweis: ganze Unit-Test-Suite).
+- [ ] Ändert dieses Ticket Werte im Layout, bleiben alle bis dahin gemergten Unit- und Smoke-Tests
+  grün, insbesondere stable.spec.js und die Prüfungen aus STA-012, STA-025b und STA-013a; wird
+  STA-014a danach gemergt, prüft es gegen das Layout zum Zeitpunkt seines Merges (Regeln 4, 18;
+  Nachweis: ganze Unit-Test-Suite und alle Smoke-Tests).
 
 ### Huf geben
 - [ ] Soll das Pferd einen Huf geben, hebt es genau diesen Huf an und hält ihn gehoben, bis er
