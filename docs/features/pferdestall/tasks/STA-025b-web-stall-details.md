@@ -1,7 +1,7 @@
 ---
 id: STA-025b
 title: Stall-Details – Ausstattung und Licht – Stallgasse und Boxen wirken wie ein echter Stall
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -356,12 +356,12 @@ unverändert.
   Schubkarre und Blumenkübel, auf „Hoch" zusätzlich die Katze (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „the same parts on every level“, Zeichenbereich je Stufe), `src/adapters/view3d/stable/decor-plan.test.js` (`decorParts`))
 - [x] (→ STA-013, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Zu Beginn des Einzugs (Folge-Kamera aus STA-013, die ersten 1,5 s, alle 0,1 s abgetastet)
   liegt auf „Mittel" und „Hoch" mindestens ein Teil von B1 im Bild (Regel 26). (Plan-Anteil: `decor-plan.test.js` (Block „decorParts“, B1 in Sicht); die Abtastung der Folge-Kamera des Einzugs liegt in STA-013, dort als „Aus STA-025b übernommen“ (→ STA-013))
-- [ ] Sicht-Prüfung durch einen frischen Opus-QA-Agenten an den Bildern: Der Stall wirkt wie ein
+- [?] Sicht-Prüfung durch einen frischen Opus-QA-Agenten an den Bildern: Der Stall wirkt wie ein
   gepflegter echter Reitstall, hell, warm und freundlich; die Texturen passen im Stil zu den
   Pferden (glatt, halb-realistisch, keine Foto-Fremdkörper, kein Spielzeug-Look); die Pferde
   bleiben der Blickfang; nichts ragt durch Gitter, Türen oder Wände; keine sichtbaren Kachel-Nähte;
   keine Anlehnung an ein bestimmtes Spiel. Die Abnahme durch den Product Owner an denselben
-  Bildern ist eine subjektive Abnahme (Regel 4). (offen: die Prüfung durch einen frischen Opus-QA-Agenten folgt nach diesem Schritt; die Bilder liegen vor)
+  Bildern ist eine subjektive Abnahme (Regel 4). (Nicht abschließend prüfbar: Die Bilder `after-b-*` liegen vor und vier Review-Runden frischer Opus-Agenten mit Sicht-Linse liefen, doch nach der letzten Runde sind noch 2 blocker/major offen und die Abnahme des Product Owners am echten Gerät ist subjektiv und steht aus.)
 
 ### Kamera, Treffer und Wege
 - [x] Kein Teil steht in der freien Gasse vom Eingang bis zum Waschplatz, auch nicht bei offenen
@@ -532,7 +532,7 @@ unverändert.
 - [x] Aufwand geschätzt (L: Ausstattung, Licht und Einstreu-Rand auf dem Asset-Weg aus STA-025a)
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (offen: die Sicht-Prüfung steht auf „[?]“, ihre Abnahme durch den Product Owner am Gerät steht aus)
+- [ ] Quality Gates grün, Review ohne blocker/major (offen: alle fünf Gates grün (lint, format, test 3403/3403, build, smoke 145/145), aber nach 4 Review-Runden frischer Opus-Agenten (Linsen Code, Standards, Sicht) sind noch 2 blocker/major offen; Entscheidung beim Koordinator)
+- [x] Konzept/Doku nachgezogen (Nachweis: `docs/features/pferdestall/concept.md` (Regel 4, Änderungseintrag 2026-12-06 nennt STA-025b), `docs/specs/pferdestall/architecture.md` (Umsetzungswellen, `layout.js` in STA-025b), `docs/specs/pferdestall/STA-025-stall-details.md` und `docs/specs/pferdestall/STA-025-messwerte.md` (Messwerte, Entscheidungen der Review-Runden, geänderte Test-Erwartungen), Übergaben in den Tickets STA-011, STA-013, STA-014, STA-016 und STA-024)
 - [ ] PR/MR gemerged
