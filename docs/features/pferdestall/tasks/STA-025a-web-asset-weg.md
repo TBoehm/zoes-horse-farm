@@ -5,7 +5,7 @@ status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-011, STA-012, STA-013, STA-014, STA-016]
+depends_on: [STA-012, STA-015]
 effort: L
 ---
 ## Kontext

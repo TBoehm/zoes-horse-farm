@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-016, STA-009, STA-010]
+depends_on: [STA-016a, STA-009, STA-010]
 effort: M
 ---
 ## Kontext
@@ -16,9 +16,19 @@ Auslöser: Konzept „Pferdestall" (freigegeben, Stand 2026-12-05). Das Kind ges
 selbst: Name, Größe (Pferd oder Pony), Fellfarbe und Kopfabzeichen. Neue Pferde ziehen mit festen
 Vorgaben ein; das Kind sieht sie direkt nach dem Einzug und kann sie ändern.
 
-Welle 3 laut Architektur (PR „Stall"), nach STA-016. Für das Kind sichtbar.
+Welle 3 laut Architektur (Release 2), nach STA-016a. Für das Kind sichtbar.
 
-| | Ist (nach STA-016) | Soll |
+Umplanung 2026-12-06 (Entscheidung des Users: Stall-Bildschirm vorziehen): STA-016 und STA-022 sind
+je in zwei Tickets geteilt. Dieses Ticket baut auf STA-016a auf (Stall-Bildschirm mit
+„Aussehen/Name", Testhaken) und gehört zu Release 2; im Spiel erreichbar ist die Fassung „nach dem
+Einzug" mit STA-022a (Einzug ohne Animation), den Einzug als Ablauf zeigt STA-022b. Umfang und
+Akzeptanzkriterien dieses Tickets bleiben gleich; Verweise sind auf die neuen Tickets umgestellt.
+Zum Pflichtumfang von Release 2 gehört dieses Ticket, weil in Release 2 verdiente Pferde einziehen
+(STA-022a) und Regel 26 danach „Aussehen/Name" mit den Vorgaben und „Weiter" verlangt. Auf dem
+längsten Weg liegt es nicht: Die Kette dieses Ticket → STA-022a läuft parallel zu STA-021
+(Architektur „Umsetzungswellen und Datei-Ownership", Review-Runde 1 der Umplanung).
+
+| | Ist (nach STA-016a) | Soll |
 | --- | --- | --- |
 | Umfang von „Aussehen/Name" | Name, Fellfarbe (7), Kopfabzeichen (4) je Pferd | zusätzlich Größe: Pferd oder Pony |
 | Vorschau | Fellfarbe und Abzeichen sofort am Pferd in der Box | auch die Größe sofort am Pferd in der Box |
@@ -26,26 +36,26 @@ Welle 3 laut Architektur (PR „Stall"), nach STA-016. Für das Kind sichtbar.
 | Fassungen | nur eine Fassung, mit „Zurück" | zusätzlich die Fassung „nach dem Einzug": Vorgaben der Box vorgewählt, statt „Zurück" nur „Weiter" |
 
 Bis zu diesem Ticket zeigt „Aussehen/Name" nur eine Fassung. Nach dem Einzugs-Schritt, der bis
-STA-022 nur über den Testhaken erreichbar ist, setzen dort „Zurück" und Esc die Reihenfolge der
-Navigation fort (Zwischenstand aus STA-016). Die Fassung „nach dem Einzug" liefert dieses Ticket.
+STA-022a nur über den Testhaken erreichbar ist, setzen dort „Zurück" und Esc die Reihenfolge der
+Navigation fort (Zwischenstand aus STA-016a). Die Fassung „nach dem Einzug" liefert dieses Ticket.
 
 Das Pony selbst (Körperbau) liefert STA-009, die Fellfarben am Stall-Pferd liefert STA-010. Den
-Moment des Einzugs davor (Pferd kommt in seine Box) zeigt erst STA-022.
+Moment des Einzugs davor (Pferd kommt in seine Box) zeigt erst STA-022b.
 
-Prüfweg für die Fassung „nach dem Einzug": Im Spiel ist sie erst mit STA-022 erreichbar, weil
-STA-016 den Einstieg direkt zum Ziel führt. Bis dahin wird sie über den Testhaken
+Prüfweg für die Fassung „nach dem Einzug": Im Spiel ist sie erst mit STA-022a erreichbar, weil
+STA-016a den Einstieg direkt zum Ziel führt. Bis dahin wird sie über den Testhaken
 `__zhfTest.stableEnter(entry, facts)` geprüft (nur mit `?testhooks`, Architektur „Oberfläche"). Der
 Prüfweg nutzt einen vorbereiteten Spielstand: Die Bedingung einer Box ist dort vermerkt, und diese
 Box ist noch frei. Der Testhaken startet den Stall mit diesem anstehenden Einzug; `facts.pending`
-nennt nur solche Boxen. STA-016 schließt den Einzugs-Schritt bis STA-022 ohne Animation sofort ab
-(`move-in.js` mit leerem Inhalt) und legt das Pferd an; danach erscheint „Aussehen/Name" für dieses
-Pferd.
+nennt nur solche Boxen. STA-016a schließt den Einzugs-Schritt ohne Animation sofort ab (im Spiel ab
+STA-022a) (`move-in.js` mit leerem Inhalt) und legt das Pferd an; danach erscheint „Aussehen/Name"
+für dieses Pferd.
 
-Datei-Ownership laut Architektur: `appearance-editor.js` legt STA-016 an (Welle 3, vor diesem
+Datei-Ownership laut Architektur: `appearance-editor.js` legt STA-016a an (Welle 3, vor diesem
 Ticket, eine Fassung); danach ändert nur dieses Ticket die Datei. In `i18n/stable.js` (Datei seit
-STA-001) und `styles/stable.css` hat STA-016 für jedes spätere Ticket einen eigenen Abschnitt
+STA-001) und `styles/stable.css` hat STA-016a für jedes spätere Ticket einen eigenen Abschnitt
 angelegt; dieses Ticket ergänzt nur seinen Abschnitt. `stable-screen.js`, `platform/test-hooks.js`
-und die Smoke-Datei `tests/smoke/stable.spec.js` gehören STA-016 und bleiben unverändert; dieses
+und die Smoke-Datei `tests/smoke/stable.spec.js` gehören STA-016a und bleiben unverändert; dieses
 Ticket legt eine eigene Smoke-Datei an. Fehlt an einer festen Schnittstelle doch etwas, gilt die
 Zusatz-Regel der Architektur („Feste Schnittstellen"): nur additiv erweitern, im Bericht nennen,
 in der Architektur nachtragen; ein weiteres Symbol liegt dann in der eigenen Datei dieses Tickets.
@@ -67,23 +77,23 @@ Pferd bestätigt es die Vorgaben mit einem Tipp auf „Weiter" oder ändert sie 
   - Regel 36 (Teil): Wahl-Buttons mindestens 44 × 44 Pixel. Bei kleinen Fenstern scrollt nur die
     Liste der Wahl-Buttons; „Zurück" bzw. „Weiter", das Namensfeld und das ganze Pferd bleiben
     sichtbar. Das gilt auch mit den Buttons der Größe und in der Fassung „nach dem Einzug".
-  - Module laut Architektur: `src/adapters/ui/screens/stable/appearance-editor.js` (aus STA-016;
+  - Module laut Architektur: `src/adapters/ui/screens/stable/appearance-editor.js` (aus STA-016a;
     hier kommen die Wahl der Größe und der Modus `afterMoveIn` neben `edit` dazu). Gespeichert wird
     über `setHorseAppearance` und `renameHorse` aus `src/application/stable-service.js`. Die Größe
-    erscheint am Stall-Pferd auf demselben Weg wie Fellfarbe und Abzeichen in STA-016: Nach der
-    Änderung wird der Bestand nachgeführt (`setRoster`, STA-013); die Szene setzt daraus Größe und
+    erscheint am Stall-Pferd auf demselben Weg wie Fellfarbe und Abzeichen in STA-016a: Nach der
+    Änderung wird der Bestand nachgeführt (`setRoster`, STA-013a); die Szene setzt daraus Größe und
     Standposition. Die Ansicht folgt dem Zustand `editor` mit `editorMode` aus
     `src/application/stable-flow.js`; „Weiter" meldet `editorDone`, Esc (`back`) wirkt in diesem
     Modus genauso (Navigation aus STA-003). Das freie Rechteck für das Pferd kommt aus
-    `stable-layout.js` (STA-016).
-  - Im Stall-Bildschirm ändert dieses Ticket nur `appearance-editor.js`. Die Fassung aus STA-016
+    `stable-layout.js` (STA-016a).
+  - Im Stall-Bildschirm ändert dieses Ticket nur `appearance-editor.js`. Die Fassung aus STA-016a
     bekommt über ihre feste Schnittstelle (Architektur „Feste Schnittstellen", angelegt von
-    STA-016) schon, was beide Fassungen brauchen: die Box, das Lesemodell des Pferdes, den
+    STA-016a) schon, was beide Fassungen brauchen: die Box, das Lesemodell des Pferdes, den
     Stall-Dienst, die Navigation (Zustand lesen, auch `editorMode`; Ereignisse senden, auch
     `editorDone`), das Nachführen des Bestands und den Platz für ihre Bedienelemente. „Zurück" in
-    „Aussehen/Name" legt `appearance-editor.js` selbst in diesem Platz an (seit STA-016, mit
+    „Aussehen/Name" legt `appearance-editor.js` selbst in diesem Platz an (seit STA-016a, mit
     Kennung), nicht das HUD des Bildschirms; das HUD zeigt in der Ansicht `editor` keine eigenen
-    Buttons (STA-016): kein „Zurück", keine Pfeile, keine sieben Buttons, kein Platz für den
+    Buttons (STA-016a): kein „Zurück", keine Pfeile, keine sieben Buttons, kein Platz für den
     ?-Button. In der Fassung „nach dem Einzug" legt dieses Ticket dort statt „Zurück" den Button
     „Weiter" an. Auch die Buttons der Größe legt dieses Ticket in diesem Platz an. Jeder Button
     bekommt eine Kennung; nur so erscheint er im Testhaken (`buttons`).
@@ -93,36 +103,37 @@ Pferd bestätigt es die Vorgaben mit einem Tipp auf „Weiter" oder ändert sie 
   - Eigene Smoke-Datei `tests/smoke/stable-appearance.spec.js`: Größe wählen aus der Nahansicht;
     Fassung „nach dem Einzug" über den Testhaken `__zhfTest.stableEnter` mit vorbereitetem
     Spielstand (siehe Kontext); 568 × 320 Pixel. Die Smoke-Datei wartet auf die Ansicht
-    „Aussehen/Name" über den Zustand des Testhakens (`view` in `__zhfTest.stable()`), nicht auf
-    eine feste Zeit. So bleibt sie gültig, wenn STA-022 den Einzugs-Schritt mit der Animation
-    füllt. Nach einem Wechsel der Größe wartet sie auf `settled` (Kamerafahrt beendet). Name und
-    Größe des Pferdes liest sie aus `horses`.
+    „Aussehen/Name" über den Zustand des Testhakens (`view` in `__zhfTest.stable()`), nicht auf eine
+    feste Zeit. So bleibt sie gültig, wenn STA-022b den Einzugs-Schritt mit der Animation füllt.
+    Nach einem Wechsel der Größe wartet sie auf `settled` (Kamerafahrt beendet). Name und Größe des
+    Pferdes liest sie aus `horses`.
 - Out:
   - Einzugs-Moment (Pferd kommt in seine Box, Freude), Ankündigung, Zeichen am Menü-Eintrag und die
-    Reihenfolge beim Öffnen des Stalls im Spiel (Regeln 8, 26): STA-022.
+    Reihenfolge beim Öffnen des Stalls im Spiel (Regeln 8, 26): STA-022a (Reihenfolge, Einzug ohne
+    Animation) und STA-022b (Einzugs-Moment, Ankündigung, Zeichen).
   - Der Einzug gilt mit seinem Beginn als geschehen und gespeichert (Regel 26): STA-003
-    (Navigation), STA-022 (im Spiel).
-  - Testhaken `__zhfTest.stable()` (mit `view`, `settled` und `horses`) und
-    `__zhfTest.stableEnter` sowie der bis STA-022 ohne Animation sofort abgeschlossene
-    Einzugs-Schritt, der das Pferd anlegt und speichert (`move-in.js` mit leerem Inhalt): STA-016.
-    Animation des Einzugs (füllt `move-in.js`): STA-022.
+    (Navigation), STA-022a (im Spiel).
+  - Testhaken `__zhfTest.stable()` (mit `view`, `settled` und `horses`) und `__zhfTest.stableEnter`
+    sowie der ohne Animation sofort abgeschlossene Einzugs-Schritt, der das Pferd anlegt und
+    speichert (`move-in.js` mit leerem Inhalt): STA-016a. Einzug im Spiel (füllt `move-in.js`):
+    STA-022a, Animation des Einzugs: STA-022b.
   - Was nach „Weiter" folgt (nächster anstehender Einzug, danach das Ziel des Einstiegs, Regeln 8,
-    26): Navigation aus STA-003, im Spiel sichtbar mit STA-022.
-  - Tastatur des Stall-Bildschirms, auch Esc im Namensfeld (Regeln 7, 26): STA-016. Dieses Ticket
+    26): Navigation aus STA-003, im Spiel sichtbar mit STA-022a.
+  - Tastatur des Stall-Bildschirms, auch Esc im Namensfeld (Regeln 7, 26): STA-016a. Dieses Ticket
     prüft Esc für „Weiter".
   - Liste der Wahl-Buttons, die bei kleinen Fenstern scrollt, mit dem bisherigen Umfang (Regel 36):
-    STA-016.
+    STA-016a.
   - Abschnitte für dieses Ticket in `i18n/stable.js` und `styles/stable.css` anlegen;
-    `tests/smoke/stable.spec.js`: STA-016.
+    `tests/smoke/stable.spec.js`: STA-016a.
   - Körperbau des Ponys (Regel 12): STA-009. Kamera-Ausschnitt und Standposition in der Box nach
-    einem Wechsel der Größe (Regeln 12, 36): STA-013 (Standposition je Größe aus dem Layout,
+    einem Wechsel der Größe (Regeln 12, 36): STA-013a (Standposition je Größe aus dem Layout,
     STA-012). Abstände, Kamera und Reiter-Sicht des Ponys beim Reiten (Regeln 12, 13, 30): STA-015.
   - Darstellung der 7 Fellfarben und der Abzeichen am Stall-Pferd (Regel 11): STA-001 (Farben),
     STA-010 (Falbe mit Aalstrich und dunklen Beinen).
   - Namensfrage beim ersten Start, Speicherformat, Vorgabe-Name im Spielstand (Regeln 27, 32,
     SRT-Regel 43): STA-007.
   - Stall-Atmosphäre in „Aussehen/Name" (Regel 35), Name des gewählten Pferdes in der Begrüßung
-    (Regel 30): STA-016.
+    (Regel 30): STA-016a.
 
 ## Design (SSoT)
 Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle und der Abschnitt „Oberfläche" der
@@ -133,97 +144,121 @@ seiner Box und dient als Vorschau.
 | --- | --- | --- |
 | „Aussehen/Name", aus der Nahansicht geöffnet | das ganze Pferd in seiner Box; Namensfeld mit dem aktuellen Namen; Liste der Wahl-Buttons: Größe (Pferd, Pony), 7 Fellfarben, 4 Kopfabzeichen; die aktuellen Werte sind markiert; „Zurück" | „Zurück" hell mit Rahmen, mindestens 44 × 44 Pixel. Wahl-Buttons mindestens 44 × 44 Pixel (Regel 36), jeweils mit Beschriftung. Der gewählte Wert ist nicht nur an der Farbe erkennbar. |
 | „Aussehen/Name" direkt nach einem Einzug | wie oben; vorgewählt sind die Vorgaben der Box (Regel 27); statt „Zurück" nur „Weiter" | „Weiter" grün, mindestens 44 × 44 Pixel |
-| Größe gewechselt | Pferd in der Box wechselt sofort zwischen Pferd und Pony; das ganze Pferd bleibt sichtbar | Die Kamera passt den Ausschnitt an die neue Größe an (STA-013) |
+| Größe gewechselt | Pferd in der Box wechselt sofort zwischen Pferd und Pony; das ganze Pferd bleibt sichtbar | Die Kamera passt den Ausschnitt an die neue Größe an (STA-013a) |
 | Fellfarbe oder Abzeichen gewechselt | Pferd in der Box zeigt die Wahl sofort | |
 | Name ungültig (leer oder zu lang) | Eingabe wird nicht gespeichert; das Pferd behält den letzten gültigen Namen | Hinweis am Feld wie bisher in „Mein Pferd" |
 | Kleines Fenster, bis hinunter zu 568 × 320 Pixeln im Querformat | Nur die Liste der Wahl-Buttons scrollt. „Zurück" bzw. „Weiter", das Namensfeld und das ganze Pferd bleiben sichtbar. | Die Wahl-Buttons bleiben mindestens 44 × 44 Pixel groß; sie werden nicht verkleinert, damit alles ohne Scrollen passt. |
 
 ## Akzeptanzkriterien
+Nachweis: je Kriterium in der Klammer. In stable-appearance.spec.js gilt der Zustand über den
+Testhaken; Bildschirmfotos kommen nur zusätzlich dazu.
+
 ### Aussehen und Name ändern
 - [ ] In der Nahansicht jedes Pferdes öffnet „Aussehen/Name" eine Ansicht mit Name, Größe, Fellfarbe
-  und Kopfabzeichen dieses Pferdes; die aktuellen Werte sind vorgewählt (Regel 11).
+  und Kopfabzeichen dieses Pferdes; die aktuellen Werte sind vorgewählt (Regel 11; Nachweis: Smoke
+  stable-appearance.spec.js).
 - [ ] Zur Wahl stehen 2 Größen (Pferd, Pony), 7 Fellfarben (Fuchs, Brauner, Rappe, Schimmel,
-  Schecke, Falbe, Palomino) und 4 Kopfabzeichen (keins, Stern, Blesse, Schnippe) (Regel 11).
+  Schecke, Falbe, Palomino) und 4 Kopfabzeichen (keins, Stern, Blesse, Schnippe) (Regel 11;
+  Nachweis: Smoke stable-appearance.spec.js).
 - [ ] Wählt das Kind „Pony", steht in der Box sofort ein sichtbar kleineres Pferd mit Pony-Merkmalen
   (dichtere, längere Mähne, längerer Schweif); wählt es „Pferd", steht dort sofort wieder das große
-  Pferd. Name, Fellfarbe und Abzeichen bleiben dabei gleich (Regeln 11, 12).
+  Pferd. Name, Fellfarbe und Abzeichen bleiben dabei gleich (Regeln 11, 12; Nachweis: Smoke
+  stable-appearance.spec.js).
 - [ ] Nach einem Wechsel der Größe ist das ganze Pferd bzw. Pony weiter zu sehen; nichts ist
-  abgeschnitten oder vom Bedienfeld verdeckt (Regel 36).
+  abgeschnitten oder vom Bedienfeld verdeckt (Regel 36; Nachweis: Smoke stable-appearance.spec.js).
 - [ ] Eine neue Fellfarbe oder ein neues Abzeichen ist sofort am Pferd in der Box zu sehen, bei
-  Pferd und Pony (Regel 11).
+  Pferd und Pony (Regel 11; Nachweis: Smoke stable-appearance.spec.js).
 - [ ] Der Name darf 1 bis 16 Zeichen lang sein; Leerzeichen am Anfang und Ende werden entfernt. Eine
   danach leere oder zu lange Eingabe wird nicht gespeichert: Das Pferd behält den letzten gültigen
-  Namen, auch wenn das Kind danach „Zurück" bzw. „Weiter" tippt (Regel 11, SRT-Regel 43).
+  Namen, auch wenn das Kind danach „Zurück" bzw. „Weiter" tippt (Regel 11, SRT-Regel 43; Nachweis:
+  Smoke stable-appearance.spec.js).
 - [ ] Jede Änderung an Name, Größe, Fellfarbe oder Abzeichen ist sofort gespeichert: Wird die Seite
-  direkt danach neu geladen, hat das Pferd die geänderten Werte (Regeln 11, 32).
+  direkt danach neu geladen, hat das Pferd die geänderten Werte (Regeln 11, 32; Nachweis: Smoke
+  stable-appearance.spec.js mit Neuladen der Seite).
 - [ ] Alle vier Angaben lassen sich jederzeit wieder ändern, bei jedem Pferd, auch beim gewählten
-  Pferd und bei einem Pferd mit offenen Bedürfnissen (Regel 11).
+  Pferd und bei einem Pferd mit offenen Bedürfnissen (Regel 11; Nachweis: Smoke
+  stable-appearance.spec.js).
 
 ### Rückweg
 - [ ] Aus der Nahansicht geöffnet, führt „Zurück" (am PC auch Esc) in die Nahansicht desselben
-  Pferdes; das Pferd zeigt dort die zuletzt gewählten Werte (Regel 7).
-- [ ] „Zurück" sieht aus wie im übrigen Spiel: hell mit Rahmen (Regel 7, SRT-Regel 57).
+  Pferdes; das Pferd zeigt dort die zuletzt gewählten Werte (Regel 7; Nachweis: Smoke
+  stable-appearance.spec.js).
+- [ ] „Zurück" sieht aus wie im übrigen Spiel: hell mit Rahmen (Regel 7, SRT-Regel 57; Nachweis:
+  Smoke stable-appearance.spec.js).
 
 ### Nach einem Einzug
-Prüfweg bis STA-022: Der Stall wird über den Testhaken mit einem vorbereiteten Spielstand und einem
-anstehenden Einzug gestartet (siehe Kontext).
+Prüfweg (auch nach STA-022a, damit der Fall ohne vorbereitete Ritte prüfbar bleibt): Der Stall wird
+über den Testhaken mit einem vorbereiteten Spielstand und einem anstehenden Einzug gestartet (siehe
+Kontext).
 - [ ] Direkt nach einem Einzug zeigt „Aussehen/Name" die Vorgaben dieser Box aus der Tabelle in
   Regel 27: Der Vorgabe-Name steht in der eingestellten Sprache im Namensfeld, Größe, Fellfarbe und
   Abzeichen sind vorgewählt, und das Pferd in der Box sieht so aus. Beispiel Box 2 auf Deutsch:
-  „Sonne", Pony, Palomino, Blesse (Regeln 26, 27).
+  „Sonne", Pony, Palomino, Blesse (Regeln 26, 27; Nachweis: Smoke stable-appearance.spec.js über den
+  Testhaken für den Einstieg mit vorbereitetem Spielstand).
 - [ ] Das Kind kann dort alle vier Angaben ändern, mit denselben Regeln wie aus der Nahansicht
-  (Regeln 11, 26).
+  (Regeln 11, 26; Nachweis: Smoke stable-appearance.spec.js über den Testhaken für den Einstieg mit
+  vorbereitetem Spielstand).
 - [ ] Direkt nach einem Einzug gibt es kein „Zurück", nur „Weiter"; „Weiter" ist grün (Regeln 7, 26,
-  SRT-Regel 57).
-- [ ] Am PC wirkt Esc dort wie „Weiter", auch wenn das Namensfeld gerade den Fokus hat (Regel 26).
+  SRT-Regel 57; Nachweis: Smoke stable-appearance.spec.js über den Testhaken für den Einstieg mit
+  vorbereitetem Spielstand).
+- [ ] Am PC wirkt Esc dort wie „Weiter", auch wenn das Namensfeld gerade den Fokus hat (Regel 26;
+  Nachweis: Smoke stable-appearance.spec.js über den Testhaken für den Einstieg mit vorbereitetem
+  Spielstand).
 - [ ] „Weiter" übernimmt die angezeigten Werte: Das Pferd hat danach im Stall den Namen, die Größe,
-  die Fellfarbe und das Abzeichen, die zuletzt angezeigt waren (Regel 26).
+  die Fellfarbe und das Abzeichen, die zuletzt angezeigt waren (Regel 26; Nachweis: Smoke
+  stable-appearance.spec.js über den Testhaken für den Einstieg mit vorbereitetem Spielstand).
 - [ ] Steht beim Tipp auf „Weiter" eine ungültige Eingabe im Namensfeld (leer oder zu lang), wird
   sie nicht übernommen: Es gilt der letzte gültige Name des Pferdes (ohne gültige Eingabe davor ist
-  das der Vorgabe-Name), und „Weiter" schließt „Aussehen/Name" trotzdem (Regel 26, SRT-Regel 43).
+  das der Vorgabe-Name), und „Weiter" schließt „Aussehen/Name" trotzdem (Regel 26, SRT-Regel 43;
+  Nachweis: Smoke stable-appearance.spec.js über den Testhaken für den Einstieg mit vorbereitetem
+  Spielstand).
 - [ ] Wird die Seite neu geladen, während „Aussehen/Name" nach einem Einzug offen ist, steht das
   Pferd beim nächsten Öffnen des Stalls in seiner Box, mit den zuletzt gewählten Werten (ohne
-  Änderung mit den Vorgaben seiner Box) (Regeln 26, 32).
+  Änderung mit den Vorgaben seiner Box) (Regeln 26, 32; Nachweis: Smoke stable-appearance.spec.js
+  über den Testhaken für den Einstieg mit vorbereitetem Spielstand, mit Neuladen der Seite).
 - [ ] Öffnet das Kind „Aussehen/Name" später aus der Nahansicht dieses Pferdes, gibt es wieder
-  „Zurück" statt „Weiter", und alle vier Angaben sind weiter änderbar (Regeln 7, 26).
+  „Zurück" statt „Weiter", und alle vier Angaben sind weiter änderbar (Regeln 7, 26; Nachweis: Smoke
+  stable-appearance.spec.js über den Testhaken für den Einstieg mit vorbereitetem Spielstand).
 
 ### Vorgabe-Name
 - [ ] Lässt das Kind den Vorgabe-Namen unverändert, gilt er nicht als eigener Name: Nach einem
   Sprachwechsel heißt das Pferd wie der Vorgabe-Name der neuen Sprache. Beispiel Box 2: aus „Sonne"
-  wird „Sunny" (Regeln 26, 27).
+  wird „Sunny" (Regeln 26, 27; Nachweis: Smoke stable-appearance.spec.js).
 - [ ] Gibt das Kind genau den Vorgabe-Namen der eingestellten Sprache ein, zählt das ebenfalls nicht
-  als eigener Name; der Name folgt weiter der Sprache (Regel 27).
+  als eigener Name; der Name folgt weiter der Sprache (Regel 27; Nachweis: Smoke
+  stable-appearance.spec.js).
 - [ ] Ein Name, der sich vom Vorgabe-Namen der eingestellten Sprache unterscheidet, ist ein eigener
-  Name und bleibt bei einem Sprachwechsel unverändert (Regel 27).
+  Name und bleibt bei einem Sprachwechsel unverändert (Regel 27; Nachweis: Smoke
+  stable-appearance.spec.js).
 - [ ] Das gilt für die Pferde aller 8 Boxen, beim Startpferd mit dem Vorgabe-Namen „Blitz" bzw.
-  „Flash" (Regel 27, SRT-Regel 43).
+  „Flash" (Regel 27, SRT-Regel 43; Nachweis: Smoke stable-appearance.spec.js).
 
 ### Größen und Texte
-- [ ] „Zurück" bzw. „Weiter" und alle Wahl-Buttons (Größe, Fellfarbe, Abzeichen) sind mindestens
-  44 × 44 Pixel groß (Regel 36, SRT-Regel 10).
+- [ ] „Zurück" bzw. „Weiter" und alle Wahl-Buttons (Größe, Fellfarbe, Abzeichen) sind mindestens 44
+  × 44 Pixel groß (Regel 36, SRT-Regel 10; Nachweis: Smoke stable-appearance.spec.js).
 - [ ] Bei kleinen Fenstern bis hinunter zu 568 × 320 Pixeln im Querformat scrollt höchstens die
   Liste der Wahl-Buttons. „Zurück" bzw. „Weiter", das Namensfeld und das ganze Pferd sind dabei
   immer sichtbar, ohne Scrollen und ohne Verdeckung. Das gilt aus der Nahansicht und nach einem
-  Einzug, für Pferd und Pony (Regel 36).
+  Einzug, für Pferd und Pony (Regel 36; Nachweis: Smoke stable-appearance.spec.js bei 568 × 320).
 - [ ] Jeder Wahl-Button ist auch bei 568 × 320 Pixeln erreichbar, höchstens durch Scrollen der Liste
-  (Regeln 11, 36).
+  (Regeln 11, 36; Nachweis: Smoke stable-appearance.spec.js bei 568 × 320).
 - [ ] Die Bezeichnungen der Größen und „Weiter" erscheinen in der eingestellten Sprache, auf Deutsch
-  und auf Englisch (Regel 11, SRT-Regel 6).
+  und auf Englisch (Regel 11, SRT-Regel 6; Nachweis: Smoke stable-appearance.spec.js).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 7, 11, 12, 26, 27, 32, 36; Grenzfall „Spielstand
   ohne Pferdenamen"
 - SRT-Konzept: [../../springreiten-trainer/concept.md](../../springreiten-trainer/concept.md)
   Regeln 6, 10, 43, 57. Dieses Ticket ändert das SRT-Konzept nicht. Regel 43 passen STA-001 (Liste
-  der Fellfarben) und STA-016 (Aussehen je Pferd, Größe) an.
+  der Fellfarben) und STA-016a (Aussehen je Pferd, Größe) an.
 - Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
   Abschnitte „Oberfläche" („Aussehen/Name", feste Dateien und eigene Abschnitte, Tastatur,
   Testhaken), „Anwendungs-Dienste" (stable-service.js, stable-flow.js), „Datenformat" (HorseRecord),
   „Fachlogik" (Vorgaben je Box), „i18n", „Tests" (eigene Smoke-Datei)
-- Vorgänger: STA-016 (Stall-Bildschirm mit „Aussehen/Name", Testhaken und eigenem Abschnitt in
+- Vorgänger: STA-016a (Stall-Bildschirm mit „Aussehen/Name", Testhaken und eigenem Abschnitt in
   Texten und Styles), STA-009 (Pony), STA-010 (Fellfarben am Stall-Pferd)
-- Nachfolger: STA-022 (Einzug im Spiel, zeigt danach die Fassung „nach dem Einzug")
-- Verwandt: STA-001 (Bezeichnungen der Größen), STA-003 (Navigation), STA-007 (Spielstand), STA-013
+- Nachfolger: STA-022a (Einzug im Spiel, zeigt danach die Fassung „nach dem Einzug")
+- Verwandt: STA-001 (Bezeichnungen der Größen), STA-003 (Navigation), STA-007 (Spielstand), STA-013a
   (Kamera in der Nahansicht)
 - Bisher „Mein Pferd": [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md);
   Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)

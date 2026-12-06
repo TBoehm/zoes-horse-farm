@@ -562,6 +562,10 @@ const horse = createHorse({ coat, marking, quality, rider = true, tack = true, c
                                                      // pferdestall/architecture.md, „Pferd (view3d/horse/)"
                                                      // size 'pony' (STA-009): Pony-Körperbau und -Bewegung über ein
                                                      // Größenprofil (horse/profile.js), das Pferd bleibt bitgleich
+                                                     // care (STA-010): Stall-Pferd mit Pflege-Optik (Schmutz, Schweiß,
+                                                     // Nässe, Glanz, Decke, Sattelzeug-Einblendung), ohne `care`
+                                                     // bitgleich; der Falbe hat dunkle Beine und einen Aalstrich
+                                                     // (auch beim Reitpferd), siehe pferdestall/architecture.md
 horse.object                                         // THREE.Group, schaut nach +Z
 horse.update(dt, sim.horse)                          // Gangart-/Sprung-Animation (Gangart 'back':
                                                      // Zweitakt-Diagonale rückwärts, Huf läuft im Stand nach vorn);

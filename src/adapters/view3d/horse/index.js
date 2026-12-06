@@ -32,19 +32,43 @@
 //              rigs, seat, anchors and geometry follow, and the animal stands calm in the new size
 //              (a calm horse is baked again, a glide into the calm pose ends); coat and marking stay.
 //   horse.bones (name → bone), horse.boundingSphere, horse.tier
-//   care hooks: setLook, setBlanket, setTack, setCare do nothing yet; emote(kind) returns 0. They are
-//   filled by STA-010 (setLook, setBlanket, setTack) and STA-011 (setCare, emote).
+//   care hooks: setCare does nothing yet and emote(kind) returns 0 (STA-011 fills them).
+//
+// Care look of the stable horse (STA-010, docs/specs/pferdestall/STA-010-pflege-optik.md): only with
+// createHorse({ care: true }); without `care` the hooks below do nothing (riding horse, paddock).
+//   setLook({ dirt, sweat, wet })  dirt per spot (SPOTS of domain/stable/grooming.js), sweat, wet fur
+//   setBlanket(on)                 blanket on the barrel ('horse-blanket'; 'horse-calm-blanket' when calm)
+//   setTack(t)                     0..1: saddle gear fades in (t > 0 takes the 'tack' geometry and makes
+//                                  the reins, t = 0 gives it back); blanket and saddle gear never show
+//                                  together. With `care`, the option `tack` only gives the first t.
+//   shine()                        starts the short shine; it runs with update(dt), not when calm
+//   careState()                    copy of the state: dirt, sweat, wet, shine, blanket, tack,
+//                                  blanketVisible, tackVisible
+// The values stay across calm, quality and size changes and loss of the 3D context (they live in
+// uniforms). Calm: the plain low coat program (no dirt, sweat, wetness, shine), the baked blanket.
 //
 // Height: the integration puts sim.horse.y on object.position.y; the model does not apply y again
 // but keeps stance hooves on the ground (ground = −y in model space).
 import * as THREE from 'three';
 import { createRider } from '../rider.js';
+import { buildBlanketGeometry } from './blanket.js';
 import { createRng } from '../textures.js';
 import { normalizeAppearance } from './coats.js';
 import { bakeSkinnedGeometry } from './calm-geometry.js';
+import {
+  createLook,
+  createShine,
+  gearVisibility,
+  sanitizeLook,
+  startShine,
+  stepShine,
+  stopShine,
+  tackFade,
+  unit,
+} from './care-look.js';
 import { SIZES } from '../../../domain/horse/appearance.js';
 import { createGeometryCache } from './geometry-cache.js';
-import { bitRingPoint, buildBodyGeometry, buildTackGeometry, reinRestPoint } from './geometry.js';
+import { bitRingPoint, buildBodyGeometry, buildTackGeometry } from './geometry.js';
 import {
   angD,
   hindSweep,
@@ -56,6 +80,7 @@ import {
 } from './ik.js';
 import {
   applyAppearance,
+  applyCareLook,
   createCoatMaterial,
   createCoatUniforms,
   createVertexColorMaterial,
@@ -78,6 +103,7 @@ import {
 } from './poses.js';
 import { profileFor, restPoint } from './profile.js';
 import { EAR_ANCHOR, EYE, createSkeletonBones } from './skeleton.js';
+import { reinBoneRest, reinDrape } from './rein-drape.js';
 import { createReins } from './reins.js';
 import { GRAPHICS_LEVELS } from '../../../application/graphics-levels.js';
 import { releaseNow } from '../resilience.js';
@@ -91,6 +117,9 @@ const LEG_PREFIX = ['L', 'R', 'L', 'R'];
 const BOUNDS = Object.freeze({ center: [0, 1.0, 0], radius: 2.3 });
 // Seconds that a horse takes to glide into the calm pose when it changes from 'full' to 'calm'
 const CALM_SETTLE_S = 0.4;
+// the longest step of one update (s): a long frame (a tab in the background) does not jump
+const MAX_DT = 0.1;
+const frameDt = (dt) => clamp(dt || 0, 0, MAX_DT);
 // The state of the calm pose: standing on four hooves
 const HALT = Object.freeze({ gait: 'halt', speed: 0, turnRate: 0, y: 0 });
 const TIERS = Object.freeze(['full', 'calm']);
@@ -148,7 +177,10 @@ export function createHorse(options = {}) {
     geometryCache = null,
     cull = false,
     tier: tier0 = 'full',
+    // STA-010: the stable horse with the care look (dirt, sweat, wetness, shine, blanket, saddle gear)
+    care: withCare = false,
   } = options;
+  const care = withCare === true;
   // the shown size (profile.js); the geometry keys carry it
   let profile = profileFor(options.size);
   let size = profile.size;
@@ -176,29 +208,45 @@ export function createHorse(options = {}) {
   object.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(skel.list);
 
-  const uniforms = createCoatUniforms();
+  // the care look: what the caller set, whether the blanket is wanted, how much of the saddle gear is
+  // there (0..1; with `care` the option `tack` only gives the first value) and the shine
+  let look = createLook();
+  let blanketWanted = false;
+  let tackT = care && withTack ? 1 : 0;
+  const shine = createShine();
+  const fade = { uFade: { value: tackFade(tackT) } };
+
+  const uniforms = createCoatUniforms({ care });
   applyAppearance(uniforms, appearance);
   // the geometry of a mesh that draws nothing (not bound yet, or the horse is calm); never drawn
   const emptyGeometry = new THREE.BufferGeometry();
   const body = new THREE.SkinnedMesh(emptyGeometry, new THREE.MeshBasicMaterial());
   body.name = 'horse-body';
   // bandages are part of the tack geometry, so a horse without tack has none
-  const tack = withTack
-    ? new THREE.SkinnedMesh(emptyGeometry, new THREE.MeshBasicMaterial())
-    : null;
+  // (the stable horse makes it when the saddle gear shows for the first time, see ensureTack)
+  let tack =
+    withTack && !care ? new THREE.SkinnedMesh(emptyGeometry, new THREE.MeshBasicMaterial()) : null;
   if (tack) tack.name = 'horse-tack';
-  for (const m of [body, tack]) {
-    if (!m) continue;
+  const addToRig = (m) => {
     m.frustumCulled = cull;
     if (cull)
       m.boundingSphere = new THREE.Sphere(new THREE.Vector3(...BOUNDS.center), BOUNDS.radius);
     rig.add(m);
-  }
+  };
+  addToRig(body);
+  if (tack) addToRig(tack);
   // the shared geometries that this horse holds (cache keys), null = none
-  const held = { body: null, tack: null, calm: null };
+  const held = { body: null, tack: null, calm: null, blanket: null, calmBlanket: null };
   const cacheKey = (part, detail) => ({ part, detail, size });
   let materialLevel = null; // the level that the materials of body and tack were made for
   let calmMesh = null; // 'horse-calm', made when the horse is calm for the first time
+  // care gear (STA-010): the meshes are made when they are needed the first time
+  let blanketMesh = null; // 'horse-blanket', skinned, full and blend tier
+  let calmBlanketMesh = null; // 'horse-calm-blanket', baked, calm tier
+  let tackOn = withTack && !care; // the saddle gear holds its geometry and is drawn
+  let blanketSkinned = false; // the skinned blanket holds its geometry and is drawn
+  let tackMaterialLevel = null;
+  let blanketMaterialLevel = null;
 
   // leg rigs in the local frames of spineFront / spineRear
   let frontRig = null;
@@ -262,19 +310,27 @@ export function createHorse(options = {}) {
   B.head.add(earAnchor);
 
   // reins (dynamic, bit → hands or neck)
-  const reins = withTack ? createReins() : null;
+  let reins = withTack && !care ? createReins() : null;
   if (reins) rig.add(reins.mesh);
   const bitLocal = [new THREE.Vector3(), new THREE.Vector3()];
-  const restLocal = [new THREE.Vector3(), new THREE.Vector3()];
+  // no rider: the rein of each side is draped over the neck (rein-drape.js), each control point
+  // carried by its bone: { bone, local } with `local` relative to the rest position of the bone
+  const drape = [1, -1].map((s) =>
+    reinDrape(s).map(({ bone }) => ({ bone, local: new THREE.Vector3() })),
+  );
+  const drapeWorld = reinDrape(1).map(() => new THREE.Vector3());
   const placed = (v) => new THREE.Vector3(...restPoint(profile, v.toArray()));
   /** Anchors that are given in the reference space: ear anchor, bit rings, resting point of the reins. */
   function placeAnchors() {
     const head = new THREE.Vector3(...profile.rest.head);
-    const front = new THREE.Vector3(...profile.rest.spineFront);
     earAnchor.position.copy(placed(EAR_ANCHOR()).sub(head));
     [1, -1].forEach((s, i) => {
       bitLocal[i].copy(placed(bitRingPoint(s))).sub(head);
-      restLocal[i].copy(placed(reinRestPoint(s))).sub(front);
+      reinDrape(s).forEach(({ point, bone }, k) => {
+        drape[i][k].local
+          .copy(placed(point))
+          .sub(new THREE.Vector3(...reinBoneRest(profile.rest, bone)));
+      });
     });
   }
   placeAnchors();
@@ -286,27 +342,46 @@ export function createHorse(options = {}) {
     mesh.geometry = cache.acquire(held[part], build);
   }
 
+  /** Takes the geometry of the saddle gear (when asked), its material of the level, and binds it. */
+  function applyTack(geometry) {
+    if (geometry) swapGeometry(tack, 'tack', () => buildTackGeometry(skel.index, level, profile));
+    if (tackMaterialLevel !== level) {
+      release(tack.material);
+      tack.material = createVertexColorMaterial(level, 0.55, care ? { fade } : undefined);
+      reins.setMaterial(tack.material);
+      tackMaterialLevel = level;
+    }
+    tack.bind(skeleton, bindMatrix);
+  }
+
+  /** The same for the skinned blanket. */
+  function applyBlanket(geometry) {
+    if (geometry) {
+      swapGeometry(blanketMesh, 'blanket', () => buildBlanketGeometry(skel.index, level, profile));
+    }
+    if (blanketMaterialLevel !== level) {
+      release(blanketMesh.material);
+      blanketMesh.material = createVertexColorMaterial(level, 0.8);
+      blanketMaterialLevel = level;
+    }
+    blanketMesh.bind(skeleton, bindMatrix);
+  }
+
   function applyQuality({ geometry = true } = {}) {
     const remake = materialLevel !== level;
     if (geometry) swapGeometry(body, 'body', () => buildBodyGeometry(skel.index, level, profile));
     if (remake) {
       release(body.material);
-      body.material = createCoatMaterial(level, uniforms);
+      body.material = createCoatMaterial(level, uniforms, { care });
     }
     // Always bind with the rest-pose matrix: the object may have been moved since (quality change)
     body.bind(skeleton, bindMatrix);
-    if (tack) {
-      if (geometry) swapGeometry(tack, 'tack', () => buildTackGeometry(skel.index, level, profile));
-      if (remake) {
-        release(tack.material);
-        tack.material = createVertexColorMaterial(level, 0.55);
-        reins.setMaterial(tack.material);
-      }
-      tack.bind(skeleton, bindMatrix);
-    }
+    if (tack && tackOn) applyTack(geometry);
+    if (blanketMesh && blanketSkinned) applyBlanket(geometry);
     materialLevel = level;
-    const shadows = castShadow ?? level !== 'low';
-    for (const m of [body, tack, reins?.mesh]) if (m) m.castShadow = shadows;
+    const shadows = shadowsFor(level);
+    for (const m of [body, blanketMesh]) if (m) m.castShadow = shadows;
+    applyGearShadows();
     rider?.setQuality(level);
   }
   // bind matrices in the rest pose (object not transformed yet)
@@ -404,13 +479,46 @@ export function createHorse(options = {}) {
       }
       // (while the horse glides into the calm pose, the glide runs to its end; see settle)
     },
-    // --- hooks for the care tickets: they take anything and do nothing yet ----------------------
-    /** Dirt, sweat, wetness, shine (STA-010 fills this hook). */
-    setLook() {},
-    /** Blanket on or off (STA-010 fills this hook). */
-    setBlanket() {},
-    /** Saddle and bridle of the stable horse (STA-010 fills this hook). */
-    setTack() {},
+    // --- care look (STA-010): only with `care`, otherwise these do nothing ----------------------
+    /** Dirt per spot, sweat and wet fur; a field that is not given stays (see sanitizeLook). */
+    setLook(next) {
+      if (!care) return;
+      look = sanitizeLook(look, next);
+      applyCareLook(uniforms, look);
+    },
+    /** The blanket on or off; it shows while the saddle gear does not. */
+    setBlanket(on) {
+      if (!care) return;
+      blanketWanted = Boolean(on);
+      refreshGear();
+    },
+    /** 0..1: how much of saddle, bridle and reins is there (0 none; not a number is 0). */
+    setTack(t) {
+      if (!care) return;
+      tackT = unit(t);
+      refreshGear();
+    },
+    /** Starts the shine (again from the level it has); it runs with update(dt) until it ends. */
+    shine() {
+      if (care && phase !== 'calm') startShine(shine);
+    },
+    /**
+     * A copy of what is set and what shows (for tests and the images). The riding horse (no `care`)
+     * has no care look; it reports its saddle gear (always drawn when `tack` is on).
+     */
+    careState() {
+      const vis = care ? currentVisibility() : { blanket: false, tack: withTack };
+      return {
+        dirt: { ...look.dirt },
+        sweat: look.sweat,
+        wet: look.wet,
+        shine: shine.level,
+        blanket: blanketWanted,
+        tack: care ? tackT : Number(withTack),
+        blanketVisible: vis.blanket,
+        tackVisible: vis.tack,
+      };
+    },
     /** Care posture: head, eating, hoof (STA-011 fills this hook). */
     setCare() {},
     /** A reaction; returns its duration in seconds, 0 until STA-011 fills this hook. */
@@ -419,14 +527,13 @@ export function createHorse(options = {}) {
     },
     dispose() {
       // through `release`, so that objects of a lost context are not freed with GL calls
-      for (const part of ['body', 'tack', 'calm']) {
-        if (held[part]) cache.release(held[part]);
-        held[part] = null;
-      }
+      for (const part of ['body', 'tack', 'calm', 'blanket', 'calmBlanket']) dropGeometry(part);
       release(emptyGeometry);
       release(body.material);
       release(tack?.material);
       release(calmMesh?.material);
+      release(blanketMesh?.material);
+      release(calmBlanketMesh?.material);
       reins?.dispose(release);
       rider?.dispose();
       release(skeleton.boneTexture);
@@ -506,7 +613,7 @@ export function createHorse(options = {}) {
   function settle(dtIn) {
     footfalls.length = 0;
     footfallCount = 0;
-    settleTime += clamp(dtIn || 0, 0, 0.1);
+    settleTime += frameDt(dtIn);
     if (settleTime >= CALM_SETTLE_S) {
       writeBones(settleTarget);
     } else {
@@ -540,12 +647,14 @@ export function createHorse(options = {}) {
 
   /** The bones are in the calm pose: show the baked mesh only and let go of everything else. */
   function enterCalm() {
+    if (held.calmBlanket) {
+      // a baked blanket of the pose before (size change): bake it again
+      calmBlanketMesh.geometry = emptyGeometry;
+      dropGeometry('calmBlanket');
+    }
     held.calm = cacheKey('calmBody', 'low');
     const geometry = cache.acquire(held.calm, bakeCalmBody);
-    for (const part of ['body', 'tack']) {
-      if (held[part]) cache.release(held[part]);
-      held[part] = null;
-    }
+    for (const part of ['body', 'tack']) dropGeometry(part);
     body.geometry = emptyGeometry;
     if (tack) tack.geometry = emptyGeometry;
     // three.js makes a new bone texture when a skinned mesh is drawn again
@@ -562,6 +671,131 @@ export function createHorse(options = {}) {
     calmMesh.visible = true;
     setPartsVisible(false);
     phase = 'calm';
+    if (care) {
+      // no shine in the calm pose
+      stopShine(shine);
+      uniforms.uShine.value = 0;
+    }
+    refreshGear();
+  }
+
+  /** The low blanket baked in the pose of the body now (a cache entry: 'calmBlanket'). */
+  function bakeCalmBlanket() {
+    object.updateMatrixWorld(true);
+    const key = cacheKey('blanket', 'low');
+    const template = cache.acquire(key, () => buildBlanketGeometry(skel.index, 'low', profile));
+    const baked = bakeSkinnedGeometry(template, body);
+    cache.release(key);
+    return baked;
+  }
+
+  /** The saddle gear of the stable horse: its mesh and the reins, made when they are needed. */
+  function ensureTack() {
+    if (tack) return;
+    tack = new THREE.SkinnedMesh(emptyGeometry, new THREE.MeshBasicMaterial());
+    tack.name = 'horse-tack';
+    addToRig(tack);
+    reins = createReins();
+    rig.add(reins.mesh);
+  }
+
+  function dropGeometry(part) {
+    if (held[part]) cache.release(held[part]);
+    held[part] = null;
+  }
+
+  /** What blanket and saddle gear ask for now (the gear rules of care-look.js). */
+  function currentVisibility() {
+    return gearVisibility({
+      blanket: blanketWanted,
+      t: tackT,
+      tier: phase === 'calm' ? 'calm' : 'full',
+    });
+  }
+
+  /** Whether the meshes cast shadows on a level (the option, else from medium up). */
+  function shadowsFor(forLevel) {
+    return castShadow ?? forLevel !== 'low';
+  }
+
+  /**
+   * The saddle gear casts its shadow only when it is complete: the shadow pass has no dither, so a
+   * shadow while the gear is only partly there would show the whole gear in one frame (and a
+   * shadow of gear that cannot be seen at all). A horse that is not a stable horse keeps the rule
+   * of its level.
+   */
+  function applyGearShadows() {
+    if (!tack) return;
+    const casts = shadowsFor(level) && (!care || fade.uFade.value >= 1);
+    tack.castShadow = casts;
+    if (reins) reins.mesh.castShadow = casts;
+  }
+
+  /**
+   * Shows what blanket and saddle gear ask for (gearVisibility) and holds the geometry only for
+   * what is shown: the skinned blanket and the saddle gear in the full and blend tier, the baked
+   * blanket when calm. The leg wraps and the fade of the saddle gear follow t.
+   */
+  function refreshGear() {
+    if (!care) return;
+    const calm = phase === 'calm';
+    const vis = currentVisibility();
+    const shadows = shadowsFor(level);
+    if (vis.tack && !tackOn) {
+      ensureTack();
+      tackOn = true;
+      applyTack(true);
+      tack.visible = true;
+      reins.mesh.visible = true;
+      object.updateMatrixWorld(true);
+      updateReins();
+    } else if (!vis.tack && tackOn) {
+      tackOn = false;
+      tack.visible = false;
+      reins.mesh.visible = false;
+      tack.geometry = emptyGeometry;
+      dropGeometry('tack');
+    }
+    fade.uFade.value = tackFade(tackT);
+    uniforms.uWraps.value = vis.tack ? fade.uFade.value : 0;
+    applyGearShadows();
+
+    const wantSkinned = vis.blanket && !calm;
+    if (wantSkinned && !blanketSkinned) {
+      if (!blanketMesh) {
+        blanketMesh = new THREE.SkinnedMesh(emptyGeometry, new THREE.MeshBasicMaterial());
+        blanketMesh.name = 'horse-blanket';
+        addToRig(blanketMesh);
+      }
+      blanketSkinned = true;
+      applyBlanket(true);
+      blanketMesh.castShadow = shadows;
+      blanketMesh.visible = true;
+    } else if (!wantSkinned && blanketSkinned) {
+      blanketSkinned = false;
+      blanketMesh.visible = false;
+      blanketMesh.geometry = emptyGeometry;
+      dropGeometry('blanket');
+    }
+
+    const wantBaked = vis.blanket && calm;
+    if (wantBaked && !held.calmBlanket) {
+      held.calmBlanket = cacheKey('calmBlanket', 'low');
+      const geometry = cache.acquire(held.calmBlanket, bakeCalmBlanket);
+      if (!calmBlanketMesh) {
+        calmBlanketMesh = new THREE.Mesh(geometry, createVertexColorMaterial('low', 0.8));
+        calmBlanketMesh.name = 'horse-calm-blanket';
+        calmBlanketMesh.frustumCulled = true;
+        calmBlanketMesh.castShadow = shadowsFor('low');
+        rig.add(calmBlanketMesh);
+      }
+      calmBlanketMesh.geometry = geometry;
+      calmBlanketMesh.visible = true;
+    } else if (!wantBaked && held.calmBlanket) {
+      calmBlanketMesh.visible = false;
+      calmBlanketMesh.geometry = emptyGeometry;
+      dropGeometry('calmBlanket');
+    }
   }
 
   /** calm → full: at once, the animation goes on from the calm pose. */
@@ -573,12 +807,13 @@ export function createHorse(options = {}) {
     applyQuality(); // geometry, and the materials if the level changed meanwhile
     setPartsVisible(true);
     phase = 'full';
+    refreshGear();
   }
 
   function setPartsVisible(visible) {
     body.visible = visible;
-    if (tack) tack.visible = visible;
-    if (reins) reins.mesh.visible = visible;
+    if (tack) tack.visible = visible && tackOn;
+    if (reins) reins.mesh.visible = visible && tackOn;
     if (rider) rider.object.visible = visible;
   }
 
@@ -587,6 +822,7 @@ export function createHorse(options = {}) {
     poseCalm();
     enterCalm();
   }
+  refreshGear(); // the stable horse that starts with saddle gear (the option `tack`)
 
   // --- size change -------------------------------------------------------------------------------
 
@@ -627,6 +863,7 @@ export function createHorse(options = {}) {
     bindMatrix.copy(body.matrixWorld);
     body.bind(skeleton, bindMatrix);
     tack?.bind(skeleton, bindMatrix);
+    blanketMesh?.bind(skeleton, bindMatrix);
     object.position.copy(saved[0]);
     object.quaternion.copy(saved[1]);
     object.scale.copy(saved[2]);
@@ -675,7 +912,7 @@ export function createHorse(options = {}) {
    * leaves the rider alone (computing the calm pose must not move a rider).
    */
   function animate(dtIn, state, withRider = true) {
-    const dt = clamp(dtIn || 0, 0, 0.1);
+    const dt = frameDt(dtIn);
     const m = motion;
     const falls = stepMotion(m, dt, state);
     const t = m.time;
@@ -937,22 +1174,33 @@ export function createHorse(options = {}) {
 
   /** Bit → hands (or the neck without a rider): the reins follow the head and the rider. */
   function updateReins() {
+    if (!reins || !tackOn) return;
     mInvRig.copy(rig.matrixWorld).invert();
     const handTargets = rider ? rider.hands : null;
-    for (let s = 0; reins && s < 2; s++) {
-      const bit = tmpA.copy(bitLocal[s]).applyMatrix4(B.head.matrixWorld).applyMatrix4(mInvRig);
-      let hand;
+    for (let s = 0; s < 2; s++) {
       if (handTargets) {
-        hand = tmpB.setFromMatrixPosition(handTargets[s].matrixWorld).applyMatrix4(mInvRig);
+        const bit = tmpA.copy(bitLocal[s]).applyMatrix4(B.head.matrixWorld).applyMatrix4(mInvRig);
+        const hand = tmpB.setFromMatrixPosition(handTargets[s].matrixWorld).applyMatrix4(mInvRig);
+        reins.setRein(s, bit, hand, 0.06);
       } else {
-        hand = tmpB.copy(restLocal[s]).applyMatrix4(B.spineFront.matrixWorld).applyMatrix4(mInvRig);
+        drape[s].forEach(({ bone, local }, k) => {
+          drapeWorld[k].copy(local).applyMatrix4(B[bone].matrixWorld).applyMatrix4(mInvRig);
+        });
+        reins.setReinPath(s, drapeWorld);
       }
-      reins.setRein(s, bit, hand, handTargets ? 0.06 : 0.02);
     }
-    reins?.commit();
+    reins.commit();
+  }
+
+  /** Moves the shine on (full and blend tier) and gives the level to the shader. */
+  function stepShineFrame(dt) {
+    if (!care || !shine.active) return;
+    stepShine(shine, frameDt(dt));
+    uniforms.uShine.value = shine.level;
   }
 
   function update(dtIn, state = {}) {
+    if (phase !== 'calm') stepShineFrame(dtIn);
     if (phase === 'calm') {
       footfalls.length = 0;
       footfallCount = 0;

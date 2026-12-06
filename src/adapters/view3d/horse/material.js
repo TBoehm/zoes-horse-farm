@@ -3,10 +3,33 @@
 // pinto patches, dark lower legs), material weights (aMat: long hair, hoof, eye, inner ear) and
 // head coordinates (aFace: s along the head, u lateral, front-ness) for markings and nostrils.
 // setAppearance only changes uniforms – no rebuild, no shader recompilation.
+//
+// Stable additions (STA-010): `uWraps` (the painted leg wraps of the low level, 1 = shown) and
+// `uDorsal` (the dorsal stripe of the dun) are part of every program, with values that leave the
+// riding horse as it was. The program variant HORSE_CARE (`createCoatMaterial(level, uniforms, {
+// care: true })`, program keys `zhf-horse-coat-low-care` / `-std-care`) adds dirt per body spot,
+// sweat, wet fur and shine; every path of it is behind `if (value > 0.0)`, so zero values give the
+// pixels of the program without it. The saddle gear of a stable horse fades in with a dither
+// (`createVertexColorMaterial(level, roughness, { fade })`, keys `zhf-tack-fade-low` / `-std`).
 import * as THREE from 'three';
-import { MARKING_REGIONS, coatParams, markingIndex, normalizeAppearance } from './coats.js';
+import { SPOTS } from '../../../domain/stable/grooming.js';
+import {
+  BAYER_GLSL,
+  DIRT,
+  DIRT_GLSL,
+  FACE_FADE,
+  SPOT,
+  SPOT_GLSL,
+  SWEAT,
+  SWEAT_GLSL,
+  WET,
+  WET_GLSL,
+  glslFloat,
+  glslVec3,
+} from './care-look.js';
+import { DORSAL, MARKING_REGIONS, coatParams, markingIndex, normalizeAppearance } from './coats.js';
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
 vec3 hz_mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 hz_mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
 vec4 hz_perm(vec4 x){return hz_mod289(((x*34.0)+1.0)*x);}
@@ -53,15 +76,21 @@ float hzNoise(vec3 v){
 `;
 
 const R = MARKING_REGIONS;
-const f = (x) => x.toFixed(4);
+const f = glslFloat;
+
+// the noise of the hair strands: the coat and the wet clumping of the care look use the same one
+const STRAND_NOISE = 'hzNoise(vec3(p.x * 70.0, p.y * 5.0, p.z * 70.0))';
 
 const COAT_FN = /* glsl */ `
 uniform vec3 uBase, uDark, uBelly, uHair, uPointColor, uMuzzle, uHoof, uWhite;
-uniform float uPoints, uDapple, uPinto, uMarking, uFlare, uBlink;
+uniform float uPoints, uDapple, uPinto, uMarking, uFlare, uBlink, uWraps, uDorsal;
 varying vec3 vRest;
 varying vec4 vMat;
 varying vec3 vFace;
 ${NOISE}
+#ifdef HORSE_CARE
+${BAYER_GLSL}
+#endif
 float hzPinto(vec3 p, float head){
   float n = hzNoise(p * vec3(1.5, 1.25, 1.5) + vec3(3.1, 0.4, 1.7)) * 0.8
           + hzNoise(p * 4.2 + 7.0) * 0.16;
@@ -101,8 +130,17 @@ vec3 horseCoat(){
   col = mix(col, uPointColor, legs * uPoints);
   // dark ear rims on the bay
   col = mix(col, uPointColor, smoothstep(2.18, 2.26, p.y) * uPoints * (1.0 - vMat.x));
+  // dun: dark dorsal stripe from the withers to the tail root, never on the head or the hair; broad
+  // and soft at the withers, narrowing towards the tail, with a smooth, slowly wandering edge
+  if (uDorsal > 0.5) {
+    float width = mix(${f(DORSAL.width[0])}, ${f(DORSAL.width[1])}, smoothstep(${f(DORSAL.widthZ[0])}, ${f(DORSAL.widthZ[1])}, p.z));
+    float stripe = 1.0 - smoothstep(width * ${f(DORSAL.solid)}, width, abs(p.x) + ${f(DORSAL.wobble)} * hzNoise(vec3(p.z * ${f(DORSAL.wobbleScale)}, 1.7, 3.1)));
+    stripe *= smoothstep(${f(DORSAL.y[0])}, ${f(DORSAL.y[1])}, p.y) * smoothstep(${f(DORSAL.zRear[0])}, ${f(DORSAL.zRear[1])}, p.z) * (1.0 - smoothstep(${f(DORSAL.zFront[0])}, ${f(DORSAL.zFront[1])}, p.z));
+    stripe *= (1.0 - head) * (1.0 - vMat.x);
+    col = mix(col, uPointColor, stripe * ${f(DORSAL.strength)});
+  }
   // long hair (mane, forelock, tail) with strands
-  float strand = hzNoise(vec3(p.x * 70.0, p.y * 5.0, p.z * 70.0));
+  float strand = ${STRAND_NOISE};
   col = mix(col, uHair * (1.0 + 0.22 * strand), vMat.x);
   // head: darker muzzle, markings, nostrils, mouth line
   if (head > 0.5) {
@@ -146,7 +184,13 @@ vec3 horseCoat(){
     cannon *= 1.0 - vMat.y;
     float trim = smoothstep(0.375, 0.395, p.y);
     vec3 wrapCol = mix(vec3(0.82, 0.82, 0.8), vec3(0.07, 0.1, 0.26), trim);
-    col = mix(col, wrapCol, cannon * step(p.y, 0.45));
+#ifdef HORSE_CARE
+    // the stable horse fades the wraps in with the same dither as its saddle gear
+    float wrapOn = step(hzBayer(gl_FragCoord.xy), uWraps);
+#else
+    float wrapOn = uWraps;
+#endif
+    col = mix(col, wrapCol, cannon * step(p.y, 0.45) * wrapOn);
   }
 #endif
   // hoof (light horn below a white leg), eye, inner ear
@@ -165,12 +209,97 @@ vec3 horseCoat(){
 }
 `;
 
+// The care look of a stable horse (program variant HORSE_CARE); only these programs contain it.
+const CARE_FN = /* glsl */ `
+uniform float uDirt[${SPOTS.length}];
+uniform float uSweat, uWet, uShine;
+float hzGloss = 0.0;
+float hzGlossSweat = 0.0;
+float hzLight = 0.0;
+float hzSweatCapV = 0.0;
+float hzShineShare = 0.0;
+${SPOT_GLSL}
+${DIRT_GLSL}
+${SWEAT_GLSL}
+${WET_GLSL}
+// dirt, sweat, wet fur and shine on top of the coat colour (every path is off at 0)
+vec3 horseCare(vec3 col){
+  vec3 p = vRest;
+  int spot = hzSpot(p, vMat, vFace);
+  hzLight = hzLightness(col);
+  hzSweatCapV = hzSweatCap(col);
+  float gloss = 0.0;
+  float glossSweat = 0.0;
+  float matte = 1.0;
+  if (uWet > 0.0) {
+    col = mix(col, hzSoaked(col), uWet);
+    // wet strands clump together
+    float strand = ${STRAND_NOISE} * 0.5 + 0.5;
+    col *= 1.0 - ${f(WET.clump)} * uWet * vMat.x * strand;
+    gloss = uWet * ${f(WET.gloss)};
+  }
+  if (uSweat > 0.0) {
+    vec3 zone = hzSweatZone(p, spot);
+    float s = uSweat * zone.x;
+    if (s > 0.0) {
+      col *= 1.0 - ${f(SWEAT.darken)} * s;
+      // the lather is one soft band; one low-frequency noise octave only thins it, never cuts it up
+      float lather = hzFoamShare(hzNoise(p * ${f(SWEAT.foamScale)} + vec3(2.7, 8.1, 4.3)) * 0.5 + 0.5);
+      col = mix(col, ${glslVec3(SWEAT.foam)}, lather * zone.y * hzFoamOpacity(hzLight) * smoothstep(${f(SWEAT.foamRamp[0])}, ${f(SWEAT.foamRamp[1])}, s));
+      glossSweat = ${f(SWEAT.gloss)} * uSweat * zone.z;
+    }
+  }
+  if (spot >= 0) {
+    float a = uDirt[spot];
+    if (a > 0.0) {
+      // one low-frequency noise octave: it wanders the soft upper edge of the mud and thins the dust
+      float n01 = hzNoise(p * ${f(DIRT.scale)} + vec3(5.1, 2.3, 9.7)) * 0.5 + 0.5;
+      float mud = hzMudAlpha(p.y, spot, a, n01);
+      float dust = hzDustAlpha(p.y, spot, a, n01);
+      if (spot == ${SPOT.head}) dust *= mix(1.0, ${f(DIRT.faceFront)}, hzFaceStrip(vFace.z, vFace.y));
+      col = mix(col, hzDustColor, dust);
+      col = mix(col, hzDirtColor, mud);
+      matte = hzDirtMatte(mud, dust);
+    }
+  }
+  float lit = 0.0;
+  if (uShine > 0.0 || gloss > 0.0 || glossSweat > 0.0) {
+    // the eyes and the inner ears take neither the shine nor the wet gloss (the wet roughness
+    // would blur the sharp glint of the eye)
+    float noEye = clamp(1.0 - vMat.z - vMat.w, 0.0, 1.0);
+    float shine = uShine * noEye;
+    gloss *= noEye;
+    // dirt makes the coat matte; long hair shines less (a sharp hair corner must not flash white);
+    // no stripe of shine along the nose bridge: the front of the face gets less
+    float keep = matte * mix(1.0, ${f(WET.longHair)}, vMat.x);
+    if (spot == ${SPOT.head}) keep *= mix(1.0, ${f(WET.faceFront)}, smoothstep(${f(FACE_FADE[0])}, ${f(FACE_FADE[1])}, vFace.z));
+    gloss *= keep;
+    shine *= keep;
+    glossSweat *= matte;
+    // only the happy shine gets the light-coat boost later; wet fur keeps small narrow glints; the
+    // sweat sheen is a soft, capped addition
+    lit = 1.0 - (1.0 - gloss) * (1.0 - shine);
+    // the lobes of the shine fade in with its level (as a share of the total gloss they would jump in
+    // the first frames: the share of a small shine on wet fur grows far faster than the shine itself)
+    hzShineShare = shine;
+    hzGlossSweat = max(glossSweat - lit, 0.0);
+  }
+  hzGloss = lit + hzGlossSweat;
+  return col;
+}
+`;
+
 function linColor(rgb) {
   return new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2], THREE.SRGBColorSpace);
 }
 
-export function createCoatUniforms() {
-  return {
+/**
+ * The shared uniforms of a coat. `care` adds the values of the care look (dirt per spot, sweat,
+ * wetness, shine) and starts with the leg wraps switched off, as the stable horse has no saddle gear
+ * at first; without it the horse is the riding horse (wraps shown, no care values).
+ */
+export function createCoatUniforms({ care = false } = {}) {
+  const uniforms = {
     uBase: { value: new THREE.Color() },
     uDark: { value: new THREE.Color() },
     uBelly: { value: new THREE.Color() },
@@ -183,10 +312,29 @@ export function createCoatUniforms() {
     uDapple: { value: 0 },
     uPinto: { value: 0 },
     uMarking: { value: 1 },
+    uDorsal: { value: 0 },
+    // painted leg wraps of the low level (1 = shown); the stable horse fades them in with its tack
+    uWraps: { value: care ? 0 : 1 },
     // animated every frame (nostril flare, blink of the painted eye on low)
     uFlare: { value: 0 },
     uBlink: { value: 0 },
   };
+  if (care) {
+    uniforms.uDirt = { value: new Float32Array(SPOTS.length) };
+    uniforms.uSweat = { value: 0 };
+    uniforms.uWet = { value: 0 };
+    uniforms.uShine = { value: 0 };
+  }
+  return uniforms;
+}
+
+/** Writes a look ({ dirt: { spot: 0..1 }, sweat, wet }) into the care uniforms. */
+export function applyCareLook(uniforms, look) {
+  SPOTS.forEach((name, i) => {
+    uniforms.uDirt.value[i] = look.dirt[name];
+  });
+  uniforms.uSweat.value = look.sweat;
+  uniforms.uWet.value = look.wet;
 }
 
 export function applyAppearance(uniforms, appearance) {
@@ -203,19 +351,25 @@ export function applyAppearance(uniforms, appearance) {
   uniforms.uPoints.value = p.points;
   uniforms.uDapple.value = p.dapple;
   uniforms.uPinto.value = p.pinto;
+  uniforms.uDorsal.value = p.dorsal;
   uniforms.uMarking.value = markingIndex(a.marking);
   return a;
 }
 
 /**
  * Coat material for a quality level; uniforms are shared (changing appearance = setting values).
+ * `care` makes the program variant with dirt, sweat, wet fur and shine (the uniforms must come from
+ * `createCoatUniforms({ care: true })`).
  */
-export function createCoatMaterial(level, uniforms) {
+export function createCoatMaterial(level, uniforms, { care = false } = {}) {
   const low = level === 'low';
   const mat = low
     ? new THREE.MeshLambertMaterial({ color: 0xffffff })
     : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, metalness: 0 });
-  if (low) mat.defines = { HORSE_LOW: '' };
+  const defines = {};
+  if (low) defines.HORSE_LOW = '';
+  if (care) defines.HORSE_CARE = '';
+  if (low || care) mat.defines = defines;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -235,26 +389,84 @@ varying vec3 vFace;`,
 vRest = aRest; vMat = aMat; vFace = aFace;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${COAT_FN}`)
+      .replace('#include <common>', `#include <common>\n${COAT_FN}${care ? CARE_FN : ''}`)
       .replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\n  diffuseColor.rgb *= horseCoat();',
+        care
+          ? '#include <color_fragment>\n  diffuseColor.rgb *= horseCare(horseCoat());'
+          : '#include <color_fragment>\n  diffuseColor.rgb *= horseCoat();',
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
   roughnessFactor = mix(roughnessFactor, 0.72, vMat.x);
   roughnessFactor = mix(roughnessFactor, 0.45, vMat.y);
-  roughnessFactor = mix(roughnessFactor, 0.12, vMat.z);`,
+  roughnessFactor = mix(roughnessFactor, 0.12, vMat.z);${
+    care
+      ? `\n  if (hzGloss > 0.0) roughnessFactor = mix(roughnessFactor, ${f(WET.roughness)}, hzGloss);`
+      : ''
+  }`,
       );
+    if (care) {
+      // the shine of wet fur, sweat and the happy reaction: a Blinn-Phong highlight of the directional
+      // lights, added as light that the surface gives off (the low level has no specular term)
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+  if (hzGloss > 0.0) {
+    vec3 hzSpec = vec3(0.0);
+    vec3 hzSpecNarrow = vec3(0.0);
+    for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+      vec3 hzL = directionalLights[i].direction;
+      vec3 hzH = normalize(hzL + geometryViewDir);
+      float hzNH = saturate(dot(geometryNormal, hzH));
+      float hzNarrow = pow(hzNH, ${f(WET.specPower)});
+      float hzLobe = hzNarrow * mix(${f(WET.specGain)}, ${f(WET.specGainShine)}, hzShineShare) + pow(hzNH, ${f(WET.broadPower)}) * mix(${f(WET.broadGain)}, ${f(WET.broadGainShine)}, hzShineShare) * hzLight;
+      float hzLambert = saturate(dot(geometryNormal, hzL));
+      hzSpec += directionalLights[i].color * hzLobe * hzLambert;
+      hzSpecNarrow += directionalLights[i].color * hzNarrow * hzLambert;
+    }
+    float hzLit = hzGloss - hzGlossSweat;
+    // a soft cap keeps the shine from clipping to white (a wet grey must not look like chrome, and
+    // the knob of the shoulder must not glow): x -> cap (1 - exp(-x / cap)). The share of the gloss
+    // (hzLit) comes after the cap, so the light is linear in the wetness and in the shine level: a
+    // cap after it would saturate the strong highlights at a low level, and the first frames of the
+    // shine would jump
+    vec3 hzShineAdd = hzSpec * (1.0 + mix(${f(WET.lightGain)}, ${f(WET.lightGainShine)}, hzShineShare) * hzLight);
+    hzShineAdd = ${f(WET.specCap)} * (vec3(1.0) - exp(-hzShineAdd / ${f(WET.specCap)})) * hzLit;
+    totalEmissiveRadiance += hzShineAdd + min(hzSpecNarrow * ${f(SWEAT.specGain)} * hzGlossSweat, vec3(hzSweatCapV));
+  }
+#endif`,
+      );
+    }
   };
-  mat.customProgramCacheKey = () => `zhf-horse-coat-${low ? 'low' : 'std'}`;
+  mat.customProgramCacheKey = () => `zhf-horse-coat-${low ? 'low' : 'std'}${care ? '-care' : ''}`;
   return mat;
 }
 
-/** Vertex-colour material (tack, rider). */
-export function createVertexColorMaterial(level, roughness = 0.6) {
-  return level === 'low'
-    ? new THREE.MeshLambertMaterial({ vertexColors: true })
-    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness: 0 });
+/**
+ * Vertex-colour material (tack, rider, blanket). `fade` ({ uFade: { value } }) fades the mesh in
+ * with an ordered 8 × 8 dither (pixels are thrown away, no transparency, so no sorting): at
+ * uFade 1 it draws exactly like the material without it.
+ */
+export function createVertexColorMaterial(level, roughness = 0.6, { fade = null } = {}) {
+  const mat =
+    level === 'low'
+      ? new THREE.MeshLambertMaterial({ vertexColors: true })
+      : new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness: 0 });
+  if (fade) {
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uFade = fade.uFade;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\nuniform float uFade;\n${BAYER_GLSL}`)
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+  if (uFade < 1.0 && hzBayer(gl_FragCoord.xy) >= uFade) discard;`,
+        );
+    };
+    mat.customProgramCacheKey = () => `zhf-tack-fade-${level === 'low' ? 'low' : 'std'}`;
+  }
+  return mat;
 }

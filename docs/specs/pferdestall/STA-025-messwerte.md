@@ -11,7 +11,7 @@ hier ein; Methoden und Planwerte bleiben stehen. `Rn` = Regel im Stall-Konzept.
 Gemessen am Stand `096735b` (nur STA-012 und STA-015 umgesetzt) in Node: echte Module, falsche
 Canvas aus `tests/support/fake-canvas.js`, Zählung mit `tests/support/scene-stats.js` (zählt
 `InstancedMesh` mit `count × Dreiecke`, auch verborgene Instanzen mit Null-Matrix; Punkte als
-Anzahl / 3). Nach STA-013, STA-014 und STA-016 sind die Werte in Schritt 1 der Umsetzung neu zu
+Anzahl / 3). Nach STA-013a, STA-014a und STA-016a sind die Werte in Schritt 1 der Umsetzung neu zu
 messen (Schritt 1 von STA-025a); weichen sie ab, gelten die neuen und werden hier nachgetragen.
 
 | Stufe | statische Dreiecke | Obergrenze heute | mit allen drei Effekten | Draw Calls des Stalls ohne Pferde, ohne / mit Effekten | echte Geometrie und Puffer | `STABLE_STATIC_MB` |
@@ -28,7 +28,7 @@ messen (Schritt 1 von STA-025a); weichen sie ab, gelten die neuen und werden hie
 - Ungünstigste Belegung mit 8 Pferden (`horseLoad(stableHorses(…))` über alle Mischungen von Pferd
   und Pony und alle Fokus-Boxen, mit `GEAR_ALLOWANCE`): 34 016 / 41 344 / 100 626 Dreiecke. Abstand
   zwischen Stall-Obergrenze plus Pferden und Gesamt-Obergrenze: 40 000 − 34 016 − 5 500 = 484,
-  50 000 − 41 344 − 8 000 = 656, 110 000 − 100 626 − 9 000 = 374. Diesen Abstand brauchen STA-013
+  50 000 − 41 344 − 8 000 = 656, 110 000 − 100 626 − 9 000 = 374. Diesen Abstand brauchen STA-013a
   (Schatten-Fleck) und STA-024 (echte Werte von Decke, Sattel, Zaum); STA-025 hebt deshalb die
   Gesamt-Obergrenze genau um die Anhebung der Stall-Obergrenze.
 - Speicher: kleinster Abstand `estimateGpuMemoryMB(reitplatz) − estimateStableMB` über das Raster von
@@ -234,7 +234,7 @@ Poly-Haven-Assets CC0, Autor je Asset über `api.polyhaven.com/info/<id>`.
 
 Vor jeder Änderung an der Szene gemessen und hier als Zahlen eingetragen; die Smoke-Dateien
 vergleichen später mit diesen Zahlen, nicht mit Bildern außerhalb des Repos. Weil STA-025a vor
-STA-013 und STA-016 umgesetzt wird (Mini-Spec, Entscheidung „Vorgänger"), misst das
+STA-013a und STA-016a umgesetzt wird (Mini-Spec, Entscheidung „Vorgänger"), misst das
 Scratch-Skript `render-sta025.mjs` mit eigenem Renderer (Kamera-Tabelle und `close-<b>` statt
 `closeShot`, Mini-Spec) auf dem Stand `f0a9f59` (Code wie `096735b`).
 

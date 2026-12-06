@@ -5,7 +5,7 @@ status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-011, STA-012, STA-013, STA-014, STA-016, STA-025a]
+depends_on: [STA-012, STA-025a]
 effort: L
 ---
 ## Kontext
@@ -30,7 +30,7 @@ Befund an den Bildern:
   und Ecken; Wände, Boden und Decke liegen im selben blassen Beige.
 - Boden einfarbig ohne Muster, Rinne oder Abnutzung; Decke eine graubraune Fläche mit Balken; Lampen
   helle Kästen ohne Schein.
-- Boxen kahl: kein Namensschild (das DOM-Schild aus STA-016 hätte nichts, worauf es sitzt), kein
+- Boxen kahl: kein Namensschild (das DOM-Schild aus STA-016a hätte nichts, worauf es sitzt), kein
   Halfter, nichts hängt oder steht irgendwo. Die Rückwand hinter den Pferden ist hell wie ein
   Schimmel oder Palomino, helle Pferde verschwimmen davor. Die Einstreu wirkt wie eine Matratze mit
   harter Kante; Heu hat fast die Farbe der Einstreu.
@@ -122,7 +122,7 @@ STA-025a.
 - In:
   - Regel 4 (Teil, neu ergänzt): Ausstattung von Gasse, Boxen und Waschplatz nach der Liste unten
     (Abschnitt „Design"), Dekoration ohne Wirkung auf Antippen, an belegten und freien Boxen gleich.
-  - Regel 4 (Teil): ein leeres 3D-Brett je Box am Schild-Anker, auf dem das DOM-Schild aus STA-016
+  - Regel 4 (Teil): ein leeres 3D-Brett je Box am Schild-Anker, auf dem das DOM-Schild aus STA-016a
     sitzt. Das Brett trägt keine Schrift; Name und Bedingungstext bleiben DOM.
   - Regel 9 (Teil): Dekoration und Raster in den Obergrenzen aus STA-025a (sie werden nicht
     erhöht); Stufen-Unterschiede der Dekoration.
@@ -175,15 +175,15 @@ STA-025a.
   - Alles, was später Tickets bedienbar machen oder aus dem Spielstand zeigen: Heu, Wasser, Hafer,
     Karotte, Apfel, Futtereimer und -tonnen (STA-018; DOM); Putzwerkzeuge und Putzbox (STA-019;
     DOM); Mistgabel, Ausmisten, Einstreuen (STA-020; DOM); Decke am Pferd, Deckenhalter mit Decke
-    (STA-013/STA-020); Sattel und Zaum (STA-021); Halfter am geführten Pferd.
+    (STA-013a/STA-020); Sattel und Zaum (STA-021); Halfter am geführten Pferd.
   - Schleifen und Rosetten je Pferd aus Erfolgen: braucht eine Fachregel (eigenes späteres Ticket).
-  - Schrift in 3D: Namen, Box-Nummern, Bedingungstexte (Entscheidung „Box-Schilder als DOM", STA-016).
+  - Schrift in 3D: Namen, Box-Nummern, Bedingungstexte (Entscheidung „Box-Schilder als DOM", STA-016a).
   - Sattelkammer oder Futterkammer mit Einblick, Koppel oder Weide im Ausblick (Nicht-Ziel „kein
     Weide-/Koppelbereich"), Tierarzt- oder Hufschmied-Hinweise, Spinnweben, Fliegen, fliegende
     Schwalben, eine bewegte oder auf Antippen reagierende Katze, Klänge (STA-006).
   - Modelle und der ganze Modell-Pfad (STA-026, Entwurf).
   - Dichtere Gitterstäbe (verdeckten Pferd und Pony; Abdeckung ≤ 25 % aus STA-012 bleibt).
-  - Werte von Krippe, Tränke, Platz des Pferdes, Front, Tür und Schild-Anker (nur STA-011, STA-013).
+  - Werte von Krippe, Tränke, Platz des Pferdes, Front, Tür und Schild-Anker (nur STA-011, STA-013a, STA-013b).
   - Messung ≥ 50 fps am Gerät und Sicht-QA des ganzen Stalls (STA-024).
 
 ## Design (SSoT)
@@ -354,8 +354,8 @@ unverändert.
   bzw. Sichtbarkeit je Stufe) zeigt auf „Niedrig" nur A, auf „Mittel" A + B, auf „Hoch" A + B + C;
   das Eingangs-Bild zeigt auf „Mittel" und „Hoch" Ballen,
   Schubkarre und Blumenkübel, auf „Hoch" zusätzlich die Katze (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „the same parts on every level“, Zeichenbereich je Stufe), `src/adapters/view3d/stable/decor-plan.test.js` (`decorParts`))
-- [x] (→ STA-013, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Zu Beginn des Einzugs (Folge-Kamera aus STA-013, die ersten 1,5 s, alle 0,1 s abgetastet)
-  liegt auf „Mittel" und „Hoch" mindestens ein Teil von B1 im Bild (Regel 26). (Plan-Anteil: `decor-plan.test.js` (Block „decorParts“, B1 in Sicht); die Abtastung der Folge-Kamera des Einzugs liegt in STA-013, dort als „Aus STA-025b übernommen“ (→ STA-013))
+- [x] (→ STA-013b, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Zu Beginn des Einzugs (Folge-Kamera aus STA-013b, die ersten 1,5 s, alle 0,1 s abgetastet)
+  liegt auf „Mittel" und „Hoch" mindestens ein Teil von B1 im Bild (Regel 26). (Plan-Anteil: `decor-plan.test.js` (Block „decorParts“, B1 in Sicht); die Abtastung der Folge-Kamera des Einzugs liegt in STA-013b, dort als „Aus STA-025b übernommen“ (→ STA-013b))
 - [?] Sicht-Prüfung durch einen frischen Opus-QA-Agenten an den Bildern: Der Stall wirkt wie ein
   gepflegter echter Reitstall, hell, warm und freundlich; die Texturen passen im Stil zu den
   Pferden (glatt, halb-realistisch, keine Foto-Fremdkörper, kein Spielzeug-Look); die Pferde
@@ -370,24 +370,24 @@ unverändert.
 - [x] Im Hof liegen alle neuen Teile (B1, Blumenkübel, Hofpflaster als flacher Boden ausgenommen)
   außerhalb der freien Hof-Bereiche: Weg des Einzugs (x −2,5 … 0, z 1,4–2,6, y < 3) und
   Eingangsöffnung (x −0,1 … 0,1, z 0,5–3,5, y < 3) (Test über `decor-plan.js`) (Regeln 22, 26). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` (Block „free spaces“, Hof))
-- [x] (→ STA-013, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Aus den Kameras der Gasse und der Nahansicht von STA-013 (für jede Box; Nahansicht für Pferd
+- [x] (→ STA-013a, Körperstellen → STA-014b, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Aus den Kameras der Gasse und der Nahansicht von STA-013a (für jede Box; Nahansicht für Pferd
   und Pony und für die festen freien Bildbereiche bei 568 × 320 und 1280 × 800) trifft ein
   Sichtstrahl zu jeder Körperstelle, zum Maul, zu Krippe, Tränke, Füllstandsanzeige und Einstreu
   zuerst kein neues Teil; zum Schild-Anker trifft er zuerst kein neues Teil außer dem
-  Namensschild-Brett, dessen Vorderseite hinter dem Anker liegt (Regeln 6, 36). (Teil Nachweis: `decor-plan.test.js` (Block „free spaces“, Sichtstrahlen zu Körper und Gitterband) und `placement.test.js` (Block „the name board and the sign anchor of a front“: je Box und je Kamera der Gasse trifft der Strahl zum Schild-Anker zuerst kein neues Teil, hinter dem Anker liegt das Brett; der Anker liegt im Bild des Bretts) prüfen die Sichtstrahlen aus den festen Kameras der Gasse; die Kameras `aisleShot` und `closeShot` für jede Box, Pferd und Pony, beide Auflösungen, hängen an STA-013 (→ STA-013))
+  Namensschild-Brett, dessen Vorderseite hinter dem Anker liegt (Regeln 6, 36). (Teil Nachweis: `decor-plan.test.js` (Block „free spaces“, Sichtstrahlen zu Körper und Gitterband) und `placement.test.js` (Block „the name board and the sign anchor of a front“: je Box und je Kamera der Gasse trifft der Strahl zum Schild-Anker zuerst kein neues Teil, hinter dem Anker liegt das Brett; der Anker liegt im Bild des Bretts) prüfen die Sichtstrahlen aus den festen Kameras der Gasse; die Kameras `aisleShot` und `closeShot` für jede Box, Pferd und Pony, beide Auflösungen, hängen an STA-013a, die Sichtstrahlen zu den Körperstellen an STA-014b (→ STA-013a, → STA-014b))
 - [x] In der Gassen-Ansicht verdeckt kein neues Teil das Gitterband (1,2–2,2 m) einer Box außer dem
   Namensschild-Brett in seinem Fenster; die Kopf-Umrisse von Pferd und Pony aus den Prüf-Kameras
   bleiben frei (Regel 4). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` (Block „free spaces“, Sichtlinien aus den Prüf-Kameras zum Gitterband und zu den Kopf-Umrissen für die festen Teile), `src/adapters/view3d/stable/placement.test.js` (Block „the name board and the sign anchor of a front“: Front-Teile außer dem Brett liegen nie vor dem Anker; Pferd- und Pony-Vertices gegen `decorParts`))
-- [x] (→ STA-014, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Die Treffer aus STA-014 sind unverändert: Ihre Tests sind ohne Änderung grün. Kein neues Teil
+- [x] (→ STA-014a, → STA-014b, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Die Treffer aus STA-014a und STA-014b sind unverändert: Ihre Tests sind ohne Änderung grün. Kein neues Teil
   schneidet die Treffer-Volumen der Körperstellen, des Mauls, des Streichelns, der Krippe, der
   Tränke und der Einstreu oder die Volumen von Pferd und Pony an ihrem Platz. Teile an der Front
   (Brett, Halfter, Haken, Riegel) dürfen im Treffer-Volumen der Box liegen; ein Tipp dort trifft
-  die Box (Regeln 19, 36). (Teil Nachweis: die Tests aus STA-014 laufen unverändert grün (Gate test), Dekor-Teile liegen nach `placement.test.js` außerhalb der Treffer-Volumen; die Treffer-Probe über die echte Szene gehört in STA-014 (→ STA-014))
-- [x] (→ STA-014, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Ein Tipp auf ein Dekor-Teil bewirkt nichts Eigenes: Er trifft das, was die Treffer aus STA-014
-  dort ohnehin liefern (Box, Einstreu oder nichts) (Regel 4). (Dekor-Teile sind Teile der festen Meshes ohne eigene Treffer-Kennung (Aufbau in `stable-scene.js`, `buildParts`); das Verhalten eines Tipps gehört zu den Treffern von STA-014 (→ STA-014))
-- [x] (→ STA-013, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) In den Abläufen Trockenführen, Abspritzen und Einzug liegt, alle 0,1 s abgetastet, kein neues
+  die Box (Regeln 19, 36). (Teil Nachweis: die Tests der Treffer laufen unverändert grün (Gate test), Dekor-Teile liegen nach `placement.test.js` außerhalb der Treffer-Volumen; die Treffer-Probe über die echte Szene gehört für die Box und die Teile an der Front in STA-014a, für die Treffer-Volumen am Pferd in STA-014b (→ STA-014a, → STA-014b))
+- [x] (→ STA-014a, → STA-014b, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Ein Tipp auf ein Dekor-Teil bewirkt nichts Eigenes: Er trifft das, was die Treffer aus STA-014a und STA-014b
+  dort ohnehin liefern (Box, Einstreu oder nichts) (Regel 4). (Dekor-Teile sind Teile der festen Meshes ohne eigene Treffer-Kennung (Aufbau in `stable-scene.js`, `buildParts`); das Verhalten eines Tipps gehört in der Gasse zu den Box-Treffern von STA-014a, in der Nahansicht zu den Treffern von STA-014b (→ STA-014a, → STA-014b))
+- [x] (→ STA-013b, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) In den Abläufen Trockenführen, Abspritzen und Einzug liegt, alle 0,1 s abgetastet, kein neues
   Teil zwischen Folge-Kamera und Pferd (Lichtschein-Flecken am Boden und Teile über 2,6 m zählen
-  mit), und kein Vertex des Pferdes liegt in einem neuen Teil (Regeln 22, 26). (Die Abtastung der Abläufe Trockenführen, Abspritzen und Einzug mit den Folge-Kameras gehört in STA-013 (→ STA-013))
+  mit), und kein Vertex des Pferdes liegt in einem neuen Teil (Regeln 22, 26). (Die Abtastung der Abläufe Trockenführen, Abspritzen und Einzug mit den Folge-Kameras gehört in STA-013b (→ STA-013b))
 
 ### Pferd und Pony in der Box
 - [x] Krippe, Tränke, Platz von Pferd und Pony, Front, Tür und Schild-Anker haben dieselben Werte wie
@@ -395,8 +395,8 @@ unverändert.
   dem Maul erreichen, sind unverändert grün (Regel 18). (Nachweis: Tests aus STA-011 und STA-012 unverändert grün (Gate test); Werte von Krippe, Tränke, Front und Anker unverändert (`layout.test.js`, `props.test.js`))
 - [x] (→ STA-011, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Beim Fressen und Trinken (Posen aus STA-011) liegt kein Vertex von Pferd oder Pony in einem
   neuen Teil; das Pony erreicht die Tränke wie vorher (Regel 18). (Teil Nachweis: kein neues Teil im Kopf-Bereich und am Platz (`placement.test.js`); die Posen von Fressen und Trinken aus STA-011 gehören in STA-011 (→ STA-011))
-- [x] (→ STA-013, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Ruhig am Platz, beim Wenden und Hinausführen aus der Box (Wege aus STA-013) und auf dem
-  Waschplatz liegt kein Vertex von Pferd oder Pony in einem neuen Teil (Regeln 19, 22). (Die Wege aus STA-013 (Wenden, Hinausführen) und der Waschplatz mit den Pferde-Vertices gehören in STA-013 (→ STA-013))
+- [x] (→ STA-013b, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Ruhig am Platz, beim Wenden und Hinausführen aus der Box (Wege aus STA-013b) und auf dem
+  Waschplatz liegt kein Vertex von Pferd oder Pony in einem neuen Teil (Regeln 19, 22). (Die Wege aus STA-013b (Wenden, Hinausführen) und der Waschplatz mit den Pferde-Vertices gehören in STA-013b (→ STA-013b))
 - [x] Im Inneren jeder Box steht nichts Neues auf dem Boden und nichts im Kopf-Bereich; Wand-Teile
   innen sind bündig (höchstens 3 cm) oder liegen über 2,4 m (Regeln 18, 21). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` (`partViolations`, Block „free spaces“: Boden, Kopf-Bereich, Bündigkeit höchstens 3 cm, Wand-Teile über 2,4 m), `src/adapters/view3d/stable/placement.test.js` (kein Vertex von Pferd und Pony in einem Dekor-Teil))
 - [x] Die Prüfungen aus STA-012 zum Blick in die Box (Krippe, Tränke, Einstreu-Ecken, Seiten- und
@@ -413,11 +413,11 @@ unverändert.
   2,12, Vorderseite hinter dem Anker (z < 0,10) (Regel 4). (Nachweis: `src/adapters/view3d/stable/decor.test.js` (Block „front decoration“), `src/adapters/view3d/stable/decor-plan.test.js` (Block „front decoration“))
 - [x] Das Brett trägt in 3D keine Schrift, keine Buchstaben und keine Ziffern; keine Textur der
   Szene enthält Schrift (Regel 4). (Nachweis: `src/adapters/view3d/stable/decor.test.js` und `src/adapters/view3d/stable/stable-scene.test.js` (keine Schrift am Brett, keine Textur mit Schrift, Datei-Test `tests/build/asset-files.test.js` unverändert))
-- [x] (→ STA-016, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) An einer belegten Box zeigt das Schild den Namen des Pferdes: In der Gassen-Ansicht liegt die
-  Mitte des Namens-Schilds aus STA-016 innerhalb des Bildes des Bretts, an allen 8 Boxen, auch nach
-  einer Namensänderung und nach einem Sprachwechsel (Regel 4). (Das Brett liegt am Anker (`decor-plan.test.js`); dass die Mitte des DOM-Namens im Bild des Bretts liegt, gehört zu den Schildern in STA-016 (→ STA-016))
+- [x] (→ STA-016a, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) An einer belegten Box zeigt das Schild den Namen des Pferdes: In der Gassen-Ansicht liegt die
+  Mitte des Namens-Schilds aus STA-016a innerhalb des Bildes des Bretts, an allen 8 Boxen, auch nach
+  einer Namensänderung und nach einem Sprachwechsel (Regel 4). (Das Brett liegt am Anker (`decor-plan.test.js`); dass die Mitte des DOM-Namens im Bild des Bretts liegt, gehört zu den Schildern in STA-016a (→ STA-016a))
 - [x] An einer freien Box steht kein Name auf dem Brett; das Brett bleibt leer, Symbol und Text der
-  Bedingung aus STA-016 sind unverändert (Regel 5). (Nachweis: `src/adapters/view3d/stable/decor.test.js` und `src/adapters/view3d/stable/stable-scene.test.js` (Brett ohne Inhalt, Ausstattung unabhängig von der Belegung))
+  Bedingung aus STA-016a sind unverändert (Regel 5). (Nachweis: `src/adapters/view3d/stable/decor.test.js` und `src/adapters/view3d/stable/stable-scene.test.js` (Brett ohne Inhalt, Ausstattung unabhängig von der Belegung))
 - [x] Brett, Halfter, Haken und Türriegel blenden mit der Front aus und wieder ein, auch während
   eines Übergangs; bei ausgeblendeter Front ist von ihnen nichts gezeichnet (Regel 6). (Nachweis: `src/adapters/view3d/stable/stable-scene.test.js` (Block „decoration of the fronts“, Ein- und Ausblenden mit der Front, auch im Übergang); Instanz-Patch `src/adapters/view3d/stable/props.test.js`)
 
@@ -431,9 +431,9 @@ unverändert.
   weiter auf den echten Lambert-Shader von three (Test aus STA-012 erweitert) (Regeln 4, 9). (Nachweis: `src/adapters/view3d/stable/props.test.js` (Block „tint of the front decoration on the real Lambert shader“, `REVEAL_KEY`), `src/adapters/view3d/stable/stable-scene.test.js` (Block „decoration of the fronts“: jedes Mesh mit Reveal-Material hat `aTint` (instanziert, Größe 3, je Instanz) und `aTintMask` (je Vertex) als eigene Attribute, weiß und 0 außer an `stable-front-decor`), `src/adapters/view3d/stable/decor.test.js`)
 - [x] In und an keiner Box gibt es Heu außerhalb der Krippe, Wasser außerhalb der Tränke, Futter,
   Decke, Sattel, Zaum, Putzwerkzeug oder Mistgabel als Dekoration (Regeln 15, 18). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` und `src/adapters/view3d/stable/decor.test.js` (Liste der Teile ohne Heu, Wasser, Futter, Decke, Sattel, Zaum, Putzwerkzeug, Mistgabel))
-- [x] (→ STA-013, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Werkzeugleiste (A16, Lücke 4) und Ballen (B1) liegen in keiner Nahansicht einer Box im Bild:
+- [x] (→ STA-013a, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Werkzeugleiste (A16, Lücke 4) und Ballen (B1) liegen in keiner Nahansicht einer Box im Bild:
   Für jede Box, Pferd und Pony, 568 × 320 und 1280 × 800 liegt kein Vertex dieser Teile im
-  Sichtkegel von `closeShot` (Test) (Regeln 4, 18). (Teil Nachweis: Werkzeugleiste und Ballen liegen nach `decor-plan.test.js` außerhalb der Box-Nahansicht-Volumen; der Test mit dem Sichtkegel von `closeShot` hängt an STA-013 (→ STA-013))
+  Sichtkegel von `closeShot` (Test) (Regeln 4, 18). (Teil Nachweis: Werkzeugleiste und Ballen liegen nach `decor-plan.test.js` außerhalb der Box-Nahansicht-Volumen; der Test mit dem Sichtkegel von `closeShot` hängt an STA-013a (→ STA-013a))
 - [x] Derselbe Seed ergibt mit und ohne Assets dieselben zufallsgesteuerten Teile: Heu, Halme,
   Mist und die Canvas-Texturen Holz und Stroh (Unit-Test; die Dekoration nutzt nur feste Werte
   nach Box- bzw. Lücken-Nummer oder einen abgeleiteten Seed und verschiebt die Zufallsfolge nicht)
@@ -508,8 +508,8 @@ unverändert.
   (Punkt „Ab STA-025a und STA-025b")
 - Vorgänger: [STA-025a](STA-025a-web-asset-weg.md) (Asset-Weg, Texturen, Obergrenzen, feste
   Kameras, Ausgangswerte), STA-012 (Szene, Layout, Budget), STA-011 (Erreichen von Krippe und
-  Tränke mit Bewegung), STA-013 (Kamera, Abläufe, Bestand, Prüf-Seite), STA-014 (Treffer), STA-016
-  (Box-Schilder als DOM), STA-019 (die sechs Putzwerkzeuge, die keine Dekoration zeigt)
+  Tränke mit Bewegung), STA-013a und STA-013b (Kamera, Abläufe, Bestand, Prüf-Seite), STA-014a und STA-014b
+  (Treffer), STA-016a (Box-Schilder als DOM), STA-019 (die sechs Putzwerkzeuge, die keine Dekoration zeigt)
 - Folge-Ticket (Entwurf): [STA-026](STA-026-web-modell-pfad.md) (Modell-Pfad für freie 3D-Modelle)
 - Nachfolger: STA-018, STA-019, STA-020, STA-021 (hängen von STA-025b ab), STA-024 (Budget-Test mit
   echten Werten von Decke, Sattel und Zaum gegen die Obergrenzen; Sicht-QA und Messung am Gerät)
@@ -534,5 +534,5 @@ unverändert.
 ## Definition of Done
 - [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (offen: die Sicht-Prüfung steht auf „[?]“, ihre Abnahme durch den Product Owner am Gerät steht aus)
 - [ ] Quality Gates grün, Review ohne blocker/major (offen: alle fünf Gates grün (lint, format, test 3403/3403, build, smoke 145/145), aber nach 4 Review-Runden frischer Opus-Agenten (Linsen Code, Standards, Sicht) sind noch 2 blocker/major offen; Entscheidung beim Koordinator)
-- [x] Konzept/Doku nachgezogen (Nachweis: `docs/features/pferdestall/concept.md` (Regel 4, Änderungseintrag 2026-12-06 nennt STA-025b), `docs/specs/pferdestall/architecture.md` (Umsetzungswellen, `layout.js` in STA-025b), `docs/specs/pferdestall/STA-025-stall-details.md` und `docs/specs/pferdestall/STA-025-messwerte.md` (Messwerte, Entscheidungen der Review-Runden, geänderte Test-Erwartungen), Übergaben in den Tickets STA-011, STA-013, STA-014, STA-016 und STA-024)
+- [x] Konzept/Doku nachgezogen (Nachweis: `docs/features/pferdestall/concept.md` (Regel 4, Änderungseintrag 2026-12-06 nennt STA-025b), `docs/specs/pferdestall/architecture.md` (Umsetzungswellen, `layout.js` in STA-025b), `docs/specs/pferdestall/STA-025-stall-details.md` und `docs/specs/pferdestall/STA-025-messwerte.md` (Messwerte, Entscheidungen der Review-Runden, geänderte Test-Erwartungen), Übergaben in den Tickets STA-011, STA-013a, STA-013b, STA-014a, STA-014b, STA-016a und STA-024)
 - [ ] PR/MR gemerged
