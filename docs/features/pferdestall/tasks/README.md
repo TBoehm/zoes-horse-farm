@@ -15,7 +15,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-009](STA-009-web-pony-koerperbau.md) | Pony – kleiner Körperbau mit Pony-Merkmalen | in-review | web | p1 | L | 2 | STA-001, STA-005, SRT-016, SRT-017 |
 | [STA-010](STA-010-web-pflege-optik.md) | Pflege-Optik – Schmutz, Schweiß, nasses Fell, Decke, Sattel, Falbe | ready-for-dev | web | p1 | L | 2 | STA-001, STA-005, STA-009 |
 | [STA-011](STA-011-web-pflege-bewegung.md) | Pflege-Bewegung – Fressen, Trinken, Hufe geben, Reaktionen | ready-for-dev | web | p1 | L | 2 | STA-005, STA-009, STA-010, STA-012 |
-| [STA-012](STA-012-web-stall-szene.md) | Stall-Szene – Stallgasse, 8 Boxen, Waschplatz | ready-for-dev | web | p1 | L | 2 | STA-001, STA-004, STA-005 |
+| [STA-012](STA-012-web-stall-szene.md) | Stall-Szene – Stallgasse, 8 Boxen, Waschplatz | in-review | web | p1 | L | 2 | STA-001, STA-004, STA-005 |
 | [STA-013](STA-013-web-stall-pferde-kamera.md) | Stall-Pferde, Kamera und Abläufe – Gasse, Nahansicht, Trockenführen, Abspritzen, Einzug | ready-for-dev | web | p1 | L | 2 | STA-005, STA-009, STA-010, STA-011, STA-012 |
 | [STA-014](STA-014-web-zeigen-wischen.md) | Zeigen und Wischen – Boxen, Körperstellen, Maul, Tränke und Box treffen | ready-for-dev | web | p1 | M | 2 | STA-005, STA-009, STA-012, STA-013 |
 | [STA-015](STA-015-web-pony-reiten.md) | Pony beim Reiten – Abstände, Kamera und Reiter-Sicht passen zur Größe | ready-for-dev | web | p1 | M | 2 | STA-007, STA-008, STA-009 |
