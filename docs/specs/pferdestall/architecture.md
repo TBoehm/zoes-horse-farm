@@ -423,9 +423,10 @@ additiv:
   `cameraRig.setSize(session.horseSize)`; `my-horse-screen.js` gibt die Größe von Box 1 mit.
   `test-hooks.js`: `ride()` zusätzlich `horseSize` und `camera` (Position), neu `horseSize()`.
 - Gemessene Werte (`view3d/size-distances.test.js`, Reitpferd / Pony): tiefster Punkt jenseits der
-  Innenseite 1,337 m / 1,310 m (Limit 1,28 m); vorderster Punkt unterhalb der Zaun-Oberkante 0,444 m /
-  0,039 m vor der Innenseite; Überstand der Nasenspitze 0,19 m / −0,017 m (je mit Reiter, 60 s
-  Leerlauf-Gesten, Seeds 1–3, schlechtester Frame);
+  Innenseite 1,290 m / 1,474 m (Limit 1,28 m); vorderster Punkt unterhalb der Zaun-Oberkante 0,334 m /
+  0,008 m vor der Innenseite; Überstand der Nasenspitze 0,19 m / −0,077 m (je mit Reiter, 60 s
+  Leerlauf-Gesten und Stopp-Übergänge aus Trab, Canter, Galopp bei sieben Schrittphasen, Seeds 1–3,
+  schlechtester Frame);
   Hinterhand zur Zaun-Innenseite 0,392 m / 0,381 m, zur Stangen-Oberfläche 0,272 m / 0,261 m. Der
   Pony-Schweif reicht mit `rearLength` 1,29 höchstens 0,01 m weiter hinter den Hinterpunkt als der
   des Pferdes (mit 1,27 reichte er 0,022 m zu weit: der Wert wurde deshalb von 1,27 auf 1,29 angehoben).

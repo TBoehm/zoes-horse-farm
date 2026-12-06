@@ -150,7 +150,7 @@ Abzeichen).
     auf dem Pony entsprechend tiefer. Abstände, die von der sichtbaren Länge des Pferdes abhängen
     (Stopp am Zaun, Rückwärtsrichten an Hindernissen und Zaun), MÜSSEN zum Körper des Ponys passen:
     Beim Rückwärtsrichten folgen sie seiner kürzeren Länge. Beim Stopp vorn MUSS der Abstand so
-    gewählt sein, dass der tiefer getragene Kopf auch in den Ruhe-Gesten nie in den Zaun taucht; er
+    gewählt sein, dass der tiefer getragene Kopf auch in den Ruhe-Gesten und beim Anhalten nie in den Zaun taucht; er
     darf wie beim Pferd über den Zaun reichen.
 13. Pferd und Pony MÜSSEN beim Reiten und Springen dieselben Regeln und Spielwerte haben
     (Absprungzone, Risiko, Tempo, Wendigkeit, Wertung), außer den längenabhängigen Abständen nach
@@ -431,8 +431,8 @@ der Umsetzung dieses Konzepts angepasst:
 - Nicht-Ziel „weitere Spielbereiche … mehrere eigene Pferde": verweist auf dieses Konzept.
 - Nicht-Ziel „Keine Pferde mit unterschiedlichen Eigenschaften": Ausnahme für die längenabhängigen
   Abstände des Ponys (Regel 12 hier).
-- Regel 9 (Rückwärtsrichten) und Regel 24 (Stopp an der Umzäunung): Abstände folgen der Länge des
-  Ponys (Regel 12 hier).
+- Regel 9 (Rückwärtsrichten): Abstand folgt der kürzeren Länge des Ponys; Regel 24 (Stopp an der
+  Umzäunung): Stopp-Abstand passt zum Körper des Ponys (Regel 12 hier).
 - Regeln 13 und 14: Kamera und Reiter-Sicht folgen der Größe des Ponys (Regel 12 hier).
 - Regel 4: Die Speicher-Abschätzung gilt auch für den Stall; Stall und Reitplatz liegen nie
   gleichzeitig im Grafikspeicher; Verlust der 3D-Darstellung im Stall; die Bildraten-Anzeige

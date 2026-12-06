@@ -35,7 +35,7 @@ const STOP_GAITS = [
 ];
 const STRIDE_PHASES = [0, 7, 13, 19, 29, 41, 53];
 const STOP_SECONDS = 1;
-const STOP_SAMPLE_EVERY = 2;
+const STOP_SAMPLE_EVERY = 1;
 
 /**
  * Front measures with the reference point at the stop position of the fence (facing +z), taken over

@@ -179,9 +179,20 @@ test.describe('the pony in the ride (STA-015)', () => {
     const otherPage = await other.newPage();
     await openGameMenu(otherPage, test, browserName, { save: ponySave({ selectedBox: 1 }) });
     const horse = await startFreeRide(otherPage);
+    // the camera is placed by the first frames after the start: wait for both to be in place
+    const cameraHeight = async (target) => {
+      let y = 0;
+      await expect
+        .poll(async () => (y = (await rideState(target)).camera[1]), { timeout: 10_000 })
+        .toBeGreaterThan(0);
+      return y;
+    };
+    const horseY = await cameraHeight(otherPage);
+    const ponyY = await cameraHeight(page);
     await other.close();
     expect(pony.cameraMode).toBe('follow');
-    expect(pony.camera[1]).toBeLessThan(horse.camera[1] - 0.2);
+    expect(horse.cameraMode).toBe('follow');
+    expect(ponyY).toBeLessThan(horseY - 0.2);
   });
 
   test('the camera choice holds for both sizes (C in the pony ride)', async ({

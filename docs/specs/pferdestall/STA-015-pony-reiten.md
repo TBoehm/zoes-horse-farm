@@ -27,13 +27,15 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
 1. MUST: Schichten laut CLAUDE.md (ESLint); `camera-math.js` bleibt rein (nur `horse/profile.js`, `horse/anatomy.js`).
 2. MUST: TDD für `size-tuning.js`, `tuning.js`, `ride-session.js`; Kamera über `followFraming` (Test) und `camera.test.js`;
    `ride-screen.js`, `my-horse-screen.js`, `test-hooks.js` sichert der Smoke.
-3. MUST: Spielwerte nur in `tuning.js`; Wert-Änderungen `TUNING.sizes.pony.radius` 0.68 → 0.90 und `rearLength` 1.27 → 1.29 (+ Kommentar).
-   Kamera-Werte sind Darstellungs-Konstanten und bleiben in `view3d` (wie heute in `camera.js`).
+3. MUST: Spielwerte nur in `tuning.js`; Wert-Änderungen `TUNING.sizes.pony.radius` 0.68 → 0.90 und
+   `rearLength` 1.27 → 1.29 (+ Kommentar). Kamera-Werte sind Darstellungs-Konstanten und bleiben in
+   `view3d` (wie heute in `camera.js`).
 4. MUST: Reitpferd bitgleich (A13): `tuningForSize('horse') === TUNING`; `followFraming('horse')` = heutige Zahlen;
    bestehende Tests (`movement`, `riding-sim`, `knock`, `continuity`, `jump-clearance`, SRT-016/017, `ride.spec.js`)
    bleiben unverändert grün. Test-Änderungen nur: der STA-001-Test „preliminary pony values …" in `tuning.test.js`
-   wird durch „final pony values (STA-015)" ersetzt (das Ticket legt die Werte fest), und `test-hooks.test.js` wird
-   nur additiv um Tests der neuen Test-Haken erweitert (kein bestehender Test geändert).
+   wird durch „final pony values (STA-015)" ersetzt (das Ticket legt die Werte fest), und `test-hooks.test.js`: der bestehende
+   Snapshot-Test wird um die Fixture `engine.camera`/`horseSize` und zwei Erwartungen ergänzt (nötig, da `snapshotRide`
+   die Kamera liest), neue Tests für `horseSize()`; nichts entfernt oder gelockert.
 5. MUST: Verträge laut `architecture.md` Block „Festlegungen zum Pony beim Reiten (STA-015)" (schon eingetragen);
    weitere Erweiterungen additiv und im selben Schritt dort.
 6. MUST NOT: `horse/index.js` ändern (Besitz STA-009 → 010 → 011); braucht eine Korrektur diese Datei: anhalten,
@@ -48,19 +50,21 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
   Zaun-Innenseite (Nase 1,11 m vor dem Bezugspunkt in 1,48 m Höhe, Pfosten 1,25 m): „Abstand Nase–Zaun > 0 und
   ≤ Pferd" ist mit A13 unerfüllbar. Geprüft wird stattdessen (je Größe, Reittier mit Reiter, frontal, Bezugspunkt
   bei `ARENA/2 − radius`, schlechtester Frame über die Seeds 1–3; Stichproben: Halt mit Leerlauf-Gesten über 60 s,
-  alle 6 Frames, und Stopp aus Trab, Canter und Galopp bei sieben Schrittphasen, 1 s nach dem Stopp, alle 2 Frames):
+  alle 6 Frames, und Stopp aus Trab, Canter und Galopp bei sieben Schrittphasen, 1 s nach dem Stopp, jeder Frame):
   (a) kein Punkt von Körper, Haar, Zaum, Zügeln liegt jenseits der Zaun-Innenseite
   (`ARENA/2 + FENCE.offset − FENCE.post/2`) tiefer als `FENCE_HEIGHT.arena + 0.03` (Kopf über, nie durch den Zaun);
   (b) Abstand des vordersten Punkts unterhalb `FENCE_HEIGHT.arena` (Brust/Hals) zur Innenseite > 0, Pony ≤ Pferd;
   (c) Überstand der Nasenspitze (`standingLength().front`) über die Innenseite: Pony ≤ Pferd.
-- Entscheidung (Review Runde 2 und 3): `radius` des Ponys 0,90 (nicht 0,8 × front-Verhältnis 0,849 = 0,68).
-  Ursache: der tiefer getragene Pony-Kopf senkt sich in den Leerlauf-Gesten und beim Stopp aus Canter/Galopp
-  (die Simulation hält den Bezugspunkt sofort an, die Animation steht noch in der Gangart-Pose) tiefer als der des
-  Pferdes. Kleinster Wert in 0,01-Schritten, der (a)–(c) für Leerlauf und Stopp-Übergänge erfüllt: 0,89 → (a) 1,209 m
-  (rot), 0,90 → (a) 1,474 m. Gemessen mit 0,90: Pony (a) 1,474 m (Grenze 1,28 m), (b) 0,008 m, (c) −0,077 m; Pferd
-  (a) 1,290 m, (b) 0,334 m, (c) 0,19 m. Der Pony-Radius ist damit größer als der des Pferdes. Verlauf: 0,84 galt nur
-  für den Leerlauf; der Stopp aus Canter/Galopp ließ den Pony-Kopf dort bis 5 cm durch den Zaun ragen (tiefster
-  Punkt jenseits 1,17 m).
+- Entscheidung (Review Runde 2 und 3): `radius` des Ponys 0,90 (nicht 0,8 × front-Verhältnis 0,849 =
+  0,68). Ursache: der tiefer getragene Pony-Kopf senkt sich in den Leerlauf-Gesten und beim Stopp
+  aus Canter/Galopp (die Simulation hält den Bezugspunkt sofort an, die Animation steht noch in der
+  Gangart-Pose) tiefer als der des Pferdes. Kleinster Wert in 0,01-Schritten, der (a)–(c) für
+  Leerlauf und Stopp-Übergänge erfüllt: 0,89 → (a) 1,209 m (rot), 0,90 → (a) 1,474 m. Gemessen mit
+  0,90: Pony (a) 1,474 m (Grenze 1,28 m), (b) 0,008 m (feiner abgetastet bis 0,006 m, die Marge ist
+  klein: Änderungen an Canter-/Stopp-Posen des Ponys brechen (b) zuerst), (c) −0,077 m; Pferd (a)
+  1,290 m, (b) 0,334 m, (c) 0,19 m. Der Pony-Radius ist damit größer als der des Pferdes. Verlauf:
+  0,84 galt nur für den Leerlauf; der Stopp aus Canter/Galopp ließ den Pony-Kopf dort bis 5 cm durch
+  den Zaun ragen (tiefster Punkt jenseits 1,17 m).
 - Entscheidung: `rearLength` des Ponys 1,29: Hinterhand (`standingLength().rear`) zur Zaun-Innenseite (Hinterpunkt
   `rearMargin` innen) Pony 0,381 ≤ Pferd 0,392, zur Stangen-Oberfläche (`rearClearance − POLE_RADIUS`) 0,261 ≤ 0,272;
   zusätzlich reicht der längere Pony-Schweif (`rearTail`) höchstens 0,01 m weiter hinter den Hinterpunkt als beim Pferd
@@ -126,7 +130,7 @@ Ticket: `docs/features/pferdestall/tasks/STA-015-web-pony-reiten.md` · Welle 2 
 11. SRT-Konzept: Nicht-Ziel „… Ausnahme: beim Pony passen Stopp an der Umzäunung und Rückwärtsrichten zu seinem
     Körper (Stall-Regel R12, präzisiert nach A2)"; R9 Satz zu Hindernis/Umzäunung beim Pony; R13 Kamera passend zu Größe und Sitzhöhe des
     Ponys; R14 Reiter-Sicht tiefer zwischen den Pony-Ohren, gewählte Kamera gilt für beide Größen; R24 (Fassung STA-009
-    behalten) nur ein Satz: Stopp-Abstand vor der Umzäunung folgt beim Pony seiner Länge.
+    behalten) nur ein Satz: Stopp-Abstand vor der Umzäunung passt beim Pony zu seinem Körper (Stall-Regel R12).
 12. Vergleichsbilder (Playwright-Skript im Scratch, Port > 5000, Server danach stoppen): Pferd/Pony frontal am Zaun,
     rückwärts am Steilsprung und Zaun, beide Kameras, sauberer Sprung, Abwurf (Anritt am Zonenrand bis `railDown`).
 13. Architektur-Block mit den gemessenen Werten abgleichen; `gates.sh … full`; Commit.

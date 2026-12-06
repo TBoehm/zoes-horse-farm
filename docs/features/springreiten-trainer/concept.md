@@ -174,7 +174,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
    Schritt) und dabei lenkbar sein; WENN losgelassen wird, MUSS es anhalten. W, Galopp oder Joystick
    nach oben beenden das Rückwärtsgehen. Rückwärts wird nicht gesprungen (Space wirkt nicht),
    Hindernisse und Umzäunung halten das Pferd auf, und Start- oder Ziellinie zählen rückwärts nicht.
-   Beim Pony halten Hindernis und Umzäunung die kürzere Hinterhand entsprechend näher auf (Stall-Regel R12).
+   Beim Pony halten Hindernis und Umzäunung die kürzere Hinterhand entsprechend näher auf
+   (Stall-Regel R12).
 10. Touch (Tablet/Handy): links ein virtueller Joystick, rechts große Buttons „Galopp" und
     „Springen" (wie Space), dazu Buttons für Pause und Kamera.
     - Joystick hoch/runter ändert das Tempo, solange ausgelenkt, wie W/S; je weiter ausgelenkt,
