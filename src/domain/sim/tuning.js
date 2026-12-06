@@ -271,11 +271,12 @@ export const TUNING = {
     autoStrokeS: 0.45,
   },
 
-  // length-dependent distances per horse size (m) (R12); nothing reads them yet.
-  // horse = the values of TUNING.horse; pony = preliminary (horse x 1.40 / 1.65), set by STA-015
+  // length-dependent distances per horse size (m) (R12), applied by tuningForSize (size-tuning.js).
+  // horse = the values of TUNING.horse; pony = final (STA-015): radius 0.90, rearLength 1.29,
+  // measured by view3d/size-distances.test.js (see docs/specs/pferdestall/STA-015-pony-reiten.md).
   sizes: {
     horse: { radius: 0.8, rearLength: 1.5 },
-    pony: { radius: 0.68, rearLength: 1.27 },
+    pony: { radius: 0.9, rearLength: 1.29 },
   },
 };
 

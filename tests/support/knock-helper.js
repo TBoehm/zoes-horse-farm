@@ -6,6 +6,7 @@ import { profileFor } from '../../src/adapters/view3d/horse/profile.js';
 import { createHorse } from '../../src/adapters/view3d/horse/index.js';
 import { toLocal } from '../../src/domain/sim/geometry.js';
 import { railLayout, zoneForElement } from '../../src/domain/sim/jump.js';
+import { tuningForSize } from '../../src/domain/sim/size-tuning.js';
 import { TUNING } from '../../src/domain/sim/tuning.js';
 import { DEG, drive, makeElement, makeSim, placeBefore, pressAt } from './sim-utils.js';
 
@@ -19,7 +20,10 @@ import { DEG, drive, makeElement, makeSim, placeBefore, pressAt } from './sim-ut
 export function rideKnocked(scenario, onFrame) {
   const { kind, height, spread = 0, speed, gallop = speed > 4, angle = 0, dt = 1 / 60 } = scenario;
   const el = makeElement(kind, height, { id: 'e', spread });
-  const sim = makeSim([el], { rng: scenario.rng ?? (() => 0) });
+  const sim = makeSim([el], {
+    rng: scenario.rng ?? (() => 0),
+    tuning: tuningForSize(scenario.size),
+  });
   const zone = zoneForElement(el, speed, TUNING);
   placeBefore(sim, el, 12, { speed, gallop, angle: angle * DEG });
   const horse = createHorse({

@@ -58,6 +58,7 @@ describe('installTestHooks', () => {
     const horse = { x: 1, z: 2, y: 0, heading: 0, speed: 3, gait: 'trot', gallop: false };
     const session = {
       modeId: 'free',
+      horseSize: 'pony',
       obstacles: [],
       view: { horse, rails: new Map([['f1', [true]]]), aid: null, highlight: null, hud: null },
     };
@@ -68,6 +69,7 @@ describe('installTestHooks', () => {
         level: 'low',
         settling: true,
         cameraRig: { mode: 'follow' },
+        camera: { position: { toArray: () => [0.12345, 3.3456, -7] } },
         horse: { object: { position: { toArray: () => [1, 0, 2] } } },
       },
     };
@@ -82,8 +84,28 @@ describe('installTestHooks', () => {
     expect(snapshot.horse).toMatchObject({ x: 1, z: 2, speed: 3, gait: 'trot', jump: null });
     expect(snapshot.graphicsSettling).toBe(true);
     expect(snapshot.rails).toEqual({ f1: [true] });
+    // size of the horse and rounded camera position (STA-015)
+    expect(snapshot.horseSize).toBe('pony');
+    expect(snapshot.camera).toEqual([0.123, 3.346, -7]);
     horse.x = 99;
     expect(snapshot.horse.x).toBe(1);
+  });
+});
+
+describe('horseSize hook (STA-015)', () => {
+  const sizeOf = (services) => {
+    const target = {};
+    installTestHooks({ app: fakeApp(services), store: { get: () => ({}) }, inputMode: {}, target });
+    return target.__zhfTest.horseSize();
+  };
+
+  it('is the size of the horse shown in the arena', () => {
+    expect(sizeOf({ engine: { horse: { size: 'pony' } } })).toBe('pony');
+    expect(sizeOf({ engine: { horse: { size: 'horse' } } })).toBe('horse');
+  });
+
+  it('is null without an engine', () => {
+    expect(sizeOf({})).toBeNull();
   });
 });
 
