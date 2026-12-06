@@ -41,7 +41,10 @@ export function registerAudio(app) {
   audio.installUnlock(window);
 
   settings.onChange((s) => audio.setVolumes(s));
-  const musicGate = createMusicGate((wanted) => audio.setMusicWanted(wanted));
+  const musicGate = createMusicGate(
+    (wanted) => audio.setMusicWanted(wanted),
+    (kind) => audio.setAmbience(kind),
+  );
   app.on('screen', (screen) => musicGate.onScreen(screen));
   const onVisibility = () => audio.setHidden(document.hidden);
   document.addEventListener('visibilitychange', onVisibility);

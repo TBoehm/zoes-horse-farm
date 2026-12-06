@@ -14,6 +14,7 @@ import { trapTab } from '../../input/focus-trap.js';
 import { createRideMode } from '../../../application/modes/index.js';
 import { createRideSession } from '../../../application/ride-session.js';
 import { canStart } from '../../../application/course-catalog.js';
+import { selectedHorse } from '../../../application/stable-service.js';
 import { showBadgeToast } from './profile/badge-toast.js';
 
 const HUDS = {};
@@ -41,7 +42,13 @@ export function createRideScreen(ctx, params = {}, { rng }) {
   }
   const engine = getEngine(ctx);
   const { world, horse, cameraRig, governor } = engine;
-  const session = createRideSession({ mode: createRideMode(params), store, clock, rng });
+  const session = createRideSession({
+    mode: createRideMode(params),
+    store,
+    clock,
+    rng,
+    ridingUnit: services.ridingUnit,
+  });
   const hudView = session.view.hud ? HUDS[session.modeId]?.() : null;
 
   // --- DOM ---
@@ -242,7 +249,10 @@ export function createRideScreen(ctx, params = {}, { rng }) {
     const view = session.view;
     applyLines(view.lines);
     renderHud(view.hud);
-    horse.setAppearance(store.get('horse'));
+    // the selected horse in its size (a pony is smaller: STA-015). Coat/marking come from the store
+    // and the size from the session (two sources); STA-021 (choosing another horse) must unify them.
+    const { coat, marking } = selectedHorse(store);
+    horse.setAppearance({ coat, marking, size: session.horseSize });
     placeHorse(view.horse);
     cameraRig.snap();
     governor.interrupt();
@@ -411,6 +421,7 @@ export function createRideScreen(ctx, params = {}, { rng }) {
   }
 
   cameraRig.setMode(settings.get().camera);
+  cameraRig.setSize(session.horseSize);
   restart();
   // The context may have been lost while no ride was running: start paused then
   if (engine.contextLost) onContextLost();

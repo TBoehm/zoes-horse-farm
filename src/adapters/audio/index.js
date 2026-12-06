@@ -1,6 +1,7 @@
 // Audio module: pure WebAudio synthesis, no audio files. See createAudio below.
 
-import { createImpulseBuffer, createNoiseBuffer } from './dsp.js';
+import { AMBIENCE_KINDS, createAmbienceRunner, shouldAmbienceRun } from './ambience.js';
+import { createImpulseBuffer, createNoiseBuffer, holdParam } from './dsp.js';
 import { channelGain, mulberry32, normalizeSettings, planSteps, shouldMusicRun } from './logic.js';
 import { LOOP_STEPS, STEP_SECONDS, buildLoop } from './melody.js';
 import { playMusicEvent } from './music.js';
@@ -18,14 +19,24 @@ const SUSPEND_DELAY_MS = 120;
 // Events that count as a user gesture for the browser (touch pointerdown and Escape do not; the
 // pointer events of a pen only count on pointerup/click).
 const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'click', 'keydown', 'touchend'];
-const SFX_NAMES = ['hoof', 'takeoff', 'landing', 'railDown', 'startSignal', 'finishSignal'];
+export const SFX_NAMES = Object.freeze([
+  'hoof',
+  'takeoff',
+  'landing',
+  'railDown',
+  'startSignal',
+  'finishSignal',
+  'chew',
+  'brush',
+  'dirtFall',
+  'water',
+  'snort',
+  'whinny',
+  'straw',
+]);
+export const WATER_REPEAT_S = sfxVoices.WATER_REPEAT_S;
 
 const noop = () => {};
-
-function holdParam(param, now) {
-  if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now);
-  else param.cancelScheduledValues(now);
-}
 
 /**
  * @param {{
@@ -42,6 +53,7 @@ export function createAudio(settings = {}, deps = {}) {
   let failed = false;
   let disposed = false;
   let wanted = false;
+  let ambienceKind = null; // wanted ambience: 'stable' or null
   let hidden = false;
   let paused = false;
   let resumePromise = null;
@@ -54,6 +66,7 @@ export function createAudio(settings = {}, deps = {}) {
   const sfxCounts = Object.fromEntries(SFX_NAMES.map((name) => [name, 0]));
   const voice = { ctx: null, noise: null, rng: mulberry32(2024), state: {} };
   const loop = buildLoop();
+  const ambience = createAmbienceRunner({ voice, rng: mulberry32(4711) });
 
   const guard = (fn) => {
     try {
@@ -114,6 +127,7 @@ export function createAudio(settings = {}, deps = {}) {
 
   function teardown() {
     clearTimeout(suspendTimer);
+    ambience.clear();
     if (run) {
       clearInterval(run.timer);
       run = null;
@@ -195,6 +209,17 @@ export function createAudio(settings = {}, deps = {}) {
     else if (!want && run) stopRun(hidden);
   }
 
+  // ---- Ambience ----
+  // Runs on the effects channel through its own gain. At effects volume 0 it keeps running
+  // silently (like the melody), muted effects, pause and background stop it.
+
+  function syncAmbience() {
+    if (!ctx || !graph || disposed) return;
+    const want = shouldAmbienceRun({ kind: ambienceKind, hidden, paused, muted: s.sfxMuted });
+    if (want && !ambience.playing) ambience.start(ctx, graph.sfxGain);
+    else if (!want && ambience.playing) ambience.stop(hidden || paused);
+  }
+
   // ---- Effects ----
 
   function dropSfxSession() {
@@ -239,6 +264,7 @@ export function createAudio(settings = {}, deps = {}) {
       if (hidden) applyHidden();
       else resumeContext();
       syncMusic();
+      syncAmbience();
     });
   }
 
@@ -294,7 +320,16 @@ export function createAudio(settings = {}, deps = {}) {
     guard(() => {
       setChannelGains();
       syncMusic();
+      syncAmbience();
     });
+  }
+
+  function setAmbience(kind) {
+    if (disposed) return;
+    const next = AMBIENCE_KINDS.includes(kind) ? kind : null;
+    if (next === ambienceKind) return;
+    ambienceKind = next;
+    guard(syncAmbience);
   }
 
   function setMusicWanted(value) {
@@ -327,13 +362,17 @@ export function createAudio(settings = {}, deps = {}) {
       if (hidden) dropSfxSession();
       applyHidden();
       syncMusic();
+      syncAmbience();
     });
   }
 
   function setPaused(value) {
     if (disposed) return;
     paused = Boolean(value);
-    if (paused) guard(dropSfxSession);
+    guard(() => {
+      if (paused) dropSfxSession();
+      syncAmbience();
+    });
   }
 
   function dispose() {
@@ -341,6 +380,7 @@ export function createAudio(settings = {}, deps = {}) {
     disarm();
     guard(() => {
       if (run) stopRun(true);
+      ambience.stop(true);
     });
     disposed = true;
     guard(teardown);
@@ -355,6 +395,8 @@ export function createAudio(settings = {}, deps = {}) {
       paused,
       musicWanted: wanted,
       musicPlaying: Boolean(run),
+      ambience: ambienceKind,
+      ambiencePlaying: ambience.playing,
       sfxCounts: { ...sfxCounts },
     };
   }
@@ -364,6 +406,7 @@ export function createAudio(settings = {}, deps = {}) {
     installUnlock,
     setVolumes,
     setMusicWanted,
+    setAmbience,
     setHidden,
     setPaused,
     dispose,
@@ -375,6 +418,13 @@ export function createAudio(settings = {}, deps = {}) {
       railDown: () => playSfx('railDown', sfxVoices.railDown),
       startSignal: () => playSfx('startSignal', sfxVoices.startSignal),
       finishSignal: () => playSfx('finishSignal', sfxVoices.finishSignal),
+      chew: () => playSfx('chew', sfxVoices.chew),
+      brush: () => playSfx('brush', sfxVoices.brush),
+      dirtFall: () => playSfx('dirtFall', sfxVoices.dirtFall),
+      water: () => playSfx('water', sfxVoices.water),
+      snort: () => playSfx('snort', sfxVoices.snort),
+      whinny: () => playSfx('whinny', sfxVoices.whinny),
+      straw: () => playSfx('straw', sfxVoices.straw),
     },
   };
 }

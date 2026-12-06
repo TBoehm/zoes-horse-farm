@@ -1,12 +1,13 @@
 // Test doubles for the application ports: store, clock and rng. Used by the application tests only.
 import { PROGRESS_DEFAULTS } from '../../src/domain/progress/progress.js';
+import { stableDefaults } from '../../src/application/stable-schema.js';
 import { createRng } from '../../src/domain/sim/rng.js';
 
 /** In-memory store implementing the store port { get, update, updateThrough, onChange }. */
-export function fakeStore({ settings = {}, horse = {}, progress = {} } = {}) {
+export function fakeStore({ settings = {}, stable = {}, progress = {} } = {}) {
   const data = {
     settings: { aidFree: true, aidCourse: false, camera: 'follow', ...settings },
-    horse: { name: null, nameAnswered: false, coat: 'bay', marking: 'star', ...horse },
+    stable: { ...stableDefaults(), ...stable },
     progress: { ...structuredClone(PROGRESS_DEFAULTS), ...progress },
   };
   const listeners = new Map();

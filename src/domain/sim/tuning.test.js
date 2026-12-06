@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SIZES } from '../horse/appearance.js';
 import { COMBI_DISTANCE, TUNING } from './tuning.js';
 
 describe('tuning values the other layers read', () => {
@@ -52,5 +53,69 @@ describe('tuning values the other layers read', () => {
 
   it('derives the combination distance from the course-building values', () => {
     expect(COMBI_DISTANCE).toBeCloseTo(2 * TUNING.course.takeoffLanding + TUNING.course.stride, 9);
+  });
+});
+
+describe('stable values (STA-001)', () => {
+  const stable = TUNING.stable;
+
+  it('has exactly the six keys', () => {
+    expect(Object.keys(stable).sort()).toEqual(
+      [
+        'aftercareDurationS',
+        'autoStrokeS',
+        'extrasLimit',
+        'minRidingTimeS',
+        'strokeMinTravel',
+        'strokesPerSpot',
+      ].sort(),
+    );
+  });
+
+  it('the minimum riding time is 45 seconds (rule 14)', () => {
+    expect(stable.minRidingTimeS).toBe(45);
+  });
+
+  it('the extras limit is 3, a whole number (rule 18)', () => {
+    expect(stable.extrasLimit).toBe(3);
+    expect(Number.isInteger(stable.extrasLimit)).toBe(true);
+  });
+
+  it('a spot needs 3 strokes, a whole number (rule 19)', () => {
+    expect(stable.strokesPerSpot).toBe(3);
+    expect(Number.isInteger(stable.strokesPerSpot)).toBe(true);
+  });
+
+  it('the dry walk and the wash last 10 to 15 seconds (rule 22)', () => {
+    expect(stable.aftercareDurationS).toBeGreaterThanOrEqual(10);
+    expect(stable.aftercareDurationS).toBeLessThanOrEqual(15);
+  });
+
+  it('the stroke values are finite and positive; one stroke is a share of the shorter screen side', () => {
+    for (const v of [stable.strokeMinTravel, stable.autoStrokeS]) {
+      expect(Number.isFinite(v)).toBe(true);
+      expect(v).toBeGreaterThan(0);
+    }
+    expect(stable.strokeMinTravel).toBeLessThan(1);
+  });
+});
+
+describe('size values (STA-001)', () => {
+  it('has one entry per size with radius and rearLength', () => {
+    expect(Object.keys(TUNING.sizes).sort()).toEqual([...SIZES].sort());
+    for (const size of SIZES) {
+      expect(Object.keys(TUNING.sizes[size]).sort(), size).toEqual(['radius', 'rearLength']);
+    }
+  });
+
+  it('the horse values equal the existing horse values', () => {
+    expect(TUNING.sizes.horse.radius).toBe(TUNING.horse.radius);
+    expect(TUNING.sizes.horse.rearLength).toBe(TUNING.horse.rearLength);
+  });
+
+  it('final pony values (STA-015): from the measured body (rearLength shorter than the horse)', () => {
+    expect(TUNING.sizes.pony.radius).toBe(0.9);
+    expect(TUNING.sizes.pony.rearLength).toBe(1.29);
+    expect(TUNING.sizes.pony.rearLength).toBeLessThan(TUNING.sizes.horse.rearLength);
   });
 });

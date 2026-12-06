@@ -30,7 +30,10 @@ test.describe('free riding (SRT-002)', () => {
     const ride = await startFreeRide(page);
     // standing at the start in a halt, default look: bay with star (rule 43)
     expect(ride.horse).toMatchObject({ gait: 'halt', speed: 0, gallop: false });
-    expect(await storeSection(page, 'horse')).toMatchObject({ coat: 'bay', marking: 'star' });
+    expect((await storeSection(page, 'stable')).horses[1]).toMatchObject({
+      coat: 'bay',
+      marking: 'star',
+    });
     // a few frames later the canvas shows a real scene, not one flat colour
     await page.waitForFunction(
       () => document.querySelector('canvas.scene-canvas')?.clientWidth > 0,
@@ -536,4 +539,80 @@ test.describe('jumping in free mode (SRT-003)', () => {
     await expect(page.locator('[data-name="aidFree"]')).toHaveAttribute('aria-checked', 'false');
     await expect(page.locator('[data-name="aidCourse"]')).toHaveAttribute('aria-checked', 'true');
   });
+});
+
+// STA-007: the ride shows the selected horse (coat and marking of its box)
+test.describe('the selected horse in the ride (STA-007)', () => {
+  const stableSave = (selectedBox) => ({
+    version: 2,
+    stable: {
+      horses: { 1: { name: 'Blitz' }, 3: {}, 4: {} },
+      selectedBox,
+      metBoxes: [3, 4],
+      nameAnswered: true,
+    },
+  });
+
+  /**
+   * Mean brightness (0..1) of a window of 5 % x 8 % of the picture at 50 % / 72 %, where the
+   * hindquarters of the horse are seen from behind at 640 x 400 (free riding and course 1).
+   * Measured on the software renderer: grey 0.64 to 0.67, black 0.15 to 0.17 (the sand around the
+   * horse is bright), so the limits sit far from both.
+   */
+  const horseBrightness = (page) =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => {
+            const canvas = document.querySelector('canvas.scene-canvas');
+            const w = Math.round(canvas.width * 0.05);
+            const h = Math.round(canvas.height * 0.08);
+            const x = Math.round(canvas.width * 0.5 - w / 2);
+            const y = Math.round(canvas.height * 0.72 - h / 2);
+            const probe = document.createElement('canvas');
+            probe.width = 16;
+            probe.height = 12;
+            const context = probe.getContext('2d', { willReadFrequently: true });
+            context.drawImage(canvas, x, y, w, h, 0, 0, probe.width, probe.height);
+            const { data } = context.getImageData(0, 0, probe.width, probe.height);
+            let sum = 0;
+            for (let i = 0; i < data.length; i += 4) {
+              sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+            }
+            resolve(sum / (data.length / 4) / 255);
+          });
+        }),
+    );
+
+  async function rideBrightness(page, browserName, selectedBox, mode) {
+    await openGameMenu(page, test, browserName, { save: stableSave(selectedBox) });
+    if (mode === 'free') {
+      await startFreeRide(page);
+    } else {
+      await page.locator('[data-entry="courses"]').click();
+      await page.locator('[data-course="1"]').click();
+      await page.locator('[data-action="go"]').click();
+      await waitForRide(page, 'course');
+    }
+    // the horse stands at the start; the mean of a few frames smooths the camera sway
+    let sum = 0;
+    for (let i = 0; i < 4; i++) sum += await horseBrightness(page);
+    return sum / 4;
+  }
+
+  for (const mode of ['free', 'course']) {
+    test(`${mode}: the grey horse of box 4 is much brighter than the black horse of box 3`, async ({
+      page,
+      browser,
+      browserName,
+    }) => {
+      const grey = await rideBrightness(page, browserName, 4, mode);
+      // its own context: the save game of the first page must not be seen
+      const other = await browser.newContext({ viewport: { width: 640, height: 400 } });
+      const black = await rideBrightness(await other.newPage(), browserName, 3, mode);
+      await other.close();
+      expect(grey).toBeGreaterThan(0.45);
+      expect(black).toBeLessThan(0.35);
+    });
+  }
 });

@@ -102,7 +102,7 @@ function setWorldUv(geometry, tile) {
 
 const FENCE_COLORS = { arena: 0xf4f1ea, wood: 0x8a6a4a, gate: 0xe9e4d8, paddock: 0x9a7650 };
 
-const FENCE_HEIGHT = { arena: FENCE.height + 0.05, paddock: 1.3 };
+export const FENCE_HEIGHT = { arena: FENCE.height + 0.05, paddock: 1.3 };
 const FENCE_RAILS = {
   arena: [
     { y: 0.06, h: 0.28 }, // kick board

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { finishRide, recordJump, resetProgress } from './progress-service.js';
 import { fakeStore, fixedClock } from '../../tests/support/test-ports.js';
+import { createMoveInHorse, createStartHorse } from '../domain/stable/horse-record.js';
 
 const NOW = '2026-01-02T03:04:05.000Z';
 const clean = (courseId, timeCs = 5000) => ({
@@ -41,7 +42,25 @@ describe('finishRide', () => {
     expect(out.unlockedCourse).toBe(2);
     expect(store.data.progress.unlocked).toBe(2);
     expect(store.data.progress.finishedRides).toBe(1);
-    expect(store.data.progress.courses['1']).toEqual({ faults: 0, timeCs: 5000, stars: 3 });
+    expect(store.data.progress.courses['1']).toEqual({
+      faults: 0,
+      timeCs: 5000,
+      stars: 3,
+      horseBox: 1,
+    });
+  });
+
+  it('stores the horse of the ride with a new best result', () => {
+    const store = fakeStore();
+    finishRide(store, fixedClock(), clean(1), { horseBox: 3 });
+    expect(store.data.progress.courses['1'].horseBox).toBe(3);
+  });
+
+  it('keeps the horse of the better old result', () => {
+    const store = fakeStore();
+    finishRide(store, fixedClock(), clean(1, 4000), { horseBox: 3 });
+    finishRide(store, fixedClock(), clean(1, 4500), { horseBox: 2 });
+    expect(store.data.progress.courses['1'].horseBox).toBe(3);
   });
 
   it('awards end-of-ride badges with the clock time', () => {
@@ -63,9 +82,21 @@ describe('finishRide', () => {
 });
 
 describe('resetProgress', () => {
-  it('deletes only the progress fields and leaves other sections alone (rule 48)', () => {
+  const stableWithGuests = () => ({
+    horses: {
+      1: { ...createStartHorse({ name: 'Blitz' }), coat: 'grey', boxState: 'dirty', blanket: true },
+      3: createMoveInHorse(3),
+      7: createMoveInHorse(7),
+    },
+    selectedBox: 3,
+    caredCount: 7,
+    metBoxes: [2, 3, 7],
+    nameAnswered: true,
+  });
+
+  it('resets the progress fields and leaves the settings alone (rule 48)', () => {
     const store = fakeStore({
-      horse: { name: 'Blitz', nameAnswered: true },
+      settings: { musicVolume: 0.1, stableHelpSeen: true },
       progress: { unlocked: 3, jumps: 12, finishedRides: 4, badges: { firstJump: NOW } },
     });
     resetProgress(store);
@@ -76,6 +107,22 @@ describe('resetProgress', () => {
       courses: {},
       badges: {},
     });
-    expect(store.data.horse.name).toBe('Blitz');
+    expect(store.data.settings).toMatchObject({ musicVolume: 0.1, stableHelpSeen: true });
+  });
+
+  it('also resets the stable: only the start horse stays, in the basic state (R33)', () => {
+    const store = fakeStore({ stable: stableWithGuests() });
+    resetProgress(store);
+    expect(store.data.stable).toMatchObject({
+      selectedBox: 1,
+      caredCount: 0,
+      metBoxes: [],
+      nameAnswered: true,
+    });
+    expect(Object.keys(store.data.stable.horses)).toEqual(['1']);
+    expect(store.data.stable.horses[1]).toEqual({
+      ...createStartHorse({ name: 'Blitz' }),
+      coat: 'grey',
+    });
   });
 });

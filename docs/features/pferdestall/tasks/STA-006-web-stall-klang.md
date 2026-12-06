@@ -1,7 +1,7 @@
 ---
 id: STA-006
 title: Stall-Klang – Pflege-Geräusche und Stall-Atmosphäre
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -111,51 +111,120 @@ Klänge kommen vom bestehenden Effekte-Regler.
 
 ## Akzeptanzkriterien
 ### Pflege-Geräusche
-- [ ] Für Kauen, Bürsten, abfallenden Schmutz, Wasser, Rascheln von Stroh, Schnauben und Wiehern
+- [?] Für Kauen, Bürsten, abfallenden Schmutz, Wasser, Rascheln von Stroh, Schnauben und Wiehern
   gibt es je einen eigenen Klang. Jeder der sieben lässt sich einzeln abspielen und ist als dieses
   Geräusch zu erkennen (Regel 34).
-- [ ] Wird das Wasser-Geräusch im festgelegten Abstand wiederholt, ist durchgehend Wasser zu hören,
+  Nicht abschließend prüfbar: Sieben eigene, einzeln abspielbare Klänge mit paarweise verschiedenen
+  Kennwerten belegen `src/adapters/audio/sfx.test.js` („stable sounds are recognisable (A1)") und
+  `src/adapters/audio/audio.test.js` („stable sounds"), ob ein Mensch jedes Geräusch als solches
+  erkennt, lässt sich aber nur mit den Ohren beurteilen (Hör-Seite `dev/audio.html`).
+- [x] Wird das Wasser-Geräusch im festgelegten Abstand wiederholt, ist durchgehend Wasser zu hören,
   ohne Lücke und ohne Knacken (Regel 34).
-- [ ] Nach dem letzten Abspielen endet das Wasser-Geräusch von selbst in weniger als einer Sekunde
+  (Nachweis: `src/adapters/audio/sfx.test.js` „water repeats without a gap (A2, A3)": Pegel im
+  Abstand 0,4 s innerhalb von 5 %, auch 0,05 s zu früh oder zu spät ohne Lücke; „every layer of
+  every voice starts and ends silent …"; `src/adapters/audio/dsp.test.js` „fadeCurve", „noiseBed")
+- [x] Nach dem letzten Abspielen endet das Wasser-Geräusch von selbst in weniger als einer Sekunde
   (Regel 34).
-- [ ] Alle neuen Klänge entstehen zur Laufzeit im Spiel; es wird keine Audio-Datei geladen
+  (Nachweis: `src/adapters/audio/sfx.test.js` „a single play is audible for at least 0.5 s and over
+  by 0.9 s", „is silent 0.6 s after the last play")
+- [x] Alle neuen Klänge entstehen zur Laufzeit im Spiel; es wird keine Audio-Datei geladen
   (Regel 34, SRT-Regel 2).
-- [ ] Die neuen Geräusche folgen dem Effekte-Regler: Ein leiserer Regler macht sie leiser. Steht
+  (Nachweis: Smoke `tests/smoke/audio.spec.js` „nothing starts before the first interaction, then
+  the sound is unlocked": keine Audio-Datei angefragt; `git ls-files` enthält keine Audio-Datei;
+  `src/adapters/audio/` lädt nichts nach (kein `fetch`, kein `decodeAudioData`), `package.json`
+  unverändert)
+- [x] Die neuen Geräusche folgen dem Effekte-Regler: Ein leiserer Regler macht sie leiser. Steht
   der Regler auf 0 oder sind die Effekte stumm, ist keines zu hören (Regel 34, SRT-Regel 52).
-- [ ] Musik-Regler und Musik-Stumm ändern die neuen Geräusche nicht (Regel 34, SRT-Regel 52).
-- [ ] Ist die App im Hintergrund, ist keines der neuen Geräusche zu hören (SRT-Regel 51).
-- [ ] Vor der ersten Interaktion des Kindes entsteht kein Ton; danach sind die neuen Geräusche zu
+  (Nachweis: `src/adapters/audio/audio.test.js` „stable sounds", je Klang: „ends at the effects
+  channel, which the effects volume changes at once", „is dropped without nodes or count when muted,
+  at volume 0, paused, hidden or stopped")
+- [x] Musik-Regler und Musik-Stumm ändern die neuen Geräusche nicht (Regel 34, SRT-Regel 52).
+  (Nachweis: `src/adapters/audio/audio.test.js` „stable sounds", je Klang: „is not changed by the
+  music volume or the music mute")
+- [x] Ist die App im Hintergrund, ist keines der neuen Geräusche zu hören (SRT-Regel 51).
+  (Nachweis: `src/adapters/audio/audio.test.js` „stable sounds", je Klang: „is dropped … hidden …";
+  „background: music stops, context is suspended; on return it runs again")
+- [x] Vor der ersten Interaktion des Kindes entsteht kein Ton; danach sind die neuen Geräusche zu
   hören (SRT-Regel 52).
+  (Nachweis: `src/adapters/audio/audio.test.js` „before unlock": „creates no AudioContext and
+  silently ignores all calls" mit allen sieben, „every effect and every gait creates nodes …" nach
+  dem Entsperren; Smoke `tests/smoke/audio.spec.js` „nothing starts before the first interaction,
+  then the sound is unlocked")
 
 ### Stall-Atmosphäre
-- [ ] Verlangt ein Bildschirm die Stall-Atmosphäre, ist eine Stall-Atmosphäre aus einzelnen, zur
+- [x] Verlangt ein Bildschirm die Stall-Atmosphäre, ist eine Stall-Atmosphäre aus einzelnen, zur
   Laufzeit erzeugten Klängen zu hören (z. B. Schnauben, Kauen, Rascheln im Stroh, Vögel) (Regel 35).
-- [ ] Die Atmosphäre ist leise: Bei gleicher Stellung des Effekte-Reglers ist sie leiser als die
+  (Nachweis: `src/adapters/audio/ambience.test.js` „planAmbience", „bird", „playAmbienceEvent",
+  „createAmbienceRunner"; `src/adapters/audio/audio.test.js` „stable ambience";
+  `src/adapters/ui/audio-wiring.test.js` „a screen with an ambience wants it and no melody …"; im
+  Browser hörbar erst mit dem Stall-Bildschirm, STA-016)
+- [x] Die Atmosphäre ist leise: Bei gleicher Stellung des Effekte-Reglers ist sie leiser als die
   Pflege-Geräusche (Regel 35).
-- [ ] Die Atmosphäre läuft ohne Ende weiter, solange der Bildschirm offen ist. Es gibt kein Knacken
+  (Nachweis: `src/adapters/audio/ambience.test.js` „quiet (A10)": Pegel der Atmosphäre höchstens
+  0,3, der lauteste Vogel ist leiser als das leiseste Pflege-Geräusch;
+  `src/adapters/audio/audio.test.js` „hangs on the effects channel with its own gain …")
+- [x] Die Atmosphäre läuft ohne Ende weiter, solange der Bildschirm offen ist. Es gibt kein Knacken
   und keine hörbare Naht zwischen Wiederholungen (Regel 35).
-- [ ] Die Atmosphäre folgt dem Effekte-Regler: Ein leiserer Regler macht sie sofort leiser. Steht
+  (Nachweis: `src/adapters/audio/ambience.test.js` „plans at least 170 events in 600 s, 1.2 to 3.5 s
+  apart", „uses all four voices and never the same voice twice in a row", „keeps scheduling new
+  sounds over 600 s …", „start fades in with setTargetAtTime only …", „bird" beginnt und endet
+  still; kein fester Ablauf, also keine Naht)
+- [x] Die Atmosphäre folgt dem Effekte-Regler: Ein leiserer Regler macht sie sofort leiser. Steht
   der Regler auf 0 oder sind die Effekte stumm, ist sie nicht zu hören; danach läuft sie von selbst
   weiter (Regel 35, SRT-Regel 52).
-- [ ] Musik-Regler und Musik-Stumm ändern die Atmosphäre nicht (Regel 35, SRT-Regel 52).
-- [ ] Ist die App im Hintergrund oder sind die Effekte durch eine Pause angehalten, ist die
+  (Nachweis: `src/adapters/audio/audio.test.js` „stable ambience": „a lower effects volume changes
+  the channel at once; the ambience keeps running", „effects volume 0 keeps it running silently
+  without a new bus", „muted effects, pause and background switch it off; afterwards it starts
+  again")
+- [x] Musik-Regler und Musik-Stumm ändern die Atmosphäre nicht (Regel 35, SRT-Regel 52).
+  (Nachweis: `src/adapters/audio/audio.test.js` „stable ambience": „the music volume and the music
+  mute change nothing")
+- [x] Ist die App im Hintergrund oder sind die Effekte durch eine Pause angehalten, ist die
   Atmosphäre nicht zu hören. Danach läuft sie von selbst weiter (Regel 35, SRT-Regel 51).
-- [ ] Vor der ersten Interaktion des Kindes entsteht keine Atmosphäre; nach der ersten Interaktion
+  (Nachweis: `src/adapters/audio/audio.test.js` „stable ambience": „muted effects, pause and
+  background switch it off; afterwards it starts again", „pause and background fade out quickly …";
+  `src/adapters/audio/ambience.test.js` „shouldAmbienceRun")
+- [x] Vor der ersten Interaktion des Kindes entsteht keine Atmosphäre; nach der ersten Interaktion
   beginnt sie von selbst, wenn der Bildschirm sie verlangt (Regel 35, SRT-Regel 52).
+  (Nachweis: `src/adapters/audio/audio.test.js` „stable ambience": „before unlock it is only
+  remembered; after unlock it starts by itself"; `src/adapters/ui/audio-wiring.test.js` „… even
+  before the audio is unlocked")
 
 ### Musik und Atmosphäre je Bildschirm
-- [ ] Ein Bildschirm, der die Stall-Atmosphäre verlangt, spielt keine Menü-Melodie. Ein Bildschirm
+- [x] Ein Bildschirm, der die Stall-Atmosphäre verlangt, spielt keine Menü-Melodie. Ein Bildschirm
   mit Menü-Melodie spielt keine Stall-Atmosphäre (Regel 35, SRT-Regel 51).
-- [ ] Menü-Melodie und Stall-Atmosphäre laufen nie gleichzeitig. Nur beim Wechsel zwischen zwei
+  (Nachweis: `src/adapters/ui/music-gate.test.js` „ambience per screen (rule 35)": „an ambience
+  beats the melody …", „menu to stable to menu …"; `src/adapters/ui/audio-wiring.test.js` „a screen
+  that asks for both gets the ambience only", „a later screen with music replaces the ambience by
+  the melody")
+- [x] Menü-Melodie und Stall-Atmosphäre laufen nie gleichzeitig. Nur beim Wechsel zwischen zwei
   Bildschirmen darf das Ausblenden des einen Klangs kurz zugleich mit dem Einblenden des anderen zu
   hören sein (kürzer als eine Sekunde) (Regel 35, SRT-Regel 51).
-- [ ] Beim Wechsel zu einem Bildschirm ohne Stall-Atmosphäre endet die Atmosphäre ohne Knacken
+  (Nachweis: `src/adapters/ui/music-gate.test.js` „menu to stable to menu: melody off, ambience on,
+  then ambience off, melody on"; `src/adapters/audio/audio.test.js` „melody off and ambience on, and
+  the other way round: the old bus is gone after 1000 ms"; Ausblenden mit Zeitkonstante 0,1 s,
+  getrennt nach 900 ms)
+- [x] Beim Wechsel zu einem Bildschirm ohne Stall-Atmosphäre endet die Atmosphäre ohne Knacken
   (Regel 35).
-- [ ] Bleibt die Stall-Atmosphäre beim Wechsel zwischen zwei Bildschirmen verlangt, läuft sie ohne
+  (Nachweis: `src/adapters/audio/ambience.test.js` „stop(false) fades out over 0.1 s, disconnects
+  after 900 ms and schedules nothing more", „freezes the running fade before fading out (hold, then
+  target)"; `src/adapters/audio/audio.test.js` „stable ambience": Ausblenden bei `setAmbience(null)`
+  über 0,1 s, getrennt erst nach 900 ms)
+- [x] Bleibt die Stall-Atmosphäre beim Wechsel zwischen zwei Bildschirmen verlangt, läuft sie ohne
   Unterbrechung und ohne Neustart weiter (Regel 35).
-- [ ] Alle bisherigen Bildschirme klingen wie vorher: Menü-Melodie in den Menüs, auf der
+  (Nachweis: `src/adapters/ui/music-gate.test.js` „two screens with the ambience in a row ask for it
+  twice and never for null"; `src/adapters/audio/audio.test.js` „stable ambience": erneutes
+  `'stable'` startet nichts neu und blendet nichts aus; `src/adapters/audio/ambience.test.js` „a
+  second start while running does nothing")
+- [x] Alle bisherigen Bildschirme klingen wie vorher: Menü-Melodie in den Menüs, auf der
   Vorstart-Karte und in der Ergebnisanzeige, keine Musik beim Reiten und im Pausemenü. Noch kein
   Bildschirm spielt die Stall-Atmosphäre (SRT-Regel 51).
+  (Nachweis: Smoke `tests/smoke/audio.spec.js` „music in the menus, none in the free ride, the pause
+  menu or its settings", „music is also wanted on the pre-start card, none in the pre-start ride",
+  „no existing screen asks for the stable ambience"; `src/adapters/ui/music-gate.test.js`: die fünf
+  bisherigen Tests unverändert grün (auch Ergebnisanzeige mit Verzögerung); kein
+  Bildschirm-Deskriptor geändert: `git diff c13700f -- src/adapters/ui/screens
+  src/adapters/ui/menu.js src/main.js` ist leer)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 34, 35
@@ -187,7 +256,15 @@ Klänge kommen vom bestehenden Effekte-Regler.
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [?] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+  19 von 20 Kriterien sind mit Nachweis erfüllt, offen ist nur die Hörprobe zum ersten Kriterium
+  (Erkennbarkeit der sieben Geräusche), die ein Mensch machen muss.
+- [x] Quality Gates grün, Review ohne blocker/major
+  (Nachweis: voller Gate-Lauf am 2026-12-05 auf `5e75d18`: lint, format, test (1959 bestanden),
+  build und smoke (99 bestanden) PASS; 1 Review-Runde durch frische Opus-Reviewer (Code, Standards),
+  danach 0 blocker/major)
+- [x] Konzept/Doku nachgezogen
+  (Nachweis: `docs/specs/pferdestall/architecture.md`, Abschnitt „Klang (`audio/`)" mit den
+  „Festlegungen zum Klang (STA-006)"; Mini-Spec `docs/specs/pferdestall/STA-006-stall-klang.md`; das
+  Konzept (Regeln 34, 35) passt unverändert; SRT-Regel 51 zieht laut Scope STA-016 nach)
 - [ ] PR/MR gemerged

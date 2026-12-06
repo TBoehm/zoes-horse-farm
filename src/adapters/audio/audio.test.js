@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAudio } from './index.js';
+import { AMBIENCE_LEVEL } from './ambience.js';
+import { SFX_NAMES, WATER_REPEAT_S, createAudio } from './index.js';
+
+const STABLE_SFX = ['chew', 'brush', 'dirtFall', 'water', 'snort', 'whinny', 'straw'];
 
 // Small fake: every create* method returns a node, unknown properties are AudioParams.
 function makeParam(initial = 0) {
@@ -19,6 +22,9 @@ function makeParam(initial = 0) {
     },
     linearRampToValueAtTime(v, t) {
       this.calls.push(['lin', v, t]);
+    },
+    setValueCurveAtTime(values, t, duration) {
+      this.calls.push(['curve', values, t, duration]);
     },
     cancelScheduledValues() {},
   };
@@ -142,6 +148,7 @@ describe('before unlock', () => {
     audio.sfx.railDown();
     audio.sfx.startSignal();
     audio.sfx.finishSignal();
+    for (const name of STABLE_SFX) audio.sfx[name]();
     audio.setMusicWanted(true);
     audio.setVolumes({ musicVolume: 0.2 });
     audio.setHidden(true);
@@ -226,6 +233,7 @@ describe('effects', () => {
       railDown: () => audio.sfx.railDown(),
       startSignal: () => audio.sfx.startSignal(),
       finishSignal: () => audio.sfx.finishSignal(),
+      ...Object.fromEntries(STABLE_SFX.map((name) => [name, () => audio.sfx[name]()])),
     };
     for (const [name, call] of Object.entries(calls)) {
       const before = ctxOf().nodes.length;
@@ -273,6 +281,13 @@ describe('effects', () => {
       railDown: 0,
       startSignal: 0,
       finishSignal: 0,
+      chew: 0,
+      brush: 0,
+      dirtFall: 0,
+      water: 0,
+      snort: 0,
+      whinny: 0,
+      straw: 0,
     });
     audio.unlock();
     audio.sfx.startSignal();
@@ -314,6 +329,116 @@ describe('effects', () => {
     audio.sfx.hoof('walk');
     expect(ctxOf().nodes.length).toBe(nodes);
   });
+});
+
+describe('stable sounds', () => {
+  it('SFX_NAMES lists the six old names, then the seven stable ones, and is frozen', () => {
+    expect([...SFX_NAMES]).toEqual([
+      'hoof',
+      'takeoff',
+      'landing',
+      'railDown',
+      'startSignal',
+      'finishSignal',
+      ...STABLE_SFX,
+    ]);
+    expect(Object.isFrozen(SFX_NAMES)).toBe(true);
+  });
+
+  it('exports the water repeat interval', () => {
+    expect(WATER_REPEAT_S).toBe(0.4);
+  });
+
+  it('water uses noise beds and rising bubbles', () => {
+    const audio = make();
+    audio.unlock();
+    const sources = ctxOf().count('BufferSource');
+    const oscillators = ctxOf().count('Oscillator');
+    audio.sfx.water();
+    expect(ctxOf().count('BufferSource') - sources).toBeGreaterThanOrEqual(2);
+    expect(ctxOf().count('Oscillator') - oscillators).toBeGreaterThanOrEqual(3);
+  });
+
+  for (const name of STABLE_SFX) {
+    describe(name, () => {
+      const nodesAfter = (audio) => {
+        const before = ctxOf().nodes.length;
+        audio.sfx[name]();
+        return ctxOf().nodes.length - before;
+      };
+
+      it('counts after unlock, only for itself', () => {
+        const audio = make();
+        audio.unlock();
+        audio.sfx[name]();
+        const counts = audio.getState().sfxCounts;
+        expect(counts[name]).toBe(1);
+        for (const other of SFX_NAMES) if (other !== name) expect(counts[other]).toBe(0);
+      });
+
+      it('is dropped without nodes or count when muted, at volume 0, paused, hidden or stopped', () => {
+        const audio = make();
+        audio.unlock();
+        const drop = (prepare, restore) => {
+          prepare();
+          expect(nodesAfter(audio)).toBe(0);
+          restore();
+        };
+        drop(
+          () => audio.setVolumes({ sfxMuted: true }),
+          () => audio.setVolumes({ sfxMuted: false }),
+        );
+        drop(
+          () => audio.setVolumes({ sfxVolume: 0 }),
+          () => audio.setVolumes({ sfxVolume: 1 }),
+        );
+        drop(
+          () => audio.setPaused(true),
+          () => audio.setPaused(false),
+        );
+        drop(
+          () => audio.setHidden(true),
+          () => audio.setHidden(false),
+        );
+        drop(
+          () => {
+            ctxOf().state = 'suspended';
+          },
+          () => {
+            ctxOf().state = 'running';
+          },
+        );
+        expect(audio.getState().sfxCounts[name]).toBe(0);
+        expect(nodesAfter(audio)).toBeGreaterThan(0);
+      });
+
+      it('ends at the effects channel, which the effects volume changes at once', () => {
+        const audio = make({ sfxVolume: 1 });
+        audio.unlock();
+        const gains = ctxOf().nodes.filter((n) => n.kind === 'Gain');
+        const sfxChannel = gains[2];
+        audio.sfx[name]();
+        const session = ctxOf().nodes.filter(
+          (n) => n.kind === 'Gain' && n.connected.includes(sfxChannel),
+        );
+        expect(session).toHaveLength(1);
+        audio.setVolumes({ sfxVolume: 0.4 });
+        expect(sfxChannel.gain.value).toBeCloseTo(0.16);
+      });
+
+      it('is not changed by the music volume or the music mute', () => {
+        const audio = make({ sfxVolume: 0.5 });
+        audio.unlock();
+        const sfxChannel = ctxOf().nodes.filter((n) => n.kind === 'Gain')[2];
+        const channelValue = sfxChannel.gain.value;
+        audio.setVolumes({ musicVolume: 0.1 });
+        audio.setVolumes({ musicMuted: true });
+        expect(sfxChannel.gain.value).toBe(channelValue);
+        expect(nodesAfter(audio)).toBeGreaterThan(0);
+        expect(audio.getState().sfxCounts[name]).toBe(1);
+      });
+    });
+  }
 });
 
 describe('volume and mute', () => {
@@ -413,6 +538,244 @@ describe('music should run', () => {
     expect(audio.getState().musicPlaying).toBe(false);
     vi.advanceTimersByTime(200);
     expect(ctxOf().suspendCalls).toBe(1);
+  });
+});
+
+describe('stable ambience', () => {
+  // The ambience bus: the gain that fades to AMBIENCE_LEVEL and hangs on the effects channel
+  const buses = () => {
+    const gains = ctxOf().nodes.filter((n) => n.kind === 'Gain');
+    const sfxChannel = gains[2];
+    return gains.filter(
+      (n) =>
+        n.connected.includes(sfxChannel) &&
+        n.gain.calls.some((c) => c[0] === 'target' && c[1] === AMBIENCE_LEVEL),
+    );
+  };
+  const tickFor = (ms) => {
+    for (let i = 0; i < ms / 250; i++) {
+      ctxOf().currentTime += 0.25;
+      vi.advanceTimersByTime(250);
+    }
+  };
+
+  it('before unlock it is only remembered; after unlock it starts by itself', () => {
+    const audio = make();
+    audio.setAmbience('stable');
+    expect(instances).toHaveLength(0);
+    expect(audio.getState()).toMatchObject({ ambience: 'stable', ambiencePlaying: false });
+    audio.unlock();
+    expect(audio.getState()).toMatchObject({ ambience: 'stable', ambiencePlaying: true });
+    expect(ctxOf().nodes.length).toBeGreaterThan(0);
+  });
+
+  it('is off without a request', () => {
+    const audio = make();
+    audio.unlock();
+    expect(audio.getState()).toMatchObject({ ambience: null, ambiencePlaying: false });
+    expect(buses()).toHaveLength(0);
+  });
+
+  it('hangs on the effects channel with its own gain, not on the master or the music', () => {
+    const audio = make();
+    audio.setAmbience('stable');
+    audio.unlock();
+    const [master, music, sfxChannel] = ctxOf().nodes.filter((n) => n.kind === 'Gain');
+    const [bus] = buses();
+    expect(buses()).toHaveLength(1);
+    expect(bus.connected).toEqual([sfxChannel]);
+    expect(bus).not.toBe(master);
+    expect(bus).not.toBe(music);
+    expect(bus.gain.calls).toContainEqual(['target', AMBIENCE_LEVEL, 0.02, 0.25]);
+  });
+
+  it('does not count in sfxCounts', () => {
+    const audio = make();
+    audio.setAmbience('stable');
+    audio.unlock();
+    tickFor(60_000);
+    expect(Object.values(audio.getState().sfxCounts).every((n) => n === 0)).toBe(true);
+  });
+
+  it('keeps adding sounds over time', () => {
+    const audio = make();
+    audio.setAmbience('stable');
+    audio.unlock();
+    const before = ctxOf().nodes.length;
+    tickFor(30_000);
+    expect(ctxOf().nodes.length).toBeGreaterThan(before + 10);
+  });
+
+  it('a lower effects volume changes the channel at once; the ambience keeps running', () => {
+    const audio = make({ sfxVolume: 1 });
+    audio.setAmbience('stable');
+    audio.unlock();
+    const sfxChannel = ctxOf().nodes.filter((n) => n.kind === 'Gain')[2];
+    const [bus] = buses();
+    audio.setVolumes({ sfxVolume: 0.2 });
+    expect(sfxChannel.gain.value).toBeCloseTo(0.04);
+    expect(audio.getState().ambiencePlaying).toBe(true);
+    expect(buses()).toEqual([bus]);
+  });
+
+  it('effects volume 0 keeps it running silently without a new bus', () => {
+    const audio = make({ sfxVolume: 0.5 });
+    audio.setAmbience('stable');
+    audio.unlock();
+    const [bus] = buses();
+    audio.setVolumes({ sfxVolume: 0 });
+    expect(audio.getState().ambiencePlaying).toBe(true);
+    expect(ctxOf().nodes.filter((n) => n.kind === 'Gain')[2].gain.value).toBe(0);
+    audio.setVolumes({ sfxVolume: 0.6 });
+    expect(buses()).toEqual([bus]);
+    expect(bus.disconnected).toBe(false);
+  });
+
+  it('muted effects, pause and background switch it off; afterwards it starts again', () => {
+    const audio = make();
+    audio.setAmbience('stable');
+    audio.unlock();
+    const cases = [
+      [() => audio.setVolumes({ sfxMuted: true }), () => audio.setVolumes({ sfxMuted: false })],
+      [() => audio.setPaused(true), () => audio.setPaused(false)],
+      [() => audio.setHidden(true), () => audio.setHidden(false)],
+    ];
+    let expectedBuses = 1;
+    for (const [off, on] of cases) {
+      const bus = buses().at(-1);
+      off();
+      expect(audio.getState().ambiencePlaying).toBe(false);
+      vi.advanceTimersByTime(1000);
+      expect(bus.disconnected).toBe(true);
+      on();
+      expect(audio.getState().ambiencePlaying).toBe(true);
+      expectedBuses++;
+      expect(buses()).toHaveLength(expectedBuses);
+    }
+  });
+
+  it('pause and background fade out quickly, "none" fades out gently', () => {
+    const audio = make();
+    audio.setAmbience('stable');
+    audio.unlock();
+    audio.setPaused(true);
+    expect(buses()[0].gain.calls.at(-1)).toEqual(['target', 0, 0, 0.02]);
+    audio.setPaused(false);
+    audio.setAmbience(null);
+    expect(buses()[1].gain.calls.at(-1)).toEqual(['target', 0, 0, 0.1]);
+  });
+
+  it('the music volume and the music mute change nothing', () => {
+    const audio = make();
+    audio.setAmbience('stable');
+    audio.unlock();
+    const nodes = ctxOf().nodes.length;
+    const [bus] = buses();
+    audio.setVolumes({ musicVolume: 0.1 });
+    audio.setVolumes({ musicMuted: true });
+    audio.setVolumes({ musicMuted: false });
+    expect(ctxOf().nodes.length).toBe(nodes);
+    expect(buses()).toEqual([bus]);
+    expect(audio.getState().ambiencePlaying).toBe(true);
+  });
+
+  it('asking for "stable" again starts nothing new and fades nothing out', () => {
+    const audio = make();
+    audio.setAmbience('stable');
+    audio.unlock();
+    const [bus] = buses();
+    const calls = bus.gain.calls.length;
+    audio.setAmbience('stable');
+    expect(buses()).toEqual([bus]);
+    expect(bus.gain.calls).toHaveLength(calls);
+  });
+
+  it('"none" fades out over 0.1 s and disconnects after 900 ms, not before', () => {
+    const audio = make();
+    audio.setAmbience('stable');
+    audio.unlock();
+    const [bus] = buses();
+    audio.setAmbience(null);
+    expect(audio.getState()).toMatchObject({ ambience: null, ambiencePlaying: false });
+    expect(bus.gain.calls.at(-1)).toEqual(['target', 0, 0, 0.1]);
+    vi.advanceTimersByTime(899);
+    expect(bus.disconnected).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(bus.disconnected).toBe(true);
+  });
+
+  it('melody off and ambience on, and the other way round: the old bus is gone after 1000 ms', () => {
+    const audio = make();
+    audio.setMusicWanted(true);
+    audio.unlock();
+    const [, musicChannel] = ctxOf().nodes.filter((n) => n.kind === 'Gain');
+    const melodyBus = ctxOf().nodes.find(
+      (n) => n.kind === 'Gain' && n.connected[0] === musicChannel,
+    );
+    expect(audio.getState().musicPlaying).toBe(true);
+    audio.setMusicWanted(false);
+    audio.setAmbience('stable');
+    expect(audio.getState()).toMatchObject({ musicPlaying: false, ambiencePlaying: true });
+    vi.advanceTimersByTime(1000);
+    expect(melodyBus.disconnected).toBe(true);
+    const [ambienceBus] = buses();
+    audio.setAmbience(null);
+    audio.setMusicWanted(true);
+    expect(audio.getState()).toMatchObject({ musicPlaying: true, ambiencePlaying: false });
+    vi.advanceTimersByTime(1000);
+    expect(ambienceBus.disconnected).toBe(true);
+  });
+
+  it('an unknown kind counts as none', () => {
+    const audio = make();
+    audio.unlock();
+    audio.setAmbience('forest');
+    expect(audio.getState()).toMatchObject({ ambience: null, ambiencePlaying: false });
+    audio.setAmbience('stable');
+    audio.setAmbience('forest');
+    expect(audio.getState()).toMatchObject({ ambience: null, ambiencePlaying: false });
+    audio.setAmbience(undefined);
+    audio.setAmbience(7);
+    expect(audio.getState().ambience).toBe(null);
+  });
+
+  it('does not throw without or with a failing AudioContext', () => {
+    class Broken {
+      constructor() {
+        throw new Error('not allowed');
+      }
+    }
+    for (const AudioContext of [undefined, Broken]) {
+      const audio = createAudio({}, { AudioContext });
+      const globalCtx = globalThis.AudioContext;
+      delete globalThis.AudioContext;
+      try {
+        expect(() => {
+          audio.setAmbience('stable');
+          audio.unlock();
+          audio.setAmbience(null);
+        }).not.toThrow();
+        expect(audio.getState().ambiencePlaying).toBe(false);
+      } finally {
+        if (globalCtx) globalThis.AudioContext = globalCtx;
+      }
+    }
+  });
+
+  it('dispose ends the run and its timer, and later calls do nothing', () => {
+    const audio = make();
+    audio.setAmbience('stable');
+    audio.unlock();
+    audio.dispose();
+    expect(audio.getState().ambiencePlaying).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(vi.getTimerCount()).toBe(0);
+    const nodes = ctxOf().nodes.length;
+    audio.setAmbience(null);
+    audio.setAmbience('stable');
+    audio.setPaused(false);
+    expect(ctxOf().nodes.length).toBe(nodes);
+    expect(audio.getState().ambiencePlaying).toBe(false);
   });
 });
 

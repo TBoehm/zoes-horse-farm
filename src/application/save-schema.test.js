@@ -3,8 +3,11 @@ import {
   addSettingsFields,
   field,
   getSections,
+  migrateSave,
   objectSection,
+  registerMigration,
   registerSection,
+  SAVE_VERSION,
 } from './save-schema.js';
 import { LANGS } from './languages.js';
 
@@ -98,5 +101,65 @@ describe('settings section', () => {
     const section = objectSection({ a: field.bool(false) });
     registerSection('custom', section);
     expect(getSections().get('custom')).toBe(section);
+  });
+});
+
+describe('save migrations', () => {
+  // Migrations are registered for the whole module lifetime, so tests use versions far above the
+  // real ones (and restore nothing: no real save ever reaches them).
+  it('the save version is 2', () => {
+    expect(SAVE_VERSION).toBe(2);
+  });
+
+  it('rejects a toVersion that is not an integer >= 2', () => {
+    for (const toVersion of [1, 0, -3, 2.5, '3', null, undefined, NaN]) {
+      expect(() => registerMigration({ toVersion, migrate: (raw) => raw })).toThrow(Error);
+    }
+  });
+
+  it('rejects a second migration for the same version', () => {
+    registerMigration({ toVersion: 901, migrate: (raw) => raw });
+    expect(() => registerMigration({ toVersion: 901, migrate: (raw) => raw })).toThrow(Error);
+  });
+
+  it('migrateSave returns an empty object for anything that is not an object', () => {
+    for (const raw of [null, undefined, 5, 'x', [1]]) expect(migrateSave(raw)).toEqual({});
+  });
+
+  it('applies migrations above the stored version in ascending order and sets the version', () => {
+    registerMigration({
+      toVersion: 912,
+      migrate: (raw) => ({ ...raw, trail: [...(raw.trail ?? []), 912] }),
+    });
+    registerMigration({
+      toVersion: 910,
+      migrate: (raw) => ({ ...raw, trail: [...(raw.trail ?? []), 910] }),
+    });
+    const out = migrateSave({ version: 1, trail: [] });
+    expect(out.trail.filter((v) => v >= 910 && v <= 912)).toEqual([910, 912]);
+    expect(out.version).toBe(SAVE_VERSION);
+  });
+
+  it('skips migrations at or below the stored version', () => {
+    registerMigration({
+      toVersion: 913,
+      migrate: (raw) => ({ ...raw, trail: [...(raw.trail ?? []), 913] }),
+    });
+    const out = migrateSave({ version: 912, trail: [] });
+    expect(out.trail).toEqual([913]);
+  });
+
+  it('treats a missing or invalid version as 1 and keeps a future version', () => {
+    expect(migrateSave({}).version).toBe(SAVE_VERSION);
+    expect(migrateSave({ version: 'x' }).version).toBe(SAVE_VERSION);
+    expect(migrateSave({ version: 0.5 }).version).toBe(SAVE_VERSION);
+    expect(migrateSave({ version: 5000 }).version).toBe(5000);
+  });
+
+  it('does not change its input', () => {
+    const raw = { version: 1, nested: { a: 1 }, trail: [] };
+    const copy = structuredClone(raw);
+    migrateSave(raw);
+    expect(raw).toEqual(copy);
   });
 });

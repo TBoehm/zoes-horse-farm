@@ -1,4 +1,6 @@
-// 3D engine: one renderer, one world, one horse with rider, one camera – shared across all rides.
+// 3D engine: one renderer, one camera and a slot for scenes – shared across all rides. The riding
+// arena (world, horse with rider) is built at the start; further scenes are built on demand and at
+// most one scene holds GPU objects at a time (useScene, see scene-slot.js).
 import * as THREE from 'three';
 import { h } from '../ui/dom.js';
 import { createRenderer, resizeRenderer, setMaxPixelRatio } from './renderer.js';
@@ -22,13 +24,12 @@ import {
   createErrorReporter,
   createGpuEpoch,
   createRenderGate,
+  detachFromLostContext,
   watchContextLoss,
 } from './resilience.js';
 import { createEmitter } from '../../shared/events.js';
-import { createWorld } from './world.js';
+import { createSceneSlot, gpuMemoryOf, measuresRiding, SCENES } from './scene-slot.js';
 import { TUNING } from '../../domain/sim/tuning.js';
-import { DEFAULT_APPEARANCE } from '../../domain/horse/appearance.js';
-import { createHorse } from './horse/index.js';
 import { createCameraRig } from './camera.js';
 
 // Longest time the frame loop waits for the shaders of a new quality level (or of a restored
@@ -124,16 +125,35 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
   setMaxPixelRatio(renderer, firstPreset.pixelRatio);
   let pendingPixelRatio = null;
 
-  // Objects that lived on the GPU of a lost context are never released with GL calls (rule 4)
+  // No GL calls are made while the context is lost (rule 4); what lived on the GPU at that moment
+  // is detached then (see the loss handler)
   const gpuEpoch = createGpuEpoch();
-  const world = createWorld(renderer, { quality: firstPreset, release: gpuEpoch.release });
-  worldInfo.textures = world.textureSizes();
-  const horse = createHorse({
-    ...DEFAULT_APPEARANCE,
-    quality: firstPreset.characterDetail,
-    release: gpuEpoch.release,
+  let sceneFrames = 0; // frames drawn of the active scene since its activation / the last restore
+  // The scenes (rule 9 of the stable concept): the arena is built right here, the others on demand.
+  // The callbacks use things that are declared further down; they only run after the engine exists.
+  const slot = createSceneSlot({
+    kinds: Object.keys(SCENES),
+    build: (kind) => SCENES[kind](renderer, { quality: fitFor(level), release: gpuEpoch.release }),
+    currentPreset() {
+      // a switch that was still in stages is overtaken: the scene starts at the level that applies
+      stageQueue.clear();
+      targetPreset = fitFor(level);
+      pendingPixelRatio = targetPreset.pixelRatio;
+      for (const id of QUALITY_STAGE_IDS) applied[id] = targetPreset;
+      return targetPreset;
+    },
+    compile: compileScene,
+    isLost: () => contextWatch.lost || renderer.getContext().isContextLost(),
+    emit(type, payload) {
+      if (type === 'sceneChanged') {
+        interruptQuality(); // frames of the other scene and of the switch are no measurement
+        sceneFrames = 0;
+      }
+      guarded('scene event', () => emitter.emit(type, payload));
+    },
   });
-  world.scene.add(horse.object);
+  const { world, horse } = slot.active; // the arena, for the ride screen and "My horse"
+  worldInfo.textures = world.textureSizes();
 
   // contact points of the footfalls in the world, one vector for all of them
   const footPoint = new THREE.Vector3();
@@ -159,9 +179,31 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
    * nothing (rule 4).
    */
   function precompile() {
+    const module = slot.active;
+    if (!module) return; // between two scenes nothing is drawn; the activation compiles
     guarded('shader precompile', () =>
-      gate.hold(renderer.compileAsync(world.compileRoot, camera, world.scene), COMPILE_HOLD_MAX_MS),
+      gate.hold(
+        renderer.compileAsync(module.compileRoot, camera, module.scene),
+        COMPILE_HOLD_MAX_MS,
+      ),
     );
+  }
+
+  /** The shaders of a scene that is being activated: as precompile, but the caller waits. */
+  function compileScene(module) {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, COMPILE_HOLD_MAX_MS);
+      const done = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      try {
+        renderer.compileAsync(module.compileRoot, camera, module.scene).then(done, done);
+      } catch (err) {
+        reportError('scene compile', err);
+        done();
+      }
+    });
   }
 
   // Level changes are applied stage by stage (quality-stages.js): `applied` is the level each
@@ -182,8 +224,7 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
     const { id } = stage;
     guarded(`quality stage ${id}`, () => {
       if (id === 'pixelRatio') pendingPixelRatio = target.pixelRatio;
-      else if (id === 'characters') horse.setQuality(target.characterDetail);
-      else world.applyQualityStage(id, target);
+      else slot.active?.applyQualityStage(id, target);
     });
     for (const covered of stage.covers) applied[covered] = target;
   }
@@ -193,8 +234,7 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
     stageQueue.clear();
     targetPreset = fitFor(level);
     guarded('quality switch', () => {
-      world.setQuality(targetPreset, { gpu });
-      horse.setQuality(targetPreset.characterDetail);
+      slot.live?.setQuality(targetPreset, { gpu });
       if (gpu) {
         pendingPixelRatio = targetPreset.pixelRatio; // the frame loop applies it (see applyStage)
       } else {
@@ -219,7 +259,7 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
   function applyQuality(next) {
     level = next;
     upgrade.noteChange(); // every change, up or down, is followed by a cooldown
-    if (!frameFn || contextWatch.lost) {
+    if (!frameFn || contextWatch.lost || !slot.active || slot.switching) {
       applyAllNow({ gpu: !contextWatch.lost });
       if (!contextWatch.lost) precompile();
       return;
@@ -304,7 +344,12 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
    * jump or approach is in progress (the upgrade never starts a step then). With a test feed
    * (`__zhfTest.setFrameFeed`) the fed frame times replace the real ones.
    */
-  function qualityFrame(rawDt, measuring, busy = false) {
+  function qualityFrame(rawDt, riding, busy = false) {
+    const measuring = measuresRiding({
+      measuring: riding,
+      kind: slot.active?.kind ?? null,
+      switching: slot.switching,
+    });
     const feed = app.services.frameFeed;
     if (!feed) {
       qualityStep(rawDt, measuring, busy);
@@ -366,8 +411,15 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
     onLost() {
       contextStats.lost += 1;
       contextStats.lostAtS = secondsSinceStart();
-      // first of all: what is on the GPU now is gone, whatever the fallback below rebuilds
-      guarded('context loss bookkeeping', () => gpuEpoch.contextLost(world.gpuObjects()));
+      // first of all: what is on the GPU now is gone, whatever the fallback below rebuilds. The
+      // objects of the scene that holds some are disposed now (no GL call has an effect while the
+      // context is lost), so that they can be released normally after the restore.
+      guarded('context loss bookkeeping', () => {
+        gpuEpoch.contextLost();
+        detachFromLostContext(slot.live?.gpuObjects() ?? []);
+      });
+      slot.contextLost();
+      sceneFrames = 0;
       guarded('context loss fallback', () => {
         const decision = levelAfterContextLoss({
           auto: settingsService.get().graphicsAuto,
@@ -395,10 +447,11 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
       contextStats.restoredAtS = secondsSinceStart();
       gpuEpoch.contextRestored();
       guarded('context restore', () => {
-        world.restoreAfterContextLoss();
+        slot.active?.restoreAfterContextLoss();
         resize(true);
       });
       precompile();
+      slot.contextRestored(); // a switch that waited for the restore goes on
       emitter.emit('contextRestored');
     },
   });
@@ -434,12 +487,17 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
     } catch (err) {
       reportError('frame', err);
     }
-    try {
-      renderer.render(world.scene, camera);
-    } catch (err) {
-      reportError('render', err);
+    const scene = slot.active?.scene;
+    if (scene) {
+      try {
+        renderer.render(scene, camera);
+        if (!contextWatch.lost) sceneFrames += 1;
+      } catch (err) {
+        reportError('render', err);
+      }
     }
-    if (stageQueue.pending > 0 && !contextWatch.lost) guarded('quality stage', advanceStages);
+    if (stageQueue.pending > 0 && !contextWatch.lost && slot.active)
+      guarded('quality stage', advanceStages);
   }
 
   // Debug overlay data (`?debug`): one object that is filled again at every call, so that the
@@ -522,7 +580,10 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
     get contextLost() {
       return contextWatch.lost;
     },
-    /** Events: 'contextLost', 'contextRestored'. Returns the unsubscribe function. */
+    /**
+     * Events: 'contextLost', 'contextRestored', 'sceneEvicted' and 'sceneChanged' (both with
+     * `{ from, to }`). Returns the unsubscribe function.
+     */
     on: emitter.on,
     /** true while a level change is still being applied (stages, pixel ratio, shader compile). */
     get settling() {
@@ -539,6 +600,26 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
     },
     /** Values for the `?debug` overlay; the same object each time (do not keep it). */
     diagnostics,
+    /**
+     * Switches the scene ('arena' | 'stable'): the active scene is given back, the target built
+     * and activated. Resolves with the scene module when it is active, rejects on a failure.
+     * Requests run one after the other.
+     */
+    useScene: (kind) => slot.use(kind),
+    /** The active scene module, or null between two scenes. */
+    get scene() {
+      return slot.active;
+    },
+    /** The stable scene once it was built, otherwise null. */
+    get stable() {
+      return slot.built('stable');
+    },
+    /** `{ kind, switching, frames }`: the active scene and the frames drawn of it. */
+    sceneState() {
+      return { kind: slot.active?.kind ?? null, switching: slot.switching, frames: sceneFrames };
+    },
+    /** What three.js holds on the GPU right now (for tests). */
+    gpuMemory: () => gpuMemoryOf(renderer.info),
     /** Starts (fn) or stops (null) the frame loop; the canvas is visible only while it runs. */
     run(fn) {
       frameFn = fn;
@@ -554,7 +635,7 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
           applyAllNow();
           precompile();
         }
-        guarded('anisotropy', () => world.syncAnisotropy(targetPreset));
+        guarded('anisotropy', () => slot.active?.syncAnisotropy(targetPreset));
       }
       renderer.setAnimationLoop(fn ? loop : null);
       if (fn) resize(true);

@@ -22,6 +22,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 | Parcours | Feste Folge nummerierter Hindernisse mit Start- und Ziellinie und erlaubter Zeit. „Anzahl Hindernisse" = Anzahl Nummern. |
 | Ritt | Ein Durchgang durch einen Parcours vom Überqueren der Startlinie bis zur Ziellinie (beendet) oder bis zum Abbruch. |
 | Vorstart | Phase zwischen „Los" auf der Vorstart-Karte und dem Überqueren der Startlinie. |
+| Reiteinheit, reine Reitzeit | Siehe Begriffe im [Pferdestall-Konzept](../pferdestall/concept.md). Der Begriff „Ritt" bleibt wie oben (nur Parcours). |
 | Freier Modus | Reitplatz mit fester Übungsaufstellung, ohne Reihenfolge, Zeit und Wertung. |
 | Gangart | Halt, Schritt, Trab, Galopp. |
 | Anreiten | Das Pferd ist näher als der Anreitabstand vor einem Hindernis, und sein aktueller Kurs würde das Hindernis zwischen den Ständern treffen. Ein Kurs, der am Hindernis vorbeiführt, ist kein Anreiten. |
@@ -48,7 +49,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 - Keine Online-Funktionen: kein Konto, kein Server, keine Bestenliste, kein Multiplayer, kein Sync zwischen Geräten.
 - Kein Export/Import des Spielstands.
 - Keine mehreren Profile; ein Spielstand je Browser.
-- Keine Pferde mit unterschiedlichen Eigenschaften; Anpassung ist rein optisch. Der Reiter ist nicht anpassbar.
+- Keine Pferde mit unterschiedlichen Eigenschaften; Anpassung ist rein optisch. Der Reiter ist nicht
+  anpassbar. Ausnahme: Beim Pony passen der Stopp an der Umzäunung und das Rückwärtsrichten zu seinem
+  Körper (Stall-Regel R12); Sprung, Tempo, Wendigkeit und Wertung bleiben gleich.
 - Kein Parcours-Editor; der freie Modus hat eine feste Aufstellung.
 - Kein Sturz und kein Ausschluss.
 - Keine weiteren Hindernisarten (Mauer, Wassergraben) und kein Gelände außerhalb des Reitplatzes in dieser Version.
@@ -130,6 +133,12 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
      den Grafikspeicher dieser Stufe abschätzen und mit einer vorsichtigen Grenze für das Gerät
      vergleichen; passt sie nicht, MUSS es zuerst die Auflösung, dann die Schattenqualität, dann die
      Dichte von Gras und Umgebung senken, bis sie passt. Die gewählte Stufe bleibt eingestellt.
+     Die Abschätzung gilt auch für den Stall ([Pferdestall](../pferdestall/concept.md), Regel 9): Auf
+     jeder Stufe DARF er nicht mehr Grafikspeicher brauchen als der Reitplatz auf dieser Stufe, auch
+     nach dieser Anpassung.
+   - Stall und Reitplatz ([Pferdestall](../pferdestall/concept.md), Regel 9) DÜRFEN nie gleichzeitig
+     im Grafikspeicher liegen: Beim Wechsel MUSS die eine Szene freigegeben sein, bevor die andere
+     aufgebaut wird.
    - WENN eine manuell gewählte Stufe über 5 Sekunden im Mittel unter 30 fps läuft (gemessen wie
      oben), MUSS das Spiel einmal je Ritt bzw. freiem Modus einen kurzen Hinweis zeigen, dass die
      Grafik für das Gerät zu hoch ist; die Stufe bleibt.
@@ -168,6 +177,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
    Schritt) und dabei lenkbar sein; WENN losgelassen wird, MUSS es anhalten. W, Galopp oder Joystick
    nach oben beenden das Rückwärtsgehen. Rückwärts wird nicht gesprungen (Space wirkt nicht),
    Hindernisse und Umzäunung halten das Pferd auf, und Start- oder Ziellinie zählen rückwärts nicht.
+   Beim Pony halten Hindernis und Umzäunung die kürzere Hinterhand entsprechend näher auf
+   (Stall-Regel R12).
 10. Touch (Tablet/Handy): links ein virtueller Joystick, rechts große Buttons „Galopp" und
     „Springen" (wie Space), dazu Buttons für Pause und Kamera.
     - Joystick hoch/runter ändert das Tempo, solange ausgelenkt, wie W/S; je weiter ausgelenkt,
@@ -192,10 +203,13 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 ### Kamera
 
 13. Die Standard-Kamera MUSS schräg hinter und über Pferd und Reiter mitlaufen, so dass das nächste
-    Hindernis und die Distanz dazu einschätzbar sind.
+    Hindernis und die Distanz dazu einschätzbar sind. Beim Pony passt sie zu seiner kleineren Größe
+    und tieferen Sitzhöhe; Pony und Reiter sind ganz im Bild, das nächste Hindernis bleibt zu sehen
+    (Stall-Regel R12).
 14. Per C bzw. Kamera-Button MUSS zwischen Standard-Kamera und Reiter-Sicht (zwischen den
     Pferdeohren) umgeschaltet werden können. Die zuletzt gewählte Kamera wird gespeichert (Regel 44).
-    Eine Kamera-Auswahl in den Einstellungen gibt es nicht.
+    Eine Kamera-Auswahl in den Einstellungen gibt es nicht. Beim Pony zeigt die Reiter-Sicht den Blick
+    zwischen den Pony-Ohren aus der tieferen Sitzhöhe; die gewählte Kamera gilt für beide Größen.
 
 ### Reiten und Springen
 
@@ -267,9 +281,13 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Wulst darunter; im Stand fällt das Lot vom Sitzbeinhöcker auf Sprunggelenk und hinteres
     Röhrbein. In Schritt, Trab und Galopp MUSS sich das Becken im Takt sichtbar mitbewegen (heben,
     senken, leicht kippen und rollen), statt starr zu bleiben.
+    Das Pony (Größe `pony` im Stall, Stall-Regel R12) hat die Proportionen eines Ponys: Widerrist
+    etwa 1,40 m, Brusttiefe 0,50–0,55 × Widerristhöhe, Körperlänge etwa 1,0–1,1 × Widerristhöhe;
+    die übrigen Körperbau-Sätze gelten unverändert.
     Das Pferd kann den Platz nicht verlassen. Trifft es frontal auf die Umzäunung, MUSS es stoppen
     und ist danach im Halt (Galopp aus, wie Regel 22); trifft es schräg auf, MUSS es mit
-    unverändertem Tempo daran entlanggleiten. Ab wann „frontal" gilt, ist ein Spielwert.
+    unverändertem Tempo daran entlanggleiten. Ab wann „frontal" gilt, ist ein Spielwert. Beim Pony
+    passt der Stopp-Abstand vor der Umzäunung zu seinem Körper (Stall-Regel R12).
 
 ### Gewerteter Parcours
 
@@ -378,7 +396,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 ### Pferd anpassen
 
 43. Das Kind MUSS dem Pferd einen Namen geben (1–16 Zeichen) sowie Fellfarbe (Fuchs, Brauner,
-    Rappe, Schimmel, Schecke) und Kopfabzeichen (keins, Stern, Blesse, Schnippe) wählen können. Die
+    Rappe, Schimmel, Schecke, Falbe, Palomino) und Kopfabzeichen (keins, Stern, Blesse, Schnippe) wählen können. Die
     Wahl ist rein optisch und gilt in allen Modi. WENN das Spiel zum ersten Mal startet, MUSS es
     nach dem Pferdenamen fragen; die Frage erscheint bei jedem Start, bis sie beantwortet oder
     übersprungen wurde (auch bei Spielständen ohne Namen). Wird sie übersprungen, heißt das Pferd
@@ -391,7 +409,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 
 44. Im Browser gespeichert werden MÜSSEN: freigeschaltete Parcours, Bestleistung (Fehler und Zeit)
     und beste Sternzahl je Parcours, erhaltene Auszeichnungen mit Datum, Zähler (beendete
-    Parcours-Ritte, Sprünge), Pferd (Name, Fellfarbe, Kopfabzeichen) und Einstellungen (Sprache,
+    Parcours-Ritte, Sprünge), die Pferde und der Zustand des Stalls (alle Werte nach Regel 32 des
+    Stall-Konzepts, auch das Pferd je Bestleistung) und Einstellungen (Sprache,
     Lautstärke und Stumm je Kanal (Musik, Effekte), Grafikstufe und ob „Automatisch",
     Bildraten-Anzeige, Absprung-Hilfe je Modus, Kamera, ob die Bedienungs-Tipps schon geschlossen
     wurden). Wo der Browser es anbietet, MUSS dauerhafter Speicher angefordert werden. Bekannte
@@ -410,7 +429,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 48. In den Einstellungen MUSS „Fortschritt löschen" mit Sicherheitsabfrage möglich sein, nur wenn die
     Einstellungen aus dem Hauptmenü geöffnet wurden (nicht aus dem Pausemenü). Danach
     sind Parcours-Freischaltung, Bestleistungen, Sterne, Auszeichnungen und Zähler wie beim ersten
-    Start; Einstellungen und Pferd bleiben erhalten.
+    Start; Einstellungen bleiben erhalten; vom Stall bleibt nur das Startpferd mit Name, Größe und
+    Aussehen, alle anderen Pferde ziehen aus, und Versorgt-Zähler, erfüllte Einzugs-Bedingungen und
+    Zustand des Startpferds sind wie beim ersten Start (Regel 33 des Stall-Konzepts).
 
 ### Auszeichnungen
 

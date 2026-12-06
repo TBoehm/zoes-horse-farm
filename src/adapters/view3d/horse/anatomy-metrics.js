@@ -1,8 +1,21 @@
 // Conformation measurements of the horse model in the rest pose (rule 24, SRT-017), as pure helper
-// functions: they read the torso table and the generated body mesh, never the scene. The tests use
-// them to keep the proportions of a real riding horse (withers ≈ 1.65 m) from drifting.
+// functions: they read the torso table and the generated body mesh, not the scene (the one
+// exception is `standingLength`, which builds a temporary calm horse). The tests use them to keep
+// the proportions of a real riding horse (withers ≈ 1.65 m) from drifting.
+//
+// Sizes (STA-009): the measures take a profile as the last parameter (default: the horse, the
+// values are the old ones). The shape tables are those of the horse; for a profile with `place`
+// the fixed ranges (trunk, hindquarters, heights of the hip, the buttock, the crest) and the table
+// values are put through `place`, so the measure is that of the pony's shape.
 import { TAIL_PTS, TORSO_Z0, TORSO_Z1, torsoSection } from './geometry.js';
-import { REST } from './anatomy.js';
+import { createHorse } from './index.js';
+import { PROFILES } from './profile.js';
+
+const scratch = { x: 0, y: 0, z: 0 };
+/** Height y of the reference space in the space of the profile (on the midline, mid body). */
+const placeY = (profile, y) => (profile.place ? profile.place({ x: 0, y, z: 0 }, scratch).y : y);
+/** Position z of the reference space in the space of the profile (at the height of the back). */
+const placeZ = (profile, z) => (profile.place ? profile.place({ x: 0, y: 1.3, z }, scratch).z : z);
 
 const range = (a, b, step) => {
   const out = [];
@@ -10,35 +23,41 @@ const range = (a, b, step) => {
   return out;
 };
 
-/** Topline (y) of the torso at z. */
-export const topline = (z) => {
+/** Topline (y) of the torso at z (z of the reference space; the result in the profile's space). */
+export const topline = (z, profile = PROFILES.horse) => {
   const s = torsoSection(z);
-  return s.cy + s.up;
+  return profile.place ? profile.place({ x: 0, y: s.cy + s.up, z }, scratch).y : s.cy + s.up;
 };
 
 /** Underline (y) of the torso at z on the midline (the notch between the buttocks included). */
-export const underline = (z) => {
+export const underline = (z, profile = PROFILES.horse) => {
   const s = torsoSection(z);
-  return s.cy - s.down + s.notch;
+  const y = s.cy - s.down + s.notch;
+  return profile.place ? profile.place({ x: 0, y, z }, scratch).y : y;
 };
 
 /** Height of the withers: highest point of the topline over the front half of the back. */
-export const withersHeight = () => Math.max(...range(0.2, 0.7, 0.01).map(topline));
+export const withersHeight = (profile = PROFILES.horse) =>
+  Math.max(...range(0.2, 0.7, 0.01).map((z) => topline(z, profile)));
 
 /** Height of the croup: highest point of the topline over the pelvis. */
-export const croupHeight = () => Math.max(...range(TORSO_Z0 + 0.02, -0.3, 0.01).map(topline));
+export const croupHeight = (profile = PROFILES.horse) =>
+  Math.max(...range(TORSO_Z0 + 0.02, -0.3, 0.01).map((z) => topline(z, profile)));
 
 /** Length of the body: point of shoulder (front end of the torso) to point of buttock. */
-export const bodyLength = () => TORSO_Z1 - TORSO_Z0;
+export const bodyLength = (profile = PROFILES.horse) =>
+  placeZ(profile, TORSO_Z1) - placeZ(profile, TORSO_Z0);
 
 /** How far the point of buttock reaches behind the visible root of the tail hair (m, ≥ 0). */
-export const buttockOverhang = () => Math.max(0, TAIL_PTS[0][2] - TORSO_Z0);
+export const buttockOverhang = (profile = PROFILES.horse) =>
+  Math.max(0, placeZ(profile, TAIL_PTS[0][2]) - placeZ(profile, TORSO_Z0));
 
 /**
  * Plumb line from the point of buttock: how far it falls behind the hock joint of the standing
  * horse (m, negative = in front of it).
  */
-export const plumbBehindHock = () => REST.hind.hock[2] - TORSO_Z0;
+export const plumbBehindHock = (profile = PROFILES.horse) =>
+  profile.rest.hind.hock[2] - placeZ(profile, TORSO_Z0);
 
 /**
  * Full width of the mesh (largest |x| × 2) in the horizontal plane at height y, over a range of z:
@@ -71,17 +90,23 @@ const BARREL = [-0.12, 0.5];
 const REAR = [-0.95, -0.12];
 
 /** Widest point of the trunk. */
-export const barrelWidth = (geometry) =>
-  Math.max(...range(0.8, 1.6, 0.05).map((y) => widthAt(geometry, y, ...BARREL)));
+export const barrelWidth = (geometry, profile = PROFILES.horse) =>
+  Math.max(
+    ...range(0.8, 1.6, 0.05).map((y) =>
+      widthAt(geometry, placeY(profile, y), ...BARREL.map((z) => placeZ(profile, z))),
+    ),
+  );
 
-/** Width of the hindquarters seen from behind (thighs included) at height y. */
-export const rearWidth = (geometry, y) => widthAt(geometry, y, ...REAR);
+/** Width of the hindquarters seen from behind (thighs included) at height y (of the shown space). */
+export const rearWidth = (geometry, y, profile = PROFILES.horse) =>
+  widthAt(geometry, y, ...REAR.map((z) => placeZ(profile, z)));
 
 /** Width over the points of the hip (tubera coxae), where the pelvis is widest at the top. */
-export const hipWidth = (geometry) => widthAt(geometry, 1.5, -0.45, -0.25);
+export const hipWidth = (geometry, profile = PROFILES.horse) =>
+  widthAt(geometry, placeY(profile, 1.5), placeZ(profile, -0.45), placeZ(profile, -0.25));
 
 /** Height of the point of the hock of the standing horse (rest pose). */
-export const hockHeight = () => REST.hind.hock[1];
+export const hockHeight = (profile = PROFILES.horse) => profile.rest.hind.hock[1];
 
 /**
  * Rear-most point (smallest z) of the mesh in the horizontal plane at height y, looking only at
@@ -143,14 +168,15 @@ export function withoutHair(geometry) {
 }
 
 /** Point of buttock read from the mesh: rear-most point of the hair-free body at croup height. */
-export const pointOfButtockZ = (bare) =>
-  Math.min(...range(1.15, 1.45, 0.01).map((y) => rearOutlineZ(bare, y, 0)));
+export const pointOfButtockZ = (bare, profile = PROFILES.horse) =>
+  Math.min(...range(1.15, 1.45, 0.01).map((y) => rearOutlineZ(bare, placeY(profile, y), 0)));
 
 /**
  * Point of shoulder read from the mesh: front outline of the chest at two thirds of the withers
  * height (higher up, the outline runs on into the neck).
  */
-export const pointOfShoulderZ = (bare) => frontOutlineZ(bare, (2 / 3) * withersHeight());
+export const pointOfShoulderZ = (bare, profile = PROFILES.horse) =>
+  frontOutlineZ(bare, (2 / 3) * withersHeight(profile));
 
 /**
  * Side view: the parts of [z0, z1] that the mesh does not cover in the horizontal plane at height
@@ -193,13 +219,15 @@ export function coverGaps(geometry, y, z0, z1) {
  * buttocks (parts at least 0.11 m off the midline, the tail left out) to the stifle, over the
  * heights between the gaskin and the croup.
  */
-export function hindquarterGap(geometry) {
+export function hindquarterGap(geometry, profile = PROFILES.horse) {
   let widest = 0;
-  for (const y of range(0.6, 1.4, 0.02)) {
+  const front = placeZ(profile, -0.3);
+  for (const ry of range(0.6, 1.4, 0.02)) {
+    const y = placeY(profile, ry);
     const rear = rearOutlineZ(geometry, y);
     // only slits with mass in front of them count: open air in front of the gaskin is just air
-    for (const [a, b] of coverGaps(geometry, y, rear, -0.3)) {
-      if (b < -0.3 - 1e-9) widest = Math.max(widest, b - a);
+    for (const [a, b] of coverGaps(geometry, y, rear, front)) {
+      if (b < front - 1e-9) widest = Math.max(widest, b - a);
     }
   }
   return widest;
@@ -273,4 +301,111 @@ export function enclosedHoleArea(positions, index, [z0, z1, y0, y1], cell = 0.01
   let holes = 0;
   for (let k = 0; k < filled.length; k++) if (!filled[k] && !air[k]) holes++;
   return holes * cell * cell;
+}
+
+// --- hair (STA-009) -----------------------------------------------------------------------------
+
+/** Vertex ids of the hair (aMat.x = 1: mane, forelock, tail) and of the rest of the body. */
+function splitHair(geometry) {
+  const mat = geometry.attributes.aMat.array;
+  const hair = [];
+  const bare = [];
+  for (let i = 0; i < mat.length / 4; i++) (mat[i * 4] > 0.5 ? hair : bare).push(i);
+  return { hair, bare };
+}
+
+/** The hair of the mane: on the neck, in front of the saddle region and below the poll. */
+function maneVertices(geometry, hair, profile) {
+  const p = geometry.attributes.position.array;
+  const z0 = placeZ(profile, 0.3);
+  const z1 = placeZ(profile, 1.3);
+  const y1 = placeY(profile, 2.0);
+  return hair.filter((i) => p[i * 3 + 2] > z0 && p[i * 3 + 2] < z1 && p[i * 3 + 1] < y1);
+}
+
+/** Thickest part of the mane: largest distance of a mane vertex to the nearest bare vertex (m). */
+export function maneThickness(geometry, profile = PROFILES.horse) {
+  const p = geometry.attributes.position.array;
+  const { hair, bare } = splitHair(geometry);
+  let thickest = 0;
+  for (const i of maneVertices(geometry, hair, profile)) {
+    let best = Infinity;
+    for (const j of bare) {
+      const d = Math.hypot(
+        p[i * 3] - p[j * 3],
+        p[i * 3 + 1] - p[j * 3 + 1],
+        p[i * 3 + 2] - p[j * 3 + 2],
+      );
+      if (d < best) best = d;
+    }
+    thickest = Math.max(thickest, best);
+  }
+  return thickest;
+}
+
+/** How far the mane falls below the crest: largest drop below the bare crest of its z slice (m). */
+export function maneDrop(geometry, profile = PROFILES.horse) {
+  const p = geometry.attributes.position.array;
+  const { hair, bare } = splitHair(geometry);
+  let drop = 0;
+  for (const i of maneVertices(geometry, hair, profile)) {
+    let crest = -Infinity;
+    for (const j of bare)
+      if (Math.abs(p[j * 3 + 2] - p[i * 3 + 2]) < 0.03) crest = Math.max(crest, p[j * 3 + 1]);
+    drop = Math.max(drop, crest - p[i * 3 + 1]);
+  }
+  return drop;
+}
+
+/** Length of the tail hair: the height span of the hair behind the buttock (m). */
+export function tailLength(geometry, profile = PROFILES.horse) {
+  const p = geometry.attributes.position.array;
+  const { hair } = splitHair(geometry);
+  const z = placeZ(profile, -0.5);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const i of hair) {
+    if (p[i * 3 + 2] >= z) continue;
+    lo = Math.min(lo, p[i * 3 + 1]);
+    hi = Math.max(hi, p[i * 3 + 1]);
+  }
+  return hi - lo;
+}
+
+/**
+ * Length of the standing animal of a size in m (calm pose, low detail, no rider and no tack), as
+ * measured from the reference point of the riding sim (the ground below the forelegs): `front` is
+ * how far the bare body reaches ahead of it (the muzzle), `rear` how far behind it (the buttock),
+ * `total = front + rear`; `rearTail` is the same behind the reference point with the tail hair.
+ * STA-015 checks the fence and rein-back distances of TUNING.sizes against these values.
+ */
+export function standingLength(size) {
+  const horse = createHorse({ size, tier: 'calm', quality: 'low', rider: false, tack: false });
+  try {
+    horse.object.updateMatrixWorld(true);
+    const mesh =
+      horse.object.getObjectByName('horse-calm') ?? horse.object.getObjectByName('horse-body');
+    const geometry = mesh.geometry;
+    const p = geometry.attributes.position.array;
+    const m = mesh.matrixWorld.elements;
+    // z of a vertex in the frame of the horse object (the reference point is its origin)
+    const zOf = (i) => m[2] * p[i * 3] + m[6] * p[i * 3 + 1] + m[10] * p[i * 3 + 2] + m[14];
+    const { hair, bare } = splitHair(geometry);
+    let front = -Infinity;
+    let rear = Infinity;
+    for (const i of bare) {
+      front = Math.max(front, zOf(i));
+      rear = Math.min(rear, zOf(i));
+    }
+    let rearTail = rear;
+    for (const i of hair) rearTail = Math.min(rearTail, zOf(i));
+    return Object.freeze({
+      total: front - rear,
+      front,
+      rear: -rear,
+      rearTail: -rearTail,
+    });
+  } finally {
+    horse.dispose();
+  }
 }

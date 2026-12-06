@@ -5,6 +5,7 @@ import { toggleRow } from '../../settings-screen.js';
 import { canStart, getCourse, listCourses } from '../../../../application/course-catalog.js';
 import { displayName } from '../../../../application/horse-service.js';
 import { summarizeResult } from '../../../../application/result-summary.js';
+import { selectedHorse } from '../../../../application/stable-service.js';
 import { badgeEmblem } from '../profile/badges-screen.js';
 import { drawCoursePlan } from './plan.js';
 import { formatCs } from './format.js';
@@ -138,6 +139,7 @@ export function createResultsScreen(ctx, params) {
   const { t, h, store, app } = ctx;
   const summary = summarizeResult(store, params);
   const { courseId, rows } = summary;
+  const rider = selectedHorse(store);
   const row = (label, value, field) =>
     h(
       'div',
@@ -161,7 +163,7 @@ export function createResultsScreen(ctx, params) {
           h(
             'p',
             { class: 'results-horse' },
-            t('results.horse', { name: displayName(store.get('horse'), t('horse.defaultName')) }),
+            t('results.horse', { name: displayName(rider, t(rider.nameKey)) }),
           ),
         ),
         stars(h, summary.stars, t('courses.starsLabel', { count: summary.stars })),

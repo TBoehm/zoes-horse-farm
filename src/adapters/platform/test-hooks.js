@@ -2,8 +2,8 @@
 // Only installed when the URL contains `?testhooks`; the game itself never uses it. The helpers
 // return plain copies of the state; `go` (jumps to a screen, e.g. to look at the results screen
 // without riding a whole course), `loseContext` / `restoreContext` (simulated WebGL context loss)
-// and `setFrameFeed` (replaces the frame times the graphics automatic measures) are the only
-// actions.
+// `setFrameFeed` (replaces the frame times the graphics automatic measures) and `useScene` (starts
+// a scene switch of the engine) are the only actions.
 
 const round = (n, digits = 3) => (Number.isFinite(n) ? Number(n.toFixed(digits)) : n);
 
@@ -81,6 +81,9 @@ function snapshotRide(ride, app) {
     hud: view.hud ? JSON.parse(JSON.stringify(view.hud)) : null,
     obstacles: snapshotObstacles(ride.session.obstacles),
     horsePosition: ride.engine.horse.object.position.toArray().map((n) => round(n)),
+    // the size of the horse that is shown and the position of the camera (STA-015)
+    horseSize: ride.session.horseSize,
+    camera: ride.engine.camera.position.toArray().map((n) => round(n)),
     app: app.stack,
   };
 }
@@ -101,14 +104,82 @@ function createContextLossControl(app) {
   };
 }
 
+/**
+ * The scene switch of the engine for browser tests (STA-004). `useScene(kind, { loseContextAt })`
+ * starts a switch and returns the number of the request at once; `scene()` reports the engine's
+ * scene state with every request (`state`: pending | done | failed) and every switch with the GPU
+ * memory at the moment the old scene was given back (`between`). `loseContextAt: 'evicted'` loses
+ * the WebGL context right after that snapshot of the next switch to this target.
+ */
+function createSceneHooks(app, contextLoss) {
+  const requests = [];
+  const switches = [];
+  const lossAtTarget = new Map(); // target scene → number of losses still to cause
+  let watched = null;
+
+  function watch(engine) {
+    if (watched === engine) return;
+    watched = engine;
+    engine.on('sceneEvicted', ({ from, to }) => {
+      switches.push({ from, to, between: engine.gpuMemory() });
+      const left = lossAtTarget.get(to) ?? 0;
+      if (left > 0) {
+        lossAtTarget.set(to, left - 1);
+        contextLoss('loseContext');
+      }
+    });
+  }
+
+  return {
+    useScene(kind, { loseContextAt } = {}) {
+      const engine = app.services.engine;
+      if (!engine) return false;
+      watch(engine);
+      if (loseContextAt === 'evicted') lossAtTarget.set(kind, (lossAtTarget.get(kind) ?? 0) + 1);
+      const request = { n: requests.length + 1, kind, state: 'pending', error: null };
+      requests.push(request);
+      const fail = (err) => {
+        request.state = 'failed';
+        request.error = String(err?.message ?? err);
+      };
+      try {
+        engine.useScene(kind).then(() => {
+          request.state = 'done';
+        }, fail);
+      } catch (err) {
+        fail(err);
+      }
+      return request.n;
+    },
+    scene() {
+      const engine = app.services.engine;
+      if (!engine) return null;
+      return {
+        ...engine.sceneState(),
+        requests: requests.map((request) => ({ ...request })),
+        switches: switches.map((entry) => ({ ...entry, between: { ...entry.between } })),
+      };
+    },
+    gpuMemory: () => app.services.engine?.gpuMemory() ?? null,
+  };
+}
+
 /** Installs `window.__zhfTest` (read-only helpers) for browser tests. */
 export function installTestHooks({ app, store, inputMode, target = window }) {
   const contextLoss = createContextLossControl(app);
+  const sceneHooks = createSceneHooks(app, contextLoss);
   target.__zhfTest = {
     screen: () => app.current,
     stack: () => app.stack,
     ride: () => snapshotRide(app.services.ride, app),
     store: (section) => store.get(section),
+    // The size of the horse shown in the arena right now ('horse' | 'pony'), null without an engine
+    horseSize: () => app.services.engine?.horse.size ?? null,
+    // The riding unit of the stable (STA-008): is one running, for which box, pure riding time
+    ridingUnit: () => {
+      const unit = app.services.ridingUnit;
+      return unit ? { active: unit.active, box: unit.box, ridingTimeS: unit.ridingTimeS } : null;
+    },
     audio: () => app.services.audio?.getState?.() ?? null,
     touchMode: () => inputMode.touch,
     go: (name, params) => app.go(name, params),
@@ -121,5 +192,7 @@ export function installTestHooks({ app, store, inputMode, target = window }) {
       app.services.frameFeed = feed ? createFrameFeed(feed) : null;
     },
     frameFeed: () => (app.services.frameFeed ? { ...app.services.frameFeed } : null),
+    // Scene switch and GPU memory of the engine (STA-004), see createSceneHooks
+    ...sceneHooks,
   };
 }

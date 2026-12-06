@@ -89,7 +89,7 @@ describe('sound settings fields', () => {
     expect(clean).toMatchObject({ musicVolume: 0.5, musicMuted: true, sfxVolume: 0.2 });
   });
 
-  it('survive "delete progress" (rule 48 resets progress only)', () => {
+  it('settings survive delete progress', () => {
     const store = fakeStore({
       settings: { musicVolume: 0.1, musicMuted: true, sfxVolume: 0.9, sfxMuted: true },
       progress: { jumps: 12, finishedRides: 3, unlocked: 3 },
@@ -135,5 +135,11 @@ describe('controls help flag', () => {
   it('keeps a saved true and repairs a wrong type', () => {
     expect(settings.sanitize({ controlsHelpSeen: true }, {}).controlsHelpSeen).toBe(true);
     expect(settings.sanitize({ controlsHelpSeen: 'yes' }, {}).controlsHelpSeen).toBe(false);
+  });
+});
+
+describe('horse area', () => {
+  it('is no longer registered here (the stable area replaces it)', () => {
+    expect(getSections().has('horse')).toBe(false);
   });
 });

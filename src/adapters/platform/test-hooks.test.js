@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createEmitter } from '../../shared/events.js';
 import { gpuBudgetOverride, installTestHooks, testHooksRequested } from './test-hooks.js';
 
 const fakeApp = (services = {}) => ({
@@ -57,6 +58,7 @@ describe('installTestHooks', () => {
     const horse = { x: 1, z: 2, y: 0, heading: 0, speed: 3, gait: 'trot', gallop: false };
     const session = {
       modeId: 'free',
+      horseSize: 'pony',
       obstacles: [],
       view: { horse, rails: new Map([['f1', [true]]]), aid: null, highlight: null, hud: null },
     };
@@ -67,6 +69,7 @@ describe('installTestHooks', () => {
         level: 'low',
         settling: true,
         cameraRig: { mode: 'follow' },
+        camera: { position: { toArray: () => [0.12345, 3.3456, -7] } },
         horse: { object: { position: { toArray: () => [1, 0, 2] } } },
       },
     };
@@ -81,8 +84,28 @@ describe('installTestHooks', () => {
     expect(snapshot.horse).toMatchObject({ x: 1, z: 2, speed: 3, gait: 'trot', jump: null });
     expect(snapshot.graphicsSettling).toBe(true);
     expect(snapshot.rails).toEqual({ f1: [true] });
+    // size of the horse and rounded camera position (STA-015)
+    expect(snapshot.horseSize).toBe('pony');
+    expect(snapshot.camera).toEqual([0.123, 3.346, -7]);
     horse.x = 99;
     expect(snapshot.horse.x).toBe(1);
+  });
+});
+
+describe('horseSize hook (STA-015)', () => {
+  const sizeOf = (services) => {
+    const target = {};
+    installTestHooks({ app: fakeApp(services), store: { get: () => ({}) }, inputMode: {}, target });
+    return target.__zhfTest.horseSize();
+  };
+
+  it('is the size of the horse shown in the arena', () => {
+    expect(sizeOf({ engine: { horse: { size: 'pony' } } })).toBe('pony');
+    expect(sizeOf({ engine: { horse: { size: 'horse' } } })).toBe('horse');
+  });
+
+  it('is null without an engine', () => {
+    expect(sizeOf({})).toBeNull();
   });
 });
 
@@ -165,5 +188,157 @@ describe('frame feed hook (graphics automatic)', () => {
       hooks.setFrameFeed(feed);
       expect(services.frameFeed).toBeNull();
     }
+  });
+});
+
+describe('scene switch hooks (STA-004)', () => {
+  /** An engine double: useScene hands out promises the test settles itself. */
+  function fakeEngine() {
+    const emitter = createEmitter();
+    const calls = [];
+    const extension = { loseContext: vi.fn(), restoreContext: vi.fn() };
+    let memory = { geometries: 5, textures: 2, programs: 7, shadowPrograms: 1 };
+    const engine = {
+      calls,
+      extension,
+      emitter,
+      renderer: { getContext: () => ({ getExtension: () => extension }) },
+      on: emitter.on,
+      useScene: vi.fn((kind) => {
+        return new Promise((resolve, reject) => calls.push({ kind, resolve, reject }));
+      }),
+      gpuMemory: () => ({ ...memory }),
+      setMemory(next) {
+        memory = next;
+      },
+      sceneState: () => ({ kind: 'arena', switching: calls.length > 0, frames: 4 }),
+    };
+    return engine;
+  }
+  const install = (services) => {
+    const target = {};
+    installTestHooks({ app: fakeApp(services), store: { get: () => ({}) }, inputMode: {}, target });
+    return target.__zhfTest;
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  it('answers false and null without an engine', () => {
+    const hooks = install({});
+    expect(hooks.useScene('stable')).toBe(false);
+    expect(hooks.scene()).toBeNull();
+    expect(hooks.gpuMemory()).toBeNull();
+  });
+
+  it('reads the GPU memory of the engine anew at every call', () => {
+    const engine = fakeEngine();
+    const hooks = install({ engine });
+    expect(hooks.gpuMemory()).toEqual({
+      geometries: 5,
+      textures: 2,
+      programs: 7,
+      shadowPrograms: 1,
+    });
+    engine.setMemory({ geometries: 0, textures: 1, programs: 1, shadowPrograms: 1 });
+    expect(hooks.gpuMemory().geometries).toBe(0);
+  });
+
+  it('numbers the requests and follows their state from pending to done or failed', async () => {
+    const engine = fakeEngine();
+    const hooks = install({ engine });
+    expect(hooks.useScene('stable')).toBe(1);
+    expect(hooks.useScene('arena')).toBe(2);
+    expect(hooks.scene().requests).toEqual([
+      { n: 1, kind: 'stable', state: 'pending', error: null },
+      { n: 2, kind: 'arena', state: 'pending', error: null },
+    ]);
+    engine.calls[0].resolve({});
+    engine.calls[1].reject(new Error('build failed'));
+    await settle();
+    expect(hooks.scene().requests).toEqual([
+      { n: 1, kind: 'stable', state: 'done', error: null },
+      { n: 2, kind: 'arena', state: 'failed', error: 'build failed' },
+    ]);
+  });
+
+  it('reports the scene state of the engine next to the requests', () => {
+    const hooks = install({ engine: fakeEngine() });
+    expect(hooks.scene()).toMatchObject({ kind: 'arena', switching: false, frames: 4 });
+  });
+
+  it('records the memory at the moment of every sceneEvicted event', () => {
+    const engine = fakeEngine();
+    const hooks = install({ engine });
+    hooks.useScene('stable');
+    engine.setMemory({ geometries: 0, textures: 1, programs: 1, shadowPrograms: 1 });
+    engine.emitter.emit('sceneEvicted', { from: 'arena', to: 'stable' });
+    engine.setMemory({ geometries: 9, textures: 9, programs: 9, shadowPrograms: 9 });
+    engine.emitter.emit('sceneEvicted', { from: 'stable', to: 'arena' });
+    expect(hooks.scene().switches).toEqual([
+      {
+        from: 'arena',
+        to: 'stable',
+        between: { geometries: 0, textures: 1, programs: 1, shadowPrograms: 1 },
+      },
+      {
+        from: 'stable',
+        to: 'arena',
+        between: { geometries: 9, textures: 9, programs: 9, shadowPrograms: 9 },
+      },
+    ]);
+  });
+
+  it('subscribes to the engine once, however many scenes are requested', () => {
+    const engine = fakeEngine();
+    const on = vi.spyOn(engine, 'on');
+    const hooks = install({ engine });
+    hooks.useScene('stable');
+    hooks.useScene('arena');
+    expect(on).toHaveBeenCalledTimes(1);
+    expect(on).toHaveBeenCalledWith('sceneEvicted', expect.any(Function));
+  });
+
+  it('loses the context once, after the snapshot, and only for the marked target', () => {
+    const engine = fakeEngine();
+    const hooks = install({ engine });
+    const order = [];
+    engine.extension.loseContext.mockImplementation(() => order.push('lose'));
+    const original = engine.gpuMemory;
+    engine.gpuMemory = () => {
+      order.push('snapshot');
+      return original();
+    };
+    hooks.useScene('stable', { loseContextAt: 'evicted' });
+    engine.emitter.emit('sceneEvicted', { from: 'stable', to: 'arena' }); // another target
+    expect(engine.extension.loseContext).not.toHaveBeenCalled();
+    order.length = 0;
+    engine.emitter.emit('sceneEvicted', { from: 'arena', to: 'stable' });
+    expect(engine.extension.loseContext).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(['snapshot', 'lose']);
+    engine.emitter.emit('sceneEvicted', { from: 'arena', to: 'stable' }); // used up
+    expect(engine.extension.loseContext).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands out copies of its records', () => {
+    const hooks = install({ engine: fakeEngine() });
+    hooks.useScene('stable');
+    hooks.scene().requests[0].state = 'changed';
+    hooks.scene().switches.push({});
+    expect(hooks.scene().requests[0].state).toBe('pending');
+    expect(hooks.scene().switches).toEqual([]);
+  });
+
+  it('marks a request as failed when useScene throws at once', () => {
+    const engine = fakeEngine();
+    engine.useScene = () => {
+      throw new Error('no slot');
+    };
+    const hooks = install({ engine });
+    expect(hooks.useScene('stable')).toBe(1);
+    expect(hooks.scene().requests[0]).toEqual({
+      n: 1,
+      kind: 'stable',
+      state: 'failed',
+      error: 'no slot',
+    });
   });
 });

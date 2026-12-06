@@ -9,12 +9,14 @@ import {
   rename,
   setAppearance,
 } from '../../../../application/horse-service.js';
+import { horseView } from '../../../../application/stable-service.js';
 
 const IDLE = { speed: 0, gait: 'halt', turnRate: 0, y: 0, jump: null, hop: null, refusal: null };
 
 export function createMyHorseScreen(ctx) {
   const { t, h, store, app, settings, services } = ctx;
-  const horseData = store.get('horse');
+  // "My horse" works on box 1, the start horse
+  const horseData = horseView(store, 1);
   const engine = getEngine(ctx);
   const { horse, camera, world } = engine;
 
@@ -46,7 +48,7 @@ export function createMyHorseScreen(ctx) {
     showValidity(isValidName(nameInput.value));
   });
   nameInput.addEventListener('blur', () => {
-    nameInput.value = displayName(store.get('horse'), t('horse.defaultName'));
+    nameInput.value = displayName(horseView(store, 1), t('horse.defaultName'));
     showValidity(true);
   });
 
@@ -105,7 +107,7 @@ export function createMyHorseScreen(ctx) {
   world.setAid(null);
   world.highlight(null);
   world.setLines(null);
-  horse.setAppearance({ coat: horseData.coat, marking: horseData.marking });
+  horse.setAppearance({ coat: horseData.coat, marking: horseData.marking, size: horseData.size });
   horse.object.position.set(0, 0, 0);
   horse.object.rotation.y = 0;
   let angle = 0.9;

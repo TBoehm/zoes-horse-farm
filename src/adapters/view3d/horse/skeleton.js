@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 import { REST, SIDES } from './anatomy.js';
 import { maneAnchors } from './neck.js';
+import { PROFILES, restPoint } from './profile.js';
 
 export { LEG_NAMES, REST, SIDES } from './anatomy.js';
 
@@ -62,7 +63,6 @@ export function lidPole(side, angle) {
   return eyeGaze(side).multiplyScalar(Math.cos(angle)).addScaledVector(UP, Math.sin(angle));
 }
 
-export const SADDLE_SEAT = new THREE.Vector3(0, 1.63, 0.08); // rider's seat point
 export const EAR_ANCHOR = () => headPoint(0.03, 0.14, 0); // between the ears
 
 const v = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -70,8 +70,12 @@ const mirror = (a, side) => [a[0] * side, a[1], a[2]];
 
 /**
  * Creates the bone hierarchy. Returns { root, bones: name → Bone, list, index: name → i }.
+ * `profile` (profile.js) is the size: the rest pose is `profile.rest`, the other anchors of the
+ * reference space (ears, forelock, eyelids, mane) are put through its `place` map.
  */
-export function createSkeletonBones() {
+export function createSkeletonBones(profile = PROFILES.horse) {
+  const rest = profile.rest;
+  const at = (a) => restPoint(profile, a);
   const bones = {};
   const list = [];
   const make = (name, restPos, parentName, quaternion = null) => {
@@ -93,40 +97,40 @@ export function createSkeletonBones() {
     list.push(b);
     return b;
   };
-  make('root', REST.root, null);
-  make('spineFront', REST.spineFront, 'root');
-  make('spineRear', REST.spineRear, 'root');
-  make('belly', REST.belly, 'root');
+  make('root', rest.root, null);
+  make('spineFront', rest.spineFront, 'root');
+  make('spineRear', rest.spineRear, 'root');
+  make('belly', rest.belly, 'root');
   SIDES.forEach((side, i) => {
     const p = i === 0 ? 'L' : 'R';
-    const F = REST.front;
+    const F = rest.front;
     make(`${p}scapula`, mirror(F.scapula, side), 'spineFront');
     make(`${p}humerus`, mirror(F.shoulder, side), `${p}scapula`);
     make(`${p}forearm`, mirror(F.elbow, side), `${p}humerus`);
     make(`${p}fcannon`, mirror(F.knee, side), `${p}forearm`);
     make(`${p}fpastern`, mirror(F.fetlock, side), `${p}fcannon`);
-    const H = REST.hind;
+    const H = rest.hind;
     make(`${p}femur`, mirror(H.hip, side), 'spineRear');
     make(`${p}tibia`, mirror(H.stifle, side), `${p}femur`);
     make(`${p}hcannon`, mirror(H.hock, side), `${p}tibia`);
     make(`${p}hpastern`, mirror(H.fetlock, side), `${p}hcannon`);
   });
-  make('neck1', REST.neck[0], 'spineFront');
-  make('neck2', REST.neck[1], 'neck1');
-  make('neck3', REST.neck[2], 'neck2');
-  make('head', REST.head, 'neck3');
+  make('neck1', rest.neck[0], 'spineFront');
+  make('neck2', rest.neck[1], 'neck1');
+  make('neck3', rest.neck[2], 'neck2');
+  make('head', rest.head, 'neck3');
   SIDES.forEach((side, i) => {
     const p = i === 0 ? 'L' : 'R';
     const base = EAR.base(side);
-    make(`${p}ear`, [base.x, base.y, base.z], 'head');
+    make(`${p}ear`, at([base.x, base.y, base.z]), 'head');
   });
-  REST.tail.forEach((t, i) => make(`tail${i + 1}`, t, i === 0 ? 'spineRear' : `tail${i}`));
+  rest.tail.forEach((t, i) => make(`tail${i + 1}`, t, i === 0 ? 'spineRear' : `tail${i}`));
   // mane (a bone per anchor on the crest) and forelock: they swing on their own (life.js)
-  for (const a of maneAnchors()) make(a.name, a.position.toArray(), a.parent, a.quaternion);
-  make('forelock', FORELOCK_ANCHOR().toArray(), 'head');
+  for (const a of maneAnchors(profile)) make(a.name, a.position.toArray(), a.parent, a.quaternion);
+  make('forelock', at(FORELOCK_ANCHOR().toArray()), 'head');
   // eyelids
   SIDES.forEach((side, i) => {
-    const b = make(`${i === 0 ? 'L' : 'R'}lid`, EYE.center(side).toArray(), 'head');
+    const b = make(`${i === 0 ? 'L' : 'R'}lid`, at(EYE.center(side).toArray()), 'head');
     b.userData.axis = lidAxis(side);
   });
   const index = {};

@@ -254,6 +254,30 @@ export const TUNING = {
       tall: 0.9,
     },
   },
+
+  // stable (stable concept R14, R18, R19, R22)
+  stable: {
+    // pure riding time (s) after which a ride makes the horse need care (R14)
+    minRidingTimeS: 45,
+    // extra treats a horse accepts per care round (R18)
+    extrasLimit: 3,
+    // strokes with a tool until a spot is done (R19)
+    strokesPerSpot: 3,
+    // dry walk and wash last this long (s) (R22)
+    aftercareDurationS: 12,
+    // minimum travel of a stroke as a share of the shorter screen side
+    strokeMinTravel: 0.08,
+    // duration (s) of a stroke the game performs on tapping; 17 pairs x 3 strokes x 0.45 s = 23 s
+    autoStrokeS: 0.45,
+  },
+
+  // length-dependent distances per horse size (m) (R12), applied by tuningForSize (size-tuning.js).
+  // horse = the values of TUNING.horse; pony = final (STA-015): radius 0.90, rearLength 1.29,
+  // measured by view3d/size-distances.test.js (see docs/specs/pferdestall/STA-015-pony-reiten.md).
+  sizes: {
+    horse: { radius: 0.8, rearLength: 1.5 },
+    pony: { radius: 0.9, rearLength: 1.29 },
+  },
 };
 
 // Combination distance a→b (center to center): landing + one stride + takeoff (≈ 7.3 m).

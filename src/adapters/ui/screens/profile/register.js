@@ -6,6 +6,7 @@ import { createMyHorseScreen } from './my-horse-screen.js';
 import { createNamePromptScreen } from './name-prompt.js';
 import { renderResetSection } from './reset-section.js';
 import { displayName } from '../../../../application/horse-service.js';
+import { selectedHorse } from '../../../../application/stable-service.js';
 
 export function registerProfile(app) {
   app.register('namePrompt', createNamePromptScreen);
@@ -23,12 +24,13 @@ export function registerProfile(app) {
     labelKey: 'menu.badges',
     onSelect: ({ app }) => app.go('badges'),
   });
-  registerMenuHeader(({ h, t, store }) =>
-    h(
+  registerMenuHeader(({ h, t, store }) => {
+    const selected = selectedHorse(store);
+    return h(
       'p',
       { class: 'menu-greeting', dataset: { field: 'greeting' } },
-      t('menu.greeting', { name: displayName(store.get('horse'), t('horse.defaultName')) }),
-    ),
-  );
+      t('menu.greeting', { name: displayName(selected, t(selected.nameKey)) }),
+    );
+  });
   registerSettingsSection({ id: 'reset', order: 90, render: renderResetSection });
 }

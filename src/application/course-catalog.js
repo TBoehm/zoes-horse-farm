@@ -1,8 +1,19 @@
 // Course catalog for the selection screen: which courses are open, stars and best results
 // (rules 35, 36, 37). The unlock rule itself lives in domain/progress (applyFinishedRide).
 import { COURSES, courseById } from '../domain/course/courses.js';
+import { bestHorseBox } from '../domain/progress/progress.js';
+import { horseView } from './stable-service.js';
 
 const isOpen = (progress, id) => id <= progress.unlocked;
+
+/**
+ * The horse of a box as data (current name, `null` = default name via `nameKey`); a free box falls
+ * back to the start horse in box 1.
+ */
+function horseOfBest(store, box) {
+  const view = horseView(store, box) ?? horseView(store, 1);
+  return { box: view.box, name: view.name, nameKey: view.nameKey };
+}
 
 /**
  * @returns {{
@@ -11,6 +22,7 @@ const isOpen = (progress, id) => id <= progress.unlocked;
  *   open: boolean,
  *   stars: number,
  *   best: { faults: number, timeCs: number }|null,
+ *   bestHorse: { box: number, name: string|null, nameKey: string }|null,
  * }[]}
  */
 export function listCourses(store) {
@@ -23,6 +35,7 @@ export function listCourses(store) {
       open: isOpen(progress, course.id),
       stars: entry?.stars ?? 0,
       best: entry ? { faults: entry.faults, timeCs: entry.timeCs } : null,
+      bestHorse: entry ? horseOfBest(store, bestHorseBox(entry)) : null,
     };
   });
 }

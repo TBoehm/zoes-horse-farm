@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { summarizeResult } from './result-summary.js';
 import { KNOCKDOWN_FAULTS, REFUSAL_FAULTS } from '../domain/course/scoring.js';
+import { renameHorse } from './stable-service.js';
+import { createMoveInHorse } from '../domain/stable/horse-record.js';
 import { fakeStore } from '../../tests/support/test-ports.js';
 
 const params = (over = {}) => ({
@@ -46,5 +48,42 @@ describe('summarizeResult', () => {
     expect(
       summarizeResult(fakeStore({ progress: { unlocked: 1 } }), params()).nextCourse,
     ).toBeNull();
+  });
+
+  describe('horse and new horses', () => {
+    const stableWithBox3 = () => {
+      const store = fakeStore({ progress: { unlocked: 2 } });
+      store.data.stable.horses[3] = createMoveInHorse(3);
+      return store;
+    };
+
+    it('names the horse of the ride by its box', () => {
+      const s = summarizeResult(stableWithBox3(), params({ horseBox: 3 }));
+      expect(s.horse).toEqual({ box: 3, name: null, nameKey: 'horse.default.box3' });
+    });
+
+    it('uses the current name of that horse', () => {
+      const store = stableWithBox3();
+      renameHorse(store, 3, 'Star');
+      expect(summarizeResult(store, params({ horseBox: 3 })).horse.name).toBe('Star');
+    });
+
+    it.each([undefined, 0, 9, 2.5, '3', 5])(
+      'box %s without a horse gives the selected horse',
+      (box) => {
+        const store = stableWithBox3();
+        store.data.stable.selectedBox = 3;
+        expect(summarizeResult(store, params({ horseBox: box })).horse.box).toBe(3);
+      },
+    );
+
+    it('passes the new horses on, as sorted unique whole boxes from 2 to 8', () => {
+      const s = summarizeResult(fakeStore(), params({ newHorses: [5, 2, 5, 1, 9, 2.5, '3', 8] }));
+      expect(s.newHorses).toEqual([2, 5, 8]);
+    });
+
+    it.each([undefined, null, 'x', 5, {}])('%j as new horses gives an empty list', (value) => {
+      expect(summarizeResult(fakeStore(), params({ newHorses: value })).newHorses).toEqual([]);
+    });
   });
 });

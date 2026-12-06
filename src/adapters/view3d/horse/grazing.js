@@ -22,8 +22,9 @@
 // The object origin (ground below the forelegs) is GRAZING.bodyOffset ahead of the centre.
 //
 // Level of detail: low and medium use the "low" horse (one draw call, ≈ 3.2 k triangles each),
-// high the "medium" horse (one draw call, ≈ 8.4 k triangles). The horses cast no shadows and are
-// culled when they are out of view. Wiring is left to the engine.
+// high the "medium" horse (one draw call, ≈ 8.4 k triangles). The horses of a paddock share their
+// geometry (one upload per detail level), cast no shadows and are culled when they are out of view
+// (createHorse `cull`). Wiring is left to the engine.
 import * as THREE from 'three';
 import { COATS, MARKINGS } from '../../../domain/horse/appearance.js';
 import { releaseNow } from '../resilience.js';
@@ -36,13 +37,11 @@ import {
   stepGrazer,
   toWorld,
 } from './grazing-logic.js';
+import { createGeometryCache } from './geometry-cache.js';
 import { createHorse } from './index.js';
 
 /** Detail of the horse model per graphics level (the paddock is far from the camera). */
 const HORSE_LEVEL = Object.freeze({ low: 'low', medium: 'low', high: 'medium' });
-// Bounding sphere of a horse in its own frame (it moves its head down to the grass, so the sphere
-// is larger than the standing horse); the skinned mesh is culled with it
-const BOUNDS = Object.freeze({ center: [0, 1.0, 0], radius: 2.3 });
 const MIN_SPACING = 2.5; // m between the horses at the start
 
 function levelOf(quality) {
@@ -73,6 +72,8 @@ export function createGrazingHorses({
   const grazers = [];
   const horses = [];
   let level = levelOf(quality);
+  // the horses of the paddock are of one size and detail level: one geometry for all of them
+  const geometryCache = createGeometryCache({ release });
 
   // start positions: spread over the paddock, apart from each other
   const starts = [];
@@ -108,11 +109,12 @@ export function createGrazingHorses({
       rider: false,
       tack: false,
       castShadow: false,
+      cull: true,
+      geometryCache,
       release,
       rng: horseRng,
     });
     horse.object.name = `paddock-horse-${i}`;
-    cullByBounds(horse.object);
     group.add(horse.object);
     horses.push(horse);
     grazers.push(createGrazer({ x: p.x, z: p.z, heading: (rng() - 0.5) * 2 * Math.PI, rng }));
@@ -164,20 +166,12 @@ export function createGrazingHorses({
     },
     dispose() {
       for (const horse of horses) horse.dispose();
+      geometryCache.dispose();
       horses.length = 0;
       grazers.length = 0;
       group.removeFromParent();
     },
   };
-}
-
-/** Lets the skinned meshes of a horse be culled with a fixed bounding sphere. */
-function cullByBounds(object) {
-  object.traverse((o) => {
-    if (!o.isSkinnedMesh) return;
-    o.frustumCulled = true;
-    o.boundingSphere = new THREE.Sphere(new THREE.Vector3(...BOUNDS.center), BOUNDS.radius);
-  });
 }
 
 export { GRAZER_STATES };

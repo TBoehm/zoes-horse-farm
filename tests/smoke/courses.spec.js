@@ -7,6 +7,7 @@ import {
   rideCourseOne,
   rideState,
   screenName,
+  setTabHidden,
   sfxCounts,
   storeSection,
   waitForRide,
@@ -14,6 +15,9 @@ import {
 } from './helpers.js';
 
 test.use({ viewport: { width: 640, height: 400 } });
+
+// The riding unit of the stable (STA-008): running or not, ridden box, pure riding time
+const ridingUnit = (page) => page.evaluate(() => window.__zhfTest.ridingUnit());
 
 const RESULT = {
   courseId: 1,
@@ -87,6 +91,8 @@ test.describe('pre-start, HUD and pause in a course', () => {
     // pre-start card: plan, allowed time, aid switch (the same setting as in the settings)
     await expect(page.locator('canvas.course-plan')).toBeVisible();
     await expect(page.locator('[data-action="go"]')).toBeVisible();
+    // the pre-start card does not begin a riding unit
+    expect(await ridingUnit(page)).toMatchObject({ active: false, ridingTimeS: 0 });
     await expect(page.locator('[data-name="aidCourse"]')).toHaveAttribute('aria-checked', 'false');
     await page.locator('[data-name="aidCourse"]').click();
     expect((await storeSection(page, 'settings')).aidCourse).toBe(true);
@@ -105,16 +111,43 @@ test.describe('pre-start, HUD and pause in a course', () => {
     // the HUD shows allowed time and the next obstacle
     await expect(page.locator('.ride-hud')).toContainText('64');
 
+    // the pure riding time counts from the pre-start phase on (a new unit for box 1)
+    await page.waitForFunction(() => window.__zhfTest.ridingUnit()?.ridingTimeS > 0);
+    expect(await ridingUnit(page)).toMatchObject({ active: true, box: 1 });
+    // a hidden tab pauses the ride: no riding time while it is in the background
+    await setTabHidden(page, true);
+    await page.waitForFunction(() => window.__zhfTest.ride().paused);
+    const hiddenAt = (await ridingUnit(page)).ridingTimeS;
+    await page.waitForTimeout(1000);
+    expect((await ridingUnit(page)).ridingTimeS).toBe(hiddenAt);
+    await setTabHidden(page, false);
+
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !window.__zhfTest.ride().paused);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => window.__zhfTest.ride().paused);
+    // paused with Esc: no riding time either
+    const pausedAt = (await ridingUnit(page)).ridingTimeS;
+    await page.waitForTimeout(1000);
+    expect((await ridingUnit(page)).ridingTimeS).toBe(pausedAt);
     await expect(page.locator('[data-action="quit"]')).toHaveText('To courses');
-    // "Start again" goes to the pre-start of the same course
+    // "Start again" goes to the pre-start of the same course, the same unit goes on
     await page.locator('[data-action="restart"]').click();
     await page.waitForFunction(() => window.__zhfTest.ride().hud.phase === 'prestart');
+    expect((await ridingUnit(page)).ridingTimeS).toBeGreaterThanOrEqual(pausedAt);
     // an aborted ride gives no credit (rule 40)
     await page.keyboard.press('Escape');
     await page.locator('[data-action="quit"]').click();
     await expect(page.locator('.course-card')).toHaveCount(5);
+    // the course selection keeps the unit but adds no time
+    const selectionAt = await ridingUnit(page);
+    expect(selectionAt.active).toBe(true);
+    await page.waitForTimeout(1000);
+    expect((await ridingUnit(page)).ridingTimeS).toBe(selectionAt.ridingTimeS);
+    // back to the main menu ends the unit
+    await page.locator('[data-action="back"]').click();
+    await page.locator('[data-screen="menu"]').waitFor();
+    expect(await ridingUnit(page)).toEqual({ active: false, box: null, ridingTimeS: 0 });
     expect(await storeSection(page, 'progress')).toMatchObject({
       unlocked: 1,
       finishedRides: 0,
@@ -291,6 +324,19 @@ test.describe('a complete ride of course 1', () => {
     expect(progress.jumps).toBeGreaterThanOrEqual(4);
     expect(progress.courses[1].timeCs).toBeGreaterThan(0);
     expect(progress.courses[1].stars).toBeGreaterThanOrEqual(1);
+    // the start horse rode it: remembered with the best result (STA-008)
+    expect(progress.courses[1].horseBox).toBe(1);
+    // a finished ride opens the needs of the horse and notes the horse of box 2 at once
+    const stableAfter = await storeSection(page, 'stable');
+    expect(stableAfter.horses[1]).toMatchObject({
+      needs: { hunger: true, thirst: true, sweaty: true },
+      boxState: 'dirty',
+      extrasGiven: 0,
+    });
+    expect(stableAfter.horses[1].needs.grooming).not.toBeNull();
+    expect(stableAfter.metBoxes).toContain(2);
+    expect(Object.keys(stableAfter.horses)).toEqual(['1']);
+    expect(await ridingUnit(page)).toMatchObject({ active: true, box: 1 });
     await expect(page.locator('[data-action="next"]')).toBeVisible();
     await expect(page.locator('.unlocked-note')).toBeVisible();
     // one start signal (on "Go") and one finish signal for the whole ride
@@ -299,6 +345,17 @@ test.describe('a complete ride of course 1', () => {
     await page.reload();
     await page.locator('[data-screen="menu"]').waitFor();
     expect(await storeSection(page, 'progress')).toMatchObject({ unlocked: 2, finishedRides: 1 });
+    // a reload ends the riding unit; what was saved stays (needs open, box 2 noted, no move-in yet)
+    expect(await ridingUnit(page)).toEqual({ active: false, box: null, ridingTimeS: 0 });
+    const stableReloaded = await storeSection(page, 'stable');
+    expect(stableReloaded.horses[1]).toMatchObject({
+      needs: { hunger: true, thirst: true, sweaty: true },
+      boxState: 'dirty',
+      extrasGiven: 0,
+    });
+    expect(stableReloaded.metBoxes).toContain(2);
+    expect(Object.keys(stableReloaded.horses)).toEqual(['1']);
+    expect((await storeSection(page, 'progress')).courses[1].horseBox).toBe(1);
     expect(watch.errors).toEqual([]);
   });
 });

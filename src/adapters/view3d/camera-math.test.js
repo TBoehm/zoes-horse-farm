@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   FOLLOW_HEADING_MAX_RATE,
   FOLLOW_HEADING_STIFFNESS,
+  followFraming,
   followHeading,
   RIDER_HEADING_STIFFNESS,
 } from './camera-math.js';
 import { TUNING } from '../../domain/sim/tuning.js';
 import { wrapAngle } from '../../domain/sim/geometry.js';
+import { SADDLE_SEAT } from './horse/anatomy.js';
+import { profileFor } from './horse/profile.js';
 
 const DT = 1 / 60;
 
@@ -82,5 +85,36 @@ describe('camera heading constants (SRT-009: on-the-spot turns)', () => {
   it('still limits the swing on a sudden big heading jump', () => {
     const h = followHeading(0, Math.PI, FOLLOW_HEADING_STIFFNESS, DT, FOLLOW_HEADING_MAX_RATE);
     expect(Math.abs(h)).toBeLessThanOrEqual(FOLLOW_HEADING_MAX_RATE * DT + 1e-12);
+  });
+});
+
+describe('followFraming (default camera per horse size, STA-015)', () => {
+  it('is the unchanged framing of the riding horse', () => {
+    expect(followFraming('horse')).toEqual({
+      back: 7.5,
+      height: 3.6,
+      lookAhead: 6,
+      lookHeight: 1.1,
+      stiffness: 5,
+    });
+  });
+
+  it('lowers only height and look height of the pony by its lower seat', () => {
+    const horse = followFraming('horse');
+    const pony = followFraming('pony');
+    const drop = SADDLE_SEAT[1] - profileFor('pony').seat[1];
+    expect(drop).toBeGreaterThan(0.2);
+    expect(pony.height).toBeCloseTo(horse.height - drop, 9);
+    expect(pony.lookHeight).toBeCloseTo(horse.lookHeight - drop, 9);
+    expect(pony.back).toBe(horse.back);
+    expect(pony.lookAhead).toBe(horse.lookAhead);
+    expect(pony.stiffness).toBe(horse.stiffness);
+  });
+
+  it('treats unknown sizes as the horse and returns frozen objects', () => {
+    expect(followFraming('unicorn')).toBe(followFraming('horse'));
+    expect(followFraming(undefined)).toBe(followFraming('horse'));
+    expect(Object.isFrozen(followFraming('horse'))).toBe(true);
+    expect(Object.isFrozen(followFraming('pony'))).toBe(true);
   });
 });

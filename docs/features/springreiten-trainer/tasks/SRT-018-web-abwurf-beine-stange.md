@@ -89,6 +89,9 @@ Berührung, nicht als Durchdringen.
   sichtbare Berührung bei jedem Abwurf, auch bei den Anritten, die SRT-016 nicht prüft (voller
   Galopp 7 bis 8 m/s, schräge Anritte mit nahem Absprung, späte Leertaste); bildgenau muss sie
   nicht sein (Entscheidung des Nutzers 2026-12-05); Lösen der Vorderhufe nach einer Berührung.
+  Gilt für Pferd und Pony (Pony seit STA-009: gleiche Sprung-Schlüssel, gleiche Landeposition aus
+  der Simulation, Unterbeine bei nahem Absprung bis 4,7 cm in der Stange; `jump-clearance.test.js`
+  lässt dafür vorläufig 5 cm zu).
 - Out: Risiko-Regeln (Regel 18), Fehlerpunkte, Sterne, Wiederaufbau.
 
 ## Design (SSoT)
@@ -98,6 +101,8 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 - [ ] Bei sauberem Sprung (Risiko 0) durchdringt kein Vertex von Beinen und Schwanz die stehenden
   Stangenzylinder um mehr als 1 cm, für Steilsprung 0,7 m, Kreuz 0,45 m (Trab und Galopp) und
   Oxer 0,7/0,7, über die ganze Absprungzone (Messung am gerenderten Modell wie oben) (Regel 23).
+- [ ] Für das Pony gilt dasselbe: `jump-clearance.test.js` prüft die Unterbeine des Ponys mit
+  derselben Grenze wie AK 1 statt der vorläufigen 5 cm aus STA-009 (Regel 23).
 - [ ] Bei nahem Absprung (0,3-0,7 m, bis zur Zonenkante) durchdringt das vordere Bein die Stange
   im Absprung nicht, auch beim Kreuz 0,45 m im Trab (Regel 23).
 - [ ] Beim Abwurf kommt kein Durchdringen einer stehenden Stange hinzu, das der saubere Sprung vom

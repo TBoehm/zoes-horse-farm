@@ -6,6 +6,7 @@ import {
   resetProgress as resetProgressData,
 } from '../domain/progress/progress.js';
 import { checkInstantBadges, checkRideEndBadges } from '../domain/progress/badges.js';
+import { resetStable } from './stable-service.js';
 
 /**
  * Counts one jump over an obstacle (rule 40), saves it at once and awards instant badges (rule 49).
@@ -23,12 +24,13 @@ export function recordJump(store, clock) {
 
 /**
  * Scores a FINISHED ride (never pass aborted rides, rule 40) and awards end-of-ride badges.
+ * `horseBox`: box of the horse that rode it (kept with a new best result, stable concept R31).
  * @returns {{ isNewBest: boolean, unlockedCourse: number|null, awarded: string[] }}
  */
-export function finishRide(store, clock, result) {
+export function finishRide(store, clock, result, { horseBox } = {}) {
   let outcome = null;
   store.update('progress', (progress) => {
-    const applied = applyFinishedRide(progress, result);
+    const applied = applyFinishedRide(progress, result, { horseBox });
     const badges = checkRideEndBadges(applied.progress, result, clock.nowIso());
     outcome = {
       isNewBest: applied.isNewBest,
@@ -40,7 +42,11 @@ export function finishRide(store, clock, result) {
   return outcome;
 }
 
-/** "Delete progress" (rule 48): resets only the progress fields, nothing else in the save game. */
+/**
+ * "Delete progress" (rule 48, stable concept R33): resets the progress fields and the stable (only
+ * the start horse stays); the settings and everything else in the save game stay.
+ */
 export function resetProgress(store) {
   store.update('progress', (progress) => resetProgressData(progress));
+  resetStable(store);
 }

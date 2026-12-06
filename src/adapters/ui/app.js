@@ -10,6 +10,8 @@ import { h, clear } from './dom.js';
  * - music: the menu melody should play (rule 51)
  * - musicDelayMs: start the melody this long after the screen opened (results: after the finish
  *   signal)
+ * - ambience: 'stable' = play the stable ambience (rule 35); a screen with an ambience never
+ *   plays the menu melody
  * - redirect: { name, params } instead of showing this screen (guards, e.g. a locked course);
  *   `el` is not used then
  * - rerenderOnLang (default true): rebuild when the language changes
@@ -69,6 +71,7 @@ export function createApp({ root, store, settings, inputMode, clock }) {
       name: current?.name ?? null,
       music: Boolean(current?.instance.music),
       musicDelayMs: current?.instance.musicDelayMs ?? 0,
+      ambience: current?.instance.ambience ?? null,
       stack: stack.map((e) => e.name),
     });
   }

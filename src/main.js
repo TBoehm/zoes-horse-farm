@@ -42,7 +42,10 @@ import { registerProfile } from './adapters/ui/screens/profile/register.js';
 import { registerControlsHelp } from './adapters/ui/screens/controls-help.js';
 import { registerCourses } from './adapters/ui/screens/courses/register.js';
 import { nextStartScreen } from './application/start-flow.js';
+import { syncMoveIns } from './application/stable-service.js';
 import { registerAudio } from './adapters/ui/audio-wiring.js';
+import { createRidingUnit } from './application/riding-unit.js';
+import { installRidingUnitGate } from './adapters/ui/riding-unit-gate.js';
 
 function boot() {
   // `?debug`: collect errors from the very start for the debug box of the ride
@@ -65,6 +68,8 @@ function boot() {
   }
 
   store.flush();
+  // notes the move-in conditions an existing save already meets (silent, stable concept R26)
+  syncMoveIns(store);
   requestPersistentStorage();
 
   const inputMode = createInputMode({ device: detectDevice(window), target: window });
@@ -91,6 +96,9 @@ function boot() {
 
   const app = createApp({ root, store, settings, inputMode, clock: systemClock });
   app.services.crashGuard = crashGuard;
+  // The riding unit (needs of the ridden horse) follows the screens of the app
+  app.services.ridingUnit = createRidingUnit({ store });
+  installRidingUnitGate(app, app.services.ridingUnit);
   app.services.startupCrash = previousRun; // the debug box names it as the reason of the level
   if (debugService) app.services.debug = debugService;
   app.register('menu', createMainMenuScreen);

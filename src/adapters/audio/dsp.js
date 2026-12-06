@@ -67,3 +67,47 @@ export function noiseBurst(v, out, t, o) {
 export function jitter(v, amount) {
   return 1 + (v.rng() * 2 - 1) * amount;
 }
+
+// Quarter-sine fade of `points` values from 0 up to `peak` (or mirrored, falling). A rising and a
+// falling curve add up to constant power (sin² + cos² = 1), so two overlapping beds do not dip.
+export function fadeCurve(peak, rising, points = 33) {
+  return Float32Array.from({ length: points }, (_, i) => {
+    const x = i / (points - 1);
+    return peak * Math.sin(((rising ? x : 1 - x) * Math.PI) / 2);
+  });
+}
+
+// Sustained noise layer: equal-power fade in, hold, equal-power fade out. Starts and ends silent.
+// The two `setValueAtTime` anchors keep older WebKit versions from dropping the value after a
+// curve. Returns the time the layer is silent again.
+export function noiseBed(v, out, t, { filter = 'bandpass', freq, q = 1, fade, hold, peak }) {
+  const src = v.ctx.createBufferSource();
+  src.buffer = v.noise;
+  src.loop = true;
+  const f = v.ctx.createBiquadFilter();
+  f.type = filter;
+  f.frequency.setValueAtTime(freq, t);
+  f.Q.setValueAtTime(q, t);
+  const g = v.ctx.createGain();
+  // Same sums as the browser uses for the curve end: a final event that lies even one rounding
+  // error inside a curve is rejected (NotSupportedError)
+  const fallStart = t + fade + hold;
+  const end = fallStart + fade;
+  g.gain.value = 0;
+  g.gain.setValueCurveAtTime(fadeCurve(peak, true), t, fade);
+  g.gain.setValueAtTime(peak, t + fade);
+  g.gain.setValueCurveAtTime(fadeCurve(peak, false), fallStart, fade);
+  g.gain.setValueAtTime(0, end);
+  src.connect(f);
+  f.connect(g);
+  g.connect(out);
+  src.start(t, v.rng() * (v.noise.duration - 0.1));
+  src.stop(end + 0.03);
+  return end;
+}
+
+// Freezes an AudioParam at its current value (older browsers: cancel the schedule instead).
+export function holdParam(param, now) {
+  if (typeof param.cancelAndHoldAtTime === 'function') param.cancelAndHoldAtTime(now);
+  else param.cancelScheduledValues(now);
+}

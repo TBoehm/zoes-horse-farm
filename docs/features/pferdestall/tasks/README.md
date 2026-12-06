@@ -4,21 +4,21 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 
 | ID | Titel | Status | Plattform | Priorität | Aufwand | Welle | hängt ab von |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [STA-001](STA-001-web-grundlagen.md) | Grundlagen – Boxen, Vorgaben, Putz-Stellen, Größen, Spielwerte, zwei neue Fellfarben | ready-for-dev | web | p1 | S | 0 | SRT-005 |
-| [STA-002](STA-002-web-stall-fachlogik.md) | Stall-Fachlogik – Bedürfnisse, Pflege, Einzugs-Bedingungen, Bestand | ready-for-dev | web | p1 | L | 1 | STA-001 |
-| [STA-003](STA-003-web-stall-navigation.md) | Stall-Navigation – Ansichten, Rückwege, Einstiegs-Reihenfolge | ready-for-dev | web | p1 | M | 1 | STA-001 |
-| [STA-004](STA-004-web-engine-szenenwechsel.md) | Engine – Stall und Reitplatz nie gleichzeitig im Grafikspeicher | ready-for-dev | web | p1 | L | 1 | SRT-013, SRT-014, SRT-016, SRT-017 |
-| [STA-005](STA-005-web-pferde-darstellung.md) | Pferde-Darstellung – geteilte Geometrie, ruhige Stufe, Pflege-Haken | ready-for-dev | web | p1 | M | 1 | SRT-017 |
-| [STA-006](STA-006-web-stall-klang.md) | Stall-Klang – Pflege-Geräusche und Stall-Atmosphäre | ready-for-dev | web | p1 | M | 1 | SRT-006 |
-| [STA-007](STA-007-web-spielstand-mehrere-pferde.md) | Spielstand – mehrere Pferde, Übernahme des bisherigen Pferdes, Fortschritt löschen | ready-for-dev | web | p1 | L | 2 | STA-002 |
-| [STA-008](STA-008-web-reiteinheit.md) | Reiteinheit – Bedürfnisse entstehen durch Reiten, neue Pferde werden erkannt | ready-for-dev | web | p1 | M | 2 | STA-007 |
-| [STA-009](STA-009-web-pony-koerperbau.md) | Pony – kleiner Körperbau mit Pony-Merkmalen | ready-for-dev | web | p1 | L | 2 | STA-001, STA-005, SRT-016, SRT-017 |
+| [STA-001](STA-001-web-grundlagen.md) | Grundlagen – Boxen, Vorgaben, Putz-Stellen, Größen, Spielwerte, zwei neue Fellfarben | in-review | web | p1 | S | 0 | SRT-005 |
+| [STA-002](STA-002-web-stall-fachlogik.md) | Stall-Fachlogik – Bedürfnisse, Pflege, Einzugs-Bedingungen, Bestand | in-review | web | p1 | L | 1 | STA-001 |
+| [STA-003](STA-003-web-stall-navigation.md) | Stall-Navigation – Ansichten, Rückwege, Einstiegs-Reihenfolge | in-review | web | p1 | M | 1 | STA-001 |
+| [STA-004](STA-004-web-engine-szenenwechsel.md) | Engine – Stall und Reitplatz nie gleichzeitig im Grafikspeicher | in-review | web | p1 | L | 1 | SRT-013, SRT-014, SRT-016, SRT-017 |
+| [STA-005](STA-005-web-pferde-darstellung.md) | Pferde-Darstellung – geteilte Geometrie, ruhige Stufe, Pflege-Haken | in-review | web | p1 | M | 1 | SRT-017 |
+| [STA-006](STA-006-web-stall-klang.md) | Stall-Klang – Pflege-Geräusche und Stall-Atmosphäre | in-review | web | p1 | M | 1 | SRT-006 |
+| [STA-007](STA-007-web-spielstand-mehrere-pferde.md) | Spielstand – mehrere Pferde, Übernahme des bisherigen Pferdes, Fortschritt löschen | in-review | web | p1 | L | 2 | STA-002 |
+| [STA-008](STA-008-web-reiteinheit.md) | Reiteinheit – Bedürfnisse entstehen durch Reiten, neue Pferde werden erkannt | in-review | web | p1 | M | 2 | STA-007 |
+| [STA-009](STA-009-web-pony-koerperbau.md) | Pony – kleiner Körperbau mit Pony-Merkmalen | in-review | web | p1 | L | 2 | STA-001, STA-005, SRT-016, SRT-017 |
 | [STA-010](STA-010-web-pflege-optik.md) | Pflege-Optik – Schmutz, Schweiß, nasses Fell, Decke, Sattel, Falbe | ready-for-dev | web | p1 | L | 2 | STA-001, STA-005, STA-009 |
 | [STA-011](STA-011-web-pflege-bewegung.md) | Pflege-Bewegung – Fressen, Trinken, Hufe geben, Reaktionen | ready-for-dev | web | p1 | L | 2 | STA-005, STA-009, STA-010, STA-012 |
-| [STA-012](STA-012-web-stall-szene.md) | Stall-Szene – Stallgasse, 8 Boxen, Waschplatz | ready-for-dev | web | p1 | L | 2 | STA-001, STA-004, STA-005 |
+| [STA-012](STA-012-web-stall-szene.md) | Stall-Szene – Stallgasse, 8 Boxen, Waschplatz | in-review | web | p1 | L | 2 | STA-001, STA-004, STA-005 |
 | [STA-013](STA-013-web-stall-pferde-kamera.md) | Stall-Pferde, Kamera und Abläufe – Gasse, Nahansicht, Trockenführen, Abspritzen, Einzug | ready-for-dev | web | p1 | L | 2 | STA-005, STA-009, STA-010, STA-011, STA-012 |
 | [STA-014](STA-014-web-zeigen-wischen.md) | Zeigen und Wischen – Boxen, Körperstellen, Maul, Tränke und Box treffen | ready-for-dev | web | p1 | M | 2 | STA-005, STA-009, STA-012, STA-013 |
-| [STA-015](STA-015-web-pony-reiten.md) | Pony beim Reiten – Abstände, Kamera und Reiter-Sicht passen zur Größe | ready-for-dev | web | p1 | M | 2 | STA-007, STA-008, STA-009 |
+| [STA-015](STA-015-web-pony-reiten.md) | Pony beim Reiten – Abstände, Kamera und Reiter-Sicht passen zur Größe | in-review | web | p1 | M | 2 | STA-007, STA-008, STA-009 |
 | [STA-016](STA-016-web-stall-bildschirm.md) | Stall-Bildschirm – „Stall" ersetzt „Mein Pferd": Gasse und Nahansicht | ready-for-dev | web | p1 | L | 3 | STA-003, STA-004, STA-006, STA-007, STA-011, STA-013, STA-014 |
 | [STA-017](STA-017-web-aussehen-name.md) | Aussehen/Name – Größe wählen, Vorgaben nach dem Einzug bestätigen | ready-for-dev | web | p1 | M | 3 | STA-016, STA-009, STA-010 |
 | [STA-018](STA-018-web-fuettern-traenken.md) | Füttern und Tränken – Heu, Wasser und Extras | ready-for-dev | web | p1 | M | 4 | STA-016, STA-010, STA-011, STA-014 |

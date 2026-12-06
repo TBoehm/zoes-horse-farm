@@ -2,6 +2,8 @@
 import { clamp } from '../../shared/math.js';
 import { TUNING } from '../../domain/sim/tuning.js';
 import { wrapAngle } from '../../domain/sim/geometry.js';
+import { SADDLE_SEAT } from './horse/anatomy.js';
+import { profileFor } from './horse/profile.js';
 
 // Camera heading constants (technical, no game play): the camera heading trails the horse so that
 // quick turns sweep the view calmly. At a constant turn rate ω an exponential follower lags by
@@ -25,4 +27,29 @@ export function followHeading(current, target, stiffness, dt, maxRate = Infinity
   const k = 1 - Math.exp(-stiffness * dt);
   const maxStep = maxRate * dt;
   return wrapAngle(current + clamp(diff * k, -maxStep, maxStep));
+}
+
+// Default (follow) camera: diagonally behind and above horse and rider. Display constants of the
+// riding horse; the pony gets the same framing lowered by its lower seat (STA-015), so the rider
+// and the viewing direction stay as they are and the smaller pony simply appears smaller.
+const FOLLOW_HORSE = Object.freeze({
+  back: 7.5,
+  height: 3.6,
+  lookAhead: 6,
+  lookHeight: 1.1,
+  stiffness: 5,
+});
+const SEAT_DROP_PONY = SADDLE_SEAT[1] - profileFor('pony').seat[1];
+const FOLLOW_PONY = Object.freeze({
+  ...FOLLOW_HORSE,
+  height: FOLLOW_HORSE.height - SEAT_DROP_PONY,
+  lookHeight: FOLLOW_HORSE.lookHeight - SEAT_DROP_PONY,
+});
+
+/**
+ * Framing of the follow camera for a horse size ('horse' | 'pony'; anything else is the horse).
+ * @returns {{ back: number, height: number, lookAhead: number, lookHeight: number, stiffness: number }}
+ */
+export function followFraming(size) {
+  return size === 'pony' ? FOLLOW_PONY : FOLLOW_HORSE;
 }
