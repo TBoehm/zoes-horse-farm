@@ -32,10 +32,7 @@ const STATES = {
 
 const camera = (aspect) => new THREE.PerspectiveCamera(FOV, aspect, 0.1, 900);
 
-function ride(size) {
-  const horse = createHorse({ size, quality: 'low', rider: true, rng: createRng(5) });
-  return horse;
-}
+const ride = (size) => createHorse({ size, quality: 'low', rider: true, rng: createRng(5) });
 
 function settle(horse, state) {
   const full = { turnRate: 0, y: 0, jump: null, hop: null, refusal: null, ...state };
@@ -68,10 +65,52 @@ function followView(size, aspect, state = STATES.halt) {
   cam.updateMatrixWorld(true);
   const points = vertices(horse);
   horse.dispose();
-  return { cam, rig, points };
+  return { cam, points };
 }
 
 const ndc = (cam, p) => p.clone().project(cam);
+
+/** Height of the rider-view camera at halt. */
+function riderEyeY(size) {
+  const horse = ride(size);
+  settle(horse, STATES.halt);
+  const cam = camera(16 / 9);
+  const rig = createCameraRig(cam);
+  rig.setSize(size);
+  rig.setMode('rider');
+  const pose = { x: 0, z: 0, heading: 0, y: 0 };
+  for (let i = 0; i < 30; i++) rig.update(DT, pose, horse.earAnchor);
+  const y = cam.position.y;
+  horse.dispose();
+  return y;
+}
+
+/** Share of the upper pole of the obstacle that is in the picture and not behind animal or rider. */
+function poleShare(size, aspect) {
+  const { cam, points } = followView(size, aspect);
+  // screen rectangle of animal and rider
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const p of points) {
+    const n = ndc(cam, p);
+    x0 = Math.min(x0, n.x);
+    x1 = Math.max(x1, n.x);
+    y0 = Math.min(y0, n.y);
+    y1 = Math.max(y1, n.y);
+  }
+  let seen = 0;
+  const samples = 100;
+  for (let i = 0; i < samples; i++) {
+    const x = -POLE_HALF + (2 * POLE_HALF * (i + 0.5)) / samples;
+    const n = ndc(cam, new THREE.Vector3(x, POLE_Y, OBSTACLE_Z));
+    const inPicture = Math.abs(n.x) <= 1 && Math.abs(n.y) <= 1;
+    const covered = n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1;
+    if (inPicture && !covered) seen++;
+  }
+  return seen / samples;
+}
 
 describe('setSize', () => {
   it('does not change the mode, so one camera setting serves both sizes (A12)', () => {
@@ -105,8 +144,6 @@ describe('setSize', () => {
 });
 
 describe('default camera (A10)', () => {
-  const visibleShare = {};
-
   for (const aspect of ASPECTS) {
     for (const size of SIZES) {
       it(`${size} at ${aspect.toFixed(2)}: animal, tack and rider are completely in the picture`, () => {
@@ -119,43 +156,18 @@ describe('default camera (A10)', () => {
       });
 
       it(`${size} at ${aspect.toFixed(2)}: the obstacle 12 m ahead is in the picture`, () => {
-        const { cam, points } = followView(size, aspect);
-        // screen rectangle of animal and rider
-        let x0 = Infinity;
-        let x1 = -Infinity;
-        let y0 = Infinity;
-        let y1 = -Infinity;
-        for (const p of points) {
-          const n = ndc(cam, p);
-          x0 = Math.min(x0, n.x);
-          x1 = Math.max(x1, n.x);
-          y0 = Math.min(y0, n.y);
-          y1 = Math.max(y1, n.y);
-        }
-        let seen = 0;
-        const samples = 100;
-        for (let i = 0; i < samples; i++) {
-          const x = -POLE_HALF + (2 * POLE_HALF * (i + 0.5)) / samples;
-          const n = ndc(cam, new THREE.Vector3(x, POLE_Y, OBSTACLE_Z));
-          const inPicture = Math.abs(n.x) <= 1 && Math.abs(n.y) <= 1;
-          const covered = n.x >= x0 && n.x <= x1 && n.y >= y0 && n.y <= y1;
-          if (inPicture && !covered) seen++;
-        }
-        visibleShare[`${size}${aspect}`] = seen / samples;
-        expect(seen / samples).toBeGreaterThan(0.5);
+        expect(poleShare(size, aspect)).toBeGreaterThan(0.5);
       });
     }
     it(`the upper pole is as visible behind the pony as behind the horse at ${aspect.toFixed(2)}`, () => {
-      expect(visibleShare[`pony${aspect}`]).toBeGreaterThanOrEqual(
-        visibleShare[`horse${aspect}`] - POLE_VISIBLE_TOLERANCE,
+      expect(poleShare('pony', aspect)).toBeGreaterThanOrEqual(
+        poleShare('horse', aspect) - POLE_VISIBLE_TOLERANCE,
       );
     });
   }
 });
 
 describe('rider view (A11)', () => {
-  const eyes = {};
-
   for (const size of SIZES) {
     for (const [name, state] of Object.entries(STATES)) {
       it(`${size} at ${name}: not inside head, neck or mane; ears and obstacle are in view`, () => {
@@ -183,7 +195,6 @@ describe('rider view (A11)', () => {
           expect(Math.abs(n.y)).toBeLessThanOrEqual(1);
           expect(n.z).toBeLessThan(1);
         }
-        if (name === 'halt') eyes[size] = eye.y;
         horse.dispose();
       });
     }
@@ -191,6 +202,7 @@ describe('rider view (A11)', () => {
 
   it('the pony eye is lower by the lower seat, within 5 cm', () => {
     const drop = SADDLE_SEAT[1] - profileFor('pony').seat[1];
+    const eyes = { horse: riderEyeY('horse'), pony: riderEyeY('pony') };
     expect(eyes.horse - eyes.pony).toBeGreaterThan(drop - 0.05);
     expect(eyes.horse - eyes.pony).toBeLessThan(drop + 0.05);
   });

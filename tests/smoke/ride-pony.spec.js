@@ -6,9 +6,11 @@ import {
   createKeys,
   jumpOverCross,
   openGameMenu,
+  rideCourseOne,
   rideState,
   screenName,
   startFreeRide,
+  SAVE_KEY,
   storeSection,
   waitForRide,
   watchPage,
@@ -88,11 +90,19 @@ test.describe('the pony in the ride (STA-015)', () => {
       expect(ride.horseSize).toBe('pony');
       expect(await page.evaluate(() => window.__zhfTest.horseSize())).toBe('pony');
       if (mode === 'course') expect(ride.hud.phase).toBe('prestart');
-      // still a pony once the ride is under way
-      await createKeys(page).set('w', true);
-      await page.waitForFunction(() => window.__zhfTest.ride().horse.speed > 0.5);
+      // still a pony once the ride is under way: in the course past the start line, i.e. out of
+      // the prestart phase
+      if (mode === 'course') {
+        await rideCourseOne(page, { stopWhen: (state) => state.hud.phase !== 'prestart' });
+        expect((await rideState(page)).hud.phase).not.toBe('prestart');
+      } else {
+        const keys = createKeys(page);
+        await keys.set('w', true);
+        await page.waitForFunction(() => window.__zhfTest.ride().horse.speed > 0.5);
+        await keys.releaseAll();
+      }
       expect((await rideState(page)).horseSize).toBe('pony');
-      await createKeys(page).releaseAll();
+      expect(await page.evaluate(() => window.__zhfTest.horseSize())).toBe('pony');
       expect(watch.errors).toEqual([]);
 
       // its own context: the save game of the first page must not be seen
@@ -146,17 +156,19 @@ test.describe('the pony in the ride (STA-015)', () => {
     await keys.releaseAll();
   });
 
-  test('the pony jumps the cross in free riding: one jump counted, no side faults', async ({
+  test('the pony jumps the cross in free riding: one jump counted, no page errors', async ({
     page,
     browserName,
   }) => {
     test.setTimeout(150_000);
+    const watch = watchPage(page);
     await openGameMenu(page, test, browserName, { save: ponySave() });
     const ride = await startFreeRide(page);
     expect(ride.horseSize).toBe('pony');
     await jumpOverCross(page);
     await expect.poll(async () => (await storeSection(page, 'progress')).jumps).toBe(1);
     expect((await rideState(page)).horse.refusal).toBeNull();
+    expect(watch.errors).toEqual([]);
   });
 
   test('the follow camera sits lower for the pony', async ({ page, browser, browserName }) => {
@@ -185,7 +197,7 @@ test.describe('the pony in the ride (STA-015)', () => {
       const save = JSON.parse(localStorage.getItem(key));
       save.stable.selectedBox = 1;
       localStorage.setItem(key, JSON.stringify(save));
-    }, 'zoes-horse-farm.save');
+    }, SAVE_KEY);
     await page.reload();
     await page.locator('[data-screen="menu"]').waitFor();
     const horse = await startFreeRide(page);
