@@ -68,8 +68,11 @@ Abzeichen).
    neu) beginnt mit Größe Pferd, ohne offene Bedürfnisse, ohne gegebene Extras, mit sauberer Box und
    ohne Decke.
 4. Der Stall MUSS als 3D-Szene erscheinen: eine Stallgasse mit Boxen, in jeder belegten Box steht das
-   Pferd sichtbar, und an der Box steht sein Name. Das Kind bewegt sich nicht selbst durch den
-   Stall. Es gibt zwei Ansichten:
+   Pferd sichtbar, und an der Box steht sein Name. Stallgasse, Boxen und Waschplatz MÜSSEN wie ein
+   gepflegter echter Reitstall ausgestattet sein (Wände, Boden, Licht, Fenster mit Blick nach
+   draußen, an jeder Box ein Namensschild). Diese Ausstattung ist Dekoration: Sie reagiert nicht auf
+   Antippen, ist an belegten und freien Boxen gleich und zeigt nichts, was es im Spiel nicht gibt.
+   Das Kind bewegt sich nicht selbst durch den Stall. Es gibt zwei Ansichten:
    - Gasse: Die Kamera steht vor einer Box. Zwei Pfeil-Buttons (am PC auch die Pfeiltasten) lassen
      sie zur Nachbarbox gleiten, auch zu freien Boxen. An Box 1 und Box 8 endet die Reihe; der Pfeil
      in diese Richtung ist dort ausgegraut und ohne Wirkung.

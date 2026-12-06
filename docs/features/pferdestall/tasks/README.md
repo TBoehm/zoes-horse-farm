@@ -27,7 +27,8 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-021](STA-021-web-reiten-gewaehltes-pferd.md) | Reiten mit dem gewählten Pferd – Satteln, Wahl, „Zum Stall" | ready-for-dev | web | p1 | L | 4 | STA-016, STA-008, STA-015, STA-010 |
 | [STA-022](STA-022-web-neue-pferde.md) | Neue Pferde – Ankündigung, Einzug, Zeichen am Menü, Fortschritt löschen | ready-for-dev | web | p1 | M | 4 | STA-016, STA-017, STA-008, STA-018, STA-019, STA-020, STA-021 |
 | [STA-023](STA-023-web-stall-tipps.md) | Stall-Tipps – eigener Abschnitt, ?-Button, Umschalter | ready-for-dev | web | p1 | M | 4 | STA-016, SRT-012, STA-021, STA-022 |
-| [STA-024](STA-024-web-abschluss.md) | Abschluss – Leistung, Speicher, Gesamt-Prüfung, Doku | ready-for-dev | web | p1 | M | 5 | STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013, STA-014, STA-015, STA-016, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022, STA-023 |
+| [STA-024](STA-024-web-abschluss.md) | Abschluss – Leistung, Speicher, Gesamt-Prüfung, Doku | ready-for-dev | web | p1 | M | 5 | STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013, STA-014, STA-015, STA-016, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022, STA-023, STA-025 |
+| [STA-025](STA-025-web-stall-details.md) | Stall-Details – Stallgasse und Boxen wirken wie ein echter Stall | ready-for-dev | web | p1 | L | 3 | STA-011, STA-012, STA-013, STA-014, STA-016 |
 
 Reihenfolge (Wellen laut Architektur):
 
@@ -36,7 +37,7 @@ Reihenfolge (Wellen laut Architektur):
 - Welle 2: STA-007 → STA-008 → STA-015 (STA-015 braucht zusätzlich STA-009);
   STA-009 → STA-010 → STA-011; STA-012 parallel zu STA-009 und STA-010 (STA-011 braucht STA-012);
   danach STA-013, danach STA-014.
-- Welle 3: STA-016 → STA-017.
+- Welle 3: STA-016 → STA-017; STA-016 → STA-025 (parallel zu STA-017).
 - Welle 4: STA-018, STA-019, STA-020, STA-021 parallel, dann STA-022, dann STA-023.
 - Welle 5: STA-024.
 
