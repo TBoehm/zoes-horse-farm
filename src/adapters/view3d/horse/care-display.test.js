@@ -80,7 +80,8 @@ describe('material: the care program', () => {
       expect(text).toContain('int hzSpot(');
       // the highlight is added after the lights, on every level
       expect(text).toMatch(/lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0/);
-      // the roughness of the shine only exists where there is a roughness chunk (all but low)
+      // the line is inserted after the roughness chunk; the Lambert material (low) has no such chunk,
+      // so there the replacement is a no-op in three.js
       expect(text).toContain('if (hzGloss > 0.0) roughnessFactor');
       // every care path is switched off by its value
       for (const guard of [
@@ -96,6 +97,17 @@ describe('material: the care program', () => {
       }
     });
   }
+
+  it('keeps the wet gloss off the eyes and the inner ears, like the shine, so the eye glint stays sharp', () => {
+    const text = compile(
+      createCoatMaterial('high', createCoatUniforms({ care: true }), { care: true }),
+    ).fragmentShader;
+    expect(text).toContain('float noEye = clamp(1.0 - vMat.z - vMat.w, 0.0, 1.0);');
+    expect(text).toContain('shine = uShine * noEye;');
+    expect(text).toContain('gloss *= noEye;');
+    // the eye mask is applied before the gloss reaches the roughness
+    expect(text.indexOf('gloss *= noEye;')).toBeLessThan(text.indexOf('hzGloss = lit'));
+  });
 
   it('caps the light that the shine adds with a soft limit and scales it linearly with the gloss', () => {
     const text = compile(

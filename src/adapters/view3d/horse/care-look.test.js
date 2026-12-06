@@ -635,6 +635,62 @@ describe('sweat', () => {
     expect(sweatSheen(rest(0, 1.55, 0.1), NONE, NO_FACE)).toBeGreaterThan(0.5);
   });
 
+  it('joins overlapping fields into one connected damp area (a soft union, not a max)', () => {
+    const smooth = (a, b, x) => {
+      const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+      return t * t * (3 - 2 * t);
+    };
+    const C = SWEAT.chest;
+    const chestAt = (y, z) =>
+      1 - smooth(C.inner, 1, ((z - C.z) / C.rz) ** 2 + ((y - C.y) / C.ry) ** 2);
+    // at the front rim of the saddle area the pad and the chest ellipse are both partly there; the
+    // sheen is the union of the pad, girth and neck (no chest), and there the pad is all of it
+    let checked = 0;
+    for (let z = 0.6; z <= 0.74; z += 0.02) {
+      const y = 1.5;
+      const pad = sweatSheen(rest(0, y, z), NONE, NO_FACE);
+      const chest = chestAt(y, z);
+      if (pad < 0.2 || pad > 0.8 || chest < 0.2 || chest > 0.8) continue;
+      checked += 1;
+      const mask = sweatMask(rest(0, y, z), NONE, NO_FACE);
+      expect(mask, `z ${z}`).toBeCloseTo(1 - (1 - pad) * (1 - chest), 6);
+      expect(mask, `z ${z}`).toBeGreaterThan(Math.max(pad, chest) + 0.05);
+    }
+    expect(checked).toBeGreaterThanOrEqual(5);
+  });
+
+  it('closes the shoulder: no dry wedge between the neck, the saddle area and the chest', () => {
+    // the shoulder, from the withers down to just above the elbow, is as damp as its surroundings
+    for (const x of [0.05, 0.14, 0.22, 0.3]) {
+      for (let y = 1.2; y <= 1.45; y += 0.025) {
+        for (let z = 0.55; z <= 0.75; z += 0.025) {
+          expect(sweatMask(rest(x, y, z), NONE, NO_FACE), `${x} ${y} ${z}`).toBeGreaterThanOrEqual(
+            0.85,
+          );
+        }
+      }
+    }
+  });
+
+  it('fades the girth in high above the belly line, so the barrel under it stays dry', () => {
+    const top = legTop(0.34);
+    expect(SWEAT.girth.low).toEqual([0.12, 0.4]);
+    // a hand above the belly line: the old, steeper fade-in (0.04 to 0.2 m) gave 0.28 here
+    expect(sweatMask(rest(0.24, top + 0.1, 0.34), NONE, NO_FACE)).toBeLessThan(0.1);
+    expect(sweatMask(rest(0.24, top + 0.4, 0.34), NONE, NO_FACE)).toBeGreaterThan(0.9);
+  });
+
+  it('shapes the chest as a wide soft ellipse that starts to fall off at its centre', () => {
+    const C = SWEAT.chest;
+    expect(C.inner).toBe(0);
+    expect(C.rz).toBeGreaterThanOrEqual(0.26);
+    expect(C.ry).toBeGreaterThanOrEqual(0.3);
+    // half way out along z the mask is already below 0.9 (a flat core with inner > 0 stays at 1)
+    const half = sweatMask(rest(0, C.y, C.z + 0.5 * C.rz), NONE, NO_FACE);
+    expect(half).toBeLessThan(0.9);
+    expect(half).toBeGreaterThan(0.7);
+  });
+
   it('keeps the sweat sheen faint: the dark damp coat is the main sign', () => {
     expect(SWEAT.gloss).toBeLessThanOrEqual(0.3);
     expect(SWEAT.glossCap).toBeLessThanOrEqual(0.06);
@@ -653,7 +709,7 @@ describe('sweat', () => {
     expect(sweatFoam(rest(0.24, 1.2, 0.34), NONE, NO_FACE)).toBeGreaterThan(0.5); // girth
     expect(sweatFoam(rest(0.1, 1.75, 0.95), NONE, NO_FACE)).toBeGreaterThan(0.5); // neck
     expect(sweatFoam(rest(0, 1.55, 0.1), NONE, NO_FACE)).toBeLessThan(0.1); // middle of the pad
-    expect(sweatFoam(rest(0, 1.55, 0.6), NONE, NO_FACE)).toBeGreaterThan(0.3); // front rim
+    expect(sweatFoam(rest(0, 1.55, SWEAT.saddle.z1 - 0.03), NONE, NO_FACE)).toBeGreaterThan(0.3); // front rim
     // no row of dots at the rear edge of the saddle area (from above it would read as a seam)
     expect(sweatFoam(rest(0, 1.55, -0.27), NONE, NO_FACE)).toBeLessThan(0.1);
   });
@@ -665,7 +721,7 @@ describe('sweat', () => {
       samples += 1;
       if (sweatFoam(rest(0, 1.55, z), NONE, NO_FACE) > 0.3) covered += 1;
     }
-    // along the pad (0.85 m): the front rim (0.05 m) and the girth strip (0.10 m), a third at most
+    // along the pad (z0 to z1, 0.96 m): the front rim (0.05 m) and the girth strip (0.10 m), a third at most
     expect(covered / samples).toBeLessThan(0.35);
     expect(SWEAT.girth.z1 - SWEAT.girth.z0).toBeLessThanOrEqual(0.12);
     expect(SWEAT.saddle.rim).toBeLessThanOrEqual(0.06);
@@ -750,6 +806,11 @@ describe('sweat', () => {
     expect(foamOpacity(black)).toBeLessThanOrEqual(0.1);
     expect(foamOpacity(white)).toBeGreaterThanOrEqual(0.25);
     expect(foamOpacity(white)).toBeLessThanOrEqual(0.5);
+    // pinned shares (the earlier 0.28 / 0.03 left the dark coat without a visible lather)
+    expect(SWEAT.foamOpacity).toBeGreaterThanOrEqual(0.29);
+    expect(SWEAT.foamOpacity).toBeLessThanOrEqual(0.32);
+    expect(SWEAT.foamOpacityDark).toBeGreaterThanOrEqual(0.035);
+    expect(SWEAT.foamOpacityDark).toBeLessThanOrEqual(0.05);
   });
 
   it('makes the damp coat clearly darker where the mask is 1, as the main signal of the sweat', () => {
@@ -789,6 +850,8 @@ describe('wet fur', () => {
     // the darkening carries the look, the glints are narrow and weak
     expect(WET.broadGain).toBe(0);
     expect(WET.lightGain).toBe(0);
+    // no lacquer streak: wet fur stays fairly rough (0.18 made a varnished stripe on a flank)
+    expect(WET.roughness).toBeGreaterThanOrEqual(0.4);
     expect(WET.specGain).toBeLessThanOrEqual(0.2);
     expect(WET.specPower).toBeGreaterThanOrEqual(60);
     expect(WET.specCap).toBeLessThanOrEqual(0.5);
@@ -819,6 +882,16 @@ describe('shine', () => {
     expect(shineLevel(5)).toBe(0);
     expect(shineLevel(9)).toBe(0);
     expect(shineLevel(-1)).toBe(0);
+  });
+
+  it('rises by less than 0.046 per frame of 1/60 s (the shading is a little steeper than the level)', () => {
+    // 0.85 linear and 0.15 smoothstep give 0.0448; 0.7 / 0.3 would give 0.0479
+    let steepest = 0;
+    for (let t = 0; t < SHINE.riseS + FRAME; t += FRAME / 4) {
+      steepest = Math.max(steepest, Math.abs(shineLevel(t + FRAME) - shineLevel(t)));
+    }
+    expect(steepest).toBeLessThanOrEqual(0.046);
+    expect(steepest).toBeGreaterThan(0.04);
   });
 
   it('never jumps by more than 0.05 between two frames of 1/60 s', () => {

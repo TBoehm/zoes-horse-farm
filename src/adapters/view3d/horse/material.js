@@ -264,7 +264,11 @@ vec3 horseCare(vec3 col){
   }
   float lit = 0.0;
   if (uShine > 0.0 || gloss > 0.0 || glossSweat > 0.0) {
-    float shine = uShine * clamp(1.0 - vMat.z - vMat.w, 0.0, 1.0);
+    // the eyes and the inner ears take neither the shine nor the wet gloss (the wet roughness
+    // would blur the sharp glint of the eye)
+    float noEye = clamp(1.0 - vMat.z - vMat.w, 0.0, 1.0);
+    float shine = uShine * noEye;
+    gloss *= noEye;
     // dirt makes the coat matte; long hair shines less (a sharp hair corner must not flash white);
     // no stripe of shine along the nose bridge: the front of the face gets less
     float keep = matte * mix(1.0, ${f(WET.longHair)}, vMat.x);

@@ -1,6 +1,6 @@
 // Measures how a blanket sits on a horse (STA-010): rays along the normals of the body vertices
-// against the triangles of the blanket. Used by the tests (blanket.test.js, blanket-fit.test.js)
-// only; it has no side effects outside its own scratch vectors (module level, reused by every call)
+// against the triangles of the blanket. Used by the tests (blanket.test.js, blanket-fit.test.js and
+// care-look.test.js, which takes `dominantBone` from here) only; it has no side effects outside its own scratch vectors (module level, reused by every call)
 // and takes plain buffers, so it works for the rest pose and for a baked pose.
 import * as THREE from 'three';
 import { BLANKET_FIT, blanketEdges } from './blanket.js';
@@ -78,16 +78,66 @@ const edge1 = new THREE.Vector3();
 const edge2 = new THREE.Vector3();
 const face = new THREE.Vector3();
 
+/** The bounding box of every triangle ({ min x, y, z, max x, y, z } per triangle) as one flat array. */
+function triangleBoxes(position, index) {
+  const boxes = new Float64Array((index.length / 3) * 6);
+  for (let i = 0, k = 0; i < index.length; i += 3, k += 6) {
+    for (let axis = 0; axis < 3; axis++) {
+      const v0 = position[index[i] * 3 + axis];
+      const v1 = position[index[i + 1] * 3 + axis];
+      const v2 = position[index[i + 2] * 3 + axis];
+      boxes[k + axis] = Math.min(v0, v1, v2);
+      boxes[k + 3 + axis] = Math.max(v0, v1, v2);
+    }
+  }
+  return boxes;
+}
+
+/** Can the ray (origin, direction, t >= 0) reach the box at k? A slab test: only skips what cannot hit. */
+function rayMayHitBox(origin, direction, boxes, k) {
+  let near = 0;
+  let far = Infinity;
+  for (let axis = 0; axis < 3; axis++) {
+    const lo = boxes[k + axis] - 1e-6;
+    const hi = boxes[k + 3 + axis] + 1e-6;
+    const o = origin[axis];
+    const d = direction[axis];
+    if (d === 0) {
+      if (o < lo || o > hi) return false;
+    } else {
+      let t0 = (lo - o) / d;
+      let t1 = (hi - o) / d;
+      if (t0 > t1) [t0, t1] = [t1, t0];
+      near = Math.max(near, t0);
+      far = Math.min(far, t1);
+      if (near > far) return false;
+    }
+  }
+  return true;
+}
+
+/** The squared distance from the point to the box at k (0 inside). */
+function pointBoxDistanceSquared(point, boxes, k) {
+  let sum = 0;
+  for (let axis = 0; axis < 3; axis++) {
+    const v = point[axis];
+    const gap = Math.max(boxes[k + axis] - v, v - boxes[k + 3 + axis], 0);
+    sum += gap * gap;
+  }
+  return sum;
+}
+
 /**
  * The nearest hit of a ray from `origin` along `direction` with the triangles of a blanket
  * ({ position, index } as flat arrays): { t, facing } with the distance and the sign of the face
  * against the ray (< 0: the ray meets the inside of the blanket), or null.
  */
-function nearestHit(origin, direction, position, index) {
+function nearestHit(origin, direction, position, index, boxes) {
   ray.origin.fromArray(origin);
   ray.direction.fromArray(direction);
   let best = null;
   for (let i = 0; i < index.length; i += 3) {
+    if (!rayMayHitBox(origin, direction, boxes, (i / 3) * 6)) continue;
     a.fromArray(position, index[i] * 3);
     b.fromArray(position, index[i + 1] * 3);
     c.fromArray(position, index[i + 2] * 3);
@@ -112,12 +162,13 @@ const faceNormal = new THREE.Vector3();
  * outer surface decides (the vertices of the shell alternate: even outer, odd inner), by the side of
  * its plane that the point is on. Points under the cloth and inside the body give false.
  */
-function aboveOuterFace(point, position, index, tolerance = 0.0005) {
+function aboveOuterFace(point, position, index, boxes, tolerance = 0.0005) {
   probe.fromArray(point);
   let best = Infinity;
   let side = 0;
   for (let i = 0; i < index.length; i += 3) {
     if ((index[i] | index[i + 1] | index[i + 2]) & 1) continue; // an inner or an edge face
+    if (pointBoxDistanceSquared(point, boxes, (i / 3) * 6) >= best) continue;
     triangle.a.fromArray(position, index[i] * 3);
     triangle.b.fromArray(position, index[i + 1] * 3);
     triangle.c.fromArray(position, index[i + 2] * 3);
@@ -151,6 +202,7 @@ export function measureFit({
   margin = 0.05,
   outsideMargin = margin,
 }) {
+  const boxes = triangleBoxes(blanket.position, blanket.index);
   const covered = { count: 0, minT: Infinity, maxT: 0, outside: 0, missing: 0 };
   const free = { count: 0, nearest: Infinity, family: null, vertex: -1 };
   const count = families.length;
@@ -179,12 +231,12 @@ export function measureFit({
     direction[0] = nx / length;
     direction[1] = ny / length;
     direction[2] = nz / length;
-    const result = nearestHit(origin, direction, blanket.position, blanket.index);
+    const result = nearestHit(origin, direction, blanket.position, blanket.index, boxes);
     if (upper) {
       // shoulder and haunch are partly inside the torso: they only must not poke through the cloth
       if (result && result.facing >= 0 && result.t < 2 * BLANKET_FIT.thickness) {
         covered.outside += 1;
-      } else if (aboveOuterFace(origin, blanket.position, blanket.index)) {
+      } else if (aboveOuterFace(origin, blanket.position, blanket.index, boxes)) {
         // a bulge that has pushed past the cloth has nothing outside it to hit
         covered.outside += 1;
       }
@@ -201,7 +253,7 @@ export function measureFit({
       direction[0] = -direction[0];
       direction[1] = -direction[1];
       direction[2] = -direction[2];
-      const back = nearestHit(origin, direction, blanket.position, blanket.index);
+      const back = nearestHit(origin, direction, blanket.position, blanket.index, boxes);
       if (back && back.t < 0.1) covered.outside += 1;
     } else {
       free.count += 1;

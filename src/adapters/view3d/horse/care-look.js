@@ -162,7 +162,7 @@ export const FACE_FADE = Object.freeze([0.1, 0.5]);
  * `leg`: the mud stocking reaches `reach` metres up from the hoof at full dirt (about knee and hock
  * height), solid up to the share `solid` of its height, then fading out; `wobble`: how far the noise
  * moves the upper edge (metres). `body`: the mud on the belly and the lower flank reaches `reach[0]`
- * metres at the first stroke and `reach[1]` at full dirt, with a soft edge of ±`edge` and a
+ * metres at an amount close to 0 and `reach[1]` at full dirt, with a soft edge of ±`edge` and a
  * cloud-like wobble. `dustHeight`: the dust film of the three body spots fades in over these
  * heights (the lower body has mud). `tailRoot`: the share of the dust that stays at the tail root
  * (the tip is dustier; heights `tailHeight`). `veilMottle`: the share of the dust that its noise
@@ -175,7 +175,7 @@ export const DIRT = Object.freeze({
   exponent: 0.6,
   growMin: 0.55,
   scale: 4,
-  earth: Object.freeze([0.4, 0.37, 0.27]),
+  earth: Object.freeze([0.42, 0.35, 0.275]),
   dust: Object.freeze([0.42, 0.41, 0.4]),
   opacity: Object.freeze({ leg: 0.85, hoof: 0.85, body: 0.55, dust: 0.4, head: 0.5, hair: 0.5 }),
   leg: Object.freeze({ reach: 0.62, solid: 0.4, wobble: 0.04 }),
@@ -347,9 +347,9 @@ export const SWEAT = Object.freeze({
   gloss: 0.25,
   // the narrow highlight of the sweat sheen (a faint addition, capped by `glossCap` / `glossCapCoat`)
   specGain: 0.45,
-  foam: Object.freeze([0.93, 0.9, 0.8]),
+  foam: Object.freeze([0.95, 0.88, 0.74]),
   // the share of the lather on a light and on a dark coat (cream white shows far more on black)
-  foamOpacity: 0.34,
+  foamOpacity: 0.3,
   foamOpacityDark: 0.04,
   // the lather is one soft band where the leather rubs; a single low-frequency noise octave
   // (`foamScale` per metre, features of about 15 cm) only thins it by up to `foamMottle` and never
@@ -371,7 +371,7 @@ export const SWEAT = Object.freeze({
   crest: Object.freeze({ y0: 1.66, z0: 0.7, slope: 0.72 }),
   saddle: Object.freeze({
     z0: -0.3,
-    z1: 0.64,
+    z1: 0.66,
     edge: 0.14,
     y0: 1.0,
     y1: 1.25,
@@ -379,14 +379,14 @@ export const SWEAT = Object.freeze({
     rimEdge: 0.03,
   }),
   // the girth: a wide soft band, fading in above the belly line (`low`, heights above it) and out
-  // towards the withers (`high`); its lather sits on the lower part (`foamLow`)
+  // towards the withers (`high`); its lather is a vertical band on the barrel, fading out above `foamLow`
   girth: Object.freeze({
     z0: 0.29,
     z1: 0.39,
     edge: 0.08,
     low: Object.freeze([0.12, 0.4]),
     high: Object.freeze([1.2, 1.45]),
-    foamLow: Object.freeze([0.3, 0.5]),
+    foamLow: Object.freeze([0.55, 0.85]),
   }),
   // the sides of the neck: from the crest down (`depth`: where the sweat fades out, metres below the
   // crest); the lather is a strip of `foamDepth` below the crest, where the reins rub
@@ -402,7 +402,7 @@ export const SWEAT = Object.freeze({
   }),
   // the chest is a soft ellipse above the point of shoulder and the elbow (a convex joint, lit hard):
   // no corner can show; `inner` / 1 are the limits of the fall-off in the squared, scaled distance
-  chest: Object.freeze({ z: 0.8, y: 1.33, rz: 0.2, ry: 0.28, inner: 0 }),
+  chest: Object.freeze({ z: 0.75, y: 1.33, rz: 0.28, ry: 0.3, inner: 0 }),
   // the sweat fades out towards the top of the legs (heights above the belly line, in metres): the
   // leg spots carry none, so without the fade the mask would end in a hard edge
   legFade: Object.freeze([-0.03, 0.12]),
