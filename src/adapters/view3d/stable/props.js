@@ -567,7 +567,7 @@ function emptyGeometry() {
   return g;
 }
 
-/** Parts that do not take the baked light: unlit things (they carry their own light). */
+/** Parts that do not take the baked light: unlit things (they carry their own light); a part can also be `unbaked` (the yard). */
 const UNBAKED = new Set(['light', 'glow']);
 /** Metres per repetition of the straw texture on the bales (the texture repeats 3.4 times per unit). */
 const BALE_UV_TILE = 1.2;
@@ -601,7 +601,7 @@ export function buildPartGeometries(parts, level = 'low', { shapes = {}, bake = 
     for (const g of pieces) {
       if (!g.attributes.color) paintAll(g, base);
       projectUv(g, part.material === 'bales' ? BALE_UV_TILE : 1);
-      if (bake && !UNBAKED.has(part.material)) bakeLight(g, part);
+      if (bake && !part.unbaked && !UNBAKED.has(part.material)) bakeLight(g, part);
       lists[part.material].push(g);
     }
   }

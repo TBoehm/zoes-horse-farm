@@ -20,7 +20,7 @@
 //   createDust(pointMaterial)   { points, update(dt) }: dust in the light of the entrance
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FRONT_ANCHORS, HALTER_COLORS } from './decor-plan.js';
+import { BALE_SIZE, FRONT_ANCHORS, HALTER_COLORS, TRIM_WOOD } from './decor-plan.js';
 import { STABLE_LAYOUT, boxLayout } from './layout.js';
 import { COLORS, NULL_MATRIX, compose, NORMALS, faceQuad, instanced, tintToward } from './props.js';
 import { createRng } from '../textures.js';
@@ -71,6 +71,23 @@ function createBuilder() {
     const list = Array.isArray(colors) ? colors : [colors, colors, colors, colors];
     tri(a, b, c, [list[0], list[1], list[2]], facing, m);
     tri(a, c, d, [list[0], list[2], list[3]], facing, m);
+  }
+  /**
+   * A rectangle [u0, v0, u1, v1] in a plane at `level`: axis 'y' (u = x, v = z) or axis 'z'
+   * (u = x, v = y).
+   */
+  function rect(axis, level, [u0, v0, u1, v1], colors, facing) {
+    const at = (u, v) => (axis === 'y' ? [u, level, v] : [u, v, level]);
+    quad(at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1), colors, facing);
+  }
+  /** The ring between an outer and an inner rectangle (four strips), see `rect`. */
+  function frame(axis, level, outer, inner, colors, facing) {
+    const [ou0, ov0, ou1, ov1] = outer;
+    const [iu0, iv0, iu1, iv1] = inner;
+    rect(axis, level, [ou0, ov0, ou1, iv0], colors, facing);
+    rect(axis, level, [ou0, iv1, ou1, ov1], colors, facing);
+    rect(axis, level, [ou0, iv0, iu0, iv1], colors, facing);
+    rect(axis, level, [iu1, iv0, ou1, iv1], colors, facing);
   }
   /** A box with the sides left out that are in `hidden`; `colors` is one colour or { side: colour }. */
   function box(min, max, colors, { hidden = [], mask: m = 0 } = {}) {
@@ -126,7 +143,7 @@ function createBuilder() {
     g.userData.mask = new Float32Array(mask);
     return g;
   }
-  return { tri, quad, box, frustum, build };
+  return { tri, quad, rect, frame, box, frustum, build };
 }
 
 /** A builder geometry with the mask as the vertex attribute `aTintMask` (for the front decoration). */
@@ -220,49 +237,22 @@ export function signBoardGeometry() {
   b.box([-x, -y, -zf], [x, y, zf], dark, { hidden: ['nz', 'pz'] });
   const border = 0.022;
   const f = zf + 0.0005;
-  const strip = (x0, y0, x1, y1) =>
-    b.quad([x0, y0, f], [x1, y0, f], [x1, y1, f], [x0, y1, f], light, OUT.pz);
-  strip(-x, y - border, x, y);
-  strip(-x, -y, x, -y + border);
-  strip(-x, -y + border, -x + border, y - border);
-  strip(x - border, -y + border, x, y - border);
-  b.quad(
-    [-x + border, -y + border, f],
-    [x - border, -y + border, f],
-    [x - border, y - border, f],
-    [-x + border, y - border, f],
-    0x7a5434,
+  b.frame(
+    'z',
+    f,
+    [-x, -y, x, y],
+    [-x + border, -y + border, x - border, y - border],
+    light,
     OUT.pz,
   );
-  // a small horseshoe (opening up) on the top edge of the board
+  b.rect('z', f, [-x + border, -y + border, x - border, y - border], 0x7a5434, OUT.pz);
+  // a small horseshoe (opening up) on the top edge of the board: two legs and a bar
   const r = 0.02;
   const base = y + 0.005;
-  const pts = [-1, 0, 1].map((k) => [k * r, base + (k === 0 ? 0 : r), f]);
   const shoe = 0xc9ced3;
-  b.quad(
-    [pts[0][0] - 0.006, base, f],
-    [pts[0][0] + 0.006, base, f],
-    [pts[0][0] + 0.006, base + r, f],
-    [pts[0][0] - 0.006, base + r, f],
-    shoe,
-    OUT.pz,
-  );
-  b.quad(
-    [pts[2][0] - 0.006, base, f],
-    [pts[2][0] + 0.006, base, f],
-    [pts[2][0] + 0.006, base + r, f],
-    [pts[2][0] - 0.006, base + r, f],
-    shoe,
-    OUT.pz,
-  );
-  b.quad(
-    [pts[0][0] - 0.006, base, f],
-    [pts[2][0] + 0.006, base, f],
-    [pts[2][0] + 0.006, base + 0.008, f],
-    [pts[0][0] - 0.006, base + 0.008, f],
-    shoe,
-    OUT.pz,
-  );
+  b.rect('z', f, [-r - 0.006, base, -r + 0.006, base + r], shoe, OUT.pz);
+  b.rect('z', f, [r - 0.006, base, r + 0.006, base + r], shoe, OUT.pz);
+  b.rect('z', f, [-r - 0.006, base, r + 0.006, base + 0.008], shoe, OUT.pz);
   return plain(b.build());
 }
 
@@ -281,7 +271,7 @@ export function bucketGeometry(color = 0x2f7fd0, sides = 12) {
   return plain(b.build());
 }
 
-const BALE = Object.freeze({ x: 0.9, y: 0.35, z: 0.45 });
+const BALE = BALE_SIZE;
 const STRAP = 0x6b5a3a;
 
 function baleGeometry(base) {
@@ -437,14 +427,17 @@ function polygon(builder, plane, points, d, colors) {
   }
 }
 
-/** The view outside: a sky that gets lighter to the horizon and two ridges of hills. */
+/**
+ * The view outside: a sky that gets lighter to the horizon and two ridges of hills (one on 'low':
+ * `part.ridges`). `part.horizon` is the height the hills are drawn for (default: the whole box).
+ */
 function outlookShape(part) {
   const b = createBuilder();
   const plane = planeOf(part);
   const [u0, u1] = plane.u;
   const [v0, v1] = plane.v;
   const t = plane.thickness;
-  const height = v1 - v0;
+  const height = part.horizon ?? v1 - v0; // the hills stand at the height of `horizon`
   const skyTop = 0xa6d3ee;
   const skyLow = 0xeaf4f2;
   polygon(
@@ -484,17 +477,20 @@ function outlookShape(part) {
     0xa9c98a,
     0xbcd79c,
   );
-  ridge(
-    [
-      [0, 0.16],
-      [0.3, 0.1],
-      [0.62, 0.18],
-      [1, 0.12],
-    ],
-    t,
-    0x86b66a,
-    0x92c074,
-  );
+  // the near ridge of hills is left out on 'low' (`ridges` 1: budget)
+  if ((part.ridges ?? 2) > 1) {
+    ridge(
+      [
+        [0, 0.16],
+        [0.3, 0.1],
+        [0.62, 0.18],
+        [1, 0.12],
+      ],
+      t,
+      0x86b66a,
+      0x92c074,
+    );
+  }
   return plain(b.build());
 }
 
@@ -600,46 +596,10 @@ function lampShape(part) {
   b.box(m, x, housing, { hidden: ['py', 'ny'] });
   const rim = 0.05;
   const y = min.y;
-  b.quad(
-    [m[0], y, m[2]],
-    [x[0], y, m[2]],
-    [x[0], y, m[2] + rim],
-    [m[0], y, m[2] + rim],
-    housing,
-    OUT.ny,
-  );
-  b.quad(
-    [m[0], y, x[2] - rim],
-    [x[0], y, x[2] - rim],
-    [x[0], y, x[2]],
-    [m[0], y, x[2]],
-    housing,
-    OUT.ny,
-  );
-  b.quad(
-    [m[0] + 0.02, y, m[2] + rim],
-    [x[0] - 0.02, y, m[2] + rim],
-    [x[0] - 0.02, y, x[2] - rim],
-    [m[0] + 0.02, y, x[2] - rim],
-    0xfff0c0,
-    OUT.ny,
-  );
-  b.quad(
-    [m[0], y, m[2] + rim],
-    [m[0] + 0.02, y, m[2] + rim],
-    [m[0] + 0.02, y, x[2] - rim],
-    [m[0], y, x[2] - rim],
-    housing,
-    OUT.ny,
-  );
-  b.quad(
-    [x[0] - 0.02, y, m[2] + rim],
-    [x[0], y, m[2] + rim],
-    [x[0], y, x[2] - rim],
-    [x[0] - 0.02, y, x[2] - rim],
-    housing,
-    OUT.ny,
-  );
+  const outer = [m[0], m[2], x[0], x[2]];
+  const inner = [m[0] + 0.02, m[2] + rim, x[0] - 0.02, x[2] - rim];
+  b.frame('y', y, outer, inner, housing, OUT.ny);
+  b.rect('y', y, inner, 0xfff0c0, OUT.ny);
   return plain(b.build());
 }
 
@@ -651,46 +611,9 @@ function wallLampShape(part) {
   const x = [max.x, max.y, max.z];
   b.box(m, x, 0x3a3f45, { hidden: ['nz', 'pz'] });
   const z = x[2];
-  b.quad(
-    [m[0] + 0.03, m[1] + 0.025, z],
-    [x[0] - 0.03, m[1] + 0.025, z],
-    [x[0] - 0.03, x[1] - 0.025, z],
-    [m[0] + 0.03, x[1] - 0.025, z],
-    0xfff0c0,
-    OUT.pz,
-  );
-  b.quad(
-    [m[0], m[1], z],
-    [x[0], m[1], z],
-    [x[0], m[1] + 0.025, z],
-    [m[0], m[1] + 0.025, z],
-    0x3a3f45,
-    OUT.pz,
-  );
-  b.quad(
-    [m[0], x[1] - 0.025, z],
-    [x[0], x[1] - 0.025, z],
-    [x[0], x[1], z],
-    [m[0], x[1], z],
-    0x3a3f45,
-    OUT.pz,
-  );
-  b.quad(
-    [m[0], m[1] + 0.025, z],
-    [m[0] + 0.03, m[1] + 0.025, z],
-    [m[0] + 0.03, x[1] - 0.025, z],
-    [m[0], x[1] - 0.025, z],
-    0x3a3f45,
-    OUT.pz,
-  );
-  b.quad(
-    [x[0] - 0.03, m[1] + 0.025, z],
-    [x[0], m[1] + 0.025, z],
-    [x[0], x[1] - 0.025, z],
-    [x[0] - 0.03, x[1] - 0.025, z],
-    0x3a3f45,
-    OUT.pz,
-  );
+  const inner = [m[0] + 0.03, m[1] + 0.025, x[0] - 0.03, x[1] - 0.025];
+  b.frame('z', z, [m[0], m[1], x[0], x[1]], inner, 0x3a3f45, OUT.pz);
+  b.rect('z', z, inner, 0xfff0c0, OUT.pz);
   return plain(b.build());
 }
 
@@ -785,7 +708,7 @@ function noticeBoardShape(part) {
     );
   const border = 0.04;
   rect(u0, v0, u1, v1, d * 0.4, 0xc7a574);
-  const frame = 0x6b4a30;
+  const frame = TRIM_WOOD;
   rect(u0, v0, u1, v0 + border, d, frame);
   rect(u0, v1 - border, u1, v1, d, frame);
   rect(u0, v0 + border, u0 + border, v1 - border, d, frame);
@@ -831,14 +754,16 @@ function halterRackShape(part) {
   const [u0, u1] = plane.u;
   const b = createBuilder();
   const [m, x] = [part.min, part.max];
-  b.box([m.x, 1.44, x.z - 0.05], [x.x, 1.52, x.z], 0x6b4a30, { hidden: ['pz', 'ny'] });
+  b.box([m.x, 1.44, x.z - 0.05], [x.x, 1.52, x.z], TRIM_WOOD, { hidden: ['pz', 'ny'] });
   const pieces = [plainOf(b)];
   const rng = seeded(part);
-  const start = Math.floor(rng() * 8);
+  const start = Math.floor(rng() * HALTER_COLORS.length);
   const count = part.halters ?? 3;
   for (let k = 0; k < count; k += 1) {
     const u = u0 + ((k + 0.5) / count) * (u1 - u0);
-    pieces.push(hangHalter(u, 1.48, part.max.z - 0.05, HALTER_COLORS[(start + k * 3) % 8]));
+    pieces.push(
+      hangHalter(u, 1.48, part.max.z - 0.05, HALTER_COLORS[(start + k * 3) % HALTER_COLORS.length]),
+    );
   }
   const merged = mergeGeometries(pieces, false);
   for (const g of pieces) g.dispose();
@@ -853,12 +778,12 @@ function toolRackShape(part) {
   const [m, x] = [part.min, part.max];
   const zf = m.z + 0.03;
   const wood = 0x8a6a45;
-  b.box([m.x, 1.6, m.z + 0.04], [x.x, 1.68, x.z], 0x6b4a30, { hidden: ['pz', 'ny'] });
+  b.box([m.x, 1.6, m.z + 0.04], [x.x, 1.68, x.z], TRIM_WOOD, { hidden: ['pz', 'ny'] });
   const broomX = m.x + 0.2;
   b.box([broomX - 0.015, 0.78, zf], [broomX + 0.015, 1.62, zf + 0.03], wood, {
     hidden: ['pz', 'py', 'ny'],
   });
-  b.box([broomX - 0.04, 0.72, zf - 0.01], [broomX + 0.04, 0.8, zf + 0.04], 0x6b4a30, {
+  b.box([broomX - 0.04, 0.72, zf - 0.01], [broomX + 0.04, 0.8, zf + 0.04], TRIM_WOOD, {
     hidden: ['pz'],
   });
   b.box([broomX - 0.14, 0.6, zf - 0.02], [broomX + 0.14, 0.72, zf + 0.05], 0xc9a96a, {
@@ -884,7 +809,7 @@ function shelfShape(part) {
   const plank = [plane.at(u0, y, 0), plane.at(u1, y, d)];
   const lo = [Math.min(plank[0][0], plank[1][0]), y, Math.min(plank[0][2], plank[1][2])];
   const hi = [Math.max(plank[0][0], plank[1][0]), y + 0.03, Math.max(plank[0][2], plank[1][2])];
-  b.box(lo, hi, 0x6b4a30, {});
+  b.box(lo, hi, TRIM_WOOD, {});
   const colors = [0xd04a3a, 0x3d8f5a, 0x3d6fb8];
   colors.forEach((color, k) => {
     const u = u0 + ((k + 0.5) / 3) * (u1 - u0);
@@ -916,7 +841,7 @@ function ringZShape(part) {
   return g;
 }
 
-/** The drain: five bars of steel with dark slots between them. */
+/** A grate: `cells` alternating bars of steel and dark slots (5 for the drain, more for the gutter). */
 function grateShape(part) {
   const b = createBuilder();
   const { min, max } = part;
@@ -985,9 +910,9 @@ function planterShape(part) {
 }
 
 /**
- * A sleeping cat, curled up on the bales, black and white so that it stands out against the straw:
- * a flat oval body, a head that rests on two white front paws and looks towards +X (the aisle), two
- * ears, a white muzzle and a tail that wraps around the front.
+ * A sleeping cat, curled up on the bales, ginger so that it stands out against the straw: a flat
+ * oval body, a head that rests on two white front paws and looks towards +X (the aisle), two ears,
+ * a white muzzle and a tail with a white tip that wraps around the front.
  */
 function catShape(part) {
   const cx = (part.min.x + part.max.x) / 2;
@@ -1069,7 +994,7 @@ function nestShape(part) {
   const cz = part.max.z - depth / 2;
   const y = part.min.y;
   const mud = 0x8a6a4a;
-  b.box([part.min.x + 0.03, y, part.min.z], [part.max.x - 0.03, y + 0.02, part.max.z], 0x6b4a30, {
+  b.box([part.min.x + 0.03, y, part.min.z], [part.max.x - 0.03, y + 0.02, part.max.z], TRIM_WOOD, {
     hidden: ['pz', 'nz'],
   });
   b.frustum(cx, cz, y + 0.02, y + 0.14, depth * 0.3, depth / 2, 8, [mud, mud, mud], {

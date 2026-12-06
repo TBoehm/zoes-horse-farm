@@ -781,13 +781,16 @@ describe('view into a box', () => {
       new THREE.Vector3(l.manger.center.x, l.manger.rim, l.manger.max.z - 0.02),
       // the far half of the water surface (the near rim hides the near half from shallow views)
       new THREE.Vector3(l.trough.center.x, waterShape(1).y, l.trough.center.z - 0.08),
-      // the four corners of the bedding, 0.15 m from the walls, on the surface of the cushion
-      ...[
-        [bed.min.x + 0.15, bed.min.z + 0.15],
-        [bed.max.x - 0.15, bed.min.z + 0.15],
-        [bed.min.x + 0.15, bed.max.z - 0.15],
-        [bed.max.x - 0.15, bed.max.z - 0.15],
-      ].map(([x, z]) => beddingPoint(stable, x, z)),
+      // the four corners of the bedding, 0.1 m and 0.15 m from the walls, on the surface of the
+      // cushion (the point is found by a ray from above: the rim rises towards the walls)
+      ...[0.1, 0.15].flatMap((d) =>
+        [
+          [bed.min.x + d, bed.min.z + d],
+          [bed.max.x - d, bed.min.z + d],
+          [bed.min.x + d, bed.max.z - d],
+          [bed.max.x - d, bed.max.z - d],
+        ].map(([x, z]) => beddingPoint(stable, x, z)),
+      ),
       new THREE.Vector3(l.x0, 1.0, l.center.z),
       new THREE.Vector3(l.x1, 1.0, l.center.z),
       new THREE.Vector3(l.center.x, 1.5, -3.5),

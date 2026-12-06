@@ -443,6 +443,16 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
     const entrance = byName(parts, 'entrance.outlook');
     expect([entrance.material, entrance.facing]).toEqual(['light', 'px']);
     expect(entrance.max.x).toBeLessThan(-4);
+    // the view wraps round the yard: a wing to the north joins the wall of hills, and the wall of
+    // hills reaches as far to the north as the wing
+    const wing = byName(parts, 'entrance.outlook.north');
+    expect([wing.material, wing.shape, wing.facing]).toEqual(['light', 'outlook', 'pz']);
+    // they overlap at the corner and stand below the floor of the yard (no line of background)
+    expect(wing.min.x).toBeLessThanOrEqual(entrance.min.x);
+    expect(entrance.min.z).toBeLessThanOrEqual(wing.min.z);
+    expect(Math.max(wing.min.y, entrance.min.y)).toBeLessThan(-0.02);
+    expect(wing.max.x).toBeGreaterThan(-0.2);
+    expect(Math.min(wing.max.y, entrance.max.y)).toBeGreaterThanOrEqual(12);
   });
 
   it('makes the lamps of the aisle lamps and keeps them above 3 m', () => {

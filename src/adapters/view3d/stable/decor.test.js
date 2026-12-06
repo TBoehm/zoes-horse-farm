@@ -15,7 +15,13 @@ import {
   strawBaleGeometry,
   wheelbarrowGeometry,
 } from './decor.js';
-import { FRONT_ANCHORS, HALTER_COLORS, decorParts, frontDecorParts } from './decor-plan.js';
+import {
+  BALE_SIZE,
+  FRONT_ANCHORS,
+  HALTER_COLORS,
+  decorParts,
+  frontDecorParts,
+} from './decor-plan.js';
 import { boxLayout } from './layout.js';
 import { NULL_MATRIX, createStableMaterials, createStableTextures } from './props.js';
 
@@ -248,6 +254,51 @@ describe('shapes of the parts', () => {
     const source = readFileSync(new URL('./decor.js', import.meta.url), 'utf8');
     expect(source).not.toMatch(/Math\.random/);
     expect(DECOR_SEED).toBeTypeOf('number');
+  });
+
+  it('gives each flower pot its own flowers (a seed of its own) and takes the size of a bale from the plan', () => {
+    const [first, second] = decorParts('medium').filter((q) => q.shape === 'planter');
+    expect(first.seed).not.toBe(second.seed);
+    const flowers = (part) => {
+      const g = DECOR_SHAPES.planter(part);
+      const positions = Array.from(g.getAttribute('position').array);
+      g.dispose();
+      // compare relative to the pot: shift the second pot onto the first
+      const dx = part.min.x - first.min.x;
+      const dz = part.min.z - first.min.z;
+      return positions.map((v, i) => +(v - (i % 3 === 0 ? dx : i % 3 === 2 ? dz : 0)).toFixed(4));
+    };
+    expect(flowers(second)).not.toEqual(flowers(first));
+    for (const p of decorParts('medium').filter((q) => q.material === 'bales')) {
+      close(p.max.x - p.min.x, BALE_SIZE.x, 6);
+      close(p.max.y - p.min.y, BALE_SIZE.y, 6);
+      close(p.max.z - p.min.z, BALE_SIZE.z, 6);
+    }
+  });
+
+  it('draws one ridge of hills fewer on low, and the hills at the height of `horizon`', () => {
+    const view = { min: { x: 0, y: 0, z: 0 }, max: { x: 4, y: 12, z: 0.02 }, facing: 'nz' };
+    const count = (part) => {
+      const g = DECOR_SHAPES.outlook({ ...view, ...part });
+      const n = triangles(g);
+      g.dispose();
+      return { n };
+    };
+    expect(count({ ridges: 1 }).n).toBeLessThan(count({ ridges: 2 }).n);
+    expect(count({ ridges: 2 }).n).toBe(count({}).n);
+    const hills = (part) => {
+      const g = DECOR_SHAPES.outlook({ ...view, ...part });
+      const position = g.getAttribute('position');
+      let highest = 0;
+      for (let i = 0; i < position.count; i += 1) {
+        // the sky is the first two triangles (6 vertices); the rest are hills
+        if (i >= 6) highest = Math.max(highest, position.getY(i));
+      }
+      g.dispose();
+      return highest;
+    };
+    expect(hills({ horizon: 4.5 })).toBeLessThan(2);
+    expect(hills({})).toBeGreaterThan(3);
   });
 
   it('gives every tree its own height and crown: they are not all the same', () => {

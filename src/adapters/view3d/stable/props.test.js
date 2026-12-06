@@ -993,6 +993,24 @@ describe('details of the fixed parts (STA-025b)', () => {
       });
     });
 
+    it('leaves the paving of the yard unlit: it is outside, every vertex keeps the colour of the surface', () => {
+      for (const level of ['low', 'high']) {
+        const lit = vertices(built(level).paving);
+        const plain = vertices(
+          buildPartGeometries(all(level), level, { shapes: DECOR_SHAPES, bake: false }).paving,
+        );
+        // the four corners of the yard paving (x -4.2 .. 0, z -1 .. 5), the aisle floor is z 0 .. 4
+        const yard = lit
+          .map((q, i) => [q, plain[i]])
+          .filter(([q]) => q.p[0] <= 1e-6 && (q.p[2] === -1 || q.p[2] === 5));
+        expect(yard.length, level).toBeGreaterThanOrEqual(4);
+        for (const [q, base] of yard) {
+          for (let k = 0; k < 3; k += 1)
+            expect(q.c[k], `${level} ${q.p}`).toBeCloseTo(base.c[k], 6);
+        }
+      }
+    });
+
     it('is at least 1 for everything inside a box: no colour is darker than without the baked light', () => {
       for (const level of ['low', 'high']) {
         const lit = built(level);

@@ -21,6 +21,14 @@
 // (never rejects; the answer only swaps `map`).
 //
 //   debugState()     { assets: { requested, loaded, failed, pending } } (the test hook of STA-025)
+//
+// Decoration (STA-025b): the fixed things of decor-plan.js (decorParts(level)) are merged into the
+// meshes of their material (`stable-bales` for the bales, `stable-glow` for the additive light on
+// the floor and round the lamps; the rest in the meshes of the building). The halter, the hook and
+// the name board of every front are one instanced mesh, `stable-front-decor`, that follows the
+// front (hidden with it). `stable-dust` (motes of dust in the light of the entrance) is shown on
+// 'high' only; the other things follow the level by their priority (A on every level, B from
+// 'medium', C on 'high').
 import * as THREE from 'three';
 import { collectGpuObjects, releaseNow } from '../resilience.js';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';

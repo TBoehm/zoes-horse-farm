@@ -422,8 +422,9 @@ Kreuzprüfungen mit der Ausstattung aus STA-025b:
   in der Nahansicht für Pferd und Pony und für die festen freien Bildbereiche bei 568 × 320 und 1280
   × 800. Die Sichtstrahlen zu den 14 Körperstellen prüft STA-014b (Regeln 6, 36; Nachweis: Unit-Test
   stable-camera.test.js gegen decor-plan.js).
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Werkzeugleiste (A16) und
-  Ballen (B1) liegen in keiner Nahansicht einer Box im Bild: Für jede Box, Pferd und Pony, 568 × 320
+- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Werkzeugleiste (A16),
+  Ballen und Schubkarre (B1) liegen in keiner Nahansicht einer Box im Bild (Fix-Runde 2026-12-06: die
+  Schubkarre steht im Hof weit im Westen, damit sie neben Box 1 nicht wie ein Angebot zum Ausmisten wirkt): Für jede Box, Pferd und Pony, 568 × 320
   und 1280 × 800 liegt kein Vertex dieser Teile im Sichtkegel von closeShot (Regeln 4, 18; Nachweis: Unit-Test stable-camera.test.js gegen decor-plan.js).
 
 ## Links

@@ -135,6 +135,52 @@ describe('decorParts', () => {
     expect(paving.min.x).toBeLessThanOrEqual(outlook.max.x + 1e-9);
   });
 
+  it('surrounds the opening of the entrance with the view outside: no ray from the aisle leaves the world', () => {
+    // a camera in the aisle in front of box 1 (x 0.8 .. 3.6, z 3.3 .. 4.0, y 1.2 .. 1.8) looks at a
+    // slant through the opening (x 0, z 0.5 .. 3.5, y up to 2.9): the first thing behind the wall
+    // must always be a part (the hills, the wing, the paving, the meadow, a thing of the yard)
+    const parts = [...stableParts('high'), ...decorParts('high')].map((p) => ({
+      name: p.name,
+      box: new THREE.Box3(
+        new THREE.Vector3(p.min.x, p.min.y, p.min.z),
+        new THREE.Vector3(p.max.x, p.max.y, p.max.z),
+      ),
+    }));
+    const firstHit = (from, dir) => {
+      let best = null;
+      for (const { name, box } of parts) {
+        const at = new THREE.Ray(from, dir).intersectBox(box, new THREE.Vector3());
+        if (at && (!best || at.distanceTo(from) < best.distance)) {
+          best = { name, distance: at.distanceTo(from) };
+        }
+      }
+      return best;
+    };
+    const seen = new Set();
+    for (const cx of [0.8, 1.8, 2.7, 3.6]) {
+      for (const cz of [3.3, 3.65, 4.0]) {
+        for (const cy of [1.2, 1.5, 1.8]) {
+          const cam = new THREE.Vector3(cx, cy, cz);
+          for (let z = 0.5; z <= 3.5; z += 0.25) {
+            for (let y = 0.1; y <= 2.9; y += 0.4) {
+              const dir = new THREE.Vector3(0, y, z).sub(cam).normalize();
+              // start behind the outer face of the entrance wall (x = -0.1)
+              const from = cam.clone().addScaledVector(dir, (cx + 0.11) / -dir.x);
+              if (from.y < 0) continue; // this ray meets the floor of the aisle first
+              const hit = firstHit(from, dir);
+              expect(hit, `from ${cx} ${cy} ${cz} through z ${z} y ${y}`).not.toBeNull();
+              seen.add(hit.name);
+            }
+          }
+        }
+      }
+    }
+    // the wing, the hills and the ground are really what the rays meet
+    for (const name of ['entrance.outlook', 'entrance.outlook.north', 'yard.paving']) {
+      expect(seen.has(name), name).toBe(true);
+    }
+  });
+
   it('puts the same things in every box, the same relative to x0', () => {
     const family = (prefix) =>
       BOXES.map((b) =>
@@ -227,11 +273,11 @@ describe('free spaces', () => {
     for (const p of frontDecorParts()) expect(p.name).not.toMatch(banned);
   });
 
-  it('keeps the tools of the aisle wall and the bales out of every close view of a box', () => {
+  it('keeps the tools of the aisle wall, the wheelbarrow and the bales out of every close view of a box', () => {
     const parts = decorParts('high').filter(
-      (p) => p.name === 'toolRack.4' || p.material === 'bales',
+      (p) => p.name === 'toolRack.4' || p.name === 'wheelbarrow' || p.material === 'bales',
     );
-    expect(parts.length).toBe(7);
+    expect(parts.length).toBe(8);
     const corners = (p) =>
       [p.min.x, p.max.x].flatMap((x) =>
         [p.min.y, p.max.y].flatMap((y) =>

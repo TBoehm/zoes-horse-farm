@@ -399,6 +399,10 @@ neu, Grund); kein Test wird abgeschwächt.
     `props.test.js` („details of the fixed parts"), `bedding.test.js` (`cushionGeometry`),
     `particles.test.js` (`pointMaterial`), `placement.test.js` („decoration around"),
     `stable-scene.test.js` („details of the stable") und `tests/smoke/stable-details.spec.js`.
+  - Fix-Runde: `stable-scene.test.js`, „shows the inside of a box …“: vier Einstreu-Ziele je 0,15 m →
+    je 0,1 m und 0,15 m von den Wänden (acht Ziele, beide auf der Kissenfläche); `decor-plan.test.js`,
+    „keeps the tools … out of every close view“: Teile 7 → 8 (die Schubkarre kommt dazu). Keine
+    Erwartung wurde schwächer.
   - Dreiecke je Mesh in `stable-budget.test.js` und `stable-scene.test.js` sind nirgends fest
     eingetragen (nur die Grenzen, die unverändert blieben); `STABLE_LIMITS` ist nicht geändert.
 
@@ -417,6 +421,12 @@ Der volle Plan ergab auf „Niedrig" 8 098 statische Dreiecke (Grenze 8 000). Ge
 
 Schritt 3 gilt auf allen Stufen (gleiche Teile, nur Mittel und Hoch haben mehr Reserve). Nicht
 nötig waren: Ornament nur ab „Mittel", Strick als Streifen, Rand mit vier Flächen.
+
+Weitere Formvarianten auf „Niedrig“ (Runden 1 bis 3 und Fix-Runde, Koordinator-Entscheid 2026-12-06
+an Stelle der Schritte 3 bis 5): Eimer mit 8 statt 12 Seiten, Feuerlöscher mit 6 Seiten und ohne Hebel,
+Anbinde-Ringe mit 5 Segmenten, Flaschen mit 4 Seiten, Eimer und Feuerlöscher ohne Bodenfläche,
+Ausblick mit einer statt zwei Hügelketten (Fix-Runde: − 4 Dreiecke je Ausblick, 19 Teile, etwa − 76
+Dreiecke gegen + 12 für Flügel und Wiese), Rinnengitter und Ring um den Abfluss erst ab „Mittel“.
 
 Der Rand der Einstreu hat auf allen Stufen 8 Flächen (16 Dreiecke), das Ornament des Bretts ist auf
 allen Stufen dabei; die Halfterleiste trägt auf „Mittel" und „Hoch" drei Halfter. Ballen,
@@ -438,9 +448,45 @@ Schubkarre, Kübel und Lichtschein gibt es erst ab „Mittel", Katze, Nest, Halm
   Segmenten. Die Halfter an den Fronten und an den Leisten sind für alle Stufen gleich (38 Dreiecke).
 - Beleuchtung: kein Lichtschein am Boden des Waschplatzes (Lampe 8), der Fleck
   `glow.entrance` ist auf x 0,05 … 0,8 verkleinert, damit er den Fleck unter Lampe 1 nicht überdeckt.
-- Hofpflaster reicht bis zum Ausblick (x −4,2), damit kein Hintergrund durchscheint.
+- Hofpflaster reicht bis zum Ausblick (x −4,2), damit kein Hintergrund durchscheint (Runde 4: bis x 0).
 - Die Schubkarre steht mit der Länge entlang z (Rad seitlich sichtbar): Teil x −2,1 … −1,5, z 0,1 …
   1,3.
+
+## Entscheidungen der Review-Runde 2 (STA-025b)
+
+- Blumenkübel: stehen jetzt innerhalb der Öffnung des Eingangs-Bildes, `planter.0` x −0,95 … −0,45,
+  z 0,6 … 1,05 (vor der Schubkarre) und `planter.1` x −0,95 … −0,45, z 2,95 … 3,4 (vor dem
+  Ballenstapel); sie liegen weder auf dem Ankunftsweg (x −2,5 … 0, z 1,4 … 2,6) noch in der Öffnung
+  (x ±0,1). Test in `decor-plan.test.js`: Projektion mit der Eingangs-Kamera, mehr als 90 Prozent der
+  Breite jedes Kübels liegen innerhalb der Öffnung.
+- Tränken-Ecke (A2 gegen A3): Entscheidung: die wärmere, dunklere Stimmung (A3: Umgebung 0,5 → 0,4,
+  Hauptlicht 1,2 → 1,0) geht der Klausel „nicht dunkler als nach STA-025a“ (A2) vor. Gemessen mit
+  derselben STA-012-Methode: nach STA-025a 0,425 mit Dateien und 0,404 / 0,412 / 0,412 gesperrt, nach
+  STA-025b 0,390 und 0,370 / 0,377 / 0,377 (etwa 8 Prozent dunkler; „niedrig“ gesperrt 0,370 liegt
+  auch unter dem Wert vor STA-025a, 0,384). Ein Versuch, den Faktor `BAKED_LIGHT.box` von 1,1 / 1,07 /
+  1,03 auf 1,2 / 1,17 / 1,12 anzuheben, brachte nur 0,3855 / 0,3926 / 0,3927 (die Ecke liegt im
+  Schatten der Tränke, das Boxenlicht greift dort kaum) und wurde verworfen. Kriterium b6 (alle sechs
+  Werte ≥ 0,3) hält mit Abstand. Der Koordinator hat A3 vor A2 entschieden (2026-12-06, siehe Runde 3).
+- Rinne ohne Gitter (in Runde 3 ab „Mittel“ ersetzt, siehe oben): Entscheidung: die Rinne (A4) bleibt ein grauer Streifen (2 Dreiecke); ein Gitter
+  aus kurzen Abschnitten kostete bei 28,5 m Länge über 400 Dreiecke und füllte die Reserve von
+  „mittel“ (455) fast ganz. Das ist eine Vereinfachung gegenüber A4.
+- Feuerlöscher: Schlauch (ein dunkler Streifen vom Ventil bis zur halben Höhe, 2 Dreiecke) und auf
+  „mittel“ und „hoch“ ein Hebel über dem Ventil (6 Dreiecke); der Rumpf ist etwas schlanker (0,82 des
+  Teils), damit der Schlauch im Teil bleibt. Statische Dreiecke danach 7 974 / 9 045 / 9 303, Reserve
+  26 / 455 / 197 (gesamt je +4 / +16 / +16 gegenüber der Tabelle oben).
+- Türriegel: sitzt jetzt an der Schließkante (−x, `−width/2 + 0,12 … + 0,42`), die Tür gleitet nach +x
+  auf. Test in `props.test.js`.
+- Staub (Entscheidung „Staub“): die Ausgangslage liegt in x 0,65 … 4 und z 0,8 … 3,2, so dass
+  das Treiben (±0,35 m in x, ±0,25 m in z) im Volumen der Spec bleibt (x 0,3 … 6, z 0,5 … 3,5, y
+  2,7 … 3,5); der Test prüft das über 60 s.
+- Front-Regel: `partViolations` kennt die Regel `front` (z 0 … 0,15): nur auf der linken Platte
+  (x0 … x0 + 1,15), höchstens 0,15 m tief, im Gitterband 1,2 … 2,2 m nur das Namensbrett. Die Teile der
+  Fronten laufen in einem Test durch diese Regel.
+- STA-012-Test „zeigt das Innere einer Box“: die vier Einstreu-Ziele liegen wieder 0,15 m von den
+  Wänden, auf der Oberfläche des Kissens (gemessen mit einem Strahl von oben auf `stable-bedding`),
+  damit die Ecken der Einstreu geprüft werden.
+- Fenster-Koordinaten kommen aus `AISLE_WINDOW` und `BOX_WINDOW` in `layout.js`.
+- Draw Calls der Flächen sind 19 / 23 / 23 (die Spec nennt jetzt dieselben Zahlen).
 
 ## Entscheidungen der Review-Runde 3 (STA-025b)
 
@@ -478,41 +524,64 @@ Schubkarre, Kübel und Lichtschein gibt es erst ab „Mittel", Katze, Nest, Halm
   Builder von `decor.js` für Lampen-, Wandlampen- und Schild-Formen (Refactoring der Datei, 1 265
   Zeilen, ohne Verhaltensänderung); als Folge-Aufräumen vermerkt.
 
-## Entscheidungen der Review-Runde 2 (STA-025b)
+## Entscheidungen der Review-Runde 4 (STA-025b)
 
-- Blumenkübel: stehen jetzt innerhalb der Öffnung des Eingangs-Bildes, `planter.0` x −0,95 … −0,45,
-  z 0,6 … 1,05 (vor der Schubkarre) und `planter.1` x −0,95 … −0,45, z 2,95 … 3,4 (vor dem
-  Ballenstapel); sie liegen weder auf dem Ankunftsweg (x −2,5 … 0, z 1,4 … 2,6) noch in der Öffnung
-  (x ±0,1). Test in `decor-plan.test.js`: Projektion mit der Eingangs-Kamera, mehr als 90 Prozent der
-  Breite jedes Kübels liegen innerhalb der Öffnung.
-- Tränken-Ecke (A2 gegen A3): Entscheidung: die wärmere, dunklere Stimmung (A3: Umgebung 0,5 → 0,4,
-  Hauptlicht 1,2 → 1,0) geht der Klausel „nicht dunkler als nach STA-025a“ (A2) vor. Gemessen mit
-  derselben STA-012-Methode: nach STA-025a 0,425 mit Dateien und 0,404 / 0,412 / 0,412 gesperrt, nach
-  STA-025b 0,390 und 0,370 / 0,377 / 0,377 (etwa 8 Prozent dunkler; „niedrig“ gesperrt 0,370 liegt
-  auch unter dem Wert vor STA-025a, 0,384). Ein Versuch, den Faktor `BAKED_LIGHT.box` von 1,1 / 1,07 /
-  1,03 auf 1,2 / 1,17 / 1,12 anzuheben, brachte nur 0,3855 / 0,3926 / 0,3927 (die Ecke liegt im
-  Schatten der Tränke, das Boxenlicht greift dort kaum) und wurde verworfen. Kriterium b6 (alle sechs
-  Werte ≥ 0,3) hält mit Abstand. Der Koordinator hat A3 vor A2 entschieden (2026-12-06, siehe Runde 3).
-- Rinne ohne Gitter (in Runde 3 ab „Mittel“ ersetzt, siehe oben): Entscheidung: die Rinne (A4) bleibt ein grauer Streifen (2 Dreiecke); ein Gitter
-  aus kurzen Abschnitten kostete bei 28,5 m Länge über 400 Dreiecke und füllte die Reserve von
-  „mittel“ (455) fast ganz. Das ist eine Vereinfachung gegenüber A4.
-- Feuerlöscher: Schlauch (ein dunkler Streifen vom Ventil bis zur halben Höhe, 2 Dreiecke) und auf
-  „mittel“ und „hoch“ ein Hebel über dem Ventil (6 Dreiecke); der Rumpf ist etwas schlanker (0,82 des
-  Teils), damit der Schlauch im Teil bleibt. Statische Dreiecke danach 7 974 / 9 045 / 9 303, Reserve
-  26 / 455 / 197 (gesamt je +4 / +16 / +16 gegenüber der Tabelle oben).
-- Türriegel: sitzt jetzt an der Schließkante (−x, `−width/2 + 0,12 … + 0,42`), die Tür gleitet nach +x
-  auf. Test in `props.test.js`.
-- Staub (Entscheidung „Staub“): die Ausgangslage liegt in x 0,65 … 4 und z 0,8 … 3,2, so dass
-  das Treiben (±0,35 m in x, ±0,25 m in z) im Volumen der Spec bleibt (x 0,3 … 6, z 0,5 … 3,5, y
-  2,7 … 3,5); der Test prüft das über 60 s.
-- Front-Regel: `partViolations` kennt die Regel `front` (z 0 … 0,15): nur auf der linken Platte
-  (x0 … x0 + 1,15), höchstens 0,15 m tief, im Gitterband 1,2 … 2,2 m nur das Namensbrett. Die Teile der
-  Fronten laufen in einem Test durch diese Regel.
-- STA-012-Test „zeigt das Innere einer Box“: die vier Einstreu-Ziele liegen wieder 0,15 m von den
-  Wänden, auf der Oberfläche des Kissens (gemessen mit einem Strahl von oben auf `stable-bedding`),
-  damit die Ecken der Einstreu geprüft werden.
-- Fenster-Koordinaten kommen aus `AISLE_WINDOW` und `BOX_WINDOW` in `layout.js`.
-- Draw Calls der Flächen sind 19 / 23 / 23 (die Spec nennt jetzt dieselben Zahlen).
+Nach den drei Runden der Regel (CLAUDE.md) entschied der Koordinator am 2026-12-06 über eine
+vierte Runde und danach über eine abschließende Fix-Runde mit frischer QA (siehe Ticket, „Offene
+Punkte“). Runde 4 (Commit `f893c0a`):
+
+- Der Boden am Eingang: `yard.paving` reicht jetzt von x −4,2 bis x 0 (vorher bis −0,1), so dass an
+  der Schwelle kein Streifen Hintergrund durchscheint; Test „covers the threshold of the entrance“ in
+  `layout.test.js`. Die Mini-Spec nennt jetzt dieselben Maße (Entscheidung „Ausblick und Hof“).
+- Ticket: Nachweise ohne gemessene Zahlen, neuer Abschnitt „Offene Punkte“, datierte Koordinator-
+  Entscheide (A3 vor A2, Review-Grenze).
+- Mini-Spec und Anhang: A3 vor A2 festgehalten, die Einstreu-Ziele des STA-012-Tests als tatsächlich
+  geändert beschrieben.
+- Weitere medium- und kleinere Befunde dieser Runde sind nur als Stand des Commits belegt; die
+  offenen stehen im Ticket unter „Offene Punkte“.
+
+## Entscheidungen der abschließenden Fix-Runde (STA-025b)
+
+Koordinator-Auftrag 2026-12-06 (Befunde aus Code-, Standards- und Sicht-QA):
+
+- Ausblick am Eingang: eine Kamera in der Gasse vor Box 1 sah am Rand des 10 m breiten Ausblicks
+  vorbei (Hügelkante, Hintergrund bis zum Boden, Pflaster endet im Leeren). Jetzt: `entrance.outlook`
+  reicht von z −4,6 bis 7, von y −0,1 bis 12 (Hügel unverändert in der Höhe 4,5 über `horizon`), dazu
+  ein Flügel `entrance.outlook.north` bei z −4,6 (x −4,2 … −0,1, beide überlappen an der Ecke und
+  liegen unter dem Boden, damit keine Linie Hintergrund zwischen Ausblick und Boden bleibt) und die
+  Wiese `yard.meadow` (Teil `light`, z −4,6 … 7, 2 cm unter dem Pflaster). Test in
+  `decor-plan.test.js`: aus Kameras x 0,8 … 3,6, z 3,3 … 4,0, y 1,2 … 1,8 trifft jeder Strahl durch
+  die Öffnung (z 0,5 … 3,5, y 0,1 … 2,9) hinter der Wand ein Teil; ohne Flügel und Wiese scheitert er.
+  Kameras näher als x 0,8 an der Öffnung kommen in der Gasse nicht vor (die Nahansicht steht bei
+  x ≥ 1,0). Bilder `after-b-close-1-*` und `after-b-diag-*` zeigen Nahansicht Box 1 und schräge
+  Blicke zum Eingang.
+- Dreiecke: Flügel und Wiese kosten + 12 Dreiecke; der Flügel hat auf jeder Stufe nur eine Hügelkette,
+  und auf „Niedrig“ haben alle Ausblicke (je 19 Teile) nur eine Hügelkette (`ridges`, Vereinfachung auf
+  Niedrig, siehe dort).
+- Hofpflaster ohne gebackenes Licht (`unbaked`): seit der Verlängerung bis x 0 lag die Ecke
+  (0, 0, −1) im Kasten des Gebäudes und bekam den Boxen-Faktor, ein warmer Verlauf zog sich diagonal
+  über den Hof; Test „leaves the paving of the yard unlit“ in `props.test.js`.
+- Schubkarre: neu bei x −3,8 … −3,2, z −0,1 … 1,1 (vorher x −2,1 … −1,5): in der Nahansicht von Box 1
+  erschien sie am linken Bildrand und wirkte wie ein Angebot zum Ausmisten; der Test der
+  Nah-Kegel („keeps the tools of the aisle wall, the wheelbarrow and the bales out of every close view
+  of a box“) schließt sie jetzt ein, die Übergabe in STA-013a ist ergänzt. Der Eingangs-Kamera bleibt
+  sie sichtbar.
+- Blumenkübel: eigener Samen je Kübel (`seed` 0 und 1), vorher hatten beide dieselben Blumen. Eigene
+  Blumen statt `flower-geometry.js`, Begründung in der Mini-Spec (Entscheidung „Blumenkübel“).
+- Quad-Hilfen: `rect` und `frame` im Builder von `decor.js` für Lampe, Wandlampe und Namensschild
+  (Rand, Mitte, Hufeisen); gleiche Dreiecke, weniger Quellzeilen.
+- Gemeinsame Konstanten: `BALE_SIZE` und `TRIM_WOOD` stehen in `decor-plan.js` und werden von
+  `decor.js` genutzt; `HALTER_COLORS.length` statt der festen 8; Fenster-Z-Werte und Freiflächen aus
+  `STABLE_LAYOUT`, soweit dort vorhanden.
+- Kommentare: Katze (ingwerfarben), Gitter (`cells`), Kante des Bodenlichts (z 0 und z 4), Kopf von
+  `stable-scene.js` (Dekoration) berichtigt.
+- STA-012-Test „shows the inside of a box“: die Einstreu-Ziele liegen jetzt in zwei Abständen von den
+  Wänden, 0,1 m und 0,15 m, beide auf der Oberfläche des Kissens (Strahl von oben); die Ecken
+  sind damit nicht schwächer geprüft als vor STA-025b.
+- Vereinfachungen auf „Niedrig“ (Koordinator-Entscheid 2026-12-06): statt der Schritte 3 bis 5 der
+  Liste im Ticket gelten die Varianten aus „Vereinfachungen auf Niedrig“ (Mini-Spec, Entscheidung
+  „Vereinfachungen auf Niedrig“); die Architektur nennt sie in der Stufen-Regel.
+- Reihenfolge: die Abschnitte der Runden stehen jetzt in der Reihenfolge 1, 2, 3, 4.
 
 ## Phasen-Commits
 
@@ -597,11 +666,13 @@ Drittel, relative Leuchtdichte, vorher 0,0903 auf „Mittel"): niedrig 0,157, mi
 `assets/manifest.json`; über der Obergrenze von 163840 Byte je Datei liegt keine, größte Datei Stroh
 512 mit 111232 Byte).
 
-Nach STA-025b, Stand nach Review-Runde 3 (HEAD dieses Commits; `<scratch>/after-b-measure.round3.json`
-mit Dateien, `after-b-blk-measure.round3.json` mit gesperrten Medien; die Rundenstände 1 und 2 liegen
-als `after-b-measure.round1.json`, `after-b-blk-measure.round1.json` und im Ordner `old-r3/`; alle
+Nach STA-025b, Stand nach der abschließenden Fix-Runde (HEAD dieses Commits; `<scratch>/after-b-measure.json`
+mit Dateien, `after-b-blk-measure.json` mit gesperrten Medien; die Stände von Runde 3 liegen als
+`after-b-measure.round3.json` und `after-b-blk-measure.round3.json`, die Rundenstände 1 und 2 als
+`after-b-measure.round1.json`, `after-b-blk-measure.round1.json` und im Ordner `old-r3/`; alle
 Bilder `after-b-*.png` stammen aus demselben Lauf mit `--assets` bzw. `--block` und passen zu
-diesem Stand, auch `after-b-blk-*` und `after-b-{aisle,wash}-high-blocked.png`;
+diesem Stand, auch `after-b-blk-*` und `after-b-{aisle,wash}-high-blocked.png`, dazu neu die Kameras
+`close-1` (Nahansicht Box 1) und `diag` (schräger Blick zum Eingang);
 Beispiel-Bestand, 1280 × 800, Pixel-Verhältnis 1).
 Je Stufe und feste Kamera: Dreiecke Messbild A / Draw Calls Messbild B / Dreiecke und Draw Calls im
 Bild mit Beispiel-Bestand / Shader-Programme im Scratch-Renderer (13 / 14 / 14, das sind in der App
@@ -609,12 +680,14 @@ Bild mit Beispiel-Bestand / Shader-Programme im Scratch-Renderer (13 / 14 / 14, 
 
 | Stufe   | Messbild A | Messbild B | aisle      | boxes      | wash/entrance | close-2    | close-3    | close-6    | Programme (Scratch) |
 | ------- | ---------- | ---------- | ---------- | ---------- | ------------- | ---------- | ---------- | ---------- | ------------------- |
-| niedrig | 7974       | 20         | 27186 / 25 | 23984 / 24 | 11176 / 20    | 20782 / 23 | 23984 / 24 | 17580 / 22 | 13                  |
-| mittel  | 9207       | 24         | 28419 / 29 | 25217 / 28 | 12409 / 24    | 22015 / 27 | 25217 / 28 | 18813 / 26 | 14                  |
-| hoch    | 9465       | 25         | 28677 / 30 | 25475 / 29 | 12667 / 25    | 22273 / 28 | 25475 / 29 | 19071 / 27 | 14                  |
+| niedrig | 7910       | 20         | 27122 / 25 | 23920 / 24 | 11112 / 20    | 20718 / 23 | 23920 / 24 | 17516 / 22 | 13                  |
+| mittel  | 9215       | 24         | 28427 / 29 | 25225 / 28 | 12417 / 24    | 22023 / 27 | 25225 / 28 | 18821 / 26 | 14                  |
+| hoch    | 9473       | 25         | 28685 / 30 | 25483 / 29 | 12675 / 25    | 22281 / 28 | 25483 / 29 | 19079 / 27 | 14                  |
+
+(Nahansicht Box 1 / `close-1`: 17516 / 22, 18821 / 26, 19079 / 27; schräger Blick `diag` wie `wash`.)
 
 Grenzen (unverändert): statisch 8 000 / 9 500 / 9 500, gesamt 42 500 / 51 500 / 110 500, Draw Calls
-22 / 26 / 30; Reserve statisch 26 / 293 / 35 (nach Runde 2: 26 / 455 / 197; nach der ersten Umsetzung 62 / 631 / 385; die
+22 / 26 / 30; Reserve statisch 90 / 285 / 27 (nach Runde 3: 26 / 293 / 35; nach Runde 2: 26 / 455 / 197; nach der ersten Umsetzung 62 / 631 / 385; die
 Review-Runde 1 hat das Halfter mit Backenstücken, Kehlriemen und D-Ringen, runde Baumkronen, die
 Katze, die Flaschen und den Riegel reicher gemacht, Dreiecke je Halfter 32 → 38). Draw Calls der
 Flächen: 19 / 23 / 23; mit `stable-fx-points` und `stable-dust` 20 / 24 / 25. Mit gesperrten Medien
@@ -629,12 +702,12 @@ Stufe, mit und ohne Medien (Kriterium b6, alle sechs Werte ≥ 0,3):
 | mittel  | 0,390       | 0,377                 |
 | hoch    | 0,390       | 0,377                 |
 
-(Die Werte sind in Runde 3 unverändert; zu A2 gegen A3 gilt der Koordinator-Entscheid 2026-12-06,
+(Fix-Runde: 0,390 / 0,390 / 0,390 mit Dateien, 0,370 / 0,377 / 0,377 gesperrt, unverändert; zu A2 gegen A3 gilt der Koordinator-Entscheid 2026-12-06,
 siehe „Entscheidungen der Review-Runde 3“.)
 
 Standardabweichung der Gassen-Übersicht im rechten Drittel (x ≥ 2/3, y 160 … 640 von 800, lineare
 Leuchtdichte; Mittel 0,402 / 0,403 / 0,403): niedrig 0,2585, mittel 0,2594, hoch 0,2598 (≥ 0,181,
-vorher 0,0903); gesperrt 0,2592 / 0,2589 / 0,2590. Smoke `stable-details.spec.js` (D3) prüft Messbild A und B
+vorher 0,0903); gesperrt 0,2592 / 0,2589 / 0,2590 (Fix-Runde unverändert). Smoke `stable-details.spec.js` (D3) prüft Messbild A und B
 und die Programme mit gesperrten Medien.
 
 Nasser Bereich um den Abfluss (mittlere Leuchtdichte der Pixel auf einem Ring von 0,6 m um den

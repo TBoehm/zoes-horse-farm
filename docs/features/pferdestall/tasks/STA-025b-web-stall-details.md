@@ -209,7 +209,7 @@ gleich: Band 1,2–2,2 m der Rückwand 0,17; Holzverkleidung unter 1,2 m 0,45 (a
   gut, Textur zu dunkel; prozedural mit `stable-straw`), Schubkarre (keine CC0-Schubkarre
   gefunden), Feuerlöscher (Poly Haven: 9 913 Dreiecke und koreanische Schrift), Lampen
   (Poly-Haven-Wandleuchte: 4 446 Dreiecke je Stück; als Vorbild genutzt), Hufeisen, Besen,
-  Hakenleiste, Blumenkübel (mit `flower-geometry.js` vom Reitplatz), Katze (keine schlafende
+  Hakenleiste, Blumenkübel (eigene Blumen im Kübel, Gründe in der Mini-Spec, Entscheidung „Blumenkübel“), Katze (keine schlafende
   CC0-Katze), Schwalbennest.
 - Verworfen: alle Kenney-Teile (Spielzeug-Proportionen), Quaternius (facettiert, mittelalterlich),
   Poly-Pizza-Teile von „Poly by Google" (CC BY 3.0, nicht erlaubt ohne Einzelfreigabe), OpenGameArt
@@ -310,7 +310,9 @@ Reserve ≈ 210 / ≈ 1 080 / ≈ 830.
   Namensschild-Brett erst ab „Mittel" (≈ − 80), 4. Strick der Box-Halfter als ein Streifen
   (≈ − 48), 5. Einstreu-Rand mit 4 statt 8 Flächen je Box (≈ − 64). Die Schnittlinien der
   Lichtflecken am Gassenboden (A1) werden nicht vereinfacht. Was vereinfacht wurde, steht in der
-  Mini-Spec.
+  Mini-Spec. Entscheidung der Fix-Runde (2026-12-06): statt der Schritte 3 bis 5 gelten die
+  Formvarianten je Stufe aus der Mini-Spec (Entscheidung „Vereinfachungen auf Niedrig“); die
+  Reihenfolge ist damit abgelöst.
 - Geometrie: heute 0,29 MiB echt bei 1,5 / 1,75 / 2 MiB angesetzt; die Dekoration (etwa
   0,33 MiB, Float32 ohne Index) passt in den bestehenden Ansatz.
 
@@ -349,7 +351,7 @@ unverändert.
 - [x] Der Waschplatz zeigt: Fliesen bis 1,6 m, Boden mit dunklerem nassem Bereich um den Abfluss,
   Anbinderinge an beiden Seitenwänden und an der Stirnwand, Wandregal mit Flaschen, Eimer, grünen
   Schlauch; keinen Schwamm, kein Schweißmesser und nichts anderes, das wie ein Putzwerkzeug aus
-  STA-019 aussieht (Regeln 4, 22). (Nachweis: Bild `after-b-wash-*`; Messung des Rings um den Abfluss gegen den Boden auf jeder Stufe, mit und ohne Medien, im Anhang (Messung des nassen Bereichs um den Abfluss); `src/adapters/view3d/stable/props.test.js` (Block „baked light“, Boden am Abfluss dunkler als 1,5 m entfernt, kein Lichtschein auf dem Waschplatz), `src/adapters/view3d/stable/baked-light.test.js` (nasser Bereich um den Abfluss), `src/adapters/view3d/stable/decor-plan.test.js` (kein Lichtfleck am Boden des Waschplatzes))
+  STA-019 aussieht (Regeln 4, 22). (Nachweis: Bilder `after-b-wash-*` (Waschplatz mit Pferd) und `after-b-wet-*` (Waschplatz ohne Pferd: Wandregal mit Flaschen und Eimer sind dort frei zu sehen); Messung des Rings um den Abfluss gegen den Boden auf jeder Stufe, mit und ohne Medien, im Anhang (Messung des nassen Bereichs um den Abfluss); `src/adapters/view3d/stable/props.test.js` (Block „baked light“, Boden am Abfluss dunkler als 1,5 m entfernt, kein Lichtschein auf dem Waschplatz), `src/adapters/view3d/stable/baked-light.test.js` (nasser Bereich um den Abfluss), `src/adapters/view3d/stable/decor-plan.test.js` (kein Lichtfleck am Boden des Waschplatzes))
 - [x] Die Teile der Stufen sind genau die der Tabelle: Ein Test über den Szenengraphen (Zeichenbereich
   bzw. Sichtbarkeit je Stufe) zeigt auf „Niedrig" nur A, auf „Mittel" A + B, auf „Hoch" A + B + C;
   das Eingangs-Bild zeigt auf „Mittel" und „Hoch" Ballen,
@@ -370,6 +372,10 @@ unverändert.
 - [x] Im Hof liegen alle neuen Teile (B1, Blumenkübel, Hofpflaster als flacher Boden ausgenommen)
   außerhalb der freien Hof-Bereiche: Weg des Einzugs (x −2,5 … 0, z 1,4–2,6, y < 3) und
   Eingangsöffnung (x −0,1 … 0,1, z 0,5–3,5, y < 3) (Test über `decor-plan.js`) (Regeln 22, 26). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` (Block „free spaces“, Hof))
+- [x] Hinter der Eingangsöffnung endet die Welt für keine Kamera in der Gasse sichtbar: Jeder
+  Sichtstrahl aus der Gasse vor Box 1 durch die Öffnung trifft zuerst ein Teil (Hügelwand,
+  Flügel, Pflaster, Wiese oder ein Teil des Hofs), und die Schubkarre liegt in keiner Nahansicht
+  einer Box (Regeln 4, 22). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` (Test „surrounds the opening of the entrance with the view outside“ und Block „free spaces“, Nah-Kegel), Bilder `after-b-close-1-*` und `after-b-diag-*` (Nahansicht Box 1 und schräger Blick zum Eingang))
 - [x] (→ STA-013a, Körperstellen → STA-014b, Koordinator-Entscheid 2026-12-06: dort als eigenes Kriterium geführt) Aus den Kameras der Gasse und der Nahansicht von STA-013a (für jede Box; Nahansicht für Pferd
   und Pony und für die festen freien Bildbereiche bei 568 × 320 und 1280 × 800) trifft ein
   Sichtstrahl zu jeder Körperstelle, zum Maul, zu Krippe, Tränke, Füllstandsanzeige und Einstreu
@@ -401,7 +407,7 @@ unverändert.
   innen sind bündig (höchstens 3 cm) oder liegen über 2,4 m (Regeln 18, 21). (Nachweis: `src/adapters/view3d/stable/decor-plan.test.js` (`partViolations`, Block „free spaces“: Boden, Kopf-Bereich, Bündigkeit höchstens 3 cm, Wand-Teile über 2,4 m), `src/adapters/view3d/stable/placement.test.js` (kein Vertex von Pferd und Pony in einem Dekor-Teil))
 - [x] Die Prüfungen aus STA-012 zum Blick in die Box (Krippe, Tränke, Einstreu-Ecken, Seiten- und
   Rückwand, Füllstand) und zu Krippe und Tränke, die das Pferd nicht verdeckt, sind unverändert
-  grün (Regeln 6, 15). (Nachweis: Tests aus STA-012 zum Blick in die Box grün (Gate test); geändert ist nur die Lage der Einstreu-Ziele in „shows the inside of a box without its front, from the aisle“ (die vier Einstreu-Ziele liegen jetzt 0,15 m von den Wänden auf der Oberfläche des Kissens, per Strahl von oben gefunden, statt 0,1 m in fester Höhe 0,12 m, wegen des breiten weichen Rands), sie ist unter „Geänderte Test-Erwartungen“ im Anhang benannt)
+  grün (Regeln 6, 15). (Nachweis: Tests aus STA-012 zum Blick in die Box grün (Gate test); geändert ist nur die Lage der Einstreu-Ziele in „shows the inside of a box without its front, from the aisle“ (Ziele auf der Oberfläche des Kissens, die Ecken auch 0,1 m von den Wänden), siehe Anhang „Geänderte Test-Erwartungen“)
 - [x] Die drei Zustände der Box sind mit dem neuen Rand weiter auf einen Blick zu unterscheiden; die
   Tests der Einstreu aus STA-012 zu Leuchtdichte und Mist sind unverändert grün, die Prüfung der
   Höhe gilt weiter für die Fläche innerhalb des Rands; ein Wechsel zeigt den Rand passend zum
@@ -475,7 +481,7 @@ unverändert.
   Anpassung an die Speicher-Grenze des Geräts höchstens so groß wie die des Reitplatzes; die echte
   Geometrie mit der Dekoration bleibt im angesetzten Anteil (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Block „the stable never needs more memory than the arena“), Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md`)
 - [x] Welche Teile auf „Niedrig" vereinfacht wurden (Liste in „Budget"), steht mit den gemessenen
-  Dreiecken in der Mini-Spec (Regel 9). (Nachweis: `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Vereinfachungen auf Niedrig“ und die Abschnitte „Review-Runde 1“ bis „Review-Runde 3“))
+  Dreiecken in der Mini-Spec (Regel 9). (Nachweis: `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Vereinfachungen auf Niedrig“ die Abschnitte „Entscheidungen der Review-Runde 1“ bis „4“ und „… der abschließenden Fix-Runde“ sowie die Mini-Spec, Entscheidung „Vereinfachungen auf Niedrig“))
 - [x] Ohne Assets (Unit-Test): `createStableScene` mit `assets = null` und `loadTier = null` baut
   den vollständigen Stall dieses Tickets (alle Dekor-Teile der Stufe, Raster, gebackenes Licht,
   Fenster, Lampen, Einstreu-Rand; dieselben Meshes und Dreiecke wie mit Assets), jede Fläche mit
@@ -486,7 +492,7 @@ unverändert.
   und `stable-lamps` (Raster, Fensteröffnungen, Lampen-Umbau, Decke nach `stable-wood`), die
   Geometrie der Einstreu (Rand) und die Liste der Meshes und Attribute (neue Meshes, `aTint`,
   `aTintMask`). Kein Test wird abgeschwächt; die Liste der geänderten Erwartungen steht in der
-  Mini-Spec (Regeln 4, 9). (Nachweis: `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Geänderte Test-Erwartungen“, STA-025b-Liste); kein Test abgeschwächt, nur der Wert eines Test-Timeouts für den Wasser-Strahl auf 30 s angehoben (dort benannt))
+  Mini-Spec (Regeln 4, 9). (Nachweis: `docs/specs/pferdestall/STA-025-messwerte.md` (Abschnitt „Geänderte Test-Erwartungen“, STA-025b-Liste); kein Test abgeschwächt, geänderte Erwartungen und ein angehobener Test-Timeout stehen dort mit alt → neu und Grund)
 
 ### Bausteine
 - [x] Halfter mit Strick, Namensschild-Brett, Eimer, Heuballen, Strohballen und Schubkarre lassen
@@ -504,10 +510,32 @@ unverändert.
   und Geschmacksfragen blockieren das Ticket nicht.
 - Optische Feinheit: Das Rinnengitter (`gutterGrate` in `decor-plan.js`, `grateShape` in `decor.js`)
   wirkt wie eine gestrichelte Straßenmarkierung; nicht geändert, Zoe entscheidet am Gerät.
-- Frühere medium- und kleinere Befunde aus den Review-Runden 1 bis 4 bleiben als Feinschliff offen
-  (Entscheidungen und Versuche je Runde in `docs/specs/pferdestall/STA-025-messwerte.md`, Abschnitte
-  „Entscheidungen der Review-Runde 1“ bis „3“); Eimer, Feuerlöscher und Leuchten bleiben prozedural
-  (Modell-Pfad: STA-026).
+- Offene Befunde aus den Review-Runden 1 bis 4 und der abschließenden Fix-Runde (medium und
+  kleiner, Stand 2026-12-06; Entscheidungen und Versuche je Runde in
+  `docs/specs/pferdestall/STA-025-messwerte.md`, Abschnitte „Entscheidungen der Review-Runde 1“ bis
+  „4“ und „… der abschließenden Fix-Runde“):
+  - `props.js` (Trennwand-Rahmen, A20): keine Trittleiste an den Trennwänden (Vereinfachung gegenüber
+    A20, Runde 1).
+  - Boxenlicht, Tränken-Ecke (A2 gegen A3): etwas dunkler als nach STA-025a, Kriterium ≥ 0,3 hält
+    (Runden 2 und 3, Koordinator-Entscheid oben).
+  - `decor-plan.js` (`gutterGrate`, A4): auf „Niedrig“ nur der graue Streifen (Runde 3).
+  - `decor-plan.js` (Wandregal und Eimer, A19): hinter dem Pferd in der Kamera `wash` kaum zu sehen,
+    Beleg ist das Bild ohne Pferd (Runde 3).
+  - `props.js` / `layout.js` (Raster): obere Rückwand und Ziegelsockel von Eingang und Endwand sind
+    nicht gerastert (Runde 3).
+  - `decor.js` (`treeShape`) und `decor-plan.js` (`entrance.tree.*`): die Bäume im Ausblick wirken wie
+    Kugeln auf langem Stab und stehen am Rand des Pflasters; Vorschlag: kürzerer, dickerer Stamm,
+    zwei bis drei Kronen, Bäume auf das Hügelband (Zoe entscheidet).
+  - `decor.js` (`catShape`): die Katze wirkt klein und eher wie ein Fuchs; Vorschlag: größer, runder
+    eingerollt mit dem Schwanz um den Körper, zweifarbig (Zoe entscheidet).
+  - `decor.js` (`nestShape`): das Schwalbennest wirkt wie eine Tasse auf einem Brett; Vorschlag:
+    dunklere, rauere Halbschale dicht unter dem Balken, Brett tiefer.
+  - `decor.js` (`planterShape`): die Pflanzen wirken aus dem Eingang wie grüne Pyramiden; Vorschlag:
+    weniger, größere Blüten über dem Laub oder ein rundlicher Busch.
+  - Optische Feinheit: das Rinnengitter (`gutterGrate` in `decor-plan.js`, `grateShape` in `decor.js`)
+    wirkt wie eine gestrichelte Straßenmarkierung; nicht geändert (Zoe entscheidet am Gerät).
+- Eimer, Feuerlöscher und Leuchten bleiben prozedural (Modell-Pfad: STA-026). Das Aufräumen der
+  gemeinsamen Quad-Hilfen in `decor.js` ist erledigt (`rect` und `frame` im Builder, Fix-Runde).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regel 4 (ergänzt um die Ausstattung als Dekoration),

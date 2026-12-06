@@ -1,6 +1,8 @@
 // Plan of the decoration of the stable (STA-025b): where every extra thing stands, how big it is and
-// from which graphics level on it is drawn. Pure: no three.js, no DOM, no state; it takes its
-// numbers from layout.js only. The shapes of the things are made in decor.js (DECOR_SHAPES).
+// from which graphics level on it is drawn. Pure: no three.js, no DOM, no state. The building
+// numbers (box and aisle sizes, the wash bay, the windows) come from layout.js; what is written
+// here as a number are the fixed rules of the design (positions of the things, free spaces of
+// the cameras). The shapes of the things are made in decor.js (DECOR_SHAPES).
 //
 //   decorParts(level)       the static parts of the level as boxes { name, material, min, max,
 //                           shape, prio, ... } in the format of stableParts(); `prio` is 'A' (all
@@ -9,6 +11,8 @@
 //   frontDecorParts()       the parts on the left plate of a front (name board, hook, halter and
 //                           rope), relative to x0 = 0 (they are an instanced mesh, one per box)
 //   HALTER_COLORS           the colour (sRGB hex) of the halter of box 1 .. 8
+//   BALE_SIZE, TRIM_WOOD    the size of a bale (x length, y height, z depth) and the colour of the
+//                           trim wood (decor.js uses the same values)
 //   partViolations(part)    which rules of the free spaces a part breaks (an empty list is good)
 //
 // Materials: shell, wood, metal, light (unlit), paving, bales (straw texture), glow (additive).
@@ -31,7 +35,11 @@ export const HALTER_COLORS = Object.freeze([
 export const BOARD_WINDOW = Object.freeze({ dx0: 0.4, dx1: 0.7, y0: 1.9, y1: 2.12, zMax: 0.1 });
 
 const DARK_WOOD = 0x4a3426;
-const HAY_BALE = Object.freeze({ x: 0.9, y: 0.35, z: 0.45 });
+/** The colour of the trim wood (sills, rails, rack bars, handles). */
+export const TRIM_WOOD = 0x6b4a30;
+/** The size of a bale, hay and straw alike (x length, y height, z depth). */
+export const BALE_SIZE = Object.freeze({ x: 0.9, y: 0.35, z: 0.45 });
+const GRASS = 0x7fae62;
 
 const make = (name, material, min, max, prio, shape, extra = {}) =>
   Object.freeze({
@@ -57,7 +65,7 @@ function allParts() {
   for (let i = 0; i <= BOX_COUNT; i += 1) {
     const [a, b] = aisleWindowX(i);
     const { y0, y1 } = AISLE_WINDOW;
-    const z = [3.985, 4.06];
+    const z = [L.aisle.z1 - 0.015, L.aisle.z1 + 0.06];
     const wood = (suffix, [x0, yy0, x1, yy1], seen) =>
       add(`window.${i}.${suffix}`, 'wood', [x0, yy0, z[0]], [x1, yy1, z[1]], 'A', 'box', {
         ...onlySeen(...seen),
@@ -70,10 +78,18 @@ function allParts() {
     const mid = (a + b) / 2;
     wood('mullion', [mid - 0.02, y0 + 0.06, mid + 0.02, y1 - 0.06], ['nz']);
     wood('transom', [a + 0.06, 2.03, b - 0.06, 2.07], ['nz']);
-    add(`window.${i}.sill`, 'wood', [a - 0.05, 1.45, 3.95], [b + 0.05, 1.5, 4.06], 'A', 'box', {
-      ...onlySeen('nz', 'py', 'px', 'nx'),
-      color: 0x6b4a30,
-    });
+    add(
+      `window.${i}.sill`,
+      'wood',
+      [a - 0.05, 1.45, L.aisle.z1 - 0.05],
+      [b + 0.05, 1.5, L.aisle.z1 + 0.06],
+      'A',
+      'box',
+      {
+        ...onlySeen('nz', 'py', 'px', 'nx'),
+        color: TRIM_WOOD,
+      },
+    );
   }
 
   // --- gutter, trim, light band, entrance --------------------------------------------------------
@@ -88,15 +104,22 @@ function allParts() {
   });
   add('plinthTrim', 'wood', [0, 1.2, 3.97], [L.aisle.x1, 1.26, 4.0], 'A', 'box', {
     ...onlySeen('nz', 'py'),
-    color: 0x6b4a30,
+    color: TRIM_WOOD,
   });
   add('ceilingBand', 'light', [0.3, 3.59, 1.7], [L.aisle.x1 - 0.3, 3.6, 2.3], 'A', 'box', {
     ...onlySeen('ny'),
     color: 0xfff4d6,
   });
+  // the yard is outside: its paving does not take the baked light of the building (`unbaked`);
+  // round it lies the meadow up to the view outside, so that nothing shows the background
   add('yard.paving', 'paving', [-4.2, -0.1, -1.0], [0, 0, 5.0], 'A', 'box', {
     ...onlySeen('py'),
     color: 0xaeb0b2,
+    unbaked: true,
+  });
+  add('yard.meadow', 'light', [-4.2, -0.12, -4.6], [-0.1, -0.02, 7.0], 'A', 'box', {
+    ...onlySeen('py'),
+    color: GRASS,
   });
   add('entrance.horseshoe', 'metal', [0, 3.1, 1.85], [0.03, 3.35, 2.15], 'A', 'horseshoe', {
     facing: 'px',
@@ -218,20 +241,22 @@ function allParts() {
   ];
   stack.forEach(([layer, side, kind], k) => {
     const x = -2.05 + (layer === 1 ? 0.07 : 0) - (layer === 2 ? 0.04 : 0);
-    const z = 2.65 + side * HAY_BALE.z;
+    const z = 2.65 + side * BALE_SIZE.z;
     add(
       `bale.${k}`,
       'bales',
-      [x, layer * HAY_BALE.y, z],
-      [x + HAY_BALE.x, (layer + 1) * HAY_BALE.y, z + HAY_BALE.z],
+      [x, layer * BALE_SIZE.y, z],
+      [x + BALE_SIZE.x, (layer + 1) * BALE_SIZE.y, z + BALE_SIZE.z],
       'B',
       kind === 'hay' ? 'hayBale' : 'strawBale',
     );
   });
-  // it stands with its length along z, so that the entrance camera sees the wheel at its side
-  add('wheelbarrow', 'metal', [-2.1, 0, 0.1], [-1.5, 0.6, 1.3], 'B', 'wheelbarrow');
-  add('planter.0', 'metal', [-0.95, 0, 0.6], [-0.45, 0.55, 1.05], 'B', 'planter');
-  add('planter.1', 'metal', [-0.95, 0, 2.95], [-0.45, 0.55, 3.4], 'B', 'planter');
+  // it stands with its length along z, so that the entrance camera sees the wheel at its side, far
+  // out at the west of the yard: no close view of a box reaches it (it would look like an offer to
+  // muck out, which is a later game action)
+  add('wheelbarrow', 'metal', [-3.8, 0, -0.1], [-3.2, 0.6, 1.1], 'B', 'wheelbarrow');
+  add('planter.0', 'metal', [-0.95, 0, 0.6], [-0.45, 0.55, 1.05], 'B', 'planter', { seed: 0 });
+  add('planter.1', 'metal', [-0.95, 0, 2.95], [-0.45, 0.55, 3.4], 'B', 'planter', { seed: 1 });
   // light on the floor under the lamps and inside the entrance, and a halo at every lamp
   for (let i = 0; i < BOX_COUNT + 1; i += 2) {
     const c = 1.75 + i * PITCH;
@@ -305,12 +330,13 @@ const gapX = (g) => [AISLE_GAP.x0 + g * PITCH, AISLE_GAP.x1 + g * PITCH];
 
 const PLAN = Object.freeze(allParts());
 
-/** A part as the level draws it: the racks carry fewer halters, the bucket fewer sides and the extinguisher no lever on low (budget). */
+/** A part as the level draws it: on low the racks carry fewer halters, the bucket fewer sides, the extinguisher has no lever and the view outside one ridge of hills (budget). */
 function levelPart(part, level) {
   const low = level === 'low';
   if (part.shape === 'halterRack') return Object.freeze({ ...part, halters: low ? 2 : 3 });
   if (part.shape === 'bucket') return Object.freeze({ ...part, sides: low ? 8 : 12 });
   if (part.shape === 'extinguisher') return Object.freeze({ ...part, lever: !low });
+  if (part.shape === 'outlook') return Object.freeze({ ...part, ridges: low ? 1 : 2 });
   return part;
 }
 

@@ -897,8 +897,10 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   Rasters an den Mitten der Lichtflecken (Gassenboden in Spalten an x0 und x0 + 1,8, Zeilen an z
   0; 0,3; 2,0; 3,6; 4,0), weiter ohne Echtzeit-Schatten, Punktlichter, Nebel, Normal-Karten und
   Umgebungs-Karte. Stufen-Regel: gleiche Teile auf jeder Stufe, außer Halme, Effekt-Pools, Raster
-  der Putz-, Holz- und Deckenflächen (auf „Niedrig" gröber), Dekoration der Stufen B und C und
-  Texturen je Stufe. Ab STA-025a: statische Dreiecke 8 000 / 9 500 / 9 500, Dreiecke gesamt 42 500
+  der Putz-, Holz- und Deckenflächen (auf „Niedrig" gröber), Dekoration der Stufen B und C,
+  Texturen je Stufe und die Formvarianten einzelner Teile (`levelPart` in `decor-plan.js`: Halfterleisten
+  mit 2 / 3 Halftern, Eimer mit 8 / 12 Seiten, Feuerlöscher ohne / mit Hebel, Ausblick mit 1 / 2
+  Hügelketten; Rinnengitter und Ring um den Abfluss erst ab „Mittel"). Ab STA-025a: statische Dreiecke 8 000 / 9 500 / 9 500, Dreiecke gesamt 42 500
   / 51 500 / 110 500, Draw Calls des Stalls ohne Pferde, mit laufenden Effekten 22 / 26 / 30
   (STA-025b erhöht sie nicht); `estimateStableMB` zählt die Texturen der Stufe aus
   `stableAssetPlan(level)`. Shader-Programme: alle neuen Materialien nutzen Programme, die es schon

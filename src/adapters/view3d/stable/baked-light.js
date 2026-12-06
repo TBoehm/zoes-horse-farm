@@ -114,7 +114,7 @@ function floorLight(p) {
       windowSpot.gain * spotAt(p.x - x, p.z - AISLE_LIGHT_ROWS.window, windowSpot.radius),
     );
   for (const c of [0, 1, 2]) f[c] += window * windowSpot.color[c];
-  // edges: z = 0 (fronts), z = 4 (aisle wall), and the walls of the wash bay
+  // edges: z = 0 (fronts) and z = 4 (aisle wall); the wash bay is darkened at the same two lines
   const edgeDistance = Math.min(Math.abs(p.z - 0), Math.abs(L.aisle.z1 - p.z));
   const k = 1 - (1 - floorEdge.dark) * (1 - smooth(clamp01(edgeDistance / floorEdge.reach)));
   for (const c of [0, 1, 2]) f[c] *= k;
