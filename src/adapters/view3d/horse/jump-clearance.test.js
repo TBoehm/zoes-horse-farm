@@ -58,9 +58,11 @@ function segDist(p, a, b) {
 }
 
 const LEG_BONES = /^(L|R)(scapula|humerus|forearm|fcannon|fpastern|femur|tibia|hcannon|hpastern)$/;
-// A lower leg that swings through the pole in the landing or take-off of a close approach: the
-// riding horse does it by up to 4.7 cm (measured, STA-009); the pony stays within the same bound
-// and never goes beyond the axis of the pole.
+// OPEN DECISION (A18 asks for 0): a lower leg swings through the pole in the landing or take-off
+// of a close approach, because the hooves land 4-16 cm behind the pole (from the simulation). The
+// riding horse does it by up to 4.6 cm (measured, STA-009), the pony by 4.7 cm; both stay short of
+// the axis of the pole. The coordination decides whether this bound is accepted (and changes A18)
+// or the simulation moves the landing; until then the bound keeps the pony from getting worse.
 const LEG_INTRUSION = 0.05;
 const PASTERNS = ['Lfpastern', 'Rfpastern', 'Lhpastern', 'Rhpastern'];
 

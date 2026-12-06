@@ -393,12 +393,11 @@ export function standingLength(size) {
     const { hair, bare } = splitHair(geometry);
     let front = -Infinity;
     let rear = Infinity;
-    let rearTail = Infinity;
     for (const i of bare) {
       front = Math.max(front, zOf(i));
       rear = Math.min(rear, zOf(i));
     }
-    rearTail = rear;
+    let rearTail = rear;
     for (const i of hair) rearTail = Math.min(rearTail, zOf(i));
     return Object.freeze({
       total: front - rear,

@@ -6,7 +6,9 @@ import { createGpuTracker } from '../../../../tests/support/gpu-tracker.js';
 import { sceneStats } from '../../../../tests/support/scene-stats.js';
 import { createRng } from '../textures.js';
 import { createGeometryCache } from './geometry-cache.js';
+import { bitRingPoint, reinRestPoint } from './geometry.js';
 import { createHorse } from './index.js';
+import { profileFor, restPoint } from './profile.js';
 import { horseTriangles } from './render-metrics.js';
 
 const HALT = { gait: 'halt', speed: 0, turnRate: 0, y: 0 };
@@ -357,5 +359,69 @@ describe('change of the size', () => {
     expect(maxDiff(shownPositions(horse, 7), shownPositions(other, 7))).toBeLessThan(1e-3);
     horse.dispose();
     other.dispose();
+  });
+});
+
+// A21: the bit rings and the resting point of the reins are the reference-space points carried
+// through `place` of the size (not the points of the horse), and they stay in their bones.
+describe('the anchors of the reins follow the size', () => {
+  const SEG = 10;
+  const SIDES = 4;
+  const centre = (mesh, rein, ring) => {
+    const p = mesh.geometry.attributes.position.array;
+    const out = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    for (let j = 0; j < SIDES; j++) {
+      const k = (rein * (SEG + 1) * SIDES + ring * SIDES + j) * 3;
+      out.add(v.set(p[k], p[k + 1], p[k + 2]));
+    }
+    return out.divideScalar(SIDES).applyMatrix4(mesh.matrixWorld);
+  };
+  /** A reference-space point in the space of the size, carried through the bone like the skin. */
+  const carried = (horse, bone, anchor, point) => {
+    const profile = profileFor(horse.appearanceSize);
+    const rest = new THREE.Vector3(...restPoint(profile, point.toArray()));
+    const origin = new THREE.Vector3(...profile.rest[anchor]);
+    return rest.sub(origin).applyMatrix4(horse.bones[bone].matrixWorld);
+  };
+
+  function check(horse, size) {
+    horse.appearanceSize = size;
+    horse.update(DT, HALT);
+    horse.object.updateMatrixWorld(true);
+    const mesh = horse.object.getObjectByName('horse-reins');
+    for (const [rein, side] of [
+      [0, 1],
+      [1, -1],
+    ]) {
+      const bit = carried(horse, 'head', 'head', bitRingPoint(side));
+      const rest = carried(horse, 'spineFront', 'spineFront', reinRestPoint(side));
+      expect(centre(mesh, rein, 0).distanceTo(bit)).toBeLessThan(1e-3);
+      expect(centre(mesh, rein, SEG).distanceTo(rest)).toBeLessThan(1e-3);
+    }
+  }
+
+  it.each(['horse', 'pony'])(
+    'size %s: bit and resting point are place(...) of the points',
+    (size) => {
+      const horse = createHorse({ size, quality: 'low', rider: false });
+      check(horse, size);
+      horse.dispose();
+    },
+  );
+
+  it('after setAppearance to the pony they are the pony points, not the horse points', () => {
+    const horse = createHorse({ quality: 'low', rider: false });
+    horse.setAppearance({ size: 'pony' });
+    check(horse, 'pony');
+    const horsePoint = carried(
+      { ...horse, appearanceSize: 'horse', bones: horse.bones },
+      'head',
+      'head',
+      bitRingPoint(1),
+    );
+    const mesh = horse.object.getObjectByName('horse-reins');
+    expect(centre(mesh, 0, 0).distanceTo(horsePoint)).toBeGreaterThan(0.02);
+    horse.dispose();
   });
 });

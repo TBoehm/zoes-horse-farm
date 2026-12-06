@@ -159,7 +159,7 @@ export const PROFILES = deepFreeze({
     seat: [...SADDLE_SEAT],
     hair: { ...HORSE_HAIR, tailExtra: [] },
     earScale: 1,
-    // length of the leg (shoulder joint to hoof) against the horse; the cadence follows from it
+    // length of the leg (shoulder joint to hoof) against the horse; the meters of the legs scale with it
     legScale: 1,
     cadence: 1,
     // factor on the soft zone of the leg reach (index.js)
