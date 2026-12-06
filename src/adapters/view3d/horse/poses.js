@@ -98,7 +98,7 @@ export const STOP_POSE = pose(
 // the hooves go with the length of the body (BODY_Z of profile.js, the ratio of the placed to the
 // reference z of the hooves), the heights with the length of the legs (profile.legScale), the pivot
 // of the body pitch with the length; angles stay. `profile.jump.hindLift` raises the hind hooves
-// in the flight (keys J = 1.5, 2.0, 2.5) so that the shorter pony body clears the pole.
+// in the flight (keys J = 1.5, 2.0, 2.5), a hook for STA-015 (0 for both sizes today).
 const LIFT_KEYS = [3, 4, 5];
 const sizedPoses = new WeakMap();
 

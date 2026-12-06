@@ -12,7 +12,7 @@
 // from them through `place`, a smooth, invertible map (see docs/specs/pferdestall/architecture.md,
 // "Festlegungen zum Pony-Körperbau"). These are display constants (like DETAIL and GAITS), not game
 // values: those stay in domain/sim/tuning.js.
-import { REST } from './anatomy.js';
+import { REST, SADDLE_SEAT } from './anatomy.js';
 import { smoothstep } from './math.js';
 
 // --- the map of the pony ------------------------------------------------------------------------
@@ -57,7 +57,7 @@ function mapY(y) {
 // HEAD_BAND (m) in front of the plane through the poll with the normal HEAD_PLANE: the bisector
 // of the end tangent of the neck and the axis of the head (the head hangs 55° below the tangent of
 // the neck, so a plane normal to that tangent would cut the head).
-const HEAD_SCALE = 0.85;
+const HEAD_SCALE = 0.8;
 const HEAD_BAND = 0.12;
 const HEAD_ANGLE = (55 * Math.PI) / 180;
 const NECK_END = [0, 0.15, 0.165]; // last segment of the neck curve (neck.js), direction only
@@ -101,8 +101,6 @@ function placePony(p, out) {
 
 // --- profiles -----------------------------------------------------------------------------------
 
-const SEAT = [0, 1.63, 0.08]; // rider's seat point of the horse (skeleton.js SADDLE_SEAT)
-
 const clone = (v) =>
   Array.isArray(v)
     ? v.map(clone)
@@ -118,26 +116,16 @@ function deepFreeze(value) {
   return value;
 }
 
-const tmp = { x: 0, y: 0, z: 0 };
 /** `[x, y, z]` of the reference space in the space of `profile` (a new array). */
 export function restPoint(profile, a) {
   if (!profile.place) return [a[0], a[1], a[2]];
-  tmp.x = a[0];
-  tmp.y = a[1];
-  tmp.z = a[2];
-  profile.place(tmp, tmp);
-  return [tmp.x, tmp.y, tmp.z];
+  const p = profile.place({ x: a[0], y: a[1], z: a[2] }, { x: 0, y: 0, z: 0 });
+  return [p.x, p.y, p.z];
 }
 
 /** The rest pose (shape of REST) of the pony: every point of REST through `place`. */
 function placedRest(rest, place) {
-  const at = (a) => {
-    tmp.x = a[0];
-    tmp.y = a[1];
-    tmp.z = a[2];
-    place(tmp, tmp);
-    return [tmp.x, tmp.y, tmp.z];
-  };
+  const at = (a) => restPoint({ place }, a);
   const out = {};
   for (const [k, v] of Object.entries(rest)) {
     if (Array.isArray(v) && typeof v[0] === 'number') out[k] = at(v);
@@ -168,7 +156,7 @@ export const PROFILES = deepFreeze({
     size: 'horse',
     place: null,
     rest: clone(REST),
-    seat: [...SEAT],
+    seat: [...SADDLE_SEAT],
     hair: { ...HORSE_HAIR, tailExtra: [] },
     earScale: 1,
     // length of the leg (shoulder joint to hoof) against the horse; the cadence follows from it
@@ -182,7 +170,7 @@ export const PROFILES = deepFreeze({
     size: 'pony',
     place: placePony,
     rest: PONY_REST,
-    seat: restPoint({ place: placePony }, SEAT),
+    seat: restPoint({ place: placePony }, SADDLE_SEAT),
     hair: {
       maneThickness: 1.8,
       maneFall: 0.35,
@@ -202,8 +190,9 @@ export const PROFILES = deepFreeze({
     cadence: 1,
     // Factor on the soft zone of the leg reach (index.js). The shorter leg turns its joints further
     // for the same hoof path, and the joint limits of rule 24 lag it behind the pole in a close
-    // take-off; a zone of 1.28 times the scaled one (measured sweep 1.0-1.75: 1.25-1.3 keeps the hooves within 0.15 m
-    // of the pole at every distance at 60 and 30 fps) keeps the legs ahead of the limits.
+    // take-off; a zone of 1.28 times the scaled one (measured sweep 1.0-1.75: 1.25-1.3 keeps the
+    // hooves within 0.15 m of the pole at every distance at 60 and 30 fps) keeps the legs ahead of
+    // the limits.
     softReach: 1.28 * PONY_LEG_SCALE,
     jump: { hindLift: 0 },
   },

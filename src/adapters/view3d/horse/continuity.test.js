@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createRng } from '../textures.js';
 import { createHorse } from './index.js';
 import { createMotion, stepMotion } from './motion.js';
-import { PROFILES, profileFor } from './profile.js';
+import { PROFILES } from './profile.js';
 
 // every test of the animation runs for both sizes with the same limits (STA-009)
 const SIZES = ['horse', 'pony'];
@@ -56,7 +56,7 @@ vi.mock('./ik.js', async (importOriginal) => {
     },
   };
 });
-import { measureKnocked } from '../../../../tests/support/knock-helper.js';
+import { measureKnocked, restPoints } from '../../../../tests/support/knock-helper.js';
 import {
   FRAME,
   SEQUENCES,
@@ -264,16 +264,6 @@ describe('canter lead change', () => {
 
 const LEG_BONES = /^(L|R)(scapula|humerus|forearm|fcannon|fpastern|femur|tibia|hcannon|hpastern)$/;
 const PASTERN = ['Lfpastern', 'Rfpastern', 'Lhpastern', 'Rhpastern'];
-/** Rest hoof and fetlock points per leg (LF, RF, LH, RH) of a size. */
-function restPoints(size) {
-  const R = profileFor(size).rest;
-  const legs = [R.front, R.front, R.hind, R.hind];
-  const point = (name) =>
-    legs.map(
-      (l, i) => new THREE.Vector3(i % 2 === 0 ? l[name][0] : -l[name][0], l[name][1], l[name][2]),
-    );
-  return { hoof: point('hoof'), fetlock: point('fetlock') };
-}
 
 // Bones that carry no leg may turn this much per frame, leg joints more (the canter folds the
 // carpus by 100° in a tenth of a second). The old animation reached 1.0-1.2 rad on leg joints.

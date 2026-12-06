@@ -63,7 +63,6 @@ export function lidPole(side, angle) {
   return eyeGaze(side).multiplyScalar(Math.cos(angle)).addScaledVector(UP, Math.sin(angle));
 }
 
-export const SADDLE_SEAT = new THREE.Vector3(0, 1.63, 0.08); // rider's seat point
 export const EAR_ANCHOR = () => headPoint(0.03, 0.14, 0); // between the ears
 
 const v = (a) => new THREE.Vector3(a[0], a[1], a[2]);

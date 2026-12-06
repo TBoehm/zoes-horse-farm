@@ -3,9 +3,8 @@
 // The tests compare the table with the real geometries; when the geometry changes, the test fails
 // and the numbers here are corrected.
 //
-//   HORSE_GEOMETRY[size][part][detail] = { vertices, triangles, bytes }   (sizes 'horse', 'pony';
-//                                         bytes = all attribute
-//                                         buffers + index)
+//   HORSE_GEOMETRY[size][part][detail] = { vertices, triangles, bytes }
+//                                         (sizes 'horse', 'pony'; bytes = all attribute buffers + index)
 //   horseTriangles({ size, tier, detail, tack })   triangles of one horse (without the rider)
 //   horseDrawCalls({ tier, tack })                 draw calls of one horse
 //   horseGeometryBytes(horses)                     GPU bytes of a group of horses, shared geometry

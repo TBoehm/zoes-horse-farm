@@ -82,7 +82,7 @@ describe('the pony draws in every combination', () => {
     }
   }
 
-  it('the pony is lower than the horse: its highest point is more than 0.2 m lower', () => {
+  it('the pony is lower than the horse: its highest point is at least 0.25 m lower', () => {
     const pony = createHorse({ size: 'pony', ...BARE, quality: 'low', tier: 'calm' });
     const p = shownPositions(pony);
     let top = -Infinity;
@@ -157,7 +157,7 @@ describe('shared geometry', () => {
     return { cache, scene, horses };
   };
 
-  it('8 ponys share one geometry object and one GPU upload', () => {
+  it('8 ponies share one geometry object and one GPU upload', () => {
     const { cache, scene, horses } = herd(Array(8).fill('pony'), { quality: 'medium' });
     expect(new Set(horses.map((h) => bodyOf(h).geometry)).size).toBe(1);
     expect(cache.count({ part: 'body', detail: 'medium', size: 'pony' })).toBe(8);
@@ -168,7 +168,7 @@ describe('shared geometry', () => {
     cache.dispose();
   });
 
-  it('4 horses and 4 ponys: one entry for each size', () => {
+  it('4 horses and 4 ponies: one entry for each size', () => {
     const { cache, horses } = herd(
       ['horse', 'pony', 'horse', 'pony', 'horse', 'pony', 'horse', 'pony'],
       {
@@ -185,7 +185,7 @@ describe('shared geometry', () => {
     cache.dispose();
   });
 
-  it('8 calm ponys draw one baked geometry', () => {
+  it('8 calm ponies draw one baked geometry', () => {
     const { cache, horses } = herd(Array(8).fill('pony'), { quality: 'high', tier: 'calm' });
     expect(new Set(horses.map((h) => calmOf(h).geometry)).size).toBe(1);
     expect(cache.count({ part: 'calmBody', detail: 'low', size: 'pony' })).toBe(8);

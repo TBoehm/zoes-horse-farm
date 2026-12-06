@@ -223,7 +223,7 @@ describe('the pony moves as visibly as the horse', () => {
           const progress = p < 0.2 ? p / 0.2 : p < 0.75 ? (p - 0.2) / 0.55 : (p - 0.75) / 0.25;
           return { gait: 'canter', speed: 5, turnRate: 0, y, jump: { phase, progress } };
         },
-        1.0 * 3 + 0.0,
+        3,
         (h, i) => {
           if (i < 120 || i > 180) return;
           widen(pitch, h.object.getObjectByName('root').rotation.x);
@@ -349,7 +349,7 @@ describe('hair of the pony does not reach into the body', () => {
     const v = new THREE.Vector3();
     for (let i = 0; i < 600; i++) {
       horse.update(FRAME, { turnRate: i > 300 ? 0.4 : 0, y: 0, ...state });
-      if (i % 40 !== 39) continue;
+      if (i % 5 !== 4) continue;
       horse.object.updateMatrixWorld(true);
       const baked = (mesh) =>
         bakeSkinnedGeometry(mesh.geometry, mesh).applyMatrix4(mesh.matrixWorld);
@@ -363,7 +363,7 @@ describe('hair of the pony does not reach into the body', () => {
         { geo: baked(horse.rider.object.getObjectByName('rider-body')), keep: () => true },
       ];
       const pos = bodyGeo.attributes.position;
-      for (let h = 0; h < pos.count; h += 2) {
+      for (let h = 0; h < pos.count; h++) {
         if (!isHair(h)) continue;
         p.fromBufferAttribute(pos, h);
         let best = Infinity;
@@ -386,7 +386,9 @@ describe('hair of the pony does not reach into the body', () => {
             }
           }
         }
-        worst = Math.min(worst, depth);
+        // The sign of the nearest triangle only means 'inside' close to the surface: a hair tip that
+        // hangs more than 10 cm from every surface (the tail end next to a hind leg) is outside.
+        if (best < 0.1 * 0.1) worst = Math.min(worst, depth);
       }
     }
     horse.dispose();
@@ -563,10 +565,141 @@ describe('rider on the pony', () => {
     120000,
   );
 
+  const GAITS_A24 = [
+    ['halt', { gait: 'halt', speed: 0 }],
+    ['walk', { gait: 'walk', speed: 1.6 }],
+    ['trot', { gait: 'trot', speed: 3.2 }],
+    ['canter', { gait: 'canter', speed: 6 }],
+  ];
+
+  /** The baked bare body (no hair) of a horse in world space: positions and normals. */
+  function bareBody(horse) {
+    const m = horse.object.getObjectByName('horse-body');
+    const geo = bakeSkinnedGeometry(m.geometry, m).applyMatrix4(m.matrixWorld);
+    const mat = geo.attributes.aMat.array;
+    const keep = [];
+    for (let j = 0; j < geo.attributes.position.count; j++) if (mat[j * 4] < 0.5) keep.push(j);
+    return { geo, keep };
+  }
+
+  /**
+   * Leg vertices of the rider (skin weight on the thigh or shin bones): the smallest distance to the
+   * bare body, and the deepest one inside it along the surface normal of the nearest body vertex.
+   */
+  function legContact(size, state) {
+    const horse = make(size);
+    for (let i = 0; i < 150; i++) horse.update(FRAME, { turnRate: 0, y: 0, ...state });
+    horse.object.updateMatrixWorld(true);
+    const { geo, keep } = bareBody(horse);
+    const rm = horse.rider.object.getObjectByName('rider-body');
+    const rider = bakeSkinnedGeometry(rm.geometry, rm).applyMatrix4(rm.matrixWorld);
+    const legIds = new Set(
+      rm.skeleton.bones
+        .map((b, k) => (/(thigh|shin)/i.test(b.name) ? k : -1))
+        .filter((k) => k >= 0),
+    );
+    expect(legIds.size).toBe(4);
+    const si = rm.geometry.attributes.skinIndex.array;
+    const sw = rm.geometry.attributes.skinWeight.array;
+    const rp = rider.attributes.position;
+    const bp = geo.attributes.position;
+    const bn = geo.attributes.normal;
+    const p = new THREE.Vector3();
+    const q = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    let gap = Infinity;
+    let depth = Infinity;
+    let counted = 0;
+    for (let i = 0; i < rp.count; i++) {
+      let w = 0;
+      for (let k = 0; k < 4; k++) if (legIds.has(si[i * 4 + k])) w += sw[i * 4 + k];
+      if (w < 0.5) continue;
+      counted++;
+      p.fromBufferAttribute(rp, i);
+      let best = Infinity;
+      let bestJ = -1;
+      for (const j of keep) {
+        q.fromBufferAttribute(bp, j);
+        const d = p.distanceToSquared(q);
+        if (d < best) {
+          best = d;
+          bestJ = j;
+        }
+      }
+      gap = Math.min(gap, Math.sqrt(best));
+      if (best < 0.1 * 0.1) {
+        q.fromBufferAttribute(bp, bestJ);
+        n.fromBufferAttribute(bn, bestJ).normalize();
+        depth = Math.min(depth, p.clone().sub(q).dot(n));
+      }
+    }
+    horse.dispose();
+    expect(counted).toBeGreaterThan(50);
+    return { gap, depth };
+  }
+
+  it.each(GAITS_A24)(
+    'the legs of the rider lie against the trunk and do not sink into it (%s)',
+    (_, state) => {
+      const h = legContact('horse', state);
+      const p = legContact('pony', state);
+      // the narrower trunk of the pony may take the legs at most 2 cm further from the vertices
+      expect(p.gap).toBeLessThanOrEqual(h.gap + 0.02);
+      expect(p.depth).toBeGreaterThanOrEqual(-0.01);
+    },
+    120000,
+  );
+
+  /** Deepest rein vertex inside the bare body (m, negative), sampled over 2.5 s. */
+  function reinDepth(size, state) {
+    const horse = make(size);
+    let worst = Infinity;
+    const p = new THREE.Vector3();
+    const q = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    for (let f = 0; f < 150; f++) {
+      horse.update(FRAME, { turnRate: 0, y: 0, ...state });
+      if (f % 10 !== 9) continue;
+      horse.object.updateMatrixWorld(true);
+      const { geo, keep } = bareBody(horse);
+      const reins = horse.object.getObjectByName('horse-reins');
+      const rp = reins.geometry.attributes.position;
+      const bp = geo.attributes.position;
+      const bn = geo.attributes.normal;
+      for (let i = 0; i < rp.count; i++) {
+        p.fromBufferAttribute(rp, i).applyMatrix4(reins.matrixWorld);
+        let best = Infinity;
+        let depth = 0;
+        for (const j of keep) {
+          q.fromBufferAttribute(bp, j);
+          const d = p.distanceToSquared(q);
+          if (d < best) {
+            best = d;
+            n.fromBufferAttribute(bn, j).normalize();
+            depth = p.clone().sub(q).dot(n);
+          }
+        }
+        if (best < 0.1 * 0.1) worst = Math.min(worst, depth);
+      }
+    }
+    horse.dispose();
+    return worst;
+  }
+
+  it.each(GAITS_A24)(
+    'the reins run from the bit to the hands without going through the neck (%s)',
+    (_, state) => {
+      const h = reinDepth('horse', state);
+      const p = reinDepth('pony', state);
+      // the deepest point is the bit end in the mouth; the pony must not be deeper than the horse
+      expect(p).toBeGreaterThanOrEqual(h - 0.01);
+    },
+    120000,
+  );
+
   it('in the jump the hands go forward and down to the neck, as far as on the horse (+2 cm)', () => {
     function hand(size) {
       const horse = make(size);
-      const free = new THREE.Vector3();
       const seen = { ride: null, release: null, neckGap: Infinity };
       const neck = horse.object.getObjectByName('neck3');
       const p = new THREE.Vector3();
@@ -590,7 +723,6 @@ describe('rider on the pony', () => {
           seen.neckGap = Math.min(seen.neckGap, p.distanceTo(q));
           if (!seen.release || local.z > seen.release.z) seen.release = local.clone();
         }
-        free.copy(local);
       }
       horse.dispose();
       return seen;
@@ -598,7 +730,7 @@ describe('rider on the pony', () => {
     const h = hand('horse');
     const p = hand('pony');
     expect(p.release.z).toBeGreaterThan(p.ride.z);
-    expect(p.release.y).toBeLessThan(p.ride.y + 0.05);
+    expect(p.release.y).toBeLessThan(p.ride.y);
     expect(p.neckGap).toBeLessThanOrEqual(h.neckGap + 0.02);
   }, 60000);
 });

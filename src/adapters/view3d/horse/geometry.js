@@ -462,6 +462,9 @@ const TAILT = table([
   [1.0, 0.03],
 ]);
 
+// Lowest rest height of long hair (above the painted leg-wrap band of material.js)
+const HAIR_REST_Y_MIN = 0.46;
+
 function makeTail(hair) {
   const curve = new THREE.CatmullRomCurve3(
     [...TAIL_PTS, ...hair.tailExtra].map(V),
@@ -666,7 +669,16 @@ export function buildBodyGeometry(boneIndex, level = 'medium', profile = PROFILE
   smoothThighSeam(geo, b.ref, torsoVertices, thighRanges);
   // the rest position of the shader patterns: the reference space, so coat and markings sit on the
   // same places of the body at every size
-  geo.setAttribute('aRest', new THREE.BufferAttribute(new Float32Array(b.ref), 3));
+  const rest = new Float32Array(b.ref);
+  if (profile.place) {
+    // The lengthened tail of the pony reaches below the height at which the low level paints the
+    // leg wraps (material.js, 0.19-0.43 of the rest space). Long hair keeps its rest height above
+    // that band, so the tail tip is never painted as a bandage.
+    const mat = geo.getAttribute('aMat').array;
+    for (let i = 0; i < rest.length / 3; i++)
+      if (mat[i * 4] > 0.5 && rest[i * 3 + 1] < HAIR_REST_Y_MIN) rest[i * 3 + 1] = HAIR_REST_Y_MIN;
+  }
+  geo.setAttribute('aRest', new THREE.BufferAttribute(rest, 3));
   return geo;
 }
 

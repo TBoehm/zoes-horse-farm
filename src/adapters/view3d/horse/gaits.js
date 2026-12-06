@@ -21,17 +21,17 @@ export const GAIT_KEYS = ['halt', 'walk', 'trot', 'canter', 'back'];
 
 /**
  * Size of the horse in the motion model (STA-009): the meters of the legs (lift, centre, sink, stride
- * reach) go with `len` (leg length against the horse), the stride frequency with `cadence`
- * (1 / √len, similar motion at equal Froude number). The horse has 1 and 1: multiplying by 1 leaves
- * every value as it was. Angles and the pelvis do not change with the size.
+ * reach) go with `len` (leg length against the horse), the stride frequency with `cadence` (a
+ * factor of the profile, 1 for both sizes today, see profile.js). The horse has 1 and 1:
+ * multiplying by 1 leaves every value as it was. Angles and the pelvis do not change with the size.
  */
 export const HORSE_SCALE = Object.freeze({ len: 1, cadence: 1 });
 
 /** The motion scale of a profile (profile.js). */
 export const scaleOf = (profile) =>
-  profile && profile.legScale !== 1
-    ? Object.freeze({ len: profile.legScale, cadence: profile.cadence })
-    : HORSE_SCALE;
+  !profile || (profile.legScale === 1 && profile.cadence === 1)
+    ? HORSE_SCALE
+    : Object.freeze({ len: profile.legScale, cadence: profile.cadence });
 
 const powSafe = (x, e) => Math.pow(Math.max(x, 1e-4), e);
 

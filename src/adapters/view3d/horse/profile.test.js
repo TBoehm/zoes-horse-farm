@@ -1,8 +1,8 @@
 // Size profiles (STA-009): the horse is the reference, the pony is derived from it by `place`.
 import { describe, expect, it } from 'vitest';
-import { REST } from './anatomy.js';
+import { REST, SADDLE_SEAT } from './anatomy.js';
+import { HORSE_SCALE, scaleOf } from './gaits.js';
 import { PROFILES, profileFor, restPoint } from './profile.js';
-import { SADDLE_SEAT } from './skeleton.js';
 
 const pt = (x, y, z) => ({ x, y, z });
 const pony = PROFILES.pony;
@@ -14,7 +14,7 @@ describe('profiles', () => {
     expect(h.size).toBe('horse');
     expect(h.place).toBe(null);
     expect(h.rest).toEqual(REST);
-    expect(h.seat).toEqual([SADDLE_SEAT.x, SADDLE_SEAT.y, SADDLE_SEAT.z]);
+    expect(h.seat).toEqual([...SADDLE_SEAT]);
     expect(h.legScale).toBe(1);
     expect(h.cadence).toBe(1);
     expect(h.earScale).toBe(1);
@@ -139,15 +139,27 @@ describe('place (pony)', () => {
     expect(minDet).toBeGreaterThan(0.05);
   });
 
-  it('shrinks the head about the poll (0.85) and leaves the neck alone', () => {
+  it('shrinks the head about the poll (0.8) and leaves the neck alone', () => {
     const g = REST.head;
     const gp = place(pt(...g));
     const muzzle = [0, g[1] - 0.5, g[2] + 0.36];
     const m = place(pt(...muzzle));
-    expect(m.z - gp.z).toBeCloseTo(0.85 * 0.36, 6);
-    expect(gp.y - m.y).toBeCloseTo(0.85 * 0.5, 6);
+    expect(m.z - gp.z).toBeCloseTo(0.8 * 0.36, 6);
+    expect(gp.y - m.y).toBeCloseTo(0.8 * 0.5, 6);
     // neck: body map (x 0.95 about the axis, y shifted)
     const n = place(pt(0.1, 1.5, 0.8));
     expect(n.x).toBeCloseTo(0.095, 9);
+  });
+});
+
+describe('motion scale of a profile', () => {
+  it('is the horse scale for the horse and for a missing profile', () => {
+    expect(scaleOf(PROFILES.horse)).toBe(HORSE_SCALE);
+    expect(scaleOf(undefined)).toBe(HORSE_SCALE);
+  });
+
+  it('keeps the cadence of a profile whose legs are as long as the horse legs', () => {
+    expect(scaleOf({ legScale: 1, cadence: 1.1 })).toEqual({ len: 1, cadence: 1.1 });
+    expect(scaleOf(PROFILES.pony)).toEqual({ len: pony.legScale, cadence: pony.cadence });
   });
 });

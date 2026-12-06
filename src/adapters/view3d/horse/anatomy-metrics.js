@@ -1,6 +1,7 @@
 // Conformation measurements of the horse model in the rest pose (rule 24, SRT-017), as pure helper
-// functions: they read the torso table and the generated body mesh, never the scene. The tests use
-// them to keep the proportions of a real riding horse (withers ≈ 1.65 m) from drifting.
+// functions: they read the torso table and the generated body mesh, not the scene (the one
+// exception is `standingLength`, which builds a temporary calm horse). The tests use them to keep
+// the proportions of a real riding horse (withers ≈ 1.65 m) from drifting.
 //
 // Sizes (STA-009): the measures take a profile as the last parameter (default: the horse, the
 // values are the old ones). The shape tables are those of the horse; for a profile with `place`
@@ -22,7 +23,7 @@ const range = (a, b, step) => {
   return out;
 };
 
-/** Topline (y) of the torso at z (z of the reference space, the result in the space of the profile). */
+/** Topline (y) of the torso at z (z of the reference space; the result in the profile's space). */
 export const topline = (z, profile = PROFILES.horse) => {
   const s = torsoSection(z);
   return profile.place ? profile.place({ x: 0, y: s.cy + s.up, z }, scratch).y : s.cy + s.up;
@@ -342,7 +343,7 @@ export function maneThickness(geometry, profile = PROFILES.horse) {
   return thickest;
 }
 
-/** How far the mane falls below the crest: largest drop below the bare crest of the same z slice (m). */
+/** How far the mane falls below the crest: largest drop below the bare crest of its z slice (m). */
 export function maneDrop(geometry, profile = PROFILES.horse) {
   const p = geometry.attributes.position.array;
   const { hair, bare } = splitHair(geometry);
@@ -376,7 +377,7 @@ export function tailLength(geometry, profile = PROFILES.horse) {
  * measured from the reference point of the riding sim (the ground below the forelegs): `front` is
  * how far the bare body reaches ahead of it (the muzzle), `rear` how far behind it (the buttock),
  * `total = front + rear`; `rearTail` is the same behind the reference point with the tail hair.
- * The stable (STA-015) places its stalls and the tie-ups by these values.
+ * STA-015 checks the fence and rein-back distances of TUNING.sizes against these values.
  */
 export function standingLength(size) {
   const horse = createHorse({ size, tier: 'calm', quality: 'low', rider: false, tack: false });

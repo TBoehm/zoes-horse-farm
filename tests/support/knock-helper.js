@@ -12,8 +12,9 @@ import { DEG, drive, makeElement, makeSim, placeBefore, pressAt } from './sim-ut
 /**
  * Rides one jump that is knocked (the rng always draws 0) and feeds every frame to the horse.
  * `scenario`: { kind, height, spread, speed, gallop, dist (zone => m before the leading edge),
- * angle (deg), dt, quality, rider, size ('horse' | 'pony', default 'horse') }. `onFrame({ horse, sim, events, frame, el })` runs after each
- * frame; `frame` counts from the start of the ride. Returns { el, frames, events }.
+ * angle (deg), dt, quality, rider, size ('horse' | 'pony', default 'horse') }.
+ * `onFrame({ horse, sim, events, frame, el })` runs after each frame; `frame` counts from the start
+ * of the ride. Returns { el, frames, events }.
  */
 export function rideKnocked(scenario, onFrame) {
   const { kind, height, spread = 0, speed, gallop = speed > 4, angle = 0, dt = 1 / 60 } = scenario;
@@ -53,7 +54,7 @@ export function rideKnocked(scenario, onFrame) {
 const HOOF_WINDOW = 20;
 const PASTERN = ['Lfpastern', 'Rfpastern', 'Lhpastern', 'Rhpastern'];
 /** Rest hoof and fetlock points (per leg: LF, RF, LH, RH) of the model of a size. */
-function restPoints(size) {
+export function restPoints(size) {
   const R = profileFor(size).rest;
   const legs = [R.front, R.front, R.hind, R.hind];
   const point = (name) =>

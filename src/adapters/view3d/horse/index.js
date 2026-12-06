@@ -76,7 +76,7 @@ import {
   resetContactState,
   samplePoses,
 } from './poses.js';
-import { PROFILES, profileFor, restPoint } from './profile.js';
+import { profileFor, restPoint } from './profile.js';
 import { EAR_ANCHOR, EYE, createSkeletonBones } from './skeleton.js';
 import { createReins } from './reins.js';
 import { GRAPHICS_LEVELS } from '../../../application/graphics-levels.js';
@@ -362,7 +362,7 @@ export function createHorse(options = {}) {
     rider,
     footfalls,
     update,
-    /** The shown size ('horse' until STA-009), see the size note above. */
+    /** The shown size ('horse' | 'pony'), see the size note above. */
     get size() {
       return size;
     },
@@ -600,7 +600,7 @@ export function createHorse(options = {}) {
    */
   function applySize(next) {
     if (next === size) return;
-    profile = PROFILES[next];
+    profile = profileFor(next);
     size = next;
     poses = posesFor(profile);
     originOffset = profile.rest.front.hoof[2];

@@ -230,17 +230,37 @@ describe.each(LEVELS)('pony measures on the mesh (%s)', (level) => {
     }
   });
 
-  it('the saddle sits behind the withers: its rearmost vertex is behind the z of the withers', () => {
-    const t = tack.pony[level];
-    const p = t.attributes.position.array;
-    const c = t.attributes.color.array;
-    // leather (saddle) vertices are dark brown: r > g > b and r < 0.4
-    let zMin = Infinity;
-    for (let i = 0; i < p.length / 3; i++) {
-      if (c[i * 3] > c[i * 3 + 1] && c[i * 3 + 1] > c[i * 3 + 2] && c[i * 3] < 0.12)
-        zMin = Math.min(zMin, p[i * 3 + 2]);
+  it('the saddle sits behind the withers at the same distance (x the body length factor) as on the horse', () => {
+    // The saddle vertices: dark leather on the trunk bones (the bridle sits on the head and neck).
+    function saddleFront(geo, size) {
+      const names = createSkeletonBones(PROFILES[size]).list.map((bone) => bone.name);
+      const trunk = new Set(['root', 'spineFront', 'spineRear'].map((n) => names.indexOf(n)));
+      const p = geo.attributes.position.array;
+      const c = geo.attributes.color.array;
+      const si = geo.attributes.skinIndex.array;
+      const sw = geo.attributes.skinWeight.array;
+      let zMax = -Infinity;
+      let found = 0;
+      for (let i = 0; i < p.length / 3; i++) {
+        let w = 0;
+        for (let k = 0; k < 4; k++) if (trunk.has(si[i * 4 + k])) w += sw[i * 4 + k];
+        const leather = c[i * 3] > c[i * 3 + 1] && c[i * 3 + 1] > c[i * 3 + 2] && c[i * 3] < 0.12;
+        if (w < 0.99 || !leather) continue;
+        found++;
+        zMax = Math.max(zMax, p[i * 3 + 2]);
+      }
+      expect(found).toBeGreaterThan(0);
+      return zMax;
     }
-    expect(zMin).toBeLessThan(placeWithersZ());
+    const withers = (size) =>
+      PROFILES[size].place
+        ? PROFILES[size].place({ x: 0, y: 1.3, z: 0.47 }, { x: 0, y: 0, z: 0 }).z
+        : 0.47;
+    const offsetHorse = saddleFront(tack.horse[level], 'horse') - withers('horse');
+    const offsetPony = saddleFront(tack.pony[level], 'pony') - withers('pony');
+    // the saddle does not reach in front of the withers, and keeps its place relative to them
+    expect(offsetPony).toBeLessThanOrEqual(0);
+    expect(Math.abs(offsetPony - offsetHorse * 0.87)).toBeLessThanOrEqual(0.005);
   });
 });
 
@@ -366,4 +386,26 @@ describe('standing pony (posed, A11)', () => {
     expect(plumb).toBeLessThanOrEqual(0.1);
     expect(plumb).toBeGreaterThanOrEqual(-0.1);
   });
+});
+
+describe('hair stays out of the painted leg-wrap band', () => {
+  // material.js paints leg wraps on the 'low' level for every vertex with 0.19 < aRest.y < 0.43 that
+  // is not a hoof; the lengthened tail of the pony must not reach into that band of the rest space.
+  for (const size of ['horse', 'pony']) {
+    for (const level of LEVELS) {
+      it(`${size} ${level}: no hair vertex has aRest.y inside [0.19, 0.45]`, () => {
+        const g = body[size][level];
+        const mat = attr(g, 'aMat');
+        const rest = attr(g, 'aRest');
+        let hair = 0;
+        for (let i = 0; i < mat.length / 4; i++) {
+          if (mat[i * 4] < 0.5) continue;
+          hair++;
+          const y = rest[i * 3 + 1];
+          expect(y > 0.19 && y < 0.45, `vertex ${i}: aRest.y = ${y.toFixed(3)}`).toBe(false);
+        }
+        expect(hair).toBeGreaterThan(0);
+      });
+    }
+  }
 });

@@ -3,6 +3,8 @@
 // Riding horse: withers ≈ 1.65 m, body point of shoulder–point of buttock ≈ 1.72 m
 // (1.04 × withers), nose–tail root ≈ 2.4 m.
 
+// Rider's seat point of the horse (reference space); the profiles place it for each size
+export const SADDLE_SEAT = Object.freeze([0, 1.63, 0.08]);
 export const SIDES = [1, -1]; // left (+X), right (−X) as seen by horse/rider
 export const LEG_NAMES = ['LF', 'RF', 'LH', 'RH']; // leg index 0..3 (onFootfall)
 
