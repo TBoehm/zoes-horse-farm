@@ -129,7 +129,7 @@ describe('blanket geometry', () => {
     }
   });
 
-  it('covers the shoulder at the side and the belly strip, wider than before', () => {
+  it('covers the shoulder at the side and a belly strip between the legs', () => {
     // the side (sin a = 0): the edge lies over the shoulder blade, far in front of the girth (z 0.26..0.42)
     expect(blanketEdges(0).front).toBeGreaterThanOrEqual(0.7);
     // the belly (sin a = -1): the walk of the legs (5 mm clearance, blanket-fit.test.js) limits the strip

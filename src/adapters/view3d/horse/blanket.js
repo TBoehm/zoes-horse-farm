@@ -5,8 +5,9 @@
 //
 //   buildBlanketGeometry(boneIndex, level, profile)  → THREE.BufferGeometry (skinned, `color`)
 //
-// The shape is the torso loft itself: every vertex lies `INSET` above the torso surface (the shell is
-// a hull `HULL` thick, so nothing of the coat shows through, and nothing that is not covered
+// The shape is the torso loft itself: the inside lies `insetAt(z)` above the torso surface
+// (`BLANKET_FIT.inset`, higher over the shoulder blade) and the cloth is `BLANKET_FIT.thickness`
+// thick, so nothing of the coat shows through, and nothing that is not covered
 // touches it). The front and rear edge run along the angle around the barrel: at the top the front
 // edge ends at the withers, at the sides it covers the shoulder to the girth, below it ends behind
 // the elbows; the rear edge ends in front of the tail root, at the sides over the haunch, below in

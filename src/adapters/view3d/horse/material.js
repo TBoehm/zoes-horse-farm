@@ -218,13 +218,13 @@ vec3 horseCare(vec3 col){
     gloss = uWet * ${f(WET.gloss)};
   }
   if (uSweat > 0.0) {
-    vec2 zone = hzSweatZone(p, spot);
+    vec3 zone = hzSweatZone(p, spot);
     float s = uSweat * zone.x;
     if (s > 0.0) {
       col *= 1.0 - ${f(SWEAT.darken)} * s;
       float lather = smoothstep(${f(SWEAT.foamEdge[0])}, ${f(SWEAT.foamEdge[1])}, hzNoise(p * vec3(${SWEAT.foamScale.map((c) => f(c)).join(', ')})) * 0.5 + 0.5);
       col = mix(col, vec3(${SWEAT.foam.map((c) => f(c)).join(', ')}), lather * zone.y * hzFoamOpacity(hzLight) * smoothstep(0.0, 0.4, s));
-      glossSweat = ${f(SWEAT.gloss)} * s;
+      glossSweat = ${f(SWEAT.gloss)} * uSweat * zone.z;
     }
   }
   if (spot >= 0) {
@@ -388,15 +388,19 @@ vRest = aRest; vMat = aMat; vFace = aFace;`,
 #if NUM_DIR_LIGHTS > 0
   if (hzGloss > 0.0) {
     vec3 hzSpec = vec3(0.0);
+    vec3 hzSpecNarrow = vec3(0.0);
     for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
       vec3 hzL = directionalLights[i].direction;
       vec3 hzH = normalize(hzL + geometryViewDir);
       float hzNH = saturate(dot(geometryNormal, hzH));
-      float hzLobe = pow(hzNH, ${f(WET.specPower)}) * ${f(WET.specGain)} + pow(hzNH, ${f(WET.broadPower)}) * ${f(WET.broadGain)} * hzLight;
-      hzSpec += directionalLights[i].color * hzLobe * saturate(dot(geometryNormal, hzL));
+      float hzNarrow = pow(hzNH, ${f(WET.specPower)}) * ${f(WET.specGain)};
+      float hzLobe = hzNarrow + pow(hzNH, ${f(WET.broadPower)}) * ${f(WET.broadGain)} * hzLight;
+      float hzLambert = saturate(dot(geometryNormal, hzL));
+      hzSpec += directionalLights[i].color * hzLobe * hzLambert;
+      hzSpecNarrow += directionalLights[i].color * hzNarrow * hzLambert;
     }
     float hzLit = hzGloss - hzGlossSweat;
-    totalEmissiveRadiance += hzSpec * hzLit * (1.0 + ${f(WET.lightGain)} * hzLight) + min(hzSpec * hzGlossSweat, vec3(${f(SWEAT.glossCap)}));
+    totalEmissiveRadiance += hzSpec * hzLit * (1.0 + ${f(WET.lightGain)} * hzLight) + min(hzSpecNarrow * hzGlossSweat, vec3(${f(SWEAT.glossCap)}));
   }
 #endif`,
       );

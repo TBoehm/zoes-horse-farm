@@ -112,7 +112,8 @@ describe('material: the care program', () => {
       ).fragmentShader;
       // the boost multiplies the wet and shine part only; the sweat part is added capped
       expect(text).toMatch(/hzSpec \* hzLit \* \(1\.0 \+ [\d.]+ \* hzLight\)/);
-      expect(text).toMatch(/min\(hzSpec \* hzGlossSweat, vec3\(0\.1000\)\)/);
+      // only the narrow lobe, capped
+      expect(text).toMatch(/min\(hzSpecNarrow \* hzGlossSweat, vec3\(0\.0600\)\)/);
       expect(text).not.toMatch(/hzGlossSweat[^;]*hzLight/);
     }
   });

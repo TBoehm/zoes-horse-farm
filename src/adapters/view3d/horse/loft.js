@@ -200,7 +200,8 @@ export class Loft {
 
 /**
  * Shell on a loft surface: grid (nu × nv) via map(su, sv) → [u, a], outer surface offset by
- * thickness(su, sv), inner surface by inset (a number, or a function of (su, sv)); edges closed. closedV: ring around the loft.
+ * thickness(su, sv), inner surface by inset (a number, or a function of (su, sv)); edges closed.
+ * closedV: ring around the loft.
  */
 export function buildShell(builder, loft, opts) {
   const { nu, nv, map, thickness, inset = 0.002, closedV = false, attrs = null } = opts;

@@ -28,6 +28,7 @@ import {
   stepShine,
   sweatFoam,
   sweatMask,
+  sweatSheen,
   tackFade,
   wetColor,
 } from './care-look.js';
@@ -304,7 +305,7 @@ describe('sweat', () => {
       rest(0.22, 1.35, 0.2), // flank under the saddle
       rest(0.24, 1.05, 0.34), // girth
       rest(0.1, 1.75, 0.95), // side of the neck
-      rest(0, 1.2, 0.9), // chest
+      rest(0, 1.3, 0.8), // chest
     ]) {
       expect(sweatMask(p, NONE, NO_FACE), p.join()).toBeGreaterThan(0.5);
     }
@@ -317,6 +318,34 @@ describe('sweat', () => {
     expect(sweatMask(rest(0.0, 1.7, 0.1), [1, 0, 0, 0], NO_FACE)).toBe(0);
     expect(sweatMask(rest(0.0, 1.5, 0.1), [0, 0, 1, 0], NO_FACE)).toBe(0);
     expect(sweatMask(rest(0.1, 1.45, -0.7), NONE, NO_FACE)).toBe(0);
+  });
+
+  it('fades out towards the top of the legs and leaves the point of shoulder alone', () => {
+    // just above the leg limit under the girth and the chest: no hard edge
+    expect(sweatMask(rest(0.24, legTop(0.34) - 0.02, 0.34), NONE, NO_FACE)).toBeLessThan(0.1);
+    expect(sweatMask(rest(0.2, legTop(0.8) + 0.01, 0.8), NONE, NO_FACE)).toBeLessThan(0.1);
+    // the point of shoulder and the elbow
+    expect(sweatMask(rest(0.2, 1.1, 0.88), NONE, NO_FACE)).toBeLessThan(0.05);
+    expect(sweatMask(rest(0.2, 1.05, 0.85), NONE, NO_FACE)).toBeLessThan(0.05);
+    // the mask rises smoothly along the height (no jump larger than 0.15 per centimetre)
+    let last = 0;
+    for (let y = legTop(0.34) - 0.03; y < legTop(0.34) + 0.2; y += 0.01) {
+      const m = sweatMask(rest(0.24, y, 0.34), NONE, NO_FACE);
+      expect(m - last).toBeLessThan(0.15);
+      last = m;
+    }
+  });
+
+  it('lets the chest darken but not shine (the point of shoulder would blink white)', () => {
+    const chest = rest(0, 1.3, 0.8);
+    expect(sweatMask(chest, NONE, NO_FACE)).toBeGreaterThan(0.5);
+    expect(sweatSheen(chest, NONE, NO_FACE)).toBe(0);
+    expect(sweatSheen(rest(0, 1.55, 0.1), NONE, NO_FACE)).toBeGreaterThan(0.5);
+  });
+
+  it('keeps the sweat sheen faint: the dark damp coat is the main sign', () => {
+    expect(SWEAT.gloss).toBeLessThanOrEqual(0.3);
+    expect(SWEAT.glossCap).toBeLessThanOrEqual(0.06);
   });
 
   it('puts the lather on the girth, the neck and the rims of the saddle area only', () => {

@@ -3,7 +3,7 @@
 // the saddle gear. No three.js, no DOM, no state at module level, no clock: time only comes in as a
 // number. The shader text of material.js is built from the same constants (SPOT_GLSL, the numbers of
 // DIRT, SWEAT, WET); the branches of the GLSL functions are written out a second time next to their
-// JS twins (spotAt, sweatMask, dirtThreshold, dirtShift, wetColor). care-look-glsl.test.js runs the
+// JS twins (spotAt, sweatMask, dirtThreshold, dirtShift, wetColor, bayer8). care-look-glsl.test.js runs the
 // GLSL text as JS and compares it with the twins on the vertices of the horse and the pony, so a
 // change on one side only fails a test. All numbers are display constants, not game values.
 import { SPOTS } from '../../../domain/stable/grooming.js';
@@ -237,7 +237,7 @@ const band = (v, lo, hi, e) => smoothstep(lo - e, lo + e, v) * (1 - smoothstep(h
 
 export const SWEAT = Object.freeze({
   darken: 0.5,
-  gloss: 0.7,
+  gloss: 0.25,
   foam: Object.freeze([0.93, 0.9, 0.8]),
   // the share of the lather on a light and on a dark coat (cream white shows far more on black)
   foamOpacity: 0.28,
@@ -245,8 +245,9 @@ export const SWEAT = Object.freeze({
   // the lather is streaky: the noise is stretched along the body (scale per metre on x, y, z)
   foamScale: Object.freeze([60, 60, 3]),
   foamEdge: Object.freeze([0.66, 0.9]),
-  // the sweat shine is a soft sheen: no light-coat boost, and a cap so a convex joint cannot blow out
-  glossCap: 0.1,
+  // the sweat shine is a faint sheen (the dark, damp coat is the main sign): only the narrow lobe, no
+  // light-coat boost, and a cap so a convex joint cannot blow out
+  glossCap: 0.06,
   saddle: Object.freeze({
     z0: -0.3,
     z1: 0.55,
@@ -258,7 +259,11 @@ export const SWEAT = Object.freeze({
   }),
   girth: Object.freeze({ z0: 0.29, z1: 0.39, edge: 0.04 }),
   neck: Object.freeze({ z0: 0.6, z1: 1.3, edge: 0.04, y0: 1.4, y1: 1.5, x0: 0.02, x1: 0.06 }),
-  chest: Object.freeze({ z0: 0.78, z1: 0.95, edge: 0.03, y0: 1.0, y1: 1.45, ye: 0.05 }),
+  // the chest band stays above the point of shoulder and the elbow (a convex joint, lit hard)
+  chest: Object.freeze({ z0: 0.74, z1: 0.86, edge: 0.03, y0: 1.2, y1: 1.45, ye: 0.05 }),
+  // the sweat fades out towards the top of the legs (heights above the belly line, in metres): the
+  // leg spots carry none, so without the fade the mask would end in a hard edge
+  legFade: Object.freeze([-0.03, 0.12]),
 });
 
 function sweatParts(rest, mat, face) {
@@ -276,9 +281,13 @@ function sweatParts(rest, mat, face) {
   const chest = band(z, C.z0, C.z1, C.edge) * band(y, C.y0, C.y1, C.ye);
   // the rims of the area under the saddle: the first and the last S.rim metres
   const rim = pad * (1 - band(z, S.z0 + S.rim, S.z1 - S.rim, S.rimEdge));
+  const top = legTop(z);
+  const fade = smoothstep(top + SWEAT.legFade[0], top + SWEAT.legFade[1], y);
   return {
-    mask: Math.max(pad, girth, neck, chest),
-    foam: Math.max(girth, neck, rim),
+    mask: Math.max(pad, girth, neck, chest) * fade,
+    foam: Math.max(girth, neck, rim) * fade,
+    // the chest only darkens: the sheen on the convex point of shoulder reads as a white blob
+    sheen: Math.max(pad, girth, neck) * fade,
   };
 }
 
@@ -293,12 +302,17 @@ export function sweatFoam(rest, mat, face) {
   return parts ? Math.min(parts.foam, parts.mask) : 0;
 }
 
+/** How much of the sweat shines (0..1): the same as `sweatMask`, without the chest. */
+export function sweatSheen(rest, mat, face) {
+  return sweatParts(rest, mat, face)?.sheen ?? 0;
+}
+
 /** The share of the lather (0..1) on a ground colour (linear rgb): faint on a dark coat. */
 export function foamOpacity(ground) {
   return lerp(SWEAT.foamOpacityDark, SWEAT.foamOpacity, lightness(ground));
 }
 
-/** GLSL text: `vec2 hzSweatZone(vec3 p, int spot)` is (sweat, lather); it needs SPOT_GLSL's spot. */
+/** GLSL text: `vec3 hzSweatZone(vec3 p, int spot)` is (sweat, lather, sheen); it needs SPOT_GLSL's spot. */
 export const SWEAT_GLSL = /* glsl */ `
 float hzBand(float v, float lo, float hi, float e){
   return smoothstep(lo - e, lo + e, v) * (1.0 - smoothstep(hi - e, hi + e, v));
@@ -306,15 +320,16 @@ float hzBand(float v, float lo, float hi, float e){
 float hzFoamOpacity(float light){
   return mix(${g(SWEAT.foamOpacityDark)}, ${g(SWEAT.foamOpacity)}, light);
 }
-vec2 hzSweatZone(vec3 p, int spot){
-  if (spot < 0 || spot > ${SPOT.croup}) return vec2(0.0);
+vec3 hzSweatZone(vec3 p, int spot){
+  if (spot < 0 || spot > ${SPOT.croup}) return vec3(0.0);
   float pad = hzBand(p.z, ${g(SWEAT.saddle.z0)}, ${g(SWEAT.saddle.z1)}, ${g(SWEAT.saddle.edge)}) * smoothstep(${g(SWEAT.saddle.y0)}, ${g(SWEAT.saddle.y1)}, p.y);
   float girth = hzBand(p.z, ${g(SWEAT.girth.z0)}, ${g(SWEAT.girth.z1)}, ${g(SWEAT.girth.edge)});
   float neck = hzBand(p.z, ${g(SWEAT.neck.z0)}, ${g(SWEAT.neck.z1)}, ${g(SWEAT.neck.edge)}) * smoothstep(${g(SWEAT.neck.y0)}, ${g(SWEAT.neck.y1)}, p.y) * smoothstep(${g(SWEAT.neck.x0)}, ${g(SWEAT.neck.x1)}, abs(p.x));
   float chest = hzBand(p.z, ${g(SWEAT.chest.z0)}, ${g(SWEAT.chest.z1)}, ${g(SWEAT.chest.edge)}) * hzBand(p.y, ${g(SWEAT.chest.y0)}, ${g(SWEAT.chest.y1)}, ${g(SWEAT.chest.ye)});
   float rim = pad * (1.0 - hzBand(p.z, ${g(SWEAT.saddle.z0 + SWEAT.saddle.rim)}, ${g(SWEAT.saddle.z1 - SWEAT.saddle.rim)}, ${g(SWEAT.saddle.rimEdge)}));
-  float mask = max(max(pad, girth), max(neck, chest));
-  return vec2(mask, min(max(max(girth, neck), rim), mask));
+  float fade = smoothstep(hzLegTop(p.z) + ${g(SWEAT.legFade[0])}, hzLegTop(p.z) + ${g(SWEAT.legFade[1])}, p.y);
+  float mask = max(max(pad, girth), max(neck, chest)) * fade;
+  return vec3(mask, min(max(max(girth, neck), rim) * fade, mask), max(max(pad, girth), neck) * fade);
 }
 `;
 

@@ -889,7 +889,7 @@ Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md
 - `horse.careState()` liefert eine Kopie des Stands (`dirt`, `sweat`, `wet`, `shine`, `blanket`,
   `tack`, `blanketVisible`, `tackVisible`), nur zum Lesen (Tests, Prüf-Bilder).
 - Decke (`blanket.js`): Schale über dem Rumpf-Loft (`makeTorso`, aus `geometry.js` exportiert), mit
-  `place` des Profils, Gewichte des Rumpfs; Mesh `horse-blanket` (Cache-Teil `blanket`, je Detail)
+  `place` des Profils (`loft.js` `buildShell({ inset })`: Zahl oder Funktion (su, sv), STA-010, additiv), Gewichte des Rumpfs; Mesh `horse-blanket` (Cache-Teil `blanket`, je Detail)
   und am ruhigen Pferd `horse-calm-blanket` (Teil `calmBlanket`, `low`, mit `bakeSkinnedGeometry`
   gebacken). Je ein Draw Call. Solange `t > 0`, ist keines davon sichtbar.
 - Sattelzeug am Stall-Pferd: dieselbe Geometrie `tack` und Zügel wie am Reitpferd, erst ab `t > 0`
