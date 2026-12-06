@@ -1,6 +1,7 @@
 // Graphics quality levels (concept rules 3, 4): presets, GPU memory budget and the downgrade
 // governor (the upgrade governor is in quality-upgrade.js). Pure, no three.js.
 import { FOREGROUND_GRACE_S, GRAPHICS_LEVELS } from '../../application/graphics-levels.js';
+import { STABLE_STATIC_MB, STABLE_TEXTURES, horseLoad } from './stable/stable-budget.js';
 
 export const QUALITY_PRESETS = Object.freeze({
   low: Object.freeze({
@@ -178,6 +179,30 @@ const GPU_BUDGET_MODEL = Object.freeze({
 });
 
 /**
+ * Bytes of the drawing buffer (colour, depth, and the multisampled buffers with antialiasing); the
+ * arena and the stable count it the same way.
+ */
+function frameBufferBytes(
+  preset,
+  {
+    cssWidth = 0,
+    cssHeight = 0,
+    devicePixelRatio = 1,
+    pixelRatio,
+    antialias = preset.antialias,
+  } = {},
+) {
+  const m = GPU_MEMORY_MODEL;
+  const ratio = Math.min(devicePixelRatio, pixelRatio ?? preset.pixelRatio);
+  const pixels =
+    Math.max(1, Math.round(cssWidth * ratio)) * Math.max(1, Math.round(cssHeight * ratio));
+  const bytesPerPixel = antialias
+    ? m.msaaSamples * (m.bytesColor + m.bytesDepth) + m.bytesColor * m.swapBuffers
+    : m.bytesColor * m.swapBuffers + m.bytesDepth;
+  return pixels * bytesPerPixel;
+}
+
+/**
  * GPU memory (MiB) a level needs, estimated from the drawing buffer, shadow map, environment map,
  * textures and scenery (trees, grass tufts, flowers, decoration and animals scale with the preset's
  * `envDensity`, `grassTufts`, `flowers`, `decor`, `birds` and `butterflies`; the grazing horses
@@ -197,13 +222,13 @@ export function estimateGpuMemoryMB(
   } = {},
 ) {
   const m = GPU_MEMORY_MODEL;
-  const ratio = Math.min(devicePixelRatio, pixelRatio ?? preset.pixelRatio);
-  const pixels =
-    Math.max(1, Math.round(cssWidth * ratio)) * Math.max(1, Math.round(cssHeight * ratio));
-  const bytesPerPixel = antialias
-    ? m.msaaSamples * (m.bytesColor + m.bytesDepth) + m.bytesColor * m.swapBuffers
-    : m.bytesColor * m.swapBuffers + m.bytesDepth;
-  let bytes = pixels * bytesPerPixel;
+  let bytes = frameBufferBytes(preset, {
+    cssWidth,
+    cssHeight,
+    devicePixelRatio,
+    pixelRatio,
+    antialias,
+  });
   if (preset.shadows) bytes += preset.shadowMapSize * preset.shadowMapSize * m.shadowBytesPerTexel;
   if (preset.envMap) bytes += m.envMapMB * MIB;
   for (const t of textures) {
@@ -232,6 +257,25 @@ function sceneContentMB(preset) {
     (preset.decor ?? 0) * m.decorMB +
     wildlife * m.wildlifeMB
   );
+}
+
+/**
+ * GPU memory (MiB) the stable needs on a level (rule 9 of the stable concept: never more than the
+ * arena on the same level). Counted: the drawing buffer like the arena, the baseline, the two stable
+ * textures with mipmaps, the geometry, instance buffers and effect pools of the stable
+ * (STABLE_STATIC_MB, which also covers the 32 px effect sprite) and the horses (`horses`:
+ * [{ size, tier, detail, focus }], see
+ * stable/stable-budget.js). There is no shadow map, no environment map and no scenery;
+ * `ctx.textures` (the textures of the arena) is not read. ctx: like estimateGpuMemoryMB.
+ */
+export function estimateStableMB(preset, ctx = {}, { horses = [] } = {}) {
+  const m = GPU_MEMORY_MODEL;
+  const level = STABLE_TEXTURES[preset.level] ? preset.level : 'low';
+  const edge = STABLE_TEXTURES[level];
+  // wood and straw: two RGBA textures with a full mipmap chain
+  const textureBytes = 2 * edge * edge * m.textureBytesPerTexel * m.textureMipFactor;
+  const bytes = frameBufferBytes(preset, ctx) + textureBytes + horseLoad(horses).bytes;
+  return bytes / MIB + m.baselineMB + STABLE_STATIC_MB[level];
 }
 
 /**

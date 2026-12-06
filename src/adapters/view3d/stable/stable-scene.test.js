@@ -1,0 +1,907 @@
+// The stable scene (STA-012): contract, defaults, every switch (at once and with a transition),
+// light, view into a box, same parts on every level, give-back and restore. No WebGL: a fake
+// renderer, the canvas double and the GPU stand-in of tests/support.
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
+import { collectGpuObjects, createGpuEpoch, detachFromLostContext } from '../resilience.js';
+import { QUALITY_PRESETS } from '../quality.js';
+import { STABLE_SEED, createRng } from '../textures.js';
+import { beddingLook } from './bedding.js';
+import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
+import { hayShape, waterShape } from './props.js';
+import { STABLE_LIGHTS, TRANSITION_S, createStableScene } from './stable-scene.js';
+
+const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+const LEVELS = ['low', 'medium', 'high'];
+const renderer = () => ({
+  shadowMap: { enabled: true },
+  capabilities: { getMaxAnisotropy: () => 8 },
+});
+const build = (level = 'low', extra = {}) =>
+  createStableScene(renderer(), {
+    quality: QUALITY_PRESETS[level],
+    rng: createRng(STABLE_SEED),
+    ...extra,
+  });
+
+beforeAll(() => installFakeCanvas());
+
+/** Runs the scene for `seconds` in steps of 0.1 s (the largest step it takes). */
+const run = (stable, seconds) => {
+  for (let t = 0; t < seconds - 1e-9; t += 0.1) stable.update(0.1);
+};
+const mesh = (stable, name) => stable.scene.getObjectByName(name);
+const matrixAt = (m, i) => {
+  const out = new THREE.Matrix4();
+  m.getMatrixAt(i, out);
+  return out;
+};
+const isNull = (m, i) =>
+  matrixAt(m, i)
+    .elements.slice(0, 15)
+    .every((e) => e === 0);
+const reveal = (m, i) => m.geometry.getAttribute('aReveal').getX(i);
+const instanceBox = (m, i) => {
+  m.geometry.computeBoundingBox();
+  return m.geometry.boundingBox.clone().applyMatrix4(matrixAt(m, i));
+};
+const snapshot = (stable) => {
+  const out = {};
+  stable.scene.traverse((o) => {
+    if (o.isInstancedMesh) out[o.name] = [...o.instanceMatrix.array];
+  });
+  return out;
+};
+const PER_BOX = {
+  'stable-front-wood': 2,
+  'stable-door': 1,
+  'stable-bars': 24,
+  'stable-rails': 1,
+  'stable-manger': 1,
+  'stable-hay': 1,
+  'stable-trough': 1,
+  'stable-water': 1,
+  'stable-bedding': 1,
+  'stable-manure': 5,
+};
+/**
+ * Remembers the instance data of every mesh; the returned check fails when anything changed except
+ * the meshes in `allowed` of box `box` (matrices and reveal values are both compared).
+ */
+const without = (stable, allowed, box) => {
+  const names = [allowed].flat().filter(Boolean);
+  const read = () => {
+    const out = {};
+    stable.scene.traverse((o) => {
+      if (!o.isInstancedMesh) return;
+      const reveals = o.geometry.getAttribute('aReveal');
+      out[o.name] = {
+        matrices: [...o.instanceMatrix.array],
+        reveals: reveals && [...reveals.array],
+      };
+    });
+    return out;
+  };
+  const before = read();
+  return () => {
+    const after = read();
+    for (const [n, per] of Object.entries(PER_BOX)) {
+      for (const b of BOXES) {
+        if (names.includes(n) && b === box) continue;
+        const o = (b - 1) * per;
+        const same = before[n].matrices
+          .slice(o * 16, (o + per) * 16)
+          .every((e, i) => e === after[n].matrices[o * 16 + i]);
+        expect(same, `${n} of box ${b} changed (matrices)`).toBe(true);
+        if (before[n].reveals) {
+          const sameReveal = before[n].reveals
+            .slice(o, o + per)
+            .every((e, i) => e === after[n].reveals[o + i]);
+          expect(sameReveal, `${n} of box ${b} changed (reveal)`).toBe(true);
+        }
+      }
+    }
+  };
+};
+
+const FRONT_MESHES = ['stable-front-wood', 'stable-door', 'stable-bars', 'stable-rails'];
+
+describe('contract', () => {
+  it('fills the scene module interface and the stable additions', () => {
+    const stable = build();
+    expect(stable.kind).toBe('stable');
+    expect(stable.scene.isScene).toBe(true);
+    expect(typeof stable.compileRoot.traverse).toBe('function');
+    for (const name of [
+      'setQuality',
+      'applyQualityStage',
+      'syncAnisotropy',
+      'restoreAfterContextLoss',
+      'evictGpu',
+      'gpuObjects',
+      'update',
+      'dispose',
+      'setBoxState',
+      'setSupplies',
+      'setFront',
+      'setDoor',
+      'burst',
+      'boxInfo',
+    ]) {
+      expect(typeof stable[name], name).toBe('function');
+    }
+    expect(stable.layout).toBe(STABLE_LAYOUT);
+    stable.dispose();
+  });
+
+  it('has the named meshes with the instance counts of the architecture', () => {
+    const stable = build();
+    const counts = {
+      'stable-front-wood': 16,
+      'stable-door': 8,
+      'stable-manger': 8,
+      'stable-hay': 8,
+      'stable-trough': 8,
+      'stable-water': 8,
+      'stable-bedding': 8,
+      'stable-manure': 40,
+    };
+    for (const [name, count] of Object.entries(counts)) {
+      expect(mesh(stable, name), name).toBeTruthy();
+      expect(mesh(stable, name).count, name).toBe(count);
+    }
+    for (const name of [
+      'stable-shell',
+      'stable-wood',
+      'stable-bars',
+      'stable-rails',
+      'stable-straw',
+      'stable-metal',
+      'stable-lamps',
+      'stable-fx-points',
+      'stable-fx-straw',
+    ]) {
+      expect(mesh(stable, name), name).toBeTruthy();
+    }
+    stable.dispose();
+  });
+
+  it('keeps every mesh visible and unculled, and nothing casts a shadow', () => {
+    const stable = build('high');
+    stable.scene.traverse((o) => {
+      if (o.isMesh || o.isPoints) {
+        expect(o.visible, o.name).toBe(true);
+        expect(o.frustumCulled, o.name).toBe(false);
+        expect(o.castShadow, o.name).toBe(false);
+      }
+    });
+    stable.dispose();
+  });
+
+  it('has no environment, no fog and only a colour as background', () => {
+    const stable = build();
+    expect(stable.scene.environment).toBeNull();
+    expect(stable.scene.fog).toBeNull();
+    expect(stable.scene.background.isColor).toBe(true);
+    stable.dispose();
+  });
+
+  it('compiles only what is visible and keeps the lights to the scene', () => {
+    const stable = build();
+    const seen = [];
+    stable.compileRoot.traverse((o) => seen.push(o));
+    const visible = [];
+    stable.scene.traverseVisible((o) => visible.push(o));
+    expect(seen.length).toBe(visible.length);
+    let n = 0;
+    stable.compileRoot.traverseVisible(() => (n += 1));
+    expect(n).toBe(0);
+    stable.dispose();
+  });
+});
+
+describe('light', () => {
+  /** Lambert irradiance of a surface with the normal n (white surface) from STABLE_LIGHTS. */
+  function irradiance(n) {
+    const lum = (hex) => {
+      const c = new THREE.Color(hex);
+      return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    };
+    const L = STABLE_LIGHTS;
+    const k = 0.5 + 0.5 * n.y;
+    const hemi =
+      (lum(L.hemisphere.ground) * (1 - k) + lum(L.hemisphere.sky) * k) * L.hemisphere.intensity;
+    let sum = hemi + lum(L.ambient.color) * L.ambient.intensity;
+    for (const d of L.directional) {
+      const to = new THREE.Vector3(...d.position).normalize();
+      sum += Math.max(0, n.dot(to)) * lum(d.color) * d.intensity;
+    }
+    return sum;
+  }
+
+  it('lights the walls, floor and doors from every side nearly alike', () => {
+    const normals = [
+      new THREE.Vector3(1, 0, 0),
+      new THREE.Vector3(-1, 0, 0),
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(0, 0, -1),
+    ];
+    const values = normals.map(irradiance);
+    const best = Math.max(...values);
+    for (const v of values) expect(v).toBeGreaterThanOrEqual(0.55 * best);
+  });
+
+  it('puts the lights into the scene as announced, without shadows', () => {
+    const stable = build();
+    const lights = [];
+    stable.scene.traverse((o) => o.isLight && lights.push(o));
+    expect(lights.filter((l) => l.isHemisphereLight)).toHaveLength(1);
+    expect(lights.filter((l) => l.isAmbientLight)).toHaveLength(1);
+    expect(lights.filter((l) => l.isDirectionalLight)).toHaveLength(2);
+    for (const l of lights) expect(l.castShadow).toBe(false);
+    const hemi = lights.find((l) => l.isHemisphereLight);
+    expect(hemi.intensity).toBe(1.9);
+    expect(hemi.color.getHex()).toBe(0xfff4e0);
+    expect(hemi.groundColor.getHex()).toBe(0xb89a6a);
+    expect(lights.find((l) => l.isAmbientLight).intensity).toBe(0.5);
+    expect(stable.scene.background.getHex()).toBe(0xdfeef7);
+    stable.dispose();
+  });
+
+  it('switches the shadow map of the renderer off on every level and every stage', () => {
+    for (const level of LEVELS) {
+      const r = renderer();
+      const stable = createStableScene(r, { quality: QUALITY_PRESETS.low, rng: createRng(1) });
+      r.shadowMap.enabled = true;
+      stable.setQuality(QUALITY_PRESETS[level], { gpu: true });
+      expect(r.shadowMap.enabled).toBe(false);
+      r.shadowMap.enabled = true;
+      for (const id of ['shadows', 'materials', 'density', 'characters']) {
+        stable.applyQualityStage(id, QUALITY_PRESETS[level]);
+        expect(r.shadowMap.enabled).toBe(false);
+        r.shadowMap.enabled = true;
+      }
+      stable.dispose();
+    }
+  });
+});
+
+describe('defaults', () => {
+  it('shows every front, closes every door, empties every manger, a little water, clean bedding', () => {
+    const stable = build();
+    for (const b of BOXES) {
+      expect(stable.boxInfo(b)).toMatchObject({
+        state: 'clean',
+        hay: false,
+        water: false,
+        front: true,
+        door: false,
+      });
+      expect(isNull(mesh(stable, 'stable-hay'), b - 1)).toBe(true);
+      expect(isNull(mesh(stable, 'stable-water'), b - 1)).toBe(false);
+      expect(instanceBox(mesh(stable, 'stable-water'), b - 1).max.y).toBeCloseTo(
+        waterShape(0).gauge.top,
+        3,
+      );
+      const slab = instanceBox(mesh(stable, 'stable-bedding'), b - 1);
+      expect(slab.max.y).toBeCloseTo(beddingLook('clean').height, 4);
+      for (let i = 0; i < 5; i += 1)
+        expect(isNull(mesh(stable, 'stable-manure'), (b - 1) * 5 + i)).toBe(true);
+    }
+    stable.dispose();
+  });
+
+  it('has a manger, a trough and bedding of visible size in every box', () => {
+    const stable = build();
+    for (const name of ['stable-manger', 'stable-trough', 'stable-bedding']) {
+      for (const b of BOXES) {
+        const box = instanceBox(mesh(stable, name), b - 1);
+        const size = box.getSize(new THREE.Vector3());
+        expect(Math.max(size.x, size.z), `${name} ${b}`).toBeGreaterThan(0.3);
+        expect(size.y).toBeGreaterThan(0.03);
+      }
+    }
+    stable.dispose();
+  });
+
+  it('shows the state at once when the scene is new, without any update', () => {
+    const stable = build();
+    stable.setSupplies(3, { hay: true, water: true }, { animate: true });
+    // an animated change has not moved yet, a plain one has
+    stable.setSupplies(5, { hay: true, water: true });
+    expect(isNull(mesh(stable, 'stable-hay'), 4)).toBe(false);
+    stable.dispose();
+  });
+});
+
+describe('errors', () => {
+  it.each([0, 9, -1, 1.5, '1', null, undefined])('throws for the box %s', (bad) => {
+    const stable = build();
+    expect(() => stable.setBoxState(bad, 'clean')).toThrow(/box/i);
+    expect(() => stable.setSupplies(bad, { hay: true })).toThrow(/box/i);
+    expect(() => stable.setFront(bad, true)).toThrow(/box/i);
+    expect(() => stable.setDoor(bad, true)).toThrow(/box/i);
+    expect(() => stable.boxInfo(bad)).toThrow(/box/i);
+    stable.dispose();
+  });
+
+  it('throws for an unknown state and ignores a repeated value', () => {
+    const stable = build();
+    expect(() => stable.setBoxState(1, 'tidy')).toThrow(/state/i);
+    const before = snapshot(stable);
+    stable.setBoxState(1, 'clean');
+    stable.setFront(1, true);
+    stable.setDoor(1, false);
+    stable.setSupplies(1, { hay: false, water: false });
+    expect(snapshot(stable)).toEqual(before);
+    stable.dispose();
+  });
+});
+
+describe('front', () => {
+  it.each(BOXES)('hides the front of box %i and leaves all others (at once)', (box) => {
+    const stable = build();
+    const check = without(stable, FRONT_MESHES, box);
+    stable.setFront(box, false);
+    for (const name of ['stable-front-wood', 'stable-door', 'stable-bars', 'stable-rails']) {
+      const per = PER_BOX[name];
+      for (let i = 0; i < per; i += 1)
+        expect(isNull(mesh(stable, name), (box - 1) * per + i)).toBe(true);
+    }
+    check();
+    expect(stable.boxInfo(box).front).toBe(false);
+    for (const b of BOXES) if (b !== box) expect(stable.boxInfo(b).front).toBe(true);
+    stable.dispose();
+  });
+
+  it('shows the front again, sets it back as it was', () => {
+    const stable = build();
+    const before = snapshot(stable);
+    stable.setFront(4, false);
+    stable.setFront(4, true);
+    expect(snapshot(stable)).toEqual(before);
+    stable.dispose();
+  });
+
+  it('fades with a transition: 0 < reveal < 1 after 0.2 s, at the target after 0.4 s', () => {
+    expect(TRANSITION_S).toEqual({ front: 0.4, door: 0.8, hay: 0.6, water: 0.8, boxState: 1.0 });
+    const stable = build();
+    stable.setFront(2, false, { animate: true });
+    const wood = mesh(stable, 'stable-front-wood');
+    expect(reveal(wood, 2)).toBe(1);
+    run(stable, 0.2);
+    expect(reveal(wood, 2)).toBeGreaterThan(0);
+    expect(reveal(wood, 2)).toBeLessThan(1);
+    expect(isNull(wood, 2)).toBe(false);
+    run(stable, 0.2);
+    expect(reveal(wood, 2)).toBe(0);
+    expect(isNull(wood, 2)).toBe(true);
+    // and in again
+    stable.setFront(2, true, { animate: true });
+    stable.update(0.1);
+    expect(reveal(wood, 2)).toBeGreaterThan(0);
+    expect(reveal(wood, 2)).toBeLessThan(1);
+    run(stable, 0.5);
+    expect(reveal(wood, 2)).toBe(1);
+    stable.dispose();
+  });
+
+  it('starts a new change from the shown value and caps the step at 0.1 s', () => {
+    const stable = build();
+    const wood = mesh(stable, 'stable-front-wood');
+    stable.setFront(1, false, { animate: true });
+    stable.update(0.1);
+    const mid = reveal(wood, 0);
+    stable.setFront(1, true, { animate: true });
+    expect(reveal(wood, 0)).toBeCloseTo(mid, 6);
+    stable.update(0.1);
+    expect(reveal(wood, 0)).toBeGreaterThan(mid);
+    const other = build();
+    other.setFront(1, false, { animate: true });
+    other.update(30);
+    expect(reveal(mesh(other, 'stable-front-wood'), 0)).toBeGreaterThan(0);
+    stable.dispose();
+    other.dispose();
+  });
+});
+
+describe('door', () => {
+  it.each(BOXES)('opens only the door of box %i', (box) => {
+    const stable = build();
+    const check = without(stable, ['stable-door', 'stable-bars'], box);
+    stable.setDoor(box, true);
+    const door = instanceBox(mesh(stable, 'stable-door'), box - 1);
+    expect((door.min.x + door.max.x) / 2).toBeCloseTo(boxLayout(box).door.openX, 3);
+    const bars = mesh(stable, 'stable-bars');
+    expect(instanceBox(bars, (box - 1) * 24 + 16).min.x).toBeGreaterThan(
+      boxLayout(box).door.closedX,
+    );
+    // the bars of the door move too; nothing else of any box changes
+    check();
+    for (const b of BOXES) {
+      if (b === box) continue;
+      expect(stable.boxInfo(b).door).toBe(false);
+    }
+    stable.setDoor(box, false);
+    const closed = instanceBox(mesh(stable, 'stable-door'), box - 1);
+    expect((closed.min.x + closed.max.x) / 2).toBeCloseTo(boxLayout(box).door.closedX, 3);
+    stable.dispose();
+  });
+
+  it('opens with a transition of 0.8 s', () => {
+    const stable = build();
+    stable.setDoor(3, true, { animate: true });
+    const centre = () => {
+      const b = instanceBox(mesh(stable, 'stable-door'), 2);
+      return (b.min.x + b.max.x) / 2;
+    };
+    const l = boxLayout(3);
+    stable.update(0.1);
+    stable.update(0.1);
+    stable.update(0.1);
+    stable.update(0.1);
+    expect(centre()).toBeGreaterThan(l.door.closedX);
+    expect(centre()).toBeLessThan(l.door.openX);
+    for (let i = 0; i < 5; i += 1) stable.update(0.1);
+    expect(centre()).toBeCloseTo(l.door.openX, 3);
+    stable.dispose();
+  });
+
+  it('is independent of the front: open, hide, show gives an open door again', () => {
+    for (const open of [true, false]) {
+      const stable = build();
+      stable.setDoor(6, open);
+      const before = snapshot(stable)['stable-door'];
+      stable.setFront(6, false);
+      stable.setFront(6, true);
+      expect(snapshot(stable)['stable-door']).toEqual(before);
+      expect(stable.boxInfo(6).door).toBe(open);
+      stable.dispose();
+    }
+  });
+
+  it('keeps the door independent with transitions running', () => {
+    const stable = build();
+    stable.setDoor(2, true, { animate: true });
+    stable.update(0.1);
+    stable.setFront(2, false, { animate: true });
+    stable.update(0.1);
+    stable.setFront(2, true, { animate: true });
+    for (let i = 0; i < 12; i += 1) stable.update(0.1);
+    const d = instanceBox(mesh(stable, 'stable-door'), 1);
+    expect((d.min.x + d.max.x) / 2).toBeCloseTo(boxLayout(2).door.openX, 3);
+    expect(reveal(mesh(stable, 'stable-door'), 1)).toBe(1);
+    stable.dispose();
+  });
+
+  it('keeps a door that is open in the aisle space out of the way (z up to 0.11)', () => {
+    const stable = build();
+    for (const b of BOXES) stable.setDoor(b, true);
+    for (const name of ['stable-front-wood', 'stable-door', 'stable-bars', 'stable-rails']) {
+      const m = mesh(stable, name);
+      for (let i = 0; i < m.count; i += 1)
+        expect(instanceBox(m, i).max.z).toBeLessThanOrEqual(0.15);
+    }
+    stable.dispose();
+  });
+});
+
+describe('supplies', () => {
+  it('fills the manger of one box only', () => {
+    for (const box of BOXES) {
+      const stable = build();
+      const check = without(stable, 'stable-hay', box);
+      stable.setSupplies(box, { hay: true });
+      expect(isNull(mesh(stable, 'stable-hay'), box - 1)).toBe(false);
+      expect(instanceBox(mesh(stable, 'stable-hay'), box - 1).max.y).toBeGreaterThanOrEqual(
+        0.95 + 0.1,
+      );
+      expect(stable.boxInfo(box)).toMatchObject({ hay: true, water: false });
+      check();
+      stable.dispose();
+    }
+  });
+
+  it('fills the trough of one box only and leaves the hay alone', () => {
+    for (const box of BOXES) {
+      const stable = build();
+      stable.setSupplies(box, { hay: true });
+      const check = without(stable, 'stable-water', box);
+      stable.setSupplies(box, { water: true });
+      expect(instanceBox(mesh(stable, 'stable-water'), box - 1).max.y).toBeCloseTo(
+        waterShape(1).gauge.top,
+        3,
+      );
+      expect(stable.boxInfo(box)).toMatchObject({ hay: true, water: true });
+      check();
+      stable.setSupplies(box, { water: false });
+      expect(stable.boxInfo(box)).toMatchObject({ hay: true, water: false });
+      stable.dispose();
+    }
+  });
+
+  it('shows an intermediate state with a transition and the target after its duration', () => {
+    const stable = build();
+    stable.setSupplies(2, { hay: true, water: true }, { animate: true });
+    expect(isNull(mesh(stable, 'stable-hay'), 1)).toBe(true);
+    for (let i = 0; i < 3; i += 1) stable.update(0.1);
+    const hay = instanceBox(mesh(stable, 'stable-hay'), 1).max.y;
+    expect(hay).toBeGreaterThan(0.62);
+    expect(hay).toBeLessThan(hayShape(1).top);
+    const water = instanceBox(mesh(stable, 'stable-water'), 1).max.y;
+    expect(water).toBeGreaterThan(waterShape(0).gauge.top);
+    expect(water).toBeLessThan(waterShape(1).gauge.top);
+    for (let i = 0; i < 5; i += 1) stable.update(0.1);
+    expect(instanceBox(mesh(stable, 'stable-hay'), 1).max.y).toBeCloseTo(hayShape(1).top, 3);
+    expect(instanceBox(mesh(stable, 'stable-water'), 1).max.y).toBeCloseTo(
+      waterShape(1).gauge.top,
+      3,
+    );
+    stable.dispose();
+  });
+});
+
+describe('state of the box', () => {
+  it.each(['dirty', 'mucked', 'clean'])('shows %s in one box and leaves the others', (state) => {
+    const stable = build();
+    stable.setBoxState(1, 'mucked');
+    const check = without(stable, ['stable-bedding', 'stable-manure', 'stable-straw'], 5);
+    stable.setBoxState(5, state);
+    const slab = instanceBox(mesh(stable, 'stable-bedding'), 4);
+    expect(slab.max.y).toBeCloseTo(beddingLook(state).height, 4);
+    const heaps = [0, 1, 2, 3, 4].map((i) => isNull(mesh(stable, 'stable-manure'), 20 + i));
+    expect(heaps.every(Boolean)).toBe(state !== 'dirty');
+    expect(stable.boxInfo(5).state).toBe(state);
+    check();
+    stable.dispose();
+  });
+
+  it('shows three boxes in three states', () => {
+    const stable = build();
+    stable.setBoxState(2, 'dirty');
+    stable.setBoxState(4, 'mucked');
+    stable.setBoxState(6, 'clean');
+    const bedding = mesh(stable, 'stable-bedding');
+    expect(instanceBox(bedding, 1).max.y).toBeCloseTo(0.09, 4);
+    expect(instanceBox(bedding, 3).max.y).toBeCloseTo(0.03, 4);
+    expect(instanceBox(bedding, 5).max.y).toBeCloseTo(0.12, 4);
+    for (const b of [1, 3, 5, 7, 8]) expect(stable.boxInfo(b).state).toBe('clean');
+    stable.dispose();
+  });
+
+  it('changes with a transition: mucked to clean grows the bedding over a second', () => {
+    const stable = build();
+    stable.setBoxState(3, 'mucked');
+    stable.setBoxState(3, 'clean', { animate: true });
+    const bedding = mesh(stable, 'stable-bedding');
+    expect(instanceBox(bedding, 2).max.y).toBeCloseTo(0.03, 4);
+    for (let i = 0; i < 5; i += 1) stable.update(0.1);
+    const mid = instanceBox(bedding, 2).max.y;
+    expect(mid).toBeGreaterThan(0.03);
+    expect(mid).toBeLessThan(0.12);
+    for (let i = 0; i < 6; i += 1) stable.update(0.1);
+    expect(instanceBox(bedding, 2).max.y).toBeCloseTo(0.12, 4);
+    stable.dispose();
+  });
+
+  it('lets the manure go away when a dirty box is mucked, with a transition', () => {
+    const stable = build();
+    stable.setBoxState(1, 'dirty');
+    stable.setBoxState(1, 'mucked', { animate: true });
+    stable.update(0.1);
+    stable.update(0.1);
+    const manure = mesh(stable, 'stable-manure');
+    expect(isNull(manure, 0)).toBe(false);
+    for (let i = 0; i < 8; i += 1) stable.update(0.1);
+    expect(isNull(manure, 0)).toBe(true);
+    stable.dispose();
+  });
+});
+
+describe('effects', () => {
+  it.each([
+    { x: 2, y: 0.3, z: 1 },
+    { x: 14, y: 1.0, z: -1.5 },
+    { x: 30.5, y: 0.5, z: 3 },
+  ])('shows dust, straws and water at %o', (point) => {
+    for (const kind of ['dust', 'straw', 'water']) {
+      const stable = build();
+      stable.burst(kind, point, 0.5, { from: { x: point.x, y: 1.2, z: point.z + 0.5 } });
+      stable.update(0.05);
+      if (kind === 'straw') expect(mesh(stable, 'stable-fx-straw').count).toBeGreaterThan(0);
+      else expect(mesh(stable, 'stable-fx-points').geometry.drawRange.count).toBeGreaterThan(0);
+      run(stable, 2);
+      expect(mesh(stable, 'stable-fx-points').geometry.drawRange.count).toBe(0);
+      expect(mesh(stable, 'stable-fx-straw').count).toBe(0);
+      stable.dispose();
+    }
+  });
+});
+
+describe('the same parts on every level', () => {
+  const parts = (stable) => {
+    const out = {};
+    stable.scene.traverse((o) => {
+      if (o.isMesh || o.isPoints) out[o.name] = o.isInstancedMesh ? o.instanceMatrix.count : 1;
+    });
+    return out;
+  };
+
+  it('has the same meshes and instance counts, except the straws and the effect pools', () => {
+    const low = parts(build('low'));
+    for (const level of ['medium', 'high']) {
+      const other = parts(build(level));
+      expect(Object.keys(other).sort()).toEqual(Object.keys(low).sort());
+      for (const name of Object.keys(low)) {
+        if (name === 'stable-straw' || name === 'stable-fx-straw') continue;
+        expect(other[name], name).toBe(low[name]);
+      }
+    }
+  });
+
+  it('changes the straws and the effect pools with the level and releases the old ones', () => {
+    const released = [];
+    const stable = build('low', { release: (o) => (released.push(o), o.dispose?.()) });
+    const straw = mesh(stable, 'stable-straw');
+    expect(straw.count).toBe(8 * 6);
+    stable.setQuality(QUALITY_PRESETS.high, { gpu: true });
+    expect(mesh(stable, 'stable-straw').count).toBe(8 * 16);
+    expect(mesh(stable, 'stable-fx-points').geometry.attributes.position.count).toBe(192);
+    expect(released).toContain(straw);
+    const textures = collectGpuObjects(stable.scene).filter((o) => o.isTexture);
+    // the fixed 32 px sprite of the effects is the only texture that does not follow the level
+    const levelTextures = textures.filter((t) => !t.isDataTexture);
+    expect(levelTextures.length).toBeGreaterThan(0);
+    expect(levelTextures.every((t) => t.image.width === 512)).toBe(true);
+    stable.dispose();
+  });
+
+  it('keeps the states over a level change', () => {
+    const stable = build('low');
+    stable.setBoxState(2, 'dirty');
+    stable.setSupplies(3, { hay: true, water: true });
+    stable.setFront(4, false);
+    stable.setDoor(5, true);
+    stable.setQuality(QUALITY_PRESETS.medium, { gpu: true });
+    expect(stable.boxInfo(2).state).toBe('dirty');
+    expect(instanceBox(mesh(stable, 'stable-bedding'), 1).max.y).toBeCloseTo(0.09, 4);
+    expect(isNull(mesh(stable, 'stable-hay'), 2)).toBe(false);
+    expect(isNull(mesh(stable, 'stable-front-wood'), 6)).toBe(true);
+    expect(stable.boxInfo(5).door).toBe(true);
+    stable.dispose();
+  });
+
+  it('builds the same scene for the same seed', () => {
+    const a = build('medium');
+    const b = build('medium');
+    expect(snapshot(a)).toEqual(snapshot(b));
+    const c = createStableScene(renderer(), {
+      quality: QUALITY_PRESETS.medium,
+      rng: createRng(99),
+    });
+    expect(snapshot(c)['stable-straw']).not.toEqual(snapshot(a)['stable-straw']);
+  });
+});
+
+describe('the building is free in the aisle', () => {
+  it('keeps every mesh out of the aisle, also with all doors open', () => {
+    const stable = build();
+    for (const b of BOXES) stable.setDoor(b, true);
+    const region = new THREE.Box3(
+      new THREE.Vector3(0.05, 0.02, 0.15),
+      new THREE.Vector3(28.75, 2.6, 3.85),
+    );
+    const offenders = [];
+    stable.scene.traverse((o) => {
+      // the merged meshes are checked triangle by triangle below
+      if (!o.isInstancedMesh || o.name === 'stable-fx-straw') return;
+      for (let i = 0; i < o.count; i += 1) {
+        if (!isNull(o, i) && instanceBox(o, i).intersectsBox(region))
+          offenders.push(`${o.name} ${i}`);
+      }
+    });
+    expect(offenders).toEqual([]);
+    // the merged meshes: every triangle lies in a part box (and the part boxes keep out of the aisle)
+    const parts = stableParts();
+    const shell = mesh(stable, 'stable-shell').geometry.attributes.position;
+    const v = new THREE.Vector3();
+    const inside = (p) =>
+      parts.some(
+        (part) =>
+          p.x >= part.min.x - 1e-4 &&
+          p.x <= part.max.x + 1e-4 &&
+          p.y >= part.min.y - 1e-4 &&
+          p.y <= part.max.y + 1e-4 &&
+          p.z >= part.min.z - 1e-4 &&
+          p.z <= part.max.z + 1e-4,
+      );
+    for (let i = 0; i < shell.count; i += 1)
+      expect(inside(v.fromBufferAttribute(shell, i))).toBe(true);
+    stable.dispose();
+  });
+});
+
+describe('view into a box', () => {
+  const cameras = (l) =>
+    [1.3, 1.7].flatMap((y) => [2.5, 3.9].map((z) => new THREE.Vector3(l.center.x, y, z)));
+
+  function firstHit(stable, from, to) {
+    const direction = to.clone().sub(from);
+    const distance = direction.length();
+    const ray = new THREE.Raycaster(from, direction.normalize(), 0, distance + 0.05);
+    const hits = ray
+      .intersectObjects(stable.scene.children, true)
+      .filter((h) => !h.object.isPoints && !h.object.isLight);
+    return hits[0] ?? null;
+  }
+
+  it('shows the inside of a box without its front, from the aisle', () => {
+    const stable = build();
+    stable.setSupplies(3, { water: true });
+    stable.setFront(3, false);
+    stable.scene.updateMatrixWorld(true);
+    const l = boxLayout(3);
+    const bed = l.bedding;
+    const targets = [
+      // the near rim of the manger (its inside is hidden behind it from the aisle)
+      new THREE.Vector3(l.manger.center.x, l.manger.rim, l.manger.max.z - 0.02),
+      // the far half of the water surface (the near rim hides the near half from shallow views)
+      new THREE.Vector3(l.trough.center.x, waterShape(1).y, l.trough.center.z - 0.08),
+      new THREE.Vector3(bed.min.x + 0.1, 0.12, bed.min.z + 0.1),
+      new THREE.Vector3(bed.max.x - 0.1, 0.12, bed.min.z + 0.1),
+      new THREE.Vector3(bed.min.x + 0.1, 0.12, bed.max.z - 0.1),
+      new THREE.Vector3(bed.max.x - 0.1, 0.12, bed.max.z - 0.1),
+      new THREE.Vector3(l.x0, 1.0, l.center.z),
+      new THREE.Vector3(l.x1, 1.0, l.center.z),
+      new THREE.Vector3(l.center.x, 1.5, -3.5),
+    ];
+    for (const camera of cameras(l)) {
+      for (const target of targets) {
+        const hit = firstHit(stable, camera, target);
+        expect(hit, `nothing hit towards ${target.toArray()}`).not.toBeNull();
+        expect(
+          hit.point.distanceTo(target),
+          `${hit.object.name} from ${camera.toArray()} at ${hit.point.toArray()} towards ${target.toArray()}`,
+        ).toBeLessThanOrEqual(0.05);
+      }
+    }
+    stable.dispose();
+  });
+
+  it('sees the far part of the water also when there is only a little, from 1.7 m', () => {
+    const stable = build();
+    stable.setFront(3, false);
+    stable.scene.updateMatrixWorld(true);
+    const l = boxLayout(3);
+    const target = new THREE.Vector3(l.trough.center.x, waterShape(0).y, l.trough.center.z - 0.14);
+    for (const z of [2.5, 3.9]) {
+      const hit = firstHit(stable, new THREE.Vector3(l.center.x, 1.7, z), target);
+      expect(hit.object.name).toBe('stable-water');
+      expect(hit.point.distanceTo(target)).toBeLessThanOrEqual(0.05);
+    }
+    stable.dispose();
+  });
+
+  it('shows full water with at least three times the blue of a little water, from the aisle', () => {
+    const stable = build();
+    stable.setFront(3, false);
+    const l = boxLayout(3);
+    const t = l.trough;
+    /** Counts the rays of a grid over the trough and the rear wall above it that hit the water. */
+    const blue = (camera) => {
+      stable.scene.updateMatrixWorld(true);
+      let count = 0;
+      for (let ix = 0; ix < 40; ix += 1) {
+        for (let iy = 0; iy < 50; iy += 1) {
+          const target = new THREE.Vector3(
+            t.center.x - 0.25 + (ix / 39) * 0.5,
+            0.7 + (iy / 49) * 0.45,
+            t.center.z - 0.3,
+          );
+          const hit = firstHit(stable, camera, target);
+          if (hit && hit.object.name === 'stable-water') count += 1;
+        }
+      }
+      return count;
+    };
+    for (const camera of cameras(l)) {
+      stable.setSupplies(3, { water: false });
+      const little = blue(camera);
+      stable.setSupplies(3, { water: true });
+      const full = blue(camera);
+      expect(little, `little water from ${camera.toArray()}`).toBeGreaterThan(0);
+      expect(
+        full / little,
+        `${full} against ${little} from ${camera.toArray()}`,
+      ).toBeGreaterThanOrEqual(3);
+    }
+    stable.dispose();
+  });
+
+  it('stops the view at the front while it stands', () => {
+    const stable = build();
+    stable.scene.updateMatrixWorld(true);
+    const l = boxLayout(3);
+    const target = new THREE.Vector3(l.center.x, 0.13, l.center.z);
+    for (const camera of cameras(l)) {
+      const hit = firstHit(stable, camera, target);
+      expect(['stable-front-wood', 'stable-door']).toContain(hit.object.name);
+    }
+    stable.dispose();
+  });
+});
+
+describe('give back, restore and loss', () => {
+  const slotActivation = (stable, preset) => {
+    stable.setQuality(preset, { gpu: true });
+    stable.restoreAfterContextLoss();
+    stable.syncAnisotropy(preset);
+  };
+
+  function setStates(stable) {
+    stable.setBoxState(1, 'dirty');
+    stable.setBoxState(2, 'mucked');
+    stable.setSupplies(3, { hay: true, water: true });
+    stable.setSupplies(4, { hay: true });
+    stable.setFront(5, false);
+    stable.setDoor(6, true);
+    stable.setFront(7, false);
+    stable.setDoor(7, true);
+  }
+
+  it('keeps every state over evictGpu and an activation like the slot does it', () => {
+    const stable = build('medium');
+    setStates(stable);
+    const before = snapshot(stable);
+    const graph = [];
+    stable.scene.traverse((o) => graph.push(o.name));
+    stable.evictGpu();
+    slotActivation(stable, QUALITY_PRESETS.medium);
+    expect(snapshot(stable)).toEqual(before);
+    const after = [];
+    stable.scene.traverse((o) => after.push(o.name));
+    expect(after).toEqual(graph);
+    stable.dispose();
+  });
+
+  it('puts running transitions on their target when the GPU side is given back', () => {
+    const stable = build();
+    stable.setFront(2, false, { animate: true });
+    stable.setDoor(3, true, { animate: true });
+    stable.setSupplies(4, { hay: true, water: true }, { animate: true });
+    stable.setBoxState(5, 'dirty', { animate: true });
+    stable.update(0.1);
+    stable.evictGpu();
+    expect(isNull(mesh(stable, 'stable-front-wood'), 2)).toBe(true);
+    expect(
+      instanceBox(mesh(stable, 'stable-door'), 2).max.x - boxLayout(3).door.closedX,
+    ).toBeGreaterThan(1.2);
+    expect(instanceBox(mesh(stable, 'stable-hay'), 3).max.y).toBeCloseTo(hayShape(1).top, 3);
+    expect(instanceBox(mesh(stable, 'stable-bedding'), 4).max.y).toBeCloseTo(0.09, 4);
+    stable.dispose();
+  });
+
+  it('survives the loss of the context with the states unchanged', () => {
+    const epoch = createGpuEpoch();
+    const stable = build('low', { release: epoch.release });
+    setStates(stable);
+    const before = snapshot(stable);
+    epoch.contextLost([]);
+    detachFromLostContext(stable.gpuObjects());
+    epoch.contextRestored();
+    stable.restoreAfterContextLoss();
+    expect(snapshot(stable)).toEqual(before);
+    stable.evictGpu();
+    expect(snapshot(stable)).toEqual(before);
+    stable.dispose();
+  });
+
+  it('lists the GPU objects of its scene', () => {
+    const stable = build();
+    const listed = new Set(stable.gpuObjects());
+    for (const o of collectGpuObjects(stable.scene)) expect(listed.has(o)).toBe(true);
+    stable.dispose();
+  });
+});

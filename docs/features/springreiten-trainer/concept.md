@@ -131,6 +131,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
      den Grafikspeicher dieser Stufe abschätzen und mit einer vorsichtigen Grenze für das Gerät
      vergleichen; passt sie nicht, MUSS es zuerst die Auflösung, dann die Schattenqualität, dann die
      Dichte von Gras und Umgebung senken, bis sie passt. Die gewählte Stufe bleibt eingestellt.
+     Die Abschätzung gilt auch für den Stall ([Pferdestall](../pferdestall/concept.md), Regel 9): Auf
+     jeder Stufe DARF er nicht mehr Grafikspeicher brauchen als der Reitplatz auf dieser Stufe, auch
+     nach dieser Anpassung.
    - Stall und Reitplatz ([Pferdestall](../pferdestall/concept.md), Regel 9) DÜRFEN nie gleichzeitig
      im Grafikspeicher liegen: Beim Wechsel MUSS die eine Szene freigegeben sein, bevor die andere
      aufgebaut wird.

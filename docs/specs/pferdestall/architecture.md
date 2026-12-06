@@ -91,7 +91,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | --- | --- |
 | `view3d/engine.js` (ändern), `view3d/scene-slot.js`, `view3d/arena-scene.js` | Szenen-Slots, GPU-Freigabe, szenen-unabhängiger Kontextverlust |
 | `view3d/resilience.js`, `view3d/world.js` (nur ergänzen, STA-004) | `detachFromLostContext`; `world.gpuObjects()` nennt auch die Material-Paare samt Texturen |
-| `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.test.js` |
+| `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.js` (rein, STA-012), `stable-budget.test.js` |
 | `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `blanket.js`, `care-motion.js` (rein) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
 | `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-icons.js`, `drag-ghost.js` |
@@ -651,6 +651,8 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   horse(box) -> StableHorse | null,
   setBoxState(box, state, { animate }),
   setSupplies(box, { hay, water }, { animate }),   // Krippe mit/ohne Heu, Tränke gefüllt/fast leer (R15)
+  setFront(box, shown, { animate }),   // STA-012: Front (Holzwand, Gitter, Tür) ein-/ausblenden (R6)
+  setDoor(box, open, { animate }),     // STA-012: Schiebetür öffnen/schließen (R22, R26)
   anchors(box) -> { sign, door, manger, trough, bedding, mouth, closeTarget },    // Weltkoordinaten
   spotPoints(box) -> { [SpotId]: point },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014)
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
@@ -659,7 +661,8 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
                                     // 'wash' zusätzlich onJet(fn): 'start' und 'end' des Wasserstrahls
   debugState() -> { cameraMoving, runPlaying, horses: { [box]: { saddled, blanketVisible, wet, hoof } },
     boxes: { [box]: { state, hay, water } } },      // nur lesen, für Testhaken und Prüf-Seite (STA-013)
-  burst(kind /* 'dust' | 'straw' | 'water' */, point, strength),
+  burst(kind /* 'dust' | 'straw' | 'water' */, point, strength, { from }),   // STA-012; from: Anfang des Wasserstrahls
+  boxInfo(box),                        // STA-012: { state, hay, water, front, door } (Zielwerte; Tests, debugState in STA-013)
 }
 Hit = { kind: 'box', box } | { kind: 'spot', spot, point } | { kind: 'pet', point }
     | { kind: 'horse', point } | { kind: 'mouth' | 'trough' | 'bedding', point }
@@ -752,6 +755,42 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
   für Trockenführen (Gasse hin und zurück), Abspritzen (zum Waschplatz, Wasserstrahl, zurück),
   Einzug (vom Eingang in die Box) und Satteln. Dauer aus `TUNING.stable.aftercareDurationS`;
   `cancel()` stellt das Pferd sofort in seine Box (R22).
+
+Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012-stall-szene.md`):
+
+- Layout (`layout.js`, rein, Meter, Boden y = 0): `STABLE_LAYOUT`, `boxLayout(box)`, `horsePlace(box,
+  size)`, `stableParts()` (feste Bauteile als Quader); ungültige Box wirft. Box `b` innen `x ∈ [3,6·(b−1), 3,6·(b−1) + 3,5]`, `z ∈ [−3,5, 0]`;
+  Trennwände 0,1 m (unten Holz bis 1,2 m, oben Gitter bis 2,2 m). Gasse `z ∈ [0, 4,0]`, `x` vom
+  Eingang (`x = 0`) bis 28,8; Waschplatz `x ∈ [28,8, 32,8]`, `z ∈ [0, 4,0]` als Ende der Gasse
+  (Abfluss in der Mitte, Schlauch an der Seitenwand gegenüber den Boxen). Kopfwand = Wand bei `x0 = 3,6·(box−1)`.
+  Front in `z ∈ [0, 0,06]`; Türöffnung 1,2 m breit mittig, Laufschiene in 2,4 m Höhe (lichte Höhe
+  ≥ 1,4 × Widerristhöhe); das Türblatt (1,26 × 2,2 m) läuft auf der Gassenseite und öffnet um 1,23 m (damit das offene Blatt ganz außerhalb der Öffnung von 1,2 m liegt)
+  Richtung +X. Krippe an der Kopfwand mittig vor dem Pferd (Rand 0,85 m), Selbsttränke hinten an der
+  Rückwand, 0,62 m von der Kopfwand (Rand 0,75 m; so verdeckt die Krippe sie aus der Gasse nicht). Platz je Größe: Brust 0,95 m vor der Kopfwand, Kopf Richtung −X
+  (`heading = −π/2` für `horse.object`); Startwerte und Prüf-Modelle für Erreichen und Verdecken in der
+  Mini-Spec. STA-011 und STA-013 passen nur Werte an, nie Namen.
+- Schnittstelle: `setBoxState`, `setSupplies` (`hay`, `water` als Wahrheitswerte, nur übergebene Felder),
+  `setFront`, `setDoor` und `burst` ändern nur ihre Box bzw. ihren Effekt; `animate` fehlt = sofort.
+  `boxInfo(box)` ergänzt additiv die Zielwerte einer Box (STA-013 baut `debugState()` darauf).
+  Vorgaben: sauber, Krippe leer, wenig Wasser, Front steht, Tür zu. Übergänge laufen in `update(dt)`;
+  `evictGpu()` und `restoreAfterContextLoss()` setzen laufende Übergänge sofort auf ihr Ziel. Front
+  und Tür sind unabhängig: eine ausgeblendete Front verbirgt auch ihre Tür, deren Stellung bleibt.
+  `burst` legt STA-012 an (Effekte sind Akzeptanzkriterium dort); STA-013 löst ihn nur aus.
+- Darstellung: alle Meshes `frustumCulled = false` (kleiner Innenraum, Hochladen unabhängig von der
+  Kamera), keine Echtzeit-Schatten (`setQuality` setzt `renderer.shadowMap.enabled = false`), kein
+  `scene.environment`, Hintergrund nur als Farbe, Lambert (Wasser: Lambert mit Eigenleuchten, deckend), zwei prozedurale Texturen (dazu eine 32-px-Punkt-Textur der Effekte, in `STABLE_STATIC_MB` enthalten)
+  (Holz, Stroh) je Stufe 128² / 256² / 512². Ausblenden der Front: geordnetes Dithern über ein
+  Instanz-Attribut (kein Transparenz-Durchgang, keine zusätzlichen Draw Calls), ganz ausgeblendet
+  Null-Matrix. Effekte sind immer sichtbar mit leerem Zeichenbereich (werden mit vorkompiliert).
+- Budget (`stable-budget.js`, rein): `STABLE_LIMITS` (Tabelle oben, dazu Dreiecke des Stalls ohne
+  Pferde: 5 500 / 8 000 / 9 000), `GEAR_ALLOWANCE` (fester Ansatz je Pferd und Detailstufe: `blanket`
+  für jedes Pferd, `saddle` = Sattel und Zaum statt Decke für das Pferd vor der Kamera; Satteln gibt es
+  nur dort, R28), `gearAllowance`, `stableHorses`, `horseLoad`. `estimateStableMB(preset, ctx,
+  { horses })` (`horses`: `[{ size, tier, detail, focus }]`) zählt Bildpuffer und Grundanteil wie der
+  Reitplatz, dazu Stall-Texturen, Geometrie und Effekte des Stalls, Pferde je Größe mit geteilter
+  Geometrie und den Ansatz; Schatten-Karte, Umgebungs-Karte und `ctx.textures` zählen nicht.
+- Anmeldung: `SCENES.stable = (renderer, opts) => createStableScene(renderer, { ...opts, rng:
+  createRng(STABLE_SEED) })`; die Test-Szene aus STA-004 entfällt.
 
 ### Pferd (`view3d/horse/`)
 

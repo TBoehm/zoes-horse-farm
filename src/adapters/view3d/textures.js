@@ -2,6 +2,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+/** Seed of the random numbers of the stable scene (straw, manure, hay): it looks the same each time. */
+export const STABLE_SEED = 12;
+
 /** Deterministic random numbers (mulberry32). */
 export function createRng(seed = 1) {
   let a = seed >>> 0;
