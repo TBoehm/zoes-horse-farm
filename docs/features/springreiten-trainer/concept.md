@@ -201,7 +201,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 
 13. Die Standard-Kamera MUSS schräg hinter und über Pferd und Reiter mitlaufen, so dass das nächste
     Hindernis und die Distanz dazu einschätzbar sind. Beim Pony passt sie zu seiner kleineren Größe
-    und tieferen Sitzhöhe, Reiter und Hindernis bleiben ganz im Bild (Stall-Regel R12).
+    und tieferen Sitzhöhe; Pony und Reiter sind ganz im Bild, das nächste Hindernis bleibt zu sehen
+    (Stall-Regel R12).
 14. Per C bzw. Kamera-Button MUSS zwischen Standard-Kamera und Reiter-Sicht (zwischen den
     Pferdeohren) umgeschaltet werden können. Die zuletzt gewählte Kamera wird gespeichert (Regel 44).
     Eine Kamera-Auswahl in den Einstellungen gibt es nicht. Beim Pony zeigt die Reiter-Sicht den Blick

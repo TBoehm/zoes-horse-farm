@@ -408,7 +408,7 @@ additiv:
   = `ARENA/2 + FENCE.offset − FENCE.post/2`, Oberkante = Pfostenhöhe `FENCE_HEIGHT.arena`
   (`arena.js` exportiert die Konstante). Gemessen wird mit Reiter, Seeds 1–3, schlechtester Frame:
   60 s Leerlauf-Gesten im Halt (alle 6 Frames) und Stopp-Übergänge aus Trab, Canter und Galopp bei
-  sieben Schrittphasen (1 s nach dem Stopp, alle 2 Frames). Geprüft wird: nichts jenseits der
+  sieben Schrittphasen (1 s nach dem Stopp, jeder Frame). Geprüft wird: nichts jenseits der
   Innenseite liegt tiefer als die Oberkante + 0,03 m; Abstand des vordersten Punkts unterhalb der Oberkante > 0 und beim
   Pony ≤ Pferd; Überstand der Nasenspitze beim Pony ≤ Pferd; Abstand des hintersten Punkts
   (`standingLength().rear`) zu Zaun-Innenseite bzw. Stangen-Oberfläche > 0 und beim Pony ≤ Pferd.

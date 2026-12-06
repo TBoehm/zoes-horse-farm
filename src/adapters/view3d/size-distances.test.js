@@ -120,7 +120,7 @@ describe('frontal stop at the fence (A2)', () => {
     });
   }
 
-  it('the pony is at most as close to the fence as the horse', () => {
+  it('the pony stops no farther from the fence than the horse', () => {
     expect(front.pony.gapBelowTop).toBeLessThanOrEqual(front.horse.gapBelowTop);
     expect(front.pony.noseOvershoot).toBeLessThanOrEqual(front.horse.noseOvershoot);
   });
@@ -139,7 +139,7 @@ describe('rein-back to fence and pole (A3)', () => {
     });
   }
 
-  it('the pony is at most as close as the horse, and its tail reaches no further behind', () => {
+  it('the pony stops no farther from fence and pole than the horse, and its tail reaches no further behind', () => {
     expect(rear.pony.toFence).toBeLessThanOrEqual(rear.horse.toFence);
     expect(rear.pony.toPole).toBeLessThanOrEqual(rear.horse.toPole);
     expect(rear.pony.tailBehindPoint).toBeLessThanOrEqual(

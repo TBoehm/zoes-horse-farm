@@ -36,8 +36,7 @@ Soll:
 
 | | Pferd | Pony |
 | --- | --- | --- |
-| Stopp am Zaun, Rückwärtsrichten an Hindernis und Zaun | wie bisher | frontal: Kopf bleibt aus dem
-Zaun; rückwärts: Abstand folgt der kürzeren Länge |
+| Stopp am Zaun, Rückwärtsrichten an Hindernis und Zaun | wie bisher | frontal: Kopf bleibt aus dem Zaun; rückwärts: Abstand folgt der kürzeren Länge |
 | Absprungzone, Risiko, Tempo, Wendigkeit, Wertung | wie bisher | genau wie beim Pferd |
 | Standard-Kamera und Reiter-Sicht | wie bisher | passend zur kleineren Größe und zur tieferen Sitzhöhe |
 | Darstellung auf dem Reitplatz | Größe Pferd | Pony-Körperbau aus STA-009 |
