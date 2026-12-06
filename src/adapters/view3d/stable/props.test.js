@@ -14,6 +14,7 @@ import {
   FALLBACK_SEED,
   TEXTURE_REPEAT_M,
   TEXTURE_USERS,
+  WOOD_CLADDING_LUMINANCE,
   WOOD_CLADDING_TINT,
   createFallbackTexture,
   createFittings,
@@ -666,7 +667,21 @@ describe('manger, trough, hay and water', () => {
   });
 
   it('has a clean light manger inside and tells manger and trough apart by shape and colour', () => {
-    expect(hexLuminance(COLORS.mangerInner)).toBeGreaterThanOrEqual(hexLuminance(COLORS.woodWall));
+    // the wall wood is a tinted texture: compare with the luminance it really gets (linear), the
+    // cladding target or the mean of the wood file, whichever is brighter
+    const linearLuminance = (rgb) => {
+      const c = new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace);
+      return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    };
+    const inner = linearLuminance([
+      (COLORS.mangerInner >> 16) / 255,
+      ((COLORS.mangerInner >> 8) & 255) / 255,
+      (COLORS.mangerInner & 255) / 255,
+    ]);
+    expect(COLORS.woodWall).toBeUndefined();
+    expect(inner).toBeGreaterThanOrEqual(
+      Math.max(WOOD_CLADDING_LUMINANCE, linearLuminance(FALLBACK_MEAN['stable-wood'])),
+    );
     expect(COLORS.trough).toBe(0xb9c2c9);
     expect(COLORS.hay).toBe(0xd0c068);
     expect(COLORS.water).toBe(0x3c9be0);

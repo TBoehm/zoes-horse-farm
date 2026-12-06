@@ -49,6 +49,12 @@ describe('asset register and files', () => {
     expect(validateRegister(register, mediaFiles)).toEqual([]);
   });
 
+  it('carries only CC0-1.0 assets (the scope of STA-025a; a CC-BY asset needs credits first)', () => {
+    expect(register.assets.map((a) => [a.id, a.license])).toEqual(
+      register.assets.map((a) => [a.id, 'CC0-1.0']),
+    );
+  });
+
   it('contains exactly the seven stable textures and no model', () => {
     expect(register.assets.map((a) => a.id)).toEqual(STABLE_ASSET_IDS);
     expect(register.assets.every((a) => a.kind === 'texture')).toBe(true);

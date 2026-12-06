@@ -1,4 +1,5 @@
-// Shared checks for smoke tests: console errors and forbidden files (rule 2).
+// Shared checks for smoke tests: console errors and forbidden files (rule 2; files of the asset
+// register are allowed, STA-025a).
 import { readFileSync } from 'node:fs';
 import { expect } from '@playwright/test';
 
@@ -15,17 +16,29 @@ const FORBIDDEN_EXT =
   /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg|mp3|wav|ogg|m4a|aac|flac|webm|mp4|glb|gltf|obj|fbx|ktx2?|basis|hdr|exr|woff2?|ttf|otf|eot)(\?|$)/i;
 
 /**
+ * Known warnings that are not the app's: Playwright's own line when a test blocks the service
+ * worker, and headless Chromium without the extension three.js looks for. Everything else counts.
+ */
+export const KNOWN_BROWSER_WARNINGS = [
+  /^Service Worker registration blocked by Playwright$/,
+  /^THREE\.WebGLRenderer: KHR_parallel_shader_compile extension not supported\.$/,
+];
+
+/**
  * Collects console errors and forbidden requests. With `allowBlockedMedia` the browser's lines
  * "Failed to load resource" for files of the register (a test blocks them on purpose) go to
- * `blocked` (url, text) instead of `errors`; console warnings are always collected in `warnings`.
+ * `blocked` (url, text) instead of `errors`; console warnings are always collected in `warnings`,
+ * log, info and debug lines in `logs`, so that a test can assert that no other line appears.
  */
 export function watchPage(page, { allowBlockedMedia = false } = {}) {
   const errors = [];
   const forbidden = [];
   const blocked = [];
   const warnings = [];
+  const logs = [];
   page.on('console', (msg) => {
     if (msg.type() === 'warning') warnings.push(msg.text());
+    if (['log', 'info', 'debug'].includes(msg.type())) logs.push(msg.text());
     const url = msg.location()?.url ?? '';
     if (
       allowBlockedMedia &&
@@ -50,7 +63,7 @@ export function watchPage(page, { allowBlockedMedia = false } = {}) {
       forbidden.push(`${type} ${url}`);
     }
   });
-  return { errors, forbidden, blocked, warnings };
+  return { errors, forbidden, blocked, warnings, logs };
 }
 
 // Browsers in which WebGL MUST be available in the test (otherwise the test fails instead of

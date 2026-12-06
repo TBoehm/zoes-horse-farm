@@ -128,8 +128,8 @@ Nach jedem Schritt `gates.sh … fast`; vor jedem Commit `full` im Hintergrund.
 - Pipeline-Eingabe ist `tools/asset-pipeline/sources.mjs` (Quellen, Rezepte, Kanten je Stufe);
   `build.mjs` macht daraus die Dateien und das Register `assets/manifest.json`. `fetch.mjs` liest
   ebenfalls `sources.mjs`, nicht das Register. Rezept-Schritte neben Helligkeit und Kontrast:
-  `crop` (Ausschnitt der Quelle), `healVertical` (Randzeilen abschneiden und überblenden) und
-  `quality` (WebP-Qualität).
+  `crop` (Ausschnitt der Quelle), `healVertical` (Randzeilen abschneiden und überblenden), `rotate`
+  (Vierteldrehung nach den Farbschritten, der Mittelwert bleibt gleich) und `quality` (WebP-Qualität).
 - Die Pipeline und der Prüfer tragen Lizenz-Liste (`CC0-1.0`, `CC-BY-4.0`) und Größen-Obergrenzen
   fest im Code (`scripts/assets/asset-register.mjs`); die Kopien im Register werden nur
   verglichen, ein Register kann sie nicht erweitern.
@@ -140,9 +140,10 @@ Nach jedem Schritt `gates.sh … fast`; vor jedem Commit `full` im Hintergrund.
 - Stroh-Wiederholung 3,4 je Meter wegen der UV der Einstreu (3,4 m breite Fläche, 1 m je
   Wiederholung wie vorgegeben; keine Abweichung im Maß). Die Seitenflächen der Einstreu-Platte
   zeigen nur 4 % der Texturhöhe (`SIDE_STRIP` in `bedding.js`), sonst wären sie gestreckt.
-- Fliesen: Wiederholung 2,4 m je Ausschnitt (16 Spalten × 5 Reihen), Fliesen also etwa 15 × 48 cm
-  und damit etwas größer als echte (7,5 × 25 cm), damit sie sich in der Entfernung der Kamera als
-  Fliesen lesen und nicht als Gitter.
+- Fliesen: Wiederholung 2,4 m je Ausschnitt. Der Ausschnitt ist um 90 Grad gedreht (`rotate: 90`,
+  Kontrast 0,3): 5 Spalten × 16 Reihen liegende Fliesen, etwa 48 × 15 cm und damit etwas größer als
+  echte (25 × 7,5 cm), damit sie sich in der Entfernung der Kamera als Fliesen lesen und nicht als
+  Zaun oder Gitter (siehe Anhang, „Runde 3, Fliesen").
 - `createStableTextures` nimmt eine vorbereitete Datei nur, wenn ihre Kante der Kante des Plans der
   Stufe entspricht (die Stufe kann sich während des Ladens ändern); alle nicht benutzten
   vorbereiteten Texturen werden dort freigegeben, und der Szenen-Slot gibt sie frei, wenn der Bau

@@ -5,7 +5,13 @@
 // (`__zhfTest.stable()`, `scene()`), never for fixed times. Chromium only.
 import { expect, test } from '@playwright/test';
 import { stableAssetPlan } from '../../src/adapters/view3d/stable/stable-asset-plan.js';
-import { NAMED, openGameMenu, startFreeRide, watchPage } from './helpers.js';
+import {
+  KNOWN_BROWSER_WARNINGS,
+  NAMED,
+  openGameMenu,
+  startFreeRide,
+  watchPage,
+} from './helpers.js';
 
 test.use({ viewport: { width: 640, height: 400 } });
 
@@ -58,14 +64,13 @@ async function startRide(page, browserName, level) {
   await startFreeRide(page);
 }
 
-/** Every response of a media file and every request of one, to check status codes and counts. */
+/** Every response with a status of 400 or more, and every request of a media file (counted by url). */
 function watchMedia(page) {
   const failures = [];
   const requests = new Map();
   page.on('response', (response) => {
-    if (response.url().includes('/media/') && response.status() >= 400) {
-      failures.push(`${response.status()} ${response.url()}`);
-    }
+    // every response of the page, not only the media ones: no request may fail
+    if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`);
   });
   page.on('request', (request) => {
     if (!request.url().includes('/media/')) return;
@@ -128,6 +133,7 @@ test.describe('stable texture files (STA-025a)', () => {
       expect(last[key], key).toBeLessThanOrEqual(first[key]);
     }
     expect(Math.max(...media.requests.values())).toBe(1);
+    expect(media.failures).toEqual([]);
     expect(watch.errors).toEqual([]);
     expect(watch.forbidden).toEqual([]);
   });
@@ -177,6 +183,13 @@ test.describe('stable texture files (STA-025a)', () => {
             .map((id) => `Stable asset "${id}" failed, using the built-in shape`)
             .sort(),
         );
+        // every other console line is forbidden: no other warning, no log or info line
+        expect(
+          blockedWatch.warnings.filter(
+            (w) => !/^Stable asset "/.test(w) && !KNOWN_BROWSER_WARNINGS.some((re) => re.test(w)),
+          ),
+        ).toEqual([]);
+        expect(blockedWatch.logs).toEqual([]);
         const urls = blockedWatch.blocked.map((b) => b.url);
         expect(new Set(urls).size).toBe(urls.length);
         expect(blockedWatch.errors).toEqual([]);

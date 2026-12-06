@@ -288,9 +288,16 @@ Prüfung durch einen frischen Opus-QA-Agenten (STA-025a, Kriterium „Stil-Prüf
   warm, Einstreu mit Stroh-Foto ohne Streifen an der Vorderkante (die Seitenflächen der Platte
   zeigen jetzt einen schmalen Streifen der Textur), Gummi mittelgrau mit lesbarem Plattenmuster,
   Fliesen hell und weich, Pferde bleiben der Blickfang (Fuchs, Schimmel und Rappe heben sich von Holz
-  und Einstreu ab). Ein frischer Opus-QA-Agent stand dem Umsetzer auch in Runde 2 nicht zur
-  Verfügung (kein Werkzeug zum Starten von Agenten): **Das Urteil des frischen Opus-QA bleibt offen
-  und ist von der Koordination einzuholen, mit den Bildern oben und den `tile3x3.png`.**
+  und Einstreu ab). Die Bilder `<scratch>/after-a-*.png` und `after-a-measure.json` sind in Runde 3 vom Stand HEAD
+(Fliesen mit `rotate: 90`, Kontrast 0,3) neu erzeugt; die Zahlen sind gegenüber Runde 2 unverändert.
+**Urteil des frischen Opus-QA (Review Runde 3, Sicht-QA): freigegeben.** Geprüft wurden Gasse, Boxen,
+Waschplatz, Eingang und `close-2/3/6` auf Niedrig, Mittel und Hoch mit den echten Dateien sowie Gasse,
+Waschplatz und `close-6` auf Hoch mit gesperrten Medien (Bilder `<scratch>/review/r3-visual/rv3-*.png`)
+und die 3x3-Kacheln `tools/asset-pipeline/.cache/*/tile3x3.png`: Holz ruhig und gepflegt, die kleinen
+Astlöcher ziehen den Blick nicht von Rappe, Fuchs und Schimmel weg; Pflaster hell und warm, Ziegel
+warm; Stroh, Holz, Pflaster, Ziegel, Putz und Gummi ohne sichtbare Kachelnaht; die Fliesen liegen
+flach und wirken nicht mehr wie ein Zaun; die Pferde bleiben der Blickfang. Entscheidung Holz:
+**`hinoki_planks` bleibt** (Eiche ist nicht nötig); keine Rezeptwerte geändert.
 - Runde 3, Fliesen: Die Quelle hat hohe, schmale Fliesen (etwa 15 x 48 cm); aus den festen Kameras
   wirkte das Band wie ein weißer Lattenzaun. Das Rezept dreht den Ausschnitt jetzt um 90 Grad
   (`rotate: 90` in `sources.mjs`, Abweichung von der Planung, die nur Zuschnitt und Kontrast kannte)
@@ -331,6 +338,11 @@ neu, Grund); kein Test wird abgeschwächt.
     Stufen und Materialien.
   - Runde 2: Test „Ausreißer-Seed" in `props.test.js`: Prüfung `createStableTextures.length <= 2`
     → Vergleich der aufgezeichneten Zeichenaufrufe von Holz und Stroh mit und ohne Dateien.
+- Runde 3: Test „has a clean light manger inside…" in `props.test.js`: Vergleich mit `COLORS.woodWall`
+  (Hex, `0xf4e2c4`) → Vergleich mit der linearen Leuchtdichte, die das Wandholz wirklich hat
+  (Maximum aus `WOOD_CLADDING_LUMINANCE` und dem Mittelwert von `stable-wood`). Grund: `woodWall`
+  färbt seit STA-025a keine Fläche mehr (Verkleidung und Trennwand-Holz sind getönte Textur); die
+  Konstante ist entfernt, der Test prüft gegen die echte Farbe und wurde nicht schwächer.
 - STA-025b: offen (erwartet: Dreiecke je Mesh von `stable-shell`, `stable-wood`, `stable-paving`,
   `stable-brick`, `stable-tiles`, `stable-rubber`, `stable-lamps`; Geometrie der Einstreu; Liste
   der Meshes und Attribute).
@@ -339,13 +351,18 @@ neu, Grund); kein Test wird abgeschwächt.
 
 STA-025b: nicht umgesetzt (siehe Bericht).
 
+## Phasen-Commits
+
+Phase A (STA-025a) umfasst die Commits `894a6fa` (enthält die ganze Umsetzung, Betreff nennt nur
+Runde 1), `2835c8c` (Runde 2) und den Fix-Commit von Runde 3.
+
 ## Gemessene Werte nach STA-025a und nach STA-025b
 
 Je Stufe und Kamera: Dreiecke Messbild A, Draw Calls Messbild B, Dreiecke mit Beispiel-Bestand,
 Shader-Programme, Leuchtdichte der Tränken-Ecke (mit und ohne Medien), Standardabweichung im
 rechten Drittel der Gassen-Übersicht (nur nach STA-025b), Datei-Größen und Precache.
 
-Nach STA-025a (Runde 2, `<scratch>/after-a-measure.json` und `after-a-blocked-measure.json`,
+Nach STA-025a (Runde 3, in Runde 3 unverändert nachgemessen gegenüber Runde 2, `<scratch>/after-a-measure.json` und `after-a-blocked-measure.json`,
 Beispiel-Bestand, 1280 × 800, Pixel-Verhältnis 1). Je Stufe und feste Kamera: Dreiecke Messbild A /
 Draw Calls Messbild B (je Stufe gleich für alle Kameras) / Dreiecke und Draw Calls im Bild mit
 Beispiel-Bestand / Shader-Programme:

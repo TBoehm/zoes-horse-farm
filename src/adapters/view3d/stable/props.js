@@ -76,7 +76,6 @@ export const COLORS = Object.freeze({
   enamel: 0xf1f3f4,
   flyingStraw: 0xf6e7a0,
   rail: 0xb58b5c,
-  woodWall: 0xf4e2c4,
   mangerOuter: 0xb98a54,
   mangerInner: 0xfff1d0,
   bars: 0x8f9aa5,
@@ -106,8 +105,9 @@ export const TEXTURE_REPEAT_M = Object.freeze({
   'stable-paving': 2.0,
   'stable-brick': 2.0,
   'stable-plaster': 2.5,
-  // the file shows 16 columns and 5 rows of tiles: 15 cm x 48 cm, a little bigger than real ones so
-  // that they read as tiles at the distance of the camera
+  // the cutout is turned by a quarter (recipe rotate 90) and shows 5 columns and 16 rows of lying
+  // tiles: about 48 cm x 15 cm, a little bigger than real ones so that they read as tiles at the
+  // distance of the camera
   'stable-tiles': 2.4,
   'stable-rubber': 2.0,
 });
