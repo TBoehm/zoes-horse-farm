@@ -11,9 +11,16 @@ Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser au
   Pflege kommt Release 2 „Stall ansehen, Pferd wählen und reiten"; bis Release 3 zeigt der Stall
   vorübergehend reduziertes Verhalten. Welche Regeln das betrifft und welches Ticket die
   Einschränkung aufhebt, steht in der Architektur („Release 2 – reduziertes Verhalten").
-  Einzugs-Bedingungen, die während Release 2 erfüllt werden, werden auch später nicht angekündigt;
-  steht ihr Einzug mit Release 3 noch an, trägt nur der Menüeintrag „Stall" das Zeichen (wie bei
-  schon erfüllten Bedingungen, Regel 26). Die Regeln selbst sind unverändert.
+  Dauerhafte Übergangs-Ausnahme zu Regel 26, analog zu den Bedingungen, die beim ersten Start der
+  Version mit dem Stall schon erfüllt sind: Einzugs-Bedingungen, die während Release 2 erfüllt
+  werden, bekommen keine eigene Ankündigung, auch nicht mit Release 3. Ihre Pferde ziehen in
+  Release 2 beim nächsten Öffnen des Stalls ohne Animation ein; steht ihr Einzug mit Release 3 noch
+  an, trägt nur der Menüeintrag „Stall" das Zeichen. In Release 2 gibt es auch das Zeichen am
+  Menüeintrag noch nicht (es kommt mit STA-022b zusammen mit dem Symbol „neues Pferd"); Zoe sieht
+  ein verdientes Pferd also erst beim nächsten Öffnen des Stalls. Diese Ausnahme ist ein Vorschlag
+  der Planung; die Bestätigung des Product Owners steht aus (offener Punkt, vermerkt 2026-12-06),
+  ebenso die Frage, ob das Zeichen am Menüeintrag in Release 2 vorgezogen wird. Sonst sind die
+  Regeln unverändert.
 
 ## Ziel
 

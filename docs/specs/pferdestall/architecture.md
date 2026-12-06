@@ -688,9 +688,10 @@ unterscheidbare Kopf-Ziele (R15). Höhe und Lage sind so gewählt, dass in der N
 Krippe noch Tränke vom Pferd oder Pony verdeckt werden (R36). `layout.js` liefert die Standposition
 je Größe: Die Brust steht bei Pferd und Pony im selben Abstand zur Kopfwand. STA-012 prüft
 Erreichbarkeit und Verdeckung rechnerisch (Pony = Maße des Pferdes × 1,40 / 1,65); scheitert der
-Nachweis mit dem echten Pferd oder Pony in STA-011 bzw. STA-013, passt dieses Ticket die Werte in
-`layout.js` an. STA-013 folgt auf STA-011 (nie parallel), so ändert immer nur ein Ticket die Werte;
-die Nachweise aus STA-011 und STA-012 bleiben als Tests bestehen und müssen danach grün sein.
+Nachweis mit dem echten Pferd oder Pony in STA-013a, STA-011 oder STA-013b, passt dieses Ticket die
+Werte in `layout.js` an. STA-013a passt zuerst an, dann STA-011, dann STA-013b (nie parallel), so
+ändert immer nur ein Ticket die Werte; die Nachweise aus STA-012, STA-013a und STA-011 bleiben als
+Tests bestehen und müssen danach grün sein.
 
 Schnittansicht (R6): In der Nahansicht und in `rideChoice` ist die Front der gezeigten Box (Holzwand,
 Gitter, Tür) ausgeblendet; die Kamera steht in der Gasse und sieht das ganze Pferd bis zu den Hufen,
@@ -837,7 +838,7 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   Richtung +X. Krippe an der Kopfwand mittig vor dem Pferd (Rand 0,85 m), Selbsttränke hinten an der
   Rückwand, 0,62 m von der Kopfwand (Rand 0,75 m; so verdeckt die Krippe sie aus der Gasse nicht). Platz je Größe: Brust 0,95 m vor der Kopfwand, Kopf Richtung −X
   (`heading = −π/2` für `horse.object`); Startwerte und Prüf-Modelle für Erreichen und Verdecken in der
-  Mini-Spec. STA-011 und STA-013 passen nur Werte an, nie Namen.
+  Mini-Spec. STA-013a, STA-011 und STA-013b passen nur Werte an, nie Namen.
 - Schnittstelle: `setBoxState`, `setSupplies` (`hay`, `water` als Wahrheitswerte, nur übergebene Felder),
   `setFront`, `setDoor` und `burst` ändern nur ihre Box bzw. ihren Effekt; `animate` fehlt = sofort.
   `boxInfo(box)` ergänzt additiv die Zielwerte einer Box (STA-013 baut `debugState()` darauf).
@@ -1271,7 +1272,9 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   erst aus, wenn das Ziel steht; wird der Bildschirm ohne `leave` abgebaut, fordert
   `destroy()` die Szene `arena` ebenfalls an. Alle anderen Bildschirme bleiben unverändert und
   fordern keine Szene an: Außerhalb des Stalls ist immer der Reitplatz aktiv (R9).
-- `care-runner.js` (STA-016a) ist der eine Weg für jede Pflege-Aktion: `careFor` aufrufen, die
+- `care-runner.js` ist der eine Weg für jede Pflege-Aktion (STA-016a legt ihn mit dem Streicheln an:
+  `careFor`, Reaktion, Nachführen, `settled`; STA-016b ergänzt zufriedene Reaktion, Aufschieben,
+  einzelnen Abruf, Registrier-Stelle und Wasser an/aus): `careFor` aufrufen, die
   Reaktion über `reactions.js` zeigen (Bewegung, Klang, Text), die Szene aus dem Bestand nachführen
   (`setRoster`), bei `cared` die zufriedene Reaktion zeigen (R17) und `newHorses` an eine
   Registrier-Stelle melden (Ankündigung: STA-022b). Streicheln (STA-016a per Button, STA-016b mit
@@ -1295,11 +1298,12 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   `stable-help.js` für STA-023 (leerer Inhalt: kein ?-Button, Merker der Stall-Tipps gilt als
   gesetzt, `markHelpSeen` ohne Wirkung). `i18n/stable.js` legt STA-001 an (Fellfarben, Größen,
   Vorgabe-Namen), `styles/stable.css` legt STA-016a an. In beiden legt STA-016a je späterem Ticket
-  (STA-017 bis STA-023) einen eigenen, durch Kommentarzeile und Leerzeilen getrennten Abschnitt an;
+  (STA-016b, STA-017 bis STA-023) einen eigenen, durch Kommentarzeile und Leerzeilen getrennten Abschnitt an;
   jedes Ticket ergänzt nur seinen Abschnitt. `appearance-editor.js` legt STA-016a an (eine Fassung),
   danach ändert es nur STA-017.
 - Feste Schnittstellen (STA-016a legt sie an, die Tickets dahinter füllen nur den Inhalt):
-  - Auswahl-Dateien (`selections/*.js`): Der Rahmen `selections.js` öffnet und schließt sie. Sie
+  - Auswahl-Dateien (`selections/*.js`): Der Rahmen `selections.js` (STA-016b) öffnet und schließt
+    sie; bis dahin fragt der Bildschirm nur `available` ab (STA-016a). Sie
     bekommen den Platz für ihre Buttons, das Lesemodell des Pferdes, die Stall-Szene (Treffer,
     Abläufe und `horse(box)` für die Haltung des Pferdes, etwa den gehobenen Huf), die Navigation
     (Zustand lesen, Ereignisse senden, auch `runStart`/`runEnd`), den Pflege-Weg, die Zeiger-Fläche
@@ -1308,7 +1312,7 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
     3D-Darstellung, Bestand nachgeführt). Jede Auswahl-Datei meldet `available` (additiv, Umplanung
     2026-12-06): `false` beim leeren Inhalt; dann ist ihr Button in der Nahansicht ausgegraut und
     öffnet nichts. STA-018 bis STA-020 melden mit ihrem Inhalt `true`, ebenso ein Test-Inhalt über
-    `__zhfTest.stableTestSelection`.
+    `__zhfTest.stableTestSelection` (STA-016b).
   - `ride-choice.js`: wird mit der Ansicht `rideChoice` geöffnet und geschlossen; bekommt die
     Effekte `select` und `leave` (Ziele freier Modus und Parcours-Auswahl), die Box, den Platz für
     ihre Buttons, die Stall-Szene, die Navigation, den Stall-Dienst, die Dienste der App, den einen
@@ -1316,8 +1320,9 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
     Bildschirm (STA-016a); die Datei legt nur ihre zwei Buttons an.
   - `move-in.js`: liefert die anstehenden Einzüge für die Fakten der Navigation, wird in der
     Ansicht `moveIn` mit der Box aufgerufen und meldet das Ende des Schritts; bekommt die
-    Stall-Szene, die Navigation, das Lesemodell des Stalls, das Nachführen des Bestands, die
-    zufriedene Reaktion des Pflege-Wegs, die Registrier-Stelle für neue Pferde, den Platz für den
+    Stall-Szene, die Navigation, das Lesemodell des Stalls, das Nachführen des Bestands, den
+    Pflege-Weg (seine zufriedene Reaktion und seine Registrier-Stelle für neue Pferde gibt es ab
+    STA-016b; STA-022a nutzt beides nicht), den Platz für den
     Text des Einzugs, die Dienste der App (Ebene für Einblendungen) und die Meldung
     „3D-Darstellung verloren".
   - `stable-help.js`: liefert den Merker der Stall-Tipps für die Fakten der Navigation, bekommt den
@@ -1373,15 +1378,16 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   wenn es schon gewählt ist, auf der Bühne (R23). `pointercancel` ergibt weder Tipp noch Ziel
   (gezählte Striche bleiben), weitere Finger werden ignoriert, Loslassen außerhalb der Bühne ergibt
   kein Ziel. Das gewählte Werkzeug/Futter bzw. die Hand folgt dem Zeiger als DOM-Symbol
-  (`drag-ghost.js`, gehört zu STA-016a); beim Antippen und beim Button „Streicheln" führt das Spiel
-  die Bewegung an der Stelle selbst aus (R20, R23). In Release 2 (STA-016a) folgt die Hand dem
-  Zeiger noch nicht; „Streicheln" streicht an `anchors(box).pet`. Hand am Zeiger sowie Tipp und
-  Ziehen an Hals und Schulter liefert STA-016b. Welche Aktion ein Zeiger-Ereignis mit seinem Treffer
+  (`drag-ghost.js`: STA-016a mit der Hand, STA-016b mit Futter, Werkzeugen, Mistgabel, Stroh und
+  mehreren Strichen); beim Antippen und beim Button „Streicheln" führt das Spiel die Bewegung an
+  der Stelle selbst aus (R20, R23). In Release 2 (STA-016a) folgt die Hand dem Zeiger noch nicht;
+  „Streicheln" streicht an `anchors(box).pet`. Hand am Zeiger sowie Tipp und Ziehen an Hals und
+  Schulter liefert STA-016b. Welche Aktion ein Zeiger-Ereignis mit seinem Treffer
   auslöst, entscheidet `stable-pointer.js` (rein, STA-016a, ergänzt von STA-016b). Ein neuer Tipp
   wirkt sofort: Der Zustand ändert sich mit dem Tipp, eine noch laufende Bewegung springt zur neuen
   Stelle, es gibt keine Warteschlange (R23).
 - `reactions.js` (rein): `ReactionId → { emote, sfx, burst, bubbleKey }`; vollständig für alle
-  `REACTIONS` (Test). Texte neutral-freundlich (R15). `sfx` nennt einen Klang oder eine Liste von
+  `REACTIONS` (Test; STA-016a legt `enjoysPet` an, STA-016b alle übrigen). Texte neutral-freundlich (R15). `sfx` nennt einen Klang oder eine Liste von
   Klängen. Fest: `enjoysPet` → `emote('nudge')` mit Schnauben (R20, R34); die zufriedene Reaktion
   (R17) → `emote('content')` (Ohren entspannt, Glanz) mit Schnauben und Wiehern; `eats` →
   `emote('chew')` mit Klang `chew`; `drinks` → `emote('drink')` mit Klang `water`; `full` →
@@ -1402,7 +1408,7 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   `ride` oder `stable`; im Stall als Ansicht `help`, im Menü mit Umschalter (R37).
 - Testhaken: `__zhfTest.stable()` → `{ view, box, selection, held, run, settled, lost, level,
   horses, boxes, spots, anchors, buttons }` (`spots` ab STA-016b);
-  `__zhfTest.stableTestSelection(name, content)` (STA-016a) setzt für eine der vier Auswahlen einen
+  `__zhfTest.stableTestSelection(name, content)` (STA-016b) setzt für eine der vier Auswahlen einen
   Test-Inhalt (`available: true`, Buttons mit Kennung, Symbol am Zeiger, vorgegebene Antworten der
   Pflege, Meldungen eines Ablaufs; im Spiel nie); `__zhfTest.stableEnter(entry, facts)` startet den
   Automaten neu mit überschriebenen Fakten (z. B. `pending`), damit Ansichten prüfbar sind, bevor
@@ -1417,13 +1423,13 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   Bedürfnisse, `saddled`, `blanketVisible`, `wet` und den gehobenen Huf; `boxes[]` nennt je Box
   Zustand der Box, Heu in der Krippe und Wasserstand der Tränke (alles aus `debugState()` der Szene,
   STA-013a). `buttons` nennt alle sichtbaren Buttons mit Kennung, Rechteck und „ausgegraut", auch
-  die der Auswahl-Dateien. `test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
+  die der Auswahl-Dateien (mit dem Rahmen aus STA-016b). `test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
   Szenenwechsel), STA-025a (`stable()` mit genau dem Feld `assets`, `null`, solange der Stall nie
   gebaut wurde; „Vorgezogene Umsetzung"), STA-013a (Einstieg `harness=stable`: meldet die Prüf-Seite
   als Bildschirm an und öffnet sie unmittelbar nach dem Start anstelle des Startbildschirms; der
   Einstieg liegt ganz in `test-hooks.js`, `main.js` bleibt unverändert), STA-016a (übrige Felder von
-  `stable()` außer `spots`, `stableEnter()`, `stableTestSelection()`; `assets` bleibt) und STA-016b
-  (genau das Feld `spots`); weitere Tickets ändern sie nicht. `render-harness.js` legt STA-013a an,
+  `stable()` außer `spots`, `stableEnter()`; `assets` bleibt) und STA-016b (genau das Feld `spots`
+  und `stableTestSelection()`); weitere Tickets ändern sie nicht. `render-harness.js` legt STA-013a an,
   STA-013b ergänzt die Tour um die Abläufe; den Parameter `shot` (feste Kamera, eigener
   Beispiel-Bestand, Messwerte des letzten Bildes und Stand der Assets; gelesen in
   `render-harness.js`) ergänzt STA-024 mit der Kamera-Tabelle aus STA-025a. `__zhfTest.gpuMemory()`,
@@ -1501,7 +1507,8 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   `graphics-scenes.spec.js`, STA-012 `stable-scene.spec.js`, STA-013a `stable-harness.spec.js`
   (ergänzt von STA-013b und STA-024), STA-015 `ride-pony.spec.js`, STA-025a `stable-assets.spec.js`
   (und `pwa.spec.js`, Offline-Fall), STA-025b `stable-details.spec.js`, STA-016a `stable.spec.js`,
-  STA-016b `stable-pet.spec.js`, STA-017 `stable-appearance.spec.js`, STA-018 `stable-feed.spec.js`,
+  STA-016b `stable-pet.spec.js` und `stable-selections.spec.js`, STA-017
+  `stable-appearance.spec.js`, STA-018 `stable-feed.spec.js`,
   STA-019 `stable-groom.spec.js`, STA-020 `stable-box-after-ride.spec.js`, STA-021
   `stable-ride.spec.js`, STA-022a `stable-move-in.spec.js` (ergänzt von STA-022b), STA-023
   `stable-help.spec.js`, STA-024 `stable-overall.spec.js`. Bestehende Dateien ändern nacheinander:
@@ -1528,7 +1535,7 @@ vier Tickets geteilt. Teil a gehört zu Release 2, Teil b folgt mit der Pflege i
 | --- | --- | --- |
 | STA-013 | STA-013a: Pferde in den Boxen, Bestand, Kamera für Gasse und Nahansicht, Schnittansicht, Stufen, Budget mit acht Pferden, Satteln, Anker (mit `pet`), `debugState`, Prüf-Seite | STA-013b: Trockenführen, Abspritzen mit nassem Fell, Einzug als Ablauf, Folge-Kamera, Fronten und Tür in den Abläufen, Ruhe-Haltung im Bild |
 | STA-014 | STA-014a: Box-Treffer in der Gasse, Zeiger-Auswertung (`pick-math.js`, `pointer-surface.js`, `stroke-gesture.js`) | STA-014b: Treffer am Pferd (`hit-volumes.js`; `spot`, `pet`, `horse`, `mouth`, `trough`, `bedding`), `spotPoints` |
-| STA-016 | STA-016a: Stall-Bildschirm mit Streicheln per Button, Pflege-Weg, feste Dateien mit `available`, Testhaken ohne `spots`, `stable-pointer.js` | STA-016b: Hand am Zeiger, Streicheln mit Tipp und Ziehen, Feld `spots`, Körperstellen frei bei 568 × 320 |
+| STA-016 | STA-016a: Stall-Bildschirm mit Streicheln per Button, Pflege-Weg mit Streicheln, feste Dateien mit `available`, Testhaken ohne `spots`, `stable-pointer.js` | STA-016b: Hand am Zeiger, Streicheln mit Tipp und Ziehen, Rahmen der Auswahlen, Pflege-Weg vollständig (zufriedene Reaktion, Aufschieben, Wasser, Registrier-Stelle), Zuordnung aller Reaktionen, Symbol am Zeiger für Futter und Werkzeuge, `stableTestSelection`, Feld `spots`, Körperstellen frei bei 568 × 320 |
 | STA-022 | STA-022a: Einzug ohne Animation beim Öffnen des Stalls, „Aussehen/Name" mit „Weiter", Sicherheitsabfrage | STA-022b: Ankündigung, Zeichen am Menüeintrag, Einzug als Ablauf mit Freude, Einzug während eines Besuchs |
 
 Verweise auf STA-013, STA-014, STA-016 und STA-022 ohne Buchstaben in dieser Spec meinen den Teil,
@@ -1552,9 +1559,24 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
   `pointer-surface.js` dürfen parallel zu STA-013a beginnen. Dann STA-016a, danach parallel STA-017
   und STA-021 (keine gemeinsamen Dateien), danach STA-022a (braucht die Fassung „nach dem Einzug"
   aus STA-017).
+- STA-017 gehört zu Release 2 (Review-Runde 1 der Umplanung, 2026-12-06): Mit STA-022a ziehen in
+  Release 2 verdiente Pferde ein, und nach dem Einzug verlangt Regel 26 „Aussehen/Name" mit den
+  Vorgaben der Box und „Weiter". Ohne STA-017 bliebe dort die Fassung mit „Zurück", die die
+  Reihenfolge nur als Zwischenstand fortsetzt; das wäre ein weiteres reduziertes Verhalten ohne
+  Nutzen für den kürzeren Weg. Der kritische Pfad bleibt kurz: Die Kette STA-017 (M) → STA-022a (S)
+  läuft parallel zu STA-021 (L) und ist nicht länger. Menü-Eintrag „Stall", Gasse, Nahansicht,
+  Pferd wählen und reiten hängen nur an STA-016a und STA-021.
+- Was nur Release 3 dient, liegt nicht in STA-016a (Review-Runde 1 der Umplanung, 2026-12-06): Den
+  Rahmen der Auswahlen, den Pflege-Weg über das Streicheln hinaus (zufriedene Reaktion, Aufschieben
+  bei Abläufen, Wasser an und aus, Registrier-Stelle für neue Pferde), die Zuordnung der Reaktionen
+  zu Füttern, Putzen und Box, das Symbol am Zeiger für Futter und Werkzeuge und den Test-Inhalt für
+  eine Auswahl liefert STA-016b. STA-016b läuft ohnehin vor STA-018 bis STA-020; die festen Dateien
+  mit leerem Inhalt legt weiter STA-016a an.
 - Reihenfolge in Welle 4: STA-011 darf nach STA-013a beginnen, parallel zum Rest der Welle 3. Am
-  Layout gilt STA-013a → STA-011 → STA-013b (nur ein Ticket zur Zeit passt `layout.js` an). Danach
-  STA-013b, dann STA-014b, dann STA-016b. Ist STA-011 vor dem PR von Release 2 fertig, darf es mit
+  Layout gilt STA-013a → STA-011 → STA-013b (nur ein Ticket zur Zeit passt `layout.js` an).
+  STA-014a ändert `layout.js` nicht und darf parallel zu STA-011 laufen; prüft STA-014a gegen Werte
+  aus `layout.js`, bleiben diese Tests nach einer Anpassung durch STA-011 grün (STA-011 weist das
+  nach). Danach STA-013b, dann STA-014b, dann STA-016b. Ist STA-011 vor dem PR von Release 2 fertig, darf es mit
   Release 2 ausgeliefert werden; dann entfallen in „Release 2 – reduziertes Verhalten" die Teile,
   die nur STA-011 aufhebt.
 - Reihenfolge in Welle 5: STA-018, STA-019 und STA-020 parallel (je eigene feste Datei), danach
@@ -1565,23 +1587,28 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
   die vor Release 2 erfüllt wurden, sind still vermerkt; ihre Pferde ziehen beim ersten Öffnen des
   Stalls ohne Animation ein (STA-022a). Bedingungen, die in Release 2 erfüllt werden, werden nicht
   angekündigt, auch später nicht; steht ihr Einzug beim ersten Start von Release 3 noch an, trägt
-  nur der Menüeintrag „Stall" das Zeichen (STA-022b, R26).
+  nur der Menüeintrag „Stall" das Zeichen (STA-022b, R26). Das ist eine dauerhafte
+  Übergangs-Ausnahme zu R26 (Konzept, Änderungs-Eintrag 2026-12-06); die Bestätigung des Product
+  Owners steht aus.
 - Heikle Dateien haben zu jeder Zeit genau einen Besitzer: `engine.js` (STA-004), `horse/index.js`
   (STA-005 legt alle Haken an; STA-009–011 füllen je ihr eigenes Modul), `ride-session.js` (STA-008,
   danach STA-015), `ride-screen.js` (STA-007 nur Lesezugriff auf das gewählte Pferd, danach STA-008
   nur die Übergabe von `ridingUnit` an die Ritt-Sitzung, danach STA-015, danach STA-021, danach
   STA-022b), `stable-screen.js` (STA-016a, danach STA-016b; spätere Tickets füllen nur ihre feste
-  Datei), `stable-pointer.js` (STA-016a, STA-016b), `main.js` (nie parallel; in Welle 3 STA-016a,
-  danach STA-021), `view3d/stable/{layout,props,bedding,particles,stable-scene,stable-budget}.js`
-  und `quality.js` (`estimateStableMB`): STA-012, STA-025a, STA-025b, STA-013a, STA-014a, STA-011
-  (nur Werte in `layout.js`), STA-013b, STA-014b; Tickets der Welle 5 erst danach. In Welle 3 ändert
+  Datei), `stable-pointer.js`, `care-runner.js`, `reactions.js` und `drag-ghost.js` (je STA-016a,
+  danach STA-016b), `selections.js` (nur STA-016b), `main.js` (nie parallel; in Welle 3 STA-016a mit
+  der Registrierung des Stall-Bildschirms, danach STA-021),
+  `view3d/stable/{layout,props,bedding,particles,stable-scene,stable-budget}.js` und `quality.js`
+  (`estimateStableMB`): STA-012, STA-025a, STA-025b, STA-013a, dann STA-014a und STA-011 (STA-011
+  nur Werte in `layout.js`, STA-014a nie `layout.js`; daher parallel erlaubt), dann STA-013b,
+  STA-014b; Tickets der Welle 5 erst danach. In Welle 3 ändert
   nur STA-025a die Dateien des Asset-Wegs: `view3d/scene-slot.js` (`prepare`), `vite.config.js`
   (`globPatterns`), `eslint.config.js`, `.gitignore`, `tests/smoke/helpers.js` und
   `tests/smoke/pwa.spec.js`.
 - `platform/test-hooks.js`: STA-004, STA-025a (genau das Feld `assets` in `__zhfTest.stable()`,
   gelesen aus `debugState().assets`), STA-013a (Einstieg `harness=stable`), STA-016a (übrige Felder
-  außer `spots`, `stableEnter()`, `stableTestSelection()`), STA-016b (genau das Feld `spots`); kein
-  weiteres Ticket. `platform/render-harness.js`: STA-013a, STA-013b, STA-024 (dazu `shot`).
+  außer `spots`, `stableEnter()`), STA-016b (genau das Feld `spots` und `stableTestSelection()`);
+  kein weiteres Ticket. `platform/render-harness.js`: STA-013a, STA-013b, STA-024 (dazu `shot`).
   `view3d/stable/sequences.js` und `tests/smoke/stable-harness.spec.js`: STA-013a, STA-013b (die
   Smoke-Datei danach noch STA-024). `move-in.js` und `tests/smoke/stable-move-in.spec.js`: STA-022a,
   STA-022b. `tests/smoke/profile.spec.js`: STA-001, STA-007, STA-016a, STA-022a, STA-022b.
@@ -1625,16 +1652,16 @@ aufgehoben ist. Geht STA-011 mit Release 2 mit, entfallen die Teile, die nur STA
 | Regel | In Release 2 | Aufgehoben durch |
 | --- | --- | --- |
 | R6 | „Füttern", „Putzen", „Box" und „Nach dem Ritt" sind ausgegraut (leerer Inhalt, `available: false`) | STA-018, STA-019, STA-020 |
-| R8 | Kein Tipps-Schritt beim Öffnen; Einzüge ohne Animation | STA-023; STA-022b |
+| R8 | Kein Tipps-Schritt beim Öffnen; Einzüge ohne Animation; kein Einzug während eines Besuchs (ohne Pflege steigt der Versorgt-Zähler nicht) | STA-023; STA-022b; STA-018 bis STA-020 mit STA-022b |
 | R9 | Pferde zeigen nur die Ruhe-Bewegungen aus `life.js` (Atmen, Blinzeln, Mähne, Schweif); kein Kopfdrehen, kein Ohrenspiel, kein Fressen am Heu. Die Bildrate am Gerät ist nur über die Prüf-Seite mit Bildraten-Anzeige geprüft, nicht gemessen | STA-011 (Nachweis im Bild STA-013b); STA-024 |
 | R15 | Krippe, Tränke und Zeichen am Pferd zeigen Hunger, Durst und Schmutz; der Kopf geht noch nicht zum Futter oder zur Tränke | STA-011, STA-013b |
 | R16, R18, R19, R21 | Keine Pflege außer Streicheln per Button: Füttern, Tränken, Putzen, Ausmisten und Einstreuen fehlen; offene Bedürfnisse bleiben offen | STA-018, STA-019, STA-020 |
-| R17 | „Versorgt" ist nicht erreichbar (Streicheln erfüllt kein Bedürfnis); keine zufriedene Reaktion im Spiel | STA-018 bis STA-020 (Bewegung STA-011) |
-| R20 | Streicheln nur per Button an der Streichel-Stelle; das Pferd schnaubt, stupst aber noch nicht; die Hand folgt nicht dem Zeiger, Tipp und Ziehen an Hals und Schulter fehlen | STA-011; STA-016b |
+| R17 | „Versorgt" ist nicht erreichbar (Streicheln erfüllt kein Bedürfnis); keine zufriedene Reaktion im Spiel | STA-016b, STA-018 bis STA-020 (Bewegung STA-011) |
+| R20 | Streicheln nur per Button an der Streichel-Stelle; das Pferd schnaubt; Ohren entspannt und Stupsen (die Bewegung „stupsen") fehlen; die Hand folgt nicht dem Zeiger, Tipp und Ziehen an Hals und Schulter fehlen | STA-011; STA-016b |
 | R22 | Keine Decke, kein Trockenführen, kein Abspritzen | STA-020, STA-013b |
 | R23 | Im Spiel nur Antippen (Buttons, Boxen); kein Ziehen und Wischen mit Werkzeug oder Futter | STA-016b, STA-018 bis STA-020 |
 | R24, R25 | Der Versorgt-Zähler steigt nicht; die Pferde der Boxen 7 und 8 sind nicht zu verdienen | STA-018 bis STA-020 |
-| R26 | Keine Ankündigung, kein Zeichen am Menüeintrag, kein Einzug als Ablauf, keine Freude; Bedingungen aus Release 2 werden auch später nicht angekündigt | STA-022b |
+| R26 | Keine Ankündigung, kein Zeichen am Menüeintrag, kein Einzug als Ablauf, keine Freude; Bedingungen aus Release 2 werden auch später nicht angekündigt (dauerhafte Übergangs-Ausnahme, Bestätigung des Product Owners offen) | STA-022b (bis auf die dauerhafte Ausnahme) |
 | R34 | Zu hören sind nur Stall-Atmosphäre und Schnauben beim Streicheln | STA-018 bis STA-020, STA-022b |
 | R36 | Frei geprüft sind Buttons, Maul, Krippe, Tränke, Boden der Box und Umriss des Pferdes; die 14 Körperstellen erst mit STA-016b | STA-016b |
 | R37 | Kein ?-Button im Stall, keine Stall-Tipps | STA-023 |

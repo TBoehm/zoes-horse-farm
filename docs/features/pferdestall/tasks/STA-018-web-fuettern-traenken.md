@@ -24,13 +24,16 @@ Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-
 Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
 STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
 → STA-014a (Box-Treffer, Zeiger-Auswertung) bzw. STA-014b (Treffer am Pferd, `spotPoints`); STA-016
-→ STA-016a (Stall-Bildschirm, gemeinsamer Pflege-Weg, feste Dateien, Testhaken) bzw. STA-016b (Hand
-am Zeiger, Streicheln mit der Hand, Feld `spots` im Testhaken); STA-022 → STA-022a (Einzug ohne
-Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug als Ablauf, Zeichen am
-Menüeintrag). Neu für dieses Ticket: Die Auswahl-Datei meldet mit ihrem Inhalt `available: true`
-(additives Feld der festen Schnittstelle aus STA-016a); erst dann ist ihr Button in der Nahansicht
-nicht mehr ausgegraut. Dieses Ticket hängt von STA-016b und STA-014b ab, weil es die Treffer am
-Pferd und das Feld `spots` im Testhaken braucht.
+→ STA-016a (Stall-Bildschirm, Streicheln per Button, Pflege-Weg mit Streicheln, feste Dateien,
+Testhaken) bzw. STA-016b (Hand am Zeiger, Streicheln mit der Hand, Rahmen der Auswahlen, übriger
+Pflege-Weg mit zufriedener Reaktion, Aufschieben, Wasser und Registrier-Stelle, Zuordnung der
+übrigen Reaktionen, Symbol am Zeiger für Futter und Werkzeuge, `stableTestSelection`, Feld `spots`);
+STA-022 → STA-022a (Einzug ohne Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug
+als Ablauf, Zeichen am Menüeintrag). Neu für dieses Ticket: Die Auswahl-Datei meldet mit ihrem
+Inhalt `available: true` (additives Feld der festen Schnittstelle aus STA-016a); erst dann ist ihr
+Button in der Nahansicht nicht mehr ausgegraut. Dieses Ticket hängt von STA-016b und STA-014b ab,
+weil es die Treffer am Pferd, den Rahmen der Auswahlen, den vollständigen Pflege-Weg, das Symbol am
+Zeiger für die Futter und das Feld `spots` im Testhaken braucht.
 
 Ist (nach STA-016): Der Button „Füttern" der Nahansicht ist ausgegraut (leerer Inhalt, `available:
 false`). Die Datei dafür (`selections/feed.js`) hat STA-016 mit fester Schnittstelle und leerem
@@ -52,7 +55,7 @@ durch Ziehen oder Antippen; das Pferd reagiert sichtbar und hörbar, Krippe und 
 Datei-Ownership laut Architektur: Dieses Ticket füllt nur `selections/feed.js`, ergänzt nur seinen
 Abschnitt in `i18n/stable.js` und `styles/stable.css` (Abschnitt von STA-016 angelegt) und legt eine
 eigene Smoke-Datei an. `stable-screen.js` und `platform/test-hooks.js` gehören STA-016 und bleiben
-unverändert. So teilen die parallelen Tickets STA-018 bis STA-021 keine Datei.
+unverändert. So teilen die parallelen Tickets STA-018, STA-019 und STA-020 (Welle 5) keine Datei.
 
 ## Ziel
 Das Kind stillt Hunger und Durst seines Pferdes selbst, verwöhnt es mit ein paar Extras und sieht
@@ -175,9 +178,9 @@ Nachweis, wo ein Kriterium nichts anderes nennt: Smoke stable-feed.spec.js (Zust
 Testhaken, Bildschirmfotos nur zusätzlich).
 
 ### Auswahl
-Erst mit dem Inhalt dieses Tickets ist der Button „Füttern" in der Nahansicht nicht mehr ausgegraut
-und öffnet die Auswahl; in Release 2 war er ausgegraut (Regel 6; Nachweis: Smoke stable-feed.spec.js
-über die Buttons im Testhaken).
+- [ ] Erst mit dem Inhalt dieses Tickets ist der Button „Füttern" in der Nahansicht nicht mehr
+  ausgegraut und öffnet die Auswahl; in Release 2 war er ausgegraut (Regel 6; Nachweis: Smoke
+  stable-feed.spec.js über die Buttons im Testhaken).
 - [ ] Die Auswahl „Füttern" zeigt genau fünf Futter-Buttons: Heu, Wasser, Hafer, Karotte und Apfel.
   Anderes Futter gibt es nicht (Regel 18).
 - [ ] Das Öffnen der Auswahl wählt noch nichts: Die Hand ist gewählt, bis das Kind ein Futter

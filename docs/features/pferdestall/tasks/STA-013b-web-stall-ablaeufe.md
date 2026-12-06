@@ -34,7 +34,7 @@ Ist:
 - STA-011 liefert die Bewegungen hinter `setCare` und `emote` (Kopf zum Futter und zur Tränke,
   Fressen, Trinken, Reaktionen, gehobener Huf) und hat die Werte für „Maul erreicht Krippe und
   Tränke" in `layout.js` gesetzt.
-- Ein neues Pferd erscheint seit STA-022a über den Bestand sofort in seiner Box.
+- Ein neues Pferd erscheint über den Bestand sofort in seiner Box (STA-013a).
 
 Soll:
 - Trockenführen und Abspritzen laufen als kurze Abläufe von selbst; die Kamera folgt dem Pferd

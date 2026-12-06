@@ -22,7 +22,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-014b](STA-014b-web-koerperstellen-treffer.md) | Körperstellen-Treffer – Körperstellen, Streichel-Stelle, Maul, Tränke und Box treffen | ready-for-dev | web | p1 | M | 4 | STA-014a, STA-013b, STA-011 |
 | [STA-015](STA-015-web-pony-reiten.md) | Pony beim Reiten – Abstände, Kamera und Reiter-Sicht passen zur Größe | in-review | web | p1 | M | 2 | STA-007, STA-008, STA-009 |
 | [STA-016a](STA-016a-web-stall-bildschirm.md) | Stall-Bildschirm – „Stall" ersetzt „Mein Pferd": Gasse, Nahansicht, Streicheln per Button | ready-for-dev | web | p1 | L | 3 | STA-003, STA-004, STA-006, STA-007, STA-013a, STA-014a |
-| [STA-016b](STA-016b-web-streicheln-hand.md) | Streicheln mit der Hand – Hand am Zeiger, Tipp und Ziehen an Hals und Schulter | ready-for-dev | web | p1 | S | 4 | STA-016a, STA-014b, STA-011 |
+| [STA-016b](STA-016b-web-streicheln-hand.md) | Streicheln mit der Hand und Pflege-Rahmen – Hand am Zeiger, Auswahlen, vollständiger Pflege-Weg | ready-for-dev | web | p1 | M | 4 | STA-016a, STA-014b, STA-011 |
 | [STA-017](STA-017-web-aussehen-name.md) | Aussehen/Name – Größe wählen, Vorgaben nach dem Einzug bestätigen | ready-for-dev | web | p1 | M | 3 | STA-016a, STA-009, STA-010 |
 | [STA-018](STA-018-web-fuettern-traenken.md) | Füttern und Tränken – Heu, Wasser und Extras | ready-for-dev | web | p1 | M | 5 | STA-016b, STA-010, STA-011, STA-014b, STA-025b |
 | [STA-019](STA-019-web-putzen.md) | Putzen – sechs Werkzeuge, Schmutz fällt ab | ready-for-dev | web | p1 | M | 5 | STA-016b, STA-010, STA-011, STA-014b, STA-025b |
@@ -43,9 +43,10 @@ Reihenfolge (Wellen laut Architektur):
 - Welle 2: STA-007 → STA-008 → STA-015 (STA-015 braucht zusätzlich STA-009);
   STA-009 → STA-010; STA-012 parallel zu STA-009 und STA-010.
 - Welle 3 (Release 2): STA-025a → STA-025b (vorgezogen) → STA-013a → STA-014a → STA-016a,
-  dann STA-017 und STA-021 parallel, dann STA-022a. Reine Module von STA-013a und STA-014a
+  dann STA-017 → STA-022a und parallel dazu STA-021. Reine Module von STA-013a und STA-014a
   dürfen früher beginnen (Architektur).
-- Welle 4: STA-011 (darf nach STA-013a beginnen) → STA-013b → STA-014b → STA-016b.
+- Welle 4: STA-011 (nach STA-013a, parallel zu STA-014a erlaubt) → STA-013b → STA-014b →
+  STA-016b. layout.js ändern nacheinander STA-013a, STA-011 und STA-013b.
 - Welle 5: STA-018, STA-019, STA-020 parallel, dann STA-022b, dann STA-023.
 - Welle 6: STA-024.
 - Ohne Welle: STA-026 (Entwurf; wird geplant, sobald ein konkretes Modell feststeht).

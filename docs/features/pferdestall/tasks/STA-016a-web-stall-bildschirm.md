@@ -17,17 +17,23 @@ ansehen, Pferd wählen und reiten). Ab hier ist der Stall für das Kind sichtbar
 mit Release 2 in reduziertem Umfang (Architektur „Release 2 – reduziertes Verhalten"); die Pflege
 folgt mit Release 3.
 
-Umplanung 2026-12-06 (Entscheidung des Users: Stall-Bildschirm vorziehen): STA-016 ist in zwei
-Tickets geteilt. Dieses Ticket (STA-016a) liefert den Stall-Bildschirm für Release 2: Menü-Eintrag,
-Gasse, Nahansicht, Streicheln per Button, „Aussehen/Name", Rückwege, Klang, Szenenwechsel,
-Absturzschutz, gemeinsamer Pflege-Weg, feste Dateien und Testhaken. Es hängt nicht mehr von STA-011
-und von den Treffern am Pferd ab. STA-016b liefert danach das Streicheln mit der Hand im Bild (Hand
-folgt dem Zeiger, Tipp und Ziehen an Hals und Schulter), das Feld `spots` im Testhaken und die
-Prüfung der 14 Körperstellen bei 568 × 320 Pixeln. Neu gegenüber STA-016: Die Auswahl-Dateien melden
+Umplanung 2026-12-06 (Entscheidung des Users: Stall-Bildschirm vorziehen; Review-Runde 1 der
+Umplanung am selben Tag): STA-016 ist in zwei Tickets geteilt. Dieses Ticket (STA-016a) liefert den
+Stall-Bildschirm für Release 2: Menü-Eintrag, Gasse, Nahansicht, Streicheln per Button,
+„Aussehen/Name", Rückwege, Klang, Szenenwechsel, Absturzschutz, den gemeinsamen Pflege-Weg in seiner
+ersten Fassung (Streicheln), feste Dateien und Testhaken. Es hängt nicht mehr von STA-011 und von
+den Treffern am Pferd ab. Was nur Release 3 dient, liefert STA-016b danach, noch vor STA-018 bis
+STA-020: Streicheln mit der Hand im Bild (Hand folgt dem Zeiger, Tipp und Ziehen an Hals und
+Schulter), den Rahmen der Auswahlen (`selections.js`), den übrigen Pflege-Weg (zufriedene Reaktion,
+Aufschieben bei Abläufen, einzelner Abruf, Wasser an und aus, Registrier-Stelle für neue Pferde),
+die Zuordnung der übrigen Reaktionen, das Symbol am Zeiger für Futter, Werkzeuge, Mistgabel und
+Stroh mit mehreren Strichen, den Test-Inhalt für eine Auswahl (`stableTestSelection`), das Feld
+`spots` im Testhaken und die Prüfung der 14 Körperstellen bei 568 × 320 Pixeln. Neu gegenüber
+STA-016: Die Auswahl-Dateien melden
 über das additive Feld `available`, ob ihr Inhalt verfügbar ist, und die Buttons ohne Inhalt sind
 ausgegraut; das Streicheln per Button streicht an der Streichel-Stelle `anchors(box).pet` aus
-STA-013a; ein Testhaken setzt einen Test-Inhalt für eine Auswahl; die reine Hilfsfunktion
-`stable-pointer.js` ordnet Zeiger und Treffer der Aktion des Bildschirms zu.
+STA-013a; die reine Hilfsfunktion `stable-pointer.js` ordnet Zeiger und Treffer der Aktion des
+Bildschirms zu.
 
 Ist:
 - Hauptmenü: „Parcours", „Freier Modus", „Mein Pferd", „Auszeichnungen", „Bedienungs-Tipps",
@@ -56,7 +62,7 @@ Soll:
 | Name und Aussehen ändern | eigener Bildschirm, ein Pferd | „Aussehen/Name" in der Nahansicht, je Pferd |
 | Klang | Menü-Melodie | keine Musik, Stall-Atmosphäre |
 | Szene | immer der Reitplatz | der Stall-Bildschirm lädt beim Öffnen den Stall und beim Verlassen wieder den Reitplatz, je hinter einem Schleier |
-| Pflege | gibt es nicht | Streicheln per Button; dazu der gemeinsame Pflege-Weg für alle späteren Pflege-Aktionen |
+| Pflege | gibt es nicht | Streicheln per Button über den gemeinsamen Pflege-Weg (erste Fassung; vollständig mit STA-016b) |
 
 Szenen-Wechsel (Architektur „Oberfläche"): Nur der Stall-Bildschirm wechselt die Szene. Beim Öffnen:
 Schleier, Stall laden, Einstieg der Navigation, Darstellung. Beim Verlassen (Effekt `leave` der
@@ -64,12 +70,14 @@ Navigation, jedes Ziel): Schleier, Reitplatz laden, Ziel öffnen. Wird der Bilds
 Effekt abgebaut, fordert sein Abbau den Reitplatz ebenfalls an. Hauptmenü, `ride-screen.js` und alle
 anderen Bildschirme bleiben dafür unverändert und fordern keine Szene an.
 
-Gemeinsamer Pflege-Weg (`care-runner.js`): Er ist der eine Weg für jede Pflege-Aktion. Er ruft die
-Pflege auf (`careFor`), zeigt die Reaktion (Bewegung, Geräusch, kurzer Text), führt Szene und
-Anzeige aus dem Bestand nach, zeigt bei „versorgt" die zufriedene Reaktion und meldet neu erfüllte
-Einzugs-Bedingungen an eine Registrier-Stelle. Streicheln ist seine erste Aktion. STA-018 bis
-STA-020 rufen ihn nur auf; STA-022b hängt die Ankündigung an die Registrier-Stelle und ruft die
-zufriedene Reaktion nach einem Einzug einzeln ab.
+Gemeinsamer Pflege-Weg (`care-runner.js`): Er ist der eine Weg für jede Pflege-Aktion. Dieses
+Ticket legt ihn mit Streicheln als erster Aktion an: Er ruft die Pflege auf (`careFor`), zeigt die
+Reaktion (Bewegung, Geräusch, kurzer Text), führt Szene und Anzeige aus dem Bestand nach und hält
+`settled` für die Dauer der Reaktions-Bewegung auf falsch. STA-016b ergänzt danach die zufriedene
+Reaktion bei „versorgt" (auch aufgeschoben und einzeln abrufbar), die Registrier-Stelle für neu
+erfüllte Einzugs-Bedingungen und „Wasser an" und „Wasser aus". STA-018 bis STA-020 rufen ihn nur
+auf; STA-022b hängt die Ankündigung an die Registrier-Stelle und ruft die zufriedene Reaktion nach
+einem Einzug einzeln ab.
 
 Feste Dateien für spätere Tickets: Dieses Ticket legt sieben Dateien mit fester Schnittstelle und
 leerem Inhalt an und registriert sie: `selections/feed.js` (füllt STA-018), `selections/groom.js`
@@ -89,8 +97,8 @@ Stand in Release 2 (wird so ausgeliefert; Architektur „Release 2 – reduziert
   und ein kurzer freundlicher Text erscheint. Die Bewegung „stupsen" wird aufgerufen, ist aber erst
   mit STA-011 zu sehen. Streicheln mit der Hand im Bild kommt mit STA-016b.
 - „Füttern", „Putzen", „Box" und „Nach dem Ritt" sind ausgegraut: Ihr Inhalt ist leer und meldet
-  `available: false`; ein Tipp darauf bewirkt nichts. Ihr Inhalt kommt mit STA-018 bis STA-020. Den
-  Rahmen der Auswahlen prüft dieses Ticket mit einem Test-Inhalt für eine Auswahl.
+  `available: false`; ein Tipp darauf bewirkt nichts. Den Rahmen, der eine Auswahl öffnet, liefert
+  STA-016b (geprüft mit einem Test-Inhalt für eine Auswahl), ihren Inhalt STA-018 bis STA-020.
 - „Reiten" öffnet die Ansicht der Wahl (`rideChoice`) als leere Ansicht mit „Zurück". Das Pferd wird
   dabei noch nicht zum gewählten Pferd: Den Effekt `select` der Navigation reicht der Bildschirm an
   `ride-choice.js` weiter, und der leere Inhalt tut nichts. Es wird nicht gesattelt, und kein Ritt
@@ -104,15 +112,12 @@ Stand in Release 2 (wird so ausgeliefert; Architektur „Release 2 – reduziert
   STA-022a und STA-023 ein.
 - Im Stall gibt es noch keinen ?-Button: Er gehört zum Inhalt von `stable-help.js` (STA-023). Das
   HUD hält nur seinen Platz frei.
-- Die zufriedene Reaktion und die Meldung neuer Pferde sind im Spiel noch nicht zu erreichen:
-  Streicheln erfüllt kein Bedürfnis (STA-002). Beides wird hier mit vorgegebenen Antworten der
-  Pflege geprüft und ist im Spiel ab STA-018 zu sehen. An der Registrier-Stelle ist bis STA-022b
-  niemand angemeldet.
-- Das Symbol am Zeiger zeigt im Spiel nur die Hand beim Streicheln per Button; dem Zeiger im Bild
-  folgt sie erst mit STA-016b. Es kann aber schon alles, was STA-018 bis STA-020 brauchen: Futter,
-  Werkzeuge, Mistgabel und Stroh zeigen und mehrere Striche nacheinander selbst ausführen. Das wird
-  hier mit einem Test-Inhalt für eine Auswahl geprüft und ist im Spiel ab STA-018 bis STA-020 zu
-  sehen.
+- Die zufriedene Reaktion und die Meldung neuer Pferde gibt es in Release 2 nicht: Streicheln
+  erfüllt kein Bedürfnis (STA-002), und beides liefert STA-016b. Im Spiel zu sehen ist die
+  zufriedene Reaktion ab STA-018.
+- Das Symbol am Zeiger zeigt nur die Hand beim Streicheln per Button, an der Streichel-Stelle. Dem
+  Zeiger folgen, Futter, Werkzeuge, Mistgabel und Stroh und mehrere Striche nacheinander ergänzt
+  STA-016b.
 
 Prüfweg für den Einzugs-Schritt: Im Spiel ist er bis STA-022a nicht erreichbar. Der Testhaken
 `__zhfTest.stableEnter(entry, facts)` startet die Navigation neu mit überschriebenen Fakten. Der
@@ -126,23 +131,28 @@ Esc die Reihenfolge der Navigation fort (`editorDone`). Die Fassung „nach dem 
 STA-017, den Einstieg im Spiel STA-022a und die Animation STA-022b.
 
 Datei-Ownership laut Architektur:
-- `stable-screen.js` ändern nacheinander dieses Ticket und STA-016b (nur Treffer der Hand und
-  Hand-Symbol am Zeiger). `selections.js`, `care-runner.js`, `reactions.js`, `stable-icons.js`,
-  `stable-pointer.js` und `tests/smoke/stable.spec.js` gehören diesem Ticket. Kein späteres Ticket
-  ändert sie, auch STA-023 nicht: STA-017 bis STA-023 füllen nur ihre feste Datei.
+- `stable-screen.js` ändern nacheinander dieses Ticket und STA-016b (Treffer der Hand, Hand am
+  Zeiger, Rahmen der Auswahlen, Weitergabe der Meldungen an die Auswahl-Dateien). Ebenso
+  `care-runner.js`, `reactions.js`, `drag-ghost.js` und `stable-pointer.js`: dieses Ticket, danach
+  STA-016b (je nur die Teile, die STA-016b laut seinem Scope ergänzt). `selections.js` legt
+  STA-016b an. `stable-icons.js`, `stable-layout.js` und `tests/smoke/stable.spec.js` gehören
+  diesem Ticket. Kein späteres Ticket ändert diese Dateien, auch STA-023 nicht: STA-017 bis STA-023
+  füllen nur ihre feste Datei.
 - `appearance-editor.js` legt dieses Ticket an (eine Fassung); danach ändert es nur STA-017.
-- `ride-screen.js` ändert dieses Ticket nicht (Kette: STA-007, STA-008, STA-015, STA-021, STA-022).
+- `ride-screen.js` ändert dieses Ticket nicht (Kette: STA-007, STA-008, STA-015, STA-021, STA-022b).
 - `src/adapters/platform/test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
   Szenenwechsel), STA-025a (`stable()` mit genau dem Feld `assets`, gelesen aus
   `debugState().assets` der Stall-Szene), STA-013a (Einstieg `harness=stable`), dieses Ticket
-  (`stable()` mit allen Feldern außer `spots`, `stableEnter()`, `stableTestSelection()`) und
-  STA-016b (nur das Feld `spots`). Die übrigen Felder des Testhakens tragen deshalb schon hier, was
-  die Smoke-Dateien von STA-017 bis STA-024 brauchen.
+  (`stable()` mit allen Feldern außer `spots`, `stableEnter()`) und STA-016b (das Feld `spots` und
+  `stableTestSelection()`). Die übrigen Felder des Testhakens tragen deshalb schon hier, was die
+  Smoke-Dateien von STA-017 bis STA-024 brauchen.
 - `tests/smoke/profile.spec.js` ändern nacheinander STA-001, STA-007, dieses Ticket, STA-022a und
   STA-022b.
 - `i18n/stable.js` hat STA-001 angelegt; `styles/stable.css` legt dieses Ticket an. In beiden legt
-  dieses Ticket je späterem Ticket (STA-017 bis STA-023) einen eigenen Abschnitt an; jedes Ticket
-  ergänzt nur seinen Abschnitt.
+  dieses Ticket je späterem Ticket (STA-016b, STA-017 bis STA-023) einen eigenen Abschnitt an; jedes
+  Ticket ergänzt nur seinen Abschnitt.
+- `src/main.js` ändern in Welle 3 nacheinander dieses Ticket (Registrierung des Stall-Bildschirms
+  über `register.js`, „Mein Pferd" entfällt) und STA-021; nie parallel.
 - `src/adapters/ui/graphics-lost-overlay.js` legt dieses Ticket an. Nur der Stall nutzt sie; der
   Ritt-Bildschirm behält seinen bisherigen Hinweis und wird dafür nicht geändert.
 
@@ -151,93 +161,48 @@ Das Kind öffnet über das Hauptmenü seinen Stall, sieht seine Pferde in den Bo
 Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
 
 ## Scope
-- In: Regeln 1, 4, 5, 6 (Rahmen der Nahansicht mit Schnittansicht, ohne Inhalt der Auswahlen), 7, 8
-  (nur das Ziel des Einstiegs über das Hauptmenü), 9 (Grafikstufe, keine Messung, Bildraten-Anzeige,
-  Stall und Reitplatz nie zugleich geladen, Reitplatz nach dem Verlassen), 10 (ohne laufenden Ablauf
-  und ohne laufenden Einzug; dafür nur die Meldungen „Verlust" und „Wiederherstellung" an die festen
-  Dateien), 15 (Bedürfnis-Symbole, neutral-freundliche Texte, Anzeige folgt dem gespeicherten
-  Stand), 16, 18, 19 und 21 (je nur: Bewegung, Geräusch und Effekt der Reaktionen fest zuordnen; die
-  Aktionen selbst kommen mit STA-018 bis STA-020), 17 (nur: der gemeinsame Pflege-Weg löst die
-  zufriedene Reaktion aus, sofort, aufgeschoben oder einzeln), 20 (nur Streicheln per Button an der
-  Streichel-Stelle mit Schnauben und Text; die Bewegung „stupsen" ist erst mit STA-011 zu sehen,
-  Streicheln mit der Hand kommt mit STA-016b), 23 (im Spiel nur Streicheln per Button: Bewegung
-  durch das Spiel, sofort wirkende Tipps; Ziehen über die Bühne ohne Scrollen und Zoomen; dazu das
-  Symbol am Zeiger schon vollständig für Futter, Werkzeuge, Mistgabel und Stroh, mit mehreren
-  Strichen nacheinander), 26 (nur: Einzugs-Schritt über den Testhaken sofort abschließen), 28 (nur:
-  „Zurück" in der noch leeren Wahl nach „Reiten"), 30 (Begrüßung), 32 (nur: Name und Aussehen sofort
-  gespeichert), 34 (nur: Geräusch je Reaktion zuordnen und abspielen; Schnauben beim Streicheln;
-  Beginn und Ende des Wasser-Geräuschs für das Abspritzen anbieten), 35, 36 (ohne die 14
-  Körperstellen; sie prüft STA-016b), 37 (nur: Platz für den ?-Button allein in Gasse und
-  Nahansicht; in den Tipps keine Buttons des Stalls); Abschnitt „Plattform-Ausprägungen"; Grenzfälle
-  „Nur ein Pferd im Stall" und „Kein 3D möglich".
+- In: Regeln 1, 4, 5, 6 (Nahansicht mit Schnittansicht und sieben Buttons, die vier ohne Inhalt
+  ausgegraut; den Rahmen einer offenen Auswahl liefert STA-016b), 7 (ohne Rückweg aus einer
+  Auswahl), 8 (nur das Ziel des Einstiegs über das Hauptmenü), 9 (Grafikstufe, keine Messung,
+  Bildraten-Anzeige, Stall und Reitplatz nie zugleich geladen, Reitplatz nach dem Verlassen), 10
+  (ohne offene Auswahl, ohne laufenden Ablauf und ohne laufenden Einzug; dafür nur die Meldungen
+  „Verlust" und „Wiederherstellung" an `ride-choice.js` und `move-in.js`), 15 (Bedürfnis-Symbole,
+  neutral-freundliche Texte, Anzeige folgt dem gespeicherten Stand), 20 (nur Streicheln per Button
+  an der Streichel-Stelle mit Schnauben und Text; die Bewegung „stupsen" ist erst mit STA-011 zu
+  sehen, Streicheln mit der Hand kommt mit STA-016b), 23 (im Spiel nur Streicheln per Button:
+  Bewegung durch das Spiel, sofort wirkende Tipps; Ziehen über die Bühne ohne Scrollen und Zoomen),
+  26 (nur: Einzugs-Schritt über den Testhaken sofort abschließen), 28 (nur: „Zurück" in der noch
+  leeren Wahl nach „Reiten"), 30 (Begrüßung), 32 (nur: Name und Aussehen sofort gespeichert), 34
+  (nur: Schnauben beim Streicheln), 35, 36 (ohne die 14 Körperstellen und ohne Prüfung im Browser
+  mit offener Auswahl; beides prüft STA-016b), 37 (nur: Platz für den ?-Button allein in Gasse und
+  Nahansicht; in den Tipps keine Buttons des Stalls); Abschnitt „Plattform-Ausprägungen";
+  Grenzfälle „Nur ein Pferd im Stall" und „Kein 3D möglich".
 - In, Module laut Architektur (`src/adapters/ui/screens/stable/`):
   - `register.js` (Bildschirm `stable`, Menü-Eintrag), `stable-screen.js`, `stable-hud.js`,
     `box-signs.js`, `stable-layout.js` (rein), `stable-icons.js`.
   - `stable-pointer.js` (rein): ordnet einem Zeiger-Ereignis mit seinem Treffer die Aktion des
     Bildschirms zu (in der Gasse: Box öffnen, Kamera zur freien Box oder nichts; in der Nahansicht
     bis STA-016b: nichts). Unit-Test ohne Browser.
-  - `reactions.js` (rein): Zuordnung jeder Reaktion zu Bewegung, Geräusch, Effekt und kurzem Text;
-    vollständig für alle Reaktionen der Architektur einschließlich `needsBedding`. Fest zugeordnet
-    sind: Streicheln (`enjoysPet`) zur Bewegung „stupsen" (`emote('nudge')`) mit Schnauben (Regeln
-    20, 34); die zufriedene Reaktion zur Bewegung „zufrieden" (`emote('content')`: Ohren entspannt,
-    Glanz) mit Schnauben und Wiehern (Regel 17). Dem Start des Abspritzens (`washStart`) ist kein
-    Wasser-Geräusch zugeordnet; es folgt dem Wasserstrahl (siehe Pflege-Weg).
-  - Ebenso fest zugeordnet in `reactions.js`, weil Akzeptanzkriterien von STA-018 bis STA-020
-    davon abhängen und diese Tickets die Datei nicht ändern. Das Feld `sfx` einer Reaktion nennt
-    dafür einen Klang oder mehrere, wie schon bei der zufriedenen Reaktion (Schnauben und
-    Wiehern). Die Bewegungen liefert STA-011, die Klänge STA-006, die Effekte der Szene STA-012
-    und STA-013. Alle übrigen Zuordnungen legt dieses Ticket selbst fest. Fest sind:
-    - `eats`: Bewegung „Kauen" (`emote('chew')`) mit Klang `chew` (Regeln 18, 34).
-    - `drinks`: Bewegung „Trinken" (`emote('drink')`) mit Klang `water` (Regeln 18, 34).
-    - `full`: Bewegung „satt" (`emote('full')`), ohne Klang `chew` (Regeln 16, 18).
-    - `dirtFalls`, `spotDone` und `toolDone`: Klänge `brush` und `dirtFall`, dazu Staub
-      (`burst('dust')`) am Trefferpunkt (Regeln 19, 34).
-    - `alreadyClean`: kein Staub und kein Klang `dirtFall`; an einer fertigen Stelle fällt kein
-      Schmutz mehr ab (Regel 19).
-    - `bedded`: Klang `straw`, dazu Stroh (`burst('straw')`) am Trefferpunkt (Regeln 21, 34).
-    - `mucked`: Stroh (`burst('straw')`) am Trefferpunkt (Regel 21).
-  - `care-runner.js`: der gemeinsame Pflege-Weg. Der Aufrufer übergibt Aktion, Box und, wo
-    vorhanden, den Trefferpunkt (Bewegung und Staub an der Stelle). Der Pflege-Weg ruft `careFor`
-    aus `src/application/stable-service.js`, zeigt die Reaktion nach `reactions.js` (Bewegung des
-    Pferdes, Klang, Effekt der Szene, Text am Pferd), führt die Szene aus dem Bestand nach
-    (`setRoster`) und meldet dem Bildschirm, dass Name, Bedürfnis-Symbole und Buttons neu zu
-    zeichnen sind. Bei `cared` zeigt er die zufriedene Reaktion. Bei Trockenführen und Abspritzen
-    schiebt er sie auf, bis der Aufrufer das Ende oder den Abbruch des Ablaufs meldet (Regel 17;
-    STA-020 meldet es). Endet ein Ablauf durch einen Verlust der 3D-Darstellung, meldet STA-020 den
-    Abbruch erst nach der Wiederherstellung; so ist die zufriedene Reaktion zu sehen (Regeln 10,
-    17). Die zufriedene Reaktion ist auch einzeln abrufbar, ohne Pflege-Aktion (nutzt STA-022b nach
-    einem Einzug), und meldet dann ihr Ende; es gibt nur diese eine Fassung.
+  - `reactions.js` (rein): Zuordnung einer Reaktion zu Bewegung, Geräusch, Effekt und kurzem Text.
+    Dieses Ticket legt die Datei mit der Reaktion auf Streicheln an: `enjoysPet` zur Bewegung
+    „stupsen" (`emote('nudge')`) mit Schnauben und kurzem Text (Regeln 20, 34). Alle übrigen
+    Reaktionen der Architektur (zufriedene Reaktion, Füttern, Putzen, Box, Abläufe) ergänzt
+    STA-016b.
+  - `care-runner.js`: der gemeinsame Pflege-Weg in seiner ersten Fassung. Der Aufrufer übergibt
+    Aktion, Box und, wo vorhanden, den Trefferpunkt. Der Pflege-Weg ruft `careFor` aus
+    `src/application/stable-service.js`, zeigt die Reaktion nach `reactions.js` (Bewegung des
+    Pferdes, Klang, Text am Pferd), führt die Szene aus dem Bestand nach (`setRoster`) und meldet
+    dem Bildschirm, dass Name, Bedürfnis-Symbole und Buttons neu zu zeichnen sind. Zufriedene
+    Reaktion, Aufschieben bei Abläufen, einzelner Abruf, Registrier-Stelle für neue Pferde und
+    „Wasser an" und „Wasser aus" ergänzt STA-016b.
   - Dauer einer Reaktion: `emote(kind)` des Stall-Pferds liefert die Dauer der Reaktions-Bewegung in
-    Sekunden (STA-011; bei `content` nur die Bewegung, ohne das Ausklingen des Glanzes). Solange
-    eine Reaktions-Bewegung läuft, hält der Pflege-Weg `settled` auf falsch. Die einzeln abgerufene
-    zufriedene Reaktion meldet ihr Ende nach dieser Dauer; STA-022b nutzt das für den Schluss des
-    Einzugs. Bis STA-011 ist diese Dauer 0.
-  - Neue Pferde: `newHorses` meldet der Pflege-Weg an die Registrier-Stelle, und zwar sofort mit
-    dem Ergebnis von `careFor`, auch beim Start von Trockenführen und Abspritzen. Aufgeschoben
-    wird nur die zufriedene Reaktion.
-  - Wasser-Geräusch beim Abspritzen (Regel 34): Es beginnt und endet mit dem Wasserstrahl, nicht mit
-    dem Start der Aktion. Der Pflege-Weg bietet dem Aufrufer dafür „Wasser an" und „Wasser aus" an
-    und wiederholt dazwischen den Klang `water` aus STA-006 im dort festgelegten Abstand (benannte
-    Konstante neben dem Klang, 0,4 s); einen eigenen Abstand legt dieses Ticket nicht fest. Die
-    Reaktion auf den Start des Abspritzens spielt selbst kein Wasser. Wann der Wasserstrahl läuft,
-    meldet STA-020 (Meldungen `start` und `end` aus `onJet` des Ablaufs von STA-013b: höchstens ein
-    `start`, zu jedem `start` genau ein `end`, auch beim Abbruch). Bricht der Ablauf ab, bevor der
-    Strahl beginnt, kommt keine Meldung; dann bleibt das Wasser aus.
-  - Registrier-Stelle für neue Pferde: Ein Modul meldet sich dort an und bekommt die Boxen
-    gemeldet. Ohne Anmeldung bleibt die Meldung ohne Wirkung. Sie ist über die feste Schnittstelle
-    von `move-in.js` erreichbar.
-  - `selections.js`: Rahmen der Auswahlen. Er ersetzt die sieben Buttons, die Pfeile und den Platz
-    des ?-Buttons durch den Platz für die Buttons der Auswahl und „Zurück", öffnet und schließt die
-    Datei der Auswahl und reicht ihr den Effekt `cancelRun` weiter.
-  - `drag-ghost.js`: das Symbol am Zeiger, vollständig für alle späteren Tickets. Es zeigt am Zeiger
-    die Hand, jedes der fünf Futter, jedes der sechs Werkzeuge, die Mistgabel und das Stroh (Symbole
-    aus `stable-icons.js`). Nach einem Tipp führt es die Bewegung an der Stelle selbst aus: eine
-    einzelne Bewegung (Streicheln, Füttern und Tränken, Ausmisten, Einstreuen) oder eine vorgegebene
-    Zahl Striche nacheinander (Putzen; je Strich `TUNING.stable.autoStrokeS`). Ein neuer Aufruf
-    beginnt sofort an der neuen Stelle, ohne Warteschlange. Solange die Bewegung läuft, ist
-    `settled` im Testhaken falsch. Im Spiel nutzt dieses Ticket das Symbol nur mit der Hand beim
-    Streicheln per Button, an der Streichel-Stelle; dem Zeiger folgen lässt die Hand STA-016b.
-    STA-018 bis STA-020 rufen die Datei nur auf und ändern sie nicht.
+    Sekunden (STA-011). Solange eine Reaktions-Bewegung läuft, hält der Pflege-Weg `settled` auf
+    falsch. Bis STA-011 ist diese Dauer 0.
+  - `drag-ghost.js`: das Symbol am Zeiger in seiner ersten Fassung. Es zeigt die Hand (Symbol aus
+    `stable-icons.js`) und führt an einer Stelle eine Streich-Bewegung selbst aus. Ein neuer
+    Aufruf beginnt sofort neu, ohne Warteschlange. Solange die Bewegung läuft, ist `settled` im
+    Testhaken falsch. Dem Zeiger folgen, Futter, Werkzeuge, Mistgabel und Stroh und eine
+    vorgegebene Zahl Striche nacheinander ergänzt STA-016b.
   - `appearance-editor.js` mit dem bisherigen Umfang von „Mein Pferd" (Name, Fellfarbe, Abzeichen),
     je Pferd. Nach jeder Änderung wird der Bestand nachgeführt. Die Datei bekommt schon hier ihre
     feste Schnittstelle (siehe unten), damit STA-017 danach nur diese Datei ändert.
@@ -255,7 +220,9 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
 - In, feste Schnittstellen der sieben Dateien und von `appearance-editor.js`, wie in der
   Architektur („Feste Schnittstellen") festgelegt (dieses Ticket legt sie an; sie tragen, was
   STA-017 bis STA-023 brauchen, ohne dass diese Tickets andere Dateien dieses Tickets ändern):
-  - Auswahl-Dateien: Der Rahmen öffnet und schließt sie. Sie bekommen den Platz für ihre Buttons,
+  - Auswahl-Dateien: Dieses Ticket legt sie mit der folgenden Schnittstelle und leerem Inhalt an und
+    liest nur `available` für das Ausgrauen. Den Rahmen, der sie öffnet und schließt und ihnen die
+    Meldungen weiterreicht, liefert STA-016b. Sie bekommen den Platz für ihre Buttons,
     das Lesemodell des Pferdes, die Stall-Szene (Treffer, Abläufe und `horse(box)` für die Haltung
     des Pferdes, etwa den gehobenen Huf), die Navigation (Zustand lesen, Ereignisse senden, auch
     `runStart` und `runEnd`), den gemeinsamen Pflege-Weg, die Zeiger-Fläche (Tipp, Strich und Ziehen
@@ -281,9 +248,9 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
   - `move-in.js`: Der Bildschirm fragt sie nach den anstehenden Einzügen für die Fakten der
     Navigation (leerer Inhalt: keine) und ruft sie in der Ansicht `moveIn` mit der Box auf; sie
     meldet das Ende des Schritts (leerer Inhalt: sofort, ohne Animation). Sie bekommt die
-    Stall-Szene, die Navigation, das Lesemodell des Stalls, das Nachführen des Bestands, die
-    zufriedene Reaktion des Pflege-Wegs, die Registrier-Stelle für neue Pferde, den Platz für den
-    Text des Einzugs, die Dienste der App (Ebene für Einblendungen) und die Meldung „3D-Darstellung
+    Stall-Szene, die Navigation, das Lesemodell des Stalls, das Nachführen des Bestands, den
+    Pflege-Weg (seine zufriedene Reaktion und seine Registrier-Stelle für neue Pferde ergänzt
+    STA-016b; STA-022a nutzt beides nicht), den Platz für den Text des Einzugs, die Dienste der App (Ebene für Einblendungen) und die Meldung „3D-Darstellung
     verloren". Geht während eines Einzugs die 3D-Darstellung verloren, meldet die Datei das Ende des
     Schritts (STA-022b); der Bildschirm sendet der Navigation dann `moveInDone` wie nach jedem Ende.
   - `stable-help.js`: Der Bildschirm fragt sie nach dem Merker der Stall-Tipps für die Fakten der
@@ -332,7 +299,8 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
     Bestand schon selbst nachgeführt (STA-022a und STA-022b), ändert das zweite Nachführen nichts.
     Das gilt auch, wenn die Datei das Ende wegen eines Verlusts der 3D-Darstellung meldet: Der
     Bildschirm sendet dann ebenso `moveInDone`.
-  - Effekt `select`: an `ride-choice.js`. Effekt `cancelRun`: an die Datei der offenen Auswahl.
+  - Effekt `select`: an `ride-choice.js`. Effekt `cancelRun`: an die Datei der offenen Auswahl
+    (über den Rahmen, ab STA-016b).
     Effekt `markHelpSeen`: an `stable-help.js` (leerer Inhalt: ohne Wirkung).
   - Bestand nachführen an einer Stelle: Szene (`setRoster`) und Anzeige (Schilder, Name,
     Bedürfnis-Symbole) aus dem Lesemodell. Der Pflege-Weg, „Aussehen/Name" und der Einzugs-Schritt
@@ -349,8 +317,11 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
     ebenfalls keine eigenen Buttons („Zurück" bzw. „Weiter" legt `appearance-editor.js` selbst
     an). In `rideChoice` zeigt es nur „Zurück".
   - Verlust der 3D-Darstellung: Hinweis-Ebene; der Zustand der Navigation bleibt. Der Bildschirm
-    reicht die Meldungen „Verlust" und „Wiederherstellung" an die festen Dateien weiter und sendet
-    der Navigation dabei selbst kein `back`. Pferde, Sattel, Decke, Haltung, gehobenen Huf,
+    reicht die Meldungen „Verlust" und „Wiederherstellung" an `ride-choice.js` und `move-in.js`
+    weiter (an die Auswahl-Dateien über den Rahmen, ab STA-016b) und sendet der Navigation dabei
+    selbst kein `back`. Ende zu Ende nachgewiesen wird die Weitergabe mit den Inhalten dieser
+    Dateien: STA-021 (Sattel nach der Wiederherstellung) und STA-022b (Verlust während eines
+    Einzugs). Pferde, Sattel, Decke, Haltung, gehobenen Huf,
     Schatten-Flecken, Kamera und Schnittansicht stellt die Stall-Szene selbst wieder her (STA-013a);
     der Bildschirm setzt den Bestand dafür nicht neu.
   - Streicheln per Button: Der Bildschirm ruft den Pflege-Weg mit der Aktion Streicheln, der Box und
@@ -362,7 +333,7 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
   des bisherigen Eintrags `horse`, Stall-Atmosphäre über den Bildschirm-Deskriptor (`music: false`,
   `ambience: 'stable'`).
 - In, Testhaken in `src/adapters/platform/test-hooks.js` (nach STA-004, STA-025a und STA-013a;
-  danach ändert nur STA-016b die Datei, mit genau dem Feld `spots`):
+  danach ändert nur STA-016b die Datei, mit dem Feld `spots` und `stableTestSelection()`):
   - `__zhfTest.stable()` liefert `{ view, box, selection, held, run, settled, lost, level, horses,
     boxes, anchors, buttons }` und das schon vorhandene `assets` (STA-025a). Das Feld `spots`
     ergänzt STA-016b.
@@ -383,21 +354,17 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
     STA-019 (gehobener Huf), STA-020 (Zustand der Box) und STA-022a (Krippe und Tränke nach dem
     Einzug) prüfen über diese Felder; Bildschirmfotos kommen dort nur zusätzlich dazu.
   - `buttons` nennt alle sichtbaren Buttons mit Kennung, Rechteck und „ausgegraut", auch die der
-    Auswahl-Dateien, der übrigen festen Dateien und von „Aussehen/Name". Dafür verlangt jeder Platz
+    Auswahl-Dateien (mit dem Rahmen aus STA-016b), der übrigen festen Dateien und von
+    „Aussehen/Name". Dafür verlangt jeder Platz
     für Buttons beim Anlegen eine Kennung (feste Schnittstellen, siehe oben); der Testhaken liest
     alle Buttons des Stalls von dort, ohne die Dateien zu kennen.
   - `anchors` nennt die Bildschirm-Koordinaten der Anker der Box (STA-013a, mit `pet`). `spots`
     (Körperstellen über `spotPoints(box)` aus STA-014b) ergänzt STA-016b.
-  - `__zhfTest.stableTestSelection(name, content)` setzt für eine der vier Auswahlen einen
-    Test-Inhalt: `available: true`, Buttons mit Kennung, Symbol am Zeiger, vorgegebene Antworten der
-    Pflege und Meldungen eines Ablaufs. Die Akzeptanzkriterien mit „Test-Inhalt für eine Auswahl"
-    prüfen darüber im Browser den Rahmen der Auswahlen, das Symbol am Zeiger und den Pflege-Weg. Im
-    Spiel gibt es den Test-Inhalt nie.
   - `__zhfTest.stableEnter(entry, facts)` startet die Navigation neu mit überschriebenen Fakten
     (siehe Kontext, Prüfweg für den Einzugs-Schritt).
 - In, Texte und Styles: `i18n/stable.js` (von STA-001 angelegt; Deutsch und Englisch; Texte dieses
-  Tickets) und `styles/stable.css` (neu). In beiden legt dieses Ticket je späterem Ticket (STA-017
-  bis STA-023) einen eigenen Abschnitt an, getrennt durch Kommentarzeile und Leerzeilen.
+  Tickets) und `styles/stable.css` (neu). In beiden legt dieses Ticket je späterem Ticket (STA-016b,
+  STA-017 bis STA-023) einen eigenen Abschnitt an, getrennt durch Kommentarzeile und Leerzeilen.
 - In: Box-Schilder als DOM an den Ankern der Szene, mit `pointer-events: none`: Ein Tipp auf ein
   Schild trifft die Box dahinter (Treffer aus STA-014a). Kreuzprüfung aus STA-025b (Architektur
   „Vorgezogene Umsetzung"): Die Mitte des Namens-Schilds liegt im Bild des Namensschild-Bretts.
@@ -407,7 +374,8 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
 - In: Tastatur des Stall-Bildschirms: Pfeil links und rechts, Enter, Esc. Esc wirkt auch, wenn das
   Namensfeld den Fokus hat; Pfeiltasten und Enter wirken dort nicht auf den Stall.
 - In: „Mein Pferd" entfällt (`my-horse-screen.js`, seine Styles, Texte `menu.horse` und
-  `myHorse.*`).
+  `myHorse.*`). Registrierung des Stall-Bildschirms in `src/main.js` über `register.js` (Kette der
+  Datei in Welle 3: dieses Ticket, danach STA-021).
 - In, Smoke: `tests/smoke/stable.spec.js` (Einstieg über das Hauptmenü, Gasse, Nahansicht,
   Streicheln mit Button, „Aussehen/Name", Rückwege, Verlust der 3D-Darstellung, Szenenwechsel ohne
   Reste im Grafikspeicher, Atmosphäre an und Musik aus, 568 × 320 Pixel, Prüfzugang für den
@@ -427,12 +395,18 @@ Pferd heran, streichelt es per Button und ändert dort Name und Aussehen.
   Dieses Ticket ändert in jeder Regel nur die Sätze zu seinem Verhalten und lässt die übrigen Sätze
   stehen.
 - Out: Größe wählen und die Fassung von „Aussehen/Name" nach einem Einzug mit „Weiter" (STA-017).
+- Out (STA-016b, nur Release 3, läuft vor STA-018 bis STA-020): Rahmen der Auswahlen
+  (`selections.js`) mit allen Rückwegen, Tasten, Größen und dem Absturzschutz bei offener Auswahl;
+  zufriedene Reaktion bei „versorgt", aufgeschoben bei Abläufen und einzeln abrufbar;
+  Registrier-Stelle für neue Pferde; „Wasser an" und „Wasser aus"; Zuordnung aller übrigen
+  Reaktionen in `reactions.js`; Symbol am Zeiger für Futter, Werkzeuge, Mistgabel und Stroh mit
+  mehreren Strichen und Folgen des Zeigers; Test-Inhalt für eine Auswahl (`stableTestSelection`);
+  Verlust der 3D-Darstellung während eines gemeldeten Ablaufs.
 - Out: Inhalt der Auswahlen, Buttons für Futter und Werkzeuge, Ziehen ab Button, auch dessen
   Nachweis im Browser (bis dahin sind die vier Buttons ausgegraut): Füttern und Tränken (STA-018),
   Putzen (STA-019), Box und Nach dem Ritt (STA-020). Zeitpunkt der zufriedenen Reaktion nach
-  Trockenführen und Abspritzen und das Wasser-Geräusch mit dem Wasserstrahl Ende zu Ende (STA-020);
-  der Pflege-Weg bietet dafür nur das Aufschieben sowie „Wasser an" und „Wasser aus". Der Klang
-  selbst, seine Dauer und der Abstand der Wiederholung: STA-006.
+  Trockenführen und Abspritzen und das Wasser-Geräusch mit dem Wasserstrahl Ende zu Ende (STA-020).
+  Der Klang selbst, seine Dauer und der Abstand der Wiederholung: STA-006.
 - Out: „Reiten" (STA-021, füllt `ride-choice.js`): Pferd wählen (Effekt `select` ausführen),
   Satteln, Wahl mit Start, Merker für den Rückweg, „Zum Stall", „Zurück" aus der Parcours-Auswahl,
   Atmosphäre in der Wahl, Sattel nach einer Wiederherstellung der 3D-Darstellung, Sattel beim
@@ -475,13 +449,13 @@ Symbol und eine kurze Beschriftung.
 | Gasse, an Box 1 bzw. Box 8 | Pfeil in diese Richtung ausgegraut | bleibt an seinem Platz, ohne Wirkung |
 | Nahansicht | Pferd groß in seiner Box, Vorderwand der Box mit Tür ausgeblendet (ganzes Pferd bis zu den Hufen, Krippe und Tränke frei); Name; Symbole der offenen Bedürfnisse; „Zurück"; zwei Pfeil-Buttons; sieben Buttons | sieben Buttons mindestens 64 × 64 mit sichtbarem Abstand, in einer Leiste oder in zwei Reihen bzw. Spalten; „Füttern", „Putzen", „Box" und „Nach dem Ritt" ausgegraut, solange ihr Inhalt fehlt (Release 2); „Reiten" am größten und grün; die übrigen hell mit Rahmen; Pferd, Tränke und Boden der Box bleiben frei; Platz für den ?-Button (STA-023) bleibt frei |
 | Nahansicht, kein weiteres Pferd in einer Richtung | Pfeil in diese Richtung ausgegraut | wie in der Gasse |
-| Nahansicht, Auswahl offen | Name und Bedürfnis-Symbole bleiben; statt der sieben Buttons, der Pfeile und des Platzes für den ?-Button: Buttons der Auswahl und „Zurück" | Platz für bis zu sechs Buttons von mindestens 64 × 64; hier nur mit Test-Inhalt für eine Auswahl erreichbar, Inhalt kommt mit STA-018 bis STA-020; den ?-Button gibt es hier nicht |
+| Nahansicht, Auswahl offen | Name und Bedürfnis-Symbole bleiben; statt der sieben Buttons, der Pfeile und des Platzes für den ?-Button: Buttons der Auswahl und „Zurück" | Platz für bis zu sechs Buttons von mindestens 64 × 64 (hier nur im Layout berechnet); den Rahmen liefert STA-016b (geprüft mit Test-Inhalt), den Inhalt STA-018 bis STA-020; den ?-Button gibt es hier nicht |
 | Hand gewählt | ab STA-016b: Hand-Symbol folgt dem Zeiger im Bild | Symbol fängt keinen Tipp ab |
-| Futter, Werkzeug, Mistgabel oder Stroh gewählt (hier nur mit Test-Inhalt für eine Auswahl) | Symbol des Gewählten folgt dem Zeiger im Bild; nach einem Tipp führt es die Bewegung an der Stelle selbst aus, beim Putzen mehrere Striche nacheinander | Symbol fängt keinen Tipp ab; im Spiel zu sehen ab STA-018 bis STA-020 |
+| Futter, Werkzeug, Mistgabel oder Stroh gewählt (ab STA-016b, dort mit Test-Inhalt für eine Auswahl) | Symbol des Gewählten folgt dem Zeiger im Bild; nach einem Tipp führt es die Bewegung an der Stelle selbst aus, beim Putzen mehrere Striche nacheinander | Symbol fängt keinen Tipp ab; im Spiel zu sehen ab STA-018 bis STA-020 |
 | Streicheln | Hand-Symbol streicht sichtbar über die Streichel-Stelle an Hals und Schulter (ab STA-016b auch über die angetippte Stelle); Pferd schnaubt, ab STA-011 mit der Bewegung „stupsen" (stupst mit der Nase, Ohren entspannt); kurzer freundlicher Text am Pferd | Text verdeckt keinen Button; Bewegung aus STA-011, Klang aus STA-006 |
-| Zufriedene Reaktion (letztes offenes Bedürfnis erfüllt) | Pferd reagiert mit der Bewegung „zufrieden": Ohren entspannt, glänzendes Fell für einige Sekunden; dazu Schnauben und Wiehern; kurzer freundlicher Text | Bewegung aus STA-011, Glanz aus STA-010, Klang aus STA-006; im Spiel zu sehen ab STA-018 |
-| Zufriedene Reaktion nach Trockenführen oder Abspritzen | dieselbe Reaktion, aber erst, wenn das Ende oder der Abbruch des Ablaufs gemeldet ist und das Pferd wieder in seiner Box steht | im Spiel zu sehen ab STA-020 |
-| Zufriedene Reaktion ohne Pflege-Aktion (einzeln abgerufen) | dieselbe Reaktion, dieselbe Fassung; sie meldet ihr Ende, sobald ihre Bewegung vorbei ist | im Spiel zu sehen ab STA-022b (nach einem Einzug) |
+| Zufriedene Reaktion (letztes offenes Bedürfnis erfüllt) | Pferd reagiert mit der Bewegung „zufrieden": Ohren entspannt, glänzendes Fell für einige Sekunden; dazu Schnauben und Wiehern; kurzer freundlicher Text | ab STA-016b; Bewegung aus STA-011, Glanz aus STA-010, Klang aus STA-006; im Spiel zu sehen ab STA-018 |
+| Zufriedene Reaktion nach Trockenführen oder Abspritzen | dieselbe Reaktion, aber erst, wenn das Ende oder der Abbruch des Ablaufs gemeldet ist und das Pferd wieder in seiner Box steht | ab STA-016b; im Spiel zu sehen ab STA-020 |
+| Zufriedene Reaktion ohne Pflege-Aktion (einzeln abgerufen) | dieselbe Reaktion, dieselbe Fassung; sie meldet ihr Ende, sobald ihre Bewegung vorbei ist | ab STA-016b; im Spiel zu sehen ab STA-022b (nach einem Einzug) |
 | „Aussehen/Name" | das ganze Pferd bleibt in seiner Box sichtbar; Namensfeld; Liste der Wahl-Buttons für Fellfarbe und Kopfabzeichen; „Zurück". Der Stall selbst zeigt hier keine Buttons: keine Pfeile, keine sieben Buttons, kein Platz für den ?-Button | Wahl-Buttons mindestens 44 × 44; bei kleinen Fenstern scrollt nur die Liste, und es ist erkennbar, dass sie weitergeht (wie bisher in „Mein Pferd"); „Zurück" hell mit Rahmen, im Bedienfeld von „Aussehen/Name" selbst (nicht im HUD); Größe und „Weiter" kommen mit STA-017 |
 | „Reiten" (Zwischenstand) | leere Ansicht der Wahl; der Stall zeigt dort nur „Zurück": keine Pfeile, keine sieben Buttons, kein Platz für den ?-Button | Inhalt (zwei Buttons) kommt mit STA-021 |
 | Einzugs-Schritt | der Stall zeigt keine Buttons: kein „Zurück", keine Pfeile, keine sieben Buttons, kein Platz für den ?-Button; sichtbar ist nur, was der Inhalt des Einzugs in seinen Platz legt | Animation kommt mit STA-022b; bis dahin ist der Schritt sofort abgeschlossen (im Spiel ab STA-022a) |
@@ -536,8 +510,8 @@ Nahansicht:
   Putzen, Streicheln, Box, Nach dem Ritt, Aussehen/Name, Reiten. Alle sieben sind immer vorhanden,
   mit und ohne offene Bedürfnisse (Regel 6; Nachweis: Smoke stable.spec.js).
 - [ ] In der Nahansicht ist die Vorderwand der Box mit Tür ausgeblendet: Das ganze Pferd bis zu den
-  Hufen, die Krippe und die Tränke sind frei zu sehen, auch bei offener Auswahl. Zurück in der Gasse
-  steht die Vorderwand wieder (Regel 6; Nachweis: Smoke stable.spec.js).
+  Hufen, die Krippe und die Tränke sind frei zu sehen. Zurück in der Gasse steht die Vorderwand
+  wieder (Regel 6; Nachweis: Smoke stable.spec.js).
 - [ ] Für jedes offene Bedürfnis des Pferdes (Hunger, Durst, Sauberkeit, verschwitzt) zeigt die
   Nahansicht ein Symbol; ein Pferd ohne offene Bedürfnisse zeigt keines (Regeln 6, 15; Nachweis:
   Smoke stable.spec.js).
@@ -547,18 +521,12 @@ Nahansicht:
 - [ ] In Release 2 sind „Füttern", „Putzen", „Box" und „Nach dem Ritt" ausgegraut: Solange der
   Inhalt ihrer Auswahl nicht verfügbar ist, stehen sie an ihrem Platz, sehen ausgegraut aus und
   öffnen nichts; im Testhaken stehen sie als ausgegraut (Regel 6; Nachweis: Smoke stable.spec.js).
-- [ ] Ist der Inhalt einer Auswahl verfügbar, öffnet ihr Button die Auswahl. Eine offene Auswahl
-  ersetzt die sieben Buttons und die Pfeile durch ihre eigenen Buttons und „Zurück"; es ist immer
-  höchstens eine Auswahl offen (Regel 6; Nachweis: Smoke stable.spec.js mit Test-Inhalt für eine
-  Auswahl).
 - [ ] Die Pfeil-Buttons und am PC die Pfeiltasten wechseln in der Nahansicht zur Nahansicht des
   nächsten belegten Pferdes in dieser Richtung; freie Boxen werden übersprungen (Regel 6; Nachweis:
   Smoke stable.spec.js).
 - [ ] Gibt es in einer Richtung kein weiteres Pferd, ist der Pfeil in diese Richtung ausgegraut und
   ohne Wirkung. Steht nur ein Pferd im Stall, sind beide Pfeile der Nahansicht ausgegraut (Regel 6,
   Grenzfall „Nur ein Pferd im Stall"; Nachweis: Smoke stable.spec.js).
-- [ ] Solange eine Auswahl offen ist, sind die Pfeil-Buttons nicht zu sehen, und die Pfeiltasten
-  bewirken nichts (Regel 6; Nachweis: Smoke stable.spec.js).
 
 Streicheln:
 - [ ] Ein Tipp auf „Streicheln" lässt das Spiel das Pferd sichtbar selbst am Hals streicheln: Das
@@ -572,70 +540,19 @@ Streicheln:
 - [ ] Ziehen und Wischen mit dem Finger über die Bühne des Stalls scrollt die Seite nicht, zoomt sie
   nicht und markiert keinen Text, geprüft im Browser in Gasse und Nahansicht (Regeln 20, 23;
   Nachweis: Smoke stable.spec.js).
-- [ ] Die Hand ist gewählt, wenn die Nahansicht geöffnet wird, wenn eine Auswahl geöffnet wird (bis
-  das Kind dort etwas wählt) und wenn eine Auswahl geschlossen wird (Regel 20; Nachweis: Smoke
-  stable.spec.js).
+- [ ] Die Hand ist gewählt, wenn die Nahansicht geöffnet wird; das gilt auch nach einem Wechsel zu
+  einem anderen Pferd (Regel 20; Nachweis: Smoke stable.spec.js über das Feld held).
 
-Gemeinsamer Pflege-Weg:
-- [ ] Für jede Reaktion der Pflege aus der Liste der Architektur ist festgelegt, welche Bewegung,
-  welches Geräusch und welcher kurze Text dazu gehören; keine Reaktion ist ohne Zuordnung, und jeder
-  dieser Texte liegt auf Deutsch und Englisch vor (Regeln 15, 34, SRT-Regel 6; Nachweis: Unit-Test
-  reactions.test.js).
-- [ ] Fest zugeordnet sind: dem Streicheln das Stupsen mit der Nase und das Schnauben; der
-  zufriedenen Reaktion die zufriedene Haltung (Ohren entspannt, glänzendes Fell) mit Schnauben und
-  Wiehern (Regeln 17, 20, 34; Nachweis: Unit-Test reactions.test.js).
-- [ ] Fest zugeordnet sind außerdem beim Füttern und Tränken: dem Fressen das Kauen mit
-  Kau-Geräusch; dem Trinken an der aufgefüllten Tränke die Trink-Bewegung mit Wasser-Geräusch; der
-  Reaktion „satt" die Bewegung „satt" ohne Kau-Geräusch (Regeln 16, 18, 34; Nachweis: Unit-Test
-  reactions.test.js).
-- [ ] Fest zugeordnet sind außerdem beim Putzen: Fällt bei einem Strich Schmutz ab, sind das Bürsten
-  und der abfallende Schmutz zu hören, und an der getroffenen Stelle ist Staub zu sehen. Bei einem
-  Strich an einer schon fertigen Stelle gibt es keinen Staub und kein Geräusch von abfallendem
-  Schmutz (Regeln 19, 34; Nachweis: Unit-Test reactions.test.js).
-- [ ] Fest zugeordnet sind außerdem bei der Box: dem Einstreuen das Rascheln von Stroh und fliegende
-  Strohhalme an der getroffenen Stelle; dem Ausmisten fliegende Strohhalme an der getroffenen Stelle
-  (Regeln 21, 34; Nachweis: Unit-Test reactions.test.js).
-- [ ] Nach jeder Pflege-Aktion zeigt der Stall ohne neues Öffnen den gespeicherten Stand: am Pferd,
-  an Krippe und Tränke, an der Box und an den Bedürfnis-Symbolen der Nahansicht. Geprüft mit einer
-  vorgegebenen Pflege-Aktion, die den Spielstand ändert (Regeln 15, 21; Nachweis: Smoke
-  stable.spec.js mit Test-Inhalt für eine Auswahl).
-- [ ] Meldet eine Pflege-Aktion, dass sie das letzte offene Bedürfnis erfüllt hat, reagiert das
-  Pferd sichtbar und hörbar zufrieden: Schnauben, für einige Sekunden glänzendes Fell, Wiehern. Die
-  Bewegung „zufrieden" (Ohren entspannt) wird dabei aufgerufen; zu sehen ist sie erst mit STA-011.
-  Geprüft mit einer vorgegebenen Antwort der Pflege (Regel 17; Nachweis: Unit-Test
-  care-runner.test.js mit vorgegebener Antwort der Pflege und Smoke stable.spec.js mit Test-Inhalt
-  für eine Auswahl).
-- [ ] Erfüllt der Start eines Ablaufs (Trockenführen, Abspritzen) das letzte offene Bedürfnis, kommt
-  die zufriedene Reaktion nicht beim Start, sondern erst, wenn das Ende oder der Abbruch des Ablaufs
-  gemeldet ist und das Pferd wieder in seiner Box steht. Geprüft mit einer vorgegebenen Antwort der
-  Pflege (Regel 17; Nachweis: Unit-Test care-runner.test.js mit vorgegebener Antwort der Pflege und
-  Smoke stable.spec.js mit Test-Inhalt für eine Auswahl).
-- [ ] Die zufriedene Reaktion lässt sich auch ohne Pflege-Aktion auslösen und sieht und klingt dann
-  genauso wie nach einer Pflege-Aktion. Sie meldet ihr Ende, sobald ihre Bewegung vorbei ist.
-  Geprüft mit einem Test-Aufruf (Regeln 17, 27; Nachweis: Unit-Test care-runner.test.js mit
-  vorgegebener Antwort der Pflege und Smoke stable.spec.js mit Test-Inhalt für eine Auswahl).
+Gemeinsamer Pflege-Weg (erste Fassung):
+- [ ] Dem Streicheln sind die Bewegung „stupsen", das Schnauben und ein kurzer freundlicher Text
+  zugeordnet; den Text gibt es auf Deutsch und Englisch (Regeln 15, 20, 34, SRT-Regel 6; Nachweis:
+  Unit-Test reactions.test.js).
+- [ ] Nach dem Streicheln ruft der Pflege-Weg die Pflege genau einmal auf, führt Szene und Anzeige
+  aus dem gespeicherten Stand nach und zeigt die Reaktion; geprüft mit einer vorgegebenen Antwort
+  der Pflege (Regeln 15, 20; Nachweis: Unit-Test care-runner.test.js).
 - [ ] Mit eingeschalteten Testhaken gibt der Stall eine Reaktion des Pferdes so lange als laufende
-  Bewegung an, wie die Bewegung der Reaktion dauert, danach nicht mehr. Bei der zufriedenen Reaktion
-  zählt das Ausklingen des Glanzes nicht dazu. Geprüft mit einer vorgegebenen Dauer (Regeln 17, 20;
-  Nachweis: Unit-Test care-runner.test.js mit vorgegebener Dauer und Smoke stable.spec.js mit
-  Test-Inhalt für eine Auswahl).
-- [ ] Beim Abspritzen ist beim Start der Aktion noch kein Wasser zu hören. Das Wasser-Geräusch ist
-  durchgehend zu hören, solange der Wasserstrahl als laufend gemeldet ist; spätestens eine Sekunde
-  nach der Meldung seines Endes ist kein Wasser mehr zu hören. Geprüft mit vorgegebenen Meldungen
-  (Regel 34; Nachweis: Unit-Test care-runner.test.js mit vorgegebenen Meldungen).
-- [ ] Wird beim Abspritzen kein Beginn des Wasserstrahls gemeldet (Abbruch, bevor Wasser fließt),
-  ist kein Wasser-Geräusch zu hören. Geprüft mit vorgegebenen Meldungen (Regel 34; Nachweis:
-  Unit-Test care-runner.test.js mit vorgegebenen Meldungen).
-- [ ] Erfüllt eine Pflege-Aktion eine Einzugs-Bedingung, wird das genau einmal zur Ankündigung
-  weitergemeldet, mit den betroffenen Boxen. Der Stall bleibt dabei ohne Unterbrechung bedienbar,
-  auch solange es noch keine Ankündigung gibt. Geprüft mit einer vorgegebenen Antwort der Pflege
-  (Regel 26; Nachweis: Unit-Test care-runner.test.js mit vorgegebener Antwort der Pflege und Smoke
-  stable.spec.js mit Test-Inhalt für eine Auswahl).
-- [ ] Erfüllt der Start eines Ablaufs (Trockenführen, Abspritzen) eine Einzugs-Bedingung, wird das
-  sofort mit dem Start weitergemeldet, nicht erst am Ende des Ablaufs; aufgeschoben wird nur die
-  zufriedene Reaktion. Geprüft mit einer vorgegebenen Antwort der Pflege (Regeln 17, 26; Nachweis:
-  Unit-Test care-runner.test.js mit vorgegebener Antwort der Pflege und Smoke stable.spec.js mit
-  Test-Inhalt für eine Auswahl).
+  Bewegung an, wie die Bewegung der Reaktion dauert, danach nicht mehr. Geprüft mit einer
+  vorgegebenen Dauer (Regel 20; Nachweis: Unit-Test care-runner.test.js mit vorgegebener Dauer).
 
 Aussehen/Name:
 - [ ] „Aussehen/Name" zeigt für das Pferd der Nahansicht Name, Fellfarbe und Kopfabzeichen mit
@@ -654,11 +571,10 @@ Aussehen/Name:
   Nachweis: Smoke stable.spec.js).
 
 Rückwege:
-- [ ] „Zurück" führt aus jeder Auswahl und aus „Aussehen/Name" in die Nahansicht, aus der Nahansicht
-  in die Gasse vor dieser Box und aus der Gasse ins Hauptmenü (Regel 7; Nachweis: Smoke
-  stable.spec.js).
-- [ ] Am PC wirkt Esc in Gasse, Nahansicht, offener Auswahl und „Aussehen/Name" wie „Zurück", auch
-  wenn das Namensfeld gerade den Fokus hat (Regel 7; Nachweis: Smoke stable.spec.js).
+- [ ] „Zurück" führt aus „Aussehen/Name" in die Nahansicht, aus der Nahansicht in die Gasse vor
+  dieser Box und aus der Gasse ins Hauptmenü (Regel 7; Nachweis: Smoke stable.spec.js).
+- [ ] Am PC wirkt Esc in Gasse, Nahansicht und „Aussehen/Name" wie „Zurück", auch wenn das
+  Namensfeld gerade den Fokus hat (Regel 7; Nachweis: Smoke stable.spec.js).
 - [ ] Solange das Namensfeld den Fokus hat, wechseln die Pfeiltasten kein Pferd, und Enter öffnet
   nichts im Stall (Regeln 4, 6; Nachweis: Smoke stable.spec.js).
 - [ ] Ein Tipp auf „Reiten" öffnet die Wahl nach „Reiten". Der Stall zeigt dort „Zurück"; „Zurück"
@@ -679,17 +595,19 @@ Größen und Farben:
   568 × 320).
 - [ ] Passen die sieben Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten (Regel
   36; Nachweis: Unit-Test stable-layout.test.js und Smoke stable.spec.js bei 568 × 320).
-- [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist in Gasse, Nahansicht und offener Auswahl
-  kein Button verdeckt, abgeschnitten oder nur durch Scrollen erreichbar (Regel 36; Nachweis:
-  Unit-Test stable-layout.test.js und Smoke stable.spec.js bei 568 × 320).
+- [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist in Gasse und Nahansicht kein Button
+  verdeckt, abgeschnitten oder nur durch Scrollen erreichbar; für die offene Auswahl gilt das im
+  berechneten Layout (Regel 36; Nachweis: Unit-Test stable-layout.test.js mit und ohne offene
+  Auswahl und Smoke stable.spec.js bei 568 × 320 ohne offene Auswahl).
 - [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat verdecken in der Nahansicht weder Buttons noch
   Name oder Bedürfnis-Symbole das Pferd, das Maul, die Krippe, die Tränke oder den Boden der Box.
-  Das gilt mit und ohne offene Auswahl und für Pferd und Pony, geprüft mit dem echten Layout, der
-  Kamera aus STA-013a und den Ankern der Box; die 14 Körperstellen prüft STA-016b (Regel 36;
-  Nachweis: Unit-Test stable-layout.test.js und Smoke stable.spec.js bei 568 × 320).
-- [ ] Der Rahmen einer offenen Auswahl hat bei 568 × 320 Pixeln Platz für sechs Buttons von
+  Das gilt für Pferd und Pony, geprüft mit dem echten Layout, der Kamera aus STA-013a und den
+  Ankern der Box; mit offener Auswahl gilt es im berechneten Layout. Die 14 Körperstellen und die
+  offene Auswahl im Browser prüft STA-016b (Regel 36; Nachweis: Unit-Test stable-layout.test.js mit
+  und ohne offene Auswahl und Smoke stable.spec.js bei 568 × 320 ohne offene Auswahl).
+- [ ] Das Layout einer offenen Auswahl hat bei 568 × 320 Pixeln Platz für sechs Buttons von
   mindestens 64 × 64 Pixeln und „Zurück", ohne dass die beiden Kriterien davor verletzt werden
-  (Regel 36; Nachweis: Unit-Test stable-layout.test.js und Smoke stable.spec.js bei 568 × 320).
+  (Regel 36; Nachweis: Unit-Test stable-layout.test.js bei 568 × 320).
 - [ ] In Gasse und Nahansicht bleibt bis hinunter zu 568 × 320 Pixeln im Querformat ein Platz von
   mindestens 44 × 44 Pixeln für den ?-Button frei, den kein anderer Button belegt. Einen ?-Button
   zeigt der Stall noch nicht (Regel 36; Nachweis: Unit-Test stable-layout.test.js und Smoke
@@ -702,8 +620,8 @@ Größen und Farben:
   Abschnitt „Plattform-Ausprägungen" beschrieben (Regeln 4, 7; Nachweis: Smoke stable.spec.js).
 
 Klang:
-- [ ] In Gasse, Nahansicht, offener Auswahl und „Aussehen/Name" läuft keine Musik; stattdessen ist
-  die leise Stall-Atmosphäre zu hören (Regel 35; Nachweis: Smoke stable.spec.js).
+- [ ] In Gasse, Nahansicht, „Aussehen/Name" und der Wahl nach „Reiten" läuft keine Musik;
+  stattdessen ist die leise Stall-Atmosphäre zu hören (Regel 35; Nachweis: Smoke stable.spec.js).
 - [ ] Die Stall-Atmosphäre folgt Lautstärke und Stummschaltung der Effekte; der Musik-Regler ändert
   sie nicht (Regel 35; Nachweis: Smoke stable.spec.js).
 - [ ] Zurück im Hauptmenü läuft wieder die Menü-Melodie, und die Stall-Atmosphäre ist aus (Regel 35,
@@ -746,16 +664,7 @@ Absturzschutz:
   „Bitte lade die Seite neu" mit Button; das Kind bleibt nie hinter dem Schleier hängen (Regel 10;
   Nachweis: Smoke stable.spec.js).
 - [ ] Nach der Wiederherstellung verschwindet die Hinweis-Ebene, und der Stall ist im selben Zustand
-  weiter bedienbar: dieselbe Ansicht, dieselbe Box, dieselbe offene Auswahl (Regel 10; Nachweis:
-  Smoke stable.spec.js).
-- [ ] Geht die 3D-Darstellung verloren und kommt zurück, erfährt der Inhalt einer Auswahl von
-  beidem. Von der Wiederherstellung erfährt er auch dann, wenn seine Auswahl inzwischen geschlossen
-  ist, weil ein Ablauf durch den Verlust endete. Geprüft mit einem Test-Inhalt für eine Auswahl
-  (Regeln 10, 17; Nachweis: Smoke stable.spec.js mit Test-Inhalt für eine Auswahl).
-- [ ] Geht die 3D-Darstellung verloren, während ein Ablauf als laufend gemeldet ist, beendet der
-  Stall ihn nicht von sich aus: Ansicht, Auswahl und Ablauf bleiben, bis der Inhalt der Auswahl das
-  Ende verlangt. Geprüft mit einem Test-Inhalt für eine Auswahl (Regeln 10, 22; Nachweis: Smoke
-  stable.spec.js mit Test-Inhalt für eine Auswahl).
+  weiter bedienbar: dieselbe Ansicht, dieselbe Box (Regel 10; Nachweis: Smoke stable.spec.js).
 - [ ] Die Folgen für die Grafikstufe sind dieselben wie beim Reiten: Bei „Automatisch" gilt danach
   „Niedrig" (gespeichert). Ein Verlust im Hintergrund oder kurz nach der Rückkehr zählt nicht (Regel
   10, SRT-Regel 4; Nachweis: Smoke stable.spec.js).
@@ -789,21 +698,9 @@ Prüfzugang für Browser-Tests:
   der Krippe liegt und wie voll die Tränke ist. Die Angaben stimmen mit dem Bild überein (Regeln 15,
   21; Nachweis: Smoke stable.spec.js).
 - [ ] Mit eingeschalteten Testhaken nennt der Stall alle sichtbaren Buttons mit Kennung, Lage und
-  Größe auf dem Bildschirm und der Angabe „ausgegraut", auch die Buttons einer offenen Auswahl
-  (geprüft mit einem Test-Inhalt für eine Auswahl), sowie die Lage der Anker jeder Box auf dem
-  Bildschirm: Schild, Tür, Krippe, Tränke, Boden der Box, Maul und Streichel-Stelle (Regel 36;
-  Nachweis: Smoke stable.spec.js mit Test-Inhalt für eine Auswahl).
-- [ ] Das Symbol am Zeiger lässt sich für jedes der fünf Futter, jedes der sechs Werkzeuge, die
-  Mistgabel und das Stroh zeigen und folgt dann dem Zeiger im Bild wie das Hand-Symbol. Geprüft mit
-  einem Test-Inhalt für eine Auswahl (Regeln 20, 23; Nachweis: Smoke stable.spec.js mit Test-Inhalt
-  für eine Auswahl).
-- [ ] Nach einem Tipp führt das Symbol am Zeiger eine vorgegebene Zahl Striche an der angetippten
-  Stelle sichtbar selbst aus, einen nach dem anderen. Bis der letzte Strich ausgeführt ist, gibt der
-  Stall an, dass das Spiel eine Bewegung ausführt. Geprüft mit einem Test-Inhalt für eine Auswahl
-  (Regel 23; Nachweis: Smoke stable.spec.js mit Test-Inhalt für eine Auswahl).
-- [ ] Kommt ein neuer Tipp, während das Symbol am Zeiger noch Striche ausführt, springt die Bewegung
-  sofort zur neuen Stelle und beginnt dort; nichts wird aufgestaut. Geprüft mit einem Test-Inhalt
-  für eine Auswahl (Regel 23; Nachweis: Smoke stable.spec.js mit Test-Inhalt für eine Auswahl).
+  Größe auf dem Bildschirm und der Angabe „ausgegraut", auch die von „Aussehen/Name", sowie die
+  Lage der Anker jeder Box auf dem Bildschirm: Schild, Tür, Krippe, Tränke, Boden der Box, Maul und
+  Streichel-Stelle (Regel 36; Nachweis: Smoke stable.spec.js).
 
 Sprache und Grenzfälle:
 - [ ] Alle Texte des Stalls gibt es auf Deutsch und Englisch; sie erscheinen in der eingestellten

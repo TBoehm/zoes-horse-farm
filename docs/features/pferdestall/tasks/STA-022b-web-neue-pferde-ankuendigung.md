@@ -35,8 +35,9 @@ Ist (nach STA-022a, STA-013b, STA-011 und STA-018 bis STA-021):
   nicht.
 - Die Ritt-Sitzung meldet neue Pferde (bei Rittende in den Angaben der Ergebnisanzeige, mitten im
   Reiten als eigenes Ereignis; STA-008). Im Stall meldet der gemeinsame Pflege-Weg
-  (`care-runner.js`, STA-016a; genutzt von STA-018 bis STA-020) neue Pferde an seine
-  Registrier-Stelle, wenn der Versorgt-Zähler 5 bzw. 15 erreicht. Niemand zeigt die Meldungen an.
+  (`care-runner.js`, Registrier-Stelle aus STA-016b; genutzt von STA-018 bis STA-020) neue Pferde an
+  seine Registrier-Stelle, wenn der Versorgt-Zähler 5 bzw. 15 erreicht. Niemand zeigt die Meldungen
+  an.
 - `move-in.js` liefert die anstehenden Einzüge beim Öffnen des Stalls (STA-022a). Die Navigation
   (STA-003) kennt den Einzug während eines Besuchs schon.
 - Der Einzugs-Schritt wird ohne Animation sofort abgeschlossen (STA-022a). Die Datei dafür
@@ -136,7 +137,7 @@ ein Pferd wartet, und erlebt im Stall, wie das Pferd in seine Box kommt und sich
       STA-011 mit Glanz aus STA-010, Schnauben und Wiehern aus STA-006) über die einzeln abrufbare
       zufriedene Reaktion des gemeinsamen Pflege-Wegs; es baut keine zweite Fassung dieser Reaktion.
       Die Reaktion meldet ihr Ende, sobald ihre Bewegung vorbei ist (Dauer aus `emote`, ohne das
-      Ausklingen des Glanzes; STA-016a). Erst dann meldet das Modul dem Stall-Bildschirm das Ende
+      Ausklingen des Glanzes; STA-016b). Erst dann meldet das Modul dem Stall-Bildschirm das Ende
       des Schritts; der Bildschirm sendet der Navigation `moveInDone` (STA-016a).
     - HUD während des Einzugs: In der Ansicht `moveIn` zeigt das HUD des Bildschirms (STA-016a)
       keine Buttons (kein „Zurück", keine Pfeile, keine sieben Buttons, kein Platz für den
@@ -166,7 +167,7 @@ ein Pferd wartet, und erlebt im Stall, wie das Pferd in seine Box kommt und sich
       Ergebnisanzeige (`courses/screens.js`) nutzen es von dort. `stable-icons.js` (STA-016a)
       enthält dieses Symbol nicht und bleibt unverändert.
     - Ankündigung im Stall: Dieses Ticket hängt die Einblendung an die Registrier-Stelle des
-      gemeinsamen Pflege-Wegs (`care-runner.js`, STA-016a). Sie bekommt dort `newHorses` jeder
+      gemeinsamen Pflege-Wegs (`care-runner.js`, STA-016b). Sie bekommt dort `newHorses` jeder
       Pflege-Aktion, egal aus welcher Auswahl. Die Einblendung erscheint in der Ebene für
       Einblendungen, die `move-in.js` über die Dienste der App bekommt (feste Schnittstelle).
       `care-runner.js` und `stable-screen.js` bleiben unverändert.
@@ -222,7 +223,7 @@ ein Pferd wartet, und erlebt im Stall, wie das Pferd in seine Box kommt und sich
     steht offen, solange das Pferd hindurchgeht), Kamera, das sofortige Beenden des Ablaufs und das
     Anlegen des einziehenden Pferdes aus dem mitgegebenen Aussehen (Regeln 26, 27): STA-013b.
   - Zufriedene Reaktion als Bewegung und ihre Dauer: STA-011. Glänzendes Fell: STA-010. Klänge:
-    STA-006. Zuordnung der zufriedenen Reaktion zu Bewegung und Geräusch: STA-016a.
+    STA-006. Zuordnung der zufriedenen Reaktion zu Bewegung und Geräusch: STA-016b.
   - Inhalt von „Aussehen/Name" nach dem Einzug: Vorgaben vorgewählt, „Weiter", Esc wie „Weiter",
     Vorgabe-Name folgt der Sprache; Neuladen, während „Aussehen/Name" nach dem Einzug offen ist
     (Regeln 26, 27): STA-017.
@@ -414,9 +415,9 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 - Herkunft: Teil b von STA-022 (Umplanung 2026-12-06)
 - Verwandt: STA-002 (Fachlogik), STA-003 (Navigation), STA-006 (Klang), STA-007 (Spielstand,
   „Fortschritt löschen"), STA-008 (neue Pferde beim Reiten erkennen), STA-010 (Glanz), STA-013a
-  (Bestand mit Krippe und Tränke), STA-016a (Stall-Bildschirm mit `move-in.js`, Registrier-Stelle
-  für neue Pferde, einzeln abrufbarer zufriedener Reaktion und Testhaken), STA-017 („Aussehen/Name"
-  nach dem Einzug)
+  (Bestand mit Krippe und Tränke), STA-016a (Stall-Bildschirm mit `move-in.js` und Testhaken),
+  STA-016b (Registrier-Stelle für neue Pferde, einzeln abrufbare zufriedene Reaktion; über STA-018
+  bis STA-020 Vorgänger), STA-017 („Aussehen/Name" nach dem Einzug)
 - Bisherige Auszeichnungen und „Fortschritt löschen":
   [SRT-005](../../springreiten-trainer/tasks/SRT-005-web-pferd-auszeichnungen.md); Ergebnisanzeige:
   [SRT-004](../../springreiten-trainer/tasks/SRT-004-web-parcours.md); Button-Farben:

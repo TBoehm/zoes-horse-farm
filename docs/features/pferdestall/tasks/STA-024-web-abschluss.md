@@ -28,11 +28,14 @@ Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-
 Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
 STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
 → STA-014a (Box-Treffer, Zeiger-Auswertung) bzw. STA-014b (Treffer am Pferd, `spotPoints`); STA-016
-→ STA-016a (Stall-Bildschirm, gemeinsamer Pflege-Weg, feste Dateien, Testhaken) bzw. STA-016b (Hand
-am Zeiger, Streicheln mit der Hand, Feld `spots` im Testhaken); STA-022 → STA-022a (Einzug ohne
-Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug als Ablauf, Zeichen am
-Menüeintrag). Release 2 lief mit reduziertem Verhalten (Architektur „Release 2 – reduziertes
-Verhalten"); dieses Ticket weist nach, dass jede Einschränkung von dort im Endstand aufgehoben ist.
+→ STA-016a (Stall-Bildschirm, Streicheln per Button, Pflege-Weg mit Streicheln, feste Dateien,
+Testhaken) bzw. STA-016b (Hand am Zeiger, Streicheln mit der Hand, Rahmen der Auswahlen, übriger
+Pflege-Weg mit zufriedener Reaktion, Aufschieben, Wasser und Registrier-Stelle, Zuordnung der
+übrigen Reaktionen, Symbol am Zeiger für Futter und Werkzeuge, `stableTestSelection`, Feld `spots`);
+STA-022 → STA-022a (Einzug ohne Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug
+als Ablauf, Zeichen am Menüeintrag). Release 2 lief mit reduziertem Verhalten (Architektur „Release
+2 – reduziertes Verhalten"); dieses Ticket weist nach, dass jede Einschränkung von dort im Endstand
+aufgehoben ist.
 
 Ist (nach STA-001 bis STA-023 mit den Teilen a und b):
 - Der Stall ist vollständig bedienbar. Budgets (Dreiecke, Draw Calls) und Speicher-Abschätzung sind
@@ -122,8 +125,11 @@ beschrieben, und die Dokumentation stimmt.
       STA-012, mit dem auch STA-013 gezählt hat). Die Abweichung zum Ansatz wird im PR genannt.
     - Test der Ritt-Sitzung (`src/application/ride-session.js`) mit fester Eingabefolge, festem
       `rng` und fester `clock`: gleiche Ergebnisse mit offenen Bedürfnissen und ganz versorgt.
-  - Sicht-Prüfung: Tour je Stufe mit dem Beispiel-Bestand aus STA-013, Bilder je Ansicht, Prüfung
-    durch einen frischen Opus-QA-Agenten.
+  - Sicht-Prüfung: `tests/smoke/stable-overall.spec.js` fährt die Tour je Stufe mit dem
+    Beispiel-Bestand aus STA-013 und legt je Ansicht ein Bild als Anhang des Testlaufs ab. Was sich
+    am Zustand ablesen lässt (Größe, Lage in der Box, Darstellung je Pferd, Decke, Vorderwand,
+    Verdeckung von Krippe und Tränke), prüft der Smoke über `__zhfTest.stable()` und `debugState`
+    selbst; die Bilder belegen, was nur im Bild zu sehen ist.
   - Messprotokoll der Geräte-Messung, dem PR beigelegt. Ist kein Tablet verfügbar, wird die
     fehlende Messung im PR benannt und ein Folge-Ticket (Messung am Tablet) angelegt; bis dahin
     sichern Budgets und Speicher-Tests die Regel ab (Architektur, Abschnitt „Tests").
@@ -138,6 +144,22 @@ beschrieben, und die Dokumentation stimmt.
     Begriff „Ritt" bleibt unverändert). Bei Regeln, die mehrere Tickets nacheinander geändert
     haben (SRT-Regeln 4, 24, 35, 43, 48, 53, 54), stehen im Endstand die Sätze aller beteiligten
     Tickets. Fehlt eine Stelle oder ein Teil, wird er hier nachgezogen.
+  - Prüf-Skript `scripts/check-stable-docs.mjs` (Node, ohne Abhängigkeiten, Aufruf
+    `node scripts/check-stable-docs.mjs`, Exit-Code ungleich 0 bei einem Fehler) für die Doku:
+    - Tabelle „Release 2 – reduziertes Verhalten" der Architektur: Jedes Ticket in der Spalte
+      „Aufgehoben durch" hat im Kopf seiner Ticket-Datei `status: done`.
+    - Liste „Auswirkungen auf den Springreiten-Trainer": Zu jeder Zeile steht im Skript eine
+      Prüfliste mit der genannten SRT-Regel bzw. dem Nicht-Ziel und je beteiligtem Ticket einem
+      Kernsatz, den das Ticket dort eingefügt hat. Das Skript prüft, dass jede Regel bzw. jedes
+      Nicht-Ziel im SRT-Konzept vorhanden ist, auf das Stall-Konzept verweist und jeden Kernsatz
+      enthält. So belegt es auch die Regeln, die mehrere Tickets nacheinander geändert haben.
+    - Begriffe des SRT-Konzepts: Der Verweis auf „Reiteinheit" und „reine Reitzeit" im
+      Stall-Konzept ist vorhanden; der Text des Begriffs „Ritt" ist gleich dem Stand vor STA-001
+      (im Skript hinterlegt).
+    - Verweise zwischen beiden Konzepten (Regel-Nummern und Abschnitte) zeigen auf vorhandene
+      Regeln und Abschnitte.
+    - `README.md`, `CLAUDE.md` und die SRT-Architektur nennen den Stall an den im Scope genannten
+      Stellen (je Stelle ein Stichwort im Skript).
 - Out:
   - Neue Funktionen. Jedes Verhalten gehört seinem Ticket (STA-001 bis STA-023), z. B. die
     Hinweis-Ebene (STA-016), das Ende eines Ablaufs bei Verlust der 3D-Darstellung (STA-020), der
@@ -158,7 +180,8 @@ Werkzeug für Messung und Sicht-Prüfung und nur mit Test-Parameter erreichbar.
 ## Akzeptanzkriterien
 Nachweis, wo ein Kriterium nichts anderes nennt: Smoke stable-overall.spec.js; Leistung und
 Grafikspeicher zusätzlich Unit-Test stable-budget.test.js und Smoke stable-harness.spec.js;
-Sicht-Prüfung mit den Bildern der Prüf-Seite im QA; Doku durch Abgleich der Dokumente im QA.
+Sicht-Prüfung mit den Bildern je Ansicht und Stufe, die Smoke stable-overall.spec.js aus der Tour
+der Prüf-Seite ablegt; Doku mit dem Prüf-Skript check-stable-docs.mjs.
 
 ### Gesamt-Ablauf
 - [ ] Der vollständige Kreis läuft ohne Fehlermeldung und ohne Hänger durch: einen Parcours-Ritt
@@ -326,42 +349,48 @@ Sicht-Prüfung mit den Bildern der Prüf-Seite im QA; Doku durch Abgleich der Do
   sind mindestens 44 × 44 Pixel groß (Regel 36).
 
 ### Sicht-Prüfung
-- [ ] Eine Sicht-Prüfung der Tour auf allen drei Stufen, an Bildern je Ansicht, liegt vor. Sie nutzt
-  den festen Beispiel-Bestand der Prüf-Seite: 8 belegte Boxen, Pferde und Ponys, alle sieben
-  Fellfarben, ein Pferd mit allen offenen Bedürfnissen, ein Pferd mit Decke, eine schmutzige und
-  eine ausgemistete Box (Regel 9).
-- [ ] Die Sicht-Prüfung bestätigt: Das Pony ist sichtbar kleiner und hat Pony-Merkmale; Schmutz und
-  Schweiß sind am voll dargestellten Pferd erkennbar; jedes Pferd steht sichtbar in seiner Box, ohne
-  durch Gitter, Wände oder Türen zu ragen (Regeln 4, 12, 15).
+- [ ] Bilder der Tour auf allen drei Stufen liegen je Ansicht vor. Sie zeigen den festen
+  Beispiel-Bestand der Prüf-Seite: 8 belegte Boxen, Pferde und Ponys, alle sieben Fellfarben, ein
+  Pferd mit allen offenen Bedürfnissen, ein Pferd mit Decke, eine schmutzige und eine ausgemistete
+  Box (Regel 9; Nachweis: Anhänge von Smoke stable-overall.spec.js).
+- [ ] Das Pony ist sichtbar kleiner und hat Pony-Merkmale; Schmutz und Schweiß sind am voll
+  dargestellten Pferd erkennbar; jedes Pferd steht sichtbar in seiner Box, ohne durch Gitter, Wände
+  oder Türen zu ragen (Regeln 4, 12, 15; Nachweis: Größe und Lage in der Box über debugState in
+  Smoke stable-overall.spec.js, sonst die Bilder).
 - [ ] In den Bildern ist jede der sieben Fellfarben als eigene Fellfarbe erkennbar: Fuchs, Brauner,
   Rappe, Schimmel, Schecke, Falbe, Palomino (Regel 11).
 - [ ] In den Bildern sind die drei Zustände der Box auf einen Blick zu unterscheiden: schmutzig,
   ausgemistet, sauber (Regel 21).
 - [ ] In den Bildern von „Niedrig" und „Mittel" ist nur das Pferd vor der Kamera bzw. in der
   Nahansicht voll dargestellt; die übrigen sind ruhig und vereinfacht und zeigen keine Bedürfnisse.
-  Auf „Hoch" bewegen sich alle Pferde (Regeln 9, 15).
+  Auf „Hoch" bewegen sich alle Pferde (Regeln 9, 15; Nachweis: Darstellung je Pferd über debugState
+  in Smoke stable-overall.spec.js, dazu die Bilder).
 - [ ] Schnittansicht: In den Bildern der Nahansicht von Pferd und Pony ist die Vorderwand der Box
   mit Tür ausgeblendet. Das ganze Pferd bis zu den Hufen, die Krippe und die Tränke sind frei zu
-  sehen (Regel 6).
+  sehen (Regel 6; Nachweis: Sichtbarkeit der Vorderwand über debugState in Smoke
+  stable-overall.spec.js, dazu die Bilder).
 - [ ] Krippe und Tränke sind in der Nahansicht bei 568 × 320 Pixeln, bei Tablet-Größe und bei
   PC-Größe weder vom Pferd bzw. Pony noch von Buttons, Wänden, Gittern oder der Tür verdeckt
-  (Regeln 6, 36).
+  (Regeln 6, 36; Nachweis: Smoke stable-overall.spec.js über die Anker von Krippe und Tränke und die
+  Lage der Buttons).
 - [ ] Krippe und Tränke zeigen in den Bildern das Bedürfnis, auf jeder Stufe und in jeder belegten
   Box: Beim Pferd mit allen offenen Bedürfnissen ist die Krippe leer, und in der Tränke steht wenig
   Wasser. Bei den Pferden ohne Hunger und Durst liegt Heu in der Krippe, und die Tränke ist gefüllt
   (Regel 15).
 - [ ] Decke: Ein Pferd mit Decke trägt sie in den Bildern von Gasse und Nahansicht sichtbar, auch
-  als ruhig dargestelltes Pferd auf „Niedrig" und „Mittel" (Regeln 9, 22).
+  als ruhig dargestelltes Pferd auf „Niedrig" und „Mittel" (Regeln 9, 22; Nachweis: Feld
+  blanketVisible in Smoke stable-overall.spec.js, dazu die Bilder).
 - [ ] Decke und Sattel: Ein gesatteltes Pferd in der Wahl nach „Reiten" zeigt Sattel und Zaumzeug
   und keine Decke, auch wenn ihm eine Decke aufgelegt ist. Auf dem Reitplatz trägt kein Pferd eine
-  Decke (Regeln 22, 28).
+  Decke (Regeln 22, 28; Nachweis: Felder saddled und blanketVisible in Smoke
+  stable-overall.spec.js, dazu die Bilder).
 
 ### Doku
 - [ ] Jede Zeile der Tabelle „Release 2 – reduziertes Verhalten" der Architektur ist im Endstand
   aufgehoben: Das dort genannte Verhalten zeigt der Stall vollständig, so wie es die genannte Regel
   verlangt, und das Ticket, das die Einschränkung aufhebt, ist erledigt (Regeln 6, 8, 9, 15 bis 26,
-  34, 36, 37; Nachweis: Abgleich der Tabelle gegen Smoke stable-overall.spec.js und die
-  Smoke-Dateien der genannten Tickets im QA).
+  34, 36, 37; Nachweis: Prüf-Skript check-stable-docs.mjs für den Status der Tickets, für das
+  Verhalten Smoke stable-overall.spec.js und die Smoke-Dateien der genannten Tickets).
 - [ ] Jede Zeile der Liste „Auswirkungen auf den Springreiten-Trainer" des Stall-Konzepts ist im
   Konzept des Springreiten-Trainers vollständig umgesetzt: die beiden genannten Nicht-Ziele und
   jede genannte Regel mit allen in der Zeile genannten Teilen (SRT-Regeln 4, 9, 13, 14, 24, 35, 38,
@@ -372,8 +401,12 @@ Sicht-Prüfung mit den Bildern der Prüf-Seite im QA; Doku durch Abgleich der Do
 - [ ] Das Konzept des Springreiten-Trainers nennt bei seinen Begriffen einen Verweis auf
   „Reiteinheit" und „reine Reitzeit" im Stall-Konzept; der Begriff „Ritt" ist dort unverändert
   (Regel 14).
-- [ ] Beide Konzepte widersprechen sich an keiner Stelle (SRT-Regeln 4, 9, 13, 14, 24, 35, 38, 40,
-  43, 44, 48, 49, 51, 53, 54, 55, 56).
+- [ ] Alle Verweise zwischen beiden Konzepten (Regel-Nummern und Abschnitte) zeigen auf vorhandene
+  Regeln und Abschnitte (SRT-Regeln 4, 9, 13, 14, 24, 35, 38, 40, 43, 44, 48, 49, 51, 53, 54, 55,
+  56).
+- [ ] README, Projektregeln und SRT-Architektur nennen den Stall an den im Scope genannten Stellen:
+  Prüf-Seite, Speicherstand, Schichten, Szenen-Slots, Spielstand mit Migration, Bedienungs-Tipps,
+  Stall-Atmosphäre und Speicher-Abschätzung (Regel 9, SRT-Regeln 4, 44, 51).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 10, 36 sowie für Gesamt-Ablauf und
@@ -387,7 +420,7 @@ Sicht-Prüfung mit den Bildern der Prüf-Seite im QA; Doku durch Abgleich der Do
   Abschnitte „3D" (Tabelle „Darstellungs-Stufen" mit den Budgets, Engine: Szenen-Slots),
   „Oberfläche" (Laden, Verlassen, 3D-Verlust, Testhaken mit seinen Feldern und der Reihenfolge
   seiner Besitzer, Prüf-Seite mit Beispiel-Bestand, `render-harness.js`), „Tests" (eigene
-  Smoke-Datei je Ticket, Sicht-QA, Bildrate), „Umsetzungswellen und Datei-Ownership"
+  Smoke-Datei je Ticket, Sicht-Prüfung, Bildrate), „Umsetzungswellen und Datei-Ownership"
   (SRT-Konzept: Abgleich jeder Zeile gegen den Endstand)
 - SRT-Architektur:
   [../../../specs/springreiten-trainer/architecture.md](../../../specs/springreiten-trainer/architecture.md)
@@ -417,5 +450,6 @@ Sicht-Prüfung mit den Bildern der Prüf-Seite im QA; Doku durch Abgleich der Do
 ## Definition of Done
 - [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
 - [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [ ] Konzept/Doku nachgezogen; das Review des Diffs findet keinen Widerspruch zwischen beiden
+  Konzepten
 - [ ] PR/MR gemerged

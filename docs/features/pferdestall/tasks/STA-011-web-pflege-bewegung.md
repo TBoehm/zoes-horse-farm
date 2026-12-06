@@ -18,9 +18,9 @@ dem Kopf (Regel 15), kauen sichtbar (Regel 18), reagieren auf Streicheln (Regel 
 sie zufrieden oder satt sind (Regeln 16, 17).
 
 Welle 4 laut Architektur (Release 3), letztes Glied der Kette STA-009 → STA-010 → STA-011 an der
-Pferde-Darstellung; darf nach STA-013a beginnen, parallel zum Rest von Release 2. Ist es vor dem PR
-von Release 2 fertig, darf es mit Release 2 ausgeliefert werden (Architektur „Release 2 –
-reduziertes Verhalten").
+Pferde-Darstellung; darf nach STA-013a beginnen, parallel zum Rest der Welle 3 (auch parallel zu
+STA-014a, das `layout.js` nicht ändert). Ist es vor dem PR von Release 2 fertig, darf es mit
+Release 2 ausgeliefert werden (Architektur „Release 2 – reduziertes Verhalten").
 
 Umplanung 2026-12-06 (Entscheidung des Users: Stall-Bildschirm vorziehen): STA-013, STA-014, STA-016
 und STA-022 sind je in zwei Tickets geteilt; der Stall-Bildschirm kommt mit Release 2 vor der
@@ -28,24 +28,32 @@ Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-
 Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
 STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
 → STA-014a (Box-Treffer, Zeiger-Auswertung) bzw. STA-014b (Treffer am Pferd, `spotPoints`); STA-016
-→ STA-016a (Stall-Bildschirm, gemeinsamer Pflege-Weg, feste Dateien, Testhaken) bzw. STA-016b (Hand
-am Zeiger, Streicheln mit der Hand, Feld `spots` im Testhaken); STA-022 → STA-022a (Einzug ohne
-Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug als Ablauf, Zeichen am
-Menüeintrag). Dieses Ticket folgt jetzt auf STA-013a statt davor: Am Layout passt erst STA-013a die
-Werte an (Ruhe-Haltung), dann dieses Ticket (Maul erreicht Krippe und Tränke), dann STA-013b
-(Verdecken mit den Kopf-Haltungen). Die Haken `setCare` und `emote` ruft STA-013a schon auf; erst
-mit diesem Ticket haben sie eine sichtbare Wirkung. Aus STA-025b prüft dieses Ticket, dass Pferd und
-Pony beim Fressen und Trinken kein Dekor-Teil durchdringen (Architektur „Vorgezogene Umsetzung").
-Für das Kind unsichtbar: Die Bewegungen sind erst im Stall zu sehen (ab STA-016). Ausgelöst werden
-sie dort über den gemeinsamen Pflege-Weg des Stall-Bildschirms (STA-016, mit Streicheln als erster
-Aktion), den die Pflege-Tickets STA-018 bis STA-020 nur aufrufen, und beim Einzug (STA-022). Die
-Ruhe-Haltung (Kopf-Ziel, Fressen) setzt STA-013 aus dem Bestand. Den Huf lässt allein die
-Putz-Auswahl heben und wieder absetzen (STA-019).
+→ STA-016a (Stall-Bildschirm, Streicheln per Button, Pflege-Weg mit Streicheln, feste Dateien,
+Testhaken) bzw. STA-016b (Hand am Zeiger, Streicheln mit der Hand, Rahmen der Auswahlen, übriger
+Pflege-Weg mit zufriedener Reaktion, Aufschieben, Wasser und Registrier-Stelle, Zuordnung der
+übrigen Reaktionen, Symbol am Zeiger für Futter und Werkzeuge, `stableTestSelection`, Feld `spots`);
+STA-022 → STA-022a (Einzug ohne Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug
+als Ablauf, Zeichen am Menüeintrag). Dieses Ticket folgt jetzt auf STA-013a statt davor. Kette am
+Layout: STA-013a (Vorgänger: stellt die Pferde in die Boxen, gibt Kopf-Ziel und Fressen als Werte
+vor und weist in Ruhe-Haltung nach, dass Pferd und Pony Krippe und Tränke nicht verdecken) → dieses
+Ticket (Maul erreicht Krippe und Tränke mit der echten Bewegung) → STA-013b (Nachfolger:
+Ruhe-Haltung und Nicht-Verdecken mit den Kopf-Haltungen dieses Tickets im Bild). Die Haken `setCare`
+und `emote` ruft STA-013a schon auf; erst mit diesem Ticket haben sie eine sichtbare Wirkung. Aus
+STA-025b prüft dieses Ticket, dass Pferd und Pony beim Fressen und Trinken kein Dekor-Teil
+durchdringen (Architektur „Vorgezogene Umsetzung"). Im Spiel zu sehen sind die Bewegungen im Stall:
+Release 2 (STA-016a) zeigt den Stall mit den Pferden in ihren Boxen. Geht dieses Ticket mit Release
+2 mit, sind dort die Ruhe-Bewegungen und das Stupsen beim Streicheln per Button zu sehen; sonst ab
+Release 3. Ausgelöst werden die Reaktionen über den gemeinsamen Pflege-Weg des Stall-Bildschirms
+(STA-016a mit Streicheln als erster Aktion, vollständig mit STA-016b), den die Pflege-Tickets
+STA-018 bis STA-020 nur aufrufen, und beim Einzug (STA-022b). Die Ruhe-Haltung (Kopf-Ziel, Fressen)
+setzt STA-013a aus dem Bestand. Den Huf lässt allein die Putz-Auswahl heben und wieder absetzen
+(STA-019).
 
 Vorgänger: STA-005 (Haken für Pflege-Haltung und Reaktionen), STA-009 (Pony-Körperbau), STA-010
-(Darstellung des Glanzes), STA-012 (Platz des Pferdes je Größe, Lage von Krippe und Tränke). Die
-Akzeptanzkriterien zum Pony, zum Glanz und zum Erreichen von Krippe und Tränke werden damit
-nachgewiesen.
+(Darstellung des Glanzes), STA-012 (Platz des Pferdes je Größe, Lage von Krippe und Tränke),
+STA-013a (Pferde in den Boxen, Kopf-Ziel und Fressen als Werte aus dem Bestand, Ruhe-Haltung am
+Layout geprüft). Die Akzeptanzkriterien zum Pony, zum Glanz und zum Erreichen von Krippe und Tränke
+werden damit nachgewiesen.
 
 Stellung in der Box laut Architektur, in allen Boxen gleich:
 - Das Pferd steht parallel zur Front der Box, mit einer Körperseite zur Stallgasse und dem Kopf in
@@ -59,19 +67,26 @@ Stellung in der Box laut Architektur, in allen Boxen gleich:
 
 Nachweis am Layout: STA-012 hat rechnerisch geprüft, dass das Maul von Pferd und Pony Krippe und
 Tränke erreicht. Das Pony hat STA-012 dabei als Pferd im Maßstab 1,40 : 1,65 gerechnet, weil
-STA-009 parallel lief. Dieses Ticket weist das Erreichen mit dem echten, bewegten Pferd und dem
-echten Pony aus STA-009 nach. Scheitert der Nachweis, passt dieses Ticket die Werte im Layout an
-(Platz des Pferdes je Größe, Höhe und Lage von Krippe und Tränke); die rechnerischen Prüfungen aus
-STA-012 bleiben dabei grün. Dass Pferd und Pony Krippe und Tränke in der Nahansicht nicht
-verdecken, weist danach STA-013 nach (gleiche Regel für das Anpassen). STA-013 folgt auf dieses
-Ticket, nie parallel: Es passt immer nur ein Ticket zur Zeit die Werte im Layout an, erst dieses,
-dann STA-013. Die Nachweise dieses Tickets bleiben als Tests bestehen und müssen nach einer
-Anpassung durch STA-013 grün sein.
+STA-009 parallel lief. STA-013a hat danach mit dem echten Pferd und Pony in Ruhe-Haltung
+nachgewiesen, dass sie Krippe und Tränke in der Nahansicht nicht verdecken, und dafür bei Bedarf
+die Werte im Layout angepasst. Dieses Ticket weist das Erreichen mit dem echten, bewegten Pferd
+und dem echten Pony aus STA-009 nach. Scheitert der Nachweis, passt dieses Ticket die Werte im
+Layout an (Platz des Pferdes je Größe, Höhe und Lage von Krippe und Tränke); die Prüfungen aus
+STA-012, STA-025b und STA-013a bleiben dabei grün, ebenso die Tests von STA-014a, die Werte aus dem
+Layout lesen (STA-014a ändert das Layout nicht und darf parallel laufen). Mit den Kopf-Haltungen
+dieses Tickets weist danach STA-013b das Nicht-Verdecken erneut nach (gleiche Regel für das
+Anpassen). Reihenfolge am Layout, nie parallel: STA-013a, dann dieses Ticket, dann STA-013b. Die
+Nachweise dieses Tickets bleiben als Tests bestehen und müssen nach einer Anpassung durch STA-013b
+grün sein.
 
-Prüfweg: Der Stall ist erst mit STA-016 im Browser erreichbar, die Pferde im Stall stellt STA-013
-auf (Nachfolger dieses Tickets). Dieses Ticket weist seine Kriterien deshalb am einzelnen Pferd
-und Pony nach, das an seinem Platz laut Layout in einer Box der Stall-Szene aus STA-012 steht: mit
-Unit-Tests und mit kurzen Bildfolgen je Bewegung, die dem PR beiliegen.
+Prüfweg: Die Pferde im Stall stellt STA-013a auf (Vorgänger), die Prüf-Seite der Stall-Szene
+(`?testhooks&harness=stable`) gibt es seit STA-013a, und den Stall-Bildschirm gibt es ab STA-016a,
+das je nach Reihenfolge parallel zu diesem Ticket entsteht. Dieses Ticket weist seine Kriterien
+deshalb am einzelnen Pferd und Pony nach, das an seinem Platz laut Layout in einer Box der
+Stall-Szene steht: mit Unit-Tests (`care-motion.test.js`) und mit kurzen Bildfolgen je Bewegung aus
+einem Prüf-Skript dieses Tickets (`scripts/care-motion-frames.mjs`, Bilder über die Prüf-Seite mit
+festem Pferd und fester Bewegung), die dem PR beiliegen. Gemessene Zahlen stehen im PR. Die
+Abnahme der Optik macht Zoe am echten Gerät (CLAUDE.md).
 
 Ist:
 - Das Pferd kennt die Bewegungen des Reitens und kleine Lebenszeichen: Blinzeln, Atmen,
@@ -83,6 +98,10 @@ Ist:
   Wirkung; eine Reaktion nennt als Dauer ihrer Bewegung noch 0 Sekunden.
 - STA-010 liefert den Glanz des Fells als Darstellung. Noch löst ihn nichts aus.
 - STA-012 legt fest, wo das Pferd je Größe steht und wo Krippe und Tränke in der Box hängen.
+- STA-013a stellt die Pferde aus dem Bestand in ihre Boxen und ruft `setCare` (Kopf-Ziel, Fressen)
+  und `emote` schon auf; ohne dieses Ticket bleiben das gemerkte Werte ohne Bewegung (`emote`
+  liefert 0). Die Werte im Layout hat STA-013a für die Ruhe-Haltung geprüft und bei Bedarf
+  angepasst.
 
 Soll:
 
@@ -177,11 +196,14 @@ den Huf und zeigt mit Kopf und Ohren, was es möchte und dass es sich wohlfühlt
     echten Pferd oder Pony, passt dieses Ticket die Werte in `layout.js` an (Platz des Pferdes je
     Größe, Höhe und Lage von Krippe und Tränke). Es ändert nur Werte, nicht die Schnittstelle des
     Layouts; die rechnerischen Prüfungen aus STA-012 (Erreichen, Nicht-Verdecken, Obergrenzen)
-    bleiben grün. STA-013 folgt auf dieses Ticket und kann dieselben Werte danach aus demselben
-    Grund anpassen (Verdecken in der Nahansicht), nie zur selben Zeit. Die Nachweise dieses Tickets
-    bleiben als Tests bestehen und müssen danach grün sein.
+    bleiben grün, ebenso die Prüfungen aus STA-025b und STA-013a und die Tests von STA-014a, die
+    Werte aus dem Layout lesen. STA-013a hat die Werte vor diesem Ticket angepasst (Ruhe-Haltung),
+    STA-013b folgt auf dieses Ticket und kann dieselben Werte danach aus demselben Grund anpassen
+    (Verdecken mit den Kopf-Haltungen), nie zur selben Zeit. Die Nachweise dieses Tickets bleiben
+    als Tests bestehen und müssen danach grün sein.
   - Alle Bewegungen sind geschmeidig nach SRT-Regel 24.
-  - Kurze Bildfolgen je Bewegung für die Sicht-Prüfung, für Pferd und Pony.
+  - Prüf-Skript `scripts/care-motion-frames.mjs`: kurze Bildfolgen je Bewegung für Pferd und Pony
+    über die Prüf-Seite (feste Kamera, festes Pferd, feste Bewegung), als Anhang im PR.
   - Tests: Unit-Tests für `care-motion.js` (Haltung je Ziel und Reaktion, Übergänge, Erreichen von
     Krippe und Tränke für beide Größen am Layout, Hufe am Boden). Eine eigene Smoke-Datei braucht
     dieses Ticket nicht: Im Browser ist nichts Neues erreichbar. Die bestehenden Smoke-Tests
@@ -216,113 +238,129 @@ den Huf und zeigt mit Kopf und Ohren, was es möchte und dass es sich wohlfühlt
 
 ## Design (SSoT)
 Kein UI. Es ändert sich nur die Bewegung des Pferdes im Stall; Referenz sind die Tabelle im Kontext,
-die Stellung in der Box laut Architektur (Abschnitt „Stall-Szene (`view3d/stable/`)") und kurze
-Bildfolgen je Bewegung für die Sicht-Prüfung, die dem PR beiliegen.
+die Stellung in der Box laut Architektur (Abschnitt „Stall-Szene (`view3d/stable/`)") und die
+kurzen Bildfolgen je Bewegung aus dem Prüf-Skript, die dem PR beiliegen.
 
 ## Akzeptanzkriterien
-Nachweis, wo ein Kriterium nichts anderes nennt: Unit-Test care-motion.test.js; Kriterien, die etwas
-„im Bild" verlangen, zusätzlich mit den kurzen Bildfolgen je Bewegung (Sicht-Prüfung im QA).
+Nachweis: je Kriterium in der Klammer. „Bildfolgen" sind die Bilder des Prüf-Skripts
+care-motion-frames.mjs im PR (Pferd und Pony); sie belegen, was der Unit-Test misst, im Bild. Die
+Abnahme der Optik macht Zoe am echten Gerät.
 
 ### Stehen im Stall
-Beim Fressen und Trinken liegt kein Vertex von Pferd oder Pony in einem Dekor-Teil aus STA-025b; das
-Pony erreicht die Tränke wie vorher (Regel 18; Nachweis: Unit-Test care-motion.test.js gegen
-decor-plan.js).
 - [ ] Ein voll dargestelltes Pferd im Stall steht nicht starr: Es dreht von Zeit zu Zeit den Kopf
-  und spielt mit den Ohren (Regel 9).
+  und spielt mit den Ohren (Regel 9; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 - [ ] Ist bei einem Pferd kein Hunger offen, frisst es von Zeit zu Zeit am Heu: Es senkt das Maul
-  zur Krippe und kaut. Ist Hunger offen, frisst es nicht am Heu (Regel 9).
+  zur Krippe und kaut. Ist Hunger offen, frisst es nicht am Heu (Regel 9; Nachweis: Unit-Test care-motion.test.js).
 - [ ] Stehen mehrere voll dargestellte Pferde nebeneinander (Grafikstufe „Hoch"), bewegt sich jedes
-  für sich und nicht im Gleichtakt mit den anderen (Regel 9).
+  für sich und nicht im Gleichtakt mit den anderen (Regel 9; Nachweis: Unit-Test care-motion.test.js mit zwei Pferden und
+  verschiedenem Zufall).
 - [ ] Blinzeln, Atmen und das Nachschwingen von Mähne und Schweif laufen im Stall weiter wie beim
-  Reitpferd (SRT-Regel 3).
+  Reitpferd (SRT-Regel 3; Nachweis: Unit-Test care-motion.test.js).
 
 ### Hunger und Durst zeigen
 - [ ] Soll ein Pferd Hunger zeigen, wendet es den Kopf zur Krippe mittig vor ihm. Soll es Durst
-  zeigen, wendet es den Kopf zur Tränke in der hinteren Ecke (Regel 15).
+  zeigen, wendet es den Kopf zur Tränke in der hinteren Ecke (Regel 15; Nachweis: Unit-Test care-motion.test.js gegen
+  layout.js).
 - [ ] Die beiden Haltungen sind im Bild voneinander und vom ruhigen Stehen zu unterscheiden, bei
-  Pferd und Pony (Regeln 12, 15).
+  Pferd und Pony (Regeln 12, 15; Nachweis: Unit-Test care-motion.test.js mit Mindestabstand der Kopf-Haltungen und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 - [ ] Für ein Pferd gilt immer nur ein Ziel. Gilt „Kopf zum Futter", wendet es den Kopf nicht
-  zwischendurch zur Tränke (Regel 15).
+  zwischendurch zur Tränke (Regel 15; Nachweis: Unit-Test care-motion.test.js).
 - [ ] Soll ein Pferd Durst zeigen und ist bei ihm kein Hunger offen, wendet es den Kopf zur Tränke
-  und frisst trotzdem von Zeit zu Zeit am Heu (Regeln 9, 15).
+  und frisst trotzdem von Zeit zu Zeit am Heu (Regeln 9, 15; Nachweis: Unit-Test care-motion.test.js).
 - [ ] Soll ein Pferd weder Hunger noch Durst zeigen, hält es den Kopf nicht zu Krippe oder Tränke
-  gewandt; es bewegt sich wie beim Stehen im Stall (Regel 15).
+  gewandt; es bewegt sich wie beim Stehen im Stall (Regel 15; Nachweis: Unit-Test care-motion.test.js).
 - [ ] Die Haltung beim Zeigen wirkt aufmerksam und freundlich: Der Kopf hängt nicht, die Ohren sind
-  nicht angelegt. Das Pferd wirkt nicht traurig, vorwurfsvoll oder drängend (Regel 15).
+  nicht angelegt. Das Pferd wirkt nicht traurig, vorwurfsvoll oder drängend (Regel 15; Nachweis:
+  Unit-Test care-motion.test.js mit Grenzen für Kopfhöhe und Ohrenwinkel und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 - [ ] Der Kopf kann sich der Krippe, der Tränke oder dem Kind zuwenden und wieder geradeaus schauen.
   Jeder Wechsel zwischen diesen Zielen, auch direkt von der Krippe zur Tränke, ist ein ruhiger
-  Schwenk ohne Sprung (Regeln 15, 20, SRT-Regel 24).
+  Schwenk ohne Sprung (Regeln 15, 20, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js mit Grenze der Änderung je Bild).
 
 ### Fressen und Trinken
-- [ ] Bekommt das Pferd Futter, kaut es sichtbar: Der Unterkiefer bewegt sich mehrmals (Regel 18).
-- [ ] Beim Trinken senkt das Pferd das Maul zur Tränke und trinkt erkennbar (Regel 18).
+- [ ] Bekommt das Pferd Futter, kaut es sichtbar: Der Unterkiefer bewegt sich mehrmals (Regel 18;
+  Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
+- [ ] Beim Trinken senkt das Pferd das Maul zur Tränke und trinkt erkennbar (Regel 18; Nachweis:
+  Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 - [ ] Das Maul erreicht das Heu in der Krippe und das Wasser in der gefüllten Tränke, bei Pferd und
   Pony. Geprüft wird mit dem echten Pferd und dem echten Pony an dem Platz, den das Layout für ihre
-  Größe nennt (Regeln 12, 18).
+  Größe nennt (Regeln 12, 18; Nachweis: Unit-Test care-motion.test.js gegen layout.js).
 - [ ] Auch nach diesem Ticket hängt die Krippe an der Kopfwand mittig vor dem Pferd und die Tränke
   in der hinteren Ecke der Kopfwand, und die Brust steht bei Pferd und Pony im selben Abstand zur
   Kopfwand. Das gilt auch dann, wenn dieses Ticket für den Nachweis den Platz des Pferdes oder die
-  Lage von Krippe oder Tränke angepasst hat (Regeln 15, 18).
+  Lage von Krippe oder Tränke angepasst hat (Regeln 15, 18; Nachweis: die Layout-Tests aus STA-012
+  und STA-013a bleiben grün).
 - [ ] Beim Fressen, beim Trinken und beim Wenden des Kopfes zu Krippe oder Tränke verlässt kein Huf
-  den Boden: Das Pferd macht keinen Schritt und dreht sich nicht (Regeln 18, 19).
+  den Boden: Das Pferd macht keinen Schritt und dreht sich nicht (Regeln 18, 19; Nachweis: Unit-Test care-motion.test.js).
 - [ ] Kopf und Hals durchdringen bei keiner dieser Bewegungen Krippe, Tränke, Wände, Brust oder
-  Vorderbeine, bei Pferd und Pony (Regeln 9, 12, 18).
+  Vorderbeine, bei Pferd und Pony (Regeln 9, 12, 18; Nachweis: Unit-Test care-motion.test.js gegen layout.js).
+- [ ] Beim Fressen und Trinken liegt kein Punkt von Pferd oder Pony in einem Dekor-Teil aus
+  STA-025b, und das Pony erreicht die Tränke wie vorher (Regel 18; Nachweis: Unit-Test care-motion.test.js gegen
+  decor-plan.js).
+- [ ] Ändert dieses Ticket Werte im Layout, bleiben die Tests aus STA-012, STA-025b, STA-013a und
+  STA-014a grün (Regeln 4, 18; Nachweis: ganze Unit-Test-Suite).
 
 ### Huf geben
 - [ ] Soll das Pferd einen Huf geben, hebt es genau diesen Huf an und hält ihn gehoben, bis er
   wieder abgesetzt werden soll, auch über mehrere Striche hinweg. Dann setzt es ihn ruhig wieder ab
-  (Regel 19).
+  (Regel 19; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 - [ ] Das gilt für jeden der vier Hufe einzeln. Es ist nie mehr als ein Huf zugleich angehoben:
   Soll das Pferd einen anderen Huf geben, setzt es erst den bisherigen ab und hebt dann den neuen
-  (Regel 19).
+  (Regel 19; Nachweis: Unit-Test care-motion.test.js).
 - [ ] Die Haltung ändert sich nur in dem Teil, der neu vorgegeben wird: Ein gehobener Huf bleibt
   gehoben, wenn nur Kopf-Ziel oder Fressen neu vorgegeben werden. Kopf-Ziel und Fressen bleiben,
-  wie sie sind, wenn nur der Huf neu vorgegeben wird (Regeln 15, 19).
+  wie sie sind, wenn nur der Huf neu vorgegeben wird (Regeln 15, 19; Nachweis: Unit-Test care-motion.test.js).
 - [ ] Solange ein Huf angehoben ist, stehen die anderen drei Hufe fest am Boden und rutschen nicht.
-  Das Pferd bleibt an seinem Platz (Regel 19, SRT-Regel 24).
+  Das Pferd bleibt an seinem Platz (Regel 19, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js).
 
 ### Reaktionen
 - [ ] Es gibt sieben Reaktions-Bewegungen, die sich im Bild voneinander unterscheiden lassen:
   zufrieden, Reaktion auf Streicheln (mit Stupsen der Nase), Schnauben allein, Wiehern allein, satt,
-  Kauen, Trinken (Regeln 16, 17, 18, 20).
+  Kauen, Trinken (Regeln 16, 17, 18, 20; Nachweis: Unit-Test care-motion.test.js mit paarweise verschiedenen Haltungen und
+  Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 - [ ] Beim Streicheln reagiert das Pferd erkennbar: Die Ohren gehen in eine entspannte Stellung, es
   schnaubt (sichtbar an Nüstern und Kopf) und stupst mit der Nase. Alle drei Teile gehören zu einer
-  Reaktions-Bewegung (Regel 20).
+  Reaktions-Bewegung (Regel 20; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 - [ ] Die zufriedene Reaktion ist erkennbar: Ohren entspannt, Schnauben und Wiehern als Bewegung von
-  Kopf und Maul (Regel 17).
+  Kopf und Maul (Regel 17; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 - [ ] Mit der zufriedenen Reaktion glänzt das Fell des Pferdes für einige Sekunden. Bei keiner
-  anderen Reaktion glänzt es (Regel 17).
+  anderen Reaktion glänzt es (Regel 17; Nachweis: Unit-Test care-motion.test.js mit Aufruf-Zähler der Glanz-Funktion).
 - [ ] Die zufriedene Reaktion lässt sich zeigen, sobald ein Pferd in seiner Box angekommen ist: als
-  Freude nach dem Einzug und nach dem Trockenführen oder Abspritzen (Regeln 17, 26).
+  Freude nach dem Einzug und nach dem Trockenführen oder Abspritzen (Regeln 17, 26; Nachweis: Unit-Test care-motion.test.js).
 - [ ] „Satt" ist eine eigene freundliche Bewegung: Das Pferd nimmt das Futter nicht und kaut nicht
-  (Regeln 16, 18).
+  (Regeln 16, 18; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 - [ ] Jede Reaktion wirkt freundlich: keine angelegten Ohren, kein Drohen, kein hängender Kopf
-  (Regeln 15, 16).
+  (Regeln 15, 16; Nachweis: Unit-Test care-motion.test.js mit Grenzen für Kopfhöhe und Ohrenwinkel und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 - [ ] Jede Reaktions-Bewegung ist kurz und endet von selbst. Danach steht das Pferd wieder wie vor
-  der Reaktion (Regeln 17, 20, 21).
+  der Reaktion (Regeln 17, 20, 21; Nachweis: Unit-Test care-motion.test.js).
 - [ ] Jede Reaktion nennt beim Auslösen die Dauer ihrer Bewegung in Sekunden. Nach dieser Dauer ist
   die Bewegung zu Ende. Bei der zufriedenen Reaktion zählt das Ausklingen des Glanzes nicht zur
-  Dauer (Regeln 17, 20).
+  Dauer (Regeln 17, 20; Nachweis: Unit-Test care-motion.test.js).
 
 ### Geschmeidig
 - [ ] Jede Pflege-Bewegung beginnt aus dem ruhigen Stehen und endet darin, ohne Sprung oder Ruck an
-  Kopf, Hals, Ohren, Beinen und Körper (SRT-Regel 24).
+  Kopf, Hals, Ohren, Beinen und Körper (SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js mit Grenze der Änderung je
+  Bild).
 - [ ] Löst eine Bewegung eine andere ab (zum Beispiel Streicheln während des Kauens oder Huf geben,
-  während das Pferd zur Krippe schaut), geht sie ohne Sprung in die neue über (SRT-Regel 24).
+  während das Pferd zur Krippe schaut), geht sie ohne Sprung in die neue über (SRT-Regel 24;
+  Nachweis: Unit-Test care-motion.test.js mit Grenze der Änderung je Bild).
 - [ ] Bei allen Pflege-Bewegungen außer dem Huf-Geben bleiben alle vier Hufe am Boden stehen und
-  rutschen nicht (SRT-Regel 24).
+  rutschen nicht (SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js).
 - [ ] Jede Pflege-Bewegung lässt sich jederzeit beenden. Das Pferd kehrt dann ohne Sprung ins ruhige
   Stehen zurück, sodass auch der Wechsel in die ruhige, vereinfachte Darstellung keinen Sprung zeigt
-  (Regel 9, SRT-Regel 24).
+  (Regel 9, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js).
 - [ ] Alle Pflege-Bewegungen sehen bei Pferd und Pony stimmig aus: Kein Körperteil durchdringt ein
-  anderes, und kein Gelenk knickt unnatürlich ab (Regel 12, SRT-Regel 24).
+  anderes, und kein Gelenk knickt unnatürlich ab (Regel 12, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js mit
+  Gelenkgrenzen und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
 
 ### Grenzen
 - [ ] Ein ruhig und vereinfacht dargestelltes Pferd führt keine Pflege-Bewegung aus und wendet den
-  Kopf nicht zu Krippe oder Tränke. Es kostet weiter keinen Rechenaufwand je Bild (Regeln 9, 15).
+  Kopf nicht zu Krippe oder Tränke. Es kostet weiter keinen Rechenaufwand je Bild (Regeln 9, 15;
+  Nachweis: Unit-Test care-motion.test.js).
 - [ ] Das Reitpferd bewegt sich auf dem Reitplatz wie vor diesem Ticket. Dort gibt es keine
-  Pflege-Bewegungen (Regel 15, SRT-Regel 24).
-- [ ] Die grasenden Pferde der Koppel bewegen sich wie vor diesem Ticket (SRT-Regel 3).
+  Pflege-Bewegungen (Regel 15, SRT-Regel 24; Nachweis: bestehende Unit-Tests der Reitbewegung und
+  Smoke ride.spec.js).
+- [ ] Die grasenden Pferde der Koppel bewegen sich wie vor diesem Ticket (SRT-Regel 3; Nachweis:
+  bestehende Unit-Tests von grazing.js).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 15, 16, 17, 18, 19, 20 (dazu 12, 21, 26)
@@ -335,16 +373,20 @@ decor-plan.js).
   Box, Schnittstelle des Stall-Pferds, Festlegungen zu Ruhe-Haltung, gehobenem Huf, Glanz und
   Dauer einer Reaktion, Tabelle „Darstellungs-Stufen"), „Fachlogik (domain/stable)" (Tabelle
   „Reaktionen"), „Oberfläche" (Zuordnung Reaktion zu Bewegung, Pflege-Weg mit der Dauer aus
-  `emote`), „Umsetzungswellen und Datei-Ownership" (Kette in Welle 2; am Layout erst dieses
-  Ticket, dann STA-013), „Entscheidungen" (Krippe vor dem Kopf, Tränke in der hinteren Ecke der
-  Kopfwand)
+  `emote`), „Umsetzungswellen und Datei-Ownership" (Welle 4; am Layout STA-013a, dann dieses
+  Ticket, dann STA-013b; STA-014a parallel ohne Änderung am Layout), „Entscheidungen" (Krippe vor
+  dem Kopf, Tränke in der hinteren Ecke der Kopfwand)
 - Vorgänger: STA-005 (Pferde-Darstellung mit Haken), STA-009 (Pony-Körperbau), STA-010
   (Pflege-Optik: Glanz; voriges Glied der Kette), STA-012 (Stall-Szene: Platz des Pferdes je Größe,
-  Lage von Krippe und Tränke)
-- Gleiche Welle, parallel: STA-007, STA-008, STA-015
-- Nachfolger: STA-013 (Stall-Pferde: Ruhe-Haltung aus dem Bestand, Nachweis „nicht verdeckt" am
-  Layout; danach STA-014), STA-016 (gemeinsamer Pflege-Weg, Streicheln, Zuordnung Reaktion zu
-  Bewegung), STA-018, STA-019 (lässt den Huf heben und absetzen), STA-020 (darauf aufbauend STA-022)
+  Lage von Krippe und Tränke), STA-013a (Pferde in den Boxen, Ruhe-Haltung als Werte, voriges
+  Glied am Layout)
+- Darf parallel laufen: Rest der Welle 3 nach STA-013a (STA-014a, STA-016a, STA-017, STA-021,
+  STA-022a); ändert dabei nur Werte in `layout.js`
+- Gleiche Welle (Welle 4): STA-013b, STA-014b, STA-016b
+- Nachfolger: STA-013b (Ruhe-Haltung und Nicht-Verdecken im Bild; ändert `layout.js` nach diesem
+  Ticket), STA-014b (Treffer an gedrehtem Kopf und gehobenem Huf), STA-016b (Bewegung „stupsen"
+  beim Streicheln mit der Hand), STA-018, STA-019 (lässt den Huf heben und absetzen), STA-020,
+  STA-022b (zufriedene Reaktion nach dem Einzug)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

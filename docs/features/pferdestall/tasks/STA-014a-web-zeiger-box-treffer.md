@@ -23,7 +23,9 @@ Nahansicht (14 Körperstellen, Streichel-Stelle, Kopf, ganzes Pferd, Tränke, Bo
 `spotPoints`. Dieses Ticket braucht deshalb weder die Bewegungen aus STA-011 noch die
 Treffer-Volumen an den Knochen: Das Pferd gehört in der Gasse zum Treffer seiner Box, und dafür
 genügt ein grobes Volumen aus dem Layout. Die reinen Module (`pick-math.js`, `stroke-gesture.js`)
-dürfen parallel zu STA-013a beginnen.
+dürfen parallel zu STA-013a beginnen. `layout.js` liest dieses Ticket nur und ändert es nie; es darf
+deshalb parallel zu STA-011 laufen, das nach STA-013a die Werte in `layout.js` anpasst. Seine Tests
+bleiben dabei grün.
 
 Ist: Das Spiel wertet Zeiger nur für Buttons und den Joystick aus. Es kann nicht feststellen,
 welche Box unter dem Finger liegt, und kennt kein Wischen. STA-012 liefert das Layout der Boxen,
@@ -176,6 +178,7 @@ Antippen, Ziehen und Wischen:
   Box-Schilder), „Entscheidungen" (rechnerische Treffer), „Tests", „Vorgezogene Umsetzung"
 - Vorgänger: STA-012 (Stall-Szene), STA-013a (Stall-Pferde und Kamera)
 - Gleiche Welle (Release 2): STA-016a, STA-017, STA-021, STA-022a
+- Parallel erlaubt: STA-011 (Welle 4; ändert `layout.js`, das dieses Ticket nur liest)
 - Nachfolger: STA-014b (Körperstellen-Treffer), STA-016a (Stall-Bildschirm), STA-018 bis STA-020
 - Herkunft: Teil a von STA-014 (Umplanung 2026-12-06)
 

@@ -25,11 +25,13 @@ Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-
 Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
 STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
 → STA-014a (Box-Treffer, Zeiger-Auswertung) bzw. STA-014b (Treffer am Pferd, `spotPoints`); STA-016
-→ STA-016a (Stall-Bildschirm, gemeinsamer Pflege-Weg, feste Dateien, Testhaken) bzw. STA-016b (Hand
-am Zeiger, Streicheln mit der Hand, Feld `spots` im Testhaken); STA-022 → STA-022a (Einzug ohne
-Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug als Ablauf, Zeichen am
-Menüeintrag). In Release 2 gibt es im Stall keinen ?-Button und keinen Tipps-Schritt; dieses Ticket
-hebt das auf.
+→ STA-016a (Stall-Bildschirm, Streicheln per Button, Pflege-Weg mit Streicheln, feste Dateien,
+Testhaken) bzw. STA-016b (Hand am Zeiger, Streicheln mit der Hand, Rahmen der Auswahlen, übriger
+Pflege-Weg mit zufriedener Reaktion, Aufschieben, Wasser und Registrier-Stelle, Zuordnung der
+übrigen Reaktionen, Symbol am Zeiger für Futter und Werkzeuge, `stableTestSelection`, Feld `spots`);
+STA-022 → STA-022a (Einzug ohne Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug
+als Ablauf, Zeichen am Menüeintrag). In Release 2 gibt es im Stall keinen ?-Button und keinen
+Tipps-Schritt; dieses Ticket hebt das auf.
 
 Ist (nach STA-016, SRT-012, STA-021 und STA-022):
 - Die Bedienungs-Tipps sind eine Übersicht zum Reiten. Sie erscheint beim ersten Start von selbst
