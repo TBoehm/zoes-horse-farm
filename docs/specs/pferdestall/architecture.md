@@ -251,7 +251,8 @@ Festlegungen zu den Konstanten und Spielwerten (STA-001):
 - `TUNING.sizes[size]` hat genau die Schlüssel `radius` und `rearLength`; sie ersetzen
   `TUNING.horse.radius` bzw. `TUNING.horse.rearLength`. Pferd: 0,8 und 1,5 (die bisherigen Werte).
   Pony vorläufig: 0,68 und 1,27 (Werte des Pferdes × 1,40 / 1,65, auf 0,01 m gerundet); STA-015
-  legt sie endgültig fest. Bis `size-tuning.js` (STA-015) liest niemand `TUNING.sizes`.
+  hat sie endgültig festgelegt (0,84 und 1,29, siehe „Festlegungen zum Pony beim Reiten
+  (STA-015)“). `size-tuning.js` (STA-015) liest `TUNING.sizes`.
 
 Festlegungen zur Fachlogik (STA-002; Einzelheiten in `STA-002-stall-fachlogik.md`):
 
@@ -398,7 +399,7 @@ additiv:
 - `domain/sim/size-tuning.js`: `tuningForSize(size, base = TUNING)` liefert für `'horse'` und jede
   unbekannte Größe `base` selbst (dasselbe Objekt, das Reitpferd bleibt bitgleich), für `'pony'`
   ein eingefrorenes `{ ...base, horse: { ...base.horse, ...base.sizes.pony } }`. Endgültige
-  Pony-Werte: `radius: 0.68` (wie vorläufig), `rearLength: 1.29` (korrigiert von 1,27).
+  Pony-Werte: `radius: 0.84` (korrigiert von 0,68: gemessen über die Leerlauf-Gesten im Halt am Zaun, mit Reiter, 60 s, Seeds 1–3), `rearLength: 1.29` (korrigiert von 1,27). Der Pony-Radius ist damit größer als der des Pferdes: der Kopf des Ponys mit Reiter taucht im Halt tiefer als der des Pferdes.
 - Messung der Abstände (statt „Nasenspitze bis Zaun > 0"): Das Pferd reicht schon heute im Stand
   mit dem Kopf 0,19 m über die Zaun-Innenseite (Kopf über, nicht durch den Zaun). Zaun-Innenseite
   = `ARENA/2 + FENCE.offset − FENCE.post/2`, Oberkante = Pfostenhöhe `FENCE_HEIGHT.arena`
@@ -416,8 +417,10 @@ additiv:
 - `ride-screen.js` setzt `horse.setAppearance({ coat, marking, size: session.horseSize })` und
   `cameraRig.setSize(session.horseSize)`; `my-horse-screen.js` gibt die Größe von Box 1 mit.
   `test-hooks.js`: `ride()` zusätzlich `horseSize` und `camera` (Position), neu `horseSize()`.
-- Gemessene Werte (`view3d/size-distances.test.js`, Reitpferd / Pony): vorderster Punkt unterhalb der
-  Zaun-Oberkante 0,685 m / 0,49 m vor der Innenseite; Überstand der Nasenspitze 0,19 m / 0,15 m;
+- Gemessene Werte (`view3d/size-distances.test.js`, Reitpferd / Pony): tiefster Punkt jenseits der
+  Innenseite 1,337 m / 1,310 m (Limit 1,28 m); vorderster Punkt unterhalb der Zaun-Oberkante 0,444 m /
+  0,039 m vor der Innenseite; Überstand der Nasenspitze 0,19 m / −0,017 m (je mit Reiter, 60 s
+  Leerlauf-Gesten, Seeds 1–3, schlechtester Frame);
   Hinterhand zur Zaun-Innenseite 0,392 m / 0,381 m, zur Stangen-Oberfläche 0,272 m / 0,261 m. Der
   Pony-Schweif reicht mit `rearLength` 1,29 höchstens 0,01 m weiter hinter den Hinterpunkt als der
   des Pferdes (mit 1,27 reichte er 0,022 m zu weit: der Wert wurde deshalb von 1,27 auf 1,29 angehoben).

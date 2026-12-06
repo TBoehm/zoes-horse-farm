@@ -1,7 +1,7 @@
 // Fence and rein-back distances measured on the bodies of both sizes (STA-015, stable concept R12):
 // the length-dependent tuning values (TUNING.sizes) must keep the pony at least as close to the
 // fence and obstacles as the horse in its proportions, and never inside them. The frontal checks
-// use the halt pose of the riding horse with bridle and reins (no rider), the rear checks the
+// use the idle halt of the riding animal (with rider), the rear checks the
 // standing length of the bare body (anatomy-metrics.js).
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
@@ -22,35 +22,38 @@ const OVER_TOP_MARGIN = 0.03;
 // the longer pony tail may reach this much further behind the rear point than the horse's (m)
 const TAIL_TOLERANCE = 0.01;
 
-/** All vertices (skinned, world space) of a horse standing at halt, as flat [x, y, z, ...]. */
-function haltPoints(size) {
-  const animal = createHorse({ size, quality: 'low', rider: false, rng: createRng(4) });
-  for (let i = 0; i < 90; i++) animal.update(1 / 60, { gait: 'halt', speed: 0 });
-  animal.object.updateMatrixWorld(true);
-  const points = [];
-  const v = new THREE.Vector3();
-  animal.object.traverse((o) => {
-    if (!o.isMesh || !o.geometry?.attributes.position) return;
-    for (let k = 0; k < o.geometry.attributes.position.count; k++) {
-      o.getVertexPosition(k, v).applyMatrix4(o.matrixWorld);
-      points.push(v.x, v.y, v.z);
-    }
-  });
-  animal.dispose();
-  return points;
-}
+// halt with the idle gestures the ride shows while the animal stands at the fence
+const IDLE_SECONDS = 60;
+const IDLE_SEEDS = [1, 2, 3];
+const SAMPLE_EVERY = 6;
 
-/** Front measures with the reference point at the stop position of the fence (facing +z). */
+/**
+ * Front measures with the reference point at the stop position of the fence (facing +z), taken over
+ * the whole idle halt of the riding animal (rider included) over several rng seeds: the worst frame
+ * counts.
+ */
 function frontMeasures(size) {
   const reference = ARENA.length / 2 - tuningForSize(size).horse.radius;
-  const points = haltPoints(size);
   let lowestBeyond = Infinity; // lowest point that lies beyond the inner face of the fence
   let frontBelowTop = -Infinity; // foremost point below the top of the fence
-  for (let i = 0; i < points.length; i += 3) {
-    const y = points[i + 1];
-    const z = points[i + 2] + reference;
-    if (z > FENCE_INNER) lowestBeyond = Math.min(lowestBeyond, y);
-    if (y < FENCE_TOP) frontBelowTop = Math.max(frontBelowTop, z);
+  const v = new THREE.Vector3();
+  for (const seed of IDLE_SEEDS) {
+    const animal = createHorse({ size, quality: 'low', rider: true, rng: createRng(seed) });
+    for (let f = 0; f < IDLE_SECONDS * 60; f++) {
+      animal.update(1 / 60, { gait: 'halt', speed: 0 });
+      if (f % SAMPLE_EVERY) continue;
+      animal.object.updateMatrixWorld(true);
+      animal.object.traverse((o) => {
+        if (!o.isMesh || !o.geometry?.attributes.position) return;
+        for (let k = 0; k < o.geometry.attributes.position.count; k++) {
+          o.getVertexPosition(k, v).applyMatrix4(o.matrixWorld);
+          const z = v.z + reference;
+          if (z > FENCE_INNER) lowestBeyond = Math.min(lowestBeyond, v.y);
+          if (v.y < FENCE_TOP) frontBelowTop = Math.max(frontBelowTop, z);
+        }
+      });
+    }
+    animal.dispose();
   }
   return {
     lowestBeyond,

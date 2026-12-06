@@ -2,6 +2,7 @@
 // makes the pony of box 2 the selected horse (a pony can only be chosen with STA-017); the file
 // `ride.spec.js` keeps testing the riding horse unchanged.
 import { expect, test } from '@playwright/test';
+import { ARENA, TUNING } from '../../src/domain/sim/tuning.js';
 import {
   createKeys,
   jumpOverCross,
@@ -19,9 +20,9 @@ import {
 // A small window keeps the software renderer of the CI browser fast enough
 test.use({ viewport: { width: 640, height: 400 } });
 
-// radius of the pony (TUNING.sizes.pony.radius) and the half length of the arena
-const PONY_RADIUS = 0.68;
-const ARENA_HALF_LENGTH = 35;
+// radius of the pony and the half length of the arena
+const PONY_RADIUS = TUNING.sizes.pony.radius;
+const ARENA_HALF_LENGTH = ARENA.length / 2;
 
 /** Version 2 save: box 1 the riding horse, box 2 a pony of the given coat; `selectedBox` rides. */
 const ponySave = ({ selectedBox = 2, coat = 'grey', settings } = {}) => ({

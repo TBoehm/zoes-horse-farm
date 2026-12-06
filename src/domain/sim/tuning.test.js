@@ -113,10 +113,9 @@ describe('size values (STA-001)', () => {
     expect(TUNING.sizes.horse.rearLength).toBe(TUNING.horse.rearLength);
   });
 
-  it('final pony values (STA-015): shorter than the horse, from the measured body lengths', () => {
-    expect(TUNING.sizes.pony.radius).toBe(0.68);
+  it('final pony values (STA-015): from the measured body (rearLength shorter than the horse)', () => {
+    expect(TUNING.sizes.pony.radius).toBe(0.84);
     expect(TUNING.sizes.pony.rearLength).toBe(1.29);
-    expect(TUNING.sizes.pony.radius).toBeLessThan(TUNING.sizes.horse.radius);
     expect(TUNING.sizes.pony.rearLength).toBeLessThan(TUNING.sizes.horse.rearLength);
   });
 });

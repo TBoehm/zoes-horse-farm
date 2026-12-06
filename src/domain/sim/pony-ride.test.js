@@ -89,7 +89,7 @@ describe('fence stop (SRT rule 24, stable R12)', () => {
     });
   }
 
-  it('the pony stops closer to the fence than the horse by the difference of the radii', () => {
+  it('the pony stops at the fence offset from the horse by the difference of the radii', () => {
     const stop = (size) => {
       const s = sim(size);
       s.reset({ x: 0, z: 20, heading: 0, speed: 6, gallop: true });
@@ -97,8 +97,8 @@ describe('fence stop (SRT rule 24, stable R12)', () => {
       drive(s, {}, { maxT: 4 });
       return s.horse.z;
     };
-    expect(stop('pony') - stop('horse')).toBeCloseTo(
-      TUNING.sizes.horse.radius - TUNING.sizes.pony.radius,
+    expect(stop('horse') - stop('pony')).toBeCloseTo(
+      TUNING.sizes.pony.radius - TUNING.sizes.horse.radius,
       2,
     );
   });

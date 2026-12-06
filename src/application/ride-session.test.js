@@ -1341,25 +1341,45 @@ describe('the size of the selected horse (STA-015, R12, R13)', () => {
   });
 
   it('courses 1 to 5 give the pony the same events, faults, time and stars as the horse', () => {
+    // paces: the default one with press jitter (knockdowns) and a slow trot (refusals at the
+    // jumps, a ride that goes on past the allowed time: time faults)
+    const paces = [
+      { jitterS: 0.25 },
+      { speed: TUNING.speeds.trotMin + 0.1, canter: false, jitterS: 0.25 },
+    ];
+    const MAX_RIDE_S = 240;
+    const seen = { rail: 0, refusal: 0, overTime: 0 };
     for (const courseId of [1, 2, 3, 4, 5]) {
       for (const seed of [1, 2, 3]) {
-        const rides = ['horse', 'pony'].map((size) => {
-          const rider = createCourseRider(courseId, { store: storeFor(size), jitterS: 0.25, seed });
-          const events = [];
-          let finished = null;
-          for (let t = 0; t < 600 && !finished; t += DT) {
-            const out = rider.step();
-            events.push(...out.events);
-            finished = out.commands.find((c) => c.type === 'finished') ?? null;
-          }
-          return { events, result: finished?.params.result ?? null, size: rider.session.horseSize };
-        });
-        expect(rides[0].size).toBe('horse');
-        expect(rides[1].size).toBe('pony');
-        expect(rides[0].result).not.toBeNull();
-        expect(rides[1].events).toEqual(rides[0].events);
-        expect(rides[1].result).toEqual(rides[0].result);
+        for (const pace of paces) {
+          const rides = ['horse', 'pony'].map((size) => {
+            const rider = createCourseRider(courseId, { store: storeFor(size), seed, ...pace });
+            const events = [];
+            let finished = null;
+            for (let t = 0; t < MAX_RIDE_S && !finished; t += DT) {
+              const out = rider.step();
+              events.push(...out.events);
+              finished = out.commands.find((c) => c.type === 'finished') ?? null;
+            }
+            return {
+              events,
+              result: finished?.params.result ?? null,
+              hud: { ...rider.session.view.hud },
+              size: rider.session.horseSize,
+            };
+          });
+          expect(rides[0].size).toBe('horse');
+          expect(rides[1].size).toBe('pony');
+          expect(rides[1].events).toEqual(rides[0].events);
+          expect(rides[1].result).toEqual(rides[0].result);
+          expect(rides[1].hud).toEqual(rides[0].hud);
+          seen.rail += rides[0].events.filter((e) => e.type === 'railDown').length;
+          seen.refusal += rides[0].events.filter((e) => e.type === 'refusal').length;
+          seen.overTime += rides[0].hud.overTime ? 1 : 0;
+        }
       }
     }
-  }, 60_000);
+    // the comparison only means something when knockdowns, refusals and time faults occurred
+    for (const key of Object.keys(seen)) expect(seen[key]).toBeGreaterThan(0);
+  }, 120_000);
 });
