@@ -75,8 +75,8 @@ export const BAKED_LIGHT = Object.freeze({
   wall: Object.freeze({ foot: 1.5, footDark: 0.8, head: 2.6, headDark: 0.84 }),
   // ceiling: darker in the middle between two beams
   ceiling: Object.freeze({ dark: 0.86, base: 0.96, beamDark: 0.9 }),
-  // wet floor around the drain of the wash bay
-  wet: Object.freeze({ radius: 1.2, dark: 0.62, color: Object.freeze([0.9, 0.96, 1.0]) }),
+  // wet floor around the drain of the wash bay: darker, the red part most (a cool, damp look)
+  wet: Object.freeze({ radius: 1.4, dark: 0.45, weights: Object.freeze([1.0, 0.93, 0.85]) }),
   // inside a box: brighter than the aisle, nothing darker than the surface itself
   box: Object.freeze([1.1, 1.07, 1.03]),
 });
@@ -113,7 +113,7 @@ function floorLight(p) {
   const d = L.washBay.drain;
   const w = spotAt(p.x - d.x, p.z - d.z, wet.radius);
   if (p.x >= L.washBay.x0 - EPS) {
-    for (const c of [0, 1, 2]) f[c] *= 1 - (1 - wet.dark) * w * (0.6 + 0.4 * wet.color[c]);
+    for (const c of [0, 1, 2]) f[c] *= 1 - (1 - wet.dark) * w * wet.weights[c];
   }
   return f;
 }

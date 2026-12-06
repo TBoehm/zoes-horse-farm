@@ -125,7 +125,9 @@ const STRAWS_PER_BOX = Object.freeze({ low: 6, medium: 10, high: 16 });
 /** The rim of the cushion rises to this many times the height at the walls (and falls to 0 at the front). */
 export const RIM_HEIGHT = 1.3;
 /** The rim is this wide on each side, as a share of the width and the depth of the cushion. */
-export const RIM_WIDTH = 0.04;
+export const RIM_WIDTH = 0.12;
+/** How far the front edge of the cushion is pulled back (share of the depth): not a ruler-straight line. */
+const FRONT_JITTER = Object.freeze({ left: 0, middle: 0.03, right: 0.012 });
 
 /**
  * The bedding of one box as a soft cushion in the unit frame (x and z from -0.5 to 0.5, the front
@@ -136,6 +138,7 @@ export const RIM_WIDTH = 0.04;
  */
 export function cushionGeometry() {
   const a = 0.5 - RIM_WIDTH;
+  const jitter = FRONT_JITTER;
   const ring = (half, wall, front) => {
     // eight points around, clockwise seen from above, starting at the corner (-x, -z)
     const [x, z] = [half, half];
@@ -144,9 +147,9 @@ export function cushionGeometry() {
       [0, wall, -z],
       [x, wall, -z],
       [x, wall, 0],
-      [x, front, z],
-      [0, front, z],
-      [-x, front, z],
+      [x, front, z - jitter.right * (half / 0.5)],
+      [0, front, z - jitter.middle * (half / 0.5)],
+      [-x, front, z - jitter.left * (half / 0.5)],
       [-x, wall, 0],
     ];
   };

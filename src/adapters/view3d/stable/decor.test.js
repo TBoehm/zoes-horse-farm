@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import {
@@ -14,7 +15,7 @@ import {
   strawBaleGeometry,
   wheelbarrowGeometry,
 } from './decor.js';
-import { HALTER_COLORS, decorParts, frontDecorParts } from './decor-plan.js';
+import { FRONT_ANCHORS, HALTER_COLORS, decorParts, frontDecorParts } from './decor-plan.js';
 import { boxLayout } from './layout.js';
 import { NULL_MATRIX, createStableMaterials, createStableTextures } from './props.js';
 
@@ -26,26 +27,40 @@ const triangles = (g) => g.getAttribute('position').count / 3;
 const close = (value, expected, digits = 3) => expect(value).toBeCloseTo(expected, digits);
 
 describe('building blocks', () => {
-  it('makes the halter 0.25 x 0.30 m with a rope down to 0.55 m under the hook', () => {
+  it('makes a round halter about 0.29 m wide with a rope down to 0.59 m under the hook', () => {
     const g = halterGeometry();
     const box = boundsOf(g);
-    close(box.max.x - box.min.x, 0.25, 2);
-    close(box.max.y, 0.02, 2);
-    close(box.min.y, -0.55, 2);
-    // the loop (strap and noseband) is 0.30 m tall: from the crown at the hook to the chin
+    close(box.max.x - box.min.x, 0.29, 2);
+    expect(box.max.y).toBeLessThanOrEqual(0.02 + 1e-6);
+    close(box.min.y, -0.586, 2);
+    // the crown loop is round: no vertex of the strap is a single peak above the middle of the loop
     const mask = g.getAttribute('aTintMask');
-    let loopLow = 0;
-    for (let i = 0; i < g.getAttribute('position').count; i += 1) {
-      if (mask.getX(i) === 1) {
-        const y = g.getAttribute('position').getY(i);
-        if (y > -0.34) loopLow = Math.min(loopLow, y);
-      }
+    const position = g.getAttribute('position');
+    const strapTop = [];
+    for (let i = 0; i < position.count; i += 1) {
+      if (mask.getX(i) === 1 && position.getY(i) > -0.06) strapTop.push(position.getX(i));
     }
-    close(loopLow, -0.32, 2);
+    expect(Math.min(...strapTop)).toBeLessThan(-0.05); // the loop spreads out to both sides
+    expect(Math.max(...strapTop)).toBeGreaterThan(0.05);
     g.dispose();
   });
 
-  it('marks the strap and the rope with aTintMask 1 and the hook and the ring with 0', () => {
+  it('gives the halter depth: the straps lie in at least three layers behind the hook tip', () => {
+    const g = halterGeometry();
+    const position = g.getAttribute('position');
+    const layers = new Set();
+    for (let i = 0; i < position.count; i += 1) layers.add(position.getZ(i).toFixed(3));
+    expect(layers.size).toBeGreaterThanOrEqual(4);
+    g.dispose();
+  });
+
+  it('keeps the halter small: at most 40 triangles', () => {
+    const g = halterGeometry();
+    expect(triangles(g)).toBeLessThanOrEqual(40);
+    g.dispose();
+  });
+
+  it('marks the strap and the rope with aTintMask 1 and the hook and the rings with 0', () => {
     const g = halterGeometry();
     const mask = g.getAttribute('aTintMask');
     const values = new Set(Array.from({ length: mask.count }, (_, i) => mask.getX(i)));
@@ -54,7 +69,7 @@ describe('building blocks', () => {
     g.dispose();
   });
 
-  it('keeps the halter at most 0.14 m deep (the front stands at 0.06 m)', () => {
+  it('keeps the halter at most 0.08 m deep (the front stands at 0.06 m)', () => {
     const g = halterGeometry();
     expect(boundsOf(g).max.z).toBeLessThanOrEqual(0.08);
     expect(boundsOf(g).min.z).toBeGreaterThanOrEqual(0);
@@ -219,14 +234,66 @@ describe('shapes of the parts', () => {
     }
   });
 
-  it('draws the same thing for the same part and never uses Math.random', () => {
-    const p = decorParts('medium').find((q) => q.name === 'planter.0');
-    const a = DECOR_SHAPES.planter(p);
-    const b = DECOR_SHAPES.planter(p);
-    expect(Array.from(a.getAttribute('position').array)).toEqual(
-      Array.from(b.getAttribute('position').array),
-    );
+  it('draws the same thing for the same part, and the source never uses Math.random', () => {
+    for (const p of decorParts('high').filter((q) => DECOR_SHAPES[q.shape])) {
+      const a = DECOR_SHAPES[p.shape](p);
+      const b = DECOR_SHAPES[p.shape](p);
+      expect(Array.from(a.getAttribute('position').array), p.name).toEqual(
+        Array.from(b.getAttribute('position').array),
+      );
+      a.dispose();
+      b.dispose();
+    }
+    // (three.js itself uses Math.random for the ids of its objects, so the source is checked)
+    const source = readFileSync(new URL('./decor.js', import.meta.url), 'utf8');
+    expect(source).not.toMatch(/Math\.random/);
     expect(DECOR_SEED).toBeTypeOf('number');
+  });
+
+  it('gives every tree its own height and crown: they are not all the same', () => {
+    const trees = decorParts('high').filter((q) => q.shape === 'tree');
+    const shapes = new Set(
+      trees.map((p) => {
+        const g = DECOR_SHAPES.tree(p);
+        const size = boundsOf(g).getSize(new THREE.Vector3());
+        g.dispose();
+        return `${size.x.toFixed(3)}/${size.y.toFixed(3)}`;
+      }),
+    );
+    expect(shapes.size).toBeGreaterThan(trees.length / 2);
+  });
+
+  it('draws the trunk of a tree down to the lower edge of its part, under a crown that reaches its top', () => {
+    for (const p of decorParts('high').filter((q) => q.shape === 'tree')) {
+      const g = DECOR_SHAPES.tree(p);
+      const box = boundsOf(g);
+      expect(box.min.y, p.name).toBeCloseTo(p.min.y, 2);
+      expect(box.max.y, p.name).toBeGreaterThan(p.max.y - 0.2);
+      g.dispose();
+    }
+  });
+
+  it('keeps the cat inside its part, black and white, with its head level with or above the body', () => {
+    const part = decorParts('high').find((q) => q.name === 'cat');
+    const g = DECOR_SHAPES.cat(part);
+    const box = boundsOf(g);
+    expect(box.min.x).toBeGreaterThanOrEqual(part.min.x - 1e-6);
+    expect(box.max.x).toBeLessThanOrEqual(part.max.x + 1e-6);
+    expect(box.max.y).toBeLessThanOrEqual(part.max.y + 1e-6);
+    const color = g.getAttribute('color');
+    const position = g.getAttribute('position');
+    let whiteAtFront = 0;
+    let darkAtBody = 0;
+    for (let i = 0; i < color.count; i += 1) {
+      const l = color.getX(i) + color.getY(i) + color.getZ(i);
+      if (l > 2 && position.getX(i) > (part.min.x + part.max.x) / 2 + 0.1) whiteAtFront += 1;
+      if (l < 0.3) darkAtBody += 1;
+    }
+    expect(whiteAtFront).toBeGreaterThan(6);
+    expect(darkAtBody).toBeGreaterThan(20);
+    // two clear ears: triangles of about 4 cm that rise above the head
+    expect(box.max.y - part.min.y).toBeGreaterThan(0.16);
+    g.dispose();
   });
 
   it('shows no writing: no shape of the plan has a texture coordinate of its own', () => {
@@ -321,17 +388,37 @@ describe('front decoration', () => {
     const mask = deco.mesh.geometry.getAttribute('aTintMask');
     for (let i = 0; i < position.count; i += 1) {
       if (position.getY(i) > 1.2) expect(position.getX(i)).toBeGreaterThan(0.4);
-      if (mask.getX(i) === 1) expect(position.getY(i)).toBeLessThanOrEqual(1.1);
+      if (mask.getX(i) === 1) expect(position.getY(i)).toBeLessThanOrEqual(1.12);
     }
   });
 
-  it('is the geometry of the plan: the parts of frontDecorParts() are all in it', () => {
+  it('is the geometry of the plan: every vertex lies in a box of frontDecorParts() and each box is used', () => {
     const { deco } = build();
-    const box = boundsOf(deco.mesh.geometry);
-    for (const p of frontDecorParts()) {
-      expect(box.min.x).toBeLessThanOrEqual(p.min.x + 0.2);
-      expect(box.max.y).toBeGreaterThanOrEqual(p.min.y);
+    const position = deco.mesh.geometry.getAttribute('position');
+    const parts = frontDecorParts();
+    const eps = 1e-4;
+    const used = new Set();
+    for (let i = 0; i < position.count; i += 1) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const hit = parts.find(
+        (p) =>
+          x >= p.min.x - eps &&
+          x <= p.max.x + eps &&
+          y >= p.min.y - eps &&
+          y <= p.max.y + eps &&
+          z >= p.min.z - eps &&
+          z <= p.max.z + eps,
+      );
+      expect(hit, `vertex ${i} at ${x}, ${y}, ${z}`).toBeTruthy();
+      used.add(hit.name);
     }
+    expect([...used].sort()).toEqual(parts.map((p) => p.name).sort());
+  });
+
+  it('takes the places of the board and the hook from the plan (the sign anchor of the layout)', () => {
+    const sign = boxLayout(1).sign;
+    expect(FRONT_ANCHORS.board.x).toBeCloseTo(sign.x, 9);
+    expect(FRONT_ANCHORS.board.y).toBeCloseTo(sign.y, 9);
   });
 });
 

@@ -369,9 +369,19 @@ neu, Grund); kein Test wird abgeschwächt.
     Vertex-Farben). Grund: die Platte mit Seitenflächen ist durch das Kissen ersetzt (Entscheidung
     „Einstreu"); die Seitenflächen gibt es nicht mehr.
   - `stable-scene.test.js`, „shows the inside of a box without its front, from the aisle": die vier
-    Einstreu-Ziele lagen 0,1 m von den Wänden (jetzt im Rand von 0,14 m) → 0,2 m von den Wänden
-    (auf der Fläche innen). Die Zielhöhe 0,12 m, die Toleranz 0,05 m und alle anderen Ziele sind
-    gleich.
+    Einstreu-Ziele lagen 0,1 m von den Wänden (jetzt im Rand von 0,14 m) → 0,2 m von den Wänden;
+    nach der Review-Runde 1 (Rand 12 % statt 4 % der Breite, Rand also etwa 0,4 m breit) → 0,5 m von
+    den Wänden (jeweils auf der Fläche innen). Die Zielhöhe 0,12 m, die Toleranz 0,05 m und alle
+    anderen Ziele sind gleich.
+  - `bedding.test.js`, „rises to 1.3 times the height …": die Randpunkte der Front (rechte Ecke und
+    Mitte liegen um 1,2 % bzw. 3 % der Tiefe zurückgezogen, damit die Vorderkante keine gerade Linie
+    ist) zählen nicht mehr zum Rand an Kopf-, Rück- und Trennwand (Prüfung nur noch für z < 0,45).
+  - `decor-plan.test.js`, „puts the extinguishers, racks and horseshoes into the gaps": Breite des
+    Feuerlöschers 0,12 → 0,11 m (er steht vor der Sockelleiste und ragt nicht mehr hinein).
+  - `decor.test.js`, Halfter: Maße 0,25 × 0,30 mit Strick bis 0,55 m → rund, 0,29 m breit, Strick bis
+    0,59 m, Tiefe bis z 0,074; Prüfung der Maske auf Höhe ≤ 1,1 → ≤ 1,12 (die Krone liegt über dem
+    Haken). „is the geometry of the plan" prüft jetzt jeden Vertex gegen die Quader von
+    `frontDecorParts()` (vorher nur zwei Ungleichungen, die nicht scheitern konnten).
   - `stable-scene.test.js`, „shows full water with at least three times the blue …": Zeitgrenze des
     Tests 5 s → 30 s (der Test wirft 8 000 Sichtstrahlen gegen alle Dreiecke; mit +2 400 Dreiecken
     brauchte er allein 4,0 s statt 2,1 s und lief unter Last über die Grenze). Keine Erwartung
@@ -412,6 +422,25 @@ Der Rand der Einstreu hat auf allen Stufen 8 Flächen (16 Dreiecke), das Ornamen
 allen Stufen dabei; die Halfterleiste trägt auf „Mittel" und „Hoch" drei Halfter. Ballen,
 Schubkarre, Kübel und Lichtschein gibt es erst ab „Mittel", Katze, Nest, Halme und Staub nur auf
 „Hoch".
+
+## Entscheidungen der Review-Runde 1 (STA-025b)
+
+- A15 (Türriegel): flache Stange aus verzinktem Stahl (grau, oben heller), 3 cm hoch (y 1,095 … 1,125),
+  steht 0,035 m vor dem Türblatt (z ≤ 0,145), fährt mit dem Blatt; Test in `props.test.js` (Block
+  „front set“).
+- A20 (Tönung): Platten der Fronten mit dunkleren Kanten und Trittleiste unter 0,09 m (Test in
+  `props.test.js`). Trennwände: Rahmen aus dunklem Holz (`PARTITION_FRAME`, Rail und Base, Leuchtdichte
+  unter 0,7 × Holz-Mittel, Test); eine Trittleiste an der Trennwand gibt es nicht (ein eigenes Teil
+  je Trennwand kostete etwa 90 Dreiecke, die „Niedrig" nicht hat). Das ist eine Vereinfachung gegenüber
+  A20.
+- Vereinfachungen auf „Niedrig" nach der Runde (Budget, Reserve 30): Eimer mit 8 statt 12 Seiten
+  (`sides` in `decorParts('low')`), Feuerlöscher ohne Bodenfläche, Anbinde-Ringe mit 5 statt 6
+  Segmenten. Die Halfter an den Fronten und an den Leisten sind für alle Stufen gleich (38 Dreiecke).
+- Beleuchtung: kein Lichtschein am Boden des Waschplatzes (Lampe 8), der Fleck
+  `glow.entrance` ist auf x 0,05 … 0,8 verkleinert, damit er den Fleck unter Lampe 1 nicht überdeckt.
+- Hofpflaster reicht bis zum Ausblick (x −4,2), damit kein Hintergrund durchscheint.
+- Die Schubkarre steht mit der Länge entlang z (Rad seitlich sichtbar): Teil x −2,1 … −1,5, z 0,1 …
+  1,3.
 
 ## Phasen-Commits
 
@@ -496,32 +525,60 @@ Drittel, relative Leuchtdichte, vorher 0,0903 auf „Mittel"): niedrig 0,157, mi
 `assets/manifest.json`; über der Obergrenze von 163840 Byte je Datei liegt keine, größte Datei Stroh
 512 mit 111232 Byte).
 
-Nach STA-025b (`<scratch>/after-b-measure.json`, `after-b-blk-measure.json`, Beispiel-Bestand,
-1280 × 800, Pixel-Verhältnis 1, Dateien geladen). Je Stufe und feste Kamera: Dreiecke Messbild A /
-Draw Calls Messbild B / Dreiecke und Draw Calls im Bild mit Beispiel-Bestand / Shader-Programme im
-Scratch-Renderer (13 / 14 / 14, das sind in der App 12 / 13 / 13 wie bei „Ausgangswerte": der
-Scratch-Renderer hat ein Programm mehr):
+Nach STA-025b, Stand nach Review-Runde 1 (`<scratch>/after-b-measure.json` mit Dateien,
+`after-b-blk-measure.json` mit gesperrten Medien; Beispiel-Bestand, 1280 × 800, Pixel-Verhältnis 1).
+Je Stufe und feste Kamera: Dreiecke Messbild A / Draw Calls Messbild B / Dreiecke und Draw Calls im
+Bild mit Beispiel-Bestand / Shader-Programme im Scratch-Renderer (13 / 14 / 14, das sind in der App
+12 / 13 / 13 wie bei „Ausgangswerte": der Scratch-Renderer hat ein Programm mehr):
 
 | Stufe   | Messbild A | Messbild B | aisle      | boxes      | wash/entrance | close-2    | close-3    | close-6    | Programme (Scratch) |
 | ------- | ---------- | ---------- | ---------- | ---------- | ------------- | ---------- | ---------- | ---------- | ------------------- |
-| niedrig | 7938       | 20         | 27150 / 25 | 23948 / 24 | 11140 / 20    | 20746 / 23 | 23948 / 24 | 17544 / 22 | 13                  |
-| mittel  | 8869       | 24         | 28081 / 29 | 24879 / 28 | 12071 / 24    | 21677 / 27 | 24879 / 28 | 18475 / 26 | 14                  |
-| hoch    | 9115       | 25         | 28327 / 30 | 25125 / 29 | 12317 / 25    | 21923 / 28 | 25125 / 29 | 18721 / 27 | 14                  |
+| niedrig | 7970       | 20         | 27182 / 25 | 23980 / 24 | 11172 / 20    | 20778 / 23 | 23980 / 24 | 17576 / 22 | 13                  |
+| mittel  | 9029       | 24         | 28241 / 29 | 25039 / 28 | 12231 / 24    | 21837 / 27 | 25039 / 28 | 18635 / 26 | 14                  |
+| hoch    | 9287       | 25         | 28499 / 30 | 25297 / 29 | 12489 / 25    | 22095 / 28 | 25297 / 29 | 18893 / 27 | 14                  |
 
 Grenzen (unverändert): statisch 8 000 / 9 500 / 9 500, gesamt 42 500 / 51 500 / 110 500, Draw Calls
-22 / 26 / 30; Reserve statisch 62 / 631 / 385. Dreiecke je Mesh (niedrig / mittel / hoch): shell 416 /
-428 / 428, wood 816, metal 1 768 / 2 182 / 2 332, lamps 416 / 571 / 571, paving 180 / 130 / 130,
-brick 62 / 86 / 86, tiles – / 42 / 42, rubber – / 50 / 50, bales – / 132 / 132, glow – / 88 / 88,
-front-decor 448, bedding 144, straw 96 / 160 / 256 (die übrigen wie nach STA-025a). Draw Calls der
-Flächen (sichtbare Meshes ohne Punkte): 19 / 23 / 23; mit `stable-fx-points` und `stable-dust`
-20 / 24 / 25.
+22 / 26 / 30; Reserve statisch 30 / 471 / 213 (nach der ersten Umsetzung 62 / 631 / 385; die
+Review-Runde 1 hat das Halfter mit Backenstücken, Kehlriemen und D-Ringen, runde Baumkronen, die
+Katze, die Flaschen und den Riegel reicher gemacht, Dreiecke je Halfter 32 → 38). Draw Calls der
+Flächen: 19 / 23 / 23; mit `stable-fx-points` und `stable-dust` 20 / 24 / 25. Mit gesperrten Medien
+sind Messbild A, Messbild B und Programme gleich.
 
-Leuchtdichte der Tränken-Ecke (x0 + 0,62; 0,6; −3,35, Box 3 schmutzig, Front ausgeblendet; mit
-Dateien): niedrig 0,390, mittel 0,390, hoch 0,390 (≥ 0,3); mit gesperrten Medien auf „Hoch": 0,377.
+Leuchtdichte der Tränken-Ecke (x0 + 0,62; 0,6; −3,35, Box 3 schmutzig, Front ausgeblendet), je
+Stufe, mit und ohne Medien (Kriterium b6, alle sechs Werte ≥ 0,3):
+
+| Stufe   | mit Dateien | mit gesperrten Medien |
+| ------- | ----------- | --------------------- |
+| niedrig | 0,390       | 0,370                 |
+| mittel  | 0,390       | 0,377                 |
+| hoch    | 0,390       | 0,377                 |
+
 Standardabweichung der Gassen-Übersicht im rechten Drittel (x ≥ 2/3, y 160 … 640 von 800, lineare
-Leuchtdichte; Mittel 0,401 / 0,402 / 0,402): niedrig 0,259, mittel 0,260, hoch 0,260 (≥ 0,181,
-vorher 0,0903); gesperrt auf „Hoch" 0,260. Mit gesperrten Medien sind Messbild A (9 115) und
-Messbild B (25) gleich, die Programme gleich (Smoke `stable-details.spec.js`, D3).
+Leuchtdichte; Mittel 0,401 / 0,403 / 0,402): niedrig 0,259, mittel 0,260, hoch 0,260 (≥ 0,181,
+vorher 0,0903); gesperrt je Stufe 0,259. Smoke `stable-details.spec.js` (D3) prüft Messbild A und B
+und die Programme mit gesperrten Medien.
+
+Nasser Bereich um den Abfluss (mittlere Leuchtdichte der Pixel auf einem Ring von 0,6 m um den
+Abfluss gegen einen Ring von 1,5 m, Kamera `wash` ohne Pferd; Bild `after-b-wash-*`, `x-wet`):
+
+| Stufe   | Ring 0,6 m / Ring 1,5 m mit Dateien | mit gesperrten Medien |
+| ------- | ----------------------------------- | --------------------- |
+| niedrig | 0,036 / 0,046                       | 0,038 / 0,047         |
+| mittel  | 0,132 / 0,159                       | 0,127 / 0,153         |
+| hoch    | 0,132 / 0,159                       | 0,127 / 0,153         |
+
+Der Ring um den Abfluss ist auf jeder Stufe dunkler (Faktor 0,78 … 0,83). Ursache des gelben Flecks
+in Runde 1: der Lichtschein-Fleck `glow.floor.8` unter der Lampe 8 lag über dem Abfluss; es gibt jetzt
+keinen Lichtfleck am Boden des Waschplatzes, und der nasse Bereich ist dunkler (0,45 statt 0,62),
+größer (Radius 1,4 m) und kühl (Rot stärker abgedunkelt als Blau).
+
+Vergleichsbasis der Wand-Prüfung (b35, `props.test.js`, Block „the wall of the aisle on low/medium“):
+Der Ziegelsockel hat eine Vertex-Farbe, die die dunkle Ziegel-Textur aufhellt (Tönung über dem
+Mittel); gezeichnet wird Vertex-Farbe × Mittel der Textur (`FALLBACK_MEAN`, linear). Verglichen wird
+deshalb (1) am Ziegelsockel der Vertex bei y = 0 mit dem Vertex derselben Spalte bei y = 1,2 (reine
+Vertex-Farben, gleiche Tönung) und (2) die gezeichnete Leuchtdichte (Vertex-Farbe × Mittel der Textur;
+auf „Niedrig" hat der Putz keine Textur, dort gilt die Vertex-Farbe) des Fußes gegen den Putz-Vertex
+bei y = 1,5 sowie der Deckenkante (y = 3,6) gegen den Putz bei y = 1,5.
 
 Band der Holzverkleidung (1,2 … 2,2 m): Tönung × Mittel der Holz-Textur = 0,170 ≤ 0,178 (gleich für
 die Datei und das Canvas-Holz, beide haben den Mittelwert aus `FALLBACK_MEAN`); unter Palomino

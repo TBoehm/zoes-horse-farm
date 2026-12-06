@@ -8,7 +8,7 @@
 //                               down (-Y), front side +Z; `aTintMask` is 1 on the strap and the rope
 //     signBoardGeometry()       name board 0.24 x 0.16 x 0.02: origin = its centre, front +Z; it has a
 //                               horseshoe on top and no writing
-//     bucketGeometry(color)     bucket Ø 0.30 / 0.22 m, 0.27 m high, 12 sides: origin = the middle of the bottom
+//     bucketGeometry(color, sides)  bucket Ø 0.30 / 0.22 m, 0.27 m high, 12 sides (8 on low): origin = the middle of the bottom
 //     hayBaleGeometry()         bale 0.9 x 0.35 x 0.45 (x, y, z): origin = the middle of the bottom
 //     strawBaleGeometry()       the same in the colour of straw
 //     wheelbarrowGeometry()     wheelbarrow 1.2 x 0.6 x 0.6, long along X: origin = the middle of the
@@ -20,7 +20,7 @@
 //   createDust(pointMaterial)   { points, update(dt) }: dust in the light of the entrance
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HALTER_COLORS } from './decor-plan.js';
+import { FRONT_ANCHORS, HALTER_COLORS } from './decor-plan.js';
 import { STABLE_LAYOUT, boxLayout } from './layout.js';
 import { COLORS, NULL_MATRIX, compose, faceQuad, instanced, tintToward } from './props.js';
 import { createRng } from '../textures.js';
@@ -151,67 +151,69 @@ const plain = (g) => {
 const LEATHER = 0xffffff; // the strap and the rope are white: aTint gives them the colour of the box
 const STEEL = 0x8d949b;
 
-/** Halter with rope (see the header). The loop is 0.25 x 0.30 m, the rope ends 0.55 m under the hook. */
+/**
+ * Halter with rope (see the header): a rounded crown loop over the hook, two cheek straps, a noseband
+ * that hangs a little skewed, a throat strap that dangles diagonally, small D-rings at the corners and
+ * a rope that ends in a loop. The straps are 4 cm wide and lie in three layers (z 0.056 .. 0.074), so
+ * the halter has some depth.
+ */
 export function halterGeometry() {
   const b = createBuilder();
   const front = OUT.pz;
-  // the hook: a small peg that carries the halter
-  b.box([-0.02, -0.02, 0], [0.02, 0.02, 0.05], STEEL, { hidden: ['nz'] });
-  const z = 0.06;
-  const crown = (x0, x1, y0, y1) => {
-    b.quad([x0, y0, z], [x0 + 0.03, y0, z], [x1 + 0.03, y1, z], [x1, y1, z], LEATHER, front, 1);
-  };
-  // the crown strap runs over the hook down to both sides; the cheek straps on to the noseband
-  crown(-0.01, -0.125, -0.02, -0.13);
-  crown(0.01 - 0.03, 0.125 - 0.03, -0.02, -0.13);
-  const strap = (x, y0, y1) =>
+  b.box([-0.02, -0.02, 0], [0.02, 0.02, 0.05], STEEL, { hidden: ['nz', 'ny'] });
+  /** A strap from p to q (x, y) of width w in the layer z; it overlaps its neighbours by `more` at both ends. */
+  const strap = (p, q, w, z, color, m = 1, more = 0.012) => {
+    const [dx, dy] = [q[0] - p[0], q[1] - p[1]];
+    const len = Math.hypot(dx, dy);
+    const [ux, uy] = [dx / len, dy / len];
+    const [nx, ny] = [(-uy * w) / 2, (ux * w) / 2];
+    const a = [p[0] - ux * more, p[1] - uy * more];
+    const c = [q[0] + ux * more, q[1] + uy * more];
     b.quad(
-      [x, y0, z + 0.005],
-      [x + 0.03, y0, z + 0.005],
-      [x + 0.03, y1, z + 0.005],
-      [x, y1, z + 0.005],
-      LEATHER,
+      [a[0] + nx, a[1] + ny, z],
+      [a[0] - nx, a[1] - ny, z],
+      [c[0] - nx, c[1] - ny, z],
+      [c[0] + nx, c[1] + ny, z],
+      color,
       front,
-      1,
+      m,
     );
-  strap(-0.125, -0.13, -0.22);
-  strap(0.095, -0.13, -0.22);
-  // the noseband: a flat ring in front of the face of the horse
-  const nz = z + 0.015;
-  const ring = (x0, x1, y0, y1) =>
-    b.quad([x0, y0, nz], [x1, y0, nz], [x1, y1, nz], [x0, y1, nz], LEATHER, front, 1);
-  ring(-0.125, 0.125, -0.22, -0.245); // top
-  ring(-0.125, 0.125, -0.295, -0.32); // bottom
-  ring(-0.125, -0.1, -0.245, -0.295); // left
-  ring(0.1, 0.125, -0.245, -0.295); // right
-  // the ring under the chin and the rope
-  b.quad(
-    [-0.02, -0.32, nz],
-    [0.02, -0.32, nz],
-    [0.02, -0.36, nz],
-    [-0.02, -0.36, nz],
-    STEEL,
-    front,
-    0,
-  );
-  b.quad(
-    [-0.012, -0.36, nz],
-    [0.012, -0.36, nz],
-    [0.012, -0.55, nz],
-    [-0.012, -0.55, nz],
-    LEATHER,
-    front,
-    1,
-  );
-  b.quad(
-    [-0.025, -0.52, nz],
-    [0.025, -0.52, nz],
-    [0.025, -0.55, nz],
-    [-0.025, -0.55, nz],
-    LEATHER,
-    front,
-    1,
-  );
+  };
+  const ring = (x, y, z) => {
+    const r = 0.02;
+    b.quad([x - r, y, z], [x, y - r, z], [x + r, y, z], [x, y + r, z], STEEL, front, 0);
+  };
+  const [zc, zt, zn] = [0.056, 0.062, 0.07];
+  // the crown loop over the hook: round, not a gable
+  const crown = [
+    [-0.12, -0.16],
+    [-0.075, -0.045],
+    [0, -0.008],
+    [0.075, -0.045],
+    [0.12, -0.16],
+  ];
+  for (let i = 0; i < crown.length - 1; i += 1) strap(crown[i], crown[i + 1], 0.045, zc, LEATHER);
+  // the cheek straps down to the noseband
+  strap([-0.12, -0.16], [-0.115, -0.31], 0.045, zc, LEATHER);
+  strap([0.12, -0.16], [0.115, -0.31], 0.045, zc, LEATHER);
+  // the noseband: the upper and the lower strap hang a little skewed
+  strap([-0.115, -0.26], [0.115, -0.285], 0.04, zn, LEATHER);
+  strap([-0.1, -0.325], [0.1, -0.345], 0.036, zn, LEATHER);
+  // the throat strap dangles diagonally from the right cheek
+  strap([0.115, -0.13], [0.03, -0.235], 0.03, zt, LEATHER);
+  // D-rings where the straps meet, and the ring under the chin
+  ring(-0.118, -0.272, zn + 0.004);
+  ring(0.118, -0.292, zn + 0.004);
+  ring(0, -0.352, zn + 0.004);
+  // the rope hangs in a small loop
+  const rope = [
+    [0, -0.352],
+    [0.015, -0.46],
+    [0.07, -0.52],
+    [0.03, -0.575],
+  ];
+  for (let i = 0; i < rope.length - 1; i += 1)
+    strap(rope[i], rope[i + 1], 0.02, zn, LEATHER, 1, 0.006);
   return withMask(b.build());
 }
 
@@ -272,13 +274,15 @@ export function signBoardGeometry() {
 }
 
 /** Bucket Ø 0.30 m on top and 0.22 m below, 0.27 m high, 12 sides, a dark floor inside. */
-export function bucketGeometry(color = 0x2f7fd0) {
+export function bucketGeometry(color = 0x2f7fd0, sides = 12) {
   const b = createBuilder();
   const [rTop, rBottom, height] = [0.15, 0.11, 0.27];
   const inner = new THREE.Color(color).multiplyScalar(0.55).getHex();
-  b.frustum(0, 0, 0, height, rBottom, rTop, 12, color, {});
-  b.frustum(0, 0, 0.02, height - 0.002, rBottom - 0.008, rTop - 0.008, 12, inner, { inward: true });
-  b.frustum(0, 0, 0.02, 0.0201, rBottom - 0.008, rBottom - 0.008, 12, [inner, inner, 0x16365e], {
+  b.frustum(0, 0, 0, height, rBottom, rTop, sides, color, {});
+  b.frustum(0, 0, 0.02, height - 0.002, rBottom - 0.008, rTop - 0.008, sides, inner, {
+    inward: true,
+  });
+  b.frustum(0, 0, 0.02, 0.0201, rBottom - 0.008, rBottom - 0.008, sides, [inner, inner, 0x16365e], {
     caps: 'top',
   });
   return plain(b.build());
@@ -329,8 +333,8 @@ export function wheelbarrowGeometry() {
   const inside = 0x8f3226;
   const frame = 0x3b4148;
   // the tub: a bowl that is wider at the top
-  const bottom = { x0: -0.46, x1: 0.1, y: 0.26, z: 0.18 };
-  const top = { x0: -0.52, x1: 0.22, y: 0.52, z: 0.3 };
+  const bottom = { x0: -0.2, x1: 0.34, y: 0.27, z: 0.18 };
+  const top = { x0: -0.26, x1: 0.46, y: 0.53, z: 0.3 };
   const corner = (r, sx, sz) => [sx < 0 ? r.x0 : r.x1, r.y, sz * r.z];
   const ring = [
     [-1, -1],
@@ -371,10 +375,10 @@ export function wheelbarrowGeometry() {
     inside,
     OUT.py,
   );
-  // handles from the tub to the back, and two legs
+  // two rails run from the axle under the tub out to the handles, and two legs stand under them
   for (const z of [-0.2, 0.2]) {
-    b.box([0.1, 0.38, z - 0.02], [0.6, 0.42, z + 0.02], frame, { hidden: ['nx'] });
-    b.box([0.4, 0, z - 0.02], [0.44, 0.38, z + 0.02], frame, { hidden: ['ny'] });
+    b.box([-0.4, 0.22, z - 0.02], [0.6, 0.27, z + 0.02], frame, { hidden: ['nx'] });
+    b.box([0.38, 0, z - 0.02], [0.42, 0.22, z + 0.02], frame, { hidden: ['ny'] });
   }
   // the wheel in front: a short drum on the axle
   const wheel = createBuilder();
@@ -504,7 +508,13 @@ function outlookShape(part) {
   return plain(b.build());
 }
 
-/** A tree in front of the view: a trunk and a crown (a double pyramid of eight triangles). */
+const shade = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
+
+/**
+ * A tree in front of the view: a trunk that reaches down to the hill line and a round, irregular
+ * crown of two overlapping blobs (a wide one behind, a smaller one in front, lighter on top and
+ * darker underneath). Width, height and shape differ from tree to tree (seeded numbers).
+ */
 function treeShape(part) {
   const b = createBuilder();
   const plane = planeOf(part);
@@ -513,45 +523,62 @@ function treeShape(part) {
   const [v0, v1] = plane.v;
   const t = plane.thickness;
   const mid = (u0 + u1) / 2;
-  const trunkTop = v0 + (v1 - v0) * 0.45;
-  const trunk = 0x7a5b3d;
+  const half = (u1 - u0) / 2;
+  const crownHeight = (v1 - v0) * (0.36 + 0.08 * rng());
+  const crownBottom = v1 - crownHeight;
+  const green = [0x6faa5a, 0x7fb865, 0x5f9a4f][Math.floor(rng() * 3)];
+  const trunk = 0x6e5236;
+  const trunkTop = crownBottom + crownHeight * 0.35;
   polygon(
     b,
     plane,
     [
-      [mid - 0.03, v0],
-      [mid + 0.03, v0],
-      [mid + 0.025, trunkTop],
-      [mid - 0.025, trunkTop],
+      [mid - 0.05, v0],
+      [mid + 0.05, v0],
+      [mid + 0.03, trunkTop],
+      [mid - 0.03, trunkTop],
     ],
-    t * 0.5,
-    [trunk, trunk, trunk, trunk],
+    t * 0.4,
+    [shade(trunk, 0.8), shade(trunk, 0.8), trunk, trunk],
   );
-  const green = [0x6faa5a, 0x7fb865, 0x5f9a4f][Math.floor(rng() * 3)];
-  const dark = new THREE.Color(green).multiplyScalar(0.8).getHex();
-  const r = (u1 - u0) / 2;
-  const cy = trunkTop + (v1 - trunkTop) * 0.45;
-  const ring = [
-    [mid, v1],
-    [mid + r, cy],
-    [mid, trunkTop - 0.02],
-    [mid - r, cy],
-  ];
-  const edge = (q) => plane.at(q[0], q[1], t * 0.55);
-  const nearApex = plane.at(mid, cy, t);
-  const farApex = plane.at(mid, cy, t * 0.1);
-  ring.forEach((q, i) => {
-    const next = ring[(i + 1) % 4];
-    const shade = i % 2 === 0 ? green : dark;
-    b.tri(edge(q), edge(next), nearApex, [shade, shade, shade], plane.out);
-    b.tri(
-      edge(q),
-      edge(next),
-      farApex,
-      [dark, dark, dark],
-      plane.out.map((v) => -v),
-    );
-  });
+  /** An irregular blob (a fan with a ring of `n` points, flatter at the bottom). */
+  const blob = (cu, cv, ru, rv, n, depth, base) => {
+    const ring = [];
+    const turn = rng() * Math.PI;
+    for (let i = 0; i < n; i += 1) {
+      const a = turn + (i / n) * Math.PI * 2;
+      const wobble = 0.8 + 0.2 * rng();
+      const flat = Math.sin(a) < 0 ? 0.78 : 1;
+      ring.push([cu + Math.cos(a) * ru * wobble, cv + Math.sin(a) * rv * wobble * flat]);
+    }
+    const colorAt = ([, v]) =>
+      shade(base, 0.72 + 0.4 * Math.min(1, Math.max(0, (v - crownBottom) / crownHeight)));
+    polygon(b, plane, [[cu, cv], ...ring, ring[0]], depth, [
+      base,
+      ...ring.map(colorAt),
+      colorAt(ring[0]),
+    ]);
+  };
+  const width = half * (0.8 + 0.2 * rng());
+  blob(
+    mid,
+    crownBottom + crownHeight * 0.5,
+    width,
+    crownHeight * 0.5,
+    9,
+    t * 0.6,
+    shade(green, 0.9),
+  );
+  const side = rng() < 0.5 ? -1 : 1;
+  blob(
+    mid + side * width * 0.38,
+    crownBottom + crownHeight * 0.6,
+    width * 0.6,
+    crownHeight * 0.34,
+    7,
+    t * 0.8,
+    shade(green, 1.08),
+  );
   return plain(b.build());
 }
 
@@ -582,7 +609,7 @@ function lampShape(part) {
   const housing = 0x3a3f45;
   b.box(m, x, housing, { hidden: ['py', 'ny'] });
   const rim = 0.05;
-  const y = min.y - 0.0;
+  const y = min.y;
   b.quad(
     [m[0], y, m[2]],
     [x[0], y, m[2]],
@@ -707,8 +734,9 @@ function extinguisherShape(part) {
   const r = (part.max.x - part.min.x) / 2;
   const y0 = part.min.y;
   const height = part.max.y - part.min.y;
+  // the bottom is under the eye of every camera, it needs no cap
   b.frustum(cx, cz, y0, y0 + height * 0.74, r, r, 6, [0xc9372c, 0xc9372c, 0x8e2820], {
-    caps: 'both',
+    caps: 'top',
   });
   b.frustum(cx, cz, y0 + height * 0.74, y0 + height * 0.88, r, r * 0.4, 6, 0xb02f25, {});
   b.frustum(
@@ -793,14 +821,14 @@ function halterRackShape(part) {
   const [u0, u1] = plane.u;
   const b = createBuilder();
   const [m, x] = [part.min, part.max];
-  b.box([m.x, 1.44, m.z + 0.05], [x.x, 1.52, x.z], 0x6b4a30, { hidden: ['pz', 'ny'] });
+  b.box([m.x, 1.44, x.z - 0.05], [x.x, 1.52, x.z], 0x6b4a30, { hidden: ['pz', 'ny'] });
   const pieces = [plainOf(b)];
   const rng = seeded(part);
   const start = Math.floor(rng() * 8);
   const count = part.halters ?? 3;
   for (let k = 0; k < count; k += 1) {
     const u = u0 + ((k + 0.5) / count) * (u1 - u0);
-    pieces.push(hangHalter(u, 1.44, part.max.z, HALTER_COLORS[(start + k * 3) % 8]));
+    pieces.push(hangHalter(u, 1.48, part.max.z - 0.05, HALTER_COLORS[(start + k * 3) % 8]));
   }
   const merged = mergeGeometries(pieces, false);
   for (const g of pieces) g.dispose();
@@ -851,8 +879,10 @@ function shelfShape(part) {
   colors.forEach((color, k) => {
     const u = u0 + ((k + 0.5) / 3) * (u1 - u0);
     const [cx, , cz] = plane.at(u, y + 0.03, d * 0.5);
-    b.frustum(cx, cz, y + 0.03, y + 0.2, 0.034, 0.034, 4, [color, color, color], { caps: 'top' });
-    b.frustum(cx, cz, y + 0.2, y + 0.26, 0.012, 0.012, 4, 0xe8e6df, { caps: 'top' });
+    // a bottle 7 cm wide: body, a shoulder that narrows, a neck and a light cap
+    b.frustum(cx, cz, y + 0.03, y + 0.17, 0.04, 0.04, 4, [color, color, color], {});
+    b.frustum(cx, cz, y + 0.17, y + 0.21, 0.04, 0.014, 4, color, {});
+    b.frustum(cx, cz, y + 0.21, y + 0.26, 0.014, 0.014, 4, 0xe8e6df, { caps: 'top' });
   });
   return plainOf(b);
 }
@@ -861,7 +891,7 @@ function shelfShape(part) {
 function ringZShape(part) {
   const r = Math.min(part.max.x - part.min.x, part.max.y - part.min.y) / 2;
   const tube = 0.015;
-  const g = new THREE.TorusGeometry(r - tube, tube, 3, 6).toNonIndexed();
+  const g = new THREE.TorusGeometry(r - tube, tube, 3, 5).toNonIndexed();
   g.deleteAttribute('uv');
   const steel = new THREE.Color(0x9aa3a9).toArray();
   const count = g.getAttribute('position').count;
@@ -901,7 +931,7 @@ function grateShape(part) {
 
 /** A bucket in the box of the part (centred on x and z, standing on the bottom of the box). */
 function bucketShape(part) {
-  const g = bucketGeometry(part.color ?? 0x2f7fd0);
+  const g = bucketGeometry(part.color ?? 0x2f7fd0, part.sides ?? 12);
   g.translate((part.min.x + part.max.x) / 2, part.min.y, (part.min.z + part.max.z) / 2);
   return g;
 }
@@ -944,32 +974,84 @@ function planterShape(part) {
   return plainOf(b);
 }
 
-/** A sleeping cat, curled up: a flat body, a round head with two ears, a tail around. */
+/**
+ * A sleeping cat, curled up on the bales, black and white so that it stands out against the straw:
+ * a flat oval body, a head that rests on two white front paws and looks towards +X (the aisle), two
+ * ears, a white muzzle and a tail that wraps around the front.
+ */
 function catShape(part) {
-  const b = createBuilder();
   const cx = (part.min.x + part.max.x) / 2;
   const cz = (part.min.z + part.max.z) / 2;
   const y = part.min.y;
-  const fur = 0x9a958e;
-  const dark = 0x6f6a64;
-  b.frustum(cx, cz, y, y + 0.14, 0.2, 0.17, 8, [fur, fur, dark], { caps: 'top' });
-  b.frustum(cx, cz, y + 0.14, y + 0.2, 0.17, 0.07, 8, [fur, fur, fur], { caps: 'top' });
-  const hx = cx + 0.2;
-  const hz = cz - 0.06;
-  b.frustum(hx, hz, y + 0.04, y + 0.15, 0.1, 0.09, 6, [fur, fur, fur], { caps: 'top' });
+  const coat = 0x2b2a31;
+  const coatTop = 0x3b3a43;
+  const white = 0xf1ede4;
+  const pink = 0xe3a8a0;
+  const body = createBuilder();
+  body.frustum(0, 0, 0, 0.12, 0.2, 0.15, 8, [coat, coatTop, coat], { caps: 'top' });
+  const oval = body.build();
+  oval.scale(1, 1, 0.72); // flat along z: an oval
+  oval.computeVertexNormals();
+  oval.translate(cx - 0.02, y, cz);
+  const b = createBuilder();
+  const hx = cx + 0.2; // the head rests in front of the body, level with its edge
+  const hz = cz - 0.02;
+  b.frustum(hx, hz, y, y + 0.13, 0.075, 0.065, 6, [coat, coatTop, coat], { caps: 'top' });
+  // white muzzle and nose pad on the side of the head that looks at the aisle
+  b.quad(
+    [hx + 0.062, y + 0.02, hz - 0.035],
+    [hx + 0.062, y + 0.02, hz + 0.035],
+    [hx + 0.056, y + 0.075, hz + 0.03],
+    [hx + 0.056, y + 0.075, hz - 0.03],
+    white,
+    OUT.px,
+  );
+  b.quad(
+    [hx + 0.064, y + 0.075, hz - 0.012],
+    [hx + 0.064, y + 0.075, hz + 0.012],
+    [hx + 0.064, y + 0.09, hz + 0.012],
+    [hx + 0.064, y + 0.09, hz - 0.012],
+    pink,
+    OUT.px,
+  );
+  // two ears about 4 cm tall, a pink inside
   for (const s of [-1, 1]) {
+    const z = hz + s * 0.04;
     b.tri(
-      [hx - 0.02, y + 0.15, hz + s * 0.07],
-      [hx + 0.03, y + 0.15, hz + s * 0.07],
-      [hx, y + 0.22, hz + s * 0.06],
-      [dark, dark, 0xe3b1a8],
-      OUT.py,
+      [hx + 0.03, y + 0.125, z - 0.022],
+      [hx + 0.03, y + 0.125, z + 0.022],
+      [hx + 0.03, y + 0.18, z + s * 0.004],
+      [coat, coat, pink],
+      OUT.px,
+    );
+    b.tri(
+      [hx - 0.01, y + 0.125, z - 0.022],
+      [hx - 0.01, y + 0.125, z + 0.022],
+      [hx - 0.01, y + 0.18, z + s * 0.004],
+      [coat, coat, coat],
+      OUT.nx,
     );
   }
-  b.box([cx - 0.2, y + 0.02, cz + 0.17], [cx + 0.12, y + 0.07, cz + 0.22], dark, {
-    hidden: ['ny'],
-  });
-  return plainOf(b);
+  // the two white front paws under the chin
+  for (const s of [-1, 1]) {
+    b.box(
+      [hx - 0.02, y, hz + s * 0.07 - 0.025],
+      [hx + 0.1, y + 0.035, hz + s * 0.07 + 0.025],
+      white,
+      {
+        hidden: ['ny'],
+      },
+    );
+  }
+  // the tail wraps around the front side of the body, with a white tip
+  b.box([cx - 0.24, y, cz + 0.1], [cx + 0.06, y + 0.05, cz + 0.16], coat, { hidden: ['ny'] });
+  b.box([cx + 0.06, y, cz + 0.08], [cx + 0.2, y + 0.05, cz + 0.14], white, { hidden: ['ny'] });
+  const merged = mergeGeometries(
+    [oval, plain(b.build())].map((g) => (delete g.userData.mask, g)),
+    false,
+  );
+  oval.dispose();
+  return merged;
 }
 
 /** A swallow's nest, a cup of mud, with a small board under it that catches the droppings. */
@@ -1065,9 +1147,6 @@ export const DECOR_SHAPES = Object.freeze({
 
 // --- the front decoration -----------------------------------------------------------------------
 
-const HOOK_AT = Object.freeze({ x: 0.85, y: 1.1, z: 0.06 });
-const BOARD_AT = Object.freeze({ x: 0.575, y: 2.0, z: 0.07 });
-
 /**
  * Name board, hook and halter of one front in the frame of box 1 (x0 = 0): the geometry has
  * `aTintMask` (1 on the strap and the rope of the halter, so that the colour of the box shows there).
@@ -1084,8 +1163,14 @@ function frontDecorGeometry() {
     }
     pieces.push(g);
   };
-  place(signBoardGeometry(), BOARD_AT.x, BOARD_AT.y, BOARD_AT.z, 0);
-  place(halterGeometry(), HOOK_AT.x, HOOK_AT.y, HOOK_AT.z, 0);
+  place(
+    signBoardGeometry(),
+    FRONT_ANCHORS.board.x,
+    FRONT_ANCHORS.board.y,
+    FRONT_ANCHORS.board.z,
+    0,
+  );
+  place(halterGeometry(), FRONT_ANCHORS.hook.x, FRONT_ANCHORS.hook.y, FRONT_ANCHORS.hook.z, 0);
   const merged = mergeGeometries(pieces, false);
   for (const g of pieces) g.dispose();
   return merged;
@@ -1125,8 +1210,8 @@ export function createFrontDecor(materials) {
 // --- dust ------------------------------------------------------------------------------------------
 
 export const DUST_COUNT = 50;
-const DUST_AREA = Object.freeze({ x: [0.3, 6], y: [2.7, 3.5], z: [0.5, 3.5] });
-const DUST_SIZE_M = 0.05;
+const DUST_AREA = Object.freeze({ x: [0.45, 4], y: [2.7, 3.5], z: [0.8, 3.2] });
+const DUST_SIZE_M = 0.03;
 
 /**
  * Dust motes that drift slowly in the light of the entrance, only over 2.6 m. They use the material
@@ -1143,7 +1228,7 @@ export function createDust(pointMaterial) {
   const between = ([lo, hi]) => lo + (hi - lo) * rng();
   for (let i = 0; i < DUST_COUNT; i += 1) {
     position.set([between(DUST_AREA.x), between(DUST_AREA.y), between(DUST_AREA.z)], i * 3);
-    color.set([1, 0.95, 0.82, 0.35 + 0.3 * rng()], i * 4);
+    color.set([1, 0.88, 0.62, 0.15 + 0.2 * rng()], i * 4);
     phase[i] = rng() * Math.PI * 2;
   }
   const home = position.slice();

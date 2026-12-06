@@ -524,6 +524,79 @@ describe('front set', () => {
       expect(instanceBox(set.door, i).max.z).toBeLessThanOrEqual(0.15);
     set.apply(1, { reveal: 1, door: 0 });
   });
+
+  // the bolt of the door (A15) and the tints of the front plate (A20)
+  const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const rows = (g) => {
+    const { position, normal, color } = g.attributes;
+    return Array.from({ length: position.count }, (_, i) => ({
+      p: [position.getX(i), position.getY(i), position.getZ(i)],
+      n: [normal.getX(i), normal.getY(i), normal.getZ(i)],
+      c: [color.getX(i), color.getY(i), color.getZ(i)],
+    }));
+  };
+  const boltOf = () =>
+    rows(set.door.geometry).filter(
+      (q) => q.p[2] > STABLE_LAYOUT.door.z1 + 1e-6 && q.p[1] > 1.07 && q.p[1] < 1.15,
+    );
+
+  it('puts a bolt on the door blade at 1.08 .. 1.14 m, standing out by at most 0.035 m, in metal grey', () => {
+    const bolt = boltOf();
+    expect(bolt.length).toBeGreaterThanOrEqual(8); // the bar has at least four faces of two triangles
+    for (const q of bolt) {
+      expect(q.p[1]).toBeGreaterThanOrEqual(1.08 - 1e-6);
+      expect(q.p[1]).toBeLessThanOrEqual(1.14 + 1e-6);
+      expect(q.p[2]).toBeLessThanOrEqual(STABLE_LAYOUT.door.z1 + 0.035 + 1e-6);
+      // grey metal, not black: neither a slot nor a hole in the door
+      expect(lum(q.c)).toBeGreaterThan(0.2);
+      expect(Math.max(...q.c) - Math.min(...q.c)).toBeLessThan(0.1);
+    }
+    const height = Math.max(...bolt.map((q) => q.p[1])) - Math.min(...bolt.map((q) => q.p[1]));
+    expect(height).toBeLessThanOrEqual(0.04);
+    // the top of the bar is lighter than its front
+    const top = bolt.filter((q) => q.n[1] > 0.9);
+    const frontFace = bolt.filter((q) => q.n[2] > 0.9);
+    expect(top.length).toBeGreaterThan(0);
+    expect(lum(top[0].c)).toBeGreaterThan(lum(frontFace[0].c));
+  });
+
+  it('moves the bolt with the door blade when it opens', () => {
+    const bolt = boltOf();
+    const matrix = new THREE.Matrix4();
+    const worldX = () => {
+      set.door.getMatrixAt(2, matrix);
+      return new THREE.Vector3(...bolt[0].p).applyMatrix4(matrix).x;
+    };
+    set.apply(3, { reveal: 1, door: 0 });
+    const shut = worldX();
+    set.apply(3, { reveal: 1, door: 1 });
+    expect(worldX() - shut).toBeCloseTo(1.23, 3);
+    set.apply(3, { reveal: 1, door: 0 });
+  });
+
+  it('tints the front plate: the kick strip under 0.09 m and the edges are darker than the face', () => {
+    const plate = rows(set.frontWood.geometry);
+    const face = plate.filter((q) => q.n[2] > 0.9 && q.p[1] > 0.1);
+    const kick = plate.filter((q) => q.n[2] > 0.9 && q.p[1] < 0.09 - 1e-6);
+    const edges = plate.filter((q) => Math.abs(q.n[2]) < 0.1);
+    expect(face.length).toBeGreaterThan(0);
+    expect(kick.length).toBeGreaterThan(0);
+    expect(edges.length).toBeGreaterThan(0);
+    const brightest = Math.max(...face.map((q) => lum(q.c)));
+    for (const q of kick) expect(lum(q.c)).toBeLessThan(brightest * 0.8);
+    for (const q of edges) expect(lum(q.c)).toBeLessThan(brightest);
+  });
+
+  it('frames the partitions darker than their wood (rail and base use the colour of the rail)', () => {
+    const wood = luminanceOf(FALLBACK_MEAN['stable-wood']);
+    for (const name of ['partition.1.rail', 'partition.1.base']) {
+      const part = stableParts('low').find((q) => q.name === name);
+      const g = buildPartGeometries([part], 'low').wood;
+      const color = g.getAttribute('color');
+      const linear = new THREE.Color().setRGB(color.getX(0), color.getY(0), color.getZ(0));
+      expect(luminanceOf(linear.convertLinearToSRGB().toArray()), name).toBeLessThan(wood * 0.7);
+    }
+  });
 });
 
 describe('manger, trough, hay and water', () => {
@@ -865,19 +938,108 @@ describe('details of the fixed parts (STA-025b)', () => {
       expect(lum(find(top, 3.6).c)).toBeLessThan(lum(find(top, 2.6).c));
     });
 
-    it('is at least 1 for everything inside a box (the bedding corner and the trough corner never darker)', () => {
-      const g = built('low');
-      for (const material of ['shell', 'wood', 'metal', 'paving', 'brick']) {
-        const list = vertices(g[material]);
-        for (const q of list.filter((v) => v.p[2] < -0.2 && v.p[2] > -3.8 && v.p[0] > 0)) {
-          // every colour is at least the colour the surface would have without light
-          expect(lum(q.c), `${material} ${q.p}`).toBeGreaterThan(0);
+    // The wall of the aisle is brick below 1.2 m and plaster above. The vertex colour of the brick is
+    // a tint over the dark brick, so the comparison with the plaster is made on what is drawn:
+    // the vertex colour times the mean colour of its texture (the comparison basis in the appendix).
+    describe.each(['low', 'medium'])('the wall of the aisle on %s', (level) => {
+      const g = built(level);
+      const shellOf = (list, y) => list.filter((q) => Math.abs(q.p[1] - y) < 1e-4);
+      const wall = (list) => list.filter((q) => Math.abs(q.p[2] - 4.0) < 1e-6 && q.n[2] < -0.5);
+      // the plaster has a texture from medium up; on low the vertex colour is all there is
+      const plasterId = level === 'low' ? null : 'stable-plaster';
+      const drawn = (q, id) => {
+        if (!id) return lum(q.c);
+        const mean = new THREE.Color().setRGB(...FALLBACK_MEAN[id], THREE.SRGBColorSpace).toArray();
+        return lum([q.c[0] * mean[0], q.c[1] * mean[1], q.c[2] * mean[2]]);
+      };
+      const brick = wall(vertices(g.brick));
+      const shell = wall(vertices(g.shell));
+
+      it('has a brick wall whose foot is darker than the same column at 1.2 m, and darker than the plaster at 1.5 m', () => {
+        const feet = shellOf(brick, 0);
+        expect(feet.length).toBeGreaterThan(2);
+        const plaster15 = shellOf(shell, 1.5);
+        expect(plaster15.length).toBeGreaterThan(0);
+        for (const foot of feet) {
+          const up = brick.find(
+            (q) => Math.abs(q.p[0] - foot.p[0]) < 1e-4 && Math.abs(q.p[1] - 1.2) < 1e-4,
+          );
+          if (up) expect(lum(foot.c), `column ${foot.p[0]}`).toBeLessThan(lum(up.c));
+          for (const eye of plaster15) {
+            expect(drawn(foot, 'stable-brick'), `column ${foot.p[0]}`).toBeLessThan(
+              drawn(eye, plasterId),
+            );
+          }
         }
+      });
+
+      it('has a ceiling edge of the plaster that is darker than the plaster at 1.5 m', () => {
+        const edge = shellOf(shell, 3.6);
+        const eye = shellOf(shell, 1.5);
+        expect(edge.length).toBeGreaterThan(0);
+        expect(eye.length).toBeGreaterThan(0);
+        for (const q of edge) {
+          for (const e of eye) expect(drawn(q, plasterId)).toBeLessThan(drawn(e, plasterId));
+        }
+      });
+    });
+
+    it('is at least 1 for everything inside a box: no colour is darker than without the baked light', () => {
+      for (const level of ['low', 'high']) {
+        const lit = built(level);
+        const plain = buildPartGeometries(all(level), level, { shapes: DECOR_SHAPES, bake: false });
+        let checked = 0;
+        for (const material of ['shell', 'wood', 'metal', 'paving', 'brick', 'bales']) {
+          const a = vertices(lit[material]);
+          const b = vertices(plain[material]);
+          expect(a.length, `${level} ${material}`).toBe(b.length);
+          a.forEach((q, i) => {
+            if (!(q.p[2] < -0.05 && q.p[2] > -3.8 && q.p[0] > 0)) return;
+            checked += 1;
+            for (let k = 0; k < 3; k += 1) {
+              expect(q.c[k], `${level} ${material} ${q.p}`).toBeGreaterThanOrEqual(
+                b[i].c[k] - 1e-6,
+              );
+            }
+          });
+        }
+        expect(checked, level).toBeGreaterThan(200);
       }
+    });
+
+    it('keeps the bright inside of a box: the floor of a box is as bright as the aisle floor', () => {
+      const g = built('low');
       const floorBox = vertices(g.shell).filter((v) => v.p[1] === 0 && v.n[1] > 0.5 && v.p[2] < 0);
       const aisle = at(paving, x0(2) + 1.0, 0, 1.0);
       for (const q of floorBox) expect(lum(q.c)).toBeGreaterThan(lum(aisle?.c ?? [0, 0, 0]) * 0.9);
     });
+
+    it.each(['low', 'medium', 'high'])(
+      'makes the wash bay floor round the drain darker than the floor 1.5 m away on %s',
+      (level) => {
+        const d = STABLE_LAYOUT.washBay.drain;
+        const lists = built(level);
+        const list = [...vertices(lists.paving), ...vertices(lists.rubber)].filter(
+          (q) => q.p[0] >= STABLE_LAYOUT.washBay.x0,
+        );
+        const near = list.filter(
+          (q) => Math.hypot(q.p[0] - d.x, q.p[2] - d.z) < 0.7 && q.n[1] > 0.5,
+        );
+        const far = list.filter(
+          (q) => Math.hypot(q.p[0] - d.x, q.p[2] - d.z) > 1.2 && q.n[1] > 0.5 && q.p[1] < 0.01,
+        );
+        expect(near.length).toBeGreaterThan(0);
+        expect(far.length).toBeGreaterThan(0);
+        const mean = (rows) => rows.reduce((s, q) => s + lum(q.c), 0) / rows.length;
+        expect(mean(near)).toBeLessThan(mean(far));
+        // no warm glow on the floor of the wash bay (it would cancel the wet look)
+        expect(
+          decorParts(level).filter(
+            (p) => /^glow\.floor/.test(p.name) && p.max.x > STABLE_LAYOUT.washBay.x0,
+          ),
+        ).toEqual([]);
+      },
+    );
 
     it('does not bake light into the lamps and the glow', () => {
       const g = built('high');

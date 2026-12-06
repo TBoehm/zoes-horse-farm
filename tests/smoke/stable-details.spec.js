@@ -80,10 +80,7 @@ test.describe('stable details (STA-025b)', () => {
     });
   }
 
-  test('D2: a short stay on "high" shows the dust and the glow and leaves nothing behind', async ({
-    page,
-    browserName,
-  }) => {
+  test('D2: a short stay on "high" leaves no GPU objects behind', async ({ page, browserName }) => {
     test.setTimeout(240_000);
     const watch = watchPage(page);
     await startRide(page, browserName, 'high');

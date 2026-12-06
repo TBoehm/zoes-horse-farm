@@ -8,7 +8,7 @@ import {
   frontDecorParts,
   partViolations,
 } from './decor-plan.js';
-import { STABLE_LAYOUT, boxLayout } from './layout.js';
+import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
 
 const LEVELS = ['low', 'medium', 'high'];
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -86,7 +86,7 @@ describe('decorParts', () => {
     expect(inGap(byName('low', 'horseshoe.3'), 3)).toBe(true);
     expect(inGap(byName('low', 'horseshoe.6'), 6)).toBe(true);
     const e = byName('low', 'extinguisher.0');
-    expect(e.max.x - e.min.x).toBeCloseTo(0.12, 9);
+    expect(e.max.x - e.min.x).toBeCloseTo(0.11, 9);
     expect([e.min.y, e.max.y]).toEqual([0.9, 1.4]);
     const board = byName('low', 'noticeBoard.0');
     expect(board.max.x - board.min.x).toBeCloseTo(0.9, 9);
@@ -107,6 +107,23 @@ describe('decorParts', () => {
     expect(only('medium', /^bale\./)).toHaveLength(6);
     expect(decorParts('medium').filter((p) => p.shape === 'hayBale')).toHaveLength(2);
     expect(decorParts('medium').filter((p) => p.shape === 'strawBale')).toHaveLength(4);
+  });
+
+  it('puts no warm floor spot on the wash bay and none on top of another (no stacked blobs)', () => {
+    const glows = decorParts('high').filter((p) => /^glow\.(floor|entrance)/.test(p.name));
+    for (const g of glows) expect(g.max.x, g.name).toBeLessThan(STABLE_LAYOUT.washBay.x0);
+    for (const a of glows) {
+      for (const b of glows) {
+        if (a !== b)
+          expect(a.max.x <= b.min.x || b.max.x <= a.min.x, `${a.name} ${b.name}`).toBe(true);
+      }
+    }
+  });
+
+  it('lets the yard paving reach the plane of the view outside (no gap that shows the background)', () => {
+    const paving = byName('low', 'yard.paving');
+    const outlook = stableParts('low').find((p) => p.name === 'entrance.outlook');
+    expect(paving.min.x).toBeLessThanOrEqual(outlook.max.x + 1e-9);
   });
 
   it('puts the same things in every box, the same relative to x0', () => {

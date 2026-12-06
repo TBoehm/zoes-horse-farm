@@ -134,9 +134,18 @@ describe('bakedLight', () => {
     expect(lum(light(5.5, y, 2, n))).toBeLessThan(lum(light(3.8, y, 2, n)));
   });
 
-  it('makes the floor around the drain of the wash bay darker (wet)', () => {
+  it('makes the floor around the drain of the wash bay clearly darker (wet), cooler than dry', () => {
     const d = STABLE_LAYOUT.washBay.drain;
-    expect(lum(light(d.x, 0, d.z))).toBeLessThan(lum(light(d.x + 1.5, 0, d.z - 0.9)));
+    const far = lum(light(d.x + 1.5, 0, d.z));
+    // every point of a ring of 0.6 m round the drain is darker than the dry floor 1.5 m away
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+      expect(lum(light(d.x + Math.cos(a) * 0.6, 0, d.z + Math.sin(a) * 0.6))).toBeLessThan(
+        far * 0.85,
+      );
+    }
+    expect(lum(light(d.x, 0, d.z))).toBeLessThan(far * 0.6);
+    const [r, , b] = light(d.x, 0, d.z);
+    expect(b).toBeGreaterThan(r); // cool: the red part is darkened more than the blue part
   });
 
   it('leaves the yard and the view outside as they are', () => {

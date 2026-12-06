@@ -7,6 +7,7 @@ import {
   BOX_STATES,
   MANURE_COUNT,
   RIM_HEIGHT,
+  RIM_WIDTH,
   beddingLook,
   createBeddingSet,
   cushionGeometry,
@@ -252,7 +253,7 @@ describe('bedding meshes', () => {
         const [x, y, z] = [position.getX(k), position.getY(k), position.getZ(k)];
         top = Math.max(top, y);
         if (Math.abs(x) === 0.5 || z === -0.5) {
-          if (z < 0.5 - 1e-9) expect(y).toBeCloseTo(RIM_HEIGHT, 5);
+          if (z < 0.5 - 0.05) expect(y).toBeCloseTo(RIM_HEIGHT, 5);
         }
       }
       expect(top).toBeCloseTo(1.3, 5);
@@ -267,6 +268,16 @@ describe('bedding meshes', () => {
       const box = new THREE.Box3().setFromBufferAttribute(position);
       expect([box.min.x, box.max.x, box.min.z, box.max.z]).toEqual([-0.5, 0.5, -0.5, 0.5]);
       expect(box.min.y).toBe(0);
+    });
+
+    it('has a soft rim that is wide (at least 10 percent) and a front edge that is not a straight line', () => {
+      expect(RIM_WIDTH).toBeGreaterThanOrEqual(0.1);
+      expect(RIM_WIDTH).toBeLessThanOrEqual(0.15);
+      const edge = Array.from({ length: position.count }, (_, k) => k)
+        .filter((k) => position.getY(k) === 0)
+        .map((k) => [position.getX(k), position.getZ(k)]);
+      const zs = new Set(edge.map(([, z]) => z.toFixed(4)));
+      expect(zs.size).toBeGreaterThanOrEqual(3); // the corners and the middle lie at different depths
     });
 
     it('lets the texture run on over the rim (uv in the plane, 0..1)', () => {

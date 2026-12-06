@@ -8,7 +8,7 @@
 //   createStableTextures(level, assets)   { [id]: texture } for the plan of the level: the file of
 //                                         `assets` or its stand-in (see createFallbackTexture)
 //   createStableMaterials(textures)       every material of the stable by name
-//   buildPartGeometries(parts, level, { shapes })   { shell, wood, metal, light, paving, brick,
+//   buildPartGeometries(parts, level, { shapes, bake })   { shell, wood, metal, light, paving, brick,
 //                                         tiles, rubber, bales, glow } merged from the parts of
 //                                         stableParts(level) and decorParts(level); gridded parts
 //                                         are cut into cells, vertex colours carry the baked light
@@ -161,10 +161,13 @@ const RUBBER = 0x6e7378;
 const TILES = 0xe8e4da;
 const BRICK = 0xc4a08c;
 
+/** The rail and the base of a partition: dark wood, so that the wood below is framed (A20). */
+const PARTITION_FRAME = 0x5b4330;
+
 /** [pattern, sRGB hex colour] of the parts that partColor does not handle by their material. */
 const PART_COLORS = [
   [/^floor/, 0xd2c9b6],
-  [/^partition\.\d+\.(rail|base)/, COLORS.rail],
+  [/^partition\.\d+\.(rail|base)/, PARTITION_FRAME],
   [/^partition\.\d+\.bar/, COLORS.bars],
   [/^washBay\.drain/, 0x6c757d],
   [/^washBay\.holder/, 0x7d8790],
@@ -322,7 +325,8 @@ const PRISM_RADIUS = STABLE_LAYOUT.front.barWidth / 2;
 const PLATE_EDGE = 0xd8cdbd; // the edges of a front plate are a little darker than its face
 const KICK_HEIGHT = 0.09;
 const KICK_COLOR = 0x7b5a3a;
-const BOLT_COLOR = 0x4a4f55;
+const BOLT_COLOR = 0x9aa3a9; // galvanised steel
+const BOLT_TOP_COLOR = 0xdde2e6; // its top face catches the light of the aisle
 
 /** A vertical bar with a triangular cross section (6 triangles), its foot at `y = 0`. */
 function prismGeometry(height) {
@@ -571,9 +575,10 @@ const BALE_UV_TILE = 1.2;
 /**
  * The fixed building and its decoration as merged geometries by material (vertex colours with the
  * baked light, uv in metres). `shapes` maps a shape name to `(part) => geometry` in the box of the
- * part (decor.js: DECOR_SHAPES); a shape may bring its own `color` attribute.
+ * part (decor.js: DECOR_SHAPES); a shape may bring its own `color` attribute. `bake: false` leaves
+ * the baked light out (the colours the surfaces have without it: for tests).
  */
-export function buildPartGeometries(parts, level = 'low', { shapes = {} } = {}) {
+export function buildPartGeometries(parts, level = 'low', { shapes = {}, bake = true } = {}) {
   const lists = {
     shell: [],
     wood: [],
@@ -596,7 +601,7 @@ export function buildPartGeometries(parts, level = 'low', { shapes = {} } = {}) 
     for (const g of pieces) {
       if (!g.attributes.color) paintAll(g, base);
       projectUv(g, part.material === 'bales' ? BALE_UV_TILE : 1);
-      if (!UNBAKED.has(part.material)) bakeLight(g, part);
+      if (bake && !UNBAKED.has(part.material)) bakeLight(g, part);
       lists[part.material].push(g);
     }
   }
@@ -894,12 +899,14 @@ export function createFrontSet(materials) {
       solidBox(v(d.width / 2 - 0.05, f.woodHeight, d.z0), v(d.width / 2, d.height - 0.06, d.z1)),
     ]
       .map((g) => paintAll(g, 0xf2d9b0))
-      // the bolt of the door (A15): it travels with the blade and stands out by 0.035 m (z <= 0.145)
+      // the bolt of the door (A15): a galvanised bar, 3 cm high, that travels with the blade and
+      // stands out by 0.035 m (z <= 0.145)
       .concat(
-        paintAll(
-          solidBox(v(d.width / 2 - 0.42, 1.08, d.z1), v(d.width / 2 - 0.12, 1.14, d.z1 + 0.035), [
+        paintFaces(
+          solidBox(v(d.width / 2 - 0.42, 1.095, d.z1), v(d.width / 2 - 0.12, 1.125, d.z1 + 0.035), [
             'nz',
           ]),
+          { py: BOLT_TOP_COLOR },
           BOLT_COLOR,
         ),
       )

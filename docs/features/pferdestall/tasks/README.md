@@ -29,7 +29,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-023](STA-023-web-stall-tipps.md) | Stall-Tipps – eigener Abschnitt, ?-Button, Umschalter | ready-for-dev | web | p1 | M | 4 | STA-016, SRT-012, STA-021, STA-022 |
 | [STA-024](STA-024-web-abschluss.md) | Abschluss – Leistung, Speicher, Gesamt-Prüfung, Doku | ready-for-dev | web | p1 | M | 5 | STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013, STA-014, STA-015, STA-016, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022, STA-023, STA-025a, STA-025b |
 | [STA-025a](STA-025a-web-asset-weg.md) | Asset-Weg für Texturen und Stil-Prüfpunkt – echte Material-Texturen im Stall | in-review | web | p1 | L | 3 | STA-011, STA-012, STA-013, STA-014, STA-016 |
-| [STA-025b](STA-025b-web-stall-details.md) | Stall-Details – Ausstattung und Licht – Stallgasse und Boxen wirken wie ein echter Stall | in-review | web | p1 | L | 3 | STA-011, STA-012, STA-013, STA-014, STA-016, STA-025a |
+| [STA-025b](STA-025b-web-stall-details.md) | Stall-Details – Ausstattung und Licht – Stallgasse und Boxen wirken wie ein echter Stall | ready-for-dev | web | p1 | L | 3 | STA-011, STA-012, STA-013, STA-014, STA-016, STA-025a |
 | [STA-026](STA-026-web-modell-pfad.md) | Modell-Pfad – freie 3D-Modelle im Stall laden | draft | web | p2 | L | – | STA-025b |
 
 Reihenfolge (Wellen laut Architektur):

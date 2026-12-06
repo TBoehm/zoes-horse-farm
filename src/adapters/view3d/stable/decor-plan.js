@@ -89,7 +89,7 @@ function allParts() {
     ...onlySeen('ny'),
     color: 0xfff4d6,
   });
-  add('yard.paving', 'paving', [-3.7, -0.1, -1.0], [-0.1, 0, 5.0], 'A', 'box', {
+  add('yard.paving', 'paving', [-4.2, -0.1, -1.0], [-0.1, 0, 5.0], 'A', 'box', {
     ...onlySeen('py'),
     color: 0xaeb0b2,
   });
@@ -140,14 +140,13 @@ function allParts() {
   }
 
   // --- the aisle wall between the windows ----------------------------------------------------------
-  const gapX = (g) => [AISLE_GAP.x0 + g * PITCH, AISLE_GAP.x1 + g * PITCH];
   const extinguisher = (g, dx) => {
     const x = gapX(g)[0] + dx;
     add(
       `extinguisher.${g}`,
       'metal',
-      [x - 0.06, 0.9, 3.88],
-      [x + 0.06, 1.4, 4.0],
+      [x - 0.055, 0.9, 3.86],
+      [x + 0.055, 1.4, 3.97], // stops in front of the plinth trim (z 3.97 .. 4.0)
       'A',
       'extinguisher',
     );
@@ -161,7 +160,7 @@ function allParts() {
     add(
       `halterRack.${g}`,
       'metal',
-      [x0 + 0.8, 0.8, 3.9],
+      [x0 + 0.8, 0.8, 3.87],
       [x0 + 1.8, 1.52, 4.0],
       'A',
       'halterRack',
@@ -223,20 +222,24 @@ function allParts() {
       kind === 'hay' ? 'hayBale' : 'strawBale',
     );
   });
-  add('wheelbarrow', 'metal', [-2.4, 0, 0.6], [-1.2, 0.6, 1.2], 'B', 'wheelbarrow');
+  // it stands with its length along z, so that the entrance camera sees the wheel at its side
+  add('wheelbarrow', 'metal', [-2.1, 0, 0.1], [-1.5, 0.6, 1.3], 'B', 'wheelbarrow');
   add('planter.0', 'metal', [-0.85, 0, 0.0], [-0.35, 0.55, 0.45], 'B', 'planter');
   add('planter.1', 'metal', [-0.85, 0, 3.55], [-0.35, 0.55, 4.0], 'B', 'planter');
   // light on the floor under the lamps and inside the entrance, and a halo at every lamp
   for (let i = 0; i < BOX_COUNT + 1; i += 2) {
     const c = 1.75 + i * PITCH;
-    add(`glow.floor.${i}`, 'glow', [c - 0.9, 0.01, 1.1], [c + 0.9, 0.011, 2.9], 'B', 'glowSpot', {
-      ...onlySeen('py'),
-    });
+    // no warm spot on the floor of the wash bay: the wet floor there must stay dark
+    if (c + 0.9 < L.washBay.x0) {
+      add(`glow.floor.${i}`, 'glow', [c - 0.9, 0.01, 1.1], [c + 0.9, 0.011, 2.9], 'B', 'glowSpot', {
+        ...onlySeen('py'),
+      });
+    }
     add(`glow.halo.${i}`, 'glow', [c - 0.6, 3.06, 1.4], [c + 0.6, 3.07, 2.6], 'B', 'glowSpot', {
       ...onlySeen('ny'),
     });
   }
-  add('glow.entrance', 'glow', [0.05, 0.01, 1.0], [1.6, 0.011, 3.0], 'B', 'glowSpot', {
+  add('glow.entrance', 'glow', [0.05, 0.01, 1.0], [0.8, 0.011, 3.0], 'B', 'glowSpot', {
     ...onlySeen('py'),
   });
   // trees and hedges in the view outside
@@ -247,7 +250,7 @@ function allParts() {
       `tree.${i}`,
       'light',
       [tx - 0.3, 0.95, 4.3],
-      [tx + 0.3, 2.3 + (i % 3) * 0.2, 4.4],
+      [tx + 0.3, 2.55 + (i % 3) * 0.08, 4.4],
       'B',
       'tree',
       {
@@ -292,18 +295,25 @@ function allParts() {
 
 /** The gap of the aisle wall between window g and window g + 1, relative to 3.6 m * g. */
 const AISLE_GAP = Object.freeze({ x0: aisleWindowX(0)[1], x1: aisleWindowX(1)[0] });
+const gapX = (g) => [AISLE_GAP.x0 + g * PITCH, AISLE_GAP.x1 + g * PITCH];
 
 const PLAN = Object.freeze(allParts());
 
-/** The parts of each level; "Niedrig" hangs two halters on a rack instead of three (budget). */
+/** A part as the level draws it: the racks carry fewer halters and the bucket fewer sides on low (budget). */
+function levelPart(part, level) {
+  const low = level === 'low';
+  if (part.shape === 'halterRack') return Object.freeze({ ...part, halters: low ? 2 : 3 });
+  if (part.shape === 'bucket') return Object.freeze({ ...part, sides: low ? 8 : 12 });
+  return part;
+}
+
+/** The parts of each level. */
 const LEVEL_PLANS = Object.freeze(
   Object.fromEntries(
     Object.keys(PRIOS).map((level) => [
       level,
       Object.freeze(
-        PLAN.filter((p) => PRIOS[level].includes(p.prio)).map((p) =>
-          p.shape === 'halterRack' ? Object.freeze({ ...p, halters: level === 'low' ? 2 : 3 }) : p,
-        ),
+        PLAN.filter((p) => PRIOS[level].includes(p.prio)).map((p) => levelPart(p, level)),
       ),
     ]),
   ),
@@ -316,38 +326,44 @@ export function decorParts(level = 'low') {
 
 // --- the front --------------------------------------------------------------------------------------
 
-/** Board centre (relative to x0): at the sign anchor. */
-const BOARD = Object.freeze({ cx: 0.575, cy: 2.0, w: 0.24, h: 0.16, z0: 0.06, z1: 0.08 });
-const HOOK = Object.freeze({ x: 0.85, y: 1.1 });
+/**
+ * Where the board and the hook sit on the left plate (relative to x0): the board is centred on the
+ * sign anchor of boxLayout(); `z` is the plane the piece starts at (the front of the plate).
+ */
+export const FRONT_ANCHORS = Object.freeze({
+  board: Object.freeze({ x: 0.575, y: 2.0, z: 0.07 }),
+  hook: Object.freeze({ x: 0.85, y: 1.1, z: 0.06 }),
+});
 
 /**
  * The things on the left plate of a front, relative to x0 = 0 (instanced, one per box, they fade
  * with the front): the name board, the hook and the halter with its rope. Boards carry no writing.
+ * The boxes are the real extents of the geometry of decor.js (a test holds every vertex in a box).
  */
 export function frontDecorParts() {
-  const f = L.front;
+  const { board, hook } = FRONT_ANCHORS;
   return Object.freeze([
     make(
       'nameBoard',
       'metal',
-      [BOARD.cx - BOARD.w / 2, BOARD.cy - BOARD.h / 2, BOARD.z0],
-      [BOARD.cx + BOARD.w / 2, BOARD.cy + BOARD.h / 2 + 0.04, BOARD.z1],
+      [board.x - 0.12, board.y - 0.08, board.z - 0.01],
+      [board.x + 0.12, board.y + 0.106, board.z + 0.011],
       'A',
       'nameBoard',
     ),
     make(
       'hook',
       'metal',
-      [HOOK.x - 0.02, HOOK.y - 0.02, f.thickness],
-      [HOOK.x + 0.02, HOOK.y + 0.02, 0.1],
+      [hook.x - 0.02, hook.y - 0.02, hook.z],
+      [hook.x + 0.02, hook.y + 0.02, hook.z + 0.05],
       'A',
       'hook',
     ),
     make(
       'halter',
       'metal',
-      [HOOK.x - 0.14, 0.55, f.thickness],
-      [HOOK.x + 0.14, HOOK.y, 0.14],
+      [hook.x - 0.146, hook.y - 0.586, hook.z],
+      [hook.x + 0.146, hook.y + 0.02, hook.z + 0.0741],
       'A',
       'halter',
     ),
@@ -387,7 +403,6 @@ export const YARD_FREE = Object.freeze([
 ]);
 
 const EPS = 1e-9;
-const xRange = (g) => [AISLE_GAP.x0 + g * PITCH, AISLE_GAP.x1 + g * PITCH];
 
 /**
  * Which rules of the free spaces a static part breaks (names; an empty list is good):
@@ -412,7 +427,7 @@ export function partViolations(part) {
       return part.max.x > x0 + CAMERA_ZONE.dx0 && part.min.x < x0 + CAMERA_ZONE.dx1;
     });
     const betweenWindows = BOXES.some((_, g) => {
-      const [a, b] = xRange(g);
+      const [a, b] = gapX(g);
       return part.min.x >= a - EPS && part.max.x <= b + EPS;
     });
     if (depth > 0.15 + EPS) out.push('wall');
@@ -426,7 +441,16 @@ export function partViolations(part) {
     part.max.x <= L.aisle.x1;
   if (inBox) {
     const x0 = Math.floor((part.min.x + EPS) / PITCH) * PITCH;
-    if (overlaps(part, region(x0, x0 + 1.3, 0.5, 2.2, -3.5, -1.6))) out.push('box');
+    const head = HEAD_SPACE;
+    const headAt = region(
+      x0 + head.min.x,
+      x0 + head.max.x,
+      head.min.y,
+      head.max.y,
+      head.min.z,
+      head.max.z,
+    );
+    if (overlaps(part, headAt)) out.push('box');
     if (part.min.y < 0.02) out.push('box');
     const standOff = part.max.z + L.box.depth; // how far the part stands out of the rear wall
     if (standOff > 0.03 + EPS && part.min.y < 2.4 - EPS) out.push('box');

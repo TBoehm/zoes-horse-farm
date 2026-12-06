@@ -11,7 +11,7 @@ import { beddingLook } from './bedding.js';
 import { DECOR_SHAPES } from './decor.js';
 import { decorParts } from './decor-plan.js';
 import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
-import { buildPartGeometries, hayShape, waterShape } from './props.js';
+import { REVEAL_KEY, buildPartGeometries, hayShape, waterShape } from './props.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { STABLE_LIGHTS, TRANSITION_S, createStableScene } from './stable-scene.js';
 
@@ -771,11 +771,11 @@ describe('view into a box', () => {
       new THREE.Vector3(l.manger.center.x, l.manger.rim, l.manger.max.z - 0.02),
       // the far half of the water surface (the near rim hides the near half from shallow views)
       new THREE.Vector3(l.trough.center.x, waterShape(1).y, l.trough.center.z - 0.08),
-      // on the flat inner face of the cushion (the rim of 0.14 m rises and falls around it)
-      new THREE.Vector3(bed.min.x + 0.2, 0.12, bed.min.z + 0.2),
-      new THREE.Vector3(bed.max.x - 0.2, 0.12, bed.min.z + 0.2),
-      new THREE.Vector3(bed.min.x + 0.2, 0.12, bed.max.z - 0.2),
-      new THREE.Vector3(bed.max.x - 0.2, 0.12, bed.max.z - 0.2),
+      // on the flat inner face of the cushion (the rim, 12 percent of the width, rises and falls around it)
+      new THREE.Vector3(bed.min.x + 0.5, 0.12, bed.min.z + 0.5),
+      new THREE.Vector3(bed.max.x - 0.5, 0.12, bed.min.z + 0.5),
+      new THREE.Vector3(bed.min.x + 0.5, 0.12, bed.max.z - 0.5),
+      new THREE.Vector3(bed.max.x - 0.5, 0.12, bed.max.z - 0.5),
       new THREE.Vector3(l.x0, 1.0, l.center.z),
       new THREE.Vector3(l.x1, 1.0, l.center.z),
       new THREE.Vector3(l.center.x, 1.5, -3.5),
@@ -1553,6 +1553,51 @@ describe('details of the stable (STA-025b)', () => {
       run(stable, 1);
       expect(aReveal.getX(2)).toBe(1);
       stable.dispose();
+    });
+
+    it('gives every mesh with the reveal material its own aTint and aTintMask', () => {
+      for (const level of LEVELS) {
+        const stable = build(level);
+        const revealed = [];
+        stable.scene.traverse((o) => {
+          if (o.isMesh && o.material.customProgramCacheKey?.() === REVEAL_KEY) revealed.push(o);
+        });
+        expect(revealed.map((o) => o.name).sort()).toEqual(
+          [
+            'stable-bars',
+            'stable-door',
+            'stable-front-decor',
+            'stable-front-wood',
+            'stable-rails',
+          ].sort(),
+        );
+        for (const o of revealed) {
+          const tint = o.geometry.getAttribute('aTint');
+          const mask = o.geometry.getAttribute('aTintMask');
+          expect(tint?.isInstancedBufferAttribute, `${level} ${o.name} aTint`).toBe(true);
+          expect(tint.itemSize).toBe(3);
+          expect(tint.count).toBe(o.count);
+          expect(mask?.isInstancedBufferAttribute ?? false, `${level} ${o.name} aTintMask`).toBe(
+            false,
+          );
+          expect(mask.itemSize).toBe(1);
+          expect(mask.count).toBe(o.geometry.getAttribute('position').count);
+          const tints = Array.from(tint.array);
+          const masks = new Set(Array.from(mask.array));
+          if (o.name === 'stable-front-decor') {
+            // the halter colours differ from white; the mask is 0 and 1
+            expect(tints.some((v) => v !== 1)).toBe(true);
+            expect([...masks].sort()).toEqual([0, 1]);
+          } else {
+            expect(
+              tints.every((v) => v === 1),
+              `${o.name} tint`,
+            ).toBe(true);
+            expect([...masks], `${o.name} mask`).toEqual([0]);
+          }
+        }
+        stable.dispose();
+      }
     });
 
     it('gives every box its own halter colour and leaves the geometry alone', () => {
