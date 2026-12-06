@@ -14,6 +14,21 @@ const FAMILIES = [
   [/^[LR](forearm|fcannon|fpastern|tibia|hcannon|hpastern)$/, 'leg'],
 ];
 
+/** The bone (index) with the largest skin weight at vertex i, and that weight. */
+export function dominantBone(geometry, i) {
+  const { skinIndex, skinWeight } = geometry.attributes;
+  let best = 0;
+  let weight = -1;
+  for (let k = 0; k < 4; k++) {
+    const w = skinWeight.getComponent(i, k);
+    if (w > weight) {
+      weight = w;
+      best = skinIndex.getComponent(i, k);
+    }
+  }
+  return { best, weight };
+}
+
 /**
  * The family of every vertex of a body geometry: 'trunk' (the torso loft), 'upper' (the top of the
  * legs: shoulder and haunch, partly inside the torso), 'neck', 'head', 'leg', 'hoof', 'mane',
@@ -21,22 +36,14 @@ const FAMILIES = [
  * largest weight and the material weights (aMat: long hair, hoof, eye, inner ear).
  */
 export function vertexFamilies(geometry, boneNames, level) {
-  const { skinIndex, skinWeight, aMat } = geometry.attributes;
+  const { aMat } = geometry.attributes;
   // the torso loft is the first part of the body: two poles and (rings + 5) rings of vertices
   const [rings, radial] = DETAIL[level].torso;
   const torsoVertices = 2 + (rings + 5) * radial;
   const rest = geometry.attributes.aRest;
   const out = new Array(aMat.count);
   for (let i = 0; i < aMat.count; i++) {
-    let best = 0;
-    let weight = -1;
-    for (let k = 0; k < 4; k++) {
-      const w = skinWeight.getComponent(i, k);
-      if (w > weight) {
-        weight = w;
-        best = skinIndex.getComponent(i, k);
-      }
-    }
+    const { best } = dominantBone(geometry, i);
     const bone = boneNames[best];
     if (aMat.getComponent(i, 2) > 0.5 || aMat.getComponent(i, 3) > 0.5) out[i] = 'eye';
     else if (aMat.getComponent(i, 0) > 0.5) out[i] = rest.getComponent(i, 2) >= 0 ? 'mane' : 'tail';

@@ -107,6 +107,20 @@ describe('material: the care program', () => {
     expect(text).toContain('totalEmissiveRadiance += hzShineAdd');
   });
 
+  it('applies the face strip factor to the dust of the head only, with the front-ness first', () => {
+    const material = createCoatMaterial('high', createCoatUniforms({ care: true }), { care: true });
+    const text = compile(material).fragmentShader;
+    expect(text).toContain(
+      `if (spot == ${SPOT.head}) dust *= mix(1.0, ${glslFloat(DIRT.faceFront)}, hzFaceStrip(vFace.z, vFace.y));`,
+    );
+    expect(text.match(/hzFaceStrip\(/g)).toHaveLength(2); // the definition and this one call
+    // the dust is mixed first and the mud on top of it, and both take the gloss away together
+    const dust = text.indexOf('col = mix(col, hzDustColor, dust);');
+    const mud = text.indexOf('col = mix(col, hzDirtColor, mud);');
+    expect(dust).toBeGreaterThan(0);
+    expect(mud).toBeGreaterThan(dust);
+  });
+
   it('writes the dust opacity of mane and tail into the shader text', () => {
     const material = createCoatMaterial('high', createCoatUniforms({ care: true }), { care: true });
     const text = compile(material).fragmentShader;
@@ -123,9 +137,11 @@ describe('material: the care program', () => {
         /float n01 = hzNoise\(p \* ([\d.]+) \+ vec3\(5\.1, 2\.3, 9\.7\)\)/,
       );
       expect(dirtNoise?.[1], level).toBe(glslFloat(DIRT.scale));
-      // no fine octave, no crumbs, and nothing in the dirt that depends on the level
-      expect(text, level).not.toContain('crumb');
-      expect(text, level).not.toMatch(/float sd = /);
+      // the care function calls the noise three times in all (wet strands, lather, dirt): the dirt
+      // has this one octave and no other, whatever the level
+      const care = text.slice(text.indexOf('vec3 horseCare(vec3 col)'));
+      expect(care.match(/hzNoise\(/g), level).toHaveLength(3);
+      expect(care.match(/n01/g)?.length, level).toBeGreaterThan(0);
       // and the define that decides which part is compiled belongs to low only
       expect(material.defines.HORSE_LOW, level).toBe(level === 'low' ? '' : undefined);
     }

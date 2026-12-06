@@ -55,7 +55,6 @@ export const SPOT_ZONES = Object.freeze({
   legMargin: 0.03,
   legMaxZ: 0.92,
   head: Object.freeze({ y: 2.05, z: 1.41, ny: 0.69, nz: 0.72, d: -0.02 }),
-  legTop: LEG_TOP,
 });
 
 /** y of the belly line at z (the legs hang below it); constant beyond the ends of the table. */
@@ -337,6 +336,10 @@ const vec3 hzDustColor = ${glslVec3(DUST_COLOR)};
 // leather rubs: girth, the strip below the crest where the reins lie, the front rim of the saddle area
 // (one soft band each, no streaks, no stripes and no spots: the noise only thins the band)
 
+// the soft union of fields (0..1): where two of them overlap they add up without a crease, so the
+// damp areas blend into one (a max would leave a visible edge where one field takes over)
+const union = (...fields) => 1 - fields.reduce((rest, v) => rest * (1 - v), 1);
+
 const band = (v, lo, hi, e) => smoothstep(lo - e, lo + e, v) * (1 - smoothstep(hi - e, hi + e, v));
 
 export const SWEAT = Object.freeze({
@@ -346,8 +349,8 @@ export const SWEAT = Object.freeze({
   specGain: 0.45,
   foam: Object.freeze([0.93, 0.9, 0.8]),
   // the share of the lather on a light and on a dark coat (cream white shows far more on black)
-  foamOpacity: 0.28,
-  foamOpacityDark: 0.03,
+  foamOpacity: 0.34,
+  foamOpacityDark: 0.04,
   // the lather is one soft band where the leather rubs; a single low-frequency noise octave
   // (`foamScale` per metre, features of about 15 cm) only thins it by up to `foamMottle` and never
   // switches it off: no thresholds, so no separate spots can form; `foamRamp`: the sweat amount over
@@ -368,8 +371,8 @@ export const SWEAT = Object.freeze({
   crest: Object.freeze({ y0: 1.66, z0: 0.7, slope: 0.72 }),
   saddle: Object.freeze({
     z0: -0.3,
-    z1: 0.55,
-    edge: 0.12,
+    z1: 0.64,
+    edge: 0.14,
     y0: 1.0,
     y1: 1.25,
     rim: 0.05,
@@ -381,16 +384,16 @@ export const SWEAT = Object.freeze({
     z0: 0.29,
     z1: 0.39,
     edge: 0.08,
-    low: Object.freeze([0.04, 0.2]),
+    low: Object.freeze([0.12, 0.4]),
     high: Object.freeze([1.2, 1.45]),
-    foamLow: Object.freeze([0.2, 0.4]),
+    foamLow: Object.freeze([0.3, 0.5]),
   }),
   // the sides of the neck: from the crest down (`depth`: where the sweat fades out, metres below the
   // crest); the lather is a strip of `foamDepth` below the crest, where the reins rub
   neck: Object.freeze({
-    z0: 0.62,
+    z0: 0.5,
     z1: 1.28,
-    edge: 0.1,
+    edge: 0.12,
     x0: 0.02,
     x1: 0.06,
     depth: Object.freeze([0.14, 0.34]),
@@ -399,7 +402,7 @@ export const SWEAT = Object.freeze({
   }),
   // the chest is a soft ellipse above the point of shoulder and the elbow (a convex joint, lit hard):
   // no corner can show; `inner` / 1 are the limits of the fall-off in the squared, scaled distance
-  chest: Object.freeze({ z: 0.8, y: 1.33, rz: 0.16, ry: 0.22, inner: 0.25 }),
+  chest: Object.freeze({ z: 0.8, y: 1.33, rz: 0.2, ry: 0.28, inner: 0 }),
   // the sweat fades out towards the top of the legs (heights above the belly line, in metres): the
   // leg spots carry none, so without the fade the mask would end in a hard edge
   legFade: Object.freeze([-0.03, 0.12]),
@@ -436,10 +439,10 @@ function sweatParts(rest, mat, face) {
   const girthFoam = girth * (1 - smoothstep(top + G.foamLow[0], top + G.foamLow[1], y));
   const fade = smoothstep(top + SWEAT.legFade[0], top + SWEAT.legFade[1], y);
   return {
-    mask: Math.max(pad, girth, neck, chest) * fade,
+    mask: union(pad, girth, neck, chest) * fade,
     foam: Math.max(girthFoam, neckFoam, rim) * fade,
     // the chest only darkens: the sheen on the convex point of shoulder reads as a white blob
-    sheen: Math.max(pad, girth, neck) * fade,
+    sheen: union(pad, girth, neck) * fade,
   };
 }
 
@@ -510,8 +513,9 @@ vec3 hzSweatZone(vec3 p, int spot){
   float rim = pad * smoothstep(${g(SWEAT.saddle.z1 - SWEAT.saddle.rim - SWEAT.saddle.rimEdge)}, ${g(SWEAT.saddle.z1 - SWEAT.saddle.rim + SWEAT.saddle.rimEdge)}, p.z);
   float girthFoam = girth * (1.0 - smoothstep(top + ${g(SWEAT.girth.foamLow[0])}, top + ${g(SWEAT.girth.foamLow[1])}, p.y));
   float fade = smoothstep(top + ${g(SWEAT.legFade[0])}, top + ${g(SWEAT.legFade[1])}, p.y);
-  float mask = max(max(pad, girth), max(neck, chest)) * fade;
-  return vec3(mask, min(max(max(girthFoam, neckFoam), rim) * fade, mask), max(max(pad, girth), neck) * fade);
+  float mask = (1.0 - (1.0 - pad) * (1.0 - girth) * (1.0 - neck) * (1.0 - chest)) * fade;
+  float sheen = (1.0 - (1.0 - pad) * (1.0 - girth) * (1.0 - neck)) * fade;
+  return vec3(mask, min(max(max(girthFoam, neckFoam), rim) * fade, mask), sheen);
 }
 `;
 
@@ -533,9 +537,9 @@ export const WET = Object.freeze({
   // highlight only shows when it is strong. `faceFront`: factor on the shine at the front of the
   // face, so no stripe forms along the nose bridge and the markings stay as they are. `longHair`:
   // factor on the gloss of mane and tail (a sharp hair corner must not flash white).
-  roughness: 0.18,
+  roughness: 0.45,
   specPower: 90,
-  specGain: 0.12,
+  specGain: 0.14,
   specGainShine: 0.45,
   broadPower: 16,
   broadGain: 0,
@@ -575,8 +579,9 @@ vec3 hzSoaked(vec3 dry){
 export const SHINE = Object.freeze({ riseS: 0.4, holdUntilS: 2.5, endS: 5.0 });
 
 // The rise is mostly linear (a pure smoothstep over 0.4 s changes by more than 0.05 in one frame at
-// 60 fps): 70 percent linear, 30 percent smoothstep, steepest 2.9 per second.
-const rise = (x) => 0.7 * x + 0.3 * smoothstep(0, 1, x);
+// 60 fps): 85 percent linear, 15 percent smoothstep, steepest 2.7 per second (a frame changes the
+// level by 0.045 at most, which leaves room for the shading to be a little steeper than the level).
+const rise = (x) => 0.85 * x + 0.15 * smoothstep(0, 1, x);
 
 /** The shine (0..1) `t` seconds after it was started. */
 export function shineLevel(t) {

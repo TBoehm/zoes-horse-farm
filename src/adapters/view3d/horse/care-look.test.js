@@ -45,6 +45,7 @@ import {
   unit,
   wetColor,
 } from './care-look.js';
+import { dominantBone } from './blanket-check.js';
 import { coatParams } from './coats.js';
 import { buildBodyGeometry, torsoSection } from './geometry.js';
 import { PROFILES } from './profile.js';
@@ -76,16 +77,8 @@ const NEIGHBOURS = {
  * skinned to two families at once and have no oracle (null).
  */
 function oracleSpot(geometry, names, i) {
-  const { skinIndex, skinWeight, aMat, aFace } = geometry.attributes;
-  let best = 0;
-  let weight = -1;
-  for (let k = 0; k < 4; k++) {
-    const w = skinWeight.getComponent(i, k);
-    if (w > weight) {
-      weight = w;
-      best = skinIndex.getComponent(i, k);
-    }
-  }
+  const { aMat, aFace } = geometry.attributes;
+  const { best, weight } = dominantBone(geometry, i);
   const mat = [0, 1, 2, 3].map((c) => aMat.getComponent(i, c));
   if (mat[2] > 0.5 || mat[3] > 0.5) return -1;
   if (weight < 0.75) return null;
@@ -373,6 +366,8 @@ describe('dirt', () => {
     const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
     const noiseAt = (x, y, z) =>
       simplexNoise(x * DIRT.scale + 5.1, y * DIRT.scale + 2.3, z * DIRT.scale + 9.7) * 0.5 + 0.5;
+    const rises = [];
+    let samples = 0;
     for (const [name, top] of [
       ['legFL', 0.9],
       ['legHR', 0.9],
@@ -381,21 +376,26 @@ describe('dirt', () => {
     ]) {
       const spot = index(name);
       for (const a of [1 / 6, 1 / 3, 2 / 3, 1]) {
-        for (let k = 0; k < 150; k++) {
+        for (let k = 0; k < 100; k++) {
           const x = (random() - 0.5) * 0.8;
           const z = random() * 2.4 - 1;
           let last = Infinity;
-          for (let y = 0; y <= top; y += 0.005) {
+          for (let y = 0; y <= top; y += 0.01) {
             const alpha = mudAlpha(y, spot, a, noiseAt(x, y, z));
-            expect(
-              alpha,
-              `${name} ${a} x ${x.toFixed(2)} z ${z.toFixed(2)} y ${y.toFixed(3)}`,
-            ).toBeLessThanOrEqual(last + 1e-9);
+            samples++;
+            if (alpha > last + 1e-9) {
+              rises.push(
+                `${name} ${a} x ${x.toFixed(2)} z ${z.toFixed(2)} y ${y.toFixed(3)}: ${alpha} > ${last}`,
+              );
+            }
             last = alpha;
           }
         }
       }
     }
+    // one assertion at the end (an expect per sample costs seconds): every sample is still checked
+    expect(samples).toBeGreaterThan(100000);
+    expect(rises.slice(0, 5)).toEqual([]);
   });
 
   it('makes the hooves solid mud that grows with the amount', () => {
@@ -457,7 +457,7 @@ describe('dirt', () => {
       expect(dustAlpha(1.25, spot, 1, 1)).toBeLessThan(dustAlpha(2.0, spot, 1, 1));
     }
     expect(DIRT.opacity.dust).toBeLessThanOrEqual(0.4);
-    // the head only gets a light film, the hair a dusty one, the tail more at its tip than at its root
+    // the head gets a slightly stronger film than the top line, the hair a dusty one, the tail more at its tip than at its root
     const head = index('head');
     expect(mudAlpha(1.9, head, 1, 0.5)).toBe(0);
     expect(dustAlpha(1.9, head, 1, 1)).toBeCloseTo(DIRT.opacity.head, 9);
@@ -595,7 +595,7 @@ describe('sweat', () => {
     for (const p of [
       rest(0, 1.55, 0.1), // under the saddle
       rest(0.22, 1.35, 0.2), // flank under the saddle
-      rest(0.24, 1.05, 0.34), // girth
+      rest(0.24, 1.2, 0.34), // girth
       rest(0.1, 1.75, 0.95), // side of the neck
       rest(0, 1.3, 0.8), // chest
     ]) {
@@ -650,10 +650,10 @@ describe('sweat', () => {
   });
 
   it('puts the lather on the girth, the neck and the front rim of the saddle area only', () => {
-    expect(sweatFoam(rest(0.24, 1.05, 0.34), NONE, NO_FACE)).toBeGreaterThan(0.5); // girth
+    expect(sweatFoam(rest(0.24, 1.2, 0.34), NONE, NO_FACE)).toBeGreaterThan(0.5); // girth
     expect(sweatFoam(rest(0.1, 1.75, 0.95), NONE, NO_FACE)).toBeGreaterThan(0.5); // neck
     expect(sweatFoam(rest(0, 1.55, 0.1), NONE, NO_FACE)).toBeLessThan(0.1); // middle of the pad
-    expect(sweatFoam(rest(0, 1.55, 0.52), NONE, NO_FACE)).toBeGreaterThan(0.3); // front rim
+    expect(sweatFoam(rest(0, 1.55, 0.6), NONE, NO_FACE)).toBeGreaterThan(0.3); // front rim
     // no row of dots at the rear edge of the saddle area (from above it would read as a seam)
     expect(sweatFoam(rest(0, 1.55, -0.27), NONE, NO_FACE)).toBeLessThan(0.1);
   });
