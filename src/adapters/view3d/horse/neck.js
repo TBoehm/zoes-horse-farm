@@ -1,7 +1,7 @@
 // Neck shape data and the anchors of the mane bones (shared by geometry.js and skeleton.js).
 import * as THREE from 'three';
 import { REST } from './anatomy.js';
-import { curveFrames, nearestU, table } from './loft.js';
+import { curveFrames, nearestU, oval, table } from './loft.js';
 import { PROFILES } from './profile.js';
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -23,6 +23,12 @@ export const NECK = table([
   [0.85, 0.104, 0.135, 0.14, 0.55],
   [1.0, 0.098, 0.11, 0.13, 0.62],
 ]);
+
+/** Section of the neck at curve parameter u and angle a: [x, y] in the frame of the curve. */
+export function neckSection(u, a) {
+  const [w, up, down, upW] = NECK(u);
+  return oval(a, { w, up, down, upW, downW: 0.82, nUp: 2.2, nDown: 2.0 });
+}
 
 let curve = null;
 let joints = null;
@@ -48,7 +54,7 @@ export const MANE_SPLIT = MANE_U.slice(1).map((u, i) => (u + MANE_U[i]) / 2);
 export const MANE_BLEND = (MANE_U[1] - MANE_U[0]) / 2;
 
 /** Bone that carries the neck at curve parameter u. */
-function neckBoneAt(u) {
+export function neckBoneAt(u) {
   const j = neckJoints();
   const names = ['spineFront', 'neck1', 'neck2', 'neck3', 'head'];
   let k = 0;
