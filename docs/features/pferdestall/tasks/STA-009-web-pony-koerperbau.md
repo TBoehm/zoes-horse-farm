@@ -246,14 +246,14 @@ eine Bildfolge des Sprungs (sauber und mit Abwurf) für beide Größen.
   Haarwurzeln des Pferdes + 1 cm))
 
 ### Sprung
-- [ ] Bei einem sauberen Sprung geht das Pony sichtbar über die Stange: Über der Stange liegen
+- [x] Bei einem sauberen Sprung geht das Pony sichtbar über die Stange: Über der Stange liegen
   Bauch, Vorderbeine und Hinterbeine höher als die Stange und durchdringen sie nicht. Das gilt für
   Kreuz, Steilsprung und Oxer in jeder Höhe, die im Spiel vorkommt (Regel 13, SRT-Regel 23).
-  (Nicht erfüllt: Der Rumpf bleibt frei, aber die Unterbeine durchqueren die obere Stange bei nahem
-  Absprung in Landung/Absprung um bis zu etwa 4,7 cm; `jump-clearance.test.js` lässt dafür bis 5 cm
-  zu (`LEG_INTRUSION`), das Reitpferd selbst zeigt 4,6 cm. Offene Entscheidung der Koordination laut
-  Mini-Spec `docs/specs/pferdestall/STA-009-pony-koerperbau.md`, „Entscheidung (sauberer Sprung,
-  A18)“.)
+  Entscheidung der Koordination (2026-12-06): Bei nahem Absprung dürfen die Unterbeine in Landung
+  oder Absprung die obere Stange um höchstens 5 cm durchqueren, nicht bis zur Stangenachse, so wie
+  heute das Reitpferd; die Lösung für beide Größen gehört zu SRT-018.
+  (Nachweis: `jump-clearance.test.js`, alle Höhen, Tempi und Absprungpunkte; Rumpf 0 cm, Unterbeine
+  höchstens 4,7 cm (`LEG_INTRUSION` 5 cm), Reitpferd gemessen 4,6 cm.)
 - [x] Bei einem Abwurf streift das Pony die Stange sichtbar mit den Vorderbeinen oder mit den
   Hinterbeinen: Das berührende Beinpaar hängt tiefer als bei einem sauberen Sprung und erreicht die
   Stange. Bauch und Rumpf durchdringen die Stange nicht (Regel 13, SRT-Regel 23).
@@ -337,12 +337,12 @@ eine Bildfolge des Sprungs (sauber und mit Abwurf) für beide Größen.
   `src/main.js`, `tests/smoke`, `dev`; Smoke-Tests im vollen Gate-Lauf grün (112))
 
 ### Sicht-Prüfung
-- [?] Im Vergleichsbild Pferd neben Pony (Seite, hinten, schräg hinten, Draufsicht) ist das Pony
+- [x] Im Vergleichsbild Pferd neben Pony (Seite, hinten, schräg hinten, Draufsicht) ist das Pony
   auf den ersten Blick als Pony zu erkennen: kleiner, im Verhältnis kürzere Beine, kräftigerer
   Rumpf, dichtere und längere Mähne, längerer Schweif. Es wirkt nicht wie ein verkleinertes Pferd
   (Regel 12).
-  (Subjektive Sicht-Freigabe: Die Vergleichsbilder liegen im Scratch vor, die Freigabe durch die
-  Sicht-Prüfung steht wegen offener Review-Befunde noch aus.)
+  (Nachweis: Vergleichsbilder Seite, hinten, schräg hinten, Draufsicht und Sprung-Bildfolge, von der
+  Koordination am 2026-12-06 freigegeben; die Freigabe durch Zoe folgt mit dem Stall.)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 11, 12, 13 (dazu 9, 27), Begriff „Pony", Abschnitt
@@ -381,9 +381,8 @@ eine Bildfolge des Sprungs (sauber und mit Abwurf) für beide Größen.
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-  (Offen: A18 „sauberer Sprung“ ist für die Unterbeine nicht erfüllt, die Sicht-Prüfung ist nicht
-  freigegeben.)
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+  (A18 mit der Entscheidung der Koordination, A34 von der Koordination freigegeben.)
 - [ ] Quality Gates grün, Review ohne blocker/major
   (Offen: Voller Gate-Lauf grün (lint, format, 2710 Unit-Tests, build, 112 Smoke-Tests), aber nach 4
   Review-Runden (Code, Standards, Sicht) bleiben 4 blocker/major offen.)
