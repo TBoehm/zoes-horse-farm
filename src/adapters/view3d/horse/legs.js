@@ -19,6 +19,7 @@
 // Leg index: 0 = LF, 1 = RF, 2 = LH, 3 = RH. dz is the fore/aft offset of the hoof in model space.
 import {
   GAITS,
+  HORSE_SCALE,
   legPhase,
   liftScaleFor,
   offsetsFor,
@@ -55,6 +56,7 @@ const FREEZE_SPEED = 0.1; // m/s: below this a stopped horse plants its legs
 // instead of stretching the stride (real horses do the same).
 const REACH_TRAVEL = 0.85;
 const MAX_TRAVEL = REACH_TRAVEL * 1.1; // m: the planted hoof never goes further than this
+// (all lengths of this model are those of the horse; model.scale.len makes them those of a size)
 
 const CONTACT_Y = 0.004; // m: lower than this the hoof counts as on the ground
 const MIN_PEAK = 0.02; // m: a swing lower than this does not make a footfall (stepping in place)
@@ -89,8 +91,9 @@ function createLeg() {
   };
 }
 
-export function createLegModel() {
+export function createLegModel(scale = HORSE_SCALE) {
   return {
+    scale,
     legs: [0, 1, 2, 3].map(createLeg),
     fn: 1, // cadence of the commanded gait (strides/s)
     duty: 0.6,
@@ -126,19 +129,20 @@ export function blendGait(model, w, v, vf, dt = 0) {
   for (let i = 0; i < 4; i++) P.c[i] = P.lift[i] = P.flex[i] = P.past[i] = 0;
   let duty = 0;
   let fn = 0;
+  const len = model.scale.len;
   for (const g of MOVING_GAITS) {
     const wg = w[g];
     if (wg < 1e-4) continue;
     const G = GAITS[g];
     const ls = liftScaleFor(g, v);
     P.S += wg;
-    const f = G.freq(vf);
-    duty += wg * Math.min(G.duty(v), (REACH_TRAVEL * f) / Math.max(v, 1e-3));
+    const f = G.freq(vf) * model.scale.cadence;
+    duty += wg * Math.min(G.duty(v), (REACH_TRAVEL * model.scale.len * f) / Math.max(v, 1e-3));
     fn += wg * f;
-    P.sink += wg * G.sink;
+    P.sink += wg * G.sink * len;
     for (let i = 0; i < 4; i++) {
-      P.c[i] += wg * G.center[i];
-      P.lift[i] += wg * G.lift[i] * ls;
+      P.c[i] += wg * G.center[i] * len;
+      P.lift[i] += wg * G.lift[i] * len * ls;
       P.flex[i] += wg * G.flex[i] * ls;
       P.past[i] += wg * G.past[i] * ls;
     }
@@ -182,15 +186,16 @@ export function blendGait(model, w, v, vf, dt = 0) {
 export function stepLegs(model, input, dt, falls) {
   const { w, v, moving } = input;
   const P = model.blend; // blendGait() has been called for this frame
-  const strideNow = P.S >= 1e-4 ? Math.min(REACH_TRAVEL, (model.duty * v) / model.fn) : 0;
+  const len = model.scale.len;
+  const strideNow = P.S >= 1e-4 ? Math.min(REACH_TRAVEL * len, (model.duty * v) / model.fn) : 0;
   model.stride += (strideNow - model.stride) * (dt > 0 ? 1 - Math.exp(-dt / SHAPE_TAU) : 1);
   const stride = model.stride;
   model.vsm += (input.vs - model.vsm) * (dt > 0 ? 1 - Math.exp(-dt / SHAPE_TAU) : 1);
   const offsets = offsetsFor(input.gait, input.lead);
-  const baseSink = w.halt * HALT_SINK;
+  const baseSink = w.halt * HALT_SINK * len;
   for (let i = 0; i < 4; i++) {
     const leg = model.legs[i];
-    if (leg.squaring) stepSquare(leg, dt, baseSink);
+    if (leg.squaring) stepSquare(leg, dt, baseSink, len);
     else stepCycle(model, leg, i, input, offsets, stride, baseSink, dt, falls);
     const lifted = leg.y >= CONTACT_Y;
     leg.stance = !lifted;
@@ -199,7 +204,7 @@ export function stepLegs(model, input, dt, falls) {
   // bring a leg that stands away from the neutral position square, one at a time
   if (!moving && v < SQUARE.maxSpeed && allPlanted(model.legs)) {
     let worst = -1;
-    let best = SQUARE.minOffset;
+    let best = SQUARE.minOffset * len;
     for (let i = 0; i < 4; i++) {
       const off = Math.abs(model.legs[i].dz);
       if (off > best) {
@@ -222,11 +227,11 @@ export function allPlanted(legs) {
   return true;
 }
 
-function stepSquare(leg, dt, baseSink) {
+function stepSquare(leg, dt, baseSink, len) {
   leg.squareT += dt;
   const u = clamp(leg.squareT / SQUARE.time, 0, 1);
   leg.dz = leg.squareFrom * (1 - swingTravel(u));
-  leg.y = SQUARE.lift * swingLift(u);
+  leg.y = SQUARE.lift * len * swingLift(u);
   leg.flex = SQUARE.flex * swingFlex(u);
   leg.past = SQUARE.past * swingPast(u);
   leg.sink = baseSink;
@@ -248,8 +253,11 @@ function stepCycle(model, leg, i, input, offsets, stride, baseSink, dt, falls) {
   const d = model.duty;
   const fn = model.fn;
   const c = P.c[i];
+  const len = model.scale.len;
   // the hoof stays where it is on the ground, so it moves back by what the body travels
-  if (leg.inStance) leg.travel = clamp(leg.travel + input.vs * dt, -MAX_TRAVEL, MAX_TRAVEL);
+  if (leg.inStance) {
+    leg.travel = clamp(leg.travel + input.vs * dt, -MAX_TRAVEL * len, MAX_TRAVEL * len);
+  }
 
   // 1. phase: follow the commanded gait; at halt only a step in progress is finished
   let rate = 0;
@@ -281,7 +289,7 @@ function stepCycle(model, leg, i, input, offsets, stride, baseSink, dt, falls) {
     // lift-off at the end of the stance, or when the hoof is as far back as the leg reaches
     // (e.g. when the horse sets off faster than its legs were prepared for)
     const rear = sgn * (leg.anchor - leg.travel - c);
-    if (q >= d || rear < -REACH_TRAVEL / 2) {
+    if (q >= d || rear < (-REACH_TRAVEL * len) / 2) {
       leg.inStance = false;
       leg.from = leg.anchor - leg.travel;
       leg.peak = 0;

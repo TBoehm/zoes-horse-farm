@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { REST } from './anatomy.js';
 import { curveFrames, nearestU, table } from './loft.js';
+import { PROFILES } from './profile.js';
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
@@ -58,16 +59,35 @@ function neckBoneAt(u) {
 /**
  * Anchors of the mane bones on the crest: { name, parent, position (model space), quaternion }.
  * The bone frame has z along the neck, y towards the crest and x sideways, so a rotation about z
- * lifts the hair off the neck and a rotation about x swings it along the neck.
+ * lifts the hair off the neck and a rotation about x swings it along the neck. For a profile with
+ * a `place` map (the pony) the anchor is placed and the frame follows the placed neck: z along the
+ * placed neck curve, y towards the placed crest.
  */
-export function maneAnchors() {
+export function maneAnchors(profile = PROFILES.horse) {
   const c = neckCurve();
   const frames = curveFrames(c);
   return MANE_U.map((u, i) => {
     const f = frames(u);
     const crest = NECK(u)[1];
-    const position = f.o.clone().addScaledVector(f.n, crest * 0.92);
-    const m = new THREE.Matrix4().makeBasis(f.b, f.n, f.t);
+    const reference = f.o.clone().addScaledVector(f.n, crest * 0.92);
+    let position = reference;
+    let basis = [f.b, f.n, f.t];
+    if (profile.place) {
+      const at = (p) =>
+        V(Object.values(profile.place({ x: p.x, y: p.y, z: p.z }, { x: 0, y: 0, z: 0 })));
+      position = at(reference);
+      // the image of a direction: central difference of the map
+      const e = 0.01;
+      const image = (d) =>
+        at(reference.clone().addScaledVector(d, e)).sub(
+          at(reference.clone().addScaledVector(d, -e)),
+        );
+      const t = image(f.t).normalize();
+      const n = image(f.n);
+      n.addScaledVector(t, -n.dot(t)).normalize();
+      basis = [new THREE.Vector3().crossVectors(n, t).normalize(), n, t];
+    }
+    const m = new THREE.Matrix4().makeBasis(basis[0], basis[1], basis[2]);
     return {
       name: `mane${i + 1}`,
       parent: neckBoneAt(u),

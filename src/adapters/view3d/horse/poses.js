@@ -3,6 +3,7 @@
 // in the local frame of the leg's parent bone (i.e. body-relative), plus flexions.
 import { clamp } from '../../../shared/math.js';
 import { REST } from './anatomy.js';
+import { PROFILES } from './profile.js';
 
 export const POSE_KEYS = [
   'pitch', // body pitch, + = nose down (rad)
@@ -16,6 +17,7 @@ export const POSE_KEYS = [
 const LEG_KEYS = ['dz', 'dy', 'flex', 'past'];
 export const LEG_OFFSET = POSE_KEYS.length;
 export const POSE_SIZE = POSE_KEYS.length + 4 * LEG_KEYS.length;
+const PIVOT = POSE_KEYS.indexOf('pivot');
 
 function pose(base, legs) {
   const v = new Array(POSE_SIZE).fill(0);
@@ -91,6 +93,60 @@ export const STOP_POSE = pose(
   ],
 );
 
+// --- sizes (STA-009) -----------------------------------------------------------------------------
+// The key poses above are those of the horse. A profile gets its own copy: the fore/aft offsets of
+// the hooves go with the length of the body (BODY_Z of profile.js, the ratio of the placed to the
+// reference z of the hooves), the heights with the length of the legs (profile.legScale), the pivot
+// of the body pitch with the length; angles stay. `profile.jump.hindLift` raises the hind hooves
+// in the flight (keys J = 1.5, 2.0, 2.5) so that the shorter pony body clears the pole.
+const LIFT_KEYS = [3, 4, 5];
+const sizedPoses = new WeakMap();
+
+function scalePose(pose, sz, len) {
+  const out = pose.slice();
+  out[PIVOT] *= sz;
+  for (let leg = 0; leg < 4; leg++) {
+    const o = LEG_OFFSET + leg * 4;
+    out[o] *= sz;
+    out[o + 1] *= len;
+  }
+  return out;
+}
+
+/**
+ * Key poses, stop pose and the reference points of the hooves for a profile:
+ * { jumpKeys, stopPose, restZ (per leg), originZ, reachMin }. For the horse these are the module
+ * constants themselves.
+ */
+export function posesFor(profile = PROFILES.horse) {
+  if (profile === PROFILES.horse) return HORSE_POSES;
+  let set = sizedPoses.get(profile);
+  if (!set) {
+    const restZ = restZOf(profile.rest);
+    const sz = restZ[0] / REST_Z[0];
+    const len = profile.legScale;
+    const jumpKeys = JUMP_KEYS.map((pose, k) => {
+      const out = scalePose(pose, sz, len);
+      if (LIFT_KEYS.includes(k)) {
+        for (const leg of [2, 3]) out[LEG_OFFSET + leg * 4 + 1] += profile.jump.hindLift;
+      }
+      return out;
+    });
+    set = Object.freeze({
+      jumpKeys,
+      stopPose: scalePose(STOP_POSE, sz, len),
+      restZ,
+      originZ: restZ[0],
+      reachMin: Object.freeze({
+        front: CONTACT_REACH_MIN.front * len,
+        hind: CONTACT_REACH_MIN.hind * len,
+      }),
+    });
+    sizedPoses.set(profile, set);
+  }
+  return set;
+}
+
 /** Phase + progress → continuous jump parameter J ∈ [0, 3]. */
 export function jumpParam(jump) {
   if (!jump) return 0;
@@ -149,9 +205,22 @@ const CONTACT_PITCH_SLEW = 8;
 // lowest leg pose height (m above the rest hoof) the legs reach down to in the contact pose: a
 // foreleg cannot stretch fully in the air (soft reach zone in index.js), a hind leg can
 const CONTACT_REACH_MIN = { front: 0.14, hind: -0.03 };
-const REST_Z = [REST.front.hoof[2], REST.front.hoof[2], REST.hind.hoof[2], REST.hind.hoof[2]];
+const restZOf = (rest) => [
+  rest.front.hoof[2],
+  rest.front.hoof[2],
+  rest.hind.hoof[2],
+  rest.hind.hoof[2],
+];
+const REST_Z = restZOf(REST);
 // the horse object origin is the ground under the front hooves at rest
 const ORIGIN_Z = REST.front.hoof[2];
+const HORSE_POSES = Object.freeze({
+  jumpKeys: JUMP_KEYS,
+  stopPose: STOP_POSE,
+  restZ: REST_Z,
+  originZ: ORIGIN_Z,
+  reachMin: CONTACT_REACH_MIN,
+});
 
 /** Time state of the contact pose of one horse (reset it when no knocked jump runs). */
 export function createContactState() {
@@ -198,14 +267,14 @@ export function contactRelease(t, duration = CONTACT_RELEASE) {
  * turns the leg pose about the ground pivot, as the body is placed in index.js. `w`: weight of the
  * pose in the body (pitch and pivot count by this much).
  */
-export function hoofPoint(pose, leg, out = { along: 0, height: 0 }, w = 1) {
+export function hoofPoint(pose, leg, out = { along: 0, height: 0 }, w = 1, set = HORSE_POSES) {
   const p = pose[0] * w;
   const piv = pose[6] * w;
   const o = LEG_OFFSET + leg * 4;
   const yb = pose[o + 1];
-  const zb = REST_Z[leg] + pose[o] - piv;
+  const zb = set.restZ[leg] + pose[o] - piv;
   out.height = yb * Math.cos(p) - zb * Math.sin(p);
-  out.along = piv + yb * Math.sin(p) + zb * Math.cos(p) - ORIGIN_Z;
+  out.along = piv + yb * Math.sin(p) + zb * Math.cos(p) - set.originZ;
   return out;
 }
 
@@ -220,8 +289,9 @@ export function hoofPoint(pose, leg, out = { along: 0, height: 0 }, w = 1) {
  * @param {{group: 'front'|'hind', J: number, Jc: number, top: number, y: number, offset: number,
  *   w?: number}} c
  * @param {{state: {sinceFall: number, pitch: number|null, e: number}, dt: number, fallen: boolean}} [time]
+ * @param {object} [set] posesFor(profile): the reference points of the hooves of the size
  */
-export function applyContact(out, c, time = null) {
+export function applyContact(out, c, time = null, set = HORSE_POSES) {
   const legs = CONTACT_LEGS[c.group];
   if (!legs) return out;
   const w = c.w ?? 1;
@@ -239,18 +309,18 @@ export function applyContact(out, c, time = null) {
   // wanted hoof points (relative to the ground pivot frame, before the pitch is changed)
   const p0 = out[0];
   const want = legs.map((leg) => {
-    const nat = hoofPoint(out, leg, undefined, w);
+    const nat = hoofPoint(out, leg, undefined, w, set);
     return {
       leg,
       dyNat: out[LEG_OFFSET + leg * 4 + 1],
       h: nat.height + (c.top - CONTACT_SINK - c.y - nat.height) * e,
-      a: nat.along + (c.offset - nat.along) * e + ORIGIN_Z - piv,
+      a: nat.along + (c.offset - nat.along) * e + set.originZ - piv,
     };
   });
   // A nose-up pitch lifts the forelegs so far that they cannot reach down to the pole: flatten the
   // body just enough for the hooves to get there (at most fully, towards 0).
   let k = 1;
-  const reachMin = CONTACT_REACH_MIN[c.group];
+  const reachMin = set.reachMin[c.group];
   if (e > 0 && Math.min(...want.map((q) => bodyDy(q, p0 * w))) < reachMin) {
     let lo = 0;
     let hi = 1;
@@ -276,7 +346,7 @@ export function applyContact(out, c, time = null) {
   for (const q of want) {
     const o = LEG_OFFSET + q.leg * 4;
     const dy = bodyDy(q, pa);
-    out[o] = -q.h * sp + q.a * cp - (REST_Z[q.leg] - piv);
+    out[o] = -q.h * sp + q.a * cp - (set.restZ[q.leg] - piv);
     out[o + 1] = dy;
     // the leg unfolds as far as the hoof comes down
     const f1 = smooth01((q.dyNat - 0.02) / 0.18);

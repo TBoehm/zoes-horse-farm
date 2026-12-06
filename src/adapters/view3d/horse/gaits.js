@@ -19,6 +19,20 @@ const BACK_REF_SPEED = TUNING.reinBack.maxSpeed;
 
 export const GAIT_KEYS = ['halt', 'walk', 'trot', 'canter', 'back'];
 
+/**
+ * Size of the horse in the motion model (STA-009): the meters of the legs (lift, centre, sink, stride
+ * reach) go with `len` (leg length against the horse), the stride frequency with `cadence`
+ * (1 / √len, similar motion at equal Froude number). The horse has 1 and 1: multiplying by 1 leaves
+ * every value as it was. Angles and the pelvis do not change with the size.
+ */
+export const HORSE_SCALE = Object.freeze({ len: 1, cadence: 1 });
+
+/** The motion scale of a profile (profile.js). */
+export const scaleOf = (profile) =>
+  profile && profile.legScale !== 1
+    ? Object.freeze({ len: profile.legScale, cadence: profile.cadence })
+    : HORSE_SCALE;
+
 const powSafe = (x, e) => Math.pow(Math.max(x, 1e-4), e);
 
 export const GAITS = {
@@ -101,7 +115,7 @@ export function liftScaleFor(gait, v) {
   return 1;
 }
 
-/** Maximum hoof travel per stance phase (beyond that the leg would overextend). */
+/** Maximum hoof travel per stance phase (beyond that the leg would overextend; the horse's, m). */
 export const MAX_STANCE_TRAVEL = 1.15;
 
 export const legPhase = (phi, offset) => (((phi - offset) % 1) + 1) % 1;
@@ -112,10 +126,10 @@ export function offsetsFor(gait, lead) {
 }
 
 /** Blended stride frequency (Hz) for weights {walk, trot, canter, back} at speed v (≥ 0). */
-export function blendedFrequency(weights, v) {
+export function blendedFrequency(weights, v, scale = HORSE_SCALE) {
   let f = 0;
   for (const k of ['walk', 'trot', 'canter', 'back']) {
-    if (weights[k] > 0) f += weights[k] * GAITS[k].freq(v);
+    if (weights[k] > 0) f += weights[k] * GAITS[k].freq(v) * scale.cadence;
   }
   return f;
 }
@@ -125,12 +139,12 @@ export function blendedFrequency(weights, v) {
  * Returns dz (fore/aft relative to neutral, model space), y (lift), flex (carpus/hock flexion),
  * past (pastern fold), sink (fetlock drop), stance (true during the stance phase).
  */
-export function legSample(gait, leg, phi, v, f, lead = 1, out = {}) {
+export function legSample(gait, leg, phi, v, f, lead = 1, out = {}, scale = HORSE_SCALE) {
   const g = GAITS[gait];
   const d = g.duty(v);
   const p = legPhase(phi, offsetsFor(gait, lead)[leg]);
-  const L = f > 1e-4 ? Math.min(MAX_STANCE_TRAVEL, (d * v) / f) : 0;
-  const c = g.center[leg];
+  const L = f > 1e-4 ? Math.min(MAX_STANCE_TRAVEL * scale.len, (d * v) / f) : 0;
+  const c = g.center[leg] * scale.len;
   const liftScale = liftScaleFor(gait, v);
   if (p < d) {
     const u = p / d;
@@ -138,12 +152,12 @@ export function legSample(gait, leg, phi, v, f, lead = 1, out = {}) {
     out.y = 0;
     out.flex = 0;
     out.past = 0;
-    out.sink = g.sink * Math.sin(Math.PI * u);
+    out.sink = g.sink * scale.len * Math.sin(Math.PI * u);
     out.stance = true;
   } else {
     const u = (p - d) / (1 - d);
     out.dz = c - L / 2 + L * swingTravel(u);
-    out.y = g.lift[leg] * liftScale * swingLift(u);
+    out.y = g.lift[leg] * scale.len * liftScale * swingLift(u);
     out.flex = g.flex[leg] * liftScale * swingFlex(u);
     out.past = g.past[leg] * liftScale * swingPast(u);
     out.sink = 0;

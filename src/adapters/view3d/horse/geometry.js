@@ -19,6 +19,7 @@ import {
 } from './loft.js';
 import { blendSeamNormals } from './seam-normals.js';
 import { MANE_BLEND, MANE_SPLIT, MANE_U, NECK, neckCurve, neckJoints } from './neck.js';
+import { PROFILES } from './profile.js';
 import { EAR, EYE, HEAD, REST, SIDES, headPoint, lidPole } from './skeleton.js';
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
@@ -461,14 +462,18 @@ const TAILT = table([
   [1.0, 0.03],
 ]);
 
-function makeTail() {
-  const curve = new THREE.CatmullRomCurve3(TAIL_PTS.map(V), false, 'centripetal');
+function makeTail(hair) {
+  const curve = new THREE.CatmullRomCurve3(
+    [...TAIL_PTS, ...hair.tailExtra].map(V),
+    false,
+    'centripetal',
+  );
   const joints = REST.tail.map((p) => nearestU(curve, V(p)));
   const len = curve.getLength();
   return new Loft({
     frame: curveFrames(curve),
     section: (u, a) => {
-      const [r] = TAILT(u);
+      const r = TAILT(u)[0] * hair.tailRadius;
       const strands =
         1 +
         smoothstep(0.15, 0.4, u) * (0.08 * Math.sin(9 * a + 2 * u) + 0.05 * Math.sin(17 * a + 5));
@@ -491,25 +496,30 @@ function makeTail() {
  * The upper hind leg is a separate loft that cuts through the side of the torso. Its vertices
  * next to the torso take over the torso normals, so the cut line does not show as a seam.
  */
-function smoothThighSeam(geo, torsoVertices, thighRanges) {
+function smoothThighSeam(geo, ref, torsoVertices, thighRanges) {
   const pos = geo.attributes.position.array;
   const normals = geo.attributes.normal.array;
+  // which vertices count is decided in the reference space, the distances are those of the shape
   const anchors = [];
   for (let i = 0; i < torsoVertices; i++)
-    if (pos[i * 3 + 1] > 0.9 && pos[i * 3 + 2] < 0.1) anchors.push(i);
+    if (ref[i * 3 + 1] > 0.9 && ref[i * 3 + 2] < 0.1) anchors.push(i);
   const targets = [];
   for (const [from, to] of thighRanges) for (let i = from; i < to; i++) targets.push(i);
   blendSeamNormals(pos, normals, targets, anchors, {
     ...SEAM_BLEND,
-    fade: (i) => smoothstep(0.95, 1.2, pos[i * 3 + 1]),
+    fade: (i) => smoothstep(0.95, 1.2, ref[i * 3 + 1]),
   });
   geo.attributes.normal.needsUpdate = true;
 }
 
-/** Builds the coat geometry (skinned, one draw call). */
-export function buildBodyGeometry(boneIndex, level = 'medium') {
+/**
+ * Builds the coat geometry (skinned, one draw call). `profile` (profile.js) is the size: the
+ * shapes are those of the horse, a profile with a `place` map puts them in the space of its size.
+ */
+export function buildBodyGeometry(boneIndex, level = 'medium', profile = PROFILES.horse) {
   const D = DETAIL[level] || DETAIL.medium;
-  const b = new MeshBuilder(boneIndex, { aMat: 4, aFace: 3 });
+  const hair = profile.hair;
+  const b = new MeshBuilder(boneIndex, { aMat: 4, aFace: 3 }, { place: profile.place });
   b.setDefaults({ aMat: [0, 0, 0, 0], aFace: [-1, 0, 0] });
 
   const torso = makeTorso();
@@ -558,7 +568,7 @@ export function buildBodyGeometry(boneIndex, level = 'medium') {
   for (const side of SIDES) {
     const base = EAR.base(side);
     const dir = EAR.dir(side);
-    const tip = base.clone().addScaledVector(dir, EAR.length);
+    const tip = base.clone().addScaledVector(dir, EAR.length * profile.earScale);
     const p0 = base.clone().addScaledVector(dir, -0.03);
     const bone = side > 0 ? 'Lear' : 'Rear';
     const ear = new Loft({
@@ -610,11 +620,13 @@ export function buildBodyGeometry(boneIndex, level = 'medium') {
       const row = Math.round(su * mn);
       const u = lerp(0.07, 0.985, su);
       const jag = 0.12 * (hash(row) - 0.5) + 0.06 * Math.sin(row * 1.7);
-      const spread = (0.78 + jag) * lerp(0.55, 1, smoothstep(0, 0.12, su));
+      const spread = (0.78 + hair.maneFall + jag) * lerp(0.55, 1, smoothstep(0, 0.12, su));
       return [u, Math.PI / 2 - 0.14 + sv * (spread + 0.14)];
     },
     thickness: (su, sv) =>
-      (0.006 + 0.024 * (1 - sv) * (1 - 0.35 * sv)) * lerp(0.4, 1, smoothstep(0, 0.1, su)),
+      (0.006 + 0.024 * (1 - sv) * (1 - 0.35 * sv)) *
+      lerp(0.4, 1, smoothstep(0, 0.1, su)) *
+      hair.maneThickness,
     inset: -0.004,
     attrs: () => ({ aMat: [1, 0, 0, 0] }),
     weights: (u, a, p, su, sv) => {
@@ -630,10 +642,10 @@ export function buildBodyGeometry(boneIndex, level = 'medium') {
     nv: fv * 2,
     map: (su, sv) => {
       const col = Math.round(sv * fv * 2);
-      const sEnd = 0.1 + 0.025 * (hash(col + 7) - 0.5) - 0.03 * Math.abs(sv - 0.5);
+      const sEnd = hair.forelockEnd + 0.025 * (hash(col + 7) - 0.5) - 0.03 * Math.abs(sv - 0.5);
       return [headU(lerp(-0.035, sEnd, su)), Math.PI / 2 + (sv - 0.5) * 0.7];
     },
-    thickness: (su) => 0.003 + 0.009 * (1 - su * 0.7),
+    thickness: (su) => (0.003 + 0.009 * (1 - su * 0.7)) * hair.forelockThickness,
     inset: -0.003,
     attrs: () => ({ aMat: [1, 0, 0, 0] }),
     weights: (u, a, p, su) => {
@@ -643,7 +655,7 @@ export function buildBodyGeometry(boneIndex, level = 'medium') {
     },
   });
 
-  makeTail().build(b, {
+  makeTail(profile.hair).build(b, {
     uSamples: samples(D.tail[0]),
     radial: D.tail[1],
     capStart: { len: 0.03, rings: 1 },
@@ -651,8 +663,10 @@ export function buildBodyGeometry(boneIndex, level = 'medium') {
   });
 
   const geo = b.build();
-  smoothThighSeam(geo, torsoVertices, thighRanges);
-  geo.setAttribute('aRest', geo.attributes.position.clone());
+  smoothThighSeam(geo, b.ref, torsoVertices, thighRanges);
+  // the rest position of the shader patterns: the reference space, so coat and markings sit on the
+  // same places of the body at every size
+  geo.setAttribute('aRest', new THREE.BufferAttribute(new Float32Array(b.ref), 3));
   return geo;
 }
 
@@ -679,9 +693,9 @@ const lin = (c) => {
 
 const tuOf = (z) => (z - TZ0) / (TZ1 - TZ0);
 
-export function buildTackGeometry(boneIndex, level = 'medium') {
+export function buildTackGeometry(boneIndex, level = 'medium', profile = PROFILES.horse) {
   const D = DETAIL[level] || DETAIL.medium;
-  const b = new MeshBuilder(boneIndex, { color: 3 });
+  const b = new MeshBuilder(boneIndex, { color: 3 }, { place: profile.place });
   const C = Object.fromEntries(Object.entries(COL).map(([k, v]) => [k, lin(v)]));
   const torso = makeTorso();
   const head = makeHead();

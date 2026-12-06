@@ -3,7 +3,8 @@
 // The tests compare the table with the real geometries; when the geometry changes, the test fails
 // and the numbers here are corrected.
 //
-//   HORSE_GEOMETRY[size][part][detail] = { vertices, triangles, bytes }   (bytes = all attribute
+//   HORSE_GEOMETRY[size][part][detail] = { vertices, triangles, bytes }   (sizes 'horse', 'pony';
+//                                         bytes = all attribute
 //                                         buffers + index)
 //   horseTriangles({ size, tier, detail, tack })   triangles of one horse (without the rider)
 //   horseDrawCalls({ tier, tack })                 draw calls of one horse
@@ -31,6 +32,22 @@ export const HORSE_GEOMETRY = freeze({
       high: { vertices: 3678, triangles: 7240, bytes: 264120 },
     },
     // the low body baked in the calm pose: no skin attributes
+    calmBody: {
+      low: { vertices: 1681, triangles: 3202, bytes: 126796 },
+    },
+  },
+  // the pony is built from the same tables (profile.js): the same counts as the horse
+  pony: {
+    body: {
+      low: { vertices: 1681, triangles: 3202, bytes: 167140 },
+      medium: { vertices: 4310, triangles: 8330, bytes: 429260 },
+      high: { vertices: 8851, triangles: 17316, bytes: 882784 },
+    },
+    tack: {
+      low: { vertices: 650, triangles: 1228, bytes: 46368 },
+      medium: { vertices: 1728, triangles: 3364, bytes: 123864 },
+      high: { vertices: 3678, triangles: 7240, bytes: 264120 },
+    },
     calmBody: {
       low: { vertices: 1681, triangles: 3202, bytes: 126796 },
     },

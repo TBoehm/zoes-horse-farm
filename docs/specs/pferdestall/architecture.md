@@ -799,6 +799,47 @@ Festlegungen zur Pferde-Darstellung (STA-005):
   nutzt denselben Schalter. So sehen ruhige und volle Pferde im Stall gleich aus. Prüfung bei
   STA-010 und STA-013 (siehe dort).
 
+Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Profil an der Quelle"):
+
+- `horse/profile.js` (rein, kein three.js, kein Zustand): `PROFILES.horse`, `PROFILES.pony`
+  (tief eingefroren), `profileFor(size)` (unbekannte Größe → `horse`). Ein Profil nennt `size`,
+  `rest` (Ruhepose wie `REST` aus `anatomy.js`), `seat` (Sitzpunkt des Reiters), `place`, die
+  Haar-Werte (`hair`), die Bein- und Takt-Werte der Bewegung (`legScale`, `cadence`) und die
+  Sprung-Werte (`jump`). Das Pferd ist das Bezugs-Profil: `place === null`, alle Werte sind die
+  bisherigen Konstanten (das Reitpferd bleibt bitgleich).
+- „Geometrie-Tabellen je Größe" heißt: Die Form-Tabellen (Rumpf, Hals, Kopf, Beine, Sattelzeug)
+  gibt es einmal, im Bezugsraum des Pferdes. Das Pony entsteht beim Bau aus ihnen über
+  `place(p, out)`, eine glatte, umkehrbare Abbildung des Bezugsraums auf die Pony-Ruhelage
+  (Höhe je Band: Hufe, Beine kürzer, Körper darüber nur verschoben; Länge und Breite je eigener
+  Faktor; Kopf um das Genick verkleinert). `MeshBuilder` (`loft.js`) wendet sie auf jeden Punkt an,
+  bevor Normalen berechnet werden; Gewichte, Flächen-Orientierung und Naht-Glättung rechnen im
+  Bezugsraum. Mähne, Schopf und Schweif haben je Profil eigene Haar-Werte (Dicke, Fall, Länge),
+  aber dieselbe Zahl an Ringen und Segmenten: Ein Pony hat genau so viele Dreiecke wie ein Pferd.
+  Skelett, Bein-Rigs, Sitz, Zügel- und Ohr-Anker kommen aus `profile.rest` bzw. `place`; nichts
+  wird über `object.scale` skaliert.
+- `aRest` ist bei jeder Größe die Lage im Bezugsraum des Pferdes. Fellmuster, Abzeichen, gemalte
+  Wickel und alles, was STA-010 im Ruheraum festlegt (Schmutz-Flecken je Stelle, Aalstrich),
+  sitzen damit ohne eigene Pony-Werte an denselben Körperstellen. Neue Geometrie der Folge-Tickets
+  (Decke, Stall-Sattel) baut über `MeshBuilder` mit `place` des Profils.
+- Bewegung und Sprung: `createMotion({ rng, profile })`; Gangarten, Huf-Modell und Posen lesen
+  ihre Meter-Werte aus dem Profil (Vorgabe Pferd). Winkel bleiben gleich. Der Takt ist ein
+  Profil-Faktor (`cadence`); beim Pony ist er 1 (gemessen: ein höherer Takt verletzt die
+  Gelenk-Grenzen aus Regel 24), STA-015 darf ihn stellen. Die weiche Reichweite der Bein-IK hat
+  einen Profil-Faktor (`softReach`). Flughöhe, Zeitpunkt und Lage der Stangenberührung liefert die Reit-Simulation für
+  beide Größen gleich (R13); das Pony erreicht die Stange mit seinen eigenen Sprung-Werten.
+- Größenwechsel: `setAppearance({ size })` stellt Skelett-Ruhelage, Bindung, Rigs, Sitz, Anker und
+  Geometrie (Cache-Schlüssel mit der neuen Größe) sofort um und setzt das Tier in die ruhige Pose
+  der neuen Größe (frischer Animations-Zustand; ein ruhiges Pferd wird neu gebacken, eine laufende
+  Blende endet sofort in `calm`). Fellfarbe und Abzeichen bleiben. `horse.size` nennt `'pony'`.
+- Hüllkugel des Ponys: Radius und Mittelpunkt im Rig wie beim Pferd (2,3 m, `(0, 1,0, 0)`), im
+  Bezugssystem von `horse.object` also um den Bezugspunkt des Ponys verschoben.
+- `anatomy-metrics.js`: Die Mess-Funktionen nehmen zusätzlich ein Profil (Vorgabe Pferd, Werte
+  unverändert); neu `standingLength(size)` → `{ total, front, rear, rearTail }` in m (ruhige Pose,
+  Körper ohne Haar; `front`/`rear` vom Bezugspunkt der Reit-Simulation aus, `rearTail` mit
+  Schweif) und Haar-Maße. STA-015 prüft daran die Abstände je Größe.
+- `tests/support/knock-helper.js` nimmt `scenario.size` (Vorgabe `horse`); `knock.test.js` und
+  `continuity.test.js` laufen für beide Größen mit denselben Grenzen.
+
 ## Oberfläche (`ui/screens/stable/`)
 
 - `app.register('stable', factory)`; `app.go('stable', { entry })`. Der Bildschirm liefert

@@ -275,10 +275,19 @@ export function buildShell(builder, loft, opts) {
  * Normals are computed per part from its faces (smooth within a part).
  */
 export class MeshBuilder {
-  constructor(boneIndex, attrSpec = {}) {
+  /**
+   * options.place (STA-009): map of the reference space (the horse) to the space of another size,
+   * (p, out) → out. The vertices are stored placed (`pos`, normals and seams are computed from
+   * them), and the reference position is kept in `ref` (skin weights, the facing of a surface and
+   * the rest position of the shader patterns are read from it). Without it `ref` is `pos`.
+   */
+  constructor(boneIndex, attrSpec = {}, { place = null } = {}) {
     this.boneIndex = boneIndex;
     this.attrSpec = attrSpec; // name → itemSize
+    this.place = place;
     this.pos = [];
+    this.ref = place ? [] : this.pos;
+    this.placed = { x: 0, y: 0, z: 0 };
     this.skinIndex = [];
     this.skinWeight = [];
     this.attrs = {};
@@ -295,7 +304,13 @@ export class MeshBuilder {
 
   vertex(p, weights, attrs) {
     const id = this.pos.length / 3;
-    this.pos.push(p.x, p.y, p.z);
+    if (this.place) {
+      this.ref.push(p.x, p.y, p.z);
+      const q = this.place(p, this.placed);
+      this.pos.push(q.x, q.y, q.z);
+    } else {
+      this.pos.push(p.x, p.y, p.z);
+    }
     const list = (weights || [])
       .filter((w) => w[1] > 1e-4)
       .sort((a, b) => b[1] - a[1])
@@ -333,9 +348,9 @@ export class MeshBuilder {
     this.parts.push([start, this.index.length]);
   }
 
-  /** Sign: does face (a, b, c) point away from center? */
+  /** Sign: does face (a, b, c) point away from center (a point of the reference space)? */
   faceFacing(a, b, c, center) {
-    const P = this.pos;
+    const P = this.ref;
     const ax = P[a * 3];
     const ay = P[a * 3 + 1];
     const az = P[a * 3 + 2];
