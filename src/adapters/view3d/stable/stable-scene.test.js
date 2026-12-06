@@ -2,7 +2,7 @@
 // light, view into a box, same parts on every level, give-back and restore. No WebGL: a fake
 // renderer, the canvas double and the GPU stand-in of tests/support.
 import * as THREE from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { collectGpuObjects, createGpuEpoch, detachFromLostContext } from '../resilience.js';
 import { QUALITY_PRESETS } from '../quality.js';
@@ -10,7 +10,9 @@ import { STABLE_SEED, createRng } from '../textures.js';
 import { beddingLook } from './bedding.js';
 import { DECOR_SHAPES } from './decor.js';
 import { decorParts } from './decor-plan.js';
-import { STABLE_LAYOUT, boxLayout, stableParts } from './layout.js';
+import { SPOTS } from '../../../domain/stable/grooming.js';
+import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
+import { TEST_RECTS, aisleShot, closeShot } from './stable-camera.js';
 import { REVEAL_KEY, buildPartGeometries, hayShape, waterShape } from './props.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { STABLE_LIGHTS, TRANSITION_S, createStableScene } from './stable-scene.js';
@@ -183,7 +185,8 @@ describe('contract', () => {
     const stable = build('high');
     stable.scene.traverse((o) => {
       if (o.isMesh || o.isPoints) {
-        expect(o.visible, o.name).toBe(true);
+        // the soft shadow spot of the horses shows only with a horse (STA-013a)
+        expect(o.visible, o.name).toBe(o.name !== 'stable-horse-shadow');
         expect(o.frustumCulled, o.name).toBe(false);
         expect(o.castShadow, o.name).toBe(false);
       }
@@ -1724,6 +1727,571 @@ describe('details of the stable (STA-025b)', () => {
       expect(released).toContain(oldBales);
       expect(mesh(stable, 'stable-bales').geometry).not.toBe(oldBales);
       stable.dispose();
+    });
+  });
+});
+
+// --- horses, camera, sequences and the state for tests (STA-013a) ---------------------------------
+
+describe('horses, camera and sequences (STA-013a)', () => {
+  const HORSE_BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+  const spotsOf = () => Object.fromEntries(SPOTS.map((spot) => [spot, 0]));
+  const view = (box, extra = {}) => ({
+    box,
+    size: 'horse',
+    coat: 'bay',
+    marking: 'star',
+    open: [],
+    spotDirt: spotsOf(),
+    boxState: 'clean',
+    blanket: false,
+    ...extra,
+  });
+  const roster = (extra = {}, boxes = HORSE_BOXES) =>
+    boxes.map((box) => ({ box, condition: null, horse: view(box, extra) }));
+  const lens = () => new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900);
+  const tick = (stable, camera, seconds, dt = 1 / 60) => {
+    for (let t = 0; t < seconds - 1e-9; t += dt) stable.update(dt, camera);
+  };
+  const arrive = (stable, camera) => {
+    for (let i = 0; i < 400 && stable.debugState().cameraMoving; i += 1)
+      stable.update(1 / 60, camera);
+  };
+  const buildH = (level = 'low', extra = {}) =>
+    createStableScene(
+      {
+        shadowMap: { enabled: true },
+        capabilities: { getMaxAnisotropy: () => 8 },
+        getSize: (v) => v.set(1280, 800),
+      },
+      { quality: QUALITY_PRESETS[level], rng: createRng(STABLE_SEED), ...extra },
+    );
+  const at = (camera) => ({ x: camera.position.x, y: camera.position.y, z: camera.position.z });
+  const near = (a, b, tol = 1e-6) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < tol;
+
+  describe('setRoster', () => {
+    it('stands the horses in their boxes and shows the state of every box (R4, R15, R21)', () => {
+      const stable = buildH('low');
+      stable.setRoster([
+        { box: 1, condition: null, horse: view(1, { boxState: 'dirty', open: ['hunger'] }) },
+        { box: 2, condition: null, horse: view(2, { boxState: 'mucked', open: ['thirst'] }) },
+        { box: 3, condition: null, horse: view(3) },
+      ]);
+      const { boxes, horses } = stable.debugState();
+      expect(boxes[1]).toEqual({ state: 'dirty', hay: false, water: true });
+      expect(boxes[2]).toEqual({ state: 'mucked', hay: true, water: false });
+      expect(boxes[3]).toEqual({ state: 'clean', hay: true, water: true });
+      expect(Object.keys(horses)).toEqual(['1', '2', '3']);
+      expect(stable.horse(4)).toBeNull();
+      expect(boxes[4]).toEqual({ state: 'clean', hay: false, water: false });
+    });
+
+    it('shows a free box clean with an empty manger and little water, also after it was occupied (R33)', () => {
+      const stable = buildH('medium');
+      stable.setRoster(roster({ boxState: 'dirty', open: ['hunger', 'thirst'] }, [1, 2]));
+      expect(stable.debugState().boxes[2].state).toBe('dirty');
+      stable.setRoster([{ box: 1, condition: null, horse: view(1) }]);
+      expect(stable.debugState().boxes[2]).toEqual({ state: 'clean', hay: false, water: false });
+      expect(stable.horse(2)).toBeNull();
+      expect(stable.debugState().horses[2]).toBeUndefined();
+      expect(stable.scene.children.length).toBeGreaterThan(0);
+    });
+
+    it('sets supplies and state on every level, also for calm horses', () => {
+      for (const level of LEVELS) {
+        const stable = buildH(level);
+        stable.setRoster(roster({ boxState: 'dirty', open: ['hunger'] }));
+        for (const box of HORSE_BOXES) {
+          expect(stable.debugState().boxes[box], `${level} ${box}`).toEqual({
+            state: 'dirty',
+            hay: false,
+            water: true,
+          });
+        }
+      }
+    });
+
+    it('follows a changed roster without opening the stable anew (R15, R21, R22)', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({ open: ['hunger', 'thirst', 'sweaty'], boxState: 'dirty' }, [1, 2]));
+      expect(stable.horse(1).careState().sweat).toBe(1);
+      stable.setRoster([
+        {
+          box: 1,
+          condition: null,
+          horse: view(1, {
+            open: ['thirst'],
+            boxState: 'mucked',
+            blanket: true,
+            spotDirt: { ...spotsOf(), head: 0.5 },
+          }),
+        },
+        {
+          box: 2,
+          condition: null,
+          horse: view(2, { open: ['hunger', 'thirst', 'sweaty'], boxState: 'dirty' }),
+        },
+      ]);
+      const one = stable.horse(1).careState();
+      expect(one.sweat).toBe(0);
+      expect(one.dirt.head).toBeCloseTo(0.5, 6);
+      expect(one.blanket).toBe(true);
+      expect(one.head).toBe('trough');
+      expect(stable.debugState().boxes[1]).toEqual({ state: 'mucked', hay: true, water: false });
+      expect(stable.debugState().horses[1].blanketVisible).toBe(true);
+    });
+
+    it('changes size, coat and marking of one horse and leaves the others alone (P3)', () => {
+      const stable = buildH('low');
+      stable.setRoster(roster());
+      const objects = HORSE_BOXES.map((box) => stable.horse(box).object);
+      const states = HORSE_BOXES.map((box) => JSON.stringify(stable.horse(box).careState()));
+      const next = roster();
+      next[4] = {
+        box: 5,
+        condition: null,
+        horse: view(5, { size: 'pony', coat: 'gray', marking: 'blaze' }),
+      };
+      stable.setRoster(next);
+      expect(stable.horse(5).size).toBe('pony');
+      for (const box of HORSE_BOXES) {
+        expect(stable.horse(box).object).toBe(objects[box - 1]);
+        if (box !== 5) expect(JSON.stringify(stable.horse(box).careState())).toBe(states[box - 1]);
+      }
+    });
+
+    it('does not touch a running saddling', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({}, [1, 2]));
+      stable.setFocus(1, 'aisle', { immediate: true });
+      const run = stable.play('saddleUp', 1);
+      stable.update(0.3);
+      stable.setRoster(roster({ open: ['hunger'] }, [1, 2]));
+      expect(stable.debugState().runPlaying).toBe(true);
+      run.cancel();
+    });
+
+    it('takes the horse away from a box and cancels its saddling', async () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({}, [1, 2]));
+      const run = stable.play('saddleUp', 2);
+      stable.setRoster(roster({}, [1]));
+      expect(stable.debugState().runPlaying).toBe(false);
+      await expect(run.done).resolves.toEqual({ cancelled: true });
+    });
+  });
+
+  describe('setFocus (K1 to K8, S1, S2, S4)', () => {
+    it('glides to the aisle shot in front of the box and tells when it arrives (K1, K2)', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      stable.setRoster(roster({}, [1, 3]));
+      const settled = vi.fn();
+      stable.onSettled(settled);
+      stable.update(1 / 60, camera);
+      stable.setFocus(3, 'aisle');
+      expect(stable.debugState().cameraMoving).toBe(true);
+      stable.update(1 / 60, camera);
+      expect(settled).not.toHaveBeenCalled();
+      arrive(stable, camera);
+      expect(settled).toHaveBeenCalledTimes(1);
+      expect(stable.debugState().cameraMoving).toBe(false);
+      expect(near(at(camera), aisleShot(STABLE_LAYOUT, 3).position)).toBe(true);
+      expect(camera.fov).toBe(58);
+      // a free box has an aisle shot too
+      stable.setFocus(6, 'aisle');
+      arrive(stable, camera);
+      expect(near(at(camera), aisleShot(STABLE_LAYOUT, 6).position)).toBe(true);
+      expect(settled).toHaveBeenCalledTimes(2);
+    });
+
+    it('the same request twice starts nothing, a stop unsubscribes', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      const settled = vi.fn();
+      const off = stable.onSettled(settled);
+      stable.setFocus(2, 'aisle');
+      arrive(stable, camera);
+      stable.setFocus(2, 'aisle');
+      expect(stable.debugState().cameraMoving).toBe(false);
+      off();
+      stable.setFocus(4, 'aisle');
+      arrive(stable, camera);
+      expect(settled).toHaveBeenCalledTimes(1);
+    });
+
+    it('with immediate the camera is there at once and onSettled comes with the next update', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      const settled = vi.fn();
+      stable.onSettled(settled);
+      stable.setFocus(5, 'aisle', { immediate: true });
+      expect(stable.debugState().cameraMoving).toBe(false);
+      expect(settled).not.toHaveBeenCalled();
+      stable.update(1 / 60, camera);
+      expect(near(at(camera), aisleShot(STABLE_LAYOUT, 5).position)).toBe(true);
+      expect(settled).toHaveBeenCalledTimes(1);
+    });
+
+    it('fades the front of the shown box out in the close view and the others stay (S2, S4)', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      stable.setRoster(roster({}, [2, 3]));
+      stable.setFocus(2, 'close', { immediate: true });
+      const fronts = () => BOXES.map((b) => stable.boxInfo(b).front);
+      expect(fronts()).toEqual([true, false, true, true, true, true, true, true]);
+      stable.setFocus(3, 'close');
+      expect(fronts()).toEqual([true, true, false, true, true, true, true, true]);
+      stable.setFocus(3, 'aisle');
+      expect(fronts().every(Boolean)).toBe(true);
+      arrive(stable, camera);
+      expect(stable.debugState().cameraMoving).toBe(false);
+    });
+
+    it('glides to the close shot of the horse of the box (K3)', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      stable.setRoster(roster({ size: 'pony' }, [4]));
+      const rect = TEST_RECTS[0];
+      stable.setFocus(4, 'close', { viewRect: rect });
+      arrive(stable, camera);
+      const shot = closeShot(STABLE_LAYOUT, 4, 'pony', rect);
+      expect(near(at(camera), shot.position)).toBe(true);
+      stable.setFocus(4, 'aisle');
+      arrive(stable, camera);
+      expect(near(at(camera), aisleShot(STABLE_LAYOUT, 4).position)).toBe(true);
+    });
+
+    it('takes a new target in the middle of a glide without a jump (K5)', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      stable.setFocus(1, 'aisle', { immediate: true });
+      stable.update(1 / 60, camera);
+      stable.setFocus(8, 'aisle');
+      tick(stable, camera, 0.4);
+      const before = at(camera);
+      stable.setFocus(3, 'aisle');
+      stable.update(1 / 60, camera);
+      expect(
+        Math.hypot(
+          camera.position.x - before.x,
+          camera.position.y - before.y,
+          camera.position.z - before.z,
+        ),
+      ).toBeLessThan(0.7);
+      arrive(stable, camera);
+      expect(near(at(camera), aisleShot(STABLE_LAYOUT, 3).position)).toBe(true);
+    });
+
+    it('adapts the close view to a new size of the horse in a glide (K7, R12)', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      const rect = TEST_RECTS[3];
+      stable.setRoster(roster({}, [2]));
+      stable.setFocus(2, 'close', { viewRect: rect });
+      arrive(stable, camera);
+      expect(near(at(camera), closeShot(STABLE_LAYOUT, 2, 'horse', rect).position)).toBe(true);
+      stable.setRoster(roster({ size: 'pony' }, [2]));
+      expect(stable.debugState().cameraMoving).toBe(true);
+      arrive(stable, camera);
+      expect(near(at(camera), closeShot(STABLE_LAYOUT, 2, 'pony', rect).position)).toBe(true);
+      expect(stable.boxInfo(2).front).toBe(false);
+    });
+
+    it('goes back to the aisle when the horse of the close view leaves', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      stable.setRoster(roster({}, [2]));
+      stable.setFocus(2, 'close', { immediate: true });
+      stable.setRoster([]);
+      arrive(stable, camera);
+      expect(stable.boxInfo(2).front).toBe(true);
+      expect(near(at(camera), aisleShot(STABLE_LAYOUT, 2).position)).toBe(true);
+    });
+
+    it('with reduced motion the glide is very short and the front changes without a transition (K8)', () => {
+      const stable = buildH('low', { reducedMotion: () => true });
+      const camera = lens();
+      stable.setRoster(roster({}, [2]));
+      stable.setFocus(2, 'close');
+      const wood = mesh(stable, 'stable-front-wood');
+      expect(reveal(wood, 2 * 1)).toBe(0);
+      tick(stable, camera, 0.2);
+      expect(stable.debugState().cameraMoving).toBe(false);
+      expect(near(at(camera), closeShot(STABLE_LAYOUT, 2, 'horse', undefined).position, 1e-6)).toBe(
+        true,
+      );
+    });
+
+    it('refuses the views it does not know and a close view of a free box', () => {
+      const stable = buildH('low');
+      stable.setRoster(roster({}, [2]));
+      expect(() => stable.setFocus(3, 'close')).toThrow();
+      expect(() => stable.setFocus(2, 'run')).toThrow();
+      expect(() => stable.setFocus(9, 'aisle')).toThrow();
+      expect(stable.debugState().cameraMoving).toBe(false);
+    });
+  });
+
+  describe('the tiers follow the focus and the level (D1, D2, D3)', () => {
+    it('keeps only the horse in front of the camera full on low and medium, before the glide ends', () => {
+      for (const level of ['low', 'medium']) {
+        const stable = buildH(level);
+        stable.setRoster(roster());
+        stable.setFocus(5, 'aisle');
+        for (const box of HORSE_BOXES)
+          expect(stable.horse(box).tier).toBe(box === 5 ? 'full' : 'calm');
+        stable.setFocus(2, 'close');
+        for (const box of HORSE_BOXES)
+          expect(stable.horse(box).tier).toBe(box === 2 ? 'full' : 'calm');
+      }
+    });
+
+    it('shows every horse full on high and changes the detail with a level change', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster());
+      stable.setFocus(3, 'aisle');
+      for (const box of HORSE_BOXES) expect(stable.horse(box).tier).toBe('full');
+      stable.setQuality(QUALITY_PRESETS.low);
+      for (const box of HORSE_BOXES)
+        expect(stable.horse(box).tier).toBe(box === 3 ? 'full' : 'calm');
+    });
+  });
+
+  describe('play (A1, T7)', () => {
+    it('saddles the horse of a box and runs as an own sequence', async () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({ blanket: true }, [3]));
+      stable.setFocus(3, 'aisle', { immediate: true });
+      const run = stable.play('saddleUp', 3);
+      expect(stable.debugState().runPlaying).toBe(true);
+      expect(stable.debugState().horses[3]).toMatchObject({ saddled: true, blanketVisible: false });
+      tick(stable, camera, 2);
+      expect(stable.debugState().runPlaying).toBe(false);
+      await expect(run.done).resolves.toEqual({ cancelled: false });
+      expect(stable.horse(3).careState().tack).toBe(1);
+      run.cancel();
+      expect(stable.debugState().horses[3]).toMatchObject({ saddled: false, blanketVisible: true });
+    });
+
+    it('refuses every other kind, a free box and a second run, and changes nothing (T7)', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({}, [3, 4]));
+      const before = JSON.stringify(stable.debugState());
+      for (const kind of ['dryWalk', 'wash', 'moveIn', 'nonsense']) {
+        expect(() => stable.play(kind, 3), kind).toThrow();
+      }
+      expect(() => stable.play('saddleUp', 5)).toThrow();
+      expect(JSON.stringify(stable.debugState())).toBe(before);
+      stable.play('saddleUp', 3);
+      expect(() => stable.play('saddleUp', 4)).toThrow();
+    });
+  });
+
+  describe('debugState (T2)', () => {
+    it('follows the picture also when gear and hoof are set directly on the horse', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({ blanket: true }, [2]));
+      expect(stable.debugState()).toMatchObject({
+        cameraMoving: false,
+        runPlaying: false,
+        horses: { 2: { saddled: false, blanketVisible: true, wet: 0, hoof: null } },
+      });
+      stable.horse(2).setTack(1);
+      stable.horse(2).setCare({ hoof: 'hoofHL' });
+      expect(stable.debugState().horses[2]).toEqual({
+        saddled: true,
+        blanketVisible: false,
+        wet: 0,
+        hoof: 'hoofHL',
+      });
+      expect(Object.keys(stable.debugState().boxes)).toHaveLength(8);
+      expect(stable.debugState().assets).toBeDefined();
+    });
+  });
+
+  describe('anchors and project (T1)', () => {
+    it('has anchors in every box, mouth and pet only with a horse', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({}, [2]));
+      const free = stable.anchors(3);
+      expect(free.mouth).toBeNull();
+      expect(free.pet).toBeNull();
+      for (const key of ['sign', 'door', 'manger', 'trough', 'bedding', 'closeTarget']) {
+        expect(Number.isFinite(free[key].x + free[key].y + free[key].z), key).toBe(true);
+      }
+      const l = boxLayout(3);
+      expect(free.manger).toEqual({
+        x: l.manger.center.x,
+        y: l.manger.center.y,
+        z: l.manger.center.z,
+      });
+      const a = stable.anchors(2);
+      expect(a.mouth).not.toBeNull();
+      expect(a.pet).not.toBeNull();
+      expect(a.pet.z).toBeGreaterThan(horsePlace(2, 'horse').z);
+      expect(a.door.x).toBeCloseTo(boxLayout(2).door.closedX, 6);
+      expect(a.bedding.y).toBeCloseTo(0.12, 6);
+    });
+
+    it('moves the door anchor with the door and the bedding anchor with the bedding', () => {
+      const stable = buildH('low');
+      stable.setDoor(2, true);
+      expect(stable.anchors(2).door.x).toBeCloseTo(boxLayout(2).door.openX, 6);
+      stable.setBoxState(2, 'mucked');
+      expect(stable.anchors(2).bedding.y).toBeCloseTo(0.03, 6);
+    });
+
+    it('projects onto the screen with the camera of the last update', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      expect(stable.project({ x: 1, y: 1, z: 1 })).toEqual({
+        x: Number.NaN,
+        y: Number.NaN,
+        visible: false,
+      });
+      stable.setRoster(roster({}, [2]));
+      stable.setFocus(2, 'aisle', { immediate: true });
+      stable.update(1 / 60, camera);
+      const door = stable.project(stable.anchors(2).door);
+      expect(door.visible).toBe(true);
+      expect(door.x).toBeCloseTo(640, 0);
+      expect(door.y).toBeGreaterThan(0);
+      expect(door.y).toBeLessThan(800);
+      expect(stable.project({ x: 1000, y: 1, z: 1 }).visible).toBe(false);
+      expect(stable.project({ x: 8.8, y: 1, z: 20 }).visible).toBe(false);
+      stable.setFocus(5, 'aisle', { immediate: true });
+      stable.update(1 / 60, camera);
+      expect(stable.project(stable.anchors(2).door).visible).toBe(false);
+      expect(stable.project(stable.anchors(5).door).visible).toBe(true);
+    });
+
+    it('follows the horse: the mouth moves when the head moves', () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({}, [2]));
+      stable.setFocus(2, 'aisle', { immediate: true });
+      stable.update(1 / 60, camera);
+      const before = stable.project(stable.anchors(2).mouth);
+      stable.horse(2).bones.neck2.rotation.x += 0.3;
+      stable.horse(2).object.updateMatrixWorld(true);
+      const after = stable.project(stable.anchors(2).mouth);
+      expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeGreaterThan(1);
+    });
+  });
+
+  describe('loss of the 3D picture (P5, K9)', () => {
+    const snapshotOf = (stable) => ({
+      debug: JSON.stringify(stable.debugState()),
+      care: JSON.stringify(HORSE_BOXES.map((b) => stable.horse(b)?.careState() ?? null)),
+      fronts: BOXES.map((b) => stable.boxInfo(b).front),
+      shadows: [...mesh(stable, 'stable-horse-shadow').instanceMatrix.array].slice(0, 16 * 8),
+      count: mesh(stable, 'stable-horse-shadow').count,
+    });
+
+    it('stands the same eight horses again without a new roster', () => {
+      const stable = buildH('high');
+      const camera = lens();
+      const next = roster({ blanket: true }, HORSE_BOXES);
+      next[1].horse.open = ['hunger', 'sweaty'];
+      next[1].horse.spotDirt = { ...spotsOf(), croup: 0.7 };
+      stable.setRoster(next);
+      stable.setFocus(2, 'close', { immediate: true });
+      stable.update(1 / 60, camera);
+      stable.horse(2).setTack(0.8);
+      stable.horse(3).setCare({ hoof: 'hoofFR' });
+      const before = snapshotOf(stable);
+      stable.evictGpu();
+      stable.restoreAfterContextLoss();
+      expect(snapshotOf(stable)).toEqual(before);
+      expect(stable.horse(2).careState().head).toBe('manger');
+      expect(stable.horse(3).careState().hoof).toBe('hoofFR');
+      expect(stable.debugState().horses[2].saddled).toBe(true);
+    });
+
+    it('gives the tiers of the level that applies afterwards', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster());
+      stable.setFocus(4, 'aisle', { immediate: true });
+      stable.evictGpu();
+      stable.setQuality(QUALITY_PRESETS.medium);
+      stable.restoreAfterContextLoss();
+      for (const box of HORSE_BOXES)
+        expect(stable.horse(box).tier).toBe(box === 4 ? 'full' : 'calm');
+    });
+
+    it('puts a glide in the aisle, in the close view and in the middle of a glide at its target (K9)', () => {
+      for (const cases of [
+        { mode: 'aisle', box: 3 },
+        { mode: 'close', box: 3 },
+      ]) {
+        for (const step of [0, 0.1]) {
+          const stable = buildH('low');
+          const camera = lens();
+          stable.setRoster(roster({}, [3, 4]));
+          stable.setFocus(1, 'aisle', { immediate: true });
+          stable.update(1 / 60, camera);
+          stable.setFocus(cases.box, cases.mode);
+          tick(stable, camera, step);
+          const fronts = BOXES.map((b) => stable.boxInfo(b).front);
+          stable.evictGpu();
+          stable.restoreAfterContextLoss();
+          expect(stable.debugState().cameraMoving).toBe(false);
+          stable.update(1 / 60, camera);
+          const target =
+            cases.mode === 'aisle'
+              ? aisleShot(STABLE_LAYOUT, cases.box)
+              : closeShot(STABLE_LAYOUT, cases.box, 'horse', {
+                  x: 0,
+                  y: 0,
+                  width: 1280,
+                  height: 800,
+                  viewWidth: 1280,
+                  viewHeight: 800,
+                });
+          expect(near(at(camera), target.position, 1e-6)).toBe(true);
+          expect(BOXES.map((b) => stable.boxInfo(b).front)).toEqual(fronts);
+        }
+      }
+    });
+
+    it('ends a running saddling at its target', async () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({}, [2]));
+      const run = stable.play('saddleUp', 2);
+      stable.update(0.3);
+      stable.restoreAfterContextLoss();
+      expect(stable.debugState().runPlaying).toBe(false);
+      expect(stable.horse(2).careState().tack).toBe(1);
+      await expect(run.done).resolves.toEqual({ cancelled: false });
+    });
+  });
+
+  describe('the shadow spots and the draw', () => {
+    it('shows one spot per horse on every level and none in the empty stable', () => {
+      for (const level of LEVELS) {
+        const stable = buildH(level);
+        expect(mesh(stable, 'stable-horse-shadow').visible).toBe(false);
+        stable.setRoster(roster({}, [1, 5, 8]));
+        stable.update(0.016);
+        expect(mesh(stable, 'stable-horse-shadow').visible).toBe(true);
+        expect(mesh(stable, 'stable-horse-shadow').count).toBe(3);
+        stable.dispose();
+      }
+    });
+
+    it('lets the horses draw nothing that casts a shadow and gives everything back on dispose', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster());
+      stable.scene.traverse((o) => {
+        if (o.isMesh) expect(o.castShadow, o.name).toBe(false);
+      });
+      const disposed = [];
+      for (const object of collectGpuObjects(stable.scene))
+        object.addEventListener('dispose', () => disposed.push(object));
+      stable.dispose();
+      expect(disposed.length).toBeGreaterThan(10);
     });
   });
 });

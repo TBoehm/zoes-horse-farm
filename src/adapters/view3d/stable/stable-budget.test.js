@@ -5,12 +5,14 @@ import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { createGpuTracker } from '../../../../tests/support/gpu-tracker.js';
 import { sceneStats } from '../../../../tests/support/scene-stats.js';
+import { SPOTS } from '../../../domain/stable/grooming.js';
 import { createGpuEpoch, detachFromLostContext } from '../resilience.js';
 import { STABLE_SEED, createRng } from '../textures.js';
 import { createWorld } from '../world.js';
 import { createStableScene } from './stable-scene.js';
 import {
   GEAR_ALLOWANCE,
+  SHADOW_TRIANGLES,
   STABLE_LIMITS,
   STABLE_STATIC_MB,
   gearAllowance,
@@ -151,6 +153,16 @@ describe('stableHorses', () => {
   });
 });
 
+describe('the shadow spot (D5)', () => {
+  it('is a fan of 16 triangles per horse and counts in the load of every horse', () => {
+    expect(SHADOW_TRIANGLES).toBe(16);
+    const one = { size: 'pony', tier: 'calm', detail: 'low', focus: false };
+    const without = horseTriangles(one) + gearAllowance(one).triangles;
+    expect(horseLoad([one]).triangles).toBe(without + SHADOW_TRIANGLES);
+    expect(horseLoad([one, one, one]).triangles).toBe(3 * (without + SHADOW_TRIANGLES));
+  });
+});
+
 describe('horseLoad', () => {
   const load = (level, boxes, focusBox) => horseLoad(stableHorses({ level, boxes, focusBox }));
 
@@ -162,7 +174,7 @@ describe('horseLoad', () => {
     const horse = { size: 'horse', tier: 'full', detail: 'medium', focus: true };
     const gear = GEAR_ALLOWANCE.saddle.medium;
     const result = horseLoad([horse]);
-    expect(result.triangles).toBe(horseTriangles(horse) + gear.triangles);
+    expect(result.triangles).toBe(horseTriangles(horse) + gear.triangles + SHADOW_TRIANGLES);
     expect(result.drawCalls).toBe(horseDrawCalls(horse) + gear.drawCalls);
     expect(result.bytes).toBe(horseGeometryBytes([horse]) + gear.bytes);
   });
@@ -173,7 +185,7 @@ describe('horseLoad', () => {
     const result = horseLoad(eight);
     const gear = GEAR_ALLOWANCE.blanket.low;
     expect(result.bytes).toBe(HORSE_GEOMETRY.horse.calmBody.low.bytes + 8 * gear.bytes);
-    expect(result.triangles).toBe(8 * (horseTriangles(calm) + gear.triangles));
+    expect(result.triangles).toBe(8 * (horseTriangles(calm) + gear.triangles + SHADOW_TRIANGLES));
   });
 
   it('counts the geometry once per size when horses and ponies stand together', () => {
@@ -539,5 +551,132 @@ describe('the real stable scene', () => {
     lostScene.evictGpu();
     expect(after.snapshot()).toEqual(empty);
     lostScene.dispose();
+  });
+});
+
+describe('the real stable with eight horses (D5, D6)', () => {
+  beforeAll(() => installFakeCanvas());
+
+  const MIX_SIZES = {
+    horses: () => 'horse',
+    ponies: () => 'pony',
+    mixed: (box) => (box % 2 ? 'horse' : 'pony'),
+  };
+  const view = (box, size, blanket) => ({
+    box,
+    size,
+    coat: 'bay',
+    marking: 'star',
+    open: ['hunger', 'sweaty'],
+    spotDirt: Object.fromEntries(SPOTS.map((spot) => [spot, 0.5])),
+    boxState: 'dirty',
+    blanket,
+  });
+  const standing = (level, mix, { focus, blankets, saddle }) => {
+    const stable = createStableScene(
+      { shadowMap: { enabled: true }, capabilities: { getMaxAnisotropy: () => 8 } },
+      { quality: QUALITY_PRESETS[level], rng: createRng(STABLE_SEED) },
+    );
+    stable.setRoster(
+      ALL_BOXES.map((box) => ({
+        box,
+        condition: null,
+        horse: view(box, MIX_SIZES[mix](box), blankets),
+      })),
+    );
+    if (focus) stable.setFocus(focus, 'aisle', { immediate: true });
+    if (saddle && focus) stable.horse(focus).setTack(1);
+    for (let i = 0; i < 12; i += 1) stable.update(1 / 30);
+    return stable;
+  };
+
+  it.each(LEVELS)(
+    'stays within the triangle limit with every mix and focus on %s',
+    (level) => {
+      for (const mix of Object.keys(MIX_SIZES)) {
+        for (const focus of [null, 1, 4, 8]) {
+          for (const options of [
+            { blankets: true, saddle: false },
+            { blankets: false, saddle: true },
+            { blankets: true, saddle: true },
+          ]) {
+            const stable = standing(level, mix, { focus, ...options });
+            const triangles = sceneStats(stable.scene).triangles;
+            expect(
+              triangles,
+              `${level} ${mix} focus ${focus} ${JSON.stringify(options)}`,
+            ).toBeLessThanOrEqual(STABLE_LIMITS[level].triangles);
+            // the shadow spots are in the count: eight spots of 16 triangles
+            const bare = sceneStats(stable.scene.getObjectByName('stable-horse-shadow')).triangles;
+            expect(bare).toBe(8 * SHADOW_TRIANGLES);
+            stable.dispose();
+          }
+        }
+      }
+    },
+    60_000,
+  );
+
+  it.each(LEVELS)(
+    'counts no more than the budget predicts for the same horses on %s',
+    (level) => {
+      for (const mix of Object.keys(MIX_SIZES)) {
+        const focus = 4;
+        const stable = standing(level, mix, { focus, blankets: true, saddle: true });
+        const horses = stableHorses({
+          level,
+          focusBox: focus,
+          boxes: ALL_BOXES.map((box) => ({ box, size: MIX_SIZES[mix](box) })),
+        });
+        const planned = horseLoad(horses).triangles + STABLE_LIMITS[level].staticTriangles;
+        expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(planned);
+        stable.dispose();
+      }
+    },
+    30_000,
+  );
+
+  it.each(LEVELS)(
+    'needs no more memory than the arena with the horses of the scene on %s',
+    (level) => {
+      const ctx = { cssWidth: 1280, cssHeight: 800, devicePixelRatio: 1.5 };
+      for (const mix of Object.keys(MIX_SIZES)) {
+        const stable = standing(level, mix, { focus: 3, blankets: true, saddle: true });
+        const horses = ALL_BOXES.map((box) => ({
+          box,
+          size: stable.horse(box).size,
+        }));
+        const shown = stableHorses({ level, boxes: horses, focusBox: 3 });
+        expect(
+          estimateStableMB(QUALITY_PRESETS[level], ctx, { horses: shown }),
+        ).toBeLessThanOrEqual(estimateGpuMemoryMB(QUALITY_PRESETS[level], ctx));
+        stable.dispose();
+      }
+    },
+    30_000,
+  );
+
+  it('gives the shadow spots no texture of their own', () => {
+    const stable = standing('high', 'mixed', { focus: 2, blankets: true, saddle: false });
+    const spot = stable.scene.getObjectByName('stable-horse-shadow');
+    expect(spot.material.map ?? null).toBeNull();
+    expect(spot.geometry.attributes.color.itemSize).toBe(4);
+    stable.dispose();
+  });
+
+  it('gives everything back with the horses: eviction frees all, dispose leaves nothing behind', () => {
+    const empty = { programs: 0, materials: 0, geometries: 0, instanced: 0 };
+    for (const level of LEVELS) {
+      const stable = standing(level, 'mixed', { focus: 3, blankets: true, saddle: true });
+      const tracker = createGpuTracker({
+        scene: stable.scene,
+        renderer: { shadowMap: { enabled: false }, capabilities: { getMaxAnisotropy: () => 8 } },
+      });
+      tracker.compile(stable.compileRoot);
+      expect(tracker.snapshot().geometries).toBeGreaterThan(0);
+      stable.evictGpu();
+      expect(tracker.snapshot()).toEqual(empty);
+      stable.dispose();
+    }
   });
 });

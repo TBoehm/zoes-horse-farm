@@ -703,7 +703,7 @@ Drehen erreichbar (R19); die abgewandten Beine und Hufe bekommen vergrößerte T
 ```js
 createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   layout,
-  setRoster(boxes),                 // StableView.boxes: Pferde anlegen/ändern/entfernen
+  setRoster(boxes, { animate }),    // StableView.boxes: Pferde anlegen/ändern/entfernen (animate ab STA-013a, additiv)
   setFocus(box, mode /* 'aisle' | 'close' | 'run' */, { viewRect, immediate }),   // Kamera und Stufen
   onSettled(fn),                    // Kamera angekommen
   horse(box) -> StableHorse | null,
@@ -911,6 +911,52 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   `loadTier = null` bauen den vollständigen Stall des jeweiligen Stands, jede Fläche mit ihrer
   Ersatz-Textur (Verhalten beim Stufenwechsel: Abschnitt „Freie Assets", „Lader und
   Lebenszyklus").
+
+Festlegungen zu Stall-Pferden und Kamera (STA-013a, Mini-Spec
+`docs/specs/pferdestall/STA-013a-stall-pferde-kamera.md`; additiv zum Vertrag oben):
+
+- `setRoster(boxes, { animate = false })`: Boxen ohne Eintrag oder mit `horse: null` gelten als frei.
+  `animate` reicht nur an `setBoxState`/`setSupplies` weiter. Ändert sich die Größe des Pferdes,
+  dessen Nahansicht gerade gilt, gleitet die Kamera zur Nahansicht der neuen Größe; verschwindet
+  dieses Pferd, gleitet sie in die Gasse vor derselben Box.
+- Kamera: Bildwinkel immer der der Engine-Kamera (`CAMERA_FOV = 58`); die Szene ändert `camera.fov`
+  nie. Jede Pose liegt im Korridor `x ∈ [0,8; 28,0]`, `y ∈ [0,9; 2,5]`, `z ∈ [0,5; 3,8]` (frei von
+  Fronten, Türen, Pferden und Dekor der Gassenwand). `viewRect = { x, y, width, height, viewWidth,
+  viewHeight }` in CSS-Pixeln ab oben links; fehlt es, gilt die ganze Zeichenfläche
+  (`renderer.getSize`). `glidePose(from, to, t)`: kubische Hermite-Kurve für Position und Blickziel,
+  Anfangsgeschwindigkeit = `from.velocity` (Wechsel mitten in der Fahrt ohne Knick), Endgeschwindigkeit
+  0, danach auf den Korridor begrenzt; `glideSeconds(fromX, toBox, { reducedMotion })` mit `|Δbox|`
+  ab der aktuellen Kamera-x. `setFocus(box, 'close')` für eine freie Box wirft `Error`.
+  `onSettled(fn)` (liefert Abmelde-Funktion) ruft am Ende des `update`, in dem die Kamera ankommt;
+  mit `immediate` im nächsten `update`. `createStableScene({ …, reducedMotion })`: Funktion, Vorgabe
+  `matchMedia('(prefers-reduced-motion: reduce)')`.
+- `project(point)` rechnet mit der Kamera des letzten `update(dt, camera)` und `renderer.getSize`
+  (CSS-Pixel ab oben links; `visible` = im Sichtkegel, ohne Verdeckung); vor dem ersten `update`
+  `{ x: NaN, y: NaN, visible: false }`. `anchors(box)`: `mouth` = Mitte der beiden Gebiss-Ringe
+  (`bitRingPoint`) am Knochen `head`, `pet` = Mitte der Stelle `neckShoulder` auf der Gassenseite am
+  Knochen `neck1`, `bedding` = Mitte der Einstreu in ihrer gezeigten Höhe, `door` = Mitte des
+  Türblatts, `closeTarget` = Blickziel von `closeShot`; an einer freien Box `mouth` und `pet` `null`.
+- `play('saddleUp', box)`: Dauer `SADDLE_UP_S` (Darstellungs-Konstante in `sequences.js`), `t > 0`
+  ab dem Start; `done` löst mit `{ cancelled }` auf; `cancel()` wirkt auch nach `done` (`setTack(0)`).
+  `play` wirft synchron und ändert nichts für jede andere Art (bis STA-013b), eine freie Box und
+  während ein anderer Ablauf läuft. `evictGpu`/`restoreAfterContextLoss` setzen Kamerafahrt und
+  laufendes Satteln sofort auf ihr Ziel.
+- `debugState()`: `horses` nur für belegte Boxen; `saddled` = `t > 0`; `water`/`hay` als
+  Wahrheitswerte wie `setSupplies` (aus `boxInfo`); `hoof` = gemerkter Wert.
+- Ruhig dargestellte Pferde: Der Haken `setCare` des Pferdes bekommt `{ head: null, eating: false,
+  hoof: null }`, die gemerkten Werte des Stall-Pferds bleiben (R15). Auf „Hoch" rechnet `update`
+  die übrigen Pferde in jedem zweiten Bild mit der summierten Zeit.
+- Schatten-Fleck: ein `InstancedMesh` `stable-horse-shadow` (Ellipse aus 16 Dreiecken je Pferd,
+  RGBA-Vertex-Farben, `MeshBasicMaterial` transparent ohne Tiefe-Schreiben, keine Textur) knapp über
+  der gezeigten Einstreu; nur sichtbar mit mindestens einem Pferd. `SHADOW_TRIANGLES` zählt je Pferd
+  in `horseLoad`. Mit Pferden kommen Programme dazu (Pferd mit Pflege-Optik, Decke, Schatten-Fleck);
+  die Programm-Zahlen aus STA-025b gelten für den Stall ohne Pferde.
+- Prüf-Seite: `installTestHooks` meldet mit `harness=stable` den Bildschirm `stableHarness` an und
+  leitet genau den ersten `app.go` dorthin um (Startbildschirm wird nie aufgebaut). Die Seite setzt
+  die Stufe über `settings.setGraphicsLevel(level)` und meldet ihren Stand über Attribute ihres
+  Wurzel-Elements (`data-step`, `data-settled`, `data-state` = JSON aus `debugState()` und
+  projizierten Ankern der gezeigten Box); mit `stepwise` geht sie erst auf das Dokument-Ereignis
+  `zhf-harness-next` weiter. Kein eigener Text außer der Bildraten-Anzeige.
 
 ### Pferd (`view3d/horse/`)
 

@@ -371,3 +371,46 @@ describe('stable hook (STA-025a)', () => {
     expect(Object.keys(hooks.stable())).toEqual(['assets']);
   });
 });
+
+describe('the entry of the stable test page (STA-013a)', () => {
+  const install = (search) => {
+    const calls = [];
+    const registered = [];
+    const app = {
+      ...fakeApp(),
+      register: (name, factory) => registered.push([name, factory]),
+      go: (name, params) => calls.push(['original', name, params]),
+    };
+    installTestHooks({
+      app,
+      store: { get: () => ({}) },
+      inputMode: { touch: false },
+      target: {},
+      search,
+    });
+    return { app, calls, registered };
+  };
+
+  it('registers the page and sends exactly the first go to it', () => {
+    const { app, calls, registered } = install('?testhooks&harness=stable&level=high');
+    expect(registered.map(([name]) => name)).toEqual(['stableHarness']);
+    expect(typeof registered[0][1]).toBe('function');
+    app.go('menu');
+    app.go('settings');
+    app.go('ride', { mode: 'free' });
+    expect(calls).toEqual([
+      ['original', 'stableHarness', undefined],
+      ['original', 'settings', undefined],
+      ['original', 'ride', { mode: 'free' }],
+    ]);
+  });
+
+  it('does nothing without the parameter, without the hooks or with another value', () => {
+    for (const search of ['?testhooks', '?harness=stable', '?testhooks&harness=other', '']) {
+      const { app, calls, registered } = install(search);
+      expect(registered).toEqual([]);
+      app.go('menu');
+      expect(calls).toEqual([['original', 'menu', undefined]]);
+    }
+  });
+});

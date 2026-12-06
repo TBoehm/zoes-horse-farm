@@ -7,7 +7,10 @@
 //   GEAR_ALLOWANCE          { blanket, saddle }[detail] = { triangles, drawCalls, bytes } per horse
 //   gearAllowance({ detail, focus })     the entry that counts for one horse
 //   stableHorses({ level, boxes, focusBox })   [{ box, size, tier, detail, focus }]
-//   horseLoad(horses)       { triangles, drawCalls, bytes } of a group of such horses
+//   horseLoad(horses)       { triangles, drawCalls, bytes } of a group of such horses (the soft
+//                           shadow spot under each horse counts with SHADOW_TRIANGLES; it has no
+//                           texture and one draw call for all horses, so no bytes and no calls)
+//   SHADOW_TRIANGLES        triangles of the shadow spot of one horse
 //   STABLE_STATIC_MB        geometry, instance buffers, effect pools and the effect sprite (32 px)
 //                           of the stable per level
 import { horseDrawCalls, horseGeometryBytes, horseTriangles } from '../horse/render-metrics.js';
@@ -44,6 +47,9 @@ export const GEAR_ALLOWANCE = freeze({
   },
 });
 
+/** Triangles of the soft shadow spot under each horse (stable-horses.js: a fan of 16). */
+export const SHADOW_TRIANGLES = 16;
+
 export const STABLE_STATIC_MB = freeze({ low: 1.5, medium: 1.75, high: 2 });
 
 export function gearAllowance({ detail = 'low', focus = false } = {}) {
@@ -76,7 +82,7 @@ export function horseLoad(horses) {
   for (const horse of horses) {
     const gear = gearAllowance(horse);
     const base = { ...horse, tack: false };
-    triangles += horseTriangles(base) + gear.triangles;
+    triangles += horseTriangles(base) + gear.triangles + SHADOW_TRIANGLES;
     drawCalls += horseDrawCalls(base) + gear.drawCalls;
     bytes += gear.bytes;
     const size = horse.size ?? 'horse';

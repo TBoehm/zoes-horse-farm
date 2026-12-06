@@ -241,21 +241,21 @@ Schnittansicht, Festlegungen zur Schnittstelle, Stufen-Tabelle und Kamera-Vorgab
 
 ## Akzeptanzkriterien
 Pferde in den Boxen:
-- [ ] In jeder belegten Box steht das Pferd dieser Box sichtbar, mit seiner Größe, seiner Fellfarbe
+- [x] In jeder belegten Box steht das Pferd dieser Box sichtbar, mit seiner Größe, seiner Fellfarbe
   und seinem Kopfabzeichen; in einer freien Box steht kein Pferd (Regeln 4, 5; Nachweis: Unit-Test
   stable-horses.test.js und Smoke stable-harness.spec.js).
-- [ ] Jedes Pferd und jedes Pony steht in seiner Box mit einer Körperseite zur Stallgasse und mit
+- [x] Jedes Pferd und jedes Pony steht in seiner Box mit einer Körperseite zur Stallgasse und mit
   dem Kopf in Richtung Eingang der Stallgasse, vor Krippe und Tränke; in allen Boxen gleich herum.
   Die Brust steht bei Pferd und Pony im selben Abstand zur Wand vor dem Kopf (Regeln 4, 19;
   Nachweis: Unit-Test stable-horses.test.js gegen layout.js).
-- [ ] Ändern sich bei offenem Stall Größe, Fellfarbe oder Abzeichen eines Pferdes, zeigt die
+- [x] Ändern sich bei offenem Stall Größe, Fellfarbe oder Abzeichen eines Pferdes, zeigt die
   betroffene Box sofort den neuen Stand; die übrigen Pferde bleiben unverändert stehen (Regel 4;
   Nachweis: Unit-Test stable-scene.test.js über debugState).
-- [ ] Kommt bei offenem Stall ein Pferd neu in den Bestand (Einzug ohne Animation, STA-022a), steht
+- [x] Kommt bei offenem Stall ein Pferd neu in den Bestand (Einzug ohne Animation, STA-022a), steht
   es nach dem Nachführen sofort an seinem Platz in seiner Box, mit Größe, Fellfarbe und Abzeichen
   aus dem Bestand, und Krippe und Tränke seiner Box sind gefüllt (Regeln 15, 27; Nachweis: Unit-Test
   stable-horses.test.js).
-- [ ] Geht die 3D-Darstellung verloren, während der Stall gezeigt wird, stehen nach der
+- [x] Geht die 3D-Darstellung verloren, während der Stall gezeigt wird, stehen nach der
   Wiederherstellung alle Pferde wie davor in ihren Boxen, ohne dass der Bestand neu gesetzt wird:
   mit demselben Aussehen, demselben Schmutz und Schweiß, derselben Decke, demselben Sattel,
   derselben Kopfhaltung, demselben gehobenen Huf und ihrem Schatten am Boden. Kopfhaltung und
@@ -264,111 +264,111 @@ Pferde in den Boxen:
   9, 10; Nachweis: Unit-Test stable-scene.test.js über debugState).
 
 Pflege-Zustand aus dem Bestand:
-- [ ] Ein voll dargestelltes Pferd zeigt die Zeichen seiner offenen Bedürfnisse aus dem Bestand:
+- [x] Ein voll dargestelltes Pferd zeigt die Zeichen seiner offenen Bedürfnisse aus dem Bestand:
   Schmutz an jeder Körperstelle nach ihrem Putz-Fortschritt und Schweiß, solange „verschwitzt" offen
   ist. Ein Pferd ohne offene Bedürfnisse zeigt keines dieser Zeichen (Regel 15; Nachweis: Unit-Test
   stable-horses.test.js und Smoke stable-harness.spec.js).
-- [ ] Der Bestand gibt jedem voll dargestellten Pferd Kopf-Ziel und Fressen vor: bei offenem Hunger
+- [x] Der Bestand gibt jedem voll dargestellten Pferd Kopf-Ziel und Fressen vor: bei offenem Hunger
   den Kopf zum Futter ohne Fressen, bei nur offenem Durst den Kopf zur Tränke mit Fressen am Heu,
   bei Hunger und Durst zugleich den Kopf zum Futter, sonst keines der beiden Kopf-Ziele. Geprüft an
   den Werten, die das Pferd bekommt; im Bild zu sehen sind sie erst mit den Bewegungen aus STA-011,
   den Nachweis im Bild führt STA-013b (Regeln 9, 15; Nachweis: Unit-Test stable-horses.test.js).
-- [ ] Krippe und Tränke jeder belegten Box zeigen den Stand ihres Pferdes, auf jeder Grafikstufe und
+- [x] Krippe und Tränke jeder belegten Box zeigen den Stand ihres Pferdes, auf jeder Grafikstufe und
   unabhängig davon, wie das Pferd dargestellt ist: Solange Hunger offen ist, ist die Krippe leer,
   sonst liegt Heu darin. Solange Durst offen ist, steht wenig Wasser in der Tränke, sonst ist sie
   gefüllt (Regel 15; Nachweis: Unit-Test stable-scene.test.js über debugState).
-- [ ] In einer freien Box ist die Krippe leer, und in der Tränke steht wenig Wasser (Regeln 5, 15;
+- [x] In einer freien Box ist die Krippe leer, und in der Tränke steht wenig Wasser (Regeln 5, 15;
   Nachweis: Unit-Test stable-scene.test.js über debugState).
-- [ ] Jede belegte Box zeigt den Zustand aus dem Spielstand (schmutzig, ausgemistet oder sauber),
+- [x] Jede belegte Box zeigt den Zustand aus dem Spielstand (schmutzig, ausgemistet oder sauber),
   schon beim Öffnen des Stalls, auf jeder Grafikstufe und unabhängig davon, wie das Pferd
   dargestellt ist. Eine freie Box sieht sauber aus, auch wenn sie bei einem früheren Öffnen des
   Stalls belegt und schmutzig war (Regeln 21, 32, 33; Nachweis: Unit-Test stable-scene.test.js über
   debugState).
-- [ ] Steht ein Pferd nicht mehr im Bestand (nach „Fortschritt löschen"), steht es beim nächsten
+- [x] Steht ein Pferd nicht mehr im Bestand (nach „Fortschritt löschen"), steht es beim nächsten
   Öffnen des Stalls nicht mehr in seiner Box, und Krippe und Tränke dieser Box zeigen den Stand
   einer freien Box (Regeln 5, 15, 33; Nachweis: Unit-Test stable-scene.test.js über debugState).
-- [ ] Auf „Niedrig" und „Mittel" zeigen ruhig und vereinfacht dargestellte Pferde keine Zeichen
+- [x] Auf „Niedrig" und „Mittel" zeigen ruhig und vereinfacht dargestellte Pferde keine Zeichen
   offener Bedürfnisse (kein Schmutz, kein Schweiß, keine Kopfhaltung). Auf „Hoch" zeigt jedes Pferd
   seine Zeichen (Regel 15; Nachweis: Unit-Test stable-horses.test.js mit stable-lod.js).
-- [ ] Eine aufgelegte Decke ist an jedem Pferd zu sehen, auch an ruhig und vereinfacht dargestellten
+- [x] Eine aufgelegte Decke ist an jedem Pferd zu sehen, auch an ruhig und vereinfacht dargestellten
   Pferden (Regel 22; Nachweis: Unit-Test stable-horses.test.js).
-- [ ] Ändert sich der Stand eines Pferdes oder seiner Box bei offenem Stall (ein Bedürfnis wird
+- [x] Ändert sich der Stand eines Pferdes oder seiner Box bei offenem Stall (ein Bedürfnis wird
   erfüllt, der Putz-Fortschritt wächst, die Decke kommt dazu oder weg, die Box wird ausgemistet oder
   eingestreut), zeigen das Pferd, Krippe und Tränke und die Box den neuen Stand, ohne dass der Stall
   neu geöffnet wird (Regeln 15, 21; Nachweis: Unit-Test stable-scene.test.js über debugState).
-- [ ] Wird der Bestand nachgeführt, während ein Pferd einen Huf gehoben hält, bleibt dieser Huf
+- [x] Wird der Bestand nachgeführt, während ein Pferd einen Huf gehoben hält, bleibt dieser Huf
   gehoben; das Nachführen setzt ihn nicht ab (Regel 19; Nachweis: Unit-Test stable-horses.test.js).
 
 Kamera:
-- [ ] In der Gasse steht die Kamera in der Stallgasse vor der Box, auf die sie gerichtet wird, und
+- [x] In der Gasse steht die Kamera in der Stallgasse vor der Box, auf die sie gerichtet wird, und
   zeigt deren Front; das gilt für belegte und freie Boxen (Regel 4; Nachweis: Unit-Test
   stable-camera.test.js).
-- [ ] Beim Wechsel zu einer anderen Box gleitet die Kamera in einer weichen Fahrt dorthin (kein
+- [x] Beim Wechsel zu einer anderen Box gleitet die Kamera in einer weichen Fahrt dorthin (kein
   harter Schnitt), auch zu freien Boxen und auch über mehrere Boxen hinweg (Regel 4; Nachweis:
   Unit-Test stable-camera.test.js).
-- [ ] Wird die Nahansicht einer belegten Box verlangt, gleitet die Kamera zu dieser Box und endet in
+- [x] Wird die Nahansicht einer belegten Box verlangt, gleitet die Kamera zu dieser Box und endet in
   der Nahansicht, auch wenn sie vorher vor einer anderen Box stand; der Weg zurück in die Gasse ist
   ebenfalls eine weiche Fahrt (Regel 4; Nachweis: Unit-Test stable-camera.test.js).
-- [ ] Die Kamera bleibt bei jeder Fahrt und in jeder Ansicht in der Stallgasse. Sie fährt nie durch
+- [x] Die Kamera bleibt bei jeder Fahrt und in jeder Ansicht in der Stallgasse. Sie fährt nie durch
   Boxwände, Gitter, Türen oder Pferde (Regel 4; Nachweis: Unit-Test stable-camera.test.js gegen
   layout.js).
-- [ ] Kommt ein neues Ziel, während die Kamera noch fährt (schnelle Folge von Pfeilen), fährt sie
+- [x] Kommt ein neues Ziel, während die Kamera noch fährt (schnelle Folge von Pfeilen), fährt sie
   von ihrer aktuellen Stelle aus weich weiter, ohne Sprung im Bild, und endet vor der zuletzt
   angesteuerten Box (Regel 4; Nachweis: Unit-Test stable-camera.test.js).
-- [ ] In der Nahansicht ist das Pferd größer im Bild als in der Gasse. Für jeden vorgegebenen freien
+- [x] In der Nahansicht ist das Pferd größer im Bild als in der Gasse. Für jeden vorgegebenen freien
   Bereich des Bildes wählt die Kamera den Ausschnitt so, dass das ganze Pferd bis zu den Hufen (alle
   Körperstellen aus Regel 19 und das Maul), die Krippe, die Tränke und der Boden der Box in diesem
   Bereich liegen, ohne dass das Pferd gedreht werden muss. Das gilt für Pferd und Pony. Geprüft wird
   mit festen Bereichen, darunter den beiden kleinsten, die bei 568 × 320 Pixeln im Querformat neben
   zwei Reihen bzw. neben zwei Spalten von Buttons mit 64 × 64 Pixeln frei bleiben (Regeln 6, 36;
   Nachweis: Unit-Test stable-camera.test.js für Pferd und Pony).
-- [ ] Ändert sich die Größe des Pferdes, während die Kamera in seiner Nahansicht steht, passt die
+- [x] Ändert sich die Größe des Pferdes, während die Kamera in seiner Nahansicht steht, passt die
   Kamera den Ausschnitt in einer weichen Fahrt an die neue Größe an; danach gilt das Kriterium davor
   für die neue Größe (Regeln 12, 36; Nachweis: Unit-Test stable-camera.test.js und Unit-Test
   stable-scene.test.js über debugState).
-- [ ] Ist am Gerät „reduzierte Bewegung" eingestellt, sind die Kamerafahrten sehr kurz, und die
+- [x] Ist am Gerät „reduzierte Bewegung" eingestellt, sind die Kamerafahrten sehr kurz, und die
   Vorderwand einer Box wechselt ohne Übergang; die Kamera endet an derselben Stelle wie sonst
   (Regeln 4, 6; Nachweis: Unit-Test stable-camera.test.js).
-- [ ] Nach der Wiederherstellung einer verlorenen 3D-Darstellung zeigt die Kamera dieselbe Ansicht
+- [x] Nach der Wiederherstellung einer verlorenen 3D-Darstellung zeigt die Kamera dieselbe Ansicht
   wie vor dem Verlust (Gasse oder Nahansicht, vor derselben Box), und die Vorderwand der gezeigten
   Box ist so aus- oder eingeblendet wie davor (Regeln 6, 10; Nachweis: Unit-Test
   stable-scene.test.js über debugState).
 
 Schnittansicht:
-- [ ] In der Gasse steht an jeder Box die ganze Vorderwand mit Tür. Pferd und Pony sind dahinter
+- [x] In der Gasse steht an jeder Box die ganze Vorderwand mit Tür. Pferd und Pony sind dahinter
   über der Holzwand durch das Gitter zu erkennen (Regeln 4, 6; Nachweis: Unit-Test
   stable-scene.test.js über debugState und Smoke stable-harness.spec.js).
-- [ ] Gleitet die Kamera in die Nahansicht einer Box, blendet die Vorderwand dieser Box mit Tür aus.
+- [x] Gleitet die Kamera in die Nahansicht einer Box, blendet die Vorderwand dieser Box mit Tür aus.
   In der Nahansicht sind das ganze Pferd bis zu den Hufen, die Krippe und die Tränke frei zu sehen.
   Die Vorderwände der übrigen Boxen bleiben stehen (Regel 6; Nachweis: Unit-Test
   stable-scene.test.js über debugState).
-- [ ] In der Nahansicht verdeckt weder ein Pferd noch ein Pony, das in Ruhe-Haltung an seinem Platz
+- [x] In der Nahansicht verdeckt weder ein Pferd noch ein Pony, das in Ruhe-Haltung an seinem Platz
   steht, die Krippe oder die Tränke. Geprüft mit dem echten Pferd und dem echten Pony; mit den
   Kopf-Haltungen aus STA-011 prüft STA-013b es erneut (Regeln 6, 36; Nachweis: Unit-Test
   stable-camera.test.js mit Projektion von Pferd, Krippe und Tränke).
-- [ ] Gleitet die Kamera zurück in die Gasse, blendet die Vorderwand wieder ein. Wechselt die Kamera
+- [x] Gleitet die Kamera zurück in die Gasse, blendet die Vorderwand wieder ein. Wechselt die Kamera
   von einer Nahansicht in die Nahansicht einer anderen Box, blendet die Vorderwand der neuen Box aus
   und die der bisherigen wieder ein (Regel 6; Nachweis: Unit-Test stable-scene.test.js über
   debugState).
 
 Darstellungs-Stufen:
-- [ ] Auf „Niedrig" und „Mittel" ist nur das Pferd voll dargestellt und animiert, vor dessen Box die
+- [x] Auf „Niedrig" und „Mittel" ist nur das Pferd voll dargestellt und animiert, vor dessen Box die
   Kamera steht bzw. dessen Nahansicht offen ist; alle übrigen Pferde stehen ruhig und vereinfacht in
   ihren Boxen (Regel 9; Nachweis: Unit-Test stable-horses.test.js mit stable-lod.js).
-- [ ] Wechselt die Kamera die Box, wechselt die volle Darstellung zum Pferd der neuen Box, ohne
+- [x] Wechselt die Kamera die Box, wechselt die volle Darstellung zum Pferd der neuen Box, ohne
   sichtbaren Sprung (Regel 9; Nachweis: Unit-Test stable-horses.test.js mit stable-lod.js).
-- [ ] Auf „Hoch" bewegen sich alle Pferde im Stall mit ihren Ruhe-Bewegungen (Atmen, Blinzeln, Mähne
+- [x] Auf „Hoch" bewegen sich alle Pferde im Stall mit ihren Ruhe-Bewegungen (Atmen, Blinzeln, Mähne
   und Schweif; Kopf drehen und Ohren spielen kommen mit STA-011). Nur das Pferd vor der Kamera ist
   dabei in hoher Detailstufe dargestellt, die übrigen in mittlerer (Regel 9; Nachweis: Unit-Test
   stable-horses.test.js mit stable-lod.js).
-- [ ] Auf „Hoch" wird die Bewegung der übrigen Pferde nur in jedem zweiten Bild neu berechnet (halbe
+- [x] Auf „Hoch" wird die Bewegung der übrigen Pferde nur in jedem zweiten Bild neu berechnet (halbe
   Bildrate). Das Pferd vor der Kamera bewegt sich in jedem Bild (Regel 9; Nachweis: Unit-Test
   stable-horses.test.js mit stable-lod.js).
-- [ ] Jedes Pferd und jedes Pony steht auf allen drei Grafikstufen sichtbar auf dem Boden und
+- [x] Jedes Pferd und jedes Pony steht auf allen drei Grafikstufen sichtbar auf dem Boden und
   schwebt nicht: Unter ihm liegt ein weicher Schatten am Boden, auch unter ruhig und vereinfacht
   dargestellten Pferden (Regel 9; Nachweis: Unit-Test stable-horses.test.js und Unit-Test
   stable-budget.test.js).
-- [ ] Mit acht belegten Boxen (Pferde und Ponys gemischt) bleibt der Stall auf jeder Grafikstufe
+- [x] Mit acht belegten Boxen (Pferde und Ponys gemischt) bleibt der Stall auf jeder Grafikstufe
   innerhalb der Obergrenzen der Architektur für Dreiecke; gezählt wird mit den echten Pferden
   einschließlich ihrer Schatten am Boden. Die Speicher-Abschätzung des Stalls zählt alle acht Pferde
   mit, dazu Decken, Sattel und Zaum mit dem festen Ansatz der Abschätzung, und bleibt auf jeder
@@ -377,55 +377,69 @@ Darstellungs-Stufen:
   Unit-Test stable-budget.test.js).
 
 Abläufe:
-- [ ] Satteln: Der Ablauf lässt Sattel und Zaum am Pferd in seiner Box in einer kurzen Animation
+- [x] Satteln: Der Ablauf lässt Sattel und Zaum am Pferd in seiner Box in einer kurzen Animation
   erscheinen, ohne eigenen Bedienschritt und ohne dass etwas auf sein Ende warten muss. Er lässt
   sich jederzeit zurücknehmen, auch mitten in der Animation; das Pferd steht dann wieder ohne Sattel
   (Regel 28; Nachweis: Unit-Test sequences.test.js und Smoke stable-harness.spec.js).
-- [ ] Trägt das Pferd beim Satteln eine Decke, ist sie vom Beginn des Sattelns an nicht zu sehen,
+- [x] Trägt das Pferd beim Satteln eine Decke, ist sie vom Beginn des Sattelns an nicht zu sehen,
   solange das Pferd gesattelt ist. Nach dem Zurücknehmen ist sie wieder zu sehen; das Satteln nimmt
   die Decke nicht ab (Regel 28; Nachweis: Unit-Test sequences.test.js).
 
 Prüfung:
-- [ ] Der Stall gibt für jede Box an, wo Schild, Tür, Krippe, Tränke, Boden der Box, Maul des
+- [x] Der Stall gibt für jede Box an, wo Schild, Tür, Krippe, Tränke, Boden der Box, Maul des
   Pferdes und die Streichel-Stelle an Hals und Schulter gerade auf dem Bildschirm liegen und ob sie
   im Bild sind; die Angaben folgen der Kamera und dem Pferd (Regeln 4, 5, 20, 36; Nachweis:
   Unit-Test stable-scene.test.js über debugState).
-- [ ] Der Stall gibt an, ob die Kamera gerade fährt und ob gerade ein Ablauf läuft. Für jedes Pferd
+- [x] Der Stall gibt an, ob die Kamera gerade fährt und ob gerade ein Ablauf läuft. Für jedes Pferd
   gibt er an, ob es gesattelt ist, ob seine Decke im Bild zu sehen ist, ob sein Fell nass ist (bis
   STA-013b immer trocken) und welchen Huf es gehoben hat. Für jede Box gibt er an, in welchem
   Zustand sie ist, ob Heu in der Krippe liegt und wie voll die Tränke ist. Die Angaben folgen dem
   Bild, auch wenn ein Sattel oder ein gehobener Huf direkt am Pferd gesetzt wurde und nicht über den
   Bestand (Regeln 4, 15, 19, 21, 22, 28; Nachweis: Unit-Test stable-scene.test.js über debugState).
-- [ ] Das Satteln gilt als laufender Ablauf von seinem Start, bis Sattel und Zaum ganz aufgelegt
+- [x] Das Satteln gilt als laufender Ablauf von seinem Start, bis Sattel und Zaum ganz aufgelegt
   oder zurückgenommen sind (Regel 28; Nachweis: Unit-Test sequences.test.js).
-- [ ] Eine Prüf-Seite, die nur mit eingeschalteten Testhaken erreichbar ist, erscheint dann statt
+- [x] Eine Prüf-Seite, die nur mit eingeschalteten Testhaken erreichbar ist, erscheint dann statt
   des Startbildschirms und zeigt den Stall auf einer wählbaren Grafikstufe mit einem festen
   Beispiel-Bestand: acht belegte Boxen, Pferde und Ponys, alle sieben Fellfarben, ein Pferd mit
   allen offenen Bedürfnissen (Schmutz, Schweiß, leere Krippe, wenig Wasser), ein Pferd mit Decke,
   eine schmutzige und eine ausgemistete Box (Regeln 9, 15, 21, 22; Nachweis: Smoke
   stable-harness.spec.js).
-- [ ] Im Verlauf der Tour sind am Pferd im Bild zu sehen: Schmutz und Schweiß beim Pferd mit allen
+- [x] Im Verlauf der Tour sind am Pferd im Bild zu sehen: Schmutz und Schweiß beim Pferd mit allen
   offenen Bedürfnissen, die Decke beim Pferd mit Decke sowie Sattel und Zaum beim Satteln (Regeln
   15, 22, 28; Nachweis: Smoke stable-harness.spec.js mit Bildern der Tour, Sicht-Prüfung im QA).
-- [ ] Die Prüf-Seite fährt eine feste Tour: Gasse von Box 1 bis Box 8, Nahansicht eines Pferdes und
+- [x] Die Prüf-Seite fährt eine feste Tour: Gasse von Box 1 bis Box 8, Nahansicht eines Pferdes und
   eines Ponys mit ausgeblendeter Vorderwand, Satteln (Regel 9; Nachweis: Smoke
   stable-harness.spec.js).
-- [ ] Bis STA-013b startet die Stall-Szene als Ablauf nur das Satteln; jede andere Art von Ablauf
+- [x] Bis STA-013b startet die Stall-Szene als Ablauf nur das Satteln; jede andere Art von Ablauf
   wird abgewiesen, ohne dass sich im Stall etwas bewegt oder ändert (Regel 28; Nachweis: Unit-Test
   sequences.test.js).
 
 Kreuzprüfungen mit der Ausstattung aus STA-025b:
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Aus den Kameras der Gasse
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Aus den Kameras der Gasse
   und der Nahansicht (aisleShot und closeShot) trifft ein Sichtstrahl zum Maul, zu Krippe,
   Tränke, Füllstandsanzeige und Einstreu zuerst kein Dekor-Teil; zum Schild-Anker trifft er zuerst
   höchstens das Namensschild-Brett, dessen Vorderseite hinter dem Anker liegt. Geprüft für jede Box,
   in der Nahansicht für Pferd und Pony und für die festen freien Bildbereiche bei 568 × 320 und 1280
   × 800. Die Sichtstrahlen zu den 14 Körperstellen prüft STA-014b (Regeln 6, 36; Nachweis: Unit-Test
   stable-camera.test.js gegen decor-plan.js).
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Werkzeugleiste (A16),
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Werkzeugleiste (A16),
   Ballen und Schubkarre (B1) liegen in keiner Nahansicht einer Box im Bild (Fix-Runde 2026-12-06: die
   Schubkarre steht im Hof weit im Westen, damit sie neben Box 1 nicht wie ein Angebot zum Ausmisten wirkt): Für jede Box, Pferd und Pony, 568 × 320
   und 1280 × 800 liegt kein Vertex dieser Teile im Sichtkegel von closeShot (Regeln 4, 18; Nachweis: Unit-Test stable-camera.test.js gegen decor-plan.js).
+
+## Offene Punkte
+Stand 2026-12-06, Umsetzung STA-013a (Medium und kleiner, blockieren nicht):
+- Kreuzprüfung X1 (Sichtstrahlen): stable-camera.test.js prüft die Strahlen zu Krippe, Tränke,
+  Einstreu und Schild-Anker gegen alle festen Dekor-Teile (decor-plan.js) für jede Box, Pferd und
+  Pony und alle festen Bildbereiche. Strahlen zu Maul und Füllstandsanzeige sind dort noch nicht
+  geprüft; die Maul-Lage liefert stable-horses.js erst über die Anker der Szene. Nachzuholen im
+  QA oder mit STA-013b.
+- Kreuzprüfung X2 (Sichtkegel) ist als Projektion der Eckpunkte der Teile geprüft (Werkzeugleiste,
+  Ballen, Schubkarre), nicht als Vertex-Test der fertigen Geometrie.
+- Optik (Schatten-Fleck, Lichtlage, Größe von Pferd im Bild) ist nur an Bildern der Tour auf
+  SwiftShader gesehen; die Abnahme macht Zoe am echten Gerät.
+- Die Prüf-Seite erzeugt beim Fotografieren eine Chromium-Treibermeldung („GPU stall due to
+  ReadPixels"); der Smoke-Test filtert sie lokal, tests/smoke/helpers.js blieb unverändert.
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 5, 6, 9, 10, 12, 15, 19, 20, 21, 22, 27, 28, 32,

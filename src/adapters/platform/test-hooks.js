@@ -3,7 +3,10 @@
 // return plain copies of the state; `go` (jumps to a screen, e.g. to look at the results screen
 // without riding a whole course), `loseContext` / `restoreContext` (simulated WebGL context loss)
 // `setFrameFeed` (replaces the frame times the graphics automatic measures) and `useScene` (starts
-// a scene switch of the engine) are the only actions.
+// a scene switch of the engine) are the only actions. `?harness=stable` (STA-013a) sends the first
+// `go` to the test page of the stable (render-harness.js) instead of the start screen.
+
+import { HARNESS_SCREEN, createStableHarnessScreen, harnessRequested } from './render-harness.js';
 
 const round = (n, digits = 3) => (Number.isFinite(n) ? Number(n.toFixed(digits)) : n);
 
@@ -170,8 +173,29 @@ function createSceneHooks(app, contextLoss) {
   };
 }
 
+/**
+ * `?testhooks&harness=stable`: registers the test page of the stable as a screen and sends exactly
+ * the first `app.go` (the one of the start) to it; later calls go where they are meant to.
+ */
+function redirectToHarness(app, search) {
+  if (!harnessRequested(search)) return;
+  app.register(HARNESS_SCREEN, createStableHarnessScreen);
+  const original = app.go;
+  app.go = (_name, params) => {
+    app.go = original;
+    return original.call(app, HARNESS_SCREEN, params);
+  };
+}
+
 /** Installs `window.__zhfTest` (read-only helpers) for browser tests. */
-export function installTestHooks({ app, store, inputMode, target = window }) {
+export function installTestHooks({
+  app,
+  store,
+  inputMode,
+  target = window,
+  search = globalThis.location?.search ?? '',
+}) {
+  redirectToHarness(app, search);
   const contextLoss = createContextLossControl(app);
   const sceneHooks = createSceneHooks(app, contextLoss);
   target.__zhfTest = {
