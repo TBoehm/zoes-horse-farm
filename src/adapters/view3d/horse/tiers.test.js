@@ -326,17 +326,20 @@ describe('culling, bounds, size, bones', () => {
     expect(worst).toBeLessThan(horse.boundingSphere.radius);
   });
 
-  it('shows the size horse for every size, without an error', () => {
+  it("shows the pony for 'pony' and the horse for every other size, without an error", () => {
     for (const size of ['horse', 'pony', 'giraffe', undefined, 3]) {
+      const want = size === 'pony' ? 'pony' : 'horse';
       const horse = createHorse({ size, quality: 'low' });
-      expect(horse.size).toBe('horse');
+      expect(horse.size).toBe(want);
       expect(() => horse.setAppearance({ size })).not.toThrow();
-      expect(horse.size).toBe('horse');
+      expect(horse.size).toBe(want);
     }
     const horse = createHorse({ ...BARE, quality: 'low', coat: 'bay' });
     const before = coatUniforms(horse).uBase.value.getHex();
     horse.setAppearance({ size: 'pony', coat: 'grey' });
     expect(coatUniforms(horse).uBase.value.getHex()).not.toBe(before);
+    expect(horse.size).toBe('pony');
+    horse.setAppearance({ size: 'giraffe' });
     expect(horse.size).toBe('horse');
   });
 

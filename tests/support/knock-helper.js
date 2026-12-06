@@ -2,7 +2,7 @@
 // knocked jump (rule 23) is animated exactly as the game does it (test support, not production).
 import * as THREE from 'three';
 import { createRng } from '../../src/adapters/view3d/textures.js';
-import { REST } from '../../src/adapters/view3d/horse/anatomy.js';
+import { profileFor } from '../../src/adapters/view3d/horse/profile.js';
 import { createHorse } from '../../src/adapters/view3d/horse/index.js';
 import { toLocal } from '../../src/domain/sim/geometry.js';
 import { railLayout, zoneForElement } from '../../src/domain/sim/jump.js';
@@ -12,7 +12,7 @@ import { DEG, drive, makeElement, makeSim, placeBefore, pressAt } from './sim-ut
 /**
  * Rides one jump that is knocked (the rng always draws 0) and feeds every frame to the horse.
  * `scenario`: { kind, height, spread, speed, gallop, dist (zone => m before the leading edge),
- * angle (deg), dt, quality, rider }. `onFrame({ horse, sim, events, frame, el })` runs after each
+ * angle (deg), dt, quality, rider, size ('horse' | 'pony', default 'horse') }. `onFrame({ horse, sim, events, frame, el })` runs after each
  * frame; `frame` counts from the start of the ride. Returns { el, frames, events }.
  */
 export function rideKnocked(scenario, onFrame) {
@@ -24,6 +24,7 @@ export function rideKnocked(scenario, onFrame) {
   const horse = createHorse({
     quality: scenario.quality ?? 'low',
     rider: scenario.rider ?? true,
+    size: scenario.size,
     rng: createRng(3),
   });
   const press = pressAt(gallop ? { gallop: true } : {}, scenario.dist(zone));
@@ -51,15 +52,16 @@ export function rideKnocked(scenario, onFrame) {
 // frames after the fall of the pole over which the hoof step is measured
 const HOOF_WINDOW = 20;
 const PASTERN = ['Lfpastern', 'Rfpastern', 'Lhpastern', 'Rhpastern'];
-const HOOF_REST = [REST.front.hoof, REST.front.hoof, REST.hind.hoof, REST.hind.hoof].map(
-  (h, i) => new THREE.Vector3(i % 2 === 0 ? h[0] : -h[0], h[1], h[2]),
-);
-const FETLOCK_REST = [
-  REST.front.fetlock,
-  REST.front.fetlock,
-  REST.hind.fetlock,
-  REST.hind.fetlock,
-].map((h, i) => new THREE.Vector3(i % 2 === 0 ? h[0] : -h[0], h[1], h[2]));
+/** Rest hoof and fetlock points (per leg: LF, RF, LH, RH) of the model of a size. */
+function restPoints(size) {
+  const R = profileFor(size).rest;
+  const legs = [R.front, R.front, R.hind, R.hind];
+  const point = (name) =>
+    legs.map(
+      (l, i) => new THREE.Vector3(i % 2 === 0 ? l[name][0] : -l[name][0], l[name][1], l[name][2]),
+    );
+  return { hoof: point('hoof'), fetlock: point('fetlock') };
+}
 const LEG_BONE = /^(L|R)(scapula|humerus|forearm|fcannon|fpastern|femur|tibia|hcannon|hpastern)$/;
 const BODY_BONE = /^(root|spine|neck|head)/;
 const RIDER_BONE = /^(pelvis|spine|chest|neck|head|(L|R)(upperArm|forearm|hand|thigh|shin|foot))$/;
@@ -74,6 +76,7 @@ const RIDER_BONE = /^(pelvis|spine|chest|neck|head|(L|R)(upperArm|forearm|hand|t
  */
 export function measureKnocked(scenario) {
   const angle = (scenario.angle ?? 0) * DEG;
+  const { hoof: HOOF_REST, fetlock: FETLOCK_REST } = restPoints(scenario.size);
   const none = { v: 0, w: '' };
   const worst = {
     body: { ...none },

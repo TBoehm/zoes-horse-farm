@@ -128,8 +128,8 @@ const FIRST_JUMP = 6;
  * Rides the script at 60 fps. Returns the largest per-frame change per tracked quantity, the
  * track of both hands (rider space) over time and the frame at which each segment starts.
  */
-function ride(script = SCRIPT, quality = 'low') {
-  const horse = createHorse({ quality });
+function ride(script = SCRIPT, quality = 'low', size = 'horse') {
+  const horse = createHorse({ quality, size });
   const rider = horse.rider;
   const base = new THREE.Matrix4();
   const worst = {};
@@ -169,8 +169,9 @@ function ride(script = SCRIPT, quality = 'low') {
   return { worst, track, starts };
 }
 
-describe('rider pose continuity at 60 fps', () => {
-  const result = ride();
+// both sizes with the same limits (STA-009)
+describe.each(['horse', 'pony'])('rider pose continuity at 60 fps (%s)', (size) => {
+  const result = ride(SCRIPT, 'low', size);
 
   it('no joint angle jumps between two frames anywhere in the ride', () => {
     for (const name of ANGLE_BONES) {
