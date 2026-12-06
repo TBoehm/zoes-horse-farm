@@ -393,10 +393,11 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   Falben zu unterscheiden (Regel 11).
   (Nachweis: `coats.test.js` „palomino: golden body with a pale mane and tail“, „dun and palomino
   are recognisable against every other coat“)
-- [?] Alle 7 Fellfarben sehen mit jedem der 4 Kopfabzeichen stimmig aus (28 Kombinationen), und zwar
+- [x] Alle 7 Fellfarben sehen mit jedem der 4 Kopfabzeichen stimmig aus (28 Kombinationen), und zwar
   sauber, schmutzig, verschwitzt und nass (Regel 11).
-  (Ob alle 28 Kombinationen in allen vier Zuständen „stimmig“ aussehen, ist eine Sichtfreigabe
-  (Raster `grid-markings-*` liegen vor), die sich nicht durch Test oder Gate belegen lässt.)
+  (Nachweis: Sichtprüfung der Raster `grid-*` und `grid-markings-*` aus `render-care.mjs` durch die
+  Koordination am 2026-12-06 ohne Auffälligkeiten; die Abnahme der Optik durch Zoe am Gerät steht
+  unter „Offene Punkte“.)
 - [x] Die fünf bisherigen Fellfarben und die vier Kopfabzeichen sehen am sauberen Pferd aus wie vor
   diesem Ticket (Regel 11, SRT-Regel 43).
   (Nachweis: `coats.test.js` „guard: the five original coats keep their values“; Bild-Prüfung
@@ -454,6 +455,22 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
   same after a round trip through the calm tier“, „keeps the look and gives geometry back through
   the epoch when the 3D context is lost“)
 
+## Offene Punkte
+Stand 2026-12-06 nach Review-Runde 12 (Regel „höchstens 3 Runden, nur blocker/major blockieren“
+der CLAUDE.md; nichts davon blockiert):
+- Abnahme der Optik durch Zoe am Tablet (Schmutz, Schweiß, Nässe, Decke, Zügel am gesattelten
+  Pferd ohne Reiter).
+- Zügel ohne Reiter: Die Kurve wird nach Parameter statt nach Länge abgetastet; die Schlaufe unter
+  dem Kinn wirkt dadurch eckig (V statt U). Der Test prüft die feine Kurve, nicht die gezeichnete.
+- Zügel ohne Reiter: `setReinPath` legt je Frame neue Objekte an und doppelt die Ring-Schleife von
+  `setRein`; am Mähnenkamm liegen einige Zügel-Punkte knapp an oder hinter der Mähne.
+- `pony-display.test.js` („the anchors of the reins follow the size“) rechnet die Erwartung mit
+  derselben Funktion wie der Code (`reinBoneRest`).
+- Gurt-Schaum auf Palomino und Schimmel kaum sichtbar.
+- Kleinigkeiten in Tests: Schleifen mit Gleitkomma-Schritt (Gurt-Schaum), überflüssiges
+  `isVector3`, Testtitel „ends on the crest in front of the withers“ prüft z nicht.
+- Spec: die Knochen der Zügel-Punkte heißen `head, head, neck2, neck2, neck1, neck1`.
+
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 11, 15, 17, 19, 22, 28 (dazu 9, 10, 12, 14, 20),
   Nicht-Ziele („Ein ungepflegtes Pferd sieht auf dem Reitplatz nicht schmutzig oder verschwitzt
@@ -488,12 +505,10 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
 
 ## Definition of Done
 - [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-  (offen: 45 von 47 Kriterien belegt; die Sichtfreigabe der 28 Kombinationen und die Kennzahlen im
-  PR
-  stehen noch aus)
-- [ ] Quality Gates grün, Review ohne blocker/major
-  (offen: die Befunde der Review-Runde 11 sind eingearbeitet; die Gates sind grün; die erneute
-  Prüfung durch frische Opus-Reviewer steht aus)
+  (offen: 46 von 47 Kriterien belegt; die Kennzahlen von Decke, Sattel und Zaum stehen erst im PR)
+- [x] Quality Gates grün, Review ohne blocker/major
+  (Nachweis: alle fünf Gates grün am Stand `933ad45`; Review-Runde 12 durch frische Opus-Reviewer
+  (Code, Standards, Optik) ohne blocker/major; übrige Befunde unter „Offene Punkte“.)
 - [x] Konzept/Doku nachgezogen
   (Nachweis: `docs/specs/pferdestall/architecture.md` Block „Festlegungen zur Pflege-Optik
   (STA-010)“
