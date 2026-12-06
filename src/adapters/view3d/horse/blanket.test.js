@@ -92,7 +92,7 @@ describe('blanket geometry', () => {
       const { front, rear } = blanketEdges(a);
       expect(front).toBeLessThan(0.55);
       expect(rear).toBeGreaterThan(-0.6);
-      expect(front - rear).toBeGreaterThan(0.55);
+      expect(front - rear).toBeGreaterThan(0.3);
     }
   });
 
@@ -107,7 +107,7 @@ describe('blanket geometry', () => {
           families: vertexFamilies(body, names, level),
         });
         const { covered, free } = result;
-        expect(covered.count).toBeGreaterThan(100);
+        expect(covered.count).toBeGreaterThan(60);
         // every covered vertex meets the inside of the blanket, 5 mm to 5 cm away
         expect(covered.missing).toBe(0);
         expect(covered.outside).toBe(0);

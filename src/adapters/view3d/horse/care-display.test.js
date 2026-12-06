@@ -4,6 +4,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { SPOTS } from '../../../domain/stable/grooming.js';
+import { sceneStats } from '../../../../tests/support/scene-stats.js';
+import { createGpuEpoch } from '../resilience.js';
+import { SHINE } from './care-look.js';
+import { createGeometryCache } from './geometry-cache.js';
+import { createHorse } from './index.js';
+import { HORSE_GEOMETRY, gearMetrics, horseTriangles } from './render-metrics.js';
 import {
   applyCareLook,
   createCoatMaterial,
@@ -99,6 +105,18 @@ describe('material: the care program', () => {
     expect(text('low')).toMatch(/#ifndef HORSE_LOW\n\s+float crumb/);
   });
 
+  it('declares no variable with a reserved word of GLSL ES 3.0 (a shader that does not compile)', () => {
+    const reserved =
+      'patch|sample|common|partition|active|asm|class|union|enum|typedef|template|this|resource|goto|inline|noinline|public|static|extern|external|interface|long|short|half|fixed|unsigned|superp|input|output|filter|sizeof|cast|namespace|using';
+    const declaration = new RegExp(`\\b(?:float|int|bool|vec[234]|mat[234])\\s+(?:${reserved})\\b`);
+    for (const level of ['low', 'medium', 'high']) {
+      const text = compile(
+        createCoatMaterial(level, createCoatUniforms({ care: true }), { care: true }),
+      ).fragmentShader;
+      expect(text).not.toMatch(declaration);
+    }
+  });
+
   it('starts with the leg wraps off and clean values', () => {
     const uniforms = createCoatUniforms({ care: true });
     expect(uniforms.uWraps.value).toBe(0);
@@ -130,5 +148,403 @@ describe('material: the care program', () => {
       );
       expect(material.transparent).toBe(false);
     }
+  });
+});
+
+// --- the stable horse -----------------------------------------------------------------------------
+
+const DT = 1 / 60;
+const HALT = { gait: 'halt', speed: 0, turnRate: 0, y: 0 };
+const BARE = { rider: false, tack: false, care: true };
+
+function stable(extra = {}) {
+  const cache = createGeometryCache();
+  const horse = createHorse({ ...BARE, geometryCache: cache, quality: 'medium', ...extra });
+  return { horse, cache };
+}
+
+const run = (horse, seconds) => {
+  for (let i = 0; i < Math.round(seconds / DT); i++) horse.update(DT, HALT);
+};
+const named = (horse, name) => horse.object.getObjectByName(name);
+const visibleNames = (horse) => {
+  const names = [];
+  horse.object.traverseVisible((o) => o.isMesh && o.name && names.push(o.name));
+  return names;
+};
+const parts = (cache) => cache.entries().map((e) => `${e.size}/${e.part}/${e.detail}`);
+const uniformsOf = (horse) => {
+  // the uniforms are shared by body and calm mesh: read them from the compiled body program
+  const shader = { uniforms: {}, ...SHADER_INCLUDES };
+  const material = named(horse, 'horse-body').material;
+  material.onBeforeCompile(shader);
+  return shader.uniforms;
+};
+
+describe('look', () => {
+  it('only a horse with the option care has a care look', () => {
+    const { horse } = stable();
+    expect(horse.careState()).toEqual({
+      dirt: Object.fromEntries(SPOTS.map((name) => [name, 0])),
+      sweat: 0,
+      wet: 0,
+      shine: 0,
+      blanket: false,
+      tack: 0,
+      blanketVisible: false,
+      tackVisible: false,
+    });
+    const riding = createHorse({ rider: false, tack: false, quality: 'medium' });
+    riding.setLook({ dirt: { head: 1 }, sweat: 1, wet: 1 });
+    riding.setBlanket(true);
+    riding.setTack(1);
+    riding.shine();
+    run(riding, 1);
+    expect(riding.careState()).toEqual(horse.careState());
+    expect(named(riding, 'horse-blanket')).toBeUndefined();
+    expect(named(riding, 'horse-tack')).toBeUndefined();
+    expect(named(riding, 'horse-body').material.defines?.HORSE_CARE).toBeUndefined();
+  });
+
+  it('sets dirt per spot, sweat and wet fur and keeps what is not given', () => {
+    const { horse } = stable();
+    horse.setLook({ dirt: { head: 0.5, tail: 2, mane: 'x', other: 1 }, sweat: 0.4 });
+    let state = horse.careState();
+    expect(state.dirt.head).toBe(0.5);
+    expect(state.dirt.tail).toBe(1);
+    expect(state.dirt.mane).toBe(0);
+    expect(Object.keys(state.dirt)).toEqual([...SPOTS]);
+    expect([state.sweat, state.wet]).toEqual([0.4, 0]);
+    horse.setLook({ wet: 0.7 });
+    state = horse.careState();
+    expect([state.dirt.head, state.sweat, state.wet]).toEqual([0.5, 0.4, 0.7]);
+    horse.setLook({ dirt: null });
+    expect(Object.values(horse.careState().dirt).every((v) => v === 0)).toBe(true);
+    horse.setLook('nonsense');
+    horse.setLook();
+    expect(horse.careState().wet).toBe(0.7);
+    // the state is a copy
+    const copy = horse.careState();
+    copy.dirt.head = 1;
+    copy.wet = 1;
+    expect(horse.careState().dirt.head).toBe(0);
+    expect(horse.careState().wet).toBe(0.7);
+  });
+
+  it('writes the values into the uniforms of the body program', () => {
+    const { horse } = stable();
+    const uniforms = uniformsOf(horse);
+    horse.setLook({ dirt: { legFL: 0.25 }, sweat: 0.5, wet: 0.75 });
+    expect(uniforms.uDirt.value[SPOTS.indexOf('legFL')]).toBe(0.25);
+    expect([uniforms.uSweat.value, uniforms.uWet.value]).toEqual([0.5, 0.75]);
+  });
+
+  it('runs the care program for the body and the plain low program when calm', () => {
+    const { horse } = stable({ tier: 'calm' });
+    const calm = named(horse, 'horse-calm');
+    expect(calm.material.customProgramCacheKey()).toBe('zhf-horse-coat-low');
+    expect(calm.material.defines.HORSE_CARE).toBeUndefined();
+    expect(named(horse, 'horse-body').material.customProgramCacheKey()).toBe(
+      'zhf-horse-coat-std-care',
+    );
+  });
+
+  it('keeps the look across calm, quality, size and appearance changes', () => {
+    const { horse } = stable();
+    const look = { dirt: { hoofHL: 0.9, croup: 0.3 }, sweat: 0.2, wet: 0.6 };
+    horse.setLook(look);
+    const before = horse.careState();
+    horse.setTier('calm');
+    run(horse, 1);
+    horse.setQuality('high');
+    horse.setAppearance({ coat: 'grey' });
+    horse.setAppearance({ size: 'pony' });
+    expect(horse.careState()).toEqual(before);
+    horse.setTier('full');
+    horse.setQuality('low');
+    expect(horse.careState()).toEqual(before);
+    expect(uniformsOf(horse).uDirt.value[SPOTS.indexOf('hoofHL')]).toBeCloseTo(0.9, 5);
+  });
+});
+
+describe('shine', () => {
+  it('rises, holds and ends within five seconds, driven by update(dt)', () => {
+    const { horse } = stable();
+    const uniforms = uniformsOf(horse);
+    expect(uniforms.uShine.value).toBe(0);
+    horse.shine();
+    const levels = [];
+    for (let i = 0; i < 6 * 60; i++) {
+      horse.update(DT, HALT);
+      levels.push(uniforms.uShine.value);
+    }
+    expect(levels[0]).toBeGreaterThan(0);
+    expect(Math.max(...levels)).toBe(1);
+    expect(levels[Math.round(1 * 60)]).toBe(1);
+    expect(levels[Math.round((SHINE.endS + 0.1) * 60)]).toBe(0);
+    for (let i = 1; i < levels.length; i++) {
+      expect(Math.abs(levels[i] - levels[i - 1])).toBeLessThan(0.05);
+    }
+    expect(horse.careState().shine).toBe(0);
+  });
+
+  it('starts again from the level it has, without a jump', () => {
+    const { horse } = stable();
+    const uniforms = uniformsOf(horse);
+    horse.shine();
+    run(horse, 3.5);
+    const mid = uniforms.uShine.value;
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+    horse.shine();
+    horse.update(DT, HALT);
+    expect(Math.abs(uniforms.uShine.value - mid)).toBeLessThan(0.05);
+  });
+
+  it('ends when the horse becomes calm and does not start when calm', () => {
+    const { horse } = stable();
+    const uniforms = uniformsOf(horse);
+    horse.shine();
+    run(horse, 1);
+    horse.setTier('calm');
+    run(horse, 1);
+    expect(uniforms.uShine.value).toBe(0);
+    horse.shine();
+    run(horse, 1);
+    expect(horse.careState().shine).toBe(0);
+    horse.setTier('full');
+    run(horse, 1);
+    expect(uniforms.uShine.value).toBe(0);
+  });
+
+  it('does nothing without care', () => {
+    const riding = createHorse({ rider: false, tack: false });
+    riding.shine();
+    run(riding, 1);
+    expect(riding.careState().shine).toBe(0);
+  });
+});
+
+describe('blanket', () => {
+  it('shows one skinned mesh in the full tier and holds the geometry only while it shows', () => {
+    const { horse, cache } = stable();
+    expect(visibleNames(horse)).toEqual(['horse-body']);
+    expect(parts(cache)).toEqual(['horse/body/medium']);
+    horse.setBlanket(true);
+    const blanket = named(horse, 'horse-blanket');
+    expect(blanket.isSkinnedMesh).toBe(true);
+    expect(visibleNames(horse)).toEqual(['horse-body', 'horse-blanket']);
+    expect(parts(cache)).toEqual(['horse/body/medium', 'horse/blanket/medium']);
+    expect(blanket.geometry.index.count / 3).toBe(HORSE_GEOMETRY.horse.blanket.medium.triangles);
+    expect(horse.careState()).toMatchObject({ blanket: true, blanketVisible: true });
+    horse.setBlanket(false);
+    expect(visibleNames(horse)).toEqual(['horse-body']);
+    expect(parts(cache)).toEqual(['horse/body/medium']);
+    expect(horse.careState().blanketVisible).toBe(false);
+  });
+
+  it('counts as the render metrics say', () => {
+    for (const detail of ['low', 'medium', 'high']) {
+      for (const size of ['horse', 'pony']) {
+        const { horse } = stable({ quality: detail, size });
+        const bare = sceneStats(horse.object);
+        horse.setBlanket(true);
+        const stats = sceneStats(horse.object);
+        expect(stats.calls - bare.calls).toBe(1);
+        expect(stats.triangles).toBe(horseTriangles({ size, detail, blanket: true }));
+        expect(stats.triangles - bare.triangles).toBe(
+          gearMetrics({ size, detail }).blanket.triangles,
+        );
+      }
+    }
+  });
+
+  it('gives a calm horse the baked blanket and nothing else of the gear', () => {
+    const { horse, cache } = stable();
+    horse.setBlanket(true);
+    horse.setTier('calm');
+    run(horse, 0.2);
+    // the glide: still the skinned blanket
+    expect(visibleNames(horse)).toContain('horse-blanket');
+    run(horse, 0.5);
+    expect(visibleNames(horse)).toEqual(['horse-calm', 'horse-calm-blanket']);
+    expect(parts(cache)).toEqual(['horse/calmBody/low', 'horse/calmBlanket/low']);
+    const baked = named(horse, 'horse-calm-blanket');
+    expect(baked.isSkinnedMesh).toBeUndefined();
+    expect(baked.geometry.attributes.skinIndex).toBeUndefined();
+    expect(baked.geometry.index.count / 3).toBe(HORSE_GEOMETRY.horse.calmBlanket.low.triangles);
+    expect(sceneStats(horse.object).calls).toBe(2);
+    // removal and return
+    horse.setBlanket(false);
+    expect(visibleNames(horse)).toEqual(['horse-calm']);
+    expect(parts(cache)).toEqual(['horse/calmBody/low']);
+    horse.setBlanket(true);
+    horse.setTier('full');
+    expect(visibleNames(horse)).toEqual(['horse-body', 'horse-blanket']);
+    expect(parts(cache)).toEqual(['horse/body/medium', 'horse/blanket/medium']);
+  });
+
+  it('sets the blanket on a horse that is already calm and follows quality and size', () => {
+    const { horse, cache } = stable({ tier: 'calm' });
+    horse.setBlanket(true);
+    expect(visibleNames(horse)).toEqual(['horse-calm', 'horse-calm-blanket']);
+    horse.setAppearance({ size: 'pony' });
+    expect(parts(cache)).toEqual(['pony/calmBody/low', 'pony/calmBlanket/low']);
+    horse.setQuality('high');
+    horse.setTier('full');
+    expect(parts(cache)).toEqual(['pony/body/high', 'pony/blanket/high']);
+    horse.setQuality('low');
+    expect(parts(cache)).toEqual(['pony/body/low', 'pony/blanket/low']);
+    horse.setAppearance({ size: 'horse' });
+    expect(parts(cache)).toEqual(['horse/body/low', 'horse/blanket/low']);
+  });
+});
+
+describe('saddling', () => {
+  it('fades the saddle gear in from nothing, takes and gives back its geometry', () => {
+    const { horse, cache } = stable();
+    expect(named(horse, 'horse-tack')).toBeUndefined();
+    horse.setTack(0.4);
+    const tack = named(horse, 'horse-tack');
+    expect(tack.visible).toBe(true);
+    expect(parts(cache)).toEqual(['horse/body/medium', 'horse/tack/medium']);
+    expect(horse.careState()).toMatchObject({ tack: 0.4, tackVisible: true });
+    horse.setTack(1);
+    horse.setTack(0);
+    expect(tack.visible).toBe(false);
+    expect(parts(cache)).toEqual(['horse/body/medium']);
+    expect(visibleNames(horse)).toEqual(['horse-body']);
+    horse.setTack(Number.NaN);
+    expect(horse.careState().tack).toBe(0);
+    horse.setTack(7);
+    expect(horse.careState().tack).toBe(1);
+  });
+
+  it('drives the leg wraps and the dither with t and keeps the wraps off without gear', () => {
+    const { horse } = stable({ quality: 'low' });
+    const uniforms = uniformsOf(horse);
+    expect(uniforms.uWraps.value).toBe(0);
+    horse.setTack(0.5);
+    const fade = named(horse, 'horse-tack').material;
+    const shader = { uniforms: {}, ...SHADER_INCLUDES };
+    fade.onBeforeCompile(shader);
+    expect(shader.uniforms.uFade.value).toBeCloseTo(0.5, 5);
+    expect(uniforms.uWraps.value).toBeCloseTo(0.5, 5);
+    horse.setTack(1);
+    expect(uniforms.uWraps.value).toBe(1);
+    horse.setTack(0);
+    expect(uniforms.uWraps.value).toBe(0);
+  });
+
+  it('hides the blanket while the saddle gear is there and brings it back', () => {
+    const { horse, cache } = stable();
+    horse.setBlanket(true);
+    horse.setTack(0.01);
+    expect(visibleNames(horse)).toEqual(['horse-body', 'horse-tack', 'horse-reins']);
+    expect(horse.careState()).toMatchObject({ blanket: true, blanketVisible: false });
+    expect(parts(cache)).toEqual(['horse/body/medium', 'horse/tack/medium']);
+    horse.setTack(0);
+    expect(visibleNames(horse)).toEqual(['horse-body', 'horse-blanket']);
+    expect(horse.careState().blanketVisible).toBe(true);
+  });
+
+  it('shows no saddle gear when calm, and takes it up again with the full tier', () => {
+    const { horse, cache } = stable();
+    horse.setTack(1);
+    horse.setTier('calm');
+    run(horse, 1);
+    expect(visibleNames(horse)).toEqual(['horse-calm']);
+    expect(parts(cache)).toEqual(['horse/calmBody/low']);
+    expect(horse.careState()).toMatchObject({ tack: 1, tackVisible: false });
+    expect(uniformsOf(horse).uWraps.value).toBe(0);
+    horse.setTier('full');
+    expect(visibleNames(horse)).toEqual(['horse-body', 'horse-tack', 'horse-reins']);
+    expect(uniformsOf(horse).uWraps.value).toBe(1);
+  });
+
+  it('looks like the riding horse without a rider at t = 1', () => {
+    for (const detail of ['low', 'medium', 'high']) {
+      for (const size of ['horse', 'pony']) {
+        const riding = createHorse({ rider: false, quality: detail, size });
+        const { horse } = stable({ quality: detail, size });
+        horse.setTack(1);
+        expect(sceneStats(horse.object)).toEqual(sceneStats(riding.object));
+        expect(visibleNames(horse)).toEqual(visibleNames(riding));
+        expect(horse.careState().tackVisible).toBe(true);
+        // the gear of the riding horse has the same triangles as gearMetrics says
+        const gear = gearMetrics({ size, detail }).saddle;
+        const bare = createHorse({ rider: false, tack: false, quality: detail, size });
+        expect(sceneStats(riding.object).triangles - sceneStats(bare.object).triangles).toBe(
+          gear.triangles,
+        );
+        expect(sceneStats(riding.object).calls - sceneStats(bare.object).calls).toBe(
+          gear.drawCalls,
+        );
+      }
+    }
+  });
+
+  it('starts with saddle gear when the option tack says so', () => {
+    const { horse } = stable({ tack: true });
+    expect(horse.careState().tack).toBe(1);
+    expect(visibleNames(horse)).toEqual(['horse-body', 'horse-tack', 'horse-reins']);
+  });
+});
+
+describe('changes', () => {
+  it('follows quality, tier, size and coat with every part of the gear', () => {
+    const { horse, cache } = stable();
+    horse.setBlanket(true);
+    horse.setQuality('high');
+    expect(parts(cache)).toEqual(['horse/body/high', 'horse/blanket/high']);
+    horse.setTack(1);
+    horse.setQuality('low');
+    expect(parts(cache)).toEqual(['horse/body/low', 'horse/tack/low']);
+    horse.setAppearance({ size: 'pony', coat: 'dun' });
+    expect(parts(cache)).toEqual(['pony/body/low', 'pony/tack/low']);
+    expect(named(horse, 'horse-tack').material.customProgramCacheKey()).toBe('zhf-tack-fade-low');
+    horse.setTack(0);
+    expect(parts(cache)).toEqual(['pony/body/low', 'pony/blanket/low']);
+    expect(sceneStats(horse.object).triangles).toBe(
+      horseTriangles({ size: 'pony', detail: 'low', blanket: true }),
+    );
+  });
+
+  it('uses no textures and gives everything back on dispose', () => {
+    const { horse, cache } = stable();
+    horse.setBlanket(true);
+    horse.setTack(0.5);
+    horse.setTack(0);
+    horse.setTier('calm');
+    run(horse, 1);
+    const materials = [];
+    horse.object.traverse((o) => o.material && materials.push(o.material));
+    for (const material of materials) {
+      for (const value of Object.values(material)) expect(value?.isTexture).not.toBe(true);
+    }
+    horse.dispose();
+    expect(cache.entries()).toEqual([]);
+  });
+
+  it('keeps the look and gives geometry back through the epoch when the 3D context is lost', () => {
+    const epoch = createGpuEpoch();
+    const cache = createGeometryCache({ release: epoch.release });
+    const horse = createHorse({ ...BARE, geometryCache: cache, release: epoch.release });
+    horse.setLook({ dirt: { head: 0.8 }, wet: 0.5 });
+    horse.setBlanket(true);
+    const before = horse.careState();
+    epoch.contextLost();
+    horse.setTier('calm');
+    run(horse, 1);
+    horse.setBlanket(false);
+    horse.setTack(1);
+    horse.setTack(0);
+    epoch.contextRestored();
+    horse.setTier('full');
+    horse.setBlanket(true);
+    expect(horse.careState()).toEqual(before);
+    expect(parts(cache)).toEqual(['horse/body/medium', 'horse/blanket/medium']);
+    horse.dispose();
+    expect(cache.entries()).toEqual([]);
   });
 });

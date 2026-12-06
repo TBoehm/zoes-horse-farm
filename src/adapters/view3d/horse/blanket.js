@@ -29,17 +29,17 @@ export const BLANKET_FIT = Object.freeze({ inset: 0.024, thickness: 0.008 });
 
 // edge of the blanket by sin(a) around the barrel (1 top, 0 side, -1 belly): z in front and behind
 const FRONT = table([
-  [-1, 0.36],
-  [-0.5, 0.4],
-  [-0.2, 0.44],
-  [0.1, 0.52],
-  [0.5, 0.42],
+  [-1, 0.2],
+  [-0.5, 0.22],
+  [-0.2, 0.3],
+  [0.1, 0.54],
+  [0.5, 0.46],
   [1, 0.26],
 ]);
 const REAR = table([
-  [-1, -0.2],
-  [-0.5, -0.22],
-  [-0.25, -0.3],
+  [-1, -0.12],
+  [-0.5, -0.14],
+  [-0.25, -0.2],
   [0.1, -0.5],
   [0.5, -0.56],
   [1, -0.52],

@@ -235,13 +235,13 @@ vec3 horseCare(vec3 col){
 #endif
       float n01 = n * 0.5 + 0.5;
       float thr = hzDirtThreshold(a);
-      float patch = smoothstep(thr, thr + ${f(DIRT.edge)}, n01);
+      float dirtPatch = smoothstep(thr, thr + ${f(DIRT.edge)}, n01);
 #ifndef HORSE_LOW
       float crumb = smoothstep(0.76, 0.88, hzNoise(p * ${f(DIRT.crumbs)} + 2.0)) * smoothstep(thr - 0.12, thr, n01);
-      patch = max(patch, crumb);
+      dirtPatch = max(dirtPatch, crumb);
 #endif
-      if (spot == ${SPOT.head}) patch *= mix(1.0, ${f(DIRT.faceFront)}, smoothstep(0.1, 0.5, vFace.z));
-      col = mix(col, hzDirtTint(col), patch * ${f(DIRT.opacity)});
+      if (spot == ${SPOT.head}) dirtPatch *= mix(1.0, ${f(DIRT.faceFront)}, smoothstep(0.1, 0.5, vFace.z));
+      col = mix(col, hzDirtTint(col), dirtPatch * ${f(DIRT.opacity)});
     }
   }
   float shine = uShine * clamp(1.0 - vMat.z - vMat.w, 0.0, 1.0);

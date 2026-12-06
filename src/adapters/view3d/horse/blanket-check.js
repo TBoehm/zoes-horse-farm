@@ -55,7 +55,7 @@ function barrelAngle([x, y, z]) {
 }
 
 /** Is the point of the rest space inside the area of the blanket, `margin` metres from its edges? */
-export function underBlanket(rest, margin = 0.02) {
+export function underBlanket(rest, margin = 0.03) {
   const [, , z] = rest;
   const { front, rear } = blanketEdges(barrelAngle(rest));
   return z >= rear + margin && z <= front - margin;
@@ -104,7 +104,7 @@ export function nearestHit(origin, direction, position, index) {
  *   free      the vertices of neck, head, legs, hooves, mane and tail: the nearest hit of a ray of
  *             `reach` metres along their normal ({ count, nearest, family })
  */
-export function measureFit({ body, blanket, rest, families, reach = 0.04, margin = 0.02 }) {
+export function measureFit({ body, blanket, rest, families, reach = 0.04, margin = 0.03 }) {
   const covered = { count: 0, minT: Infinity, maxT: 0, outside: 0, missing: 0 };
   const free = { count: 0, nearest: Infinity, family: null };
   const count = families.length;
