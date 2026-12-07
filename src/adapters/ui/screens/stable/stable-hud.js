@@ -19,7 +19,12 @@ export const NEED_ICON = Object.freeze({
   sweaty: 'need-sweaty',
 });
 
-const ACTION_SELECTION = { feed: 'feed', groom: 'groom', box: 'box', afterRide: 'afterRide' };
+const SELECTION_ACTIONS = new Set(['feed', 'groom', 'box', 'afterRide']);
+
+/** The view the layout and the places use: a close view with a selection is `selection`. */
+export function layoutViewOf(state) {
+  return state.view === 'close' && state.selection !== null ? 'selection' : state.view;
+}
 
 const button = (id, icon, labelKey, variant, disabled = false) => ({
   id,
@@ -87,7 +92,7 @@ export function hudPlan({ state, occupied, available = {} }) {
       `action-${id}`,
       `stable.action.${id}`,
       id === 'ride' ? 'ride' : 'plain',
-      Object.hasOwn(ACTION_SELECTION, id) && available[ACTION_SELECTION[id]] !== true,
+      SELECTION_ACTIONS.has(id) && available[id] !== true,
     ),
   );
   return {
@@ -165,7 +170,10 @@ function makeButton({
     el.setAttribute('aria-disabled', String(Boolean(value)));
     el.classList.toggle('is-disabled', Boolean(value));
   };
-  el.addEventListener('click', () => {
+  el.addEventListener('click', (event) => {
+    // a pointer activation (detail > 0) does not keep the focus: Enter then reaches the screen
+    // (opens the close view) instead of pressing this button again
+    if (event.detail > 0) el.blur();
     if (el.getAttribute('aria-disabled') !== 'true') onTap?.();
   });
   setLabel();
@@ -199,6 +207,26 @@ export function createButtonSlot(container, registry) {
           made.el.remove();
           added.splice(added.indexOf(entry), 1);
         },
+      };
+      added.push(entry);
+      return entry;
+    },
+    /**
+     * Lists an element that already exists (e.g. a choice button of the editor) in the registry
+     * under `id`, so the test hook sees it; `clear()` unregisters it again.
+     */
+    register(id, el) {
+      if (typeof id !== 'string' || id === '') {
+        throw new Error('A stable button needs an id (the test hook lists the buttons by id)');
+      }
+      registry.register(id, el);
+      const entry = {
+        el,
+        remove() {
+          registry.unregister(id);
+          added.splice(added.indexOf(entry), 1);
+        },
+        relabel() {},
       };
       added.push(entry);
       return entry;
@@ -289,7 +317,8 @@ export function createStableHud({ root, onBack, onArrow, onAction }) {
         const entry = buttons.get(def.id);
         entry.setLabelKey(def.labelKey);
         entry.setDisabled(def.disabled);
-        entry.el.className = `stable-btn stable-btn-${def.variant}${def.disabled ? ' is-disabled' : ''}`;
+        entry.el.className = `stable-btn stable-btn-${def.variant}`;
+        entry.setDisabled(def.disabled);
         entry.el.dataset.view = state.view;
         if (def.id === 'back') entry.el.setAttribute('aria-label', t('common.back'));
       }
@@ -311,8 +340,7 @@ export function createStableHud({ root, onBack, onArrow, onAction }) {
           : []),
       );
       slotEls.help.hidden = !plan.helpPlace;
-      const layoutView =
-        state.view === 'close' && state.selection !== null ? 'selection' : state.view;
+      const layoutView = layoutViewOf(state);
       for (const [slot, views] of Object.entries(SLOT_VIEWS)) {
         slotEls[slot].hidden = !views.includes(layoutView);
       }

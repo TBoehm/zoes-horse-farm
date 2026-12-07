@@ -1,4 +1,5 @@
-// Texts for the name prompt, My Horse, badges and deleting progress (SRT-005).
+// Texts for the name prompt, badges and deleting progress (SRT-005); "My horse" was replaced by
+// the stable (STA-016a).
 export default {
   de: {
     'horse.defaultName': 'Blitz',

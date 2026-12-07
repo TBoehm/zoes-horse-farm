@@ -199,6 +199,27 @@ describe('createButtonSlot', () => {
     ).toThrow(/a/);
   });
 
+  it('register lists an existing element by id and clear unregisters it again', () => {
+    const { slot, registry } = make();
+    const el = document.createElement('button');
+    slot.register('coat-bay', el);
+    expect(registry.list().map((e) => e.id)).toEqual(['coat-bay']);
+    expect(() => slot.register('coat-bay', el)).toThrow(/coat-bay/);
+    expect(() => slot.register('', el)).toThrow(/id/);
+    slot.clear();
+    expect(registry.list()).toEqual([]);
+  });
+
+  it('a pointer click releases the focus, a keyboard activation keeps it', () => {
+    const { slot } = make();
+    const btn = slot.add({ id: 'a', icon: 'hand', labelKey: 'stable.action.pet', onTap() {} });
+    btn.el.focus();
+    btn.el.dispatchEvent(new MouseEvent('click', { detail: 0 }));
+    expect(document.activeElement).toBe(btn.el);
+    btn.el.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+    expect(document.activeElement).not.toBe(btn.el);
+  });
+
   it('clear removes all buttons of the slot only', () => {
     const { slot, registry } = make();
     slot.add({ id: 'a', icon: 'hand', labelKey: 'stable.action.pet', onTap() {} });

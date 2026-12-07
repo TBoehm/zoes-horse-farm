@@ -98,7 +98,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | `view3d/assets/` (ab STA-025a) | `asset-loader.js` (`assetUrl` rein, einzige URL-Bildung; `loadAssets` rein mit eingespritztem `load`, Zeitlimit, nie ablehnend; `loadTexture` mit `TextureLoader`; `loadStableTier(level)`); ab STA-026 der Modell-Pfad (`GLTFLoader` + `MeshoptDecoder` per dynamischem `import()`, `toStableGeometry`) |
 | `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `care-look.js` (rein), `blanket.js`, `blanket-check.js` und `noise-reference.js` (nur für Tests; JS-Referenz des Shader-Rauschens), `care-motion.js` (rein) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
-| `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-pointer.js` (rein, ab der Umplanung 2026-12-06), `stable-icons.js`, `drag-ghost.js` |
+| `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `stable-places.js` (rein; Owner STA-016a: welche feste Datei in welchen Platz des HUD kommt), `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-pointer.js` (rein, ab der Umplanung 2026-12-06), `stable-icons.js`, `drag-ghost.js` |
 | `ui/` | `graphics-lost-overlay.js` (nur Stall; der Ritt-Bildschirm behält seinen bisherigen Hinweis), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
 | `input/` | `pointer-surface.js`, `stroke-gesture.js` (rein) |
 | `audio/` | `sfx.js` (+ Stall-Geräusche), `ambience.js` |
@@ -1603,7 +1603,11 @@ Festlegungen zum Stall-Bildschirm (STA-016a, Mini-Spec
 - Testhaken: Ohne offenen Stall-Bildschirm liefert `stable()` wie bisher nur `{ assets }` (bzw. `null`).
   `anchors` (projiziert, Box des Zustands) trägt additiv `board` (vier Ecken des Bretts aus
   `BOARD_WINDOW`), `boxes[]` additiv `front` (aus `boxInfo`). `settled` ist auch falsch, solange der
-  Schleier steht oder ein Szenenwechsel läuft.
+  Schleier steht oder ein Szenenwechsel läuft. Neuer allgemeiner Testhaken `setLanguage(lang)`
+  (`platform/test-hooks.js`, nur mit Testhaken): stellt die Sprache zur Laufzeit um (Spielstand und
+  Anzeige), für die Sprachfälle der Smokes. `slot.register(id, el)` (`stable-hud.js`) trägt ein
+  schon vorhandenes Element (z. B. Wahl-Button des Editors) unter einer Kennung ein
+  (`coat-<Wert>`, `marking-<Wert>`); `slot.clear()` trägt es wieder aus.
 
 ## Klang (`audio/`)
 

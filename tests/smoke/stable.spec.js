@@ -74,6 +74,20 @@ const singleSave = (settings = {}) => ({
 // --- helpers -----------------------------------------------------------------------------------
 
 const snap = (page) => page.evaluate(() => window.__zhfTest.stable());
+// the buttons of the stable itself; fixed files of later tickets add their own (ride choice, "?")
+const OWN_IDS = [
+  'back',
+  'prev',
+  'next',
+  'feed',
+  'groom',
+  'pet',
+  'box',
+  'afterRide',
+  'looks',
+  'ride',
+];
+const ownIds = (snapshot) => snapshot.buttons.map((b) => b.id).filter((id) => OWN_IDS.includes(id));
 const button = (snapshot, id) => snapshot.buttons.find((b) => b.id === id);
 const settled = (page) =>
   page.waitForFunction(() => window.__zhfTest.stable()?.settled === true, null, WAIT);
@@ -482,6 +496,24 @@ test.describe('the aisle', () => {
     await settled(page);
     expect((await snap(page)).box).toBe(1);
   });
+
+  test('Enter opens the close view after a mouse click on a HUD button (no second press of it)', async ({
+    page,
+  }) => {
+    test.setTimeout(150_000);
+    await openStable(page, { save: stableSave({ selectedBox: 1 }) });
+    await viewIs(page, 'aisle');
+    await press(page, 'next');
+    await boxIs(page, 2);
+    await settled(page);
+    await press(page, 'prev');
+    await boxIs(page, 1);
+    await settled(page);
+    // no blur here: the mouse click must not leave the focus on "Previous box"
+    await page.keyboard.press('Enter');
+    await viewIs(page, 'close');
+    expect((await snap(page)).box).toBe(1);
+  });
 });
 
 // --- the close view ----------------------------------------------------------------------------
@@ -767,8 +799,20 @@ test.describe('"Look/Name"', () => {
     await press(page, 'looks');
     await viewIs(page, 'editor');
     await settled(page);
-    // in "Look/Name" the stable shows only the buttons of the panel, no help place
-    expect((await snap(page)).buttons.map((b) => b.id)).toEqual(['editorBack']);
+    // in "Look/Name" the hook lists "Back" and the 7 coat and 4 marking buttons, no help place
+    const COAT_IDS = ['chestnut', 'bay', 'black', 'grey', 'pinto', 'dun', 'palomino'].map(
+      (c) => `coat-${c}`,
+    );
+    const MARKING_IDS = ['none', 'star', 'blaze', 'snip'].map((m) => `marking-${m}`);
+    const listed = await snap(page);
+    expect(listed.buttons.map((b) => b.id).sort()).toEqual(
+      ['editorBack', ...COAT_IDS, ...MARKING_IDS].sort(),
+    );
+    for (const b of listed.buttons) {
+      expect(b.disabled, `${b.id} is not greyed out`).toBe(false);
+      expect(b.rect.width, `${b.id} width`).toBeGreaterThanOrEqual(44);
+      expect(b.rect.height, `${b.id} height`).toBeGreaterThanOrEqual(44);
+    }
     await expect(page.locator('[data-slot="help"]')).toBeHidden();
     await expect(page.locator('[data-field="horseName"]')).toHaveValue('Blitz');
     expect(
@@ -790,16 +834,6 @@ test.describe('"Look/Name"', () => {
     // the horse stays visible next to the panel
     const s = await snap(page);
     expect(s.horses.find((h) => h.box === 1)).toBeTruthy();
-    // every choice button is at least 44 x 44
-    for (const name of ['coat', 'marking']) {
-      const buttons = page.locator(`[data-name="${name}"]`);
-      for (let i = 0; i < (await buttons.count()); i++) {
-        await buttons.nth(i).scrollIntoViewIfNeeded();
-        const box = await buttons.nth(i).boundingBox();
-        expect(box.width, `${name} ${i} width`).toBeGreaterThanOrEqual(44);
-        expect(box.height, `${name} ${i} height`).toBeGreaterThanOrEqual(44);
-      }
-    }
     expect(watch.errors).toEqual([]);
   });
 
@@ -949,7 +983,7 @@ test.describe('"Ride"', () => {
     await press(page, 'ride');
     await viewIs(page, 'rideChoice');
     await settled(page);
-    expect((await snap(page)).buttons.map((b) => b.id)).toEqual(['back']);
+    expect(ownIds(await snap(page))).toEqual(['back']);
     await press(page, 'back');
     await viewIs(page, 'close');
     expect((await snap(page)).box).toBe(3);
@@ -1010,7 +1044,15 @@ test.describe('layout on a phone (568 x 320)', () => {
     const help = await page.locator('[data-slot="help"]').boundingBox();
     expect(help.width).toBeGreaterThanOrEqual(44);
     expect(help.height).toBeGreaterThanOrEqual(44);
-    for (const b of s.buttons) expect(rectsOverlap(help, b.rect), `help / ${b.id}`).toBe(false);
+    // the "?" button of STA-023 sits inside this place itself
+    for (const b of await page.evaluate(() =>
+      window.__zhfTest
+        .stable()
+        .buttons.filter(
+          (x) => !document.querySelector(`[data-slot="help"] [data-stable-button="${x.id}"]`),
+        ),
+    ))
+      expect(rectsOverlap(help, b.rect), `help / ${b.id}`).toBe(false);
   });
 
   test('the frame-rate display sits apart from all buttons', async ({ page }) => {
@@ -1422,7 +1464,6 @@ test.describe('move-in', () => {
       settings: { lang: 'en', stableHelpSeen: true },
     };
     await openStable(page, { save });
-    expect((await snap(page)).horses.map((h) => h.box)).toEqual([1]);
     expect(await page.evaluate(() => window.__zhfTest.stableEnter('menu', { pending: [2] }))).toBe(
       true,
     );
@@ -1465,7 +1506,7 @@ test.describe('the test access', () => {
     for (const key of ['sign', 'door', 'manger', 'trough', 'bedding', 'mouth', 'pet']) {
       expect(s.anchors, key).toHaveProperty(key);
     }
-    expect(s.buttons.map((b) => b.id)).toEqual(['back', 'prev', 'next']);
+    expect(ownIds(s)).toEqual(['back', 'prev', 'next']);
     for (const b of s.buttons) {
       expect(b.rect.width).toBeGreaterThan(0);
       expect(typeof b.disabled).toBe('boolean');

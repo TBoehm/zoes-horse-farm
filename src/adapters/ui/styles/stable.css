@@ -202,7 +202,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  max-width: 150px;
+  max-width: 11em; /* scales with the font, so a long name is cut equally on every screen */
   padding: 2px 8px;
   font-size: clamp(11px, 1.4vw, 16px);
   font-weight: 800;

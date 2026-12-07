@@ -736,19 +736,23 @@ Prüfzugang für Browser-Tests:
   Ablaufs, eines Einzugs und des Sattelns ja, sonst nein. Ruhe-Bewegungen der Pferde, ein gehaltener
   Huf und trocknendes Fell zählen nicht als Bewegung. Die Browser-Tests warten darauf statt auf
   feste Zeiten. Für Ablauf, Einzug und Satteln wird das hier mit vorgegebenen Angaben der
-  Stall-Szene geprüft (Regeln 4, 23; Nachweis: Smoke stable.spec.js).
+  Stall-Szene geprüft (Regeln 4, 23; Nachweis: Unit-Test `test-hooks.test.js` (`snapshotStable` mit
+  vorgegebenen Angaben: Ablauf, Einzug, Satteln) und Smoke stable.spec.js (Kamerafahrt, Strich)).
 - [ ] Mit eingeschalteten Testhaken nennt der Stall je Pferd Box, Name, Größe und offene Bedürfnisse
   und gibt an, ob das Pferd gesattelt ist, ob seine Decke zu sehen ist, ob sein Fell nass ist und
   welchen Huf es gehoben hat. Die Angaben stimmen mit Bild und Spielstand überein; Sattel, Decke
   unter dem Sattel, nasses Fell und gehobener Huf werden hier mit vorgegebenen Angaben der
-  Stall-Szene geprüft (Regeln 15, 19, 22, 28; Nachweis: Smoke stable.spec.js).
+  Stall-Szene geprüft (Regeln 15, 19, 22, 28; Nachweis: Unit-Test `test-hooks.test.js`
+  (`snapshotStable` mit vorgegebenen Angaben: Sattel, Decke, Nässe, Huf) und Smoke stable.spec.js
+  (Felder gegen den Spielstand)).
 - [ ] Mit eingeschalteten Testhaken nennt der Stall je Box, in welchem Zustand sie ist, ob Heu in
   der Krippe liegt und wie voll die Tränke ist. Die Angaben stimmen mit dem Bild überein (Regeln 15,
   21; Nachweis: Smoke stable.spec.js).
 - [ ] Mit eingeschalteten Testhaken nennt der Stall alle sichtbaren Buttons mit Kennung, Lage und
   Größe auf dem Bildschirm und der Angabe „ausgegraut", auch die von „Aussehen/Name", sowie die
   Lage der Anker jeder Box auf dem Bildschirm: Schild, Tür, Krippe, Tränke, Boden der Box, Maul und
-  Streichel-Stelle (Regel 36; Nachweis: Smoke stable.spec.js).
+  Streichel-Stelle (Regel 36; Nachweis: Smoke stable.spec.js; in „Aussehen/Name" stehen die 7
+  Fell- und 4 Abzeichen-Buttons als `coat-<Wert>` und `marking-<Wert>` im Testhaken, Review-Runde 2).
 
 Sprache und Grenzfälle:
 - [ ] Alle Texte des Stalls gibt es auf Deutsch und Englisch; sie erscheinen in der eingestellten
@@ -770,6 +774,17 @@ Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):
   den Stall-Tipps, STA-023, wieder verwendet).
 - Das Streicheln per Button ist kurz (ein Hin- und Rückweg, 0,9 s) und die Sprechblase sitzt über
   der Streichel-Stelle; zwei bis drei Striche je Tipp wären sichtbarer (Option `strokes`).
+- Der Name auf dem Schild schneidet lange Namen bei großen Fenstern ab, bei kleinen nicht (Runde 2:
+  Breite jetzt in `em`, mit der Schrift skaliert); Optik am Tablet prüfen.
+- Die Bedürfnis-Symbole (20 px) sind für ein Kind klein; bei Fenstern ab 800 px Breite wäre Platz für
+  24 bis 28 px.
+- `main.css`: `.layer-scene canvas[hidden]` blendet die Szenen-Fläche aus, solange keine
+  Frame-Schleife läuft; dadurch zeigt das Hauptmenü nach einem Ritt den Himmel statt des letzten
+  Reit-Bildes (sichtbare Änderung, Zoe am Tablet prüfen).
+- Nicht als Browser-Test belegt (mittel, Runde 2): normales Schließen und Ende im Hintergrund zählen
+  nicht als Absturz (gilt über den Seiten-Lebenszyklus von crash-guard), Stall-Atmosphäre folgt der
+  Effekt-Lautstärke (nur Stummschaltung geprüft), Tipp direkt auf das Pferd (geprüft ist das Brett
+  bzw. das Schild).
 - Das Schild einer freien Box überlappt bei kleinen Fenstern den Türriegel bzw. das Halfter der
   Nachbarbox; ein kleiner senkrechter Versatz oder eine kleinere Maximalbreite würde helfen.
 

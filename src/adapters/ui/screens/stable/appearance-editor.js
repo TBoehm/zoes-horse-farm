@@ -1,7 +1,8 @@
 // "Look/Name" of the close view (STA-016a, one version; STA-017 changes only this file afterwards):
 // name, coat and head marking of the horse of the box, saved at once through the stable service.
 // The name field, the title and the "Back" button stay in view; only the list of choice buttons
-// scrolls (rule 36). The panel is the place `slot` of the screen; "Back" is created here (id
+// scrolls (rule 36). The choice buttons are listed in the test hook as `coat-<value>` and
+// `marking-<value>`. The panel is the place `slot` of the screen; "Back" is created here (id
 // `editorBack`) and sends the flow event `back`.
 //
 // deps: { box(), horse(), service: { renameHorse, setAppearance }, flow: { send }, reconcile(),
@@ -91,6 +92,10 @@ export function createAppearanceEditor(deps) {
       slot = next;
       slot.el.classList.add('stable-editor');
       slot.el.prepend(...build());
+      // the choice buttons are listed with stable ids (`coat-<value>`, `marking-<value>`)
+      for (const btn of slot.el.querySelectorAll('.btn-choice')) {
+        slot.register(`${btn.dataset.name}-${btn.dataset.value}`, btn);
+      }
       slot.add({
         id: 'editorBack',
         icon: 'back',

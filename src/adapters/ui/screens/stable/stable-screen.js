@@ -35,7 +35,7 @@ import { createSelection as createAfterRide } from './selections/after-ride.js';
 import { createSelection as createBoxSelection } from './selections/box.js';
 import { createSelection as createFeed } from './selections/feed.js';
 import { createSelection as createGroom } from './selections/groom.js';
-import { createStableHud } from './stable-hud.js';
+import { createStableHud, layoutViewOf } from './stable-hud.js';
 import { createStableHelp } from './stable-help.js';
 import { stableLayout } from './stable-layout.js';
 import { createPlaces } from './stable-places.js';
@@ -72,8 +72,8 @@ export function createStableScreen(ctx, params = {}) {
   const el = h('section', { class: 'stable-root' }, stage, signLayer);
   const hud = createStableHud({
     root: el,
-    onBack: () => send({ type: 'back' }),
-    onArrow: (dir) => send({ type: 'arrow', dir }),
+    onBack: () => inputOpen() && send({ type: 'back' }),
+    onArrow: (dir) => inputOpen() && send({ type: 'arrow', dir }),
     onAction: (id) => onAction(id),
   });
   el.append(bubbleEl, veil);
@@ -145,8 +145,7 @@ export function createStableScreen(ctx, params = {}) {
     };
   }
 
-  const layoutView = () =>
-    state.view === 'close' && state.selection !== null ? 'selection' : state.view;
+  const layoutView = () => layoutViewOf(state);
 
   const windowSize = () => ({ width: window.innerWidth, height: window.innerHeight });
 
@@ -175,6 +174,9 @@ export function createStableScreen(ctx, params = {}) {
     focusedOnce = true;
     renderFps();
   }
+
+  // the veil and the lost-graphics note cover the screen: a focused button must not act then
+  const inputOpen = () => !veilOn && !lost.shown;
 
   // --- the flow ---
   function send(event) {
@@ -276,7 +278,7 @@ export function createStableScreen(ctx, params = {}) {
   }
 
   function onAction(id) {
-    if (left || !ready) return;
+    if (left || !ready || !inputOpen()) return;
     if (id === 'pet') pet();
     else if (id === 'looks') send({ type: 'openEditor' });
     else if (id === 'ride') send({ type: 'openRide' });
