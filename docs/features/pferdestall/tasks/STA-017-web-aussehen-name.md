@@ -286,14 +286,13 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
   `i18n`-Tests (Schlüssel DE = EN).
 
 ## Offene Punkte
-- Review (Stand 2026-12-07): Nach 3 Review-Runden (frische Opus-Reviewer, Linsen Code, Standards,
-  Optik) sind noch 2 blockierende Befunde (blocker/major) offen. Grund: Die Grenze von 3
-  Review-Runden je Ticket ist erreicht; laut Entscheidung des Users vom 2026-12-06 entscheidet der
-  Koordinator (beheben, als offenen Punkt belassen oder eigenes Ticket) und trägt die Entscheidung
-  datiert hier ein. Deshalb ist „Quality Gates grün, Review ohne blocker/major" nicht abgehakt.
+- Koordinator-Entscheid 2026-12-07 (nach 3 Review-Runden): Die beiden offenen Befunde betrafen die
+  Kopfabzeichen. Das Kopfbild von vorn im Panel (`head-preview.js`) erfüllt beide Kriterien; das ist
+  bestätigt. Die Sichtbarkeit der Abzeichen am 3D-Pferd (Kopf dreht sich zum Kind) übernimmt STA-011;
+  das Kriterium steht dort.
 - Kopfabzeichen am 3D-Pferd: Die zwei Kriterien oben sind durch das Kopfbild von vorn erfüllt
-  (Umsetzung in diesem Ticket, 2026-12-07, nach Review-Runde 2; der Koordinator bestätigt oder
-  verschiebt das 3D-Bild nach STA-011). Das 3D-Pferd zeigt die Abzeichen weiter nicht, solange der
+  (Umsetzung in diesem Ticket, 2026-12-07, nach Review-Runde 2; vom Koordinator bestätigt, das
+  3D-Bild geht an STA-011). Das 3D-Pferd zeigt die Abzeichen weiter nicht, solange der
   Kopf im Profil steht; „Aussehen/Name" setzt das Kopf-Ziel `camera`, die Bewegung kommt mit STA-011
   (Architektur R11). Optional für STA-011: Kriterium „Sichtlinie zur Stirn bei gedrehtem Kopf, jede
   Box, auch Box 1". Optik des Kopfbildes (einfache Zeichnung): Abnahme durch Zoe am Tablet.
@@ -339,8 +338,8 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: Smoke stable-appearance.spec.js,
   alle 24 Fälle grün, und die Unit-Tests oben im Full-Gate vom 2026-12-07)
-- [ ] Quality Gates grün, Review ohne blocker/major (Full-Gate vom 2026-12-07 grün; nach 3
-  Review-Runden sind 2 blocker/major offen, siehe „Offene Punkte"; der Koordinator entscheidet)
+- [x] Quality Gates grün, Review ohne blocker/major (Gate full grün; die nach 3 Review-Runden offenen
+  Befunde hat der Koordinator am 2026-12-07 entschieden, siehe Offene Punkte)
 - [x] Konzept/Doku nachgezogen (Nachweis: Architektur „Festlegungen zu ‚Aussehen/Name' (STA-017)",
   i18n-Liste und Zeile R11; Mini-Spec `docs/specs/pferdestall/STA-017-aussehen-name.md` mit Anhang)
 - [ ] PR/MR gemerged
