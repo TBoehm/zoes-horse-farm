@@ -3203,6 +3203,18 @@ describe('hits at the horse (STA-014b)', () => {
     });
   });
 
+  it('takes an explicit box as it is, also in the aisle and before the first setFocus', () => {
+    const stable = build568();
+    stable.update(0, lens());
+    const ray = through(stable, stable.anchors(1).pet);
+    expect(stable.pick(ray, 'pet')).toBeNull();
+    expect(stable.pick(ray, 'pet', { box: 1 })).toMatchObject({ kind: 'pet', box: 1 });
+    stable.setFocus(1, 'aisle', { immediate: true });
+    stable.update(0, lens());
+    expect(stable.pick(ray, 'pet')).toBeNull();
+    expect(stable.pick(ray, 'pet', { box: 1 })).toMatchObject({ kind: 'pet', box: 1 });
+  });
+
   it('takes the box of the option instead of the close view, and checks it', () => {
     const stable = build568();
     close(stable, 1);

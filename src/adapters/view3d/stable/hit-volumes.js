@@ -23,23 +23,31 @@
 // `point` is where the ray enters the volume; `t` its distance factor.
 //
 // The spots follow the zones of care-look.js (spotAt); the far legs and hooves (the right side, away
-// from the aisle) are bigger and moved towards the middle of the body, where the parallax shows them
-// beside and under the near legs (rule 19). All sizes are hit constants, no game values.
+// from the aisle) are a little bigger (rule 19). Where a ray enters several leg or hoof capsules, the
+// one it runs through nearest to its axis wins (spotEntry), so the visible far leg beside the near
+// one is hit as well. All sizes are hit constants, no game values.
 import * as THREE from 'three';
 import { SPOTS, TOOLS, TOOL_SPOTS } from '../../../domain/stable/grooming.js';
 import { REST } from '../horse/anatomy.js';
 import { profileFor, restPoint } from '../horse/profile.js';
 import { EAR, headPoint } from '../horse/skeleton.js';
 import { boxLayout } from './layout.js';
-import { rayHitsAabb, rayHitsCapsule } from './pick-math.js';
+import { rayAxisDistance, rayHitsAabb, rayHitsCapsule } from './pick-math.js';
 
 export const PICK_FILTERS = Object.freeze(['spot', 'pet', 'horse', 'mouth', 'trough', 'bedding']);
 
-/** Far legs (rule 19): the radius grows by this factor and the leg moves by FAR_SHIFT metres. */
-export const FAR_GROW = 1.6;
-export const FAR_SHIFT = 0.06;
+/** Far legs (rule 19): the radius grows by this factor (they stick out a little beside the near legs). */
+const FAR_GROW = 1.12;
 /** The mouth volume is the head with this margin (m, horse; the pony scales it). */
-export const MOUTH_MARGIN = 0.08;
+const MOUTH_MARGIN = 0.08;
+/**
+ * Among the legs and hooves a ray enters, the capsule it runs through nearest to its axis (in units
+ * of the radius) wins; a hoof counts its distance with this factor, so a hoof beats the leg whose
+ * capsule only reaches over it.
+ */
+const HOOF_BIAS = 0.5;
+/** A leg or hoof behind the first one wins only with a score below this share of the first one's. */
+const CHALLENGE = 0.8;
 const TROUGH_MARGIN = 0.05;
 const BEDDING_MARGIN = 0.03;
 const MANGER_MARGIN = 0.03;
@@ -86,7 +94,7 @@ function sideShapes(side) {
 /**
  * The capsules of the 14 spots in the reference space of the horse (REST): `{ spot, bone, a, b,
  * radius }`, `a` and `b` as [x, y, z]. The first entries of a spot are the ones that a ray meets
- * first from the aisle. The far legs are already grown and moved.
+ * first from the aisle. The far legs are already grown.
  */
 const BASE_SHAPES = [
   // neck and shoulder: the front of the torso and the neck up to the poll
@@ -135,12 +143,9 @@ const BASE_SHAPES = [
   { spot: 'tail', bone: 'tail5', a: REST.tail[4], b: [0, TAIL_END_Y, -0.97], radius: 0.14 },
 ];
 
-/** The far legs and hooves: bigger and moved towards the middle of the body (front -z, hind +z). */
+/** The far legs and hooves: a little bigger than the near ones. */
 function farShape(s) {
-  if (!FAR_SPOTS.includes(s.spot)) return s;
-  const dz = s.spot.endsWith('FR') ? -FAR_SHIFT : FAR_SHIFT;
-  const shift = (p) => [p[0], p[1], p[2] + dz];
-  return { ...s, a: shift(s.a), b: shift(s.b), radius: s.radius * FAR_GROW };
+  return FAR_SPOTS.includes(s.spot) ? { ...s, radius: s.radius * FAR_GROW } : s;
 }
 
 export const HIT_SHAPES = Object.freeze(BASE_SHAPES.map((s) => Object.freeze(farShape(s))));
@@ -278,6 +283,35 @@ function firstEntry(volumes, ray, accept) {
   return best ? { volume: best, t: bestT } : null;
 }
 
+/**
+ * The spot capsule a ray means: the first one it enters; but when that is a leg or a hoof, a leg or
+ * hoof capsule behind it wins if the ray runs clearly nearer to its axis (the visible far leg lies
+ * beside the near one, whose capsule reaches over it). The distance to the axis in units of the
+ * radius is the score, a hoof counts it with HOOF_BIAS; a challenger needs a score below CHALLENGE
+ * times the one of the first capsule, the best challenger wins. A hoof that is entered first is
+ * challenged by hooves only: the far leg behind a lifted hoof is hidden by it.
+ */
+function spotEntry(volumes, ray, accept) {
+  const first = firstEntry(volumes, ray, accept);
+  if (!first || !isLimb(first.volume)) return first;
+  const score = (v) => (rayAxisDistance(ray, v.a, v.b) / v.radius) * (isHoof(v) ? HOOF_BIAS : 1);
+  const limit = score(first.volume) * CHALLENGE;
+  let best = first;
+  let bestScore = limit;
+  for (const volume of volumes) {
+    if (!accept(volume) || !isLimb(volume) || volume === first.volume) continue;
+    if (isHoof(first.volume) && !isHoof(volume)) continue;
+    const t = entry(volume, ray);
+    if (t === null) continue;
+    const s = score(volume);
+    if (s < bestScore - TIE) {
+      best = { volume, t };
+      bestScore = s;
+    }
+  }
+  return best;
+}
+
 const pointOn = (ray, t) => ({
   x: ray.origin.x + ray.direction.x * t,
   y: ray.origin.y + ray.direction.y * t,
@@ -285,6 +319,8 @@ const pointOn = (ray, t) => ({
 });
 
 const isSpot = (v) => v.owner === 'spot';
+const isHoof = (v) => v.spot.startsWith('hoof');
+const isLimb = (v) => v.spot.startsWith('leg') || v.spot.startsWith('hoof');
 const isBody = (v) => v.owner === 'spot' || v.owner === 'mouth';
 const ownerIs = (owner) => (v) => v.owner === owner;
 
@@ -299,7 +335,8 @@ export function pickHit(volumes, ray, filter, { tool } = {}) {
     throw new Error(`Unknown tool ${String(tool)}`);
   }
   const accept = { spot: isSpot, pet: isSpot, horse: isBody, mouth: ownerIs('mouth') }[filter];
-  const found = firstEntry(volumes, ray, accept ?? ownerIs(filter));
+  const search = filter === 'spot' || filter === 'pet' ? spotEntry : firstEntry;
+  const found = search(volumes, ray, accept ?? ownerIs(filter));
   if (!found) return null;
   const { volume, t } = found;
   if (filter === 'spot' && tool && !TOOL_SPOTS[tool].includes(volume.spot)) return null;
@@ -363,7 +400,7 @@ export function spotPointsFrom(volumes, eye, inView) {
     search: for (const volume of volumes.filter((v) => isSpot(v) && v.spot === spot)) {
       for (const c of candidates(volume, eye)) {
         const ray = { origin: eye, direction: sub(c, eye) };
-        const found = firstEntry(volumes, ray, isSpot);
+        const found = spotEntry(volumes, ray, isSpot);
         if (!found || found.volume.spot !== spot) continue;
         const point = pointOn(ray, found.t);
         if (!inView(point)) continue;

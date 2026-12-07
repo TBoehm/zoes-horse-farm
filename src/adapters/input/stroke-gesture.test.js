@@ -303,7 +303,7 @@ describe('createStrokeGesture: drag from a button (S7, S8)', () => {
     expect(log.at(-1)).toMatchObject({ type: 'drop', target: null, button: 'brush' });
   });
 
-  it('is no tap when a drag from a button without strokes is released inside', () => {
+  it('is a tap at the release point when a drag from a button ends inside without strokes', () => {
     const { log, send } = setup();
     send('down', -40, 50, { button: 'brush', inside: false });
     send('move', 5);

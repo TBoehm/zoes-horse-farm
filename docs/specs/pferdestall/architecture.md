@@ -1025,14 +1025,16 @@ Festlegungen zu Körperstellen-Treffern und Strich-Auswertung (STA-014b, Mini-Sp
   `TOOL_SPOTS[tool]`; ohne `tool` zählt jede Stelle; ein unbekanntes Werkzeug wirft `Error`. `box`
   bleibt wie in STA-014a (nur der Strahl zählt).
 - Regeln: `spot` und `pet` = erstes Eintreten unter den Volumen der 14 Stellen (`pet` nur bei
-  `neckShoulder`); `horse` = erstes Eintreten unter den 14 Stellen und dem Maul-Volumen; `mouth`,
+  `neckShoulder`); trifft der Strahl zuerst ein Bein oder einen Huf, gewinnt unter den getroffenen Bein-
+  und Huf-Kapseln die, an deren Achse er (in Radien) deutlich näher vorbeiläuft, ein Huf nur von Hufen herausgefordert (Mini-Spec „Bein- und
+  Huf-Wahl", Änderung 2026-12-07); `horse` = erstes Eintreten unter den 14 Stellen und dem Maul-Volumen; `mouth`,
   `trough`, `bedding` = nur das eigene Volumen, nichts verdeckt es (Kopf gilt vor Krippe und Tränke,
   mit Wasser gilt die Tränke auch hinter dem Kopf, der Boden auch hinter dem Pferd). Front, Wände,
   Krippe, Decke und Dekor sind nie Ziel und verdecken nie. `point` = Eintrittspunkt.
 - `view3d/stable/hit-volumes.js`: Kapseln je Stelle im Bezugsraum des Pferdes (Grenzen wie `spotAt`
   in `care-look.js`), je an einem Knochen, bei jedem Aufruf über `bone.localToWorld` in die Welt
   (folgt jeder Bewegung, Pony über `restPoint`); die abgewandten Beine und Hufe (`legFR`, `legHR`,
-  `hoofFR`, `hoofHR`) vergrößert und zur Rumpfmitte gerückt; Maul-Volumen = Kopf mit Zuschlag;
+  `hoofFR`, `hoofHR`) etwas vergrößert; Maul-Volumen = Kopf mit Zuschlag;
   `trough` und `bedding` als Quader aus `layout.js` (Einstreu bis zur gezeigten Höhe). Reine Teile:
   `pickHit`, `spotPointsFrom`, `fixtureVolumes`; `pick-math.js` bekommt additiv `rayHitsCapsule`.
 - `spotPoints(box)`: je Stelle der Eintrittspunkt eines Strahls aus der Kamera des letzten `update`,

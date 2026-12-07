@@ -22,7 +22,7 @@ import {
   spotPointsFrom,
 } from './hit-volumes.js';
 import { STABLE_LAYOUT, boxLayout } from './layout.js';
-import { rayHitsAabb, rayThroughPixel } from './pick-math.js';
+import { rayHitsAabb, rayHitsCapsule, rayThroughPixel } from './pick-math.js';
 import { CAMERA_FOV, TEST_RECTS, closeShot } from './stable-camera.js';
 import { createStableScene } from './stable-scene.js';
 
@@ -102,8 +102,7 @@ describe('pickHit', () => {
     expect(pickHit(volumes, along, 'spot', { tool: 'dandy' })).toMatchObject({ spot: 'legFL' });
     expect(pickHit(volumes, along, 'spot', { tool: 'hoofPick' })).toBeNull();
     expect(pickHit(volumes, along, 'spot', { tool: 'curry' })).toBeNull();
-    const behind = ray(p(-3, 0.5, 0), p(1, 0, 0));
-    expect(pickHit(volumes.slice(1), behind, 'spot', { tool: 'dandy' })).toMatchObject({
+    expect(pickHit(volumes.slice(1), along, 'spot', { tool: 'dandy' })).toMatchObject({
       spot: 'legHL',
     });
   });
@@ -123,6 +122,66 @@ describe('pickHit', () => {
         expect(hit !== null, `${tool} ${spot}`).toBe(TOOL_SPOTS[tool].includes(spot));
       }
     }
+  });
+
+  describe('legs and hooves: the capsule that the ray runs through nearest to its axis', () => {
+    const rayAt = (z) => ray(p(-3, 0.5, z), p(1, 0, 0));
+    const nearLeg = post(0, 'legFL', 'spot', 0, 0.2);
+    const farLeg = post(1, 'legFR', 'spot', 0.2, 0.2);
+
+    it('first entry when the ray runs through the axis of the first capsule', () => {
+      expect(pickHit([nearLeg, farLeg], rayAt(0), 'spot')).toMatchObject({ spot: 'legFL' });
+    });
+
+    it('a far leg wins where the ray only grazes the near leg but runs along the far axis', () => {
+      const hit = pickHit([nearLeg, farLeg], rayAt(0.15), 'spot');
+      expect(hit).toMatchObject({ spot: 'legFR' });
+      expect(hit.point.x).toBeCloseTo(1 - Math.sqrt(0.2 ** 2 - 0.05 ** 2), 9);
+    });
+
+    it('stays with the first capsule when the other is only a little nearer to its axis', () => {
+      const almost = post(1, 'legFR', 'spot', 0.19, 0.2);
+      expect(pickHit([nearLeg, almost], rayAt(0.1), 'spot')).toMatchObject({ spot: 'legFL' });
+    });
+
+    it('stays with the first capsule at an equal score', () => {
+      const twin = post(1, 'legFR', 'spot', 0, 0.2);
+      expect(pickHit([nearLeg, twin], rayAt(0), 'spot')).toMatchObject({ spot: 'legFL' });
+    });
+
+    it('a hoof wins over a leg at the same distance from the axis (the hoof bias)', () => {
+      const leg = post(0, 'legFL', 'spot', 0, 0.2);
+      const hoofBehind = post(1, 'hoofFR', 'spot', 0.2, 0.2);
+      expect(pickHit([leg, hoofBehind], rayAt(0.1), 'spot')).toMatchObject({ spot: 'hoofFR' });
+    });
+
+    it('does not give a hoof that is entered first to a leg behind it', () => {
+      const hoofFirst = post(0, 'hoofFL', 'spot', 0, 0.2);
+      const legBehind = post(1, 'legFR', 'spot', 0.1, 0.2);
+      expect(pickHit([hoofFirst, legBehind], rayAt(0.15), 'spot')).toMatchObject({
+        spot: 'hoofFL',
+      });
+      const hoofBehind = post(1, 'hoofFR', 'spot', 0.1, 0.2);
+      expect(pickHit([hoofFirst, hoofBehind], rayAt(0.15), 'spot')).toMatchObject({
+        spot: 'hoofFR',
+      });
+    });
+
+    it('does not reach for a leg behind when the first entry is no leg or hoof', () => {
+      const body = post(0, 'backBelly', 'spot', 0, 0.2);
+      expect(pickHit([body, farLeg], rayAt(0.15), 'spot')).toMatchObject({ spot: 'backBelly' });
+    });
+
+    it('does not pick a leg behind the first one beyond what the tool allows', () => {
+      expect(pickHit([nearLeg, farLeg], rayAt(0.15), 'spot', { tool: 'hoofPick' })).toBeNull();
+      expect(pickHit([nearLeg, farLeg], rayAt(0.15), 'spot', { tool: 'dandy' })).toMatchObject({
+        spot: 'legFR',
+      });
+    });
+
+    it('works the same for the hand (pet) and does not turn a leg into neck and shoulder', () => {
+      expect(pickHit([nearLeg, farLeg], rayAt(0.15), 'pet')).toBeNull();
+    });
   });
 
   it('pet: only neckShoulder, hidden by the spot in front of it', () => {
@@ -276,24 +335,71 @@ describe('spotPointsFrom', () => {
     expect(Object.keys(empty)).toHaveLength(SPOTS.length);
   });
 
-  it('avoids a point whose ray first crosses the mouth volume, the manger or the trough', () => {
-    const shield = {
-      type: 'capsule',
-      owner: 'mouth',
-      spot: 'head',
-      a: p(-3.5 + 0 * 0.5, 0.2, 2),
-      b: p(-3.5 + 0 * 0.5, 0.5, 2),
-      radius: 0.3,
+  describe('avoids a point whose ray crosses the mouth volume, the manger or the trough', () => {
+    const target = volumes.find((v) => v.spot === 'legFL');
+    const mid = { x: target.a.x, y: 0.5, z: 0 };
+    /** The point on the ray from the eye to the middle of the target: 0 at the eye, 1 at the target. */
+    const along = (f) =>
+      p(eye.x + (mid.x - eye.x) * f, eye.y + (mid.y - eye.y) * f, eye.z + (mid.z - eye.z) * f);
+    const slab = (owner, f) => {
+      const c = along(f);
+      return {
+        type: 'box',
+        owner,
+        min: p(c.x - 0.3, c.y - 0.05, c.z - 0.3),
+        max: p(c.x + 0.3, c.y + 0.05, c.z + 0.3),
+      };
     };
-    const first = SPOTS[0];
-    const all = [...volumes, shield];
-    const points = spotPointsFrom(all, eye, always);
-    const ok = points[first];
-    expect(ok).not.toBeNull();
-    // a ray to this point does not cross the shield before the point
-    const dir = p(ok.x - eye.x, ok.y - eye.y, ok.z - eye.z);
-    const blocked = pickHit([shield], ray(eye, dir), 'mouth');
-    if (blocked) expect(blocked.t).toBeGreaterThan(1);
+    const shield = (f) => {
+      const c = along(f);
+      return {
+        type: 'capsule',
+        owner: 'mouth',
+        spot: null,
+        a: p(c.x, c.y - 0.01, c.z),
+        b: p(c.x, c.y + 0.01, c.z),
+        radius: 0.05,
+      };
+    };
+    const crosses = (blocker, point) => {
+      const r = ray(eye, p(point.x - eye.x, point.y - eye.y, point.z - eye.z));
+      return blocker.type === 'box'
+        ? rayHitsAabb(r, blocker.min, blocker.max) !== null
+        : rayHitsCapsule(r, blocker.a, blocker.b, blocker.radius) !== null;
+    };
+    const free = spotPointsFrom(volumes, eye, always).legFL;
+
+    it('takes the middle of the capsule when nothing is in the way', () => {
+      expect(free.y).toBeCloseTo(0.5, 1);
+    });
+
+    for (const [name, blocker] of [
+      ['a trough in front of the point', slab('trough', 0.7)],
+      ['a trough behind the point', slab('trough', 1.3)],
+      ['a manger in front of the point', slab('manger', 0.7)],
+      ['a manger behind the point', slab('manger', 1.3)],
+      ['the mouth volume in front of the point', shield(0.7)],
+      ['the mouth volume behind the point', shield(1.3)],
+    ]) {
+      it(`gives a point whose whole ray misses ${name}`, () => {
+        const point = spotPointsFrom([...volumes, blocker], eye, always).legFL;
+        expect(point).not.toBeNull();
+        expect(Math.hypot(point.x - free.x, point.y - free.y, point.z - free.z)).toBeGreaterThan(
+          0.01,
+        );
+        expect(crosses(blocker, point), name).toBe(false);
+        // the point is still met first by this spot
+        const direction = p(point.x - eye.x, point.y - eye.y, point.z - eye.z);
+        expect(pickHit(volumes, ray(eye, direction), 'spot').spot).toBe('legFL');
+      });
+    }
+
+    it('lets the head stand in the mouth volume that its own shape makes', () => {
+      const head = volumes.find((v) => v.spot === 'head');
+      const mouth = { ...head, owner: 'mouth', radius: head.radius + 0.1 };
+      const point = spotPointsFrom([...volumes, mouth], eye, always).head;
+      expect(point.y).toBeCloseTo(0.5, 1);
+    });
   });
 
   it('falls back to the first candidate that is merely blocked when no clear one exists', () => {
@@ -453,7 +559,7 @@ describe('coverage of the real horse (STA-014b task 4)', () => {
     baked.dispose();
     return out;
   };
-  const dist2 = (volume, p) => {
+  const distance = (volume, p) => {
     const ab = {
       x: volume.b.x - volume.a.x,
       y: volume.b.y - volume.a.y,
@@ -464,7 +570,7 @@ describe('coverage of the real horse (STA-014b task 4)', () => {
     const t = l > 0 ? Math.max(0, Math.min(1, (ap.x * ab.x + ap.y * ab.y + ap.z * ab.z) / l)) : 0;
     return Math.hypot(ap.x - ab.x * t, ap.y - ab.y * t, ap.z - ab.z * t);
   };
-  const inside = (volume, p) => dist2(volume, p) <= volume.radius;
+  const inside = (volume, p) => distance(volume, p) <= volume.radius;
 
   for (const box of [1, 2]) {
     it(`holds every vertex of the body of box ${box} in a volume, 90 % of each spot in its own`, () => {
@@ -753,8 +859,6 @@ describe('H3, H4: tools and the hand', () => {
 });
 
 describe('H5, H6, H7: blanket, the whole horse, the head', () => {
-  const REPORT = { missed: 0, total: 0 };
-
   it(
     'does not change a single answer when the blanket lies on the horse',
     { timeout: 60_000 },
@@ -855,8 +959,6 @@ describe('H5, H6, H7: blanket, the whole horse, the head', () => {
           disposeMeshes(meshes);
         }
       }
-      REPORT.missed = missed;
-      REPORT.total = total;
       expect(total).toBeGreaterThan(500);
       expect(missed / total).toBeLessThanOrEqual(0.01);
     },
@@ -1018,6 +1120,47 @@ describe('H8, H9: trough, manger and the space beside the horse', () => {
   );
 });
 
+describe('H8: the spot points stay clear of the manger and the trough', () => {
+  it(
+    'sends no ray to a spot point through the trough or the manger, also with the head there',
+    { timeout: 120_000 },
+    () => {
+      let checked = 0;
+      for (const [head, eating] of [
+        [null, false],
+        ['manger', true],
+        ['trough', false],
+      ]) {
+        for (const box of [1, 2]) stable.horse(box).setCare({ head, eating });
+        advance(6);
+        for (const rect of [TEST_RECTS[5], TABLET[0]]) {
+          for (const box of [1, 2]) {
+            const shot = look(box, rect);
+            const fixtures = fixtureVolumes(box, stable.anchors(box).bedding.y).filter(
+              (f) => f.owner === 'manger' || f.owner === 'trough',
+            );
+            const points = stable.spotPoints(box);
+            for (const spot of SPOTS) {
+              expect(points[spot], `${box} ${head} ${spot}`).not.toBeNull();
+              const ray = shot.through(points[spot]);
+              for (const f of fixtures) {
+                expect(
+                  rayHitsAabb(ray, f.min, f.max),
+                  `${box} ${head} ${spot} through ${f.owner}`,
+                ).toBeNull();
+              }
+              checked += 1;
+            }
+          }
+        }
+      }
+      for (const box of [1, 2]) stable.horse(box).setCare({ head: null, eating: false });
+      quiet();
+      expect(checked).toBe(3 * 2 * 2 * SPOTS.length);
+    },
+  );
+});
+
 describe('H10: the head follows the movement and wins over manger and trough', () => {
   const STEP = 1 / 30;
 
@@ -1089,8 +1232,8 @@ describe('H11: the floor of the box', () => {
 
 describe('H12: the hits follow the horse when it moves', () => {
   const STEP = 0.5;
-  const near = ['hoofFL', 'hoofHL'];
   const hoofIndex = { hoofFL: 0, hoofFR: 1, hoofHL: 2, hoofHR: 3 };
+  const HOOF_SPOTS = Object.keys(hoofIndex);
   const mid = (v) => ({
     x: (v.a.x + v.b.x) / 2,
     y: (v.a.y + v.b.y) / 2,
@@ -1128,23 +1271,17 @@ describe('H12: the hits follow the horse when it moves', () => {
             const volumes = shot.volumes();
             const target = hoofPoints(th)[hoofIndex[spot]];
             const volume = hoofVolume(volumes, spot);
-            expect(gap(mid(volume), target), `${box} ${spot} at ${t}`).toBeLessThanOrEqual(
-              near.includes(spot) ? 0.02 : 0.1,
-            );
-            if (near.includes(spot)) {
-              const hit = stable.pick(shot.through(target), 'spot', { box, tool: 'hoofPick' });
-              if (hit) expect(hit.spot).toBe(spot);
-              if (target.y > 0.05) {
-                lifted += 1;
-                expect(hit, `${box} ${spot} lifted at ${t}`).toMatchObject({ spot });
-              }
+            expect(gap(mid(volume), target), `${box} ${spot} at ${t}`).toBeLessThanOrEqual(0.02);
+            const hit = stable.pick(shot.through(target), 'spot', { box, tool: 'hoofPick' });
+            if (hit) expect(hit.spot).toBe(spot);
+            if (target.y > 0.05) {
+              lifted += 1;
+              expect(hit, `${box} ${spot} lifted at ${t}`).toMatchObject({ spot });
             }
           }
-          if (near.includes(spot)) {
-            expect(lifted, `${box} ${spot} lifted`).toBeGreaterThan(0);
-            const now = stable.spotPoints(box)[spot];
-            expect(gap(now, rest[spot]), `${box} ${spot} spot point moved`).toBeGreaterThan(0.01);
-          }
+          expect(lifted, `${box} ${spot} lifted`).toBeGreaterThan(0);
+          const now = stable.spotPoints(box)[spot];
+          expect(gap(now, rest[spot]), `${box} ${spot} spot point moved`).toBeGreaterThan(0.01);
           horse.setCare({ hoof: null });
           advance(1.5, 0.05);
         }
@@ -1175,7 +1312,7 @@ describe('H12: the hits follow the horse when it moves', () => {
         for (let t = 0; t < 30; t += STEP) {
           advance(STEP, 0.05);
           expect(headGap(shot), `${box} standing at ${t}`).toBeLessThanOrEqual(0.02);
-          for (const spot of near) {
+          for (const spot of HOOF_SPOTS) {
             const volume = hoofVolume(shot.volumes(), spot);
             expect(gap(mid(volume), hoofPoints(th)[hoofIndex[spot]])).toBeLessThanOrEqual(0.02);
           }
@@ -1231,6 +1368,78 @@ const overlap = (a, b) =>
   a.max.y > b.min.y &&
   a.min.z < b.max.z &&
   a.max.z > b.min.z;
+
+describe('H1, H12: a tap on a visible leg or hoof hits that leg or hoof', () => {
+  const LEGS = ['legFL', 'legFR', 'legHL', 'legHR'];
+  const HOOVES = ['hoofFL', 'hoofFR', 'hoofHL', 'hoofHR'];
+  /** At least this share of the pixels where the real mesh shows a spot gives that spot. */
+  const MIN_LEG = 0.5;
+  const MIN_HOOF = 0.75;
+
+  /** Per spot the pixels of the real body that show it and the ones where `pick` answers it. */
+  function agreement(shot, tally, options = {}) {
+    const meshes = realMeshes(shot.horse);
+    const volumes = shot.volumes();
+    raster(hullOf(volumes, shot.rect), 4, (x, y) => {
+      const ray = shot.ray(x, y);
+      const first = realHit(meshes, ray);
+      if (!first || first.name !== 'horse-body') return;
+      const { aRest, aMat, aFace } = first.object.geometry.attributes;
+      const i = first.face.a;
+      const index = spotAt(
+        [0, 1, 2].map((c) => aRest.getComponent(i, c)),
+        [0, 1, 2, 3].map((c) => aMat.getComponent(i, c)),
+        [0, 1, 2].map((c) => aFace.getComponent(i, c)),
+      );
+      const spot = SPOTS[index];
+      if (!spot || (options.only && spot !== options.only)) return;
+      const hit = pickHit(volumes, ray, 'spot', { tool: options.tool });
+      const entry = tally[spot] ?? { n: 0, same: 0 };
+      entry.n += 1;
+      if (hit?.spot === spot) entry.same += 1;
+      tally[spot] = entry;
+    });
+    disposeMeshes(meshes);
+  }
+
+  it(
+    'hits the leg or hoof that the real horse shows at rest, also the far ones',
+    { timeout: 180_000 },
+    () => {
+      const tally = {};
+      for (const box of [1, 2]) {
+        for (const rect of [TEST_RECTS[5], TABLET[0]]) agreement(look(box, rect), tally);
+      }
+      for (const spot of [...LEGS, ...HOOVES]) {
+        const { n, same } = tally[spot];
+        expect(n, `${spot} is seen`).toBeGreaterThan(10);
+        const floor = spot.startsWith('hoof') ? MIN_HOOF : MIN_LEG;
+        expect(same / n, `${spot} ${same}/${n}`).toBeGreaterThanOrEqual(floor);
+      }
+    },
+  );
+
+  it(
+    'hits the lifted hoof that the real horse shows with the hoof pick, all four hooves',
+    { timeout: 180_000 },
+    () => {
+      for (const spot of HOOVES) {
+        const tally = {};
+        for (const box of [1, 2]) {
+          const horse = stable.horse(box);
+          horse.setCare({ hoof: spot });
+          advance(1.5, 0.05);
+          agreement(look(box, TEST_RECTS[5]), tally, { only: spot, tool: 'hoofPick' });
+          horse.setCare({ hoof: null });
+          advance(1.5, 0.05);
+        }
+        const { n, same } = tally[spot];
+        expect(n, `${spot} is seen`).toBeGreaterThan(8);
+        expect(same / n, `${spot} lifted ${same}/${n}`).toBeGreaterThanOrEqual(MIN_HOOF);
+      }
+    },
+  );
+});
 
 describe('H14: the decoration keeps clear of the volumes', () => {
   it(

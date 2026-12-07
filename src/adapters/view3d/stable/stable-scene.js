@@ -49,8 +49,9 @@
 //                                      'spot', 'pet', 'horse', 'mouth', 'trough', 'bedding' → { kind,
 //                                      spot, box, point } or null, computed against capsules on the
 //                                      bones of the horse and cuboids of trough and bedding; the box
-//                                      is `box` or the one of the close view (null in the aisle, in a
-//                                      run and before the first setFocus: every filter gives null);
+//                                      is `box` (an explicit box is taken as it is, whatever the camera
+//                                      shows; in a run: null) or the one of the close view (null in
+//                                      the aisle and before the first setFocus: every filter gives null);
 //                                      `tool` (an id of TOOLS, unknown → throws) limits 'spot' to its
 //                                      spots; front, walls, manger and decoration never count
 //   spotPoints(box)                    { [spot]: point | null }: a point per spot where a tap meets
@@ -99,10 +100,10 @@ import { pickBox } from './pick-math.js';
 import { createSequences } from './sequences.js';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 
-/** Seconds of the transitions (a presentation value, no game value). */
 /** Margin (CSS pixels) that a point of `spotPoints` keeps from the border of the free area. */
 const SPOT_POINT_MARGIN = 4;
 
+/** Seconds of the transitions (a presentation value, no game value). */
 export const TRANSITION_S = Object.freeze({
   front: 0.4,
   door: 0.8,
@@ -543,7 +544,11 @@ export function createStableScene(
   };
   const plain = (p) => ({ x: p.x, y: p.y, z: p.z });
 
-  /** The box that the close-view filters of `pick` look at (null: the aisle or a run). */
+  /**
+   * The box that the close-view filters of `pick` look at: null in a run; an explicit `box` is taken
+   * as it is (the caller names the box, also while the camera is elsewhere); else the box of the
+   * close view, null in the aisle and before the first setFocus.
+   */
   function hitBox(box) {
     if (walkRunning()) return null;
     if (box !== null) {
@@ -903,7 +908,7 @@ export function createStableScene(
           px.y <= rect.y + rect.height - SPOT_POINT_MARGIN
         );
       };
-      return spotPointsFrom(horseVolumes(horse), plain(eye), inView);
+      return spotPointsFrom(hitVolumes(box), plain(eye), inView);
     },
 
     /** The ray through a point of the canvas with the camera of the last update, or null. */

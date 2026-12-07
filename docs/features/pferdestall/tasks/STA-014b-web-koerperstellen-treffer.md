@@ -1,7 +1,7 @@
 ---
 id: STA-014b
 title: Körperstellen-Treffer und Striche – Körperstellen, Maul, Tränke und Box treffen; Striche und Ziehen auswerten
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -112,7 +112,7 @@ Treffer in der Nahansicht:
   drehen: Hals und Schulter, Rücken und Bauch, Kruppe, vier Beine, Kopf, Mähne, Schweif, vier Hufe.
   Das gilt auch für die abgewandten Beine und Hufe und für Pferd und Pony (Regel 19; Nachweis:
   Unit-Test hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
-  Beleg H1: `hit-volumes.test.js`, „H1, H13“ (alle 14 `spotPoints` je Box, Pferd und Pony, neun Rechtecke; Fläche je Stelle).
+  Beleg H1: `hit-volumes.test.js`, „H1, H13“ (alle 14 `spotPoints` je Box, Pferd und Pony, neun Rechtecke; Fläche je Stelle) und „H1, H12: a tap on a visible leg or hoof hits that leg or hoof“ (echtes Netz: sichtbare Beine und Hufe, auch die abgewandten, treffen ihre Stelle).
 - [x] Die ausgeblendete Vorderwand der Box verdeckt in der Nahansicht keinen Treffer: Beine, Hufe,
   Tränke und Boden der Box sind so treffbar, als wäre die Vorderwand nicht da (Regeln 6, 19;
   Nachweis: Unit-Test hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
@@ -143,7 +143,7 @@ Treffer in der Nahansicht:
 - [x] Bei gewähltem Wasser trifft der Zeiger an der Tränke die Tränke, beim Antippen und beim
   Loslassen nach einem Ziehen. Am Pferd und an der Krippe gibt es mit Wasser keinen Treffer (Regel
   18; Nachweis: Unit-Test hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
-  Beleg H8: `hit-volumes.test.js`, „H8, H9“ (Tränke Mitte und Rand; keine Treffer an den 14 Punkten und an der Krippe).
+  Beleg H8: `hit-volumes.test.js`, „H8, H9“ (Tränke Mitte und Rand; keine Treffer an den 14 Punkten und an der Krippe), „H8: the spot points stay clear of the manger and the trough“ (Kopf in Ruhe, an Krippe, an Tränke) und `spotPointsFrom` „avoids a point whose ray crosses …“.
 - [x] Ein Futter, das neben dem Pferd, an der Tränke oder an der Krippe außerhalb des Treffers am
   Kopf losgelassen oder angetippt wird, ergibt keinen Treffer (Regel 18; Nachweis: Unit-Test
   hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
@@ -160,7 +160,7 @@ Treffer in der Nahansicht:
 - [x] Die Treffer folgen der Bewegung des Pferdes: Dreht es den Kopf oder hebt es einen Huf, trifft
   ein Tipp auf den sichtbaren Kopf bzw. Huf weiterhin Kopf bzw. Huf (Regel 19; Nachweis: Unit-Test
   hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
-  Beleg H12: `hit-volumes.test.js`, „H12“ (Huf heben, Kopf zur Kamera, 30 s Stehen).
+  Beleg H12: `hit-volumes.test.js`, „H12“ (alle vier Hufe heben, Kopf zur Kamera, 30 s Stehen) und „H1, H12: a tap on a visible leg or hoof hits that leg or hoof“ (je gehobener Huf, auch die abgewandten, ≥ 75 % der sichtbaren Rasterpunkte treffen mit `hoofPick` den Huf).
 - [x] Für jede Körperstelle, den Kopf des Pferdes, die Tränke und den Boden der Box lässt sich ein
   Bildschirmpunkt abfragen, an dem ein Tipp genau dieses Ziel trifft. Damit ist prüfbar, dass alle
   Ziele in der Nahansicht erreichbar sind (Regeln 19, 36; Nachweis: Unit-Test hit-volumes.test.js
@@ -181,9 +181,9 @@ Treffer in der Nahansicht:
   Dekor-Teil aus STA-025b; geprüft für jede Box, Pferd und Pony und für die festen freien
   Bildbereiche bei 568 × 320 und 1280 × 800 (Regeln 6, 36; Nachweis: Unit-Test hit-volumes.test.js
   gegen decor-plan.js).
+  Beleg H16: `hit-volumes.test.js`, „H16“ (Sichtstrahlen zu den 14 Stellen).
 
 Striche und Ziehen (Strich-Auswertung; aus STA-014a hierher verschoben):
-  Beleg H16: `hit-volumes.test.js`, „H16“ (Sichtstrahlen zu den 14 Stellen).
 - [x] Loslassen, ohne dass ein Strich gezählt wurde, gilt als Antippen des Ziels unter dem Punkt des
   Loslassens. Einzige Ausnahme ist ein gezogenes Futter (siehe unten) (Regel 23; Nachweis: Unit-Test
   stroke-gesture.test.js mit Test-Zuordnung von Punkten zu Zielen).
@@ -242,13 +242,16 @@ Striche und Ziehen (Strich-Auswertung; aus STA-014a hierher verschoben):
 
 ## Offene Punkte
 - Optik und Gefühl der Trefferflächen (zu große oder zu kleine Fläche an einzelnen Stellen, vor allem
-  Mähne, Schweif und die abgewandten Hufe) prüft Zoe am echten Gerät; die Volumen sind Treffer-Konstanten
+  Mähne, Schweif und die abgewandten Hufe) prüft Zoe am echten Gerät; Mähne und Schweif treffen auf
+  dem echten Körper in etwa der Hälfte der Bildpunkte die Nachbarstelle (Hals bzw. Kruppe), Zahlen im
+  Anhang der Mini-Spec (Review Runde 1, Reviewer: medium); die Volumen sind Treffer-Konstanten
   in `hit-volumes.js` und leicht nachzustellen.
 - Hinweis an STA-018 bis STA-020: Ein Ziehen, das auf einem angemeldeten Button beginnt, endet mit einem
   `click` am Button (W3C Pointer Events, Abschnitt 10; die Fläche unterdrückt ihn nicht). Er wählt
   dasselbe Futter bzw. Werkzeug noch einmal, ohne Wirkung (Regeln 20, 23); die Oberfläche darf darauf
   nicht anders reagieren als auf den Tipp.
 - Die Krippe-Hülle reicht 0,45 m über den Rand (nur für `spotPoints` und Tests), siehe Mini-Spec.
+- Die `spotPoints` der abgewandten Beine liegen auf der Kapsel, nicht immer auf sichtbarem Netz (Review Runde 1, medium); sie sind für H1 gedacht (Tipp dort trifft die Stelle).
 - Ein langer Strich in einem einzigen `move` (mehr als zwei Mindest-Wege) ergibt mehrere `stroke`-Meldungen
   hintereinander; bei echten Zeigern kommen die Bewegungen so dicht, dass das nur ein Randfall ist.
 

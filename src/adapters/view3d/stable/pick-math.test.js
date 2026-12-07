@@ -9,6 +9,7 @@ import {
   boxVolume,
   pickBox,
   rayHitsAabb,
+  rayAxisDistance,
   rayHitsCapsule,
   rayThroughPixel,
 } from './pick-math.js';
@@ -249,6 +250,10 @@ describe('rayHitsCapsule (STA-014b)', () => {
     expect(rayHitsCapsule(ray(p(-3, 0.6, 0), p(1, 0, 0)), A, A, 0.5)).toBeNull();
   });
 
+  it('measures from the origin when the closest line point lies behind it', () => {
+    expect(rayAxisDistance(ray(p(3, 3, 0), p(1, 0, 0)), A, B)).toBeCloseTo(Math.hypot(3, 1), 12);
+  });
+
   it('handles a ray parallel to the axis, beside and inside', () => {
     expect(rayHitsCapsule(ray(p(0.7, -3, 0), p(0, 1, 0)), A, B, 0.5)).toBeNull();
     expect(rayHitsCapsule(ray(p(0.3, -3, 0), p(0, 1, 0)), A, B, 0.5)).toBeGreaterThan(2);
@@ -268,5 +273,37 @@ describe('rayHitsCapsule (STA-014b)', () => {
     const d = p(2, 2, 2);
     const s = Math.max(0, Math.min(1, (q.x * d.x + q.y * d.y + q.z * d.z) / 12));
     expect(Math.hypot(q.x - d.x * s, q.y - d.y * s, q.z - d.z * s)).toBeCloseTo(0.3, 9);
+  });
+});
+
+describe('rayAxisDistance (STA-014b)', () => {
+  const A = p(0, 0, 0);
+  const B = p(0, 2, 0);
+
+  it('is the distance of the ray from the middle of a segment it crosses sideways', () => {
+    expect(rayAxisDistance(ray(p(-3, 1, 0), p(1, 0, 0)), A, B)).toBeCloseTo(0, 12);
+    expect(rayAxisDistance(ray(p(-3, 1, 0.4), p(1, 0, 0)), A, B)).toBeCloseTo(0.4, 12);
+    expect(rayAxisDistance(ray(p(-3, 1, 0.4), p(2, 0, 0)), A, B)).toBeCloseTo(0.4, 12);
+  });
+
+  it('measures to the nearest end of the segment when the ray passes beyond it', () => {
+    expect(rayAxisDistance(ray(p(-3, 3, 0), p(1, 0, 0)), A, B)).toBeCloseTo(1, 12);
+    expect(rayAxisDistance(ray(p(-3, -0.5, 0.5), p(1, 0, 0)), A, B)).toBeCloseTo(
+      Math.hypot(0.5, 0.5),
+      12,
+    );
+  });
+
+  it('does not look behind the origin of the ray', () => {
+    expect(rayAxisDistance(ray(p(3, 1, 0), p(1, 0, 0)), A, B)).toBeCloseTo(3, 12);
+  });
+
+  it('measures from the origin when the closest line point lies behind it', () => {
+    expect(rayAxisDistance(ray(p(3, 3, 0), p(1, 0, 0)), A, B)).toBeCloseTo(Math.hypot(3, 1), 12);
+  });
+
+  it('handles a ray parallel to the segment and a segment that is a point', () => {
+    expect(rayAxisDistance(ray(p(0.3, -1, 0), p(0, 1, 0)), A, B)).toBeCloseTo(0.3, 12);
+    expect(rayAxisDistance(ray(p(-3, 0, 0), p(1, 0, 0)), A, A)).toBeCloseTo(0, 12);
   });
 });
