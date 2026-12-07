@@ -176,7 +176,9 @@ Abläufe:
 - [x] Einzug: Das neue Pferd steht zu Beginn am Eingang der Stallgasse, geht im Schritt durch die
   Stallgasse und durch die Tür in seine Box und steht am Ende des Ablaufs dort. Der Ablauf läuft
   ohne Eingabe von selbst ab, und die Kamera hat das Pferd dabei im Bild (Regel 26; Nachweis:
-  Unit-Test sequences.test.js und Smoke stable-harness.spec.js).
+  Unit-Test sequences.test.js und Smoke stable-harness.spec.js; die Folge-Kamera zielt stets auf die
+  Körpermitte, nur das Maul liegt am Gangende von Box 8 zeitweise außerhalb des Bildes, siehe
+  „Offene Punkte").
 - [x] Auch der Einzug lässt sich sofort beenden; das Pferd steht dann in seiner Box (Regeln 10, 26;
   Nachweis: Unit-Test sequences.test.js).
 - [x] Wird der Bestand nachgeführt, während ein Ablauf läuft (Trockenführen, Abspritzen, Einzug),
@@ -267,7 +269,12 @@ Kreuzprüfungen mit der Ausstattung aus STA-025b:
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: jedes Akzeptanzkriterium oben nennt
+  seinen Unit-Test oder Smoke; alle grün im Gate-Lauf `gates.sh full` vom 2026-12-07)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: `gates.sh full` – lint, format,
+  test, build, smoke grün; 2 Review-Runden durch frische Opus-Reviewer (Code, Standards, Optik),
+  danach 0 blocker/major offen)
+- [x] Konzept/Doku nachgezogen (Nachweis: architecture.md „Festlegungen zu den Stall-Abläufen
+  (STA-013b)" und `aftercareDurationS` 15; Mini-Spec `docs/specs/pferdestall/STA-013b-stall-ablaeufe.md`
+  mit Anhang der Messwerte; Konzept unverändert, R22-Richtwert 10 bis 15 s eingehalten)
 - [ ] PR/MR gemerged
