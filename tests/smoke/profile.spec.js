@@ -1,4 +1,5 @@
-// SRT-005 in the browser: name question, "My horse", badges overview and "Delete progress".
+// SRT-005 in the browser: name question, badges overview and "Delete progress" (the horse screen
+// moved into the stable, see stable.spec.js).
 import { expect, test } from '@playwright/test';
 import {
   jumpOverCross,
@@ -8,56 +9,13 @@ import {
   startFreeRide,
   storeSection,
   waitForRide,
-  watchPage,
   webglOrSkip,
 } from './helpers.js';
 
 test.use({ viewport: { width: 640, height: 400 } });
 
-/** The start horse (box 1) of the stable area; "My horse" and the name question work on it. */
+/** The start horse (box 1) of the stable area; the name question works on it. */
 const startHorse = async (page) => (await storeSection(page, 'stable')).horses[1];
-
-/**
- * Mean brightness (0..1) of a window on the horse's body in the 3D canvas, as drawn in the next
- * frame (same technique as `canvasColorStats` in helpers.js). The window is 14 % x 12 % of the
- * picture around the point 77 % / 47 %, where the body of the horse is on the "My horse" screen at
- * 640 x 400; the camera sweeps slowly, so the window sometimes also shows some background.
- */
-function bodyBrightness(page) {
-  return page.evaluate(
-    () =>
-      new Promise((resolve) => {
-        requestAnimationFrame(() => {
-          const canvas = document.querySelector('canvas.scene-canvas');
-          const w = Math.round(canvas.width * 0.14);
-          const h = Math.round(canvas.height * 0.12);
-          const x = Math.round(canvas.width * 0.77 - w / 2);
-          const y = Math.round(canvas.height * 0.47 - h / 2);
-          const probe = document.createElement('canvas');
-          probe.width = 16;
-          probe.height = 12;
-          const context = probe.getContext('2d', { willReadFrequently: true });
-          context.drawImage(canvas, x, y, w, h, 0, 0, probe.width, probe.height);
-          const { data } = context.getImageData(0, 0, probe.width, probe.height);
-          let sum = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-          }
-          resolve(sum / (data.length / 4) / 255);
-        });
-      }),
-  );
-}
-
-/** Picks a coat and measures the body brightness once the new frame is on the canvas. */
-async function brightnessWith(page, coat) {
-  await page.locator(`[data-name="coat"][data-value="${coat}"]`).click();
-  await bodyBrightness(page);
-  return bodyBrightness(page);
-}
-
-const NEW_COATS = ['dun', 'palomino'];
-const MARKING_VALUES = ['none', 'star', 'blaze', 'snip'];
 
 test.describe('name question (first start)', () => {
   test('appears before the menu, rejects invalid names and accepts a valid one', async ({
@@ -138,204 +96,8 @@ test.describe('main menu entries', () => {
     const ids = await page
       .locator('[data-screen="menu"] [data-entry]')
       .evaluateAll((nodes) => nodes.map((n) => n.dataset.entry));
-    expect(ids).toEqual(['courses', 'free', 'horse', 'badges', 'help', 'settings']);
+    expect(ids).toEqual(['courses', 'free', 'stable', 'badges', 'help', 'settings']);
     await expect(page.locator('[data-field="greeting"]')).toContainText('Blitz');
-  });
-});
-
-test.describe('my horse', () => {
-  test('coat and marking can be changed, are saved and used when riding', async ({
-    page,
-    browserName,
-  }) => {
-    const watch = watchPage(page);
-    await openGameMenu(page, test, browserName);
-    await page.locator('[data-entry="horse"]').click();
-    await expect(page.locator('[data-name="coat"]')).toHaveCount(7);
-    expect(
-      await page
-        .locator('[data-name="coat"]')
-        .evaluateAll((nodes) => nodes.map((n) => n.dataset.value)),
-    ).toEqual(['chestnut', 'bay', 'black', 'grey', 'pinto', 'dun', 'palomino']);
-    await expect(page.locator('[data-name="marking"]')).toHaveCount(4);
-    await expect(page.locator('[data-name="coat"][data-value="bay"]')).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await page.locator('[data-name="coat"][data-value="grey"]').click();
-    await page.locator('[data-name="marking"][data-value="blaze"]').click();
-    expect(await startHorse(page)).toMatchObject({ coat: 'grey', marking: 'blaze' });
-    await page.reload();
-    await page.locator('[data-entry="horse"]').click();
-    await expect(page.locator('[data-name="coat"][data-value="grey"]')).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await expect(page.locator('[data-name="marking"][data-value="blaze"]')).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await page.locator('[data-action="back"]').click();
-    await startFreeRide(page);
-    expect(await page.evaluate(() => window.__zhfTest.ride().mode)).toBe('free');
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('dun and palomino are offered, shown on the horse, saved with every marking and used when riding', async ({
-    page,
-    browserName,
-  }) => {
-    test.setTimeout(150_000);
-    const watch = watchPage(page);
-    await openGameMenu(page, test, browserName, { lang: 'en' });
-    await page.locator('[data-entry="horse"]').click();
-    await expect(page.locator('[data-name="coat"][data-value="dun"]')).toHaveText('Dun');
-    await expect(page.locator('[data-name="coat"][data-value="palomino"]')).toHaveText('Palomino');
-    // picture check: black -> dun -> black -> palomino, measured right after opening and after 6 s and 12 s of the camera
-    // sweep. Measured on the software renderer: the dun body is brighter than
-    // the black one by 0.10 to 0.22, the palomino body by 0.12 to 0.26 (one stale frame gave 0.04),
-    // so half of the smallest gap (0.05) is required; the poll retries a stale frame.
-    for (const delayMs of [0, 6000, 12000]) {
-      await page.waitForTimeout(delayMs === 0 ? 0 : 6000);
-      for (const coat of NEW_COATS) {
-        await expect
-          .poll(
-            async () => {
-              const dark = await brightnessWith(page, 'black');
-              const light = await brightnessWith(page, coat);
-              return light - dark;
-            },
-            { message: `${coat} is brighter than black after ${delayMs} ms` },
-          )
-          .toBeGreaterThan(0.05);
-      }
-    }
-    // every new coat with every marking: saved at once and shown as selected
-    for (const coat of NEW_COATS) {
-      await page.locator(`[data-name="coat"][data-value="${coat}"]`).click();
-      for (const marking of MARKING_VALUES) {
-        await page.locator(`[data-name="marking"][data-value="${marking}"]`).click();
-        expect(await startHorse(page)).toMatchObject({ coat, marking });
-        await expect(page.locator(`[data-name="coat"][data-value="${coat}"]`)).toHaveAttribute(
-          'aria-checked',
-          'true',
-        );
-        await expect(
-          page.locator(`[data-name="marking"][data-value="${marking}"]`),
-        ).toHaveAttribute('aria-checked', 'true');
-      }
-    }
-    // the last choice (palomino, snip) survives a reload
-    await page.reload();
-    await page.locator('[data-entry="horse"]').click();
-    await expect(page.locator('[data-name="coat"][data-value="palomino"]')).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await expect(page.locator('[data-name="marking"][data-value="snip"]')).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await page.locator('[data-action="back"]').click();
-    await startFreeRide(page);
-    expect(await page.evaluate(() => window.__zhfTest.ride().mode)).toBe('free');
-    // a course ride with the new coat starts without errors as well
-    await page.reload();
-    await page.locator('[data-entry="courses"]').click();
-    await page.locator('[data-course="1"]').click();
-    await page.locator('[data-action="go"]').click();
-    await waitForRide(page, 'course');
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('a changed name is saved; an invalid one keeps the last valid name', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName);
-    await page.locator('[data-entry="horse"]').click();
-    const input = page.locator('[data-field="horseName"]');
-    await input.fill('  Donner ');
-    await expect.poll(async () => (await startHorse(page)).name).toBe('Donner');
-    await input.fill('   ');
-    await input.fill('X'.repeat(17));
-    expect((await startHorse(page)).name).toBe('Donner');
-    await page.locator('[data-action="back"]').click();
-    await expect(page.locator('[data-field="greeting"]')).toContainText('Donner');
-  });
-});
-
-test.describe('my horse on a phone', () => {
-  test.use({ viewport: { width: 568, height: 320 } });
-
-  test('the name field is a full-width row and shows a hint while the name is invalid', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName, { lang: 'de' });
-    await page.locator('[data-entry="horse"]').click();
-    const input = page.locator('[data-field="horseName"]');
-    const hint = page.locator('.setting-name .field-hint');
-    await expect(hint).toBeHidden();
-    expect((await input.boundingBox()).width).toBeGreaterThanOrEqual(150);
-    // an invalid name: the hint "1 bis 16 Zeichen" and a red field, the old name stays
-    await input.fill('   ');
-    await expect(hint).toBeVisible();
-    await expect(hint).toHaveText('1 bis 16 Zeichen');
-    await expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect((await startHorse(page)).name).toBe('Blitz');
-    // a valid name clears it again
-    await input.fill('Donner');
-    await expect(hint).toBeHidden();
-    await expect(input).toHaveAttribute('aria-invalid', 'false');
-    await expect.poll(async () => (await startHorse(page)).name).toBe('Donner');
-  });
-
-  test('the head marking is called "Kopfabzeichen" (German)', async ({ page, browserName }) => {
-    await openGameMenu(page, test, browserName, { lang: 'de' });
-    await page.locator('[data-entry="horse"]').click();
-    await expect(page.getByRole('radiogroup', { name: 'Kopfabzeichen' })).toHaveCount(1);
-  });
-});
-
-test.describe('my horse on a phone (touch mode)', () => {
-  test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
-
-  test('seven coat buttons, each at least 44 x 44; dun and palomino can be tapped and are saved', async ({
-    page,
-    browserName,
-  }) => {
-    test.skip(browserName === 'firefox', 'isMobile is not supported by Firefox');
-    await openGameMenu(page, test, browserName, { lang: 'de' });
-    expect(await page.evaluate(() => window.__zhfTest.touchMode())).toBe(true);
-    await page.locator('[data-entry="horse"]').tap();
-    const buttons = page.locator('[data-name="coat"]');
-    await expect(buttons).toHaveCount(7);
-    const texts = await buttons.allTextContents();
-    expect(texts.map((t) => t.trim())).toEqual([
-      'Fuchs',
-      'Brauner',
-      'Rappe',
-      'Schimmel',
-      'Schecke',
-      'Falbe',
-      'Palomino',
-    ]);
-    for (let i = 0; i < 7; i++) {
-      const button = buttons.nth(i);
-      await button.scrollIntoViewIfNeeded();
-      const box = await button.boundingBox();
-      expect(box.width, `button ${i} width`).toBeGreaterThanOrEqual(44);
-      expect(box.height, `button ${i} height`).toBeGreaterThanOrEqual(44);
-    }
-    for (const coat of NEW_COATS) {
-      await page.locator(`[data-name="coat"][data-value="${coat}"]`).tap();
-      await expect(page.locator(`[data-name="coat"][data-value="${coat}"]`)).toHaveAttribute(
-        'aria-checked',
-        'true',
-      );
-      expect((await startHorse(page)).coat).toBe(coat);
-    }
   });
 });
 
@@ -637,20 +399,6 @@ test.describe('save game with several horses (STA-007)', () => {
       awarded: [],
     });
     await expect(page.locator('.results-horse')).toContainText('Sternschnuppe');
-  });
-
-  test('"My horse" works on box 1 even when another horse is selected', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName, { save: stableSave(), lang: 'en' });
-    await page.locator('[data-entry="horse"]').click();
-    await expect(page.locator('[data-field="horseName"]')).toHaveValue('Blitz');
-    await page.locator('[data-name="coat"][data-value="grey"]').click();
-    await expect.poll(async () => (await startHorse(page)).coat).toBe('grey');
-    const stable = await storeSection(page, 'stable');
-    expect(stable.horses[3]).toMatchObject({ coat: 'black', marking: 'star' });
-    expect(stable.selectedBox).toBe(3);
   });
 
   test('delete progress resets the stable: only the start horse stays, settings stay', async ({

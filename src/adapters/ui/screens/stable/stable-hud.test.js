@@ -1,0 +1,367 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { registerAllStrings } from '../../i18n/index.js';
+import { setLang } from '../../i18n.js';
+import { ACTION_IDS } from './stable-layout.js';
+import {
+  createButtonRegistry,
+  createButtonSlot,
+  createStableHud,
+  hudPlan,
+  NEED_ICON,
+} from './stable-hud.js';
+
+beforeEach(() => {
+  registerAllStrings();
+  setLang('en');
+  document.body.replaceChildren();
+});
+
+const state = (view, extra = {}) => ({ view, box: 3, selection: null, run: null, ...extra });
+const ALL = { occupied: [1, 2, 3, 4], available: {} };
+const ids = (plan) => plan.buttons.map((b) => b.id);
+const byId = (plan, id) => plan.buttons.find((b) => b.id === id);
+
+describe('hudPlan: which buttons each view shows', () => {
+  it('aisle: back and the two arrows, the place of "?"; no actions', () => {
+    const plan = hudPlan({ state: state('aisle'), ...ALL });
+    expect(ids(plan)).toEqual(['back', 'prev', 'next']);
+    expect(plan.helpPlace).toBe(true);
+    expect(plan.name).toBe(false);
+  });
+
+  it('aisle: the arrow at the end of the row is greyed out (boxes 1 and 8), others are not', () => {
+    const first = hudPlan({ state: state('aisle', { box: 1 }), ...ALL });
+    expect(byId(first, 'prev').disabled).toBe(true);
+    expect(byId(first, 'next').disabled).toBe(false);
+    const last = hudPlan({ state: state('aisle', { box: 8 }), ...ALL });
+    expect(byId(last, 'next').disabled).toBe(true);
+    expect(byId(last, 'prev').disabled).toBe(false);
+  });
+
+  it('aisle: the arrows also go to free boxes', () => {
+    const plan = hudPlan({ state: state('aisle', { box: 4 }), occupied: [1, 4], available: {} });
+    expect(byId(plan, 'next').disabled).toBe(false);
+    expect(byId(plan, 'prev').disabled).toBe(false);
+  });
+
+  it('close: back, arrows, all seven actions; name and need symbols', () => {
+    const plan = hudPlan({ state: state('close'), ...ALL });
+    expect(ids(plan)).toEqual(['back', 'prev', 'next', ...ACTION_IDS]);
+    expect(plan.name).toBe(true);
+    expect(plan.needs).toBe(true);
+    expect(plan.helpPlace).toBe(true);
+  });
+
+  it('close: the arrows skip free boxes; none left means greyed out', () => {
+    const plan = hudPlan({ state: state('close', { box: 3 }), occupied: [1, 3, 6], available: {} });
+    expect(byId(plan, 'prev').disabled).toBe(false);
+    expect(byId(plan, 'next').disabled).toBe(false);
+    const only = hudPlan({ state: state('close', { box: 1 }), occupied: [1], available: {} });
+    expect(byId(only, 'prev').disabled).toBe(true);
+    expect(byId(only, 'next').disabled).toBe(true);
+  });
+
+  it('close: a selection that reports "not available" is greyed out; pet, looks and ride never', () => {
+    const none = hudPlan({ state: state('close'), occupied: [1], available: {} });
+    for (const id of ['feed', 'groom', 'box', 'afterRide'])
+      expect(byId(none, id).disabled, id).toBe(true);
+    for (const id of ['pet', 'looks', 'ride']) expect(byId(none, id).disabled, id).toBe(false);
+    const some = hudPlan({
+      state: state('close'),
+      occupied: [1],
+      available: { feed: true, groom: false, box: true, afterRide: false },
+    });
+    expect(byId(some, 'feed').disabled).toBe(false);
+    expect(byId(some, 'groom').disabled).toBe(true);
+    expect(byId(some, 'box').disabled).toBe(false);
+  });
+
+  it('ride is the green button, back is the light one', () => {
+    const plan = hudPlan({ state: state('close'), ...ALL });
+    expect(byId(plan, 'ride').variant).toBe('ride');
+    expect(byId(plan, 'back').variant).toBe('back');
+    expect(byId(plan, 'pet').variant).toBe('plain');
+  });
+
+  it('every button has an icon and a label key', () => {
+    const plan = hudPlan({ state: state('close'), ...ALL });
+    for (const b of plan.buttons) {
+      expect(b.icon, b.id).toBeTruthy();
+      expect(b.labelKey, b.id).toBeTruthy();
+    }
+  });
+
+  it('close with an open selection: only back; name and needs stay, no arrows, no "?"', () => {
+    const plan = hudPlan({ state: state('close', { selection: 'feed' }), ...ALL });
+    expect(ids(plan)).toEqual(['back']);
+    expect(plan.name).toBe(true);
+    expect(plan.needs).toBe(true);
+    expect(plan.helpPlace).toBe(false);
+  });
+
+  it('rideChoice: only back, name and needs stay, no place for "?"', () => {
+    const plan = hudPlan({ state: state('rideChoice'), ...ALL });
+    expect(ids(plan)).toEqual(['back']);
+    expect(plan.name).toBe(true);
+    expect(plan.helpPlace).toBe(false);
+  });
+
+  it.each(['editor', 'moveIn', 'help'])(
+    '%s: the stable shows no button, no name and no place for "?"',
+    (view) => {
+      const plan = hudPlan({ state: state(view), ...ALL });
+      expect(plan).toEqual({ buttons: [], name: false, needs: false, helpPlace: false });
+    },
+  );
+
+  it('a run in the close view leaves no stable button either', () => {
+    const plan = hudPlan({ state: state('close', { run: 'wash' }), ...ALL });
+    expect(plan.buttons).toEqual([]);
+    expect(plan.helpPlace).toBe(false);
+  });
+});
+
+describe('need icons', () => {
+  it('has an icon id for each of the four needs', () => {
+    expect(Object.keys(NEED_ICON).sort()).toEqual(['grooming', 'hunger', 'sweaty', 'thirst']);
+  });
+});
+
+describe('createButtonSlot', () => {
+  const make = () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const registry = createButtonRegistry();
+    return { container, registry, slot: createButtonSlot(container, registry) };
+  };
+
+  it('throws without an id', () => {
+    const { slot } = make();
+    expect(() => slot.add({ icon: 'hand', labelKey: 'stable.action.pet', onTap() {} })).toThrow(
+      /id/,
+    );
+  });
+
+  it('adds a button with icon and label that calls onTap', () => {
+    const { slot, container } = make();
+    const onTap = vi.fn();
+    const btn = slot.add({ id: 'x', icon: 'hand', labelKey: 'stable.action.pet', onTap });
+    expect(container.contains(btn.el)).toBe(true);
+    expect(btn.el.textContent).toContain('Pet');
+    expect(btn.el.querySelector('svg')).not.toBeNull();
+    btn.el.click();
+    expect(onTap).toHaveBeenCalledTimes(1);
+  });
+
+  it('a greyed-out button stays focusable and in place, is marked and ignores taps', () => {
+    const { slot } = make();
+    const onTap = vi.fn();
+    const btn = slot.add({
+      id: 'x',
+      icon: 'hand',
+      labelKey: 'stable.action.pet',
+      onTap,
+      disabled: true,
+    });
+    expect(btn.el.getAttribute('aria-disabled')).toBe('true');
+    expect(btn.el.disabled).toBe(false);
+    expect(btn.el.classList.contains('is-disabled')).toBe(true);
+    btn.el.click();
+    expect(onTap).not.toHaveBeenCalled();
+    btn.setDisabled(false);
+    expect(btn.el.getAttribute('aria-disabled')).toBe('false');
+    btn.el.click();
+    expect(onTap).toHaveBeenCalledTimes(1);
+  });
+
+  it('the registry lists every button of the slot with its id and state', () => {
+    const { slot, registry } = make();
+    slot.add({ id: 'a', icon: 'hand', labelKey: 'stable.action.pet', onTap() {} });
+    const b = slot.add({
+      id: 'b',
+      icon: 'hand',
+      labelKey: 'stable.action.feed',
+      onTap() {},
+      disabled: true,
+    });
+    expect(registry.list().map((e) => e.id)).toEqual(['a', 'b']);
+    expect(registry.list()[1].el.getAttribute('aria-disabled')).toBe('true');
+    b.remove();
+    expect(registry.list().map((e) => e.id)).toEqual(['a']);
+  });
+
+  it('a duplicate id throws (a button is never listed twice)', () => {
+    const { slot } = make();
+    slot.add({ id: 'a', icon: 'hand', labelKey: 'stable.action.pet', onTap() {} });
+    expect(() =>
+      slot.add({ id: 'a', icon: 'hand', labelKey: 'stable.action.pet', onTap() {} }),
+    ).toThrow(/a/);
+  });
+
+  it('register lists an existing element by id and clear unregisters it again', () => {
+    const { slot, registry } = make();
+    const el = document.createElement('button');
+    slot.register('coat-bay', el);
+    expect(registry.list().map((e) => e.id)).toEqual(['coat-bay']);
+    expect(() => slot.register('coat-bay', el)).toThrow(/coat-bay/);
+    expect(() => slot.register('', el)).toThrow(/id/);
+    slot.clear();
+    expect(registry.list()).toEqual([]);
+  });
+
+  it('a pointer click releases the focus, a keyboard activation keeps it', () => {
+    const { slot } = make();
+    const btn = slot.add({ id: 'a', icon: 'hand', labelKey: 'stable.action.pet', onTap() {} });
+    btn.el.focus();
+    btn.el.dispatchEvent(new MouseEvent('click', { detail: 0 }));
+    expect(document.activeElement).toBe(btn.el);
+    btn.el.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+    expect(document.activeElement).not.toBe(btn.el);
+  });
+
+  it('clear removes all buttons of the slot only', () => {
+    const { slot, registry } = make();
+    slot.add({ id: 'a', icon: 'hand', labelKey: 'stable.action.pet', onTap() {} });
+    const other = createButtonSlot(document.createElement('div'), registry);
+    other.add({ id: 'z', icon: 'hand', labelKey: 'stable.action.pet', onTap() {} });
+    slot.clear();
+    expect(registry.list().map((e) => e.id)).toEqual(['z']);
+  });
+
+  it('relabel writes the texts again after a language change', () => {
+    const { slot } = make();
+    const btn = slot.add({ id: 'a', icon: 'hand', labelKey: 'stable.action.pet', onTap() {} });
+    setLang('de');
+    slot.relabel();
+    expect(btn.el.textContent).toContain('Streicheln');
+  });
+});
+
+describe('createStableHud', () => {
+  const makeHud = (extra = {}) => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const calls = [];
+    const hud = createStableHud({
+      root,
+      onBack: () => calls.push(['back']),
+      onArrow: (dir) => calls.push(['arrow', dir]),
+      onAction: (id) => calls.push(['action', id]),
+      ...extra,
+    });
+    return { root, hud, calls };
+  };
+  const visible = (hud) =>
+    hud.registry
+      .list()
+      .filter((e) => !e.el.hidden)
+      .map((e) => e.id);
+
+  it('shows the buttons of the plan and hides the others', () => {
+    const { hud } = makeHud();
+    hud.render({ state: state('close'), ...ALL, layout: null });
+    expect(visible(hud)).toEqual(['back', 'prev', 'next', ...ACTION_IDS]);
+    hud.render({ state: state('editor'), ...ALL, layout: null });
+    expect(visible(hud)).toEqual([]);
+    hud.render({ state: state('aisle'), ...ALL, layout: null });
+    expect(visible(hud)).toEqual(['back', 'prev', 'next']);
+  });
+
+  it('a tap reports back, the arrow direction and the action', () => {
+    const { hud, calls } = makeHud();
+    hud.render({ state: state('close'), ...ALL, layout: null });
+    const el = (id) => hud.registry.list().find((e) => e.id === id).el;
+    el('back').click();
+    el('prev').click();
+    el('next').click();
+    el('pet').click();
+    el('ride').click();
+    expect(calls).toEqual([
+      ['back'],
+      ['arrow', -1],
+      ['arrow', 1],
+      ['action', 'pet'],
+      ['action', 'ride'],
+    ]);
+  });
+
+  it('a greyed-out action reports nothing', () => {
+    const { hud, calls } = makeHud();
+    hud.render({ state: state('close', { box: 1 }), occupied: [1], available: {}, layout: null });
+    hud.registry
+      .list()
+      .find((e) => e.id === 'feed')
+      .el.click();
+    hud.registry
+      .list()
+      .find((e) => e.id === 'prev')
+      .el.click();
+    expect(calls).toEqual([]);
+  });
+
+  it('shows one symbol per open need and none for a horse without needs', () => {
+    const { hud, root } = makeHud();
+    hud.render({
+      state: state('close'),
+      ...ALL,
+      layout: null,
+      name: 'Blitz',
+      open: ['hunger', 'sweaty'],
+    });
+    const symbols = root.querySelectorAll('[data-need]');
+    expect([...symbols].map((s) => s.dataset.need)).toEqual(['hunger', 'sweaty']);
+    expect(root.querySelector('[data-field="stableName"]').textContent).toBe('Blitz');
+    hud.render({ state: state('close'), ...ALL, layout: null, name: 'Blitz', open: [] });
+    expect(root.querySelectorAll('[data-need]')).toHaveLength(0);
+  });
+
+  it('the place of "?" exists in the aisle and the close view only', () => {
+    const { hud, root } = makeHud();
+    const place = () => root.querySelector('[data-slot="help"]');
+    hud.render({ state: state('aisle'), ...ALL, layout: null });
+    expect(place().hidden).toBe(false);
+    hud.render({ state: state('close', { selection: 'feed' }), ...ALL, layout: null });
+    expect(place().hidden).toBe(true);
+    hud.render({ state: state('editor'), ...ALL, layout: null });
+    expect(place().hidden).toBe(true);
+  });
+
+  it('positions the elements from the layout', () => {
+    const { hud, root } = makeHud();
+    const layout = {
+      back: { x: 8, y: 8, width: 104, height: 44 },
+      prev: { x: 100, y: 8, width: 44, height: 44 },
+      next: { x: 150, y: 8, width: 44, height: 44 },
+      help: { x: 200, y: 8, width: 44, height: 44 },
+      name: { x: 10, y: 8, width: 90, height: 22 },
+      needs: { x: 10, y: 30, width: 90, height: 22 },
+      actions: Object.fromEntries(
+        ACTION_IDS.map((id, i) => [id, { x: 300, y: 10 + i * 72, width: 64, height: 64 }]),
+      ),
+      strip: null,
+      slot: null,
+      fps: { x: 8, y: 280, width: 170, height: 22 },
+    };
+    hud.render({ state: state('close'), ...ALL, layout });
+    const pet = hud.registry.list().find((e) => e.id === 'pet').el;
+    expect(pet.style.left).toBe('300px');
+    expect(pet.style.top).toBe(`${10 + 2 * 72}px`);
+    expect(pet.style.width).toBe('64px');
+    expect(root.querySelector('[data-slot="help"]').style.left).toBe('200px');
+  });
+
+  it('gives the screen the slots: help place, strip, editor, text, tips', () => {
+    const { hud } = makeHud();
+    expect(Object.keys(hud.slots).sort()).toEqual(
+      ['editor', 'help', 'strip', 'tips', 'text'].sort(),
+    );
+    for (const slot of Object.values(hud.slots)) expect(typeof slot.add).toBe('function');
+  });
+
+  it('dispose removes the hud', () => {
+    const { hud, root } = makeHud();
+    hud.dispose();
+    expect(root.querySelector('.stable-hud')).toBeNull();
+  });
+});

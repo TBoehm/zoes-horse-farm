@@ -1119,9 +1119,9 @@ addBlockedLevel(blocked, level)    // rein: eindeutig, von low nach high geordne
   `{ level, auto, seconds, at }`).
 - **Leases:** Bildschirme, die die Szene zeichnen, halten einen Lease (`markRendering` → `frame` /
   `release`): Ritt-Bildschirm (Vorstart, Parcours, freier Modus; `ride-screen.js` ruft `lease.frame` in
-  jedem Frame, auch in der Pause, `release` in `destroy`) und der Pferde-Vorschau-Bildschirm
-  (`my-horse-screen.js`). Bildschirme dürfen sich überlappen (ein neuer wird vor dem Abbau des alten
-  erzeugt): die Markierung bleibt, bis **alle** Leases frei sind. Der Pferde-Vorschau-Bildschirm liest
+  jedem Frame, auch in der Pause, `release` in `destroy`) und der Stall-Bildschirm
+  (`stable-screen.js`; ersetzt seit STA-016a den Pferde-Vorschau-Bildschirm). Bildschirme dürfen sich überlappen (ein neuer wird vor dem Abbau des alten
+  erzeugt): die Markierung bleibt, bis **alle** Leases frei sind. Der Stall-Bildschirm liest
   `settings.graphicsAuto` über `settings.onChange`.
 - **Markierung:** `rendering` ist wahr, solange ein Lease besteht und die Seite nicht im Hintergrund ist
   (`sync()`). Geschrieben wird nur bei Übergängen (an/aus), bei einer Änderung von Stufe oder Automatik und

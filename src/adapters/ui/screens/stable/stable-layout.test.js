@@ -1,0 +1,286 @@
+import { describe, expect, it } from 'vitest';
+import { BOX_COUNT } from '../../../../domain/stable/boxes.js';
+import { closePoints, closeShot, projectToView } from '../../../view3d/stable/stable-camera.js';
+import {
+  ACTION_IDS,
+  BUTTON,
+  distance,
+  GAP,
+  overlaps,
+  SELECTION_CELLS,
+  SMALL,
+  stableLayout,
+} from './stable-layout.js';
+
+const SIZES = [
+  [568, 320],
+  [667, 375],
+  [1024, 768],
+  [1280, 800],
+  [1920, 1080],
+];
+const VIEWS = ['aisle', 'close', 'selection', 'editor', 'rideChoice', 'moveIn', 'help'];
+const area = (r) => r.width * r.height;
+const inside = (r, w, h) => r.x >= 0 && r.y >= 0 && r.x + r.width <= w && r.y + r.height <= h;
+const make = (width, height, view) => stableLayout({ width, height, view });
+
+describe('stableLayout: the close view', () => {
+  it.each(SIZES)('%i x %i: seven buttons of at least 64 x 64 with a gap of at least 8', (w, h) => {
+    const layout = make(w, h, 'close');
+    expect(Object.keys(layout.actions)).toEqual(ACTION_IDS);
+    for (const id of ACTION_IDS) {
+      expect(layout.actions[id].width, id).toBeGreaterThanOrEqual(BUTTON);
+      expect(layout.actions[id].height, id).toBeGreaterThanOrEqual(BUTTON);
+    }
+    for (let i = 0; i < ACTION_IDS.length; i += 1) {
+      for (let j = i + 1; j < ACTION_IDS.length; j += 1) {
+        const gap = distance(layout.actions[ACTION_IDS[i]], layout.actions[ACTION_IDS[j]]);
+        expect(gap, `${ACTION_IDS[i]} ${ACTION_IDS[j]}`).toBeGreaterThanOrEqual(GAP);
+      }
+    }
+  });
+
+  it.each(SIZES)('%i x %i: "Ride" is the biggest button', (w, h) => {
+    const { actions } = make(w, h, 'close');
+    for (const id of ACTION_IDS.filter((x) => x !== 'ride')) {
+      expect(area(actions.ride), id).toBeGreaterThan(area(actions[id]));
+    }
+  });
+
+  it.each(SIZES)('%i x %i: back and arrows are at least 44 x 44, the place of "?" too', (w, h) => {
+    const layout = make(w, h, 'close');
+    for (const r of [layout.back, layout.prev, layout.next, layout.help]) {
+      expect(r.width).toBeGreaterThanOrEqual(SMALL);
+      expect(r.height).toBeGreaterThanOrEqual(SMALL);
+    }
+  });
+
+  it('568 x 320: two columns of four cells at the right', () => {
+    const layout = make(568, 320, 'close');
+    expect(layout.orientation).toBe('columns');
+    expect(layout.strip.width).toBe(2 * BUTTON + GAP);
+    expect(layout.strip.height).toBe(4 * BUTTON + 3 * GAP);
+    expect(layout.strip.x + layout.strip.width).toBeLessThan(568);
+  });
+
+  it('the buttons stand in one strip where it fits, in two rows or columns where it does not', () => {
+    const thickness = (layout) => Math.min(layout.strip.width, layout.strip.height);
+    expect(thickness(make(568, 320, 'close'))).toBe(2 * BUTTON + GAP);
+    expect(thickness(make(667, 375, 'close'))).toBe(2 * BUTTON + GAP);
+    expect(thickness(make(1280, 800, 'close'))).toBe(BUTTON);
+  });
+
+  it.each(SIZES)('%i x %i: nothing overlaps, everything lies in the window', (w, h) => {
+    const layout = make(w, h, 'close');
+    const parts = [...layout.buttons.map((b) => b.rect), layout.help];
+    for (const r of [...parts, layout.name, layout.needs, layout.bar])
+      expect(inside(r, w, h)).toBe(true);
+    for (let i = 0; i < parts.length; i += 1) {
+      for (let j = i + 1; j < parts.length; j += 1) {
+        expect(overlaps(parts[i], parts[j]), `${i} ${j}`).toBe(false);
+      }
+    }
+    // name and needs do not touch the buttons of the bar
+    for (const b of [layout.back, layout.prev, layout.next, layout.help]) {
+      expect(overlaps(layout.name, b)).toBe(false);
+      expect(overlaps(layout.needs, b)).toBe(false);
+    }
+  });
+
+  it.each(SIZES)('%i x %i: the free area lies below the bar and next to the strip', (w, h) => {
+    const layout = make(w, h, 'close');
+    expect(layout.free.y).toBeGreaterThanOrEqual(layout.bar.y + layout.bar.height);
+    expect(overlaps(layout.free, layout.strip)).toBe(false);
+    expect(overlaps(layout.free, layout.bar)).toBe(false);
+    expect(inside(layout.free, w, h)).toBe(true);
+    expect(layout.free.viewWidth).toBe(w);
+    expect(layout.free.viewHeight).toBe(h);
+  });
+
+  it.each(SIZES)(
+    '%i x %i: the place of the "?" button is free (44 x 44, no other button)',
+    (w, h) => {
+      const layout = make(w, h, 'close');
+      expect(layout.help.width).toBeGreaterThanOrEqual(44);
+      for (const b of layout.buttons) expect(overlaps(layout.help, b.rect), b.id).toBe(false);
+    },
+  );
+
+  it('the frame-rate display lies in the free area and touches no button', () => {
+    for (const [w, h] of SIZES) {
+      for (const view of ['aisle', 'close']) {
+        const layout = make(w, h, view);
+        expect(inside(layout.fps, w, h)).toBe(true);
+        expect(overlaps(layout.fps, layout.free)).toBe(true);
+        for (const b of layout.buttons) expect(overlaps(layout.fps, b.rect), b.id).toBe(false);
+      }
+    }
+  });
+});
+
+describe('stableLayout: the aisle', () => {
+  it.each(SIZES)('%i x %i: back, name, arrows and the place of "?" in one bar', (w, h) => {
+    const layout = make(w, h, 'aisle');
+    expect(layout.actions).toBeNull();
+    expect(layout.strip).toBeNull();
+    expect(layout.buttons.map((b) => b.id)).toEqual(['back', 'prev', 'next']);
+    for (const b of layout.buttons) expect(b.rect.width).toBeGreaterThanOrEqual(SMALL);
+    expect(layout.help.x + layout.help.width).toBeLessThanOrEqual(w);
+    expect(layout.name.width).toBeGreaterThan(100);
+  });
+});
+
+describe('stableLayout: an open selection (computed only)', () => {
+  it.each(SIZES)('%i x %i: six cells of at least 64 x 64 and back; no arrows, no "?"', (w, h) => {
+    const layout = make(w, h, 'selection');
+    expect(layout.cells).toHaveLength(SELECTION_CELLS);
+    expect(layout.prev).toBeNull();
+    expect(layout.next).toBeNull();
+    expect(layout.help).toBeNull();
+    expect(layout.back.width).toBeGreaterThanOrEqual(SMALL);
+    for (const c of layout.cells) {
+      expect(c.width).toBeGreaterThanOrEqual(BUTTON);
+      expect(c.height).toBeGreaterThanOrEqual(BUTTON);
+      expect(inside(c, w, h)).toBe(true);
+      expect(overlaps(c, layout.free)).toBe(false);
+      expect(overlaps(c, layout.back)).toBe(false);
+    }
+    for (let i = 0; i < layout.cells.length; i += 1) {
+      for (let j = i + 1; j < layout.cells.length; j += 1) {
+        expect(distance(layout.cells[i], layout.cells[j])).toBeGreaterThanOrEqual(GAP);
+      }
+    }
+  });
+
+  it('568 x 320: the six cells and back fit without touching the free area', () => {
+    const layout = make(568, 320, 'selection');
+    expect(layout.orientation).toBe('columns');
+    expect(layout.free.width).toBe(416);
+    expect(layout.free.height).toBe(260);
+  });
+});
+
+describe('stableLayout: the other views', () => {
+  it('rideChoice: only back in the bar, the strip is the place of the file', () => {
+    const layout = make(568, 320, 'rideChoice');
+    expect(layout.buttons.map((b) => b.id)).toEqual(['back']);
+    expect(layout.prev).toBeNull();
+    expect(layout.help).toBeNull();
+    expect(layout.name.width).toBeGreaterThan(0);
+    expect(layout.slot).toEqual(layout.strip);
+  });
+
+  it('editor: the panel at the left is 40 % wide (240 to 420), the free area at the right', () => {
+    expect(make(568, 320, 'editor').slot.width).toBe(240);
+    expect(make(1000, 600, 'editor').slot.width).toBe(400);
+    expect(make(1920, 1080, 'editor').slot.width).toBe(420);
+    for (const [w, h] of SIZES) {
+      const layout = make(w, h, 'editor');
+      expect(layout.buttons).toEqual([]);
+      expect(overlaps(layout.slot, layout.free)).toBe(false);
+      expect(layout.free.width).toBeGreaterThan(100);
+      expect(inside(layout.slot, w, h)).toBe(true);
+      expect(inside(layout.free, w, h)).toBe(true);
+    }
+  });
+
+  it('moveIn: no buttons, the text place sits at the bottom in the middle', () => {
+    const layout = make(568, 320, 'moveIn');
+    expect(layout.buttons).toEqual([]);
+    expect(layout.slot.x + layout.slot.width / 2).toBeCloseTo(284, 0);
+    expect(layout.slot.y + layout.slot.height).toBeLessThanOrEqual(320);
+  });
+
+  it('help: no buttons, the place covers the whole window', () => {
+    const layout = make(800, 600, 'help');
+    expect(layout.buttons).toEqual([]);
+    expect(layout.slot).toEqual({ x: 0, y: 0, width: 800, height: 600 });
+  });
+
+  it('throws for an unknown view', () => {
+    expect(() => make(568, 320, 'nope')).toThrow(/nope/);
+  });
+
+  it.each(VIEWS)('%s: every size gives rects inside the window', (view) => {
+    for (const [w, h] of SIZES) {
+      const layout = make(w, h, view);
+      for (const b of layout.buttons) expect(inside(b.rect, w, h), `${w}x${h} ${b.id}`).toBe(true);
+      if (layout.slot) expect(inside(layout.slot, w, h)).toBe(true);
+    }
+  });
+});
+
+// STA-016a task 6: the real close shot of the camera (STA-013a) with the free area of this layout
+// puts horse, mouth region, manger, trough and floor into the free area, so that no button, no bar,
+// no name and no need symbol covers them.
+describe('stableLayout + closeShot: nothing covers the horse, manger, trough or floor', () => {
+  const projectAll = (layout, box, size) => {
+    const pose = closeShot(null, box, size, layout.free);
+    const view = { viewWidth: layout.width, viewHeight: layout.height };
+    return closePoints(box, size).map((p) => projectToView(pose, p, view));
+  };
+  const covered = (layout) =>
+    [
+      ...layout.buttons.map((b) => b.rect),
+      layout.bar,
+      layout.name,
+      layout.needs,
+      layout.help,
+      ...layout.cells,
+      layout.strip,
+    ].filter(Boolean);
+
+  const CASES = [
+    [568, 320, 'close'],
+    [568, 320, 'selection'],
+    [568, 320, 'rideChoice'],
+    [568, 320, 'editor'],
+    [667, 375, 'close'],
+    [1024, 768, 'close'],
+    [1280, 800, 'close'],
+    [1280, 800, 'selection'],
+    [1280, 800, 'editor'],
+  ];
+
+  it.each(CASES)(
+    '%i x %i %s: all points lie in the free area and outside every button',
+    (w, h, view) => {
+      const layout = make(w, h, view);
+      for (let box = 1; box <= BOX_COUNT; box += 1) {
+        for (const size of ['horse', 'pony']) {
+          for (const p of projectAll(layout, box, size)) {
+            const tag = `box ${box} ${size}`;
+            expect(p, tag).not.toBeNull();
+            expect(p.x, tag).toBeGreaterThanOrEqual(layout.free.x);
+            expect(p.x, tag).toBeLessThanOrEqual(layout.free.x + layout.free.width);
+            expect(p.y, tag).toBeGreaterThanOrEqual(layout.free.y);
+            expect(p.y, tag).toBeLessThanOrEqual(layout.free.y + layout.free.height);
+            for (const r of covered(layout)) {
+              const hit = p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+              expect(hit, `${tag} at ${Math.round(p.x)},${Math.round(p.y)}`).toBe(false);
+            }
+          }
+        }
+      }
+    },
+  );
+
+  it('568 x 320: the margin to the edge of the free area is at least 10 px', () => {
+    const layout = make(568, 320, 'close');
+    let worst = Infinity;
+    for (let box = 1; box <= BOX_COUNT; box += 1) {
+      for (const size of ['horse', 'pony']) {
+        for (const p of projectAll(layout, box, size)) {
+          worst = Math.min(
+            worst,
+            p.x - layout.free.x,
+            layout.free.x + layout.free.width - p.x,
+            p.y - layout.free.y,
+            layout.free.y + layout.free.height - p.y,
+          );
+        }
+      }
+    }
+    expect(worst).toBeGreaterThanOrEqual(10);
+  });
+});

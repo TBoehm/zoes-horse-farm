@@ -12,9 +12,9 @@ describe('stable texts (STA-001)', () => {
     expect(Object.keys(strings.en).sort()).toEqual(Object.keys(strings.de).sort());
   });
 
-  it('has exactly the 11 texts of this step', () => {
-    expect(Object.keys(strings.de).sort()).toEqual(
-      [
+  it('has the 11 texts of this step', () => {
+    expect(Object.keys(strings.de)).toEqual(
+      expect.arrayContaining([
         'coat.dun',
         'coat.palomino',
         'size.horse',
@@ -26,7 +26,7 @@ describe('stable texts (STA-001)', () => {
         'horse.default.box6',
         'horse.default.box7',
         'horse.default.box8',
-      ].sort(),
+      ]),
     );
   });
 
@@ -107,5 +107,50 @@ describe('stable texts (STA-001)', () => {
       'Caramel',
       'Luna',
     ]);
+  });
+});
+
+describe('stable screen texts (STA-016a)', () => {
+  const keys = (lang) => Object.keys(strings[lang]);
+  const ACTIONS = ['feed', 'groom', 'pet', 'box', 'afterRide', 'looks', 'ride'];
+  const NEEDS = ['hunger', 'thirst', 'grooming', 'sweaty'];
+
+  it('has the menu entry, the loading text and the arrow labels', () => {
+    for (const key of [
+      'menu.stable',
+      'stable.loading',
+      'stable.prevBox',
+      'stable.nextBox',
+      'stable.prevHorse',
+      'stable.nextHorse',
+    ]) {
+      expect(strings.de[key], key).toBeTruthy();
+      expect(strings.en[key], key).toBeTruthy();
+    }
+    expect([strings.de['menu.stable'], strings.en['menu.stable']]).toEqual(['Stall', 'Stable']);
+  });
+
+  it('has a text for each of the seven actions, four needs and three conditions', () => {
+    for (const lang of ['de', 'en']) {
+      for (const a of ACTIONS) expect(strings[lang][`stable.action.${a}`], a).toBeTruthy();
+      for (const n of NEEDS) expect(strings[lang][`stable.need.${n}`], n).toBeTruthy();
+      for (const c of ['course', 'badges', 'cared']) {
+        expect(strings[lang][`stable.free.${c}`], c).toContain('{n}');
+      }
+    }
+  });
+
+  it('no stable text is urgent, sad or reproachful (rule 15): no "!" except the friendly bubble', () => {
+    for (const lang of ['de', 'en']) {
+      for (const key of keys(lang)) {
+        if (!key.startsWith('stable.') || key === 'stable.bubble.enjoysPet') continue;
+        expect(strings[lang][key], `${lang} ${key}`).not.toContain('!');
+      }
+    }
+  });
+
+  it('the editor texts replace the ones of "My horse"', () => {
+    expect(strings.de['stable.editor.marking']).toBe('Kopfabzeichen');
+    expect(strings.en['stable.editor.coat']).toBe('Coat');
   });
 });

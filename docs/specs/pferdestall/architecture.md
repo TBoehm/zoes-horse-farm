@@ -98,7 +98,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | `view3d/assets/` (ab STA-025a) | `asset-loader.js` (`assetUrl` rein, einzige URL-Bildung; `loadAssets` rein mit eingespritztem `load`, Zeitlimit, nie ablehnend; `loadTexture` mit `TextureLoader`; `loadStableTier(level)`); ab STA-026 der Modell-Pfad (`GLTFLoader` + `MeshoptDecoder` per dynamischem `import()`, `toStableGeometry`) |
 | `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `care-look.js` (rein), `blanket.js`, `blanket-check.js` und `noise-reference.js` (nur für Tests; JS-Referenz des Shader-Rauschens), `care-motion.js` (rein) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
-| `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-pointer.js` (rein, ab der Umplanung 2026-12-06), `stable-icons.js`, `drag-ghost.js` |
+| `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `stable-places.js` (rein; Owner STA-016a: welche feste Datei in welchen Platz des HUD kommt), `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-pointer.js` (rein, ab der Umplanung 2026-12-06), `stable-icons.js`, `drag-ghost.js` |
 | `ui/` | `graphics-lost-overlay.js` (nur Stall; der Ritt-Bildschirm behält seinen bisherigen Hinweis), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
 | `input/` | `pointer-surface.js`, `stroke-gesture.js` (rein) |
 | `audio/` | `sfx.js` (+ Stall-Geräusche), `ambience.js` |
@@ -1579,6 +1579,36 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   beide Größen, alle sieben Fellfarben, ein Pferd mit allen offenen Bedürfnissen (Schmutz, Schweiß,
   leere Krippe, wenig Wasser), ein Pferd mit Decke, eine schmutzige und eine ausgemistete Box.
 
+Festlegungen zum Stall-Bildschirm (STA-016a, Mini-Spec
+`docs/specs/pferdestall/STA-016a-stall-bildschirm.md`; additiv zum Vertrag oben):
+
+- Feste Dateien als Fabriken mit einem `deps`-Objekt (einmal je geöffnetem Bildschirm):
+  `selections/*.js` `createSelection(deps) → { available, open(slot), close(), notify(msg), dispose() }`;
+  `ride-choice.js` `createRideChoice(deps) → { open(slot), close(), select(box), leave(to), notify(msg),
+  dispose() }`; `move-in.js` `createMoveIn(deps) → { pendingMoveIns(), run(box, { textSlot, done }),
+  notify(msg), dispose() }`; `stable-help.js` `createStableHelp(deps) → { helpSeen(), mountButton(slot),
+  open(slot), close(), markHelpSeen(), dispose() }`; `appearance-editor.js` `createAppearanceEditor(deps) →
+  { open(slot), close(), dispose() }`. `deps` enthält je Datei die oben genannten Teile (`box()`,
+  `horse()`, `stableView()`, `scene`, `flow: { state(), send(event) }`, `service`, `reconcile()`, `care`,
+  `pointer`, `ghost`, `leaveStable(to)`, `app`, `settings` (nur für den Merker der Stall-Tipps), `t`,
+  `h`; der rohe Speicher gehört nicht dazu: Speichern nur über `service`). `msg` = `{ type: 'lost' | 'restored' |
+  'reconciled' | 'cancelRun' }`; `notify` erreicht die Datei auch bei geschlossener Ansicht.
+- Platz für Buttons: `createButtonSlot(container, registry)` (`stable-hud.js`), `slot.add({ id, icon,
+  labelKey, onTap, disabled, variant })` wirft ohne `id`. Ausgegraut = `aria-disabled="true"`, kein
+  `onTap`, gestrichelter Rand; die Schrift behält den Kontrast.
+- Ereignisse an den Automaten reiht der Bildschirm ein (keine verschachtelten `reduceStable`-Aufrufe,
+  auch wenn `move-in.js` `done()` sofort ruft).
+- Schild einer freien Box (Symbol und Bedingung) steht am Anker `door`, nicht am Brett; das Brett
+  bleibt leer (STA-025b). Der Name einer belegten Box steht am Anker `sign`.
+- Testhaken: Ohne offenen Stall-Bildschirm liefert `stable()` wie bisher nur `{ assets }` (bzw. `null`).
+  `anchors` (projiziert, Box des Zustands) trägt additiv `board` (vier Ecken des Bretts aus
+  `BOARD_WINDOW`), `boxes[]` additiv `front` (aus `boxInfo`). `settled` ist auch falsch, solange der
+  Schleier steht oder ein Szenenwechsel läuft. Neuer allgemeiner Testhaken `setLanguage(lang)`
+  (`platform/test-hooks.js`, nur mit Testhaken): stellt die Sprache zur Laufzeit um (Spielstand und
+  Anzeige), für die Sprachfälle der Smokes. `slot.register(id, el)` (`stable-hud.js`) trägt ein
+  schon vorhandenes Element (z. B. Wahl-Button des Editors) unter einer Kennung ein
+  (`coat-<Wert>`, `marking-<Wert>`); `slot.clear()` trägt es wieder aus.
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,
@@ -1654,7 +1684,8 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   `stable-ride.spec.js`, STA-022a `stable-move-in.spec.js` (ergänzt von STA-022b), STA-023
   `stable-help.spec.js`, STA-024 `stable-overall.spec.js`. Bestehende Dateien ändern nacheinander:
   `profile.spec.js` (STA-001, STA-007, STA-016a, STA-022a, STA-022b), `courses.spec.js` (STA-008,
-  STA-021), `ride.spec.js` (nur STA-007), `audio.spec.js` (STA-006), `help.spec.js` (STA-023).
+  STA-021), `ride.spec.js` (nur STA-007), `audio.spec.js` (STA-006), `help.spec.js` (STA-023),
+  `ride-pony.spec.js` (STA-015, danach STA-016a nur: der Fall zu „Mein Pferd" entfällt).
   STA-002, 003, 005, 009, 010, 011, 014a und 014b haben keine Smoke-Datei (Unit-Tests, Bilder; im
   Browser erst über spätere Tickets erreichbar). Die Smoke-Dateien von STA-018 bis STA-020 weisen
   auch nach, dass ein Ziehen ab dem Button die Seite nicht scrollt und nicht zoomt (R23, R36).

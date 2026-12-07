@@ -5,6 +5,7 @@ import './adapters/ui/styles/ride.css';
 import './adapters/ui/styles/profile.css';
 import './adapters/ui/styles/courses.css';
 import './adapters/ui/styles/help.css';
+import './adapters/ui/styles/stable.css';
 import { detectLang, getLang, setLang } from './adapters/ui/i18n.js';
 import { createStore, requestPersistentStorage } from './adapters/storage/local-store.js';
 import { hasWebGL } from './adapters/platform/webgl.js';
@@ -41,6 +42,7 @@ import { createRideScreen } from './adapters/ui/screens/ride-screen.js';
 import { registerProfile } from './adapters/ui/screens/profile/register.js';
 import { registerControlsHelp } from './adapters/ui/screens/controls-help.js';
 import { registerCourses } from './adapters/ui/screens/courses/register.js';
+import { registerStable } from './adapters/ui/screens/stable/register.js';
 import { nextStartScreen } from './application/start-flow.js';
 import { syncMoveIns } from './application/stable-service.js';
 import { registerAudio } from './adapters/ui/audio-wiring.js';
@@ -106,6 +108,7 @@ function boot() {
   // The ride use case gets its random source here (the application layer never calls Math.random)
   app.register('ride', (ctx, params) => createRideScreen(ctx, params, { rng: Math.random }));
   registerProfile(app);
+  registerStable(app);
   registerCourses(app);
   registerControlsHelp(app);
   registerAudio(app);
