@@ -3,7 +3,6 @@ import { createSelection as createAfterRide } from './selections/after-ride.js';
 import { createSelection as createBox } from './selections/box.js';
 import { createSelection as createFeed } from './selections/feed.js';
 import { createSelection as createGroom } from './selections/groom.js';
-import { createMoveIn } from './move-in.js';
 import { createStableHelp } from './stable-help.js';
 
 const MESSAGES = ['lost', 'restored', 'reconciled', 'cancelRun'].map((type) => ({ type }));
@@ -30,19 +29,6 @@ describe.each([
     selection.close();
     selection.dispose();
     expect(slot.add).not.toHaveBeenCalled();
-  });
-});
-
-describe('move-in (empty content)', () => {
-  it('has no pending move-ins and ends the step at once', () => {
-    const moveIn = createMoveIn({});
-    expect(moveIn.pendingMoveIns()).toEqual([]);
-    const done = vi.fn();
-    moveIn.run(4, { textSlot: slot, done });
-    expect(done).toHaveBeenCalledTimes(1);
-    expect(slot.add).not.toHaveBeenCalled();
-    for (const msg of MESSAGES) moveIn.notify(msg);
-    moveIn.dispose();
   });
 });
 

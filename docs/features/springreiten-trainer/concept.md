@@ -458,6 +458,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Start; Einstellungen bleiben erhalten; vom Stall bleibt nur das Startpferd mit Name, Größe und
     Aussehen, alle anderen Pferde ziehen aus, und Versorgt-Zähler, erfüllte Einzugs-Bedingungen und
     Zustand des Startpferds sind wie beim ersten Start (Regel 33 des Stall-Konzepts).
+    Die Sicherheitsabfrage sagt, dass die anderen Pferde ausziehen.
 
 ### Auszeichnungen
 

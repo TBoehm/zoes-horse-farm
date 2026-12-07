@@ -1655,6 +1655,20 @@ Festlegungen zum Reiten mit dem gewählten Pferd (STA-021, Mini-Spec
 - Eine Datei, die eine feste Datei füllt, entfernt in `stable/fixed-files.test.js` nur den Fall
   ihres leeren Inhalts und prüft ihre Schnittstelle in ihrem eigenen Test.
 
+Festlegungen zum Einzug ohne Animation (STA-022a, Mini-Spec
+`docs/specs/pferdestall/STA-022a-einzug-ohne-animation.md`; additiv zum Vertrag oben):
+
+- `move-in.js` (Inhalt Release 2): `pendingMoveIns()` liest bei jedem Aufruf `deps.stableView().pending`;
+  `run(box, { done })` ruft `done()` genau einmal und synchron, schreibt nichts in `textSlot` und ruft
+  weder Dienst, Szene, `reconcile` noch `flow.send`. Speichern (Dienst `moveIn`), `setRoster` über
+  `reconcile()` und `moveInDone` bleiben beim Bildschirm (STA-016a). Keine Texte, kein CSS; die
+  Abschnitte STA-022a in `i18n/stable.js` und `styles/stable.css` bleiben leer.
+- STA-022a entfernt aus `fixed-files.test.js` (STA-016a) genau Import und Block „move-in (empty
+  content)" und prüft den Inhalt in `move-in.test.js` neben der Datei.
+- Die Einstiege „Zum Stall" und „Zurück" aus der Parcours-Auswahl mit echten anstehenden Einzügen
+  prüft der Smoke über `__zhfTest.go('stable', { entry })` aus dem Hauptmenü; `stableEnter` setzt
+  einen offenen Stall voraus, dessen Öffnen die Einzüge schon verbraucht hat.
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,
@@ -1729,7 +1743,9 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   `stable-selections.spec.js`, STA-017
   `stable-appearance.spec.js`, STA-018 `stable-feed.spec.js`,
   STA-019 `stable-groom.spec.js`, STA-020 `stable-box-after-ride.spec.js`, STA-021
-  `stable-ride.spec.js`, STA-022a `stable-move-in.spec.js` (ergänzt von STA-022b), STA-023
+  `stable-ride.spec.js`, STA-022a `stable-move-in.spec.js` (ergänzt von STA-022b; ihr Block
+  „release 2" – Einzug sofort, ohne Text und Freude, keine Ankündigung, kein Zeichen – ersetzt
+  STA-022b), STA-023
   `stable-help.spec.js`, STA-024 `stable-overall.spec.js`. Bestehende Dateien ändern nacheinander:
   `profile.spec.js` (STA-001, STA-007, STA-016a, STA-022a, STA-022b), `courses.spec.js` (STA-008,
   STA-021), `ride.spec.js` (STA-007; danach STA-021 nur die Zahl der Pause-Buttons),
@@ -1904,6 +1920,8 @@ Release 2 fehlt, und welches Ticket es aufhebt; STA-024 prüft im Endstand, dass
 aufgehoben ist. Geht STA-011 mit Release 2 mit, entfallen die Teile, die nur STA-011 aufhebt.
 Die Zustände aus R6, R8 (Einzug ohne Animation) und R37, die nur in Release 2 gelten, prüft
 `tests/smoke/stable-release2.spec.js`; das aufhebende Ticket entfernt seinen Block (siehe „Tests").
+Für R8 (Einzug ohne Animation) ersetzt STA-022b zusätzlich den Block „release 2" in
+`tests/smoke/stable-move-in.spec.js`.
 
 | Regel | In Release 2 | Aufgehoben durch |
 | --- | --- | --- |

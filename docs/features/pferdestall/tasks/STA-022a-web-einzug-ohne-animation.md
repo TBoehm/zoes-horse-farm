@@ -1,7 +1,7 @@
 ---
 id: STA-022a
 title: Neue Pferde ziehen ein – ohne Animation; Fortschritt löschen
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -120,91 +120,91 @@ Architektur.
 
 ## Akzeptanzkriterien
 ### Bedingungen ohne Ankündigung
-- [ ] Die Pferde zu Bedingungen, die erfüllt waren, bevor der Stall sichtbar wurde, ziehen beim
+- [x] Die Pferde zu Bedingungen, die erfüllt waren, bevor der Stall sichtbar wurde, ziehen beim
   ersten Öffnen des Stalls ein, in Reihenfolge der Box-Nummer; das gilt für jeden bestehenden
   Spielstand („mindestens") (Regeln 8, 25; Nachweis: Smoke stable-move-in.spec.js mit vorbereitetem
   Spielstand).
-- [ ] Zu einer Einzugs-Bedingung, die in Release 2 erfüllt wird, gibt es keine Ankündigung: keine
+- [x] Zu einer Einzugs-Bedingung, die in Release 2 erfüllt wird, gibt es keine Ankündigung: keine
   Einblendung, keine Zeile in der Ergebnisanzeige und kein Zeichen am Menüeintrag „Stall". Das Pferd
   zieht beim nächsten Öffnen des Stalls ein (Regeln 25, 26; Nachweis: Smoke stable-move-in.spec.js).
 
 ### Einzug beim Öffnen des Stalls
-- [ ] Stehen beim Öffnen des Stalls Einzüge an, finden alle vor dem Ziel des Einstiegs statt,
+- [x] Stehen beim Öffnen des Stalls Einzüge an, finden alle vor dem Ziel des Einstiegs statt,
   nacheinander in Reihenfolge der Box-Nummer. Das gilt für alle drei Einstiege: Hauptmenü, „Zum
   Stall" und „Zurück" aus der Parcours-Auswahl (Regel 8; Nachweis: Smoke stable-move-in.spec.js,
-  Einstieg über das Hauptmenü und über den Testhaken für den Einstieg mit „Zum Stall" und „Zurück"
-  aus der Parcours-Auswahl).
-- [ ] Bei jedem Einzug steht das neue Pferd ohne Animation sofort mit den Vorgaben seiner Box in
+  Einstieg über das Hauptmenü und über `__zhfTest.go('stable', { entry })` mit „Zum Stall" und
+  „Zurück" aus der Parcours-Auswahl; Tests „at least …" und „entry toStable / courseBack …").
+- [x] Bei jedem Einzug steht das neue Pferd ohne Animation sofort mit den Vorgaben seiner Box in
   seiner Box; dabei gibt es keine Freude-Reaktion und keinen Text des Einzugs (Regeln 26, 27;
   Nachweis: Smoke stable-move-in.spec.js).
-- [ ] Das Pferd zieht in genau die Box seiner Bedingung ein, auch wenn Boxen mit kleinerer Nummer
+- [x] Das Pferd zieht in genau die Box seiner Bedingung ein, auch wenn Boxen mit kleinerer Nummer
   noch frei sind. Beispiel: 3 Auszeichnungen, bevor Parcours 3 beendet ist, lassen ein Pferd in Box
   5 einziehen; die Boxen 3 und 4 bleiben frei (Regel 25; Nachweis: Smoke stable-move-in.spec.js).
-- [ ] Nach jedem Einzug erscheint von selbst „Aussehen/Name" dieses Pferdes mit den Vorgaben seiner
+- [x] Nach jedem Einzug erscheint von selbst „Aussehen/Name" dieses Pferdes mit den Vorgaben seiner
   Box und mit „Weiter" statt „Zurück" (Regeln 26, 27; Nachweis: Smoke stable-move-in.spec.js).
-- [ ] „Weiter" (am PC auch Esc) setzt die Reihenfolge fort: Es folgt der nächste anstehende Einzug,
+- [x] „Weiter" (am PC auch Esc) setzt die Reihenfolge fort: Es folgt der nächste anstehende Einzug,
   nach dem letzten das Ziel des Einstiegs (Regeln 8, 26; Nachweis: Smoke stable-move-in.spec.js).
-- [ ] Das Ziel ist dasselbe wie ohne Einzüge: über das Hauptmenü die Gasse vor der Box des gewählten
+- [x] Das Ziel ist dasselbe wie ohne Einzüge: über das Hauptmenü die Gasse vor der Box des gewählten
   Pferdes, über „Zum Stall" und „Zurück" aus der Parcours-Auswahl die Nahansicht des gewählten
   Pferdes, nicht die des neuen Pferdes (Regel 8; Nachweis: Smoke stable-move-in.spec.js).
-- [ ] Werden zwei Bedingungen gleichzeitig erfüllt (z. B. im selben Ritt Parcours 1 beendet und die
+- [x] Werden zwei Bedingungen gleichzeitig erfüllt (z. B. im selben Ritt Parcours 1 beendet und die
   3. Auszeichnung erhalten), ziehen beim nächsten Öffnen des Stalls beide Pferde ein: erst Box 2 mit
   „Aussehen/Name" und „Weiter", dann Box 5 mit „Aussehen/Name" und „Weiter" (Regeln 8, 25; Nachweis:
   Smoke stable-move-in.spec.js).
-- [ ] Ein Einzug ändert das gewählte Pferd nicht (Regeln 8, 28; Nachweis: Smoke
+- [x] Ein Einzug ändert das gewählte Pferd nicht (Regeln 8, 28; Nachweis: Smoke
   stable-move-in.spec.js).
-- [ ] Jeder Einzug findet genau einmal statt: Beim nächsten Öffnen des Stalls erscheint er nicht
+- [x] Jeder Einzug findet genau einmal statt: Beim nächsten Öffnen des Stalls erscheint er nicht
   wieder (Regel 25; Nachweis: Smoke stable-move-in.spec.js).
 
 ### Ein Einzug gilt mit seinem Beginn
-- [ ] Ein Einzug gilt als geschehen und ist gespeichert, sobald er beginnt: Von da an ist die Box
+- [x] Ein Einzug gilt als geschehen und ist gespeichert, sobald er beginnt: Von da an ist die Box
   belegt, und dieser Einzug steht nicht mehr an (Regel 26; Nachweis: Smoke stable-move-in.spec.js).
-- [ ] Wird die App nach dem Beginn eines Einzugs geschlossen oder neu geladen, auch während
+- [x] Wird die App nach dem Beginn eines Einzugs geschlossen oder neu geladen, auch während
   „Aussehen/Name" mit „Weiter" für dieses Pferd offen ist, steht das Pferd beim nächsten Öffnen des
   Stalls mit den Vorgaben seiner Box bzw. den zuletzt gewählten Werten in seiner Box. Der Einzug und
   „Aussehen/Name" mit „Weiter" erscheinen für dieses Pferd nicht noch einmal (Regel 26; Nachweis:
   Smoke stable-move-in.spec.js).
-- [ ] Ein Einzug, der noch nicht begonnen hat, geht durch Schließen oder Neuladen der App nicht
+- [x] Ein Einzug, der noch nicht begonnen hat, geht durch Schließen oder Neuladen der App nicht
   verloren: Er steht weiter an und findet beim nächsten Öffnen des Stalls statt (Regeln 8, 32;
   Nachweis: Smoke stable-move-in.spec.js).
 
 ### Nach dem Einzug
-- [ ] Nach dem Einzug ist die Box belegt: In der Gasse steht das Pferd sichtbar in seiner Box, das
+- [x] Nach dem Einzug ist die Box belegt: In der Gasse steht das Pferd sichtbar in seiner Box, das
   Schild der Box zeigt statt der Bedingung den Namen des Pferdes, und ihre Nahansicht lässt sich
   öffnen (Regeln 4, 5, 25; Nachweis: Smoke stable-move-in.spec.js).
-- [ ] Ändert das Kind nach dem Einzug nichts, hat das Pferd Name, Größe, Fellfarbe und Abzeichen
+- [x] Ändert das Kind nach dem Einzug nichts, hat das Pferd Name, Größe, Fellfarbe und Abzeichen
   seiner Box aus der Tabelle in Regel 27; das gilt für jede der Boxen 2 bis 8. Beispiel Box 7 auf
   Deutsch: „Karamell", Pony, Falbe, Stern (Regel 27; Nachweis: Smoke stable-move-in.spec.js).
-- [ ] Ein neues Pferd beginnt ohne offene Bedürfnisse, mit sauberer Box und ohne Decke: Seine
+- [x] Ein neues Pferd beginnt ohne offene Bedürfnisse, mit sauberer Box und ohne Decke: Seine
   Nahansicht zeigt kein Bedürfnis-Symbol, die Box sieht sauber aus, und das Pferd trägt keine Decke
   (Regel 27; Nachweis: Smoke stable-move-in.spec.js).
-- [ ] Nach dem Einzug sind Krippe und Tränke der bezogenen Box gefüllt: In der Krippe liegt Heu, und
+- [x] Nach dem Einzug sind Krippe und Tränke der bezogenen Box gefüllt: In der Krippe liegt Heu, und
   die Tränke ist gefüllt (Regeln 15, 27; Nachweis: Smoke stable-move-in.spec.js über die Felder des
   Testhakens).
-- [ ] Der Einzug bleibt gespeichert: Nach „Weiter" und einem Neuladen der Seite steht das Pferd in
+- [x] Der Einzug bleibt gespeichert: Nach „Weiter" und einem Neuladen der Seite steht das Pferd in
   seiner Box, mit den zuletzt gewählten Werten (Regeln 26, 32; Nachweis: Smoke
   stable-move-in.spec.js).
-- [ ] Sind alle 7 Bedingungen erfüllt und alle Einzüge erfolgt, sind alle 8 Boxen belegt: Die Gasse
+- [x] Sind alle 7 Bedingungen erfüllt und alle Einzüge erfolgt, sind alle 8 Boxen belegt: Die Gasse
   zeigt keine freie Box mehr (Regel 25; Nachweis: Smoke stable-move-in.spec.js mit vorbereitetem
   Spielstand).
 
 ### Fortschritt löschen
-- [ ] Die Sicherheitsabfrage von „Fortschritt löschen" sagt, dass die anderen Pferde ausziehen
+- [x] Die Sicherheitsabfrage von „Fortschritt löschen" sagt, dass die anderen Pferde ausziehen
   (Regel 33; Nachweis: Smoke profile.spec.js).
-- [ ] Wird die Abfrage abgebrochen, bleiben alle Pferde im Stall (Regel 33, SRT-Regel 48; Nachweis:
+- [x] Wird die Abfrage abgebrochen, bleiben alle Pferde im Stall (Regel 33, SRT-Regel 48; Nachweis:
   Smoke profile.spec.js).
-- [ ] Nach dem Löschen steht nur das Startpferd im Stall. Die Boxen 2 bis 8 sind frei und zeigen
+- [x] Nach dem Löschen steht nur das Startpferd im Stall. Die Boxen 2 bis 8 sind frei und zeigen
   wieder ihre Bedingung (Regel 33; Nachweis: Smoke profile.spec.js und Smoke
   stable-move-in.spec.js).
-- [ ] Danach lassen sich die Pferde neu verdienen: Wird eine Bedingung erneut erfüllt, zieht das
+- [x] Danach lassen sich die Pferde neu verdienen: Wird eine Bedingung erneut erfüllt, zieht das
   Pferd beim nächsten Öffnen des Stalls mit den Vorgaben seiner Box wieder ein (Regeln 27, 33;
   Nachweis: Smoke stable-move-in.spec.js).
 
 ### Texte und Größen
-- [ ] Den ergänzten Text der Sicherheitsabfrage gibt es auf Deutsch und Englisch; er ist freundlich
+- [x] Den ergänzten Text der Sicherheitsabfrage gibt es auf Deutsch und Englisch; er ist freundlich
   formuliert (Regel 33, SRT-Regel 48; Nachweis: Unit-Test der i18n-Vollständigkeit und Smoke
   profile.spec.js).
-- [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist die Sicherheitsabfrage mit dem ergänzten
+- [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist die Sicherheitsabfrage mit dem ergänzten
   Text vollständig sichtbar (Regel 36; Nachweis: Smoke profile.spec.js bei 568 × 320).
 
 ## Links
@@ -249,6 +249,18 @@ Architektur.
     dieses Ticket. Weil STA-021 dieselben Dateien ändert, läuft dieses Ticket dann nach STA-021
     statt in derselben Welle parallel dazu, und der Aufwand steigt auf M.
 
+- 2026-12-07 (Umsetzung STA-022a): Der Smoke prüft „Zum Stall" und „Zurück" über
+  `__zhfTest.go('stable', { entry })` aus dem Hauptmenü statt über `stableEnter`: `stableEnter` setzt
+  einen offenen Stall voraus, dessen Öffnen die anstehenden Einzüge schon verbraucht hat (Abweichung
+  vom Text in „Scope"; Mini-Spec „Entscheidung (Einstiege im Smoke)").
+- 2026-12-07: Die Release-2-Nachweise (kein `moveIn`-Bild, keine Blase, kein Text, kein Ton, keine
+  Ankündigung, kein Zeichen) stehen in `stable-move-in.spec.js` im Block „release 2"; STA-022b
+  ersetzt ihn.
+- 2026-12-07: Die Zeichen-Prüfung am Menüeintrag ist `childElementCount === 0` von
+  `[data-entry="stable"]` in den Tests „a course ride ends without an announcement …" und „a
+  condition met in the middle of a ride …" (beide im Block „release 2"); sie sagt nur, dass es kein Kind-Element
+  gibt, nicht, dass ein späteres Zeichen anders aussähe.
+
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
 - [x] Fachlichkeit geplant; UI designt oder "kein UI"
@@ -262,7 +274,13 @@ Architektur.
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Full-Gate vom 2026-12-07 grün – Lint,
+  Format, Unit-Tests, Build, Smoke; 2 Review-Runden durch frische Opus-Reviewer (Code, Standards),
+  nach der letzten Runde 0 blocker/major)
+- [x] Konzept/Doku nachgezogen (Nachweis: SRT-Konzept Regel 48 um den Satz zur Sicherheitsabfrage
+  ergänzt; Architektur „Festlegungen zum Einzug ohne Animation (STA-022a)", Tests-Liste und
+  „Release 2 – reduziertes Verhalten" ergänzt; Mini-Spec
+  `docs/specs/pferdestall/STA-022a-einzug-ohne-animation.md`; Stall-Konzept Regel 33 verlangt den
+  Satz bereits)
 - [ ] PR/MR gemerged

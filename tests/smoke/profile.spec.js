@@ -11,6 +11,7 @@ import {
   waitForRide,
   webglOrSkip,
 } from './helpers.js';
+import profileStrings from '../../src/adapters/ui/i18n/profile.js';
 
 test.use({ viewport: { width: 640, height: 400 } });
 
@@ -249,12 +250,36 @@ test.describe('delete progress', () => {
     await expect(page.locator('[data-screen="menu"]')).toBeVisible();
   });
 
-  test('the confirmation is fully visible on a low phone screen (568x320)', async ({
-    page,
-    browserName,
-  }) => {
-    await page.setViewportSize({ width: 568, height: 320 });
-    await openGameMenu(page, test, browserName, { save: SAVE });
+  for (const lang of ['de', 'en']) {
+    test(`the question says that the other horses move out (${lang})`, async ({
+      page,
+      browserName,
+    }) => {
+      const save = { ...SAVE, settings: { ...SAVE.settings, lang } };
+      await openGameMenu(page, test, browserName, { save });
+      await page.locator('[data-entry="settings"]').click();
+      await page.locator('[data-action="reset"]').click();
+      const question = page.locator('[data-dialog="reset"] p');
+      await expect(question).toHaveText(profileStrings[lang]['reset.question']);
+      await expect(question).toContainText(
+        lang === 'de' ? 'anderen Pferde ziehen aus' : 'other horses move out',
+      );
+    });
+  }
+
+  for (const lang of ['en', 'de']) {
+    test(`the confirmation is fully visible on a low phone screen (568x320, ${lang})`, async ({
+      page,
+      browserName,
+    }) => {
+      await page.setViewportSize({ width: 568, height: 320 });
+      const save = { ...SAVE, settings: { ...SAVE.settings, lang } };
+      await openGameMenu(page, test, browserName, { save });
+      await expectResetDialogVisible(page);
+    });
+  }
+
+  async function expectResetDialogVisible(page) {
     await page.locator('[data-entry="settings"]').click();
     await page.locator('[data-action="reset"]').click();
     const body = await page.locator('.panel-settings .settings-body').boundingBox();
@@ -274,7 +299,7 @@ test.describe('delete progress', () => {
       return { scroll: el.scrollWidth, client: el.clientWidth };
     });
     expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
-  });
+  }
 
   test('the settings from the pause menu have no delete button', async ({ page, browserName }) => {
     await openGameMenu(page, test, browserName, { save: SAVE });
@@ -399,6 +424,27 @@ test.describe('save game with several horses (STA-007)', () => {
       awarded: [],
     });
     await expect(page.locator('.results-horse')).toContainText('Sternschnuppe');
+  });
+
+  test('cancelling the delete question keeps all horses and the met move-ins', async ({
+    page,
+    browserName,
+  }) => {
+    const save = stableSave({ extra: { settings: { lang: 'en', stableHelpSeen: true } } });
+    await openGameMenu(page, test, browserName, { save });
+    const before = await storeSection(page, 'stable');
+    expect(Object.keys(before.horses)).toEqual(['1', '3', '4']);
+    await page.locator('[data-entry="settings"]').click();
+    await page.locator('[data-action="reset"]').click();
+    await page.locator('[data-action="reset-cancel"]').click();
+    const after = await storeSection(page, 'stable');
+    expect(Object.keys(after.horses)).toEqual(['1', '3', '4']);
+    expect(after.metBoxes).toEqual(before.metBoxes);
+    expect(after.metBoxes).toEqual(expect.arrayContaining([3, 4]));
+    expect(after).toEqual(before);
+    await page.reload();
+    await expect(page.locator('[data-screen="menu"]')).toBeVisible();
+    expect(Object.keys((await storeSection(page, 'stable')).horses)).toEqual(['1', '3', '4']);
   });
 
   test('delete progress resets the stable: only the start horse stays, settings stay', async ({
