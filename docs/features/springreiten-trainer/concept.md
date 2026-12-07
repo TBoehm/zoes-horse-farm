@@ -509,6 +509,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 54. Das Hauptmenü MUSS so aufgebaut sein, dass später weitere Spielbereiche als zusätzliche Einträge
     dazukommen können, ohne dass sich die bestehenden Einträge oder ihr Verhalten ändern. Ausnahme:
     „Stall" ersetzt den früheren Eintrag „Mein Pferd" (Aussehen und Name stehen dort je Pferd).
+    „Parcours" und „Freier Modus" reiten mit dem gewählten Pferd (dem Pferd, bei dem zuletzt im Stall
+    „Reiten" getippt wurde; Stall-Regel 30), ohne Satteln und ohne Umweg über den Stall.
     „Parcours" und „Freier Modus" erreicht das Kind außerdem über „Reiten" im Stall; „Zurück" der
     Parcours-Auswahl führt dann in den Stall (Nahansicht des gewählten Pferdes), sonst ins Hauptmenü.
 55. Die Parcours-Auswahl MUSS je Parcours zeigen: Nummer, Anzahl Hindernisse, gesperrt/offen, beste

@@ -119,6 +119,8 @@ const rideAndTapDuringSaddling = (page, id, box = null) =>
               after: read(window.__zhfTest.stable()),
               veilTransition: getComputedStyle(document.querySelector('[data-overlay="veil"]'))
                 .transitionDuration,
+              veilOpacity: getComputedStyle(document.querySelector('[data-overlay="veil"]'))
+                .opacity,
             });
           } else if (++frames > 600) reject(new Error('saddling never seen in progress'));
           else requestAnimationFrame(check);
@@ -149,8 +151,9 @@ const startRecorder = (page) =>
       if (scene?.kind && !rec.kinds.includes(scene.kind)) rec.kinds.push(scene.kind);
       if (scene) {
         const wrong =
-          (screen === 'stable' && (scene.kind !== 'stable' || scene.switching)) ||
-          (screen === 'ride' && (scene.kind !== 'arena' || scene.switching));
+          screen === 'stable'
+            ? scene.kind !== 'stable' || scene.switching
+            : scene.kind === 'stable' || scene.switching;
         if (wrong && !veil) rec.bad.push({ screen, kind: scene.kind, switching: scene.switching });
       }
       if (screen === 'stable') {
@@ -441,6 +444,7 @@ test.describe('"Ride" in the close view', () => {
     expect(during.after.veil).toBe(true);
     expect(during.after.saddled).toBe(false);
     expect(during.veilTransition).toBe('0s');
+    expect(during.veilOpacity).toBe('1');
     await screenIs(page, 'ride');
     const ride = await waitForRide(page, 'free');
     // size, coat and marking of the horse of box 2
@@ -790,7 +794,7 @@ test.describe('from the choice onto the riding ground', () => {
     await page.locator('[data-screen="menu"]').waitFor();
   });
 
-  test('the name of the horse in the course selection is the current one: renamed in the stable, default in German', async ({
+  test('the name of the horse in the course selection is the current one: renamed in the stable, not translated', async ({
     page,
     browserName,
   }) => {
@@ -969,6 +973,9 @@ test.describe('"To stable" from the riding ground', () => {
       expect(r.y + r.height).toBeLessThanOrEqual(320);
     }
     expect(overlaps(free, course)).toBe(false);
+    expect(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight)).toBe(
+      true,
+    );
     for (const id of ['rideFree', 'rideCourse']) {
       const hit = await page.evaluate((buttonId) => {
         const el = document.querySelector(`[data-stable-button="${buttonId}"]`);
@@ -991,7 +998,7 @@ test.describe('"To stable" from the riding ground', () => {
         const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         out.push({
           action: el.dataset.action,
-          inside: r.top >= 0 && r.bottom <= innerHeight,
+          inside: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
           hit: el.contains(top),
         });
       }
@@ -1107,7 +1114,7 @@ test.describe('results at 568 x 320', () => {
           const { r, hit } = hitAt(el);
           out.push({
             what: el.dataset.badge,
-            inside: r.top >= 0 && r.bottom <= innerHeight,
+            inside: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
             hit,
             big: true,
           });

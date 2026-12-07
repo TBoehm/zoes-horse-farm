@@ -81,7 +81,9 @@ Vorbereitete Spielstände (v2, `stableHelpSeen: true`): mehrere Pferde (Box 1 Pf
 
 ## Anhang: Umsetzungsstand und Nachweise
 
-Abweichungen von dieser Spec: keine inhaltlichen. `ride-choice.js` ruft `rideOrigin.leftStable()` nur
+Abweichungen von dieser Spec: die Anordnung der Wahl-Buttons (Entscheidung „Anordnung") ist seit Review-Runde 1
+anders umgesetzt, quadratische Buttons mit `width: max(64px, min(100cqw, 136px, (100cqh - 8px) / 2))` statt
+`flex-basis: 100 %` (siehe unten); sonst keine inhaltlichen. `ride-choice.js` ruft `rideOrigin.leftStable()` nur
 über `deps.app.services.rideOrigin` (wie festgelegt); `notify('restored')` setzt den Sattel nur, wenn die
 Wahl offen ist und ein Pferd gesattelt wird. Nach `leave` ist der Sattel-Zustand der Datei geleert, ein
 späteres `dispose()` fasst die Szene nicht mehr an.
@@ -133,6 +135,10 @@ Nachweise (Unit: `ride-choice.test.js`; Smoke: `tests/smoke/stable-ride.spec.js`
 | Texte DE/EN (V47) | SR „German texts of the choice, of the results and of the pause menu"; Unit Task 8 |
 
 Messwerte (Chromium, SwiftShader, Spielstand mit Box 1 bis 3; Lage x, y, Breite × Höhe in CSS-Pixeln):
+
+- Symbole der Wahl: 30 % der Button-Breite (26 bis 44 px). Deutscher „Zurück"-Text der Wahl im 104-px-Button
+  knapp (scrollWidth 103 > 98). Ergebnisanzeige bei 1024 × 768: „Zum Stall" allein in zweiter Reihe, 44 px hoch.
+  Wahl-Buttons auf dem Tablet 64 × 64 mit 10,9 px Schrift, auf 568 × 320 136 × 136 mit 17,6 px.
 
 - 640 × 400: `rideFree` 496, 60, 136 × 136; `rideCourse` 496, 204, 136 × 136 (Abstand 8 px); `back` 8, 8, 104 × 44;
   Ergebnisanzeige (sechs Auszeichnungen) 287 hoch, Inhalt ohne Scrollen (211/211), Buttons 44 hoch in einer Reihe.

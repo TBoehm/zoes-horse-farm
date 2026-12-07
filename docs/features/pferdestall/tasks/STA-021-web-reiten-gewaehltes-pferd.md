@@ -302,7 +302,8 @@ Bildschirmfotos kommen nur zusätzlich dazu.
   Nachweis: Smoke stable-ride.spec.js).
 - [x] Auf dem Reitplatz sieht das Pferd immer gepflegt aus, auch wenn im Stall Bedürfnisse offen
   sind: kein Schmutz, kein Schweiß, keine Decke (Regeln 15, 22; Nachweis: Smoke
-  stable-ride.spec.js).
+  stable-ride.spec.js für die Decke und die Reiteinheit dieses Pferdes, Unit-Test `care-display.test.js`
+  „does nothing without care" für Schmutz und Schweiß).
 - [x] Bei jedem Wechsel zwischen Stall und Reitplatz auf den neuen Wegen (aus der Wahl in den freien
   Modus und in die Parcours-Auswahl, mit „Zum Stall", mit „Zurück" aus der Parcours-Auswahl)
   erscheint die neue Szene vollständig. Ein halb aufgebauter Stall oder Reitplatz und Reste der
@@ -419,16 +420,19 @@ Nachweise je Kriterium: Mini-Spec `docs/specs/pferdestall/STA-021-reiten-gewaehl
 (Tabelle Kriterium → Testtitel in `tests/smoke/stable-ride.spec.js`, `courses.spec.js`, `ride.spec.js`,
 `ride-choice.test.js`). Stand 2026-12-07, nach Review-Runde 1. Medium und kleiner, für Zoes Tablet:
 
-- Symbole der Wahl (Fahne auf dem Grün, Sonne) sind klein bzw. blass; in der Wahl auf 30 % der Button-Breite
-  (26–44 px) vergrößert, hellere Symbolfarbe nur auf Zoes Tablet beurteilen.
-- „Zurück" der Wahl: der deutsche Text „Zurück" ist im 104-px-Button knapp (scrollWidth 103 > 98);
+- Symbole der Wahl (Fahne auf dem Grün, Sonne) sind klein bzw. blass; in der Wahl vergrößert (Werte im Anhang
+  der Mini-Spec), hellere Symbolfarbe nur auf Zoes Tablet beurteilen. Auf dem Tablet (1024 × 768) sind die
+  zwei Wahl-Buttons und ihre Beschriftung am kleinsten (Mindestgröße nach Regel 36 eingehalten, Werte im
+  Anhang); ob das genügt, beurteilt Zoe am Tablet.
+- Auf Handys im Querformat deckt „Parcours" nach dem ersten Tippen die Stelle, an der „Reiten" war; wer
+  doppelt tippt, landet direkt in der Parcours-Auswahl. Prüfen auf Zoes Gerät; mögliche Lösung: Wahl so
+  anordnen, dass kein Wahl-Button die alte „Reiten"-Stelle überdeckt (Bedienung sofort muss bleiben).
+- „Zurück" der Wahl: der deutsche Text „Zurück" ist im Button knapp (Messwerte im Anhang der Mini-Spec);
   Button und Text gehören zu STA-016a (`stable-hud.js`, nicht in diesem Ticket änderbar).
 - Ergebnisanzeige bei 1024 × 768: „Zum Stall" steht allein in einer zweiten Reihe unter den drei übrigen
-  Buttons (lesbar, 44 px hoch), sieht wie ein Rest aus.
+  Buttons (lesbar), sieht wie ein Rest aus.
 - Beschriftung „Wie möchtest du reiten?" (`stable.ride.title`) ist nur Bedienhilfe (`aria-label`); bei
   Sprachwechsel mitten in der Wahl bleibt sie in der alten Sprache (im Stall nicht erreichbar).
-- „Gepflegt" auf dem Reitplatz (kein Schmutz, kein Schweiß): Smoke belegt Decke ab und Reiteinheit für dieses
-  Pferd; Schmutz/Schweiß selbst belegt der Unit-Test `care-display.test.js` („does nothing without care").
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
