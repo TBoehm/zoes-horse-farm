@@ -286,6 +286,11 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
   `i18n`-Tests (Schlüssel DE = EN).
 
 ## Offene Punkte
+- Review (Stand 2026-12-07): Nach 3 Review-Runden (frische Opus-Reviewer, Linsen Code, Standards,
+  Optik) sind noch 2 blockierende Befunde (blocker/major) offen. Grund: Die Grenze von 3
+  Review-Runden je Ticket ist erreicht; laut Entscheidung des Users vom 2026-12-06 entscheidet der
+  Koordinator (beheben, als offenen Punkt belassen oder eigenes Ticket) und trägt die Entscheidung
+  datiert hier ein. Deshalb ist „Quality Gates grün, Review ohne blocker/major" nicht abgehakt.
 - Kopfabzeichen am 3D-Pferd: Die zwei Kriterien oben sind durch das Kopfbild von vorn erfüllt
   (Umsetzung in diesem Ticket, 2026-12-07, nach Review-Runde 2; der Koordinator bestätigt oder
   verschiebt das 3D-Bild nach STA-011). Das 3D-Pferd zeigt die Abzeichen weiter nicht, solange der
@@ -332,7 +337,10 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [x] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: Smoke stable-appearance.spec.js,
+  alle 24 Fälle grün, und die Unit-Tests oben im Full-Gate vom 2026-12-07)
+- [ ] Quality Gates grün, Review ohne blocker/major (Full-Gate vom 2026-12-07 grün; nach 3
+  Review-Runden sind 2 blocker/major offen, siehe „Offene Punkte"; der Koordinator entscheidet)
+- [x] Konzept/Doku nachgezogen (Nachweis: Architektur „Festlegungen zu ‚Aussehen/Name' (STA-017)",
+  i18n-Liste und Zeile R11; Mini-Spec `docs/specs/pferdestall/STA-017-aussehen-name.md` mit Anhang)
 - [ ] PR/MR gemerged
