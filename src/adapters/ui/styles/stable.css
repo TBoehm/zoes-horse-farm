@@ -225,6 +225,15 @@
   background: rgba(255, 251, 243, 0.8);
 }
 
+/* a condition is read in full: it wraps onto a second line instead of ending in an ellipsis */
+.box-sign.is-free .box-sign-text {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
 .box-sign .stable-icon {
   width: 20px;
   height: 20px;

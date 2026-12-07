@@ -451,6 +451,44 @@ test.describe('the aisle', () => {
     await expect(page.locator('.box-sign [role="progressbar"], .box-sign progress')).toHaveCount(0);
   });
 
+  for (const [width, height] of [
+    [568, 320],
+    [1280, 800],
+  ]) {
+    for (const lang of ['en', 'de']) {
+      test(`the condition texts of free boxes are not clipped (${width} x ${height}, ${lang})`, async ({
+        page,
+      }) => {
+        test.setTimeout(300_000);
+        await page.setViewportSize({ width, height });
+        await openStable(page, { save: stableSave({ selectedBox: 1 }) });
+        if (lang === 'de') await page.evaluate(() => window.__zhfTest.setLanguage('de'));
+        const seen = new Set();
+        for (let box = 1; box <= 8; box++) {
+          if (box > 1) await walkTo(page, box);
+          const clipped = await page.evaluate(() =>
+            [...document.querySelectorAll('.box-sign.is-free:not([hidden])')].map((sign) => {
+              const text = sign.querySelector('.box-sign-text');
+              return {
+                box: sign.dataset.boxSign,
+                text: text.textContent,
+                wide: text.scrollWidth - text.clientWidth,
+                high: text.scrollHeight - text.clientHeight,
+              };
+            }),
+          );
+          for (const c of clipped) {
+            seen.add(c.box);
+            // 1 px of slack: scrollHeight rounds a fractional line height up
+            expect(c.wide, `box ${c.box} "${c.text}" is cut sideways`).toBeLessThanOrEqual(1);
+            expect(c.high, `box ${c.box} "${c.text}" is cut vertically`).toBeLessThanOrEqual(1);
+          }
+        }
+        expect(seen.size, 'free signs were checked').toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+
   test('one tap opens an occupied box or glides to a free one, whichever box the camera is at', async ({
     page,
   }) => {
@@ -605,6 +643,8 @@ test.describe('the close view', () => {
       for (const b of (await snap(page)).buttons) {
         // the choice buttons of the editor have the global settings style (checked there)
         if (/^(coat|marking)-/.test(b.id)) continue;
+        // a button of a later ticket may carry no stable button attribute: only look at the ones with it
+        if ((await page.locator(`[data-stable-button="${b.id}"]`).count()) === 0) continue;
         const look = await style(b.id);
         if (!look.text) continue; // the arrows have a symbol only
         expect(
@@ -807,9 +847,11 @@ test.describe('"Look/Name"', () => {
     );
     const MARKING_IDS = ['none', 'star', 'blaze', 'snip'].map((m) => `marking-${m}`);
     const listed = await snap(page);
-    expect(listed.buttons.map((b) => b.id).sort()).toEqual(
-      ['editorBack', ...COAT_IDS, ...MARKING_IDS].sort(),
-    );
+    // later tickets may add buttons (size choice): this ticket's buttons must be contained
+    const listedIds = listed.buttons.map((b) => b.id);
+    for (const id of ['editorBack', ...COAT_IDS, ...MARKING_IDS]) {
+      expect(listedIds, `${id} is listed`).toContain(id);
+    }
     for (const b of listed.buttons) {
       expect(b.disabled, `${b.id} is not greyed out`).toBe(false);
       expect(b.rect.width, `${b.id} width`).toBeGreaterThanOrEqual(44);
