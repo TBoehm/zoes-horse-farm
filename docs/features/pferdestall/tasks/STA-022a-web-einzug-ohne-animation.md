@@ -1,7 +1,7 @@
 ---
 id: STA-022a
 title: Neue Pferde ziehen ein – ohne Animation; Fortschritt löschen
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -275,6 +275,12 @@ Architektur.
 
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Full-Gate vom 2026-12-07 grün – Lint,
+  Format, Unit-Tests, Build, Smoke; 2 Review-Runden durch frische Opus-Reviewer (Code, Standards),
+  nach der letzten Runde 0 blocker/major)
+- [x] Konzept/Doku nachgezogen (Nachweis: SRT-Konzept Regel 48 um den Satz zur Sicherheitsabfrage
+  ergänzt; Architektur „Festlegungen zum Einzug ohne Animation (STA-022a)", Tests-Liste und
+  „Release 2 – reduziertes Verhalten" ergänzt; Mini-Spec
+  `docs/specs/pferdestall/STA-022a-einzug-ohne-animation.md`; Stall-Konzept Regel 33 verlangt den
+  Satz bereits)
 - [ ] PR/MR gemerged
