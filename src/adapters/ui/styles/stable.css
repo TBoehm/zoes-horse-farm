@@ -403,6 +403,8 @@
   container-type: size;
   display: flex;
   flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
   gap: 8px;
 }
 
@@ -410,11 +412,27 @@
   flex: 1 1 0;
   min-width: 64px;
   min-height: 64px;
+  /* the label wraps inside the button instead of being cut off ("Freier Modus", "Parcours") */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
+.stable-slot-strip > .stable-btn-ride .stable-icon {
+  width: clamp(26px, 30cqw, 44px);
+  height: clamp(26px, 30cqw, 44px);
+}
+
+/* A narrow strip (a column at the right): two square buttons below each other, as wide as the strip
+   (64 px up to 136 px) and never taller than half of it, with a label that fits */
 @container (aspect-ratio < 1) {
   .stable-slot-strip > .stable-btn-ride {
-    flex-basis: 100%;
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: max(64px, min(100cqw, 136px, calc((100cqh - 8px) / 2)));
+    height: auto;
+    aspect-ratio: 1;
+    font-size: clamp(0.65rem, 17cqw, 1.1rem);
   }
 }
 

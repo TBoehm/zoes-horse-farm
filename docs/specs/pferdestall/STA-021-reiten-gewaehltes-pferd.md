@@ -86,19 +86,61 @@ Abweichungen von dieser Spec: keine inhaltlichen. `ride-choice.js` ruft `rideOri
 Wahl offen ist und ein Pferd gesattelt wird. Nach `leave` ist der Sattel-Zustand der Datei geleert, ein
 späteres `dispose()` fasst die Szene nicht mehr an.
 
-Nachweise (Unit: `ride-choice.test.js`; Smoke: `tests/smoke/stable-ride.spec.js`, `courses.spec.js`,
-`ride.spec.js`):
+Review-Runde 1 (2026-12-07): Die Wahl-Buttons sind in einem schmalen Streifen (Spalte rechts, 1024 × 768,
+1280 × 800) quadratisch statt schmaler Säulen (Abschnitt STA-021 in `stable.css`: Container-Abfrage
+`aspect-ratio < 1`, Breite `max(64px, min(100cqw, 136px, (100cqh - 8px) / 2))`, Schrift und Symbol nach
+Breite, Beschriftung umbrechend); die Aktionszeile der Ergebnisanzeige ist im Querformat kompakter
+(`courses.css`, `max-height: 520px`: Abstand 6 px, Button-Innenabstand 4 × 9 px, 0,95 rem), damit
+„Zum Stall" auf Deutsch bei 568 × 320 in derselben Reihe bleibt und die Auszeichnungen nicht überdeckt.
 
-- Schnittstelle, Buttons, Gruppe/Label, `select` vor `play`, `play` wirft, Wahl mitten im Satteln, `lost`/
-  `restored`, `close`/`dispose`, `leave`-Reihenfolge, sechs Texte DE + EN: Unit.
-- „Reiten" speichert und sattelt, Wahl im selben Schritt, Neuladen: Smoke („chooses the horse for good …").
-- Wahl wirkt beim ersten Tipp mitten im Satteln (Freier Modus mit Pony von Box 2; Parcours; Zurück):
-  Smoke mit Tipp im selben Seiten-Task (`rideAndTapDuringSaddling`).
-- Decke weg beim Satteln und zurück nach „Zurück" bzw. nach der Parcours-Auswahl: Smoke.
-- Verlust/Rückkehr der 3D-Darstellung in der Wahl: Smoke.
-- „Zurück" der Parcours-Auswahl in den Stall bzw. ins Menü: Smoke.
-- „Zum Stall" in Pausemenü (freier Modus) und Ergebnisanzeige; Name aus `summary.horse`; Name zur
-  Bestleistung (mit Pferd, ohne `horseBox`, ohne Bestleistung): Smoke.
-- 568 × 320: Wahl-Buttons, Pausemenü, Ergebnisanzeige mit sechs Auszeichnungen: Smoke.
+Nachweise (Unit: `ride-choice.test.js`; Smoke: `tests/smoke/stable-ride.spec.js` = SR, `courses.spec.js` = CS,
+`ride.spec.js` = RS). Spalte „Test" nennt den Titel (Anfang) im Smoke:
 
-Nicht durch einen eigenen Test belegt: siehe „Offene Punkte" im Ticket.
+| Kriterium (Ticket-Abschnitt) | Test |
+| --- | --- |
+| „Reiten" speichert, gilt nach Neuladen, nur ein gewähltes Pferd, Wahl im selben Schritt | SR „chooses the horse for good, saddles it …" |
+| Satteln ohne weiteres Zutun; Wahl bedienbar mitten im Satteln | SR „the choice works at the first tap while saddling still runs …", „"Courses" opens …"; Unit Task 4 |
+| Pferd bis zu den Hufen frei, Vorderwand weg (V6) | SR „with open needs and a dirty box …" (`front`, Anker `mouth`/`pet`/`bedding` sichtbar und außerhalb der Buttons) |
+| „Reiten" bei offenen Bedürfnissen und schmutziger Box, kein Hinweis (V7) | SR „with open needs and a dirty box …" |
+| Keine Musik, Stall-Atmosphäre in der Wahl (V8) | SR „with open needs and a dirty box …" (`ambience`, `ambiencePlaying`, `!musicPlaying`) |
+| Decke ab ab dem Tipp, zurück nach „Zurück", im Store weiter da (V9, V10) | SR „a black horse with a blanket: the blanket is gone from the first tap …" |
+| Decke bleibt bis zur Reiteinheit (V11) | SR „"Courses" opens the course selection …" |
+| Verlust des Kontexts in der Wahl und mitten im Satteln (V12) | SR „a lost graphics context in the middle of the choice …", „… in the middle of saddling …" |
+| Kein Sattel auf jedem Rückweg nach Verlassen mitten im Satteln (V13) | SR „left in the middle of saddling: back at the stable by the menu …" |
+| „Zurück"/Esc: Nahansicht, kein Sattel, gewählt, keine Einstiegs-Schritte, kein Schleier (V14, V16) | SR „"Back" leads straight …", „"Esc" leads straight …" (Ansicht je Bild) |
+| Zurück mitten im Satteln in derselben Aufgabe (V15) | SR „a black horse with a blanket …"; Unit Task 5 |
+| „Freier Modus": Größe, Fell, Abzeichen (V17) | SR „the choice works at the first tap … free riding with the pony" (Größe, Helligkeit > 0,45, Abzeichen im Store) |
+| „Parcours": Menü-Melodie, keine Atmosphäre (V18) | SR „"Courses" opens the course selection with music …" |
+| Kurs nach der Wahl mit diesem Pferd, Vorstart und Ritt (V19) | SR „a course started after the choice is ridden with this horse …" |
+| Schleier sofort, Sattel ab (V20) | SR „the choice works at the first tap …" (`veil`, `0s`); Unit Task 6 |
+| Pferd auf dem Reitplatz gepflegt, Decke ab mit Reiteinheit (V21) | SR „the four new ways …" und „… rides the chosen black horse, groomed …"; `care-display.test.js` „does nothing without care" |
+| Szene immer vollständig, vier neue Wege (V22) | SR „the four new ways never show a half built scene …" (Aufzeichnung je Bild) |
+| „Zurück" der Parcours-Auswahl in den Stall, kein Sattel, gewählt, Decke (V23, V24) | SR „"Courses" opens the course selection …" |
+| … auch nach „Zur Auswahl" aus Ergebnisanzeige und Pausemenü; nach Hauptmenü- und Stall-Besuch ins Menü (V25, V26) | SR „"Back" of the course selection leads to the stable after "To courses" …"; `ride-origin.test.js` |
+| „Zurück" aus dem Hauptmenü-Weg ins Menü (V27) | CS (bestehender Fall), SR „"Courses" opens …" |
+| „Zum Menü" nach Verlassen über die Wahl (V28) | SR „after riding through the choice the pause menu still says "To menu" …" |
+| Ergebnisanzeige mit vier Buttons, Farben wie „Zur Auswahl", ≥ 44 × 44 (V29, V44) | SR „the results screen offers "To stable" next to the other buttons" |
+| Pausemenü „Zum Stall": freier Modus, Vorstart, Parcours-Ritt (V30), Farben/Größe (V44) | SR „the pause menu of free riding leads to …", „a course started after the choice …" |
+| „Zum Stall" nach Start über die Wahl und über das Hauptmenü (V31, V32) | SR „the four new ways …", „… rides the chosen black horse …", „the pause menu of free riding …" |
+| Abbruch ohne Wertung, Sprung gezählt (V33) | SR „"To stable" from the course ride counts as an abort without a rating …" |
+| Übrige Buttons unverändert (V34) | CS, RS (6 Pause-Buttons) |
+| Hauptmenü reitet mit dem gewählten Pferd, ohne Satteln und ohne Stall (V35, V36) | SR „riding from the main menu … rides the chosen black horse …" (Größe, Helligkeit < 0,35, Reiteinheit, nie Stall-Bildschirm oder -Szene) |
+| Pferdename Ergebnisanzeige, Bestleistung, ohne Pferd, ohne Bestleistung (V37, V38, V40, V41) | CS |
+| Umbenennen, danach Parcours-Auswahl; Vorgabename je Sprache (V39) | SR „the name of the horse … renamed in the stable …", „the default name of a horse follows the language …" |
+| Wahl: grün wie „Reiten", Symbol und Text, „Zurück" hell mit Rahmen, Abstand, Größen (V42, V43) | SR „the choice buttons are green, big enough …" |
+| Wahl und Pausemenü bei 568 × 320 (V45); Ergebnisanzeige mit sechs Auszeichnungen EN und DE (V46) | SR „568 x 320: the choice and the buttons …", „results at 568 x 320" (en, de; jede Auszeichnung und jeder Button getroffen) |
+| Wahl auf Tablets 1024 × 768 und 1280 × 800, EN und DE: quadratisch, Beschriftung ganz | SR „the choice on tablets …" |
+| Texte DE/EN (V47) | SR „German texts of the choice, of the results and of the pause menu"; Unit Task 8 |
+
+Messwerte (Chromium, SwiftShader, Spielstand mit Box 1 bis 3; Lage x, y, Breite × Höhe in CSS-Pixeln):
+
+- 640 × 400: `rideFree` 496, 60, 136 × 136; `rideCourse` 496, 204, 136 × 136 (Abstand 8 px); `back` 8, 8, 104 × 44;
+  Ergebnisanzeige (sechs Auszeichnungen) 287 hoch, Inhalt ohne Scrollen (211/211), Buttons 44 hoch in einer Reihe.
+- 568 × 320: `rideFree` 424, 20, 136 × 136; `rideCourse` 424, 164, 136 × 136; `back` 8, 8, 104 × 44;
+  Ergebnisanzeige 287 (EN) bzw. 288 (DE) hoch, Inhalt 211/211, vier Buttons in einer Reihe (Breiten EN 67/114/106/92,
+  DE 90/162/118/94 px), alle sechs Auszeichnungen per `elementFromPoint` getroffen; Pausemenü (6 Buttons) 271 hoch,
+  Inhalt 265/265. Vor der Änderung der Review-Runde war die deutsche Ergebnisanzeige hier 288 hoch mit Scrollen
+  (156/211) und ohne getroffene Auszeichnungen.
+- 1024 × 768 und 1280 × 800: `rideFree`/`rideCourse` je 64 × 64 (Abstand 8 px) in der Spalte rechts, Beschriftung
+  (EN „Free Riding"/„Courses", DE „Freier Modus"/„Parcours") nicht abgeschnitten. Vorher 64 × 285 bzw. 64 × 275 mit
+  abgeschnittenem „Courses" und „Parcours".

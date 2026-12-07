@@ -382,11 +382,11 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 38. WENN das Kind Pause wählt (Esc/Button), das Spiel den Fokus verliert (Tab/App gewechselt,
     Fenster minimiert) oder ein Touch-Gerät ins Hochformat gedreht wird, MUSS das Spiel pausieren
     (Zeit steht, Pferd steht). Pausemenü: „Weiter", „Neu starten", „Zur Auswahl" bzw. „Zum Menü",
-    „Zum Stall" (Nahansicht des gerittenen Pferdes), Einstellungen, Bedienungs-Tipps (Regel 56). Nach Fokusverlust geht es erst mit „Weiter" weiter.
-    Nach „Weiter" MUSS das Pferd mit vorherigem Tempo und vorheriger Gangart weiterlaufen; Galopp
-    per Tastatur bleibt nur, wenn Shift noch gehalten wird, der Touch-Umschalter behält seinen
-    Zustand.
-    Der Touch-Galopp-Umschalter MUSS bei „Los", „Neu starten" und Rittende auf aus stehen.
+    „Zum Stall" (Nahansicht des gerittenen Pferdes), Einstellungen, Bedienungs-Tipps (Regel 56).
+    Nach Fokusverlust geht es erst mit „Weiter" weiter. Nach „Weiter" MUSS das Pferd mit vorherigem
+    Tempo und vorheriger Gangart weiterlaufen; Galopp per Tastatur bleibt nur, wenn Shift noch
+    gehalten wird, der Touch-Umschalter behält seinen Zustand. Der Touch-Galopp-Umschalter MUSS bei
+    „Los", „Neu starten" und Rittende auf aus stehen.
 39. Im Parcours führt „Neu starten" zurück in den Vorstart desselben Parcours. Im freien Modus setzt
     „Neu starten" das Pferd an den Startpunkt und baut alle Stangen auf. Beim Betreten des freien
     Modus und nach „Neu starten" steht das Pferd am Startpunkt im Halt, der Touch-Umschalter auf aus.
