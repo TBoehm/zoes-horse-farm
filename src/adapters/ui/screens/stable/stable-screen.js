@@ -484,7 +484,8 @@ export function createStableScreen(ctx, params = {}) {
       showBubble({ key, box, point }) {
         bubble = { key, box, point, remaining: BUBBLE_VISIBLE_S };
         renderBubbleText();
-        bubbleEl.hidden = false;
+        // placed before it shows: otherwise it sits at the corner until the next frame
+        placeBubble();
       },
     });
     signs = createBoxSigns({ container: signLayer, h, scene, t });

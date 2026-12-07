@@ -742,6 +742,14 @@ test.describe('petting', () => {
     await openClose(page, 1);
     expect((await snap(page)).held).toBe('hand');
     const before = (await sfxCounts(page)).snort ?? 0;
+    // the bubble never shows before it has its place (not even for one frame at the corner)
+    await page.evaluate(() => {
+      const el = document.querySelector('.stable-bubble');
+      window.__bubbleShownUnplaced = false;
+      new MutationObserver(() => {
+        if (!el.hidden && !el.style.left) window.__bubbleShownUnplaced = true;
+      }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    });
     await press(page, 'pet');
     await expect(page.locator('.stable-ghost')).toBeVisible();
     const s = await snap(page);
@@ -752,6 +760,7 @@ test.describe('petting', () => {
     await expect(page.locator('.stable-bubble')).toBeVisible({ timeout: 60_000 });
     const bubble = await page.locator('.stable-bubble').boundingBox();
     expect(inside(bubble, 640, 400)).toBe(true);
+    expect(await page.evaluate(() => window.__bubbleShownUnplaced)).toBe(false);
     await settled(page);
     expect((await sfxCounts(page)).snort ?? 0).toBe(before + 1);
     // every tap pets once and starts at once: two more quick taps give exactly two more snorts
