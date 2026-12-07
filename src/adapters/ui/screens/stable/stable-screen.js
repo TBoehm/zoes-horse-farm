@@ -1,0 +1,609 @@
+// The stable screen (STA-016a; docs/specs/pferdestall/STA-016a-stall-bildschirm.md): opens the 3D
+// stable behind a veil, shows the aisle and the close view, pets per button, edits "Look/Name" and
+// gives the riding ground back on every way out. It holds no rule: the transitions come from
+// application/stable-flow.js, the care from the stable service, the free files of later tickets
+// (selections, ride choice, move-in, tips) are plugged in with a fixed interface.
+//
+// Events for the flow are queued and handled one after the other: `reduceStable` → state →
+// picture → effects in order, so that a file that ends its step at once (`done()` inside `run`)
+// never sends from inside a running transition.
+import { enterStable, reduceStable } from '../../../../application/stable-flow.js';
+import { displayName } from '../../../../application/horse-service.js';
+import {
+  careFor,
+  horseView,
+  moveIn as moveInService,
+  renameHorse,
+  selectHorse,
+  setHorseAppearance,
+  stableView,
+} from '../../../../application/stable-service.js';
+import { getEngine } from '../../../view3d/engine.js';
+import { createRestoreWatchdog } from '../../../view3d/resilience.js';
+import { createPointerSurface } from '../../../input/pointer-surface.js';
+import { createFpsMeter, formatFpsText } from '../../fps-display.js';
+import { createGraphicsLostOverlay } from '../../graphics-lost-overlay.js';
+import { h } from '../../dom.js';
+import { onLangChange, t } from '../../i18n.js';
+import { createAppearanceEditor } from './appearance-editor.js';
+import { boardCorners, createBoxSigns } from './box-signs.js';
+import { createCareRunner } from './care-runner.js';
+import { createDragGhost } from './drag-ghost.js';
+import { createMoveIn } from './move-in.js';
+import { createRideChoice } from './ride-choice.js';
+import { createSelection as createAfterRide } from './selections/after-ride.js';
+import { createSelection as createBoxSelection } from './selections/box.js';
+import { createSelection as createFeed } from './selections/feed.js';
+import { createSelection as createGroom } from './selections/groom.js';
+import { createStableHud } from './stable-hud.js';
+import { createStableHelp } from './stable-help.js';
+import { stableLayout } from './stable-layout.js';
+import { createPlaces } from './stable-places.js';
+import { pickFilterFor, pointerAction } from './stable-pointer.js';
+
+/** How long the speech bubble of a reaction stays (seconds); a display value of this screen. */
+const BUBBLE_VISIBLE_S = 2.5;
+const SELECTIONS = ['feed', 'groom', 'box', 'afterRide'];
+const ANCHOR_KEYS = ['sign', 'door', 'manger', 'trough', 'bedding', 'mouth', 'pet'];
+const TYPING = 'input, textarea, select, [contenteditable]';
+
+export function createStableScreen(ctx, params = {}) {
+  const { app, store, settings, services } = ctx;
+  const engine = getEngine(ctx);
+  const entryName = params.entry ?? 'menu';
+
+  // --- the service the screen and the files use (the store is bound here, once) ---
+  const service = {
+    stableView: () => stableView(store),
+    horseView: (box) => horseView(store, box),
+    moveIn: (box) => moveInService(store, box),
+    careFor: (box, action) => careFor(store, box, action),
+    selectHorse: (box) => selectHorse(store, box),
+    renameHorse: (box, input, options) => renameHorse(store, box, input, options),
+    setAppearance: (box, looks) => setHorseAppearance(store, box, looks),
+  };
+
+  // --- DOM ---
+  const stage = h('div', { class: 'stable-stage' });
+  const signLayer = h('div', { class: 'stable-signs' });
+  const bubbleEl = h('div', { class: 'stable-bubble', role: 'status', hidden: true });
+  const veilText = h('p', { class: 'stable-veil-text' }, t('stable.loading'));
+  const veil = h('div', { class: 'stable-veil', dataset: { overlay: 'veil' } }, veilText);
+  const el = h('section', { class: 'stable-root' }, stage, signLayer);
+  const hud = createStableHud({
+    root: el,
+    onBack: () => send({ type: 'back' }),
+    onArrow: (dir) => send({ type: 'arrow', dir }),
+    onAction: (id) => onAction(id),
+  });
+  el.append(bubbleEl, veil);
+  const ghost = createDragGhost({ root: el });
+  const lost = createGraphicsLostOverlay({ layer: el });
+
+  // --- state ---
+  let scene = null;
+  let state = null;
+  let layout = null;
+  let signs = null;
+  let files = null; // { selections, rideChoice, moveIn, help, editor }
+  let places = null; // which file fills which place of the HUD
+  let focusedOnce = false;
+  let care = null;
+  let veilOn = true;
+  let ready = false;
+  let left = false;
+  let failed = false; // the stable or the riding ground did not come: the reload note stays
+  let destroyed = false;
+  let moveInRunning = false;
+  let bubble = null; // { key, box, point, remaining }
+  const unavailable = new Set();
+  const events = [];
+  let handling = false;
+
+  // fps display (rule 4) like the ride screen
+  const fpsMeter = createFpsMeter();
+  let showFps = settings.get().showFps;
+  let autoGraphics = settings.get().graphicsAuto;
+  let fps = null;
+  const renderFps = () => {
+    hud.fps.hidden = !showFps;
+    if (showFps)
+      hud.fps.textContent = formatFpsText({ fps, level: engine.level, auto: autoGraphics }, t);
+  };
+  const offSettings = settings.onChange((s) => {
+    if (s.showFps !== showFps) {
+      fpsMeter.reset();
+      fps = null;
+    }
+    showFps = s.showFps;
+    autoGraphics = s.graphicsAuto;
+    renderFps();
+  });
+
+  const renderVeil = () => {
+    veil.hidden = !veilOn || lost.shown;
+  };
+
+  // --- facts and view helpers ---
+  const currentBox = () => state.box;
+  const readView = () => service.stableView();
+  const occupiedBoxes = (view) => view.boxes.filter((b) => b.horse).map((b) => b.box);
+  const currentHorse = () => service.horseView(currentBox());
+  const availability = () =>
+    Object.fromEntries(
+      SELECTIONS.map((name) => [name, files.selections[name].available && !unavailable.has(name)]),
+    );
+
+  function facts(override = {}) {
+    const view = readView();
+    return {
+      occupied: occupiedBoxes(view),
+      selectedBox: view.selectedBox,
+      pending: files.moveIn.pendingMoveIns(),
+      helpSeen: files.help.helpSeen(),
+      ...override,
+    };
+  }
+
+  const layoutView = () =>
+    state.view === 'close' && state.selection !== null ? 'selection' : state.view;
+
+  const windowSize = () => ({ width: window.innerWidth, height: window.innerHeight });
+
+  // --- the picture of the state ---
+  function present() {
+    if (!ready || !state || left) return;
+    const { width, height } = windowSize();
+    layout = stableLayout({ width, height, view: layoutView() });
+    const view = readView();
+    const horse = currentHorse();
+    hud.render({
+      state,
+      occupied: occupiedBoxes(view),
+      available: availability(),
+      layout,
+      name: horse ? displayName(horse, t(horse.nameKey)) : '',
+      open: horse ? horse.open : [],
+    });
+    places.show(state.view);
+    // the camera: aisle for the aisle and the steps without a horse in view, close for the rest
+    const close = ['close', 'rideChoice', 'editor'].includes(state.view) && horse !== null;
+    scene.setFocus(state.box, close ? 'close' : 'aisle', {
+      viewRect: close ? layout.free : undefined,
+      immediate: !focusedOnce,
+    });
+    focusedOnce = true;
+    renderFps();
+  }
+
+  // --- the flow ---
+  function send(event) {
+    if (left || !ready) return;
+    events.push(event);
+    drain();
+  }
+
+  function drain() {
+    if (handling) return;
+    handling = true;
+    try {
+      while (events.length > 0 && !left) {
+        const result = reduceStable(state, events.shift(), facts());
+        apply(result);
+      }
+    } finally {
+      handling = false;
+    }
+  }
+
+  function apply(result) {
+    if (result.state !== state) cancelPetting();
+    const previous = state;
+    state = result.state;
+    present();
+    for (const effect of result.effects) execute(effect, previous);
+  }
+
+  function execute(effect, previous) {
+    switch (effect.type) {
+      case 'markHelpSeen':
+        files.help.markHelpSeen();
+        break;
+      case 'moveIn':
+        runMoveIn(effect.box);
+        break;
+      case 'select':
+        files.rideChoice.select(effect.box);
+        break;
+      case 'leave':
+        if (effect.to === 'menu') leaveStable('menu');
+        else files.rideChoice.leave(effect.to);
+        break;
+      case 'cancelRun':
+        // the file of the selection that was open (the frame of the selections comes with STA-016b)
+        if (previous?.selection)
+          files.selections[previous.selection]?.notify({ type: 'cancelRun' });
+        break;
+      default:
+        break;
+    }
+  }
+
+  function runMoveIn(box) {
+    service.moveIn(box);
+    moveInRunning = true;
+    files.moveIn.run(box, {
+      textSlot: hud.slots.text,
+      done() {
+        moveInRunning = false;
+        reconcile();
+        send({ type: 'moveInDone' });
+      },
+    });
+  }
+
+  function notifyFiles(msg) {
+    if (!files) return;
+    for (const selection of Object.values(files.selections)) selection.notify(msg);
+    files.rideChoice.notify(msg);
+    files.moveIn.notify(msg);
+  }
+
+  /** Scene and display follow the save game: the one place for care, editor and move-in. */
+  function reconcile() {
+    if (!ready || left) return;
+    const view = readView();
+    scene.setRoster(view.boxes);
+    signs.update(view.boxes);
+    present();
+    notifyFiles({ type: 'reconciled' });
+  }
+
+  // --- petting and the speech bubble ---
+  function cancelPetting() {
+    ghost.cancel();
+    care?.cancel();
+    bubble = null;
+    bubbleEl.hidden = true;
+  }
+
+  function pet() {
+    const box = currentBox();
+    const point = scene.anchors(box).pet;
+    if (!point) return;
+    ghost.stroke(() => scene.project(point), { strokes: 1 });
+    care.run({ type: 'pet' }, box, point);
+  }
+
+  function onAction(id) {
+    if (left || !ready) return;
+    if (id === 'pet') pet();
+    else if (id === 'looks') send({ type: 'openEditor' });
+    else if (id === 'ride') send({ type: 'openRide' });
+    // feed, groom, box, afterRide: the frame that opens a selection comes with STA-016b; until then
+    // their buttons are greyed out (the content reports `available: false`)
+  }
+
+  function placeBubble() {
+    if (!bubble || !layout) return;
+    const p = scene.project(bubble.point);
+    bubbleEl.hidden = !p.visible;
+    if (!p.visible) return;
+    const free = layout.free;
+    const halfW = (bubbleEl.offsetWidth || 120) / 2;
+    const fullH = bubbleEl.offsetHeight || 36;
+    const x = Math.min(Math.max(p.x, free.x + halfW + 4), free.x + free.width - halfW - 4);
+    const y = Math.min(Math.max(p.y - 12, free.y + fullH + 4), free.y + free.height - 4);
+    bubbleEl.style.left = `${Math.round(x)}px`;
+    bubbleEl.style.top = `${Math.round(y)}px`;
+  }
+
+  function renderBubbleText() {
+    if (bubble) bubbleEl.textContent = t(bubble.key);
+  }
+
+  // --- leaving ---
+  async function leaveStable(to) {
+    if (left) return;
+    left = true;
+    events.length = 0;
+    cancelPetting();
+    veilOn = true;
+    renderVeil();
+    try {
+      await engine.useScene('arena');
+    } catch (err) {
+      console.error('The riding ground could not be loaded', err);
+      failed = true;
+      lost.showReload();
+      renderVeil();
+      return;
+    }
+    if (destroyed) return;
+    if (to === 'menu') app.go('menu');
+    else if (to === 'free') app.go('ride', { mode: 'free' });
+    else app.go('courseSelect');
+  }
+
+  // --- 3D loss (rule 10) ---
+  const restoreWatchdog = createRestoreWatchdog({
+    onTimeout() {
+      lost.showReload();
+      renderVeil();
+    },
+  });
+  function onContextLost() {
+    lost.show({ hint: engine.takeGraphicsHint() });
+    renderVeil();
+    restoreWatchdog.start();
+    notifyFiles({ type: 'lost' });
+  }
+  function onContextRestored() {
+    restoreWatchdog.cancel();
+    // the target did not come before the picture was lost: the reload note stays, no veil returns
+    if (failed) return;
+    lost.hide();
+    renderVeil();
+    notifyFiles({ type: 'restored' });
+  }
+  const offContextLost = engine.on('contextLost', onContextLost);
+  const offContextRestored = engine.on('contextRestored', onContextRestored);
+
+  // --- input ---
+  const pointer = createPointerSurface(stage);
+  pointer.on('tap', ({ x, y }) => {
+    if (!ready || left || veilOn || lost.shown) return;
+    const filter = pickFilterFor(state);
+    if (!filter) return;
+    const ray = scene.rayAt(x, y);
+    const hit = ray ? scene.pick(ray, filter) : null;
+    const action = pointerAction(state, { type: 'tap' }, hit);
+    if (action) send(action);
+  });
+
+  function onKey(e) {
+    if (app.current !== 'stable' || !ready || left || veilOn || lost.shown || e.repeat) return;
+    const typing = e.target instanceof Element && e.target.closest(TYPING);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      send({ type: 'back' });
+    } else if (typing) {
+      // arrows and Enter belong to the field
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      send({ type: 'arrow', dir: e.key === 'ArrowLeft' ? -1 : 1 });
+    } else if (e.key === 'Enter') {
+      // on a button Enter presses the button (a second event would fire it twice)
+      if (e.target instanceof Element && e.target.closest('button')) return;
+      send({ type: 'enter' });
+    }
+  }
+  window.addEventListener('keydown', onKey);
+  const onResize = () => present();
+  window.addEventListener('resize', onResize);
+
+  // --- the frame ---
+  let drawLease = null;
+  function frame(dt, rawDt) {
+    drawLease?.frame({ level: engine.level, auto: autoGraphics });
+    if (showFps) {
+      const value = fpsMeter.frame(rawDt);
+      if (value !== null) {
+        fps = value;
+        renderFps();
+      }
+    }
+    const active = engine.scene === scene && !left;
+    if (active) scene.update(dt, engine.camera);
+    care.update(dt);
+    ghost.update(dt);
+    if (bubble) {
+      bubble.remaining -= rawDt;
+      if (bubble.remaining <= 0) {
+        bubble = null;
+        bubbleEl.hidden = true;
+      } else placeBubble();
+    }
+    signs.place({ shown: active && state?.view === 'aisle' && !veilOn });
+    // the veil goes once the target is on screen and a picture of it was drawn
+    if (veilOn && ready && !left && engine.sceneState().frames >= 1) {
+      veilOn = false;
+      renderVeil();
+    }
+  }
+
+  // --- opening ---
+  function begin(name, override = {}) {
+    events.length = 0;
+    moveInRunning = false;
+    focusedOnce = false;
+    // the entry goes through the same queue: a file that ends its step at once (`done()` inside
+    // `run`) sends into the queue, never into a running `reduceStable`
+    handling = true;
+    try {
+      apply(enterStable({ entry: name }, facts(override)));
+    } finally {
+      handling = false;
+    }
+    drain();
+  }
+
+  function createFiles() {
+    const deps = {
+      box: currentBox,
+      horse: currentHorse,
+      stableView: readView,
+      scene,
+      flow: { state: () => state, send },
+      service,
+      reconcile,
+      care,
+      pointer,
+      ghost,
+      leaveStable,
+      app,
+      settings,
+      t,
+      h,
+    };
+    return {
+      selections: {
+        feed: createFeed(deps),
+        groom: createGroom(deps),
+        box: createBoxSelection(deps),
+        afterRide: createAfterRide(deps),
+      },
+      rideChoice: createRideChoice(deps),
+      moveIn: createMoveIn(deps),
+      help: createStableHelp(deps),
+      editor: createAppearanceEditor(deps),
+    };
+  }
+
+  function onSceneReady(stable) {
+    if (destroyed) return;
+    scene = stable;
+    care = createCareRunner({
+      careFor: service.careFor,
+      reconcile,
+      horse: (box) => scene.horse(box),
+      playSfx: (name) => services.audio?.sfx[name]?.(),
+      showBubble({ key, box, point }) {
+        bubble = { key, box, point, remaining: BUBBLE_VISIBLE_S };
+        renderBubbleText();
+        bubbleEl.hidden = false;
+      },
+    });
+    signs = createBoxSigns({ container: signLayer, h, scene, t });
+    files = createFiles();
+    places = createPlaces({ slots: hud.slots, files });
+    drawLease =
+      services.crashGuard?.markRendering({ level: engine.level, auto: autoGraphics }) ?? null;
+    const view = readView();
+    scene.setRoster(view.boxes);
+    signs.update(view.boxes);
+    ready = true;
+    begin(entryName);
+    engine.run(frame);
+  }
+
+  function onSceneFailed(err) {
+    if (destroyed) return;
+    console.error('The stable could not be loaded', err);
+    failed = true;
+    lost.showReload();
+    renderVeil();
+  }
+
+  // --- language ---
+  const offLang = onLangChange(() => {
+    veilText.textContent = t('stable.loading');
+    lost.relabel();
+    hud.relabel();
+    renderBubbleText();
+    if (!ready || left) return;
+    signs.update(readView().boxes);
+    if (places.shown === 'editor') places.reopen();
+    present();
+  });
+
+  // --- the test hook (adapters/platform/test-hooks.js) ---
+  const isVisible = (node) => !node.hidden && !node.closest('[hidden]');
+  function projectedAnchors() {
+    if (!scene || !state) return null;
+    const anchors = scene.anchors(state.box);
+    const out = {};
+    for (const key of ANCHOR_KEYS) out[key] = anchors[key] ? scene.project(anchors[key]) : null;
+    out.board = boardCorners(state.box).map((p) => scene.project(p));
+    return out;
+  }
+  const info = () => ({
+    ready,
+    state: state && {
+      view: state.view,
+      box: state.box,
+      selection: state.selection,
+      held: state.held,
+      run: state.run,
+    },
+    veil: veilOn,
+    switching: engine.sceneState().switching,
+    lost: lost.shown || engine.contextLost,
+    level: engine.level,
+    careBusy: Boolean(care?.busy),
+    ghostBusy: ghost.busy,
+    moveInRunning,
+    boxes: ready ? readView().boxes : [],
+    names: ready
+      ? readView().boxes.map((b) => (b.horse ? displayName(b.horse, t(b.horse.nameKey)) : null))
+      : [],
+    fronts: ready ? Array.from({ length: 8 }, (_, i) => scene.boxInfo(i + 1).front) : [],
+    anchors: projectedAnchors(),
+    buttons: hud.registry
+      .list()
+      .filter(({ el: node }) => isVisible(node))
+      .map(({ id, el: node }) => {
+        const r = node.getBoundingClientRect();
+        return {
+          id,
+          rect: { x: r.x, y: r.y, width: r.width, height: r.height },
+          disabled: node.getAttribute('aria-disabled') === 'true',
+        };
+      }),
+    restart(name, override) {
+      if (!ready) return false;
+      cancelPetting();
+      begin(name, override);
+      return true;
+    },
+    unavailable(name) {
+      unavailable.add(name);
+      present();
+    },
+  });
+  services.stableScreen = { info };
+
+  // --- start: the veil is already on; the stable is built, then the target of the entry shows ---
+  renderFps();
+  if (engine.contextLost) onContextLost();
+  engine.useScene('stable').then(onSceneReady, onSceneFailed);
+
+  return {
+    el,
+    music: false,
+    ambience: 'stable',
+    rerenderOnLang: false,
+    screenClass: 'screen-stable',
+    destroy() {
+      destroyed = true;
+      engine.run(null);
+      drawLease?.release();
+      offSettings();
+      offLang();
+      offContextLost();
+      offContextRestored();
+      restoreWatchdog.cancel();
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+      pointer.dispose();
+      ghost.dispose();
+      signs?.dispose();
+      hud.dispose();
+      lost.dispose();
+      if (files) {
+        for (const selection of Object.values(files.selections)) selection.dispose();
+        files.rideChoice.dispose();
+        files.moveIn.dispose();
+        files.help.dispose();
+        files.editor.dispose();
+      }
+      if (services.stableScreen?.info === info) delete services.stableScreen;
+      // closed without `leave` (another way): the riding ground comes back all the same (rule 9)
+      if (!left) {
+        engine
+          .useScene('arena')
+          .catch((err) => console.error('The riding ground could not be loaded', err));
+      }
+    },
+  };
+}

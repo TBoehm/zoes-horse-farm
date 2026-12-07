@@ -615,7 +615,10 @@ Rückwege:
   Tipps keine (kein „Zurück", keine Pfeile, keine der sieben Buttons, kein Platz für den ?-Button),
   in „Aussehen/Name" nur die im Bedienfeld von „Aussehen/Name", in der Wahl nach „Reiten" nur
   „Zurück". Geprüft je Ansicht mit vorgegebenem Zustand der Navigation (Regeln 6, 7, 26, 28, 37;
-  Nachweis: Smoke stable.spec.js).
+  Nachweis: Smoke stable.spec.js für „Aussehen/Name" und die Wahl nach „Reiten"; Unit-Test
+  stable-hud.test.js (`hudPlan` für `moveIn` und `help`) für Einzug und Tipps, weil beide Ansichten
+  im Browser erst mit STA-022a bzw. STA-023 erreichbar sind; Entscheidung der Fix-Runde 1
+  (2026-12-06), vom Koordinator zu bestätigen).
 - [ ] „Zurück" sieht aus wie im übrigen Spiel: hell mit Rahmen und beschriftet (Regel 7, SRT-Regel
   57; Nachweis: Smoke stable.spec.js).
 
@@ -644,9 +647,18 @@ Größen und Farben:
   36; Nachweis: Unit-Test stable-layout.test.js und Smoke stable.spec.js bei 568 × 320).
 - [ ] Release 2: Mit dem leeren Inhalt der Stall-Tipps zeigt der Stall keinen ?-Button (Regel 37,
   reduziert bis STA-023; Nachweis: Smoke stable-release2.spec.js).
+- [ ] Der Bildschirm ruft die festen Schnittstellen von `stable-help.js` auf, damit STA-023 nur diese
+  Datei füllt: `mountButton(slot)` einmal mit dem frei gehaltenen Platz des ?-Buttons, `open(slot)`
+  in der Ansicht `help` mit dem Platz für die Tipps, `close()` und Leeren des Platzes beim
+  Verlassen dieser Ansicht (Regel 37; Nachweis: Unit-Test stable-places.test.js).
 - [ ] „Reiten" ist grün (Button für das Weitermachen), kein Button des Stalls ist rot, und die
   Schrift auf allen Buttons hat einen Kontrast von mindestens 4,5 : 1. Jeder Button ist an Symbol
-  und Beschriftung erkennbar, nicht nur an der Farbe (SRT-Regel 57; Nachweis: Smoke stable.spec.js).
+  und Beschriftung erkennbar, nicht nur an der Farbe (SRT-Regel 57; Nachweis: Smoke stable.spec.js,
+  Blöcke „button labels" in Deutsch und Englisch bei 568 × 320 und 1024 × 768: Symbol, nicht
+  abgeschnittene Beschriftung). Ausnahme: Die vier Pfeil-Buttons (44 × 44) tragen nur das Symbol und
+  die Beschriftung als `aria-label` und `title`, weil bei 568 × 320 neben „Zurück", Name,
+  Bedürfnissen und ?-Platz keine Textbreite frei ist (Entscheidung der Mini-Spec „Pfeile"; vom
+  Koordinator zu bestätigen, siehe „Offene Punkte").
 - [ ] Alle Buttons, das Antippen der Boxen und das Streicheln sind mit der Maus allein und mit dem
   Finger allein bedienbar; die Tasten (Pfeiltasten, Enter, Esc) kommen am PC nur dazu, wie im
   Abschnitt „Plattform-Ausprägungen" beschrieben (Regeln 4, 7; Nachweis: Smoke stable.spec.js).
@@ -745,6 +757,21 @@ Sprache und Grenzfälle:
 - [ ] Kann das Gerät oder der Browser kein 3D darstellen, erscheint wie bisher beim App-Start der
   Hinweis statt der ganzen App; der Stall ist dann nicht erreichbar, wie im Grenzfall „Kein 3D
   möglich" beschrieben (SRT-Regel 7; Nachweis: Smoke stable.spec.js).
+
+## Offene Punkte
+Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):
+- Pfeil-Buttons ohne sichtbare Beschriftung (siehe Akzeptanzkriterium „Symbol und Beschriftung"):
+  Koordinator bestätigt die Ausnahme oder verlangt eine sichtbare Kurz-Beschriftung (dann
+  Layout-Änderung der oberen Leiste).
+- Die Beschriftungen der sieben Buttons der Nahansicht sind mit 10,5 px klein; bei 1024 × 768 wäre
+  Platz für größere Schrift und Buttons.
+- Die Bedürfnis-Symbole „Durst" (ein Tropfen) und „Verschwitzt" (zwei Tropfen) sehen sich ähnlich,
+  das Symbol „Hunger" wirkt eher wie eine Krone als wie Heu (Geschmacksfrage; die Symbole werden in
+  den Stall-Tipps, STA-023, wieder verwendet).
+- Das Streicheln per Button ist kurz (ein Hin- und Rückweg, 0,9 s) und die Sprechblase sitzt über
+  der Streichel-Stelle; zwei bis drei Striche je Tipp wären sichtbarer (Option `strokes`).
+- Das Schild einer freien Box überlappt bei kleinen Fenstern den Türriegel bzw. das Halfter der
+  Nachbarbox; ein kleiner senkrechter Versatz oder eine kleinere Maximalbreite würde helfen.
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 20, 23, 26, 28, 30,

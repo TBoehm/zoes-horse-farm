@@ -65,8 +65,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 - Keine weiteren Hindernisarten (Mauer, Wassergraben) und kein Gelände außerhalb des Reitplatzes in dieser Version.
 - Keine Gamepad-Steuerung in dieser Version.
 - Keine Hochformat-Darstellung auf Touch-Geräten.
-- Keine weiteren Spielbereiche wie Pferdepflege, Stall, Zucht, Füttern, mehrere eigene Pferde oder
-  Spielwährung; sie werden in eigenen Konzepten geplant.
+- Keine weiteren Spielbereiche wie Zucht oder Spielwährung; sie werden in eigenen Konzepten geplant.
+  Pferdepflege, Füttern, mehrere eigene Pferde und der Stall sind im Konzept
+  [Pferdestall](../pferdestall/concept.md) beschrieben.
 
 ## Regeln
 
@@ -124,6 +125,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
    - Ein Wechsel der Grafikstufe MUSS ohne Neustart wirken; danach MUSS das Spiel weiter steuerbar
      und spielbar sein. FALLS die 3D-Darstellung verloren geht (Grafikspeicher vom Gerät
      zurückgesetzt), DANN MUSS das Spiel pausieren und nach der Wiederherstellung weiterspielbar sein.
+     Im Stall ([Pferdestall](../pferdestall/concept.md), Regel 10) erscheint stattdessen eine
+     Hinweis-Ebene über dem Stall; nach der Wiederherstellung ist der Stall im selben Zustand
+     bedienbar.
      Ein solcher Verlust zeigt, dass das Gerät überlastet ist: SOLANGE „Automatisch" aktiv ist, MUSS
      die Stufe danach auf Niedrig gehen (gespeichert); bei manuell gewählter Stufe über Niedrig MUSS
      ein Hinweis erscheinen, die Grafik niedriger zu stellen. Ein Verlust, während das Spiel im
@@ -157,7 +161,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
      oben), MUSS das Spiel einmal je Ritt bzw. freiem Modus einen kurzen Hinweis zeigen, dass die
      Grafik für das Gerät zu hoch ist; die Stufe bleibt.
    - In den Einstellungen MUSS sich eine Bildraten-Anzeige ein- und ausschalten lassen (Standard:
-     aus). SOLANGE sie an ist, MUSS beim Reiten (Vorstart, Ritt, freier Modus) die aktuelle Bildrate
+     aus). SOLANGE sie an ist, MUSS beim Reiten (Vorstart, Ritt, freier Modus) und im Stall die aktuelle Bildrate
      in fps (etwa zweimal pro Sekunde aktualisiert) zusammen mit der aktuellen Grafikstufe in einer
      Ecke stehen, ohne Bedienelemente zu verdecken; bei automatisch gewählter Stufe MUSS das
      erkennbar sein (z. B. „58 fps · Mittel (Auto)"). Wechselt die Stufe (Automatik oder
@@ -417,7 +421,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     „Blitz" (Englisch: „Flash"); dieser Vorgabe-Name folgt der eingestellten Sprache, solange kein
     eigener Name vergeben ist. Leerzeichen am Anfang und Ende werden entfernt; eine danach leere oder
     zu lange Eingabe wird nicht übernommen, es gilt der letzte gültige Name. Vorgabe-Aussehen:
-    Brauner mit Stern. Der Pferdename erscheint im Hauptmenü und in der Ergebnisanzeige.
+    Brauner mit Stern. Der Pferdename erscheint im Hauptmenü und in der Ergebnisanzeige. Name,
+    Fellfarbe und Kopfabzeichen werden im Stall ([Pferdestall](../pferdestall/concept.md)) je Pferd
+    in „Aussehen/Name" geändert (der Eintrag „Mein Pferd" im Hauptmenü entfällt).
 
 ### Fortschritt und Speicherung
 
@@ -481,7 +487,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     fallende Stange, Startsignal (bei „Los") und Zielsignal. Eine einfache synthetisierte Melodie
     läuft in Hauptmenü und Untermenüs, auf der Vorstart-Karte und in der Ergebnisanzeige. Keine Musik
     im Vorstart, während eines Ritts, im freien Modus und im Pausemenü (auch nicht in den
-    Einstellungen und Bedienungs-Tipps, wenn sie aus dem Pausemenü geöffnet wurden). Ist die App im Hintergrund (Tab
+    Einstellungen und Bedienungs-Tipps, wenn sie aus dem Pausemenü geöffnet wurden). Im Stall läuft
+    keine Melodie, sondern eine leise Stall-Atmosphäre (Effekte-Regler und Stumm wirken, der
+    Musik-Regler nicht). Ist die App im Hintergrund (Tab
     gewechselt, minimiert), MUSS jeder Ton verstummen.
 52. Musik und Effekte MÜSSEN getrennt in der Lautstärke regelbar und stumm schaltbar sein. Ton
     startet erst nach der ersten Interaktion des Kindes (Browser-Vorgabe). Beim ersten Start sind
@@ -490,10 +498,11 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 
 ### Menüs
 
-53. Hauptmenü: „Parcours", „Freier Modus", „Mein Pferd", „Auszeichnungen", „Bedienungs-Tipps",
+53. Hauptmenü: „Parcours", „Freier Modus", „Stall", „Auszeichnungen", „Bedienungs-Tipps",
     „Einstellungen".
 54. Das Hauptmenü MUSS so aufgebaut sein, dass später weitere Spielbereiche als zusätzliche Einträge
-    dazukommen können, ohne dass sich die bestehenden Einträge oder ihr Verhalten ändern.
+    dazukommen können, ohne dass sich die bestehenden Einträge oder ihr Verhalten ändern. Ausnahme:
+    „Stall" ersetzt den früheren Eintrag „Mein Pferd" (Aussehen und Name stehen dort je Pferd).
 55. Die Parcours-Auswahl MUSS je Parcours zeigen: Nummer, Anzahl Hindernisse, gesperrt/offen, beste
     Sterne und Bestleistung (Fehler und Zeit), falls vorhanden.
 

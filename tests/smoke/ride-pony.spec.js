@@ -9,7 +9,6 @@ import {
   openGameMenu,
   rideCourseOne,
   rideState,
-  screenName,
   startFreeRide,
   SAVE_KEY,
   storeSection,
@@ -215,19 +214,5 @@ test.describe('the pony in the ride (STA-015)', () => {
     const horse = await startFreeRide(page);
     expect(horse.horseSize).toBe('horse');
     expect(horse.cameraMode).toBe('rider');
-  });
-
-  test('after a pony ride "My horse" shows the riding horse of box 1', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName, { save: ponySave() });
-    await startFreeRide(page);
-    await page.keyboard.press('Escape');
-    await page.locator('[data-action="quit"]').click();
-    await page.locator('[data-screen="menu"]').waitFor();
-    await page.locator('[data-entry="horse"]').click();
-    await expect.poll(() => screenName(page)).toBe('myHorse');
-    expect(await page.evaluate(() => window.__zhfTest.horseSize())).toBe('horse');
   });
 });

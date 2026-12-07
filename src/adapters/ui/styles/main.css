@@ -79,6 +79,12 @@ body {
   height: 100%;
 }
 
+/* the engine hides the canvas while no frame loop runs: the last picture must not stay (the menu
+   shows the sky and the grass, not the stable that was left) */
+.layer-scene canvas[hidden] {
+  display: none;
+}
+
 .layer-ui {
   z-index: 10;
   pointer-events: none;
@@ -479,9 +485,6 @@ html.rotate-blocked .layer-scene {
   .settings-body .setting-label {
     font-size: 1rem;
   }
-  .panel-horse .btn-choice {
-    padding: 6px 12px;
-  }
   .settings-body input[type='range'] {
     width: 110px;
   }
@@ -493,16 +496,14 @@ html.rotate-blocked .layer-scene {
   }
 }
 
-/* Settings and "My horse": only the list scrolls, "Back" stays in view */
-.panel-settings,
-.panel-horse {
+/* Settings: only the list scrolls, "Back" stays in view */
+.panel-settings {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.panel-settings .settings-body,
-.panel-horse .settings-body {
+.panel-settings .settings-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -513,7 +514,6 @@ html.rotate-blocked .layer-scene {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent);
 }
 
-.panel-settings .panel-actions,
-.panel-horse .panel-actions {
+.panel-settings .panel-actions {
   flex: none;
 }

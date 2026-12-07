@@ -1,0 +1,343 @@
+// The buttons and indicators of the stable screen (STA-016a). `hudPlan` decides, per view of the
+// flow, which buttons the stable itself shows (pure); `createButtonSlot` is the place where the
+// fixed files of later tickets put their buttons (every button needs an id so that the test hook
+// sees it); `createStableHud` builds the DOM and positions it from `stable-layout.js`.
+//
+// A greyed-out button is marked with aria-disabled="true", a dashed border and a pale symbol; it
+// stays focusable and on its place, but never calls its onTap (WCAG 1.4.1: more than colour).
+import { neighbourBox } from '../../../../domain/stable/boxes.js';
+import { h } from '../../dom.js';
+import { t } from '../../i18n.js';
+import { ACTION_IDS } from './stable-layout.js';
+import { createIcon } from './stable-icons.js';
+
+/** The symbol of each need (icons of stable-icons.js). */
+export const NEED_ICON = Object.freeze({
+  hunger: 'need-hunger',
+  thirst: 'need-thirst',
+  grooming: 'need-grooming',
+  sweaty: 'need-sweaty',
+});
+
+const ACTION_SELECTION = { feed: 'feed', groom: 'groom', box: 'box', afterRide: 'afterRide' };
+
+const button = (id, icon, labelKey, variant, disabled = false) => ({
+  id,
+  icon,
+  labelKey,
+  variant,
+  disabled,
+});
+
+/**
+ * Which buttons the stable shows itself in a state of the flow. `occupied`: boxes with a horse;
+ * `available`: which selections report content (`{ feed, groom, box, afterRide }`). Returns
+ * `{ buttons, name, needs, helpPlace }`: `name`/`needs` = name and need symbols are shown,
+ * `helpPlace` = the place of the "?" button is kept free.
+ */
+export function hudPlan({ state, occupied, available = {} }) {
+  const { view } = state;
+  const running = state.run !== null && state.run !== undefined;
+  const none = { buttons: [], name: false, needs: false, helpPlace: false };
+  if (view === 'aisle') {
+    return {
+      buttons: [
+        button('back', 'back', 'common.back', 'back'),
+        button(
+          'prev',
+          'prev',
+          'stable.prevBox',
+          'arrow',
+          neighbourBox(occupied, state.box, -1) === null,
+        ),
+        button(
+          'next',
+          'next',
+          'stable.nextBox',
+          'arrow',
+          neighbourBox(occupied, state.box, 1) === null,
+        ),
+      ],
+      name: false,
+      needs: false,
+      helpPlace: true,
+    };
+  }
+  if (view === 'rideChoice') {
+    return {
+      buttons: [button('back', 'back', 'common.back', 'back')],
+      name: true,
+      needs: true,
+      helpPlace: false,
+    };
+  }
+  if (view !== 'close' || running) return none;
+  if (state.selection !== null) {
+    return {
+      buttons: [button('back', 'back', 'common.back', 'back')],
+      name: true,
+      needs: true,
+      helpPlace: false,
+    };
+  }
+  const only = { occupiedOnly: true };
+  const actions = ACTION_IDS.map((id) =>
+    button(
+      id,
+      `action-${id}`,
+      `stable.action.${id}`,
+      id === 'ride' ? 'ride' : 'plain',
+      Object.hasOwn(ACTION_SELECTION, id) && available[ACTION_SELECTION[id]] !== true,
+    ),
+  );
+  return {
+    buttons: [
+      button('back', 'back', 'common.back', 'back'),
+      button(
+        'prev',
+        'prev',
+        'stable.prevHorse',
+        'arrow',
+        neighbourBox(occupied, state.box, -1, only) === null,
+      ),
+      button(
+        'next',
+        'next',
+        'stable.nextHorse',
+        'arrow',
+        neighbourBox(occupied, state.box, 1, only) === null,
+      ),
+      ...actions,
+    ],
+    name: true,
+    needs: true,
+    helpPlace: true,
+  };
+}
+
+// --- buttons --------------------------------------------------------------------------------------
+
+/** All buttons of the stable by id; the test hook reads the screen's buttons from here. */
+export function createButtonRegistry() {
+  const entries = new Map();
+  return {
+    register(id, el) {
+      if (entries.has(id)) throw new Error(`Button id "${id}" is already in use`);
+      entries.set(id, el);
+    },
+    unregister(id) {
+      entries.delete(id);
+    },
+    list: () => [...entries].map(([id, el]) => ({ id, el })),
+  };
+}
+
+/** One button element: icon, label (or only an aria-label for the arrows), greyed-out state. */
+function makeButton({
+  id,
+  icon,
+  labelKey: initialKey,
+  onTap,
+  disabled = false,
+  variant = 'plain',
+}) {
+  let labelKey = initialKey;
+  const iconOnly = variant === 'arrow';
+  const label = h('span', { class: 'stable-btn-label' });
+  const el = h(
+    'button',
+    {
+      class: `stable-btn stable-btn-${variant}`,
+      type: 'button',
+      dataset: { stableButton: id },
+    },
+    icon ? createIcon(icon) : null,
+    iconOnly ? null : label,
+  );
+  const setLabel = () => {
+    const text = t(labelKey);
+    if (iconOnly) {
+      el.setAttribute('aria-label', text);
+      el.title = text;
+    } else label.textContent = text;
+  };
+  const setDisabled = (value) => {
+    el.setAttribute('aria-disabled', String(Boolean(value)));
+    el.classList.toggle('is-disabled', Boolean(value));
+  };
+  el.addEventListener('click', () => {
+    if (el.getAttribute('aria-disabled') !== 'true') onTap?.();
+  });
+  setLabel();
+  setDisabled(disabled);
+  const setLabelKey = (key) => {
+    labelKey = key;
+    setLabel();
+  };
+  return { el, setDisabled, relabel: setLabel, setLabelKey };
+}
+
+/**
+ * A place for buttons: `container` is its element, `registry` the list the test hook reads.
+ * `add({ id, icon, labelKey, onTap, disabled, variant })` throws without an `id`.
+ */
+export function createButtonSlot(container, registry) {
+  const added = [];
+  return {
+    el: container,
+    add(spec) {
+      if (typeof spec?.id !== 'string' || spec.id === '') {
+        throw new Error('A stable button needs an id (the test hook lists the buttons by id)');
+      }
+      const made = makeButton(spec);
+      registry.register(spec.id, made.el);
+      container.append(made.el);
+      const entry = {
+        ...made,
+        remove() {
+          registry.unregister(spec.id);
+          made.el.remove();
+          added.splice(added.indexOf(entry), 1);
+        },
+      };
+      added.push(entry);
+      return entry;
+    },
+    clear() {
+      for (const entry of [...added]) entry.remove();
+    },
+    relabel() {
+      for (const entry of added) entry.relabel();
+    },
+  };
+}
+
+// --- the HUD ----------------------------------------------------------------------------------------
+
+const px = (n) => `${Math.round(n)}px`;
+function place(el, rect) {
+  if (!rect) return;
+  el.style.left = px(rect.x);
+  el.style.top = px(rect.y);
+  el.style.width = px(rect.width);
+  el.style.height = px(rect.height);
+}
+
+/**
+ * The HUD inside `root`: the fixed buttons (back, arrows, seven actions), name and need symbols,
+ * the places for the files of later tickets and the frame-rate display. `render` shows what the
+ * plan of the view says and positions everything from the layout.
+ */
+export function createStableHud({ root, onBack, onArrow, onAction }) {
+  const registry = createButtonRegistry();
+  const hud = h('div', { class: 'stable-hud' });
+  const own = createButtonSlot(hud, registry);
+  const handlers = {
+    back: () => onBack(),
+    prev: () => onArrow(-1),
+    next: () => onArrow(1),
+  };
+  const buttons = new Map();
+  const definitions = hudPlan({
+    state: { view: 'close', box: 1, selection: null, run: null },
+    occupied: [1, 2],
+    available: {},
+  }).buttons;
+  for (const def of definitions) {
+    const entry = own.add({
+      ...def,
+      onTap: handlers[def.id] ?? (() => onAction(def.id)),
+    });
+    entry.el.hidden = true;
+    buttons.set(def.id, entry);
+  }
+
+  const nameEl = h('div', { class: 'stable-name', dataset: { field: 'stableName' }, hidden: true });
+  const needsEl = h('div', { class: 'stable-needs', hidden: true });
+  const fpsEl = h('div', { class: 'stable-fps', dataset: { hud: 'fps' }, hidden: true });
+  const slotEl = (name, cls = '') =>
+    h('div', { class: `stable-slot ${cls}`.trim(), dataset: { slot: name }, hidden: true });
+  const slotEls = {
+    help: slotEl('help', 'stable-slot-help'),
+    strip: slotEl('strip', 'stable-slot-strip'),
+    editor: slotEl('editor', 'stable-slot-editor'),
+    text: slotEl('text', 'stable-slot-text'),
+    tips: slotEl('tips', 'stable-slot-tips'),
+  };
+  const slots = Object.fromEntries(
+    Object.entries(slotEls).map(([name, el]) => [name, createButtonSlot(el, registry)]),
+  );
+  hud.append(nameEl, needsEl, fpsEl, ...Object.values(slotEls));
+  root.append(hud);
+
+  const SLOT_VIEWS = {
+    strip: ['rideChoice', 'selection'],
+    editor: ['editor'],
+    text: ['moveIn'],
+    tips: ['help'],
+  };
+
+  return {
+    el: hud,
+    registry,
+    slots,
+    fps: fpsEl,
+    render({ state, occupied, available, layout, name = '', open = [] }) {
+      const plan = hudPlan({ state, occupied, available });
+      const shown = new Set(plan.buttons.map((b) => b.id));
+      for (const def of plan.buttons) {
+        const entry = buttons.get(def.id);
+        entry.setLabelKey(def.labelKey);
+        entry.setDisabled(def.disabled);
+        entry.el.className = `stable-btn stable-btn-${def.variant}${def.disabled ? ' is-disabled' : ''}`;
+        entry.el.dataset.view = state.view;
+        if (def.id === 'back') entry.el.setAttribute('aria-label', t('common.back'));
+      }
+      for (const [id, entry] of buttons) entry.el.hidden = !shown.has(id);
+      nameEl.hidden = !plan.name;
+      nameEl.textContent = plan.name ? name : '';
+      needsEl.hidden = !plan.needs;
+      needsEl.replaceChildren(
+        ...(plan.needs
+          ? open.map((need) => {
+              const symbol = createIcon(NEED_ICON[need]);
+              symbol.dataset.need = need;
+              symbol.title = t(`stable.need.${need}`);
+              symbol.setAttribute('role', 'img');
+              symbol.setAttribute('aria-label', t(`stable.need.${need}`));
+              symbol.removeAttribute('aria-hidden');
+              return symbol;
+            })
+          : []),
+      );
+      slotEls.help.hidden = !plan.helpPlace;
+      const layoutView =
+        state.view === 'close' && state.selection !== null ? 'selection' : state.view;
+      for (const [slot, views] of Object.entries(SLOT_VIEWS)) {
+        slotEls[slot].hidden = !views.includes(layoutView);
+      }
+      if (!layout) return;
+      for (const [id, entry] of buttons) {
+        place(
+          entry.el,
+          id === 'back' || id === 'prev' || id === 'next' ? layout[id] : layout.actions?.[id],
+        );
+      }
+      place(nameEl, layout.name);
+      place(needsEl, layout.needs);
+      place(slotEls.help, layout.help);
+      place(slotEls.strip, layout.strip);
+      place(slotEls.editor, layoutView === 'editor' ? layout.slot : null);
+      place(slotEls.text, layoutView === 'moveIn' ? layout.slot : null);
+      place(slotEls.tips, layoutView === 'help' ? layout.slot : null);
+      place(fpsEl, layout.fps);
+    },
+    relabel() {
+      own.relabel();
+      for (const slot of Object.values(slots)) slot.relabel();
+    },
+    dispose() {
+      hud.remove();
+    },
+  };
+}

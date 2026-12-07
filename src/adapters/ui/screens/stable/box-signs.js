@@ -1,0 +1,94 @@
+// Signs at the boxes of the aisle (STA-016a): the name of the horse on the name board, or - at a
+// free box - the symbol and the short text of its move-in condition at the door, so that the board
+// stays empty (STA-025b). `signContents` and `boardCorners` are pure; `createBoxSigns` puts the
+// DOM elements over the picture (pointer-events: none, so a tap hits the box behind, rule 4).
+import { BOX_COUNT } from '../../../../domain/stable/boxes.js';
+import { BOARD_WINDOW } from '../../../view3d/stable/decor-plan.js';
+import { boxLayout } from '../../../view3d/stable/layout.js';
+import { displayName } from '../../../../application/horse-service.js';
+import { createIcon } from './stable-icons.js';
+
+const CONDITION_KEY = { course: 'free.course', badges: 'free.badges', cared: 'free.cared' };
+
+/**
+ * What every box shows: `{ box, kind: 'name'|'free', text, icon, anchor }`; `anchor` names the
+ * scene anchor the sign sits at ('sign' on the board, 'door' for a free box). `boxes` is
+ * `stableView(store).boxes`; `t` translates.
+ */
+export function signContents(boxes, t) {
+  return boxes.map(({ box, condition, horse }) => {
+    if (horse) {
+      return {
+        box,
+        kind: 'name',
+        text: displayName(horse, t(horse.nameKey)),
+        icon: null,
+        anchor: 'sign',
+      };
+    }
+    const key = condition ? CONDITION_KEY[condition.kind] : null;
+    return {
+      box,
+      kind: 'free',
+      text: key ? t(`stable.${key}`, { n: condition.value }) : '',
+      icon: key ? `free-${condition.kind}` : null,
+      anchor: 'door',
+    };
+  });
+}
+
+/** The four corners of the name board of a box in the world (the front plate at z = zMax). */
+export function boardCorners(box) {
+  const { x0 } = boxLayout(box);
+  const { dx0, dx1, y0, y1, zMax } = BOARD_WINDOW;
+  return [
+    { x: x0 + dx0, y: y0, z: zMax },
+    { x: x0 + dx1, y: y0, z: zMax },
+    { x: x0 + dx1, y: y1, z: zMax },
+    { x: x0 + dx0, y: y1, z: zMax },
+  ];
+}
+
+/**
+ * The sign elements inside `container`. `update(boxes)` writes the content (and reads the anchors
+ * of the scene once: they do not move), `place({ shown })` projects them for the current camera
+ * (call it every frame); signs only show in the aisle (`shown`) and while their anchor is in view.
+ */
+export function createBoxSigns({ container, h, scene, t }) {
+  const els = Array.from({ length: BOX_COUNT }, (_, i) =>
+    h('div', { class: 'box-sign', dataset: { boxSign: String(i + 1) }, hidden: true }),
+  );
+  container.append(...els);
+  let contents = [];
+  let anchors = [];
+
+  return {
+    update(boxes) {
+      contents = signContents(boxes, t);
+      anchors = contents.map((c) => scene.anchors(c.box)[c.anchor]);
+      contents.forEach((c, i) => {
+        const el = els[i];
+        el.dataset.kind = c.kind;
+        el.classList.toggle('is-free', c.kind === 'free');
+        el.replaceChildren(
+          ...(c.icon ? [createIcon(c.icon)] : []),
+          h('span', { class: 'box-sign-text' }, c.text),
+        );
+      });
+    },
+    place({ shown }) {
+      els.forEach((el, i) => {
+        const anchor = anchors[i];
+        const p = shown && anchor ? scene.project(anchor) : null;
+        el.hidden = !p?.visible;
+        if (!p?.visible) return;
+        el.style.left = `${Math.round(p.x)}px`;
+        el.style.top = `${Math.round(p.y)}px`;
+        el.style.transform = 'translate(-50%, -50%)';
+      });
+    },
+    dispose() {
+      for (const el of els) el.remove();
+    },
+  };
+}
