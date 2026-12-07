@@ -1,7 +1,7 @@
 ---
 id: STA-016b
 title: Streicheln mit der Hand und Pflege-Rahmen – Hand am Zeiger, Auswahlen, vollständiger Pflege-Weg
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -317,6 +317,11 @@ Körperstellen:
 ## Offene Punkte
 - Optik (Größe und Bewegung des Hand-Symbols, Stupsen, Staub und Stroh) nimmt Zoe am echten Gerät ab.
 - Timing-Smokes (P5, G2, G3, W8) laufen mit Software-Rendering; die Grenzen sind großzügig gewählt, bei Flackern zuerst die Messwerte im Anhang der Mini-Spec prüfen.
+- (Review 2026-12-07, medium) Der automatische Bürstenstrich springt am Anfang und Ende um einen halben Strich.
+- (Review 2026-12-07, medium) Dunkle Symbole der Pflegesachen sind auf dunklem Fell schwer zu sehen.
+- (Review 2026-12-07, medium) Eine gewählte Pflegesache zeigt bei Touch keinen sichtbaren Auswahl-Zustand.
+- (Review 2026-12-07, medium) Der W8-Smoke prüft nur die ersten 3 s des Laufs.
+- (Review 2026-12-07, important) Während eines Pflege-Laufs gibt es bei Touch keinen „Zurück"-Knopf; entschieden wird das in STA-020 (Notiz dort).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 6, 7, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26,
@@ -346,6 +351,6 @@ Körperstellen:
 
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
+- [x] Quality Gates grün, Review ohne blocker/major
 - [x] Konzept/Doku nachgezogen
 - [ ] PR/MR gemerged

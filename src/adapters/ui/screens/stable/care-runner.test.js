@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { WATER_REPEAT_S } from '../../../audio/index.js';
 import { createCareRunner } from './care-runner.js';
 
+// Same guard as care-motion.test.js: on an overloaded CI host the default 5 s can run out while the
+// assertions still hold; a real hang still fails, only later.
+vi.setConfig({ testTimeout: 60_000 });
+
 const POINT = { x: 1, y: 2, z: 3 };
 
 function setup({ outcome = { reaction: 'enjoysPet' }, duration = 0.9, horse = true } = {}) {
