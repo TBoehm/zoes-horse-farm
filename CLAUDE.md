@@ -62,3 +62,9 @@ Begrenzung der Prüfschleife (Entscheidung des Users 2026-12-06):
   macht Zoe am echten Gerät.
 - Nachweise: Im Ticket nennt jedes Akzeptanzkriterium den Test, Smoke oder das Prüf-Skript, das es
   belegt. Gemessene Zahlen stehen nur im Anhang der Mini-Spec oder im PR, nicht im Ticket-Text.
+
+Zielgerät (Entscheidung des Users 2026-12-07):
+
+- Optimiert wird für das Tablet. Bestehende Smartphone-Smoke-Tests bleiben, solange sie grün sind.
+- Befunde, die nur das Smartphone betreffen und `medium` oder kleiner sind, dürfen nebenbei behoben
+  werden, lösen aber allein keine neue QA-/Review-Runde aus; sonst stehen sie unter „Offene Punkte".
