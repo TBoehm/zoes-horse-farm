@@ -961,8 +961,7 @@ in einer Abschlussrunde behoben:
   Smoke rot, und STA-017 darf `stable.spec.js` nicht ändern (Datei-Ownership). Behoben: Der Smoke prüft nur noch, dass die Buttons dieses Tickets enthalten sind und die Regeln einhalten.
 
 Aus Review-Runde 3, nicht blockierend:
-- medium: SRT-Regel 43 bekommt den Satz zur Größe (Pferd oder Pony) nicht, obwohl der Scope ihn
-  diesem Ticket zuweist; deshalb ist „Konzept/Doku nachgezogen" nicht abgehakt.
+- Behoben in der Abschlussrunde: SRT-Regel 43 trägt den Satz zur Größe (Pferd oder Pony).
 - medium: Drei Kriterien nannten nur `stable.spec.js` als Nachweis, die Smoke deckt sie aber nur
   teilweise (Lautstärke der Atmosphäre, normales Schließen und Ende im Hintergrund, Tipp direkt
   auf das Pferd); beim Abhaken sind die tatsächlichen Nachweise ergänzt (audio.test.js,
@@ -997,6 +996,15 @@ Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze v
   für eine sichtbare Beschriftung. Ausnahme bestätigt.
 - Die übrigen Punkte (medium, minor, nitpick) bleiben wie oben aufgelistet offen; die Abnahme der
   Optik macht Zoe am echten Gerät. SRT-Regel 43 trägt jetzt den Satz zur Größe (medium behoben).
+
+- Koordinator-Entscheid 2026-12-07, Ergebnis der QA der Abschlussrunde (nicht blockierend, offen):
+  - medium: `overflow-wrap: anywhere` am Bedingungstext freier Boxen darf ein langes Wort mitten im
+    Wort trennen, wenn die Schrift des Geräts breiter ist („Auszeichnungen"); die neue Smoke erkennt
+    das nicht. Auf Zoes Tablet prüfen; sonst Umbruch nur zwischen Wörtern und Breite in em.
+  - minor: Die Breite des Schilds freier Boxen ist fest, die Schrift wächst mit dem Fenster; auf
+    großen Bildschirmen bricht auch ein kurzer Text um.
+  - minor: Die Kontrast-Prüfung überspringt still Buttons ohne Stall-Attribut; ein eigener Button
+    dieses Tickets ohne Attribut fiele dort nicht mehr auf.
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 20, 23, 26, 28, 30,
@@ -1042,7 +1050,7 @@ Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze v
 
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-  (Der Koordinator hakt nach dem QA-Lauf der Abschlussrunde ab; siehe „Offene Punkte".)
+- [x] Quality Gates grün, Review ohne blocker/major
+  (Koordinator 2026-12-07: QA der Abschlussrunde ohne blocker/major; alle fünf Gates grün.)
 - [x] Konzept/Doku nachgezogen
 - [ ] PR/MR gemerged
