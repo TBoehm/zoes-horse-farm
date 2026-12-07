@@ -106,6 +106,7 @@ function penalties(rig, f, res) {
     }
   }
 }
+
 /** Residuals of a goal for the four angles `dof`. */
 function residuals(rig, goal, dof, scratch, res) {
   res.length = 0;

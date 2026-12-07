@@ -369,7 +369,8 @@ Abnahme der Optik macht Zoe am echten Gerät.
 ### Grenzen
 - [ ] Ein ruhig und vereinfacht dargestelltes Pferd führt keine Pflege-Bewegung aus und wendet den
   Kopf nicht zu Krippe oder Tränke. Es kostet weiter keinen Rechenaufwand je Bild (Regeln 9, 15;
-  Nachweis: Unit-Test care-motion.test.js).
+  Nachweis: Unit-Tests care-motion.test.js und care-calm.test.js, dort der Zähler auf
+  `stepCareMotion`).
 - [ ] Das Reitpferd bewegt sich auf dem Reitplatz wie vor diesem Ticket. Dort gibt es keine
   Pflege-Bewegungen (Regel 15, SRT-Regel 24; Nachweis: bestehende Unit-Tests der Reitbewegung und
   Smoke ride.spec.js).
@@ -383,10 +384,10 @@ Abnahme der Optik macht Zoe am echten Gerät.
   stable-appearance.spec.js).
 
 ## Offene Punkte
-Stand 2026-12-07 (Umsetzung, vor der QA-Runde). Gemessene Zahlen stehen im PR, nicht hier.
+Stand 2026-12-07 (nach Review-Runde 2, Fixes der Runde 3). Gemessene Zahlen stehen im PR, nicht hier.
 - Nachweise je Akzeptanzkriterium: alle Unit-Nachweise stehen in `care-motion.test.js` (Stehen,
   Zeigen, Fressen, Trinken, Erreichen, Hufe, Reaktionen, Grenzen je Bild, Durchdringen, Kopf zum
-  Kind) , `care-calm.test.js` (ruhige Stufe, Zähler auf `stepCareMotion`) und `care-warm.test.js` (Löser nicht im Bild); Reitpferd und Koppel
+  Kind), `care-calm.test.js` (ruhige Stufe, Zähler auf `stepCareMotion`) und `care-warm.test.js` (Löser nicht im Bild); Reitpferd und Koppel
   belegen `ride-guard.test.js` und die bestehenden Tests, Layout-Invarianten die Layout-Tests aus
   STA-012/013a; Smoke über das Gate `smoke`.
 - Nicht im Test, nur Bildfolgen im PR: Anmutung (Hufhaltung beim Huf geben: Röhrbein nicht
@@ -398,6 +399,18 @@ Stand 2026-12-07 (Umsetzung, vor der QA-Runde). Gemessene Zahlen stehen im PR, n
   eher nach Scharren aus (Röhrbein hängt nach vorn statt waagerecht nach hinten); beim Trinken zeigt
   sich eine Falte am Halsansatz vor der Schulter (Pferd); das Kauen ist im Nahbild klein; das
   Stupsen zeigt sich im Seitenbild als Nicken.
+- Entscheidung des Koordinators offen (bitte mit Datum hier eintragen): (a) A9 wird mit 0,12 m statt
+  0,3 m geprüft (Blickpunkt `mangerLook` liegt 0,12 m über dem Heu; A6 trennt die Haltungen mit
+  ≥ 0,25 m weiter); (b) die bestehenden Tests `ride-guard.test.js` (summiert den neuen, festen
+  Knochen `jaw` nicht mit) und `stable-horses.test.js` (Dauer von `emote` > 0 statt Platzhalter 0)
+  wurden gegen das „darf nicht" der Mini-Spec geändert; alle früheren Knochen bleiben festgenagelt.
+- Offen für Zoes Abnahme am Gerät: „Kopf zur Tränke" liest sich im Nahbild, besonders beim Pony,
+  eher als „schaut zur Wand oder zum Heu" denn als „durstig" (der Blickpunkt liegt 0,55 m über dem
+  Wasser); falls geändert: kleineres `up` (etwa 0,35 m) und etwas weniger `ahead`, dabei der Test
+  „Kopf bleibt sichtbar" (≥ 15 %) halten.
+- Offen: Der kalte Löser braucht beim Bau des ersten Pferds einer Größe etwa 180–190 ms (Node); auf
+  dem Tablet messen. Falls sichtbar ruckelt: beide Größen beim Bau der Stall-Szene vorab lösen oder
+  die Winkel als Konstanten mit Gleichheits-Test ausliefern.
 - Abweichungen von der Mini-Spec: siehe `docs/specs/pferdestall/STA-011-pflege-bewegung.md`
   (Abschnitt „Abweichungen der Umsetzung").
 

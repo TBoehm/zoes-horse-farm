@@ -29,7 +29,7 @@ import { profileFor } from './profile.js';
 import { NECK_PITCH_SPLIT, NECK_YAW_SPLIT } from './care-neck.js';
 
 /** Duration of the seven reactions in s (the movement; the shine of `content` is not counted). */
-export const REACTIONS = Object.freeze({
+export const REACTION_DURATIONS_S = Object.freeze({
   content: 3.2,
   nudge: 2.4,
   snort: 1.2,
@@ -45,6 +45,9 @@ export const HOOF_LEGS = Object.freeze({ hoofFL: 0, hoofFR: 1, hoofHL: 2, hoofHR
 const POSTURE_OMEGA = 4; // 1/s: critically damped, 95 % after about 1.2 s
 const EAR_OMEGA = 10;
 const REACTION_BLEND_S = 0.3; // a new reaction fades the running one out
+// a reaction that replaces the posture (drinking) leaves the pose of the water more slowly: its
+// weight moves the whole neck, so the fade stays within the limits per frame
+const BLEND_FADE_S = 1.2;
 const STAND = Object.freeze({
   turnEvery: [5, 12],
   turnFor: [2, 4],
@@ -73,11 +76,13 @@ const HOOF = Object.freeze({ up: 0.7, down: 0.6, front: 0.35, hind: 0.3 });
 const rand = (rng, [a, b]) => a + (b - a) * rng();
 const bump = (t, a, b, rise, fall) => smoothstep(a, a + rise, t) * (1 - smoothstep(b - fall, b, t));
 
-/** A new care motion for a horse of `size`; `rng` gives the chance (a function 0..1), `goal(name)` the four angles of the pose for 'hay', 'water', 'mangerLook', 'troughLook' or 'camera'. */
+/**
+ * A new care motion for a horse of `size`; `rng` gives the chance (a function 0..1), `goal(name)`
+ * the four angles of the pose for 'hay', 'water', 'mangerLook', 'troughLook' or 'camera'.
+ */
 export function createCareMotion({ size = 'horse', rng, goal }) {
   const c = {
     goal,
-    size: size === 'pony' ? 'pony' : 'horse',
     rng,
     t: 0,
     want: { head: null, eating: false, leg: -1 },
@@ -86,7 +91,7 @@ export function createCareMotion({ size = 'horse', rng, goal }) {
     ear: [EAR_REST.x, 0, 0, EAR_REST.x, -0.15 * Math.sin(1), 0].map((x) => createSpring(x)),
     earsTarget: [0, 0, 0, 0, 0, 0],
     base: [0, 0, 0, 0],
-    acc: {},
+    acc: { blends: [] },
     jaw: createSpring(0),
     jawSide: createSpring(0),
     stand: { next: rand(rng, STAND.turnEvery), turnT: -1, turnDur: 0, amp: 0 },
@@ -133,14 +138,19 @@ export function setCareWant(c, care = {}) {
 
 /** The duration of a reaction in s; 0 for anything that is not one of the seven. */
 export function reactionDuration(kind) {
-  return typeof kind === 'string' && Object.hasOwn(REACTIONS, kind) ? REACTIONS[kind] : 0;
+  return typeof kind === 'string' && Object.hasOwn(REACTION_DURATIONS_S, kind)
+    ? REACTION_DURATIONS_S[kind]
+    : 0;
 }
 
 /** Starts a reaction (the running one fades out) and returns its duration; 0 and nothing for others. */
 export function startReaction(c, kind) {
   const duration = reactionDuration(kind);
   if (!duration) return 0;
-  if (c.reaction) c.fading.push({ ...c.reaction, fade: 0 });
+  if (c.reaction) {
+    const fadeS = c.reaction.kind === 'drink' ? BLEND_FADE_S : REACTION_BLEND_S;
+    c.fading.push({ ...c.reaction, fade: 0, fadeS });
+  }
   c.reaction = { kind, t: 0, duration };
   // a round of eating ends with the start of a reaction (no chance is used: the horse goes on as the
   // same horse without the reaction would, so it ends in the same pose)
@@ -151,15 +161,13 @@ export function startReaction(c, kind) {
   return duration;
 }
 
-const goalDof = (c, name) => c.goal(name);
-
 /** The posture (the four angles) that the standing and pointing ask for now, before the springs. */
 function basePosture(c, dt, into) {
   into.fill(0);
   const head = c.want.head;
-  if (head === 'manger') copy(into, goalDof(c, 'mangerLook'));
-  else if (head === 'trough') copy(into, goalDof(c, 'troughLook'));
-  else if (head === 'camera') copy(into, goalDof(c, 'camera'));
+  if (head === 'manger') copy(into, c.goal('mangerLook'));
+  else if (head === 'trough') copy(into, c.goal('troughLook'));
+  else if (head === 'camera') copy(into, c.goal('camera'));
   else stand(c, dt, into);
   return into;
 }
@@ -234,6 +242,12 @@ function eatRound(c, dt) {
         r.chewFor = rand(c.rng, EAT.chewFor);
       }
     }
+  } else if (r.phase !== 'up' && !may) {
+    // whatever the care wants now (no eating, the camera, a hoof) ends the round at once: the springs
+    // bring the head back smoothly
+    r.phase = 'up';
+    r.t = 0;
+    r.want = 0;
   } else {
     r.t += dt;
     if (r.phase === 'down') {
@@ -377,7 +391,7 @@ export function stepCareMotion(c, dt) {
 
   // the posture: the base, and the pose of the hay while a round of eating goes on
   const e = clamp(c.round.e.x, 0, 1);
-  const hay = e > 1e-6 || c.round.phase !== 'idle' ? goalDof(c, 'hay') : base;
+  const hay = e > 1e-6 || c.round.phase !== 'idle' ? c.goal('hay') : base;
   const bite =
     c.round.phase === 'bite' ? 0.04 * Math.sin((Math.PI * c.round.t) / EAT.biteS) ** 2 : 0;
   for (let i = 0; i < 4; i++) {
@@ -388,11 +402,10 @@ export function stepCareMotion(c, dt) {
 
   // the reactions: the running one and the ones that fade out
   const acc = c.acc;
-  acc.relaxed = acc.dP = acc.dY = acc.dp = acc.dq = acc.jaw = acc.flare = acc.blendE = 0;
+  acc.relaxed = acc.dP = acc.dY = acc.dp = acc.dq = acc.jaw = acc.flare = 0;
   acc.chew = 0;
   acc.kill = 1;
-  acc.blend = null;
-  acc.blendK = 1;
+  acc.blends.length = 0;
   const add = (r, weight) => {
     const sample = reactionSample(r.kind, r.t, c.sample);
     acc.relaxed = Math.max(acc.relaxed, sample.ear * weight);
@@ -404,11 +417,10 @@ export function stepCareMotion(c, dt) {
     acc.flare = Math.max(acc.flare, sample.flare * weight);
     acc.kill = Math.min(acc.kill, mix(1, sample.jawGain, weight));
     if (r.kind === 'chew') acc.chew = Math.max(acc.chew, sample.chew * weight);
-    if (sample.blend && sample.blendE * weight > acc.blendE) {
-      acc.blend = sample.blend;
-      acc.blendE = sample.blendE * weight;
-      acc.blendK = sample.blendK;
-    }
+    // blends are mixed one after the other (the fading ones first), so that a cut-off blend and the
+    // new one cross-fade without the strongest one switching
+    if (sample.blend && sample.blendE * weight > 0)
+      acc.blends.push({ name: sample.blend, e: sample.blendE * weight, k: sample.blendK });
   };
   if (c.reaction) {
     c.reaction.t += dt;
@@ -418,8 +430,8 @@ export function stepCareMotion(c, dt) {
   c.fading = c.fading.filter((f) => {
     f.t += dt;
     f.fade += dt;
-    if (f.fade >= REACTION_BLEND_S || f.t >= f.duration) return false;
-    add(f, 1 - smoothstep(0, REACTION_BLEND_S, f.fade));
+    if (f.fade >= f.fadeS || f.t >= f.duration) return false;
+    add(f, 1 - smoothstep(0, f.fadeS, f.fade));
     return true;
   });
 
@@ -434,16 +446,16 @@ export function stepCareMotion(c, dt) {
   const jawSide = g * CHEW.side * Math.sin(c.chewPhase * 0.5);
 
   // a reaction that goes to the pose of a target (drinking) replaces the posture
-  if (acc.blend) {
-    let to = goalDof(c, acc.blend);
-    if (acc.blend === 'water' && acc.blendK < 1) {
-      const above = goalDof(c, 'troughLook');
-      to = to.map((v, k) => mix(above[k], v, acc.blendK));
+  for (const b of acc.blends) {
+    let to = c.goal(b.name);
+    if (b.name === 'water' && b.k < 1) {
+      const above = c.goal('troughLook');
+      to = to.map((v, k) => mix(above[k], v, b.k));
     }
-    P = mix(P, to[0], acc.blendE);
-    Y = mix(Y, to[1], acc.blendE);
-    p = mix(p, to[2], acc.blendE);
-    q = mix(q, to[3], acc.blendE);
+    P = mix(P, to[0], b.e);
+    Y = mix(Y, to[1], b.e);
+    p = mix(p, to[2], b.e);
+    q = mix(q, to[3], b.e);
   }
   P += acc.dP;
   Y += acc.dY;

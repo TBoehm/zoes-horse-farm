@@ -1,28 +1,43 @@
 // The poses of the head are solved when the stable horse is built, never in a frame of the animation
 // (STA-011). This file is its own test module, so no other test has warmed the memo before.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createCareMotion, setCareWant, stepCareMotion } from './care-motion.js';
 import { DT, HALT, makeStableHorse } from './care-check.js';
-import { solveGoal } from './care-solve.js';
 
 const GOALS = ['hay', 'water', 'mangerLook', 'troughLook', 'camera'];
 
+// A solve is counted, not timed (timing would flake on a loaded machine): the solver memoizes, so
+// every cold solve returns a result object that no earlier call returned.
+const seen = vi.hoisted(() => new Set());
+vi.mock('./care-solve.js', async (importOriginal) => {
+  const real = await importOriginal();
+  return {
+    ...real,
+    solveAllGoals: (size) => {
+      real.solveAllGoals(size);
+      for (const name of GOALS) seen.add(real.solveGoal(size, name));
+    },
+    solveGoal: (...args) => {
+      const result = real.solveGoal(...args);
+      seen.add(result);
+      return result;
+    },
+  };
+});
+
 describe('the poses of the head', () => {
-  it('are ready (memoized) as soon as a stable horse exists, and a frame does not solve', () => {
+  it('are all solved when the stable horse is built, and no frame or call after that solves', () => {
     const th = makeStableHorse({ size: 'pony', seed: 4 });
-    for (const goal of GOALS) {
-      const t0 = performance.now();
-      solveGoal('pony', goal);
-      // a cold solve takes tens of ms, a lookup microseconds
-      expect(performance.now() - t0, goal).toBeLessThan(5);
-    }
+    // the five poses of the pony (hay, water, mangerLook, troughLook, camera) exist now
+    expect(seen.size).toBe(5);
     th.horse.setCare({ head: 'trough', eating: true });
     th.horse.emote('drink');
-    for (let i = 0; i < 30; i++) {
-      const t0 = performance.now();
-      th.horse.update(DT, HALT);
-      expect(performance.now() - t0, `frame ${i}`).toBeLessThan(20);
-    }
+    for (let i = 0; i < 600; i++) th.horse.update(DT, HALT);
+    th.horse.setCare({ head: 'manger' });
+    th.horse.emote('nudge');
+    th.horse.setCare({ head: 'camera' });
+    for (let i = 0; i < 300; i++) th.horse.update(DT, HALT);
+    expect(seen.size).toBe(5);
     th.horse.dispose();
   });
 

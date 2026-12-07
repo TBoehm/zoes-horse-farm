@@ -1,10 +1,12 @@
 // Measuring helpers for the tests of the care motion (STA-011): a real stable horse at its place in
 // box 1 of the stable layout, its baked vertices in the world, the obstacles of the box, the mouth, the
-// hooves and the bone angles. Used by the care tests and by the picture script only; no production code imports it. It has no state outside the horses that it makes.
+// hooves and the bone angles. Used by the care tests and by the picture script only; no production
+// code imports it. It has no state outside the horses that it makes.
 import * as THREE from 'three';
 import { TORSO_Z0, TORSO_Z1, bitRingPoint, torsoSection } from './geometry.js';
 import { bakeSkinnedGeometry } from './calm-geometry.js';
 import { buffers, measureFit, vertexFamilies } from './blanket-check.js';
+import { HEAD_HULL } from './care-rig.js';
 import { createHorse } from './index.js';
 import { profileFor, restPoint } from './profile.js';
 import { headPoint } from './skeleton.js';
@@ -314,14 +316,7 @@ export function foreLegDistance(size, x, z) {
 }
 
 /** Half-height of the forehead at the head position s (m, from the hull of the head in care-rig.js). */
-const FOREHEAD = [
-  [0.0, 0.085],
-  [0.14, 0.108],
-  [0.3, 0.09],
-  [0.4, 0.073],
-  [0.56, 0.066],
-  [0.625, 0.046],
-];
+const FOREHEAD = HEAD_HULL.map(([s, , forehead]) => [s, forehead]);
 const foreheadAt = (s) => {
   for (let i = 1; i < FOREHEAD.length; i++) {
     const [s1, f1] = FOREHEAD[i];

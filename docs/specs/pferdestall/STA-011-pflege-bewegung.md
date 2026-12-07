@@ -149,5 +149,12 @@ Alle Unit-Nachweise in `src/adapters/view3d/horse/care-motion.test.js` (60 fps, 
 - Ohren haben 6 Werte (x, y, z je Ohr); der Kiefer ist der 42. Knochen `jaw`. `ride-guard.test.js`
   summiert den Kiefer nicht mit (er existierte beim Start-Commit nicht); der Reit- und Koppel-Ablauf ist
   sonst bitgleich.
+- Runde 3 (Review): Eine laufende Fress-Runde endet sofort (Phase `up`), sobald `eating` ausgeschaltet,
+  der Kopf zur Kamera gewünscht oder ein Huf verlangt wird (A2, A36, A41). `drink` verlässt die
+  Wasser-Haltung über 1,2 s statt 0,3 s, und Mischungen wirken nacheinander statt „die stärkste
+  gewinnt" (A34: jede Reaktion von jeder anderen unterbrochen, Stupsen im Kauen, Huf während Krippe).
+- Hufhaltung beim Huf geben weicht von der Entscheidung der Spec ab: Das Röhrbein steht nicht
+  waagerecht nach hinten, der Unterarm zeigt nach vorn unten (wirkt eher wie Scharren). Offen für
+  Zoes Abnahme (siehe Ticket „Offene Punkte"); für STA-014b/STA-019 relevant.
 - Tests liegen in `care-motion.test.js` und `care-calm.test.js` (Zähler per `vi.mock`) unter `view3d/horse/`.
 

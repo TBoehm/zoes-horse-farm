@@ -126,7 +126,7 @@ function entries(flags) {
 }
 
 /** Runs `seconds` and counts the maxima of the jaw above 0.03 rad. */
-function jawMaxima(th, seconds) {
+function jawMaxima(th, seconds, each) {
   let maxima = 0;
   let prev = 0;
   let rising = false;
@@ -138,6 +138,7 @@ function jawMaxima(th, seconds) {
       rising = false;
     }
     prev = jaw;
+    each?.();
   });
   return maxima;
 }
@@ -325,19 +326,7 @@ describe.each(SIZES)('pointing, eating and drinking (%s)', (size) => {
     const th = makeStableHorse({ size, seed: 3 });
     th.horse.setCare({ eating: true });
     const inHay = [];
-    let maxima = 0;
-    let prev = 0;
-    let rising = false;
-    simulate(th, 120, () => {
-      inHay.push(dist(mouthLocal(th), T.hay) <= 0.05);
-      const jaw = th.horse.bones.jaw.rotation.x;
-      if (jaw > prev) rising = true;
-      else if (rising && jaw < prev && prev > 0.03) {
-        maxima++;
-        rising = false;
-      }
-      prev = jaw;
-    });
+    const maxima = jawMaxima(th, 120, () => inHay.push(dist(mouthLocal(th), T.hay) <= 0.05));
     expect(entries(inHay)).toBeGreaterThanOrEqual(2);
     expect(maxima).toBeGreaterThanOrEqual(4);
     th.horse.dispose();
@@ -394,6 +383,23 @@ function record(th, seconds) {
     }),
   );
   return frames;
+}
+
+/** Runs until the muzzle is in the hay (a round of eating is at the hay); false after `limit` s. */
+function runUntilInHay(th, size, limit = 60) {
+  const hay = careRig(size).targets.hay;
+  for (let i = 0; i < limit * 60; i++) {
+    simulate(th, 1 / 60);
+    if (dist(mouthLocal(th), hay) <= 0.05) return true;
+  }
+  return false;
+}
+
+/** Runs until the muzzle has been at the hay for `extra` s (into the chewing of the round). */
+function runIntoChewing(th, size, extra = 2.5) {
+  if (!runUntilInHay(th, size)) return false;
+  simulate(th, extra);
+  return true;
 }
 
 /** The rotations of all bones but the mane (it swings after the head and settles slowly). */
@@ -561,6 +567,24 @@ describe.each(SIZES)('the seven reactions (%s)', (size) => {
     th.horse.dispose();
   });
 
+  it('full: a horse that is at the hay leaves it without a jump and stops chewing (A29)', () => {
+    const th = fresh();
+    th.horse.setCare({ eating: true });
+    expect(runIntoChewing(th, size)).toBe(true);
+    const hay = careRig(size).targets.hay;
+    th.horse.emote('full');
+    const frames = [];
+    simulate(th, 2, (i) => {
+      frames.push({ a: headAngles(th) });
+      if (i / 60 >= 0.3) expect(Math.abs(th.horse.bones.jaw.rotation.x)).toBeLessThanOrEqual(0.005);
+    });
+    expect(dist(mouthLocal(th), hay)).toBeGreaterThan(0.05);
+    for (let i = 1; i < frames.length; i++)
+      for (let k = 0; k < 12; k++)
+        expect(Math.abs(frames[i].a[k] - frames[i - 1].a[k])).toBeLessThanOrEqual(0.06);
+    th.horse.dispose();
+  });
+
   it('is friendly: the poll stays high and the ears forward except while drinking (A30)', () => {
     const rig = careRig(size);
     for (const kind of KINDS.filter((k) => k !== 'drink')) {
@@ -672,15 +696,83 @@ describe.each(SIZES)('limits per frame (%s)', (size) => {
     }
   });
 
+  it('lets every reaction cut off every other one within the limits, also drink at the water (A34)', () => {
+    for (const first of KINDS) {
+      for (const second of KINDS) {
+        // 0.6 s: early in the first one, 2.5 s: drink is at the water, 3.5 s: late in the first one
+        for (const cut of [0.6, 2.5, 3.5]) {
+          const th = makeStableHorse({ size, seed: 15 });
+          simulate(th, 2);
+          th.horse.emote(first);
+          simulate(th, cut);
+          th.horse.emote(second);
+          checkFrames(record(th, 5), `${first}@${cut}->${second}`);
+          th.horse.dispose();
+        }
+      }
+    }
+  }, 120000);
+
+  it('lets a reaction cut off a running round of eating, and a hoof the manger, within the limits (A34)', () => {
+    for (const kind of KINDS) {
+      const th = makeStableHorse({ size, seed: 3 });
+      th.horse.setCare({ eating: true });
+      expect(runIntoChewing(th, size), kind).toBe(true);
+      th.horse.emote(kind);
+      checkFrames(record(th, 6), `chewing->${kind}`);
+      th.horse.dispose();
+    }
+    const th = makeStableHorse({ size, seed: 15 });
+    th.horse.setCare({ head: 'manger' });
+    simulate(th, 5);
+    th.horse.setCare({ hoof: 'hoofFL' });
+    checkFrames(record(th, 5), 'manger->hoof');
+    th.horse.dispose();
+  });
+
+  it('ends a running round of eating at once when eating stops, the camera or a hoof is wanted (A36)', () => {
+    const hay = careRig(size).targets.hay;
+    const endings = {
+      'eating:false': { eating: false },
+      'head:camera': { head: 'camera' },
+      hoof: { hoof: 'hoofFR' },
+      'all null': { head: null, eating: false, hoof: null },
+    };
+    for (const [label, care] of Object.entries(endings)) {
+      const th = makeStableHorse({ size, seed: 3 });
+      th.horse.setCare({ eating: true });
+      expect(runUntilInHay(th, size), label).toBe(true);
+      th.horse.setCare(care);
+      const frames = [];
+      let leftAt = -1;
+      simulate(th, 3, (i) => {
+        frames.push({ a: headAngles(th), l: legAngles(th) });
+        if (leftAt < 0 && dist(mouthLocal(th), hay) > 0.1) leftAt = i / 60;
+      });
+      expect(leftAt, `${label} leaves the hay`).toBeGreaterThanOrEqual(0);
+      expect(leftAt, `${label} leaves the hay in time`).toBeLessThanOrEqual(1.5);
+      for (let i = 1; i < frames.length; i++)
+        for (let k = 0; k < 12; k++)
+          expect(
+            Math.abs(frames[i].a[k] - frames[i - 1].a[k]),
+            `${label} ${i}`,
+          ).toBeLessThanOrEqual(LIMITS.neck);
+      th.horse.dispose();
+    }
+  });
+
   it('can be ended at any time by setCare to nothing and by setTier(calm) (A36)', () => {
     for (const kind of [...KINDS, 'hoof', 'manger', 'eating']) {
       for (const how of ['care', 'calm']) {
         const th = makeStableHorse({ size, seed: 17 });
         if (kind === 'hoof') th.horse.setCare({ hoof: 'hoofFR' });
         else if (kind === 'manger') th.horse.setCare({ head: 'manger' });
-        else if (kind === 'eating') th.horse.setCare({ eating: true });
-        else th.horse.emote(kind);
-        simulate(th, 2.2);
+        else if (kind === 'eating') {
+          // the round is running (the muzzle is in the hay) when the care ends
+          th.horse.setCare({ eating: true });
+          runUntilInHay(th, size);
+        } else th.horse.emote(kind);
+        if (kind !== 'eating') simulate(th, 2.2);
         if (how === 'care') th.horse.setCare({ head: null, eating: false, hoof: null });
         else {
           th.horse.setQuality('low');

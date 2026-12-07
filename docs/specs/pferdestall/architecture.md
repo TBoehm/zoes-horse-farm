@@ -96,7 +96,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | `view3d/resilience.js`, `view3d/world.js` (nur ergänzen, STA-004) | `detachFromLostContext`; `world.gpuObjects()` nennt auch die Material-Paare samt Texturen |
 | `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.js` (rein, STA-012), `stable-budget.test.js`; ab STA-025a `stable-asset-plan.js` (rein), ab STA-025b `decor-plan.js` (rein), `decor.js`, `baked-light.js` (rein) |
 | `view3d/assets/` (ab STA-025a) | `asset-loader.js` (`assetUrl` rein, einzige URL-Bildung; `loadAssets` rein mit eingespritztem `load`, Zeitlimit, nie ablehnend; `loadTexture` mit `TextureLoader`; `loadStableTier(level)`); ab STA-026 der Modell-Pfad (`GLTFLoader` + `MeshoptDecoder` per dynamischem `import()`, `toStableGeometry`) |
-| `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `care-look.js` (rein), `blanket.js`, `blanket-check.js` und `noise-reference.js` (nur für Tests; JS-Referenz des Shader-Rauschens), `care-motion.js` (rein) |
+| `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `care-look.js` (rein), `blanket.js`, `blanket-check.js` und `noise-reference.js` (nur für Tests; JS-Referenz des Shader-Rauschens), `care-motion.js` (rein; spielt nur die übergebenen Haltungen), `care-solve.js` (Löser, memoisiert), `care-rig.js` (Vorwärtsrechnung, Ziele), `care-neck.js` (Halsaufteilung, einzige Quelle); nur für Tests und Prüf-Skripte: `care-check.js` (Mess-Hilfen, wie `blanket-check.js`) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
 | `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `stable-places.js` (rein; Owner STA-016a: welche feste Datei in welchen Platz des HUD kommt), `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-pointer.js` (rein, ab der Umplanung 2026-12-06), `stable-icons.js`, `drag-ghost.js` |
 | `ui/` | `graphics-lost-overlay.js` (nur Stall; der Ritt-Bildschirm behält seinen bisherigen Hinweis), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
@@ -1152,13 +1152,18 @@ Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md
 Festlegungen zur Pflege-Bewegung (STA-011, Mini-Spec
 `docs/specs/pferdestall/STA-011-pflege-bewegung.md`; additiv zum Vertrag oben):
 
-- `horse/care-motion.js` (rein, kein three.js): Grundhaltung aus `head`/`eating` (Stehen mit
-  Kopfdrehung und Ohrenspiel, Zeigen zu Krippe, Tränke oder Kamera, Fress-Runden mit Zufall),
-  gehobener Huf und die sieben Reaktionen als Funktion der Zeit; Zeit über `dt`, Zufall über `rng`,
-  Konstanten sind Darstellungs-Konstanten. Die Haltungen zu den Zielen löst es einmal je Größe aus
-  `horse/care-rig.js` (Halskette aus `profile.rest`, Maul = Mitte der Gebiss-Ringe, Stirn, Ziele aus
-  `layout.js` und `closeShot` im Rahmen von `horse.object`; in jeder Box gleich). So folgen die
-  Haltungen jeder späteren Anpassung der Werte in `layout.js` ohne Änderung am Pferd.
+- `horse/care-motion.js` (rein, kein three.js, kein Löser): Grundhaltung aus `head`/`eating` (Stehen
+  mit Kopfdrehung und Ohrenspiel, Zeigen zu Krippe, Tränke oder Kamera, Fress-Runden mit Zufall;
+  ändern sich `eating`/`head`/`hoof`, endet eine laufende Runde sofort), gehobener Huf und die sieben
+  Reaktionen als Funktion der Zeit; Zeit über `dt`, Zufall über `rng`, Konstanten sind
+  Darstellungs-Konstanten. Die Haltungen zu den Zielen bekommt es als `goal(name)` (vier Winkel)
+  hineingereicht und spielt sie nur ab.
+- `horse/care-solve.js` (Levenberg–Marquardt, memoisiert) löst die Haltungen je Größe einmal, wenn
+  `index.js` das Stall-Pferd baut (`solveAllGoals(size)`, nie im Bild), aus `horse/care-rig.js`
+  (Halskette aus `profile.rest`, Maul = Mitte der Gebiss-Ringe, Stirn, Ziele aus `layout.js` und
+  `closeShot` im Rahmen von `horse.object`; in jeder Box gleich). So folgen die Haltungen jeder
+  späteren Anpassung der Werte in `layout.js` ohne Änderung am Pferd. `horse/care-neck.js` ist die
+  einzige Quelle der Halsaufteilung (`index.js` und `care-motion.js` nutzen sie).
 - Skelett: neuer Knochen `jaw` (Kind von `head`, Drehpunkt am Kiefergelenk), die untere Hälfte des
   Kopf-Lofts zum Maul hin ist weich an ihn gebunden; nur die Pflege-Bewegung dreht ihn (Kauen,
   Wiehern). In Ruhe bleibt er bei 0: Reitpferd, Koppel und ruhiges Mesh sehen aus wie vorher; 42

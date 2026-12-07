@@ -204,8 +204,8 @@ function makeNeck() {
 
 const HEAD_S0 = -0.04;
 const HEAD_S1 = 0.625;
-const HEADT = table([
-  // s, half width, forehead side, jaw side
+/** The head: s along the head, half width, forehead side, jaw side. */
+export const HEAD_ROWS = [
   [-0.04, 0.085, 0.07, 0.11],
   [0.0, 0.095, 0.085, 0.135],
   [0.06, 0.113, 0.1, 0.17],
@@ -217,7 +217,8 @@ const HEADT = table([
   [0.56, 0.086, 0.066, 0.084],
   [0.6, 0.08, 0.056, 0.074],
   [0.625, 0.068, 0.046, 0.064],
-]);
+];
+const HEADT = table(HEAD_ROWS);
 
 const headS = (u) => lerp(HEAD_S0, HEAD_S1, u);
 const headU = (s) => (s - HEAD_S0) / (HEAD_S1 - HEAD_S0);

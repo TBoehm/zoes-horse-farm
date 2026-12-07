@@ -18,7 +18,7 @@
 import { STABLE_LAYOUT, boxLayout } from '../stable/layout.js';
 import { hayShape, waterShape } from '../stable/props.js';
 import { closeShot } from '../stable/stable-camera.js';
-import { bitRingPoint } from './geometry.js';
+import { HEAD_ROWS, bitRingPoint } from './geometry.js';
 import { profileFor, restPoint } from './profile.js';
 import { HEAD, headPoint } from './skeleton.js';
 
@@ -44,15 +44,8 @@ export const LOOK_ABOVE_HAY_M = 0.12;
  */
 export const LOOK_TROUGH_M = Object.freeze({ up: 0.55, toward: 0.22, ahead: 0.3 });
 
-// Hull of the head (s along the head, half width, forehead side, jaw side), see HEADT in geometry.js.
-const HEAD_HULL = [
-  [0.0, 0.095, 0.085, 0.135],
-  [0.14, 0.124, 0.108, 0.195],
-  [0.3, 0.1, 0.09, 0.155],
-  [0.4, 0.084, 0.073, 0.106],
-  [0.56, 0.086, 0.066, 0.084],
-  [0.625, 0.068, 0.046, 0.064],
-];
+// Hull of the head (s along the head, half width, forehead side, jaw side): a few rows of HEADT.
+export const HEAD_HULL = HEAD_ROWS.filter(([s]) => [0, 0.14, 0.3, 0.4, 0.56, 0.625].includes(s));
 
 /** Spheres (radius in m, horse) along the neck: [bone of the chain that carries it, a, b, t, r]. */
 const NECK_SPHERES = [
