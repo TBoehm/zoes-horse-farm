@@ -14,7 +14,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-008](STA-008-web-reiteinheit.md) | Reiteinheit – Bedürfnisse entstehen durch Reiten, neue Pferde werden erkannt | in-review | web | p1 | M | 2 | STA-007 |
 | [STA-009](STA-009-web-pony-koerperbau.md) | Pony – kleiner Körperbau mit Pony-Merkmalen | in-review | web | p1 | L | 2 | STA-001, STA-005, SRT-016, SRT-017 |
 | [STA-010](STA-010-web-pflege-optik.md) | Pflege-Optik – Schmutz, Schweiß, nasses Fell, Decke, Sattel, Falbe | in-review | web | p1 | L | 2 | STA-001, STA-005, STA-009 |
-| [STA-011](STA-011-web-pflege-bewegung.md) | Pflege-Bewegung – Fressen, Trinken, Hufe geben, Reaktionen | ready-for-dev | web | p1 | L | 4 | STA-005, STA-009, STA-010, STA-012, STA-013a |
+| [STA-011](STA-011-web-pflege-bewegung.md) | Pflege-Bewegung – Fressen, Trinken, Hufe geben, Reaktionen | in-review | web | p1 | L | 4 | STA-005, STA-009, STA-010, STA-012, STA-013a |
 | [STA-012](STA-012-web-stall-szene.md) | Stall-Szene – Stallgasse, 8 Boxen, Waschplatz | in-review | web | p1 | L | 2 | STA-001, STA-004, STA-005 |
 | [STA-013a](STA-013a-web-stall-pferde-kamera.md) | Stall-Pferde und Kamera – Pferde in den Boxen, Gasse, Nahansicht, Satteln | in-review | web | p1 | L | 3 | STA-005, STA-009, STA-010, STA-012, STA-025b |
 | [STA-013b](STA-013b-web-stall-ablaeufe.md) | Stall-Abläufe – Trockenführen, Abspritzen, Einzug; Ruhe-Haltung im Bild | ready-for-dev | web | p1 | M | 4 | STA-013a, STA-011 |
