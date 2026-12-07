@@ -325,6 +325,10 @@ stehen im PR.
 - Mit available=true zeigt der Stall das Bedürfnis wieder (Hunger und Durst: Symbole, leere Krippe, wenig Wasser); Anzeige-Regel aus
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
   `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020.
+- Solange alle Pflege-Auswahlen ausgegraut sind, zeigt kein Smoke im Browser ein Bedürfnis-Symbol
+  (nur `stable-hud.test.js`). Mit diesem Ticket kommt der Browser-Nachweis zurück: der Test
+  „one symbol per open need" in `tests/smoke/stable.spec.js` prüft dann Hunger und Durst wieder
+  sichtbar (Koordinator-Hinweis 2026-12-07).
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

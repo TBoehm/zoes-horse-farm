@@ -139,10 +139,12 @@ test.describe('release 2: needs of greyed-out care', () => {
     }
 
     const first = await expectShownAsCaredFor();
-    // release 2: every care selection is greyed out, so nothing of it shows
-    for (const id of ['feed', 'groom', 'box', 'afterRide']) {
-      expect(first.buttons.find((b) => b.id === id).disabled, id).toBe(true);
-    }
+    // the rule only matters while at least one care selection is greyed out; the checks above
+    // follow each button, so a selection that becomes available lifts its part by itself
+    const greyed = ['feed', 'groom', 'box', 'afterRide'].filter(
+      (id) => first.buttons.find((b) => b.id === id)?.disabled === true,
+    );
+    expect(greyed.length).toBeGreaterThan(0);
     // petting goes the care path, which redraws the roster: the look stays
     await page.locator('[data-stable-button="pet"]').click();
     await settled(page);

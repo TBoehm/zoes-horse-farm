@@ -121,7 +121,7 @@ describe('presentHorse', () => {
       boxState: 'clean',
       canBedDown: true,
     };
-    expect(presentHorse(cared, ALL_OFF)).toEqual(cared);
+    expect(presentHorse(cared, ALL_OFF)).toBe(cared);
   });
 
   it('passes a free box (null) through', () => {
