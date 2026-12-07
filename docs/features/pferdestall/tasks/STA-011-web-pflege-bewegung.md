@@ -376,6 +376,12 @@ Abnahme der Optik macht Zoe am echten Gerät.
 - [ ] Die grasenden Pferde der Koppel bewegen sich wie vor diesem Ticket (SRT-Regel 3; Nachweis:
   bestehende Unit-Tests von grazing.js).
 
+- [ ] Aus STA-017 übernommen (Koordinator-Entscheid 2026-12-07): In „Aussehen/Name" (Kopf-Ziel
+  `camera`) dreht das Pferd bzw. Pony den Kopf so weit zum Kind, dass Stern, Blesse und Schnippe am
+  3D-Pferd in der Box zu sehen sind, in jeder Box, auch in Box 1 (Regel 11; Nachweis: Unit-Test mit
+  Sichtstrahl von der Nahkamera auf die Stirn bei gedrehtem Kopf, je Box, und Smoke
+  stable-appearance.spec.js).
+
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 15, 16, 17, 18, 19, 20 (dazu 12, 21, 26)
 - Springreiten-Trainer-Konzept:
