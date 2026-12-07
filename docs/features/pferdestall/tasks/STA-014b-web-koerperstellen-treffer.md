@@ -281,7 +281,10 @@ Striche und Ziehen (Strich-Auswertung; aus STA-014a hierher verschoben):
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: Belege H1 bis H16 und S1 bis S12
+  oben; `hit-volumes.test.js`, `stroke-gesture.test.js`, `pointer-surface.test.js` im Gate `test`)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Gate `full` grün – lint, format,
+  test, build, smoke; 2 Review-Runden durch frische Opus-Reviewer (Code, Standards), nach Runde 2
+  kein blocker/major offen)
+- [x] Konzept/Doku nachgezogen (Nachweis: Mini-Spec `docs/specs/pferdestall/STA-014b-koerperstellen-treffer.md` mit Anhang Messwerte; `docs/specs/pferdestall/architecture.md`, Vertrag `pick`/`spotPoints` und „Festlegungen zu Körperstellen-Treffern und Strich-Auswertung"; das Konzept braucht keine Änderung)
 - [ ] PR/MR gemerged
