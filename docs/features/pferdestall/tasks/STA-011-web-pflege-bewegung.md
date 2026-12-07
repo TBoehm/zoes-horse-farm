@@ -278,7 +278,7 @@ Abnahme der Optik macht Zoe am echten Gerät.
 - [x] Soll ein Pferd Durst zeigen und ist bei ihm kein Hunger offen, wendet es den Kopf zur Tränke
   und frisst trotzdem von Zeit zu Zeit am Heu (Regeln 9, 15; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A8)
 - [x] Soll ein Pferd weder Hunger noch Durst zeigen, hält es den Kopf nicht zu Krippe oder Tränke
-  gewandt; es bewegt sich wie beim Stehen im Stall (Regel 15; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A9/A2; Schwelle abweichend von der Mini-Spec, Entscheidung offen, siehe Offene Punkte (a))
+  gewandt; es bewegt sich wie beim Stehen im Stall (Regel 15; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A9/A2; Schwelle 0,18 m × Größenfaktor statt 0,3 m, Koordinator-Entscheid 2026-12-07, siehe Offene Punkte)
 - [x] Die Haltung beim Zeigen wirkt aufmerksam und freundlich: Der Kopf hängt nicht, die Ohren sind
   nicht angelegt. Das Pferd wirkt nicht traurig, vorwurfsvoll oder drängend (Regel 15; Nachweis:
   Unit-Test care-motion.test.js mit Grenzen für Kopfhöhe und Ohrenwinkel und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A10 (auch auf dem Weg zwischen den Zielen), Bildfolgen)
@@ -385,12 +385,15 @@ Abnahme der Optik macht Zoe am echten Gerät.
 
 ## Offene Punkte
 Stand 2026-12-07 (nach Review-Runde 3, Abhaken der Kriterien). Gemessene Zahlen stehen im PR, nicht hier.
-- Review: 3 Runden mit frischen Opus-Reviewern (Linsen Code, Standards, Optik). Nach Runde 3 bleiben
-  3 blockierende Befunde (blocker/major) offen; deshalb ist „Quality Gates grün, Review ohne
-  blocker/major“ nicht abgehakt. Grenze von 3 Runden erreicht: Der Koordinator entscheidet nach
-  CLAUDE.md (beheben, offener Punkt oder eigenes Ticket) und trägt die Entscheidung datiert hier ein.
-  Die drei Einzelbefunde und die nicht blockierenden Befunde der Runde 3 lagen beim Abhaken nicht
-  vor; sie gehören je als eine Zeile hierher (Nachtrag durch den Koordinator).
+- Review: 3 Runden mit frischen Opus-Reviewern (Linsen Code, Standards, Optik). Nach Runde 3 blieben
+  drei blockierende Befunde offen: die zwei unten und die fehlende Entscheidung zu den geänderten
+  Tests (eigene Zeile weiter unten). Koordinator-Entscheid 2026-12-07 (Grenze von 3 Runden): alle drei
+  erledigt. (1) Eine gemessene Löser-Zeit stand im Ticket-Text; sie steht jetzt nur im PR. (2) A9
+  prüfte nur „> 0,12 m“ Abstand zu den Blickpunkten, was Stehen und Zeigen kaum trennt; der Test
+  verlangt jetzt ≥ 0,18 m × Größenfaktor (die Mini-Spec nannte 0,3 m; diese Schwelle verfehlen Pferd
+  und Pony, weil `mangerLook` nur 0,12 m über dem Heu liegt).
+- Nicht blockierend aus Runde 3 (für später): Beim Trinken neigt sich der Kopf auf dem Weg zum
+  Wasser kurz zur Brust, bevor das Maul das Wasser erreicht.
 - Nachweise je Akzeptanzkriterium: alle Unit-Nachweise stehen in `care-motion.test.js` (Stehen,
   Zeigen, Fressen, Trinken, Erreichen, Hufe, Reaktionen, Grenzen je Bild, Durchdringen, Kopf zum
   Kind), `care-calm.test.js` (ruhige Stufe, Zähler auf `stepCareMotion`) und `care-warm.test.js` (Löser nicht im Bild); Reitpferd und Koppel
@@ -405,17 +408,17 @@ Stand 2026-12-07 (nach Review-Runde 3, Abhaken der Kriterien). Gemessene Zahlen 
   eher nach Scharren aus (Röhrbein hängt nach vorn statt waagerecht nach hinten); beim Trinken zeigt
   sich eine Falte am Halsansatz vor der Schulter (Pferd); das Kauen ist im Nahbild klein; das
   Stupsen zeigt sich im Seitenbild als Nicken.
-- Entscheidung des Koordinators offen (bitte mit Datum hier eintragen): (a) A9 wird mit 0,12 m statt
-  0,3 m geprüft (Blickpunkt `mangerLook` liegt 0,12 m über dem Heu; A6 trennt die Haltungen mit
-  ≥ 0,25 m weiter); (b) die bestehenden Tests `ride-guard.test.js` (summiert den neuen, festen
-  Knochen `jaw` nicht mit) und `stable-horses.test.js` (Dauer von `emote` > 0 statt Platzhalter 0)
-  wurden gegen das „darf nicht" der Mini-Spec geändert; alle früheren Knochen bleiben festgenagelt.
+- Koordinator-Entscheid 2026-12-07: Die Änderungen an `ride-guard.test.js` (summiert den neuen,
+  festen Knochen `jaw` nicht mit) und `stable-horses.test.js` (Dauer von `emote` > 0 statt des
+  Platzhalters 0) bleiben, obwohl die Mini-Spec sie ausschloss. `jaw` ist neu und beim Reiten fest,
+  und die 0 war ausdrücklich ein Platzhalter bis zu diesem Ticket. Alle früheren Knochen bleiben
+  festgenagelt.
 - Offen für Zoes Abnahme am Gerät: „Kopf zur Tränke" liest sich im Nahbild, besonders beim Pony,
   eher als „schaut zur Wand oder zum Heu" denn als „durstig" (der Blickpunkt liegt 0,55 m über dem
   Wasser); falls geändert: kleineres `up` (etwa 0,35 m) und etwas weniger `ahead`, dabei der Test
   „Kopf bleibt sichtbar" (≥ 15 %) halten.
-- Offen: Der kalte Löser braucht beim Bau des ersten Pferds einer Größe etwa 180–190 ms (Node); auf
-  dem Tablet messen. Falls sichtbar ruckelt: beide Größen beim Bau der Stall-Szene vorab lösen oder
+- Offen: Die Zeit des kalten Lösers beim Bau des ersten Pferds einer Größe auf dem Tablet messen
+  (Messung in Node siehe PR). Falls sichtbar ruckelt: beide Größen beim Bau der Stall-Szene vorab lösen oder
   die Winkel als Konstanten mit Gleichheits-Test ausliefern.
 - Abweichungen von der Mini-Spec: siehe `docs/specs/pferdestall/STA-011-pflege-bewegung.md`
   (Abschnitt „Abweichungen der Umsetzung").
@@ -459,6 +462,6 @@ Stand 2026-12-07 (nach Review-Runde 3, Abhaken der Kriterien). Gemessene Zahlen 
 
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: je Kriterium oben; care-motion.test.js, care-calm.test.js, care-warm.test.js, Smoke ride.spec.js und stable-appearance.spec.js; Gate full grün)
-- [ ] Quality Gates grün, Review ohne blocker/major (Gate full grün: lint, format, test, build, smoke; nach 3 Review-Runden bleiben 3 blockierende Befunde offen, siehe Offene Punkte; Entscheidung des Koordinators steht aus)
+- [x] Quality Gates grün, Review ohne blocker/major (Gate full grün: lint, format, test, build, smoke; nach 3 Review-Runden die zwei letzten Befunde behoben, Koordinator-Entscheid 2026-12-07, siehe Offene Punkte)
 - [x] Konzept/Doku nachgezogen (Nachweis: docs/specs/pferdestall/architecture.md „Festlegungen zur Pflege-Bewegung (STA-011)“, Mini-Spec docs/specs/pferdestall/STA-011-pflege-bewegung.md mit „Abweichungen der Umsetzung“; Konzept ohne Änderungsbedarf)
 - [ ] PR/MR gemerged

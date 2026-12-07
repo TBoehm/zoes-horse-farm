@@ -314,8 +314,9 @@ describe.each(SIZES)('pointing, eating and drinking (%s)', (size) => {
         nearest = Math.min(nearest, dist(p, T.mangerLook), dist(p, T.troughLook));
         deepest = Math.min(deepest, p.y);
       });
-      // never as near to a look point as the pointing posture is
-      expect(nearest).toBeGreaterThan(0.12);
+      // clearly away from the look points: pointing brings the muzzle within 0.08 m (A5), standing
+      // keeps it at least 0.18 m (scaled with the size) from them
+      expect(nearest).toBeGreaterThanOrEqual(0.18 * K(size));
       // the muzzle never goes down into the manger (its volume is under the hay heap)
       expect(deepest).toBeGreaterThan(hayTop + 0.05);
       th.horse.dispose();

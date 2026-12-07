@@ -114,7 +114,7 @@ Alle Unit-Nachweise in `src/adapters/view3d/horse/care-motion.test.js` (60 fps, 
   und Prüf-Skript, wird von keinem Produktivcode importiert).
 - Blick-Höhe über dem Heu 0,12 m statt 0,35 m (`LOOK_ABOVE_HAY_M`): bei 0,35 m liegt das stehende Maul
   nur 0,12 m vom Zielpunkt der Krippe, Stehen und Zeigen wären nicht zu unterscheiden (A6, A9). Das
-  Wasser behält 0,35 m. Folge: Der Mindestabstand in A9 ist im Test 0,12 m statt 0,3 m.
+  Wasser behält 0,35 m. Folge: Der Mindestabstand in A9 ist im Test 0,18 m × Größenfaktor statt 0,3 m.
 - Der Löser braucht beim ersten Lösen je Ziel 10–110 ms (kalt, nicht 5 ms). Runde 2 (Review): Er läuft
   nicht mehr im Bild, sondern beim Bau des Stall-Pferds (`solveAllGoals(size)` in `index.js`, je Größe
   einmal, danach memoisiert); `care-motion.js` bekommt die Lösungen als `goal(name)` hineingereicht und
@@ -138,12 +138,14 @@ Alle Unit-Nachweise in `src/adapters/view3d/horse/care-motion.test.js` (60 fps, 
   in 71 ± 16 Kauschlägen je Minute); Kiefer-Seitenbewegung 0,07, Nicken 0,05 rad.
 - Runde 2 (Review): Fehler behoben: In der ruhigen Stufe blieb der Kiefer in der Stellung des letzten
   vollen Bilds (Maul offen, Sprung beim Zurückschalten); `animate()` setzt ihn ohne Pflege-Bewegung auf 0.
-- Runde 2 (Review): Zwei bestehende Tests wurden geändert, ohne Freigabe des Koordinators (bitte
-  bestätigen): `ride-guard.test.js` summiert den Knochen `jaw` nicht mit (er ist ein festes Kind des
+- Runde 2 (Review): Zwei bestehende Tests wurden geändert (Koordinator-Entscheid 2026-12-07: bleiben
+  so): `ride-guard.test.js` summiert den Knochen `jaw` nicht mit (er ist ein festes Kind des
   Kopfs; der Ablauf ist sonst bitgleich); `stable-horses.test.js` erwartet für `emote` nun eine Dauer
   > 0 statt des alten Platzhalters 0 (der Haken ist gefüllt).
-- A9: Der Mindestabstand ist 0,12 m statt 0,3 m (siehe oben, `mangerLook` liegt 0,12 m über dem Heu);
-  A6 (≥ 0,25 m) trennt die Haltungen weiter. Entscheidung des Koordinators steht aus.
+- A9: Der Mindestabstand ist 0,18 m × Größenfaktor statt 0,3 m (Koordinator-Entscheid 2026-12-07):
+  Das stehende Maul kommt dem Blickpunkt der Krippe bei Pferd und Pony näher als 0,3 m, weil
+  `mangerLook` nur 0,12 m über dem Heu liegt; 0,18 m trennt Stehen klar vom Zeigen (≤ 0,08 m, A5).
+  A6 (≥ 0,25 m) trennt die Haltungen weiter.
 - Runde 2 (Review), A20: „über simulierte Striche gehalten" ist umgesetzt (`setCare({ hoof })` und
   `setCare({ head })` werden während des Haltens wiederholt, der Huf bleibt oben und ruhig).
 - Ohren haben 6 Werte (x, y, z je Ohr); der Kiefer ist der 42. Knochen `jaw`. `ride-guard.test.js`
