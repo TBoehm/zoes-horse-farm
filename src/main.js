@@ -46,6 +46,7 @@ import { registerStable } from './adapters/ui/screens/stable/register.js';
 import { nextStartScreen } from './application/start-flow.js';
 import { syncMoveIns } from './application/stable-service.js';
 import { registerAudio } from './adapters/ui/audio-wiring.js';
+import { createRideOrigin } from './application/ride-origin.js';
 import { createRidingUnit } from './application/riding-unit.js';
 import { installRidingUnitGate } from './adapters/ui/riding-unit-gate.js';
 
@@ -101,6 +102,8 @@ function boot() {
   // The riding unit (needs of the ridden horse) follows the screens of the app
   app.services.ridingUnit = createRidingUnit({ store });
   installRidingUnitGate(app, app.services.ridingUnit);
+  app.services.rideOrigin = createRideOrigin(); // where "Back" of the course selection leads (rule 28)
+  app.on('screen', ({ name }) => app.services.rideOrigin.onScreen(name));
   app.services.startupCrash = previousRun; // the debug box names it as the reason of the level
   if (debugService) app.services.debug = debugService;
   app.register('menu', createMainMenuScreen);

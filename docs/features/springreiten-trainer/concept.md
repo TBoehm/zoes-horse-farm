@@ -367,7 +367,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 35. Nach dem Ziel MUSS eine Ergebnisanzeige erscheinen: Pferdename, Zeit, Fehler aufgeschlüsselt
     (Abwürfe, Verweigerungen, Zeitfehler), Sterne, ob es eine neue Bestleistung ist, neu erhaltene
     Auszeichnungen (nur die bei Rittende vergebenen, Regel 49) und die Optionen „Nochmal" (führt zur
-    Vorstart-Karte desselben Parcours), „Nächster Parcours" (falls freigeschaltet) und „Zur Auswahl".
+    Vorstart-Karte desselben Parcours), „Nächster Parcours" (falls freigeschaltet), „Zur Auswahl"
+    und „Zum Stall" (Nahansicht des gerittenen Pferdes). Der Pferdename ist der des Pferdes, das den
+    Ritt gemacht hat.
     Der erste beendete Ritt eines Parcours ist immer eine neue Bestleistung.
 36. Sterne: 3 Sterne = 0 Fehler (inklusive Zeitfehler), 2 Sterne = 1 bis 4 Fehler, 1 Stern =
     beendet mit mehr als 4 Fehlern. Je Parcours zählt die beste je erreichte Sternzahl.
@@ -380,15 +382,16 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 38. WENN das Kind Pause wählt (Esc/Button), das Spiel den Fokus verliert (Tab/App gewechselt,
     Fenster minimiert) oder ein Touch-Gerät ins Hochformat gedreht wird, MUSS das Spiel pausieren
     (Zeit steht, Pferd steht). Pausemenü: „Weiter", „Neu starten", „Zur Auswahl" bzw. „Zum Menü",
-    Einstellungen, Bedienungs-Tipps (Regel 56). Nach Fokusverlust geht es erst mit „Weiter" weiter.
-    Nach „Weiter" MUSS das Pferd mit vorherigem Tempo und vorheriger Gangart weiterlaufen; Galopp
-    per Tastatur bleibt nur, wenn Shift noch gehalten wird, der Touch-Umschalter behält seinen
-    Zustand.
-    Der Touch-Galopp-Umschalter MUSS bei „Los", „Neu starten" und Rittende auf aus stehen.
+    „Zum Stall" (Nahansicht des gerittenen Pferdes), Einstellungen, Bedienungs-Tipps (Regel 56).
+    Nach Fokusverlust geht es erst mit „Weiter" weiter. Nach „Weiter" MUSS das Pferd mit vorherigem
+    Tempo und vorheriger Gangart weiterlaufen; Galopp per Tastatur bleibt nur, wenn Shift noch
+    gehalten wird, der Touch-Umschalter behält seinen Zustand. Der Touch-Galopp-Umschalter MUSS bei
+    „Los", „Neu starten" und Rittende auf aus stehen.
 39. Im Parcours führt „Neu starten" zurück in den Vorstart desselben Parcours. Im freien Modus setzt
     „Neu starten" das Pferd an den Startpunkt und baut alle Stangen auf. Beim Betreten des freien
     Modus und nach „Neu starten" steht das Pferd am Startpunkt im Halt, der Touch-Umschalter auf aus.
-40. Ein abgebrochener Ritt („Neu starten" oder „Zur Auswahl" vor dem Ziel) MUSS ohne Wertung bleiben:
+40. Ein abgebrochener Ritt („Neu starten", „Zur Auswahl" oder „Zum Stall" vor dem Ziel) MUSS ohne
+    Wertung bleiben:
     keine Sterne, keine Bestleistung, keine Freischaltung, kein Zählen als gerittener Parcours, keine
     ritt-gebundenen Auszeichnungen (Regel 49). Der Sprungzähler zählt dagegen jeden Sprung über ein
     Hindernis (auch mit Abwurf), in jedem Modus, im Vorstart und in abgebrochenen Ritten; bei einer
@@ -506,8 +509,13 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 54. Das Hauptmenü MUSS so aufgebaut sein, dass später weitere Spielbereiche als zusätzliche Einträge
     dazukommen können, ohne dass sich die bestehenden Einträge oder ihr Verhalten ändern. Ausnahme:
     „Stall" ersetzt den früheren Eintrag „Mein Pferd" (Aussehen und Name stehen dort je Pferd).
+    „Parcours" und „Freier Modus" reiten mit dem gewählten Pferd (dem Pferd, bei dem zuletzt im Stall
+    „Reiten" getippt wurde; Stall-Regel 30), ohne Satteln und ohne Umweg über den Stall.
+    „Parcours" und „Freier Modus" erreicht das Kind außerdem über „Reiten" im Stall; „Zurück" der
+    Parcours-Auswahl führt dann in den Stall (Nahansicht des gewählten Pferdes), sonst ins Hauptmenü.
 55. Die Parcours-Auswahl MUSS je Parcours zeigen: Nummer, Anzahl Hindernisse, gesperrt/offen, beste
-    Sterne und Bestleistung (Fehler und Zeit), falls vorhanden.
+    Sterne und Bestleistung (Fehler und Zeit) mit dem aktuellen Namen des Pferdes, das sie geritten
+    hat, falls vorhanden.
 
 56. Bedienungs-Tipps: WENN das Spiel zum ersten Mal startet, MUSS nach der Frage nach dem
     Pferdenamen (Regel 43) und vor dem Hauptmenü eine Übersicht der Bedienung erscheinen; das gilt

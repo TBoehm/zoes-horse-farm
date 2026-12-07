@@ -1628,6 +1628,33 @@ Festlegungen zu „Aussehen/Name" (STA-017, Mini-Spec
   (Zeile R11 in „Release 2 – reduziertes Verhalten"). `stable-camera.js`, `stable-scene.js` und
   `stable-screen.js` ändert STA-017 nicht.
 
+Festlegungen zum Reiten mit dem gewählten Pferd (STA-021, Mini-Spec
+`docs/specs/pferdestall/STA-021-reiten-gewaehltes-pferd.md`; additiv zum Vertrag oben):
+
+- `ride-choice.js` nutzt aus `deps` nur `scene`, `service.selectHorse`, `flow.send`, `leaveStable`,
+  `app.services.rideOrigin` und `t`; die Schnittstelle bleibt unverändert. Buttons im Platz `strip`:
+  Kennungen `rideFree` und `rideCourse` (Symbole gleichen Namens, `variant: 'ride'`, Texte
+  `stable.ride.free|course`); der Platz trägt, solange die Wahl offen ist, `role="group"` und
+  `aria-label` = `stable.ride.title`. Anordnung der zwei Buttons nur per CSS im Abschnitt STA-021
+  von `stable.css` (Container-Abfrage auf den Streifen: nebeneinander, wenn er breiter als hoch ist,
+  sonst übereinander); `stable-layout.js` und `stable-hud.js` bleiben unverändert.
+- `select(box)`: `selectHorse`, dann `scene.play('saddleUp', box)`; wirft `play`, wird der Fehler
+  geloggt und `horse(box).setTack(1)` gesetzt. Ein Tipp auf einen der Buttons sendet sofort
+  `{ type: 'ride', mode }`, auch während das Satteln läuft; zwischen den Meldungen `lost` und
+  `restored` wirken die Buttons nicht. `close()` (und `dispose()` bei offener Wahl): `cancel()` des
+  Satteln-Ablaufs, `setTack(0)`, Platz leeren. `leave(to)`: im selben Aufruf `cancel()`,
+  `setTack(0)`, `rideOrigin.leftStable()`, `leaveStable(to)`. `restored` bei offener Wahl:
+  `setTack(1)`. `setBlanket` ruft das Modul nie.
+- `main.js`: `app.services.rideOrigin = createRideOrigin()` und
+  `app.on('screen', ({ name }) => rideOrigin.onScreen(name))`. Parcours-Auswahl: „Zurück" →
+  `app.go(target.screen, target.params)` mit `target = rideOrigin.courseSelectBack()`.
+- Ergebnisanzeige und Pausemenü: Button `data-action="toStable"`, Klasse `btn btn-secondary`, direkt
+  hinter „Zur Auswahl" bzw. „Zum Menü"; Ziel `app.go('stable', { entry: 'toStable' })`. Die
+  Ergebnisanzeige liest den Namen aus `summarizeResult(…).horse`. Die Parcours-Auswahl zeigt bei
+  vorhandener Bestleistung eine Zeile `courses.bestHorse` („mit {name}") aus `bestHorse`.
+- Eine Datei, die eine feste Datei füllt, entfernt in `stable/fixed-files.test.js` nur den Fall
+  ihres leeren Inhalts und prüft ihre Schnittstelle in ihrem eigenen Test.
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,
@@ -1673,6 +1700,7 @@ Neuer Bereich `i18n/stable.js` (DE + EN, in `STRING_AREAS`): `menu.stable`, `men
 `stable.announce`, `stable.ride.{title,free,course}`, `stable.loading`,
 `stable.editor.{title,name,coat,marking}` (STA-016a), `stable.editor.{size,continue}` (STA-017),
 `horse.default.box2`…`box8`, `size.{horse,pony}`, `coat.{dun,palomino}`, `results.toStable`,
+`courses.bestHorse` (STA-021),
 `results.newHorse`, `pause.toStable`, `help.section.{ride,stable}`, `help.stable.*`,
 `menu.horse` und `myHorse.*` entfallen mit „Mein Pferd". Der Text der Sicherheitsabfrage beim
 Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von STA-022 ergänzt.
@@ -1704,7 +1732,8 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   `stable-ride.spec.js`, STA-022a `stable-move-in.spec.js` (ergänzt von STA-022b), STA-023
   `stable-help.spec.js`, STA-024 `stable-overall.spec.js`. Bestehende Dateien ändern nacheinander:
   `profile.spec.js` (STA-001, STA-007, STA-016a, STA-022a, STA-022b), `courses.spec.js` (STA-008,
-  STA-021), `ride.spec.js` (nur STA-007), `audio.spec.js` (STA-006), `help.spec.js` (STA-023),
+  STA-021), `ride.spec.js` (STA-007; danach STA-021 nur die Zahl der Pause-Buttons),
+  `audio.spec.js` (STA-006), `help.spec.js` (STA-023),
   `ride-pony.spec.js` (STA-015, danach STA-016a nur: der Fall zu „Mein Pferd" entfällt).
   STA-002, 003, 005, 009, 010, 011, 014a und 014b haben keine Smoke-Datei (Unit-Tests, Bilder; im
   Browser erst über spätere Tickets erreichbar). Die Smoke-Dateien von STA-018 bis STA-020 weisen
@@ -1826,7 +1855,8 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
   `view3d/stable/sequences.js` und `tests/smoke/stable-harness.spec.js`: STA-013a, STA-013b (die
   Smoke-Datei danach noch STA-024). `move-in.js` und `tests/smoke/stable-move-in.spec.js`: STA-022a,
   STA-022b. `tests/smoke/profile.spec.js`: STA-001, STA-007, STA-016a, STA-022a, STA-022b.
-  `courses/screens.js`: STA-021, STA-022b.
+  `courses/screens.js`: STA-021, STA-022b. `styles/courses.css` und `styles/ride.css`: in Welle 3
+  nur STA-021 (nur additive Regeln für „Zum Stall" bei 568 × 320).
 - Vorgezogene Umsetzung (Koordination, 2026-12-06; mit der Umplanung angepasst): STA-025a und
   STA-025b werden im Worktree `zoes-horse-farm-sta-025` auf dem Stand nach STA-012 und STA-015
   umgesetzt, also vor STA-011, STA-013a/b, STA-014a/b und STA-016a/b (nacheinander, je mit eigenem

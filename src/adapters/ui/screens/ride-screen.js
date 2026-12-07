@@ -49,6 +49,8 @@ export function createRideScreen(ctx, params = {}, { rng }) {
     rng,
     ridingUnit: services.ridingUnit,
   });
+  // one source of the horse for this ride (coat and marking; the size comes from the session)
+  const rider = selectedHorse(store);
   const hudView = session.view.hud ? HUDS[session.modeId]?.() : null;
 
   // --- DOM ---
@@ -77,6 +79,7 @@ export function createRideScreen(ctx, params = {}, { rng }) {
   reloadBtn.hidden = true;
   const restartBtn = btn('restart', 'btn-secondary');
   const quitBtn = btn('quit', 'btn-secondary');
+  const toStableBtn = btn('toStable', 'btn-secondary');
   const settingsBtn = btn('settings', 'btn-secondary');
   const helpBtn = btn('help', 'btn-secondary');
   const pauseMenu = h(
@@ -101,6 +104,7 @@ export function createRideScreen(ctx, params = {}, { rng }) {
         resumeBtn,
         restartBtn,
         quitBtn,
+        toStableBtn,
         settingsBtn,
         helpBtn,
       ),
@@ -167,6 +171,7 @@ export function createRideScreen(ctx, params = {}, { rng }) {
     reloadBtn.textContent = t('pause.reload');
     restartBtn.textContent = t('pause.restart');
     quitBtn.textContent = t(session.quitLabelKey);
+    toStableBtn.textContent = t('pause.toStable');
     settingsBtn.textContent = t('pause.settings');
     helpBtn.textContent = t('pause.help');
     hint.textContent = t('ride.pauseHint');
@@ -249,10 +254,8 @@ export function createRideScreen(ctx, params = {}, { rng }) {
     const view = session.view;
     applyLines(view.lines);
     renderHud(view.hud);
-    // the selected horse in its size (a pony is smaller: STA-015). Coat/marking come from the store
-    // and the size from the session (two sources); STA-021 (choosing another horse) must unify them.
-    const { coat, marking } = selectedHorse(store);
-    horse.setAppearance({ coat, marking, size: session.horseSize });
+    // the horse of this ride in its size (a pony is smaller: STA-015)
+    horse.setAppearance({ coat: rider.coat, marking: rider.marking, size: session.horseSize });
     placeHorse(view.horse);
     cameraRig.snap();
     governor.interrupt();
@@ -339,6 +342,8 @@ export function createRideScreen(ctx, params = {}, { rng }) {
     setPaused(false);
   });
   quitBtn.addEventListener('click', () => app.go(session.quitScreen));
+  // leaves without a rating like "quit": the rating only comes at the finish
+  toStableBtn.addEventListener('click', () => app.go('stable', { entry: 'toStable' }));
   settingsBtn.addEventListener('click', () => app.push('settings', { fromPause: true }));
   // Controls help on top of the paused ride: "Got it" pops back to the open pause menu (rule 56)
   helpBtn.addEventListener('click', () => app.push('controlsHelp', { fromPause: true }));

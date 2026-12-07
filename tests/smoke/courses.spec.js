@@ -359,3 +359,50 @@ test.describe('a complete ride of course 1', () => {
     expect(watch.errors).toEqual([]);
   });
 });
+
+// STA-021: the name of the horse in the results and next to the best result
+test.describe('horse names (STA-021)', () => {
+  const bestSave = (courses, horses = {}) => ({
+    version: 2,
+    progress: { unlocked: 2, courses },
+    stable: {
+      horses: { 1: { name: 'Blitz' }, 2: { name: 'Sunny' }, ...horses },
+      selectedBox: 1,
+      metBoxes: [2],
+      nameAnswered: true,
+    },
+    settings: { lang: 'en' },
+  });
+  const entry = (horseBox) => ({ stars: 2, faults: 4, timeCs: 5000, horseBox });
+
+  test('the results show the horse that rode, not the selected one', async ({
+    page,
+    browserName,
+  }) => {
+    await openGameMenu(page, test, browserName, { save: bestSave({}) });
+    await page.evaluate((params) => window.__zhfTest.go('results', params), {
+      ...RESULT,
+      horseBox: 2,
+    });
+    await expect(page.locator('.results-horse')).toContainText('Sunny');
+    await expect(page.locator('[data-action="toStable"]')).toBeVisible();
+  });
+
+  test('the course selection names the horse of the best result; none without a result', async ({
+    page,
+    browserName,
+  }) => {
+    await openGameMenu(page, test, browserName, { save: bestSave({ 1: entry(2) }) });
+    await page.locator('[data-entry="courses"]').click();
+    await expect(page.locator('[data-course="1"] [data-best-horse]')).toHaveText('with Sunny');
+    await expect(page.locator('[data-course="2"] [data-best-horse]')).toHaveCount(0);
+  });
+
+  test('a best result without a horse box names the start horse', async ({ page, browserName }) => {
+    await openGameMenu(page, test, browserName, {
+      save: bestSave({ 1: { stars: 2, faults: 4, timeCs: 5000 } }),
+    });
+    await page.locator('[data-entry="courses"]').click();
+    await expect(page.locator('[data-course="1"] [data-best-horse]')).toHaveText('with Blitz');
+  });
+});

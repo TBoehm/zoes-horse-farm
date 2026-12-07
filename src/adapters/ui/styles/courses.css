@@ -336,6 +336,13 @@
   }
   .panel-results .panel-actions {
     margin-top: 6px;
+    gap: 6px;
+  }
+  /* four buttons ("To stable" since STA-021) stay in one row in German at 568 px, so that the
+     action row does not push up over the new badges */
+  .panel-results .panel-actions .btn {
+    padding: 4px 9px;
+    font-size: 0.95rem;
   }
 }
 

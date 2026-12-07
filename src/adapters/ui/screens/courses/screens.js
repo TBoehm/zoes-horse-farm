@@ -5,7 +5,6 @@ import { toggleRow } from '../../settings-screen.js';
 import { canStart, getCourse, listCourses } from '../../../../application/course-catalog.js';
 import { displayName } from '../../../../application/horse-service.js';
 import { summarizeResult } from '../../../../application/result-summary.js';
-import { selectedHorse } from '../../../../application/stable-service.js';
 import { badgeEmblem } from '../profile/badges-screen.js';
 import { drawCoursePlan } from './plan.js';
 import { formatCs } from './format.js';
@@ -27,9 +26,9 @@ function backButton(h, t, onclick) {
 }
 
 export function createCourseSelectScreen(ctx) {
-  const { t, h, store, app } = ctx;
+  const { t, h, store, app, services } = ctx;
   const cards = listCourses(store).map((course) => {
-    const { id, open, best } = course;
+    const { id, open, best, bestHorse } = course;
     return h(
       'button',
       {
@@ -55,6 +54,13 @@ export function createCourseSelectScreen(ctx) {
             ? t('courses.best', { faults: best.faults, time: formatCs(best.timeCs, getLang()) })
             : t('courses.noBest'),
       ),
+      open && best && bestHorse
+        ? h(
+            'span',
+            { class: 'course-best', dataset: { bestHorse: '' } },
+            t('courses.bestHorse', { name: displayName(bestHorse, t(bestHorse.nameKey)) }),
+          )
+        : null,
     );
   });
   const el = h(
@@ -65,7 +71,11 @@ export function createCourseSelectScreen(ctx) {
     h(
       'div',
       { class: 'panel-actions' },
-      backButton(h, t, () => app.go('menu')),
+      backButton(h, t, () => {
+        // back to the stable when it was left through the ride choice (rule 28), else the menu
+        const target = services.rideOrigin?.courseSelectBack() ?? { screen: 'menu' };
+        app.go(target.screen, target.params);
+      }),
     ),
   );
   return { el, music: true };
@@ -139,7 +149,7 @@ export function createResultsScreen(ctx, params) {
   const { t, h, store, app } = ctx;
   const summary = summarizeResult(store, params);
   const { courseId, rows } = summary;
-  const rider = selectedHorse(store);
+  const rider = summary.horse;
   const row = (label, value, field) =>
     h(
       'div',
@@ -242,6 +252,16 @@ export function createResultsScreen(ctx, params) {
           onclick: () => app.go('courseSelect'),
         },
         t('results.toSelect'),
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn-secondary',
+          type: 'button',
+          dataset: { action: 'toStable' },
+          onclick: () => app.go('stable', { entry: 'toStable' }),
+        },
+        t('results.toStable'),
       ),
     ),
   );
