@@ -1628,6 +1628,20 @@ Festlegungen zu „Aussehen/Name" (STA-017, Mini-Spec
   (Zeile R11 in „Release 2 – reduziertes Verhalten"). `stable-camera.js`, `stable-scene.js` und
   `stable-screen.js` ändert STA-017 nicht.
 
+Festlegungen zum Einzug ohne Animation (STA-022a, Mini-Spec
+`docs/specs/pferdestall/STA-022a-einzug-ohne-animation.md`; additiv zum Vertrag oben):
+
+- `move-in.js` (Inhalt Release 2): `pendingMoveIns()` liest bei jedem Aufruf `deps.stableView().pending`;
+  `run(box, { done })` ruft `done()` genau einmal und synchron, schreibt nichts in `textSlot` und ruft
+  weder Dienst, Szene, `reconcile` noch `flow.send`. Speichern (Dienst `moveIn`), `setRoster` über
+  `reconcile()` und `moveInDone` bleiben beim Bildschirm (STA-016a). Keine Texte, kein CSS; die
+  Abschnitte STA-022a in `i18n/stable.js` und `styles/stable.css` bleiben leer.
+- STA-022a entfernt aus `fixed-files.test.js` (STA-016a) genau Import und Block „move-in (empty
+  content)" und prüft den Inhalt in `move-in.test.js` neben der Datei.
+- Die Einstiege „Zum Stall" und „Zurück" aus der Parcours-Auswahl mit echten anstehenden Einzügen
+  prüft der Smoke über `__zhfTest.go('stable', { entry })` aus dem Hauptmenü; `stableEnter` setzt
+  einen offenen Stall voraus, dessen Öffnen die Einzüge schon verbraucht hat.
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,
@@ -1701,7 +1715,9 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   `stable-selections.spec.js`, STA-017
   `stable-appearance.spec.js`, STA-018 `stable-feed.spec.js`,
   STA-019 `stable-groom.spec.js`, STA-020 `stable-box-after-ride.spec.js`, STA-021
-  `stable-ride.spec.js`, STA-022a `stable-move-in.spec.js` (ergänzt von STA-022b), STA-023
+  `stable-ride.spec.js`, STA-022a `stable-move-in.spec.js` (ergänzt von STA-022b; ihr Block
+  „release 2" – Einzug sofort, ohne Text und Freude, keine Ankündigung, kein Zeichen – ersetzt
+  STA-022b), STA-023
   `stable-help.spec.js`, STA-024 `stable-overall.spec.js`. Bestehende Dateien ändern nacheinander:
   `profile.spec.js` (STA-001, STA-007, STA-016a, STA-022a, STA-022b), `courses.spec.js` (STA-008,
   STA-021), `ride.spec.js` (nur STA-007), `audio.spec.js` (STA-006), `help.spec.js` (STA-023),

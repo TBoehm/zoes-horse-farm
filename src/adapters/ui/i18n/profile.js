@@ -25,7 +25,8 @@ export default {
     'badges.count': '{count} von {total}',
     'results.newBadges': 'Neue Auszeichnungen',
     'reset.button': 'Fortschritt löschen',
-    'reset.question': 'Wirklich alles löschen? Parcours, Sterne und Auszeichnungen gehen verloren.',
+    'reset.question':
+      'Wirklich alles löschen? Parcours, Sterne und Auszeichnungen gehen verloren, und deine anderen Pferde ziehen aus. Dein erstes Pferd bleibt bei dir.',
     'reset.confirm': 'Löschen',
     'reset.cancel': 'Abbrechen',
     'reset.done': 'Fortschritt gelöscht.',
@@ -54,7 +55,8 @@ export default {
     'badges.count': '{count} of {total}',
     'results.newBadges': 'New badges',
     'reset.button': 'Delete progress',
-    'reset.question': 'Really delete everything? Courses, stars and badges will be lost.',
+    'reset.question':
+      'Really delete everything? Courses, stars and badges will be lost, and your other horses move out. Your first horse stays with you.',
     'reset.confirm': 'Delete',
     'reset.cancel': 'Cancel',
     'reset.done': 'Progress deleted.',
