@@ -44,6 +44,8 @@ export default {
     // STA-016b: petting with the hand, selections frame, remaining reactions
 
     // STA-017: size choice and "Next" after a move-in
+    'stable.editor.size': 'Größe',
+    'stable.editor.continue': 'Weiter',
 
     // STA-018: feeding and watering
 
@@ -103,6 +105,8 @@ export default {
     // STA-016b: petting with the hand, selections frame, remaining reactions
 
     // STA-017: size choice and "Next" after a move-in
+    'stable.editor.size': 'Size',
+    'stable.editor.continue': 'Next',
 
     // STA-018: feeding and watering
 

@@ -391,6 +391,26 @@
 /* STA-016b: petting with the hand, frame of the selections */
 
 /* STA-017: size choice and "Next" after a move-in */
+.stable-btn-continue {
+  flex-direction: row;
+  gap: 6px;
+  padding: 2px 10px;
+  font-size: 1.1rem;
+  color: var(--c-positive-ink);
+  background: var(--c-positive);
+  border-color: var(--c-positive-dark);
+}
+
+.stable-btn-continue:hover,
+.stable-btn-continue:active {
+  background: var(--c-positive-dark);
+}
+
+.stable-editor .stable-btn-continue {
+  flex: none;
+  width: 100%;
+  height: 44px;
+}
 
 /* STA-018: feeding and watering */
 

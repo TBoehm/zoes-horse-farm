@@ -1474,7 +1474,9 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
     `editorDone`), das Nachführen des Bestands und den Platz für seine Bedienelemente. „Zurück" legt
     die Datei selbst in diesem Platz an (sendet `back`); das HUD zeigt in der Ansicht `editor` kein
     eigenes „Zurück". In der Fassung „nach dem Einzug" steht dort stattdessen „Weiter" (STA-017).
-    STA-017 ändert danach nur diese Datei.
+    STA-017 ändert danach nur diese Datei. Additiv (STA-017): Die Datei nutzt zusätzlich die
+    Stall-Szene, nur `scene.horse(box).setCare({ head })` (Kopf-Ziel `camera`, solange die Ansicht
+    offen ist), und `service.horseView(box)`.
   - Jeder Platz für Buttons verlangt beim Anlegen eines Buttons eine Kennung; nur so erscheint der
     Button im Testhaken (`buttons`).
   - `stable-icons.js` (STA-016a) enthält schon alle Symbole für Futter, Werkzeuge, Hand, Mistgabel,
@@ -1609,6 +1611,23 @@ Festlegungen zum Stall-Bildschirm (STA-016a, Mini-Spec
   schon vorhandenes Element (z. B. Wahl-Button des Editors) unter einer Kennung ein
   (`coat-<Wert>`, `marking-<Wert>`); `slot.clear()` trägt es wieder aus.
 
+Festlegungen zu „Aussehen/Name" (STA-017, Mini-Spec
+`docs/specs/pferdestall/STA-017-aussehen-name.md`; additiv zum Vertrag oben):
+
+- Kennungen: Wahl-Buttons `size-horse`, `size-pony` (wie `coat-<Wert>`, `marking-<Wert>`);
+  Fassung `edit` „Zurück" `editorBack` (sendet `back`), Fassung `afterMoveIn` nur „Weiter"
+  `editorContinue` (Variante `continue`, grün, sendet `editorDone`). Die Fassung liest die Datei
+  beim Öffnen aus `flow.state().editorMode`. Reihenfolge der Liste: Größe, Fellfarbe, Abzeichen.
+  Die Größen kommen aus `appearanceOptions().sizes` (`application/horse-service.js`).
+- Abzeichen im Bild: Eine Kamera-Pose allein zeigt die Stirnseite nicht (Pferd im Profil, Stirn
+  0,16 m vor der Kopfwand; Box 1: Eingangswand bis zur Decke; Box 2–8: Trennwand mit Gitter bis
+  2,2 m; Werte in der Mini-Spec). Solange „Aussehen/Name" offen ist, verlangt `appearance-editor.js`
+  deshalb das Kopf-Ziel `camera` (zum Kind), nach jedem eigenen Nachführen erneut; beim Schließen
+  setzt sie das Kopf-Ziel des Bestands (`rosterTargets` aus `stable-horses.js`) für die Box, mit
+  der sie geöffnet wurde. Die Bewegung liefert STA-011; bis dahin bleibt der Kopf im Profil
+  (Zeile R11 in „Release 2 – reduziertes Verhalten"). `stable-camera.js`, `stable-scene.js` und
+  `stable-screen.js` ändert STA-017 nicht.
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,
@@ -1651,7 +1670,8 @@ Neuer Bereich `i18n/stable.js` (DE + EN, in `STRING_AREAS`): `menu.stable`, `men
 `stable.free.{course,badges,cared}`, `stable.action.{feed,groom,pet,box,afterRide,looks,ride}`,
 `stable.item.*` (Futter, Werkzeuge, Mistgabel, Stroh, Trockenführen, Abspritzen, Decke auf/ab),
 `stable.need.{hunger,thirst,grooming,sweaty}`, `stable.bubble.<reactionId>`, `stable.moveIn`,
-`stable.announce`, `stable.ride.{title,free,course}`, `stable.loading`, `editor.continue`,
+`stable.announce`, `stable.ride.{title,free,course}`, `stable.loading`,
+`stable.editor.{title,name,coat,marking}` (STA-016a), `stable.editor.{size,continue}` (STA-017),
 `horse.default.box2`…`box8`, `size.{horse,pony}`, `coat.{dun,palomino}`, `results.toStable`,
 `results.newHorse`, `pause.toStable`, `help.section.{ride,stable}`, `help.stable.*`,
 `menu.horse` und `myHorse.*` entfallen mit „Mein Pferd". Der Text der Sicherheitsabfrage beim
@@ -1860,6 +1880,7 @@ Die Zustände aus R6, R8 (Einzug ohne Animation) und R37, die nur in Release 2 g
 | R6 | „Füttern", „Putzen", „Box" und „Nach dem Ritt" sind ausgegraut (leerer Inhalt, `available: false`) | STA-018, STA-019, STA-020 |
 | R8 | Kein Tipps-Schritt beim Öffnen; Einzüge ohne Animation; kein Einzug während eines Besuchs (ohne Pflege steigt der Versorgt-Zähler nicht) | STA-023; STA-022b; STA-018 bis STA-020 mit STA-022b |
 | R9 | Pferde zeigen nur die Ruhe-Bewegungen aus `life.js` (Atmen, Blinzeln, Mähne, Schweif); kein Kopfdrehen, kein Ohrenspiel, kein Fressen am Heu. Die Bildrate am Gerät ist nur über die Prüf-Seite mit Bildraten-Anzeige geprüft, nicht gemessen | STA-011 (Nachweis im Bild STA-013b); STA-024 |
+| R11 | Kopfabzeichen (Stern, Blesse, Schnippe) sind am Stall-Pferd nicht von vorn zu sehen: Das Pferd steht im Profil; „Aussehen/Name" verlangt das Kopf-Ziel `camera` (STA-017), die Kopfbewegung dazu fehlt | STA-011 (Nachweis: Sichtstrahl auf die Stirn bei gedrehtem Kopf, jede Box) |
 | R15 | Krippe, Tränke und Zeichen am Pferd zeigen Hunger, Durst und Schmutz; der Kopf geht noch nicht zum Futter oder zur Tränke | STA-011, STA-013b |
 | R16, R18, R19, R21 | Keine Pflege außer Streicheln per Button: Füttern, Tränken, Putzen, Ausmisten und Einstreuen fehlen; offene Bedürfnisse bleiben offen | STA-018, STA-019, STA-020 |
 | R17 | „Versorgt" ist nicht erreichbar (Streicheln erfüllt kein Bedürfnis); keine zufriedene Reaktion im Spiel | STA-016b, STA-018 bis STA-020 (Bewegung STA-011) |
