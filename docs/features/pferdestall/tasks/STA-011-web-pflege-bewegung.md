@@ -1,7 +1,7 @@
 ---
 id: STA-011
 title: Pflege-Bewegung – Fressen, Trinken, Hufe geben, Reaktionen
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -257,130 +257,171 @@ care-motion-frames.mjs im PR (Pferd und Pony); sie belegen, was der Unit-Test mi
 Abnahme der Optik macht Zoe am echten Gerät.
 
 ### Stehen im Stall
-- [ ] Ein voll dargestelltes Pferd im Stall steht nicht starr: Es dreht von Zeit zu Zeit den Kopf
-  und spielt mit den Ohren (Regel 9; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Ist bei einem Pferd kein Hunger offen, frisst es von Zeit zu Zeit am Heu: Es senkt das Maul
-  zur Krippe und kaut. Ist Hunger offen, frisst es nicht am Heu (Regel 9; Nachweis: Unit-Test care-motion.test.js).
-- [ ] Stehen mehrere voll dargestellte Pferde nebeneinander (Grafikstufe „Hoch"), bewegt sich jedes
+- [x] Ein voll dargestelltes Pferd im Stall steht nicht starr: Es dreht von Zeit zu Zeit den Kopf
+  und spielt mit den Ohren (Regel 9; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A1 (drei Seeds, Pferd und Pony), Bildfolgen stand)
+- [x] Ist bei einem Pferd kein Hunger offen, frisst es von Zeit zu Zeit am Heu: Es senkt das Maul
+  zur Krippe und kaut. Ist Hunger offen, frisst es nicht am Heu (Regel 9; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A2/A9 und A2/A12)
+- [x] Stehen mehrere voll dargestellte Pferde nebeneinander (Grafikstufe „Hoch"), bewegt sich jedes
   für sich und nicht im Gleichtakt mit den anderen (Regel 9; Nachweis: Unit-Test care-motion.test.js mit zwei Pferden und
-  verschiedenem Zufall).
-- [ ] Blinzeln, Atmen und das Nachschwingen von Mähne und Schweif laufen im Stall weiter wie beim
-  Reitpferd (SRT-Regel 3; Nachweis: Unit-Test care-motion.test.js).
+  verschiedenem Zufall). (Nachweis: care-motion.test.js A3 (zwei Seeds))
+- [x] Blinzeln, Atmen und das Nachschwingen von Mähne und Schweif laufen im Stall weiter wie beim
+  Reitpferd (SRT-Regel 3; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A4 (Blinzeln, Atmen an den Nüstern, Mähne in jeder Haltung; der Schweif läuft über dieselben Lebenszeichen aus life.js))
 
 ### Hunger und Durst zeigen
-- [ ] Soll ein Pferd Hunger zeigen, wendet es den Kopf zur Krippe mittig vor ihm. Soll es Durst
+- [x] Soll ein Pferd Hunger zeigen, wendet es den Kopf zur Krippe mittig vor ihm. Soll es Durst
   zeigen, wendet es den Kopf zur Tränke in der hinteren Ecke (Regel 15; Nachweis: Unit-Test care-motion.test.js gegen
-  layout.js).
-- [ ] Die beiden Haltungen sind im Bild voneinander und vom ruhigen Stehen zu unterscheiden, bei
-  Pferd und Pony (Regeln 12, 15; Nachweis: Unit-Test care-motion.test.js mit Mindestabstand der Kopf-Haltungen und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Für ein Pferd gilt immer nur ein Ziel. Gilt „Kopf zum Futter", wendet es den Kopf nicht
-  zwischendurch zur Tränke (Regel 15; Nachweis: Unit-Test care-motion.test.js).
-- [ ] Soll ein Pferd Durst zeigen und ist bei ihm kein Hunger offen, wendet es den Kopf zur Tränke
-  und frisst trotzdem von Zeit zu Zeit am Heu (Regeln 9, 15; Nachweis: Unit-Test care-motion.test.js).
-- [ ] Soll ein Pferd weder Hunger noch Durst zeigen, hält es den Kopf nicht zu Krippe oder Tränke
-  gewandt; es bewegt sich wie beim Stehen im Stall (Regel 15; Nachweis: Unit-Test care-motion.test.js).
-- [ ] Die Haltung beim Zeigen wirkt aufmerksam und freundlich: Der Kopf hängt nicht, die Ohren sind
+  layout.js). (Nachweis: care-motion.test.js A5, Ziele aus layout.js über care-rig.js)
+- [x] Die beiden Haltungen sind im Bild voneinander und vom ruhigen Stehen zu unterscheiden, bei
+  Pferd und Pony (Regeln 12, 15; Nachweis: Unit-Test care-motion.test.js mit Mindestabstand der Kopf-Haltungen und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A6, Bildfolgen stand/manger/trough)
+- [x] Für ein Pferd gilt immer nur ein Ziel. Gilt „Kopf zum Futter", wendet es den Kopf nicht
+  zwischendurch zur Tränke (Regel 15; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A7 (drei Seeds))
+- [x] Soll ein Pferd Durst zeigen und ist bei ihm kein Hunger offen, wendet es den Kopf zur Tränke
+  und frisst trotzdem von Zeit zu Zeit am Heu (Regeln 9, 15; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A8)
+- [x] Soll ein Pferd weder Hunger noch Durst zeigen, hält es den Kopf nicht zu Krippe oder Tränke
+  gewandt; es bewegt sich wie beim Stehen im Stall (Regel 15; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A9/A2; Schwelle 0,18 m × Größenfaktor statt 0,3 m, Koordinator-Entscheid 2026-12-07, siehe Offene Punkte)
+- [x] Die Haltung beim Zeigen wirkt aufmerksam und freundlich: Der Kopf hängt nicht, die Ohren sind
   nicht angelegt. Das Pferd wirkt nicht traurig, vorwurfsvoll oder drängend (Regel 15; Nachweis:
-  Unit-Test care-motion.test.js mit Grenzen für Kopfhöhe und Ohrenwinkel und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Der Kopf kann sich der Krippe, der Tränke oder dem Kind zuwenden und wieder geradeaus schauen.
+  Unit-Test care-motion.test.js mit Grenzen für Kopfhöhe und Ohrenwinkel und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A10 (auch auf dem Weg zwischen den Zielen), Bildfolgen)
+- [x] Der Kopf kann sich der Krippe, der Tränke oder dem Kind zuwenden und wieder geradeaus schauen.
   Jeder Wechsel zwischen diesen Zielen, auch direkt von der Krippe zur Tränke, ist ein ruhiger
-  Schwenk ohne Sprung (Regeln 15, 20, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js mit Grenze der Änderung je Bild).
+  Schwenk ohne Sprung (Regeln 15, 20, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js mit Grenze der Änderung je Bild). (Nachweis: care-motion.test.js A10/A11 (jedes Paar der Kopf-Ziele))
 
 ### Fressen und Trinken
-- [ ] Bekommt das Pferd Futter, kaut es sichtbar: Der Unterkiefer bewegt sich mehrmals (Regel 18;
-  Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Beim Trinken senkt das Pferd das Maul zur Tränke und trinkt erkennbar (Regel 18; Nachweis:
-  Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Das Maul erreicht das Heu in der Krippe und das Wasser in der gefüllten Tränke, bei Pferd und
+- [x] Bekommt das Pferd Futter, kaut es sichtbar: Der Unterkiefer bewegt sich mehrmals (Regel 18;
+  Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A12 (Fress-Runde und Reaktion chew), Bildfolgen chew)
+- [x] Beim Trinken senkt das Pferd das Maul zur Tränke und trinkt erkennbar (Regel 18; Nachweis:
+  Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A13, Bildfolgen drink)
+- [x] Das Maul erreicht das Heu in der Krippe und das Wasser in der gefüllten Tränke, bei Pferd und
   Pony. Geprüft wird mit dem echten Pferd und dem echten Pony an dem Platz, den das Layout für ihre
-  Größe nennt (Regeln 12, 18; Nachweis: Unit-Test care-motion.test.js gegen layout.js).
-- [ ] Auch nach diesem Ticket hängt die Krippe an der Kopfwand mittig vor dem Pferd und die Tränke
+  Größe nennt (Regeln 12, 18; Nachweis: Unit-Test care-motion.test.js gegen layout.js). (Nachweis: care-motion.test.js A14 (Box 1, 4, 8, Pferd und Pony))
+- [x] Auch nach diesem Ticket hängt die Krippe an der Kopfwand mittig vor dem Pferd und die Tränke
   in der hinteren Ecke der Kopfwand, und die Brust steht bei Pferd und Pony im selben Abstand zur
   Kopfwand. Das gilt auch dann, wenn dieses Ticket für den Nachweis den Platz des Pferdes oder die
   Lage von Krippe oder Tränke angepasst hat (Regeln 15, 18; Nachweis: die Layout-Tests aus STA-012
-  und STA-013a bleiben grün).
-- [ ] Beim Fressen, beim Trinken und beim Wenden des Kopfes zu Krippe oder Tränke verlässt kein Huf
-  den Boden: Das Pferd macht keinen Schritt und dreht sich nicht (Regeln 18, 19; Nachweis: Unit-Test care-motion.test.js).
-- [ ] Kopf und Hals durchdringen bei keiner dieser Bewegungen Krippe, Tränke, Wände, Brust oder
-  Vorderbeine, bei Pferd und Pony (Regeln 9, 12, 18; Nachweis: Unit-Test care-motion.test.js gegen layout.js).
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Beim Fressen und Trinken liegt
+  und STA-013a bleiben grün). (Nachweis: layout.js unverändert; layout.test.js, placement.test.js, stable-camera.test.js, pick-math.test.js grün im Gate test)
+- [x] Beim Fressen, beim Trinken und beim Wenden des Kopfes zu Krippe oder Tränke verlässt kein Huf
+  den Boden: Das Pferd macht keinen Schritt und dreht sich nicht (Regeln 18, 19; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A16/A35)
+- [x] Kopf und Hals durchdringen bei keiner dieser Bewegungen Krippe, Tränke, Wände, Brust oder
+  Vorderbeine, bei Pferd und Pony (Regeln 9, 12, 18; Nachweis: Unit-Test care-motion.test.js gegen layout.js). (Nachweis: care-motion.test.js A17/A18/A37 (Kopf- und Hals-Vertices gegen Wände, Krippe, Tränke, Rumpf, Vorderbeine))
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Beim Fressen und Trinken liegt
   kein Vertex von Pferd oder Pony in einem Dekor-Teil der Box aus STA-025b (decorParts in
   src/adapters/view3d/stable/decor-plan.js), und das Pony erreicht die Tränke wie vorher; geprüft
   mit allen Dekor-Teilen der Stall-Szene auf jeder Stufe (Regeln 18, 22; Nachweis: Unit-Test
-  care-motion.test.js gegen decor-plan.js).
-- [ ] Ändert dieses Ticket Werte im Layout, bleiben alle bis dahin gemergten Unit- und Smoke-Tests
+  care-motion.test.js gegen decor-plan.js). (Nachweis: care-motion.test.js A17/A18 gegen decorBoxes (alle Stufen und Front-Dekor aus decor-plan.js), Pony an der Tränke A14)
+- [x] Ändert dieses Ticket Werte im Layout, bleiben alle bis dahin gemergten Unit- und Smoke-Tests
   grün, insbesondere stable.spec.js und die Prüfungen aus STA-012, STA-025b und STA-013a; wird
   STA-014a danach gemergt, prüft es gegen das Layout zum Zeitpunkt seines Merges (Regeln 4, 18;
-  Nachweis: ganze Unit-Test-Suite und alle Smoke-Tests).
+  Nachweis: ganze Unit-Test-Suite und alle Smoke-Tests). (Nachweis: layout.js nicht geändert; Gates test und smoke grün)
 
 ### Huf geben
-- [ ] Soll das Pferd einen Huf geben, hebt es genau diesen Huf an und hält ihn gehoben, bis er
+- [x] Soll das Pferd einen Huf geben, hebt es genau diesen Huf an und hält ihn gehoben, bis er
   wieder abgesetzt werden soll, auch über mehrere Striche hinweg. Dann setzt es ihn ruhig wieder ab
-  (Regel 19; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Das gilt für jeden der vier Hufe einzeln. Es ist nie mehr als ein Huf zugleich angehoben:
+  (Regel 19; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A20 je Huf (Halten über wiederholte setCare-Aufrufe, Absetzen), Bildfolgen hoofFL/hoofHR)
+- [x] Das gilt für jeden der vier Hufe einzeln. Es ist nie mehr als ein Huf zugleich angehoben:
   Soll das Pferd einen anderen Huf geben, setzt es erst den bisherigen ab und hebt dann den neuen
-  (Regel 19; Nachweis: Unit-Test care-motion.test.js).
-- [ ] Die Haltung ändert sich nur in dem Teil, der neu vorgegeben wird: Ein gehobener Huf bleibt
+  (Regel 19; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A21, Bildfolgen hoofswap)
+- [x] Die Haltung ändert sich nur in dem Teil, der neu vorgegeben wird: Ein gehobener Huf bleibt
   gehoben, wenn nur Kopf-Ziel oder Fressen neu vorgegeben werden. Kopf-Ziel und Fressen bleiben,
-  wie sie sind, wenn nur der Huf neu vorgegeben wird (Regeln 15, 19; Nachweis: Unit-Test care-motion.test.js).
-- [ ] Solange ein Huf angehoben ist, stehen die anderen drei Hufe fest am Boden und rutschen nicht.
-  Das Pferd bleibt an seinem Platz (Regel 19, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js).
+  wie sie sind, wenn nur der Huf neu vorgegeben wird (Regeln 15, 19; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A22/A23)
+- [x] Solange ein Huf angehoben ist, stehen die anderen drei Hufe fest am Boden und rutschen nicht.
+  Das Pferd bleibt an seinem Platz (Regel 19, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A22/A23 und Wurzel ohne Bewegung in A33/A34)
 
 ### Reaktionen
-- [ ] Es gibt sieben Reaktions-Bewegungen, die sich im Bild voneinander unterscheiden lassen:
+- [x] Es gibt sieben Reaktions-Bewegungen, die sich im Bild voneinander unterscheiden lassen:
   zufrieden, Reaktion auf Streicheln (mit Stupsen der Nase), Schnauben allein, Wiehern allein, satt,
   Kauen, Trinken (Regeln 16, 17, 18, 20; Nachweis: Unit-Test care-motion.test.js mit paarweise verschiedenen Haltungen und
-  Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Beim Streicheln reagiert das Pferd erkennbar: Die Ohren gehen in eine entspannte Stellung, es
+  Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A24 (paarweise), Bildfolgen emote-*)
+- [x] Beim Streicheln reagiert das Pferd erkennbar: Die Ohren gehen in eine entspannte Stellung, es
   schnaubt (sichtbar an Nüstern und Kopf) und stupst mit der Nase. Alle drei Teile gehören zu einer
-  Reaktions-Bewegung (Regel 20; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Die zufriedene Reaktion ist erkennbar: Ohren entspannt, Schnauben und Wiehern als Bewegung von
-  Kopf und Maul (Regel 17; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Mit der zufriedenen Reaktion glänzt das Fell des Pferdes für einige Sekunden. Bei keiner
-  anderen Reaktion glänzt es (Regel 17; Nachweis: Unit-Test care-motion.test.js mit Aufruf-Zähler der Glanz-Funktion).
-- [ ] Die zufriedene Reaktion lässt sich zeigen, sobald ein Pferd in seiner Box angekommen ist: als
-  Freude nach dem Einzug und nach dem Trockenführen oder Abspritzen (Regeln 17, 26; Nachweis: Unit-Test care-motion.test.js).
-- [ ] „Satt" ist eine eigene freundliche Bewegung: Das Pferd nimmt das Futter nicht und kaut nicht
-  (Regeln 16, 18; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Jede Reaktion wirkt freundlich: keine angelegten Ohren, kein Drohen, kein hängender Kopf
-  (Regeln 15, 16; Nachweis: Unit-Test care-motion.test.js mit Grenzen für Kopfhöhe und Ohrenwinkel und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
-- [ ] Jede Reaktions-Bewegung ist kurz und endet von selbst. Danach steht das Pferd wieder wie vor
-  der Reaktion (Regeln 17, 20, 21; Nachweis: Unit-Test care-motion.test.js).
-- [ ] Jede Reaktion nennt beim Auslösen die Dauer ihrer Bewegung in Sekunden. Nach dieser Dauer ist
+  Reaktions-Bewegung (Regel 20; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A25 und A25/A26 (Ohren entspannt), Bildfolgen emote-nudge)
+- [x] Die zufriedene Reaktion ist erkennbar: Ohren entspannt, Schnauben und Wiehern als Bewegung von
+  Kopf und Maul (Regel 17; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A26 und A25/A26, Bildfolgen emote-content)
+- [x] Mit der zufriedenen Reaktion glänzt das Fell des Pferdes für einige Sekunden. Bei keiner
+  anderen Reaktion glänzt es (Regel 17; Nachweis: Unit-Test care-motion.test.js mit Aufruf-Zähler der Glanz-Funktion). (Nachweis: care-motion.test.js A27 (Zähler auf shine))
+- [x] Die zufriedene Reaktion lässt sich zeigen, sobald ein Pferd in seiner Box angekommen ist: als
+  Freude nach dem Einzug und nach dem Trockenführen oder Abspritzen (Regeln 17, 26; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A28)
+- [x] „Satt" ist eine eigene freundliche Bewegung: Das Pferd nimmt das Futter nicht und kaut nicht
+  (Regeln 16, 18; Nachweis: Unit-Test care-motion.test.js und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A29 (zwei Tests), Bildfolgen emote-full)
+- [x] Jede Reaktion wirkt freundlich: keine angelegten Ohren, kein Drohen, kein hängender Kopf
+  (Regeln 15, 16; Nachweis: Unit-Test care-motion.test.js mit Grenzen für Kopfhöhe und Ohrenwinkel und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A30 und A10, Bildfolgen)
+- [x] Jede Reaktions-Bewegung ist kurz und endet von selbst. Danach steht das Pferd wieder wie vor
+  der Reaktion (Regeln 17, 20, 21; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A31/A32 (Zwilling ohne Reaktion))
+- [x] Jede Reaktion nennt beim Auslösen die Dauer ihrer Bewegung in Sekunden. Nach dieser Dauer ist
   die Bewegung zu Ende. Bei der zufriedenen Reaktion zählt das Ausklingen des Glanzes nicht zur
-  Dauer (Regeln 17, 20; Nachweis: Unit-Test care-motion.test.js).
+  Dauer (Regeln 17, 20; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A31/A32)
 
 ### Geschmeidig
-- [ ] Jede Pflege-Bewegung beginnt aus dem ruhigen Stehen und endet darin, ohne Sprung oder Ruck an
+- [x] Jede Pflege-Bewegung beginnt aus dem ruhigen Stehen und endet darin, ohne Sprung oder Ruck an
   Kopf, Hals, Ohren, Beinen und Körper (SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js mit Grenze der Änderung je
-  Bild).
-- [ ] Löst eine Bewegung eine andere ab (zum Beispiel Streicheln während des Kauens oder Huf geben,
+  Bild). (Nachweis: care-motion.test.js A33/A34 und A10/A11 (Grenzen je Bild für Kopf, Hals, Ohren, Kiefer, Beine, Wurzel))
+- [x] Löst eine Bewegung eine andere ab (zum Beispiel Streicheln während des Kauens oder Huf geben,
   während das Pferd zur Krippe schaut), geht sie ohne Sprung in die neue über (SRT-Regel 24;
-  Nachweis: Unit-Test care-motion.test.js mit Grenze der Änderung je Bild).
-- [ ] Bei allen Pflege-Bewegungen außer dem Huf-Geben bleiben alle vier Hufe am Boden stehen und
-  rutschen nicht (SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js).
-- [ ] Jede Pflege-Bewegung lässt sich jederzeit beenden. Das Pferd kehrt dann ohne Sprung ins ruhige
+  Nachweis: Unit-Test care-motion.test.js mit Grenze der Änderung je Bild). (Nachweis: care-motion.test.js A34 (drei Tests: jede Reaktion von jeder, laufende Fress-Runde, Huf an der Krippe))
+- [x] Bei allen Pflege-Bewegungen außer dem Huf-Geben bleiben alle vier Hufe am Boden stehen und
+  rutschen nicht (SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A16/A35 und A35)
+- [x] Jede Pflege-Bewegung lässt sich jederzeit beenden. Das Pferd kehrt dann ohne Sprung ins ruhige
   Stehen zurück, sodass auch der Wechsel in die ruhige, vereinfachte Darstellung keinen Sprung zeigt
-  (Regel 9, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js).
-- [ ] Alle Pflege-Bewegungen sehen bei Pferd und Pony stimmig aus: Kein Körperteil durchdringt ein
+  (Regel 9, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js). (Nachweis: care-motion.test.js A36 (setCare leer, setTier calm, laufende Fress-Runde) und „the calm pose and the jaw“)
+- [x] Alle Pflege-Bewegungen sehen bei Pferd und Pony stimmig aus: Kein Körperteil durchdringt ein
   anderes, und kein Gelenk knickt unnatürlich ab (Regel 12, SRT-Regel 24; Nachweis: Unit-Test care-motion.test.js mit
-  Gelenkgrenzen und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs).
+  Gelenkgrenzen und Bildfolgen aus dem Prüf-Skript care-motion-frames.mjs). (Nachweis: care-motion.test.js A37 (Gelenkgrenzen, Rumpf und Vorderbeine, boundingSphere, Decken-Sitz), Bildfolgen; Anmutung der Hufhaltung siehe Offene Punkte)
 
 ### Grenzen
-- [ ] Ein ruhig und vereinfacht dargestelltes Pferd führt keine Pflege-Bewegung aus und wendet den
+- [x] Ein ruhig und vereinfacht dargestelltes Pferd führt keine Pflege-Bewegung aus und wendet den
   Kopf nicht zu Krippe oder Tränke. Es kostet weiter keinen Rechenaufwand je Bild (Regeln 9, 15;
-  Nachweis: Unit-Test care-motion.test.js).
-- [ ] Das Reitpferd bewegt sich auf dem Reitplatz wie vor diesem Ticket. Dort gibt es keine
+  Nachweis: Unit-Tests care-motion.test.js und care-calm.test.js, dort der Zähler auf
+  `stepCareMotion`). (Nachweis: care-motion.test.js A38 und care-calm.test.js (Zähler auf stepCareMotion))
+- [x] Das Reitpferd bewegt sich auf dem Reitplatz wie vor diesem Ticket. Dort gibt es keine
   Pflege-Bewegungen (Regel 15, SRT-Regel 24; Nachweis: bestehende Unit-Tests der Reitbewegung und
-  Smoke ride.spec.js).
-- [ ] Die grasenden Pferde der Koppel bewegen sich wie vor diesem Ticket (SRT-Regel 3; Nachweis:
-  bestehende Unit-Tests von grazing.js).
+  Smoke ride.spec.js). (Nachweis: continuity, knock, motion, pony-motion, tiers.test.js unverändert grün, ride-guard.test.js (ohne den neuen Knochen jaw, siehe Offene Punkte (b)), Smoke ride.spec.js grün)
+- [x] Die grasenden Pferde der Koppel bewegen sich wie vor diesem Ticket (SRT-Regel 3; Nachweis:
+  bestehende Unit-Tests von grazing.js). (Nachweis: grazing.test.js und grazing-logic.test.js unverändert grün, ride-guard.test.js „paddock guard“)
 
-- [ ] Aus STA-017 übernommen (Koordinator-Entscheid 2026-12-07): In „Aussehen/Name" (Kopf-Ziel
+- [x] Aus STA-017 übernommen (Koordinator-Entscheid 2026-12-07): In „Aussehen/Name" (Kopf-Ziel
   `camera`) dreht das Pferd bzw. Pony den Kopf so weit zum Kind, dass Stern, Blesse und Schnippe am
   3D-Pferd in der Box zu sehen sind, in jeder Box, auch in Box 1 (Regel 11; Nachweis: Unit-Test mit
   Sichtstrahl von der Nahkamera auf die Stirn bei gedrehtem Kopf, je Box, und Smoke
-  stable-appearance.spec.js).
+  stable-appearance.spec.js). (Nachweis: care-motion.test.js A41 (Sichtstrahl je Box 1–8, Pferd und Pony, 1024×768 und 1280×800) und Smoke stable-appearance.spec.js grün)
+
+## Offene Punkte
+Stand 2026-12-07 (nach Review-Runde 3, Abhaken der Kriterien). Gemessene Zahlen stehen im PR, nicht hier.
+- Review: 3 Runden mit frischen Opus-Reviewern (Linsen Code, Standards, Optik). Nach Runde 3 blieben
+  drei blockierende Befunde offen: die zwei unten und die fehlende Entscheidung zu den geänderten
+  Tests (eigene Zeile weiter unten). Koordinator-Entscheid 2026-12-07 (Grenze von 3 Runden): alle drei
+  erledigt. (1) Eine gemessene Löser-Zeit stand im Ticket-Text; sie steht jetzt nur im PR. (2) A9
+  prüfte nur „> 0,12 m“ Abstand zu den Blickpunkten, was Stehen und Zeigen kaum trennt; der Test
+  verlangt jetzt ≥ 0,18 m × Größenfaktor (die Mini-Spec nannte 0,3 m; diese Schwelle verfehlen Pferd
+  und Pony, weil `mangerLook` nur 0,12 m über dem Heu liegt).
+- Nicht blockierend aus Runde 3 (für später): Beim Trinken neigt sich der Kopf auf dem Weg zum
+  Wasser kurz zur Brust, bevor das Maul das Wasser erreicht.
+- Nachweise je Akzeptanzkriterium: alle Unit-Nachweise stehen in `care-motion.test.js` (Stehen,
+  Zeigen, Fressen, Trinken, Erreichen, Hufe, Reaktionen, Grenzen je Bild, Durchdringen, Kopf zum
+  Kind), `care-calm.test.js` (ruhige Stufe, Zähler auf `stepCareMotion`) und `care-warm.test.js` (Löser nicht im Bild); Reitpferd und Koppel
+  belegen `ride-guard.test.js` und die bestehenden Tests, Layout-Invarianten die Layout-Tests aus
+  STA-012/013a; Smoke über das Gate `smoke`.
+- Nicht im Test, nur Bildfolgen im PR: Anmutung (Hufhaltung beim Huf geben: Röhrbein nicht
+  waagerecht), Wiehern und Schnauben als Bild.
+- Kopf zum Kind (A41), Durchdringen (A17, A37): umgesetzt in `care-motion.test.js` (Sichtstrahl je
+  Box 1–8, Pferd und Pony, Editor-Fläche 1024×768 und 1280×800; Rumpf, Vorderbeine, gebackenes Mesh,
+  Gelenkgrenzen, `boundingSphere`, Decken-Sitz mit `fitMeter`).
+- Offen für Zoes Abnahme am Gerät (Geschmack, nicht blockierend): Huf geben sieht beim Vorderbein
+  eher nach Scharren aus (Röhrbein hängt nach vorn statt waagerecht nach hinten); beim Trinken zeigt
+  sich eine Falte am Halsansatz vor der Schulter (Pferd); das Kauen ist im Nahbild klein; das
+  Stupsen zeigt sich im Seitenbild als Nicken.
+- Koordinator-Entscheid 2026-12-07: Die Änderungen an `ride-guard.test.js` (summiert den neuen,
+  festen Knochen `jaw` nicht mit) und `stable-horses.test.js` (Dauer von `emote` > 0 statt des
+  Platzhalters 0) bleiben, obwohl die Mini-Spec sie ausschloss. `jaw` ist neu und beim Reiten fest,
+  und die 0 war ausdrücklich ein Platzhalter bis zu diesem Ticket. Alle früheren Knochen bleiben
+  festgenagelt.
+- Offen für Zoes Abnahme am Gerät: „Kopf zur Tränke" liest sich im Nahbild, besonders beim Pony,
+  eher als „schaut zur Wand oder zum Heu" denn als „durstig" (der Blickpunkt liegt 0,55 m über dem
+  Wasser); falls geändert: kleineres `up` (etwa 0,35 m) und etwas weniger `ahead`, dabei der Test
+  „Kopf bleibt sichtbar" (≥ 15 %) halten.
+- Offen: Die Zeit des kalten Lösers beim Bau des ersten Pferds einer Größe auf dem Tablet messen
+  (Messung in Node siehe PR). Falls sichtbar ruckelt: beide Größen beim Bau der Stall-Szene vorab lösen oder
+  die Winkel als Konstanten mit Gleichheits-Test ausliefern.
+- Abweichungen von der Mini-Spec: siehe `docs/specs/pferdestall/STA-011-pflege-bewegung.md`
+  (Abschnitt „Abweichungen der Umsetzung").
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 15, 16, 17, 18, 19, 20 (dazu 12, 21, 26)
@@ -420,7 +461,7 @@ Abnahme der Optik macht Zoe am echten Gerät.
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: je Kriterium oben; care-motion.test.js, care-calm.test.js, care-warm.test.js, Smoke ride.spec.js und stable-appearance.spec.js; Gate full grün)
+- [x] Quality Gates grün, Review ohne blocker/major (Gate full grün: lint, format, test, build, smoke; nach 3 Review-Runden die zwei letzten Befunde behoben, Koordinator-Entscheid 2026-12-07, siehe Offene Punkte)
+- [x] Konzept/Doku nachgezogen (Nachweis: docs/specs/pferdestall/architecture.md „Festlegungen zur Pflege-Bewegung (STA-011)“, Mini-Spec docs/specs/pferdestall/STA-011-pflege-bewegung.md mit „Abweichungen der Umsetzung“; Konzept ohne Änderungsbedarf)
 - [ ] PR/MR gemerged

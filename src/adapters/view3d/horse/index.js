@@ -32,7 +32,8 @@
 //              rigs, seat, anchors and geometry follow, and the animal stands calm in the new size
 //              (a calm horse is baked again, a glide into the calm pose ends); coat and marking stay.
 //   horse.bones (name → bone), horse.boundingSphere, horse.tier
-//   care hooks: setCare does nothing yet and emote(kind) returns 0 (STA-011 fills them).
+//   care hooks: setCare and emote(kind) work only with `care` (below); the riding horse and the horses
+//   of the paddock ignore them and emote returns 0.
 //
 // Care look of the stable horse (STA-010, docs/specs/pferdestall/STA-010-pflege-optik.md): only with
 // createHorse({ care: true }); without `care` the hooks below do nothing (riding horse, paddock).
@@ -44,6 +45,18 @@
 //   shine()                        starts the short shine; it runs with update(dt), not when calm
 //   careState()                    copy of the state: dirt, sweat, wet, shine, blanket, tack,
 //                                  blanketVisible, tackVisible
+//   setCare({ head, eating, hoof })  the care posture (STA-011, care-motion.js): head 'manger' | 'trough' |
+//                                  'camera' | null (the head turns to the target), eating (now and then a
+//                                  round at the hay), hoof 'hoofFL' | 'hoofFR' | 'hoofHL' | 'hoofHR' | null
+//                                  (the leg is raised and held); only the given fields change; a horse
+//                                  that stands calm only remembers them
+//   emote(kind)                    'content' | 'nudge' | 'snort' | 'whinny' | 'full' | 'chew' | 'drink':
+//                                  a short movement; returns its duration in s (0 for anything else, and
+//                                  without `care`); a calm horse names the duration but does not move;
+//                                  'content' calls shine() once
+// With `care` the horse has no gestures of motion.js (no scraping, no head shaking: they would look
+// like impatience); head turns and ear play come from care-motion.js, blinking, breathing, mane and
+// tail go on. The bone `jaw` (lower jaw) turns only for chewing and neighing.
 // The values stay across calm, quality and size changes and loss of the 3D context (they live in
 // uniforms). Calm: the plain low coat program (no dirt, sweat, wetness, shine), the baked blanket.
 //
@@ -87,6 +100,15 @@ import {
 } from './material.js';
 import { createJointLimiter, limitJoint } from './joint-limit.js';
 import { clamp, lerp, smoothstep } from './math.js';
+import {
+  createCareMotion,
+  reactionDuration,
+  setCareWant,
+  startReaction,
+  stepCareMotion,
+} from './care-motion.js';
+import { NECK_POSE_SPLIT } from './care-neck.js';
+import { solveAllGoals, solveGoal } from './care-solve.js';
 import { createLife, gestureHead, stepLife } from './life.js';
 import { createMotion, neckCarriage, stepMotion } from './motion.js';
 import {
@@ -389,7 +411,20 @@ export function createHorse(options = {}) {
   const bindMatrix = body.matrixWorld.clone();
   applyQuality({ geometry: tier !== 'calm' });
 
-  let motion = createMotion({ rng, profile });
+  // the stable horse: no gestures of motion.js, its own chance for the care motion (STA-011)
+  const careRng = createRng((options.seed ?? 7) * 31 + 17);
+  const careWant = { head: null, eating: false, hoof: null };
+  const makeCareMotion = () => {
+    if (!care) return null;
+    // the poses of the head are solved here, when the horse is built (and not in a frame of the animation)
+    solveAllGoals(size);
+    const c = createCareMotion({ size, rng: careRng, goal: (name) => solveGoal(size, name).dof });
+    setCareWant(c, careWant);
+    return c;
+  };
+  let careMotion = makeCareMotion();
+  let calmPosing = false; // the calm pose is computed: no care motion
+  let motion = createMotion({ rng: care ? null : rng, profile });
   let life = createLife({ rng });
   const footfalls = [];
   const footfallPool = []; // the event objects, reused every frame
@@ -519,11 +554,25 @@ export function createHorse(options = {}) {
         tackVisible: vis.tack,
       };
     },
-    /** Care posture: head, eating, hoof (STA-011 fills this hook). */
-    setCare() {},
-    /** A reaction; returns its duration in seconds, 0 until STA-011 fills this hook. */
-    emote() {
-      return 0;
+    /** Care posture: head, eating, hoof; only the given fields change (STA-011). */
+    setCare(next) {
+      if (!care || !next || typeof next !== 'object') return;
+      for (const key of ['head', 'eating', 'hoof'])
+        if (next[key] !== undefined) careWant[key] = next[key];
+      setCareWant(careMotion, next);
+    },
+    /**
+     * A reaction (see the header); returns its duration in seconds, 0 without `care` and for a kind
+     * that is none of the seven. A calm horse (or one that glides into the calm pose) names the
+     * duration and does not move.
+     */
+    emote(kind) {
+      if (!care) return 0;
+      const duration = reactionDuration(kind);
+      if (!duration) return 0;
+      if (kind === 'content') api.shine();
+      if (phase === 'full') startReaction(careMotion, kind);
+      return duration;
     },
     dispose() {
       // through `release`, so that objects of a lost context are not freed with GL calls
@@ -547,8 +596,9 @@ export function createHorse(options = {}) {
 
   /** The animation state of a new horse: the next calm pose does not depend on what came before. */
   function resetAnimation() {
-    motion = createMotion({ rng, profile });
+    motion = createMotion({ rng: care ? null : rng, profile });
     life = createLife({ rng });
+    careMotion = makeCareMotion();
     for (const limiters of legLimiters) {
       for (const limiter of limiters) {
         limiter.x = 0;
@@ -595,7 +645,9 @@ export function createHorse(options = {}) {
   /** Fresh animation state, then one step of zero length at a halt: the calm pose. */
   function poseCalm() {
     resetAnimation();
+    calmPosing = true;
     animate(0, HALT, false);
+    calmPosing = false;
   }
 
   /** full → calm: remembers where the bones are, computes the calm pose and glides there. */
@@ -917,6 +969,11 @@ export function createHorse(options = {}) {
     const falls = stepMotion(m, dt, state);
     const t = m.time;
     const y = state.y || 0;
+    // the care motion of the stable horse (not for the calm pose, which is the pose of rest)
+    const cm = careMotion && !calmPosing ? stepCareMotion(careMotion, dt) : null;
+    const careLeg = cm && cm.leg.index >= 0 && cm.leg.lift > 1e-4 ? cm.leg.index : -1;
+    if (careLeg >= 0) liftHoof(m.legs[careLeg], cm.leg);
+    const still = cm ? 1 - cm.engage : 1;
 
     // --- blend poses (jump, hop, refusal) ------------------------------------------------
     pose.fill(0);
@@ -1004,27 +1061,29 @@ export function createHorse(options = {}) {
       GRAZE.chew *
       Math.sin(t * 2 * Math.PI * GRAZE.chewRate) *
       (0.5 + 0.5 * Math.sin(t * 0.35));
-    const lazy = m.weights.halt * (0.05 * Math.sin(t * 0.37) + 0.03 * Math.sin(t * 0.91 + 1));
+    const lazy =
+      still * m.weights.halt * (0.05 * Math.sin(t * 0.37) + 0.03 * Math.sin(t * 0.91 + 1));
     const neckPose =
       (neckCarriage(m.weights) + m.body.neck + lazy) * G +
       pose[PI.neck] +
       -pitch * 0.35 * G +
       m.runoutWeight * -0.1 +
       headGesture.neck;
-    const neck = neckPose + graze * GRAZE_NECK_SUM;
+    const neck =
+      neckPose + graze * GRAZE_NECK_SUM + (cm ? cm.neckX[0] + cm.neckX[1] + cm.neckX[2] : 0);
     B.neck1.rotation.set(
-      neckPose * 0.3 + graze * GRAZE.neck[0],
-      turnBend * 0.33 + headGesture.yaw * 0.25,
+      neckPose * NECK_POSE_SPLIT[0] + graze * GRAZE.neck[0] + (cm ? cm.neckX[0] : 0),
+      turnBend * 0.33 + headGesture.yaw * 0.25 + (cm ? cm.neckY[0] : 0),
       0,
     );
     B.neck2.rotation.set(
-      neckPose * 0.35 + graze * GRAZE.neck[1],
-      turnBend * 0.33 + headGesture.yaw * 0.3,
+      neckPose * NECK_POSE_SPLIT[1] + graze * GRAZE.neck[1] + (cm ? cm.neckX[1] : 0),
+      turnBend * 0.33 + headGesture.yaw * 0.3 + (cm ? cm.neckY[1] : 0),
       0,
     );
     B.neck3.rotation.set(
-      neckPose * 0.35 + graze * GRAZE.neck[2],
-      turnBend * 0.3 + headGesture.yaw * 0.35,
+      neckPose * NECK_POSE_SPLIT[2] + graze * GRAZE.neck[2] + (cm ? cm.neckX[2] : 0),
+      turnBend * 0.3 + headGesture.yaw * 0.35 + (cm ? cm.neckY[2] : 0),
       0,
     );
     B.head.rotation.set(
@@ -1033,21 +1092,35 @@ export function createHorse(options = {}) {
         lazy * 0.5 +
         headGesture.pitch +
         graze * GRAZE.head +
-        chew,
-      turnBend * 0.2 + m.weights.halt * 0.08 * Math.sin(t * 0.23) + headGesture.yaw * 0.6,
+        chew +
+        (cm ? cm.headX : 0),
+      turnBend * 0.2 +
+        still * m.weights.halt * 0.08 * Math.sin(t * 0.23) +
+        headGesture.yaw * 0.6 +
+        (cm ? cm.headY : 0),
       0,
     );
-    const earBack = m.stopWeight * 0.6;
-    B.Lear.rotation.set(
-      -0.1 - earBack - earFlick(t, 1) * 0.5 * m.weights.halt,
-      0.15 * Math.sin(t * 0.3),
-      0,
-    );
-    B.Rear.rotation.set(
-      -0.1 - earBack - earFlick(t, 2) * 0.5 * m.weights.halt,
-      -0.15 * Math.sin(t * 0.27 + 1),
-      0,
-    );
+    if (cm) {
+      // the ears of the stable horse are played by the care motion (stance, pointing, reactions)
+      B.Lear.rotation.set(cm.ear[0], cm.ear[1], cm.ear[2]);
+      B.Rear.rotation.set(cm.ear[3], cm.ear[4], cm.ear[5]);
+      B.jaw.rotation.set(cm.jaw, 0, cm.jawSide);
+    } else {
+      // no care motion (riding horse, or the calm pose is computed): the lower jaw is at rest, so the
+      // calm pose never keeps the mouth of the last full frame
+      B.jaw.rotation.set(0, 0, 0);
+      const earBack = m.stopWeight * 0.6;
+      B.Lear.rotation.set(
+        -0.1 - earBack - earFlick(t, 1) * 0.5 * m.weights.halt,
+        0.15 * Math.sin(t * 0.3),
+        0,
+      );
+      B.Rear.rotation.set(
+        -0.1 - earBack - earFlick(t, 2) * 0.5 * m.weights.halt,
+        -0.15 * Math.sin(t * 0.27 + 1),
+        0,
+      );
+    }
     const motionLift = m.weights.trot * 0.15 + m.weights.canter * 0.35;
     const tailLift = motionLift + pose[PI.tail];
 
@@ -1080,7 +1153,7 @@ export function createHorse(options = {}) {
     }
     const fl = life.forelock.segments[0];
     B.forelock.rotation.set(fl.pitch.x, 0, fl.sway.x);
-    uniforms.uFlare.value = life.flare;
+    uniforms.uFlare.value = cm ? Math.max(life.flare, cm.flare) : life.flare;
     uniforms.uBlink.value = life.blinkClosure;
     for (const lid of lidBones) {
       lid.quaternion.setFromAxisAngle(lid.userData.axis, -life.blinkClosure * EYE.closeAngle);
@@ -1113,7 +1186,7 @@ export function createHorse(options = {}) {
           .invert();
       }
       const L = m.legs[leg];
-      const planted = L.stance && !L.squaring && W < 0.02 && y <= 1e-3;
+      const planted = L.stance && !L.squaring && W < 0.02 && y <= 1e-3 && leg !== careLeg;
       // gait target in rig space (ground = −y because the integration lifts the object by y)
       v3.set(legX[leg], -y + L.y, legZ[leg] + L.dz).applyMatrix4(inv);
       down.set(0, -1, 0).transformDirection(inv);
@@ -1170,6 +1243,13 @@ export function createHorse(options = {}) {
     earAnchor.updateMatrixWorld(true);
     updateReins();
     return falls;
+  }
+
+  /** The raised leg of the care motion: the hoof goes up, the joints fold (like the scraping of motion.js). */
+  function liftHoof(leg, lift) {
+    leg.y += lift.y;
+    leg.flex += lift.flex;
+    leg.past += lift.past;
   }
 
   /** Bit → hands (or the neck without a rider): the reins follow the head and the rider. */
