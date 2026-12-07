@@ -2,7 +2,8 @@
 // It replaces the start screen (test-hooks.js registers it and sends the first `app.go` here),
 // shows the stable with a fixed example roster and drives a fixed tour: the aisle in front of the
 // boxes 1 to 8, the close view of a horse (box 2) and of a pony (box 3), saddling and taking the
-// gear off again; the tour then starts again. Nothing is written to the save game; the one exception
+// gear off again, then the runs of STA-013b (dry walk, wash, the view of the drying horse, the box
+// without its horse, the move-in, the whole roster again); the tour then starts again. Nothing is written to the save game; the one exception
 // is the graphics setting: the chosen level is saved as the manual level (automatic graphics off), so
 // after a device check the player has to select "Automatic" again.
 //
@@ -13,7 +14,8 @@
 //
 // The page reports its state in attributes of its root element: `data-step` (the step that runs),
 // `data-settled` ('true' when the camera arrived and no sequence runs), `data-level`, and
-// `data-state` (JSON: the debug state of the stable and the projected anchors of the shown box). With
+// `data-state` (JSON: the step, `settledS` (seconds since it settled), the debug state of the stable and
+// the projected anchors of the shown box). With
 // `stepwise` the tour waits for the document event `zhf-harness-next` before each next step. The only
 // text on the page is the frame-rate display of the ride.
 import { freshGrooming } from '../../domain/stable/horse-record.js';
@@ -106,10 +108,33 @@ export const HARNESS_STEPS = Object.freeze([
   'close-3',
   'saddle-3',
   'unsaddle-3',
+  // STA-013b: the runs and the roster around them
+  'drywalk-2',
+  'wash-6',
+  'dry-6',
+  'free-8',
+  'movein-8',
+  'roster-8',
 ]);
 
-/** What a step does: the camera on a box (`mode`), and `saddle` 'on' | 'off' | null. */
+/** The steps of STA-013b: the run that starts, the view, and what happens to the roster. */
+const RUN_STEPS = Object.freeze({
+  drywalk: { mode: 'close', run: 'dryWalk', roster: null },
+  wash: { mode: 'close', run: 'wash', roster: null },
+  dry: { mode: 'close', run: null, roster: null },
+  free: { mode: 'aisle', run: null, roster: 'free' },
+  movein: { mode: 'aisle', run: 'moveIn', roster: null },
+  roster: { mode: 'aisle', run: null, roster: 'full' },
+});
+
+/**
+ * What a step does: the camera on a box (`mode`), and `saddle` 'on' | 'off' | null. The steps of
+ * STA-013b say more: `run` ('dryWalk' | 'wash' | 'moveIn' | null) is the sequence that starts, `roster`
+ * ('free': the box has no horse; 'full': the whole example roster) what the roster shows.
+ */
 export function stepPlan(step) {
+  const more = /^(drywalk|wash|dry|free|movein|roster)-([1-8])$/.exec(step ?? '');
+  if (more) return { box: Number(more[2]), saddle: null, ...RUN_STEPS[more[1]] };
   const match = /^(aisle|close|saddle|unsaddle)-([1-8])$/.exec(step ?? '');
   if (!match) throw new Error(`Unknown step "${String(step)}"`);
   const box = Number(match[2]);
@@ -185,6 +210,7 @@ export function createStableHarnessScreen(ctx) {
   let run = null;
   let step = null;
   let frames = 0;
+  let settledS = 0; // scene seconds since the camera arrived and no run plays
   let destroyed = false;
 
   const closeRect = () => {
@@ -205,6 +231,7 @@ export function createStableHarnessScreen(ctx) {
     const plan = stepPlan(name);
     el.dataset.step = name;
     el.dataset.settled = 'false';
+    settledS = 0;
     if (plan.saddle !== 'off' && plan.saddle !== 'on') {
       run?.cancel();
       run = null;
@@ -215,10 +242,21 @@ export function createStableHarnessScreen(ctx) {
       run?.cancel();
       run = null;
     } else {
+      if (plan.roster === 'free') {
+        stable.setRoster(harnessBoxes().filter((entry) => entry.box !== plan.box));
+      } else if (plan.roster === 'full') {
+        stable.setRoster(harnessBoxes());
+      }
+      // the view that the run ends on (or the view itself)
       stable.setFocus(plan.box, plan.mode, {
         viewRect: plan.mode === 'close' ? closeRect() : undefined,
         immediate: first,
       });
+      if (plan.run) {
+        const entry = harnessBoxes().find((e) => e.box === plan.box);
+        const { size, coat, marking } = entry.horse;
+        run = stable.play(plan.run, plan.box, { appearance: { size, coat, marking } });
+      }
     }
   }
 
@@ -231,6 +269,7 @@ export function createStableHarnessScreen(ctx) {
     }
     el.dataset.state = JSON.stringify({
       step,
+      settledS,
       level: engine.level,
       box: plan.box,
       scene: stable.debugState(),
@@ -246,6 +285,7 @@ export function createStableHarnessScreen(ctx) {
     }
     const debug = stable.debugState();
     const settled = !debug.cameraMoving && !debug.runPlaying;
+    settledS = settled ? settledS + dt : 0;
     const next = tour.tick(dt, settled);
     if (next) begin(next);
     const shown = settled && next === null;

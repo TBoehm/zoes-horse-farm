@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { createRng } from '../textures.js';
 import { STABLE_LAYOUT } from './layout.js';
-import { FX_POOLS, JET_POINTS, createParticles } from './particles.js';
+import { FX_POOLS, JET_EMIT_S, JET_POINTS, JET_TRAVEL_S, createParticles } from './particles.js';
 
 const LEVELS = ['low', 'medium', 'high'];
 const POINT = { x: 5, y: 0.5, z: -1 };
@@ -364,5 +364,50 @@ describe('point material (STA-025b)', () => {
     const material = fx.pointMaterial;
     fx.dispose();
     expect(release.mock.calls.filter(([o]) => o === material)).toHaveLength(1);
+  });
+});
+
+describe('clear (STA-013b)', () => {
+  it('exports the times of the jet', () => {
+    expect(JET_EMIT_S).toBe(0.4);
+    expect(JET_TRAVEL_S).toBe(0.2);
+  });
+
+  it('ends the water at once and leaves dust and straw alone', () => {
+    const fx = make('high');
+    fx.burst('water', POINT, 1);
+    fx.burst('dust', POINT, 0.5);
+    fx.burst('straw', POINT, 0.5);
+    step(fx, 0.1);
+    const before = fx.alive;
+    expect(before.water).toBeGreaterThan(0);
+    fx.clear('water');
+    const after = fx.alive;
+    expect(after.water).toBe(0);
+    expect(after.dust).toBe(before.dust);
+    expect(after.straw).toBe(before.straw);
+  });
+
+  it('clears the dust and the straw on request and refuses an unknown kind', () => {
+    const fx = make('medium');
+    fx.burst('dust', POINT, 1);
+    fx.burst('straw', POINT, 1);
+    fx.clear('dust');
+    expect(fx.alive.dust).toBe(0);
+    expect(fx.alive.straw).toBeGreaterThan(0);
+    fx.clear('straw');
+    expect(fx.alive.straw).toBe(0);
+    expect(() => fx.clear('mud')).toThrow(/Unknown effect kind/);
+  });
+
+  it('draws nothing after clearing the only effect, and a new jet starts fresh', () => {
+    const fx = make('low');
+    fx.burst('water', POINT, 1);
+    step(fx, 0.2);
+    fx.clear('water');
+    fx.update(1 / 60);
+    expect(fx.points.geometry.drawRange.count).toBe(0);
+    fx.burst('water', POINT, 1);
+    expect(fx.alive.water).toBeGreaterThan(0);
   });
 });

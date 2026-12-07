@@ -8,6 +8,7 @@
 //   aisleShot(layout, box)                    the camera in front of the box, looking at its front
 //   closeShot(layout, box, size, viewRect)    the pose that fits horse, manger, trough and bedding
 //                                             of the box into `viewRect`
+//   followShot(layout, at, size, lead)        the camera that follows a led animal (STA-013b)
 //   glideSeconds(fromX, toBox, { reducedMotion })
 //   glidePose(from, to, t, seconds)           cubic Hermite from `from` (with its velocity in m/s)
 //                                             to `to` at rest; { position, target, velocity }
@@ -17,7 +18,7 @@
 //
 // The `layout` parameter of aisleShot and closeShot is reserved for the contract: the poses always
 // come from STABLE_LAYOUT (layout.js: boxLayout, horsePlace); a different layout is not supported.
-import { horsePlace, boxLayout } from './layout.js';
+import { STABLE_LAYOUT, horsePlace, boxLayout } from './layout.js';
 
 /** Vertical field of view in degrees: the one of the engine camera, the scene never changes it. */
 export const CAMERA_FOV = 58;
@@ -82,6 +83,23 @@ export function aisleShot(layout, box) {
   return {
     position: point(cx, AISLE_CAMERA.y, AISLE_CAMERA.z),
     target: point(cx, AISLE_CAMERA.targetY, 0),
+  };
+}
+
+/** The follow shot: the camera stands this far ahead of the animal in the way of the lead, high and at the aisle wall. */
+export const FOLLOW = Object.freeze({ ahead: 3.2, y: 1.75, z: 3.4, targetY: 1.0 });
+
+/**
+ * The camera that follows a led animal: `at` is the middle of its body { x, z }, `size` 'horse' or
+ * 'pony', `lead` +1 or -1 the side of the aisle (the camera stands `ahead` m to that side of the
+ * animal). Inside the corridor (so it never meets a front, a door, a horse or the decoration of the
+ * wall); the target is the body of the animal.
+ */
+export function followShot(layout, at, size, lead) {
+  const s = size === 'pony' ? STABLE_LAYOUT.ponyScale : 1;
+  return {
+    position: clampToCorridor(point(at.x + FOLLOW.ahead * lead, FOLLOW.y, FOLLOW.z)),
+    target: point(at.x, FOLLOW.targetY * s, at.z),
   };
 }
 

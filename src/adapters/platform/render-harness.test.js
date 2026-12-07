@@ -82,6 +82,12 @@ describe('the tour', () => {
       'close-3',
       'saddle-3',
       'unsaddle-3',
+      'drywalk-2',
+      'wash-6',
+      'dry-6',
+      'free-8',
+      'movein-8',
+      'roster-8',
     ]);
     const boxes = harnessBoxes();
     expect(boxes[1].horse.size).toBe('horse');
@@ -93,7 +99,50 @@ describe('the tour', () => {
     expect(stepPlan('close-2')).toEqual({ box: 2, mode: 'close', saddle: null });
     expect(stepPlan('saddle-3')).toEqual({ box: 3, mode: 'close', saddle: 'on' });
     expect(stepPlan('unsaddle-3')).toEqual({ box: 3, mode: 'close', saddle: 'off' });
+    expect(stepPlan('drywalk-2')).toEqual({
+      box: 2,
+      mode: 'close',
+      saddle: null,
+      run: 'dryWalk',
+      roster: null,
+    });
+    expect(stepPlan('wash-6')).toEqual({
+      box: 6,
+      mode: 'close',
+      saddle: null,
+      run: 'wash',
+      roster: null,
+    });
+    expect(stepPlan('dry-6')).toEqual({
+      box: 6,
+      mode: 'close',
+      saddle: null,
+      run: null,
+      roster: null,
+    });
+    expect(stepPlan('free-8')).toEqual({
+      box: 8,
+      mode: 'aisle',
+      saddle: null,
+      run: null,
+      roster: 'free',
+    });
+    expect(stepPlan('movein-8')).toEqual({
+      box: 8,
+      mode: 'aisle',
+      saddle: null,
+      run: 'moveIn',
+      roster: null,
+    });
+    expect(stepPlan('roster-8')).toEqual({
+      box: 8,
+      mode: 'aisle',
+      saddle: null,
+      run: null,
+      roster: 'full',
+    });
     expect(() => stepPlan('nonsense')).toThrow();
+    expect(() => stepPlan('wash-9')).toThrow();
   });
 
   it('goes on 1.5 s after the arrival and starts again after the last step', () => {

@@ -235,7 +235,7 @@ Reaktionen (`REACTIONS`, geschlossene Liste; jede Pflege-Funktion liefert genau 
 Reaktion (`null`); die Oberfläche bietet solche Stellen gar nicht an.
 
 Spielwerte (`TUNING.stable`): `minRidingTimeS: 45`, `extrasLimit: 3`, `strokesPerSpot: 3`,
-`aftercareDurationS: 12`, `strokeMinTravel: 0.08` (Anteil der kürzeren Bildschirmseite je Strich),
+`aftercareDurationS: 15` (bis STA-013b 12; Wege aus der Box und zurück brauchen die Obergrenze aus R22, Mini-Spec STA-013b), `strokeMinTravel: 0.08` (Anteil der kürzeren Bildschirmseite je Strich),
 `autoStrokeS: 0.45` (Dauer eines vom Spiel ausgeführten Strichs). Richtwert-Prüfung R19: 17 Paare
 × 3 Striche = 51 Striche (Ziehen ≤ 2 min); Antippen 17 × 3 × 0,45 s ≈ 23 s plus Bedienung
 (≤ 1 min). `TUNING.sizes = { horse: {…}, pony: {…} }` enthält nur die längenabhängigen Werte
@@ -836,8 +836,9 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
   `prefers-reduced-motion` 0,15 s.
 - Abläufe (`walk-path.js`, `sequences.js`): reine Zeitleisten `t → { Pferde-Pose, Kamera, Requisiten }`
   für Trockenführen (Gasse hin und zurück), Abspritzen (zum Waschplatz, Wasserstrahl, zurück),
-  Einzug (vom Eingang in die Box) und Satteln. Dauer aus `TUNING.stable.aftercareDurationS`;
-  `cancel()` stellt das Pferd sofort in seine Box (R22).
+  Einzug (vom Eingang in die Box) und Satteln. Dauer von Trockenführen und Abspritzen aus
+  `TUNING.stable.aftercareDurationS`; der Einzug dauert so lange wie sein Weg, das Satteln
+  `SADDLE_UP_S` (STA-013b, 2026-12-07); `cancel()` stellt das Pferd sofort in seine Box (R22).
 
 Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012-stall-szene.md`):
 
@@ -960,6 +961,34 @@ Festlegungen zu Stall-Pferden und Kamera (STA-013a, Mini-Spec
   Wurzel-Elements (`data-step`, `data-settled`, `data-state` = JSON aus `debugState()` und
   projizierten Ankern der gezeigten Box); mit `stepwise` geht sie erst auf das Dokument-Ereignis
   `zhf-harness-next` weiter. Kein eigener Text außer der Bildraten-Anzeige.
+
+Festlegungen zu den Stall-Abläufen (STA-013b, Mini-Spec
+`docs/specs/pferdestall/STA-013b-stall-ablaeufe.md`; additiv zum Vertrag oben, 2026-12-07):
+
+- Wege (`walk-path.js`, rein): Drehpunkt = Mitte zwischen Vorder- und Hinterhufen der Ruhe-Pose;
+  Bögen mit stetiger Krümmung und Drehen auf der Stelle, Geschwindigkeit und Drehrate stetig (Schritt,
+  höchstens 2,0 rad/s). Abspritzen und Einzug dürfen lange Wege in der Gasse unter einer kurzen
+  Blende (Mesh `stable-veil`, 0,3 s aus, 0,3 s ein, kein neues Shader-Programm) überspringen;
+  Trockenführen läuft ohne Blende. Grund: Vom Waschplatz zu Box 1 sind es knapp 30 m, im Schritt
+  in `aftercareDurationS` nicht hin und zurück zu gehen. Aus der Box und wieder hinein braucht das
+  Pferd zusammen etwa 9 s; deshalb ist `aftercareDurationS` 15 s (Obergrenze des Richtwerts aus R22).
+- `play(kind, box, opts)` übernimmt die Kamera: `followShot` (rein, `stable-camera.js`, im Korridor
+  aus STA-013a), am Anfang und am Ende je 1,0 s weich übergeblendet; `setFocus` während eines Ablaufs
+  bewegt die Kamera nicht, sondern ersetzt das Ziel nach dem Ende (Vorgabe: Nahansicht der Box bei
+  Trockenführen und Abspritzen, Gasse vor der Box beim Einzug). `setFocus(box, 'run')` ist nur für
+  die Box des laufenden Ablaufs erlaubt und ändert nichts, sonst wirft es `Error`.
+- `play('wash')` liefert zusätzlich `onJet(fn)` (gibt die Abmelde-Funktion zurück). `cancel()`,
+  `restoreAfterContextLoss()`, `evictGpu()` und `dispose()` beenden einen Ablauf sofort mit
+  `{ cancelled: true }`: Pferd stehend an seinem Platz, Tür zu, Strahl und Blende aus, Kamera sofort
+  auf dem Ziel nach dem Ende (ein so beendeter Einzug gilt als abgeschlossen, R10).
+- `setRoster` während eines Ablaufs: Für die Box des geführten Pferdes wird „frei" nicht angewandt
+  (das Pferd bleibt, bis ein späteres `setRoster` die Box frei meldet), ein anderes Aussehen erst
+  nach dem Ende; Pflege-Zustand, Decke, Box-Zustand und Vorräte wirken sofort. Das geführte Pferd
+  bekommt am Haken `setCare` den ruhigen Stand, seine gemerkten Werte gelten nach dem Ende wieder.
+- `debugState()` ergänzt `run: null | { kind, box, s, seconds, jet, veil }` (Sekunden seit dem
+  Start, geplante Dauer, Strahl an, Deckung der Blende 0..1). Der Schatten-Fleck liegt außerhalb der
+  Box auf dem Boden (y = 0), in der Box auf der gezeigten Einstreu. `particles.clear(kind)` beendet
+  laufende Partikel einer Art sofort.
 
 Festlegungen zu Box-Treffer und Zeiger-Fläche (STA-014a, Mini-Spec
 `docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md`; additiv zum Vertrag oben):

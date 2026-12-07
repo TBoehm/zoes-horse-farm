@@ -1,0 +1,651 @@
+// The ways of the horses in the stable sequences (STA-013b; docs/specs/pferdestall/STA-013b-stall-ablaeufe.md).
+// Pure: no three.js, no DOM, no clock. A plan is the whole way of one sequence as a function of time:
+//
+//   dryWalkPlan(box, size, opts)   out of the box, along the aisle, a turn on the spot, back into the box
+//   washPlan(box, size, opts)      out of the box, to the wash bay (a veil hides the long way), the jet,
+//                                  back (again under a veil), into the box
+//   moveInPlan(box, size)          from the entrance of the aisle into the box
+//   sampleWalk(plan, t)            { x, z, heading, speed, turnRate, gait } of horse.object at time t
+//   bodyCentre(sample, size)       the middle of the body (nose to tail) of a sample, { x, z }
+//   walkLead(box)                  +1 for the boxes 1 to 4 (the way goes towards +X), -1 for 5 to 8
+//   LEAD_SPEED, LEAD_ACCEL, TURN_MAX, RUN_Z, VEIL_S, ...   the values of the ways (presentation values)
+//
+// A way is a list of pieces for the pivot of the horse (the middle between the fore and the hind
+// hooves of the rest pose):
+//   { walk: m, turn: rad }   a path of m metres whose heading changes by `turn` rad (left is positive)
+//                            with a curvature that starts and ends at 0 (curvature (1 - cos) shaped,
+//                            so the turn rate has no jump); the speed is capped so that the turn rate
+//                            never exceeds TURN_MAX; the pieces between two stops form one run
+//   { spin: rad, about }     turns on the spot about the world point `about` (default: the pivot);
+//                            the rate rises with SPIN_ACCEL to SPIN_RATE and falls alike
+//   { hold: seconds }        stands
+//   { cut: pose }            a veil: the horse walks on for the first half of VEIL_S, then stands on `pose`
+//
+// A run starts at rest and ends at rest (or, before a cut, at walking speed); the speed follows the
+// limit by curvature and the acceleration LEAD_ACCEL. Position, speed and turn rate are continuous.
+// sampleWalk returns the origin of horse.object (the front hooves); `heading` is rotation.y in
+// (-pi, pi], `turnRate = -d heading / dt` (the sim sign: positive = right).
+import { TUNING } from '../../../domain/sim/tuning.js';
+import { GRAZING } from '../horse/grazing-logic.js';
+import { profileFor } from '../horse/profile.js';
+import { STABLE_LAYOUT, boxLayout, checkBox, horsePlace } from './layout.js';
+import { HORSE_EXTENTS } from './stable-camera.js';
+
+/** Speed of the led horse (m/s): the walking pace of the person at its head. */
+export const LEAD_SPEED = 1.4;
+/** The fastest the led pony walks (m/s): its legs reach no further, a faster step would drag a hoof. */
+const PONY_SPEED_CAP = 1.4;
+const speedCap = (size) => (size === 'pony' ? PONY_SPEED_CAP : TUNING.speeds.walkMax);
+
+/** Acceleration and braking of the led horse (m/s^2); the tests hold |dv/dt| to 2. */
+export const LEAD_ACCEL = 1.9;
+/** The turn rate never exceeds this (rad/s), on the spot and in arcs. */
+export const TURN_MAX = 2.0;
+/** The speed in arcs is capped to this turn rate: a little under the limit, so that the limit holds in the nodes in between. */
+const TURN_CAP = TURN_MAX * 0.97;
+/** z of the line that the horses walk along the aisle (the middle of the aisle, the free way of the yard). */
+export const RUN_Z = 2.0;
+/** z of the pivot at the start of the arc out of a box and at its end into a box. */
+export const ARC_Z = 1.0;
+/** A turn on the spot speeds up with SPIN_ACCEL to SPIN_RATE (rad/s), turns on and slows down alike. */
+export const SPIN_RATE = 1.95;
+export const SPIN_ACCEL = 7.5;
+
+/** Seconds that a turn on the spot of `rad` takes (the speed-up, a steady turn, the slow-down). */
+export function spinSeconds(rad) {
+  const a = Math.abs(rad);
+  const ramp = SPIN_RATE / SPIN_ACCEL;
+  if (a >= SPIN_RATE * ramp) return a / SPIN_RATE + ramp;
+  return 2 * Math.sqrt(a / SPIN_ACCEL);
+}
+
+/** The share (0..1) of the turn that is done after `tau` seconds, and the rate (rad/s per rad of the turn). */
+function spinProgress(rad, tau) {
+  const a = Math.abs(rad);
+  const total = spinSeconds(rad);
+  const peak = Math.min(SPIN_RATE, Math.sqrt(a * SPIN_ACCEL));
+  const ramp = peak / SPIN_ACCEL;
+  const t = Math.min(Math.max(tau, 0), total);
+  let angle;
+  let rate;
+  if (t < ramp) {
+    angle = 0.5 * SPIN_ACCEL * t * t;
+    rate = SPIN_ACCEL * t;
+  } else if (t > total - ramp) {
+    const left = total - t;
+    angle = a - 0.5 * SPIN_ACCEL * left * left;
+    rate = SPIN_ACCEL * left;
+  } else {
+    angle = 0.5 * SPIN_ACCEL * ramp * ramp + peak * (t - ramp);
+    rate = peak;
+  }
+  return { angle: Math.sign(rad) * angle, rate: Math.sign(rad) * rate };
+}
+/** The veil of a cut: seconds of the whole cut (half to fade out, half to fade in). */
+export const VEIL_S = 0.6;
+/** Where the horse stands in the line of the way into the box: the middle of the body on the door. */
+const DOOR_CENTRE_Z = Object.freeze({ out: -1.7, in: -1.75 });
+/** A way to the wash bay that is shorter than this has no cut (m). */
+const NO_CUT_BELOW = 3.0;
+/** Seconds of walking on the aisle line before the first veil of the wash way. */
+const WASH_LEAD_S = 1.0;
+/** Metres of the way on the aisle line after the second veil (before the arc into the box). */
+const WASH_RETURN_M = 2.5;
+/** Shortest straight of the dry walk and shortest jet (a presentation floor). */
+const MIN_STRAIGHT_M = 0.5;
+export const MIN_JET_S = 2.5;
+/** The way of the move-in: start of the origin, and when it gets a veil. */
+const MOVE_IN_START_X = -0.5;
+const MOVE_IN_CUT_ABOVE_M = 6;
+const MOVE_IN_FIRST_M = 3;
+const MOVE_IN_LAST_M = 2.5;
+/** Spacing of the nodes of a run (m). */
+const NODE_DS = 0.005;
+/** The turn on the spot stands out of the rear gate of the door by this much (m). */
+const DOOR_TAIL_BEHIND_M = 0.3;
+
+const TWO_PI = Math.PI * 2;
+
+/** An angle in (-pi, pi]. */
+export function normalizeAngle(a) {
+  let r = a % TWO_PI;
+  if (r > Math.PI) r -= TWO_PI;
+  if (r <= -Math.PI) r += TWO_PI;
+  return r;
+}
+
+const scaleOf = (size) => (size === 'pony' ? STABLE_LAYOUT.ponyScale : 1);
+
+/** The pivot is this far behind the origin of horse.object (m). */
+export function pivotBehind(size) {
+  const rest = profileFor(size).rest;
+  return (rest.front.hoof[2] - rest.hind.hoof[2]) / 2;
+}
+
+/** The middle of the body is this far behind the origin of horse.object (m). */
+const centreBehind = (size) => GRAZING.bodyOffset * scaleOf(size);
+
+/** The way is walked towards +X from the boxes 1 to 4 and towards -X from the boxes 5 to 8. */
+export function walkLead(box) {
+  checkBox(box);
+  return box <= STABLE_LAYOUT.box.count / 2 ? 1 : -1;
+}
+
+/** The unit vector of the heading (x, z). */
+const fwd = (h) => ({ x: Math.sin(h), z: Math.cos(h) });
+/** A vector turned the way that horse.object turns for the angle `a` (rotation about Y). */
+const turned = (x, z, a) => ({
+  x: x * Math.cos(a) + z * Math.sin(a),
+  z: -x * Math.sin(a) + z * Math.cos(a),
+});
+
+/** The pivot pose { x, z, h } for the origin pose { x, z, h }. */
+function pivotOf(origin, size) {
+  const f = fwd(origin.h);
+  const b = pivotBehind(size);
+  return { x: origin.x - f.x * b, z: origin.z - f.z * b, h: origin.h };
+}
+
+/** The origin of horse.object for a pivot pose. */
+function originOf(pivot, size) {
+  const f = fwd(pivot.h);
+  const b = pivotBehind(size);
+  return { x: pivot.x + f.x * b, z: pivot.z + f.z * b, h: pivot.h };
+}
+
+/** The body centre { x, z } of an origin pose (a sample of sampleWalk or { x, z, heading }). */
+export function bodyCentre(sample, size) {
+  const h = sample.heading ?? sample.h;
+  const f = fwd(h);
+  const b = centreBehind(size);
+  return { x: sample.x - f.x * b, z: sample.z - f.z * b };
+}
+
+/** The pivot pose that has its body centre at `c` with the heading `h`. */
+function pivotWithCentre(c, h, size) {
+  const f = fwd(h);
+  const ahead = pivotBehind(size) - centreBehind(size); // the centre is this far ahead of the pivot
+  return { x: c.x - f.x * ahead, z: c.z - f.z * ahead, h };
+}
+
+/** The point about which a quarter turn `rad` moves the body centre `c0` to `c1`. */
+function spinCentre(c0, c1, rad) {
+  // c1 = Q + R (c0 - Q)  =>  (I - R) Q = c1 - R c0, R = [[cos, sin], [-sin, cos]]
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const a = 1 - cos;
+  const b = -sin;
+  const c = sin;
+  const d = 1 - cos;
+  const r0 = turned(c0.x, c0.z, rad);
+  const rx = c1.x - r0.x;
+  const rz = c1.z - r0.z;
+  const det = a * d - b * c;
+  return { x: (d * rx - b * rz) / det, z: (-c * rx + a * rz) / det };
+}
+
+// --- arcs (curvature with a (1 - cos) profile) --------------------------------------------------
+
+const arcCache = new Map();
+
+/** The heading of the arc at the share u of its length (0 at the start, `turn` at the end). */
+const arcHeading = (turn, u) => turn * (u - Math.sin(TWO_PI * u) / TWO_PI);
+/** d heading / d s of the arc (1 / m, signed). */
+const arcCurvature = (turn, m, u) => (turn / m) * (1 - Math.cos(TWO_PI * u));
+
+const GAUSS = [
+  [0.5 - Math.sqrt(0.15), 5 / 18],
+  [0.5, 8 / 18],
+  [0.5 + Math.sqrt(0.15), 5 / 18],
+];
+
+/** The nodes of an arc that starts at the origin with heading 0: [{ s, x, z, h, k }]. */
+function arcNodes(turn, m) {
+  const key = `${turn}/${m}`;
+  if (arcCache.has(key)) return arcCache.get(key);
+  const n = Math.max(1, Math.ceil(m / NODE_DS));
+  const nodes = [];
+  let x = 0;
+  let z = 0;
+  for (let i = 0; i <= n; i += 1) {
+    const u = i / n;
+    nodes.push({ s: u * m, x, z, h: arcHeading(turn, u), k: arcCurvature(turn, m, u) });
+    if (i === n) break;
+    let dx = 0;
+    let dz = 0;
+    for (const [g, w] of GAUSS) {
+      const h = arcHeading(turn, (i + g) / n);
+      dx += w * Math.sin(h);
+      dz += w * Math.cos(h);
+    }
+    x += (dx * m) / n;
+    z += (dz * m) / n;
+  }
+  arcCache.set(key, nodes);
+  return nodes;
+}
+
+/** How far a 90 degree arc of length m goes straight on (m) and to the side. */
+function arcReach(turn, m) {
+  const last = arcNodes(turn, m).at(-1);
+  return { forward: last.z, side: last.x };
+}
+
+/** The length of the arc of a quarter turn whose forward reach is `forward` (bisection). */
+function arcLengthFor(turn, forward) {
+  let lo = Math.abs(turn);
+  let hi = Math.abs(turn) * 6;
+  for (let i = 0; i < 60; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (arcReach(turn, mid).forward < forward) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+const QUARTER = Math.PI / 2;
+/** The arc between the box line and the aisle line: forward reach RUN_Z - ARC_Z, length by that. */
+export const ARC_M = arcLengthFor(QUARTER, RUN_Z - ARC_Z);
+/** The side reach of that arc (m). */
+export const ARC_SIDE = arcReach(QUARTER, ARC_M).side;
+
+// --- runs ---------------------------------------------------------------------------------------
+
+/** A run of consecutive walk pieces from `pose`; `open` ends at walking speed (before a cut). */
+function compileRun(pieces, pose, { open, vMax }) {
+  const nodes = [];
+  let at = { ...pose };
+  let s = 0;
+  for (const piece of pieces) {
+    const turn = piece.turn ?? 0;
+    const local = turn === 0 ? null : arcNodes(turn, piece.walk);
+    const count = turn === 0 ? Math.max(1, Math.ceil(piece.walk / NODE_DS)) : local.length - 1;
+    for (let i = 0; i <= count; i += 1) {
+      if (i === 0 && nodes.length) continue;
+      let node;
+      if (turn === 0) {
+        const d = (i / count) * piece.walk;
+        const f = fwd(at.h);
+        node = { s: s + d, x: at.x + f.x * d, z: at.z + f.z * d, h: at.h, k: 0 };
+      } else {
+        const l = local[i];
+        const p = turned(l.x, l.z, at.h);
+        node = { s: s + l.s, x: at.x + p.x, z: at.z + p.z, h: at.h + l.h, k: l.k };
+      }
+      nodes.push(node);
+    }
+    const end = nodes.at(-1);
+    s = end.s;
+    at = { x: end.x, z: end.z, h: end.h };
+  }
+  // speed along the run: the curvature limit, then the acceleration passes
+  const n = nodes.length;
+  const v = nodes.map((node) =>
+    Math.min(vMax, node.k === 0 ? Infinity : TURN_CAP / Math.abs(node.k)),
+  );
+  v[0] = 0;
+  for (let i = 1; i < n; i += 1) {
+    const ds = nodes[i].s - nodes[i - 1].s;
+    v[i] = Math.min(v[i], Math.sqrt(v[i - 1] * v[i - 1] + 2 * LEAD_ACCEL * ds));
+  }
+  if (!open) v[n - 1] = 0;
+  for (let i = n - 2; i >= 0; i -= 1) {
+    const ds = nodes[i + 1].s - nodes[i].s;
+    v[i] = Math.min(v[i], Math.sqrt(v[i + 1] * v[i + 1] + 2 * LEAD_ACCEL * ds));
+  }
+  const t = [0];
+  for (let i = 1; i < n; i += 1) {
+    const ds = nodes[i].s - nodes[i - 1].s;
+    t.push(t[i - 1] + (2 * ds) / (v[i] + v[i - 1]));
+  }
+  return { type: 'run', nodes, v, t, duration: t[n - 1], end: { ...at }, endSpeed: v[n - 1] };
+}
+
+function sampleRun(run, tau) {
+  const { nodes, v, t } = run;
+  const clamped = Math.min(Math.max(tau, 0), run.duration);
+  let lo = 0;
+  let hi = t.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (t[mid] <= clamped) lo = mid;
+    else hi = mid;
+  }
+  const dt = t[hi] - t[lo];
+  const ds = nodes[hi].s - nodes[lo].s;
+  const local = clamped - t[lo];
+  const accel = (v[hi] * v[hi] - v[lo] * v[lo]) / (2 * ds);
+  const along = Math.min(ds, v[lo] * local + 0.5 * accel * local * local);
+  const u = dt > 0 ? along / ds : 0;
+  const a = nodes[lo];
+  const b = nodes[hi];
+  const speed = Math.max(0, v[lo] + accel * local);
+  const k = a.k + (b.k - a.k) * u;
+  return {
+    x: a.x + (b.x - a.x) * u,
+    z: a.z + (b.z - a.z) * u,
+    h: a.h + (b.h - a.h) * u,
+    speed,
+    dh: k * speed,
+  };
+}
+
+// --- the timeline -------------------------------------------------------------------------------
+
+/**
+ * Compiles pieces into timed segments. `start` is the pivot pose; `vMax` caps the speed.
+ * Returns { segments, duration, cuts, pose (the pivot pose at the end) }.
+ */
+function compile(pieces, start, vMax) {
+  const segments = [];
+  const cuts = [];
+  let pose = { ...start };
+  let t = 0;
+  let i = 0;
+  while (i < pieces.length) {
+    const piece = pieces[i];
+    if (piece.walk !== undefined) {
+      const group = [];
+      while (i < pieces.length && pieces[i].walk !== undefined) group.push(pieces[i++]);
+      const open = pieces[i]?.cut !== undefined;
+      const run = compileRun(group, pose, { open, vMax });
+      segments.push({ ...run, t0: t });
+      t += run.duration;
+      pose = run.end;
+      continue;
+    }
+    if (piece.spin !== undefined) {
+      const about = piece.about ?? { x: pose.x, z: pose.z };
+      const seg = {
+        type: 'spin',
+        t0: t,
+        duration: spinSeconds(piece.spin),
+        rad: piece.spin,
+        about,
+        from: { ...pose },
+      };
+      segments.push(seg);
+      t += seg.duration;
+      const rel = turned(pose.x - about.x, pose.z - about.z, piece.spin);
+      pose = { x: about.x + rel.x, z: about.z + rel.z, h: pose.h + piece.spin };
+    } else if (piece.hold !== undefined) {
+      segments.push({ type: 'hold', t0: t, duration: piece.hold, at: { ...pose } });
+      t += piece.hold;
+    } else {
+      const prev = segments.at(-1);
+      const speed = prev?.type === 'run' ? prev.endSpeed : 0;
+      segments.push({
+        type: 'cut',
+        t0: t,
+        duration: VEIL_S,
+        from: { ...pose },
+        speed,
+        to: { ...piece.cut },
+      });
+      cuts.push({ at: t + VEIL_S / 2, from: t, to: t + VEIL_S });
+      t += VEIL_S;
+      pose = { ...piece.cut };
+    }
+    i += 1;
+  }
+  return { segments, duration: t, cuts, pose };
+}
+
+/** The pivot pose { x, z, h, speed, dh } of a compiled timeline at time t. */
+function sampleSegments(compiled, t) {
+  const { segments } = compiled;
+  const clamped = Math.min(Math.max(t, 0), compiled.duration);
+  let seg = segments.at(-1);
+  for (const candidate of segments) {
+    if (clamped < candidate.t0 + candidate.duration) {
+      seg = candidate;
+      break;
+    }
+  }
+  const tau = clamped - seg.t0;
+  if (seg.type === 'run') return sampleRun(seg, tau);
+  if (seg.type === 'hold') return { ...seg.at, speed: 0, dh: 0 };
+  if (seg.type === 'cut') {
+    if (tau < VEIL_S / 2) {
+      const f = fwd(seg.from.h);
+      return {
+        x: seg.from.x + f.x * seg.speed * tau,
+        z: seg.from.z + f.z * seg.speed * tau,
+        h: seg.from.h,
+        speed: seg.speed,
+        dh: 0,
+      };
+    }
+    return { ...seg.to, speed: 0, dh: 0 };
+  }
+  const { angle, rate } = spinProgress(seg.rad, tau);
+  const rel = turned(seg.from.x - seg.about.x, seg.from.z - seg.about.z, angle);
+  return {
+    x: seg.about.x + rel.x,
+    z: seg.about.z + rel.z,
+    h: seg.from.h + angle,
+    speed: 0,
+    dh: rate,
+  };
+}
+
+/** Builds a plan from pieces (see the header); `extra` adds the fields of the kind. */
+function makePlan(kind, box, size, pieces, startPivot, vMax, extra = {}) {
+  const compiled = compile(pieces, startPivot, vMax);
+  const plan = {
+    kind,
+    box,
+    size,
+    lead: extra.lead ?? walkLead(box),
+    duration: compiled.duration,
+    cuts: compiled.cuts,
+    jet: null,
+    compiled,
+    ...extra,
+  };
+  plan.doorCloseAt = Math.min(tailInAt(plan), plan.duration);
+  return plan;
+}
+
+/** The origin sample { x, z, heading, speed, turnRate, gait } of a plan at time t (clamped to the plan). */
+export function sampleWalk(plan, t) {
+  const p = sampleSegments(plan.compiled, t);
+  const o = originOf(p, plan.size);
+  return {
+    x: o.x,
+    z: o.z,
+    heading: normalizeAngle(p.h),
+    speed: p.speed,
+    turnRate: p.dh === 0 ? 0 : -p.dh,
+    gait: p.speed >= TUNING.speeds.haltBelow ? 'walk' : 'halt',
+  };
+}
+
+/** The last time after which the tail of the horse stays further than 0.3 m behind the fronts. */
+function tailInAt(plan) {
+  const ext = HORSE_EXTENTS[plan.size === 'pony' ? 'pony' : 'horse'];
+  const rear = [ext.min[0], ext.max[0]];
+  const back = ext.min[2];
+  let at = plan.duration;
+  for (let t = plan.duration; t >= 0; t -= 0.02) {
+    const s = sampleWalk(plan, t);
+    let zMax = -Infinity;
+    for (const lx of rear) {
+      const w = turned(lx, back, s.heading);
+      zMax = Math.max(zMax, s.z + w.z);
+    }
+    if (zMax > -DOOR_TAIL_BEHIND_M) break;
+    at = t;
+  }
+  return at;
+}
+
+// --- the pieces of the ways ---------------------------------------------------------------------
+
+/** The pivot at the place of the box. */
+function placePivot(box, size) {
+  const place = horsePlace(box, size);
+  return pivotOf({ x: place.x, z: place.z, h: place.heading }, size);
+}
+
+/** The pieces and the end pose of the way out of the box towards `lead` (the pivot is at the aisle line). */
+function outOfBox(box, size, lead) {
+  const l = boxLayout(box);
+  const start = placePivot(box, size);
+  const cx = l.center.x;
+  const c0 = bodyCentre({ ...originOf(start, size), h: start.h }, size);
+  const c1 = { x: cx, z: DOOR_CENTRE_Z.out };
+  const about = spinCentre(c0, c1, QUARTER);
+  const pieces = [{ spin: QUARTER, about }];
+  const afterSpin = pivotWithCentre(c1, 0, size);
+  pieces.push({ walk: ARC_Z - afterSpin.z, turn: 0 });
+  pieces.push({ walk: ARC_M, turn: lead * QUARTER });
+  const arcEnd = { x: cx + lead * ARC_SIDE, z: RUN_Z, h: lead * QUARTER };
+  return { start, pieces, arcEnd };
+}
+
+/**
+ * The pieces of the way into the box. The horse stops on the aisle line in front of the door, turns
+ * a quarter on the spot (the nose never gets nearer to the fronts than the aisle line allows, so
+ * it cannot touch a plate), walks straight through the door and turns into its place.
+ * `cameFrom` is the side of the aisle it comes from (+1: from +X, walking towards -X).
+ */
+function intoBox(box, size, cameFrom) {
+  const l = boxLayout(box);
+  const place = horsePlace(box, size);
+  const c1 = bodyCentre({ x: place.x, z: place.z, heading: place.heading }, size);
+  const cx = l.center.x;
+  const c0 = { x: cx, z: DOOR_CENTRE_Z.in };
+  const about = spinCentre(c0, c1, QUARTER);
+  const turn = cameFrom > 0 ? -QUARTER : QUARTER;
+  const pivotIn = pivotWithCentre(c0, Math.PI, size);
+  return {
+    // `along` is the way on the aisle line to the stop in front of the door
+    pieces: (along) => [
+      ...(along > 0 ? [{ walk: along, turn: 0 }] : []),
+      { spin: turn },
+      { walk: RUN_Z - pivotIn.z, turn: 0 },
+      { spin: QUARTER, about },
+    ],
+    stopX: cx,
+  };
+}
+
+/** The pieces of a dry walk with the straight `a` (out, straight, half turn, back in). */
+function dryWalkPieces(box, size, a) {
+  const lead = walkLead(box);
+  const out = outOfBox(box, size, lead);
+  const back = intoBox(box, size, lead);
+  const pieces = [...out.pieces];
+  pieces.push({ walk: a, turn: 0 });
+  pieces.push({ spin: -lead * Math.PI });
+  pieces.push(...back.pieces(a + ARC_SIDE));
+  // the pivot must stay on the aisle line: the half turn is about the pivot itself (about = undefined)
+  return { out, pieces };
+}
+
+/** Solves the free length for the exact duration; raises the speed when the minimum does not fit. */
+function solveStraight(build, target, vMax0, cap) {
+  const duration = (a, vMax) => compile(build(a), build.start, vMax).duration;
+  let vMax = vMax0;
+  while (duration(MIN_STRAIGHT_M, vMax) > target && vMax < cap) {
+    vMax = Math.min(cap, vMax + 0.05);
+  }
+  let lo = MIN_STRAIGHT_M;
+  let hi = 30;
+  if (duration(lo, vMax) >= target) return { a: lo, vMax };
+  for (let i = 0; i < 60; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (duration(mid, vMax) < target) lo = mid;
+    else hi = mid;
+  }
+  return { a: (lo + hi) / 2, vMax };
+}
+
+/** The plan of the dry walk: out of the box, along the aisle, a half turn, back, into the box. */
+export function dryWalkPlan(box, size, { duration = TUNING.stable.aftercareDurationS } = {}) {
+  checkBox(box);
+  const lead = walkLead(box);
+  const first = dryWalkPieces(box, size, MIN_STRAIGHT_M);
+  const build = (a) => dryWalkPieces(box, size, a).pieces;
+  build.start = first.out.start;
+  const { a, vMax } = solveStraight(build, duration, LEAD_SPEED, speedCap(size));
+  const { out, pieces } = dryWalkPieces(box, size, a);
+  const plan = makePlan('dryWalk', box, size, pieces, out.start, vMax, { lead });
+  plan.straight = a;
+  plan.speedMax = vMax;
+  return plan;
+}
+
+/** The pivot pose at the wash place. */
+function washPivot(size) {
+  const p = STABLE_LAYOUT.washBay.place;
+  return pivotOf({ x: p.x, z: p.z, h: p.heading }, size);
+}
+
+/** The pieces of the wash way for the lengths `lead` (before the first veil), `back` (after the second) and the jet seconds. */
+function washPieces(box, size, leadIn, backM, jetS, forceCut) {
+  const out = outOfBox(box, size, 1);
+  const into = intoBox(box, size, 1);
+  const wash = washPivot(size);
+  const pieces = [...out.pieces];
+  const cutNeeded = forceCut || wash.x - (out.arcEnd.x + leadIn) >= NO_CUT_BELOW;
+  if (cutNeeded) {
+    pieces.push({ walk: leadIn, turn: 0 });
+    pieces.push({ cut: wash });
+  } else {
+    pieces.push({ walk: wash.x - out.arcEnd.x, turn: 0 });
+  }
+  pieces.push({ hold: jetS });
+  const again = { x: into.stopX + backM, z: RUN_Z, h: -QUARTER };
+  pieces.push({ cut: again });
+  pieces.push(...into.pieces(backM));
+  return { out, pieces: pieces.filter((p) => p.walk === undefined || p.walk > 0), cutNeeded, wash };
+}
+
+/** The plan of the wash: out, to the wash bay, the jet, back, into the box. The jet takes the rest of `duration`. */
+export function washPlan(box, size, { duration = TUNING.stable.aftercareDurationS } = {}) {
+  checkBox(box);
+  let vMax = LEAD_SPEED;
+  let leadIn = LEAD_SPEED * WASH_LEAD_S;
+  let backM = WASH_RETURN_M;
+  let forceCut = false;
+  const without = (jet) => washPieces(box, size, leadIn, backM, jet, forceCut);
+  const restOf = () => compile(without(0).pieces, without(0).out.start, vMax).duration;
+  while (duration - restOf() < MIN_JET_S) {
+    if (leadIn > 0 || backM > 0) {
+      leadIn = Math.max(0, leadIn - 0.1);
+      backM = Math.max(0, backM - 0.1);
+    } else if (!forceCut && !without(0).cutNeeded) {
+      forceCut = true; // a short way to the wash bay does not leave room for the jet: cut it as well
+    } else if (vMax < speedCap(size)) {
+      vMax = Math.min(speedCap(size), vMax + 0.05);
+    } else break;
+  }
+  const jetS = Math.max(MIN_JET_S, duration - restOf());
+  const built = without(jetS);
+  const plan = makePlan('wash', box, size, built.pieces, built.out.start, vMax);
+  const hold = plan.compiled.segments.find((s) => s.type === 'hold');
+  plan.jet = { start: hold.t0, end: hold.t0 + hold.duration };
+  plan.washPivot = built.wash;
+  plan.speedMax = vMax;
+  return plan;
+}
+
+/** The plan of the move-in: from the entrance of the aisle along the aisle line into the box. */
+export function moveInPlan(box, size) {
+  checkBox(box);
+  const into = intoBox(box, size, -1);
+  const startOrigin = { x: MOVE_IN_START_X, z: RUN_Z, h: QUARTER };
+  const start = pivotOf(startOrigin, size);
+  const toStop = into.stopX - start.x;
+  const pieces = [];
+  if (toStop > MOVE_IN_CUT_ABOVE_M) {
+    pieces.push({ walk: MOVE_IN_FIRST_M, turn: 0 });
+    pieces.push({ cut: { x: into.stopX - MOVE_IN_LAST_M, z: RUN_Z, h: QUARTER } });
+    pieces.push(...into.pieces(MOVE_IN_LAST_M));
+  } else {
+    pieces.push(...into.pieces(toStop));
+  }
+  return makePlan('moveIn', box, size, pieces, start, LEAD_SPEED, { lead: 1 });
+}
