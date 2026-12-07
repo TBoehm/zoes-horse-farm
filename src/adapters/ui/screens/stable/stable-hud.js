@@ -220,6 +220,7 @@ export function createButtonSlot(container, registry) {
         throw new Error('A stable button needs an id (the test hook lists the buttons by id)');
       }
       registry.register(id, el);
+      el.dataset.stableButton = id;
       const entry = {
         el,
         remove() {

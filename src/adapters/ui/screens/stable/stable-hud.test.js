@@ -205,6 +205,7 @@ describe('createButtonSlot', () => {
     slot.register('coat-bay', el);
     expect(registry.list().map((e) => e.id)).toEqual(['coat-bay']);
     expect(() => slot.register('coat-bay', el)).toThrow(/coat-bay/);
+    expect(el.dataset.stableButton).toBe('coat-bay');
     expect(() => slot.register('', el)).toThrow(/id/);
     slot.clear();
     expect(registry.list()).toEqual([]);

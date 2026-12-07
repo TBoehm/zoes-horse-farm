@@ -603,6 +603,8 @@ test.describe('the close view', () => {
     // every button with a text, also the greyed-out ones, in the aisle, the close view and the editor
     const checkAll = async (label) => {
       for (const b of (await snap(page)).buttons) {
+        // the choice buttons of the editor have the global settings style (checked there)
+        if (/^(coat|marking)-/.test(b.id)) continue;
         const look = await style(b.id);
         if (!look.text) continue; // the arrows have a symbol only
         expect(
