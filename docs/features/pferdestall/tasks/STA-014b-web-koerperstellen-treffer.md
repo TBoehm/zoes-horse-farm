@@ -108,109 +108,149 @@ STA-016b und STA-018 bis STA-020.
 
 ## Akzeptanzkriterien
 Treffer in der Nahansicht:
-- [ ] In der Nahansicht ist jede der 14 Körperstellen aus Regel 19 treffbar, ohne das Pferd zu
+- [x] In der Nahansicht ist jede der 14 Körperstellen aus Regel 19 treffbar, ohne das Pferd zu
   drehen: Hals und Schulter, Rücken und Bauch, Kruppe, vier Beine, Kopf, Mähne, Schweif, vier Hufe.
   Das gilt auch für die abgewandten Beine und Hufe und für Pferd und Pony (Regel 19; Nachweis:
   Unit-Test hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
-- [ ] Die ausgeblendete Vorderwand der Box verdeckt in der Nahansicht keinen Treffer: Beine, Hufe,
+  Beleg H1: `hit-volumes.test.js`, „H1, H13“ (alle 14 `spotPoints` je Box, Pferd und Pony, neun Rechtecke; Fläche je Stelle).
+- [x] Die ausgeblendete Vorderwand der Box verdeckt in der Nahansicht keinen Treffer: Beine, Hufe,
   Tränke und Boden der Box sind so treffbar, als wäre die Vorderwand nicht da (Regeln 6, 19;
   Nachweis: Unit-Test hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
-- [ ] Bei gewähltem Putzwerkzeug werden nur dessen Körperstellen getroffen (z. B. Hufkratzer: nur
+  Beleg H2: `hit-volumes.test.js`, „H2“ (Front gezeigt = ausgeblendet; Strahlen durch Platten und Tür).
+- [x] Bei gewähltem Putzwerkzeug werden nur dessen Körperstellen getroffen (z. B. Hufkratzer: nur
   die vier Hufe; Schwamm: nur der Kopf). Liegt der Zeiger auf einer anderen Stelle des Pferdes, gibt
   es keinen Treffer (Regel 19; Nachweis: Unit-Test hit-volumes.test.js mit Strahlen aus closeShot
   für Pferd und Pony).
-- [ ] Bei gewählter Hand trifft der Zeiger an Hals und Schulter die Streichel-Stelle, an anderen
+  Beleg H3: `hit-volumes.test.js`, „H3, H4“ (jedes Werkzeug an allen 14 Punkten).
+- [x] Bei gewählter Hand trifft der Zeiger an Hals und Schulter die Streichel-Stelle, an anderen
   Stellen des Pferdes nicht (Regel 20; Nachweis: Unit-Test hit-volumes.test.js mit Strahlen aus
   closeShot für Pferd und Pony).
-- [ ] Eine aufgelegte Decke ändert die Treffer nicht: Hals und Schulter bleiben für die Hand
+  Beleg H4: `hit-volumes.test.js`, „H3, H4“ (Hand).
+- [x] Eine aufgelegte Decke ändert die Treffer nicht: Hals und Schulter bleiben für die Hand
   treffbar, auch dort, wo die Decke die Schulter bedeckt, und die Körperstellen unter der Decke
   bleiben für Striegel und Kardätsche treffbar (Regeln 19, 20; Nachweis: Unit-Test
   hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
-- [ ] Bei gewähltem Futter (Heu, Hafer, Karotte, Apfel) trifft ein Antippen an jeder Stelle des
+  Beleg H5: `hit-volumes.test.js`, „H5, H6, H7“ (Decke ändert keine Antwort; Treffer überall, wo die echte Decke gesehen wird) und „coverage of the real horse“.
+- [x] Bei gewähltem Futter (Heu, Hafer, Karotte, Apfel) trifft ein Antippen an jeder Stelle des
   Pferdes das Pferd, auch an Beinen, Rumpf und Schweif (Regel 18; Nachweis: Unit-Test
   hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
-- [ ] Wird ein gezogenes Futter am Kopf des Pferdes losgelassen, ist das ein Treffer am Kopf. Dafür
+  Beleg H6: `hit-volumes.test.js`, „H5, H6, H7“ (`horse` an 14 Punkten und 99 % des echten Körpers).
+- [x] Wird ein gezogenes Futter am Kopf des Pferdes losgelassen, ist das ein Treffer am Kopf. Dafür
   genügt irgendeine Stelle des Kopfes, nicht nur das Maul. Wird es an einer anderen Stelle des
   Pferdes losgelassen, gibt es keinen Treffer (Regel 18; Nachweis: Unit-Test hit-volumes.test.js mit
   Strahlen aus closeShot für Pferd und Pony).
-- [ ] Bei gewähltem Wasser trifft der Zeiger an der Tränke die Tränke, beim Antippen und beim
+  Beleg H7: `hit-volumes.test.js`, „H5, H6, H7“ (`mouth` am Kopf, am Maul-Anker, auf dem echten Kopf).
+- [x] Bei gewähltem Wasser trifft der Zeiger an der Tränke die Tränke, beim Antippen und beim
   Loslassen nach einem Ziehen. Am Pferd und an der Krippe gibt es mit Wasser keinen Treffer (Regel
   18; Nachweis: Unit-Test hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
-- [ ] Ein Futter, das neben dem Pferd, an der Tränke oder an der Krippe außerhalb des Treffers am
+  Beleg H8: `hit-volumes.test.js`, „H8, H9“ (Tränke Mitte und Rand; keine Treffer an den 14 Punkten und an der Krippe).
+- [x] Ein Futter, das neben dem Pferd, an der Tränke oder an der Krippe außerhalb des Treffers am
   Kopf losgelassen oder angetippt wird, ergibt keinen Treffer (Regel 18; Nachweis: Unit-Test
   hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
-- [ ] Hält das Pferd den Kopf an Krippe oder Tränke und liegt der Punkt des Loslassens bzw.
+  Beleg H9: `hit-volumes.test.js`, „H8, H9“ (neben dem Pferd, an Krippe und Tränke mit Kopf dort).
+- [x] Hält das Pferd den Kopf an Krippe oder Tränke und liegt der Punkt des Loslassens bzw.
   Antippens im Treffer am Kopf, gilt bei gewähltem Futter der Kopf, auch wenn der Punkt zugleich auf
   der Krippe oder der Tränke liegt (Regel 18; Nachweis: Unit-Test hit-volumes.test.js mit Strahlen
   aus closeShot für Pferd und Pony).
-- [ ] Bei gewählter Mistgabel oder gewähltem Stroh trifft der Zeiger auf dem Boden der Box die Box
+  Beleg H10: `hit-volumes.test.js`, „H10“ (20 s Fressen und ein Trinken, je Schritt `mouth` und `horse` am Maul).
+- [x] Bei gewählter Mistgabel oder gewähltem Stroh trifft der Zeiger auf dem Boden der Box die Box
   als Ziel (Regeln 21, 23; Nachweis: Unit-Test hit-volumes.test.js mit Strahlen aus closeShot für
   Pferd und Pony).
-- [ ] Die Treffer folgen der Bewegung des Pferdes: Dreht es den Kopf oder hebt es einen Huf, trifft
+  Beleg H11: `hit-volumes.test.js`, „H11“ (Einstreu in drei Zuständen, Rückwand `null`).
+- [x] Die Treffer folgen der Bewegung des Pferdes: Dreht es den Kopf oder hebt es einen Huf, trifft
   ein Tipp auf den sichtbaren Kopf bzw. Huf weiterhin Kopf bzw. Huf (Regel 19; Nachweis: Unit-Test
   hit-volumes.test.js mit Strahlen aus closeShot für Pferd und Pony).
-- [ ] Für jede Körperstelle, den Kopf des Pferdes, die Tränke und den Boden der Box lässt sich ein
+  Beleg H12: `hit-volumes.test.js`, „H12“ (Huf heben, Kopf zur Kamera, 30 s Stehen).
+- [x] Für jede Körperstelle, den Kopf des Pferdes, die Tränke und den Boden der Box lässt sich ein
   Bildschirmpunkt abfragen, an dem ein Tipp genau dieses Ziel trifft. Damit ist prüfbar, dass alle
   Ziele in der Nahansicht erreichbar sind (Regeln 19, 36; Nachweis: Unit-Test hit-volumes.test.js
   mit Strahlen aus closeShot für Pferd und Pony).
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Kein Dekor-Teil aus
+  Beleg H13: `hit-volumes.test.js`, „H1, H13“ (`spotPoints`, `anchors().trough`, `anchors().bedding`).
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Kein Dekor-Teil aus
   STA-025b schneidet die Treffer-Volumen der Körperstellen, des Mauls, des
   Streichelns, der Krippe, der Tränke und der Einstreu oder die Volumen von Pferd und Pony an ihrem
   Platz (Regeln 19, 36; Nachweis: Unit-Test hit-volumes.test.js gegen decor-plan.js).
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Ein Tipp auf ein
+  Beleg H14: `hit-volumes.test.js`, „H14“ (Kapseln und Quader gegen `decorParts` und `frontDecorParts`).
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Ein Tipp auf ein
   Dekor-Teil bewirkt nichts Eigenes: Er trifft in der Nahansicht das, was die
   Treffer ohnehin liefern (Einstreu oder nichts) (Regel 4; Nachweis: Unit-Test hit-volumes.test.js
   gegen decor-plan.js).
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Aus der Kamera der
+  Beleg H15: `hit-volumes.test.js`, „H15“ (Dekor-Mitten; drei Stufen gleich).
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Aus der Kamera der
   Nahansicht (closeShot) trifft ein Sichtstrahl zu jeder der 14 Körperstellen zuerst kein
   Dekor-Teil aus STA-025b; geprüft für jede Box, Pferd und Pony und für die festen freien
   Bildbereiche bei 568 × 320 und 1280 × 800 (Regeln 6, 36; Nachweis: Unit-Test hit-volumes.test.js
   gegen decor-plan.js).
 
 Striche und Ziehen (Strich-Auswertung; aus STA-014a hierher verschoben):
-- [ ] Loslassen, ohne dass ein Strich gezählt wurde, gilt als Antippen des Ziels unter dem Punkt des
+  Beleg H16: `hit-volumes.test.js`, „H16“ (Sichtstrahlen zu den 14 Stellen).
+- [x] Loslassen, ohne dass ein Strich gezählt wurde, gilt als Antippen des Ziels unter dem Punkt des
   Loslassens. Einzige Ausnahme ist ein gezogenes Futter (siehe unten) (Regel 23; Nachweis: Unit-Test
   stroke-gesture.test.js mit Test-Zuordnung von Punkten zu Zielen).
-- [ ] Ein Strich zählt, sobald der gedrückte Zeiger auf derselben Körperstelle einen
+  Beleg S1: `stroke-gesture.test.js`, „tap (S1)“.
+- [x] Ein Strich zählt, sobald der gedrückte Zeiger auf derselben Körperstelle einen
   zusammenhängenden Mindest-Weg zurückgelegt hat (Spielwert). Er wird in diesem Moment gemeldet,
   nicht erst beim Loslassen. Kleines Zittern auf der Stelle zählt nicht als Strich (Regel 19;
   Nachweis: Unit-Test stroke-gesture.test.js mit Test-Zuordnung von Punkten zu Zielen).
-- [ ] Gezählt wird der zurückgelegte Weg, nicht die Entfernung vom Startpunkt: Wischt das Kind ohne
+  Beleg S2: `stroke-gesture.test.js`, „strokes (S2, S3, S4)“.
+- [x] Gezählt wird der zurückgelegte Weg, nicht die Entfernung vom Startpunkt: Wischt das Kind ohne
   Absetzen hin und her über dieselbe Körperstelle, zählt jeder weitere Mindest-Weg als weiterer
   Strich (Regel 19; Nachweis: Unit-Test stroke-gesture.test.js mit Test-Zuordnung von Punkten zu
   Zielen).
-- [ ] Wechselt der Zeiger beim Wischen auf eine andere Körperstelle, beginnt der Weg dort neu;
+  Beleg S3: `stroke-gesture.test.js`, „strokes (S2, S3, S4)“ (hin und her).
+- [x] Wechselt der Zeiger beim Wischen auf eine andere Körperstelle, beginnt der Weg dort neu;
   Striche zählen immer für die Stelle, auf der sie ausgeführt wurden (Regel 19; Nachweis: Unit-Test
   stroke-gesture.test.js mit Test-Zuordnung von Punkten zu Zielen).
-- [ ] Ein Ziehen dauert bis zum Loslassen. Der Punkt des Loslassens bestimmt das Ziel, z. B. Kopf
+  Beleg S4: `stroke-gesture.test.js`, „strokes (S2, S3, S4)“ (Stellenwechsel).
+- [x] Ein Ziehen dauert bis zum Loslassen. Der Punkt des Loslassens bestimmt das Ziel, z. B. Kopf
   des Pferdes oder Tränke beim Füttern (Regel 18; Nachweis: Unit-Test stroke-gesture.test.js mit
   Test-Zuordnung von Punkten zu Zielen).
-- [ ] Ein Futter (Heu, Hafer, Karotte, Apfel) gilt als gezogen, wenn das Drücken auf dem Button
+  Beleg S5: `stroke-gesture.test.js`, „drop (S5)“.
+- [x] Ein Futter (Heu, Hafer, Karotte, Apfel) gilt als gezogen, wenn das Drücken auf dem Button
   dieses Futters begann oder wenn der gedrückte Zeiger im Bild mindestens den Mindest-Weg eines
   Strichs zurückgelegt hat; dann zählt beim Loslassen nur der Kopf des Pferdes. Sonst ist es ein
   Antippen, und jede Stelle des Pferdes zählt (Regeln 18, 23; Nachweis: Unit-Test
   stroke-gesture.test.js mit Test-Zuordnung von Punkten zu Zielen).
-- [ ] Ein Ziehen, das auf dem Button eines Werkzeugs oder Futters beginnt und ins Bild führt, wird
+  Beleg S6: `stroke-gesture.test.js`, „food (S6)“.
+- [x] Ein Ziehen, das auf dem Button eines Werkzeugs oder Futters beginnt und ins Bild führt, wird
   genauso ausgewertet wie ein Ziehen, das im Bild beginnt: Striche zählen, sobald der Zeiger über
   einer Körperstelle liegt, und der Punkt des Loslassens bestimmt das Ziel. Die Auswertung gibt an,
   auf welchem Button das Ziehen begann (Regel 23; Nachweis: Unit-Test stroke-gesture.test.js mit
   Test-Zuordnung von Punkten zu Zielen).
-- [ ] Drücken und Loslassen auf einem Button, ohne dass der Zeiger ins Bild führt, bleibt ein
+  Beleg S7: `stroke-gesture.test.js`, „drag from a button (S7, S8)“.
+- [x] Drücken und Loslassen auf einem Button, ohne dass der Zeiger ins Bild führt, bleibt ein
   gewöhnlicher Tipp auf diesen Button und ergibt kein Ziel im Bild (Regel 23; Nachweis: Unit-Test
   stroke-gesture.test.js mit Test-Zuordnung von Punkten zu Zielen).
-- [ ] Jeder gezählte Strich wird sofort gemeldet, auch wenn das Spiel gerade noch eine Bewegung
+  Beleg S8: `stroke-gesture.test.js`, „drag from a button (S7, S8)“ und `pointer-surface.test.js`, „registerDragStart“ (kein `tap` der Fläche).
+- [x] Jeder gezählte Strich wird sofort gemeldet, auch wenn das Spiel gerade noch eine Bewegung
   ausführt; es wird nichts zurückgehalten oder aufgestaut (Regel 23; Nachweis: Unit-Test
   stroke-gesture.test.js mit Test-Zuordnung von Punkten zu Zielen).
-- [ ] Bricht das Gerät einen Zeiger ab (z. B. durch eine Systemgeste), ergibt das weder ein Antippen
+  Beleg S9: `stroke-gesture.test.js`, „at once and cancel (S9, S10, S11)“.
+- [x] Bricht das Gerät einen Zeiger ab (z. B. durch eine Systemgeste), ergibt das weder ein Antippen
   noch ein Ziel; bis dahin gezählte Striche bleiben gezählt (Regel 23; Nachweis: Unit-Test
   stroke-gesture.test.js mit Ereignisfolgen).
-- [ ] Maus, Finger und Stift führen bei gleicher Bewegung zu denselben Strichen und demselben Ziel
+  Beleg S10: `stroke-gesture.test.js`, „at once and cancel“ (Abbruch).
+- [x] Maus, Finger und Stift führen bei gleicher Bewegung zu denselben Strichen und demselben Ziel
   (Regel 23; Nachweis: Unit-Test stroke-gesture.test.js mit Ereignisfolgen).
-- [ ] Jeder dafür angemeldete Button lässt bei einem Ziehen, das auf ihm beginnt, kein Scrollen und
+  Beleg S11: `stroke-gesture.test.js`, „at once and cancel“ (Zeigerarten).
+- [x] Jeder dafür angemeldete Button lässt bei einem Ziehen, das auf ihm beginnt, kein Scrollen und
   kein Zoomen der Seite und kein Markieren von Text zu, und das Ziehen unterdrückt das
   Standard-Verhalten des Browsers. Geprüft wird das hier per Unit-Test als Eigenschaft der
   Zeiger-Fläche; im Browser weisen es STA-018 bis STA-020 nach (Regeln 23, 36; Nachweis: Unit-Test
   pointer-surface.test.js).
+  Beleg S12: `pointer-surface.test.js`, „registerDragStart (STA-014b)“.
+
+## Offene Punkte
+- Optik und Gefühl der Trefferflächen (zu große oder zu kleine Fläche an einzelnen Stellen, vor allem
+  Mähne, Schweif und die abgewandten Hufe) prüft Zoe am echten Gerät; die Volumen sind Treffer-Konstanten
+  in `hit-volumes.js` und leicht nachzustellen.
+- Hinweis an STA-018 bis STA-020: Ein Ziehen, das auf einem angemeldeten Button beginnt, endet mit einem
+  `click` am Button (W3C Pointer Events, Abschnitt 10; die Fläche unterdrückt ihn nicht). Er wählt
+  dasselbe Futter bzw. Werkzeug noch einmal, ohne Wirkung (Regeln 20, 23); die Oberfläche darf darauf
+  nicht anders reagieren als auf den Tipp.
+- Die Krippe-Hülle reicht 0,45 m über den Rand (nur für `spotPoints` und Tests), siehe Mini-Spec.
+- Ein langer Strich in einem einzigen `move` (mehr als zwei Mindest-Wege) ergibt mehrere `stroke`-Meldungen
+  hintereinander; bei echten Zeigern kommen die Bewegungen so dicht, dass das nur ein Randfall ist.
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 6, 18, 19, 20, 21, 23, 36; Abschnitt
@@ -238,7 +278,7 @@ Striche und Ziehen (Strich-Auswertung; aus STA-014a hierher verschoben):
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
 - [ ] Quality Gates grün, Review ohne blocker/major
 - [ ] Konzept/Doku nachgezogen
 - [ ] PR/MR gemerged

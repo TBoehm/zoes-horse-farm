@@ -1,0 +1,383 @@
+// The hit volumes of the stable (STA-014b; docs/specs/pferdestall/STA-014b-koerperstellen-treffer.md):
+// what a ray from the camera meets when a child taps the horse, the trough or the floor of a box.
+// Capsules hang on the bones of the real horse (the 14 body spots and the mouth), cuboids stand for
+// the trough, the manger and the bedding. The stable scene answers `pick(ray, filter, { box, tool })`
+// from these; nothing here changes the horse (it only reads bones, like `anchors`).
+//
+//   HIT_SHAPES                    the capsules of the 14 spots in the reference space of the horse
+//   horseVolumes(horse)           the capsules of a stable horse ({ bones, size, object }) in the world,
+//                                 made anew at every call, so they follow every movement
+//   fixtureVolumes(box, bedHeight)   cuboids of trough, bedding and manger of a box (pure)
+//   pickHit(volumes, ray, filter, { tool })   the hit of a filter (pure, see below)
+//   spotPointsFrom(volumes, eye, inView)      a point per spot that a tap meets exactly there (pure)
+//
+// A volume is { type: 'capsule', owner: 'spot' | 'mouth', spot, a, b, radius } (world points) or
+// { type: 'box', owner: 'trough' | 'bedding' | 'manger', min, max }. The rules of `pickHit`:
+//   spot    the first entry among the capsules of the 14 spots; a hit when its spot belongs to `tool`
+//           (every spot without a tool); { kind: 'spot', spot, point }
+//   pet     the first entry among the spots, a hit only at 'neckShoulder' (the blanket is no volume)
+//   horse   the first entry among the 14 spots and the mouth volume; { kind: 'horse', spot: null }
+//   mouth   the mouth volume (the whole head, generous) and nothing else; nothing hides it
+//   trough, bedding   their own cuboid and nothing else; nothing hides them
+// The manger, the front, the walls and the decoration are never a target and never hide anything.
+// `point` is where the ray enters the volume; `t` its distance factor.
+//
+// The spots follow the zones of care-look.js (spotAt); the far legs and hooves (the right side, away
+// from the aisle) are bigger and moved towards the middle of the body, where the parallax shows them
+// beside and under the near legs (rule 19). All sizes are hit constants, no game values.
+import * as THREE from 'three';
+import { SPOTS, TOOLS, TOOL_SPOTS } from '../../../domain/stable/grooming.js';
+import { REST } from '../horse/anatomy.js';
+import { profileFor, restPoint } from '../horse/profile.js';
+import { EAR, headPoint } from '../horse/skeleton.js';
+import { boxLayout } from './layout.js';
+import { rayHitsAabb, rayHitsCapsule } from './pick-math.js';
+
+export const PICK_FILTERS = Object.freeze(['spot', 'pet', 'horse', 'mouth', 'trough', 'bedding']);
+
+/** Far legs (rule 19): the radius grows by this factor and the leg moves by FAR_SHIFT metres. */
+export const FAR_GROW = 1.6;
+export const FAR_SHIFT = 0.06;
+/** The mouth volume is the head with this margin (m, horse; the pony scales it). */
+export const MOUTH_MARGIN = 0.08;
+const TROUGH_MARGIN = 0.05;
+const BEDDING_MARGIN = 0.03;
+const MANGER_MARGIN = 0.03;
+/** The manger volume reaches this far above its rim: the hay and the muzzle of the eating horse. */
+const MANGER_UP = 0.45;
+/** The hair of the tail hangs down to this height (m). */
+const TAIL_END_Y = 0.45;
+
+const F = REST.front;
+const H = REST.hind;
+/** A point along the hoof (z) at the height of the rest point plus 1.5 cm. */
+const hoof = (p, dz) => [p[0], p[1] + 0.015, p[2] + dz];
+const mirrorX = (p) => [-p[0], p[1], p[2]];
+const head = (s, f = 0, x = 0) => headPoint(s, f, x).toArray();
+
+/** The far side of the horse as seen from the aisle (the right side, the bones `R...`). */
+const FAR_SPOTS = Object.freeze(['legFR', 'legHR', 'hoofFR', 'hoofHR']);
+
+/** The capsules `{ spot, bone, a, b, radius }` of one leg or hoof side (`side` 1 left, -1 right). */
+function sideShapes(side) {
+  const p = side === 1 ? 'L' : 'R';
+  const at = (a) => (side === 1 ? a : mirrorX(a));
+  const s = (spot, bone, a, b, radius) => ({
+    spot: `${spot}${p}`,
+    bone: `${p}${bone}`,
+    a: at(a),
+    b: at(b),
+    radius,
+  });
+  return [
+    s('legF', 'forearm', [0.17, 0.95, 0.58], F.knee, 0.13),
+    s('legF', 'fcannon', F.knee, F.fetlock, 0.08),
+    s('legF', 'fpastern', F.fetlock, [0.16, 0.1, 0.64], 0.08),
+    s('legH', 'femur', [0.17, 1.05, -0.72], [0.19, 0.92, -0.4], 0.16),
+    s('legH', 'tibia', [0.19, 1.04, -0.5], H.hock, 0.15),
+    s('legH', 'hcannon', H.hock, H.fetlock, 0.08),
+    s('legH', 'hpastern', H.fetlock, [0.12, 0.1, -0.66], 0.08),
+    // the hooves: the middle of the capsule is the hoof point of the rest pose (the tip of the wall)
+    s('hoofF', 'fpastern', hoof(F.hoof, -0.04), hoof(F.hoof, 0.04), 0.09),
+    s('hoofH', 'hpastern', hoof(H.hoof, -0.04), hoof(H.hoof, 0.04), 0.085),
+  ];
+}
+
+/**
+ * The capsules of the 14 spots in the reference space of the horse (REST): `{ spot, bone, a, b,
+ * radius }`, `a` and `b` as [x, y, z]. The first entries of a spot are the ones that a ray meets
+ * first from the aisle. The far legs are already grown and moved.
+ */
+const BASE_SHAPES = [
+  // neck and shoulder: the front of the torso and the neck up to the poll
+  { spot: 'neckShoulder', bone: 'spineFront', a: [0, 1.46, 0.3], b: [0, 1.46, 0.72], radius: 0.29 },
+  { spot: 'neckShoulder', bone: 'spineFront', a: [0, 1.3, 0.3], b: [0, 1.3, 0.72], radius: 0.38 },
+  { spot: 'neckShoulder', bone: 'spineFront', a: [0, 1.02, 0.3], b: [0, 1.02, 0.72], radius: 0.3 },
+  { spot: 'neckShoulder', bone: 'neck1', a: [0, 1.3, 0.52], b: [0, 1.64, 0.97], radius: 0.26 },
+  { spot: 'neckShoulder', bone: 'neck2', a: [0, 1.64, 0.97], b: [0, 1.9, 1.24], radius: 0.18 },
+  { spot: 'neckShoulder', bone: 'neck3', a: [0, 1.9, 1.24], b: [0, 2.03, 1.38], radius: 0.13 },
+  // back and belly
+  { spot: 'backBelly', bone: 'root', a: [0, 1.46, -0.22], b: [0, 1.46, 0.22], radius: 0.29 },
+  { spot: 'backBelly', bone: 'root', a: [0, 1.3, -0.22], b: [0, 1.3, 0.22], radius: 0.38 },
+  { spot: 'backBelly', bone: 'root', a: [0, 1.02, -0.22], b: [0, 1.02, 0.22], radius: 0.3 },
+  // croup
+  { spot: 'croup', bone: 'spineRear', a: [0, 1.46, -0.3], b: [0, 1.46, -0.6], radius: 0.29 },
+  { spot: 'croup', bone: 'spineRear', a: [0, 1.3, -0.3], b: [0, 1.3, -0.6], radius: 0.38 },
+  { spot: 'croup', bone: 'spineRear', a: [0, 1.02, -0.3], b: [0, 1.08, -0.55], radius: 0.3 },
+  { spot: 'croup', bone: 'spineRear', a: [0, 1.32, -0.66], b: [0, 1.3, -0.84], radius: 0.24 },
+  ...sideShapes(1),
+  ...sideShapes(-1),
+  // head with the ears and the jaw
+  { spot: 'head', bone: 'head', a: head(0.02, -0.06), b: head(0.22, -0.07), radius: 0.17 },
+  { spot: 'head', bone: 'head', a: head(0, 0), b: head(0.25, 0), radius: 0.13 },
+  { spot: 'head', bone: 'head', a: head(0.25, 0), b: head(0.58, -0.02), radius: 0.1 },
+  { spot: 'head', bone: 'jaw', a: head(0.15, -0.06), b: head(0.5, -0.05), radius: 0.07 },
+  ...[1, -1].map((side) => ({
+    spot: 'head',
+    bone: side === 1 ? 'Lear' : 'Rear',
+    a: EAR.base(side).toArray(),
+    b: EAR.base(side).addScaledVector(EAR.dir(side), EAR.length).toArray(),
+    radius: 0.045,
+  })),
+  // the mane: the crest line over the neck
+  { spot: 'mane', bone: 'neck1', a: [-0.04, 1.58, 0.42], b: [-0.04, 1.82, 0.78], radius: 0.2 },
+  { spot: 'mane', bone: 'neck2', a: [-0.04, 1.82, 0.78], b: [-0.04, 2.08, 1.08], radius: 0.2 },
+  { spot: 'mane', bone: 'neck3', a: [-0.04, 2.08, 1.08], b: [-0.04, 2.2, 1.3], radius: 0.2 },
+  { spot: 'mane', bone: 'head', a: head(-0.02, 0.08), b: head(0.1, 0.07), radius: 0.07 },
+  // the tail: the root and the hair down to 0.45 m
+  ...[1, 2, 3, 4].map((i) => ({
+    spot: 'tail',
+    bone: `tail${i}`,
+    a: REST.tail[i - 1],
+    b: REST.tail[i],
+    radius: 0.14,
+  })),
+  { spot: 'tail', bone: 'tail5', a: REST.tail[4], b: [0, TAIL_END_Y, -0.97], radius: 0.14 },
+];
+
+/** The far legs and hooves: bigger and moved towards the middle of the body (front -z, hind +z). */
+function farShape(s) {
+  if (!FAR_SPOTS.includes(s.spot)) return s;
+  const dz = s.spot.endsWith('FR') ? -FAR_SHIFT : FAR_SHIFT;
+  const shift = (p) => [p[0], p[1], p[2] + dz];
+  return { ...s, a: shift(s.a), b: shift(s.b), radius: s.radius * FAR_GROW };
+}
+
+export const HIT_SHAPES = Object.freeze(BASE_SHAPES.map((s) => Object.freeze(farShape(s))));
+
+// --- the volumes in the world -------------------------------------------------------------------
+
+const rests = new Map(); // size → the shapes in the rest space of that size (the profile's `place`)
+const STRETCH_STEP = 0.01;
+
+/**
+ * How far the map of the profile stretches a small sphere around `p` at the most (1 for the horse).
+ * The pony is narrower and shorter than the horse by different factors (profile.js), so one common
+ * factor on the radii would leave parts of its body outside of the volumes.
+ */
+function stretchAt(profile, p) {
+  let most = 0;
+  for (let axis = 0; axis < 3; axis += 1) {
+    const hi = [...p];
+    const lo = [...p];
+    hi[axis] += STRETCH_STEP;
+    lo[axis] -= STRETCH_STEP;
+    const a = restPoint(profile, hi);
+    const b = restPoint(profile, lo);
+    most = Math.max(most, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / (2 * STRETCH_STEP));
+  }
+  return most;
+}
+
+function shapesFor(size) {
+  if (!rests.has(size)) {
+    const profile = profileFor(size);
+    rests.set(
+      size,
+      HIT_SHAPES.map((s) => ({
+        ...s,
+        a: restPoint(profile, s.a),
+        b: restPoint(profile, s.b),
+        grow: stretchAt(
+          profile,
+          s.a.map((value, i) => (value + s.b[i]) / 2),
+        ),
+      })),
+    );
+  }
+  return rests.get(size);
+}
+
+/**
+ * The capsules of a stable horse in the world ({ bones, size, object }: a StableHorse): the 14 spots
+ * (`owner: 'spot'`) and the head with its margin (`owner: 'mouth'`). A point of a shape is carried by
+ * its bone like the anchors are: `bone.localToWorld(point - bone.userData.rest)`. The radii follow the
+ * stretch of the map of the pony at the shape (stretchAt).
+ */
+export function horseVolumes(horse) {
+  const { bones, size } = horse;
+  horse.object?.updateMatrixWorld(true);
+  const out = [];
+  const scratch = new THREE.Vector3();
+  const world = (bone, local) => {
+    const r = bone.userData.rest;
+    scratch.set(local[0] - r.x, local[1] - r.y, local[2] - r.z);
+    const w = bone.localToWorld(scratch);
+    return { x: w.x, y: w.y, z: w.z };
+  };
+  for (const s of shapesFor(size)) {
+    const bone = bones[s.bone];
+    if (!bone) continue;
+    const a = world(bone, s.a);
+    const b = world(bone, s.b);
+    out.push({ type: 'capsule', owner: 'spot', spot: s.spot, a, b, radius: s.radius * s.grow });
+    if (s.spot === 'head') {
+      out.push({
+        type: 'capsule',
+        owner: 'mouth',
+        spot: null,
+        a,
+        b,
+        radius: (s.radius + MOUTH_MARGIN) * s.grow,
+      });
+    }
+  }
+  return out;
+}
+
+/** The cuboids of trough, bedding and manger of a box (`bedHeight`: the shown height of the bedding). */
+export function fixtureVolumes(box, bedHeight) {
+  const l = boxLayout(box);
+  const t = l.trough;
+  const reach = t.radius + TROUGH_MARGIN;
+  const m = MANGER_MARGIN;
+  return [
+    {
+      type: 'box',
+      owner: 'trough',
+      min: { x: t.center.x - reach, y: t.rim - t.depth - TROUGH_MARGIN, z: t.center.z - reach },
+      max: { x: t.center.x + reach, y: t.rim + TROUGH_MARGIN, z: t.center.z + reach },
+    },
+    {
+      type: 'box',
+      owner: 'bedding',
+      min: { x: l.bedding.min.x, y: 0, z: l.bedding.min.z },
+      max: { x: l.bedding.max.x, y: bedHeight + BEDDING_MARGIN, z: l.bedding.max.z },
+    },
+    {
+      type: 'box',
+      owner: 'manger',
+      min: { x: l.manger.min.x - m, y: l.manger.min.y - m, z: l.manger.min.z - m },
+      max: { x: l.manger.max.x + m, y: l.manger.max.y + MANGER_UP, z: l.manger.max.z + m },
+    },
+  ];
+}
+
+// --- the rules ----------------------------------------------------------------------------------
+
+const TIE = 1e-9;
+
+function entry(volume, ray) {
+  return volume.type === 'capsule'
+    ? rayHitsCapsule(ray, volume.a, volume.b, volume.radius)
+    : rayHitsAabb(ray, volume.min, volume.max);
+}
+
+/** The first volume (the earlier of two at the same distance) that `accept` lets pass, and its t. */
+function firstEntry(volumes, ray, accept) {
+  let best = null;
+  let bestT = Infinity;
+  for (const volume of volumes) {
+    if (!accept(volume)) continue;
+    const t = entry(volume, ray);
+    if (t !== null && t < bestT - TIE) {
+      best = volume;
+      bestT = t;
+    }
+  }
+  return best ? { volume: best, t: bestT } : null;
+}
+
+const pointOn = (ray, t) => ({
+  x: ray.origin.x + ray.direction.x * t,
+  y: ray.origin.y + ray.direction.y * t,
+  z: ray.origin.z + ray.direction.z * t,
+});
+
+const isSpot = (v) => v.owner === 'spot';
+const isBody = (v) => v.owner === 'spot' || v.owner === 'mouth';
+const ownerIs = (owner) => (v) => v.owner === owner;
+
+/**
+ * What the ray hits for a filter ('spot', 'pet', 'horse', 'mouth', 'trough', 'bedding'), see the
+ * header: `{ kind, spot, point, t }` or null. `tool` (an id of TOOLS) limits 'spot' to its spots.
+ * Throws for an unknown filter or tool.
+ */
+export function pickHit(volumes, ray, filter, { tool } = {}) {
+  if (!PICK_FILTERS.includes(filter)) throw new Error(`Unknown pick filter ${String(filter)}`);
+  if (tool !== undefined && tool !== null && !TOOLS.includes(tool)) {
+    throw new Error(`Unknown tool ${String(tool)}`);
+  }
+  const accept = { spot: isSpot, pet: isSpot, horse: isBody, mouth: ownerIs('mouth') }[filter];
+  const found = firstEntry(volumes, ray, accept ?? ownerIs(filter));
+  if (!found) return null;
+  const { volume, t } = found;
+  if (filter === 'spot' && tool && !TOOL_SPOTS[tool].includes(volume.spot)) return null;
+  if (filter === 'pet' && volume.spot !== 'neckShoulder') return null;
+  const spot = filter === 'spot' || filter === 'pet' ? volume.spot : null;
+  return { kind: filter, spot, point: pointOn(ray, t), t };
+}
+
+// --- a point that a tap meets exactly -----------------------------------------------------------
+
+const AXIS_STEPS = [0.5, 0.3, 0.7, 0.15, 0.85];
+const NEIGHBOUR = 0.6;
+const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const cross = (a, b) => ({
+  x: a.y * b.z - a.z * b.y,
+  y: a.z * b.x - a.x * b.z,
+  z: a.x * b.y - a.y * b.x,
+});
+const unit = (a) => {
+  const l = Math.hypot(a.x, a.y, a.z) || 1;
+  return { x: a.x / l, y: a.y / l, z: a.z / l };
+};
+
+/** The candidates on a capsule in the fixed order: per step the axis point, then four neighbours. */
+function* candidates(volume, eye) {
+  for (const u of AXIS_STEPS) {
+    const c = {
+      x: volume.a.x + (volume.b.x - volume.a.x) * u,
+      y: volume.a.y + (volume.b.y - volume.a.y) * u,
+      z: volume.a.z + (volume.b.z - volume.a.z) * u,
+    };
+    const sight = unit(sub(c, eye));
+    const up = Math.abs(sight.y) > 0.99 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 };
+    const e1 = unit(cross(sight, up));
+    const e2 = unit(cross(sight, e1));
+    const d = NEIGHBOUR * volume.radius;
+    yield c;
+    for (const [e, sign] of [
+      [e1, 1],
+      [e1, -1],
+      [e2, 1],
+      [e2, -1],
+    ]) {
+      yield { x: c.x + e.x * d * sign, y: c.y + e.y * d * sign, z: c.z + e.z * d * sign };
+    }
+  }
+}
+
+/**
+ * For every spot a point in the world at which a tap meets exactly this spot: the entry point of a
+ * ray from `eye` that enters this spot first, whose entry point `inView` accepts (on the screen with
+ * a margin) and whose ray crosses no mouth volume (except for 'head'), manger or trough.
+ * Without such a candidate the first one that only fails the last condition counts; else null.
+ */
+export function spotPointsFrom(volumes, eye, inView) {
+  const result = Object.fromEntries(SPOTS.map((spot) => [spot, null]));
+  const blockers = volumes.filter((v) => v.owner === 'manger' || v.owner === 'trough');
+  const mouth = volumes.filter((v) => v.owner === 'mouth');
+  for (const spot of SPOTS) {
+    let fallback = null;
+    search: for (const volume of volumes.filter((v) => isSpot(v) && v.spot === spot)) {
+      for (const c of candidates(volume, eye)) {
+        const ray = { origin: eye, direction: sub(c, eye) };
+        const found = firstEntry(volumes, ray, isSpot);
+        if (!found || found.volume.spot !== spot) continue;
+        const point = pointOn(ray, found.t);
+        if (!inView(point)) continue;
+        const blocked = [...blockers, ...(spot === 'head' ? [] : mouth)].some(
+          (v) => entry(v, ray) !== null,
+        );
+        if (!blocked) {
+          result[spot] = point;
+          break search;
+        }
+        fallback ??= point;
+      }
+    }
+    result[spot] ??= fallback;
+  }
+  return result;
+}

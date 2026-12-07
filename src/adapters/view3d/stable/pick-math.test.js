@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { STABLE_LAYOUT, boxLayout, horsePlace } from './layout.js';
 import { frontDecorParts } from './decor-plan.js';
 import { HORSE_EXTENTS, TEST_RECTS, aisleShot, projectToView } from './stable-camera.js';
-import { BOX_VOLUMES, boxVolume, pickBox, rayHitsAabb, rayThroughPixel } from './pick-math.js';
+import {
+  BOX_VOLUMES,
+  boxVolume,
+  pickBox,
+  rayHitsAabb,
+  rayHitsCapsule,
+  rayThroughPixel,
+} from './pick-math.js';
 
 const p = (x, y, z) => ({ x, y, z });
 const ray = (origin, direction) => ({ origin, direction });
@@ -202,5 +209,64 @@ describe('rayThroughPixel', () => {
         }
       }
     }
+  });
+});
+
+describe('rayHitsCapsule (STA-014b)', () => {
+  const A = p(0, 0, 0);
+  const B = p(0, 2, 0);
+
+  it('returns the distance factor of the first contact with the side', () => {
+    expect(rayHitsCapsule(ray(p(-3, 1, 0), p(1, 0, 0)), A, B, 0.5)).toBeCloseTo(2.5, 12);
+    expect(rayHitsCapsule(ray(p(-3, 1, 0), p(2, 0, 0)), A, B, 0.5)).toBeCloseTo(1.25, 12);
+  });
+
+  it('hits the end caps like spheres', () => {
+    expect(rayHitsCapsule(ray(p(0, 5, 0), p(0, -1, 0)), A, B, 0.5)).toBeCloseTo(2.5, 12);
+    expect(rayHitsCapsule(ray(p(0, -5, 0), p(0, 1, 0)), A, B, 0.5)).toBeCloseTo(4.5, 12);
+    // a slanted ray that touches the cap beyond the end of the segment
+    const t = rayHitsCapsule(ray(p(-2, 2.3, 0), p(1, 0, 0)), A, B, 0.5);
+    expect(t).toBeCloseTo(2 - Math.sqrt(0.25 - 0.09), 12);
+  });
+
+  it('misses a capsule that the ray passes beside', () => {
+    expect(rayHitsCapsule(ray(p(-3, 1, 0.6), p(1, 0, 0)), A, B, 0.5)).toBeNull();
+    expect(rayHitsCapsule(ray(p(-3, 2.6, 0), p(1, 0, 0)), A, B, 0.5)).toBeNull();
+    expect(rayHitsCapsule(ray(p(-3, 1, 0), p(1, 0.6, 0)), A, B, 0.5)).toBeNull();
+  });
+
+  it('misses a capsule behind the origin', () => {
+    expect(rayHitsCapsule(ray(p(3, 1, 0), p(1, 0, 0)), A, B, 0.5)).toBeNull();
+  });
+
+  it('returns 0 for a ray that starts inside', () => {
+    expect(rayHitsCapsule(ray(p(0.1, 1, 0), p(1, 0, 0)), A, B, 0.5)).toBe(0);
+    expect(rayHitsCapsule(ray(p(0, 2.2, 0), p(0, 1, 0)), A, B, 0.5)).toBe(0);
+  });
+
+  it('treats a segment of length 0 as a sphere', () => {
+    expect(rayHitsCapsule(ray(p(-3, 0, 0), p(1, 0, 0)), A, A, 0.5)).toBeCloseTo(2.5, 12);
+    expect(rayHitsCapsule(ray(p(-3, 0.6, 0), p(1, 0, 0)), A, A, 0.5)).toBeNull();
+  });
+
+  it('handles a ray parallel to the axis, beside and inside', () => {
+    expect(rayHitsCapsule(ray(p(0.7, -3, 0), p(0, 1, 0)), A, B, 0.5)).toBeNull();
+    expect(rayHitsCapsule(ray(p(0.3, -3, 0), p(0, 1, 0)), A, B, 0.5)).toBeGreaterThan(2);
+  });
+
+  it('does not depend on the length of the direction', () => {
+    const t1 = rayHitsCapsule(ray(p(-3, 1, 0), p(1, 0.1, 0)), A, B, 0.5);
+    const t2 = rayHitsCapsule(ray(p(-3, 1, 0), p(7, 0.7, 0)), A, B, 0.5);
+    expect(t1).toBeCloseTo(t2 * 7, 9);
+  });
+
+  it('works for a slanted capsule', () => {
+    const t = rayHitsCapsule(ray(p(-3, 1, 1), p(1, 0, 0)), p(0, 0, 0), p(2, 2, 2), 0.3);
+    expect(t).not.toBeNull();
+    const q = p(-3 + t, 1, 1);
+    // distance of the entry point to the segment equals the radius
+    const d = p(2, 2, 2);
+    const s = Math.max(0, Math.min(1, (q.x * d.x + q.y * d.y + q.z * d.z) / 12));
+    expect(Math.hypot(q.x - d.x * s, q.y - d.y * s, q.z - d.z * s)).toBeCloseTo(0.3, 9);
   });
 });
