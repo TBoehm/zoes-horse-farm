@@ -42,10 +42,21 @@
 //
 // Hits (STA-014a, docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md):
 //
-//   pick(ray, filter)                  'box' → { kind: 'box', box } or null (pick-math.js: one cuboid
-//                                      per box, independent of view, horses and decoration); the
-//                                      filters of STA-014b ('spot', 'pet', 'horse', 'mouth',
-//                                      'trough', 'bedding') → null; any other filter throws
+//   pick(ray, filter, { box, tool })   'box' → { kind: 'box', box } or null (pick-math.js: one cuboid
+//                                      per box, independent of view, horses and decoration); any
+//                                      other unknown filter throws
+//   pick, STA-014b (hit-volumes.js; docs/specs/pferdestall/STA-014b-koerperstellen-treffer.md):
+//                                      'spot', 'pet', 'horse', 'mouth', 'trough', 'bedding' → { kind,
+//                                      spot, box, point } or null, computed against capsules on the
+//                                      bones of the horse and cuboids of trough and bedding; the box
+//                                      is `box` (an explicit box is taken as it is, whatever the camera
+//                                      shows; in a run: null) or the one of the close view (null in
+//                                      the aisle and before the first setFocus: every filter gives null);
+//                                      `tool` (an id of TOOLS, unknown → throws) limits 'spot' to its
+//                                      spots; front, walls, manger and decoration never count
+//   spotPoints(box)                    { [spot]: point | null }: a point per spot where a tap meets
+//                                      exactly that spot (camera of the last update; null before the
+//                                      first update and in a free box)
 //   rayAt(x, y)                        { origin, direction } through a point of the canvas (CSS
 //                                      pixels from the top left) with the camera of the last
 //                                      update, direction a unit vector; null before the first update
@@ -78,13 +89,21 @@ import {
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { CAMERA_FOV, aisleShot, closeShot, glidePose, glideSeconds } from './stable-camera.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
+import {
+  PICK_FILTERS,
+  fixtureVolumes,
+  horseVolumes,
+  pickHit,
+  spotPointsFrom,
+} from './hit-volumes.js';
 import { pickBox } from './pick-math.js';
 import { createSequences } from './sequences.js';
+import { SPOTS } from '../../../domain/stable/grooming.js';
+
+/** Margin (CSS pixels) that a point of `spotPoints` keeps from the border of the free area. */
+const SPOT_POINT_MARGIN = 4;
 
 /** Seconds of the transitions (a presentation value, no game value). */
-/** The filters of `pick` that STA-014b brings (the answer is null until then). */
-const STAGE_TWO_FILTERS = Object.freeze(['spot', 'pet', 'horse', 'mouth', 'trough', 'bedding']);
-
 export const TRANSITION_S = Object.freeze({
   front: 0.4,
   door: 0.8,
@@ -525,6 +544,29 @@ export function createStableScene(
   };
   const plain = (p) => ({ x: p.x, y: p.y, z: p.z });
 
+  /**
+   * The box that the close-view filters of `pick` look at: null in a run; an explicit `box` is taken
+   * as it is (the caller names the box, also while the camera is elsewhere); else the box of the
+   * close view, null in the aisle and before the first setFocus.
+   */
+  function hitBox(box) {
+    if (walkRunning()) return null;
+    if (box !== null) {
+      checkBox(box);
+      return box;
+    }
+    return cam.focus && cam.focus.mode === 'close' ? cam.focus.box : null;
+  }
+
+  /** Capsules of the horse of the box and the cuboids of its trough, bedding and manger (world). */
+  function hitVolumes(box) {
+    const horse = horses.horse(box);
+    return [
+      ...(horse ? horseVolumes(horse) : []),
+      ...fixtureVolumes(box, shownLook(boxes[box - 1]).height),
+    ];
+  }
+
   function targetPose(box, mode, rect) {
     if (mode === 'aisle') return aisleShot(STABLE_LAYOUT, box);
     const size = horses.horse(box)?.size ?? 'horse';
@@ -832,14 +874,41 @@ export function createStableScene(
       };
     },
 
-    /** What a ray hits: only the filter 'box' is answered here (see the header), the rest is null. */
-    pick(ray, filter) {
+    /** What a ray hits for a filter, see the header: 'box' (aisle) and the filters of the close view. */
+    pick(ray, filter, { box = null, tool } = {}) {
       if (filter === 'box') {
-        const box = pickBox(ray);
-        return box === null ? null : { kind: 'box', box };
+        const hit = pickBox(ray);
+        return hit === null ? null : { kind: 'box', box: hit };
       }
-      if (STAGE_TWO_FILTERS.includes(filter)) return null;
-      throw new Error(`Unknown pick filter ${String(filter)}`);
+      if (!PICK_FILTERS.includes(filter)) throw new Error(`Unknown pick filter ${String(filter)}`);
+      const target = hitBox(box);
+      // the tool is checked for every call, whether or not there is a box to look at
+      if (target === null) return pickHit([], ray, filter, { tool });
+      const hit = pickHit(hitVolumes(target), ray, filter, { tool });
+      return hit && { kind: hit.kind, spot: hit.spot, box: target, point: hit.point };
+    },
+
+    /** A point per spot at which a tap meets exactly that spot (see the header), or null. */
+    spotPoints(box) {
+      checkBox(box);
+      const none = () => Object.fromEntries(SPOTS.map((spot) => [spot, null]));
+      const camera = cam.lastCamera;
+      const horse = horses.horse(box);
+      if (!camera || !horse) return none();
+      const f = cam.focus;
+      const rect = f && f.mode === 'close' && f.box === box ? f.rect : wholeView();
+      const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+      const inView = (point) => {
+        const px = api.project(point);
+        return (
+          px.visible &&
+          px.x >= rect.x + SPOT_POINT_MARGIN &&
+          px.x <= rect.x + rect.width - SPOT_POINT_MARGIN &&
+          px.y >= rect.y + SPOT_POINT_MARGIN &&
+          px.y <= rect.y + rect.height - SPOT_POINT_MARGIN
+        );
+      };
+      return spotPointsFrom(hitVolumes(box), plain(eye), inView);
     },
 
     /** The ray through a point of the canvas with the camera of the last update, or null. */

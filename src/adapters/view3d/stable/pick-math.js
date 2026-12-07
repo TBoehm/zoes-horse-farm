@@ -4,6 +4,11 @@
 //
 //   rayHitsAabb(ray, min, max)   distance factor t >= 0 where the ray first touches the box
 //                                (0 when it starts inside), null for a miss
+//   rayHitsCapsule(ray, a, b, r)  distance factor t >= 0 where the ray first touches the capsule (the
+//                                segment a-b with radius r; a sphere when a = b), 0 when it starts
+//                                inside, null for a miss (STA-014b)
+//   rayAxisDistance(ray, a, b)   the least distance between the ray (from its origin on) and the
+//                                segment a-b (STA-014b)
 //   boxVolume(box)               { min, max } of the one cuboid of box 1..8; throws for others
 //   BOX_VOLUMES                  the eight volumes, in the order of the box numbers
 //   pickBox(ray)                 the box number whose volume the ray enters first, or null
@@ -47,6 +52,86 @@ export function rayHitsAabb(ray, min, max) {
   }
   if (enter > exit || exit < 0) return null;
   return Math.max(enter, 0);
+}
+
+const dot = (u, v) => u.x * v.x + u.y * v.y + u.z * v.z;
+const sub = (u, v) => point(u.x - v.x, u.y - v.y, u.z - v.z);
+
+/** Smallest t >= 0 of the ray against a sphere (centre c, radius r), or null; `inside` gives 0. */
+function raySphere(origin, dir, c, r) {
+  const oc = sub(origin, c);
+  const a = dot(dir, dir);
+  const b = dot(oc, dir);
+  const k = dot(oc, oc) - r * r;
+  if (k <= 0) return 0;
+  const disc = b * b - a * k;
+  if (disc < 0) return null;
+  const t = (-b - Math.sqrt(disc)) / a;
+  return t >= 0 ? t : null;
+}
+
+/**
+ * Ray against a capsule (segment a-b, radius r): the first contact with the cylinder side or one of
+ * the two end spheres (Quilez, "Ray-surface intersectors", capIntersect). Returns t >= 0 (0 when the
+ * origin is inside) or null. The direction need not be normal; t is in units of that direction.
+ */
+export function rayHitsCapsule(ray, a, b, r) {
+  const { origin, direction: dir } = ray;
+  const ba = sub(b, a);
+  const baba = dot(ba, ba);
+  const caps = [raySphere(origin, dir, a, r), raySphere(origin, dir, b, r)].filter(
+    (t) => t !== null,
+  );
+  let best = caps.length ? Math.min(...caps) : null;
+  if (best === 0) return 0;
+  if (baba > PARALLEL) {
+    const oa = sub(origin, a);
+    const along = Math.max(0, Math.min(1, dot(oa, ba) / baba));
+    const off = sub(oa, point(ba.x * along, ba.y * along, ba.z * along));
+    if (dot(off, off) <= r * r) return 0;
+    const bad = dot(ba, dir);
+    const baoa = dot(ba, oa);
+    const qa = baba * dot(dir, dir) - bad * bad;
+    if (qa > PARALLEL) {
+      const qb = baba * dot(dir, oa) - baoa * bad;
+      const qc = baba * dot(oa, oa) - baoa * baoa - r * r * baba;
+      const disc = qb * qb - qa * qc;
+      if (disc >= 0) {
+        const t = (-qb - Math.sqrt(disc)) / qa;
+        const s = baoa + t * bad; // position along the segment, scaled by baba
+        if (t >= 0 && s >= 0 && s <= baba && (best === null || t < best)) best = t;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * The least distance between the ray (t >= 0) and the segment a-b: how close the ray runs to the axis
+ * of a capsule. The direction need not be normal.
+ */
+export function rayAxisDistance(ray, a, b) {
+  const { origin, direction: d } = ray;
+  const u = sub(b, a);
+  const w = sub(origin, a);
+  const dd = dot(d, d);
+  const uu = dot(u, u);
+  const du = dot(d, u);
+  const det = dd * uu - du * du;
+  // minimise |w + s d - t u| over s >= 0 and 0 <= t <= 1
+  let t = det > PARALLEL ? (dd * dot(u, w) - du * dot(d, w)) / det : 0;
+  t = Math.max(0, Math.min(1, t));
+  let s = (t * du - dot(d, w)) / dd;
+  if (s < 0) {
+    // the nearest point of the line lies behind the origin: measure from the origin itself
+    s = 0;
+    t = uu > PARALLEL ? Math.max(0, Math.min(1, dot(u, w) / uu)) : 0;
+  }
+  const off = sub(
+    point(w.x + d.x * s, w.y + d.y * s, w.z + d.z * s),
+    point(u.x * t, u.y * t, u.z * t),
+  );
+  return Math.hypot(off.x, off.y, off.z);
 }
 
 function buildVolume(box) {

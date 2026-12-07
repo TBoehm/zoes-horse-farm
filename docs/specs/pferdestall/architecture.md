@@ -712,9 +712,9 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   setFront(box, shown, { animate }),   // STA-012: Front (Holzwand, Gitter, Tür) ein-/ausblenden (R6)
   setDoor(box, open, { animate }),     // STA-012: Schiebetür öffnen/schließen (R22, R26)
   anchors(box) -> { sign, door, manger, trough, bedding, mouth, pet, closeTarget },   // Weltkoordinaten; pet ab STA-013a
-  spotPoints(box) -> { [SpotId]: point },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014b)
+  spotPoints(box) -> { [SpotId]: point | null },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014b)
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
-  pick(ray, filter) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b
+  pick(ray, filter, { box, tool }) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b (Optionen additiv, STA-014b)
   rayAt(x, y) -> Ray | null,        // STA-014a: Strahl durch einen Punkt der Zeichenfläche (CSS-Pixel ab oben links)
   play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' */, box, opts) -> { done: Promise, cancel() },
                                     // 'saddleUp' ab STA-013a, die übrigen ab STA-013b
@@ -1015,6 +1015,41 @@ Festlegungen zu Box-Treffer und Zeiger-Fläche (STA-014a, Mini-Spec
   Ausgewertet wird nur der erste gedrückte Zeiger (Maus nur mit der Haupttaste); alle Meldungen
   kommen synchron im Handler des Browser-Ereignisses, ohne Warteschlange. Die Fläche setzt
   `touch-action: none` und `user-select: none` am Element und nimmt sie mit `dispose` zurück.
+
+Festlegungen zu Körperstellen-Treffern und Strich-Auswertung (STA-014b, Mini-Spec
+`docs/specs/pferdestall/STA-014b-koerperstellen-treffer.md`; additiv zum Vertrag oben, 2026-12-07):
+
+- `pick(ray, filter, { box, tool } = {})`: Fehlt `box`, gilt die Box der Nahansicht (letztes
+  `setFocus(b, 'close')`); in Gasse, Ablauf oder vor dem ersten `setFocus` liefern `spot`, `pet`,
+  `horse`, `mouth`, `trough`, `bedding` `null`. `tool` (Kennung aus `TOOLS`) beschränkt `spot` auf
+  `TOOL_SPOTS[tool]`; ohne `tool` zählt jede Stelle; ein unbekanntes Werkzeug wirft `Error`. `box`
+  bleibt wie in STA-014a (nur der Strahl zählt).
+- Regeln: `spot` und `pet` = erstes Eintreten unter den Volumen der 14 Stellen (`pet` nur bei
+  `neckShoulder`); trifft der Strahl zuerst ein Bein oder einen Huf, gewinnt unter den getroffenen Bein-
+  und Huf-Kapseln die, an deren Achse er (in Radien) deutlich näher vorbeiläuft, ein Huf nur von Hufen herausgefordert (Mini-Spec „Bein- und
+  Huf-Wahl", Änderung 2026-12-07); `horse` = erstes Eintreten unter den 14 Stellen und dem Maul-Volumen; `mouth`,
+  `trough`, `bedding` = nur das eigene Volumen, nichts verdeckt es (Kopf gilt vor Krippe und Tränke,
+  mit Wasser gilt die Tränke auch hinter dem Kopf, der Boden auch hinter dem Pferd). Front, Wände,
+  Krippe, Decke und Dekor sind nie Ziel und verdecken nie. `point` = Eintrittspunkt.
+- `view3d/stable/hit-volumes.js`: Kapseln je Stelle im Bezugsraum des Pferdes (Grenzen wie `spotAt`
+  in `care-look.js`), je an einem Knochen, bei jedem Aufruf über `bone.localToWorld` in die Welt
+  (folgt jeder Bewegung, Pony über `restPoint`); die abgewandten Beine und Hufe (`legFR`, `legHR`,
+  `hoofFR`, `hoofHR`) etwas vergrößert; Maul-Volumen = Kopf mit Zuschlag;
+  `trough` und `bedding` als Quader aus `layout.js` (Einstreu bis zur gezeigten Höhe). Reine Teile:
+  `pickHit`, `spotPointsFrom`, `fixtureVolumes`; `pick-math.js` bekommt additiv `rayHitsCapsule`.
+- `spotPoints(box)`: je Stelle der Eintrittspunkt eines Strahls aus der Kamera des letzten `update`,
+  der zuerst diese Stelle trifft und im Rechteck der Nahansicht liegt (Kandidaten und Reihenfolge in
+  der Mini-Spec); vor dem ersten `update`, in einer freien Box oder ohne Kandidaten `null`. Tränke
+  und Boden der Box sind über `anchors(box).trough` bzw. `.bedding` antippbar (nichts verdeckt sie).
+- `input/pointer-surface.js` (additiv): `registerDragStart(button, id) → off` meldet einen Button als
+  Start eines Ziehens an (gleiche Inline-Stile und `preventDefault` wie an der Bühne, Capture am
+  Button, `click` des Buttons bleibt); `down` von dort trägt `button: id`, `move` trägt `inside`.
+  Ein `down` von der Bühne bleibt unverändert.
+- `input/stroke-gesture.js` (rein): `createStrokeGesture({ resolve, isFoodPress }) → { handle(type,
+  message), on(type, fn) → off, reset() }` mit den Meldungen `stroke`, `tap`, `drop` (Ziel beim
+  Loslassen nach Strich oder gezogenem Futter) und `cancel`; `resolve(x, y, { dragged })` liefert das
+  Ziel (`Hit` von `pick`). Kleines Zittern unter `SLOP_PX` (Eingabe-Konstante, kein Spielwert)
+  zählt nicht. Welcher Filter für `resolve` gilt, entscheidet `stable-pointer.js` (STA-016b).
 
 ### Pferd (`view3d/horse/`)
 

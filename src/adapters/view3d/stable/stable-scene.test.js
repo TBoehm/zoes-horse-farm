@@ -3127,3 +3127,196 @@ describe('box hits in the aisle (STA-014a)', () => {
     });
   });
 });
+
+// --- hits at the horse in the close view (STA-014b) ----------------------------------------------
+// The answers of the volumes themselves (all filters, H1 to H16) are tested in hit-volumes.test.js.
+
+describe('hits at the horse (STA-014b)', () => {
+  const rect = TEST_RECTS[2];
+  const FILTERS = ['spot', 'pet', 'horse', 'mouth', 'trough', 'bedding'];
+  const spotsOf = () => Object.fromEntries(SPOTS.map((spot) => [spot, 0]));
+  const horseView = (box, size) => ({
+    box,
+    size,
+    coat: 'bay',
+    marking: 'star',
+    open: [],
+    spotDirt: spotsOf(),
+    boxState: 'clean',
+    blanket: false,
+  });
+  const ROSTER = [
+    { box: 1, condition: null, horse: horseView(1, 'horse') },
+    { box: 2, condition: null, horse: horseView(2, 'pony') },
+  ];
+  const lens = () => new THREE.PerspectiveCamera(58, 568 / 320, 0.1, 900);
+  const build568 = () => {
+    const stable = createStableScene(
+      { ...renderer(), getSize: (v) => v.set(568, 320) },
+      { quality: QUALITY_PRESETS.low, rng: createRng(STABLE_SEED) },
+    );
+    stable.setRoster(ROSTER);
+    return stable;
+  };
+  const close = (stable, box) => {
+    stable.setFocus(box, 'close', { viewRect: rect, immediate: true });
+    stable.update(0, lens());
+  };
+  const through = (stable, point) => {
+    const px = stable.project(point);
+    return stable.rayAt(px.x, px.y);
+  };
+
+  it('answers the six filters with null in the aisle and before the first setFocus', () => {
+    const stable = build568();
+    stable.update(0, lens());
+    const pet = stable.anchors(1).pet;
+    for (const filter of FILTERS) {
+      expect(stable.pick(through(stable, pet), filter, { box: undefined }), filter).toBeNull();
+    }
+    stable.setFocus(1, 'aisle', { immediate: true });
+    stable.update(0, lens());
+    for (const filter of FILTERS) {
+      expect(stable.pick(through(stable, pet), filter), filter).toBeNull();
+    }
+  });
+
+  it('answers with the box of the close view, { kind, spot, box, point }', () => {
+    const stable = build568();
+    close(stable, 1);
+    const anchors = stable.anchors(1);
+    const hit = stable.pick(through(stable, anchors.pet), 'pet');
+    expect(hit).toMatchObject({ kind: 'pet', spot: 'neckShoulder', box: 1 });
+    expect(Object.keys(hit.point).sort()).toEqual(['x', 'y', 'z']);
+    expect(stable.pick(through(stable, anchors.mouth), 'mouth')).toMatchObject({
+      kind: 'mouth',
+      spot: null,
+      box: 1,
+    });
+    expect(stable.pick(through(stable, anchors.trough), 'trough')).toMatchObject({
+      kind: 'trough',
+      box: 1,
+    });
+    expect(stable.pick(through(stable, anchors.bedding), 'bedding')).toMatchObject({
+      kind: 'bedding',
+      box: 1,
+    });
+  });
+
+  it('takes an explicit box as it is, also in the aisle and before the first setFocus', () => {
+    const stable = build568();
+    stable.update(0, lens());
+    const ray = through(stable, stable.anchors(1).pet);
+    expect(stable.pick(ray, 'pet')).toBeNull();
+    expect(stable.pick(ray, 'pet', { box: 1 })).toMatchObject({ kind: 'pet', box: 1 });
+    stable.setFocus(1, 'aisle', { immediate: true });
+    stable.update(0, lens());
+    expect(stable.pick(ray, 'pet')).toBeNull();
+    expect(stable.pick(ray, 'pet', { box: 1 })).toMatchObject({ kind: 'pet', box: 1 });
+  });
+
+  it('takes the box of the option instead of the close view, and checks it', () => {
+    const stable = build568();
+    close(stable, 1);
+    const ray = through(stable, stable.anchors(1).pet);
+    expect(stable.pick(ray, 'pet', { box: 1 })).not.toBeNull();
+    // the pony stands in box 2, far away from this ray
+    expect(stable.pick(ray, 'horse', { box: 2 })).toBeNull();
+    expect(() => stable.pick(ray, 'pet', { box: 9 })).toThrow(/box/i);
+  });
+
+  it('answers trough and bedding of a free box, and the horse filters with null', () => {
+    const stable = build568();
+    stable.update(0, lens());
+    const l = boxLayout(4);
+    stable.setFocus(1, 'close', { viewRect: rect, immediate: true });
+    stable.update(0, lens());
+    const aim = (point) => ({
+      origin: { x: l.center.x, y: 1.5, z: 3 },
+      direction: { x: point.x - l.center.x, y: point.y - 1.5, z: point.z - 3 },
+    });
+    expect(stable.pick(aim(stable.anchors(4).trough), 'trough', { box: 4 })).toMatchObject({
+      kind: 'trough',
+      box: 4,
+    });
+    expect(stable.pick(aim(stable.anchors(4).bedding), 'bedding', { box: 4 })).toMatchObject({
+      kind: 'bedding',
+      box: 4,
+    });
+    for (const filter of ['spot', 'pet', 'horse', 'mouth']) {
+      expect(stable.pick(aim(stable.anchors(4).bedding), filter, { box: 4 }), filter).toBeNull();
+    }
+  });
+
+  it('limits spot to the tool, and an unknown tool throws like an unknown filter', () => {
+    const stable = build568();
+    close(stable, 1);
+    const ray = through(stable, stable.spotPoints(1).legFL);
+    expect(stable.pick(ray, 'spot', { tool: 'dandy' })).toMatchObject({ spot: 'legFL' });
+    expect(stable.pick(ray, 'spot', { tool: 'sponge' })).toBeNull();
+    expect(stable.pick(ray, 'spot')).toMatchObject({ spot: 'legFL' });
+    expect(() => stable.pick(ray, 'spot', { tool: 'whip' })).toThrow(/tool/i);
+    stable.setFocus(1, 'aisle', { immediate: true });
+    expect(() => stable.pick(ray, 'spot', { tool: 'whip' })).toThrow(/tool/i);
+  });
+
+  it('keeps the box filter as it was, also in the close view', () => {
+    const stable = build568();
+    close(stable, 1);
+    const c = boxLayout(1).center.x;
+    const ray = { origin: { x: c, y: 1.6, z: 3.6 }, direction: { x: 0, y: -0.1, z: -1 } };
+    expect(stable.pick(ray, 'box')).toEqual({ kind: 'box', box: 1 });
+    expect(stable.pick(ray, 'box', { box: 5 })).toEqual({ kind: 'box', box: 1 });
+  });
+
+  it('answers null for all six filters while a run plays', () => {
+    const stable = build568();
+    close(stable, 1);
+    const ray = through(stable, stable.anchors(1).pet);
+    expect(stable.pick(ray, 'pet')).not.toBeNull();
+    const run = stable.play('dryWalk', 1);
+    stable.update(0.1, lens());
+    for (const filter of FILTERS) expect(stable.pick(ray, filter), filter).toBeNull();
+    run.cancel();
+  });
+
+  it('gives spotPoints for all 14 spots in a close view and nulls before the first update', () => {
+    const stable = createStableScene(
+      { ...renderer(), getSize: (v) => v.set(568, 320) },
+      { quality: QUALITY_PRESETS.low, rng: createRng(STABLE_SEED) },
+    );
+    stable.setRoster(ROSTER);
+    stable.setFocus(1, 'close', { viewRect: rect, immediate: true });
+    const before = stable.spotPoints(1);
+    expect(Object.keys(before).sort()).toEqual([...SPOTS].sort());
+    expect(Object.values(before).every((v) => v === null)).toBe(true);
+    stable.update(0, lens());
+    const points = stable.spotPoints(1);
+    expect(Object.values(points).every((v) => v !== null)).toBe(true);
+    for (const spot of SPOTS) {
+      expect(stable.pick(through(stable, points[spot]), 'spot', { box: 1 })).toMatchObject({
+        spot,
+      });
+    }
+  });
+
+  it('gives null spotPoints for a free box and throws for a number that is no box', () => {
+    const stable = build568();
+    close(stable, 1);
+    const free = stable.spotPoints(4);
+    expect(Object.keys(free)).toHaveLength(14);
+    expect(Object.values(free).every((v) => v === null)).toBe(true);
+    expect(() => stable.spotPoints(0)).toThrow(/box/i);
+  });
+
+  it('keeps the points of a box in the free area of the view and not of a neighbour', () => {
+    const stable = build568();
+    close(stable, 1);
+    for (const point of Object.values(stable.spotPoints(1))) {
+      const px = stable.project(point);
+      expect(px.visible).toBe(true);
+      expect(px.x).toBeGreaterThanOrEqual(rect.x + 4);
+      expect(px.x).toBeLessThanOrEqual(rect.x + rect.width - 4);
+    }
+  });
+});

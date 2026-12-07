@@ -475,3 +475,171 @@ describe('V13: no scrolling, zooming or selecting', () => {
     expect(seen).toEqual([]);
   });
 });
+
+describe('registerDragStart (STA-014b)', () => {
+  let button;
+  let off;
+  let buttonCaptured;
+
+  beforeEach(() => {
+    button = document.getElementById('btn');
+    buttonCaptured = [];
+    button.setPointerCapture = (id) => buttonCaptured.push(id);
+    off = surface.registerDragStart(button, 'tool');
+  });
+
+  /** A press or move on the button; the point is in the coordinates of the stage. */
+  const onButton = (type, local, extra) => fire(type, local, extra, button);
+
+  it('sets the inline styles at the button and gives the old values back on off', () => {
+    off();
+    button.style.touchAction = 'pan-x';
+    button.style.setProperty('-webkit-user-select', 'text');
+    const again = surface.registerDragStart(button, 'tool');
+    expect(button.style.touchAction).toBe('none');
+    expect(button.style.userSelect).toBe('none');
+    expect(button.style.getPropertyValue('-webkit-user-select')).toBe('none');
+    again();
+    expect(button.style.touchAction).toBe('pan-x');
+    expect(button.style.getPropertyValue('-webkit-user-select')).toBe('text');
+    expect(button.style.userSelect).toBe('');
+  });
+
+  it('gives the old values back on dispose, too, and works only once', () => {
+    expect(button.style.touchAction).toBe('none');
+    surface.dispose();
+    expect(button.style.touchAction).toBe('');
+    expect(() => off()).not.toThrow();
+  });
+
+  it('starts a drag at the button: down with the id of the button, the threshold of the stage', () => {
+    onButton('pointerdown', [-60, 20], { pointerType: 'pen' });
+    expect(log).toEqual([
+      {
+        type: 'down',
+        x: -60,
+        y: 20,
+        travel: 0,
+        threshold: MIN_TRAVEL * 320,
+        pointerType: 'pen',
+        button: 'tool',
+      },
+    ]);
+  });
+
+  it('captures the pointer at the button and not at the stage', () => {
+    onButton('pointerdown', [-60, 20], { pointerId: 4 });
+    expect(buttonCaptured).toEqual([4]);
+    expect(captured).toEqual([]);
+  });
+
+  it('leaves the down of the stage without a button field', () => {
+    fire('pointerdown', [10, 10]);
+    expect('button' in log[0]).toBe(false);
+  });
+
+  it('reports every move with `inside`, with the rule of the release', () => {
+    underPoint = () => button;
+    onButton('pointerdown', [-60, 20]);
+    fire('pointermove', [-40, 20], {}, button);
+    underPoint = () => element;
+    fire('pointermove', [20, 20], {}, button);
+    const moves = log.filter((m) => m.type === 'move');
+    expect(moves.map((m) => m.inside)).toEqual([false, true]);
+    expect(moves[1].travel).toBeCloseTo(80, 9);
+  });
+
+  it('reports `inside` for the moves of a press on the stage, too', () => {
+    fire('pointerdown', [10, 10]);
+    fire('pointermove', [20, 10]);
+    fire('pointermove', [SIZE.width + 20, 10]);
+    expect(log.filter((m) => m.type === 'move').map((m) => m.inside)).toEqual([true, false]);
+  });
+
+  it('ends a drag from the button inside the stage with up and no tap', () => {
+    underPoint = () => button;
+    onButton('pointerdown', [-60, 20]);
+    underPoint = () => element;
+    fire('pointerup', [200, 120], {}, button);
+    expect(types()).toEqual(['down', 'up']);
+    expect(log[1]).toMatchObject({ inside: true, travel: expect.any(Number) });
+    expect(log[1].travel).toBeGreaterThan(200);
+  });
+
+  it('gives a tap on the button an up with `inside: false` and no tap of the surface', () => {
+    underPoint = () => button;
+    onButton('pointerdown', [-60, 20]);
+    fire('pointerup', [-60, 20], {}, button);
+    expect(types()).toEqual(['down', 'up']);
+    expect(log[1].inside).toBe(false);
+  });
+
+  it('keeps the click of the button and does not stop any event', () => {
+    const seen = [];
+    window.addEventListener('pointerdown', () => seen.push('pointerdown'), { once: true });
+    button.addEventListener('click', () => seen.push('click'));
+    underPoint = () => button;
+    onButton('pointerdown', [-60, 20]);
+    fire('pointerup', [-60, 20], {}, button);
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(seen).toEqual(['pointerdown', 'click']);
+  });
+
+  it('prevents the default of the press, of a move, of the selection, drag, menu, gesture and pinch', () => {
+    expect(onButton('pointerdown', [-60, 20]).defaultPrevented).toBe(true);
+    expect(fire('pointermove', [-20, 20], {}, button).defaultPrevented).toBe(true);
+    for (const type of [
+      'selectstart',
+      'dragstart',
+      'contextmenu',
+      'gesturestart',
+      'gesturechange',
+    ]) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      expect(event.defaultPrevented, type).toBe(true);
+    }
+    const pinch = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true });
+    button.dispatchEvent(pinch);
+    expect(pinch.defaultPrevented).toBe(true);
+    const scroll = new WheelEvent('wheel', { bubbles: true, cancelable: true });
+    button.dispatchEvent(scroll);
+    expect(scroll.defaultPrevented).toBe(false);
+  });
+
+  it('takes only the first pointer and the main button of the mouse', () => {
+    onButton('pointerdown', [-60, 20], { pointerType: 'mouse', button: 2 });
+    expect(log).toEqual([]);
+    onButton('pointerdown', [-60, 20]);
+    onButton('pointerdown', [-60, 20], { pointerId: 2 });
+    expect(types()).toEqual(['down']);
+  });
+
+  it('reports a cancel of a drag from the button', () => {
+    onButton('pointerdown', [-60, 20]);
+    fire('pointercancel', [-50, 20]);
+    expect(types()).toEqual(['down', 'cancel']);
+  });
+
+  it('reports nothing for a new press at the button after off, and lets a running drag end', () => {
+    onButton('pointerdown', [-60, 20]);
+    off();
+    fire('pointermove', [-20, 20], {}, button);
+    fire('pointerup', [-20, 20], {}, button);
+    expect(types()).toEqual(['down', 'move', 'up']);
+    log.length = 0;
+    const event = onButton('pointerdown', [-60, 20]);
+    expect(log).toEqual([]);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('registers the listeners of the button as not passive', () => {
+    off();
+    const spy = vi.spyOn(button, 'addEventListener');
+    surface.registerDragStart(button, 'tool');
+    for (const type of ['pointerdown', 'selectstart', 'wheel']) {
+      const call = spy.mock.calls.find(([name]) => name === type);
+      expect(call[2]).toMatchObject({ passive: false });
+    }
+  });
+});
