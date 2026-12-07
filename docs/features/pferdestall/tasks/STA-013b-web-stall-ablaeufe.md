@@ -172,7 +172,7 @@ Abläufe:
   stable-scene.test.js über debugState).
 - [x] Wird der Bestand nachgeführt, während das Fell eines Pferdes nass ist oder trocknet, ändert
   das den Stand der Nässe nicht; das Fell trocknet weiter wie zuvor (Regeln 15, 22; Nachweis:
-  Unit-Test stable-horses.test.js).
+  Unit-Test stable-horses.test.js für den Stand und stable-scene.test.js für den Verlauf).
 - [x] Einzug: Das neue Pferd steht zu Beginn am Eingang der Stallgasse, geht im Schritt durch die
   Stallgasse und durch die Tür in seine Box und steht am Ende des Ablaufs dort. Der Ablauf läuft
   ohne Eingabe von selbst ab, und die Kamera hat das Pferd dabei im Bild (Regel 26; Nachweis:
@@ -181,7 +181,8 @@ Abläufe:
   Nachweis: Unit-Test sequences.test.js).
 - [x] Wird der Bestand nachgeführt, während ein Ablauf läuft (Trockenführen, Abspritzen, Einzug),
   bleibt das geführte Pferd auf seinem Weg: Der Ablauf läuft ohne Sprung und ohne Unterbrechung
-  weiter und endet wie sonst (Regeln 22, 26; Nachweis: Unit-Test sequences.test.js).
+  weiter und endet wie sonst (Regeln 22, 26; Nachweis: Unit-Test stable-scene.test.js, für jeden
+  der drei Abläufe mit einem Zwilling ohne Nachführen).
 - [x] Während Trockenführen, Abspritzen und Einzug stehen alle Vorderwände, auch die der Box des
   geführten Pferdes. Das Pferd geht durch die Türöffnung seiner Box, nie durch Holzwand oder Gitter.
   Die Tür steht offen, solange das Pferd hindurchgeht, und ist am Ende des Ablaufs wieder
@@ -224,10 +225,18 @@ Kreuzprüfungen mit der Ausstattung aus STA-025b:
   sequences.test.js gegen decor-plan.js).
 
 ## Offene Punkte
-- Folge-Kamera am Gangende (Einzug in Box 8, Korridor-Rand 28,0): Abstand zur Hülle 0,6 bis 0,7 m
-  statt 0,8 m, und das Maul liegt zeitweise außerhalb des Sichtkegels. Der Unit-Test nimmt diese
-  Stände aus, der Smoke verlangt „Maul im Bild" für mehr als 70 Prozent der gelesenen Stände
-  (Abweichung in der Mini-Spec). Der Smoke prüft „Maul im Bild" nur zwischen der ersten und der letzten Sekunde (dort blendet die Kamera ein und aus). Der Smoke prüft „Maul im Bild" nur zwischen der ersten und der letzten Sekunde (dort blendet die Kamera ein und aus). Mögliche Lösung: `CORRIDOR.x` über 28,0 erweitern (STA-013a).
+- Folge-Kamera am Gangende (Einzug in Box 8, Korridor-Rand): Abstand zur Hülle unter der Vorgabe
+  0,8 m, und das Maul liegt zeitweise außerhalb des Sichtkegels (Messwerte im Anhang der
+  Mini-Spec). Der Unit-Test nimmt diese Stände aus, der Smoke verlangt „Maul im Bild" für mehr als
+  70 Prozent der gelesenen Stände. Der Smoke prüft „Maul im Bild" nur zwischen der ersten und der
+  letzten Sekunde (dort blendet die Kamera ein und aus). Mögliche Lösung: `CORRIDOR.x` über 28,0
+  erweitern (STA-013a).
+- Nach einem Ablauf blendet die Vorderwand der Box erst aus, wenn die Kamera angekommen ist
+  (`data-settled` ist schon wahr); das Kind sieht sie kurz halbtransparent vor dem Pferd.
+- Die Kamerablenden der Abläufe (1 s) folgen nicht „Bewegung reduzieren"; der Einzug beginnt nach
+  der Gassenansicht von Box 8 mit einem langen, schnellen Flug.
+- Beim Abspritzen sieht das Kind meist die Kruppe des Pferdes; Kopf und Flanke zur Kamera zu drehen
+  ist Geschmackssache (Tablet-Prüfung durch Zoe).
 - `tests/smoke/stable-harness.spec.js` prüft die Abläufe nur auf „Mittel" und „Hoch".
 - Das Aussehen des nassen Fells, des Strahls und der Blende, sowie der Eindruck der Folge-Kamera
   beurteilt Zoe am echten Gerät (Tablet).

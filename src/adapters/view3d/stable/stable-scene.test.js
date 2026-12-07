@@ -12,6 +12,7 @@ import { DECOR_SHAPES } from './decor.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
+import { moveInPlan, sampleWalk } from './walk-path.js';
 import { TEST_RECTS, aisleShot, closeShot, projectToView } from './stable-camera.js';
 import { boxVolume, rayThroughPixel } from './pick-math.js';
 import { REVEAL_KEY, buildPartGeometries, hayShape, waterShape } from './props.js';
@@ -2257,42 +2258,75 @@ describe('horses, camera and sequences (STA-013a)', () => {
       }
     });
 
-    it('lets the roster change the box of the horse that is led only after the run (A12)', () => {
+    it.each(['dryWalk', 'wash', 'moveIn'])(
+      'lets the roster change the box of the horse in a %s only after the run (A12)',
+      (kind) => {
+        const box = kind === 'moveIn' ? 8 : 3;
+        const run = (withRoster) => {
+          const stable = buildH('high');
+          const camera = lens();
+          stable.setRoster(roster({}, kind === 'moveIn' ? [1] : [3]));
+          if (kind === 'moveIn') stable.play('moveIn', 8, { appearance: LOOK });
+          else {
+            stable.setFocus(3, 'close', { immediate: true });
+            stable.play(kind, 3);
+          }
+          const trace = [];
+          for (let i = 0; i < 1500 && stable.debugState().runPlaying; i += 1) {
+            stable.update(1 / 60, camera);
+            if (withRoster && i === 200) {
+              // another look and another need for the box that runs
+              stable.setRoster([
+                { box: 1, condition: null, horse: view(1) },
+                {
+                  box,
+                  condition: null,
+                  horse: view(box, { size: 'pony', coat: 'dun', open: ['hunger', 'sweaty'] }),
+                },
+              ]);
+              expect(stable.horse(box).size).toBe('horse');
+            }
+            if (withRoster && i === 300) stable.setRoster([]); // the box is free: the horse stays
+            if (withRoster && i === 400) stable.setRoster(roster({}, [1, box]));
+            const horse = stable.debugState().horses[box];
+            trace.push({ at: origin(stable, box), wet: horse?.wet ?? 0 });
+          }
+          return { stable, trace };
+        };
+        const twin = run(false);
+        const changed = run(true);
+        // the same way and the same wetness in every frame; only the last one may show the roster
+        expect(changed.trace.slice(0, -1)).toEqual(twin.trace.slice(0, -1));
+        expect(changed.trace).toHaveLength(twin.trace.length);
+        expect(changed.stable.horse(box)).not.toBeNull();
+        expect(changed.stable.debugState().runPlaying).toBe(false);
+        // after the run the roster counts again: the free box takes the horse away
+        changed.stable.setRoster([]);
+        expect(changed.stable.horse(box)).toBeNull();
+      },
+    );
+
+    it('dries the coat as before when the roster changes meanwhile (A9)', () => {
       const run = (withRoster) => {
         const stable = buildH('high');
         const camera = lens();
-        stable.setRoster(roster({}, [3]));
-        stable.setFocus(3, 'close', { immediate: true });
-        stable.play('dryWalk', 3);
+        stable.setRoster(roster({}, [2]));
+        stable.play('wash', 2);
+        finish(stable, camera);
         const trace = [];
-        for (let i = 0; i < 1200 && stable.debugState().runPlaying; i += 1) {
+        for (let i = 0; i < 600; i += 1) {
           stable.update(1 / 60, camera);
-          if (withRoster && i === 200) {
-            stable.setRoster([
-              {
-                box: 3,
-                condition: null,
-                horse: view(3, { size: 'pony', coat: 'dun', open: ['hunger'] }),
-              },
-            ]);
-            expect(stable.horse(3).size).toBe('horse');
+          if (withRoster && i % 100 === 50) {
+            stable.setRoster(roster({ open: i % 200 === 50 ? ['hunger'] : ['sweaty'] }, [2]));
           }
-          if (withRoster && i === 300) stable.setRoster([]); // the box is free: the horse stays
-          trace.push(origin(stable, 3));
+          trace.push(stable.debugState().horses[2].wet);
         }
-        return { stable, trace };
+        return trace;
       };
       const twin = run(false);
-      const changed = run(true);
-      // the same way in every frame of the run; the last frame already shows the new size
-      expect(changed.trace.slice(0, -1)).toEqual(twin.trace.slice(0, -1));
-      expect(changed.trace).toHaveLength(twin.trace.length);
-      expect(changed.stable.horse(3).size).toBe('pony');
-      expect(changed.stable.horse(3)).not.toBeNull();
-      expect(changed.stable.debugState().runPlaying).toBe(false);
-      // after the run the roster counts again: the free box takes the horse away
-      changed.stable.setRoster([]);
-      expect(changed.stable.horse(3)).toBeNull();
+      expect(twin[0]).toBeGreaterThan(0);
+      expect(twin.at(-1)).toBeLessThan(twin[0]);
+      expect(run(true)).toEqual(twin);
     });
 
     it('shows a veil in a cut of the wash and nothing outside it (no program of its own)', () => {
@@ -2379,11 +2413,27 @@ describe('horses, camera and sequences (STA-013a)', () => {
 
     it('takes over the horse that the roster has in the box (P4)', () => {
       const stable = buildH('high');
+      const camera = lens();
       stable.setRoster(roster({}, [8]));
       const before = stable.horse(8);
       stable.play('moveIn', 8, { appearance: LOOK });
       expect(stable.horse(8)).toBe(before);
       expect(stable.boxInfo(8).door).toBe(true);
+      // from the start it stands at the entrance of the aisle, not in the box
+      const start = sampleWalk(moveInPlan(8, 'horse'), 0);
+      expect(origin(stable, 8).x).toBeCloseTo(start.x, 6);
+      expect(origin(stable, 8).z).toBeCloseTo(start.z, 6);
+      const expected = () => Object.keys(stable.debugState().horses);
+      expect(objects(stable)).toHaveLength(1);
+      for (let i = 0; i < 1500 && stable.debugState().runPlaying; i += 1) {
+        stable.update(1 / 60, camera);
+        if (i === 100) stable.setRoster(roster({}, [8])); // the roster names the box meanwhile
+        expect(objects(stable), `frame ${i}`).toHaveLength(1);
+        expect(expected()).toEqual(['8']);
+      }
+      stable.setRoster(roster({}, [8]));
+      expect(objects(stable)).toHaveLength(1);
+      expect(stable.horse(8)).toBe(before);
     });
 
     it('shows a horse that is moved in only with play, not with the roster (P4)', () => {
@@ -2445,6 +2495,29 @@ describe('horses, camera and sequences (STA-013a)', () => {
           expect(origin(stable, 3).x, how).toBeCloseTo(place.x, 6);
         }
       }
+    });
+
+    it('shows a wet coat dry when the same scene is opened again after leaving (A8)', () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({}, [2]));
+      stable.play('wash', 2);
+      finish(stable, camera);
+      expect(stable.debugState().horses[2].wet).toBeGreaterThan(0.9);
+      stable.evictGpu();
+      stable.setRoster(roster({}, [2]));
+      stable.update(1 / 60, camera);
+      expect(stable.debugState().horses[2].wet).toBe(0);
+    });
+
+    it('keeps a wet coat when only the context is lost', () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({}, [2]));
+      stable.play('wash', 2);
+      finish(stable, camera);
+      stable.restoreAfterContextLoss();
+      expect(stable.debugState().horses[2].wet).toBeGreaterThan(0.9);
     });
 
     it('starts a new scene dry (A8)', () => {

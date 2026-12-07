@@ -4,7 +4,7 @@
 //   dryWalkPlan(box, size, opts)   out of the box, along the aisle, a turn on the spot, back into the box
 //   washPlan(box, size, opts)      out of the box, to the wash bay (a veil hides the long way), the jet,
 //                                  back (again under a veil), into the box
-//   moveInPlan(box, size, opts)    from the entrance of the aisle into the box
+//   moveInPlan(box, size)          from the entrance of the aisle into the box
 //   sampleWalk(plan, t)            { x, z, heading, speed, turnRate, gait } of horse.object at time t
 //   bodyCentre(sample, size)       the middle of the body (nose to tail) of a sample, { x, z }
 //   walkLead(box)                  +1 for the boxes 1 to 4 (the way goes towards +X), -1 for 5 to 8
@@ -501,7 +501,7 @@ function outOfBox(box, size, lead) {
   pieces.push({ walk: ARC_Z - afterSpin.z, turn: 0 });
   pieces.push({ walk: ARC_M, turn: lead * QUARTER });
   const arcEnd = { x: cx + lead * ARC_SIDE, z: RUN_Z, h: lead * QUARTER };
-  return { start, pieces, afterSpin, arcEnd, cx };
+  return { start, pieces, arcEnd };
 }
 
 /**
@@ -528,11 +528,10 @@ function intoBox(box, size, cameFrom) {
       { spin: QUARTER, about },
     ],
     stopX: cx,
-    cx,
   };
 }
 
-/** The duration of a dry walk with straights `a` and speed `vMax`. */
+/** The pieces of a dry walk with the straight `a` (out, straight, half turn, back in). */
 function dryWalkPieces(box, size, a) {
   const lead = walkLead(box);
   const out = outOfBox(box, size, lead);
@@ -625,7 +624,7 @@ export function washPlan(box, size, { duration = TUNING.stable.aftercareDuration
   }
   const jetS = Math.max(MIN_JET_S, duration - restOf());
   const built = without(jetS);
-  const plan = makePlan('wash', box, size, built.pieces, built.out.start, vMax, { lead: 1 });
+  const plan = makePlan('wash', box, size, built.pieces, built.out.start, vMax);
   const hold = plan.compiled.segments.find((s) => s.type === 'hold');
   plan.jet = { start: hold.t0, end: hold.t0 + hold.duration };
   plan.washPivot = built.wash;

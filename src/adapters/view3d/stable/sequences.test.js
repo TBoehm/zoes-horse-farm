@@ -538,6 +538,16 @@ describe('wash (A2, A5, A6, T2)', () => {
     expect(r.seq.wetness(3)).toBe(0);
   });
 
+  it('dries every horse at once with dryAll (leaving the stable, A8)', () => {
+    const r = rig();
+    r.seq.play('wash', 3);
+    r.runOut();
+    expect(r.seq.wetness(3)).toBe(1);
+    r.seq.dryAll();
+    expect(r.seq.wetness(3)).toBe(0);
+    expect(r.horses.get(3).setLook).toHaveBeenLastCalledWith({ wet: 0 });
+  });
+
   it('dries the horses of the other boxes meanwhile, also during a dry walk', () => {
     const r = rig();
     r.seq.play('wash', 3);
@@ -719,7 +729,6 @@ describe('the follow camera sees the horse (X1)', () => {
       const parts = [...decorParts(level), ...frontDecorParts()];
       for (const size of SIZES) {
         for (const box of BOXES) {
-          const lead = (kind) => (kind === 'moveIn' ? 1 : box <= 4 ? 1 : -1);
           const plans = {
             dryWalk: dryWalkPlan(box, size),
             wash: washPlan(box, size),
@@ -729,7 +738,7 @@ describe('the follow camera sees the horse (X1)', () => {
             for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
               if (veilCover(plan, t) > 0.9) continue;
               const sample = sampleWalk(plan, t);
-              const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, lead(kind));
+              const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead);
               for (const [i, p] of bodyPoints(sample, size).entries()) {
                 const hit = parts.find((part) => crosses(pose.position, p, part));
                 expect(

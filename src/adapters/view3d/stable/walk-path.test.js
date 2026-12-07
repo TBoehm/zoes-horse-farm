@@ -8,6 +8,8 @@ import { createMotion, stepMotion } from '../horse/motion.js';
 import { PROFILES } from '../horse/profile.js';
 import { inside, makeStableHorse, objectVertices } from '../horse/care-check.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
+import { HORSE_EXTENTS } from './stable-camera.js';
+import { TRANSITION_S } from './stable-scene.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
 import {
   ARC_M,
@@ -18,7 +20,6 @@ import {
   RUN_Z,
   TURN_MAX,
   VEIL_S,
-  bodyCentre,
   dryWalkPlan,
   moveInPlan,
   normalizeAngle,
@@ -158,17 +159,36 @@ describe.each(SIZES)('plans of the %s', (size) => {
   });
 
   it('closes the door when the tail is behind the front, before the end by the door time (A13)', () => {
+    const ext = HORSE_EXTENTS[size];
     for (const kind of Object.keys(PLANS)) {
       for (const box of BOXES) {
         const plan = PLANS[kind](box, size);
         expect(plan.doorCloseAt).toBeLessThanOrEqual(plan.duration);
         expect(plan.doorCloseAt).toBeGreaterThan(plan.duration * 0.5);
-        // from then on the rear of the horse stays more than 0.3 m inside
-        for (let t = plan.doorCloseAt; t <= plan.duration; t += 0.1) {
+        // from the time the door starts to close the rear corners of the horse stay inside
+        const closeAt = Math.min(plan.doorCloseAt, plan.duration - TRANSITION_S.door);
+        for (let t = closeAt; t <= plan.duration; t += 0.1) {
           const s = sampleWalk(plan, t);
-          const c = bodyCentre(s, size);
-          expect(c.z).toBeLessThan(-0.3);
+          const c = Math.cos(s.heading);
+          const sn = Math.sin(s.heading);
+          for (const lx of [ext.min[0], ext.max[0]]) {
+            const lz = ext.min[2];
+            const z = s.z + (-lx * sn + lz * c);
+            expect(z, `${kind} box ${box} t ${t.toFixed(1)}`).toBeLessThan(-0.2);
+          }
         }
+      }
+    }
+  });
+});
+
+describe('the side of the follow camera', () => {
+  it('is the side of the way for the dry walk and the wash, and +1 for the move-in', () => {
+    for (const box of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      for (const size of ['horse', 'pony']) {
+        expect(dryWalkPlan(box, size).lead).toBe(walkLead(box));
+        expect(washPlan(box, size).lead).toBe(walkLead(box));
+        expect(moveInPlan(box, size).lead).toBe(1);
       }
     }
   });

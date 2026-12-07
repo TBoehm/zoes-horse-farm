@@ -843,7 +843,7 @@ describe('the led horse (STA-013b)', () => {
     expect(spotY()).toBeLessThan(0.12 + 0.008);
   });
 
-  it('does not touch the wetness: the roster never sets it (A9) and a calm horse shows none (A7)', () => {
+  it('does not touch the wetness: the roster never sets it (A9; the drying is in stable-scene.test.js)', () => {
     const { stable } = led('low');
     stable.apply(targets([entry(1, view(1)), entry(2, view(2))]));
     stable.horse(2).setLook({ wet: 0.5 });

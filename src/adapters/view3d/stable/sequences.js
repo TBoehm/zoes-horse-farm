@@ -145,7 +145,7 @@ export function createSequences({
   };
 
   /** Fronts after the run: the box of the close view is cut away, the others are back. */
-  function fronts(r, animate) {
+  function fronts(animate) {
     const cutBox = camera.after()?.cutBox ?? null;
     for (let b = 1; b <= 8; b += 1) front(b, b !== cutBox, { animate });
   }
@@ -209,10 +209,10 @@ export function createSequences({
     }
     if (cancelled) {
       door(box, false, { animate: false });
-      fronts(r, false);
+      fronts(false);
     } else {
       if (!r.doorClosed) door(box, false, { animate: true });
-      fronts(r, true);
+      fronts(true);
     }
     camera.set(null);
     finish(cancelled);
@@ -347,6 +347,10 @@ export function createSequences({
       }
       horse(run.box)?.setTack(1);
       finish(false);
+    },
+    /** Every coat is dry at once (the stable is left). */
+    dryAll() {
+      for (const box of [...wet.keys()]) putWet(box, 0);
     },
     abortFor(box) {
       if (run?.box === box && run.kind === 'saddleUp') cancelRun(box);

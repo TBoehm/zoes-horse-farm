@@ -200,6 +200,10 @@ for (const level of LEVELS) {
         expect(shown.length / following.length).toBeGreaterThan(0.7);
         expect(state.scene.horses[8]).toBeDefined();
       }
+      if (step === 'close-2') {
+        // the horse with all needs open has blended its head to the feed (T3) before the picture
+        await stateWhere(page, step, (st) => st.settledS >= 1.5);
+      }
       if (PICTURES.has(step)) {
         await page.screenshot({ path: testInfo.outputPath(`${level}-${step}.png`) });
       }

@@ -696,7 +696,7 @@ describe('followShot (the camera that follows a led horse)', () => {
       for (const box of BOXES) {
         const plans = [
           [dryWalkPlan(box, size), walkLead(box)],
-          [washPlan(box, size), walkLead(box)],
+          [washPlan(box, size), washPlan(box, size).lead],
           [moveInPlan(box, size), 1],
         ];
         for (const [plan, lead] of plans) {
@@ -705,9 +705,10 @@ describe('followShot (the camera that follows a led horse)', () => {
             const at = bodyCentre(s, size);
             const pose = followShot(STABLE_LAYOUT, at, size, lead);
             const d = hullDistance(pose, s, size);
-            // where the end of the corridor holds the camera back (box 8 at the end of the aisle)
-            // 0.6 m is enough; the formula keeps 3.2 m everywhere else
-            const held = pose.position.x < at.x + FOLLOW.ahead * lead - 1e-9 && lead > 0;
+            // the move-in into box 8 is the one run the end of the corridor holds back (open point);
+            // 0.6 m is enough there; everywhere else the formula keeps 3.2 m
+            const held =
+              plan.kind === 'moveIn' && pose.position.x < at.x + FOLLOW.ahead * lead - 1e-9;
             expect(d, `${plan.kind} box ${box} ${size} t ${t.toFixed(1)}`).toBeGreaterThanOrEqual(
               held ? 0.6 : 0.8,
             );

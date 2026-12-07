@@ -76,7 +76,7 @@ import {
   setTextureRepeat,
 } from './props.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
-import { aisleShot, closeShot, glidePose, glideSeconds } from './stable-camera.js';
+import { CAMERA_FOV, aisleShot, closeShot, glidePose, glideSeconds } from './stable-camera.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
 import { pickBox } from './pick-math.js';
 import { createSequences } from './sequences.js';
@@ -330,7 +330,7 @@ export function createStableScene(
   /** Puts the quad in front of the camera so that it covers the whole picture. */
   function placeVeil(camera) {
     const distance = camera.near + VEIL_AHEAD_M;
-    const height = 2 * distance * Math.tan(((camera.fov ?? 58) * Math.PI) / 360) * 1.2;
+    const height = 2 * distance * Math.tan(((camera.fov ?? CAMERA_FOV) * Math.PI) / 360) * 1.2;
     camera.getWorldDirection(veilForward);
     veilPlace.setFromMatrixPosition(camera.matrixWorld).addScaledVector(veilForward, distance);
     veilScale.set(height * (camera.aspect ?? 2), height, 1);
@@ -645,6 +645,7 @@ export function createStableScene(
     },
     evictGpu() {
       settleAll();
+      sequences.dryAll(); // leaving the stable: a wet coat is dry when it is opened again
       for (const object of gpuObjects()) release(object);
     },
     gpuObjects,
@@ -890,6 +891,7 @@ export function createStableScene(
       disposed = true;
       tierToken += 1;
       sequences.settle();
+      sequences.dryAll();
       horses.dispose();
       effects.dispose();
       for (const object of gpuObjects()) object.dispose();
