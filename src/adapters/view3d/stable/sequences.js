@@ -1,15 +1,29 @@
-// The sequences of the stable (STA-013a): the timeline of the saddling and the runner that drives it
-// (pure: no three.js, no DOM, no clock; the scene calls update(dt)). dryWalk, wash and moveIn come
-// with STA-013b; `play` refuses them (and everything else) without changing anything.
+// The sequences of the stable (STA-013a saddling, STA-013b dryWalk, wash and moveIn): the timelines and
+// the runner that drives them (no three.js calls, no DOM, no clock; the scene calls update(dt)). The
+// way of the horse comes from walk-path.js, the camera from stable-camera.js (followShot); everything
+// the sequences change goes through ports, so the scene and the tests decide what they do.
 //
-//   createSequences({ horse })   horse(box) → the stable horse of the box (needs setTack) or null
-//     .play('saddleUp', box)     → { done: Promise<{ cancelled }>, cancel() }; setTack(t > 0) at once
-//     .update(dt)                advances the running sequence
-//     .playing                   true from the start until the end or cancel
-//     .settle()                  ends a running sequence at once with its target state
-//     .abortFor(box)             cancels the run of that box (its horse leaves)
+//   createSequences({ horse, ...ports })
+//     horse(box)                    the stable horse of the box (setTack, setLook) or null
+//     ports (all optional)          lead(box, walk | null)   the horse walks / is put back at its place
+//                                   door(box, open, { animate }), front(box, shown, { animate })
+//                                   burst(kind, point, strength, { from }), clearWater()
+//                                   veil(cover 0..1), camera: { current(), after() → { pose, cutBox }, set(pose | null) }
+//                                   admit(box, appearance) → the horse that enters (moveIn)
+//                                   doorSeconds                       the time the door takes to close
+//     .play(kind, box, opts)        'saddleUp' | 'dryWalk' | 'wash' | 'moveIn' (opts.appearance)
+//                                   → { done: Promise<{ cancelled }>, cancel(), onJet(fn) (wash) }
+//     .update(dt)                   advances the running sequence and dries the wet horses
+//     .playing / .state             a sequence runs / { kind, box, s, seconds, jet, veil } or null
+//     .settle()                     ends a running sequence at once (a walk: cancelled)
+//     .abortFor(box)                cancels a saddling of that box (its horse leaves); a walk goes on
+//     .wetness(box)                 the wetness 0..1 that the sequences gave the horse of the box
 import { TACK_FADE } from '../horse/care-look.js';
-import { checkBox } from './layout.js';
+import { COATS, MARKINGS, SIZES } from '../../../domain/horse/appearance.js';
+import { STABLE_LAYOUT, checkBox } from './layout.js';
+import { JET_EMIT_S, JET_TRAVEL_S } from './particles.js';
+import { clampToCorridor, followShot } from './stable-camera.js';
+import { VEIL_S, bodyCentre, dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
 
 /** Seconds that saddle and bridle take to appear (a presentation value). */
 export const SADDLE_UP_S = 1.2;
@@ -28,8 +42,92 @@ export function saddleTack(s) {
   return clamp(TACK_FADE[0] + (1 - TACK_FADE[0]) * u, MIN_TACK, 1);
 }
 
-export function createSequences({ horse }) {
-  let run = null; // { kind, box, s, resolve }
+/** Seconds that a wet horse needs to dry completely (a presentation value). */
+export const DRY_S = 25;
+/** Seconds that the camera takes from its pose to the follow shot at the start and to its goal at the end. */
+export const CAMERA_BLEND_S = 1.0;
+/** Strength of the water bursts and the fraction of the veil that is fully closed. */
+const JET_STRENGTH = 0.8;
+const VEIL_PLATEAU = 0.8;
+/** The jet wanders on the right flank: seconds for one way, metres behind the front hooves (horse scale). */
+const JET_SWEEP_S = 1.2;
+const JET_BACK_M = Object.freeze([0.3, 1.5]);
+const JET_HEIGHT_M = 1.1;
+const JET_SIDE_M = 0.3;
+const WALKS = Object.freeze(['dryWalk', 'wash', 'moveIn']);
+
+const smooth = (t) => {
+  const u = clamp(t, 0, 1);
+  return u * u * (3 - 2 * u);
+};
+const mix = (a, b, w) => ({
+  x: a.x + (b.x - a.x) * w,
+  y: a.y + (b.y - a.y) * w,
+  z: a.z + (b.z - a.z) * w,
+});
+const mixPose = (a, b, w) => ({
+  position: clampToCorridor(mix(a.position, b.position, w)),
+  target: mix(a.target, b.target, w),
+});
+
+/** How much the veil covers the view (0..1) at plan time `s`: closed for a moment at the middle of a cut. */
+export function veilCover(plan, s) {
+  for (const cut of plan.cuts) {
+    const d = Math.abs(s - cut.at);
+    if (d < VEIL_S / 2) return smooth((1 - d / (VEIL_S / 2)) / VEIL_PLATEAU);
+  }
+  return 0;
+}
+
+/** Where the jet hits the right flank (the side of the aisle wall) at plan time `s`, in the world. */
+export function jetPoint(sample, size, s) {
+  const k = size === 'pony' ? STABLE_LAYOUT.ponyScale : 1;
+  const phase = (s / JET_SWEEP_S) % 2;
+  const u = phase <= 1 ? phase : 2 - phase; // there and back
+  const back = (JET_BACK_M[0] + (JET_BACK_M[1] - JET_BACK_M[0]) * smooth(u)) * k;
+  const fx = Math.sin(sample.heading);
+  const fz = Math.cos(sample.heading);
+  // the right side of the horse: local -x
+  const rx = -Math.cos(sample.heading);
+  const rz = Math.sin(sample.heading);
+  return {
+    x: sample.x - fx * back + rx * JET_SIDE_M * k,
+    y: JET_HEIGHT_M * k,
+    z: sample.z - fz * back + rz * JET_SIDE_M * k,
+  };
+}
+
+const validAppearance = (a) =>
+  Boolean(a) && SIZES.includes(a.size) && COATS.includes(a.coat) && MARKINGS.includes(a.marking);
+
+const noop = () => {};
+const NO_CAMERA = Object.freeze({ current: () => null, after: () => null, set: noop });
+
+export function createSequences({
+  horse,
+  lead = noop,
+  door = noop,
+  front = noop,
+  burst = noop,
+  clearWater = noop,
+  veil = noop,
+  admit = null,
+  camera = NO_CAMERA,
+  doorSeconds = 0.8,
+}) {
+  let run = null; // { kind, box, s, resolve, ... }
+  const wet = new Map(); // box → wetness given to the horse
+
+  const putWet = (box, value) => {
+    const stable = horse(box);
+    if (!stable) {
+      wet.delete(box);
+      return;
+    }
+    if (value <= 0) wet.delete(box);
+    else wet.set(box, value);
+    stable.setLook({ wet: Math.max(0, value) });
+  };
 
   function finish(cancelled) {
     const current = run;
@@ -42,15 +140,171 @@ export function createSequences({ horse }) {
     if (run?.box === box) finish(true);
   }
 
+  const emitJet = (r, what) => {
+    for (const fn of [...r.jetListeners]) fn(what);
+  };
+
+  /** Fronts after the run: the box of the close view is cut away, the others are back. */
+  function fronts(r, animate) {
+    const cutBox = camera.after()?.cutBox ?? null;
+    for (let b = 1; b <= 8; b += 1) front(b, b !== cutBox, { animate });
+  }
+
+  /** The state of the scene at plan time r.s: horse, door, jet, veil, camera. */
+  function frame(r) {
+    const { plan, box } = r;
+    const stable = horse(box);
+    const sample = sampleWalk(plan, r.s);
+    lead(box, sample);
+    if (!r.doorClosed && r.s >= r.closeAt) {
+      r.doorClosed = true;
+      door(box, false, { animate: true });
+    }
+    r.jet = false;
+    if (plan.jet && r.s >= plan.jet.start && r.s < plan.jet.end) {
+      r.jet = true;
+      while (r.nextBurst <= r.s && r.nextBurst < plan.jet.end) {
+        if (!r.jetStarted) {
+          r.jetStarted = true;
+          emitJet(r, 'start');
+        }
+        burst('water', jetPoint(sample, plan.size, r.nextBurst), JET_STRENGTH, {
+          from: STABLE_LAYOUT.washBay.nozzle,
+        });
+        r.nextBurst += JET_EMIT_S;
+      }
+    }
+    if (plan.jet && r.jetStarted && !r.jetEnded && r.s >= plan.jet.end) {
+      r.jetEnded = true;
+      emitJet(r, 'end');
+    }
+    if (plan.jet && stable) {
+      const from = plan.jet.start + JET_TRAVEL_S;
+      const ramp = clamp((r.s - from) / (plan.jet.end - from), 0, 1);
+      putWet(box, r.wetBase + (1 - r.wetBase) * ramp);
+    }
+    r.veil = veilCover(plan, r.s);
+    veil(r.veil);
+    const size = plan.size;
+    let pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead);
+    if (r.s < CAMERA_BLEND_S)
+      pose = mixPose(r.cameraStart ?? pose, pose, smooth(r.s / CAMERA_BLEND_S));
+    const left = plan.duration - r.s;
+    if (left < CAMERA_BLEND_S) {
+      const after = camera.after();
+      if (after) pose = mixPose(pose, after.pose, smooth(1 - left / CAMERA_BLEND_S));
+    }
+    camera.set(pose);
+  }
+
+  /** Ends a walk: at its place, door closed, jet and veil off, the camera on its goal. */
+  function endWalk(r, cancelled) {
+    const { box } = r;
+    lead(box, null);
+    clearWater();
+    veil(0);
+    if (r.jetStarted && !r.jetEnded) {
+      r.jetEnded = true;
+      emitJet(r, 'end');
+    }
+    if (cancelled) {
+      door(box, false, { animate: false });
+      fronts(r, false);
+    } else {
+      if (!r.doorClosed) door(box, false, { animate: true });
+      fronts(r, true);
+    }
+    camera.set(null);
+    finish(cancelled);
+  }
+
+  function playWalk(kind, box, opts) {
+    const stable = horse(box);
+    const plan =
+      kind === 'moveIn'
+        ? moveInPlan(box, opts.appearance.size)
+        : (kind === 'wash' ? washPlan : dryWalkPlan)(box, stable.size);
+    if (kind === 'moveIn') {
+      admit?.(box, opts.appearance);
+    }
+    let resolve;
+    const done = new Promise((r) => {
+      resolve = r;
+    });
+    const r = {
+      kind,
+      box,
+      plan,
+      s: 0,
+      resolve,
+      closeAt: Math.min(plan.doorCloseAt, plan.duration - doorSeconds),
+      doorClosed: false,
+      jet: false,
+      jetStarted: false,
+      jetEnded: false,
+      nextBurst: plan.jet?.start ?? Infinity,
+      jetListeners: new Set(),
+      veil: 0,
+      wetBase: wet.get(box) ?? 0,
+      cameraStart: camera.current(),
+    };
+    run = r;
+    for (let b = 1; b <= 8; b += 1) front(b, true, { animate: true });
+    door(box, true, { animate: true });
+    frame(r);
+    const handle = {
+      done,
+      cancel() {
+        if (run === r) endWalk(r, true);
+      },
+    };
+    if (kind === 'wash') {
+      handle.onJet = (fn) => {
+        r.jetListeners.add(fn);
+        return () => r.jetListeners.delete(fn);
+      };
+    }
+    return handle;
+  }
+
+  function dry(dt) {
+    for (const [box, value] of [...wet]) {
+      if (run?.kind === 'wash' && run.box === box) continue;
+      if (!horse(box)) {
+        wet.delete(box);
+        continue;
+      }
+      putWet(box, value - dt / DRY_S);
+    }
+  }
+
   return {
     get playing() {
       return run !== null;
     },
-    play(kind, box) {
-      if (kind !== 'saddleUp') throw new Error(`Unknown sequence "${String(kind)}"`);
+    get state() {
+      return run
+        ? {
+            kind: run.kind,
+            box: run.box,
+            s: run.s,
+            seconds: run.plan?.duration ?? SADDLE_UP_S,
+            jet: run.jet === true,
+            veil: run.veil ?? 0,
+          }
+        : null;
+    },
+    wetness: (box) => wet.get(box) ?? 0,
+    play(kind, box, opts = {}) {
+      if (kind !== 'saddleUp' && !WALKS.includes(kind)) {
+        throw new Error(`Unknown sequence "${String(kind)}"`);
+      }
       checkBox(box);
-      if (!horse(box)) throw new Error(`Box ${box} has no horse`);
+      if (kind === 'moveIn') {
+        if (!validAppearance(opts?.appearance)) throw new Error('moveIn needs a valid appearance');
+      } else if (!horse(box)) throw new Error(`Box ${box} has no horse`);
       if (run) throw new Error('Another sequence is playing');
+      if (kind !== 'saddleUp') return playWalk(kind, box, opts ?? {});
       let resolve;
       const done = new Promise((r) => {
         resolve = r;
@@ -65,8 +319,18 @@ export function createSequences({ horse }) {
       };
     },
     update(dt) {
+      const step = Math.max(0, dt);
+      dry(step);
       if (!run) return;
-      run.s += Math.max(0, dt);
+      run.s += step;
+      if (run.kind !== 'saddleUp') {
+        if (run.s >= run.plan.duration) {
+          run.s = run.plan.duration;
+          frame(run);
+          endWalk(run, false);
+        } else frame(run);
+        return;
+      }
       const stable = horse(run.box);
       if (run.s >= SADDLE_UP_S) {
         stable?.setTack(1);
@@ -77,11 +341,15 @@ export function createSequences({ horse }) {
     },
     settle() {
       if (!run) return;
+      if (run.kind !== 'saddleUp') {
+        endWalk(run, true);
+        return;
+      }
       horse(run.box)?.setTack(1);
       finish(false);
     },
     abortFor(box) {
-      if (run?.box === box) cancelRun(box);
+      if (run?.box === box && run.kind === 'saddleUp') cancelRun(box);
     },
   };
 }

@@ -264,7 +264,7 @@ export const TUNING = {
     // strokes with a tool until a spot is done (R19)
     strokesPerSpot: 3,
     // dry walk and wash last this long (s) (R22)
-    aftercareDurationS: 12,
+    aftercareDurationS: 15,
     // minimum travel of a stroke as a share of the shorter screen side
     strokeMinTravel: 0.08,
     // duration (s) of a stroke the game performs on tapping; 17 pairs x 3 strokes x 0.45 s = 23 s

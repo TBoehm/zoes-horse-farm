@@ -186,8 +186,9 @@ describe('contract', () => {
     const stable = build('high');
     stable.scene.traverse((o) => {
       if (o.isMesh || o.isPoints) {
-        // the soft shadow spot of the horses shows only with a horse (STA-013a)
-        expect(o.visible, o.name).toBe(o.name !== 'stable-horse-shadow');
+        // the soft shadow spot of the horses shows only with a horse (STA-013a), the veil of the
+        // runs only while it covers something (STA-013b)
+        expect(o.visible, o.name).toBe(!['stable-horse-shadow', 'stable-veil'].includes(o.name));
         expect(o.frustumCulled, o.name).toBe(false);
         expect(o.castShadow, o.name).toBe(false);
       }
@@ -2157,17 +2158,314 @@ describe('horses, camera and sequences (STA-013a)', () => {
       expect(stable.debugState().horses[3]).toMatchObject({ saddled: false, blanketVisible: true });
     });
 
-    it('refuses every other kind, a free box and a second run, and changes nothing (T7)', () => {
+    it('refuses an unknown kind, a free box, a moveIn without a look and a second run, and changes nothing (T7)', () => {
       const stable = buildH('high');
       stable.setRoster(roster({}, [3, 4]));
       const before = JSON.stringify(stable.debugState());
-      for (const kind of ['dryWalk', 'wash', 'moveIn', 'nonsense']) {
-        expect(() => stable.play(kind, 3), kind).toThrow();
+      for (const kind of ['nonsense', undefined]) {
+        expect(() => stable.play(kind, 3), String(kind)).toThrow();
       }
+      for (const kind of ['dryWalk', 'wash']) expect(() => stable.play(kind, 5), kind).toThrow();
+      expect(() => stable.play('moveIn', 5)).toThrow();
+      expect(() => stable.play('moveIn', 5, { appearance: { size: 'horse' } })).toThrow();
       expect(() => stable.play('saddleUp', 5)).toThrow();
       expect(JSON.stringify(stable.debugState())).toBe(before);
       stable.play('saddleUp', 3);
       expect(() => stable.play('saddleUp', 4)).toThrow();
+    });
+  });
+
+  describe('the runs (STA-013b)', () => {
+    const LOOK = { size: 'horse', coat: 'bay', marking: 'star' };
+    const objects = (stable) => {
+      const found = [];
+      stable.scene.traverse((o) => {
+        if (o.name === 'horse-body' || o.name === 'horse-calm') found.push(o);
+      });
+      return found;
+    };
+    const finish = (stable, camera, limit = 40) => {
+      for (let t = 0; t < limit && stable.debugState().runPlaying; t += 1 / 60) {
+        stable.update(1 / 60, camera);
+      }
+    };
+    const origin = (stable, box) => {
+      const o = stable.horse(box).object;
+      return { x: o.position.x, z: o.position.z, heading: o.rotation.y };
+    };
+
+    it('walks the horse out and back in 15 s, with the camera on its close view at the end', async () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({}, [3]));
+      stable.setFocus(3, 'close', { immediate: true });
+      tick(stable, camera, 0.2);
+      const run = stable.play('dryWalk', 3);
+      expect(stable.debugState().run).toMatchObject({ kind: 'dryWalk', box: 3, jet: false });
+      expect(stable.debugState().runPlaying).toBe(true);
+      // all fronts are shown while it runs, the door is open
+      stable.update(0.1, camera);
+      for (let b = 1; b <= 8; b += 1) expect(stable.boxInfo(b).front, `front ${b}`).toBe(true);
+      expect(stable.boxInfo(3).door).toBe(true);
+      tick(stable, camera, 4);
+      expect(origin(stable, 3).z).toBeGreaterThan(0.5); // in the aisle
+      finish(stable, camera);
+      await expect(run.done).resolves.toEqual({ cancelled: false });
+      expect(stable.debugState().run).toBeNull();
+      const place = horsePlace(3, 'horse');
+      expect(origin(stable, 3).x).toBeCloseTo(place.x, 6);
+      expect(origin(stable, 3).z).toBeCloseTo(place.z, 6);
+      expect(
+        near(
+          at(camera),
+          closeShot(STABLE_LAYOUT, 3, 'horse', stable.anchorsFocusRect?.()).position,
+          1,
+        ),
+      ).toBe(true);
+      expect(stable.boxInfo(3).front).toBe(false);
+      expect(stable.boxInfo(3).door).toBe(false);
+      expect(stable.boxInfo(4).front).toBe(true);
+    });
+
+    it('follows the horse with the camera and lets setFocus only change the view after the run', () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({}, [3, 5]));
+      stable.setFocus(3, 'aisle', { immediate: true });
+      tick(stable, camera, 0.2);
+      stable.play('dryWalk', 3);
+      tick(stable, camera, 5);
+      const during = at(camera);
+      stable.setFocus(5, 'aisle'); // changes nothing now ...
+      stable.setFocus(3, 'run'); // ... and the focus of the run is allowed ...
+      expect(() => stable.setFocus(5, 'run')).toThrow(); // ... for its box only
+      tick(stable, camera, 0.1);
+      expect(Math.abs(at(camera).x - during.x)).toBeLessThan(1); // still with the horse
+      finish(stable, camera);
+      tick(stable, camera, 2);
+      expect(near(at(camera), aisleShot(STABLE_LAYOUT, 5).position, 1e-6)).toBe(true);
+    });
+
+    it('takes the horse of the box that runs as the one in full detail on every level (D1)', () => {
+      for (const level of ['low', 'medium']) {
+        const stable = buildH(level);
+        stable.setRoster(roster());
+        stable.setFocus(6, 'aisle');
+        stable.play('dryWalk', 2);
+        expect(stable.horse(2).tier).toBe('full');
+        stable.dispose();
+      }
+    });
+
+    it('lets the roster change the box of the horse that is led only after the run (A12)', () => {
+      const run = (withRoster) => {
+        const stable = buildH('high');
+        const camera = lens();
+        stable.setRoster(roster({}, [3]));
+        stable.setFocus(3, 'close', { immediate: true });
+        stable.play('dryWalk', 3);
+        const trace = [];
+        for (let i = 0; i < 1200 && stable.debugState().runPlaying; i += 1) {
+          stable.update(1 / 60, camera);
+          if (withRoster && i === 200) {
+            stable.setRoster([
+              {
+                box: 3,
+                condition: null,
+                horse: view(3, { size: 'pony', coat: 'dun', open: ['hunger'] }),
+              },
+            ]);
+            expect(stable.horse(3).size).toBe('horse');
+          }
+          if (withRoster && i === 300) stable.setRoster([]); // the box is free: the horse stays
+          trace.push(origin(stable, 3));
+        }
+        return { stable, trace };
+      };
+      const twin = run(false);
+      const changed = run(true);
+      // the same way in every frame of the run; the last frame already shows the new size
+      expect(changed.trace.slice(0, -1)).toEqual(twin.trace.slice(0, -1));
+      expect(changed.trace).toHaveLength(twin.trace.length);
+      expect(changed.stable.horse(3).size).toBe('pony');
+      expect(changed.stable.horse(3)).not.toBeNull();
+      expect(changed.stable.debugState().runPlaying).toBe(false);
+      // after the run the roster counts again: the free box takes the horse away
+      changed.stable.setRoster([]);
+      expect(changed.stable.horse(3)).toBeNull();
+    });
+
+    it('shows a veil in a cut of the wash and nothing outside it (no program of its own)', () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({}, [1]));
+      stable.setFocus(1, 'close', { immediate: true });
+      const veil = stable.scene.getObjectByName('stable-veil');
+      expect(veil.visible).toBe(false);
+      expect(veil.material.depthTest).toBe(false);
+      const shadow = stable.scene.getObjectByName('stable-horse-shadow');
+      expect(veil.material.vertexColors).toBe(shadow.material.vertexColors);
+      expect(veil.material.transparent).toBe(shadow.material.transparent);
+      stable.play('wash', 1);
+      let seen = 0;
+      let full = 0;
+      for (let i = 0; i < 1200 && stable.debugState().runPlaying; i += 1) {
+        stable.update(1 / 60, camera);
+        const cover = stable.debugState().run?.veil ?? 0;
+        expect(veil.visible, `frame ${i}`).toBe(cover > 0);
+        if (cover > 0) {
+          seen += 1;
+          const alpha = veil.geometry.attributes.color.getW(0);
+          expect(alpha).toBeCloseTo(cover, 6);
+          // in front of the camera, behind the near plane + 0.05 m
+          const m = new THREE.Matrix4();
+          veil.getMatrixAt(0, m);
+          const place = new THREE.Vector3().setFromMatrixPosition(m);
+          expect(place.distanceTo(camera.position)).toBeCloseTo(camera.near + 0.05, 6);
+        }
+        if (cover === 1) full += 1;
+      }
+      expect(seen).toBeGreaterThan(30);
+      expect(full).toBeGreaterThan(0);
+      expect(veil.visible).toBe(false);
+    });
+
+    it('reports the jet and the wetness of the wash in debugState and onJet', () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({}, [2]));
+      const run = stable.play('wash', 2);
+      const events = [];
+      run.onJet((e) => events.push(e));
+      let jetSeen = false;
+      let wetAtJet = 0;
+      for (let i = 0; i < 1200 && stable.debugState().runPlaying; i += 1) {
+        stable.update(1 / 60, camera);
+        const state = stable.debugState();
+        if (state.run?.jet) {
+          jetSeen = true;
+          wetAtJet = Math.max(wetAtJet, state.horses[2].wet);
+        }
+      }
+      expect(jetSeen).toBe(true);
+      expect(events).toEqual(['start', 'end']);
+      expect(wetAtJet).toBeGreaterThan(0);
+      expect(stable.debugState().horses[2].wet).toBeCloseTo(1, 6);
+      tick(stable, camera, 25.5);
+      expect(stable.debugState().horses[2].wet).toBe(0);
+    });
+
+    it('moves a new horse in at the entrance and ends it in the box (P1, P2, P3)', async () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({}, [1, 2, 3, 4, 5, 6, 7])); // no horse in box 8
+      expect(stable.horse(8)).toBeNull();
+      stable.setFocus(8, 'aisle', { immediate: true });
+      const look = { size: 'pony', coat: 'dun', marking: 'blaze' };
+      const run = stable.play('moveIn', 8, { appearance: look });
+      expect(stable.horse(8).size).toBe('pony');
+      expect(origin(stable, 8).x).toBeCloseTo(-0.5, 6);
+      expect(stable.boxInfo(8).door).toBe(true);
+      finish(stable, camera, 60);
+      await expect(run.done).resolves.toEqual({ cancelled: false });
+      const place = horsePlace(8, 'pony');
+      expect(origin(stable, 8).x).toBeCloseTo(place.x, 6);
+      expect(origin(stable, 8).z).toBeCloseTo(place.z, 6);
+      stable.setRoster(roster({ size: 'pony', coat: 'dun', marking: 'blaze' }, HORSE_BOXES));
+      expect(origin(stable, 8).x).toBeCloseTo(place.x, 6);
+      expect(stable.debugState().boxes[8]).toMatchObject({ hay: true, water: true });
+      expect(objects(stable).filter((o) => o.visible).length).toBeGreaterThan(0);
+    });
+
+    it('takes over the horse that the roster has in the box (P4)', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({}, [8]));
+      const before = stable.horse(8);
+      stable.play('moveIn', 8, { appearance: LOOK });
+      expect(stable.horse(8)).toBe(before);
+      expect(stable.boxInfo(8).door).toBe(true);
+    });
+
+    it('shows a horse that is moved in only with play, not with the roster (P4)', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({}, [1]));
+      expect(stable.horse(8)).toBeNull();
+      const count = () => stable.debugState().horses;
+      expect(Object.keys(count())).toEqual(['1']);
+      stable.play('moveIn', 8, { appearance: LOOK });
+      expect(Object.keys(count())).toEqual(['1', '8']);
+    });
+
+    it('refuses a moveIn without a look and changes nothing (P2)', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({}, [1]));
+      const before = JSON.stringify(stable.debugState());
+      expect(() => stable.play('moveIn', 8)).toThrow();
+      expect(() =>
+        stable.play('moveIn', 8, { appearance: { size: 'horse', coat: 'x', marking: 'star' } }),
+      ).toThrow();
+      expect(JSON.stringify(stable.debugState())).toBe(before);
+      expect(stable.horse(8)).toBeNull();
+    });
+
+    it('cancel ends the run on the spot: horse at its place, door closed, camera on its goal (A4, A11)', async () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({}, [3]));
+      stable.setFocus(3, 'close', { immediate: true });
+      const run = stable.play('wash', 3);
+      tick(stable, camera, 6);
+      run.cancel();
+      const place = horsePlace(3, 'horse');
+      expect(origin(stable, 3).x).toBeCloseTo(place.x, 6);
+      expect(origin(stable, 3).z).toBeCloseTo(place.z, 6);
+      expect(stable.boxInfo(3).door).toBe(false);
+      expect(stable.debugState().run).toBeNull();
+      await expect(run.done).resolves.toEqual({ cancelled: true });
+      stable.update(1 / 60, camera);
+      expect(near(at(camera), closeShot(STABLE_LAYOUT, 3, 'horse', undefined).position, 1)).toBe(
+        true,
+      );
+      const veil = stable.scene.getObjectByName('stable-veil');
+      expect(veil.visible).toBe(false);
+    });
+
+    it('ends a run as cancelled on a lost context, an eviction and dispose', async () => {
+      for (const how of ['restoreAfterContextLoss', 'evictGpu', 'dispose']) {
+        const stable = buildH('high');
+        const camera = lens();
+        stable.setRoster(roster({}, [3]));
+        const run = stable.play('dryWalk', 3);
+        tick(stable, camera, 3);
+        stable[how]();
+        await expect(run.done, how).resolves.toEqual({ cancelled: true });
+        if (how !== 'dispose') {
+          expect(stable.debugState().run, how).toBeNull();
+          const place = horsePlace(3, 'horse');
+          expect(origin(stable, 3).x, how).toBeCloseTo(place.x, 6);
+        }
+      }
+    });
+
+    it('starts a new scene dry (A8)', () => {
+      const first = buildH('high');
+      const camera = lens();
+      first.setRoster(roster({}, [2]));
+      first.play('wash', 2);
+      finish(first, camera);
+      expect(first.debugState().horses[2].wet).toBeGreaterThan(0.9);
+      first.dispose();
+      const second = buildH('high');
+      second.setRoster(roster({}, [2]));
+      expect(second.debugState().horses[2].wet).toBe(0);
+    });
+
+    it('keeps the saddling as it was: setFocus moves the camera meanwhile', () => {
+      const stable = buildH('high');
+      stable.setRoster(roster({}, [3, 4]));
+      stable.play('saddleUp', 3);
+      stable.setFocus(4, 'aisle');
+      expect(stable.debugState().cameraMoving).toBe(true);
     });
   });
 

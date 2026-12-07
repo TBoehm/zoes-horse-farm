@@ -5,6 +5,11 @@
 // to the console. The tour is driven step by step (`stepwise`); each step is waited for with the
 // state that the page reports (`data-settled`), never with fixed times. The pictures of the close
 // views are kept in the test output for the visual check. Chromium only.
+//
+// STA-013b: on "medium" and "high" the tour goes on with the runs: the dry walk of box 2, the wash of
+// box 6 (the jet and the wet horse are photographed), the drying horse, the box without its horse, the
+// move-in into box 8 and the whole roster again. The states that the page writes while a run plays are
+// collected with an observer, so that the checks read every one of them.
 import { expect, test } from '@playwright/test';
 import { KNOWN_BROWSER_WARNINGS, watchPage, webglOrSkip } from './helpers.js';
 
@@ -29,8 +34,11 @@ const STEPS = [
   'saddle-3',
   'unsaddle-3',
 ];
+const RUN_STEPS = ['drywalk-2', 'wash-6', 'dry-6', 'free-8', 'movein-8', 'roster-8'];
+// "low" keeps the tour of STA-013a (the runs are long); the other levels go through the runs as well
+const stepsOf = (level) => (level === 'low' ? STEPS : [...STEPS, ...RUN_STEPS]);
 const WAIT = { polling: 100, timeout: 200_000 };
-const PICTURES = new Set(['aisle-1', 'close-2', 'close-3', 'saddle-3']);
+const PICTURES = new Set(['aisle-1', 'close-2', 'close-3', 'saddle-3', 'drywalk-2', 'movein-8']);
 
 const root = '.stable-harness';
 const readState = (page) =>
@@ -57,6 +65,33 @@ async function arrived(page, step) {
 
 const visible = (anchor) => Boolean(anchor?.visible);
 
+/** Starts to collect every state that the page writes (one per few frames). */
+const recordStates = (page) =>
+  page.evaluate((selector) => {
+    const el = document.querySelector(selector);
+    window.__zhfSamples = [];
+    window.__zhfObserver?.disconnect();
+    window.__zhfObserver = new MutationObserver(() =>
+      window.__zhfSamples.push(JSON.parse(el.dataset.state)),
+    );
+    window.__zhfObserver.observe(el, { attributes: true, attributeFilter: ['data-state'] });
+  }, root);
+const takeStates = (page) =>
+  page.evaluate(() => {
+    window.__zhfObserver.disconnect();
+    return window.__zhfSamples;
+  });
+/** Waits until a state of the step satisfies `test` (source of a function of the state). */
+const stateWhere = (page, step, test) =>
+  page.waitForFunction(
+    ([selector, name, source]) => {
+      const state = JSON.parse(document.querySelector(selector).dataset.state);
+      return state.step === name && new Function('state', `return (${source})(state)`)(state);
+    },
+    [root, step, test.toString()],
+    WAIT,
+  );
+
 for (const level of LEVELS) {
   test(`the stable page runs its tour on ${level}`, async ({ page, browserName }, testInfo) => {
     const watch = watchPage(page);
@@ -70,13 +105,25 @@ for (const level of LEVELS) {
     expect(await page.evaluate(() => window.__zhfTest.screen())).toBe('stableHarness');
     await expect(page.locator(root)).toHaveAttribute('data-level', level);
 
-    for (const [index, step] of STEPS.entries()) {
+    for (const [index, step] of stepsOf(level).entries()) {
+      const running = RUN_STEPS.includes(step);
+      if (running) await recordStates(page);
       if (index > 0)
         await page.evaluate(() => document.dispatchEvent(new Event('zhf-harness-next')));
+      if (step === 'wash-6') {
+        // the jet at the horse: a picture with the water and the fur getting wet
+        await stateWhere(page, step, (st) => st.scene.run?.jet && st.scene.horses[6].wet > 0.3);
+        await page.screenshot({ path: testInfo.outputPath(`${level}-wash-6.png`) });
+      }
+      if (step === 'dry-6') {
+        await stateWhere(page, step, (st) => st.scene.horses[6].wet <= 0.6);
+        await page.screenshot({ path: testInfo.outputPath(`${level}-dry-6.png`) });
+      }
       const state = await arrived(page, step);
+      const samples = running ? await takeStates(page) : [];
       expect(state.level).toBe(level);
-      // eight horses stand in their boxes
-      expect(Object.keys(state.scene.horses)).toHaveLength(8);
+      // eight horses stand in their boxes (seven while box 8 waits for its move-in)
+      expect(Object.keys(state.scene.horses)).toHaveLength(step === 'free-8' ? 7 : 8);
       expect(Object.keys(state.scene.boxes)).toHaveLength(8);
       expect(state.scene.cameraMoving).toBe(false);
       const { anchors } = state;
@@ -111,6 +158,47 @@ for (const level of LEVELS) {
       }
       if (step === 'unsaddle-3') {
         expect(state.scene.horses[3]).toMatchObject({ saddled: false, blanketVisible: true });
+      }
+      if (step === 'drywalk-2') {
+        // the camera blends in and out in the first and the last second; the follow shot holds between
+        const walking = samples.filter(
+          (st) =>
+            st.step === step &&
+            st.scene.run?.kind === 'dryWalk' &&
+            st.scene.run.s >= 1 &&
+            st.scene.run.s <= st.scene.run.seconds - 1,
+        );
+        expect(walking.length).toBeGreaterThan(20);
+        // the mouth is in the picture in every state that was read, and no veil is drawn
+        for (const st of walking) {
+          expect(visible(st.anchors.mouth), `mouth at ${st.scene.run.s}`).toBe(true);
+          expect(st.scene.run.veil).toBe(0);
+        }
+        expect(state.scene.run).toBeNull();
+      }
+      if (step === 'wash-6') {
+        const washing = samples.filter((st) => st.step === step && st.scene.run?.kind === 'wash');
+        expect(washing.some((st) => st.scene.run.jet)).toBe(true);
+        expect(washing.some((st) => st.scene.run.veil > 0)).toBe(true);
+        expect(state.scene.horses[6].wet).toBeGreaterThan(0.9);
+      }
+      if (step === 'free-8') {
+        expect(state.scene.horses[8]).toBeUndefined();
+        expect(visible(anchors.mouth)).toBe(false);
+      }
+      if (step === 'movein-8') {
+        const moving = samples.filter((st) => st.step === step && st.scene.run?.kind === 'moveIn');
+        expect(moving.length).toBeGreaterThan(20);
+        // the mouth is in the picture in most of the states that were read (the end of the aisle
+        // holds the camera back for a moment: see the spec, deviations)
+        const following = moving.filter(
+          (st) => st.scene.run.s >= 1 && st.scene.run.s <= st.scene.run.seconds - 1,
+        );
+        const shown = following.filter(
+          (st) => st.scene.run.veil > 0.5 || visible(st.anchors.mouth),
+        );
+        expect(shown.length / following.length).toBeGreaterThan(0.7);
+        expect(state.scene.horses[8]).toBeDefined();
       }
       if (PICTURES.has(step)) {
         await page.screenshot({ path: testInfo.outputPath(`${level}-${step}.png`) });

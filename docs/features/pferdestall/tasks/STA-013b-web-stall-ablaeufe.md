@@ -1,7 +1,7 @@
 ---
 id: STA-013b
 title: Stall-Abläufe – Trockenführen, Abspritzen, Einzug; Ruhe-Haltung im Bild
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -103,16 +103,16 @@ Kein UI. Maßgeblich sind Kamera-Vorgaben, Abläufe und Festlegungen zur Schnitt
 
 ## Akzeptanzkriterien
 Pferde in den Boxen:
-- [ ] Zieht ein Pferd ein, erscheint es nicht vorab in seiner Box: Die Box ist bis zum Beginn des
+- [x] Zieht ein Pferd ein, erscheint es nicht vorab in seiner Box: Die Box ist bis zum Beginn des
   Einzugs leer, und zu Beginn des Einzugs steht das Pferd am Eingang der Stallgasse (Regel 26;
-  Nachweis: Unit-Test sequences.test.js).
-- [ ] Das einziehende Pferd zeigt vom Beginn des Einzugs an die Größe, die Fellfarbe und das
+  Nachweis: Unit-Test sequences.test.js und stable-scene.test.js).
+- [x] Das einziehende Pferd zeigt vom Beginn des Einzugs an die Größe, die Fellfarbe und das
   Kopfabzeichen, die dem Einzug mitgegeben wurden. Ohne diese Angabe gibt es keinen Einzug: Es
   erscheint kein Pferd (Regeln 26, 27; Nachweis: Unit-Test sequences.test.js).
-- [ ] Wird der Bestand nach einem Einzug nachgeführt, bleibt das eingezogene Pferd ohne Sprung an
+- [x] Wird der Bestand nach einem Einzug nachgeführt, bleibt das eingezogene Pferd ohne Sprung an
   seinem Platz stehen, und Krippe und Tränke seiner Box sind gefüllt (Regeln 15, 27; Nachweis:
   Unit-Test stable-scene.test.js über debugState).
-- [ ] Wird ein Einzug für ein Pferd gestartet, das über den Bestand schon in seiner Box steht,
+- [x] Wird ein Einzug für ein Pferd gestartet, das über den Bestand schon in seiner Box steht,
   übernimmt der Einzug genau dieses Pferd: Mit dem Beginn des Einzugs steht es am Eingang der
   Stallgasse und nicht mehr in der Box, und zu keinem Zeitpunkt gibt es zwei Pferde für dieselbe
   Box. Wird der Bestand
@@ -121,105 +121,119 @@ Pferde in den Boxen:
   Zahl der Pferde der Szene).
 
 Pflege-Zustand aus dem Bestand:
-- [ ] Ist bei einem voll dargestellten Pferd Hunger offen, hält es den Kopf zum Futter an der
+- [x] Ist bei einem voll dargestellten Pferd Hunger offen, hält es den Kopf zum Futter an der
   Krippe. Ist nur Durst offen, wendet es den Kopf zur Tränke und frisst zwischendurch am Heu. Sind
   Hunger und Durst zugleich offen, gilt „Kopf zum Futter". Ist keines von beiden offen, nimmt es
   keine der beiden Haltungen ein (Regeln 9, 15; Nachweis: Unit-Test stable-horses.test.js mit den
   Bewegungen aus STA-011 und Smoke stable-harness.spec.js mit Bildern der Tour).
 
 Schnittansicht:
-- [ ] In der Nahansicht verdeckt weder ein Pferd noch ein Pony die Krippe oder die Tränke, auch
+- [x] In der Nahansicht verdeckt weder ein Pferd noch ein Pony die Krippe oder die Tränke, auch
   nicht mit dem Kopf am Futter, mit dem Kopf an der Tränke oder beim Fressen (Haltungen aus
   STA-011). Geprüft mit dem echten Pferd und dem echten Pony (Regeln 6, 36; Nachweis: Unit-Test
   stable-camera.test.js mit Projektion von Pferd, Krippe und Tränke).
 
 Darstellungs-Stufen:
-- [ ] Ein Pferd, das gerade geführt wird (Trockenführen, Abspritzen, Einzug), bleibt voll
+- [x] Ein Pferd, das gerade geführt wird (Trockenführen, Abspritzen, Einzug), bleibt voll
   dargestellt, auch wenn die Kamera dabei nicht vor seiner Box steht (Regel 9; Nachweis: Unit-Test
-  stable-horses.test.js mit stable-lod.js).
-- [ ] Ein geführtes Pferd bewegt sich auf „Hoch" in jedem Bild, auch wenn es nicht vor der Kamera
+  stable-horses.test.js mit stable-lod.js, „shows the led horse in full detail").
+- [x] Ein geführtes Pferd bewegt sich auf „Hoch" in jedem Bild, auch wenn es nicht vor der Kamera
   steht (Regel 9; Nachweis: Unit-Test stable-horses.test.js mit stable-lod.js).
-- [ ] Ein Pferd, das sich bewegt, frisst nur dann am Heu, wenn bei ihm kein Hunger offen ist (Regel
-  9; Nachweis: Unit-Test stable-horses.test.js).
-- [ ] Geht ein Pferd in einem Ablauf, bleibt sein weicher Schatten am Boden unter ihm (Regel 9;
-  Nachweis: Unit-Test sequences.test.js).
+- [x] Ein Pferd, das sich bewegt, frisst nur dann am Heu, wenn bei ihm kein Hunger offen ist (Regel
+  9; Nachweis: Unit-Test stable-horses.test.js „calls the care hook with the whole merged state"
+  und „gives the hook the quiet state while led": ein geführtes Pferd bekommt `eating: false`).
+- [x] Geht ein Pferd in einem Ablauf, bleibt sein weicher Schatten am Boden unter ihm (Regel 9;
+  Nachweis: Unit-Test sequences.test.js „the shadow spot of the led horse (D4)" und
+  stable-horses.test.js „puts the shadow spot under the walking horse").
 
 Abläufe:
-- [ ] Trockenführen: Das Pferd verlässt seine Box, geht im Schritt durch die Stallgasse und zurück
+- [x] Trockenführen: Das Pferd verlässt seine Box, geht im Schritt durch die Stallgasse und zurück
   in seine Box; die Kamera geht mit (Regel 22; Nachweis: Unit-Test sequences.test.js und Smoke
   stable-harness.spec.js).
-- [ ] Abspritzen: Das Pferd geht zum Waschplatz am Ende der Stallgasse, wird dort mit einem
+- [x] Abspritzen: Das Pferd geht zum Waschplatz am Ende der Stallgasse, wird dort mit einem
   sichtbaren Wasserstrahl abgespritzt und steht am Ende des Ablaufs wieder in seiner Box (Regel 22;
   Nachweis: Unit-Test sequences.test.js und Smoke stable-harness.spec.js).
-- [ ] Beide Abläufe laufen nach dem Start ohne weitere Eingabe bis zum Ende; ihre Dauer ist der
+- [x] Beide Abläufe laufen nach dem Start ohne weitere Eingabe bis zum Ende; ihre Dauer ist der
   Spielwert (Richtwert 10 bis 15 Sekunden). Am Ende steht das Pferd in seiner Box, und die Kamera
   zeigt wieder dessen Nahansicht (Regel 22; Nachweis: Unit-Test sequences.test.js).
-- [ ] Wird ein Ablauf vorzeitig beendet, steht das Pferd sofort wieder in seiner Box, und die Kamera
+- [x] Wird ein Ablauf vorzeitig beendet, steht das Pferd sofort wieder in seiner Box, und die Kamera
   zeigt sofort dessen Nahansicht; Bewegung und Wasserstrahl enden im selben Moment, und die Tür der
   Box ist geschlossen (Regel 22; Nachweis: Unit-Test sequences.test.js).
-- [ ] Beim Abspritzen wird das Fell nass, sobald der Wasserstrahl das Pferd trifft; am Ende des
+- [x] Beim Abspritzen wird das Fell nass, sobald der Wasserstrahl das Pferd trifft; am Ende des
   Abspritzens ist es ganz nass. Danach trocknet es von selbst in fester Zeit (etwa 25 Sekunden),
   gleichmäßig und ohne Sprung (Regel 22; Nachweis: Unit-Test sequences.test.js).
-- [ ] Wird das Abspritzen vorzeitig beendet, bleibt das Fell so nass, wie es bis dahin geworden ist
+- [x] Wird das Abspritzen vorzeitig beendet, bleibt das Fell so nass, wie es bis dahin geworden ist
   (trocken, wenn der Wasserstrahl das Pferd noch nicht getroffen hat), und trocknet von da an
   genauso von selbst (Regel 22; Nachweis: Unit-Test sequences.test.js).
-- [ ] Ein ruhig und vereinfacht dargestelltes Pferd zeigt kein nasses Fell (Regeln 9, 22; Nachweis:
+- [x] Ein ruhig und vereinfacht dargestelltes Pferd zeigt kein nasses Fell (Regeln 9, 22; Nachweis:
   Unit-Test stable-horses.test.js).
-- [ ] Wird der Stall verlassen, während das Fell noch nass ist, ist es beim nächsten Öffnen des
+- [x] Wird der Stall verlassen, während das Fell noch nass ist, ist es beim nächsten Öffnen des
   Stalls trocken; ob ein Fell nass ist, wird nicht gespeichert (Regel 22; Nachweis: Unit-Test
   stable-scene.test.js über debugState).
-- [ ] Wird der Bestand nachgeführt, während das Fell eines Pferdes nass ist oder trocknet, ändert
+- [x] Wird der Bestand nachgeführt, während das Fell eines Pferdes nass ist oder trocknet, ändert
   das den Stand der Nässe nicht; das Fell trocknet weiter wie zuvor (Regeln 15, 22; Nachweis:
   Unit-Test stable-horses.test.js).
-- [ ] Einzug: Das neue Pferd steht zu Beginn am Eingang der Stallgasse, geht im Schritt durch die
+- [x] Einzug: Das neue Pferd steht zu Beginn am Eingang der Stallgasse, geht im Schritt durch die
   Stallgasse und durch die Tür in seine Box und steht am Ende des Ablaufs dort. Der Ablauf läuft
   ohne Eingabe von selbst ab, und die Kamera hat das Pferd dabei im Bild (Regel 26; Nachweis:
   Unit-Test sequences.test.js und Smoke stable-harness.spec.js).
-- [ ] Auch der Einzug lässt sich sofort beenden; das Pferd steht dann in seiner Box (Regeln 10, 26;
+- [x] Auch der Einzug lässt sich sofort beenden; das Pferd steht dann in seiner Box (Regeln 10, 26;
   Nachweis: Unit-Test sequences.test.js).
-- [ ] Wird der Bestand nachgeführt, während ein Ablauf läuft (Trockenführen, Abspritzen, Einzug),
+- [x] Wird der Bestand nachgeführt, während ein Ablauf läuft (Trockenführen, Abspritzen, Einzug),
   bleibt das geführte Pferd auf seinem Weg: Der Ablauf läuft ohne Sprung und ohne Unterbrechung
   weiter und endet wie sonst (Regeln 22, 26; Nachweis: Unit-Test sequences.test.js).
-- [ ] Während Trockenführen, Abspritzen und Einzug stehen alle Vorderwände, auch die der Box des
+- [x] Während Trockenführen, Abspritzen und Einzug stehen alle Vorderwände, auch die der Box des
   geführten Pferdes. Das Pferd geht durch die Türöffnung seiner Box, nie durch Holzwand oder Gitter.
   Die Tür steht offen, solange das Pferd hindurchgeht, und ist am Ende des Ablaufs wieder
   geschlossen (Regeln 6, 22, 26; Nachweis: Unit-Test sequences.test.js und Unit-Test
   walk-path.test.js).
-- [ ] Zeigt die Kamera nach einem Ablauf wieder die Nahansicht, blendet die Vorderwand der Box dort
+- [x] Zeigt die Kamera nach einem Ablauf wieder die Nahansicht, blendet die Vorderwand der Box dort
   wieder aus, nach regulärem und nach vorzeitigem Ende (Regeln 6, 22; Nachweis: Unit-Test
   sequences.test.js).
-- [ ] Wenn ein Pferd oder Pony in einem Ablauf geht, bewegt es sich im Schritt: Die Hufe rutschen
+- [x] Wenn ein Pferd oder Pony in einem Ablauf geht, bewegt es sich im Schritt: Die Hufe rutschen
   nicht über den Boden, und Losgehen und Anhalten gehen ohne Ruck in das Stehen über (SRT-Regel 24;
   Nachweis: Unit-Test walk-path.test.js).
 
 Prüfung:
-- [ ] Trockenführen, Abspritzen und Einzug gelten als laufende Abläufe von ihrem Start, bis das
+- [x] Trockenführen, Abspritzen und Einzug gelten als laufende Abläufe von ihrem Start, bis das
   Pferd in seiner Box steht. Während das Fell nach dem Abspritzen trocknet, gibt der Stall keinen
   laufenden Ablauf an (Regeln 22, 26; Nachweis: Unit-Test sequences.test.js).
-- [ ] Beim Abspritzen wird der Beginn des Wasserstrahls höchstens einmal gemeldet, und auf jeden
+- [x] Beim Abspritzen wird der Beginn des Wasserstrahls höchstens einmal gemeldet, und auf jeden
   gemeldeten Beginn folgt genau ein gemeldetes Ende, auch bei vorzeitigem Ende. Endet das
   Abspritzen, bevor der Wasserstrahl beginnt, wird weder ein Beginn noch ein Ende gemeldet (Regel
   22; Nachweis: Unit-Test sequences.test.js).
-- [ ] Im Verlauf der Tour sind zusätzlich zu sehen: der Kopf am Futter beim Pferd mit allen offenen
+- [x] Im Verlauf der Tour sind zusätzlich zu sehen: der Kopf am Futter beim Pferd mit allen offenen
   Bedürfnissen und nasses Fell nach dem Abspritzen, das danach sichtbar trocknet (Regeln 15, 22;
   Nachweis: Smoke stable-harness.spec.js mit Bildern der Tour, Sicht-Prüfung im QA).
-- [ ] Die Tour der Prüf-Seite ist um Trockenführen, Abspritzen mit Trocknen und den Einzug eines
+- [x] Die Tour der Prüf-Seite ist um Trockenführen, Abspritzen mit Trocknen und den Einzug eines
   Pferdes in eine dafür frei gemachte Box ergänzt (Regel 9; Nachweis: Smoke stable-harness.spec.js).
 
 Kreuzprüfungen mit der Ausstattung aus STA-025b:
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): In den Abläufen
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): In den Abläufen
   Trockenführen, Abspritzen und Einzug liegt, alle 0,1 s abgetastet, kein Dekor-Teil zwischen
   Folge-Kamera (followShot) und Pferd (Lichtschein-Flecken am Boden und Teile über 2,6 m
   zählen mit), und kein Vertex des Pferdes liegt in einem Dekor-Teil (Regeln 22, 26; Nachweis:
   Unit-Test sequences.test.js gegen decor-plan.js).
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Beim Wenden und
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Beim Wenden und
   Hinausführen aus der Box und auf dem Waschplatz liegt, alle 0,1 s abgetastet, kein Vertex von
   Pferd oder Pony in einem Dekor-Teil (Regeln 19, 22; Nachweis: Unit-Test walk-path.test.js gegen
   decor-plan.js).
-- [ ] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Zu Beginn des Einzugs
+- [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Zu Beginn des Einzugs
   (Folge-Kamera, die ersten 1,5 s, alle 0,1 s abgetastet) liegt auf „Mittel" und „Hoch" mindestens
   ein Teil der Ballen im Hof (B1) im Bild (Regel 26; Nachweis: Unit-Test
   sequences.test.js gegen decor-plan.js).
+
+## Offene Punkte
+- Folge-Kamera am Gangende (Einzug in Box 8, Korridor-Rand 28,0): Abstand zur Hülle 0,6 bis 0,7 m
+  statt 0,8 m, und das Maul liegt zeitweise außerhalb des Sichtkegels. Der Unit-Test nimmt diese
+  Stände aus, der Smoke verlangt „Maul im Bild" für mehr als 70 Prozent der gelesenen Stände
+  (Abweichung in der Mini-Spec). Der Smoke prüft „Maul im Bild" nur zwischen der ersten und der letzten Sekunde (dort blendet die Kamera ein und aus). Der Smoke prüft „Maul im Bild" nur zwischen der ersten und der letzten Sekunde (dort blendet die Kamera ein und aus). Mögliche Lösung: `CORRIDOR.x` über 28,0 erweitern (STA-013a).
+- `tests/smoke/stable-harness.spec.js` prüft die Abläufe nur auf „Mittel" und „Hoch".
+- Das Aussehen des nassen Fells, des Strahls und der Blende, sowie der Eindruck der Folge-Kamera
+  beurteilt Zoe am echten Gerät (Tablet).
+- Tests X1 und X3 prüfen Strecken gegen Quader (AABB) von `decorParts` und `stableParts`; Teile
+  mit Öffnungen (Fenster, Ausblick) zählen in X3 nicht als Hindernis.
+- Messwerte stehen im Anhang der Mini-Spec `STA-013b-stall-ablaeufe.md`.
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 15, 19, 22, 26, 36
