@@ -4,6 +4,10 @@
 // application/stable-flow.js, the care from the stable service, the free files of later tickets
 // (selections, ride choice, move-in, tips) are plugged in with a fixed interface.
 //
+// STA-016b: the hand and the chosen item follow the pointer in the close view, a tap or a drag at
+// the neck and shoulder pets, the frame of the selections (`selections.js`) opens the selection of
+// the state, and the care path (`care-runner.js`) is complete.
+//
 // Events for the flow are queued and handled one after the other: `reduceStable` → state →
 // picture → effects in order, so that a file that ends its step at once (`done()` inside `run`)
 // never sends from inside a running transition.
@@ -21,6 +25,8 @@ import {
 import { getEngine } from '../../../view3d/engine.js';
 import { createRestoreWatchdog } from '../../../view3d/resilience.js';
 import { createPointerSurface } from '../../../input/pointer-surface.js';
+import { createStrokeGesture } from '../../../input/stroke-gesture.js';
+import { createEmitter } from '../../../../shared/events.js';
 import { createFpsMeter, formatFpsText } from '../../fps-display.js';
 import { createGraphicsLostOverlay } from '../../graphics-lost-overlay.js';
 import { h } from '../../dom.js';
@@ -32,6 +38,7 @@ import { createDragGhost } from './drag-ghost.js';
 import { createMoveIn } from './move-in.js';
 import { presentBoxes, presentHorse } from './present-roster.js';
 import { createRideChoice } from './ride-choice.js';
+import { createSelectionsFrame } from './selections.js';
 import { createSelection as createAfterRide } from './selections/after-ride.js';
 import { createSelection as createBoxSelection } from './selections/box.js';
 import { createSelection as createFeed } from './selections/feed.js';
@@ -40,11 +47,13 @@ import { createStableHud, layoutViewOf } from './stable-hud.js';
 import { createStableHelp } from './stable-help.js';
 import { stableLayout } from './stable-layout.js';
 import { createPlaces } from './stable-places.js';
-import { pickFilterFor, pointerAction } from './stable-pointer.js';
+import { isFoodPress, pickQuery, pointerAction } from './stable-pointer.js';
 
 /** How long the speech bubble of a reaction stays (seconds); a display value of this screen. */
 const BUBBLE_VISIBLE_S = 2.5;
 const SELECTIONS = ['feed', 'groom', 'box', 'afterRide'];
+/** The strokes of the symbol on the button "Pet" (there and back, one stroke is one way). */
+const PET_BUTTON_STROKES = 2;
 const ANCHOR_KEYS = ['sign', 'door', 'manger', 'trough', 'bedding', 'mouth', 'pet'];
 const TYPING = 'input, textarea, select, [contenteditable]';
 
@@ -86,7 +95,7 @@ export function createStableScreen(ctx, params = {}) {
   let state = null;
   let layout = null;
   let signs = null;
-  let files = null; // { selections, rideChoice, moveIn, help, editor }
+  let files = null; // { selections (the frame), rideChoice, moveIn, help, editor }
   let places = null; // which file fills which place of the HUD
   let focusedOnce = false;
   let care = null;
@@ -97,6 +106,7 @@ export function createStableScreen(ctx, params = {}) {
   let destroyed = false;
   let moveInRunning = false;
   let bubble = null; // { key, box, point, remaining }
+  const testFiles = {}; // the test selections that the test hook set (name → file)
   const unavailable = new Set();
   const events = [];
   let handling = false;
@@ -132,7 +142,7 @@ export function createStableScreen(ctx, params = {}) {
   const currentHorse = () => service.horseView(currentBox());
   const availability = () =>
     Object.fromEntries(
-      SELECTIONS.map((name) => [name, files.selections[name].available && !unavailable.has(name)]),
+      SELECTIONS.map((name) => [name, files.selections.available(name) && !unavailable.has(name)]),
     );
 
   // the needs and the look the stable shows: a need whose selection is greyed out is shown as
@@ -176,6 +186,9 @@ export function createStableScreen(ctx, params = {}) {
       open: horse ? presentHorse(horse, availability()).open : [],
     });
     places.show(state.view);
+    files.selections.show(state, layout);
+    ghost.hold(state.held);
+    if (!symbolShown()) ghost.unfollow();
     // after the places: they fill the slots (ride choice, editor) with their own buttons
     hud.fitLabels();
     // the camera: aisle for the aisle and the steps without a horse in view, close for the rest
@@ -212,7 +225,11 @@ export function createStableScreen(ctx, params = {}) {
   }
 
   function apply(result) {
-    if (result.state !== state) cancelPetting();
+    // only a new view or box ends the reaction that runs: choosing, closing a selection and the
+    // start or end of a run must not cut off the satisfied reaction (R17)
+    if (!state || result.state.view !== state.view || result.state.box !== state.box) {
+      cancelPetting();
+    }
     const previous = state;
     state = result.state;
     present();
@@ -235,9 +252,8 @@ export function createStableScreen(ctx, params = {}) {
         else files.rideChoice.leave(effect.to);
         break;
       case 'cancelRun':
-        // the file of the selection that was open (the frame of the selections comes with STA-016b)
-        if (previous?.selection)
-          files.selections[previous.selection]?.notify({ type: 'cancelRun' });
+        // the file of the selection that was open
+        if (previous?.selection) files.selections.cancelRun(previous.selection);
         break;
       default:
         break;
@@ -259,7 +275,7 @@ export function createStableScreen(ctx, params = {}) {
 
   function notifyFiles(msg) {
     if (!files) return;
-    for (const selection of Object.values(files.selections)) selection.notify(msg);
+    files.selections.notify(msg);
     files.rideChoice.notify(msg);
     files.moveIn.notify(msg);
   }
@@ -275,17 +291,22 @@ export function createStableScreen(ctx, params = {}) {
   // --- petting and the speech bubble ---
   function cancelPetting() {
     ghost.cancel();
+    ghost.unfollow();
+    strokeGesture.reset();
     care?.cancel();
     bubble = null;
     bubbleEl.hidden = true;
   }
 
+  /** The hand (or the item) pets at `point` of the world: `strokes` strokes of the symbol, care. */
+  function petAt(point, strokes) {
+    if (strokes > 0) ghost.stroke(() => scene.project(point), { strokes });
+    care.run({ type: 'pet' }, currentBox(), point);
+  }
+
   function pet() {
-    const box = currentBox();
-    const point = scene.anchors(box).pet;
-    if (!point) return;
-    ghost.stroke(() => scene.project(point), { strokes: 1 });
-    care.run({ type: 'pet' }, box, point);
+    const point = scene.anchors(currentBox()).pet;
+    if (point) petAt(point, PET_BUTTON_STROKES);
   }
 
   function onAction(id) {
@@ -293,8 +314,8 @@ export function createStableScreen(ctx, params = {}) {
     if (id === 'pet') pet();
     else if (id === 'looks') send({ type: 'openEditor' });
     else if (id === 'ride') send({ type: 'openRide' });
-    // feed, groom, box, afterRide: the frame that opens a selection comes with STA-016b; until then
-    // their buttons are greyed out (the content reports `available: false`)
+    else if (SELECTIONS.includes(id) && availability()[id]) send({ type: 'open', selection: id });
+    // a selection without content stays greyed out and opens nothing (R38)
   }
 
   function placeBubble() {
@@ -347,6 +368,7 @@ export function createStableScreen(ctx, params = {}) {
   });
   function onContextLost() {
     lost.show({ hint: engine.takeGraphicsHint() });
+    ghost.unfollow();
     renderVeil();
     restoreWatchdog.start();
     notifyFiles({ type: 'lost' });
@@ -364,15 +386,86 @@ export function createStableScreen(ctx, params = {}) {
 
   // --- input ---
   const pointer = createPointerSurface(stage);
+  const inputOn = () => ready && !left && !veilOn && !lost.shown;
+
+  // the aisle: a tap on a box (rule 23); the close view works through the stroke gesture below
   pointer.on('tap', ({ x, y }) => {
-    if (!ready || left || veilOn || lost.shown) return;
-    const filter = pickFilterFor(state);
-    if (!filter) return;
+    if (!inputOn() || state?.view !== 'aisle') return;
     const ray = scene.rayAt(x, y);
-    const hit = ray ? scene.pick(ray, filter) : null;
+    const hit = ray ? scene.pick(ray, 'box') : null;
     const action = pointerAction(state, { type: 'tap' }, hit);
     if (action) send(action);
   });
+
+  // the close view: the target under a point depends on the item that is held and on whether the
+  // pointer was dragged (stable-pointer.js asks, the scene answers)
+  const strokeGesture = createStrokeGesture({
+    resolve(x, y, { dragged }) {
+      const query = pickQuery(state, { dragged });
+      if (!query || !scene) return null;
+      const ray = scene.rayAt(x, y);
+      return ray ? scene.pick(ray, query.filter, query.tool ? { tool: query.tool } : {}) : null;
+    },
+    isFoodPress: () => isFoodPress(state),
+  });
+  // what the open selection hears: taps, strokes, drops and cancels with the target resolved
+  const gestureOut = createEmitter();
+  const gesture = { on: (type, fn) => gestureOut.on(type, fn) };
+
+  function onGesture(type, event) {
+    if (!inputOn() || state?.view !== 'close' || state.run !== null) return;
+    if (state.held === 'hand') {
+      const action = pointerAction(state, { type }, event.target, { busy: Boolean(care.busy) });
+      if (action) petAt(action.point, action.strokes);
+    } else if (state.selection !== null) {
+      gestureOut.emit(type, event);
+    }
+  }
+  for (const type of ['tap', 'stroke', 'drop', 'cancel']) {
+    strokeGesture.on(type, (event) => onGesture(type, event));
+  }
+
+  // the symbol of the held item follows the pointer in the close view (not in a run, not under the
+  // veil, not after a loss); a finger lifts it off, a mouse or pen hovers
+  const symbolShown = () => inputOn() && state?.view === 'close' && state.run === null;
+  const followAt = (x, y) => (symbolShown() ? ghost.follow(x, y) : ghost.unfollow());
+
+  pointer.on('down', (message) => {
+    if (!inputOn()) return;
+    // a drag that begins on the button of an item chooses the item at once; the click that
+    // follows chooses the same item again without effect
+    if (message.button !== undefined) send({ type: 'pick', item: message.button });
+    strokeGesture.handle('down', message);
+    if (message.button === undefined) {
+      ghost.cancel(); // a press in the picture ends a stroke of the game
+      followAt(message.x, message.y);
+    }
+  });
+  pointer.on('move', (message) => {
+    if (!inputOn()) return;
+    strokeGesture.handle('move', message);
+    if (message.inside) followAt(message.x, message.y);
+    else ghost.unfollow();
+  });
+  pointer.on('up', (message) => {
+    strokeGesture.handle('up', message);
+    if (message.pointerType === 'touch' || !message.inside) ghost.unfollow();
+  });
+  pointer.on('cancel', (message) => {
+    strokeGesture.handle('cancel', message);
+    ghost.unfollow();
+  });
+
+  const onHover = (event) => {
+    if (event.pointerType === 'touch' || event.buttons !== 0 || !inputOn()) return;
+    const rect = stage.getBoundingClientRect();
+    followAt(event.clientX - rect.left, event.clientY - rect.top);
+  };
+  const onLeave = (event) => {
+    if (event.buttons === 0 || event.pointerType === 'touch') ghost.unfollow();
+  };
+  stage.addEventListener('pointermove', onHover);
+  stage.addEventListener('pointerleave', onLeave);
 
   function onKey(e) {
     if (app.current !== 'stable' || !ready || left || veilOn || lost.shown || e.repeat) return;
@@ -452,6 +545,7 @@ export function createStableScreen(ctx, params = {}) {
       reconcile,
       care,
       pointer,
+      gesture,
       ghost,
       leaveStable,
       app,
@@ -460,12 +554,16 @@ export function createStableScreen(ctx, params = {}) {
       h,
     };
     return {
-      selections: {
-        feed: createFeed(deps),
-        groom: createGroom(deps),
-        box: createBoxSelection(deps),
-        afterRide: createAfterRide(deps),
-      },
+      selections: createSelectionsFrame({
+        factories: {
+          feed: createFeed,
+          groom: createGroom,
+          box: createBoxSelection,
+          afterRide: createAfterRide,
+        },
+        deps,
+        slot: hud.slots.strip,
+      }),
       rideChoice: createRideChoice(deps),
       moveIn: createMoveIn(deps),
       help: createStableHelp(deps),
@@ -481,8 +579,12 @@ export function createStableScreen(ctx, params = {}) {
       reconcile,
       horse: (box) => scene.horse(box),
       playSfx: (name) => services.audio?.sfx[name]?.(),
+      burst: (kind, point) => scene.burst(kind, point),
       showBubble({ key, box, point }) {
-        bubble = { key, box, point, remaining: BUBBLE_VISIBLE_S };
+        // a reaction without a place of its own (the satisfied one) speaks at the neck
+        const where = point ?? scene.anchors(box)?.pet;
+        if (!where) return;
+        bubble = { key, box, point: where, remaining: BUBBLE_VISIBLE_S };
         renderBubbleText();
         // placed before it shows: otherwise it sits at the corner until the next frame
         placeBubble();
@@ -529,6 +631,13 @@ export function createStableScreen(ctx, params = {}) {
     out.board = boardCorners(state.box).map((p) => scene.project(p));
     return out;
   }
+  function projectedSpots() {
+    if (!scene || !state) return null;
+    const points = scene.spotPoints(state.box);
+    return Object.fromEntries(
+      Object.entries(points).map(([spot, p]) => [spot, p ? scene.project(p) : null]),
+    );
+  }
   const info = () => ({
     ready,
     state: state && {
@@ -553,6 +662,7 @@ export function createStableScreen(ctx, params = {}) {
     shown: ready ? shownBoxes(readView()).map((b) => (b.horse ? b.horse.open : null)) : [],
     fronts: ready ? Array.from({ length: 8 }, (_, i) => scene.boxInfo(i + 1).front) : [],
     anchors: projectedAnchors(),
+    spots: projectedSpots(),
     buttons: hud.registry
       .list()
       .filter(({ el: node }) => isVisible(node))
@@ -575,6 +685,14 @@ export function createStableScreen(ctx, params = {}) {
       if (ready && !left) showRoster(readView());
       present();
     },
+    // test content for a selection (platform/test-selection.js), see the test hook
+    testSelection(name, make) {
+      if (!ready || left) return;
+      files.selections.replace(name, (deps) => (testFiles[name] = make(deps)));
+      showRoster(readView());
+      present();
+    },
+    testSelectionLog: (name) => testFiles[name]?.log?.() ?? null,
   });
   services.stableScreen = { info };
 
@@ -600,13 +718,15 @@ export function createStableScreen(ctx, params = {}) {
       restoreWatchdog.cancel();
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', onResize);
+      stage.removeEventListener('pointermove', onHover);
+      stage.removeEventListener('pointerleave', onLeave);
       pointer.dispose();
       ghost.dispose();
       signs?.dispose();
       hud.dispose();
       lost.dispose();
       if (files) {
-        for (const selection of Object.values(files.selections)) selection.dispose();
+        files.selections.dispose();
         files.rideChoice.dispose();
         files.moveIn.dispose();
         files.help.dispose();

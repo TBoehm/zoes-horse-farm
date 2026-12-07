@@ -9,22 +9,28 @@ const SIZE = { width: 1000, height: 500 };
 const AMP = 0.06 * 500;
 
 describe('strokeOffset (pure)', () => {
-  it('goes from one end to the other and back, one stroke = two legs', () => {
+  it('goes from one end to the other, one stroke = one leg', () => {
     const o = (s) => strokeOffset(s, { legS: LEG, strokes: 1, amplitude: AMP });
     expect(o(0)).toBeCloseTo(-AMP, 6);
     expect(o(LEG)).toBeCloseTo(AMP, 6);
-    expect(o(2 * LEG)).toBeCloseTo(-AMP, 6);
     expect(o(LEG / 2)).toBeCloseTo(0, 6);
   });
 
-  it('the total time is two legs per stroke', () => {
-    expect(strokeTotalS({ legS: LEG, strokes: 1 })).toBeCloseTo(2 * LEG, 9);
-    expect(strokeTotalS({ legS: LEG, strokes: 3 })).toBeCloseTo(6 * LEG, 9);
+  it('the second stroke goes back', () => {
+    const o = (s) => strokeOffset(s, { legS: LEG, strokes: 2, amplitude: AMP });
+    expect(o(LEG)).toBeCloseTo(AMP, 6);
+    expect(o(1.5 * LEG)).toBeCloseTo(0, 6);
+    expect(o(2 * LEG)).toBeCloseTo(-AMP, 6);
+  });
+
+  it('the total time is one leg per stroke', () => {
+    expect(strokeTotalS({ legS: LEG, strokes: 1 })).toBeCloseTo(LEG, 9);
+    expect(strokeTotalS({ legS: LEG, strokes: 3 })).toBeCloseTo(3 * LEG, 9);
   });
 
   it('clamps outside the time range', () => {
     expect(strokeOffset(-1, { legS: LEG, strokes: 1, amplitude: AMP })).toBeCloseTo(-AMP, 6);
-    expect(strokeOffset(99, { legS: LEG, strokes: 1, amplitude: AMP })).toBeCloseTo(-AMP, 6);
+    expect(strokeOffset(99, { legS: LEG, strokes: 1, amplitude: AMP })).toBeCloseTo(AMP, 6);
   });
 });
 
@@ -48,13 +54,35 @@ describe('createDragGhost', () => {
     expect(ghost.el.querySelector('svg')).not.toBeNull();
     ghost.update(0);
     expect(x(ghost)).toBeCloseTo(300 - AMP, 0);
-    ghost.update(LEG);
-    expect(x(ghost)).toBeCloseTo(300 + AMP, 0);
+    ghost.update(LEG - 0.02);
+    expect(x(ghost)).toBeGreaterThan(300 + AMP * 0.9);
     expect(ghost.busy).toBe(true);
-    ghost.update(LEG + 0.01);
+    ghost.update(0.03);
     expect(ghost.busy).toBe(false);
     expect(ghost.el.hidden).toBe(true);
   });
+
+  it('three strokes change the direction twice and last three legs', () => {
+    const ghost = make();
+    ghost.stroke(() => point, { strokes: 3 });
+    const xs = [];
+    for (let i = 0; i < 3 * Math.round(LEG * 60) - 2; i++) {
+      ghost.update(1 / 60);
+      xs.push(x(ghost));
+    }
+    let changes = 0;
+    let last = 0;
+    for (let i = 1; i < xs.length; i++) {
+      const dir = Math.sign(xs[i] - xs[i - 1]);
+      if (dir === 0) continue;
+      if (last !== 0 && dir !== last) changes += 1;
+      last = dir;
+    }
+    expect(changes).toBe(2);
+    expect(ghost.busy).toBe(true);
+    ghost.update(0.1);
+    expect(ghost.busy).toBe(false);
+  }, 10_000);
 
   it('follows a moving point (the camera may still glide)', () => {
     const ghost = make();
@@ -69,12 +97,12 @@ describe('createDragGhost', () => {
   it('a new call starts over at once, nothing is queued', () => {
     const ghost = make();
     ghost.stroke(() => point, { strokes: 1 });
-    ghost.update(LEG * 1.5);
+    ghost.update(LEG * 0.5);
     ghost.stroke(() => ({ ...point, x: 500 }), { strokes: 1 });
     ghost.update(0);
     expect(x(ghost)).toBeCloseTo(500 - AMP, 0);
     // the whole new stroke has to run again, only once
-    ghost.update(2 * LEG - 0.01);
+    ghost.update(LEG - 0.01);
     expect(ghost.busy).toBe(true);
     ghost.update(0.02);
     expect(ghost.busy).toBe(false);
@@ -102,6 +130,84 @@ describe('createDragGhost', () => {
     const ghost = make();
     expect(ghost.el.style.pointerEvents).toBe('none');
     expect(ghost.el.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('shows the hand first and the held item after hold, with its icon and data-item', () => {
+    const ghost = make();
+    expect(ghost.el.dataset.item).toBe('hand');
+    expect(ghost.el.querySelector('.stable-icon-hand')).not.toBeNull();
+    for (const item of ['hay', 'water', 'oats', 'carrot', 'apple', 'curry', 'dandy', 'body']) {
+      ghost.hold(item);
+      expect(ghost.el.dataset.item).toBe(item);
+      expect(ghost.el.querySelector(`.stable-icon-${item}`), item).not.toBeNull();
+      expect(ghost.el.querySelectorAll('.stable-icon')).toHaveLength(1);
+    }
+    for (const item of ['sponge', 'comb', 'hoofPick', 'fork', 'straw', 'hand']) {
+      ghost.hold(item);
+      expect(ghost.el.querySelector(`.stable-icon-${item}`), item).not.toBeNull();
+    }
+  });
+
+  it('an unknown item shows the hand', () => {
+    const ghost = make();
+    ghost.hold('nope');
+    expect(ghost.el.dataset.item).toBe('hand');
+    ghost.hold(undefined);
+    expect(ghost.el.dataset.item).toBe('hand');
+  });
+
+  it('follows the pointer: follow shows it at the point, unfollow hides it', () => {
+    const ghost = make();
+    expect(ghost.el.hidden).toBe(true);
+    ghost.follow(120, 80);
+    expect(ghost.el.hidden).toBe(false);
+    expect([x(ghost), parseFloat(ghost.el.style.top)]).toEqual([120, 80]);
+    ghost.follow(130, 90);
+    expect([x(ghost), parseFloat(ghost.el.style.top)]).toEqual([130, 90]);
+    ghost.unfollow();
+    expect(ghost.el.hidden).toBe(true);
+    expect(ghost.busy).toBe(false);
+  });
+
+  it('following does not make the ghost busy', () => {
+    const ghost = make();
+    ghost.follow(10, 10);
+    ghost.update(1);
+    expect(ghost.busy).toBe(false);
+    expect(ghost.el.hidden).toBe(false);
+  });
+
+  it('the stroke has priority over following; afterwards the symbol goes back to the pointer', () => {
+    const ghost = make();
+    ghost.follow(50, 60);
+    ghost.stroke(() => point, { strokes: 1 });
+    ghost.update(0);
+    ghost.follow(55, 65);
+    expect(x(ghost)).toBeCloseTo(300 - AMP, 0);
+    ghost.update(LEG + 0.01);
+    expect(ghost.busy).toBe(false);
+    expect(ghost.el.hidden).toBe(false);
+    expect([x(ghost), parseFloat(ghost.el.style.top)]).toEqual([55, 65]);
+  });
+
+  it('unfollow during a stroke lets the stroke finish and then hides', () => {
+    const ghost = make();
+    ghost.follow(50, 60);
+    ghost.stroke(() => point, { strokes: 1 });
+    ghost.unfollow();
+    expect(ghost.el.hidden).toBe(false);
+    ghost.update(LEG + 0.01);
+    expect(ghost.el.hidden).toBe(true);
+  });
+
+  it('cancel ends the stroke but keeps following', () => {
+    const ghost = make();
+    ghost.follow(50, 60);
+    ghost.stroke(() => point, { strokes: 2 });
+    ghost.cancel();
+    expect(ghost.busy).toBe(false);
+    expect(ghost.el.hidden).toBe(false);
+    expect(x(ghost)).toBe(50);
   });
 
   it('dispose removes the symbol', () => {

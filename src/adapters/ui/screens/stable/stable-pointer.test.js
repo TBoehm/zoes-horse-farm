@@ -1,19 +1,93 @@
 import { describe, expect, it } from 'vitest';
-import { pickFilterFor, pointerAction } from './stable-pointer.js';
+import { SELECTION_ITEMS } from '../../../../application/stable-flow.js';
+import { TOOLS } from '../../../../domain/stable/grooming.js';
+import { isFoodPress, pickQuery, pointerAction } from './stable-pointer.js';
 
-const state = (view) => ({ view, box: 3, selection: null, run: null });
+const state = (view, extra = {}) => ({
+  view,
+  box: 3,
+  selection: null,
+  held: 'hand',
+  run: null,
+  ...extra,
+});
+const close = (held, extra = {}) => state('close', { selection: 'feed', held, ...extra });
 const TAP = { type: 'tap' };
+const STROKE = { type: 'stroke' };
 const BOX_HIT = { kind: 'box', box: 5 };
+const PET_HIT = { kind: 'pet', spot: 'neckShoulder', box: 3, point: { x: 1, y: 2, z: 3 } };
 
-describe('pickFilterFor', () => {
-  it('only the aisle asks for box hits', () => {
-    expect(pickFilterFor(state('aisle'))).toBe('box');
+describe('pickQuery', () => {
+  it('the aisle asks for box hits', () => {
+    expect(pickQuery(state('aisle'), { dragged: false })).toEqual({ filter: 'box' });
   });
-  it.each(['close', 'editor', 'rideChoice', 'moveIn', 'help'])('%s does not pick', (view) => {
-    expect(pickFilterFor(state(view))).toBeNull();
+
+  it.each(['editor', 'rideChoice', 'moveIn', 'help'])('%s does not pick', (view) => {
+    expect(pickQuery(state(view), { dragged: false })).toBeNull();
   });
+
   it('is null without a state', () => {
-    expect(pickFilterFor(null)).toBeNull();
+    expect(pickQuery(null, { dragged: false })).toBeNull();
+  });
+
+  it('the close view with the hand asks for the petting place', () => {
+    expect(pickQuery(state('close'), { dragged: false })).toEqual({ filter: 'pet' });
+    expect(pickQuery(state('close'), { dragged: true })).toEqual({ filter: 'pet' });
+  });
+
+  it.each(TOOLS)('tool %s asks for a spot of that tool', (tool) => {
+    for (const dragged of [false, true]) {
+      expect(pickQuery(close(tool), { dragged })).toEqual({ filter: 'spot', tool });
+    }
+  });
+
+  it.each(['hay', 'oats', 'carrot', 'apple'])('food %s: dragged mouth, tapped horse', (item) => {
+    expect(pickQuery(close(item), { dragged: true })).toEqual({ filter: 'mouth' });
+    expect(pickQuery(close(item), { dragged: false })).toEqual({ filter: 'horse' });
+  });
+
+  it('water asks for the trough', () => {
+    for (const dragged of [false, true]) {
+      expect(pickQuery(close('water'), { dragged })).toEqual({ filter: 'trough' });
+    }
+  });
+
+  it.each(['fork', 'straw'])('%s asks for the bedding', (item) => {
+    for (const dragged of [false, true]) {
+      expect(pickQuery(close(item), { dragged })).toEqual({ filter: 'bedding' });
+    }
+  });
+
+  it.each(['dryWalk', 'wash', 'blanket'])('the item %s of the after-ride picks nothing', (item) => {
+    expect(pickQuery(close(item, { selection: 'afterRide' }), { dragged: false })).toBeNull();
+  });
+
+  it('a run picks nothing', () => {
+    expect(pickQuery(close('hand', { run: 'wash' }), { dragged: false })).toBeNull();
+    expect(pickQuery(state('close', { run: 'dryWalk' }), { dragged: true })).toBeNull();
+  });
+
+  it('every item of every selection has a query or is an after-ride item', () => {
+    for (const [selection, items] of Object.entries(SELECTION_ITEMS)) {
+      for (const item of items) {
+        const query = pickQuery(close(item, { selection }), { dragged: false });
+        if (selection === 'afterRide') expect(query).toBeNull();
+        else expect(query, item).not.toBeNull();
+      }
+    }
+  });
+});
+
+describe('isFoodPress', () => {
+  it.each(SELECTION_ITEMS.feed)('%s counts as food', (item) => {
+    expect(isFoodPress(close(item))).toBe(true);
+  });
+  it.each(['hand', 'fork', 'curry', 'wash'])('%s does not', (item) => {
+    expect(isFoodPress(close(item))).toBe(false);
+  });
+  it('is false without a state or in another view', () => {
+    expect(isFoodPress(null)).toBe(false);
+    expect(isFoodPress(state('aisle', { held: 'hay' }))).toBe(false);
   });
 });
 
@@ -32,6 +106,7 @@ describe('pointerAction', () => {
   it('a tap that hits nothing does nothing', () => {
     expect(pointerAction(state('aisle'), TAP, null)).toBeNull();
     expect(pointerAction(state('aisle'), TAP, undefined)).toBeNull();
+    expect(pointerAction(state('close'), TAP, null)).toBeNull();
   });
 
   it('a hit of another kind does nothing in the aisle', () => {
@@ -39,23 +114,75 @@ describe('pointerAction', () => {
   });
 
   it.each(['down', 'move', 'up', 'cancel', 'stroke'])(
-    '%s is not a tap and does nothing',
+    '%s is not a tap and does nothing in the aisle',
     (type) => {
       expect(pointerAction(state('aisle'), { type }, BOX_HIT)).toBeNull();
     },
   );
 
-  it.each(['close', 'editor', 'rideChoice', 'moveIn', 'help'])(
-    'the %s view does nothing for a tap (hits at the horse come with STA-016b)',
-    (view) => {
-      expect(pointerAction(state(view), TAP, BOX_HIT)).toBeNull();
-    },
-  );
+  it.each(['editor', 'rideChoice', 'moveIn', 'help'])('the %s view does nothing', (view) => {
+    expect(pointerAction(state(view), TAP, BOX_HIT)).toBeNull();
+    expect(pointerAction(state(view), TAP, PET_HIT)).toBeNull();
+  });
 
   it('does nothing for a broken hit or without a state', () => {
     expect(pointerAction(state('aisle'), TAP, { kind: 'box' })).toBeNull();
     expect(pointerAction(state('aisle'), TAP, { kind: 'box', box: 'x' })).toBeNull();
     expect(pointerAction(null, TAP, BOX_HIT)).toBeNull();
     expect(pointerAction(state('aisle'), null, BOX_HIT)).toBeNull();
+  });
+
+  describe('petting with the hand', () => {
+    it('a tap on the petting place pets with two strokes at the point', () => {
+      expect(pointerAction(state('close'), TAP, PET_HIT)).toEqual({
+        type: 'pet',
+        point: PET_HIT.point,
+        strokes: 2,
+      });
+    });
+
+    it('a tap acts even while the game is busy (a new tap jumps at once)', () => {
+      expect(pointerAction(state('close'), TAP, PET_HIT, { busy: true })).toEqual({
+        type: 'pet',
+        point: PET_HIT.point,
+        strokes: 2,
+      });
+    });
+
+    it('a stroke pets without a stroke of the symbol (the symbol follows the finger)', () => {
+      expect(pointerAction(state('close'), STROKE, PET_HIT, { busy: false })).toEqual({
+        type: 'pet',
+        point: PET_HIT.point,
+        strokes: 0,
+      });
+      expect(pointerAction(state('close'), STROKE, PET_HIT)).toEqual({
+        type: 'pet',
+        point: PET_HIT.point,
+        strokes: 0,
+      });
+    });
+
+    it('a stroke while busy does nothing (no snort at every way)', () => {
+      expect(pointerAction(state('close'), STROKE, PET_HIT, { busy: true })).toBeNull();
+    });
+
+    it('works with a selection open as long as the hand is held', () => {
+      expect(pointerAction(close('hand'), TAP, PET_HIT)).toMatchObject({ type: 'pet' });
+    });
+
+    it('does nothing for other hits, no hit, a held item or a run', () => {
+      expect(pointerAction(state('close'), TAP, { kind: 'spot', spot: 'neck', box: 3 })).toBeNull();
+      expect(pointerAction(state('close'), TAP, { kind: 'horse', box: 3 })).toBeNull();
+      expect(pointerAction(state('close'), TAP, null)).toBeNull();
+      expect(pointerAction(close('hay'), TAP, PET_HIT)).toBeNull();
+      expect(pointerAction(state('close', { run: 'wash' }), TAP, PET_HIT)).toBeNull();
+    });
+
+    it('does nothing for a pet hit without a point or for other event types', () => {
+      expect(pointerAction(state('close'), TAP, { kind: 'pet', box: 3 })).toBeNull();
+      for (const type of ['down', 'move', 'up', 'cancel', 'drop']) {
+        expect(pointerAction(state('close'), { type }, PET_HIT)).toBeNull();
+      }
+    });
   });
 });
