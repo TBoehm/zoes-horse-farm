@@ -559,6 +559,84 @@ describe('stable hook with an open screen (STA-016a)', () => {
   });
 });
 
+describe('spots and test selections of the stable (STA-016b)', () => {
+  const baseInfo = (over = {}) => ({
+    state: { view: 'close', box: 1, selection: null, held: 'hand', run: null },
+    veil: false,
+    switching: false,
+    lost: false,
+    level: 'low',
+    careBusy: false,
+    ghostBusy: false,
+    moveInRunning: false,
+    boxes: [],
+    names: [],
+    fronts: [],
+    anchors: null,
+    buttons: [],
+    ...over,
+  });
+  const debug = { cameraMoving: false, runPlaying: false, horses: {}, boxes: {}, assets: null };
+
+  it('snapshotStable passes the projected spots through and has null without them', () => {
+    const spots = { neck: { x: 1, y: 2, visible: true }, tail: null };
+    const snap = snapshotStable(baseInfo({ spots }), debug);
+    expect(snap.spots).toEqual(spots);
+    expect(snap.spots).not.toBe(spots);
+    expect(snapshotStable(baseInfo({ spots: null }), debug).spots).toBeNull();
+    expect(snapshotStable(baseInfo(), debug).spots).toBeNull();
+  });
+
+  function hooksWith(screenInfo) {
+    const target = {};
+    installTestHooks({
+      app: fakeApp({ stableScreen: screenInfo ? { info: () => screenInfo } : undefined }),
+      store: { get: () => ({}) },
+      inputMode: {},
+      target,
+    });
+    return target.__zhfTest;
+  }
+
+  it('stableTestSelection sets the content from a make function that builds the test file', () => {
+    const calls = [];
+    const hooks = hooksWith({
+      ...baseInfo(),
+      testSelection: (name, make) => calls.push([name, make]),
+      testSelectionLog: (name) => ({ asked: name }),
+    });
+    const content = { buttons: [{ id: 'one' }] };
+    expect(hooks.stableTestSelection('feed', content)).toBe(true);
+    const [name, make] = calls[0];
+    expect(name).toBe('feed');
+    const file = make({});
+    expect(file.available).toBe(true);
+    expect(typeof file.open).toBe('function');
+  });
+
+  it('stableTestSelection without content returns the log of that selection', () => {
+    const hooks = hooksWith({
+      ...baseInfo(),
+      testSelection: () => {},
+      testSelectionLog: (name) => ({ asked: name }),
+    });
+    expect(hooks.stableTestSelection('groom')).toEqual({ asked: 'groom' });
+  });
+
+  it('stableTestSelection rejects broken content before anything is replaced', () => {
+    const testSelection = vi.fn();
+    const hooks = hooksWith({ ...baseInfo(), testSelection, testSelectionLog: () => null });
+    expect(() => hooks.stableTestSelection('feed', { buttons: [{}] })).toThrow(/id/);
+    expect(testSelection).not.toHaveBeenCalled();
+  });
+
+  it('stableTestSelection is false/null without an open screen', () => {
+    const hooks = hooksWith(null);
+    expect(hooks.stableTestSelection('feed', { buttons: [] })).toBe(false);
+    expect(hooks.stableTestSelection('feed')).toBeNull();
+  });
+});
+
 describe('setLanguage hook (STA-016a)', () => {
   it('switches the language of the app', () => {
     const target = {};

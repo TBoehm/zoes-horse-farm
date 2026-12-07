@@ -1,7 +1,7 @@
 ---
 id: STA-016b
 title: Streicheln mit der Hand und Pflege-Rahmen – Hand am Zeiger, Auswahlen, vollständiger Pflege-Weg
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -176,143 +176,152 @@ Platz des ?-Buttons durch bis zu sechs Buttons von mindestens 64 × 64 Pixeln un
 
 ## Akzeptanzkriterien
 Streicheln:
-- [ ] Solange die Hand gewählt ist, folgt ein Hand-Symbol dem Zeiger im Bild (Regel 20; Nachweis:
+- [x] Solange die Hand gewählt ist, folgt ein Hand-Symbol dem Zeiger im Bild (Regel 20; Nachweis:
   Smoke stable-pet.spec.js).
-- [ ] Beim Streicheln reagiert das Pferd sichtbar mit der Bewegung „stupsen": Ohren entspannt, es
+- [x] Beim Streicheln reagiert das Pferd sichtbar mit der Bewegung „stupsen": Ohren entspannt, es
   stupst mit der Nase, beim Streicheln per Button wie mit der Hand (Regel 20; Nachweis: Smoke
   stable-pet.spec.js mit Bildern).
-- [ ] Solange die Hand gewählt ist, streichelt auch Ziehen über Hals und Schulter das Pferd, mit
+- [x] Solange die Hand gewählt ist, streichelt auch Ziehen über Hals und Schulter das Pferd, mit
   derselben Reaktion (Regel 20; Nachweis: Smoke stable-pet.spec.js).
-- [ ] Solange die Hand gewählt ist, genügt auch ein Tipp auf Hals oder Schulter: Das Spiel führt die
+- [x] Solange die Hand gewählt ist, genügt auch ein Tipp auf Hals oder Schulter: Das Spiel führt die
   Streichel-Bewegung dann an dieser Stelle sichtbar selbst aus, mit derselben Reaktion (Regeln 20,
   23; Nachweis: Smoke stable-pet.spec.js und Unit-Test stable-pointer.test.js).
-- [ ] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch streichelt: Die Bewegung beginnt
+- [x] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch streichelt: Die Bewegung beginnt
   an der neuen Stelle, und es wird nichts aufgestaut (Regel 23; Nachweis: Smoke stable-pet.spec.js).
-- [ ] Solange die Hand gewählt ist und kein Treffer an Hals oder Schulter vorliegt, bewirkt ein Tipp
+- [x] Solange die Hand gewählt ist und kein Treffer an Hals oder Schulter vorliegt, bewirkt ein Tipp
   auf das Pferd in der Nahansicht nichts; ein Tipp auf „Streicheln" streichelt weiter an der
   Streichel-Stelle wie in STA-016a (Regeln 20, 23; Nachweis: Smoke stable-pet.spec.js und Unit-Test
   stable-pointer.test.js).
-- [ ] Ziehen und Wischen mit dem Finger im Bild des Stalls scrollt die Seite nicht, zoomt sie nicht
+- [x] Ziehen und Wischen mit dem Finger im Bild des Stalls scrollt die Seite nicht, zoomt sie nicht
   und markiert keinen Text, geprüft im Browser beim Streicheln (Regeln 20, 23; Nachweis: Smoke
   stable-pet.spec.js).
 
 Rahmen der Auswahlen:
-- [ ] Ist der Inhalt einer Auswahl verfügbar, öffnet ihr Button die Auswahl. Eine offene Auswahl
+- [x] Ist der Inhalt einer Auswahl verfügbar, öffnet ihr Button die Auswahl. Eine offene Auswahl
   ersetzt die sieben Buttons und die Pfeile durch ihre eigenen Buttons und „Zurück"; es ist immer
   höchstens eine Auswahl offen (Regel 6; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
-- [ ] Auch bei offener Auswahl ist die Vorderwand der Box ausgeblendet: Das ganze Pferd bis zu den
+- [x] Auch bei offener Auswahl ist die Vorderwand der Box ausgeblendet: Das ganze Pferd bis zu den
   Hufen, die Krippe und die Tränke sind frei zu sehen (Regel 6; Nachweis: Smoke
   stable-selections.spec.js mit Test-Inhalt).
-- [ ] Solange eine Auswahl offen ist, sind die Pfeil-Buttons nicht zu sehen, und die Pfeiltasten
+- [x] Solange eine Auswahl offen ist, sind die Pfeil-Buttons nicht zu sehen, und die Pfeiltasten
   bewirken nichts (Regel 6; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
-- [ ] „Zurück" führt aus jeder Auswahl in die Nahansicht; am PC wirkt Esc bei offener Auswahl wie
+- [x] „Zurück" führt aus jeder Auswahl in die Nahansicht; am PC wirkt Esc bei offener Auswahl wie
   „Zurück" (Regel 7; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
-- [ ] Die Hand ist gewählt, wenn eine Auswahl geöffnet wird (bis das Kind dort etwas wählt) und wenn
+- [x] Die Hand ist gewählt, wenn eine Auswahl geöffnet wird (bis das Kind dort etwas wählt) und wenn
   eine Auswahl geschlossen wird (Regel 20; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt,
   Feld held).
-- [ ] Bei offener Auswahl läuft keine Musik; die leise Stall-Atmosphäre ist weiter zu hören (Regel
+- [x] Bei offener Auswahl läuft keine Musik; die leise Stall-Atmosphäre ist weiter zu hören (Regel
   35; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
-- [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist bei offener Auswahl kein Button verdeckt,
+- [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist bei offener Auswahl kein Button verdeckt,
   abgeschnitten oder nur durch Scrollen erreichbar, und weder Buttons noch Name oder
   Bedürfnis-Symbole verdecken das Pferd, das Maul, die Krippe, die Tränke oder den Boden der Box,
   bei Pferd und Pony. Der Rahmen hat dabei Platz für sechs Buttons von mindestens 64 × 64 Pixeln
   und „Zurück" (Regel 36; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt bei 568 × 320).
-- [ ] Mit eingeschalteten Testhaken nennt der Stall auch die Buttons einer offenen Auswahl mit
+- [x] Mit eingeschalteten Testhaken nennt der Stall auch die Buttons einer offenen Auswahl mit
   Kennung, Lage, Größe und der Angabe „ausgegraut" (Regel 36; Nachweis: Smoke
   stable-selections.spec.js mit Test-Inhalt).
 
 Gemeinsamer Pflege-Weg:
-- [ ] Für jede Reaktion der Pflege aus der Liste der Architektur ist festgelegt, welche Bewegung,
+- [x] Für jede Reaktion der Pflege aus der Liste der Architektur ist festgelegt, welche Bewegung,
   welches Geräusch und welcher kurze Text dazu gehören; keine Reaktion ist ohne Zuordnung, und jeder
   dieser Texte liegt auf Deutsch und Englisch vor (Regeln 15, 34, SRT-Regel 6; Nachweis: Unit-Test
   reactions.test.js).
-- [ ] Fest zugeordnet ist der zufriedenen Reaktion die zufriedene Haltung (Ohren entspannt,
+- [x] Fest zugeordnet ist der zufriedenen Reaktion die zufriedene Haltung (Ohren entspannt,
   glänzendes Fell) mit Schnauben und Wiehern (Regeln 17, 34; Nachweis: Unit-Test
   reactions.test.js).
-- [ ] Fest zugeordnet sind außerdem beim Füttern und Tränken: dem Fressen das Kauen mit
+- [x] Fest zugeordnet sind außerdem beim Füttern und Tränken: dem Fressen das Kauen mit
   Kau-Geräusch; dem Trinken an der aufgefüllten Tränke die Trink-Bewegung mit Wasser-Geräusch; der
   Reaktion „satt" die Bewegung „satt" ohne Kau-Geräusch (Regeln 16, 18, 34; Nachweis: Unit-Test
   reactions.test.js).
-- [ ] Fest zugeordnet sind außerdem beim Putzen: Fällt bei einem Strich Schmutz ab, sind das Bürsten
+- [x] Fest zugeordnet sind außerdem beim Putzen: Fällt bei einem Strich Schmutz ab, sind das Bürsten
   und der abfallende Schmutz zu hören, und an der getroffenen Stelle ist Staub zu sehen. Bei einem
   Strich an einer schon fertigen Stelle gibt es keinen Staub und kein Geräusch von abfallendem
   Schmutz (Regeln 19, 34; Nachweis: Unit-Test reactions.test.js).
-- [ ] Fest zugeordnet sind außerdem bei der Box: dem Einstreuen das Rascheln von Stroh und fliegende
+- [x] Fest zugeordnet sind außerdem bei der Box: dem Einstreuen das Rascheln von Stroh und fliegende
   Strohhalme an der getroffenen Stelle; dem Ausmisten fliegende Strohhalme an der getroffenen Stelle
   (Regeln 21, 34; Nachweis: Unit-Test reactions.test.js).
-- [ ] Nach jeder Pflege-Aktion zeigt der Stall ohne neues Öffnen den gespeicherten Stand: am Pferd,
+- [x] Nach jeder Pflege-Aktion zeigt der Stall ohne neues Öffnen den gespeicherten Stand: am Pferd,
   an Krippe und Tränke, an der Box und an den Bedürfnis-Symbolen der Nahansicht. Geprüft mit einer
   vorgegebenen Pflege-Aktion, die den Spielstand ändert (Regeln 15, 21; Nachweis: Smoke
   stable-selections.spec.js mit Test-Inhalt).
-- [ ] Meldet eine Pflege-Aktion, dass sie das letzte offene Bedürfnis erfüllt hat, reagiert das
+- [x] Meldet eine Pflege-Aktion, dass sie das letzte offene Bedürfnis erfüllt hat, reagiert das
   Pferd sichtbar und hörbar zufrieden: Ohren entspannt, Schnauben, für einige Sekunden glänzendes
   Fell, Wiehern. Geprüft mit einer vorgegebenen Antwort der Pflege (Regel 17; Nachweis: Unit-Test
   care-runner.test.js mit vorgegebener Antwort der Pflege und Smoke stable-selections.spec.js mit
   Test-Inhalt).
-- [ ] Erfüllt der Start eines Ablaufs (Trockenführen, Abspritzen) das letzte offene Bedürfnis, kommt
+- [x] Erfüllt der Start eines Ablaufs (Trockenführen, Abspritzen) das letzte offene Bedürfnis, kommt
   die zufriedene Reaktion nicht beim Start, sondern erst, wenn das Ende oder der Abbruch des Ablaufs
   gemeldet ist und das Pferd wieder in seiner Box steht. Geprüft mit einer vorgegebenen Antwort der
   Pflege (Regel 17; Nachweis: Unit-Test care-runner.test.js mit vorgegebener Antwort der Pflege und
   Smoke stable-selections.spec.js mit Test-Inhalt).
-- [ ] Die zufriedene Reaktion lässt sich auch ohne Pflege-Aktion auslösen und sieht und klingt dann
+- [x] Die zufriedene Reaktion lässt sich auch ohne Pflege-Aktion auslösen und sieht und klingt dann
   genauso wie nach einer Pflege-Aktion. Sie meldet ihr Ende, sobald ihre Bewegung vorbei ist.
   Geprüft mit einem Test-Aufruf (Regeln 17, 27; Nachweis: Unit-Test care-runner.test.js und Smoke
   stable-selections.spec.js mit Test-Inhalt).
-- [ ] Mit eingeschalteten Testhaken gibt der Stall die zufriedene Reaktion so lange als laufende
+- [x] Mit eingeschalteten Testhaken gibt der Stall die zufriedene Reaktion so lange als laufende
   Bewegung an, wie ihre Bewegung dauert; das Ausklingen des Glanzes zählt nicht dazu. Geprüft mit
   einer vorgegebenen Dauer (Regel 17; Nachweis: Unit-Test care-runner.test.js mit vorgegebener
   Dauer).
-- [ ] Beim Abspritzen ist beim Start der Aktion noch kein Wasser zu hören. Das Wasser-Geräusch ist
+- [x] Beim Abspritzen ist beim Start der Aktion noch kein Wasser zu hören. Das Wasser-Geräusch ist
   durchgehend zu hören, solange der Wasserstrahl als laufend gemeldet ist; spätestens eine Sekunde
   nach der Meldung seines Endes ist kein Wasser mehr zu hören. Geprüft mit vorgegebenen Meldungen
   (Regel 34; Nachweis: Unit-Test care-runner.test.js mit vorgegebenen Meldungen).
-- [ ] Wird beim Abspritzen kein Beginn des Wasserstrahls gemeldet (Abbruch, bevor Wasser fließt),
+- [x] Wird beim Abspritzen kein Beginn des Wasserstrahls gemeldet (Abbruch, bevor Wasser fließt),
   ist kein Wasser-Geräusch zu hören. Geprüft mit vorgegebenen Meldungen (Regel 34; Nachweis:
   Unit-Test care-runner.test.js mit vorgegebenen Meldungen).
-- [ ] Erfüllt eine Pflege-Aktion eine Einzugs-Bedingung, wird das genau einmal zur Ankündigung
+- [x] Erfüllt eine Pflege-Aktion eine Einzugs-Bedingung, wird das genau einmal zur Ankündigung
   weitergemeldet, mit den betroffenen Boxen. Der Stall bleibt dabei ohne Unterbrechung bedienbar,
   auch solange es noch keine Ankündigung gibt. Geprüft mit einer vorgegebenen Antwort der Pflege
   (Regel 26; Nachweis: Unit-Test care-runner.test.js mit vorgegebener Antwort der Pflege und Smoke
   stable-selections.spec.js mit Test-Inhalt).
-- [ ] Erfüllt der Start eines Ablaufs (Trockenführen, Abspritzen) eine Einzugs-Bedingung, wird das
+- [x] Erfüllt der Start eines Ablaufs (Trockenführen, Abspritzen) eine Einzugs-Bedingung, wird das
   sofort mit dem Start weitergemeldet, nicht erst am Ende des Ablaufs; aufgeschoben wird nur die
   zufriedene Reaktion. Geprüft mit einer vorgegebenen Antwort der Pflege (Regeln 17, 26; Nachweis:
   Unit-Test care-runner.test.js mit vorgegebener Antwort der Pflege).
 
 Symbol am Zeiger:
-- [ ] Das Symbol am Zeiger lässt sich für jedes der fünf Futter, jedes der sechs Werkzeuge, die
+- [x] Das Symbol am Zeiger lässt sich für jedes der fünf Futter, jedes der sechs Werkzeuge, die
   Mistgabel und das Stroh zeigen und folgt dann dem Zeiger im Bild; es fängt keinen Tipp ab.
   Geprüft mit einem Test-Inhalt für eine Auswahl (Regeln 20, 23; Nachweis: Smoke
   stable-selections.spec.js mit Test-Inhalt).
-- [ ] Nach einem Tipp führt das Symbol am Zeiger eine vorgegebene Zahl Striche an der angetippten
+- [x] Nach einem Tipp führt das Symbol am Zeiger eine vorgegebene Zahl Striche an der angetippten
   Stelle sichtbar selbst aus, einen nach dem anderen. Bis der letzte Strich ausgeführt ist, gibt der
   Stall an, dass das Spiel eine Bewegung ausführt. Geprüft mit einem Test-Inhalt für eine Auswahl
   (Regel 23; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
-- [ ] Kommt ein neuer Tipp, während das Symbol am Zeiger noch Striche ausführt, springt die Bewegung
+- [x] Kommt ein neuer Tipp, während das Symbol am Zeiger noch Striche ausführt, springt die Bewegung
   sofort zur neuen Stelle und beginnt dort; nichts wird aufgestaut. Geprüft mit einem Test-Inhalt
   für eine Auswahl (Regel 23; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
 
 Absturzschutz bei offener Auswahl:
-- [ ] Nach einer Wiederherstellung der 3D-Darstellung ist auch eine offene Auswahl wieder da und
+- [x] Nach einer Wiederherstellung der 3D-Darstellung ist auch eine offene Auswahl wieder da und
   bedienbar, mit derselben Box (Regel 10; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
-- [ ] Geht die 3D-Darstellung verloren und kommt zurück, erfährt der Inhalt einer Auswahl von
+- [x] Geht die 3D-Darstellung verloren und kommt zurück, erfährt der Inhalt einer Auswahl von
   beidem. Von der Wiederherstellung erfährt er auch dann, wenn seine Auswahl inzwischen geschlossen
   ist, weil ein Ablauf durch den Verlust endete. Geprüft mit einem Test-Inhalt für eine Auswahl
   (Regeln 10, 17; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
-- [ ] Geht die 3D-Darstellung verloren, während ein Ablauf als laufend gemeldet ist, beendet der
+- [x] Geht die 3D-Darstellung verloren, während ein Ablauf als laufend gemeldet ist, beendet der
   Stall ihn nicht von sich aus: Ansicht, Auswahl und Ablauf bleiben, bis der Inhalt der Auswahl das
   Ende verlangt. Geprüft mit einem Test-Inhalt für eine Auswahl (Regeln 10, 22; Nachweis: Smoke
   stable-selections.spec.js mit Test-Inhalt).
 
 Körperstellen:
-- [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat verdecken in der Nahansicht weder Buttons noch
+- [x] Bis hinunter zu 568 × 320 Pixeln im Querformat verdecken in der Nahansicht weder Buttons noch
   Name oder Bedürfnis-Symbole eine Körperstelle aus Regel 19. Das gilt mit und ohne offene Auswahl
   und für Pferd und Pony, geprüft mit dem echten Layout, der Kamera aus STA-013a und den
   Bildschirm-Koordinaten der Körperstellen im Testhaken (Regel 36; Nachweis: Smoke
   stable-pet.spec.js bei 568 × 320, offene Auswahl mit Test-Inhalt).
-- [ ] Mit eingeschalteten Testhaken nennt der Stall zusätzlich die Lage jeder Körperstelle auf dem
+- [x] Mit eingeschalteten Testhaken nennt der Stall zusätzlich die Lage jeder Körperstelle auf dem
   Bildschirm, an der ein Tipp genau diese Stelle trifft (Regel 36; Nachweis: Smoke
   stable-pet.spec.js).
+
+## Offene Punkte
+- Optik (Größe und Bewegung des Hand-Symbols, Stupsen, Staub und Stroh) nimmt Zoe am echten Gerät ab.
+- Timing-Smokes (P5, G2, G3, W8) laufen mit Software-Rendering; die Grenzen sind großzügig gewählt, bei Flackern zuerst die Messwerte im Anhang der Mini-Spec prüfen.
+- (Review 2026-12-07, medium) Der automatische Bürstenstrich springt am Anfang und Ende um einen halben Strich.
+- (Review 2026-12-07, medium) Dunkle Symbole der Pflegesachen sind auf dunklem Fell schwer zu sehen.
+- (Review 2026-12-07, medium) Eine gewählte Pflegesache zeigt bei Touch keinen sichtbaren Auswahl-Zustand.
+- (Review 2026-12-07, medium) Der W8-Smoke prüft nur die ersten 3 s des Laufs.
+- (Review 2026-12-07, important) Während eines Pflege-Laufs gibt es bei Touch keinen „Zurück"-Knopf; entschieden wird das in STA-020 (Notiz dort).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 6, 7, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26,
@@ -341,7 +350,7 @@ Körperstellen:
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [x] Quality Gates grün, Review ohne blocker/major
+- [x] Konzept/Doku nachgezogen
 - [ ] PR/MR gemerged

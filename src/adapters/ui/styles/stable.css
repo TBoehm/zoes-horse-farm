@@ -408,6 +408,18 @@
 
 /* STA-016b: petting with the hand, frame of the selections */
 
+/* The buttons of an open selection stand in the cells of the layout (inline left/top/size from
+   selections.js); the strip itself keeps the size of the seven buttons it replaces */
+.stable-slot-strip[data-selection] > .stable-btn {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+/* The symbol of the held item at the pointer: the finger or cursor stays visible next to it */
+.stable-ghost[data-item] {
+  opacity: 0.95;
+}
+
 /* STA-017: size choice and "Next" after a move-in */
 .stable-btn-continue {
   flex-direction: row;

@@ -443,6 +443,9 @@ stehen im PR.
 - Mit available=true zeigt der Stall das Bedürfnis wieder („verschwitzt" und die schmutzige Box: Symbol, Schweiß, schmutzige Einstreu); Anzeige-Regel aus
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
   `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020.
+- (aus dem Review von STA-016b, 2026-12-07) Während eines Pflege-Laufs (Waschen, Trockenführen) blendet die Stall-Leiste
+  alle Knöpfe aus; bei Touch fehlt dann ein „Zurück". Bei der Umsetzung entscheiden, ob der Lauf einen eigenen
+  Abbruch-Knopf bekommt; die Entscheidung steht datiert hier.
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

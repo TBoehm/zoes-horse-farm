@@ -1767,6 +1767,38 @@ Festlegungen zum Einzug ohne Animation (STA-022a, Mini-Spec
   prüft der Smoke über `__zhfTest.go('stable', { entry })` aus dem Hauptmenü; `stableEnter` setzt
   einen offenen Stall voraus, dessen Öffnen die Einzüge schon verbraucht hat.
 
+Festlegungen zu Streicheln mit der Hand und Pflege-Rahmen (STA-016b, Mini-Spec
+`docs/specs/pferdestall/STA-016b-streicheln-hand.md`; additiv zum Vertrag oben):
+
+- `selections.js`: `createSelectionsFrame({ factories, deps, slot }) → { available(name),
+  show(state, layout), notify(msg), cancelRun(name), replace(name, make), dispose() }`. Der Rahmen
+  erzeugt die vier Auswahl-Dateien einmal mit `deps` und öffnet bei `view === 'close'` und
+  `selection !== null` genau diese Datei mit einem Platz, der den Platz `strip` umhüllt: Der n-te
+  angelegte Button steht in `layout.cells[n]` (höchstens sechs, ein siebter wirft), am Streifen steht
+  `data-selection`, solange die Auswahl offen ist. Schließen: `close()` der Datei, dann `clear()` des
+  Platzes. `notify` erreicht alle vier Dateien, offen oder nicht; `cancelRun(name)` nur die Datei der
+  Auswahl, die offen war.
+- `deps` (additiv): `gesture.on(type, fn) → off` liefert `tap`, `stroke`, `drop`, `cancel` aus
+  `stroke-gesture.js` mit dem Ziel schon aufgelöst (Filter aus `stable-pointer.js`); der Bildschirm
+  leitet sie nur bei offener Auswahl, ohne Ablauf und mit gewähltem Futter oder Werkzeug weiter (die
+  Hand streichelt der Bildschirm selbst). Ziehen ab einem Button: `deps.pointer.registerDragStart(el,
+  item)` mit der Kennung des Items; ein `down` mit `button` sendet sofort `{ type: 'pick', item }`.
+- `stable-pointer.js`: `pickQuery(state, { dragged })` ersetzt `pickFilterFor`: Gasse `box`;
+  Nahansicht ohne Ablauf je `held`: Hand `pet`, Werkzeug `spot` mit `tool`, Heu, Hafer, Karotte, Apfel
+  gezogen `mouth`, angetippt `horse`, Wasser `trough`, Mistgabel und Stroh `bedding`; sonst `null`.
+  `pointerAction(state, event, hit, { busy })` liefert zusätzlich `{ type: 'pet', point, strokes }`.
+- `care-runner.js`: `run(action, box, point, { outcome })` (`outcome` ersetzt `careFor`, nur der
+  Test-Inhalt), `content(box, { done })`, `runEnded()`, `waterOn()`, `waterOff()`,
+  `onNewHorses(fn) → off`, `update(dt)`, `cancel()`, `busy`; `deps.burst(kind, point)` additiv.
+  `reactions.js` hat zusätzlich den Schlüssel `content` (zufriedene Reaktion) und optional `sfxAtS`
+  (Startzeit je Klang in s).
+- `drag-ghost.js`: `hold(item)`, `follow(x, y)`, `unfollow()`, `stroke(point, { strokes })`,
+  `cancel()`, `update(dt)`, `busy`. Ein Strich = ein Weg von `TUNING.stable.autoStrokeS` (STA-016a:
+  hin und zurück); Streicheln führt zwei Striche aus (hin und zurück, im Bild wie bisher).
+- Testhaken: `spots` = `{ [spot]: project(p) | null }` aus `spotPoints(state.box)`.
+  `stableTestSelection(name, content)` setzt einen Test-Inhalt aus `platform/test-selection.js`
+  (neu, nur STA-016b; Format in der Mini-Spec); ohne `content` liefert es dessen Protokoll.
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,
