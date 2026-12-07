@@ -423,7 +423,10 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     zu lange Eingabe wird nicht übernommen, es gilt der letzte gültige Name. Vorgabe-Aussehen:
     Brauner mit Stern. Der Pferdename erscheint im Hauptmenü und in der Ergebnisanzeige. Name,
     Fellfarbe und Kopfabzeichen werden im Stall ([Pferdestall](../pferdestall/concept.md)) je Pferd
-    in „Aussehen/Name" geändert (der Eintrag „Mein Pferd" im Hauptmenü entfällt).
+    in „Aussehen/Name" geändert (der Eintrag „Mein Pferd" im Hauptmenü entfällt). Zusätzlich hat
+    jedes Pferd eine Größe (Pferd oder Pony); sie wird im Stall bei der Gestaltung des Pferdes
+    gewählt, ist rein optisch und gilt in allen Modi (Pferd: Widerristhöhe etwa 1,65 m, Pony etwa
+    1,40 m; Stall-Regeln 11 und 12).
 
 ### Fortschritt und Speicherung
 

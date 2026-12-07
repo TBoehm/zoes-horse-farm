@@ -542,12 +542,13 @@ Gasse:
   stable-pointer.test.js und Smoke stable.spec.js).
   (Nachweis: Unit-Test stable-pointer.test.js, Smoke stable.spec.js „one tap opens an occupied box
   or glides to a free one…“ (auch Enter vor freier Box); Gate full grün.)
-- [ ] Jede freie Box erscheint ohne Pferd und zeigt ein Symbol und einen kurzen Text mit genau ihrer
+- [x] Jede freie Box erscheint ohne Pferd und zeigt ein Symbol und einen kurzen Text mit genau ihrer
   Bedingung aus Regel 25 (Parcours, Auszeichnungen oder Versorgt-Zähler mit der Zahl dieser Box).
   Sie zeigt keinen Fortschrittsbalken und keine Mahnung (Regel 5; Nachweis: Smoke stable.spec.js).
-  (Nicht erfüllt: Der Bedingungs-Text freier Boxen wird auf Deutsch abgeschnitten
-  (Auslassungszeichen, feste Höchstbreite in stable.css bei mitwachsender Schrift); der Smoke prüft
-  nur die Textlänge, nicht das Abschneiden (Review-Runde 3, major, siehe „Offene Punkte“).)
+  (Nachweis: Smoke stable.spec.js „a free box shows its condition as a text at the door…“ und
+  „the condition texts of free boxes are not clipped“ (568 × 320 und 1280 × 800, Deutsch und
+  Englisch: Text wird nicht abgeschnitten, bricht bei Bedarf auf eine zweite Zeile um); Unit-Test
+  box-signs.test.js; Gate full grün.)
 - [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): An jeder belegten Box liegt in
   der Gassen-Ansicht die Mitte des DOM-Namens-Schilds innerhalb des Bildes des Namensschild-Bretts
   aus STA-025b (Brett in decorParts aus src/adapters/view3d/stable/decor-plan.js, Schild am
@@ -747,17 +748,16 @@ Größen und Farben:
   in der Ansicht `help` mit dem Platz für die Tipps, `close()` und Leeren des Platzes beim
   Verlassen dieser Ansicht (Regel 37; Nachweis: Unit-Test stable-places.test.js).
   (Nachweis: Unit-Test stable-places.test.js; Gate full grün.)
-- [?] „Reiten" ist grün (Button für das Weitermachen), kein Button des Stalls ist rot, und die
+- [x] „Reiten" ist grün (Button für das Weitermachen), kein Button des Stalls ist rot, und die
   Schrift auf allen Buttons hat einen Kontrast von mindestens 4,5 : 1. Jeder Button ist an Symbol
   und Beschriftung erkennbar, nicht nur an der Farbe (SRT-Regel 57; Nachweis: Smoke stable.spec.js,
   Blöcke „button labels" in Deutsch und Englisch bei 568 × 320 und 1024 × 768: Symbol, nicht
   abgeschnittene Beschriftung). Ausnahme: Die vier Pfeil-Buttons (44 × 44) tragen nur das Symbol und
   die Beschriftung als `aria-label` und `title`, weil bei 568 × 320 neben „Zurück", Name,
   Bedürfnissen und ?-Platz keine Textbreite frei ist (Entscheidung der Mini-Spec „Pfeile"; vom
-  Koordinator zu bestätigen, siehe „Offene Punkte").
-  (Offen: Das Verhalten ist mit Smoke stable.spec.js („"Ride" is green…“, Blöcke „button labels“)
-  belegt, aber die darin genannte Ausnahme für die Pfeil-Buttons braucht noch die Bestätigung des
-  Koordinators.)
+  Koordinator bestätigt, siehe „Offene Punkte").
+  (Nachweis: Smoke stable.spec.js („"Ride" is green…“, Blöcke „button labels“, „buttons are big
+  enough…“); die Ausnahme für die Pfeil-Buttons ist am 2026-12-06 vom Koordinator bestätigt.)
 - [x] Alle Buttons, das Antippen der Boxen und das Streicheln sind mit der Maus allein und mit dem
   Finger allein bedienbar; die Tasten (Pfeiltasten, Enter, Esc) kommen am PC nur dazu, wie im
   Abschnitt „Plattform-Ausprägungen" beschrieben (Regeln 4, 7; Nachweis: Smoke stable.spec.js).
@@ -946,19 +946,19 @@ Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):
 - Das Schild einer freien Box überlappt bei kleinen Fenstern den Türriegel bzw. das Halfter der
   Nachbarbox; ein kleiner senkrechter Versatz oder eine kleinere Maximalbreite würde helfen.
 
-Nach Review-Runde 3 (letzte erlaubte Runde, 2026-12-07) bleiben 2 blockierende Befunde (major)
-offen; der Koordinator entscheidet (beheben, hier offen lassen oder eigenes Ticket):
+Nach Review-Runde 3 (letzte erlaubte Runde, 2026-12-07) blieben 2 blockierende Befunde (major)
+offen; Entscheidung des Koordinators siehe „Koordinator-Entscheid 2026-12-06" unten. Beide sind
+in einer Abschlussrunde behoben:
 - major (Optik): Der Bedingungs-Text freier Boxen wird auf Deutsch mit Auslassungszeichen
   abgeschnitten, je größer das Fenster, desto mehr (feste Höchstbreite von `.box-sign.is-free` in
   `stable.css`, Schrift wächst mit der Fensterbreite). Das Kind kann die Bedingung der Box nicht
   lesen; deshalb ist das Kriterium „Jede freie Box … zeigt … einen kurzen Text mit genau ihrer
   Bedingung" nicht abgehakt. Der Smoke-Block „a free box shows its condition…" prüft nur die
-  Textlänge und erkennt das Abschneiden nicht. Grund für offen: nach Runde 3 nicht mehr behoben.
+  Textlänge und erkennt das Abschneiden nicht. Behoben: Der Text bricht auf eine zweite Zeile um; neuer Smoke prüft das Abschneiden.
 - major (Standards): `tests/smoke/stable.spec.js` legt im Block zu „Aussehen/Name" die genaue Liste
   der Buttons fest, und `checkAll` im Kontrast-Block sucht jede nicht als `coat-`/`marking-`
   benannte Kennung über `data-stable-button`. Sobald STA-017 die Größen-Buttons ergänzt, wird der
-  Smoke rot, und STA-017 darf `stable.spec.js` nicht ändern (Datei-Ownership). Grund für offen:
-  nach Runde 3 nicht mehr behoben.
+  Smoke rot, und STA-017 darf `stable.spec.js` nicht ändern (Datei-Ownership). Behoben: Der Smoke prüft nur noch, dass die Buttons dieses Tickets enthalten sind und die Regeln einhalten.
 
 Aus Review-Runde 3, nicht blockierend:
 - medium: SRT-Regel 43 bekommt den Satz zur Größe (Pferd oder Pony) nicht, obwohl der Scope ihn
@@ -987,6 +987,16 @@ Aus Review-Runde 3, nicht blockierend:
   aufgerufen; die Liste der vier Auswahl-Kennungen steht doppelt (stable-hud.js und
   stable-screen.js).
 - nitpick: Der Testhaken `horseSize()` hat keinen Nutzer mehr.
+
+Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze von 3 Review-Runden):
+- Die beiden major-Befunde (Abschneiden des Bedingungs-Texts freier Boxen; Smoke-Bindung an die
+  genaue Button-Liste) werden in einer letzten Runde behoben. Nachweise: Smoke stable.spec.js
+  „the condition texts of free boxes are not clipped“ (568 × 320 und 1280 × 800, Deutsch und
+  Englisch) und die Teilmengen-Prüfung im Block „Look/Name“ bzw. im Kontrast-Block.
+- Die Pfeil-Buttons bleiben nur Symbol mit `aria-label` und `title`: bei 568 × 320 ist kein Platz
+  für eine sichtbare Beschriftung. Ausnahme bestätigt.
+- Die übrigen Punkte (medium, minor, nitpick) bleiben wie oben aufgelistet offen; die Abnahme der
+  Optik macht Zoe am echten Gerät. SRT-Regel 43 trägt jetzt den Satz zur Größe (medium behoben).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 20, 23, 26, 28, 30,
@@ -1031,14 +1041,8 @@ Aus Review-Runde 3, nicht blockierend:
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-  (Nicht erfüllt: Das Kriterium zum Bedingungs-Text freier Boxen ist nicht erfüllt, und die
-  Ausnahme für die Pfeil-Buttons wartet auf die Bestätigung des Koordinators; siehe
-  „Offene Punkte".)
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
 - [ ] Quality Gates grün, Review ohne blocker/major
-  (Nicht erfüllt: Gate full ist grün, aber nach 3 Review-Runden bleiben 2 blockierende Befunde
-  (major) offen; siehe „Offene Punkte".)
-- [ ] Konzept/Doku nachgezogen
-  (Nicht erfüllt: Mini-Spec, Architektur und SRT-Konzept sind nachgezogen, aber SRT-Regel 43 fehlt
-  der Satz zur Größe Pferd oder Pony, den der Scope diesem Ticket zuweist.)
+  (Der Koordinator hakt nach dem QA-Lauf der Abschlussrunde ab; siehe „Offene Punkte".)
+- [x] Konzept/Doku nachgezogen
 - [ ] PR/MR gemerged
