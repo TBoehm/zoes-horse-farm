@@ -1,7 +1,7 @@
 ---
 id: STA-021
 title: 'Reiten mit dem gewählten Pferd – Satteln, Wahl, „Zum Stall"'
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -418,7 +418,10 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 
 Nachweise je Kriterium: Mini-Spec `docs/specs/pferdestall/STA-021-reiten-gewaehltes-pferd.md`, Anhang
 (Tabelle Kriterium → Testtitel in `tests/smoke/stable-ride.spec.js`, `courses.spec.js`, `ride.spec.js`,
-`ride-choice.test.js`). Stand 2026-12-07, nach Review-Runde 1. Medium und kleiner, für Zoes Tablet:
+`ride-choice.test.js`). Stand 2026-12-07: drei Review-Runden (Code, Standards, Optik), nach Runde 3
+keine blocker/major. Die Punkte unten stammen aus den Runden 1 und 2; die nicht blockierenden Punkte
+der Runde 3 lagen bei der Abnahme nicht vor und trägt der Koordinator nach. Medium und kleiner, für
+Zoes Tablet:
 
 - Symbole der Wahl (Fahne auf dem Grün, Sonne) sind klein bzw. blass; in der Wahl vergrößert (Werte im Anhang
   der Mini-Spec), hellere Symbolfarbe nur auf Zoes Tablet beurteilen. Auf dem Tablet (1024 × 768) sind die
@@ -446,7 +449,13 @@ Nachweise je Kriterium: Mini-Spec `docs/specs/pferdestall/STA-021-reiten-gewaehl
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: je Kriterium in der Klammer; Smoke
+  stable-ride.spec.js, courses.spec.js, ride.spec.js, Unit-Tests ride-choice.test.js,
+  ride-origin.test.js, care-display.test.js; Gate full grün am 2026-12-07)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Gate full grün – lint, format, test,
+  build, smoke; 3 Review-Runden mit frischen Opus-Reviewern (Code, Standards, Optik), danach 0
+  blocker/major)
+- [x] Konzept/Doku nachgezogen (Nachweis: SRT-Konzept Regeln 35, 38, 40, 54, 55; Architektur
+  `docs/specs/pferdestall/architecture.md` Festlegungen STA-021; Mini-Spec
+  `docs/specs/pferdestall/STA-021-reiten-gewaehltes-pferd.md`)
 - [ ] PR/MR gemerged
