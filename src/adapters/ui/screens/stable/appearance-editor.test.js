@@ -138,12 +138,12 @@ describe('appearance editor (head target)', () => {
     expect(setCare).toHaveBeenLastCalledWith({ head: 'camera' });
   });
 
-  it('sets the target again after each choice, as a safeguard after the reconcile', () => {
+  it('does not touch the head target on a choice: the reconcile keeps it', () => {
     const { editor, slot, setCare } = setup();
     editor.open(slot);
     setCare.mockClear();
     btn(slot, 'size', 'horse').click();
-    expect(setCare).toHaveBeenLastCalledWith({ head: 'camera' });
+    expect(setCare).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -178,6 +178,49 @@ describe('appearance editor (head target)', () => {
       editor.close();
     }).not.toThrow();
     expect(setCare).not.toHaveBeenCalled();
+  });
+});
+
+describe('appearance editor (front view of the head)', () => {
+  const preview = (slot) => slot.el.querySelector('.head-preview svg');
+
+  it('shows the current coat, marking and size as a head picture', () => {
+    const { editor, slot } = setup();
+    editor.open(slot);
+    expect(preview(slot).dataset).toMatchObject({
+      coat: 'palomino',
+      marking: 'blaze',
+      size: 'pony',
+    });
+    expect(preview(slot).querySelector('[data-marking-shape="blaze"]')).not.toBeNull();
+  });
+
+  it.each(['none', 'star', 'blaze', 'snip'])(
+    'shows the marking %s at once after the choice',
+    (m) => {
+      const { editor, slot } = setup();
+      editor.open(slot);
+      btn(slot, 'marking', m).click();
+      expect(preview(slot).dataset.marking).toBe(m);
+      expect(preview(slot).querySelectorAll('[data-marking-shape]')).toHaveLength(
+        m === 'none' ? 0 : 1,
+      );
+    },
+  );
+
+  it('follows coat and size choices and keeps the marking', () => {
+    const { editor, slot } = setup();
+    editor.open(slot);
+    btn(slot, 'coat', 'black').click();
+    btn(slot, 'size', 'horse').click();
+    expect(preview(slot).dataset).toMatchObject({ coat: 'black', size: 'horse', marking: 'blaze' });
+  });
+
+  it('is removed with the panel', () => {
+    const { editor, slot } = setup();
+    editor.open(slot);
+    editor.close();
+    expect(slot.el.querySelector('.head-preview')).toBeNull();
   });
 });
 

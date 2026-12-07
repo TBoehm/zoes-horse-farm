@@ -6,9 +6,12 @@
 // panel is the place `slot` of the screen. Two versions, read from `flow.state().editorMode` when
 // the view opens: `edit` (from the close view) creates "Back" (id `editorBack`, sends `back`);
 // `afterMoveIn` (rule 26) creates only "Next" (id `editorContinue`, sends `editorDone`; Esc acts as
-// `back` = "Next" in the flow). While the view is open the horse is asked to look at the child
-// (head target `camera`), so that the markings on its forehead can be seen; on close the head
-// target of the stock is set again.
+// `back` = "Next" in the flow). A front view of the head (`head-preview.js`) next to the name shows
+// the chosen coat and marking at once, because the stable horses stand in profile and the markings
+// cannot be seen on the 3D horse (architecture R11). While the view is open the horse is also asked
+// to look at the child (head target `camera`); the 3D head follows once STA-011 moves the head,
+// until then it stays in profile. The target is set when the view opens (the reconcile keeps it);
+// on close the head target of the stock is set again.
 //
 // deps: { box(), horse(), service: { renameHorse, setAppearance, horseView }, scene: { horse },
 //   flow: { state, send }, reconcile(), t, h }. The size, coat and marking lists come from the
@@ -21,16 +24,19 @@ import {
 } from '../../../../application/horse-service.js';
 import { rosterTargets } from '../../../view3d/stable/stable-horses.js';
 import { choiceGroup } from '../../settings-screen.js';
+import { headPreviewMarkup } from './head-preview.js';
 
 export function createAppearanceEditor(deps) {
   const { service, flow, reconcile, t, h } = deps;
   let slot = null;
   let input = null;
   let openBox = null;
+  let look = null;
+  let preview = null;
 
   // The horse of the opened box looks at the child (`head`: 'camera') or goes back to the target
-  // of the stock. The target is set again after each reconcile as a safeguard; the reconcile keeps
-  // the head target of the horse itself, so this is not required today.
+  // of the stock. The reconcile keeps the head target of the horse itself, so it is set only when
+  // the view opens and closes.
   const setHead = (head) => deps.scene?.horse(openBox)?.setCare({ head });
   const stockHead = () => {
     const horse = service.horseView(openBox);
@@ -41,6 +47,12 @@ export function createAppearanceEditor(deps) {
 
   function build() {
     const horse = deps.horse();
+    look = { coat: horse.coat, marking: horse.marking, size: horse.size };
+    preview = h('div', { class: 'head-preview', dataset: { field: 'headPreview' } });
+    const drawPreview = () => {
+      preview.innerHTML = headPreviewMarkup(look);
+    };
+    drawPreview();
     const hint = h(
       'p',
       { class: 'field-hint is-invalid', role: 'alert', hidden: true },
@@ -75,8 +87,9 @@ export function createAppearanceEditor(deps) {
 
     const choose = (key) => (value) => {
       service.setAppearance(deps.box(), { [key]: value });
+      look = { ...look, [key]: value };
+      drawPreview();
       reconcile();
-      setHead('camera');
     };
     const { sizes, coats, markings } = appearanceOptions();
     const list = h(
@@ -106,7 +119,12 @@ export function createAppearanceEditor(deps) {
     );
     return [
       h('h2', { class: 'editor-title' }, t('stable.editor.title')),
-      h('div', { class: 'editor-name-row' }, input, hint),
+      h(
+        'div',
+        { class: 'editor-name-row' },
+        h('div', { class: 'editor-name-col' }, input, hint),
+        preview,
+      ),
       list,
     ];
   }
@@ -150,6 +168,8 @@ export function createAppearanceEditor(deps) {
       slot.el.classList.remove('stable-editor');
       slot = null;
       input = null;
+      preview = null;
+      look = null;
     },
     dispose() {
       this.close();

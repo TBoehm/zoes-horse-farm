@@ -1622,7 +1622,7 @@ Festlegungen zu „Aussehen/Name" (STA-017, Mini-Spec
 - Abzeichen im Bild: Eine Kamera-Pose allein zeigt die Stirnseite nicht (Pferd im Profil, Stirn
   dicht vor der Kopfwand; Box 1: Eingangswand bis zur Decke; Box 2–8: Trennwand mit Gitter; Werte
   im Anhang der Mini-Spec STA-017). Solange „Aussehen/Name" offen ist, verlangt `appearance-editor.js`
-  deshalb das Kopf-Ziel `camera` (zum Kind), nach jedem eigenen Nachführen erneut; beim Schließen
+  deshalb das Kopf-Ziel `camera` (zum Kind) beim Öffnen; beim Schließen
   setzt sie das Kopf-Ziel des Bestands (`rosterTargets` aus `stable-horses.js`) für die Box, mit
   der sie geöffnet wurde. Die Bewegung liefert STA-011; bis dahin bleibt der Kopf im Profil
   (Zeile R11 in „Release 2 – reduziertes Verhalten"). `stable-camera.js`, `stable-scene.js` und
@@ -1880,7 +1880,7 @@ Die Zustände aus R6, R8 (Einzug ohne Animation) und R37, die nur in Release 2 g
 | R6 | „Füttern", „Putzen", „Box" und „Nach dem Ritt" sind ausgegraut (leerer Inhalt, `available: false`) | STA-018, STA-019, STA-020 |
 | R8 | Kein Tipps-Schritt beim Öffnen; Einzüge ohne Animation; kein Einzug während eines Besuchs (ohne Pflege steigt der Versorgt-Zähler nicht) | STA-023; STA-022b; STA-018 bis STA-020 mit STA-022b |
 | R9 | Pferde zeigen nur die Ruhe-Bewegungen aus `life.js` (Atmen, Blinzeln, Mähne, Schweif); kein Kopfdrehen, kein Ohrenspiel, kein Fressen am Heu. Die Bildrate am Gerät ist nur über die Prüf-Seite mit Bildraten-Anzeige geprüft, nicht gemessen | STA-011 (Nachweis im Bild STA-013b); STA-024 |
-| R11 | Kopfabzeichen (Stern, Blesse, Schnippe) sind am Stall-Pferd nicht von vorn zu sehen: Das Pferd steht im Profil; „Aussehen/Name" verlangt das Kopf-Ziel `camera` (STA-017), die Kopfbewegung dazu fehlt | STA-011 (Nachweis: Sichtstrahl auf die Stirn bei gedrehtem Kopf, jede Box); das Kriterium ist in STA-011 noch nicht eingetragen (Koordinator-Entscheidung offen, siehe Ticket STA-017) |
+| R11 | Kopfabzeichen (Stern, Blesse, Schnippe) sind am Stall-Pferd nicht von vorn zu sehen: Das Pferd steht im Profil; „Aussehen/Name" verlangt das Kopf-Ziel `camera` (STA-017), die Kopfbewegung dazu fehlt | STA-011 (Nachweis: Sichtstrahl auf die Stirn bei gedrehtem Kopf, jede Box); bis dahin zeigt „Aussehen/Name" ein Kopfbild von vorn (`head-preview.js`, STA-017, 2026-12-07); optionales Kriterium für STA-011 siehe Ticket STA-017 |
 | R15 | Krippe, Tränke und Zeichen am Pferd zeigen Hunger, Durst und Schmutz; der Kopf geht noch nicht zum Futter oder zur Tränke | STA-011, STA-013b |
 | R16, R18, R19, R21 | Keine Pflege außer Streicheln per Button: Füttern, Tränken, Putzen, Ausmisten und Einstreuen fehlen; offene Bedürfnisse bleiben offen | STA-018, STA-019, STA-020 |
 | R17 | „Versorgt" ist nicht erreichbar (Streicheln erfüllt kein Bedürfnis); keine zufriedene Reaktion im Spiel | STA-016b, STA-018 bis STA-020 (Bewegung STA-011) |

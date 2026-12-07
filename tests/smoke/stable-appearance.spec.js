@@ -338,9 +338,50 @@ test.describe('Look/Name from the close view', () => {
       expect(dark, `${size}: a black horse is dark`).toBeLessThan(0.25);
       expect(light - dark, `${size}: a palomino is clearly brighter`).toBeGreaterThan(0.2);
     }
-    // the marking is saved at once (its picture is open, see the ticket: head turn of STA-011)
+    // the marking is saved at once
     await choice(page, 'marking', 'snip').click();
     expect((await savedHorse(page, 1)).marking).toBe('snip');
+  });
+
+  test('the front view of the head shows each marking at once, on the horse and on the pony, in box 1 and box 4', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    await openStable(page, { save: stableSave() });
+    for (const box of [1, 4]) {
+      await openEditor(page, box);
+      const preview = page.locator('[data-field="headPreview"] svg');
+      for (const size of ['horse', 'pony']) {
+        await choice(page, 'size', size).click();
+        for (const [marking, shapes] of [
+          ['none', 0],
+          ['star', 1],
+          ['blaze', 1],
+          ['snip', 1],
+        ]) {
+          await choice(page, 'marking', marking).click();
+          await expect(preview, `box ${box} ${size} ${marking}`).toHaveAttribute(
+            'data-marking',
+            marking,
+          );
+          await expect(preview).toHaveAttribute('data-size', size);
+          await expect(preview.locator('[data-marking-shape]')).toHaveCount(shapes);
+          if (shapes) {
+            await expect(preview.locator(`[data-marking-shape="${marking}"]`)).toBeVisible();
+          }
+          const box_ = await preview.boundingBox();
+          expect(box_.width, 'the head picture has a size').toBeGreaterThan(30);
+          expect(box_.height).toBeGreaterThan(30);
+          expect((await savedHorse(page, box)).marking).toBe(marking);
+        }
+      }
+      await choice(page, 'coat', 'palomino').click();
+      await expect(preview).toHaveAttribute('data-coat', 'palomino');
+      await press(page, 'editorBack');
+      await viewIs(page, 'close');
+      await press(page, 'back');
+      await viewIs(page, 'aisle');
+    }
   });
 
   test('the name is trimmed, 1 to 16 characters; an invalid input is not saved, also after Back', async ({

@@ -337,6 +337,24 @@
 
 .stable-editor .editor-name-row {
   flex: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.stable-editor .editor-name-col {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* STA-017: front view of the head with the chosen coat and marking */
+.stable-editor .head-preview {
+  flex: none;
+  width: 56px;
+  height: 66px;
+  background: rgba(255, 255, 255, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: var(--radius);
 }
 
 .stable-editor .editor-name {

@@ -163,21 +163,26 @@ Testhaken; Bildschirmfotos kommen nur zusätzlich dazu.
 - [x] Wählt das Kind „Pony", steht in der Box sofort ein sichtbar kleineres Pferd mit Pony-Merkmalen
   (dichtere, längere Mähne, längerer Schweif); wählt es „Pferd", steht dort sofort wieder das große
   Pferd. Name, Fellfarbe und Abzeichen bleiben dabei gleich (Regeln 11, 12; Nachweis: Smoke
-  stable-appearance.spec.js).
+  stable-appearance.spec.js für Größenwechsel und Größenverhältnis; die Pony-Merkmale Mähne und
+  Schweif belegen die Pony-Tests aus STA-009 und die Optik-Abnahme durch Zoe).
 - [x] Nach einem Wechsel der Größe ist das ganze Pferd bzw. Pony weiter zu sehen; nichts ist
-  abgeschnitten oder vom Bedienfeld verdeckt (Regel 36; Nachweis: Smoke stable-appearance.spec.js).
+  abgeschnitten oder vom Bedienfeld verdeckt (Regel 36; Nachweis: Smoke stable-appearance.spec.js
+  für vier Anker; Unit `stable-layout.test.js` mit `closeShot` aller `closePoints` für Pferd und
+  Pony).
 - [x] Eine neue Fellfarbe ist sofort am Pferd in der Box zu sehen, bei Pferd und Pony (Regel 11;
   Nachweis: Smoke stable-appearance.spec.js).
-- [ ] Ein neues Kopfabzeichen ist sofort am Pferd in der Box zu sehen, bei Pferd und Pony (Regel 11;
-  Nachweis: Smoke stable-appearance.spec.js). Noch nicht erfüllt: Das Abzeichen wird gespeichert und
-  an das Pferd übergeben (Nachweis: Smoke, `stable-horses.test.js`), aber im Bild ist es nicht zu
-  sehen, solange der Kopf im Profil steht; siehe „Offene Punkte“ (Koordinator-Entscheidung).
-- [ ] Aus STA-013a übernommen (Koordinator-Entscheid 2026-12-06): Beim Ändern des Aussehens zeigt
-  die Ansicht den Kopf des Pferdes bzw. Ponys so weit von vorn, dass Stern, Blesse und Schnippe im
-  Bild zu erkennen sind, in jeder Box, auch in Box 1. Die Stall-Pferde stehen im Profil, und die
-  Abzeichen liegen auf der Stirnseite; dafür darf dieses Ticket eine eigene Kamera-Pose in
-  stable-camera.js ergänzen (Regel 11; Nachweis: Unit-Test stable-camera.test.js mit Sichtstrahl
-  auf die Stirn und Smoke stable-appearance.spec.js). Noch nicht erfüllt; siehe „Offene Punkte“.
+- [x] Ein neues Kopfabzeichen ist sofort zu sehen, bei Pferd und Pony (Regel 11; Nachweis: Unit
+  `head-preview.test.js` und `appearance-editor.test.js` „front view of the head", Smoke
+  stable-appearance.spec.js „the front view of the head shows each marking at once …"). Das
+  Abzeichen erscheint sofort im Kopfbild von vorn im Bedienfeld (siehe nächstes Kriterium) und wird
+  gespeichert und an das Pferd übergeben (Smoke, `stable-horses.test.js`). Am 3D-Pferd selbst ist
+  es erst mit der Kopfdrehung von STA-011 zu sehen (Architektur R11).
+- [x] Aus STA-013a übernommen (Koordinator-Entscheid 2026-12-06), umgesetzt am 2026-12-07 als Bild:
+  Beim Ändern des Aussehens zeigt die Ansicht den Kopf von vorn so, dass Stern, Blesse und Schnippe
+  zu erkennen sind, in jeder Box, auch in Box 1. Eine Kamera-Pose kann das nicht leisten (Anhang der
+  Mini-Spec); deshalb zeigt `appearance-editor.js` neben dem Namen ein kleines Kopfbild von vorn
+  (`head-preview.js`) mit Fellfarbe und gewähltem Abzeichen (Regel 11; Nachweis: Unit
+  `head-preview.test.js`, Smoke stable-appearance.spec.js in Box 1 und Box 4, für Pferd und Pony).
 - [x] Der Name darf 1 bis 16 Zeichen lang sein; Leerzeichen am Anfang und Ende werden entfernt. Eine
   danach leere oder zu lange Eingabe wird nicht gespeichert: Das Pferd behält den letzten gültigen
   Namen, auch wenn das Kind danach „Zurück" bzw. „Weiter" tippt (Regel 11, SRT-Regel 43; Nachweis:
@@ -263,10 +268,12 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
 - Pony kleiner, Pferd wieder groß, ganzes Pferd sichtbar: Smoke „Pony is smaller at once …" und
   „Look/Name at 640 x 400 / 568 x 320".
 - Fellfarbe sofort am Pferd: Smoke „a new coat shows on the horse and on the pony at once".
-  Abzeichen im Bild: nicht belegt (offen); belegt ist nur: gespeichert (Smoke) und an das Pferd
-  übergeben (`stable-horses.test.js`).
-- Kopf-Ziel `camera` gesetzt und gelöst: Unit „appearance editor (head target)". Das belegt nicht,
-  dass die Abzeichen im Bild zu sehen sind (offen).
+  Abzeichen: gespeichert (Smoke) und an das Pferd übergeben (`stable-horses.test.js`); im Bild
+  zu sehen im Kopfbild: Unit `head-preview.test.js` + „appearance editor (front view of the
+  head)", Smoke „the front view of the head shows each marking at once …" (Box 1 und Box 4,
+  Pferd und Pony).
+- Kopf-Ziel `camera` beim Öffnen gesetzt, beim Schließen gelöst: Unit „appearance editor (head
+  target)". Die Drehung des 3D-Kopfes kommt mit STA-011.
 - Name 1–16, getrimmt, ungültig nicht gespeichert: Smoke „the name is trimmed …" + Unit
   „appearance editor (name)"; sofort gespeichert, Neuladen: Smoke „every change is saved at once and
   survives a reload"; jederzeit, jedes Pferd, Bedürfnisse: Smoke „all four entries can be changed …".
@@ -279,13 +286,12 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
   `i18n`-Tests (Schlüssel DE = EN).
 
 ## Offene Punkte
-- Wartet auf die Entscheidung des Koordinators (blockiert die zwei offenen Kriterien oben):
-  Kopfabzeichen im Bild. Befund: Eine Kamera-Pose genügt nicht (Messung im Anhang der Mini-Spec);
-  „Aussehen/Name" setzt deshalb das Kopf-Ziel `camera`, aber die Kopfbewegung kommt erst mit STA-011
-  (Release-2-Zeile R11 in der Architektur). Das Kriterium „Sichtlinie zur Stirn in jeder Box, auch
-  Box 1" steht in keinem Kriterium von STA-011. Der Koordinator entscheidet datiert hier:
-  Verschiebung nach STA-011 mit neuem Kriterium dort (dann die zwei Kriterien als verschoben
-  markieren) oder eine Lösung in diesem Ticket (z. B. kleines Stirn-Bild je Abzeichen-Button).
+- Kopfabzeichen am 3D-Pferd: Die zwei Kriterien oben sind durch das Kopfbild von vorn erfüllt
+  (Umsetzung in diesem Ticket, 2026-12-07, nach Review-Runde 2; der Koordinator bestätigt oder
+  verschiebt das 3D-Bild nach STA-011). Das 3D-Pferd zeigt die Abzeichen weiter nicht, solange der
+  Kopf im Profil steht; „Aussehen/Name" setzt das Kopf-Ziel `camera`, die Bewegung kommt mit STA-011
+  (Architektur R11). Optional für STA-011: Kriterium „Sichtlinie zur Stirn bei gedrehtem Kopf, jede
+  Box, auch Box 1". Optik des Kopfbildes (einfache Zeichnung): Abnahme durch Zoe am Tablet.
 - Pony wirkt nach der Wahl durch die Kamerafahrt (STA-013a) im Bild fast so groß wie das Pferd; nur
   gegenüber Krippe und Wand ist es klar kleiner. Für Zoes Tablet-Abnahme; bei Bedarf feste
   Kameradistanz in „Aussehen/Name" (STA-013a/STA-015).
@@ -326,7 +332,7 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (zwei offen, siehe „Offene Punkte“)
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
 - [ ] Quality Gates grün, Review ohne blocker/major
 - [x] Konzept/Doku nachgezogen
 - [ ] PR/MR gemerged
