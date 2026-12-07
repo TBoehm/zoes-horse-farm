@@ -1890,6 +1890,8 @@ Release 2 fehlt, und welches Ticket es aufhebt; STA-024 prüft im Endstand, dass
 aufgehoben ist. Geht STA-011 mit Release 2 mit, entfallen die Teile, die nur STA-011 aufhebt.
 Die Zustände aus R6, R8 (Einzug ohne Animation) und R37, die nur in Release 2 gelten, prüft
 `tests/smoke/stable-release2.spec.js`; das aufhebende Ticket entfernt seinen Block (siehe „Tests").
+Für R8 (Einzug ohne Animation) ersetzt STA-022b zusätzlich den Block „release 2" in
+`tests/smoke/stable-move-in.spec.js`.
 
 | Regel | In Release 2 | Aufgehoben durch |
 | --- | --- | --- |

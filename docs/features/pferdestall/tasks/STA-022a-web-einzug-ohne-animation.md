@@ -257,7 +257,8 @@ Architektur.
   Ankündigung, kein Zeichen) stehen in `stable-move-in.spec.js` im Block „release 2"; STA-022b
   ersetzt ihn.
 - 2026-12-07: Die Zeichen-Prüfung am Menüeintrag ist `childElementCount === 0` von
-  `[data-entry="stable"]` im Test „a ride in release 2 …"; sie sagt nur, dass es kein Kind-Element
+  `[data-entry="stable"]` in den Tests „a course ride ends without an announcement …" und „a
+  condition met in the middle of a ride …" (beide im Block „release 2"); sie sagt nur, dass es kein Kind-Element
   gibt, nicht, dass ein späteres Zeichen anders aussähe.
 
 ## Definition of Ready

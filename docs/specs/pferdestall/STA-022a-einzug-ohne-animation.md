@@ -65,7 +65,8 @@ Ticket `docs/features/pferdestall/tasks/STA-022a-web-einzug-ohne-animation.md`; 
 - Owns: `src/adapters/ui/screens/stable/move-in.js`, `move-in.test.js` (neu), in `fixed-files.test.js`
   nur Import und Block „move-in"; `src/adapters/ui/i18n/profile.js` (nur `reset.question`),
   `src/adapters/ui/i18n/profile.test.js` (neu); `tests/smoke/stable-move-in.spec.js` (neu),
-  `tests/smoke/profile.spec.js` (nur ergänzen); SRT-Konzept Regel 48 (ein Satz); Ticket; diese Spec.
+  `tests/smoke/profile.spec.js` (nur ergänzen); SRT-Konzept Regel 48 (ein Satz); `docs/specs/pferdestall/architecture.md` (Festlegungen
+  STA-022a, Tests-Liste, Einleitung „Release 2 – reduziertes Verhalten"); Ticket; diese Spec.
 - Reads: `stable-screen.js` (`runMoveIn`, `facts`, `reconcile`), `application/stable-service.js`
   (`stableView`, `moveIn`), `application/stable-flow.js`, `appearance-editor.js`, `box-signs.js`,
   `stable-hud.js`, `platform/test-hooks.js`, `domain/stable/boxes.js`, `tests/smoke/helpers.js`

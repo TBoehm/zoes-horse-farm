@@ -142,6 +142,51 @@ const signKinds = (page) =>
     ),
   );
 
+/** Records the id of every `[data-toast]` element that appears in the page (as `window.__toasts`). */
+const observeToasts = (page) =>
+  page.addInitScript(() => {
+    window.__toasts = [];
+    new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          for (const el of [node, ...node.querySelectorAll('[data-toast]')]) {
+            if (el.dataset?.toast) window.__toasts.push(el.dataset.toast);
+          }
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+
+const recordedToasts = (page) => page.evaluate(() => window.__toasts);
+
+/** Deletes the progress in the settings; only the start horse stays. */
+async function deleteProgress(page) {
+  await page.locator('[data-entry="settings"]').click();
+  await page.locator('[data-action="reset"]').click();
+  await page.locator('[data-action="reset-confirm"]').click();
+  expect(Object.keys((await stored(page)).horses)).toEqual(['1']);
+  await page.locator('[data-action="back"]').click();
+  await page.locator('[data-screen="menu"]').waitFor();
+}
+
+/** Rides course 1 from the main menu to the results screen. */
+async function rideCourseToResults(page) {
+  await page.locator('[data-entry="courses"]').click();
+  await page.locator('[data-course="1"]').click();
+  await page.locator('[data-action="go"]').click();
+  await waitForRide(page, 'course');
+  await rideCourseOne(page);
+  await expect(page.locator('.panel-results')).toBeVisible();
+}
+
+/** Results screen to the main menu without a reload. */
+async function resultsToMenu(page) {
+  await page.locator('[data-action="toSelect"]').click();
+  await page.locator('[data-action="back"]').click();
+  await page.locator('[data-screen="menu"]').waitFor();
+}
+
 // --- tests -------------------------------------------------------------------------------------
 
 test.describe('move-in without an animation (STA-022a)', () => {
@@ -226,6 +271,16 @@ test.describe('move-in without an animation (STA-022a)', () => {
     await settled(page);
     const s = await snap(page);
     expect(s.horses.map((h) => h.box)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    // the horses carry the defaults of their box (nothing was changed in the editors)
+    for (let box = 2; box <= 8; box++) {
+      expect(horseOf(s, box).name, `name ${box}`).toBe(defaultNameOf('de', box));
+      expect(horseOf(s, box).size, `size ${box}`).toBe(BOXES[box - 1].defaults.size);
+    }
+    expect((await stored(page)).horses[7]).toMatchObject({
+      size: 'pony',
+      coat: 'dun',
+      marking: 'star',
+    });
     const signs = await signKinds(page);
     for (let box = 1; box <= 8; box++) expect(signs[box].kind, `sign ${box}`).toBe('name');
     expect(await page.locator('[data-box-sign].is-free').count()).toBe(0);
@@ -328,24 +383,11 @@ test.describe('move-in without an animation (STA-022a)', () => {
     expect(watch.errors).toEqual([]);
   });
 
-  test('a ride in release 2 earns a horse without an announcement; delete progress and earn it again', async ({
+  test('delete progress, then earn box 2 again with course 1: it moves in with the box defaults', async ({
     page,
   }) => {
     test.setTimeout(600_000);
     const watch = watchPage(page);
-    await page.addInitScript(() => {
-      window.__toasts = [];
-      new MutationObserver((records) => {
-        for (const record of records) {
-          for (const node of record.addedNodes) {
-            if (node.nodeType !== 1) continue;
-            for (const el of [node, ...node.querySelectorAll('[data-toast]')]) {
-              if (el.dataset?.toast) window.__toasts.push(el.dataset.toast);
-            }
-          }
-        }
-      }).observe(document, { childList: true, subtree: true });
-    });
     const save = makeSave({
       stable: {
         horses: { 1: { name: 'Blitz' }, 2: { name: 'Wolke', coat: 'grey' } },
@@ -356,12 +398,7 @@ test.describe('move-in without an animation (STA-022a)', () => {
     });
     await openMenu(page, save);
     // delete progress: only the start horse stays, the boxes 2 to 8 show their condition again
-    await page.locator('[data-entry="settings"]').click();
-    await page.locator('[data-action="reset"]').click();
-    await page.locator('[data-action="reset-confirm"]').click();
-    expect(Object.keys((await stored(page)).horses)).toEqual(['1']);
-    await page.locator('[data-action="back"]').click();
-    await page.locator('[data-screen="menu"]').waitFor();
+    await deleteProgress(page);
     await page.locator('[data-entry="stable"]').click();
     await viewIs(page, 'aisle');
     await settled(page);
@@ -370,42 +407,14 @@ test.describe('move-in without an animation (STA-022a)', () => {
     await press(page, 'back');
     await page.locator('[data-screen="menu"]').waitFor();
 
-    // earn box 2 again with course 1
-    await page.locator('[data-entry="courses"]').click();
-    await page.locator('[data-course="1"]').click();
-    await page.locator('[data-action="go"]').click();
-    await waitForRide(page, 'course');
-    await rideCourseOne(page);
-    await expect(page.locator('.panel-results')).toBeVisible();
-    // R: no announcement on the results screen, no toast other than a badge
-    const fields = await page
-      .locator('[data-result]')
-      .evaluateAll((n) => n.map((e) => e.dataset.result));
-    for (const f of fields) {
-      expect([
-        'newBest',
-        'unlocked',
-        'badges',
-        'time',
-        'knockdowns',
-        'refusals',
-        'timeFaults',
-        'total',
-      ]).toContain(f);
-    }
-    const toasts = await page.evaluate(() => window.__toasts);
-    for (const id of toasts) expect(BADGE_IDS).toContain(id);
+    // earn box 2 again with course 1; the stable was opened before, no reload
+    await rideCourseToResults(page);
     const afterRide = await stored(page);
     expect(afterRide.metBoxes).toContain(2);
     expect(Object.keys(afterRide.horses)).toEqual(['1']);
-
-    // the next opening: box 2 moves in with the defaults of the box, not as "Wolke"
-    await page.reload();
-    await page.locator('[data-screen="menu"]').waitFor();
-    expect(await page.locator('[data-entry="stable"]').evaluate((el) => el.childElementCount)).toBe(
-      0,
-    );
+    await resultsToMenu(page);
     await page.locator('[data-entry="stable"]').click();
+    // the next opening: box 2 moves in with the defaults of the box, not as "Wolke"
     await expectMoveInEditor(page, 2, 'en');
     await expect(field(page)).not.toHaveValue('Wolke');
     expect((await stored(page)).horses[2]).toMatchObject({ coat: 'palomino' });
@@ -426,7 +435,7 @@ test.describe('release 2: the move-in has no text, no joy and no animation (repl
           if (s) {
             window.__frames.push({
               view: s.view,
-              boxes: s.horses.map((h) => h.box),
+              boxes: s.horses.filter((h) => h.blanketVisible !== undefined).map((h) => h.box),
               bubbles: document.querySelectorAll('.stable-bubble:not([hidden])').length,
               text: (document.querySelector('[data-slot="text"]')?.textContent ?? '').trim(),
             });
@@ -448,10 +457,67 @@ test.describe('release 2: the move-in has no text, no joy and no animation (repl
     const frames = await page.evaluate(() => window.__frames);
     expect(frames.filter((f) => f.view === 'moveIn')).toEqual([]);
     const firstEditor = frames.find((f) => f.view === 'editor');
+    // `boxes` lists the horses of the 3D scene, not of the save game
     expect(firstEditor.boxes).toContain(2);
     expect(frames.filter((f) => f.bubbles > 0 || f.text !== '')).toEqual([]);
     const soundAfter = await sfxCounts(page);
     expect(soundAfter.snort ?? 0).toBe(soundBefore.snort ?? 0);
     expect(soundAfter.whinny ?? 0).toBe(soundBefore.whinny ?? 0);
+  });
+
+  test('a course ride ends without an announcement and without a sign at the stable entry', async ({
+    page,
+  }) => {
+    test.setTimeout(420_000);
+    const watch = watchPage(page);
+    await observeToasts(page);
+    await openMenu(page, makeSave({ settings: { aidCourse: true } }));
+    await rideCourseToResults(page);
+    const fields = await page
+      .locator('[data-result]')
+      .evaluateAll((n) => n.map((e) => e.dataset.result));
+    const known = [
+      'newBest',
+      'unlocked',
+      'badges',
+      'time',
+      'knockdowns',
+      'refusals',
+      'timeFaults',
+      'total',
+    ];
+    for (const f of fields) expect(known).toContain(f);
+    for (const id of await recordedToasts(page)) expect(BADGE_IDS).toContain(id);
+    expect((await stored(page)).metBoxes).toContain(2);
+    await resultsToMenu(page);
+    expect(await page.locator('[data-entry="stable"]').evaluate((el) => el.childElementCount)).toBe(
+      0,
+    );
+    expect(watch.errors).toEqual([]);
+  });
+
+  test('a condition met in the middle of a ride has no announcement and no sign', async ({
+    page,
+  }) => {
+    test.setTimeout(420_000);
+    const watch = watchPage(page);
+    await observeToasts(page);
+    const save = makeSave({
+      progress: { unlocked: 1, courses: {}, jumps: 0, badges: { clean: AT, busy: AT } },
+    });
+    await openMenu(page, save);
+    await startFreeRide(page);
+    await jumpOverCross(page);
+    await expect.poll(async () => (await stored(page)).metBoxes).toEqual([5]);
+    // the third badge is the only toast; the move-in itself says nothing
+    await expect.poll(() => recordedToasts(page)).toContain('firstJump');
+    const toasts = await recordedToasts(page);
+    for (const id of toasts) expect(BADGE_IDS).toContain(id);
+    await page.reload();
+    await page.locator('[data-screen="menu"]').waitFor();
+    expect(await page.locator('[data-entry="stable"]').evaluate((el) => el.childElementCount)).toBe(
+      0,
+    );
+    expect(watch.errors).toEqual([]);
   });
 });
