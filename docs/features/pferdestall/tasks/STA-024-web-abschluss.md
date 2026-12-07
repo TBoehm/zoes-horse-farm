@@ -199,6 +199,11 @@ im PR, nicht im Ticket.
   Box. Nach dem letzten erfüllten Bedürfnis reagiert es zufrieden, die Nahansicht zeigt kein
   Bedürfnis-Symbol mehr, und der Versorgt-Zähler ist um genau 1 gestiegen (Regeln 14, 17, 24;
   Nachweis: Smoke stable-overall.spec.js).
+- [ ] Im Endstand verdeckt der Stall kein Bedürfnis: Alle vier Auswahlen melden `available: true`,
+  und nach dem Ritt zeigt die Nahansicht jedes offene Bedürfnis mit Symbol, leere Krippe, wenig
+  Wasser, Schmutz und Schweiß am Fell und die schmutzige Box; `stable()` meldet `horses[].shown`
+  gleich `horses[].open` (Anzeige-Regel R38 aus „Release 2 – reduziertes Verhalten" aufgehoben,
+  Koordinator-Entscheid 2026-12-07; Nachweis: Smoke stable-overall.spec.js).
 - [ ] Ist das letzte erfüllte Bedürfnis „verschwitzt" (Start von Trockenführen oder Abspritzen),
   reagiert das Pferd zufrieden, sobald es wieder in seiner Box steht (Regel 17; Nachweis: Smoke
   stable-overall.spec.js).

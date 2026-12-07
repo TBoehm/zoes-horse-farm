@@ -436,6 +436,7 @@ describe('snapshotStable (STA-016a)', () => {
       { box: 2, condition: { n: 3 }, horse: null },
     ],
     names: ['Bella', null],
+    shown: [[], null],
     fronts: [1, 0],
     anchors: null,
     buttons: [{ id: 'ride', rect: { x: 1, y: 2, width: 3, height: 4 }, disabled: false }],
@@ -459,6 +460,7 @@ describe('snapshotStable (STA-016a)', () => {
         name: 'Bella',
         size: 'pony',
         open: ['hunger'],
+        shown: [],
         saddled: false,
         blanketVisible: false,
         wet: false,
@@ -492,6 +494,15 @@ describe('snapshotStable (STA-016a)', () => {
     const snap = snapshotStable(info(), d);
     expect(snap.settled).toBe(true);
     expect(snap.horses[0]).toMatchObject({ wet: true, hoof: true });
+  });
+
+  it('reports the stored open needs and the needs the screen shows (R38 of release 2)', () => {
+    const shown = snapshotStable(info({ shown: [['hunger'], null] }), debug()).horses[0];
+    expect(shown).toMatchObject({ open: ['hunger'], shown: ['hunger'] });
+    const hidden = snapshotStable(info(), debug()).horses[0];
+    expect(hidden).toMatchObject({ open: ['hunger'], shown: [] });
+    // a screen without the list shows what is stored
+    expect(snapshotStable(info({ shown: undefined }), debug()).horses[0].shown).toEqual(['hunger']);
   });
 
   it('is settled false and has no assets without a scene state', () => {

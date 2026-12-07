@@ -374,6 +374,11 @@ den Spielwerten kommen die Striche je Stelle und die Dauer eines Strichs, den da
   STA-012 (Staub), STA-013 (Bestand in der Szene), STA-020 (Decke), STA-023 (?-Button)
 - Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
+## Offene Punkte
+- Mit available=true zeigt der Stall das Bedürfnis wieder (Sauberkeit: Symbol, Schmutz am Fell); Anzeige-Regel aus
+  R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
+  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020.
+
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
 - [x] Fachlichkeit geplant; UI designt oder "kein UI"

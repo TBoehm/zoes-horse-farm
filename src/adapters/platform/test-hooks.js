@@ -112,7 +112,10 @@ function createContextLossControl(app) {
  * The state of the open stable screen for browser tests (STA-016a): the screen's own state (`info`
  * of stable-screen.js) joined with `debugState()` of the stable scene. `settled` is true when
  * nothing moves: no veil, no scene switch, no camera glide, no run, no care step, no hand, no
- * move-in; without a scene state it is false.
+ * move-in; without a scene state it is false. Per horse `open` is the stored list of open needs (the
+ * save) and `shown` the needs the screen shows: in release 2 a need whose selection is greyed out
+ * is shown as fulfilled (R38 in "Release 2 – reduziertes Verhalten"); `boxes[]` reports the scene,
+ * i.e. what is shown.
  */
 export function snapshotStable(info, debugState) {
   const debug = debugState ?? null;
@@ -134,6 +137,7 @@ export function snapshotStable(info, debugState) {
         name: info.names[i],
         size: horse.size,
         open: [...horse.open],
+        shown: [...(info.shown?.[i] ?? horse.open)],
         ...(debug?.horses?.[box] ?? {}),
       });
     }

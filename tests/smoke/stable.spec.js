@@ -569,9 +569,14 @@ test.describe('the close view', () => {
     }
     expect(s.boxes[0].front).toBe(false);
     expect(s.boxes[2].front).toBe(true);
-    expect(await page.locator('.stable-needs [data-need]').count()).toBe(2);
-    await expect(page.locator('[data-need="hunger"]')).toHaveCount(1);
-    await expect(page.locator('[data-need="thirst"]')).toHaveCount(1);
+    // one symbol per need the screen shows: hunger and thirst once "Feed" can be used; while it
+    // is greyed out (release 2) both are shown as fulfilled (R38, stable-release2.spec.js)
+    const feedOn = !s.buttons.find((b) => b.id === 'feed').disabled;
+    const shown = feedOn ? ['hunger', 'thirst'] : [];
+    expect(s.horses.find((h) => h.box === 1).shown).toEqual(shown);
+    expect(await page.locator('.stable-needs [data-need]').count()).toBe(shown.length);
+    await expect(page.locator('[data-need="hunger"]')).toHaveCount(feedOn ? 1 : 0);
+    await expect(page.locator('[data-need="thirst"]')).toHaveCount(feedOn ? 1 : 0);
     await expect(page.locator('[data-field="stableName"]')).toHaveText('Blitz');
     // the front is back in the aisle
     await press(page, 'back');

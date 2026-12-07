@@ -11,7 +11,8 @@
 //     .setFocus(box | null), .setLevel(level)   tiers and detail by stable-lod.js
 //     .update(dt)               the animation (the other horses at half rate on 'high'), shadow spots
 //     .anchors(box)             { mouth, pet } in world space, or nulls for a free box
-//     .debug(box)               { saddled, blanketVisible, wet, hoof } or null
+//     .debug(box)               { saddled, blanketVisible, wet, hoof, dirt, sweat } or null (dirt:
+//                               the strongest dirt of a spot on the coat, 0..1)
 //     .shadow                   the instanced soft shadow spot 'stable-horse-shadow'
 //     .dispose()
 //
@@ -332,6 +333,8 @@ export function createStableHorses({
         blanketVisible: state.blanketVisible,
         wet: state.wet,
         hoof: state.hoof,
+        dirt: Math.max(0, ...Object.values(state.dirt ?? {})),
+        sweat: state.sweat,
       };
     },
     dispose() {

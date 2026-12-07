@@ -659,10 +659,17 @@ describe('anchors (T1)', () => {
 });
 
 describe('debug and disposal', () => {
-  it('reports saddled, blanketVisible, wet and hoof straight from the horse', () => {
+  it('reports saddled, blanketVisible, wet, hoof, dirt and sweat straight from the horse', () => {
     const { stable } = build('low');
     stable.apply(targets([entry(1, view(1, { blanket: true }))]));
-    expect(stable.debug(1)).toEqual({ saddled: false, blanketVisible: true, wet: 0, hoof: null });
+    expect(stable.debug(1)).toEqual({
+      saddled: false,
+      blanketVisible: true,
+      wet: 0,
+      hoof: null,
+      dirt: 0,
+      sweat: 0,
+    });
     stable.horse(1).setTack(0.5);
     stable.horse(1).setCare({ hoof: 'hoofFR' });
     expect(stable.debug(1)).toEqual({
@@ -670,8 +677,19 @@ describe('debug and disposal', () => {
       blanketVisible: false,
       wet: 0,
       hoof: 'hoofFR',
+      dirt: 0,
+      sweat: 0,
     });
     expect(stable.debug(2)).toBeNull();
+  });
+
+  it('reports the strongest dirt of a spot and the sweat of the coat', () => {
+    const { stable } = build('low');
+    const spotDirt = { ...dirt(), neck: 0.4, hoofFL: 1 };
+    stable.apply(targets([entry(1, view(1, { spotDirt, open: ['grooming', 'sweaty'] }))]));
+    expect(stable.debug(1)).toMatchObject({ dirt: 1, sweat: 1 });
+    stable.apply(targets([entry(1, view(1))]));
+    expect(stable.debug(1)).toMatchObject({ dirt: 0, sweat: 0 });
   });
 
   it('disposes every horse, the shadow and the shared geometry', () => {

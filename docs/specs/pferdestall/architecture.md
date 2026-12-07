@@ -719,7 +719,8 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' */, box, opts) -> { done: Promise, cancel() },
                                     // 'saddleUp' ab STA-013a, die übrigen ab STA-013b
                                     // 'wash' zusätzlich onJet(fn): 'start' und 'end' des Wasserstrahls
-  debugState() -> { cameraMoving, runPlaying, horses: { [box]: { saddled, blanketVisible, wet, hoof } },
+  debugState() -> { cameraMoving, runPlaying,
+    horses: { [box]: { saddled, blanketVisible, wet, hoof, dirt, sweat } },   // dirt, sweat: R38
     boxes: { [box]: { state, hay, water } },
     assets: { requested, loaded, failed, pending } },   // assets ab STA-025a
                                     // nur lesen, für Testhaken und Prüf-Seite (STA-013a)
@@ -1560,7 +1561,10 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   `stable()` zusätzlich genau ein Feld `assets = { requested, loaded, failed, pending }` aus
   `debugState().assets` der Stall-Szene (Stand der Textur-Dateien, Abschnitt „Freie Assets"); die
   übrigen Felder bleiben unverändert. `horses[]` nennt je Pferd Box, Name, Größe, offene
-  Bedürfnisse, `saddled`, `blanketVisible`, `wet` und den gehobenen Huf; `boxes[]` nennt je Box
+  Bedürfnisse, `saddled`, `blanketVisible`, `wet` und den gehobenen Huf; additiv (R38,
+  2026-12-07): `open` sind die gespeicherten offenen Bedürfnisse, `shown` die, die der Bildschirm
+  zeigt, `dirt` der stärkste Schmutz einer Stelle am Fell (0..1) und `sweat` der Schweiß aus der
+  Szene; `boxes[]` nennt je Box
   Zustand der Box, Heu in der Krippe und Wasserstand der Tränke (alles aus `debugState()` der Szene,
   STA-013a). `buttons` nennt alle sichtbaren Buttons mit Kennung, Rechteck und „ausgegraut", auch
   die der Auswahl-Dateien (mit dem Rahmen aus STA-016b). `test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
@@ -1759,10 +1763,12 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   `__zhfTest.stableUnavailable(name)`, der eine Auswahl `available: false` melden lässt. Was nur in
   Release 2 gilt, prüft eine eigene Datei `stable-release2.spec.js` (STA-016a), je Zustand ein
   eigener `test`-Block: „Füttern", „Putzen", „Box" und „Nach dem Ritt" ausgegraut, Einzugs-Schritt
-  ohne Animation sofort abgeschlossen, kein ?-Button. Das Ticket, das einen Zustand aufhebt,
+  ohne Animation sofort abgeschlossen, kein ?-Button, Bedürfnisse ausgegrauter Pflege als erfüllt
+  gezeigt (R38). Das Ticket, das einen Zustand aufhebt,
   entfernt genau dessen Block: STA-018 („Füttern"), STA-019 („Putzen"), STA-020 („Box", „Nach dem
   Ritt"), STA-022b (Einzug ohne Animation), STA-023 (kein ?-Button; danach ist die Datei leer, und
-  STA-023 löscht sie).
+  STA-023 löscht sie). Der Block zu R38 prüft je Button und bleibt grün, wenn eine Auswahl
+  verfügbar wird; ihn entfernt das letzte der Tickets STA-018 bis STA-020.
 - **Freie Assets (ab STA-025a):** Register- und Datei-Tests in `tests/build/`, Plan- und
   Lader-Tests, Smoke für Laden, Ersatz und Offline; Einzelheiten im Abschnitt „Freie Assets".
 - **Sicht-QA:** Harness-Tour je Stufe, Screenshots, Prüfung durch einen frischen Opus-QA-Agenten
@@ -1918,7 +1924,7 @@ Release 2 zeigt den Stall mit Absicht reduziert (Umplanung 2026-12-06, Entscheid
 Regeln des Konzepts gelten unverändert für den Endstand. Diese Tabelle nennt je Regel, was in
 Release 2 fehlt, und welches Ticket es aufhebt; STA-024 prüft im Endstand, dass jede Zeile
 aufgehoben ist. Geht STA-011 mit Release 2 mit, entfallen die Teile, die nur STA-011 aufhebt.
-Die Zustände aus R6, R8 (Einzug ohne Animation) und R37, die nur in Release 2 gelten, prüft
+Die Zustände aus R6, R8 (Einzug ohne Animation), R37 und R38, die nur in Release 2 gelten, prüft
 `tests/smoke/stable-release2.spec.js`; das aufhebende Ticket entfernt seinen Block (siehe „Tests").
 Für R8 (Einzug ohne Animation) ersetzt STA-022b zusätzlich den Block „release 2" in
 `tests/smoke/stable-move-in.spec.js`.
@@ -1929,7 +1935,7 @@ Für R8 (Einzug ohne Animation) ersetzt STA-022b zusätzlich den Block „releas
 | R8 | Kein Tipps-Schritt beim Öffnen; Einzüge ohne Animation; kein Einzug während eines Besuchs (ohne Pflege steigt der Versorgt-Zähler nicht) | STA-023; STA-022b; STA-018 bis STA-020 mit STA-022b |
 | R9 | Pferde zeigen nur die Ruhe-Bewegungen aus `life.js` (Atmen, Blinzeln, Mähne, Schweif); kein Kopfdrehen, kein Ohrenspiel, kein Fressen am Heu. Die Bildrate am Gerät ist nur über die Prüf-Seite mit Bildraten-Anzeige geprüft, nicht gemessen | STA-011 (Nachweis im Bild STA-013b); STA-024 |
 | R11 | Kopfabzeichen (Stern, Blesse, Schnippe) sind am Stall-Pferd nicht von vorn zu sehen: Das Pferd steht im Profil; „Aussehen/Name" verlangt das Kopf-Ziel `camera` (STA-017), die Kopfbewegung dazu fehlt | STA-011 (Nachweis: Sichtstrahl auf die Stirn bei gedrehtem Kopf, jede Box); bis dahin zeigt „Aussehen/Name" ein Kopfbild von vorn (`head-preview.js`, STA-017, 2026-12-07); optionales Kriterium für STA-011 siehe Ticket STA-017 |
-| R15 | Krippe, Tränke und Zeichen am Pferd zeigen Hunger, Durst und Schmutz; der Kopf geht noch nicht zum Futter oder zur Tränke | STA-011, STA-013b |
+| R15 | Krippe, Tränke und Zeichen am Pferd zeigen Hunger, Durst und Schmutz erst, wenn die Auswahl dazu verfügbar ist (R38); der Kopf geht noch nicht zum Futter oder zur Tränke | STA-011, STA-013b |
 | R16, R18, R19, R21 | Keine Pflege außer Streicheln per Button: Füttern, Tränken, Putzen, Ausmisten und Einstreuen fehlen; offene Bedürfnisse bleiben offen | STA-018, STA-019, STA-020 |
 | R17 | „Versorgt" ist nicht erreichbar (Streicheln erfüllt kein Bedürfnis); keine zufriedene Reaktion im Spiel | STA-016b, STA-018 bis STA-020 (Bewegung STA-011) |
 | R20 | Streicheln nur per Button an der Streichel-Stelle; das Pferd schnaubt; Ohren entspannt und Stupsen (die Bewegung „stupsen") fehlen; die Hand folgt nicht dem Zeiger, Tipp und Ziehen an Hals und Schulter fehlen | STA-011; STA-016b |
@@ -1940,6 +1946,7 @@ Für R8 (Einzug ohne Animation) ersetzt STA-022b zusätzlich den Block „releas
 | R34 | Zu hören sind nur Stall-Atmosphäre und Schnauben beim Streicheln | STA-018 bis STA-020, STA-022b |
 | R36 | Frei geprüft sind Buttons, Maul, Krippe, Tränke, Boden der Box und Umriss des Pferdes; die 14 Körperstellen erst mit STA-016b | STA-016b |
 | R37 | Kein ?-Button im Stall, keine Stall-Tipps | STA-023 |
+| R38 (nur Release 2, keine Regel des Konzepts) | Anzeige-Regel (Koordinator-Entscheid 2026-12-07): Solange die Auswahl, die ein Bedürfnis erfüllt, `available: false` meldet, zeigt der Stall das Bedürfnis als erfüllt: kein Symbol, in 3D der versorgte Zustand. „Füttern" → kein Hunger und kein Durst (Heu in der Krippe, Tränke voll, keine Kopfhaltung zum Futter); „Putzen" → kein Schmutz am Fell; „Nach dem Ritt" → kein Schweiß; „Box" → saubere Einstreu. Nur Anzeige: Spielstand, Fachlogik und Anwendungs-Dienste bleiben unverändert, die Bedürfnisse bleiben gespeichert. Grund: Die Reiteinheit öffnet nach jedem Ritt die Bedürfnisse (R14); ohne Pflege sähe das Kind sein Pferd hungrig, verschwitzt und schmutzig und könnte nichts tun. Umsetzung: `present-roster.js` vor `setRoster` und vor den Symbolen; Testhaken `stable()`: `horses[].open` gespeichert, `horses[].shown` angezeigt (Smoke `stable-release2.spec.js`, Block „needs of greyed-out care") | hebt sich je Auswahl selbst auf, sobald STA-018 („Füttern"), STA-019 („Putzen") und STA-020 („Box", „Nach dem Ritt") `available: true` melden; kein Ticket muss dafür Code entfernen |
 
 ## Entscheidungen
 

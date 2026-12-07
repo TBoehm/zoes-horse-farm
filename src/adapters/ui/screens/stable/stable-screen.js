@@ -30,6 +30,7 @@ import { boardCorners, createBoxSigns } from './box-signs.js';
 import { createCareRunner } from './care-runner.js';
 import { createDragGhost } from './drag-ghost.js';
 import { createMoveIn } from './move-in.js';
+import { presentBoxes, presentHorse } from './present-roster.js';
 import { createRideChoice } from './ride-choice.js';
 import { createSelection as createAfterRide } from './selections/after-ride.js';
 import { createSelection as createBoxSelection } from './selections/box.js';
@@ -134,6 +135,16 @@ export function createStableScreen(ctx, params = {}) {
       SELECTIONS.map((name) => [name, files.selections[name].available && !unavailable.has(name)]),
     );
 
+  // the needs and the look the stable shows: a need whose selection is greyed out is shown as
+  // fulfilled (R38 in "Release 2 – reduziertes Verhalten"); the save keeps it
+  const shownBoxes = (view) => presentBoxes(view.boxes, availability());
+
+  /** The 3D roster follows what is shown (the box signs read only names). */
+  function showRoster(view) {
+    scene.setRoster(shownBoxes(view));
+    signs.update(view.boxes);
+  }
+
   function facts(override = {}) {
     const view = readView();
     return {
@@ -162,7 +173,7 @@ export function createStableScreen(ctx, params = {}) {
       available: availability(),
       layout,
       name: horse ? displayName(horse, t(horse.nameKey)) : '',
-      open: horse ? horse.open : [],
+      open: horse ? presentHorse(horse, availability()).open : [],
     });
     places.show(state.view);
     // the camera: aisle for the aisle and the steps without a horse in view, close for the rest
@@ -254,9 +265,7 @@ export function createStableScreen(ctx, params = {}) {
   /** Scene and display follow the save game: the one place for care, editor and move-in. */
   function reconcile() {
     if (!ready || left) return;
-    const view = readView();
-    scene.setRoster(view.boxes);
-    signs.update(view.boxes);
+    showRoster(readView());
     present();
     notifyFiles({ type: 'reconciled' });
   }
@@ -481,9 +490,7 @@ export function createStableScreen(ctx, params = {}) {
     places = createPlaces({ slots: hud.slots, files });
     drawLease =
       services.crashGuard?.markRendering({ level: engine.level, auto: autoGraphics }) ?? null;
-    const view = readView();
-    scene.setRoster(view.boxes);
-    signs.update(view.boxes);
+    showRoster(readView());
     ready = true;
     begin(entryName);
     engine.run(frame);
@@ -539,6 +546,8 @@ export function createStableScreen(ctx, params = {}) {
     names: ready
       ? readView().boxes.map((b) => (b.horse ? displayName(b.horse, t(b.horse.nameKey)) : null))
       : [],
+    // the open needs the screen shows per box (`boxes` holds the stored ones)
+    shown: ready ? shownBoxes(readView()).map((b) => (b.horse ? b.horse.open : null)) : [],
     fronts: ready ? Array.from({ length: 8 }, (_, i) => scene.boxInfo(i + 1).front) : [],
     anchors: projectedAnchors(),
     buttons: hud.registry
@@ -560,6 +569,7 @@ export function createStableScreen(ctx, params = {}) {
     },
     unavailable(name) {
       unavailable.add(name);
+      if (ready && !left) showRoster(readView());
       present();
     },
   });

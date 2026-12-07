@@ -2187,6 +2187,8 @@ describe('horses, camera and sequences (STA-013a)', () => {
         blanketVisible: false,
         wet: 0,
         hoof: 'hoofHL',
+        dirt: 0,
+        sweat: 0,
       });
       expect(Object.keys(stable.debugState().boxes)).toHaveLength(8);
       expect(stable.debugState().assets).toBeDefined();
