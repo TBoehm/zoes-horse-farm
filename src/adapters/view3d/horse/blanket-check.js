@@ -11,7 +11,7 @@ import { DETAIL, torsoSection } from './geometry.js';
 const FAMILIES = [
   [/^[LR](scapula|humerus|femur)$/, 'upper'],
   [/^neck[123]$/, 'neck'],
-  [/^(head|[LR]ear|[LR]lid)$/, 'head'],
+  [/^(head|jaw|[LR]ear|[LR]lid)$/, 'head'],
   [/^[LR](forearm|fcannon|fpastern|tibia|hcannon|hpastern)$/, 'leg'],
 ];
 

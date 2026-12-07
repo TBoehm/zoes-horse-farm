@@ -1149,6 +1149,31 @@ Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md
 - Übergabe an STA-011: Die Pflege-Haltungen (Kopf zu Krippe und Tränke, gehobener Huf) halten den
   Decken-Test `blanket-fit.test.js` grün (kein Fell durch die Decke, Beine frei).
 
+Festlegungen zur Pflege-Bewegung (STA-011, Mini-Spec
+`docs/specs/pferdestall/STA-011-pflege-bewegung.md`; additiv zum Vertrag oben):
+
+- `horse/care-motion.js` (rein, kein three.js): Grundhaltung aus `head`/`eating` (Stehen mit
+  Kopfdrehung und Ohrenspiel, Zeigen zu Krippe, Tränke oder Kamera, Fress-Runden mit Zufall),
+  gehobener Huf und die sieben Reaktionen als Funktion der Zeit; Zeit über `dt`, Zufall über `rng`,
+  Konstanten sind Darstellungs-Konstanten. Die Haltungen zu den Zielen löst es einmal je Größe aus
+  `horse/care-rig.js` (Halskette aus `profile.rest`, Maul = Mitte der Gebiss-Ringe, Stirn, Ziele aus
+  `layout.js` und `closeShot` im Rahmen von `horse.object`; in jeder Box gleich). So folgen die
+  Haltungen jeder späteren Anpassung der Werte in `layout.js` ohne Änderung am Pferd.
+- Skelett: neuer Knochen `jaw` (Kind von `head`, Drehpunkt am Kiefergelenk), die untere Hälfte des
+  Kopf-Lofts zum Maul hin ist weich an ihn gebunden; nur die Pflege-Bewegung dreht ihn (Kauen,
+  Wiehern). In Ruhe bleibt er bei 0: Reitpferd, Koppel und ruhiges Mesh sehen aus wie vorher; 42
+  Knochen, die Knochen-Textur bleibt 16 × 16 (4096 B, `HORSE_EXTRAS` unverändert). `horse.bones`
+  nennt ihn (additiv; Treffer-Volumen aus STA-014b dürfen ihn nutzen).
+- Nur das Stall-Pferd (`care: true`) bewegt sich so; ohne `care` wirken `setCare` und `emote` nicht,
+  `emote` liefert 0. Mit `care` liefert `emote` die Dauer auch in `calm`, dort ohne Bewegung; eine
+  unbekannte Art liefert 0. `setCare` des Pferdes übernimmt wie `StableHorse` nur übergebene Felder.
+- Das Stall-Pferd hat keine Gesten aus `motion.js` (kein Scharren, kein Kopfschlagen; `createMotion`
+  ohne `rng`); Kopfdrehung und Ohrenspiel kommen aus `care-motion.js` mit eigenem Zufallsstrom aus
+  `seed`. Blinzeln, Atmen, Mähne und Schweif laufen weiter.
+- Stehen und Fress-Runden bleiben in `HORSE_EXTENTS` (Kamera, Box-Treffer); Zeigen, Reaktionen und
+  gehobener Huf bleiben in `boundingSphere` und im Box-Volumen (`pick-math.js`). `emote('content')`
+  ruft `shine()` genau einmal; keine andere Reaktion löst den Glanz aus.
+
 ## Freie Assets
 
 Entscheidung vom 2026-12-06: Der Product Owner hat entschieden, dass freie Assets aus dem Internet
@@ -1934,7 +1959,7 @@ Für R8 (Einzug ohne Animation) ersetzt STA-022b zusätzlich den Block „releas
 | R6 | „Füttern", „Putzen", „Box" und „Nach dem Ritt" sind ausgegraut (leerer Inhalt, `available: false`) | STA-018, STA-019, STA-020 |
 | R8 | Kein Tipps-Schritt beim Öffnen; Einzüge ohne Animation; kein Einzug während eines Besuchs (ohne Pflege steigt der Versorgt-Zähler nicht) | STA-023; STA-022b; STA-018 bis STA-020 mit STA-022b |
 | R9 | Pferde zeigen nur die Ruhe-Bewegungen aus `life.js` (Atmen, Blinzeln, Mähne, Schweif); kein Kopfdrehen, kein Ohrenspiel, kein Fressen am Heu. Die Bildrate am Gerät ist nur über die Prüf-Seite mit Bildraten-Anzeige geprüft, nicht gemessen | STA-011 (Nachweis im Bild STA-013b); STA-024 |
-| R11 | Kopfabzeichen (Stern, Blesse, Schnippe) sind am Stall-Pferd nicht von vorn zu sehen: Das Pferd steht im Profil; „Aussehen/Name" verlangt das Kopf-Ziel `camera` (STA-017), die Kopfbewegung dazu fehlt | STA-011 (Nachweis: Sichtstrahl auf die Stirn bei gedrehtem Kopf, jede Box); bis dahin zeigt „Aussehen/Name" ein Kopfbild von vorn (`head-preview.js`, STA-017, 2026-12-07); optionales Kriterium für STA-011 siehe Ticket STA-017 |
+| R11 | Kopfabzeichen (Stern, Blesse, Schnippe) sind am Stall-Pferd nicht von vorn zu sehen: Das Pferd steht im Profil; „Aussehen/Name" verlangt das Kopf-Ziel `camera` (STA-017), die Kopfbewegung dazu fehlt | STA-011 (Nachweis: Sichtstrahl auf die Stirn bei gedrehtem Kopf, jede Box); bis dahin zeigt „Aussehen/Name" ein Kopfbild von vorn (`head-preview.js`, STA-017, 2026-12-07); das Kriterium trägt STA-011 (Koordinator-Entscheid 2026-12-07) |
 | R15 | Krippe, Tränke und Zeichen am Pferd zeigen Hunger, Durst und Schmutz erst, wenn die Auswahl dazu verfügbar ist (R38); der Kopf geht noch nicht zum Futter oder zur Tränke | STA-011, STA-013b |
 | R16, R18, R19, R21 | Keine Pflege außer Streicheln per Button: Füttern, Tränken, Putzen, Ausmisten und Einstreuen fehlen; offene Bedürfnisse bleiben offen | STA-018, STA-019, STA-020 |
 | R17 | „Versorgt" ist nicht erreichbar (Streicheln erfüllt kein Bedürfnis); keine zufriedene Reaktion im Spiel | STA-016b, STA-018 bis STA-020 (Bewegung STA-011) |

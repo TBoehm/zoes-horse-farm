@@ -368,10 +368,11 @@ describe('the care values (B1, B2, B8, B10)', () => {
     expect(stable.horse(2).careState().blanketVisible).toBe(false);
   });
 
-  it('returns the reaction time of the horse, 0 until STA-011 (emote)', () => {
+  it('returns the reaction time of the horse (emote, STA-011), 0 for an unknown kind', () => {
     const { stable } = build('low');
     stable.apply(targets([entry(1, view(1))]));
-    expect(stable.horse(1).emote('snort')).toBe(0);
+    expect(stable.horse(1).emote('snort')).toBeGreaterThan(0);
+    expect(stable.horse(1).emote('nothing')).toBe(0);
   });
 });
 

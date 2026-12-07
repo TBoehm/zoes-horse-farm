@@ -20,7 +20,7 @@ import {
 import { blendSeamNormals } from './seam-normals.js';
 import { MANE_BLEND, MANE_SPLIT, MANE_U, neckCurve, neckJoints, neckSection } from './neck.js';
 import { PROFILES } from './profile.js';
-import { EAR, EYE, HEAD, REST, SIDES, headPoint, lidPole } from './skeleton.js';
+import { EAR, EYE, HEAD, JAW, REST, SIDES, headPoint, lidPole } from './skeleton.js';
 
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const TAU = Math.PI * 2;
@@ -227,13 +227,25 @@ function headSection(s, a) {
   return oval(a, { w, up: f, down: j, upW: 0.86, downW: 0.62, nUp: 2.6, nDown: 1.8 });
 }
 
+/** Share of the lower jaw at a point of the head (reference space): 0 above the mouth and before its corner. */
+function jawShare(p) {
+  const d = p.clone().sub(HEAD.origin);
+  const along = smoothstep(JAW.s0, JAW.s1, d.dot(HEAD.dir));
+  return along === 0 ? 0 : along * smoothstep(JAW.f0, JAW.f1, d.dot(HEAD.front));
+}
+
 function makeHead() {
   const p0 = HEAD.origin.clone().addScaledVector(HEAD.dir, HEAD_S0);
   const p1 = HEAD.origin.clone().addScaledVector(HEAD.dir, HEAD_S1);
   return new Loft({
     frame: lineFrames(p0, p1),
     section: (u, a) => headSection(headS(u), a),
-    weights: (u) => chainWeights(headS(u), [0.0], ['neck3', 'head'], 0.045),
+    weights: (u, a, p) => {
+      const base = chainWeights(headS(u), [0.0], ['neck3', 'head'], 0.045);
+      const jaw = jawShare(p);
+      if (jaw <= 0) return base;
+      return [...base.map(([name, w]) => [name, w * (1 - jaw)]), ['jaw', jaw]];
+    },
     attrs: (u, a, p, x) => ({
       aFace: [headS(u), x, Math.sin(a)],
     }),

@@ -382,6 +382,24 @@ Abnahme der Optik macht Zoe am echten Gerät.
   Sichtstrahl von der Nahkamera auf die Stirn bei gedrehtem Kopf, je Box, und Smoke
   stable-appearance.spec.js).
 
+## Offene Punkte
+Stand 2026-12-07 (Umsetzung, vor der QA-Runde). Gemessene Zahlen stehen im PR, nicht hier.
+- Nachweise je Akzeptanzkriterium: alle Unit-Nachweise stehen in `care-motion.test.js` (Stehen,
+  Zeigen, Fressen, Trinken, Erreichen, Hufe, Reaktionen, Grenzen je Bild, Durchdringen, Kopf zum
+  Kind) und `care-calm.test.js` (ruhige Stufe, Zähler auf `stepCareMotion`); Reitpferd und Koppel
+  belegen `ride-guard.test.js` und die bestehenden Tests, Layout-Invarianten die Layout-Tests aus
+  STA-012/013a; Smoke über das Gate `smoke`.
+- Nicht im Test, nur Bildfolgen im PR: Anmutung (Hufhaltung beim Huf geben: Röhrbein nicht
+  waagerecht), Wiehern und Schnauben als Bild.
+- Kopf zum Kind: der Test prüft den Winkel am Stern (≤ 50°) je Box 1–8, Pferd und Pony; der
+  Sichtstrahl gegen das gebackene Mesh und gegen Bauteile/Dekor ist nicht als Test umgesetzt.
+- Durchdringen: geprüft werden die Vertices von Kopf, Hals und Ohren gegen Wände, Krippe, Tränke,
+  Dekor (`decorBoxes`) und Wasser − 0,03 m; nicht umgesetzt sind der Rumpf-Querschnitt, der
+  Abstand zur Vorderbein-Achse am Mesh, `boundingSphere` und `measureFit` mit Decke (die Lösung
+  hält sie im Modell der Vorgabe ein, `care-solve.js`).
+- Abweichungen von der Mini-Spec: siehe `docs/specs/pferdestall/STA-011-pflege-bewegung.md`
+  (Abschnitt „Abweichungen der Umsetzung").
+
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 15, 16, 17, 18, 19, 20 (dazu 12, 21, 26)
 - Springreiten-Trainer-Konzept:
