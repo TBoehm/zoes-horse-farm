@@ -20,9 +20,10 @@ import { hayShape, waterShape } from '../stable/props.js';
 import { closeShot } from '../stable/stable-camera.js';
 import { bitRingPoint } from './geometry.js';
 import { profileFor, restPoint } from './profile.js';
-import { HEAD, JAW, headPoint } from './skeleton.js';
+import { HEAD, headPoint } from './skeleton.js';
 
 const SIZES = ['horse', 'pony'];
+const WITHERS_M = 1.65;
 
 /** The chain of bones that carries the head, in the order of the angle arrays. */
 export const CHAIN = Object.freeze(['neck1', 'neck2', 'neck3', 'head']);
@@ -33,8 +34,15 @@ export const CHAIN = Object.freeze(['neck1', 'neck2', 'neck3', 'head']);
  * the muzzle of the standing horse is only 0.12 m from the point 0.35 m over the hay (the head wall
  * is 8 cm in front of it), so standing and pointing at the manger could not be told apart.
  */
-export const LOOK_ABOVE_WATER_M = 0.35;
 export const LOOK_ABOVE_HAY_M = 0.12;
+/**
+ * Where the horse points when it looks at the trough (m, horse; the pony scales them), relative to the
+ * middle of the water: above it, towards the horse (+X, the aisle side) and forward (towards the head
+ * wall). The trough is in the far back corner: the muzzle right over its middle would need a neck
+ * turned 70 degrees away from the child, so the head would hide behind the neck. In front of the near
+ * rim the head is turned about 35 degrees and the face stays in view.
+ */
+export const LOOK_TROUGH_M = Object.freeze({ up: 0.55, toward: 0.22, ahead: 0.3 });
 
 // Hull of the head (s along the head, half width, forehead side, jaw side), see HEADT in geometry.js.
 const HEAD_HULL = [
@@ -129,7 +137,6 @@ function build(size) {
     size,
     scale,
     pivot,
-    jaw: at(JAW.pivot()),
     mouth,
     star,
     dir,
@@ -137,8 +144,8 @@ function build(size) {
     poll: head,
     samples,
     spheres,
-    // withers: the top of the back in front of the middle of the body (measured: 1.65 m, pony 1.40 m)
-    withers: size === 'pony' ? 1.4 : 1.65,
+    // withers: the top of the back in front of the middle of the body (measured: 1.65 m; the pony is its scale of it)
+    withers: WITHERS_M * scale,
     // the body the neck must keep out of: the barrel and the chest (a box) and the forelegs
     body: {
       min: [-0.3 * (profile.place ? 0.95 : 1), 0.5, -1.7],
@@ -174,6 +181,8 @@ function targetsOf(size) {
   // the muzzle goes into the water: the surface of a full trough
   const waterAt = here(water.x, water.y, water.z);
   const look = (p, above) => [p[0], p[1] + above * k, p[2]];
+  const lt = LOOK_TROUGH_M;
+  const troughAt = [waterAt[0] + lt.toward * k, waterAt[1] + lt.up * k, waterAt[2] + lt.ahead * k];
   const shot = closeShot(STABLE_LAYOUT, 4, size);
   // the camera of box 4 is moved to box 1 (the pose only depends on the place relative to the box)
   const dx = boxLayout(1).x0 - boxLayout(4).x0;
@@ -182,7 +191,7 @@ function targetsOf(size) {
     hay: hayAt,
     water: waterAt,
     mangerLook: look(hayAt, LOOK_ABOVE_HAY_M),
-    troughLook: look(waterAt, LOOK_ABOVE_WATER_M),
+    troughLook: troughAt,
     camera: cam,
   });
 }
@@ -200,7 +209,6 @@ function wallsOf(size) {
     // the head wall is at z = headWall (the horse faces +Z), the rear wall at x = rearWall (< 0)
     headWall: here(l.headWallX, 0, place.z)[2],
     rearWall: here(l.x0, 0, -STABLE_LAYOUT.box.depth)[0],
-    sideWall: here(l.x0, 0, 0)[0],
     manger: Object.freeze({
       min: [
         Math.min(corner[0][0], corner[1][0]),

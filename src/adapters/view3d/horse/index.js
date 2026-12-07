@@ -107,6 +107,8 @@ import {
   startReaction,
   stepCareMotion,
 } from './care-motion.js';
+import { NECK_POSE_SPLIT } from './care-neck.js';
+import { solveAllGoals, solveGoal } from './care-solve.js';
 import { createLife, gestureHead, stepLife } from './life.js';
 import { createMotion, neckCarriage, stepMotion } from './motion.js';
 import {
@@ -414,7 +416,9 @@ export function createHorse(options = {}) {
   const careWant = { head: null, eating: false, hoof: null };
   const makeCareMotion = () => {
     if (!care) return null;
-    const c = createCareMotion({ size, rng: careRng });
+    // the poses of the head are solved here, when the horse is built (and not in a frame of the animation)
+    solveAllGoals(size);
+    const c = createCareMotion({ size, rng: careRng, goal: (name) => solveGoal(size, name).dof });
     setCareWant(c, careWant);
     return c;
   };
@@ -1068,17 +1072,17 @@ export function createHorse(options = {}) {
     const neck =
       neckPose + graze * GRAZE_NECK_SUM + (cm ? cm.neckX[0] + cm.neckX[1] + cm.neckX[2] : 0);
     B.neck1.rotation.set(
-      neckPose * 0.3 + graze * GRAZE.neck[0] + (cm ? cm.neckX[0] : 0),
+      neckPose * NECK_POSE_SPLIT[0] + graze * GRAZE.neck[0] + (cm ? cm.neckX[0] : 0),
       turnBend * 0.33 + headGesture.yaw * 0.25 + (cm ? cm.neckY[0] : 0),
       0,
     );
     B.neck2.rotation.set(
-      neckPose * 0.35 + graze * GRAZE.neck[1] + (cm ? cm.neckX[1] : 0),
+      neckPose * NECK_POSE_SPLIT[1] + graze * GRAZE.neck[1] + (cm ? cm.neckX[1] : 0),
       turnBend * 0.33 + headGesture.yaw * 0.3 + (cm ? cm.neckY[1] : 0),
       0,
     );
     B.neck3.rotation.set(
-      neckPose * 0.35 + graze * GRAZE.neck[2] + (cm ? cm.neckX[2] : 0),
+      neckPose * NECK_POSE_SPLIT[2] + graze * GRAZE.neck[2] + (cm ? cm.neckX[2] : 0),
       turnBend * 0.3 + headGesture.yaw * 0.35 + (cm ? cm.neckY[2] : 0),
       0,
     );
@@ -1102,6 +1106,9 @@ export function createHorse(options = {}) {
       B.Rear.rotation.set(cm.ear[3], cm.ear[4], cm.ear[5]);
       B.jaw.rotation.set(cm.jaw, 0, cm.jawSide);
     } else {
+      // no care motion (riding horse, or the calm pose is computed): the lower jaw is at rest, so the
+      // calm pose never keeps the mouth of the last full frame
+      B.jaw.rotation.set(0, 0, 0);
       const earBack = m.stopWeight * 0.6;
       B.Lear.rotation.set(
         -0.1 - earBack - earFlick(t, 1) * 0.5 * m.weights.halt,
@@ -1241,7 +1248,6 @@ export function createHorse(options = {}) {
   /** The raised leg of the care motion: the hoof goes up, the joints fold (like the scraping of motion.js). */
   function liftHoof(leg, lift) {
     leg.y += lift.y;
-    leg.dz += lift.dz;
     leg.flex += lift.flex;
     leg.past += lift.past;
   }

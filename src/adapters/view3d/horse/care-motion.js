@@ -3,7 +3,7 @@
 // randomness of its own (time comes in as `dt`, chance as `rng`); the constants are display
 // constants (like GRAZE and SHINE in the horse), not game values (those stay in domain/sim).
 //
-//   const c = createCareMotion({ size: 'pony', rng });
+//   const c = createCareMotion({ size: 'pony', rng, goal });   // goal(name) → the 4 angles of a pose
 //   setCareWant(c, { head: 'manger', eating: true, hoof: 'hoofFL' });   // only the given fields
 //   startReaction(c, 'nudge');                                        // → duration in s (0 = unknown)
 //   const out = stepCareMotion(c, dt);                                // the pose of this frame
@@ -15,17 +15,18 @@
 //   jaw, jawSide        opening and sideways grinding of the lower jaw (rad)
 //   flare               nostrils 0..1 (snort)
 //   engage              0..1 how far the horse is from standing: the idle sway fades with it
-//   leg { index, lift, y, dz, flex, past }   the raised leg (index -1: none), lift 0..1
+//   leg { index, lift, y, flex, past }       the raised leg (index -1: none), lift 0..1
 //
 // Stance: the head turns now and then, the ears play. Pointing (head 'manger' | 'trough' |
-// 'camera'): the neck and head go to the pose that care-solve.js found for the target, the ears go
+// 'camera'): the neck and head go to the pose that care-solve.js found for the target (index.js hands
+// them in as `goal`, so this module has no three.js and no solver of its own), the ears go
 // forward. Eating: now and then a round to the hay (down, bites, chewing, back). Hoof: one leg is
 // raised, held and put down; another one is raised only after the first stands again. Reactions: seven
 // short movements with explicit envelopes in time (value and slope 0 at the start and at the end).
 import { createSpring, stepSpring } from '../../../shared/spring.js';
 import { clamp, lerp, smoothstep } from './math.js';
 import { profileFor } from './profile.js';
-import { NECK_PITCH_SPLIT, NECK_YAW_SPLIT, solveGoal } from './care-solve.js';
+import { NECK_PITCH_SPLIT, NECK_YAW_SPLIT } from './care-neck.js';
 
 /** Duration of the seven reactions in s (the movement; the shine of `content` is not counted). */
 export const REACTIONS = Object.freeze({
@@ -64,15 +65,18 @@ const EAT = Object.freeze({
   chewFor: [3, 5],
   omega: 3.5,
 });
-const CHEW = Object.freeze({ rate: 1.4, open: 0.06, side: 0.04, nod: 0.025 });
+// chewing: 1.4 Hz (the horse chews about 70 times a minute; the spec said 1.2 Hz), the grinding and the nod
+// are large enough to show at the scale of the close view
+const CHEW = Object.freeze({ rate: 1.4, open: 0.06, side: 0.07, nod: 0.05 });
 const HOOF = Object.freeze({ up: 0.7, down: 0.6, front: 0.35, hind: 0.3 });
 
 const rand = (rng, [a, b]) => a + (b - a) * rng();
 const bump = (t, a, b, rise, fall) => smoothstep(a, a + rise, t) * (1 - smoothstep(b - fall, b, t));
 
-/** A new care motion for a horse of `size`; `rng` gives the chance (a function 0..1). */
-export function createCareMotion({ size = 'horse', rng }) {
+/** A new care motion for a horse of `size`; `rng` gives the chance (a function 0..1), `goal(name)` the four angles of the pose for 'hay', 'water', 'mangerLook', 'troughLook' or 'camera'. */
+export function createCareMotion({ size = 'horse', rng, goal }) {
   const c = {
+    goal,
     size: size === 'pony' ? 'pony' : 'horse',
     rng,
     t: 0,
@@ -99,7 +103,7 @@ export function createCareMotion({ size = 'horse', rng }) {
     hoof: { leg: -1, u: 0 },
     reaction: null,
     fading: [],
-    warm: 0,
+    sample: {},
     chewPhase: 0,
     chewGain: 0,
     legScale: profileFor(size).legScale,
@@ -113,7 +117,7 @@ export function createCareMotion({ size = 'horse', rng }) {
       jawSide: 0,
       flare: 0,
       engage: 0,
-      leg: { index: -1, lift: 0, y: 0, dz: 0, flex: 0, past: 0 },
+      leg: { index: -1, lift: 0, y: 0, flex: 0, past: 0 },
     },
   };
   return c;
@@ -147,10 +151,7 @@ export function startReaction(c, kind) {
   return duration;
 }
 
-/** Whether a reaction is running now. */
-export const reacting = (c) => c.reaction !== null;
-
-const goalDof = (c, name) => solveGoal(c.size, name).dof;
+const goalDof = (c, name) => c.goal(name);
 
 /** The posture (the four angles) that the standing and pointing ask for now, before the springs. */
 function basePosture(c, dt, into) {
@@ -291,7 +292,6 @@ function stepHoof(c, dt) {
   const front = h.leg < 2;
   const k = lift * c.legScale;
   leg.y = k * (front ? HOOF.front : HOOF.hind);
-  leg.dz = 0;
   leg.flex = lift * (front ? 1.7 : 1.2);
   leg.past = lift * (front ? 0.9 : 0.6);
 }
@@ -314,8 +314,9 @@ function reactionSample(kind, t, into) {
     w.dp += 0.12 * snort;
     w.dP += 0.05 * snort;
     const cry = bump(t, 1.3, 2.7, 0.4, 0.5);
-    w.dP -= 0.12 * cry;
-    w.dp -= 0.22 * cry;
+    // the head goes up with the neck (the head alone would swing the muzzle into the head wall)
+    w.dP -= 0.25 * cry;
+    w.dp -= 0.05 * cry;
     w.dp += 0.008 * Math.sin(TAU * 8 * t) * cry;
     w.jaw += 0.12 * bump(t, 1.5, 2.5, 0.25, 0.3);
   } else if (kind === 'nudge') {
@@ -324,8 +325,11 @@ function reactionSample(kind, t, into) {
     const poke = bump(t, 0.4, 1.8, 0.4, 0.5);
     w.dY += 0.3 * poke;
     w.dq += 0.3 * poke;
-    w.dp -= 0.06 * poke;
-    w.dP += 0.06 * poke;
+    // the muzzle pushes down and out and comes back: this shows in the side view, where the turn
+    // towards the aisle (the camera) hardly does
+    const nod = bump(t, 0.5, 1.5, 0.3, 0.4);
+    w.dP += 0.15 * nod;
+    w.dp += 0.1 * nod;
     w.dp += 0.05 * bump(t, 0.3, 0.8, 0.12, 0.25);
   } else if (kind === 'snort') {
     w.flare = bump(t, 0.05, 0.85, 0.12, 0.3);
@@ -335,15 +339,15 @@ function reactionSample(kind, t, into) {
     w.dq += 0.05 * Math.sin(TAU * 5 * t) * bump(t, 0.2, 0.95, 0.1, 0.3);
   } else if (kind === 'whinny') {
     const up = bump(t, 0.1, 1.6, 0.4, 0.5);
-    w.dP -= 0.16 * up;
-    w.dp -= 0.32 * up;
+    w.dP -= 0.35 * up;
+    w.dp -= 0.05 * up;
     w.dp += 0.01 * Math.sin(TAU * 8 * t) * up;
     w.jaw += 0.2 * bump(t, 0.3, 1.4, 0.25, 0.35);
   } else if (kind === 'full') {
     const away = bump(t, 0.1, 1.9, 0.5, 0.5);
     w.dY -= 0.18 * away;
     w.dq -= 0.2 * away;
-    w.dp -= 0.1 * away;
+    w.dP -= 0.1 * away;
     w.dp += 0.07 * Math.sin(TAU * 2 * t) * away;
     w.jawGain = 1 - bump(t, 0, 2.0, 0.2, 0.3);
   } else if (kind === 'chew') {
@@ -360,17 +364,10 @@ function reactionSample(kind, t, into) {
   return w;
 }
 
-const WARM_ORDER = Object.freeze(['hay', 'mangerLook', 'troughLook', 'camera', 'water']);
-
-const sample = {};
-
 const mix = (a, b, k) => a + (b - a) * k;
 
 /** Advances the care motion by dt seconds and returns the pose (see the header). */
 export function stepCareMotion(c, dt) {
-  // the poses of the targets are solved when first needed; one of them is solved in each of the first
-  // frames, so that none is solved in the frame in which the head turns to it (the results are memoized)
-  if (c.warm < WARM_ORDER.length) solveGoal(c.size, WARM_ORDER[c.warm++]);
   c.t += dt;
   const out = c.out;
   const base = c.base;
@@ -397,7 +394,7 @@ export function stepCareMotion(c, dt) {
   acc.blend = null;
   acc.blendK = 1;
   const add = (r, weight) => {
-    reactionSample(r.kind, r.t, sample);
+    const sample = reactionSample(r.kind, r.t, c.sample);
     acc.relaxed = Math.max(acc.relaxed, sample.ear * weight);
     acc.dP += sample.dP * weight;
     acc.dY += sample.dY * weight;
@@ -450,7 +447,8 @@ export function stepCareMotion(c, dt) {
   }
   P += acc.dP;
   Y += acc.dY;
-  p += acc.dp + g * CHEW.nod * Math.sin(c.chewPhase - 0.6);
+  // the nod only goes down (a nod up would swing the muzzle towards the head wall)
+  p += acc.dp + g * CHEW.nod * (0.5 - 0.5 * Math.cos(c.chewPhase - 0.6));
   q += acc.dq;
 
   for (let k = 0; k < 3; k++) {

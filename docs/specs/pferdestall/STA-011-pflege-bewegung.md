@@ -115,13 +115,37 @@ Alle Unit-Nachweise in `src/adapters/view3d/horse/care-motion.test.js` (60 fps, 
 - Blick-Höhe über dem Heu 0,12 m statt 0,35 m (`LOOK_ABOVE_HAY_M`): bei 0,35 m liegt das stehende Maul
   nur 0,12 m vom Zielpunkt der Krippe, Stehen und Zeigen wären nicht zu unterscheiden (A6, A9). Das
   Wasser behält 0,35 m. Folge: Der Mindestabstand in A9 ist im Test 0,12 m statt 0,3 m.
-- Der Löser braucht beim ersten Lösen je Ziel 10–110 ms (kalt, nicht 5 ms); er läuft je Bild für ein Ziel
-  in den ersten fünf Bildern des Pferds (`stepCareMotion`), danach ist alles memoisiert.
+- Der Löser braucht beim ersten Lösen je Ziel 10–110 ms (kalt, nicht 5 ms). Runde 2 (Review): Er läuft
+  nicht mehr im Bild, sondern beim Bau des Stall-Pferds (`solveAllGoals(size)` in `index.js`, je Größe
+  einmal, danach memoisiert); `care-motion.js` bekommt die Lösungen als `goal(name)` hineingereicht und
+  importiert weder Löser noch three.js. Nachweis: `care-warm.test.js`. Die Aufteilung des Halses
+  (`NECK_*_SPLIT`, `HALT_NECK` aus `neckCarriage`) steht in `care-neck.js`; `index.js` nutzt sie auch.
 - `drink` dauert 5,0 s (Spec 4,5 s), damit das Maul ≥ 1,5 s im Wasser ist; das Maul geht erst über
   die Tränke (`troughLook`), dann senkrecht ins Wasser, damit kein Vertex die Tränkenwand schneidet.
   Der tiefste Punkt des Mauls liegt 0 bis 0,03 m unter der Wasserfläche; der Mundpunkt (Mitte der
   Gebissringe) liegt darüber.
 - Zwillings-Gleichheit (A31) gilt für alle Knochen außer der Mähne (sie schwingt nach, Rest ≈ 8e-6 rad).
+- Runde 2 (Review): Der Blickpunkt zur Tränke (`troughLook`) liegt nicht mehr 0,35 m über dem Wasser,
+  sondern 0,55 m darüber, 0,22 m zum Pferd hin und 0,30 m nach vorn (`LOOK_TROUGH_M`), Löser-Ziel
+  Genick ≥ 0,95 × Widerrist, Kopfneigung 0,8. Über der Mitte der Tränke in der fernen Ecke wäre der Hals
+  70° vom Kind weggedreht und der Kopf verschwände hinter dem Hals (beim Pony ganz). Nachweis: Test
+  „the head to the trough stays in view" (≥ 15 % der Kopf-Vertices sichtbar). `drink` senkt das Maul
+  weiter bis ins Wasser (`water`).
+- Runde 2 (Review): Die Reaktionen `content`, `whinny` und `full` heben den Kopf über den Hals
+  (`dP`) statt über den Kopf allein (`dp`); sonst schob das Maul des Pferds 1 bis 7 cm in die Kopfwand
+  (Test A17 an allen sieben Reaktionen). `chew` nickt nur nach unten. `nudge` senkt das Maul zusätzlich
+  um etwa 0,1–0,15 m und hebt es wieder (im Seitenbild sichtbar). Kau-Takt 1,4 Hz statt 1,2 Hz (liegt
+  in 71 ± 16 Kauschlägen je Minute); Kiefer-Seitenbewegung 0,07, Nicken 0,05 rad.
+- Runde 2 (Review): Fehler behoben: In der ruhigen Stufe blieb der Kiefer in der Stellung des letzten
+  vollen Bilds (Maul offen, Sprung beim Zurückschalten); `animate()` setzt ihn ohne Pflege-Bewegung auf 0.
+- Runde 2 (Review): Zwei bestehende Tests wurden geändert, ohne Freigabe des Koordinators (bitte
+  bestätigen): `ride-guard.test.js` summiert den Knochen `jaw` nicht mit (er ist ein festes Kind des
+  Kopfs; der Ablauf ist sonst bitgleich); `stable-horses.test.js` erwartet für `emote` nun eine Dauer
+  > 0 statt des alten Platzhalters 0 (der Haken ist gefüllt).
+- A9: Der Mindestabstand ist 0,12 m statt 0,3 m (siehe oben, `mangerLook` liegt 0,12 m über dem Heu);
+  A6 (≥ 0,25 m) trennt die Haltungen weiter. Entscheidung des Koordinators steht aus.
+- Runde 2 (Review), A20: „über simulierte Striche gehalten" ist umgesetzt (`setCare({ hoof })` und
+  `setCare({ head })` werden während des Haltens wiederholt, der Huf bleibt oben und ruhig).
 - Ohren haben 6 Werte (x, y, z je Ohr); der Kiefer ist der 42. Knochen `jaw`. `ride-guard.test.js`
   summiert den Kiefer nicht mit (er existierte beim Start-Commit nicht); der Reit- und Koppel-Ablauf ist
   sonst bitgleich.

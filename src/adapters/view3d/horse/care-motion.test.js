@@ -6,28 +6,39 @@ import { CHAIN, careRig, forward } from './care-rig.js';
 import { createHorse } from './index.js';
 import {
   DT,
+  HALT,
   coatUniforms,
+  bodyMesh,
   bodyViolation,
   boneRotations,
   decorBoxes,
   dominantBones,
+  firstHit,
+  fitMeter,
+  foreLegDistance,
   headAngles,
   hoofPoints,
+  insideTrunk,
+  legAngles,
   makeStableHorse,
+  markingPoints,
   maxDelta,
   mouthLocal,
+  objectVertices,
   pollLocal,
+  rootAngles,
   solidBoxes,
+  viewBlockers,
   worldVertices,
 } from './care-check.js';
-import { STABLE_LAYOUT, boxLayout } from '../stable/layout.js';
+import { stableLayout } from '../../ui/screens/stable/stable-layout.js';
+import { STABLE_LAYOUT } from '../stable/layout.js';
 import { closeShot } from '../stable/stable-camera.js';
 import { buildBodyGeometry } from './geometry.js';
 import { profileFor } from './profile.js';
 import { createSkeletonBones } from './skeleton.js';
 
 const SIZES = ['horse', 'pony'];
-const HALT = { gait: 'halt', speed: 0, turnRate: 0, y: 0 };
 
 describe('the jaw (the bone and its weights)', () => {
   it('is the 42nd bone, a child of the head', () => {
@@ -112,6 +123,23 @@ function entries(flags) {
     if (f && !flags[i - 1]) n++;
   });
   return n;
+}
+
+/** Runs `seconds` and counts the maxima of the jaw above 0.03 rad. */
+function jawMaxima(th, seconds) {
+  let maxima = 0;
+  let prev = 0;
+  let rising = false;
+  simulate(th, seconds, () => {
+    const jaw = th.horse.bones.jaw.rotation.x;
+    if (jaw > prev) rising = true;
+    else if (rising && jaw < prev && prev > 0.03) {
+      maxima++;
+      rising = false;
+    }
+    prev = jaw;
+  });
+  return maxima;
 }
 
 describe.each(SIZES)('standing in the stable (%s)', (size) => {
@@ -279,7 +307,6 @@ describe.each(SIZES)('pointing, eating and drinking (%s)', (size) => {
       const th = makeStableHorse({ size, seed });
       let nearest = Infinity;
       let deepest = Infinity;
-      const m = boxLayout(1).manger;
       const hayTop = T.hay[1];
       simulate(th, 120, () => {
         const p = mouthLocal(th);
@@ -290,7 +317,6 @@ describe.each(SIZES)('pointing, eating and drinking (%s)', (size) => {
       expect(nearest).toBeGreaterThan(0.12);
       // the muzzle never goes down into the manger (its volume is under the hay heap)
       expect(deepest).toBeGreaterThan(hayTop + 0.05);
-      void m;
       th.horse.dispose();
     }
   });
@@ -316,6 +342,38 @@ describe.each(SIZES)('pointing, eating and drinking (%s)', (size) => {
     expect(maxima).toBeGreaterThanOrEqual(4);
     th.horse.dispose();
   });
+
+  it('chews visibly in the reaction chew, the one that feeding triggers: at least 4 jaw maxima (A12)', () => {
+    const th = makeStableHorse({ size, seed: 3 });
+    simulate(th, 2);
+    const d = th.horse.emote('chew');
+    expect(jawMaxima(th, d)).toBeGreaterThanOrEqual(4);
+    th.horse.dispose();
+  });
+
+  it('keeps the poll high and the ears forward when it points, also on the way (A10)', () => {
+    const rig = careRig(size);
+    for (const head of ['manger', 'trough', 'camera']) {
+      for (const from of [null, 'manger', 'trough', 'camera'].filter((h) => h !== head)) {
+        const th = makeStableHorse({ size, seed: 9 });
+        th.horse.setCare({ head: from });
+        simulate(th, 3);
+        th.horse.setCare({ head });
+        simulate(th, 5, () => {
+          expect(pollLocal(th).y, `${from}->${head} poll`).toBeGreaterThanOrEqual(
+            0.85 * rig.withers,
+          );
+          expect(th.horse.bones.Lear.rotation.x, `${from}->${head} ear`).toBeGreaterThanOrEqual(
+            -0.45,
+          );
+          expect(th.horse.bones.Rear.rotation.x, `${from}->${head} ear`).toBeGreaterThanOrEqual(
+            -0.45,
+          );
+        });
+        th.horse.dispose();
+      }
+    }
+  });
 });
 
 // --- reactions --------------------------------------------------------------------------------
@@ -329,6 +387,8 @@ function record(th, seconds) {
   simulate(th, seconds, () =>
     frames.push({
       a: headAngles(th),
+      l: legAngles(th),
+      r: rootAngles(th),
       m: mouthLocal(th).toArray(),
       u: coatUniforms(th.horse).uFlare.value,
     }),
@@ -454,18 +514,37 @@ describe.each(SIZES)('the seven reactions (%s)', (size) => {
     th.horse.dispose();
   });
 
-  it('content: the head is up, the jaw opens for the whinny, the ears stay relaxed (A26)', () => {
+  it.each(['nudge', 'content'])(
+    '%s: the ears are relaxed (to the side) in the middle (A25, A26)',
+    (kind) => {
+      const th = fresh();
+      const d = th.horse.emote(kind);
+      simulate(th, d / 2);
+      const b = th.horse.bones;
+      expect(b.Lear.rotation.x).toBeLessThanOrEqual(-0.2);
+      expect(b.Rear.rotation.x).toBeLessThanOrEqual(-0.2);
+      // the tips go outwards: the left ear to z < 0, the right one to z > 0
+      expect(b.Lear.rotation.z).toBeLessThanOrEqual(-0.2);
+      expect(b.Rear.rotation.z).toBeGreaterThanOrEqual(0.2);
+      th.horse.dispose();
+    },
+  );
+
+  it('content: the head is up, the jaw opens for the whinny, the nostrils flare (A26)', () => {
     const th = fresh();
     const base = mouthLocal(th);
     const d = th.horse.emote('content');
     let up = -Infinity;
     let jaw = 0;
+    let flare = 0;
     simulate(th, d, () => {
       up = Math.max(up, mouthLocal(th).y - base.y);
       jaw = Math.max(jaw, th.horse.bones.jaw.rotation.x);
+      flare = Math.max(flare, coatUniforms(th.horse).uFlare.value);
     });
     expect(up).toBeGreaterThan(0.02);
     expect(jaw).toBeGreaterThan(0.03);
+    expect(flare).toBeGreaterThanOrEqual(0.9);
     th.horse.dispose();
   });
 
@@ -543,6 +622,17 @@ describe.each(SIZES)('limits per frame (%s)', (size) => {
         expect(Math.abs(a[k] - b[k]), `${label} ear ${i}`).toBeLessThanOrEqual(LIMITS.ears);
       for (let k = 18; k < 21; k++)
         expect(Math.abs(a[k] - b[k]), `${label} jaw ${i}`).toBeLessThanOrEqual(LIMITS.jaw);
+      // legs and body: the raised leg stays within LIMITS.leg per frame, the root never turns
+      for (let k = 0; k < frames[i].l.length; k++)
+        expect(
+          Math.abs(frames[i].l[k] - frames[i - 1].l[k]),
+          `${label} leg ${i}`,
+        ).toBeLessThanOrEqual(LIMITS.leg);
+      for (let k = 0; k < frames[i].r.length; k++)
+        expect(
+          Math.abs(frames[i].r[k] - frames[i - 1].r[k]),
+          `${label} root ${i}`,
+        ).toBeLessThanOrEqual(1e-6);
       if (i > 1) {
         const c = frames[i - 2].a;
         for (let k = 0; k < 12; k++)
@@ -597,8 +687,6 @@ describe.each(SIZES)('limits per frame (%s)', (size) => {
           th.horse.setTier('calm');
         }
         const frames = record(th, 3);
-        const prev = headAngles(th);
-        void prev;
         for (let i = 1; i < frames.length; i++) {
           // the glide into calm is bounded like tiers.test.js (0.1 rad), the care ending like the limits
           const cap = how === 'calm' ? 0.1 : LIMITS.neck;
@@ -608,9 +696,44 @@ describe.each(SIZES)('limits per frame (%s)', (size) => {
               `${kind} ${how} ${i}`,
             ).toBeLessThanOrEqual(cap);
           }
+          for (let k = 0; k < frames[i].l.length; k++) {
+            expect(
+              Math.abs(frames[i].l[k] - frames[i - 1].l[k]),
+              `${kind} ${how} leg ${i}`,
+            ).toBeLessThanOrEqual(LIMITS.leg);
+          }
+          for (let k = 0; k < frames[i].r.length; k++) {
+            expect(
+              Math.abs(frames[i].r[k] - frames[i - 1].r[k]),
+              `${kind} ${how} root ${i}`,
+            ).toBeLessThanOrEqual(1e-6);
+          }
         }
         th.horse.dispose();
       }
+    }
+  });
+});
+
+describe.each(SIZES)('the calm pose and the jaw (%s)', (size) => {
+  it('stands with the jaw closed in the calm display and comes back to full without a jump (A36)', () => {
+    for (const how of ['emote:whinny', 'emote:content', 'emote:chew', 'eating']) {
+      const th = makeStableHorse({ size, seed: 19 });
+      if (how === 'eating') th.horse.setCare({ eating: true });
+      else th.horse.emote(how.split(':')[1]);
+      simulate(th, how === 'eating' ? 20 : 0.9);
+      th.horse.setQuality('low');
+      th.horse.setTier('calm');
+      simulate(th, 3);
+      expect(Math.abs(th.horse.bones.jaw.rotation.x), `${how} calm jaw`).toBeLessThanOrEqual(1e-6);
+      expect(Math.abs(th.horse.bones.jaw.rotation.z), `${how} calm jaw side`).toBeLessThanOrEqual(
+        1e-6,
+      );
+      const before = headAngles(th);
+      th.horse.setTier('full');
+      th.horse.update(DT, HALT);
+      expect(maxDelta(before, headAngles(th)), `${how} full`).toBeLessThanOrEqual(LIMITS.jaw);
+      th.horse.dispose();
     }
   });
 });
@@ -652,6 +775,26 @@ describe.each(SIZES)('the hooves (%s)', (size) => {
     }
   });
 
+  it('keeps all four hooves on the ground in every reaction (A35)', () => {
+    for (const kind of KINDS) {
+      const th = makeStableHorse({ size, seed: 6 });
+      simulate(th, 1);
+      const base = hoofPoints(th).map((p) => p.clone());
+      const d = th.horse.emote(kind);
+      const rows = track(th, d + 1);
+      for (let leg = 0; leg < 4; leg++) {
+        let total = 0;
+        rows.forEach((r, i) => {
+          expect(r[leg].y, kind).toBeLessThanOrEqual(base[leg].y + 0.005);
+          if (i > 0) expect(r[leg].distanceTo(rows[i - 1][leg]), kind).toBeLessThanOrEqual(0.001);
+          total = Math.max(total, r[leg].distanceTo(base[leg]));
+        });
+        expect(total, kind).toBeLessThanOrEqual(0.003);
+      }
+      th.horse.dispose();
+    }
+  });
+
   it.each(LEGS)(
     'lifts the hoof %s by 0.25 m * legScale within 1 s and holds it for 10 s (A20)',
     (leg) => {
@@ -662,8 +805,16 @@ describe.each(SIZES)('the hooves (%s)', (size) => {
       th.horse.setCare({ hoof: leg });
       let reached = -1;
       let minHeld = Infinity;
+      let last = -Infinity;
       simulate(th, 11, (i) => {
+        // the strokes of the child: the care is set again and again while the hoof is held
+        if (i % 45 === 20) {
+          th.horse.setCare({ hoof: leg });
+          th.horse.setCare({ head: null });
+        }
         const h = hoofPoints(th)[idx].y - base;
+        if (i / 60 >= 2) expect(Math.abs(h - last)).toBeLessThanOrEqual(0.002);
+        last = h;
         if (reached < 0 && h >= 0.25 * legScale) reached = i / 60;
         if (i / 60 >= 1.0 && i / 60 <= 11) minHeld = Math.min(minHeld, h);
       });
@@ -718,7 +869,7 @@ describe.each(SIZES)('the hooves (%s)', (size) => {
 });
 
 describe('the calm tier does nothing (A38)', () => {
-  it('leaves the bones alone for setCare and emote, and never steps the care motion', async () => {
+  it('leaves the bones alone for setCare and emote (A38)', () => {
     const th = makeStableHorse({ size: 'horse', seed: 3, tier: 'calm' });
     th.horse.update(DT, HALT);
     const before = boneRotations(th);
@@ -734,11 +885,6 @@ describe.each(SIZES)('reach and obstacles (%s)', (size) => {
   it('reaches the hay and the water of the place in the box (A14)', () => {
     for (const box of [1, 4, 8]) {
       const th = makeStableHorse({ size, seed: 5, box });
-      const supply = {
-        hay: [boxLayout(box).manger.center.x, 0, boxLayout(box).manger.center.z],
-        water: boxLayout(box).trough.center,
-      };
-      void supply;
       th.horse.setCare({ eating: true });
       let nearHay = Infinity;
       simulate(th, 60, () => {
@@ -755,7 +901,24 @@ describe.each(SIZES)('reach and obstacles (%s)', (size) => {
     }
   });
 
-  it('puts no vertex of head or neck into walls, manger, trough water, decoration or the trunk (A17, A18, A37)', () => {
+  /** The scenes of the care motion that go through the whole range of the head and the neck. */
+  const SCENES = (th) => [
+    ['eating', () => th.horse.setCare({ eating: true, head: null }), 40],
+    ['manger', () => th.horse.setCare({ head: 'manger', eating: false }), 6],
+    ['trough', () => th.horse.setCare({ head: 'trough' }), 6],
+    ['camera', () => th.horse.setCare({ head: 'camera' }), 6],
+    [
+      'drink',
+      () => {
+        th.horse.setCare({ head: null });
+        th.horse.emote('drink');
+      },
+      6,
+    ],
+    ...KINDS.map((k) => [`reaction ${k}`, () => th.horse.emote(k), 5]),
+  ];
+
+  it('puts no vertex of head or neck into walls, manger, trough water, decoration, the trunk or the forelegs (A17, A18, A37)', () => {
     const solids = solidBoxes(1);
     const decor = decorBoxes(1);
     const th = makeStableHorse({ size, seed: 5 });
@@ -765,38 +928,170 @@ describe.each(SIZES)('reach and obstacles (%s)', (size) => {
     bones.forEach((b, i) => {
       if (head.has(b)) idx.push(i);
     });
-    const scenes = [
-      ['eating', () => th.horse.setCare({ eating: true, head: null })],
-      ['manger', () => th.horse.setCare({ head: 'manger', eating: false })],
-      ['trough', () => th.horse.setCare({ head: 'trough' })],
-      ['camera', () => th.horse.setCare({ head: 'camera' })],
-      [
-        'drink',
-        () => {
-          th.horse.setCare({ head: null });
-          th.horse.emote('drink');
-        },
-      ],
-    ];
-    for (const [name, start] of scenes) {
+    // the check itself: a point in the middle of the barrel is in the trunk, one in front of it is not
+    expect(insideTrunk(size, 0, 1.2 * K(size), 0)).toBe(true);
+    expect(insideTrunk(size, 0, 1.2 * K(size), 1.5)).toBe(false);
+    for (const [name, start, seconds] of SCENES(th)) {
       start();
-      const seconds = name === 'eating' ? 40 : 6;
       let n = 0;
       simulate(th, seconds, (i) => {
         if (i % 4 !== 0) return;
         const v = worldVertices(th);
+        const o = objectVertices(th);
         for (const k of idx) {
           const rule = bodyViolation(v[k * 3], v[k * 3 + 1], v[k * 3 + 2], { solids, decor });
-          if (rule && n++ < 3) expect.soft(rule, `${name} vertex ${k} at ${i}`).toBeNull();
+          const [x, y, z] = [o[k * 3], o[k * 3 + 1], o[k * 3 + 2]];
+          const trunk = insideTrunk(size, x, y, z) ? 'trunk' : null;
+          // at least 3 cm from the axis of a foreleg, below the chest
+          const leg = y < 0.85 && foreLegDistance(size, x, z) < 0.03 ? 'foreleg' : null;
+          const broken = rule ?? trunk ?? leg;
+          if (broken && n++ < 3) expect.soft(broken, `${name} vertex ${k} at ${i}`).toBeNull();
         }
       });
       expect(n, name).toBe(0);
     }
     th.horse.dispose();
   });
+
+  it('keeps every bone of the head, the ears, the jaw and the legs within its joint limits (A37)', () => {
+    // [min, max] of the rotation of a bone (rad), x then y then z; a bone that is not listed does not turn
+    const J = (x, y = [0, 0], z = [0, 0]) => [x, y, z];
+    const JOINT = {
+      neck1: J([-0.2, 0.8], [-0.3, 0.3]),
+      neck2: J([-0.15, 0.6], [-0.5, 0.5]),
+      neck3: J([-0.1, 0.35], [-0.65, 0.65]),
+      head: J([-0.9, 0.6], [-0.95, 0.95]),
+      ear: J([-0.45, 0.15], [-0.2, 0.2], [-0.4, 0.4]),
+      jaw: J([0, 0.25], [0, 0], [-0.1, 0.1]),
+      humerus: J([-0.1, 0.45]),
+      forearm: J([-1.4, 0.1]),
+      fcannon: J([-0.05, 1.8]),
+      fpastern: J([-0.1, 0.4]),
+      femur: J([-0.9, 0.1]),
+      tibia: J([-0.1, 0.55]),
+      hcannon: J([-0.05, 1.8]),
+      hpastern: J([-0.65, 0]),
+    };
+    const th = makeStableHorse({ size, seed: 5 });
+    const bones = th.horse.object.getObjectByName('horse-body').skeleton.bones;
+    const check = (label) => {
+      for (const bone of bones) {
+        const key = bone.name.replace(
+          /^[LR](?=(ear|humerus|forearm|fcannon|fpastern|femur|tibia|hcannon|hpastern))/,
+          '',
+        );
+        const limits = JOINT[key];
+        if (!limits) continue;
+        ['x', 'y', 'z'].forEach((axis, k) => {
+          const v = bone.rotation[axis];
+          if (v < limits[k][0] - 1e-9 || v > limits[k][1] + 1e-9)
+            expect.soft(v, `${label} ${bone.name}.${axis} in ${limits[k]}`).toBeNull();
+        });
+      }
+    };
+    const runs = [
+      ...SCENES(th).map(([n, start, sec]) => [n, start, Math.min(sec, 20)]),
+      ...['hoofFL', 'hoofFR', 'hoofHL', 'hoofHR'].map((l) => [
+        l,
+        () => th.horse.setCare({ hoof: l }),
+        3,
+      ]),
+    ];
+    for (const [name, start, seconds] of runs) {
+      th.horse.setCare({ head: null, eating: false, hoof: null });
+      simulate(th, 3);
+      start();
+      simulate(th, seconds, (i) => {
+        if (i % 3 === 0) check(name);
+      });
+    }
+    th.horse.dispose();
+  });
+
+  it('keeps every vertex inside the bounding sphere of the horse in every scene (A37)', () => {
+    const th = makeStableHorse({ size, seed: 5, options: { cull: true } });
+    const { center, radius } = th.horse.boundingSphere;
+    let worst = 0;
+    for (const [, start, seconds] of SCENES(th)) {
+      start();
+      simulate(th, Math.min(seconds, 12), (i) => {
+        if (i % 6 !== 0) return;
+        const o = objectVertices(th);
+        for (let k = 0; k < o.length; k += 3)
+          worst = Math.max(
+            worst,
+            Math.hypot(o[k] - center.x, o[k + 1] - center.y, o[k + 2] - center.z),
+          );
+      });
+    }
+    expect(worst).toBeLessThanOrEqual(radius);
+    th.horse.dispose();
+  });
+
+  it('lets no part of the body poke through the blanket and keeps head, neck and legs free of it (A37)', () => {
+    const th = makeStableHorse({ size, seed: 5 });
+    const measure = fitMeter(th);
+    const poses = [
+      ['manger', () => th.horse.setCare({ head: 'manger' })],
+      ['trough', () => th.horse.setCare({ head: 'trough' })],
+      ['camera', () => th.horse.setCare({ head: 'camera' })],
+      ['eating', () => th.horse.setCare({ head: null, eating: true })],
+      ['hoofFL', () => th.horse.setCare({ eating: false, hoof: 'hoofFL' })],
+      ['hoofHR', () => th.horse.setCare({ hoof: 'hoofHR' })],
+      ...KINDS.map((k) => [k, () => th.horse.emote(k)]),
+    ];
+    for (const [name, start] of poses) {
+      th.horse.setCare({ head: null, eating: false, hoof: null });
+      simulate(th, 3);
+      start();
+      const seconds = name === 'eating' ? 20 : 5;
+      simulate(th, seconds, (i) => {
+        if (i % 20 !== 0) return;
+        const fit = measure();
+        expect(fit.covered.outside, `${name} pokes through at ${i}`).toBe(0);
+        expect(fit.free.nearest, `${name} free vertex at ${i}`).toBe(Infinity);
+      });
+    }
+    th.horse.dispose();
+  }, 120000);
 });
 
 describe.each(SIZES)('the head to the child (%s, A41)', (size) => {
+  // the free areas of the editor view of the tablet (1024 x 768) and of a larger screen (1280 x 800)
+  const rects = [
+    [1024, 768],
+    [1280, 800],
+  ].map(([width, height]) => ({
+    name: `${width}x${height}`,
+    free: stableLayout({ width, height, view: 'editor' }).free,
+  }));
+  const cameraAt = (box, free) => {
+    const shot = closeShot(STABLE_LAYOUT, box, size, free);
+    return new THREE.Vector3(shot.position.x, shot.position.y, shot.position.z);
+  };
+
+  it('sees the star, the blaze and the snip from the camera of the close view in every box (sight ray)', () => {
+    for (let box = 1; box <= 8; box++) {
+      const th = makeStableHorse({ size, seed: 5, box });
+      th.horse.setCare({ head: 'camera' });
+      simulate(th, 3);
+      const mesh = bodyMesh(th);
+      const points = markingPoints(th);
+      const blockers = viewBlockers(box);
+      for (const { name, free } of rects) {
+        for (const [mark, p] of Object.entries(points)) {
+          const hit = firstHit(mesh, blockers, cameraAt(box, free), p);
+          const label = `box ${box} ${name} ${mark}`;
+          // the first thing on the ray is the baked mesh, at the point (no neck, mane, wall or decoration before it)
+          expect(hit?.kind, label).toBe('horse');
+          expect(hit.miss, label).toBeLessThanOrEqual(0.02);
+        }
+      }
+      mesh.geometry.dispose();
+      th.horse.dispose();
+    }
+  });
+
   it('turns the forehead to the camera of the close view in every box, within 50 degrees', () => {
     const rig = careRig(size);
     for (let box = 1; box <= 8; box++) {
@@ -808,12 +1103,47 @@ describe.each(SIZES)('the head to the child (%s, A41)', (size) => {
       const f = forward(rig, a);
       const star = th.horse.object.localToWorld(new THREE.Vector3(...f.star));
       const front = new THREE.Vector3(...f.front).transformDirection(th.horse.object.matrixWorld);
-      const shot = closeShot(STABLE_LAYOUT, box, size);
-      const toCamera = new THREE.Vector3(shot.position.x, shot.position.y, shot.position.z)
-        .sub(star)
-        .normalize();
-      const angle = (Math.acos(Math.min(1, front.dot(toCamera))) * 180) / Math.PI;
-      expect(angle, `box ${box}`).toBeLessThanOrEqual(50);
+      for (const { name, free } of rects) {
+        const toCamera = cameraAt(box, free).sub(star).normalize();
+        const angle = (Math.acos(Math.min(1, front.dot(toCamera))) * 180) / Math.PI;
+        expect(angle, `box ${box} ${name}`).toBeLessThanOrEqual(50);
+      }
+      th.horse.dispose();
+    }
+  });
+});
+
+describe.each(SIZES)('the head to the trough stays in view (%s)', (size) => {
+  it('shows at least 15 percent of the head to the camera of the close view, not hidden by the neck', () => {
+    const free = stableLayout({ width: 1024, height: 768, view: 'editor' }).free;
+    for (const box of [1, 5, 8]) {
+      const th = makeStableHorse({ size, seed: 5, box });
+      th.horse.setCare({ head: 'trough' });
+      simulate(th, 4);
+      const shot = closeShot(STABLE_LAYOUT, box, size, free);
+      const from = new THREE.Vector3(shot.position.x, shot.position.y, shot.position.z);
+      const mesh = bodyMesh(th);
+      const names = dominantBones(th);
+      const v = worldVertices(th);
+      let all = 0;
+      let seen = 0;
+      names.forEach((n, i) => {
+        if (n !== 'head' && n !== 'jaw') return;
+        all++;
+        const hit = firstHit(
+          mesh,
+          [],
+          from,
+          new THREE.Vector3(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]),
+        );
+        if (hit && hit.miss < 0.01) seen++;
+      });
+      expect(seen / all, `box ${box}`).toBeGreaterThanOrEqual(0.15);
+      // the poll is clearly above the withers (the head does not hang)
+      expect(pollLocal(th).y, `box ${box} poll`).toBeGreaterThanOrEqual(
+        0.95 * careRig(size).withers,
+      );
+      mesh.geometry.dispose();
       th.horse.dispose();
     }
   });

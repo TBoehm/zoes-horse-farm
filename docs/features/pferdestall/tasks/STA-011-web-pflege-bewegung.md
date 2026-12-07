@@ -386,17 +386,18 @@ Abnahme der Optik macht Zoe am echten Gerät.
 Stand 2026-12-07 (Umsetzung, vor der QA-Runde). Gemessene Zahlen stehen im PR, nicht hier.
 - Nachweise je Akzeptanzkriterium: alle Unit-Nachweise stehen in `care-motion.test.js` (Stehen,
   Zeigen, Fressen, Trinken, Erreichen, Hufe, Reaktionen, Grenzen je Bild, Durchdringen, Kopf zum
-  Kind) und `care-calm.test.js` (ruhige Stufe, Zähler auf `stepCareMotion`); Reitpferd und Koppel
+  Kind) , `care-calm.test.js` (ruhige Stufe, Zähler auf `stepCareMotion`) und `care-warm.test.js` (Löser nicht im Bild); Reitpferd und Koppel
   belegen `ride-guard.test.js` und die bestehenden Tests, Layout-Invarianten die Layout-Tests aus
   STA-012/013a; Smoke über das Gate `smoke`.
 - Nicht im Test, nur Bildfolgen im PR: Anmutung (Hufhaltung beim Huf geben: Röhrbein nicht
   waagerecht), Wiehern und Schnauben als Bild.
-- Kopf zum Kind: der Test prüft den Winkel am Stern (≤ 50°) je Box 1–8, Pferd und Pony; der
-  Sichtstrahl gegen das gebackene Mesh und gegen Bauteile/Dekor ist nicht als Test umgesetzt.
-- Durchdringen: geprüft werden die Vertices von Kopf, Hals und Ohren gegen Wände, Krippe, Tränke,
-  Dekor (`decorBoxes`) und Wasser − 0,03 m; nicht umgesetzt sind der Rumpf-Querschnitt, der
-  Abstand zur Vorderbein-Achse am Mesh, `boundingSphere` und `measureFit` mit Decke (die Lösung
-  hält sie im Modell der Vorgabe ein, `care-solve.js`).
+- Kopf zum Kind (A41), Durchdringen (A17, A37): umgesetzt in `care-motion.test.js` (Sichtstrahl je
+  Box 1–8, Pferd und Pony, Editor-Fläche 1024×768 und 1280×800; Rumpf, Vorderbeine, gebackenes Mesh,
+  Gelenkgrenzen, `boundingSphere`, Decken-Sitz mit `fitMeter`).
+- Offen für Zoes Abnahme am Gerät (Geschmack, nicht blockierend): Huf geben sieht beim Vorderbein
+  eher nach Scharren aus (Röhrbein hängt nach vorn statt waagerecht nach hinten); beim Trinken zeigt
+  sich eine Falte am Halsansatz vor der Schulter (Pferd); das Kauen ist im Nahbild klein; das
+  Stupsen zeigt sich im Seitenbild als Nicken.
 - Abweichungen von der Mini-Spec: siehe `docs/specs/pferdestall/STA-011-pflege-bewegung.md`
   (Abschnitt „Abweichungen der Umsetzung").
 

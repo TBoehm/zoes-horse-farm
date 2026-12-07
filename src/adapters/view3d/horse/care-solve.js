@@ -1,20 +1,16 @@
 // The posture solver of the care motion (STA-011): the four angles of neck and head that put the
 // muzzle (or the forehead) of a size on a target of care-rig.js, by a damped least squares fit
 // (Levenberg–Marquardt, numeric Jacobian) with penalties for the head wall, the rear wall, the
-// manger, the trough, the body and the forelegs. Pure: no three.js, no DOM, no clock, no randomness.
+// manger, the trough, the body and the forelegs. Free of three.js at call time (the rig is plain numbers),
+// no DOM, no clock, no randomness.
 //
 //   solveGoal(size, goal)  → { dof: [P, Y, p, q], pose: [8 bone angles], mouth, error }  (memoized)
 //   poseOf(dof, out)       → the 8 bone angles (rx, ry per bone) of a pose of the four angles
 //
 // The four angles are offsets to the halt posture: P lowers the neck (spread over the three neck
 // bones), Y turns it to +X (spread the same way), p lowers the head against the neck, q turns it.
-import { CHAIN, careRig, forward } from './care-rig.js';
-
-/** Share of the neck angles per neck bone (sums to 1): the root pitches most, the end turns most. */
-export const NECK_PITCH_SPLIT = Object.freeze([0.5, 0.33, 0.17]);
-export const NECK_YAW_SPLIT = Object.freeze([0.2, 0.35, 0.45]);
-/** The halt posture of the neck (neckCarriage of motion.js at a halt: 0.04 rad, shared 0.3 : 0.35 : 0.35). */
-export const HALT_NECK = Object.freeze([0.012, 0.014, 0.014]);
+import { careRig, forward } from './care-rig.js';
+import { HALT_NECK, NECK_PITCH_SPLIT, NECK_YAW_SPLIT } from './care-neck.js';
 
 /** The 8 bone angles of a pose [P, Y, p, q] (offsets to the halt posture). */
 export function poseOf(dof, out = new Array(8)) {
@@ -33,12 +29,12 @@ const GOALS = Object.freeze({
   hay: { target: 'hay', hang: 1.25, depth: 0, pollMin: 0.9 },
   water: { target: 'water', hang: 1.15, depth: 0.015, pollMin: 0.55 },
   mangerLook: { target: 'mangerLook', hang: 1.0, depth: 0, pollMin: 0.9 },
-  troughLook: { target: 'troughLook', hang: 0.9, depth: 0, pollMin: 0.9 },
+  troughLook: { target: 'troughLook', hang: 0.8, depth: 0, pollMin: 0.95 },
   // the forehead faces the camera within CAMERA_ANGLE (rad)
   camera: { target: 'camera', hang: 0.9, depth: 0, pollMin: 0.95 },
 });
 /** The angle (rad) between the forehead normal and the ray to the camera that the solver aims at. */
-export const CAMERA_ANGLE = 0.45;
+const CAMERA_ANGLE = 0.45;
 /** Limits of the four angles [P, Y, p, q] (rad). */
 const LIMITS = Object.freeze([
   [-0.5, 1.5],
@@ -48,7 +44,6 @@ const LIMITS = Object.freeze([
 ]);
 /** Weights of the angles in the preference for small angles. */
 const REG = Object.freeze([0.06, 0.25, 0.1, 0.25]);
-export const GOAL_NAMES = Object.freeze(Object.keys(GOALS));
 
 const WALL_MARGIN = 0.04;
 const BODY_MARGIN = 0.04;
@@ -240,4 +235,10 @@ export function solveGoal(size, goalName) {
   return out;
 }
 
-export { CHAIN };
+/**
+ * The four angles of the pose for each goal of `size`, solved now (they are memoized): the stable
+ * calls this when it builds a horse, so that no frame of the animation has to solve one.
+ */
+export function solveAllGoals(size) {
+  for (const name of Object.keys(GOALS)) solveGoal(size, name);
+}

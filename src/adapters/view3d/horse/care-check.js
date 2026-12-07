@@ -1,16 +1,16 @@
 // Measuring helpers for the tests of the care motion (STA-011): a real stable horse at its place in
 // box 1 of the stable layout, its baked vertices in the world, the obstacles of the box, the mouth, the
-// hooves and the bone angles. Used by care-motion.test.js and by the picture script only; no
-// production code imports it. It has no state outside the horses that it makes.
+// hooves and the bone angles. Used by the care tests and by the picture script only; no production code imports it. It has no state outside the horses that it makes.
 import * as THREE from 'three';
-import { TORSO_Z1 } from './geometry.js';
+import { TORSO_Z0, TORSO_Z1, bitRingPoint, torsoSection } from './geometry.js';
 import { bakeSkinnedGeometry } from './calm-geometry.js';
+import { buffers, measureFit, vertexFamilies } from './blanket-check.js';
 import { createHorse } from './index.js';
-import { profileFor } from './profile.js';
-import { bitRingPoint } from './geometry.js';
+import { profileFor, restPoint } from './profile.js';
+import { headPoint } from './skeleton.js';
 import { decorParts, frontDecorParts } from '../stable/decor-plan.js';
-import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from '../stable/layout.js';
-import { hayShape, waterShape } from '../stable/props.js';
+import { boxLayout, horsePlace, stableParts } from '../stable/layout.js';
+import { waterShape } from '../stable/props.js';
 
 export const DT = 1 / 60;
 export const HALT = Object.freeze({ gait: 'halt', speed: 0, turnRate: 0, y: 0 });
@@ -46,14 +46,6 @@ export function makeStableHorse({
     place,
     profile,
     time: 0,
-    /** Advances `frames` frames of `dt`; `each(frame)` is called after every frame. */
-    run(frames, each, dt = DT) {
-      for (let i = 0; i < frames; i++) {
-        horse.update(dt, HALT);
-        this.time += dt;
-        if (each) each(i);
-      }
-    },
   };
 }
 
@@ -137,6 +129,19 @@ export function headAngles(th) {
   ]);
 }
 
+const LEG_BONE = /^[LR](scapula|humerus|forearm|fcannon|fpastern|femur|tibia|hcannon|hpastern)$/;
+const rotationsOf = (th, test) =>
+  th.horse.object
+    .getObjectByName('horse-body')
+    .skeleton.bones.filter((b) => test(b.name))
+    .flatMap((b) => [b.rotation.x, b.rotation.y, b.rotation.z]);
+
+/** The rotation angles (x, y, z) of every bone of the four legs as one list. */
+export const legAngles = (th) => rotationsOf(th, (n) => LEG_BONE.test(n));
+
+/** The rotation angles (x, y, z) of the root bone. */
+export const rootAngles = (th) => rotationsOf(th, (n) => n === 'root');
+
 /** The largest absolute difference of two lists of the same length. */
 export function maxDelta(a, b) {
   let m = 0;
@@ -144,7 +149,7 @@ export function maxDelta(a, b) {
   return m;
 }
 
-/** Position of every bone (name → [x, y, z] in the object frame, scale 1). */
+/** The rotation of every bone of the skeleton as [x, y, z]. */
 export function boneRotations(th) {
   return th.horse.object
     .getObjectByName('horse-body')
@@ -199,7 +204,8 @@ export function decorBoxes(box = 1) {
 
 /**
  * The first rule that a vertex (world x, y, z) of head or neck breaks, or null: wall, front, manger,
- * the trough (its ring; the bowl may be entered down to `waterDepth` under the water), the rear wall.
+ * the trough (its ring; the bowl may be entered down to `waterDepth` under the water), the head wall
+ * (the plane `x = l.x0 + 0.02` of the box, which the horse faces).
  */
 export function bodyViolation(x, y, z, { box = 1, solids, decor, waterDepth = 0.03 } = {}) {
   const l = boxLayout(box);
@@ -220,17 +226,170 @@ export function bodyViolation(x, y, z, { box = 1, solids, decor, waterDepth = 0.
   return null;
 }
 
-/** The point of the hay (middle of the surface) and of the water in the world. */
-export function supplyPoints(box = 1) {
-  const l = boxLayout(box);
-  return {
-    hay: new THREE.Vector3(l.manger.center.x, hayShape(1).top, l.manger.center.z),
-    water: new THREE.Vector3(l.trough.center.x, waterShape(1).y, l.trough.center.z),
-    mangerLook: null,
+/**
+ * Puts the blanket on the horse and returns a function that measures the fit in the pose of the
+ * moment (measureFit of blanket-check.js: nothing pokes through the cloth, neck, head, legs, mane and
+ * tail stay free by `clearance` m).
+ */
+export function fitMeter(th, level = 'low', clearance = 0.005) {
+  th.horse.setBlanket(true);
+  const body = th.horse.object.getObjectByName('horse-body');
+  const blanket = th.horse.object.getObjectByName('horse-blanket');
+  const names = body.skeleton.bones.map((bone) => bone.name);
+  const families = vertexFamilies(body.geometry, names, level);
+  const rest = body.geometry.attributes.aRest.array;
+  return () => {
+    th.horse.object.updateMatrixWorld(true);
+    const baked = [
+      bakeSkinnedGeometry(body.geometry, body),
+      bakeSkinnedGeometry(blanket.geometry, blanket),
+    ];
+    const result = measureFit({
+      body: buffers(baked[0]),
+      blanket: buffers(baked[1]),
+      rest,
+      families,
+      reach: clearance,
+      outsideMargin: 0,
+    });
+    baked.forEach((g) => g.dispose());
+    return result;
   };
 }
 
-export { STABLE_LAYOUT, TORSO_Z1 };
+/** The vertices of the body in the frame of horse.object (flat x, y, z; a new array). */
+export function objectVertices(th) {
+  const v = worldVertices(th);
+  const inverse = th.horse.object.matrixWorld.clone().invert();
+  for (let i = 0; i < v.length; i += 3) {
+    scratch.set(v[i], v[i + 1], v[i + 2]).applyMatrix4(inverse);
+    v[i] = scratch.x;
+    v[i + 1] = scratch.y;
+    v[i + 2] = scratch.z;
+  }
+  return v;
+}
+
+const trunkTables = new Map();
+
+/** The torso of a size in the frame of horse.object: one row [z, centre y, half width, up, down] per 2 cm. */
+function trunkTable(size) {
+  if (!trunkTables.has(size)) {
+    const profile = profileFor(size);
+    const oz = profile.rest.front.hoof[2];
+    const rows = [];
+    for (let z = TORSO_Z0; z <= TORSO_Z1 + 1e-9; z += 0.02) {
+      const sec = torsoSection(z);
+      const c = restPoint(profile, [0, sec.cy, z]);
+      const side = restPoint(profile, [sec.w, sec.cy, z]);
+      const top = restPoint(profile, [0, sec.cy + sec.up, z]);
+      const bottom = restPoint(profile, [0, sec.cy - sec.down, z]);
+      rows.push([c[2] - oz, c[1], side[0] - c[0], top[1] - c[1], c[1] - bottom[1]]);
+    }
+    trunkTables.set(size, rows);
+  }
+  return trunkTables.get(size);
+}
+
+/**
+ * Is the point (x, y, z in the frame of horse.object) inside the torso of `size`? The torso section
+ * is an ellipse in each half, shrunk to `shrink` of its size (the real section tapers at the top and
+ * at the bottom, so the ellipse is the generous bound).
+ */
+export function insideTrunk(size, x, y, z, shrink = 0.9) {
+  const rows = trunkTable(size);
+  if (z < rows[0][0] || z > rows[rows.length - 1][0]) return false;
+  let best = rows[0];
+  for (const r of rows) if (Math.abs(r[0] - z) < Math.abs(best[0] - z)) best = r;
+  const [, cy, w, up, down] = best;
+  const nx = x / (w * shrink);
+  const ny = (y - cy) / ((y >= cy ? up : down) * shrink);
+  return nx * nx + ny * ny < 1;
+}
+
+/** Horizontal distance of the point (object frame) to the nearer axis of the forelegs (vertical lines at x = ±legX, z = 0). */
+export function foreLegDistance(size, x, z) {
+  const legX = profileFor(size).rest.front.hoof[0];
+  return Math.min(Math.hypot(x - legX, z), Math.hypot(x + legX, z));
+}
+
+/** Half-height of the forehead at the head position s (m, from the hull of the head in care-rig.js). */
+const FOREHEAD = [
+  [0.0, 0.085],
+  [0.14, 0.108],
+  [0.3, 0.09],
+  [0.4, 0.073],
+  [0.56, 0.066],
+  [0.625, 0.046],
+];
+const foreheadAt = (s) => {
+  for (let i = 1; i < FOREHEAD.length; i++) {
+    const [s1, f1] = FOREHEAD[i];
+    const [s0, f0] = FOREHEAD[i - 1];
+    if (s <= s1) return f0 + ((f1 - f0) * (s - s0)) / (s1 - s0);
+  }
+  return FOREHEAD[FOREHEAD.length - 1][1];
+};
+
+/** The points of the markings on the face (star, middle of the blaze, snip) in the world, from the real head bone. */
+export function markingPoints(th) {
+  const bone = th.horse.bones.head;
+  th.horse.object.updateMatrixWorld(true);
+  const at = (s) => {
+    const v = headPoint(s, foreheadAt(s), 0);
+    const rest = th.profile.place ? placeRest(th, v) : v;
+    return bone.localToWorld(rest.sub(bone.userData.rest));
+  };
+  return { star: at(0.155), blaze: at(0.35), snip: at(0.575) };
+}
+
+/** The baked body of a horse as a mesh in the world (double sided, for rays); dispose its geometry after use. */
+export function bodyMesh(th) {
+  const body = th.horse.object.getObjectByName('horse-body');
+  th.horse.object.updateMatrixWorld(true);
+  const mesh = new THREE.Mesh(
+    bakeSkinnedGeometry(body.geometry, body),
+    new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+  );
+  mesh.matrixAutoUpdate = false;
+  mesh.matrix.copy(body.matrixWorld);
+  mesh.updateMatrixWorld(true);
+  return mesh;
+}
+
+/**
+ * The first thing that a ray from `from` to `to` meets (or null if it reaches `to`): the baked mesh
+ * (`kind: 'horse'`) or a box of `blockers` (`kind: 'box'`, with its name). `distance` is the length of
+ * the ray to it, `miss` the distance of the hit point to `to`.
+ */
+export function firstHit(mesh, blockers, from, to) {
+  const dir = to.clone().sub(from);
+  const length = dir.length();
+  dir.normalize();
+  const ray = new THREE.Raycaster(from.clone(), dir, 0, length + 0.05);
+  const hit = ray.intersectObject(mesh, false)[0];
+  let best = hit ? { kind: 'horse', distance: hit.distance, miss: hit.point.distanceTo(to) } : null;
+  const box = new THREE.Box3();
+  const point = new THREE.Vector3();
+  for (const b of blockers) {
+    box.min.set(b.min.x, b.min.y, b.min.z);
+    box.max.set(b.max.x, b.max.y, b.max.z);
+    if (!ray.ray.intersectBox(box, point)) continue;
+    const d = point.distanceTo(from);
+    if (d <= length && (!best || d < best.distance)) {
+      best = { kind: 'box', name: b.name, distance: d, miss: point.distanceTo(to) };
+    }
+  }
+  return best;
+}
+
+/** The parts and the decoration around a box that can stand between the camera and the horse (not the front of the box, which is hidden in the close view). */
+export function viewBlockers(box = 1) {
+  const hidden = new Set(frontDecorParts().map((p) => p.name));
+  return [...solidBoxes(box), ...decorBoxes(box)].filter(
+    (b) => !b.name.startsWith('front.plate') && !hidden.has(b.name),
+  );
+}
 
 /** The uniforms of the coat shader of the horse (the ones that the care motion and life drive). */
 export function coatUniforms(horse) {
