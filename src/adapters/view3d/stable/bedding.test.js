@@ -6,8 +6,11 @@ import { createRng } from '../textures.js';
 import {
   BOX_STATES,
   MANURE_COUNT,
+  RIM_HEIGHT,
+  RIM_WIDTH,
   beddingLook,
   createBeddingSet,
+  cushionGeometry,
   luminanceOf,
   manureSpots,
   mixLook,
@@ -209,6 +212,94 @@ describe('bedding meshes', () => {
     return mesh.geometry.boundingBox.clone().applyMatrix4(matrixAt(mesh, i));
   };
 
+  /** Height of the flat inner face of the cushion of instance i (the rim rises above it). */
+  const innerHeight = (mesh, i) => {
+    const { position, normal } = mesh.geometry.attributes;
+    const scaleY = matrixAt(mesh, i).elements[5];
+    let top = -Infinity;
+    for (let k = 0; k < position.count; k += 1) {
+      if (normal.getY(k) > 0.999) top = Math.max(top, position.getY(k));
+    }
+    return top * scaleY;
+  };
+
+  describe('cushionGeometry', () => {
+    const g = cushionGeometry();
+    const { position, normal, uv } = g.attributes;
+    const triangle = (k) =>
+      [0, 1, 2].map((c) => new THREE.Vector3().fromBufferAttribute(position, k * 3 + c));
+
+    it('is an inner face of 2 triangles and a rim of 8 sloped faces of 16', () => {
+      expect(position.count / 3).toBe(18);
+      const flat = Array.from({ length: 18 }, (_, k) => k).filter(
+        (k) => normal.getY(k * 3) > 0.999,
+      );
+      expect(flat).toHaveLength(2);
+      for (const k of flat) for (const v of triangle(k)) expect(v.y).toBeCloseTo(1, 9);
+    });
+
+    it('has no vertical side faces and every face looks up (also scaled to a real box)', () => {
+      const scale = new THREE.Vector3(3.4, 0.12, 3.4);
+      for (let k = 0; k < position.count; k += 1) {
+        expect(normal.getY(k)).toBeGreaterThan(0);
+        const n = new THREE.Vector3().fromBufferAttribute(normal, k).divide(scale).normalize();
+        expect(n.y).toBeGreaterThan(0.7);
+      }
+    });
+
+    it('rises to 1.3 times the height at the head wall, the rear wall and the partitions', () => {
+      let top = 0;
+      for (let k = 0; k < position.count; k += 1) {
+        const [x, y, z] = [position.getX(k), position.getY(k), position.getZ(k)];
+        top = Math.max(top, y);
+        if (Math.abs(x) === 0.5 || z === -0.5) {
+          if (z < 0.5 - 0.05) expect(y).toBeCloseTo(RIM_HEIGHT, 5);
+        }
+      }
+      expect(top).toBeCloseTo(1.3, 5);
+    });
+
+    it('falls to 0 at the front and covers the unit square', () => {
+      const front = Array.from({ length: position.count }, (_, k) => k).filter(
+        (k) => Math.abs(position.getZ(k) - 0.5) < 1e-9,
+      );
+      expect(front.length).toBeGreaterThan(0);
+      for (const k of front) expect(position.getY(k)).toBe(0);
+      const box = new THREE.Box3().setFromBufferAttribute(position);
+      expect([box.min.x, box.max.x, box.min.z, box.max.z]).toEqual([-0.5, 0.5, -0.5, 0.5]);
+      expect(box.min.y).toBe(0);
+    });
+
+    it('has a soft rim that is wide (at least 10 percent) and a front edge that is not a straight line', () => {
+      expect(RIM_WIDTH).toBeGreaterThanOrEqual(0.1);
+      expect(RIM_WIDTH).toBeLessThanOrEqual(0.15);
+      const edge = Array.from({ length: position.count }, (_, k) => k)
+        .filter((k) => position.getY(k) === 0)
+        .map((k) => [position.getX(k), position.getZ(k)]);
+      const zs = new Set(edge.map(([, z]) => z.toFixed(4)));
+      expect(zs.size).toBeGreaterThanOrEqual(3); // the corners and the middle lie at different depths
+    });
+
+    it('lets the texture run on over the rim (uv in the plane, 0..1)', () => {
+      for (let k = 0; k < uv.count; k += 1) {
+        expect(uv.getX(k)).toBeCloseTo(position.getX(k) + 0.5, 6);
+        expect(uv.getY(k)).toBeCloseTo(position.getZ(k) + 0.5, 6);
+      }
+    });
+
+    it('has no vertex colours: the slopes are darker only through the Lambert shading (no new program)', () => {
+      expect(g.getAttribute('color')).toBeUndefined();
+    });
+
+    it('is lit like the floor: the slopes at the head wall turn away from the aisle', () => {
+      // a slope that rises to the head wall (z = -0.5) looks towards +z, up
+      for (let k = 0; k < position.count; k += 3) {
+        const z = [0, 1, 2].map((c) => position.getZ(k + c));
+        if (z.every((v) => v <= -0.45)) expect(normal.getZ(k)).toBeGreaterThanOrEqual(0);
+      }
+    });
+  });
+
   it('names its meshes and has one bedding instance per box, five heaps and n straws per box', () => {
     for (const [level, n] of [
       ['low', 6],
@@ -231,7 +322,8 @@ describe('bedding meshes', () => {
     for (let b = 1; b <= 8; b += 1) {
       expect(set.lookOf(b)).toEqual(beddingLook('clean'));
       const slab = worldBox(set.bedding, b - 1);
-      expect(slab.max.y).toBeCloseTo(0.12, 4);
+      expect(innerHeight(set.bedding, b - 1)).toBeCloseTo(0.12, 4);
+      expect(slab.max.y).toBeCloseTo(0.12 * RIM_HEIGHT, 4);
       expect(slab.min.x).toBeCloseTo(boxLayout(b).bedding.min.x, 4);
       expect(slab.max.x).toBeCloseTo(boxLayout(b).bedding.max.x, 4);
       for (let i = 0; i < 5; i += 1) expect(isNull(set.manure, (b - 1) * 5 + i)).toBe(true);
@@ -257,7 +349,7 @@ describe('bedding meshes', () => {
     set.apply(5, beddingLook('mucked'));
     const slab = worldBox(set.bedding, 4);
     const full = boxLayout(5).bedding;
-    expect(slab.max.y).toBeCloseTo(0.03, 4);
+    expect(innerHeight(set.bedding, 4)).toBeCloseTo(0.03, 4);
     expect(slab.max.x - slab.min.x).toBeLessThan(full.max.x - full.min.x);
     expect(slab.min.x).toBeGreaterThan(full.min.x);
   });
@@ -288,9 +380,8 @@ describe('bedding meshes', () => {
     const set = make();
     set.apply(1, mixLook(beddingLook('dirty'), beddingLook('clean'), 0.5));
     expect(isNull(set.manure, 0)).toBe(true);
-    const slab = worldBox(set.bedding, 0);
-    expect(slab.max.y).toBeGreaterThan(0.09);
-    expect(slab.max.y).toBeLessThan(0.12);
+    expect(innerHeight(set.bedding, 0)).toBeGreaterThan(0.09);
+    expect(innerHeight(set.bedding, 0)).toBeLessThan(0.12);
   });
 
   it('keeps the looks when the level changes and rebuilds the straws through release', () => {

@@ -6,7 +6,8 @@ import { createGpuTracker } from '../../../../tests/support/gpu-tracker.js';
 import { sceneStats } from '../../../../tests/support/scene-stats.js';
 import { createRng } from '../textures.js';
 import { createGeometryCache } from './geometry-cache.js';
-import { bitRingPoint, reinRestPoint } from './geometry.js';
+import { bitRingPoint } from './geometry.js';
+import { reinBoneRest, reinDrape } from './rein-drape.js';
 import { createHorse } from './index.js';
 import { profileFor, restPoint } from './profile.js';
 import { horseTriangles } from './render-metrics.js';
@@ -381,7 +382,7 @@ describe('the anchors of the reins follow the size', () => {
   const carried = (horse, bone, anchor, point) => {
     const profile = profileFor(horse.appearanceSize);
     const rest = new THREE.Vector3(...restPoint(profile, point.toArray()));
-    const origin = new THREE.Vector3(...profile.rest[anchor]);
+    const origin = new THREE.Vector3(...reinBoneRest(profile.rest, anchor));
     return rest.sub(origin).applyMatrix4(horse.bones[bone].matrixWorld);
   };
 
@@ -395,7 +396,8 @@ describe('the anchors of the reins follow the size', () => {
       [1, -1],
     ]) {
       const bit = carried(horse, 'head', 'head', bitRingPoint(side));
-      const rest = carried(horse, 'spineFront', 'spineFront', reinRestPoint(side));
+      const crest = reinDrape(side).at(-1);
+      const rest = carried(horse, crest.bone, crest.bone, crest.point);
       expect(centre(mesh, rein, 0).distanceTo(bit)).toBeLessThan(1e-3);
       expect(centre(mesh, rein, SEG).distanceTo(rest)).toBeLessThan(1e-3);
     }

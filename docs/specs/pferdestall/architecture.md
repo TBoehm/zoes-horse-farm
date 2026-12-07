@@ -23,8 +23,11 @@ Entscheidungen stehen in „Entscheidungen" am Ende.
 3. **Pflege ist Fachlogik.** Jede Pflege-Aktion läuft über genau einen Anwendungs-Aufruf
    (`careFor`), der den neuen Zustand speichert und eine `reaction` zurückgibt. Die Oberfläche bildet
    Reaktionen auf Animation, Klang und Darstellung ab und enthält keine Regeln.
-4. **Keine Asset-Dateien** (wie bisher): Stall, Schmutz, Decke, Symbole und Klänge entstehen zur
-   Laufzeit (Geometrie, Shader, Inline-SVG, WebAudio).
+4. **Prozedural zuerst, freie Assets nur mit Register** (geändert am 2026-12-06, Entscheidung
+   des Product Owners; vorher „Keine Asset-Dateien"): Pferde, Schmutz, Decke, Symbole und Klänge
+   entstehen weiter zur Laufzeit (Geometrie, Shader, Inline-SVG, WebAudio). Für Modelle und
+   Texturen der Stall-Szene dürfen freie Assets aus dem Internet genutzt werden, aber nur nach den
+   Regeln im Abschnitt „Freie Assets" (Lizenz, Register, Pipeline, Budgets, Ersatz bei Fehlern).
 5. **Pferde-ID = Box-Nummer** (1–8). Boxen sind fest, Pferde ziehen nie aus (außer „Fortschritt
    löschen").
 
@@ -91,14 +94,15 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | --- | --- |
 | `view3d/engine.js` (ändern), `view3d/scene-slot.js`, `view3d/arena-scene.js` | Szenen-Slots, GPU-Freigabe, szenen-unabhängiger Kontextverlust |
 | `view3d/resilience.js`, `view3d/world.js` (nur ergänzen, STA-004) | `detachFromLostContext`; `world.gpuObjects()` nennt auch die Material-Paare samt Texturen |
-| `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.js` (rein, STA-012), `stable-budget.test.js` |
-| `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `blanket.js`, `care-motion.js` (rein) |
+| `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.js` (rein, STA-012), `stable-budget.test.js`; ab STA-025a `stable-asset-plan.js` (rein), ab STA-025b `decor-plan.js` (rein), `decor.js`, `baked-light.js` (rein) |
+| `view3d/assets/` (ab STA-025a) | `asset-loader.js` (`assetUrl` rein, einzige URL-Bildung; `loadAssets` rein mit eingespritztem `load`, Zeitlimit, nie ablehnend; `loadTexture` mit `TextureLoader`; `loadStableTier(level)`); ab STA-026 der Modell-Pfad (`GLTFLoader` + `MeshoptDecoder` per dynamischem `import()`, `toStableGeometry`) |
+| `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `care-look.js` (rein), `blanket.js`, `blanket-check.js` und `noise-reference.js` (nur für Tests; JS-Referenz des Shader-Rauschens), `care-motion.js` (rein) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
-| `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-icons.js`, `drag-ghost.js` |
+| `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `stable-places.js` (rein; Owner STA-016a: welche feste Datei in welchen Platz des HUD kommt), `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-pointer.js` (rein, ab der Umplanung 2026-12-06), `stable-icons.js`, `drag-ghost.js` |
 | `ui/` | `graphics-lost-overlay.js` (nur Stall; der Ritt-Bildschirm behält seinen bisherigen Hinweis), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
 | `input/` | `pointer-surface.js`, `stroke-gesture.js` (rein) |
 | `audio/` | `sfx.js` (+ Stall-Geräusche), `ambience.js` |
-| `platform/` | `test-hooks.js` (`stable()`, `gpuMemory()`, `useScene()`, `scene()`, `ridingUnit()`), `render-harness.js` |
+| `platform/` | `test-hooks.js` (`stable()`, `stableEnter()`, `stableTestSelection()`, `gpuMemory()`, `useScene()`, `scene()`, `ridingUnit()`), `render-harness.js` |
 
 `src/main.js` bleibt reine Verdrahtung (Registrierung, Dienste `ridingUnit`, `rideOrigin`).
 
@@ -569,6 +573,14 @@ SceneModule = { kind, scene, compileRoot, setQuality(preset, opts), applyQuality
 - Die Szenen sind in `scene-slot.js` in einer Tabelle angemeldet (`arena`, `stable`). STA-004
   meldet unter `stable` eine kleine Test-Szene an; STA-012 ersetzt nur diesen Eintrag durch die
   Stall-Szene. `engine.js` wird dafür nicht geändert.
+- Vorbereiten (ab STA-025a, Abschnitt „Freie Assets"): `createSceneSlot({ …, prepare })` mit einer
+  zweiten Tabelle `PREPARE` (`stable: (level) => loadStableTier(level)` mit der Stufe, die die
+  Szene beim Aufbau bekommt). Ein Wechsel zu einer noch
+  nie gebauten Szene ruft zuerst `prepare(kind)` auf (Netz bzw. Service-Worker-Cache und Parsen,
+  nur CPU-Daten), danach wie bisher `evictGpu` der alten Szene, `sceneEvicted` und `build(kind,
+  prepared)`. `prepare` läuft je Szene höchstens einmal je Seitenaufruf, lehnt nie ab (Fehler und
+  Zeitlimit von 8 s ergeben Ersatzteile) und hält einen Wechsel, der danach angefordert wird, in
+  der Reihenfolge. Der Schleier steht während `prepare` wie während des Aufbaus.
 - `useScene` gibt zuerst die GPU-Seite der bisher aktiven Szene frei (`evictGpu`: `dispose()` aller
   Geometrien, Texturen, Materialien, Umgebungs- und Schatten-Ziele; die CPU-Daten bleiben, three.js
   lädt sie beim nächsten Rendern wieder hoch), dann wird die Zielszene aufgebaut bzw. wieder
@@ -676,9 +688,10 @@ unterscheidbare Kopf-Ziele (R15). Höhe und Lage sind so gewählt, dass in der N
 Krippe noch Tränke vom Pferd oder Pony verdeckt werden (R36). `layout.js` liefert die Standposition
 je Größe: Die Brust steht bei Pferd und Pony im selben Abstand zur Kopfwand. STA-012 prüft
 Erreichbarkeit und Verdeckung rechnerisch (Pony = Maße des Pferdes × 1,40 / 1,65); scheitert der
-Nachweis mit dem echten Pferd oder Pony in STA-011 bzw. STA-013, passt dieses Ticket die Werte in
-`layout.js` an. STA-013 folgt auf STA-011 (nie parallel), so ändert immer nur ein Ticket die Werte;
-die Nachweise aus STA-011 und STA-012 bleiben als Tests bestehen und müssen danach grün sein.
+Nachweis mit dem echten Pferd oder Pony in STA-013a, STA-011 oder STA-013b, passt dieses Ticket die
+Werte in `layout.js` an. STA-013a passt zuerst an, dann STA-011, dann STA-013b (nie parallel), so
+ändert immer nur ein Ticket die Werte; die Nachweise aus STA-012, STA-013a und STA-011 bleiben als
+Tests bestehen und müssen danach grün sein.
 
 Schnittansicht (R6): In der Nahansicht und in `rideChoice` ist die Front der gezeigten Box (Holzwand,
 Gitter, Tür) ausgeblendet; die Kamera steht in der Gasse und sieht das ganze Pferd bis zu den Hufen,
@@ -690,7 +703,7 @@ Drehen erreichbar (R19); die abgewandten Beine und Hufe bekommen vergrößerte T
 ```js
 createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   layout,
-  setRoster(boxes),                 // StableView.boxes: Pferde anlegen/ändern/entfernen
+  setRoster(boxes, { animate }),    // StableView.boxes: Pferde anlegen/ändern/entfernen (animate ab STA-013a, additiv)
   setFocus(box, mode /* 'aisle' | 'close' | 'run' */, { viewRect, immediate }),   // Kamera und Stufen
   onSettled(fn),                    // Kamera angekommen
   horse(box) -> StableHorse | null,
@@ -698,19 +711,25 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   setSupplies(box, { hay, water }, { animate }),   // Krippe mit/ohne Heu, Tränke gefüllt/fast leer (R15)
   setFront(box, shown, { animate }),   // STA-012: Front (Holzwand, Gitter, Tür) ein-/ausblenden (R6)
   setDoor(box, open, { animate }),     // STA-012: Schiebetür öffnen/schließen (R22, R26)
-  anchors(box) -> { sign, door, manger, trough, bedding, mouth, closeTarget },    // Weltkoordinaten
-  spotPoints(box) -> { [SpotId]: point },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014)
+  anchors(box) -> { sign, door, manger, trough, bedding, mouth, pet, closeTarget },   // Weltkoordinaten; pet ab STA-013a
+  spotPoints(box) -> { [SpotId]: point },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014b)
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
-  pick(ray, filter) -> Hit | null,
+  pick(ray, filter) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b
+  rayAt(x, y) -> Ray | null,        // STA-014a: Strahl durch einen Punkt der Zeichenfläche (CSS-Pixel ab oben links)
   play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' */, box, opts) -> { done: Promise, cancel() },
+                                    // 'saddleUp' ab STA-013a, die übrigen ab STA-013b
                                     // 'wash' zusätzlich onJet(fn): 'start' und 'end' des Wasserstrahls
-  debugState() -> { cameraMoving, runPlaying, horses: { [box]: { saddled, blanketVisible, wet, hoof } },
-    boxes: { [box]: { state, hay, water } } },      // nur lesen, für Testhaken und Prüf-Seite (STA-013)
+  debugState() -> { cameraMoving, runPlaying,
+    horses: { [box]: { saddled, blanketVisible, wet, hoof, dirt, sweat } },   // dirt, sweat: R38
+    boxes: { [box]: { state, hay, water } },
+    assets: { requested, loaded, failed, pending } },   // assets ab STA-025a
+                                    // nur lesen, für Testhaken und Prüf-Seite (STA-013a)
   burst(kind /* 'dust' | 'straw' | 'water' */, point, strength, { from }),   // STA-012; from: Anfang des Wasserstrahls
-  boxInfo(box),                        // STA-012: { state, hay, water, front, door } (Zielwerte; Tests, debugState in STA-013)
+  boxInfo(box),                        // STA-012: { state, hay, water, front, door } (Zielwerte; Tests, debugState in STA-013a)
 }
 Hit = { kind: 'box', box } | { kind: 'spot', spot, point } | { kind: 'pet', point }
     | { kind: 'horse', point } | { kind: 'mouth' | 'trough' | 'bedding', point }
+Ray = { origin: { x, y, z }, direction: { x, y, z } }   // STA-014a; ein THREE.Ray passt ebenfalls
 StableHorse = { setAppearance({ coat, marking, size }), setTier('full' | 'calm'),
   setLook({ dirt: {[spot]: 0..1}, sweat: 0..1, wet: 0..1 }), setBlanket(on), setTack(t /* 0..1 */),
   setCare({ head: 'manger' | 'trough' | 'camera' | null, eating: boolean, hoof: SpotId | null }),
@@ -720,6 +739,15 @@ StableHorse = { setAppearance({ coat, marking, size }), setTier('full' | 'calm')
 
 Festlegungen zur Schnittstelle:
 
+- Umplanung 2026-12-06: STA-013a liefert `setRoster`, `setFocus` mit `aisle` und `close`, `onSettled`,
+  `horse`, `anchors` (mit `pet`: Punkt an Hals und Schulter, folgt den Knochen; additive Erweiterung
+  für das Streicheln per Button in STA-016a), `project`, `debugState` und `play('saddleUp')`. Jede
+  andere Art von `play` weist die Szene bis STA-013b ab, ohne etwas zu ändern. STA-013b liefert
+  `play('dryWalk' | 'wash' | 'moveIn')`, `onJet` und `setFocus(…, 'run')`. `pick` kennt ab STA-014a
+  den Treffer `box` (grobes Volumen von Pferd und Pony aus dem Layout); die übrigen Treffer und
+  `spotPoints` liefert STA-014b. `setRoster` legt ab STA-013a ein neues Pferd im Bestand sofort in
+  seiner Box an (Einzug ohne Animation in Release 2); zum Zusammenspiel mit `play('moveIn')` ab
+  STA-013b siehe „Einzug und `setRoster`".
 - `play('wash')` meldet über `onJet` höchstens ein `start` und zu jedem `start` genau ein `end`,
   auch bei `cancel()`. Wird der Ablauf abgebrochen, bevor der Strahl beginnt, kommt keine Meldung.
   Der Aufrufer schaltet damit das Wasser-Geräusch.
@@ -735,7 +763,10 @@ Festlegungen zur Schnittstelle:
 - Verlust der 3D-Darstellung: Die Stall-Szene stellt Pferde, Sattel, Decke, Haltung, gehobenen
   Huf, Schatten-Flecken, Kamera und Schnittansicht selbst wieder her (`restoreAfterContextLoss`);
   ein neues `setRoster` ist dafür nicht nötig (R10).
-- `setCare` übernimmt nur die übergebenen Felder. `setRoster` setzt nur Kopfziel und Fressen
+- `setCare` übernimmt nur die übergebenen Felder. Das Zusammenführen liegt im Stall-Pferd in
+  `stable-horses.js` (STA-013a): Es merkt sich `head`, `eating` und `hoof` und ruft den Haken des
+  Pferdes aus STA-005 immer mit dem ganzen Stand auf; STA-011 setzt dahinter nur die Bewegung.
+  `setRoster` setzt nur Kopfziel und Fressen
   (`head`, `eating`), nie den gehobenen Huf. Den Huf (`hoof`) hebt allein die Putz-Auswahl
   (`selections/groom.js`, STA-019) über `stable.horse(box).setCare({ hoof })` und setzt ihn
   wieder ab: beim Wechsel der Stelle oder des Werkzeugs, beim Schließen der Auswahl und beim
@@ -750,10 +781,15 @@ Festlegungen zur Schnittstelle:
   `'trough'` bei offenem Durst, sonst `null`; `eating` nur ohne offenen Hunger, R9, R15) sowie je
   Box `setBoxState` (Zustand der Box aus dem Spielstand, R21) und `setSupplies` (Heu sichtbar,
   solange kein Hunger offen ist; Tränke gefüllt, solange kein Durst offen ist; freie Box: Krippe
-  leer, Tränke im Stand „wenig Wasser"; in jeder Box, unabhängig von der Grafikstufe). Ein Einzug
-  erscheint nicht über `setRoster` in der Box, sondern über `play('moveIn')` (Pferd startet am
-  Eingang der Gasse); nach dem Einzug führt der Bildschirm den Bestand nach (`setRoster`), damit
-  sind Krippe und Tränke der neuen Box gefüllt.
+  leer, Tränke im Stand „wenig Wasser"; in jeder Box, unabhängig von der Grafikstufe).
+- Einzug und `setRoster` (Umplanung 2026-12-06): In Release 2 (STA-013a) legt `setRoster` ein
+  Pferd, das im Bestand steht und in der Szene fehlt, sofort an seinem Platz in der Box an (Einzug
+  ohne Animation, STA-022a). Ab STA-013b erscheint ein Einzug über `play('moveIn')` (Pferd startet
+  am Eingang der Gasse): Der Aufrufer ruft zwischen dem Dienst `moveIn` und `play('moveIn')` kein
+  `setRoster` auf und führt den Bestand erst nach dem Einzug nach (`setRoster`), damit sind Krippe
+  und Tränke der neuen Box gefüllt. Wird `play('moveIn')` für ein Pferd gestartet, das schon in
+  seiner Box steht, übernimmt der Ablauf dieses Pferd (es geht vom Eingang der Gasse aus); es gibt
+  nie zwei Pferde für dieselbe Box.
 - Fronten während der Abläufe: Bei Trockenführen, Abspritzen und Einzug (Kamera in der Gasse)
   stehen alle Fronten; die Tür der Box steht offen, solange das Pferd hindurchgeht, und ist am Ende
   zu. Zurück in der Nahansicht blendet die Front wieder aus.
@@ -782,8 +818,10 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
 | Pferd vor der Kamera | `full`, Detail `low`, animiert | `full`, Detail `medium`, animiert | `full`, Detail `high`, animiert |
 | übrige Pferde | `calm`: Detail `low`, eine ruhige Pose, eingefroren, kein Zeichen von Bedürfnissen (R15) | wie Niedrig | animiert, Detail `medium`, halbe Bildrate; Fressen nur ohne offenen Hunger (R9) |
 | Schatten | keine Echtzeit-Schatten, ein weicher Fleck je Pferd (`stable-horses.js`, STA-013: folgt dem Pferd in den Abläufen, zählt im Dreiecks-Budget des Pferdes; ohne eigene Textur, deshalb kein Anteil in `estimateStableMB`) | wie Niedrig | wie Niedrig |
-| Dreiecke gesamt (Obergrenze) | 40 000 | 50 000 | 110 000 |
-| Draw Calls statisch | ≤ 20 | ≤ 24 | ≤ 30 |
+| Dreiecke gesamt (Obergrenze) | 40 000 (ab STA-025a: 42 500) | 50 000 (ab STA-025a: 51 500) | 110 000 (ab STA-025a: 110 500) |
+| Draw Calls des Stalls ohne Pferde, mit laufenden Effekten | ≤ 20 (ab STA-025a: ≤ 22) | ≤ 24 (ab STA-025a: ≤ 26) | ≤ 30 |
+| Ausstattung (ab STA-025b) | Prio A | Prio A + B | Prio A + B + C |
+| Freie Assets (ab STA-025a) | 4 Texturen 128² | 7 Texturen 256² | 4 Texturen 512² + 3 Texturen 256² |
 
 - `calm`-Pferde teilen sich eine Geometrie je Größe (`horse/geometry-cache.js`, Schlüssel
   `(Teil, Detail, Größe)`, mit Zähler) und werden außerhalb des Sichtkegels nicht gezeichnet.
@@ -813,7 +851,7 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   Richtung +X. Krippe an der Kopfwand mittig vor dem Pferd (Rand 0,85 m), Selbsttränke hinten an der
   Rückwand, 0,62 m von der Kopfwand (Rand 0,75 m; so verdeckt die Krippe sie aus der Gasse nicht). Platz je Größe: Brust 0,95 m vor der Kopfwand, Kopf Richtung −X
   (`heading = −π/2` für `horse.object`); Startwerte und Prüf-Modelle für Erreichen und Verdecken in der
-  Mini-Spec. STA-011 und STA-013 passen nur Werte an, nie Namen.
+  Mini-Spec. STA-013a, STA-011 und STA-013b passen nur Werte an, nie Namen.
 - Schnittstelle: `setBoxState`, `setSupplies` (`hay`, `water` als Wahrheitswerte, nur übergebene Felder),
   `setFront`, `setDoor` und `burst` ändern nur ihre Box bzw. ihren Effekt; `animate` fehlt = sofort.
   `boxInfo(box)` ergänzt additiv die Zielwerte einer Box (STA-013 baut `debugState()` darauf).
@@ -824,11 +862,15 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
 - Darstellung: alle Meshes `frustumCulled = false` (kleiner Innenraum, Hochladen unabhängig von der
   Kamera), keine Echtzeit-Schatten (`setQuality` setzt `renderer.shadowMap.enabled = false`), kein
   `scene.environment`, Hintergrund nur als Farbe, Lambert (Wasser: Lambert mit Eigenleuchten, deckend), zwei prozedurale Texturen (dazu eine 32-px-Punkt-Textur der Effekte, in `STABLE_STATIC_MB` enthalten)
-  (Holz, Stroh) je Stufe 128² / 256² / 512². Ausblenden der Front: geordnetes Dithern über ein
+  (Holz, Stroh; ab STA-025a ersetzt durch die Textur-Dateien aus „Freie Assets", die prozeduralen
+  bleiben als Ersatz) je Stufe 128² / 256² / 512². Ausblenden der Front: geordnetes Dithern über ein
   Instanz-Attribut (kein Transparenz-Durchgang, keine zusätzlichen Draw Calls), ganz ausgeblendet
   Null-Matrix. Effekte sind immer sichtbar mit leerem Zeichenbereich (werden mit vorkompiliert).
-- Budget (`stable-budget.js`, rein): `STABLE_LIMITS` (Tabelle oben, dazu Dreiecke des Stalls ohne
-  Pferde: 5 500 / 8 000 / 9 000), `GEAR_ALLOWANCE` (fester Ansatz je Pferd und Detailstufe: `blanket`
+- Budget (`stable-budget.js`, rein): `STABLE_LIMITS` (Tabelle oben; `drawCalls` sind die Draw
+  Calls des Stalls ohne Pferde, mit laufenden Effekten; Pferde, Sattelzeug, Decken und
+  Schatten-Flecken aus `stable-horses.js` zählen dort nicht, sie gehen über `horseLoad` in die
+  Dreiecke gesamt ein; dazu Dreiecke des Stalls ohne
+  Pferde: 5 500 / 8 000 / 9 000, ab STA-025a 8 000 / 9 500 / 9 500), `GEAR_ALLOWANCE` (fester Ansatz je Pferd und Detailstufe: `blanket`
   für jedes Pferd, `saddle` = Sattel und Zaum statt Decke für das Pferd vor der Kamera; Satteln gibt es
   nur dort, R28), `gearAllowance`, `stableHorses`, `horseLoad`. `estimateStableMB(preset, ctx,
   { horses })` (`horses`: `[{ size, tier, detail, focus }]`) zählt Bildpuffer und Grundanteil wie der
@@ -836,22 +878,134 @@ Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012
   Geometrie und den Ansatz; Schatten-Karte, Umgebungs-Karte und `ctx.textures` zählen nicht.
 - Anmeldung: `SCENES.stable = (renderer, opts) => createStableScene(renderer, { ...opts, rng:
   createRng(STABLE_SEED) })`; die Test-Szene aus STA-004 entfällt.
+- Stall-Details (STA-025a und STA-025b, gemeinsame Mini-Spec
+  `docs/specs/pferdestall/STA-025-stall-details.md`): STA-025a legt Oberflächen mit den Texturen
+  aus „Freie Assets" an, STA-025b die Ausstattung als Dekoration (Konzept R4) und das Licht.
+  Materialien (alle Lambert mit Vertex-Farben, Karten mit Meter-UVs und `RepeatWrapping`):
+  `stable-wood` und `stable-front-wood`/`stable-door` mit der Holz-Textur, `stable-bedding` und
+  `stable-hay` mit der Stroh-Textur (Heu grüner getönt, STA-025b), neu (STA-025a) `stable-paving`
+  (Gassenboden, ab STA-025b auch Hof; auf „Niedrig" auch der Waschplatz-Boden) und `stable-brick`
+  (Sockel), ab „Mittel" `stable-shell` mit der Putz-Textur, neu `stable-tiles`
+  (Waschplatz-Fliesen) und `stable-rubber` (Waschplatz-Boden). Neue Meshes von STA-025b:
+  `stable-front-decor` (8 Instanzen, Material der Gitterstäbe, blendet mit der Front aus; die
+  Halfter-Farbe je Box über die Attribute `aTint` (je Instanz) und `aTintMask` (je Vertex) im
+  Reveal-Patch, gleicher Programm-Schlüssel `REVEAL_KEY`, jedes Reveal-Mesh trägt beide Attribute
+  ausdrücklich), ab „Mittel" `stable-bales` (Ballen im Hof, Lambert mit `stable-straw`) und
+  `stable-glow` (Lichtschein als flache Bodenflecken und Ringe über 2,6 m, additiv), auf „Hoch"
+  `stable-dust` (Punkte über 2,6 m mit dem Material der Effekt-Punkte). Die Katze ist statisch in
+  `stable-metal`. Modelle gibt es erst ab STA-026; sie werden dann in `stable-metal` (Lambert,
+  Vertex-Farben, ohne Karte) zusammengefasst und kosten keinen Draw Call. Der Ausblick hinter
+  Fenstern und Eingang ist Geometrie mit Vertex-Farben im unbeleuchteten Material von
+  `stable-lamps`. Licht in Vertex-Farben gebacken (`baked-light.js`), mit Schnittlinien des
+  Rasters an den Mitten der Lichtflecken (Gassenboden in Spalten an x0 und x0 + 1,8, Zeilen an z
+  0; 0,3; 2,0; 3,6; 4,0), weiter ohne Echtzeit-Schatten, Punktlichter, Nebel, Normal-Karten und
+  Umgebungs-Karte. Stufen-Regel: gleiche Teile auf jeder Stufe, außer Halme, Effekt-Pools, Raster
+  der Putz-, Holz- und Deckenflächen (auf „Niedrig" gröber), Dekoration der Stufen B und C,
+  Texturen je Stufe und die Formvarianten einzelner Teile (`levelPart` in `decor-plan.js`: Halfterleisten
+  mit 2 / 3 Halftern, Eimer mit 8 / 12 Seiten, Feuerlöscher ohne / mit Hebel, Ausblick mit 1 / 2
+  Hügelketten; Rinnengitter und Ring um den Abfluss erst ab „Mittel"). Ab STA-025a: statische Dreiecke 8 000 / 9 500 / 9 500, Dreiecke gesamt 42 500
+  / 51 500 / 110 500, Draw Calls des Stalls ohne Pferde, mit laufenden Effekten 22 / 26 / 30
+  (STA-025b erhöht sie nicht); `estimateStableMB` zählt die Texturen der Stufe aus
+  `stableAssetPlan(level)`. Shader-Programme: alle neuen Materialien nutzen Programme, die es schon
+  gibt (Lambert mit Karte und Vertex-Farben wie `stable-wood`, Reveal, Basic mit Vertex-Farben,
+  Effekt-Punkte), außer `stable-glow` (+ 1 ab „Mittel").
+  `SCENES.stable = (renderer, opts, prepared) => createStableScene(renderer, { ...opts, rng:
+  createRng(STABLE_SEED), assets: prepared, loadTier: loadStableTier })`; `assets = null` und
+  `loadTier = null` bauen den vollständigen Stall des jeweiligen Stands, jede Fläche mit ihrer
+  Ersatz-Textur (Verhalten beim Stufenwechsel: Abschnitt „Freie Assets", „Lader und
+  Lebenszyklus").
+
+Festlegungen zu Stall-Pferden und Kamera (STA-013a, Mini-Spec
+`docs/specs/pferdestall/STA-013a-stall-pferde-kamera.md`; additiv zum Vertrag oben):
+
+- `setRoster(boxes, { animate = false })`: Boxen ohne Eintrag oder mit `horse: null` gelten als frei.
+  `animate` reicht nur an `setBoxState`/`setSupplies` weiter. Ändert sich die Größe des Pferdes,
+  dessen Nahansicht gerade gilt, gleitet die Kamera zur Nahansicht der neuen Größe; verschwindet
+  dieses Pferd, gleitet sie in die Gasse vor derselben Box.
+- Kamera: Bildwinkel immer der der Engine-Kamera (`CAMERA_FOV = 58`); die Szene ändert `camera.fov`
+  nie. Jede Pose liegt im Korridor `x ∈ [0,8; 28,0]`, `y ∈ [0,9; 2,5]`, `z ∈ [0,5; 3,8]` (frei von
+  Fronten, Türen, Pferden und Dekor der Gassenwand). `viewRect = { x, y, width, height, viewWidth,
+  viewHeight }` in CSS-Pixeln ab oben links; fehlt es, gilt die ganze Zeichenfläche
+  (`renderer.getSize`). `glidePose(from, to, t)`: kubische Hermite-Kurve für Position und Blickziel,
+  Anfangsgeschwindigkeit = `from.velocity` (Wechsel mitten in der Fahrt ohne Knick), Endgeschwindigkeit
+  0, danach auf den Korridor begrenzt; `glideSeconds(fromX, toBox, { reducedMotion })` mit `|Δbox|`
+  ab der aktuellen Kamera-x. `setFocus(box, 'close')` für eine freie Box wirft `Error`.
+  `onSettled(fn)` (liefert Abmelde-Funktion) ruft am Ende des `update`, in dem die Kamera ankommt;
+  mit `immediate` im nächsten `update`. `createStableScene({ …, reducedMotion })`: Funktion, Vorgabe
+  `matchMedia('(prefers-reduced-motion: reduce)')`.
+- `project(point)` rechnet mit der Kamera des letzten `update(dt, camera)` und `renderer.getSize`
+  (CSS-Pixel ab oben links; `visible` = im Sichtkegel, ohne Verdeckung); vor dem ersten `update`
+  `{ x: NaN, y: NaN, visible: false }`. `anchors(box)`: `mouth` = Mitte der beiden Gebiss-Ringe
+  (`bitRingPoint`) am Knochen `head`, `pet` = Mitte der Stelle `neckShoulder` auf der Gassenseite am
+  Knochen `neck1`, `bedding` = Mitte der Einstreu in ihrer gezeigten Höhe, `door` = Mitte des
+  Türblatts, `closeTarget` = Blickziel von `closeShot`; an einer freien Box `mouth` und `pet` `null`.
+- `play('saddleUp', box)`: Dauer `SADDLE_UP_S` (Darstellungs-Konstante in `sequences.js`), `t > 0`
+  ab dem Start; `done` löst mit `{ cancelled }` auf; `cancel()` wirkt auch nach `done` (`setTack(0)`).
+  `play` wirft synchron und ändert nichts für jede andere Art (bis STA-013b), eine freie Box und
+  während ein anderer Ablauf läuft. `evictGpu`/`restoreAfterContextLoss` setzen Kamerafahrt und
+  laufendes Satteln sofort auf ihr Ziel.
+- `debugState()`: `horses` nur für belegte Boxen; `saddled` = `t > 0`; `water`/`hay` als
+  Wahrheitswerte wie `setSupplies` (aus `boxInfo`); `hoof` = gemerkter Wert.
+- Ruhig dargestellte Pferde: Der Haken `setCare` des Pferdes bekommt `{ head: null, eating: false,
+  hoof: null }`, die gemerkten Werte des Stall-Pferds bleiben (R15). Auf „Hoch" rechnet `update`
+  die übrigen Pferde in jedem zweiten Bild mit der summierten Zeit.
+- Schatten-Fleck: ein `InstancedMesh` `stable-horse-shadow` (Ellipse aus 16 Dreiecken je Pferd,
+  RGBA-Vertex-Farben, `MeshBasicMaterial` transparent ohne Tiefe-Schreiben, keine Textur) knapp über
+  der gezeigten Einstreu; nur sichtbar mit mindestens einem Pferd. `SHADOW_TRIANGLES` zählt je Pferd
+  in `horseLoad`. Mit Pferden kommen Programme dazu (Pferd mit Pflege-Optik, Decke, Schatten-Fleck);
+  die Programm-Zahlen aus STA-025b gelten für den Stall ohne Pferde.
+- Prüf-Seite: `installTestHooks` meldet mit `harness=stable` den Bildschirm `stableHarness` an und
+  leitet genau den ersten `app.go` dorthin um (Startbildschirm wird nie aufgebaut). Die Seite setzt
+  die Stufe über `settings.setGraphicsLevel(level)` und meldet ihren Stand über Attribute ihres
+  Wurzel-Elements (`data-step`, `data-settled`, `data-state` = JSON aus `debugState()` und
+  projizierten Ankern der gezeigten Box); mit `stepwise` geht sie erst auf das Dokument-Ereignis
+  `zhf-harness-next` weiter. Kein eigener Text außer der Bildraten-Anzeige.
+
+Festlegungen zu Box-Treffer und Zeiger-Fläche (STA-014a, Mini-Spec
+`docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md`; additiv zum Vertrag oben):
+
+- `pick-math.js` (rein): je Box ein achsenparalleles Volumen `boxVolume(box)`, `x ∈ [x0 − 0,05,
+  x1 + 0,05]` (halbe Trennwand je Seite, die Reihe hat keine Lücke), `y ∈ [0, railY + 0,06]`
+  (Oberkante der Laufschiene, 2,46 m), `z ∈ [−3,5, 0,15]` (Front mit allem, was nach der Regel
+  `front` aus `decor-plan.js` an ihr sitzen darf). Es umfasst Box, Front, geschlossene Tür mit
+  Riegel, Brett, Haken, Halfter und die Hülle von Pferd und Pony über dem Boden an ihrem Platz
+  (`HORSE_EXTENTS`, `horsePlace`; Tests halten das fest). Nur die Laufschiene der Tür ragt um den
+  Weg der Tür (0,13 m) über die Trennwand; ein Tipp auf diesen Streifen trifft die Nachbarbox. Strahl gegen Quader nach dem Slab-Verfahren; Treffer ist das
+  Volumen, in das der Strahl zuerst eintritt (bei gleichem Abstand die kleinere Box-Nummer).
+- `pick(ray, 'box')` hängt nur vom Strahl ab, nicht von Belegung, Front, Tür, Stufe, Dekor oder
+  Ansicht; welcher Filter in welcher Ansicht gilt, entscheidet der Aufrufer (`stable-pointer.js`).
+  Die Filter `spot`, `pet`, `horse`, `mouth`, `trough`, `bedding` liefern bis STA-014b `null`, jeder
+  andere Filter wirft `Error`. `rayAt(x, y)` rechnet wie `project` mit der Kamera des letzten
+  `update` und `renderer.getSize` (Richtung normiert), vor dem ersten `update` `null`.
+- `input/pointer-surface.js`: `createPointerSurface(element, { minTravel })` → `{ on(type, fn) → off,
+  dispose() }` mit `down` `{ x, y, travel: 0, threshold, pointerType }`, `move` und `cancel` `{ x, y,
+  travel, pointerType }`, `up` `{ x, y, travel, inside, pointerType }` und danach `tap` `{ x, y,
+  pointerType }` (nur bei `inside` und `travel < threshold`). `x`, `y` in CSS-Pixeln ab der oberen
+  linken Ecke des Elements; `travel` = Länge des Weges seit dem Drücken; `threshold` =
+  `minTravel` (Vorgabe `TUNING.stable.strokeMinTravel`) × kürzere Seite des Elements beim Drücken.
+  Ausgewertet wird nur der erste gedrückte Zeiger (Maus nur mit der Haupttaste); alle Meldungen
+  kommen synchron im Handler des Browser-Ereignisses, ohne Warteschlange. Die Fläche setzt
+  `touch-action: none` und `user-select: none` am Element und nimmt sie mit `dispose` zurück.
 
 ### Pferd (`view3d/horse/`)
 
 ```js
-createHorse({ coat, marking, size = 'horse', quality, rider, tack, tier = 'full', geometryCache, … })
+createHorse({ coat, marking, size = 'horse', quality, rider, tack, tier = 'full', geometryCache,
+  care = false, … })                            // care: Stall-Pferd mit Pflege-Optik (STA-010)
 horse.setAppearance({ coat, marking, size })   // Größe wechselt die Geometrie (nicht mitten im Bild)
 horse.setTier(tier)  horse.setLook(look)  horse.setBlanket(on)  horse.setTack(t)
 horse.setCare(care)  horse.emote(kind)  horse.bones  horse.boundingSphere
+horse.shine()  horse.careState()               // STA-010: Glanz starten (Aufrufer emote('content')), Stand lesen
 ```
 
 - Größe als Profil an der Quelle (`profile.js`: Ruhepose und Geometrie-Tabellen je Größe), nicht als
   Skalierung des Objekts (Reiter, IK-Reichweiten und absolute Maße würden sonst nicht stimmen).
   Pony: Widerrist 1,40 m, Brusttiefe/Widerrist 0,50–0,55, Körperlänge 1,0–1,1 × Widerrist, dichtere
   und längere Mähne, längerer Schweif (R12); geprüft über `anatomy-metrics.js` (SRT-017).
-- Pflege-Optik im bestehenden Fell-Shader ohne UVs: Schmutz als Uniform-Feld von Flecken im
-  Ruheraum, jeder Fleck gehört zu einer Stelle (`setLook().dirt`), dazu Schweiß und „nass". Die
+- Pflege-Optik im bestehenden Fell-Shader ohne UVs: Schmutz nach Höhe im Ruheraum (Matsch-Strümpfe
+  an den Beinen, weiche Tönung an Bauch und Flanke, dünner Staubfilm an Rücken, Hals, Kopf und Haar),
+  jeder Schmutz gehört zu einer Stelle (Stelle je Pixel aus Ruhelage und Material, Menge je Stelle
+  als Uniform-Feld aus `setLook().dirt`; STA-010), dazu Schweiß und „nass". Die
   Pflege-Optik ist eine eigene Programm-Variante (`#define`), das Reitpferd behält sein bisheriges
   Programm und sieht immer gepflegt aus (R15).
 - Treffer (`pick-math.js`, `hit-volumes.js`): analytische Strahl-Tests gegen Kapseln/Quader, die an
@@ -871,11 +1025,11 @@ Festlegungen zur Pferde-Darstellung (STA-005):
   Fehler.
 - `geometry-cache.js`: `createGeometryCache({ release, retain = false })` mit `acquire({ part,
   detail, size }, build)`, `release(key)`, `count(key)`, `entries()`, `dispose()`. Teile: `body`,
-  `tack`, `calmBody`; Zügel und Reiter sind nicht geteilt. Gibt der letzte Nutzer frei, verlässt
-  die Geometrie den Grafikspeicher. Mit `retain` bleiben ihre Daten im Arbeitsspeicher für die
-  nächste Nutzung; der Stall setzt es, damit ein Wechsel des Pferdes vor der Kamera nichts neu
-  aufbaut (ein Aufbau dauert 40–50 ms). Der Besitzer des Caches ruft nach dem `dispose()` der
-  Pferde `dispose()` des Caches.
+  `tack`, `calmBody`, `blanket`, `calmBlanket` (STA-010); Zügel und Reiter sind nicht geteilt. Gibt
+  der letzte Nutzer frei, verlässt die Geometrie den Grafikspeicher. Mit `retain` bleiben ihre
+  Daten im Arbeitsspeicher für die nächste Nutzung; der Stall setzt es, damit ein Wechsel des
+  Pferdes vor der Kamera nichts neu aufbaut (ein Aufbau dauert 40–50 ms). Der Besitzer des Caches
+  ruft nach dem `dispose()` der Pferde `dispose()` des Caches.
 - `calm`: ein statisches Mesh `horse-calm` ohne Skinning. Seine Geometrie ist die `low`-Geometrie
   des Körpers, in der ruhigen Pose gebacken (`calm-geometry.js`: `bakeSkinnedGeometry(geometry,
   mesh)`; Teil `calmBody`), immer Detail `low`, 1 Draw Call, 3202 Dreiecke, mit genauer Hüllkugel.
@@ -926,7 +1080,7 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
   Skelett, Bein-Rigs, Sitz, Zügel- und Ohr-Anker kommen aus `profile.rest` bzw. `place`; nichts
   wird über `object.scale` skaliert.
 - `aRest` ist bei jeder Größe die Lage im Bezugsraum des Pferdes. Fellmuster, Abzeichen, gemalte
-  Wickel und alles, was STA-010 im Ruheraum festlegt (Schmutz-Flecken je Stelle, Aalstrich),
+  Wickel und alles, was STA-010 im Ruheraum festlegt (Schmutz nach Höhe je Stelle, Aalstrich),
   sitzen damit ohne eigene Pony-Werte an denselben Körperstellen. Neue Geometrie der Folge-Tickets
   (Decke, Stall-Sattel) baut über `MeshBuilder` mit `place` des Profils.
 - Bewegung und Sprung: `createMotion({ rng, profile })`; Gangarten, Huf-Modell und Posen lesen
@@ -949,6 +1103,302 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
 - `tests/support/knock-helper.js` nimmt `scenario.size` (Vorgabe `horse`); `knock.test.js` und
   `continuity.test.js` laufen für beide Größen mit denselben Grenzen.
 
+Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md`):
+
+- `createHorse({ care: true })` ist das Stall-Pferd: Fell-Programm mit `#define HORSE_CARE`
+  (Schlüssel `zhf-horse-coat-low-care` / `-std-care`), Sattelzeug mit Einblende-Programm
+  (`zhf-tack-fade-low` / `-std`). Ohne `care` bleiben `setLook`, `setBlanket`, `setTack` und
+  `shine` ohne Wirkung (Reitpferd, Koppel, „Mein Pferd"; R15, R22). STA-013 legt Stall-Pferde mit
+  `rider: false, tack: false, care: true` an; `tack` nennt bei `care` nur den Anfangswert von `t`.
+- Reine Teile in `horse/care-look.js` (kein three.js): Zonen der 14 Stellen im Ruheraum
+  (`spotAt`), Schmutz-, Schweiß-, Nässe- und Glanz-Werte, Decken-Farben, Sichtbarkeit von Decke und
+  Sattelzeug. Darstellungs-Konstanten, keine Spielwerte. Der Shader-Text entsteht aus denselben
+  Konstanten.
+- Ruhige Stufe: `horse-calm` behält das Fell-Programm `low` ohne `HORSE_CARE` (kein Schmutz,
+  Schweiß, Nass, Glanz). Neue Uniforms für alle Pferde: `uWraps` (gemalte Wickel, Vorgabe 1;
+  beim Stall-Pferd = Einblendung des Sattelzeugs) und `uDorsal` (Aalstrich des Falben, R11, auch
+  beim Reitpferd).
+- Glanz: `horse.shine()` startet ihn (Hülle in `care-look.js`, etwa 5 s, ohne Sprung, auch beim
+  erneuten Auslösen); er läuft mit `update(dt)` und endet beim Wechsel nach `calm`. STA-011 ruft
+  ihn aus `emote('content')`; `emote` liefert weiter nur die Dauer der Bewegung.
+- `horse.careState()` liefert eine Kopie des Stands (`dirt`, `sweat`, `wet`, `shine`, `blanket`,
+  `tack`, `blanketVisible`, `tackVisible`), nur zum Lesen (Tests, Prüf-Bilder). Ein Pferd ohne `care`
+  (Reitpferd) hat keine Pflege-Optik und meldet nur sein Sattelzeug (`tack` 1 und `tackVisible`, wenn
+  `tack` an ist).
+- Decke (`blanket.js`): Schale über dem Rumpf-Loft (`makeTorso`, aus `geometry.js` exportiert), mit
+  `place` des Profils (`loft.js` `buildShell({ inset })`: Zahl oder Funktion (su, sv), STA-010,
+  additiv), Gewichte des Rumpfs; Mesh `horse-blanket` (Cache-Teil `blanket`, je Detail) und am
+  ruhigen Pferd `horse-calm-blanket` (Teil `calmBlanket`, `low`, mit `bakeSkinnedGeometry`
+  gebacken). Je ein Draw Call. Solange `t > 0`, ist keines davon sichtbar.
+- Sattelzeug am Stall-Pferd: dieselbe Geometrie `tack` und Zügel wie am Reitpferd (ohne Reiter liegen die Zügel über dem Hals, `rein-drape.js`: vom Gebiss in einer weichen Schlaufe an der Halsseite entlang bis auf den Kamm vor dem Widerrist, nie durch die Haut), erst ab `t > 0`
+  geholt bzw. angelegt; bei `t = 0` wird `tack` freigegeben. Bei `t = 1` gleicht es Bild für Bild
+  dem Reitpferd ohne Reiter. Das Einblenden (8 × 8-Dither) läuft nur zwischen `t` 0,35 und 0,72
+  (`TACK_FADE`); die gemalten Wickel von `low` blenden mit demselben Dither ein; Sattelzeug und
+  Zügel werfen ihren Schatten erst, wenn sie vollständig da sind (der Schattenpass hat keinen
+  Dither).
+- `render-metrics.js` (additiv): Zeilen `blanket` (je Detail) und `calmBlanket` (`low`) je Größe,
+  Angabe `blanket` in `horseParts`/`horseTriangles`/`horseDrawCalls`/`horseGeometryBytes` (gezählt
+  nur ohne Sattelzeug) und `gearMetrics({ size, detail, tier })` → `{ blanket, saddle }` mit je
+  `{ triangles, drawCalls, bytes }` (`saddle` = `tack` + Zügel), passend zu `GEAR_ALLOWANCE`
+  (STA-012); STA-024 vergleicht beide. Gemessen (Pferd = Pony): Decke 728 / 1320 / 2944 Dreiecke
+  (`low` / `medium` / `high`; 26 208 / 47 520 / 105 984 Byte), gebackene Decke 728 Dreiecke, 17 472 Byte;
+  Sattelzeug = Sattel + Zügel (2 Draw Calls, in `calm` 0).
+- Programme für das Vorab-Kompilieren (STA-012/013): Fell `low`/`std` mit `HORSE_CARE` (mit
+  Skinning), Sattelzeug-Einblendung `low`/`std` (mit Skinning), Decke `vertexColors` mit Skinning
+  (wie das Sattelzeug des Reitpferds) und ohne Skinning (`horse-calm-blanket`).
+- Übergabe an STA-011: Die Pflege-Haltungen (Kopf zu Krippe und Tränke, gehobener Huf) halten den
+  Decken-Test `blanket-fit.test.js` grün (kein Fell durch die Decke, Beine frei).
+
+## Freie Assets
+
+Entscheidung vom 2026-12-06: Der Product Owner hat entschieden, dass freie Assets aus dem Internet
+(3D-Modelle, Texturen) genutzt werden dürfen; nicht alles muss selbst gebaut werden. Das ersetzt
+die frühere Leitidee 4 „Keine Asset-Dateien" und die gleichlautende Regel im
+Springreiten-Trainer-Vertrag. Erster Nutzer ist STA-025a (Asset-Weg, nur Texturen; das frühere
+STA-025 ist im Ticket-Review Runde 2 in STA-025a „Asset-Weg für Texturen und Stil-Prüfpunkt" und
+STA-025b „Ausstattung und Licht" geteilt); den
+Modell-Pfad legt erst STA-026 an, sobald ein konkretes Modell sichtbar mehr bringt als seine
+prozedurale Form (Ticket-Review STA-025, Runde 1: die einzige passende Schaufel trug ihn nicht).
+Was unten zu Modellen steht, gilt ab dann. Prozedural bleibt der
+Normalfall, wo eine eigene Form genauso gut aussieht; ein Asset wird genommen, wenn es sichtbar
+besser ist oder Arbeit spart und in Budget und Stil passt. Pferde, Reiter, Schmutz, Decke,
+Symbole, Klänge und Schrift bleiben unverändert prozedural bzw. Systemschrift.
+
+**Lizenzen**
+
+- Bevorzugt CC0 1.0 (`CC0-1.0`): keine Namensnennung nötig; das Register nennt die Quelle trotzdem.
+- CC BY 4.0 (`CC-BY-4.0`) nur, wenn das Asset klar besser ist als jede CC0-Alternative, und dann
+  mit Namensnennung: Eintrag in `assets/CREDITS.md` (Titel, Autor, Quelle, Lizenz mit Link,
+  Änderungen nach CC BY 4.0 §3(a)(1)(B)) und eine Zeile in der App (Einstellungs-Abschnitt
+  `credits` neben der Versionszeile, Texte nur in i18n DE + EN, Schlüssel `credits.<id>`). Andere
+  CC-BY-Versionen (z. B. CC BY 3.0 von „Poly by Google") gelten als Ausnahme, die der Product
+  Owner einzeln freigibt.
+- Verboten: NC, ND, SA, „nur mit Erlaubnis", unklare oder widersprüchliche Lizenzangaben (z. B.
+  CC0 auf der Seite, aber „please give credit" im Readme), gerippte Spiel-Assets, alles aus oder
+  nach einem bestimmten kommerziellen Spiel, Assets mit Schrift, Ziffern, Logos oder Marken.
+- Erlaubte Quellen, je Feld des Registers eine eigene Host-Liste (`validateRegister`):
+  - `source` (Seite des Assets): `polyhaven.com`, `ambientcg.com`, `kenney.nl`, `quaternius.com`,
+    `opengameart.org`, `poly.pizza`, dazu `github.com` für Spiegel genau dieser Pakete, wenn der
+    Spiegel die Lizenzdatei des Pakets enthält (Commit im Register).
+  - `download` (Liste von Datei-URLs, jede einzeln geprüft): `dl.polyhaven.org`; `opengameart.org` nur mit dem Pfad
+    `/sites/default/files/`. Download-Hosts der übrigen Quellen nimmt das Ticket auf, das das erste
+    Asset von dort aufnimmt (Host aus dem echten Datei-Link geprüft).
+  - Verglichen wird der Host genau (kleingeschrieben), nur `https`. Subdomains gelten nur, wenn sie
+    selbst gelistet sind (`dl.polyhaven.org` ist für `download` erlaubt, für `source` nicht;
+    `x.dl.polyhaven.org` und `polyhaven.com.example.org` nirgends).
+- Die Lizenz wird auf der Quellseite bzw. in der Lizenzdatei des Pakets geprüft, nicht aus dem
+  Gedächtnis.
+
+**Register (Manifest) und Credits**
+
+- `assets/manifest.json` (Quelle der Wahrheit, wird nicht ausgeliefert):
+  `{ version: 1, allowedLicenses: ['CC0-1.0', 'CC-BY-4.0'], caps: { … }, assets: [ … ] }`. Je
+  Asset: `id`, `kind` (`model` | `texture`), `title`, `source` (Seite), `download` (Liste der Datei-URLs, z. B. Farbe und Verdeckung),
+  `author`, `license` (SPDX), `licenseUrl`, `retrieved` (Datum), `sourceSha256` (Liste, ein Hash je
+  Download),
+  `changes` (Pflicht, auch bei CC0), `recipe` (Schritte und Ziele der Pipeline), `replaces` (welches
+  prozedurale Teil bzw. welche Ersatz-Textur es ersetzt), `tiers` (Stufen), `files` (`path`,
+  `bytes`, `sha256`, bei Modellen `triangles`, bei Texturen `edge`).
+- Das Register wird nicht ausgeliefert, und kein Code unter `src/` liest es. Was die Laufzeit
+  braucht (IDs, Kanten je Stufe, bei Modellen die Dreiecke), hält `stableAssetPlan` als eigene
+  Konstanten; `tests/build/asset-files.test.js` prüft, dass Plan und Register genau
+  übereinstimmen (beide Richtungen: jede ID des Plans hat einen Eintrag mit dieser Stufe in
+  `tiers` und eine Datei mit dieser Kante, jeder Eintrag erscheint im Plan genau auf seinen
+  `tiers`, bei Modellen dieselben Dreiecke). Die URL entsteht nur in `view3d/assets/`
+  (`assetUrl({ id, edge })` → `media/stable/textures/<id>-<edge>.webp`, relativ wegen
+  `base: './'`); `view3d/stable/` kennt nur IDs und Kanten.
+- `assets/CREDITS.md`: menschenlesbar, ein Eintrag je Asset (Titel, Autor, Quelle, Lizenz,
+  Änderungen), auch für CC0 (Poly Haven bittet darum). Ein Test prüft, dass jede `id` und jede
+  `source` des Registers darin steht.
+- `assets/README.md`: Ablauf „auswählen → eintragen → laden → bauen → prüfen → committen".
+
+**Ordner**
+
+```
+assets/manifest.json, assets/CREDITS.md, assets/README.md     Register (nicht ausgeliefert)
+public/media/stable/textures/<id>-<128|256|512>.webp          eine Datei je Stufe und Kante
+public/media/stable/models/<id>.glb                           ab STA-026: nur Geometrie, meshopt
+tools/asset-pipeline/                                         eigenes package.json + Lock-Datei
+  sources.mjs (Eingabe: Quellen, Rezepte, Kanten), fetch.mjs, build.mjs, .cache/ (gitignored)
+scripts/assets/asset-register.mjs                             reiner Helfer (Node); ab STA-026
+                                                              dazu glb-stats.mjs
+tests/build/asset-register.test.js, asset-files.test.js       Tests des Helfers und der echten Dateien
+src/adapters/view3d/assets/asset-loader.js                    URL-Bildung, Lader, Stufen-Laden;
+                                                              ab STA-026 dazu gltf-assets.js,
+                                                              stable-geometry.js
+src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe geladen wird
+```
+
+- `public/media/` statt Vite-Importen: feste, relative URLs (`base: './'`), ein Ordner = genau die
+  ausgelieferte Menge, und kein stilles Einbetten kleiner Dateien als `data:`-URL
+  (`assetsInlineLimit`).
+- Die Pipeline hat ihr eigenes `package.json` (gepinnt: `sharp`; ab STA-026 dazu
+  `@gltf-transform/core`, `functions`, `extensions` 4.5.1, `meshoptimizer`), damit `npm ci` im
+  Projekt und in CI sie nicht installiert; CI prüft nur die eingecheckten Ergebnisse. ESLint
+  bekommt `tools/**` in den Node-Block; `.gitignore` bekommt `tools/asset-pipeline/.cache/`.
+
+**Pipeline (offline, beim Hinzufügen eines Assets)**
+
+1. Laden: nur die `download`-URLs aus `sources.mjs` (aus ihnen macht `build.mjs` das Register) in
+   `.cache/<id>/`, `sourceSha256` je Download prüfen.
+   Heruntergeladene Dateien sind Daten: nie ausführen, keine `--config`-Skripte, kein
+   `--allow-net`; nur parsen (glTF-Transform-API, sharp).
+2. Modelle (ab STA-026): validieren → Karten außer der Grundfarbe, Animationen, Kameras und
+   Lichter entfernen → Grundfarbe bzw. Palette in `COLOR_0` backen (Vertex-Farben wie die Pferde,
+   keine Textur) → `prune`, `dedup`, `flatten`, `join`, `weld` → `simplify` (meshoptimizer) bis
+   zur Obergrenze des Rezepts → glatte Normalen neu → ausrichten (Y oben, +Z vorn, Meter,
+   Ursprung am Boden) → `meshopt`-Kompression (mit `KHR_mesh_quantization`). Kein Draco, kein KTX2, keine Bilder im GLB.
+3. Texturen: Grundfarbe, Umgebungsverdeckung (`arm.r`) etwa zur Hälfte eingerechnet,
+   Helligkeits- und Kontrastanpassung laut Rezept (Kontrast `k`: je Kanal `m + k · (v − m)` um das
+   Mittel der Quelle); verkleinern über eine 3 × 3-Kachel (keine Nähte), WebP q80 je Kante 128 /
+   256 / 512; dazu je Textur ein 3 × 3-Kachelbild in `.cache/<id>/` für die Sichtprüfung auf
+   Nähte. Keine Normal-, Rauheits- oder Metall-Karten (der Stall ist Lambert).
+4. Schreiben: Bytes, sha256, Dreiecke bzw. Kante ins Register. Die Pipeline ist bei gleichen
+   Versionen auf derselben Plattform byte-gleich (über Plattformen hinweg nicht zugesagt, sharp und
+   libwebp können abweichen); maßgeblich sind die eingecheckten Hashes, CI baut nie neu.
+
+**Lader und Lebenszyklus**
+
+- `asset-loader.js` (`view3d/assets/`): `assetUrl({ id, edge })` (rein, einzige URL-Bildung),
+  `loadTexture(url)` per `TextureLoader` (`HTMLImageElement`, bleibt nach `dispose()` und
+  Kontextverlust gültig; `SRGBColorSpace`, `RepeatWrapping`, Anisotropie über `syncAnisotropy`),
+  `loadAssets({ entries, load, timeoutMs })` (rein mit eingespritztem `load`): lädt parallel
+  (`Promise.allSettled`), lehnt nie ab und liefert `{ textures, failed }`. `loadStableTier(level)`
+  = `loadAssets` über die Einträge von `stableAssetPlan(level)` mit `loadTexture` und 8 s
+  Zeitlimit → `Promise<{ level, textures: { [id]: Texture }, failed: [id] }>`; lehnt nie ab,
+  Ersatz je Textur (eine fehlende ID steht in `failed`, die übrigen kommen).
+- Ab STA-026: `GLTFLoader` und `MeshoptDecoder` per dynamischem `import()` (eigener JS-Chunk,
+  etwa 70 KB roh, etwa 20 KB gzip, wird mit `**/*.js` vorgeladen); `toStableGeometry(mesh)` (rein)
+  macht aus quantisierter glTF-Geometrie Float32-Attribute ohne Index mit angewandter Matrix und
+  den Attributen des Ziel-Meshes, damit sie mit `mergeGeometries` in ein bestehendes Mesh passt.
+- Erster Aufbau: Geladen wird im Schritt `prepare` des Szenen-Slots (Abschnitt „Engine:
+  Szenen-Slots"), vor dem Freigeben der alten Szene; das Ergebnis kommt als `assets` in
+  `createStableScene`. `view3d/stable/` bleibt ohne Lader, ohne `fetch` und ohne Datei-URLs (die
+  Suche aus STA-012 A36, ergänzt um `media/` und `webp`, bleibt leer).
+- Stufenwechsel im Stall: `prepare` läuft je Szene nur einmal; danach lädt die Szene über die
+  eingespritzte Funktion `loadTier` (aus `SCENES.stable`, also aus `view3d/assets/`):
+
+  ```js
+  createStableScene(renderer, { quality, release, rng, assets = null, loadTier = null })
+  // assets:   { level, textures: { [id]: Texture }, failed: [id] }  (Ergebnis von prepare)
+  // loadTier: (level) => Promise<{ level, textures, failed }>       (lehnt nie ab, Ersatz je Textur)
+  ```
+
+  `setQuality` baut Meshes und Ausstattung der neuen Stufe sofort (wie bisher, synchron). Jedes
+  Material bekommt sofort eine Textur: dieselbe ID in der Kante der neuen Stufe, falls die Szene
+  sie schon hält; sonst bis zur Antwort die alte Textur derselben ID (andere Kante); eine ID, die
+  es auf der alten Stufe nicht gab, bis dahin ihre Ersatz-Textur. So steht das Programm jedes
+  Materials sofort fest; die Antwort von `loadTier` tauscht nur `map` (kein neues Programm, kein
+  neuer Draw Call). Nach der Antwort trägt jede Fläche die Textur des Plans, IDs aus `failed` ihre
+  Ersatz-Textur (je ID ein `console.warn`), und alle Texturen, die der Plan der neuen Stufe nicht
+  mehr nennt, werden freigegeben. Gilt nur für die letzte Anforderung: Eine Antwort, die nach
+  einem weiteren Wechsel oder nach `dispose()` kommt, wird sofort freigegeben und nicht angezeigt.
+  Fehlt `loadTier` (`null`) oder lehnt es entgegen dem Vertrag ab, gelten alle neu nötigen IDs als
+  `failed`; `setQuality` wirft nie. Während des Nachladens zählt `__zhfTest.stable().assets.pending`
+  die offenen IDs (gelesen aus `debugState().assets` der Szene; das Feld `assets` ergänzt STA-025a
+  im Testhaken, Abschnitt „Oberfläche").
+- Programme: Innerhalb einer Stufe sind Materialien und Programme mit und ohne Asset gleich (die
+  Ersatz-Textur sitzt im selben Material). Zwischen „Niedrig" und „Mittel" wechselt `stable-shell`
+  ausdrücklich das Programm (auf „Niedrig" ohne Karte, ab „Mittel" mit Putz-Karte); es wird beim
+  Stufenwechsel kompiliert. Weitere Programm-Wechsel durch einen Stufenwechsel gibt es nicht.
+- Modelle (ab STA-026) sind für „Mittel" und „Hoch" gleich und werden einmal geladen.
+
+**Budgets**
+
+| Grenze | Wert | geprüft durch |
+| --- | --- | --- |
+| je Modell-Datei (ab STA-026) | ≤ 64 KiB, Dreiecke ≤ Rezept-Obergrenze, keine Bilder, nur `EXT_meshopt_compression` und `KHR_mesh_quantization` | `asset-files.test.js` |
+| je Textur-Datei | ≤ 160 KiB, Kante = Suffix, ≤ 512 | `asset-files.test.js` |
+| je Szene (alle Dateien des Stalls, alle Stufen) | ≤ 512 KiB | `asset-files.test.js` |
+| alle Medien (`public/media/`) | ≤ 768 KiB | `asset-files.test.js` |
+| Precache gesamt (`dist/sw.js`) | ≤ 2 MiB (heute 976 KiB); keine Datei über 4 MiB (Build-Fehler von vite-plugin-pwa) | Build-Test bzw. `pwa.spec.js` |
+| Grafikspeicher der Szene | Texturen der Stufe in `estimateStableMB`, weiter ≤ Reitplatz | `stable-budget.test.js` |
+| Dreiecke und Draw Calls | Texturen kosten keine Dreiecke; ab STA-026: prozedurale Dreiecke − ersetzte Teile + Modell-Dreiecke aus den Konstanten von `stableAssetPlan(level)` (gegen das Register geprüft) ≤ `STABLE_LIMITS`; Modelle kosten keinen Draw Call | `stable-asset-plan.test.js`, `asset-files.test.js` |
+
+**Zuordnung zu den Grafikstufen**
+
+- Texturen: eine Datei je Stufe (Kante 128 / 256 / 512 laut Plan). „Niedrig" lädt nur die
+  Texturen, deren Fläche dort einen Draw Call wert ist (Speicher-Abstand zum Reitplatz dort nur
+  etwa 0,6 MiB); die übrigen Flächen bleiben dort Vertex-Farbe.
+- Modelle (ab STA-026): nur ab „Mittel"; auf „Niedrig" steht ihr prozeduraler Ersatz (das
+  Dreiecks-Budget dort ist knapp, und auf kleinen Geräten sieht man den Unterschied nicht).
+- `stableAssetPlan(level)` ist die einzige Stelle, die das festlegt; unbekannte Stufe → „Niedrig".
+- Alle Stufen werden vorgeladen (Precache), damit ein Stufenwechsel auch offline Texturen hat.
+
+**Ersatz bei Fehlern**
+
+- Jedes Asset hat einen prozeduralen Ersatz (`replaces`): Modelle das bisherige bzw. geplante
+  prozedurale Teil, Texturen die bisherige Canvas-Textur (Holz, Stroh) bzw. eine kleine einfarbige
+  Ersatz-Textur (4 × 4) in der Mittelfarbe ihrer Datei (Mini-Spec STA-025, Entscheidung „Ersatz";
+  eine weiße Ersatz-Textur ließe z. B. den Ziegelsockel weiß erscheinen). Eine Canvas-Ersatz-Textur
+  hat dasselbe Mittel wie ihre Datei (das Canvas-Holz wird dafür abgedunkelt), damit die Tönungen
+  in Vertex-Farben mit und ohne Asset gleich hell wirken. Die Mittelfarbe misst die Pipeline
+  (`recipe.mean` im Register); `asset-files.test.js` vergleicht sie mit den Konstanten des Stalls. Materialien, Shader-Programme und Draw
+  Calls sind innerhalb einer Stufe mit und ohne Asset gleich.
+- Fehlt eine Datei (404, abgebrochen, kaputt, Zeitlimit 8 s gesamt), baut der Stall genau dieses
+  Teil prozedural. Kein Text für das Kind; ein `console.warn('Stable asset "<id>" failed, using
+  the built-in shape', err)` und der Stand in `debugState().assets = { requested, loaded, failed,
+  pending }`, im Browser lesbar als `__zhfTest.stable().assets`. Der Schleier bleibt nie für immer
+  stehen.
+- Die Zufallsfolge der Szene hängt nicht davon ab, ob Assets geladen sind (Ersatzteile ziehen aus
+  einem abgeleiteten Seed).
+
+**Freigabe (dispose)**
+
+- `evictGpu()` gibt Geometrien, Materialien und Texturen der Assets wie alle anderen frei; die
+  CPU-Daten (Geometrie, Bild) bleiben und werden beim nächsten Rendern wieder hochgeladen (gleicher
+  Weg wie nach Kontextverlust).
+- Der endgültige `dispose()` gibt alles frei und löst die Verweise auf Bilder (ab STA-026 auch auf
+  geparste Geometrien; bei `ImageBitmap` zusätzlich `close()`, nur dort, nie in `evictGpu()`).
+- Ein Stufenwechsel gibt nach der Antwort von `loadTier` die Texturen der alten Stufe frei, die der
+  neue Plan nicht nennt (Test mit `gpu-tracker`: „Hoch → Niedrig gibt die 512er frei"), und eine
+  verspätete Antwort sofort.
+
+**Tests**
+
+- Reine Helfer zuerst (TDD, Vitest): `validateRegister(register, files)` (Datei ohne Eintrag und
+  Eintrag ohne Datei, Lizenz nicht erlaubt, Pflichtfelder, Host je Feld nicht erlaubt mit den Fällen
+  aus „Lizenzen", Größen, sha256-Form), `stableAssetPlan(level)` (je Stufe, unbekannte Stufe →
+  „Niedrig", Budget gegen `STABLE_LIMITS`), `assetUrl`, `loadAssets` mit falschem `load` (ein
+  Fehler, eine kaputte Datei, Zeitlimit, nie ablehnend), `createStableScene` mit falschem
+  `loadTier` (Stufenwechsel in jede Richtung, `failed`, Ablehnen, `null`, verspätete Antwort nach
+  weiterem Wechsel und nach `dispose()`; kein Wurf, nichts bleibt im `gpu-tracker`),
+  `scene-slot.js` mit `prepare` (vor `evictGpu` und `build`, nur einmal, Fehler → `build(kind,
+  null)`, Reihenfolge). Ab STA-026: `glbStats(bytes)` (Dreiecke, Bilder, Erweiterungen, externe
+  URIs; Fehlerfälle) und `toStableGeometry` (mit einer echten eingecheckten GLB: Float32, ohne
+  Index, Matrix angewandt, `mergeGeometries` nicht `null`).
+- Datei-Test `tests/build/asset-files.test.js`: echtes Register gegen `public/media/` (sha256,
+  Bytes, Kanten aus dem WebP-Kopf, Budgets, CREDITS vollständig; bei CC-BY auch der i18n-Eintrag in
+  DE und EN; ab STA-026 Dreiecke) und gegen `stableAssetPlan` (IDs, Stufen, Kanten, `assetUrl`;
+  beide Richtungen).
+- Smoke: Im Stall `assets.failed = []`, `pending = 0`, `loaded` = Plan der Stufe; keine Antwort
+  ≥ 400; nur Dateien aus dem Register werden geladen (die Liste der erlaubten Dateien in
+  `tests/smoke/helpers.js` liest das Register), jede höchstens einmal über zehn Wechsel; „netto
+  frei" nach dem Verlassen; Kontextverlust; Ersatz bei blockierten Medien
+  (`page.route('**/media/stable/**', r => r.abort())`; erlaubt sind genau je fehlender ID ein
+  `console.warn` und je blockierter Anfrage-URL unter `media/stable/` höchstens eine Zeile des
+  Browsers „Failed to load resource" (z. B. `net::ERR_FAILED`), sonst keine Konsolen-Zeile;
+  `tests/smoke/helpers.js` lässt genau diese Zeilen zu); offline nach dem ersten Laden (`pwa.spec.js`; `dist/sw.js` nennt jede Datei des
+  Registers). Budget im echten Renderer über die Prüf-Seite (`shot`; weil STA-025a vor STA-013
+  umgesetzt wird, legt STA-024 `shot` und diese Prüfung an, siehe „Umsetzungswellen und
+  Datei-Ownership", „Vorgezogene Umsetzung"): je feste Kamera und Stufe
+  Messbilder „Stall ohne Pferde" mit leerem Bestand (keine Pferde, kein Sattelzeug, keine Decken,
+  keine Schatten-Flecken); ohne Effekte `renderer.info.render.triangles` ≤
+  `STABLE_LIMITS[level].staticTriangles`, mit allen drei laufenden Effekten
+  `renderer.info.render.calls` ≤ `STABLE_LIMITS[level].drawCalls`; im Bild mit Beispiel-Bestand
+  `renderer.info.render.triangles` ≤ `STABLE_LIMITS[level].triangles`. Für die Draw Calls von Stall
+  und Pferden zusammen gibt es keine Obergrenze.
+
+**Wer Assets aufnehmen darf**
+
+- Neue Assets kommen nur über ein Ticket, das sie mit Quelle, Lizenz, Stufen und Budget nennt
+  (geplant und geprüft durch Opus). Die Umsetzung (Sonnet-Agent) nimmt sie nur über
+  `tools/asset-pipeline` und das Register auf; keine Datei wird von Hand nach `public/media/`
+  kopiert.
+- Der frische Opus-QA-Agent prüft jede neue Register-Zeile gegen die Quellseite (Lizenz, Autor,
+  Host) und die Bilder gegen den Stil (glatt, halb-realistisch, warm und hell, passend zu den
+  Pferden). CC-BY und jede Ausnahme gibt der Product Owner frei.
+
 ## Oberfläche (`ui/screens/stable/`)
 
 - `app.register('stable', factory)`; `app.go('stable', { entry })`. Der Bildschirm liefert
@@ -959,48 +1409,59 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
   erst aus, wenn das Ziel steht; wird der Bildschirm ohne `leave` abgebaut, fordert
   `destroy()` die Szene `arena` ebenfalls an. Alle anderen Bildschirme bleiben unverändert und
   fordern keine Szene an: Außerhalb des Stalls ist immer der Reitplatz aktiv (R9).
-- `care-runner.js` (STA-016) ist der eine Weg für jede Pflege-Aktion: `careFor` aufrufen, die
+- `care-runner.js` ist der eine Weg für jede Pflege-Aktion (STA-016a legt ihn mit dem Streicheln an:
+  `careFor`, Reaktion, Nachführen, `settled`; STA-016b ergänzt zufriedene Reaktion, Aufschieben,
+  einzelnen Abruf, Registrier-Stelle und Wasser an/aus): `careFor` aufrufen, die
   Reaktion über `reactions.js` zeigen (Bewegung, Klang, Text), die Szene aus dem Bestand nachführen
   (`setRoster`), bei `cared` die zufriedene Reaktion zeigen (R17) und `newHorses` an eine
-  Registrier-Stelle melden (Ankündigung: STA-022). Streicheln (STA-016) nutzt ihn als erste Aktion;
-  STA-018 bis STA-020 rufen ihn nur auf. Der Aufrufer übergibt Aktion, Box und, wo vorhanden, den
-  Trefferpunkt (Bewegung und Staub an der Stelle). Bei Trockenführen und Abspritzen schiebt der
-  Pflege-Weg die zufriedene Reaktion auf, bis der Aufrufer das Ende oder den Abbruch des Ablaufs
-  meldet (R17). Die Meldung `newHorses` kommt sofort mit dem Ergebnis von `careFor`, auch beim
-  Start von Trockenführen und Abspritzen; aufgeschoben wird nur die zufriedene Reaktion. Die
-  zufriedene Reaktion ist auch einzeln abrufbar (nach einem Einzug, STA-022) und meldet ihr Ende;
-  es gibt nur diese eine Fassung. Solange eine Reaktions-Bewegung läuft (Dauer aus `emote`), hält
-  der Pflege-Weg `settled` auf falsch. Beim Abspritzen beginnt und endet das Wasser-Geräusch mit dem
-  Wasserstrahl: Der Pflege-Weg bietet dafür „Wasser an" und „Wasser aus" an (wiederholt den
-  kurzen Klang, siehe „Klang"); die Reaktion `washStart` spielt selbst kein Wasser. `setRoster` während eines laufenden Ablaufs stört den Ablauf nicht (das geführte
-  Pferd bleibt auf seinem Weg).
-- Feste Dateien für spätere Tickets: STA-016 legt `selections/feed.js`, `selections/groom.js`,
+  Registrier-Stelle melden (Ankündigung: STA-022b). Streicheln (STA-016a per Button, STA-016b mit
+  der Hand) nutzt ihn als erste Aktion; STA-018 bis STA-020 rufen ihn nur auf. Der Aufrufer übergibt
+  Aktion, Box und, wo vorhanden, den Trefferpunkt (Bewegung und Staub an der Stelle). Bei
+  Trockenführen und Abspritzen schiebt der Pflege-Weg die zufriedene Reaktion auf, bis der Aufrufer
+  das Ende oder den Abbruch des Ablaufs meldet (R17). Die Meldung `newHorses` kommt sofort mit dem
+  Ergebnis von `careFor`, auch beim Start von Trockenführen und Abspritzen; aufgeschoben wird nur
+  die zufriedene Reaktion. Die zufriedene Reaktion ist auch einzeln abrufbar (nach einem Einzug,
+  STA-022b) und meldet ihr Ende; es gibt nur diese eine Fassung. Solange eine Reaktions-Bewegung
+  läuft (Dauer aus `emote`), hält der Pflege-Weg `settled` auf falsch. Beim Abspritzen beginnt und
+  endet das Wasser-Geräusch mit dem Wasserstrahl: Der Pflege-Weg bietet dafür „Wasser an" und
+  „Wasser aus" an (wiederholt den kurzen Klang, siehe „Klang"); die Reaktion `washStart` spielt
+  selbst kein Wasser. `setRoster` während eines laufenden Ablaufs stört den Ablauf nicht (das
+  geführte Pferd bleibt auf seinem Weg).
+- Feste Dateien für spätere Tickets: STA-016a legt `selections/feed.js`, `selections/groom.js`,
   `selections/box.js`, `selections/after-ride.js`, `ride-choice.js` und `move-in.js` mit fester
-  Schnittstelle und leerem Inhalt an (leere Auswahl mit „Zurück"; Einzugs-Schritt ohne Animation
-  sofort abgeschlossen) und registriert sie. STA-018 bis STA-022 füllen nur ihre Datei. Dazu kommt
+  Schnittstelle und leerem Inhalt an (Auswahl nicht verfügbar, ihr Button ausgegraut;
+  Einzugs-Schritt ohne Animation sofort abgeschlossen) und registriert sie. STA-018 bis STA-021
+  füllen nur ihre Datei; `move-in.js` füllen nacheinander STA-022a und STA-022b. Dazu kommt
   `stable-help.js` für STA-023 (leerer Inhalt: kein ?-Button, Merker der Stall-Tipps gilt als
   gesetzt, `markHelpSeen` ohne Wirkung). `i18n/stable.js` legt STA-001 an (Fellfarben, Größen,
-  Vorgabe-Namen), `styles/stable.css` legt STA-016 an. In beiden legt STA-016 je späterem Ticket
-  (STA-017 bis STA-023) einen eigenen, durch Kommentarzeile und Leerzeilen getrennten Abschnitt
-  an; jedes Ticket ergänzt nur seinen Abschnitt. `appearance-editor.js` legt STA-016 an (eine
-  Fassung), danach ändert es nur STA-017.
-- Feste Schnittstellen (STA-016 legt sie an, die Tickets dahinter füllen nur den Inhalt):
-  - Auswahl-Dateien (`selections/*.js`): Der Rahmen `selections.js` öffnet und schließt sie. Sie
+  Vorgabe-Namen), `styles/stable.css` legt STA-016a an. In beiden legt STA-016a je späterem Ticket
+  (STA-016b, STA-017 bis STA-023) einen eigenen, durch Kommentarzeile und Leerzeilen getrennten Abschnitt an;
+  jedes Ticket ergänzt nur seinen Abschnitt. `appearance-editor.js` legt STA-016a an (eine Fassung),
+  danach ändert es nur STA-017.
+- Feste Schnittstellen (STA-016a legt sie an, die Tickets dahinter füllen nur den Inhalt):
+  - Auswahl-Dateien (`selections/*.js`): Der Rahmen `selections.js` (STA-016b) öffnet und schließt
+    sie; bis dahin fragt der Bildschirm nur `available` ab (STA-016a). Sie
     bekommen den Platz für ihre Buttons, das Lesemodell des Pferdes, die Stall-Szene (Treffer,
     Abläufe und `horse(box)` für die Haltung des Pferdes, etwa den gehobenen Huf), die Navigation
     (Zustand lesen, Ereignisse senden, auch `runStart`/`runEnd`), den Pflege-Weg, die Zeiger-Fläche
     (Tipp, Strich, Ziehen im Bild, Start eines Ziehens auf einem ihrer Buttons), das Symbol am
     Zeiger und die Meldungen des Bildschirms (Effekt `cancelRun`, Verlust und Wiederherstellung der
-    3D-Darstellung, Bestand nachgeführt).
+    3D-Darstellung, Bestand nachgeführt). Jede Auswahl-Datei meldet `available` (additiv, Umplanung
+    2026-12-06): `false` beim leeren Inhalt; dann ist ihr Button in der Nahansicht ausgegraut und
+    öffnet nichts. STA-018 bis STA-020 melden mit ihrem Inhalt `true`, ebenso ein Test-Inhalt über
+    `__zhfTest.stableTestSelection` (STA-016b). Der Testhaken `__zhfTest.stableUnavailable(name)`
+    (STA-016a) lässt eine Auswahl unabhängig von ihrem Inhalt `false` melden; so bleibt der
+    Nachweis „ausgegraut, öffnet nichts" auch nach STA-018 bis STA-020 gültig.
   - `ride-choice.js`: wird mit der Ansicht `rideChoice` geöffnet und geschlossen; bekommt die
     Effekte `select` und `leave` (Ziele freier Modus und Parcours-Auswahl), die Box, den Platz für
     ihre Buttons, die Stall-Szene, die Navigation, den Stall-Dienst, die Dienste der App, den einen
     Weg zum Verlassen des Stalls und die Meldungen Verlust/Wiederherstellung. „Zurück" zeigt der
-    Bildschirm (STA-016); die Datei legt nur ihre zwei Buttons an.
+    Bildschirm (STA-016a); die Datei legt nur ihre zwei Buttons an.
   - `move-in.js`: liefert die anstehenden Einzüge für die Fakten der Navigation, wird in der
     Ansicht `moveIn` mit der Box aufgerufen und meldet das Ende des Schritts; bekommt die
-    Stall-Szene, die Navigation, das Lesemodell des Stalls, das Nachführen des Bestands, die
-    zufriedene Reaktion des Pflege-Wegs, die Registrier-Stelle für neue Pferde, den Platz für den
+    Stall-Szene, die Navigation, das Lesemodell des Stalls, das Nachführen des Bestands, den
+    Pflege-Weg (seine zufriedene Reaktion und seine Registrier-Stelle für neue Pferde gibt es ab
+    STA-016b; STA-022a nutzt beides nicht), den Platz für den
     Text des Einzugs, die Dienste der App (Ebene für Einblendungen) und die Meldung
     „3D-Darstellung verloren".
   - `stable-help.js`: liefert den Merker der Stall-Tipps für die Fakten der Navigation, bekommt den
@@ -1009,20 +1470,21 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
     `helpDone`) und die Dienste der App (Einstellungen für den Merker, Eingabeart), wird in der
     Ansicht `help` aufgerufen und bekommt den Effekt `markHelpSeen`. Mit leerem Inhalt ist die
     Ansicht `help` nicht erreichbar.
-  - `appearance-editor.js` (Fassung aus STA-016): bekommt die Box, das Lesemodell des Pferdes, den
+  - `appearance-editor.js` (Fassung aus STA-016a): bekommt die Box, das Lesemodell des Pferdes, den
     Stall-Dienst, die Navigation (Zustand lesen, auch `editorMode`; Ereignisse senden, auch
-    `editorDone`), das Nachführen des Bestands und den Platz für seine Bedienelemente. „Zurück"
-    legt die Datei selbst in diesem Platz an (sendet `back`); das HUD zeigt in der Ansicht `editor`
-    kein eigenes „Zurück". In der Fassung „nach dem Einzug" steht dort stattdessen „Weiter"
-    (STA-017). STA-017 ändert danach nur diese Datei.
+    `editorDone`), das Nachführen des Bestands und den Platz für seine Bedienelemente. „Zurück" legt
+    die Datei selbst in diesem Platz an (sendet `back`); das HUD zeigt in der Ansicht `editor` kein
+    eigenes „Zurück". In der Fassung „nach dem Einzug" steht dort stattdessen „Weiter" (STA-017).
+    STA-017 ändert danach nur diese Datei. Additiv (STA-017): Die Datei nutzt zusätzlich die
+    Stall-Szene, nur `scene.horse(box).setCare({ head })` (Kopf-Ziel `camera`, solange die Ansicht
+    offen ist), und `service.horseView(box)`.
   - Jeder Platz für Buttons verlangt beim Anlegen eines Buttons eine Kennung; nur so erscheint der
     Button im Testhaken (`buttons`).
-  - `stable-icons.js` (STA-016) enthält schon alle Symbole für Futter, Werkzeuge, Hand, Mistgabel,
-    Stroh, Trockenführen, Abspritzen und Decke (alle `stable.item.*`), die Bedürfnis-Symbole und
-    die Symbole der zwei Buttons der Wahl nach „Reiten" (freier Modus, Parcours); spätere Tickets
-    ändern die Datei nicht. Die Stall-Tipps (STA-023) nutzen nur diese Symbole. Das Symbol „neues
-    Pferd" liegt in `announce-toast.js` (STA-022); `menu.js` und die Ergebnisanzeige nutzen es von
-    dort.
+  - `stable-icons.js` (STA-016a) enthält schon alle Symbole für Futter, Werkzeuge, Hand, Mistgabel,
+    Stroh, Trockenführen, Abspritzen und Decke (alle `stable.item.*`), die Bedürfnis-Symbole und die
+    Symbole der zwei Buttons der Wahl nach „Reiten" (freier Modus, Parcours); spätere Tickets ändern
+    die Datei nicht. Die Stall-Tipps (STA-023) nutzen nur diese Symbole. Das Symbol „neues Pferd"
+    liegt in `announce-toast.js` (STA-022b); `menu.js` und die Ergebnisanzeige nutzen es von dort.
   - Fehlt einem späteren Ticket an einer festen Schnittstelle etwas, erweitert es sie nur additiv
     (ein weiteres Feld oder ein weiterer Parameter, kein Umbau, kein geändertes Verhalten für
     andere), nennt das in seinem Bericht und trägt es hier nach. Ein weiteres Symbol liegt dann in
@@ -1045,23 +1507,28 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
   sichtbar (R36).
 - `stable-layout.js` (rein) berechnet aus der Fenstergröße Reihen/Spalten der Buttons und das freie
   Rechteck für das Pferd; die Kamera richtet sich danach (`closeShot`). Smoke prüft bei 568 × 320,
-  dass kein Button verdeckt ist und kein Button eine Körperstelle, das Maul, die Tränke oder die
-  Box überdeckt (R36; Bildschirm-Koordinaten über `__zhfTest.stable()`).
+  dass kein Button verdeckt ist und kein Button eine Körperstelle, das Maul, die Tränke oder die Box
+  überdeckt (R36; Bildschirm-Koordinaten über `__zhfTest.stable()`; Maul, Krippe, Tränke, Boden der
+  Box und Pferd mit STA-016a, die 14 Körperstellen mit STA-016b).
 - Symbole: Inline-SVG (`stable-icons.js`) plus kurze Beschriftung aus i18n; keine Dateien.
 - Zeiger: `input/pointer-surface.js` (Pointer Events mit Capture, `touch-action: none` auf der
   Bühne), `input/stroke-gesture.js` (rein: ein Strich = zusammenhängender Weg von mindestens
-  `strokeMinTravel` × kürzere Bildschirmseite auf derselben Stelle; hin und her zählt je
-  Mindestweg einen weiteren Strich). Loslassen ohne gezählten Strich ist ein Tipp auf das Ziel unter
-  dem Loslass-Punkt. Ein Ziehen beginnt auf dem Button des Werkzeugs/Futters (wählt es zugleich)
-  oder, wenn es schon gewählt ist, auf der Bühne (R23). `pointercancel` ergibt weder Tipp noch
-  Ziel (gezählte Striche bleiben), weitere Finger werden ignoriert, Loslassen außerhalb der Bühne
-  ergibt kein Ziel. Das gewählte Werkzeug/Futter bzw. die Hand folgt dem Zeiger als DOM-Symbol
-  (`drag-ghost.js`, gehört zu STA-016); beim Antippen und beim Button „Streicheln" führt das Spiel
-  die Bewegung an der Stelle selbst aus (R20, R23). Ein neuer Tipp wirkt sofort: Der Zustand
-  ändert sich mit dem Tipp, eine noch laufende Bewegung springt zur neuen Stelle, es gibt keine
-  Warteschlange (R23).
+  `strokeMinTravel` × kürzere Bildschirmseite auf derselben Stelle; hin und her zählt je Mindestweg
+  einen weiteren Strich). Loslassen ohne gezählten Strich ist ein Tipp auf das Ziel unter dem
+  Loslass-Punkt. Ein Ziehen beginnt auf dem Button des Werkzeugs/Futters (wählt es zugleich) oder,
+  wenn es schon gewählt ist, auf der Bühne (R23). `pointercancel` ergibt weder Tipp noch Ziel
+  (gezählte Striche bleiben), weitere Finger werden ignoriert, Loslassen außerhalb der Bühne ergibt
+  kein Ziel. Das gewählte Werkzeug/Futter bzw. die Hand folgt dem Zeiger als DOM-Symbol
+  (`drag-ghost.js`: STA-016a mit der Hand, STA-016b mit Futter, Werkzeugen, Mistgabel, Stroh und
+  mehreren Strichen); beim Antippen und beim Button „Streicheln" führt das Spiel die Bewegung an
+  der Stelle selbst aus (R20, R23). In Release 2 (STA-016a) folgt die Hand dem Zeiger noch nicht;
+  „Streicheln" streicht an `anchors(box).pet`. Hand am Zeiger sowie Tipp und Ziehen an Hals und
+  Schulter liefert STA-016b. Welche Aktion ein Zeiger-Ereignis mit seinem Treffer
+  auslöst, entscheidet `stable-pointer.js` (rein, STA-016a, ergänzt von STA-016b). Ein neuer Tipp
+  wirkt sofort: Der Zustand ändert sich mit dem Tipp, eine noch laufende Bewegung springt zur neuen
+  Stelle, es gibt keine Warteschlange (R23).
 - `reactions.js` (rein): `ReactionId → { emote, sfx, burst, bubbleKey }`; vollständig für alle
-  `REACTIONS` (Test). Texte neutral-freundlich (R15). `sfx` nennt einen Klang oder eine Liste von
+  `REACTIONS` (Test; STA-016a legt `enjoysPet` an, STA-016b alle übrigen). Texte neutral-freundlich (R15). `sfx` nennt einen Klang oder eine Liste von
   Klängen. Fest: `enjoysPet` → `emote('nudge')` mit Schnauben (R20, R34); die zufriedene Reaktion
   (R17) → `emote('content')` (Ohren entspannt, Glanz) mit Schnauben und Wiehern; `eats` →
   `emote('chew')` mit Klang `chew`; `drinks` → `emote('drink')` mit Klang `water`; `full` →
@@ -1081,27 +1548,130 @@ Festlegungen zum Pony-Körperbau (STA-009, ergänzt die Zeile „Größe als Pro
 - Tipps: `screens/help/help-panel.js` (aus `controls-help.js` herausgelöst) zeigt den Abschnitt
   `ride` oder `stable`; im Stall als Ansicht `help`, im Menü mit Umschalter (R37).
 - Testhaken: `__zhfTest.stable()` → `{ view, box, selection, held, run, settled, lost, level,
-  horses, boxes, spots, anchors, buttons }`; `__zhfTest.stableEnter(entry, facts)` startet den Automaten
-  neu mit überschriebenen Fakten (z. B. `pending`), damit Ansichten prüfbar sind, bevor ihr
-  Einstieg im Spiel erreichbar ist (der Prüfweg nutzt einen vorbereiteten Spielstand; `pending`
+  horses, boxes, spots, anchors, buttons }` (`spots` ab STA-016b);
+  `__zhfTest.stableTestSelection(name, content)` (STA-016b) setzt für eine der vier Auswahlen einen
+  Test-Inhalt (`available: true`, Buttons mit Kennung, Symbol am Zeiger, vorgegebene Antworten der
+  Pflege, Meldungen eines Ablaufs; im Spiel nie); `__zhfTest.stableEnter(entry, facts)` startet den
+  Automaten neu mit überschriebenen Fakten (z. B. `pending`), damit Ansichten prüfbar sind, bevor
+  ihr Einstieg im Spiel erreichbar ist (der Prüfweg nutzt einen vorbereiteten Spielstand; `pending`
   enthält nur Boxen mit vermerkter Bedingung, die noch frei sind). Felder: `settled` ist `false`,
-  solange das Spiel eine Bewegung ausführt (vom Spiel ausgeführte Striche, Reaktion, Ablauf,
-  Einzug, Kamerafahrt, Satteln); Browser-Tests warten auf `settled` statt auf feste Zeiten.
-  Ruhe-Bewegungen, ein gehaltener Huf und trocknendes Fell zählen dabei nicht als Bewegung.
-  `horses[]` nennt je Pferd Box, Name, Größe, offene Bedürfnisse, `saddled`, `blanketVisible`,
-  `wet` und den gehobenen Huf; `boxes[]` nennt je Box Zustand der Box, Heu in der Krippe und
-  Wasserstand der Tränke (alles aus `debugState()` der Szene, STA-013). `buttons` nennt alle sichtbaren Buttons mit Kennung, Rechteck und „ausgegraut", auch die
-  der Auswahl-Dateien. `test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
-  Szenenwechsel), STA-013 (Einstieg `harness=stable`: meldet die Prüf-Seite als Bildschirm an und öffnet sie
-  unmittelbar nach dem Start anstelle des Startbildschirms; der Einstieg liegt ganz in
-  `test-hooks.js`, `main.js` bleibt unverändert) und STA-016 (`stable()`, `stableEnter()`);
-  spätere Tickets ändern sie nicht. `render-harness.js` legt STA-013 an, STA-024 ergänzt sie.
-  `__zhfTest.gpuMemory()`, `__zhfTest.useScene(kind, opts)` und `__zhfTest.scene()` (STA-004,
-  Formen siehe „Engine: Szenen-Slots"); Harness
-  `?testhooks&harness=stable&level=…` mit fester Tour für Sicht-QA und Geräte-Messung. Die
-  Prüf-Seite (STA-013) nutzt einen festen Beispiel-Bestand: 8 belegte Boxen, beide Größen, alle
-  sieben Fellfarben, ein Pferd mit allen offenen Bedürfnissen (Schmutz, Schweiß, leere Krippe,
-  wenig Wasser), ein Pferd mit Decke, eine schmutzige und eine ausgemistete Box.
+  solange das Spiel eine Bewegung ausführt (vom Spiel ausgeführte Striche, Reaktion, Ablauf, Einzug,
+  Kamerafahrt, Satteln); Browser-Tests warten auf `settled` statt auf feste Zeiten. Ruhe-Bewegungen,
+  ein gehaltener Huf und trocknendes Fell zählen dabei nicht als Bewegung. Ab STA-025a liefert
+  `stable()` zusätzlich genau ein Feld `assets = { requested, loaded, failed, pending }` aus
+  `debugState().assets` der Stall-Szene (Stand der Textur-Dateien, Abschnitt „Freie Assets"); die
+  übrigen Felder bleiben unverändert. `horses[]` nennt je Pferd Box, Name, Größe, offene
+  Bedürfnisse, `saddled`, `blanketVisible`, `wet` und den gehobenen Huf; additiv (R38,
+  2026-12-07): `open` sind die gespeicherten offenen Bedürfnisse, `shown` die, die der Bildschirm
+  zeigt, `dirt` der stärkste Schmutz einer Stelle am Fell (0..1) und `sweat` der Schweiß aus der
+  Szene; `boxes[]` nennt je Box
+  Zustand der Box, Heu in der Krippe und Wasserstand der Tränke (alles aus `debugState()` der Szene,
+  STA-013a). `buttons` nennt alle sichtbaren Buttons mit Kennung, Rechteck und „ausgegraut", auch
+  die der Auswahl-Dateien (mit dem Rahmen aus STA-016b). `test-hooks.js` ändern nacheinander STA-004 (`gpuMemory()`, Zugang zum
+  Szenenwechsel), STA-025a (`stable()` mit genau dem Feld `assets`, `null`, solange der Stall nie
+  gebaut wurde; „Vorgezogene Umsetzung"), STA-013a (Einstieg `harness=stable`: meldet die Prüf-Seite
+  als Bildschirm an und öffnet sie unmittelbar nach dem Start anstelle des Startbildschirms; der
+  Einstieg liegt ganz in `test-hooks.js`, `main.js` bleibt unverändert), STA-016a (übrige Felder von
+  `stable()` außer `spots`, `stableEnter()`, `stableUnavailable()`; `assets` bleibt) und STA-016b
+  (genau das Feld `spots` und `stableTestSelection()`); weitere Tickets ändern sie nicht.
+  `stableUnavailable(name)` lässt die Auswahl `name` bis zum Verlassen des Stalls `available: false`
+  melden, auch wenn ihr Inhalt verfügbar ist; im Spiel gibt es das nie. `render-harness.js` legt STA-013a an,
+  STA-013b ergänzt die Tour um die Abläufe; den Parameter `shot` (feste Kamera, eigener
+  Beispiel-Bestand, Messwerte des letzten Bildes und Stand der Assets; gelesen in
+  `render-harness.js`) ergänzt STA-024 mit der Kamera-Tabelle aus STA-025a. `__zhfTest.gpuMemory()`,
+  `__zhfTest.useScene(kind, opts)` und `__zhfTest.scene()` (STA-004, Formen siehe „Engine:
+  Szenen-Slots"); Harness `?testhooks&harness=stable&level=…` mit fester Tour für Sicht-QA und
+  Geräte-Messung. Die Prüf-Seite (STA-013a) nutzt einen festen Beispiel-Bestand: 8 belegte Boxen,
+  beide Größen, alle sieben Fellfarben, ein Pferd mit allen offenen Bedürfnissen (Schmutz, Schweiß,
+  leere Krippe, wenig Wasser), ein Pferd mit Decke, eine schmutzige und eine ausgemistete Box.
+
+Festlegungen zum Stall-Bildschirm (STA-016a, Mini-Spec
+`docs/specs/pferdestall/STA-016a-stall-bildschirm.md`; additiv zum Vertrag oben):
+
+- Feste Dateien als Fabriken mit einem `deps`-Objekt (einmal je geöffnetem Bildschirm):
+  `selections/*.js` `createSelection(deps) → { available, open(slot), close(), notify(msg), dispose() }`;
+  `ride-choice.js` `createRideChoice(deps) → { open(slot), close(), select(box), leave(to), notify(msg),
+  dispose() }`; `move-in.js` `createMoveIn(deps) → { pendingMoveIns(), run(box, { textSlot, done }),
+  notify(msg), dispose() }`; `stable-help.js` `createStableHelp(deps) → { helpSeen(), mountButton(slot),
+  open(slot), close(), markHelpSeen(), dispose() }`; `appearance-editor.js` `createAppearanceEditor(deps) →
+  { open(slot), close(), dispose() }`. `deps` enthält je Datei die oben genannten Teile (`box()`,
+  `horse()`, `stableView()`, `scene`, `flow: { state(), send(event) }`, `service`, `reconcile()`, `care`,
+  `pointer`, `ghost`, `leaveStable(to)`, `app`, `settings` (nur für den Merker der Stall-Tipps), `t`,
+  `h`; der rohe Speicher gehört nicht dazu: Speichern nur über `service`). `msg` = `{ type: 'lost' | 'restored' |
+  'reconciled' | 'cancelRun' }`; `notify` erreicht die Datei auch bei geschlossener Ansicht.
+- Platz für Buttons: `createButtonSlot(container, registry)` (`stable-hud.js`), `slot.add({ id, icon,
+  labelKey, onTap, disabled, variant })` wirft ohne `id`. Ausgegraut = `aria-disabled="true"`, kein
+  `onTap`, gestrichelter Rand; die Schrift behält den Kontrast.
+- Ereignisse an den Automaten reiht der Bildschirm ein (keine verschachtelten `reduceStable`-Aufrufe,
+  auch wenn `move-in.js` `done()` sofort ruft).
+- Schild einer freien Box (Symbol und Bedingung) steht am Anker `door`, nicht am Brett; das Brett
+  bleibt leer (STA-025b). Der Name einer belegten Box steht am Anker `sign`.
+- Testhaken: Ohne offenen Stall-Bildschirm liefert `stable()` wie bisher nur `{ assets }` (bzw. `null`).
+  `anchors` (projiziert, Box des Zustands) trägt additiv `board` (vier Ecken des Bretts aus
+  `BOARD_WINDOW`), `boxes[]` additiv `front` (aus `boxInfo`). `settled` ist auch falsch, solange der
+  Schleier steht oder ein Szenenwechsel läuft. Neuer allgemeiner Testhaken `setLanguage(lang)`
+  (`platform/test-hooks.js`, nur mit Testhaken): stellt die Sprache zur Laufzeit um (Spielstand und
+  Anzeige), für die Sprachfälle der Smokes. `slot.register(id, el)` (`stable-hud.js`) trägt ein
+  schon vorhandenes Element (z. B. Wahl-Button des Editors) unter einer Kennung ein
+  (`coat-<Wert>`, `marking-<Wert>`); `slot.clear()` trägt es wieder aus.
+
+Festlegungen zu „Aussehen/Name" (STA-017, Mini-Spec
+`docs/specs/pferdestall/STA-017-aussehen-name.md`; additiv zum Vertrag oben):
+
+- Kennungen: Wahl-Buttons `size-horse`, `size-pony` (wie `coat-<Wert>`, `marking-<Wert>`);
+  Fassung `edit` „Zurück" `editorBack` (sendet `back`), Fassung `afterMoveIn` nur „Weiter"
+  `editorContinue` (Variante `continue`, grün, sendet `editorDone`). Die Fassung liest die Datei
+  beim Öffnen aus `flow.state().editorMode`. Reihenfolge der Liste: Größe, Fellfarbe, Abzeichen.
+  Die Größen kommen aus `appearanceOptions().sizes` (`application/horse-service.js`).
+- Abzeichen im Bild: Eine Kamera-Pose allein zeigt die Stirnseite nicht (Pferd im Profil, Stirn
+  dicht vor der Kopfwand; Box 1: Eingangswand bis zur Decke; Box 2–8: Trennwand mit Gitter; Werte
+  im Anhang der Mini-Spec STA-017). Solange „Aussehen/Name" offen ist, verlangt `appearance-editor.js`
+  deshalb das Kopf-Ziel `camera` (zum Kind) beim Öffnen; beim Schließen
+  setzt sie das Kopf-Ziel des Bestands (`rosterTargets` aus `stable-horses.js`) für die Box, mit
+  der sie geöffnet wurde. Die Bewegung liefert STA-011; bis dahin bleibt der Kopf im Profil
+  (Zeile R11 in „Release 2 – reduziertes Verhalten"). `stable-camera.js`, `stable-scene.js` und
+  `stable-screen.js` ändert STA-017 nicht.
+
+Festlegungen zum Reiten mit dem gewählten Pferd (STA-021, Mini-Spec
+`docs/specs/pferdestall/STA-021-reiten-gewaehltes-pferd.md`; additiv zum Vertrag oben):
+
+- `ride-choice.js` nutzt aus `deps` nur `scene`, `service.selectHorse`, `flow.send`, `leaveStable`,
+  `app.services.rideOrigin` und `t`; die Schnittstelle bleibt unverändert. Buttons im Platz `strip`:
+  Kennungen `rideFree` und `rideCourse` (Symbole gleichen Namens, `variant: 'ride'`, Texte
+  `stable.ride.free|course`); der Platz trägt, solange die Wahl offen ist, `role="group"` und
+  `aria-label` = `stable.ride.title`. Anordnung der zwei Buttons nur per CSS im Abschnitt STA-021
+  von `stable.css` (Container-Abfrage auf den Streifen: nebeneinander, wenn er breiter als hoch ist,
+  sonst übereinander); `stable-layout.js` und `stable-hud.js` bleiben unverändert.
+- `select(box)`: `selectHorse`, dann `scene.play('saddleUp', box)`; wirft `play`, wird der Fehler
+  geloggt und `horse(box).setTack(1)` gesetzt. Ein Tipp auf einen der Buttons sendet sofort
+  `{ type: 'ride', mode }`, auch während das Satteln läuft; zwischen den Meldungen `lost` und
+  `restored` wirken die Buttons nicht. `close()` (und `dispose()` bei offener Wahl): `cancel()` des
+  Satteln-Ablaufs, `setTack(0)`, Platz leeren. `leave(to)`: im selben Aufruf `cancel()`,
+  `setTack(0)`, `rideOrigin.leftStable()`, `leaveStable(to)`. `restored` bei offener Wahl:
+  `setTack(1)`. `setBlanket` ruft das Modul nie.
+- `main.js`: `app.services.rideOrigin = createRideOrigin()` und
+  `app.on('screen', ({ name }) => rideOrigin.onScreen(name))`. Parcours-Auswahl: „Zurück" →
+  `app.go(target.screen, target.params)` mit `target = rideOrigin.courseSelectBack()`.
+- Ergebnisanzeige und Pausemenü: Button `data-action="toStable"`, Klasse `btn btn-secondary`, direkt
+  hinter „Zur Auswahl" bzw. „Zum Menü"; Ziel `app.go('stable', { entry: 'toStable' })`. Die
+  Ergebnisanzeige liest den Namen aus `summarizeResult(…).horse`. Die Parcours-Auswahl zeigt bei
+  vorhandener Bestleistung eine Zeile `courses.bestHorse` („mit {name}") aus `bestHorse`.
+- Eine Datei, die eine feste Datei füllt, entfernt in `stable/fixed-files.test.js` nur den Fall
+  ihres leeren Inhalts und prüft ihre Schnittstelle in ihrem eigenen Test.
+
+Festlegungen zum Einzug ohne Animation (STA-022a, Mini-Spec
+`docs/specs/pferdestall/STA-022a-einzug-ohne-animation.md`; additiv zum Vertrag oben):
+
+- `move-in.js` (Inhalt Release 2): `pendingMoveIns()` liest bei jedem Aufruf `deps.stableView().pending`;
+  `run(box, { done })` ruft `done()` genau einmal und synchron, schreibt nichts in `textSlot` und ruft
+  weder Dienst, Szene, `reconcile` noch `flow.send`. Speichern (Dienst `moveIn`), `setRoster` über
+  `reconcile()` und `moveInDone` bleiben beim Bildschirm (STA-016a). Keine Texte, kein CSS; die
+  Abschnitte STA-022a in `i18n/stable.js` und `styles/stable.css` bleiben leer.
+- STA-022a entfernt aus `fixed-files.test.js` (STA-016a) genau Import und Block „move-in (empty
+  content)" und prüft den Inhalt in `move-in.test.js` neben der Datei.
+- Die Einstiege „Zum Stall" und „Zurück" aus der Parcours-Auswahl mit echten anstehenden Einzügen
+  prüft der Smoke über `__zhfTest.go('stable', { entry })` aus dem Hauptmenü; `stableEnter` setzt
+  einen offenen Stall voraus, dessen Öffnen die Einzüge schon verbraucht hat.
 
 ## Klang (`audio/`)
 
@@ -1145,8 +1715,10 @@ Neuer Bereich `i18n/stable.js` (DE + EN, in `STRING_AREAS`): `menu.stable`, `men
 `stable.free.{course,badges,cared}`, `stable.action.{feed,groom,pet,box,afterRide,looks,ride}`,
 `stable.item.*` (Futter, Werkzeuge, Mistgabel, Stroh, Trockenführen, Abspritzen, Decke auf/ab),
 `stable.need.{hunger,thirst,grooming,sweaty}`, `stable.bubble.<reactionId>`, `stable.moveIn`,
-`stable.announce`, `stable.ride.{title,free,course}`, `stable.loading`, `editor.continue`,
+`stable.announce`, `stable.ride.{title,free,course}`, `stable.loading`,
+`stable.editor.{title,name,coat,marking}` (STA-016a), `stable.editor.{size,continue}` (STA-017),
 `horse.default.box2`…`box8`, `size.{horse,pony}`, `coat.{dun,palomino}`, `results.toStable`,
+`courses.bestHorse` (STA-021),
 `results.newHorse`, `pause.toStable`, `help.section.{ride,stable}`, `help.stable.*`,
 `menu.horse` und `myHorse.*` entfallen mit „Mein Pferd". Der Text der Sicherheitsabfrage beim
 Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von STA-022 ergänzt.
@@ -1165,19 +1737,40 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
   Budget (`stable-budget.test.js`: Dreiecke/Draw Calls je Stufe, Speicher ≤ Reitplatz, Freigabe
   hinterlässt keine GPU-Objekte), Pony-Maße, Klang mit falschem AudioContext.
 - **Smoke (`tests/smoke/stable.spec.js` von STA-016; jedes spätere Ticket legt eine eigene Datei
-  `tests/smoke/stable-<thema>.spec.js` an, damit parallele Tickets keine Datei teilen):** Einstieg, Gasse, Nahansicht, Pflege per Antippen,
-  Rückwege, Reiten/Zum Stall, Einzug, Tipps, Kontextverlust, Szenenwechsel ohne GPU-Reste,
-  Atmosphäre an / Musik aus, 568 × 320. Dateien je Ticket: STA-004 `graphics-scenes.spec.js`,
-  STA-012 `stable-scene.spec.js`, STA-013 `stable-harness.spec.js`, STA-015 `ride-pony.spec.js`,
-  STA-016 `stable.spec.js`, STA-017 `stable-appearance.spec.js`, STA-018 `stable-feed.spec.js`,
+  `tests/smoke/stable-<thema>.spec.js` an, damit parallele Tickets keine Datei teilen):** Einstieg,
+  Gasse, Nahansicht, Pflege per Antippen, Rückwege, Reiten/Zum Stall, Einzug, Tipps, Kontextverlust,
+  Szenenwechsel ohne GPU-Reste, Atmosphäre an / Musik aus, 568 × 320. Dateien je Ticket: STA-004
+  `graphics-scenes.spec.js`, STA-012 `stable-scene.spec.js`, STA-013a `stable-harness.spec.js`
+  (ergänzt von STA-013b und STA-024), STA-015 `ride-pony.spec.js`, STA-025a `stable-assets.spec.js`
+  (und `pwa.spec.js`, Offline-Fall), STA-025b `stable-details.spec.js`, STA-016a `stable.spec.js`,
+  STA-016a zusätzlich `stable-release2.spec.js` (siehe unten), STA-016b `stable-pet.spec.js` und
+  `stable-selections.spec.js`, STA-017
+  `stable-appearance.spec.js`, STA-018 `stable-feed.spec.js`,
   STA-019 `stable-groom.spec.js`, STA-020 `stable-box-after-ride.spec.js`, STA-021
-  `stable-ride.spec.js`, STA-022 `stable-move-in.spec.js`, STA-023 `stable-help.spec.js`, STA-024
-  `stable-overall.spec.js`. Bestehende Dateien ändern nacheinander: `profile.spec.js` (STA-001,
-  STA-007, STA-016, STA-022), `courses.spec.js` (STA-008, STA-021), `ride.spec.js` (nur STA-007), `audio.spec.js` (STA-006),
-  `help.spec.js` (STA-023). STA-002, 003, 005, 009, 010, 011 und 014 haben keine Smoke-Datei
-  (Unit-Tests, Bilder; im Browser erst über spätere Tickets erreichbar). Die Smoke-Dateien von
-  STA-018 bis STA-020 weisen auch nach, dass ein Ziehen ab dem Button die Seite nicht scrollt und
-  nicht zoomt (R23, R36).
+  `stable-ride.spec.js`, STA-022a `stable-move-in.spec.js` (ergänzt von STA-022b; ihr Block
+  „release 2" – Einzug sofort, ohne Text und Freude, keine Ankündigung, kein Zeichen – ersetzt
+  STA-022b), STA-023
+  `stable-help.spec.js`, STA-024 `stable-overall.spec.js`. Bestehende Dateien ändern nacheinander:
+  `profile.spec.js` (STA-001, STA-007, STA-016a, STA-022a, STA-022b), `courses.spec.js` (STA-008,
+  STA-021), `ride.spec.js` (STA-007; danach STA-021 nur die Zahl der Pause-Buttons),
+  `audio.spec.js` (STA-006), `help.spec.js` (STA-023),
+  `ride-pony.spec.js` (STA-015, danach STA-016a nur: der Fall zu „Mein Pferd" entfällt).
+  STA-002, 003, 005, 009, 010, 011, 014a und 014b haben keine Smoke-Datei (Unit-Tests, Bilder; im
+  Browser erst über spätere Tickets erreichbar). Die Smoke-Dateien von STA-018 bis STA-020 weisen
+  auch nach, dass ein Ziehen ab dem Button die Seite nicht scrollt und nicht zoomt (R23, R36).
+  Release-2-Stand (Review-Runde 2 der Umplanung, 2026-12-06): `stable.spec.js` prüft nur
+  Verhalten, das im Endstand gilt; ausgegraute Buttons prüft es mit dem Testhaken
+  `__zhfTest.stableUnavailable(name)`, der eine Auswahl `available: false` melden lässt. Was nur in
+  Release 2 gilt, prüft eine eigene Datei `stable-release2.spec.js` (STA-016a), je Zustand ein
+  eigener `test`-Block: „Füttern", „Putzen", „Box" und „Nach dem Ritt" ausgegraut, Einzugs-Schritt
+  ohne Animation sofort abgeschlossen, kein ?-Button, Bedürfnisse ausgegrauter Pflege als erfüllt
+  gezeigt (R38). Das Ticket, das einen Zustand aufhebt,
+  entfernt genau dessen Block: STA-018 („Füttern"), STA-019 („Putzen"), STA-020 („Box", „Nach dem
+  Ritt"), STA-022b (Einzug ohne Animation), STA-023 (kein ?-Button; danach ist die Datei leer, und
+  STA-023 löscht sie). Der Block zu R38 prüft je Button und bleibt grün, wenn eine Auswahl
+  verfügbar wird; ihn entfernt das letzte der Tickets STA-018 bis STA-020.
+- **Freie Assets (ab STA-025a):** Register- und Datei-Tests in `tests/build/`, Plan- und
+  Lader-Tests, Smoke für Laden, Ersatz und Offline; Einzelheiten im Abschnitt „Freie Assets".
 - **Sicht-QA:** Harness-Tour je Stufe, Screenshots, Prüfung durch einen frischen Opus-QA-Agenten
   (Proportionen Pony, Schmutz erkennbar, nichts ragt durch Gitter/Türen, alle Stellen erreichbar).
 - **Bildrate (R9):** Im Container gibt es nur Software-Rendering; ≥ 50 fps auf dem Tablet wird über
@@ -1185,29 +1778,138 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
 
 ## Umsetzungswellen und Datei-Ownership
 
+Umplanung 2026-12-06 (Entscheidung des Users: Stall-Bildschirm vorziehen): Nach STA-010 und
+Zwischen-Release 1 folgt Release 2 „Stall ansehen, Pferd wählen und reiten": Hauptmenü → Stallgasse
+mit den Pferden, von Box zu Box, Nahansicht, Pferd wählen, reiten, zurück in den Stall. Dafür sind
+vier Tickets geteilt. Teil a gehört zu Release 2, Teil b folgt mit der Pflege in Release 3:
+
+| bisher | Teil a (Release 2) | Teil b (Release 3) |
+| --- | --- | --- |
+| STA-013 | STA-013a: Pferde in den Boxen, Bestand, Kamera für Gasse und Nahansicht, Schnittansicht, Stufen, Budget mit acht Pferden, Satteln, Anker (mit `pet`), `debugState`, Prüf-Seite | STA-013b: Trockenführen, Abspritzen mit nassem Fell, Einzug als Ablauf, Folge-Kamera, Fronten und Tür in den Abläufen, Ruhe-Haltung im Bild |
+| STA-014 | STA-014a: Box-Treffer in der Gasse, Zeiger-Fläche mit Tipp, Abbruch, zweitem Zeiger, ohne Scrollen und Zoomen (`pick-math.js`, `pointer-surface.js`) | STA-014b: Treffer am Pferd (`hit-volumes.js`; `spot`, `pet`, `horse`, `mouth`, `trough`, `bedding`), `spotPoints`, Strich-Auswertung (`stroke-gesture.js`: Striche je Stelle, Wechsel der Stelle, Futter gezogen, Ziehen ab angemeldetem Button) |
+| STA-016 | STA-016a: Stall-Bildschirm mit Streicheln per Button, Pflege-Weg mit Streicheln, feste Dateien mit `available`, Testhaken ohne `spots`, `stable-pointer.js` | STA-016b: Hand am Zeiger, Streicheln mit Tipp und Ziehen, Rahmen der Auswahlen, Pflege-Weg vollständig (zufriedene Reaktion, Aufschieben, Wasser, Registrier-Stelle), Zuordnung aller Reaktionen, Symbol am Zeiger für Futter und Werkzeuge, `stableTestSelection`, Feld `spots`, Körperstellen frei bei 568 × 320 |
+| STA-022 | STA-022a: Einzug ohne Animation beim Öffnen des Stalls, „Aussehen/Name" mit „Weiter", Sicherheitsabfrage | STA-022b: Ankündigung, Zeichen am Menüeintrag, Einzug als Ablauf mit Freude, Einzug während eines Besuchs |
+
+Verweise auf STA-013, STA-014, STA-016 und STA-022 ohne Buchstaben in dieser Spec meinen den Teil,
+der laut dieser Tabelle das genannte Verhalten liefert. Die Regeln des Konzepts gelten im Endstand
+unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – reduziertes Verhalten".
+
 | Welle | Tickets | Inhalt | Auslieferung |
 | --- | --- | --- | --- |
-| 0 | STA-001 | Verträge: Konstanten, Spielwerte, Fellfarben | PR „Grundlagen" (unsichtbar bis auf zwei neue Fellfarben in „Mein Pferd") |
-| 1 | STA-002, 003, 004, 005, 006 | Fachlogik, Navigation, Engine-Slots, Pferde-Stufen, Klang | PR „Grundlagen" |
-| 2 | STA-007, 008, 009, 010, 011, 012, 013, 014, 015 | Spielstand v2, Reiteinheit, Pony-Körperbau, Pflege-Optik, Pflege-Bewegung, Stall-Szene, Stall-Pferde/Kamera/Abläufe, Zeigen & Wischen, Pony beim Reiten | PR „Grundlagen" |
-| 3 | STA-016, 017 | Stall-Bildschirm (ersetzt „Mein Pferd", mit Streicheln), „Aussehen/Name" | PR „Stall" |
-| 4 | STA-018, 019, 020, 021, 022, 023 | Füttern/Tränken, Putzen, Box/Nach dem Ritt, Reiten, neue Pferde, Tipps (Reihenfolge: 018–021 parallel, dann 022, dann 023) | PR „Stall" |
-| 5 | STA-024 | Abschluss: Leistung, Gesamt-Smoke, Sicht-QA, Doku | PR „Stall" |
+| 0 | STA-001 | Verträge: Konstanten, Spielwerte, Fellfarben | Zwischen-Release 1 (PR #10, in `main`) |
+| 1 | STA-002, 003, 004, 005, 006 | Fachlogik, Navigation, Engine-Slots, Pferde-Stufen, Klang | Zwischen-Release 1 |
+| 2 | STA-007, 008, 009, 010, 012, 015 | Spielstand v2, Reiteinheit, Pony-Körperbau, Pflege-Optik, Stall-Szene, Pony beim Reiten | Zwischen-Release 1 |
+| 3 | STA-025a, 025b, 013a, 014a, 016a, 017, 021, 022a | Asset-Weg und Stall-Details (vorgezogen), Stall-Pferde und Kamera, Zeiger und Box-Treffer, Stall-Bildschirm mit Streicheln per Button, „Aussehen/Name", Reiten mit dem gewählten Pferd, Einzug ohne Animation | Release 2 „Stall ansehen, Pferd wählen und reiten" |
+| 4 | STA-011, 013b, 014b, 016b | Pflege-Bewegung, Stall-Abläufe, Körperstellen-Treffer, Streicheln mit der Hand | Release 3 |
+| 5 | STA-018, 019, 020, 022b, 023 | Füttern/Tränken, Putzen, Box/Nach dem Ritt, Ankündigung und Einzug als Ablauf, Tipps | Release 3 |
+| 6 | STA-024 | Abschluss: Leistung, Gesamt-Smoke, Sicht-QA, Doku | Release 3 |
 
-- Reihenfolge in Welle 2: Spielstand-Kette STA-007 → STA-008 → STA-015 (STA-015 braucht das Pony
-  aus STA-009); Pferde-Kette STA-009 → STA-010 → STA-011; STA-012 parallel zu STA-009 und STA-010;
-  danach STA-013 (braucht STA-011 und STA-012: Der Bestand zeigt Pflege-Optik, Ruhe-Haltung und
-  Abläufe mit den echten Bewegungen, und nur ein Ticket zur Zeit passt `layout.js` an), danach
-  STA-014.
-- Die Wellen 0–2 ändern nichts Sichtbares außer den zwei neuen Fellfarben (und den Details des
-  Falben) in „Mein Pferd"; sie werden gemeinsam nach `main` gebracht. Einzugs-Bedingungen, die
-  zwischen den beiden PRs erfüllt werden, werden still vermerkt und beim ersten Start mit Stall wie
-  schon erfüllte Bedingungen behandelt (nur das Zeichen am Menü-Eintrag, R26). Der Stall wird erst mit dem zweiten PR sichtbar (dann vollständig).
+- Reihenfolge in Welle 3: erst die Kette STA-025a → STA-025b (vorgezogen, siehe unten). Danach
+  STA-013a; seine reinen Module (`stable-camera.js`, die rechnerischen Teile von `stable-horses.js`)
+  dürfen schon während STA-025b beginnen, `stable-scene.js` und `layout.js` ändert es erst nach dem
+  Merge von STA-025b. STA-014a nach STA-013a; `pick-math.js` und `pointer-surface.js` dürfen
+  parallel zu STA-013a beginnen. Die Strich-Auswertung (`stroke-gesture.js`) braucht erst Release 3
+  und liegt deshalb in STA-014b (Review-Runde 2 der Umplanung, 2026-12-06); sie verlängert den Weg
+  zu Release 2 nicht. Dann STA-016a, danach parallel STA-017
+  und STA-021 (keine gemeinsamen Dateien), danach STA-022a (braucht die Fassung „nach dem Einzug"
+  aus STA-017).
+- STA-017 gehört zu Release 2 (Review-Runde 1 der Umplanung, 2026-12-06): Mit STA-022a ziehen in
+  Release 2 verdiente Pferde ein, und nach dem Einzug verlangt Regel 26 „Aussehen/Name" mit den
+  Vorgaben der Box und „Weiter". Ohne STA-017 bliebe dort die Fassung mit „Zurück", die die
+  Reihenfolge nur als Zwischenstand fortsetzt; das wäre ein weiteres reduziertes Verhalten ohne
+  Nutzen für den kürzeren Weg. Der kritische Pfad bleibt kurz: Die Kette STA-017 (M) → STA-022a (S)
+  läuft parallel zu STA-021 (L) und ist nicht länger. Menü-Eintrag „Stall", Gasse, Nahansicht,
+  Pferd wählen und reiten hängen nur an STA-016a und STA-021.
+- Was nur Release 3 dient, liegt nicht in STA-016a (Review-Runde 1 der Umplanung, 2026-12-06): Den
+  Rahmen der Auswahlen, den Pflege-Weg über das Streicheln hinaus (zufriedene Reaktion, Aufschieben
+  bei Abläufen, Wasser an und aus, Registrier-Stelle für neue Pferde), die Zuordnung der Reaktionen
+  zu Füttern, Putzen und Box, das Symbol am Zeiger für Futter und Werkzeuge und den Test-Inhalt für
+  eine Auswahl liefert STA-016b. STA-016b läuft ohnehin vor STA-018 bis STA-020; die festen Dateien
+  mit leerem Inhalt legt weiter STA-016a an.
+- Reihenfolge in Welle 4: STA-011 darf nach STA-013a beginnen, parallel zum Rest der Welle 3. Am
+  Layout gilt STA-013a → STA-011 → STA-013b (nur ein Ticket zur Zeit passt `layout.js` an).
+  STA-014a ändert `layout.js` nicht und darf parallel zu STA-011 laufen. Passt STA-011 Werte in
+  `layout.js` an, bleiben alle bis dahin gemergten Unit- und Smoke-Tests grün, insbesondere
+  `stable.spec.js` (Maul, Krippe und Tränke frei bei 568 × 320) und die Smoke-Dateien von STA-017
+  und STA-021 (STA-011 weist das nach). Wird STA-014a nach STA-011 gemergt, prüft STA-014a gegen
+  das Layout zum Zeitpunkt seines Merges. Danach STA-013b, dann STA-014b, dann STA-016b. Ist STA-011 vor dem PR von Release 2 fertig, darf es mit
+  Release 2 ausgeliefert werden; dann entfallen in „Release 2 – reduziertes Verhalten" die Teile,
+  die nur STA-011 aufhebt.
+- Reihenfolge in Welle 5: STA-018, STA-019 und STA-020 parallel (je eigene feste Datei), danach
+  STA-022b, danach STA-023. Welle 6: STA-024 allein.
+- Auslieferung: Zwischen-Release 1 (Wellen 0–2) ist mit PR #10 in `main`; sichtbar sind dort nur die
+  neuen Fellfarben und das Pony beim Reiten. Release 2 bringt den Stall mit reduziertem Verhalten
+  (Welle 3) in einem PR, Release 3 die Pflege und den Abschluss (Wellen 4–6). Einzugs-Bedingungen,
+  die vor Release 2 erfüllt wurden, sind still vermerkt; ihre Pferde ziehen beim ersten Öffnen des
+  Stalls ohne Animation ein (STA-022a). Bedingungen, die in Release 2 erfüllt werden, werden nicht
+  angekündigt, auch später nicht; steht ihr Einzug beim ersten Start von Release 3 noch an, trägt
+  nur der Menüeintrag „Stall" das Zeichen (STA-022b, R26). Das ist eine dauerhafte
+  Übergangs-Ausnahme zu R26 (Konzept, Änderungs-Eintrag 2026-12-06); die Bestätigung des Product
+  Owners steht aus. Bis dahin steht sie als offener Punkt in STA-022a und STA-022b; STA-022a beginnt
+  erst nach der Entscheidung (Review-Runde 2 der Umplanung, 2026-12-06).
 - Heikle Dateien haben zu jeder Zeit genau einen Besitzer: `engine.js` (STA-004), `horse/index.js`
-  (STA-005 legt alle Haken an; STA-009–011 füllen je ihr eigenes Modul), `ride-session.js`
-  (STA-008, danach STA-015), `ride-screen.js` (STA-007 nur Lesezugriff auf das gewählte Pferd,
-  danach STA-008 nur die Übergabe von `ridingUnit` an die Ritt-Sitzung, danach STA-015, danach
-  STA-021, danach STA-022), `stable-screen.js` (STA-016; spätere Tickets füllen nur ihre feste Datei), `main.js` (nie parallel).
+  (STA-005 legt alle Haken an; STA-009–011 füllen je ihr eigenes Modul), `ride-session.js` (STA-008,
+  danach STA-015), `ride-screen.js` (STA-007 nur Lesezugriff auf das gewählte Pferd, danach STA-008
+  nur die Übergabe von `ridingUnit` an die Ritt-Sitzung, danach STA-015, danach STA-021, danach
+  STA-022b), `stable-screen.js` (STA-016a, danach STA-016b; spätere Tickets füllen nur ihre feste
+  Datei), `stable-pointer.js`, `care-runner.js`, `reactions.js` und `drag-ghost.js` (je STA-016a,
+  danach STA-016b), `selections.js` (nur STA-016b), `main.js` (nie parallel; in Welle 3 STA-016a mit
+  der Registrierung des Stall-Bildschirms, danach STA-021),
+  `view3d/stable/{layout,props,bedding,particles,stable-scene,stable-budget}.js` und `quality.js`
+  (`estimateStableMB`): STA-012, STA-025a, STA-025b, STA-013a, dann STA-014a und STA-011 (STA-011
+  nur Werte in `layout.js`, STA-014a nie `layout.js`; daher parallel erlaubt), dann STA-013b,
+  STA-014b; Tickets der Welle 5 erst danach. In Welle 3 ändert
+  nur STA-025a die Dateien des Asset-Wegs: `view3d/scene-slot.js` (`prepare`), `vite.config.js`
+  (`globPatterns`), `eslint.config.js`, `.gitignore`, `tests/smoke/helpers.js` und
+  `tests/smoke/pwa.spec.js`.
+- `platform/test-hooks.js`: STA-004, STA-025a (genau das Feld `assets` in `__zhfTest.stable()`,
+  gelesen aus `debugState().assets`), STA-013a (Einstieg `harness=stable`), STA-016a (übrige Felder
+  außer `spots`, `stableEnter()`, `stableUnavailable()`), STA-016b (genau das Feld `spots` und
+  `stableTestSelection()`); kein weiteres Ticket. `platform/render-harness.js`: STA-013a, STA-013b,
+  STA-024 (dazu `shot`). STA-011 ändert weder `render-harness.js` noch `test-hooks.js`: Seine
+  Bildfolgen entstehen mit einem Prüf-Skript im Scratch-Ordner (eigener Renderer mit der
+  Stall-Szene, wie die Bilder von STA-012 und STA-025), nicht über die Prüf-Seite.
+  `tests/smoke/stable.spec.js`: nur STA-016a. `tests/smoke/stable-release2.spec.js`: STA-016a legt
+  sie an; danach entfernen STA-018, STA-019, STA-020 (je nur den eigenen Block, auch parallel),
+  STA-022b und STA-023 ihren Block; STA-023 löscht die leere Datei. `input/pointer-surface.js`:
+  STA-014a, danach STA-014b (nur additiv: angemeldete Buttons für ein Ziehen ab dem Button).
+  `input/stroke-gesture.js`: nur STA-014b.
+  `view3d/stable/sequences.js` und `tests/smoke/stable-harness.spec.js`: STA-013a, STA-013b (die
+  Smoke-Datei danach noch STA-024). `move-in.js` und `tests/smoke/stable-move-in.spec.js`: STA-022a,
+  STA-022b. `tests/smoke/profile.spec.js`: STA-001, STA-007, STA-016a, STA-022a, STA-022b.
+  `courses/screens.js`: STA-021, STA-022b. `styles/courses.css` und `styles/ride.css`: in Welle 3
+  nur STA-021 (nur additive Regeln für „Zum Stall" bei 568 × 320).
+- Vorgezogene Umsetzung (Koordination, 2026-12-06; mit der Umplanung angepasst): STA-025a und
+  STA-025b werden im Worktree `zoes-horse-farm-sta-025` auf dem Stand nach STA-012 und STA-015
+  umgesetzt, also vor STA-011, STA-013a/b, STA-014a/b und STA-016a/b (nacheinander, je mit eigenem
+  Review und Commit; Mini-Spec STA-025). Ihre `depends_on` nennen deshalb nur STA-012 und STA-015
+  bzw. STA-012 und STA-025a. Folgen: STA-025a legt `__zhfTest.stable()` mit nur `assets` und
+  `debugState()` der Stall-Szene mit nur `assets` an (STA-013a und STA-016a ergänzen ihre Felder);
+  STA-025a ändert in `engine.js` genau die Weitergabe von `prepare` und `prepared` an den
+  Szenen-Slot; feste Kameras, Bilder und Messbilder entstehen bis dahin mit einem Skript im
+  Scratch-Ordner (wie die Bilder von STA-012), `shot` und die Budget-Prüfung im echten Renderer je
+  Kamera legt STA-024 an. Kriterien von STA-025b, die Module späterer Tickets brauchen, prüfen diese
+  Tickets gegen den Stand mit Ausstattung: STA-011 Fressen und Trinken ohne Vertex in einem
+  Dekor-Teil; STA-013a Sichtstrahlen aus `aisleShot`/`closeShot` zu Maul, Krippe, Tränke,
+  Füllstandsanzeige, Einstreu und Schild-Anker (Pferd und Pony, 568 × 320 und 1280 × 800) sowie
+  Werkzeugleiste und Ballen in keiner Nahansicht; STA-013b Abläufe Trockenführen, Abspritzen und
+  Einzug frei von Dekor, Wenden und Waschplatz ohne Durchdringen, B1 in den ersten 1,5 s der
+  Einzugs-Kamera; STA-014a Tipp auf Teile an der Front trifft die Box, Tipp auf Dekor in der Gasse ohne eigene
+  Wirkung; STA-014b Treffer-Volumen frei von Dekor, Tipp auf Dekor in der Nahansicht ohne eigene
+  Wirkung, Sichtstrahlen zu den 14 Körperstellen; STA-016a Mitte des Namens-Schilds im Bild des
+  Bretts (alle 8 Boxen, nach Umbenennen und Sprachwechsel), Brett an einer freien Box leer; STA-024
+  Smoke je fester Kamera (`shot`) mit Dekor und Shader-Programmen.
+  Rückt dabei ein Dekor-Teil, ändert das Ticket nur dessen Lage in `decor-plan.js` innerhalb der
+  Grundregeln aus STA-025b. `layout.js` bekommt in STA-025b nur additive Felder und Werte von Wänden, Decke und Fenstern
+  (Raster-Seite und Öffnungen der Flächen, Holzverkleidung der Rückwand bis 2,2 m, Decke und Balken
+  aus `wood`, Gassenwand am Waschplatz mit Fliesen, Fenster-Teile als Ausblick hinter der Öffnung;
+  Mini-Spec STA-025, Entscheidung „layout"); Krippe, Tränke, Platz, Front, Tür und Schild-Anker
+  bleiben, STA-013a, STA-011 und STA-013b behalten ihre Werte dort.
+  Constraint (Koordinator-Entscheid 2026-12-06): Nach STA-025b ist die Dreiecks-Reserve des Stalls
+  auf „Hoch“ fast aufgebraucht (Zahlen im Anhang der Mini-Spec STA-025). Spätere Tickets mit
+  Änderungen in `view3d/stable` (STA-013a, STA-016a, STA-020) bleiben in den unveränderten
+  `STABLE_LIMITS`; brauchen sie Dreiecke, vereinfachen sie zuerst an anderer Stelle (Formvarianten
+  je Stufe wie in `levelPart`), statt die Grenzen zu erhöhen.
 - SRT-Konzept: Jedes Ticket ändert nur die Sätze zu seinem Verhalten und lässt die übrigen Sätze
   einer Regel stehen. Parallele Tickets ändern nie dieselbe Regel (Regel 24: erst STA-009, danach
   STA-015). Die Begriffe „Reiteinheit" und „reine Reitzeit" trägt STA-008 als Verweis ein. STA-024
@@ -1215,6 +1917,36 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
 - Fällt die Prüfung im Ritt (STA-015) wegen des Körperbaus oder der Sprung-Bewegung des Ponys
   durch, behebt STA-015 das nur in den Modulen aus STA-009 (`horse/profile.js`, Posen, Bewegung),
   nie in `horse/index.js`; braucht die Korrektur `horse/index.js`, folgt sie nach STA-011.
+
+## Release 2 – reduziertes Verhalten
+
+Release 2 zeigt den Stall mit Absicht reduziert (Umplanung 2026-12-06, Entscheidung des Users). Die
+Regeln des Konzepts gelten unverändert für den Endstand. Diese Tabelle nennt je Regel, was in
+Release 2 fehlt, und welches Ticket es aufhebt; STA-024 prüft im Endstand, dass jede Zeile
+aufgehoben ist. Geht STA-011 mit Release 2 mit, entfallen die Teile, die nur STA-011 aufhebt.
+Die Zustände aus R6, R8 (Einzug ohne Animation), R37 und R38, die nur in Release 2 gelten, prüft
+`tests/smoke/stable-release2.spec.js`; das aufhebende Ticket entfernt seinen Block (siehe „Tests").
+Für R8 (Einzug ohne Animation) ersetzt STA-022b zusätzlich den Block „release 2" in
+`tests/smoke/stable-move-in.spec.js`.
+
+| Regel | In Release 2 | Aufgehoben durch |
+| --- | --- | --- |
+| R6 | „Füttern", „Putzen", „Box" und „Nach dem Ritt" sind ausgegraut (leerer Inhalt, `available: false`) | STA-018, STA-019, STA-020 |
+| R8 | Kein Tipps-Schritt beim Öffnen; Einzüge ohne Animation; kein Einzug während eines Besuchs (ohne Pflege steigt der Versorgt-Zähler nicht) | STA-023; STA-022b; STA-018 bis STA-020 mit STA-022b |
+| R9 | Pferde zeigen nur die Ruhe-Bewegungen aus `life.js` (Atmen, Blinzeln, Mähne, Schweif); kein Kopfdrehen, kein Ohrenspiel, kein Fressen am Heu. Die Bildrate am Gerät ist nur über die Prüf-Seite mit Bildraten-Anzeige geprüft, nicht gemessen | STA-011 (Nachweis im Bild STA-013b); STA-024 |
+| R11 | Kopfabzeichen (Stern, Blesse, Schnippe) sind am Stall-Pferd nicht von vorn zu sehen: Das Pferd steht im Profil; „Aussehen/Name" verlangt das Kopf-Ziel `camera` (STA-017), die Kopfbewegung dazu fehlt | STA-011 (Nachweis: Sichtstrahl auf die Stirn bei gedrehtem Kopf, jede Box); bis dahin zeigt „Aussehen/Name" ein Kopfbild von vorn (`head-preview.js`, STA-017, 2026-12-07); optionales Kriterium für STA-011 siehe Ticket STA-017 |
+| R15 | Krippe, Tränke und Zeichen am Pferd zeigen Hunger, Durst und Schmutz erst, wenn die Auswahl dazu verfügbar ist (R38); der Kopf geht noch nicht zum Futter oder zur Tränke | STA-011, STA-013b |
+| R16, R18, R19, R21 | Keine Pflege außer Streicheln per Button: Füttern, Tränken, Putzen, Ausmisten und Einstreuen fehlen; offene Bedürfnisse bleiben offen | STA-018, STA-019, STA-020 |
+| R17 | „Versorgt" ist nicht erreichbar (Streicheln erfüllt kein Bedürfnis); keine zufriedene Reaktion im Spiel | STA-016b, STA-018 bis STA-020 (Bewegung STA-011) |
+| R20 | Streicheln nur per Button an der Streichel-Stelle; das Pferd schnaubt; Ohren entspannt und Stupsen (die Bewegung „stupsen") fehlen; die Hand folgt nicht dem Zeiger, Tipp und Ziehen an Hals und Schulter fehlen | STA-011; STA-016b |
+| R22 | Keine Decke, kein Trockenführen, kein Abspritzen | STA-020, STA-013b |
+| R23 | Im Spiel nur Antippen (Buttons, Boxen); kein Ziehen und Wischen mit Werkzeug oder Futter | STA-016b, STA-018 bis STA-020 |
+| R24, R25 | Der Versorgt-Zähler steigt nicht; die Pferde der Boxen 7 und 8 sind nicht zu verdienen | STA-018 bis STA-020 |
+| R26 | Keine Ankündigung, kein Zeichen am Menüeintrag, kein Einzug als Ablauf, keine Freude; Bedingungen aus Release 2 werden auch später nicht angekündigt (dauerhafte Übergangs-Ausnahme, Bestätigung des Product Owners offen) | STA-022b (bis auf die dauerhafte Ausnahme) |
+| R34 | Zu hören sind nur Stall-Atmosphäre und Schnauben beim Streicheln | STA-018 bis STA-020, STA-022b |
+| R36 | Frei geprüft sind Buttons, Maul, Krippe, Tränke, Boden der Box und Umriss des Pferdes; die 14 Körperstellen erst mit STA-016b | STA-016b |
+| R37 | Kein ?-Button im Stall, keine Stall-Tipps | STA-023 |
+| R38 (nur Release 2, keine Regel des Konzepts) | Anzeige-Regel (Koordinator-Entscheid 2026-12-07): Solange die Auswahl, die ein Bedürfnis erfüllt, `available: false` meldet, zeigt der Stall das Bedürfnis als erfüllt: kein Symbol, in 3D der versorgte Zustand. „Füttern" → kein Hunger und kein Durst (Heu in der Krippe, Tränke voll, keine Kopfhaltung zum Futter); „Putzen" → kein Schmutz am Fell; „Nach dem Ritt" → kein Schweiß; „Box" → saubere Einstreu. Nur Anzeige: Spielstand, Fachlogik und Anwendungs-Dienste bleiben unverändert, die Bedürfnisse bleiben gespeichert. Grund: Die Reiteinheit öffnet nach jedem Ritt die Bedürfnisse (R14); ohne Pflege sähe das Kind sein Pferd hungrig, verschwitzt und schmutzig und könnte nichts tun. Umsetzung: `present-roster.js` vor `setRoster` und vor den Symbolen; Testhaken `stable()`: `horses[].open` gespeichert, `horses[].shown` angezeigt (Smoke `stable-release2.spec.js`, Block „needs of greyed-out care") | hebt sich je Auswahl selbst auf, sobald STA-018 („Füttern"), STA-019 („Putzen") und STA-020 („Box", „Nach dem Ritt") `available: true` melden; kein Ticket muss dafür Code entfernen |
 
 ## Entscheidungen
 
@@ -1230,7 +1962,7 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
 | Ein Renderer, eine Kamera | Kantenglättung steht bei Kontext-Erzeugung fest; zweiter Kontext verdoppelt Speicher | zweiter Renderer/Canvas |
 | Keine Echtzeit-Schatten im Stall | Speicher sicher ≤ Reitplatz (R9); Innenlicht ist ohnehin weich | Schatten-Karten je Box |
 | Pony als Profil an der Quelle | Reiter, IK, absolute Maße bleiben richtig | `object.scale` |
-| Schmutz als Uniform-Flecken im Fell-Shader | keine UVs nötig, kein Neu-Kompilieren, Skinning-fest | Schmutz-Textur je Pferd; Decals |
+| Schmutz nach Höhe im Fell-Shader (Uniform je Stelle) | keine UVs nötig, kein Neu-Kompilieren, Skinning-fest, wirkt wie echter Matsch statt wie ein Muster | Schmutz-Textur je Pferd; Decals; Flecken-Rauschen |
 | Analytische Treffer gegen Knochen-Volumen | deterministisch, in Node testbar, schnell | `THREE.Raycaster` gegen Skinned-Mesh; Farb-Picking |
 | Box-Schilder und Symbole als DOM | scharfe Schrift, Sprachen, Bedienhilfen | Text-Texturen in 3D |
 | Werkzeug folgt dem Zeiger als DOM-Symbol | keine Werkzeug-Modelle, gleich für Ziehen und Antippen | 3D-Werkzeuge an der Oberfläche |
@@ -1238,4 +1970,19 @@ Zurücksetzen (`reset.question`) bleibt in `i18n/profile.js` und wird dort von S
 | Schnittansicht: Front der Box in der Nahansicht ausgeblendet | alle 14 Stellen, Krippe und Tränke sicher sichtbar und antippbar (R19, R36), auch bei 568 × 320 | offene Tür mit Weitwinkel; niedrige Wand mit hoher Kamera; Front ganz aus Gitter |
 | Krippe vor dem Kopf, Tränke in der hinteren Ecke der Kopfwand | Maul erreicht beide ohne Drehen und ohne Schritt; zwei unterscheidbare Kopf-Ziele | Tränke an der gegenüberliegenden Seitenwand (unerreichbar); Pferd dreht sich in der Box um |
 | Decke unter dem Sattel nur ausgeblendet | R22 bleibt (Decke geht erst zu Beginn der Reiteinheit ab), kein Sattel auf der Decke | Satteln nimmt die Decke ab; Sattel über der Decke |
-| Auslieferung in zwei PRs, Grundlagen zuerst | heikle Umbauten (Engine, Spielstand) werden früh und getrennt geprüft; kein halber Stall sichtbar | ein einziger großer PR; sichtbare Zwischenstände |
+| Licht im Stall in Vertex-Farben gebacken (STA-025b), Schnittlinien des Rasters an den Mitten der Lichtflecken (Ticket-Review STA-025, Runde 2) | Lichtflecken, Verläufe und dunklere Ecken ohne Kosten je Fragment, ohne Draw Call, testbar in Node | Punktlichter je Lampe; Licht-Karten als Textur; Echtzeit-Schatten |
+| Ausstattung als reine Dekoration in bestehenden Meshes (STA-025b; eigene Meshes nur, wo Material oder Ausblenden es verlangen: `stable-front-decor`, `stable-bales`, `stable-glow`, `stable-dust`) | Pferde bleiben der Blickfang; Treffer, Kamera und Budget bleiben gültig; kein zweiter Zustandsweg | antippbare Dekoration; Ausstattung je nach Belegung; eigene Meshes je Teil |
+| Freie Assets nach Register, CC0 bevorzugt (Product Owner, 2026-12-06) | echte Material-Texturen heben den Stall am stärksten; Lizenz, Budget und Offline-Betrieb bleiben prüfbar | alles prozedural; Assets ohne Register; Laufzeit-Download ohne Precache |
+| Modelle als GLB (nur Geometrie, Vertex-Farben, meshopt) in `public/media` (ab STA-026), Texturen als WebP je Stufe | kein Decoder-Download, offline über den Precache, quantisierte Geometrie, in Node parsbar | Draco, KTX2/Basis (Transcoder mehrere 100 KB); Bilder im GLB; Vite-Importe mit `?url` (kleine Dateien werden zu `data:`-URLs) |
+| Lader im Schritt `prepare` des Szenen-Slots, beim Stufenwechsel über eingespritztes `loadTier` | Szene im ersten Bild vollständig, Stall-Code bleibt ohne Lader, Ersatz pro Asset; der Stufenwechsel braucht keinen zweiten `prepare` | Nachladen nach dem ersten Bild; Laden in `createStableScene`; Stufenwechsel nur mit Ersatz-Texturen |
+| Register nicht ausgeliefert, Plan mit eigenen Konstanten, Abgleich im Datei-Test (Ticket-Review STA-025, Runde 1) | kein Register (URLs, Hashes, Rezepte) im Bundle, `src` liest nichts außerhalb von `src`, Abweichungen fallen im Test auf | Plan importiert `assets/manifest.json`; von der Pipeline erzeugtes Modul mit dem Index |
+| STA-025 geteilt in STA-025a (Asset-Weg für Texturen, Stil-Prüfpunkt, Obergrenzen) und STA-025b (Ausstattung und Licht) (Ticket-Review STA-025, Runde 2) | jeder Teil ein eigenes Review mit 0 blocker/major, Stil-Prüfpunkt als echte Grenze, kleinere Diffs | ein XL-Ticket mit geplantem Haltepunkt |
+| Stand der Assets über ein Feld `assets` in `__zhfTest.stable()` (STA-025a, Ausnahme von der Datei-Regel für `test-hooks.js`) (Ticket-Review STA-025, Runde 2) | die Smoke-Tests ohne Prüf-Seite (Betreten über das Menü, zehn Wechsel, offline) brauchen den Stand; ein Feld, aus `debugState()` gelesen | Stand nur über die Prüf-Seite; eigener Testhaken außerhalb von `stable()` |
+| Holz `hinoki_planks` statt `raw_plank_wall`, Alternative `oak_wood_planks` vorab geprüft (Ticket-Review STA-025, Runde 2) | ruhige, gleichmäßige Bretter passen zu „gepflegter Reitstall" und zu den glatten Pferden; der Stil-Prüfpunkt kann ohne neue Planung wechseln | Altholz mit Kontrast-Absenkung; zweite Holz-Textur erst bei Bedarf planen |
+| Modell-Pfad erst mit STA-026 (Ticket-Review STA-025, Runde 1) | einziges passendes Modell (Schaufel, 226 statt etwa 20 Dreiecke, klein, nur ab „Mittel") trägt Lader-Chunk, GLB-Prüfung und Umformung nicht | Modell-Pfad in STA-025 für die Schaufel |
+| STA-025a und STA-025b vorgezogen vor STA-011, STA-013, STA-014 und STA-016 (Koordination, 2026-12-06; „Vorgezogene Umsetzung") | sichtbarer Schritt beim Stall-Look früh; die Grundregeln der Ausstattung sind rein geometrisch prüfbar, die übrigen Kriterien prüfen die späteren Tickets mit ihren Modulen | Warten auf Welle 3; Prüf-Seite und Testhaken in STA-025 vorwegnehmen |
+| Auslieferung in zwei PRs, Grundlagen zuerst (ersetzt am 2026-12-06 durch „Release 2 vorgezogen"; die Grundlagen sind als Zwischen-Release 1 ausgeliefert) | heikle Umbauten (Engine, Spielstand) werden früh und getrennt geprüft; kein halber Stall sichtbar | ein einziger großer PR; sichtbare Zwischenstände |
+| Release 2 vorgezogen: Stall ansehen, Pferd wählen und reiten vor der Pflege (User, 2026-12-06) | Zoe sieht ihren Stall früh, geht von Box zu Box, wählt ein Pferd und reitet es; die Pflege folgt mit Release 3. Reduziertes Verhalten steht je Regel in „Release 2 – reduziertes Verhalten" | Stall erst vollständig mit einem PR „Stall" sichtbar |
+| Teilung von STA-013, STA-014, STA-016 und STA-022 in a und b (Umplanung 2026-12-06) | jeder Teil hat einen klaren Umfang, eigene Kriterien und ein kleines Review; Release 2 hängt nicht an STA-011 und an den Treffern am Pferd | nur Abhängigkeiten umhängen und STA-016 als XL mit abgeschalteten Teilen (Vorschlag A) |
+| Feld `available` an den Auswahl-Dateien; Buttons ohne Inhalt ausgegraut (Umplanung 2026-12-06) | die sieben Buttons bleiben an ihrem Platz (R6), nichts öffnet ins Leere; additive Erweiterung der festen Schnittstelle | Buttons ausblenden (Layout springt mit Release 3); leere Auswahl mit „Zurück" |
+| Streicheln per Button an `anchors(box).pet` in Release 2 (Umplanung 2026-12-06) | Streicheln geht ohne Treffer am Pferd und ohne die Bewegungen aus STA-011; der Weg über den Pflege-Weg bleibt derselbe wie mit der Hand | Streicheln erst mit Release 3 |

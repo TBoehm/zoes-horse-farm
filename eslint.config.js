@@ -64,7 +64,14 @@ export default [
     },
   },
   {
-    files: ['scripts/**', 'tests/**', '*.config.js', 'vite.config.js', 'playwright.config.js'],
+    files: [
+      'scripts/**',
+      'tools/**',
+      'tests/**',
+      '*.config.js',
+      'vite.config.js',
+      'playwright.config.js',
+    ],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
 

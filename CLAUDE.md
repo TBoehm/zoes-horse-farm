@@ -51,3 +51,20 @@ Gate, auch kein WIP-Commit mit kaputtem Build.
 Nach den Gates prüft immer ein frischer Opus-QA-Agent den gesamten Diff gegen alle Regeln dieser
 Datei und die globalen Regeln des Users (Englisch, Schichten, TDD, Stil). Verstöße sind `major`;
 erst bei 0 blocker/major ist ein Schritt fertig.
+
+Begrenzung der Prüfschleife (Entscheidung des Users 2026-12-06):
+
+- Höchstens 3 Review-Runden je Ticket. Bleiben danach blocker/major offen, entscheidet der
+  Koordinator (beheben, als offenen Punkt ins Ticket, oder eigenes Ticket); die Entscheidung steht
+  datiert im Ticket.
+- Nur blocker und major blockieren, auch bei der Optik. `medium` und kleiner, Geschmacksfragen und
+  optische Feinheiten kommen als Liste unter „Offene Punkte" ins Ticket. Die Abnahme der Optik
+  macht Zoe am echten Gerät.
+- Nachweise: Im Ticket nennt jedes Akzeptanzkriterium den Test, Smoke oder das Prüf-Skript, das es
+  belegt. Gemessene Zahlen stehen nur im Anhang der Mini-Spec oder im PR, nicht im Ticket-Text.
+
+Zielgerät (Entscheidung des Users 2026-12-07):
+
+- Optimiert wird für das Tablet. Bestehende Smartphone-Smoke-Tests bleiben, solange sie grün sind.
+- Befunde, die nur das Smartphone betreffen und `medium` oder kleiner sind, dürfen nebenbei behoben
+  werden, lösen aber allein keine neue QA-/Review-Runde aus; sonst stehen sie unter „Offene Punkte".

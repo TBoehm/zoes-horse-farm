@@ -1,8 +1,8 @@
-// Texts for the name prompt, My Horse, badges and deleting progress (SRT-005).
+// Texts for the name prompt, badges and deleting progress (SRT-005); "My horse" was replaced by
+// the stable (STA-016a).
 export default {
   de: {
     'horse.defaultName': 'Blitz',
-    'menu.horse': 'Mein Pferd',
     'menu.badges': 'Auszeichnungen',
     'menu.greeting': '{name} wartet auf dich!',
     'namePrompt.title': 'Wie heißt dein Pferd?',
@@ -10,10 +10,6 @@ export default {
     'namePrompt.ok': "Los geht's",
     'namePrompt.skip': 'Überspringen',
     'namePrompt.hint': '1 bis 16 Zeichen',
-    'myHorse.title': 'Mein Pferd',
-    'myHorse.name': 'Name',
-    'myHorse.coat': 'Fellfarbe',
-    'myHorse.marking': 'Kopfabzeichen',
     'coat.chestnut': 'Fuchs',
     'coat.bay': 'Brauner',
     'coat.black': 'Rappe',
@@ -29,14 +25,14 @@ export default {
     'badges.count': '{count} von {total}',
     'results.newBadges': 'Neue Auszeichnungen',
     'reset.button': 'Fortschritt löschen',
-    'reset.question': 'Wirklich alles löschen? Parcours, Sterne und Auszeichnungen gehen verloren.',
+    'reset.question':
+      'Wirklich alles löschen? Parcours, Sterne und Auszeichnungen gehen verloren, und deine anderen Pferde ziehen aus. Dein erstes Pferd bleibt bei dir.',
     'reset.confirm': 'Löschen',
     'reset.cancel': 'Abbrechen',
     'reset.done': 'Fortschritt gelöscht.',
   },
   en: {
     'horse.defaultName': 'Flash',
-    'menu.horse': 'My Horse',
     'menu.badges': 'Badges',
     'menu.greeting': '{name} is waiting for you!',
     'namePrompt.title': "What is your horse's name?",
@@ -44,10 +40,6 @@ export default {
     'namePrompt.ok': "Let's go",
     'namePrompt.skip': 'Skip',
     'namePrompt.hint': '1 to 16 letters',
-    'myHorse.title': 'My Horse',
-    'myHorse.name': 'Name',
-    'myHorse.coat': 'Coat',
-    'myHorse.marking': 'Face marking',
     'coat.chestnut': 'Chestnut',
     'coat.bay': 'Bay',
     'coat.black': 'Black',
@@ -63,7 +55,8 @@ export default {
     'badges.count': '{count} of {total}',
     'results.newBadges': 'New badges',
     'reset.button': 'Delete progress',
-    'reset.question': 'Really delete everything? Courses, stars and badges will be lost.',
+    'reset.question':
+      'Really delete everything? Courses, stars and badges will be lost, and your other horses move out. Your first horse stays with you.',
     'reset.confirm': 'Delete',
     'reset.cancel': 'Cancel',
     'reset.done': 'Progress deleted.',

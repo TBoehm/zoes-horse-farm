@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { COATS, MARKINGS } from '../../../domain/horse/appearance.js';
-import { coatParams, markingIndex, normalizeAppearance } from './coats.js';
+import { DORSAL, coatParams, markingIndex, normalizeAppearance } from './coats.js';
 import { applyAppearance, createCoatUniforms } from './material.js';
 
 describe('coat colours and markings', () => {
@@ -56,14 +56,35 @@ describe('coat colours and markings', () => {
   const saturation = (c) => (Math.max(...c) - Math.min(...c)) / Math.max(...c);
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
-  it('dun: sandy body with a black mane and tail, no dark legs yet', () => {
+  it('dun: sandy body with a black mane and tail, dark legs and a dark dorsal stripe', () => {
     const p = coatParams('dun');
     expect(p.base[0]).toBeGreaterThan(p.base[1]);
     expect(p.base[1]).toBeGreaterThan(p.base[2]);
     expect(lum(p.base)).toBeGreaterThan(0.4);
     expect(lum(p.base)).toBeLessThan(0.7);
     expect(lum(p.hair)).toBeLessThan(0.08);
-    expect(p.points).toBe(0);
+    expect(p.points).toBe(1);
+    expect(lum(p.pointColor)).toBeLessThan(0.08);
+    expect(p.dorsal).toBe(1);
+  });
+
+  it('only the dun has a dorsal stripe', () => {
+    for (const coat of COATS) expect(coatParams(coat).dorsal, coat).toBe(coat === 'dun' ? 1 : 0);
+  });
+
+  it('makes the dorsal stripe wider at the withers than at the tail root, both of a sensible width', () => {
+    const [root, withers] = DORSAL.width; // half widths in metres
+    expect(withers).toBeGreaterThan(root);
+    expect(root).toBeGreaterThanOrEqual(0.01);
+    expect(withers).toBeLessThanOrEqual(0.08);
+    expect(DORSAL.widthZ[0]).toBeLessThan(DORSAL.widthZ[1]);
+    expect(DORSAL.solid).toBeGreaterThan(0);
+    expect(DORSAL.solid).toBeLessThan(1);
+    // the stripe fades in after the tail root and out before the neck: its limits are in order
+    expect(DORSAL.zRear[0]).toBeLessThan(DORSAL.zRear[1]);
+    expect(DORSAL.zFront[0]).toBeLessThan(DORSAL.zFront[1]);
+    expect(DORSAL.zRear[1]).toBeLessThan(DORSAL.zFront[0]);
+    expect(DORSAL.strength).toBeLessThanOrEqual(1);
   });
 
   it('palomino: golden body with a pale mane and tail', () => {
@@ -107,6 +128,7 @@ describe('coat colours and markings', () => {
       seen.add(uniforms.uBase.value.getHex());
       expect(uniforms.uPoints.value, coat).toBe(coatParams(coat).points);
       expect(uniforms.uPinto.value, coat).toBe(coatParams(coat).pinto);
+      expect(uniforms.uDorsal.value, coat).toBe(coatParams(coat).dorsal);
     }
     expect(seen.size).toBe(COATS.length);
   });

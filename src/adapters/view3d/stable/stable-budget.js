@@ -7,8 +7,10 @@
 //   GEAR_ALLOWANCE          { blanket, saddle }[detail] = { triangles, drawCalls, bytes } per horse
 //   gearAllowance({ detail, focus })     the entry that counts for one horse
 //   stableHorses({ level, boxes, focusBox })   [{ box, size, tier, detail, focus }]
-//   horseLoad(horses)       { triangles, drawCalls, bytes } of a group of such horses
-//   STABLE_TEXTURES         edge of the two stable textures per level
+//   horseLoad(horses)       { triangles, drawCalls, bytes } of a group of such horses (the soft
+//                           shadow spot under each horse counts with SHADOW_TRIANGLES; it has no
+//                           texture and one draw call for all horses, so no bytes and no calls)
+//   SHADOW_TRIANGLES        triangles of the shadow spot of one horse
 //   STABLE_STATIC_MB        geometry, instance buffers, effect pools and the effect sprite (32 px)
 //                           of the stable per level
 import { horseDrawCalls, horseGeometryBytes, horseTriangles } from '../horse/render-metrics.js';
@@ -20,9 +22,10 @@ const freeze = (value) => {
 };
 
 export const STABLE_LIMITS = freeze({
-  low: { triangles: 40000, drawCalls: 20, staticTriangles: 5500 },
-  medium: { triangles: 50000, drawCalls: 24, staticTriangles: 8000 },
-  high: { triangles: 110000, drawCalls: 30, staticTriangles: 9000 },
+  // the limits of the whole plan STA-025a + STA-025b (textures, then furnishing and light)
+  low: { triangles: 42500, drawCalls: 22, staticTriangles: 8000 },
+  medium: { triangles: 51500, drawCalls: 26, staticTriangles: 9500 },
+  high: { triangles: 110500, drawCalls: 30, staticTriangles: 9500 },
 });
 
 /**
@@ -44,8 +47,8 @@ export const GEAR_ALLOWANCE = freeze({
   },
 });
 
-/** Two RGBA textures (wood and straw) with mipmaps per level. */
-export const STABLE_TEXTURES = freeze({ low: 128, medium: 256, high: 512 });
+/** Triangles of the soft shadow spot under each horse (stable-horses.js: a fan of 16). */
+export const SHADOW_TRIANGLES = 16;
 
 export const STABLE_STATIC_MB = freeze({ low: 1.5, medium: 1.75, high: 2 });
 
@@ -79,7 +82,7 @@ export function horseLoad(horses) {
   for (const horse of horses) {
     const gear = gearAllowance(horse);
     const base = { ...horse, tack: false };
-    triangles += horseTriangles(base) + gear.triangles;
+    triangles += horseTriangles(base) + gear.triangles + SHADOW_TRIANGLES;
     drawCalls += horseDrawCalls(base) + gear.drawCalls;
     bytes += gear.bytes;
     const size = horse.size ?? 'horse';

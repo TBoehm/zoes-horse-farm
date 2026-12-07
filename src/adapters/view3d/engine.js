@@ -28,7 +28,7 @@ import {
   watchContextLoss,
 } from './resilience.js';
 import { createEmitter } from '../../shared/events.js';
-import { createSceneSlot, gpuMemoryOf, measuresRiding, SCENES } from './scene-slot.js';
+import { createSceneSlot, gpuMemoryOf, measuresRiding, PREPARE, SCENES } from './scene-slot.js';
 import { TUNING } from '../../domain/sim/tuning.js';
 import { createCameraRig } from './camera.js';
 
@@ -133,7 +133,9 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
   // The callbacks use things that are declared further down; they only run after the engine exists.
   const slot = createSceneSlot({
     kinds: Object.keys(SCENES),
-    build: (kind) => SCENES[kind](renderer, { quality: fitFor(level), release: gpuEpoch.release }),
+    build: (kind, prepared) =>
+      SCENES[kind](renderer, { quality: fitFor(level), release: gpuEpoch.release }, prepared),
+    prepare: (kind) => PREPARE[kind]?.(fitFor(level).level) ?? null,
     currentPreset() {
       // a switch that was still in stages is overtaken: the scene starts at the level that applies
       stageQueue.clear();

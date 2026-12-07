@@ -340,3 +340,29 @@ describe('what a child sees', () => {
     expect(fx.straw.material.color.getHex()).toBe(0xf6e7a0);
   });
 });
+
+describe('point material (STA-025b)', () => {
+  it('hands out the material of the points, which the dust of the entrance shares', () => {
+    const fx = make();
+    expect(fx.pointMaterial).toBeTruthy();
+    expect(fx.pointMaterial.isPointsMaterial).toBe(true);
+    expect(fx.points.material).toBe(fx.pointMaterial);
+    expect(fx.pointMaterial.customProgramCacheKey()).toBe('stable-fx-points');
+  });
+
+  it('keeps the same material when the level changes (no new shader program)', () => {
+    const fx = make('low');
+    const material = fx.pointMaterial;
+    fx.setLevel('high');
+    expect(fx.pointMaterial).toBe(material);
+    expect(fx.points.material).toBe(material);
+  });
+
+  it('gives the material back with the effects, once', () => {
+    const release = vi.fn();
+    const fx = make('low', { release });
+    const material = fx.pointMaterial;
+    fx.dispose();
+    expect(release.mock.calls.filter(([o]) => o === material)).toHaveLength(1);
+  });
+});

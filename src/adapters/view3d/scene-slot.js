@@ -2,6 +2,7 @@
 // stable concept). `createSceneSlot` is the flow of a switch and knows no three.js and no DOM:
 // everything it needs is handed in. SCENES is the table of the scenes the engine can show: the
 // arena and, since STA-012, the stable (stable/stable-scene.js).
+import { loadStableTier } from './assets/asset-loader.js';
 import { createArenaScene } from './arena-scene.js';
 import { createRestoreWatchdog } from './resilience.js';
 import { createStableScene } from './stable/stable-scene.js';
@@ -10,8 +11,11 @@ import { STABLE_SEED, createRng } from './textures.js';
 const SHADOW_PROGRAM_TYPES = new Set(['MeshDepthMaterial', 'MeshDistanceMaterial']);
 
 /**
- * The slot. `build(kind)` builds a scene (may throw), `currentPreset()` gives the preset of the
- * level that applies at the moment of an activation, `compile(module)` a promise for the shaders,
+ * The slot. `prepare(kind)` is awaited once per scene that was never built, before the old scene is
+ * freed (the free assets of the stable are loaded then; a failure gives `null`), and its result is
+ * the second argument of `build(kind, prepared)`, which builds a scene (may throw; the textures of
+ * `prepared` are then released here). `currentPreset()` gives the preset of the level that applies
+ * at the moment of an activation, `compile(module)` a promise for the shaders,
  * `isLost()` tells whether the 3D context is lost, `emit(type, { from, to })` announces
  * 'sceneEvicted' and 'sceneChanged'. The scene `initial` is built at once and active without an
  * activation. `createWatchdog` limits the wait for a lost context (the one of resilience.js).
@@ -24,6 +28,7 @@ const SHADOW_PROGRAM_TYPES = new Set(['MeshDepthMaterial', 'MeshDistanceMaterial
 export function createSceneSlot({
   kinds,
   build,
+  prepare = async () => null,
   currentPreset,
   compile,
   isLost,
@@ -89,6 +94,14 @@ export function createSceneSlot({
     if (active && active.kind === kind) return active;
     const from = active?.kind ?? null;
     let target = null;
+    let prepared = null;
+    if (!builtScenes.has(kind)) {
+      try {
+        prepared = (await prepare(kind)) ?? null;
+      } catch {
+        prepared = null; // the scene is built without its extra files
+      }
+    }
     try {
       if (active) {
         const leaving = active;
@@ -99,7 +112,13 @@ export function createSceneSlot({
       emit('sceneEvicted', { from, to: kind });
       target = builtScenes.get(kind) ?? null;
       if (!target) {
-        target = build(kind);
+        try {
+          target = build(kind, prepared);
+        } catch (err) {
+          // the prepared textures were never handed over to a scene: nobody else frees them
+          for (const texture of Object.values(prepared?.textures ?? {})) texture.dispose?.();
+          throw err;
+        }
         builtScenes.set(kind, target);
       }
       live = target;
@@ -176,10 +195,20 @@ export function gpuMemoryOf(info) {
   };
 }
 
-/** The scenes of the engine: kind → (renderer, { quality, release }) → scene module. */
+/** The scenes of the engine: kind → (renderer, { quality, release }, prepared) → scene module. */
 export const SCENES = Object.freeze({
   arena: createArenaScene,
   // the stable draws its own seeded random numbers (straw, manure): the same build looks the same
-  stable: (renderer, options) =>
-    createStableScene(renderer, { ...options, rng: createRng(STABLE_SEED) }),
+  stable: (renderer, options, prepared = null) =>
+    createStableScene(renderer, {
+      ...options,
+      rng: createRng(STABLE_SEED),
+      assets: prepared,
+      loadTier: loadStableTier,
+    }),
+});
+
+/** What a scene needs loaded before it is built: kind → (level) → promise for `prepared`. */
+export const PREPARE = Object.freeze({
+  stable: (level) => loadStableTier(level),
 });

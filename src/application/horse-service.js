@@ -1,7 +1,7 @@
 // Horse use cases for the name question and "My horse": always the horse in box 1 (the start horse).
 // Name rules live in domain/horse; this service validates through them and calls the stable service,
 // which is the only writer of the stable area.
-import { COATS, MARKINGS } from '../domain/horse/appearance.js';
+import { COATS, MARKINGS, SIZES } from '../domain/horse/appearance.js';
 import { cleanName, NAME_MAX_LENGTH } from '../domain/horse/horse-name.js';
 import {
   horseView,
@@ -50,9 +50,9 @@ export function skipName(store) {
   setNameAnswered(store);
 }
 
-/** The selectable coats and markings. */
+/** The selectable sizes, coats and markings (new lists on every call). */
 export function appearanceOptions() {
-  return { coats: [...COATS], markings: [...MARKINGS] };
+  return { sizes: [...SIZES], coats: [...COATS], markings: [...MARKINGS] };
 }
 
 /**

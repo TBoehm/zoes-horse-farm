@@ -4,7 +4,12 @@ import { createGpuTracker } from '../../../tests/support/gpu-tracker.js';
 import { installFakeCanvas } from '../../../tests/support/fake-canvas.js';
 import { QUALITY_PRESETS } from './quality.js';
 import { createGpuEpoch } from './resilience.js';
-import { createSceneSlot, gpuMemoryOf, measuresRiding, SCENES } from './scene-slot.js';
+import { loadStableTier } from './assets/asset-loader.js';
+import { createSceneSlot, gpuMemoryOf, measuresRiding, PREPARE, SCENES } from './scene-slot.js';
+
+vi.mock('./assets/asset-loader.js', () => ({
+  loadStableTier: vi.fn(async (level) => ({ level, textures: {}, failed: [] })),
+}));
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
@@ -12,11 +17,12 @@ const flush = () => vi.advanceTimersByTimeAsync(0);
  * A slot with recording fake scenes. `gpu` is the set of scenes that hold GPU objects (a scene
  * gets them with its activation and loses them with evictGpu); `maxOnGpu` is the most it ever held.
  */
-function setup({ kinds = ['arena', 'stable'], initial = 'arena' } = {}) {
+function setup({ kinds = ['arena', 'stable'], initial = 'arena', prepare } = {}) {
   const log = [];
   const gpu = new Set();
   const state = { lost: false, maxOnGpu: 0, preset: { id: 1 } };
   const builds = [];
+  const buildArgs = [];
   const modules = {};
   const events = [];
   const failing = { build: new Set(), activate: new Set() };
@@ -49,8 +55,9 @@ function setup({ kinds = ['arena', 'stable'], initial = 'arena' } = {}) {
     }),
   });
 
-  const build = vi.fn((kind) => {
+  const build = vi.fn((kind, prepared) => {
     log.push(`build ${kind}`);
+    buildArgs.push([kind, prepared]);
     if (failing.build.has(kind)) {
       failing.build.delete(kind);
       throw new Error('build failed');
@@ -80,9 +87,11 @@ function setup({ kinds = ['arena', 'stable'], initial = 'arena' } = {}) {
     isLost: () => state.lost,
     emit,
     initial,
+    ...(prepare ? { prepare: (kind) => (log.push(`prepare ${kind}`), prepare(kind)) } : {}),
   });
   return {
     slot,
+    buildArgs,
     log,
     gpu,
     state,
@@ -252,6 +261,79 @@ describe('createSceneSlot switching', () => {
     await t.slot.use('stable');
     expect(phases).toEqual([['compile', null, 'stable']]);
     expect(t.slot.live.kind).toBe('stable');
+  });
+});
+
+describe('createSceneSlot prepare', () => {
+  it('prepares a never built scene before it frees the old one and builds', async () => {
+    const t = setup({ prepare: async () => ({ ready: true }) });
+    t.log.length = 0;
+    const result = t.slot.use('stable');
+    await flush();
+    await result;
+    expect(t.log.slice(0, 4)).toEqual([
+      'prepare stable',
+      'arena.evict',
+      'sceneEvicted arena>stable',
+      'build stable',
+    ]);
+    expect(t.buildArgs.at(-1)).toEqual(['stable', { ready: true }]);
+  });
+
+  it('prepares each scene only once', async () => {
+    const prepare = vi.fn(async () => 'x');
+    const t = setup({ prepare });
+    for (const kind of ['stable', 'arena', 'stable', 'arena']) {
+      const p = t.slot.use(kind);
+      await flush();
+      await p;
+    }
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(prepare).toHaveBeenCalledWith('stable');
+  });
+
+  it('builds with null when the preparation fails', async () => {
+    const t = setup({
+      prepare: async () => {
+        throw new Error('no files');
+      },
+    });
+    const p = t.slot.use('stable');
+    await flush();
+    await p;
+    expect(t.buildArgs.at(-1)).toEqual(['stable', null]);
+    expect(t.slot.active.kind).toBe('stable');
+  });
+
+  it('builds with null when the slot has no prepare option at all', async () => {
+    const t = setup();
+    const p = t.slot.use('stable');
+    await flush();
+    await p;
+    expect(t.buildArgs.at(-1)).toEqual(['stable', null]);
+  });
+});
+
+describe('createSceneSlot prepared textures', () => {
+  it('releases the prepared textures when the build throws', async () => {
+    const a = { dispose: vi.fn() };
+    const b = { dispose: vi.fn() };
+    const t = setup({ prepare: async () => ({ level: 'low', textures: { a, b }, failed: [] }) });
+    t.failing.build.add('stable');
+    const result = track(t.slot.use('stable'));
+    await flush();
+    expect(result.state).toBe('failed');
+    expect(a.dispose).toHaveBeenCalledTimes(1);
+    expect(b.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not release them when the build works (the scene owns them then)', async () => {
+    const a = { dispose: vi.fn() };
+    const t = setup({ prepare: async () => ({ level: 'low', textures: { a }, failed: [] }) });
+    const p = t.slot.use('stable');
+    await flush();
+    await p;
+    expect(a.dispose).not.toHaveBeenCalled();
   });
 });
 
@@ -464,6 +546,15 @@ describe('gpuMemoryOf', () => {
 describe('SCENES', () => {
   it('registers the arena and the stable, in this order', () => {
     expect(Object.keys(SCENES)).toEqual(['arena', 'stable']);
+  });
+
+  it('prepares only the stable, with the textures of the level it is given', async () => {
+    expect(Object.keys(PREPARE)).toEqual(['stable']);
+    for (const level of ['low', 'medium', 'high']) {
+      const answer = await PREPARE.stable(level);
+      expect(loadStableTier).toHaveBeenLastCalledWith(level);
+      expect(answer.level).toBe(level);
+    }
   });
 });
 

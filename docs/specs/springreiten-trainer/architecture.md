@@ -19,9 +19,15 @@ das „Wie": Module, Schnittstellen, Koordinaten, Datei-Ownership. Abweichungen 
   Schließen aller Tabs).
 - Version (SRT-015, Regel 58): `vite.config.js` setzt per `define` die Konstante `__APP_VERSION__`
   (siehe „Versionsanzeige“).
-- **Keine Asset-Dateien.** Texturen nur zur Laufzeit (CanvasTexture / DataTexture / Vertex-Farben /
-  Shader), Klänge nur per WebAudio-Synthese, Schrift = Systemschrift. Einzige Datei-Ausnahme:
-  `public/icon.svg` (+ beim Build erzeugte PNGs in `public/generated/`).
+- **Asset-Dateien nur nach Register** (geändert am 2026-12-06, Entscheidung des Product Owners;
+  vorher „Keine Asset-Dateien"): Freie 3D-Modelle und Texturen aus dem Internet sind erlaubt, nur
+  nach den Regeln im Abschnitt „Freie Assets" von `docs/specs/pferdestall/architecture.md` (CC0
+  bevorzugt, CC BY 4.0 mit Namensnennung, sonst nichts; Register `assets/manifest.json`, Pipeline
+  `tools/asset-pipeline`, Dateien in `public/media/`, Budgets, prozeduraler Ersatz). Alles andere
+  entsteht weiter zur Laufzeit (CanvasTexture / DataTexture / Vertex-Farben / Shader), Klänge nur
+  per WebAudio-Synthese, Schrift = Systemschrift. Weitere Datei-Ausnahme wie bisher:
+  `public/icon.svg` (+ beim Build erzeugte PNGs in `public/generated/`). Der Reitplatz nutzt bis
+  auf Weiteres keine Asset-Dateien.
 
 ## Koordinaten und Einheiten
 
@@ -556,6 +562,10 @@ const horse = createHorse({ coat, marking, quality, rider = true, tack = true, c
                                                      // pferdestall/architecture.md, „Pferd (view3d/horse/)"
                                                      // size 'pony' (STA-009): Pony-Körperbau und -Bewegung über ein
                                                      // Größenprofil (horse/profile.js), das Pferd bleibt bitgleich
+                                                     // care (STA-010): Stall-Pferd mit Pflege-Optik (Schmutz, Schweiß,
+                                                     // Nässe, Glanz, Decke, Sattelzeug-Einblendung), ohne `care`
+                                                     // bitgleich; der Falbe hat dunkle Beine und einen Aalstrich
+                                                     // (auch beim Reitpferd), siehe pferdestall/architecture.md
 horse.object                                         // THREE.Group, schaut nach +Z
 horse.update(dt, sim.horse)                          // Gangart-/Sprung-Animation (Gangart 'back':
                                                      // Zweitakt-Diagonale rückwärts, Huf läuft im Stand nach vorn);
@@ -1109,9 +1119,9 @@ addBlockedLevel(blocked, level)    // rein: eindeutig, von low nach high geordne
   `{ level, auto, seconds, at }`).
 - **Leases:** Bildschirme, die die Szene zeichnen, halten einen Lease (`markRendering` → `frame` /
   `release`): Ritt-Bildschirm (Vorstart, Parcours, freier Modus; `ride-screen.js` ruft `lease.frame` in
-  jedem Frame, auch in der Pause, `release` in `destroy`) und der Pferde-Vorschau-Bildschirm
-  (`my-horse-screen.js`). Bildschirme dürfen sich überlappen (ein neuer wird vor dem Abbau des alten
-  erzeugt): die Markierung bleibt, bis **alle** Leases frei sind. Der Pferde-Vorschau-Bildschirm liest
+  jedem Frame, auch in der Pause, `release` in `destroy`) und der Stall-Bildschirm
+  (`stable-screen.js`; ersetzt seit STA-016a den Pferde-Vorschau-Bildschirm). Bildschirme dürfen sich überlappen (ein neuer wird vor dem Abbau des alten
+  erzeugt): die Markierung bleibt, bis **alle** Leases frei sind. Der Stall-Bildschirm liest
   `settings.graphicsAuto` über `settings.onChange`.
 - **Markierung:** `rendering` ist wahr, solange ein Lease besteht und die Seite nicht im Hintergrund ist
   (`sync()`). Geschrieben wird nur bei Übergängen (an/aus), bei einer Änderung von Stufe oder Automatik und

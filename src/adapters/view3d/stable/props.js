@@ -1,11 +1,17 @@
-// The things in the stable (STA-012): textures and materials, the fixed building as merged
+// The things in the stable (STA-012, STA-025): textures and materials, the fixed building as merged
 // geometry, the fronts of the boxes (wood, bars, door, rails) that fade in and out by ordered
-// dithering, and manger, hay, trough and water. Everything is made at run time (rule 2 of the
-// springreiten concept: no image, font or model files). Positions come from layout.js only.
+// dithering, and manger, hay, trough and water. The shapes are made at run time; the surfaces carry
+// free CC0 textures (STA-025a, loaded by view3d/assets and handed in), and every texture has a
+// built-in stand-in made here (canvas wood and straw, a 4 x 4 colour for the rest) that looks like
+// it, so a missing file only makes the stable look simpler. Positions come from layout.js only.
 //
-//   createStableTextures(level, rng)      { wood, straw } canvas textures, 128 / 256 / 512 per level
+//   createStableTextures(level, assets)   { [id]: texture } for the plan of the level: the file of
+//                                         `assets` or its stand-in (see createFallbackTexture)
 //   createStableMaterials(textures)       every material of the stable by name
-//   buildPartGeometries(parts)            { shell, wood, metal, light } merged from stableParts()
+//   buildPartGeometries(parts, level, { shapes, bake })   { shell, wood, metal, light, paving, brick,
+//                                         tiles, rubber, bales, glow } merged from the parts of
+//                                         stableParts(level) and decorParts(level); gridded parts
+//                                         are cut into cells, vertex colours carry the baked light
 //   createFrontSet(materials)             the switchable fronts: apply(box, { reveal, door })
 //   createFittings(materials, rng)        manger, hay, trough, water: setHay(box, k), setWater(box, k)
 //   patchReveal(material)                 ordered dithering by the instance attribute `aReveal`
@@ -14,9 +20,10 @@
 // of the boxes). A hidden instance has a null matrix: it is not drawn and no ray hits it.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { bakedLight, gridCells } from './baked-light.js';
 import { STABLE_LAYOUT, barOffsets, boxLayout } from './layout.js';
-import { createCanvas } from '../textures.js';
-import { STABLE_TEXTURES } from './stable-budget.js';
+import { createCanvas, createRng } from '../textures.js';
+import { stableAssetPlan } from './stable-asset-plan.js';
 
 export const REVEAL_KEY = 'stable-reveal';
 /** The posts of the door opening end this far from the front plane, before the door blade (z0). */
@@ -31,15 +38,23 @@ export function ditherVisible(reveal, x, y) {
   return reveal > threshold;
 }
 
-/** Hooks the dithering into a Lambert material: an instance attribute `aReveal` 0..1 fades it out. */
+/**
+ * Hooks the dithering into a Lambert material: an instance attribute `aReveal` 0..1 fades it out;
+ * `aTint` (instance, linear colour) times `aTintMask` (vertex, 0 or 1) colours the accent parts.
+ */
 export function patchReveal(material) {
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute float aReveal;\nvarying float vReveal;',
+        '#include <common>\nattribute float aReveal;\nattribute vec3 aTint;\nattribute float aTintMask;\nvarying float vReveal;',
       )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvReveal = aReveal;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvReveal = aReveal;')
+      // the accent colour of a box (halter and rope only: the mask is 1 there, 0 elsewhere)
+      .replace(
+        '#include <color_vertex>',
+        '#include <color_vertex>\n#ifdef USE_COLOR\nvColor.rgb *= mix(vec3(1.0), aTint, aTintMask);\n#endif',
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -64,7 +79,7 @@ const float stableBayer[16] = float[16](${BAYER_4X4.map((n) => n.toFixed(1)).joi
 // --- colours ----------------------------------------------------------------------------------
 
 export const COLORS = Object.freeze({
-  hay: 0xd0c068,
+  hay: 0xb7c06a,
   trough: 0xb9c2c9,
   water: 0x3c9be0,
   manure: 0x6b4a2b,
@@ -72,19 +87,87 @@ export const COLORS = Object.freeze({
   enamel: 0xf1f3f4,
   flyingStraw: 0xf6e7a0,
   rail: 0xb58b5c,
-  woodWall: 0xf4e2c4,
   mangerOuter: 0xb98a54,
   mangerInner: 0xfff1d0,
   bars: 0x8f9aa5,
 });
 
+/**
+ * Mean colour (sRGB 0..1) of every texture file, measured by the pipeline (`recipe.mean` in the
+ * register; tests/build/asset-files.test.js compares them). The stand-ins have the same mean and the
+ * tints below are rated against it, so the stable looks equally bright with and without the files.
+ */
+export const FALLBACK_MEAN = Object.freeze({
+  'stable-wood': Object.freeze([0.585, 0.454, 0.315]),
+  'stable-straw': Object.freeze([0.784, 0.631, 0.384]),
+  'stable-paving': Object.freeze([0.479, 0.407, 0.323]),
+  'stable-brick': Object.freeze([0.505, 0.344, 0.245]),
+  'stable-plaster': Object.freeze([0.754, 0.718, 0.705]),
+  'stable-tiles': Object.freeze([0.776, 0.751, 0.69]),
+  'stable-rubber': Object.freeze([0.37, 0.381, 0.427]),
+});
+
+/** Each stand-in draws its random numbers from its own seed: the rng of the scene is not touched. */
+export const FALLBACK_SEED = Object.freeze({ 'stable-wood': 0x5701, 'stable-straw': 0x5702 });
+
+/** Metres of the world per repetition of a texture (uv are in metres). Straw: see STRAW_REPEAT. */
+export const TEXTURE_REPEAT_M = Object.freeze({
+  'stable-wood': 1.9,
+  'stable-paving': 2.0,
+  'stable-brick': 2.0,
+  'stable-plaster': 2.5,
+  // the cutout is turned by a quarter (recipe rotate 90) and shows 5 columns and 16 rows of lying
+  // tiles: about 48 cm x 15 cm, a little bigger than real ones so that they read as tiles at the
+  // distance of the camera
+  'stable-tiles': 2.4,
+  'stable-rubber': 2.0,
+});
+/** The bedding slab has uv 0..1 over its face, which is 3.4 m wide: about one metre per repetition. */
+const STRAW_REPEAT = 3.4;
+
+const linearOf = (srgb) => {
+  const c = new THREE.Color().setRGB(srgb[0], srgb[1], srgb[2], THREE.SRGBColorSpace);
+  return [c.r, c.g, c.b];
+};
+const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/**
+ * Vertex colour (linear, may be over 1) that makes a surface with the texture `id` look like the
+ * colour `hex` on average: target divided by the mean of the texture.
+ */
+export function tintToward(id, hex) {
+  const target = new THREE.Color(hex);
+  const mean = linearOf(FALLBACK_MEAN[id]);
+  return [target.r / mean[0], target.g / mean[1], target.b / mean[2]];
+}
+
+/** Target linear luminance of the wood cladding of the rear wall below 1.2 m (the trough corner). */
+export const WOOD_CLADDING_LUMINANCE = 0.45;
+const woodMeanLuminance = luminance(linearOf(FALLBACK_MEAN['stable-wood']));
+/** Grey tint with which a wood surface reaches the linear luminance `target`: target / mean of the file. */
+export const woodTint = (target) => target / woodMeanLuminance;
+/** Grey tint with which the cladding reaches that luminance: target / mean of the wood file. */
+export const WOOD_CLADDING_TINT = woodTint(WOOD_CLADDING_LUMINANCE);
+/**
+ * Target linear luminance of the wood surfaces that are tinted (STA-025b): the band behind the heads
+ * (dark, so that light horses stand out), the boards of the ceiling and the beams under it.
+ */
+export const WOOD_TARGETS = Object.freeze({ band: 0.17, ceiling: 0.48, beam: 0.19 });
+
+/** Aisle paving and wash bay colours (sRGB hex): the paving is light and warm, the wash bay darker. */
+const AISLE_PAVING = 0xc9bca6;
+const WASH_PAVING_LOW = 0x4a4f55;
+const RUBBER = 0x6e7378;
+const TILES = 0xe8e4da;
+const BRICK = 0xc4a08c;
+
+/** The rail and the base of a partition: dark wood, so that the wood below is framed (A20). */
+const PARTITION_FRAME = 0x5b4330;
+
+/** [pattern, sRGB hex colour] of the parts that partColor does not handle by their material. */
 const PART_COLORS = [
-  [/^washBay\.floor/, 0xa9c4d6],
   [/^floor/, 0xd2c9b6],
-  [/^ceiling/, 0xf6f1e6],
-  [/^beam/, COLORS.rail],
-  [/^(rearWall\.lower|partition\.\d+\.wood)$/, COLORS.woodWall],
-  [/^partition\.\d+\.(rail|base)/, COLORS.rail],
+  [/^partition\.\d+\.(rail|base)/, PARTITION_FRAME],
   [/^partition\.\d+\.bar/, COLORS.bars],
   [/^washBay\.drain/, 0x6c757d],
   [/^washBay\.holder/, 0x7d8790],
@@ -96,7 +179,48 @@ const PART_COLORS = [
 ];
 const SHELL_COLOR = 0xf2eadb;
 
-function partColor(name) {
+/**
+ * Colour of a part. Surfaces with a file texture get a tint that divides by the mean of the texture
+ * (see tintToward); shell parts do so from "medium" up, where the shell carries the plaster texture.
+ */
+function partColor(part, level) {
+  const { name, material } = part;
+  if (part.color !== undefined) {
+    const id = TEXTURE_OF_MATERIAL[material];
+    // a surface with a file texture is tinted by the target colour over the mean of the texture
+    if (id && (material !== 'shell' || level !== 'low')) return tintToward(id, part.color);
+    return part.color;
+  }
+  if (material === 'paving') {
+    return tintToward('stable-paving', /^washBay/.test(name) ? WASH_PAVING_LOW : AISLE_PAVING);
+  }
+  if (material === 'brick') return tintToward('stable-brick', BRICK);
+  if (material === 'tiles') return tintToward('stable-tiles', TILES);
+  if (material === 'rubber') return tintToward('stable-rubber', RUBBER);
+  if (material === 'wood') {
+    const grey = (target) => [woodTint(target), woodTint(target), woodTint(target)];
+    if (name === 'rearWall.lower') return grey(WOOD_CLADDING_LUMINANCE);
+    if (name === 'rearWall.band') return grey(WOOD_TARGETS.band);
+    if (name === 'ceiling') return grey(WOOD_TARGETS.ceiling);
+    if (/^beam\./.test(name)) return grey(WOOD_TARGETS.beam);
+    return /^partition\.\d+\.wood$/.test(name) ? [1, 1, 1] : partColorHex(name);
+  }
+  const hex = partColorHex(name);
+  if (material === 'shell' && level !== 'low') return tintToward('stable-plaster', hex);
+  return hex;
+}
+
+/** The texture id of a part material that has a file (the wood of the parts is `stable-wood`). */
+const TEXTURE_OF_MATERIAL = Object.freeze({
+  shell: 'stable-plaster',
+  wood: 'stable-wood',
+  paving: 'stable-paving',
+  brick: 'stable-brick',
+  tiles: 'stable-tiles',
+  rubber: 'stable-rubber',
+});
+
+function partColorHex(name) {
   for (const [pattern, hex] of PART_COLORS) if (pattern.test(name)) return hex;
   return SHELL_COLOR;
 }
@@ -112,11 +236,16 @@ const sideOf = (x, y, z) => {
   return z > 0 ? 'pz' : 'nz';
 };
 
-function paintAll(geometry, hex) {
+/** Paints every vertex: `color` is a hex number or a linear [r, g, b] (which may exceed 1). */
+function paintAll(geometry, color) {
   const n = geometry.attributes.position.count;
   const colors = new Float32Array(n * 3);
-  tmpColor.set(hex);
-  for (let i = 0; i < n; i += 1) tmpColor.toArray(colors, i * 3);
+  const triple = Array.isArray(color) ? color : tmpColor.set(color).toArray();
+  for (let i = 0; i < n; i += 1) {
+    colors[i * 3] = triple[0];
+    colors[i * 3 + 1] = triple[1];
+    colors[i * 3 + 2] = triple[2];
+  }
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return geometry;
 }
@@ -193,6 +322,11 @@ const solidBox = (min, max, hidden = []) => {
 };
 
 const PRISM_RADIUS = STABLE_LAYOUT.front.barWidth / 2;
+const PLATE_EDGE = 0xd8cdbd; // the edges of a front plate are a little darker than its face
+const KICK_HEIGHT = 0.09;
+const KICK_COLOR = 0x7b5a3a;
+const BOLT_COLOR = 0x9aa3a9; // galvanised steel
+const BOLT_TOP_COLOR = 0xdde2e6; // its top face catches the light of the aisle
 
 /** A vertical bar with a triangular cross section (6 triangles), its foot at `y = 0`. */
 function prismGeometry(height) {
@@ -231,28 +365,249 @@ function ringGeometry(part) {
   return g;
 }
 
-/** A bar of a part box (shape 'prism'), a hose coil, a ring or the box itself. */
-function partGeometry(part) {
+/** A bar of a part box (shape 'prism'), a hose coil, a ring or the box itself (without `hidden`). */
+function partGeometry(part, shapes) {
+  if (part.shape && shapes[part.shape]) return shapes[part.shape](part);
   if (part.shape === 'coil') return coilGeometry(part);
   if (part.shape === 'ring') return ringGeometry(part);
-  if (part.shape !== 'prism') return solidBox(part.min, part.max);
+  if (part.shape !== 'prism') return solidBox(part.min, part.max, part.hidden ?? []);
   const g = prismGeometry(part.max.y - part.min.y);
   g.translate((part.min.x + part.max.x) / 2, part.min.y, (part.min.z + part.max.z) / 2);
   return g;
 }
 
-/** The fixed building as four merged geometries (vertex colours, uv in metres). */
-export function buildPartGeometries(parts) {
-  const lists = { shell: [], wood: [], metal: [], light: [] };
+/**
+ * The four corners of one face of a box (counter-clockwise seen from outside, so the normal points
+ * out): `side` is 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz'; `min`/`max` are { x, y, z } of the box.
+ */
+export function faceQuad(side, min, max) {
+  const [x0, y0, z0, x1, y1, z1] = [min.x, min.y, min.z, max.x, max.y, max.z];
+  switch (side) {
+    case 'px':
+      return [
+        [x1, y0, z1],
+        [x1, y0, z0],
+        [x1, y1, z0],
+        [x1, y1, z1],
+      ];
+    case 'nx':
+      return [
+        [x0, y0, z0],
+        [x0, y0, z1],
+        [x0, y1, z1],
+        [x0, y1, z0],
+      ];
+    case 'py':
+      return [
+        [x0, y1, z1],
+        [x1, y1, z1],
+        [x1, y1, z0],
+        [x0, y1, z0],
+      ];
+    case 'ny':
+      return [
+        [x0, y0, z0],
+        [x1, y0, z0],
+        [x1, y0, z1],
+        [x0, y0, z1],
+      ];
+    case 'pz':
+      return [
+        [x0, y0, z1],
+        [x1, y0, z1],
+        [x1, y1, z1],
+        [x0, y1, z1],
+      ];
+    default:
+      return [
+        [x1, y0, z0],
+        [x0, y0, z0],
+        [x0, y1, z0],
+        [x1, y1, z0],
+      ];
+  }
+}
+
+export const NORMALS = Object.freeze({
+  px: [1, 0, 0],
+  nx: [-1, 0, 0],
+  py: [0, 1, 0],
+  ny: [0, -1, 0],
+  pz: [0, 0, 1],
+  nz: [0, 0, -1],
+});
+
+/** Triangles of quads (each [a, b, c, d] of points) of one normal, as a non-indexed geometry. */
+function quadsGeometry(quads, normal) {
+  const position = new Float32Array(quads.length * 18);
+  const normals = new Float32Array(quads.length * 18);
+  quads.forEach(([a, b, c, d], q) => {
+    [a, b, c, a, c, d].forEach((point, k) => {
+      position.set(point, q * 18 + k * 3);
+      normals.set(normal, q * 18 + k * 3);
+    });
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  return g;
+}
+
+/**
+ * The visible side of a gridded part (see layout.js) as one quad per cell, with the reveals of its
+ * openings and the plain sides; `colorOf(cell)` gives the colour of a cell (hex or linear triple).
+ * Returns one geometry per colour group, already painted.
+ */
+function gridGeometry(part, colorOf) {
+  const { side, step = Infinity, extra = {}, rect, plain = [] } = part.grid;
+  const [x0, y0, z0, x1, y1, z1] = [
+    part.min.x,
+    part.min.y,
+    part.min.z,
+    part.max.x,
+    part.max.y,
+    part.max.z,
+  ];
+  // u and v of the side: x/y on a wall of the Z axis, z/y on a wall of the X axis, x/z on floor and ceiling
+  const axes = {
+    pz: { u: 'x', v: 'y', depth: 'z' },
+    nz: { u: 'x', v: 'y', depth: 'z' },
+    px: { u: 'z', v: 'y', depth: 'x' },
+    nx: { u: 'z', v: 'y', depth: 'x' },
+    py: { u: 'x', v: 'z', depth: 'y' },
+    ny: { u: 'x', v: 'z', depth: 'y' },
+  }[side];
+  const lo = { x: x0, y: y0, z: z0 };
+  const hi = { x: x1, y: y1, z: z1 };
+  const whole = {
+    u0: lo[axes.u],
+    u1: hi[axes.u],
+    v0: lo[axes.v],
+    v1: hi[axes.v],
+  };
+  const plane = side[0] === 'p' ? hi[axes.depth] : lo[axes.depth];
+  const holes = part.openings ?? [];
+  const cells = gridCells(rect ?? whole, step, extra, holes);
+  const at = (u0, u1, v0, v1, depthMin, depthMax) => {
+    const min = {};
+    const max = {};
+    min[axes.u] = u0;
+    max[axes.u] = u1;
+    min[axes.v] = v0;
+    max[axes.v] = v1;
+    min[axes.depth] = depthMin;
+    max[axes.depth] = depthMax;
+    return { min, max };
+  };
+  const pieces = [];
+  for (const cell of cells) {
+    const { min, max } = at(cell.u0, cell.u1, cell.v0, cell.v1, plane, plane);
+    const g = quadsGeometry([faceQuad(side, min, max)], NORMALS[side]);
+    pieces.push(paintAll(g, colorOf(cell)));
+  }
+  // the reveals: the four faces inside an opening, where the wall is cut through
+  const base = colorOf(null);
+  for (const h of holes) {
+    const [d0, d1] = [lo[axes.depth], hi[axes.depth]];
+    const sides = axes.u === 'x' ? ['px', 'nx', 'py', 'ny'] : ['pz', 'nz', 'py', 'ny'];
+    const ends = [
+      [sides[0], at(h.u0, h.u0, h.v0, h.v1, d0, d1)],
+      [sides[1], at(h.u1, h.u1, h.v0, h.v1, d0, d1)],
+      [sides[2], at(h.u0, h.u1, h.v0, h.v0, d0, d1)],
+      [sides[3], at(h.u0, h.u1, h.v1, h.v1, d0, d1)],
+    ];
+    for (const [faceSide, { min, max }] of ends) {
+      pieces.push(paintAll(quadsGeometry([faceQuad(faceSide, min, max)], NORMALS[faceSide]), base));
+    }
+  }
+  const hidden = ['px', 'nx', 'py', 'ny', 'pz', 'nz'].filter((x) => !plain.includes(x));
+  if (plain.length) pieces.push(paintAll(solidBox(part.min, part.max, hidden), base));
+  return pieces;
+}
+
+/** Multiplies the colours of a geometry by the baked light of its vertices (see baked-light.js). */
+function bakeLight(geometry, part) {
+  const position = geometry.attributes.position;
+  const normal = geometry.attributes.normal;
+  const color = geometry.attributes.color;
+  const centre = {
+    x: (part.min.x + part.max.x) / 2,
+    y: (part.min.y + part.max.y) / 2,
+    z: (part.min.z + part.max.z) / 2,
+  };
+  // a vertex on the border of a part is sampled a hair inside it: it belongs to this part
+  const inside = (value, middle) =>
+    value < middle - 1e-3 ? value + 1e-3 : value > middle + 1e-3 ? value - 1e-3 : value;
+  const point = { x: 0, y: 0, z: 0 };
+  const n = { x: 0, y: 0, z: 0 };
+  for (let i = 0; i < position.count; i += 1) {
+    point.x = inside(position.getX(i), centre.x);
+    point.y = inside(position.getY(i), centre.y);
+    point.z = inside(position.getZ(i), centre.z);
+    n.x = normal.getX(i);
+    n.y = normal.getY(i);
+    n.z = normal.getZ(i);
+    const f = bakedLight(point, n);
+    color.setXYZ(i, color.getX(i) * f[0], color.getY(i) * f[1], color.getZ(i) * f[2]);
+  }
+  return geometry;
+}
+
+/** A geometry without triangles that still has the attributes of the others. */
+function emptyGeometry() {
+  const g = new THREE.BufferGeometry();
+  for (const [name, size] of [
+    ['position', 3],
+    ['normal', 3],
+    ['color', 3],
+    ['uv', 2],
+  ]) {
+    g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(0), size));
+  }
+  return g;
+}
+
+/** Parts that do not take the baked light: unlit things (they carry their own light); a part can also be `unbaked` (the yard). */
+const UNBAKED = new Set(['light', 'glow']);
+/** Metres per repetition of the straw texture on the bales (the texture repeats 3.4 times per unit). */
+const BALE_UV_TILE = 1.2;
+
+/**
+ * The fixed building and its decoration as merged geometries by material (vertex colours with the
+ * baked light, uv in metres). `shapes` maps a shape name to `(part) => geometry` in the box of the
+ * part (decor.js: DECOR_SHAPES); a shape may bring its own `color` attribute. `bake: false` leaves
+ * the baked light out (the colours the surfaces have without it: for tests).
+ */
+export function buildPartGeometries(parts, level = 'low', { shapes = {}, bake = true } = {}) {
+  const lists = {
+    shell: [],
+    wood: [],
+    metal: [],
+    light: [],
+    paving: [],
+    brick: [],
+    tiles: [],
+    rubber: [],
+    bales: [],
+    glow: [],
+  };
   for (const part of parts) {
-    const g = partGeometry(part);
-    paintAll(g, partColor(part.name));
-    projectUv(g);
-    lists[part.material].push(g);
+    const base = partColor(part, level);
+    const colorOf = (cell) => {
+      const band = part.grid?.band;
+      return cell && band && cell.v1 <= band.below + 1e-9 ? band.color : base;
+    };
+    const pieces = part.grid ? gridGeometry(part, colorOf) : [partGeometry(part, shapes)];
+    for (const g of pieces) {
+      if (!g.attributes.color) paintAll(g, base);
+      projectUv(g, part.material === 'bales' ? BALE_UV_TILE : 1);
+      if (bake && !part.unbaked && !UNBAKED.has(part.material)) bakeLight(g, part);
+      lists[part.material].push(g);
+    }
   }
   const out = {};
   for (const [key, list] of Object.entries(lists)) {
-    out[key] = list.length ? mergeGeometries(list, false) : new THREE.BufferGeometry();
+    out[key] = list.length ? mergeGeometries(list, false) : emptyGeometry();
     for (const g of list) g.dispose();
   }
   return out;
@@ -272,15 +627,18 @@ function canvasTexture(canvas, repeat) {
 }
 
 const channel = (v) => Math.max(0, Math.min(255, Math.round(v)));
+const rgb255 = (mean, scale = 1) => mean.map((m) => channel((m * 255) / scale));
+/** Mean of the brightness factor of a plank in woodCanvas (0.92 .. 1.06). */
+const WOOD_PLANK_LIGHT_MEAN = 0.99;
 
-function woodCanvas(size, rng) {
+function woodCanvas(size, rng, [baseR, baseG, baseB]) {
   const canvas = createCanvas(size, size);
   const ctx = canvas.getContext('2d');
   const planks = 6;
   const h = size / planks;
   for (let i = 0; i < planks; i += 1) {
     const light = 0.92 + rng() * 0.14;
-    ctx.fillStyle = `rgb(${channel(214 * light)},${channel(176 * light)},${channel(122 * light)})`;
+    ctx.fillStyle = `rgb(${channel(baseR * light)},${channel(baseG * light)},${channel(baseB * light)})`;
     ctx.fillRect(0, i * h, size, h);
     // grain: thin darker lines along the board
     for (let k = 0; k < 9; k += 1) {
@@ -313,10 +671,10 @@ function woodCanvas(size, rng) {
   return canvas;
 }
 
-function strawCanvas(size, rng) {
+function strawCanvas(size, rng, [baseR, baseG, baseB]) {
   const canvas = createCanvas(size, size);
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#e6d28e';
+  ctx.fillStyle = `rgb(${baseR},${baseG},${baseB})`;
   ctx.fillRect(0, 0, size, size);
   const strokes = Math.round((size * size) / 40);
   ctx.lineCap = 'round';
@@ -337,32 +695,123 @@ function strawCanvas(size, rng) {
   return canvas;
 }
 
-/** Wood (one tile per metre) and straw (three tiles over a box floor) at the size of the level. */
-export function createStableTextures(level, rng) {
-  const size = STABLE_TEXTURES[level] ?? STABLE_TEXTURES.low;
-  const wood = canvasTexture(woodCanvas(size, rng), 1);
-  const straw = canvasTexture(strawCanvas(size, rng), 3);
-  return { wood, straw, size };
+/** A 4 x 4 texture in one colour (the stand-in of the textures without a canvas version). */
+function plainTexture(mean) {
+  const data = new Uint8Array(4 * 4 * 4);
+  const [r, g, b] = rgb255(mean);
+  for (let i = 0; i < 16; i += 1) data.set([r, g, b, 255], i * 4);
+  const texture = new THREE.DataTexture(data, 4, 4, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
 }
+
+/** Sets how often a texture repeats per metre of the surface (see TEXTURE_REPEAT_M). */
+export function setTextureRepeat(id, texture) {
+  const repeat = id === 'stable-straw' ? STRAW_REPEAT : 1 / TEXTURE_REPEAT_M[id];
+  texture.repeat.set(repeat, repeat);
+  return texture;
+}
+
+/**
+ * The built-in stand-in of the texture `id` at `edge` px: canvas wood and canvas straw (seed of
+ * their own, mean colour of the file), a 4 x 4 plain colour for the rest. Marked `userData.fallback`.
+ */
+export function createFallbackTexture(id, edge) {
+  const mean = FALLBACK_MEAN[id];
+  let texture;
+  if (id === 'stable-wood') {
+    const base = rgb255(mean, WOOD_PLANK_LIGHT_MEAN);
+    texture = canvasTexture(woodCanvas(edge, createRng(FALLBACK_SEED[id]), base), 1);
+  } else if (id === 'stable-straw') {
+    texture = canvasTexture(strawCanvas(edge, createRng(FALLBACK_SEED[id]), rgb255(mean)), 1);
+  } else {
+    texture = plainTexture(mean);
+  }
+  texture.userData.fallback = true;
+  texture.userData.id = id;
+  texture.userData.edge = edge;
+  return setTextureRepeat(id, texture);
+}
+
+/**
+ * The textures of the plan of `level` by id: the file from `assets.textures` where there is one,
+ * otherwise its stand-in. A file texture is taken over as it is (the scene owns it from now on). The
+ * files were loaded for `assets.level`, which can differ from `level` when the level changed while
+ * they loaded: a file counts only where its edge is the edge of the plan of `level`; every other
+ * prepared texture is released here, so none stays behind unseen.
+ */
+export function createStableTextures(level, assets = null) {
+  const out = {};
+  const files = assets?.textures ?? {};
+  const loadedEdge = new Map(stableAssetPlan(assets?.level ?? level).map((e) => [e.id, e.edge]));
+  const used = new Set();
+  for (const { id, edge } of stableAssetPlan(level)) {
+    const file = files[id];
+    if (file && loadedEdge.get(id) === edge) {
+      file.userData.id = id;
+      out[id] = setTextureRepeat(id, file);
+      used.add(file);
+    } else {
+      out[id] = createFallbackTexture(id, edge);
+    }
+  }
+  for (const file of Object.values(files)) if (!used.has(file)) file.dispose();
+  return out;
+}
+
+/** Which materials show which texture (the ids of stableAssetPlan). */
+export const TEXTURE_USERS = Object.freeze({
+  'stable-wood': ['wood', 'frontWood'],
+  'stable-straw': ['hay', 'bedding', 'bales'],
+  'stable-paving': ['paving'],
+  'stable-brick': ['brick'],
+  'stable-plaster': ['shell'],
+  'stable-tiles': ['tiles'],
+  'stable-rubber': ['rubber'],
+});
 
 /** Every material of the stable by name; fronts and bars dither (see patchReveal). */
 export function createStableMaterials(textures) {
   const lambert = (options) => new THREE.MeshLambertMaterial(options);
-  const frontWood = patchReveal(lambert({ map: textures.wood, vertexColors: true }));
+  const mapped = (id) => lambert({ map: textures[id] ?? null, vertexColors: true });
+  const frontWood = patchReveal(mapped('stable-wood'));
   const bars = patchReveal(lambert({ vertexColors: true }));
   return {
-    shell: lambert({ vertexColors: true }),
-    wood: lambert({ map: textures.wood, vertexColors: true }),
+    // plaster on "medium" and "high"; on "low" the shell is a plain vertex colour
+    shell: mapped('stable-plaster'),
+    wood: mapped('stable-wood'),
+    paving: mapped('stable-paving'),
+    brick: mapped('stable-brick'),
+    tiles: mapped('stable-tiles'),
+    rubber: mapped('stable-rubber'),
+    // the bales of the yard: straw texture, the colour of straw or hay in the vertex colours
+    bales: mapped('stable-straw'),
     metal: lambert({ vertexColors: true }),
     lamps: new THREE.MeshBasicMaterial({ vertexColors: true }),
+    // light spots and halos: added to what is behind them, black adds nothing, no depth is written
+    glow: new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }),
     frontWood,
     bars,
     manger: lambert({ vertexColors: true }),
-    hay: lambert({ map: textures.straw, color: COLORS.hay, side: THREE.DoubleSide }),
+    // the hay is greener than the straw: its colour over the mean of the straw texture
+    hay: lambert({
+      map: textures['stable-straw'],
+      color: new THREE.Color().setRGB(...tintToward('stable-straw', COLORS.hay)),
+      side: THREE.DoubleSide,
+    }),
     trough: lambert({ vertexColors: true, side: THREE.DoubleSide }),
     // opaque and saturated: a clear surface would show the grey bowl through it and read as empty
     water: lambert({ color: COLORS.water, emissive: 0x0a3a66 }),
-    bedding: lambert({ map: textures.straw }),
+    bedding: lambert({ map: textures['stable-straw'] }),
     manure: lambert({ color: COLORS.manure }),
     straw: lambert({ color: COLORS.straw, side: THREE.DoubleSide }),
   };
@@ -384,7 +833,12 @@ export function compose(x, y, z, sx = 1, sy = 1, sz = 1, rotY = 0) {
   return matrix.compose(position.set(x, y, z), rotation, scaleVector.set(sx, sy, sz));
 }
 
-/** An InstancedMesh with every instance hidden (null matrix); `reveal` adds `aReveal` (see patchReveal). */
+/**
+ * An InstancedMesh with every instance hidden (null matrix). `reveal` adds the attributes that
+ * patchReveal reads: `aReveal` (per instance, 1 = shown) and, if the geometry has none of its own,
+ * `aTint` (per instance, linear colour, white) and `aTintMask` (per vertex, 0 = no tint), so no mesh
+ * depends on the default of a missing attribute.
+ */
 export function instanced(name, geometry, material, count, { reveal = false } = {}) {
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.name = name;
@@ -395,6 +849,15 @@ export function instanced(name, geometry, material, count, { reveal = false } = 
     const attribute = new THREE.InstancedBufferAttribute(new Float32Array(count).fill(1), 1);
     attribute.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('aReveal', attribute);
+    if (!geometry.getAttribute('aTint')) {
+      const tint = new THREE.InstancedBufferAttribute(new Float32Array(count * 3).fill(1), 3);
+      tint.setUsage(THREE.DynamicDrawUsage);
+      geometry.setAttribute('aTint', tint);
+    }
+    if (!geometry.getAttribute('aTintMask')) {
+      const vertices = geometry.getAttribute('position').count;
+      geometry.setAttribute('aTintMask', new THREE.BufferAttribute(new Float32Array(vertices), 1));
+    }
   }
   return mesh;
 }
@@ -410,9 +873,23 @@ export function createFrontSet(materials) {
   const plateWidth = l1.front.plates[0].x1 - l1.front.plates[0].x0;
   const v = (x, y, z) => ({ x, y, z });
 
-  const plate = solidBox(v(0, 0, 0), v(plateWidth, f.woodHeight, f.thickness), ['ny']);
-  paintAll(plate, 0xffffff);
-  projectUv(plate);
+  // the plate: darker edges, and the lowest 0.09 m of its face darker (the kick strip; STA-025b, A20)
+  const sides = paintFaces(
+    solidBox(v(0, 0, 0), v(plateWidth, f.woodHeight, f.thickness), ['ny', 'pz']),
+    { px: PLATE_EDGE, nx: PLATE_EDGE, py: PLATE_EDGE },
+    0xffffff,
+  );
+  const faceOf = (y0, y1, color) =>
+    paintAll(
+      quadsGeometry([faceQuad('pz', v(0, y0, 0), v(plateWidth, y1, f.thickness))], NORMALS.pz),
+      color,
+    );
+  const faces = [faceOf(0, KICK_HEIGHT, KICK_COLOR), faceOf(KICK_HEIGHT, f.woodHeight, 0xffffff)];
+  const plate = mergeGeometries(
+    [sides, ...faces].map((g) => projectUv(g)),
+    false,
+  );
+  for (const g of [sides, ...faces]) g.dispose();
 
   const door = mergeGeometries(
     [
@@ -420,7 +897,22 @@ export function createFrontSet(materials) {
       solidBox(v(-d.width / 2, d.height - 0.06, d.z0), v(d.width / 2, d.height, d.z1)),
       solidBox(v(-d.width / 2, f.woodHeight, d.z0), v(-d.width / 2 + 0.05, d.height - 0.06, d.z1)),
       solidBox(v(d.width / 2 - 0.05, f.woodHeight, d.z0), v(d.width / 2, d.height - 0.06, d.z1)),
-    ].map((g) => projectUv(paintAll(g, 0xf2d9b0))),
+    ]
+      .map((g) => paintAll(g, 0xf2d9b0))
+      // the bolt of the door (A15): a galvanised bar, 3 cm high, that travels with the blade and
+      // stands out by 0.035 m (z <= 0.145)
+      .concat(
+        paintFaces(
+          solidBox(
+            v(-d.width / 2 + 0.12, 1.095, d.z1),
+            v(-d.width / 2 + 0.42, 1.125, d.z1 + 0.035),
+            ['nz'],
+          ),
+          { py: BOLT_TOP_COLOR },
+          BOLT_COLOR,
+        ),
+      )
+      .map((g) => projectUv(g)),
     false,
   );
 

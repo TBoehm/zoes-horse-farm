@@ -11,22 +11,74 @@
 //
 // Without `animate: true` the change is shown at once. A transition runs in update(dt, camera)
 // (dt capped at 0.1 s). Defaults: clean, manger empty, little water, front shown, door closed.
-// `rng` is the seeded generator of the scene (see SCENES.stable); there is no other source of chance.
+// `rng` is the seeded generator of the scene (see SCENES.stable); the stand-in textures of missing
+// files take seeds of their own, so no file changes the random course of the scene.
+//
+// Textures (STA-025a): `assets` ({ level, textures, failed }, the result of the preparation of the
+// slot) holds the free texture files of the level; every texture the plan of the level names
+// (stable-asset-plan.js) is such a file or, where it is missing, its built-in stand-in. A change of
+// the level shows the geometry of the new level at once and asks `loadTier(level)` for the files
+// (never rejects; the answer only swaps `map`).
+//
+//   debugState()     { assets: { requested, loaded, failed, pending } } (the test hook of STA-025)
+//
+// Horses and camera (STA-013a, docs/specs/pferdestall/STA-013a-stall-pferde-kamera.md):
+//
+//   setRoster(boxes, { animate })      StableView.boxes → horses, box states and supplies
+//   setFocus(box, 'aisle' | 'close', { viewRect, immediate })   the camera glides, the front of the
+//                                      shown box fades out in the close view
+//   onSettled(fn) → off                the camera arrived (at the end of the update)
+//   horse(box)                         the stable horse of the box or null
+//   play('saddleUp', box) → { done, cancel() }
+//   anchors(box)                       { sign, door, manger, trough, bedding, mouth, pet, closeTarget }
+//   project(point)                     { x, y, visible } on the screen (CSS pixels from the top left)
+//   debugState()                       also: cameraMoving, runPlaying, horses, boxes
+//
+// Hits (STA-014a, docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md):
+//
+//   pick(ray, filter)                  'box' → { kind: 'box', box } or null (pick-math.js: one cuboid
+//                                      per box, independent of view, horses and decoration); the
+//                                      filters of STA-014b ('spot', 'pet', 'horse', 'mouth',
+//                                      'trough', 'bedding') → null; any other filter throws
+//   rayAt(x, y)                        { origin, direction } through a point of the canvas (CSS
+//                                      pixels from the top left) with the camera of the last
+//                                      update, direction a unit vector; null before the first update
+//
+// Decoration (STA-025b): the fixed things of decor-plan.js (decorParts(level)) are merged into the
+// meshes of their material (`stable-bales` for the bales, `stable-glow` for the additive light on
+// the floor and round the lamps; the rest in the meshes of the building). The halter, the hook and
+// the name board of every front are one instanced mesh, `stable-front-decor`, that follows the
+// front (hidden with it). `stable-dust` (motes of dust in the light of the entrance) is shown on
+// 'high' only; the other things follow the level by their priority (A on every level, B from
+// 'medium', C on 'high').
 import * as THREE from 'three';
 import { collectGpuObjects, releaseNow } from '../resilience.js';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
 import { beddingLook, createBeddingSet, mixLook } from './bedding.js';
-import { STABLE_LAYOUT, checkBox, stableParts } from './layout.js';
+import { DECOR_SHAPES, createDust, createFrontDecor } from './decor.js';
+import { decorParts } from './decor-plan.js';
+import { STABLE_LAYOUT, boxLayout, checkBox, stableParts } from './layout.js';
 import { createParticles } from './particles.js';
 import {
+  TEXTURE_USERS,
   buildPartGeometries,
+  createFallbackTexture,
   createFittings,
   createFrontSet,
   createStableMaterials,
   createStableTextures,
+  setTextureRepeat,
 } from './props.js';
+import { stableAssetPlan } from './stable-asset-plan.js';
+import { aisleShot, closeShot, glidePose, glideSeconds } from './stable-camera.js';
+import { createStableHorses, rosterTargets } from './stable-horses.js';
+import { pickBox } from './pick-math.js';
+import { createSequences } from './sequences.js';
 
 /** Seconds of the transitions (a presentation value, no game value). */
+/** The filters of `pick` that STA-014b brings (the answer is null until then). */
+const STAGE_TWO_FILTERS = Object.freeze(['spot', 'pet', 'horse', 'mouth', 'trough', 'bedding']);
+
 export const TRANSITION_S = Object.freeze({
   front: 0.4,
   door: 0.8,
@@ -38,13 +90,13 @@ export const TRANSITION_S = Object.freeze({
 /** Light of the stable: bright, soft, no shadows. Directions point from the surface to the light. */
 export const STABLE_LIGHTS = Object.freeze({
   background: 0xdfeef7,
-  hemisphere: Object.freeze({ sky: 0xfff4e0, ground: 0xb89a6a, intensity: 1.9 }),
-  ambient: Object.freeze({ color: 0xffffff, intensity: 0.5 }),
+  hemisphere: Object.freeze({ sky: 0xffe8c4, ground: 0xa88760, intensity: 2.0 }),
+  ambient: Object.freeze({ color: 0xffffff, intensity: 0.4 }),
   directional: Object.freeze([
-    // from the aisle and from above
-    Object.freeze({ color: 0xffffff, intensity: 1.2, position: Object.freeze([3, 9, 6]) }),
-    // from the entrance
-    Object.freeze({ color: 0xfff0dc, intensity: 0.5, position: Object.freeze([-10, 3, -9]) }),
+    // warm, from the windows of the aisle and from above
+    Object.freeze({ color: 0xffe6c0, intensity: 1.0, position: Object.freeze([2, 8, 7]) }),
+    // cool fill from the entrance
+    Object.freeze({ color: 0xdce8ff, intensity: 0.55, position: Object.freeze([-10, 3, -4]) }),
   ]),
 });
 
@@ -92,7 +144,54 @@ function settle(tween) {
   tween.value = tween.target;
 }
 
-export function createStableScene(renderer, { quality, release = releaseNow, rng }) {
+/** The merged meshes of the fixed building: the part material → the name of its mesh. */
+const PART_MESHES = Object.freeze({
+  shell: 'stable-shell',
+  wood: 'stable-wood',
+  metal: 'stable-metal',
+  light: 'stable-lamps',
+  paving: 'stable-paving',
+  brick: 'stable-brick',
+  tiles: 'stable-tiles',
+  rubber: 'stable-rubber',
+  bales: 'stable-bales',
+  glow: 'stable-glow',
+});
+
+/** Levels that show the motes of dust in the light of the entrance (decoration C). */
+const DUST_LEVELS = Object.freeze(['high']);
+
+const isFile = (texture) => Boolean(texture) && !texture.userData.fallback;
+
+const prefersReducedMotion = () =>
+  globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
+
+/** The pose at the start, before the first setFocus: in front of box 1. */
+const START_POSE = () => ({
+  ...aisleShot(STABLE_LAYOUT, 1),
+  velocity: null,
+});
+const ZERO_VELOCITY = Object.freeze({
+  position: Object.freeze({ x: 0, y: 0, z: 0 }),
+  target: Object.freeze({ x: 0, y: 0, z: 0 }),
+});
+const FALLBACK_SIZE = Object.freeze({ width: 1280, height: 800 });
+
+/** Identity of a camera request; only the close shot depends on the size and the free area. */
+const focusKey = (mode, box, size, rect) =>
+  mode === 'close' ? `close/${box}/${size}/${JSON.stringify(rect)}` : `aisle/${box}`;
+
+export function createStableScene(
+  renderer,
+  {
+    quality,
+    release = releaseNow,
+    rng,
+    assets = null,
+    loadTier = null,
+    reducedMotion = prefersReducedMotion,
+  },
+) {
   let level = quality?.level ?? 'low';
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(STABLE_LIGHTS.background);
@@ -108,28 +207,77 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
     scene.add(light);
   }
 
-  let textures = createStableTextures(level, rng);
+  // textures by id: files where there are some, stand-ins elsewhere (see the header)
+  let disposed = false;
+  let anisotropy = 1;
+  let tierToken = 0; // only the answer to the last request counts
+  let pending = 0;
+  const warned = new Set();
+  const warnFailed = (id) => {
+    console.warn(`Stable asset "${id}" failed, using the built-in shape`);
+    warned.add(id);
+  };
+  let textures = createStableTextures(level, assets);
+  for (const { id, edge } of stableAssetPlan(level)) {
+    if (isFile(textures[id])) textures[id].userData.edge = edge;
+  }
+  for (const id of assets?.failed ?? []) {
+    if (!isFile(textures[id]) && textures[id]) warnFailed(id);
+  }
   const materials = createStableMaterials(textures);
 
-  const built = buildPartGeometries(stableParts());
   const named = (name, geometry, material) => {
     const m = new THREE.Mesh(geometry, material);
     m.name = name;
     m.frustumCulled = false;
     return m;
   };
-  scene.add(
-    named('stable-shell', built.shell, materials.shell),
-    named('stable-wood', built.wood, materials.wood),
-    named('stable-metal', built.metal, materials.metal),
-    named('stable-lamps', built.light, materials.lamps),
-  );
+  const partMeshes = {};
+  for (const [key, name] of Object.entries(PART_MESHES)) {
+    partMeshes[key] = named(
+      name,
+      new THREE.BufferGeometry(),
+      materials[key === 'light' ? 'lamps' : key],
+    );
+  }
+  /** Builds the fixed building of the level and swaps it in; a mesh without triangles is hidden. */
+  function buildParts() {
+    const built = buildPartGeometries([...stableParts(level), ...decorParts(level)], level, {
+      shapes: DECOR_SHAPES,
+    });
+    for (const [key, mesh] of Object.entries(partMeshes)) {
+      const old = mesh.geometry;
+      mesh.geometry = built[key];
+      mesh.visible = (built[key].attributes.position?.count ?? 0) > 0;
+      release(old);
+    }
+  }
+  buildParts();
+  scene.add(...Object.values(partMeshes));
 
   const fronts = createFrontSet(materials);
   const fittings = createFittings(materials, rng);
   const bedding = createBeddingSet({ materials, rng, level, release });
   const effects = createParticles({ level, rng, release });
-  scene.add(...fronts.meshes, ...fittings.meshes, bedding.group, effects.group);
+  const frontDecor = createFrontDecor(materials);
+  const dust = createDust(effects.pointMaterial);
+  dust.points.visible = DUST_LEVELS.includes(level);
+  // the horses and their sequences (STA-013a); the shadow spot lies on the bedding that is shown
+  const horses = createStableHorses({
+    level,
+    release,
+    bedHeight: (box) => shownLook(boxes[box - 1]).height,
+  });
+  const sequences = createSequences({ horse: horses.horse });
+  scene.add(
+    ...fronts.meshes,
+    frontDecor.mesh,
+    ...fittings.meshes,
+    bedding.group,
+    effects.group,
+    dust.points,
+    horses.group,
+  );
   const fixBounds = (object) => {
     if (object.isInstancedMesh) object.boundingSphere = BOUNDS.clone();
   };
@@ -152,28 +300,122 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
   function show(box) {
     const b = boxes[box - 1];
     fronts.apply(box, { reveal: b.front.value, door: b.door.value });
+    frontDecor.apply(box, b.front.value);
     fittings.setHay(box, b.hay.value);
     fittings.setWater(box, b.water.value);
     bedding.apply(box, shownLook(b));
   }
   for (let box = 1; box <= BOX_COUNT; box += 1) show(box);
 
+  /** Gives the canvas of a stand-in texture back (a file texture has no canvas of its own). */
+  function freeCanvas(texture) {
+    if (texture.userData.fallback && texture.image && 'width' in texture.image) {
+      texture.image.width = texture.image.height = 0;
+    }
+  }
+
+  /** Releases a texture that is not used any more and gives its canvas back. */
+  function retire(texture) {
+    release(texture);
+    freeCanvas(texture);
+  }
+
+  const applyAnisotropy = (texture) => {
+    if (texture.anisotropy !== anisotropy) {
+      texture.anisotropy = anisotropy;
+      texture.needsUpdate = true;
+    }
+  };
+
+  /** Puts the textures on the materials; a map that appears or goes changes the shader program. */
+  function bindTextures() {
+    for (const [id, users] of Object.entries(TEXTURE_USERS)) {
+      const texture = textures[id] ?? null;
+      for (const key of users) {
+        const material = materials[key];
+        const changesProgram = Boolean(material.map) !== Boolean(texture);
+        material.map = texture;
+        if (changesProgram) material.needsUpdate = true;
+      }
+    }
+  }
+
+  /** Asks `loadTier` for the files of the level and swaps them in when the answer is still wanted. */
+  async function requestTier() {
+    const mine = (tierToken += 1);
+    const plan = stableAssetPlan(level);
+    const needed = plan.filter(
+      ({ id, edge }) => !(isFile(textures[id]) && textures[id].userData.edge === edge),
+    );
+    if (!needed.length) {
+      pending = 0;
+      return;
+    }
+    pending = needed.length;
+    let answer;
+    try {
+      answer = loadTier ? await loadTier(level) : null;
+    } catch {
+      answer = null; // no answer counts as: every file failed
+    }
+    const given = answer?.textures ?? {};
+    if (disposed || mine !== tierToken) {
+      for (const texture of Object.values(given)) release(texture);
+      return;
+    }
+    pending = 0;
+    for (const { id, edge } of plan) {
+      const have = textures[id];
+      const incoming = given[id];
+      const current = isFile(have) && have.userData.edge === edge;
+      if (incoming && !current) {
+        incoming.userData.id = id;
+        incoming.userData.edge = edge;
+        setTextureRepeat(id, incoming);
+        applyAnisotropy(incoming);
+        if (have) retire(have);
+        textures[id] = incoming;
+      } else if (incoming) {
+        release(incoming);
+      } else if (!current) {
+        // warn once per id; again only when a file that was shown is lost
+        if (!warned.has(id) || isFile(have)) warnFailed(id);
+        if (!have || isFile(have) || have.userData.edge !== edge) {
+          const stand = createFallbackTexture(id, edge);
+          applyAnisotropy(stand);
+          if (have) retire(have);
+          textures[id] = stand;
+        }
+      }
+    }
+    bindTextures();
+  }
+
   function applyLevel(preset) {
     renderer.shadowMap.enabled = false;
     const next = preset?.level ?? level;
     if (next === level) return;
     level = next;
-    const old = textures;
-    textures = createStableTextures(level, rng);
-    materials.wood.map = textures.wood;
-    materials.frontWood.map = textures.wood;
-    materials.hay.map = textures.straw;
-    materials.bedding.map = textures.straw;
-    release(old.wood);
-    release(old.straw);
+    buildParts();
+    // what the new plan names stays (in its old edge until the answer), new ids start as stand-ins
+    const kept = {};
+    for (const { id, edge } of stableAssetPlan(level)) {
+      if (textures[id]) {
+        kept[id] = textures[id];
+      } else {
+        kept[id] = createFallbackTexture(id, edge);
+        applyAnisotropy(kept[id]);
+      }
+    }
+    for (const [id, texture] of Object.entries(textures)) if (!kept[id]) retire(texture);
+    textures = kept;
+    bindTextures();
     bedding.setLevel(level);
+    horses.setLevel(level);
+    dust.points.visible = DUST_LEVELS.includes(level);
     scene.traverse(fixBounds);
     effects.setLevel(level);
+    requestTier();
   }
 
   function settleAll() {
@@ -181,9 +423,64 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
       for (const tween of [b.front, b.door, b.hay, b.water, b.look]) settle(tween);
       show(i + 1);
     });
+    if (cam.glide) arrive();
+    sequences.settle();
+  }
+
+  // --- camera (STA-013a) -------------------------------------------------------------------
+  // `pose` is what is shown now (with its velocity), `glide` the run to the target pose
+  const cam = {
+    pose: START_POSE(),
+    glide: null, // { from, to, t, seconds }
+    focus: null, // { box, mode, rect } of the last setFocus
+    key: null, // what the last setFocus asked for (the same request starts nothing new)
+    arrivedPending: false,
+    lastCamera: null,
+  };
+  const settledListeners = new Set();
+  const viewSize = () => {
+    const size = renderer.getSize?.(new THREE.Vector2());
+    return size && size.x > 0 && size.y > 0
+      ? { width: size.x, height: size.y }
+      : { ...FALLBACK_SIZE };
+  };
+  const wholeView = () => {
+    const { width, height } = viewSize();
+    return { x: 0, y: 0, width, height, viewWidth: width, viewHeight: height };
+  };
+  const plain = (p) => ({ x: p.x, y: p.y, z: p.z });
+
+  function targetPose(box, mode, rect) {
+    if (mode === 'aisle') return aisleShot(STABLE_LAYOUT, box);
+    const size = horses.horse(box)?.size ?? 'horse';
+    return closeShot(STABLE_LAYOUT, box, size, rect);
+  }
+
+  function arrive() {
+    cam.pose = {
+      position: cam.glide.to.position,
+      target: cam.glide.to.target,
+      velocity: ZERO_VELOCITY,
+    };
+    cam.glide = null;
+    cam.arrivedPending = true;
+  }
+
+  function fireSettled() {
+    cam.arrivedPending = false;
+    for (const fn of [...settledListeners]) fn();
+  }
+
+  /** Both fronts of the close view: the shown box open, every other front back (R6). */
+  function cutAway(box, mode, animate) {
+    for (let b = 1; b <= BOX_COUNT; b += 1) {
+      api.setFront(b, !(mode === 'close' && b === box), { animate });
+    }
   }
 
   const gpuObjects = () => collectGpuObjects(scene);
+  // files prepared for another level than the one that is built: fetch the right ones
+  if (assets && assets.level !== level) requestTier();
 
   const compileRoot = {
     traverse(fn) {
@@ -193,7 +490,7 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
     traverseVisible() {},
   };
 
-  return {
+  const api = {
     kind: 'stable',
     scene,
     compileRoot,
@@ -206,16 +503,30 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
       applyLevel(preset);
     },
     syncAnisotropy(preset) {
-      const anisotropy = Math.min(
-        preset?.anisotropy ?? 1,
-        renderer.capabilities.getMaxAnisotropy(),
-      );
-      for (const t of [textures.wood, textures.straw]) {
-        if (t.anisotropy !== anisotropy) {
-          t.anisotropy = anisotropy;
-          t.needsUpdate = true;
-        }
-      }
+      anisotropy = Math.min(preset?.anisotropy ?? 1, renderer.capabilities.getMaxAnisotropy());
+      for (const t of Object.values(textures)) applyAnisotropy(t);
+    },
+    /** The state of the picture for the test hook and the harness page (read only). */
+    debugState() {
+      const plan = stableAssetPlan(level).map(({ id }) => id);
+      const loaded = plan.filter((id) => isFile(textures[id]));
+      return {
+        cameraMoving: cam.glide !== null,
+        runPlaying: sequences.playing,
+        horses: Object.fromEntries(horses.boxes().map((box) => [box, horses.debug(box)])),
+        boxes: Object.fromEntries(
+          boxes.map((_, i) => {
+            const { state, hay, water } = api.boxInfo(i + 1);
+            return [i + 1, { state, hay, water }];
+          }),
+        ),
+        assets: {
+          requested: plan,
+          loaded,
+          failed: pending > 0 ? [] : plan.filter((id) => !loaded.includes(id)),
+          pending,
+        },
+      };
     },
     /** Transitions end at once; three.js uploads everything again from the CPU data. */
     restoreAfterContextLoss() {
@@ -273,7 +584,141 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
       };
     },
 
-    update(dt) {
+    /**
+     * Shows the horses of `StableView.boxes` (the only way the state of the savegame gets into the
+     * scene): horses, dirt, sweat, blanket and head; box state and supplies of every box.
+     */
+    setRoster(roster, { animate = false } = {}) {
+      const targets = rosterTargets(roster);
+      targets.forEach((t, i) => {
+        const box = i + 1;
+        if (!t.horse && horses.horse(box)) sequences.abortFor(box);
+        api.setBoxState(box, t.boxState, { animate });
+        api.setSupplies(box, { hay: t.hay, water: t.water }, { animate });
+      });
+      horses.apply(targets);
+      // the close view follows the animal: another size → another shot, a horse that left → the aisle
+      const f = cam.focus;
+      if (f && f.mode === 'close') {
+        const now = horses.horse(f.box);
+        if (!now) api.setFocus(f.box, 'aisle');
+        else if (cam.key !== focusKey(f.mode, f.box, now.size, f.rect)) {
+          api.setFocus(f.box, 'close', { viewRect: f.rect });
+        }
+      }
+    },
+    /**
+     * The camera glides to the aisle shot or the close shot of `box` (a free box has no close
+     * shot). `viewRect` is the free area of the screen (see stable-camera.js); without it the whole
+     * view counts. `immediate` puts the camera there at once.
+     */
+    setFocus(box, mode = 'aisle', { viewRect = null, immediate = false } = {}) {
+      checkBox(box);
+      if (mode !== 'aisle' && mode !== 'close') throw new Error(`Unknown view "${String(mode)}"`);
+      if (mode === 'close' && !horses.horse(box)) throw new Error(`Box ${box} has no horse`);
+      const rect = viewRect ?? wholeView();
+      const size = mode === 'close' ? horses.horse(box).size : '-';
+      // the aisle shot does not depend on the free area, so a resize must not start a glide
+      const key = focusKey(mode, box, size, rect);
+      if (key === cam.key && !immediate) return;
+      const quick = reducedMotion();
+      const animate = !quick && !immediate;
+      const to = targetPose(box, mode, rect);
+      horses.setFocus(box);
+      cam.key = key;
+      cam.focus = { box, mode, rect };
+      cutAway(box, mode, animate);
+      if (immediate) {
+        cam.glide = null;
+        cam.pose = { position: to.position, target: to.target, velocity: ZERO_VELOCITY };
+        cam.arrivedPending = true;
+        return;
+      }
+      const from = {
+        position: cam.pose.position,
+        target: cam.pose.target,
+        velocity: cam.pose.velocity ?? ZERO_VELOCITY,
+      };
+      cam.glide = {
+        from,
+        to,
+        t: 0,
+        seconds: glideSeconds(from.position.x, box, { reducedMotion: quick }),
+      };
+    },
+    /** Calls `fn` when the camera has arrived (at the end of the update); returns the way to stop. */
+    onSettled(fn) {
+      settledListeners.add(fn);
+      return () => settledListeners.delete(fn);
+    },
+    horse(box) {
+      checkBox(box);
+      return horses.horse(box);
+    },
+    /** Starts a sequence: only 'saddleUp' for now; throws for everything else and changes nothing. */
+    play(kind, box) {
+      return sequences.play(kind, box);
+    },
+    /** Where things of a box are in the world (plain { x, y, z }); mouth and pet are null in a free box. */
+    anchors(box) {
+      checkBox(box);
+      const l = boxLayout(box);
+      const b = boxes[box - 1];
+      const leaf = l.door.closedX + (l.door.openX - l.door.closedX) * b.door.value;
+      const spots = horses.anchors(box);
+      const focus = cam.focus?.rect ?? wholeView();
+      return {
+        sign: plain(l.sign),
+        door: { x: leaf, y: l.door.height / 2, z: (l.door.z0 + l.door.z1) / 2 },
+        manger: plain(l.manger.center),
+        trough: plain(l.trough.center),
+        bedding: {
+          x: (l.bedding.min.x + l.bedding.max.x) / 2,
+          y: shownLook(b).height,
+          z: (l.bedding.min.z + l.bedding.max.z) / 2,
+        },
+        mouth: spots.mouth && plain(spots.mouth),
+        pet: spots.pet && plain(spots.pet),
+        closeTarget: plain(targetPose(box, 'close', focus).target),
+      };
+    },
+    /** A point on the screen with the camera of the last update (CSS pixels from the top left). */
+    project(point) {
+      const camera = cam.lastCamera;
+      if (!camera) return { x: Number.NaN, y: Number.NaN, visible: false };
+      const { width, height } = viewSize();
+      const p = new THREE.Vector3(point.x, point.y, point.z).project(camera);
+      return {
+        x: ((p.x + 1) / 2) * width,
+        y: ((1 - p.y) / 2) * height,
+        visible: Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z >= -1 && p.z <= 1,
+      };
+    },
+
+    /** What a ray hits: only the filter 'box' is answered here (see the header), the rest is null. */
+    pick(ray, filter) {
+      if (filter === 'box') {
+        const box = pickBox(ray);
+        return box === null ? null : { kind: 'box', box };
+      }
+      if (STAGE_TWO_FILTERS.includes(filter)) return null;
+      throw new Error(`Unknown pick filter ${String(filter)}`);
+    },
+
+    /** The ray through a point of the canvas with the camera of the last update, or null. */
+    rayAt(x, y) {
+      const camera = cam.lastCamera;
+      if (!camera) return null;
+      const { width, height } = viewSize();
+      const origin = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+      const far = new THREE.Vector3((2 * x) / width - 1, 1 - (2 * y) / height, 0.5).unproject(
+        camera,
+      );
+      const direction = far.sub(origin).normalize();
+      return { origin: plain(origin), direction: plain(direction) };
+    },
+
+    update(dt, camera) {
       const step = Math.min(Math.max(dt, 0), MAX_STEP_S);
       boxes.forEach((b, i) => {
         let moved = advance(b.front, step);
@@ -283,13 +728,39 @@ export function createStableScene(renderer, { quality, release = releaseNow, rng
         moved = advance(b.look, step) || moved;
         if (moved) show(i + 1);
       });
+      sequences.update(step);
+      horses.update(step);
       effects.update(step);
+      if (dust.points.visible) dust.update(step);
+      if (cam.glide) {
+        cam.glide.t = Math.min(1, cam.glide.t + step / cam.glide.seconds);
+        if (cam.glide.t >= 1) arrive();
+        else {
+          const { from, to, t, seconds } = cam.glide;
+          cam.pose = glidePose(from, to, t, seconds);
+        }
+      }
+      if (camera) {
+        camera.position.set(cam.pose.position.x, cam.pose.position.y, cam.pose.position.z);
+        camera.lookAt(cam.pose.target.x, cam.pose.target.y, cam.pose.target.z);
+        camera.updateMatrixWorld();
+        cam.lastCamera = camera;
+      }
+      if (cam.arrivedPending) fireSettled();
     },
 
     dispose() {
+      disposed = true;
+      tierToken += 1;
+      horses.dispose();
       effects.dispose();
       for (const object of gpuObjects()) object.dispose();
-      for (const t of [textures.wood, textures.straw]) t.dispose();
+      for (const t of Object.values(textures)) {
+        t.dispose();
+        freeCanvas(t);
+        t.image = null;
+      }
     },
   };
+  return api;
 }

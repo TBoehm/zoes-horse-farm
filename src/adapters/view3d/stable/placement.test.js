@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createHorse } from '../horse/index.js';
 import { HEAD } from '../horse/skeleton.js';
 import { STABLE_LAYOUT, barOffsets, boxLayout, horsePlace, stableParts } from './layout.js';
+import { decorParts, frontDecorParts } from './decor-plan.js';
 import { hayShape } from './props.js';
 
 const SIZES = ['horse', 'pony'];
@@ -244,6 +245,117 @@ describe.each(SIZES)('a %s in the wash bay', (size) => {
     for (const o of fittings) {
       const hit = vertices.find((p) => inside(p, o.min, o.max, 0.005));
       expect(hit && o.name).toBeFalsy();
+    }
+  });
+});
+
+// --- STA-025b: the decoration leaves the place of the horses free ------------------------------------
+
+describe.each(SIZES)('decoration around a %s (STA-025b)', (size) => {
+  const parts = decorParts('high');
+
+  it.each(BOXES_TO_CHECK)('has no decoration in the body of the horse in box %i', (box) => {
+    const { vertices } = standing[`${size}${box}`];
+    for (const o of parts) {
+      const hit = vertices.find((p) => inside(p, o.min, o.max, 0.005));
+      expect(hit && `${o.name} at ${hit.toArray().map((n) => n.toFixed(2))}`).toBeFalsy();
+    }
+  });
+
+  it('has no decoration in the body of the horse in the wash bay', () => {
+    const w = STABLE_LAYOUT.washBay;
+    const { vertices } = standAt(w.place, size === 'pony' ? STABLE_LAYOUT.ponyScale : 1);
+    for (const o of parts) {
+      const hit = vertices.find((p) => inside(p, o.min, o.max, 0.005));
+      expect(hit && o.name).toBeFalsy();
+    }
+  });
+
+  it('keeps the name board and the halter of the front out of the head of the horse', () => {
+    for (const box of BOXES_TO_CHECK) {
+      const l = boxLayout(box);
+      const { vertices } = standing[`${size}${box}`];
+      // the decoration of the front lies on the left plate, in front of the plane z = 0.15
+      const plate = {
+        min: { x: l.x0, y: 0.9, z: -0.05 },
+        max: { x: l.x0 + 1.15, y: 2.2, z: 0.15 },
+      };
+      expect(vertices.find((p) => inside(p, plate.min, plate.max))).toBeUndefined();
+    }
+  });
+});
+
+// --- STA-025b: the sign anchor of a box is seen through its name board ----------------------------------
+
+describe('the name board and the sign anchor of a front (STA-025b)', () => {
+  // The cameras of the tests of STA-012: x in the middle of the box, y 1.3 or 1.7, z 2.5 or 3.9.
+  const CAMERAS = [1.3, 1.7].flatMap((y) => [2.5, 3.9].map((z) => ({ y, z })));
+  const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+  const worldBox = (p, x0) =>
+    new THREE.Box3(
+      new THREE.Vector3(p.min.x + x0, p.min.y, p.min.z),
+      new THREE.Vector3(p.max.x + x0, p.max.y, p.max.z),
+    );
+  const board = frontDecorParts().find((p) => p.name === 'nameBoard');
+
+  it('shows nothing between the camera and the anchor, and the board right behind the anchor', () => {
+    const others = decorParts('high').filter((p) => p.max.y > 0.02);
+    const front = frontDecorParts().filter((p) => p.name !== 'nameBoard');
+    for (const b of BOXES) {
+      const l = boxLayout(b);
+      const anchor = new THREE.Vector3(l.sign.x, l.sign.y, l.sign.z);
+      for (const { y, z } of CAMERAS) {
+        const from = new THREE.Vector3(l.center.x, y, z);
+        const ray = new THREE.Ray(from, anchor.clone().sub(from).normalize());
+        const distance = from.distanceTo(anchor);
+        const hit = (box) => ray.intersectBox(box, new THREE.Vector3())?.distanceTo(from) ?? null;
+        for (const p of others) {
+          const d = hit(worldBox(p, 0));
+          expect(d === null || d >= distance, `box ${b} ${p.name} from y ${y} z ${z}`).toBe(true);
+        }
+        for (const p of front) {
+          const d = hit(worldBox(p, l.x0));
+          expect(d === null || d >= distance, `box ${b} ${p.name} from y ${y} z ${z}`).toBe(true);
+        }
+        const d = hit(worldBox(board, l.x0));
+        expect(d, `box ${b} board from y ${y} z ${z}`).not.toBeNull();
+        expect(d).toBeGreaterThanOrEqual(distance - 1e-6);
+        expect(d).toBeLessThan(distance + 0.2);
+      }
+    }
+  });
+
+  it('projects the anchor into the picture of the board from the cameras', () => {
+    for (const fov of [55, 70, 80]) {
+      for (const b of BOXES) {
+        const l = boxLayout(b);
+        const anchor = new THREE.Vector3(l.sign.x, l.sign.y, l.sign.z);
+        const box = worldBox(board, l.x0);
+        for (const { y, z } of CAMERAS) {
+          const cam = new THREE.PerspectiveCamera(fov, 1.6, 0.1, 80);
+          cam.position.set(l.center.x, y, z);
+          cam.lookAt(l.center.x, 1.0, -2.0);
+          cam.updateMatrixWorld(true);
+          const ndc = (v) => v.clone().project(cam);
+          const corners = [box.min.x, box.max.x].flatMap((x) =>
+            [box.min.y, box.max.y].map((yy) => ndc(new THREE.Vector3(x, yy, box.max.z))),
+          );
+          const a = ndc(anchor);
+          const [x0, x1] = [
+            Math.min(...corners.map((c) => c.x)),
+            Math.max(...corners.map((c) => c.x)),
+          ];
+          const [y0, y1] = [
+            Math.min(...corners.map((c) => c.y)),
+            Math.max(...corners.map((c) => c.y)),
+          ];
+          const where = `box ${b} fov ${fov} from y ${y} z ${z}`;
+          expect(a.x, where).toBeGreaterThanOrEqual(x0);
+          expect(a.x, where).toBeLessThanOrEqual(x1);
+          expect(a.y, where).toBeGreaterThanOrEqual(y0);
+          expect(a.y, where).toBeLessThanOrEqual(y1);
+        }
+      }
     }
   });
 });

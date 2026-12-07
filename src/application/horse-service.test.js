@@ -204,6 +204,16 @@ describe('appearanceOptions', () => {
     ]);
   });
 
+  it('offers the two sizes horse and pony in order', () => {
+    expect(appearanceOptions().sizes).toEqual(['horse', 'pony']);
+  });
+
+  it('returns a new sizes list on every call', () => {
+    const first = appearanceOptions().sizes;
+    first.push('giant');
+    expect(appearanceOptions().sizes).toEqual(['horse', 'pony']);
+  });
+
   it('offers the coats and markings of the horse domain', () => {
     const { coats, markings } = appearanceOptions();
     expect(coats).toContain('bay');

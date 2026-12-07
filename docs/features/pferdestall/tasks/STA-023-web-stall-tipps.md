@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-016, SRT-012, STA-021, STA-022]
+depends_on: [STA-016a, SRT-012, STA-021, STA-022b]
 effort: M
 ---
 ## Kontext
@@ -16,8 +16,23 @@ Auslöser: Konzept „Pferdestall" (freigegeben, Stand 2026-12-05), Regel 37. De
 bedient als das Reiten: Boxen wechseln, nah an ein Pferd herangehen, Werkzeug oder Futter ziehen
 oder antippen. Das Kind soll das beim ersten Besuch erfahren und jederzeit nachschauen können.
 
-Welle 4 laut Architektur (PR „Stall"), nach STA-022 und damit letztes Ticket der Welle. Für das
-Kind sichtbar.
+Welle 5 laut Architektur (Release 3), nach STA-022b und damit letztes Ticket der Welle. Für das Kind
+sichtbar.
+
+Umplanung 2026-12-06 (Entscheidung des Users: Stall-Bildschirm vorziehen): STA-013, STA-014, STA-016
+und STA-022 sind je in zwei Tickets geteilt; der Stall-Bildschirm kommt mit Release 2 vor der
+Pflege. Verweise in diesem Ticket auf die alten Nummern meinen: STA-013 → STA-013a (Pferde in den
+Boxen, Bestand, Kamera für Gasse und Nahansicht, Satteln, Anker, `debugState`, Prüf-Seite) bzw.
+STA-013b (Trockenführen, Abspritzen, Einzug als Ablauf, Folge-Kamera, nasses Fell, `onJet`); STA-014
+→ STA-014a (Box-Treffer, Zeiger-Fläche mit Tipp) bzw. STA-014b (Treffer am Pferd, `spotPoints`,
+Strich-Auswertung mit Ziehen ab Button); STA-016
+→ STA-016a (Stall-Bildschirm, Streicheln per Button, Pflege-Weg mit Streicheln, feste Dateien,
+Testhaken) bzw. STA-016b (Hand am Zeiger, Streicheln mit der Hand, Rahmen der Auswahlen, übriger
+Pflege-Weg mit zufriedener Reaktion, Aufschieben, Wasser und Registrier-Stelle, Zuordnung der
+übrigen Reaktionen, Symbol am Zeiger für Futter und Werkzeuge, `stableTestSelection`, Feld `spots`);
+STA-022 → STA-022a (Einzug ohne Animation, Sicherheitsabfrage) bzw. STA-022b (Ankündigung, Einzug
+als Ablauf, Zeichen am Menüeintrag). In Release 2 gibt es im Stall keinen ?-Button und keinen
+Tipps-Schritt; dieses Ticket hebt das auf.
 
 Ist (nach STA-016, SRT-012, STA-021 und STA-022):
 - Die Bedienungs-Tipps sind eine Übersicht zum Reiten. Sie erscheint beim ersten Start von selbst
@@ -44,12 +59,16 @@ Datei-Ownership laut Architektur:
 - Es ergänzt nur seinen Abschnitt in `i18n/stable.js` und `styles/stable.css` (Abschnitt von
   STA-016 angelegt) und legt eine eigene Smoke-Datei an. `tests/smoke/stable.spec.js` gehört
   STA-016.
+- `tests/smoke/stable-release2.spec.js` (STA-016a, Stand von Release 2): Dieses Ticket entfernt dort
+  den letzten Block „kein ?-Button", weil es den ?-Button bringt. Die Blöcke der übrigen Zustände
+  haben STA-018 bis STA-020 und STA-022b schon entfernt; die Datei ist danach leer, und dieses
+  Ticket löscht sie (Review-Runde 2 der Umplanung, 2026-12-06).
 - Außerhalb des Stall-Bildschirms ändert dieses Ticket die Dateien der Bedienungs-Tipps
   (`controls-help.js`, daraus herausgelöst `help-panel.js`; `help-content.js`; neu
   `help-sections.js`) und die bestehende Smoke-Datei `tests/smoke/help.spec.js`. Diese ändert im
   Feature nur dieses Ticket.
-- Dieses Ticket läuft in Welle 4 allein (nach STA-022). Es gibt keine parallele Änderung an den
-  Dateien der Bedienungs-Tipps, an `tests/smoke/help.spec.js` und am SRT-Konzept. SRT-Regel 56
+- Dieses Ticket läuft in Welle 5 als letztes (nach STA-022b). Es gibt keine parallele Änderung an
+  den Dateien der Bedienungs-Tipps, an `tests/smoke/help.spec.js` und am SRT-Konzept. SRT-Regel 56
   ändert im Feature nur dieses Ticket.
 
 Soll:
@@ -177,115 +196,137 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
 | Reiten | Button „Reiten", dann „Freier Modus" oder „Parcours" | wie Tastatur/Maus |
 
 ## Akzeptanzkriterien
+Jedes Kriterium nennt seinen Nachweis (Review-Runde 2 der Umplanung, 2026-12-06). Smoke-Tests
+lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich dazu.
+
 ### Abschnitt „Stall"
 - [ ] Die Bedienungs-Tipps haben einen eigenen Abschnitt „Stall". Er erklärt genau diese fünf
   Themen: Boxen wechseln, Nahansicht öffnen, Werkzeug bzw. Futter ziehen oder antippen, streicheln,
-  Reiten (Regel 37).
+  Reiten (Regel 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Jede Zeile besteht aus einem Symbol (am PC bei Tasten: Tastenkappen) und einem kurzen Text
-  (Regel 37).
+  (Regel 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Der Abschnitt zeigt die Bedienung der aktuellen Eingabeart: Ist der Touch-Modus aktiv, ist
-  Touch vorgewählt, sonst Tastatur/Maus (Regel 37).
+  Touch vorgewählt, sonst Tastatur/Maus (Regel 37; Nachweis: Smoke stable-help.spec.js mit und ohne
+  Touch-Modus).
 - [ ] Ein Umschalter zeigt die Bedienung der anderen Eingabeart und wieder zurück, wie in der
-  Übersicht zum Reiten (Regel 37, SRT-Regel 56).
+  Übersicht zum Reiten (Regel 37, SRT-Regel 56; Nachweis: Smoke stable-help.spec.js).
 - [ ] Für Tastatur/Maus nennt der Abschnitt: Pfeil-Buttons oder Pfeiltasten zum Wechseln der Boxen
-  und Box anklicken oder Enter für die Nahansicht (Regel 37).
+  und Box anklicken oder Enter für die Nahansicht (Regel 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Für Touch nennt der Abschnitt: Pfeil-Buttons zum Wechseln der Boxen und Box antippen für die
-  Nahansicht (Regel 37).
+  Nahansicht (Regel 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Zu Werkzeug und Futter nennt der Abschnitt beide Wege: zum Pferd, zur Tränke oder in die Box
   ziehen (mit der Maus bzw. mit dem Finger), oder anklicken bzw. antippen und dann die Stelle
-  (Regeln 18, 21, 23, 37).
+  (Regeln 18, 21, 23, 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Zum Streicheln nennt der Abschnitt: über Hals und Schulter ziehen, dort tippen bzw. klicken
-  oder den Button „Streicheln" (Regeln 20, 23, 37).
+  oder den Button „Streicheln" (Regeln 20, 23, 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Alle Texte des Abschnitts gibt es auf Deutsch und Englisch; sie erscheinen in der
-  eingestellten Sprache (Regel 37, SRT-Regel 6).
+  eingestellten Sprache (Regel 37, SRT-Regel 6; Nachweis: Unit-Test der i18n-Vollständigkeit und
+  Smoke stable-help.spec.js in beiden Sprachen).
 
 ### Von selbst beim Öffnen des Stalls
 - [ ] Öffnet das Kind den Stall und hat den Abschnitt „Stall" noch nie mit „Verstanden" geschlossen,
-  erscheint der Abschnitt von selbst, vor den Einzügen und vor dem Ziel des Einstiegs (Regeln 8,
-  37).
+  erscheint der Abschnitt von selbst, vor den Einzügen und vor dem Ziel des Einstiegs (Regeln 8, 37;
+  Nachweis: Smoke stable-help.spec.js).
 - [ ] Das gilt bei jedem der drei Einstiege: über das Hauptmenü, über „Zum Stall" und über „Zurück"
-  aus der Parcours-Auswahl (Regel 8).
+  aus der Parcours-Auswahl (Regel 8; Nachweis: Smoke stable-help.spec.js mit allen drei Einstiegen).
 - [ ] Dabei erscheint nur der Abschnitt „Stall": nicht die Übersicht zum Reiten und kein Umschalter
-  „Reiten"/„Stall" (Regel 37).
+  „Reiten"/„Stall" (Regel 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Stehen auch Einzüge an, erscheint der Abschnitt vor dem ersten Einzug. Nach „Verstanden"
-  folgen die Einzüge und danach das Ziel des Einstiegs (Regel 8).
+  folgen die Einzüge und danach das Ziel des Einstiegs (Regel 8; Nachweis: Smoke
+  stable-help.spec.js).
 - [ ] Stehen keine Einzüge an, folgt nach „Verstanden" das Ziel des Einstiegs: über das Hauptmenü
-  die Gasse vor der Box des gewählten Pferdes, sonst die Nahansicht des gewählten Pferdes (Regel 8).
+  die Gasse vor der Box des gewählten Pferdes, sonst die Nahansicht des gewählten Pferdes (Regel 8;
+  Nachweis: Smoke stable-help.spec.js).
 - [ ] Nach „Verstanden" erscheint der Abschnitt beim Öffnen des Stalls nicht mehr von selbst, auch
-  nicht nach dem Neuladen der Seite (Regeln 32, 37).
+  nicht nach dem Neuladen der Seite (Regeln 32, 37; Nachweis: Smoke stable-help.spec.js mit Neuladen
+  der Seite).
 - [ ] Wird die App geschlossen oder neu geladen, ohne dass „Verstanden" getippt wurde, erscheint der
-  Abschnitt beim nächsten Öffnen des Stalls wieder von selbst (Regel 37).
+  Abschnitt beim nächsten Öffnen des Stalls wieder von selbst (Regel 37; Nachweis: Smoke
+  stable-help.spec.js mit Neuladen der Seite).
 - [ ] Der Abschnitt erscheint beim ersten Öffnen des Stalls auch dann von selbst, wenn die Übersicht
   zum Reiten längst mit „Verstanden" geschlossen wurde, z. B. bei einem bestehenden Spielstand
-  (Regel 37).
+  (Regel 37; Nachweis: Smoke stable-help.spec.js mit vorbereitetem Spielstand).
 
 ### Schließen nur mit „Verstanden"
 - [ ] Der Abschnitt „Stall" im Stall (von selbst oder über den ?-Button geöffnet) hat kein „Zurück".
-  Esc schließt ihn nicht; geschlossen wird er nur mit „Verstanden" (Regeln 8, 37).
+  Esc schließt ihn nicht; geschlossen wird er nur mit „Verstanden" (Regeln 8, 37; Nachweis: Smoke
+  stable-help.spec.js).
 - [ ] Solange der Abschnitt im Stall offen ist, sind vom Stall keine Buttons zu sehen: kein
   „Zurück", keine Pfeile, keine sieben Buttons und kein ?-Button. Zu sehen sind nur die
-  Bedienelemente des Abschnitts (Regeln 8, 37).
+  Bedienelemente des Abschnitts (Regeln 8, 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Solange der Abschnitt im Stall offen ist, wechseln die Pfeiltasten keine Box, und Enter öffnet
-  keine Nahansicht (Regeln 8, 37).
+  keine Nahansicht (Regeln 8, 37; Nachweis: Smoke stable-help.spec.js über view und Box im
+  Testhaken).
 
 ### ?-Button
-- [ ] Die Gasse und die Nahansicht ohne offene Auswahl zeigen einen ?-Button (Regel 37).
+- [ ] Die Gasse und die Nahansicht ohne offene Auswahl zeigen einen ?-Button (Regel 37; Nachweis:
+  Smoke stable-help.spec.js).
 - [ ] Der ?-Button öffnet nur den Abschnitt „Stall": nicht die Übersicht zum Reiten und kein
-  Umschalter „Reiten"/„Stall" (Regel 37).
+  Umschalter „Reiten"/„Stall" (Regel 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Nach „Verstanden" ist das Kind wieder in der Ansicht, aus der es den Abschnitt geöffnet hat:
-  in der Gasse vor derselben Box bzw. in der Nahansicht desselben Pferdes (Regel 37).
+  in der Gasse vor derselben Box bzw. in der Nahansicht desselben Pferdes (Regel 37; Nachweis: Smoke
+  stable-help.spec.js).
 - [ ] Bei offener Auswahl gibt es den ?-Button nicht: Solange „Füttern", „Putzen", „Box" oder „Nach
   dem Ritt" offen ist, ist er nicht zu sehen, auch nicht ausgegraut. Das gilt auch während
-  Trockenführen und Abspritzen (Regeln 6, 37).
+  Trockenführen und Abspritzen (Regeln 6, 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Ist die Auswahl geschlossen (mit „Zurück" oder nach Trockenführen bzw. Abspritzen), ist der
-  ?-Button wieder da (Regeln 6, 22, 37).
+  ?-Button wieder da (Regeln 6, 22, 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] In „Aussehen/Name", in der Wahl nach „Reiten" und während eines Einzugs gibt es keinen
-  ?-Button (Regel 37).
+  ?-Button (Regel 37; Nachweis: Smoke stable-help.spec.js).
 - [ ] Der ?-Button samt „Verstanden" löst keinen Einzug aus: Steht in der Nahansicht ein Einzug an,
   ist das Kind nach „Verstanden" wieder in der Nahansicht; der Einzug folgt erst beim Wechsel in die
-  Gasse (Regeln 8, 37).
-- [ ] Der ?-Button ist mindestens 44 × 44 Pixel groß (Regel 36).
+  Gasse (Regeln 8, 37; Nachweis: Smoke stable-help.spec.js).
+- [ ] Der ?-Button ist mindestens 44 × 44 Pixel groß (Regel 36; Nachweis: Smoke stable-help.spec.js
+  über buttons im Testhaken).
 - [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist der ?-Button nicht verdeckt und verdeckt
   selbst keinen anderen Button, keine Körperstelle aus Regel 19, nicht das Maul, nicht die Tränke
-  und nicht die Box; das gilt für Pferd und Pony (Regel 36).
+  und nicht die Box; das gilt für Pferd und Pony (Regel 36; Nachweis: Smoke stable-help.spec.js bei
+  568 × 320 über buttons und spots im Testhaken).
 
 ### Übersicht aus dem Hauptmenü, beim ersten Start und aus der Pause
 - [ ] Die Übersicht, die über „Bedienungs-Tipps" im Hauptmenü geöffnet wird, hat einen Umschalter
-  „Reiten"/„Stall" (Regel 37).
+  „Reiten"/„Stall" (Regel 37; Nachweis: Smoke help.spec.js).
 - [ ] Beim Öffnen steht der Umschalter auf „Reiten", bei jedem Öffnen aus dem Hauptmenü, auch wenn
-  zuletzt „Stall" gewählt war (Regel 37).
+  zuletzt „Stall" gewählt war (Regel 37; Nachweis: Smoke help.spec.js).
 - [ ] Mit dem Umschalter auf „Stall" zeigt sie den Abschnitt „Stall" mit demselben Inhalt wie im
-  Stall; mit dem Umschalter auf „Reiten" zeigt sie die Übersicht zum Reiten (Regel 37).
-- [ ] „Verstanden" führt in beiden Stellungen des Umschalters ins Hauptmenü (Regel 37,
-  SRT-Regel 56).
+  Stall; mit dem Umschalter auf „Reiten" zeigt sie die Übersicht zum Reiten (Regel 37; Nachweis:
+  Smoke help.spec.js).
+- [ ] „Verstanden" führt in beiden Stellungen des Umschalters ins Hauptmenü (Regel 37, SRT-Regel 56;
+  Nachweis: Smoke help.spec.js).
 - [ ] Beim ersten Start zeigt die Übersicht wie bisher nur das Reiten, ohne Umschalter
-  „Reiten"/„Stall" (Regel 37, SRT-Regel 56).
+  „Reiten"/„Stall" (Regel 37, SRT-Regel 56; Nachweis: Smoke help.spec.js).
 - [ ] Aus dem Pausemenü geöffnet zeigt die Übersicht wie bisher nur das Reiten, ohne Umschalter
-  „Reiten"/„Stall"; „Verstanden" führt zurück in die Pause (Regel 37, SRT-Regel 56).
-- [ ] Die Übersicht zum Reiten hat denselben Inhalt wie bisher (SRT-Regel 56).
+  „Reiten"/„Stall"; „Verstanden" führt zurück in die Pause (Regel 37, SRT-Regel 56; Nachweis: Smoke
+  help.spec.js).
+- [ ] Die Übersicht zum Reiten hat denselben Inhalt wie bisher (SRT-Regel 56; Nachweis: Smoke
+  help.spec.js).
 
 ### Merker
 - [ ] „Verstanden" im Abschnitt „Stall" setzt nur den Merker des Abschnitts „Stall", egal von wo der
   Abschnitt geöffnet wurde: von selbst, über den ?-Button oder über das Hauptmenü mit dem Umschalter
-  auf „Stall" (Regel 37).
+  auf „Stall" (Regel 37; Nachweis: Smoke stable-help.spec.js und Smoke help.spec.js).
 - [ ] Beispiel: Schließt das Kind den Abschnitt „Stall" im Hauptmenü mit „Verstanden", bevor es den
   Stall zum ersten Mal öffnet, erscheint der Abschnitt beim ersten Öffnen des Stalls nicht von
-  selbst (Regel 37).
+  selbst (Regel 37; Nachweis: Smoke stable-help.spec.js und Smoke help.spec.js).
 - [ ] „Verstanden" in der Übersicht zum Reiten setzt nur deren Merker: Der Abschnitt „Stall"
-  erscheint danach beim ersten Öffnen des Stalls trotzdem von selbst (Regel 37).
+  erscheint danach beim ersten Öffnen des Stalls trotzdem von selbst (Regel 37; Nachweis: Smoke
+  stable-help.spec.js und Smoke help.spec.js).
 - [ ] Der Merker des Abschnitts „Stall" zählt zu den Einstellungen: „Fortschritt löschen" lässt ihn
-  unverändert (Regeln 32, 33).
+  unverändert (Regeln 32, 33; Nachweis: Smoke stable-help.spec.js mit Fortschritt löschen).
 
 ### Klang, Farben, Größen
 - [ ] Wird der Abschnitt „Stall" aus dem Stall geöffnet (von selbst oder über den ?-Button), läuft
-  keine Musik; die Stall-Atmosphäre ist zu hören (Regel 35).
+  keine Musik; die Stall-Atmosphäre ist zu hören (Regel 35; Nachweis: Smoke stable-help.spec.js über
+  den Klang-Stand wie in stable.spec.js).
 - [ ] In der Übersicht aus dem Hauptmenü läuft die Menü-Melodie wie bisher, auch mit dem Umschalter
-  auf „Stall" (Regel 35, SRT-Regel 51).
+  auf „Stall" (Regel 35, SRT-Regel 51; Nachweis: Smoke help.spec.js).
 - [ ] „Verstanden" ist grün, und kein Button der Tipps ist rot. Der gewählte Wert jedes Umschalters
-  ist nicht nur an der Farbe erkennbar (SRT-Regel 57).
+  ist nicht nur an der Farbe erkennbar (SRT-Regel 57; Nachweis: Smoke stable-help.spec.js und Smoke
+  help.spec.js).
 - [ ] „Verstanden" und alle Umschalter sind mindestens 44 × 44 Pixel groß. Bis hinunter zu 568 × 320
   Pixeln im Querformat ist keiner dieser Buttons verdeckt, und keiner braucht Scrollen; das gilt im
-  Stall und in der Übersicht aus dem Hauptmenü (Regel 36, SRT-Regel 10).
+  Stall und in der Übersicht aus dem Hauptmenü (Regel 36, SRT-Regel 10; Nachweis: Smoke
+  stable-help.spec.js und Smoke help.spec.js bei 568 × 320).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 6, 8, 18, 20, 21, 22, 23, 32, 33, 35, 36, 37;
@@ -300,9 +341,9 @@ Konzepts; die Texte werden kurz formuliert, für eine 3. Klasse lesbar):
   (rein)" mit den Zeilen `help` der Übergangstabelle, der „Ergänzenden Festlegung" zu `helpOpen`
   und „Einstieg (R8)"), „Schichten und neue Module" (`help-sections.js`, `help-panel.js`),
   „Datenformat" (`settings.stableHelpSeen`), „i18n", „Tests" (Smoke, `help.spec.js`),
-  „Umsetzungswellen und Datei-Ownership" (Reihenfolge in Welle 4, `stable-screen.js`,
+  „Umsetzungswellen und Datei-Ownership" (Reihenfolge in Welle 5, `stable-screen.js`,
   SRT-Konzept)
-- Vorgänger: STA-016 (Stall-Bildschirm, Layout mit Platz für den ?-Button, `stable-help.js` mit
+- Vorgänger: STA-016a (Stall-Bildschirm, Layout mit Platz für den ?-Button, `stable-help.js` mit
   fester Schnittstelle und leerem Inhalt, Testhaken, Abschnitte in Texten und Styles);
   [SRT-012](../../springreiten-trainer/tasks/SRT-012-web-bedienungs-tipps.md)
   (Bedienungs-Tipps); STA-021 („Zum Stall", „Zurück" aus der Parcours-Auswahl); STA-022 (Einzüge

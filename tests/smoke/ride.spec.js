@@ -151,7 +151,7 @@ test.describe('free riding (SRT-002)', () => {
     await page.waitForFunction(() => window.__zhfTest.ride().paused);
     await keys.releaseAll();
     // the "Reload" button exists only while a lost WebGL context does not come back
-    await expect(page.locator('[data-overlay="pause"] [data-action]:visible')).toHaveCount(5);
+    await expect(page.locator('[data-overlay="pause"] [data-action]:visible')).toHaveCount(6);
     // the pause menu is a modal dialog with a name
     const dialog = page.locator('[data-overlay="pause"]');
     await expect(dialog).toHaveAttribute('role', 'dialog');

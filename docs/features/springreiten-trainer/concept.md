@@ -1,6 +1,14 @@
 # Springreiten-Trainer (Konzept)
 
-Status: freigegeben · Stand: 2026-12-05 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+
+Änderungen nach der Freigabe vom 2026-12-05:
+
+- 2026-12-06: Regel 2 und das Nicht-Ziel zu Dateien erlauben freie 3D-Modelle und Texturen aus dem
+  Internet. Entscheidung des Product Owners („Du darfst auch nach Modellen suchen, die es bereits im
+  Internet gibt … Du musst nicht alles selber bauen."); Regeln zu Lizenz, Register, Budget und
+  Ersatz in `docs/specs/pferdestall/architecture.md`, Abschnitt „Freie Assets". Erster Nutzer:
+  STA-025a (Texturen). Klänge und Schrift sind unverändert.
 
 ## Ziel
 
@@ -45,7 +53,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 
 ## Nicht-Ziele
 
-- Keine Bild-, Audio-, 3D-Modell- oder Schriftdateien; einzige Ausnahme sind App-Icon und Browser-Tab-Icon (Regel 2).
+- Keine Audio- oder Schriftdateien und keine Bild- oder 3D-Modell-Dateien außer freien Modellen und Texturen nach Regel 2 sowie App-Icon und Browser-Tab-Icon (Regel 2).
 - Keine Online-Funktionen: kein Konto, kein Server, keine Bestenliste, kein Multiplayer, kein Sync zwischen Geräten.
 - Kein Export/Import des Spielstands.
 - Keine mehreren Profile; ein Spielstand je Browser.
@@ -57,8 +65,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 - Keine weiteren Hindernisarten (Mauer, Wassergraben) und kein Gelände außerhalb des Reitplatzes in dieser Version.
 - Keine Gamepad-Steuerung in dieser Version.
 - Keine Hochformat-Darstellung auf Touch-Geräten.
-- Keine weiteren Spielbereiche wie Pferdepflege, Stall, Zucht, Füttern, mehrere eigene Pferde oder
-  Spielwährung; sie werden in eigenen Konzepten geplant.
+- Keine weiteren Spielbereiche wie Zucht oder Spielwährung; sie werden in eigenen Konzepten geplant.
+  Pferdepflege, Füttern, mehrere eigene Pferde und der Stall sind im Konzept
+  [Pferdestall](../pferdestall/concept.md) beschrieben.
 
 ## Regeln
 
@@ -67,9 +76,15 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 1. Das Spiel MUSS als statische Seite (GitHub Pages) ohne Server-Logik laufen.
 2. Alle Grafik (Pferd, Reiter, Reitplatz, Hindernisse, Umgebung, Oberflächen) und alle Klänge MÜSSEN
    zur Laufzeit im Spiel erzeugt werden; es werden keine Bild-, Audio-, Modell- oder Schriftdateien
-   geladen. Schrift ist Systemschrift. Einzige Ausnahme: App-Icon und Browser-Tab-Icon dürfen als im
+   geladen. Schrift ist Systemschrift. Ausnahmen: App-Icon und Browser-Tab-Icon dürfen als im
    Projekt selbst erstellte Vektorgrafik-Datei vorliegen (kein Foto, kein fremdes Asset); daraus
    beim Build erzeugte Rastergrafiken (z. B. für Startbildschirm-Icons auf iPhone/iPad) sind erlaubt.
+   Freie 3D-Modelle und Texturen aus dem Internet DÜRFEN genutzt werden, wenn ihre Lizenz das ohne
+   weitere Bedingung als die Namensnennung erlaubt (bevorzugt gemeinfrei; mit Namensnennung nur,
+   wenn das Asset klar besser ist, und dann mit Nennung im Spiel), sie im
+   Projekt mit Quelle und Lizenz verzeichnet sind, das Spiel ohne sie weiter funktioniert und sie
+   nach dem ersten Laden auch offline verfügbar sind. Nicht erlaubt sind Assets aus oder nach einem
+   bestimmten kommerziellen Spiel.
 3. Der Look SOLL möglichst realistisch sein, solange die Ziel-Bildrate gehalten wird. Ziel-Bildrate
    ist **60 fps** auf der automatisch gewählten Grafikstufe; Stufe „Niedrig" SOLL 60 fps auch auf
    schwachen Geräten halten (keine feste Geräte-Untergrenze). Abnahmegrenze: Auf der automatisch
@@ -110,6 +125,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
    - Ein Wechsel der Grafikstufe MUSS ohne Neustart wirken; danach MUSS das Spiel weiter steuerbar
      und spielbar sein. FALLS die 3D-Darstellung verloren geht (Grafikspeicher vom Gerät
      zurückgesetzt), DANN MUSS das Spiel pausieren und nach der Wiederherstellung weiterspielbar sein.
+     Im Stall ([Pferdestall](../pferdestall/concept.md), Regel 10) erscheint stattdessen eine
+     Hinweis-Ebene über dem Stall; nach der Wiederherstellung ist der Stall im selben Zustand
+     bedienbar.
      Ein solcher Verlust zeigt, dass das Gerät überlastet ist: SOLANGE „Automatisch" aktiv ist, MUSS
      die Stufe danach auf Niedrig gehen (gespeichert); bei manuell gewählter Stufe über Niedrig MUSS
      ein Hinweis erscheinen, die Grafik niedriger zu stellen. Ein Verlust, während das Spiel im
@@ -143,7 +161,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
      oben), MUSS das Spiel einmal je Ritt bzw. freiem Modus einen kurzen Hinweis zeigen, dass die
      Grafik für das Gerät zu hoch ist; die Stufe bleibt.
    - In den Einstellungen MUSS sich eine Bildraten-Anzeige ein- und ausschalten lassen (Standard:
-     aus). SOLANGE sie an ist, MUSS beim Reiten (Vorstart, Ritt, freier Modus) die aktuelle Bildrate
+     aus). SOLANGE sie an ist, MUSS beim Reiten (Vorstart, Ritt, freier Modus) und im Stall die aktuelle Bildrate
      in fps (etwa zweimal pro Sekunde aktualisiert) zusammen mit der aktuellen Grafikstufe in einer
      Ecke stehen, ohne Bedienelemente zu verdecken; bei automatisch gewählter Stufe MUSS das
      erkennbar sein (z. B. „58 fps · Mittel (Auto)"). Wechselt die Stufe (Automatik oder
@@ -349,7 +367,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 35. Nach dem Ziel MUSS eine Ergebnisanzeige erscheinen: Pferdename, Zeit, Fehler aufgeschlüsselt
     (Abwürfe, Verweigerungen, Zeitfehler), Sterne, ob es eine neue Bestleistung ist, neu erhaltene
     Auszeichnungen (nur die bei Rittende vergebenen, Regel 49) und die Optionen „Nochmal" (führt zur
-    Vorstart-Karte desselben Parcours), „Nächster Parcours" (falls freigeschaltet) und „Zur Auswahl".
+    Vorstart-Karte desselben Parcours), „Nächster Parcours" (falls freigeschaltet), „Zur Auswahl"
+    und „Zum Stall" (Nahansicht des gerittenen Pferdes). Der Pferdename ist der des Pferdes, das den
+    Ritt gemacht hat.
     Der erste beendete Ritt eines Parcours ist immer eine neue Bestleistung.
 36. Sterne: 3 Sterne = 0 Fehler (inklusive Zeitfehler), 2 Sterne = 1 bis 4 Fehler, 1 Stern =
     beendet mit mehr als 4 Fehlern. Je Parcours zählt die beste je erreichte Sternzahl.
@@ -362,15 +382,16 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 38. WENN das Kind Pause wählt (Esc/Button), das Spiel den Fokus verliert (Tab/App gewechselt,
     Fenster minimiert) oder ein Touch-Gerät ins Hochformat gedreht wird, MUSS das Spiel pausieren
     (Zeit steht, Pferd steht). Pausemenü: „Weiter", „Neu starten", „Zur Auswahl" bzw. „Zum Menü",
-    Einstellungen, Bedienungs-Tipps (Regel 56). Nach Fokusverlust geht es erst mit „Weiter" weiter.
-    Nach „Weiter" MUSS das Pferd mit vorherigem Tempo und vorheriger Gangart weiterlaufen; Galopp
-    per Tastatur bleibt nur, wenn Shift noch gehalten wird, der Touch-Umschalter behält seinen
-    Zustand.
-    Der Touch-Galopp-Umschalter MUSS bei „Los", „Neu starten" und Rittende auf aus stehen.
+    „Zum Stall" (Nahansicht des gerittenen Pferdes), Einstellungen, Bedienungs-Tipps (Regel 56).
+    Nach Fokusverlust geht es erst mit „Weiter" weiter. Nach „Weiter" MUSS das Pferd mit vorherigem
+    Tempo und vorheriger Gangart weiterlaufen; Galopp per Tastatur bleibt nur, wenn Shift noch
+    gehalten wird, der Touch-Umschalter behält seinen Zustand. Der Touch-Galopp-Umschalter MUSS bei
+    „Los", „Neu starten" und Rittende auf aus stehen.
 39. Im Parcours führt „Neu starten" zurück in den Vorstart desselben Parcours. Im freien Modus setzt
     „Neu starten" das Pferd an den Startpunkt und baut alle Stangen auf. Beim Betreten des freien
     Modus und nach „Neu starten" steht das Pferd am Startpunkt im Halt, der Touch-Umschalter auf aus.
-40. Ein abgebrochener Ritt („Neu starten" oder „Zur Auswahl" vor dem Ziel) MUSS ohne Wertung bleiben:
+40. Ein abgebrochener Ritt („Neu starten", „Zur Auswahl" oder „Zum Stall" vor dem Ziel) MUSS ohne
+    Wertung bleiben:
     keine Sterne, keine Bestleistung, keine Freischaltung, kein Zählen als gerittener Parcours, keine
     ritt-gebundenen Auszeichnungen (Regel 49). Der Sprungzähler zählt dagegen jeden Sprung über ein
     Hindernis (auch mit Abwurf), in jedem Modus, im Vorstart und in abgebrochenen Ritten; bei einer
@@ -403,7 +424,12 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     „Blitz" (Englisch: „Flash"); dieser Vorgabe-Name folgt der eingestellten Sprache, solange kein
     eigener Name vergeben ist. Leerzeichen am Anfang und Ende werden entfernt; eine danach leere oder
     zu lange Eingabe wird nicht übernommen, es gilt der letzte gültige Name. Vorgabe-Aussehen:
-    Brauner mit Stern. Der Pferdename erscheint im Hauptmenü und in der Ergebnisanzeige.
+    Brauner mit Stern. Der Pferdename erscheint im Hauptmenü und in der Ergebnisanzeige. Name,
+    Fellfarbe und Kopfabzeichen werden im Stall ([Pferdestall](../pferdestall/concept.md)) je Pferd
+    in „Aussehen/Name" geändert (der Eintrag „Mein Pferd" im Hauptmenü entfällt). Zusätzlich hat
+    jedes Pferd eine Größe (Pferd oder Pony); sie wird im Stall bei der Gestaltung des Pferdes
+    gewählt, ist rein optisch und gilt in allen Modi (Pferd: Widerristhöhe etwa 1,65 m, Pony etwa
+    1,40 m; Stall-Regeln 11 und 12).
 
 ### Fortschritt und Speicherung
 
@@ -432,6 +458,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Start; Einstellungen bleiben erhalten; vom Stall bleibt nur das Startpferd mit Name, Größe und
     Aussehen, alle anderen Pferde ziehen aus, und Versorgt-Zähler, erfüllte Einzugs-Bedingungen und
     Zustand des Startpferds sind wie beim ersten Start (Regel 33 des Stall-Konzepts).
+    Die Sicherheitsabfrage sagt, dass die anderen Pferde ausziehen.
 
 ### Auszeichnungen
 
@@ -467,7 +494,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     fallende Stange, Startsignal (bei „Los") und Zielsignal. Eine einfache synthetisierte Melodie
     läuft in Hauptmenü und Untermenüs, auf der Vorstart-Karte und in der Ergebnisanzeige. Keine Musik
     im Vorstart, während eines Ritts, im freien Modus und im Pausemenü (auch nicht in den
-    Einstellungen und Bedienungs-Tipps, wenn sie aus dem Pausemenü geöffnet wurden). Ist die App im Hintergrund (Tab
+    Einstellungen und Bedienungs-Tipps, wenn sie aus dem Pausemenü geöffnet wurden). Im Stall läuft
+    keine Melodie, sondern eine leise Stall-Atmosphäre (Effekte-Regler und Stumm wirken, der
+    Musik-Regler nicht). Ist die App im Hintergrund (Tab
     gewechselt, minimiert), MUSS jeder Ton verstummen.
 52. Musik und Effekte MÜSSEN getrennt in der Lautstärke regelbar und stumm schaltbar sein. Ton
     startet erst nach der ersten Interaktion des Kindes (Browser-Vorgabe). Beim ersten Start sind
@@ -476,12 +505,18 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 
 ### Menüs
 
-53. Hauptmenü: „Parcours", „Freier Modus", „Mein Pferd", „Auszeichnungen", „Bedienungs-Tipps",
+53. Hauptmenü: „Parcours", „Freier Modus", „Stall", „Auszeichnungen", „Bedienungs-Tipps",
     „Einstellungen".
 54. Das Hauptmenü MUSS so aufgebaut sein, dass später weitere Spielbereiche als zusätzliche Einträge
-    dazukommen können, ohne dass sich die bestehenden Einträge oder ihr Verhalten ändern.
+    dazukommen können, ohne dass sich die bestehenden Einträge oder ihr Verhalten ändern. Ausnahme:
+    „Stall" ersetzt den früheren Eintrag „Mein Pferd" (Aussehen und Name stehen dort je Pferd).
+    „Parcours" und „Freier Modus" reiten mit dem gewählten Pferd (dem Pferd, bei dem zuletzt im Stall
+    „Reiten" getippt wurde; Stall-Regel 30), ohne Satteln und ohne Umweg über den Stall.
+    „Parcours" und „Freier Modus" erreicht das Kind außerdem über „Reiten" im Stall; „Zurück" der
+    Parcours-Auswahl führt dann in den Stall (Nahansicht des gewählten Pferdes), sonst ins Hauptmenü.
 55. Die Parcours-Auswahl MUSS je Parcours zeigen: Nummer, Anzahl Hindernisse, gesperrt/offen, beste
-    Sterne und Bestleistung (Fehler und Zeit), falls vorhanden.
+    Sterne und Bestleistung (Fehler und Zeit) mit dem aktuellen Namen des Pferdes, das sie geritten
+    hat, falls vorhanden.
 
 56. Bedienungs-Tipps: WENN das Spiel zum ersten Mal startet, MUSS nach der Frage nach dem
     Pferdenamen (Regel 43) und vor dem Hauptmenü eine Übersicht der Bedienung erscheinen; das gilt

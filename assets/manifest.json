@@ -1,0 +1,311 @@
+{
+  "version": 1,
+  "allowedLicenses": ["CC0-1.0", "CC-BY-4.0"],
+  "caps": {
+    "textureBytes": 163840,
+    "sceneBytes": 524288,
+    "totalBytes": 786432
+  },
+  "assets": [
+    {
+      "id": "stable-wood",
+      "kind": "texture",
+      "title": "Hinoki Planks",
+      "source": "https://polyhaven.com/a/hinoki_planks",
+      "download": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hinoki_planks/hinoki_planks_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hinoki_planks/hinoki_planks_arm_1k.jpg"
+      ],
+      "author": "Charlotte Baglioni",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "retrieved": "2026-12-06",
+      "sourceSha256": [
+        "a0166cad69a255971bf25f336c9947d2853b4dae5707c84a86f25f79aec347a5",
+        "3142bd3cb9ad4d55b714a71925435dca06d367ec8e89ca64c6b55e73d5ec84ae"
+      ],
+      "changes": "Base colour with half of the ambient occlusion multiplied in, contrast about the mean lowered to 0.8, scaled to 128/256/512 px over a 3x3 tile, WebP q80.",
+      "recipe": {
+        "ao": 0.5,
+        "brightness": 1,
+        "contrast": 0.8,
+        "mean": [0.585, 0.454, 0.315]
+      },
+      "replaces": "canvas wood texture of STA-012 (woodCanvas)",
+      "tiers": ["low", "medium", "high"],
+      "files": [
+        {
+          "path": "media/stable/textures/stable-wood-128.webp",
+          "bytes": 1438,
+          "sha256": "0f8531f645593f3b561f32cc079fcc1eab40754a3df00b882439e88df4a2a2df",
+          "edge": 128
+        },
+        {
+          "path": "media/stable/textures/stable-wood-256.webp",
+          "bytes": 4348,
+          "sha256": "d039acd7bbd936ef1634ff95f7fb0e7f6e1c1a2d2b0a5bd6eea5a9caaa8b0227",
+          "edge": 256
+        },
+        {
+          "path": "media/stable/textures/stable-wood-512.webp",
+          "bytes": 13248,
+          "sha256": "9118fcf4551726c45f386491064968f6f8997c340738879061eec846f16333dd",
+          "edge": 512
+        }
+      ]
+    },
+    {
+      "id": "stable-straw",
+      "kind": "texture",
+      "title": "Hay",
+      "source": "https://opengameart.org/content/hay-0",
+      "download": ["https://opengameart.org/sites/default/files/haytexture_loopable.png"],
+      "author": "RedBirdTheCardinal",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "retrieved": "2026-12-06",
+      "sourceSha256": ["4c2e2c6e6a7d0a3b810866404bd528b65270555d7f22135b6220c21f83bc0431"],
+      "changes": "Blurred top and bottom rows cut away (64 and 32 of 512) and 10 rows cross-faded so it loops vertically, scaled to 128/256/512 px over a 3x3 tile, WebP q80.",
+      "recipe": {
+        "ao": 0,
+        "brightness": 1,
+        "contrast": 1,
+        "healVertical": {
+          "trimTop": 64,
+          "trimBottom": 32,
+          "blend": 10
+        },
+        "mean": [0.784, 0.631, 0.384]
+      },
+      "replaces": "canvas straw texture of STA-012 (strawCanvas)",
+      "tiers": ["low", "medium", "high"],
+      "files": [
+        {
+          "path": "media/stable/textures/stable-straw-128.webp",
+          "bytes": 7966,
+          "sha256": "9143330b1c065280fd09dc0a20b56efd3c800ec8dadbf49f65236b9ad9675a68",
+          "edge": 128
+        },
+        {
+          "path": "media/stable/textures/stable-straw-256.webp",
+          "bytes": 33552,
+          "sha256": "aed3ae591e341abe2b7efaf97d72a21e8f27182b18091fdcf9ba7d604f036c50",
+          "edge": 256
+        },
+        {
+          "path": "media/stable/textures/stable-straw-512.webp",
+          "bytes": 111232,
+          "sha256": "f5070de7442705c6de22401f0e345b12053a4995426b7133cf9625693312d93f",
+          "edge": 512
+        }
+      ]
+    },
+    {
+      "id": "stable-paving",
+      "kind": "texture",
+      "title": "Rectangular Paving",
+      "source": "https://polyhaven.com/a/rectangular_paving",
+      "download": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rectangular_paving/rectangular_paving_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rectangular_paving/rectangular_paving_arm_1k.jpg"
+      ],
+      "author": "Dimitrios Savva",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "retrieved": "2026-12-06",
+      "sourceSha256": [
+        "23f3da5644a95fbcc1916165c8b03ac74d0836ce4b6f5bf2a28b0266dcdf84c5",
+        "3d08e42a6c743c1c9c0e288cdf662f9462e412225fef0b622f703063d7c49f2c"
+      ],
+      "changes": "Base colour with half of the ambient occlusion multiplied in, scaled to 128/256/512 px over a 3x3 tile, WebP q80.",
+      "recipe": {
+        "ao": 0.5,
+        "brightness": 1,
+        "contrast": 1,
+        "mean": [0.479, 0.407, 0.323]
+      },
+      "replaces": "vertex colour of the aisle floor (plain 4 x 4 texture in the mean colour)",
+      "tiers": ["low", "medium", "high"],
+      "files": [
+        {
+          "path": "media/stable/textures/stable-paving-128.webp",
+          "bytes": 932,
+          "sha256": "1019e0eecc6972c775becb884bef8294dfa8e9f504e45b3f85ebb3ff6cb4e068",
+          "edge": 128
+        },
+        {
+          "path": "media/stable/textures/stable-paving-256.webp",
+          "bytes": 2878,
+          "sha256": "944eecbc2a32137eae3e7e5fe028a70e798e44840df3d4c0d2acbd9884f7cde4",
+          "edge": 256
+        },
+        {
+          "path": "media/stable/textures/stable-paving-512.webp",
+          "bytes": 9814,
+          "sha256": "31b89b1e66f02d310536a2400e3c94db034031f3667023265d017a9cfea2138d",
+          "edge": 512
+        }
+      ]
+    },
+    {
+      "id": "stable-brick",
+      "kind": "texture",
+      "title": "Large Red Bricks",
+      "source": "https://polyhaven.com/a/large_red_bricks",
+      "download": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/large_red_bricks/large_red_bricks_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/large_red_bricks/large_red_bricks_arm_1k.jpg"
+      ],
+      "author": "Rob Tuytel",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "retrieved": "2026-12-06",
+      "sourceSha256": [
+        "f9f1f0f2c0302c13741b92e2382c5c0e34beee32628fb1d6853a27a3071e05a9",
+        "ccc903e5e18a3f64d8e782dd39150071e938dd5f2bcb7f7e4554e70562b386cd"
+      ],
+      "changes": "Base colour with half of the ambient occlusion multiplied in, contrast about the mean lowered to 0.8, scaled to 128/256/512 px over a 3x3 tile, WebP q80.",
+      "recipe": {
+        "ao": 0.5,
+        "brightness": 1,
+        "contrast": 0.8,
+        "mean": [0.505, 0.344, 0.245]
+      },
+      "replaces": "vertex colour of the brick plinth (plain 4 x 4 texture in the mean colour)",
+      "tiers": ["low", "medium", "high"],
+      "files": [
+        {
+          "path": "media/stable/textures/stable-brick-128.webp",
+          "bytes": 3596,
+          "sha256": "12ce9fabd398442db12735d36f4ee491d503fa6a33d1169bd3814126c0e42e7d",
+          "edge": 128
+        },
+        {
+          "path": "media/stable/textures/stable-brick-256.webp",
+          "bytes": 12488,
+          "sha256": "c5c65ead475c249705b8f357c310352710c29f3d8025a038f16015797173490f",
+          "edge": 256
+        },
+        {
+          "path": "media/stable/textures/stable-brick-512.webp",
+          "bytes": 43764,
+          "sha256": "5f769433f98db61c6878129555b00752b62a3ad57225c491b83cd5988e09b4b4",
+          "edge": 512
+        }
+      ]
+    },
+    {
+      "id": "stable-plaster",
+      "kind": "texture",
+      "title": "Painted Plaster Wall",
+      "source": "https://polyhaven.com/a/painted_plaster_wall",
+      "download": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/painted_plaster_wall/painted_plaster_wall_arm_1k.jpg"
+      ],
+      "author": "Amal Kumar",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "retrieved": "2026-12-06",
+      "sourceSha256": [
+        "440310f05af089f2c93353167573403cbc3f805948203237b5d26431eeb9e19c",
+        "2f13ed444e3e8f13087bca0890969d30795ed074bcfb11737d1ad6f5f0b53992"
+      ],
+      "changes": "Base colour with half of the ambient occlusion multiplied in, brightened by 1.15, scaled to 256 px over a 3x3 tile, WebP q80.",
+      "recipe": {
+        "ao": 0.5,
+        "brightness": 1.15,
+        "contrast": 1,
+        "mean": [0.754, 0.718, 0.705]
+      },
+      "replaces": "vertex colour of the plaster walls (plain 4 x 4 texture in the mean colour)",
+      "tiers": ["medium", "high"],
+      "files": [
+        {
+          "path": "media/stable/textures/stable-plaster-256.webp",
+          "bytes": 2078,
+          "sha256": "d84c3ecb7079a24e31ff998dc6d3827aff0ea813d72d52f7a3bf211e96466acc",
+          "edge": 256
+        }
+      ]
+    },
+    {
+      "id": "stable-tiles",
+      "kind": "texture",
+      "title": "Long White Tiles",
+      "source": "https://polyhaven.com/a/long_white_tiles",
+      "download": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/long_white_tiles/long_white_tiles_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/long_white_tiles/long_white_tiles_arm_1k.jpg"
+      ],
+      "author": "Jenelle van Heerden, Sergej Majboroda",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "retrieved": "2026-12-06",
+      "sourceSha256": [
+        "0aa70e14117e9b1fbf726868675f6afa8fd62a2691f7ba3964f47796df06cd9c",
+        "6bbaa09ff62436dd839a211d946ea2b09a07f1b5430408a415fd37bec594f829"
+      ],
+      "changes": "Cropped to 16 grout-aligned columns and 5 rows of the source (498 x 512 px) so a tile is about 16 px wide at 256 px, base colour with half of the ambient occlusion multiplied in, turned by 90 degrees so the tiles lie down like in a real wash bay, contrast about the mean lowered to 0.3 (very soft grout), scaled to 256 px over a 3x3 tile, WebP q80.",
+      "recipe": {
+        "ao": 0.5,
+        "brightness": 1,
+        "contrast": 0.3,
+        "crop": {
+          "left": 15,
+          "top": 10,
+          "width": 498,
+          "height": 512
+        },
+        "rotate": 90,
+        "mean": [0.776, 0.751, 0.69]
+      },
+      "replaces": "vertex colour of the wash bay walls (plain 4 x 4 texture in the mean colour)",
+      "tiers": ["medium", "high"],
+      "files": [
+        {
+          "path": "media/stable/textures/stable-tiles-256.webp",
+          "bytes": 2378,
+          "sha256": "fefe3daddde471dac08ef438f68324db86bb6231e13b55474eed32e4c343d221",
+          "edge": 256
+        }
+      ]
+    },
+    {
+      "id": "stable-rubber",
+      "kind": "texture",
+      "title": "Rubber Tiles",
+      "source": "https://polyhaven.com/a/rubber_tiles",
+      "download": [
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_diff_1k.jpg",
+        "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rubber_tiles/rubber_tiles_arm_1k.jpg"
+      ],
+      "author": "Amal Kumar",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "retrieved": "2026-12-06",
+      "sourceSha256": [
+        "07c66caf17f14b1eae8a60bfd11a3b00a88af0101d51aab370609a2f13bb8c04",
+        "b4fdb4b7c569a114ccc353c1c2a01f2266412aa244d10a61026df94547d33439"
+      ],
+      "changes": "Base colour with half of the ambient occlusion multiplied in, brightened by 3 to mid grey, scaled to 256 px over a 3x3 tile, WebP q90.",
+      "recipe": {
+        "ao": 0.5,
+        "brightness": 3,
+        "contrast": 1,
+        "quality": 90,
+        "mean": [0.37, 0.381, 0.427]
+      },
+      "replaces": "vertex colour of the wash bay floor (plain 4 x 4 texture in the mean colour)",
+      "tiers": ["medium", "high"],
+      "files": [
+        {
+          "path": "media/stable/textures/stable-rubber-256.webp",
+          "bytes": 3876,
+          "sha256": "580ff168841256b78d96d86feecf3f9cca4e1ac655b45673707e5339e0a59a70",
+          "edge": 256
+        }
+      ]
+    }
+  ]
+}

@@ -7,6 +7,7 @@
 //   fx.burst('dust' | 'straw' | 'water', point, strength = 0.5, { from })   // from: start of the jet
 //   fx.update(dt)        fx.alive → { dust, straw, water, total }
 //   fx.setLevel(level)   a new pool (the old one goes through `release`), living particles are lost
+//   fx.pointMaterial     the material of the points (STA-025b: the dust of the entrance uses it too)
 //   fx.dispose()
 import * as THREE from 'three';
 import { releaseNow } from '../resilience.js';
@@ -320,6 +321,8 @@ export function createParticles({ level = 'low', rng, release = releaseNow }) {
     group,
     points: null,
     straw: null,
+    /** The material of the points (the dust of the entrance uses it too). */
+    pointMaterial: pointsMaterial,
     burst(kind, point, strength = 0.5, { from } = {}) {
       if (!KINDS.includes(kind)) throw new Error(`Unknown effect kind ${JSON.stringify(kind)}`);
       const s = clamp01(strength);

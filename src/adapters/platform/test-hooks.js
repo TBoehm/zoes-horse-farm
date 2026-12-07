@@ -3,7 +3,11 @@
 // return plain copies of the state; `go` (jumps to a screen, e.g. to look at the results screen
 // without riding a whole course), `loseContext` / `restoreContext` (simulated WebGL context loss)
 // `setFrameFeed` (replaces the frame times the graphics automatic measures) and `useScene` (starts
-// a scene switch of the engine) are the only actions.
+// a scene switch of the engine) are the only actions. `?harness=stable` (STA-013a) sends the first
+// `go` to the test page of the stable (render-harness.js) instead of the start screen.
+
+import { setLang } from '../ui/i18n.js';
+import { HARNESS_SCREEN, createStableHarnessScreen, harnessRequested } from './render-harness.js';
 
 const round = (n, digits = 3) => (Number.isFinite(n) ? Number(n.toFixed(digits)) : n);
 
@@ -105,6 +109,67 @@ function createContextLossControl(app) {
 }
 
 /**
+ * The state of the open stable screen for browser tests (STA-016a): the screen's own state (`info`
+ * of stable-screen.js) joined with `debugState()` of the stable scene. `settled` is true when
+ * nothing moves: no veil, no scene switch, no camera glide, no run, no care step, no hand, no
+ * move-in; without a scene state it is false. Per horse `open` is the stored list of open needs (the
+ * save) and `shown` the needs the screen shows: in release 2 a need whose selection is greyed out
+ * is shown as fulfilled (R38 in "Release 2 – reduziertes Verhalten"); `boxes[]` reports the scene,
+ * i.e. what is shown.
+ */
+export function snapshotStable(info, debugState) {
+  const debug = debugState ?? null;
+  const settled =
+    debug !== null &&
+    !info.veil &&
+    !info.switching &&
+    !debug.cameraMoving &&
+    !debug.runPlaying &&
+    !info.careBusy &&
+    !info.ghostBusy &&
+    !info.moveInRunning;
+  const horses = [];
+  const boxes = [];
+  info.boxes.forEach(({ box, horse }, i) => {
+    if (horse) {
+      horses.push({
+        box,
+        name: info.names[i],
+        size: horse.size,
+        open: [...horse.open],
+        shown: [...(info.shown?.[i] ?? horse.open)],
+        ...(debug?.horses?.[box] ?? {}),
+      });
+    }
+    const scene = debug?.boxes?.[box];
+    boxes.push({
+      box,
+      state: scene?.state ?? null,
+      hay: scene?.hay ?? null,
+      water: scene?.water ?? null,
+      front: info.fronts[i] ?? null,
+    });
+  });
+  return {
+    view: info.state?.view ?? null,
+    box: info.state?.box ?? null,
+    selection: info.state?.selection ?? null,
+    held: info.state?.held ?? null,
+    run: info.state?.run ?? null,
+    settled,
+    veil: info.veil,
+    switching: info.switching,
+    lost: info.lost,
+    level: info.level,
+    horses,
+    boxes,
+    anchors: info.anchors,
+    buttons: info.buttons.map((button) => ({ ...button, rect: { ...button.rect } })),
+    assets: debug?.assets ? { ...debug.assets } : null,
+  };
+}
+
+/**
  * The scene switch of the engine for browser tests (STA-004). `useScene(kind, { loseContextAt })`
  * starts a switch and returns the number of the request at once; `scene()` reports the engine's
  * scene state with every request (`state`: pending | done | failed) and every switch with the GPU
@@ -161,11 +226,48 @@ function createSceneHooks(app, contextLoss) {
       };
     },
     gpuMemory: () => app.services.engine?.gpuMemory() ?? null,
+    // The state of the free texture files of the stable (STA-025a): { assets: { requested, loaded,
+    // failed, pending } }, null before the stable was built. Later tickets add fields.
+    stable() {
+      const state = app.services.engine?.stable?.debugState();
+      const screen = app.services.stableScreen?.info();
+      if (screen) return snapshotStable(screen, state ?? null);
+      return state ? { assets: { ...state.assets } } : null;
+    },
+    // Starts the screen over with another entry / facts, and greys out a selection (STA-016a)
+    stableEnter: (entry, facts) => app.services.stableScreen?.info().restart(entry, facts) ?? false,
+    stableUnavailable: (name) => {
+      const screen = app.services.stableScreen?.info();
+      if (!screen) return false;
+      screen.unavailable(name);
+      return true;
+    },
+  };
+}
+
+/**
+ * `?testhooks&harness=stable`: registers the test page of the stable as a screen and sends exactly
+ * the first `app.go` (the one of the start) to it; later calls go where they are meant to.
+ */
+function redirectToHarness(app, search) {
+  if (!harnessRequested(search)) return;
+  app.register(HARNESS_SCREEN, createStableHarnessScreen);
+  const original = app.go;
+  app.go = (_name, params) => {
+    app.go = original;
+    return original.call(app, HARNESS_SCREEN, params);
   };
 }
 
 /** Installs `window.__zhfTest` (read-only helpers) for browser tests. */
-export function installTestHooks({ app, store, inputMode, target = window }) {
+export function installTestHooks({
+  app,
+  store,
+  inputMode,
+  target = window,
+  search = globalThis.location?.search ?? '',
+}) {
+  redirectToHarness(app, search);
   const contextLoss = createContextLossControl(app);
   const sceneHooks = createSceneHooks(app, contextLoss);
   target.__zhfTest = {
@@ -183,6 +285,9 @@ export function installTestHooks({ app, store, inputMode, target = window }) {
     audio: () => app.services.audio?.getState?.() ?? null,
     touchMode: () => inputMode.touch,
     go: (name, params) => app.go(name, params),
+    // Switches the language of the open app like the settings screen does (STA-016a: the stable
+    // follows a language change while it is open)
+    setLanguage: (lang) => setLang(lang),
     // Simulates a lost / restored WebGL context (WEBGL_lose_context) to test rule 4. Returns false
     // when there is no engine or the browser does not offer the extension.
     loseContext: () => contextLoss('loseContext'),

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createEmitter } from '../../shared/events.js';
-import { gpuBudgetOverride, installTestHooks, testHooksRequested } from './test-hooks.js';
+import { getLang, onLangChange } from '../ui/i18n.js';
+import {
+  gpuBudgetOverride,
+  installTestHooks,
+  snapshotStable,
+  testHooksRequested,
+} from './test-hooks.js';
 
 const fakeApp = (services = {}) => ({
   current: 'menu',
@@ -340,5 +346,231 @@ describe('scene switch hooks (STA-004)', () => {
       state: 'failed',
       error: 'no slot',
     });
+  });
+});
+
+describe('stable hook (STA-025a)', () => {
+  const install = (services) => {
+    const target = {};
+    installTestHooks({ app: fakeApp(services), store: { get: () => ({}) }, inputMode: {}, target });
+    return target.__zhfTest;
+  };
+  const assets = { requested: ['a'], loaded: ['a'], failed: [], pending: 0 };
+
+  it('is null without an engine and before the stable was built', () => {
+    expect(install({}).stable()).toBeNull();
+    expect(install({ engine: { stable: null } }).stable()).toBeNull();
+  });
+
+  it('reads the state of the assets of the stable scene anew at every call', () => {
+    let state = assets;
+    const hooks = install({ engine: { stable: { debugState: () => ({ assets: state }) } } });
+    expect(hooks.stable()).toEqual({ assets });
+    state = { ...assets, pending: 2 };
+    expect(hooks.stable().assets.pending).toBe(2);
+  });
+
+  it('has exactly the key assets (later tickets add their own)', () => {
+    const hooks = install({
+      engine: { stable: { debugState: () => ({ assets, other: 1 }) } },
+    });
+    expect(Object.keys(hooks.stable())).toEqual(['assets']);
+  });
+});
+
+describe('the entry of the stable test page (STA-013a)', () => {
+  const install = (search) => {
+    const calls = [];
+    const registered = [];
+    const app = {
+      ...fakeApp(),
+      register: (name, factory) => registered.push([name, factory]),
+      go: (name, params) => calls.push(['original', name, params]),
+    };
+    installTestHooks({
+      app,
+      store: { get: () => ({}) },
+      inputMode: { touch: false },
+      target: {},
+      search,
+    });
+    return { app, calls, registered };
+  };
+
+  it('registers the page and sends exactly the first go to it', () => {
+    const { app, calls, registered } = install('?testhooks&harness=stable&level=high');
+    expect(registered.map(([name]) => name)).toEqual(['stableHarness']);
+    expect(typeof registered[0][1]).toBe('function');
+    app.go('menu');
+    app.go('settings');
+    app.go('ride', { mode: 'free' });
+    expect(calls).toEqual([
+      ['original', 'stableHarness', undefined],
+      ['original', 'settings', undefined],
+      ['original', 'ride', { mode: 'free' }],
+    ]);
+  });
+
+  it('does nothing without the parameter, without the hooks or with another value', () => {
+    for (const search of ['?testhooks', '?harness=stable', '?testhooks&harness=other', '']) {
+      const { app, calls, registered } = install(search);
+      expect(registered).toEqual([]);
+      app.go('menu');
+      expect(calls).toEqual([['original', 'menu', undefined]]);
+    }
+  });
+});
+
+describe('snapshotStable (STA-016a)', () => {
+  const info = (over = {}) => ({
+    state: { view: 'aisle', box: 1, selection: null, held: null, run: null },
+    veil: false,
+    switching: false,
+    lost: false,
+    level: 'medium',
+    careBusy: false,
+    ghostBusy: false,
+    moveInRunning: false,
+    boxes: [
+      { box: 1, condition: null, horse: { size: 'pony', open: ['hunger'] } },
+      { box: 2, condition: { n: 3 }, horse: null },
+    ],
+    names: ['Bella', null],
+    shown: [[], null],
+    fronts: [1, 0],
+    anchors: null,
+    buttons: [{ id: 'ride', rect: { x: 1, y: 2, width: 3, height: 4 }, disabled: false }],
+    ...over,
+  });
+  const debug = (over = {}) => ({
+    cameraMoving: false,
+    runPlaying: false,
+    horses: { 1: { saddled: false, blanketVisible: false, wet: false, hoof: false } },
+    boxes: { 1: { state: 'clean', hay: 1, water: 1 }, 2: { state: 'empty', hay: 0, water: 0 } },
+    assets: { requested: [], loaded: [], failed: [], pending: 0 },
+    ...over,
+  });
+
+  it('reports the fields of the screen and the scene', () => {
+    const snap = snapshotStable(info(), debug());
+    expect(snap).toMatchObject({ view: 'aisle', box: 1, settled: true, level: 'medium' });
+    expect(snap.horses).toEqual([
+      {
+        box: 1,
+        name: 'Bella',
+        size: 'pony',
+        open: ['hunger'],
+        shown: [],
+        saddled: false,
+        blanketVisible: false,
+        wet: false,
+        hoof: false,
+      },
+    ]);
+    expect(snap.boxes).toEqual([
+      { box: 1, state: 'clean', hay: 1, water: 1, front: 1 },
+      { box: 2, state: 'empty', hay: 0, water: 0, front: 0 },
+    ]);
+    expect(snap.buttons[0].id).toBe('ride');
+  });
+
+  it.each([
+    ['a veil', info({ veil: true }), debug()],
+    ['a scene switch', info({ switching: true }), debug()],
+    ['a camera glide', info(), debug({ cameraMoving: true })],
+    ['a run', info(), debug({ runPlaying: true })],
+    ['care in progress', info({ careBusy: true }), debug()],
+    ['a hand in motion', info({ ghostBusy: true }), debug()],
+    ['a move-in', info({ moveInRunning: true }), debug()],
+    ['no scene state', info(), null],
+  ])('is not settled with %s', (_name, i, d) => {
+    expect(snapshotStable(i, d).settled).toBe(false);
+  });
+
+  it('stays settled with a raised hoof, a wet coat and an idle horse', () => {
+    const d = debug({
+      horses: { 1: { saddled: false, blanketVisible: false, wet: true, hoof: true } },
+    });
+    const snap = snapshotStable(info(), d);
+    expect(snap.settled).toBe(true);
+    expect(snap.horses[0]).toMatchObject({ wet: true, hoof: true });
+  });
+
+  it('reports the stored open needs and the needs the screen shows (R38 of release 2)', () => {
+    const shown = snapshotStable(info({ shown: [['hunger'], null] }), debug()).horses[0];
+    expect(shown).toMatchObject({ open: ['hunger'], shown: ['hunger'] });
+    const hidden = snapshotStable(info(), debug()).horses[0];
+    expect(hidden).toMatchObject({ open: ['hunger'], shown: [] });
+    // a screen without the list shows what is stored
+    expect(snapshotStable(info({ shown: undefined }), debug()).horses[0].shown).toEqual(['hunger']);
+  });
+
+  it('is settled false and has no assets without a scene state', () => {
+    const snap = snapshotStable(info(), null);
+    expect(snap.assets).toBeNull();
+    expect(snap.boxes[0].state).toBeNull();
+  });
+});
+
+describe('stable hook with an open screen (STA-016a)', () => {
+  it('extends stable() and offers stableEnter and stableUnavailable', () => {
+    const calls = [];
+    const screenInfo = {
+      state: null,
+      veil: false,
+      switching: false,
+      lost: false,
+      level: 'low',
+      careBusy: false,
+      ghostBusy: false,
+      moveInRunning: false,
+      boxes: [],
+      names: [],
+      fronts: [],
+      anchors: null,
+      buttons: [],
+      restart: (entry, facts) => (calls.push(['restart', entry, facts]), true),
+      unavailable: (name) => calls.push(['unavailable', name]),
+    };
+    const target = {};
+    installTestHooks({
+      app: {
+        ...fakeApp({ stableScreen: { info: () => screenInfo } }),
+      },
+      store: { get: () => ({}) },
+      inputMode: {},
+      target,
+    });
+    const hooks = target.__zhfTest;
+    expect(hooks.stable().settled).toBe(false);
+    expect(hooks.stableEnter('menu', { a: 1 })).toBe(true);
+    expect(hooks.stableUnavailable('feed')).toBe(true);
+    expect(calls).toEqual([
+      ['restart', 'menu', { a: 1 }],
+      ['unavailable', 'feed'],
+    ]);
+  });
+
+  it('returns false without an open screen', () => {
+    const target = {};
+    installTestHooks({ app: fakeApp({}), store: { get: () => ({}) }, inputMode: {}, target });
+    expect(target.__zhfTest.stableEnter('menu')).toBe(false);
+    expect(target.__zhfTest.stableUnavailable('feed')).toBe(false);
+  });
+});
+
+describe('setLanguage hook (STA-016a)', () => {
+  it('switches the language of the app', () => {
+    const target = {};
+    installTestHooks({ app: fakeApp({}), store: { get: () => ({}) }, inputMode: {}, target });
+    const before = getLang();
+    const seen = [];
+    const off = onLangChange((lang) => seen.push(lang));
+    const other = before === 'de' ? 'en' : 'de';
+    target.__zhfTest.setLanguage(other);
+    expect(getLang()).toBe(other);
+    expect(seen).toEqual([other]);
+    off();
+    target.__zhfTest.setLanguage(before);
   });
 });

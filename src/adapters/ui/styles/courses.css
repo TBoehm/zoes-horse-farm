@@ -334,8 +334,20 @@
   .result-row[data-result='total'] {
     font-size: 0.95rem;
   }
+  /* four buttons ("To stable" since STA-021) stay in one row in German at 568 px, so that the
+     action row does not push up over the new badges; with a wide system font a label wraps inside
+     its button (between words, never inside one) instead of pushing a button into a second row */
   .panel-results .panel-actions {
+    flex-wrap: nowrap;
     margin-top: 6px;
+    gap: 6px;
+  }
+  .panel-results .panel-actions .btn {
+    flex: 0 1 auto;
+    min-width: min-content;
+    padding: 4px 9px;
+    font-size: 0.95rem;
+    line-height: 1.1;
   }
 }
 

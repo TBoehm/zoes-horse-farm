@@ -200,7 +200,8 @@ export class Loft {
 
 /**
  * Shell on a loft surface: grid (nu × nv) via map(su, sv) → [u, a], outer surface offset by
- * thickness(su, sv), inner surface by inset; edges closed. closedV: ring around the loft.
+ * thickness(su, sv), inner surface by inset (a number, or a function of (su, sv)); edges closed.
+ * closedV: ring around the loft.
  */
 export function buildShell(builder, loft, opts) {
   const { nu, nv, map, thickness, inset = 0.002, closedV = false, attrs = null } = opts;
@@ -221,7 +222,9 @@ export function buildShell(builder, loft, opts) {
       const w = weightsOf(u, a, base, su, sv);
       const th = thickness(su, sv);
       const po = base.clone().addScaledVector(nrm, th);
-      const pi = base.clone().addScaledVector(nrm, inset);
+      const pi = base
+        .clone()
+        .addScaledVector(nrm, typeof inset === 'function' ? inset(su, sv) : inset);
       ro.push(builder.vertex(po, w, attrs ? attrs(su, sv, true) : null));
       ri.push(builder.vertex(pi, w, attrs ? attrs(su, sv, false) : null));
     }
