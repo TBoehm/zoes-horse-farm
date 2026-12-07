@@ -7,6 +7,7 @@
 // stays focusable and on its place, but never calls its onTap (WCAG 1.4.1: more than colour).
 import { neighbourBox } from '../../../../domain/stable/boxes.js';
 import { h } from '../../dom.js';
+import { fitLabels } from '../../fit-text.js';
 import { t } from '../../i18n.js';
 import { ACTION_IDS } from './stable-layout.js';
 import { createIcon } from './stable-icons.js';
@@ -298,6 +299,8 @@ export function createStableHud({ root, onBack, onArrow, onAction }) {
   hud.append(nameEl, needsEl, fpsEl, ...Object.values(slotEls));
   root.append(hud);
 
+  const fitButtonLabels = () => fitLabels(hud, '.stable-btn-label', { container: '.stable-btn' });
+
   const SLOT_VIEWS = {
     strip: ['rideChoice', 'selection'],
     editor: ['editor'],
@@ -363,7 +366,10 @@ export function createStableHud({ root, onBack, onArrow, onAction }) {
     relabel() {
       own.relabel();
       for (const slot of Object.values(slots)) slot.relabel();
+      fitButtonLabels();
     },
+    /** Shrinks button labels that do not fit (a wide system font); call once the slots are filled. */
+    fitLabels: fitButtonLabels,
     dispose() {
       hud.remove();
     },

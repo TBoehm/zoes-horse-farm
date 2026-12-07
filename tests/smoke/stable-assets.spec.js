@@ -148,7 +148,8 @@ test.describe('stable texture files (STA-025a)', () => {
         page,
         browserName,
       }) => {
-        test.setTimeout(240_000);
+        // "high" on the software renderer of the CI machine is about five times slower than locally
+        test.setTimeout(420_000);
         const watch = watchPage(page, { allowBlockedMedia: true });
         await openGameMenu(page, test, browserName, { lang: 'en', save: manual(level) });
         await startFreeRide(page);
@@ -158,6 +159,9 @@ test.describe('stable texture files (STA-025a)', () => {
         const loaded = await gpuMemory(page);
         expect((await stableAssets(page)).failed).toEqual([]);
         await switchTo(page, 'arena');
+        // the reference page is closed first: two pages drawing at the same time on the software
+        // renderer of the CI machine take longer than the test may run
+        await page.close();
 
         // the same in a page whose media are blocked
         const blockedPage = await page.context().newPage();

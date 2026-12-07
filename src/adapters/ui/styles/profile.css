@@ -223,6 +223,18 @@
   display: none;
 }
 
+/* Low phone screens: the question and both buttons fit into the visible part of the settings list,
+   also with a wide system font */
+@media (max-height: 520px) {
+  .confirm-box {
+    padding: 6px 12px;
+  }
+  .confirm-box p {
+    margin: 0 0 8px;
+    line-height: 1.25;
+  }
+}
+
 /* Badges: only the grid scrolls, "Back" stays in view */
 .panel-badges {
   display: flex;

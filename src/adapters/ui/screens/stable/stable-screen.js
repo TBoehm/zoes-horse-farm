@@ -176,6 +176,8 @@ export function createStableScreen(ctx, params = {}) {
       open: horse ? presentHorse(horse, availability()).open : [],
     });
     places.show(state.view);
+    // after the places: they fill the slots (ride choice, editor) with their own buttons
+    hud.fitLabels();
     // the camera: aisle for the aisle and the steps without a horse in view, close for the rest
     const close = ['close', 'rideChoice', 'editor'].includes(state.view) && horse !== null;
     scene.setFocus(state.box, close ? 'close' : 'aisle', {
