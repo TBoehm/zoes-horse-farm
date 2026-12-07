@@ -25,6 +25,7 @@ function setup({ horse = HORSE, mode = 'edit', views = {} } = {}) {
   const state = { box: 2, editorMode: mode };
   const send = vi.fn();
   const setCare = vi.fn();
+  const careByBox = {};
   const horseViews = { [horse.box]: horse, ...views };
   const deps = {
     box: vi.fn(() => state.box),
@@ -34,14 +35,20 @@ function setup({ horse = HORSE, mode = 'edit', views = {} } = {}) {
       setAppearance: vi.fn(),
       horseView: vi.fn((box) => horseViews[box] ?? null),
     },
-    scene: { horse: vi.fn((box) => (horseViews[box] ? { setCare } : null)) },
+    scene: {
+      horse: vi.fn((box) => {
+        if (!horseViews[box]) return null;
+        careByBox[box] ??= box === horse.box ? setCare : vi.fn();
+        return { setCare: careByBox[box] };
+      }),
+    },
     flow: { state: () => state, send },
     reconcile: vi.fn(),
     t: (key) => key,
     h,
   };
   const editor = createAppearanceEditor(deps);
-  return { editor, slot, deps, added, registered, send, setCare, state };
+  return { editor, slot, deps, added, registered, send, setCare, careByBox, state };
 }
 
 const btn = (slot, name, value) =>
@@ -131,7 +138,7 @@ describe('appearance editor (head target)', () => {
     expect(setCare).toHaveBeenLastCalledWith({ head: 'camera' });
   });
 
-  it('asks again after a choice, because a size change rebuilds the horse', () => {
+  it('sets the target again after each choice, as a safeguard after the reconcile', () => {
     const { editor, slot, setCare } = setup();
     editor.open(slot);
     setCare.mockClear();
@@ -153,21 +160,24 @@ describe('appearance editor (head target)', () => {
 
   it('restores the target of the opened box even when the screen names another box', () => {
     const other = { ...HORSE, box: 3, open: ['hunger'] };
-    const { editor, slot, setCare, state } = setup({ views: { 3: other } });
+    const { editor, slot, setCare, careByBox, state } = setup({ views: { 3: other } });
     editor.open(slot);
     state.box = 3;
+    careByBox[3] = vi.fn();
     setCare.mockClear();
     editor.close();
     expect(setCare).toHaveBeenCalledExactlyOnceWith({ head: null });
+    expect(careByBox[3]).not.toHaveBeenCalled();
   });
 
   it('does nothing for a box without a horse', () => {
-    const { editor, slot, deps } = setup();
+    const { editor, slot, deps, setCare } = setup();
     deps.scene.horse.mockReturnValue(null);
     expect(() => {
       editor.open(slot);
       editor.close();
     }).not.toThrow();
+    expect(setCare).not.toHaveBeenCalled();
   });
 });
 

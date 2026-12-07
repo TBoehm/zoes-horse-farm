@@ -97,7 +97,7 @@ Pferd bestätigt es die Vorgaben mit einem Tipp auf „Weiter" oder ändert sie 
     ?-Button. In der Fassung „nach dem Einzug" legt dieses Ticket dort statt „Zurück" den Button
     „Weiter" an. Auch die Buttons der Größe legt dieses Ticket in diesem Platz an. Jeder Button
     bekommt eine Kennung; nur so erscheint er im Testhaken (`buttons`).
-  - Texte und Styles: Text `editor.continue` (DE und EN) im eigenen Abschnitt von `i18n/stable.js`;
+  - Texte und Styles: Texte `stable.editor.size` und `stable.editor.continue` (DE und EN; Namen nach STA-016a, siehe Mini-Spec) im eigenen Abschnitt von `i18n/stable.js`;
     die Bezeichnungen der Größen (`size.horse`, `size.pony`) gibt es seit STA-001. Styles für die
     Buttons der Größe und für „Weiter" im eigenen Abschnitt von `styles/stable.css`.
   - Eigene Smoke-Datei `tests/smoke/stable-appearance.spec.js`: Größe wählen aus der Nahansicht;
@@ -166,17 +166,18 @@ Testhaken; Bildschirmfotos kommen nur zusätzlich dazu.
   stable-appearance.spec.js).
 - [x] Nach einem Wechsel der Größe ist das ganze Pferd bzw. Pony weiter zu sehen; nichts ist
   abgeschnitten oder vom Bedienfeld verdeckt (Regel 36; Nachweis: Smoke stable-appearance.spec.js).
-- [x] Eine neue Fellfarbe oder ein neues Abzeichen ist sofort am Pferd in der Box zu sehen, bei
-  Pferd und Pony (Regel 11; Nachweis: Smoke stable-appearance.spec.js).
-- [x] Aus STA-013a übernommen (Koordinator-Entscheid 2026-12-06): Beim Ändern des Aussehens zeigt
+- [x] Eine neue Fellfarbe ist sofort am Pferd in der Box zu sehen, bei Pferd und Pony (Regel 11;
+  Nachweis: Smoke stable-appearance.spec.js).
+- [ ] Ein neues Kopfabzeichen ist sofort am Pferd in der Box zu sehen, bei Pferd und Pony (Regel 11;
+  Nachweis: Smoke stable-appearance.spec.js). Noch nicht erfüllt: Das Abzeichen wird gespeichert und
+  an das Pferd übergeben (Nachweis: Smoke, `stable-horses.test.js`), aber im Bild ist es nicht zu
+  sehen, solange der Kopf im Profil steht; siehe „Offene Punkte“ (Koordinator-Entscheidung).
+- [ ] Aus STA-013a übernommen (Koordinator-Entscheid 2026-12-06): Beim Ändern des Aussehens zeigt
   die Ansicht den Kopf des Pferdes bzw. Ponys so weit von vorn, dass Stern, Blesse und Schnippe im
   Bild zu erkennen sind, in jeder Box, auch in Box 1. Die Stall-Pferde stehen im Profil, und die
-  Abzeichen liegen auf der Stirnseite. Entscheidung 2026-12-07 (Mini-Spec „Abzeichen im Bild"): Eine
-  eigene Kamera-Pose genügt nicht (kein Sichtstrahl auf die Stirn in Box 1; Prüf-Skript
-  `facing.mjs`, Zahlen im Anhang der Mini-Spec); stattdessen verlangt „Aussehen/Name" das
-  Kopf-Ziel `camera` (Pferd dreht den Kopf zum Kind). Dieses Ticket setzt und löst das Ziel (Regel
-  11; Nachweis: Unit-Test appearance-editor.test.js „head target"). Sichtbar wird die Drehung mit
-  STA-011, dort als Kriterium eingetragen (Koordinator); siehe „Offene Punkte".
+  Abzeichen liegen auf der Stirnseite; dafür darf dieses Ticket eine eigene Kamera-Pose in
+  stable-camera.js ergänzen (Regel 11; Nachweis: Unit-Test stable-camera.test.js mit Sichtstrahl
+  auf die Stirn und Smoke stable-appearance.spec.js). Noch nicht erfüllt; siehe „Offene Punkte“.
 - [x] Der Name darf 1 bis 16 Zeichen lang sein; Leerzeichen am Anfang und Ende werden entfernt. Eine
   danach leere oder zu lange Eingabe wird nicht gespeichert: Das Pferd behält den letzten gültigen
   Namen, auch wenn das Kind danach „Zurück" bzw. „Weiter" tippt (Regel 11, SRT-Regel 43; Nachweis:
@@ -261,9 +262,11 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
   horse of a full stable …" + Unit „appearance editor (version "edit")", `appearanceOptions`.
 - Pony kleiner, Pferd wieder groß, ganzes Pferd sichtbar: Smoke „Pony is smaller at once …" und
   „Look/Name at 640 x 400 / 568 x 320".
-- Fellfarbe/Abzeichen sofort am Pferd: Smoke „a new coat shows on the horse and on the pony at
-  once"; Abzeichen: gespeichert (Smoke) und an das Pferd übergeben (`stable-horses.test.js`).
-- Kopf-Ziel für die Abzeichen: Unit „appearance editor (head target)".
+- Fellfarbe sofort am Pferd: Smoke „a new coat shows on the horse and on the pony at once".
+  Abzeichen im Bild: nicht belegt (offen); belegt ist nur: gespeichert (Smoke) und an das Pferd
+  übergeben (`stable-horses.test.js`).
+- Kopf-Ziel `camera` gesetzt und gelöst: Unit „appearance editor (head target)". Das belegt nicht,
+  dass die Abzeichen im Bild zu sehen sind (offen).
 - Name 1–16, getrimmt, ungültig nicht gespeichert: Smoke „the name is trimmed …" + Unit
   „appearance editor (name)"; sofort gespeichert, Neuladen: Smoke „every change is saved at once and
   survives a reload"; jederzeit, jedes Pferd, Bedürfnisse: Smoke „all four entries can be changed …".
@@ -276,8 +279,20 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
   `i18n`-Tests (Schlüssel DE = EN).
 
 ## Offene Punkte
-- Kopfabzeichen im Bild: sichtbar erst mit der Kopfdrehung zum Kind (STA-011); Sichtstrahl-Nachweis
-  dort (Release-2-Zeile R11 in der Architektur).
+- Wartet auf die Entscheidung des Koordinators (blockiert die zwei offenen Kriterien oben):
+  Kopfabzeichen im Bild. Befund: Eine Kamera-Pose genügt nicht (Messung im Anhang der Mini-Spec);
+  „Aussehen/Name" setzt deshalb das Kopf-Ziel `camera`, aber die Kopfbewegung kommt erst mit STA-011
+  (Release-2-Zeile R11 in der Architektur). Das Kriterium „Sichtlinie zur Stirn in jeder Box, auch
+  Box 1" steht in keinem Kriterium von STA-011. Der Koordinator entscheidet datiert hier:
+  Verschiebung nach STA-011 mit neuem Kriterium dort (dann die zwei Kriterien als verschoben
+  markieren) oder eine Lösung in diesem Ticket (z. B. kleines Stirn-Bild je Abzeichen-Button).
+- Pony wirkt nach der Wahl durch die Kamerafahrt (STA-013a) im Bild fast so groß wie das Pferd; nur
+  gegenüber Krippe und Wand ist es klar kleiner. Für Zoes Tablet-Abnahme; bei Bedarf feste
+  Kameradistanz in „Aussehen/Name" (STA-013a/STA-015).
+- Bei 568 × 320 Pixeln liegen fast alle Wahl-Buttons unter dem sichtbaren Rand, und kein Hinweis
+  zeigt das Scrollen an (Liste von STA-016a, durch die Größen-Gruppe verschärft). Geschmacksfrage:
+  halbe Reihe sichtbar lassen oder kleiner Pfeil „mehr unten".
+- „Weiter" nutzt den Winkel-Pfeil (`next`), „Zurück" einen Pfeil mit Schaft; leicht uneinheitlich.
 - Optik von Pferd und Pony in „Aussehen/Name" (Bilder liegen im Scratch-Ordner): Abnahme durch Zoe
   am Tablet.
 
@@ -311,7 +326,7 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (zwei offen, siehe „Offene Punkte“)
 - [ ] Quality Gates grün, Review ohne blocker/major
 - [x] Konzept/Doku nachgezogen
 - [ ] PR/MR gemerged

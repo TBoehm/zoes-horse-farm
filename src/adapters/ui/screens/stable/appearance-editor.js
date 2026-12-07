@@ -29,7 +29,8 @@ export function createAppearanceEditor(deps) {
   let openBox = null;
 
   // The horse of the opened box looks at the child (`head`: 'camera') or goes back to the target
-  // of the stock. A size change rebuilds the horse, so the target is set again after each choice.
+  // of the stock. The target is set again after each reconcile as a safeguard; the reconcile keeps
+  // the head target of the horse itself, so this is not required today.
   const setHead = (head) => deps.scene?.horse(openBox)?.setCare({ head });
   const stockHead = () => {
     const horse = service.horseView(openBox);

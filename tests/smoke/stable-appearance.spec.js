@@ -100,7 +100,7 @@ const choice = (page, name, value) => page.locator(`[data-name="${name}"][data-v
 const field = (page) => page.locator('[data-field="horseName"]');
 const savedHorse = async (page, box) => (await storeSection(page, 'stable')).horses[box];
 const nameOf = async (page, box) => (await snap(page)).horses.find((h) => h.box === box)?.name;
-const luminanceCss = (css) => {
+const parseCssColor = (css) => {
   const [r, g, b] = css.match(/\d+(\.\d+)?/g).map(Number);
   return {
     r,
@@ -118,6 +118,13 @@ const rectsOverlap = (a, b) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 const pointIn = (rect, p) =>
   p.x >= rect.x && p.x <= rect.x + rect.width && p.y >= rect.y && p.y <= rect.y + rect.height;
+
+/** Mean brightness at `point` after choosing `coat` (the frame with the new coat comes second). */
+const brightnessWithCoat = async (page, point, coat) => {
+  await choice(page, 'coat', coat).click();
+  await brightnessAt(page, point);
+  return brightnessAt(page, point);
+};
 
 /** The values that are marked in the group `name`. */
 const checkedIn = (page, name) =>
@@ -235,7 +242,7 @@ async function expectWholeHorse(page, width, height) {
   }
 }
 
-const save = async (page, path) => {
+const savePicture = async (page, path) => {
   if (PICTURES) await page.screenshot({ path: `${PICTURES}/${path}.png` });
 };
 
@@ -287,7 +294,7 @@ test.describe('Look/Name from the close view', () => {
     await openEditor(page, 1);
     await expectWholeHorse(page, 640, 400);
     const horseHeight = relativeHeight((await snap(page)).anchors);
-    await save(page, 'horse');
+    await savePicture(page, 'horse');
     await choice(page, 'size', 'pony').click();
     await settled(page);
     let s = await snap(page);
@@ -302,7 +309,7 @@ test.describe('Look/Name from the close view', () => {
       marking: 'star',
       size: 'pony',
     });
-    await save(page, 'pony');
+    await savePicture(page, 'pony');
     await choice(page, 'size', 'horse').click();
     await settled(page);
     s = await snap(page);
@@ -326,17 +333,12 @@ test.describe('Look/Name from the close view', () => {
       await choice(page, 'size', size).click();
       await settled(page);
       const { pet } = (await snap(page)).anchors;
-      const brightnessWith = async (coat) => {
-        await choice(page, 'coat', coat).click();
-        await brightnessAt(page, pet); // the frame with the new coat is on the canvas after this one
-        return brightnessAt(page, pet);
-      };
-      const dark = await brightnessWith('black');
-      const light = await brightnessWith('palomino');
+      const dark = await brightnessWithCoat(page, pet, 'black');
+      const light = await brightnessWithCoat(page, pet, 'palomino');
       expect(dark, `${size}: a black horse is dark`).toBeLessThan(0.25);
       expect(light - dark, `${size}: a palomino is clearly brighter`).toBeGreaterThan(0.2);
     }
-    // the marking is saved at once (its picture needs the head turn of STA-011)
+    // the marking is saved at once (its picture is open, see the ticket: head turn of STA-011)
     await choice(page, 'marking', 'snip').click();
     expect((await savedHorse(page, 1)).marking).toBe('snip');
   });
@@ -441,7 +443,7 @@ test.describe('Look/Name from the close view', () => {
     });
     expect(style.border).toBeGreaterThanOrEqual(2);
     expect(style.borderStyle).toBe('solid');
-    const bg = luminanceCss(style.background);
+    const bg = parseCssColor(style.background);
     expect(Math.min(bg.r, bg.g, bg.b), 'a light background').toBeGreaterThan(200);
     expect(style.text).toBe('Back');
     await choice(page, 'size', 'horse').click();
@@ -465,12 +467,17 @@ test.describe('Look/Name from the close view', () => {
     test.setTimeout(600_000);
     await openStable(page, { save: fullSave() });
     // typing the default name of the language is no own name
-    for (const box of [2, 3, 4, 5, 6, 7, 8]) {
+    for (const box of [1, 2, 3, 4, 5, 6, 7, 8]) {
       await openEditor(page, box);
       await field(page).fill('Zed');
       await expect.poll(async () => (await savedHorse(page, box)).name).toBe('Zed');
       await field(page).fill(defaultNameOf('en', box));
       await expect.poll(async () => (await savedHorse(page, box)).name).toBeNull();
+      if (box === 1) {
+        // the start horse gets its own name back, which differs from the English default
+        await field(page).fill('Blitz');
+        await expect.poll(async () => (await savedHorse(page, box)).name).toBe('Blitz');
+      }
       await press(page, 'editorBack');
       await viewIs(page, 'close');
       await press(page, 'back');
@@ -557,8 +564,8 @@ test.describe('Look/Name after a move-in', () => {
       const cs = getComputedStyle(el);
       return { bg: cs.backgroundColor, color: cs.color, text: el.textContent.trim() };
     });
-    const bg = luminanceCss(css.bg);
-    const ink = luminanceCss(css.color);
+    const bg = parseCssColor(css.bg);
+    const ink = parseCssColor(css.color);
     expect(bg.g, 'green dominates').toBeGreaterThan(bg.r);
     expect(bg.g).toBeGreaterThan(bg.b);
     expect(contrastRatio(bg.hex, ink.hex)).toBeGreaterThanOrEqual(4.5);
@@ -566,13 +573,8 @@ test.describe('Look/Name after a move-in', () => {
     expect(watch.errors).toEqual([]);
     // the palomino is on the horse: a black coat at its neck is clearly darker (and back again)
     const { pet } = s.anchors;
-    const brightnessWith = async (coat) => {
-      await choice(page, 'coat', coat).click();
-      await brightnessAt(page, pet);
-      return brightnessAt(page, pet);
-    };
-    const light = await brightnessWith('palomino');
-    const dark = await brightnessWith('black');
+    const light = await brightnessWithCoat(page, pet, 'palomino');
+    const dark = await brightnessWithCoat(page, pet, 'black');
     expect(light - dark, 'the palomino is clearly brighter than black').toBeGreaterThan(0.2);
   });
 
