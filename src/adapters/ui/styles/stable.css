@@ -390,6 +390,24 @@
 /* STA-020: box and after the ride */
 
 /* STA-021: ride choice */
+.stable-slot-strip:has(> .stable-btn-ride) {
+  container-type: size;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stable-slot-strip > .stable-btn-ride {
+  flex: 1 1 0;
+  min-width: 64px;
+  min-height: 64px;
+}
+
+@container (aspect-ratio < 1) {
+  .stable-slot-strip > .stable-btn-ride {
+    flex-basis: 100%;
+  }
+}
 
 /* STA-022a: move-in without animation */
 

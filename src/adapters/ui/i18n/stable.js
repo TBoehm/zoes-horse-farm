@@ -52,6 +52,12 @@ export default {
     // STA-020: box and after the ride
 
     // STA-021: ride choice
+    'stable.ride.title': 'Wie möchtest du reiten?',
+    'stable.ride.free': 'Freier Modus',
+    'stable.ride.course': 'Parcours',
+    'results.toStable': 'Zum Stall',
+    'pause.toStable': 'Zum Stall',
+    'courses.bestHorse': 'mit {name}',
 
     // STA-022a: move-in without animation
 
@@ -111,6 +117,12 @@ export default {
     // STA-020: box and after the ride
 
     // STA-021: ride choice
+    'stable.ride.title': 'How do you want to ride?',
+    'stable.ride.free': 'Free Riding',
+    'stable.ride.course': 'Courses',
+    'results.toStable': 'To stable',
+    'pause.toStable': 'To stable',
+    'courses.bestHorse': 'with {name}',
 
     // STA-022a: move-in without animation
 
