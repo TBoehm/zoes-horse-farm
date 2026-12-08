@@ -23,10 +23,13 @@ const TOAST_MARGIN = 8;
  */
 export function toastArea(layout) {
   const { free } = layout;
+  // during the move-in the welcome text sits at the bottom: the toast stays above its card
+  const aboveSlot =
+    layout.view === 'moveIn' && layout.slot ? layout.height - layout.slot.y + TOAST_MARGIN : 0;
   return {
     x: free.x + free.width / 2,
     maxWidth: Math.max(0, free.width - 2 * TOAST_MARGIN),
-    bottom: Math.max(0, layout.height - (free.y + free.height)),
+    bottom: Math.max(0, layout.height - (free.y + free.height), aboveSlot),
   };
 }
 

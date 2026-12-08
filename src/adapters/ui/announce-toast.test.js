@@ -16,7 +16,7 @@ import { hueOf } from './screens/stable/stable-icons.js';
 
 registerStrings(stableStrings);
 
-describe('badge toast stacking', () => {
+describe('announce toast stacking', () => {
   it('shows every toast in its own slot while there is room', () => {
     expect(toastSlots(2, 3)).toEqual([
       { index: 0, visible: true },
@@ -34,7 +34,7 @@ describe('badge toast stacking', () => {
   });
 });
 
-describe('badge toast stack offsets', () => {
+describe('announce toast stack offsets', () => {
   it('puts each toast above the previous ones, with a small gap', () => {
     expect(stackOffsets([44, 44, 60], 6)).toEqual([0, 50, 100]);
   });
@@ -48,7 +48,7 @@ describe('badge toast stack offsets', () => {
   });
 });
 
-describe('badge toast placement between the touch controls', () => {
+describe('announce toast placement between the touch controls', () => {
   it('is centred in the gap and limited to its width minus the margins', () => {
     // joystick ends at 154, the buttons start at 370 (568 px wide phone)
     expect(toastGap(154, 370, { margin: 8, minWidth: 100 })).toEqual({ x: 262, maxWidth: 200 });

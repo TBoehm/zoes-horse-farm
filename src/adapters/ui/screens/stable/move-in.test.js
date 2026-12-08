@@ -337,7 +337,7 @@ describe('move-in: announcement in the stable (rule 24)', () => {
     moveIn.dispose();
   });
 
-  it('dispose removes the area: later toasts use the default placement', () => {
+  it('dispose unregisters the care listener: no toast afterwards', () => {
     const s = setup({ view: 'close' });
     const moveIn = createMoveIn(s.deps);
     moveIn.dispose();
@@ -370,6 +370,18 @@ describe('toastArea', () => {
     const layout = stableLayout({ width: 640, height: 400, view: 'editor' });
     const area = toastArea(layout);
     expect(area.x - area.maxWidth / 2).toBeGreaterThanOrEqual(layout.slot.x + layout.slot.width);
+  });
+
+  it('stays above the text slot of the move-in', () => {
+    for (const [width, height] of [
+      [1024, 768],
+      [568, 320],
+    ]) {
+      const layout = stableLayout({ width, height, view: 'moveIn' });
+      const area = toastArea(layout);
+      const toastBottomY = layout.height - area.bottom;
+      expect(toastBottomY).toBeLessThanOrEqual(layout.slot.y);
+    }
   });
 
   it('never has a negative width', () => {

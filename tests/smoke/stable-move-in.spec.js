@@ -834,6 +834,41 @@ test.describe('new horses in the stable and the sequence (STA-022b)', () => {
     expect(watch.errors).toEqual([]);
   });
 
+  test('S8b a toast that is still shown at the start of the move-in stays clear of the welcome text', async ({
+    page,
+  }) => {
+    test.setTimeout(420_000);
+    const watch = watchPage(page);
+    await openStable(page, stableSave({ thirst: true }));
+    await viewIs(page, 'aisle');
+    await settled(page);
+    await openClose(page);
+    await press(page, 'feed');
+    await page.waitForFunction(() => window.__zhfTest.stable()?.selection === 'feed', null, WAIT);
+    await settled(page);
+    await press(page, 'water');
+    const trough = (await snap(page)).anchors.trough;
+    await page.mouse.move(trough.x, trough.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    const toast = newHorseToast(page);
+    await toast.waitFor();
+    // Back twice within the life of the toast: the move-in starts while it is still shown
+    await press(page, 'back');
+    await page.waitForFunction(() => window.__zhfTest.stable()?.selection === null, null, WAIT);
+    await press(page, 'back');
+    await viewIs(page, 'moveIn');
+    const text = page.locator('.stable-move-in-text');
+    await text.waitFor();
+    if ((await toast.count()) > 0) {
+      const toastBox = await toast.boundingBox();
+      const textBox = await text.boundingBox();
+      if (toastBox && textBox)
+        expect(apart(toastBox, textBox), 'toast and welcome text').toBe(true);
+    }
+    expect(watch.errors).toEqual([]);
+  });
+
   test('S9 the dry walk announces the horse at its start; Back cancels without a move-in; the mark survives "Ride" and the menu', async ({
     page,
   }) => {

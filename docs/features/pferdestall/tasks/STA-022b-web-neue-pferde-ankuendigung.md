@@ -461,6 +461,19 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 - 2026-12-08: Bei Verlust der 3D-Darstellung in der zufriedenen Reaktion endet der Schritt sofort; die
   Reaktion selbst wird nicht von `move-in.js` abgebrochen (`care.cancel` gehört nicht zu den `deps`). Der
   Wechsel der Ansicht zum Editor (`moveInDone`) beendet sie danach über `cancelPetting()` im Stall-Bildschirm.
+- 2026-12-08 (Runde 2, Smartphone und Optik, medium oder kleiner, für Zoes Tablet-Abnahme):
+  - Während der zufriedenen Reaktion verdeckt die Blase „Ich bin zufrieden" Kopf und Hals des neuen
+    Pferdes; es steht großteils hinter der halben Wand. Mögliche Abhilfe: Blase neben oder über den
+    Kopf, Box höher oder näher einrahmen (STA-016b / STA-013b).
+  - Smartphone (568 × 320, Touch): die gestapelten Einblendungen (Auszeichnung und neues Pferd) decken
+    beim freien Ritt etwa 3 s Pferd und Reiter ab. Möglich: oben mittig anzeigen oder nur eine
+    Einblendung zugleich bei Touch-Steuerung.
+  - Smartphone: die Zeilen der neuen Pferde stehen auf dem Ergebnis bei 568 × 320 klein (10,9 px);
+    ggf. auf etwa 0,75 rem und zwei Zeilen erhöhen.
+  - Das Zeichen am Menüeintrag ist klein (26 px) und sitzt auf dem Smartphone nahe am Nachbareintrag;
+    ggf. 32–36 px und innen am rechten Ende verankern.
+  - `menu.js` kennt den Eintrag `stable` fest; ein optionales `mark(ctx)` am Menüeintrag (z. B. mit
+    STA-024) würde das Wissen nach `stable/register.js` verlegen.
 - 2026-12-08: Optik des Symbols „neues Pferd" (Pferdekopf mit Stern), des Punkts am Menüeintrag und des
   Einzugs-Texts sind Geschmackssache und werden von Zoe am Tablet abgenommen.
 

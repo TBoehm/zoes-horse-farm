@@ -162,4 +162,7 @@ Einblendung) 29 s, S8 27 s, S9 25 s. Der `@variant`-Test von S3 (568 × 320) lä
   `stable.bubble.enjoysPet` aus (der Wortlaut der Ankündigung steht im Ticket). Der Willkommenstext `stable.moveIn` hat kein „!".
 - `.new-horses` ist eine einzelne Reihe, deren Chips sich die Breite teilen und deren Text umbricht (Rundenfund 1: auf
   568 × 320 reichte die frühere Reihe mit umbrechenden Chips nicht). Dazu sind Tabelle und Abstände der Ergebnisanzeige bei
-  `max-height: 520px` etwas enger.
+  `max-height: 520px` etwas enger, nur für Ergebnisse mit neuem Pferd (`:has(.new-horses)`, in `stable.css`;
+  `courses.css` bleibt unverändert, Runde 2).
+- Runde 2: Eine noch sichtbare Einblendung „Neues Pferd" bleibt im Einzug über dem Textfeld
+  (`toastArea` nutzt `slot.y` der Ansicht `moveIn`); Nachweis: `move-in.test.js` und Smoke S8b.

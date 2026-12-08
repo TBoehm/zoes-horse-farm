@@ -368,9 +368,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     (Abwürfe, Verweigerungen, Zeitfehler), Sterne, ob es eine neue Bestleistung ist, neu erhaltene
     Auszeichnungen (nur die bei Rittende vergebenen, Regel 49), neue Pferde (Stall-Regel 26: je
     Pferd eine Zeile „Ein neues Pferd zieht in deinen Stall ein!", ohne Namen und Box) und die
-    Optionen „Nochmal" (führt zur Vorstart-Karte desselben Parcours), „Nächster Parcours" (falls freigeschaltet), „Zur Auswahl"
-    und „Zum Stall" (Nahansicht des gerittenen Pferdes). Der Pferdename ist der des Pferdes, das den
-    Ritt gemacht hat.
+    Optionen „Nochmal" (führt zur Vorstart-Karte desselben Parcours), „Nächster Parcours" (falls
+    freigeschaltet), „Zur Auswahl" und „Zum Stall" (Nahansicht des gerittenen Pferdes). Der
+    Pferdename ist der des Pferdes, das den Ritt gemacht hat.
     Der erste beendete Ritt eines Parcours ist immer eine neue Bestleistung.
 36. Sterne: 3 Sterne = 0 Fehler (inklusive Zeitfehler), 2 Sterne = 1 bis 4 Fehler, 1 Stern =
     beendet mit mehr als 4 Fehlern. Je Parcours zählt die beste je erreichte Sternzahl.

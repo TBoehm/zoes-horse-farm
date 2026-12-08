@@ -659,8 +659,27 @@
 
 @media (max-height: 520px) {
   .new-horses {
-    grid-area: horses;
     margin-top: 0;
+  }
+  /* phone: results with new horses get a tighter layout so that everything still fits without
+     scrolling (scoped, other results keep the layout of courses.css) */
+  .panel-results .results-body:has(.new-horses) {
+    row-gap: 2px;
+  }
+  .results-body:has(.new-horses) .new-badges h3 {
+    font-size: 0.85rem;
+    line-height: 1.1;
+  }
+  .results-body:has(.new-horses) .result-table {
+    gap: 2px;
+  }
+  .results-body:has(.new-horses) .result-row {
+    padding: 1px 10px;
+    font-size: 0.88rem;
+    line-height: 1.2;
+  }
+  .panel-results:has(.new-horses) .panel-actions {
+    margin-top: 4px;
   }
   .new-horse {
     gap: 4px;
