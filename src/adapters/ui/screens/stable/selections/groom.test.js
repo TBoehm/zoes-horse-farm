@@ -595,7 +595,8 @@ describe('createSelection', () => {
     });
 
     it('close puts the hoof down, a second close does nothing more', () => {
-      env.gestureEmitter.emit('stroke', { target: hit('hoofFL') });
+      env.gestureEmitter.emit('tap', { target: hit('hoofFL') });
+      expect(env.stableHorse.kept.hoof, 'raised first').toBe('hoofFL');
       selection.close();
       expect(env.stableHorse.kept.hoof).toBe(null);
       const before = raisedCalls().length;
@@ -605,7 +606,8 @@ describe('createSelection', () => {
     });
 
     it('dispose of an open selection puts the hoof down', () => {
-      env.gestureEmitter.emit('stroke', { target: hit('hoofFL') });
+      env.gestureEmitter.emit('tap', { target: hit('hoofFL') });
+      expect(env.stableHorse.kept.hoof, 'raised first').toBe('hoofFL');
       selection.dispose();
       expect(env.stableHorse.kept.hoof).toBe(null);
     });
