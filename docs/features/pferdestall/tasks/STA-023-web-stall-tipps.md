@@ -281,7 +281,7 @@ lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich da
 - [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist der ?-Button nicht verdeckt und verdeckt
   selbst keinen anderen Button, keine Körperstelle aus Regel 19, nicht das Maul, nicht die Tränke
   und nicht die Box; das gilt für Pferd und Pony (Regel 36; Nachweis: Smoke stable-help.spec.js bei
-  568 × 320 über buttons und spots im Testhaken). (Nachweis: H15 (Tablet); H16 (@variant, nur CI); Ticket-Gate 2026-12-08 grün)
+  568 × 320 über buttons und spots im Testhaken). (Nachweis: H8, H15 auf dem Tablet im Ticket-Gate 2026-12-08 grün; H16 bei 568 × 320 mit Tag `@variant` läuft nur in GitHub CI, lokal gleichwertig nachgestellt mit dem Prüf-Skript `variant-check.mjs` (Scratch, Gasse Box 1, Nahansicht Pferd Box 1 und Pony Box 3), grün)
 
 ### Übersicht aus dem Hauptmenü, beim ersten Start und aus der Pause
 - [x] Die Übersicht, die über „Bedienungs-Tipps" im Hauptmenü geöffnet wird, hat einen Umschalter
@@ -326,7 +326,7 @@ lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich da
 - [x] „Verstanden" und alle Umschalter sind mindestens 44 × 44 Pixel groß. Bis hinunter zu 568 × 320
   Pixeln im Querformat ist keiner dieser Buttons verdeckt, und keiner braucht Scrollen; das gilt im
   Stall und in der Übersicht aus dem Hauptmenü (Regel 36, SRT-Regel 10; Nachweis: Smoke
-  stable-help.spec.js und Smoke help.spec.js bei 568 × 320). (Nachweis: H15, H16, M6 (@variant, nur CI); Ticket-Gate 2026-12-08 grün)
+  stable-help.spec.js und Smoke help.spec.js bei 568 × 320). (Nachweis: H15 auf dem Tablet im Ticket-Gate 2026-12-08 grün; H16 und M6 bei 568 × 320 mit Tag `@variant` laufen nur in GitHub CI, lokal gleichwertig nachgestellt mit dem Prüf-Skript `variant-check.mjs` (Scratch, Stall-Tipps von selbst und über den ?-Button, Übersicht aus dem Hauptmenü in beiden Abschnitten und beiden Eingabearten), grün)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 6, 8, 18, 20, 21, 22, 23, 32, 33, 35, 36, 37;
@@ -365,8 +365,8 @@ lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich da
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major (Gates grün; Review steht aus)
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: Ticket-Gate 2026-12-08 grün; Smartphone-Varianten H16/M6 per Prüf-Skript `variant-check.mjs` nachgestellt, grün)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Ticket-Gate 2026-12-08 grün – Lint, Format, Unit-Tests, Build, Smoke colors.spec.js, help.spec.js, stable-help.spec.js; 2 Review-Runden durch frische Opus-Reviewer (Code, Standards, Optik), danach 0 blocker/major offen)
 - [x] Konzept/Doku nachgezogen (Nachweis: SRT-Konzept Regel 56, Architektur-Absatz STA-023, Mini-Spec `docs/specs/pferdestall/STA-023-stall-tipps.md`)
 - [ ] PR/MR gemerged
 
