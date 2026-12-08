@@ -446,7 +446,7 @@
 
 /* STA-019: grooming */
 
-/* chosen: pressed in (inset shadow, one step down) with a thick amber frame; the label stays */
+/* chosen: pressed in (inset shadow, one step down) with an amber frame colour; the label stays */
 .stable-slot-strip[data-selection='groom'] > .stable-btn[aria-pressed='true'] {
   background: var(--c-choice-on);
   color: var(--c-choice-on-ink);
@@ -456,7 +456,8 @@
 }
 
 /* suggested: a triangle mark at the top middle and a double outline (never dashed: that is the
-   greyed-out look); done: a round tick mark at the top right; all marks lie inside the button */
+   greyed-out look); done: a round tick mark at the top right; the triangle and the tick lie inside the button, the
+   double outline sits just outside it */
 .stable-slot-strip[data-selection='groom'] > .stable-btn[data-suggested='true'] {
   outline: 4px double var(--c-brand);
   outline-offset: 1px;

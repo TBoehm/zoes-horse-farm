@@ -1803,14 +1803,19 @@ Festlegungen zum Putzen (STA-019, Mini-Spec `docs/specs/pferdestall/STA-019-putz
 die feste Schnittstelle bleibt unverändert):
 
 - `selections/groom.js` nutzt aus `deps` nur `box`, `horse`, `flow`, `scene` (`horse(box).setCare({ hoof })`,
-  `project`), `care.run`, `pointer` (`on('down')`, `registerDragStart`), `gesture.on`, `ghost`
+  `project`, `spotPoints`), `care.run`, `pointer` (`on('down')`, `registerDragStart`), `gesture.on`, `ghost`
   (`stroke`, `cancel`) und `t`. Buttons im Platz `strip`: Kennung = `ToolId` in der Reihenfolge
   `TOOLS`, Symbol gleichen Namens, Text `stable.item.<ToolId>`; Zustände als `aria-pressed`
   (gewählt), `data-suggested`, `data-done` (je `"true"|"false"`), Optik nur im Abschnitt STA-019
   von `stable.css`.
 - Reine Exporte neben `createSelection`: `toolStates(view, held)`, `tapStrokes(grooming, tool,
-  spot)` (übrige Striche der Stelle, mindestens 1) und `hoofAfter(raised, event)` (Huf-Regel: Treffer
-  des Hufkratzers an einem Huf hebt ihn; anderes Werkzeug und Schließen der Auswahl setzen ab).
+  spot)` (übrige Striche der Stelle, mindestens 1) `hoofAfter(raised, event)` (Huf-Regel: Treffer
+  des Hufkratzers an einem Huf hebt ihn; anderes Werkzeug und Schließen der Auswahl setzen ab) und
+  `ghostPointOf(scene, box, spot, point)` (Punkt des Spiel-Symbols: an einem Huf folgt es dem Huf über
+  `scene.spotPoints`, sonst oder ohne Treffer der Weltpunkt des Tipps). Ein Hufkratzer-Zug über einen
+  Huf hebt den Huf erst am Ende des Zuges (`drop`), nicht unter dem Finger; ein abgebrochener Zug
+  (`cancel`) hebt nichts; ein neuer Druck, `lost` und `cancelRun` verwerfen einen offenen Zug. Ein Tipp
+  hebt sofort. `platform/test-hooks.js` bleibt unverändert (STA-019 braucht kein neues Feld).
 - Ein Druck auf einen Werkzeug-Button und `close()` beenden einen Spiel-Strich (`ghost.cancel()`);
   `care.cancel()` ruft die Datei nicht. Striche zählen unabhängig von `care.busy`.
 

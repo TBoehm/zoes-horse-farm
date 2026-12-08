@@ -390,8 +390,13 @@ Erreichbarkeit der 14 Stellen und das Telefon (568 × 320). Die reinen Teile (`t
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
   `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020.
 - Hufkratzer: Ein Zug über einen Huf zählt alle Striche für diesen Huf, auch wenn der Huf nach dem
-  ersten Strich nach oben wandert (Entscheid Review-Runde 1, Variante a; Test in `groom.test.js`,
+  ersten Strich nach oben wandert (Entscheid Review-Runde 1, 2026-12-08, Variante a; Test in `groom.test.js`,
   Smoke `stable-groom.spec.js`). Das Symbol des Spiels folgt beim Antippen dem angehobenen Huf.
+- Review-Runde 2 (2026-12-08): Schmutz-Optik (STA-010, nicht dieses Ticket): ein ganz schmutziges Pferd
+  wirkt gleichmäßig braun, saubere Stellen zeigen eine harte Kante zur Nachbarstelle; Vorschlag:
+  kräftigere Schlammflecken bei `freshGrooming` und weicher Übergang. Zoe schaut am Tablet.
+- Review-Runde 2: Das Wort „Kardätsche" bricht bei 64 px nach „Kar-"; der Haken „fertig" berührt beim
+  Hufkratzer-Symbol die Klinge. Beides Geschmacksfragen für Zoe (Haken evtl. 2 px weiter in die Ecke).
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

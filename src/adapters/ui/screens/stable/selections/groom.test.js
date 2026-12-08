@@ -463,8 +463,17 @@ describe('createSelection', () => {
       expect(env.scene.project).toHaveBeenCalledWith({ x: 9, y: 8, z: 7 });
       env.scene.spotPoints = vi.fn(() => ({ hoofFL: null }));
       env.scene.project.mockClear();
-      point();
-      expect(env.scene.project).toHaveBeenCalledWith({ x: 3, y: 4, z: 5 });
+      for (let i = 0; i < 4; i++) point(); // the hoof is searched again only every few calls
+      expect(env.scene.project).toHaveBeenLastCalledWith({ x: 3, y: 4, z: 5 });
+    });
+
+    it('does not search the points of all spots on every call of the getter', () => {
+      choose('hoofPick');
+      env.scene.spotPoints = vi.fn(() => ({ hoofFL: { x: 9, y: 8, z: 7 } }));
+      env.gestureEmitter.emit('tap', { target: hit('hoofFL') });
+      const [point] = env.ghost.stroke.mock.calls[0];
+      for (let i = 0; i < 8; i++) point();
+      expect(env.scene.spotPoints.mock.calls.length).toBeLessThanOrEqual(3);
     });
   });
 
@@ -496,6 +505,21 @@ describe('createSelection', () => {
       env.gestureEmitter.emit('cancel', { strokes: 1 });
       env.gestureEmitter.emit('drop', { strokes: 0 });
       expect(env.stableHorse.kept.hoof).toBe('hoofHR');
+    });
+
+    it('a wipe whose drop never arrives lifts nothing in a later wipe (lost, run, new press)', () => {
+      for (const end of [
+        () => selection.notify({ type: 'lost' }),
+        () => selection.notify({ type: 'cancelRun' }),
+        () => env.pointerEmitter.emit('down', { x: 1, y: 1 }),
+      ]) {
+        env.stableHorse.calls.length = 0;
+        wipeOn('hoofFL');
+        end();
+        wipeOn('croup');
+        drop();
+        expect(hoofCalls()).toEqual([]);
+      }
     });
 
     it('a stroke on another spot lifts no hoof, a tap on a hoof lifts it at once', () => {

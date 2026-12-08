@@ -40,6 +40,9 @@ export function tapStrokes(grooming, tool, spot) {
   return Math.max(1, TUNING.stable.strokesPerSpot - have);
 }
 
+/** The calls of the point getter between two searches of the hoof point (about every 4th frame). */
+const SPOT_POINT_REFRESH = 4;
+
 /**
  * The screen point the symbol of the game works at on a tap. A hoof moves up when the hoof pick hits
  * it, so for the hooves the point follows the spot (`scene.spotPoints`) and falls back to the world
@@ -48,7 +51,16 @@ export function tapStrokes(grooming, tool, spot) {
  */
 export function ghostPointOf(scene, box, spot, point) {
   const follows = HOOVES.includes(spot) && typeof scene.spotPoints === 'function';
-  return () => scene.project((follows && scene.spotPoints(box)?.[spot]) || point);
+  let cached = null; // the world point of the hoof; searched again only every few calls
+  let age = 0;
+  return () => {
+    if (follows && (cached === null || age >= SPOT_POINT_REFRESH)) {
+      cached = scene.spotPoints(box)?.[spot] || null;
+      age = 0;
+    }
+    age += 1;
+    return scene.project((follows && cached) || point);
+  };
 }
 
 /**
@@ -181,6 +193,7 @@ export function createSelection(deps) {
         deps.pointer.on('down', (message) => {
           // the screen has sent the pick of a drag that began on a button already
           if (TOOLS.includes(message?.button)) deps.ghost.cancel();
+          sticky = null; // a new press starts a new wipe
           refresh();
         }),
       );
@@ -198,6 +211,7 @@ export function createSelection(deps) {
       opened = false;
     },
     notify(msg) {
+      if (msg?.type === 'lost' || msg?.type === 'cancelRun') sticky = null;
       if (msg?.type === 'reconciled') refresh();
     },
     dispose() {

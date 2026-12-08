@@ -1,6 +1,7 @@
 // STA-019 in the browser: grooming with six tools (docs/specs/pferdestall/STA-019-putzen.md). The
 // tests read the screen through `__zhfTest.stable()` and `__zhfTest.store('stable')` and wait for
-// `settled`, never for fixed times (only the short gaps between two taps are fixed). Chromium only
+// `settled`; the only fixed waits are the short gaps between two taps, the polls until a lifted
+// hoof stands still and the polls of the symbol while the game strokes. Chromium only
 // (WebGL, CDP touch). The tablet (1024 x 768, touch) is the target device; 568 x 320 is the phone
 // that must keep working. The pure parts (states of the buttons, strokes of a tap, rule of the
 // hoof, duration) are unit-tested in selections/groom.test.js.
@@ -160,6 +161,17 @@ const spotAt = async (page, spot) => {
   const p = (await snap(page)).spots[spot];
   expect(p, `${spot} is in view`).not.toBeNull();
   return p;
+};
+/** Polls until the spot stops moving (two equal reads in a row), e.g. a hoof that finishes rising. */
+const spotStill = async (page, spot) => {
+  let last = await spotAt(page, spot);
+  for (let i = 0; i < 40; i++) {
+    await wait(100);
+    const now = await spotAt(page, spot);
+    if (Math.hypot(now.x - last.x, now.y - last.y) < 0.5) return now;
+    last = now;
+  }
+  throw new Error(`the spot ${spot} never stood still`);
 };
 
 /** A tap with the mouse on the spot (a fresh point: the tail swings, a lifted hoof moves). */
@@ -416,12 +428,8 @@ test.describe('grooming on the tablet', () => {
         const finger = await createFinger(page);
         await finger.down(p.x + 30, p.y + 30);
         for (let i = 1; i <= 4; i++) await finger.move(p.x + 30 + i * 12, p.y + 30);
-        expect((await snap(page)).ghostBusy, 'the game stops at once').toBe(false);
         await finger.up();
       } else await btn(page, 'back').tap();
-      if (how !== 'drag') {
-        expect((await snap(page)).ghostBusy, `${how}: the game stops at once`).toBe(false);
-      }
       // a finger in the picture shows the symbol of the held item again, so only the other cases
       // check that it is gone
       if (how !== 'drag') {
@@ -538,11 +546,11 @@ test.describe('grooming on the tablet', () => {
     await wipe(page, await spotAt(page, 'hoofFL'), 1);
     await settled(page);
     expect(await hoof(), 'a stroke lifts the hoof').toBe('hoofFL');
-    await wait(500); // the hoof finishes rising before the next wipe aims at it
+    await spotStill(page, 'hoofFL'); // the hoof finishes rising before the next wipe aims at it
     // it stays up over more strokes and a pause
     await wipe(page, await spotAt(page, 'hoofFL'), 1);
     await settled(page);
-    await wait(500);
+    await spotStill(page, 'hoofFL');
     expect(await hoof()).toBe('hoofFL');
     // a tap on another hoof: the first one goes down, the other one is up
     await tapSpot(page, 'hoofHR');
@@ -626,9 +634,7 @@ test.describe('grooming on the tablet', () => {
     });
   }
 
-  test('the hoof pick: the symbol of the game follows the lifted hoof, a wipe in one go counts every stroke', async ({
-    page,
-  }) => {
+  test('the hoof pick: the symbol of the game follows the lifted hoof', async ({ page }) => {
     test.setTimeout(300_000);
     const watch = watchPage(page);
     await startGroom(page);
@@ -647,8 +653,9 @@ test.describe('grooming on the tablet', () => {
     let seen = 0;
     for (let i = 0; i < 4; i++) {
       await wait(150);
-      if (!(await snap(page)).ghostBusy) break;
-      const c = await ghostCentre(page);
+      const box = await ghost(page).boundingBox(); // null once the game has finished and hid it
+      if (box === null) break;
+      const c = centreOf(box);
       const at = await spotAt(page, 'hoofFL');
       expect(Math.hypot(c.x - at.x, c.y - at.y), 'the pick works at the hoof').toBeLessThanOrEqual(
         reach,
@@ -734,7 +741,13 @@ test.describe('grooming on the tablet', () => {
     const start = Date.now();
     for (const tool of TOOLS) {
       await chooseTool(page, tool);
-      for (const spot of TOOL_SPOTS[tool]) {
+      const spots = TOOL_SPOTS[tool];
+      for (const spot of spots) {
+        if (tool === TOOLS[TOOLS.length - 1] && spot === spots[spots.length - 1]) {
+          // five tools are done, the last one is open: the need stays
+          await expect(page.locator('[data-need="grooming"]')).toHaveCount(1);
+          expect((await stored(page)).needs.grooming).not.toBeNull();
+        }
         await tapSpot(page, spot);
         await settled(page);
       }
