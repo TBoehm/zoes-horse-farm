@@ -397,6 +397,17 @@ Erreichbarkeit der 14 Stellen und das Telefon (568 × 320). Die reinen Teile (`t
   kräftigere Schlammflecken bei `freshGrooming` und weicher Übergang. Zoe schaut am Tablet.
 - Review-Runde 2: Das Wort „Kardätsche" bricht bei 64 px nach „Kar-"; der Haken „fertig" berührt beim
   Hufkratzer-Symbol die Klinge. Beides Geschmacksfragen für Zoe (Haken evtl. 2 px weiter in die Ecke).
+- (Koordinator-Entscheid 2026-12-08) Review-Runde 3 meldete einen offenen major (der Nachweis, dass
+  Ziehen während der Spiel-Striche sofort wirkt, fehlte); behoben im Smoke `stable-groom.spec.js` und
+  mit einer Mutations-Probe belegt.
+- Der Smoke `stable-pet.spec.js` P2 war auf diesem Zweig rot, weil er den Mund zu einem festen
+  Zeitpunkt las; seit der CI-Korrektur der Zeit-Smokes (wartet auf Bewegung oder Ruhe) läuft er hier
+  in jedem Lauf grün, eine Ursache in den Änderungen von STA-019 fand sich nicht.
+- (Review 2026-12-08, medium) Die Unit-Tests „close puts the hoof down" und „dispose of an open
+  selection puts the hoof down" in `groom.test.js` prüften nichts, weil der Huf erst am Zugende
+  hebt; behoben (Tipp statt Zug, Mutations-Probe rot).
+- (Review 2026-12-08, medium) Das gelbe Symbol des gewählten Schwamm-Buttons verschwindet fast auf
+  dem bernsteinfarbenen Hintergrund der Auswahl; Optik, Zoe schaut am Tablet.
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
@@ -410,7 +421,12 @@ Erreichbarkeit der 14 Stellen und das Telefon (568 × 320). Die reinen Teile (`t
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: alle Tests von Smoke
+  stable-groom.spec.js und Unit-Test selections/groom.test.js grün im Gate full vom 2026-12-08)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Gate full 2026-12-08 mit Lint,
+  Format, Unit-Tests und Build grün und dem Smoke ohne Befund in STA-019; ein Zeitlimit des
+  Fahr-Bots in `profile.spec.js` unter Last war allein erneut grün; Review: 3 Runden, der letzte
+  major ist laut „Offene Punkte" behoben)
+- [x] Konzept/Doku nachgezogen (Nachweis: Architektur-Abschnitt „Festlegungen zum Putzen (STA-019)"
+  und Mini-Spec docs/specs/pferdestall/STA-019-putzen.md; Konzept unverändert, kein Widerspruch)
 - [ ] PR/MR gemerged
