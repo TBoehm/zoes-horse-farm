@@ -31,6 +31,7 @@ export function createSelection(deps) {
   let slot = null;
   let entries = new Map(); // id → { entry, icon }
   let lost = false;
+  let disposed = false;
   let run = null; // { handle } of the run this file started
   let endedWhileLost = false;
 
@@ -58,6 +59,7 @@ export function createSelection(deps) {
   }
 
   function finishRun() {
+    if (disposed) return;
     run = null;
     deps.care.waterOff();
     if (runKind() !== null) deps.flow.send({ type: 'runEnd' });
@@ -129,6 +131,7 @@ export function createSelection(deps) {
       }
     },
     dispose() {
+      disposed = true;
       this.close();
       run?.handle.cancel();
       deps.care.waterOff();

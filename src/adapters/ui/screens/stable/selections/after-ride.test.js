@@ -188,7 +188,7 @@ describe('createSelection (after the ride)', () => {
     expect(ctx.deps.care.waterOn).not.toHaveBeenCalled();
     ctx.jetListeners[0]('start');
     expect(ctx.deps.care.waterOn).toHaveBeenCalledTimes(1);
-    ctx.jetListeners[0]('stop');
+    ctx.jetListeners[0]('end');
     expect(ctx.deps.care.waterOff).toHaveBeenCalledTimes(1);
   });
 
@@ -250,6 +250,13 @@ describe('createSelection (after the ride)', () => {
     ctx.selection.dispose();
     expect(ctx.handles[0].cancel).toHaveBeenCalledTimes(1);
     expect(ctx.deps.care.waterOff).toHaveBeenCalled();
+  });
+
+  it('a run that finishes after dispose sends nothing to the flow or the care', async () => {
+    ctx.button('wash').click();
+    ctx.selection.dispose();
+    await ctx.flush();
+    expect(ctx.calls.filter((c) => c === 'flow:runEnd' || c === 'runEnded')).toEqual([]);
   });
 
   it('dispose without a run only turns the water off', () => {

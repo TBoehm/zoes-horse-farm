@@ -34,7 +34,7 @@ Ticket `docs/features/pferdestall/tasks/STA-020-web-box-nach-dem-ritt.md` · Wel
 - Entscheidung 8 (Lebenszeit des Ablaufs): `close()` lässt den Ablauf laufen (bei „Zurück" schließt der Rahmen die Auswahl vor dem Effekt `cancelRun`); `notify({ type: 'cancelRun' })` → `cancel()`; `lost` mit laufendem Ablauf → `flow.send({ type: 'back' })` (nur dieses Modul); `dispose()` → `cancel()`, `waterOff()`.
 - Entscheidung 9 (ohne Wirkung): Während eines Ablaufs sind die drei Buttons ausgegraut (`setDisabled(true)`) und Tipps wirken nicht; zwischen `lost` und `restored` wirken Tipps beider Dateien nicht (wie `ride-choice.js`).
 - Entscheidung 10 (Decke): Tipp → `care.run({ type: 'blanket', on: !horse().blanket }, box, null)`; bei `open` und `reconciled`: `setLabelKey`, Symbol im Element per `createIcon` tauschen, danach `fitLabels(slot.el, '.stable-btn-label', { container: '.stable-btn' })` (`ui/fit-text.js`), weil `reconciled` nach `hud.fitLabels()` kommt.
-- Entscheidung 11 (Nachweise ohne neues Testhaken-Feld): `test-hooks.js` ist geschlossen (nur STA-016b). Wasser am Strahl: Unit `after-ride.test.js` mit falschem `onJet` + Smoke über `sfxCounts.water`; Dauer: Smoke-Wandzeit 10–20 s (Review-Runde 1, 2026-12-08: obere Grenze von 18 auf 20 s, weil bei vier gleichzeitigen Builds 18,4 s gemessen wurden; allein ca. 15,5 s), die Spielzeit (15 s) belegt `sequences.test.js` (STA-013b); Hintergrund: `setTabHidden(true)` (Ereignisse) und ein Block des Seiten-Threads von 4 s (`while`-Schleife in `page.evaluate`), dann `setTabHidden(false)`; der Motor begrenzt `dt` auf `maxDt`, also springt der Ablauf nicht vor (Abweichung vom ersten Entwurf: CDP `Page.setWebLifecycleState({ state: 'frozen' })` hielt `requestAnimationFrame` in Headless-Chromium nicht an, gemessen: Dauer mit und ohne "Einfrieren" gleich; 2026-12-08).
+- Entscheidung 11 (Nachweise ohne neues Testhaken-Feld): `test-hooks.js` ist geschlossen (nur STA-016b). Wasser am Strahl: Unit `after-ride.test.js` mit falschem `onJet` + Smoke über `sfxCounts.water`; Dauer: Smoke-Wandzeit 10–20 s (Review-Runde 1, 2026-12-08: obere Grenze von 18 auf 20 s wegen gleichzeitiger Builds, Zahlen im Anhang „Messwerte"), die Spielzeit (15 s) belegt `sequences.test.js` (STA-013b); Hintergrund: `setTabHidden(true)` (Ereignisse) und ein Block des Seiten-Threads von 4 s (`while`-Schleife in `page.evaluate`), dann `setTabHidden(false)`; der Motor begrenzt `dt` auf `maxDt`, also springt der Ablauf nicht vor (Abweichung vom ersten Entwurf: CDP `Page.setWebLifecycleState({ state: 'frozen' })` hielt `requestAnimationFrame` in Headless-Chromium nicht an, Messung im Anhang; 2026-12-08).
 - Entscheidung 12 (Texte prüfen): DE/EN-Vollständigkeit und „freundlich" der sechs `stable.item.*` im eigenen `box.test.js`/`after-ride.test.js`; `i18n/stable.test.js` bleibt (deckt „!" schon ab).
 
 ## Files
@@ -71,7 +71,7 @@ Smoke-Rahmen `stable-box-after-ride.spec.js`: `?testhooks`, Spielstände: `NEEDY
 - B7: `NEEDY`: `straw` `disabled`; Klick (force) und Finger-Ziehen ab `straw` in die Box → `held` `hand`, Zustand gleich; nach Ausmisten `disabled: false` (Smoke; Unit `box.test.js`).
 - B8: `CLEAN`: Gabel und Stroh je Tipp → Sprechblase `boxTidy`, `state` `clean`, Speicher gleich (Smoke).
 - B9: `MUCKED`, Gabel-Tipp → Sprechblase `needsBedding`, `state` `mucked` (Smoke).
-- B10: `NEEDY`: Weg A Tipp/Tipp, Weg B Ziehen ab `fork` bis `anchors.bedding` → je `mucked`; Symbol bewegt sich an der Stelle (`ghostBusy`) (Smoke; Unit `box.test.js`).
+- B10: `NEEDY`: Weg A Tipp/Tipp, Weg B Ziehen ab `fork` bis `anchors.bedding` → je `mucked`; Symbol bewegt sich an der Stelle (Smoke liest das Symbol `.stable-ghost` im DOM; `ghostBusy` steht nicht im geschlossenen Testhaken, Review-Runde 2) (Smoke; Unit `box.test.js`).
 - B11: Finger-Ziehen ab `fork` → `held` `fork` und `mucked`; gewählt: Ziehen im Bild über die Einstreu wirkt (`MUCKED` + Stroh → `clean`) (Smoke).
 - B12: Finger (CDP) ab `fork`/`straw` in die Box: `scrollX/Y` 0, `visualViewport.scale` 1 (Smoke).
 - B13: Gabel-Tipp, sofort `straw` wählbar, Stroh-Tipp ≤ 0,3 s später → `clean`, solange `settled` noch falsch (Smoke).
@@ -83,7 +83,7 @@ Smoke-Rahmen `stable-box-after-ride.spec.js`: `?testhooks`, Spielstände: `NEEDY
 - L1: offene Auswahl: `buttons` genau `back`, `dryWalk`, `wash`, `blanket` (Smoke; Unit `after-ride.test.js`).
 - L2: Tipp auf jeden der drei → `held` `hand` (Smoke).
 - L3: ohne Ablauf „Zurück" und Esc → `close`, `selection` null (Smoke).
-- L4: Tipp → `run` gesetzt; ohne weitere Eingabe `run` null nach 10–18 s Wandzeit (Smoke; Spielzeit `sequences.test.js`).
+- L4: Tipp → `run` gesetzt; ohne weitere Eingabe `run` null nach 10–20 s Wandzeit (Smoke; Spielzeit `sequences.test.js`).
 - L5: `dryWalk`: in Stichproben `run` `dryWalk`, `boxes[].front` alle true, `anchors.mouth` in ≥ 80 % der Stichproben im Fenster; am Ende Box-Front false (Smoke).
 - L6: `wash`: dasselbe, `horses[1].wet` > 0 am Ende (Smoke).
 - L7: `water` +0 direkt nach dem Tipp, > 0 im Lauf, ab `run` null keine Zunahme (Smoke; Unit `after-ride.test.js`, `care-runner.test.js`).
@@ -128,4 +128,6 @@ Gemessen im Headless-Chromium mit SwiftShader (`tests/smoke/stable-box-after-rid
 - Zeit des ganzen Smoke-Tests: Trockenführen 25 s, Abspritzen 46 s (mit Warten auf trockenes Fell, L18).
 - L17: Ablauf mit 4 s angehaltenem Seiten-Thread dauert mindestens 3 s länger als ohne (Prüfung im Test).
 - Gesamte Smoke-Datei: 25 Tests, rund 9,5 Minuten bei geteilter Maschine.
+- Obere Grenze 20 s (Review-Runde 1): bei vier gleichzeitigen Builds wurden 18,4 s gemessen.
+- CDP `frozen`: Dauer mit und ohne "Einfrieren" gleich (2026-12-08).
 - Abweichung zum Entwurf: Hintergrund-Nachweis (L17) mit angehaltenem Seiten-Thread statt CDP `frozen` (siehe Entscheidung 11).

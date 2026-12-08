@@ -28,6 +28,8 @@ function fakeDeps({ canBedDown = true, held = 'hand' } = {}) {
     ghost: { stroke: vi.fn() },
     pointer: {
       registerDragStart: vi.fn((el, id) => {
+        // like the pointer surface: the press on a registered button picks it at once
+        el.addEventListener('pointerdown', () => deps.flow.send({ type: 'pick', item: id }));
         const off = vi.fn();
         offs.push({ id, off });
         return off;
@@ -104,11 +106,12 @@ describe('createSelection (box)', () => {
     expect(ctx.button('straw').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('marks the choice a drag from the button made (after the pointerdown)', async () => {
-    ctx.deps.flow.send({ type: 'pick', item: 'fork' });
-    ctx.button('fork').dispatchEvent(new Event('pointerdown'));
-    await Promise.resolve();
+  it('marks the choice a drag from the button made, after the pick of the pointer surface', () => {
+    ctx.button('fork').dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(ctx.button('fork').getAttribute('aria-pressed')).toBe('true');
+    ctx.button('straw').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(ctx.button('fork').getAttribute('aria-pressed')).toBe('false');
+    expect(ctx.button('straw').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('registers the drag from both buttons when the box can be bedded down', () => {
@@ -162,7 +165,6 @@ describe('gestures (box)', () => {
     expect(ctx.deps.ghost.stroke).toHaveBeenCalledTimes(1);
     const [point, options] = ctx.deps.ghost.stroke.mock.calls[0];
     expect(options).toEqual({ strokes: BEDDING_TAP_STROKES });
-    expect(BEDDING_TAP_STROKES).toBe(2);
     expect(point()).toEqual({ x: 1, y: 2, visible: true });
     expect(ctx.deps.care.run).toHaveBeenCalledWith({ type: 'muckOut' }, 2, POINT);
   });
@@ -173,7 +175,7 @@ describe('gestures (box)', () => {
     expect(ctx.deps.care.run).toHaveBeenCalledWith({ type: 'bedDown' }, 2, POINT);
   });
 
-  it('a drag acts once per press, on its first stroke, and the symbol follows the finger', () => {
+  it('a drag acts once per press, on its first stroke, and the tap animation is not started', () => {
     const ctx = setup({ held: 'fork' });
     ctx.gestures.emit('stroke', { target: HIT });
     ctx.gestures.emit('stroke', { target: HIT });

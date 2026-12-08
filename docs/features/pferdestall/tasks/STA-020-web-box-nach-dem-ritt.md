@@ -284,7 +284,7 @@ stehen im PR.
   Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
 - [x] Ausmisten und Einstreuen gehen durch Ziehen in die Box oder ohne Ziehen: erst die Aktion
   antippen, dann die Box. Das Spiel führt die Bewegung dann selbst aus (Regeln 21, 23; Nachweis:
-  Smoke stable-box-after-ride.spec.js).
+  Smoke stable-box-after-ride.spec.js, Unit box.test.js).
 - [x] Ein Ziehen darf auf dem Button von Ausmisten bzw. wählbarem Einstreuen beginnen; das wählt
   Mistgabel bzw. Stroh zugleich. Ist es schon gewählt, darf das Ziehen auch direkt im Bild beginnen
   (Regel 23; Nachweis: Smoke stable-box-after-ride.spec.js).
@@ -321,7 +321,8 @@ stehen im PR.
   die Nahansicht (Regel 7; Nachweis: Smoke stable-box-after-ride.spec.js).
 - [x] Trockenführen und Abspritzen starten mit einem Tipp und laufen dann von selbst ab, ohne
   weitere Eingabe und ohne Mini-Spiel. Die Dauer liegt im Richtwert von 10 bis 15 Sekunden (Regel
-  22; Nachweis: Smoke stable-box-after-ride.spec.js mit Zeitmessung des Ablaufs).
+  22; Nachweis: Smoke stable-box-after-ride.spec.js mit Zeitmessung des Ablaufs, Unit
+  sequences.test.js (STA-013b) für die Spielzeit).
 - [x] Beim Trockenführen geht das Pferd im Schritt mit der Kamera durch die Stallgasse und zurück in
   seine Box (Regel 22; Nachweis: Smoke stable-box-after-ride.spec.js über view und run im
   Testhaken, Bildschirmfotos nur zusätzlich).
@@ -462,6 +463,14 @@ stehen im PR.
   `available: true` für „Nach dem Ritt" zeigt der Stall das Bedürfnis (R38). Nicht abgeschwächt,
   nur angepasst; steht in der Mini-Spec unter Files und im PR-Text, der Koordinator achtet beim
   Merge mit STA-018/STA-019 auf dieselben Zeilen.
+- (Review-Runde 2, 2026-12-08) Auf dem gewählten „Einstreuen" liegt die Beschriftung eng am inneren Ring
+  (Rahmen 4 px, Ring 3 px). Möglich: Ring auf 2 px oder als Outline außen. Zoe beurteilt es am Tablet.
+- (Review-Runde 2, 2026-12-08) Symbole der Decke (aus STA-016): „Decke ab" ist grau und durchgestrichen und
+  wirkt wie „nicht verfügbar"; „Decke auf" ist grün, die echte Decke ist blau. Zoe beurteilt es am Tablet;
+  später evtl. „ab" als angehobene Decke zeichnen und die Farbe angleichen.
+- (Review-Runde 2, 2026-12-08) Der Test „has no part of the decoration between the camera and mouth ..." in
+  `src/adapters/view3d/stable/sequences.test.js` (STA-013b) überschritt unter Last 5 s; ein eigenes
+  Timeout (`{ timeout: 10_000 }`) gehört in ein eigenes Ticket, nicht in dieses.
 - Zu klären durch die Optik-Abnahme: DE-Texte „Trocken­führen" (weicher Trennstrich), „Decke auf"/„Decke ab"
   und die Markierung des gewählten Items (neutraler Hintergrund, Akzent als innerer Ring).
 

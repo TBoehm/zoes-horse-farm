@@ -29,8 +29,9 @@ export function boxButtons(horse, held) {
 
 /** @param {object} deps see the header */
 export function createSelection(deps) {
-  let entries = new Map(); // id → { entry, off (drag registration or null), onDown }
+  let entries = new Map(); // id → { entry, off (drag registration or null) }
   let gestureOffs = [];
+  let slotEl = null;
   let lost = false;
   let pressActed = false; // the press that is going already acted (a drag acts once)
 
@@ -89,11 +90,12 @@ export function createSelection(deps) {
             sync();
           },
         });
-        // the screen picks on `pointerdown` of a registered button; the mark follows afterwards
-        const onDown = () => queueMicrotask(sync);
-        entry.el.addEventListener('pointerdown', onDown);
-        entries.set(def.id, { entry, off: null, onDown });
+        entries.set(def.id, { entry, off: null });
       }
+      // The screen picks on `pointerdown` of a registered button. The event bubbles to the slot after
+      // every listener of the button ran, so the mark sees the pick whatever the listener order was.
+      slotEl = slot.el;
+      slotEl.addEventListener('pointerdown', sync);
       sync();
       gestureOffs = ['tap', 'stroke', 'drop', 'cancel'].map((type) =>
         deps.gesture.on(type, gestureHandler(type)),
@@ -102,10 +104,9 @@ export function createSelection(deps) {
     close() {
       for (const off of gestureOffs) off?.();
       gestureOffs = [];
-      for (const item of entries.values()) {
-        item.off?.();
-        item.entry.el.removeEventListener('pointerdown', item.onDown);
-      }
+      slotEl?.removeEventListener('pointerdown', sync);
+      slotEl = null;
+      for (const item of entries.values()) item.off?.();
       entries = new Map();
       pressActed = false;
     },

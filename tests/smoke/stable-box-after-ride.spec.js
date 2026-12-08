@@ -109,6 +109,32 @@ async function tapBedding(page) {
   await settled(page);
 }
 
+/** The mark (`aria-pressed`) of a box button; waits for it, so a late sync would fail. */
+const marked = (page, id, on) =>
+  expect(page.locator(`[data-stable-button="${id}"]`)).toHaveAttribute('aria-pressed', String(on));
+
+/** Size (>= 64 for the choices, >= 44 for back), pairwise gap >= 4 px and the look of `back`. */
+async function expectButtonLayout(page, choiceIds) {
+  const s = await snap(page);
+  for (const id of choiceIds) {
+    const { rect } = button(s, id);
+    expect(rect.width, id).toBeGreaterThanOrEqual(64);
+    expect(rect.height, id).toBeGreaterThanOrEqual(64);
+  }
+  const back = button(s, 'back').rect;
+  expect(back.width).toBeGreaterThanOrEqual(44);
+  expect(back.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('[data-stable-button="back"]')).toHaveClass(/stable-btn-back/);
+  const rects = ['back', ...choiceIds].map((id) => button(s, id).rect);
+  for (const [i, a] of rects.entries()) {
+    for (const b of rects.slice(i + 1)) {
+      const gapX = Math.max(b.x - (a.x + a.width), a.x - (b.x + b.width));
+      const gapY = Math.max(b.y - (a.y + a.height), a.y - (b.y + b.height));
+      expect(Math.max(gapX, gapY), 'buttons are apart').toBeGreaterThanOrEqual(4);
+    }
+  }
+}
+
 const readTexts = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll('.stable-slot-strip .stable-btn')].map((b) => b.textContent),
@@ -132,23 +158,8 @@ test.describe('the box selection on the tablet', () => {
     s = await snap(page);
     expect(ids(s).sort()).toEqual(['back', 'fork', 'straw']);
     expect(s.held).toBe('hand');
-    // T2: size and distance of the buttons
-    for (const id of ['fork', 'straw']) {
-      const { rect } = button(s, id);
-      expect(rect.width, id).toBeGreaterThanOrEqual(64);
-      expect(rect.height, id).toBeGreaterThanOrEqual(64);
-    }
-    const back = button(s, 'back').rect;
-    expect(back.width).toBeGreaterThanOrEqual(44);
-    expect(back.height).toBeGreaterThanOrEqual(44);
-    const rects = ['back', 'fork', 'straw'].map((id) => button(s, id).rect);
-    for (const [i, a] of rects.entries()) {
-      for (const b of rects.slice(i + 1)) {
-        const gapX = Math.max(b.x - (a.x + a.width), a.x - (b.x + b.width));
-        const gapY = Math.max(b.y - (a.y + a.height), a.y - (b.y + b.height));
-        expect(Math.max(gapX, gapY), 'buttons are apart').toBeGreaterThanOrEqual(4);
-      }
-    }
+    // T2: size, distance and look of the buttons
+    await expectButtonLayout(page, ['fork', 'straw']);
     // B7: the straw is greyed out in a dirty box
     expect(button(s, 'straw').disabled).toBe(true);
     // B4: the fork is chosen and marked
@@ -193,7 +204,19 @@ test.describe('the box selection on the tablet', () => {
     // B5: a tap with the fork on the bedding
     await press(page, 'fork');
     await heldIs(page, 'fork');
-    await tapBedding(page);
+    {
+      // B10: the symbol moves at the spot right after the tap
+      const spot = (await snap(page)).anchors.bedding;
+      await page.touchscreen.tap(spot.x, spot.y);
+      const ghost = await page.evaluate(() => {
+        const el = document.querySelector('.stable-ghost');
+        const r = el?.getBoundingClientRect();
+        return el && !el.hidden ? { item: el.dataset.item, x: r.x + r.width / 2, y: r.y } : null;
+      });
+      expect(ghost, 'the symbol is shown right after the tap').toMatchObject({ item: 'fork' });
+      expect(Math.abs(ghost.x - spot.x), 'the symbol is at the spot').toBeLessThan(150);
+      await settled(page);
+    }
     let s = await snap(page);
     expect(boxOf(s).state).toBe('mucked');
     expect((await stored(page)).boxState).toBe('mucked');
@@ -216,6 +239,9 @@ test.describe('the box selection on the tablet', () => {
     expect(boxOf(s).state).toBe('clean');
     expect((await stored(page)).boxState).toBe('clean');
     expect((await sfx(page, 'straw')) - straw).toBe(1);
+    // B16: bedding down does not touch the needs either
+    expect(horseOf(s).open).toEqual(horseOf(before).open);
+    expect((await storeSection(page, 'stable')).caredCount).toBe(caredBefore);
     await reloadIntoClose(page);
     expect(boxOf(await snap(page)).state).toBe('clean');
     expect(watch.errors).toEqual([]);
@@ -278,6 +304,9 @@ test.describe('the box selection on the tablet', () => {
     // B10: a drag from the fork chooses it and mucks out on the way over the bedding
     const fork = await centre('fork');
     await finger.down(fork.x, fork.y);
+    // B4 on the drag path: the mark follows the pick while the finger is still on the button
+    await marked(page, 'fork', true);
+    await marked(page, 'straw', false);
     await finger.move(bedding.x - 80, bedding.y);
     for (let i = 0; i < 4; i++) {
       await finger.move(bedding.x + 80, bedding.y + (i % 2) * 8);
@@ -296,6 +325,8 @@ test.describe('the box selection on the tablet', () => {
     expect(button(s, 'straw').disabled).toBe(false);
     const straw = await centre('straw');
     await finger.down(straw.x, straw.y);
+    await marked(page, 'straw', true);
+    await marked(page, 'fork', false);
     await finger.move(bedding.x - 80, bedding.y);
     for (let i = 0; i < 4; i++) {
       await finger.move(bedding.x + 80, bedding.y + (i % 2) * 8);
@@ -309,6 +340,17 @@ test.describe('the box selection on the tablet', () => {
     expect(s.held).toBe('straw');
     expect(boxOf(s).state).toBe('clean');
     expect((await stored(page)).boxState).toBe('clean');
+    // B4 on the drag path: a drag released away from the bedding leaves the right mark
+    const size = page.viewportSize();
+    const fork2 = await centre('fork');
+    await finger.down(fork2.x, fork2.y);
+    await marked(page, 'fork', true);
+    await finger.move(size.width / 2, 12);
+    await finger.up();
+    await settled(page);
+    expect((await snap(page)).held).toBe('fork');
+    await marked(page, 'fork', true);
+    await marked(page, 'straw', false);
     expect(watch.errors).toEqual([]);
   });
 
@@ -378,51 +420,72 @@ test.describe('the box selection on the tablet', () => {
       /Trockenführen.*Abspritzen.*Decke auf/,
     );
     await page.evaluate(() => window.__zhfTest.setLanguage('en'));
+    expect((await readTexts(page)).join('|')).toMatch(/Walk dry.*Hose down.*Blanket on/);
   });
 });
 
-// --- the box mouse -----------------------------------------------------------------------------
+// --- the box with the mouse -----------------------------------------------------------------------------
 
 test.describe('the box with the mouse', () => {
   test.use({ viewport: { width: 1024, height: 768 } });
 
-  test('B14: click and drag with the mouse work like the finger', async ({ page }) => {
+  test('B14: clicks with the mouse change the box step by step', async ({ page }) => {
     test.setTimeout(240_000);
     const watch = watchPage(page);
     await openClose(page, NEEDY);
     await openSelection(page, 'box');
-    // B10 with the mouse: a drag that starts on the fork button chooses it and mucks out
-    const forkRect = button(await snap(page), 'fork').rect;
-    let { bedding } = (await snap(page)).anchors;
-    await page.mouse.move(forkRect.x + forkRect.width / 2, forkRect.y + forkRect.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(bedding.x - 80, bedding.y, { steps: 10 });
-    for (let i = 0; i < 4; i++) {
-      await page.mouse.move(bedding.x + 80, bedding.y + (i % 2) * 8, { steps: 6 });
-      await page.mouse.move(bedding.x - 80, bedding.y - (i % 2) * 8, { steps: 6 });
-    }
-    await page.mouse.up();
-    await settled(page);
-    expect((await snap(page)).held).toBe('fork');
-    expect(boxOf(await snap(page)).state).toBe('mucked');
-    // B5, B6 with the mouse: a click
+    const { bedding } = (await snap(page)).anchors;
+    // B5 with the mouse: click the fork, then the bedding: dirty -> mucked
+    expect(boxOf(await snap(page)).state).toBe('dirty');
     await press(page, 'fork');
     await heldIs(page, 'fork');
+    await marked(page, 'fork', true);
     await page.mouse.click(bedding.x, bedding.y);
     await settled(page);
     expect(boxOf(await snap(page)).state).toBe('mucked');
-    // a drag with the straw
+    expect((await stored(page)).boxState).toBe('mucked');
+    // B6 with the mouse: click the straw, then the bedding: mucked -> clean
     await press(page, 'straw');
     await heldIs(page, 'straw');
-    ({ bedding } = (await snap(page)).anchors);
-    await page.mouse.move(bedding.x - 80, bedding.y);
-    await page.mouse.down();
-    for (let i = 0; i < 4; i++) {
-      await page.mouse.move(bedding.x + 80, bedding.y + (i % 2) * 8, { steps: 6 });
-      await page.mouse.move(bedding.x - 80, bedding.y - (i % 2) * 8, { steps: 6 });
-    }
-    await page.mouse.up();
+    await marked(page, 'straw', true);
+    await marked(page, 'fork', false);
+    await page.mouse.click(bedding.x, bedding.y);
     await settled(page);
+    expect(boxOf(await snap(page)).state).toBe('clean');
+    expect((await stored(page)).boxState).toBe('clean');
+    expect(watch.errors).toEqual([]);
+  });
+
+  test('B14: a drag with the mouse from the buttons works like the finger', async ({ page }) => {
+    test.setTimeout(240_000);
+    const watch = watchPage(page);
+    await openClose(page, NEEDY);
+    await openSelection(page, 'box');
+    const { bedding } = (await snap(page)).anchors;
+    const strokeOver = async () => {
+      await page.mouse.move(bedding.x - 80, bedding.y, { steps: 10 });
+      for (let i = 0; i < 4; i++) {
+        await page.mouse.move(bedding.x + 80, bedding.y + (i % 2) * 8, { steps: 6 });
+        await page.mouse.move(bedding.x - 80, bedding.y - (i % 2) * 8, { steps: 6 });
+      }
+    };
+    const dragFrom = async (id) => {
+      const { rect } = button(await snap(page), id);
+      await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+      await page.mouse.down();
+      await marked(page, id, true);
+      await strokeOver();
+      await page.mouse.up();
+      await settled(page);
+    };
+    // B10 with the mouse: a drag that starts on the fork chooses it and mucks out
+    await dragFrom('fork');
+    expect((await snap(page)).held).toBe('fork');
+    expect(boxOf(await snap(page)).state).toBe('mucked');
+    // B11 with the mouse: a drag that starts on the straw chooses it and beds down
+    await dragFrom('straw');
+    await marked(page, 'fork', false);
+    expect((await snap(page)).held).toBe('straw');
     expect(boxOf(await snap(page)).state).toBe('clean');
     expect(watch.errors).toEqual([]);
   });
@@ -442,10 +505,12 @@ test.describe('after the ride on the tablet', () => {
     let s = await snap(page);
     expect(ids(s).sort()).toEqual(['back', 'blanket', 'dryWalk', 'wash']);
     expect(s.held).toBe('hand');
-    for (const id of ['dryWalk', 'wash', 'blanket']) {
-      const { rect } = button(s, id);
-      expect(rect.width, id).toBeGreaterThanOrEqual(64);
-      expect(rect.height, id).toBeGreaterThanOrEqual(64);
+    await expectButtonLayout(page, ['dryWalk', 'wash', 'blanket']);
+    // L2: a tap on the blanket chooses nothing, the hand stays (the run buttons: see the run tests)
+    for (let i = 0; i < 2; i++) {
+      await press(page, 'blanket');
+      await settled(page);
+      expect(await snap(page)).toMatchObject({ selection: 'afterRide', held: 'hand' });
     }
     await press(page, 'back');
     await selectionIs(page, null);
@@ -480,6 +545,8 @@ test.describe('after the ride on the tablet', () => {
       expect(await sfx(page, 'water'), 'L7: no water straight after the tap').toBe(water);
       // L12: the three buttons are greyed out and a tap does nothing
       let s = await snap(page);
+      // L2: the tap on the button did not choose an item while the run is still going
+      expect(s.held).toBe('hand');
       for (const id of ['dryWalk', 'wash', 'blanket']) {
         expect(button(s, id).disabled, id).toBe(true);
       }
@@ -653,6 +720,10 @@ test.describe('after the ride on the tablet', () => {
     await settled(page);
     const s = await snap(page);
     expect(s).toMatchObject({ view: 'close', box: 1 });
+    // the need stays cared for and the horse stands in its box, the mouth in the picture
+    expect((await stored(page)).needs.sweaty).toBe(false);
+    expect(horseOf(s).open).toEqual([]);
+    expect(inWindow(s.anchors.mouth, page.viewportSize())).toBe(true);
     await expect.poll(() => sfx(page, 'whinny'), WAIT).toBe(whinny + 1);
     expect(watch.errors.filter((e) => !/context/i.test(e))).toEqual([]);
   });
