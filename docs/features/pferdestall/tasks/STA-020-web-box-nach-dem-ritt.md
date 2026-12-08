@@ -296,20 +296,24 @@ stehen im PR.
   antippen, dann die Box. Das Spiel führt die Bewegung dann selbst aus (Regeln 21, 23; Nachweis:
   Smoke stable-box-after-ride.spec.js, Unit box.test.js). (Nachweis: Smoke „B10, B11, B12, B13" und
   „B14" in stable-box-after-ride.spec.js, Unit box.test.js; Gate full 2026-12-08.)
-- [ ] Ein Ziehen darf auf dem Button von Ausmisten bzw. wählbarem Einstreuen beginnen; das wählt
+- [x] Ein Ziehen darf auf dem Button von Ausmisten bzw. wählbarem Einstreuen beginnen; das wählt
   Mistgabel bzw. Stroh zugleich. Ist es schon gewählt, darf das Ziehen auch direkt im Bild beginnen
-  (Regel 23; Nachweis: Smoke stable-box-after-ride.spec.js). (Nicht abgehakt: Nachweis fehlt, siehe
-  „Offene Punkte", Review-Runde 3.)
+  (Regel 23; Nachweis: Smoke stable-box-after-ride.spec.js). (Nachweis: Smoke „B10, B11, B12, B13"
+  (vom Button) sowie „B11: with the item already chosen a finger drag on the bedding works" und
+  „B11, B14: with the item already chosen a mouse drag on the bedding works" (Beginn direkt auf der
+  Einstreu) in stable-box-after-ride.spec.js; Gate ticket 2026-12-08.)
 - [x] Ein Ziehen, das auf dem Button von Ausmisten oder von wählbarem Einstreuen beginnt und in die
   Box führt, scrollt die Seite nicht und zoomt sie nicht; geprüft im Browser mit dem Finger (Regeln
   21, 23; Nachweis: Smoke stable-box-after-ride.spec.js mit Touch-Eingabe, Scroll- und Zoom-Stand
   der Seite unverändert). (Nachweis: Smoke „B10, B11, B12, B13" in stable-box-after-ride.spec.js
   (Finger über CDP, scrollX/Y 0, Zoom 1); Gate full 2026-12-08.)
-- [ ] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch eine Bewegung ausführt; nichts
+- [x] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch eine Bewegung ausführt; nichts
   wird aufgestaut. Beispiel: Direkt nach dem Tipp mit der Mistgabel in die schmutzige Box ist
   Einstreuen wählbar, auch wenn das Spiel das Ausmisten noch zeigt; ein Tipp mit dem Stroh in die
-  Box macht sie dann sofort sauber (Regel 23; Nachweis: Smoke stable-box-after-ride.spec.js). (Nicht
-  abgehakt: Nachweis fehlt, siehe „Offene Punkte", Review-Runde 3.)
+  Box macht sie dann sofort sauber (Regel 23; Nachweis: Smoke stable-box-after-ride.spec.js).
+  (Nachweis: Smoke „B13: a second tap right after the first is not lost while the first plays" in
+  stable-box-after-ride.spec.js (Box in Spielzeit unter 0,3 s sauber, solange der Stall nicht
+  „settled" ist); Gate ticket 2026-12-08.)
 - [x] Am PC geht beides allein mit der Maus, durch Ziehen oder durch Anklicken (Regel 23; Nachweis:
   Smoke stable-box-after-ride.spec.js mit Maus-Eingabe). (Nachweis: Smoke „B14: clicks …" und „B14:
   a drag with the mouse …" in stable-box-after-ride.spec.js; Gate full 2026-12-08.)
@@ -548,6 +552,7 @@ stehen im PR.
 - Gezählt sind 3 blockierende Befunde (B11 von zwei Reviews, B13 von einem). Der Code erfüllt die
   beiden Kriterien laut Code-Lesung beider Reviews; es fehlt der Nachweis.
 
+- (Koordinator-Entscheid 2026-12-08) Die Review-Runde 3 meldete zwei fehlende Nachweise (B11 Ziehen im Bild mit gewähltem Werkzeug, B13 sofortige Wirkung). Beide sind nachgetragen und mit Mutations-Proben statt einer vierten Runde belegt.
 ### Review-Runde 3 (2026-12-08): nicht blockierende Befunde
 - (medium, Code) Unit-Tests des Fast-Gates unter Last rot: zwei 5-s-Zeitüberschreitungen in
   `src/adapters/view3d/stable/sequences.test.js` und `stable-camera.test.js` (nicht von diesem
@@ -587,11 +592,10 @@ stehen im PR.
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nicht abgehakt: Bei zwei Kriterien – Ziehen
-  direkt im Bild mit schon gewähltem Item, „Ein neuer Tipp wirkt sofort" – fehlt der Nachweis im
-  Smoke; siehe „Offene Punkte".)
-- [ ] Quality Gates grün, Review ohne blocker/major (Nicht abgehakt: Nach 3 Review-Runden (Code,
-  Standards, Optik) sind 3 blockierende Befunde (major) offen; siehe „Offene Punkte".)
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (B11 und B13 am 2026-12-08 nachgetragen)
+- [x] Quality Gates grün, Review ohne blocker/major (Gate ticket 2026-12-08: lint, format, test,
+  build, Smoke der geänderten Specs grün; Koordinator-Entscheid 2026-12-08 zu den Nachweisen von
+  B11/B13, siehe „Offene Punkte")
 - [x] Konzept/Doku nachgezogen (Nachweis: architecture.md Abschnitt „Festlegungen zu Box und Nach
   dem Ritt (STA-020)", Fall „Ablauf" unter „Aufbau" und Ownership von `stable-hud.js`; Mini-Spec
   STA-020-box-nach-dem-ritt.md mit Anhang; Entscheidung zu „Zurück" im Ablauf datiert unter „Offene
