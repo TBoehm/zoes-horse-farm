@@ -5,6 +5,7 @@ import { setLang, t } from '../../i18n.js';
 import { h } from '../../dom.js';
 import {
   KEYBOARD_ROWS,
+  rowsFor,
   STABLE_KEYBOARD_ROWS,
   STABLE_TOUCH_ROWS,
   TOUCH_ROWS,
@@ -135,5 +136,105 @@ describe('help panel', () => {
     const { panel } = make({ mode: 'touch' });
     await Promise.resolve();
     expect(document.activeElement).toBe(panel.controls().touch);
+  });
+});
+
+describe('help panel: texts and rows per language, input type and section', () => {
+  const caps = (panel) => [...panel.el.querySelectorAll('kbd.keycap')].map((k) => k.textContent);
+  const rowTexts = (panel) =>
+    [...panel.el.querySelectorAll('li.help-row')].map((li) => ({
+      id: li.dataset.help,
+      text: li.querySelector('.help-text').textContent,
+      icons: li.querySelectorAll('.stable-icon').length,
+      caps: [...li.querySelectorAll('kbd.keycap')].map((k) => k.textContent),
+    }));
+
+  for (const lang of ['en', 'de']) {
+    for (const mode of ['keyboard', 'touch']) {
+      for (const section of ['ride', 'stable']) {
+        it(`${lang} ${mode} ${section}: every row shows its text, symbols and key caps`, () => {
+          setLang(lang);
+          const { panel } = make({ sections: [section], section, mode });
+          const rows = rowsFor(mode, section);
+          const shown = rowTexts(panel);
+          expect(shown.map((r) => r.id)).toEqual(rows.map((r) => r.id));
+          expect(shown.map((r) => r.text)).toEqual(rows.map((r) => t(r.textKey)));
+          expect(shown.every((r) => r.text !== '')).toBe(true);
+          if (section === 'stable') {
+            // one symbol per stable button of the row, key caps only on the keyboard
+            expect(shown.every((r) => r.icons >= 1)).toBe(true);
+            expect(shown.find((r) => r.id === 'boxes').icons).toBe(2);
+            expect(shown.find((r) => r.id === 'boxes').caps).toEqual(
+              mode === 'keyboard' ? ['←', '→'] : [],
+            );
+            expect(shown.find((r) => r.id === 'open').caps).toEqual(
+              mode === 'keyboard' ? ['Enter'] : [],
+            );
+            expect(shown.find((r) => r.id === 'items').caps).toEqual([]);
+          }
+          if (mode === 'touch') expect(caps(panel)).toEqual([]);
+          setLang('en');
+        });
+      }
+    }
+  }
+
+  it('de, keyboard: the rows and the key caps are exactly these', () => {
+    setLang('de');
+    const { panel } = make({ mode: 'keyboard' });
+    expect(rowIds(panel)).toEqual([
+      'faster',
+      'slower',
+      'steer',
+      'gallop',
+      'jump',
+      'camera',
+      'pause',
+    ]);
+    expect(caps(panel)).toEqual([
+      'W',
+      '↑',
+      'S',
+      '↓',
+      'A',
+      'D',
+      '←',
+      '→',
+      'Shift',
+      'Leertaste',
+      'C',
+      'Esc',
+    ]);
+    // switching to touch and back
+    click(panel.el.querySelector('[data-name="helpMode"][data-value="touch"]'));
+    expect(rowIds(panel)).toEqual(['speed', 'steer', 'gallop', 'jump', 'cameraPause']);
+    expect(caps(panel)).toEqual([]);
+    expect(panel.el.querySelector('.help-glyph-jump').textContent).toBe('Springen');
+    click(panel.el.querySelector('[data-name="helpMode"][data-value="keyboard"]'));
+    expect(caps(panel)[0]).toBe('W');
+    setLang('en');
+  });
+
+  it('en: the title, "Got it" and the jump glyph of the touch controls', () => {
+    setLang('en');
+    const { panel } = make({ mode: 'touch' });
+    expect(panel.el.querySelector('h2').textContent).toBe('Controls');
+    expect(panel.el.querySelector('[data-action="help-done"]').textContent).toBe('Got it');
+    expect(panel.el.querySelector('.help-glyph-jump').textContent).toBe('Jump');
+  });
+
+  it('the stable section shows the exact English texts on the keyboard', () => {
+    setLang('en');
+    const { panel } = make({
+      sections: ['stable'],
+      section: 'stable',
+      mode: 'keyboard',
+      titleKey: 'help.stable.title',
+    });
+    expect(panel.el.querySelector('h2').textContent).toBe('Stable tips');
+    expect(rowIds(panel)).toEqual(['boxes', 'open', 'items', 'pet', 'ride']);
+    expect(panel.el.querySelector('[data-help="boxes"] .help-text').textContent).toBe(
+      'Arrow buttons or arrow keys: change box',
+    );
   });
 });

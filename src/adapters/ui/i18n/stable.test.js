@@ -243,3 +243,31 @@ describe('stable tips texts (STA-023)', () => {
     }
   });
 });
+
+describe('ride choice, results and pause texts (STA-021)', () => {
+  const expected = {
+    en: {
+      'stable.ride.free': 'Free Riding',
+      'stable.ride.course': 'Courses',
+      'results.toStable': 'To stable',
+      'pause.toStable': 'To stable',
+      'pause.toMenu': 'To menu',
+    },
+    de: {
+      'stable.ride.free': 'Freier Modus',
+      'stable.ride.course': 'Parcours',
+      'results.toStable': 'Zum Stall',
+      'pause.toStable': 'Zum Stall',
+      'pause.toMenu': 'Zum Menü',
+    },
+  };
+
+  for (const lang of ['en', 'de']) {
+    it(`${lang}: the texts are exact`, () => {
+      const texts = all(lang);
+      for (const [key, text] of Object.entries(expected[lang])) {
+        expect(texts[key], `${lang} ${key}`).toBe(text);
+      }
+    });
+  }
+});

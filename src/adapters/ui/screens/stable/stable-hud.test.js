@@ -92,13 +92,16 @@ describe('hudPlan: which buttons each view shows', () => {
     }
   });
 
-  it('close with an open selection: only back; name and needs stay, no arrows, no "?"', () => {
-    const plan = hudPlan({ state: state('close', { selection: 'feed' }), ...ALL });
-    expect(ids(plan)).toEqual(['back']);
-    expect(plan.name).toBe(true);
-    expect(plan.needs).toBe(true);
-    expect(plan.helpPlace).toBe(false);
-  });
+  it.each(['feed', 'groom', 'box', 'afterRide'])(
+    'close with the open selection %s: only back; name and needs stay, no arrows, no "?"',
+    (selection) => {
+      const plan = hudPlan({ state: state('close', { selection }), ...ALL });
+      expect(ids(plan)).toEqual(['back']);
+      expect(plan.name).toBe(true);
+      expect(plan.needs).toBe(true);
+      expect(plan.helpPlace).toBe(false);
+    },
+  );
 
   it('rideChoice: only back, name and needs stay, no place for "?"', () => {
     const plan = hudPlan({ state: state('rideChoice'), ...ALL });
@@ -335,10 +338,25 @@ describe('createStableHud', () => {
     const place = () => root.querySelector('[data-slot="help"]');
     hud.render({ state: state('aisle'), ...ALL, layout: null });
     expect(place().hidden).toBe(false);
-    hud.render({ state: state('close', { selection: 'feed' }), ...ALL, layout: null });
-    expect(place().hidden).toBe(true);
-    hud.render({ state: state('editor'), ...ALL, layout: null });
-    expect(place().hidden).toBe(true);
+    hud.render({ state: state('close'), ...ALL, layout: null });
+    expect(place().hidden).toBe(false);
+    for (const selection of ['feed', 'groom', 'box', 'afterRide']) {
+      hud.render({ state: state('close', { selection }), ...ALL, layout: null });
+      expect(place().hidden, selection).toBe(true);
+      hud.render({ state: state('close'), ...ALL, layout: null });
+      expect(place().hidden, `${selection} closed`).toBe(false);
+    }
+    // a run (dry walk, wash) hides it and it is back after the run
+    for (const run of ['dryWalk', 'wash']) {
+      hud.render({ state: state('close', { selection: 'afterRide', run }), ...ALL, layout: null });
+      expect(place().hidden, run).toBe(true);
+      hud.render({ state: state('close'), ...ALL, layout: null });
+      expect(place().hidden, `${run} done`).toBe(false);
+    }
+    for (const view of ['rideChoice', 'editor', 'moveIn', 'help']) {
+      hud.render({ state: state(view), ...ALL, layout: null });
+      expect(place().hidden, view).toBe(true);
+    }
   });
 
   it('positions the elements from the layout', () => {
