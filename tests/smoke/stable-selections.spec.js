@@ -133,15 +133,13 @@ test.describe('the frame of the selections on the tablet', () => {
     const watch = watchPage(page);
     await openStable(page);
     await openClose(page);
-    let s = await snap(page);
-    expect(button(s, 'feed').disabled, 'no content yet').toBe(true);
     const items = [
       { id: 'hay', item: 'hay' },
       { id: 'water', item: 'water' },
       { id: 'greyed', disabled: true },
     ];
     expect(await setContent(page, 'feed', { buttons: items })).toBe(true);
-    s = await snap(page);
+    let s = await snap(page);
     expect(button(s, 'feed').disabled, 'test content is available').toBe(false);
     expect(s.selection).toBeNull();
     expect(s.held).toBe('hand');

@@ -444,6 +444,13 @@
 
 /* STA-018: feeding and watering */
 
+/* The chosen food is marked with a frame, not only with a colour (like .btn-choice[aria-checked]) */
+.stable-slot-strip[data-selection='feed'] > .stable-btn[aria-pressed='true'] {
+  color: var(--c-choice-on-ink);
+  background: var(--c-choice-on);
+  box-shadow: inset 0 0 0 3px var(--c-choice-on-ink);
+}
+
 /* STA-019: grooming */
 
 /* chosen: pressed in (inset shadow, one step down) with an amber frame colour; the label stays */
