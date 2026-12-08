@@ -177,7 +177,7 @@ Platz des ?-Buttons durch bis zu sechs Buttons von mindestens 64 × 64 Pixeln un
 ## Akzeptanzkriterien
 Streicheln:
 - [x] Solange die Hand gewählt ist, folgt ein Hand-Symbol dem Zeiger im Bild (Regel 20; Nachweis:
-  Smoke stable-pet.spec.js).
+  Smoke „P1" mit echter Maus und echtem Finger; Logik: Unit-Test `drag-ghost.test.js` „follows the pointer").
 - [x] Beim Streicheln reagiert das Pferd sichtbar mit der Bewegung „stupsen": Ohren entspannt, es
   stupst mit der Nase, beim Streicheln per Button wie mit der Hand (Regel 20; Nachweis: Smoke
   stable-pet.spec.js mit Bildern).
@@ -187,11 +187,17 @@ Streicheln:
   Streichel-Bewegung dann an dieser Stelle sichtbar selbst aus, mit derselben Reaktion (Regeln 20,
   23; Nachweis: Smoke stable-pet.spec.js und Unit-Test stable-pointer.test.js).
 - [x] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch streichelt: Die Bewegung beginnt
-  an der neuen Stelle, und es wird nichts aufgestaut (Regel 23; Nachweis: Smoke stable-pet.spec.js).
+  an der neuen Stelle, und es wird nichts aufgestaut (Regel 23; Nachweis: Unit-Tests
+  `stable-pointer.test.js` „a tap acts even while the game is busy (a new tap jumps at once)",
+  `drag-ghost.test.js` „a new call starts over at once, nothing is queued" und `pointer-surface.test.js`
+  „V8: at once, nothing held back > has reported the tap when dispatchEvent returns, and two taps in a row give two taps").
 - [x] Solange die Hand gewählt ist und kein Treffer an Hals oder Schulter vorliegt, bewirkt ein Tipp
   auf das Pferd in der Nahansicht nichts; ein Tipp auf „Streicheln" streichelt weiter an der
-  Streichel-Stelle wie in STA-016a (Regeln 20, 23; Nachweis: Smoke stable-pet.spec.js und Unit-Test
-  stable-pointer.test.js).
+  Streichel-Stelle wie in STA-016a (Regeln 20, 23; Nachweis: Unit-Tests `hit-volumes.test.js` „H3, H4:
+  tools and the hand > gives the hand a hit at neck and shoulder only, also at the pet anchor" (an allen
+  14 Stellen), `stable-pointer.test.js` „does nothing for other hits, no hit, a held item or a run" und
+  `stable-flow.test.js` „inert cells"; „Streicheln" an der Streichel-Stelle: Smoke „P2" (Symbol am
+  Streichel-Anker)).
 - [x] Ziehen und Wischen mit dem Finger im Bild des Stalls scrollt die Seite nicht, zoomt sie nicht
   und markiert keinen Text, geprüft im Browser beim Streicheln (Regeln 20, 23; Nachweis: Smoke
   stable-pet.spec.js).
@@ -311,8 +317,10 @@ Körperstellen:
   Bildschirm-Koordinaten der Körperstellen im Testhaken (Regel 36; Nachweis: Smoke
   stable-pet.spec.js bei 568 × 320, offene Auswahl mit Test-Inhalt).
 - [x] Mit eingeschalteten Testhaken nennt der Stall zusätzlich die Lage jeder Körperstelle auf dem
-  Bildschirm, an der ein Tipp genau diese Stelle trifft (Regel 36; Nachweis: Smoke
-  stable-pet.spec.js).
+  Bildschirm, an der ein Tipp genau diese Stelle trifft (Regel 36; Nachweis: Unit-Tests `hit-volumes.test.js` „H3, H4:
+  tools and the hand > hits for every tool exactly the spots of the tool, at all 14 spots", `stable-scene.test.js`
+  „gives spotPoints for all 14 spots in a close view …" und „rayAt > goes through a point that project() puts at the
+  pixel, with a unit direction"; der echte Klick auf die Leinwand: Smoke „P2").
 
 ## Offene Punkte
 - Optik (Größe und Bewegung des Hand-Symbols, Stupsen, Staub und Stroh) nimmt Zoe am echten Gerät ab.

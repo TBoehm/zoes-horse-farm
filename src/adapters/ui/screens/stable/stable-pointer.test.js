@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SELECTION_ITEMS } from '../../../../application/stable-flow.js';
 import { TOOLS } from '../../../../domain/stable/grooming.js';
-import { isFoodPress, pickQuery, pointerAction } from './stable-pointer.js';
+import { gestureRoute, isFoodPress, pickQuery, pointerAction } from './stable-pointer.js';
 
 const state = (view, extra = {}) => ({
   view,
@@ -184,5 +184,37 @@ describe('pointerAction', () => {
         expect(pointerAction(state('close'), { type }, PET_HIT)).toBeNull();
       }
     });
+  });
+});
+
+describe('gestureRoute', () => {
+  it('sends a gesture with the hand to the pet', () => {
+    expect(gestureRoute(state('close'))).toBe('hand');
+    expect(gestureRoute(close('hand'))).toBe('hand');
+  });
+
+  it.each(['hay', 'fork', 'straw', 'water', ...TOOLS])(
+    'sends a gesture with %s to the open selection',
+    (held) => {
+      expect(gestureRoute(close(held))).toBe('selection');
+    },
+  );
+
+  it('does not hold the gesture of a selection back while a reaction plays (no busy input)', () => {
+    // the state carries no busy flag: the route is the same at any moment of a reaction
+    expect(gestureRoute({ ...close('fork'), busy: true })).toBe('selection');
+  });
+
+  it('gives nothing during a run, outside the close view or without a state', () => {
+    expect(gestureRoute(close('fork', { run: 'wash' }))).toBeNull();
+    expect(gestureRoute(state('close', { run: 'dryWalk' }))).toBeNull();
+    for (const view of ['aisle', 'editor', 'rideChoice', 'moveIn', 'help']) {
+      expect(gestureRoute(state(view)), view).toBeNull();
+    }
+    expect(gestureRoute(null)).toBeNull();
+  });
+
+  it('gives nothing for an item held without an open selection', () => {
+    expect(gestureRoute(state('close', { held: 'fork', selection: null }))).toBeNull();
   });
 });
