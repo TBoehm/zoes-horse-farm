@@ -58,26 +58,30 @@ Kein Design-Werkzeug. Ein Bildschirm „Bedienungs-Tipps" im Stil der bestehende
   controls help, then the menu; not again after a reload)
 - [x] Ein bestehender Spielstand, der die Tipps noch nie geschlossen hat, sieht sie beim nächsten
   Start einmal vor dem Hauptmenü (Regel 56). (Nachweis: start-flow.test.js › existing save that
-  never closed the help: help once, then the menu; help.spec.js › an existing save that never
-  closed the help sees it once before the menu)
+  never closed the help: help once, then the menu; stable-save.test.js › turns the single horse
+  into the start horse in box 1 (A1-A3); profile/register.test.js › names the selected horse für
+  die Begrüßung im Hauptmenü; die Verdrahtung in `main.js`: help.spec.js › name question, then the
+  controls help, then the menu; not again after a reload)
 - [x] Nach „Verstanden" ist das gespeichert; beim nächsten Start kommen sie nicht mehr von selbst
   (Regeln 44, 56). (Nachweis: settings-service-Tests zu `markControlsHelpSeen`; help.spec.js ›
   … not again after a reload)
 - [x] Vorgewählt ist die aktuelle Eingabeart; der Umschalter zeigt die andere (Regel 56).
-  (Nachweis: help.spec.js › desktop: key caps first, the switch shows the touch controls and back
-  / touch device › starts on the touch controls)
+  (Nachweis: help-content.test.js › preselects the mode of the current input and offers both
+  modes; help-panel.test.js › switching the section changes the rows and keeps the input type;
+  help.spec.js › desktop: opened from the menu, the keyboard focus is on the keyboard option /
+  touch device › starts on the touch controls)
 - [x] Tastatur: alle Tasten aus Regel 8 als Tastenkappen mit kurzem Text; Touch: Joystick,
   Galopp, Springen, Kamera, Pause (Regel 56). (Nachweis: src/adapters/ui/screens/help-content.test.js;
-  help.spec.js › desktop: key caps first …)
+  help-panel.test.js › de, keyboard: the rows and the key caps are exactly these)
 - [x] „Bedienungs-Tipps" im Hauptmenü öffnet die Übersicht, „Verstanden" führt zurück ins Menü
-  (Regeln 53, 56). (Nachweis: help.spec.js › main menu entry opens the help, "Got it" leads back
-  to the menu)
+  (Regeln 53, 56). (Nachweis: controls-help.test.js › is registered as "help" and opens the help with the
+  origin menu, main menu: switch on "Riding", "Got it" marks the riding flag and goes to the menu)
 - [x] „Bedienungs-Tipps" im Pausemenü öffnet die Übersicht, „Verstanden" führt zurück in die
   Pause; der Ritt läuft nicht weiter (Regel 56). (Nachweis: help.spec.js › pause menu: the help
   opens on top, "Got it" returns to the open pause menu)
 - [x] Alle Texte auf Deutsch und Englisch, kurz (Regel 6). (Nachweis: src/adapters/ui/i18n/help.js,
-  strings.test.js prüft gleiche Schlüssel DE/EN; help.spec.js › shows the texts of the chosen
-  language …)
+  strings.test.js prüft gleiche Schlüssel DE/EN; help-panel.test.js › en: the title, "Got it" and
+  the jump glyph of the touch controls, de, keyboard: the rows and the key caps are exactly these)
 - [x] Bedienbar mit Tastatur (Fokus, Enter) und Touch (Ziele ≥ 44 px) (Regel 10). (Nachweis:
   help.spec.js › every control is at least 44 px and the help fits a low phone screen; Fokus auf
   dem Umschalter, Enter löst aus)
