@@ -90,11 +90,6 @@ test.describe('release 2: selections that are not there yet', () => {
     await expectGreyedOut(page, 'feed');
   });
 
-  test('"Groom" is greyed out and opens nothing', async ({ page }) => {
-    test.setTimeout(150_000);
-    await expectGreyedOut(page, 'groom');
-  });
-
   test('"Box" is greyed out and opens nothing', async ({ page }) => {
     test.setTimeout(150_000);
     await expectGreyedOut(page, 'box');

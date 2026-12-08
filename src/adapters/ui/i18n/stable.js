@@ -68,6 +68,12 @@ export default {
     // STA-018: feeding and watering
 
     // STA-019: grooming
+    'stable.item.curry': 'Striegel',
+    'stable.item.dandy': 'Wurzelbürste',
+    'stable.item.body': 'Kardätsche',
+    'stable.item.sponge': 'Schwamm',
+    'stable.item.comb': 'Mähnenkamm',
+    'stable.item.hoofPick': 'Hufkratzer',
 
     // STA-020: box and after the ride
 
@@ -153,6 +159,12 @@ export default {
     // STA-018: feeding and watering
 
     // STA-019: grooming
+    'stable.item.curry': 'Curry comb',
+    'stable.item.dandy': 'Dandy brush',
+    'stable.item.body': 'Body brush',
+    'stable.item.sponge': 'Sponge',
+    'stable.item.comb': 'Mane comb',
+    'stable.item.hoofPick': 'Hoof pick',
 
     // STA-020: box and after the ride
 

@@ -1,18 +1,180 @@
-// Selection "grooming" of the close view: fixed file (STA-016a) with an empty content, filled by
-// STA-019. The interface is fixed: `createSelection(deps)` is called once per opened stable screen.
-// `available` tells whether there is content; without it the button of the close view is greyed out
-// and opens nothing. `deps` carries the place for buttons, the read model of the horse, the scene,
-// the flow, the care path, the pointer surface, the symbol at the pointer and the messages of the
-// screen (see docs/specs/pferdestall/architecture.md, "Feste Schnittstellen"). `notify(msg)` gets {
-// type: 'lost' | 'restored' | 'reconciled' | 'cancelRun' }, also while closed.
+// Selection "grooming" of the close view (STA-019; docs/specs/pferdestall/STA-019-putzen.md): six
+// tool buttons (curry comb ... hoof pick) in the place of the strip. A stroke or a tap with the
+// chosen tool on one of its spots goes through the care path (`care.run`); dirt, dust, sounds, the
+// blanket, the satisfied reaction and the cared-for counter come from there. This file decides no
+// rule: what is done or suggested comes from the read model of the horse, the rest from the answer
+// of the care. Its own matter is the raised hoof of the hoof pick.
+//
+// The interface is fixed (STA-016a): `createSelection(deps) → { available, open(slot), close(),
+// notify(msg), dispose() }`; `notify` gets { type: 'lost' | 'restored' | 'reconciled' | 'cancelRun' }.
+import { TUNING } from '../../../../../domain/sim/tuning.js';
+import { TOOL_SPOTS, TOOLS } from '../../../../../domain/stable/grooming.js';
 
-/** @param {object} _deps see the header */
-export function createSelection(_deps) {
+const HOOF_TOOL = 'hoofPick';
+const HOOVES = TOOL_SPOTS[HOOF_TOOL];
+const GESTURES = ['tap', 'stroke', 'drop', 'cancel'];
+
+/**
+ * The state of each tool button in the order of `TOOLS`: `suggested` (the tool the read model
+ * suggests), `chosen` (it is held) and `done` (all its spots are done). `view` is the read model of
+ * the horse (`toolsDone`, `suggestedTool`) or null.
+ * @returns {{ tool: string, suggested: boolean, chosen: boolean, done: boolean }[]}
+ */
+export function toolStates(view, held) {
+  return TOOLS.map((tool) => ({
+    tool,
+    suggested: view?.suggestedTool === tool,
+    chosen: held === tool,
+    done: view?.toolsDone?.[tool] === true,
+  }));
+}
+
+/**
+ * How many strokes the symbol performs on a tap: the strokes the spot still needs, at least 1 (a
+ * done spot or a clean horse gets one stroke for the answer "already clean").
+ */
+export function tapStrokes(grooming, tool, spot) {
+  if (grooming === null || grooming === undefined) return 1;
+  const value = grooming?.[tool]?.[spot];
+  const have = Number.isFinite(value) && value > 0 ? value : 0;
+  return Math.max(1, TUNING.stable.strokesPerSpot - have);
+}
+
+/**
+ * The raised hoof after an event: a hit of the hoof pick on a hoof lifts it; another tool and
+ * closing the selection put it down; everything else keeps it.
+ * @param {string|null} raised the hoof that is raised now
+ * @param {{ type: string, tool?: string, spot?: string, held?: string }|null} event
+ */
+export function hoofAfter(raised, event) {
+  switch (event?.type) {
+    case 'hit':
+      return event.tool === HOOF_TOOL && HOOVES.includes(event.spot) ? event.spot : raised;
+    case 'tool':
+      return event.held === HOOF_TOOL ? raised : null;
+    case 'close':
+      return null;
+    default:
+      return raised;
+  }
+}
+
+/** @param {object} deps see the header */
+export function createSelection(deps) {
+  let opened = false;
+  let buttons = new Map(); // tool -> button element
+  let offs = [];
+  let lastHeld = null;
+  let raised = null; // the hoof this file raised
+  let raisedBox = null; // the box of that horse
+
+  const heldTool = () => {
+    const { held } = deps.flow.state();
+    return TOOLS.includes(held) ? held : null;
+  };
+
+  /** Tells the scene the raised hoof, only when the value changes (and only the field `hoof`). */
+  function setHoof(next) {
+    if (next === raised) return;
+    const box = next === null ? raisedBox : deps.box();
+    raised = next;
+    raisedBox = next === null ? null : box;
+    deps.scene.horse(box)?.setCare({ hoof: next });
+  }
+
+  /** A change of the held tool ends a stroke of the game and puts the hoof down. */
+  function sync() {
+    const { held } = deps.flow.state();
+    if (held === lastHeld) return;
+    lastHeld = held;
+    deps.ghost.cancel();
+    setHoof(hoofAfter(raised, { type: 'tool', held }));
+  }
+
+  function refresh() {
+    if (!opened) return;
+    sync();
+    const states = toolStates(deps.horse(), deps.flow.state().held);
+    for (const { tool, suggested, chosen, done } of states) {
+      const el = buttons.get(tool);
+      el.setAttribute('aria-pressed', String(chosen));
+      el.dataset.suggested = String(suggested);
+      el.dataset.done = String(done);
+    }
+  }
+
+  function chooseTool(tool) {
+    deps.ghost.cancel();
+    deps.flow.send({ type: 'pick', item: tool });
+    refresh();
+  }
+
+  /** The target of a gesture when it is a spot with a point, else null. */
+  const spotOf = (event) => {
+    const target = event?.target;
+    return target?.kind === 'spot' && typeof target.spot === 'string' && target.point
+      ? target
+      : null;
+  };
+
+  function onGesture(type, event) {
+    const tool = heldTool();
+    const target = tool && (type === 'stroke' || type === 'tap') ? spotOf(event) : null;
+    if (target) {
+      const { point, spot } = target;
+      if (type === 'stroke') {
+        deps.care.run({ type: 'groomStroke', tool, spot }, deps.box(), point);
+      } else {
+        // read before the care changes the read model
+        const strokes = tapStrokes(deps.horse()?.grooming, tool, spot);
+        deps.ghost.stroke(() => deps.scene.project(point), { strokes });
+        deps.care.run({ type: 'groomSpot', tool, spot }, deps.box(), point);
+      }
+      setHoof(hoofAfter(raised, { type: 'hit', tool, spot }));
+    }
+    refresh();
+  }
+
   return {
-    available: false,
-    open(_slot) {},
-    close() {},
-    notify(_msg) {},
-    dispose() {},
+    available: true,
+    open(slot) {
+      opened = true;
+      lastHeld = deps.flow.state().held;
+      for (const tool of TOOLS) {
+        const entry = slot.add({
+          id: tool,
+          icon: tool,
+          labelKey: `stable.item.${tool}`,
+          variant: 'plain',
+          onTap: () => chooseTool(tool),
+        });
+        buttons.set(tool, entry.el);
+        offs.push(deps.pointer.registerDragStart(entry.el, tool));
+      }
+      offs.push(
+        deps.pointer.on('down', (message) => {
+          // the screen has sent the pick of a drag that began on a button already
+          if (TOOLS.includes(message?.button)) deps.ghost.cancel();
+          refresh();
+        }),
+      );
+      for (const type of GESTURES) offs.push(deps.gesture.on(type, (e) => onGesture(type, e)));
+      refresh();
+    },
+    close() {
+      if (!opened) return;
+      deps.ghost.cancel();
+      setHoof(hoofAfter(raised, { type: 'close' }));
+      for (const off of offs) off?.();
+      offs = [];
+      buttons = new Map();
+      opened = false;
+    },
+    notify(msg) {
+      if (msg?.type === 'reconciled') refresh();
+    },
+    dispose() {
+      this.close();
+    },
   };
 }

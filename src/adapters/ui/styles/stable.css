@@ -446,6 +446,62 @@
 
 /* STA-019: grooming */
 
+/* chosen: pressed in (inset shadow, one step down) with a thick amber frame; the label stays */
+.stable-slot-strip[data-selection='groom'] > .stable-btn[aria-pressed='true'] {
+  background: var(--c-choice-on);
+  color: var(--c-choice-on-ink);
+  border-color: var(--c-choice-on-edge);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.35);
+  transform: translateY(2px);
+}
+
+/* suggested: a triangle mark at the top middle and a double outline (never dashed: that is the
+   greyed-out look); done: a round tick mark at the top right; all marks lie inside the button */
+.stable-slot-strip[data-selection='groom'] > .stable-btn[data-suggested='true'] {
+  outline: 4px double var(--c-brand);
+  outline-offset: -7px;
+}
+
+.stable-slot-strip[data-selection='groom'] > .stable-btn[data-suggested='true']::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -6px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 9px solid var(--c-brand);
+}
+
+.stable-slot-strip[data-selection='groom'] > .stable-btn[data-done='true']::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  background: var(--c-positive);
+  border: 2px solid var(--c-positive-dark);
+  border-radius: 50%;
+}
+
+.stable-slot-strip[data-selection='groom'] > .stable-btn[data-done='true']::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 8px;
+  box-sizing: border-box;
+  width: 5px;
+  height: 9px;
+  border-right: 2.5px solid var(--c-positive-ink);
+  border-bottom: 2.5px solid var(--c-positive-ink);
+  transform: rotate(45deg);
+}
+
 /* STA-020: box and after the ride */
 
 /* STA-021: ride choice */
