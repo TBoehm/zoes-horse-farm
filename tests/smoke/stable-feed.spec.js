@@ -482,7 +482,8 @@ test.describe('feeding and watering on the tablet', () => {
             );
             return peak;
           },
-          { intervals: [100], timeout: 10_000 },
+          // chewing runs on the game clock, which lags the wall clock on a slow machine
+          { intervals: [100], timeout: 60_000 },
         )
         .toBeGreaterThan(MOVED);
       await settled(page);

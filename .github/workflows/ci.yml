@@ -89,7 +89,8 @@ jobs:
           name: dist
           path: dist
       - run: npx playwright install --with-deps chromium
-      - run: npm run smoke -- --shard=${{ matrix.shard }}/3
+      # --fully-parallel lets the shards split by test, not by file (one file took 20 minutes)
+      - run: npm run smoke -- --fully-parallel --shard=${{ matrix.shard }}/3
         env:
           CI: 'true'
       - uses: actions/upload-artifact@v4
