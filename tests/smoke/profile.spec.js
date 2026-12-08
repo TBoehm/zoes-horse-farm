@@ -1,5 +1,9 @@
-// SRT-005 in the browser: name question, badges overview and "Delete progress" (the horse screen
-// moved into the stable, see stable.spec.js).
+// SRT-005 in the browser, only what no unit test can prove: the first start end to end through
+// main.js (real typing, reload), the menu order composed in the booted app, the position of the
+// badge toast in px, the layout of the delete question on a phone and the boot on a stored
+// version 1 save. The screens themselves (name question, badges, delete progress, greeting) are
+// unit tests under src/adapters/ui/screens/profile/ (the horse screen moved into the stable, see
+// stable.spec.js).
 import { expect, test } from '@playwright/test';
 import {
   jumpOverCross,
@@ -11,15 +15,13 @@ import {
   waitForRide,
   webglOrSkip,
 } from './helpers.js';
-import profileStrings from '../../src/adapters/ui/i18n/profile.js';
 
 test.use({ viewport: { width: 640, height: 400 } });
 
-/** The start horse (box 1) of the stable area; the name question works on it. */
-const startHorse = async (page) => (await storeSection(page, 'stable')).horses[1];
-
 test.describe('name question (first start)', () => {
-  test('appears before the menu, rejects invalid names and accepts a valid one', async ({
+  // Why not a unit test: the first start end to end through main.js (the question before the menu,
+  // again after a real reload while unanswered, real typing, the help between question and menu).
+  test('appears before the menu and after a reload, then leads through the help to the menu', async ({
     page,
     browserName,
   }) => {
@@ -29,13 +31,7 @@ test.describe('name question (first start)', () => {
     const input = page.locator('[data-field="horseName"]');
     await expect(page.locator('[data-screen="namePrompt"]')).toBeVisible();
     await expect(page.locator('[data-screen="menu"]')).toHaveCount(0);
-    await expect(ok).toBeDisabled();
-    await input.fill('   ');
-    await expect(ok).toBeDisabled();
-    await input.fill('A'.repeat(17));
-    await expect(ok).toBeDisabled();
     await input.fill('  Sternchen  ');
-    await expect(ok).toBeEnabled();
     // the question comes back after a reload as long as it is unanswered
     await page.reload();
     await expect(page.locator('[data-screen="namePrompt"]')).toBeVisible();
@@ -44,99 +40,28 @@ test.describe('name question (first start)', () => {
     // the controls help comes between the name question and the menu (rule 56)
     await page.locator('[data-action="help-done"]').click();
     await expect(page.locator('[data-field="greeting"]')).toContainText('Sternchen');
-    // spaces around the name are removed; the answer is saved
-    expect(await startHorse(page)).toMatchObject({ name: 'Sternchen' });
-    expect((await storeSection(page, 'stable')).nameAnswered).toBe(true);
+    // the answer is saved: the question does not come back after a reload
     await page.reload();
     await expect(page.locator('[data-screen="menu"]')).toBeVisible();
-  });
-
-  test('skipping gives the default name, which follows the language', async ({
-    page,
-    browserName,
-  }) => {
-    await openGame(page);
-    await webglOrSkip(page, test, browserName);
-    await page.locator('[data-action="skip"]').click();
-    await page.locator('[data-action="help-done"]').click();
-    const greeting = page.locator('[data-field="greeting"]');
-    await expect(greeting).toContainText('Flash');
-    // the default name changes with the language as long as there is no own name
-    await page.locator('[data-entry="settings"]').click();
-    await page.locator('[data-name="lang"][data-value="de"]').click();
-    await page.locator('[data-action="back"]').click();
-    await expect(greeting).toContainText('Blitz');
-    expect((await startHorse(page)).name).toBeNull();
-    await page.reload();
-    await expect(page.locator('[data-screen="menu"]')).toBeVisible();
-  });
-});
-
-test.describe('name question: language default name', () => {
-  test('typing the default name keeps it following the language (name stays empty)', async ({
-    page,
-    browserName,
-  }) => {
-    await openGame(page, { lang: 'en' });
-    await webglOrSkip(page, test, browserName);
-    await page.locator('[data-field="horseName"]').fill('Flash');
-    await page.locator('[data-action="ok"]').click();
-    await page.locator('[data-action="help-done"]').click();
-    await expect(page.locator('[data-field="greeting"]')).toContainText('Flash');
-    expect(await startHorse(page)).toMatchObject({ name: null });
-    expect((await storeSection(page, 'stable')).nameAnswered).toBe(true);
   });
 });
 
 test.describe('main menu entries', () => {
-  test('all entries of rule 53 in order, with the horse name in the greeting', async ({
-    page,
-    browserName,
-  }) => {
+  // Why not a unit test: the order is composed from registrations spread over main.js and the
+  // register modules; only the booted app shows the real order.
+  test('all entries of rule 53 in the order of the booted app', async ({ page, browserName }) => {
     await openGameMenu(page, test, browserName);
     const ids = await page
       .locator('[data-screen="menu"] [data-entry]')
       .evaluateAll((nodes) => nodes.map((n) => n.dataset.entry));
     expect(ids).toEqual(['courses', 'free', 'stable', 'badges', 'help', 'settings']);
-    await expect(page.locator('[data-field="greeting"]')).toContainText('Blitz');
-  });
-});
-
-test.describe('badges overview', () => {
-  test('shows all 8 badges; earned ones with a date, missing ones with their condition', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName, {
-      save: {
-        ...NAMED,
-        progress: { jumps: 5, badges: { firstJump: '2026-10-01T10:00:00.000Z' } },
-      },
-    });
-    await page.locator('[data-entry="badges"]').click();
-    await expect(page.locator('.badge-card')).toHaveCount(8);
-    await expect(page.locator('.badge-card.is-earned')).toHaveCount(1);
-    await expect(page.locator('.badge-card.is-missing')).toHaveCount(7);
-    await expect(page.locator('[data-badge="firstJump"]')).toContainText('2026');
-    await expect(page.locator('[data-badge="jumpMouse"] .badge-condition')).not.toBeEmpty();
-  });
-
-  test('oxer and combination badges say that it must happen in a course ride up to the finish', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName, { lang: 'de' });
-    await page.locator('[data-entry="badges"]').click();
-    for (const id of ['oxerPro', 'comboPro']) {
-      const condition = page.locator(`[data-badge="${id}"] .badge-condition`);
-      await expect(condition).toContainText('im Parcours');
-      await expect(condition).toContainText('Komm ins Ziel');
-    }
   });
 });
 
 test.describe('badge toast', () => {
-  test('is small, sits at the bottom centre and goes away again', async ({ page, browserName }) => {
+  // Why not a unit test: position and size in px in a real browser after a real jump (the removal
+  // after the duration is in badge-toast.test.js).
+  test('is small and sits at the bottom centre', async ({ page, browserName }) => {
     test.setTimeout(150_000);
     await openGameMenu(page, test, browserName);
     await startFreeRide(page);
@@ -152,13 +77,13 @@ test.describe('badge toast', () => {
     expect(box.height).toBeLessThanOrEqual(48);
     const emblem = await toast.locator('.badge-emblem').boundingBox();
     expect(emblem.width).toBeLessThanOrEqual(40);
-    await expect(toast).toHaveCount(0, { timeout: 6000 });
   });
 });
 
 test.describe('badge toast on a phone (touch mode)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
 
+  // Why not a unit test: bounding boxes of the toast and the touch controls in a real layout.
   test('stays in the gap between the joystick and the buttons and covers no touch control', async ({
     page,
     browserName,
@@ -212,61 +137,8 @@ test.describe('delete progress', () => {
     },
   };
 
-  test('only in the settings of the main menu, only after confirming, keeps settings and horse', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName, { save: SAVE });
-    await page.locator('[data-entry="settings"]').click();
-    await page.locator('[data-action="reset"]').click();
-    await expect(page.locator('[data-dialog="reset"]')).toBeVisible();
-    // the safe choice has the focus
-    await expect(page.locator('[data-action="reset-cancel"]')).toBeFocused();
-    // "Cancel" changes nothing
-    await page.locator('[data-action="reset-cancel"]').click();
-    expect((await storeSection(page, 'progress')).jumps).toBe(150);
-    await page.locator('[data-action="reset"]').click();
-    await page.locator('[data-action="reset-confirm"]').click();
-    expect(await storeSection(page, 'progress')).toMatchObject({
-      unlocked: 1,
-      courses: {},
-      jumps: 0,
-      finishedRides: 0,
-      badges: {},
-    });
-    // settings and the horse stay
-    expect(await storeSection(page, 'settings')).toMatchObject({
-      graphicsLevel: 'low',
-      graphicsAuto: false,
-      musicVolume: 0.8,
-    });
-    expect(await startHorse(page)).toMatchObject({
-      name: 'Blitz',
-      coat: 'black',
-      marking: 'snip',
-    });
-    // the name question does not come back
-    await page.reload();
-    await expect(page.locator('[data-screen="menu"]')).toBeVisible();
-  });
-
-  for (const lang of ['de', 'en']) {
-    test(`the question says that the other horses move out (${lang})`, async ({
-      page,
-      browserName,
-    }) => {
-      const save = { ...SAVE, settings: { ...SAVE.settings, lang } };
-      await openGameMenu(page, test, browserName, { save });
-      await page.locator('[data-entry="settings"]').click();
-      await page.locator('[data-action="reset"]').click();
-      const question = page.locator('[data-dialog="reset"] p');
-      await expect(question).toHaveText(profileStrings[lang]['reset.question']);
-      await expect(question).toContainText(
-        lang === 'de' ? 'anderen Pferde ziehen aus' : 'other horses move out',
-      );
-    });
-  }
-
+  // Why not a unit test: bounding boxes of the question and both buttons inside the scrolling
+  // settings list at a phone viewport (the texts and the flow are in reset-section.test.js).
   for (const lang of ['en', 'de']) {
     test(
       `the confirmation is fully visible on a low phone screen (568x320, ${lang})`,
@@ -301,48 +173,17 @@ test.describe('delete progress', () => {
     });
     expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
   }
-
-  test('the settings from the pause menu have no delete button', async ({ page, browserName }) => {
-    await openGameMenu(page, test, browserName, { save: SAVE });
-    await startFreeRide(page);
-    await page.keyboard.press('Escape');
-    await page.locator('[data-action="settings"]').click();
-    await expect(page.locator('.panel-settings')).toBeVisible();
-    await expect(page.locator('[data-action="reset"]')).toHaveCount(0);
-  });
 });
 
 // STA-007: save game version 2 with several horses
 const DONE_COURSE = { faults: 0, timeCs: 3000, stars: 3 };
 const AT = '2026-10-01T10:00:00.000Z';
 
-/** A version 2 save: box 1 "Blitz", box 3 and 4 moved in, box 3 selected (names as given). */
-const stableSave = ({ box3Name = null, selectedBox = 3, extra = {} } = {}) => ({
-  version: 2,
-  stable: {
-    horses: {
-      1: {
-        name: 'Blitz',
-        coat: 'bay',
-        marking: 'star',
-        needs: { hunger: true, thirst: true },
-        blanket: true,
-        boxState: 'dirty',
-        extrasGiven: 2,
-      },
-      3: { name: box3Name },
-      4: { name: null },
-    },
-    selectedBox,
-    caredCount: 7,
-    metBoxes: [3, 4],
-    nameAnswered: true,
-  },
-  ...extra,
-});
-
 test.describe('save game with several horses (STA-007)', () => {
-  test('a version 1 save becomes the start horse and notes the met move-ins silently', async ({
+  // Why not a unit test: the boot of main.js on a stored version 1 save in real localStorage (the
+  // menu is the first screen, the move-ins are noted at boot, the save is rewritten as version 2).
+  // The migration itself is in stable-save.test.js.
+  test('a version 1 save boots into the menu, notes the met move-ins silently and is stored as version 2', async ({
     page,
     browserName,
   }) => {
@@ -359,17 +200,7 @@ test.describe('save game with several horses (STA-007)', () => {
     await expect(page.locator('[data-field="greeting"]')).toContainText('Blitz');
     // no name question, no toast: the menu is the first screen
     await expect(page.locator('[data-toast]')).toHaveCount(0);
-    const stable = await storeSection(page, 'stable');
-    expect(stable.horses[1]).toMatchObject({
-      name: 'Blitz',
-      coat: 'black',
-      marking: 'snip',
-      size: 'horse',
-    });
-    expect(Object.keys(stable.horses)).toEqual(['1']);
-    expect(stable).toMatchObject({ selectedBox: 1, caredCount: 0, nameAnswered: true });
-    expect(stable.metBoxes).toEqual([2, 3, 5]);
-    expect(await storeSection(page, 'progress')).toMatchObject({ unlocked: 4, jumps: 80 });
+    expect((await storeSection(page, 'stable')).metBoxes).toEqual([2, 3, 5]);
     // the old horse area stays in the stored save
     const stored = await page.evaluate(
       (key) => JSON.parse(localStorage.getItem(key)),
@@ -377,115 +208,5 @@ test.describe('save game with several horses (STA-007)', () => {
     );
     expect(stored.version).toBe(2);
     expect(stored.horse).toMatchObject({ name: 'Blitz', coat: 'black' });
-  });
-
-  test('the greeting shows the selected horse; its default name follows the language', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName, { save: stableSave(), lang: 'en' });
-    const greeting = page.locator('[data-field="greeting"]');
-    await expect(greeting).toContainText('Comet');
-    await page.locator('[data-entry="settings"]').click();
-    await page.locator('[data-name="lang"][data-value="de"]').click();
-    await page.locator('[data-action="back"]').click();
-    await expect(greeting).toContainText('Komet');
-  });
-
-  test('an own name of the selected horse stays in both languages', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName, {
-      save: stableSave({ box3Name: 'Sternschnuppe' }),
-      lang: 'en',
-    });
-    const greeting = page.locator('[data-field="greeting"]');
-    await expect(greeting).toContainText('Sternschnuppe');
-    await page.locator('[data-entry="settings"]').click();
-    await page.locator('[data-name="lang"][data-value="de"]').click();
-    await page.locator('[data-action="back"]').click();
-    await expect(greeting).toContainText('Sternschnuppe');
-  });
-
-  test('the results screen names the selected horse', async ({ page, browserName }) => {
-    await openGameMenu(page, test, browserName, {
-      save: stableSave({ box3Name: 'Sternschnuppe' }),
-    });
-    await page.evaluate((params) => window.__zhfTest.go('results', params), {
-      courseId: 1,
-      result: {
-        courseId: 1,
-        timeCs: 4827,
-        faults: { knockdowns: 0, refusals: 0, timeFaults: 0, total: 0 },
-        stars: 3,
-      },
-      isNewBest: false,
-      unlockedCourse: null,
-      awarded: [],
-    });
-    await expect(page.locator('.results-horse')).toContainText('Sternschnuppe');
-  });
-
-  test('cancelling the delete question keeps all horses and the met move-ins', async ({
-    page,
-    browserName,
-  }) => {
-    const save = stableSave({ extra: { settings: { lang: 'en', stableHelpSeen: true } } });
-    await openGameMenu(page, test, browserName, { save });
-    const before = await storeSection(page, 'stable');
-    expect(Object.keys(before.horses)).toEqual(['1', '3', '4']);
-    await page.locator('[data-entry="settings"]').click();
-    await page.locator('[data-action="reset"]').click();
-    await page.locator('[data-action="reset-cancel"]').click();
-    const after = await storeSection(page, 'stable');
-    expect(Object.keys(after.horses)).toEqual(['1', '3', '4']);
-    expect(after.metBoxes).toEqual(before.metBoxes);
-    expect(after.metBoxes).toEqual(expect.arrayContaining([3, 4]));
-    expect(after).toEqual(before);
-    await page.reload();
-    await expect(page.locator('[data-screen="menu"]')).toBeVisible();
-    expect(Object.keys((await storeSection(page, 'stable')).horses)).toEqual(['1', '3', '4']);
-  });
-
-  test('delete progress resets the stable: only the start horse stays, settings stay', async ({
-    page,
-    browserName,
-  }) => {
-    const save = stableSave({
-      extra: {
-        settings: { lang: 'en', musicVolume: 0.8, stableHelpSeen: true },
-        progress: { unlocked: 3, courses: { 1: DONE_COURSE }, jumps: 10 },
-      },
-    });
-    await openGameMenu(page, test, browserName, { save });
-    await page.locator('[data-entry="settings"]').click();
-    await page.locator('[data-action="reset"]').click();
-    await page.locator('[data-action="reset-confirm"]').click();
-    const stable = await storeSection(page, 'stable');
-    expect(Object.keys(stable.horses)).toEqual(['1']);
-    expect(stable).toMatchObject({
-      selectedBox: 1,
-      caredCount: 0,
-      metBoxes: [],
-      nameAnswered: true,
-    });
-    expect(stable.horses[1]).toMatchObject({
-      name: 'Blitz',
-      coat: 'bay',
-      marking: 'star',
-      blanket: false,
-      boxState: 'clean',
-      extrasGiven: 0,
-      needs: { hunger: false, thirst: false, sweaty: false, grooming: null },
-    });
-    expect(await storeSection(page, 'settings')).toMatchObject({
-      musicVolume: 0.8,
-      stableHelpSeen: true,
-    });
-    await page.reload();
-    await expect(page.locator('[data-screen="menu"]')).toBeVisible();
-    await expect(page.locator('[data-field="greeting"]')).toContainText('Blitz');
-    expect((await storeSection(page, 'stable')).metBoxes).toEqual([]);
   });
 });
