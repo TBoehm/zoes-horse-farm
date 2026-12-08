@@ -466,12 +466,12 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
     Pferdes; es steht großteils hinter der halben Wand. Mögliche Abhilfe: Blase neben oder über den
     Kopf, Box höher oder näher einrahmen (STA-016b / STA-013b).
   - Smartphone (568 × 320, Touch): die gestapelten Einblendungen (Auszeichnung und neues Pferd) decken
-    beim freien Ritt etwa 3 s Pferd und Reiter ab. Möglich: oben mittig anzeigen oder nur eine
+    beim freien Ritt kurz Pferd und Reiter ab (Werte im Anhang der Mini-Spec). Möglich: oben mittig anzeigen oder nur eine
     Einblendung zugleich bei Touch-Steuerung.
-  - Smartphone: die Zeilen der neuen Pferde stehen auf dem Ergebnis bei 568 × 320 klein (10,9 px);
-    ggf. auf etwa 0,75 rem und zwei Zeilen erhöhen.
-  - Das Zeichen am Menüeintrag ist klein (26 px) und sitzt auf dem Smartphone nahe am Nachbareintrag;
-    ggf. 32–36 px und innen am rechten Ende verankern.
+  - Smartphone: die Zeilen der neuen Pferde stehen auf dem Ergebnis klein (Werte im Anhang der
+    Mini-Spec); ggf. größer und zweizeilig setzen.
+  - Das Zeichen am Menüeintrag ist klein und sitzt auf dem Smartphone nahe am Nachbareintrag (Werte
+    im Anhang der Mini-Spec); ggf. größer und innen am rechten Ende verankern.
   - `menu.js` kennt den Eintrag `stable` fest; ein optionales `mark(ctx)` am Menüeintrag (z. B. mit
     STA-024) würde das Wissen nach `stable/register.js` verlegen.
 - 2026-12-08: Optik des Symbols „neues Pferd" (Pferdekopf mit Stern), des Punkts am Menüeintrag und des
@@ -484,6 +484,8 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   die drei Punkte ohne Zahlen formulieren und die Werte in den Anhang von
   `docs/specs/pferdestall/STA-022b-neue-pferde-ankuendigung.md` oder den PR verschieben. Grund für
   „offen": Nach Runde 3 gibt es laut Prüfschleifen-Regel keine weitere Fix-Runde.
+  - Koordinator-Entscheid 2026-12-08: behoben. Die drei Punkte stehen jetzt ohne Zahlen im Ticket, die
+    Werte im Anhang „Optik-Messwerte aus Review-Runde 2" der Mini-Spec.
 - 2026-12-08 (Runde 3, nicht blockierend):
   - (code, medium) S8b kann ohne Prüfung grün werden: Beide Erwartungen stehen in `if`-Zweigen; ist
     die Einblendung beim Start des Einzugs schon weg, prüft der Test nichts. Die Geometrie belegt der
@@ -519,8 +521,9 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: je Kriterium oben; Ticket-Gate 2026-12-08 grün)
-- [ ] Quality Gates grün, Review ohne blocker/major (Ticket-Gate 2026-12-08 grün; nach 3 Review-Runden
-  ist 1 blockierender Befund offen, siehe Offene Punkte, der Koordinator entscheidet)
+- [x] Quality Gates grün, Review ohne blocker/major (Ticket-Gate 2026-12-08 grün; der nach 3 Review-Runden
+  offene Befund ist per Koordinator-Entscheid 2026-12-08 behoben, siehe Offene Punkte; ganzer Smoke bei
+  der Integration)
 - [x] Konzept/Doku nachgezogen (Nachweis: SRT-Konzept Regeln 35, 49, 53, Architektur-Absatz STA-022b,
   Mini-Spec `docs/specs/pferdestall/STA-022b-neue-pferde-ankuendigung.md`)
 - [ ] PR/MR gemerged

@@ -155,6 +155,14 @@ Smoke `stable-move-in.spec.js` (Chromium, 640 × 400, `observeToasts`, `watchPag
 dauert 18–40 s (S10 18 s, S11 20 s); „alle acht Boxen" (sieben Einzüge nacheinander) 1,9 min; S1 (Parcours-Ritt mit
 Einblendung) 29 s, S8 27 s, S9 25 s. Der `@variant`-Test von S3 (568 × 320) läuft nur in GitHub CI.
 
+## Anhang – Optik-Messwerte aus Review-Runde 2 (2026-12-08)
+
+- Smartphone (568 × 320, Touch), freier Ritt: Die gestapelten Einblendungen (Auszeichnung und neues
+  Pferd) decken Pferd und Reiter etwa 3 s ab.
+- Smartphone (568 × 320): Schriftgröße der Zeilen der neuen Pferde auf dem Ergebnis 10,9 px;
+  Vorschlag etwa 0,75 rem und zwei Zeilen.
+- Zeichen am Menüeintrag „Stall": 26 px; Vorschlag 32–36 px.
+
 ## Abweichungen von der Spec bei der Umsetzung
 
 - `move-in.js` fragt die Sprache über `onLangChange` aus `i18n.js` ab (kein Eintrag in `deps` nötig).
