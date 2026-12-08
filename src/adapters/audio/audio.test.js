@@ -645,6 +645,8 @@ describe('stable ambience', () => {
       const bus = buses().at(-1);
       off();
       expect(audio.getState().ambiencePlaying).toBe(false);
+      // the stable stays wanted while it is silent
+      expect(audio.getState().ambience).toBe('stable');
       vi.advanceTimersByTime(1000);
       expect(bus.disconnected).toBe(true);
       on();
@@ -672,7 +674,9 @@ describe('stable ambience', () => {
     const nodes = ctxOf().nodes.length;
     const [bus] = buses();
     audio.setVolumes({ musicVolume: 0.1 });
+    audio.setVolumes({ musicVolume: 0 });
     audio.setVolumes({ musicMuted: true });
+    expect(audio.getState()).toMatchObject({ ambience: 'stable', ambiencePlaying: true });
     audio.setVolumes({ musicMuted: false });
     expect(ctxOf().nodes.length).toBe(nodes);
     expect(buses()).toEqual([bus]);

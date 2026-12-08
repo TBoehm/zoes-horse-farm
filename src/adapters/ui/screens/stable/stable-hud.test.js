@@ -282,6 +282,16 @@ describe('createStableHud', () => {
     expect(visible(hud)).toEqual(['back', 'prev', 'next']);
   });
 
+  it('the back button reads Back in English and Zurück in German', () => {
+    const { hud } = makeHud();
+    hud.render({ state: state('aisle'), ...ALL, layout: null });
+    const back = () => hud.registry.list().find((e) => e.id === 'back').el;
+    expect(back().textContent.trim()).toBe('Back');
+    setLang('de');
+    hud.relabel();
+    expect(back().textContent.trim()).toBe('Zurück');
+  });
+
   it('a tap reports back, the arrow direction and the action', () => {
     const { hud, calls } = makeHud();
     hud.render({ state: state('close'), ...ALL, layout: null });
