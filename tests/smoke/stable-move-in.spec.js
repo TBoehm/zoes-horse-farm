@@ -639,6 +639,24 @@ test.describe('new horses: announcement and mark (STA-022b)', () => {
     },
   );
 
+  test('S3 a tablet (1024 x 768): the results do not scroll with six badges and three horses', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await openMenu(page, makeSave({ progress: { unlocked: 2 } }));
+    await page.evaluate((params) => window.__zhfTest.go('results', params), {
+      ...RESULT,
+      awarded: SIX_BADGES,
+      newHorses: [2, 5, 7],
+    });
+    await expect(page.locator('[data-result="newHorses"] .new-horse')).toHaveCount(3);
+    const overflow = await page.evaluate(() => {
+      const body = document.querySelector('.results-body');
+      return body.scrollHeight - body.clientHeight;
+    });
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+
   test('S4 a horse that has moved in is not announced again: no line, no mark', async ({
     page,
   }) => {
@@ -684,11 +702,18 @@ test.describe('new horses: announcement and mark (STA-022b)', () => {
     const save = makeSave({
       stable: { metBoxes: [2] },
       progress: { unlocked: 2, courses: { 1: DONE_COURSE }, jumps: 10 },
+      settings: { aidCourse: true },
     });
     await openMenu(page, save);
     await expect(mark(page)).toHaveCount(1);
     await page.reload();
     await page.locator('[data-screen="menu"]').waitFor();
+    await expect(mark(page)).toHaveCount(1);
+    // a course ride with the box noted but not moved in: no line in the results, no toast
+    await rideCourseToResults(page);
+    await expect(page.locator('[data-result="newHorses"]')).toHaveCount(0);
+    expect(await toastsOf(page, 'newHorse')).toEqual([]);
+    await resultsToMenu(page);
     await expect(mark(page)).toHaveCount(1);
     await page.locator('[data-entry="stable"]').click();
     await expectMoveInEditor(page, 2, 'en');

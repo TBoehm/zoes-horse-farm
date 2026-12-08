@@ -114,8 +114,8 @@ describe('stable screen texts (STA-016a)', () => {
   const keys = (lang) => Object.keys(strings[lang]);
   const ACTIONS = ['feed', 'groom', 'pet', 'box', 'afterRide', 'looks', 'ride'];
   const NEEDS = ['hunger', 'thirst', 'grooming', 'sweaty'];
-  // the friendly texts that may end in "!" (the bubble, STA-022b: announcement and welcome)
-  const FRIENDLY = ['stable.bubble.enjoysPet', 'stable.announce', 'stable.moveIn'];
+  // the friendly texts that may end in "!" (the bubble, STA-022b: the announcement)
+  const FRIENDLY = ['stable.bubble.enjoysPet', 'stable.announce'];
 
   it('has the menu entry, the loading text and the arrow labels', () => {
     for (const key of [
@@ -168,13 +168,13 @@ describe('new horses texts (STA-022b)', () => {
 
   it('the German texts are exact', () => {
     expect(strings.de['stable.announce']).toBe('Ein neues Pferd zieht in deinen Stall ein!');
-    expect(strings.de['stable.moveIn']).toBe('Willkommen! Dein neues Pferd zieht ein.');
+    expect(strings.de['stable.moveIn']).toBe('Willkommen, dein neues Pferd zieht ein.');
     expect(strings.de['menu.stableNew']).toBe('Ein neues Pferd kommt');
   });
 
   it('the English texts are exact', () => {
     expect(strings.en['stable.announce']).toBe('A new horse is moving into your stable!');
-    expect(strings.en['stable.moveIn']).toBe('Welcome! Your new horse is moving in.');
+    expect(strings.en['stable.moveIn']).toBe('Welcome, your new horse is moving in.');
     expect(strings.en['menu.stableNew']).toBe('A new horse is coming');
   });
 

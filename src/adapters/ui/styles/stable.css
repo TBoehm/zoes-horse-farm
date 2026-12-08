@@ -616,23 +616,27 @@
 .new-horses {
   grid-column: 1 / -1;
   list-style: none;
-  margin: 6px 0 0;
+  margin: 2px 0 0;
   padding: 0;
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  justify-content: center;
+  align-items: stretch;
   gap: 6px;
 }
 
+/* All lines share one row and let their text wrap, so that three lines take the height of one */
 .new-horse {
+  flex: 0 1 auto;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 14px 3px 3px;
-  border-radius: 999px;
+  padding: 2px 14px 2px 2px;
+  border-radius: 20px;
   background: #fff7e6;
   border: 2px solid #f2d48a;
   font-size: 0.95rem;
+  text-align: left;
 }
 
 .new-horse .announce-icon {
@@ -640,25 +644,43 @@
   height: 28px;
 }
 
+/* With lines for new horses the table of figures gets a little closer, so that six badges and
+   three horses still fit on a tablet without scrolling (a phone has its own, tighter layout) */
+@media (min-height: 521px) {
+  .results-body:has(.new-horses) .result-table {
+    gap: 4px;
+    margin: 6px 0;
+  }
+
+  .results-body:has(.new-horses) .result-row {
+    padding: 4px 10px;
+  }
+}
+
 @media (max-height: 520px) {
-  /* chips side by side and wrapping: three horses take two rows on a phone */
   .new-horses {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    margin-top: 2px;
-    gap: 3px 6px;
+    grid-area: horses;
+    margin-top: 0;
   }
   .new-horse {
     gap: 4px;
     padding: 1px 10px 1px 1px;
-    font-size: 0.72rem;
+    border-radius: 14px;
+    font-size: 0.68rem;
+    line-height: 1.1;
   }
   .new-horse .announce-icon {
     width: 20px;
     height: 20px;
   }
+  /* the card is as high as its text and sits at the bottom of its place, so that the legs of the
+     walking horse stay visible */
+  .stable-slot-text {
+    display: flex;
+    align-items: flex-end;
+  }
   .stable-move-in-text {
+    height: auto;
     font-size: 1rem;
     padding: 4px 12px;
   }

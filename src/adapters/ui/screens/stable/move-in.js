@@ -36,10 +36,10 @@ export function toastArea(layout) {
  */
 export function createMoveIn(deps) {
   const overlay = deps.app.layers.overlay;
-  let current = null; // { handle, textEl, offLang, ended, phase: 'walk' | 'reaction' }
+  let current = null; // { handle, textEl, offLang, ended, finish, phase: 'walk' | 'reaction' }
   let lost = false;
 
-  setToastArea(overlay, () => {
+  const freeArea = () => {
     const state = deps.flow.state();
     if (!state) return null;
     return toastArea(
@@ -49,7 +49,8 @@ export function createMoveIn(deps) {
         view: layoutViewOf(state),
       }),
     );
-  });
+  };
+  setToastArea(overlay, freeArea);
   const offNewHorses = deps.care.onNewHorses((boxes) => {
     for (let i = 0; i < boxes.length; i++) showNewHorseToast(overlay);
   });
@@ -70,7 +71,7 @@ export function createMoveIn(deps) {
     run.handle?.cancel();
   }
 
-  function begin(box, { textSlot, done }) {
+  function begin({ textSlot, done }) {
     const textEl = deps.h(
       'p',
       { class: 'stable-move-in-text', role: 'status' },
@@ -84,16 +85,16 @@ export function createMoveIn(deps) {
       offLang: onLangChange(() => {
         textEl.textContent = deps.t('stable.moveIn');
       }),
+      /** The one end of the step: the text goes, `done` is called once. */
+      finish: () => {
+        if (run.ended) return;
+        drop(run);
+        done();
+      },
     };
     current = run;
     textSlot.el.append(textEl);
-    /** The one end of the step: the text goes, `done` is called once. */
-    const finish = () => {
-      if (run.ended) return;
-      drop(run);
-      done();
-    };
-    return { run, finish };
+    return run;
   }
 
   function lookOf(box) {
@@ -119,8 +120,10 @@ export function createMoveIn(deps) {
         textAndDone.done();
         return;
       }
-      const { run, finish } = begin(box, textAndDone);
-      run.finish = finish;
+      // a toast that is still shown moves from the place of the last view to the one of this view
+      setToastArea(overlay, freeArea);
+      const run = begin(textAndDone);
+      const { finish } = run;
       try {
         run.handle = deps.scene.play('moveIn', box, { appearance });
       } catch (error) {

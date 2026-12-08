@@ -1779,7 +1779,7 @@ Festlegungen zum Einzug ohne Animation (STA-022a, Mini-Spec
 Festlegungen zu neuen Pferden: Ankündigung, Einzug als Ablauf, Zeichen am Menü (STA-022b, Mini-Spec
 `docs/specs/pferdestall/STA-022b-neue-pferde-ankuendigung.md`; additiv zum Vertrag oben):
 
-- `ui/announce-toast.js` (aus `profile/badge-toast.js`; der Test zog per `git mv` mit): `showAnnounceToast(layer,
+- `ui/announce-toast.js` (aus `profile/badge-toast.js`; der Test steht jetzt in `announce-toast.test.js`): `showAnnounceToast(layer,
   { id, icon, text }, durationMs = 3200)`, `showNewHorseToast(layer)` (`id 'newHorse'`, Text `stable.announce`),
   `newHorseIcon(h)` (Pferdekopf mit Stern, kein Rot), `setToastArea(layer, fn | null)` (`fn() → { x, maxWidth,
   bottom } | null`, hat Vorrang vor der Lücke der Touch-Steuerung), rein `toastSlots`, `stackOffsets(heights, gap,

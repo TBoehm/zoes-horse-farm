@@ -35,7 +35,7 @@ Ticket `docs/features/pferdestall/tasks/STA-022b-web-neue-pferde-ankuendigung.md
   (`id 'newHorse'`, Text `stable.announce`), `newHorseIcon(h)` (Pferdekopf mit Stern), `setToastArea(layer, fn | null)`, rein
   `toastSlots`, `stackOffsets(heights, gap, base = 0)`, `toastGap`. Klasse bleibt `badge-toast` (Aussehen aus `profile.css`,
   `profile.spec.js` gültig), `role="status"`, `data-toast` = Auszeichnung bzw. `newHorse`. `badge-toast.js` behält nur
-  `showBadgeToast` als Hülle (Test per `git mv`). Je Box eine Einblendung: beim Reiten nach `badges`, im Stall aus `care.onNewHorses`.
+  `showBadgeToast` als Hülle (der Test steht in `announce-toast.test.js`). Je Box eine Einblendung: beim Reiten nach `badges`, im Stall aus `care.onNewHorses`.
 - Entscheidung (Platz im Stall, sonst läge sie auf dem Button-Streifen): `move-in.js` setzt `setToastArea(overlay, …)` (`dispose()`
   löscht ihn); rein `toastArea(layout)` → `{ x: Mitte von free, maxWidth: free.width − 16, bottom: height − (free.y + free.height) }`
   aus `stableLayout({ innerWidth, innerHeight, view: layoutViewOf(flow.state()) })`.
@@ -51,7 +51,7 @@ Ticket `docs/features/pferdestall/tasks/STA-022b-web-neue-pferde-ankuendigung.md
   Reaktion: sofort Ende; `run` mit Merker: kein `play`, `reconcile()`, Ende. Neues `run` (Testhaken `restart`) verwirft einen
   laufenden ohne dessen `done`; `dispose()`: `cancel()`, kein `done`, alles abmelden.
 - Entscheidung (Texte): `stable.announce` = `results.newHorse` = DE „Ein neues Pferd zieht in deinen Stall ein!", EN „A new horse
-  is moving into your stable!"; `stable.moveIn` DE „Willkommen! Dein neues Pferd zieht ein.", EN „Welcome! Your new horse is
+  is moving into your stable!"; `stable.moveIn` DE „Willkommen, dein neues Pferd zieht ein.", EN „Welcome, your new horse is
   moving in."; `menu.stableNew` DE „Ein neues Pferd kommt", EN „A new horse is coming".
 - Entscheidung (Nachweis): Aussehen, Ohren, Glanz im Einzug zeigt der unveränderte Testhaken nicht: Unit (`move-in.test.js`,
   `sequences.test.js` P2, `reactions.test.js`) plus S10; Vorstart, abgebrochener Ritt, zwei Bedingungen: `ride-session.test.js`.
@@ -158,6 +158,8 @@ Einblendung) 29 s, S8 27 s, S9 25 s. Der `@variant`-Test von S3 (568 × 320) lä
 ## Abweichungen von der Spec bei der Umsetzung
 
 - `move-in.js` fragt die Sprache über `onLangChange` aus `i18n.js` ab (kein Eintrag in `deps` nötig).
-- `i18n/stable.test.js`: die Regel „kein „!" in `stable.*`-Texten" nimmt jetzt `stable.announce` und
-  `stable.moveIn` neben der Blase `stable.bubble.enjoysPet` aus (beide Texte sind laut Entscheidung freundlich mit „!").
-- `.new-horses` steht bei `max-height: 520px` als umbrechende Reihe (statt Spalte), damit drei Pferde auf 568 × 320 Platz haben.
+- `i18n/stable.test.js`: die Regel „kein „!" in `stable.*`-Texten" nimmt jetzt `stable.announce` neben der Blase
+  `stable.bubble.enjoysPet` aus (der Wortlaut der Ankündigung steht im Ticket). Der Willkommenstext `stable.moveIn` hat kein „!".
+- `.new-horses` ist eine einzelne Reihe, deren Chips sich die Breite teilen und deren Text umbricht (Rundenfund 1: auf
+  568 × 320 reichte die frühere Reihe mit umbrechenden Chips nicht). Dazu sind Tabelle und Abstände der Ergebnisanzeige bei
+  `max-height: 520px` etwas enger.

@@ -77,8 +77,13 @@ beforeEach(() => {
   setLang('de');
   document.body.replaceChildren();
 });
+const SIZE = ['innerWidth', 'innerHeight'].map((key) => [
+  key,
+  Object.getOwnPropertyDescriptor(window, key),
+]);
 afterEach(() => {
   vi.restoreAllMocks();
+  for (const [key, descriptor] of SIZE) Object.defineProperty(window, key, descriptor);
 });
 
 describe('move-in: pending move-ins', () => {
@@ -106,7 +111,7 @@ describe('move-in: the sequence (release 3)', () => {
     moveIn.run(4, { textSlot: s.textSlot, done: s.done });
     const text = s.slotEl.querySelector('p.stable-move-in-text');
     expect(text.getAttribute('role')).toBe('status');
-    expect(text.textContent).toBe('Willkommen! Dein neues Pferd zieht ein.');
+    expect(text.textContent).toBe('Willkommen, dein neues Pferd zieht ein.');
     expect(s.deps.scene.play).toHaveBeenCalledWith('moveIn', 4, { appearance: APPEARANCE });
     expect(s.calls).toEqual(['play']);
     expect(s.done).not.toHaveBeenCalled();
@@ -151,7 +156,7 @@ describe('move-in: the sequence (release 3)', () => {
     moveIn.run(4, { textSlot: s.textSlot, done: s.done });
     setLang('en');
     expect(s.slotEl.querySelector('.stable-move-in-text').textContent).toBe(
-      'Welcome! Your new horse is moving in.',
+      'Welcome, your new horse is moving in.',
     );
     moveIn.dispose();
   });
@@ -310,6 +315,23 @@ describe('move-in: announcement in the stable (rule 24)', () => {
     s.care.fire([2]);
     const el = s.overlay.querySelector('[data-toast="newHorse"]');
     const area = toastArea(stableLayout({ width: 640, height: 400, view: 'close' }));
+    expect(el.style.getPropertyValue('--toast-x')).toBe(`${area.x}px`);
+    expect(el.style.getPropertyValue('--toast-bottom')).toBe(`${area.bottom}px`);
+    moveIn.dispose();
+  });
+
+  it('places a toast that is still shown again when the move-in starts', () => {
+    const s = setup({ view: 'close' });
+    let view = 'close';
+    s.deps.flow.state = () => ({ view, box: 4, selection: null });
+    Object.defineProperty(window, 'innerWidth', { value: 640, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 400, configurable: true });
+    const moveIn = createMoveIn(s.deps);
+    s.care.fire([2]);
+    const el = s.overlay.querySelector('[data-toast="newHorse"]');
+    view = 'moveIn';
+    moveIn.run(4, { textSlot: s.textSlot, done: s.done });
+    const area = toastArea(stableLayout({ width: 640, height: 400, view: 'moveIn' }));
     expect(el.style.getPropertyValue('--toast-x')).toBe(`${area.x}px`);
     expect(el.style.getPropertyValue('--toast-bottom')).toBe(`${area.bottom}px`);
     moveIn.dispose();

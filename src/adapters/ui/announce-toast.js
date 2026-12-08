@@ -112,17 +112,21 @@ function watchResize() {
 
 const ICON_NS = 'http://www.w3.org/2000/svg';
 const HEAD_COLOR = '#d9a066';
+const MANE_COLOR = '#8a5a2b';
 const STAR_COLOR = '#e0b43c';
 const RING_COLOR = '#f6ecd6';
 
-/** Symbol "new horse": a horse head with a star (inline SVG, no red). */
+/** Symbol "new horse": a horse head in profile (ears, eye, mane) with a star (inline SVG, no red). */
 export function newHorseIcon(make = h) {
   const el = make('span', { class: 'announce-icon', 'aria-hidden': 'true' });
   el.innerHTML =
     `<svg xmlns="${ICON_NS}" viewBox="0 0 24 24" width="100%" height="100%" focusable="false">` +
     `<circle cx="12" cy="12" r="11" fill="${RING_COLOR}"/>` +
-    `<path d="M5 19 L7 10 Q9 5 14 5 L17 8 L20 11 L19 14 L15 13 L12 19 Z" fill="${HEAD_COLOR}"/>` +
-    `<path d="M18 2 L19.2 4.6 L22 5 L20 7 L20.5 9.8 L18 8.5 L15.5 9.8 L16 7 L14 5 L16.8 4.6 Z" fill="${STAR_COLOR}"/>` +
+    `<path d="M6 21 L7.5 11 L8 4 L10.5 7 Q12.5 6.5 14.5 7.5 L19.5 12.5 Q20.7 14.7 18.8 15.8 L16 15.2 L14 14.5 L13.5 21 Z" fill="${HEAD_COLOR}"/>` +
+    `<path d="M10.5 7 L12.2 3.8 L13.6 7.4 Z" fill="${HEAD_COLOR}"/>` +
+    `<path d="M7.6 6 L6.6 12 L6 20" fill="none" stroke="${MANE_COLOR}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<circle cx="14.6" cy="10.8" r="1.1" fill="${MANE_COLOR}"/>` +
+    `<path d="M18 1.6 L19 3.9 L21.5 4.2 L19.7 5.8 L20.2 8.3 L18 7.1 L15.8 8.3 L16.3 5.8 L14.5 4.2 L17 3.9 Z" fill="${STAR_COLOR}"/>` +
     `</svg>`;
   return el;
 }

@@ -1,7 +1,7 @@
 ---
 id: STA-022b
 title: Neue Pferde – Ankündigung, Einzug als Ablauf, Zeichen am Menü
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -455,12 +455,12 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 - 2026-12-08 (STA-022b, Umsetzung): Der Kommentar in `src/application/ride-session.js` sagt noch „the UI
   ignores it for now" zum Kommando `newHorses`; die Datei war nicht in diesem Ticket (`application/**`
   tabu) und gehört bei Gelegenheit nachgezogen.
-- 2026-12-08: Die Smartphone-Variante (568 × 320, Ergebnisanzeige mit 6 Auszeichnungen und 3 Pferden,
-  `@variant`) läuft nur in GitHub CI; lokal ist sie nicht gelaufen. Die Zeilen der neuen Pferde stehen
-  dort nebeneinander (umbrechend), um Platz zu sparen. Sieht die CI Überlauf, ist das Aussehen dort nachzuziehen.
+- 2026-12-08 (Runde 1): Die Smartphone-Variante von S3 (568 × 320, `@variant`) läuft nur in GitHub CI;
+  lokal wurde ihr Ablauf mit einem Prüf-Skript nachgestellt (Zahlen im PR). Die Zeilen der neuen Pferde
+  stehen in einer Reihe, deren Chips sich die Breite teilen.
 - 2026-12-08: Bei Verlust der 3D-Darstellung in der zufriedenen Reaktion endet der Schritt sofort; die
-  Reaktion selbst wird nicht abgebrochen (`care.cancel` gehört nicht zu den `deps` von `move-in.js`).
-  Folge ohne Wirkung für das Kind: Bewegung und Ton laufen ohne Bild kurz aus.
+  Reaktion selbst wird nicht von `move-in.js` abgebrochen (`care.cancel` gehört nicht zu den `deps`). Der
+  Wechsel der Ansicht zum Editor (`moveInDone`) beendet sie danach über `cancelPetting()` im Stall-Bildschirm.
 - 2026-12-08: Optik des Symbols „neues Pferd" (Pferdekopf mit Stern), des Punkts am Menüeintrag und des
   Einzugs-Texts sind Geschmackssache und werden von Zoe am Tablet abgenommen.
 
@@ -478,5 +478,5 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
 - [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Konzept/Doku nachgezogen
 - [ ] PR/MR gemerged
