@@ -212,7 +212,7 @@ test.describe('the frame of the selections on the tablet', () => {
 
 // --- the frame (phone) ---------------------------------------------------------------------------
 
-test.describe('the frame of the selections on a phone (568 x 320)', () => {
+test.describe('the frame of the selections on a phone (568 x 320)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
   test('R7: six buttons fit, apart, big enough, nothing scrolls and no place is covered', async ({

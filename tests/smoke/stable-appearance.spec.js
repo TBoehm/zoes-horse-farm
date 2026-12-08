@@ -736,7 +736,7 @@ for (const [width, height] of [
   [640, 400],
   [568, 320],
 ]) {
-  test.describe(`Look/Name at ${width} x ${height}`, () => {
+  test.describe(`Look/Name at ${width} x ${height}`, { tag: width < 600 ? '@variant' : [] }, () => {
     test.use({ viewport: { width, height } });
 
     /** The checks of one open "Look/Name" view. */

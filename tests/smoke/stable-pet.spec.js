@@ -399,7 +399,7 @@ test.describe('petting on the tablet', () => {
 
 // --- phone -------------------------------------------------------------------------------------
 
-test.describe('free body spots on a phone (568 x 320)', () => {
+test.describe('free body spots on a phone (568 x 320)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
   test('K1: in box 1 and 3, with and without a selection, all 14 spots are in view and not covered', async ({

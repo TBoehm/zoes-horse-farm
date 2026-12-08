@@ -156,7 +156,7 @@ test.describe('badge toast', () => {
   });
 });
 
-test.describe('badge toast on a phone (touch mode)', () => {
+test.describe('badge toast on a phone (touch mode)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
 
   test('stays in the gap between the joystick and the buttons and covers no touch control', async ({
@@ -268,15 +268,16 @@ test.describe('delete progress', () => {
   }
 
   for (const lang of ['en', 'de']) {
-    test(`the confirmation is fully visible on a low phone screen (568x320, ${lang})`, async ({
-      page,
-      browserName,
-    }) => {
-      await page.setViewportSize({ width: 568, height: 320 });
-      const save = { ...SAVE, settings: { ...SAVE.settings, lang } };
-      await openGameMenu(page, test, browserName, { save });
-      await expectResetDialogVisible(page);
-    });
+    test(
+      `the confirmation is fully visible on a low phone screen (568x320, ${lang})`,
+      { tag: '@variant' },
+      async ({ page, browserName }) => {
+        await page.setViewportSize({ width: 568, height: 320 });
+        const save = { ...SAVE, settings: { ...SAVE.settings, lang } };
+        await openGameMenu(page, test, browserName, { save });
+        await expectResetDialogVisible(page);
+      },
+    );
   }
 
   async function expectResetDialogVisible(page) {
