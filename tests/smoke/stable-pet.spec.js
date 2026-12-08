@@ -6,7 +6,15 @@
 // symbol, the reactions) are unit-tested next to their files.
 import { expect, test } from '@playwright/test';
 import { SPOTS, TOOLS, TOOL_SPOTS } from '../../src/domain/stable/grooming.js';
-import { createFinger, openGame, sfxCounts, watchPage } from './helpers.js';
+import { TUNING } from '../../src/domain/sim/tuning.js';
+import {
+  createFinger,
+  gameSeconds,
+  openGame,
+  sfxCounts,
+  startGameClock,
+  watchPage,
+} from './helpers.js';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL, CDP touch');
 
@@ -47,6 +55,23 @@ const centreOf = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2
 const rectsContain = (rect, p) =>
   p.x >= rect.x && p.x <= rect.x + rect.width && p.y >= rect.y && p.y <= rect.y + rect.height;
 const ghostCentre = async (page) => centreOf(await ghost(page).boundingBox());
+/**
+ * The symbol sits on a point (within `reach` px). The browser hands pointer events to the page
+ * once per frame and a finger command is acknowledged before the page has handled it, so on a
+ * slow renderer the symbol is a move behind for a moment: the check waits for it to arrive.
+ */
+const ghostIsAt = (page, point, reach, message) =>
+  expect
+    .poll(
+      async () => {
+        const box = await ghost(page).boundingBox();
+        if (!box) return Infinity;
+        const centre = centreOf(box);
+        return Math.hypot(centre.x - point.x, centre.y - point.y);
+      },
+      { message, timeout: 10_000, intervals: [50] },
+    )
+    .toBeLessThanOrEqual(reach);
 const flowOf = async (page) => {
   const { view, box, selection, held, run } = await snap(page);
   return { view, box, selection, held, run };
@@ -137,8 +162,7 @@ test.describe('petting on the tablet', () => {
     ]) {
       await page.mouse.move(x, y);
       await expect(ghost(page)).toBeVisible();
-      const centre = await ghostCentre(page);
-      expect(Math.hypot(centre.x - x, centre.y - y)).toBeLessThanOrEqual(2);
+      await ghostIsAt(page, { x, y }, 2, `the symbol follows the mouse to ${x}, ${y}`);
       await expect(ghost(page)).toHaveAttribute('data-item', 'hand');
     }
     // a finger: down and move follow, lifting it hides the symbol
@@ -147,8 +171,7 @@ test.describe('petting on the tablet', () => {
     await expect(ghost(page)).toBeVisible();
     await finger.move(340, 270);
     await finger.move(380, 290);
-    const centre = await ghostCentre(page);
-    expect(Math.hypot(centre.x - 380, centre.y - 290)).toBeLessThanOrEqual(2);
+    await ghostIsAt(page, { x: 380, y: 290 }, 2, 'the symbol follows the finger');
     await finger.up();
     await expect(ghost(page)).toBeHidden();
     // leaving the stage over a button hides the mouse symbol; the editor never shows it
@@ -184,11 +207,17 @@ test.describe('petting on the tablet', () => {
         await page.mouse.click(s.spots.neckShoulder.x, s.spots.neckShoulder.y);
       } else await press(page, 'pet');
       expect((await snap(page)).settled, `${how}: not settled`).toBe(false);
-      await wait(1000);
-      expect(difference(still, await crop(page, mouth)), `${how}: the horse moved`).toBeGreaterThan(
-        MOVED,
-      );
-      if (how === 'tap') await attach(page, testInfo, 'one-second-after-tap');
+      // The horse moves while its reaction runs. How far it has come after a fixed second depends on
+      // the frame rate (the reaction runs on the game clock, which a slow frame holds back), so the
+      // picture is read until the horse has moved; it must do so before the reaction is over.
+      let moved = 0;
+      let over = false;
+      while (moved <= MOVED && !over) {
+        moved = difference(still, await crop(page, mouth));
+        over = (await snap(page)).settled;
+      }
+      expect(moved, `${how}: the horse moved during its reaction`).toBeGreaterThan(MOVED);
+      if (how === 'tap') await attach(page, testInfo, 'horse-moving-after-tap');
       await settled(page);
       expect((await snorts(page)) - before, `${how}: one snort`).toBe(1);
     }
@@ -218,12 +247,16 @@ test.describe('petting on the tablet', () => {
     await page.mouse.click(spot.x, spot.y);
     await wait(300);
     const pet = s.anchors.pet;
-    const secondAt = Date.now();
+    // the reaction lasts 2.4 s of the game clock (a slow frame holds that clock back: never Date.now())
+    await startGameClock(page, TUNING.sim.maxDt);
+    const secondAt = await gameSeconds(page);
     await page.mouse.click(pet.x, pet.y);
-    const centre = await ghostCentre(page);
-    expect(Math.hypot(centre.x - pet.x, centre.y - pet.y)).toBeLessThanOrEqual(reach);
+    await ghostIsAt(page, pet, reach, 'the symbol jumps to the new tap');
     await settled(page);
-    expect(Date.now() - secondAt, 'settled within the reaction + 1 s').toBeLessThanOrEqual(3400);
+    expect(
+      (await gameSeconds(page)) - secondAt,
+      'settled within the reaction + 1 s of game time',
+    ).toBeLessThanOrEqual(3.4);
     expect((await snorts(page)) - before).toBe(3);
   });
 
@@ -236,13 +269,23 @@ test.describe('petting on the tablet', () => {
     const s = await snap(page);
     const pet = s.anchors.pet;
     const before = await snorts(page);
+    // A bubble stays 2.5 s and a finger command costs a frame or more: on a slow renderer the wipe
+    // takes longer than a bubble lasts, so the bubble is watched during the whole wipe and not
+    // looked at once after its end.
+    await page.evaluate(() => {
+      const bubble = document.querySelector('.stable-bubble');
+      window.__bubbleShown = !bubble.hidden;
+      new MutationObserver(() => {
+        if (!bubble.hidden) window.__bubbleShown = true;
+      }).observe(bubble, { attributes: true, attributeFilter: ['hidden'] });
+    });
     const finger = await createFinger(page);
     await finger.down(pet.x - 50, pet.y);
     for (let round = 0; round < 3; round++) {
       for (let i = 0; i <= 10; i++) await finger.move(pet.x - 50 + i * 10, pet.y);
       for (let i = 10; i >= 0; i--) await finger.move(pet.x - 50 + i * 10, pet.y);
     }
-    await expect(page.locator('.stable-bubble')).toBeVisible();
+    expect(await page.evaluate(() => window.__bubbleShown), 'the wipe shows the bubble').toBe(true);
     await finger.up();
     await settled(page);
     expect((await snorts(page)) - before).toBeGreaterThanOrEqual(1);

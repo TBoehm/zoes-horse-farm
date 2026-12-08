@@ -65,7 +65,7 @@ async function arrived(page, step) {
 
 const visible = (anchor) => Boolean(anchor?.visible);
 
-/** Starts to collect every state that the page writes (one per few frames). */
+/** Starts to collect every state that the page writes (one per 0.4 s of scene time). */
 const recordStates = (page) =>
   page.evaluate((selector) => {
     const el = document.querySelector(selector);

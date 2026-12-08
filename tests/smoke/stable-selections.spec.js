@@ -7,7 +7,15 @@
 import { expect, test } from '@playwright/test';
 import { TUNING } from '../../src/domain/sim/tuning.js';
 import { TOOL_SPOTS, TOOLS } from '../../src/domain/stable/grooming.js';
-import { audioState, openGame, sfxCounts, storeSection, watchPage } from './helpers.js';
+import {
+  audioState,
+  gameSeconds,
+  openGame,
+  sfxCounts,
+  startGameClock,
+  storeSection,
+  watchPage,
+} from './helpers.js';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL');
 
@@ -534,7 +542,9 @@ test.describe('the symbol at the pointer on the tablet', () => {
     // G3: a second tap after 0.5 s jumps to the new place and starts the three strokes again
     await page.mouse.click(s.spots.neckShoulder.x, s.spots.neckShoulder.y);
     await wait(500);
-    const second = Date.now();
+    // the strokes last on the game clock: a slow frame holds it back, the wall clock runs on
+    await startGameClock(page, TUNING.sim.maxDt);
+    const second = await gameSeconds(page);
     await page.mouse.click(s.spots.croup.x, s.spots.croup.y);
     const centre = await ghostCentre(page);
     expect(
@@ -542,7 +552,7 @@ test.describe('the symbol at the pointer on the tablet', () => {
       'the symbol is at the new place',
     ).toBeLessThanOrEqual(0.06 * 768 + 4);
     await settled(page);
-    const again = Date.now() - second;
+    const again = ((await gameSeconds(page)) - second) * 1000;
     expect(Math.abs(again - 3 * legMs)).toBeLessThanOrEqual(500);
     await page.evaluate(() => cancelAnimationFrame(window.__sampler));
   });

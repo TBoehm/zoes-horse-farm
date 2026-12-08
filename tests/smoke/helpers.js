@@ -336,6 +336,28 @@ export async function createFinger(page) {
   };
 }
 
+/**
+ * Starts a clock of the page that runs like the game's own: it adds up the time between the
+ * animation frames, each frame counted for at most `maxFrameS` (the cap of the engine,
+ * `TUNING.sim.maxDt`). On a slow device (software WebGL on a CI runner) the game then runs slower than
+ * the wall clock, so what it does for a number of seconds (a reaction, a stroke of the symbol) is
+ * measured on this clock and never with `Date.now()`. Read it with `gameSeconds`.
+ */
+export const startGameClock = (page, maxFrameS) =>
+  page.evaluate((cap) => {
+    if (window.__zhfGameClock) return;
+    const clock = { seconds: 0, last: null };
+    window.__zhfGameClock = clock;
+    const tick = (time) => {
+      if (clock.last !== null) clock.seconds += Math.min(cap, (time - clock.last) / 1000);
+      clock.last = time;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, maxFrameS);
+/** The seconds of the game clock that `startGameClock` runs. */
+export const gameSeconds = (page) => page.evaluate(() => window.__zhfGameClock.seconds);
+
 // ---- a small rider bot (keyboard) -------------------------------------------------------------
 
 const wrapAngle = (a) => {
