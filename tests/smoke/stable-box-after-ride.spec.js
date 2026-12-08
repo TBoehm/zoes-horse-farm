@@ -66,6 +66,20 @@ const sfx = async (page, name) => (await sfxCounts(page))[name] ?? 0;
 const stored = async (page, box = 1) => (await storeSection(page, 'stable')).horses[box];
 const button = (s, id) => s.buttons.find((b) => b.id === id);
 const ids = (s) => s.buttons.map((b) => b.id);
+/** The buttons of the close view: the seven care and riding buttons, the box keys and "?" (STA-023). */
+const CLOSE_IDS = [
+  'back',
+  'prev',
+  'next',
+  'feed',
+  'groom',
+  'pet',
+  'box',
+  'afterRide',
+  'looks',
+  'ride',
+  'help',
+];
 const horseOf = (s, box = 1) => s.horses.find((h) => h.box === box);
 const boxOf = (s, box = 1) => s.boxes.find((b) => b.box === box);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -620,7 +634,7 @@ test.describe('after the ride on the tablet', () => {
     await settled(page);
     s = await snap(page);
     expect(s).toMatchObject({ view: 'close', run: null, held: 'hand' });
-    expect(ids(s)).toHaveLength(10);
+    expect(ids(s)).toEqual(CLOSE_IDS);
   });
 
   for (const kind of ['dryWalk', 'wash']) {
@@ -700,7 +714,7 @@ test.describe('after the ride on the tablet', () => {
       // L14: the selection closed and the horse is cared for
       s = await snap(page);
       expect(s).toMatchObject({ view: 'close', selection: null, run: null, held: 'hand' });
-      expect(ids(s)).toHaveLength(10);
+      expect(ids(s)).toEqual(CLOSE_IDS);
       expect(boxOf(s).front, 'the front of the box is closed again').toBe(false);
       await expect(page.locator('[data-need="sweaty"]')).toHaveCount(0);
       expect(horseOf(s).open).toEqual([]);
@@ -741,7 +755,7 @@ test.describe('after the ride on the tablet', () => {
     const s = await snap(page);
     expect(s).toMatchObject({ view: 'close', selection: null, run: null });
     expect(boxOf(s).front).toBe(false);
-    expect(ids(s)).toHaveLength(10); // L14: the seven buttons and the rest are back
+    expect(ids(s)).toEqual(CLOSE_IDS); // L14: the seven buttons and the rest are back
     expect(s.held).toBe('hand');
     await expect(page.locator('[data-need="sweaty"]')).toHaveCount(0);
     expect(inWindow(s.anchors.mouth, page.viewportSize())).toBe(true);
