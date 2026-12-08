@@ -353,7 +353,10 @@ test.describe('grooming on the tablet', () => {
     for (const tool of TOOLS) {
       await chooseTool(page, tool);
       for (const spot of SPOTS.filter((name) => !TOOL_SPOTS[tool].includes(name))) {
-        await tapSpot(page, spot);
+        // the point is read again until it stands still, so that a horse that still moves (tail,
+        // head, a hoof coming down) under a slow frame rate never has another spot under the tap
+        const p = await spotStill(page, spot);
+        await page.mouse.click(p.x, p.y);
       }
     }
     await settled(page);
