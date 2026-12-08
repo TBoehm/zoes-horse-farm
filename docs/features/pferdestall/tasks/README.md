@@ -22,7 +22,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-014b](STA-014b-web-koerperstellen-treffer.md) | Körperstellen-Treffer und Striche – Körperstellen, Maul, Tränke und Box treffen; Striche und Ziehen auswerten | in-review | web | p1 | M | 4 | STA-014a, STA-013b, STA-011 |
 | [STA-015](STA-015-web-pony-reiten.md) | Pony beim Reiten – Abstände, Kamera und Reiter-Sicht passen zur Größe | in-review | web | p1 | M | 2 | STA-007, STA-008, STA-009 |
 | [STA-016a](STA-016a-web-stall-bildschirm.md) | Stall-Bildschirm – „Stall" ersetzt „Mein Pferd": Gasse, Nahansicht, Streicheln per Button | in-review | web | p1 | L | 3 | STA-003, STA-004, STA-006, STA-007, STA-013a, STA-014a |
-| [STA-016b](STA-016b-web-streicheln-hand.md) | Streicheln mit der Hand und Pflege-Rahmen – Hand am Zeiger, Auswahlen, vollständiger Pflege-Weg | ready-for-dev | web | p1 | L | 4 | STA-016a, STA-014b, STA-011 |
+| [STA-016b](STA-016b-web-streicheln-hand.md) | Streicheln mit der Hand und Pflege-Rahmen – Hand am Zeiger, Auswahlen, vollständiger Pflege-Weg | in-review | web | p1 | L | 4 | STA-016a, STA-014b, STA-011 |
 | [STA-017](STA-017-web-aussehen-name.md) | Aussehen/Name – Größe wählen, Vorgaben nach dem Einzug bestätigen | in-review | web | p1 | M | 3 | STA-016a, STA-009, STA-010 |
 | [STA-018](STA-018-web-fuettern-traenken.md) | Füttern und Tränken – Heu, Wasser und Extras | ready-for-dev | web | p1 | M | 5 | STA-016b, STA-010, STA-011, STA-014b, STA-025b |
 | [STA-019](STA-019-web-putzen.md) | Putzen – sechs Werkzeuge, Schmutz fällt ab | ready-for-dev | web | p1 | M | 5 | STA-016b, STA-010, STA-011, STA-014b, STA-025b |
