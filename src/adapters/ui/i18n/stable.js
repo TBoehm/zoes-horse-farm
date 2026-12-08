@@ -70,6 +70,12 @@ export default {
     // STA-019: grooming
 
     // STA-020: box and after the ride
+    'stable.item.fork': 'Ausmisten',
+    'stable.item.straw': 'Einstreuen',
+    'stable.item.dryWalk': 'Trockenführen',
+    'stable.item.wash': 'Abspritzen',
+    'stable.item.blanketOn': 'Decke auflegen',
+    'stable.item.blanketOff': 'Decke abnehmen',
 
     // STA-021: ride choice
     'stable.ride.title': 'Wie möchtest du reiten?',
@@ -155,6 +161,12 @@ export default {
     // STA-019: grooming
 
     // STA-020: box and after the ride
+    'stable.item.fork': 'Muck out',
+    'stable.item.straw': 'Fresh straw',
+    'stable.item.dryWalk': 'Walk dry',
+    'stable.item.wash': 'Hose down',
+    'stable.item.blanketOn': 'Blanket on',
+    'stable.item.blanketOff': 'Blanket off',
 
     // STA-021: ride choice
     'stable.ride.title': 'How do you want to ride?',

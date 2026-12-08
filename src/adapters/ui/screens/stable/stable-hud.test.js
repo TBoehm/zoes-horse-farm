@@ -115,9 +115,15 @@ describe('hudPlan: which buttons each view shows', () => {
     },
   );
 
-  it('a run in the close view leaves no stable button either', () => {
-    const plan = hudPlan({ state: state('close', { run: 'wash' }), ...ALL });
-    expect(plan.buttons).toEqual([]);
+  it('a run in the close view shows only back, name and needs', () => {
+    const plan = hudPlan({
+      state: state('close', { run: 'wash', selection: 'afterRide' }),
+      ...ALL,
+    });
+    expect(plan.buttons.map((b) => b.id)).toEqual(['back']);
+    expect(plan.buttons[0].disabled).toBe(false);
+    expect(plan.name).toBe(true);
+    expect(plan.needs).toBe(true);
     expect(plan.helpPlace).toBe(false);
   });
 });

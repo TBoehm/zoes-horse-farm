@@ -256,159 +256,159 @@ lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich da
 stehen im PR.
 
 ### Box
-- [ ] Erst mit dem Inhalt dieses Tickets sind die Buttons „Box" und „Nach dem Ritt" in der
+- [x] Erst mit dem Inhalt dieses Tickets sind die Buttons „Box" und „Nach dem Ritt" in der
   Nahansicht nicht mehr ausgegraut und öffnen ihre Auswahl; in Release 2 waren sie ausgegraut (Regel
   6; Nachweis: Smoke stable-box-after-ride.spec.js über die Buttons im Testhaken).
-- [ ] Die Auswahl „Box" zeigt zwei Aktionen: Ausmisten (Mistgabel) und Einstreuen (Regel 21;
+- [x] Die Auswahl „Box" zeigt zwei Aktionen: Ausmisten (Mistgabel) und Einstreuen (Regel 21;
   Nachweis: Smoke stable-box-after-ride.spec.js).
-- [ ] Das Öffnen der Auswahl wählt noch nichts: Die Hand ist gewählt, bis das Kind eine Aktion
+- [x] Das Öffnen der Auswahl wählt noch nichts: Die Hand ist gewählt, bis das Kind eine Aktion
   antippt. „Zurück" (am PC auch Esc) schließt die Auswahl und führt in die Nahansicht; danach ist
   wieder die Hand gewählt (Regeln 7, 20; Nachweis: Smoke stable-box-after-ride.spec.js).
-- [ ] Ein Tipp auf Ausmisten oder auf wählbares Einstreuen wählt Mistgabel bzw. Stroh. Die Wahl ist
+- [x] Ein Tipp auf Ausmisten oder auf wählbares Einstreuen wählt Mistgabel bzw. Stroh. Die Wahl ist
   erkennbar markiert und bleibt, bis das Kind die andere Aktion wählt oder die Auswahl schließt
   (Regel 20; Nachweis: Smoke stable-box-after-ride.spec.js).
-- [ ] In einer schmutzigen Box macht Ausmisten die Box „ausgemistet"; die Box sieht danach
+- [x] In einer schmutzigen Box macht Ausmisten die Box „ausgemistet"; die Box sieht danach
   ausgemistet aus (Regel 21; Nachweis: Smoke stable-box-after-ride.spec.js über boxes im Testhaken,
   Bildschirmfotos nur zusätzlich).
-- [ ] In einer ausgemisteten Box macht Einstreuen die Box „sauber"; die Box sieht danach sauber aus
+- [x] In einer ausgemisteten Box macht Einstreuen die Box „sauber"; die Box sieht danach sauber aus
   (Regel 21; Nachweis: Smoke stable-box-after-ride.spec.js über boxes im Testhaken, Bildschirmfotos
   nur zusätzlich).
-- [ ] Solange die Box schmutzig ist, ist Einstreuen ausgegraut und nicht wählbar: Ein Tipp darauf
+- [x] Solange die Box schmutzig ist, ist Einstreuen ausgegraut und nicht wählbar: Ein Tipp darauf
   oder ein dort begonnenes Ziehen wählt nichts und bewirkt nichts. Nach dem Ausmisten ist Einstreuen
   wählbar (Regeln 20, 21; Nachweis: Smoke stable-box-after-ride.spec.js).
-- [ ] In einer sauberen Box sind beide Aktionen möglich und zeigen nur eine kurze freundliche
+- [x] In einer sauberen Box sind beide Aktionen möglich und zeigen nur eine kurze freundliche
   Reaktion; die Box bleibt sauber (Regeln 16, 21; Nachweis: Smoke stable-box-after-ride.spec.js; die
   Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
-- [ ] In einer schon ausgemisteten Box zeigt die Mistgabel freundlich, dass jetzt frisches Stroh
+- [x] In einer schon ausgemisteten Box zeigt die Mistgabel freundlich, dass jetzt frisches Stroh
   fehlt; die Box bleibt ausgemistet (Regel 21; Nachweis: Smoke stable-box-after-ride.spec.js; die
   Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
-- [ ] Ausmisten und Einstreuen gehen durch Ziehen in die Box oder ohne Ziehen: erst die Aktion
+- [x] Ausmisten und Einstreuen gehen durch Ziehen in die Box oder ohne Ziehen: erst die Aktion
   antippen, dann die Box. Das Spiel führt die Bewegung dann selbst aus (Regeln 21, 23; Nachweis:
   Smoke stable-box-after-ride.spec.js).
-- [ ] Ein Ziehen darf auf dem Button von Ausmisten bzw. wählbarem Einstreuen beginnen; das wählt
+- [x] Ein Ziehen darf auf dem Button von Ausmisten bzw. wählbarem Einstreuen beginnen; das wählt
   Mistgabel bzw. Stroh zugleich. Ist es schon gewählt, darf das Ziehen auch direkt im Bild beginnen
   (Regel 23; Nachweis: Smoke stable-box-after-ride.spec.js).
-- [ ] Ein Ziehen, das auf dem Button von Ausmisten oder von wählbarem Einstreuen beginnt und in die
+- [x] Ein Ziehen, das auf dem Button von Ausmisten oder von wählbarem Einstreuen beginnt und in die
   Box führt, scrollt die Seite nicht und zoomt sie nicht; geprüft im Browser mit dem Finger (Regeln
   21, 23; Nachweis: Smoke stable-box-after-ride.spec.js mit Touch-Eingabe, Scroll- und Zoom-Stand
   der Seite unverändert).
-- [ ] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch eine Bewegung ausführt; nichts
+- [x] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch eine Bewegung ausführt; nichts
   wird aufgestaut. Beispiel: Direkt nach dem Tipp mit der Mistgabel in die schmutzige Box ist
   Einstreuen wählbar, auch wenn das Spiel das Ausmisten noch zeigt; ein Tipp mit dem Stroh in die
   Box macht sie dann sofort sauber (Regel 23; Nachweis: Smoke stable-box-after-ride.spec.js).
-- [ ] Am PC geht beides allein mit der Maus, durch Ziehen oder durch Anklicken (Regel 23; Nachweis:
+- [x] Am PC geht beides allein mit der Maus, durch Ziehen oder durch Anklicken (Regel 23; Nachweis:
   Smoke stable-box-after-ride.spec.js mit Maus-Eingabe).
-- [ ] Macht Einstreuen die Box sauber, ist das Rascheln von Stroh zu hören; das Geräusch folgt
+- [x] Macht Einstreuen die Box sauber, ist das Rascheln von Stroh zu hören; das Geräusch folgt
   Lautstärke und Stumm der Effekte (Regel 34; Nachweis: Unit-Test reactions.test.js aus STA-016b für
   die Zuordnung und Smoke stable-box-after-ride.spec.js mit geänderter Lautstärke und Stumm).
-- [ ] Ausmisten und Einstreuen sind freiwillig und zählen nicht für „versorgt": Sie erfüllen kein
+- [x] Ausmisten und Einstreuen sind freiwillig und zählen nicht für „versorgt": Sie erfüllen kein
   Bedürfnis, und Bedürfnis-Symbole und Versorgt-Zähler bleiben unverändert (Regel 17; Nachweis:
   Smoke stable-box-after-ride.spec.js; die Regel selbst belegen die Unit-Tests der Fachlogik aus
   STA-002).
-- [ ] Die Nahansicht zeigt die Box in ihrem gespeicherten Zustand (schmutzig, ausgemistet oder
+- [x] Die Nahansicht zeigt die Box in ihrem gespeicherten Zustand (schmutzig, ausgemistet oder
   sauber), auch direkt nach dem Öffnen des Stalls (Regeln 21, 32; Nachweis: Smoke
   stable-box-after-ride.spec.js mit vorbereitetem Spielstand über boxes im Testhaken).
-- [ ] Der Zustand der Box ist sofort gespeichert und gilt je Box: Wird die Seite direkt danach neu
+- [x] Der Zustand der Box ist sofort gespeichert und gilt je Box: Wird die Seite direkt danach neu
   geladen, ist die Box wie davor (Regel 32; Nachweis: Smoke stable-box-after-ride.spec.js mit
   Neuladen der Seite).
 
 ### Trockenführen und Abspritzen
-- [ ] Die Auswahl „Nach dem Ritt" zeigt drei Aktionen: Trockenführen, Abspritzen und Decke (Regel
+- [x] Die Auswahl „Nach dem Ritt" zeigt drei Aktionen: Trockenführen, Abspritzen und Decke (Regel
   22; Nachweis: Smoke stable-box-after-ride.spec.js).
-- [ ] Ein Tipp auf Trockenführen, Abspritzen oder Decke wählt nichts: Die Hand bleibt gewählt (Regel
+- [x] Ein Tipp auf Trockenführen, Abspritzen oder Decke wählt nichts: Die Hand bleibt gewählt (Regel
   20; Nachweis: Smoke stable-box-after-ride.spec.js).
-- [ ] Läuft kein Ablauf, schließt „Zurück" (am PC auch Esc) die Auswahl „Nach dem Ritt" und führt in
+- [x] Läuft kein Ablauf, schließt „Zurück" (am PC auch Esc) die Auswahl „Nach dem Ritt" und führt in
   die Nahansicht (Regel 7; Nachweis: Smoke stable-box-after-ride.spec.js).
-- [ ] Trockenführen und Abspritzen starten mit einem Tipp und laufen dann von selbst ab, ohne
+- [x] Trockenführen und Abspritzen starten mit einem Tipp und laufen dann von selbst ab, ohne
   weitere Eingabe und ohne Mini-Spiel. Die Dauer liegt im Richtwert von 10 bis 15 Sekunden (Regel
   22; Nachweis: Smoke stable-box-after-ride.spec.js mit Zeitmessung des Ablaufs).
-- [ ] Beim Trockenführen geht das Pferd im Schritt mit der Kamera durch die Stallgasse und zurück in
+- [x] Beim Trockenführen geht das Pferd im Schritt mit der Kamera durch die Stallgasse und zurück in
   seine Box (Regel 22; Nachweis: Smoke stable-box-after-ride.spec.js über view und run im
   Testhaken, Bildschirmfotos nur zusätzlich).
-- [ ] Beim Abspritzen geht das Pferd zum Waschplatz am Ende der Stallgasse und wird mit dem
+- [x] Beim Abspritzen geht das Pferd zum Waschplatz am Ende der Stallgasse und wird mit dem
   Wasserstrahl abgespritzt (Regel 22; Nachweis: Smoke stable-box-after-ride.spec.js über view und
   run im Testhaken, Bildschirmfotos nur zusätzlich).
-- [ ] Beim Abspritzen ist Wasser zu hören, solange der Wasserstrahl läuft: Das Geräusch beginnt mit
+- [x] Beim Abspritzen ist Wasser zu hören, solange der Wasserstrahl läuft: Das Geräusch beginnt mit
   dem Wasserstrahl, nicht schon mit dem Tipp auf Abspritzen, und endet mit ihm. Es folgt Lautstärke
   und Stumm der Effekte (Regel 34; Nachweis: Unit-Test care-runner.test.js aus STA-016b mit
   vorgegebenen Meldungen und Smoke stable-box-after-ride.spec.js).
-- [ ] Endet das Abspritzen vorzeitig, endet das Wasser-Geräusch mit dem Wasserstrahl: Spätestens
+- [x] Endet das Abspritzen vorzeitig, endet das Wasser-Geräusch mit dem Wasserstrahl: Spätestens
   eine Sekunde danach ist kein Wasser mehr zu hören (Regeln 22, 34; Nachweis: Unit-Test
   care-runner.test.js aus STA-016b mit vorgegebenen Meldungen und Smoke
   stable-box-after-ride.spec.js).
-- [ ] Bricht das Abspritzen ab, bevor Wasser fließt, ist kein Wasser-Geräusch zu hören (Regeln 22,
+- [x] Bricht das Abspritzen ab, bevor Wasser fließt, ist kein Wasser-Geräusch zu hören (Regeln 22,
   34; Nachweis: Unit-Test care-runner.test.js aus STA-016b mit vorgegebenen Meldungen).
-- [ ] Beide Abläufe sind gleichwertig und erfüllen „verschwitzt" mit ihrem Start: Ab dem Start ist
+- [x] Beide Abläufe sind gleichwertig und erfüllen „verschwitzt" mit ihrem Start: Ab dem Start ist
   „verschwitzt" erfüllt und gespeichert (Regel 22; Nachweis: Smoke stable-box-after-ride.spec.js;
   die Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
-- [ ] Beide Abläufe sind auch ohne offenes „verschwitzt" möglich und laufen genauso ab; kein
+- [x] Beide Abläufe sind auch ohne offenes „verschwitzt" möglich und laufen genauso ab; kein
   Bedürfnis ändert sich (Regel 16; Nachweis: Smoke stable-box-after-ride.spec.js; die Regel selbst
   belegen die Unit-Tests der Fachlogik aus STA-002).
-- [ ] Während des Ablaufs sind die Buttons der Auswahl ohne Wirkung (Regel 22; Nachweis: Smoke
+- [x] Während des Ablaufs sind die Buttons der Auswahl ohne Wirkung (Regel 22; Nachweis: Smoke
   stable-box-after-ride.spec.js).
-- [ ] „Zurück" (am PC auch Esc) beendet den Ablauf vorzeitig: Das Pferd steht sofort wieder in
+- [x] „Zurück" (am PC auch Esc) beendet den Ablauf vorzeitig: Das Pferd steht sofort wieder in
   seiner Box, und die Nahansicht ist zu sehen. „Verschwitzt" bleibt erfüllt (Regel 22; Nachweis:
   Smoke stable-box-after-ride.spec.js).
-- [ ] Nach dem Ablauf, regulär oder vorzeitig beendet, ist die Auswahl geschlossen: Die Nahansicht
+- [x] Nach dem Ablauf, regulär oder vorzeitig beendet, ist die Auswahl geschlossen: Die Nahansicht
   zeigt wieder ihre sieben Buttons, die Hand ist gewählt, und das Symbol für „verschwitzt" ist nicht
   mehr da (Regeln 20, 22; Nachweis: Smoke stable-box-after-ride.spec.js).
-- [ ] Wird die App während des Ablaufs geschlossen oder neu geladen, steht das Pferd beim nächsten
+- [x] Wird die App während des Ablaufs geschlossen oder neu geladen, steht das Pferd beim nächsten
   Öffnen des Stalls in seiner Box; „verschwitzt" bleibt erfüllt (Regel 22; Nachweis: Smoke
   stable-box-after-ride.spec.js mit Neuladen der Seite).
-- [ ] Geht während eines Ablaufs die 3D-Darstellung verloren, endet der Ablauf wie mit „Zurück":
+- [x] Geht während eines Ablaufs die 3D-Darstellung verloren, endet der Ablauf wie mit „Zurück":
   Nach der Wiederherstellung steht das Pferd in seiner Box, die Nahansicht ist zu sehen, und die
   Auswahl ist geschlossen. „Verschwitzt" bleibt erfüllt (Regeln 10, 22; Nachweis: Smoke
   stable-box-after-ride.spec.js mit dem Verlust der 3D-Darstellung über den Testhaken).
-- [ ] Geht die App während eines Ablaufs in den Hintergrund, läuft der Ablauf in dieser Zeit nicht
+- [x] Geht die App während eines Ablaufs in den Hintergrund, läuft der Ablauf in dieser Zeit nicht
   weiter; nach der Rückkehr geht er an derselben Stelle weiter (Regel 22; Nachweis: Smoke
   stable-box-after-ride.spec.js mit simuliertem Wechsel in den Hintergrund).
-- [ ] Nach einem zu Ende gelaufenen Abspritzen ist das Fell kurz nass und trocknet von selbst, ohne
+- [x] Nach einem zu Ende gelaufenen Abspritzen ist das Fell kurz nass und trocknet von selbst, ohne
   Zutun des Kindes (Regel 22; Nachweis: Smoke stable-box-after-ride.spec.js über wet im
   Testhaken, Bildschirmfotos nur zusätzlich).
-- [ ] Das nasse Fell ist nur zum Anschauen und wird nicht gespeichert: Es ändert kein Bedürfnis und
+- [x] Das nasse Fell ist nur zum Anschauen und wird nicht gespeichert: Es ändert kein Bedürfnis und
   kein Symbol, und nach dem Verlassen des Stalls oder dem Neuladen der Seite ist das Fell trocken
   (Regel 22; Nachweis: Smoke stable-box-after-ride.spec.js mit Neuladen der Seite).
-- [ ] Erfüllt der Start das letzte offene Bedürfnis des Pferdes, reagiert es sichtbar zufrieden
+- [x] Erfüllt der Start das letzte offene Bedürfnis des Pferdes, reagiert es sichtbar zufrieden
   (Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern), sobald es wieder in
   seiner Box steht, nicht schon während des Ablaufs. Das gilt nach dem regulären und nach dem
   vorzeitigen Ende (Regel 17; Nachweis: Smoke stable-box-after-ride.spec.js über den Spielstand).
-- [ ] Endet ein Ablauf, dessen Start das letzte offene Bedürfnis erfüllt hat, durch einen Verlust
+- [x] Endet ein Ablauf, dessen Start das letzte offene Bedürfnis erfüllt hat, durch einen Verlust
   der 3D-Darstellung, reagiert das Pferd nach der Wiederherstellung sichtbar zufrieden, sobald es
   wieder in seiner Box zu sehen ist (Regeln 10, 17; Nachweis: Smoke stable-box-after-ride.spec.js
   mit dem Verlust der 3D-Darstellung über den Testhaken).
-- [ ] In diesem Fall steigt der Versorgt-Zähler mit dem Start um genau 1; das bleibt so, auch wenn
+- [x] In diesem Fall steigt der Versorgt-Zähler mit dem Start um genau 1; das bleibt so, auch wenn
   der Ablauf vorzeitig beendet wird (Regeln 22, 24; Nachweis: Smoke stable-box-after-ride.spec.js
   über den Spielstand; die Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
 
 ### Decke
-- [ ] Mit der dritten Aktion legt das Kind dem Pferd eine Decke auf; ein weiterer Tipp nimmt sie
+- [x] Mit der dritten Aktion legt das Kind dem Pferd eine Decke auf; ein weiterer Tipp nimmt sie
   wieder ab. Das geht jederzeit, auch ohne offenes Bedürfnis (Regeln 16, 22; Nachweis: Smoke
   stable-box-after-ride.spec.js).
-- [ ] Die aufgelegte Decke ist am Pferd in der Box zu sehen, in der Gasse und in der Nahansicht,
+- [x] Die aufgelegte Decke ist am Pferd in der Box zu sehen, in der Gasse und in der Nahansicht,
   auch an ruhig und vereinfacht dargestellten Pferden (Regel 22; Nachweis: Smoke
   stable-box-after-ride.spec.js über blanketVisible im Testhaken, Bildschirmfotos nur zusätzlich).
-- [ ] Beim Reiten trägt das Pferd nie eine Decke, auch wenn im Stall eine aufgelegt war (Regel 22;
+- [x] Beim Reiten trägt das Pferd nie eine Decke, auch wenn im Stall eine aufgelegt war (Regel 22;
   Nachweis: Smoke stable-box-after-ride.spec.js mit Ritt nach aufgelegter Decke).
-- [ ] Die Decke ist nur zum Anschauen: Auflegen und Abnehmen ändern kein Bedürfnis und nicht den
+- [x] Die Decke ist nur zum Anschauen: Auflegen und Abnehmen ändern kein Bedürfnis und nicht den
   Versorgt-Zähler (Regel 22; Nachweis: Smoke stable-box-after-ride.spec.js; die Regel selbst belegen
   die Unit-Tests der Fachlogik aus STA-002).
-- [ ] Beginnt das Abspritzen, wird eine aufgelegte Decke automatisch abgenommen, auch wenn
+- [x] Beginnt das Abspritzen, wird eine aufgelegte Decke automatisch abgenommen, auch wenn
   „verschwitzt" nicht offen ist (Regeln 16, 22; Nachweis: Smoke stable-box-after-ride.spec.js über
   blanketVisible im Testhaken).
-- [ ] Beim Trockenführen bleibt die Decke aufgelegt (Regel 22; Nachweis: Smoke
+- [x] Beim Trockenführen bleibt die Decke aufgelegt (Regel 22; Nachweis: Smoke
   stable-box-after-ride.spec.js über blanketVisible im Testhaken).
-- [ ] Ob die Decke aufliegt, ist sofort gespeichert: Wird die Seite direkt danach neu geladen, trägt
+- [x] Ob die Decke aufliegt, ist sofort gespeichert: Wird die Seite direkt danach neu geladen, trägt
   das Pferd die Decke wie davor (Regel 32; Nachweis: Smoke stable-box-after-ride.spec.js mit
   Neuladen der Seite).
 
 ### Texte und Größen
-- [ ] Alle Texte beider Auswahlen und der Reaktionen sind neutral-freundlich, nie traurig,
+- [x] Alle Texte beider Auswahlen und der Reaktionen sind neutral-freundlich, nie traurig,
   vorwurfsvoll oder drängend; es gibt sie auf Deutsch und Englisch (Regel 15, SRT-Regel 6; Nachweis:
   Unit-Test der i18n-Vollständigkeit und Smoke stable-box-after-ride.spec.js).
-- [ ] Die Buttons beider Auswahlen sind mindestens 64 × 64 Pixel groß und haben sichtbaren Abstand.
+- [x] Die Buttons beider Auswahlen sind mindestens 64 × 64 Pixel groß und haben sichtbaren Abstand.
   „Zurück" ist mindestens 44 × 44 Pixel groß und sieht aus wie im übrigen Spiel (Regel 36, SRT-Regel
   57; Nachweis: Smoke stable-box-after-ride.spec.js über buttons im Testhaken).
-- [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist bei offener Auswahl kein Button verdeckt,
+- [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist bei offener Auswahl kein Button verdeckt,
   und keiner braucht Scrollen; bei offener Auswahl „Box" ist die Box nicht von Buttons verdeckt
   (Regel 36; Nachweis: Smoke stable-box-after-ride.spec.js bei 568 × 320 über buttons und spots im
   Testhaken).
@@ -446,6 +446,16 @@ stehen im PR.
 - (aus dem Review von STA-016b, 2026-12-07) Während eines Pflege-Laufs (Waschen, Trockenführen) blendet die Stall-Leiste
   alle Knöpfe aus; bei Touch fehlt dann ein „Zurück". Bei der Umsetzung entscheiden, ob der Lauf einen eigenen
   Abbruch-Knopf bekommt; die Entscheidung steht datiert hier.
+  Entscheidung 2026-12-08 (Mini-Spec STA-020, Entscheidung 1): Während eines Ablaufs zeigt das HUD
+  das gewohnte „Zurück" (dazu Name und Bedürfnis-Symbole) auf allen Geräten, kein eigener Knopf der
+  Auswahl; es beendet den Ablauf über `back` → `cancelRun` → Abbruch des Ablaufs der Szene, nicht
+  über den Abbruch des Pflege-Wegs (der würde die aufgeschobene zufriedene Reaktion löschen, R17).
+  Dafür ändert dieses Ticket in `stable-hud.js` nur den Fall „Ablauf" von `hudPlan`.
+- Die Optik (Markierung des gewählten Items in der Box, Symbole, Ablauf der Kamera) nimmt Zoe am echten
+  Tablet ab (Entscheidung 2026-12-06).
+- Der Nachweis für „Hintergrund" (Mini-Spec Entscheidung 11) hält den Seiten-Thread 4 s an, statt die
+  Seite wirklich einzufrieren: CDP `Page.setWebLifecycleState` hielt in Headless-Chromium
+  `requestAnimationFrame` nicht an. Ein echter Hintergrund-Wechsel am Gerät bleibt Handprobe.
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
@@ -459,7 +469,7 @@ stehen im PR.
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [x] Quality Gates grün (fünf Gates, 2026-12-08); Review durch den Koordinator steht aus
+- [x] Konzept/Doku nachgezogen
 - [ ] PR/MR gemerged

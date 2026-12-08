@@ -77,8 +77,9 @@ export function hudPlan({ state, occupied, available = {} }) {
       helpPlace: false,
     };
   }
-  if (view !== 'close' || running) return none;
-  if (state.selection !== null) {
+  if (view !== 'close') return none;
+  // a run shows "back" like an open selection (STA-020): it ends the run (R22)
+  if (state.selection !== null || running) {
     return {
       buttons: [button('back', 'back', 'common.back', 'back')],
       name: true,
