@@ -65,7 +65,9 @@ Dieselben Befehle wie in GitHub Actions (`.github/workflows/ci.yml`):
 | Build        | `npm run build`                                                                             |
 | Smoke        | `npm run smoke` (nach `npm run build`; Browser einmalig: `npx playwright install chromium`) |
 
-Alles am Stück: `npm run qa`. Der Smoke-Test läuft nur in Chromium (lokal und in CI); die
+Alles am Stück: `npm run qa` (entspricht dem CI-Umfang). Lokal reicht `npm run smoke:local`: Es lässt die Geräte-Varianten
+(Smartphone-Ansichten, Tag `@variant`) weg, die nur in CI laufen. `npm run smoke` nimmt alles mit.
+Der Smoke-Test läuft nur in Chromium (lokal und in CI); die
 Grafik-Specs (`tests/smoke/graphics*.spec.js`) sind bewusst klein gehalten und prüfen nur das
 Zusammenspiel im echten Browser, die Regeln dahinter sind Unit-Tests. Ein bereits installiertes
 Chromium lässt sich mit `PW_CHROMIUM_PATH=/pfad/zu/chrome` nutzen. Andere Browser sind für
@@ -73,8 +75,8 @@ Einzelversuche möglich (`SMOKE_BROWSERS=firefox npm run smoke`), laufen aber ni
 
 ## CI/CD
 
-- **Pull Request:** Lint, Format check, Unit tests, Build und Smoke (Chromium) laufen als eigene
-  Checks (`ci.yml`).
+- **Pull Request:** Lint, Format check, Unit tests, Build und Smoke (Chromium, mit allen
+  Geräte-Varianten) laufen als eigene Checks (`ci.yml`).
 - **Merge auf main:** `deploy.yml` führt alle Gates erneut aus; nur wenn alle grün sind, wird
   `dist/` auf GitHub Pages veröffentlicht (Job „Deploy to GitHub Pages" hängt von allen Gates ab).
 

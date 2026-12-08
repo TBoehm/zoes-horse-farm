@@ -68,7 +68,7 @@ test('without WebGL only the notice appears instead of the app', async ({ page }
   await expect(page.locator('[data-screen="menu"]')).toHaveCount(0);
 });
 
-test.describe('touch device in portrait', () => {
+test.describe('touch device in portrait', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true });
   test('shows the rotate notice', async ({ page, browserName }) => {
     test.skip(browserName === 'firefox', 'isMobile is not supported by Firefox');

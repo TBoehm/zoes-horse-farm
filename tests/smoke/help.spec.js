@@ -127,35 +127,36 @@ test.describe('content and switch', () => {
     await expect(help(page).locator('.help-glyph-jump')).toHaveText('Jump');
   });
 
-  test('every control is at least 44 px and the help fits a low phone screen', async ({
-    page,
-    browserName,
-  }) => {
-    await page.setViewportSize({ width: 568, height: 320 });
-    await openGameMenu(page, test, browserName);
-    await page.locator('[data-entry="help"]').click();
-    for (const mode of ['keyboard', 'touch']) {
-      await page.locator(`[data-name="helpMode"][data-value="${mode}"]`).click();
-      const boxes = await help(page)
-        .locator('button')
-        .evaluateAll((nodes) =>
-          nodes.map((n) => {
-            const r = n.getBoundingClientRect();
-            return { w: r.width, h: r.height, bottom: r.bottom };
-          }),
-        );
-      for (const box of boxes) {
-        expect(box.w).toBeGreaterThanOrEqual(44);
-        expect(box.h).toBeGreaterThanOrEqual(44);
+  test(
+    'every control is at least 44 px and the help fits a low phone screen',
+    { tag: '@variant' },
+    async ({ page, browserName }) => {
+      await page.setViewportSize({ width: 568, height: 320 });
+      await openGameMenu(page, test, browserName);
+      await page.locator('[data-entry="help"]').click();
+      for (const mode of ['keyboard', 'touch']) {
+        await page.locator(`[data-name="helpMode"][data-value="${mode}"]`).click();
+        const boxes = await help(page)
+          .locator('button')
+          .evaluateAll((nodes) =>
+            nodes.map((n) => {
+              const r = n.getBoundingClientRect();
+              return { w: r.width, h: r.height, bottom: r.bottom };
+            }),
+          );
+        for (const box of boxes) {
+          expect(box.w).toBeGreaterThanOrEqual(44);
+          expect(box.h).toBeGreaterThanOrEqual(44);
+        }
+        // "Got it" stays inside the window (only the list scrolls)
+        const doneBox = await done(page).boundingBox();
+        expect(doneBox.y + doneBox.height).toBeLessThanOrEqual(320);
       }
-      // "Got it" stays inside the window (only the list scrolls)
-      const doneBox = await done(page).boundingBox();
-      expect(doneBox.y + doneBox.height).toBeLessThanOrEqual(320);
-    }
-  });
+    },
+  );
 });
 
-test.describe('touch device', () => {
+test.describe('touch device', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 800, height: 400 }, hasTouch: true, isMobile: true });
   test('starts on the touch controls', async ({ page, browserName }) => {
     test.skip(browserName === 'firefox', 'isMobile is not supported by Firefox');

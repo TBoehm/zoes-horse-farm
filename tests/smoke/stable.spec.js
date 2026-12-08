@@ -456,36 +456,38 @@ test.describe('the aisle', () => {
     [1280, 800],
   ]) {
     for (const lang of ['en', 'de']) {
-      test(`the condition texts of free boxes are not clipped (${width} x ${height}, ${lang})`, async ({
-        page,
-      }) => {
-        test.setTimeout(300_000);
-        await page.setViewportSize({ width, height });
-        await openStable(page, { save: stableSave({ selectedBox: 1 }) });
-        if (lang === 'de') await page.evaluate(() => window.__zhfTest.setLanguage('de'));
-        const seen = new Set();
-        for (let box = 1; box <= 8; box++) {
-          if (box > 1) await walkTo(page, box);
-          const clipped = await page.evaluate(() =>
-            [...document.querySelectorAll('.box-sign.is-free:not([hidden])')].map((sign) => {
-              const text = sign.querySelector('.box-sign-text');
-              return {
-                box: sign.dataset.boxSign,
-                text: text.textContent,
-                wide: text.scrollWidth - text.clientWidth,
-                high: text.scrollHeight - text.clientHeight,
-              };
-            }),
-          );
-          for (const c of clipped) {
-            seen.add(c.box);
-            // 1 px of slack: scrollHeight rounds a fractional line height up
-            expect(c.wide, `box ${c.box} "${c.text}" is cut sideways`).toBeLessThanOrEqual(1);
-            expect(c.high, `box ${c.box} "${c.text}" is cut vertically`).toBeLessThanOrEqual(1);
+      test(
+        `the condition texts of free boxes are not clipped (${width} x ${height}, ${lang})`,
+        { tag: width < 600 ? '@variant' : [] },
+        async ({ page }) => {
+          test.setTimeout(300_000);
+          await page.setViewportSize({ width, height });
+          await openStable(page, { save: stableSave({ selectedBox: 1 }) });
+          if (lang === 'de') await page.evaluate(() => window.__zhfTest.setLanguage('de'));
+          const seen = new Set();
+          for (let box = 1; box <= 8; box++) {
+            if (box > 1) await walkTo(page, box);
+            const clipped = await page.evaluate(() =>
+              [...document.querySelectorAll('.box-sign.is-free:not([hidden])')].map((sign) => {
+                const text = sign.querySelector('.box-sign-text');
+                return {
+                  box: sign.dataset.boxSign,
+                  text: text.textContent,
+                  wide: text.scrollWidth - text.clientWidth,
+                  high: text.scrollHeight - text.clientHeight,
+                };
+              }),
+            );
+            for (const c of clipped) {
+              seen.add(c.box);
+              // 1 px of slack: scrollHeight rounds a fractional line height up
+              expect(c.wide, `box ${c.box} "${c.text}" is cut sideways`).toBeLessThanOrEqual(1);
+              expect(c.high, `box ${c.box} "${c.text}" is cut vertically`).toBeLessThanOrEqual(1);
+            }
           }
-        }
-        expect(seen.size, 'free signs were checked').toBeGreaterThanOrEqual(3);
-      });
+          expect(seen.size, 'free signs were checked').toBeGreaterThanOrEqual(3);
+        },
+      );
     }
   }
 
@@ -784,7 +786,7 @@ test.describe('petting', () => {
 
 // --- touch -------------------------------------------------------------------------------------
 
-test.describe('a finger wiping over the stable (touch)', () => {
+test.describe('a finger wiping over the stable (touch)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
 
   test('the page does not scroll or zoom, and nothing gets selected', async ({ page }) => {
@@ -989,7 +991,7 @@ test.describe('"Look/Name"', () => {
   });
 });
 
-test.describe('"Look/Name" on a phone', () => {
+test.describe('"Look/Name" on a phone', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
   test('only the list scrolls: title, name field, "Back" and the horse stay in view, every button is reachable', async ({
@@ -1055,7 +1057,7 @@ test.describe('"Ride"', () => {
 
 // --- the layout --------------------------------------------------------------------------------
 
-test.describe('layout on a phone (568 x 320)', () => {
+test.describe('layout on a phone (568 x 320)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
   test('buttons are big enough, inside the window, apart, and cover neither horse nor places', async ({
@@ -1148,24 +1150,28 @@ for (const [width, height] of [
   [568, 320],
   [1024, 768],
 ]) {
-  test.describe(`button labels at ${width} x ${height}`, () => {
-    test.use({ viewport: { width, height } });
+  test.describe(
+    `button labels at ${width} x ${height}`,
+    { tag: width < 600 ? '@variant' : [] },
+    () => {
+      test.use({ viewport: { width, height } });
 
-    for (const lang of ['de', 'en']) {
-      test(`${lang}: aisle, close view and editor`, async ({ page }) => {
-        test.setTimeout(180_000);
-        await openStable(page, { save: stableSave({ selectedBox: 1, settings: { lang } }) });
-        expect(await buttonProblems(page), 'aisle').toEqual([]);
-        await openClose(page, 1);
-        expect((await snap(page)).buttons.length).toBeGreaterThanOrEqual(10);
-        expect(await buttonProblems(page), 'close view').toEqual([]);
-        await press(page, 'looks');
-        await viewIs(page, 'editor');
-        await settled(page);
-        expect(await buttonProblems(page), 'editor').toEqual([]);
-      });
-    }
-  });
+      for (const lang of ['de', 'en']) {
+        test(`${lang}: aisle, close view and editor`, async ({ page }) => {
+          test.setTimeout(180_000);
+          await openStable(page, { save: stableSave({ selectedBox: 1, settings: { lang } }) });
+          expect(await buttonProblems(page), 'aisle').toEqual([]);
+          await openClose(page, 1);
+          expect((await snap(page)).buttons.length).toBeGreaterThanOrEqual(10);
+          expect(await buttonProblems(page), 'close view').toEqual([]);
+          await press(page, 'looks');
+          await viewIs(page, 'editor');
+          await settled(page);
+          expect(await buttonProblems(page), 'editor').toEqual([]);
+        });
+      }
+    },
+  );
 }
 
 // --- sound -------------------------------------------------------------------------------------

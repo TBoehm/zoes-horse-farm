@@ -88,7 +88,7 @@ test.describe('graphics level switch during a ride (rule 4)', () => {
   });
 });
 
-test.describe('graphics level switch with touch (rule 4)', () => {
+test.describe('graphics level switch with touch (rule 4)', { tag: '@variant' }, () => {
   // A small window keeps the software renderer fast enough
   test.use({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
 
@@ -338,7 +338,7 @@ test.describe('fps display (rules 4, 44)', () => {
   });
 });
 
-test.describe('fps display layout (touch)', () => {
+test.describe('fps display layout (touch)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 900, height: 420 }, hasTouch: true, isMobile: true });
 
   const overlaps = (a, b) =>
