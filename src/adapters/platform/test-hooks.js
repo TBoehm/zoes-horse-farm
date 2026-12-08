@@ -117,6 +117,8 @@ function createContextLossControl(app) {
  * save) and `shown` the needs the screen shows: in release 2 a need whose selection is greyed out
  * is shown as fulfilled (R38 in "Release 2 – reduziertes Verhalten"); `boxes[]` reports the scene,
  * i.e. what is shown. `ghostBusy` is true while the symbol at the pointer performs a stroke.
+ * `runTime` is the play time of the running sequence (`{ kind, at, of }` in seconds of the game
+ * clock, so a slow machine does not change it) or null.
  */
 export function snapshotStable(info, debugState) {
   const debug = debugState ?? null;
@@ -157,6 +159,7 @@ export function snapshotStable(info, debugState) {
     selection: info.state?.selection ?? null,
     held: info.state?.held ?? null,
     run: info.state?.run ?? null,
+    runTime: debug?.run ? { kind: debug.run.kind, at: debug.run.s, of: debug.run.seconds } : null,
     settled,
     ghostBusy: Boolean(info.ghostBusy),
     veil: info.veil,

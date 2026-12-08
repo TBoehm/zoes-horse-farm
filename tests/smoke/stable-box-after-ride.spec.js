@@ -661,11 +661,13 @@ test.describe('after the ride on the tablet', () => {
       let mouthIn = 0;
       let samples = 0;
       let waterSeen = false;
+      let playTime = null;
       while (true) {
         s = await snap(page);
         if (s.run === null) break;
         samples += 1;
         expect(s.run).toBe(kind);
+        if (s.runTime?.kind === kind) playTime = s.runTime;
         // L5: the front of every box is shown while the horse is out
         if (!s.boxes.every((b) => b.front === true)) frontAlways = false;
         if (inWindow(s.anchors.mouth, size)) mouthIn += 1;
@@ -675,11 +677,16 @@ test.describe('after the ride on the tablet', () => {
         await wait(250);
       }
       const seconds = (Date.now() - started) / 1000;
-      await testInfo.attach(`${kind}-seconds`, { body: String(seconds) });
-      // L4: a run of about 15 s of play time (the guide is 10 to 15 s) and it ends by itself; the
-      // upper bound has 5 s of slack for a busy machine (18.4 s was seen with four builds at once)
+      await testInfo.attach(`${kind}-seconds`, { body: JSON.stringify({ seconds, playTime }) });
+      // L4: a run of about 15 s of play time (the guide is 10 to 15 s) and it ends by itself. The
+      // play time comes from the game clock: on a slow machine (software WebGL in CI) the game clock
+      // runs slower than the wall clock, so the wall clock only gives the lower bound.
+      expect(playTime, 'the play time of the run was seen').not.toBeNull();
+      expect(playTime.of, 'play time of the run in seconds').toBeGreaterThanOrEqual(10);
+      // a small allowance for the sum of the path pieces in floating point (15.000000000000002)
+      expect(playTime.of, 'play time of the run in seconds').toBeLessThanOrEqual(15 + 1e-6);
+      expect(playTime.at, 'the run played to its end').toBeGreaterThanOrEqual(playTime.of - 1);
       expect(seconds, 'duration of the run in seconds').toBeGreaterThanOrEqual(10);
-      expect(seconds, 'duration of the run in seconds').toBeLessThanOrEqual(20);
       expect(frontAlways, 'the fronts of all boxes were shown during the run').toBe(true);
       expect(mouthIn / samples, 'the mouth stays in the picture').toBeGreaterThanOrEqual(0.8);
       expect(waterSeen, 'L7: water only with the wash').toBe(kind === 'wash');

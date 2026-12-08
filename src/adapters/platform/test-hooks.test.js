@@ -451,6 +451,16 @@ describe('snapshotStable (STA-016a)', () => {
     ...over,
   });
 
+  it('reports the play time of the running sequence, null without one', () => {
+    expect(snapshotStable(info(), debug()).runTime).toBeNull();
+    expect(snapshotStable(info(), debug({ run: null })).runTime).toBeNull();
+    const snap = snapshotStable(
+      info(),
+      debug({ runPlaying: true, run: { kind: 'wash', box: 1, s: 4.5, seconds: 15, jet: null } }),
+    );
+    expect(snap.runTime).toEqual({ kind: 'wash', at: 4.5, of: 15 });
+  });
+
   it('reports the fields of the screen and the scene', () => {
     const snap = snapshotStable(info(), debug());
     expect(snap).toMatchObject({ view: 'aisle', box: 1, settled: true, level: 'medium' });

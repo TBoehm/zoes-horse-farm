@@ -678,8 +678,10 @@ test.describe('grooming on the tablet', () => {
       null,
       WAIT,
     );
-    const now = await spotAt(page, 'hoofFL');
-    expect(now.y, 'the hoof is up').toBeLessThan(p.y);
+    // the hoof lifts over some frames of the game clock, which can lag on a slow machine
+    await expect
+      .poll(async () => (await spotAt(page, 'hoofFL')).y, { ...WAIT, message: 'the hoof is up' })
+      .toBeLessThan(p.y);
     let seen = 0;
     for (let i = 0; i < 4; i++) {
       await wait(150);
