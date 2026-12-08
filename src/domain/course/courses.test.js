@@ -28,6 +28,10 @@ describe('Rule 25: five courses', () => {
     expect(n5).toBeLessThanOrEqual(10);
   });
 
+  it('course 1 has an allowed time of 64 seconds (shown in the pre-start and in the HUD)', () => {
+    expect(COURSES[0].allowedTimeS).toBe(64);
+  });
+
   it('P1: crosses only, 40–50 cm', () => {
     const p1 = COURSES[0];
     expect([...kindsOf(p1)]).toEqual(['cross']);
