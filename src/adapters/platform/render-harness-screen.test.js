@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+// The test page of the stable (STA-013a/b) run through its whole tour in jsdom: the REAL page, the real
+// stable scene on a fake renderer (tests/support/fake-engine.js) and the game clock stepped by the
+// test. The browser smoke test (tests/smoke/stable-harness.spec.js) keeps only what needs real
+// WebGL frames; the state of every step of the tour is proven here.
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { installFakeCanvas } from '../../../tests/support/fake-canvas.js';
+import { createFakeEngine } from '../../../tests/support/fake-engine.js';
+import { fakeStore } from '../../../tests/support/test-ports.js';
+import { createSettingsService } from '../../application/settings-service.js';
+import { registerAllStrings } from '../ui/i18n/index.js';
+import { setLang, t } from '../ui/i18n.js';
+import { HARNESS_SCREEN, HARNESS_STEPS, createStableHarnessScreen } from './render-harness.js';
+
+beforeAll(() => {
+  installFakeCanvas();
+  registerAllStrings();
+  setLang('en');
+  window.innerWidth = 640;
+  window.innerHeight = 400;
+});
+
+let screen;
+let engine;
+afterEach(() => {
+  screen?.destroy();
+  screen = null;
+});
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function openHarness({ level = 'low' } = {}) {
+  window.history.replaceState({}, '', `/?testhooks&harness=stable&level=${level}&stepwise`);
+  const store = fakeStore();
+  const settings = createSettingsService(store);
+  engine = createFakeEngine({ level });
+  const ctx = { settings, t, services: { engine } };
+  document.body.replaceChildren();
+  screen = createStableHarnessScreen(ctx);
+  document.body.append(screen.el);
+  await tick();
+  return screen.el;
+}
+
+const readState = (el) => JSON.parse(el.dataset.state);
+const visible = (anchor) => Boolean(anchor?.visible);
+
+/**
+ * Runs frames until the page reports `step` as settled; every state the page writes on the way is
+ * collected (one per 0.15 s of scene time), like the observer of the smoke test did.
+ */
+async function arrive(el, step, until = () => true) {
+  const samples = [];
+  let last = null;
+  for (let i = 0; i < 4000; i += 1) {
+    engine.step(1, 0.05);
+    if (i % 20 === 0) await tick();
+    if (el.dataset.state !== last) {
+      last = el.dataset.state;
+      samples.push(JSON.parse(last));
+    }
+    const state = readState(el);
+    if (el.dataset.step === step && el.dataset.settled === 'true' && state.step === step) {
+      if (until(state)) return { state, samples };
+    }
+  }
+  throw new Error(`step ${step} did not settle`);
+}
+
+const next = () => document.dispatchEvent(new Event('zhf-harness-next'));
+
+describe('the test page of the stable', () => {
+  it('shows the page for the screen name and the level, with the frame-rate text only', async () => {
+    for (const level of ['low', 'medium', 'high']) {
+      const el = await openHarness({ level });
+      expect(HARNESS_SCREEN).toBe('stableHarness');
+      expect(el.dataset.level).toBe(level);
+      await arrive(el, 'aisle-1');
+      expect(readState(el).level).toBe(level);
+      screen.destroy();
+      screen = null;
+    }
+  });
+
+  it('goes through the aisle, the close views and the saddle with the roster in its boxes', async () => {
+    const el = await openHarness();
+    for (const [index, step] of HARNESS_STEPS.slice(0, 12).entries()) {
+      if (index > 0) next();
+      const { state } = await arrive(el, step);
+      expect(Object.keys(state.scene.horses), step).toHaveLength(8);
+      expect(Object.keys(state.scene.boxes)).toHaveLength(8);
+      expect(state.scene.cameraMoving).toBe(false);
+      const { anchors } = state;
+      if (step.startsWith('aisle-')) {
+        for (const key of ['mouth', 'door', 'sign']) {
+          expect(visible(anchors[key]), `${step} ${key}`).toBe(true);
+        }
+      }
+      if (step.startsWith('close-') || step.endsWith('saddle-3')) {
+        for (const key of ['mouth', 'pet', 'manger', 'trough', 'bedding']) {
+          expect(visible(anchors[key]), `${step} ${key}`).toBe(true);
+        }
+      }
+      if (step === 'aisle-1') {
+        expect(state.scene.boxes[1]).toEqual({ state: 'clean', hay: true, water: true });
+      }
+      if (step === 'aisle-2' || step === 'close-2') {
+        // box 2 is hungry and thirsty: empty manger, little water, dirty bedding
+        expect(state.scene.boxes[2]).toEqual({ state: 'dirty', hay: false, water: false });
+      }
+      if (step === 'aisle-4') expect(state.scene.boxes[4].state).toBe('mucked');
+      if (step === 'aisle-3') expect(state.scene.horses[3].blanketVisible).toBe(true);
+      if (step === 'saddle-3') {
+        expect(state.scene.horses[3]).toMatchObject({ saddled: true, blanketVisible: false });
+        expect(state.scene.runPlaying).toBe(false);
+      }
+      if (step === 'unsaddle-3') {
+        expect(state.scene.horses[3]).toMatchObject({ saddled: false, blanketVisible: true });
+      }
+      if (step === 'close-2') {
+        // the horse with all needs open has blended its head to the feed before the picture
+        await arrive(el, step, (st) => st.settledS >= 1.5);
+      }
+    }
+  }, 120_000);
+});
+
+describe('the runs of the tour (STA-013b)', () => {
+  it('dry walk, wash, the drying horse, the free box, the move-in and the whole roster again', async () => {
+    const el = await openHarness();
+    // the tour up to the runs: step through the first steps without checking them again
+    for (const [index, step] of HARNESS_STEPS.slice(0, 12).entries()) {
+      if (index > 0) next();
+      await arrive(el, step);
+    }
+    const { runs } = { runs: HARNESS_STEPS.slice(12) };
+    expect(runs).toEqual(['drywalk-2', 'wash-6', 'dry-6', 'free-8', 'movein-8', 'roster-8']);
+
+    // dry walk: the camera blends in and out in the first and the last second, the follow shot holds
+    next();
+    let { state, samples } = await arrive(el, 'drywalk-2');
+    const walking = samples.filter(
+      (st) =>
+        st.step === 'drywalk-2' &&
+        st.scene.run?.kind === 'dryWalk' &&
+        st.scene.run.s >= 1 &&
+        st.scene.run.s <= st.scene.run.seconds - 1,
+    );
+    expect(walking.length).toBeGreaterThan(20);
+    for (const st of walking) {
+      expect(visible(st.anchors.mouth), `mouth at ${st.scene.run.s}`).toBe(true);
+      expect(st.scene.run.veil).toBe(0);
+    }
+    expect(state.scene.run).toBeNull();
+
+    // wash: the jet is seen, the veil closes for a moment, the horse is wet in the end
+    next();
+    ({ state, samples } = await arrive(el, 'wash-6'));
+    const washing = samples.filter((st) => st.step === 'wash-6' && st.scene.run?.kind === 'wash');
+    expect(washing.some((st) => st.scene.run.jet)).toBe(true);
+    expect(washing.some((st) => st.scene.run.veil > 0)).toBe(true);
+    expect(washing.some((st) => st.scene.run?.jet && st.scene.horses[6].wet > 0.3)).toBe(true);
+    expect(state.scene.horses[6].wet).toBeGreaterThan(0.9);
+
+    // the drying horse
+    next();
+    ({ state } = await arrive(el, 'dry-6', (st) => st.scene.horses[6].wet <= 0.6));
+    expect(state.scene.horses[6].wet).toBeLessThanOrEqual(0.6);
+    expect(Object.keys(state.scene.horses)).toHaveLength(8);
+
+    // the box without its horse
+    next();
+    ({ state } = await arrive(el, 'free-8'));
+    expect(Object.keys(state.scene.horses)).toHaveLength(7);
+    expect(state.scene.horses[8]).toBeUndefined();
+    expect(visible(state.anchors.mouth)).toBe(false);
+
+    // the move-in: the mouth is in the picture in most of the states (or the veil is closed)
+    next();
+    ({ state, samples } = await arrive(el, 'movein-8'));
+    const moving = samples.filter(
+      (st) => st.step === 'movein-8' && st.scene.run?.kind === 'moveIn',
+    );
+    expect(moving.length).toBeGreaterThan(20);
+    const following = moving.filter(
+      (st) => st.scene.run.s >= 1 && st.scene.run.s <= st.scene.run.seconds - 1,
+    );
+    const shown = following.filter((st) => st.scene.run.veil > 0.5 || visible(st.anchors.mouth));
+    expect(shown.length / following.length).toBeGreaterThan(0.7);
+    expect(state.scene.horses[8]).toBeDefined();
+
+    // the whole roster again
+    next();
+    ({ state } = await arrive(el, 'roster-8'));
+    expect(Object.keys(state.scene.horses)).toHaveLength(8);
+  }, 300_000);
+});

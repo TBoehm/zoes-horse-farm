@@ -8,6 +8,7 @@ import {
   createButtonSlot,
   createStableHud,
   hudPlan,
+  layoutViewOf,
   NEED_ICON,
 } from './stable-hud.js';
 
@@ -21,6 +22,15 @@ const state = (view, extra = {}) => ({ view, box: 3, selection: null, run: null,
 const ALL = { occupied: [1, 2, 3, 4], available: {} };
 const ids = (plan) => plan.buttons.map((b) => b.id);
 const byId = (plan, id) => plan.buttons.find((b) => b.id === id);
+
+describe('layoutViewOf', () => {
+  it('a close view with a selection is "selection", every other state keeps its view (R2)', () => {
+    expect(layoutViewOf(state('close', { selection: 'feed' }))).toBe('selection');
+    expect(layoutViewOf(state('close'))).toBe('close');
+    expect(layoutViewOf(state('aisle'))).toBe('aisle');
+    expect(layoutViewOf(state('editor'))).toBe('editor');
+  });
+});
 
 describe('hudPlan: which buttons each view shows', () => {
   it('aisle: back and the two arrows, the place of "?"; no actions', () => {

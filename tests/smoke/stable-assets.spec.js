@@ -3,6 +3,12 @@
 // ten switches, a blocked file only makes the stable look simpler (stand-in textures, same meshes
 // and programs), and a lost context brings every texture back. The tests wait for reported states
 // (`__zhfTest.stable()`, `scene()`), never for fixed times. Chromium only.
+//
+// Why browser tests and not unit tests: the real network (the built media files are served and
+// fetched, exactly the plan's files, aborted requests through the real loaders), the real decode into
+// textures, the real shader program count and GPU memory of the WebGL renderer, the real console and a
+// real context loss. The logic behind it is proven in stable-asset-plan.test.js,
+// asset-loader.test.js and stable-scene.test.js (fake renderer).
 import { expect, test } from '@playwright/test';
 import { stableAssetPlan } from '../../src/adapters/view3d/stable/stable-asset-plan.js';
 import {
@@ -14,6 +20,9 @@ import {
 } from './helpers.js';
 
 test.use({ viewport: { width: 640, height: 400 } });
+
+// Chromium's driver note about pixel readback (a stall of the GPU) is no message of the game.
+const DRIVER_READBACK_WARNING = /GL Driver Message.*GPU stall due to ReadPixels/;
 
 // Shader programs of the stable before STA-025a, on every level, as the app counts them
 // (docs/specs/pferdestall/STA-025-messwerte.md, "Ausgangswerte": 13 in the scratch renderer, which
@@ -82,6 +91,8 @@ function watchMedia(page) {
 test.describe('stable texture files (STA-025a)', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL and the service worker');
 
+  // Why not a unit test: real requests and responses of the built files, the real shader program count
+  // and the real console on each level.
   for (const level of ['low', 'medium', 'high']) {
     test(`A1: ${level}, every file of the plan is loaded, nothing else is fetched`, async ({
       page,
@@ -92,7 +103,8 @@ test.describe('stable texture files (STA-025a)', () => {
       const media = watchMedia(page);
       await startRide(page, browserName, level);
       await switchTo(page, 'stable');
-      await waitFrames(page);
+      // five frames: on "high" the dust and the glow are drawn too (STA-025b)
+      await waitFrames(page, 5);
       const assets = await stableAssets(page);
       expect(assets.failed).toEqual([]);
       expect(assets.pending).toBe(0);
@@ -103,9 +115,14 @@ test.describe('stable texture files (STA-025a)', () => {
       expect([...media.requests.keys()].length).toBe(idsOf(level).length);
       expect(watch.errors).toEqual([]);
       expect(watch.forbidden).toEqual([]);
+      // the console stays quiet: no warning besides the known ones of the browser, no log line
+      const known = [...KNOWN_BROWSER_WARNINGS, DRIVER_READBACK_WARNING];
+      expect(watch.warnings.filter((w) => !known.some((re) => re.test(w)))).toEqual([]);
+      expect(watch.logs).toEqual([]);
     });
   }
 
+  // Why not a unit test: real request counts over ten switches and real GPU memory not growing.
   test('A2: ten round trips load each file once and leave nothing behind', async ({
     page,
     browserName,
@@ -143,6 +160,10 @@ test.describe('stable texture files (STA-025a)', () => {
   test.describe('blocked files', () => {
     test.use({ serviceWorkers: 'block' });
 
+    // Why not a unit test: real aborted requests through the real three.js loaders, the same real GPU
+    // geometries and programs as with the files, the real console (one own warning per id, at most one
+    // browser line per blocked url) and no notice in the real DOM.
+
     for (const level of ['low', 'medium', 'high']) {
       test(`A3: ${level}, blocked files give the stand-ins and the same meshes and programs`, async ({
         page,
@@ -155,7 +176,7 @@ test.describe('stable texture files (STA-025a)', () => {
         await startFreeRide(page);
         // the reference: the stable with its files
         await switchTo(page, 'stable');
-        await waitFrames(page);
+        await waitFrames(page, 5);
         const loaded = await gpuMemory(page);
         expect((await stableAssets(page)).failed).toEqual([]);
         await switchTo(page, 'arena');
@@ -170,7 +191,7 @@ test.describe('stable texture files (STA-025a)', () => {
         await openGameMenu(blockedPage, test, browserName, { lang: 'en', save: manual(level) });
         await startFreeRide(blockedPage);
         await switchTo(blockedPage, 'stable');
-        await waitFrames(blockedPage);
+        await waitFrames(blockedPage, 5);
         const assets = await stableAssets(blockedPage);
         expect(assets.failed).toEqual(idsOf(level));
         expect(assets.pending).toBe(0);
@@ -207,6 +228,7 @@ test.describe('stable texture files (STA-025a)', () => {
     }
   });
 
+  // Why not a unit test: a real WebGL context loss and restore with the real GPU counts.
   test('A4: a lost context in the stable brings every texture back', async ({
     page,
     browserName,
