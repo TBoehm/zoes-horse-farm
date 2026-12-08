@@ -12,6 +12,21 @@ import { freshGrooming } from '../../src/domain/stable/horse-record.js';
 import strings from '../../src/adapters/ui/i18n/stable.js';
 import { createFinger, openGame, sfxCounts, storeSection, watchPage } from './helpers.js';
 
+/**
+ * Records in the page, for every press, whether the symbol of the game still strokes (`ghostBusy`)
+ * before the game handles the press (capture phase) and after it did (bubble phase on the window,
+ * which comes last). Both are read inside the same event, so the delay of the test's own calls never
+ * counts. Read the record with `window.__zhfPresses`.
+ */
+const watchPresses = (page) =>
+  page.evaluate(() => {
+    const log = [];
+    window.__zhfPresses = log;
+    const busy = () => window.__zhfTest.stable().ghostBusy;
+    window.addEventListener('pointerdown', () => log.push({ before: busy(), after: null }), true);
+    window.addEventListener('pointerdown', () => (log[log.length - 1].after = busy()));
+  });
+
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL, CDP touch');
 
 const WAIT = { polling: 100, timeout: 150_000 };
@@ -420,16 +435,28 @@ test.describe('grooming on the tablet', () => {
     await chooseTool(page, 'curry');
     const p = await spotAt(page, 'neckShoulder');
     for (const how of ['tool', 'drag', 'back']) {
-      await page.touchscreen.tap(p.x, p.y);
-      await ghost(page).waitFor({ state: 'visible' });
-      if (how === 'tool') await btn(page, 'dandy').tap();
-      else if (how === 'drag') {
-        // a finger goes down in the picture and drags while the game still strokes
+      if (how === 'drag') {
+        // the tap and the press are two touches of one finger that follow each other at once, so
+        // that the strokes of the game surely still run at the press
         const finger = await createFinger(page);
+        await watchPresses(page);
+        await finger.down(p.x, p.y);
+        await finger.up();
         await finger.down(p.x + 30, p.y + 30);
+        const presses = await page.evaluate(() => window.__zhfPresses);
+        expect(presses, 'a tap and a press').toHaveLength(2);
+        expect(presses[1].before, 'drag: the game still strokes at the press').toBe(true);
+        expect(presses[1].after, 'drag: the press ended the strokes of the game at once').toBe(
+          false,
+        );
         for (let i = 1; i <= 4; i++) await finger.move(p.x + 30 + i * 12, p.y + 30);
         await finger.up();
-      } else await btn(page, 'back').tap();
+      } else {
+        await page.touchscreen.tap(p.x, p.y);
+        await ghost(page).waitFor({ state: 'visible' });
+        if (how === 'tool') await btn(page, 'dandy').tap();
+        else await btn(page, 'back').tap();
+      }
       // a finger in the picture shows the symbol of the held item again, so only the other cases
       // check that it is gone
       if (how !== 'drag') {
