@@ -5,6 +5,7 @@ import { toggleRow } from '../../settings-screen.js';
 import { canStart, getCourse, listCourses } from '../../../../application/course-catalog.js';
 import { displayName } from '../../../../application/horse-service.js';
 import { summarizeResult } from '../../../../application/result-summary.js';
+import { newHorseIcon } from '../../announce-toast.js';
 import { badgeEmblem } from '../profile/badges-screen.js';
 import { drawCoursePlan } from './plan.js';
 import { formatCs } from './format.js';
@@ -204,6 +205,21 @@ export function createResultsScreen(ctx, params) {
                   badgeEmblem(h, badge.id, true),
                   h('strong', {}, t(badge.nameKey)),
                 ),
+              ),
+            ),
+          )
+        : null,
+      // New horses: one line per box, without name or box number (rule 26)
+      summary.newHorses.length
+        ? h(
+            'ul',
+            { class: 'new-horses', dataset: { result: 'newHorses' } },
+            summary.newHorses.map(() =>
+              h(
+                'li',
+                { class: 'new-horse' },
+                newHorseIcon(h),
+                h('strong', {}, t('results.newHorse')),
               ),
             ),
           )

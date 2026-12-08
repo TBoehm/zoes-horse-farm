@@ -1776,6 +1776,32 @@ Festlegungen zum Einzug ohne Animation (STA-022a, Mini-Spec
   prüft der Smoke über `__zhfTest.go('stable', { entry })` aus dem Hauptmenü; `stableEnter` setzt
   einen offenen Stall voraus, dessen Öffnen die Einzüge schon verbraucht hat.
 
+Festlegungen zu neuen Pferden: Ankündigung, Einzug als Ablauf, Zeichen am Menü (STA-022b, Mini-Spec
+`docs/specs/pferdestall/STA-022b-neue-pferde-ankuendigung.md`; additiv zum Vertrag oben):
+
+- `ui/announce-toast.js` (aus `profile/badge-toast.js`; der Test zog per `git mv` mit): `showAnnounceToast(layer,
+  { id, icon, text }, durationMs = 3200)`, `showNewHorseToast(layer)` (`id 'newHorse'`, Text `stable.announce`),
+  `newHorseIcon(h)` (Pferdekopf mit Stern, kein Rot), `setToastArea(layer, fn | null)` (`fn() → { x, maxWidth,
+  bottom } | null`, hat Vorrang vor der Lücke der Touch-Steuerung), rein `toastSlots`, `stackOffsets(heights, gap,
+  base = 0)`, `toastGap`. Die Klasse bleibt `badge-toast` (Aussehen aus `profile.css`), `role="status"`,
+  `data-toast` = Auszeichnung bzw. `newHorse`. `profile/badge-toast.js` behält nur `showBadgeToast` als Hülle.
+- `move-in.js` (Inhalt Release 3): `createMoveIn(deps) → { pendingMoveIns(), run(box, { textSlot, done }),
+  notify(msg), dispose() }`; rein `toastArea(layout) → { x, maxWidth, bottom }` (Mitte von `free`, Breite minus
+  16, Abstand zum unteren Rand; `setToastArea` bekommt es aus `stableLayout` der aktuellen Ansicht). `run` zeigt
+  `stable.moveIn` als `p.stable-move-in-text[role=status]` in `textSlot.el`, spielt `scene.play('moveIn', box,
+  { appearance })` (Aussehen `{ size, coat, marking }` aus `stableView().boxes`), danach `reconcile()` und
+  `care.content(box, { done })`; erst dessen Ende ruft `done()` (genau einmal). Zwischen dem Dienst `moveIn` und
+  `play` kein `reconcile`, nie `setSupplies`. `play` wirft: `console.error`, `reconcile()`, Ende. Verlust (`lost`):
+  im Weg `cancel()`, `reconcile()`, Ende; in der Reaktion sofort Ende; ein `run` bei Verlust spielt nichts
+  (`restored` löscht den Merker). Ein neues `run` verwirft ein laufendes ohne dessen `done`; `dispose()` bricht
+  ab ohne `done`. Die Einblendung im Stall hängt an `care.onNewHorses` (eine je Box).
+- Reiten: das Kommando `newHorses` der Ritt-Sitzung blendet je Box eine `newHorse`-Einblendung nach den
+  Auszeichnungen ein (`ride-screen.js`); die Ergebnisanzeige zeigt `ul.new-horses[data-result="newHorses"]` mit
+  je Box einem `li.new-horse` (Symbol und `results.newHorse`, ohne Box-Nummer). `menu.js`: der Eintrag `stable`
+  bekommt bei nicht leerem `pendingMoveIns(store)` die Klasse `has-mark` und `span.menu-mark[data-mark="newHorse"]`.
+- Erster Start: kein Merker, keine Migration. Angekündigt wird nur, was `syncMoveIns` im Ritt oder `careFor`
+  neu meldet; früher Vermerktes wird nie angekündigt, das Zeichen kommt aus `pendingMoveIns`.
+
 Festlegungen zu Streicheln mit der Hand und Pflege-Rahmen (STA-016b, Mini-Spec
 `docs/specs/pferdestall/STA-016b-streicheln-hand.md`; additiv zum Vertrag oben):
 
