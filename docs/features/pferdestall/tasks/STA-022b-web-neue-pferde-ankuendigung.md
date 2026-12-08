@@ -284,120 +284,120 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 ### Ankündigung beim Reiten
 - [x] Wird eine Einzugs-Bedingung mit einem beendeten Ritt erfüllt (Parcours 1, 3 oder 5 beendet,
   oder 3 bzw. 6 Auszeichnungen durch eine Auszeichnung „bei Rittende"), kündigt die Ergebnisanzeige
-  dieses Ritts das neue Pferd an (Regeln 25, 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S1, S3.
-- [x] In diesem Fall erscheint keine Einblendung (Regel 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S1.
+  dieses Ritts das neue Pferd an (Regeln 25, 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S1, S3; Ticket-Gate 2026-12-08 grün)
+- [x] In diesem Fall erscheint keine Einblendung (Regel 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S1; Ticket-Gate 2026-12-08 grün)
 - [x] Wird eine Einzugs-Bedingung mitten im Reiten durch eine „sofort" vergebene Auszeichnung
   erfüllt, erscheint eine kurze Einblendung für das neue Pferd, nach der Einblendung der
-  Auszeichnung (Regel 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S1, S2.
+  Auszeichnung (Regel 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S1, S2; Ticket-Gate 2026-12-08 grün)
 - [x] Die Einblendung unterbricht das Reiten nicht: Das Pferd läuft weiter, eine laufende Zeit läuft
   weiter, und die Steuerung bleibt bedienbar, wie bei Auszeichnungen (Regel 26, SRT-Regel 49;
-  Nachweis: Smoke stable-move-in.spec.js). Beleg: S1 (`timeCs`), S2.
+  Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S1 (`timeCs`), S2; Ticket-Gate 2026-12-08 grün)
 - [x] Das gilt im Vorstart, im Parcours-Ritt (auch in einem später abgebrochenen Ritt) und im freien
   Modus, z. B. bei der 3. Auszeichnung durch „Springmaus" (Regel 26; Nachweis: Smoke
-  stable-move-in.spec.js). Beleg: S2, S1; `ride-session.test.js` (pre-start, aborted).
+  stable-move-in.spec.js). (Nachweis: S2, S1; `ride-session.test.js` (pre-start, aborted); Ticket-Gate 2026-12-08 grün)
 - [x] Ein so eingeblendetes Pferd steht nicht noch einmal in der Ergebnisanzeige eines danach
-  beendeten Ritts (Regel 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S1; `ride-session.test.js`.
+  beendeten Ritts (Regel 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S1; `ride-session.test.js`; Ticket-Gate 2026-12-08 grün)
 - [x] Werden mit demselben Ritt zwei Bedingungen erfüllt, kündigt die Ergebnisanzeige beide neuen
-  Pferde an (Regeln 25, 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S3; `ride-session.test.js` („reported in one list").
+  Pferde an (Regeln 25, 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S3; `ride-session.test.js` („reported in one list"); Ticket-Gate 2026-12-08 grün)
 - [x] Eine schon früher erfüllte Bedingung wird nicht noch einmal angekündigt, z. B. wenn Parcours 1
-  ein weiteres Mal beendet wird (Regel 25; Nachweis: Smoke stable-move-in.spec.js). Beleg: S4.
+  ein weiteres Mal beendet wird (Regel 25; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S4; Ticket-Gate 2026-12-08 grün)
 
 ### Ankündigung im Stall
 - [x] Erreicht der Versorgt-Zähler durch eine Versorgung 5 bzw. 15, erscheint im Stall eine kurze
-  Einblendung für das neue Pferd (Regeln 24, 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S8; `move-in.test.js`.
+  Einblendung für das neue Pferd (Regeln 24, 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S8; `move-in.test.js`; Ticket-Gate 2026-12-08 grün)
 - [x] Ist diese Versorgung der Start von Trockenführen oder Abspritzen, erscheint die Einblendung
   mit dem Start; der Ablauf läuft dabei weiter (Regeln 22, 24, 26; Nachweis: Smoke
-  stable-move-in.spec.js). Beleg: S9.
+  stable-move-in.spec.js). (Nachweis: S9; Ticket-Gate 2026-12-08 grün)
 - [x] Die Einblendung unterbricht die Pflege nicht: Das Kind kann währenddessen weiter pflegen, und
   die Einblendung verschwindet von selbst (Regel 26, SRT-Regel 49; Nachweis: Smoke
-  stable-move-in.spec.js). Beleg: S8.
+  stable-move-in.spec.js). (Nachweis: S8; Ticket-Gate 2026-12-08 grün)
 
 ### Text der Ankündigung
 - [x] Die Ankündigung nennt weder den Namen des Pferdes noch seine Box. Auf Deutsch lautet sie „Ein
   neues Pferd zieht in deinen Stall ein!". Das gilt für die Zeile in der Ergebnisanzeige, die
   Einblendung beim Reiten und die Einblendung im Stall (Regel 26; Nachweis: Smoke
-  stable-move-in.spec.js). Beleg: S1, S2, S3, S8; `i18n/stable.test.js`.
+  stable-move-in.spec.js). (Nachweis: S1, S2, S3, S8; `i18n/stable.test.js`; Ticket-Gate 2026-12-08 grün)
 
 ### Zeichen am Menüeintrag
 - [x] Solange mindestens ein Einzug ansteht, trägt der Menüeintrag „Stall" im Hauptmenü ein kleines
-  Zeichen für ein neues Pferd (Regel 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S1, S5.
+  Zeichen für ein neues Pferd (Regel 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S1, S5; Ticket-Gate 2026-12-08 grün)
 - [x] Steht kein Einzug an, trägt der Menüeintrag kein Zeichen. Nach dem letzten anstehenden Einzug
-  ist das Zeichen weg (Regel 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S5, S6.
+  ist das Zeichen weg (Regel 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S5, S6; Ticket-Gate 2026-12-08 grün)
 - [x] Das Zeichen übersteht das Schließen und Neuladen der App, solange Einzüge anstehen (Regeln 26,
-  32; Nachweis: Smoke stable-move-in.spec.js). Beleg: S2, S5.
+  32; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S2, S5; Ticket-Gate 2026-12-08 grün)
 - [x] Für Bedingungen, die schon erfüllt sind, wenn das Kind die Version mit dem Stall zum ersten
   Mal startet, gibt es keine eigene Ankündigung: keine Einblendung und keine Zeile in einer
   Ergebnisanzeige. Der Menüeintrag „Stall" trägt das Zeichen (Regeln 25, 26; Nachweis: Smoke
-  stable-move-in.spec.js). Beleg: S5.
+  stable-move-in.spec.js). (Nachweis: S5; Ticket-Gate 2026-12-08 grün)
 - [x] Das gilt für einen Spielstand aus der Zeit vor dem Stall und ebenso für Bedingungen, die mit
   der Zwischenversion ohne sichtbaren Stall oder mit Release 2 (ohne Ankündigung, STA-022a) erfüllt
   wurden und deren Pferd noch nicht eingezogen ist. Ein Pferd, das schon in Release 2 eingezogen
-  ist, wird nicht nachträglich angekündigt (Regel 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S5, S4.
+  ist, wird nicht nachträglich angekündigt (Regel 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S5, S4; Ticket-Gate 2026-12-08 grün)
 
 ### Einzug beim Öffnen des Stalls
 - [x] Bei jedem Einzug kommt das neue Pferd sichtbar in seine Box (Regel 26; Nachweis: Smoke
-  stable-move-in.spec.js). Beleg: S10.
+  stable-move-in.spec.js). (Nachweis: S10; Ticket-Gate 2026-12-08 grün)
 - [x] Das neue Pferd zeigt schon während des Einzugs die Größe, die Fellfarbe und das Abzeichen aus
-  den Vorgaben seiner Box (Regeln 26, 27; Nachweis: Smoke stable-move-in.spec.js). Beleg: `move-in.test.js`, `sequences.test.js` P2; S10.
+  den Vorgaben seiner Box (Regeln 26, 27; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: `move-in.test.js`, `sequences.test.js` P2; S10; Ticket-Gate 2026-12-08 grün)
 - [x] Ist das Pferd in seiner Box angekommen, zeigt es Freude: Es reagiert sichtbar und hörbar wie
   ein zufriedenes Pferd (Ohren entspannt, Schnauben, glänzendes Fell, Wiehern) (Regeln 17, 26;
-  Nachweis: Smoke stable-move-in.spec.js). Beleg: S10; `move-in.test.js`, `reactions.test.js`.
+  Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S10; `move-in.test.js`, `reactions.test.js`; Ticket-Gate 2026-12-08 grün)
 - [x] Der Einzug läuft von selbst ab: Das Kind muss nichts tun. Währenddessen gibt es keine Buttons
   (auch kein „Zurück" und keine Pfeile); zu sehen ist nur der kurze Text des Einzugs. Kein Tipp und
   keine Taste (Esc, Pfeiltasten, Enter) beendet oder überspringt ihn (Regel 26; Nachweis: Smoke
-  stable-move-in.spec.js). Beleg: S10.
+  stable-move-in.spec.js). (Nachweis: S10; Ticket-Gate 2026-12-08 grün)
 - [x] Nach jedem Einzug mit Ablauf erscheint von selbst „Aussehen/Name" dieses Pferdes mit den
   Vorgaben seiner Box und mit „Weiter" statt „Zurück", wie nach dem Einzug ohne Animation aus
-  STA-022a (Regeln 26, 27; Nachweis: Smoke stable-move-in.spec.js). Beleg: S10; STA-022a-Tests A, D.
+  STA-022a (Regeln 26, 27; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S10; STA-022a-Tests A, D; Ticket-Gate 2026-12-08 grün)
 - [x] „Aussehen/Name" erscheint erst, wenn die Bewegung der zufriedenen Reaktion zu Ende ist (Regeln
-  17, 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: `move-in.test.js`; S10.
+  17, 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: `move-in.test.js`; S10; Ticket-Gate 2026-12-08 grün)
 
 ### Ein Einzug gilt mit seinem Beginn
 - [x] Wird die App während des Ablaufs eines Einzugs geschlossen oder neu geladen, steht das Pferd
   beim nächsten Öffnen des Stalls mit den Vorgaben seiner Box in seiner Box. Der Einzug und
   „Aussehen/Name" mit „Weiter" erscheinen für dieses Pferd nicht noch einmal (Regel 26; Nachweis:
-  Smoke stable-move-in.spec.js). Beleg: S11.
+  Smoke stable-move-in.spec.js). (Nachweis: S11; Ticket-Gate 2026-12-08 grün)
 - [x] Geht während eines Einzugs die 3D-Darstellung verloren, gilt der Einzug als abgeschlossen:
   Nach der Wiederherstellung steht das Pferd in seiner Box, und es folgt „Aussehen/Name" mit
-  „Weiter" wie nach jedem Einzug (Regeln 10, 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S12; `move-in.test.js`.
+  „Weiter" wie nach jedem Einzug (Regeln 10, 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S12; `move-in.test.js`; Ticket-Gate 2026-12-08 grün)
 
 ### Einzug während eines Stallbesuchs
 - [x] Wird eine Bedingung in der Nahansicht erfüllt (5. bzw. 15. Versorgung), findet der Einzug
   statt, sobald das Kind mit „Zurück" aus der Nahansicht in die Gasse wechselt: Einzug, dann
-  „Aussehen/Name" mit „Weiter" (Regeln 8, 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S8.
+  „Aussehen/Name" mit „Weiter" (Regeln 8, 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S8; Ticket-Gate 2026-12-08 grün)
 - [x] Danach steht die Kamera in der Gasse vor der Box des eingezogenen Pferdes, bei mehreren vor
-  der Box des zuletzt eingezogenen (Regel 8; Nachweis: Smoke stable-move-in.spec.js). Beleg: S8; `stable-flow.test.js` („pending [8, 2]").
+  der Box des zuletzt eingezogenen (Regel 8; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S8; `stable-flow.test.js` („pending [8, 2]"); Ticket-Gate 2026-12-08 grün)
 - [x] Der Wechsel zum Nachbarpferd, das Öffnen und Schließen einer Auswahl, das vorzeitige Beenden
   von Trockenführen oder Abspritzen, „Aussehen/Name" und „Reiten" samt „Zurück" aus der Wahl lösen
-  keinen Einzug aus (Regel 8; Nachweis: Smoke stable-move-in.spec.js). Beleg: S8, S9.
+  keinen Einzug aus (Regel 8; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S8, S9; Ticket-Gate 2026-12-08 grün)
 - [x] Verlässt das Kind den Stall über die Wahl nach „Reiten", bevor der Einzug stattgefunden hat,
   findet er beim nächsten Öffnen des Stalls statt. Bis dahin trägt der Menüeintrag „Stall" das
-  Zeichen (Regeln 8, 26; Nachweis: Smoke stable-move-in.spec.js). Beleg: S9.
+  Zeichen (Regeln 8, 26; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S9; Ticket-Gate 2026-12-08 grün)
 
 ### Nach dem Einzug
 - [x] Auch nach einem Einzug, bei dem die 3D-Darstellung verloren ging, sind Krippe und Tränke der
   bezogenen Box gefüllt (Regeln 15, 27; Nachweis: Smoke stable-move-in.spec.js über die Felder des
-  Testhakens). Beleg: S12.
+  Testhakens). (Nachweis: S12; Ticket-Gate 2026-12-08 grün)
 - [x] Sind alle 7 Bedingungen erfüllt und alle Einzüge erfolgt, folgt keine weitere Ankündigung, und
   der Menüeintrag „Stall" trägt kein Zeichen (Regeln 25, 26; Nachweis: Smoke stable-move-in.spec.js
-  mit vorbereitetem Spielstand). Beleg: S6.
+  mit vorbereitetem Spielstand). (Nachweis: S6; Ticket-Gate 2026-12-08 grün)
 
 ### Fortschritt löschen
 - [x] Nach dem Löschen trägt der Menüeintrag „Stall" kein Zeichen (Regel 33; Nachweis: Smoke
-  stable-move-in.spec.js). Beleg: S7.
+  stable-move-in.spec.js). (Nachweis: S7; Ticket-Gate 2026-12-08 grün)
 - [x] Wird nach dem Löschen eine Bedingung erneut erfüllt, wird das Pferd wieder angekündigt (Regeln
-  26, 33; Nachweis: Smoke stable-move-in.spec.js). Beleg: S7.
+  26, 33; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S7; Ticket-Gate 2026-12-08 grün)
 
 ### Texte und Größen
 - [x] Die Texte der Ankündigungen und des Einzugs gibt es auf Deutsch und Englisch. Ankündigung und
   Einzug sind freundlich formuliert, nie drängend (Regel 15, SRT-Regel 6; Nachweis: Unit-Test der
-  i18n-Vollständigkeit und Smoke stable-move-in.spec.js). Beleg: `i18n/stable.test.js`, `strings.test.js`; S2.
+  i18n-Vollständigkeit und Smoke stable-move-in.spec.js). (Nachweis: `i18n/stable.test.js`, `strings.test.js`; S2; Ticket-Gate 2026-12-08 grün)
 - [x] Die Einblendung für ein neues Pferd verhält sich wie die Einblendung einer Auszeichnung: Sie
   verdeckt beim Reiten keine Bedienelemente und im Stall keinen Button und verschwindet von selbst
-  (Regel 26, SRT-Regel 49; Nachweis: Smoke stable-move-in.spec.js). Beleg: S1, S8.
+  (Regel 26, SRT-Regel 49; Nachweis: Smoke stable-move-in.spec.js). (Nachweis: S1, S8; Ticket-Gate 2026-12-08 grün)
 - [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist in der Ergebnisanzeige auch mit den Zeilen
   für neue Pferde kein Button verdeckt, und keiner braucht Scrollen (Regel 36; Nachweis: Smoke
-  stable-move-in.spec.js bei 568 × 320). Beleg: S3 (`@variant`).
+  stable-move-in.spec.js bei 568 × 320). (Nachweis: Smoke S3 bei 568 × 320 mit Tag `@variant`, läuft nur in GitHub CI; lokal gleichwertig nachgestellt mit dem Prüf-Skript `s3-variant.cjs` (Scratch), grün; S3 640 × 400, 1280 × 800 und 1024 × 768 im Ticket-Gate 2026-12-08 grün)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 5, 8, 10, 15, 17, 22, 24, 25, 26, 27, 28, 32,
@@ -477,6 +477,35 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 - 2026-12-08: Optik des Symbols „neues Pferd" (Pferdekopf mit Stern), des Punkts am Menüeintrag und des
   Einzugs-Texts sind Geschmackssache und werden von Zoe am Tablet abgenommen.
 
+- 2026-12-08 (STA-022b, nach Review-Runde 3 von 3, Koordinator entscheidet): Ein blockierender Befund
+  ist offen (Linse standards, major): Die Offenen Punkte aus Runde 2 nennen Messwerte im Ticket-Text
+  (Dauer der gestapelten Einblendungen, Schriftgröße der Zeilen, Größe des Zeichens). Das verletzt die
+  Nachweis-Regel vom 2026-12-06 (Messwerte nur in den Anhang der Mini-Spec oder in den PR). Vorschlag:
+  die drei Punkte ohne Zahlen formulieren und die Werte in den Anhang von
+  `docs/specs/pferdestall/STA-022b-neue-pferde-ankuendigung.md` oder den PR verschieben. Grund für
+  „offen": Nach Runde 3 gibt es laut Prüfschleifen-Regel keine weitere Fix-Runde.
+- 2026-12-08 (Runde 3, nicht blockierend):
+  - (code, medium) S8b kann ohne Prüfung grün werden: Beide Erwartungen stehen in `if`-Zweigen; ist
+    die Einblendung beim Start des Einzugs schon weg, prüft der Test nichts. Die Geometrie belegt der
+    Unit-Test von `toastArea` („stays above the text slot of the move-in"). Abhilfe: Erwartung ohne
+    Bedingung oder Rechtecke in den Frames des Einzugs mitschreiben.
+  - (code, minor) Zahlen im Ticket-Text der Offenen Punkte (deckt sich mit dem blockierenden Befund
+    oben).
+  - (visual, minor) Tablet: Bei drei neuen Pferden teilen sich drei gleiche Chips eine Reihe, und der
+    Text bricht in jedem Chip mehrfach um. Möglich: auf breiten Bildschirmen je Chip eine eigene Reihe
+    oder eine Zeile mit Anzahl.
+  - (visual, minor, Smartphone) Während die Einblendung der Auszeichnung ausblendet, rutscht die
+    Einblendung „neues Pferd" schon darüber; beide Texte liegen kurz übereinander (Verhalten des
+    bisherigen `badge-toast.js`, keine Verschlechterung).
+  - (visual, nitpick) Für einen Frame zeigt die Ansicht `moveIn` keinen Einzugs-Text, bevor
+    „Aussehen/Name" erscheint.
+  - (standards, minor) Architektur, Absatz STA-022b: Der Vertrag von `toastArea` nennt die Regel aus
+    Runde 2 nicht (in der Ansicht `moveIn` bleibt die Einblendung über dem Platz des Einzugs-Texts);
+    nachtragen, weil STA-023 darauf aufbaut.
+  - (standards, nitpick) JSDoc von `toastArea` in `move-in.js` nennt `view` und `slot` nicht.
+  - (standards, nitpick) Ticket-Index (`tasks/README.md`) führt STA-022b noch als ready-for-dev; der
+    Koordinator zieht ihn bei der Integration nach.
+
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
 - [x] Fachlichkeit geplant; UI designt oder "kein UI"
@@ -489,7 +518,9 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [x] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: je Kriterium oben; Ticket-Gate 2026-12-08 grün)
+- [ ] Quality Gates grün, Review ohne blocker/major (Ticket-Gate 2026-12-08 grün; nach 3 Review-Runden
+  ist 1 blockierender Befund offen, siehe Offene Punkte, der Koordinator entscheidet)
+- [x] Konzept/Doku nachgezogen (Nachweis: SRT-Konzept Regeln 35, 49, 53, Architektur-Absatz STA-022b,
+  Mini-Spec `docs/specs/pferdestall/STA-022b-neue-pferde-ankuendigung.md`)
 - [ ] PR/MR gemerged
