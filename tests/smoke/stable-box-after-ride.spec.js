@@ -5,11 +5,13 @@
 // L8 and L17). Chromium only (WebGL). The tablet (1024 x 768) is the target device; 568 x 320 is the
 // phone that must keep working.
 import { expect, test } from '@playwright/test';
+import { TUNING } from '../../src/domain/sim/tuning.js';
 import {
   createFinger,
   openGame,
   setTabHidden,
   sfxCounts,
+  startGameClock,
   storeSection,
   watchPage,
 } from './helpers.js';
@@ -354,6 +356,66 @@ test.describe('the box selection on the tablet', () => {
     expect(watch.errors).toEqual([]);
   });
 
+  test('B11: with the item already chosen a finger drag on the bedding works', async ({ page }) => {
+    test.setTimeout(240_000);
+    const watch = watchPage(page);
+    await openClose(page, NEEDY);
+    await openSelection(page, 'box');
+    const finger = await createFinger(page);
+    const { bedding } = (await snap(page)).anchors;
+    const dragOnBedding = async () => {
+      await finger.down(bedding.x - 80, bedding.y);
+      for (let i = 0; i < 4; i++) {
+        await finger.move(bedding.x + 80, bedding.y + (i % 2) * 8);
+        await finger.move(bedding.x - 80, bedding.y - (i % 2) * 8);
+      }
+      await finger.up();
+      await settled(page);
+    };
+    // the item is chosen with a tap; the press then starts on the bedding, not on a button
+    await press(page, 'fork');
+    await heldIs(page, 'fork');
+    await dragOnBedding();
+    expect(boxOf(await snap(page)).state).toBe('mucked');
+    expect((await stored(page)).boxState).toBe('mucked');
+    await press(page, 'straw');
+    await heldIs(page, 'straw');
+    await dragOnBedding();
+    expect(boxOf(await snap(page)).state).toBe('clean');
+    expect((await stored(page)).boxState).toBe('clean');
+    expect(watch.errors).toEqual([]);
+  });
+
+  test('B11, B14: with the item already chosen a mouse drag on the bedding works', async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const watch = watchPage(page);
+    await openClose(page, NEEDY);
+    await openSelection(page, 'box');
+    const { bedding } = (await snap(page)).anchors;
+    const dragOnBedding = async () => {
+      await page.mouse.move(bedding.x - 80, bedding.y);
+      await page.mouse.down();
+      for (let i = 0; i < 4; i++) {
+        await page.mouse.move(bedding.x + 80, bedding.y + (i % 2) * 8, { steps: 4 });
+        await page.mouse.move(bedding.x - 80, bedding.y - (i % 2) * 8, { steps: 4 });
+      }
+      await page.mouse.up();
+      await settled(page);
+    };
+    await press(page, 'fork');
+    await heldIs(page, 'fork');
+    await dragOnBedding();
+    expect(boxOf(await snap(page)).state).toBe('mucked');
+    await press(page, 'straw');
+    await heldIs(page, 'straw');
+    await dragOnBedding();
+    expect(boxOf(await snap(page)).state).toBe('clean');
+    expect((await stored(page)).boxState).toBe('clean');
+    expect(watch.errors).toEqual([]);
+  });
+
   test('B13: a second tap right after the first is not lost while the first plays', async ({
     page,
   }) => {
@@ -363,12 +425,49 @@ test.describe('the box selection on the tablet', () => {
     await press(page, 'fork');
     await heldIs(page, 'fork');
     const { bedding } = (await snap(page)).anchors;
-    await page.touchscreen.tap(bedding.x, bedding.y);
-    await page.locator('[data-stable-button="straw"][aria-disabled="false"]').waitFor();
-    expect((await snap(page)).settled, 'the first reaction still plays').toBe(false);
-    await press(page, 'straw');
-    await heldIs(page, 'straw');
-    await page.touchscreen.tap(bedding.x, bedding.y);
+    // The page itself notes, on the game clock, every press (with the settled flag at that moment)
+    // and when the box state becomes "clean", so the delay of the test's own calls never counts.
+    await startGameClock(page, TUNING.sim.maxDt);
+    await page.evaluate(() => {
+      const clock = window.__zhfGameClock;
+      const log = { downs: [], changedAt: null, settledAtChange: null };
+      window.__zhfSecondTap = log;
+      window.addEventListener(
+        'pointerdown',
+        () => log.downs.push({ t: clock.seconds, settled: window.__zhfTest.stable().settled }),
+        true,
+      );
+      const tick = () => {
+        if (log.downs.length >= 2 && log.changedAt === null) {
+          const s = window.__zhfTest.stable();
+          if (s.boxes.find((b) => b.box === 1)?.state === 'clean') {
+            log.changedAt = clock.seconds;
+            log.settledAtChange = s.settled;
+          }
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    // fast taps without any waiting in between: the bedding, the straw, the bedding again, while the
+    // symbol and the reaction of the mucking out still play
+    const { rect } = button(await snap(page), 'straw');
+    const finger = await createFinger(page);
+    const tapAt = (x, y) => [finger.down(x, y), finger.up()];
+    // the commands are sent together (no round trip in between), the order stays
+    await Promise.all([
+      ...tapAt(bedding.x, bedding.y),
+      ...tapAt(rect.x + rect.width / 2, rect.y + rect.height / 2),
+      ...tapAt(bedding.x, bedding.y),
+    ]);
+    await page.waitForFunction(() => window.__zhfSecondTap.changedAt !== null, null, WAIT);
+    const log = await page.evaluate(() => window.__zhfSecondTap);
+    const last = log.downs[log.downs.length - 1];
+    expect(last.settled, 'the first reaction still played at the second tap').toBe(false);
+    expect(log.changedAt - last.t, 'game seconds from the second tap to the change').toBeLessThan(
+      0.3,
+    );
+    expect(log.settledAtChange, 'the box changed before the stable settled').toBe(false);
     await settled(page);
     expect(boxOf(await snap(page)).state).toBe('clean');
     expect((await stored(page)).boxState).toBe('clean');
