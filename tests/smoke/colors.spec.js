@@ -229,7 +229,8 @@ test.describe('button colors', () => {
     await page.locator('[data-action="help-done"]').waitFor();
     const buttons = await expectRoles(page, 'help', { min: 3 });
     expect(keysOf(buttons)).toContain('help-done');
-    expect(buttons.filter((b) => b.classes.includes('btn-choice'))).toHaveLength(2);
+    // the switch between the sections and the one between the input types (STA-023)
+    expect(buttons.filter((b) => b.classes.includes('btn-choice'))).toHaveLength(4);
   });
 });
 

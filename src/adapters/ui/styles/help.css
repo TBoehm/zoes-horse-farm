@@ -153,7 +153,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 4px 12px;
     margin-bottom: 6px;
   }
   .panel-help .help-head h2 {

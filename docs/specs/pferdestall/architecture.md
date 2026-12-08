@@ -1897,6 +1897,28 @@ Schnittstelle bleibt unverändert):
   offene Bedürfnisse nun zeigt (Kopf zur Krippe) und der Test „a resting horse" sonst an der Schwelle
   scheitert (Mini-Spec STA-018, Entscheidung 14).
 
+Festlegungen zu den Stall-Tipps (STA-023, Mini-Spec `docs/specs/pferdestall/STA-023-stall-tipps.md`;
+additiv zum Vertrag oben):
+
+- `application/help-sections.js` (rein): `HELP_SECTIONS = ['ride', 'stable']`, `HELP_ORIGINS =
+  ['firstStart', 'menu', 'pause', 'stable']`, `helpSectionsFor(origin) → { sections, initial, toggle,
+  done }` (`done`: `'startSequence' | 'menu' | 'pause' | 'stableFlow'`; unbekannte Herkunft wie
+  `firstStart`), `HELP_SEEN_FIELD = { ride: 'controlsHelpSeen', stable: 'stableHelpSeen' }`.
+  `application/settings-service.js` bekommt additiv `markHelpSectionSeen(section)` (setzt nur das Feld
+  dieses Abschnitts; unbekannter Abschnitt: nichts); `markControlsHelpSeen()` bleibt.
+- `screens/help/help-panel.js`: `createHelpPanel({ h, t, sections, section, toggle, mode, titleKey,
+  onDone }) → { el, section(), mode(), controls() }`; `controls()` nennt die Buttons des Panels
+  (`done`, je Eingabeart, je Abschnitt). „Verstanden" ruft `onDone(section)`; das Panel speichert nichts.
+  Der Menü-Eintrag `help` öffnet `controlsHelp` mit `{ origin: 'menu' }`; `{ fromPause: true }` bleibt.
+- Feste Schnittstelle `stable-help.js` (Zusatz-Regel): `deps` des Stall-Bildschirms enthält additiv
+  `inputMode` (die Eingabeart aus dem App-Kontext, die der Vertrag oben schon nennt). Kennungen im
+  Testhaken: ?-Button `help`; in der Ansicht `help` `helpDone`, `helpKeyboard`, `helpTouch`.
+  Der ?-Button trägt als Symbol einen in `stable-help.js` gezeichneten Ring (`stable-icons.js` bleibt
+  unverändert), weil `stable.spec.js` an jedem Stall-Button ein `svg` verlangt.
+- Tests: `fixed-files.test.js` (nur noch der leere Inhalt von `stable-help.js`) und
+  `tests/smoke/stable-release2.spec.js` entfallen. `tests/smoke/colors.spec.js` (SRT-010) zählt in der
+  Übersicht aus dem Hauptmenü vier statt zwei Wahl-Buttons (zwei Umschalter).
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,

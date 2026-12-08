@@ -550,6 +550,7 @@ export function createStableScreen(ctx, params = {}) {
       leaveStable,
       app,
       settings,
+      inputMode: ctx.inputMode,
       t,
       h,
     };

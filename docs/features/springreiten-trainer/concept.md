@@ -531,7 +531,11 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Texte kurz, mit Symbolen, für eine 3. Klasse lesbar. WENN sie mit „Verstanden" geschlossen
     wird, MUSS das gespeichert werden (Regel 44) und sie erscheint nicht mehr von selbst. Über
     „Bedienungs-Tipps" im Hauptmenü und im Pausemenü MUSS sie jederzeit wieder geöffnet werden
-    können; aus der Pause geöffnet, führt „Verstanden" zurück in die Pause.
+    können; aus der Pause geöffnet, führt „Verstanden" zurück in die Pause. Die Übersicht aus dem
+    Hauptmenü hat zusätzlich den Abschnitt „Stall" (Pferdestall-Konzept, Regel 37) mit eigenem
+    Merker: Ein Umschalter „Reiten"/„Stall" (nur dort, nicht beim ersten Start und nicht in der
+    Pause) steht beim Öffnen immer auf „Reiten"; „Verstanden" setzt nur den Merker des gezeigten
+    Abschnitts und führt in das Hauptmenü.
 57. Farbsprache der Buttons: Buttons für das Weitermachen (z. B. Menü-Einträge, „Los", „Weiter",
     „Nochmal", „Verstanden") MÜSSEN grün sein, zurückhaltende Buttons (z. B. „Zurück",
     „Abbrechen", „Überspringen", „Neu starten") hell mit Rahmen, und nur Buttons, die etwas

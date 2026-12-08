@@ -203,4 +203,23 @@ describe('settings service', () => {
       expect(store.data.settings.controlsHelpSeen).toBe(true);
     });
   });
+
+  describe('help sections', () => {
+    it('marks only the flag of the given section', () => {
+      const { service, store } = setup({ controlsHelpSeen: false, stableHelpSeen: false });
+      service.markHelpSectionSeen('stable');
+      expect(store.data.settings).toMatchObject({ controlsHelpSeen: false, stableHelpSeen: true });
+      service.markHelpSectionSeen('ride');
+      expect(store.data.settings).toMatchObject({ controlsHelpSeen: true, stableHelpSeen: true });
+    });
+
+    it('ignores an unknown section', () => {
+      const { service, store } = setup({ controlsHelpSeen: false, stableHelpSeen: false });
+      const before = { ...store.data.settings };
+      service.markHelpSectionSeen('nowhere');
+      service.markHelpSectionSeen(undefined);
+      expect(store.data.settings).toEqual(before);
+      expect(before).toMatchObject({ controlsHelpSeen: false, stableHelpSeen: false });
+    });
+  });
 });
