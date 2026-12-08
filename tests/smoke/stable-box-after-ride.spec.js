@@ -707,9 +707,10 @@ test.describe('after the ride on the tablet', () => {
       if (kind === 'wash') {
         // L18: the coat is wet, then dries without input
         expect(horseOf(s).wet).toBeGreaterThan(0);
+        // drying takes 25 s of the game clock, which lags the wall clock on a slow machine
         await page.waitForFunction(() => window.__zhfTest.stable()?.horses[0]?.wet === 0, null, {
           polling: 500,
-          timeout: 40_000,
+          timeout: WAIT.timeout,
         });
       }
       expect(watch.errors).toEqual([]);
@@ -860,26 +861,37 @@ test.describe('after the ride on the tablet', () => {
       await press(page, 'dryWalk');
       await runIs(page, 'dryWalk');
       expect((await snap(page)).run).toBe('dryWalk');
+      let jump = null;
       if (freeze) {
         // the page does not draw for 4 s, like a tab in the background: the frame after it must
         // not jump 4 s ahead (the engine limits `dt`); the emulated hidden state sends the events
         await wait(1000);
+        const before = (await snap(page)).runTime;
         await setTabHidden(page, true);
         await page.evaluate(() => {
           const start = performance.now();
           while (performance.now() - start < 4000);
         });
         await setTabHidden(page, false);
+        const after = (await snap(page)).runTime;
+        jump = { before, after };
       }
       await runIs(page, null);
       await settled(page);
-      return (Date.now() - started) / 1000;
+      return { seconds: (Date.now() - started) / 1000, jump };
     };
     await openClose(page, saveOf({ needs: {} }));
     const plain = await durationOf(false);
     const frozen = await durationOf(true);
     await testInfo.attach('durations', { body: JSON.stringify({ plain, frozen }) });
-    expect(frozen).toBeGreaterThanOrEqual(plain + 3);
+    // the play time of the run (game clock) went on by far less than the 4 s of the freeze; the
+    // wall clock is not compared, because on a slow machine (software WebGL in CI) it varies by
+    // more than the freeze from run to run
+    const { before, after } = frozen.jump;
+    expect(before?.kind, 'the run was seen before the freeze').toBe('dryWalk');
+    expect(after?.kind, 'the run goes on after the freeze').toBe('dryWalk');
+    expect(after.at - before.at, 'play time across the 4 s freeze').toBeLessThan(1.5);
+    expect(frozen.seconds, 'the frozen run took at least the freeze').toBeGreaterThanOrEqual(4);
   });
 });
 
