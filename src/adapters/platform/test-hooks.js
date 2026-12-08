@@ -116,7 +116,7 @@ function createContextLossControl(app) {
  * move-in; without a scene state it is false. Per horse `open` is the stored list of open needs (the
  * save) and `shown` the needs the screen shows: in release 2 a need whose selection is greyed out
  * is shown as fulfilled (R38 in "Release 2 – reduziertes Verhalten"); `boxes[]` reports the scene,
- * i.e. what is shown.
+ * i.e. what is shown. `ghostBusy` is true while the symbol at the pointer performs a stroke.
  */
 export function snapshotStable(info, debugState) {
   const debug = debugState ?? null;
@@ -158,6 +158,7 @@ export function snapshotStable(info, debugState) {
     held: info.state?.held ?? null,
     run: info.state?.run ?? null,
     settled,
+    ghostBusy: Boolean(info.ghostBusy),
     veil: info.veil,
     switching: info.switching,
     lost: info.lost,
