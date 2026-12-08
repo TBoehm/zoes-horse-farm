@@ -1,7 +1,7 @@
 ---
 id: STA-018
 title: Füttern und Tränken – Heu, Wasser und Extras
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -188,7 +188,7 @@ Verification; Smoke = `tests/smoke/stable-feed.spec.js`, Unit = `selections/feed
 - Auswahl: Smoke „S1 to S6, T3"; Unit „reports content", „makes one button per item", „marks no
   button while the hand is held …".
 - Füttern und Tränken: Smoke „F1, F2, F3, F8" (Maus), „F4" (Finger, Scroll und Zoom), „F5, F7"
-  (Tippen, schneller zweiter Tipp), „F6, H4" (Fehltreffer), „F9 to F13 …" (Kauen, Wasser), „F14"
+  (Tippen, schneller zweiter Tipp), „F6" (Fehltreffer, auch am Trog), „F9 to F13 …" (Kauen, Wasser), „F14"
   (Lautstärke, Stumm); Unit `feedAction` und „gestures".
 - Hunger und Durst sichtbar: Smoke „F9 to F13, H1 to H3, H7 …" (Krippe, Tränke, Neuladen), „F10, H2",
   „H5, H6" (Bedürfnisse und Bildvergleich der Kopfhaltungen; Kopf-Ziel `stable-horses.test.js`, STA-013a).
@@ -261,7 +261,8 @@ Verification; Smoke = `tests/smoke/stable-feed.spec.js`, Unit = `selections/feed
   offenem Durst Wasser auf, ist die Tränke danach sichtbar gefüllt (Regeln 15, 18; Nachweis: Smoke
   stable-feed.spec.js über boxes im Testhaken, Bildschirmfotos nur zusätzlich).
 - [x] Heu ohne offenen Hunger, Wasser ohne offenen Durst und Extras ändern Krippe und Tränke nicht
-  (Regeln 15, 16; Nachweis: Smoke stable-feed.spec.js über boxes im Testhaken).
+  (Regeln 15, 16; Nachweis: Smoke stable-feed.spec.js über boxes im Testhaken, H4 in „F9 to F13 …"
+  nach den Extras und nach Heu und Wasser ohne Bedürfnis, in „E1 to E4 …" auf dem Pony).
 - [x] Ist bei einem Pferd nur Hunger offen, dreht es in der Nahansicht den Kopf zum Futter; ist nur
   Durst offen, dreht es ihn zur Tränke. Sind Hunger und Durst zugleich offen, dreht es ihn zum
   Futter (Regel 15; Nachweis: Unit-Test stable-horses.test.js aus STA-013a für die Kopf-Richtung und
@@ -295,7 +296,8 @@ Verification; Smoke = `tests/smoke/stable-feed.spec.js`, Unit = `selections/feed
   Nachweis: Smoke stable-feed.spec.js mit vorbereitetem Spielstand).
 - [x] Stillt Heu oder Wasser das letzte offene Bedürfnis des Pferdes, reagiert es sichtbar
   zufrieden: Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern (Regel 17;
-  Nachweis: Smoke stable-feed.spec.js).
+  Nachweis: Smoke stable-feed.spec.js „F9 to F13 … B3, B4" über Schnauben, Wiehern und Blase
+  `stable.bubble.content`; Ohren und Glanz kommen mit `emote('content')` aus STA-011/STA-010).
 - [x] In diesem Moment steigt der Versorgt-Zähler um genau 1. Extras sowie Heu und Wasser ohne
   offenes Bedürfnis erhöhen ihn nicht (Regel 24; Nachweis: Smoke stable-feed.spec.js über den
   Spielstand; die Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
@@ -344,12 +346,34 @@ Verification; Smoke = `tests/smoke/stable-feed.spec.js`, Unit = `selections/feed
   „one symbol per open need" in `tests/smoke/stable.spec.js` prüft dann Hunger und Durst wieder
   sichtbar (Koordinator-Hinweis 2026-12-07).
 
-- Kopf-Richtung (Hunger: Krippe, Durst: Tränke, beides: Krippe, nach dem Heu: Tränke): Im Bild ist
-  Unit-Test (Kopf-Ziel) und Smoke (Bildvergleich der Haltungen, Bildschirmfotos; Entscheidung 11 der Mini-Spec) belegen sie; die Abnahme der Optik der Kopfdrehung macht Zoe am Tablet.
-- Die Sprechblase (Lage bei `stable-screen.js`, STA-016b) kann Kopf oder Tränke verdecken; im
-  Bildschirmfoto nicht geprüft, Abnahme am Gerät (Entscheidung 5 der Mini-Spec).
-- `stable-pet.spec.js` P3/P7 (STA-016b) scheiterte einmal unter Rechnerlast (Sprechblase schon
-  wieder verborgen); in anderen Läufen grün, nicht von diesem Ticket verursacht.
+- Kopf-Richtung (Hunger: Krippe, Durst: Tränke, beides: Krippe, nach dem Heu: Tränke):
+  Unit-Test (Kopf-Ziel) und Smoke (Bildvergleich der Haltungen, Bildschirmfotos; Entscheidung 11 der
+  Mini-Spec) belegen sie; die Abnahme der Optik der Kopfdrehung macht Zoe am Tablet.
+- Die Sprechblase (Lage bei `stable-screen.js`, STA-016b) verdeckt Kopf und Tränke, im Bildschirmfoto
+  bestätigt: am Tablet berührt „Yum, tasty" nach einem Treffer am Maul das untere Maul
+  (`1024x768-m03-apple-eat-0.png`), „Slurp, slurp" liegt auf dem Rohr der Tränke
+  (`1024x768-medium-en-08-water-tap.png`); bei 568 × 320 deckt sie den unteren Kopf
+  (`568x320-m03-apple-eat-1.png`) und beim Tränken fast die ganze Tränke
+  (`568x320-medium-en-08-water-tap.png`). Kein Kriterium dieses Tickets (Entscheidung 5 der
+  Mini-Spec). Folge-Ticket für `stable-screen.js`: die Blase über den Kopf setzen und aus dem
+  Rechteck von `anchors.trough` heraushalten.
+- Tippen mit Karotte oder Hafer auf Kruppe oder Hals lässt das Symbol zweimal an der Stelle
+  streichen (Regel 23, wörtlich umgesetzt); ein Kind sieht dort eher ein Bürsten als ein Fressen.
+  Geschmacksfrage, Abnahme durch Zoe am Tablet. Möglicher Umbau: beim Tippen das Symbol von der
+  Stelle zu `anchors.mouth` führen statt dort zu streichen.
+- Das Symbol für Hafer (`stable-icons.js`, STA-016) ist ein dünner Halm und bei 64 px schwer
+  erkennbar; Abnahme am Tablet oder kleines Icon-Ticket.
+- Abweichung in `tests/smoke/stable-pet.spec.js` (Entscheidung 14 der Mini-Spec): Box 1 hat dort
+  keine offenen Bedürfnisse mehr, damit P2 („a resting horse") nicht am bewegten Kopf scheitert.
+  Die Streichel-Tests laufen damit nicht mehr auf einem Pferd mit offenem Bedürfnis; die verlorene
+  Abdeckung, dass bei 568 × 320 kein Punkt unter `.stable-needs` liegt, hält jetzt T4 in
+  `stable-feed.spec.js` (Box 1 mit Hunger und Durst offen).
+- `stable-pet.spec.js` P2 und P3/P7 (STA-016b) scheitern unter Rechnerlast gelegentlich (P2: der
+  Bildunterschied nach 1 s liegt knapp an der Schwelle, in einem Einzellauf einmal grün, einmal
+  rot; P3/P7: Sprechblase schon wieder verborgen); ebenso der Unit-Test „has no part of the
+  decoration …" in `sequences.test.js` (Zeitüberschreitung 5 s unter Last, auch im ersten vollen
+  Gate-Lauf der Abnahme am 2026-12-08; einzeln grün). In anderen Läufen grün, nicht von diesem
+  Ticket verursacht (Datei unverändert); Kandidat für ein eigenes Ticket (Zeitlimit oder Last).
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
@@ -363,7 +387,13 @@ Verification; Smoke = `tests/smoke/stable-feed.spec.js`, Unit = `selections/feed
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: je Kriterium oben; Smoke
+  `tests/smoke/stable-feed.spec.js`, Unit `selections/feed.test.js`, Gate-Lauf `gates.sh full` vom
+  2026-12-08)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: `gates.sh full` grün (Lint, Format,
+  Unit, Build, Smoke); 2 Review-Runden frischer Opus-Reviewer (Code, Standards, Optik), danach 0
+  blocker/major)
+- [x] Konzept/Doku nachgezogen (Nachweis: Mini-Spec `docs/specs/pferdestall/STA-018-fuettern-traenken.md`
+  mit Entscheidungen 1 bis 15 und Anhang; Architektur „Festlegungen zu Füttern und Tränken (STA-018)";
+  das Konzept bleibt unverändert)
 - [ ] PR/MR gemerged
