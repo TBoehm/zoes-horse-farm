@@ -451,9 +451,12 @@ Prüfung:
   eine schmutzige und eine ausgemistete Box (Regeln 9, 15, 21, 22; Nachweis: Smoke
   stable-harness.spec.js für Ablauf, ausgemistete Box und Decke vor dem Satteln; render-harness.test.js
   und test-hooks.test.js für den festen Beispiel-Bestand mit Größen und allen sieben Fellfarben).
-  (Nachweis: Smoke stable-harness.spec.js auf allen drei Stufen und „the page needs the test hooks
-  and the parameter“, render-harness.test.js „the example roster“, test-hooks.test.js „the entry of
-  the stable test page“, Gate full grün 2026-12-06)
+  (Nachweis: Smoke stable-harness.spec.js auf allen drei Stufen (Seite ersetzt den Startbildschirm,
+  echte Bilder, ruhige Konsole), render-harness.test.js „asks for the stable page only with the test
+  hooks and harness=stable“ und „the example roster“, test-hooks.test.js „does nothing without the
+  parameter, without the hooks or with another value“ und „the entry of the stable test page“,
+  render-harness-screen.test.js (Stand jedes Schritts der Tour); Gate full grün 2026-12-06, Smoke
+  seit 2026-12-08 gekürzt)
 - [x] Im Verlauf der Tour sind am Pferd im Bild zu sehen: Schmutz und Schweiß beim Pferd mit allen
   offenen Bedürfnissen, die Decke beim Pferd mit Decke sowie Sattel und Zaum beim Satteln (Regeln
   15, 22, 28; Nachweis: Smoke stable-harness.spec.js mit Bildern der Tour, Sicht-Prüfung im QA).
@@ -461,8 +464,9 @@ Prüfung:
   Gate full grün 2026-12-06; Schmutz und Schweiß in Box 2 nur schwach, siehe Offene Punkte)
 - [x] Die Prüf-Seite fährt eine feste Tour: Gasse von Box 1 bis Box 8, Nahansicht eines Pferdes und
   eines Ponys mit ausgeblendeter Vorderwand, Satteln (Regel 9; Nachweis: Smoke
-  stable-harness.spec.js). (Nachweis: Smoke stable-harness.spec.js für die Schrittfolge,
-  render-harness.test.js „the tour“; die ausgeblendete Vorderwand belegt stable-scene.test.js (S2), der
+  stable-harness.spec.js). (Nachweis: Unit render-harness-screen.test.js „goes through the aisle, the close views and the
+  saddle with the roster in its boxes“ für die Schrittfolge und den Stand je Schritt, Smoke
+  stable-harness.spec.js für das Ankommen in echten Bildern, render-harness.test.js „the tour“; die ausgeblendete Vorderwand belegt stable-scene.test.js (S2), der
   Smoke prüft sie nicht, Gate full grün 2026-12-06)
 - [x] Bis STA-013b startet die Stall-Szene als Ablauf nur das Satteln; jede andere Art von Ablauf
   wird abgewiesen, ohne dass sich im Stall etwas bewegt oder ändert (Regel 28; Nachweis: Unit-Test
