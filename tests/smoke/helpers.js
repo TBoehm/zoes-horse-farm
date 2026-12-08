@@ -358,14 +358,37 @@ export const startGameClock = (page, maxFrameS) =>
 /** The seconds of the game clock that `startGameClock` runs. */
 export const gameSeconds = (page) => page.evaluate(() => window.__zhfGameClock.seconds);
 
+/** Throws in the page when `startGameClock` was not called first. */
+const NEEDS_CLOCK = 'startGameClock must be called before the game clock is used';
+
+/**
+ * Takes the game time of the next release of a pointer inside the page (`window.__zhfTap`), so that
+ * the delay of the test's own calls does not count. Needs `startGameClock`.
+ */
+export const watchTap = (page) =>
+  page.evaluate((message) => {
+    if (!window.__zhfGameClock) throw new Error(message);
+    const clock = window.__zhfGameClock;
+    window.__zhfTap = null;
+    window.addEventListener('pointerup', () => (window.__zhfTap = clock.seconds), {
+      capture: true,
+      once: true,
+    });
+  }, NEEDS_CLOCK);
+/** The game seconds of the release that `watchTap` took. */
+export const tapSeconds = (page) => page.evaluate(() => window.__zhfTap);
+
 /**
  * Watches, on the game clock (`startGameClock` first), how long after the next release of a pointer
- * the symbol at the pointer (`.stable-ghost`) is within `reach` px of `point`. Both times are taken
- * inside the page, so the delay of the test's own calls does not count. Read it with `jumpSeconds`.
+ * the symbol at the pointer (`.stable-ghost`) STROKES at `point`: the stable reports a stroke
+ * (`ghostBusy`, so a symbol that only follows the pointer does not count) and the symbol is on the
+ * line of the point (4 px) and within `amplitude + 4` px of it sideways. Both times are taken inside
+ * the page. The watch ends at the arrival. Read it with `jumpSeconds`.
  */
-export const watchJump = (page, point, reach) =>
+export const watchJump = (page, point, amplitude) =>
   page.evaluate(
-    ({ target, within }) => {
+    ({ target, swing, message }) => {
+      if (!window.__zhfGameClock) throw new Error(message);
       const clock = window.__zhfGameClock;
       const watch = { tapped: null, arrived: null };
       window.__zhfJump = watch;
@@ -378,16 +401,20 @@ export const watchJump = (page, point, reach) =>
       );
       const el = document.querySelector('.stable-ghost');
       const tick = () => {
-        if (watch.tapped !== null && watch.arrived === null && !el.hidden) {
+        if (watch.tapped !== null && !el.hidden && window.__zhfTest.stable().ghostBusy) {
           const r = el.getBoundingClientRect();
-          const d = Math.hypot(r.x + r.width / 2 - target.x, r.y + r.height / 2 - target.y);
-          if (d <= within) watch.arrived = clock.seconds;
+          const dx = r.x + r.width / 2 - target.x;
+          const dy = r.y + r.height / 2 - target.y;
+          if (Math.abs(dy) <= 4 && Math.abs(dx) <= swing + 4) {
+            watch.arrived = clock.seconds;
+            return;
+          }
         }
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     },
-    { target: point, within: reach },
+    { target: point, swing: amplitude, message: NEEDS_CLOCK },
   );
 /** Waits for the symbol to arrive (see `watchJump`) and returns the game seconds it took. */
 export async function jumpSeconds(page) {

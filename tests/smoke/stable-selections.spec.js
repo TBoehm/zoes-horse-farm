@@ -15,8 +15,10 @@ import {
   sfxCounts,
   startGameClock,
   storeSection,
+  tapSeconds,
   watchJump,
   watchPage,
+  watchTap,
 } from './helpers.js';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL');
@@ -524,11 +526,12 @@ test.describe('the symbol at the pointer on the tablet', () => {
     });
     // the strokes last on the game clock: a slow frame holds it back, the wall clock runs on
     await startGameClock(page, TUNING.sim.maxDt);
-    const tapped = await gameSeconds(page);
+    await watchTap(page);
     await page.mouse.click(s.spots.neckShoulder.x, s.spots.neckShoulder.y);
     expect((await snap(page)).settled).toBe(false);
     await settled(page);
-    const duration = ((await gameSeconds(page)) - tapped) * 1000;
+    // counted from the release of the tap, taken in the page, not from before the click
+    const duration = ((await gameSeconds(page)) - (await tapSeconds(page))) * 1000;
     expect(duration, 'three strokes last at least three ways').toBeGreaterThanOrEqual(
       3 * legMs - 100,
     );
@@ -546,11 +549,10 @@ test.describe('the symbol at the pointer on the tablet', () => {
     // G3: a second tap after 0.5 s jumps to the new place and starts the three strokes again
     await page.mouse.click(s.spots.neckShoulder.x, s.spots.neckShoulder.y);
     await wait(500);
-    await watchJump(page, s.spots.croup, 0.06 * 768 + 4);
+    await watchJump(page, s.spots.croup, 0.06 * 768);
     await page.mouse.click(s.spots.croup.x, s.spots.croup.y);
     // the symbol arrives at the new place within a few frames (0.3 s of game time); a stroke queued
-    // behind the running one would start only after it. The reach is the half way of a stroke: the
-    // stroke starts at one end of its way.
+    // behind the running one would start only after it; the symbol must stroke at the new place.
     expect(await jumpSeconds(page), 'the jump is not queued').toBeLessThanOrEqual(0.3);
     await settled(page);
     // counted from the release of the tap, taken in the page, not from before the click

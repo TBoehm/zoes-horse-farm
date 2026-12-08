@@ -24,6 +24,8 @@ const WAIT = { polling: 100, timeout: 120_000 };
 /** The smallest change of the crop around the mouth that counts as "the horse moved" (0..1). */
 const MOVED = 0.02;
 const NOT_MOVED = 0.01;
+/** The way of a stroke of the symbol on each side of its point (share of the shorter side). */
+const AMPLITUDE = 0.06 * 768;
 
 /** Box 1 "Blitz" (all needs open), boxes 3 (pony) and 4 moved in. */
 const SAVE = {
@@ -260,10 +262,13 @@ test.describe('petting on the tablet', () => {
     // the reaction lasts 2.4 s of the game clock (a slow frame holds that clock back: never Date.now())
     await startGameClock(page, TUNING.sim.maxDt);
     const secondAt = await gameSeconds(page);
-    await watchJump(page, pet, reach);
+    await watchJump(page, pet, AMPLITUDE);
     await page.mouse.click(pet.x, pet.y);
     // at once: a stroke queued behind the running one would only start after it (about 0.9 s of
-    // game time), so the symbol must be at the new place within a few frames (0.3 s of game time)
+    // game time), so the symbol must stroke at the new place within a few frames (0.3 s of game
+    // time). The new point is only 30 px below the old stroke: the check wants the symbol on the
+    // line of the new point (4 px), which the old stroke never is, and a stroke (not a symbol that
+    // only follows the mouse).
     expect(await jumpSeconds(page), 'the jump is not queued').toBeLessThanOrEqual(0.3);
     await settled(page);
     expect(

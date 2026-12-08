@@ -487,6 +487,11 @@ describe('snapshotStable (STA-016a)', () => {
     expect(snapshotStable(i, d).settled).toBe(false);
   });
 
+  it('reports whether the symbol at the pointer performs a stroke', () => {
+    expect(snapshotStable(info(), debug()).ghostBusy).toBe(false);
+    expect(snapshotStable(info({ ghostBusy: true }), debug()).ghostBusy).toBe(true);
+  });
+
   it('stays settled with a raised hoof, a wet coat and an idle horse', () => {
     const d = debug({
       horses: { 1: { saddled: false, blanketVisible: false, wet: true, hoof: true } },
