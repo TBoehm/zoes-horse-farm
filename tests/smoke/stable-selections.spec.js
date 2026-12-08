@@ -9,16 +9,13 @@ import { TUNING } from '../../src/domain/sim/tuning.js';
 import { TOOL_SPOTS, TOOLS } from '../../src/domain/stable/grooming.js';
 import {
   audioState,
-  gameSeconds,
-  jumpSeconds,
   openGame,
   sfxCounts,
   startGameClock,
   storeSection,
-  tapSeconds,
-  watchJump,
+  tapTimes,
   watchPage,
-  watchTap,
+  watchTaps,
 } from './helpers.js';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL');
@@ -513,7 +510,11 @@ test.describe('the symbol at the pointer on the tablet', () => {
     await press(page, 'curry');
     await heldIs(page, 'curry');
     const s = await snap(page);
-    const legMs = TUNING.stable.autoStrokeS * 1000;
+    const legS = TUNING.stable.autoStrokeS;
+    const legMs = legS * 1000;
+    // a leg is 450 ms: a window of 250 ms tells three strokes from two (450 ms less)
+    const TOLERANCE_MS = 250;
+    const AMPLITUDE = 0.06 * 768;
     // sample the horizontal place of the symbol on every frame
     await page.evaluate(() => {
       window.__xs = [];
@@ -524,16 +525,17 @@ test.describe('the symbol at the pointer on the tablet', () => {
       };
       tick();
     });
-    // the strokes last on the game clock: a slow frame holds it back, the wall clock runs on
+    // the strokes last on the game clock (a slow frame holds it back, the wall clock runs on); both
+    // ends of each duration are taken in the page, so that the test's own calls do not count
     await startGameClock(page, TUNING.sim.maxDt);
-    await watchTap(page);
+    await watchTaps(page, { point: s.spots.neckShoulder, amplitude: AMPLITUDE });
     await page.mouse.click(s.spots.neckShoulder.x, s.spots.neckShoulder.y);
     expect((await snap(page)).settled).toBe(false);
-    await settled(page);
-    // counted from the release of the tap, taken in the page, not from before the click
-    const duration = ((await gameSeconds(page)) - (await tapSeconds(page))) * 1000;
-    expect(duration, 'three strokes last at least three ways').toBeGreaterThanOrEqual(
-      3 * legMs - 100,
+    const first = await tapTimes(page);
+    const duration = (first.settledAt - first.ups[0]) * 1000;
+    // frames count at most 0.1 s, the settling is seen one frame late: 0.25 s tell 3 from 2 strokes
+    expect(Math.abs(duration - 3 * legMs), 'three strokes last three ways').toBeLessThanOrEqual(
+      TOLERANCE_MS,
     );
     const xs = await page.evaluate(() => window.__xs);
     let turns = 0;
@@ -547,18 +549,21 @@ test.describe('the symbol at the pointer on the tablet', () => {
     // three legs turn twice; the glide from the pointer to the point may add one more
     expect(turns, 'at least two changes of direction').toBeGreaterThanOrEqual(2);
     // G3: a second tap after 0.5 s jumps to the new place and starts the three strokes again
+    await watchTaps(page, { point: s.spots.croup, amplitude: AMPLITUDE });
     await page.mouse.click(s.spots.neckShoulder.x, s.spots.neckShoulder.y);
     await wait(500);
-    await watchJump(page, s.spots.croup, 0.06 * 768);
     await page.mouse.click(s.spots.croup.x, s.spots.croup.y);
-    // the symbol arrives at the new place within a few frames (0.3 s of game time); a stroke queued
-    // behind the running one would start only after it; the symbol must stroke at the new place.
-    expect(await jumpSeconds(page), 'the jump is not queued').toBeLessThanOrEqual(0.3);
-    await settled(page);
-    // counted from the release of the tap, taken in the page, not from before the click
-    const tappedAt = await page.evaluate(() => window.__zhfJump.tapped);
-    const again = ((await gameSeconds(page)) - tappedAt) * 1000;
-    expect(Math.abs(again - 3 * legMs)).toBeLessThanOrEqual(500);
+    const taps = await tapTimes(page);
+    const left = 3 * legS - (taps.downs[1].t - taps.ups[0]);
+    // the precondition: the second tap interrupted a running stroke with more left than the jump bound
+    expect(taps.downs[1].busy, 'the old stroke still ran at the second press').toBe(true);
+    expect(left, 'more of the old stroke left than the bound of the jump').toBeGreaterThan(0.3);
+    // the symbol strokes at the new place within a few frames; a stroke queued behind the running
+    // one would start only after it
+    expect(taps.arrived, 'the symbol strokes at the new place').not.toBeNull();
+    expect(taps.arrived - taps.ups[1], 'the jump is not queued').toBeLessThanOrEqual(0.3);
+    const again = (taps.settledAt - taps.ups[1]) * 1000;
+    expect(Math.abs(again - 3 * legMs), 'three strokes again').toBeLessThanOrEqual(TOLERANCE_MS);
     await page.evaluate(() => cancelAnimationFrame(window.__sampler));
   });
 });

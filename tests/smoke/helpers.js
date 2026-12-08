@@ -362,70 +362,77 @@ export const gameSeconds = (page) => page.evaluate(() => window.__zhfGameClock.s
 const NEEDS_CLOCK = 'startGameClock must be called before the game clock is used';
 
 /**
- * Takes the game time of the next release of a pointer inside the page (`window.__zhfTap`), so that
- * the delay of the test's own calls does not count. Needs `startGameClock`.
+ * Records in the page, on the game clock (`startGameClock` first), what the taps that follow do to
+ * the symbol at the pointer (`.stable-ghost`). Every time is taken inside the page, so the delay of
+ * the test's own calls (and the load of the machine) never counts. Install it BEFORE the first tap
+ * of a pair. Read it with `tapTimes`.
+ *
+ *  - `downs`: per press `{ t, busy }`, `busy` = a stroke of the symbol still ran when the pointer
+ *    went down (the capture listener runs before the game's own);
+ *  - `ups`: the game time of each release;
+ *  - `arrived`: the game time at which, after the LAST release, the symbol strokes at `point`: the
+ *    stable reports a stroke (`ghostBusy`: a symbol that only follows the pointer does not count),
+ *    the symbol is on the line of the point (4 px) and within one swing (`amplitude + 4` px) of it;
+ *  - `settledAt`: the game time of the first frame after the LAST release in which the stable is
+ *    settled.
+ * Both `arrived` and `settledAt` start over with each release. The frame loop ends when both are
+ * found, or after `maxS` game seconds, so that it cannot ask the stable for ever.
  */
-export const watchTap = (page) =>
-  page.evaluate((message) => {
-    if (!window.__zhfGameClock) throw new Error(message);
-    const clock = window.__zhfGameClock;
-    window.__zhfTap = null;
-    window.addEventListener('pointerup', () => (window.__zhfTap = clock.seconds), {
-      capture: true,
-      once: true,
-    });
-  }, NEEDS_CLOCK);
-/** The game seconds of the release that `watchTap` took. */
-export const tapSeconds = (page) => page.evaluate(() => window.__zhfTap);
-
-/**
- * Watches, on the game clock (`startGameClock` first), how long after the next release of a pointer
- * the symbol at the pointer (`.stable-ghost`) STROKES at `point`: the stable reports a stroke
- * (`ghostBusy`, so a symbol that only follows the pointer does not count) and the symbol is on the
- * line of the point (4 px) and within `amplitude + 4` px of it sideways. Both times are taken inside
- * the page. The watch ends at the arrival. Read it with `jumpSeconds`.
- */
-export const watchJump = (page, point, amplitude) =>
+export const watchTaps = (page, { point, amplitude, maxS = 30 }) =>
   page.evaluate(
-    ({ target, swing, message }) => {
+    ({ target, swing, limit, message }) => {
       if (!window.__zhfGameClock) throw new Error(message);
+      window.__zhfTapsOff?.();
       const clock = window.__zhfGameClock;
-      const watch = { tapped: null, arrived: null };
-      window.__zhfJump = watch;
-      window.addEventListener(
-        'pointerup',
-        () => {
-          watch.tapped = clock.seconds;
-        },
-        { capture: true, once: true },
-      );
+      const log = { downs: [], ups: [], arrived: null, settledAt: null };
+      window.__zhfTaps = log;
       const el = document.querySelector('.stable-ghost');
+      const onDown = () => {
+        log.downs.push({ t: clock.seconds, busy: window.__zhfTest.stable().ghostBusy });
+      };
+      const onUp = () => {
+        log.ups.push(clock.seconds);
+        log.arrived = null;
+        log.settledAt = null;
+      };
+      window.addEventListener('pointerdown', onDown, true);
+      window.addEventListener('pointerup', onUp, true);
+      let running = true;
+      const startedAt = clock.seconds;
+      window.__zhfTapsOff = () => {
+        running = false;
+        window.removeEventListener('pointerdown', onDown, true);
+        window.removeEventListener('pointerup', onUp, true);
+      };
       const tick = () => {
-        if (watch.tapped !== null && !el.hidden && window.__zhfTest.stable().ghostBusy) {
-          const r = el.getBoundingClientRect();
-          const dx = r.x + r.width / 2 - target.x;
-          const dy = r.y + r.height / 2 - target.y;
-          if (Math.abs(dy) <= 4 && Math.abs(dx) <= swing + 4) {
-            watch.arrived = clock.seconds;
-            return;
+        if (!running || clock.seconds - startedAt > limit) return;
+        if (log.ups.length > 0 && (log.arrived === null || log.settledAt === null)) {
+          const state = window.__zhfTest.stable();
+          if (log.arrived === null && !el.hidden && state.ghostBusy) {
+            const r = el.getBoundingClientRect();
+            const dx = r.x + r.width / 2 - target.x;
+            const dy = r.y + r.height / 2 - target.y;
+            if (Math.abs(dy) <= 4 && Math.abs(dx) <= swing + 4) log.arrived = clock.seconds;
           }
+          if (log.settledAt === null && state.settled) log.settledAt = clock.seconds;
         }
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     },
-    { target: point, swing: amplitude, message: NEEDS_CLOCK },
+    { target: point, swing: amplitude, limit: maxS, message: NEEDS_CLOCK },
   );
-/** Waits for the symbol to arrive (see `watchJump`) and returns the game seconds it took. */
-export async function jumpSeconds(page) {
+
+/** Waits until the page has found the settling after the last release; returns the record. */
+export async function tapTimes(page) {
   await expect
-    .poll(() => page.evaluate(() => window.__zhfJump.arrived), {
-      message: 'the symbol jumps to the new tap',
-      timeout: 10_000,
+    .poll(() => page.evaluate(() => window.__zhfTaps.settledAt), {
+      message: 'the stable settles after the last tap',
+      timeout: 30_000,
       intervals: [50],
     })
     .not.toBeNull();
-  return page.evaluate(() => window.__zhfJump.arrived - window.__zhfJump.tapped);
+  return page.evaluate(() => window.__zhfTaps);
 }
 
 // ---- a small rider bot (keyboard) -------------------------------------------------------------

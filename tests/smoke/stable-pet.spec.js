@@ -10,12 +10,12 @@ import { TUNING } from '../../src/domain/sim/tuning.js';
 import {
   createFinger,
   gameSeconds,
-  jumpSeconds,
   openGame,
   sfxCounts,
   startGameClock,
-  watchJump,
+  tapTimes,
   watchPage,
+  watchTaps,
 } from './helpers.js';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL, CDP touch');
@@ -255,26 +255,31 @@ test.describe('petting on the tablet', () => {
     }
     await settled(page);
     expect((await snorts(page)) - before).toBe(1);
-    // two taps 0.3 s apart: the second one moves the symbol to the new place at once
-    await page.mouse.click(spot.x, spot.y);
-    await wait(300);
+    // Two taps close together: the second one moves the symbol to the new place at once, while the
+    // stroke of the first still runs. Everything is timed in the page on the game clock and the
+    // recorder is installed before the first tap, so that the test's own calls between the taps
+    // cannot let the old stroke run out unseen.
     const pet = s.anchors.pet;
-    // the reaction lasts 2.4 s of the game clock (a slow frame holds that clock back: never Date.now())
     await startGameClock(page, TUNING.sim.maxDt);
-    const secondAt = await gameSeconds(page);
-    await watchJump(page, pet, AMPLITUDE);
+    await watchTaps(page, { point: pet, amplitude: AMPLITUDE });
+    await page.mouse.click(spot.x, spot.y);
+    await wait(100);
     await page.mouse.click(pet.x, pet.y);
-    // at once: a stroke queued behind the running one would only start after it (about 0.9 s of
-    // game time), so the symbol must stroke at the new place within a few frames (0.3 s of game
-    // time). The new point is only 30 px below the old stroke: the check wants the symbol on the
-    // line of the new point (4 px), which the old stroke never is, and a stroke (not a symbol that
-    // only follows the mouse).
-    expect(await jumpSeconds(page), 'the jump is not queued').toBeLessThanOrEqual(0.3);
-    await settled(page);
-    expect(
-      (await gameSeconds(page)) - secondAt,
-      'settled within the reaction + 1 s of game time',
-    ).toBeLessThanOrEqual(3.4);
+    const taps = await tapTimes(page);
+    const strokeS = 2 * TUNING.stable.autoStrokeS; // a tap with the hand strokes twice
+    const left = strokeS - (taps.downs[1].t - taps.ups[0]);
+    // the precondition: the second tap really interrupted a running stroke, with more of it left
+    // than the bound of the jump (a stroke queued behind it would start only after that time)
+    expect(taps.downs[1].busy, 'the old stroke still ran at the second press').toBe(true);
+    expect(left, 'more of the old stroke left than the bound of the jump').toBeGreaterThan(0.3);
+    // at once: the symbol strokes on the line of the new point within a few frames; the new point is
+    // only 30 px below the old stroke, so the old stroke never satisfies the check
+    expect(taps.arrived, 'the symbol strokes at the new place').not.toBeNull();
+    expect(taps.arrived - taps.ups[1], 'the jump is not queued').toBeLessThanOrEqual(0.3);
+    // the reaction lasts 2.4 s of the game clock (a slow frame holds that clock back: never Date.now())
+    expect(taps.settledAt - taps.ups[1], 'settled within the reaction + 1 s').toBeLessThanOrEqual(
+      3.4,
+    );
     expect((await snorts(page)) - before).toBe(3);
   });
 
