@@ -1,7 +1,7 @@
 ---
 id: STA-019
 title: Putzen – sechs Werkzeuge, Schmutz fällt ab
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -389,6 +389,9 @@ Erreichbarkeit der 14 Stellen und das Telefon (568 × 320). Die reinen Teile (`t
 - Mit available=true zeigt der Stall das Bedürfnis wieder (Sauberkeit: Symbol, Schmutz am Fell); Anzeige-Regel aus
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
   `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020.
+- Hufkratzer: Ein Zug über einen Huf zählt alle Striche für diesen Huf, auch wenn der Huf nach dem
+  ersten Strich nach oben wandert (Entscheid Review-Runde 1, Variante a; Test in `groom.test.js`,
+  Smoke `stable-groom.spec.js`). Das Symbol des Spiels folgt beim Antippen dem angehobenen Huf.
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

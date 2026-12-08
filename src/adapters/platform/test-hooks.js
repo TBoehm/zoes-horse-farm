@@ -158,6 +158,7 @@ export function snapshotStable(info, debugState) {
     held: info.state?.held ?? null,
     run: info.state?.run ?? null,
     settled,
+    ghostBusy: Boolean(info.ghostBusy),
     veil: info.veil,
     switching: info.switching,
     lost: info.lost,

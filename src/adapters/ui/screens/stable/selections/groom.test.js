@@ -114,7 +114,7 @@ describe('hoofAfter', () => {
   });
 });
 
-// The duration of the whole grooming (R36): the assumptions are named, the numbers are the rule.
+// The duration of the whole grooming (R19): the assumptions are named, the numbers are the rule.
 describe('duration of the grooming', () => {
   const DRAG_STROKE_S = 2; // one stroke by dragging with the finger over a spot
   const TOOL_CHANGE_S = 2; // choosing the next tool
@@ -444,12 +444,66 @@ describe('createSelection', () => {
       expect(button('dandy').dataset.suggested).toBe('true');
     });
 
-    it('the symbol keeps the world point of the hit (it does not follow the hoof)', () => {
+    it('a spot that does not move keeps the world point of the hit', () => {
       env.gestureEmitter.emit('tap', { target: hit('croup') });
       const [point] = env.ghost.stroke.mock.calls[0];
       env.scene.project.mockClear();
       point();
       expect(env.scene.project).toHaveBeenCalledWith({ x: 3, y: 4, z: 5 });
+    });
+
+    it('the symbol on a hoof follows the spot of the hoof, the world point is the fallback', () => {
+      choose('hoofPick');
+      env.scene.spotPoints = vi.fn(() => ({ hoofFL: { x: 9, y: 8, z: 7 } }));
+      env.gestureEmitter.emit('tap', { target: hit('hoofFL') });
+      const [point] = env.ghost.stroke.mock.calls[0];
+      env.scene.project.mockClear();
+      point();
+      expect(env.scene.spotPoints).toHaveBeenCalledWith(1);
+      expect(env.scene.project).toHaveBeenCalledWith({ x: 9, y: 8, z: 7 });
+      env.scene.spotPoints = vi.fn(() => ({ hoofFL: null }));
+      env.scene.project.mockClear();
+      point();
+      expect(env.scene.project).toHaveBeenCalledWith({ x: 3, y: 4, z: 5 });
+    });
+  });
+
+  describe('one wipe on a hoof', () => {
+    const hoofCalls = () => env.stableHorse.calls.filter((c) => 'hoof' in c);
+    const wipeOn = (spot) => env.gestureEmitter.emit('stroke', { target: hit(spot) });
+    const drop = () => env.gestureEmitter.emit('drop', { strokes: 2 });
+
+    beforeEach(() => {
+      selection.open(slot);
+      choose('hoofPick');
+    });
+
+    it('does not lift the hoof under the finger while the wipe runs, it lifts at the drop', () => {
+      wipeOn('hoofFL');
+      wipeOn('hoofFL');
+      expect(env.care.run).toHaveBeenCalledTimes(2);
+      expect(hoofCalls()).toEqual([]);
+      drop();
+      expect(hoofCalls()).toEqual([{ hoof: 'hoofFL' }]);
+    });
+
+    it('lifts the hoof of the last stroke, and a cancel lifts nothing', () => {
+      wipeOn('hoofFL');
+      wipeOn('hoofHR');
+      drop();
+      expect(env.stableHorse.kept.hoof).toBe('hoofHR');
+      env.gestureEmitter.emit('stroke', { target: hit('hoofFR') });
+      env.gestureEmitter.emit('cancel', { strokes: 1 });
+      env.gestureEmitter.emit('drop', { strokes: 0 });
+      expect(env.stableHorse.kept.hoof).toBe('hoofHR');
+    });
+
+    it('a stroke on another spot lifts no hoof, a tap on a hoof lifts it at once', () => {
+      wipeOn('croup');
+      drop();
+      expect(hoofCalls()).toEqual([]);
+      env.gestureEmitter.emit('tap', { target: hit('hoofFL') });
+      expect(env.stableHorse.kept.hoof).toBe('hoofFL');
     });
   });
 
@@ -461,8 +515,9 @@ describe('createSelection', () => {
       choose('hoofPick');
     });
 
-    it('a stroke on a hoof raises it, only the field hoof is set', () => {
+    it('a wipe on a hoof raises it when it ends, only the field hoof is set', () => {
       env.gestureEmitter.emit('stroke', { target: hit('hoofFL') });
+      env.gestureEmitter.emit('drop', { strokes: 1 });
       expect(env.stableHorse.calls).toEqual([{ hoof: 'hoofFL' }]);
       expect(env.stableHorse.kept.hoof).toBe('hoofFL');
     });
@@ -491,26 +546,26 @@ describe('createSelection', () => {
     });
 
     it('another hoof replaces the raised one', () => {
-      env.gestureEmitter.emit('stroke', { target: hit('hoofFL') });
-      env.gestureEmitter.emit('stroke', { target: hit('hoofHR') });
+      env.gestureEmitter.emit('tap', { target: hit('hoofFL') });
+      env.gestureEmitter.emit('tap', { target: hit('hoofHR') });
       expect(env.stableHorse.kept.hoof).toBe('hoofHR');
       expect(raisedCalls().map((c) => c.hoof)).toEqual(['hoofFL', 'hoofHR']);
     });
 
     it('another tool puts the hoof down', () => {
-      env.gestureEmitter.emit('stroke', { target: hit('hoofFL') });
+      env.gestureEmitter.emit('tap', { target: hit('hoofFL') });
       choose('dandy');
       expect(env.stableHorse.kept.hoof).toBe(null);
     });
 
     it('a tool button tap puts the hoof down', () => {
-      env.gestureEmitter.emit('stroke', { target: hit('hoofFL') });
+      env.gestureEmitter.emit('tap', { target: hit('hoofFL') });
       button('comb').click();
       expect(env.stableHorse.kept.hoof).toBe(null);
     });
 
     it('choosing the hoof pick again keeps the hoof', () => {
-      env.gestureEmitter.emit('stroke', { target: hit('hoofFL') });
+      env.gestureEmitter.emit('tap', { target: hit('hoofFL') });
       button('hoofPick').click();
       expect(env.stableHorse.kept.hoof).toBe('hoofFL');
     });

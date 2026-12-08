@@ -95,6 +95,12 @@ const strokesOf = async (page, tool, spot, box = 1) => {
 };
 const overlaps = (a, b) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+/** The distance between two rects (0 when they touch or overlap). */
+const rectGap = (a, b) =>
+  Math.hypot(
+    Math.max(0, a.x - (b.x + b.width), b.x - (a.x + a.width)),
+    Math.max(0, a.y - (b.y + b.height), b.y - (a.y + a.height)),
+  );
 const contains = (rect, p) =>
   p.x >= rect.x && p.x <= rect.x + rect.width && p.y >= rect.y && p.y <= rect.y + rect.height;
 const inWindow = (rect, width, height) =>
@@ -244,7 +250,14 @@ test.describe('grooming on the tablet', () => {
     await openGroom(page);
     s = await snap(page);
     expect(s.held, 'opening chooses nothing').toBe('hand');
-    expect(s.buttons.filter((b) => TOOLS.includes(b.id)).map((b) => b.id)).toEqual(TOOLS);
+    const byPlace = (a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x;
+    expect(
+      s.buttons
+        .filter((b) => TOOLS.includes(b.id))
+        .sort(byPlace)
+        .map((b) => b.id),
+      'the tools sit in the order of TOOLS',
+    ).toEqual(TOOLS);
     let state = await marks(page);
     expect(Object.keys(state)).toEqual(expect.arrayContaining(TOOLS));
     for (const tool of TOOLS) {
@@ -264,6 +277,10 @@ test.describe('grooming on the tablet', () => {
           overlaps(s.buttons[i].rect, s.buttons[j].rect),
           `${s.buttons[i].id} / ${s.buttons[j].id}`,
         ).toBe(false);
+        expect(
+          rectGap(s.buttons[i].rect, s.buttons[j].rect),
+          `${s.buttons[i].id} / ${s.buttons[j].id} do not touch`,
+        ).toBeGreaterThan(0);
       }
     }
     expect(button(s, 'back').rect.width).toBeGreaterThanOrEqual(44);
@@ -395,12 +412,21 @@ test.describe('grooming on the tablet', () => {
       await ghost(page).waitFor({ state: 'visible' });
       if (how === 'tool') await btn(page, 'dandy').tap();
       else if (how === 'drag') {
+        // a finger goes down in the picture and drags while the game still strokes
         const finger = await createFinger(page);
-        const b = centreOf(await btn(page, 'dandy').boundingBox());
-        await finger.down(b.x, b.y);
+        await finger.down(p.x + 30, p.y + 30);
+        for (let i = 1; i <= 4; i++) await finger.move(p.x + 30 + i * 12, p.y + 30);
+        expect((await snap(page)).ghostBusy, 'the game stops at once').toBe(false);
         await finger.up();
       } else await btn(page, 'back').tap();
-      await expect(ghost(page), `${how}: the symbol is gone`).toBeHidden({ timeout: 700 });
+      if (how !== 'drag') {
+        expect((await snap(page)).ghostBusy, `${how}: the game stops at once`).toBe(false);
+      }
+      // a finger in the picture shows the symbol of the held item again, so only the other cases
+      // check that it is gone
+      if (how !== 'drag') {
+        await expect(ghost(page), `${how}: the symbol is gone`).toBeHidden({ timeout: 700 });
+      }
       await settled(page);
       expect(await strokesOf(page, 'curry', 'neckShoulder'), `${how}: stays done`).toBe(STROKES);
       if (how === 'back') break;
@@ -512,6 +538,7 @@ test.describe('grooming on the tablet', () => {
     await wipe(page, await spotAt(page, 'hoofFL'), 1);
     await settled(page);
     expect(await hoof(), 'a stroke lifts the hoof').toBe('hoofFL');
+    await wait(500); // the hoof finishes rising before the next wipe aims at it
     // it stays up over more strokes and a pause
     await wipe(page, await spotAt(page, 'hoofFL'), 1);
     await settled(page);
@@ -549,7 +576,7 @@ test.describe('grooming on the tablet', () => {
     expect(watch.errors).toEqual([]);
   });
 
-  test('the blanket: the curry comb and the body brush take it off, the other tools leave it', async ({
+  test('the blanket: the curry comb takes it off with a stroke, the other tools leave it', async ({
     page,
   }) => {
     test.setTimeout(300_000);
@@ -575,6 +602,74 @@ test.describe('grooming on the tablet', () => {
     await settled(page);
     expect((await horseOf(page)).blanketVisible, 'a stroke of the curry comb').toBe(false);
     expect((await stored(page)).blanket).toBe(false);
+    expect(watch.errors).toEqual([]);
+  });
+
+  for (const [how, save] of [
+    ['a tap of the body brush', saveOf({ blanket: true })],
+    ['a stroke of the body brush', saveOf({ blanket: true })],
+    ['a tap of the body brush on a clean horse', saveOf({ grooming: null, blanket: true })],
+  ]) {
+    test(`the blanket: ${how} takes it off`, async ({ page }) => {
+      test.setTimeout(300_000);
+      const watch = watchPage(page);
+      await startGroom(page, save);
+      expect((await horseOf(page)).blanketVisible).toBe(true);
+      await chooseTool(page, 'body');
+      expect((await horseOf(page)).blanketVisible, 'choosing the tool is not enough').toBe(true);
+      if (how.startsWith('a stroke')) await wipe(page, await spotAt(page, 'croup'), 1);
+      else await tapSpot(page, 'croup');
+      await settled(page);
+      expect((await horseOf(page)).blanketVisible, how).toBe(false);
+      expect((await stored(page)).blanket).toBe(false);
+      expect(watch.errors).toEqual([]);
+    });
+  }
+
+  test('the hoof pick: the symbol of the game follows the lifted hoof, a wipe in one go counts every stroke', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const watch = watchPage(page);
+    await startGroom(page);
+    await chooseTool(page, 'hoofPick');
+    const reach = 0.06 * 768 + 4;
+    const p = await spotAt(page, 'hoofFL');
+    await page.touchscreen.tap(p.x, p.y);
+    await ghost(page).waitFor({ state: 'visible' });
+    await page.waitForFunction(
+      () => window.__zhfTest.stable()?.horses.find((h) => h.box === 1)?.hoof === 'hoofFL',
+      null,
+      WAIT,
+    );
+    const now = await spotAt(page, 'hoofFL');
+    expect(now.y, 'the hoof is up').toBeLessThan(p.y);
+    let seen = 0;
+    for (let i = 0; i < 4; i++) {
+      await wait(150);
+      if (!(await snap(page)).ghostBusy) break;
+      const c = await ghostCentre(page);
+      const at = await spotAt(page, 'hoofFL');
+      expect(Math.hypot(c.x - at.x, c.y - at.y), 'the pick works at the hoof').toBeLessThanOrEqual(
+        reach,
+      );
+      seen += 1;
+    }
+    expect(seen, 'the symbol was seen at work').toBeGreaterThan(0);
+    await settled(page);
+    expect(watch.errors).toEqual([]);
+  });
+
+  test('the hoof pick: a wipe in one go counts every stroke although the hoof lifts away', async ({
+    page,
+  }) => {
+    test.setTimeout(300_000);
+    const watch = watchPage(page);
+    await startGroom(page);
+    await chooseTool(page, 'hoofPick');
+    await wipe(page, await spotAt(page, 'hoofFL'), STROKES);
+    await settled(page);
+    expect(await strokesOf(page, 'hoofPick', 'hoofFL'), 'one wipe, all strokes').toBe(STROKES);
     expect(watch.errors).toEqual([]);
   });
 

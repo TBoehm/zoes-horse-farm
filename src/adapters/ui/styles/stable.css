@@ -459,13 +459,19 @@
    greyed-out look); done: a round tick mark at the top right; all marks lie inside the button */
 .stable-slot-strip[data-selection='groom'] > .stable-btn[data-suggested='true'] {
   outline: 4px double var(--c-brand);
-  outline-offset: -7px;
+  outline-offset: 1px;
+}
+
+/* the keyboard focus ring wins over the suggested outline */
+.stable-slot-strip[data-selection='groom'] > .stable-btn:focus-visible {
+  outline: 4px solid var(--c-focus);
+  outline-offset: 2px;
 }
 
 .stable-slot-strip[data-selection='groom'] > .stable-btn[data-suggested='true']::before {
   content: '';
   position: absolute;
-  top: 3px;
+  top: 0;
   left: 50%;
   width: 0;
   height: 0;

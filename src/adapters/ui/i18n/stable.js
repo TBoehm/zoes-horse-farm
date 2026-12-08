@@ -69,10 +69,10 @@ export default {
 
     // STA-019: grooming
     'stable.item.curry': 'Striegel',
-    'stable.item.dandy': 'Wurzelbürste',
-    'stable.item.body': 'Kardätsche',
+    'stable.item.dandy': 'Wurzel\u00ADbürste',
+    'stable.item.body': 'Kar\u00ADdätsche',
     'stable.item.sponge': 'Schwamm',
-    'stable.item.comb': 'Mähnenkamm',
+    'stable.item.comb': 'Mähnen\u00ADkamm',
     'stable.item.hoofPick': 'Hufkratzer',
 
     // STA-020: box and after the ride

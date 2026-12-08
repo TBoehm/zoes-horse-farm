@@ -487,6 +487,12 @@ describe('snapshotStable (STA-016a)', () => {
     expect(snapshotStable(i, d).settled).toBe(false);
   });
 
+  it('reports whether the hand of the game is in motion', () => {
+    expect(snapshotStable(info({ ghostBusy: true }), debug()).ghostBusy).toBe(true);
+    expect(snapshotStable(info({ ghostBusy: false }), debug()).ghostBusy).toBe(false);
+    expect(snapshotStable(info(), debug()).ghostBusy).toBe(false);
+  });
+
   it('stays settled with a raised hoof, a wet coat and an idle horse', () => {
     const d = debug({
       horses: { 1: { saddled: false, blanketVisible: false, wet: true, hoof: true } },

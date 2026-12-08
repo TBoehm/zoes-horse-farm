@@ -35,9 +35,20 @@ export function toolStates(view, held) {
  */
 export function tapStrokes(grooming, tool, spot) {
   if (grooming === null || grooming === undefined) return 1;
-  const value = grooming?.[tool]?.[spot];
+  const value = grooming[tool]?.[spot];
   const have = Number.isFinite(value) && value > 0 ? value : 0;
   return Math.max(1, TUNING.stable.strokesPerSpot - have);
+}
+
+/**
+ * The screen point the symbol of the game works at on a tap. A hoof moves up when the hoof pick hits
+ * it, so for the hooves the point follows the spot (`scene.spotPoints`) and falls back to the world
+ * point of the tap; every other spot keeps the world point of the tap.
+ * @returns {() => { x: number, y: number, visible?: boolean }}
+ */
+export function ghostPointOf(scene, box, spot, point) {
+  const follows = HOOVES.includes(spot) && typeof scene.spotPoints === 'function';
+  return () => scene.project((follows && scene.spotPoints(box)?.[spot]) || point);
 }
 
 /**
@@ -67,6 +78,7 @@ export function createSelection(deps) {
   let lastHeld = null;
   let raised = null; // the hoof this file raised
   let raisedBox = null; // the box of that horse
+  let sticky = null; // the hoof a running wipe of the hoof pick cleans; it lifts when the wipe ends
 
   const heldTool = () => {
     const { held } = deps.flow.state();
@@ -88,6 +100,7 @@ export function createSelection(deps) {
     if (held === lastHeld) return;
     lastHeld = held;
     deps.ghost.cancel();
+    sticky = null;
     setHoof(hoofAfter(raised, { type: 'tool', held }));
   }
 
@@ -119,18 +132,31 @@ export function createSelection(deps) {
 
   function onGesture(type, event) {
     const tool = heldTool();
+    if (type === 'drop' || type === 'cancel') {
+      // the hoof lifts when the wipe ends: lifting it under the finger would make the rest of the
+      // drag miss it (the stroke gesture counts a stroke only while the target stays the same)
+      if (type === 'drop' && sticky !== null) {
+        setHoof(hoofAfter(raised, { type: 'hit', tool: HOOF_TOOL, spot: sticky }));
+      }
+      sticky = null;
+      refresh();
+      return;
+    }
     const target = tool && (type === 'stroke' || type === 'tap') ? spotOf(event) : null;
     if (target) {
       const { point, spot } = target;
       if (type === 'stroke') {
         deps.care.run({ type: 'groomStroke', tool, spot }, deps.box(), point);
+        if (tool === HOOF_TOOL && HOOVES.includes(spot)) sticky = spot;
+        else setHoof(hoofAfter(raised, { type: 'hit', tool, spot }));
       } else {
+        sticky = null;
         // read before the care changes the read model
         const strokes = tapStrokes(deps.horse()?.grooming, tool, spot);
-        deps.ghost.stroke(() => deps.scene.project(point), { strokes });
+        deps.ghost.stroke(ghostPointOf(deps.scene, deps.box(), spot, point), { strokes });
         deps.care.run({ type: 'groomSpot', tool, spot }, deps.box(), point);
+        setHoof(hoofAfter(raised, { type: 'hit', tool, spot }));
       }
-      setHoof(hoofAfter(raised, { type: 'hit', tool, spot }));
     }
     refresh();
   }
@@ -164,6 +190,7 @@ export function createSelection(deps) {
     close() {
       if (!opened) return;
       deps.ghost.cancel();
+      sticky = null;
       setHoof(hoofAfter(raised, { type: 'close' }));
       for (const off of offs) off?.();
       offs = [];
