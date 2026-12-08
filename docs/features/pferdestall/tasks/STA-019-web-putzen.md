@@ -214,6 +214,33 @@ zeigen, die sich klar unterscheiden müssen: Vorschlag, gewählt, fertig.
 | 568 × 320 Pixel im Querformat | alle Buttons ohne Scrollen sichtbar; alle Körperstellen frei | Passen die Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten |
 
 ## Akzeptanzkriterien
+
+> Umstellung der Browser-Tests (Entscheid des Users 2026-12-08, CLAUDE.md „Browser-Tests sind die
+> Ausnahme"): `tests/smoke/stable-groom.spec.js` behält nur, was ein Unit-Test nicht belegen kann
+> (Maße und Lage in px, Reihenfolge auf dem Bildschirm und Esc-Taste; Spiel-Striche enden beim
+> echten Fingerdruck; Ziehen ab Button mit Maus und Finger ohne Scrollen und Zoomen; Symbol folgt dem
+> angehobenen Huf; Durchlauf nur mit Antippen mit Zeitmessung und Klang über den echten
+> Audio-Dienst; Durchlauf nur mit der Maus; Stand nach Neuladen; Marken von Box 3 nach Box 1; die 14
+> Stellen in Sicht; Telefon 568 × 320). Wo ein Akzeptanzkriterium unten „Nachweis: Smoke
+> stable-groom.spec.js" nennt und dieser Test entfallen ist, belegen es jetzt diese Unit-Tests:
+> Buttons, Marken, nichts gewählt, Vorschlag, Texte: `selections/groom.test.js` („open: six buttons
+> …", „open chooses nothing", „toolStates", „the label stays the same …") und `stable-hud.test.js`
+> („relabel of the HUD …", ausgegraut); Zuordnung Werkzeug-Stelle, „fertig" nach der letzten Stelle:
+> `hit-volumes.test.js`, `care.test.js` (`groomSpot`, `toolDone`), `grooming.test.js`
+> (`suggestedTool`); freie Reihenfolge und Reaktionen: `care.test.js` („reaches the same end state in
+> any order …"), `reactions.test.js`, `care-runner.test.js`; Antippen erledigt die Stelle sofort, das
+> Symbol streicht, neues Antippen springt: `groom.test.js` („strokes and taps", auch „a second tap
+> while the symbol still strokes …"), `drag-ghost.test.js`, `stroke-gesture.test.js`,
+> `pointer-surface.test.js`; Spiel-Striche enden bei Werkzeugwechsel und „Zurück": `groom.test.js`,
+> `stable-flow.test.js`; Striche, Schmutz, Klang mit der Maus: `stroke-gesture.test.js`,
+> `care.test.js`, `reactions.test.js`, `audio.test.js` („stable sounds") und `audio-wiring.test.js`
+> („the saved settings reach the audio service"); Huf: `groom.test.js` („the hoof", „one wipe on a
+> hoof"), `hit-volumes.test.js`; Decke: `care.test.js` („blanket while grooming"),
+> `stable-service.test.js`, `stable-horses.test.js`; sauberes Pferd und letztes Bedürfnis:
+> `groom.test.js` („a clean horse …"), `care.test.js`, `stable-service.test.js` (Zähler +1 genau
+> einmal), `reactions.test.js`; je Pferd eigener Stand: `stable-service.test.js` („grooming one horse
+> leaves the grooming of another horse unchanged").
+
 Jedes Kriterium nennt seinen Nachweis (Review-Runde 2 der Umplanung, 2026-12-06). Smoke-Tests
 lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich dazu. Gemessene Zahlen
 stehen im PR.
@@ -353,13 +380,13 @@ den Spielwerten kommen die Striche je Stelle und die Dauer eines Strichs, den da
   keiner braucht Scrollen, und keine Körperstelle aus Regel 19 ist von Buttons verdeckt (Regel 36;
   Nachweis: Smoke stable-groom.spec.js bei 568 × 320 über buttons und spots im Testhaken).
 
-Nachweise im Einzelnen (STA-019, umgesetzt): Die Smoke-Datei `tests/smoke/stable-groom.spec.js`
-hat je einen Test für Buttons und Texte, Zuordnung und „fertig", freie Reihenfolge, Tipp und
-neuer Tipp, Abbruch der Spiel-Striche, Striche mit der Maus, Ziehen ab Button (Maus und Finger),
-Klang (stumm / Lautstärke), Huf, Decke, sauberes Pferd, letztes Bedürfnis, Durchlauf nur mit
-Antippen (Zeitmessung), Durchlauf nur mit der Maus, Stand behalten (Neuladen), je Pferd,
-Erreichbarkeit der 14 Stellen und das Telefon (568 × 320). Die reinen Teile (`toolStates`,
-`tapStrokes`, `hoofAfter`, Dauer-Rechnung, Texte, Huf mit nachgestellter Szene) belegt
+Nachweise im Einzelnen (STA-019, umgesetzt; umgestellt 2026-12-08): Die Smoke-Datei
+`tests/smoke/stable-groom.spec.js` hat nur noch je einen Test für Maße und Esc der Buttons, das Ende
+der Spiel-Striche beim Fingerdruck, Ziehen ab Button (Maus und Finger), das Symbol am angehobenen
+Huf, Durchlauf nur mit Antippen (Zeitmessung, Klang, Zähler), Durchlauf nur mit der Maus, Stand
+behalten (Neuladen), die Marken je Pferd, Erreichbarkeit der 14 Stellen und das Telefon
+(568 × 320). Alles andere belegen Unit-Tests (siehe Hinweis unter „Akzeptanzkriterien"): die reinen
+Teile (`toolStates`, `tapStrokes`, `hoofAfter`, Dauer-Rechnung, Texte, Huf mit nachgestellter Szene)
 `selections/groom.test.js`.
 
 ## Links
@@ -390,16 +417,16 @@ Erreichbarkeit der 14 Stellen und das Telefon (568 × 320). Die reinen Teile (`t
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
   `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020.
 - Hufkratzer: Ein Zug über einen Huf zählt alle Striche für diesen Huf, auch wenn der Huf nach dem
-  ersten Strich nach oben wandert (Entscheid Review-Runde 1, 2026-12-08, Variante a; Test in `groom.test.js`,
-  Smoke `stable-groom.spec.js`). Das Symbol des Spiels folgt beim Antippen dem angehobenen Huf.
+  ersten Strich nach oben wandert (Entscheid Review-Runde 1, 2026-12-08, Variante a; Tests in `groom.test.js`
+  „one wipe on a hoof", `stroke-gesture.test.js`; der Smoke-Test dazu entfiel mit der Umstellung der Browser-Tests). Das Symbol des Spiels folgt beim Antippen dem angehobenen Huf.
 - Review-Runde 2 (2026-12-08): Schmutz-Optik (STA-010, nicht dieses Ticket): ein ganz schmutziges Pferd
   wirkt gleichmäßig braun, saubere Stellen zeigen eine harte Kante zur Nachbarstelle; Vorschlag:
   kräftigere Schlammflecken bei `freshGrooming` und weicher Übergang. Zoe schaut am Tablet.
 - Review-Runde 2: Das Wort „Kardätsche" bricht bei 64 px nach „Kar-"; der Haken „fertig" berührt beim
   Hufkratzer-Symbol die Klinge. Beides Geschmacksfragen für Zoe (Haken evtl. 2 px weiter in die Ecke).
 - (Koordinator-Entscheid 2026-12-08) Review-Runde 3 meldete einen offenen major (der Nachweis, dass
-  Ziehen während der Spiel-Striche sofort wirkt, fehlte); behoben im Smoke `stable-groom.spec.js` und
-  mit einer Mutations-Probe belegt.
+  Ziehen während der Spiel-Striche sofort wirkt, fehlte); behoben im Smoke `stable-groom.spec.js`
+  („a drag in the picture ends the strokes of the game at once …") und mit einer Mutations-Probe belegt.
 - Der Smoke `stable-pet.spec.js` P2 war auf diesem Zweig rot, weil er den Mund zu einem festen
   Zeitpunkt las; seit der CI-Korrektur der Zeit-Smokes (wartet auf Bewegung oder Ruhe) läuft er hier
   in jedem Lauf grün, eine Ursache in den Änderungen von STA-019 fand sich nicht.
@@ -422,7 +449,7 @@ Erreichbarkeit der 14 Stellen und das Telefon (568 × 320). Die reinen Teile (`t
 
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: alle Tests von Smoke
-  stable-groom.spec.js und Unit-Test selections/groom.test.js grün im Gate full vom 2026-12-08)
+  stable-groom.spec.js und der Unit-Tests selections/groom.test.js, care.test.js, stable-service.test.js u. a. grün im Gate full vom 2026-12-08, umgestellt 2026-12-08)
 - [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Gate full 2026-12-08 mit Lint,
   Format, Unit-Tests und Build grün und dem Smoke ohne Befund in STA-019; ein Zeitlimit des
   Fahr-Bots in `profile.spec.js` unter Last war allein erneut grün; Review: 3 Runden, der letzte

@@ -281,6 +281,26 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 | Sicherheitsabfrage „Fortschritt löschen" | wie in STA-022a | wie in STA-022a |
 
 ## Akzeptanzkriterien
+
+> Umstellung der Browser-Tests (Entscheid des Users 2026-12-08): `tests/smoke/stable-move-in.spec.js`
+> behält nur, was ein Unit-Test nicht belegen kann (S1 und S2 im echten Ritt mit Lage der Einblendung
+> und Laufen des Pferdes, S3 Lage der Knöpfe der Ergebnisse bei 640 × 400, 1280 × 800, Tablet und
+> Telefon, S8 und S8b echte Pflege im Stall und Lage der Einblendung zum Willkommenstext, S9 echter
+> Hufwurf-Lauf und Zeichen nach „Reiten", S10 Sequenz mit echter Bewegung und Tasten, S11 Neuladen,
+> S12 Verlust des 3D-Bildes, dazu der Test „delete progress …" für S7). Wo ein Akzeptanzkriterium
+> unten Smoke S4, S5 oder S6 nennt, belegen es jetzt diese Unit-Tests: S4/S5 (keine Zeile, kein
+> Zeichen, keine erneute Ankündigung): `stable-service.test.js` („a second call finds nothing new
+> and saves nothing …"), `ride-session.test.js`, `courses/screens.test.js` (Zeile nur bei neuen
+> Pferden), `menu.test.js` („no mark once the horse has moved in", „the entry \"stable\" carries the
+> mark …"), `stable-save.test.js`; S6 (alle acht Boxen belegt, keine Ankündigung beim 16.
+> versorgten Pferd): `stable-service.test.js` („all eight boxes taken and noted: the action that
+> reaches 16 reports no new horse"), `roster.test.js`; Texte der Zeile und der Einblendung (S1, S2,
+> S3, S8): `courses/screens.test.js`, `announce-toast.test.js`, `i18n/stable.test.js`; Weg ohne
+> Einzug (S8, S9): `stable-flow.test.js` („switching horses, the editor and the ride choice trigger
+> no move-in", „back during a run cancels it …"); Sequenz ohne Buttons, Text, Klang einmal (S10):
+> `stable-layout.test.js`, `stable-hud.test.js`, `move-in.test.js`, `reactions.test.js`,
+> `stable-flow.test.js`.
+
 ### Ankündigung beim Reiten
 - [x] Wird eine Einzugs-Bedingung mit einem beendeten Ritt erfüllt (Parcours 1, 3 oder 5 beendet,
   oder 3 bzw. 6 Auszeichnungen durch eine Auszeichnung „bei Rittende"), kündigt die Ergebnisanzeige

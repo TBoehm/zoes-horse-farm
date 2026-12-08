@@ -119,6 +119,22 @@ Architektur.
 | Sicherheitsabfrage „Fortschritt löschen" | bisherige Frage, ergänzt um den Satz, dass die anderen Pferde ausziehen; „Löschen", „Abbrechen" | unverändert: „Löschen" rot, „Abbrechen" hell mit Rahmen; bei 568 × 320 Pixeln vollständig sichtbar |
 
 ## Akzeptanzkriterien
+
+> Umstellung der Browser-Tests (Entscheid des Users 2026-12-08): `tests/smoke/stable-move-in.spec.js`
+> behält nur, was ein Unit-Test nicht belegen kann (der echte Start mit zwei Einzügen in
+> Reihenfolge über das Menü, echtes Neuladen im Editor und in der Sequenz, Fortschritt löschen und
+> neu verdienen über mehrere Bildschirme, die Sequenz mit echter 3D-Bewegung und Tasten, Verlust des
+> 3D-Bildes). Wo ein Akzeptanzkriterium unten „Nachweis: Smoke stable-move-in.spec.js" nennt und der
+> Test entfallen ist, belegen es jetzt diese Unit-Tests: Reihenfolge, Ziel des Einstiegs
+> (`toStable`, `courseBack`) und Einzug vor dem Ziel: `stable-flow.test.js` („move-ins run in
+> ascending order …", „the goal after the move-ins is the entry target …", „the moveIn effect is
+> created …"); Vorgaben der Box und Namen am Schild: `boxes.test.js`, `stable-service.test.js`
+> („moveIn gives the box its default horse …"), `box-signs.test.js`, `appearance-editor.test.js`,
+> `stable-horses.test.js`; nicht noch einmal und nach Neuladen: `stable-service.test.js`
+> („keeps a box in metBoxes …"), `stable-save.test.js` („a moved-in horse has its defaults after a
+> reload …"); Bedingung im freien Ritt, Zeichen am Menü: `ride-session.test.js`, `roster.test.js`,
+> `menu.test.js`.
+
 ### Bedingungen ohne Ankündigung
 - [x] Die Pferde zu Bedingungen, die erfüllt waren, bevor der Stall sichtbar wurde, ziehen beim
   ersten Öffnen des Stalls ein, in Reihenfolge der Box-Nummer; das gilt für jeden bestehenden
