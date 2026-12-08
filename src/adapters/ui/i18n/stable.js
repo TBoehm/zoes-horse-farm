@@ -76,6 +76,12 @@ export default {
     'stable.item.hoofPick': 'Hufkratzer',
 
     // STA-020: box and after the ride
+    'stable.item.fork': 'Ausmisten',
+    'stable.item.straw': 'Einstreuen',
+    'stable.item.dryWalk': 'Trocken\u00ADführen',
+    'stable.item.wash': 'Abspritzen',
+    'stable.item.blanketOn': 'Decke auf',
+    'stable.item.blanketOff': 'Decke ab',
 
     // STA-021: ride choice
     'stable.ride.title': 'Wie möchtest du reiten?',
@@ -167,6 +173,12 @@ export default {
     'stable.item.hoofPick': 'Hoof pick',
 
     // STA-020: box and after the ride
+    'stable.item.fork': 'Muck out',
+    'stable.item.straw': 'Fresh straw',
+    'stable.item.dryWalk': 'Walk dry',
+    'stable.item.wash': 'Hose down',
+    'stable.item.blanketOn': 'Blanket on',
+    'stable.item.blanketOff': 'Blanket off',
 
     // STA-021: ride choice
     'stable.ride.title': 'How do you want to ride?',

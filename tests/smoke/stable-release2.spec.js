@@ -83,21 +83,11 @@ async function expectGreyedOut(page, id) {
 }
 
 // One block per selection: the ticket that fills the file removes only its own block (STA-018 feed,
-// STA-019 groom, STA-020 box and afterRide).
+// STA-019 groom; STA-020 removed those of box and afterRide).
 test.describe('release 2: selections that are not there yet', () => {
   test('"Feed" is greyed out and opens nothing', async ({ page }) => {
     test.setTimeout(150_000);
     await expectGreyedOut(page, 'feed');
-  });
-
-  test('"Box" is greyed out and opens nothing', async ({ page }) => {
-    test.setTimeout(150_000);
-    await expectGreyedOut(page, 'box');
-  });
-
-  test('"After ride" is greyed out and opens nothing', async ({ page }) => {
-    test.setTimeout(150_000);
-    await expectGreyedOut(page, 'afterRide');
   });
 });
 

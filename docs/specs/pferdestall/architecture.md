@@ -1592,7 +1592,10 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   „Zurück" (R6). In den Ansichten `moveIn` und `help` zeigt das HUD keine Buttons (kein „Zurück",
   keine Pfeile, keine sieben Buttons, kein Platz für den ?-Button); sichtbar ist dort nur, was
   `move-in.js` bzw. `stable-help.js` in ihren Platz legen. In `editor` zeigt das HUD ebenfalls
-  keine eigenen Buttons, in `rideChoice` nur „Zurück".
+  keine eigenen Buttons, in `rideChoice` nur „Zurück". Während eines Ablaufs (`run`) zeigt das HUD
+  wie bei offener Auswahl „Zurück", Name und Bedürfnis-Symbole, auf allen Geräten; die Buttons der
+  Auswahl „Nach dem Ritt" bleiben sichtbar und wirken nicht (R22; Entscheidung STA-020,
+  2026-12-08; bis dahin zeigte das HUD im Ablauf keinen Button).
 - Laden: Schlägt `useScene('stable')` fehl oder geht die 3D-Darstellung hinter dem Schleier
   verloren, erscheint die Hinweis-Ebene wie bei jedem Verlust (R10); das Kind bleibt nie hinter
   dem Schleier hängen.
@@ -1826,6 +1829,27 @@ die feste Schnittstelle bleibt unverändert):
 - Ein Druck auf einen Werkzeug-Button und `close()` beenden einen Spiel-Strich (`ghost.cancel()`);
   `care.cancel()` ruft die Datei nicht. Striche zählen unabhängig von `care.busy`.
 
+Festlegungen zu Box und Nach dem Ritt (STA-020, Mini-Spec
+`docs/specs/pferdestall/STA-020-box-nach-dem-ritt.md`; additiv zum Vertrag oben, keine Änderung
+der festen Schnittstellen):
+
+- Kennungen: `selections/box.js` `fork`, `straw`; `selections/after-ride.js` `dryWalk`, `wash`,
+  `blanket` (Symbol und Text `stable.item.blanketOn|blanketOff` zeigen, was der Tipp tut). Texte
+  `stable.item.{fork,straw,dryWalk,wash,blanketOn,blanketOff}` im Abschnitt STA-020.
+- Gewähltes Item: `aria-pressed` am Button; Markierung (nicht nur Farbe) per CSS im Abschnitt
+  STA-020. Einstreuen ist ausgegraut, solange `HorseView.canBedDown` falsch ist, und nur dann bei
+  der Zeiger-Fläche als Start eines Ziehens angemeldet (sonst sendete der Bildschirm `pick`).
+- Box: Treffer `bedding` der Box des Zustands; `tap` → zwei Striche des Symbols und `care.run` mit
+  Trefferpunkt; beim Ziehen wirkt nur der erste Strich eines Drucks. Buttons werden nie entfernt,
+  nur umgestellt (`setDisabled`, `setLabelKey`, Symbol im Element getauscht).
+- Ablauf: `care.run({ type: kind })` → `runStart` → `scene.play`; `wash` verbindet `onJet` mit
+  `waterOn`/`waterOff`; `done` → `runEnd` (falls noch laufend), dann `care.runEnded()`, nach einem
+  Verlust erst bei `restored`. `close()` lässt einen Ablauf laufen; beendet wird er nur über den
+  Effekt `cancelRun` (→ `cancel()` des Ablaufs), über `back` bei `lost` oder `dispose()`; nie über
+  `care.cancel()` (löscht die aufgeschobene zufriedene Reaktion). Im Ablauf sind die drei Buttons
+  ausgegraut.
+- `stable-hud.js`: STA-020 ändert in `hudPlan` nur den Fall „Ablauf" (siehe „Aufbau").
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,
@@ -2006,7 +2030,8 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
   nur die Übergabe von `ridingUnit` an die Ritt-Sitzung, danach STA-015, danach STA-021, danach
   STA-022b), `stable-screen.js` (STA-016a, danach STA-016b; spätere Tickets füllen nur ihre feste
   Datei), `stable-pointer.js`, `care-runner.js`, `reactions.js` und `drag-ghost.js` (je STA-016a,
-  danach STA-016b), `selections.js` (nur STA-016b), `main.js` (nie parallel; in Welle 3 STA-016a mit
+  danach STA-016b), `selections.js` (nur STA-016b), `stable-hud.js` (STA-016a, danach STA-020 nur
+  `hudPlan` im Ablauf), `main.js` (nie parallel; in Welle 3 STA-016a mit
   der Registrierung des Stall-Bildschirms, danach STA-021),
   `view3d/stable/{layout,props,bedding,particles,stable-scene,stable-budget}.js` und `quality.js`
   (`estimateStableMB`): STA-012, STA-025a, STA-025b, STA-013a, dann STA-014a und STA-011 (STA-011
