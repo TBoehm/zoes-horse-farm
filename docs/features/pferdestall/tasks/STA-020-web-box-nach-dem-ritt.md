@@ -1,7 +1,7 @@
 ---
 id: STA-020
 title: Box und Nach dem Ritt – Ausmisten, Einstreuen, Trockenführen, Abspritzen, Decke
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -457,6 +457,14 @@ stehen im PR.
   Seite wirklich einzufrieren: CDP `Page.setWebLifecycleState` hielt in Headless-Chromium
   `requestAnimationFrame` nicht an. Ein echter Hintergrund-Wechsel am Gerät bleibt Handprobe.
 
+- Abweichung (2026-12-08, Review-Runde 1): Der Test W6 in `tests/smoke/stable-selections.spec.js`
+  (STA-016b) erwartet in vier Listen nun zusätzlich `'sweaty'` (Zeilen um 277-337). Grund: Mit
+  `available: true` für „Nach dem Ritt" zeigt der Stall das Bedürfnis (R38). Nicht abgeschwächt,
+  nur angepasst; steht in der Mini-Spec unter Files und im PR-Text, der Koordinator achtet beim
+  Merge mit STA-018/STA-019 auf dieselben Zeilen.
+- Zu klären durch die Optik-Abnahme: DE-Texte „Trocken­führen" (weicher Trennstrich), „Decke auf"/„Decke ab"
+  und die Markierung des gewählten Items (neutraler Hintergrund, Akzent als innerer Ring).
+
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
 - [x] Fachlichkeit geplant; UI designt oder "kein UI"
@@ -470,6 +478,6 @@ stehen im PR.
 
 ## Definition of Done
 - [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [x] Quality Gates grün (fünf Gates, 2026-12-08); Review durch den Koordinator steht aus
+- [ ] Quality Gates grün, Review ohne blocker/major
 - [x] Konzept/Doku nachgezogen
 - [ ] PR/MR gemerged

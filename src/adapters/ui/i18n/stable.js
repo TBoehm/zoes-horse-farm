@@ -72,10 +72,10 @@ export default {
     // STA-020: box and after the ride
     'stable.item.fork': 'Ausmisten',
     'stable.item.straw': 'Einstreuen',
-    'stable.item.dryWalk': 'Trockenführen',
+    'stable.item.dryWalk': 'Trocken\u00ADführen',
     'stable.item.wash': 'Abspritzen',
-    'stable.item.blanketOn': 'Decke auflegen',
-    'stable.item.blanketOff': 'Decke abnehmen',
+    'stable.item.blanketOn': 'Decke auf',
+    'stable.item.blanketOff': 'Decke ab',
 
     // STA-021: ride choice
     'stable.ride.title': 'Wie möchtest du reiten?',

@@ -5,8 +5,14 @@
 // L8 and L17). Chromium only (WebGL). The tablet (1024 x 768) is the target device; 568 x 320 is the
 // phone that must keep working.
 import { expect, test } from '@playwright/test';
-import { openGame, setTabHidden, sfxCounts, storeSection, watchPage } from './helpers.js';
-import { createFinger } from './helpers.js';
+import {
+  createFinger,
+  openGame,
+  setTabHidden,
+  sfxCounts,
+  storeSection,
+  watchPage,
+} from './helpers.js';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL');
 
@@ -285,18 +291,22 @@ test.describe('the box selection on the tablet', () => {
     expect(s.held).toBe('fork');
     expect(boxOf(s).state).toBe('mucked');
     expect((await stored(page)).boxState).toBe('mucked');
-    // B13: the straw is chosen at once and a tap works before everything has settled
-    await press(page, 'straw');
-    await heldIs(page, 'straw');
-    // B11: with the straw chosen a drag in the picture beds down
-    await finger.down(bedding.x - 80, bedding.y);
+    // B11, B12: the straw is enabled now; a drag that starts on its button chooses it and beds
+    // down on the way over the bedding, and the page neither scrolls nor zooms
+    expect(button(s, 'straw').disabled).toBe(false);
+    const straw = await centre('straw');
+    await finger.down(straw.x, straw.y);
+    await finger.move(bedding.x - 80, bedding.y);
     for (let i = 0; i < 4; i++) {
       await finger.move(bedding.x + 80, bedding.y + (i % 2) * 8);
       await finger.move(bedding.x - 80, bedding.y - (i % 2) * 8);
     }
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
+    expect(await page.evaluate(() => window.visualViewport.scale)).toBe(1);
     await finger.up();
     await settled(page);
     s = await snap(page);
+    expect(s.held).toBe('straw');
     expect(boxOf(s).state).toBe('clean');
     expect((await stored(page)).boxState).toBe('clean');
     expect(watch.errors).toEqual([]);
@@ -334,17 +344,21 @@ test.describe('the box selection on the tablet', () => {
     });
   }
 
-  test('B15: with the sound off the straw makes no sound', async ({ page }) => {
-    test.setTimeout(240_000);
-    await openClose(page, saveOf({ boxState: 'mucked' }, { settings: { sfxMuted: true } }));
-    await openSelection(page, 'box');
-    await press(page, 'straw');
-    await heldIs(page, 'straw');
-    const before = await sfx(page, 'straw');
-    await tapBedding(page);
-    expect(boxOf(await snap(page)).state).toBe('clean');
-    expect(await sfx(page, 'straw')).toBe(before);
-  });
+  for (const settings of [{ sfxMuted: true }, { sfxVolume: 0 }]) {
+    test(`B15: with the sound off (${JSON.stringify(settings)}) the straw makes no sound`, async ({
+      page,
+    }) => {
+      test.setTimeout(240_000);
+      await openClose(page, saveOf({ boxState: 'mucked' }, { settings }));
+      await openSelection(page, 'box');
+      await press(page, 'straw');
+      await heldIs(page, 'straw');
+      const before = await sfx(page, 'straw');
+      await tapBedding(page);
+      expect(boxOf(await snap(page)).state).toBe('clean');
+      expect(await sfx(page, 'straw')).toBe(before);
+    });
+  }
 
   test('T1: the texts of the box in German and English, friendly and without a "!"', async ({
     page,
@@ -355,6 +369,14 @@ test.describe('the box selection on the tablet', () => {
     expect((await readTexts(page)).join('|')).toMatch(/Muck out.*Fresh straw/);
     await page.evaluate(() => window.__zhfTest.setLanguage('de'));
     expect((await readTexts(page)).join('|')).toMatch(/Ausmisten.*Einstreuen/);
+    await press(page, 'back');
+    await selectionIs(page, null);
+    await settled(page);
+    await openSelection(page, 'afterRide');
+    // the German words may carry a soft hyphen to wrap
+    expect((await readTexts(page)).join('|').replaceAll('\u00AD', '')).toMatch(
+      /Trockenführen.*Abspritzen.*Decke auf/,
+    );
     await page.evaluate(() => window.__zhfTest.setLanguage('en'));
   });
 });
@@ -369,9 +391,23 @@ test.describe('the box with the mouse', () => {
     const watch = watchPage(page);
     await openClose(page, NEEDY);
     await openSelection(page, 'box');
+    // B10 with the mouse: a drag that starts on the fork button chooses it and mucks out
+    const forkRect = button(await snap(page), 'fork').rect;
+    let { bedding } = (await snap(page)).anchors;
+    await page.mouse.move(forkRect.x + forkRect.width / 2, forkRect.y + forkRect.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(bedding.x - 80, bedding.y, { steps: 10 });
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.move(bedding.x + 80, bedding.y + (i % 2) * 8, { steps: 6 });
+      await page.mouse.move(bedding.x - 80, bedding.y - (i % 2) * 8, { steps: 6 });
+    }
+    await page.mouse.up();
+    await settled(page);
+    expect((await snap(page)).held).toBe('fork');
+    expect(boxOf(await snap(page)).state).toBe('mucked');
+    // B5, B6 with the mouse: a click
     await press(page, 'fork');
     await heldIs(page, 'fork');
-    let { bedding } = (await snap(page)).anchors;
     await page.mouse.click(bedding.x, bedding.y);
     await settled(page);
     expect(boxOf(await snap(page)).state).toBe('mucked');
@@ -433,6 +469,7 @@ test.describe('after the ride on the tablet', () => {
       const size = page.viewportSize();
       await openSelection(page, 'afterRide');
       const water = await sfx(page, 'water');
+      const whinny = await sfx(page, 'whinny');
       const cared = (await storeSection(page, 'stable')).caredCount;
       const started = Date.now();
       await press(page, kind);
@@ -454,7 +491,7 @@ test.describe('after the ride on the tablet', () => {
       expect(back.rect.width).toBeGreaterThanOrEqual(44);
       expect(back.rect.height).toBeGreaterThanOrEqual(44);
       // L5, L6: samples of the run
-      let sawFront = false;
+      let frontAlways = true;
       let mouthIn = 0;
       let samples = 0;
       let waterSeen = false;
@@ -463,19 +500,25 @@ test.describe('after the ride on the tablet', () => {
         if (s.run === null) break;
         samples += 1;
         expect(s.run).toBe(kind);
-        if (boxOf(s).front === true) sawFront = true;
+        // L5: the front of every box is shown while the horse is out
+        if (!s.boxes.every((b) => b.front === true)) frontAlways = false;
         if (inWindow(s.anchors.mouth, size)) mouthIn += 1;
         if ((await sfx(page, 'water')) > water) waterSeen = true;
+        // L20: no satisfied reaction while the run goes on
+        expect(await sfx(page, 'whinny'), 'L20: no whinny during the run').toBe(whinny);
         await wait(250);
       }
       const seconds = (Date.now() - started) / 1000;
       await testInfo.attach(`${kind}-seconds`, { body: String(seconds) });
-      // L4: a run of about 15 s of play time (the guide is 10 to 15 s) and it ends by itself
+      // L4: a run of about 15 s of play time (the guide is 10 to 15 s) and it ends by itself; the
+      // upper bound has 5 s of slack for a busy machine (18.4 s was seen with four builds at once)
       expect(seconds, 'duration of the run in seconds').toBeGreaterThanOrEqual(10);
-      expect(seconds, 'duration of the run in seconds').toBeLessThanOrEqual(30);
-      expect(sawFront, 'the front of the box was shown during the run').toBe(true);
+      expect(seconds, 'duration of the run in seconds').toBeLessThanOrEqual(20);
+      expect(frontAlways, 'the fronts of all boxes were shown during the run').toBe(true);
       expect(mouthIn / samples, 'the mouth stays in the picture').toBeGreaterThanOrEqual(0.8);
       expect(waterSeen, 'L7: water only with the wash').toBe(kind === 'wash');
+      // L20: the satisfied reaction follows the regular end
+      await expect.poll(() => sfx(page, 'whinny'), WAIT).toBe(whinny + 1);
       await settled(page);
       // L7: no water after the end
       const after = await sfx(page, 'water');
@@ -487,12 +530,13 @@ test.describe('after the ride on the tablet', () => {
       expect(ids(s)).toHaveLength(10);
       expect(boxOf(s).front, 'the front of the box is closed again').toBe(false);
       await expect(page.locator('[data-need="sweaty"]')).toHaveCount(0);
+      expect(horseOf(s).open).toEqual([]);
       if (kind === 'wash') {
         // L18: the coat is wet, then dries without input
         expect(horseOf(s).wet).toBeGreaterThan(0);
         await page.waitForFunction(() => window.__zhfTest.stable()?.horses[0]?.wet === 0, null, {
           polling: 500,
-          timeout: 90_000,
+          timeout: 40_000,
         });
       }
       expect(watch.errors).toEqual([]);
@@ -511,7 +555,10 @@ test.describe('after the ride on the tablet', () => {
     await press(page, 'wash');
     await runIs(page, 'wash');
     await expect.poll(() => sfx(page, 'water'), WAIT).toBeGreaterThan(0);
-    await press(page, 'back');
+    expect(await sfx(page, 'whinny'), 'L20: no whinny during the run').toBe(whinny);
+    // L13: a finger tap on the back button ends the run
+    const { rect: backRect } = button(await snap(page), 'back');
+    await page.touchscreen.tap(backRect.x + backRect.width / 2, backRect.y + backRect.height / 2);
     await runIs(page, null);
     const mark = await sfx(page, 'water');
     await wait(1000);
@@ -520,6 +567,9 @@ test.describe('after the ride on the tablet', () => {
     const s = await snap(page);
     expect(s).toMatchObject({ view: 'close', selection: null, run: null });
     expect(boxOf(s).front).toBe(false);
+    expect(ids(s)).toHaveLength(10); // L14: the seven buttons and the rest are back
+    expect(s.held).toBe('hand');
+    await expect(page.locator('[data-need="sweaty"]')).toHaveCount(0);
     expect(inWindow(s.anchors.mouth, page.viewportSize())).toBe(true);
     expect((await stored(page)).needs.sweaty).toBe(false);
     // L22: counted exactly once
@@ -688,33 +738,41 @@ test.describe('the blanket on the tablet', () => {
     expect(await label(page)).toBe('Blanket on');
     await reloadIntoClose(page);
     expect(horseOf(await snap(page)).blanketVisible).toBe(false);
-    // D4: no need changed
+    // D4: no need changed and nothing counted
     const after = await snap(page);
     expect(horseOf(after).open).toEqual(horseOf(before).open);
+    expect((await storeSection(page, 'stable')).caredCount).toBe(0);
     expect(watch.errors).toEqual([]);
   });
 
-  test('D2: the blanket of box 3 is seen from box 1 and the aisle', async ({ page }) => {
-    test.setTimeout(240_000);
-    await openClose(page, CLEAN);
-    await press(page, 'next');
-    await page.waitForFunction(() => window.__zhfTest.stable()?.box === 3, null, WAIT);
-    await settled(page);
-    await openSelection(page, 'afterRide');
-    await press(page, 'blanket');
-    await settled(page);
-    expect((await stored(page, 3)).blanket).toBe(true);
-    await press(page, 'back');
-    await selectionIs(page, null);
-    await press(page, 'prev');
-    await page.waitForFunction(() => window.__zhfTest.stable()?.box === 1, null, WAIT);
-    await settled(page);
-    expect(horseOf(await snap(page), 3).blanketVisible).toBe(true);
-    await page.keyboard.press('Escape');
-    await viewIs(page, 'aisle');
-    await settled(page);
-    expect(horseOf(await snap(page), 3).blanketVisible).toBe(true);
-  });
+  for (const graphicsLevel of ['high', 'low']) {
+    test(`D2: the blanket of box 3 is seen from box 1 and the aisle (graphicsLevel ${graphicsLevel})`, async ({
+      page,
+    }) => {
+      test.setTimeout(240_000);
+      await openClose(
+        page,
+        saveOf({ boxState: 'clean' }, { settings: { graphicsAuto: false, graphicsLevel } }),
+      );
+      await press(page, 'next');
+      await page.waitForFunction(() => window.__zhfTest.stable()?.box === 3, null, WAIT);
+      await settled(page);
+      await openSelection(page, 'afterRide');
+      await press(page, 'blanket');
+      await settled(page);
+      expect((await stored(page, 3)).blanket).toBe(true);
+      await press(page, 'back');
+      await selectionIs(page, null);
+      await press(page, 'prev');
+      await page.waitForFunction(() => window.__zhfTest.stable()?.box === 1, null, WAIT);
+      await settled(page);
+      expect(horseOf(await snap(page), 3).blanketVisible).toBe(true);
+      await page.keyboard.press('Escape');
+      await viewIs(page, 'aisle');
+      await settled(page);
+      expect(horseOf(await snap(page), 3).blanketVisible).toBe(true);
+    });
+  }
 
   test('D5: the wash takes the blanket off, the dry walk leaves it', async ({ page }) => {
     test.setTimeout(300_000);
@@ -732,6 +790,7 @@ test.describe('the blanket on the tablet', () => {
     await press(page, 'wash');
     expect((await stored(page)).blanket).toBe(false);
     await runIs(page, 'wash');
+    expect(horseOf(await snap(page)).blanketVisible, 'D5: off right after the tap').toBe(false);
     await press(page, 'back');
     await runIs(page, null);
     await settled(page);
