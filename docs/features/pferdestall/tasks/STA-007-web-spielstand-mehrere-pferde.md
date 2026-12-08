@@ -224,8 +224,7 @@ woher ihre Daten kommen.
 - [x] Kann der Browser nicht speichern, wirken alle Änderungen am Stall in der laufenden Sitzung
   weiter. Das Spiel bleibt bedienbar und zeigt den bekannten Hinweis einmal je Sitzung
   (SRT-Regel 46). (Nachweis: `stable-save.test.js` › „without a working storage the changes stay
-  in memory and the notice shows once (A18)"; Smoke `app.spec.js` › „saving blocked …: notice once
-  per session, app usable")
+  in memory and the notice shows once (A18)"; `notices.test.js` › „shows a message that the "OK" button removes"; Smoke `app.spec.js` › „saving blocked …: notice once per session, app usable" (Hinweis nach echtem Neuladen nicht erneut)
 
 ### Fehlerhafte Daten
 - [x] Sind die Stall-Daten teilweise unlesbar, startet das Spiel trotzdem. Lesbare Felder bleiben

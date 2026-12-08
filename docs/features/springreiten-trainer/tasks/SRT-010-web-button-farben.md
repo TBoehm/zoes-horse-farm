@@ -41,15 +41,14 @@ Kein Design-Werkzeug; Farben und Rollen laut Tabelle oben.
 ## Akzeptanzkriterien
 - [x] Alle Buttons zum Weitermachen (Hauptmenü-Einträge, „Los", „Weiter", „Nochmal", „Nächster
   Parcours", „Los geht's", „Okay") sind grün mit weißer Schrift (Regel 57). (Nachweis:
-  tests/smoke/colors.spec.js › main menu: every entry is green, none is red / name question / pause
-  menu / pre-start card and results screen follow the same colors / controls help)
+  Klassen und Bedeutung je Button in den Bildschirm-Unit-Tests (menu.test.js › every entry is drawn as a positive button; name-prompt.test.js; ride-screen.test.js › pause menu; courses/screens.test.js; help-panel.test.js › with toggle), gemeinsam über tests/support/button-roles.js; berechnete Farben: tests/smoke/colors.spec.js › main menu: every entry is green, none is red / name question / pause menu / pre-start card and results screen follow the same colors / controls help)
 - [x] Zurückhaltende Buttons („Zurück", „Abbrechen", „Überspringen", „Neu starten", „Zur Auswahl",
   „Einstellungen" in der Pause, Abbruch des Ritts) sind hell mit Rahmen (Regel 57). (Nachweis:
-  colors.spec.js › settings: "Back" is outlined … / pause menu: "Resume" is green, the other
+  settings-screen.test.js › "Back" is outlined, the groups are options (one chosen), the switches are switches; colors.spec.js › settings: "Back" is outlined … / pause menu: "Resume" is green, the other
   entries are outlined / name question: "Skip" is outlined)
 - [x] Nur „Fortschritt löschen" und dessen Bestätigung „Löschen" sind rot (Regel 57). (Nachweis:
-  colors.spec.js prüft auf jedem Bildschirm alle sichtbaren Buttons, rot nur `reset` und
-  `reset-confirm`)
+  colors.spec.js prüft auf jedem Bildschirm alle sichtbaren Buttons (berechnete Farbe), rot nur `reset` und
+  `reset-confirm`; settings-screen.test.js › only the delete buttons are red, and every button with a known meaning is drawn as it)
 - [x] Kein Button-Text unterschreitet 4,5 : 1 Kontrast, geprüft per Test gegen die Farb-Tokens
   (Regel 57). (Nachweis: src/adapters/ui/styles/palette.test.js › button palette › … text reaches
   4.5:1 / every color token used in the style sheets is defined)

@@ -50,14 +50,12 @@ Kein neues UI; der Hinweis bei manueller Stufe ist der bestehende Hinweis aus Re
   „Automatisch" → Niedrig (gespeichert); manuelle Stufe über Niedrig → Hinweis (Regel 4). (Nachweis:
   src/application/crash-guard.test.js › check of the previous run; crash-guard.test.js › whose mark it is
   (tab id) › the mark of this very tab is a crash even with a fresh heartbeat; Smoke-Test:
-  tests/smoke/graphics-crash.spec.js › after a crash with Automatic on, the level is low and stays
-  automatic / after a crash at a manual level above low, the next ride shows the hint once)
+  crash-guard.test.js › automatic: saves low as the auto level and keeps automatic on / reports level, mode and seconds into the session of a crash / manual above low: keeps the level and flags a hint for the next ride / takeHint returns the flag once; src/adapters/ui/screens/ride-screen.test.js › ride screen: crash guard (rule 4) › shows the hint once after a crash at a manual level above low / shows no hint with the automatic; Smoke-Test: tests/smoke/graphics-crash.spec.js › after a crash at a manual level above low, the next ride shows the hint)
 - [x] Normales Schließen, App-Wechsel oder ein Ende im Hintergrund zählt nicht als Absturz
   (Regel 4). (Nachweis: crash-guard.test.js › background / whose mark it is (tab id);
   crash-guard.test.js › the mark of another tab with a fresh heartbeat is a live tab: no crash,
   untouched; page-lifecycle.test.js › marks the guard clean on pagehide (reload, close); Smoke-Test:
-  graphics-crash.spec.js › a normal reload during the ride is not a crash (pagehide) / the ride
-  marks rendering while it draws and clean when it ends)
+  graphics-crash.spec.js › a normal reload during the ride is not a crash (pagehide); ride-screen.test.js › ride screen: crash guard (rule 4) › marks rendering with level and automatic flag, releases the mark when the ride ends)
 - [x] Die Debug-Anzeige (`?debug`) zeigt nach einem erkannten Absturz die Stufe und Laufzeit der
   abgestürzten Sitzung. (Nachweis: src/adapters/ui/debug-display.test.js › formatDebugText ›
   shows level, mode, seconds and time of the last detected crash; crash-guard.test.js ›

@@ -287,18 +287,16 @@ Wechsel angefordert, während ein anderer läuft:
   wartet), liegen auch dann zu keinem Zeitpunkt beide Szenen gleichzeitig im Grafikspeicher (Regel
   9). (Nachweis: src/adapters/view3d/scene-slot.test.js › runs four requests made without waiting in
   order, one scene on the GPU at a time; › keeps a request made while it waits for the restore in
-  line; tests/smoke/graphics-scenes.spec.js › S5 (Grafikspeicher bei jedem `sceneEvicted` frei, auch
-  über einen Verlust hinweg))
+  line; tests/smoke/graphics-scenes.spec.js › S1 (Grafikspeicher bei jedem `sceneEvicted` frei) und S4 (auch über einen Verlust hinweg); der frühere Smoke S5 entfiel: die Reihenfolge der Anforderungen beweisen die Unit-Tests oben)
 - [x] Sind die so angeforderten Wechsel abgearbeitet, ist die zuletzt angeforderte Szene vollständig
   aktiv, auch wenn das die Szene ist, die vor dem ersten Wechsel aktiv war (Regel 9). (Nachweis:
   src/adapters/view3d/scene-slot.test.js › runs four requests made without waiting in order, one
-  scene on the GPU at a time; tests/smoke/graphics-scenes.spec.js › S5 (beide Male ist am Ende
-  wieder `arena` aktiv, Bildprobe, Reiten))
+  scene on the GPU at a time; src/adapters/platform/test-hooks.test.js › numbers the requests and follows their state from pending to done or failed; Bildprobe und Reiten danach: tests/smoke/graphics-scenes.spec.js › S1 und S4)
 - [x] Jede dieser Anforderungen meldet ein Ende oder einen Fehler; keine bleibt ohne Meldung (Regel
   9). (Nachweis: src/adapters/view3d/scene-slot.test.js › runs four requests made without waiting in
   order, one scene on the GPU at a time; › does not stop the next request when one fails; › gives up
   after the time of the restore watchdog, and works again afterwards;
-  tests/smoke/graphics-scenes.spec.js › S5 (keine Anforderung bleibt `pending`))
+  test-hooks.test.js › numbers the requests and follows their state from pending to done or failed)
 
 Reiten unverändert:
 
@@ -329,7 +327,7 @@ Reiten unverändert:
 - [x] Nach dem Start des Spiels ist der Reitplatz die aktive Szene: Hauptmenü, Reiten und „Mein
   Pferd" zeigen ihn wie vor diesem Ticket (Regel 9). (Nachweis:
   src/adapters/view3d/scene-slot.test.js › createSceneSlot start › builds the initial scene at once
-  and makes it active without an activation; tests/smoke/graphics-scenes.spec.js › S1 bis S5 (vor
+  and makes it active without an activation; tests/smoke/graphics-scenes.spec.js › S1 bis S4 (vor
   der ersten Anforderung ist `arena` aktiv); tests/smoke/ride.spec.js, tests/smoke/profile.spec.js
   und tests/smoke/app.spec.js unverändert und grün)
 
