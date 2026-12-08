@@ -10,9 +10,11 @@ import { TUNING } from '../../src/domain/sim/tuning.js';
 import {
   createFinger,
   gameSeconds,
+  jumpSeconds,
   openGame,
   sfxCounts,
   startGameClock,
+  watchJump,
   watchPage,
 } from './helpers.js';
 
@@ -210,13 +212,21 @@ test.describe('petting on the tablet', () => {
       // The horse moves while its reaction runs. How far it has come after a fixed second depends on
       // the frame rate (the reaction runs on the game clock, which a slow frame holds back), so the
       // picture is read until the horse has moved; it must do so before the reaction is over.
+      // The loop is bounded in game time: the nudge lasts 2.4 s, so 4 s without a move is a failure.
+      await startGameClock(page, TUNING.sim.maxDt);
+      const startedAt = await gameSeconds(page);
       let moved = 0;
       let over = false;
-      while (moved <= MOVED && !over) {
+      let gameS = 0;
+      while (moved <= MOVED && !over && gameS < 4) {
         moved = difference(still, await crop(page, mouth));
         over = (await snap(page)).settled;
+        gameS = (await gameSeconds(page)) - startedAt;
       }
-      expect(moved, `${how}: the horse moved during its reaction`).toBeGreaterThan(MOVED);
+      expect(
+        moved,
+        `${how}: the horse moved during its reaction (${gameS.toFixed(1)} s of game time, over: ${over})`,
+      ).toBeGreaterThan(MOVED);
       if (how === 'tap') await attach(page, testInfo, 'horse-moving-after-tap');
       await settled(page);
       expect((await snorts(page)) - before, `${how}: one snort`).toBe(1);
@@ -250,8 +260,11 @@ test.describe('petting on the tablet', () => {
     // the reaction lasts 2.4 s of the game clock (a slow frame holds that clock back: never Date.now())
     await startGameClock(page, TUNING.sim.maxDt);
     const secondAt = await gameSeconds(page);
+    await watchJump(page, pet, reach);
     await page.mouse.click(pet.x, pet.y);
-    await ghostIsAt(page, pet, reach, 'the symbol jumps to the new tap');
+    // at once: a stroke queued behind the running one would only start after it (about 0.9 s of
+    // game time), so the symbol must be at the new place within a few frames (0.3 s of game time)
+    expect(await jumpSeconds(page), 'the jump is not queued').toBeLessThanOrEqual(0.3);
     await settled(page);
     expect(
       (await gameSeconds(page)) - secondAt,
@@ -272,12 +285,23 @@ test.describe('petting on the tablet', () => {
     // A bubble stays 2.5 s and a finger command costs a frame or more: on a slow renderer the wipe
     // takes longer than a bubble lasts, so the bubble is watched during the whole wipe and not
     // looked at once after its end.
+    await expect(page.locator('.stable-bubble')).toBeHidden();
     await page.evaluate(() => {
       const bubble = document.querySelector('.stable-bubble');
-      window.__bubbleShown = !bubble.hidden;
-      new MutationObserver(() => {
-        if (!bubble.hidden) window.__bubbleShown = true;
-      }).observe(bubble, { attributes: true, attributeFilter: ['hidden'] });
+      window.__bubbleShown = false;
+      // shown like toBeVisible means it: not hidden and with a box and a text
+      const check = () => {
+        if (!bubble.hidden && bubble.offsetWidth > 0 && bubble.offsetHeight > 0) {
+          if (bubble.textContent.trim() !== '') window.__bubbleShown = true;
+        }
+      };
+      new MutationObserver(check).observe(bubble, {
+        attributes: true,
+        attributeFilter: ['hidden', 'style'],
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
     });
     const finger = await createFinger(page);
     await finger.down(pet.x - 50, pet.y);

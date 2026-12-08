@@ -358,6 +358,49 @@ export const startGameClock = (page, maxFrameS) =>
 /** The seconds of the game clock that `startGameClock` runs. */
 export const gameSeconds = (page) => page.evaluate(() => window.__zhfGameClock.seconds);
 
+/**
+ * Watches, on the game clock (`startGameClock` first), how long after the next release of a pointer
+ * the symbol at the pointer (`.stable-ghost`) is within `reach` px of `point`. Both times are taken
+ * inside the page, so the delay of the test's own calls does not count. Read it with `jumpSeconds`.
+ */
+export const watchJump = (page, point, reach) =>
+  page.evaluate(
+    ({ target, within }) => {
+      const clock = window.__zhfGameClock;
+      const watch = { tapped: null, arrived: null };
+      window.__zhfJump = watch;
+      window.addEventListener(
+        'pointerup',
+        () => {
+          watch.tapped = clock.seconds;
+        },
+        { capture: true, once: true },
+      );
+      const el = document.querySelector('.stable-ghost');
+      const tick = () => {
+        if (watch.tapped !== null && watch.arrived === null && !el.hidden) {
+          const r = el.getBoundingClientRect();
+          const d = Math.hypot(r.x + r.width / 2 - target.x, r.y + r.height / 2 - target.y);
+          if (d <= within) watch.arrived = clock.seconds;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    },
+    { target: point, within: reach },
+  );
+/** Waits for the symbol to arrive (see `watchJump`) and returns the game seconds it took. */
+export async function jumpSeconds(page) {
+  await expect
+    .poll(() => page.evaluate(() => window.__zhfJump.arrived), {
+      message: 'the symbol jumps to the new tap',
+      timeout: 10_000,
+      intervals: [50],
+    })
+    .not.toBeNull();
+  return page.evaluate(() => window.__zhfJump.arrived - window.__zhfJump.tapped);
+}
+
 // ---- a small rider bot (keyboard) -------------------------------------------------------------
 
 const wrapAngle = (a) => {

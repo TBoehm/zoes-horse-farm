@@ -185,7 +185,7 @@ export function createTour({ steps = HARNESS_STEPS, holdS = HOLD_S, stepwise = f
 
 const ANCHOR_KEYS = ['mouth', 'pet', 'sign', 'door', 'manger', 'trough', 'bedding', 'closeTarget'];
 /** The page writes its state once per this much scene time (not per frame count: see below). */
-const STATE_EVERY_S = 0.4;
+const STATE_EVERY_S = 0.15;
 
 /**
  * Says when the state is written: once per `everyS` of scene time. A count of frames would give

@@ -10,10 +10,12 @@ import { TOOL_SPOTS, TOOLS } from '../../src/domain/stable/grooming.js';
 import {
   audioState,
   gameSeconds,
+  jumpSeconds,
   openGame,
   sfxCounts,
   startGameClock,
   storeSection,
+  watchJump,
   watchPage,
 } from './helpers.js';
 
@@ -520,11 +522,13 @@ test.describe('the symbol at the pointer on the tablet', () => {
       };
       tick();
     });
-    const tapped = Date.now();
+    // the strokes last on the game clock: a slow frame holds it back, the wall clock runs on
+    await startGameClock(page, TUNING.sim.maxDt);
+    const tapped = await gameSeconds(page);
     await page.mouse.click(s.spots.neckShoulder.x, s.spots.neckShoulder.y);
     expect((await snap(page)).settled).toBe(false);
     await settled(page);
-    const duration = Date.now() - tapped;
+    const duration = ((await gameSeconds(page)) - tapped) * 1000;
     expect(duration, 'three strokes last at least three ways').toBeGreaterThanOrEqual(
       3 * legMs - 100,
     );
@@ -542,17 +546,16 @@ test.describe('the symbol at the pointer on the tablet', () => {
     // G3: a second tap after 0.5 s jumps to the new place and starts the three strokes again
     await page.mouse.click(s.spots.neckShoulder.x, s.spots.neckShoulder.y);
     await wait(500);
-    // the strokes last on the game clock: a slow frame holds it back, the wall clock runs on
-    await startGameClock(page, TUNING.sim.maxDt);
-    const second = await gameSeconds(page);
+    await watchJump(page, s.spots.croup, 0.06 * 768 + 4);
     await page.mouse.click(s.spots.croup.x, s.spots.croup.y);
-    const centre = await ghostCentre(page);
-    expect(
-      Math.hypot(centre.x - s.spots.croup.x, centre.y - s.spots.croup.y),
-      'the symbol is at the new place',
-    ).toBeLessThanOrEqual(0.06 * 768 + 4);
+    // the symbol arrives at the new place within a few frames (0.3 s of game time); a stroke queued
+    // behind the running one would start only after it. The reach is the half way of a stroke: the
+    // stroke starts at one end of its way.
+    expect(await jumpSeconds(page), 'the jump is not queued').toBeLessThanOrEqual(0.3);
     await settled(page);
-    const again = ((await gameSeconds(page)) - second) * 1000;
+    // counted from the release of the tap, taken in the page, not from before the click
+    const tappedAt = await page.evaluate(() => window.__zhfJump.tapped);
+    const again = ((await gameSeconds(page)) - tappedAt) * 1000;
     expect(Math.abs(again - 3 * legMs)).toBeLessThanOrEqual(500);
     await page.evaluate(() => cancelAnimationFrame(window.__sampler));
   });

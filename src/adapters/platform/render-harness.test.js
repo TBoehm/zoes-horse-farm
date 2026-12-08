@@ -172,22 +172,23 @@ describe('the tour', () => {
 });
 
 describe('createStateGate', () => {
-  it('is due once per period of scene time, whatever the frame rate is', () => {
+  it('is due about once per period of scene time at any frame rate up to the 0.1 s frame cap', () => {
     // the game clamps a frame to 0.1 s: a slow device sees fewer frames per second of scene time
     for (const dt of [1 / 60, 0.067, 0.1]) {
-      const gate = createStateGate(0.4);
+      const gate = createStateGate(0.15);
       let due = 0;
       for (let t = 0; t < 11; t += dt) if (gate.due(dt)) due += 1;
-      expect(due, `dt ${dt}`).toBeGreaterThanOrEqual(25);
-      expect(due, `dt ${dt}`).toBeLessThanOrEqual(28);
+      // 11 s / 0.15 s = 73; a frame of 0.1 s can only be due every second frame (55)
+      expect(due, `dt ${dt}`).toBeGreaterThanOrEqual(54);
+      expect(due, `dt ${dt}`).toBeLessThanOrEqual(75);
     }
   });
 
   it('is not due again before a period has passed, and keeps the rest of the time', () => {
-    const gate = createStateGate(0.4);
-    expect(gate.due(0.3)).toBe(false);
-    expect(gate.due(0.15)).toBe(true);
-    expect(gate.due(0.3)).toBe(false);
+    const gate = createStateGate(0.15);
+    expect(gate.due(0.1)).toBe(false);
+    expect(gate.due(0.1)).toBe(true);
+    expect(gate.due(0.05)).toBe(false);
     expect(gate.due(0.1)).toBe(true);
   });
 });
