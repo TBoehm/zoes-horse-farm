@@ -42,6 +42,24 @@ export default {
     'stable.editor.marking': 'Kopfabzeichen',
 
     // STA-016b: petting with the hand, selections frame, remaining reactions
+    'stable.bubble.eats': 'Mmh, lecker',
+    'stable.bubble.drinks': 'Schlürf, schlürf',
+    'stable.bubble.full': 'Ich bin satt',
+    'stable.bubble.notThirsty': 'Genug getrunken',
+    'stable.bubble.dirtFalls': 'Der Staub fliegt',
+    'stable.bubble.spotDone': 'Hier glänzt es schon',
+    'stable.bubble.toolDone': 'Das Fell glänzt',
+    'stable.bubble.alreadyClean': 'Hier ist alles sauber',
+    'stable.bubble.mucked': 'Frisch ausgemistet',
+    'stable.bubble.bedded': 'Frisches Stroh',
+    'stable.bubble.boxTidy': 'Die Box ist ordentlich',
+    'stable.bubble.needsBedding': 'Frisches Stroh wäre schön',
+    'stable.bubble.needsMucking': 'Zuerst ausmisten, bitte',
+    'stable.bubble.walkStart': 'Ein kleiner Spaziergang',
+    'stable.bubble.washStart': 'Schön warmes Wasser',
+    'stable.bubble.blanketOn': 'Kuschelig warm',
+    'stable.bubble.blanketOff': 'Die Decke ist ab',
+    'stable.bubble.content': 'Ich bin zufrieden',
 
     // STA-017: size choice and "Next" after a move-in
     'stable.editor.size': 'Größe',
@@ -109,6 +127,24 @@ export default {
     'stable.editor.marking': 'Face marking',
 
     // STA-016b: petting with the hand, selections frame, remaining reactions
+    'stable.bubble.eats': 'Yum, tasty',
+    'stable.bubble.drinks': 'Slurp, slurp',
+    'stable.bubble.full': "I'm full",
+    'stable.bubble.notThirsty': 'Had enough to drink',
+    'stable.bubble.dirtFalls': 'The dust flies',
+    'stable.bubble.spotDone': 'Shiny here already',
+    'stable.bubble.toolDone': 'The coat shines',
+    'stable.bubble.alreadyClean': 'All clean here',
+    'stable.bubble.mucked': 'Freshly mucked out',
+    'stable.bubble.bedded': 'Fresh straw',
+    'stable.bubble.boxTidy': 'The box is tidy',
+    'stable.bubble.needsBedding': 'Fresh straw would be nice',
+    'stable.bubble.needsMucking': 'Muck out first, please',
+    'stable.bubble.walkStart': 'A little walk',
+    'stable.bubble.washStart': 'Nice warm water',
+    'stable.bubble.blanketOn': 'Cosy and warm',
+    'stable.bubble.blanketOff': 'The blanket is off',
+    'stable.bubble.content': "I'm happy",
 
     // STA-017: size choice and "Next" after a move-in
     'stable.editor.size': 'Size',

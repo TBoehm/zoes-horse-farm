@@ -368,10 +368,11 @@ describe('the care values (B1, B2, B8, B10)', () => {
     expect(stable.horse(2).careState().blanketVisible).toBe(false);
   });
 
-  it('returns the reaction time of the horse, 0 until STA-011 (emote)', () => {
+  it('returns the reaction time of the horse (emote, STA-011), 0 for an unknown kind', () => {
     const { stable } = build('low');
     stable.apply(targets([entry(1, view(1))]));
-    expect(stable.horse(1).emote('snort')).toBe(0);
+    expect(stable.horse(1).emote('snort')).toBeGreaterThan(0);
+    expect(stable.horse(1).emote('nothing')).toBe(0);
   });
 });
 
@@ -700,5 +701,187 @@ describe('debug and disposal', () => {
     expect(parent.getObjectsByProperty('name', 'horse')).toHaveLength(0);
     expect(stable.boxes()).toEqual([]);
     expect(released.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the led horse (STA-013b)', () => {
+  const WALK = { x: 5, z: 2, heading: Math.PI / 2, speed: 1.2, turnRate: 0.3, gait: 'walk' };
+
+  function led(level = 'high', makeExtra = {}) {
+    const hooks = new Map();
+    const updates = [];
+    const built = build(level, {
+      makeHorse: (options) => {
+        const horse = createHorse(options);
+        const box = options.seed - 100;
+        hooks.set(box, vi.spyOn(horse, 'setCare'));
+        const real = horse.update;
+        horse.update = (dt, state) => {
+          updates.push({ box, dt, state });
+          return real(dt, state);
+        };
+        return horse;
+      },
+      ...makeExtra,
+    });
+    return { ...built, hooks, updates };
+  }
+
+  it('puts the horse where the walk says and updates it with the state of the walk', () => {
+    const { stable, updates } = led('low');
+    stable.apply(targets([entry(1, view(1)), entry(2, view(2))]));
+    stable.lead(1, WALK);
+    const o = stable.horse(1).object;
+    expect([o.position.x, o.position.z, o.rotation.y]).toEqual([5, 2, Math.PI / 2]);
+    updates.length = 0;
+    stable.update(0.016);
+    expect(updates.find((u) => u.box === 1).state).toEqual({
+      speed: 1.2,
+      gait: 'walk',
+      turnRate: 0.3,
+      y: 0,
+      jump: null,
+      hop: null,
+      refusal: null,
+    });
+    expect(updates.find((u) => u.box === 2).state).toEqual(HORSE_CARE_IDLE);
+  });
+
+  it('gives the hook the quiet state while led and the kept values back afterwards', () => {
+    const { stable, hooks } = led('high');
+    stable.apply(targets([entry(1, view(1, { open: ['hunger'] }))]));
+    stable.horse(1).setCare({ hoof: 'hoofFL' });
+    stable.lead(1, WALK);
+    expect(hooks.get(1)).toHaveBeenLastCalledWith({ head: null, eating: false, hoof: null });
+    // a roster update or a new value while led changes what is kept, not what is shown
+    stable.horse(1).setCare({ eating: true });
+    expect(hooks.get(1)).toHaveBeenLastCalledWith({ head: null, eating: false, hoof: null });
+    stable.lead(1, null);
+    expect(hooks.get(1)).toHaveBeenLastCalledWith({ head: 'manger', eating: true, hoof: 'hoofFL' });
+    const p = horsePlace(1, 'horse');
+    const o = stable.horse(1).object;
+    expect([o.position.x, o.position.z, o.rotation.y]).toEqual([p.x, p.z, p.heading]);
+  });
+
+  it('lets a new appearance wait until the walk ends (the horse keeps its look and size)', () => {
+    const { stable } = led('high');
+    stable.apply(targets([entry(1, view(1))]));
+    stable.lead(1, WALK);
+    stable.apply(targets([entry(1, view(1, { size: 'pony', coat: 'gray', marking: 'blaze' }))]));
+    expect(stable.horse(1).size).toBe('horse');
+    stable.lead(1, null);
+    expect(stable.horse(1).size).toBe('pony');
+    const p = horsePlace(1, 'pony');
+    expect(stable.horse(1).object.position.x).toBeCloseTo(p.x, 9);
+  });
+
+  it('applies dirt, sweat and the blanket at once, also while led', () => {
+    const { stable } = led('high');
+    stable.apply(targets([entry(1, view(1))]));
+    stable.lead(1, WALK);
+    stable.apply(
+      targets([entry(1, view(1, { open: ['sweaty'], spotDirt: { ...dirt(), head: 1 } }))]),
+    );
+    expect(stable.debug(1).sweat).toBe(1);
+    expect(stable.debug(1).dirt).toBe(1);
+  });
+
+  it('keeps the led horse when the roster has no horse in its box any more', () => {
+    const { stable } = led('low');
+    stable.apply(targets([entry(1, view(1)), entry(2, view(2))]));
+    stable.lead(1, WALK);
+    stable.apply(targets([entry(2, view(2))]));
+    expect(stable.horse(1)).not.toBeNull();
+    stable.lead(1, null);
+    stable.apply(targets([entry(2, view(2))]));
+    expect(stable.horse(1)).toBeNull();
+  });
+
+  it('shows the led horse in full detail on every level with the camera in front of another box (D1)', () => {
+    for (const level of ['low', 'medium', 'high']) {
+      const { stable } = led(level);
+      stable.apply(targets(full()));
+      stable.setFocus(6);
+      stable.lead(2, WALK);
+      expect(stable.horse(2).tier, level).toBe('full');
+      expect(stable.horse(2).detail, level).toBe(horseTier({ level, box: 2, focusBox: 2 }).detail);
+      stable.lead(2, null);
+      expect(stable.horse(2).tier).toBe(horseTier({ level, box: 2, focusBox: 6 }).tier);
+    }
+  });
+
+  it('updates the led horse every frame on high with the whole time (D2)', () => {
+    const { stable, updates } = led('high');
+    stable.apply(targets([entry(1, view(1)), entry(2, view(2))]));
+    stable.setFocus(2);
+    stable.lead(1, WALK);
+    updates.length = 0;
+    for (let i = 0; i < 10; i += 1) stable.update(0.02);
+    expect(updates.filter((u) => u.box === 1)).toHaveLength(10);
+  });
+
+  it('puts the shadow spot under the walking horse, on the floor outside the box', () => {
+    const { stable, heights } = led('low');
+    heights.set(1, 0.12);
+    stable.apply(targets([entry(1, view(1))]));
+    const spotY = () => {
+      const m = new THREE.Matrix4();
+      stable.shadow.getMatrixAt(0, m);
+      return new THREE.Vector3().setFromMatrixPosition(m).y;
+    };
+    const centre = (z) => ({ ...WALK, heading: Math.PI / 2, z });
+    // body centre z = z of the origin for a heading along +x (the body lies behind in x)
+    stable.lead(1, centre(-2));
+    stable.update(0.016);
+    expect(spotY()).toBeCloseTo(0.12 + 0.008, 6);
+    stable.lead(1, centre(1));
+    stable.update(0.016);
+    expect(spotY()).toBeCloseTo(0.008, 6);
+    stable.lead(1, centre(-0.3));
+    stable.update(0.016);
+    expect(spotY()).toBeGreaterThan(0.008);
+    expect(spotY()).toBeLessThan(0.12 + 0.008);
+  });
+
+  it('does not touch the wetness: the roster never sets it (A9; the drying is in stable-scene.test.js)', () => {
+    const { stable } = led('low');
+    stable.apply(targets([entry(1, view(1)), entry(2, view(2))]));
+    stable.horse(2).setLook({ wet: 0.5 });
+    stable.lead(1, WALK);
+    stable.apply(targets([entry(1, view(1, { open: ['sweaty'] })), entry(2, view(2))]));
+    expect(stable.debug(2).wet).toBe(0.5);
+    expect(stable.debug(1).wet).toBe(0);
+  });
+});
+
+describe('admit (the move-in, STA-013b)', () => {
+  const LOOK = { size: 'pony', coat: 'dun', marking: 'blaze' };
+
+  it('puts a new horse without needs into a free box and keeps it for the roster', () => {
+    const { stable } = build('low');
+    stable.apply(targets([entry(2, view(2))]));
+    const admitted = stable.admit(8, LOOK);
+    expect(stable.horse(8)).toBe(admitted);
+    expect(admitted.size).toBe('pony');
+    expect(stable.debug(8)).toMatchObject({ dirt: 0, sweat: 0, wet: 0, blanketVisible: false });
+    expect(admitted.careState()).toMatchObject({ head: null, eating: true });
+    // the next roster with the same horse changes only what differs
+    stable.apply(
+      targets([
+        entry(2, view(2)),
+        entry(8, view(8, { size: 'pony', coat: 'dun', marking: 'blaze' })),
+      ]),
+    );
+    expect(stable.horse(8)).toBe(admitted);
+  });
+
+  it('gives the horse that stands in the box its new look and keeps the object', () => {
+    const { stable } = build('low');
+    stable.apply(targets([entry(3, view(3))]));
+    const before = stable.horse(3);
+    const object = before.object;
+    expect(stable.admit(3, LOOK)).toBe(before);
+    expect(before.object).toBe(object);
+    expect(before.size).toBe('pony');
   });
 });

@@ -7,17 +7,28 @@ import { createHorse } from '../horse/index.js';
 import {
   CAMERA_FOV,
   CORRIDOR,
+  FOLLOW,
   HORSE_EXTENTS,
   TEST_RECTS,
   aisleShot,
   clampToCorridor,
   closePoints,
   closeShot,
+  followShot,
   glidePose,
   glideSeconds,
   projectToView,
 } from './stable-camera.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
+import {
+  bodyCentre,
+  dryWalkPlan,
+  moveInPlan,
+  sampleWalk,
+  washPlan,
+  walkLead,
+} from './walk-path.js';
+import { bodyMesh, makeStableHorse, mouthPoint, DT, HALT } from '../horse/care-check.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
 import { waterShape } from './props.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
@@ -630,4 +641,151 @@ describe('the view is not blocked by the decor (X1, X2)', () => {
     }
     expect([...new Set(seen)]).toEqual([]);
   });
+});
+
+describe('followShot (the camera that follows a led horse)', () => {
+  const inCorridor = (p) =>
+    p.x >= CORRIDOR.x[0] &&
+    p.x <= CORRIDOR.x[1] &&
+    p.y >= CORRIDOR.y[0] &&
+    p.y <= CORRIDOR.y[1] &&
+    p.z >= CORRIDOR.z[0] &&
+    p.z <= CORRIDOR.z[1];
+
+  it('stands 3.2 m ahead of the body centre on the lead side, looks at its middle', () => {
+    for (const lead of [1, -1]) {
+      const pose = followShot(STABLE_LAYOUT, { x: 12, z: 2 }, 'horse', lead);
+      expect(pose.position).toEqual(clampToCorridor({ x: 12 + 3.2 * lead, y: 1.75, z: 3.4 }));
+      expect(pose.target).toEqual({ x: 12, y: 1.0, z: 2 });
+    }
+    expect(FOLLOW.ahead).toBe(3.2);
+  });
+
+  it('looks lower at a pony, by the scale of the pony', () => {
+    const horse = followShot(STABLE_LAYOUT, { x: 12, z: 2 }, 'horse', 1);
+    const pony = followShot(STABLE_LAYOUT, { x: 12, z: 2 }, 'pony', 1);
+    expect(pony.target.y).toBeCloseTo(horse.target.y * STABLE_LAYOUT.ponyScale, 9);
+    expect(pony.position).toEqual(horse.position);
+  });
+
+  it('stays in the corridor at the ends of the aisle', () => {
+    for (const x of [-4, 0, 1, 14, 27, 31]) {
+      for (const lead of [1, -1]) {
+        const pose = followShot(STABLE_LAYOUT, { x, z: 2 }, 'horse', lead);
+        expect(inCorridor(pose.position), `x ${x} lead ${lead}`).toBe(true);
+      }
+    }
+  });
+
+  it('keeps 0.8 m from the hull of the animal on every walk of every box and size', () => {
+    const hullDistance = (pose, s, size) => {
+      const { min, max } = HORSE_EXTENTS[size];
+      // the position in the frame of horse.object (rotation about Y by the heading)
+      const dx = pose.position.x - s.x;
+      const dz = pose.position.z - s.z;
+      const c = Math.cos(s.heading);
+      const sn = Math.sin(s.heading);
+      const lx = dx * c - dz * sn;
+      const lz = dx * sn + dz * c;
+      const ox = Math.max(min[0] - lx, 0, lx - max[0]);
+      const oy = Math.max(min[1] - pose.position.y, 0, pose.position.y - max[1]);
+      const oz = Math.max(min[2] - lz, 0, lz - max[2]);
+      return Math.hypot(ox, oy, oz);
+    };
+    for (const size of SIZES) {
+      for (const box of BOXES) {
+        const plans = [
+          [dryWalkPlan(box, size), walkLead(box)],
+          [washPlan(box, size), washPlan(box, size).lead],
+          [moveInPlan(box, size), 1],
+        ];
+        for (const [plan, lead] of plans) {
+          for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
+            const s = sampleWalk(plan, t);
+            const at = bodyCentre(s, size);
+            const pose = followShot(STABLE_LAYOUT, at, size, lead);
+            const d = hullDistance(pose, s, size);
+            // the move-in into box 8 is the one run the end of the corridor holds back (open point);
+            // 0.6 m is enough there; everywhere else the formula keeps 3.2 m
+            const held =
+              plan.kind === 'moveIn' && pose.position.x < at.x + FOLLOW.ahead * lead - 1e-9;
+            expect(d, `${plan.kind} box ${box} ${size} t ${t.toFixed(1)}`).toBeGreaterThanOrEqual(
+              held ? 0.6 : 0.8,
+            );
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('the view onto manger and trough with the care postures of STA-011 (S1)', () => {
+  const rayPoints = (box) => {
+    const l = boxLayout(box);
+    const { min, max } = l.manger;
+    const t = l.trough;
+    return [
+      { x: (min.x + max.x) / 2, y: max.y, z: (min.z + max.z) / 2 },
+      { x: min.x + 0.05, y: max.y, z: min.z + 0.05 },
+      { x: max.x - 0.05, y: max.y, z: min.z + 0.05 },
+      { x: min.x + 0.05, y: max.y, z: max.z - 0.05 },
+      { x: max.x - 0.05, y: max.y, z: max.z - 0.05 },
+      { x: t.center.x, y: t.rim, z: t.center.z },
+      { x: t.center.x + t.radius * 0.7, y: t.rim, z: t.center.z },
+      { x: t.center.x - t.radius * 0.7, y: t.rim, z: t.center.z },
+      { x: t.center.x, y: t.rim, z: t.center.z + t.radius * 0.7 },
+      { x: t.center.x, y: t.rim, z: t.center.z - t.radius * 0.7 },
+    ];
+  };
+  const POSTURES = [
+    { head: 'manger', eating: false },
+    { head: 'trough', eating: false },
+    { head: 'manger', eating: true },
+    { head: 'trough', eating: true },
+  ];
+
+  it('no ray from the close view to the 10 points meets the animal in any posture over 20 s', () => {
+    for (const size of SIZES) {
+      for (const box of [1, 8]) {
+        const l = boxLayout(box);
+        const points = rayPoints(box);
+        const hayLine = l.manger.rim + 0.22 + 0.1;
+        const poses = TEST_RECTS.map((rect) => closeShot(STABLE_LAYOUT, box, size, rect));
+        for (const posture of POSTURES) {
+          const th = makeStableHorse({ size, box, seed: 3 });
+          th.horse.setCare(posture);
+          const mouth = new THREE.Vector3();
+          for (let step = 0; step <= 200; step += 1) {
+            for (let f = 0; f < 6; f += 1) th.horse.update(DT, HALT);
+            const mesh = bodyMesh(th);
+            mouthPoint(th, mouth);
+            const inManger =
+              mouth.x >= l.manger.min.x &&
+              mouth.x <= l.manger.max.x &&
+              mouth.z >= l.manger.min.z &&
+              mouth.z <= l.manger.max.z &&
+              mouth.y <= hayLine;
+            poses.forEach((pose, r) => {
+              const origin = toVec(pose.position);
+              points.forEach((target, i) => {
+                if (inManger && i === 0) return;
+                const to = toVec(target);
+                const ray = new THREE.Raycaster(
+                  origin,
+                  to.clone().sub(origin).normalize(),
+                  0,
+                  origin.distanceTo(to) - 0.005,
+                );
+                expect(
+                  ray.intersectObject(mesh, false).length,
+                  `${size} box ${box} ${JSON.stringify(posture)} rect ${r} point ${i} step ${step}`,
+                ).toBe(0);
+              });
+            });
+            mesh.geometry.dispose();
+          }
+        }
+      }
+    }
+  }, 300000);
 });

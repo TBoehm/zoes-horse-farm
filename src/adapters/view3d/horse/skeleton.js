@@ -65,6 +65,20 @@ export function lidPole(side, angle) {
 
 export const EAR_ANCHOR = () => headPoint(0.03, 0.14, 0); // between the ears
 
+/**
+ * Lower jaw (STA-011): the bone `jaw` is a child of `head` and turns about the jaw joint. The lower
+ * half of the head loft behind the corner of the mouth (s from `s0`) is bound to it (geometry.js).
+ */
+export const JAW = {
+  pivot: () => headPoint(0.12, -0.03, 0),
+  // the corner of the mouth: the share of the jaw rises from s0 to s1 along the head
+  s0: 0.34,
+  s1: 0.44,
+  // the lower half: the share rises while the height over the axis of the head falls from f0 to f1
+  f0: -0.012,
+  f1: -0.04,
+};
+
 const v = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const mirror = (a, side) => [a[0] * side, a[1], a[2]];
 
@@ -133,6 +147,8 @@ export function createSkeletonBones(profile = PROFILES.horse) {
     const b = make(`${i === 0 ? 'L' : 'R'}lid`, at(EYE.center(side).toArray()), 'head');
     b.userData.axis = lidAxis(side);
   });
+  // the lower jaw (last, so that the indices of all other bones stay as they were)
+  make('jaw', at(JAW.pivot().toArray()), 'head');
   const index = {};
   list.forEach((b, i) => (index[b.name] = i));
   return { root: bones.root, bones, list, index };

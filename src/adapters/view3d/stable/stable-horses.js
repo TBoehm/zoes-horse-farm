@@ -11,6 +11,9 @@
 //     .setFocus(box | null), .setLevel(level)   tiers and detail by stable-lod.js
 //     .update(dt)               the animation (the other horses at half rate on 'high'), shadow spots
 //     .anchors(box)             { mouth, pet } in world space, or nulls for a free box
+//     .admit(box, appearance)   the horse of the box takes the look, or a new one stands there
+//     .lead(box, walk | null)   STA-013b: a sample of walk-path.js puts the horse of the box on the
+//                               floor of the stable and gives it that gait; null puts it back (see below)
 //     .debug(box)               { saddled, blanketVisible, wet, hoof, dirt, sweat } or null (dirt:
 //                               the strongest dirt of a spot on the coat, 0..1)
 //     .shadow                   the instanced soft shadow spot 'stable-horse-shadow'
@@ -20,6 +23,11 @@
 // `hoof` of setCare, merges the given fields and calls the hook of the horse with the whole state
 // (a calm horse gets the quiet state, its remembered values stay). setRoster never sets wetness,
 // the raised hoof or the saddle.
+//
+// A led horse (STA-013b, lead): it takes position, heading and gait from the walk and is shown in the
+// quiet care state (its remembered values come back when the walk ends); it is in full detail on every
+// level and updated every frame; a new appearance of its box waits until the walk ends; a roster without
+// a horse in its box does not remove it (the next roster after the walk does).
 import * as THREE from 'three';
 import { releaseNow } from '../resilience.js';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
@@ -28,6 +36,7 @@ import { bitRingPoint } from '../horse/geometry.js';
 import { createHorse } from '../horse/index.js';
 import { profileFor, restPoint } from '../horse/profile.js';
 import { STABLE_LAYOUT, horsePlace } from './layout.js';
+import { bodyCentre } from './walk-path.js';
 import { SHADOW_TRIANGLES } from './stable-budget.js';
 import { horseTier } from './stable-lod.js';
 
@@ -59,6 +68,12 @@ export const SHADOW_ELLIPSE = Object.freeze({
 });
 
 const SHADOW_CAPACITY = BOX_COUNT;
+/** The shadow spot of a led horse leaves the bedding between these body centre z (the floor of the aisle at 0). */
+const SPOT_FADE_Z = Object.freeze([-0.6, 0]);
+const smoothstep = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
 // --- the roster → the scene -------------------------------------------------------------------
 
@@ -101,7 +116,8 @@ export function rosterTargets(boxes) {
 function createStableHorse(raw) {
   const kept = { head: null, eating: false, hoof: null };
   let detail = 'low';
-  const pushCare = () => raw.setCare(raw.tier === 'calm' ? { ...CALM_CARE } : { ...kept });
+  let quiet = false; // led: the posture is not shown, the remembered values wait
+  const pushCare = () => raw.setCare(raw.tier === 'calm' || quiet ? { ...CALM_CARE } : { ...kept });
   return {
     get object() {
       return raw.object;
@@ -130,6 +146,11 @@ function createStableHorse(raw) {
       raw.setTier(next);
       pushCare();
     },
+    /** Quiet or not: a led horse shows no care posture; the remembered values stay. */
+    setQuiet(on) {
+      quiet = Boolean(on);
+      pushCare();
+    },
     setLook: (look) => raw.setLook(look),
     setBlanket: (on) => raw.setBlanket(on),
     setTack: (t) => raw.setTack(t),
@@ -140,7 +161,7 @@ function createStableHorse(raw) {
     },
     emote: (kind) => raw.emote(kind),
     careState: () => ({ ...raw.careState(), ...kept }),
-    update: (dt) => raw.update(dt, HORSE_CARE_IDLE),
+    update: (dt, state = HORSE_CARE_IDLE) => raw.update(dt, state),
   };
 }
 
@@ -180,6 +201,14 @@ function anchorOffsets(size) {
   return { mouth, pet };
 }
 
+/** The sim state that a walk gives the horse: its speed, gait and turn rate, no jump. */
+const ledState = (walk) => ({
+  ...HORSE_CARE_IDLE,
+  speed: walk.speed,
+  gait: walk.gait,
+  turnRate: walk.turnRate,
+});
+
 // --- the horses of the stable -----------------------------------------------------------------
 
 export function createStableHorses({
@@ -217,7 +246,7 @@ export function createStableHorses({
   };
 
   function retier(box, entry) {
-    const { tier, detail } = horseTier({ level, box, focusBox });
+    const { tier, detail } = horseTier({ level, box, focusBox: entry.led ? box : focusBox });
     const s = entry.stable;
     if (s.detail !== detail || s.tier !== tier) s.setLevelAndTier(detail, tier);
   }
@@ -243,7 +272,7 @@ export function createStableHorses({
     stable.setLevelAndTier(detail, tier);
     place(box, stable);
     group.add(stable.object);
-    const entry = { stable, raw, last: null, owed: 0 };
+    const entry = { stable, raw, last: null, owed: 0, led: null, pending: null };
     horses.set(box, entry);
     return entry;
   }
@@ -261,12 +290,16 @@ export function createStableHorses({
     entry.last = target;
     const s = entry.stable;
     const a = target.appearance;
-    if (prev && a.size !== prev.appearance.size) {
-      s.setAppearance({ size: a.size });
-      place(box, s);
-    }
-    if (!prev || a.coat !== prev.appearance.coat || a.marking !== prev.appearance.marking) {
-      s.setAppearance({ coat: a.coat, marking: a.marking });
+    if (entry.led) {
+      entry.pending = a; // a new look waits until the walk ends
+    } else {
+      if (prev && a.size !== prev.appearance.size) {
+        s.setAppearance({ size: a.size });
+        place(box, s);
+      }
+      if (!prev || a.coat !== prev.appearance.coat || a.marking !== prev.appearance.marking) {
+        s.setAppearance({ coat: a.coat, marking: a.marking });
+      }
     }
     const look = {};
     if (!prev || JSON.stringify(prev.dirt) !== JSON.stringify(target.dirt)) look.dirt = target.dirt;
@@ -285,7 +318,7 @@ export function createStableHorses({
       for (let box = 1; box <= BOX_COUNT; box += 1) {
         const target = targets[box - 1]?.horse ?? null;
         if (target) sync(box, target);
-        else remove(box);
+        else if (!horses.get(box)?.led) remove(box);
       }
       writeShadow();
     },
@@ -294,6 +327,61 @@ export function createStableHorses({
     setFocus(box) {
       focusBox = Number.isInteger(box) ? box : null;
       for (const [b, entry] of horses) retier(b, entry);
+    },
+    /**
+     * A horse comes into a box (the move-in): the horse of the box takes the appearance, or a new one
+     * stands there without needs (clean, dry, no blanket, head up, eating). Returns the stable horse.
+     */
+    admit(box, appearance) {
+      const have = horses.get(box);
+      if (have) {
+        const s = have.stable;
+        if (appearance.size !== s.size) s.setAppearance({ size: appearance.size });
+        s.setAppearance({ coat: appearance.coat, marking: appearance.marking });
+        have.last = { ...have.last, appearance: { ...appearance } };
+        return s;
+      }
+      const target = {
+        appearance: { ...appearance },
+        dirt: {},
+        sweat: 0,
+        blanket: false,
+        care: { head: null, eating: true },
+      };
+      const entry = create(box, target);
+      entry.last = target;
+      entry.stable.setCare(target.care);
+      return entry.stable;
+    },
+    lead(box, walk) {
+      const entry = horses.get(box);
+      if (!entry) {
+        if (walk) throw new Error(`No horse in box ${box} to lead`);
+        return;
+      }
+      const s = entry.stable;
+      if (walk) {
+        const first = !entry.led;
+        entry.led = walk;
+        s.object.position.set(walk.x, 0, walk.z);
+        s.object.rotation.y = walk.heading;
+        if (first) {
+          s.setQuiet(true);
+          retier(box, entry);
+        }
+      } else if (entry.led) {
+        entry.led = null;
+        const a = entry.pending;
+        entry.pending = null;
+        if (a) {
+          if (a.size !== s.size) s.setAppearance({ size: a.size });
+          s.setAppearance({ coat: a.coat, marking: a.marking });
+        }
+        place(box, s);
+        s.setQuiet(false);
+        retier(box, entry);
+      }
+      writeShadow();
     },
     setLevel(next) {
       level = next;
@@ -304,8 +392,8 @@ export function createStableHorses({
       const everyFrame = level !== 'high';
       for (const [box, entry] of horses) {
         entry.owed += dt;
-        if (everyFrame || box === focusBox || frame % 2 === 0) {
-          entry.stable.update(entry.owed);
+        if (everyFrame || box === focusBox || entry.led || frame % 2 === 0) {
+          entry.stable.update(entry.owed, entry.led ? ledState(entry.led) : undefined);
           entry.owed = 0;
         }
       }
@@ -362,9 +450,14 @@ export function createStableHorses({
       const s = stable.size === 'pony' ? STABLE_LAYOUT.ponyScale : 1;
       const yaw = stable.object.rotation.y;
       const back = -SHADOW_ELLIPSE.behind * s;
+      const led = horses.get(box).led;
+      // a led horse leaves the bedding with its body centre: the spot goes down to the floor
+      const bed = led
+        ? bedHeight(box) * (1 - smoothstep(...SPOT_FADE_Z, bodyCentre(led, stable.size).z))
+        : bedHeight(box);
       position.set(
         stable.object.position.x + back * Math.sin(yaw),
-        bedHeight(box) + SHADOW_ELLIPSE.lift,
+        bed + SHADOW_ELLIPSE.lift,
         stable.object.position.z + back * Math.cos(yaw),
       );
       quaternion.setFromAxisAngle(up, yaw);

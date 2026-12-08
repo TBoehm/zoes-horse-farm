@@ -96,7 +96,7 @@ Die Schichtregeln aus CLAUDE.md gelten unverändert. Neue bzw. geänderte Dateie
 | `view3d/resilience.js`, `view3d/world.js` (nur ergänzen, STA-004) | `detachFromLostContext`; `world.gpuObjects()` nennt auch die Material-Paare samt Texturen |
 | `view3d/stable/` | `layout.js` (rein), `stable-scene.js`, `bedding.js`, `props.js`, `particles.js`, `stable-horses.js`, `stable-lod.js` (rein), `stable-camera.js` (rein), `walk-path.js` (rein), `sequences.js`, `pick-math.js` (rein), `hit-volumes.js`, `stable-budget.js` (rein, STA-012), `stable-budget.test.js`; ab STA-025a `stable-asset-plan.js` (rein), ab STA-025b `decor-plan.js` (rein), `decor.js`, `baked-light.js` (rein) |
 | `view3d/assets/` (ab STA-025a) | `asset-loader.js` (`assetUrl` rein, einzige URL-Bildung; `loadAssets` rein mit eingespritztem `load`, Zeitlimit, nie ablehnend; `loadTexture` mit `TextureLoader`; `loadStableTier(level)`); ab STA-026 der Modell-Pfad (`GLTFLoader` + `MeshoptDecoder` per dynamischem `import()`, `toStableGeometry`) |
-| `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `care-look.js` (rein), `blanket.js`, `blanket-check.js` und `noise-reference.js` (nur für Tests; JS-Referenz des Shader-Rauschens), `care-motion.js` (rein) |
+| `view3d/horse/` | `geometry-cache.js` (rein), `calm-geometry.js`, `render-metrics.js` (rein), `profile.js` (Größenprofil), `material.js`/`coats.js` (Schmutz, Schweiß, nass, Falbe, Palomino), `care-look.js` (rein), `blanket.js`, `blanket-check.js` und `noise-reference.js` (nur für Tests; JS-Referenz des Shader-Rauschens), `care-motion.js` (rein; spielt nur die übergebenen Haltungen), `care-solve.js` (Löser, memoisiert), `care-rig.js` (Vorwärtsrechnung, Ziele), `care-neck.js` (Halsaufteilung, einzige Quelle); nur für Tests und Prüf-Skripte: `care-check.js` (Mess-Hilfen, wie `blanket-check.js`) |
 | `view3d/quality.js` (ändern) | `estimateStableMB` |
 | `ui/screens/stable/` | `register.js`, `stable-screen.js`, `stable-hud.js`, `care-runner.js`, `selections.js` (Rahmen), `selections/feed.js`, `selections/groom.js`, `selections/box.js`, `selections/after-ride.js`, `appearance-editor.js`, `ride-choice.js`, `move-in.js`, `stable-help.js`, `stable-places.js` (rein; Owner STA-016a: welche feste Datei in welchen Platz des HUD kommt), `box-signs.js`, `reactions.js` (rein), `stable-layout.js` (rein), `stable-pointer.js` (rein, ab der Umplanung 2026-12-06), `stable-icons.js`, `drag-ghost.js` |
 | `ui/` | `graphics-lost-overlay.js` (nur Stall; der Ritt-Bildschirm behält seinen bisherigen Hinweis), `announce-toast.js` (verallgemeinerter Auszeichnungs-Toast), `screens/help/help-panel.js`, `i18n/stable.js`, `styles/stable.css`, `menu.js` (Zeichen am Eintrag), `music-gate.js` (auch Atmosphäre), `riding-unit-gate.js` |
@@ -235,7 +235,7 @@ Reaktionen (`REACTIONS`, geschlossene Liste; jede Pflege-Funktion liefert genau 
 Reaktion (`null`); die Oberfläche bietet solche Stellen gar nicht an.
 
 Spielwerte (`TUNING.stable`): `minRidingTimeS: 45`, `extrasLimit: 3`, `strokesPerSpot: 3`,
-`aftercareDurationS: 12`, `strokeMinTravel: 0.08` (Anteil der kürzeren Bildschirmseite je Strich),
+`aftercareDurationS: 15` (bis STA-013b 12; Wege aus der Box und zurück brauchen die Obergrenze aus R22, Mini-Spec STA-013b), `strokeMinTravel: 0.08` (Anteil der kürzeren Bildschirmseite je Strich),
 `autoStrokeS: 0.45` (Dauer eines vom Spiel ausgeführten Strichs). Richtwert-Prüfung R19: 17 Paare
 × 3 Striche = 51 Striche (Ziehen ≤ 2 min); Antippen 17 × 3 × 0,45 s ≈ 23 s plus Bedienung
 (≤ 1 min). `TUNING.sizes = { horse: {…}, pony: {…} }` enthält nur die längenabhängigen Werte
@@ -712,9 +712,9 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   setFront(box, shown, { animate }),   // STA-012: Front (Holzwand, Gitter, Tür) ein-/ausblenden (R6)
   setDoor(box, open, { animate }),     // STA-012: Schiebetür öffnen/schließen (R22, R26)
   anchors(box) -> { sign, door, manger, trough, bedding, mouth, pet, closeTarget },   // Weltkoordinaten; pet ab STA-013a
-  spotPoints(box) -> { [SpotId]: point },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014b)
+  spotPoints(box) -> { [SpotId]: point | null },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014b)
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
-  pick(ray, filter) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b
+  pick(ray, filter, { box, tool }) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b (Optionen additiv, STA-014b)
   rayAt(x, y) -> Ray | null,        // STA-014a: Strahl durch einen Punkt der Zeichenfläche (CSS-Pixel ab oben links)
   play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' */, box, opts) -> { done: Promise, cancel() },
                                     // 'saddleUp' ab STA-013a, die übrigen ab STA-013b
@@ -836,8 +836,9 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
   `prefers-reduced-motion` 0,15 s.
 - Abläufe (`walk-path.js`, `sequences.js`): reine Zeitleisten `t → { Pferde-Pose, Kamera, Requisiten }`
   für Trockenführen (Gasse hin und zurück), Abspritzen (zum Waschplatz, Wasserstrahl, zurück),
-  Einzug (vom Eingang in die Box) und Satteln. Dauer aus `TUNING.stable.aftercareDurationS`;
-  `cancel()` stellt das Pferd sofort in seine Box (R22).
+  Einzug (vom Eingang in die Box) und Satteln. Dauer von Trockenführen und Abspritzen aus
+  `TUNING.stable.aftercareDurationS`; der Einzug dauert so lange wie sein Weg, das Satteln
+  `SADDLE_UP_S` (STA-013b, 2026-12-07); `cancel()` stellt das Pferd sofort in seine Box (R22).
 
 Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012-stall-szene.md`):
 
@@ -961,6 +962,34 @@ Festlegungen zu Stall-Pferden und Kamera (STA-013a, Mini-Spec
   projizierten Ankern der gezeigten Box); mit `stepwise` geht sie erst auf das Dokument-Ereignis
   `zhf-harness-next` weiter. Kein eigener Text außer der Bildraten-Anzeige.
 
+Festlegungen zu den Stall-Abläufen (STA-013b, Mini-Spec
+`docs/specs/pferdestall/STA-013b-stall-ablaeufe.md`; additiv zum Vertrag oben, 2026-12-07):
+
+- Wege (`walk-path.js`, rein): Drehpunkt = Mitte zwischen Vorder- und Hinterhufen der Ruhe-Pose;
+  Bögen mit stetiger Krümmung und Drehen auf der Stelle, Geschwindigkeit und Drehrate stetig (Schritt,
+  höchstens 2,0 rad/s). Abspritzen und Einzug dürfen lange Wege in der Gasse unter einer kurzen
+  Blende (Mesh `stable-veil`, 0,3 s aus, 0,3 s ein, kein neues Shader-Programm) überspringen;
+  Trockenführen läuft ohne Blende. Grund: Vom Waschplatz zu Box 1 sind es knapp 30 m, im Schritt
+  in `aftercareDurationS` nicht hin und zurück zu gehen. Aus der Box und wieder hinein braucht das
+  Pferd zusammen etwa 9 s; deshalb ist `aftercareDurationS` 15 s (Obergrenze des Richtwerts aus R22).
+- `play(kind, box, opts)` übernimmt die Kamera: `followShot` (rein, `stable-camera.js`, im Korridor
+  aus STA-013a), am Anfang und am Ende je 1,0 s weich übergeblendet; `setFocus` während eines Ablaufs
+  bewegt die Kamera nicht, sondern ersetzt das Ziel nach dem Ende (Vorgabe: Nahansicht der Box bei
+  Trockenführen und Abspritzen, Gasse vor der Box beim Einzug). `setFocus(box, 'run')` ist nur für
+  die Box des laufenden Ablaufs erlaubt und ändert nichts, sonst wirft es `Error`.
+- `play('wash')` liefert zusätzlich `onJet(fn)` (gibt die Abmelde-Funktion zurück). `cancel()`,
+  `restoreAfterContextLoss()`, `evictGpu()` und `dispose()` beenden einen Ablauf sofort mit
+  `{ cancelled: true }`: Pferd stehend an seinem Platz, Tür zu, Strahl und Blende aus, Kamera sofort
+  auf dem Ziel nach dem Ende (ein so beendeter Einzug gilt als abgeschlossen, R10).
+- `setRoster` während eines Ablaufs: Für die Box des geführten Pferdes wird „frei" nicht angewandt
+  (das Pferd bleibt, bis ein späteres `setRoster` die Box frei meldet), ein anderes Aussehen erst
+  nach dem Ende; Pflege-Zustand, Decke, Box-Zustand und Vorräte wirken sofort. Das geführte Pferd
+  bekommt am Haken `setCare` den ruhigen Stand, seine gemerkten Werte gelten nach dem Ende wieder.
+- `debugState()` ergänzt `run: null | { kind, box, s, seconds, jet, veil }` (Sekunden seit dem
+  Start, geplante Dauer, Strahl an, Deckung der Blende 0..1). Der Schatten-Fleck liegt außerhalb der
+  Box auf dem Boden (y = 0), in der Box auf der gezeigten Einstreu. `particles.clear(kind)` beendet
+  laufende Partikel einer Art sofort.
+
 Festlegungen zu Box-Treffer und Zeiger-Fläche (STA-014a, Mini-Spec
 `docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md`; additiv zum Vertrag oben):
 
@@ -986,6 +1015,41 @@ Festlegungen zu Box-Treffer und Zeiger-Fläche (STA-014a, Mini-Spec
   Ausgewertet wird nur der erste gedrückte Zeiger (Maus nur mit der Haupttaste); alle Meldungen
   kommen synchron im Handler des Browser-Ereignisses, ohne Warteschlange. Die Fläche setzt
   `touch-action: none` und `user-select: none` am Element und nimmt sie mit `dispose` zurück.
+
+Festlegungen zu Körperstellen-Treffern und Strich-Auswertung (STA-014b, Mini-Spec
+`docs/specs/pferdestall/STA-014b-koerperstellen-treffer.md`; additiv zum Vertrag oben, 2026-12-07):
+
+- `pick(ray, filter, { box, tool } = {})`: Fehlt `box`, gilt die Box der Nahansicht (letztes
+  `setFocus(b, 'close')`); in Gasse, Ablauf oder vor dem ersten `setFocus` liefern `spot`, `pet`,
+  `horse`, `mouth`, `trough`, `bedding` `null`. `tool` (Kennung aus `TOOLS`) beschränkt `spot` auf
+  `TOOL_SPOTS[tool]`; ohne `tool` zählt jede Stelle; ein unbekanntes Werkzeug wirft `Error`. `box`
+  bleibt wie in STA-014a (nur der Strahl zählt).
+- Regeln: `spot` und `pet` = erstes Eintreten unter den Volumen der 14 Stellen (`pet` nur bei
+  `neckShoulder`); trifft der Strahl zuerst ein Bein oder einen Huf, gewinnt unter den getroffenen Bein-
+  und Huf-Kapseln die, an deren Achse er (in Radien) deutlich näher vorbeiläuft, ein Huf nur von Hufen herausgefordert (Mini-Spec „Bein- und
+  Huf-Wahl", Änderung 2026-12-07); `horse` = erstes Eintreten unter den 14 Stellen und dem Maul-Volumen; `mouth`,
+  `trough`, `bedding` = nur das eigene Volumen, nichts verdeckt es (Kopf gilt vor Krippe und Tränke,
+  mit Wasser gilt die Tränke auch hinter dem Kopf, der Boden auch hinter dem Pferd). Front, Wände,
+  Krippe, Decke und Dekor sind nie Ziel und verdecken nie. `point` = Eintrittspunkt.
+- `view3d/stable/hit-volumes.js`: Kapseln je Stelle im Bezugsraum des Pferdes (Grenzen wie `spotAt`
+  in `care-look.js`), je an einem Knochen, bei jedem Aufruf über `bone.localToWorld` in die Welt
+  (folgt jeder Bewegung, Pony über `restPoint`); die abgewandten Beine und Hufe (`legFR`, `legHR`,
+  `hoofFR`, `hoofHR`) etwas vergrößert; Maul-Volumen = Kopf mit Zuschlag;
+  `trough` und `bedding` als Quader aus `layout.js` (Einstreu bis zur gezeigten Höhe). Reine Teile:
+  `pickHit`, `spotPointsFrom`, `fixtureVolumes`; `pick-math.js` bekommt additiv `rayHitsCapsule`.
+- `spotPoints(box)`: je Stelle der Eintrittspunkt eines Strahls aus der Kamera des letzten `update`,
+  der zuerst diese Stelle trifft und im Rechteck der Nahansicht liegt (Kandidaten und Reihenfolge in
+  der Mini-Spec); vor dem ersten `update`, in einer freien Box oder ohne Kandidaten `null`. Tränke
+  und Boden der Box sind über `anchors(box).trough` bzw. `.bedding` antippbar (nichts verdeckt sie).
+- `input/pointer-surface.js` (additiv): `registerDragStart(button, id) → off` meldet einen Button als
+  Start eines Ziehens an (gleiche Inline-Stile und `preventDefault` wie an der Bühne, Capture am
+  Button, `click` des Buttons bleibt); `down` von dort trägt `button: id`, `move` trägt `inside`.
+  Ein `down` von der Bühne bleibt unverändert.
+- `input/stroke-gesture.js` (rein): `createStrokeGesture({ resolve, isFoodPress }) → { handle(type,
+  message), on(type, fn) → off, reset() }` mit den Meldungen `stroke`, `tap`, `drop` (Ziel beim
+  Loslassen nach Strich oder gezogenem Futter) und `cancel`; `resolve(x, y, { dragged })` liefert das
+  Ziel (`Hit` von `pick`). Kleines Zittern unter `SLOP_PX` (Eingabe-Konstante, kein Spielwert)
+  zählt nicht. Welcher Filter für `resolve` gilt, entscheidet `stable-pointer.js` (STA-016b).
 
 ### Pferd (`view3d/horse/`)
 
@@ -1148,6 +1212,36 @@ Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md
   (wie das Sattelzeug des Reitpferds) und ohne Skinning (`horse-calm-blanket`).
 - Übergabe an STA-011: Die Pflege-Haltungen (Kopf zu Krippe und Tränke, gehobener Huf) halten den
   Decken-Test `blanket-fit.test.js` grün (kein Fell durch die Decke, Beine frei).
+
+Festlegungen zur Pflege-Bewegung (STA-011, Mini-Spec
+`docs/specs/pferdestall/STA-011-pflege-bewegung.md`; additiv zum Vertrag oben):
+
+- `horse/care-motion.js` (rein, kein three.js, kein Löser): Grundhaltung aus `head`/`eating` (Stehen
+  mit Kopfdrehung und Ohrenspiel, Zeigen zu Krippe, Tränke oder Kamera, Fress-Runden mit Zufall;
+  ändern sich `eating`/`head`/`hoof`, endet eine laufende Runde sofort), gehobener Huf und die sieben
+  Reaktionen als Funktion der Zeit; Zeit über `dt`, Zufall über `rng`, Konstanten sind
+  Darstellungs-Konstanten. Die Haltungen zu den Zielen bekommt es als `goal(name)` (vier Winkel)
+  hineingereicht und spielt sie nur ab.
+- `horse/care-solve.js` (Levenberg–Marquardt, memoisiert) löst die Haltungen je Größe einmal, wenn
+  `index.js` das Stall-Pferd baut (`solveAllGoals(size)`, nie im Bild), aus `horse/care-rig.js`
+  (Halskette aus `profile.rest`, Maul = Mitte der Gebiss-Ringe, Stirn, Ziele aus `layout.js` und
+  `closeShot` im Rahmen von `horse.object`; in jeder Box gleich). So folgen die Haltungen jeder
+  späteren Anpassung der Werte in `layout.js` ohne Änderung am Pferd. `horse/care-neck.js` ist die
+  einzige Quelle der Halsaufteilung (`index.js` und `care-motion.js` nutzen sie).
+- Skelett: neuer Knochen `jaw` (Kind von `head`, Drehpunkt am Kiefergelenk), die untere Hälfte des
+  Kopf-Lofts zum Maul hin ist weich an ihn gebunden; nur die Pflege-Bewegung dreht ihn (Kauen,
+  Wiehern). In Ruhe bleibt er bei 0: Reitpferd, Koppel und ruhiges Mesh sehen aus wie vorher; 42
+  Knochen, die Knochen-Textur bleibt 16 × 16 (4096 B, `HORSE_EXTRAS` unverändert). `horse.bones`
+  nennt ihn (additiv; Treffer-Volumen aus STA-014b dürfen ihn nutzen).
+- Nur das Stall-Pferd (`care: true`) bewegt sich so; ohne `care` wirken `setCare` und `emote` nicht,
+  `emote` liefert 0. Mit `care` liefert `emote` die Dauer auch in `calm`, dort ohne Bewegung; eine
+  unbekannte Art liefert 0. `setCare` des Pferdes übernimmt wie `StableHorse` nur übergebene Felder.
+- Das Stall-Pferd hat keine Gesten aus `motion.js` (kein Scharren, kein Kopfschlagen; `createMotion`
+  ohne `rng`); Kopfdrehung und Ohrenspiel kommen aus `care-motion.js` mit eigenem Zufallsstrom aus
+  `seed`. Blinzeln, Atmen, Mähne und Schweif laufen weiter.
+- Stehen und Fress-Runden bleiben in `HORSE_EXTENTS` (Kamera, Box-Treffer); Zeigen, Reaktionen und
+  gehobener Huf bleiben in `boundingSphere` und im Box-Volumen (`pick-math.js`). `emote('content')`
+  ruft `shine()` genau einmal; keine andere Reaktion löst den Glanz aus.
 
 ## Freie Assets
 
@@ -1673,6 +1767,38 @@ Festlegungen zum Einzug ohne Animation (STA-022a, Mini-Spec
   prüft der Smoke über `__zhfTest.go('stable', { entry })` aus dem Hauptmenü; `stableEnter` setzt
   einen offenen Stall voraus, dessen Öffnen die Einzüge schon verbraucht hat.
 
+Festlegungen zu Streicheln mit der Hand und Pflege-Rahmen (STA-016b, Mini-Spec
+`docs/specs/pferdestall/STA-016b-streicheln-hand.md`; additiv zum Vertrag oben):
+
+- `selections.js`: `createSelectionsFrame({ factories, deps, slot }) → { available(name),
+  show(state, layout), notify(msg), cancelRun(name), replace(name, make), dispose() }`. Der Rahmen
+  erzeugt die vier Auswahl-Dateien einmal mit `deps` und öffnet bei `view === 'close'` und
+  `selection !== null` genau diese Datei mit einem Platz, der den Platz `strip` umhüllt: Der n-te
+  angelegte Button steht in `layout.cells[n]` (höchstens sechs, ein siebter wirft), am Streifen steht
+  `data-selection`, solange die Auswahl offen ist. Schließen: `close()` der Datei, dann `clear()` des
+  Platzes. `notify` erreicht alle vier Dateien, offen oder nicht; `cancelRun(name)` nur die Datei der
+  Auswahl, die offen war.
+- `deps` (additiv): `gesture.on(type, fn) → off` liefert `tap`, `stroke`, `drop`, `cancel` aus
+  `stroke-gesture.js` mit dem Ziel schon aufgelöst (Filter aus `stable-pointer.js`); der Bildschirm
+  leitet sie nur bei offener Auswahl, ohne Ablauf und mit gewähltem Futter oder Werkzeug weiter (die
+  Hand streichelt der Bildschirm selbst). Ziehen ab einem Button: `deps.pointer.registerDragStart(el,
+  item)` mit der Kennung des Items; ein `down` mit `button` sendet sofort `{ type: 'pick', item }`.
+- `stable-pointer.js`: `pickQuery(state, { dragged })` ersetzt `pickFilterFor`: Gasse `box`;
+  Nahansicht ohne Ablauf je `held`: Hand `pet`, Werkzeug `spot` mit `tool`, Heu, Hafer, Karotte, Apfel
+  gezogen `mouth`, angetippt `horse`, Wasser `trough`, Mistgabel und Stroh `bedding`; sonst `null`.
+  `pointerAction(state, event, hit, { busy })` liefert zusätzlich `{ type: 'pet', point, strokes }`.
+- `care-runner.js`: `run(action, box, point, { outcome })` (`outcome` ersetzt `careFor`, nur der
+  Test-Inhalt), `content(box, { done })`, `runEnded()`, `waterOn()`, `waterOff()`,
+  `onNewHorses(fn) → off`, `update(dt)`, `cancel()`, `busy`; `deps.burst(kind, point)` additiv.
+  `reactions.js` hat zusätzlich den Schlüssel `content` (zufriedene Reaktion) und optional `sfxAtS`
+  (Startzeit je Klang in s).
+- `drag-ghost.js`: `hold(item)`, `follow(x, y)`, `unfollow()`, `stroke(point, { strokes })`,
+  `cancel()`, `update(dt)`, `busy`. Ein Strich = ein Weg von `TUNING.stable.autoStrokeS` (STA-016a:
+  hin und zurück); Streicheln führt zwei Striche aus (hin und zurück, im Bild wie bisher).
+- Testhaken: `spots` = `{ [spot]: project(p) | null }` aus `spotPoints(state.box)`.
+  `stableTestSelection(name, content)` setzt einen Test-Inhalt aus `platform/test-selection.js`
+  (neu, nur STA-016b; Format in der Mini-Spec); ohne `content` liefert es dessen Protokoll.
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,
@@ -1934,7 +2060,7 @@ Für R8 (Einzug ohne Animation) ersetzt STA-022b zusätzlich den Block „releas
 | R6 | „Füttern", „Putzen", „Box" und „Nach dem Ritt" sind ausgegraut (leerer Inhalt, `available: false`) | STA-018, STA-019, STA-020 |
 | R8 | Kein Tipps-Schritt beim Öffnen; Einzüge ohne Animation; kein Einzug während eines Besuchs (ohne Pflege steigt der Versorgt-Zähler nicht) | STA-023; STA-022b; STA-018 bis STA-020 mit STA-022b |
 | R9 | Pferde zeigen nur die Ruhe-Bewegungen aus `life.js` (Atmen, Blinzeln, Mähne, Schweif); kein Kopfdrehen, kein Ohrenspiel, kein Fressen am Heu. Die Bildrate am Gerät ist nur über die Prüf-Seite mit Bildraten-Anzeige geprüft, nicht gemessen | STA-011 (Nachweis im Bild STA-013b); STA-024 |
-| R11 | Kopfabzeichen (Stern, Blesse, Schnippe) sind am Stall-Pferd nicht von vorn zu sehen: Das Pferd steht im Profil; „Aussehen/Name" verlangt das Kopf-Ziel `camera` (STA-017), die Kopfbewegung dazu fehlt | STA-011 (Nachweis: Sichtstrahl auf die Stirn bei gedrehtem Kopf, jede Box); bis dahin zeigt „Aussehen/Name" ein Kopfbild von vorn (`head-preview.js`, STA-017, 2026-12-07); optionales Kriterium für STA-011 siehe Ticket STA-017 |
+| R11 | Kopfabzeichen (Stern, Blesse, Schnippe) sind am Stall-Pferd nicht von vorn zu sehen: Das Pferd steht im Profil; „Aussehen/Name" verlangt das Kopf-Ziel `camera` (STA-017), die Kopfbewegung dazu fehlt | STA-011 (Nachweis: Sichtstrahl auf die Stirn bei gedrehtem Kopf, jede Box); bis dahin zeigt „Aussehen/Name" ein Kopfbild von vorn (`head-preview.js`, STA-017, 2026-12-07); das Kriterium trägt STA-011 (Koordinator-Entscheid 2026-12-07) |
 | R15 | Krippe, Tränke und Zeichen am Pferd zeigen Hunger, Durst und Schmutz erst, wenn die Auswahl dazu verfügbar ist (R38); der Kopf geht noch nicht zum Futter oder zur Tränke | STA-011, STA-013b |
 | R16, R18, R19, R21 | Keine Pflege außer Streicheln per Button: Füttern, Tränken, Putzen, Ausmisten und Einstreuen fehlen; offene Bedürfnisse bleiben offen | STA-018, STA-019, STA-020 |
 | R17 | „Versorgt" ist nicht erreichbar (Streicheln erfüllt kein Bedürfnis); keine zufriedene Reaktion im Spiel | STA-016b, STA-018 bis STA-020 (Bewegung STA-011) |

@@ -5,6 +5,7 @@
 //
 //   const fx = createParticles({ level, rng, release });   scene.add(fx.group)
 //   fx.burst('dust' | 'straw' | 'water', point, strength = 0.5, { from })   // from: start of the jet
+//   fx.clear(kind)       ends every particle of a kind at once (STA-013b: the water at a veil cut)
 //   fx.update(dt)        fx.alive → { dust, straw, water, total }
 //   fx.setLevel(level)   a new pool (the old one goes through `release`), living particles are lost
 //   fx.pointMaterial     the material of the points (STA-025b: the dust of the entrance uses it too)
@@ -31,8 +32,9 @@ const SPRITE_PX = 32;
 const MAX_STEP_S = 0.1;
 const HIDDEN_Y = -100;
 export const JET_POINTS = 40;
-const JET_EMIT_S = 0.4;
-const JET_TRAVEL_S = 0.2;
+/** The jet leaves the nozzle over this many seconds, and a drop needs `JET_TRAVEL_S` to the horse. */
+export const JET_EMIT_S = 0.4;
+export const JET_TRAVEL_S = 0.2;
 const KINDS = ['dust', 'straw', 'water'];
 
 const DEAD = 0;
@@ -334,6 +336,31 @@ export function createParticles({ level = 'low', rng, release = releaseNow }) {
       points.geometry.attributes.color.needsUpdate = true;
       points.geometry.attributes.aSize.needsUpdate = true;
       if (kind === 'straw') straw.count = blades.length;
+    },
+    /** Ends every particle of the kind at once; nothing of it is drawn from then on. */
+    clear(kind) {
+      if (!KINDS.includes(kind)) throw new Error(`Unknown effect kind ${JSON.stringify(kind)}`);
+      if (kind === 'straw') {
+        blades.forEach((b, i) => {
+          if (!b.alive) return;
+          b.alive = false;
+          straw.setMatrixAt(i, NULL_MATRIX);
+        });
+        straw.count = 0;
+        straw.instanceMatrix.needsUpdate = true;
+        return;
+      }
+      const position = points.geometry.attributes.position;
+      let top = 0;
+      dots.forEach((d, i) => {
+        const hit = kind === 'dust' ? d.kind === DUST : d.kind === JET || d.kind === SPLASH;
+        if (hit) {
+          d.kind = DEAD;
+          position.setXYZ(i, 0, HIDDEN_Y, 0);
+        } else if (d.kind !== DEAD) top = i + 1;
+      });
+      points.geometry.setDrawRange(0, top);
+      position.needsUpdate = true;
     },
     update(dt) {
       const step = Math.min(Math.max(dt, 0), MAX_STEP_S);

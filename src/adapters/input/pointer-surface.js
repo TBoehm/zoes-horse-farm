@@ -2,10 +2,11 @@
 // Turns the Pointer Events of one element into a few plain messages for mouse, finger and pen alike:
 //
 //   createPointerSurface(element, { minTravel = TUNING.stable.strokeMinTravel })
-//     -> { on(type, fn) -> off, dispose() }
+//     -> { on(type, fn) -> off, registerDragStart(button, id) -> off, dispose() }
 //
-//   down    { x, y, travel: 0, threshold, pointerType }   a pointer was pressed on the element
-//   move    { x, y, travel, pointerType }                 the pressed pointer moved
+//   down    { x, y, travel: 0, threshold, pointerType }   a pointer was pressed on the element; a press
+//                                                         on a registered button carries `button: id`
+//   move    { x, y, travel, inside, pointerType }         the pressed pointer moved (`inside` as at up)
 //   up      { x, y, travel, inside, pointerType }         the pressed pointer was released
 //   tap     { x, y, pointerType }                         right after `up`, when `inside` and the
 //                                                         travel is below the threshold
@@ -18,6 +19,13 @@
 // Only the first pressed pointer counts (the mouse only with its main button); every other pointer
 // stays silent, also after the first one has ended, until it is pressed anew. A release over
 // another element (a HUD button) or outside of the rectangle is `inside: false`.
+//
+// registerDragStart (STA-014b) lets a drag begin on a button of the HUD: the press there is an
+// active pointer like one on the element (the x and y still count from the element, so they may be
+// negative), the pointer is captured at the button, and the button gets the same inline styles and
+// default prevention. A tap on that button gives `down` and `up` with `inside: false` and no `tap`;
+// the `click` of the button stays (W3C Pointer Events, section 10). After `off` (or `dispose`) a
+// drag that is running ends as usual.
 //
 // The messages are sent synchronously from the browser handler: no timer, no queue, and no knowledge
 // of the state of the game (rule 23, a new tap acts at once). The surface never stops the
@@ -39,8 +47,19 @@ export function createPointerSurface(element, { minTravel = TUNING.stable.stroke
   let active = null; // { id, last: { x, y }, travel, threshold }
   let disposed = false;
 
-  const previous = STYLES.map((name) => [name, element.style.getPropertyValue(name)]);
-  for (const name of STYLES) element.style.setProperty(name, 'none');
+  /** Sets the inline styles on `target` and returns the function that gives the old ones back. */
+  function lockStyles(target) {
+    const previous = STYLES.map((name) => [name, target.style.getPropertyValue(name)]);
+    for (const name of STYLES) target.style.setProperty(name, 'none');
+    return () => {
+      for (const [name, value] of previous) {
+        if (value) target.style.setProperty(name, value);
+        else target.style.removeProperty(name);
+      }
+    };
+  }
+  const unlockElement = lockStyles(element);
+  const registered = new Map(); // button -> its off
 
   const local = (event) => {
     const rect = element.getBoundingClientRect();
@@ -73,25 +92,30 @@ export function createPointerSurface(element, { minTravel = TUNING.stable.stroke
     return point;
   }
 
-  function onDown(event) {
+  /** The press on `target` (the element or a registered button, `id` of the latter). */
+  function press(event, target, id) {
     event.preventDefault();
     if (active) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     const point = local(event);
     active = { id: event.pointerId, last: point, travel: 0, threshold: thresholdNow() };
     try {
-      element.setPointerCapture?.(event.pointerId);
+      target.setPointerCapture?.(event.pointerId);
     } catch {
       // capture is only a help: without it the window hears the move and the release
     }
-    emitter.emit('down', {
+    const message = {
       x: point.x,
       y: point.y,
       travel: 0,
       threshold: active.threshold,
       pointerType: event.pointerType,
-    });
+    };
+    if (id !== undefined) message.button = id;
+    emitter.emit('down', message);
   }
+
+  const onDown = (event) => press(event, element);
 
   function onMove(event) {
     if (!active || event.pointerId !== active.id) return;
@@ -101,6 +125,7 @@ export function createPointerSurface(element, { minTravel = TUNING.stable.stroke
       x: point.x,
       y: point.y,
       travel: active.travel,
+      inside: insideAt(event),
       pointerType: event.pointerType,
     });
   }
@@ -129,6 +154,28 @@ export function createPointerSurface(element, { minTravel = TUNING.stable.stroke
     if (event.ctrlKey) event.preventDefault();
   };
 
+  function registerDragStart(button, id) {
+    registered.get(button)?.();
+    const unlock = lockStyles(button);
+    const onButtonDown = (event) => press(event, button, id);
+    const buttonBindings = [
+      [button, 'pointerdown', onButtonDown],
+      [button, 'wheel', onWheel],
+      ...PREVENTED.map((type) => [button, type, prevent]),
+    ];
+    for (const [target, type, fn] of buttonBindings) target.addEventListener(type, fn, NOT_PASSIVE);
+    const off = () => {
+      if (registered.get(button) !== off) return;
+      registered.delete(button);
+      for (const [target, type, fn] of buttonBindings) {
+        target.removeEventListener(type, fn, NOT_PASSIVE);
+      }
+      unlock();
+    };
+    registered.set(button, off);
+    return off;
+  }
+
   const bindings = [
     [element, 'pointerdown', onDown],
     [win, 'pointermove', onMove],
@@ -142,15 +189,14 @@ export function createPointerSurface(element, { minTravel = TUNING.stable.stroke
 
   return {
     on: (type, fn) => emitter.on(type, fn),
+    registerDragStart,
     dispose() {
       if (disposed) return;
       disposed = true;
       active = null;
+      for (const off of [...registered.values()]) off();
       for (const [target, type, fn] of bindings) target.removeEventListener(type, fn, NOT_PASSIVE);
-      for (const [name, value] of previous) {
-        if (value) element.style.setProperty(name, value);
-        else element.style.removeProperty(name);
-      }
+      unlockElement();
     },
   };
 }

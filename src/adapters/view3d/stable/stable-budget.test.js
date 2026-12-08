@@ -554,6 +554,85 @@ describe('the real stable scene', () => {
   });
 });
 
+describe('the veil of the runs (STA-013b)', () => {
+  beforeAll(() => installFakeCanvas());
+
+  const renderer = () => ({
+    shadowMap: { enabled: true },
+    capabilities: { getMaxAnisotropy: () => 8 },
+    getSize: (v) => v.set(1280, 800),
+  });
+  const view = (box) => ({
+    box,
+    condition: null,
+    horse: {
+      box,
+      size: 'horse',
+      coat: 'bay',
+      marking: 'star',
+      open: ['hunger'],
+      spotDirt: Object.fromEntries(SPOTS.map((spot) => [spot, 0.5])),
+      boxState: 'dirty',
+      blanket: true,
+    },
+  });
+
+  it.each(LEVELS)(
+    'with the veil closed, eight horses and the effects the draw calls stay within the limit and no program is new (%s)',
+    (level) => {
+      const stable = createStableScene(renderer(), {
+        quality: QUALITY_PRESETS[level],
+        rng: createRng(STABLE_SEED),
+      });
+      const camera = new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900);
+      stable.setRoster(ALL_BOXES.map(view));
+      stable.setFocus(1, 'close', { immediate: true });
+      stable.update(0.1, camera);
+      const tracker = createGpuTracker({ scene: stable.scene, renderer: renderer() });
+      stable.burst('dust', { x: 10, y: 0.2, z: -2 }, 1);
+      stable.burst('straw', { x: 11, y: 0.5, z: -2 }, 1);
+      stable.burst('water', { x: 12, y: 0.8, z: -2 }, 1);
+      tracker.compile(stable.compileRoot);
+      const without = tracker.snapshot().programs;
+      const veil = stable.scene.getObjectByName('stable-veil');
+      expect(veil.visible).toBe(false);
+      stable.play('wash', 1);
+      let closed = false;
+      for (let i = 0; i < 1200 && !closed; i += 1) {
+        stable.update(1 / 30, camera);
+        closed = stable.debugState().run?.veil === 1;
+      }
+      expect(closed).toBe(true);
+      expect(veil.visible).toBe(true);
+      tracker.compile(stable.compileRoot);
+      expect(tracker.snapshot().programs).toBe(without);
+      // the stable with its effects and the veil, plus what the budget plans for the eight horses
+      const planned = horseLoad(
+        stableHorses({ level, focusBox: 1, boxes: occupied('horse') }),
+      ).drawCalls;
+      expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(
+        STABLE_LIMITS[level].drawCalls + planned,
+      );
+      stable.dispose();
+    },
+    60_000,
+  );
+
+  it('draws the veil with one more call than a scene without it and keeps the triangle count', () => {
+    const stable = createStableScene(renderer(), {
+      quality: QUALITY_PRESETS.low,
+      rng: createRng(STABLE_SEED),
+    });
+    const veil = stable.scene.getObjectByName('stable-veil');
+    const before = sceneStats(stable.scene);
+    veil.visible = true;
+    const after = sceneStats(stable.scene);
+    expect(after.calls).toBe(before.calls + 1);
+    expect(after.triangles).toBe(before.triangles + 2);
+    stable.dispose();
+  });
+});
+
 describe('the real stable with eight horses (D5, D6)', () => {
   beforeAll(() => installFakeCanvas());
 

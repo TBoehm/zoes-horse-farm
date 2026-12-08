@@ -8,6 +8,7 @@
 
 import { setLang } from '../ui/i18n.js';
 import { HARNESS_SCREEN, createStableHarnessScreen, harnessRequested } from './render-harness.js';
+import { checkTestContent, createTestSelection } from './test-selection.js';
 
 const round = (n, digits = 3) => (Number.isFinite(n) ? Number(n.toFixed(digits)) : n);
 
@@ -115,7 +116,7 @@ function createContextLossControl(app) {
  * move-in; without a scene state it is false. Per horse `open` is the stored list of open needs (the
  * save) and `shown` the needs the screen shows: in release 2 a need whose selection is greyed out
  * is shown as fulfilled (R38 in "Release 2 – reduziertes Verhalten"); `boxes[]` reports the scene,
- * i.e. what is shown.
+ * i.e. what is shown. `ghostBusy` is true while the symbol at the pointer performs a stroke.
  */
 export function snapshotStable(info, debugState) {
   const debug = debugState ?? null;
@@ -157,6 +158,7 @@ export function snapshotStable(info, debugState) {
     held: info.state?.held ?? null,
     run: info.state?.run ?? null,
     settled,
+    ghostBusy: Boolean(info.ghostBusy),
     veil: info.veil,
     switching: info.switching,
     lost: info.lost,
@@ -164,6 +166,7 @@ export function snapshotStable(info, debugState) {
     horses,
     boxes,
     anchors: info.anchors,
+    spots: info.spots ? { ...info.spots } : null,
     buttons: info.buttons.map((button) => ({ ...button, rect: { ...button.rect } })),
     assets: debug?.assets ? { ...debug.assets } : null,
   };
@@ -240,6 +243,17 @@ function createSceneHooks(app, contextLoss) {
       const screen = app.services.stableScreen?.info();
       if (!screen) return false;
       screen.unavailable(name);
+      return true;
+    },
+    // Test content for a selection (STA-016b): with `content` the selection `name` gets the test
+    // file of test-selection.js (false without an open screen); without it the log of that file
+    // (null without an open screen or without test content)
+    stableTestSelection(name, content) {
+      const screen = app.services.stableScreen?.info();
+      if (content === undefined) return screen ? screen.testSelectionLog(name) : null;
+      if (!screen) return false;
+      checkTestContent(content);
+      screen.testSelection(name, (deps) => createTestSelection(deps, content));
       return true;
     },
   };

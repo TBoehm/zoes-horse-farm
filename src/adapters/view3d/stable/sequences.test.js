@@ -4,8 +4,21 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { TACK_FADE, tackFade } from '../horse/care-look.js';
-import { SADDLE_UP_S, createSequences, saddleTack } from './sequences.js';
+import { decorParts, frontDecorParts } from './decor-plan.js';
+import { TUNING } from '../../../domain/sim/tuning.js';
+import { STABLE_LAYOUT, stableParts } from './layout.js';
+import {
+  DRY_S,
+  SADDLE_UP_S,
+  createSequences,
+  jetPoint,
+  saddleTack,
+  veilCover,
+} from './sequences.js';
+import { JET_EMIT_S, JET_TRAVEL_S } from './particles.js';
+import { TEST_RECTS, closeShot, aisleShot, followShot } from './stable-camera.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
+import { bodyCentre, dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
 
 beforeAll(() => installFakeCanvas());
 
@@ -110,9 +123,9 @@ describe('play saddleUp (A1, T3)', () => {
 });
 
 describe('what play refuses (T7)', () => {
-  it('throws for dryWalk, wash, moveIn and unknown kinds and changes nothing', () => {
+  it('throws for unknown kinds and changes nothing', () => {
     const { seq, horses } = runner();
-    for (const kind of ['dryWalk', 'wash', 'moveIn', 'gallop', undefined]) {
+    for (const kind of ['gallop', 'sleep', undefined]) {
       expect(() => seq.play(kind, 3), String(kind)).toThrow();
     }
     expect(seq.playing).toBe(false);
@@ -167,5 +180,688 @@ describe('with the real horse (A2)', () => {
     seq.play('saddleUp', 3);
     stable.apply(rosterTargets(box(true)));
     expect(horse().careState().tack).toBeGreaterThan(0);
+  });
+});
+
+// --- the walks (STA-013b) -------------------------------------------------------------------------
+
+const FRAME = 1 / 60;
+const START_POSE = aisleShot(STABLE_LAYOUT, 1);
+const APPEARANCE = { size: 'horse', coat: 'bay', marking: 'star' };
+
+/** A runner with fake ports that note every call with the time of the run. */
+function rig({ box = 3, size = 'horse', close = true } = {}) {
+  const horses = new Map([[box, { size, setTack: vi.fn(), setLook: vi.fn() }]]);
+  const clock = { s: 0 };
+  const log = [];
+  const note =
+    (name) =>
+    (...args) => {
+      log.push({ name, s: clock.s, args });
+    };
+  const afterPose = close
+    ? closeShot(STABLE_LAYOUT, box, size, TEST_RECTS[1])
+    : aisleShot(STABLE_LAYOUT, box);
+  const ports = {
+    lead: vi.fn(note('lead')),
+    door: vi.fn(note('door')),
+    front: vi.fn(note('front')),
+    burst: vi.fn(note('burst')),
+    clearWater: vi.fn(note('clearWater')),
+    veil: vi.fn(note('veil')),
+    admit: vi.fn((b, appearance) => {
+      note('admit')(b, appearance);
+      horses.set(b, { size: appearance.size, setTack: vi.fn(), setLook: vi.fn() });
+      return horses.get(b);
+    }),
+    camera: {
+      current: () => START_POSE,
+      after: () => ({ pose: afterPose, cutBox: close ? box : null }),
+      set: vi.fn(note('camera')),
+    },
+    doorSeconds: 0.8,
+  };
+  const seq = createSequences({ horse: (b) => horses.get(b) ?? null, ...ports });
+  const step = (dt = FRAME) => {
+    seq.update(dt);
+    clock.s += dt;
+  };
+  /** Steps until the run ends (or `limit` seconds); returns the seconds that it took. */
+  const runOut = (limit = 40) => {
+    let t = 0;
+    while (seq.playing && t < limit) {
+      step();
+      t += FRAME;
+    }
+    return t;
+  };
+  const calls = (name) => log.filter((c) => c.name === name);
+  return { seq, ports, horses, log, calls, step, runOut, clock, box, size, afterPose };
+}
+const fronts = (calls) => {
+  const shown = new Map();
+  for (const c of calls) shown.set(c.args[0], c.args[1]);
+  return shown;
+};
+
+describe('dryWalk (A1, A3, A13, A14, T1)', () => {
+  it('puts the horse on the start of the plan in the first frame and leads it along the plan', () => {
+    const r = rig();
+    const plan = dryWalkPlan(3, 'horse');
+    r.seq.play('dryWalk', 3);
+    expect(r.calls('lead')[0].args).toEqual([3, sampleWalk(plan, 0)]);
+    for (let i = 1; i <= 120; i += 1) {
+      r.step();
+      const [box, sample] = r.calls('lead').at(-1).args;
+      expect(box).toBe(3);
+      const want = sampleWalk(plan, i * FRAME);
+      expect(sample.x).toBeCloseTo(want.x, 6);
+      expect(sample.z).toBeCloseTo(want.z, 6);
+    }
+  });
+
+  it('takes the duration of the care time, ends at its place and resolves (A3, T1)', async () => {
+    const r = rig();
+    const run = r.seq.play('dryWalk', 3);
+    expect(r.seq.playing).toBe(true);
+    const took = r.runOut();
+    expect(Math.abs(took - TUNING.stable.aftercareDurationS)).toBeLessThanOrEqual(FRAME + 1e-9);
+    expect(r.seq.playing).toBe(false);
+    expect(r.calls('lead').at(-1).args).toEqual([3, null]);
+    await expect(run.done).resolves.toEqual({ cancelled: false });
+    expect(r.ports.camera.set).toHaveBeenLastCalledWith(null);
+    const last = r.ports.camera.set.mock.calls.at(-2)[0];
+    for (const axis of ['x', 'y', 'z']) {
+      expect(last.position[axis]).toBeCloseTo(r.afterPose.position[axis], 9);
+      expect(last.target[axis]).toBeCloseTo(r.afterPose.target[axis], 9);
+    }
+  });
+
+  it('follows the body centre with the camera in the middle of the run (A1)', () => {
+    const r = rig();
+    const plan = dryWalkPlan(3, 'horse');
+    r.seq.play('dryWalk', 3);
+    const first = r.ports.camera.set.mock.calls[0][0];
+    expect(first.position).toEqual(START_POSE.position);
+    r.runOut();
+    const sets = r.calls('camera').filter((c) => c.s >= 1 && c.s <= plan.duration - 1 - FRAME);
+    expect(sets.length).toBeGreaterThan(600);
+    for (const c of sets) {
+      const at = bodyCentre(sampleWalk(plan, c.s + FRAME), 'horse');
+      const pose = c.args[0];
+      expect(Math.hypot(pose.target.x - at.x, pose.target.z - at.z)).toBeLessThanOrEqual(0.3);
+    }
+  });
+
+  it('shows all fronts and opens the door from the start and closes it before the end (A13)', () => {
+    const r = rig();
+    const plan = dryWalkPlan(3, 'horse');
+    r.seq.play('dryWalk', 3);
+    const startFronts = r.calls('front').filter((c) => c.s === 0);
+    expect(startFronts.map((c) => c.args[0]).sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(startFronts.every((c) => c.args[1] === true && c.args[2].animate === true)).toBe(true);
+    expect(r.calls('door')[0].args).toEqual([3, true, { animate: true }]);
+    r.runOut();
+    const closes = r.calls('door').filter((c) => c.args[1] === false);
+    expect(closes).toHaveLength(1);
+    const want = Math.min(plan.doorCloseAt, plan.duration - 0.8);
+    expect(closes[0].s).toBeGreaterThanOrEqual(want - 2 * FRAME);
+    expect(closes[0].s).toBeLessThanOrEqual(want + 2 * FRAME);
+    expect(closes[0].s).toBeLessThanOrEqual(plan.duration - 0.8 + 2 * FRAME);
+  });
+
+  it('cuts away the front of the box of the close view after the end, all others are back (A14)', () => {
+    const r = rig({ close: true });
+    r.seq.play('dryWalk', 3);
+    r.runOut();
+    const shown = fronts(r.calls('front'));
+    for (let b = 1; b <= 8; b += 1) expect(shown.get(b), `front ${b}`).toBe(b !== 3);
+    const aisle = rig({ close: false });
+    aisle.seq.play('dryWalk', 3);
+    aisle.runOut();
+    for (const v of fronts(aisle.calls('front')).values()) expect(v).toBe(true);
+  });
+
+  it('has no veil, no jet and no water (the dry walk)', () => {
+    const r = rig();
+    r.seq.play('dryWalk', 3);
+    r.runOut();
+    expect(r.calls('veil').every((c) => c.args[0] === 0)).toBe(true);
+    expect(r.ports.burst).not.toHaveBeenCalled();
+  });
+
+  it('cancel at ten moments: horse at its place, camera on its goal, door and fronts at once (A4)', async () => {
+    const total = TUNING.stable.aftercareDurationS;
+    for (let k = 0; k < 10; k += 1) {
+      const r = rig();
+      const run = r.seq.play('dryWalk', 3);
+      const until = (total * (k + 0.5)) / 10;
+      for (let t = 0; t < until; t += FRAME) r.step();
+      const before = r.log.length;
+      run.cancel();
+      const after = r.log.slice(before);
+      const names = after.map((c) => `${c.name}:${JSON.stringify(c.args[1] ?? null)}`);
+      expect(after.find((c) => c.name === 'lead').args).toEqual([3, null]);
+      expect(after.some((c) => c.name === 'clearWater')).toBe(true);
+      expect(after.find((c) => c.name === 'veil').args).toEqual([0]);
+      expect(after.find((c) => c.name === 'door').args).toEqual([3, false, { animate: false }]);
+      expect(
+        after.filter((c) => c.name === 'front').every((c) => c.args[2].animate === false),
+      ).toBe(true);
+      expect(fronts(after.filter((c) => c.name === 'front')).get(3), names.join()).toBe(false);
+      expect(after.find((c) => c.name === 'camera').args).toEqual([null]);
+      expect(r.seq.playing).toBe(false);
+      await expect(run.done).resolves.toEqual({ cancelled: true });
+      r.step();
+      expect(r.calls('lead').at(-1).args).toEqual([3, null]);
+    }
+  });
+
+  it('refuses a second run, a free box and changes nothing', () => {
+    const r = rig();
+    r.seq.play('dryWalk', 3);
+    expect(() => r.seq.play('wash', 3)).toThrow();
+    const free = rig();
+    expect(() => free.seq.play('dryWalk', 4)).toThrow();
+    expect(free.ports.lead).not.toHaveBeenCalled();
+    expect(free.ports.door).not.toHaveBeenCalled();
+  });
+});
+
+describe('wash (A2, A5, A6, T2)', () => {
+  const plan = washPlan(3, 'horse');
+
+  it('takes the duration of the care time and ends in the box', async () => {
+    const r = rig();
+    const run = r.seq.play('wash', 3);
+    const took = r.runOut();
+    expect(Math.abs(took - TUNING.stable.aftercareDurationS)).toBeLessThanOrEqual(FRAME + 1e-9);
+    expect(r.calls('lead').at(-1).args).toEqual([3, null]);
+    await expect(run.done).resolves.toEqual({ cancelled: false });
+  });
+
+  it('sprays from the nozzle at the horse on the wash place, only inside the jet window', () => {
+    const r = rig();
+    r.seq.play('wash', 3);
+    r.runOut();
+    const bursts = r.calls('burst');
+    expect(bursts.length).toBeGreaterThanOrEqual(
+      Math.floor((plan.jet.end - plan.jet.start) / JET_EMIT_S),
+    );
+    const pivot = plan.washPivot;
+    for (const b of bursts) {
+      const [kind, point, strength, options] = b.args;
+      expect(kind).toBe('water');
+      expect(strength).toBeGreaterThan(0);
+      expect(options.from).toEqual(STABLE_LAYOUT.washBay.nozzle);
+      expect(b.s).toBeGreaterThanOrEqual(plan.jet.start - FRAME);
+      expect(b.s).toBeLessThan(plan.jet.end + FRAME);
+      // on the flank: within 1.6 m of the pivot of the horse and at body height
+      expect(Math.hypot(point.x - pivot.x, point.z - pivot.z)).toBeLessThan(1.6);
+      expect(point.y).toBeGreaterThan(0.6);
+      expect(point.y).toBeLessThan(1.6);
+    }
+    expect(r.calls('lead').find((c) => c.s >= plan.jet.start + 1).args[1].x).toBeCloseTo(
+      STABLE_LAYOUT.washBay.place.x,
+      6,
+    );
+  });
+
+  it('lets the jet wander on the flank from the shoulder to the croup and back', () => {
+    const sample = { x: 31.2, z: 2.0, heading: Math.PI / 2 }; // looks towards +x, right flank at +z
+    const [shoulder, middle, croup, again] = [0, 0.6, 1.2, 2.4].map((s) =>
+      jetPoint(sample, 'horse', s),
+    );
+    expect(shoulder.x).toBeGreaterThan(croup.x);
+    expect(middle.x).toBeLessThan(shoulder.x);
+    expect(middle.x).toBeGreaterThan(croup.x);
+    expect(again.x).toBeCloseTo(shoulder.x, 9);
+    for (const p of [shoulder, middle, croup]) {
+      expect(p.x).toBeLessThan(sample.x);
+      expect(p.z).toBeGreaterThan(sample.z); // the right flank: towards the aisle wall
+    }
+    const pony = jetPoint(sample, 'pony', 0);
+    expect(sample.x - pony.x).toBeLessThan(sample.x - shoulder.x);
+  });
+
+  it('keeps the veil closed at the middle of a cut and open elsewhere', () => {
+    expect(plan.cuts.length).toBeGreaterThan(0);
+    for (const cut of plan.cuts) {
+      expect(veilCover(plan, cut.at)).toBe(1);
+      expect(veilCover(plan, cut.from)).toBeCloseTo(0, 9);
+      expect(veilCover(plan, cut.to)).toBeCloseTo(0, 9);
+      expect(veilCover(plan, cut.at - 0.15)).toBeGreaterThan(0.5);
+    }
+    expect(veilCover(plan, 0)).toBe(0);
+    const r = rig();
+    r.seq.play('wash', 3);
+    r.runOut();
+    const covers = r.calls('veil').map((c) => c.args[0]);
+    expect(Math.max(...covers)).toBe(1);
+    expect(r.calls('veil').at(-1).args).toEqual([0]);
+  });
+
+  it('reports the jet with onJet: start and end, also on cancel (T2)', async () => {
+    const regular = rig();
+    const events = [];
+    const run = regular.seq.play('wash', 3);
+    run.onJet((e) => events.push(e));
+    regular.runOut();
+    expect(events).toEqual(['start', 'end']);
+
+    const inside = rig();
+    const inEvents = [];
+    const second = inside.seq.play('wash', 3);
+    second.onJet((e) => inEvents.push(e));
+    while (inEvents.length === 0) inside.step();
+    expect(inEvents).toEqual(['start']);
+    second.cancel();
+    expect(inEvents).toEqual(['start', 'end']);
+    expect(inside.ports.clearWater).toHaveBeenCalled();
+    expect(inside.calls('lead').at(-1).args).toEqual([3, null]);
+
+    const before = rig();
+    const none = [];
+    const third = before.seq.play('wash', 3);
+    third.onJet((e) => none.push(e));
+    for (let i = 0; i < 60; i += 1) before.step();
+    third.cancel();
+    expect(none).toEqual([]);
+  });
+
+  it('stops reporting after the off function and gives no onJet to the other kinds', () => {
+    const r = rig();
+    const run = r.seq.play('wash', 3);
+    const seen = [];
+    const off = run.onJet((e) => seen.push(e));
+    off();
+    r.runOut();
+    expect(seen).toEqual([]);
+    const dryRun = rig().seq.play('dryWalk', 3);
+    expect(dryRun.onJet).toBeUndefined();
+  });
+
+  it('wets the fur from the jet at the horse to 1 at the end and dries it in 25 s (A5)', () => {
+    const r = rig();
+    const stable = r.horses.get(3);
+    r.seq.play('wash', 3);
+    const wetOf = () => stable.setLook.mock.calls.at(-1)?.[0].wet ?? 0;
+    let last = 0;
+    let rise = 0;
+    while (r.seq.playing) {
+      r.step();
+      const t = r.clock.s;
+      const w = r.seq.wetness(3);
+      if (t < plan.jet.start + JET_TRAVEL_S - FRAME) expect(w).toBe(0);
+      expect(w).toBeGreaterThanOrEqual(last - 1e-12);
+      rise = Math.max(rise, w - last);
+      last = w;
+    }
+    expect(wetOf()).toBe(1);
+    expect(r.seq.wetness(3)).toBe(1);
+    // drying: linear, the same step every frame, 0 after DRY_S
+    let prev = 1;
+    let t = 0;
+    while (r.seq.wetness(3) > 0 && t < DRY_S + 1) {
+      r.step();
+      t += FRAME;
+      const w = r.seq.wetness(3);
+      expect(prev - w).toBeLessThanOrEqual(1 / (DRY_S * 60) + 1e-9);
+      prev = w;
+    }
+    expect(t).toBeGreaterThan(DRY_S - 0.1);
+    expect(t).toBeLessThan(DRY_S + 0.1);
+    expect(r.seq.wetness(3)).toBe(0);
+    expect(wetOf()).toBe(0);
+  });
+
+  it('keeps the wetness on cancel, before and in the jet, and dries it at the same rate (A6)', () => {
+    for (const at of [3, plan.jet.start + JET_TRAVEL_S + 1]) {
+      const r = rig();
+      const run = r.seq.play('wash', 3);
+      while (r.clock.s < at) r.step();
+      const w = r.seq.wetness(3);
+      run.cancel();
+      expect(r.seq.wetness(3)).toBe(w);
+      r.step();
+      if (w > 0) expect(w - r.seq.wetness(3)).toBeCloseTo(FRAME / DRY_S, 9);
+    }
+  });
+
+  it('forgets a horse that has left the box', () => {
+    const r = rig();
+    r.seq.play('wash', 3);
+    r.runOut();
+    expect(r.seq.wetness(3)).toBe(1);
+    r.horses.delete(3);
+    r.step();
+    expect(r.seq.wetness(3)).toBe(0);
+  });
+
+  it('dries every horse at once with dryAll (leaving the stable, A8)', () => {
+    const r = rig();
+    r.seq.play('wash', 3);
+    r.runOut();
+    expect(r.seq.wetness(3)).toBe(1);
+    r.seq.dryAll();
+    expect(r.seq.wetness(3)).toBe(0);
+    expect(r.horses.get(3).setLook).toHaveBeenLastCalledWith({ wet: 0 });
+  });
+
+  it('dries the horses of the other boxes meanwhile, also during a dry walk', () => {
+    const r = rig();
+    r.seq.play('wash', 3);
+    r.runOut();
+    r.seq.play('dryWalk', 3);
+    for (let i = 0; i < 60; i += 1) r.step();
+    expect(r.seq.wetness(3)).toBeCloseTo(1 - 1 / DRY_S, 6);
+  });
+});
+
+describe('moveIn (A10, A11, P1, P2)', () => {
+  it('needs a valid appearance and changes nothing without one (P2)', () => {
+    for (const opts of [
+      undefined,
+      {},
+      { appearance: { size: 'giraffe', coat: 'bay', marking: 'star' } },
+      { appearance: { size: 'horse', coat: 'plaid', marking: 'star' } },
+      { appearance: { size: 'horse', coat: 'bay', marking: 'stripe' } },
+    ]) {
+      const r = rig({ box: 8 });
+      r.horses.delete(8);
+      expect(() => r.seq.play('moveIn', 8, opts)).toThrow();
+      expect(r.seq.playing).toBe(false);
+      expect(r.log).toEqual([]);
+      expect(r.horses.has(8)).toBe(false);
+    }
+  });
+
+  it('admits the horse with the look, starts at the entrance and ends at its place (P1, A10)', async () => {
+    const r = rig({ box: 8, close: false });
+    r.horses.delete(8);
+    const look = { size: 'pony', coat: 'dun', marking: 'blaze' };
+    const run = r.seq.play('moveIn', 8, { appearance: look });
+    expect(r.ports.admit).toHaveBeenCalledWith(8, look);
+    expect(r.log.findIndex((c) => c.name === 'admit')).toBeLessThan(
+      r.log.findIndex((c) => c.name === 'lead'),
+    );
+    const plan = moveInPlan(8, 'pony');
+    expect(r.calls('lead')[0].args).toEqual([8, sampleWalk(plan, 0)]);
+    expect(r.calls('lead')[0].args[1].x).toBeCloseTo(-0.5, 6); // at the entrance of the aisle
+    const took = r.runOut(60);
+    expect(took).toBeCloseTo(plan.duration, 1);
+    expect(r.calls('lead').at(-1).args).toEqual([8, null]);
+    await expect(run.done).resolves.toEqual({ cancelled: false });
+    // the move-in ends in the aisle shot of the box: no front is cut away
+    for (const v of fronts(r.calls('front')).values()) expect(v).toBe(true);
+  });
+
+  it('keeps nose and body centre in the cone of the follow camera, except under a full veil (A10)', () => {
+    const r = rig({ box: 8, close: false });
+    r.horses.delete(8);
+    const plan = moveInPlan(8, 'horse');
+    r.seq.play('moveIn', 8, { appearance: APPEARANCE });
+    const fov = (58 / 2) * (Math.PI / 180);
+    const angle = (pose, p) => {
+      const look = [
+        pose.target.x - pose.position.x,
+        pose.target.y - pose.position.y,
+        pose.target.z - pose.position.z,
+      ];
+      const to = [p.x - pose.position.x, p.y - pose.position.y, p.z - pose.position.z];
+      const dot = look[0] * to[0] + look[1] * to[1] + look[2] * to[2];
+      return Math.acos(Math.min(1, dot / (Math.hypot(...look) * Math.hypot(...to))));
+    };
+    let worst = 0;
+    for (let t = 0; t <= plan.duration; t += 0.1) {
+      if (veilCover(plan, t) > 0.9) continue;
+      // the end of the corridor holds the camera back at the last box: the horse then walks past it
+      // (deviation from the spec, see the appendix of the mini-spec)
+      if (
+        followShot(STABLE_LAYOUT, bodyCentre(sampleWalk(plan, t), 'horse'), 'horse', 1).position.x <
+        bodyCentre(sampleWalk(plan, t), 'horse').x + 3.2 - 1e-9
+      )
+        continue;
+      const sample = sampleWalk(plan, t);
+      const centre = bodyCentre(sample, 'horse');
+      const pose = followShot(STABLE_LAYOUT, centre, 'horse', 1);
+      const nose = {
+        x: sample.x + Math.sin(sample.heading) * 1.1,
+        y: 1.4,
+        z: sample.z + Math.cos(sample.heading) * 1.1,
+      };
+      worst = Math.max(worst, angle(pose, nose), angle(pose, { ...centre, y: 1.0 }));
+    }
+    expect(worst).toBeLessThan(fov);
+    r.runOut(60);
+  });
+
+  it('cancel puts the horse at its place, closes the door and ends cancelled (A11)', async () => {
+    const r = rig({ box: 8, close: false });
+    r.horses.delete(8);
+    const run = r.seq.play('moveIn', 8, { appearance: APPEARANCE });
+    for (let i = 0; i < 90; i += 1) r.step();
+    run.cancel();
+    expect(r.calls('lead').at(-1).args).toEqual([8, null]);
+    expect(r.calls('door').at(-1).args).toEqual([8, false, { animate: false }]);
+    await expect(run.done).resolves.toEqual({ cancelled: true });
+  });
+
+  it('takes over the horse that stands in the box (P4)', () => {
+    const r = rig({ box: 8, close: false });
+    const run = r.seq.play('moveIn', 8, { appearance: APPEARANCE });
+    expect(r.ports.admit).toHaveBeenCalledWith(8, APPEARANCE);
+    run.cancel();
+  });
+});
+
+describe('settle and abortFor with the walks', () => {
+  it('settle ends a walk at once as cancelled; abortFor leaves a walk alone (A12)', async () => {
+    const r = rig();
+    const run = r.seq.play('dryWalk', 3);
+    r.seq.abortFor(3);
+    expect(r.seq.playing).toBe(true);
+    r.seq.settle();
+    expect(r.seq.playing).toBe(false);
+    expect(r.calls('lead').at(-1).args).toEqual([3, null]);
+    await expect(run.done).resolves.toEqual({ cancelled: true });
+  });
+
+  it('reports the state of the run for the test hook', () => {
+    const r = rig();
+    expect(r.seq.state).toBeNull();
+    r.seq.play('wash', 3);
+    for (let i = 0; i < 120; i += 1) r.step();
+    expect(r.seq.state).toMatchObject({ kind: 'wash', box: 3, jet: false });
+    expect(r.seq.state.s).toBeCloseTo(2, 6);
+    expect(r.seq.state.seconds).toBeCloseTo(TUNING.stable.aftercareDurationS, 6);
+    r.runOut();
+    expect(r.seq.state).toBeNull();
+  });
+});
+
+describe('the follow camera sees the horse (X1)', () => {
+  const LEVELS = ['low', 'medium', 'high'];
+  const SIZES = ['horse', 'pony'];
+  const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+
+  /** Mouth, neck, trunk and croup of the horse at a sample: world points at body height. */
+  const bodyPoints = (sample, size) => {
+    const k = size === 'pony' ? STABLE_LAYOUT.ponyScale : 1;
+    const fx = Math.sin(sample.heading);
+    const fz = Math.cos(sample.heading);
+    const at = (along, y) => ({
+      x: sample.x + fx * along * k,
+      y: y * k,
+      z: sample.z + fz * along * k,
+    });
+    return [at(1.1, 1.4), at(0.5, 1.6), at(-0.6, 1.3), at(-1.4, 1.5)];
+  };
+
+  /** Does the segment a→b cross the box of a decor part (the middle part of it, not its ends)? */
+  const crosses = (a, b, part) => {
+    let t0 = 0;
+    let t1 = 1;
+    for (const axis of ['x', 'y', 'z']) {
+      const d = b[axis] - a[axis];
+      if (Math.abs(d) < 1e-12) {
+        if (a[axis] < part.min[axis] || a[axis] > part.max[axis]) return false;
+      } else {
+        const u0 = (part.min[axis] - a[axis]) / d;
+        const u1 = (part.max[axis] - a[axis]) / d;
+        t0 = Math.max(t0, Math.min(u0, u1));
+        t1 = Math.min(t1, Math.max(u0, u1));
+        if (t0 > t1) return false;
+      }
+    }
+    return t1 > 0.02 && t0 < 0.98;
+  };
+
+  it('sees a part in the way (the check can fail)', () => {
+    const part = { min: { x: 1, y: 0, z: -1 }, max: { x: 2, y: 3, z: 1 } };
+    expect(crosses({ x: 0, y: 1, z: 0 }, { x: 4, y: 1, z: 0 }, part)).toBe(true);
+    expect(crosses({ x: 0, y: 1, z: 3 }, { x: 4, y: 1, z: 3 }, part)).toBe(false);
+    expect(crosses({ x: 0, y: 1, z: 0 }, { x: 0.5, y: 1, z: 0 }, part)).toBe(false);
+  });
+
+  it('has no part of the decoration between the camera and mouth, neck, trunk or croup, on every level', () => {
+    for (const level of LEVELS) {
+      const parts = [...decorParts(level), ...frontDecorParts()];
+      for (const size of SIZES) {
+        for (const box of BOXES) {
+          const plans = {
+            dryWalk: dryWalkPlan(box, size),
+            wash: washPlan(box, size),
+            moveIn: moveInPlan(box, size),
+          };
+          for (const [kind, plan] of Object.entries(plans)) {
+            for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
+              if (veilCover(plan, t) > 0.9) continue;
+              const sample = sampleWalk(plan, t);
+              const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead);
+              for (const [i, p] of bodyPoints(sample, size).entries()) {
+                const hit = parts.find((part) => crosses(pose.position, p, part));
+                expect(
+                  hit?.name ?? null,
+                  `${level} ${size} box ${box} ${kind} t ${t.toFixed(1)} point ${i}`,
+                ).toBeNull();
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('the shadow spot of the led horse (D4)', () => {
+  it('lies under the horse, at 0.85 m behind the forefeet, on the floor outside the box', () => {
+    const stable = createStableHorses({ level: 'low', bedHeight: () => 0.12 });
+    stable.apply(
+      rosterTargets([
+        {
+          box: 3,
+          condition: null,
+          horse: {
+            box: 3,
+            size: 'pony',
+            coat: 'bay',
+            marking: 'star',
+            open: [],
+            spotDirt: {},
+            boxState: 'clean',
+            blanket: false,
+          },
+        },
+      ]),
+    );
+    const seq = createSequences({ horse: stable.horse, lead: stable.lead });
+    seq.play('dryWalk', 3);
+    const plan = dryWalkPlan(3, 'pony');
+    const m = new THREE.Matrix4();
+    const spot = new THREE.Vector3();
+    for (let t = 0; t < plan.duration - 0.1; t += 0.1) {
+      seq.update(0.1);
+      stable.update(0.1);
+      const sample = sampleWalk(plan, Math.min(t + 0.1, plan.duration));
+      stable.shadow.getMatrixAt(0, m);
+      spot.setFromMatrixPosition(m);
+      const k = STABLE_LAYOUT.ponyScale;
+      const under = {
+        x: sample.x - Math.sin(sample.heading) * 0.85 * k,
+        z: sample.z - Math.cos(sample.heading) * 0.85 * k,
+      };
+      expect(Math.hypot(spot.x - under.x, spot.z - under.z)).toBeLessThanOrEqual(0.05);
+      const centre = bodyCentre(sample, 'pony');
+      if (centre.z > 0.2) expect(spot.y).toBeCloseTo(0.008, 6);
+      if (centre.z < -0.7) expect(spot.y).toBeCloseTo(0.12 + 0.008, 6);
+    }
+  });
+});
+
+describe('the bales of the yard are in the picture at the move-in (X3)', () => {
+  const crossesBox = (a, b, part) => {
+    let t0 = 0;
+    let t1 = 1;
+    for (const axis of ['x', 'y', 'z']) {
+      const d = b[axis] - a[axis];
+      if (Math.abs(d) < 1e-12) {
+        if (a[axis] < part.min[axis] || a[axis] > part.max[axis]) return false;
+      } else {
+        const u0 = (part.min[axis] - a[axis]) / d;
+        const u1 = (part.max[axis] - a[axis]) / d;
+        t0 = Math.max(t0, Math.min(u0, u1));
+        t1 = Math.min(t1, Math.max(u0, u1));
+        if (t0 > t1) return false;
+      }
+    }
+    return t1 > 0.01 && t0 < 0.99;
+  };
+  const centre = (p) => ({
+    x: (p.min.x + p.max.x) / 2,
+    y: (p.min.y + p.max.y) / 2,
+    z: (p.min.z + p.max.z) / 2,
+  });
+
+  it('shows a bale in the cone of the camera and no solid part of the building in its way', () => {
+    for (const level of ['medium', 'high']) {
+      const bales = decorParts(level).filter((p) => /^bale\./.test(p.name));
+      // the parts with openings (windows, the outlook) are not boxes to the ray: only whole parts count
+      const solids = stableParts(level).filter(
+        (p) => !p.openings && !/^floor|ceiling|outlook/.test(p.name),
+      );
+      expect(bales.length).toBeGreaterThan(0);
+      for (const aspect of [4 / 3, 16 / 10, 16 / 9]) {
+        for (const size of ['horse', 'pony']) {
+          const plan = moveInPlan(8, size);
+          for (let t = 0; t <= 1.5 + 1e-9; t += 0.1) {
+            const pose = followShot(STABLE_LAYOUT, bodyCentre(sampleWalk(plan, t), size), size, 1);
+            const look = [
+              pose.target.x - pose.position.x,
+              pose.target.y - pose.position.y,
+              pose.target.z - pose.position.z,
+            ];
+            const yaw = Math.atan2(look[0], look[2]);
+            const pitch = Math.atan2(look[1], Math.hypot(look[0], look[2]));
+            const vertical = (58 / 2) * (Math.PI / 180);
+            const horizontal = Math.atan(Math.tan(vertical) * aspect);
+            const seen = bales.filter((bale) => {
+              const c = centre(bale);
+              const to = [c.x - pose.position.x, c.y - pose.position.y, c.z - pose.position.z];
+              const dyaw = Math.atan2(to[0], to[2]) - yaw;
+              const wrapped = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+              const dpitch = Math.atan2(to[1], Math.hypot(to[0], to[2])) - pitch;
+              if (Math.abs(wrapped) > horizontal * 0.9 || Math.abs(dpitch) > vertical * 0.9)
+                return false;
+              return !solids.some((part) => crossesBox(pose.position, c, part));
+            });
+            expect(
+              seen.length,
+              `${level} ${size} aspect ${aspect.toFixed(2)} t ${t.toFixed(1)}`,
+            ).toBeGreaterThan(0);
+          }
+        }
+      }
+    }
   });
 });

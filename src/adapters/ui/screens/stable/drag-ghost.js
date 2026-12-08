@@ -1,23 +1,28 @@
-// The symbol at the pointer (STA-016a, first version): shows the hand and performs one stroke at a
-// place itself, so that the game "pets" without the finger (rule 20, 23). It does not follow the
-// pointer yet (STA-016b) and takes no pointer events. A new call starts over at once, nothing is
-// queued. `busy` is true while the movement runs (the test hook then reports "not settled").
+// The symbol at the pointer (STA-016a: the hand, STA-016b: every item). It shows the chosen item
+// (the hand, a food, a tool, the fork, the straw) in two ways and takes no pointer events:
+//  - `follow(x, y)` / `unfollow()`: it follows the pointer;
+//  - `stroke(point, { strokes })`: the game performs strokes with it at a place itself (a tap),
+//    one stroke = one way of `TUNING.stable.autoStrokeS`, back and forth; the stroke has priority
+//    over following, afterwards the symbol goes back to the pointer (or hides).
+// A new `stroke` starts over at once, nothing is queued. `busy` is true while a stroke runs (the
+// test hook then reports "not settled"); following alone never is.
 import { TUNING } from '../../../../domain/sim/tuning.js';
 import { h } from '../../dom.js';
-import { createIcon } from './stable-icons.js';
+import { createIcon, ICON_IDS } from './stable-icons.js';
 
 /** The way of a stroke as a share of the shorter side of the window (each side of the point). */
 const AMPLITUDE_SHARE = 0.06;
+const HAND = 'hand';
 
 const smooth = (u) => u * u * (3 - 2 * u);
 
-/** Total time of `strokes` strokes (a stroke = one way there and one back). */
-export const strokeTotalS = ({ legS, strokes }) => 2 * strokes * legS;
+/** Total time of `strokes` strokes (a stroke = one way of `legS`). */
+export const strokeTotalS = ({ legS, strokes }) => strokes * legS;
 
 /** The offset (-amplitude..amplitude) after `seconds` of a stroke; clamped outside the time. */
 export function strokeOffset(seconds, { legS, strokes, amplitude }) {
   const s = Math.min(Math.max(seconds, 0), strokeTotalS({ legS, strokes }));
-  const leg = Math.min(Math.floor(s / legS), 2 * strokes - 1);
+  const leg = Math.min(Math.floor(s / legS), strokes - 1);
   const u = smooth(Math.min(1, (s - leg * legS) / legS));
   const from = leg % 2 === 0 ? -amplitude : amplitude;
   return from + -2 * from * u;
@@ -32,24 +37,42 @@ export function createDragGhost({
 }) {
   const el = h('div', { class: 'stable-ghost', 'aria-hidden': 'true', hidden: true });
   el.style.pointerEvents = 'none';
-  el.append(createIcon('hand'));
   root.append(el);
   let run = null; // { point, strokes, elapsed }
+  let pointer = null; // { x, y } while following
+
+  function hold(item) {
+    const id = ICON_IDS.includes(item) ? item : HAND;
+    if (el.dataset.item === id) return;
+    el.dataset.item = id;
+    el.replaceChildren(createIcon(id));
+  }
+  hold(HAND);
+
+  const put = (x, y) => {
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(y)}px`;
+  };
 
   function draw() {
-    if (!run) return;
-    const { width, height } = size();
-    const amplitude = AMPLITUDE_SHARE * Math.min(width, height);
-    const p = run.point();
-    el.hidden = !p?.visible;
-    if (!p?.visible) return;
-    const offset = strokeOffset(run.elapsed, {
-      legS: TUNING.stable.autoStrokeS,
-      strokes: run.strokes,
-      amplitude,
-    });
-    el.style.left = `${Math.round(p.x + offset)}px`;
-    el.style.top = `${Math.round(p.y)}px`;
+    if (run) {
+      const { width, height } = size();
+      const amplitude = AMPLITUDE_SHARE * Math.min(width, height);
+      const p = run.point();
+      el.hidden = !p?.visible;
+      if (!p?.visible) return;
+      const offset = strokeOffset(run.elapsed, {
+        legS: TUNING.stable.autoStrokeS,
+        strokes: run.strokes,
+        amplitude,
+      });
+      put(p.x + offset, p.y);
+    } else if (pointer) {
+      el.hidden = false;
+      put(pointer.x, pointer.y);
+    } else {
+      el.hidden = true;
+    }
   }
 
   return {
@@ -57,9 +80,21 @@ export function createDragGhost({
     get busy() {
       return run !== null;
     },
+    /** The item the symbol shows (a stable-icons id; anything else shows the hand). */
+    hold,
+    /** The symbol goes to the pointer position (CSS px of the window) and stays there. */
+    follow(x, y) {
+      pointer = { x, y };
+      draw();
+    },
+    /** The symbol no longer follows (a running stroke ends first, then it hides). */
+    unfollow() {
+      pointer = null;
+      draw();
+    },
     /** One or more strokes over the point that `point()` gives each frame; starts over at once. */
     stroke(point, { strokes = 1 } = {}) {
-      run = { point, strokes, elapsed: 0 };
+      run = { point, strokes: Math.max(1, strokes), elapsed: 0 };
       el.hidden = false;
       draw();
     },
@@ -69,17 +104,17 @@ export function createDragGhost({
       run.elapsed += dt;
       if (run.elapsed >= strokeTotalS({ legS: TUNING.stable.autoStrokeS, strokes: run.strokes })) {
         run = null;
-        el.hidden = true;
-        return;
       }
       draw();
     },
+    /** Ends a running stroke; the symbol keeps following the pointer when it does. */
     cancel() {
       run = null;
-      el.hidden = true;
+      draw();
     },
     dispose() {
       run = null;
+      pointer = null;
       el.remove();
     },
   };

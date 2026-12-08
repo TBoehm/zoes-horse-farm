@@ -23,10 +23,14 @@ function bodyOf(object) {
   return object.getObjectByName('horse-body');
 }
 
-/** Sum of the absolute values of all world-matrix elements of all bones. */
+/**
+ * Sum of the absolute values of all world-matrix elements of all bones of the start commit (the
+ * jaw bone of the care horse, STA-011, did not exist then; it only adds to the sum).
+ */
 function boneChecksum(object) {
   let sum = 0;
   for (const bone of bodyOf(object).skeleton.bones) {
+    if (bone.name === 'jaw') continue;
     for (const e of bone.matrixWorld.elements) sum += Math.abs(e);
   }
   return sum;

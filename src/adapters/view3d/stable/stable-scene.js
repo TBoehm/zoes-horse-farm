@@ -29,17 +29,34 @@
 //                                      shown box fades out in the close view
 //   onSettled(fn) → off                the camera arrived (at the end of the update)
 //   horse(box)                         the stable horse of the box or null
-//   play('saddleUp', box) → { done, cancel() }
+//   play(kind, box, opts) → { done, cancel() }   kind: 'saddleUp' | 'dryWalk' | 'wash' | 'moveIn'
+//                                      (STA-013b; wash also gives onJet(fn), moveIn needs opts.appearance)
 //   anchors(box)                       { sign, door, manger, trough, bedding, mouth, pet, closeTarget }
 //   project(point)                     { x, y, visible } on the screen (CSS pixels from the top left)
-//   debugState()                       also: cameraMoving, runPlaying, horses, boxes
+//   debugState()                       also: cameraMoving, runPlaying, run, horses, boxes
+//
+// The runs (STA-013b, docs/specs/pferdestall/STA-013b-stall-ablaeufe.md): `play` leads the horse along
+// the way of walk-path.js and takes the camera (followShot); `setFocus` during a run only changes the
+// view that comes after it, `setFocus(box, 'run')` is allowed for the box of the run and does nothing.
+// A veil (`stable-veil`, one instance in front of the camera, no program of its own) hides a cut.
 //
 // Hits (STA-014a, docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md):
 //
-//   pick(ray, filter)                  'box' → { kind: 'box', box } or null (pick-math.js: one cuboid
-//                                      per box, independent of view, horses and decoration); the
-//                                      filters of STA-014b ('spot', 'pet', 'horse', 'mouth',
-//                                      'trough', 'bedding') → null; any other filter throws
+//   pick(ray, filter, { box, tool })   'box' → { kind: 'box', box } or null (pick-math.js: one cuboid
+//                                      per box, independent of view, horses and decoration); any
+//                                      other unknown filter throws
+//   pick, STA-014b (hit-volumes.js; docs/specs/pferdestall/STA-014b-koerperstellen-treffer.md):
+//                                      'spot', 'pet', 'horse', 'mouth', 'trough', 'bedding' → { kind,
+//                                      spot, box, point } or null, computed against capsules on the
+//                                      bones of the horse and cuboids of trough and bedding; the box
+//                                      is `box` (an explicit box is taken as it is, whatever the camera
+//                                      shows; in a run: null) or the one of the close view (null in
+//                                      the aisle and before the first setFocus: every filter gives null);
+//                                      `tool` (an id of TOOLS, unknown → throws) limits 'spot' to its
+//                                      spots; front, walls, manger and decoration never count
+//   spotPoints(box)                    { [spot]: point | null }: a point per spot where a tap meets
+//                                      exactly that spot (camera of the last update; null before the
+//                                      first update and in a free box)
 //   rayAt(x, y)                        { origin, direction } through a point of the canvas (CSS
 //                                      pixels from the top left) with the camera of the last
 //                                      update, direction a unit vector; null before the first update
@@ -70,15 +87,23 @@ import {
   setTextureRepeat,
 } from './props.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
-import { aisleShot, closeShot, glidePose, glideSeconds } from './stable-camera.js';
+import { CAMERA_FOV, aisleShot, closeShot, glidePose, glideSeconds } from './stable-camera.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
+import {
+  PICK_FILTERS,
+  fixtureVolumes,
+  horseVolumes,
+  pickHit,
+  spotPointsFrom,
+} from './hit-volumes.js';
 import { pickBox } from './pick-math.js';
 import { createSequences } from './sequences.js';
+import { SPOTS } from '../../../domain/stable/grooming.js';
+
+/** Margin (CSS pixels) that a point of `spotPoints` keeps from the border of the free area. */
+const SPOT_POINT_MARGIN = 4;
 
 /** Seconds of the transitions (a presentation value, no game value). */
-/** The filters of `pick` that STA-014b brings (the answer is null until then). */
-const STAGE_TWO_FILTERS = Object.freeze(['spot', 'pet', 'horse', 'mouth', 'trough', 'bedding']);
-
 export const TRANSITION_S = Object.freeze({
   front: 0.4,
   door: 0.8,
@@ -101,6 +126,9 @@ export const STABLE_LIGHTS = Object.freeze({
 });
 
 const MAX_STEP_S = 0.1;
+/** The colour of the veil and its distance behind the near plane of the camera (m). */
+const VEIL_COLOR = 0xfff6e8;
+const VEIL_AHEAD_M = 0.05;
 // the instanced meshes are never culled and their bounds must not go stale when instances change
 const BOUNDS = (() => {
   const { washBay, aisle, ceiling, box } = STABLE_LAYOUT;
@@ -268,8 +296,74 @@ export function createStableScene(
     release,
     bedHeight: (box) => shownLook(boxes[box - 1]).height,
   });
-  const sequences = createSequences({ horse: horses.horse });
+  const sequences = createSequences({
+    horse: horses.horse,
+    lead: (box, walk) => horses.lead(box, walk),
+    admit: (box, appearance) => horses.admit(box, appearance),
+    door: (box, open, { animate }) =>
+      api.setDoor(box, open, { animate: animate && !reducedMotion() }),
+    front: (box, shown, { animate }) =>
+      api.setFront(box, shown, { animate: animate && !reducedMotion() }),
+    burst: (kind, point, strength, options) => effects.burst(kind, point, strength, options),
+    clearWater: () => effects.clear('water'),
+    veil: (cover) => setVeil(cover),
+    camera: {
+      current: () => ({ position: cam.pose.position, target: cam.pose.target }),
+      after: () => afterRun(),
+      set: (pose) => (pose ? followCamera(pose) : endRunCamera()),
+    },
+    doorSeconds: TRANSITION_S.door,
+  });
+  // the veil of the cuts (STA-013b): one instance of a quad with colours with alpha; it is made like
+  // the shadow spots (the same shader program), without depth test, and drawn last
+  const veilGeometry = new THREE.PlaneGeometry(1, 1);
+  const veilColor = new THREE.Color(VEIL_COLOR);
+  veilGeometry.setAttribute(
+    'color',
+    new THREE.BufferAttribute(
+      new Float32Array(4 * 4).map((_, i) => [veilColor.r, veilColor.g, veilColor.b, 0][i % 4]),
+      4,
+    ),
+  );
+  const veilMaterial = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+  });
+  veilMaterial.name = 'stable-veil';
+  const veilMesh = new THREE.InstancedMesh(veilGeometry, veilMaterial, 1);
+  veilMesh.name = 'stable-veil';
+  veilMesh.frustumCulled = false;
+  veilMesh.renderOrder = 1000;
+  veilMesh.visible = false;
+  let veilCoverNow = 0;
+  const setVeil = (cover) => {
+    veilCoverNow = Math.min(1, Math.max(0, cover));
+    if (veilCoverNow <= 0) veilMesh.visible = false;
+  };
+  const veilMatrix = new THREE.Matrix4();
+  const veilScale = new THREE.Vector3();
+  const veilPlace = new THREE.Vector3();
+  const veilForward = new THREE.Vector3();
+  /** Puts the quad in front of the camera so that it covers the whole picture. */
+  function placeVeil(camera) {
+    const distance = camera.near + VEIL_AHEAD_M;
+    const height = 2 * distance * Math.tan(((camera.fov ?? CAMERA_FOV) * Math.PI) / 360) * 1.2;
+    camera.getWorldDirection(veilForward);
+    veilPlace.setFromMatrixPosition(camera.matrixWorld).addScaledVector(veilForward, distance);
+    veilScale.set(height * (camera.aspect ?? 2), height, 1);
+    veilMatrix.compose(veilPlace, camera.quaternion, veilScale);
+    veilMesh.setMatrixAt(0, veilMatrix);
+    veilMesh.instanceMatrix.needsUpdate = true;
+    veilGeometry.attributes.color.array.forEach((_, i) => {
+      if (i % 4 === 3) veilGeometry.attributes.color.array[i] = veilCoverNow;
+    });
+    veilGeometry.attributes.color.needsUpdate = true;
+    veilMesh.visible = true;
+  }
   scene.add(
+    veilMesh,
     ...fronts.meshes,
     frontDecor.mesh,
     ...fittings.meshes,
@@ -450,6 +544,29 @@ export function createStableScene(
   };
   const plain = (p) => ({ x: p.x, y: p.y, z: p.z });
 
+  /**
+   * The box that the close-view filters of `pick` look at: null in a run; an explicit `box` is taken
+   * as it is (the caller names the box, also while the camera is elsewhere); else the box of the
+   * close view, null in the aisle and before the first setFocus.
+   */
+  function hitBox(box) {
+    if (walkRunning()) return null;
+    if (box !== null) {
+      checkBox(box);
+      return box;
+    }
+    return cam.focus && cam.focus.mode === 'close' ? cam.focus.box : null;
+  }
+
+  /** Capsules of the horse of the box and the cuboids of its trough, bedding and manger (world). */
+  function hitVolumes(box) {
+    const horse = horses.horse(box);
+    return [
+      ...(horse ? horseVolumes(horse) : []),
+      ...fixtureVolumes(box, shownLook(boxes[box - 1]).height),
+    ];
+  }
+
   function targetPose(box, mode, rect) {
     if (mode === 'aisle') return aisleShot(STABLE_LAYOUT, box);
     const size = horses.horse(box)?.size ?? 'horse';
@@ -476,6 +593,41 @@ export function createStableScene(
     for (let b = 1; b <= BOX_COUNT; b += 1) {
       api.setFront(b, !(mode === 'close' && b === box), { animate });
     }
+  }
+
+  // --- the runs (STA-013b): what the camera does while one plays and what shows after it ---------
+  let after = null; // { box, mode, rect } of the view after the run (setFocus changes it meanwhile)
+  const walkRunning = () => {
+    const run = sequences.state;
+    return run !== null && run.kind !== 'saddleUp';
+  };
+
+  /** The view after the run: the close view of the box (aisle shot without a horse) or the aisle shot. */
+  function afterRun() {
+    const f = after;
+    const mode = f.mode === 'close' && horses.horse(f.box) ? 'close' : 'aisle';
+    return {
+      pose: targetPose(f.box, mode, f.rect),
+      cutBox: mode === 'close' ? f.box : null,
+    };
+  }
+
+  function followCamera(pose) {
+    cam.glide = null;
+    cam.pose = { position: pose.position, target: pose.target, velocity: ZERO_VELOCITY };
+  }
+
+  /** The run is over: the camera is on the view after it, which counts as the last setFocus. */
+  function endRunCamera() {
+    const { pose, cutBox } = afterRun();
+    const mode = cutBox === null ? 'aisle' : 'close';
+    followCamera(pose);
+    cam.arrivedPending = true;
+    cam.focus = { box: after.box, mode, rect: after.rect };
+    const size = mode === 'close' ? (horses.horse(after.box)?.size ?? 'horse') : '-';
+    cam.key = focusKey(mode, after.box, size, after.rect);
+    horses.setFocus(after.box);
+    after = null;
   }
 
   const gpuObjects = () => collectGpuObjects(scene);
@@ -513,6 +665,7 @@ export function createStableScene(
       return {
         cameraMoving: cam.glide !== null,
         runPlaying: sequences.playing,
+        run: sequences.state,
         horses: Object.fromEntries(horses.boxes().map((box) => [box, horses.debug(box)])),
         boxes: Object.fromEntries(
           boxes.map((_, i) => {
@@ -534,6 +687,7 @@ export function createStableScene(
     },
     evictGpu() {
       settleAll();
+      sequences.dryAll(); // leaving the stable: a wet coat is dry when it is opened again
       for (const object of gpuObjects()) release(object);
     },
     gpuObjects,
@@ -598,8 +752,9 @@ export function createStableScene(
       });
       horses.apply(targets);
       // the close view follows the animal: another size → another shot, a horse that left → the aisle
+      // (a run keeps the camera and looks at the view after it when it ends)
       const f = cam.focus;
-      if (f && f.mode === 'close') {
+      if (!walkRunning() && f && f.mode === 'close') {
         const now = horses.horse(f.box);
         if (!now) api.setFocus(f.box, 'aisle');
         else if (cam.key !== focusKey(f.mode, f.box, now.size, f.rect)) {
@@ -614,9 +769,18 @@ export function createStableScene(
      */
     setFocus(box, mode = 'aisle', { viewRect = null, immediate = false } = {}) {
       checkBox(box);
+      if (mode === 'run') {
+        // the focus of a run: only for the box that runs, and it changes nothing
+        if (walkRunning() && sequences.state.box === box) return;
+        throw new Error(`Box ${box} has no run`);
+      }
       if (mode !== 'aisle' && mode !== 'close') throw new Error(`Unknown view "${String(mode)}"`);
       if (mode === 'close' && !horses.horse(box)) throw new Error(`Box ${box} has no horse`);
       const rect = viewRect ?? wholeView();
+      if (walkRunning()) {
+        after = { box, mode, rect }; // the camera stays with the horse; this is where it goes after
+        return;
+      }
       const size = mode === 'close' ? horses.horse(box).size : '-';
       // the aisle shot does not depend on the free area, so a resize must not start a glide
       const key = focusKey(mode, box, size, rect);
@@ -655,9 +819,24 @@ export function createStableScene(
       checkBox(box);
       return horses.horse(box);
     },
-    /** Starts a sequence: only 'saddleUp' for now; throws for everything else and changes nothing. */
-    play(kind, box) {
-      return sequences.play(kind, box);
+    /**
+     * Starts a sequence ('saddleUp', 'dryWalk', 'wash', 'moveIn' with `opts.appearance`); throws for
+     * anything else, a box without a horse (moveIn aside), a second run, and changes nothing then.
+     */
+    play(kind, box, opts = {}) {
+      if (kind === 'saddleUp') return sequences.play(kind, box);
+      const before = after;
+      const f = cam.focus;
+      const rect = f?.mode === 'close' ? f.rect : wholeView();
+      after = { box, mode: kind === 'moveIn' ? 'aisle' : 'close', rect };
+      try {
+        const handle = sequences.play(kind, box, opts);
+        horses.setFocus(box);
+        return handle;
+      } catch (error) {
+        after = before;
+        throw error;
+      }
     },
     /** Where things of a box are in the world (plain { x, y, z }); mouth and pet are null in a free box. */
     anchors(box) {
@@ -695,14 +874,41 @@ export function createStableScene(
       };
     },
 
-    /** What a ray hits: only the filter 'box' is answered here (see the header), the rest is null. */
-    pick(ray, filter) {
+    /** What a ray hits for a filter, see the header: 'box' (aisle) and the filters of the close view. */
+    pick(ray, filter, { box = null, tool } = {}) {
       if (filter === 'box') {
-        const box = pickBox(ray);
-        return box === null ? null : { kind: 'box', box };
+        const hit = pickBox(ray);
+        return hit === null ? null : { kind: 'box', box: hit };
       }
-      if (STAGE_TWO_FILTERS.includes(filter)) return null;
-      throw new Error(`Unknown pick filter ${String(filter)}`);
+      if (!PICK_FILTERS.includes(filter)) throw new Error(`Unknown pick filter ${String(filter)}`);
+      const target = hitBox(box);
+      // the tool is checked for every call, whether or not there is a box to look at
+      if (target === null) return pickHit([], ray, filter, { tool });
+      const hit = pickHit(hitVolumes(target), ray, filter, { tool });
+      return hit && { kind: hit.kind, spot: hit.spot, box: target, point: hit.point };
+    },
+
+    /** A point per spot at which a tap meets exactly that spot (see the header), or null. */
+    spotPoints(box) {
+      checkBox(box);
+      const none = () => Object.fromEntries(SPOTS.map((spot) => [spot, null]));
+      const camera = cam.lastCamera;
+      const horse = horses.horse(box);
+      if (!camera || !horse) return none();
+      const f = cam.focus;
+      const rect = f && f.mode === 'close' && f.box === box ? f.rect : wholeView();
+      const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+      const inView = (point) => {
+        const px = api.project(point);
+        return (
+          px.visible &&
+          px.x >= rect.x + SPOT_POINT_MARGIN &&
+          px.x <= rect.x + rect.width - SPOT_POINT_MARGIN &&
+          px.y >= rect.y + SPOT_POINT_MARGIN &&
+          px.y <= rect.y + rect.height - SPOT_POINT_MARGIN
+        );
+      };
+      return spotPointsFrom(hitVolumes(box), plain(eye), inView);
     },
 
     /** The ray through a point of the canvas with the camera of the last update, or null. */
@@ -745,6 +951,7 @@ export function createStableScene(
         camera.lookAt(cam.pose.target.x, cam.pose.target.y, cam.pose.target.z);
         camera.updateMatrixWorld();
         cam.lastCamera = camera;
+        if (veilCoverNow > 0) placeVeil(camera);
       }
       if (cam.arrivedPending) fireSettled();
     },
@@ -752,6 +959,8 @@ export function createStableScene(
     dispose() {
       disposed = true;
       tierToken += 1;
+      sequences.settle();
+      sequences.dryAll();
       horses.dispose();
       effects.dispose();
       for (const object of gpuObjects()) object.dispose();

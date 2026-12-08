@@ -4,6 +4,7 @@ import { COATS } from '../../domain/horse/appearance.js';
 import {
   HARNESS_SCREEN,
   HARNESS_STEPS,
+  createStateGate,
   createTour,
   harnessBoxes,
   harnessRequested,
@@ -82,6 +83,12 @@ describe('the tour', () => {
       'close-3',
       'saddle-3',
       'unsaddle-3',
+      'drywalk-2',
+      'wash-6',
+      'dry-6',
+      'free-8',
+      'movein-8',
+      'roster-8',
     ]);
     const boxes = harnessBoxes();
     expect(boxes[1].horse.size).toBe('horse');
@@ -93,7 +100,50 @@ describe('the tour', () => {
     expect(stepPlan('close-2')).toEqual({ box: 2, mode: 'close', saddle: null });
     expect(stepPlan('saddle-3')).toEqual({ box: 3, mode: 'close', saddle: 'on' });
     expect(stepPlan('unsaddle-3')).toEqual({ box: 3, mode: 'close', saddle: 'off' });
+    expect(stepPlan('drywalk-2')).toEqual({
+      box: 2,
+      mode: 'close',
+      saddle: null,
+      run: 'dryWalk',
+      roster: null,
+    });
+    expect(stepPlan('wash-6')).toEqual({
+      box: 6,
+      mode: 'close',
+      saddle: null,
+      run: 'wash',
+      roster: null,
+    });
+    expect(stepPlan('dry-6')).toEqual({
+      box: 6,
+      mode: 'close',
+      saddle: null,
+      run: null,
+      roster: null,
+    });
+    expect(stepPlan('free-8')).toEqual({
+      box: 8,
+      mode: 'aisle',
+      saddle: null,
+      run: null,
+      roster: 'free',
+    });
+    expect(stepPlan('movein-8')).toEqual({
+      box: 8,
+      mode: 'aisle',
+      saddle: null,
+      run: 'moveIn',
+      roster: null,
+    });
+    expect(stepPlan('roster-8')).toEqual({
+      box: 8,
+      mode: 'aisle',
+      saddle: null,
+      run: null,
+      roster: 'full',
+    });
     expect(() => stepPlan('nonsense')).toThrow();
+    expect(() => stepPlan('wash-9')).toThrow();
   });
 
   it('goes on 1.5 s after the arrival and starts again after the last step', () => {
@@ -118,5 +168,28 @@ describe('the tour', () => {
     expect(tour.next()).toBe('b');
     expect(tour.next()).toBe('c');
     expect(tour.next()).toBe('a');
+  });
+});
+
+describe('createStateGate', () => {
+  it('is due once per period of scene time at any frame rate up to the 0.1 s frame cap', () => {
+    // the game clamps a frame to 0.1 s: a slow device sees fewer frames per second of scene time.
+    // The gate keeps the time that is left over, so the count follows the scene time (11 s / 0.15 s
+    // = 73 states): a gate that dropped the rest would give only 55 with frames of 0.1 s.
+    for (const dt of [1 / 60, 0.067, 0.1]) {
+      const gate = createStateGate(0.15);
+      let due = 0;
+      for (let t = 0; t < 11; t += dt) if (gate.due(dt)) due += 1;
+      expect(due, `dt ${dt}`).toBeGreaterThanOrEqual(72);
+      expect(due, `dt ${dt}`).toBeLessThanOrEqual(75);
+    }
+  });
+
+  it('is not due again before a period has passed, and keeps the rest of the time', () => {
+    const gate = createStateGate(0.15);
+    expect(gate.due(0.1)).toBe(false); // 0.10
+    expect(gate.due(0.1)).toBe(true); // 0.20, 0.05 is left
+    expect(gate.due(0.1)).toBe(true); // 0.15 with the rest (a gate that drops it says false)
+    expect(gate.due(0.1)).toBe(false); // 0.10
   });
 });
