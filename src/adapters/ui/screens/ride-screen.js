@@ -15,6 +15,7 @@ import { createRideMode } from '../../../application/modes/index.js';
 import { createRideSession } from '../../../application/ride-session.js';
 import { canStart } from '../../../application/course-catalog.js';
 import { selectedHorse } from '../../../application/stable-service.js';
+import { showNewHorseToast } from '../announce-toast.js';
 import { showBadgeToast } from './profile/badge-toast.js';
 
 const HUDS = {};
@@ -233,6 +234,9 @@ export function createRideScreen(ctx, params = {}, { rng }) {
       else if (cmd.type === 'feedback') showFeedback(cmd.key);
       else if (cmd.type === 'badges')
         cmd.ids.forEach((id) => showBadgeToast(app.layers.overlay, id));
+      // after the badge toasts: one "new horse" toast per box whose condition they met (rule 26)
+      else if (cmd.type === 'newHorses')
+        cmd.boxes.forEach(() => showNewHorseToast(app.layers.overlay));
       else if (cmd.type === 'sound') services.audio?.sfx[cmd.name]?.();
       else if (cmd.type === 'finished') {
         input.resetTouchGallop();

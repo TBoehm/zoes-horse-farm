@@ -114,6 +114,8 @@ describe('stable screen texts (STA-016a)', () => {
   const keys = (lang) => Object.keys(strings[lang]);
   const ACTIONS = ['feed', 'groom', 'pet', 'box', 'afterRide', 'looks', 'ride'];
   const NEEDS = ['hunger', 'thirst', 'grooming', 'sweaty'];
+  // the friendly texts that may end in "!" (the bubble, STA-022b: the announcement)
+  const FRIENDLY = ['stable.bubble.enjoysPet', 'stable.announce'];
 
   it('has the menu entry, the loading text and the arrow labels', () => {
     for (const key of [
@@ -143,7 +145,7 @@ describe('stable screen texts (STA-016a)', () => {
   it('no stable text is urgent, sad or reproachful (rule 15): no "!" except the friendly bubble', () => {
     for (const lang of ['de', 'en']) {
       for (const key of keys(lang)) {
-        if (!key.startsWith('stable.') || key === 'stable.bubble.enjoysPet') continue;
+        if (!key.startsWith('stable.') || FRIENDLY.includes(key)) continue;
         expect(strings[lang][key], `${lang} ${key}`).not.toContain('!');
       }
     }
@@ -152,5 +154,39 @@ describe('stable screen texts (STA-016a)', () => {
   it('the editor texts replace the ones of "My horse"', () => {
     expect(strings.de['stable.editor.marking']).toBe('Kopfabzeichen');
     expect(strings.en['stable.editor.coat']).toBe('Coat');
+  });
+});
+
+describe('new horses texts (STA-022b)', () => {
+  const KEYS = ['stable.announce', 'results.newHorse', 'stable.moveIn', 'menu.stableNew'];
+
+  it('has the four texts in German and English', () => {
+    for (const lang of ['de', 'en']) {
+      for (const key of KEYS) expect(strings[lang][key], `${lang} ${key}`).toBeTruthy();
+    }
+  });
+
+  it('the German texts are exact', () => {
+    expect(strings.de['stable.announce']).toBe('Ein neues Pferd zieht in deinen Stall ein!');
+    expect(strings.de['stable.moveIn']).toBe('Willkommen, dein neues Pferd zieht ein.');
+    expect(strings.de['menu.stableNew']).toBe('Ein neues Pferd kommt');
+  });
+
+  it('the English texts are exact', () => {
+    expect(strings.en['stable.announce']).toBe('A new horse is moving into your stable!');
+    expect(strings.en['stable.moveIn']).toBe('Welcome, your new horse is moving in.');
+    expect(strings.en['menu.stableNew']).toBe('A new horse is coming');
+  });
+
+  it('the line of the result screen is the announcement', () => {
+    for (const lang of ['de', 'en']) {
+      expect(strings[lang]['results.newHorse']).toBe(strings[lang]['stable.announce']);
+    }
+  });
+
+  it('no text has a placeholder or a digit (no name, no box number)', () => {
+    for (const lang of ['de', 'en']) {
+      for (const key of KEYS) expect(strings[lang][key], `${lang} ${key}`).not.toMatch(/\{|\d/);
+    }
   });
 });

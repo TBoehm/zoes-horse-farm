@@ -366,10 +366,11 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Hindernis sichtbar sein.
 35. Nach dem Ziel MUSS eine Ergebnisanzeige erscheinen: Pferdename, Zeit, Fehler aufgeschlüsselt
     (Abwürfe, Verweigerungen, Zeitfehler), Sterne, ob es eine neue Bestleistung ist, neu erhaltene
-    Auszeichnungen (nur die bei Rittende vergebenen, Regel 49) und die Optionen „Nochmal" (führt zur
-    Vorstart-Karte desselben Parcours), „Nächster Parcours" (falls freigeschaltet), „Zur Auswahl"
-    und „Zum Stall" (Nahansicht des gerittenen Pferdes). Der Pferdename ist der des Pferdes, das den
-    Ritt gemacht hat.
+    Auszeichnungen (nur die bei Rittende vergebenen, Regel 49), neue Pferde (Stall-Regel 26: je
+    Pferd eine Zeile „Ein neues Pferd zieht in deinen Stall ein!", ohne Namen und Box) und die
+    Optionen „Nochmal" (führt zur Vorstart-Karte desselben Parcours), „Nächster Parcours" (falls
+    freigeschaltet), „Zur Auswahl" und „Zum Stall" (Nahansicht des gerittenen Pferdes). Der
+    Pferdename ist der des Pferdes, das den Ritt gemacht hat.
     Der erste beendete Ritt eines Parcours ist immer eine neue Bestleistung.
 36. Sterne: 3 Sterne = 0 Fehler (inklusive Zeitfehler), 2 Sterne = 1 bis 4 Fehler, 1 Stern =
     beendet mit mehr als 4 Fehlern. Je Parcours zählt die beste je erreichte Sternzahl.
@@ -483,6 +484,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     beim nächsten gezählten Sprung, die übrigen beim nächsten beendeten Ritt). Für „Fehlerfrei" gilt
     ein gespeicherter Parcours mit 3 Sternen als erfüllte Bedingung; „Oxer-Profi" und „Kombi-Könner"
     lassen sich nicht aus gespeicherten Daten ableiten und brauchen einen passenden Ritt.
+    Erfüllte Einzugs-Bedingungen für neue Pferde (Stall-Regel 26) werden wie Auszeichnungen angekündigt:
+    bei Rittende als Zeile in der Ergebnisanzeige, mitten im Reiten (nach einer sofort vergebenen
+    Auszeichnung) und im Stall als kurze Einblendung („Ein neues Pferd zieht in deinen Stall ein!").
     „Sofort" vergebene Auszeichnungen MÜSSEN direkt kurz eingeblendet werden, ohne das Spiel zu
     unterbrechen. „Bei Rittende" vergebene erscheinen in der Ergebnisanzeige.
 50. Eine Übersicht MUSS alle Auszeichnungen zeigen, erhaltene hervorgehoben mit Datum, noch fehlende
@@ -506,7 +510,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 ### Menüs
 
 53. Hauptmenü: „Parcours", „Freier Modus", „Stall", „Auszeichnungen", „Bedienungs-Tipps",
-    „Einstellungen".
+    „Einstellungen". Der Eintrag „Stall" trägt ein kleines Zeichen, solange ein neues Pferd
+    einziehen darf (Stall-Regel 26); mit dem Einzug verschwindet es.
 54. Das Hauptmenü MUSS so aufgebaut sein, dass später weitere Spielbereiche als zusätzliche Einträge
     dazukommen können, ohne dass sich die bestehenden Einträge oder ihr Verhalten ändern. Ausnahme:
     „Stall" ersetzt den früheren Eintrag „Mein Pferd" (Aussehen und Name stehen dort je Pferd).
