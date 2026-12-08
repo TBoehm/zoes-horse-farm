@@ -65,7 +65,7 @@ Dieselben Befehle wie in GitHub Actions (`.github/workflows/ci.yml`):
 | Build        | `npm run build`                                                                             |
 | Smoke        | `npm run smoke` (nach `npm run build`; Browser einmalig: `npx playwright install chromium`) |
 
-Alles am Stück: `npm run qa`. Lokal reicht `npm run smoke:local`: Es lässt die Geräte-Varianten
+Alles am Stück: `npm run qa` (entspricht dem CI-Umfang). Lokal reicht `npm run smoke:local`: Es lässt die Geräte-Varianten
 (Smartphone-Ansichten, Tag `@variant`) weg, die nur in CI laufen. `npm run smoke` nimmt alles mit.
 Der Smoke-Test läuft nur in Chromium (lokal und in CI); die
 Grafik-Specs (`tests/smoke/graphics*.spec.js`) sind bewusst klein gehalten und prüfen nur das
