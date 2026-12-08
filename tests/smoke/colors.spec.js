@@ -233,7 +233,7 @@ test.describe('button colors', () => {
   });
 });
 
-test.describe('touch jump button', () => {
+test.describe('touch jump button', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 800, height: 400 }, hasTouch: true, isMobile: true });
 
   test('is blue, never red', async ({ page, browserName }) => {

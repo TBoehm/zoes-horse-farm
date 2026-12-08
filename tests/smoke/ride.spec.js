@@ -314,7 +314,7 @@ test.describe('free riding (SRT-002)', () => {
   });
 });
 
-test.describe('touch controls (SRT-002)', () => {
+test.describe('touch controls (SRT-002)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 900, height: 420 }, hasTouch: true, isMobile: true });
 
   test('joystick, gallop, jump, pause and camera are visible and at least 44x44 px', async ({

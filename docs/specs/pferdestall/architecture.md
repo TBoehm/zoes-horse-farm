@@ -1592,7 +1592,10 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   „Zurück" (R6). In den Ansichten `moveIn` und `help` zeigt das HUD keine Buttons (kein „Zurück",
   keine Pfeile, keine sieben Buttons, kein Platz für den ?-Button); sichtbar ist dort nur, was
   `move-in.js` bzw. `stable-help.js` in ihren Platz legen. In `editor` zeigt das HUD ebenfalls
-  keine eigenen Buttons, in `rideChoice` nur „Zurück".
+  keine eigenen Buttons, in `rideChoice` nur „Zurück". Während eines Ablaufs (`run`) zeigt das HUD
+  wie bei offener Auswahl „Zurück", Name und Bedürfnis-Symbole, auf allen Geräten; die Buttons der
+  Auswahl „Nach dem Ritt" bleiben sichtbar und wirken nicht (R22; Entscheidung STA-020,
+  2026-12-08; bis dahin zeigte das HUD im Ablauf keinen Button).
 - Laden: Schlägt `useScene('stable')` fehl oder geht die 3D-Darstellung hinter dem Schleier
   verloren, erscheint die Hinweis-Ebene wie bei jedem Verlust (R10); das Kind bleibt nie hinter
   dem Schleier hängen.
@@ -1642,7 +1645,8 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
 - Tipps: `screens/help/help-panel.js` (aus `controls-help.js` herausgelöst) zeigt den Abschnitt
   `ride` oder `stable`; im Stall als Ansicht `help`, im Menü mit Umschalter (R37).
 - Testhaken: `__zhfTest.stable()` → `{ view, box, selection, held, run, settled, lost, level,
-  horses, boxes, spots, anchors, buttons }` (`spots` ab STA-016b);
+  horses, boxes, spots, anchors, buttons, ghostBusy }` (`spots` ab STA-016b; `ghostBusy`
+  additiv, 2026-12-08);
   `__zhfTest.stableTestSelection(name, content)` (STA-016b) setzt für eine der vier Auswahlen einen
   Test-Inhalt (`available: true`, Buttons mit Kennung, Symbol am Zeiger, vorgegebene Antworten der
   Pflege, Meldungen eines Ablaufs; im Spiel nie); `__zhfTest.stableEnter(entry, facts)` startet den
@@ -1650,7 +1654,11 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   ihr Einstieg im Spiel erreichbar ist (der Prüfweg nutzt einen vorbereiteten Spielstand; `pending`
   enthält nur Boxen mit vermerkter Bedingung, die noch frei sind). Felder: `settled` ist `false`,
   solange das Spiel eine Bewegung ausführt (vom Spiel ausgeführte Striche, Reaktion, Ablauf, Einzug,
-  Kamerafahrt, Satteln); Browser-Tests warten auf `settled` statt auf feste Zeiten. Ruhe-Bewegungen,
+  Kamerafahrt, Satteln); Browser-Tests warten auf `settled` statt auf feste Zeiten. Additiv
+  (Zusatz-Regel, 2026-12-08, CI-Korrektur der Zeit-Smokes): `ghostBusy` ist `true`, solange das
+  Symbol am Zeiger einen Strich ausführt (ein Symbol, das dem Zeiger nur folgt, zählt nicht);
+  `settled` ist dann `false`, und die Smokes erkennen daran, dass der Strich begonnen hat bzw. dass
+  ein Druck ihn beendet. Ruhe-Bewegungen,
   ein gehaltener Huf und trocknendes Fell zählen dabei nicht als Bewegung. Ab STA-025a liefert
   `stable()` zusätzlich genau ein Feld `assets = { requested, loaded, failed, pending }` aus
   `debugState().assets` der Stall-Szene (Stand der Textur-Dateien, Abschnitt „Freie Assets"); die
@@ -1667,7 +1675,8 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   als Bildschirm an und öffnet sie unmittelbar nach dem Start anstelle des Startbildschirms; der
   Einstieg liegt ganz in `test-hooks.js`, `main.js` bleibt unverändert), STA-016a (übrige Felder von
   `stable()` außer `spots`, `stableEnter()`, `stableUnavailable()`; `assets` bleibt) und STA-016b
-  (genau das Feld `spots` und `stableTestSelection()`); weitere Tickets ändern sie nicht.
+  (genau das Feld `spots` und `stableTestSelection()`); die CI-Korrektur der Zeit-Smokes
+  (2026-12-08) ergänzt genau das Feld `ghostBusy` (Zusatz-Regel); weitere Tickets ändern sie nicht.
   `stableUnavailable(name)` lässt die Auswahl `name` bis zum Verlassen des Stalls `available: false`
   melden, auch wenn ihr Inhalt verfügbar ist; im Spiel gibt es das nie. `render-harness.js` legt STA-013a an,
   STA-013b ergänzt die Tour um die Abläufe; den Parameter `shot` (feste Kamera, eigener
@@ -1798,6 +1807,69 @@ Festlegungen zu Streicheln mit der Hand und Pflege-Rahmen (STA-016b, Mini-Spec
 - Testhaken: `spots` = `{ [spot]: project(p) | null }` aus `spotPoints(state.box)`.
   `stableTestSelection(name, content)` setzt einen Test-Inhalt aus `platform/test-selection.js`
   (neu, nur STA-016b; Format in der Mini-Spec); ohne `content` liefert es dessen Protokoll.
+
+Festlegungen zum Putzen (STA-019, Mini-Spec `docs/specs/pferdestall/STA-019-putzen.md`; additiv,
+die feste Schnittstelle bleibt unverändert):
+
+- `selections/groom.js` nutzt aus `deps` nur `box`, `horse`, `flow`, `scene` (`horse(box).setCare({ hoof })`,
+  `project`, `spotPoints`), `care.run`, `pointer` (`on('down')`, `registerDragStart`), `gesture.on`, `ghost`
+  (`stroke`, `cancel`) und `t`. Buttons im Platz `strip`: Kennung = `ToolId` in der Reihenfolge
+  `TOOLS`, Symbol gleichen Namens, Text `stable.item.<ToolId>`; Zustände als `aria-pressed`
+  (gewählt), `data-suggested`, `data-done` (je `"true"|"false"`), Optik nur im Abschnitt STA-019
+  von `stable.css`.
+- Reine Exporte neben `createSelection`: `toolStates(view, held)`, `tapStrokes(grooming, tool,
+  spot)` (übrige Striche der Stelle, mindestens 1) `hoofAfter(raised, event)` (Huf-Regel: Treffer
+  des Hufkratzers an einem Huf hebt ihn; anderes Werkzeug und Schließen der Auswahl setzen ab) und
+  `ghostPointOf(scene, box, spot, point)` (Punkt des Spiel-Symbols: an einem Huf folgt es dem Huf über
+  `scene.spotPoints`, sonst oder ohne Treffer der Weltpunkt des Tipps). Ein Hufkratzer-Zug über einen
+  Huf hebt den Huf erst am Ende des Zuges (`drop`), nicht unter dem Finger; ein abgebrochener Zug
+  (`cancel`) hebt nichts; ein neuer Druck, `lost` und `cancelRun` verwerfen einen offenen Zug. Ein Tipp
+  hebt sofort. `platform/test-hooks.js` bleibt für STA-019 unverändert (STA-019 braucht kein neues Feld; das Feld
+  `ghostBusy` kam am 2026-12-08 als Zusatz-Regel aus der CI-Korrektur, nicht aus STA-019).
+- Ein Druck auf einen Werkzeug-Button und `close()` beenden einen Spiel-Strich (`ghost.cancel()`);
+  `care.cancel()` ruft die Datei nicht. Striche zählen unabhängig von `care.busy`.
+
+Festlegungen zu Box und Nach dem Ritt (STA-020, Mini-Spec
+`docs/specs/pferdestall/STA-020-box-nach-dem-ritt.md`; additiv zum Vertrag oben, keine Änderung
+der festen Schnittstellen):
+
+- Kennungen: `selections/box.js` `fork`, `straw`; `selections/after-ride.js` `dryWalk`, `wash`,
+  `blanket` (Symbol und Text `stable.item.blanketOn|blanketOff` zeigen, was der Tipp tut). Texte
+  `stable.item.{fork,straw,dryWalk,wash,blanketOn,blanketOff}` im Abschnitt STA-020.
+- Gewähltes Item: `aria-pressed` am Button; Markierung (nicht nur Farbe) per CSS im Abschnitt
+  STA-020. Einstreuen ist ausgegraut, solange `HorseView.canBedDown` falsch ist, und nur dann bei
+  der Zeiger-Fläche als Start eines Ziehens angemeldet (sonst sendete der Bildschirm `pick`).
+- Box: Treffer `bedding` der Box des Zustands; `tap` → zwei Striche des Symbols und `care.run` mit
+  Trefferpunkt; beim Ziehen wirkt nur der erste Strich eines Drucks. Buttons werden nie entfernt,
+  nur umgestellt (`setDisabled`, `setLabelKey`, Symbol im Element getauscht).
+- Ablauf: `care.run({ type: kind })` → `runStart` → `scene.play`; `wash` verbindet `onJet` mit
+  `waterOn`/`waterOff`; `done` → `runEnd` (falls noch laufend), dann `care.runEnded()`, nach einem
+  Verlust erst bei `restored`. `close()` lässt einen Ablauf laufen; beendet wird er nur über den
+  Effekt `cancelRun` (→ `cancel()` des Ablaufs), über `back` bei `lost` oder `dispose()`; nie über
+  `care.cancel()` (löscht die aufgeschobene zufriedene Reaktion). Im Ablauf sind die drei Buttons
+  ausgegraut.
+- `stable-hud.js`: STA-020 ändert in `hudPlan` nur den Fall „Ablauf" (siehe „Aufbau").
+
+Festlegungen zu Füttern und Tränken (STA-018, Mini-Spec
+`docs/specs/pferdestall/STA-018-fuettern-traenken.md`; additiv zum Vertrag oben, die
+Schnittstelle bleibt unverändert):
+
+- `selections/feed.js` nutzt aus `deps` nur `box`, `flow`, `scene.project`, `care.run`,
+  `pointer.registerDragStart`, `pointer.on('down')`, `gesture.on` und `ghost.stroke`. Buttons in der
+  Reihenfolge `SELECTION_ITEMS.feed`, Kennung und Symbol = Item, Text `stable.item.<item>`.
+- Gewähltes Item: `aria-pressed="true"` am Button von `flow.state().held` (abgeglichen beim Öffnen,
+  nach dem eigenen Tipp, nach `pointer` `down`, nach jeder Geste und bei `reconciled`/`restored`);
+  CSS im Abschnitt STA-018 (Hintergrund `--c-choice-on` und innerer Ring, nicht nur Farbe).
+- Ziel → Aktion (`feedAction`, rein, in `feed.js`): Tipp mit Heu/Extra auf `horse` bzw. Ablegen auf
+  `mouth` → `{ type: 'feed', food }`; Tipp oder Ablegen mit Wasser auf `trough` → `{ type: 'water' }`;
+  sonst nichts. Ein Tipp lässt das Symbol zwei Striche am Trefferpunkt ausführen; `care.run` bekommt
+  Aktion, Box und Trefferpunkt.
+- Tests: STA-018 entfernt außer seinem Block in `stable-release2.spec.js` und seinem Fall in
+  `fixed-files.test.js` genau die Release-2-Zeile „no content yet" (`feed` ausgegraut) im Test
+  „R1, R3, …" von `stable-selections.spec.js` (STA-016b), weil sein Inhalt diesen Zustand aufhebt.
+  In `stable-pet.spec.js` (STA-016b) entfällt in `SAVE` das Bedürfnis von Box 1, weil das Pferd
+  offene Bedürfnisse nun zeigt (Kopf zur Krippe) und der Test „a resting horse" sonst an der Schwelle
+  scheitert (Mini-Spec STA-018, Entscheidung 14).
 
 ## Klang (`audio/`)
 
@@ -1979,7 +2051,8 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
   nur die Übergabe von `ridingUnit` an die Ritt-Sitzung, danach STA-015, danach STA-021, danach
   STA-022b), `stable-screen.js` (STA-016a, danach STA-016b; spätere Tickets füllen nur ihre feste
   Datei), `stable-pointer.js`, `care-runner.js`, `reactions.js` und `drag-ghost.js` (je STA-016a,
-  danach STA-016b), `selections.js` (nur STA-016b), `main.js` (nie parallel; in Welle 3 STA-016a mit
+  danach STA-016b), `selections.js` (nur STA-016b), `stable-hud.js` (STA-016a, danach STA-020 nur
+  `hudPlan` im Ablauf), `main.js` (nie parallel; in Welle 3 STA-016a mit
   der Registrierung des Stall-Bildschirms, danach STA-021),
   `view3d/stable/{layout,props,bedding,particles,stable-scene,stable-budget}.js` und `quality.js`
   (`estimateStableMB`): STA-012, STA-025a, STA-025b, STA-013a, dann STA-014a und STA-011 (STA-011
@@ -1991,7 +2064,9 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
 - `platform/test-hooks.js`: STA-004, STA-025a (genau das Feld `assets` in `__zhfTest.stable()`,
   gelesen aus `debugState().assets`), STA-013a (Einstieg `harness=stable`), STA-016a (übrige Felder
   außer `spots`, `stableEnter()`, `stableUnavailable()`), STA-016b (genau das Feld `spots` und
-  `stableTestSelection()`); kein weiteres Ticket. `platform/render-harness.js`: STA-013a, STA-013b,
+  `stableTestSelection()`); additiv, 2026-12-08 (Zusatz-Regel, CI-Korrektur der Zeit-Smokes
+  `tests/smoke/helpers.js`): genau das Feld `ghostBusy` mit seinem Unit-Test; kein weiteres Ticket.
+  `platform/render-harness.js`: STA-013a, STA-013b,
   STA-024 (dazu `shot`). STA-011 ändert weder `render-harness.js` noch `test-hooks.js`: Seine
   Bildfolgen entstehen mit einem Prüf-Skript im Scratch-Ordner (eigener Renderer mit der
   Stall-Szene, wie die Bilder von STA-012 und STA-025), nicht über die Prüf-Seite.

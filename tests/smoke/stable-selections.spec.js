@@ -133,15 +133,13 @@ test.describe('the frame of the selections on the tablet', () => {
     const watch = watchPage(page);
     await openStable(page);
     await openClose(page);
-    let s = await snap(page);
-    expect(button(s, 'feed').disabled, 'no content yet').toBe(true);
     const items = [
       { id: 'hay', item: 'hay' },
       { id: 'water', item: 'water' },
       { id: 'greyed', disabled: true },
     ];
     expect(await setContent(page, 'feed', { buttons: items })).toBe(true);
-    s = await snap(page);
+    let s = await snap(page);
     expect(button(s, 'feed').disabled, 'test content is available').toBe(false);
     expect(s.selection).toBeNull();
     expect(s.held).toBe('hand');
@@ -212,7 +210,7 @@ test.describe('the frame of the selections on the tablet', () => {
 
 // --- the frame (phone) ---------------------------------------------------------------------------
 
-test.describe('the frame of the selections on a phone (568 x 320)', () => {
+test.describe('the frame of the selections on a phone (568 x 320)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
   test('R7: six buttons fit, apart, big enough, nothing scrolls and no place is covered', async ({
@@ -283,6 +281,7 @@ test.describe('the frame of the selections on a phone (568 x 320)', () => {
 test.describe('the care path with test content on the tablet', () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
 
+  // STA-020: "After the ride" has its content, so the need "sweaty" is shown (R38) and stays open here.
   test('W6: feeding, grooming and mucking out with real actions change the display and the save', async ({
     page,
   }) => {
@@ -312,7 +311,7 @@ test.describe('the care path with test content on the tablet', () => {
       page.locator('.stable-needs [data-need]').evaluateAll((n) => n.map((e) => e.dataset.need));
     const horse = async () => (await snap(page)).horses.find((h) => h.box === 1);
     const box1 = async () => (await snap(page)).boxes.find((b) => b.box === 1);
-    expect(await needs()).toEqual(['hunger', 'thirst', 'grooming']);
+    expect(await needs()).toEqual(['hunger', 'thirst', 'grooming', 'sweaty']);
     expect(await box1()).toMatchObject({ hay: false, water: false, state: 'dirty' });
     const dirt = (await horse()).dirt;
     expect(dirt).toBeGreaterThan(0);
@@ -324,13 +323,13 @@ test.describe('the care path with test content on the tablet', () => {
     await heldIs(page, 'hay');
     await page.mouse.click(s.spots.backBelly.x, s.spots.backBelly.y);
     await settled(page);
-    expect(await needs()).toEqual(['thirst', 'grooming']);
+    expect(await needs()).toEqual(['thirst', 'grooming', 'sweaty']);
     expect((await box1()).hay).toBe(true);
     await press(page, 'water');
     await heldIs(page, 'water');
     await page.mouse.click(s.anchors.trough.x, s.anchors.trough.y);
     await settled(page);
-    expect(await needs()).toEqual(['grooming']);
+    expect(await needs()).toEqual(['grooming', 'sweaty']);
     expect(await box1()).toMatchObject({ hay: true, water: true });
     expect((await snap(page)).selection).toBe('feed');
     await closeSelection(page);
@@ -342,7 +341,7 @@ test.describe('the care path with test content on the tablet', () => {
     await page.mouse.click(s.spots.neckShoulder.x, s.spots.neckShoulder.y);
     await settled(page);
     expect((await horse()).dirt).toBeLessThan(dirt);
-    expect(await needs()).toEqual([]);
+    expect(await needs()).toEqual(['sweaty']);
     await closeSelection(page);
 
     // mucking out

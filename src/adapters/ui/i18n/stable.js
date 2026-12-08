@@ -66,10 +66,27 @@ export default {
     'stable.editor.continue': 'Weiter',
 
     // STA-018: feeding and watering
+    'stable.item.hay': 'Heu',
+    'stable.item.water': 'Wasser',
+    'stable.item.oats': 'Hafer',
+    'stable.item.carrot': 'Karotte',
+    'stable.item.apple': 'Apfel',
 
     // STA-019: grooming
+    'stable.item.curry': 'Striegel',
+    'stable.item.dandy': 'Wurzel\u00ADbürste',
+    'stable.item.body': 'Kar\u00ADdätsche',
+    'stable.item.sponge': 'Schwamm',
+    'stable.item.comb': 'Mähnen\u00ADkamm',
+    'stable.item.hoofPick': 'Hufkratzer',
 
     // STA-020: box and after the ride
+    'stable.item.fork': 'Ausmisten',
+    'stable.item.straw': 'Einstreuen',
+    'stable.item.dryWalk': 'Trocken\u00ADführen',
+    'stable.item.wash': 'Abspritzen',
+    'stable.item.blanketOn': 'Decke auf',
+    'stable.item.blanketOff': 'Decke ab',
 
     // STA-021: ride choice
     'stable.ride.title': 'Wie möchtest du reiten?',
@@ -151,10 +168,27 @@ export default {
     'stable.editor.continue': 'Next',
 
     // STA-018: feeding and watering
+    'stable.item.hay': 'Hay',
+    'stable.item.water': 'Water',
+    'stable.item.oats': 'Oats',
+    'stable.item.carrot': 'Carrot',
+    'stable.item.apple': 'Apple',
 
     // STA-019: grooming
+    'stable.item.curry': 'Curry comb',
+    'stable.item.dandy': 'Dandy brush',
+    'stable.item.body': 'Body brush',
+    'stable.item.sponge': 'Sponge',
+    'stable.item.comb': 'Mane comb',
+    'stable.item.hoofPick': 'Hoof pick',
 
     // STA-020: box and after the ride
+    'stable.item.fork': 'Muck out',
+    'stable.item.straw': 'Fresh straw',
+    'stable.item.dryWalk': 'Walk dry',
+    'stable.item.wash': 'Hose down',
+    'stable.item.blanketOn': 'Blanket on',
+    'stable.item.blanketOff': 'Blanket off',
 
     // STA-021: ride choice
     'stable.ride.title': 'How do you want to ride?',

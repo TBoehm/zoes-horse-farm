@@ -953,64 +953,65 @@ test.describe('"To stable" from the riding ground', () => {
     expect((await snap(page)).box).toBe(2);
   });
 
-  test('568 x 320: the choice and the buttons of the pause menu are reachable', async ({
-    page,
-    browserName,
-  }) => {
-    test.setTimeout(150_000);
-    await page.setViewportSize({ width: 568, height: 320 });
-    await openClose(page, browserName, rideSave());
-    await press(page, 'ride');
-    await viewIs(page, 'rideChoice');
-    await settled(page);
-    const s = await snap(page);
-    const free = s.buttons.find((b) => b.id === 'rideFree').rect;
-    const course = s.buttons.find((b) => b.id === 'rideCourse').rect;
-    for (const r of [free, course]) {
-      expect(r.x).toBeGreaterThanOrEqual(0);
-      expect(r.y).toBeGreaterThanOrEqual(0);
-      expect(r.x + r.width).toBeLessThanOrEqual(568);
-      expect(r.y + r.height).toBeLessThanOrEqual(320);
-    }
-    expect(overlaps(free, course)).toBe(false);
-    expect(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight)).toBe(
-      true,
-    );
-    for (const id of ['rideFree', 'rideCourse']) {
-      const hit = await page.evaluate((buttonId) => {
-        const el = document.querySelector(`[data-stable-button="${buttonId}"]`);
-        const r = el.getBoundingClientRect();
-        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        return el.contains(top);
-      }, id);
-      expect(hit, id).toBe(true);
-    }
-    // the pause menu of the ride
-    await page.evaluate(() => window.__zhfTest.go('menu'));
-    await page.locator('[data-screen="menu"]').waitFor();
-    await startFreeRide(page);
-    await pauseOpen(page);
-    const fits = await page.evaluate(() => {
-      const out = [];
-      for (const el of document.querySelectorAll('[data-overlay="pause"] [data-action]')) {
-        if (el.offsetParent === null) continue;
-        const r = el.getBoundingClientRect();
-        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-        out.push({
-          action: el.dataset.action,
-          inside: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
-          hit: el.contains(top),
-        });
+  test(
+    '568 x 320: the choice and the buttons of the pause menu are reachable',
+    { tag: '@variant' },
+    async ({ page, browserName }) => {
+      test.setTimeout(150_000);
+      await page.setViewportSize({ width: 568, height: 320 });
+      await openClose(page, browserName, rideSave());
+      await press(page, 'ride');
+      await viewIs(page, 'rideChoice');
+      await settled(page);
+      const s = await snap(page);
+      const free = s.buttons.find((b) => b.id === 'rideFree').rect;
+      const course = s.buttons.find((b) => b.id === 'rideCourse').rect;
+      for (const r of [free, course]) {
+        expect(r.x).toBeGreaterThanOrEqual(0);
+        expect(r.y).toBeGreaterThanOrEqual(0);
+        expect(r.x + r.width).toBeLessThanOrEqual(568);
+        expect(r.y + r.height).toBeLessThanOrEqual(320);
       }
-      const panel = document.querySelector('.panel-pause');
-      return { out, scroll: panel.scrollHeight <= panel.clientHeight };
-    });
-    expect(
-      fits.out.every((x) => x.inside && x.hit),
-      JSON.stringify(fits.out),
-    ).toBe(true);
-    expect(fits.scroll).toBe(true);
-  });
+      expect(overlaps(free, course)).toBe(false);
+      expect(await page.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight)).toBe(
+        true,
+      );
+      for (const id of ['rideFree', 'rideCourse']) {
+        const hit = await page.evaluate((buttonId) => {
+          const el = document.querySelector(`[data-stable-button="${buttonId}"]`);
+          const r = el.getBoundingClientRect();
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          return el.contains(top);
+        }, id);
+        expect(hit, id).toBe(true);
+      }
+      // the pause menu of the ride
+      await page.evaluate(() => window.__zhfTest.go('menu'));
+      await page.locator('[data-screen="menu"]').waitFor();
+      await startFreeRide(page);
+      await pauseOpen(page);
+      const fits = await page.evaluate(() => {
+        const out = [];
+        for (const el of document.querySelectorAll('[data-overlay="pause"] [data-action]')) {
+          if (el.offsetParent === null) continue;
+          const r = el.getBoundingClientRect();
+          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          out.push({
+            action: el.dataset.action,
+            inside: r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth,
+            hit: el.contains(top),
+          });
+        }
+        const panel = document.querySelector('.panel-pause');
+        return { out, scroll: panel.scrollHeight <= panel.clientHeight };
+      });
+      expect(
+        fits.out.every((x) => x.inside && x.hit),
+        JSON.stringify(fits.out),
+      ).toBe(true);
+      expect(fits.scroll).toBe(true);
+    },
+  );
 });
 
 test.describe('the choice on tablets', () => {
@@ -1065,7 +1066,7 @@ test.describe('the choice on tablets', () => {
   });
 });
 
-test.describe('results at 568 x 320', () => {
+test.describe('results at 568 x 320', { tag: '@variant' }, () => {
   for (const lang of ['en', 'de']) {
     test(`${lang}: with six new badges every button, "To stable" included, is inside and can be hit, and so is every badge`, async ({
       page,

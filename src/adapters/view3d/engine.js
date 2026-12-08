@@ -462,12 +462,14 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
 
   let frameFn = null;
   let last = 0;
+  let gameSeconds = 0; // play time: the sum of the simulated (capped) frame steps, for tests
   function loop(time) {
     const dt = last ? Math.min(TUNING.sim.maxDt, (time - last) / 1000) : 1 / 60;
     const rawDt = last ? (time - last) / 1000 : 1 / 60;
     last = time;
     // shaders are compiling: keep the last picture, do not simulate (no hidden time passes)
     if (gate.blocked) return;
+    gameSeconds += dt;
     if (pendingPixelRatio !== null) {
       // drawing happens right below in this frame, so the cleared buffer is never shown
       const ratio = pendingPixelRatio;
@@ -616,9 +618,17 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
     get stable() {
       return slot.built('stable');
     },
-    /** `{ kind, switching, frames }`: the active scene and the frames drawn of it. */
+    /**
+     * `{ kind, switching, frames, seconds }`: the active scene, the frames drawn of it and the play
+     * time since the start (seconds of the game clock, which lags the wall clock on a slow machine).
+     */
     sceneState() {
-      return { kind: slot.active?.kind ?? null, switching: slot.switching, frames: sceneFrames };
+      return {
+        kind: slot.active?.kind ?? null,
+        switching: slot.switching,
+        frames: sceneFrames,
+        seconds: gameSeconds,
+      };
     },
     /** What three.js holds on the GPU right now (for tests). */
     gpuMemory: () => gpuMemoryOf(renderer.info),

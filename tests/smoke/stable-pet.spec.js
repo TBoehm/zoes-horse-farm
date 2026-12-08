@@ -27,12 +27,12 @@ const NOT_MOVED = 0.01;
 /** The way of a stroke of the symbol on each side of its point (share of the shorter side). */
 const AMPLITUDE = 0.06 * 768;
 
-/** Box 1 "Blitz" (all needs open), boxes 3 (pony) and 4 moved in. */
+/** Box 1 "Blitz" (no needs: open needs now show a pointing head, STA-018), boxes 3 (pony) and 4 moved in. */
 const SAVE = {
   version: 2,
   stable: {
     horses: {
-      1: { name: 'Blitz', coat: 'bay', marking: 'star', needs: { hunger: true, thirst: true } },
+      1: { name: 'Blitz', coat: 'bay', marking: 'star' },
       3: { name: 'Sturm', size: 'pony' },
       4: { name: null },
     },
@@ -399,7 +399,7 @@ test.describe('petting on the tablet', () => {
 
 // --- phone -------------------------------------------------------------------------------------
 
-test.describe('free body spots on a phone (568 x 320)', () => {
+test.describe('free body spots on a phone (568 x 320)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
   test('K1: in box 1 and 3, with and without a selection, all 14 spots are in view and not covered', async ({

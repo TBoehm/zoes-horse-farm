@@ -444,9 +444,98 @@
 
 /* STA-018: feeding and watering */
 
+/* The chosen food is marked with a frame, not only with a colour (like .btn-choice[aria-checked]) */
+.stable-slot-strip[data-selection='feed'] > .stable-btn[aria-pressed='true'] {
+  color: var(--c-choice-on-ink);
+  background: var(--c-choice-on);
+  box-shadow: inset 0 0 0 3px var(--c-choice-on-ink);
+}
+
 /* STA-019: grooming */
 
+/* chosen: pressed in (inset shadow, one step down) with an amber frame colour; the label stays */
+.stable-slot-strip[data-selection='groom'] > .stable-btn[aria-pressed='true'] {
+  background: var(--c-choice-on);
+  color: var(--c-choice-on-ink);
+  border-color: var(--c-choice-on-edge);
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.35);
+  transform: translateY(2px);
+}
+
+/* suggested: a triangle mark at the top middle and a double outline (never dashed: that is the
+   greyed-out look); done: a round tick mark at the top right; the triangle and the tick lie inside the button, the
+   double outline sits just outside it */
+.stable-slot-strip[data-selection='groom'] > .stable-btn[data-suggested='true'] {
+  outline: 4px double var(--c-brand);
+  outline-offset: 1px;
+}
+
+/* the keyboard focus ring wins over the suggested outline */
+.stable-slot-strip[data-selection='groom'] > .stable-btn:focus-visible {
+  outline: 4px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+.stable-slot-strip[data-selection='groom'] > .stable-btn[data-suggested='true']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -6px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 9px solid var(--c-brand);
+}
+
+.stable-slot-strip[data-selection='groom'] > .stable-btn[data-done='true']::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  background: var(--c-positive);
+  border: 2px solid var(--c-positive-dark);
+  border-radius: 50%;
+}
+
+.stable-slot-strip[data-selection='groom'] > .stable-btn[data-done='true']::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 8px;
+  box-sizing: border-box;
+  width: 5px;
+  height: 9px;
+  border-right: 2.5px solid var(--c-positive-ink);
+  border-bottom: 2.5px solid var(--c-positive-ink);
+  transform: rotate(45deg);
+}
+
 /* STA-020: box and after the ride */
+
+/* The chosen item of the box (aria-pressed): a thicker solid border, an inner ring and a tick, so
+   that the choice shows by form and not only by colour (WCAG 1.4.1) */
+.stable-slot-strip[data-selection='box'] > .stable-btn[aria-pressed='true'] {
+  border-width: 4px;
+  border-style: solid;
+  background: var(--c-neutral-bg); /* not the accent: the straw symbol is gold, it would vanish */
+  box-shadow: inset 0 0 0 3px var(--c-accent);
+}
+
+.stable-slot-strip[data-selection='box'] > .stable-btn[aria-pressed='true']::after {
+  content: '\2713';
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: var(--c-neutral-ink);
+}
 
 /* STA-021: ride choice */
 .stable-slot-strip:has(> .stable-btn-ride) {

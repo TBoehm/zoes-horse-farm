@@ -41,12 +41,27 @@ src/main.js       Composition Root: verdrahtet alles, sonst keine Logik.
   Sprungentscheidung) – sie rufen Application-Code auf und zeigen dessen Zustand an.
 - Spielwerte nur in `src/domain/sim/tuning.js`.
 
-## Gates (lokal = CI)
+## Gates
 
-`npm run lint`, `npm run format:check`, `npm test`, `npm run build`, `npm run smoke` – Befehle siehe
-README. Nach jedem Implementierungsschritt (jedes Agent-Ergebnis) laufen mindestens Lint,
-Format-Check und Unit-Tests über das ganze Repo; vor jedem Commit alle fünf. Kein Commit mit rotem
+`npm run lint`, `npm run format:check`, `npm test`, `npm run build`, Smoke (lokal
+`npm run smoke:local`, in CI `npm run smoke`) – Befehle siehe README. Nach jedem
+Implementierungsschritt (jedes Agent-Ergebnis) laufen mindestens Lint, Format-Check und Unit-Tests
+über das ganze Repo; vor jedem Commit alle fünf, der Smoke im Umfang unten. Kein Commit mit rotem
 Gate, auch kein WIP-Commit mit kaputtem Build.
+
+Umfang des Smoke-Gates (Entscheidung des Users 2026-12-08, weil der ganze Smoke lokal ohne GPU
+30–45 Minuten dauert):
+
+- In den Korrekturrunden eines Tickets läuft lokal nur der Smoke der Specs, die das Ticket anlegt
+  oder ändert (z. B. `npm run smoke:local -- tests/smoke/stable-pet.spec.js`). Lint, Format-Check,
+  Unit-Tests und Build laufen weiter über das ganze Repo.
+- Vor dem Zusammenführen in den Entwicklungszweig läuft lokal der ganze Smoke ohne
+  Geräte-Varianten (`npm run smoke:local`).
+- Geräte-Varianten (Smartphone-Ansichten, Tag `@variant`) laufen lokal nicht, sondern nur in der
+  CI auf GitHub (Pull Request und Deploy). Neue Smoke-Tests für Smartphone-Ansichten bekommen das
+  Tag `@variant`; Tablet und PC (Maus) bleiben ohne Tag.
+- Das ist die Projekt-Ausnahme zu „Der lokale Lauf ist ein Superset der CI" im Skill
+  `implement-feature` (Schritt 6).
 
 Nach den Gates prüft immer ein frischer Opus-QA-Agent den gesamten Diff gegen alle Regeln dieser
 Datei und die globalen Regeln des Users (Englisch, Schichten, TDD, Stil). Verstöße sind `major`;

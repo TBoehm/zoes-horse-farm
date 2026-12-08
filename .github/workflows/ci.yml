@@ -66,10 +66,17 @@ jobs:
           path: dist
           retention-days: 7
 
-  smoke:
-    name: Smoke (chromium)
+  # The smoke runs in three parallel parts (Playwright shards by spec file): one long run on a
+  # software-WebGL runner took up to an hour and grew slower and less stable the longer the browser
+  # ran. "Smoke (chromium)" stays the one required check and is green only when every part is.
+  smoke-shard:
+    name: Smoke part ${{ matrix.shard }}/3
     needs: build
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -82,12 +89,22 @@ jobs:
           name: dist
           path: dist
       - run: npx playwright install --with-deps chromium
-      - run: npm run smoke
+      # --fully-parallel lets the shards split by test, not by file (one file took 20 minutes)
+      - run: npm run smoke -- --fully-parallel --shard=${{ matrix.shard }}/3
         env:
           CI: 'true'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: playwright-report
           retention-days: 7
+
+  smoke:
+    name: Smoke (chromium)
+    needs: smoke-shard
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All smoke parts passed
+        run: test "${{ needs.smoke-shard.result }}" = "success"
