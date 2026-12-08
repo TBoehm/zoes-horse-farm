@@ -7,11 +7,10 @@
 // chosen by `stable-pointer.js`; the reaction, sound and score come from the care path.
 // `notify(msg)` gets { type: 'lost' | 'restored' | 'reconciled' | 'cancelRun' }, also while closed.
 import { SELECTION_ITEMS } from '../../../../../application/stable-flow.js';
-import { EXTRAS } from '../../../../../domain/stable/care.js';
 
 const SELECTION = 'feed';
 const ITEMS = SELECTION_ITEMS.feed;
-const FOODS = ['hay', ...EXTRAS];
+const FOODS = ITEMS.filter((item) => item !== 'water');
 /** Strokes the symbol performs on a tap (one way there and one back); a presentation value. */
 const TAP_STROKES = 2;
 

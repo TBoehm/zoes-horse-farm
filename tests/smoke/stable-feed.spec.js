@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { EXTRAS } from '../../src/domain/stable/care.js';
 import strings from '../../src/adapters/ui/i18n/stable.js';
+import { TUNING } from '../../src/domain/sim/tuning.js';
 import { createFinger, openGame, sfxCounts, storeSection, watchPage } from './helpers.js';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL, CDP touch');
@@ -15,6 +16,12 @@ const ITEMS = ['hay', 'water', 'oats', 'carrot', 'apple'];
 const EN = strings.en;
 /** The smallest change of the crop around the mouth that counts as "the horse moved" (0..1). */
 const MOVED = 0.02;
+/** The share of the picture around the mouth that shows the jaw (the head crop is 0.2). */
+const JAW_SHARE = 0.08;
+/** Extras a horse takes per round: the limit of the game, not a number of this test. */
+const LIMIT = TUNING.stable.extrasLimit;
+/** How far the stroking symbol reaches from its point: AMPLITUDE_SHARE in drag-ghost.js (of the shorter side). */
+const GHOST_REACH_SHARE = 0.06;
 
 const settings = { lang: 'en', stableHelpSeen: true };
 /** Box 1 "Blitz" with the given needs, box 3 "Sturm" a pony that was never ridden. */
@@ -90,6 +97,15 @@ async function openClose(page) {
   await settled(page);
 }
 
+/** Reloads the page and walks back into the close view of the stable. */
+async function reopenClose(page) {
+  await page.reload();
+  await page.locator('[data-screen="menu"]').waitFor();
+  await page.locator('[data-entry="stable"]').click();
+  await settled(page);
+  await openClose(page);
+}
+
 async function openFeed(page, save = FEED_SAVE) {
   await openStable(page, save);
   await openClose(page);
@@ -131,16 +147,16 @@ async function dragItem(page, item, to) {
   await drag(page, await buttonCentre(page, item), to);
 }
 
-const crop = (page, point) =>
+const crop = (page, point, share = 0.2) =>
   page.evaluate(
-    (p) =>
+    ({ p, share }) =>
       new Promise((resolve) =>
         requestAnimationFrame(() => {
           const canvas = document.querySelector('canvas.scene-canvas');
           const sx = canvas.width / window.innerWidth;
           const sy = canvas.height / window.innerHeight;
-          const w = Math.round(canvas.width * 0.2);
-          const h = Math.round(canvas.height * 0.2);
+          const w = Math.round(canvas.width * share);
+          const h = Math.round(canvas.height * share);
           const probe = document.createElement('canvas');
           probe.width = 32;
           probe.height = 24;
@@ -164,7 +180,7 @@ const crop = (page, point) =>
           resolve(out);
         }),
       ),
-    point,
+    { p: point, share },
   );
 const difference = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length / 255;
 const attach = async (page, testInfo, name) =>
@@ -215,6 +231,9 @@ test.describe('feeding and watering on the tablet', () => {
     await openStable(page);
     await openClose(page);
     expect(button(await snap(page), 'feed').disabled).toBe(false);
+    const backClassInClose = await page
+      .locator('[data-stable-button="back"]')
+      .getAttribute('class');
     await press(page, 'feed');
     await selectionIs(page, 'feed');
     await settled(page);
@@ -240,6 +259,11 @@ test.describe('feeding and watering on the tablet', () => {
         if (a.id < b.id) expect(apart(a.rect, b.rect), `${a.id} and ${b.id} apart`).toBe(true);
       }
     }
+    // T3: "Back" looks like in the close view
+    await expect(page.locator('[data-stable-button="back"]')).toHaveAttribute(
+      'class',
+      backClassInClose,
+    );
     // S4: one marked button with a frame, never two
     await choose(page, 'carrot');
     await expect(page.locator('[data-stable-button="carrot"]')).toHaveAttribute(
@@ -358,7 +382,7 @@ test.describe('feeding and watering on the tablet', () => {
     await openFeed(page);
     await choose(page, 'carrot');
     const s = await snap(page);
-    const reach = 0.06 * 768 + 4;
+    const reach = GHOST_REACH_SHARE * 768 + 4;
     await page.mouse.click(s.spots.croup.x, s.spots.croup.y);
     expect((await snap(page)).settled).toBe(false);
     await ghost(page).waitFor({ state: 'visible' });
@@ -380,7 +404,7 @@ test.describe('feeding and watering on the tablet', () => {
     await page.mouse.click(again.croup.x, again.croup.y);
     await wait(300);
     await page.mouse.click(again.backBelly.x, again.backBelly.y);
-    expect((await saved(page)).extrasGiven).toBe(3);
+    expect((await saved(page)).extrasGiven).toBe(3); // three taps, the limit allows them
     expect(dist(centreOf(await ghost(page).boundingBox()), again.backBelly)).toBeLessThanOrEqual(
       reach,
     );
@@ -398,10 +422,18 @@ test.describe('feeding and watering on the tablet', () => {
       await choose(page, item);
       const before = await world(page);
       const miss = await missPoint(page);
-      await page.mouse.click(miss.x, miss.y);
-      await drag(page, miss, { x: miss.x + 5, y: miss.y + 5 });
-      await settled(page);
-      expect(await world(page), `${item} miss`).toEqual(before);
+      // food beside the horse and at the trough: a tap and a real drop (a drag from the button)
+      for (const [place, point] of [
+        ['beside the horse', miss],
+        ['at the trough', s.anchors.trough],
+      ]) {
+        await page.mouse.click(point.x, point.y);
+        await settled(page);
+        expect(await world(page), `${item} tap ${place}`).toEqual(before);
+        await dragItem(page, item, point);
+        await settled(page);
+        expect(await world(page), `${item} drop ${place}`).toEqual(before);
+      }
     }
     await choose(page, 'hay');
     let before = await world(page);
@@ -412,6 +444,7 @@ test.describe('feeding and watering on the tablet', () => {
     before = await world(page);
     const miss = await missPoint(page, { forWater: true });
     await page.mouse.click(miss.x, miss.y);
+    await dragItem(page, 'water', miss);
     await dragItem(page, 'water', s.spots.croup);
     await page.mouse.click(s.spots.croup.x, s.spots.croup.y);
     await settled(page);
@@ -427,19 +460,49 @@ test.describe('feeding and watering on the tablet', () => {
     const watch = watchPage(page);
     await openFeed(page);
     let s = await snap(page);
-    expect(boxOf(s, 1).hay).toBe(false);
-    expect(boxOf(s, 1).water).toBe(false);
+    expect(boxOf(s, 1)).toMatchObject({ hay: false, water: false });
+    // H1: the pony without needs has a full manger and a full trough
+    expect(boxOf(s, 3)).toMatchObject({ hay: true, water: true });
     expect([...horseOf(s, 1).shown].sort()).toEqual(['hunger', 'thirst']);
     await attach(page, testInfo, 'before-feeding');
-    // the extras do not satisfy a need (F11)
+    // the extras do not satisfy a need (F11), leave manger and trough as they are (H4) and make
+    // the horse chew visibly (F12)
     for (const extra of EXTRAS) {
       await choose(page, extra);
+      // the jaw is small: a tight crop, and the largest change while the horse chews counts
+      const stillExtra = await crop(page, s.anchors.mouth, JAW_SHARE);
       await page.mouse.click(s.spots.croup.x, s.spots.croup.y);
+      let peak = 0;
+      await expect
+        .poll(
+          async () => {
+            peak = Math.max(
+              peak,
+              difference(stillExtra, await crop(page, s.anchors.mouth, JAW_SHARE)),
+            );
+            return peak;
+          },
+          { intervals: [100], timeout: 10_000 },
+        )
+        .toBeGreaterThan(MOVED);
       await settled(page);
-      expect([...horseOf(await snap(page), 1).open].sort(), extra).toEqual(['hunger', 'thirst']);
       s = await snap(page);
+      expect([...horseOf(s, 1).open].sort(), extra).toEqual(['hunger', 'thirst']);
+      expect(boxOf(s, 1), `${extra}: manger and trough`).toMatchObject({
+        hay: false,
+        water: false,
+      });
     }
     await expect(page.locator('[data-need]')).toHaveCount(2);
+    // T1: reload right after the extras: needs and given extras are as before
+    await reopenClose(page);
+    expect((await saved(page)).extrasGiven).toBe(EXTRAS.length);
+    expect((await saved(page)).needs).toMatchObject({ hunger: true, thirst: true });
+    s = await snap(page);
+    expect([...horseOf(s, 1).open].sort()).toEqual(['hunger', 'thirst']);
+    await press(page, 'feed');
+    await selectionIs(page, 'feed');
+    await settled(page);
     // hay: F9, F12, H1, H3
     await choose(page, 'hay');
     const mouth = s.anchors.mouth;
@@ -458,17 +521,15 @@ test.describe('feeding and watering on the tablet', () => {
     await expect(page.locator('[data-need="hunger"]')).toHaveCount(0);
     await expect(page.locator('[data-need="thirst"]')).toHaveCount(1);
     expect((await saved(page)).needs.hunger).toBe(false);
-    // T1 and H7: reload right away
-    await page.reload();
-    await page.locator('[data-screen="menu"]').waitFor();
-    await page.locator('[data-entry="stable"]').click();
-    await settled(page);
-    await openClose(page);
+    // T1 and H7: reload right away; needs and given extras are as before
+    await reopenClose(page);
     s = await snap(page);
     expect(horseOf(s, 1).open).toEqual(['thirst']);
-    expect(boxOf(s, 1).hay).toBe(true);
-    expect(boxOf(s, 1).water).toBe(false);
+    expect(boxOf(s, 1)).toMatchObject({ hay: true, water: false });
     await expect(page.locator('[data-need]')).toHaveCount(1);
+    await expect(page.locator('[data-need="thirst"]')).toHaveCount(1);
+    expect((await saved(page)).needs).toMatchObject({ hunger: false, thirst: true });
+    expect((await saved(page)).extrasGiven).toBe(EXTRAS.length);
     await attach(page, testInfo, 'after-hay');
     // water: the last need, the horse is content (B3, B4, F13)
     await press(page, 'feed');
@@ -486,7 +547,7 @@ test.describe('feeding and watering on the tablet', () => {
     expect(await bubbleText(page)).toBe(EN['stable.bubble.content']);
     s = await snap(page);
     expect(horseOf(s, 1).open).toEqual([]);
-    expect(boxOf(s, 1).water).toBe(true);
+    expect(boxOf(s, 1)).toMatchObject({ hay: true, water: true });
     expect((await storeSection(page, 'stable')).caredCount).toBe(1);
     // nothing to care for: the horse is full, caredCount stays
     await choose(page, 'hay');
@@ -498,6 +559,8 @@ test.describe('feeding and watering on the tablet', () => {
     await settled(page);
     expect(await bubbleText(page)).toBe(EN['stable.bubble.notThirsty']);
     expect((await storeSection(page, 'stable')).caredCount).toBe(1);
+    // H4: hay without hunger and water without thirst leave manger and trough full
+    expect(boxOf(await snap(page), 1)).toMatchObject({ hay: true, water: true });
     expect(watch.errors).toEqual([]);
   });
 
@@ -545,9 +608,10 @@ test.describe('feeding and watering on the tablet', () => {
       posture[label] = await pose(page);
       await attach(page, testInfo, `head-${label}`);
     }
-    console.log(
-      `STA-018 H5 crop differences: hunger-thirst ${difference(posture.hunger, posture.thirst).toFixed(4)}, both-hunger ${difference(posture.both, posture.hunger).toFixed(4)}, both-thirst ${difference(posture.both, posture.thirst).toFixed(4)}`,
-    );
+    testInfo.annotations.push({
+      type: 'measure',
+      description: `STA-018 H5 crop differences: hunger-thirst ${difference(posture.hunger, posture.thirst).toFixed(4)}, both-hunger ${difference(posture.both, posture.hunger).toFixed(4)}, both-thirst ${difference(posture.both, posture.thirst).toFixed(4)}`,
+    });
     expect(difference(posture.hunger, posture.thirst), 'two postures').toBeGreaterThan(MOVED);
     // both needs: the head goes to the manger, like with the hunger alone
     expect(difference(posture.both, posture.hunger)).toBeLessThan(
@@ -561,9 +625,10 @@ test.describe('feeding and watering on the tablet', () => {
     await settled(page);
     expect([...horseOf(await snap(page), 1).shown], 'needs shown after hay').toEqual(['thirst']);
     const after = await pose(page);
-    console.log(
-      `STA-018 H6 crop differences after hay: to thirst ${difference(after, posture.thirst).toFixed(4)}, to both ${difference(after, posture.both).toFixed(4)}`,
-    );
+    testInfo.annotations.push({
+      type: 'measure',
+      description: `STA-018 H6 crop differences after hay: to thirst ${difference(after, posture.thirst).toFixed(4)}, to both ${difference(after, posture.both).toFixed(4)}`,
+    });
     // after hay the head goes to the trough, like with the thirst alone
     expect(difference(after, posture.thirst)).toBeLessThan(difference(after, posture.both));
     await attach(page, testInfo, 'head-after-hay');
@@ -578,13 +643,13 @@ test.describe('feeding and watering on the tablet', () => {
     await openFeed(page);
     let s = await snap(page);
     const chewBefore = await sfx(page, 'chew');
-    for (const [i, extra] of EXTRAS.entries()) {
-      await choose(page, extra);
+    for (let i = 0; i < LIMIT; i++) {
+      await choose(page, EXTRAS[i % EXTRAS.length]);
       await page.mouse.click(s.spots.croup.x, s.spots.croup.y);
       await settled(page);
       expect((await saved(page)).extrasGiven).toBe(i + 1);
     }
-    expect(await sfx(page, 'chew')).toBe(chewBefore + 3);
+    expect(await sfx(page, 'chew')).toBe(chewBefore + LIMIT);
     // the fourth of every kind: nothing counted, a snort and "full"
     for (const extra of EXTRAS) {
       await choose(page, extra);
@@ -592,7 +657,7 @@ test.describe('feeding and watering on the tablet', () => {
       const chew = await sfx(page, 'chew');
       await page.mouse.click(s.spots.croup.x, s.spots.croup.y);
       await settled(page);
-      expect((await saved(page)).extrasGiven, extra).toBe(3);
+      expect((await saved(page)).extrasGiven, extra).toBe(LIMIT);
       expect(await sfx(page, 'chew')).toBe(chew);
       expect(await sfx(page, 'snort')).toBe(snort + 1);
       expect(await bubbleText(page)).toBe(EN['stable.bubble.full']);
@@ -600,7 +665,8 @@ test.describe('feeding and watering on the tablet', () => {
     // E3: another box starts at zero
     await openFeedInBox3(page);
     s = await snap(page);
-    // B1, B2, E4: hay and water without needs, then an extra
+    // B1, B2, E4: hay and water without needs, then an extra; manger and trough stay full (H1, H4)
+    expect(boxOf(s, 3)).toMatchObject({ hay: true, water: true });
     const snort = await sfx(page, 'snort');
     await choose(page, 'hay');
     await page.mouse.click(s.spots.croup.x, s.spots.croup.y);
@@ -618,6 +684,7 @@ test.describe('feeding and watering on the tablet', () => {
     await settled(page);
     expect((await saved(page, 3)).extrasGiven).toBe(1);
     expect((await storeSection(page, 'stable')).caredCount).toBe(0);
+    expect(boxOf(await snap(page), 3)).toMatchObject({ hay: true, water: true });
     expect(watch.errors).toEqual([]);
   });
 
@@ -698,6 +765,20 @@ test.describe('feeding on a phone (568 x 320)', () => {
             p.y >= b.rect.y &&
             p.y <= b.rect.y + b.rect.height;
           expect(inside, `${label}: point under ${b.id}`).toBe(false);
+        }
+      }
+      // the need symbols of box 1 (hunger and thirst are open) hide no spot, mouth or trough either
+      const needs = page.locator('.stable-needs');
+      if (await needs.isVisible()) {
+        const r = await needs.boundingBox();
+        for (const [name, p] of Object.entries({
+          mouth: s.anchors.mouth,
+          trough: s.anchors.trough,
+          ...s.spots,
+        })) {
+          if (!p) continue;
+          const inside = p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+          expect(inside, `${label}: ${name} under the need symbols`).toBe(false);
         }
       }
       expect(
