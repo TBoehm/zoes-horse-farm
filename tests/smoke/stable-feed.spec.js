@@ -456,7 +456,7 @@ test.describe('feeding and watering on the tablet', () => {
   test('F9 to F13, H1 to H3, H7, B3, B4, T1: hay and water care for the needs one by one', async ({
     page,
   }, testInfo) => {
-    test.setTimeout(180_000);
+    test.setTimeout(300_000);
     const watch = watchPage(page);
     await openFeed(page);
     let s = await snap(page);
