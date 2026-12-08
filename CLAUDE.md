@@ -14,6 +14,13 @@ Diese Regeln gelten für jede Änderung (auch für Subagents). Details:
   minimalen Code, dann aufräumen (Red → Green → Refactor). Kein neuer Domain-/Application-Code ohne
   Test. Adapter (three.js, DOM, WebAudio, Storage) werden über reine Hilfsfunktionen (mit Tests) und
   den Browser-Smoke-Test abgesichert.
+- **Browser-Tests sind die Ausnahme** (Entscheidung des Users 2026-12-08): Ein Smoke-/UI-Test
+  (`tests/smoke/`) entsteht nur für das, was nachweislich kein Unit-Test abdecken kann: das echte
+  WebGL-Bild, Layout und Geometrie im echten Browser, echte Eingabegeräte (Pointer, Touch,
+  Tastatur-Fokus), das Zusammenspiel mehrerer Bildschirme und Speichern/Neuladen im Browser. Alles
+  andere (Regeln, Zustände, Abläufe, Texte, Grenzwerte, reine Berechnungen von Adaptern) prüfen
+  Unit-Tests (Vitest, bei DOM mit jsdom). Jeder Smoke-Test nennt im Kommentar kurz, warum ein
+  Unit-Test nicht reicht. Ein Smoke-Test, den ein Unit-Test vollständig abdeckt, wird gestrichen.
 - **Erst recherchieren, dann bauen:** Bewährte Lösungen, Bibliotheken und reale Kennwerte (Reitsport,
   three.js-Praxis) suchen, bevor etwas selbst erfunden wird.
 - **Modelle:** Umsetzung durch Sonnet-Agents, Reviews und Koordination durch Opus.
