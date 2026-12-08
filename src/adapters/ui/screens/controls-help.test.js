@@ -35,6 +35,7 @@ describe('controls help screen', () => {
   it('main menu: switch on "Riding", "Got it" marks the riding flag and goes to the menu', () => {
     const { screen, app, settings } = setup({ origin: 'menu' });
     expect(screen.music).toBe(true);
+    expect(screen.ambience).toBeUndefined();
     expect(
       document.querySelector('[data-name="helpSection"][aria-checked="true"]').dataset.value,
     ).toBe('ride');
@@ -63,6 +64,7 @@ describe('controls help screen', () => {
   it('pause: no section switch, no menu music, "Got it" pops back to the pause', () => {
     const { screen, app, settings } = setup({ fromPause: true });
     expect(screen.music).toBe(false);
+    expect(screen.ambience).toBeUndefined();
     expect(document.querySelector('[data-name="helpSection"]')).toBeNull();
     click('[data-action="help-done"]');
     expect(settings.markHelpSectionSeen).toHaveBeenCalledWith('ride');

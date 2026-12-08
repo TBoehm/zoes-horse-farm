@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { currentAppVersion } from './scripts/app-version.mjs';
+import { manifest } from './scripts/pwa-manifest.mjs';
 
 export default defineConfig({
   base: './',
@@ -17,29 +18,7 @@ export default defineConfig({
       // SKIP_WAITING message stays unused: the app must never send that message.
       registerType: 'prompt',
       injectRegister: 'script',
-      manifest: {
-        name: "Zoe's Horse Farm",
-        short_name: 'Horse Farm',
-        description: 'Springreiten üben – Show jumping practice',
-        lang: 'de',
-        start_url: './',
-        scope: './',
-        display: 'standalone',
-        orientation: 'landscape',
-        background_color: '#2f5f2b',
-        theme_color: '#3f7d3a',
-        icons: [
-          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-          { src: 'generated/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: 'generated/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          {
-            src: 'generated/icon-maskable-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
-        ],
-      },
+      manifest,
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,webp}'],
         skipWaiting: false,

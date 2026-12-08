@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { formatDebugText } from './debug-display.js';
+import { createDebugBox, formatDebugText } from './debug-display.js';
 
 // Marks every translated piece so that the test sees that no visible word is built in code
 const t = (key, params = {}) => {
@@ -192,5 +193,42 @@ describe('formatDebugText', () => {
 
   it('copes with missing values', () => {
     expect(() => formatDebugText({}, undefined, t)).not.toThrow();
+  });
+});
+
+describe('createDebugBox', () => {
+  it('starts with the version line and "no errors", sits in the debug HUD slot', () => {
+    const box = createDebugBox({
+      diagnostics: () => BASE,
+      errorLog: { entries: [] },
+      version: '2026-10-05 · 3fdf19e',
+      t,
+    });
+    expect(box.el.dataset.hud).toBe('debug');
+    const out = box.el.textContent.split('\n');
+    expect(out[0]).toBe('[debug.version version=2026-10-05 · 3fdf19e]');
+    expect(out).toContain('[debug.noErrors]');
+  });
+
+  it('redraws about twice per second: new errors show up on the next half second only', () => {
+    const errorLog = { entries: [] };
+    const box = createDebugBox({ diagnostics: () => BASE, errorLog, t });
+    errorLog.entries.push({ atS: 1, message: 'first problem' });
+    box.frame(0.3);
+    expect(box.el.textContent).not.toContain('first problem');
+    box.frame(0.3);
+    expect(box.el.textContent).toContain('first problem');
+  });
+
+  it('redraws all texts after a language change', () => {
+    let lang = 'a';
+    const box = createDebugBox({
+      diagnostics: () => BASE,
+      errorLog: { entries: [] },
+      t: (key) => `${lang}:${key}`,
+    });
+    lang = 'b';
+    box.renderTexts();
+    expect(box.el.textContent.startsWith('b:')).toBe(true);
   });
 });
