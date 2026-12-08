@@ -1642,7 +1642,8 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
 - Tipps: `screens/help/help-panel.js` (aus `controls-help.js` herausgelöst) zeigt den Abschnitt
   `ride` oder `stable`; im Stall als Ansicht `help`, im Menü mit Umschalter (R37).
 - Testhaken: `__zhfTest.stable()` → `{ view, box, selection, held, run, settled, lost, level,
-  horses, boxes, spots, anchors, buttons }` (`spots` ab STA-016b);
+  horses, boxes, spots, anchors, buttons, ghostBusy }` (`spots` ab STA-016b; `ghostBusy`
+  additiv, 2026-12-08);
   `__zhfTest.stableTestSelection(name, content)` (STA-016b) setzt für eine der vier Auswahlen einen
   Test-Inhalt (`available: true`, Buttons mit Kennung, Symbol am Zeiger, vorgegebene Antworten der
   Pflege, Meldungen eines Ablaufs; im Spiel nie); `__zhfTest.stableEnter(entry, facts)` startet den
@@ -1650,7 +1651,11 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   ihr Einstieg im Spiel erreichbar ist (der Prüfweg nutzt einen vorbereiteten Spielstand; `pending`
   enthält nur Boxen mit vermerkter Bedingung, die noch frei sind). Felder: `settled` ist `false`,
   solange das Spiel eine Bewegung ausführt (vom Spiel ausgeführte Striche, Reaktion, Ablauf, Einzug,
-  Kamerafahrt, Satteln); Browser-Tests warten auf `settled` statt auf feste Zeiten. Ruhe-Bewegungen,
+  Kamerafahrt, Satteln); Browser-Tests warten auf `settled` statt auf feste Zeiten. Additiv
+  (Zusatz-Regel, 2026-12-08, CI-Korrektur der Zeit-Smokes): `ghostBusy` ist `true`, solange das
+  Symbol am Zeiger einen Strich ausführt (ein Symbol, das dem Zeiger nur folgt, zählt nicht);
+  `settled` ist dann `false`, und die Smokes erkennen daran, dass der Strich begonnen hat bzw. dass
+  ein Druck ihn beendet. Ruhe-Bewegungen,
   ein gehaltener Huf und trocknendes Fell zählen dabei nicht als Bewegung. Ab STA-025a liefert
   `stable()` zusätzlich genau ein Feld `assets = { requested, loaded, failed, pending }` aus
   `debugState().assets` der Stall-Szene (Stand der Textur-Dateien, Abschnitt „Freie Assets"); die
@@ -1667,7 +1672,8 @@ src/adapters/view3d/stable/stable-asset-plan.js               rein: was je Stufe
   als Bildschirm an und öffnet sie unmittelbar nach dem Start anstelle des Startbildschirms; der
   Einstieg liegt ganz in `test-hooks.js`, `main.js` bleibt unverändert), STA-016a (übrige Felder von
   `stable()` außer `spots`, `stableEnter()`, `stableUnavailable()`; `assets` bleibt) und STA-016b
-  (genau das Feld `spots` und `stableTestSelection()`); weitere Tickets ändern sie nicht.
+  (genau das Feld `spots` und `stableTestSelection()`); die CI-Korrektur der Zeit-Smokes
+  (2026-12-08) ergänzt genau das Feld `ghostBusy` (Zusatz-Regel); weitere Tickets ändern sie nicht.
   `stableUnavailable(name)` lässt die Auswahl `name` bis zum Verlassen des Stalls `available: false`
   melden, auch wenn ihr Inhalt verfügbar ist; im Spiel gibt es das nie. `render-harness.js` legt STA-013a an,
   STA-013b ergänzt die Tour um die Abläufe; den Parameter `shot` (feste Kamera, eigener
@@ -1815,7 +1821,8 @@ die feste Schnittstelle bleibt unverändert):
   `scene.spotPoints`, sonst oder ohne Treffer der Weltpunkt des Tipps). Ein Hufkratzer-Zug über einen
   Huf hebt den Huf erst am Ende des Zuges (`drop`), nicht unter dem Finger; ein abgebrochener Zug
   (`cancel`) hebt nichts; ein neuer Druck, `lost` und `cancelRun` verwerfen einen offenen Zug. Ein Tipp
-  hebt sofort. `platform/test-hooks.js` bleibt unverändert (STA-019 braucht kein neues Feld).
+  hebt sofort. `platform/test-hooks.js` bleibt für STA-019 unverändert (STA-019 braucht kein neues Feld; das Feld
+  `ghostBusy` kam am 2026-12-08 als Zusatz-Regel aus der CI-Korrektur, nicht aus STA-019).
 - Ein Druck auf einen Werkzeug-Button und `close()` beenden einen Spiel-Strich (`ghost.cancel()`);
   `care.cancel()` ruft die Datei nicht. Striche zählen unabhängig von `care.busy`.
 
@@ -2011,7 +2018,9 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
 - `platform/test-hooks.js`: STA-004, STA-025a (genau das Feld `assets` in `__zhfTest.stable()`,
   gelesen aus `debugState().assets`), STA-013a (Einstieg `harness=stable`), STA-016a (übrige Felder
   außer `spots`, `stableEnter()`, `stableUnavailable()`), STA-016b (genau das Feld `spots` und
-  `stableTestSelection()`); kein weiteres Ticket. `platform/render-harness.js`: STA-013a, STA-013b,
+  `stableTestSelection()`); additiv, 2026-12-08 (Zusatz-Regel, CI-Korrektur der Zeit-Smokes
+  `tests/smoke/helpers.js`): genau das Feld `ghostBusy` mit seinem Unit-Test; kein weiteres Ticket.
+  `platform/render-harness.js`: STA-013a, STA-013b,
   STA-024 (dazu `shot`). STA-011 ändert weder `render-harness.js` noch `test-hooks.js`: Seine
   Bildfolgen entstehen mit einem Prüf-Skript im Scratch-Ordner (eigener Renderer mit der
   Stall-Szene, wie die Bilder von STA-012 und STA-025), nicht über die Prüf-Seite.
