@@ -124,8 +124,7 @@ test.describe('the frame of the selections on the tablet', () => {
     const watch = watchPage(page);
     await openStable(page);
     await openClose(page);
-    let s = await snap(page);
-    expect(button(s, 'feed').disabled, 'no content yet').toBe(true);
+    let s;
     const items = [
       { id: 'hay', item: 'hay' },
       { id: 'water', item: 'water' },

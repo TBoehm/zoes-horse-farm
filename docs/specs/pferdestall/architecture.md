@@ -1799,6 +1799,27 @@ Festlegungen zu Streicheln mit der Hand und Pflege-Rahmen (STA-016b, Mini-Spec
   `stableTestSelection(name, content)` setzt einen Test-Inhalt aus `platform/test-selection.js`
   (neu, nur STA-016b; Format in der Mini-Spec); ohne `content` liefert es dessen Protokoll.
 
+Festlegungen zu Füttern und Tränken (STA-018, Mini-Spec
+`docs/specs/pferdestall/STA-018-fuettern-traenken.md`; additiv zum Vertrag oben, die
+Schnittstelle bleibt unverändert):
+
+- `selections/feed.js` nutzt aus `deps` nur `box`, `flow`, `scene.project`, `care.run`,
+  `pointer.registerDragStart`, `pointer.on('down')`, `gesture.on` und `ghost.stroke`. Buttons in der
+  Reihenfolge `SELECTION_ITEMS.feed`, Kennung und Symbol = Item, Text `stable.item.<item>`.
+- Gewähltes Item: `aria-pressed="true"` am Button von `flow.state().held` (abgeglichen beim Öffnen,
+  nach dem eigenen Tipp, nach `pointer` `down`, nach jeder Geste und bei `reconciled`/`restored`);
+  CSS im Abschnitt STA-018 (Hintergrund `--c-choice-on` und innerer Ring, nicht nur Farbe).
+- Ziel → Aktion (`feedAction`, rein, in `feed.js`): Tipp mit Heu/Extra auf `horse` bzw. Ablegen auf
+  `mouth` → `{ type: 'feed', food }`; Tipp oder Ablegen mit Wasser auf `trough` → `{ type: 'water' }`;
+  sonst nichts. Ein Tipp lässt das Symbol zwei Striche am Trefferpunkt ausführen; `care.run` bekommt
+  Aktion, Box und Trefferpunkt.
+- Tests: STA-018 entfernt außer seinem Block in `stable-release2.spec.js` und seinem Fall in
+  `fixed-files.test.js` genau die Release-2-Zeile „no content yet" (`feed` ausgegraut) im Test
+  „R1, R3, …" von `stable-selections.spec.js` (STA-016b), weil sein Inhalt diesen Zustand aufhebt.
+  In `stable-pet.spec.js` (STA-016b) entfällt in `SAVE` das Bedürfnis von Box 1, weil das Pferd
+  offene Bedürfnisse nun zeigt (Kopf zur Krippe) und der Test „a resting horse" sonst an der Schwelle
+  scheitert (Mini-Spec STA-018, Entscheidung 14).
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,

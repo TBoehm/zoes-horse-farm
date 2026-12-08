@@ -183,120 +183,134 @@ Jedes Kriterium nennt seinen Nachweis (Review-Runde 2 der Umplanung, 2026-12-06)
 lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich dazu. Gemessene Zahlen
 stehen im PR.
 
+Nachweis-Zuordnung (Mini-Spec `docs/specs/pferdestall/STA-018-fuettern-traenken.md`, Abschnitt
+Verification; Smoke = `tests/smoke/stable-feed.spec.js`, Unit = `selections/feed.test.js`):
+- Auswahl: Smoke „S1 to S6, T3"; Unit „reports content", „makes one button per item", „marks no
+  button while the hand is held …".
+- Füttern und Tränken: Smoke „F1, F2, F3, F8" (Maus), „F4" (Finger, Scroll und Zoom), „F5, F7"
+  (Tippen, schneller zweiter Tipp), „F6, H4" (Fehltreffer), „F9 to F13 …" (Kauen, Wasser), „F14"
+  (Lautstärke, Stumm); Unit `feedAction` und „gestures".
+- Hunger und Durst sichtbar: Smoke „F9 to F13, H1 to H3, H7 …" (Krippe, Tränke, Neuladen), „F10, H2",
+  „H5, H6" (Bedürfnisse und Bildvergleich der Kopfhaltungen; Kopf-Ziel `stable-horses.test.js`, STA-013a).
+- Extras: Smoke „E1 to E4, B1, B2" (Grenze, zweites Pferd, ohne Bedürfnis).
+- Ohne Bedürfnis, letztes Bedürfnis: Smoke „E1 to E4, B1, B2" und „F9 to F13 … B3, B4".
+- Speichern, Texte, Größen: Smoke „F9 to F13 … T1" (Neuladen), „T2" und Unit „feed texts", „S1 to S6,
+  T3" (Größen), „T4" (568 × 320).
+
 ### Auswahl
-- [ ] Erst mit dem Inhalt dieses Tickets ist der Button „Füttern" in der Nahansicht nicht mehr
+- [x] Erst mit dem Inhalt dieses Tickets ist der Button „Füttern" in der Nahansicht nicht mehr
   ausgegraut und öffnet die Auswahl; in Release 2 war er ausgegraut (Regel 6; Nachweis: Smoke
   stable-feed.spec.js über die Buttons im Testhaken).
-- [ ] Die Auswahl „Füttern" zeigt genau fünf Futter-Buttons: Heu, Wasser, Hafer, Karotte und Apfel.
+- [x] Die Auswahl „Füttern" zeigt genau fünf Futter-Buttons: Heu, Wasser, Hafer, Karotte und Apfel.
   Anderes Futter gibt es nicht (Regel 18; Nachweis: Smoke stable-feed.spec.js).
-- [ ] Das Öffnen der Auswahl wählt noch nichts: Die Hand ist gewählt, bis das Kind ein Futter
+- [x] Das Öffnen der Auswahl wählt noch nichts: Die Hand ist gewählt, bis das Kind ein Futter
   antippt (Regel 20; Nachweis: Smoke stable-feed.spec.js).
-- [ ] Ein Tipp auf ein Futter wählt es. Das gewählte Futter ist erkennbar markiert; es ist immer
+- [x] Ein Tipp auf ein Futter wählt es. Das gewählte Futter ist erkennbar markiert; es ist immer
   genau eines gewählt: die Hand oder ein Futter (Regel 20; Nachweis: Smoke stable-feed.spec.js).
-- [ ] Ein gewähltes Futter bleibt gewählt, auch nach dem Füttern, bis das Kind ein anderes wählt
+- [x] Ein gewähltes Futter bleibt gewählt, auch nach dem Füttern, bis das Kind ein anderes wählt
   oder die Auswahl schließt (Regeln 18, 20; Nachweis: Smoke stable-feed.spec.js).
-- [ ] „Zurück" (am PC auch Esc) schließt die Auswahl und führt in die Nahansicht; danach ist wieder
+- [x] „Zurück" (am PC auch Esc) schließt die Auswahl und führt in die Nahansicht; danach ist wieder
   die Hand gewählt (Regeln 7, 20; Nachweis: Smoke stable-feed.spec.js).
 
 ### Füttern und Tränken
-- [ ] Zieht das Kind Heu, Hafer, Karotte oder Apfel zum Maul und lässt es am Kopf des Pferdes los,
+- [x] Zieht das Kind Heu, Hafer, Karotte oder Apfel zum Maul und lässt es am Kopf des Pferdes los,
   bekommt das Pferd dieses Futter. Beim Ziehen zählt der ganze Kopf des Pferdes (Regel 18; Nachweis:
   Smoke stable-feed.spec.js).
-- [ ] Zieht das Kind Wasser zur Tränke und lässt es dort los, wird die Tränke aufgefüllt (Regel 18;
+- [x] Zieht das Kind Wasser zur Tränke und lässt es dort los, wird die Tränke aufgefüllt (Regel 18;
   Nachweis: Smoke stable-feed.spec.js).
-- [ ] Ein Ziehen darf auf dem Button eines Futters beginnen; das wählt dieses Futter zugleich. Ist
+- [x] Ein Ziehen darf auf dem Button eines Futters beginnen; das wählt dieses Futter zugleich. Ist
   ein Futter schon gewählt, darf das Ziehen auch direkt im Bild beginnen (Regel 23; Nachweis: Smoke
   stable-feed.spec.js).
-- [ ] Ein Ziehen, das auf dem Button eines Futters beginnt und ins Bild führt, scrollt die Seite
+- [x] Ein Ziehen, das auf dem Button eines Futters beginnt und ins Bild führt, scrollt die Seite
   nicht und zoomt sie nicht; geprüft im Browser mit dem Finger (Regeln 18, 23; Nachweis: Smoke
   stable-feed.spec.js mit Touch-Eingabe, Scroll- und Zoom-Stand der Seite unverändert).
-- [ ] Ohne Ziehen: Tippt das Kind erst ein Futter und dann das Pferd an, bekommt das Pferd dieses
+- [x] Ohne Ziehen: Tippt das Kind erst ein Futter und dann das Pferd an, bekommt das Pferd dieses
   Futter; dabei zählt jede Stelle des Pferdes. Bei Wasser tippt es danach die Tränke an. Das Spiel
   führt die Bewegung dann selbst aus (Regeln 18, 23; Nachweis: Smoke stable-feed.spec.js).
-- [ ] Ein Futter, das woanders losgelassen oder angetippt wird, bewirkt nichts und bleibt gewählt.
+- [x] Ein Futter, das woanders losgelassen oder angetippt wird, bewirkt nichts und bleibt gewählt.
   Das gilt für Heu, Hafer, Karotte und Apfel neben dem Pferd oder an der Tränke, beim Ziehen auch am
   Körper statt am Kopf, und für Wasser am Pferd oder neben der Tränke. Es gibt keine Reaktion und
   keine Meldung, und kein Stand ändert sich (Regel 18; Nachweis: Smoke stable-feed.spec.js).
-- [ ] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch eine Bewegung ausführt; nichts
+- [x] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch eine Bewegung ausführt; nichts
   wird aufgestaut. Beispiel: Tippt das Kind mit gewählter Karotte zweimal schnell nacheinander das
   Pferd an, bekommt das Pferd sofort zwei Karotten, solange die Grenze für Extras das zulässt (Regel
   23; Nachweis: Smoke stable-feed.spec.js).
-- [ ] Am PC geht beides allein mit der Maus, durch Ziehen oder durch Anklicken (Regel 23; Nachweis:
+- [x] Am PC geht beides allein mit der Maus, durch Ziehen oder durch Anklicken (Regel 23; Nachweis:
   Smoke stable-feed.spec.js mit Maus-Eingabe).
-- [ ] Heu stillt den Hunger: Das Symbol für Hunger verschwindet aus der Nahansicht. Der Durst
+- [x] Heu stillt den Hunger: Das Symbol für Hunger verschwindet aus der Nahansicht. Der Durst
   bleibt, wie er war (Regeln 15, 18; Nachweis: Smoke stable-feed.spec.js).
-- [ ] Wasser stillt den Durst: Das Symbol für Durst verschwindet aus der Nahansicht. Der Hunger
+- [x] Wasser stillt den Durst: Das Symbol für Durst verschwindet aus der Nahansicht. Der Hunger
   bleibt, wie er war (Regeln 15, 18; Nachweis: Smoke stable-feed.spec.js).
-- [ ] Hafer, Karotte und Apfel stillen weder Hunger noch Durst (Regel 18; Nachweis: Smoke
+- [x] Hafer, Karotte und Apfel stillen weder Hunger noch Durst (Regel 18; Nachweis: Smoke
   stable-feed.spec.js).
-- [ ] Frisst das Pferd Heu oder ein Extra, kaut es sichtbar und hörbar (Regeln 18, 34; Nachweis:
+- [x] Frisst das Pferd Heu oder ein Extra, kaut es sichtbar und hörbar (Regeln 18, 34; Nachweis:
   Unit-Test reactions.test.js aus STA-016b für die Zuordnung und Smoke stable-feed.spec.js).
-- [ ] Beim Auffüllen der Tränke ist Wasser zu hören (Regel 34; Nachweis: Unit-Test reactions.test.js
+- [x] Beim Auffüllen der Tränke ist Wasser zu hören (Regel 34; Nachweis: Unit-Test reactions.test.js
   aus STA-016b für die Zuordnung und Smoke stable-feed.spec.js).
-- [ ] Kauen und Wasser folgen Lautstärke und Stumm der Effekte (Regel 34; Nachweis: Smoke
+- [x] Kauen und Wasser folgen Lautstärke und Stumm der Effekte (Regel 34; Nachweis: Smoke
   stable-feed.spec.js mit geänderter Lautstärke und Stumm).
 
 ### Hunger und Durst sind zu sehen
-- [ ] Solange bei einem Pferd Hunger offen ist, ist in seiner Nahansicht die Krippe leer; ist kein
+- [x] Solange bei einem Pferd Hunger offen ist, ist in seiner Nahansicht die Krippe leer; ist kein
   Hunger offen, liegt Heu darin (Regel 15; Nachweis: Smoke stable-feed.spec.js über boxes im
   Testhaken).
-- [ ] Solange bei einem Pferd Durst offen ist, steht in seiner Nahansicht wenig Wasser in der
+- [x] Solange bei einem Pferd Durst offen ist, steht in seiner Nahansicht wenig Wasser in der
   Tränke; ist kein Durst offen, ist die Tränke gefüllt (Regel 15; Nachweis: Smoke
   stable-feed.spec.js über boxes im Testhaken).
-- [ ] Gibt das Kind bei offenem Hunger Heu, liegt danach sichtbar Heu in der Krippe. Füllt es bei
+- [x] Gibt das Kind bei offenem Hunger Heu, liegt danach sichtbar Heu in der Krippe. Füllt es bei
   offenem Durst Wasser auf, ist die Tränke danach sichtbar gefüllt (Regeln 15, 18; Nachweis: Smoke
   stable-feed.spec.js über boxes im Testhaken, Bildschirmfotos nur zusätzlich).
-- [ ] Heu ohne offenen Hunger, Wasser ohne offenen Durst und Extras ändern Krippe und Tränke nicht
+- [x] Heu ohne offenen Hunger, Wasser ohne offenen Durst und Extras ändern Krippe und Tränke nicht
   (Regeln 15, 16; Nachweis: Smoke stable-feed.spec.js über boxes im Testhaken).
-- [ ] Ist bei einem Pferd nur Hunger offen, dreht es in der Nahansicht den Kopf zum Futter; ist nur
+- [x] Ist bei einem Pferd nur Hunger offen, dreht es in der Nahansicht den Kopf zum Futter; ist nur
   Durst offen, dreht es ihn zur Tränke. Sind Hunger und Durst zugleich offen, dreht es ihn zum
   Futter (Regel 15; Nachweis: Unit-Test stable-horses.test.js aus STA-013a für die Kopf-Richtung und
   Smoke stable-feed.spec.js mit Bildschirmfoto).
-- [ ] Sind Hunger und Durst zugleich offen und gibt das Kind Heu, dreht das Pferd den Kopf danach
+- [x] Sind Hunger und Durst zugleich offen und gibt das Kind Heu, dreht das Pferd den Kopf danach
   zur Tränke (Regel 15; Nachweis: Unit-Test stable-horses.test.js aus STA-013a für die Kopf-Richtung
   und Smoke stable-feed.spec.js mit Bildschirmfoto).
-- [ ] Nach dem Neuladen der Seite zeigen Krippe, Tränke, Kopfhaltung und Symbole wieder den
+- [x] Nach dem Neuladen der Seite zeigen Krippe, Tränke, Kopfhaltung und Symbole wieder den
   gespeicherten Stand von Hunger und Durst (Regeln 15, 32; Nachweis: Smoke stable-feed.spec.js mit
   Neuladen der Seite).
 
 ### Extras
-- [ ] Hafer, Karotte und Apfel haben je Pferd eine gemeinsame Grenze (Richtwert 3). Bis dahin frisst
+- [x] Hafer, Karotte und Apfel haben je Pferd eine gemeinsame Grenze (Richtwert 3). Bis dahin frisst
   das Pferd jedes Extra (Regel 18; Nachweis: Smoke stable-feed.spec.js; die Regel selbst belegen die
   Unit-Tests der Fachlogik aus STA-002).
-- [ ] Ist die Grenze erreicht, zeigt das Pferd freundlich, dass es satt ist, und nimmt kein Extra
+- [x] Ist die Grenze erreicht, zeigt das Pferd freundlich, dass es satt ist, und nimmt kein Extra
   mehr, egal welches (Regel 18; Nachweis: Smoke stable-feed.spec.js; die Regel selbst belegen die
   Unit-Tests der Fachlogik aus STA-002).
-- [ ] Die Grenze gilt je Pferd: Ein anderes Pferd nimmt weiter Extras bis zu seiner eigenen Grenze
+- [x] Die Grenze gilt je Pferd: Ein anderes Pferd nimmt weiter Extras bis zu seiner eigenen Grenze
   (Regel 18; Nachweis: Smoke stable-feed.spec.js mit zwei Pferden).
-- [ ] Extras gehen auch ohne offenes Bedürfnis und zählen dann genauso auf die Grenze. Heu und
+- [x] Extras gehen auch ohne offenes Bedürfnis und zählen dann genauso auf die Grenze. Heu und
   Wasser zählen nicht auf die Grenze (Regeln 16, 18; Nachweis: Smoke stable-feed.spec.js; die Regel
   selbst belegen die Unit-Tests der Fachlogik aus STA-002).
 
 ### Ohne offenes Bedürfnis und letztes Bedürfnis
-- [ ] Heu ohne offenen Hunger und Wasser ohne offenen Durst sind möglich: Das Pferd reagiert
+- [x] Heu ohne offenen Hunger und Wasser ohne offenen Durst sind möglich: Das Pferd reagiert
   freundlich (zeigt zum Beispiel, dass es satt ist), und kein Bedürfnis ändert sich (Regel 16;
   Nachweis: Smoke stable-feed.spec.js; die Regel selbst belegen die Unit-Tests der Fachlogik aus
   STA-002).
-- [ ] Auch ein neues, noch nie gerittenes Pferd kann gefüttert und getränkt werden (Regel 16;
+- [x] Auch ein neues, noch nie gerittenes Pferd kann gefüttert und getränkt werden (Regel 16;
   Nachweis: Smoke stable-feed.spec.js mit vorbereitetem Spielstand).
-- [ ] Stillt Heu oder Wasser das letzte offene Bedürfnis des Pferdes, reagiert es sichtbar
+- [x] Stillt Heu oder Wasser das letzte offene Bedürfnis des Pferdes, reagiert es sichtbar
   zufrieden: Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern (Regel 17;
   Nachweis: Smoke stable-feed.spec.js).
-- [ ] In diesem Moment steigt der Versorgt-Zähler um genau 1. Extras sowie Heu und Wasser ohne
+- [x] In diesem Moment steigt der Versorgt-Zähler um genau 1. Extras sowie Heu und Wasser ohne
   offenes Bedürfnis erhöhen ihn nicht (Regel 24; Nachweis: Smoke stable-feed.spec.js über den
   Spielstand; die Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
 
 ### Speichern, Texte, Größen
-- [ ] Nach jedem Füttern und Tränken ist der neue Stand sofort gespeichert: Wird die Seite direkt
+- [x] Nach jedem Füttern und Tränken ist der neue Stand sofort gespeichert: Wird die Seite direkt
   danach neu geladen, sind Hunger, Durst und gegebene Extras dieses Pferdes wie davor (Regel 32;
   Nachweis: Smoke stable-feed.spec.js mit Neuladen der Seite).
-- [ ] Alle Texte der Auswahl und der Reaktionen sind neutral-freundlich (Beispiel: „Möchtest du Heu
+- [x] Alle Texte der Auswahl und der Reaktionen sind neutral-freundlich (Beispiel: „Möchtest du Heu
   geben?"), nie traurig, vorwurfsvoll oder drängend; es gibt sie auf Deutsch und Englisch (Regel 15,
   SRT-Regel 6; Nachweis: Unit-Test der i18n-Vollständigkeit und Smoke stable-feed.spec.js).
-- [ ] Die fünf Futter-Buttons sind mindestens 64 × 64 Pixel groß und haben sichtbaren Abstand.
+- [x] Die fünf Futter-Buttons sind mindestens 64 × 64 Pixel groß und haben sichtbaren Abstand.
   „Zurück" ist mindestens 44 × 44 Pixel groß und sieht aus wie im übrigen Spiel (Regel 36, SRT-Regel
   57; Nachweis: Smoke stable-feed.spec.js über buttons im Testhaken).
-- [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist bei offener Auswahl kein Button verdeckt,
+- [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist bei offener Auswahl kein Button verdeckt,
   und keiner braucht Scrollen. Das Pferd mit Kopf und Maul und die Tränke sind nicht von Buttons
   verdeckt (Regel 36; Nachweis: Smoke stable-feed.spec.js bei 568 × 320 über buttons und spots im
   Testhaken).
@@ -329,6 +343,13 @@ stehen im PR.
   (nur `stable-hud.test.js`). Mit diesem Ticket kommt der Browser-Nachweis zurück: der Test
   „one symbol per open need" in `tests/smoke/stable.spec.js` prüft dann Hunger und Durst wieder
   sichtbar (Koordinator-Hinweis 2026-12-07).
+
+- Kopf-Richtung (Hunger: Krippe, Durst: Tränke, beides: Krippe, nach dem Heu: Tränke): Im Bild ist
+  Unit-Test (Kopf-Ziel) und Smoke (Bildvergleich der Haltungen, Bildschirmfotos; Entscheidung 11 der Mini-Spec) belegen sie; die Abnahme der Optik der Kopfdrehung macht Zoe am Tablet.
+- Die Sprechblase (Lage bei `stable-screen.js`, STA-016b) kann Kopf oder Tränke verdecken; im
+  Bildschirmfoto nicht geprüft, Abnahme am Gerät (Entscheidung 5 der Mini-Spec).
+- `stable-pet.spec.js` P3/P7 (STA-016b) scheiterte einmal unter Rechnerlast (Sprechblase schon
+  wieder verborgen); in anderen Läufen grün, nicht von diesem Ticket verursacht.
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

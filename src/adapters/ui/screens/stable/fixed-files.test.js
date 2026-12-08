@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createSelection as createAfterRide } from './selections/after-ride.js';
 import { createSelection as createBox } from './selections/box.js';
-import { createSelection as createFeed } from './selections/feed.js';
 import { createSelection as createGroom } from './selections/groom.js';
 import { createStableHelp } from './stable-help.js';
 
@@ -9,7 +8,6 @@ const MESSAGES = ['lost', 'restored', 'reconciled', 'cancelRun'].map((type) => (
 const slot = { el: {}, add: vi.fn(), clear: vi.fn() };
 
 describe.each([
-  ['feed', createFeed],
   ['groom', createGroom],
   ['box', createBox],
   ['after-ride', createAfterRide],

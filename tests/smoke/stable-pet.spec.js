@@ -15,12 +15,12 @@ const WAIT = { polling: 100, timeout: 120_000 };
 const MOVED = 0.02;
 const NOT_MOVED = 0.01;
 
-/** Box 1 "Blitz" (all needs open), boxes 3 (pony) and 4 moved in. */
+/** Box 1 "Blitz" (no needs: open needs now show a pointing head, STA-018), boxes 3 (pony) and 4 moved in. */
 const SAVE = {
   version: 2,
   stable: {
     horses: {
-      1: { name: 'Blitz', coat: 'bay', marking: 'star', needs: { hunger: true, thirst: true } },
+      1: { name: 'Blitz', coat: 'bay', marking: 'star' },
       3: { name: 'Sturm', size: 'pony' },
       4: { name: null },
     },

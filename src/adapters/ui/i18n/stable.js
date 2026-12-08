@@ -66,6 +66,11 @@ export default {
     'stable.editor.continue': 'Weiter',
 
     // STA-018: feeding and watering
+    'stable.item.hay': 'Heu',
+    'stable.item.water': 'Wasser',
+    'stable.item.oats': 'Hafer',
+    'stable.item.carrot': 'Karotte',
+    'stable.item.apple': 'Apfel',
 
     // STA-019: grooming
 
@@ -151,6 +156,11 @@ export default {
     'stable.editor.continue': 'Next',
 
     // STA-018: feeding and watering
+    'stable.item.hay': 'Hay',
+    'stable.item.water': 'Water',
+    'stable.item.oats': 'Oats',
+    'stable.item.carrot': 'Carrot',
+    'stable.item.apple': 'Apple',
 
     // STA-019: grooming
 
