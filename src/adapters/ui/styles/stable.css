@@ -743,7 +743,8 @@
 /* STA-023: stable tips */
 
 /* The "?" button fills its kept place of 44 x 44 px: light with a border like "Back", big "?" */
-.stable-btn-help {
+.stable-slot .stable-btn-help {
+  position: relative;
   width: 100%;
   height: 100%;
   padding: 0;
@@ -799,4 +800,9 @@
     width: 34px;
     height: 34px;
   }
+}
+
+/* all texts of the stable section start in one column: the icon column keeps its width */
+.panel-help[data-help-section='stable'] .help-visual {
+  flex: 0 0 176px;
 }

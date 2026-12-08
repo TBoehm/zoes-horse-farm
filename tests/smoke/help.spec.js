@@ -175,6 +175,10 @@ test.describe('content and switch', () => {
                   y: r.y,
                   w: r.width,
                   h: r.height,
+                  hit: (() => {
+                    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+                    return n === top || n.contains(top);
+                  })(),
                 };
               }),
             );
@@ -187,6 +191,7 @@ test.describe('content and switch', () => {
             expect(box.y).toBeGreaterThanOrEqual(-0.5);
             expect(box.x + box.w).toBeLessThanOrEqual(568.5);
             expect(box.y + box.h).toBeLessThanOrEqual(320.5);
+            expect(box.hit, `${box.name} is not covered`).toBe(true);
           }
         }
       }

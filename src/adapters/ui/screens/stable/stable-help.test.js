@@ -78,7 +78,7 @@ describe('stable help: the "?" button', () => {
     expect(flow.send).toHaveBeenCalledWith({ type: 'helpOpen' });
   });
 
-  it('the name follows the language', async () => {
+  it('the name follows the language', () => {
     const { help, helpSlot, helpEl } = setup();
     help.mountButton(helpSlot);
     setLang('de');
@@ -118,6 +118,7 @@ describe('stable help: the view of the tips', () => {
       expect(
         tipsEl.querySelector('[data-name="helpMode"][aria-checked="true"]').dataset.value,
       ).toBe(mode);
+      help.dispose();
     }
   });
 

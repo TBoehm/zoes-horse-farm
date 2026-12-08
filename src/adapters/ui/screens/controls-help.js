@@ -33,8 +33,7 @@ export function createControlsHelpScreen(ctx, params = {}) {
     section: plan.initial,
     toggle: plan.toggle,
     mode: defaultHelpMode(inputMode.touch),
-    titleKey:
-      plan.sections.length === 1 && plan.initial === 'stable' ? 'help.stable.title' : 'help.title',
+    titleKey: 'help.title',
     onDone: (section) => {
       // "Got it" always sets the flag of the section that was shown (stable rule 37)
       settings.markHelpSectionSeen(section);

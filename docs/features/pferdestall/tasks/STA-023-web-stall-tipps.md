@@ -272,7 +272,7 @@ lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich da
 - [x] Ist die Auswahl geschlossen (mit „Zurück" oder nach Trockenführen bzw. Abspritzen), ist der
   ?-Button wieder da (Regeln 6, 22, 37; Nachweis: Smoke stable-help.spec.js). (Nachweis: H9; Ticket-Gate 2026-12-08 grün)
 - [x] In „Aussehen/Name", in der Wahl nach „Reiten" und während eines Einzugs gibt es keinen
-  ?-Button (Regel 37; Nachweis: Smoke stable-help.spec.js). (Nachweis: H10; Ticket-Gate 2026-12-08 grün)
+  ?-Button (Regel 37; Nachweis: Smoke stable-help.spec.js). (Nachweis: H10 in stable-help.spec.js, Einzug: Rekorder in H4; Ticket-Gate 2026-12-08 grün)
 - [x] Der ?-Button samt „Verstanden" löst keinen Einzug aus: Steht in der Nahansicht ein Einzug an,
   ist das Kind nach „Verstanden" wieder in der Nahansicht; der Einzug folgt erst beim Wechsel in die
   Gasse (Regeln 8, 37; Nachweis: Smoke stable-help.spec.js). (Nachweis: H11; Ticket-Gate 2026-12-08 grün)
@@ -376,4 +376,7 @@ lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich da
 - 2026-12-08 (Umsetzung): Der ?-Button trägt als Symbol einen gezeichneten Ring um das „?" (eigenes `svg` in
   `stable-help.js`), weil `stable.spec.js` an jedem Stall-Button ein Symbol verlangt; Änderung steht in Mini-Spec und
   Architektur. Ob der Ring gefällt, entscheidet Zoe am Tablet.
+- 2026-12-08 (Review 1): Der Kamerawechsel beim Öffnen der Tipps in der Nahansicht (Flur-Kamera hinter dem Schleier, dann zurück) kommt aus `stable-screen.js` (STA-016a: `close = ['close','rideChoice','editor']` ohne `help` mit Rückkehr `close`); Folge-Punkt für STA-016a/STA-024.
+- 2026-12-08 (Review 1): Smartphone, mittel oder kleiner: schmale Textspalten und teils abgeschnittene Zeilen im Abschnitt „Stall“ (568 × 320); die zwei Umschalter stehen in EN in einer Zeile ohne Beschriftung und wirken wie eine Gruppe.
+- 2026-12-08 (Review 1): Der Kommentar in `tests/smoke/stable.spec.js` (Zeile 575) verweist noch auf das gelöschte `stable-release2.spec.js`; die Datei darf dieses Ticket nicht ändern; STA-024 räumt auf.
 - Optik (Größe der Symbole, Umbruch der Zeilen auf dem Smartphone, Schleier hinter den Tipps): Abnahme durch Zoe am echten Gerät.

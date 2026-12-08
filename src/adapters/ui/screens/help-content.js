@@ -55,7 +55,7 @@ export const TOUCH_ROWS = [
   },
 ];
 
-// The section "Stall" (stable rule 37): one row per topic with the symbols of the stable buttons
+// The section "Stable" (stable rule 37): one row per topic with the symbols of the stable buttons
 // (`icons`, ids of stable-icons.js) and, on the keyboard, key caps in the same form as above.
 const STABLE_ICONS = {
   boxes: ['prev', 'next'],

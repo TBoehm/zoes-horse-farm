@@ -77,6 +77,8 @@ Ticket `docs/features/pferdestall/tasks/STA-023-web-stall-tipps.md`; Regeln 6, 8
   `help.css` bekommt nur eine Regel, damit Titel und beide Umschalter bei `max-height: 560px` umbrechen statt zu überlaufen.
 - Entscheidung (Einstieg „Zurück" aus der Parcours-Auswahl): Mit ungesetztem Merker im Spiel nicht erreichbar (vorher stehen die
   Tipps). Nachweis über `__zhfTest.go('stable', { entry: 'courseBack' })`, genau der Aufruf des Buttons (`ride-origin.js`).
+- Entscheidung (Einstieg „Zum Stall“ aus dem Ergebnis): H3 ruft ebenfalls `__zhfTest.go('stable', { entry: 'toStable' })` auf, genau der Aufruf der Buttons (`courses/screens.js`, `ride-screen.js`).
+- H10 (kein `?` im Einzug): der Rekorder in H4 tastet die Ansicht `moveIn` ab und verlangt, dass nie ein `?` (Platz oder Button) sichtbar ist.
 
 ## Files
 

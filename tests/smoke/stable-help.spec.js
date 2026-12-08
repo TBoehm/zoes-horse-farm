@@ -109,12 +109,21 @@ const gotIt = (page) => page.locator('.stable-help [data-action="help-done"]').c
 const recordViews = (page) =>
   page.addInitScript(() => {
     window.__views = [];
+    window.__moveInHelp = [];
     setInterval(() => {
-      const view = window.__zhfTest?.stable?.()?.view;
+      const state = window.__zhfTest?.stable?.();
+      const view = state?.view;
+      if (view === 'moveIn') {
+        const slot = document.querySelector('[data-slot="help"]');
+        const shown = !!slot && !slot.hidden && getComputedStyle(slot).display !== 'none';
+        const listed = (state.buttons ?? []).some((b) => b.id === 'help');
+        window.__moveInHelp.push(shown || listed);
+      }
       if (view && window.__views[window.__views.length - 1] !== view) window.__views.push(view);
     }, 40);
   });
 const views = (page) => page.evaluate(() => window.__views);
+const moveInHelp = (page) => page.evaluate(() => window.__moveInHelp);
 
 const rowsOf = (page) =>
   page.locator('[data-help-section="stable"] [data-help]').evaluateAll((nodes) =>
@@ -339,6 +348,10 @@ test.describe('by itself when the stable opens', () => {
     expect(seen.indexOf('help')).toBeGreaterThanOrEqual(0);
     expect(seen.indexOf('moveIn')).toBeGreaterThan(seen.indexOf('help'));
     expect(seen.indexOf('editor')).toBeGreaterThan(seen.indexOf('moveIn'));
+    // H10: no "?" at any sampled moment of the move-in
+    const helpDuring = await moveInHelp(page);
+    expect(helpDuring.length).toBeGreaterThan(0);
+    expect(helpDuring.every((shown) => shown === false)).toBe(true);
   });
 
   test('H5: a reload before "Got it" shows it again; after it never again (flag kept apart)', async ({
@@ -420,6 +433,7 @@ test.describe('the "?" button', () => {
     await expect(page.locator('[data-slot="help"]')).toBeVisible();
     for (const [view, box] of [
       ['aisle', 1],
+      ['close', 1],
       ['aisle', 2],
       ['close', 3],
     ]) {
@@ -637,8 +651,13 @@ test.describe('the phone window', { tag: '@variant' }, () => {
     await viewAndBox(page, 'aisle', 1);
     for (const [view, box] of [
       ['aisle', 1],
+      ['close', 1],
       ['close', 3],
     ]) {
+      if ((await snap(page)).view !== 'aisle') {
+        await press(page, 'back');
+        await viewIs(page, 'aisle');
+      }
       await walkTo(page, box);
       if (view === 'close') {
         await page.keyboard.press('Enter');
