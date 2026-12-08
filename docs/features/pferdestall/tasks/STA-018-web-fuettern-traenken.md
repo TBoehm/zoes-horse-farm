@@ -341,10 +341,11 @@ Verification; Smoke = `tests/smoke/stable-feed.spec.js`, Unit = `selections/feed
 - Mit available=true zeigt der Stall das Bedürfnis wieder (Hunger und Durst: Symbole, leere Krippe, wenig Wasser); Anzeige-Regel aus
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
   `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020.
-- Solange alle Pflege-Auswahlen ausgegraut sind, zeigt kein Smoke im Browser ein Bedürfnis-Symbol
-  (nur `stable-hud.test.js`). Mit diesem Ticket kommt der Browser-Nachweis zurück: der Test
-  „one symbol per open need" in `tests/smoke/stable.spec.js` prüft dann Hunger und Durst wieder
-  sichtbar (Koordinator-Hinweis 2026-12-07).
+- Solange alle Pflege-Auswahlen ausgegraut sind, zeigt der Stall kein Bedürfnis-Symbol. Mit diesem
+  Ticket kommt der Nachweis zurück: der Unit-Test `stable-screen.test.js`
+  „shows the name and the needs it shows, and has the front off in the scene call" prüft dann Hunger
+  und Durst wieder sichtbar (Koordinator-Hinweis 2026-12-07; seit 2026-12-08 ein Unit-Test statt
+  eines Smoke-Tests, weil die Anzeige keinen Browser braucht).
 
 - Kopf-Richtung (Hunger: Krippe, Durst: Tränke, beides: Krippe, nach dem Heu: Tränke):
   Unit-Test (Kopf-Ziel) und Smoke (Bildvergleich der Haltungen, Bildschirmfotos; Entscheidung 11 der

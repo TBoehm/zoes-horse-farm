@@ -489,43 +489,35 @@ Symbol und eine kurze Beschriftung.
 ## Akzeptanzkriterien
 Menü und Einstieg:
 - [x] Das Hauptmenü zeigt „Stall" an der Stelle, an der bisher „Mein Pferd" stand. „Mein Pferd" gibt
-  es nicht mehr, weder als Menü-Eintrag noch als Bildschirm (Regel 1; Nachweis: Smoke stable.spec.js
+  es nicht mehr, weder als Menü-Eintrag noch als Bildschirm (Regel 1; Nachweis: Smoke profile.spec.js und Unit-Test `i18n/stable.test.js`
   und Smoke profile.spec.js).
-  (Nachweis: Smoke stable.spec.js „"Stable" is the third entry…“, Smoke profile.spec.js „all entries
-  of rule 53 in order…“; Gate full grün.)
+  (Nachweis: Smoke profile.spec.js „all entries of rule 53 in order, with the horse name in the greeting“ (Reihenfolge, „Mein Pferd" gibt es nicht), Unit-Test `i18n/stable.test.js` („has the menu entry, the loading text and the arrow labels“); Gate full grün.)
 - [x] „Stall" im Hauptmenü öffnet die Gasse; die Kamera steht vor der Box des gewählten Pferdes
-  (Regeln 4, 8; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „the aisle stands in front of the selected box…“; Gate full grün.)
+  (Regeln 4, 8; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Test `stable-screen.test.js` („opens in front of the selected box and shows the horses“), `stable-flow.test.js` („enterStable target > menu leads to the aisle in front of the selected horse“); Gate full grün.)
 - [x] Beim Öffnen zeigt das Spiel einen Schleier mit kurzem Lade-Hinweis, bis der Stall vollständig
   aufgebaut ist. Der Schleier deckt sofort, ohne Einblenden; ein halb aufgebauter Stall oder der
-  Reitplatz ist nie zu sehen (Regel 9; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „"Stable" is the third entry… opens behind a veil“ (Prüfung je
-  Bild); Gate full grün.)
+  Reitplatz ist nie zu sehen (Regel 9; Nachweis: Smoke stable.spec.js und Unit-Test `stable-screen.test.js`).
+  (Nachweis: Smoke stable.spec.js „the stable opens behind a veil and never shows half built, on one canvas“ (Prüfung je Bild), Unit-Test `stable-screen.test.js` („covers at once and goes only after the first frame of the ready stable“); Gate full grün.)
 - [x] Die Begrüßung im Hauptmenü zeigt den Namen des gewählten Pferdes; nach einer Namensänderung im
-  Stall zeigt sie den neuen Namen (Regel 30; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „a new name shows in the greeting of the menu“; Gate full grün.)
+  Stall zeigt sie den neuen Namen (Regel 30; Nachweis: Unit-Test `profile/register.test.js`).
+  (Nachweis: Unit-Tests `profile/register.test.js` („the greeting of the menu“), `appearance-editor.test.js` („saves a valid name with the default name of the language“), `stable-service.test.js` („renameHorse“); Gate full grün.)
 
 Gasse:
 - [x] Der Stall erscheint als 3D-Szene mit Stallgasse und Boxen; in jeder belegten Box steht das
   Pferd sichtbar. Das Kind steuert keine Figur durch den Stall; es gibt nur die Ansichten Gasse und
-  Nahansicht (Regel 4; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „the aisle stands in front of the selected box and shows the
-  horses“ (Felder horses, view); Gate full grün.)
+  Nahansicht (Regel 4; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („opens in front of the selected box and shows the horses“: Felder `boxes`, `names`, `fronts`), `stable-service.test.js` (`stableView`); Gate full grün.)
 - [x] An jeder belegten Box steht ein Schild mit dem Namen ihres Pferdes. Ein Pferd ohne eigenen
   Namen zeigt dort den Vorgabe-Namen der eingestellten Sprache. Nach einer Namensänderung zeigt das
-  Schild den neuen Namen (Regel 4; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „all eight signs sit on their name boards…“, Unit-Test
-  box-signs.test.js; Gate full grün.)
+  Schild den neuen Namen (Regel 4; Nachweis: Smoke stable.spec.js und Unit-Test `box-signs.test.js`).
+  (Nachweis: Smoke stable.spec.js „all eight signs sit on their name boards, also after a rename and a language change“ (Lage auf dem Brett), Unit-Tests `box-signs.test.js`, `stable-screen.test.js` („a language change updates the signs and the buttons“); Gate full grün.)
 - [x] Die zwei Pfeil-Buttons lassen die Kamera zur Nachbarbox in Pfeilrichtung gleiten, auch zu
-  freien Boxen; am PC tun das auch die Pfeiltasten links und rechts (Regel 4; Nachweis: Smoke
-  stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „arrows and arrow keys glide box by box, also to free ones…“,
-  Unit-Test stable-hud.test.js; Gate full grün.)
+  freien Boxen; am PC tun das auch die Pfeiltasten links und rechts (Regel 4; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („ArrowLeft/ArrowRight on the page and the arrow buttons move box by box“), `stable-hud.test.js` („aisle: the arrow at the end of the row is greyed out“), `stable-flow.test.js` („aisle > arrow at the edges keeps the very same state“); Gate full grün.)
 - [x] An Box 1 und an Box 8 ist der Pfeil in die Richtung, in der die Reihe endet, ausgegraut und
-  ohne Wirkung; die Pfeiltaste in diese Richtung bewirkt dort nichts (Regel 4; Nachweis: Smoke
-  stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „arrows and arrow keys… box 1 and box 8 end the row“, Unit-Test
-  stable-hud.test.js; Gate full grün.)
+  ohne Wirkung; die Pfeiltaste in diese Richtung bewirkt dort nichts (Regel 4; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („ArrowLeft/ArrowRight on the page and the arrow buttons move box by box“), `stable-hud.test.js` („aisle: the arrow at the end of the row is greyed out“), `stable-flow.test.js` („aisle > arrow at the edges keeps the very same state“); Gate full grün.)
 - [x] Ein Tipp bzw. Klick auf eine belegte Box, auf ihr Namensschild oder auf das Pferd darin lässt
   die Kamera zu dieser Box gleiten und öffnet ihre Nahansicht. Ein Tipp genügt, auch wenn die Kamera
   vorher vor einer anderen Box stand (Regel 4; Nachweis: Unit-Test stable-pointer.test.js und Smoke
@@ -534,18 +526,16 @@ Gasse:
   zählt als Box), Smoke stable.spec.js „one tap opens an occupied box…“ (Tipp auf Brett bzw.
   Schild); Gate full grün.)
 - [x] Am PC öffnet Enter die Nahansicht der Box, vor der die Kamera steht, wenn sie belegt ist
-  (Regel 4; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „one tap opens an occupied box…“ (Enter) und „Enter opens the
-  close view after a mouse click on a HUD button…“; Gate full grün.)
+  (Regel 4; Nachweis: Unit-Test `stable-screen.test.js` und Smoke stable.spec.js).
+  (Nachweis: Unit-Test `stable-screen.test.js` („Enter on the page opens an occupied box, not a free one“, „Enter whose target is a button is left to the button“), Smoke stable.spec.js „Enter opens the close view after a mouse click on a HUD button…“ (echter Fokus nach echtem Klick); Gate full grün.)
 - [x] Ein Tipp bzw. Klick auf eine freie Box oder auf ihr Schild lässt die Kamera nur zu dieser Box
   gleiten; Enter vor einer freien Box bewirkt nichts (Regel 4; Nachweis: Unit-Test
   stable-pointer.test.js und Smoke stable.spec.js).
-  (Nachweis: Unit-Test stable-pointer.test.js, Smoke stable.spec.js „one tap opens an occupied box
-  or glides to a free one…“ (auch Enter vor freier Box); Gate full grün.)
+  (Nachweis: Unit-Test stable-pointer.test.js, `stable-screen.test.js` („Enter on the page opens an occupied box, not a free one“: Enter vor freier Box), Smoke stable.spec.js „one tap opens an occupied box or glides to a free one…“ (echtes Treffen unter dem Zeiger); Gate full grün.)
 - [x] Jede freie Box erscheint ohne Pferd und zeigt ein Symbol und einen kurzen Text mit genau ihrer
   Bedingung aus Regel 25 (Parcours, Auszeichnungen oder Versorgt-Zähler mit der Zahl dieser Box).
   Sie zeigt keinen Fortschrittsbalken und keine Mahnung (Regel 5; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „a free box shows its condition as a text at the door…“ und
+  (Nachweis: Smoke stable.spec.js „a free box shows its sign at the door and leaves its board empty“ (Lage außerhalb des Bretts) und
   „the condition texts of free boxes are not clipped“ (568 × 320 und 1280 × 800, Deutsch und
   Englisch: Text wird nicht abgeschnitten, bricht bei Bedarf auf eine zweite Zeile um); Unit-Test
   box-signs.test.js; Gate full grün.)
@@ -556,77 +546,62 @@ Gasse:
   Sprachwechsel; an einer freien Box bleibt das Brett leer, ohne Namen (Regeln 4, 5; Nachweis:
   Smoke stable.spec.js).
   (Nachweis: Smoke stable.spec.js „all eight signs sit on their name boards, also after a rename and
-  a language change“ und „a free box shows its condition… and leaves its board empty“; Gate full
+  a language change“ und „a free box shows its sign at the door and leaves its board empty“; Gate full
   grün.)
 
 Nahansicht:
 - [x] Die Nahansicht zeigt das Pferd groß in seiner Box, seinen Namen und sieben Buttons: Füttern,
   Putzen, Streicheln, Box, Nach dem Ritt, Aussehen/Name, Reiten. Alle sieben sind immer vorhanden,
-  mit und ohne offene Bedürfnisse (Regel 6; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „seven action buttons always, the front is off, one symbol per
-  open need“; Gate full grün.)
+  mit und ohne offene Bedürfnisse (Regel 6; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-hud.test.js` („close: back, arrows, all seven actions; name and need symbols“), `stable-screen.test.js` („shows the name and the needs it shows, and has the front off in the scene call“); Gate full grün.)
 - [x] In der Nahansicht ist die Vorderwand der Box mit Tür ausgeblendet: Das ganze Pferd bis zu den
   Hufen, die Krippe und die Tränke sind frei zu sehen. Zurück in der Gasse steht die Vorderwand
-  wieder (Regel 6; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „seven action buttons always, the front is off…“ (Feld front je
-  Box); Gate full grün.)
+  wieder (Regel 6; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-scene.test.js` („fades the front of the shown box out in the close view and the others stay“), `stable-screen.test.js` („shows the name and the needs it shows, and has the front off in the scene call“); Gate full grün.)
 - [x] Für jedes offene Bedürfnis des Pferdes (Hunger, Durst, Sauberkeit, verschwitzt) zeigt die
-  Nahansicht ein Symbol; ein Pferd ohne offene Bedürfnisse zeigt keines (Regeln 6, 15; Nachweis:
-  Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „seven action buttons always…“ und „no symbols without needs…“,
-  Unit-Test stable-hud.test.js; Gate full grün.)
+  Nahansicht ein Symbol; ein Pferd ohne offene Bedürfnisse zeigt keines (Regeln 6, 15; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-hud.test.js` („createStableHud > shows one symbol per open need and none for a horse without needs“), `stable-screen.test.js` („shows the name and the needs it shows…“, „no symbol for a horse without needs“); Gate full grün.)
 - [x] Die Bedürfnis-Symbole sind neutral gestaltet (kein Rot, kein Blinken, kein Ausrufezeichen),
   und kein Text im Stall ist traurig, vorwurfsvoll oder drängend (Regel 15; Nachweis: Smoke
   stable.spec.js).
-  (Nachweis: Unit-Test stable-icons.test.js (kein Rot, keine Animation, ruhige Farben), Smoke
-  stable.spec.js „no symbols without needs; nothing red, no animation, no exclamation mark“; Gate
-  full grün.)
+  (Nachweis: Unit-Tests stable-icons.test.js (kein Rot, keine Animation, ruhige Farben) und `i18n/stable.test.js` („no stable text is urgent, sad or reproachful“), Smoke stable.spec.js „nothing red, no animation“ (berechnete Stile); Gate full grün.)
 - [x] Meldet eine Auswahl, dass ihr Inhalt nicht verfügbar ist, steht ihr Button an seinem Platz,
   sieht ausgegraut aus, ist an mehr als der Farbe als ausgegraut erkennbar und öffnet nichts; im
   Testhaken steht er als ausgegraut. Geprüft für jeden der vier Buttons „Füttern", „Putzen", „Box"
-  und „Nach dem Ritt" (Regel 6; Nachweis: Smoke stable.spec.js mit dem Testhaken
+  und „Nach dem Ritt" (Regel 6; Nachweis: Unit-Test `stable-screen.test.js` und Smoke stable.spec.js mit dem Testhaken
   stableUnavailable).
-  (Nachweis: Smoke stable.spec.js „a button that is not available yet is greyed out, dashed,
-  aria-disabled and opens nothing“ (Testhaken stableUnavailable, je Button), Unit-Test
-  stable-hud.test.js; Gate full grün.)
+  (Nachweis: Unit-Tests `stable-screen.test.js` („an unavailable selection is greyed out and opens nothing“, je Button), `stable-hud.test.js`, Smoke stable.spec.js „a button that is not available yet has a dashed border“ (berechneter Rahmen, Testhaken stableUnavailable); Gate full grün.)
 - [x] Release 2: Mit dem leeren Inhalt der vier Auswahlen sind „Füttern", „Putzen", „Box" und „Nach
   dem Ritt" im Spiel ausgegraut und öffnen nichts (Regel 6, reduziert bis STA-018 bis STA-020;
   Nachweis: Smoke stable-release2.spec.js, je Button ein eigener Block).
   (Nachweis: Smoke stable-release2.spec.js, vier eigene Blöcke „"Feed"/"Groom"/"Box"/"After ride" is
   greyed out and opens nothing“; Gate full grün.)
 - [x] Die Pfeil-Buttons und am PC die Pfeiltasten wechseln in der Nahansicht zur Nahansicht des
-  nächsten belegten Pferdes in dieser Richtung; freie Boxen werden übersprungen (Regel 6; Nachweis:
-  Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „arrows change the horse and skip free boxes…“, Unit-Test
-  stable-hud.test.js; Gate full grün.)
+  nächsten belegten Pferdes in dieser Richtung; freie Boxen werden übersprungen (Regel 6; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („the arrows go to the next horse and the name follows“), `stable-flow.test.js` („close view > arrow jumps to the next occupied horse in the direction“), `stable-hud.test.js`; Gate full grün.)
 - [x] Gibt es in einer Richtung kein weiteres Pferd, ist der Pfeil in diese Richtung ausgegraut und
   ohne Wirkung. Steht nur ein Pferd im Stall, sind beide Pfeile der Nahansicht ausgegraut (Regel 6,
-  Grenzfall „Nur ein Pferd im Stall"; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „arrows change the horse… with a single horse both are greyed
-  out“; Gate full grün.)
+  Grenzfall „Nur ein Pferd im Stall"; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („with a single horse both arrows are greyed out“), `stable-flow.test.js` („arrow at the edge and with only one horse changes nothing“); Gate full grün.)
 
 Streicheln:
 - [x] Ein Tipp auf „Streicheln" lässt das Spiel das Pferd sichtbar selbst am Hals streicheln: Das
   Hand-Symbol streicht über die Streichel-Stelle an Hals und Schulter. Das Pferd schnaubt hörbar,
   und ein kurzer freundlicher Text erscheint am Pferd. Die Bewegung „stupsen" (Ohren entspannt,
   stupst mit der Nase) wird dabei aufgerufen; zu sehen ist sie erst mit STA-011 (Regeln 20, 23;
-  Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „a tap on "Pet" shows the hand, plays one snort, shows a bubble
-  and does not queue“, Unit-Test care-runner.test.js; Gate full grün.)
+  Nachweis: Unit-Test `stable-screen.test.js` und Smoke stable.spec.js).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („every press pets once at once, and the bubble is placed before it shows“), care-runner.test.js, Smoke stable.spec.js „a tap on "Pet" puts the hand at the pet spot and the bubble inside the window“ (Lage auf dem Bildschirm); Gate full grün.)
 - [x] Ein neuer Tipp auf „Streicheln" wirkt sofort, auch wenn das Spiel gerade noch streichelt: Die
-  Bewegung beginnt neu an der Streichel-Stelle, und es wird nichts aufgestaut (Regel 23; Nachweis:
-  Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „a tap on "Pet"… does not queue“, Unit-Test drag-ghost.test.js und
-  care-runner.test.js („a new call while busy starts the time again“); Gate full grün.)
+  Bewegung beginnt neu an der Streichel-Stelle, und es wird nichts aufgestaut (Regel 23; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Test `stable-screen.test.js` („every press pets once at once…“: drei Tipps, drei Schnauber), drag-ghost.test.js und care-runner.test.js („a new call while busy starts the time again“); Gate full grün.)
 - [x] Ziehen und Wischen mit dem Finger über die Bühne des Stalls scrollt die Seite nicht, zoomt sie
   nicht und markiert keinen Text, geprüft im Browser in Gasse und Nahansicht (Regeln 20, 23;
   Nachweis: Smoke stable.spec.js).
   (Nachweis: Smoke stable.spec.js „a finger wiping over the stable (touch): the page does not scroll
   or zoom, and nothing gets selected“; Gate full grün.)
 - [x] Die Hand ist gewählt, wenn die Nahansicht geöffnet wird; das gilt auch nach einem Wechsel zu
-  einem anderen Pferd (Regel 20; Nachweis: Smoke stable.spec.js über das Feld held).
-  (Nachweis: Smoke stable.spec.js „the hand is in hand after changing the horse“ (Feld held); Gate
-  full grün.)
+  einem anderen Pferd (Regel 20; Nachweis: Unit-Test `stable-screen.test.js` über das Feld held).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („the hand is held after changing the horse“), `stable-flow.test.js` („close view > every way into the close view ends in the normal form“); Gate full grün.)
 
 Gemeinsamer Pflege-Weg (erste Fassung):
 - [x] Dem Streicheln sind die Bewegung „stupsen", das Schnauben und ein kurzer freundlicher Text
@@ -647,22 +622,18 @@ Gemeinsamer Pflege-Weg (erste Fassung):
 Aussehen/Name:
 - [x] „Aussehen/Name" zeigt für das Pferd der Nahansicht Name, Fellfarbe und Kopfabzeichen mit
   denselben Möglichkeiten wie bisher „Mein Pferd"; das Pferd bleibt dabei in seiner Box zu sehen
-  (Regel 1; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „name, seven coats and four markings; changes apply at once and
-  only to this horse“; Gate full grün.)
+  (Regel 1; Nachweis: Unit-Test `appearance-editor.test.js`).
+  (Nachweis: Unit-Tests `appearance-editor.test.js` („offers horse and pony, seven coats and four markings with stable ids“, „preselects the current size, coat and marking and shows the name“), `stable-service.test.js` („setHorseAppearance“); Gate full grün.)
 - [x] Jede Änderung ist sofort am Pferd in der Box sichtbar, sofort gespeichert und gilt nur für
-  dieses Pferd (Regeln 1, 32; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „name, seven coats and four markings…“ und „a change of the coat
-  shows on the horse in the box at once“; Gate full grün.)
+  dieses Pferd (Regeln 1, 32; Nachweis: Unit-Test `appearance-editor.test.js` und Smoke stable.spec.js).
+  (Nachweis: Unit-Tests `appearance-editor.test.js` („saves coat and marking choices on their own“), `stable-service.test.js` („setHorseAppearance“: nur die gegebene Box ändert sich), Smoke stable.spec.js „a change of the coat shows on the horse in the box at once“ (Pixel der Zeichenfläche); Gate full grün.)
 - [x] Für den Namen gelten die bisherigen Regeln: 1 bis 16 Zeichen, Leerzeichen am Anfang und Ende
   werden entfernt; eine leere oder zu lange Eingabe wird nicht übernommen, der letzte gültige Name
-  bleibt (SRT-Regel 43; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „name rules: 1 to 16 characters, trimmed; an invalid name keeps
-  the last valid one“; Gate full grün.)
+  bleibt (SRT-Regel 43; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `horse-name.test.js` („trims leading and trailing whitespace“, „rejects empty and too-long names“), `stable-service.test.js` („renameHorse“), `stable-screen.test.js` („name rules: 1 to 16 characters, trimmed; an invalid name keeps the last valid one“); Gate full grün.)
 - [x] Die Wahl-Buttons für Fellfarbe und Kopfabzeichen sind mindestens 44 × 44 Pixel groß (Regel 36;
   Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „name, seven coats and four markings…“ (Größe jedes Wahl-Buttons);
-  Gate full grün.)
+  (Nachweis: Smoke stable.spec.js „the buttons of "Look/Name" are big enough“ (Größe jedes Buttons); Gate full grün.)
 - [x] Bei kleinen Fenstern, bis hinunter zu 568 × 320 Pixeln im Querformat, scrollt in
   „Aussehen/Name" nur die Liste der Wahl-Buttons. „Zurück", das Namensfeld und das ganze Pferd
   bleiben dabei sichtbar, und jeder Wahl-Button ist durch Scrollen der Liste erreichbar (Regel 36;
@@ -671,37 +642,31 @@ Aussehen/Name:
 
 Rückwege:
 - [x] „Zurück" führt aus „Aussehen/Name" in die Nahansicht, aus der Nahansicht in die Gasse vor
-  dieser Box und aus der Gasse ins Hauptmenü (Regel 7; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „back paths: editor, close view, aisle, menu - by the button and
-  by Escape“; Gate full grün.)
+  dieser Box und aus der Gasse ins Hauptmenü (Regel 7; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („by the buttons: editor, close view, aisle, then the riding ground and the menu“), `stable-flow.test.js` („appearance editor > back returns to the close view without a move-in“); Gate full grün.)
 - [x] Am PC wirkt Esc in Gasse, Nahansicht und „Aussehen/Name" wie „Zurück", auch wenn das
-  Namensfeld gerade den Fokus hat (Regel 7; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „back paths: editor, close view, aisle, menu - by the button and
-  by Escape“ und „name rules…“ (Esc aus dem Namensfeld); Gate full grün.)
+  Namensfeld gerade den Fokus hat (Regel 7; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („by Escape on the page, the same way“, „arrows and Enter in the name field stay in the field, Escape leaves the editor“); Gate full grün.)
 - [x] Solange das Namensfeld den Fokus hat, wechseln die Pfeiltasten kein Pferd, und Enter öffnet
-  nichts im Stall (Regeln 4, 6; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „name rules: 1 to 16 characters…“ (Pfeiltaste und Enter im
-  Namensfeld); Gate full grün.)
+  nichts im Stall (Regeln 4, 6; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Test `stable-screen.test.js` („arrows and Enter in the name field stay in the field, Escape leaves the editor“); Gate full grün.)
 - [x] Ein Tipp auf „Reiten" öffnet die Wahl nach „Reiten". Der Stall zeigt dort „Zurück"; „Zurück"
-  und am PC Esc führen von dort in die Nahansicht desselben Pferdes (Regel 28; Nachweis: Smoke
-  stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „"Ride": opens the ride choice with only "Back"; Back and Escape
-  return to the close view of the same horse“; Gate full grün.)
+  und am PC Esc führen von dort in die Nahansicht desselben Pferdes (Regel 28; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („the ride choice opens with only Back; Back and Escape return to the same horse“), `stable-flow.test.js` („ride choice > back returns to the close view without effects“); Gate full grün.)
 - [x] Welche Buttons der Stall selbst zeigt, folgt der Ansicht: während eines Einzugs und in den
   Tipps keine (kein „Zurück", keine Pfeile, keine der sieben Buttons, kein Platz für den ?-Button),
   in „Aussehen/Name" nur die im Bedienfeld von „Aussehen/Name", in der Wahl nach „Reiten" nur
   „Zurück". Geprüft je Ansicht mit vorgegebenem Zustand der Navigation (Regeln 6, 7, 26, 28, 37;
-  Nachweis: Smoke stable.spec.js für „Aussehen/Name" und die Wahl nach „Reiten"; Unit-Test
+  Nachweis: Unit-Test `stable-screen.test.js` für die Wahl nach „Reiten"; Unit-Test
   stable-hud.test.js (`hudPlan` für `moveIn` und `help`) für Einzug und Tipps, weil beide Ansichten
   im Browser erst mit STA-022a bzw. STA-023 erreichbar sind; Entscheidung der Fix-Runde 1
   (2026-12-06), vom Koordinator zu bestätigen).
-  (Nachweis: Smoke stable.spec.js für „Aussehen/Name“ und die Wahl nach „Reiten“, Unit-Test
+  (Nachweis: Unit-Test `stable-screen.test.js` („the ride choice opens with only Back…“), Unit-Test
   stable-hud.test.js (hudPlan für editor, moveIn, help, rideChoice); die Bestätigung der
   Nachweis-Form durch den Koordinator steht noch aus; Gate full grün.)
 - [x] „Zurück" sieht aus wie im übrigen Spiel: hell mit Rahmen und beschriftet (Regel 7, SRT-Regel
   57; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „"Ride" is green with enough contrast, "Back" is light with a
-  border and a label“; Gate full grün.)
+  (Nachweis: Smoke stable.spec.js „"Ride" is green with enough contrast, "Back" is light with a border and a label“ (berechnete Farben und Rahmen), Unit-Test `stable-hud.test.js` („the back button reads Back in English and Zurück in German“); Gate full grün.)
 
 Größen und Farben:
 - [x] Die sieben Buttons der Nahansicht sind mindestens 64 × 64 Pixel groß und haben sichtbaren
@@ -727,8 +692,7 @@ Größen und Farben:
   offene Auswahl im Browser prüft STA-016b (Regel 36; Nachweis: Unit-Test stable-layout.test.js mit
   und ohne offene Auswahl und Smoke stable.spec.js bei 568 × 320 ohne offene Auswahl).
   (Nachweis: Unit-Test stable-layout.test.js „stableLayout + closeShot: nothing covers the horse,
-  manger, trough or floor“, Smoke stable.spec.js „…cover neither horse nor places“ und „the pony in
-  box 3 is free to see as well…“; Gate full grün.)
+  manger, trough or floor“, Smoke stable.spec.js „buttons are big enough, inside the window, apart, and cover neither horse nor places“ (Pferd), Unit-Test `stable-layout.test.js` (auch für das Pony); Gate full grün.)
 - [x] Das Layout einer offenen Auswahl hat bei 568 × 320 Pixeln Platz für sechs Buttons von
   mindestens 64 × 64 Pixeln und „Zurück", ohne dass die beiden Kriterien davor verletzt werden
   (Regel 36; Nachweis: Unit-Test stable-layout.test.js bei 568 × 320).
@@ -767,33 +731,26 @@ Größen und Farben:
 Klang:
 - [x] In Gasse, Nahansicht, „Aussehen/Name" und der Wahl nach „Reiten" läuft keine Musik;
   stattdessen ist die leise Stall-Atmosphäre zu hören (Regel 35; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „stable ambience instead of music in every view…“; Gate full
-  grün.)
+  (Nachweis: Smoke stable.spec.js „stable ambience instead of music; the menu tune is back after leaving“, Unit-Tests `stable-screen.test.js` („declares the stable ambience and no music, once for all views“), audio-wiring.test.js; Gate full grün.)
 - [x] Die Stall-Atmosphäre folgt Lautstärke und Stummschaltung der Effekte; der Musik-Regler ändert
   sie nicht (Regel 35; Nachweis: Smoke stable.spec.js).
   (Nachweis: Unit-Test audio.test.js „a lower effects volume changes the channel at once; the
-  ambience keeps running“ (Lautstärke), Smoke stable.spec.js „the ambience follows the mute of the
-  effects…“ und „the music controls do not change the ambience…“; Gate full grün.)
+  ambience keeps running“ (Lautstärke), Unit-Test audio.test.js („muted effects, pause and background switch it off; afterwards it starts again“, „the music volume and the music mute change nothing“); Gate full grün.)
 - [x] Zurück im Hauptmenü läuft wieder die Menü-Melodie, und die Stall-Atmosphäre ist aus (Regel 35,
   SRT-Regel 51; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „stable ambience instead of music in every view; the menu tune is
-  back after leaving“; Gate full grün.)
+  (Nachweis: Smoke stable.spec.js „stable ambience instead of music; the menu tune is back after leaving“; Gate full grün.)
 
 Leistung und Reitplatz:
 - [x] Der Stall erscheint auf der beim Reiten erreichten bzw. eingestellten Grafikstufe (Regel 9;
-  Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „the graphics level of the stable is the level of riding…“; Gate
-  full grün.)
+  Nachweis: Unit-Test `stable-screen.test.js` und Smoke graphics-scenes.spec.js).
+  (Nachweis: Unit-Test `stable-screen.test.js` („shows the level of the engine and never writes the settings“); eine Stufe für beide Szenen im Browser: Smoke graphics-scenes.spec.js „S2: the automatic neither measures nor changes the level in the second scene“; Gate full grün.)
 - [x] Im Stall misst die Automatik nicht und stuft nicht um: Die Grafikstufe ist beim Verlassen des
   Stalls dieselbe wie beim Öffnen, egal wie lange das Kind dort war und wie hoch die Bildrate war
-  (Regel 9; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Unit-Test scene-slot.test.js (measuresRiding), Smoke stable.spec.js „the graphics level
-  of the stable is the level of riding, also with a slow frame feed“ (schwacher Beleg, siehe „Offene
-  Punkte“); Gate full grün.)
+  (Regel 9; Nachweis: Unit-Test scene-slot.test.js und Smoke graphics-scenes.spec.js).
+  (Nachweis: Unit-Test scene-slot.test.js (measuresRiding), Smoke graphics-scenes.spec.js „S2: the automatic neither measures nor changes the level in the second scene“ und „S3…“ (langsamer Bildtakt im Stall, Stufe bleibt); Gate full grün.)
 - [x] Ist die Bildraten-Anzeige eingeschaltet, zeigt sie Bildrate und Grafikstufe auch im Stall und
   verdeckt dabei keinen Button (Regel 9, SRT-Regel 4; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „the frame-rate display sits apart from all buttons“, Unit-Test
-  stable-layout.test.js; Gate full grün.)
+  (Nachweis: Smoke stable.spec.js „the frame-rate display sits apart from all buttons“ (echte Lage), Unit-Tests stable-layout.test.js und fps-display.test.js („formatFpsText“); Gate full grün.)
 - [x] Beim Verlassen des Stalls deckt ein Schleier das Bild sofort, ohne Einblenden. Er blendet erst
   aus, wenn der Reitplatz wieder vollständig aufgebaut ist und das Ziel steht; erst dann erscheint
   das Hauptmenü (Regel 9; Nachweis: Smoke stable.spec.js).
@@ -815,43 +772,32 @@ Leistung und Reitplatz:
 Absturzschutz:
 - [x] Geht im Stall die 3D-Darstellung verloren, erscheint über dem Stall eine Hinweis-Ebene mit
   einem Hinweis. Kommt die Darstellung nicht rechtzeitig zurück, zeigt sie „Bitte lade die Seite
-  neu" mit einem Button, der die Seite neu lädt, wie im Pausemenü beim Reiten (Regel 10; Nachweis:
-  Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „a lost context shows the note…“ und „without a return the reload
-  button shows after 8 seconds…“; Gate full grün.)
+  neu" mit einem Button, der die Seite neu lädt, wie im Pausemenü beim Reiten (Regel 10; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („shows the note, hides the veil, and the restore keeps view and box“, „without a return the reload button shows after 8 seconds and the veil does not hang“), graphics-lost-overlay.test.js, resilience.test.js; die echte WebGL-Wiederherstellung der Stall-Szene im Browser: Smoke graphics-scenes.spec.js „S3…“; Gate full grün.)
 - [x] Geht die 3D-Darstellung verloren, während der Stall geladen wird, erscheint dieselbe
   Hinweis-Ebene statt des Lade-Schleiers. Kommt die Darstellung zurück, öffnet sich der Stall wie
-  sonst (Regel 10; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „a loss during loading shows the note instead of the veil; after
-  the return the aisle shows“; Gate full grün.)
+  sonst (Regel 10; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Test `stable-screen.test.js` („a loss while the stable loads shows the note, not the veil; after the return the aisle shows“); im Browser: Smoke graphics-scenes.spec.js „S4: a loss in the middle of a switch is finished after the restore, both ways“; Gate full grün.)
 - [x] Schlägt der Aufbau des Stalls fehl oder kommt die Darstellung beim Laden nicht zurück, zeigt
   die Hinweis-Ebene „Bitte lade die Seite neu" mit Button. Das Kind bleibt nie hinter dem
-  Lade-Schleier hängen (Regel 10; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „a stable that does not come back while loading shows the reload
-  note…“ (derselbe Pfad onSceneFailed wie ein fehlgeschlagener Aufbau); Gate full grün.)
+  Lade-Schleier hängen (Regel 10; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Test `stable-screen.test.js` („the stable fails to load: reload note, and a late restore keeps it“), scene-slot.test.js („gives up after the time of the restore watchdog, and works again afterwards“); Gate full grün.)
 - [x] Geht die 3D-Darstellung verloren, während beim Verlassen der Reitplatz geladen wird, erscheint
   dieselbe Hinweis-Ebene statt des Schleiers. Kommt die Darstellung zurück, erscheint das Hauptmenü
   mit dem Reitplatz. Schlägt der Aufbau fehl oder kommt sie nicht zurück, zeigt die Hinweis-Ebene
   „Bitte lade die Seite neu" mit Button; das Kind bleibt nie hinter dem Schleier hängen (Regel 10;
-  Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „a loss while the riding ground loads on leaving…“ und „without a
-  return while leaving the reload button shows…“; Gate full grün.)
+  Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („a loss while leaving shows the note, and after the restore the menu comes“, „the riding ground fails while leaving: reload note, a late restore keeps it“); im Browser: Smoke graphics-scenes.spec.js „S4…“; Gate full grün.)
 - [x] Nach der Wiederherstellung verschwindet die Hinweis-Ebene, und der Stall ist im selben Zustand
-  weiter bedienbar: dieselbe Ansicht, dieselbe Box (Regel 10; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „a lost context shows the note, the picture comes back with the
-  same view and box“; Grenzfall Tastatur-Eingabe unter der Hinweis-Ebene siehe „Offene Punkte“; Gate
-  full grün.)
+  weiter bedienbar: dieselbe Ansicht, dieselbe Box (Regel 10; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Test `stable-screen.test.js` („shows the note, hides the veil, and the restore keeps view and box“: Tasten und Buttons wirken unter der Hinweis-Ebene nicht); Gate full grün.)
 - [x] Die Folgen für die Grafikstufe sind dieselben wie beim Reiten: Bei „Automatisch" gilt danach
   „Niedrig" (gespeichert). Ein Verlust im Hintergrund oder kurz nach der Rückkehr zählt nicht (Regel
-  10, SRT-Regel 4; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „automatic graphics: a loss in the foreground saves "Low"…“ und
-  „…a loss in the background changes nothing“, Unit-Test crash-guard.test.js (Schonzeit nach der
-  Rückkehr); Gate full grün.)
+  10, SRT-Regel 4; Nachweis: Unit-Test quality.test.js und Smoke graphics-scenes.spec.js).
+  (Nachweis: Unit-Tests quality.test.js („levelAfterContextLoss“: Vordergrund und Hintergrund), `stable-screen.test.js` („shows the level of the engine and never writes the settings“), crash-guard.test.js (Schonzeit nach der Rückkehr); der Draht in engine.js im Browser: Smoke graphics-scenes.spec.js „S3: a loss in the second scene, then the way back, with the consequences for the level“; Gate full grün.)
 - [x] Bei manuell gewählter Stufe über „Niedrig" zeigt die Hinweis-Ebene zusätzlich den Hinweis, die
-  Grafik niedriger zu stellen; die Stufe bleibt, wie sie ist (Regel 10, SRT-Regel 4; Nachweis: Smoke
-  stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „a manual level above "Low" stays after a loss and the note adds
-  the hint“; Gate full grün.)
+  Grafik niedriger zu stellen; die Stufe bleibt, wie sie ist (Regel 10, SRT-Regel 4; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („adds the hint to lower the graphics only when the engine hands it out“: die gespeicherte Stufe wird nie geschrieben), quality.test.js („a manual level above low stays and the player gets a hint“), graphics-lost-overlay.test.js; im Browser: Smoke graphics-scenes.spec.js „S4…“; Gate full grün.)
 - [x] Der Absturzschutz gilt im Stall wie beim Reiten: Wird das Spiel bei offenem Stall unerwartet
   beendet, zählt das beim nächsten Start wie ein Verlust der 3D-Darstellung; normales Schließen und
   ein Ende im Hintergrund zählen nicht (Regel 10, SRT-Regel 4; Nachweis: Smoke stable.spec.js).
@@ -865,10 +811,8 @@ Prüfzugang für den Einzugs-Schritt:
   öffnen, wenn im vorbereiteten Spielstand die Bedingung dieser Box vermerkt und die Box noch frei
   ist. Nach dem Ende des Einzugs-Schritts (die Smoke-Datei wartet auf settled) steht das Pferd mit
   den Vorgaben seiner Box in seiner Box, ist gespeichert, und „Aussehen/Name" für dieses Pferd
-  erscheint (Regel 26; Nachweis: Smoke stable.spec.js über den Testhaken für den Einstieg).
-  (Nachweis: Smoke stable.spec.js „move-in: a met condition with a free box moves a horse in with
-  the defaults and opens the editor“, Unit-Test stable-flow.test.js (Editor für die Box des
-  Einzugs); Gate full grün.)
+  erscheint (Regel 26; Nachweis: Unit-Test `stable-screen.test.js` über den Testhaken für den Einstieg).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („a met condition with a free box moves a horse in with the defaults and opens the editor“), stable-flow.test.js (Editor für die Box des Einzugs), `stable-service.test.js` („moveIn gives the box its default horse in the basic state“); Gate full grün.)
 - [x] Release 2: Der Einzugs-Schritt wird mit dem leeren bzw. von STA-022a gefüllten Inhalt des
   Einzugs ohne Animation sofort abgeschlossen; es erscheint kein Text des Einzugs (Regel 26,
   reduziert bis STA-022b; Nachweis: Smoke stable-release2.spec.js über den Testhaken für den
@@ -883,42 +827,35 @@ Prüfzugang für Browser-Tests:
   Huf und trocknendes Fell zählen nicht als Bewegung. Die Browser-Tests warten darauf statt auf
   feste Zeiten. Für Ablauf, Einzug und Satteln wird das hier mit vorgegebenen Angaben der
   Stall-Szene geprüft (Regeln 4, 23; Nachweis: Unit-Test `test-hooks.test.js` (`snapshotStable` mit
-  vorgegebenen Angaben: Ablauf, Einzug, Satteln) und Smoke stable.spec.js (Kamerafahrt, Strich)).
-  (Nachweis: Unit-Test test-hooks.test.js (snapshotStable: Ablauf/Satteln über runPlaying, Einzug,
-  Pflege, Hand), Smoke stable.spec.js „settled is false while the camera glides…“; Gate full grün.)
+  vorgegebenen Angaben: Ablauf, Einzug, Satteln) und Unit-Test `stable-scene.test.js` (Kamerafahrt)).
+  (Nachweis: Unit-Test test-hooks.test.js (snapshotStable: Ablauf/Satteln über runPlaying, Einzug, Pflege, Hand, „is not settled with a camera glide“), `stable-scene.test.js` („setFocus > glides to the aisle shot… and tells when it arrives“); Gate full grün.)
 - [x] Mit eingeschalteten Testhaken nennt der Stall je Pferd Box, Name, Größe und offene Bedürfnisse
   und gibt an, ob das Pferd gesattelt ist, ob seine Decke zu sehen ist, ob sein Fell nass ist und
   welchen Huf es gehoben hat. Die Angaben stimmen mit Bild und Spielstand überein; Sattel, Decke
   unter dem Sattel, nasses Fell und gehobener Huf werden hier mit vorgegebenen Angaben der
   Stall-Szene geprüft (Regeln 15, 19, 22, 28; Nachweis: Unit-Test `test-hooks.test.js`
-  (`snapshotStable` mit vorgegebenen Angaben: Sattel, Decke, Nässe, Huf) und Smoke stable.spec.js
-  (Felder gegen den Spielstand)).
-  (Nachweis: Unit-Test test-hooks.test.js „reports the fields of the screen and the scene“ und
-  „stays settled with a raised hoof, a wet coat…“, Smoke stable.spec.js „…boxes and horses match the
-  save“; Gate full grün.)
+  (`snapshotStable` mit vorgegebenen Angaben: Sattel, Decke, Nässe, Huf) und Unit-Test `stable-screen.test.js` (Felder gegen den Spielstand)).
+  (Nachweis: Unit-Test test-hooks.test.js „reports the fields of the screen and the scene“ und „stays settled with a raised hoof, a wet coat…“, `stable-screen.test.js` („opens in front of the selected box and shows the horses“: Felder gegen den Spielstand); Gate full grün.)
 - [x] Mit eingeschalteten Testhaken nennt der Stall je Box, in welchem Zustand sie ist, ob Heu in
   der Krippe liegt und wie voll die Tränke ist. Die Angaben stimmen mit dem Bild überein (Regeln 15,
-  21; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „…boxes and horses match the save“; Gate full grün.)
+  21; Nachweis: Unit-Test `stable-screen.test.js`).
+  (Nachweis: Unit-Tests `stable-screen.test.js` („opens in front of the selected box and shows the horses“), test-hooks.test.js (snapshotStable); Gate full grün.)
 - [x] Mit eingeschalteten Testhaken nennt der Stall alle sichtbaren Buttons mit Kennung, Lage und
   Größe auf dem Bildschirm und der Angabe „ausgegraut", auch die von „Aussehen/Name", sowie die
   Lage der Anker jeder Box auf dem Bildschirm: Schild, Tür, Krippe, Tränke, Boden der Box, Maul und
-  Streichel-Stelle (Regel 36; Nachweis: Smoke stable.spec.js; in „Aussehen/Name" stehen die 7
+  Streichel-Stelle (Regel 36; Nachweis: Unit-Test `stable-screen.test.js`; in „Aussehen/Name" stehen die 7
   Fell- und 4 Abzeichen-Buttons als `coat-<Wert>` und `marking-<Wert>` im Testhaken, Review-Runde 2).
-  (Nachweis: Smoke stable.spec.js (Felder buttons und anchors, coat-/marking-Kennungen im Block
-  „name, seven coats and four markings…“); Gate full grün.)
+  (Nachweis: Unit-Tests `stable-screen.test.js` („has the anchors of the scene and its own buttons back, prev and next“), `appearance-editor.test.js` („offers horse and pony, seven coats and four markings with stable ids“: coat-/marking-Kennungen); Gate full grün.)
 
 Sprache und Grenzfälle:
 - [x] Alle Texte des Stalls gibt es auf Deutsch und Englisch; sie erscheinen in der eingestellten
   Sprache. Ein Pferd ohne eigenen Namen zeigt den Vorgabe-Namen der eingestellten Sprache
-  (SRT-Regeln 6, 43; Nachweis: Unit-Test der i18n-Vollständigkeit und Smoke stable.spec.js).
-  (Nachweis: Unit-Tests i18n/stable.test.js („de and en have the same keys“) und i18n.test.js, Smoke
-  stable.spec.js „German labels in the stable…“ und „all eight signs…“; Gate full grün.)
+  (SRT-Regeln 6, 43; Nachweis: Unit-Test der i18n-Vollständigkeit und `stable-screen.test.js`).
+  (Nachweis: Unit-Tests i18n/stable.test.js („de and en have the same keys“, „the buttons and the editor title read as the child sees them in each language“) und i18n.test.js, `stable-screen.test.js` („German labels from the start…“, „a language change updates the signs and the buttons“); Gate full grün.)
 - [x] Kann das Gerät oder der Browser kein 3D darstellen, erscheint wie bisher beim App-Start der
   Hinweis statt der ganzen App; der Stall ist dann nicht erreichbar, wie im Grenzfall „Kein 3D
-  möglich" beschrieben (SRT-Regel 7; Nachweis: Smoke stable.spec.js).
-  (Nachweis: Smoke stable.spec.js „without WebGL there is a note instead of the app, so no "Stable"
-  entry either“; Gate full grün.)
+  möglich" beschrieben (SRT-Regel 7; Nachweis: Smoke app.spec.js und Unit-Test `notices.test.js`).
+  (Nachweis: Smoke app.spec.js „without WebGL only the notice appears instead of the app“ (die Entscheidung liegt in `main.js`), Unit-Test `notices.test.js` („renderNo3dNotice (rule 7)“); Gate full grün.)
 
 ## Offene Punkte
 Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):
