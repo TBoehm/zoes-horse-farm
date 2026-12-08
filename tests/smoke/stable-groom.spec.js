@@ -770,7 +770,10 @@ test.describe('grooming on the tablet', () => {
     await startGroom(page);
     await expect(page.locator('[data-need="grooming"]')).toHaveCount(1);
     expect((await horseOf(page)).dirt).toBeGreaterThan(0);
-    const start = Date.now();
+    // the budget is play time (game clock): on a slow machine (software WebGL in CI) the game clock
+    // lags the wall clock and the test's own reads add wall time a child does not spend
+    const playTime = async () => (await page.evaluate(() => window.__zhfTest.scene())).seconds;
+    const start = await playTime();
     for (const tool of TOOLS) {
       await chooseTool(page, tool);
       const spots = TOOL_SPOTS[tool];
@@ -784,8 +787,9 @@ test.describe('grooming on the tablet', () => {
         await settled(page);
       }
     }
-    const seconds = (Date.now() - start) / 1000;
-    expect(seconds, 'seconds of the whole job by tapping').toBeLessThanOrEqual(60);
+    const seconds = (await playTime()) - start;
+    expect(seconds, 'seconds of play time of the whole job by tapping').toBeGreaterThan(0);
+    expect(seconds, 'seconds of play time of the whole job by tapping').toBeLessThanOrEqual(60);
     test.info().annotations.push({ type: 'tap-run-seconds', description: String(seconds) });
     expect((await stored(page)).needs.grooming).toBeNull();
     expect((await horseOf(page)).dirt).toBe(0);
