@@ -184,7 +184,25 @@ export function createTour({ steps = HARNESS_STEPS, holdS = HOLD_S, stepwise = f
 // --- the screen -------------------------------------------------------------------------------
 
 const ANCHOR_KEYS = ['mouth', 'pet', 'sign', 'door', 'manger', 'trough', 'bedding', 'closeTarget'];
-const STATE_EVERY_FRAMES = 6;
+/** The page writes its state once per this much scene time (not per frame count: see below). */
+const STATE_EVERY_S = 0.15;
+
+/**
+ * Says when the state is written: once per `everyS` of scene time. A count of frames would give
+ * the tests fewer states per run on a slow device (a frame never counts for more than 0.1 s of
+ * scene time), so that "enough states were read" would measure the frame rate, not the run.
+ */
+export function createStateGate(everyS = STATE_EVERY_S) {
+  let sinceS = 0;
+  return {
+    due(dt) {
+      sinceS += dt;
+      if (sinceS < everyS - 1e-9) return false;
+      sinceS -= everyS;
+      return true;
+    },
+  };
+}
 
 export function createStableHarnessScreen(ctx) {
   const { settings, t } = ctx;
@@ -209,7 +227,7 @@ export function createStableHarnessScreen(ctx) {
   let stable = null;
   let run = null;
   let step = null;
-  let frames = 0;
+  const stateGate = createStateGate();
   let settledS = 0; // scene seconds since the camera arrived and no run plays
   let destroyed = false;
 
@@ -290,8 +308,7 @@ export function createStableHarnessScreen(ctx) {
     if (next) begin(next);
     const shown = settled && next === null;
     if (el.dataset.settled !== String(shown)) el.dataset.settled = String(shown);
-    frames += 1;
-    if (frames % STATE_EVERY_FRAMES === 0 || shown) writeState();
+    if (stateGate.due(dt) || shown) writeState();
   }
 
   const onNext = () => {

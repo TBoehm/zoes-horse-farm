@@ -17,7 +17,10 @@ import { KNOWN_BROWSER_WARNINGS, watchPage, webglOrSkip } from './helpers.js';
 const DRIVER_READBACK_WARNING = /GL Driver Message.*GPU stall due to ReadPixels/;
 
 test.use({ viewport: { width: 640, height: 400 } });
-test.setTimeout(300_000);
+// The tour on "high" runs the stable's long runs (move-in, walking dry, washing) on the game clock;
+// below 10 fps that clock is slower than the wall clock, so on the CI's software renderer the tour
+// took 3.5 to over 5 minutes (the tour on "low" took 21 s on one runner, 36 s on a slower one).
+test.setTimeout(600_000);
 
 const LEVELS = ['low', 'medium', 'high'];
 const STEPS = [
@@ -65,7 +68,7 @@ async function arrived(page, step) {
 
 const visible = (anchor) => Boolean(anchor?.visible);
 
-/** Starts to collect every state that the page writes (one per few frames). */
+/** Starts to collect every state that the page writes (one per 0.15 s of scene time). */
 const recordStates = (page) =>
   page.evaluate((selector) => {
     const el = document.querySelector(selector);

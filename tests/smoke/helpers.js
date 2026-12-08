@@ -336,6 +336,105 @@ export async function createFinger(page) {
   };
 }
 
+/**
+ * Starts a clock of the page that runs like the game's own: it adds up the time between the
+ * animation frames, each frame counted for at most `maxFrameS` (the cap of the engine,
+ * `TUNING.sim.maxDt`). On a slow device (software WebGL on a CI runner) the game then runs slower than
+ * the wall clock, so what it does for a number of seconds (a reaction, a stroke of the symbol) is
+ * measured on this clock and never with `Date.now()`. Read it with `gameSeconds`.
+ */
+export const startGameClock = (page, maxFrameS) =>
+  page.evaluate((cap) => {
+    if (window.__zhfGameClock) return;
+    const clock = { seconds: 0, last: null };
+    window.__zhfGameClock = clock;
+    const tick = (time) => {
+      if (clock.last !== null) clock.seconds += Math.min(cap, (time - clock.last) / 1000);
+      clock.last = time;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, maxFrameS);
+/** The seconds of the game clock that `startGameClock` runs. */
+export const gameSeconds = (page) => page.evaluate(() => window.__zhfGameClock.seconds);
+
+/** Throws in the page when `startGameClock` was not called first. */
+const NEEDS_CLOCK = 'startGameClock must be called before the game clock is used';
+
+/**
+ * Records in the page, on the game clock (`startGameClock` first), what the taps that follow do to
+ * the symbol at the pointer (`.stable-ghost`). Every time is taken inside the page, so the delay of
+ * the test's own calls (and the load of the machine) never counts. Install it BEFORE the first tap
+ * of a pair. Read it with `tapTimes`.
+ *
+ *  - `downs`: per press `{ t, busy }`, `busy` = a stroke of the symbol still ran when the pointer
+ *    went down (the capture listener runs before the game's own);
+ *  - `ups`: the game time of each release;
+ *  - `arrived`: the game time at which, after the LAST release, the symbol strokes at `point`: the
+ *    stable reports a stroke (`ghostBusy`: a symbol that only follows the pointer does not count),
+ *    the symbol is on the line of the point (4 px) and within one swing (`amplitude + 4` px) of it;
+ *  - `settledAt`: the game time of the first frame after the LAST release in which the stable is
+ *    settled.
+ * Both `arrived` and `settledAt` start over with each release. The frame loop ends when both are
+ * found, or after `maxS` game seconds, so that it cannot ask the stable for ever.
+ */
+export const watchTaps = (page, { point, amplitude, maxS = 30 }) =>
+  page.evaluate(
+    ({ target, swing, limit, message }) => {
+      if (!window.__zhfGameClock) throw new Error(message);
+      window.__zhfTapsOff?.();
+      const clock = window.__zhfGameClock;
+      const log = { downs: [], ups: [], arrived: null, settledAt: null };
+      window.__zhfTaps = log;
+      const el = document.querySelector('.stable-ghost');
+      const onDown = () => {
+        log.downs.push({ t: clock.seconds, busy: window.__zhfTest.stable().ghostBusy });
+      };
+      const onUp = () => {
+        log.ups.push(clock.seconds);
+        log.arrived = null;
+        log.settledAt = null;
+      };
+      window.addEventListener('pointerdown', onDown, true);
+      window.addEventListener('pointerup', onUp, true);
+      let running = true;
+      const startedAt = clock.seconds;
+      window.__zhfTapsOff = () => {
+        running = false;
+        window.removeEventListener('pointerdown', onDown, true);
+        window.removeEventListener('pointerup', onUp, true);
+      };
+      const tick = () => {
+        if (!running || clock.seconds - startedAt > limit) return;
+        if (log.ups.length > 0 && (log.arrived === null || log.settledAt === null)) {
+          const state = window.__zhfTest.stable();
+          if (log.arrived === null && !el.hidden && state.ghostBusy) {
+            const r = el.getBoundingClientRect();
+            const dx = r.x + r.width / 2 - target.x;
+            const dy = r.y + r.height / 2 - target.y;
+            if (Math.abs(dy) <= 4 && Math.abs(dx) <= swing + 4) log.arrived = clock.seconds;
+          }
+          if (log.settledAt === null && state.settled) log.settledAt = clock.seconds;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    },
+    { target: point, swing: amplitude, limit: maxS, message: NEEDS_CLOCK },
+  );
+
+/** Waits until the page has found the settling after the last release; returns the record. */
+export async function tapTimes(page) {
+  await expect
+    .poll(() => page.evaluate(() => window.__zhfTaps.settledAt), {
+      message: 'the stable settles after the last tap',
+      timeout: 30_000,
+      intervals: [50],
+    })
+    .not.toBeNull();
+  return page.evaluate(() => window.__zhfTaps);
+}
+
 // ---- a small rider bot (keyboard) -------------------------------------------------------------
 
 const wrapAngle = (a) => {
