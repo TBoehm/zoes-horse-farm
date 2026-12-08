@@ -24,7 +24,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-016a](STA-016a-web-stall-bildschirm.md) | Stall-Bildschirm – „Stall" ersetzt „Mein Pferd": Gasse, Nahansicht, Streicheln per Button | in-review | web | p1 | L | 3 | STA-003, STA-004, STA-006, STA-007, STA-013a, STA-014a |
 | [STA-016b](STA-016b-web-streicheln-hand.md) | Streicheln mit der Hand und Pflege-Rahmen – Hand am Zeiger, Auswahlen, vollständiger Pflege-Weg | in-review | web | p1 | L | 4 | STA-016a, STA-014b, STA-011 |
 | [STA-017](STA-017-web-aussehen-name.md) | Aussehen/Name – Größe wählen, Vorgaben nach dem Einzug bestätigen | in-review | web | p1 | M | 3 | STA-016a, STA-009, STA-010 |
-| [STA-018](STA-018-web-fuettern-traenken.md) | Füttern und Tränken – Heu, Wasser und Extras | ready-for-dev | web | p1 | M | 5 | STA-016b, STA-010, STA-011, STA-014b, STA-025b |
+| [STA-018](STA-018-web-fuettern-traenken.md) | Füttern und Tränken – Heu, Wasser und Extras | in-review | web | p1 | M | 5 | STA-016b, STA-010, STA-011, STA-014b, STA-025b |
 | [STA-019](STA-019-web-putzen.md) | Putzen – sechs Werkzeuge, Schmutz fällt ab | in-review | web | p1 | M | 5 | STA-016b, STA-010, STA-011, STA-014b, STA-025b |
 | [STA-020](STA-020-web-box-nach-dem-ritt.md) | Box und Nach dem Ritt – Ausmisten, Einstreuen, Trockenführen, Abspritzen, Decke | in-review | web | p1 | L | 5 | STA-016b, STA-010, STA-011, STA-013b, STA-014b, STA-025b |
 | [STA-021](STA-021-web-reiten-gewaehltes-pferd.md) | Reiten mit dem gewählten Pferd – Satteln, Wahl, „Zum Stall" | in-review | web | p1 | L | 3 | STA-016a, STA-013a, STA-008, STA-015, STA-010 |
