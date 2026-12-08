@@ -48,6 +48,17 @@ const waitFrames = (page, count = 3) =>
     WAIT,
   );
 
+/**
+ * What the active scene holds on the GPU once it has been drawn: three.js uploads geometries and
+ * textures when it draws them, not when it compiles the shaders, so right after a switch (no frame
+ * of the new scene yet, the usual case on the slow software renderer of the CI machine) the count
+ * is 0 and says nothing.
+ */
+async function drawnMemory(page) {
+  await waitFrames(page);
+  return gpuMemory(page);
+}
+
 async function startRide(page, browserName, level) {
   await openGameMenu(page, test, browserName, { lang: 'en', save: manual(level) });
   await startFreeRide(page);
@@ -88,19 +99,22 @@ test.describe('stable details (STA-025b)', () => {
     test.setTimeout(240_000);
     const watch = watchPage(page);
     await startRide(page, browserName, 'high');
-    const arena = await gpuMemory(page);
+    const arena = await drawnMemory(page);
     await switchTo(page, 'stable');
     await waitFrames(page, 30);
     await switchTo(page, 'arena');
-    const first = await gpuMemory(page);
+    const first = await drawnMemory(page);
     for (const key of ['geometries', 'textures', 'programs']) {
       expect(first[key], `after the first visit: ${key}`).toBeLessThanOrEqual(arena[key]);
     }
+    // each short stay draws the stable once, so that its objects are on the GPU and must be given
+    // back when the arena returns
     for (let i = 0; i < 4; i += 1) {
       await switchTo(page, 'stable');
+      await waitFrames(page, 1);
       await switchTo(page, 'arena');
     }
-    const last = await gpuMemory(page);
+    const last = await drawnMemory(page);
     for (const key of ['geometries', 'textures', 'programs']) {
       expect(last[key], key).toBeLessThanOrEqual(first[key]);
     }
