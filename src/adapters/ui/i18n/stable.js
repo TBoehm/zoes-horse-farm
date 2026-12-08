@@ -105,6 +105,25 @@ export default {
     'menu.stableNew': 'Ein neues Pferd kommt',
 
     // STA-023: stable tips
+    'help.section.ride': 'Reiten',
+    'help.section.stable': 'Stall',
+    'help.stable.switch': 'Tipps für',
+    'help.stable.title': 'Tipps für den Stall',
+    'help.stable.button': '?',
+    'help.stable.open': 'Stall-Tipps zeigen',
+    'help.stable.kb.boxes': 'Pfeil-Buttons oder Pfeiltasten: Box wechseln',
+    'help.stable.kb.open': 'Box anklicken oder Enter: nah zum Pferd',
+    'help.stable.kb.items':
+      'Mit der Maus zum Pferd, zur Tränke oder in die Box ziehen. Oder anklicken, dann die Stelle anklicken',
+    'help.stable.kb.pet':
+      'Mit der Maus über Hals und Schulter ziehen oder dort klicken. Oder Button „Streicheln“',
+    'help.stable.touch.boxes': 'Pfeil-Buttons: Box wechseln',
+    'help.stable.touch.open': 'Box antippen: nah zum Pferd',
+    'help.stable.touch.items':
+      'Mit dem Finger zum Pferd, zur Tränke oder in die Box ziehen. Oder antippen, dann die Stelle antippen',
+    'help.stable.touch.pet':
+      'Mit dem Finger über Hals und Schulter streichen oder dort tippen. Oder Button „Streicheln“',
+    'help.stable.ride': 'Button „Reiten“, dann „Freier Modus“ oder „Parcours“',
   },
   en: {
     // STA-001: coats, sizes, default names of the boxes
@@ -211,5 +230,24 @@ export default {
     'menu.stableNew': 'A new horse is coming',
 
     // STA-023: stable tips
+    'help.section.ride': 'Riding',
+    'help.section.stable': 'Stable',
+    'help.stable.switch': 'Tips for',
+    'help.stable.title': 'Stable tips',
+    'help.stable.button': '?',
+    'help.stable.open': 'Show stable tips',
+    'help.stable.kb.boxes': 'Arrow buttons or arrow keys: change box',
+    'help.stable.kb.open': 'Click a box or press Enter: get close to the horse',
+    'help.stable.kb.items':
+      'Drag with the mouse to the horse, the water or into the box. Or click, then click the spot',
+    'help.stable.kb.pet':
+      'Drag the mouse over neck and shoulder or click there. Or the button "Pet"',
+    'help.stable.touch.boxes': 'Arrow buttons: change box',
+    'help.stable.touch.open': 'Tap a box: get close to the horse',
+    'help.stable.touch.items':
+      'Drag with your finger to the horse, the water or into the box. Or tap, then tap the spot',
+    'help.stable.touch.pet':
+      'Stroke neck and shoulder with your finger or tap there. Or the button "Pet"',
+    'help.stable.ride': 'Button "Ride", then "Free Riding" or "Courses"',
   },
 };

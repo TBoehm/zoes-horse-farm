@@ -190,3 +190,56 @@ describe('new horses texts (STA-022b)', () => {
     }
   });
 });
+
+describe('stable tips texts (STA-023)', () => {
+  const SECTION = ['help.section.ride', 'help.section.stable'];
+  const FRAME = [
+    'help.stable.switch',
+    'help.stable.title',
+    'help.stable.button',
+    'help.stable.open',
+  ];
+  const ROWS = ['boxes', 'open', 'items', 'pet'].flatMap((id) => [
+    `help.stable.kb.${id}`,
+    `help.stable.touch.${id}`,
+  ]);
+  const KEYS = [...SECTION, ...FRAME, ...ROWS, 'help.stable.ride'];
+  const stableKeys = (lang) => Object.keys(strings[lang]).filter((k) => /^help\./.test(k));
+
+  it('has every text in German and English, and the same keys in both', () => {
+    for (const lang of ['de', 'en']) {
+      for (const key of KEYS) expect(strings[lang][key], `${lang} ${key}`).toBeTruthy();
+    }
+    expect(stableKeys('en').sort()).toEqual(stableKeys('de').sort());
+  });
+
+  it('names the buttons exactly as they are labeled', () => {
+    for (const lang of ['de', 'en']) {
+      const texts = all(lang);
+      for (const id of ['kb', 'touch']) {
+        expect(texts[`help.stable.${id}.pet`]).toContain(texts['stable.action.pet']);
+      }
+      for (const key of ['stable.action.ride', 'stable.ride.free', 'stable.ride.course']) {
+        expect(texts['help.stable.ride'], `${lang} ${key}`).toContain(texts[key]);
+      }
+    }
+  });
+
+  it('the section and title texts are exact', () => {
+    expect(strings.de['help.section.ride']).toBe('Reiten');
+    expect(strings.en['help.section.ride']).toBe('Riding');
+    expect(strings.de['help.section.stable']).toBe('Stall');
+    expect(strings.en['help.section.stable']).toBe('Stable');
+    expect(strings.de['help.stable.title']).toBe('Tipps für den Stall');
+    expect(strings.en['help.stable.title']).toBe('Stable tips');
+    expect(strings.de['help.stable.button']).toBe('?');
+    expect(strings.en['help.stable.button']).toBe('?');
+  });
+
+  it('the touch texts do not mention a mouse or keys', () => {
+    for (const id of ['boxes', 'open', 'items', 'pet']) {
+      expect(strings.de[`help.stable.touch.${id}`]).not.toMatch(/Maus|Enter|taste|klick/i);
+      expect(strings.en[`help.stable.touch.${id}`]).not.toMatch(/mouse|Enter|key|click/i);
+    }
+  });
+});
