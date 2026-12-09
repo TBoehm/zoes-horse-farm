@@ -2094,6 +2094,33 @@ describe('horses, camera and sequences (STA-013a)', () => {
       expect(stable.boxInfo(2).front).toBe(false);
     });
 
+    it('draws the pony clearly smaller than the horse in the close view and the horse big again (STA-017)', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      const rect = TEST_RECTS[3];
+      // the projected height of the neck above the bedding relative to the fixed manger height does
+      // not depend on the zoom of the close view
+      const relativeHeight = () => {
+        const a = stable.anchors(1);
+        const y = (point) => stable.project(point).y;
+        return (y(a.bedding) - y(a.pet)) / (y(a.bedding) - y(a.manger));
+      };
+      const show = (size) => {
+        stable.setRoster(roster({ size }, [1]));
+        arrive(stable, camera);
+        tick(stable, camera, 0.1);
+        return relativeHeight();
+      };
+      stable.setRoster(roster({}, [1]));
+      stable.setFocus(1, 'close', { viewRect: rect, immediate: true });
+      tick(stable, camera, 0.1);
+      const horse = relativeHeight();
+      expect(show('pony'), 'the pony is clearly smaller').toBeLessThan(horse * 0.92);
+      const again = show('horse');
+      expect(again).toBeGreaterThan(horse * 0.97);
+      expect(again).toBeLessThan(horse * 1.03);
+    });
+
     it('goes back to the aisle when the horse of the close view leaves', () => {
       const stable = buildH('low');
       const camera = lens();

@@ -177,7 +177,7 @@ Platz des ?-Buttons durch bis zu sechs Buttons von mindestens 64 × 64 Pixeln un
 ## Akzeptanzkriterien
 Streicheln:
 - [x] Solange die Hand gewählt ist, folgt ein Hand-Symbol dem Zeiger im Bild (Regel 20; Nachweis:
-  Smoke stable-pet.spec.js).
+  Smoke „P1" mit echter Maus und echtem Finger; Logik: Unit-Test `drag-ghost.test.js` „follows the pointer").
 - [x] Beim Streicheln reagiert das Pferd sichtbar mit der Bewegung „stupsen": Ohren entspannt, es
   stupst mit der Nase, beim Streicheln per Button wie mit der Hand (Regel 20; Nachweis: Smoke
   stable-pet.spec.js mit Bildern).
@@ -187,11 +187,17 @@ Streicheln:
   Streichel-Bewegung dann an dieser Stelle sichtbar selbst aus, mit derselben Reaktion (Regeln 20,
   23; Nachweis: Smoke stable-pet.spec.js und Unit-Test stable-pointer.test.js).
 - [x] Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch streichelt: Die Bewegung beginnt
-  an der neuen Stelle, und es wird nichts aufgestaut (Regel 23; Nachweis: Smoke stable-pet.spec.js).
+  an der neuen Stelle, und es wird nichts aufgestaut (Regel 23; Nachweis: Unit-Tests
+  `stable-pointer.test.js` „a tap acts even while the game is busy (a new tap jumps at once)",
+  `drag-ghost.test.js` „a new call starts over at once, nothing is queued" und `pointer-surface.test.js`
+  „V8: at once, nothing held back > has reported the tap when dispatchEvent returns, and two taps in a row give two taps").
 - [x] Solange die Hand gewählt ist und kein Treffer an Hals oder Schulter vorliegt, bewirkt ein Tipp
   auf das Pferd in der Nahansicht nichts; ein Tipp auf „Streicheln" streichelt weiter an der
-  Streichel-Stelle wie in STA-016a (Regeln 20, 23; Nachweis: Smoke stable-pet.spec.js und Unit-Test
-  stable-pointer.test.js).
+  Streichel-Stelle wie in STA-016a (Regeln 20, 23; Nachweis: Unit-Tests `hit-volumes.test.js` „H3, H4:
+  tools and the hand > gives the hand a hit at neck and shoulder only, also at the pet anchor" (an allen
+  14 Stellen), `stable-pointer.test.js` „does nothing for other hits, no hit, a held item or a run" und
+  `stable-flow.test.js` „inert cells"; „Streicheln" an der Streichel-Stelle: Smoke „P2" (Symbol am
+  Streichel-Anker)).
 - [x] Ziehen und Wischen mit dem Finger im Bild des Stalls scrollt die Seite nicht, zoomt sie nicht
   und markiert keinen Text, geprüft im Browser beim Streicheln (Regeln 20, 23; Nachweis: Smoke
   stable-pet.spec.js).
@@ -199,27 +205,36 @@ Streicheln:
 Rahmen der Auswahlen:
 - [x] Ist der Inhalt einer Auswahl verfügbar, öffnet ihr Button die Auswahl. Eine offene Auswahl
   ersetzt die sieben Buttons und die Pfeile durch ihre eigenen Buttons und „Zurück"; es ist immer
-  höchstens eine Auswahl offen (Regel 6; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
+  höchstens eine Auswahl offen (Regel 6; Nachweis: Unit `stable-screen-editor.test.js` „a selection replaces the
+  seven buttons, the arrows and the tips; the hand is held after opening“, `selections.test.js`,
+  `stable-hud.test.js`).
 - [x] Auch bei offener Auswahl ist die Vorderwand der Box ausgeblendet: Das ganze Pferd bis zu den
-  Hufen, die Krippe und die Tränke sind frei zu sehen (Regel 6; Nachweis: Smoke
-  stable-selections.spec.js mit Test-Inhalt).
+  Hufen, die Krippe und die Tränke sind frei zu sehen (Regel 6; Nachweis: Unit `stable-screen-editor.test.js`
+  „with a selection open the front of the box is cut away …“, `stable-layout.test.js` „1024 x 768
+  selection“, `stable-hud.test.js` `layoutViewOf`, `stable-scene.test.js` (S2, S4)).
 - [x] Solange eine Auswahl offen ist, sind die Pfeil-Buttons nicht zu sehen, und die Pfeiltasten
-  bewirken nichts (Regel 6; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
+  bewirken nichts (Regel 6; Nachweis: Unit `stable-screen-editor.test.js` „the arrows do nothing with a
+  selection open …“, `stable-flow.test.js`; Smoke stable-selections.spec.js „R3, R4 …“ mit der echten
+  Tastatur).
 - [x] „Zurück" führt aus jeder Auswahl in die Nahansicht; am PC wirkt Esc bei offener Auswahl wie
-  „Zurück" (Regel 7; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
+  „Zurück" (Regel 7; Nachweis: Unit `stable-screen-editor.test.js` „the arrows do nothing with a selection
+  open; Back and Escape close it with the hand held again“; Smoke stable-selections.spec.js „R3, R4 …“
+  mit der echten Esc-Taste).
 - [x] Die Hand ist gewählt, wenn eine Auswahl geöffnet wird (bis das Kind dort etwas wählt) und wenn
-  eine Auswahl geschlossen wird (Regel 20; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt,
-  Feld held).
+  eine Auswahl geschlossen wird (Regel 20; Nachweis: Unit `stable-screen.test.js` (Feld held im Zustand), `stable-flow.test.js` „back
+  closes the selection and puts the hand back“).
 - [x] Bei offener Auswahl läuft keine Musik; die leise Stall-Atmosphäre ist weiter zu hören (Regel
-  35; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
+  35; Nachweis: Unit `stable-screen-editor.test.js` „asks for no music and the stable ambience“,
+  `audio-wiring.test.js`, `music-gate.test.js`).
 - [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist bei offener Auswahl kein Button verdeckt,
   abgeschnitten oder nur durch Scrollen erreichbar, und weder Buttons noch Name oder
   Bedürfnis-Symbole verdecken das Pferd, das Maul, die Krippe, die Tränke oder den Boden der Box,
   bei Pferd und Pony. Der Rahmen hat dabei Platz für sechs Buttons von mindestens 64 × 64 Pixeln
   und „Zurück" (Regel 36; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt bei 568 × 320).
 - [x] Mit eingeschalteten Testhaken nennt der Stall auch die Buttons einer offenen Auswahl mit
-  Kennung, Lage, Größe und der Angabe „ausgegraut" (Regel 36; Nachweis: Smoke
-  stable-selections.spec.js mit Test-Inhalt).
+  Kennung, Lage, Größe und der Angabe „ausgegraut" (Regel 36; Nachweis: Unit
+  `stable-screen.test.js` (Liste der Buttons mit Rechteck und „disabled“), `selections.test.js`,
+  `stable-hud.test.js`).
 
 Gemeinsamer Pflege-Weg:
 - [x] Für jede Reaktion der Pflege aus der Liste der Architektur ist festgelegt, welche Bewegung,
@@ -242,22 +257,24 @@ Gemeinsamer Pflege-Weg:
   (Regeln 21, 34; Nachweis: Unit-Test reactions.test.js).
 - [x] Nach jeder Pflege-Aktion zeigt der Stall ohne neues Öffnen den gespeicherten Stand: am Pferd,
   an Krippe und Tränke, an der Box und an den Bedürfnis-Symbolen der Nahansicht. Geprüft mit einer
-  vorgegebenen Pflege-Aktion, die den Spielstand ändert (Regeln 15, 21; Nachweis: Smoke
-  stable-selections.spec.js mit Test-Inhalt).
+  vorgegebenen Pflege-Aktion, die den Spielstand ändert (Regeln 15, 21; Nachweis: Unit
+  `stable-screen-editor.test.js` „feeding, grooming and mucking out change the needs, the box and the
+  save“; Smoke stable-selections.spec.js „W6 …“ mit echten Klicks ins Bild).
 - [x] Meldet eine Pflege-Aktion, dass sie das letzte offene Bedürfnis erfüllt hat, reagiert das
   Pferd sichtbar und hörbar zufrieden: Ohren entspannt, Schnauben, für einige Sekunden glänzendes
   Fell, Wiehern. Geprüft mit einer vorgegebenen Antwort der Pflege (Regel 17; Nachweis: Unit-Test
-  care-runner.test.js mit vorgegebener Antwort der Pflege und Smoke stable-selections.spec.js mit
-  Test-Inhalt).
+  care-runner.test.js mit vorgegebener Antwort der Pflege und `stable-screen-editor.test.js` „the satisfied
+  reaction follows the last need …“).
 - [x] Erfüllt der Start eines Ablaufs (Trockenführen, Abspritzen) das letzte offene Bedürfnis, kommt
   die zufriedene Reaktion nicht beim Start, sondern erst, wenn das Ende oder der Abbruch des Ablaufs
   gemeldet ist und das Pferd wieder in seiner Box steht. Geprüft mit einer vorgegebenen Antwort der
   Pflege (Regel 17; Nachweis: Unit-Test care-runner.test.js mit vorgegebener Antwort der Pflege und
-  Smoke stable-selections.spec.js mit Test-Inhalt).
+  `stable-screen-editor.test.js` „after the wash the satisfied reaction comes only when the run is over
+  (W8)“).
 - [x] Die zufriedene Reaktion lässt sich auch ohne Pflege-Aktion auslösen und sieht und klingt dann
   genauso wie nach einer Pflege-Aktion. Sie meldet ihr Ende, sobald ihre Bewegung vorbei ist.
-  Geprüft mit einem Test-Aufruf (Regeln 17, 27; Nachweis: Unit-Test care-runner.test.js und Smoke
-  stable-selections.spec.js mit Test-Inhalt).
+  Geprüft mit einem Test-Aufruf (Regeln 17, 27; Nachweis: Unit-Test care-runner.test.js und
+  `stable-screen.test.js` „… comes on its own …“).
 - [x] Mit eingeschalteten Testhaken gibt der Stall die zufriedene Reaktion so lange als laufende
   Bewegung an, wie ihre Bewegung dauert; das Ausklingen des Glanzes zählt nicht dazu. Geprüft mit
   einer vorgegebenen Dauer (Regel 17; Nachweis: Unit-Test care-runner.test.js mit vorgegebener
@@ -272,8 +289,8 @@ Gemeinsamer Pflege-Weg:
 - [x] Erfüllt eine Pflege-Aktion eine Einzugs-Bedingung, wird das genau einmal zur Ankündigung
   weitergemeldet, mit den betroffenen Boxen. Der Stall bleibt dabei ohne Unterbrechung bedienbar,
   auch solange es noch keine Ankündigung gibt. Geprüft mit einer vorgegebenen Antwort der Pflege
-  (Regel 26; Nachweis: Unit-Test care-runner.test.js mit vorgegebener Antwort der Pflege und Smoke
-  stable-selections.spec.js mit Test-Inhalt).
+  (Regel 26; Nachweis: Unit-Test care-runner.test.js mit vorgegebener Antwort der Pflege und
+  `stable-screen.test.js` „… new horses change nothing in the view“).
 - [x] Erfüllt der Start eines Ablaufs (Trockenführen, Abspritzen) eine Einzugs-Bedingung, wird das
   sofort mit dem Start weitergemeldet, nicht erst am Ende des Ablaufs; aufgeschoben wird nur die
   zufriedene Reaktion. Geprüft mit einer vorgegebenen Antwort der Pflege (Regeln 17, 26; Nachweis:
@@ -282,27 +299,37 @@ Gemeinsamer Pflege-Weg:
 Symbol am Zeiger:
 - [x] Das Symbol am Zeiger lässt sich für jedes der fünf Futter, jedes der sechs Werkzeuge, die
   Mistgabel und das Stroh zeigen und folgt dann dem Zeiger im Bild; es fängt keinen Tipp ab.
-  Geprüft mit einem Test-Inhalt für eine Auswahl (Regeln 20, 23; Nachweis: Smoke
-  stable-selections.spec.js mit Test-Inhalt).
+  Geprüft mit einem Test-Inhalt für eine Auswahl (Regeln 20, 23; Nachweis: Unit `drag-ghost.test.js`
+  „shows the hand first and the held item after hold, with its icon and data-item“ (alle 14), „the
+  symbol takes no pointer events …“; Smoke stable-selections.spec.js „G1 …“ mit der echten Maus und
+  dem echten Treffertest).
 - [x] Nach einem Tipp führt das Symbol am Zeiger eine vorgegebene Zahl Striche an der angetippten
   Stelle sichtbar selbst aus, einen nach dem anderen. Bis der letzte Strich ausgeführt ist, gibt der
   Stall an, dass das Spiel eine Bewegung ausführt. Geprüft mit einem Test-Inhalt für eine Auswahl
-  (Regel 23; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
+  (Regel 23; Nachweis: Unit `drag-ghost.test.js` „three strokes change the direction twice and last
+  three legs“, „the total time is one leg per stroke“, `test-selection.test.js` „a tap at a target
+  with the chosen item strokes and cares with the answer“).
 - [x] Kommt ein neuer Tipp, während das Symbol am Zeiger noch Striche ausführt, springt die Bewegung
   sofort zur neuen Stelle und beginnt dort; nichts wird aufgestaut. Geprüft mit einem Test-Inhalt
-  für eine Auswahl (Regel 23; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
+  für eine Auswahl (Regel 23; Nachweis: Unit `drag-ghost.test.js` „a second call 0.5 s into three
+  strokes reaches the new point within 0.3 s and lasts three legs again (G3)“, `stable-screen-editor.test.js`
+  „a press in the picture ends a running stroke at once (G3)“).
 
 Absturzschutz bei offener Auswahl:
 - [x] Nach einer Wiederherstellung der 3D-Darstellung ist auch eine offene Auswahl wieder da und
-  bedienbar, mit derselben Box (Regel 10; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
+  bedienbar, mit derselben Box (Regel 10; Nachweis: Unit `stable-screen-editor.test.js` „an open selection stays open and
+  works after the restore“).
 - [x] Geht die 3D-Darstellung verloren und kommt zurück, erfährt der Inhalt einer Auswahl von
   beidem. Von der Wiederherstellung erfährt er auch dann, wenn seine Auswahl inzwischen geschlossen
   ist, weil ein Ablauf durch den Verlust endete. Geprüft mit einem Test-Inhalt für eine Auswahl
-  (Regeln 10, 17; Nachweis: Smoke stable-selections.spec.js mit Test-Inhalt).
+  (Regeln 10, 17; Nachweis: Unit `stable-screen-editor.test.js` „a run that ends with the loss gives the
+  satisfied reaction only after the restore“, `test-selection.test.js` „endRunOnLost sends back at the
+  loss …“).
 - [x] Geht die 3D-Darstellung verloren, während ein Ablauf als laufend gemeldet ist, beendet der
   Stall ihn nicht von sich aus: Ansicht, Auswahl und Ablauf bleiben, bis der Inhalt der Auswahl das
-  Ende verlangt. Geprüft mit einem Test-Inhalt für eine Auswahl (Regeln 10, 22; Nachweis: Smoke
-  stable-selections.spec.js mit Test-Inhalt).
+  Ende verlangt. Geprüft mit einem Test-Inhalt für eine Auswahl (Regeln 10, 22; Nachweis: Unit
+  `stable-screen-editor.test.js` „without endRunOnLost the loss changes nothing in the flow; the run ends by
+  itself“).
 
 Körperstellen:
 - [x] Bis hinunter zu 568 × 320 Pixeln im Querformat verdecken in der Nahansicht weder Buttons noch
@@ -311,8 +338,10 @@ Körperstellen:
   Bildschirm-Koordinaten der Körperstellen im Testhaken (Regel 36; Nachweis: Smoke
   stable-pet.spec.js bei 568 × 320, offene Auswahl mit Test-Inhalt).
 - [x] Mit eingeschalteten Testhaken nennt der Stall zusätzlich die Lage jeder Körperstelle auf dem
-  Bildschirm, an der ein Tipp genau diese Stelle trifft (Regel 36; Nachweis: Smoke
-  stable-pet.spec.js).
+  Bildschirm, an der ein Tipp genau diese Stelle trifft (Regel 36; Nachweis: Unit-Tests `hit-volumes.test.js` „H3, H4:
+  tools and the hand > hits for every tool exactly the spots of the tool, at all 14 spots", `stable-scene.test.js`
+  „gives spotPoints for all 14 spots in a close view …" und „rayAt > goes through a point that project() puts at the
+  pixel, with a unit direction"; der echte Klick auf die Leinwand: Smoke „P2").
 
 ## Offene Punkte
 - Optik (Größe und Bewegung des Hand-Symbols, Stupsen, Staub und Stroh) nimmt Zoe am echten Gerät ab.

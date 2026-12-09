@@ -150,3 +150,10 @@ Messwerte (Chromium, SwiftShader, Spielstand mit Box 1 bis 3; Lage x, y, Breite 
 - 1024 × 768 und 1280 × 800: `rideFree`/`rideCourse` je 64 × 64 (Abstand 8 px) in der Spalte rechts, Beschriftung
   (EN „Free Riding"/„Courses", DE „Freier Modus"/„Parcours") nicht abgeschnitten. Vorher 64 × 285 bzw. 64 × 275 mit
   abgeschnittenem „Courses" und „Parcours".
+
+## Nachtrag 2026-12-08: Browser-Tests nur für das, was kein Unit-Test belegt
+`tests/smoke/stable-ride.spec.js` wurde auf das verkleinert, was nur der echte Browser zeigt (3D-Pferd
+gesattelt, Pixel, Layout, Schleier-Rekorder, WebGL-Verlust, Weg über mehrere Bildschirme). Alles
+andere belegen Unit-Tests: `courses/screens.test.js` (neu: Parcours-Auswahl und Ergebnisanzeige),
+`i18n/stable.test.js` (Texte DE/EN), `ride-choice.test.js`, `stable-flow.test.js`, `ride-origin.test.js`,
+`riding-unit.test.js`, `ride-session.test.js`. Die Nachweise im Ticket nennen die jeweiligen Tests.

@@ -29,6 +29,17 @@ export function pickQuery(state, { dragged = false } = {}) {
   return null;
 }
 
+/**
+ * Where a gesture (tap, stroke, drop, cancel) of the stage goes: `'hand'` (the pet), `'selection'`
+ * (the open selection hears it) or `null` (outside the close view, during a run, or with the hand
+ * and no selection). Whether the game is busy never matters here: a new tap always acts at once.
+ */
+export function gestureRoute(state) {
+  if (state?.view !== 'close' || state.run !== null) return null;
+  if (state.held === 'hand') return 'hand';
+  return state.selection !== null ? 'selection' : null;
+}
+
 /** Is a food or the water chosen (a press then counts no strokes; see stroke-gesture.js)? */
 export const isFoodPress = (state) =>
   isCloseFree(state) && SELECTION_ITEMS.feed.includes(state.held);

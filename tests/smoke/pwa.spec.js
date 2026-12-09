@@ -1,4 +1,8 @@
 // Offline start and update behaviour on the built output (rule 5).
+// Why not a unit test: all of it needs the built dist/ and a real browser with a real service worker
+// (install, offline cache, update lifecycle) or the real WebP decoding. The precache size test opens
+// no page, but it reads dist/sw.js and the size of the built bundle, which exist only after
+// `npm run build`; the gates run the unit tests before the build, so a Vitest test could not see them.
 import { expect, test } from '@playwright/test';
 import { createServer } from 'node:http';
 import { cpSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';

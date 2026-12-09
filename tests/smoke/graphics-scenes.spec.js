@@ -6,8 +6,11 @@
 // shadow pass"), whether the other scene has something on the GPU, and whether nothing grew.
 // They wait for reported states (`scene().requests[n - 1].state`, `scene().frames`), never for
 // fixed times. Chromium only. The flow of a switch with all its edge cases is unit-tested in
-// src/adapters/view3d/scene-slot.test.js; these five flows only prove that the pieces work
-// together in a real browser. They read the state through `window.__zhfTest`.
+// src/adapters/view3d/scene-slot.test.js; these four flows only prove that the pieces work
+// together in a real browser. Why not a unit test: they measure the real GPU memory (renderer.info)
+// of a real WebGL context across switches and losses, and check the picture. The order and queueing
+// of requests made during a switch (also across a loss) is unit-tested in scene-slot.test.js and
+// test-hooks.test.js. They read the state through `window.__zhfTest`.
 import { expect, test } from '@playwright/test';
 import {
   createKeys,
@@ -301,52 +304,6 @@ test.describe('scene switch (rule 9)', () => {
     expect((await rideState(page)).graphicsLevel).toBe('medium');
     await resumeRide(page);
     await expect(feedback(page)).toContainText('Pick a lower level in the settings');
-    await expectPicture(page);
-    await rideForward(page);
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('S5: requests made during a switch run in order, also across a loss', async ({
-    page,
-    browserName,
-  }) => {
-    test.setTimeout(180_000);
-    const watch = watchPage(page);
-    await startRide(page, browserName, { save: MANUAL_LOW });
-
-    // four requests without waiting
-    const numbers = await page.evaluate(() =>
-      ['stable', 'arena', 'stable', 'arena'].map((kind) => window.__zhfTest.useScene(kind)),
-    );
-    for (const n of numbers) expect((await waitRequest(page, n)).state).toBe('done');
-    let info = await sceneInfo(page);
-    expect(info.kind).toBe('arena');
-    expect(info.switches.map((s) => `${s.from}>${s.to}`)).toEqual([
-      'arena>stable',
-      'stable>arena',
-      'arena>stable',
-      'stable>arena',
-    ]);
-    expectAllNetFree(info);
-
-    // a loss in the middle, with a request for the way back made at once
-    const [toStable, toArena] = await page.evaluate(() => [
-      window.__zhfTest.useScene('stable', { loseContextAt: 'evicted' }),
-      window.__zhfTest.useScene('arena'),
-    ]);
-    await waitContextLost(page);
-    info = await sceneInfo(page);
-    expect(info.requests[toStable - 1].state).toBe('pending');
-    expect(info.requests[toArena - 1].state).toBe('pending');
-    expect(await restoreContext(page)).toBe(true);
-    expect((await waitRequest(page, toStable)).state).toBe('done');
-    expect((await waitRequest(page, toArena)).state).toBe('done');
-    info = await sceneInfo(page);
-    expect(info.kind).toBe('arena');
-    expect(info.requests.some((r) => r.state === 'pending')).toBe(false);
-    expectAllNetFree(info);
-
-    await resumeRide(page);
     await expectPicture(page);
     await rideForward(page);
     expect(watch.errors).toEqual([]);

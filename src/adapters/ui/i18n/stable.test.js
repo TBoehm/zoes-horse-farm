@@ -132,6 +132,21 @@ describe('stable screen texts (STA-016a)', () => {
     expect([strings.de['menu.stable'], strings.en['menu.stable']]).toEqual(['Stall', 'Stable']);
   });
 
+  it('the buttons and the editor title read as the child sees them in each language', () => {
+    expect([
+      strings.de['stable.action.ride'],
+      strings.de['stable.action.pet'],
+      strings.de['stable.editor.title'],
+    ]).toEqual(['Reiten', 'Streicheln', 'Aussehen/Name']);
+    expect([
+      strings.en['stable.action.ride'],
+      strings.en['stable.action.pet'],
+      strings.en['stable.editor.title'],
+    ]).toEqual(['Ride', 'Pet', 'Look/Name']);
+    // the label of the back button comes from the shared texts
+    expect([all('de')['common.back'], all('en')['common.back']]).toEqual(['Zurück', 'Back']);
+  });
+
   it('has a text for each of the seven actions, four needs and three conditions', () => {
     for (const lang of ['de', 'en']) {
       for (const a of ACTIONS) expect(strings[lang][`stable.action.${a}`], a).toBeTruthy();
@@ -241,5 +256,77 @@ describe('stable tips texts (STA-023)', () => {
       expect(strings.de[`help.stable.touch.${id}`]).not.toMatch(/Maus|Enter|taste|klick/i);
       expect(strings.en[`help.stable.touch.${id}`]).not.toMatch(/mouse|Enter|key|click/i);
     }
+  });
+});
+
+describe('ride choice, results and pause texts (STA-021)', () => {
+  const expected = {
+    en: {
+      'stable.ride.free': 'Free Riding',
+      'stable.ride.course': 'Courses',
+      'results.toStable': 'To stable',
+      'pause.toStable': 'To stable',
+      'pause.toMenu': 'To menu',
+    },
+    de: {
+      'stable.ride.free': 'Freier Modus',
+      'stable.ride.course': 'Parcours',
+      'results.toStable': 'Zum Stall',
+      'pause.toStable': 'Zum Stall',
+      'pause.toMenu': 'Zum Menü',
+    },
+  };
+
+  for (const lang of ['en', 'de']) {
+    it(`${lang}: the texts are exact`, () => {
+      const texts = all(lang);
+      for (const [key, text] of Object.entries(expected[lang])) {
+        expect(texts[key], `${lang} ${key}`).toBe(text);
+      }
+    });
+  }
+});
+
+describe('exact item and bubble texts of the selections (STA-018, STA-020)', () => {
+  it('the English labels of the feed, box and after-ride items are exact', () => {
+    const en = strings.en;
+    expect([
+      en['stable.item.hay'],
+      en['stable.item.water'],
+      en['stable.item.oats'],
+      en['stable.item.carrot'],
+      en['stable.item.apple'],
+    ]).toEqual(['Hay', 'Water', 'Oats', 'Carrot', 'Apple']);
+    expect([
+      en['stable.item.fork'],
+      en['stable.item.straw'],
+      en['stable.item.dryWalk'],
+      en['stable.item.wash'],
+      en['stable.item.blanketOn'],
+      en['stable.item.blanketOff'],
+    ]).toEqual(['Muck out', 'Fresh straw', 'Walk dry', 'Hose down', 'Blanket on', 'Blanket off']);
+  });
+
+  it('the German labels are exact (a soft hyphen only marks where a word may wrap)', () => {
+    const de = (key) => strings.de[key].replaceAll('\u00AD', '');
+    expect(['hay', 'water', 'oats', 'carrot', 'apple'].map((k) => de(`stable.item.${k}`))).toEqual([
+      'Heu',
+      'Wasser',
+      'Hafer',
+      'Karotte',
+      'Apfel',
+    ]);
+    expect(
+      ['fork', 'straw', 'dryWalk', 'wash', 'blanketOn', 'blanketOff'].map((k) =>
+        de(`stable.item.${k}`),
+      ),
+    ).toEqual(['Ausmisten', 'Einstreuen', 'Trockenführen', 'Abspritzen', 'Decke auf', 'Decke ab']);
+  });
+
+  it('the bubbles of the box are exact and name the straw', () => {
+    expect(strings.en['stable.bubble.boxTidy']).toBe('The box is tidy');
+    expect(strings.de['stable.bubble.boxTidy']).toBe('Die Box ist ordentlich');
+    expect(strings.en['stable.bubble.needsBedding']).toMatch(/straw/i);
+    expect(strings.de['stable.bubble.needsBedding']).toMatch(/Stroh/);
   });
 });

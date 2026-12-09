@@ -35,4 +35,13 @@ class FakeOffscreenCanvas {
 /** Installs the double as OffscreenCanvas (the adapters use it when there is no document). */
 export function installFakeCanvas() {
   globalThis.OffscreenCanvas = FakeOffscreenCanvas;
+  // jsdom has a document but no 2D context: its canvases draw into the same double
+  const jsdomCanvas = globalThis.HTMLCanvasElement?.prototype;
+  if (jsdomCanvas) {
+    const contexts = new WeakMap();
+    jsdomCanvas.getContext = function getContext() {
+      if (!contexts.has(this)) contexts.set(this, fakeContext());
+      return contexts.get(this);
+    };
+  }
 }

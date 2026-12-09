@@ -126,8 +126,7 @@ Text nennt weder Name noch Box (Regel 26).
   Durst, Sauberkeit und „verschwitzt" offen, seine Box ist schmutzig, und die Grenze für Extras ist
   wieder frei (Regel 14). (Nachweis: `riding-unit.test.js` › „a finished course ride opens the four
   needs and dirties the box"; `ride-session.test.js` › „riding unit with the real service" › „a
-  finished course ride opens the needs of the horse"; Smoke `courses.spec.js` › „a complete ride of
-  course 1")
+  finished course ride opens the needs of the horse"; Smoke `courses.spec.js` › „a whole ride ends on the results screen; the result is saved and read back")
 - [x] Im freien Modus gilt dasselbe, sobald die reine Reitzeit der Reiteinheit die Mindest-Reitzeit
   erreicht (Spielwert, Richtwert 45 Sekunden) (Regel 14). (Nachweis: `riding-unit.test.js` › „riding
   time counts: below the limit nothing opens, at the limit it does", „time without a finished course
@@ -145,10 +144,10 @@ Text nennt weder Name noch Box (Regel 26).
   vier Bedürfnisse beim nächsten Start offen, die Box ist schmutzig und die Grenze für Extras frei
   (Regel 14). (Nachweis: `riding-unit.test.js` › „the needs are saved at once and a reload does not
   change them back", „a reload mid-ride forgets the time but keeps what was opened"; Smoke
-  `courses.spec.js` › „a complete ride of course 1" (nach `page.reload()`))
+  `courses.spec.js` › „a whole ride ends on the results screen; the result is saved and read back" (nach `page.reload()`))
 - [x] Bedürfnisse entstehen nur beim gerittenen Pferd. Der Zustand aller anderen Pferde bleibt
   unverändert (Regel 14). (Nachweis: `riding-unit.test.js` › „only the ridden horse changes"; Smoke
-  `courses.spec.js` › „a complete ride of course 1" (nur Box 1 im Stall))
+  `courses.spec.js` › „a whole ride ends on the results screen; the result is saved and read back" (nur Box 1 im Stall))
 - [x] Eine Reiteinheit ohne beendeten Ritt, deren reine Reitzeit unter der Mindest-Reitzeit bleibt,
   ändert an Bedürfnissen, Box und Extras nichts (Regel 14). (Nachweis: `riding-unit.test.js` ›
   „leaving to the menu after less than the minimum time changes nothing"; `ride-session.test.js` ›
@@ -178,12 +177,12 @@ Text nennt weder Name noch Box (Regel 26).
 ### Reine Reitzeit und Reiteinheit
 - [x] Zur reinen Reitzeit zählt die Zeit, in der geritten werden kann: Vorstart nach „Los",
   Parcours-Ritt und freier Modus (Regel 14). (Nachweis: `ride-session.test.js` › „reports every step
-  of a free ride", „reports the steps of a course ride from the pre-start phase on"; Smoke
-  `courses.spec.js` › „pre-start, HUD and pause in a course")
+  of a free ride", „reports the steps of a course ride from the pre-start phase on";
+  `ride-screen.test.js` › „starts in the pre-start phase: horse in halt, riding time counts from the first frame")
 - [x] Nicht zur reinen Reitzeit zählen: Pause, Vorstart-Karte, Ergebnisanzeige, Parcours-Auswahl und
-  Zeit, in der die App im Hintergrund ist (Regel 14). (Nachweis: Smoke `courses.spec.js` ›
-  „pre-start, HUD and pause in a course" (Vorstart-Karte, verdeckter Tab, Pause, Parcours-Auswahl
-  ohne Zeitzuwachs); `ride-session.test.js` › „reports nothing after the end of the ride (results
+  Zeit, in der die App im Hintergrund ist (Regel 14). (Nachweis: `ride-screen.test.js` ›
+  „a hidden browser tab pauses the ride; paused frames add no riding time", „paused with Esc: no riding time counts";
+  `riding-unit.test.js` › „ends at the screen …" (Parcours-Auswahl ohne Zeitzuwachs); `ride-session.test.js` › „reports nothing after the end of the ride (results
   screen)")
 - [x] Die reine Reitzeit summiert sich über alle Ritte (beendet oder abgebrochen) und den freien
   Modus derselben Reiteinheit. Beispiel: Zwei abgebrochene Ritte, die zusammen die Mindest-Reitzeit
@@ -200,7 +199,7 @@ Text nennt weder Name noch Box (Regel 26).
   erhalten und zählt weiter. Beispiel beim Richtwert 45 Sekunden: 30 Sekunden freier Modus, „Neu
   starten", weitere 15 Sekunden freier Modus lassen die Bedürfnisse entstehen (Regel 14, SRT-Regel
   39). (Nachweis: `ride-session.test.js` › „restarting the session keeps the unit and its time";
-  Smoke `courses.spec.js` › „pre-start, HUD and pause in a course" („Start again"))
+  `ride-screen.test.js` › „restart puts the horse back at the start pose and continues")
 - [x] „Nochmal" in der Ergebnisanzeige beendet die Reiteinheit nicht: Der nächste Ritt gehört zur
   selben Reiteinheit und ändert den Zustand des Pferdes nicht noch einmal (Regel 14, SRT-Regel 35).
   (Nachweis: `riding-unit.test.js` › „care given between two finished rides of one unit stays";
@@ -211,13 +210,12 @@ Text nennt weder Name noch Box (Regel 26).
   Beispiel beim Richtwert 45 Sekunden: 30 Sekunden freier Modus, zurück ins Hauptmenü, wieder 30
   Sekunden freier Modus lassen keine Bedürfnisse entstehen (Regel 14). (Nachweis:
   `riding-unit.test.js` › „ends at the screen …", „time before the menu does not count for a later
-  unit", „the stable ends the unit as well"; Smoke `courses.spec.js` › „pre-start, HUD and pause in
-  a course" (zurück ins Hauptmenü beendet die Reiteinheit))
+  unit", „the stable ends the unit as well"; `ride-screen.test.js` › „"To menu" leaves for the menu; settings and help are pushed over the pause")
 - [x] Wird die App während des Reitens geschlossen oder neu geladen, bleiben schon entstandene
   Bedürfnisse bestehen. Waren noch keine entstanden, sind Bedürfnisse, Box und Extras danach
   unverändert (Regel 14). (Nachweis: `riding-unit.test.js` › „reloading (a new unit on the same
   store) starts without time or unit", „a reload mid-ride forgets the time but keeps what was
-  opened"; Smoke `courses.spec.js` › „a complete ride of course 1" (Neuladen))
+  opened"; Smoke `courses.spec.js` › „a whole ride ends on the results screen; the result is saved and read back" (Neuladen))
 - [x] Das Konzept des Springreiten-Trainers nennt bei seinen Begriffen einen Verweis auf
   „Reiteinheit" und „reine Reitzeit" im Stall-Konzept. Der Begriff „Ritt" steht dort unverändert
   (Regel 14). (Nachweis: `docs/features/springreiten-trainer/concept.md`, Tabelle „Begriffe", Zeile
@@ -236,7 +234,7 @@ Text nennt weder Name noch Box (Regel 26).
 - [x] Eine neue Bestleistung merkt sich, mit welchem Pferd sie geritten wurde. Das ist gespeichert
   und nach dem Neuladen vorhanden (Regeln 31, 32). (Nachweis: `progress.test.js` › „stores the box
   of the horse with a new best"; `ride-session.test.js` › „saves the box of the selected horse with
-  a new best and reports it"; Smoke `courses.spec.js` › „a complete ride of course 1" (`horseBox` 1,
+  a new best and reports it"; Smoke `courses.spec.js` › „a whole ride ends on the results screen; the result is saved and read back" (`horseBox` 1,
   auch nach dem Neuladen))
 - [x] Überbietet ein anderes Pferd eine Bestleistung, gehört sie danach diesem Pferd. Ein beendeter
   Ritt, der keine neue Bestleistung ist, ändert das gemerkte Pferd nicht (Regel 31). (Nachweis:
@@ -265,7 +263,7 @@ Text nennt weder Name noch Box (Regel 26).
   erfüllt gespeichert, und der Einzug in genau diese Box steht an (Regeln 25, 32). (Nachweis:
   `ride-session.test.js` › „a first course 1 ride notes box 2 and reports it with the ride, not as a
   command", „the notes are in the store at once (saved, not only in memory)"; Smoke
-  `courses.spec.js` › „a complete ride of course 1" (`metBoxes` enthält 2))
+  `courses.spec.js` › „a whole ride ends on the results screen; the result is saved and read back" (`metBoxes` enthält 2))
 - [x] In diesem Fall melden die Angaben der Ergebnisanzeige dieses Ritts das neue Pferd. Ein
   Ereignis für eine Einblendung gibt es dafür nicht (Regel 26). (Nachweis: `ride-session.test.js` ›
   „a first course 1 ride notes box 2 and reports it with the ride, not as a command";
@@ -309,11 +307,10 @@ Text nennt weder Name noch Box (Regel 26).
   Reiten erfüllte Einzugs-Bedingung keine Ankündigung: keine Einblendung beim Reiten und keine Zeile
   in der Ergebnisanzeige (Regel 26). (Nachweis: `newHorses` wird in `src/adapters` nirgends
   ausgewertet, i18n und `courses/screens.js` unverändert (`git diff`); Smoke `courses.spec.js` › „a
-  complete ride of course 1" mit unveränderten Erwartungen an die Ergebnisanzeige grün)
+  whole ride ends on the results screen; the result is saved and read back" mit unveränderten Erwartungen an die Ergebnisanzeige grün)
 - [x] Solange der Stall noch nicht sichtbar ist, geht dabei nichts verloren: Eine beim Reiten
   erfüllte Einzugs-Bedingung bleibt als erfüllt gespeichert, und ihr Einzug steht auch nach dem
-  Neuladen weiter an (Regeln 25, 26, 32). (Nachweis: Smoke `courses.spec.js` › „a complete ride of
-  course 1" (nach dem Neuladen `metBoxes` enthält 2, Stall nur mit Box 1, Einzug steht an);
+  Neuladen weiter an (Regeln 25, 26, 32). (Nachweis: Smoke `courses.spec.js` › „a whole ride ends on the results screen; the result is saved and read back" (nach dem Neuladen `metBoxes` enthält 2, Stall nur mit Box 1, Einzug steht an);
   `ride-session.test.js` › „the notes are in the store at once (saved, not only in memory)")
 
 ### Bestehendes bleibt

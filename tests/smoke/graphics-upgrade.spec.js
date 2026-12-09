@@ -32,12 +32,10 @@ const FAST = { dt: 1 / 60, repeat: 30 };
 const debugBox = (page) => page.locator('[data-hud="debug"]');
 const setFeed = (page, feed) => page.evaluate((f) => window.__zhfTest.setFrameFeed(f), feed);
 
-test('a first start without a saved level is automatic at low', async ({ page, browserName }) => {
-  await openGameMenu(page, test, browserName);
-  expect(await storeSection(page, 'settings')).toMatchObject(AUTO_LOW);
-  expect((await startFreeRide(page)).graphicsLevel).toBe('low');
-});
-
+// Why not a unit test: the real engine climbs from the frame feed and compiles the medium level on
+// a real WebGL context, and the debug box shows the engine's real diagnostics. The first start at
+// "automatic, low" is unit-tested in settings-schema.test.js and the level of the next start in
+// graphics-scenes.spec.js (the engine starts at the saved level).
 test('fast frames: low → medium, saved, the debug box says why, still steerable', async ({
   page,
   browserName,
@@ -68,7 +66,7 @@ test('fast frames: low → medium, saved, the debug box says why, still steerabl
     timeout: 60_000,
   });
 
-  // still steerable, and the reached level is the one of the next start
+  // still steerable
   const keys = createKeys(page);
   const startZ = (await rideState(page)).horse.z;
   await keys.set('w', true);
@@ -77,8 +75,5 @@ test('fast frames: low → medium, saved, the debug box says why, still steerabl
     timeout: 45_000,
   });
   await keys.releaseAll();
-  await page.reload();
-  await page.locator('[data-screen="menu"]').waitFor();
-  expect((await startFreeRide(page)).graphicsLevel).toBe('medium');
   expect(watch.errors).toEqual([]);
 });

@@ -155,3 +155,11 @@ Je Kriterium des Tickets in Reihenfolge (Nummer im Abschnitt → Nachweis):
 
 Ticket-Gate mit `stable-help.spec.js`, `help.spec.js`, `colors.spec.js`, `stable.spec.js`: 80 Tests grün in 5,7 min (ohne `@variant`).
 Einzelne Tests in `stable-help.spec.js`: 3 bis 22 s, der Test mit Einzug (H4) und die Läufe Trockenführen/Abspritzen (H9) am längsten.
+
+## Nachtrag 2026-12-08: Browser-Tests nur für das, was kein Unit-Test belegt
+In `stable-help.spec.js` und `help.spec.js` bleiben nur echtes Layout, echte Tasten und Touch-Geräte,
+das „?" gegen die 3D-Stellen, echtes Neuladen mit localStorage und der Weg über mehrere Bildschirme.
+H3, H4, H6, H9 (Läufe), H11, H12, H13, H14 und M1, M2, M4 sowie die Zeilen- und Textprüfungen von H1/H2
+sind Unit-Tests: `help-panel.test.js`, `controls-help.test.js`, `stable-help.test.js`,
+`stable-hud.test.js`, `stable-flow.test.js`, `stable-save.test.js`, `settings-service.test.js`,
+`progress-service.test.js`, `profile/register.test.js`. Die Nachweise im Ticket nennen die Tests.

@@ -97,6 +97,7 @@ describe('the tour', () => {
       'close-3',
       'saddle-3',
       'unsaddle-3',
+      'close-4',
       'groom-2',
       'drywalk-2',
       'wash-6',

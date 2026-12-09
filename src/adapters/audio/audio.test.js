@@ -412,6 +412,16 @@ describe('stable sounds', () => {
         expect(nodesAfter(audio)).toBeGreaterThan(0);
       });
 
+      it.each([{ sfxMuted: true }, { sfxVolume: 0 }])(
+        'created with %j it drops the sound without nodes or count',
+        (settings) => {
+          const audio = make(settings);
+          audio.unlock();
+          expect(nodesAfter(audio)).toBe(0);
+          expect(audio.getState().sfxCounts[name]).toBe(0);
+        },
+      );
+
       it('ends at the effects channel, which the effects volume changes at once', () => {
         const audio = make({ sfxVolume: 1 });
         audio.unlock();
@@ -645,6 +655,8 @@ describe('stable ambience', () => {
       const bus = buses().at(-1);
       off();
       expect(audio.getState().ambiencePlaying).toBe(false);
+      // the stable stays wanted while it is silent
+      expect(audio.getState().ambience).toBe('stable');
       vi.advanceTimersByTime(1000);
       expect(bus.disconnected).toBe(true);
       on();
@@ -672,7 +684,9 @@ describe('stable ambience', () => {
     const nodes = ctxOf().nodes.length;
     const [bus] = buses();
     audio.setVolumes({ musicVolume: 0.1 });
+    audio.setVolumes({ musicVolume: 0 });
     audio.setVolumes({ musicMuted: true });
+    expect(audio.getState()).toMatchObject({ ambience: 'stable', ambiencePlaying: true });
     audio.setVolumes({ musicMuted: false });
     expect(ctxOf().nodes.length).toBe(nodes);
     expect(buses()).toEqual([bus]);

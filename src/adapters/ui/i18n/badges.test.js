@@ -33,6 +33,7 @@ describe('badge texts', () => {
     for (const id of ['oxerPro', 'comboPro']) {
       const key = BADGES.find((b) => b.id === id).conditionKey;
       expect(strings.de[key], `de ${id}`).toMatch(/im Parcours.*Ziel/);
+      expect(strings.de[key], `de ${id}`).toContain('Komm ins Ziel');
       expect(strings.en[key], `en ${id}`).toMatch(/in a course.*finish/);
     }
   });

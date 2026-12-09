@@ -209,7 +209,9 @@ Prüfung:
   Bedürfnissen und nasses Fell nach dem Abspritzen, das danach sichtbar trocknet (Regeln 15, 22;
   Nachweis: Smoke stable-harness.spec.js mit Bildern der Tour, Sicht-Prüfung im QA).
 - [x] Die Tour der Prüf-Seite ist um Trockenführen, Abspritzen mit Trocknen und den Einzug eines
-  Pferdes in eine dafür frei gemachte Box ergänzt (Regel 9; Nachweis: Smoke stable-harness.spec.js).
+  Pferdes in eine dafür frei gemachte Box ergänzt (Regel 9; Nachweis: Unit render-harness-screen.test.js
+  „dry walk, wash, the drying horse, the free box, the move-in and the whole roster again“, Smoke
+  stable-harness.spec.js für die echten Bilder).
 
 Kreuzprüfungen mit der Ausstattung aus STA-025b:
 - [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): In den Abläufen
@@ -239,7 +241,10 @@ Kreuzprüfungen mit der Ausstattung aus STA-025b:
   der Gassenansicht von Box 8 mit einem langen, schnellen Flug.
 - Beim Abspritzen sieht das Kind meist die Kruppe des Pferdes; Kopf und Flanke zur Kamera zu drehen
   ist Geschmackssache (Tablet-Prüfung durch Zoe).
-- `tests/smoke/stable-harness.spec.js` prüft die Abläufe nur auf „Mittel" und „Hoch".
+- `tests/smoke/stable-harness.spec.js` prüft die Abläufe nur auf „Mittel" und „Hoch" (Ankommen in
+  echten Bildern, Bilder der Tour). Den Stand während der Abläufe (Trockenführen, Abspritzen, Einzug,
+  freie Box) belegt seit 2026-12-08 `render-harness-screen.test.js` „dry walk, wash, the drying
+  horse, the free box, the move-in and the whole roster again".
 - Das Aussehen des nassen Fells, des Strahls und der Blende, sowie der Eindruck der Folge-Kamera
   beurteilt Zoe am echten Gerät (Tablet).
 - Tests X1 und X3 prüfen Strecken gegen Quader (AABB) von `decorParts` und `stableParts`; Teile

@@ -84,6 +84,8 @@ describe('view', () => {
       z: FREE_LAYOUT.startPose.z,
       heading: FREE_LAYOUT.startPose.heading,
       speed: 0,
+      gait: 'halt',
+      gallop: false,
     });
     expect(rails.get('f1')).toEqual([true]);
     expect(aid).toBeNull();
@@ -505,6 +507,15 @@ describe('restart', () => {
     expect(out.commands).toEqual([{ type: 'resetTouchGallop' }]);
     expect(restarts).toBe(before + 1);
     expect(session.view.horse).toMatchObject({ x: start.x, z: start.z, speed: 0 });
+  });
+
+  it('never asks for the start signal: it belongs to "Go" on the pre-start card', () => {
+    const { session } = setup({ mode: createCourseMode({ courseId: 1 }) });
+    const all = run(session, { throttle: 1 }, { maxT: 3 });
+    all.commands.push(...session.restart().commands);
+    all.commands.push(...run(session, { throttle: 1 }, { maxT: 1 }).commands);
+    const sounds = ofType(all.commands, 'sound').map((c) => c.name);
+    expect(sounds).not.toContain('startSignal');
   });
 
   it('starts a fresh course run', () => {

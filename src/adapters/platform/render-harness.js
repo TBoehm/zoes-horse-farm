@@ -159,6 +159,8 @@ export const HARNESS_STEPS = Object.freeze([
   'close-3',
   'saddle-3',
   'unsaddle-3',
+  // STA-024: the mucked box 4 (its front hides the bedding in the aisle), so all three states show
+  'close-4',
   // STA-024: the grooming of the horse in box 2, one tool after the other
   'groom-2',
   // STA-013b: the runs and the roster around them

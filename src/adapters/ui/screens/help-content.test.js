@@ -104,6 +104,23 @@ describe('stable help content (STA-023)', () => {
     expect(STABLE_KEYBOARD_ROWS[0].textKey).not.toBe(STABLE_TOUCH_ROWS[0].textKey);
   });
 
+  it('each row uses the text key derived from its id and input type', () => {
+    expect(STABLE_KEYBOARD_ROWS.map((r) => r.textKey)).toEqual([
+      'help.stable.kb.boxes',
+      'help.stable.kb.open',
+      'help.stable.kb.items',
+      'help.stable.kb.pet',
+      'help.stable.ride',
+    ]);
+    expect(STABLE_TOUCH_ROWS.map((r) => r.textKey)).toEqual([
+      'help.stable.touch.boxes',
+      'help.stable.touch.open',
+      'help.stable.touch.items',
+      'help.stable.touch.pet',
+      'help.stable.ride',
+    ]);
+  });
+
   it('rowsFor picks the section, riding by default', () => {
     expect(rowsFor('keyboard', 'stable')).toBe(STABLE_KEYBOARD_ROWS);
     expect(rowsFor('touch', 'stable')).toBe(STABLE_TOUCH_ROWS);

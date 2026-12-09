@@ -33,6 +33,29 @@ describe('graphics settings fields (rule 4)', () => {
   });
 });
 
+describe('settings defaults and fallbacks of the ride (SRT-002, SRT-003)', () => {
+  it('the jump aid is on in free riding and off in courses', () => {
+    expect(settings.defaults({})).toMatchObject({ aidFree: true, aidCourse: false });
+  });
+
+  it('invalid graphics and camera values fall back without a crash', () => {
+    expect(
+      settings.sanitize({ graphicsLevel: 'ultra', graphicsAuto: 'maybe', camera: 'sideways' }, {}),
+    ).toMatchObject({ graphicsAuto: true, graphicsLevel: 'low', camera: 'follow' });
+  });
+
+  it('a manual choice (automatic off, level medium) is kept', () => {
+    expect(settings.sanitize({ graphicsAuto: false, graphicsLevel: 'medium' }, {})).toMatchObject({
+      graphicsAuto: false,
+      graphicsLevel: 'medium',
+    });
+  });
+
+  it('a save without a graphics level starts at low', () => {
+    expect(settings.sanitize({ lang: 'de' }, {}).graphicsLevel).toBe('low');
+  });
+});
+
 describe('sound settings fields', () => {
   it('default to half volume, not muted', () => {
     const defaults = settings.defaults({});

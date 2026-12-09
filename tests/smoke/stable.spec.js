@@ -1,7 +1,10 @@
 // STA-016a in the browser: the stable screen that replaces "My horse" (docs/specs/pferdestall/
 // STA-016a-stall-bildschirm.md). The tests read the screen through `__zhfTest.stable()` and wait for
 // `settled`, never for fixed times. Chromium only (WebGL, CDP touch). The layout, the plans of the
-// buttons, the reactions and the signs are unit-tested next to their files.
+// buttons, the reactions and the signs are unit-tested next to their files, the flows, keys,
+// languages and failures of the screen in src/adapters/ui/screens/stable/stable-screen.test.js.
+// Only what a unit test cannot prove stays here: real pixels, layout, input devices, GPU memory,
+// several screens end to end and saving across a reload. Each test says why.
 import { expect, test } from '@playwright/test';
 import { contrastRatio } from '../support/color.js';
 import {
@@ -12,8 +15,6 @@ import {
   openGame,
   openGameMenu,
   screenName,
-  setTabHidden,
-  sfxCounts,
   startFreeRide,
   storeSection,
   waitForRide,
@@ -74,31 +75,12 @@ const singleSave = (settings = {}) => ({
 // --- helpers -----------------------------------------------------------------------------------
 
 const snap = (page) => page.evaluate(() => window.__zhfTest.stable());
-// the buttons of the stable itself; fixed files of later tickets add their own (ride choice, "?")
-const OWN_IDS = [
-  'back',
-  'prev',
-  'next',
-  'feed',
-  'groom',
-  'pet',
-  'box',
-  'afterRide',
-  'looks',
-  'ride',
-];
-const ownIds = (snapshot) => snapshot.buttons.map((b) => b.id).filter((id) => OWN_IDS.includes(id));
 const button = (snapshot, id) => snapshot.buttons.find((b) => b.id === id);
 const settled = (page) =>
   page.waitForFunction(() => window.__zhfTest.stable()?.settled === true, null, WAIT);
 const viewIs = (page, view) =>
   page.waitForFunction((v) => window.__zhfTest.stable()?.view === v, view, WAIT);
 const press = (page, id) => page.locator(`[data-stable-button="${id}"]`).click();
-/** Presses Enter on the page, not on a button that kept the focus (Enter would press it). */
-const pressEnter = async (page) => {
-  await page.evaluate(() => document.activeElement?.blur());
-  await page.keyboard.press('Enter');
-};
 const boxIs = (page, box) =>
   page.waitForFunction((b) => window.__zhfTest.stable()?.box === b, box, WAIT);
 const centreOf = (rect) => ({ x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 });
@@ -212,28 +194,6 @@ async function leaveByBack(page) {
   await page.locator('[data-screen="menu"]').waitFor();
 }
 
-/**
- * Resolves when the screen logs that its own scene switch was given up (the switch of the hook
- * before it fails first, then the screen's own waits for the picture once more).
- */
-const gaveUp = (page, text) =>
-  page.waitForEvent('console', {
-    predicate: (msg) => msg.text().includes(text),
-    timeout: 90_000,
-  });
-
-/**
- * The main menu with an engine: it is built on the first visit of the stable or the ride, and the
- * scene hook needs it, so the stable is opened and left once.
- */
-async function engineInMenu(page, test, browserName) {
-  await openGameMenu(page, test, browserName, { save: singleSave() });
-  await page.locator('[data-entry="stable"]').click();
-  await settled(page);
-  await leaveByBack(page);
-  await page.waitForFunction(() => window.__zhfTest.scene()?.kind === 'arena', null, WAIT);
-}
-
 const rectsOverlap = (a, b) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
@@ -269,19 +229,17 @@ const rgbToHex = (rgb) => {
 // --- menu and entry ----------------------------------------------------------------------------
 
 test.describe('entry from the menu', () => {
-  test('"Stable" is the third entry, there is no "My horse", and the stable opens behind a veil', async ({
+  // Browser only: the veil is checked in every frame with the real engine (it covers from the first
+  // moment and hides only once the engine's scene is 'stable' and a frame of it was drawn), the
+  // engine owns exactly one canvas, and a real run logs no console errors. The order of the entries
+  // is proven by profile.spec.js, the veil logic by stable-screen.test.js.
+  test('the stable opens behind a veil and never shows half built, on one canvas', async ({
     page,
     browserName,
   }) => {
     test.setTimeout(150_000);
     const watch = watchPage(page);
     await openGameMenu(page, test, browserName, { save: singleSave() });
-    const ids = await page
-      .locator('[data-screen="menu"] [data-entry]')
-      .evaluateAll((nodes) => nodes.map((n) => n.dataset.entry));
-    expect(ids).toEqual(['courses', 'free', 'stable', 'badges', 'help', 'settings']);
-    expect(ids).not.toContain('horse');
-    await expect(page.locator('[data-entry="stable"]')).toHaveText(/Stable/);
     // the veil is there in the very first moment; the stable never shows half built
     const veilAtOnce = await page.evaluate(() => {
       window.__halfBuilt = false;
@@ -305,76 +263,17 @@ test.describe('entry from the menu', () => {
     await expect(page.locator('[data-overlay="veil"]')).toBeHidden();
     expect(await page.evaluate(() => window.__halfBuilt)).toBe(false);
     expect(await screenName(page)).toBe('stable');
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('the aisle stands in front of the selected box and shows the horses', async ({ page }) => {
-    await openStable(page, { save: stableSave({ selectedBox: 3 }) });
-    const s = await snap(page);
-    expect(s).toMatchObject({ view: 'aisle', box: 3, veil: false, lost: false });
-    expect(s.horses.map((h) => h.box)).toEqual([1, 3, 4]);
-    expect(s.horses.map((h) => h.name)).toEqual(['Blitz', 'Sturm', 'Cloud']);
-    expect(s.horses.find((h) => h.box === 1).size).toBe('horse');
-    expect(s.horses.find((h) => h.box === 3).size).toBe('pony');
-    expect(s.boxes).toHaveLength(8);
-    expect(s.boxes.every((b) => b.front === true)).toBe(true);
     expect(await page.locator('canvas.scene-canvas').count()).toBe(1);
-  });
-
-  test('a new name shows in the greeting of the menu', async ({ page }) => {
-    await openStable(page, { save: singleSave() });
-    await openClose(page);
-    await press(page, 'looks');
-    await viewIs(page, 'editor');
-    await page.locator('[data-field="horseName"]').fill('Donner');
-    await expect
-      .poll(async () => (await storeSection(page, 'stable')).horses[1].name)
-      .toBe('Donner');
-    await press(page, 'editorBack');
-    await viewIs(page, 'close');
-    await press(page, 'back');
-    await viewIs(page, 'aisle');
-    await leaveByBack(page);
-    await expect(page.locator('[data-field="greeting"]')).toContainText('Donner');
+    expect(watch.errors).toEqual([]);
   });
 });
 
 // --- the aisle ---------------------------------------------------------------------------------
 
 test.describe('the aisle', () => {
-  test('arrows and arrow keys glide box by box, also to free ones; box 1 and box 8 end the row', async ({
-    page,
-  }) => {
-    test.setTimeout(180_000);
-    await openStable(page, { save: singleSave() });
-    let s = await snap(page);
-    expect(s.box).toBe(1);
-    expect(button(s, 'prev').disabled).toBe(true);
-    expect(button(s, 'next').disabled).toBe(false);
-    await page.keyboard.press('ArrowLeft'); // does nothing on box 1
-    await settled(page);
-    expect((await snap(page)).box).toBe(1);
-    await press(page, 'next');
-    await page.waitForFunction(() => window.__zhfTest.stable()?.box === 2, null, WAIT);
-    await settled(page);
-    s = await snap(page);
-    expect(s.horses.map((h) => h.box)).toEqual([1]); // box 2 is free
-    for (let box = 3; box <= 8; box++) {
-      await page.keyboard.press('ArrowRight');
-      await page.waitForFunction((b) => window.__zhfTest.stable()?.box === b, box, WAIT);
-      await settled(page);
-    }
-    s = await snap(page);
-    expect(s.box).toBe(8);
-    expect(button(s, 'next').disabled).toBe(true);
-    expect(button(s, 'prev').disabled).toBe(false);
-    await page.keyboard.press('ArrowRight');
-    await settled(page);
-    expect((await snap(page)).box).toBe(8);
-    await page.keyboard.press('ArrowLeft');
-    await page.waitForFunction(() => window.__zhfTest.stable()?.box === 7, null, WAIT);
-  });
-
+  // Browser only: the centre of each real DOM sign lies inside its name board as the real camera
+  // projects it, also when the text width changes (rename, language). jsdom has no layout. The texts
+  // are proven by box-signs.test.js, i18n/stable.test.js and stable-screen.test.js.
   test('all eight signs sit on their name boards, also after a rename and a language change', async ({
     page,
   }) => {
@@ -391,16 +290,11 @@ test.describe('the aisle', () => {
       expect(pointInQuad(s.anchors.board, centreOf(rect)), `sign of box ${box} on its board`).toBe(
         true,
       );
-      return sign.innerText();
     };
-    const texts = [];
     for (let box = 1; box <= 8; box++) {
       if (box > 1) await walkTo(page, box);
-      texts.push(await onBoard(box));
+      await onBoard(box);
     }
-    expect(texts[0]).toBe('Blitz');
-    expect(texts[3]).toBe('Cloud'); // the default name follows the language
-    expect(texts[7]).toBe('Luna');
     // a rename: the sign shows the new name, still on its board
     await openClose(page, 8);
     await press(page, 'looks');
@@ -414,43 +308,35 @@ test.describe('the aisle', () => {
     await press(page, 'back');
     await viewIs(page, 'aisle');
     await settled(page);
-    expect(await onBoard(8)).toBe('Donner');
-    // a language change while the stable is open: default names follow, all signs stay on board
+    await onBoard(8);
+    // a language change while the stable is open: all signs stay on their boards
     await page.evaluate(() => window.__zhfTest.setLanguage('de'));
-    await expect(page.locator('[data-stable-button="back"]')).toContainText('Zurück');
-    expect(await onBoard(8)).toBe('Donner');
+    await onBoard(8);
     for (let box = 7; box >= 1; box--) {
       await walkTo(page, box);
-      const text = await onBoard(box);
-      if (box === 4) expect(text).toBe('Wolke');
-      if (box === 1) expect(text).toBe('Blitz');
+      await onBoard(box);
     }
   });
 
-  test('a free box shows its condition as a text at the door and leaves its board empty', async ({
-    page,
-  }) => {
+  // Browser only: for each free box the centre of the real DOM sign lies outside the board quad of
+  // the real camera. The texts are proven by box-signs.test.js.
+  test('a free box shows its sign at the door and leaves its board empty', async ({ page }) => {
     test.setTimeout(300_000);
     await openStable(page, { save: stableSave({ selectedBox: 1 }) });
     const FREE = [2, 5, 6, 7, 8];
     for (let box = 1; box <= 8; box++) {
       if (box > 1) await walkTo(page, box);
+      if (!FREE.includes(box)) continue;
       const s = await snap(page);
       const sign = page.locator(`[data-box-sign="${box}"]`);
       await expect(sign).toBeVisible();
       const inBoard = pointInQuad(s.anchors.board, centreOf(await sign.boundingBox()));
-      if (FREE.includes(box)) {
-        expect(inBoard, `free box ${box}: the board stays empty`).toBe(false);
-        expect((await sign.innerText()).length, `condition of box ${box}`).toBeGreaterThan(0);
-        if (box === 2) expect(await sign.innerText()).toMatch(/\d/);
-      } else {
-        expect(inBoard, `box ${box}: the name stands on the board`).toBe(true);
-      }
+      expect(inBoard, `free box ${box}: the board stays empty`).toBe(false);
     }
-    // a condition is a text: no bar, nothing red
-    await expect(page.locator('.box-sign [role="progressbar"], .box-sign progress')).toHaveCount(0);
   });
 
+  // Browser only: real text metrics (scrollWidth against clientWidth at a real viewport with real
+  // fonts); jsdom has no layout.
   for (const [width, height] of [
     [568, 320],
     [1280, 800],
@@ -491,6 +377,9 @@ test.describe('the aisle', () => {
     }
   }
 
+  // Browser only: a real mouse click at a screen point becomes a ray and the 3D box under the pointer
+  // is picked, from another box than the shown one. The Enter key and the flow are proven by
+  // stable-screen.test.js, stable-flow.test.js and stable-pointer.test.js.
   test('one tap opens an occupied box or glides to a free one, whichever box the camera is at', async ({
     page,
   }) => {
@@ -526,17 +415,10 @@ test.describe('the aisle', () => {
     await boxIs(page, 2);
     await settled(page);
     expect((await snap(page)).view).toBe('aisle');
-    // Enter opens an occupied box; on a free one nothing happens
-    await pressEnter(page);
-    await settled(page);
-    expect((await snap(page)).view).toBe('aisle');
-    await walkTo(page, 1);
-    await pressEnter(page);
-    await viewIs(page, 'close');
-    await settled(page);
-    expect((await snap(page)).box).toBe(1);
   });
 
+  // Browser only: the real focus as the browser leaves it after a real mouse click on a button, then
+  // a real Enter key press. Parts are proven by stable-hud.test.js and stable-screen.test.js.
   test('Enter opens the close view after a mouse click on a HUD button (no second press of it)', async ({
     page,
   }) => {
@@ -559,41 +441,11 @@ test.describe('the aisle', () => {
 // --- the close view ----------------------------------------------------------------------------
 
 test.describe('the close view', () => {
-  test('seven action buttons always, the front is off, one symbol per open need', async ({
-    page,
-  }) => {
-    await openStable(page, { save: stableSave({ selectedBox: 1 }) });
-    await openClose(page, 1);
-    const s = await snap(page);
-    const ids = s.buttons.map((b) => b.id);
-    for (const id of ['feed', 'groom', 'pet', 'box', 'afterRide', 'looks', 'ride']) {
-      expect(ids, id).toContain(id);
-    }
-    expect(s.boxes[0].front).toBe(false);
-    expect(s.boxes[2].front).toBe(true);
-    // one symbol per need the screen shows: hunger and thirst once "Feed" can be used; while it
-    // is greyed out (release 2) both are shown as fulfilled (R38, stable-release2.spec.js)
-    const feedOn = !s.buttons.find((b) => b.id === 'feed').disabled;
-    const shown = feedOn ? ['hunger', 'thirst'] : [];
-    expect(s.horses.find((h) => h.box === 1).shown).toEqual(shown);
-    expect(await page.locator('.stable-needs [data-need]').count()).toBe(shown.length);
-    await expect(page.locator('[data-need="hunger"]')).toHaveCount(feedOn ? 1 : 0);
-    await expect(page.locator('[data-need="thirst"]')).toHaveCount(feedOn ? 1 : 0);
-    await expect(page.locator('[data-field="stableName"]')).toHaveText('Blitz');
-    // the front is back in the aisle
-    await press(page, 'back');
-    await viewIs(page, 'aisle');
-    await settled(page);
-    expect((await snap(page)).boxes[0].front).toBe(true);
-  });
-
-  test('no symbols without needs; nothing red, no animation, no exclamation mark', async ({
-    page,
-  }) => {
+  // Browser only: computed styles of the real cascade (no running animation, nothing red). The
+  // texts without "!" are proven by i18n/stable.test.js, the need symbols by stable-hud.test.js.
+  test('nothing red, no animation', async ({ page }) => {
     await openStable(page, { save: singleSave() });
     await openClose(page, 1);
-    expect(await page.locator('.stable-needs [data-need]').count()).toBe(0);
-    expect((await snap(page)).buttons.length).toBeGreaterThanOrEqual(10);
     const problems = await page.evaluate(() => {
       const out = [];
       for (const el of document.querySelectorAll('.stable-root *')) {
@@ -607,15 +459,14 @@ test.describe('the close view', () => {
           const [r, g, b] = [Number(m[1]), Number(m[2]), Number(m[3])];
           if (r > 170 && g < 90 && b < 90) out.push(`red ${prop} on ${el.className}`);
         }
-        if (el.children.length === 0 && el.textContent.includes('!')) {
-          out.push(`"!" in ${el.className}`);
-        }
       }
       return out;
     });
     expect(problems).toEqual([]);
   });
 
+  // Browser only: computed colours and borders of the real cascade (contrast 4.5:1, a solid border
+  // of at least 2 px). The label of Back is proven by stable-hud.test.js.
   test('"Ride" is green with enough contrast, "Back" is light with a border and a label', async ({
     page,
   }) => {
@@ -640,7 +491,6 @@ test.describe('the close view', () => {
       4.5,
     );
     const back = await style('back');
-    expect(back.text).toBe('Back');
     expect(Number.parseFloat(back.border)).toBeGreaterThanOrEqual(2);
     expect(back.borderStyle).toBe('solid');
     const light = back.background.match(/\d+/g).map(Number);
@@ -671,63 +521,16 @@ test.describe('the close view', () => {
     await checkAll('aisle');
   });
 
-  test('arrows change the horse and skip free boxes; with a single horse both are greyed out', async ({
-    page,
-  }) => {
-    await openStable(page, { save: stableSave({ selectedBox: 1 }) });
-    await openClose(page, 1);
-    expect(button(await snap(page), 'prev').disabled).toBe(true);
-    await press(page, 'next');
-    await page.waitForFunction(() => window.__zhfTest.stable()?.box === 3, null, WAIT);
-    await settled(page);
-    expect((await snap(page)).view).toBe('close');
-    await expect(page.locator('[data-field="stableName"]')).toHaveText('Sturm');
-    await page.keyboard.press('ArrowRight');
-    await page.waitForFunction(() => window.__zhfTest.stable()?.box === 4, null, WAIT);
-    await settled(page);
-    expect(button(await snap(page), 'next').disabled).toBe(true);
-    await page.keyboard.press('ArrowLeft');
-    await page.waitForFunction(() => window.__zhfTest.stable()?.box === 3, null, WAIT);
-    await settled(page);
-    // a single horse
-    await page.goto('./?testhooks');
-    await page.evaluate(
-      ([key, data]) => localStorage.setItem(key, JSON.stringify(data)),
-      [
-        SAVE_KEY,
-        {
-          ...singleSave(),
-          version: 1,
-          settings: { ...singleSave().settings, controlsHelpSeen: true },
-        },
-      ],
-    );
-    await page.reload();
-    await page.locator('[data-entry="stable"]').click();
-    await settled(page);
-    await openClose(page, 1);
-    const s = await snap(page);
-    expect(button(s, 'prev').disabled).toBe(true);
-    expect(button(s, 'next').disabled).toBe(true);
-  });
-
-  test('a button that is not available yet is greyed out, dashed, aria-disabled and opens nothing', async ({
-    page,
-  }) => {
+  // Browser only: the dashed border from the real cascade. That a greyed-out button is marked and
+  // opens nothing is proven by stable-hud.test.js and stable-screen.test.js.
+  test('a button that is not available yet has a dashed border', async ({ page }) => {
     await openStable(page, { save: singleSave() });
     await openClose(page, 1);
-    for (const name of ['feed', 'groom', 'box', 'afterRide']) {
-      const id = { feed: 'feed', groom: 'groom', box: 'box', afterRide: 'afterRide' }[name];
-      await page.evaluate((n) => window.__zhfTest.stableUnavailable(n), name);
+    for (const id of ['feed', 'groom', 'box', 'afterRide']) {
+      await page.evaluate((n) => window.__zhfTest.stableUnavailable(n), id);
       const el = page.locator(`[data-stable-button="${id}"]`);
       await expect(el).toHaveAttribute('aria-disabled', 'true');
-      expect(await el.evaluate((node) => getComputedStyle(node).borderTopStyle)).toBe('dashed');
-      await el.click({ force: true }); // aria-disabled: Playwright would wait for it to be enabled
-      await settled(page);
-      const s = await snap(page);
-      expect(s.view, `${id} opens nothing`).toBe('close');
-      expect(s.selection, `${id} selection`).toBeNull();
-      expect(s.run).toBeNull();
+      expect(await el.evaluate((node) => getComputedStyle(node).borderTopStyle), id).toBe('dashed');
     }
   });
 });
@@ -735,52 +538,28 @@ test.describe('the close view', () => {
 // --- petting -----------------------------------------------------------------------------------
 
 test.describe('petting', () => {
-  test('a tap on "Pet" shows the hand, plays one snort, shows a bubble and does not queue', async ({
+  // Browser only: the real layout and projection (the hand starts at the projected pet spot, the
+  // bubble lies inside the window) and the real WebAudio does not fail. The count of snorts, the
+  // queue and the placing of the bubble are proven by stable-screen.test.js and care-runner.test.js.
+  test('a tap on "Pet" puts the hand at the pet spot and the bubble inside the window', async ({
     page,
   }) => {
     test.setTimeout(150_000);
     const watch = watchPage(page);
     await openStable(page, { save: singleSave() });
     await openClose(page, 1);
-    expect((await snap(page)).held).toBe('hand');
-    const before = (await sfxCounts(page)).snort ?? 0;
-    // the bubble never shows before it has its place (not even for one frame at the corner)
-    await page.evaluate(() => {
-      const el = document.querySelector('.stable-bubble');
-      window.__bubbleShownUnplaced = false;
-      new MutationObserver(() => {
-        if (!el.hidden && !el.style.left) window.__bubbleShownUnplaced = true;
-      }).observe(el, { attributes: true, attributeFilter: ['hidden'] });
-    });
     await press(page, 'pet');
     await expect(page.locator('.stable-ghost')).toBeVisible();
     const s = await snap(page);
-    expect(s.settled).toBe(false); // the stroke is in progress
     // the hand starts at the pet spot of the horse (it strokes at most 6 % of the picture around it)
     const hand = centreOf(await page.locator('.stable-ghost').boundingBox());
     expect(Math.hypot(hand.x - s.anchors.pet.x, hand.y - s.anchors.pet.y)).toBeLessThan(40);
     await expect(page.locator('.stable-bubble')).toBeVisible({ timeout: 60_000 });
     const bubble = await page.locator('.stable-bubble').boundingBox();
     expect(inside(bubble, 640, 400)).toBe(true);
-    expect(await page.evaluate(() => window.__bubbleShownUnplaced)).toBe(false);
     await settled(page);
-    expect((await sfxCounts(page)).snort ?? 0).toBe(before + 1);
-    // every tap pets once and starts at once: two more quick taps give exactly two more snorts
-    await press(page, 'pet');
-    await press(page, 'pet');
-    await settled(page);
-    expect((await sfxCounts(page)).snort ?? 0).toBe(before + 3);
     expect((await audioState(page)).failed).toBe(false);
     expect(watch.errors).toEqual([]);
-  });
-
-  test('the hand is in hand after changing the horse', async ({ page }) => {
-    await openStable(page, { save: stableSave({ selectedBox: 1 }) });
-    await openClose(page, 1);
-    await press(page, 'next');
-    await page.waitForFunction(() => window.__zhfTest.stable()?.box === 3, null, WAIT);
-    await settled(page);
-    expect((await snap(page)).held).toBe('hand');
   });
 });
 
@@ -789,6 +568,7 @@ test.describe('petting', () => {
 test.describe('a finger wiping over the stable (touch)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true, isMobile: true });
 
+  // Browser only: real touch scrolling, zoom and text selection as the browser handles a wipe (CDP).
   test('the page does not scroll or zoom, and nothing gets selected', async ({ page }) => {
     test.setTimeout(150_000);
     await openStable(page, { save: stableSave({ selectedBox: 1 }) });
@@ -813,6 +593,9 @@ test.describe('a finger wiping over the stable (touch)', { tag: '@variant' }, ()
     expect((await snap(page)).selection).toBeNull();
   });
 
+  // Browser only: real taps on the touchscreen (HUD buttons, the board in the picture with real
+  // picking, Pet, Look/Name, a coat, the way back). The flows are proven by stable-flow.test.js and
+  // stable-screen.test.js.
   test('the stable can be used with a finger alone', async ({ page }) => {
     test.setTimeout(150_000);
     await openStable(page, { save: stableSave({ selectedBox: 1 }) });
@@ -847,9 +630,10 @@ test.describe('a finger wiping over the stable (touch)', { tag: '@variant' }, ()
 // --- look and name -----------------------------------------------------------------------------
 
 test.describe('"Look/Name"', () => {
-  test('name, seven coats and four markings; changes apply at once and only to this horse', async ({
-    page,
-  }) => {
+  // Browser only: real layout, every button of the editor is at least 44 x 44 px at 640 x 400, and a
+  // real run logs no console errors. The choices, the saving and the name are proven by
+  // appearance-editor.test.js, stable-service.test.js and stable-screen.test.js.
+  test('the buttons of "Look/Name" are big enough', async ({ page }) => {
     test.setTimeout(150_000);
     const watch = watchPage(page);
     await openStable(page, { save: stableSave({ selectedBox: 1 }) });
@@ -857,46 +641,16 @@ test.describe('"Look/Name"', () => {
     await press(page, 'looks');
     await viewIs(page, 'editor');
     await settled(page);
-    // in "Look/Name" the hook lists "Back" and the 7 coat and 4 marking buttons, no help place
-    const COAT_IDS = ['chestnut', 'bay', 'black', 'grey', 'pinto', 'dun', 'palomino'].map(
-      (c) => `coat-${c}`,
-    );
-    const MARKING_IDS = ['none', 'star', 'blaze', 'snip'].map((m) => `marking-${m}`);
     const listed = await snap(page);
-    // later tickets may add buttons (size choice): this ticket's buttons must be contained
-    const listedIds = listed.buttons.map((b) => b.id);
-    for (const id of ['editorBack', ...COAT_IDS, ...MARKING_IDS]) {
-      expect(listedIds, `${id} is listed`).toContain(id);
-    }
+    expect(listed.buttons.length).toBeGreaterThan(0);
     for (const b of listed.buttons) {
-      expect(b.disabled, `${b.id} is not greyed out`).toBe(false);
       expect(b.rect.width, `${b.id} width`).toBeGreaterThanOrEqual(44);
       expect(b.rect.height, `${b.id} height`).toBeGreaterThanOrEqual(44);
     }
-    await expect(page.locator('[data-slot="help"]')).toBeHidden();
-    await expect(page.locator('[data-field="horseName"]')).toHaveValue('Blitz');
-    expect(
-      await page
-        .locator('[data-name="coat"]')
-        .evaluateAll((nodes) => nodes.map((n) => n.dataset.value)),
-    ).toEqual(['chestnut', 'bay', 'black', 'grey', 'pinto', 'dun', 'palomino']);
-    await expect(page.locator('[data-name="marking"]')).toHaveCount(4);
-    await expect(page.locator('[data-name="coat"][data-value="bay"]')).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    await page.locator('[data-name="coat"][data-value="grey"]').click();
-    await page.locator('[data-name="marking"][data-value="blaze"]').click();
-    const stable = await storeSection(page, 'stable');
-    expect(stable.horses[1]).toMatchObject({ coat: 'grey', marking: 'blaze' });
-    expect(stable.horses[3]).toMatchObject({ size: 'pony' });
-    expect(stable.horses[3].coat).not.toBe('grey');
-    // the horse stays visible next to the panel
-    const s = await snap(page);
-    expect(s.horses.find((h) => h.box === 1)).toBeTruthy();
     expect(watch.errors).toEqual([]);
   });
 
+  // Browser only: reads the pixels of the real WebGL canvas.
   test('a change of the coat shows on the horse in the box at once', async ({ page }) => {
     test.setTimeout(150_000);
     await openStable(page, { save: singleSave() });
@@ -917,83 +671,13 @@ test.describe('"Look/Name"', () => {
     expect(light - dark, 'a palomino is clearly brighter').toBeGreaterThan(0.2);
     expect(await brightnessWith('black')).toBeLessThan(0.25); // and back again
   });
-
-  test('a language change while the editor is open changes its texts and the buttons', async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    await openStable(page, { save: singleSave() });
-    await openClose(page, 1);
-    await press(page, 'looks');
-    await viewIs(page, 'editor');
-    await expect(page.locator('.editor-title')).toContainText('Look');
-    await page.evaluate(() => window.__zhfTest.setLanguage('de'));
-    await expect(page.locator('.editor-title')).toContainText('Aussehen');
-    await page.keyboard.press('Escape');
-    await viewIs(page, 'close');
-    await expect(page.locator('[data-stable-button="pet"]')).toContainText('Streicheln');
-    await expect(page.locator('[data-stable-button="back"]')).toContainText('Zurück');
-  });
-
-  test('name rules: 1 to 16 characters, trimmed; an invalid name keeps the last valid one', async ({
-    page,
-  }) => {
-    await openStable(page, { save: singleSave() });
-    await openClose(page, 1);
-    await press(page, 'looks');
-    await viewIs(page, 'editor');
-    const input = page.locator('[data-field="horseName"]');
-    const name = async () => (await storeSection(page, 'stable')).horses[1].name;
-    await input.fill('  Donner ');
-    await expect.poll(name).toBe('Donner');
-    await input.fill('   ');
-    await input.fill('X'.repeat(17));
-    expect(await name()).toBe('Donner');
-    await input.fill('Y'.repeat(16));
-    await expect.poll(name).toBe('Y'.repeat(16));
-    // arrows and Enter belong to the field while typing
-    await input.fill('Wind');
-    await input.press('ArrowLeft');
-    await input.press('Enter');
-    await settled(page);
-    expect((await snap(page)).view).toBe('editor');
-    // Escape leaves the editor even from the field
-    await input.press('Escape');
-    await viewIs(page, 'close');
-  });
-
-  test('back paths: editor, close view, aisle, menu - by the button and by Escape', async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    await openStable(page, { save: singleSave() });
-    await openClose(page, 1);
-    await press(page, 'looks');
-    await viewIs(page, 'editor');
-    await press(page, 'editorBack');
-    await viewIs(page, 'close');
-    await press(page, 'back');
-    await viewIs(page, 'aisle');
-    await leaveByBack(page);
-    expect(await screenName(page)).toBe('menu');
-    // with Escape all the way
-    await page.locator('[data-entry="stable"]').click();
-    await settled(page);
-    await openClose(page, 1);
-    await press(page, 'looks');
-    await viewIs(page, 'editor');
-    await page.keyboard.press('Escape');
-    await viewIs(page, 'close');
-    await page.keyboard.press('Escape');
-    await viewIs(page, 'aisle');
-    await page.keyboard.press('Escape');
-    await page.locator('[data-screen="menu"]').waitFor();
-  });
 });
 
 test.describe('"Look/Name" on a phone', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
+  // Browser only: the real layout at 568 x 320 (element rects, page scroll, scrolling inside the list,
+  // the projected mouth outside the panel). stable-layout.test.js proves only the planned rects.
   test('only the list scrolls: title, name field, "Back" and the horse stay in view, every button is reachable', async ({
     page,
   }) => {
@@ -1031,35 +715,13 @@ test.describe('"Look/Name" on a phone', { tag: '@variant' }, () => {
   });
 });
 
-// --- ride choice -------------------------------------------------------------------------------
-
-test.describe('"Ride"', () => {
-  test('opens the ride choice with only "Back"; Back and Escape return to the close view of the same horse', async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    await openStable(page, { save: stableSave({ selectedBox: 3 }) });
-    await openClose(page, 3);
-    await press(page, 'ride');
-    await viewIs(page, 'rideChoice');
-    await settled(page);
-    expect(ownIds(await snap(page))).toEqual(['back']);
-    await press(page, 'back');
-    await viewIs(page, 'close');
-    expect((await snap(page)).box).toBe(3);
-    await press(page, 'ride');
-    await viewIs(page, 'rideChoice');
-    await page.keyboard.press('Escape');
-    await viewIs(page, 'close');
-    expect((await snap(page)).box).toBe(3);
-  });
-});
-
 // --- the layout --------------------------------------------------------------------------------
 
 test.describe('layout on a phone (568 x 320)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
+  // Browser only: the real DOM rects of all buttons at 568 x 320 and the real projected anchors of the
+  // animated horse. stable-layout.test.js proves the planned rects.
   test('buttons are big enough, inside the window, apart, and cover neither horse nor places', async ({
     page,
   }) => {
@@ -1115,37 +777,22 @@ test.describe('layout on a phone (568 x 320)', { tag: '@variant' }, () => {
       expect(rectsOverlap(help, b.rect), `help / ${b.id}`).toBe(false);
   });
 
+  // Browser only: the real bounding box of the display with its real text. The text is proven by
+  // fps-display.test.js, the planned rect by stable-layout.test.js.
   test('the frame-rate display sits apart from all buttons', async ({ page }) => {
     await openStable(page, { save: singleSave({ showFps: true }) });
     await openClose(page, 1);
     const fps = page.locator('[data-hud="fps"]');
     await expect(fps).toBeVisible({ timeout: 60_000 });
-    // it shows the frame rate and the graphics level
-    await expect(fps).toContainText(/fps · \S+/);
     const rect = await fps.boundingBox();
     const s = await snap(page);
     for (const b of s.buttons) expect(rectsOverlap(rect, b.rect), `fps / ${b.id}`).toBe(false);
   });
-
-  test('the pony in box 3 is free to see as well: mouth, manger, trough, floor and pet spot', async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    await openStable(page, { save: stableSave({ selectedBox: 3 }) });
-    await openClose(page, 3);
-    const s = await snap(page);
-    expect(s.horses.find((h) => h.box === 3).size).toBe('pony');
-    for (const key of ['mouth', 'manger', 'trough', 'bedding', 'pet']) {
-      const p = s.anchors[key];
-      expect(p, key).toBeTruthy();
-      expect(p.visible, key).toBe(true);
-      expect(p.x >= 0 && p.x <= 568 && p.y >= 0 && p.y <= 320, `${key} on the screen`).toBe(true);
-      for (const b of s.buttons) expect(pointIn(b.rect, p), `${key} under ${b.id}`).toBe(false);
-    }
-  });
 });
 
 // every button shows a symbol and a label that is not cut off (the arrows: accessible name)
+// Browser only: real text metrics (the label against its button at real viewports and fonts);
+// jsdom has no layout. Symbol and label keys are proven by stable-hud.test.js.
 for (const [width, height] of [
   [568, 320],
   [1024, 768],
@@ -1177,7 +824,10 @@ for (const [width, height] of [
 // --- sound -------------------------------------------------------------------------------------
 
 test.describe('sound', () => {
-  test('stable ambience instead of music in every view; the menu tune is back after leaving', async ({
+  // Browser only: the real WebAudio after a real user gesture (the stable ambience plays and the
+  // music does not; after a real way out the menu music is back). Per view, the mute and the
+  // music controls are proven by stable-screen.test.js, audio-wiring.test.js and audio.test.js.
+  test('stable ambience instead of music; the menu tune is back after leaving', async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -1186,52 +836,18 @@ test.describe('sound', () => {
     await expect.poll(async () => (await audioState(page)).ambience).toBe('stable');
     await expect.poll(async () => (await audioState(page)).ambiencePlaying).toBe(true);
     expect((await audioState(page)).musicPlaying).toBe(false);
-    await openClose(page, 1);
-    expect((await audioState(page)).musicPlaying).toBe(false);
-    await press(page, 'looks');
-    await viewIs(page, 'editor');
-    expect((await audioState(page)).musicPlaying).toBe(false);
-    await page.keyboard.press('Escape');
-    await viewIs(page, 'close');
-    await press(page, 'ride');
-    await viewIs(page, 'rideChoice');
-    expect((await audioState(page)).musicPlaying).toBe(false);
-    expect((await audioState(page)).ambience).toBe('stable');
-    await page.keyboard.press('Escape');
-    await viewIs(page, 'close');
-    await press(page, 'back');
-    await viewIs(page, 'aisle');
     await leaveByBack(page);
     await expect.poll(async () => (await audioState(page)).ambience).toBeNull();
     await expect.poll(async () => (await audioState(page)).ambiencePlaying).toBe(false);
     await expect.poll(async () => (await audioState(page)).musicPlaying).toBe(true);
-  });
-
-  test('the ambience follows the mute of the effects: muted, the stable is wanted but silent', async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    await openStable(page, { save: singleSave({ sfxMuted: true }) });
-    await page.locator('body').click({ position: { x: 5, y: 395 } });
-    await expect.poll(async () => (await audioState(page)).unlocked).toBe(true);
-    await expect.poll(async () => (await audioState(page)).ambience).toBe('stable');
-    expect((await audioState(page)).ambiencePlaying).toBe(false);
-  });
-
-  test('the music controls do not change the ambience: music muted and silent, it plays', async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    await openStable(page, { save: singleSave({ musicMuted: true, musicVolume: 0 }) });
-    await page.locator('body').click({ position: { x: 5, y: 395 } });
-    await expect.poll(async () => (await audioState(page)).ambiencePlaying).toBe(true);
-    expect((await audioState(page)).ambience).toBe('stable');
   });
 });
 
 // --- scene switches ----------------------------------------------------------------------------
 
 test.describe('leaving and coming back', () => {
+  // Browser only: several screens end to end with the real engine (stable, menu, free ride and course
+  // ride show the arena canvas, the veil is up during the real switch, no console errors).
   test('the veil stays up until the arena is there; the menu and the ride show the arena', async ({
     page,
   }) => {
@@ -1263,6 +879,7 @@ test.describe('leaving and coming back', () => {
     expect(watch.errors).toEqual([]);
   });
 
+  // Browser only: real GPU memory (geometries, textures) over real screen round trips.
   test('"go menu" from the stable shows the arena; three round trips give the memory back', async ({
     page,
   }) => {
@@ -1288,190 +905,14 @@ test.describe('leaving and coming back', () => {
     expect(last.geometries).toBeLessThanOrEqual(first.geometries);
     expect(last.textures).toBeLessThanOrEqual(first.textures);
   });
-
-  test('the graphics level of the stable is the level of riding, also with a slow frame feed', async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    await openGame(page, {
-      save: { ...singleSave(), settings: { lang: 'en', stableHelpSeen: true, graphicsAuto: true } },
-      query: '',
-    });
-    await page.locator('[data-screen="menu"]').waitFor();
-    await startFreeRide(page);
-    const level = await page.evaluate(() => window.__zhfTest.ride().graphicsLevel ?? null);
-    await page.keyboard.press('Escape');
-    await page.locator('[data-action="quit"]').click();
-    await page.locator('[data-screen="menu"]').waitFor();
-    await page.evaluate(() => window.__zhfTest.setFrameFeed({ dt: 0.2, repeat: 1 }));
-    await page.locator('[data-entry="stable"]').click();
-    await settled(page);
-    expect((await snap(page)).level, 'the stable opens at the level of riding').toBe(level);
-    const frames = (await page.evaluate(() => window.__zhfTest.scene())).frames;
-    await page.waitForFunction((f) => window.__zhfTest.scene().frames >= f + 20, frames, WAIT);
-    await page.evaluate(() => window.__zhfTest.setFrameFeed(null));
-    expect((await snap(page)).level, 'and leaves at the same level').toBe(level);
-    await leaveByBack(page);
-    expect(await storeSection(page, 'settings')).toMatchObject({ graphicsAuto: true });
-    await startFreeRide(page);
-    expect(await page.evaluate(() => window.__zhfTest.ride().graphicsLevel ?? null)).toBe(level);
-  });
 });
 
 // --- crash protection --------------------------------------------------------------------------
 
 test.describe('lost 3D picture', () => {
-  test('a lost context shows the note, the picture comes back with the same view and box', async ({
-    page,
-  }) => {
-    test.setTimeout(180_000);
-    await openStable(page, { save: stableSave({ selectedBox: 3 }) });
-    await openClose(page, 3);
-    const before = await snap(page);
-    expect(await page.evaluate(() => window.__zhfTest.loseContext())).toBe(true);
-    await expect(page.locator('[data-overlay="stable-lost"]')).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('[data-note="graphics-lost"]')).toBeVisible();
-    expect((await snap(page)).lost).toBe(true);
-    await page.evaluate(() => window.__zhfTest.restoreContext());
-    await expect(page.locator('[data-overlay="stable-lost"]')).toBeHidden({ timeout: 60_000 });
-    await settled(page);
-    const after = await snap(page);
-    expect(after.view).toBe(before.view);
-    expect(after.box).toBe(before.box);
-    expect(after.lost).toBe(false);
-  });
-
-  test('without a return the reload button shows after 8 seconds and the veil does not hang', async ({
-    page,
-  }) => {
-    test.setTimeout(180_000);
-    await openStable(page, { save: singleSave() });
-    expect(await page.evaluate(() => window.__zhfTest.loseContext())).toBe(true);
-    await expect(page.locator('[data-action="reload"]')).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('[data-overlay="veil"]')).toBeHidden();
-  });
-
-  test('a loss during loading shows the note instead of the veil; after the return the aisle shows', async ({
-    page,
-    browserName,
-  }) => {
-    test.setTimeout(240_000);
-    await engineInMenu(page, test, browserName);
-    await page.evaluate(() => window.__zhfTest.useScene('stable', { loseContextAt: 'evicted' }));
-    await page.locator('[data-entry="stable"]').click();
-    await expect(page.locator('[data-overlay="stable-lost"]')).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-overlay="veil"]')).toBeHidden();
-    await page.evaluate(() => window.__zhfTest.restoreContext());
-    await settled(page);
-    expect((await snap(page)).view).toBe('aisle');
-  });
-
-  test('a stable that does not come back while loading shows the reload note, and a late return does not bring the veil back', async ({
-    page,
-    browserName,
-  }) => {
-    test.setTimeout(240_000);
-    await engineInMenu(page, test, browserName);
-    await page.evaluate(() => window.__zhfTest.useScene('stable', { loseContextAt: 'evicted' }));
-    const given = gaveUp(page, 'The stable could not be loaded');
-    await page.locator('[data-entry="stable"]').click();
-    await expect(page.locator('[data-action="reload"]')).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-overlay="veil"]')).toBeHidden();
-    // the screen gives up as well; the picture comes back too late: nothing is loading any more,
-    // so the note stays
-    await given;
-    await page.evaluate(() => window.__zhfTest.restoreContext());
-    await page.waitForTimeout(2000);
-    await expect(page.locator('[data-action="reload"]')).toBeVisible();
-    await expect(page.locator('[data-overlay="veil"]')).toBeHidden();
-    expect(await screenName(page)).toBe('stable');
-  });
-
-  test('a loss while the riding ground loads on leaving shows the note instead of the veil; after the return the menu shows the arena', async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    await openStable(page, { save: singleSave() });
-    await page.evaluate(() => {
-      window.__zhfTest.useScene('arena', { loseContextAt: 'evicted' });
-      document.querySelector('[data-stable-button="back"]').click();
-    });
-    await expect(page.locator('[data-overlay="stable-lost"]')).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-overlay="veil"]')).toBeHidden();
-    await page.evaluate(() => window.__zhfTest.restoreContext());
-    await page.locator('[data-screen="menu"]').waitFor({ timeout: 60_000 });
-    await page.waitForFunction(() => window.__zhfTest.scene().kind === 'arena', null, WAIT);
-    await expect(page.locator('[data-action="reload"]')).toHaveCount(0);
-    expect(await screenName(page)).toBe('menu');
-  });
-
-  test('without a return while leaving the reload button shows, the veil does not hang, and a late return keeps it', async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    await openStable(page, { save: singleSave() });
-    const given = gaveUp(page, 'The riding ground could not be loaded');
-    await page.evaluate(() => {
-      window.__zhfTest.useScene('arena', { loseContextAt: 'evicted' });
-      document.querySelector('[data-stable-button="back"]').click();
-    });
-    await expect(page.locator('[data-action="reload"]')).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-overlay="veil"]')).toBeHidden();
-    await given;
-    await page.evaluate(() => window.__zhfTest.restoreContext());
-    await page.waitForTimeout(2000);
-    await expect(page.locator('[data-action="reload"]')).toBeVisible();
-    await expect(page.locator('[data-overlay="veil"]')).toBeHidden();
-  });
-
-  test('automatic graphics: a loss in the foreground saves "Low", "Automatic" stays on', async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    await openStable(page, {
-      save: singleSave({ graphicsAuto: true, graphicsLevel: 'medium' }),
-      query: '&gpubudget=50',
-    });
-    expect((await snap(page)).level).toBe('medium');
-    expect(await page.evaluate(() => window.__zhfTest.loseContext())).toBe(true);
-    await expect
-      .poll(async () => storeSection(page, 'settings'))
-      .toMatchObject({ graphicsAuto: true, graphicsLevel: 'low' });
-    await page.evaluate(() => window.__zhfTest.restoreContext());
-    await expect(page.locator('[data-overlay="stable-lost"]')).toBeHidden({ timeout: 60_000 });
-    await settled(page);
-    expect((await snap(page)).level).toBe('low');
-  });
-
-  test('automatic graphics: a loss in the background changes nothing', async ({ page }) => {
-    test.setTimeout(240_000);
-    await openStable(page, {
-      save: singleSave({ graphicsAuto: true }),
-    });
-    await setTabHidden(page, true);
-    expect(await page.evaluate(() => window.__zhfTest.loseContext())).toBe(true);
-    await page.evaluate(() => window.__zhfTest.restoreContext());
-    await setTabHidden(page, false);
-    await settled(page);
-    expect((await storeSection(page, 'settings')).graphicsAuto).toBe(true);
-    expect((await storeSection(page, 'crashGuard')).hintPending).toBe(false);
-  });
-
-  test('a manual level above "Low" stays after a loss and the note adds the hint', async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    await openStable(page, { save: singleSave({ graphicsAuto: false, graphicsLevel: 'medium' }) });
-    expect(await page.evaluate(() => window.__zhfTest.loseContext())).toBe(true);
-    await expect(page.locator('[data-note="graphics-hint"]')).toBeVisible({ timeout: 30_000 });
-    expect(await storeSection(page, 'settings')).toMatchObject({
-      graphicsAuto: false,
-      graphicsLevel: 'medium',
-    });
-    await page.evaluate(() => window.__zhfTest.restoreContext());
-    await expect(page.locator('[data-overlay="stable-lost"]')).toBeHidden({ timeout: 60_000 });
-  });
-
+  // Browser only: saving and reloading in the browser (the page is closed without beforeunload, a new
+  // browser context starts with the aged save). The decision is proven by crash-guard.test.js, the
+  // marking by stable-screen.test.js.
   test('closing the page hard with the stable open counts as a crash at the next start', async ({
     page,
     browser,
@@ -1503,112 +944,5 @@ test.describe('lost 3D picture', () => {
     expect(guard.rendering).toBe(false);
     expect(guard.lastCrash).toBeTruthy();
     await next.context().close();
-  });
-});
-
-// --- move-in and the test access ---------------------------------------------------------------
-
-test.describe('move-in', () => {
-  test('a met condition with a free box moves a horse in with the defaults and opens the editor', async ({
-    page,
-  }) => {
-    test.setTimeout(180_000);
-    // course 1 is finished and box 2 is noted; the content of STA-022 will ask for the pending
-    // move-ins itself, until then `stableEnter` asks for one
-    const save = {
-      version: 2,
-      stable: {
-        horses: { 1: { name: 'Blitz' } },
-        selectedBox: 1,
-        caredCount: 0,
-        metBoxes: [2],
-        nameAnswered: true,
-      },
-      progress: { unlocked: 2, courses: { 1: { faults: 0, timeCs: 3000, stars: 3 } }, jumps: 10 },
-      settings: { lang: 'en', stableHelpSeen: true },
-    };
-    await openStable(page, { save });
-    expect(await page.evaluate(() => window.__zhfTest.stableEnter('menu', { pending: [2] }))).toBe(
-      true,
-    );
-    await viewIs(page, 'editor');
-    await settled(page);
-    const s = await snap(page);
-    expect(s.horses.map((h) => h.box)).toEqual([1, 2]);
-    const horse = s.horses.find((h) => h.box === 2);
-    expect(horse).toMatchObject({ name: 'Sunny', size: 'pony' });
-    const stored = (await storeSection(page, 'stable')).horses[2];
-    expect(stored).toMatchObject({ size: 'pony', coat: 'palomino', marking: 'blaze' });
-  });
-});
-
-test.describe('the test access', () => {
-  test('settled is false while the camera glides, true when it rests; boxes and horses match the save', async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    await openStable(page, { save: stableSave({ selectedBox: 1 }) });
-    await page.keyboard.press('ArrowRight');
-    const during = await page
-      .waitForFunction(
-        () => {
-          const s = window.__zhfTest.stable();
-          return s && s.box === 2 && s.settled === false ? true : null;
-        },
-        null,
-        { polling: 'raf', timeout: 30_000 },
-      )
-      .catch(() => null);
-    expect(during, 'a glide was observed').not.toBeNull();
-    await settled(page);
-    const s = await snap(page);
-    const save = await storeSection(page, 'stable');
-    expect(s.horses.map((h) => h.box)).toEqual(Object.keys(save.horses).map(Number));
-    expect(s.horses[0]).toMatchObject({ name: 'Blitz', saddled: false, wet: 0, hoof: null });
-    expect(s.boxes.map((b) => b.box)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    expect(s.boxes[0].state).toBe('clean');
-    for (const key of ['sign', 'door', 'manger', 'trough', 'bedding', 'mouth', 'pet']) {
-      expect(s.anchors, key).toHaveProperty(key);
-    }
-    expect(ownIds(s)).toEqual(['back', 'prev', 'next']);
-    for (const b of s.buttons) {
-      expect(b.rect.width).toBeGreaterThan(0);
-      expect(typeof b.disabled).toBe('boolean');
-    }
-  });
-});
-
-// --- language and limits -----------------------------------------------------------------------
-
-test.describe('language and limits', () => {
-  test('German labels in the stable, and the aisle and close view show them', async ({ page }) => {
-    test.setTimeout(150_000);
-    await openGame(page, { save: singleSave({ lang: 'de' }) });
-    await page.locator('[data-screen="menu"]').waitFor();
-    await expect(page.locator('[data-entry="stable"]')).toHaveText(/Stall/);
-    await page.locator('[data-entry="stable"]').click();
-    await settled(page);
-    await expect(page.locator('[data-stable-button="back"]')).toContainText('Zurück');
-    await openClose(page, 1);
-    await expect(page.locator('[data-stable-button="ride"]')).toContainText('Reiten');
-    await expect(page.locator('[data-stable-button="pet"]')).toContainText('Streicheln');
-    await press(page, 'looks');
-    await viewIs(page, 'editor');
-    await expect(page.locator('.editor-title')).toHaveText(/Aussehen|Name/);
-  });
-
-  test('without WebGL there is a note instead of the app, so no "Stable" entry either', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      const original = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
-        if (/webgl/.test(type)) return null;
-        return original.call(this, type, ...rest);
-      };
-    });
-    await page.goto('./');
-    await expect(page.locator('[data-notice="no3d"]')).toBeVisible();
-    await expect(page.locator('[data-entry="stable"]')).toHaveCount(0);
   });
 });

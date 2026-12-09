@@ -110,8 +110,10 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
 - [x] Ist das gewählte Pferd ein Pony, steht in Parcours (Vorstart und Ritt) und im freien Modus ein
   Pony mit seiner Fellfarbe und seinem Abzeichen auf dem Reitplatz; ist es ein Pferd, steht dort ein
   Pferd (Regel 30).
-  (Nachweis: `tests/smoke/ride-pony.spec.js` „free/course: the selected pony is ridden and shown as a
-  pony; box 1 is a horse“ (Vorstart und nach dem Start) und „the pony has the coat of its box“;
+  (Nachweis: `ride-screen.test.js` „free/course: the selected pony is shown and ridden as a pony; box 1
+  is a horse“ und „free/course: the pony has the coat of its box“ (Vorstart und nach dem Start:
+  die Größe bleibt bei allen Bildern); Smoke `ride-pony.spec.js` „free: the pony has the coat of its
+  box (grey is much brighter than black)“ (Bildprobe);
   `ride-screen.js` gibt Fellfarbe, Abzeichen und Größe gemeinsam an `setAppearance`; Abzeichen am
   Pony aus STA-009 `pony-display.test.js`; voller Gate-Lauf grün)
 - [x] Das Pony stoppt frontal vor dem Zaun, ohne dass Kopf, Hals oder Brust durch den Zaun ragen;
@@ -142,8 +144,7 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   stoppen mit Halt und beendetem Galopp, schräg mit unverändertem Tempo entlanggleiten, rückwärts
   von Hindernissen und Zaun aufgehalten werden (SRT-Regeln 9, 24).
   (Nachweis: `src/domain/sim/pony-ride.test.js` „fence stop“ je Größe: frontal mit `fenceStop`,
-  `gallopEnded`, Halt; schräg mit gleichem Tempo; rückwärts an Zaun und Steilsprung; Smoke
-  `ride-pony.spec.js` „the fence stops the pony head-on …“)
+  `gallopEnded`, Halt; schräg mit gleichem Tempo; rückwärts an Zaun und Steilsprung; `ride-session.test.js` „the free ride stops frontally at the fence at the radius of the size“)
 - [x] Absprungzone, Springbarkeit nach Gangart, Grenzen für Winkel und Tempo sowie das Risiko für
   Abwurf und Verweigerung sind für Pony und Pferd gleich: Derselbe Anritt führt zum selben Ergebnis
   (Regel 13).
@@ -175,8 +176,7 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   SRT-Regel 13).
   (Nachweis: `src/adapters/view3d/camera.test.js` „default camera (A10)“: Tier, Sattelzeug und Reiter
   bei 4:3 und 16:9 ganz im Bild, Steilsprung 12 m voraus sichtbar, obere Stange beim Pony so
-  sichtbar wie beim Pferd; `camera-math.test.js` `followFraming`; Smoke „the follow camera sits
-  lower for the pony“)
+  sichtbar wie beim Pferd; `camera-math.test.js` `followFraming`; `camera.test.js` („setSize“: „frames the horse as before; the pony lower by the framing of followFraming“))
 - [x] Die Reiter-Sicht zeigt beim Pony den Blick zwischen den Ohren des Ponys aus der tieferen
   Sitzhöhe. Die Kamera steckt nicht in Kopf, Hals oder Mähne, und das nächste Hindernis ist zu sehen
   (Regel 12, SRT-Regel 14).
@@ -185,8 +185,7 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   die Sitz-Absenkung ± 5 cm tiefer)
 - [x] Das Umschalten zwischen beiden Kameras funktioniert beim Pony wie beim Pferd; die zuletzt
   gewählte Kamera gilt für beide Größen (SRT-Regel 14).
-  (Nachweis: `camera.test.js` „setSize does not change the mode“; Smoke „the camera choice holds for
-  both sizes (C in the pony ride)“)
+  (Nachweis: `camera.test.js` „setSize does not change the mode“; `ride-screen.test.js` „the camera choice holds for both sizes (C in the pony ride)“)
 - [x] Für ein Pferd der Größe Pferd bleibt alles wie bisher: Abstände am Zaun und beim
   Rückwärtsrichten, beide Kameras und alle Ritt-Ergebnisse sind unverändert (Regel 13). (Nachweis:
   `size-tuning.test.js` `tuningForSize('horse') === TUNING`; `camera-math.test.js`
