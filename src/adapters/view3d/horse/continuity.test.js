@@ -737,6 +737,7 @@ describe.each(SIZES)(
     const crossTrot = { kind: 'cross', height: 0.45, speed: 3.0 };
     const crossCanter = { kind: 'cross', height: 0.45, speed: 5.5 };
     // [name, scenario, take-off distance, measured worst step (m/frame), bound (m/frame)]
+    // The cross at trot keeps the bound of before SRT-018 (not 10 % above the new measurement).
     const foreCases = [
       ['vertical 0.7 at 5.8 m/s, last point', vertical, (z) => z.lastPoint, 0.175, 0.193],
       ['vertical 0.7 at 5.8 m/s, 0.3 m too close', vertical, (z) => z.near - 0.3, 0.18, 0.198],

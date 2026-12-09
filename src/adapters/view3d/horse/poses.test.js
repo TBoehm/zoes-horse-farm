@@ -212,7 +212,7 @@ describe('knocked jump poses (rule 23)', () => {
         worst = Math.max(worst, Math.abs(out[0] - prev));
         prev = out[0];
       }
-      expect(worst).toBeLessThanOrEqual(2.5 * frame);
+      expect(worst).toBeLessThanOrEqual(2 * frame + 1e-9);
     });
 
     it('the hooves are at the pole top and the contact offset at the contact, weight 1 or less', () => {

@@ -1447,9 +1447,8 @@ Umsetzung der Lösung aus dem Versuch oben. Alle Werte im Anhang gelten für das
   Steilsprungs 0,7 m): Vorlauf 0,02-0,066 s bestehen, 0,068 s und mehr nicht (zu lang: ein sauberer Sprung
   setzt von einem nicht zurückgehaltenen Huf ab). Die strengere Prüfung „jeder berührende Huf am Fall-Bild“
   scheitert mit 7 Abwürfen des Ponys (Steilsprung 0,85 m bei 6,2 m/s und Selbstsprung): der zurückgehaltene
-  Vorderhuf liegt am Fall-Bild noch zu weit weg. Gewählt 0,058 s (bei der Messung mit dem Fenster von
-  4 Bildern lag das Fenster bei 0,05-0,066 s). Es gibt also nur ein
-  schmales Fenster; der Zielkonflikt ist grundsätzlich (siehe Entscheidungen im Ticket).
+  Vorderhuf liegt am Fall-Bild noch zu weit weg. Gewählt 0,058 s. Bewacht ist nur die obere Grenze;
+  kürzere Vorläufe bis hinunter zu 0,01 s bestehen den Test ebenfalls (siehe Entscheidungen im Ticket).
 - View, Schrittanpassung (`motion.js`, `legs.js`): kein Vorderhuf setzt näher als
   `max(0,4 m, 0,12 s · v)` vor der Stange auf, solange `keepClear` gilt; Grenze folgt einer näheren Stange
   sofort und löst sich mit höchstens 3 m/s.
