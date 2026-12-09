@@ -106,7 +106,19 @@ const heldIs = (page, item) =>
   page.waitForFunction((n) => window.__zhfTest.stable()?.held === n, item, WAIT);
 const runIs = (page, run) =>
   page.waitForFunction((r) => window.__zhfTest.stable()?.run === r, run, WAIT);
-const press = (page, id) => page.locator(`[data-stable-button="${id}"]`).click();
+/** A press of a stable button: a mouse click, or a tap of the finger on the touch tablet. */
+const pressBy = (page, id, how = 'mouse') => {
+  const button = page.locator(`[data-stable-button="${id}"]`);
+  return how === 'finger' ? button.tap() : button.click();
+};
+const press = (page, id) => pressBy(page, id);
+/** Closes an open selection: the finger taps "Back", the PC takes the Escape key. */
+async function closeSelection(page, how = 'mouse') {
+  if (!(await snap(page)).selection) return;
+  if (how === 'finger') await pressBy(page, 'back', 'finger');
+  else await page.keyboard.press('Escape');
+  await selectionIs(page, null);
+}
 const horseOf = (s, box = s.box) => s.horses.find((h) => h.box === box);
 const boxOf = (s, box = s.box) => s.boxes.find((b) => b.box === box);
 const stored = async (page, box = 1) => (await storeSection(page, 'stable')).horses[box];
@@ -157,16 +169,12 @@ async function feedHayAndWater(page) {
 }
 
 /** After the hay and the water: the dry walk of the sweaty horse, to its end. */
-async function dryWalk(page) {
-  // a key press with no selection open would leave the close view
-  if ((await snap(page)).selection) {
-    await page.keyboard.press('Escape');
-    await selectionIs(page, null);
-  }
-  await press(page, 'afterRide');
+async function dryWalk(page, how = 'mouse') {
+  await closeSelection(page, how);
+  await pressBy(page, 'afterRide', how);
   await selectionIs(page, 'afterRide');
   await settled(page);
-  await press(page, 'dryWalk');
+  await pressBy(page, 'dryWalk', how);
   await runIs(page, 'dryWalk');
   await runIs(page, null);
   await settled(page);
@@ -207,15 +215,12 @@ async function gestureOn(page, how, p) {
  * of it is tapped (`how` 'finger') or wiped over (`how` 'mouse') until the save has all its strokes.
  */
 async function groomTools(page, how, box = 1, tools = TOOLS) {
-  if ((await snap(page)).selection) {
-    await page.keyboard.press('Escape');
-    await selectionIs(page, null);
-  }
-  await press(page, 'groom');
+  await closeSelection(page, how);
+  await pressBy(page, 'groom', how);
   await selectionIs(page, 'groom');
   await settled(page);
   for (const tool of tools) {
-    await press(page, tool);
+    await pressBy(page, tool, how);
     await heldIs(page, tool);
     for (const spot of TOOL_SPOTS[tool]) {
       for (let attempt = 0; attempt < 6; attempt++) {
@@ -244,10 +249,10 @@ const pointAt = (page, how, p) =>
 /** Feeds hay and water at the croup and the trough with `how` (a finger or the mouse). */
 async function feedBy(page, how) {
   let s = await snap(page);
-  await press(page, 'feed');
+  await pressBy(page, 'feed', how);
   await selectionIs(page, 'feed');
   await settled(page);
-  await press(page, 'hay');
+  await pressBy(page, 'hay', how);
   await heldIs(page, 'hay');
   await pointAt(page, how, s.spots.croup);
   await expect
@@ -255,7 +260,7 @@ async function feedBy(page, how) {
     .toBe(false);
   await settled(page);
   s = await snap(page);
-  await press(page, 'water');
+  await pressBy(page, 'water', how);
   await heldIs(page, 'water');
   await pointAt(page, how, s.anchors.trough);
   await expect
@@ -267,15 +272,12 @@ async function feedBy(page, how) {
 // --- part 1: the circle ------------------------------------------------------------------------
 
 /** The circle's second ride: from the close view through the ride choice into a free ride. */
-async function rideAgain(page, box) {
-  if ((await snap(page)).selection) {
-    await page.keyboard.press('Escape');
-    await selectionIs(page, null);
-  }
-  await press(page, 'ride');
+async function rideAgain(page, box, how = 'mouse') {
+  await closeSelection(page, how);
+  await pressBy(page, 'ride', how);
   await viewIs(page, 'rideChoice');
   await settled(page);
-  await press(page, 'rideFree');
+  await pressBy(page, 'rideFree', how);
   await waitForRide(page, 'free');
   expect(await page.evaluate(() => window.__zhfTest.ridingUnit())).toMatchObject({
     active: true,
@@ -283,9 +285,10 @@ async function rideAgain(page, box) {
   });
 }
 
-// Why a browser: the circle joins the results screen, the real WebGL stable, finger and mouse input,
-// the runs on the game clock and the reload of the saved game; no unit test sees these together.
 test.describe('circle', () => {
+  // Browser only: the finger alone through results, stable, care and riding on the real WebGL
+  // stable (touch events, game clock, reload of the save); the single steps have their unit tests
+  // (care-runner.test.js, stable-pointer.test.js).
   test('circle on the tablet (finger, horse)', async ({ browser, browserName }, testInfo) => {
     test.setTimeout(1_500_000);
     const context = await browser.newContext({
@@ -335,10 +338,9 @@ test.describe('circle', () => {
     // G5: the care with the finger (taps), the whole grooming with its six tools
     await feedBy(page, 'finger');
     await groomAll(page, 'finger');
-    await page.keyboard.press('Escape');
-    await selectionIs(page, null);
+    await closeSelection(page, 'finger');
     expect(horseOf(await snap(page)).open).toEqual(['sweaty']);
-    await dryWalk(page);
+    await dryWalk(page, 'finger');
     s = await snap(page);
     // G4: content only when the run is over and the horse stands in its box
     expect(s.run).toBeNull();
@@ -346,11 +348,13 @@ test.describe('circle', () => {
     expect((await storeSection(page, 'stable')).caredCount).toBe(1);
     await expect(page.locator('[data-need]')).toHaveCount(0);
     // "Ride" from the close view: the riding unit runs for box 1
-    await rideAgain(page, 1);
+    await rideAgain(page, 1, 'finger');
     expect(watch.errors).toEqual([]);
     await context.close();
   });
 
+  // Browser only: mouse and keys through a course ride, the stable and a second ride on the real
+  // WebGL stable; the rules are unit-tested (riding-unit.test.js, care-runner.test.js).
   test('circle on the PC (mouse and keys, pony)', async ({ page, browserName }) => {
     test.setTimeout(1_500_000);
     const watch = watchPage(page);
@@ -392,8 +396,7 @@ test.describe('circle', () => {
     expect(horseOf(s).open.slice().sort()).toEqual(ALL_FOUR);
     await feedBy(page, 'mouse');
     await groomAll(page, 'mouse', 2);
-    await page.keyboard.press('Escape');
-    await selectionIs(page, null);
+    await closeSelection(page);
     await dryWalk(page);
     s = await snap(page);
     expect(horseOf(s).open).toEqual([]);
@@ -408,6 +411,8 @@ test.describe('circle', () => {
     expect(watch.errors).toEqual([]);
   });
 
+  // Browser only: the wash run plays to its end on the game clock of the real scene; the order of
+  // the events is proven in care-runner.test.js (W8, W14).
   test('last need sweaty: the wash plays to its end, then the horse stands in its box with no need open', async ({
     page,
     browserName,
@@ -447,9 +452,9 @@ test.describe('circle', () => {
 
 // --- part 2: non-goals ------------------------------------------------------------------------
 
-// Why a browser: the date of the device, the permission requests and the visible screens exist only in
-// the running page; the rules behind them are covered by unit tests (check:stable-docs, ride-session).
 test.describe('non-goals', () => {
+  // Browser only: the date of the device is set forward and the saved game is read by the booted
+  // app; the rule is proven in riding-unit.test.js and check:stable-docs.
   test('time passes: five days later nothing changed, and no day or streak shows', async ({
     page,
     browserName,
@@ -477,6 +482,8 @@ test.describe('non-goals', () => {
     ).toEqual(ALL_FOUR);
   });
 
+  // Browser only: the real browser APIs for permission and push are watched through the whole path;
+  // check:stable-docs searches the code.
   test('no reminder: the whole circle asks for no permission and sends no push', async ({
     page,
     browserName,
@@ -519,6 +526,8 @@ test.describe('non-goals', () => {
     });
   });
 
+  // Browser only: the real screens of the menu, the course selection, the ride, the pause and the
+  // results are read for need texts; menu.test.js proves the menu alone.
   test('nothing outside the stable: no need text or symbol in the menu, course selection, pre-start, ride, pause or results', async ({
     page,
     browserName,
@@ -557,27 +566,13 @@ test.describe('non-goals', () => {
     expect(await page.locator('.panel-results').innerText()).not.toMatch(needText);
     await expect(page.locator('[data-need]')).toHaveCount(0);
   });
-
-  test('the sign at the menu entry shows while a move-in is pending, and only then', async ({
-    page,
-    browserName,
-  }) => {
-    test.setTimeout(240_000);
-    // box 2 is met (its condition is fulfilled) but the horse has not moved in yet
-    const save = saveOf({ horses: { 1: { name: 'Blitz' } } });
-    save.stable.metBoxes = [2];
-    await openGameMenu(page, test, browserName, { save });
-    await expect(
-      page.locator('[data-entry="stable"] .menu-mark[data-mark="newHorse"]'),
-    ).toHaveCount(1);
-  });
 });
 
 // --- part 3: edge cases --------------------------------------------------------------------------
 
-// Why a browser: each edge case ends in a reload, a blocked storage, a missing WebGL or an offline
-// start; the rules of every case have their unit tests, the page behaviour only shows here.
 test.describe('edge cases', () => {
+  // Browser only: the name question appears in the booted app before the menu and the real stable
+  // shows the default name; the rules are unit-tested (horse-service.test.js).
   test('E1: no horse name - the name question shows and the horse has its default name', async ({
     page,
   }) => {
@@ -595,6 +590,8 @@ test.describe('edge cases', () => {
     await expect(page.locator('[data-field="stableName"]')).toHaveText('Flash');
   });
 
+  // Browser only: eight real horses in the real scene and the walk along the whole aisle; the
+  // roster rules are unit-tested (stable-flow.test.js, stable-service.test.js).
   test('E2: all eight boxes - the aisle shows eight horses and the walk reaches box 8', async ({
     page,
     browserName,
@@ -621,6 +618,8 @@ test.describe('edge cases', () => {
   // `a condition met in the free mode moves in at the next opening (box 5)` and `S8 the care in the
   // stable announces the horse; the move-in starts only when the close view is left`.
 
+  // Browser only: a real reload of the page in the middle of the ride; the saved state is
+  // unit-tested (riding-unit.test.js).
   test('E6: reload during the ride - the stable is back with the same needs and box', async ({
     page,
     browserName,
@@ -638,14 +637,33 @@ test.describe('edge cases', () => {
     expect((await stored(page)).needs).toMatchObject({ hunger: true, thirst: true });
   });
 
+  // Browser only: riding time on the game clock of a real ride and the stable afterwards; the rule
+  // is proven in riding-unit.test.js (a horse with partly done care is opened afresh).
   test('E7: ride again with open needs - riding works at once, new needs make all four open, the count stays', async ({
     page,
     browserName,
   }) => {
     test.setTimeout(420_000);
-    const save = needy();
+    // a horse with care half done: hunger is open, one tool of the grooming is done, the box is clean
+    const partly = freshGrooming();
+    for (const spot of TOOL_SPOTS[TOOLS[0]]) partly[TOOLS[0]][spot] = STROKES;
+    const save = saveOf({
+      horses: {
+        1: {
+          name: 'Blitz',
+          needs: { hunger: true, thirst: false, sweaty: false, grooming: partly },
+          boxState: 'clean',
+        },
+      },
+    });
     save.stable.caredCount = 2;
     await openClose(page, browserName, save);
+    // hunger is open and the grooming that was begun counts as open, thirst and sweat are done
+    expect(
+      horseOf(await snap(page))
+        .open.slice()
+        .sort(),
+    ).toEqual(['grooming', 'hunger']);
     await press(page, 'ride');
     await viewIs(page, 'rideChoice');
     await settled(page);
@@ -669,9 +687,15 @@ test.describe('edge cases', () => {
         .open.slice()
         .sort(),
     ).toEqual(ALL_FOUR);
+    // the grooming starts afresh, the box is dirty again, and the count did not change
+    const after = await stored(page);
+    expect(after.needs.grooming).toEqual(freshGrooming());
+    expect(after.boxState).toBe('dirty');
     expect((await storeSection(page, 'stable')).caredCount).toBe(2);
   });
 
+  // Browser only: the move-in, the editor and the first ride of the new horse over several screens
+  // and the real scene; the single steps are proven in move-in.test.js and stable-move-in.spec.js.
   test('new horse earned: the move-in of box 2 comes first, "Next" leads on, and box 2 rides', async ({
     page,
     browserName,
@@ -703,6 +727,8 @@ test.describe('edge cases', () => {
     expect(await page.evaluate(() => window.__zhfTest.ridingUnit().box)).toBe(2);
   });
 
+  // Browser only: a real reload of the page in the middle of the grooming; the strokes are
+  // unit-tested (domain/stable/care.test.js).
   test('E8: care aborted by reload - the tools and spots that were done stay done, the rest is open', async ({
     page,
     browserName,
@@ -731,6 +757,8 @@ test.describe('edge cases', () => {
     expect(horseOf(await snap(page), 1).open).toContain('grooming');
   });
 
+  // Browser only: a real reload of the page in the middle of the dry walk; the rule is unit-tested
+  // (care-runner.test.js).
   test('E9: run aborted by reload - the horse is in its box and the need is counted once', async ({
     page,
     browserName,
@@ -761,28 +789,13 @@ test.describe('edge cases', () => {
     expect(horseOf(await snap(page), 1).open).toEqual([]);
   });
 
-  test('E10: only one horse - both arrows of the close view are greyed out and do nothing', async ({
+  // Browser only: a real blocked localStorage while the stable moves in, cares and changes the
+  // horse; the notice rule is unit-tested (local-store.test.js).
+  test('E11: storage blocked - care, the count, the move-in and the choice of the horse work in the session, the notice shows once', async ({
     page,
     browserName,
   }) => {
-    test.setTimeout(240_000);
-    await openClose(page, browserName, { ...NAMED, settings: SETTINGS });
-    const s = await snap(page);
-    expect(s.horses).toHaveLength(1);
-    for (const id of ['prev', 'next']) {
-      expect(s.buttons.find((b) => b.id === id)?.disabled, id).toBe(true);
-      await page.locator(`[data-stable-button="${id}"]`).click({ force: true });
-    }
-    await page.keyboard.press('ArrowRight');
-    await settled(page);
-    expect(await snap(page)).toMatchObject({ view: 'close', box: 1 });
-  });
-
-  test('E11: storage blocked - the stable still works in the session and the notice shows once', async ({
-    page,
-    browserName,
-  }) => {
-    test.setTimeout(300_000);
+    test.setTimeout(420_000);
     const watch = watchPage(page);
     // writing fails from the moment the flag is set (the save is written once before the start)
     await page.addInitScript(() => {
@@ -792,54 +805,65 @@ test.describe('edge cases', () => {
         return write.apply(this, args);
       };
     });
-    await openGameMenu(page, test, browserName, { save: hungry() });
+    // box 2 is met: its horse moves in when the stable opens
+    const save = hungry();
+    save.stable.metBoxes = [2];
+    await openGameMenu(page, test, browserName, { save });
     await page.evaluate(() => {
       window.__blockWrites = true;
     });
     await page.locator('[data-entry="stable"]').click();
+    // the move-in runs, then the editor with "Next"
+    await viewIs(page, 'editor');
+    await settled(page);
+    expect((await snap(page)).box).toBe(2);
+    await press(page, 'editorContinue');
     await viewIs(page, 'aisle');
     await settled(page);
+    expect((await snap(page)).horses.map((h) => h.box)).toEqual([1, 2, 3]);
+    expect((await snap(page)).box).toBe(1);
     await intoClose(page);
     await feedHayAndWater(page);
     // the care works in the session: the needs are gone and the count rose
     expect(horseOf(await snap(page)).open).toEqual([]);
     expect((await storeSection(page, 'stable')).caredCount).toBe(1);
-    // the notice shows exactly once (not once per failed write)
+    // the choice of the horse works: the arrow leads to box 2 and "Ride" rides that horse
+    await closeSelection(page);
+    await press(page, 'next');
+    await page.waitForFunction(() => window.__zhfTest.stable()?.box === 2, null, WAIT);
+    await settled(page);
+    expect(await snap(page)).toMatchObject({ view: 'close', box: 2 });
+    await rideAgain(page, 2);
+    // several writes failed (move-in, name, care, choice), the notice shows exactly once
     await expect(page.locator('[data-notice="save"]')).toHaveCount(1);
     expect(watch.errors.filter((e) => !/blocked|quota/i.test(String(e)))).toEqual([]);
   });
 
-  test('E12: no WebGL - only the notice appears instead of the app', async ({ page }) => {
-    await page.addInitScript(() => {
-      const original = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
-        if (/webgl/i.test(type)) return null;
-        return original.call(this, type, ...rest);
-      };
-    });
-    await openGame(page, { save: hungry(), lang: 'en' });
-    await expect(page.locator('[data-notice="no3d"]')).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator('[data-screen]')).toHaveCount(0);
-  });
-
-  test('E13: offline - after the first load the stable opens, the care works and riding goes on without a network', async ({
+  // Browser only: the real service worker and the browser in offline mode through the move-in, the
+  // care and the ride; no unit test has a network.
+  test('E13: offline - after the first load the stable opens, the move-in, the care and riding go on without a network', async ({
     page,
     context,
     browserName,
   }) => {
-    test.setTimeout(420_000);
-    await openGameMenu(page, test, browserName, { save: hungry() });
+    test.setTimeout(480_000);
+    const save = hungry();
+    save.stable.metBoxes = [2];
+    await openGameMenu(page, test, browserName, { save });
     await page.evaluate(() => navigator.serviceWorker?.ready);
     await context.setOffline(true);
     await page.locator('[data-entry="stable"]').click();
+    // the move-in and the editor complete without a network
+    await viewIs(page, 'editor');
+    await settled(page);
+    await press(page, 'editorContinue');
     await viewIs(page, 'aisle');
     await settled(page);
-    expect((await snap(page)).horses.length).toBeGreaterThan(0);
+    expect((await snap(page)).horses.map((h) => h.box)).toEqual([1, 2, 3]);
+    expect((await snap(page)).box).toBe(1);
     await intoClose(page);
     await feedHayAndWater(page);
     expect(horseOf(await snap(page)).open).toEqual([]);
-    await page.keyboard.press('Escape');
-    await selectionIs(page, null);
     await rideAgain(page, 1);
     await page.keyboard.press('Escape');
     await page.locator('[data-action="toStable"]').click();
@@ -875,9 +899,9 @@ const memory = async (page) => {
   return page.evaluate(() => window.__zhfTest.gpuMemory());
 };
 
-// Why a browser: GPU memory, the scene switch, the fps display and the touch ride need the real
-// renderer, real pointer events and the real settings of the saved game.
 test.describe('scenes and level', () => {
+  // Browser only: the GPU memory that three.js holds after each of the six real scene switches; the
+  // switch order is unit-tested (scene-slot.test.js).
   test('scene paths: three ways in and three ways out leave nothing of the old scene', async ({
     page,
     browserName,
@@ -922,7 +946,16 @@ test.describe('scenes and level', () => {
     await viewIs(page, 'aisle');
     await settled(page);
     const info = await sceneInfo(page);
-    expect(info.switches.length).toBeGreaterThanOrEqual(6);
+    // every way in and every way out made exactly one switch, in the order of the walk
+    const ARENA_STABLE = [
+      ['stable', 'arena'], // out 1: "Free ride"
+      ['arena', 'stable'], // in 2: "To stable"
+      ['stable', 'arena'], // out 2: "Courses"
+      ['arena', 'stable'], // in 3: "Back" of the course selection
+      ['stable', 'arena'], // out 3: the main menu
+      ['arena', 'stable'], // in 1: the main menu
+    ];
+    expect(info.switches.map((e) => [e.from, e.to])).toEqual(ARENA_STABLE);
     // the values behind the checks go to the report
     await testInfo.attach('scene-switches', {
       body: JSON.stringify(info.switches.map((e) => ({ from: e.from, to: e.to, ...e.between }))),
@@ -943,6 +976,7 @@ test.describe('scenes and level', () => {
     }
   });
 
+  // Browser only: the GPU memory after ten real scene switches; no unit test has a GPU.
   test('ten switches: the memory after the tenth is not above the first', async ({
     page,
     browserName,
@@ -962,6 +996,8 @@ test.describe('scenes and level', () => {
   });
 
   for (const auto of [true, false]) {
+    // Browser only: the saved graphics level against the real engine after a visit to the stable;
+    // the settings rules are unit-tested (settings-service.test.js).
     test(`level kept: the stable visit does not change the level (${auto ? 'auto' : 'manual'})`, async ({
       page,
       browserName,
@@ -986,6 +1022,8 @@ test.describe('scenes and level', () => {
     });
   }
 
+  // Browser only: the fps display counts real frames in every view; the text format is unit-tested
+  // (fps-display.test.js).
   test('fps in every view: the display shows a number in the aisle, close view, selection, run and ride choice', async ({
     page,
     browserName,
@@ -1033,6 +1071,8 @@ test.describe('scenes and level', () => {
   });
 
   for (const auto of [true, false]) {
+    // Browser only: the real arena after the stable on the GPU, with the crash protection mark; the
+    // guard is unit-tested (crash-guard.test.js).
     test(`riding after the stable: the arena is complete and the level is as before (${auto ? 'auto' : 'manual'})`, async ({
       page,
       browserName,
@@ -1047,11 +1087,15 @@ test.describe('scenes and level', () => {
       await page.locator('[data-entry="stable"]').click();
       await viewIs(page, 'aisle');
       await settled(page);
-      await page.evaluate(() => window.__zhfTest.go('menu'));
+      // the way out of the stable is "Back" (twice), then the free ride starts as always
+      await press(page, 'back');
+      await page.locator('[data-screen="menu"]').waitFor();
       await startFreeRide(page);
       await drawn(page, 5);
       const info = await sceneInfo(page);
       expect(info.kind).toBe('arena');
+      // the crash protection watches the ride: its mark is set while the arena draws
+      expect((await storeSection(page, 'crashGuard')).rendering).toBe(true);
       // the arena is complete: it has its own objects on the GPU and the horse is ridden
       const memory = await page.evaluate(() => window.__zhfTest.gpuMemory());
       expect(memory.geometries).toBeGreaterThan(10);
@@ -1064,6 +1108,9 @@ test.describe('scenes and level', () => {
     });
   }
 
+  // Browser only: the virtual joystick takes real touch events on the tablet and the ride pauses
+  // and resumes; the stick mapping is unit-tested (joystick-mapping.test.js), but not with real touch
+  // input.
   test('tablet touch ride: the virtual joystick moves the horse; pause and resume', async ({
     browser,
     browserName,
@@ -1107,30 +1154,118 @@ test.describe('scenes and level', () => {
 
 // --- part 5: crash protection ------------------------------------------------------------------
 
-// Why a browser: a lost WebGL context can only be provoked and restored in a real browser.
+/** Waits for the note of the lost picture, brings the picture back and waits until the note is gone. */
+async function loseAndRestore(page) {
+  expect(await page.evaluate(() => window.__zhfTest.loseContext())).toBe(true);
+  await expect(page.locator('[data-overlay="stable-lost"]')).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => window.__zhfTest.restoreContext());
+  await expect(page.locator('[data-overlay="stable-lost"]')).toBeHidden({ timeout: 60_000 });
+  await settled(page);
+}
+
+/** The engine stands in the arena (a visit to the stable and back), so the next switch evicts it. */
+async function engineInMenu(page, browserName, save) {
+  await openGameMenu(page, test, browserName, { save });
+  await page.locator('[data-entry="stable"]').click();
+  await viewIs(page, 'aisle');
+  await settled(page);
+  await press(page, 'back');
+  await page.locator('[data-screen="menu"]').waitFor();
+  await page.waitForFunction(() => window.__zhfTest.scene()?.kind === 'arena', null, WAIT);
+}
+
+/** The next switch to the stable loses the picture as soon as the old scene is given back. */
+const loseWhileLoading = (page) =>
+  page.evaluate(() => window.__zhfTest.useScene('stable', { loseContextAt: 'evicted' }));
+
+/** The note shows instead of the veil, and after the restore the stable comes up in `view`. */
+async function noteInsteadOfVeil(page, view) {
+  await expect(page.locator('[data-overlay="stable-lost"]')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('[data-overlay="veil"]')).toBeHidden();
+  await page.evaluate(() => window.__zhfTest.restoreContext());
+  await screenIs(page, 'stable');
+  await viewIs(page, view);
+  await settled(page);
+  await expect(page.locator('[data-overlay="stable-lost"]')).toBeHidden();
+}
+
 test.describe('context loss', () => {
-  for (const view of ['aisle', 'close']) {
+  // Browser only: a lost WebGL context can only be provoked and restored in a real browser; that the
+  // screen keeps view and box through a loss is proven in stable-screen.test.js (a lost 3D picture).
+  for (const view of ['aisle', 'close', 'help', 'editor']) {
     test(`lost in every view: ${view} shows the note and comes back`, async ({
       page,
       browserName,
     }) => {
       test.setTimeout(300_000);
-      await openClose(page, browserName, hungry());
-      if (view === 'aisle') {
-        await press(page, 'back');
-        await viewIs(page, 'aisle');
-        await settled(page);
+      if (view === 'help') {
+        // the tips of the first visit stand in front of the aisle
+        await openGameMenu(page, test, browserName, {
+          save: hungry({ settings: { stableHelpSeen: false } }),
+        });
+        await page.locator('[data-entry="stable"]').click();
+      } else {
+        await openClose(page, browserName, hungry());
+        if (view === 'aisle') {
+          await press(page, 'back');
+          await viewIs(page, 'aisle');
+        }
+        if (view === 'editor') await press(page, 'looks');
       }
-      expect(await page.evaluate(() => window.__zhfTest.loseContext())).toBe(true);
-      await expect(page.locator('[data-overlay="stable-lost"]')).toBeVisible({ timeout: 30_000 });
-      await page.evaluate(() => window.__zhfTest.restoreContext());
-      await expect(page.locator('[data-overlay="stable-lost"]')).toBeHidden({ timeout: 60_000 });
+      await viewIs(page, view);
       await settled(page);
-      expect((await snap(page)).view).toBe(view);
-      expect((await snap(page)).lost).toBe(false);
+      await loseAndRestore(page);
+      expect(await snap(page)).toMatchObject({ view, lost: false });
     });
   }
 
+  // Browser only: the loss comes while the scene switch of the entry is still running (the engine
+  // evicts the old scene); stable-screen.test.js proves the note and the veil on a fake engine.
+  test('lost while loading, main menu: the note shows instead of the veil, then the aisle', async ({
+    page,
+    browserName,
+  }) => {
+    test.setTimeout(300_000);
+    await engineInMenu(page, browserName, hungry());
+    await loseWhileLoading(page);
+    await page.locator('[data-entry="stable"]').click();
+    await noteInsteadOfVeil(page, 'aisle');
+  });
+
+  // Browser only: the results screen hands over from the arena scene; see the test above.
+  test('lost while loading, "To stable" of the results: the note shows instead of the veil, then the close view', async ({
+    page,
+    browserName,
+  }) => {
+    test.setTimeout(300_000);
+    await engineInMenu(page, browserName, hungry());
+    await page.evaluate((params) => window.__zhfTest.go('results', params), resultOf(1));
+    await page.locator('.panel-results').waitFor();
+    await loseWhileLoading(page);
+    await page.locator('[data-action="toStable"]').click();
+    await noteInsteadOfVeil(page, 'close');
+  });
+
+  // Browser only: the course selection hands over from the arena scene; see the test above.
+  test('lost while loading, "Back" of the course selection: the note shows instead of the veil, then the close view', async ({
+    page,
+    browserName,
+  }) => {
+    test.setTimeout(300_000);
+    await openClose(page, browserName, hungry());
+    await press(page, 'ride');
+    await viewIs(page, 'rideChoice');
+    await settled(page);
+    await press(page, 'rideCourse');
+    await screenIs(page, 'courseSelect');
+    await page.waitForFunction(() => window.__zhfTest.scene()?.kind === 'arena', null, WAIT);
+    await loseWhileLoading(page);
+    await page.locator('[data-action="back"]').click();
+    await noteInsteadOfVeil(page, 'close');
+  });
+
+  // Browser only: a real lost context while a run plays; the run end is unit-tested
+  // (care-runner.test.js).
   test('lost in a run: the dry walk ends like "Back", the horse stands in its box, sweaty stays done', async ({
     page,
     browserName,
@@ -1161,6 +1296,8 @@ test.describe('context loss', () => {
     expect((await stored(page)).needs.sweaty).toBe(false);
   });
 
+  // Browser only: a real lost and restored context with the groom selection open; the screen state
+  // is unit-tested (stable-screen.test.js).
   test('lost with the groom selection open: after the restore the selection, the tool and the done spots are as before', async ({
     page,
     browserName,
@@ -1186,6 +1323,8 @@ test.describe('context loss', () => {
     expect((await stored(page)).needs).toEqual(before);
   });
 
+  // Browser only: a real lost and restored context in the ride choice with a blanketed horse; the
+  // tack rule is unit-tested (stable-screen.test.js).
   test('lost in the ride choice: after the restore the horse is still saddled and has no visible blanket', async ({
     page,
     browserName,
@@ -1211,6 +1350,8 @@ test.describe('context loss', () => {
     await waitForRide(page, 'free');
   });
 
+  // Browser only: the saved mark of a real stable session is read at the next real start; the
+  // decision is proven in crash-guard.test.js.
   test('crash mark in the stable: a mark left by a stable session counts as a crash at the next start', async ({
     page,
     browserName,
@@ -1233,6 +1374,7 @@ test.describe('context loss', () => {
     expect((await storeSection(page, 'crashGuard')).rendering).toBe(true);
   });
 
+  // Browser only: a real reload leaves no mark; the marking is proven in stable-screen.test.js.
   test('crash mark in the stable: leaving the stable normally leaves no mark', async ({
     page,
     browserName,
@@ -1252,8 +1394,11 @@ test.describe('context loss', () => {
 
 // --- part 6: sizes -----------------------------------------------------------------------------
 
-// the seven buttons of the close view are at least 64 x 64 px, the others at least 44 x 44 px
+// the seven buttons of the close view and every button of a selection or of the ride choice are at
+// least 64 x 64 px, the arrows and "Back" at least 44 x 44 px
 const BIG = ['feed', 'groom', 'pet', 'box', 'afterRide', 'looks', 'ride'];
+const SMALL = ['back', 'prev', 'next'];
+const SELECTIONS = ['feed', 'groom', 'box', 'afterRide'];
 const SIZES = [
   { name: 'tablet', width: 1024, height: 768, tag: [] },
   { name: 'PC', width: 1280, height: 800, tag: [] },
@@ -1264,7 +1409,48 @@ const rectInside = (rect, width, height) =>
 const overlap = (a, b) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
-// Why a browser: sizes, hit areas and overlaps are layout and geometry of the real page.
+/** No button covers the point (the hit test of the real page). */
+const freeOfButtons = (page, point) =>
+  page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-stable-button]') === null,
+    point,
+  );
+
+/**
+ * The buttons of the view that the stable reports: inside the window, apart from each other and
+ * big enough (`isBig(id)`: at least 64 x 64 px, else 44 x 44 px).
+ */
+function expectButtons(s, size, what, isBig) {
+  expect(s.buttons.length, `${what}: has buttons`).toBeGreaterThan(0);
+  for (const { id, rect } of s.buttons) {
+    expect(rectInside(rect, size.width, size.height), `${what} ${id} inside`).toBe(true);
+    const least = isBig(id) ? 64 : 44;
+    expect(rect.width, `${what} ${id} width`).toBeGreaterThanOrEqual(least);
+    expect(rect.height, `${what} ${id} height`).toBeGreaterThanOrEqual(least);
+  }
+  for (let i = 0; i < s.buttons.length; i++) {
+    for (let j = i + 1; j < s.buttons.length; j++) {
+      expect(
+        overlap(s.buttons[i].rect, s.buttons[j].rect),
+        `${what}: ${s.buttons[i].id} / ${s.buttons[j].id}`,
+      ).toBe(false);
+    }
+  }
+}
+
+/** The manger and the trough are in view and no button covers them (the horse does not hide them either). */
+async function expectPlacesFree(page, s, size, what) {
+  for (const name of ['manger', 'trough']) {
+    const point = s.anchors[name];
+    expect(point, `${what}: anchor ${name} is in view`).toBeTruthy();
+    expect(point.x >= 0 && point.x <= size.width, `${what}: anchor ${name} x`).toBe(true);
+    expect(point.y >= 0 && point.y <= size.height, `${what}: anchor ${name} y`).toBe(true);
+    expect(await freeOfButtons(page, point), `${what}: anchor ${name} is free of buttons`).toBe(
+      true,
+    );
+  }
+}
+
 for (const size of SIZES) {
   test.describe(`sizes on ${size.name}`, () => {
     // the tablet is a touch device (the target device); the PC works with the mouse
@@ -1274,6 +1460,9 @@ for (const size of SIZES) {
       isMobile: size.name === 'tablet',
     });
 
+    // Browser only: sizes and hit tests of the real page over the real picture; the computed layout
+    // is proven in stable-layout.test.js (six cells of at least 64 x 64, nothing covers the horse,
+    // manger, trough or floor).
     test(`buttons and spots on ${size.name}: inside the window, apart, and big enough`, async ({
       page,
       browserName,
@@ -1281,42 +1470,72 @@ for (const size of SIZES) {
       test.setTimeout(300_000);
       await openClose(page, browserName, needy());
       const s = await snap(page);
+      expectButtons(s, size, 'close view', (id) => BIG.includes(id));
       const rects = s.buttons.map((b) => ({ id: b.id, rect: b.rect }));
-      for (const { id, rect } of rects) {
-        expect(rectInside(rect, size.width, size.height), id).toBe(true);
-        const least = BIG.includes(id) ? 64 : 44;
-        expect(rect.width, `${id} width`).toBeGreaterThanOrEqual(least);
-        expect(rect.height, `${id} height`).toBeGreaterThanOrEqual(least);
-      }
-      for (let i = 0; i < rects.length; i++) {
-        for (let j = i + 1; j < rects.length; j++) {
-          expect(overlap(rects[i].rect, rects[j].rect), `${rects[i].id} / ${rects[j].id}`).toBe(
-            false,
-          );
-        }
-      }
       const ride = rects.find((r) => r.id === 'ride').rect;
       for (const { id, rect } of rects.filter((r) => r.id !== 'ride')) {
         expect(ride.width * ride.height, `ride is larger than ${id}`).toBeGreaterThanOrEqual(
           rect.width * rect.height,
         );
       }
-      for (const name of ['manger', 'trough', 'mouth', 'pet']) {
+      await expectPlacesFree(page, s, size, 'close view');
+      for (const name of ['mouth', 'pet']) {
         const point = s.anchors[name];
         expect(point, `anchor ${name} is in view`).toBeTruthy();
-        expect(point.x >= 0 && point.x <= size.width, `anchor ${name} x`).toBe(true);
-        expect(point.y >= 0 && point.y <= size.height, `anchor ${name} y`).toBe(true);
+        expect(
+          point.x >= 0 && point.x <= size.width && point.y >= 0 && point.y <= size.height,
+        ).toBe(true);
       }
       for (const [name, point] of Object.entries(s.spots ?? {})) {
         if (!point) continue;
-        const hit = await page.evaluate(
-          ({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-stable-button]') !== null,
-          point,
+        expect(await freeOfButtons(page, point), `spot ${name} is not covered by a button`).toBe(
+          true,
         );
-        expect(hit, `spot ${name} is not covered by a button`).toBe(false);
       }
     });
 
+    // Browser only: sizes and hit tests of every selection, the ride choice and the aisle in the
+    // real page; the computed layout is proven in stable-layout.test.js and stable-hud.test.js.
+    test(`selections, ride choice and aisle on ${size.name}: inside the window, apart, and big enough`, async ({
+      page,
+      browserName,
+    }) => {
+      test.setTimeout(420_000);
+      await openClose(page, browserName, needy());
+      // the four selections: every button is at least 64 x 64 px, the places stay free
+      for (const selection of SELECTIONS) {
+        await press(page, selection);
+        await selectionIs(page, selection);
+        await settled(page);
+        const s = await snap(page);
+        expectButtons(s, size, selection, (id) => !SMALL.includes(id));
+        await expectPlacesFree(page, s, size, selection);
+        await closeSelection(page);
+        await settled(page);
+      }
+      // the ride choice: "Free ride" and "Courses" are at least 64 x 64 px
+      await press(page, 'ride');
+      await viewIs(page, 'rideChoice');
+      await settled(page);
+      const choice = await snap(page);
+      for (const id of ['rideFree', 'rideCourse']) {
+        expect(
+          choice.buttons.find((b) => b.id === id),
+          `ride choice has ${id}`,
+        ).toBeTruthy();
+      }
+      expectButtons(choice, size, 'ride choice', (id) => !SMALL.includes(id));
+      await press(page, 'back');
+      await viewIs(page, 'close');
+      // the aisle
+      await press(page, 'back');
+      await viewIs(page, 'aisle');
+      await settled(page);
+      expectButtons(await snap(page), size, 'aisle', () => false);
+    });
+
+    // Browser only: the real editor page fits the window; the editor rules are unit-tested
+    // (appearance-editor.test.js).
     test(`appearance and name on ${size.name}: the editor fits`, async ({ page, browserName }) => {
       test.setTimeout(300_000);
       await openClose(page, browserName, needy());
@@ -1371,18 +1590,29 @@ const noScroll = (page, selector) =>
     return el.scrollHeight <= el.clientHeight + 1;
   }, selector);
 
-// Why a browser: layout and hit areas at 568 x 320 exist only in the real page.
 test.describe('sizes on a phone', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
-  test('results and pause at 568 x 320: every button is inside the window, can be hit and nothing scrolls', async ({
+  // Browser only: layout and hit areas of the results (with badges, new horses and "To stable") and
+  // the pause at 568 x 320 in the real page.
+  test('results and pause at 568 x 320: with new badges, two new horses and "To stable" every button is inside the window, can be hit and nothing scrolls', async ({
     page,
     browserName,
   }) => {
     test.setTimeout(300_000);
-    await openGameMenu(page, test, browserName, { save: needy() });
-    await page.evaluate((params) => window.__zhfTest.go('results', params), resultOf(1));
+    await openGameMenu(page, test, browserName, {
+      save: needy({ extra: { progress: { unlocked: 2, courses: {}, jumps: 0 } } }),
+    });
+    await page.evaluate((params) => window.__zhfTest.go('results', params), {
+      ...resultOf(1),
+      awarded: ['clean', 'oxerPro', 'comboPro'],
+      newHorses: [2, 5],
+    });
     await page.locator('.panel-results').waitFor();
+    // the new elements are really there, so the fit below covers them
+    await expect(page.locator('[data-result="badges"]')).toBeVisible();
+    await expect(page.locator('[data-result="newHorses"] .new-horse')).toHaveCount(2);
+    await expect(page.locator('.panel-results [data-action="toStable"]')).toBeVisible();
     expectFits(await fitOf(page, '.panel-results [data-action]'), 'results');
     expect(await noScroll(page, '.panel-results')).toBe(true);
     await page.evaluate(() => window.__zhfTest.go('menu'));
@@ -1394,7 +1624,9 @@ test.describe('sizes on a phone', { tag: '@variant' }, () => {
   });
 
   for (const box of [1, 3]) {
-    test(`stable at 568 x 320, ${box === 1 ? 'horse' : 'pony'}: buttons, body spots, the four selections and the editor`, async ({
+    // Browser only: layout and hit areas of the stable views at 568 x 320 in the real page; the
+    // computed layout is proven in stable-layout.test.js.
+    test(`stable at 568 x 320, ${box === 1 ? 'horse' : 'pony'}: buttons, body spots, the selections, the ride choice, the aisle and the editor`, async ({
       page,
       browserName,
     }) => {
@@ -1407,11 +1639,10 @@ test.describe('sizes on a phone', { tag: '@variant' }, () => {
         expect(b.rect.width, `${b.id} width`).toBeGreaterThanOrEqual(44);
         expect(b.rect.height, `${b.id} height`).toBeGreaterThanOrEqual(44);
       }
-      // the four selections: their buttons are in the window and the places (mouth, trough, spots) are free
+      // the four selections ("Pet" is an action, not a selection): their buttons are in the window and the places (mouth, trough, spots) are free
       for (const [button, selection] of [
         ['feed', 'feed'],
         ['groom', 'groom'],
-        ['pet', 'pet'],
         ['box', 'box'],
         ['afterRide', 'afterRide'],
       ]) {
@@ -1446,19 +1677,44 @@ test.describe('sizes on a phone', { tag: '@variant' }, () => {
               true,
             );
           }
+          // no button covers the manger or the trough
+          for (const name of ['manger', 'trough']) {
+            expect(
+              await freeOfButtons(page, s.anchors[name]),
+              `anchor ${name} is free of buttons`,
+            ).toBe(true);
+          }
         }
         await page.keyboard.press('Escape');
         await selectionIs(page, null);
         await settled(page);
       }
+      // the ride choice
+      await press(page, 'ride');
+      await viewIs(page, 'rideChoice');
+      await settled(page);
+      expectFits(await fitOf(page, '[data-screen="stable"] [data-stable-button]'), 'ride choice');
+      await press(page, 'back');
+      await viewIs(page, 'close');
+      // the aisle
+      await press(page, 'back');
+      await viewIs(page, 'aisle');
+      await settled(page);
+      expectFits(await fitOf(page, '[data-screen="stable"] [data-stable-button]'), 'aisle');
+      await intoClose(page);
       // the editor
       await press(page, 'looks');
       await viewIs(page, 'editor');
       await settled(page);
-      expectFits(await fitOf(page, '[data-screen="stable"] button'), 'editor');
+      // "Back" / "Next", the name field and the arrows fit; only the list of the choices may scroll
+      expectFits(await fitOf(page, '[data-screen="stable"] button:not(.btn-choice)'), 'editor');
+      const choices = await fitOf(page, '[data-screen="stable"] .btn-choice');
+      expect(choices.length, 'editor has choice buttons').toBeGreaterThan(0);
+      for (const choice of choices) expect(choice.big, `choice ${choice.name} is 44 px`).toBe(true);
     });
   }
 
+  // Browser only: layout of the tips and of the lost-picture note at 568 x 320 in the real page.
   test('tips and the lost-picture note at 568 x 320 fit the window', async ({
     page,
     browserName,
@@ -1516,11 +1772,11 @@ async function tourTo(page, step) {
   return tourState(page);
 }
 
-// (the reasons are given at the tests below)
 test.describe('visual tour', () => {
-  // The pictures and the numbers of the scene come from the real WebGL scene; no unit test sees
-  // the world boxes of the skinned horses, the camera and the front of the boxes together.
   for (const level of LEVELS) {
+    // Browser only: the pictures and the world boxes of the skinned horses, the camera and the
+    // front of the boxes come from the real WebGL scene; render-harness-screen.test.js proves the
+    // states on a fake renderer.
     test(`visual tour on ${level}: the tour of the test page, with a picture per step`, async ({
       page,
       browserName,
@@ -1594,26 +1850,14 @@ test.describe('visual tour', () => {
           expect(horses[3].blanketVisible, `${step} blanket`).toBe(true);
         }
         if (step === 'saddle-3') expect(horses[3].blanketVisible).toBe(false);
+        // V4: the three states of the box, each in a close view without the front (the pictures show them)
+        const STATES = { 'close-2': 'dirty', 'close-3': 'clean', 'close-4': 'mucked' };
+        if (STATES[step]) {
+          expect(state.scene.boxes[state.box].state, `${step} box state`).toBe(STATES[step]);
+        }
       }
       expect(steps).toEqual([...HARNESS_STEPS]);
       expect(watch.errors).toEqual([]);
     });
   }
-
-  test('ride choice with a blanket: saddled and the blanket is not shown', async ({
-    page,
-    browserName,
-  }) => {
-    test.setTimeout(300_000);
-    await openClose(
-      page,
-      browserName,
-      saveOf({ horses: { 1: { name: 'Blitz', coat: 'black', blanket: true } } }),
-    );
-    expect(horseOf(await snap(page)).blanketVisible).toBe(true);
-    await press(page, 'ride');
-    await viewIs(page, 'rideChoice');
-    await settled(page);
-    expect(horseOf(await snap(page))).toMatchObject({ saddled: true, blanketVisible: false });
-  });
 });

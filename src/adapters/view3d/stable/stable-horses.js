@@ -46,7 +46,7 @@ const boundsBox = new THREE.Box3();
 const meshBox = new THREE.Box3();
 
 /** The world box of everything visible under `object`: `{ min: [x, y, z], max: [x, y, z] }`. */
-export function worldBounds(object) {
+function worldBounds(object) {
   object.updateMatrixWorld(true);
   boundsBox.makeEmpty();
   object.traverseVisible((node) => {

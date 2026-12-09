@@ -86,7 +86,8 @@ Ticket `docs/features/pferdestall/tasks/STA-024-web-abschluss.md`; Regeln 3, 4, 
 - S1/S4/S5/S6/S7: `stable-overall` › `sizes on <tablet|PC>` und `sizes on a phone` (`@variant`): Buttons im Fenster, nicht überdeckt, 14 Stellen/Maul/Tränke/Box frei und erreichbar, 64/44 px, „Reiten" am größten.
 - S2/S3: `appearance editor sizes` und `results and pause at 568 x 320` (`@variant`, DOM-Rechtecke, `scrollHeight == clientHeight` außer Liste).
 - V1/V3/V4/V8: Anhänge je Stufe und Schritt aus `stable-overall` › `visual tour on <level>`; Sicht-Prüfung (Fellfarben, Box-Zustände, Krippe/Tränke) durch den QA-Agenten im PR.
-- V2/V5/V6/V7/V9/V10: derselbe Test über `data-state.scene`: Pony-`bounds` niedriger, `bounds` in `inner`, `tier` calm/full je Stufe, `front` 0 in der Nahansicht, Anker Krippe/Tränke frei (3 Größen), `blanketVisible`; `ride choice with a blanket` (`saddled`, kein `blanketVisible`).
+- V10: Anker Krippe/Tränke frei in `sizes on <tablet|PC>` und `sizes on a phone` (`elementFromPoint`).
+- V2/V5/V6/V7/V9: derselbe Test über `data-state.scene`: Pony-`bounds` niedriger, `bounds` in `inner`, `tier` calm/full je Stufe, `front` 0 in der Nahansicht, `blanketVisible`; `lost in the ride choice` (`saddled`, kein `blanketVisible`).
 - D1–D6: `node scripts/check-stable-docs.mjs` Exit 0 (Tabelle, Liste, Kernsätze, Begriffe, Verweise, Stichwörter, Code-Suche) und `tests/build/check-stable-docs.test.js`.
 
 ## References
@@ -96,21 +97,33 @@ Ticket `docs/features/pferdestall/tasks/STA-024-web-abschluss.md`; Regeln 3, 4, 
 - Playwright `Clock.setFixedTime` („Makes Date.now and new Date() return fixed fake time at all times, keeps all the timers running", `node_modules/playwright-core/types/types.d.ts`); Touch-Vorlage `ride.spec.js` (`createFinger`).
 - three.js `WebGLRenderer.info.render` (`calls`, `triangles`, `autoReset` je `render()`), wie `engine.gpuMemory()`.
 
-## Abweichungen bei der Umsetzung (2026-12-08)
+## Abweichungen bei der Umsetzung (Stand 2026-12-09, nach Prüfrunde 2)
 
-- `stable-overall.spec.js` fährt den Kreis verkürzt: Die Ergebnisanzeige kommt über den Testhaken
-  (`go('results', …)`), nicht über einen echten Parcours-Ritt; gepflegt werden Heu, Wasser und
-  Trockenführen (kein Putzen mit allen 6 Werkzeugen). Teil 1 `new horse`, `first open` und die
-  Grenzfälle E3 bis E5, E7, E11, E13 sind auf das beschränkt, was der Test belegt (siehe „Offene
-  Punkte" im Ticket).
-- Absturzschutz (Teil 5): `lost in every view` für Gasse und Nahansicht, `lost in a run`, `lost in
-  the ride choice`, `crash mark in the stable`; die übrigen Ansichten stehen im Ticket unter „Offene
-  Punkte".
+- Kreis: `stable-overall.spec.js` fährt auf dem PC einen echten Parcours-Ritt (`rideCourseOne`) und
+  putzt mit allen 6 Werkzeugen; der Tablet-Kreis fährt frei (der Bot des Parcours-Ritts steuert mit
+  Tasten und folgt im Touch-Modus nicht) und bedient jeden Button per Antippen. Das Pony liegt im
+  PC-Kreis absichtlich in Box 2: Der Parcours-Ritt bringt dort keinen Einzug dazwischen. Dass
+  Parcours 1 ein Pferd bringt, belegt `stable-move-in.spec.js` › `S1 a course ride`.
+- Gestrichen, weil Unit-Tests sie vollständig abdecken (CLAUDE.md, Browser-Tests sind die
+  Ausnahme): das Zeichen am Menüeintrag (`menu.test.js`), E10 nur ein Pferd (`stable-hud.test.js`,
+  `stable-flow.test.js`), E12 ohne WebGL (`main.test.js`, `app.spec.js`) und der doppelte Test
+  `ride choice with a blanket` (die erste Hälfte von `lost in the ride choice`).
+- Absturzschutz (Teil 5): `lost in every view` für Gasse, Nahansicht, Tipps und „Aussehen/Name",
+  `lost while loading` für die drei Einstiege (Hauptmenü, „Zum Stall", „Zurück" der
+  Parcours-Auswahl), `lost in a run`, `lost in the ride choice`, `lost with the groom selection open`
+  und `crash mark in the stable`. Der Verlust während eines Einzugs steht in
+  `stable-move-in.spec.js` › `S12`. Die Folgen für die Grafikstufe belegen `quality.test.js` und
+  `stable-screen.test.js`; `stable-overall` hat dafür kein eigenes `level after loss`.
+- V10 (Anker Krippe und Tränke frei) steht nicht in der Sicht-Tour, sondern in den Größen-Tests
+  (`sizes on tablet|PC`, `sizes on a phone`): dort mit `elementFromPoint` gegen die Buttons; dass das
+  Pferd sie nicht verdeckt, belegt `stable-layout.test.js` (Rechnung der Ansicht).
 - `stable-harness.spec.js`: Auf „Niedrig" prüft der Test die Schritte bis `groom-2` einzeln; die
   übrigen Schritte der Tour werden durchlaufen (Messwerte vorhanden), damit die Liste der Runde alle
-  19 Schritte hat.
+  20 Schritte hat. Die Zustände der Schritte liest `render-harness-screen.test.js` (jsdom); im
+  Browser bleiben die Messwerte der echten Bilder und die Bilder selbst. Seit der Prüfrunde 2 hat die
+  Tour den Schritt `close-4` (ausgemistete Box 4 ohne Vorderwand), damit die Bilder alle drei Zustände
+  der Box zeigen.
 - Pre-existing, nicht von diesem Ticket: `stable-details.spec.js` › `D1` (drei Tests) schlägt in
   diesem Container schon auf dem Stand vor STA-024 fehl, weil Chromium dreimal „GPU stall due to
   ReadPixels" als Warnung schreibt und `KNOWN_BROWSER_WARNINGS` (`tests/smoke/helpers.js`, gesperrt)
-  sie nicht kennt. Belegt mit einem Lauf auf einem Export von `HEAD` ohne die Änderungen dieses
-  Tickets.
+  sie nicht kennt.

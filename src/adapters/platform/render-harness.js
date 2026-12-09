@@ -464,7 +464,15 @@ export function createStableHarnessScreen(ctx) {
     style: { position: 'absolute', top: '8px', left: '8px', pointerEvents: 'none' },
   });
   // the measured values of the step (one line) and the list of the last round
-  const lineStyle = { position: 'absolute', left: '8px', pointerEvents: 'none', color: '#fff' };
+  const lineStyle = {
+    position: 'absolute',
+    left: '8px',
+    pointerEvents: 'none',
+    color: '#fff',
+    // a long line wraps inside a small window (568 px) instead of being cut at the edge
+    whiteSpace: 'pre-wrap',
+    maxWidth: 'calc(100vw - 16px)',
+  };
   const metricsEl = h('div', {
     class: 'ride-fps',
     dataset: { hud: 'harness-metrics' },
@@ -473,7 +481,7 @@ export function createStableHarnessScreen(ctx) {
   const summaryEl = h('div', {
     class: 'ride-fps',
     dataset: { hud: 'harness-summary' },
-    style: { ...lineStyle, top: '56px', fontSize: '11px', whiteSpace: 'pre' },
+    style: { ...lineStyle, top: '56px', fontSize: '11px' },
   });
   summaryEl.hidden = true; // no empty pill before the first round is listed
   const el = h('div', {
@@ -563,7 +571,7 @@ export function createStableHarnessScreen(ctx) {
     });
     const run = values.run;
     if (!run || run.fps <= 0) return line;
-    return `${line} | ${t('debug.harnessRun', {
+    return `${line} ${t('debug.harnessRun', {
       fps: run.fps,
       frameMs: run.frameMs,
       calls: run.calls,
@@ -793,6 +801,8 @@ export function createStableHarnessScreen(ctx) {
   }
 
   function beginShot() {
+    // the shot shows no values of a step: no empty pill in the pictures
+    metricsEl.hidden = true;
     pose = shotPose();
     // the stable without horses: eight free boxes
     setRoster(shotBoxes().map((entry) => ({ ...entry, horse: null })));

@@ -5,6 +5,10 @@ Pixel, kein GPU). Sie sind ein Bezugswert für Dreiecke, Draw Calls, Programme u
 Bildrate und die Bildzeit sagen über ein echtes Gerät nichts. Die Messung am Tablet ist
 [STA-027](../../features/pferdestall/tasks/STA-027-web-messung-tablet.md).
 
+Nach Prüfrunde 2 (2026-12-09) hat die Tour den Schritt `close-4` (Nahansicht der ausgemisteten Box 4,
+nach `unsaddle-3`). Die Tabellen unten stammen aus dem Lauf vor diesem Schritt (19 Schritte); `close-4`
+ist noch nicht gemessen und kommt mit dem nächsten Lauf des Koordinators.
+
 ## Abweichung des festen Ansatzes von den echten Kennzahlen (`stable-budget.test.js`)
 
 `horseLoad(horses, { gear: 'real' })` rechnet Decke (jedes Pferd) und Sattelzeug (Fokus-Pferd) mit den

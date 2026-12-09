@@ -234,6 +234,9 @@ test.describe('shot (STA-024)', () => {
 
   for (const level of LEVELS) {
     for (const camera of SHOT_NAMES) {
+      // Browser only: the triangles, draw calls and shader programs of the fixed camera are what the real
+      // GPU draws, with the texture files and with them blocked; the camera table and the URL rules
+      // are unit-tested (render-harness.test.js), the limits in stable-budget.test.js.
       test(`shot ${camera} on ${level} (files | blocked)`, async ({
         page,
         browserName,
