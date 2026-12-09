@@ -24,11 +24,13 @@ import {
 import { updateReinBack } from './rein-back.js';
 import {
   blockExtents,
+  cleanAhead,
   contactGroup,
   contactMoment,
   gaitAllows,
   jumpPhase,
   landingDistance,
+  nearbyPoles,
   railLayout,
   selfMinSpeed,
   takeoffRisk,
@@ -90,6 +92,7 @@ export function createRidingSim({
     hop: null,
     refusal: null,
     turnRate: 0,
+    poles: [],
   };
 
   let settling = false;
@@ -108,6 +111,10 @@ export function createRidingSim({
   let spaceBuffer = 0;
   const locks = new Set();
   const armed = new Set();
+  // The knock number of each approached element, drawn once when it comes into the approach
+  // (rule 18): the take-off knocks when it is below the take-off risk. The same odds as a draw
+  // at the take-off, but the view knows early whether a take-off nearby would be clean (rule 23).
+  const rolls = new Map();
 
   function setObstacles(list) {
     elements = [];
@@ -127,6 +134,7 @@ export function createRidingSim({
     locks.clear();
     jump = null;
     approach = computeApproach();
+    syncPoles();
   }
 
   function reset({ x = 0, z = 0, heading = 0, speed = 0, gallop = false } = {}) {
@@ -142,6 +150,7 @@ export function createRidingSim({
       hop: null,
       refusal: null,
       turnRate: 0,
+      poles: [],
     });
     settling = false;
     control.backHold = 0;
@@ -156,7 +165,9 @@ export function createRidingSim({
     spaceBuffer = 0;
     locks.clear();
     armed.clear();
+    rolls.clear();
     approach = computeApproach();
+    syncPoles();
   }
 
   function rebuild(elementId) {
@@ -278,14 +289,27 @@ export function createRidingSim({
       },
       T,
     );
-    // The knockdown is decided before the jump; in the safe core (risk 0) there is no random draw
-    const fallRail = risk > 0 && rng() < risk ? chooseRail(el, info, zone) : -1;
+    // The knockdown is decided before the jump with the number rolled in the approach; in the safe
+    // core (risk 0) it never knocks, whatever the number is
+    const roll = rolls.has(el.id) ? rolls.get(el.id) : rng();
+    rolls.delete(el.id);
+    const fallRail = risk > 0 && roll < risk ? chooseRail(el, info, zone) : -1;
     // A knocked jump flies low enough for the hooves to reach the pole (rule 23); the pole falls
     // when the touching hooves (fore: ahead of the front point, hind: behind it, see
     // T.jump.contact) reach it.
     const contact = fallRail >= 0 ? contactGroup(info.distance, zone) : null;
     const u0 = toLocal(el, horse.x, horse.z).along * info.dir;
-    const uEnd = (el.spread || 0) / 2 + landingDistance(el, info.distance, T);
+    // a pole that stays up behind the falling one (oxer): the landing clears it like a clean jump
+    const standingBehind =
+      fallRail >= 0 &&
+      railLayout(el).some(
+        (r) =>
+          r.rail !== fallRail &&
+          rails.get(el.id)[r.rail] &&
+          r.along * info.dir > railLayout(el)[fallRail].along * info.dir,
+      );
+    const uEnd =
+      (el.spread || 0) / 2 + landingDistance(el, info.distance, T, fallRail >= 0, standingBehind);
     const crossings = railLayout(el).map((r) => ({
       rail: r.rail,
       u: r.along * info.dir,
@@ -327,6 +351,37 @@ export function createRidingSim({
     horse.turnRate = 0;
     events.push({ type: 'takeoff', elementId: el.id, dir: info.dir, self, risk });
     syncJumpView(0);
+  }
+
+  // The poles around the horse that still stand, for the view (rule 23): while a jump runs, the
+  // pole that falls is marked (`falls`), because the touching hooves must reach it.
+  function syncPoles() {
+    const clear = new Map(); // keepClear once per element, not per pole
+    horse.poles = nearbyPoles(elements, horse, (id, rail) => rails.get(id)?.[rail] === true, T).map(
+      (p) => {
+        if (!clear.has(p.elementId)) clear.set(p.elementId, keepClear(p.elementId));
+        return {
+          ...p,
+          falls: !!jump && jump.el.id === p.elementId && jump.falling?.rail === p.rail,
+          keepClear: clear.get(p.elementId),
+        };
+      },
+    );
+  }
+
+  // Would a take-off a little closer than now still be clean? (rule 23: the view keeps the
+  // forefeet off the pole only then). True while a jump runs or no number is rolled yet.
+  function keepClear(id) {
+    const el = byId.get(id);
+    if (jump || !el || !rolls.has(id)) return true;
+    const info = approachInfo(el, horse, T.approachDistance);
+    if (!info || !info.approaching) return true;
+    return cleanAhead(
+      el,
+      { gait: horse.gait, speed: horse.speed, distance: info.distance, angle: info.angle },
+      rolls.get(id),
+      T,
+    );
   }
 
   // `u`: front point along the jump direction (for the offset of the hooves after the fall)
@@ -395,10 +450,12 @@ export function createRidingSim({
       const info = approachInfo(el, horse, T.approachDistance);
       if (!info || !info.approaching) {
         armed.delete(el.id);
+        rolls.delete(el.id);
         continue;
       }
       const zone = zoneForElement(el, horse.speed, T);
       if (info.distance > zone.lastPoint) {
+        if (!rolls.has(el.id)) rolls.set(el.id, rng());
         armed.add(el.id);
         continue;
       }
@@ -734,6 +791,7 @@ export function createRidingSim({
       for (let i = 0; i < n; i++) substep(total / n, inp, events);
     }
     approach = computeApproach();
+    syncPoles();
     return events;
   }
 

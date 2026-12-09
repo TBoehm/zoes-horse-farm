@@ -179,7 +179,11 @@ export const TUNING = {
       landBase: 0.4,
       landPerTakeoff: 0.6,
       landPerHeight: 0.5,
-      landMin: 1.2,
+      // a clean jump lands at least this far behind the rear pole: the hind legs (1.3 m behind
+      // the chest) and the tail (about 1.9 m) are then past the pole (rule 23, SRT-018)
+      landMin: 2.5,
+      // a knocked jump (the pole is at the hooves): the former minimum
+      landMinKnocked: 1.2,
       landMax: 3.0,
       minSpeed: 2.0,
       takeoffShare: 0.2,
@@ -206,6 +210,19 @@ export const TUNING = {
       // measured worse on the rendered model: the forelegs then miss the pole by more)
       maxTrail: 0.4,
     },
+    // Stride adjustment before a fence (rule 23): the view keeps the forefeet off a pole while a
+    // take-off a little closer than now would still be clean. How far ahead (s) the sim looks for
+    // that: about three and a half frames. borderline-roll.test.js guards only the upper edge:
+    // 0.068 s and more fails on the rendered horse and pony (a clean jump starts from an unheld
+    // hoof); shorter values down to 0.01 s pass. A forefoot does not touch down closer than
+    // max(keepOffMin, keepOffTime · speed) before the pole (m; the leg needs a roughly fixed time
+    // to come up, so the room grows with the speed), and the limit goes away at most `release` m/s
+    // after the pole is passed.
+    stride: { lookahead: 0.058, keepOffMin: 0.4, keepOffTime: 0.12, release: 3 },
+    // Which poles the view is told about to keep legs and tail out of them (rule 23): within
+    // this far ahead of / behind the horse (m), of an element it faces at least this squarely
+    // (cos of the angle to the jump axis) and at most this far (m) beside the pole's end
+    clearance: { lookAhead: 5, lookBehind: 3.5, minCos: 0.3, sideMargin: 0.5 },
     hop: { duration: 0.4, height: 0.2 },
     // oxer, risk > 0 in the middle of the zone: chance that the pole crossed first is chosen
     railChoice: { firstProbability: 0.5 },

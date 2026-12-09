@@ -1,9 +1,9 @@
 // The pony jumps cleanly over the poles (STA-009, A18/A19): in no frame of a jump that is not
 // knocked does a vertex of the bare trunk (without hair, without the legs) lie inside the upper
 // poles (rails of the element, not the fixed ground poles), whatever the height, speed and
-// take-off point. The legs may cross the poles by less than LEG_INTRUSION (bound accepted for
-// STA-009, see the comment at LEG_INTRUSION). In a knocked jump the trunk is never in a pole
-// either, and the touching hooves are visibly lower than in the clean jump at the same place.
+// take-off point. The legs may cross the poles by less than LEG_INTRUSION. In a knocked jump the
+// trunk is never in a pole either, and the touching hooves are visibly lower than in the clean
+// jump at the same place.
 // The riding horse is not part of this test: it keeps its motion.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
@@ -60,13 +60,9 @@ function segDist(p, a, b) {
 }
 
 const LEG_BONES = /^(L|R)(scapula|humerus|forearm|fcannon|fpastern|femur|tibia|hcannon|hpastern)$/;
-// Bound accepted for STA-009 (coordination decision, recorded in the STA-009 ticket, A18): a lower
-// leg swings through the pole in the landing or take-off of a close approach, because the hooves
-// land 4-16 cm behind the pole (from the simulation). The riding horse does it by up to 4.6 cm
-// (measured, STA-009), the pony by 4.7 cm; both stay short of the axis of the pole. SRT-018 moves
-// the landing for both sizes and tightens this bound to 1 cm (its first criterion); until then it keeps the pony from getting
-// worse.
-const LEG_INTRUSION = 0.05;
+// A leg may cross a standing pole by at most this much (SRT-018, rule 23: the same bound as for
+// the riding horse in pole-clearance.test.js; STA-009 had accepted 5 cm).
+const LEG_INTRUSION = 0.01;
 const PASTERNS = ['Lfpastern', 'Rfpastern', 'Lhpastern', 'Rhpastern'];
 
 /**
@@ -132,7 +128,7 @@ const label = (c) => `${c.kind} ${c.height} m at ${c.speed} m/s, zone share ${c.
 
 describe('the pony clears the poles in a clean jump', () => {
   for (const [kind, cases] of Object.entries(KINDS)) {
-    it(`${kind}: the trunk is clear of the upper poles, the legs cross them by less than 5 cm (${cases.length} jumps)`, () => {
+    it(`${kind}: the trunk is clear of the upper poles, the legs cross them by less than 1 cm (${cases.length} jumps)`, () => {
       const bad = [];
       for (const c of cases) {
         const r = ride(c, CLEAN_RNG);

@@ -100,6 +100,9 @@ export function createLegModel(scale = HORSE_SCALE) {
     hold: 0,
     primed: false,
     stride: 0, // smoothed stride length (m)
+    // Farthest a forefoot may touch down / swing ahead of the reference point (m), set by the
+    // standing pole ahead (stride adjustment before a fence, rule 23); Infinity: no limit
+    frontLimit: Infinity,
     vsm: 0, // smoothed signed speed (m/s), for the speed of the hoof at lift-off and touch-down
     // amplitudes per unit of the moving gaits' share (last known)
     shape: { lift: [0, 0, 0, 0], flex: [0, 0, 0, 0], past: [0, 0, 0, 0] },
@@ -280,9 +283,10 @@ function stepCycle(model, leg, i, input, offsets, stride, baseSink, dt, falls) {
   leg.q = q;
 
   // 2. touch-down at the end of the swing, lift-off at the end of the stance
+  const lim = i < 2 ? model.frontLimit : Infinity;
   if (!leg.inStance && wrapped) {
     leg.inStance = true;
-    leg.anchor = c + (sgn * stride) / 2;
+    leg.anchor = Math.min(c + (sgn * stride) / 2, lim);
     leg.travel = 0;
     if (leg.peak >= MIN_PEAK && falls) falls.push(i);
   } else if (leg.inStance) {
@@ -305,7 +309,8 @@ function stepCycle(model, leg, i, input, offsets, stride, baseSink, dt, falls) {
     leg.sink = baseSink + P.sink * Math.sin(Math.PI * clamp(q / d, 0, 1));
   } else {
     const u = clamp((q - d) / (1 - d), 0, 1);
-    const target = c + (sgn * stride) / 2;
+    // (a hoof already past the limit keeps its place: the target never pulls it back)
+    const target = Math.min(c + (sgn * stride) / 2, Math.max(lim, leg.from));
     // The hoof leaves and meets the ground moving back relative to the body, as the ground does
     // (see swingEnds), so that its speed is nearly continuous at lift-off and touch-down: a hoof
     // that stops dead at touch-down and sets off at once in stance makes the joints of the leg

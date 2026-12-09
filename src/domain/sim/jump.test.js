@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { TUNING } from './tuning.js';
 import {
+  cleanAhead,
   contactGroup,
   contactMoment,
   contactShare,
   difficultyOf,
   jumpPhase,
+  landingDistance,
+  nearbyPoles,
   gaitAllows,
   safeAngle,
   selfMinSpeed,
@@ -360,5 +363,130 @@ describe('Contact group of a knockdown (rule 23)', () => {
     const f = TUNING.jump.flight;
     expect(f.knockClearance).toBeGreaterThan(0);
     expect(f.knockClearance).toBeLessThan(f.clearance / 2);
+  });
+});
+
+describe('Poles near the horse (rule 23, SRT-018)', () => {
+  const up = () => true;
+  const at = (x, z, heading = 0) => ({ x, z, heading });
+  // element at the origin, axis n = +z for rot 0 (see geometry.js); a horse at z = -3 heading +z
+  const oxer = makeElement('oxer', 0.7, { spread: 0.7, id: 'ox' });
+
+  it('lists the poles ahead of a horse that rides towards the element, nearest first', () => {
+    const poles = nearbyPoles([oxer], at(0, -3, 0), up, TUNING);
+    expect(poles).toHaveLength(2);
+    expect(poles[0].along).toBeCloseTo(2.65, 5);
+    expect(poles[1].along).toBeCloseTo(3.35, 5);
+    expect(poles[0].top).toBeCloseTo(0.7, 5);
+  });
+
+  it('the same poles are behind a horse that has passed the element', () => {
+    const poles = nearbyPoles([oxer], at(0, 2, 0), up, TUNING);
+    expect(poles.map((p) => +p.along.toFixed(2))).toEqual([-2.35, -1.65]);
+  });
+
+  it('leaves out poles too far ahead or behind, beside the element, and fallen poles', () => {
+    const far = TUNING.jump.clearance;
+    expect(nearbyPoles([oxer], at(0, -(far.lookAhead + 1), 0), up, TUNING)).toEqual([]);
+    expect(nearbyPoles([oxer], at(0, far.lookBehind + 1, 0), up, TUNING)).toEqual([]);
+    expect(nearbyPoles([oxer], at(20, -3, 0), up, TUNING)).toEqual([]);
+    const poles = nearbyPoles([oxer], at(0, -3, 0), (id, rail) => rail === 1, TUNING);
+    expect(poles).toHaveLength(1);
+    expect(poles[0].rail).toBe(1);
+  });
+
+  it('counts along the body: an angled approach lengthens the distance by 1 / cos', () => {
+    const k = Math.cos(30 * DEG);
+    const poles = nearbyPoles([oxer], at(0, -3, 30 * DEG), up, TUNING);
+    expect(poles[0].along).toBeCloseTo(2.65 / k, 3);
+  });
+
+  it('ignores an element that the horse rides along (almost parallel to the poles)', () => {
+    expect(nearbyPoles([oxer], at(-3, 0, Math.PI / 2), up, TUNING)).toEqual([]);
+  });
+});
+
+describe('Landing distance (rule 23, SRT-018)', () => {
+  it('a clean jump lands at least landMin behind the rear pole, a knocked jump at least landMinKnocked', () => {
+    const f = TUNING.jump.flight;
+    for (const el of all) {
+      for (const d of [0.4, 1, 2, 3]) {
+        const clean = landingDistance(el, d, TUNING);
+        const knocked = landingDistance(el, d, TUNING, true);
+        expect(clean).toBeGreaterThanOrEqual(f.landMin);
+        expect(knocked).toBeGreaterThanOrEqual(f.landMinKnocked);
+        expect(knocked).toBeLessThanOrEqual(clean);
+        expect(clean).toBeLessThanOrEqual(f.landMax);
+      }
+    }
+  });
+
+  it('a knocked jump with a standing pole behind the falling one lands as far as a clean jump', () => {
+    for (const el of [oxer70, oxer85]) {
+      for (const d of [0.4, 1, 2, 3]) {
+        expect(landingDistance(el, d, TUNING, true, true)).toBe(landingDistance(el, d, TUNING));
+        // the last pole falling (nothing stands behind it) keeps the short landing
+        expect(landingDistance(el, d, TUNING, true, false)).toBe(
+          landingDistance(el, d, TUNING, true),
+        );
+      }
+    }
+  });
+
+  it('the clean landing leaves the hind hooves (1.3 m behind the chest) and the tail behind the pole', () => {
+    expect(TUNING.jump.flight.landMin).toBeGreaterThan(1.9 + 0.3);
+  });
+});
+
+describe('A take-off nearby would still be clean (rule 23, SRT-018)', () => {
+  const v = makeElement('vertical', 0.7);
+  const speed = 5.8;
+  const zone = zoneForElement(v, speed, TUNING);
+  const at = (distance) => ({ gait: 'canter', speed, distance, angle: 0 });
+  const look = TUNING.jump.stride.lookahead;
+
+  it('a roll of 0 (the most knock-prone) is clean inside the zone and below it only until the risk starts', () => {
+    expect(cleanAhead(v, at(zone.center), 0, TUNING)).toBe(true);
+    expect(cleanAhead(v, at(zone.near + look * speed + 0.01), 0, TUNING)).toBe(true);
+    expect(cleanAhead(v, at(zone.near - 0.1), 0, TUNING)).toBe(false);
+    expect(cleanAhead(v, at(zone.lastPoint), 0, TUNING)).toBe(false);
+  });
+
+  it('a roll just below 1 is always clean (the risk never reaches it)', () => {
+    for (const d of [zone.far, zone.center, zone.near, zone.lastPoint]) {
+      expect(cleanAhead(v, at(d), 0.9999, TUNING)).toBe(true);
+    }
+  });
+
+  it('is monotonic in the roll: a higher roll stays clean at least as far down', () => {
+    for (let d = zone.lastPoint; d <= zone.far; d += 0.05) {
+      let was = false;
+      for (let u = 0; u <= 1; u += 0.02) {
+        const clean = cleanAhead(v, at(d), u, TUNING);
+        expect(clean || !was).toBe(true);
+        was = clean;
+      }
+    }
+  });
+
+  it('looks a few frames ahead but never past the last take-off point', () => {
+    const risk = (d) => takeoffRisk(v, { ...at(d), self: false }, TUNING);
+    const u = takeoffRisk(v, { ...at(zone.lastPoint), self: true }, TUNING) + 1e-6; // clean even as a self-jump
+    expect(cleanAhead(v, at(zone.lastPoint), u, TUNING)).toBe(true);
+    expect(cleanAhead(v, at(zone.lastPoint - 1), u, TUNING)).toBe(true);
+    const u2 = risk(zone.near - 0.2); // knocked once the horse is 0.2 m below the near edge
+    expect(cleanAhead(v, at(zone.near - 0.2 + look * speed + 0.02), u2, TUNING)).toBe(true);
+    expect(cleanAhead(v, at(zone.near - 0.2 + look * speed - 0.02), u2 - 1e-9, TUNING)).toBe(false);
+  });
+
+  it('at the last take-off point the jump that is not asked for (self-jump) counts: its risk is higher', () => {
+    const risk = (self) => takeoffRisk(v, { ...at(zone.lastPoint), self }, TUNING);
+    expect(risk(true)).toBeGreaterThan(risk(false));
+    // a roll between the two risks: a Space take-off would be clean, the self-jump is knocked
+    const u = (risk(true) + risk(false)) / 2;
+    expect(cleanAhead(v, at(zone.lastPoint), u, TUNING)).toBe(false);
+    // away from the last point (not clamped) the Space risk is the one that counts
+    const d = zone.near + 1;
+    expect(cleanAhead(v, at(d), 0.0001, TUNING)).toBe(true);
   });
 });

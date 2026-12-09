@@ -202,6 +202,9 @@ export const CONTACT_RELEASE = 0.1;
 export const CONTACT_RELEASE_HIND = 0.2;
 // the body pitch that the reach needs to flatten changes by at most this much per second (rad)
 const CONTACT_PITCH_SLEW = 8;
+// while the legs leave the pole the body goes back to its pitch more slowly: a fast move of the
+// pitch moves the hind hooves (long lever) by 0.1 m or more in the first frame after the fall
+const CONTACT_PITCH_SLEW_RELEASE = 2;
 // lowest leg pose height (m above the rest hoof) the legs reach down to in the contact pose: a
 // foreleg cannot stretch fully in the air (soft reach zone in index.js), a hind leg can
 const CONTACT_REACH_MIN = { front: 0.14, hind: -0.03 };
@@ -224,15 +227,20 @@ const HORSE_POSES = Object.freeze({
 
 /** Time state of the contact pose of one horse (reset it when no knocked jump runs). */
 export function createContactState() {
-  return { sinceFall: -1, pitch: null, e: 0 };
+  return { sinceFall: -1, pitch: null, e: 0, rate: 0, lastJ: null, snap: null };
 }
 
 export function resetContactState(state) {
   state.sinceFall = -1;
   state.pitch = null;
   state.e = 0;
+  state.rate = 0;
+  state.lastJ = null;
+  state.snap = null;
   return state;
 }
+
+const releaseTmp = new Array(POSE_SIZE);
 
 /**
  * Smooth 0..1..0 envelope (raised cosine) around the contact parameter Jc. It rises over J up to
@@ -303,8 +311,18 @@ export function applyContact(out, c, time = null, set = HORSE_POSES) {
     held = time.fallen ? contactRelease(st.sinceFall, release) : 1;
   }
   const e = contactEnvelope(c.J, c.Jc, c.group, held);
-  if (time) time.state.e = e;
+  if (time) {
+    const st = time.state;
+    st.e = e;
+    // how fast the jump parameter runs (per second), to know where the pose will be
+    if (st.lastJ !== null && time.dt > 0) {
+      const inst = Math.max(0, (c.J - st.lastJ) / time.dt);
+      st.rate = st.rate > 0 ? st.rate + 0.3 * (inst - st.rate) : inst;
+    }
+    st.lastJ = c.J;
+  }
   if (e <= 0 && !(time && time.state.pitch !== null)) return out;
+  const releasing = time && time.fallen && time.state.sinceFall > 0 && time.state.snap && e > 0;
   const piv = out[6] * w;
   // wanted hoof points (relative to the ground pivot frame, before the pitch is changed)
   const p0 = out[0];
@@ -321,7 +339,7 @@ export function applyContact(out, c, time = null, set = HORSE_POSES) {
   // body just enough for the hooves to get there (at most fully, towards 0).
   let k = 1;
   const reachMin = set.reachMin[c.group];
-  if (e > 0 && Math.min(...want.map((q) => bodyDy(q, p0 * w))) < reachMin) {
+  if (!releasing && e > 0 && Math.min(...want.map((q) => bodyDy(q, p0 * w))) < reachMin) {
     let lo = 0;
     let hi = 1;
     for (let i = 0; i < 14; i++) {
@@ -336,10 +354,29 @@ export function applyContact(out, c, time = null, set = HORSE_POSES) {
     // the pitch of the body that is really shown changes by at most this much per second
     const st = time.state;
     const last = st.pitch ?? p0;
-    p = last + clamp(p - last, -CONTACT_PITCH_SLEW * time.dt, CONTACT_PITCH_SLEW * time.dt);
+    const slew = (releasing ? CONTACT_PITCH_SLEW_RELEASE : CONTACT_PITCH_SLEW) * time.dt;
+    p = last + clamp(p - last, -slew, slew);
     st.pitch = e <= 0 && Math.abs(p - p0) < 1e-4 ? null : p;
   }
   out[0] = p;
+  if (releasing) {
+    // Rule 24: the touching legs leave the pole towards the pose they will have at the END of the
+    // release (the natural pose a little later, by the pace of the jump), in one smooth move from
+    // where they were held. A release towards the pose of this moment chases a pose that runs
+    // away (the landing) and whips the hoof back, forward and back.
+    const st = time.state;
+    const duration = c.group === 'hind' ? CONTACT_RELEASE_HIND : CONTACT_RELEASE;
+    const Jend = clamp(c.J + st.rate * Math.max(0, duration - st.sinceFall), 0, 3);
+    samplePoses(set.jumpKeys, Jend, releaseTmp);
+    const share = 1 - contactRelease(st.sinceFall, duration);
+    for (const leg of legs) {
+      const o = LEG_OFFSET + leg * 4;
+      for (let i = 0; i < 4; i++) {
+        out[o + i] = st.snap[leg][i] + (releaseTmp[o + i] - st.snap[leg][i]) * share;
+      }
+    }
+    return out;
+  }
   const pa = p * w; // the pitch of the body as it is built
   const sp = Math.sin(pa);
   const cp = Math.cos(pa);
@@ -355,6 +392,13 @@ export function applyContact(out, c, time = null, set = HORSE_POSES) {
     out[o + 2] *= f;
     out[o + 3] *= f;
   }
+  if (time) {
+    // where the legs are held, for the release
+    const st = time.state;
+    st.snap ??= [];
+    for (const leg of legs)
+      st.snap[leg] = out.slice(LEG_OFFSET + leg * 4, LEG_OFFSET + leg * 4 + 4);
+  }
   return out;
 }
 
@@ -366,4 +410,136 @@ function bodyDy(w, p) {
 function smooth01(x) {
   const t = clamp(x, 0, 1);
   return t * t * (3 - 2 * t);
+}
+
+// --- Clearance of the standing poles (rule 23, SRT-018) -----------------------------------------
+// A clean jump must not take a leg through a standing pole. The domain announces the poles that
+// still stand (`along` ahead of the reference point, `top`); a hoof that is within the window
+// around a pole is held above its top by `margin`, whatever the pose or the gait puts there, and
+// eased back outside the window. The raise is geometric, so it needs no state of its own; the
+// leg joint limiter of index.js keeps the movement smooth.
+export const CLEARANCE = Object.freeze({
+  // the hoof is held above the pole top by this much (m)
+  margin: 0.08,
+  // the raise is full while the hoof is within this of the pole: behind it / before it (m); before
+  // it the window is longer by what the horse covers in `lead` s, so that the legs, which turn at
+  // a limited speed, start early enough
+  holdBack: 0.3,
+  holdAhead: 0.45,
+  lead: 0.15,
+  // a raise that is not needed any more goes away at most this fast (m/s)
+  release: 4,
+  // and eased out over this much more (m)
+  ease: 0.35,
+  // joint folds that go with a raise of 1 m of the hoof, per pair of legs: [flex, past]
+  fold: Object.freeze({ front: [4, 2], hind: [1.7, 2] }),
+});
+
+/**
+ * How far (m) a hoof at `along` ahead of the reference point and `height` above the ground must
+ * be raised to clear the standing `poles` ([{ along, top, falls }], see the riding sim) at the
+ * horse's `speed` (m/s). Legs that touch the falling pole (`touching`) ignore that one.
+ */
+export function clearanceRaise(along, height, poles, speed = 0, touching = false) {
+  const k = CLEARANCE;
+  const lead = speed * k.lead;
+  let raise = 0;
+  for (const pole of poles) {
+    if (touching && pole.falls) continue;
+    const gap = pole.along - along;
+    const e = gap > 0 ? (gap - k.holdAhead - lead) / (k.ease + lead) : (-gap - k.holdBack) / k.ease;
+    const bump = 1 - smooth01(e);
+    if (bump > 0) raise = Math.max(raise, (pole.top + k.margin - height) * bump);
+  }
+  return raise;
+}
+
+/** Hoof of `leg` for a body frame: leg pose offsets (dz, dy) as in JUMP_KEYS, body pitch, pivot. */
+export function hoofOfBody(
+  leg,
+  dz,
+  dy,
+  pitch,
+  pivot,
+  out = { along: 0, height: 0 },
+  set = HORSE_POSES,
+) {
+  const zb = set.restZ[leg] + dz - pivot;
+  out.height = dy * Math.cos(pitch) - zb * Math.sin(pitch);
+  out.along = pivot + dy * Math.sin(pitch) + zb * Math.cos(pitch) - set.originZ;
+  return out;
+}
+
+// --- Clean take-off from close to a pole (rule 23, SRT-018) ------------------------------------
+// A forefoot that stands next to the pole when the jump starts has a few frames to come up above
+// its top, and the leg joints turn at a limited speed. A horse that takes off from a deep spot
+// rocks back: the trunk comes up steeper, the forearms and knees come up first, the hooves stay
+// under the forearms instead of reaching forward (Bobbert and Santamaria 2005, see the appendix of
+// the mini-spec). That is done only in a clean jump; the hanging leg of a knocked one reaches the
+// rail from the front (contact, see applyContact). These are look values: Zoe checks them on the
+// device.
+export const TAKEOFF_CLEAR = Object.freeze({
+  deep: Object.freeze({
+    // gap (m) from the reference point to the nearest standing pole at the take-off: the rock back
+    // is full up to `full` and gone from `none` on
+    full: 0.4,
+    none: 1.2,
+    // forehooves pulled back (m), and the carpus folded more (rad)
+    dz: 0.3,
+    flex: 0.5,
+    // extra nose-up pitch (rad); the shown body pitch changes at most `pitchSlew` rad/s in such a
+    // jump, so that the root and the rider keep the angular speed of the other jumps
+    pitch: 0.5,
+    // over which part of the jump parameter J it comes in and goes out
+    on: Object.freeze([0, 0.25]),
+    off: Object.freeze([1.0, 2.0]),
+  }),
+  pitchSlew: 7,
+  // a foreleg is raised over the poles at most this fast (m/s): a one-frame jump of the target
+  // makes the joint limiter swing the hoof forward before it rises
+  riseRate: 2,
+  // hold of the rendered foreleg behind the pole: it keeps at least `gap` (m) behind the pole until
+  // its lowest point (hoof or knee) is above the top by `above`; `k` is the gain per frame
+  hold: Object.freeze({ gap: 0.2, above: 0.15, k: 1 }),
+});
+
+/** Share (0..1) of the deep take-off for the gap (m) between the reference point and the pole. */
+export function deepOf(gap) {
+  const d = TAKEOFF_CLEAR.deep;
+  return 1 - smooth01((gap - d.full) / (d.none - d.full));
+}
+
+/**
+ * Adds the deep take-off (`deep` 0..1, from deepOf) to the pose `out` at the jump parameter `J`:
+ * the body rocks back (nose up) and the forelegs are pulled back and folded. Returns `out`.
+ */
+export function applyDeep(out, J, deep) {
+  const d = TAKEOFF_CLEAR.deep;
+  const k =
+    deep *
+    smooth01((J - d.on[0]) / (d.on[1] - d.on[0])) *
+    (1 - smooth01((J - d.off[0]) / (d.off[1] - d.off[0])));
+  if (k <= 0) return out;
+  out[POSE_KEYS.indexOf('pitch')] -= d.pitch * k;
+  for (const leg of [0, 1]) {
+    const o = LEG_OFFSET + leg * 4;
+    out[o] -= d.dz * k;
+    out[o + 2] += d.flex * k;
+  }
+  return out;
+}
+
+/** 1 while the lowest point `low` (m) of a foreleg is below the pole top, 0 above top + margin. */
+export function holdWeight(low, top) {
+  return 1 - smooth01((low - top) / TAKEOFF_CLEAR.hold.above);
+}
+
+/**
+ * One frame of the hold: the distance (m) a foreleg is shifted back so that its rendered front
+ * (hoof or knee, `front` m ahead of the reference point) stays `hold.gap` behind the pole at
+ * `poleAlong`, counting the `v · dt` the horse covers in the frame. `back` is the shift so far.
+ */
+export function holdBackStep(back, front, poleAlong, v, dt) {
+  const h = TAKEOFF_CLEAR.hold;
+  return Math.max(0, back + h.k * (front + v * dt - (poleAlong - h.gap)));
 }

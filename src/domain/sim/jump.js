@@ -2,6 +2,7 @@
 // (concept rules 15–20). Pure stateless functions.
 import { POLE_LENGTH, STAND_WIDTH } from './tuning.js';
 import { clamp } from '../../shared/math.js';
+import { forwardOf, toLocal, axisOf } from './geometry.js';
 
 const DEG = Math.PI / 180;
 
@@ -107,6 +108,22 @@ export function takeoffRisk(element, { gait, speed, distance, angle, self = fals
 }
 
 /**
+ * Would a Space take-off a little closer than `horse` is now still be clean, for the knock number
+ * `u` rolled in the approach (the take-off knocks when `u < risk`, rule 18)? The view uses it to
+ * place the forefeet off the pole only while the jump stays clean (rule 23). It looks
+ * `stride.lookahead` seconds ahead, never past the last take-off point (there it is the risk of the
+ * self-jump).
+ */
+export function cleanAhead(element, { gait, speed, distance, angle }, u, tuning) {
+  const zone = zoneForElement(element, speed, tuning);
+  const ahead = distance - tuning.jump.stride.lookahead * Math.abs(speed);
+  // at the last take-off point the horse that is not asked jumps by itself (rule 20): that risk
+  const self = ahead <= zone.lastPoint;
+  const d = Math.max(zone.lastPoint, ahead);
+  return u >= takeoffRisk(element, { gait, speed, distance: d, angle, self }, tuning);
+}
+
+/**
  * Which pair of legs touches the pole on a knockdown (rule 23): a takeoff at or before the zone
  * center is too close (the forelegs strike), a takeoff beyond it is too far (the hind legs trail
  * into the pole). Deterministic, no random draw.
@@ -190,12 +207,53 @@ export function blockExtents(element, tuning, alongMargin = tuning.horse.frontMa
   };
 }
 
-/** Landing distance behind the rear pole. */
-export function landingDistance(element, takeoffDistance, tuning) {
+/**
+ * Landing distance behind the rear pole. A clean jump lands far enough behind it for the hind legs
+ * and the tail to be past the pole before the body is low (`landMin`, rule 23); a knocked jump
+ * keeps the shorter `landMinKnocked`, the geometry its contact moments are measured for. Not when
+ * a pole stays up behind the one that falls (`standingBehind`, the front pole of an oxer): the
+ * horse must clear it like a clean jump does.
+ */
+export function landingDistance(
+  element,
+  takeoffDistance,
+  tuning,
+  knocked = false,
+  standingBehind = false,
+) {
   const f = tuning.jump.flight;
   return clamp(
     f.landBase + f.landPerTakeoff * takeoffDistance + f.landPerHeight * element.height,
-    f.landMin,
+    knocked && !standingBehind ? f.landMinKnocked : f.landMin,
     f.landMax,
   );
+}
+
+/**
+ * The standing poles of the elements around the horse, as the view needs them to keep legs and
+ * tail out of them (rule 23): `along` = distance of the pole from the horse's reference point in
+ * the direction it faces (m along the body; negative: the pole is behind it), `top` of the pole,
+ * `rail` and `elementId`. Only poles within `clearance.lookBehind`..`clearance.lookAhead` of an
+ * element the horse faces across (not one it rides along) and that stand (`isUp(elementId, rail)`)
+ * are listed, nearest first.
+ */
+export function nearbyPoles(elements, horse, isUp, tuning) {
+  const c = tuning.jump.clearance;
+  const f = forwardOf(horse.heading);
+  const out = [];
+  for (const el of elements) {
+    const n = axisOf(el);
+    const fAlong = f.x * n.x + f.z * n.z;
+    if (Math.abs(fAlong) < c.minCos) continue;
+    const local = toLocal(el, horse.x, horse.z);
+    if (Math.abs(local.across) > POLE_LENGTH / 2 + c.sideMargin) continue;
+    const sign = Math.sign(fAlong);
+    for (const r of railLayout(el)) {
+      if (!isUp(el.id, r.rail)) continue;
+      const along = ((r.along - local.along) * sign) / Math.abs(fAlong);
+      if (along > c.lookAhead || along < -c.lookBehind) continue;
+      out.push({ along, top: el.height, rail: r.rail, elementId: el.id });
+    }
+  }
+  return out.sort((a, b) => a.along - b.along);
 }

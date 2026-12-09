@@ -49,6 +49,7 @@ describe('Contract', () => {
     sim.reset({ x: 0, z: -10, heading: 0 });
     expect(Object.keys(sim.horse).sort()).toEqual(
       [
+        'poles',
         'x',
         'z',
         'heading',
@@ -221,7 +222,7 @@ function knockRate(el, opts, seeds = 300) {
 }
 
 describe('Safe core and knockdown risk (rules 15, 18, 19)', () => {
-  it('safe core: 100 % without knockdown over many seeds, without a random draw', () => {
+  it('safe core: never knocked, whatever the pre-rolled number is', () => {
     const cases = [
       [makeElement('cross', 0.45), 3.2],
       [makeElement('vertical', 0.6), 5.8],
@@ -229,19 +230,76 @@ describe('Safe core and knockdown risk (rules 15, 18, 19)', () => {
     ];
     for (const [el, speed] of cases) {
       const z = zoneForElement(el, speed, TUNING);
-      for (let seed = 1; seed <= 200; seed++) {
-        const rng = countingRng(seed);
+      // 0 is the most knock-prone number a roll can have; the seeds cover the rest
+      const rngs = [() => 0, ...Array.from({ length: 200 }, (_, i) => countingRng(i + 1))];
+      rngs.forEach((rng, i) => {
         const sim = makeSim([el], { rng });
         const gallop = el.kind !== 'cross';
         placeBefore(sim, el, z.far + 1.5, { speed, gallop });
         // Space is pressed in the first frame with distance ≤ target (up to v · dt closer)
-        const target = z.near + speed / 60 + ((z.far - z.near - speed / 60) * seed) / 201;
+        const target = z.near + speed / 60 + ((z.far - z.near - speed / 60) * (i + 1)) / 202;
         const { events } = drive(sim, pressAt(gallop ? CANTER : TROT, target), { maxT: 4 });
         expect(ofType(events, 'takeoff')[0].risk).toBe(0);
         expect(ofType(events, 'landed')[0].knocked).toBe(false);
         expect(ofType(events, 'railDown')).toHaveLength(0);
-        expect(rng.calls).toBe(0);
+      });
+    }
+  });
+
+  it('draws the knock number once per approached element, before the take-off', () => {
+    const el = makeElement('vertical', 0.6);
+    const speed = 5.8;
+    const z = zoneForElement(el, speed, TUNING);
+    const rng = countingRng(7);
+    const sim = makeSim([el], { rng });
+    placeBefore(sim, el, z.far + 3, { speed, gallop: true });
+    const callsAtPress = [];
+    const input = pressAt(CANTER, z.center);
+    drive(
+      sim,
+      (s, t) => {
+        const i = input(s, t);
+        if (i.jump) callsAtPress.push(rng.calls);
+        return i;
+      },
+      { maxT: 4 },
+    );
+    // the number was drawn when the element came into the approach; a risk-0 take-off adds none
+    expect(callsAtPress).toEqual([1]);
+    expect(rng.calls).toBe(1);
+  });
+
+  it('keeps the knock probability: the rate over many seeds equals the mean take-off risk', () => {
+    const cases = [
+      [makeElement('vertical', 0.7), 5.8, 0.25],
+      [makeElement('oxer', 0.7, { spread: 0.6 }), 6.5, 0.3],
+      [makeElement('cross', 0.45), 3.2, 0.5],
+    ].map(([el, speed, below]) => [
+      el,
+      { speed, distance: zoneForElement(el, speed, TUNING).near - below },
+    ]);
+    const seeds = 1500;
+    for (const [el, opts] of cases) {
+      let knocked = 0;
+      let risk = 0;
+      for (let seed = 1; seed <= seeds; seed++) {
+        const r = jumpOnce(el, seed, opts);
+        knocked += r.knocked ? 1 : 0;
+        risk += r.risk;
       }
+      const p = risk / seeds;
+      expect(p).toBeGreaterThan(0);
+      const sigma = Math.sqrt((p * (1 - p)) / seeds);
+      expect(Math.abs(knocked / seeds - p)).toBeLessThan(4 * sigma + 1e-9);
+    }
+  });
+
+  it('is deterministic: the same seed and inputs give the same events', () => {
+    const el = makeElement('vertical', 0.7);
+    for (let seed = 1; seed <= 20; seed++) {
+      const a = jumpOnce(el, seed, { speed: 5.8, distance: 0.7 });
+      const b = jumpOnce(el, seed, { speed: 5.8, distance: 0.7 });
+      expect(b.events).toEqual(a.events);
     }
   });
 
@@ -1763,5 +1821,253 @@ describe('Rein-back (rules 8, 9, 24)', () => {
         },
       },
     );
+  });
+});
+
+describe('Standing poles announced to the view (rule 23, SRT-018)', () => {
+  /** The `poles` of horse.jump at every step of a jump: [{ along, top, rail }] per frame. */
+  function polesDuring(el, rng) {
+    const sim = makeSim([el], { rng });
+    const z = zoneForElement(el, 5.8, TUNING);
+    placeBefore(sim, el, z.reach - 0.05, { speed: 5.8, gallop: true });
+    const frames = [];
+    const events = [];
+    let taken = false;
+    drive(sim, () => ({ gallop: true, jump: !taken }), {
+      maxT: 8,
+      onStep: (s, ev) => {
+        events.push(...ev);
+        if (s.horse.jump) taken = true;
+        if (s.horse.jump) frames.push({ poles: s.horse.poles });
+      },
+    });
+    return { frames, events };
+  }
+
+  it('lists the upper poles with their position ahead of the horse and their top', () => {
+    const el = makeElement('oxer', 0.7, { id: 'o', spread: 0.7 });
+    const { frames } = polesDuring(el, () => 0.999);
+    expect(frames.length).toBeGreaterThan(10);
+    const first = frames[0].poles;
+    expect(first).toHaveLength(2);
+    for (const p of first) expect(p.top).toBeCloseTo(0.7, 5);
+    // the rails are 0.7 m apart, the nearer one is closer ahead
+    expect(first[1].along - first[0].along).toBeCloseTo(0.7, 5);
+    expect(first[0].along).toBeGreaterThan(0.3);
+    // while the horse moves on, the poles come closer and pass behind it
+    const rail0 = (f) => f.poles.find((p) => p.rail === 0);
+    expect(rail0(frames.findLast((f) => rail0(f))).along).toBeLessThan(-1);
+    for (let i = 1; i < frames.length; i++) {
+      if (rail0(frames[i]) && rail0(frames[i - 1]))
+        expect(rail0(frames[i]).along).toBeLessThan(rail0(frames[i - 1]).along);
+    }
+  });
+
+  it('the poles are listed in the approach too, before the jump starts', () => {
+    const el = makeElement('cross', 0.45, { id: 'c' });
+    const sim = makeSim([el], { rng: () => 0.999 });
+    placeBefore(sim, el, 3, { speed: S.trotMax });
+    sim.step(DT, {});
+    expect(sim.horse.jump).toBeNull();
+    expect(sim.horse.poles).toHaveLength(1);
+    expect(sim.horse.poles[0].along).toBeGreaterThan(2.5);
+    expect(sim.horse.poles[0].along).toBeLessThan(3.1);
+  });
+
+  it('a pole that has fallen is not listed any more, the others stay', () => {
+    const el = makeElement('oxer', 0.7, { id: 'o', spread: 0.7 });
+    const { frames, events } = polesDuring(el, () => 0);
+    expect(ofType(events, 'railDown')).toHaveLength(1);
+    const counts = new Set(frames.map((f) => f.poles.length));
+    expect(counts.has(2)).toBe(true);
+    expect(counts.has(1)).toBe(true);
+    expect(Math.max(...counts)).toBe(2);
+    expect(frames.some((f) => f.poles.some((p) => p.falls))).toBe(true);
+  });
+});
+
+describe('Poles tell the view whether a nearby take-off stays clean (rule 23, SRT-018)', () => {
+  const speed = 5.8;
+  const el = makeElement('vertical', 0.7, { id: 'k' });
+  const z = zoneForElement(el, speed, TUNING);
+
+  /** Rides to the press at `distance`; returns the keepClear flag in the frame of the press. */
+  function pressAtDistance(rng, distance) {
+    const sim = makeSim([el], { rng });
+    placeBefore(sim, el, distance + 1.5, { speed, gallop: true });
+    let flag = null;
+    const input = pressAt(CANTER, distance);
+    const { events } = drive(
+      sim,
+      (s, t) => {
+        const i = input(s, t);
+        if (i.jump) flag = s.horse.poles[0].keepClear;
+        return i;
+      },
+      { maxT: 4 },
+    );
+    return { flag, knocked: ofType(events, 'landed')[0].knocked };
+  }
+
+  it('is true in the whole approach for a roll that never knocks', () => {
+    const sim = makeSim([el], { rng: () => 0.9999 });
+    placeBefore(sim, el, z.far + 3, { speed, gallop: true });
+    const flags = [];
+    drive(sim, CANTER, {
+      maxT: 1.2,
+      onStep: (s) => {
+        if (!s.horse.jump && s.horse.poles.length) flags.push(s.horse.poles[0].keepClear);
+      },
+    });
+    expect(flags.length).toBeGreaterThan(10);
+    expect(flags.every((f) => f === true)).toBe(true);
+  });
+
+  it('turns false before the last take-off point for a roll that knocks there, and stays true in the zone', () => {
+    const sim = makeSim([el], { rng: () => 0 });
+    placeBefore(sim, el, z.far + 3, { speed, gallop: true });
+    const seen = [];
+    drive(sim, CANTER, {
+      maxT: 1.5,
+      onStep: (s) => {
+        const a = s.approach;
+        if (!s.horse.jump && a && s.horse.poles.length) {
+          seen.push({ d: a.distance, clean: s.horse.poles[0].keepClear });
+        }
+      },
+    });
+    // inside the zone the risk is 0: nothing to keep off
+    expect(seen.filter((f) => f.d > z.near + 0.5 && f.d < z.far).every((f) => f.clean)).toBe(true);
+    expect(seen.some((f) => f.d < z.near - 0.05 && !f.clean)).toBe(true);
+  });
+
+  it('is true while a jump runs', () => {
+    const sim = makeSim([el], { rng: () => 0 });
+    placeBefore(sim, el, z.reach - 0.05, { speed, gallop: true });
+    const flags = [];
+    drive(sim, (s) => ({ gallop: true, jump: !s.horse.jump }), {
+      maxT: 2,
+      onStep: (s) => {
+        if (s.horse.jump) flags.push(...s.horse.poles.map((p) => p.keepClear));
+      },
+    });
+    expect(flags.length).toBeGreaterThan(10);
+    expect(flags.every((f) => f === true)).toBe(true);
+  });
+
+  it('matches the outcome: a take-off from where the flag is true is clean', () => {
+    let clean = 0;
+    let falseFlags = 0;
+    let knockedAtFalse = 0;
+    for (let seed = 1; seed <= 120; seed++) {
+      for (const distance of [z.near - 0.35, z.near - 0.2, z.near - 0.05, z.center]) {
+        const { flag, knocked } = pressAtDistance(createRng(seed), distance);
+        if (flag) {
+          expect(knocked).toBe(false);
+          clean++;
+        } else {
+          // false only means "a take-off a little closer would knock"; the take-off itself may
+          // still be clean (the roll between the two risks)
+          falseFlags++;
+          if (knocked) knockedAtFalse++;
+        }
+      }
+    }
+    expect(clean).toBeGreaterThan(100);
+    expect(falseFlags).toBeGreaterThan(20);
+    expect(knockedAtFalse).toBeGreaterThan(0);
+  });
+});
+
+describe('Landing behind a pole that stays up (rule 23, SRT-018)', () => {
+  /** Where (m behind the rear pole) the horse is when it lands after a jump at `rng`. */
+  function landedBehindRear(el, rng, distance) {
+    const sim = makeSim([el], { rng });
+    const speed = 5.8;
+    placeBefore(sim, el, distance + 1.5, { speed, gallop: true });
+    let at = null;
+    drive(sim, pressAt(CANTER, distance), {
+      maxT: 6,
+      onStep: (s, ev) => {
+        if (ev.some((e) => e.type === 'landed')) {
+          at = toLocal(el, s.horse.x, s.horse.z).along - (el.spread || 0) / 2;
+        }
+      },
+    });
+    return at;
+  }
+
+  it('a knocked oxer (front pole falls, rear pole stands) lands as far behind the rear pole as a clean jump', () => {
+    const el = makeElement('oxer', 0.7, { spread: 0.7 });
+    const z = zoneForElement(el, 5.8, TUNING);
+    const clean = landedBehindRear(el, () => 0.9999, z.near - 0.1);
+    const knocked = landedBehindRear(el, () => 0, z.near - 0.1);
+    expect(clean).toBeGreaterThanOrEqual(TUNING.jump.flight.landMin - 0.15);
+    expect(knocked).toBeGreaterThanOrEqual(clean - 0.05);
+  });
+
+  it('a knocked vertical lands at the short knocked distance (nothing stands behind the pole)', () => {
+    const el = makeElement('vertical', 0.7);
+    const z = zoneForElement(el, 5.8, TUNING);
+    const clean = landedBehindRear(el, () => 0.9999, z.near - 0.1);
+    const knocked = landedBehindRear(el, () => 0, z.near - 0.1);
+    expect(knocked).toBeLessThan(clean - 0.5);
+  });
+});
+
+describe('The knock number of an approach (rule 18, SRT-018)', () => {
+  const el = makeElement('vertical', 0.7, { id: 'n' });
+  const z = zoneForElement(el, 5.8, TUNING);
+
+  it('turning away and coming back draws a new number', () => {
+    const rng = countingRng(3);
+    const sim = makeSim([el], { rng });
+    placeBefore(sim, el, z.far + 3, { speed: 0 });
+    drive(sim, {}, { maxT: 0.2 });
+    expect(rng.calls).toBe(1);
+    turnInPlace(sim, Math.PI);
+    drive(sim, {}, { maxT: 0.2 });
+    expect(rng.calls).toBe(1);
+    turnInPlace(sim, 0);
+    drive(sim, {}, { maxT: 0.2 });
+    expect(rng.calls).toBe(2);
+  });
+
+  it('a refusal stop keeps the number while the horse still faces the obstacle', () => {
+    const rng = countingRng(3);
+    const sim = makeSim([el], { rng });
+    // trot at a vertical: refused for the gait at the last take-off point
+    placeBefore(sim, el, z.far + 3, { speed: 3 });
+    const { events } = drive(sim, TROT, {
+      maxT: 6,
+      until: (s) => s.horse.refusal === null && s.horse.speed === 0 && s.horse.z !== 0,
+    });
+    expect(ofType(events, 'refusal')).toHaveLength(1);
+    expect(rng.calls).toBe(1);
+    // reining back to beyond the last point and facing it again keeps the same number
+    drive(sim, { throttle: -1 }, { maxT: 2 });
+    drive(sim, {}, { maxT: 1 });
+    expect(rng.calls).toBe(1);
+  });
+
+  it('a horse that comes into the approach inside the last take-off point draws at the take-off', () => {
+    const rng = countingRng(3);
+    const sim = makeSim([el], { rng });
+    placeBefore(sim, el, (z.near + z.lastPoint) / 2, { speed: 5.8, gallop: true });
+    expect(rng.calls).toBe(0);
+    const { events } = drive(sim, (s) => ({ gallop: true, jump: !s.horse.jump }), { maxT: 3 });
+    expect(ofType(events, 'takeoff')).toHaveLength(1);
+    expect(rng.calls).toBe(1); // the number, drawn at the take-off
+  });
+
+  it('reset clears the number: a new ride draws again', () => {
+    const rng = countingRng(3);
+    const sim = makeSim([el], { rng });
+    placeBefore(sim, el, z.far + 3, { speed: 0 });
+    drive(sim, {}, { maxT: 0.2 });
+    expect(rng.calls).toBe(1);
+    placeBefore(sim, el, z.far + 3, { speed: 0 });
+    drive(sim, {}, { maxT: 0.2 });
+    expect(rng.calls).toBe(2);
   });
 });
