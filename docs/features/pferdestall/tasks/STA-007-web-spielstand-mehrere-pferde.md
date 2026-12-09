@@ -145,14 +145,13 @@ woher ihre Daten kommen.
   mit unverändertem Namen, unveränderter Fellfarbe und unverändertem Kopfabzeichen als Startpferd in
   Box 1 (Regel 3). (Nachweis: `stable-save.test.js` › „turns the single horse into the start horse
   in box 1 (A1-A3)"; `stable-schema.test.js` › „makes the horse of a version 1 save the start horse
-  in box 1"; Smoke `profile.spec.js` › „a version 1 save becomes the start horse …")
+  in box 1"; Smoke `profile.spec.js` › „a version 1 save boots into the menu, notes the met move-ins silently and is stored as version 2" (Menü als erster Bildschirm))
 - [x] Dieses Startpferd hat die Größe Pferd, keine offenen Bedürfnisse, keine gegebenen Extras,
   eine saubere Box und keine Decke (Regel 3). (Nachweis: `stable-schema.test.js` › „makes the
   horse of a version 1 save the start horse in box 1 (A1-A3)"; `stable-save.test.js` › „turns the
   single horse into the start horse in box 1 (A1-A3)")
 - [x] Das Startpferd ist das gewählte Pferd (Regel 3). (Nachweis: `stable-save.test.js` › „turns
-  the single horse into the start horse in box 1 (A1-A3)", `selectedBox: 1`; Smoke
-  `profile.spec.js` › „a version 1 save becomes the start horse …")
+  the single horse into the start horse in box 1 (A1-A3)", `selectedBox: 1`)
 - [x] Der Fortschritt des bisherigen Spielstands ist vollständig da: Freigeschaltete Parcours,
   Sterne, Bestleistungen, Auszeichnungen mit Datum, Zähler und Einstellungen sind unverändert
   (Regel 3, SRT-Regel 47). (Nachweis: `stable-save.test.js` › „keeps progress and settings (A4)";
@@ -165,17 +164,17 @@ woher ihre Daten kommen.
   oder der schon einen gültigen Namen hat, fragt nach der Übernahme nicht erneut nach dem Namen
   (Regel 3, SRT-Regel 43). (Nachweis: `horse-service.test.js` › „a migrated save with its name
   answered does not ask again (A6, A7)", „counts an old save with a valid name but no answered
-  flag as answered"; Smoke `profile.spec.js` › „a version 1 save becomes the start horse …")
+  flag as answered"; Smoke `profile.spec.js` › „a version 1 save boots into the menu, notes the met move-ins silently and is stored as version 2" (kein Namensdialog))
 - [x] Ein bestehender Spielstand ohne Pferdenamen und ohne beantwortete Namensfrage: Das Startpferd
   heißt „Blitz" (Englisch: „Flash"), und die Namensfrage erscheint wie bisher bei jedem Start, bis
   sie beantwortet oder übersprungen wurde (SRT-Regel 43). (Nachweis: `stable-schema.test.js` › „a
   name that is not readable becomes "no own name"; a missing flag becomes false";
   `horse-service.test.js` › „still asks when the saved name is not valid and the flag is missing";
-  Smoke `profile.spec.js` › „appears before the menu, …", „skipping gives the default name, …")
+  `name-prompt.test.js` › „skipping keeps the default name (no own name), counts as answered and goes on")
 - [x] Die Pferde-Daten des bisherigen Spielstands stehen nach dem Speichern mit dieser Version
   unverändert weiter im Spielstand (SRT-Regel 47). (Nachweis: `stable-save.test.js` › „writes
   version 2 with stable and keeps the old horse area (A8)"; Smoke `profile.spec.js` › „a version 1
-  save becomes the start horse …", gespeichertes `horse`)
+  save boots into the menu, notes the met move-ins silently and is stored as version 2", gespeichertes `horse`)
 
 ### Neuer Spielstand
 - [x] Ein neuer Spielstand hat genau ein Pferd: das Startpferd in Box 1 mit dem Vorgabe-Namen der
@@ -183,8 +182,7 @@ woher ihre Daten kommen.
   offene Bedürfnisse, ohne gegebene Extras, mit sauberer Box und ohne Decke. Es ist das gewählte
   Pferd (Regeln 2, 3, SRT-Regel 43). (Nachweis: `stable-service.test.js` › „a new save shows eight
   boxes, only box 1 with a horse (A9, A10)", „describes the start horse in its basic state";
-  `stable-schema.test.js` › „is exactly the start horse in box 1 and a fresh counter"; Smoke
-  `profile.spec.js` › „skipping gives the default name, which follows the language")
+  `stable-schema.test.js` › „is exactly the start horse in box 1 and a fresh counter"; `name-prompt.test.js` › „skipping keeps the default name (no own name), counts as answered and goes on")
 - [x] In einem neuen Spielstand steht der Versorgt-Zähler auf 0, keine Einzugs-Bedingung gilt als
   erfüllt, und kein Einzug steht an (Regeln 24, 25). (Nachweis: `stable-service.test.js` › „a new
   save shows eight boxes, only box 1 with a horse (A9, A10)"; `stable-schema.test.js` › „is
@@ -192,8 +190,7 @@ woher ihre Daten kommen.
 - [x] Bei einem neuen Spielstand erscheint die Namensfrage wie bisher vor den Bedienungs-Tipps und
   dem Hauptmenü. Beantworten und Überspringen wirken wie bisher (SRT-Regeln 43, 56). (Nachweis:
   `start-flow.test.js` › „first start: name question, controls help, then the menu (rule 56)";
-  Smoke `profile.spec.js` › „appears before the menu, rejects invalid names and accepts a valid
-  one", „skipping gives the default name, which follows the language")
+  `name-prompt.test.js` › „OK is off at the start, for blank and too long names, on for a valid one", „submitting saves the trimmed name, marks the question as answered and goes on", „an invalid name is not saved and does not go on", „skipping keeps the default name (no own name), counts as answered and goes on"; Smoke `profile.spec.js` › „appears before the menu and after a reload, then leads through the help to the menu")
 
 ### Speichern
 - [x] Je Pferd sind Name, Größe, Fellfarbe und Kopfabzeichen gespeichert: Eine Änderung ist nach dem
@@ -251,38 +248,31 @@ woher ihre Daten kommen.
 ### Name
 - [x] Ein Pferd ohne eigenen Namen zeigt den Vorgabe-Namen seiner Box in der eingestellten Sprache.
   Nach einem Sprachwechsel zeigt es den Vorgabe-Namen der neuen Sprache (Regel 27). (Nachweis:
-  `stable-service.test.js` › „uses the name key of the box (A24)"; Smoke `profile.spec.js` › „the
-  greeting shows the selected horse; its default name follows the language")
+  `stable-service.test.js` › „uses the name key of the box (A24)"; `register.test.js` › „shows the selected horse; its default name follows the language")
 - [x] Wird als Name genau der Vorgabe-Name der eingestellten Sprache eingegeben, zählt das nicht als
   eigener Name: Der Name folgt weiter der Sprache (Regel 27). (Nachweis: `stable-service.test.js` ›
   „typing the default name means "no own name" (A25)"; `horse-service.test.js` › „typing the
-  language default name …"; Smoke `profile.spec.js` › „typing the default name keeps it following
-  the language (name stays empty)")
-- [x] Ein eigener Name bleibt bei einem Sprachwechsel unverändert (Regel 27). (Nachweis: Smoke
-  `profile.spec.js` › „an own name of the selected horse stays in both languages")
+  language default name …"; `name-prompt.test.js` › „typing the language default name keeps it following the language (name stays empty)")
+- [x] Ein eigener Name bleibt bei einem Sprachwechsel unverändert (Regel 27). (Nachweis: `register.test.js` ›
+  „an own name of the selected horse stays in both languages")
 - [x] Ein ungültiger Name (nach Entfernen der Leerzeichen am Rand leer oder länger als 16 Zeichen)
   wird nicht gespeichert; es gilt der letzte gültige Name (Regel 11, SRT-Regel 43). (Nachweis:
   `stable-service.test.js` › „rejects %s and keeps the last name (A27)"; `horse-service.test.js`
-  › „does not save an invalid name and keeps the last valid one"; Smoke `profile.spec.js` › „a
-  changed name is saved; an invalid one keeps the last valid name")
+  › „does not save an invalid name and keeps the last valid one")
 
 ### Gewähltes Pferd in Menü und beim Reiten
 - [x] Die Begrüßung im Hauptmenü zeigt den Namen des gewählten Pferdes, auch wenn ein anderes Pferd
-  als das Startpferd gewählt ist (Regel 30). (Nachweis: Smoke `profile.spec.js` › „the greeting
-  shows the selected horse; …", „an own name of the selected horse stays in both languages")
+  als das Startpferd gewählt ist (Regel 30). (Nachweis: `register.test.js` › „shows the selected horse; its default name follows the language", „an own name of the selected horse stays in both languages")
 - [x] Die Ergebnisanzeige zeigt den Namen des gewählten Pferdes, auch wenn ein anderes Pferd als
-  das Startpferd gewählt ist (Regel 30). (Nachweis: Smoke `profile.spec.js` › „the results screen
-  names the selected horse")
+  das Startpferd gewählt ist (Regel 30). (Nachweis: `courses/screens.test.js` › „names the horse that rode, not the selected one", „without a horse box it names the selected horse")
 - [x] „Parcours" und „Freier Modus" im Hauptmenü reiten mit Fellfarbe und Kopfabzeichen des
-  gewählten Pferdes (Regel 30). (Nachweis: Smoke `ride.spec.js` › „free: the grey horse of box 4
-  is much brighter …", „course: the grey horse of box 4 is much brighter …";
+  gewählten Pferdes (Regel 30). (Nachweis: `ride-screen.test.js` › „free: the grey horse of box 4 and the black horse of box 3 are shown",
+  „course: the grey horse of box 4 and the black horse of box 3 are shown";
   `stable-service.test.js` › „returns the horse of the selected box with its coat and marking
   (A30)")
 - [x] „Mein Pferd" zeigt und ändert weiter Name, Fellfarbe und Kopfabzeichen des Startpferdes in
   Box 1. Jede Änderung ist sofort am Pferd sichtbar und gespeichert (Regel 32, SRT-Regel 43).
-  (Nachweis: Smoke `profile.spec.js` › „"My horse" works on box 1 even when another horse is
-  selected", „coat and marking can be changed, are saved and used when riding";
-  `horse-service.test.js` › „the horse service always works on box 1 (A31)")
+  (Nachweis: `horse-service.test.js` › „the horse service always works on box 1 (A31)")
 
 ### Versorgt-Zähler und Einzüge
 - [x] Wird das letzte offene Bedürfnis eines Pferdes erfüllt, steigt der Versorgt-Zähler um 1 und
@@ -315,11 +305,10 @@ woher ihre Daten kommen.
   Version genau diese Einzüge als anstehend gespeichert, in Reihenfolge der Box-Nummer. Beispiel:
   Parcours 1 und 3 beendet und 3 Auszeichnungen erhalten ergibt anstehende Einzüge für Box 2, 3
   und 5 (Regel 25). (Nachweis: `stable-service.test.js` › „notes the conditions that are already
-  met, silently (A39, A40)"; Smoke `profile.spec.js` › „a version 1 save becomes the start horse
-  and notes the met move-ins silently", `metBoxes` [2, 3, 5])
+  met, silently (A39, A40)"; Smoke `profile.spec.js` › „a version 1 save boots into the menu, notes the met move-ins silently and is stored as version 2", `metBoxes` [2, 3, 5])
 - [x] Für diese schon erfüllten Bedingungen erscheint keine Ankündigung: keine Einblendung und kein
   Eintrag in einer Ergebnisanzeige (Regel 26). (Nachweis: Smoke `profile.spec.js` › „a version 1
-  save becomes the start horse and notes the met move-ins silently", kein Toast;
+  save boots into the menu, notes the met move-ins silently and is stored as version 2", kein Toast;
   `stable-service.test.js` › „writes only metBoxes"; `main.js` ignoriert das Ergebnis)
 - [x] Eine einmal erfüllte Bedingung bleibt erfüllt und wird kein zweites Mal vermerkt: Jede
   Bedingung bringt genau ein Pferd (Regel 25). (Nachweis: `stable-service.test.js` › „a second
@@ -336,33 +325,30 @@ woher ihre Daten kommen.
 ### Fortschritt löschen
 - [x] „Fortschritt löschen" entfernt alle Pferde außer dem Startpferd (Regel 33). (Nachweis:
   `progress-service.test.js` › „also resets the stable: only the start horse stays, in the basic
-  state (R33)"; Smoke `profile.spec.js` › „delete progress resets the stable: …")
+  state (R33)"; `reset-section.test.js` › „confirming resets the stable: only the start horse stays, settings stay")
 - [x] Das Startpferd behält dabei Name, Größe, Fellfarbe und Kopfabzeichen und ist danach das
   gewählte Pferd (Regel 33). (Nachweis: `stable-service.test.js` › „only the start horse stays,
   with name and looks, in the basic state"; `roster.test.js` › „keeps name, size, coat and
-  marking of the start horse"; Smoke `profile.spec.js` › „delete progress resets the stable: …")
+  marking of the start horse"; `reset-section.test.js` › „confirming resets the stable: only the start horse stays, settings stay")
 - [x] Danach sind Versorgt-Zähler, erfüllte Einzugs-Bedingungen und anstehende Einzüge wie beim
   ersten Start: Zähler 0, keine Bedingung erfüllt, kein Einzug steht an (Regel 33). (Nachweis:
   `stable-service.test.js` › „only the start horse stays, with name and looks, in the basic
-  state"; Smoke `profile.spec.js` › „delete progress resets the stable: …")
+  state"; `reset-section.test.js` › „confirming resets the stable: only the start horse stays, settings stay")
 - [x] Danach ist der Zustand des Startpferds wie beim ersten Start: keine offenen Bedürfnisse,
   keine gegebenen Extras, saubere Box, keine Decke (Regel 33). (Nachweis:
-  `progress-service.test.js` › „also resets the stable: …"; Smoke `profile.spec.js` › „delete
-  progress resets the stable: …")
+  `progress-service.test.js` › „also resets the stable: …"; `reset-section.test.js` › „confirming resets the stable: only the start horse stays, settings stay")
 - [x] Die Einstellungen bleiben erhalten, auch der Merker für den Abschnitt „Stall" der
   Bedienungs-Tipps (Regeln 32, 33). (Nachweis: `progress-service.test.js` › „resets the progress
-  fields and leaves the settings alone (rule 48)"; Smoke `profile.spec.js` › „delete progress
-  resets the stable: only the start horse stays, settings stay")
+  fields and leaves the settings alone (rule 48)"; `reset-section.test.js` › „confirming resets the stable: only the start horse stays, settings stay")
 - [x] Nach dem Löschen lassen sich die Pferde neu verdienen: Wird eine Einzugs-Bedingung erneut
   erfüllt, steht ihr Einzug wieder an (Regel 33). (Nachweis: `stable-service.test.js` › „a
   condition that is met again is reported again (A48)")
 - [x] Parcours-Freischaltung, Bestleistungen, Sterne, Auszeichnungen und Zähler werden wie bisher
   zurückgesetzt (SRT-Regel 48). (Nachweis: `progress-service.test.js` › „resets the progress
-  fields and leaves the settings alone (rule 48)"; Smoke `profile.spec.js` › „only in the settings
-  of the main menu, only after confirming, keeps settings and horse")
+  fields and leaves the settings alone (rule 48)"; `reset-section.test.js` › „is not offered from the pause menu", „asks first: the question shows and the safe choice has the focus", „"Cancel" changes nothing", „confirming resets the progress and keeps the settings and the horse")
 - [x] Der Zustand nach „Fortschritt löschen" ist sofort gespeichert und nach dem Neuladen derselbe
   (Regeln 32, 33). (Nachweis: `stable-save.test.js` › „deleting the progress resets the stable and
-  the reload agrees (A50)"; Smoke `profile.spec.js` › „delete progress resets the stable: …")
+  the reload agrees (A50)"; `reset-section.test.js` › „confirming resets the stable: only the start horse stays, settings stay")
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 2, 3, 11, 16, 22, 24, 25, 26, 27, 30, 32, 33;

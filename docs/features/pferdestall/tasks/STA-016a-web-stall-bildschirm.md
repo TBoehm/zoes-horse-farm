@@ -492,7 +492,7 @@ Menü und Einstieg:
   es nicht mehr, weder als Menü-Eintrag noch als Bildschirm (Regel 1; Nachweis: Smoke stable.spec.js
   und Smoke profile.spec.js).
   (Nachweis: Smoke stable.spec.js „"Stable" is the third entry…“, Smoke profile.spec.js „all entries
-  of rule 53 in order…“; Gate full grün.)
+  of rule 53 in the order of the booted app“; Gate full grün.)
 - [x] „Stall" im Hauptmenü öffnet die Gasse; die Kamera steht vor der Box des gewählten Pferdes
   (Regeln 4, 8; Nachweis: Smoke stable.spec.js).
   (Nachweis: Smoke stable.spec.js „the aisle stands in front of the selected box…“; Gate full grün.)

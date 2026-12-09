@@ -322,7 +322,7 @@ Bildschirmfotos kommen nur zusätzlich dazu.
   aus der Parcours-Auswahl wieder ins Hauptmenü, bis das Kind den Stall erneut über die Wahl
   verlässt (Regel 28; Nachweis: Smoke stable-ride.spec.js und Unit-Test ride-origin.test.js).
 - [x] Wurde die Parcours-Auswahl über „Parcours" im Hauptmenü geöffnet, führt „Zurück" wie bisher
-  ins Hauptmenü (Regel 28; Nachweis: Smoke stable-ride.spec.js und Smoke courses.spec.js).
+  ins Hauptmenü (Regel 28; Nachweis: Smoke stable-ride.spec.js und Smoke courses.spec.js › „course selection, pre-start, Go, HUD chips, pause, back to the menu").
 - [x] „Zum Menü" führt immer ins Hauptmenü, auch wenn der Stall über die Wahl verlassen wurde (Regel
   28; Nachweis: Smoke stable-ride.spec.js).
 
@@ -343,7 +343,7 @@ Bildschirmfotos kommen nur zusätzlich dazu.
   Freischaltung).
 - [x] „Nochmal", „Nächster Parcours", „Zur Auswahl", „Weiter", „Neu starten", Einstellungen und
   Bedienungs-Tipps verhalten sich in Ergebnisanzeige und Pausemenü wie bisher (SRT-Regeln 35, 38,
-  39; Nachweis: Smoke courses.spec.js und Smoke ride.spec.js).
+  39; Nachweis: Unit-Tests `courses/screens.test.js` › „shows name, time, penalty points as count x points and the buttons (English)", `ride-screen.test.js` › „restart puts the horse back at the start pose and continues", „"To menu" leaves for the menu; settings and help are pushed over the pause").
 
 ### Reiten über das Hauptmenü
 - [x] „Parcours" und „Freier Modus" im Hauptmenü reiten mit dem gewählten Pferd, also mit dem Pferd,
@@ -354,17 +354,17 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 
 ### Pferdename
 - [x] Die Ergebnisanzeige zeigt an der bisherigen Stelle den Namen des Pferdes, mit dem der Ritt
-  geritten wurde (das gewählte Pferd) (Regel 30, SRT-Regel 35; Nachweis: Smoke courses.spec.js).
+  geritten wurde (das gewählte Pferd) (Regel 30, SRT-Regel 35; Nachweis: Unit-Test `courses/screens.test.js` › „names the horse that rode, not the selected one", „without a horse box it names the selected horse").
 - [x] Die Parcours-Auswahl zeigt zu jeder Bestleistung den Namen des Pferdes, mit dem sie geritten
-  wurde (Regel 31; Nachweis: Smoke courses.spec.js).
+  wurde (Regel 31; Nachweis: Unit-Test `courses/screens.test.js` › „names the horse of the best result; none without a result").
 - [x] Es ist immer der aktuelle Name: Wird das Pferd im Stall umbenannt, zeigt die Parcours-Auswahl
   danach bei seinen Bestleistungen den neuen Namen. Ein Vorgabe-Name erscheint in der eingestellten
   Sprache (Regeln 27, 31; Nachweis: Smoke stable-ride.spec.js, Umbenennen im Stall, danach
   Parcours-Auswahl).
 - [x] Bei einer Bestleistung aus der Zeit vor dem Stall steht der Name des Startpferdes (Regel 31;
-  Nachweis: Smoke courses.spec.js mit vorbereitetem Spielstand).
+  Nachweis: Unit-Test `courses/screens.test.js` › „a best result without a horse box names the start horse").
 - [x] Ein Parcours ohne Bestleistung zeigt keinen Pferdenamen (Regel 31, SRT-Regel 55; Nachweis:
-  Smoke courses.spec.js).
+  Unit-Test `courses/screens.test.js` › „names the horse of the best result; none without a result").
 
 ### Farben, Größen, Texte
 - [x] In der Wahl sind „Freier Modus" und „Parcours" grün, „Zurück" ist hell mit Rahmen. „Freier

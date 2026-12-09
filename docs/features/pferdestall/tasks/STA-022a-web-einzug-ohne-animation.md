@@ -190,11 +190,11 @@ Architektur.
 
 ### Fortschritt löschen
 - [x] Die Sicherheitsabfrage von „Fortschritt löschen" sagt, dass die anderen Pferde ausziehen
-  (Regel 33; Nachweis: Smoke profile.spec.js).
+  (Regel 33; Nachweis: Unit-Test `reset-section.test.js` › „the question says that the other horses move out (de)", „… (en)").
 - [x] Wird die Abfrage abgebrochen, bleiben alle Pferde im Stall (Regel 33, SRT-Regel 48; Nachweis:
-  Smoke profile.spec.js).
+  Unit-Test `reset-section.test.js` › „cancelling keeps all horses and the met move-ins", „"Cancel" changes nothing").
 - [x] Nach dem Löschen steht nur das Startpferd im Stall. Die Boxen 2 bis 8 sind frei und zeigen
-  wieder ihre Bedingung (Regel 33; Nachweis: Smoke profile.spec.js und Smoke
+  wieder ihre Bedingung (Regel 33; Nachweis: Unit-Test `reset-section.test.js` › „confirming resets the stable: only the start horse stays, settings stay" und Smoke
   stable-move-in.spec.js).
 - [x] Danach lassen sich die Pferde neu verdienen: Wird eine Bedingung erneut erfüllt, zieht das
   Pferd beim nächsten Öffnen des Stalls mit den Vorgaben seiner Box wieder ein (Regeln 27, 33;
@@ -202,8 +202,7 @@ Architektur.
 
 ### Texte und Größen
 - [x] Den ergänzten Text der Sicherheitsabfrage gibt es auf Deutsch und Englisch; er ist freundlich
-  formuliert (Regel 33, SRT-Regel 48; Nachweis: Unit-Test der i18n-Vollständigkeit und Smoke
-  profile.spec.js).
+  formuliert (Regel 33, SRT-Regel 48; Nachweis: Unit-Test der i18n-Vollständigkeit und `reset-section.test.js` › „the question says that the other horses move out (de)", „… (en)").
 - [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist die Sicherheitsabfrage mit dem ergänzten
   Text vollständig sichtbar (Regel 36; Nachweis: Smoke profile.spec.js bei 568 × 320).
 
