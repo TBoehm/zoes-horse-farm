@@ -77,6 +77,7 @@ import { DECOR_SHAPES, createDust, createFrontDecor } from './decor.js';
 import { decorParts } from './decor-plan.js';
 import { STABLE_LAYOUT, boxLayout, checkBox, stableParts } from './layout.js';
 import { createParticles } from './particles.js';
+import { levelRules } from './stable-levels.js';
 import {
   TEXTURE_USERS,
   buildPartGeometries,
@@ -187,9 +188,6 @@ const PART_MESHES = Object.freeze({
   glow: 'stable-glow',
 });
 
-/** Levels that show the motes of dust in the light of the entrance (decoration C). */
-const DUST_LEVELS = Object.freeze(['high']);
-
 const isFile = (texture) => Boolean(texture) && !texture.userData.fallback;
 
 const prefersReducedMotion = () =>
@@ -290,7 +288,7 @@ export function createStableScene(
   const effects = createParticles({ level, rng, release });
   const frontDecor = createFrontDecor(materials);
   const dust = createDust(effects.pointMaterial);
-  dust.points.visible = DUST_LEVELS.includes(level);
+  dust.points.visible = levelRules(level).dust;
   // the horses and their sequences (STA-013a); the shadow spot lies on the bedding that is shown
   const horses = createStableHorses({
     level,
@@ -507,7 +505,7 @@ export function createStableScene(
     bindTextures();
     bedding.setLevel(level);
     horses.setLevel(level);
-    dust.points.visible = DUST_LEVELS.includes(level);
+    dust.points.visible = levelRules(level).dust;
     scene.traverse(fixBounds);
     effects.setLevel(level);
     requestTier();

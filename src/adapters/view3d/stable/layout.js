@@ -9,19 +9,12 @@
 //   horsePlace(box, size) { x, z, heading, scale, chestX } of a 'horse' or 'pony' (heading is the
 //                           rotation about Y of horse.object; the head points to -X, the head wall)
 //   stableParts(level)    the fixed parts as axis-aligned boxes { name, material, min, max, shape?,
-//                         grid?, openings?, hidden?, facing?, color? }
-//                         with material 'shell' | 'wood' | 'metal' | 'light' | 'paving' | 'brick' |
-//                         'tiles' | 'rubber' (STA-025a: the aisle floor, the plinths and the wash bay
-//                         surfaces are cut out of the shell along the material borders; the tiles and
-//                         the rubber floor only from 'medium' up); one mesh per material (stable-shell,
-//                         stable-wood, stable-metal, stable-lamps, stable-paving, stable-brick,
-//                         stable-tiles, stable-rubber). STA-025b: a part with `grid` is cut into cells
-//                         of its visible side (baked-light.js: gridCells), `openings` are holes in it
-//                         (the windows), `hidden` lists the faces that are not built, `shape` names a
-//                         shape in the box (decor.js: DECOR_SHAPES) and `color` tints the part. The
-//                         ceiling and the beams are wood, the rear wall is wood to 2.2 m with a dark
-//                         band, the windows show the view outside (`outlook`), the lamps have a shape.
-//                         The decoration (decor-plan.js: decorParts) uses the same format.
+//                         grid?, openings?, hidden?, facing?, color? } (decorParts() has the same
+//                         format). Materials: 'shell' | 'wood' | 'metal' | 'light' | 'paving' |
+//                         'brick' | 'tiles' | 'rubber', one merged mesh each (props.js). `grid` cuts
+//                         the visible side into cells for the baked light, `openings` are holes
+//                         (windows), `hidden` lists faces that are not built, `shape` names a shape
+//                         in the box (decor.js) and `color` tints the part.
 //   AISLE_LIGHT_ROWS                           the rows of the baked light on the aisle floor
 //   AISLE_WINDOW, BOX_WINDOW, aisleWindowX(i)   the windows of the aisle wall and of the rear wall
 //
@@ -29,6 +22,7 @@
 // boxLayout(box) tells where they stand. Everything that belongs to a box stands at the same place
 // relative to `x0` in every box.
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
+import { levelRules } from './stable-levels.js';
 
 const PITCH = 3.6; // distance of two boxes: 3.5 m inside plus a partition of 0.1 m
 const INNER = 3.5; // inner width (X) and depth (Z) of a box
@@ -197,8 +191,8 @@ const part = (name, material, min, max, shape, extra = {}) =>
 
 /** Height up to which the aisle wall, the entrance and the end of the row are brick. */
 const BRICK_HEIGHT = 1.2;
-/** Height up to which the wash bay walls are tiled (from 'medium' up). */
-const TILE_HEIGHT = 1.6;
+/** Height up to which the wash bay walls are tiled (level with the sills of the windows) (from 'medium' up). */
+const TILE_HEIGHT = 1.5;
 /** Height of the dark wood band of the rear wall (behind the heads of the horses) and of the plaster above. */
 const BAND_TOP = 2.2;
 /**
@@ -216,7 +210,7 @@ export const AISLE_LIGHT_ROWS = Object.freeze({
 export const AISLE_WINDOW = Object.freeze({ x: 1.2, width: 1.4, y0: 1.5, y1: 2.6 });
 /** The window of a box in the rear wall, relative to `x0`. */
 export const BOX_WINDOW = Object.freeze({ dx0: 2.0, dx1: 3.0, y0: 2.3, y1: 3.0 });
-/** Colour of the cells of the wash bay walls under 1.6 m on 'low' (sRGB hex; light and bluish). */
+/** Colour of the cells of the wash bay walls under 1.5 m on 'low' (sRGB hex; light and bluish). */
 const WASH_WALL_LOW_COLOR = 0xdde6ea;
 
 /** x range of the window `i` (0..BOX_COUNT) of the aisle wall. */
@@ -236,11 +230,9 @@ export function stableParts(level = 'low') {
   const xEnd = L.washBay.x1;
   const rowEnd = L.aisle.x1; // outer end of the box row (without the wall of 0.1 m)
   const f = L.front;
-  const low = level === 'low';
-  const wallStep = low ? 2.4 : 1.2; // cells of the plaster and brick walls (metres)
+  const { wallStep, tiled, ridges } = levelRules(level);
 
   // floor: the box row (under the bedding) and the wash bay stay shell, the aisle is paving
-  const tiled = !low;
   add('floor', 'shell', [-WALL, -0.1, -INNER - WALL], [xEnd + WALL, 0, 0], undefined, {
     grid: { side: 'py', step: Infinity, rect: { u0: -WALL, u1: rowEnd, v0: -INNER, v1: 0 } },
   });
@@ -307,7 +299,7 @@ export function stableParts(level = 'low') {
     seenFromBox,
   );
   add('rearWall.upper', 'shell', [-WALL, BAND_TOP, -INNER - WALL], [rowEnd, H, -INNER], undefined, {
-    grid: { side: 'pz', step: Infinity },
+    grid: { side: 'pz', step: { u: wallStep * 2, v: Infinity } },
     openings: Array.from({ length: BOX_COUNT }, (_, i) => ({
       u0: i * PITCH + BOX_WINDOW.dx0,
       u1: i * PITCH + BOX_WINDOW.dx1,
@@ -317,9 +309,19 @@ export function stableParts(level = 'low') {
   });
   // brick plinth up to 1.2 m, plaster above (the parts keep the name of the plaster part and get
   // the brick part as `<name>.lower`)
-  const plinth = (name, [x0, z0, x1, z1]) => {
-    add(`${name}.lower`, 'brick', [x0, 0, z0], [x1, BRICK_HEIGHT, z1]);
-    add(name, 'shell', [x0, BRICK_HEIGHT, z0], [x1, H, z1]);
+  // `side` is the face that is seen from inside: it is cut into cells (baked light); `outside` (if
+  // seen at all) is plain, the other faces lie against other walls (budget)
+  const plinth = (name, [x0, z0, x1, z1], side, outside) => {
+    const gridOf = (extra = {}) => ({
+      grid: {
+        side,
+        step: { u: wallStep * 2, v: Infinity },
+        plain: outside ? [outside] : [],
+        ...extra,
+      },
+    });
+    add(`${name}.lower`, 'brick', [x0, 0, z0], [x1, BRICK_HEIGHT, z1], undefined, gridOf());
+    add(name, 'shell', [x0, BRICK_HEIGHT, z0], [x1, H, z1], undefined, gridOf());
   };
   // the aisle wall is seen from the aisle (-Z side) only; its windows are openings
   const windowHoles = (from, to, y0, y1) =>
@@ -364,8 +366,8 @@ export function stableParts(level = 'low') {
     undefined,
     { grid: { side: 'nz', step: Infinity } },
   );
-  // the wash bay walls: tiles up to 1.6 m from 'medium' up; on 'low' plaster whose cells under
-  // 1.6 m are light and bluish
+  // the wash bay walls: tiles up to 1.5 m from 'medium' up; on 'low' plaster whose cells under
+  // 1.5 m are light and bluish
   const washWall = (name, [x0, z0], [x1, z1], side, windows = []) => {
     const alongZ = side === 'nx';
     const step = { u: wallStep, v: Infinity };
@@ -404,18 +406,17 @@ export function stableParts(level = 'low') {
   washWall('washBay.sideWall', [rowEnd, -WALL], [xEnd + WALL, 0], 'pz');
   washWall('washBay.endWall', [xEnd, -WALL], [xEnd + WALL, L.aisle.z1], 'nx');
   // the entrance: two jambs and a lintel (the opening stays free: z 0.5 .. 3.5, y up to 3.0)
-  plinth('entrance.west', [-WALL, -INNER - WALL, 0, 0.5]);
-  plinth('entrance.east', [-WALL, 3.5, 0, L.aisle.z1 + WALL]);
+  plinth('entrance.west', [-WALL, -INNER - WALL, 0, 0.5], 'px', 'nx');
+  plinth('entrance.east', [-WALL, 3.5, 0, L.aisle.z1 + WALL], 'px', 'nx');
   add('entrance.lintel', 'shell', [-WALL, 3.0, 0.5], [0, H, 3.5]);
   // the end wall of box 8 towards the wash bay
-  plinth('boxRow.endWall', [rowEnd - WALL, -INNER, rowEnd, 0]);
+  plinth('boxRow.endWall', [rowEnd - WALL, -INNER, rowEnd, 0], 'nx');
 
   // what is seen through the windows of the aisle wall and of the entrance (the view outside,
   // unlit, 0.4 m behind the wall) and the lamps over the aisle (above 3 m). The views of the windows
   // join without a gap (one box pitch each, from the corner of the building to past its end), so a
   // slanted look through a window meets the view of the next one; every second one is mirrored, so
   // the hills go on from one to the next
-  const ridges = low ? 1 : 2;
   const viewEdge = (i) => i * PITCH + 0.1;
   for (let i = 0; i < BOX_COUNT + 1; i += 1) {
     const x0 = i === 0 ? -WALL : viewEdge(i);

@@ -16,6 +16,7 @@
 //   partViolations(part)    which rules of the free spaces a part breaks (an empty list is good)
 //
 // Materials: shell, wood, metal, light (unlit), paving, bales (straw texture), glow (additive).
+import { STABLE_LEVELS, levelRules } from './stable-levels.js';
 import { AISLE_WINDOW, BOX_WINDOW, STABLE_LAYOUT, aisleWindowX, boxLayout } from './layout.js';
 
 const L = STABLE_LAYOUT;
@@ -24,7 +25,9 @@ const PITCH = L.box.pitch;
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
 
 /** Level → the priorities that it draws. */
-const PRIOS = Object.freeze({ low: ['A'], medium: ['A', 'B'], high: ['A', 'B', 'C'] });
+const PRIOS = Object.freeze(
+  Object.fromEntries(Object.entries(STABLE_LEVELS).map(([k, v]) => [k, v.priorities])),
+);
 
 /** The accent colours of the halters (sRGB), by box number 1 .. 8. */
 export const HALTER_COLORS = Object.freeze([
@@ -65,7 +68,9 @@ function allParts() {
   for (let i = 0; i <= BOX_COUNT; i += 1) {
     const [a, b] = aisleWindowX(i);
     const { y0, y1 } = AISLE_WINDOW;
-    const z = [L.aisle.z1 - 0.015, L.aisle.z1 + 0.06];
+    // the frame goes through the whole wall (to its outer face): no strip of the view outside is
+    // seen between the frame and the reveal when a window is looked at on a slant
+    const z = [L.aisle.z1 - 0.015, L.aisle.z1 + L.box.wall];
     const wood = (suffix, [x0, yy0, x1, yy1], seen) =>
       add(`window.${i}.${suffix}`, 'wood', [x0, yy0, z[0]], [x1, yy1, z[1]], 'A', 'box', {
         ...onlySeen(...seen),
@@ -283,17 +288,19 @@ function allParts() {
   // trees and hedges in the view outside
   for (let i = 0; i <= BOX_COUNT; i += 1) {
     const [a, b] = aisleWindowX(i);
+    // neighbouring windows show different trees: another place, height and crown (the hills
+    // behind them are mirrored, the trees are not the same one mirrored)
     const tx = a + 0.2 + ((i * 3) % 5) * 0.2;
     add(
       `tree.${i}`,
       'light',
       [tx - 0.3, 0.95, 4.3],
-      [tx + 0.3, 2.55 + (i % 3) * 0.08, 4.4],
+      [tx + 0.3, 2.2 + ((i * 5) % 4) * 0.12, 4.4],
       'B',
       'tree',
       {
         facing: 'nz',
-        seed: i,
+        seed: i * 5 + 2,
       },
     );
     if (i % 2 === 0) {
@@ -307,13 +314,14 @@ function allParts() {
     add(
       `entrance.tree.${k}`,
       'light',
-      [-4.18, 0, z - 0.6],
-      [-4.0, 3 + k * 0.3, z + 0.6],
+      [-4.18, 0.7, z - 0.9],
+      [-4.0, 2.9 + k * 0.25, z + 0.9],
       'B',
       'tree',
       {
         facing: 'px',
         seed: 9 + k,
+        crowns: 3,
       },
     );
   }
@@ -339,10 +347,12 @@ const PLAN = Object.freeze(allParts());
 
 /** A part as the level draws it: on low the racks carry fewer halters, the bucket fewer sides and the extinguisher has no lever (budget). */
 function levelPart(part, level) {
-  const low = level === 'low';
-  if (part.shape === 'halterRack') return Object.freeze({ ...part, halters: low ? 2 : 3 });
-  if (part.shape === 'bucket') return Object.freeze({ ...part, sides: low ? 8 : 12 });
-  if (part.shape === 'extinguisher') return Object.freeze({ ...part, lever: !low });
+  const rules = levelRules(level);
+  if (part.shape === 'halterRack') return Object.freeze({ ...part, halters: rules.halters });
+  if (part.shape === 'bucket') return Object.freeze({ ...part, sides: rules.bucketSides });
+  if (part.shape === 'extinguisher') {
+    return Object.freeze({ ...part, lever: rules.extinguisherLever });
+  }
   return part;
 }
 
@@ -378,6 +388,9 @@ export const FRONT_ANCHORS = Object.freeze({
  * The things on the left plate of a front, relative to x0 = 0 (instanced, one per box, they fade
  * with the front): the name board, the hook and the halter with its rope. Boards carry no writing.
  * The boxes are the real extents of the geometry of decor.js (a test holds every vertex in a box).
+ *
+ * @internal The scene builds the same things in createFrontDecor (decor.js); this list is the plan
+ * that the tests and the check page of the stable (horse/care-check.js) read.
  */
 export function frontDecorParts() {
   const { board, hook } = FRONT_ANCHORS;

@@ -119,6 +119,24 @@ describe('decorParts', () => {
     expect(decorParts('medium').filter((p) => p.shape === 'strawBale')).toHaveLength(4);
   });
 
+  it('lets the frame of a window of the aisle go through the whole wall, so that no strip of the view shows between frame and reveal', () => {
+    const frames = decorParts('low').filter((p) => /^window\.\d+\.frame\./.test(p.name));
+    expect(frames.length).toBeGreaterThan(0);
+    for (const p of frames) {
+      expect(p.max.z, p.name).toBeCloseTo(STABLE_LAYOUT.aisle.z1 + STABLE_LAYOUT.box.wall, 9);
+    }
+  });
+
+  it('shows another tree at every window of the aisle (height and seed are not the same next to each other)', () => {
+    const trees = decorParts('medium').filter((p) => /^tree\./.test(p.name));
+    for (let i = 1; i < trees.length; i += 1) {
+      const [a, b] = [trees[i - 1], trees[i]];
+      expect(a.seed, b.name).not.toBe(b.seed);
+      expect(a.max.y, b.name).not.toBeCloseTo(b.max.y, 3);
+    }
+    expect(new Set(trees.map((p) => p.max.y.toFixed(3))).size).toBeGreaterThan(2);
+  });
+
   it('puts no warm floor spot on the wash bay and none on top of another (no stacked blobs)', () => {
     const glows = decorParts('high').filter((p) => /^glow\.(floor|entrance)/.test(p.name));
     for (const g of glows) expect(g.max.x, g.name).toBeLessThan(STABLE_LAYOUT.washBay.x0);
