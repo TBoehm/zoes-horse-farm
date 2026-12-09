@@ -1851,6 +1851,18 @@ describe('horses, camera and sequences (STA-013a)', () => {
       expect(stable.debugState().boxes[1]).toEqual({ state: 'clean', hay: true, water: true });
     });
 
+    it('reports size and tier per horse, and the bounds only on request (STA-024)', () => {
+      const stable = buildH('low');
+      stable.setRoster(roster({}, [1, 2, 3]));
+      stable.setFocus(2, 'aisle', { immediate: true });
+      const lean = stable.debugState().horses;
+      expect(lean[2].bounds).toBeUndefined();
+      expect(lean[2]).toMatchObject({ size: 'horse', tier: 'full' });
+      const { horses } = stable.debugState({ bounds: true });
+      expect(horses[1].tier).toBe('calm');
+      expect(horses[2].bounds.max[1]).toBeGreaterThan(horses[2].bounds.min[1]);
+    });
+
     it('fills manger and trough of a box that gets a horse while the stable is open (P4)', () => {
       const stable = buildH('medium');
       stable.setRoster(roster({}, [1, 2, 3]));
@@ -2587,6 +2599,8 @@ describe('horses, camera and sequences (STA-013a)', () => {
         hoof: 'hoofHL',
         dirt: 0,
         sweat: 0,
+        size: 'horse',
+        tier: expect.any(String),
       });
       expect(Object.keys(stable.debugState().boxes)).toHaveLength(8);
       expect(stable.debugState().assets).toBeDefined();

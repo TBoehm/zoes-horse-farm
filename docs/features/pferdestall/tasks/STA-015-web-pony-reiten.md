@@ -131,8 +131,9 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   Stopp-Übergänge aus Trab, Canter und Galopp bei sieben Schrittphasen: tiefster Punkt jenseits der
   Innenseite Pony 1,474 m, Pferd 1,290 m, Grenze 1,28 m (mit 0,84: 1,170 m rot, mit 0,89: 1,209 m
   rot); Brust-Abstand Pony 0,008 m (jeder Frame abgetastet; feiner abgetastet bis 0,006 m) > 0 und ≤
-  Pferd 0,334 m; Nasen-Überstand Pony −0,077 m ≤ Pferd 0,19 m; Smoke „the fence stops the pony
-  head-on“; voller Gate-Lauf grün)
+  Pferd 0,334 m; Nasen-Überstand Pony −0,077 m ≤ Pferd 0,19 m; `ride-session.test.js` „the free ride stops
+  frontally at the fence at the radius of the size“ (der Smoke-Test „the fence stops the pony
+  head-on“ entfiel mit dem Umbau der Smoke-Tests, Hinweis 2026-12-09); voller Gate-Lauf grün)
 - [x] Beim Rückwärtsrichten hält das Pony an Hindernissen und am Zaun so an, dass die Hinterhand
   nicht hineinragt. Der Abstand zwischen dem hintersten Punkt der Hinterhand und dem Hindernis bzw.
   Zaun ist dabei größer als 0 und höchstens so groß wie derselbe Abstand beim Pferd, gemessen an den
@@ -192,8 +193,11 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   `followFraming('horse')` exakt die bisherigen Werte; bestehende Tests und
   `tests/smoke/ride.spec.js` unverändert grün (`test-hooks.test.js`: bestehender Snapshot-Test um
   die Fixture `engine.camera`/`horseSize` und zwei Erwartungen ergänzt, nötig, da `snapshotRide` die
-  Kamera liest; neue Tests für `horseSize()`; nichts entfernt oder gelockert); Smoke „after a pony
-  ride "My horse" shows the riding horse of box 1“)
+  Kamera liest; neue Tests für `horseSize()`; nichts entfernt oder gelockert); `ride-screen.test.js` ›
+  the selected horse in the ride (STA-007, STA-015) › „free: the selected pony is shown and ridden as a
+  pony; box 1 is a horse“ und „course: the selected pony is shown and ridden as a pony; box 1 is a
+  horse“ (Hinweis 2026-12-09: Der Smoke-Test „after a pony ride "My horse" shows the riding horse of
+  box 1“ entfiel; „Mein Pferd“ gibt es seit STA-016a nicht mehr))
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 12, 13, 30; Abschnitt „Auswirkungen auf den

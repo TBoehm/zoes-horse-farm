@@ -28,7 +28,7 @@ const NO_RIDING_UNIT = Object.freeze({ addRidingTime() {}, courseFinished() {} }
  *   { type: 'badges', ids }  { type: 'newHorses', boxes }
  *   { type: 'sound', name }  (takeoff, landing, railDown, finishSignal)
  *   `newHorses` comes right after `badges` when instant badges met a move-in condition (R25);
- *   the UI ignores it for now.
+ *   the ride screen shows one toast per box (STA-022b).
  *   { type: 'finished', screen, params }  (course ride ended, progress is already saved;
  *   a { type: 'sound', name: 'finishSignal' } comes right before it; `params` carry `horseBox`
  *   and `newHorses`, the boxes whose move-in condition this ride met)

@@ -39,6 +39,10 @@ export function createFakeEngine({ level = 'low' } = {}) {
     },
     on: (type, fn) => emitter.on(type, fn),
     takeGraphicsHint: () => false,
+    // what the test page of the stable reads (STA-024): fixed values, no GPU behind them
+    diagnostics: () => ({ devicePixelRatio: 1, pixelRatio: 1, antialias: false, gpuEstimateMB: 1 }),
+    frameInfo: () => ({ calls: 1, triangles: 1 }),
+    gpuMemory: () => ({ programs: 0, shadowPrograms: 0 }),
     sceneState: () => ({ frames, switching: false }),
     async useScene(kind) {
       calls.useScene.push(kind);

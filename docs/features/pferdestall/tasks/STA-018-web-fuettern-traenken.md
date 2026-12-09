@@ -60,7 +60,7 @@ unverändert. So teilen die parallelen Tickets STA-018, STA-019 und STA-020 (Wel
 Einzige Ausnahme ist `tests/smoke/stable-release2.spec.js` (STA-016a, Stand von Release 2): Dieses
 Ticket entfernt dort genau den Block „Füttern ausgegraut", weil es diesen Zustand aufhebt; die übrigen
 Blöcke bleiben. Da jedes der drei Tickets nur seinen eigenen Block entfernt, dürfen sie parallel
-laufen (Review-Runde 2 der Umplanung, 2026-12-06).
+laufen (Review-Runde 2 der Umplanung, 2026-12-06). (Hinweis 2026-12-09: Die Datei ist mit STA-023 gelöscht; die Blöcke sind entfernt.)
 
 ## Ziel
 Das Kind stillt Hunger und Durst seines Pferdes selbst, verwöhnt es mit ein paar Extras und sieht
@@ -311,7 +311,7 @@ Unit-Tests der Dateien nebenan (`selections/feed.test.js`, `stable-pointer.test.
 ## Offene Punkte
 - Mit available=true zeigt der Stall das Bedürfnis wieder (Hunger und Durst: Symbole, leere Krippe, wenig Wasser); Anzeige-Regel aus
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
-  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020.
+  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020 (Hinweis 2026-12-09: erledigt; die Datei ist mit STA-023 gelöscht).
 - Solange alle Pflege-Auswahlen ausgegraut sind, zeigt der Stall kein Bedürfnis-Symbol. Mit diesem
   Ticket kommt der Nachweis zurück: der Unit-Test `stable-screen.test.js`
   „shows the name and the needs it shows, and has the front off in the scene call" prüft dann Hunger

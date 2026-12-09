@@ -84,7 +84,7 @@ Datei-Ownership laut Architektur:
 - `tests/smoke/stable-release2.spec.js` (STA-016a, Stand von Release 2): Dieses Ticket entfernt dort
   genau den Block „Einzugs-Schritt ohne Animation sofort abgeschlossen", weil der Einzug jetzt als
   Ablauf läuft; der Block „kein ?-Button" bleibt bis STA-023 (Review-Runde 2 der Umplanung,
-  2026-12-06).
+  2026-12-06). (Hinweis 2026-12-09: Die Datei ist mit STA-023 gelöscht; die Blöcke sind entfernt.)
 - Kette von `ride-screen.js`: STA-007 (nur lesen), STA-008 (nur die Übergabe der Reiteinheit),
   STA-015, STA-021, danach dieses Ticket. STA-016a ändert die Datei nicht.
 - Kette von `courses/screens.js`: STA-021, danach dieses Ticket.

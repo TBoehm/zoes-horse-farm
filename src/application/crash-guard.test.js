@@ -237,6 +237,38 @@ describe('crash guard: check of the previous run', () => {
     expect(writes()).toBe(0);
   });
 
+  describe('a lease of the stable (STA-024, rule 10)', () => {
+    // the stable screen takes its lease like the ride screen does (markRendering of the guard)
+    it('an unreleased lease counts as a crash at the next start', () => {
+      const { guard, store } = setup();
+      guard.markRendering(MEDIUM_AUTO); // the stable draws and the app is killed: no release
+      const next = createCrashGuard({
+        store,
+        settings: createSettingsService(store),
+        clock: { nowMs: () => 1_000_500, nowIso: () => new Date(1_000_500).toISOString() },
+        decide,
+        tabId: null,
+      });
+      expect(next.checkPreviousRun()).toMatchObject({ crashed: true, level: 'medium' });
+      expect(store.data.settings.graphicsLevel).toBe('low');
+    });
+
+    it('a normal close (background mark) is no crash, also with the lease still held', () => {
+      const { guard, store } = setup();
+      guard.markRendering(MEDIUM_AUTO);
+      guard.markBackground();
+      const next = createCrashGuard({
+        store,
+        settings: createSettingsService(store),
+        clock: { nowMs: () => 1_000_500, nowIso: () => new Date(1_000_500).toISOString() },
+        decide,
+        tabId: null,
+      });
+      expect(next.checkPreviousRun()).toEqual({ crashed: false });
+      expect(store.data.settings.graphicsLevel).toBe('medium');
+    });
+  });
+
   it('reports level, mode and seconds into the session of a crash', () => {
     const { guard } = setup({ guard: crashed() });
     expect(guard.checkPreviousRun()).toEqual({

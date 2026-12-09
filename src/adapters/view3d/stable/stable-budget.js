@@ -1,13 +1,14 @@
 // Limits and costs of the stable (STA-012, rule 9 of the stable concept). Pure: no three.js, no
-// state. The horses are counted with the numbers of horse/render-metrics.js; blankets, saddles and
-// bridles go in with a fixed allowance per horse (GEAR_ALLOWANCE) until STA-024 has the real ones.
+// state. The horses are counted with the numbers of horse/render-metrics.js; since STA-024 blankets,
+// saddles and bridles count with their real numbers from there too. The fixed allowance of STA-012
+// (GEAR_ALLOWANCE) stays as the comparison value (`horseLoad(horses, { gear: 'allowance' })`).
 //
 //   STABLE_LIMITS[level]    { triangles, drawCalls, staticTriangles }: the stable and its eight
 //                           horses together, the static draw calls, the triangles without horses
 //   GEAR_ALLOWANCE          { blanket, saddle }[detail] = { triangles, drawCalls, bytes } per horse
 //   gearAllowance({ detail, focus })     the entry that counts for one horse
 //   stableHorses({ level, boxes, focusBox })   [{ box, size, tier, detail, focus }]
-//   horseLoad(horses)       { triangles, drawCalls, bytes } of a group of such horses (the soft
+//   horseLoad(horses, { gear })   { triangles, drawCalls, bytes } of a group of such horses (the soft
 //                           shadow spot under each horse counts with SHADOW_TRIANGLES; it has no
 //                           texture and one draw call for all horses, so no bytes and no calls)
 //   SHADOW_TRIANGLES        triangles of the shadow spot of one horse
@@ -70,24 +71,36 @@ export function stableHorses({ level, boxes, focusBox }) {
 
 /**
  * Cost of a group of horses (the stable's own part is not in it): triangles and draw calls of each
- * horse plus its gear allowance, and the geometry bytes. Horses of one size and detail share their
- * geometry, so it counts once per size (a pony has a geometry set of its own, with the numbers of
- * the horse). The gear counts per horse.
+ * horse plus its gear, and the geometry bytes. Horses of one size and detail share their geometry,
+ * so it counts once per size (a pony has a geometry set of its own, with the numbers of the horse).
+ *
+ * `gear` 'real' (default, STA-024): every horse counts with its blanket and the focus horse (the
+ * only one that can be saddled, rule 28) with its saddle gear instead, both from render-metrics.js;
+ * the blanket geometry counts once per size and level like the body. `gear` 'allowance': the fixed
+ * allowance per horse of STA-012 (GEAR_ALLOWANCE), the comparison value.
  */
-export function horseLoad(horses) {
+export function horseLoad(horses, { gear = 'real' } = {}) {
+  const real = gear !== 'allowance';
   let triangles = 0;
   let drawCalls = 0;
   let bytes = 0;
   const bySize = new Map();
   for (const horse of horses) {
-    const gear = gearAllowance(horse);
-    const base = { ...horse, tack: false };
-    triangles += horseTriangles(base) + gear.triangles + SHADOW_TRIANGLES;
-    drawCalls += horseDrawCalls(base) + gear.drawCalls;
-    bytes += gear.bytes;
+    let counted;
+    if (real) {
+      counted = { ...horse, tack: horse.focus === true, blanket: true };
+      triangles += horseTriangles(counted) + SHADOW_TRIANGLES;
+      drawCalls += horseDrawCalls(counted);
+    } else {
+      const allowance = gearAllowance(horse);
+      counted = { ...horse, tack: false };
+      triangles += horseTriangles(counted) + allowance.triangles + SHADOW_TRIANGLES;
+      drawCalls += horseDrawCalls(counted) + allowance.drawCalls;
+      bytes += allowance.bytes;
+    }
     const size = horse.size ?? 'horse';
     if (!bySize.has(size)) bySize.set(size, []);
-    bySize.get(size).push(base);
+    bySize.get(size).push(counted);
   }
   for (const group of bySize.values()) bytes += horseGeometryBytes(group);
   return { triangles, drawCalls, bytes };

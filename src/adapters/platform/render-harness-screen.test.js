@@ -84,7 +84,7 @@ describe('the test page of the stable', () => {
 
   it('goes through the aisle, the close views and the saddle with the roster in its boxes', async () => {
     const el = await openHarness();
-    for (const [index, step] of HARNESS_STEPS.slice(0, 12).entries()) {
+    for (const [index, step] of HARNESS_STEPS.slice(0, 13).entries()) {
       if (index > 0) next();
       const { state } = await arrive(el, step);
       expect(Object.keys(state.scene.horses), step).toHaveLength(8);
@@ -108,7 +108,9 @@ describe('the test page of the stable', () => {
         // box 2 is hungry and thirsty: empty manger, little water, dirty bedding
         expect(state.scene.boxes[2]).toEqual({ state: 'dirty', hay: false, water: false });
       }
-      if (step === 'aisle-4') expect(state.scene.boxes[4].state).toBe('mucked');
+      if (step === 'aisle-4' || step === 'close-4')
+        expect(state.scene.boxes[4].state).toBe('mucked');
+      if (step === 'close-3') expect(state.scene.boxes[3].state).toBe('clean');
       if (step === 'aisle-3') expect(state.scene.horses[3].blanketVisible).toBe(true);
       if (step === 'saddle-3') {
         expect(state.scene.horses[3]).toMatchObject({ saddled: true, blanketVisible: false });
@@ -123,17 +125,38 @@ describe('the test page of the stable', () => {
       }
     }
   }, 120_000);
+
+  it('grooms the horse in box 2 with the six tools, one after the other', async () => {
+    const el = await openHarness();
+    for (const [index, step] of HARNESS_STEPS.slice(0, 13).entries()) {
+      if (index > 0) next();
+      await arrive(el, step);
+    }
+    expect(HARNESS_STEPS[13]).toBe('groom-2');
+    next();
+    // the dirt of the horse sinks to nothing and the horse is content when the last tool is done
+    const { state, samples } = await arrive(el, 'groom-2', (st) => st.scene.horses[2].dirt < 0.05);
+    const grooming = samples.filter((st) => st.step === 'groom-2');
+    expect(grooming.length).toBeGreaterThan(5);
+    const dirt = grooming.map((st) => st.scene.horses[2].dirt);
+    expect(Math.max(...dirt)).toBeGreaterThan(0.5);
+    expect(dirt[dirt.length - 1]).toBeLessThan(dirt[0]);
+    const shown = grooming.map((st) => st.groom.toolsDone);
+    expect(shown).toEqual([...shown].sort((a, b) => a - b));
+    expect(state.groom.toolsDone).toBe(6);
+    expect(state.groom.emoteS).toBeGreaterThan(0);
+  }, 120_000);
 });
 
 describe('the runs of the tour (STA-013b)', () => {
   it('dry walk, wash, the drying horse, the free box, the move-in and the whole roster again', async () => {
     const el = await openHarness();
     // the tour up to the runs: step through the first steps without checking them again
-    for (const [index, step] of HARNESS_STEPS.slice(0, 12).entries()) {
+    for (const [index, step] of HARNESS_STEPS.slice(0, 14).entries()) {
       if (index > 0) next();
       await arrive(el, step);
     }
-    const { runs } = { runs: HARNESS_STEPS.slice(12) };
+    const { runs } = { runs: HARNESS_STEPS.slice(14) };
     expect(runs).toEqual(['drywalk-2', 'wash-6', 'dry-6', 'free-8', 'movein-8', 'roster-8']);
 
     // dry walk: the camera blends in and out in the first and the last second, the follow shot holds

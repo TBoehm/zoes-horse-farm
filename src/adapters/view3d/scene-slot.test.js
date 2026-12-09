@@ -5,7 +5,14 @@ import { installFakeCanvas } from '../../../tests/support/fake-canvas.js';
 import { QUALITY_PRESETS } from './quality.js';
 import { createGpuEpoch } from './resilience.js';
 import { loadStableTier } from './assets/asset-loader.js';
-import { createSceneSlot, gpuMemoryOf, measuresRiding, PREPARE, SCENES } from './scene-slot.js';
+import {
+  createSceneSlot,
+  frameInfoOf,
+  gpuMemoryOf,
+  measuresRiding,
+  PREPARE,
+  SCENES,
+} from './scene-slot.js';
 
 vi.mock('./assets/asset-loader.js', () => ({
   loadStableTier: vi.fn(async (level) => ({ level, textures: {}, failed: [] })),
@@ -624,5 +631,20 @@ describe('stable entry of the scene table', () => {
     expect(signature(a)).toBe(signature(b));
     a.dispose();
     b.dispose();
+  });
+});
+
+describe('frameInfoOf (STA-024)', () => {
+  it('reads the draw calls and triangles of the last frame from renderer.info.render', () => {
+    const info = { render: { calls: 21, triangles: 40123, points: 9, lines: 1, frame: 7 } };
+    expect(frameInfoOf(info)).toEqual({ calls: 21, triangles: 40123 });
+  });
+
+  it('copes with missing parts and fills a given object instead of allocating', () => {
+    expect(frameInfoOf({})).toEqual({ calls: 0, triangles: 0 });
+    expect(frameInfoOf(null)).toEqual({ calls: 0, triangles: 0 });
+    const out = { calls: 1, triangles: 2 };
+    expect(frameInfoOf({ render: { calls: 3, triangles: 4 } }, out)).toBe(out);
+    expect(out).toEqual({ calls: 3, triangles: 4 });
   });
 });

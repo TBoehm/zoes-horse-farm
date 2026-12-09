@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { WATER_REPEAT_S } from '../../../audio/index.js';
 import { createCareRunner } from './care-runner.js';
 
-// Same guard as care-motion.test.js: on an overloaded CI host the default 5 s can run out while the
-// assertions still hold; a real hang still fails, only later.
+// Same guard as care-motion.test.js: the default of vitest.config.js (30 s) can run out on an
+// overloaded CI host while the assertions still hold; 60 s here, a real hang still fails, only later.
 vi.setConfig({ testTimeout: 60_000 });
 
 const POINT = { x: 1, y: 2, z: 3 };

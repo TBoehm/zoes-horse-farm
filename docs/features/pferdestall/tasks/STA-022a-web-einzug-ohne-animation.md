@@ -160,7 +160,9 @@ Architektur.
   Nachweis: Unit-Test `stable-service.test.js` („moveIn gives the box its default horse in the basic
   state (A42)") und `stable-flow.test.js` („the moveIn effect is created on entering the step, at
   all three entries"); im Browser: Smoke „at least: two pending move-ins happen in box order before
-  the aisle; once; stays saved").
+  the aisle; once; stays saved“ (Reihenfolge und Einmaligkeit). Hinweis 2026-12-09: Seit STA-022b
+  läuft der Einzug als Ablauf mit Text und Freude; „ohne Animation, keine Freude-Reaktion, kein
+  Text“ gilt im Endstand nicht mehr und wird von keinem Test mehr geprüft, siehe „Offene Punkte“).
 - [x] Das Pferd zieht in genau die Box seiner Bedingung ein, auch wenn Boxen mit kleinerer Nummer
   noch frei sind. Beispiel: 3 Auszeichnungen, bevor Parcours 3 beendet ist, lassen ein Pferd in Box
   5 einziehen; die Boxen 3 und 4 bleiben frei (Regel 25; Nachweis: Unit-Test
@@ -297,11 +299,20 @@ Architektur.
   vom Text in „Scope"; Mini-Spec „Entscheidung (Einstiege im Smoke)").
 - 2026-12-07: Die Release-2-Nachweise (kein `moveIn`-Bild, keine Blase, kein Text, kein Ton, keine
   Ankündigung, kein Zeichen) stehen in `stable-move-in.spec.js` im Block „release 2"; STA-022b
-  ersetzt ihn.
+  ersetzt ihn (Hinweis 2026-12-09: Der Block „release 2" entfiel mit STA-022b; die Datei prüft
+  heute den Einzug als Ablauf, siehe `stable-move-in.spec.js` › new horses in the stable and the
+  sequence (STA-022b)).
 - 2026-12-07: Die Zeichen-Prüfung am Menüeintrag ist `childElementCount === 0` von
   `[data-entry="stable"]` in den Tests „a course ride ends without an announcement …" und „a
   condition met in the middle of a ride …" (beide im Block „release 2"); sie sagt nur, dass es kein Kind-Element
-  gibt, nicht, dass ein späteres Zeichen anders aussähe.
+  gibt, nicht, dass ein späteres Zeichen anders aussähe (Hinweis 2026-12-09: Die beiden Tests entfielen
+  mit dem Block „release 2"; das Zeichen am Menüeintrag prüft heute `menu.test.js` › the entry "stable"
+  carries the mark while a move-in is pending).
+- 2026-12-09 (Prüfung der Nachweise): Das Kriterium „Bei jedem Einzug steht das neue Pferd ohne
+  Animation sofort … keine Freude-Reaktion und keinen Text“ beschreibt den Stand von Release 2. Mit
+  STA-022b gilt das nicht mehr; die Tests des Release-2-Blocks (kein Bild, keine Blase, kein Text, kein
+  Ton) sind entfallen, und kein Test belegt den Stand mehr. Abgedeckt sind weiterhin Reihenfolge,
+  Vorgaben, Speichern und Einmaligkeit (siehe die Nachweise oben).
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

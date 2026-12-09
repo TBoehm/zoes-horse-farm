@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "smoke": "playwright test",
     "smoke:local": "playwright test --grep-invert @variant",
+    "check:stable-docs": "node scripts/check-stable-docs.mjs",
     "qa": "npm run lint && npm run format:check && npm run test && npm run build && npm run smoke"
   },
   "engines": {

@@ -38,6 +38,9 @@ export default {
     'debug.noErrors': 'Fehler: keine',
     'debug.errors': 'Letzte Fehler ({count}):',
     'debug.error': '{s} s · {message}',
+    'debug.harnessMetrics':
+      '{step}: {fps} fps, {frameMs} ms, {calls} Aufrufe, {triangles} Dreiecke, {estimate} MB (Reitplatz {arena} MB)',
+    'debug.harnessRun': '| Ablauf: {fps} fps, {frameMs} ms, {calls} Aufrufe, {triangles} Dreiecke',
   },
   en: {
     'debug.none': '–',
@@ -76,5 +79,8 @@ export default {
     'debug.noErrors': 'Errors: none',
     'debug.errors': 'Last errors ({count}):',
     'debug.error': '{s} s · {message}',
+    'debug.harnessMetrics':
+      '{step}: {fps} fps, {frameMs} ms, {calls} draw calls, {triangles} triangles, {estimate} MB (arena {arena} MB)',
+    'debug.harnessRun': '| Run: {fps} fps, {frameMs} ms, {calls} draw calls, {triangles} triangles',
   },
 };

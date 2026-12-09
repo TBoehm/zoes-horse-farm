@@ -195,6 +195,17 @@ export function gpuMemoryOf(info) {
   };
 }
 
+/**
+ * Draw calls and triangles of the frame that was drawn last, from `renderer.info.render` (three.js
+ * resets them per `render()` call, `autoReset`). Only reads; fills `out` when given, so the test
+ * page can ask every frame without allocating (STA-024).
+ */
+export function frameInfoOf(info, out = { calls: 0, triangles: 0 }) {
+  out.calls = info?.render?.calls ?? 0;
+  out.triangles = info?.render?.triangles ?? 0;
+  return out;
+}
+
 /** The scenes of the engine: kind → (renderer, { quality, release }, prepared) → scene module. */
 export const SCENES = Object.freeze({
   arena: createArenaScene,

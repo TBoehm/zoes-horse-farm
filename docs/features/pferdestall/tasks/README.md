@@ -29,12 +29,13 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-020](STA-020-web-box-nach-dem-ritt.md) | Box und Nach dem Ritt – Ausmisten, Einstreuen, Trockenführen, Abspritzen, Decke | in-review | web | p1 | L | 5 | STA-016b, STA-010, STA-011, STA-013b, STA-014b, STA-025b |
 | [STA-021](STA-021-web-reiten-gewaehltes-pferd.md) | Reiten mit dem gewählten Pferd – Satteln, Wahl, „Zum Stall" | in-review | web | p1 | L | 3 | STA-016a, STA-013a, STA-008, STA-015, STA-010 |
 | [STA-022a](STA-022a-web-einzug-ohne-animation.md) | Neue Pferde ziehen ein – ohne Animation; Fortschritt löschen | in-review | web | p1 | S | 3 | STA-016a, STA-017, STA-008 |
-| [STA-022b](STA-022b-web-neue-pferde-ankuendigung.md) | Neue Pferde – Ankündigung, Einzug als Ablauf, Zeichen am Menü | ready-for-dev | web | p1 | M | 5 | STA-022a, STA-013b, STA-011, STA-018, STA-019, STA-020, STA-021 |
-| [STA-023](STA-023-web-stall-tipps.md) | Stall-Tipps – eigener Abschnitt, ?-Button, Umschalter | ready-for-dev | web | p1 | M | 5 | STA-016a, SRT-012, STA-021, STA-022b |
-| [STA-024](STA-024-web-abschluss.md) | Abschluss – Leistung, Speicher, Gesamt-Prüfung, Doku | ready-for-dev | web | p1 | M | 6 | STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013a, STA-013b, STA-014a, STA-014b, STA-015, STA-016a, STA-016b, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022a, STA-022b, STA-023, STA-025a, STA-025b |
+| [STA-022b](STA-022b-web-neue-pferde-ankuendigung.md) | Neue Pferde – Ankündigung, Einzug als Ablauf, Zeichen am Menü | in-review | web | p1 | M | 5 | STA-022a, STA-013b, STA-011, STA-018, STA-019, STA-020, STA-021 |
+| [STA-023](STA-023-web-stall-tipps.md) | Stall-Tipps – eigener Abschnitt, ?-Button, Umschalter | in-review | web | p1 | M | 5 | STA-016a, SRT-012, STA-021, STA-022b |
+| [STA-024](STA-024-web-abschluss.md) | Abschluss – Leistung, Speicher, Gesamt-Prüfung, Doku | in-review | web | p1 | M | 6 | STA-001, STA-002, STA-003, STA-004, STA-005, STA-006, STA-007, STA-008, STA-009, STA-010, STA-011, STA-012, STA-013a, STA-013b, STA-014a, STA-014b, STA-015, STA-016a, STA-016b, STA-017, STA-018, STA-019, STA-020, STA-021, STA-022a, STA-022b, STA-023, STA-025a, STA-025b |
 | [STA-025a](STA-025a-web-asset-weg.md) | Asset-Weg für Texturen und Stil-Prüfpunkt – echte Material-Texturen im Stall | in-review | web | p1 | L | 3 | STA-012, STA-015 |
 | [STA-025b](STA-025b-web-stall-details.md) | Stall-Details – Ausstattung und Licht – Stallgasse und Boxen wirken wie ein echter Stall | in-review | web | p1 | L | 3 | STA-012, STA-025a |
 | [STA-026](STA-026-web-modell-pfad.md) | Modell-Pfad – freie 3D-Modelle im Stall laden | draft | web | p2 | L | – | STA-025b |
+| [STA-027](STA-027-web-messung-tablet.md) | Messung am Tablet – Bildrate des Stalls auf einem echten Gerät | ready-for-dev | web | p1 | S | 7 | STA-024 |
 
 Reihenfolge (Wellen laut Architektur):
 
@@ -49,6 +50,7 @@ Reihenfolge (Wellen laut Architektur):
   STA-016b. layout.js ändern nacheinander STA-013a, STA-011 und STA-013b.
 - Welle 5: STA-018, STA-019, STA-020 parallel, dann STA-022b, dann STA-023.
 - Welle 6: STA-024.
+- Welle 7: STA-027 (Messung am Tablet, nach STA-024).
 - Ohne Welle: STA-026 (Entwurf; wird geplant, sobald ein konkretes Modell feststeht).
 
 Auslieferung (Umplanung 2026-12-06, Entscheidung des Users: Stall-Bildschirm vorziehen):

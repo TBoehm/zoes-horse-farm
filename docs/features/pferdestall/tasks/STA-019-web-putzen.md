@@ -61,7 +61,7 @@ unverändert. So teilen die parallelen Tickets STA-018, STA-019 und STA-020 (Wel
 Einzige Ausnahme ist `tests/smoke/stable-release2.spec.js` (STA-016a, Stand von Release 2): Dieses
 Ticket entfernt dort genau den Block „Putzen ausgegraut", weil es diesen Zustand aufhebt; die übrigen
 Blöcke bleiben. Da jedes der drei Tickets nur seinen eigenen Block entfernt, dürfen sie parallel
-laufen (Review-Runde 2 der Umplanung, 2026-12-06).
+laufen (Review-Runde 2 der Umplanung, 2026-12-06). (Hinweis 2026-12-09: Die Datei ist mit STA-023 gelöscht; die Blöcke sind entfernt.)
 
 ## Ziel
 Das Kind putzt sein Pferd wie im echten Stall und sieht und hört bei jedem Strich, wie es sauberer
@@ -447,7 +447,7 @@ Teile (`toolStates`, `tapStrokes`, `hoofAfter`, Dauer-Rechnung, Texte, Huf mit n
   am echten Gerät ab; Geschmacksfragen kommen hierher.
 - Mit available=true zeigt der Stall das Bedürfnis wieder (Sauberkeit: Symbol, Schmutz am Fell); Anzeige-Regel aus
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
-  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020.
+  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020 (Hinweis 2026-12-09: erledigt; die Datei ist mit STA-023 gelöscht).
 - Hufkratzer: Ein Zug über einen Huf zählt alle Striche für diesen Huf, auch wenn der Huf nach dem
   ersten Strich nach oben wandert (Entscheid Review-Runde 1, 2026-12-08, Variante a; Tests in `groom.test.js`
   „one wipe on a hoof", `stroke-gesture.test.js`; der Smoke-Test dazu entfiel mit der Umstellung der Browser-Tests). Das Symbol des Spiels folgt beim Antippen dem angehobenen Huf.

@@ -149,7 +149,7 @@ Datei-Ownership laut Architektur:
   „Einzugs-Schritt ohne Animation sofort abgeschlossen" und „kein ?-Button". Danach entfernt jedes
   aufhebende Ticket genau seinen Block: STA-018 („Füttern"), STA-019 („Putzen"), STA-020 („Box",
   „Nach dem Ritt"), STA-022b (Einzugs-Schritt), STA-023 (?-Button; danach ist die Datei leer, und
-  STA-023 löscht sie). STA-018 bis STA-020 dürfen das parallel tun, weil jedes nur seinen Block
+  STA-023 löscht sie; Hinweis 2026-12-09: erledigt, gelöscht mit Commit 838298a). STA-018 bis STA-020 dürfen das parallel tun, weil jedes nur seinen Block
   ändert.
 - `appearance-editor.js` legt dieses Ticket an (eine Fassung); danach ändert es nur STA-017.
 - `ride-screen.js` ändert dieses Ticket nicht (Kette: STA-007, STA-008, STA-015, STA-021, STA-022b).
@@ -942,6 +942,14 @@ Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze v
     großen Bildschirmen bricht auch ein kurzer Text um.
   - minor: Die Kontrast-Prüfung überspringt still Buttons ohne Stall-Attribut; ein eigener Button
     dieses Tickets ohne Attribut fiele dort nicht mehr auf.
+
+Nachträge 2026-12-09 (Prüfung der Nachweise):
+- Die drei Release-2-Kriterien („Release 2: …“ ausgegraut, kein ?-Button, Einzug ohne Animation) haben
+  keinen Test des reduzierten Zustands mehr: `tests/smoke/stable-release2.spec.js` ist gelöscht (Commit 838298a), und
+  STA-018 bis STA-020, STA-022b und STA-023 haben die Zustände im Spiel aufgehoben. Der Mechanismus
+  („nicht verfügbar“ ist ausgegraut und öffnet nichts) ist durch Unit-Tests belegt (`stable-screen.test.js` › „an unavailable selection is greyed out and opens nothing“, `stable-hud.test.js` › „the place of "?" exists in the aisle and the close view only“, `move-in.test.js`); der
+  Zustand „alle vier Auswahlen leer“, „kein ?-Button mit leerem Inhalt“ und „Einzug ohne Animation“
+  ist im Endstand nicht mehr erreichbar und wird nicht mehr geprüft.
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 20, 23, 26, 28, 30,

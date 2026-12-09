@@ -1,0 +1,273 @@
+// The pure parts of scripts/check-stable-docs.mjs (STA-024) and the run over the real documents.
+import { describe, expect, it } from 'vitest';
+import { resolve } from 'node:path';
+import {
+  RITT_TERM,
+  checkImpactCoverage,
+  checkPlaces,
+  checkReferences,
+  checkReleaseTable,
+  checkSrtChanges,
+  checkTerms,
+  collapse,
+  releaseTableRows,
+  ruleBlock,
+  ruleNumbers,
+  run,
+  searchCode,
+  sectionOf,
+  srtRuleRefs,
+  stableRuleRefs,
+  ticketStatus,
+  ticketsOf,
+} from '../../scripts/check-stable-docs.mjs';
+
+const ROOT = resolve(import.meta.dirname, '../..');
+
+describe('text helpers', () => {
+  it('collapses white space and finds a rule block up to the next rule or heading', () => {
+    expect(collapse('a \n   b\t c')).toBe('a b c');
+    const text = '### H\n\n1. one\n   more\n2. two\n\n### Next\n3. three';
+    expect(ruleBlock(text, 1)).toBe('1. one\n   more');
+    expect(ruleBlock(text, 2)).toBe('2. two\n');
+    expect(ruleBlock(text, 3)).toBe('3. three');
+    expect(ruleBlock(text, 9)).toBeNull();
+    expect(ruleNumbers(text)).toEqual([1, 2, 3]);
+  });
+
+  it('finds a section up to the next heading of the same level', () => {
+    const text = '# A\n## B\nx\n### C\ny\n## D\nz';
+    expect(sectionOf(text, 'B')).toBe('## B\nx\n### C\ny');
+    expect(sectionOf(text, 'D')).toBe('## D\nz');
+    expect(sectionOf(text, 'E')).toBeNull();
+  });
+});
+
+describe('the table "Release 2 – reduziertes Verhalten"', () => {
+  const arch = [
+    '## Release 2 – reduziertes Verhalten',
+    '',
+    '| Regel | In Release 2 | Aufgehoben durch |',
+    '| --- | --- | --- |',
+    '| R6 | grey | STA-018, STA-019, STA-020 |',
+    '| R8 | none | STA-023; STA-018 bis STA-020 mit STA-022b |',
+    '',
+    '## Entscheidungen',
+    '| x | y | STA-999 |',
+  ].join('\n');
+
+  it('reads the tickets of a cell, also ranges', () => {
+    expect(ticketsOf('STA-018, STA-019, STA-020')).toEqual(['STA-018', 'STA-019', 'STA-020']);
+    expect(ticketsOf('STA-023; STA-018 bis STA-020 mit STA-022b')).toEqual([
+      'STA-023',
+      'STA-018',
+      'STA-019',
+      'STA-020',
+      'STA-022b',
+    ]);
+    expect(ticketsOf('STA-011 (Nachweis im Bild STA-013b); STA-024')).toEqual([
+      'STA-011',
+      'STA-013b',
+      'STA-024',
+    ]);
+    expect(ticketsOf('nobody')).toEqual([]);
+  });
+
+  it('reads the rows of the section only', () => {
+    const rows = releaseTableRows(arch);
+    expect(rows.map((r) => r.rule)).toEqual(['R6', 'R8']);
+    expect(releaseTableRows('# nothing')).toBeNull();
+  });
+
+  it('reads the status from the head of a ticket', () => {
+    expect(ticketStatus('---\nid: STA-1\nstatus: in-review\n---\nbody status: no')).toBe(
+      'in-review',
+    );
+    expect(ticketStatus('no head')).toBeNull();
+  });
+
+  it('is green when every ticket is in-review or done, and names the ones that are not', () => {
+    const all = () => 'in-review';
+    expect(checkReleaseTable(arch, all)).toEqual([]);
+    expect(checkReleaseTable(arch, () => 'done')).toEqual([]);
+    const errors = checkReleaseTable(arch, (id) =>
+      id === 'STA-019' ? 'ready-for-dev' : id === 'STA-022b' ? undefined : 'done',
+    );
+    expect(errors).toEqual([
+      'release table R6: ticket STA-019 has status "ready-for-dev", not done',
+      'release table R8: ticket STA-019 has status "ready-for-dev", not done',
+      'release table R8: ticket STA-022b has no file',
+    ]);
+    expect(checkReleaseTable('# none', all)).toHaveLength(1);
+  });
+});
+
+describe('the changes of the SRT concept', () => {
+  const srt = [
+    '- Keine weiteren Spielbereiche wie Zucht. Pferdepflege, Füttern, mehrere eigene Pferde und der Stall sind im Konzept',
+    '  [Pferdestall](../pferdestall/concept.md) beschrieben.',
+    '',
+    '### Regeln',
+    '4. Grafik. Im Stall ([Pferdestall](x), Regel 10) erscheint stattdessen eine',
+    '   Hinweis-Ebene über dem Stall; DÜRFEN nie gleichzeitig im',
+    '   Grafikspeicher liegen.',
+    '5. Other.',
+  ].join('\n');
+  const checks = [
+    {
+      nonGoal: 'Keine weiteren Spielbereiche',
+      label: 'non-goal',
+      tickets: {
+        'STA-016a': ['Pferdepflege, Füttern, mehrere eigene Pferde und der Stall sind im Konzept'],
+      },
+    },
+    {
+      rule: 4,
+      tickets: {
+        'STA-004': ['DÜRFEN nie gleichzeitig im Grafikspeicher liegen'],
+        'STA-016a': ['erscheint stattdessen eine Hinweis-Ebene über dem Stall'],
+      },
+    },
+  ];
+
+  it('is green when the places hold their sentences, also over line breaks and quotation marks', () => {
+    expect(checkSrtChanges(srt, checks)).toEqual([]);
+    const quoted = '4. Er sagt „Zum Stall" (Pferdestall).';
+    expect(
+      checkSrtChanges(quoted, [{ rule: 4, tickets: { 'STA-021': ['Er sagt Zum Stall'] } }]),
+    ).toEqual([]);
+  });
+
+  it('names a missing rule, a missing pointer to the stable concept and a missing sentence', () => {
+    expect(checkSrtChanges(srt, [{ rule: 77, tickets: {} }])).toEqual([
+      'SRT rule 77: not found in the concept of the show-jumping trainer',
+    ]);
+    expect(checkSrtChanges(srt, [{ rule: 5, tickets: {} }])).toEqual([
+      'SRT rule 5: does not point to the stable concept',
+    ]);
+    expect(checkSrtChanges(srt.replace('Hinweis-Ebene', 'Meldung'), checks)).toEqual([
+      'SRT rule 4: sentence of STA-016a is missing: "erscheint stattdessen eine Hinweis-Ebene über dem Stall"',
+    ]);
+    expect(checkSrtChanges('x', [checks[0]])[0]).toMatch(/not found/);
+  });
+
+  it('every line of the impact list has a check in the script', () => {
+    const stable = [
+      '## Auswirkungen auf den Springreiten-Trainer',
+      '',
+      '- Nicht-Ziel „a": text',
+      '- Regel 4: x',
+      '- Regeln 38 und 40: y',
+    ].join('\n');
+    const errors = checkImpactCoverage(stable, checks);
+    expect(errors).toEqual([
+      'impact list: rule 38 has no check in the script',
+      'impact list: rule 40 has no check in the script',
+    ]);
+    expect(checkImpactCoverage('# none')).toHaveLength(1);
+  });
+});
+
+describe('terms', () => {
+  const units =
+    '| Reiteinheit, reine Reitzeit | Siehe [Pferdestall-Konzept](../pferdestall/concept.md). |';
+
+  it('is green with the pointer and the unchanged "Ritt"', () => {
+    expect(checkTerms([units, RITT_TERM].join('\n'))).toEqual([]);
+  });
+
+  it('finds a missing term, a missing pointer and a changed "Ritt"', () => {
+    expect(checkTerms(RITT_TERM)).toEqual([
+      'SRT terms: the row "Reiteinheit, reine Reitzeit" is missing',
+    ]);
+    expect(
+      checkTerms([units.replace('../pferdestall/concept.md', 'x'), RITT_TERM].join('\n')),
+    ).toEqual(['SRT terms: "Reiteinheit, reine Reitzeit" does not point to the stable concept']);
+    expect(checkTerms([units, RITT_TERM.replace('Ein Durchgang', 'Ein Lauf')].join('\n'))).toEqual([
+      'SRT terms: the term "Ritt" is not the text from before STA-001',
+    ]);
+  });
+});
+
+describe('references between the concepts', () => {
+  it('reads the rule numbers of both directions', () => {
+    expect(
+      stableRuleRefs(
+        'Stall-Regel R12, Stall-Regeln 11 und 12, Regel 33 des Stall-Konzepts, (Pferdestall-Konzept, Regel 37), [Pferdestall](../x.md), Regel 9',
+      ).sort((a, b) => a - b),
+    ).toEqual([9, 11, 12, 12, 33, 37]);
+    expect(
+      srtRuleRefs(
+        '(Regel 56 des Springreiten-Trainers), Regeln 35 und 49 des Springreiten-Trainers',
+      ),
+    ).toEqual([56, 35, 49]);
+    expect(stableRuleRefs('nothing')).toEqual([]);
+  });
+
+  it('finds a rule that does not exist and a missing section', () => {
+    const stable =
+      '37. Tips (Regel 56 des Springreiten-Trainers), Abschnitt „Stall" der Tipps.\n38. Other.';
+    const srt =
+      '56. Tips Abschnitt „Stall" (Pferdestall-Konzept, Regel 37). Siehe Abschnitt „Freie Assets".';
+    expect(
+      checkReferences({ srtText: srt, stableText: stable, archText: '## Freie Assets\n' }),
+    ).toEqual([]);
+    const bad = checkReferences({
+      srtText: srt.replace('Regel 37', 'Regel 99'),
+      stableText: stable.replace('Regel 56', 'Regel 99'),
+      archText: '## Other\n',
+    });
+    expect(bad).toEqual([
+      'SRT concept names stable rule 99: it does not exist',
+      'stable concept names SRT rule 99: it does not exist',
+      'SRT concept names the section "Freie Assets": it is not in the architecture of the stable',
+    ]);
+  });
+});
+
+describe('places in README, CLAUDE.md and the architecture', () => {
+  const places = [
+    { file: 'a.md', pattern: /Stall/, label: 'the stable' },
+    { file: 'b.md', pattern: /shot=/, label: 'shot' },
+  ];
+
+  it('names the file or the keyword that is missing', () => {
+    expect(checkPlaces((f) => (f === 'a.md' ? 'Stall' : 'shot=aisle'), places)).toEqual([]);
+    expect(checkPlaces((f) => (f === 'a.md' ? 'nein' : null), places)).toEqual([
+      'a.md: does not mention the stable',
+      'b.md: file is missing (shot)',
+    ]);
+  });
+});
+
+describe('search in the code', () => {
+  it('finds notifications in the sources and counting of days only in domain and application', () => {
+    const clean = searchCode({ src: [{ path: 'a.js', text: 'const x = 1;' }], logic: [] });
+    expect(clean).toEqual([]);
+    const errors = searchCode({
+      src: [
+        { path: 'a.js', text: 'ok\nawait Notification.requestPermission();' },
+        { path: 'b.js', text: 'registration.showNotification("x");' },
+        { path: 'c.js', text: 'push.PushManager' },
+      ],
+      logic: [
+        { path: 'd.js', text: 'const streak = 3;' },
+        { path: 'e.js', text: 'date.getDay()' },
+        { path: 'f.js', text: 'ok' },
+      ],
+    });
+    expect(errors).toHaveLength(5);
+    expect(errors.some((e) => e.startsWith('a.js:2: notification'))).toBe(true);
+    expect(errors.some((e) => e.startsWith('d.js:1: counting'))).toBe(true);
+    // a word that only looks similar is no hit
+    expect(searchCode({ src: [{ path: 'g.js', text: 'notificationCount' }], logic: [] })).toEqual(
+      [],
+    );
+  });
+});
+
+describe('the real documents', () => {
+  it('pass every check of the script (the script exits 0)', () => {
+    expect(run(ROOT)).toEqual([]);
+  });
+});

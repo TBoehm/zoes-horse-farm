@@ -17,7 +17,18 @@
 // box 6 (the jet and the wet horse are photographed), the drying horse, the box without its horse, the
 // move-in into box 8 and the whole roster again (the states of the runs are read in the jsdom test
 // named above).
+//
+// STA-024: the tour has a grooming step (`groom-2`) and every step reports its measured values
+// (`metrics`); the page lists them after each round (`data-summary`). A second block takes the
+// fixed cameras of STA-025a (`shot=...`) on every level, with the texture files and with them
+// blocked, and checks the measured pictures against the limits of the stable (STABLE_LIMITS).
 import { expect, test } from '@playwright/test';
+import {
+  STABLE_LIMITS,
+  horseLoad,
+  stableHorses,
+} from '../../src/adapters/view3d/stable/stable-budget.js';
+import { SHOT_NAMES } from '../../src/adapters/platform/render-harness.js';
 import { KNOWN_BROWSER_WARNINGS, watchPage, webglOrSkip } from './helpers.js';
 
 // Chromium's driver note that the test's own screenshots (pixel readback) stall the GPU.
@@ -43,12 +54,25 @@ const STEPS = [
   'close-3',
   'saddle-3',
   'unsaddle-3',
+  'close-4',
+  'groom-2',
 ];
 const RUN_STEPS = ['drywalk-2', 'wash-6', 'dry-6', 'free-8', 'movein-8', 'roster-8'];
 // "low" keeps the tour of STA-013a (the runs are long); the other levels go through the runs as well
+const ALL_STEPS = [...STEPS, ...RUN_STEPS];
 const stepsOf = (level) => (level === 'low' ? STEPS : [...STEPS, ...RUN_STEPS]);
 const WAIT = { polling: 100, timeout: 200_000 };
-const PICTURES = new Set(['aisle-1', 'close-2', 'close-3', 'saddle-3', 'drywalk-2', 'movein-8']);
+// the steps with a sequence of their own (the others are held in the stable): their frames are measured twice
+const RUN_FRAME_STEPS = ['groom-2', 'drywalk-2', 'wash-6', 'movein-8'];
+const PICTURES = new Set([
+  'aisle-1',
+  'close-2',
+  'close-3',
+  'close-4',
+  'saddle-3',
+  'drywalk-2',
+  'movein-8',
+]);
 
 const root = '.stable-harness';
 const readState = (page) =>
@@ -85,6 +109,12 @@ const stateWhere = (page, step, test) =>
   );
 
 for (const level of LEVELS) {
+  // Why a browser test (STA-024 additions: `groom-2`, the measured values, the round list): the
+  // frame rate, frame time, draw calls, triangles and memory estimate of every step are what the
+  // real GPU draws; the step plan, the grooming plan and the states of the page are unit-tested
+  // (render-harness.test.js `the grooming step (STA-024)`, `the measured values of a step
+  // (STA-024)`, render-harness-screen.test.js `grooms the horse in box 2 with the six tools, one
+  // after the other`), the limits and the memory estimate in stable-budget.test.js.
   test(`the stable page runs its tour on ${level}`, async ({ page, browserName }, testInfo) => {
     const watch = watchPage(page);
     await page.goto(`./?testhooks&harness=stable&level=${level}&stepwise`);
@@ -110,6 +140,37 @@ for (const level of LEVELS) {
         await page.screenshot({ path: testInfo.outputPath(`${level}-dry-6.png`) });
       }
       await arrived(page, step);
+      // the measured values of a step are those of its hold time: wait for the first frames of it
+      await stateWhere(page, step, (st) => st.metrics.fps > 0);
+      const state = await readState(page);
+      // STA-024: every step shows its measured values, and they stay within the budget
+      const m = state.metrics;
+      for (const key of ['fps', 'frameMs', 'calls', 'triangles', 'estimateMB', 'arenaMB']) {
+        expect(m[key], `${step} ${key}`).toBeGreaterThan(0);
+      }
+      expect(m.triangles, `${step} triangles`).toBeLessThanOrEqual(STABLE_LIMITS[level].triangles);
+      // draw calls: the stable's own limit plus the planned calls of the horses that stand in it
+      const planned = horseLoad(
+        stableHorses({
+          level,
+          boxes: Object.entries(state.scene.horses).map(([box, h]) => ({
+            box: Number(box),
+            size: h.size,
+          })),
+          focusBox: state.box,
+        }),
+      );
+      expect(m.calls, `${step} draw calls`).toBeLessThanOrEqual(
+        STABLE_LIMITS[level].drawCalls + planned.drawCalls,
+      );
+      expect(m.estimateMB, `${step} memory`).toBeLessThanOrEqual(m.arenaMB);
+      // the grooming and the runs report the frames while they played, too (the heaviest ones)
+      if (RUN_FRAME_STEPS.includes(step)) {
+        expect(m.run.fps, `${step} run fps`).toBeGreaterThan(0);
+        expect(m.run.calls, `${step} run draw calls`).toBeGreaterThan(0);
+        expect(m.run.triangles, `${step} run triangles`).toBeGreaterThan(0);
+      }
+      await expect(page.locator('[data-hud="harness-metrics"]')).toContainText(step);
       if (step === 'close-2') {
         // the horse with all needs open has blended its head to the feed (T3) before the picture
         await stateWhere(page, step, (st) => st.settledS >= 1.5);
@@ -119,7 +180,34 @@ for (const level of LEVELS) {
       }
     }
 
-    // the frame-rate display of the ride is the only text of the page
+    // "low" checks only part of the tour step by step (the runs are long); the page still goes
+    // through every step, and the list of the round has all of them
+    for (const step of ALL_STEPS.filter((name) => !stepsOf(level).includes(name))) {
+      await page.evaluate(() => document.dispatchEvent(new Event('zhf-harness-next')));
+      await arrived(page, step);
+      await stateWhere(page, step, (st) => st.metrics.fps > 0);
+    }
+    // after the last step the tour starts again: the page lists the values of the round
+    await page.evaluate(() => document.dispatchEvent(new Event('zhf-harness-next')));
+    const count = ALL_STEPS.length;
+    await page.waitForFunction(
+      ([selector, n]) => JSON.parse(document.querySelector(selector).dataset.summary).length === n,
+      [root, count],
+      WAIT,
+    );
+    const summary = JSON.parse(await page.locator(root).getAttribute('data-summary'));
+    expect(summary.map((entry) => entry.step)).toEqual(ALL_STEPS);
+    // the values of the round go to the report (STA-024-messwerte.md quotes them)
+    await testInfo.attach(`summary-${level}`, {
+      body: JSON.stringify(summary, null, 2),
+      contentType: 'application/json',
+    });
+    for (const entry of summary) {
+      expect(entry.fps, entry.step).toBeGreaterThan(0);
+      expect(entry.estimateMB, entry.step).toBeLessThanOrEqual(entry.arenaMB);
+    }
+    await expect(page.locator('[data-hud="harness-summary"]')).toContainText('groom-2');
+    // the texts of the page: the frame-rate display and the measured values (STA-024)
     await expect(page.locator('[data-hud="fps"]')).toContainText('fps');
     expect(watch.errors).toEqual([]);
     expect(watch.forbidden).toEqual([]);
@@ -127,3 +215,78 @@ for (const level of LEVELS) {
     expect(watch.warnings.filter((w) => !known.some((re) => re.test(w)))).toEqual([]);
   });
 }
+
+// --- the fixed cameras (STA-025a "fixed cameras", measured here by STA-024) ----------------------
+
+const SHOT_PROGRAMS = (level) => (level === 'low' ? 12 : 13);
+const readShot = async (page, level, camera) => {
+  await page.goto(`./?testhooks&harness=stable&level=${level}&shot=${camera}`);
+  await page.locator(root).waitFor({ state: 'attached' });
+  await page.waitForFunction(
+    (selector) => {
+      const el = document.querySelector(selector);
+      return el?.dataset.settled === 'true' && el.dataset.shot !== '';
+    },
+    root,
+    { polling: 250, timeout: 400_000 },
+  );
+  return JSON.parse(await page.locator(root).getAttribute('data-shot'));
+};
+
+test.describe('shot (STA-024)', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL');
+  // no service worker: the one of a first page would answer the media requests of the blocked page
+  test.use({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
+
+  for (const level of LEVELS) {
+    for (const camera of SHOT_NAMES) {
+      // Why a browser test: the triangles, draw calls and shader programs of the fixed camera are
+      // what the real GPU draws, with the texture files and with them blocked (a real network
+      // request that fails); the camera table and the URL rules are unit-tested
+      // (render-harness.test.js), the limits in stable-budget.test.js.
+      test(`shot ${camera} on ${level} (files | blocked)`, async ({
+        page,
+        browserName,
+      }, testInfo) => {
+        test.setTimeout(900_000);
+        const limit = STABLE_LIMITS[level];
+        const watch = watchPage(page, { allowBlockedMedia: true });
+        await page.goto('./?testhooks');
+        await webglOrSkip(page, test, browserName);
+        const loaded = await readShot(page, level, camera);
+        // the values of the shot go to the report (STA-024-messwerte.md quotes them)
+        await testInfo.attach(`shot-${camera}-${level}`, {
+          body: JSON.stringify(loaded),
+          contentType: 'application/json',
+        });
+        expect(loaded.assets.failed, 'files failed').toEqual([]);
+        expect(loaded.a, 'picture A (static triangles)').toBeGreaterThan(0);
+        expect(loaded.a).toBeLessThanOrEqual(limit.staticTriangles);
+        expect(loaded.b, 'picture B (draw calls)').toBeGreaterThan(0);
+        expect(loaded.b).toBeLessThanOrEqual(limit.drawCalls);
+        expect(loaded.roster.triangles, 'picture with the shot roster').toBeGreaterThanOrEqual(
+          loaded.a,
+        );
+        expect(loaded.roster.triangles).toBeLessThanOrEqual(limit.triangles);
+        expect(loaded.programs, 'shader programs').toBeLessThanOrEqual(SHOT_PROGRAMS(level));
+
+        await page.close();
+        const blockedPage = await page.context().newPage();
+        const blockedWatch = watchPage(blockedPage, { allowBlockedMedia: true });
+        await blockedPage.route('**/media/stable/**', (route) => route.abort());
+        await blockedPage.goto('./?testhooks');
+        const blocked = await readShot(blockedPage, level, camera);
+        // the same meshes and programs with and without the texture files
+        expect(blocked.a).toBe(loaded.a);
+        expect(blocked.b).toBe(loaded.b);
+        expect(blocked.programs).toBe(loaded.programs);
+        expect(blocked.roster.triangles).toBe(loaded.roster.triangles);
+        expect(blocked.assets.failed.length).toBeGreaterThan(0);
+        expect(blockedWatch.errors).toEqual([]);
+        expect(blockedWatch.forbidden).toEqual([]);
+        expect(watch.errors).toEqual([]);
+        await blockedPage.close();
+      });
+    }
+  }
+});

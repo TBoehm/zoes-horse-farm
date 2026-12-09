@@ -158,8 +158,12 @@ describe('the shadow spot (D5)', () => {
     expect(SHADOW_TRIANGLES).toBe(16);
     const one = { size: 'pony', tier: 'calm', detail: 'low', focus: false };
     const without = horseTriangles(one) + gearAllowance(one).triangles;
-    expect(horseLoad([one]).triangles).toBe(without + SHADOW_TRIANGLES);
-    expect(horseLoad([one, one, one]).triangles).toBe(3 * (without + SHADOW_TRIANGLES));
+    const allowance = { gear: 'allowance' };
+    expect(horseLoad([one], allowance).triangles).toBe(without + SHADOW_TRIANGLES);
+    expect(horseLoad([one, one, one], allowance).triangles).toBe(3 * (without + SHADOW_TRIANGLES));
+    // with the real gear the spot counts the same way
+    const real = horseTriangles({ ...one, blanket: true });
+    expect(horseLoad([one]).triangles).toBe(real + SHADOW_TRIANGLES);
   });
 });
 
@@ -170,10 +174,10 @@ describe('horseLoad', () => {
     expect(horseLoad([])).toEqual({ triangles: 0, drawCalls: 0, bytes: 0 });
   });
 
-  it('adds the model and the gear of one horse', () => {
+  it('adds the model and the allowance of one horse (gear: allowance)', () => {
     const horse = { size: 'horse', tier: 'full', detail: 'medium', focus: true };
     const gear = GEAR_ALLOWANCE.saddle.medium;
-    const result = horseLoad([horse]);
+    const result = horseLoad([horse], { gear: 'allowance' });
     expect(result.triangles).toBe(horseTriangles(horse) + gear.triangles + SHADOW_TRIANGLES);
     expect(result.drawCalls).toBe(horseDrawCalls(horse) + gear.drawCalls);
     expect(result.bytes).toBe(horseGeometryBytes([horse]) + gear.bytes);
@@ -182,7 +186,7 @@ describe('horseLoad', () => {
   it('counts the shared calm body once for eight calm horses of one size', () => {
     const calm = { size: 'horse', tier: 'calm', detail: 'low', focus: false };
     const eight = Array.from({ length: 8 }, () => calm);
-    const result = horseLoad(eight);
+    const result = horseLoad(eight, { gear: 'allowance' });
     const gear = GEAR_ALLOWANCE.blanket.low;
     expect(result.bytes).toBe(HORSE_GEOMETRY.horse.calmBody.low.bytes + 8 * gear.bytes);
     expect(result.triangles).toBe(8 * (horseTriangles(calm) + gear.triangles + SHADOW_TRIANGLES));
@@ -190,7 +194,9 @@ describe('horseLoad', () => {
 
   it('counts the geometry once per size when horses and ponies stand together', () => {
     const calm = (size) => ({ size, tier: 'calm', detail: 'low', focus: false });
-    const both = horseLoad([calm('horse'), calm('pony'), calm('horse'), calm('pony')]);
+    const both = horseLoad([calm('horse'), calm('pony'), calm('horse'), calm('pony')], {
+      gear: 'allowance',
+    });
     const gear = GEAR_ALLOWANCE.blanket.low;
     expect(both.bytes).toBe(2 * HORSE_GEOMETRY.horse.calmBody.low.bytes + 4 * gear.bytes);
   });
@@ -220,6 +226,120 @@ describe('horseLoad', () => {
     const noFocus = load('low', occupied('horse'), null);
     expect(withFocus.triangles).toBeGreaterThan(noFocus.triangles);
   });
+});
+
+describe('horseLoad with the real gear (STA-024)', () => {
+  const mixedBoxes = ALL_BOXES.map((box) => ({ box, size: box % 2 ? 'horse' : 'pony' }));
+  const horsesOf = (level, focusBox) => stableHorses({ level, boxes: mixedBoxes, focusBox });
+
+  /** The numbers of render-metrics.js, added up by hand: blanket on all, the saddle on the focus. */
+  function byHand(horses) {
+    let triangles = 0;
+    let drawCalls = 0;
+    const groups = new Map();
+    for (const horse of horses) {
+      const counted = { ...horse, tack: horse.focus, blanket: true };
+      triangles += horseTriangles(counted) + SHADOW_TRIANGLES;
+      drawCalls += horseDrawCalls(counted);
+      groups.set(horse.size, [...(groups.get(horse.size) ?? []), counted]);
+    }
+    let bytes = 0;
+    for (const group of groups.values()) bytes += horseGeometryBytes(group);
+    return { triangles, drawCalls, bytes };
+  }
+
+  it.each(LEVELS)('is the sum of render-metrics.js with every focus box on %s', (level) => {
+    for (const focusBox of [...ALL_BOXES, null]) {
+      const horses = horsesOf(level, focusBox);
+      expect(horseLoad(horses)).toEqual(byHand(horses));
+      expect(horseLoad(horses, { gear: 'real' })).toEqual(byHand(horses));
+    }
+  });
+
+  it('counts a blanket on every horse and the saddle gear only on the focus horse', () => {
+    const base = { size: 'horse', tier: 'full', detail: 'low' };
+    const plain = horseLoad([{ ...base, focus: false }], { gear: 'real' });
+    const focus = horseLoad([{ ...base, focus: true }], { gear: 'real' });
+    expect(plain.triangles).toBe(horseTriangles({ ...base, blanket: true }) + SHADOW_TRIANGLES);
+    expect(plain.drawCalls).toBe(horseDrawCalls({ ...base, blanket: true }));
+    expect(focus.triangles).toBe(horseTriangles({ ...base, tack: true }) + SHADOW_TRIANGLES);
+    expect(focus.drawCalls).toBe(3);
+  });
+
+  it('counts the blanket geometry once per size and level', () => {
+    const calm = { size: 'horse', tier: 'calm', detail: 'low', focus: false };
+    const one = horseLoad([calm]).bytes;
+    const eight = horseLoad(Array.from({ length: 8 }, () => calm)).bytes;
+    expect(eight).toBe(one);
+    expect(one).toBe(
+      HORSE_GEOMETRY.horse.calmBody.low.bytes + HORSE_GEOMETRY.horse.calmBlanket.low.bytes,
+    );
+  });
+
+  it("'allowance' still counts with the fixed values of STA-012 and is the default of nobody", () => {
+    const horse = { size: 'horse', tier: 'full', detail: 'low', focus: false };
+    const fixed = horseLoad([horse], { gear: 'allowance' });
+    expect(fixed.bytes).toBe(
+      horseGeometryBytes([{ ...horse, tack: false }]) + GEAR_ALLOWANCE.blanket.low.bytes,
+    );
+    expect(horseLoad([horse])).not.toEqual(fixed);
+  });
+
+  it.each(LEVELS)(
+    'the real stable stays within the limits on %s, focus with saddle or blanket',
+    (level) => {
+      const limit = STABLE_LIMITS[level];
+      for (const boxes of Object.values(MIXES)) {
+        for (const focusBox of [...ALL_BOXES, null]) {
+          const horses = stableHorses({ level, boxes, focusBox });
+          const saddled = horseLoad(horses);
+          expect(saddled.triangles + limit.staticTriangles).toBeLessThanOrEqual(limit.triangles);
+          // the focus horse with its blanket instead of the saddle (the other state of rule 28)
+          const withBlanket = horseLoad(horses.map((horse) => ({ ...horse, focus: false })));
+          expect(withBlanket.triangles + limit.staticTriangles).toBeLessThanOrEqual(
+            limit.triangles,
+          );
+        }
+      }
+    },
+  );
+
+  it.each(LEVELS)('the real stable needs no more memory than the arena on %s', (level) => {
+    for (const ctx of [
+      { cssWidth: 568, cssHeight: 320, devicePixelRatio: 2 },
+      { cssWidth: 1024, cssHeight: 768, devicePixelRatio: 2 },
+      { cssWidth: 1280, cssHeight: 800, devicePixelRatio: 1.5 },
+    ]) {
+      const arena = estimateGpuMemoryMB(QUALITY_PRESETS[level], ctx);
+      for (const boxes of Object.values(MIXES)) {
+        for (const focusBox of [...ALL_BOXES, null]) {
+          const mb = estimateStableMB(QUALITY_PRESETS[level], ctx, {
+            horses: stableHorses({ level, boxes, focusBox }),
+          });
+          expect(mb).toBeLessThanOrEqual(arena);
+        }
+      }
+    }
+  });
+
+  // eight boxes, horses and ponies mixed: allowance minus real gear (same for every focus box)
+  it.each([
+    ['low', 1916, 0, 326208],
+    ['medium', 1980, 0, 326536],
+    ['high', 8360, 0, 832744],
+  ])(
+    'the fixed allowance exceeds the real gear on %s by %i triangles, %i calls, %i bytes',
+    (level, triangles, drawCalls, bytes) => {
+      for (const focusBox of ALL_BOXES) {
+        const horses = horsesOf(level, focusBox);
+        const real = horseLoad(horses);
+        const fixed = horseLoad(horses, { gear: 'allowance' });
+        expect(fixed.triangles - real.triangles).toBe(triangles);
+        expect(fixed.drawCalls - real.drawCalls).toBe(drawCalls);
+        expect(fixed.bytes - real.bytes).toBe(bytes);
+      }
+    },
+  );
 });
 
 describe('estimateStableMB', () => {

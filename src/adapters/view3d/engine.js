@@ -28,7 +28,14 @@ import {
   watchContextLoss,
 } from './resilience.js';
 import { createEmitter } from '../../shared/events.js';
-import { createSceneSlot, gpuMemoryOf, measuresRiding, PREPARE, SCENES } from './scene-slot.js';
+import {
+  createSceneSlot,
+  frameInfoOf,
+  gpuMemoryOf,
+  measuresRiding,
+  PREPARE,
+  SCENES,
+} from './scene-slot.js';
 import { createCameraRig } from './camera.js';
 import { frameStep } from './frame-step.js';
 
@@ -77,6 +84,7 @@ export function deviceInfo(renderer, inputMode) {
 
 /** `settings`: the application settings service (the only writer of the settings section). */
 export function createEngine({ app, settings: settingsService, inputMode }) {
+  const frameInfoOut = { calls: 0, triangles: 0 };
   const canvas = h('canvas', { class: 'scene-canvas', 'aria-hidden': 'true' });
   canvas.hidden = true;
   app.layers.scene.append(canvas);
@@ -631,6 +639,11 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
     },
     /** What three.js holds on the GPU right now (for tests). */
     gpuMemory: () => gpuMemoryOf(renderer.info),
+    /**
+     * `{ calls, triangles }` of the frame drawn last (STA-024, the test page). The same object every
+     * time; read it before the next frame.
+     */
+    frameInfo: () => frameInfoOf(renderer.info, frameInfoOut),
     /** Starts (fn) or stops (null) the frame loop; the canvas is visible only while it runs. */
     run(fn) {
       frameFn = fn;
