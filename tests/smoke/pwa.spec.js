@@ -1,4 +1,5 @@
-// Offline start and update behaviour on the built output (rule 5).
+// Offline start and update behaviour on the built output (rule 5: a new version is applied at the
+// main menu without closing the tab, never during a ride).
 // Why not a unit test: all of it needs the built dist/ and a real browser with a real service worker
 // (install, offline cache, update lifecycle) or the real WebP decoding. The precache size test opens
 // no page, but it reads dist/sw.js and the size of the built bundle, which exist only after
@@ -53,8 +54,11 @@ function makeVersionB(distDir) {
   return dir;
 }
 
+// 'reloading' while the page switches to the new version (the evaluate meets the navigation)
 const versionOf = (page) =>
-  page.evaluate(() => document.querySelector('meta[name="app-version"]')?.content ?? 'A');
+  page
+    .evaluate(() => document.querySelector('meta[name="app-version"]')?.content ?? 'A')
+    .catch(() => 'reloading');
 
 test.describe('PWA', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'service worker control in Chromium');
@@ -150,50 +154,95 @@ test.describe('PWA', () => {
     });
   }
 
-  test('new version only after closing all tabs, save data is kept', async ({ browser }) => {
+  // A player with a named horse and the help already seen lands on the main menu at once.
+  const seedSave = (page, extra = {}) =>
+    page.addInitScript(
+      ({ key, data }) => {
+        if (localStorage.getItem(key)) return;
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            version: 1,
+            horse: { nameAnswered: true, name: 'Blitz' },
+            settings: { lang: 'en', controlsHelpSeen: true },
+            ...data,
+          }),
+        );
+      },
+      { key: SAVE_KEY, data: extra },
+    );
+
+  // Opens version A, lets its worker control the page, then makes version B available on the server
+  // and asks the browser for it (the app itself asks at start, on return and every 30 minutes).
+  async function openWithVersionB(browser) {
     let root = 'dist';
     const server = await startServer(() => root);
-    const url = `http://localhost:${server.address().port}/`;
+    const url = `http://localhost:${server.address().port}/?testhooks`;
     const context = await browser.newContext();
-    let page = await context.newPage();
+    const page = await context.newPage();
+    await seedSave(page, { futureArea: { kept: true } });
     await page.goto(url);
     await page.evaluate(() => navigator.serviceWorker.ready);
-    await page.reload();
-    await page.evaluate(() => {
-      const save = JSON.parse(localStorage.getItem('zoes-horse-farm.save') || '{}');
-      save.settings = { ...save.settings, lang: 'en' };
-      save.futureArea = { kept: true };
-      localStorage.setItem('zoes-horse-farm.save', JSON.stringify(save));
-    });
+    await page.reload(); // from now on the worker controls the page
+    await page.locator('[data-screen="menu"]').waitFor();
     expect(await versionOf(page)).toBe('A');
-
     root = makeVersionB('dist');
-    await page.evaluate(async () => {
-      const reg = await navigator.serviceWorker.getRegistration();
-      await reg.update();
-      await new Promise((resolve) => {
-        const check = () => (reg.waiting ? resolve() : setTimeout(check, 100));
-        check();
-      });
-    });
-    // Reloading an open tab does not switch the version
-    await page.reload();
-    expect(await versionOf(page)).toBe('A');
-    await expect(
-      page.locator('[data-screen="namePrompt"], [data-screen="menu"]').first(),
-    ).toBeVisible();
+    return { server, context, page, url };
+  }
 
-    // Close all tabs and reopen → new version
-    await page.close();
-    await new Promise((r) => setTimeout(r, 500));
-    page = await context.newPage();
-    await page.goto(url);
-    await expect.poll(() => versionOf(page), { timeout: 10_000 }).toBe('B');
+  const checkForUpdate = (page) =>
+    page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+
+  const waitForWaiting = (page) =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const check = async () => {
+            const reg = await navigator.serviceWorker.getRegistration();
+            return reg?.waiting ? resolve() : setTimeout(check, 100);
+          };
+          check();
+        }),
+    );
+
+  test('a new version is applied at the main menu without closing the tab, save data is kept', async ({
+    browser,
+  }) => {
+    const { server, context, page } = await openWithVersionB(browser);
+    await checkForUpdate(page);
+    // The tab stays open: the app switches by itself (the page reloads onto version B)
+    await expect.poll(() => versionOf(page), { timeout: 15_000 }).toBe('B');
+    await expect(page.locator('[data-screen="menu"]')).toBeVisible();
     const save = await page.evaluate(() =>
       JSON.parse(localStorage.getItem('zoes-horse-farm.save')),
     );
     expect(save.settings.lang).toBe('en');
     expect(save.futureArea).toEqual({ kept: true });
+    await context.close();
+    server.close();
+  });
+
+  test('a new version waits during a ride and is applied at the next main menu', async ({
+    browser,
+  }) => {
+    const { server, context, page } = await openWithVersionB(browser);
+    await page.locator('[data-entry="free"]').click();
+    await expect(page.locator('[data-screen="ride"]')).toBeVisible();
+    await checkForUpdate(page);
+    await waitForWaiting(page);
+    // The ride is not interrupted: still version A, still riding, the new version still waits
+    await page.waitForTimeout(1500);
+    expect(await versionOf(page)).toBe('A');
+    await expect(page.locator('[data-screen="ride"]')).toBeVisible();
+    expect(
+      await page.evaluate(async () =>
+        Boolean((await navigator.serviceWorker.getRegistration()).waiting),
+      ),
+    ).toBe(true);
+    // Back at the main menu → the switch happens
+    await page.evaluate(() => window.__zhfTest.go('menu'));
+    await expect.poll(() => versionOf(page), { timeout: 15_000 }).toBe('B');
+    await expect(page.locator('[data-screen="menu"]')).toBeVisible();
     await context.close();
     server.close();
   });

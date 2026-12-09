@@ -16,6 +16,8 @@ import {
   testHooksRequested,
 } from './adapters/platform/test-hooks.js';
 import { systemClock } from './adapters/platform/clock.js';
+import { registerSW } from 'virtual:pwa-register';
+import { SAFE_SCREEN, installAppUpdate } from './adapters/platform/app-update.js';
 import { installPageLifecycle } from './adapters/platform/page-lifecycle.js';
 import { getTabId } from './adapters/platform/tab-id.js';
 import { levelAfterContextLoss } from './adapters/view3d/quality.js';
@@ -64,8 +66,12 @@ function boot() {
   setLang(store.get('settings').lang);
   document.documentElement.lang = getLang();
 
+  // Rule 5: always the newest version; a waiting one is switched to at the main menu
+  const appUpdate = installAppUpdate({ register: registerSW });
+
   // Rule 7: without 3D only a notice is shown instead of the whole app
   if (!hasWebGL()) {
+    appUpdate.onScreen(SAFE_SCREEN); // no game that could be interrupted
     renderNo3dNotice(root);
     return;
   }
@@ -104,6 +110,7 @@ function boot() {
   installRidingUnitGate(app, app.services.ridingUnit);
   app.services.rideOrigin = createRideOrigin(); // where "Back" of the course selection leads (rule 28)
   app.on('screen', ({ name }) => app.services.rideOrigin.onScreen(name));
+  app.on('screen', ({ name }) => appUpdate.onScreen(name));
   app.services.startupCrash = previousRun; // the debug box names it as the reason of the level
   if (debugService) app.services.debug = debugService;
   app.register('menu', createMainMenuScreen);

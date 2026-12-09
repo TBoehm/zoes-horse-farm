@@ -15,8 +15,9 @@ das „Wie": Module, Schnittstellen, Koordinaten, Datei-Ownership. Abweichungen 
   parallele Checkouts ihre Smoke-Tests gleichzeitig laufen lassen können), nur in Chromium (lokal und in CI; `SMOKE_BROWSERS`
   erlaubt Einzelversuche in anderen Browsern, CI nutzt das nicht). Die Specs sind echte Smoke-Tests: Sie
   zeigen das Zusammenspiel im Browser; Regeln und Grenzwerte sind Unit-Tests (Vitest).
-- PWA: vite-plugin-pwa (generateSW, kein skipWaiting/clientsClaim → neue Version erst nach
-  Schließen aller Tabs).
+- PWA: vite-plugin-pwa (generateSW, kein skipWaiting/clientsClaim: ein neuer Worker übernimmt eine
+  Seite nie von selbst). Die App meldet sich selbst an (`virtual:pwa-register`, `injectRegister:
+  false`) und wechselt zur neuen Version am Hauptmenü (SRT-019, siehe „Immer die neueste Version“).
 - Version (SRT-015, Regel 58): `vite.config.js` setzt per `define` die Konstante `__APP_VERSION__`
   (siehe „Versionsanzeige“).
 - **Asset-Dateien nur nach Register** (geändert am 2026-12-06, Entscheidung des Product Owners;
@@ -1221,6 +1222,35 @@ Angezeigt wird `APP_VERSION` an zwei Stellen: als dezente Zeile `[data-field="ve
 (`settings.version`: „Version {version}“) im Einstellungs-Abschnitt `version` (`order: 99`, also ganz unten,
 registriert in `ui/settings-sections.js`; aus Hauptmenü und Pausenmenü) und als erste Zeile der
 Diagnose-Box (`debug.version`).
+
+### Immer die neueste Version (SRT-019, Regel 5)
+
+Entscheidung des Product Owners 2026-12-09: Spieler bekommen die neueste Version auch bei offenem Tab
+(Anlass: Spieltest auf einem Pixel 9 Pro Fold mit vielen offenen Chrome-Tabs, Neuladen lieferte weiter
+den alten Precache). `vite.config.js` behält `skipWaiting: false`, `clientsClaim: false` (ein neuer
+Worker darf keine Seite übernehmen, deren Lazy-Chunks verschwinden könnten) und setzt
+`injectRegister: false`; `main.js` ruft `registerSW` aus `virtual:pwa-register` auf und gibt es dem
+Adapter `src/adapters/platform/app-update.js` (`installAppUpdate({ register, doc, reload, … })`, alles
+injizierbar). Der Adapter:
+
+- registriert mit `immediate: true` und fragt nach der Anmeldung einmal `registration.update()` ab,
+  danach bei `visibilitychange` → sichtbar und alle `UPDATE_CHECK_INTERVAL_MS` (30 min; Konstante des
+  Adapters, kein Spielwert). Fehler (offline, kaputte Registrierung, kein Service-Worker-Support)
+  werden verschluckt.
+- merkt sich über `onNeedRefresh`, dass eine neue Version wartet, und über `onScreen(name)` (von
+  `main.js` an `app.on('screen')` gehängt) den aktuellen Bildschirm. Nur wenn der Bildschirm
+  `SAFE_SCREEN` (`menu`) ist, ruft er einmal `updateSW(true)` auf (sendet SKIP_WAITING); sonst wartet
+  er bis zum nächsten Hauptmenü. Vor dem ersten Bildschirm wird nie gewechselt. Ohne 3D (Hinweis statt
+  App) gilt der Hinweis-Bildschirm als sicher.
+- lädt über `onNeedReload` (workbox-window, Ereignis `controlling` mit `isUpdate`) die Seite einmal
+  neu. Schleifenschutz: je Seitenladung höchstens ein `updateSW` und ein Neuladen; nach dem Neuladen
+  läuft der neue Worker, es wartet nichts mehr. Wartet später eine noch neuere Version, wird sie beim
+  nächsten Hauptmenü der neuen Seite wieder übernommen.
+- Kein Hinweis, kein Knopf. Der Spielstand wird bei jeder Änderung synchron in `localStorage`
+  geschrieben (`local-store.js`, Regel 45); beim Neuladen ist also nichts ausstehend.
+
+Der Offline-Start bleibt unverändert (Precache, Regel 5). Tests: `app-update.test.js` (Regeln),
+`tests/smoke/pwa.spec.js` (echter Service-Worker-Ablauf).
 
 ### Diagnose-Box (`?debug`)
 

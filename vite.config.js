@@ -13,11 +13,12 @@ export default defineConfig({
   },
   plugins: [
     VitePWA({
-      // No skipWaiting/clientsClaim: a new version waits until all tabs are closed
-      // (rule 5). There is deliberately no update notice. The listener the plugin generates for the
-      // SKIP_WAITING message stays unused: the app must never send that message.
+      // No skipWaiting/clientsClaim: a new worker never takes over a page by itself (lazy chunks of
+      // the old page could vanish). The app registers the worker itself (virtual:pwa-register in
+      // main.js, injectRegister false) and sends SKIP_WAITING at the main menu (rule 5,
+      // adapters/platform/app-update.js). There is deliberately no update notice.
       registerType: 'prompt',
-      injectRegister: 'script',
+      injectRegister: false,
       manifest,
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest,webp}'],
