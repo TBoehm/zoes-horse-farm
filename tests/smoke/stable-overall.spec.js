@@ -385,8 +385,11 @@ test.describe('circle', () => {
   });
 
   // Why a browser test: mouse and keys through a course ride, the stable and a second ride on the
-  // real WebGL stable, and the frame-rate display, which counts the real frames of every view; the
-  // rules are unit-tested (riding-unit.test.js, care-runner.test.js, fps-display.test.js).
+  // real WebGL stable, and the frame-rate display, which counts the real frames of the aisle, the
+  // close view and the ride choice; the rules are unit-tested (riding-unit.test.js,
+  // care-runner.test.js, fps-display.test.js). The display in the other views (selection, tips,
+  // editor) is proven by stable-screen-editor.test.js `the frame-rate display in every view`, its
+  // place in every view by stable-layout.test.js.
   test('circle on the PC (mouse and keys, pony)', async ({ page, browserName }) => {
     test.setTimeout(1_500_000);
     const watch = watchPage(page);
@@ -781,7 +784,8 @@ test.describe('scenes and level', () => {
   // keeps the level and flags a hint for the next ride`) and `marks rendering when the stable is
   // ready and releases it on destroy` (stable-screen.test.js). The automatic measures only the ride,
   // never the stable: scene-slot.test.js `measuresRiding › is true only while measuring, in the
-  // arena, with no switch running`.
+  // arena, with no switch running`; that the automatic measures again right after the stable (so it
+  // can change the level): `measuresRiding with a visit to the stable`.
   test('riding after the stable: the arena is complete and the level is as before; a normal reload leaves no crash mark', async ({
     page,
     browserName,

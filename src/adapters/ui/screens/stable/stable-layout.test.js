@@ -106,9 +106,9 @@ describe('stableLayout: the close view', () => {
     },
   );
 
-  it('the frame-rate display lies in the free area and touches no button', () => {
+  it('the frame-rate display lies in the free area and touches no button, in every view', () => {
     for (const [w, h] of SIZES) {
-      for (const view of ['aisle', 'close']) {
+      for (const view of VIEWS) {
         const layout = make(w, h, view);
         expect(inside(layout.fps, w, h)).toBe(true);
         expect(overlaps(layout.fps, layout.free)).toBe(true);

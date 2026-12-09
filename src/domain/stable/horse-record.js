@@ -38,6 +38,19 @@ export function freshGrooming() {
 }
 
 /**
+ * The grooming progress after the first `toolsDone` tools (in `TOOLS` order): every spot of those
+ * tools has all `strokesPerSpot` strokes, all other spots 0; a new object. Values below 0 count as
+ * 0, values above the tool count as all tools.
+ */
+export function groomingAfterTools(toolsDone, strokesPerSpot) {
+  const grooming = freshGrooming();
+  for (const tool of TOOLS.slice(0, Math.max(0, toolsDone))) {
+    for (const spot of TOOL_SPOTS[tool]) grooming[tool][spot] = strokesPerSpot;
+  }
+  return grooming;
+}
+
+/**
  * The horse in box 1 at the first start (R3): always a horse, never a pony.
  * @param {{ name?: unknown, coat?: unknown, marking?: unknown }} [source] kept where valid
  */

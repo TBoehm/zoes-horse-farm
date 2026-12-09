@@ -584,34 +584,36 @@ ein Mensch am Gerät beurteilen kann:
   kein Blocker (Entscheidung 2026-12-07).
 - Bildrate: keine Tablet-Messung (Folge-Ticket STA-027). Die Messwerte im Container stammen vom
   Software-Renderer (`STA-024-messwerte.md`).
-- Gate: Die drei Smoke-Tests `stable-details.spec.js` › `D1` (je Stufe) schlagen auf diesem Rechner
+- ~~Gate: Die drei Smoke-Tests `stable-details.spec.js` › `D1` (je Stufe) schlagen auf diesem Rechner
   auch ohne STA-024 fehl (Warnung „GPU stall due to ReadPixels", nicht in `KNOWN_BROWSER_WARNINGS`);
   die Datei und `helpers.js` gehören nicht zu diesem Ticket, der Ticket-Lauf nimmt sie nicht mit.
-  Der Koordinator entscheidet, ob die Warnung in `helpers.js` aufgenommen wird.
+  Der Koordinator entscheidet, ob die Warnung in `helpers.js` aufgenommen wird.~~ erledigt 2026-12-09 (Nachweis: das Muster „GPU stall due to ReadPixels“ steht in `KNOWN_BROWSER_WARNINGS` in `tests/smoke/helpers.js`; `stable-details.spec.js` hat nach der Umstellung auf Unit-Tests keinen Test `D1` mehr, die Meldung filtern `stable-harness.spec.js` und `stable-assets.spec.js` über dieselbe Liste).
 - Smartphone, `medium` (Befund der Gesamtprüfung 2026-12-09, gehört zu STA-023): Die Stall-Tipps legen
   bei 568 × 320 Pixeln die Symbole in breite und den Text in sehr schmale Spalten (Zeilen mit einem
   Wort, Text unten am Rand abgeschnitten, der Textkörper scrollt). Alle Buttons sind erreichbar, das
   Kriterium zur Größe ist erfüllt; Tablet (1024 × 768) und 667 × 375 sehen gut aus. Später im Layout der
   Tipps beheben (unter etwa 600 Pixeln Breite Symbol über den Text stellen oder dem Text die restliche
   Breite geben). Wegen der Zielgerät-Entscheidung 2026-12-07 löst das keine neue Runde aus.
-- `medium`: `stable-harness.spec.js` prüft die Budgets für Draw Calls und Dreiecke je Schritt nur in der
+- ~~`medium`: `stable-harness.spec.js` prüft die Budgets für Draw Calls und Dreiecke je Schritt nur in der
   Tour-Schleife (Schritte bis `groom-2` auf „Niedrig"); für die übrigen Schritte auf „Niedrig" gibt es
   nur Messwerte in der Liste der Runde, und die Werte der Bildfolge in den Abläufen (`metrics.run`) werden
-  nie gegen die Budgets geprüft (nur auf `> 0`).
-- `medium`: In `render-harness.js` (Bildraten-Seite, Messwerte der Tour) rechnet die Seite alle 0,15 s die
+  nie gegen die Budgets geprüft (nur auf `> 0`).~~ erledigt 2026-12-09 (Nachweis: `stable-harness.spec.js` prüft mit `expectWithinBudget` jeden Schritt der Tour auf jeder Stufe und die Bildfolge der Abläufe (`metrics.run`) gegen `STABLE_LIMITS`).
+- ~~`medium`: In `render-harness.js` (Bildraten-Seite, Messwerte der Tour) rechnet die Seite alle 0,15 s die
   Welt-Boxen der Pferde (`debugState` mit `bounds`), während sie die Bildrate mittelt; das kostet Bildzeit
-  und kann die Bildrate der Messung leicht verfälschen. Messung ohne `bounds` wäre genauer.
-- `minor`: Zwei Smokes decken weniger ab, als der Wortlaut ihres Kriteriums nennt: Die Bildraten-Anzeige
+  und kann die Bildrate der Messung leicht verfälschen. Messung ohne `bounds` wäre genauer.~~ erledigt 2026-12-09 (Nachweis: `render-harness-screen.test.js` „writes its state on a beat and reads the world boxes of the horses once per step“: die Welt-Boxen werden einmal je Schritt bei der Ankunft gelesen und das folgende Bild nicht mitgezählt).
+- ~~`minor`: Zwei Smokes decken weniger ab, als der Wortlaut ihres Kriteriums nennt: Die Bildraten-Anzeige
   wird im Kreis in Gasse, Nahansicht, Auswahl, Ablauf und Wahl nach „Reiten" geprüft, nicht in den Tipps
   und in „Aussehen/Name"; „Reiten nach dem Stall" prüft Reitplatz, Stufe und Automatik, aber keinen
-  Stufenwechsel durch die Automatik.
-- `minor` (Smartphone): Die Prüf-Seite (`render-harness.js`) lässt die Liste der Runde bei 568 × 320 Pixeln
+  Stufenwechsel durch die Automatik.~~ erledigt 2026-12-09 (Nachweis: Sichtbarkeit der Bildraten-Anzeige je Ansicht in `stable-screen-editor.test.js` „the frame-rate display in every view“ und ihr Platz in `stable-layout.test.js`; die Automatik misst nach dem Stall wieder: `scene-slot.test.js` „measuresRiding with a visit to the stable“; der Wortlaut der Smoke-Kommentare in `stable-overall.spec.js` nennt nur noch, was der Browser prüft).
+- ~~`minor` (Smartphone): Die Prüf-Seite (`render-harness.js`) lässt die Liste der Runde bei 568 × 320 Pixeln
   unten über den Rand laufen, und die festen Abstände von oben lassen die Schrittzeile die Liste
-  überdecken.
-- `nitpick`: Die deutsche Schrittzeile der Prüf-Seite zeigt Dezimalzahlen mit Punkt statt Komma.
-- `medium` und kleiner, nebenbei: die Bilder der Tour sind nicht als Referenz abgelegt (nur Anhang
+  überdecken.~~ erledigt 2026-12-09 (Nachweis: `render-harness-screen.test.js` „keeps the list of a round inside the window and below the line above it“ prüft die Regeln: Spalte mit Höchsthöhe, Liste scrollt, Abstand folgt der Höhe der Zeile darüber; das gezeichnete Bild bei 568 × 320 ist Handprobe am Smartphone, kein Blocker).
+- ~~`nitpick`: Die deutsche Schrittzeile der Prüf-Seite zeigt Dezimalzahlen mit Punkt statt Komma.~~ erledigt 2026-12-09 (Nachweis: `render-harness.test.js` „formatNumber“; die Zeilen nutzen das Zahlenformat der Sprache).
+- ~~`medium` und kleiner, nebenbei: die Bilder der Tour sind nicht als Referenz abgelegt (nur Anhang
   des Testlaufs); die Prüf-Seite baut den Putz-Fortschritt für die Tour selbst (`groomedBoxes`)
-  statt über einen Helfer der Domain.
+  statt über einen Helfer der Domain.~~
+  - Bilder als Referenz: entschieden 2026-12-09 (Product Owner): nein. Zoes Abnahme am Tablet ist die Referenz; die Bilder bleiben Anhang des Testlaufs.
+  - Putz-Fortschritt: erledigt 2026-12-09 (Nachweis: `horse-record.test.js` „groomingAfterTools“; `groomedBoxes` der Prüf-Seite nutzt den Helfer der Domain).
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

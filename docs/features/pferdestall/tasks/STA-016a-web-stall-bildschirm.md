@@ -862,17 +862,17 @@ Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):
 - Pfeil-Buttons ohne sichtbare Beschriftung (siehe Akzeptanzkriterium „Symbol und Beschriftung"):
   Koordinator bestätigt die Ausnahme oder verlangt eine sichtbare Kurz-Beschriftung (dann
   Layout-Änderung der oberen Leiste).
-- Die Beschriftungen der sieben Buttons der Nahansicht sind mit 10,5 px klein; bei 1024 × 768 wäre
-  Platz für größere Schrift und Buttons.
+- Die Beschriftungen der sieben Buttons der Nahansicht sind klein; bei 1024 × 768 wäre Platz für
+  größere Schrift und Buttons (Werte im Anhang der Mini-Spec).
 - Die Bedürfnis-Symbole „Durst" (ein Tropfen) und „Verschwitzt" (zwei Tropfen) sehen sich ähnlich,
   das Symbol „Hunger" wirkt eher wie eine Krone als wie Heu (Geschmacksfrage; die Symbole werden in
   den Stall-Tipps, STA-023, wieder verwendet).
-- Das Streicheln per Button ist kurz (ein Hin- und Rückweg, 0,9 s) und die Sprechblase sitzt über
+- Das Streicheln per Button ist kurz (ein Hin- und Rückweg, Dauer im Anhang der Mini-Spec) und die Sprechblase sitzt über
   der Streichel-Stelle; zwei bis drei Striche je Tipp wären sichtbarer (Option `strokes`).
 - Der Name auf dem Schild schneidet lange Namen bei großen Fenstern ab, bei kleinen nicht (Runde 2:
   Breite jetzt in `em`, mit der Schrift skaliert); Optik am Tablet prüfen.
-- Die Bedürfnis-Symbole (20 px) sind für ein Kind klein; bei Fenstern ab 800 px Breite wäre Platz für
-  24 bis 28 px.
+- Die Bedürfnis-Symbole sind für ein Kind klein; bei breiten Fenstern wäre Platz für größere
+  (Werte im Anhang der Mini-Spec).
 - `main.css`: `.layer-scene canvas[hidden]` blendet die Szenen-Fläche aus, solange keine
   Frame-Schleife läuft; dadurch zeigt das Hauptmenü nach einem Ritt den Himmel statt des letzten
   Reit-Bildes (sichtbare Änderung, Zoe am Tablet prüfen).
@@ -911,14 +911,14 @@ Aus Review-Runde 3, nicht blockierend:
 - minor: Der Smoke „automatic graphics… slow frame feed" kann nicht fehlschlagen, weil die
   gefütterte Zeit unter Schonzeit plus Messfenster bleibt; der echte Beleg ist measuresRiding in
   scene-slot.test.js.
-- minor: Der Browser-Check „nichts Rotes, keine Animation, kein Ausrufezeichen" läuft mit einem
-  Pferd ohne Bedürfnisse, also ohne angezeigte Bedürfnis-Symbole.
+- ~~minor: Der Browser-Check „nichts Rotes, keine Animation, kein Ausrufezeichen" läuft mit einem
+  Pferd ohne Bedürfnisse, also ohne angezeigte Bedürfnis-Symbole.~~ erledigt 2026-12-09 (Nachweis: `stable.spec.js` „nothing red, no animation“ läuft mit einem Pferd mit allen vier Bedürfnissen und prüft, dass die vier Symbole in der Seite stehen).
 - minor: Die Fakten von `stableEnter` gelten nur für den Einstieg, nicht für die folgenden
   Ereignisse (ein zweiter anstehender Einzug geht verloren).
 - minor: Jede feste Datei bekommt das ganze `deps`-Objekt einschließlich `settings`, obwohl der
   Vertrag `settings` nur den Stall-Tipps gibt.
-- minor: Die bisherigen offenen Punkte nennen Pixel- und Zeitwerte im Ticket-Text; sie gehören in
-  den Anhang der Mini-Spec.
+- ~~minor: Die bisherigen offenen Punkte nennen Pixel- und Zeitwerte im Ticket-Text; sie gehören in
+  den Anhang der Mini-Spec.~~ erledigt 2026-12-09 (Nachweis: die Werte stehen im Anhang der Mini-Spec `docs/specs/pferdestall/STA-016a-stall-bildschirm.md`, „Werte aus den Offenen Punkten“; die Punkte oben nennen keine Zahlen mehr).
 - nitpick: `entry.setDisabled(def.disabled)` wird in `stable-hud.js` zweimal hintereinander
   aufgerufen; die Liste der vier Auswahl-Kennungen steht doppelt (stable-hud.js und
   stable-screen.js).
@@ -940,8 +940,8 @@ Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze v
     das nicht. Auf Zoes Tablet prüfen; sonst Umbruch nur zwischen Wörtern und Breite in em.
   - minor: Die Breite des Schilds freier Boxen ist fest, die Schrift wächst mit dem Fenster; auf
     großen Bildschirmen bricht auch ein kurzer Text um.
-  - minor: Die Kontrast-Prüfung überspringt still Buttons ohne Stall-Attribut; ein eigener Button
-    dieses Tickets ohne Attribut fiele dort nicht mehr auf.
+  - ~~minor: Die Kontrast-Prüfung überspringt still Buttons ohne Stall-Attribut; ein eigener Button
+    dieses Tickets ohne Attribut fiele dort nicht mehr auf.~~ erledigt 2026-12-09 (Nachweis: `stable.spec.js` „"Ride" is green with enough contrast …“: `checkAll` erwartet für jeden Button des Schnappschusses genau ein Element mit `data-stable-button`, außer den Wahl-Buttons `coat-`, `marking-` und `size-`).
 
 Nachträge 2026-12-09 (Prüfung der Nachweise):
 - Die drei Release-2-Kriterien („Release 2: …“ ausgegraut, kein ?-Button, Einzug ohne Animation) haben

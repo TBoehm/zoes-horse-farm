@@ -291,4 +291,55 @@ test.describe('PWA', () => {
     await context.close();
     server.close();
   });
+  // Why a browser test: a first visit has no controlling worker and gets no takeover signal; the real
+  // service worker activates the new version by itself, and only the real browser shows that the
+  // page then waits for the main menu. The adapter's rules are unit-tested (app-update.test.js).
+  test('a first visit finds version B during a ride and switches only at the next main menu', async ({
+    browser,
+  }) => {
+    let root = 'dist';
+    const server = await startServer(() => root);
+    const url = `http://localhost:${server.address().port}/?testhooks`;
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await seedSave(page);
+    await page.goto(url);
+    await page.locator('[data-screen="menu"]').waitFor();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    // the first visit: no reload, so no worker controls this page
+    expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
+    expect(await versionOf(page)).toBe('A');
+    await page.locator('[data-entry="free"]').click();
+    await expect(page.locator('[data-screen="ride"]')).toBeVisible();
+    const navigations = countNavigations(page);
+    root = makeVersionB('dist');
+    await checkForUpdate(page);
+    // the new worker is installed and active (no page to wait for), but the ride goes on: version A
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => {
+            const registration = await navigator.serviceWorker.getRegistration();
+            return Boolean(
+              registration?.active && !registration.installing && !registration.waiting,
+            );
+          }),
+        { timeout: 30_000 },
+      )
+      .toBe(true);
+    await expect
+      .poll(async () => (await appUpdateState(page)).waiting, { timeout: 30_000 })
+      .toBe(true);
+    expect(await versionOf(page)).toBe('A');
+    await expect(page.locator('[data-screen="ride"]')).toBeVisible();
+    expect(navigations.n).toBe(0);
+    // back at the main menu the page switches to version B (and keeps its save)
+    await page.evaluate(() => window.__zhfTest.go('menu'));
+    await expect.poll(() => versionOf(page), { timeout: 30_000 }).toBe('B');
+    await expect(page.locator('[data-screen="menu"]')).toBeVisible();
+    const save = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+    expect(save.horse.name).toBe('Blitz');
+    await context.close();
+    server.close();
+  });
 });

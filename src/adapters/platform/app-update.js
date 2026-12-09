@@ -153,6 +153,8 @@ export function installAppUpdate({
       onRegisteredSW: (_url, reg) => {
         registration = reg ?? null;
         check();
+        // the refresh signal may have come first, when there was no registration to watch yet
+        if (waiting && !hasController()) reloadWhenActivated();
       },
       onNeedRefresh: () => {
         waiting = true;

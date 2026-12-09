@@ -1789,7 +1789,10 @@ Festlegungen zu neuen Pferden: Ankündigung, Einzug als Ablauf, Zeichen am Menü
   `data-toast` = Auszeichnung bzw. `newHorse`. `profile/badge-toast.js` behält nur `showBadgeToast` als Hülle.
 - `move-in.js` (Inhalt Release 3): `createMoveIn(deps) → { pendingMoveIns(), run(box, { textSlot, done }),
   notify(msg), dispose() }`; rein `toastArea(layout) → { x, maxWidth, bottom }` (Mitte von `free`, Breite minus
-  16, Abstand zum unteren Rand; `setToastArea` bekommt es aus `stableLayout` der aktuellen Ansicht). `run` zeigt
+  16, Abstand zum unteren Rand; `setToastArea` bekommt es aus `stableLayout` der aktuellen Ansicht). In der
+  Ansicht `moveIn` bleibt die Einblendung über dem Platz des Einzugs-Texts (`bottom` ist dann mindestens der
+  Abstand vom Fensterrand bis zur Oberkante dieses Platzes plus ein fester Rand; die Einblendung deckt den
+  Text nie). `run` zeigt
   `stable.moveIn` als `p.stable-move-in-text[role=status]` in `textSlot.el`, spielt `scene.play('moveIn', box,
   { appearance })` (Aussehen `{ size, coat, marking }` aus `stableView().boxes`), danach `reconcile()` und
   `care.content(box, { done })`; erst dessen Ende ruft `done()` (genau einmal). Zwischen dem Dienst `moveIn` und
