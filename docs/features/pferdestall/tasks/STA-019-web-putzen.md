@@ -454,6 +454,11 @@ Teile (`toolStates`, `tapStrokes`, `hoofAfter`, Dauer-Rechnung, Texte, Huf mit n
 - Review-Runde 2 (2026-12-08): Schmutz-Optik (STA-010, nicht dieses Ticket): ein ganz schmutziges Pferd
   wirkt gleichmäßig braun, saubere Stellen zeigen eine harte Kante zur Nachbarstelle; Vorschlag:
   kräftigere Schlammflecken bei `freshGrooming` und weicher Übergang. Zoe schaut am Tablet.
+  Teilweise erledigt 2026-12-09: ~~weicher Übergang~~ (Nachweis: `blendDirt` mischt die Schmutzmenge
+  von Hals/Schulter, Rücken/Bauch und Kruppe über ±0,12 m um die Grenzen, `care-look.test.js`
+  „blends the dirt of the body spots“, GLSL-Zwilling in `care-look-glsl.test.js`). Offen bleibt:
+  kräftigere Schlammflecken bei frischem Schmutz; die bestehenden Tests legen `growMin`, `wobble` und
+  `veilMottle` fest, eine Änderung braucht eine Entscheidung zur Optik (Zoe am Tablet).
 - Review-Runde 2: Das Wort „Kardätsche" bricht bei 64 px nach „Kar-"; der Haken „fertig" berührt beim
   Hufkratzer-Symbol die Klinge. Beides Geschmacksfragen für Zoe (Haken evtl. 2 px weiter in die Ecke).
 - (Koordinator-Entscheid 2026-12-08) Review-Runde 3 meldete einen offenen major (der Nachweis, dass

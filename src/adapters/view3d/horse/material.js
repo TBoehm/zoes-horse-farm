@@ -250,7 +250,8 @@ vec3 horseCare(vec3 col){
     }
   }
   if (spot >= 0) {
-    float a = uDirt[spot];
+    // the amount blends over the borders of the three body spots (no hard line to a clean neighbour)
+    float a = hzBlendDirt(spot, p.z, uDirt[spot], uDirt[${SPOT.neckShoulder}], uDirt[${SPOT.backBelly}], uDirt[${SPOT.croup}]);
     if (a > 0.0) {
       // one low-frequency noise octave: it wanders the soft upper edge of the mud and thins the dust
       float n01 = hzNoise(p * ${f(DIRT.scale)} + vec3(5.1, 2.3, 9.7)) * 0.5 + 0.5;

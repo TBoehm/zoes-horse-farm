@@ -126,7 +126,7 @@ Alle Unit-Nachweise in `src/adapters/view3d/horse/care-motion.test.js` (60 fps, 
   Gebissringe) liegt darüber.
 - Zwillings-Gleichheit (A31) gilt für alle Knochen außer der Mähne (sie schwingt nach, Rest ≈ 8e-6 rad).
 - Runde 2 (Review): Der Blickpunkt zur Tränke (`troughLook`) liegt nicht mehr 0,35 m über dem Wasser,
-  sondern 0,55 m darüber, 0,22 m zum Pferd hin und 0,30 m nach vorn (`LOOK_TROUGH_M`), Löser-Ziel
+  sondern 0,35 m darüber, 0,22 m zum Pferd hin und 0,25 m nach vorn (`LOOK_TROUGH_M`; seit 2026-12-09, vorher 0,55 / 0,30, damit „Kopf zur Tränke“ nicht als Blick zur Wand oder zum Heu liest), Löser-Ziel
   Genick ≥ 0,95 × Widerrist, Kopfneigung 0,8. Über der Mitte der Tränke in der fernen Ecke wäre der Hals
   70° vom Kind weggedreht und der Kopf verschwände hinter dem Hals (beim Pony ganz). Nachweis: Test
   „the head to the trough stays in view" (≥ 15 % der Kopf-Vertices sichtbar). `drink` senkt das Maul

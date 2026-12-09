@@ -460,15 +460,25 @@ Stand 2026-12-06 nach Review-Runde 12 (Regel „höchstens 3 Runden, nur blocker
 der CLAUDE.md; nichts davon blockiert):
 - Abnahme der Optik durch Zoe am Tablet (Schmutz, Schweiß, Nässe, Decke, Zügel am gesattelten
   Pferd ohne Reiter).
-- Zügel ohne Reiter: Die Kurve wird nach Parameter statt nach Länge abgetastet; die Schlaufe unter
-  dem Kinn wirkt dadurch eckig (V statt U). Der Test prüft die feine Kurve, nicht die gezeichnete.
-- Zügel ohne Reiter: `setReinPath` legt je Frame neue Objekte an und doppelt die Ring-Schleife von
-  `setRein`; am Mähnenkamm liegen einige Zügel-Punkte knapp an oder hinter der Mähne.
-- `pony-display.test.js` („the anchors of the reins follow the size“) rechnet die Erwartung mit
-  derselben Funktion wie der Code (`reinBoneRest`).
-- Gurt-Schaum auf Palomino und Schimmel kaum sichtbar.
-- Kleinigkeiten in Tests: Schleifen mit Gleitkomma-Schritt (Gurt-Schaum), überflüssiges
-  `isVector3`, Testtitel „ends on the crest in front of the withers“ prüft z nicht.
+- ~~Zügel ohne Reiter: Die Kurve wird nach Parameter statt nach Länge abgetastet; die Schlaufe unter
+  dem Kinn wirkt dadurch eckig (V statt U). Der Test prüft die feine Kurve, nicht die gezeichnete.~~
+  erledigt 2026-12-09 (Nachweis: `createReinCurve` tastet nach Bogenlänge ab; `rein-drape.test.js`
+  „the drawn rings are evenly spaced along the rein“ prüft die Ring-Mitten von `reins.js`).
+- ~~Zügel ohne Reiter: `setReinPath` legt je Frame neue Objekte an und doppelt die Ring-Schleife von
+  `setRein`; am Mähnenkamm liegen einige Zügel-Punkte knapp an oder hinter der Mähne.~~
+  erledigt 2026-12-09 (Nachweis: `reins.js` nutzt einen wiederverwendeten Abtaster und die gemeinsame
+  Hilfe `writeRing`; der Ruhepunkt auf dem Kamm liegt 6 cm über der Haut, `rein-drape.test.js`
+  „keeps clear of the mane“ verlangt ≥ 5 cm Abstand zu den Mähnen-Eckpunkten, Pferd und Pony).
+- ~~`pony-display.test.js` („the anchors of the reins follow the size") rechnet die Erwartung mit
+  derselben Funktion wie der Code (`reinBoneRest`).~~
+  erledigt 2026-12-09 (Nachweis: `pony-display.test.js` liest die Ruhelage direkt aus `profile.rest`).
+- ~~Gurt-Schaum auf Palomino und Schimmel kaum sichtbar.~~
+  erledigt 2026-12-09 (Nachweis: `SWEAT.foamOpacity` 0,38; `care-look.test.js` „shows the thinnest
+  lather on the damp coat of every coat“: ΔE ≥ 10 auf allen 7 Fellfarben).
+- ~~Kleinigkeiten in Tests: Schleifen mit Gleitkomma-Schritt (Gurt-Schaum), überflüssiges
+  `isVector3`, Testtitel „ends on the crest in front of the withers" prüft z nicht.~~
+  erledigt 2026-12-09 (Nachweis: Ganzzahl-Schleifen in `care-look.test.js`, `care-look-glsl.test.js`;
+  `isVector3` entfernt; `rein-drape.test.js` prüft z vor dem Widerrist).
 - Spec: die Knochen der Zügel-Punkte heißen `head, head, neck2, neck2, neck1, neck1`.
 
 ## Links
