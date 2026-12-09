@@ -108,6 +108,18 @@ export function takeoffRisk(element, { gait, speed, distance, angle, self = fals
 }
 
 /**
+ * Would a Space take-off a little closer than `horse` is now still be clean, for the knock number
+ * `u` rolled in the approach (the take-off knocks when `u < risk`, rule 18)? The view uses it to
+ * place the forefeet off the pole only while the jump stays clean (rule 23). It looks
+ * `stride.lookahead` seconds ahead, never past the last take-off point.
+ */
+export function cleanAhead(element, { gait, speed, distance, angle }, u, tuning) {
+  const zone = zoneForElement(element, speed, tuning);
+  const d = Math.max(zone.lastPoint, distance - tuning.jump.stride.lookahead * Math.abs(speed));
+  return u >= takeoffRisk(element, { gait, speed, distance: d, angle, self: false }, tuning);
+}
+
+/**
  * Which pair of legs touches the pole on a knockdown (rule 23): a takeoff at or before the zone
  * center is too close (the forelegs strike), a takeoff beyond it is too far (the hind legs trail
  * into the pole). Deterministic, no random draw.

@@ -213,6 +213,11 @@ export const TUNING = {
     // Which poles the view is told about to keep legs and tail out of them (rule 23): within
     // this far ahead of / behind the horse (m), of an element it faces at least this squarely
     // (cos of the angle to the jump axis) and at most this far (m) beside the pole's end
+    // Stride adjustment before a fence (rule 23): the view keeps the forefeet off a pole while a
+    // take-off a little closer than now would still be clean. How far ahead (s) the sim looks for
+    // that: about three frames (longer lets clean jumps hit the pole, 0 starts a knock from a
+    // held-back hoof).
+    stride: { lookahead: 0.05 },
     clearance: { lookAhead: 5, lookBehind: 3.5, minCos: 0.3, sideMargin: 0.5 },
     hop: { duration: 0.4, height: 0.2 },
     // oxer, risk > 0 in the middle of the zone: chance that the pole crossed first is chosen

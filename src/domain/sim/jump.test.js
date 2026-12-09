@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TUNING } from './tuning.js';
 import {
+  cleanAhead,
   contactGroup,
   contactMoment,
   contactShare,
@@ -422,5 +423,47 @@ describe('Landing distance (rule 23, SRT-018)', () => {
 
   it('the clean landing leaves the hind hooves (1.3 m behind the chest) and the tail behind the pole', () => {
     expect(TUNING.jump.flight.landMin).toBeGreaterThan(1.9 + 0.3);
+  });
+});
+
+describe('A take-off nearby would still be clean (rule 23, SRT-018)', () => {
+  const v = makeElement('vertical', 0.7);
+  const speed = 5.8;
+  const zone = zoneForElement(v, speed, TUNING);
+  const at = (distance) => ({ gait: 'canter', speed, distance, angle: 0 });
+  const look = TUNING.jump.stride.lookahead;
+
+  it('a roll of 0 (the most knock-prone) is clean inside the zone and below it only until the risk starts', () => {
+    expect(cleanAhead(v, at(zone.center), 0, TUNING)).toBe(true);
+    expect(cleanAhead(v, at(zone.near + look * speed + 0.01), 0, TUNING)).toBe(true);
+    expect(cleanAhead(v, at(zone.near - 0.1), 0, TUNING)).toBe(false);
+    expect(cleanAhead(v, at(zone.lastPoint), 0, TUNING)).toBe(false);
+  });
+
+  it('a roll just below 1 is always clean (the risk never reaches it)', () => {
+    for (const d of [zone.far, zone.center, zone.near, zone.lastPoint]) {
+      expect(cleanAhead(v, at(d), 0.9999, TUNING)).toBe(true);
+    }
+  });
+
+  it('is monotonic in the roll: a higher roll stays clean at least as far down', () => {
+    for (let d = zone.lastPoint; d <= zone.far; d += 0.05) {
+      let was = false;
+      for (let u = 0; u <= 1; u += 0.02) {
+        const clean = cleanAhead(v, at(d), u, TUNING);
+        expect(clean || !was).toBe(true);
+        was = clean;
+      }
+    }
+  });
+
+  it('looks a few frames ahead but never past the last take-off point', () => {
+    const risk = (d) => takeoffRisk(v, { ...at(d), self: false }, TUNING);
+    const u = risk(zone.lastPoint) + 1e-6; // clean at the last point, knocked nowhere
+    expect(cleanAhead(v, at(zone.lastPoint), u, TUNING)).toBe(true);
+    expect(cleanAhead(v, at(zone.lastPoint - 1), u, TUNING)).toBe(true);
+    const u2 = risk(zone.near - 0.2); // knocked once the horse is 0.2 m below the near edge
+    expect(cleanAhead(v, at(zone.near - 0.2 + look * speed + 0.02), u2, TUNING)).toBe(true);
+    expect(cleanAhead(v, at(zone.near - 0.2 + look * speed - 0.02), u2 - 1e-9, TUNING)).toBe(false);
   });
 });
