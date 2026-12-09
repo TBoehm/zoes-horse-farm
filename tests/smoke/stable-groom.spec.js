@@ -85,7 +85,6 @@ const boxIs = (page, box) =>
 const press = (page, id) => page.locator(`[data-stable-button="${id}"]`).click();
 const btn = (page, id) => page.locator(`[data-stable-button="${id}"]`);
 const ghost = (page) => page.locator('.stable-ghost');
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sfx = async (page, name) => (await sfxCounts(page))[name] ?? 0;
 const centreOf = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 const button = (s, id) => s.buttons.find((b) => b.id === id);
@@ -375,27 +374,36 @@ test.describe('grooming on the tablet', () => {
     await expect
       .poll(async () => (await spotAt(page, 'hoofFL')).y, { ...WAIT, message: 'the hoof is up' })
       .toBeLessThan(p.y);
-    let seen = 0;
-    for (let i = 0; i < 4; i++) {
-      await wait(150);
-      // the symbol and the hoof are read in the same frame: the hoof moves while it is lifted
-      const { c, at } = await page.evaluate(() => {
-        const el = document.querySelector('.stable-ghost');
-        const r = el?.getBoundingClientRect();
-        const shown = el && getComputedStyle(el).display !== 'none' && r.width > 0;
-        return {
-          c: shown ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null,
-          at: window.__zhfTest.stable()?.spots?.hoofFL ?? null,
-        };
-      });
-      if (c === null) break; // the game has finished and hid the symbol
-      expect(at, 'hoofFL is in view').not.toBeNull();
-      expect(Math.hypot(c.x - at.x, c.y - at.y), 'the pick works at the hoof').toBeLessThanOrEqual(
-        reach,
-      );
-      seen += 1;
-    }
-    expect(seen, 'the symbol was seen at work').toBeGreaterThan(0);
+    // The symbol searches the hoof point only every 4th frame (groom.js), so it trails the hoof
+    // while the hoof rises; on a slow machine 4 frames are a lot of game time. It is measured
+    // once the hoof rests up (the lift takes 0.7 s of game time, the 3 strokes 1.35 s): every
+    // frame in the browser, the symbol and the hoof read in the same frame.
+    const samples = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const out = [];
+          let lastY = null;
+          let still = 0;
+          const tick = () => {
+            const el = document.querySelector('.stable-ghost');
+            const r = el?.getBoundingClientRect();
+            const shown = el && !el.hidden && r.width > 0;
+            const at = window.__zhfTest.stable()?.spots?.hoofFL ?? null;
+            if (!shown || at === null || out.length >= 4) {
+              resolve({ out, shown: Boolean(shown), at });
+              return;
+            }
+            still = lastY !== null && Math.abs(at.y - lastY) < 0.5 ? still + 1 : 0;
+            lastY = at.y;
+            if (still >= 2)
+              out.push(Math.hypot(r.x + r.width / 2 - at.x, r.y + r.height / 2 - at.y));
+            requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        }),
+    );
+    expect(samples.out.length, 'the symbol was seen at work at the raised hoof').toBeGreaterThan(0);
+    for (const d of samples.out) expect(d, 'the pick works at the hoof').toBeLessThanOrEqual(reach);
     await settled(page);
     expect(watch.errors).toEqual([]);
   });
