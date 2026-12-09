@@ -77,6 +77,9 @@ function setup({
     advance: (ms) => {
       time += ms;
     },
+    setControlled: (value) => {
+      controlled = value;
+    },
     options: () => options,
     controllerChange: () => [...controllerListeners].forEach((cb) => cb()),
     controllerListeners,
@@ -297,6 +300,7 @@ describe('app update: page without a controlling worker (first visit)', () => {
   it('reloads once the waiting worker is activated, not before', () => {
     const s = setup({ controlled: false });
     const worker = fakeWorker();
+    s.reg.active = fakeWorker('activated'); // the old version's worker, as in the browser
     s.reg.waiting = worker;
     s.update.onScreen('menu');
     s.options().onNeedRefresh();
@@ -397,6 +401,14 @@ describe('app update: controller change of a controlled page', () => {
   it('ignores the controller change of a page that had no controller at start (first visit)', () => {
     const s = setup({ controlled: false });
     s.update.onScreen('menu');
+    s.controllerChange();
+    expect(s.reload).not.toHaveBeenCalled();
+  });
+
+  it('does not reload when the controller goes away (site data cleared), not even at the menu', () => {
+    const s = setup({ controlled: true });
+    s.update.onScreen('menu');
+    s.setControlled(false);
     s.controllerChange();
     expect(s.reload).not.toHaveBeenCalled();
   });

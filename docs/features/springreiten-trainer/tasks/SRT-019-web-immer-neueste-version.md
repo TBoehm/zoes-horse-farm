@@ -57,17 +57,19 @@ neueste Version“.
   anderer Tab wechselt; er lädt erst an seinem nächsten Hauptmenü neu. Ein Tab ohne
   steuernden Worker (erster Besuch) wechselt ebenfalls, sobald der neue Worker aktiv ist.
   (Nachweis: app-update.test.js › does not reload on the new worker while not at the menu; reloads at
-  the next menu (once); app update: page without a controlling worker; tests/smoke/pwa.spec.js › a
+  the next menu (once); app update: page without a controlling worker; app update: controller
+  change of a controlled page; tests/smoke/pwa.spec.js › a
   second tab in a ride is not reloaded by the switch of the first and follows at its menu)
-- [x] Ein Startfehler (Fehlerhinweis statt App) verhindert den Wechsel nicht. (Nachweis:
-  src/main.test.js › start error › shows the error notice and still lets a waiting version be applied
-  at once)
+- [x] Ein Startfehler (Fehlerhinweis statt App) und der Hinweis „kein 3D“ verhindern den Wechsel
+  nicht. (Nachweis: src/main.test.js › start error › shows the error notice and still lets a waiting
+  version be applied at once; src/main.test.js › reports the notice as a safe screen, so a waiting
+  version may be applied)
 - [x] Der Spielstand bleibt erhalten; nichts Ausstehendes geht beim Neuladen verloren (Speichern
   geschieht synchron bei jeder Änderung, Regel 45). (Nachweis: tests/smoke/pwa.spec.js › a new version
   is applied at the main menu without closing the tab, save data is kept; Spec: Abschnitt „Immer die
   neueste Version“)
 - [x] Der Start ohne Internet funktioniert unverändert. (Nachweis: tests/smoke/pwa.spec.js › starts
-  offline after the first load; opens the stable with all of its texture files offline on …)
+  offline after the first load; opens the stable with all of its texture files offline on low / medium / high)
 - [x] Kein Hinweistext, kein Knopf; ein neuer Worker übernimmt eine Seite nie von selbst
   (`skipWaiting`/`clientsClaim` bleiben aus). (Nachweis: app-update.test.js › does nothing at the menu
   when no new version waits; vite.config.js (`skipWaiting: false`, `clientsClaim: false`,
@@ -80,6 +82,14 @@ neueste Version“.
   Startbildschirm-App geschlossen haben; danach laufen Updates automatisch.
 - 2026-12-09: Ein Browser-Test für den ersten Besuch (Version B im freien Ritt gefunden, erst am
   Menü sichtbar) steht noch aus; die Einheitstests decken den Ablauf mit einem nachgebauten Worker ab.
+- 2026-12-09 (QA Runde 3, medium): Mehrere Tabs auf verschiedenen Versionen schreiben denselben
+  Spielstand. Ein alter Tab im Ritt kann mit seinem Stand im Speicher einen Abschnitt überschreiben,
+  den der neue Tab schon im neuen Format gespeichert hat. Offen, wie damit umzugehen ist (z. B.
+  Formatänderungen eine Version lang für alten Code lesbar halten); bis dahin bewusst hingenommen.
+- 2026-12-09 (QA Runde 3, minor): Kommt `onNeedRefresh` vor `onRegisteredSW` in einem Tab ohne
+  steuernden Worker, der schon am Menü ist, beobachtet niemand den Worker (praktisch nur nach einem
+  harten Neuladen, dann läuft schon neuer Code). Einige Wächter der Worker-Beobachtung
+  (Doppel-Beobachtung, Abmelden des Listeners) sind nicht einzeln durch Tests abgesichert.
 
 ## Links
 Konzept Regeln 5, 45, 58; SRT-001; SRT-015 (Versionsanzeige).

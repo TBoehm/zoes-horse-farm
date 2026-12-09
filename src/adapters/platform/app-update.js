@@ -165,7 +165,8 @@ export function installAppUpdate({
     doc.addEventListener('visibilitychange', onVisibility);
     // independent of the plugin's onNeedReload (a 200 ms timer race in workbox-window)
     unsubscribeController = onControllerChange(() => {
-      if (wasControlled) reloadWhenSafe();
+      // no controller any more (site data cleared): nothing new to switch to
+      if (wasControlled && hasController()) reloadWhenSafe();
     });
     intervalId = setIntervalFn(check, UPDATE_CHECK_INTERVAL_MS);
   } catch {

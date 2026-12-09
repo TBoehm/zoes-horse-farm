@@ -1242,8 +1242,8 @@ injizierbar). Der Adapter:
   `SAFE_SCREEN` (`menu`) ist, ruft er einmal `updateSW(true)` auf (sendet SKIP_WAITING); sonst wartet
   er bis zum nächsten Hauptmenü. Vor dem ersten Bildschirm wird nie gewechselt. Ohne 3D (Hinweis statt
   App) gilt der Hinweis-Bildschirm als sicher.
-- lädt über `onNeedReload` (workbox-window, Ereignis `controlling` mit `isUpdate`; kommt in jedem
-  vom neuen Worker gesteuerten Tab an) die Seite einmal neu, aber nur, wenn gerade `SAFE_SCREEN`
+- lädt über `onNeedReload` (workbox-window, Ereignis `controlling` mit `isUpdate`; kommt nur in Tabs an,
+  die vorher `onNeedRefresh` bekommen haben) die Seite einmal neu, aber nur, wenn gerade `SAFE_SCREEN`
   gezeigt wird; sonst merkt er sich das Neuladen (`pendingReload`) und holt es beim nächsten
   Hauptmenü nach (höchstens einmal).
 - Mehrere Tabs: Wechselt ein Tab am Hauptmenü, übernimmt der neue Worker alle offenen Tabs. Ein Tab
@@ -1256,15 +1256,16 @@ injizierbar). Der Adapter:
   Code im offenen Tab sie nicht mehr im Cache finden; das ist ein seltener Randfall (nur mehrere Tabs,
   ein Tab mitten im Ritt) und bleibt bewusst unbehandelt, weil der Tab am nächsten Hauptmenü neu lädt.
 - Erster Besuch (Seite ohne steuernden Worker, `clientsClaim` aus): Hier kommt kein `controlling`,
-  und der Browser aktiviert den neuen Worker gleich nach der Installation von selbst (kein Client
-  wartet), also ohne SKIP_WAITING und auch mitten im Ritt. Der Adapter prüft `hasController()`: ohne
+  und steuert der alte Worker keinen anderen Tab, aktiviert der Browser den neuen Worker gleich nach
+  der Installation von selbst, also ohne SKIP_WAITING und auch mitten im Ritt. Der Adapter prüft `hasController()`: ohne
   Steuerung beobachtet er schon in `onNeedRefresh` den installierenden oder wartenden Worker auf
   `activated` (`statechange`) und ruft dann `reloadWhenSafe()` (Neuladen nur am Hauptmenü, sonst
   `pendingReload`). Ist der Worker beim Erreichen des Menüs schon aktiv (weder wartend noch
   installierend, `registration.active` gesetzt), lädt `apply()` direkt über `reloadWhenSafe()` neu.
 - Zusätzlich zu `onNeedReload` hört der Adapter über den injizierten Port `onControllerChange(cb)`
   (`navigator.serviceWorker`, Ereignis `controllerchange`) und ruft bei einer zu Beginn gesteuerten
-  Seite `reloadWhenSafe()`; das macht den Wechsel unabhängig vom 200-ms-Timer von workbox-window.
+  Seite, die noch gesteuert wird, `reloadWhenSafe()` (fällt die Steuerung weg, etwa weil
+  Websitedaten gelöscht wurden, lädt er nicht neu); das macht den Wechsel unabhängig vom 200-ms-Timer von workbox-window.
   Der Wächter `reloaded` verhindert doppeltes Neuladen.
 - Schleifenschutz: je Seitenladung höchstens ein `updateSW` und ein Neuladen, und seitenübergreifend
   kein weiterer Wechsel innerhalb von `MIN_RELOAD_GAP_MS` (2 min) nach dem letzten Update-Neuladen
