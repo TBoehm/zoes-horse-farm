@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ARENA, COMBI_DISTANCE } from '../sim/tuning.js';
+import { ARENA, COMBI_DISTANCE, TUNING } from '../sim/tuning.js';
+import { landingDistance, railLayout, zoneForElement } from '../sim/jump.js';
 import { axisOf, toLocal } from '../sim/geometry.js';
 import { COURSES, FREE_LAYOUT, courseById, relatedDistance } from './courses.js';
 import {
@@ -256,5 +257,40 @@ describe('courseById', () => {
     expect(courseById(99)).toBe(COURSES[0]);
     expect(courseById(undefined)).toBe(COURSES[0]);
     expect(courseById('x')).toBe(COURSES[0]);
+  });
+});
+
+// SRT-018 (rule 23): a clean jump lands at least `landMin` behind the rear pole, so that legs and
+// tail are past it. The related distances of the combinations (rule 25) must still leave room
+// between that landing and the take-off zone of the next fence at every speed the horse rides.
+describe('Rule 25 and 23: the landing of a clean jump fits the related distances', () => {
+  const combinations = [...COURSES.flatMap((c) => c.obstacles), ...FREE_LAYOUT.obstacles].filter(
+    isCombination,
+  );
+  const SPEEDS = [3, 4, 5.8, 7.2, 8];
+  // the horse is on the ground this far (m) before the far edge of the next take-off zone
+  const MIN_ROOM = 1;
+
+  it('there are combinations to check', () => {
+    expect(combinations.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it.each(SPEEDS)('at %f m/s the horse has landed well before the next zone', (speed) => {
+    for (const [a, b] of combinations.map((o) => o.elements)) {
+      const rearA = Math.max(...railLayout(a).map((r) => r.along));
+      const frontB =
+        Math.min(...railLayout(b).map((r) => r.along)) + Math.hypot(b.x - a.x, b.z - a.z);
+      const zone = zoneForElement(b, speed, TUNING);
+      // the landing is longest from the farthest take-off
+      const landing = landingDistance(a, zone.far, TUNING);
+      expect(frontB - rearA - landing - zone.far, `${a.id} to ${b.id}`).toBeGreaterThanOrEqual(
+        MIN_ROOM,
+      );
+    }
+  });
+
+  it('even the longest landing is shorter than the one-stride distance between two fences', () => {
+    const longest = TUNING.jump.flight.landMax;
+    expect(COMBI_DISTANCE - longest - TUNING.jump.zone.minNear).toBeGreaterThan(MIN_ROOM);
   });
 });

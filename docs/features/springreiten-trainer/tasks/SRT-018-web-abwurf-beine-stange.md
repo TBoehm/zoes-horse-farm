@@ -1,7 +1,7 @@
 ---
 id: SRT-018
 title: Beine durchdringen stehende Stangen – Landung, nahe Absprünge, Schwanz
-status: draft
+status: in-progress
 platform: web
 feature: docs/features/springreiten-trainer/concept.md
 priority: p2
@@ -91,26 +91,31 @@ Berührung, nicht als Durchdringen.
   nicht sein (Entscheidung des Nutzers 2026-12-05); Lösen der Vorderhufe nach einer Berührung.
   Gilt für Pferd und Pony (Pony seit STA-009: gleiche Sprung-Schlüssel, gleiche Landeposition aus
   der Simulation, Unterbeine bei nahem Absprung bis 4,7 cm in der Stange; `jump-clearance.test.js`
-  lässt dafür vorläufig 5 cm zu).
+  ließ dafür vorläufig 5 cm zu, jetzt 1 cm).
 - Out: Risiko-Regeln (Regel 18), Fehlerpunkte, Sterne, Wiederaufbau.
 
 ## Design (SSoT)
 Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabstand) ändern sich.
 
 ## Akzeptanzkriterien
-- [ ] Bei sauberem Sprung (Risiko 0) durchdringt kein Vertex von Beinen und Schwanz die stehenden
+- [x] Bei sauberem Sprung (Risiko 0) durchdringt kein Vertex von Beinen und Schwanz die stehenden
   Stangenzylinder um mehr als 1 cm, für Steilsprung 0,7 m, Kreuz 0,45 m (Trab und Galopp) und
   Oxer 0,7/0,7, über die ganze Absprungzone (Messung am gerenderten Modell wie oben) (Regel 23).
-- [ ] Für das Pony gilt dasselbe: `jump-clearance.test.js` prüft die Unterbeine des Ponys mit
+  Nachweis: `view3d/horse/pole-clearance.test.js` (Pferd und Pony, Steilsprung 0,7 m bei 5,8 und 7,5 m/s, 0,85 m bei 6,2 m/s, Kreuz im Trab und Galopp, Oxer bei 5,8 und 7,5 m/s; Absprung 0,30-0,70 m vor der Stange in 0,05-m-Schritten, Zonenkante, ein Viertel bis zum fernen Rand der Zone), `clearance.test.js` (reine Geometrie), `domain/sim/jump.test.js` und `riding-sim.test.js` (Stangenliste, Landung), `courses.test.js` (Landung passt zu den verwandten Abständen). Messwerte: Anhang in `docs/specs/springreiten-trainer/architecture.md`.
+- [x] Für das Pony gilt dasselbe: `jump-clearance.test.js` prüft die Unterbeine des Ponys mit
   derselben Grenze wie AK 1 statt der vorläufigen 5 cm aus STA-009 (Regel 23).
-- [ ] Bei nahem Absprung (0,3-0,7 m, bis zur Zonenkante) durchdringt das vordere Bein die Stange
+  Nachweis: `view3d/horse/jump-clearance.test.js` (Grenze 1 cm überall, auch an der Zonenkante), `pole-clearance.test.js` (Pony).
+- [x] Bei nahem Absprung (0,3-0,7 m, bis zur Zonenkante) durchdringt das vordere Bein die Stange
   im Absprung nicht, auch beim Kreuz 0,45 m im Trab (Regel 23).
-- [ ] Beim Abwurf kommt kein Durchdringen einer stehenden Stange hinzu, das der saubere Sprung vom
+  Nachweis: `pole-clearance.test.js` (Absprung 0,30-0,70 m, Pferd und Pony), `view3d/horse/stride-adjust.test.js` (Schrittanpassung der Vorderhufe), `poses.test.js` (Absprung aus der Nähe: `deepOf`, `applyDeep`, `holdWeight`, `holdBackStep`), `view3d/horse/borderline-roll.test.js` (Würfelzahl nahe am Risiko), `continuity.test.js` (saubere Sprünge aus der Nähe ohne Ruck), `domain/sim/jump.test.js` und `riding-sim.test.js` (`cleanAhead`, `keepClear`).
+- [x] Beim Abwurf kommt kein Durchdringen einer stehenden Stange hinzu, das der saubere Sprung vom
   selben Absprung nicht hat; beim Oxer mit Berührung der hinteren Stange laufen die Vorderhufe nicht
   durch die stehende vordere (Regel 23).
-- [ ] Oxer mit Hinterkontakt auf der vorderen Stange: kein Hinterfessel in der stehenden hinteren
+  Nachweis: `view3d/horse/knock-clearance.test.js` (Steilsprung 0,7/0,85 m, Kreuz 0,45 m im Trab und Galopp, Oxer 0,7/0,7 bei 5,8, 7,5 und 8 m/s, Pferd und Pony), `riding-sim.test.js` und `jump.test.js` (Landung hinter der stehenden Stange).
+- [x] Oxer mit Hinterkontakt auf der vorderen Stange: kein Hinterfessel in der stehenden hinteren
   Stange (auch bei 8 m/s); schnelle Hinterkontakt-Abwürfe (7-8 m/s) schwingen die Hinterhufe nicht
   zurück-vor-zurück (Hufschritt höchstens das 1,15-fache des sauberen Sprungs) (Regeln 23, 24).
+  Nachweis: `knock-clearance.test.js` (Oxer, auch bei 8 m/s), `continuity.test.js` › „the hooves leave the pole like the clean jump“ (Hufschritt höchstens das 1,15-fache des sauberen Sprungs vom selben Absprung, Pferd und Pony), `poses.test.js` (Lösen zur Pose am Ende des Lösens).
 - [ ] Bei jedem Abwurf ist eine Berührung zu sehen: Ein Huf des berührenden Beinpaars liegt
   spätestens 4 Bilder (bei 60 Bildern je Sekunde) vor oder nach dem Beginn des Falls höchstens
   0,15 m entlang und 0,1 m in der Höhe neben der Stange. Das gilt für jedes Tempo vom Trab
@@ -118,12 +123,29 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
   Absprungpunkt (auch späte Leertaste) bis zur Reichweite, für Kreuz 0,45 m, Steilsprung 0,7 m und
   0,85 m und Oxer 0,7/0,7, auch für den bekannten Fall Oxer 0,7 bei 8 m/s, 20°, Selbstsprung.
   Bildgenau muss die Berührung nicht sein (Entscheidung des Nutzers 2026-12-05) (Regel 23).
-- [ ] Nach einer Vorderberührung bewegen sich die Vorderhufe je Bild höchstens 1,15-mal so schnell
+  Nachweis: `view3d/horse/touch-visible.test.js` (Raster aus Tempo, Winkel und Absprung, Pferd und Pony; der Fall Oxer 0,7 bei 8 m/s, 20°, Selbstsprung ist benannt). Stand 2026-12-09: bis auf wenige Fälle bei 8 m/s erfüllt, siehe Offene Punkte; die offenen Fälle stehen im Test als „known open“ und kippen auf rot, sobald sie gelöst sind.
+- [x] Nach einer Vorderberührung bewegen sich die Vorderhufe je Bild höchstens 1,15-mal so schnell
   (relativ zum Pferd) wie im sauberen Sprung vom selben Absprung (Regel 24).
-- [ ] Die Hufposition am Fall-Frame (knock.test.js) und die Geschmeidigkeit (continuity.test.js)
+  Nachweis: `continuity.test.js` › „the hooves leave the pole like the clean jump“ (Vorderkontakt, Pferd und Pony), `poses.test.js` (Lösen).
+- [x] Die Hufposition am Fall-Frame (knock.test.js) und die Geschmeidigkeit (continuity.test.js)
   bleiben innerhalb der Grenzen, die die bestehenden Tests setzen, soweit AK 4 und AK 6 sie
   nicht verschärfen; die Wachen „nicht schlechter als gemessen“ werden dann auf die neuen Grenzen
   gesetzt (Regeln 23, 24).
+  Nachweis: `knock.test.js` läuft unverändert grün; `continuity.test.js` behält die bisherigen Grenzen und Wachen und bekommt zwei neue Blöcke (saubere Sprünge aus der Nähe, Lösen wie der saubere Sprung). Die Wachen „nicht schlechter als gemessen“ (schneller Hinterkontakt, Vorderhufe nach Vorderkontakt) wurden verschärft oder beibehalten, keine Grenze wurde gelockert.
+
+## Entscheidungen
+- 2026-12-09, Abwurfzahl je Anritt (Entscheidung des Koordinators nach dem Versuch zur Schrittanpassung, siehe Offene Punkte): Die Zufallszahl `u` für den Abwurf wird einmal gezogen, wenn ein Hindernis in den Anritt kommt (`rolls` in `riding-sim.js`), und beim Absprung mit dem Risiko verglichen (Abwurf, wenn `u < risk`). Abwurfwahrscheinlichkeit und Determinismus bleiben gleich (`u` ist gleichverteilt und unabhängig vom Absprung; `riding-sim.test.js` › „keeps the knock probability“, „is deterministic“). Die Regel „im sicheren Kern kein Würfeln“ wird zu „Risiko 0 wirft nie, egal welche Zahl gezogen wurde“ (`riding-sim.test.js` › „safe core: never knocked, whatever the pre-rolled number is“). Grund: Der View muss vor dem Absprung wissen, ob ein Absprung von hier oder etwas näher sauber bliebe (`horse.poles[*].keepClear`, `cleanAhead`), um die Vorderhufe vor der Stange aufzusetzen (Regel 23). Konzept Regel 18 trägt einen Hinweis.
+- 2026-12-09, Vorlauf von `keepClear` (`jump.stride.lookahead`) 0,058 s, unterhalb der Grenze, die `borderline-roll.test.js` bewacht (Messung und Maßstab im Anhang SRT-018): Ein zu langer Vorlauf lässt einen sauberen Sprung von einem nicht zurückgehaltenen Huf abspringen; nach unten bewacht der Test keine Grenze. Nach jeder Änderung von `keepOff`, `takeoffRisk` oder der Absprungpose neu messen. `borderline-roll.test.js` prüft beim Fall, dass mindestens ein berührender Huf am Fall-Bild an der Stange liegt (Toleranzen von `knock.test.js`); sauber heißt höchstens 1 cm Durchdringen.
+- 2026-12-09, `keepClear` ist kein Vorteil für Spielende: Die Schrittanpassung wirkt nur unterhalb der nahen Kante der Zone (frühestens etwa 3,5 Bilder vor der nahen Kante), wo Drücken ohnehin der beste Zug ist und kein Platz zum Wegkreisen bleibt; der Hinweis verschafft deshalb keinen Vorteil. Beim Selbstsprung (Absprung hinter dem letzten Punkt gedeckelt) zählt das Risiko des Selbstsprungs (`cleanAhead`, `jump.test.js`).
+- Koordinator-Entscheid 2026-12-09: AK 6 bleibt für die bekannten Fälle (8 m/s mit Vorderkontakt am letzten Punkt sowie Absprung rund 0,3 m vor der nahen Kante) offen; sie stehen unter Offene Punkte und werden bei Bedarf als eigenes Ticket verfolgt; die Sichtbarkeit beurteilt Zoe am Gerät.
+- 2026-12-09, Geltungsbereich: Dieses Ticket ändert nur die Darstellung und die Landung; die Abwurf-Regeln (Regel 18) bleiben, nur die Zufallszahl wird je Anritt gezogen (siehe Entscheidung oben).
+- 2026-12-09, Landung beim Abwurf des vorderen Oxer-Balkens: Steht hinter der fallenden Stange noch eine, gilt der Mindest-Landeabstand des sauberen Sprungs (`landingDistance(..., standingBehind)`); die Beine der Berührung müssen dafür nicht eigens über die stehende Stange gehoben werden.
+
+## Offene Punkte
+- (minor, Review-Runde 3) Der Parameter `touching` von `clearanceRaise` (`poses.js`) wird in der App nicht mehr übergeben, nur noch im Unit-Test `clearance.test.js` genutzt; entfernen oder begründen.
+- AK 6, Vollgalopp (8 m/s), Vorderkontakt am letzten Absprungpunkt (und kurz davor), bei 28° (Kreuz) und beim Pony bei 10° (Steilsprung), auch bei Absprung rund 0,3 m vor der nahen Kante: Die Vorderhufe erreichen die Stange innerhalb weniger Bilder, ein Huf schwebt beim Fall noch über der Toleranz von AK 6. Probiert, ohne Erfolg: kleineres `maxTrail` (kippt `knock.test.js`), geringere Eintauchtiefe der Berührung und niedrigere untere Reichweite der Vorderbeine (kippen die Wachen für das Lösen der Vorderhufe in `continuity.test.js`). Möglicher Weg (nicht geprüft): bei dieser Lage das Hinterbeinpaar die Berührung übernehmen lassen (`contactMoment`, `maxTrail`-Zweig), oder den sichtbaren Fall an das erste Bild binden, in dem ein Huf in der Toleranz liegt. Messwerte (Abstände, Fallzahlen) im Anhang SRT-018 von `docs/specs/springreiten-trainer/architecture.md`.
+- Optik (Zoe am Gerät): der Absprung aus der Nähe lehnt das Pferd zusätzlich um bis zu `TAKEOFF_CLEAR.deep.pitch` (0,5 rad) nach hinten, die Vorderhufe bleiben unter dem Unterarm; die gesamte Rückneigung samt Körperneigung der Absprungpose steht im Anhang SRT-018. Die Werte sind Geschmackswerte.
+- Das Lösen der Berührung geht jetzt in einem Zug zur Pose am Ende des Lösens; die Hufe bleiben in dieser Zeit nicht an der Stange, sondern am Körper (Optik am Gerät prüfen).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 23, 24
@@ -135,7 +157,7 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 - [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
 - [x] Ziel-Plattform gesetzt
 - [x] Betroffene Produkt-Plattformen benannt
-- [ ] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand (offen: Regel 23 sagt „Bei einem sauberen Sprung bleibt alles wie bisher“; dieses Ticket ändert die Beinhaltung des sauberen Sprungs bewusst. Regel 23 per plan-feature-Ablauf anpassen: ein sauberer Sprung darf nicht sichtbar durch stehende Stangen laufen; danach Review und Status ready-for-dev)
+- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand (Regel 23 am 2026-12-09 angepasst: ein sauberer Sprung darf nicht sichtbar durch stehende Stangen laufen; Entscheidung des Product Owners, Konflikt kein Blocker; Status war ready-for-dev, jetzt in-progress)
 - [x] Akzeptanzkriterien einzeln prüfbar
 - [x] Abhängigkeiten benannt, passend zu depends_on
 - [x] Aufwand geschätzt
