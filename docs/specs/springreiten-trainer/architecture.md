@@ -1471,11 +1471,12 @@ Umsetzung der Lösung aus dem Versuch oben. Alle Werte im Anhang gelten für das
   nachzujagen. Hufschritt gegenüber dem sauberen Sprung vom selben Absprung (Raster Steilsprung 0,7 m und
   Oxer 0,7/0,7, 5,8/7,5/8 m/s, 0° und 20°, 5 Absprünge, Pferd und Pony; im Test 60 Fälle je Größe): vorher 22 von 193 gemessenen
   Abwürfen des Pferdes über dem 1,15-fachen (bis zum 1,97-fachen: Steilsprung 7,5 m/s, 20°, Absprung zwischen
-  Zonenmitte und fernem Rand, 0,387 gegenüber 0,196 m je Bild), nachher keiner im Test-Raster. Das Kreuz 0,45 m bei 3 und 5,5 m/s ist im Raster; offen bleibt der Hinterkontakt im Trab vom Absprung an der Reichweite (Pferd bei 20°, Pony bei 0° und 20°): das 1,25- bis 1,5-Fache des sauberen Sprungs (0,12 gegenüber 0,08-0,10 m je Bild).
+  Zonenmitte und fernem Rand, 0,387 gegenüber 0,196 m je Bild), nachher keiner im Test-Raster. Das Kreuz 0,45 m bei 3 und 5,5 m/s ist im Raster. Der Hinterkontakt des Kreuzes im Trab vom Absprung an der Reichweite lag vorher beim 1,25- bis 1,5-Fachen des sauberen Sprungs (0,12 gegenüber 0,08-0,10 m je Bild): Ursache war die Körperneigung, die im ersten Bild nach dem Fall mit 8 rad/s zurückging und die Hinterhufe (langer Hebel) um 0,1 m versetzte. Beim Lösen geht sie nun mit höchstens 2 rad/s zurück (`CONTACT_PITCH_SLEW_RELEASE`, `poses.test.js`); alle Grenzen blieben unverändert. Nebenwirkung: beim Pferd vier Fälle der sichtbaren Berührung (Steilsprung 0,85 m bei 8 m/s) sind seitdem gelöst.
 - Sichtbare Berührung (`touch-visible.test.js`, Raster aus Tempo 3-8 m/s, 0-28°, Selbstsprung, letzter
-  Punkt, Zonenkante, Reichweite): offen bleiben beim Pferd 5, beim Pony 2 von je 208 Fällen,
-  alle bei 8 m/s mit Vorderkontakt am letzten Absprungpunkt (Hufe 11-17 cm über der Stange beim Fall,
-  Toleranz 10 cm; im größeren Raster mit „0,3 m zu dicht“ 7 von 316 beim Pferd, 3 von 316 beim Pony). Ein
+  Punkt, Zonenkante, Reichweite): offen bleiben (Stand nach der Neigung beim Lösen, Raster mit
+  „0,3 m vor der nahen Kante“) beim Pferd 3, beim Pony 3 von je 260 Fällen, alle bei 8 m/s mit Vorderkontakt
+  (Pferd: Kreuz bei 28°; Pony: Steilsprung bei 10°). Vorher (Raster ohne „0,3 m“) waren es 5 beim Pferd
+  und 2 beim Pony, Hufe 11-17 cm über der Stange beim Fall (Toleranz 10 cm). Ein
   Versuch mit `maxTrail` 0,35 m (1 und 2 offen), Eintauchtiefe 0,05 m (3 und 2 offen) und
   unterer Reichweite der Vorderbeine 0,10 m (4 und 3 offen) kippt jeweils `knock.test.js` oder die
   Wachen für das Lösen der Vorderhufe.

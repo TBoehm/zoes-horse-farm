@@ -35,11 +35,7 @@ const OPEN = {
   horse: [
     'cross 0.45 at 8 m/s, 28 deg, self-jump at the last point',
     'cross 0.45 at 8 m/s, 28 deg, the last point',
-    'vertical 0.85 at 8 m/s, 0 deg, self-jump at the last point',
-    'vertical 0.85 at 8 m/s, 0 deg, the last point',
-    'vertical 0.85 at 8 m/s, 10 deg, the last point',
     'cross 0.45 at 8 m/s, 28 deg, 0.3 m before the near edge',
-    'vertical 0.85 at 8 m/s, 10 deg, 0.3 m before the near edge',
   ],
   pony: [
     'vertical 0.7 at 8 m/s, 10 deg, self-jump at the last point',

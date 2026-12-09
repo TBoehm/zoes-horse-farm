@@ -798,19 +798,9 @@ describe.each(SIZES)(
               dist,
               angle,
             ]);
-    // Known open (SRT-018, see the open points of the ticket): a hind contact of the cross at the
-    // trot from the reach: the hind hoof moves 1.25-1.5 times as fast as in the clean jump (still
-    // far below the absolute guards; the knocked jump lands closer than the clean one). The flip
-    // test below turns red when this is solved: remove the names.
-    const OPEN = new Set(
-      {
-        horse: ['cross 0.45 at 3 m/s, 20 deg, the reach'],
-        pony: ['cross 0.45 at 3 m/s, 0 deg, the reach', 'cross 0.45 at 3 m/s, 20 deg, the reach'],
-      }[size],
-    );
-    const check = (scenario, dist, angle) => {
+    it.each(cases)('%s', (_name, scenario, dist, angle) => {
       const r = measureKnocked({ ...scenario, dist, angle, size });
-      if (r.falls.length === 0) return null; // no knock from this take-off (risk 0 there)
+      if (r.falls.length === 0) return; // no knock from this take-off (risk 0 there)
       const group = r.falls[0].contact === 'front' ? 'foreHoofStep' : 'hindHoofStep';
       const clean = measureKnocked({
         ...scenario,
@@ -822,21 +812,9 @@ describe.each(SIZES)(
       });
       const k = r.worst[group];
       const c = clean.worst[group];
-      return { k, c, group, ok: k.v <= RELEASE_RATIO * c.v };
-    };
-    it.each(cases.filter(([name]) => !OPEN.has(name)))('%s', (_name, scenario, dist, angle) => {
-      const res = check(scenario, dist, angle);
-      if (!res) return;
-      expect(res.k.v, `${res.group} ${res.k.w} (clean ${res.c.v.toFixed(3)})`).toBeLessThanOrEqual(
-        RELEASE_RATIO * res.c.v,
+      expect(k.v, `${group} ${k.w} (clean ${c.v.toFixed(3)})`).toBeLessThanOrEqual(
+        RELEASE_RATIO * c.v,
       );
-    });
-    it('the known open cases are still open (turns red when solved: remove them)', () => {
-      const solved = cases
-        .filter(([name]) => OPEN.has(name))
-        .filter(([, scenario, dist, angle]) => check(scenario, dist, angle)?.ok !== false)
-        .map(([name]) => name);
-      expect(solved).toEqual([]);
     });
   },
 );

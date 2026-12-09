@@ -200,6 +200,21 @@ describe('knocked jump poses (rule 23)', () => {
       expect(worst).toBeLessThan(0.15);
     });
 
+    it('the pitch goes back slowly while the legs leave the pole (no jump of the hooves at the fall)', () => {
+      const state = createContactState();
+      let prev = natural(0.8)[0];
+      for (let i = 0; i < 30; i++) {
+        prev = applyContact(natural(0.8), c(0.8), { state, dt: frame, fallen: false })[0];
+      }
+      let worst = 0;
+      for (let i = 0; i < 6; i++) {
+        const out = applyContact(natural(0.8), c(0.8), { state, dt: frame, fallen: true });
+        worst = Math.max(worst, Math.abs(out[0] - prev));
+        prev = out[0];
+      }
+      expect(worst).toBeLessThanOrEqual(2.5 * frame);
+    });
+
     it('the hooves are at the pole top and the contact offset at the contact, weight 1 or less', () => {
       for (const w of [1, 0.5]) {
         const state = createContactState();

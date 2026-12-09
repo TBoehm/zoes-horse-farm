@@ -202,6 +202,9 @@ export const CONTACT_RELEASE = 0.1;
 export const CONTACT_RELEASE_HIND = 0.2;
 // the body pitch that the reach needs to flatten changes by at most this much per second (rad)
 const CONTACT_PITCH_SLEW = 8;
+// while the legs leave the pole the body goes back to its pitch more slowly: a fast move of the
+// pitch moves the hind hooves (long lever) by 0.1 m or more in the first frame after the fall
+const CONTACT_PITCH_SLEW_RELEASE = 2;
 // lowest leg pose height (m above the rest hoof) the legs reach down to in the contact pose: a
 // foreleg cannot stretch fully in the air (soft reach zone in index.js), a hind leg can
 const CONTACT_REACH_MIN = { front: 0.14, hind: -0.03 };
@@ -351,7 +354,8 @@ export function applyContact(out, c, time = null, set = HORSE_POSES) {
     // the pitch of the body that is really shown changes by at most this much per second
     const st = time.state;
     const last = st.pitch ?? p0;
-    p = last + clamp(p - last, -CONTACT_PITCH_SLEW * time.dt, CONTACT_PITCH_SLEW * time.dt);
+    const slew = (releasing ? CONTACT_PITCH_SLEW_RELEASE : CONTACT_PITCH_SLEW) * time.dt;
+    p = last + clamp(p - last, -slew, slew);
     st.pitch = e <= 0 && Math.abs(p - p0) < 1e-4 ? null : p;
   }
   out[0] = p;
