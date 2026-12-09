@@ -377,8 +377,12 @@ ausgegeben, siehe unten), `{type:'landed', elementId, dir, knocked: bool}`
 `{type:'swerve', elementId}`, `{type:'hop'}`, `{type:'fenceStop'}`,
 `{type:'gallopEnded', reason:'refusal'|'fence'}`.
 
-Abwurf sichtbar (Regel 23, SRT-016): Ob eine Stange fällt, wird weiter beim Absprung gewürfelt
-(`takeoffRisk`, Regel 18; Stangenwahl am Oxer `chooseRail`). Bei einem Abwurf bestimmt
+Abwurf sichtbar (Regel 23, SRT-016): Ob eine Stange fällt, entscheidet beim Absprung der Vergleich
+einer Zahl `u` mit `takeoffRisk` (Regel 18; Abwurf bei `u < risk`); `u` wird seit SRT-018 (2026-12-09)
+einmal gezogen, wenn das Hindernis in den Anritt kommt (`rolls`), nicht erst beim Absprung (die
+Stangenwahl am Oxer `chooseRail` würfelt weiter beim Absprung). Dieselben Wahrscheinlichkeiten; im
+sicheren Kern (Risiko 0) wirft nie eine Zahl. `horse.poles[*].keepClear` sagt dem View, ob ein
+Absprung von hier oder etwas näher (`jump.stride.lookahead`) sauber bliebe (`cleanAhead`). Bei einem Abwurf bestimmt
 `contactGroup(distance, zone)` deterministisch das berührende Beinpaar (Absprung bis zur
 Zonenmitte = zu dicht → `'front'`, dahinter = zu weit → `'hind'`) und der Flug-Scheitel sinkt auf
 `el.height + flight.knockClearance` (sauberer Sprung: `flight.clearance`, unverändert). `railDown`
@@ -1412,7 +1416,7 @@ des Hinterschritts, Gangversatz der Berührungsbeine (`slack`), Abwurf-Parameter
 `maxTrail` 0,35-0,6 m, `frontLead` 0,1-0,2 m (je nach Wert andere Fälle von `knock.test.js`
 verletzt). Mögliche Lösung für das Folgeticket: Die Sim würfelt den Abwurf einmal beim Beginn der
 Annäherung (die Regel „im sicheren Kern kein Würfeln“ muss dann neu gefasst werden); der View
-verkürzt den Schritt nur, wenn der Sprung sauber bleibt.
+verkürzt den Schritt nur, wenn der Sprung sauber bleibt. Das wurde danach so umgesetzt (siehe unten).
 
 Prüfung `landMin` 2,5 m an den echten Parcours: Die Kombinationen (7,3 m von Mitte zu Mitte, Parcours
 5 und Freies Reiten) lassen zwischen der Landung (höchstens 2,6 m hinter der hinteren Stange) und dem fernen
@@ -1426,3 +1430,46 @@ Pferd und Pony, Absprung vom letzten Punkt bis zur Mitte der fernen Zonenhälfte
 Schwanz laufen bei der Landung 1-5 cm in die stehende hintere Stange (Landung bei Abwurf nur 1,2 m
 hinter der Stange, `landMinKnocked`; 1,5 und 1,8 m kippen `knock.test.js`, größerer Sicherheitsabstand der Anhebung ohne Wirkung, das Bein kann sich bei so niedrigem Flug nicht
 weiter anziehen).
+
+### Nachtrag 2026-12-09: Abwurfzahl je Anritt, Absprung aus der Nähe, Lösen der Berührung (übernommen)
+
+Umsetzung der Lösung aus dem Versuch oben. Alle Werte im Anhang gelten für das Pferd mit Qualität
+`low`, 60 Bilder je Sekunde, Messung wie oben; Spielwerte in `tuning.js` (`jump.stride`,
+`jump.flight.landMin`), Pose-Werte in `poses.js` (`TAKEOFF_CLEAR`).
+
+- Domain (`riding-sim.js`, `jump.js`): `u` je Anritt (`rolls`), `cleanAhead(el, horse, u, T)` →
+  `horse.poles[*].keepClear`. Vorlauf `stride.lookahead` 0,066 s. Gemessen mit `borderline-roll.test.js`
+  (Steilsprung 0,7 m und Oxer 0,7/0,7 bei 5,8 m/s, Absprung 0,32-0,47 m, je 25 Würfelzahlen von 0 bis
+  knapp über das Risiko am letzten Punkt, Pferd und Pony): Vorlauf 0,03 s: 18 Abwürfe verfehlen die
+  Stange, 0,05 s: 8, 0,06 s: 4, 0,065 s: 2, 0,066 s: 0, 0,068 s: 2 saubere Sprünge mit
+  Durchdringen (-1,7 cm), 0,07 s: 4, 0,08 s: 16, 0,10 s: 22 (bis -4 cm). Es gibt also nur ein
+  schmales Fenster; der Zielkonflikt ist grundsätzlich (siehe Entscheidungen im Ticket).
+- View, Schrittanpassung (`motion.js`, `legs.js`): kein Vorderhuf setzt näher als
+  `max(0,4 m, 0,12 s · v)` vor der Stange auf, solange `keepClear` gilt; Grenze folgt einer näheren Stange
+  sofort und löst sich mit höchstens 3 m/s.
+- View, Absprung aus der Nähe (`poses.js`, `index.js`), nur im sauberen Sprung: Zurücklehnen
+  (Nase hoch um bis zu 0,5 rad, Vorderhufe 0,3 m zurück, Karpus +0,5 rad, Körperneigung höchstens
+  7 rad/s), Anhebung der Vorderbeine höchstens 2 m/s, Halten des gerenderten Hufs und Knies hinter der
+  Stange (0,2 m) bis es über der Oberkante liegt.
+- Messung Stangenabstand sauberer Sprünge (`pole-clearance.test.js`, 7 Fälle × 14 Absprünge je Größe):
+  kleinster Abstand Pferd Vorderbein +2,1 cm, Hinterbein +26,8 cm, Schwanz +12,0 cm; Pony Vorderbein
+  -0,7 cm (Grenze -1 cm), Hinterbein +11,5 cm, Schwanz +4,7 cm. Vorher (nur Schrittanpassung, ohne
+  Absprung aus der Nähe, Prototyp): 42 von 77 Sprüngen des Pferdes mit Vertex mehr als 1 cm in der
+  Stange.
+- Abwurf des vorderen Oxer-Balkens: Landung wie beim sauberen Sprung (`landMin` 2,5 m hinter der hinteren
+  Stange statt `landMinKnocked` 1,2 m). Vorher Hinterbein und Schwanz 1-5 cm in der stehenden
+  hinteren Stange bei 5,8, 7,5 und 8 m/s; nachher kein zusätzliches Durchdringen
+  (`knock-clearance.test.js`, Pferd und Pony).
+- Lösen der Berührung (`applyContact`): die Beine gehen in einem Zug von der gehaltenen Pose zur Pose
+  am voraussichtlichen Ende des Lösens (Tempo des Sprungparameters), statt der laufenden Pose
+  nachzujagen. Hufschritt gegenüber dem sauberen Sprung vom selben Absprung (Raster Steilsprung 0,7 m und
+  Oxer 0,7/0,7, 5,8/7,5/8 m/s, 0° und 20°, 5 Absprünge, Pferd und Pony; im Test 60 Fälle je Größe): vorher 22 von 193 gemessenen
+  Abwürfen des Pferdes über dem 1,15-fachen (bis zum 1,97-fachen: Steilsprung 7,5 m/s, 20°, Absprung zwischen
+  Zonenmitte und fernem Rand, 0,387 gegenüber 0,196 m je Bild), nachher keiner im Test-Raster.
+- Sichtbare Berührung (`touch-visible.test.js`, Raster aus Tempo 3-8 m/s, 0-28°, Selbstsprung, letzter
+  Punkt, Zonenkante, Reichweite): offen bleiben beim Pferd 5, beim Pony 2 von je 208 Fällen,
+  alle bei 8 m/s mit Vorderkontakt am letzten Absprungpunkt (Hufe 11-17 cm über der Stange beim Fall,
+  Toleranz 10 cm; im größeren Raster mit „0,3 m zu dicht“ 7 von 316 beim Pferd, 3 von 316 beim Pony). Ein
+  Versuch mit `maxTrail` 0,35 m (1 und 2 offen), Eintauchtiefe 0,05 m (3 und 2 offen) und
+  unterer Reichweite der Vorderbeine 0,10 m (4 und 3 offen) kippt jeweils `knock.test.js` oder die
+  Wachen für das Lösen der Vorderhufe.

@@ -261,7 +261,12 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Je weiter eine Größe darüber hinaus abweicht, desto höher MUSS die Wahrscheinlichkeit eines
     Abwurfs sein. Ein ordentlicher, nicht perfekter Anlauf im Galopp (bis 0,3 m neben der
     Absprungzone und bis 15° schräg, Tempo im Zielbereich) MUSS bei Kreuzen und Steilsprüngen bis
-    0,7 m höchstens 8 % Abwurfrisiko haben.
+    0,7 m höchstens 8 % Abwurfrisiko haben. Technischer Hinweis (geändert am 2026-12-09,
+    SRT-018): Die Zufallszahl für einen möglichen Abwurf wird einmal gezogen, wenn das Hindernis in
+    den Anritt kommt, und beim Absprung mit dem Risiko verglichen (Abwurf bei Zahl unter Risiko).
+    Wahrscheinlichkeit und Ablauf bleiben gleich; im sicheren Kern (Risiko 0) fällt nie eine Stange,
+    egal welche Zahl gezogen wurde. Der Grund ist, dass das Pferd vor dem Absprung wissen muss, ob
+    ein Sprung von dort sauber bliebe (Regel 23).
 19. Timing: WENN Space gedrückt wird, während das Pferd in Reichweite eines Hindernisses ist und
     Gangart und Winkel es zulassen, MUSS das Pferd sofort abspringen. Zu früh (vor der Absprungzone)
     oder zu spät (zu dicht am Hindernis) erhöht das Abwurfrisiko nach Regel 18.
@@ -299,7 +304,10 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     MUSS erst im Moment dieser Berührung fallen, nie während das Pferd sichtbar darüber schwebt. Bei
     einem sauberen Sprung darf kein Bein und kein Schwanz sichtbar durch eine stehende Stange laufen;
     Beine und Schwanz kommen über die Stangen frei (die Beinhaltung des sauberen Sprungs darf sich
-    dafür ändern; geändert am 2026-12-09, Entscheidung des Product Owners). Bei einem Abwurf MUSS die Stange sichtbar fallen;
+    dafür ändern; geändert am 2026-12-09, Entscheidung des Product Owners): Vor einer Stange setzt
+    das Pferd die Vorderhufe nicht unter sie, solange ein Absprung von dort sauber bliebe; bei nahem
+    Absprung lehnt es sich zurück; ein Abwurf der vorderen Oxer-Stange landet hinter der hinteren
+    Stange wie ein sauberer Sprung. Bei einem Abwurf MUSS die Stange sichtbar fallen;
     die Meldung im Spiel sagt es kindgerecht („Stange gefallen!"), damit sie nicht mit einem Sturz
     verwechselt wird. Wann sie wieder aufgebaut wird, regeln die Regeln 26, 27, 29, 31 und 41.
 24. Das Pferd MUSS je Gangart, beim Rückwärtsrichten und beim Sprung (Absprung, Flug, Landung)
