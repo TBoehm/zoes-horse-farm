@@ -2,8 +2,10 @@
 // SRT-018). The knock number is rolled in the approach; the forefeet are kept off the pole while a
 // take-off a little closer would still be clean. Where the number lies between the risk at the
 // place where the forefoot was set down and the risk at the take-off, the two outcomes meet: a
-// clean jump must still keep out of the poles, a knock must still bring the hooves to the pole
-// (tolerances as in knock.test.js). Why not a unit test: it is the interplay of the sim, the stride
+// clean jump must still keep out of the poles (at most 1 cm of intrusion), a knock must still bring
+// at least one touching hoof to the pole at the frame of the fall (0.15 m along, 0.1 m in height, as
+// in knock.test.js; the stricter bar, every touching hoof, is not met by the forefoot that was held
+// back). Why not a unit test: it is the interplay of the sim, the stride
 // limit and the rendered legs.
 import { describe, expect, it } from 'vitest';
 import { takeoffRisk, zoneForElement } from '../../../domain/sim/jump.js';
@@ -63,12 +65,10 @@ describe.each(['horse', 'pony'])(
             const k = measureKnocked({ ...scenario, size, rng: rollOf(u), dist: spot.dist });
             if (k.falls.length) {
               knocks++;
-              // a visible touch within 4 frames of the fall (AC 6): the contact of a hoof that was
-              // held back may overshoot at the very frame of the fall, as in the plain knocks
-              const touch = k.falls[0].window.some((t) =>
-                t.hooves.some(
-                  (h) => Math.abs(h.dy) <= HEIGHT_TOLERANCE && Math.abs(h.dz) <= ALONG_TOLERANCE,
-                ),
+              // at the frame of the fall at least one touching hoof is at the pole, within the
+              // tolerances of knock.test.js
+              const touch = k.falls[0].hooves.some(
+                (h) => Math.abs(h.dy) <= HEIGHT_TOLERANCE && Math.abs(h.dz) <= ALONG_TOLERANCE,
               );
               if (!touch) bad.push(`${label}: knock misses the pole`);
             } else {

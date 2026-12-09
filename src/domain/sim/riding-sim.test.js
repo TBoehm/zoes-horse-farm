@@ -231,13 +231,13 @@ describe('Safe core and knockdown risk (rules 15, 18, 19)', () => {
     for (const [el, speed] of cases) {
       const z = zoneForElement(el, speed, TUNING);
       // 0 is the most knock-prone number a roll can have; the seeds cover the rest
-      const rngs = [() => 0, ...Array.from({ length: 100 }, (_, i) => countingRng(i + 1))];
+      const rngs = [() => 0, ...Array.from({ length: 200 }, (_, i) => countingRng(i + 1))];
       rngs.forEach((rng, i) => {
         const sim = makeSim([el], { rng });
         const gallop = el.kind !== 'cross';
         placeBefore(sim, el, z.far + 1.5, { speed, gallop });
         // Space is pressed in the first frame with distance ≤ target (up to v · dt closer)
-        const target = z.near + speed / 60 + ((z.far - z.near - speed / 60) * (i + 1)) / 102;
+        const target = z.near + speed / 60 + ((z.far - z.near - speed / 60) * (i + 1)) / 202;
         const { events } = drive(sim, pressAt(gallop ? CANTER : TROT, target), { maxT: 4 });
         expect(ofType(events, 'takeoff')[0].risk).toBe(0);
         expect(ofType(events, 'landed')[0].knocked).toBe(false);

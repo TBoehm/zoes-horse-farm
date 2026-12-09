@@ -21,14 +21,16 @@ const spots = [
   ['self-jump at the last point', () => -5], // Space is never pressed
   ['the last point', (z) => z.lastPoint + 0.02],
   ['the near edge', (z) => z.near],
+  ['0.3 m before the near edge', (z) => z.near - 0.3],
   ['the reach', (z) => z.reach - 0.05],
 ];
 const ANGLES = [0, 10, 20, 28];
 
 // Known open (SRT-018): an approach at 8 m/s (straight, 10 degrees or 28 degrees) with a fore
-// contact from the last point: the forelegs reach the pole within 2 frames, a hoof hovers above
-// the tolerance at the fall. Tried: smaller maxTrail (breaks knock.test.js), lower contact sink and reach limit
-// (break the fore-hoof guards of continuity.test.js). The flip test below turns red when solved.
+// contact from the last point or about 0.3 m before the near edge: the forelegs reach the pole within 2 frames, a hoof hovers above
+// the tolerance at the fall. Tried: smaller maxTrail (breaks knock.test.js), lower contact sink
+// and reach limit (break the fore-hoof guards of continuity.test.js). The flip test below turns
+// red when solved.
 const OPEN = {
   horse: [
     'cross 0.45 at 8 m/s, 28 deg, self-jump at the last point',
@@ -36,10 +38,13 @@ const OPEN = {
     'vertical 0.85 at 8 m/s, 0 deg, self-jump at the last point',
     'vertical 0.85 at 8 m/s, 0 deg, the last point',
     'vertical 0.85 at 8 m/s, 10 deg, the last point',
+    'cross 0.45 at 8 m/s, 28 deg, 0.3 m before the near edge',
+    'vertical 0.85 at 8 m/s, 10 deg, 0.3 m before the near edge',
   ],
   pony: [
     'vertical 0.7 at 8 m/s, 10 deg, self-jump at the last point',
     'vertical 0.85 at 8 m/s, 10 deg, self-jump at the last point',
+    'vertical 0.7 at 8 m/s, 10 deg, 0.3 m before the near edge',
   ],
 };
 

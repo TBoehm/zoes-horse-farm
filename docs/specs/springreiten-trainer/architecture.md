@@ -403,7 +403,7 @@ in diesem Zweig (voller Galopp 7-8 m/s, schräg mit nahem Absprung ab etwa 5,8 m
 nahem Absprung ab etwa 6,2 m/s knapp) sind die Hufe am Fall-Frame nicht immer an der Stange,
 sondern bis etwa 0,45 m entlang und 0,26 m in der Höhe entfernt; die Berührung liegt dann wenige
 Bilder vor oder nach dem Fall (vom Nutzer akzeptiert, 2026-12-05; SRT-016 prüft die in seinem AK 2
-genannten Anritte, den einen Fall ohne Berührung verfolgt SRT-018, AK 5). Die
+genannten Anritte, den einen Fall ohne Berührung verfolgt SRT-018, AK 6). Die
 Sim hält die Stange bis `s >= contactShare` und gibt `railDown` erst dann aus; `jumpPhase` macht aus
 dem Anteil Phase/Fortschritt = `horse.jump.contactAt`. Die Hinterbeine berühren also später.
 Der View (`view3d/horse/poses.js` `applyContact`) bekommt Beinpaar, `contactAt`, `contactTop`
@@ -1440,11 +1440,15 @@ Umsetzung der Lösung aus dem Versuch oben. Alle Werte im Anhang gelten für das
 - Domain (`riding-sim.js`, `jump.js`): `u` je Anritt (`rolls`), `cleanAhead(el, horse, u, T)` →
   `horse.poles[*].keepClear`. Vorlauf `stride.lookahead` 0,058 s. Gemessen mit `borderline-roll.test.js`
   (Steilsprung 0,7 m und Oxer 0,7/0,7 bei 5,8 m/s, Absprung 0,32-0,47 m, je 25 Würfelzahlen von 0 bis
-  knapp über das Risiko am letzten Punkt, Pferd und Pony): Vorlauf 0,05-0,066 s bestehen die fünf Fälle (Steilsprung
-  0,7 m und 0,85 m bei 6,2 m/s, Oxer, Kreuz im Trab, Selbstsprung; Fall im Fenster von AK 6, also Hufe
-  innerhalb von 4 Bildern; sauber heißt höchstens 1 cm Durchdringen), 0,07 s und mehr nicht (zu lang:
-  saubere Sprünge von einem nicht zurückgehaltenen Huf; zu kurz: ein Abwurf beginnt von einem
-  zurückgehaltenen Huf). Gewählt 0,058 s. Es gibt also nur ein
+  knapp über das Risiko am letzten Punkt, Pferd und Pony): Maßstab des Tests: beim Fall
+  liegt mindestens ein berührender Huf an der Stange (0,15 m entlang, 0,1 m Höhe), ein sauberer Sprung
+  dringt höchstens 1 cm ein. Fünf Fälle (Steilsprung 0,7 m bei 5,8 m/s, Steilsprung 0,85 m bei 6,2 m/s,
+  Oxer 0,7/0,7 bei 5,8 m/s, Kreuz 0,45 m im Trab mit Absprung unter der nahen Kante, Selbstsprung des
+  Steilsprungs 0,7 m): Vorlauf 0,02-0,066 s bestehen, 0,068 s und mehr nicht (zu lang: ein sauberer Sprung
+  setzt von einem nicht zurückgehaltenen Huf ab). Die strengere Prüfung „jeder berührende Huf am Fall-Bild“
+  scheitert mit 7 Abwürfen des Ponys (Steilsprung 0,85 m bei 6,2 m/s und Selbstsprung): der zurückgehaltene
+  Vorderhuf liegt am Fall-Bild noch zu weit weg. Gewählt 0,058 s (bei der Messung mit dem Fenster von
+  4 Bildern lag das Fenster bei 0,05-0,066 s). Es gibt also nur ein
   schmales Fenster; der Zielkonflikt ist grundsätzlich (siehe Entscheidungen im Ticket).
 - View, Schrittanpassung (`motion.js`, `legs.js`): kein Vorderhuf setzt näher als
   `max(0,4 m, 0,12 s · v)` vor der Stange auf, solange `keepClear` gilt; Grenze folgt einer näheren Stange
@@ -1467,7 +1471,7 @@ Umsetzung der Lösung aus dem Versuch oben. Alle Werte im Anhang gelten für das
   nachzujagen. Hufschritt gegenüber dem sauberen Sprung vom selben Absprung (Raster Steilsprung 0,7 m und
   Oxer 0,7/0,7, 5,8/7,5/8 m/s, 0° und 20°, 5 Absprünge, Pferd und Pony; im Test 60 Fälle je Größe): vorher 22 von 193 gemessenen
   Abwürfen des Pferdes über dem 1,15-fachen (bis zum 1,97-fachen: Steilsprung 7,5 m/s, 20°, Absprung zwischen
-  Zonenmitte und fernem Rand, 0,387 gegenüber 0,196 m je Bild), nachher keiner im Test-Raster.
+  Zonenmitte und fernem Rand, 0,387 gegenüber 0,196 m je Bild), nachher keiner im Test-Raster. Das Kreuz 0,45 m bei 3 und 5,5 m/s ist im Raster; offen bleibt der Hinterkontakt im Trab vom Absprung an der Reichweite (Pferd bei 20°, Pony bei 0° und 20°): das 1,25- bis 1,5-Fache des sauberen Sprungs (0,12 gegenüber 0,08-0,10 m je Bild).
 - Sichtbare Berührung (`touch-visible.test.js`, Raster aus Tempo 3-8 m/s, 0-28°, Selbstsprung, letzter
   Punkt, Zonenkante, Reichweite): offen bleiben beim Pferd 5, beim Pony 2 von je 208 Fällen,
   alle bei 8 m/s mit Vorderkontakt am letzten Absprungpunkt (Hufe 11-17 cm über der Stange beim Fall,

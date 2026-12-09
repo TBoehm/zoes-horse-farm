@@ -1289,11 +1289,10 @@ export function createHorse(options = {}) {
             hoofTmp,
             poses,
           );
-          const wj = contactLeg ? W + (1 - W) * contactState.e : W;
-          along = lerp(along, jp.along, wj);
-          height = lerp(height, y + jp.height, wj);
+          along = lerp(along, jp.along, W);
+          height = lerp(height, y + jp.height, W);
         }
-        target = clearanceRaise(along, height, poles, state.speed || 0, contactLeg);
+        target = clearanceRaise(along, height, poles, state.speed || 0);
         if (front && state.jump) {
           // the pole this foreleg is held behind: the nearest one that is not behind it
           let pole = null;
@@ -1303,10 +1302,10 @@ export function createHorse(options = {}) {
           holdPole[leg] = pole;
         }
       }
-      // a raise goes away at a limited speed (a hoof that has just been planted comes down
-      // instead of dropping)
-      // (a leg that touches the falling pole follows its contact at once: it must be at the pole)
-      // (a foreleg of a clean jump is raised at a limited speed, so that its target does not jump)
+      // A raise goes away at a limited speed (a hoof that has just been planted comes down instead
+      // of dropping). A foreleg of a clean jump is raised at a limited speed too, so that its target
+      // does not jump; a leg that touches the falling pole follows its contact at once (it must be
+      // at the pole).
       const riseCap = front && !contactLeg ? raiseNow[leg] + TAKEOFF_CLEAR.riseRate * dt : Infinity;
       const raise = (raiseNow[leg] = contactLeg
         ? target
