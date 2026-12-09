@@ -378,10 +378,18 @@ test.describe('grooming on the tablet', () => {
     let seen = 0;
     for (let i = 0; i < 4; i++) {
       await wait(150);
-      const box = await ghost(page).boundingBox(); // null once the game has finished and hid it
-      if (box === null) break;
-      const c = centreOf(box);
-      const at = await spotAt(page, 'hoofFL');
+      // the symbol and the hoof are read in the same frame: the hoof moves while it is lifted
+      const { c, at } = await page.evaluate(() => {
+        const el = document.querySelector('.stable-ghost');
+        const r = el?.getBoundingClientRect();
+        const shown = el && getComputedStyle(el).display !== 'none' && r.width > 0;
+        return {
+          c: shown ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null,
+          at: window.__zhfTest.stable()?.spots?.hoofFL ?? null,
+        };
+      });
+      if (c === null) break; // the game has finished and hid the symbol
+      expect(at, 'hoofFL is in view').not.toBeNull();
       expect(Math.hypot(c.x - at.x, c.y - at.y), 'the pick works at the hoof').toBeLessThanOrEqual(
         reach,
       );
