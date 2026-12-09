@@ -324,6 +324,26 @@ describe('every service change is saved at once (A12-A18)', () => {
     expect(store.shouldShowSaveNotice()).toBe(true);
     expect(store.shouldShowSaveNotice()).toBe(false);
   });
+
+  it('a horse is cared for to the end and counted although nothing can be written (E11)', () => {
+    const hungry = { needs: { hunger: true, thirst: false, sweaty: false, grooming: null } };
+    const readable = JSON.stringify({
+      version: 2,
+      stable: { caredCount: 0, horses: { 1: hungry } },
+    });
+    const store = createStore({
+      backend: { getItem: () => readable, setItem: failingStorage().setItem, removeItem: () => {} },
+      sessionBackend: memoryStorage(),
+      env,
+      noticeMarker: null,
+    });
+    expect(horseView(store, 1).open).toEqual(['hunger']);
+    expect(store.get('stable').caredCount).toBe(0);
+    careFor(store, 1, { type: 'feed', food: 'hay' });
+    expect(store.canSave).toBe(false);
+    expect(horseView(store, 1).open).toEqual([]);
+    expect(store.get('stable').caredCount).toBe(1);
+  });
 });
 
 describe('unknown data stays (A22)', () => {

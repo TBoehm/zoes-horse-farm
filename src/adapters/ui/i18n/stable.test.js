@@ -355,6 +355,18 @@ describe('what the stable does not show (STA-024 N1, N3, N4)', () => {
     expect(hud.text).toMatch(/dataset\.need/);
   });
 
+  it('no text outside the stable keys names a need or the state of a box (N3)', () => {
+    const needWords =
+      /hunger|hungrig|durst|durstig|verschwitzt|schmutzig|hungry|thirsty|sweaty|dirty|needs? care|braucht pflege/i;
+    for (const lang of ['de', 'en']) {
+      const outside = Object.entries(all(lang)).filter(([key]) => !key.startsWith('stable.'));
+      expect(outside.length).toBeGreaterThan(100);
+      for (const [key, text] of outside) {
+        expect(text, `${lang} ${key}`).not.toMatch(needWords);
+      }
+    }
+  });
+
   it('no text of the app names days, streaks or a series, in German and English (N1, N4)', () => {
     const days = /\b(days?|streaks?|tage[sn]?|serien?)\b/i;
     for (const lang of ['de', 'en']) {

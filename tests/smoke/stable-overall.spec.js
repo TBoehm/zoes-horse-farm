@@ -4,8 +4,10 @@
 // devices, several screens end to end, saving and reloading in the browser. Every test names in a
 // `Why a browser test` comment what the unit tests cover instead. What a unit test proves fully
 // (rules, states, texts, limits) is not repeated here:
-//   - the rules of the edge cases E1, E2, E7, E11 and of the non-goals N2, N3 (no reminder, no need
-//     text outside the stable) and N4 (no days, no streaks) are unit-tested, see the ticket;
+//   - the rules of the edge cases E1, E2, E7, E10, E11 and of the non-goals N3 (no need text
+//     outside the stable) and N4 (no days, no streaks) are unit-tested, see the ticket; N2 (no
+//     reminder) is the script search `npm run check:stable-docs` plus
+//     tests/build/check-stable-docs.test.js;
 //   - part 1 rides the circle (results, stable, care, riding again), part 2 the new horse, the
 //     reloads and the offline mode, part 3 the scene paths and the graphics level, part 4 the
 //     crash protection, part 5 the sizes and part 6 the pictures of the tour.
@@ -293,7 +295,12 @@ async function rideAgain(page, box, how = 'mouse', atChoice = async () => {}) {
 }
 
 /** The frame-rate display shows a number: it counts the frames of the real scene in every view. */
-const fpsShows = (page) => expect(page.locator('[data-hud="fps"]')).toHaveText(/\d+ fps/);
+/** The display is on (not hidden by the stable) and shows a number. */
+const fpsShows = async (page) => {
+  const fps = page.locator('[data-hud="fps"]');
+  await expect(fps).toBeVisible();
+  await expect(fps).toHaveText(/\d+ fps/);
+};
 
 test.describe('circle', () => {
   // Why a browser test: the finger alone through results, stable, care and riding on the real WebGL
@@ -455,14 +462,16 @@ test.describe('edge cases', () => {
   // move-in and the whole roster again` and the `visual tour` below with eight real horses), E7
   // (ride again with open needs: `riding-unit.test.js` `a horse with partly done care is opened
   // afresh`, `a second unit opens the needs again, also when two needs were met meanwhile`,
-  // `does not touch the cared-for counter`; the wiring is the circle above), E10 (only one horse)
+  // `does not touch the cared-for counter`; the wiring is the circle above), E10 (the arrows with free boxes and with
+  // one horse: `stable-hud.test.js` `close: the arrows skip free boxes; none left means greyed
+  // out`, `stable-flow.test.js` `arrow at the edge and with only one horse changes nothing`)
   // and E12 (no WebGL: `main.test.js`, `app.spec.js`), E11 (storage blocked: `stable-save.test.js`
   // `without a working storage the changes stay in memory and the notice shows once (A18)`).
   //
   // E3 (two conditions at once), E4 (a condition in the free mode) and E5 (a condition in the close
   // view) are proven in stable-move-in.spec.js: `at least: two pending move-ins happen in box order
-  // before the aisle; once; stays saved`, `a condition met in the free mode moves in at the next
-  // opening (box 5)` and `S8 the care in the stable announces the horse; the move-in starts only
+  // before the aisle; once; stays saved`, `S2 free riding in German: the toast, the horse runs
+  // on, the mark survives a reload` and `S8 the care in the stable announces the horse; the move-in starts only
   // when the close view is left`.
 
   // Why a browser test: the move-in, the editor and the first ride of the new horse over several
@@ -591,8 +600,10 @@ test.describe('edge cases', () => {
     const section = await storeSection(page, 'stable');
     expect(section.horses[1].needs.sweaty).toBe(false);
     expect(section.caredCount).toBe(1);
-    // the other horse (blanket, open needs, dirty box) and the choice of the box did not change
-    expect(section.horses[3]).toEqual(before.horses[3]);
+    // `before` is read while the run goes on: the dry walk counted at its start, so a reload and
+    // five days change nothing at all (all horses, the counter, the choice of the box)
+    expect(section.horses).toEqual(before.horses);
+    expect(section.caredCount).toBe(before.caredCount);
     expect(section.horses[3].blanket).toBe(true);
     expect(section.selectedBox).toBe(before.selectedBox);
     await page.locator('[data-entry="stable"]').click();
@@ -768,7 +779,9 @@ test.describe('scenes and level', () => {
   // and the decision at the next start in crash-guard.test.js (`a lease of the stable (STA-024,
   // rule 10)`, `automatic: saves low as the auto level and keeps automatic on`, `manual above low:
   // keeps the level and flags a hint for the next ride`) and `marks rendering when the stable is
-  // ready and releases it on destroy` (stable-screen.test.js).
+  // ready and releases it on destroy` (stable-screen.test.js). The automatic measures only the ride,
+  // never the stable: scene-slot.test.js `measuresRiding › is true only while measuring, in the
+  // arena, with no switch running`.
   test('riding after the stable: the arena is complete and the level is as before; a normal reload leaves no crash mark', async ({
     page,
     browserName,
@@ -777,12 +790,14 @@ test.describe('scenes and level', () => {
     await openGameMenu(page, test, browserName, {
       save: saveOf({
         horses: { 1: { name: 'Blitz', blanket: true, needs: NEEDS } },
-        settings: { graphicsAuto: true, graphicsLevel: 'low' },
+        settings: { graphicsAuto: true, graphicsLevel: 'medium' },
       }),
     });
     await page.locator('[data-entry="stable"]').click();
     await viewIs(page, 'aisle');
     await settled(page);
+    // the stable shows the level of the engine, it does not lower it
+    expect((await snap(page)).level).toBe('medium');
     // the stable sets its mark; leaving the page normally leaves no crash behind
     expect((await storeSection(page, 'crashGuard')).rendering).toBe(true);
     await page.reload();
@@ -794,6 +809,10 @@ test.describe('scenes and level', () => {
     // the way out of the stable is "Back", then the free ride starts as always
     await press(page, 'back');
     await page.locator('[data-screen="menu"]').waitFor();
+    // after the stable the settings still hold the level and the automatic, before any ride
+    const afterStable = await storeSection(page, 'settings');
+    expect(afterStable.graphicsLevel).toBe('medium');
+    expect(afterStable.graphicsAuto).toBe(true);
     await startFreeRide(page);
     await drawn(page, 5);
     const info = await sceneInfo(page);
@@ -806,9 +825,8 @@ test.describe('scenes and level', () => {
     expect((await page.evaluate(() => window.__zhfTest.ride())).horse).toBeTruthy();
     // no blanket on the ridden horse, whatever the stable showed
     expect((await stored(page)).blanket).toBe(false);
-    const settings = await storeSection(page, 'settings');
-    expect(settings.graphicsLevel).toBe('low');
-    expect(settings.graphicsAuto).toBe(true);
+    // the ride may lower the level by itself (automatic measures); the automatic stays on
+    expect((await storeSection(page, 'settings')).graphicsAuto).toBe(true);
   });
 });
 
@@ -852,7 +870,7 @@ async function noteInsteadOfVeil(page, view) {
 test.describe('context loss', () => {
   // The crash mark of a stable session and its decision at the next start are not tested here:
   // crash-guard.test.js (`a lease of the stable (STA-024, rule 10)`) and graphics-crash.spec.js
-  // prove them; the normal reload without a mark is in `riding after the stable` above.
+  // (`after a crash at a manual level above low, the next ride shows the hint`) prove them; the normal reload without a mark is in `riding after the stable` above.
 
   // Why a browser test: a lost WebGL context can only be provoked and restored in a real browser;
   // that the screen keeps view and box through a loss, ends a run like "Back" and keeps the tack is
