@@ -299,6 +299,8 @@ export function installTestHooks({
       const unit = app.services.ridingUnit;
       return unit ? { active: unit.active, box: unit.box, ridingTimeS: unit.ridingTimeS } : null;
     },
+    // The state of the app update (SRT-019): is a new version waiting, was the switch sent
+    appUpdate: () => app.services.appUpdate?.state() ?? null,
     audio: () => app.services.audio?.getState?.() ?? null,
     touchMode: () => inputMode.touch,
     go: (name, params) => app.go(name, params),

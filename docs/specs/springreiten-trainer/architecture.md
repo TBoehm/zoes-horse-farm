@@ -15,8 +15,9 @@ das „Wie": Module, Schnittstellen, Koordinaten, Datei-Ownership. Abweichungen 
   parallele Checkouts ihre Smoke-Tests gleichzeitig laufen lassen können), nur in Chromium (lokal und in CI; `SMOKE_BROWSERS`
   erlaubt Einzelversuche in anderen Browsern, CI nutzt das nicht). Die Specs sind echte Smoke-Tests: Sie
   zeigen das Zusammenspiel im Browser; Regeln und Grenzwerte sind Unit-Tests (Vitest).
-- PWA: vite-plugin-pwa (generateSW, kein skipWaiting/clientsClaim → neue Version erst nach
-  Schließen aller Tabs).
+- PWA: vite-plugin-pwa (generateSW, kein skipWaiting/clientsClaim: ein neuer Worker übernimmt eine
+  Seite nie von selbst). Die App meldet sich selbst an (`virtual:pwa-register`, `injectRegister:
+  false`) und wechselt zur neuen Version am Hauptmenü (SRT-019, siehe „Immer die neueste Version“).
 - Version (SRT-015, Regel 58): `vite.config.js` setzt per `define` die Konstante `__APP_VERSION__`
   (siehe „Versionsanzeige“).
 - **Asset-Dateien nur nach Register** (geändert am 2026-12-06, Entscheidung des Product Owners;
@@ -1221,6 +1222,71 @@ Angezeigt wird `APP_VERSION` an zwei Stellen: als dezente Zeile `[data-field="ve
 (`settings.version`: „Version {version}“) im Einstellungs-Abschnitt `version` (`order: 99`, also ganz unten,
 registriert in `ui/settings-sections.js`; aus Hauptmenü und Pausenmenü) und als erste Zeile der
 Diagnose-Box (`debug.version`).
+
+### Immer die neueste Version (SRT-019, Regel 5)
+
+Entscheidung des Product Owners 2026-12-09: Spieler bekommen die neueste Version auch bei offenem Tab
+(Anlass: Spieltest auf einem Pixel 9 Pro Fold mit vielen offenen Chrome-Tabs, Neuladen lieferte weiter
+den alten Precache). `vite.config.js` behält `skipWaiting: false`, `clientsClaim: false` (ein neuer
+Worker darf keine Seite übernehmen, deren Lazy-Chunks verschwinden könnten) und setzt
+`injectRegister: false`; `main.js` ruft `registerSW` aus `virtual:pwa-register` auf und gibt es dem
+Adapter `src/adapters/platform/app-update.js` (`installAppUpdate({ register, doc, reload, … })`, alles
+injizierbar). Der Adapter:
+
+- registriert mit `immediate: false` (nach dem `load`-Ereignis, konkurriert nicht mit dem 3D-Start) und fragt nach der Anmeldung einmal `registration.update()` ab,
+  danach bei `visibilitychange` → sichtbar und alle `UPDATE_CHECK_INTERVAL_MS` (30 min; Konstante des
+  Adapters, kein Spielwert). Fehler (offline, kaputte Registrierung, kein Service-Worker-Support)
+  werden verschluckt.
+- merkt sich über `onNeedRefresh`, dass eine neue Version wartet, und über `onScreen(name)` (von
+  `main.js` an `app.on('screen')` gehängt) den aktuellen Bildschirm. Nur wenn der Bildschirm
+  `SAFE_SCREEN` (`menu`) ist, ruft er einmal `updateSW(true)` auf (sendet SKIP_WAITING); sonst wartet
+  er bis zum nächsten Hauptmenü. Vor dem ersten Bildschirm wird nie gewechselt. Ohne 3D (Hinweis statt
+  App) gilt der Hinweis-Bildschirm als sicher.
+- lädt über `onNeedReload` (workbox-window, Ereignis `controlling` mit `isUpdate`; kommt nur in Tabs an,
+  die vorher `onNeedRefresh` bekommen haben) die Seite einmal neu, aber nur, wenn gerade `SAFE_SCREEN`
+  gezeigt wird; sonst merkt er sich das Neuladen (`pendingReload`) und holt es beim nächsten
+  Hauptmenü nach (höchstens einmal).
+- Mehrere Tabs: Wechselt ein Tab am Hauptmenü, übernimmt der neue Worker alle offenen Tabs. Ein Tab
+  im Ritt oder in der Stall-Sequenz läuft dann mit altem JS unter dem neuen Worker weiter und lädt
+  erst an seinem nächsten Hauptmenü neu. Das ist vertretbar, weil die App nach dem Start keine
+  Lazy-Chunks nachlädt: `src/` enthält kein dynamisches `import()`, `dist/assets/` hat nur
+  `index-*.js`, `index-*.css` und `workbox-window.prod.es5-*.js`; Letzteres lädt
+  `virtual:pwa-register` bei der Anmeldung (vor jedem Wechsel, im Precache). Texturen und Modelle
+  sind Dateien mit Hash im Namen, kein Code. Ändert die neue Version solche Dateien, kann der alte
+  Code im offenen Tab sie nicht mehr im Cache finden; das ist ein seltener Randfall (nur mehrere Tabs,
+  ein Tab mitten im Ritt) und bleibt bewusst unbehandelt, weil der Tab am nächsten Hauptmenü neu lädt.
+- Erster Besuch (Seite ohne steuernden Worker, `clientsClaim` aus): Hier kommt kein `controlling`,
+  und steuert der alte Worker keinen anderen Tab, aktiviert der Browser den neuen Worker gleich nach
+  der Installation von selbst, also ohne SKIP_WAITING und auch mitten im Ritt. Der Adapter prüft `hasController()`: ohne
+  Steuerung beobachtet er schon in `onNeedRefresh` den installierenden oder wartenden Worker auf
+  `activated` (`statechange`) und ruft dann `reloadWhenSafe()` (Neuladen nur am Hauptmenü, sonst
+  `pendingReload`). Ist der Worker beim Erreichen des Menüs schon aktiv (weder wartend noch
+  installierend, `registration.active` gesetzt), lädt `apply()` direkt über `reloadWhenSafe()` neu.
+- Zusätzlich zu `onNeedReload` hört der Adapter über den injizierten Port `onControllerChange(cb)`
+  (`navigator.serviceWorker`, Ereignis `controllerchange`) und ruft bei einer zu Beginn gesteuerten
+  Seite, die noch gesteuert wird, `reloadWhenSafe()` (fällt die Steuerung weg, etwa weil
+  Websitedaten gelöscht wurden, lädt er nicht neu); das macht den Wechsel unabhängig vom 200-ms-Timer von workbox-window.
+  Der Wächter `reloaded` verhindert doppeltes Neuladen.
+- Schleifenschutz: je Seitenladung höchstens ein `updateSW` und ein Neuladen, und seitenübergreifend
+  kein weiterer Wechsel innerhalb von `MIN_RELOAD_GAP_MS` (2 min) nach dem letzten Update-Neuladen
+  dieses Tabs (Zeitstempel in `sessionStorage`, Schlüssel `LAST_RELOAD_KEY`; Speicher und Uhr sind
+  injiziert, ein gesperrter Speicher schwächt nur den Schutz). Nach dem Neuladen läuft der neue
+  Worker, es wartet nichts mehr. Wartet später eine noch neuere Version, wird sie beim nächsten
+  Hauptmenü der neuen Seite (nach Ablauf der Sperre) wieder übernommen.
+- Kein Hinweis, kein Knopf. Der Spielstand wird bei jeder Änderung synchron in `localStorage`
+  geschrieben (`local-store.js`, Regel 45); beim Neuladen ist also nichts ausstehend.
+
+Der Startfehler-Pfad meldet den Hinweis-Bildschirm ebenfalls als sicher (`main.js` legt den Adapter
+vor `boot()` an), damit eine korrigierte Version auch nach einem Startfehler übernommen wird. Mit
+`?testhooks` zeigt `__zhfTest.appUpdate()` `{ waiting, applied }` (Smoke-Tests warten darauf, statt
+zu schlafen).
+
+Einführung: Spieler, die die Version vor SRT-019 offen haben, führen diese Logik nicht aus; sie
+bekommen die erste Version damit erst, nachdem sie einmal alle Tabs geschlossen haben, danach
+laufen Updates automatisch.
+
+Der Offline-Start bleibt unverändert (Precache, Regel 5). Tests: `app-update.test.js` (Regeln),
+`main.test.js` (Startfehler), `tests/smoke/pwa.spec.js` (echter Service-Worker-Ablauf, zwei Tabs).
 
 ### Diagnose-Box (`?debug`)
 

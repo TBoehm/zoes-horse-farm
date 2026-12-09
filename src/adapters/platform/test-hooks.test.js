@@ -98,6 +98,20 @@ describe('installTestHooks', () => {
   });
 });
 
+describe('appUpdate hook (SRT-019)', () => {
+  const hookFor = (services) => {
+    const target = {};
+    installTestHooks({ app: fakeApp(services), store: { get: () => ({}) }, inputMode: {}, target });
+    return target.__zhfTest.appUpdate;
+  };
+
+  it('reports the state of the app update, null without one', () => {
+    const state = { waiting: true, applied: false };
+    expect(hookFor({ appUpdate: { state: () => state } })()).toEqual(state);
+    expect(hookFor({})()).toBeNull();
+  });
+});
+
 describe('horseSize hook (STA-015)', () => {
   const sizeOf = (services) => {
     const target = {};

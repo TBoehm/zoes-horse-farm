@@ -1,6 +1,6 @@
 # Springreiten-Trainer (Konzept)
 
-Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+Status: freigegeben · Stand: 2026-12-09 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
 
 Änderungen nach der Freigabe vom 2026-12-05:
 
@@ -9,6 +9,10 @@ Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser au
   Internet gibt … Du musst nicht alles selber bauen."); Regeln zu Lizenz, Register, Budget und
   Ersatz in `docs/specs/pferdestall/architecture.md`, Abschnitt „Freie Assets". Erster Nutzer:
   STA-025a (Texturen). Klänge und Schrift sind unverändert.
+- 2026-12-09: Regel 5 (Update-Teil) geändert: Spieler bekommen die neueste Version auch bei offenem
+  Tab; Wechsel am Hauptmenü, in mehreren Tabs jeder an seinem eigenen Hauptmenü. Entscheidung des
+  Product Owners (Spieltest mit vielen offenen Chrome-Tabs, Neuladen lieferte weiter den alten
+  Stand). Ticket: SRT-019; Spezifikation: `docs/specs/springreiten-trainer/architecture.md`.
 
 ## Ziel
 
@@ -167,10 +171,19 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
      erkennbar sein (z. B. „58 fps · Mittel (Auto)"). Wechselt die Stufe (Automatik oder
      Einstellungen), MUSS die Anzeige sofort folgen.
 5. Das Spiel MUSS nach dem ersten vollständigen Laden ohne Internetverbindung startbar und spielbar
-   sein und auf Tablet/Handy zum Startbildschirm hinzugefügt werden können. Eine neue Spielversion
-   MUSS im Hintergrund geladen werden und ab dem nächsten Start gelten, ohne Hinweis und ohne
-   laufendes Spiel zu unterbrechen. „Nächster Start" heißt: alle Tabs bzw. die Startbildschirm-App
-   wurden geschlossen und neu geöffnet; Neuladen eines offenen Tabs zählt nicht.
+   sein und auf Tablet/Handy zum Startbildschirm hinzugefügt werden können. Spieler MÜSSEN immer die
+   neueste Spielversion bekommen, auch wenn der Tab offen ist (geändert am 2026-12-09, Entscheidung
+   des Product Owners; vorher galt eine neue Version erst nach dem Schließen aller Tabs, Neuladen
+   zählte nicht). Dazu MUSS die App nach dem Start, jedes Mal wenn die Seite wieder sichtbar wird
+   und alle 30 Minuten bei offener App nach einer neuen Version suchen und sie im Hintergrund
+   laden. Eine geladene neue Version MUSS die App zu einem sicheren Zeitpunkt übernehmen (die Seite
+   lädt dabei einmal neu): sofort, wenn das Hauptmenü angezeigt wird, sonst beim nächsten Mal, wenn
+   das Hauptmenü erscheint. Nie während eines Ritts oder einer Stall-Sequenz und nie, während ein
+   anderer Bildschirm (Namensabfrage, Einstellungen, Tipps, Parcours, Auszeichnungen,
+   Ergebnisanzeige …) offen ist. Es gibt keinen Hinweis und keinen Knopf. Sind mehrere Tabs
+   offen, wechselt jeder erst an seinem eigenen Hauptmenü; ein Tab im Ritt wird nicht neu geladen,
+   weil ein anderer Tab wechselt. Pro neuer Version passiert der Wechsel nur einmal (keine
+   Neulade-Schleife); der Spielstand bleibt erhalten (Regel 45). Der Start ohne Internet MUSS unverändert klappen.
 6. Alle Texte MÜSSEN auf Deutsch und Englisch vorliegen. Beim ersten Start gilt die Browsersprache
    (Deutsch, wenn sie Deutsch ist, sonst Englisch); die Sprache ist in den Einstellungen umschaltbar.
    Texte SOLLEN kurz und für eine 3. Klasse lesbar sein.
@@ -572,7 +585,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 - **Pferd an der Umzäunung:** Regel 24.
 - **Sehr viele Verweigerungen:** kein Ausschluss, Fehler steigen weiter; der Ritt kann jederzeit abgebrochen werden.
 - **Offline:** Spiel startet und läuft vollständig (Regel 5).
-- **Neue Spielversion:** gilt ab dem nächsten Start, Spielstand bleibt erhalten (Regeln 5, 47).
+- **Neue Spielversion:** wird beim nächsten Hauptmenü übernommen, auch bei offenem Tab; Spielstand
+  bleibt erhalten (Regeln 5, 47).
 - **Schwaches Gerät:** Grafikstufe sinkt automatisch (Regel 4); bei manuell zu hoher Stufe ein
   Hinweis (Regel 4).
 - **Grafikstufe im Ritt gewechselt / 3D-Darstellung kurz verloren:** weiter spielbar bzw. Pause
