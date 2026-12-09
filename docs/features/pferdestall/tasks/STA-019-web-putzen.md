@@ -247,83 +247,105 @@ stehen im PR.
 
 ### Auswahl und Werkzeuge
 - [x] Erst mit dem Inhalt dieses Tickets ist der Button „Putzen" in der Nahansicht nicht mehr
-  ausgegraut und öffnet die Auswahl; in Release 2 war er ausgegraut (Regel 6; Nachweis: Smoke
-  stable-groom.spec.js über die Buttons im Testhaken).
+  ausgegraut und öffnet die Auswahl; in Release 2 war er ausgegraut (Regel 6; Nachweis: Unit-Test
+  `stable-hud.test.js` („a greyed-out button stays focusable …", „close: a selection that reports "not
+  available" is greyed out …") und `groom.test.js` („open: six buttons …")).
 - [x] Die Auswahl „Putzen" zeigt 6 Werkzeuge in dieser Reihenfolge: Striegel, Wurzelbürste,
-  Kardätsche, Schwamm, Mähnenkamm, Hufkratzer (Regel 19; Nachweis: Smoke stable-groom.spec.js).
+  Kardätsche, Schwamm, Mähnenkamm, Hufkratzer (Regel 19; Nachweis: Unit-Test `groom.test.js`, „lists the six tools in order …" und „open: six
+  buttons in the order of the tools …"; Maße und Lage: Smoke „buttons: sizes, gaps and places at 1024 x 768; Escape closes the selection").
 - [x] Das Öffnen der Auswahl wählt noch nichts: Die Hand ist gewählt, bis das Kind ein Werkzeug
-  antippt (Regel 20; Nachweis: Smoke stable-groom.spec.js).
+  antippt (Regel 20; Nachweis: Unit-Test `groom.test.js`, „open chooses nothing").
 - [x] Das nächste Werkzeug der Reihenfolge, das noch nicht fertig ist, ist als Vorschlag
-  hervorgehoben. Die Hervorhebung wählt das Werkzeug nicht (Regeln 19, 20; Nachweis: Smoke
-  stable-groom.spec.js; die Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
+  hervorgehoben. Die Hervorhebung wählt das Werkzeug nicht (Regeln 19, 20; Nachweis: Unit-Test
+  `groom.test.js`, „a chosen tool does not take the suggestion …" und „a tool with all but one spot done …";
+  die Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
 - [x] Ein Tipp auf ein Werkzeug wählt es. Das gewählte Werkzeug ist erkennbar markiert und bleibt
-  gewählt, bis das Kind ein anderes wählt oder die Auswahl schließt (Regel 20; Nachweis: Smoke
-  stable-groom.spec.js).
+  gewählt, bis das Kind ein anderes wählt oder die Auswahl schließt (Regel 20; Nachweis: Unit-Test
+  `groom.test.js`, „a tap on a button sends pick, ends a stroke of the game and marks the tool").
 - [x] Das Kind kann jedes Werkzeug jederzeit wählen und benutzen, auch gegen die vorgeschlagene
   Reihenfolge. Das wird nicht bestraft: Kein Fortschritt geht verloren, und es gibt keine tadelnde
-  Meldung (Regel 19; Nachweis: Smoke stable-groom.spec.js; die Regel selbst belegen die Unit-Tests
-  der Fachlogik aus STA-002).
+  Meldung (Regel 19; Nachweis: Unit-Test `care.test.js`, „reaches the same end state in any order with the same
+  reaction counts"; die Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
 - [x] „Zurück" (am PC auch Esc) schließt die Auswahl und führt in die Nahansicht; danach ist wieder
-  die Hand gewählt (Regeln 7, 20; Nachweis: Smoke stable-groom.spec.js).
+  die Hand gewählt (Regeln 7, 20; Nachweis: Unit-Test `groom.test.js`, „close ends the registrations, a stroke of the game
+  and the gestures", und `stable-flow.test.js`; die Esc-Taste: Smoke „buttons: sizes, gaps and places at
+  1024 x 768; Escape closes the selection").
 
 ### Putzen
 - [x] Jedes Werkzeug wirkt nur an seinen Körperstellen: Striegel und Kardätsche an Hals und
   Schulter, Rücken und Bauch, Kruppe; Wurzelbürste an den vier Beinen; Schwamm am Kopf; Mähnenkamm
   an Mähne und Schweif; Hufkratzer an den vier Hufen. An anderen Stellen des Pferdes bewirkt es
-  nichts (Regel 19; Nachweis: Smoke stable-groom.spec.js über spots im Testhaken; die Zuordnung
-  selbst belegen die Unit-Tests der Fachlogik aus STA-002).
+  nichts (Regel 19; Nachweis: Unit-Test `care.test.js`, „ignores pairs outside TOOL_SPOTS …", und
+  `hit-volumes.test.js`; die Zuordnung selbst belegen die Unit-Tests der Fachlogik aus STA-002).
 - [x] Wischt das Kind mit dem gewählten Werkzeug über eine seiner Stellen, die noch nicht fertig
   ist, fällt dort Schmutz sichtbar ab, und die Stelle zeigt danach weniger Schmutz (Regel 19;
-  Nachweis: Smoke stable-groom.spec.js).
+  Nachweis: Unit-Test `care.test.js`, „reports dirtFalls, dirtFalls, spotDone for three strokes", und
+  `groom.test.js`, „a stroke on a spot is one care action at the point of the hit").
 - [x] Dabei sind das Bürsten und der abfallende Schmutz zu hören; beide Geräusche folgen Lautstärke
-  und Stumm der Effekte (Regeln 19, 34; Nachweis: Unit-Test reactions.test.js aus STA-016b für die
-  Zuordnung und Smoke stable-groom.spec.js mit geänderter Lautstärke und Stumm).
+  und Stumm der Effekte (Regeln 19, 34; Nachweis: Unit-Test `reactions.test.js` aus STA-016b für die
+  Zuordnung, `audio.test.js` und `sfx.test.js` („stable sounds") für die Klänge und `audio-wiring.test.js`
+  („the saved settings reach the audio service") für Lautstärke und Stumm; der Klang über den echten
+  Audio-Dienst: Smoke „the whole job by tapping takes at most 60 seconds …").
 - [x] Eine Körperstelle ist für ein Werkzeug fertig, wenn es dort die feste Zahl Striche ausgeführt
   hat (Richtwert 3 Striche je Stelle); weitere Striche dort lassen keinen Schmutz mehr abfallen.
   Beispiel: Der Schwamm hat nur den Kopf als Stelle und zeigt nach dieser Zahl Striche am Kopf
-  „fertig" (Regel 19; Nachweis: Smoke stable-groom.spec.js; die Regel selbst belegen die Unit-Tests
-  der Fachlogik aus STA-002).
+  „fertig" (Regel 19; Nachweis: Unit-Test `care.test.js`, „reports toolDone for the last stroke of a tool", und
+  `groom.test.js`, „lists the six tools …"; die Regel selbst belegen die Unit-Tests der Fachlogik aus
+  STA-002).
 - [x] Ein Ziehen darf auf dem Button eines Werkzeugs beginnen; das wählt dieses Werkzeug zugleich.
   Ist ein Werkzeug schon gewählt, darf das Ziehen auch direkt im Bild beginnen (Regel 23; Nachweis:
-  Smoke stable-groom.spec.js).
+  Unit-Test `groom.test.js`, „a tap on a button sends pick …" und „strokes and taps", sowie
+  `drag-ghost.test.js`; Ziehen im echten Browser: Smoke „a drag from a button chooses the tool and strokes …").
 - [x] Ein Ziehen, das auf dem Button eines Werkzeugs beginnt und ins Bild führt, scrollt die Seite
   nicht und zoomt sie nicht; geprüft im Browser mit dem Finger (Regeln 19, 23; Nachweis: Smoke
-  stable-groom.spec.js mit Touch-Eingabe, Scroll- und Zoom-Stand der Seite unverändert).
+  „a drag from a button chooses the tool and strokes; with a finger nothing scrolls or zooms" mit
+  Touch-Eingabe, Scroll- und Zoom-Stand der Seite unverändert; ein Unit-Test kann den Finger im echten
+  Browser nicht ersetzen).
 - [x] Ohne Ziehen: Tippt das Kind mit gewähltem Werkzeug eine seiner Stellen an, ist die Stelle für
   dieses Werkzeug sofort ganz fertig, und das Spiel führt dort alle Striche selbst aus (Regel 23;
-  Nachweis: Smoke stable-groom.spec.js).
+  Nachweis: Unit-Test `groom.test.js`, „a tap lets the symbol stroke the open strokes and does the spot at
+  once" und „a tap on a clean horse strokes once").
 - [x] Ein neuer Tipp wirkt sofort, auch während das Spiel noch Striche ausführt: Tippt das Kind
   gleich die nächste Stelle an, ist auch sie sofort fertig, und die Bewegung des Spiels wechselt zu
-  ihr. Kein Tipp geht verloren, und nichts wird aufgestaut (Regel 23; Nachweis: Smoke
-  stable-groom.spec.js).
+  ihr. Kein Tipp geht verloren, und nichts wird aufgestaut (Regel 23; Nachweis: Unit-Test
+  `groom.test.js`, „a second tap while the symbol still strokes does the second spot at once and restarts the
+  symbol there").
 - [x] Wählt das Kind ein anderes Werkzeug, beginnt es zu ziehen oder tippt es „Zurück", während das
   Spiel noch Striche ausführt, wirkt auch das sofort; die angetippte Stelle bleibt fertig (Regel 23;
-  Nachweis: Smoke stable-groom.spec.js).
+  Nachweis: Unit-Test `groom.test.js`, „a change of the held tool ends a stroke of the game, also without a
+  button press" und „close ends the registrations, a stroke of the game and the gestures"; Fingerdruck
+  im echten Browser: Smoke „a drag in the picture ends the strokes of the game at once; the spot stays
+  done").
 - [x] Am PC geht das Putzen allein mit der Maus, durch Ziehen oder durch Anklicken (Regel 23;
-  Nachweis: Smoke stable-groom.spec.js mit Maus-Eingabe).
+  Nachweis: Smoke „on a PC: the whole job with the mouse only (clicks and strokes) ends with a clean
+  horse" mit Maus-Eingabe; die Striche selbst: Unit-Test `stroke-gesture.test.js`).
 - [x] Hat ein Werkzeug alle seine Stellen fertig bearbeitet, zeigt sein Button „fertig"; vorher
-  nicht (Regel 19; Nachweis: Smoke stable-groom.spec.js; die Regel selbst belegen die Unit-Tests der
+  nicht (Regel 19; Nachweis: Unit-Test `groom.test.js`, „toolStates" („a half-done horse: the finished tool is
+  done …", „a tool with all but one spot done is not done …"); die Regel selbst belegen die Unit-Tests der
   Fachlogik aus STA-002).
 - [x] Sauberkeit ist erfüllt, sobald alle 6 Werkzeuge alle ihre Stellen fertig bearbeitet haben: Das
   Symbol für Sauberkeit verschwindet aus der Nahansicht, und am Pferd sind keine Schmutzflecken mehr
   zu sehen. Solange ein Werkzeug nicht fertig ist, bleibt Sauberkeit offen (Regeln 15, 19; Nachweis:
-  Smoke stable-groom.spec.js; die Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
+  Unit-Test `groom.test.js`, „a clean horse: all tools done, no suggestion"; das Ende nach einem ganzen
+  Durchlauf: Smoke „the whole job by tapping …"; die Regel selbst belegen die Unit-Tests der Fachlogik
+  aus STA-002).
 - [x] Alle Körperstellen aus Regel 19 sind in der Nahansicht erreichbar, ohne das Pferd zu drehen,
-  bei Pferd und Pony (Regel 19; Nachweis: Smoke stable-groom.spec.js über spots im Testhaken, bei
-  Pferd und Pony).
+  bei Pferd und Pony (Regel 19; Nachweis: Smoke „every one of the 14 spots is in view and under no button, in box 1 and in
+  box 3" über spots im Testhaken, bei Pferd und Pony; im echten Bild nur so prüfbar).
 
 ### Hufe auskratzen
 - [x] Trifft der Hufkratzer einen Huf, durch einen Strich oder durch Antippen, hebt das Pferd genau
-  diesen Huf (Regel 19; Nachweis: Unit-Test der Huf-Regel mit nachgestellter Szene und Smoke
-  stable-groom.spec.js über den gehobenen Huf in horses im Testhaken).
+  diesen Huf (Regel 19; Nachweis: Unit-Test der Huf-Regel mit nachgestellter Szene
+  (`groom.test.js`, „the hoof": „a tap on a hoof raises it", „a wipe on a hoof raises it when it ends …").
 - [x] Der Huf bleibt zwischen den Strichen gehoben: Das Pferd setzt ihn nicht nach jedem Strich ab,
   auch wenn nach dem Strich Schmutz abfällt und der Stall den neuen Stand zeigt (Regel 19; Nachweis:
-  Unit-Test der Huf-Regel mit nachgestellter Szene und Smoke stable-groom.spec.js über den gehobenen
-  Huf in horses im Testhaken).
+  Unit-Test der Huf-Regel mit nachgestellter Szene (`groom.test.js`, „keeps the hoof over strokes, a drop
+  and reconciled …"; „sets the value only when it changes").
 - [x] Das Pferd setzt den gehobenen Huf wieder ab, sobald das Kind einen anderen Huf auskratzt (dann
   hebt es diesen), ein anderes Werkzeug wählt, die Auswahl schließt oder die Nahansicht verlässt
-  (Regel 19; Nachweis: Unit-Test der Huf-Regel mit nachgestellter Szene und Smoke
-  stable-groom.spec.js über den gehobenen Huf in horses im Testhaken).
+  (Regel 19; Nachweis: Unit-Test der Huf-Regel mit nachgestellter Szene (`groom.test.js`: „another hoof replaces the
+  raised one", „another tool puts the hoof down", „close puts the hoof down …"; Symbol am Huf: Smoke
+  „the hoof pick: the symbol of the game follows the lifted hoof").
 
 ### Dauer
 Annahmen der Rechnung: 2 Sekunden je Strich beim Ziehen, 2 Sekunden je Werkzeug-Wechsel, 1 Sekunde
@@ -342,43 +364,53 @@ den Spielwerten kommen die Striche je Stelle und die Dauer eines Strichs, den da
 - [x] Ein automatischer Durchlauf putzt ein Pferd mit offener Sauberkeit nur mit Antippen
   vollständig. Er tippt jede Stelle erst an, wenn das Spiel die Striche an der vorigen Stelle fertig
   ausgeführt hat (wie ein Kind, das zusieht), und ist so in höchstens 60 Sekunden fertig; danach ist
-  Sauberkeit erfüllt (Regeln 19, 23; Nachweis: Smoke stable-groom.spec.js, Durchlauf mit
-  Zeitmessung).
+  Sauberkeit erfüllt (Regeln 19, 23; Nachweis: Smoke „the whole job by tapping takes at most 60 seconds, the horse is clean at the end"
+  mit Zeitmessung).
 
 ### Sauberes Pferd, letztes Bedürfnis, Decke
 - [x] Ist Sauberkeit nicht offen (zum Beispiel bei einem neuen, noch nie gerittenen Pferd), sind
   alle Werkzeuge wählbar und benutzbar. Das Pferd reagiert dann freundlich (zeigt, dass es schon
-  sauber ist), und kein Bedürfnis ändert sich (Regel 16; Nachweis: Smoke stable-groom.spec.js mit
-  vorbereitetem Spielstand).
+  sauber ist), und kein Bedürfnis ändert sich (Regel 16; Nachweis: Unit-Test `groom.test.js`, „a tap on a clean horse strokes once", und
+  `care.test.js`, „is alreadyClean on a done spot and when grooming is not open").
 - [x] Erfüllt das Putzen das letzte offene Bedürfnis des Pferdes, reagiert es sichtbar zufrieden
   (Ohren entspannt, Schnauben, für einige Sekunden glänzendes Fell, Wiehern), und der
-  Versorgt-Zähler steigt um genau 1 (Regeln 17, 24; Nachweis: Smoke stable-groom.spec.js über den
-  Spielstand; die Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
+  Versorgt-Zähler steigt um genau 1 (Regeln 17, 24; Nachweis: Unit-Test `stable-service.test.js`, „the last open need counts as "cared" and
+  raises the counter by one (A32)" und „reports cared exactly once …"; Zähler im Durchlauf: Smoke „the
+  whole job by tapping …"; die Regel selbst belegen die Unit-Tests der Fachlogik aus STA-002).
 - [x] Trägt das Pferd eine Decke und benutzt das Kind Striegel oder Kardätsche am Pferd (Strich oder
   Antippen), wird die Decke automatisch abgenommen. Das gilt auch, wenn Sauberkeit nicht offen ist
-  (Regeln 16, 22; Nachweis: Smoke stable-groom.spec.js über blanketVisible im Testhaken).
+  (Regeln 16, 22; Nachweis: Unit-Test `care.test.js`, „blanket while grooming" („curry and body take the
+  blanket off, in all three situations"), und `stable-service.test.js`, „blanketRemoved is true when the
+  action took the blanket off").
 - [x] Wurzelbürste, Schwamm, Mähnenkamm und Hufkratzer nehmen die Decke nicht ab; sie wirken an
-  ihren Stellen auch bei aufgelegter Decke (Regeln 19, 22; Nachweis: Smoke stable-groom.spec.js über
-  blanketVisible im Testhaken).
+  ihren Stellen auch bei aufgelegter Decke (Regeln 19, 22; Nachweis: Unit-Test `care.test.js`, „blanket while grooming" („dandy, sponge, comb and
+  hoofPick leave the blanket on, in all three situations")).
 
 ### Stand behalten
 - [x] Jeder Fortschritt ist sofort gespeichert. Schließt das Kind mitten im Putzen die Auswahl,
   verlässt es die Nahansicht oder den Stall oder lädt es die Seite neu, bleibt der erreichte Stand:
   Fertige Werkzeuge zeigen weiter „fertig", fertige Körperstellen bleiben fertig, und der Schmutz
-  sieht aus wie vorher (Regel 32; Nachweis: Smoke stable-groom.spec.js mit Neuladen der Seite).
+  sieht aus wie vorher (Regel 32; Nachweis: Smoke „the state is kept: closing, the aisle and a reload show the same marks, strokes and
+  dirt" mit Neuladen der Seite; Teilstand speichern: Unit-Test `stable-service.test.js`, „a partial
+  grooming progress is saved (A13)").
 - [x] Der Stand gilt je Pferd: Putzen an einem Pferd ändert kein anderes Pferd (Regel 32; Nachweis:
-  Smoke stable-groom.spec.js mit zwei Pferden).
+  Unit-Test `stable-service.test.js`, „grooming one horse leaves the grooming of another horse unchanged";
+  die Marken je Pferd im Bild: Smoke „each horse has its own state: box 3 shows its own marks after box 1
+  was groomed").
 
 ### Texte und Größen
 - [x] Alle Texte der Auswahl und der Reaktionen sind neutral-freundlich, nie traurig, vorwurfsvoll
   oder drängend; es gibt sie auf Deutsch und Englisch (Regel 15, SRT-Regel 6; Nachweis: Unit-Test
-  der i18n-Vollständigkeit und Smoke stable-groom.spec.js).
+  der i18n-Vollständigkeit und `groom.test.js`, „has a name of each tool in German and English, different and
+  without "!"").
 - [x] Die sechs Werkzeug-Buttons sind mindestens 64 × 64 Pixel groß und haben sichtbaren Abstand.
   „Zurück" ist mindestens 44 × 44 Pixel groß und sieht aus wie im übrigen Spiel (Regel 36, SRT-Regel
-  57; Nachweis: Smoke stable-groom.spec.js über buttons im Testhaken).
+  57; Nachweis: Smoke „buttons: sizes, gaps and places at 1024 x 768; Escape closes the selection" über
+  buttons im Testhaken; Maße in px braucht den echten Browser).
 - [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist bei offener Auswahl kein Button verdeckt,
   keiner braucht Scrollen, und keine Körperstelle aus Regel 19 ist von Buttons verdeckt (Regel 36;
-  Nachweis: Smoke stable-groom.spec.js bei 568 × 320 über buttons und spots im Testhaken).
+  Nachweis: Smoke „six buttons fit and nothing is covered (568 x 320)" über buttons und spots im
+  Testhaken).
 
 Nachweise im Einzelnen (STA-019, umgesetzt; umgestellt 2026-12-08): Die Smoke-Datei
 `tests/smoke/stable-groom.spec.js` hat nur noch je einen Test für Maße und Esc der Buttons, das Ende
