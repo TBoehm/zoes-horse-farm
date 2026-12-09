@@ -511,7 +511,7 @@ Gasse:
 - [x] An jeder belegten Box steht ein Schild mit dem Namen ihres Pferdes. Ein Pferd ohne eigenen
   Namen zeigt dort den Vorgabe-Namen der eingestellten Sprache. Nach einer Namensänderung zeigt das
   Schild den neuen Namen (Regel 4; Nachweis: Smoke stable.spec.js und Unit-Test `box-signs.test.js`).
-  (Nachweis: Smoke stable.spec.js „all eight signs sit on their name boards, also after a rename and a language change“ (Lage auf dem Brett), Unit-Tests `box-signs.test.js`, `stable-screen.test.js` („a language change updates the signs and the buttons“); Gate full grün.)
+  (Nachweis: Smoke stable.spec.js „all eight signs sit on their name boards, also after a rename and a language change“ (Lage auf dem Brett), Unit-Tests `box-signs.test.js`, `stable-screen.test.js` („a language change updates the signs and the buttons“, „a rename in the editor shows on the box sign after going back to the aisle“); Gate full grün.)
 - [x] Die zwei Pfeil-Buttons lassen die Kamera zur Nachbarbox in Pfeilrichtung gleiten, auch zu
   freien Boxen; am PC tun das auch die Pfeiltasten links und rechts (Regel 4; Nachweis: Unit-Test `stable-screen.test.js`).
   (Nachweis: Unit-Tests `stable-screen.test.js` („ArrowLeft/ArrowRight on the page and the arrow buttons move box by box“), `stable-hud.test.js` („aisle: the arrow at the end of the row is greyed out“), `stable-flow.test.js` („aisle > arrow at the edges keeps the very same state“); Gate full grün.)

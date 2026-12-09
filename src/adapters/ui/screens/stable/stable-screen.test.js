@@ -462,6 +462,19 @@ describe('the appearance editor in the screen', () => {
     expect(stored()).toBe('Y'.repeat(16));
   });
 
+  it('a rename in the editor shows on the box sign after going back to the aisle', async () => {
+    const s = await inEditor({ stable: singleSave() });
+    const before = s.q('[data-box-sign="1"]').textContent;
+    const field = s.q('[data-field="horseName"]');
+    field.value = 'Donner';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    s.key('Escape');
+    s.key('Escape');
+    expect(s.state().view).toBe('aisle');
+    expect(before).not.toBe('Donner');
+    expect(s.q('[data-box-sign="1"]').textContent).toBe('Donner');
+  });
+
   it('arrows and Enter in the name field stay in the field, Escape leaves the editor', async () => {
     const s = await inEditor({ stable: singleSave() });
     const field = s.q('[data-field="horseName"]');
