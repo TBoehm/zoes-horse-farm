@@ -237,6 +237,7 @@ describe('stableLayout + closeShot: nothing covers the horse, manger, trough or 
     [568, 320, 'editor'],
     [667, 375, 'close'],
     [1024, 768, 'close'],
+    [1024, 768, 'selection'],
     [1280, 800, 'close'],
     [1280, 800, 'selection'],
     [1280, 800, 'editor'],

@@ -55,9 +55,44 @@ export const TOUCH_ROWS = [
   },
 ];
 
+// The section "Stable" (stable rule 37): one row per topic with the symbols of the stable buttons
+// (`icons`, ids of stable-icons.js) and, on the keyboard, key caps in the same form as above.
+const STABLE_ICONS = {
+  boxes: ['prev', 'next'],
+  open: ['action-box'],
+  items: ['hay', 'curry'],
+  pet: ['action-pet'],
+  ride: ['action-ride'],
+};
+
+export const STABLE_KEYBOARD_ROWS = [
+  {
+    id: 'boxes',
+    icons: STABLE_ICONS.boxes,
+    keys: [[key('←'), key('→')]],
+    textKey: 'help.stable.kb.boxes',
+  },
+  { id: 'open', icons: STABLE_ICONS.open, keys: [[key('Enter')]], textKey: 'help.stable.kb.open' },
+  { id: 'items', icons: STABLE_ICONS.items, textKey: 'help.stable.kb.items' },
+  { id: 'pet', icons: STABLE_ICONS.pet, textKey: 'help.stable.kb.pet' },
+  { id: 'ride', icons: STABLE_ICONS.ride, textKey: 'help.stable.ride' },
+];
+
+export const STABLE_TOUCH_ROWS = [
+  { id: 'boxes', icons: STABLE_ICONS.boxes, textKey: 'help.stable.touch.boxes' },
+  { id: 'open', icons: STABLE_ICONS.open, textKey: 'help.stable.touch.open' },
+  { id: 'items', icons: STABLE_ICONS.items, textKey: 'help.stable.touch.items' },
+  { id: 'pet', icons: STABLE_ICONS.pet, textKey: 'help.stable.touch.pet' },
+  { id: 'ride', icons: STABLE_ICONS.ride, textKey: 'help.stable.ride' },
+];
+
 export const HELP_MODES = ['keyboard', 'touch'];
 
 /** The mode shown first: the one that matches the current input (rule 56). */
 export const defaultHelpMode = (touch) => (touch ? 'touch' : 'keyboard');
 
-export const rowsFor = (mode) => (mode === 'touch' ? TOUCH_ROWS : KEYBOARD_ROWS);
+export const rowsFor = (mode, section = 'ride') => {
+  const touch = mode === 'touch';
+  if (section === 'stable') return touch ? STABLE_TOUCH_ROWS : STABLE_KEYBOARD_ROWS;
+  return touch ? TOUCH_ROWS : KEYBOARD_ROWS;
+};

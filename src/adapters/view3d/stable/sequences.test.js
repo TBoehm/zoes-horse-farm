@@ -754,6 +754,61 @@ describe('the follow camera sees the horse (X1)', () => {
   });
 });
 
+describe('the mouth stays in the picture of the follow camera (L5)', () => {
+  const FOV_DEG = 58;
+  const ASPECT = 4 / 3; // the tablet window of 1024 x 768
+
+  /** Is the point inside the picture of the camera (normalised device coordinates within +-1)? */
+  const inPicture = (pose, p) => {
+    const camera = new THREE.PerspectiveCamera(FOV_DEG, ASPECT, 0.1, 100);
+    camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+    camera.lookAt(pose.target.x, pose.target.y, pose.target.z);
+    camera.updateMatrixWorld(true);
+    const ndc = new THREE.Vector3(p.x, p.y, p.z).project(camera);
+    return Math.abs(ndc.x) <= 1 && Math.abs(ndc.y) <= 1 && ndc.z < 1;
+  };
+
+  const mouthShare = (plan, size) => {
+    let seen = 0;
+    let all = 0;
+    for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
+      const sample = sampleWalk(plan, t);
+      const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead);
+      const k = size === 'pony' ? STABLE_LAYOUT.ponyScale : 1;
+      const mouth = {
+        x: sample.x + Math.sin(sample.heading) * 1.1 * k,
+        y: 1.4 * k,
+        z: sample.z + Math.cos(sample.heading) * 1.1 * k,
+      };
+      all += 1;
+      if (inPicture(pose, mouth)) seen += 1;
+    }
+    return seen / all;
+  };
+
+  it('sees a point behind the camera as outside the picture (the check can fail)', () => {
+    const pose = { position: { x: 0, y: 1, z: 0 }, target: { x: 0, y: 1, z: 5 } };
+    expect(inPicture(pose, { x: 0, y: 1, z: 3 })).toBe(true);
+    expect(inPicture(pose, { x: 0, y: 1, z: -3 })).toBe(false);
+    expect(inPicture(pose, { x: 40, y: 1, z: 3 })).toBe(false);
+  });
+
+  it.each(['horse', 'pony'])(
+    'keeps the mouth of the %s in the picture for at least 80 %% of the dry walk and of the wash',
+    (size) => {
+      for (const box of [1, 3, 8]) {
+        expect(
+          mouthShare(dryWalkPlan(box, size), size),
+          `dryWalk box ${box}`,
+        ).toBeGreaterThanOrEqual(0.8);
+        expect(mouthShare(washPlan(box, size), size), `wash box ${box}`).toBeGreaterThanOrEqual(
+          0.8,
+        );
+      }
+    },
+  );
+});
+
 describe('the shadow spot of the led horse (D4)', () => {
   it('lies under the horse, at 0.85 m behind the forefeet, on the floor outside the box', () => {
     const stable = createStableHorses({ level: 'low', bedHeight: () => 0.12 });

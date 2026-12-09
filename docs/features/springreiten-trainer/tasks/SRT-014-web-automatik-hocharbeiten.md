@@ -36,8 +36,7 @@ zusätzlich gesperrte Stufen und den Grund des letzten Wechsels.
 ## Akzeptanzkriterien
 - [x] Erster Start (und neues Wählen von „Automatisch"): Stufe Niedrig (Regel 4). (Nachweis:
   settings-service.test.js › graphics › automatic starts at low, whatever level was set before
-  (rule 4); Smoke-Test: tests/smoke/graphics-upgrade.spec.js › a first start without a saved level
-  is automatic at low)
+  (rule 4); Smoke-Test: settings-schema.test.js › graphics settings fields (rule 4) › first start: automatic, at the lowest level; Smoke-Test: tests/smoke/graphics-scenes.spec.js › S3 (die Engine startet auf der gespeicherten Stufe))
 - [x] Bei ≥ 57 fps im Mittel über 10 s mit kaum langsamen Bildern stuft das Spiel in kleinen
   Schritten hoch, mit mindestens 20 s Abstand nach jeder Anpassung; kein Schritt beginnt in einem
   Sprung (Regel 4). (Nachweis: src/adapters/view3d/quality-upgrade.test.js › 57 fps, 2 % slow

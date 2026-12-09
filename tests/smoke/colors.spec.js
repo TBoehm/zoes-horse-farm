@@ -1,6 +1,12 @@
 // SRT-010 in the browser: button colors follow their meaning (rule 57), read from computed styles
 // on every screen that has buttons.
+// Why not a unit test: only a real browser resolves the CSS cascade to the drawn colors, borders
+// and positions. Which buttons a screen has, which classes they carry and what they mean is
+// unit-tested in the screen tests (settings-screen.test.js, ride-screen.test.js, menu.test.js,
+// courses/screens.test.js, profile/name-prompt.test.js, help/help-panel.test.js) with the shared
+// tests/support/button-roles.js.
 import { expect, test } from '@playwright/test';
+import { drawnRole, MEANING } from '../support/button-roles.js';
 import { openGame, openGameMenu, startFreeRide, webglOrSkip, waitForRide } from './helpers.js';
 
 test.use({ viewport: { width: 640, height: 400 } });
@@ -16,26 +22,6 @@ const FILL = {
 };
 const WHITE = [255, 255, 255];
 
-// What a button means, by its `data-action` (menu entries are always "go on"): the role it must
-// have no matter which class it carries
-const MEANING = {
-  go: 'positive',
-  next: 'positive',
-  again: 'positive',
-  ok: 'positive',
-  resume: 'positive',
-  'help-done': 'positive',
-  back: 'neutral',
-  skip: 'neutral',
-  restart: 'neutral',
-  quit: 'neutral',
-  settings: 'neutral',
-  help: 'neutral',
-  toSelect: 'neutral',
-  'reset-cancel': 'neutral',
-  reset: 'danger',
-  'reset-confirm': 'danger',
-};
 // Only buttons that delete something are red
 const DELETE_BUTTONS = new Set(['reset', 'reset-confirm']);
 
@@ -70,16 +56,6 @@ const collectButtons = (page) =>
       });
   });
 
-/** The role a button is drawn as, from its classes. */
-function drawnRole(button) {
-  const has = (name) => button.classes.includes(name);
-  if (has('btn-danger')) return 'danger';
-  if (has('btn-secondary')) return 'neutral';
-  if (has('btn-choice')) return button.checked === 'true' ? 'choiceOn' : 'choice';
-  if (has('btn-toggle')) return button.checked === 'true' ? 'positive' : 'toggleOff';
-  return 'positive';
-}
-
 // a real red: the red channel dominates both others (terracotta and danger are red, amber is not)
 const isRed = ([r, g, b]) => r > 2 * g && r > 2 * b;
 
@@ -106,13 +82,10 @@ async function expectRoles(page, where, { min = 1 } = {}) {
   return buttons;
 }
 
-const keysOf = (buttons) => buttons.map((b) => b.key);
-
 test.describe('button colors', () => {
   test('main menu: every entry is green, none is red', async ({ page, browserName }) => {
     await openGameMenu(page, test, browserName);
     const buttons = await expectRoles(page, 'menu', { min: 3 });
-    for (const button of buttons) expect(drawnRole(button), button.key).toBe('positive');
     // the first entry as an example: green fill (the white text is checked for every button)
     const [r, g, b] = buttons.find((x) => x.key === 'entry:free').fill;
     expect(g).toBeGreaterThan(r);
@@ -126,10 +99,7 @@ test.describe('button colors', () => {
     await openGameMenu(page, test, browserName);
     await page.locator('[data-entry="settings"]').click();
     await page.locator('[data-action="back"]').waitFor();
-    const buttons = await expectRoles(page, 'settings', { min: 4 });
-    expect(keysOf(buttons)).toContain('back');
-    expect(buttons.some((b) => drawnRole(b) === 'choiceOn')).toBe(true);
-    expect(buttons.some((b) => b.classes.includes('btn-toggle'))).toBe(true);
+    await expectRoles(page, 'settings', { min: 4 });
 
     // restrained: light fill with a visible border in the text color
     const back = page.locator('[data-action="back"]');
@@ -139,11 +109,10 @@ test.describe('button colors', () => {
 
     const reset = page.locator('[data-action="reset"]');
     await reset.scrollIntoViewIfNeeded();
-    expect(keysOf(await expectRoles(page, 'settings'))).toContain('reset');
+    await expectRoles(page, 'settings');
     await reset.click();
     await expect(page.locator('[data-action="reset-confirm"]')).toBeVisible();
     const confirm = await expectRoles(page, 'reset confirmation');
-    expect(keysOf(confirm)).toEqual(expect.arrayContaining(['reset-confirm', 'reset-cancel']));
     // the deleting button is red, "Cancel" is not (and expectRoles saw no other red button)
     const red = confirm.filter((b) => isRed(b.fill)).map((b) => b.key);
     expect(red).toContain('reset-confirm');
@@ -174,8 +143,7 @@ test.describe('button colors', () => {
     await openGame(page);
     await webglOrSkip(page, test, browserName);
     await page.locator('[data-action="skip"]').waitFor();
-    const buttons = await expectRoles(page, 'name question', { min: 2 });
-    expect(keysOf(buttons)).toEqual(expect.arrayContaining(['ok', 'skip']));
+    await expectRoles(page, 'name question', { min: 2 });
   });
 
   test('pause menu: "Resume" is green, the other entries are outlined', async ({
@@ -186,10 +154,7 @@ test.describe('button colors', () => {
     await startFreeRide(page);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => window.__zhfTest.ride().paused);
-    const buttons = await expectRoles(page, 'pause', { min: 5 });
-    expect(keysOf(buttons)).toEqual(
-      expect.arrayContaining(['resume', 'restart', 'quit', 'settings', 'help']),
-    );
+    await expectRoles(page, 'pause', { min: 5 });
   });
 
   test('pre-start card and results screen follow the same colors', async ({
@@ -200,8 +165,7 @@ test.describe('button colors', () => {
     await page.locator('[data-entry="courses"]').click();
     await page.locator('[data-course="1"]').click();
     await page.locator('[data-action="go"]').waitFor();
-    const prestart = await expectRoles(page, 'pre-start', { min: 2 });
-    expect(keysOf(prestart)).toEqual(expect.arrayContaining(['go', 'back']));
+    await expectRoles(page, 'pre-start', { min: 2 });
 
     await page.evaluate((params) => window.__zhfTest.go('results', params), {
       courseId: 1,
@@ -216,8 +180,7 @@ test.describe('button colors', () => {
       awarded: ['clean'],
     });
     await page.locator('.panel-results').waitFor();
-    const results = await expectRoles(page, 'results', { min: 2 });
-    expect(keysOf(results)).toEqual(expect.arrayContaining(['again', 'toSelect']));
+    await expectRoles(page, 'results', { min: 2 });
   });
 
   test('controls help: "Got it" is green, the input type switch is an option group', async ({
@@ -227,12 +190,12 @@ test.describe('button colors', () => {
     await openGameMenu(page, test, browserName);
     await page.locator('[data-entry="help"]').click();
     await page.locator('[data-action="help-done"]').waitFor();
-    const buttons = await expectRoles(page, 'help', { min: 3 });
-    expect(keysOf(buttons)).toContain('help-done');
-    expect(buttons.filter((b) => b.classes.includes('btn-choice'))).toHaveLength(2);
+    await expectRoles(page, 'help', { min: 3 });
   });
 });
 
+// Why not a unit test: the blue of the touch button is a computed style of the real CSS cascade in
+// touch mode (the token contrast is unit-tested in palette.test.js).
 test.describe('touch jump button', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 800, height: 400 }, hasTouch: true, isMobile: true });
 

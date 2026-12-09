@@ -29,8 +29,8 @@ import {
 } from './resilience.js';
 import { createEmitter } from '../../shared/events.js';
 import { createSceneSlot, gpuMemoryOf, measuresRiding, PREPARE, SCENES } from './scene-slot.js';
-import { TUNING } from '../../domain/sim/tuning.js';
 import { createCameraRig } from './camera.js';
+import { frameStep } from './frame-step.js';
 
 // Longest time the frame loop waits for the shaders of a new quality level (or of a restored
 // context) before it draws anyway.
@@ -464,8 +464,7 @@ export function createEngine({ app, settings: settingsService, inputMode }) {
   let last = 0;
   let gameSeconds = 0; // play time: the sum of the simulated (capped) frame steps, for tests
   function loop(time) {
-    const dt = last ? Math.min(TUNING.sim.maxDt, (time - last) / 1000) : 1 / 60;
-    const rawDt = last ? (time - last) / 1000 : 1 / 60;
+    const { dt, rawDt } = frameStep(time, last);
     last = time;
     // shaders are compiling: keep the last picture, do not simulate (no hidden time passes)
     if (gate.blocked) return;

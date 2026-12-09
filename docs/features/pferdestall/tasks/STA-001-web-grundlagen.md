@@ -115,55 +115,36 @@ Namen.
 Sichtbar für das Kind:
 
 - [x] „Mein Pferd" bietet 7 Fellfarben zur Wahl: Fuchs, Brauner, Rappe, Schimmel, Schecke, Falbe,
-  Palomino (Regel 11). (Nachweis: tests/smoke/profile.spec.js › my horse › coat and marking can be
-  changed, are saved and used when riding (7 Buttons in dieser Reihenfolge);
+  Palomino (Regel 11). (Nachweis: src/adapters/ui/screens/stable/appearance-editor.test.js › appearance editor (version "edit") › offers horse and pony, seven coats and four markings with stable ids (7 Buttons; die Reihenfolge belegen die beiden folgenden Tests);
   src/application/horse-service.test.js › appearanceOptions › offers the seven coats in order;
   src/domain/horse/appearance.test.js › horse appearance values › offers the seven coats in order,
   the five original ones first)
 - [x] Falbe und Palomino lassen sich wählen. Das Pferd zeigt die gewählte Fellfarbe sofort in der
   Vorschau und danach beim Reiten im Parcours und im freien Modus (Regel 11, SRT-Regel 43).
-  (Nachweis: tests/smoke/profile.spec.js › my horse › dun and palomino are offered, shown on the
-  horse, saved with every marking and used when riding (Bildprobe der Vorschau; freier Ritt und
-  Parcours 1 starten ohne Fehler); src/adapters/ui/screens/ride-screen.js setzt bei jedem Ritt-Start
+  (Nachweis: tests/smoke/stable.spec.js › "Look/Name" › a change of the coat shows on the horse in the box at once (Bildprobe); src/adapters/ui/screens/ride-screen.test.js › the selected horse in the ride (STA-007, STA-015) › free: the pony has the coat of its box / course: the pony has the coat of its box; src/adapters/ui/screens/ride-screen.js setzt bei jedem Ritt-Start
   das gespeicherte Aussehen am selben Pferd, das auch die Vorschau zeigt; Sichtprüfung an Bildern
   der Vorschau und beider Ritt-Modi aus dem Build)
 - [x] Die Wahl von Falbe oder Palomino ist sofort gespeichert und nach dem Neuladen der Seite noch
-  gewählt (Regel 11, SRT-Regel 45). (Nachweis: tests/smoke/profile.spec.js › my horse › dun and
-  palomino are offered, shown on the horse, saved with every marking and used when riding
-  (Spielstand nach jedem Klick, Auswahl nach Neuladen); src/application/horse-service.test.js ›
-  setAppearance › saves the dun and palomino coats; src/application/settings-schema.test.js › horse
-  section › keeps the dun and palomino coats)
+  gewählt (Regel 11, SRT-Regel 45). (Nachweis: src/adapters/ui/screens/stable/appearance-editor.test.js › appearance editor (version "edit") › saves coat and marking choices on their own (Spielstand nach jedem Klick); tests/smoke/stable-appearance.spec.js › Look/Name after a move-in › a reload with the view open keeps the horse with the last values or the defaults (Auswahl nach Neuladen); src/application/horse-service.test.js › setAppearance › saves the dun and palomino coats; src/application/stable-schema.test.js › migration to version 2 › takes over the %s coat (dun, palomino))
 - [x] Falbe und Palomino sind am Pferd als eigene Fellfarben erkennbar: Sie unterscheiden sich
   sichtbar voneinander und von den fünf bisherigen (Regel 11). (Nachweis:
   src/adapters/view3d/horse/coats.test.js › coat colours and markings › dun and palomino are
   recognisable against every other coat (body or mane/tail clearly differs) / dun is less saturated
   than palomino / applyAppearance sets the palette of every coat (body colour differs per coat);
-  Bildprobe gegen den Rappen im Smoke-Test „my horse › dun and palomino are offered, shown on the
-  horse, saved with every marking and used when riding"; Sichtprüfung an Bildern aller 7 Fellfarben
+  Bildprobe im Smoke-Test „"Look/Name" › a change of the coat shows on the horse in the box at once"; Sichtprüfung an Bildern aller 7 Fellfarben
   aus dem Build)
 - [x] Jedes der vier Kopfabzeichen (keins, Stern, Blesse, Schnippe) lässt sich mit Falbe und mit
-  Palomino kombinieren (Regel 11). (Nachweis: tests/smoke/profile.spec.js › my horse › dun and
-  palomino are offered, shown on the horse, saved with every marking and used when riding (alle 8
-  Kombinationen gespeichert und als gewählt angezeigt); src/adapters/view3d/horse/coats.test.js ›
+  Palomino kombinieren (Regel 11). (Nachweis: src/adapters/ui/screens/stable/appearance-editor.test.js › appearance editor (version "edit") › saves coat and marking choices on their own / appearance editor (front view of the head) › shows the marking %s at once after the choice (none, star, blaze, snip); src/adapters/view3d/horse/coats.test.js ›
   coat colours and markings › markings are clear on dun and palomino)
 - [x] Die Namen der beiden neuen Fellfarben stehen in der Auswahl auf Deutsch und auf Englisch
-  (Regel 11, SRT-Regel 6). (Nachweis: tests/smoke/profile.spec.js › my horse › dun and palomino are
-  offered, shown on the horse, saved with every marking and used when riding (englisch „Dun",
-  „Palomino") und › my horse on a phone (touch mode) › seven coat buttons, each at least 44 x 44;
-  dun and palomino can be tapped and are saved (deutsch „Falbe", „Palomino");
-  src/adapters/ui/i18n/stable.test.js › stable texts (STA-001) › coat and size names)
+  (Regel 11, SRT-Regel 6). (Nachweis: src/adapters/ui/i18n/stable.test.js › stable texts (STA-001) › coat and size names (englisch „Dun", „Palomino"; deutsch „Falbe", „Palomino"))
 - [x] Alle sieben Fellfarben-Buttons sind mindestens 44 × 44 Pixel groß und im Touch-Modus
-  erreichbar (SRT-Regel 10). (Nachweis: tests/smoke/profile.spec.js › my horse on a phone (touch
-  mode) › seven coat buttons, each at least 44 x 44; dun and palomino can be tapped and are saved)
+  erreichbar (SRT-Regel 10). (Nachweis: tests/smoke/stable.spec.js › "Look/Name" › the buttons of "Look/Name" are big enough)
 - [x] Die fünf bisherigen Fellfarben und die vier Kopfabzeichen sehen aus wie vor diesem Ticket;
   ein bestehender Spielstand zeigt sein Pferd unverändert (Regel 11, SRT-Regel 43). (Nachweis:
   src/adapters/view3d/horse/coats.test.js › coat colours and markings › guard: the five original
   coats keep their values; git diff 5b1886e: src/adapters/view3d/horse/coats.js nur ergänzt,
-  material.js und die übrigen Pferde-Dateien unverändert; src/application/settings-schema.test.js ›
-  horse section › guard: the defaults carry no size (the save format is unchanged);
-  tests/smoke/profile.spec.js › my horse › coat and marking can be changed, are saved and used when
-  riding und › delete progress › only in the settings of the main menu, only after confirming, keeps
-  settings and horse)
+  material.js und die übrigen Pferde-Dateien unverändert; src/application/stable-schema.test.js › migration to version 2 › makes the horse of a version 1 save the start horse in box 1 (A1-A3); src/adapters/ui/screens/profile/reset-section.test.js › delete progress section › confirming resets the progress and keeps the settings and the horse)
 
 Daten (noch nicht sichtbar; geprüft wird, was festgelegt ist):
 

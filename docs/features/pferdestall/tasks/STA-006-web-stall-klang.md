@@ -77,12 +77,12 @@ Effekte-Regler.
       `src/adapters/ui/app.js` reicht das Feld im Ereignis `screen` weiter,
       `src/adapters/ui/audio-wiring.js` verdrahtet es.
   - Tests: Unit-Tests der neuen Klänge und der Atmosphäre mit falschem AudioContext (Architektur,
-    Abschnitt „Tests"). Der bestehende Smoke-Test `tests/smoke/audio.spec.js` bleibt grün und prüft
-    zusätzlich, dass kein bestehender Bildschirm die Stall-Atmosphäre verlangt. Der Testzugang
+    Abschnitt „Tests"). Dass kein bestehender Bildschirm die Stall-Atmosphäre verlangt, prüfen
+    seit 2026-12-08 Unit-Tests der Bildschirme (Deskriptor ohne `ambience`), nicht mehr der Smoke. Der Testzugang
     liest den Klang-Zustand schon (`getState()`); `platform/test-hooks.js` und `src/main.js` ändert
     dieses Ticket nicht. Im Browser hörbar geprüft wird die Atmosphäre erst mit dem Stall (Smoke
     von STA-016: Atmosphäre an, Musik aus). Eine eigene Smoke-Datei braucht dieses Ticket nicht;
-    `tests/smoke/audio.spec.js` ändert im Feature Pferdestall nur dieses Ticket (Architektur,
+    `tests/smoke/audio.spec.js` änderte im Feature Pferdestall nur dieses Ticket (Architektur,
     Abschnitt „Tests").
 - Out:
   - Welche Reaktion welches Geräusch auslöst: Die Zuordnung jeder Reaktion zu ihrem Geräusch
@@ -130,7 +130,7 @@ Klänge kommen vom bestehenden Effekte-Regler.
 - [x] Alle neuen Klänge entstehen zur Laufzeit im Spiel; es wird keine Audio-Datei geladen
   (Regel 34, SRT-Regel 2).
   (Nachweis: Smoke `tests/smoke/audio.spec.js` „nothing starts before the first interaction, then
-  the sound is unlocked": keine Audio-Datei angefragt; `git ls-files` enthält keine Audio-Datei;
+  a real click unlocks a running context": keine Audio-Datei angefragt; `git ls-files` enthält keine Audio-Datei;
   `src/adapters/audio/` lädt nichts nach (kein `fetch`, kein `decodeAudioData`), `package.json`
   unverändert)
 - [x] Die neuen Geräusche folgen dem Effekte-Regler: Ein leiserer Regler macht sie leiser. Steht
@@ -149,7 +149,7 @@ Klänge kommen vom bestehenden Effekte-Regler.
   (Nachweis: `src/adapters/audio/audio.test.js` „before unlock": „creates no AudioContext and
   silently ignores all calls" mit allen sieben, „every effect and every gait creates nodes …" nach
   dem Entsperren; Smoke `tests/smoke/audio.spec.js` „nothing starts before the first interaction,
-  then the sound is unlocked")
+  then a real click unlocks a running context")
 
 ### Stall-Atmosphäre
 - [x] Verlangt ein Bildschirm die Stall-Atmosphäre, ist eine Stall-Atmosphäre aus einzelnen, zur
@@ -219,9 +219,14 @@ Klänge kommen vom bestehenden Effekte-Regler.
 - [x] Alle bisherigen Bildschirme klingen wie vorher: Menü-Melodie in den Menüs, auf der
   Vorstart-Karte und in der Ergebnisanzeige, keine Musik beim Reiten und im Pausemenü. Noch kein
   Bildschirm spielt die Stall-Atmosphäre (SRT-Regel 51).
-  (Nachweis: Smoke `tests/smoke/audio.spec.js` „music in the menus, none in the free ride, the pause
-  menu or its settings", „music is also wanted on the pre-start card, none in the pre-start ride",
-  „no existing screen asks for the stable ambience"; `src/adapters/ui/music-gate.test.js`: die fünf
+  (Nachweis: Unit-Tests der Bildschirm-Deskriptoren, jeweils Musik wie bisher und kein `ambience`:
+  `src/adapters/ui/menu.test.js` („menu: music, ambience and button colors"),
+  `settings-screen-rules.test.js` („music and the pause menu"), `screens/ride-screen-rules.test.js` („wants no
+  music and no ambience"), `screens/courses/screens.test.js` (Auswahl, Vorstart, Ergebnisse),
+  `screens/profile/name-prompt.test.js`, `screens/profile/badges-screen.test.js`,
+  `screens/controls-help.test.js`; `src/adapters/ui/audio-wiring.test.js` („a screen with neither
+  switches both off"); der frühere Smoke zu diesen Fällen entfiel am 2026-12-08;
+  `src/adapters/ui/music-gate.test.js`: die fünf
   bisherigen Tests unverändert grün (auch Ergebnisanzeige mit Verzögerung); kein
   Bildschirm-Deskriptor geändert: `git diff c13700f -- src/adapters/ui/screens
   src/adapters/ui/menu.js src/main.js` ist leer)

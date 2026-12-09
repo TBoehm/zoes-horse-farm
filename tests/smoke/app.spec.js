@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { hasWebGL, openMenu, watchPage, webglOrSkip } from './helpers.js';
 
+// Why these are browser tests (a unit test cannot prove them): the real boot of the built app with
+// a real WebGL context, the network and the console; the real localStorage, sessionStorage and
+// history across a page reload; the build version injected by vite; real touch-device emulation
+// and viewport changes; the real service worker. Rules, texts, the screens' own flows and the
+// manifest fields are unit-tested (settings-screen.test.js, notices.test.js, webgl.test.js,
+// main.test.js, local-store.test.js, tests/build/pwa-manifest.test.js).
+
+// Real boot of the built app: WebGL context, console errors, network requests.
 test('page loads, main menu appears, no errors, no forbidden files', async ({
   page,
   browserName,
@@ -24,23 +32,20 @@ test('page loads, main menu appears, no errors, no forbidden files', async ({
   expect(watch.forbidden).toEqual([]);
 });
 
-test('switching the language takes effect immediately and persists after a reload', async ({
-  page,
-  browserName,
-}) => {
+// Why not a unit test: the saved language has to survive a real reload and be applied by the boot
+// of the built app (the immediate re-render is unit-tested in settings-screen.test.js).
+test('the chosen language is still there after a reload', async ({ page, browserName }) => {
   await page.goto('./');
   await webglOrSkip(page, test, browserName);
   await openMenu(page);
   await page.click('[data-entry="settings"]');
   await page.click('[data-name="lang"][data-value="en"]');
-  await expect(page.locator('.panel-settings h2')).toHaveText('Settings');
   await page.reload();
   await expect(page.locator('[data-entry="settings"]')).toHaveText('Settings');
-  await page.click('[data-entry="settings"]');
-  await page.click('[data-name="lang"][data-value="de"]');
-  await expect(page.locator('.panel-settings h2')).toHaveText('Einstellungen');
 });
 
+// Why not a unit test: the version string is injected by the real vite build, and the line has to
+// scroll into the real viewport (the format is unit-tested in tests/build/app-version.test.js).
 test('the settings show the build version at the bottom (rule 58)', async ({
   page,
   browserName,
@@ -55,19 +60,8 @@ test('the settings show the build version at the bottom (rule 58)', async ({
   await expect(line).toBeInViewport();
 });
 
-test('without WebGL only the notice appears instead of the app', async ({ page }) => {
-  await page.addInitScript(() => {
-    const orig = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
-      if (/webgl/.test(type)) return null;
-      return orig.call(this, type, ...rest);
-    };
-  });
-  await page.goto('./');
-  await expect(page.locator('[data-notice="no3d"]')).toBeVisible();
-  await expect(page.locator('[data-screen="menu"]')).toHaveCount(0);
-});
-
+// Why not a unit test: real touch-device emulation (touch points, pointer media queries) and a real
+// viewport change; the notice logic is unit-tested in notices.test.js.
 test.describe('touch device in portrait', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true });
   test('shows the rotate notice', async ({ page, browserName }) => {
@@ -80,14 +74,9 @@ test.describe('touch device in portrait', { tag: '@variant' }, () => {
   });
 });
 
-test('desktop in portrait shows no rotate notice', async ({ page, browserName }) => {
-  await page.setViewportSize({ width: 500, height: 900 });
-  await page.goto('./');
-  await webglOrSkip(page, test, browserName);
-  await openMenu(page);
-  await expect(page.locator('[data-notice="rotate"]')).toBeHidden();
-});
-
+// Why not a unit test: the "once per session" marker has to survive a real page reload, in
+// sessionStorage and, without any storage, in history.state. The notice itself, its dismiss button
+// and the usable app are unit-tested (notices.test.js, local-store.test.js).
 for (const variant of ['localStorage', 'both storages']) {
   test(`saving blocked (${variant}): notice once per session, app usable`, async ({
     page,
@@ -105,10 +94,6 @@ for (const variant of ['localStorage', 'both storages']) {
     await page.goto('./');
     await webglOrSkip(page, test, browserName);
     await expect(page.locator('[data-notice="save"]')).toBeVisible();
-    await page.click('[data-notice="save"] button');
-    await openMenu(page);
-    await page.click('[data-entry="settings"]');
-    await expect(page.locator('.panel-settings')).toBeVisible();
     // A reload is not a new session (rule 46)
     await page.reload();
     await page.locator('[data-screen="menu"], [data-screen="namePrompt"]').first().waitFor();
@@ -116,14 +101,15 @@ for (const variant of ['localStorage', 'both storages']) {
   });
 }
 
+// Why not a unit test: the built page has to link a manifest that is really served, and the real
+// service worker has to register (the manifest fields are unit-tested in
+// tests/build/pwa-manifest.test.js).
 test('PWA: manifest and service worker present', async ({ page }) => {
   await page.goto('./');
   const manifestHref = await page.getAttribute('link[rel="manifest"]', 'href');
   expect(manifestHref).toBeTruthy();
   const res = await page.request.get(new URL(manifestHref, page.url()).toString());
-  const manifest = await res.json();
-  expect(manifest.icons.some((i) => i.sizes === '512x512')).toBe(true);
-  expect(manifest.display).toBe('standalone');
+  expect(res.ok()).toBe(true);
   const hasSw = await page.evaluate(async () => {
     const reg = await navigator.serviceWorker.ready;
     return Boolean(reg.active);

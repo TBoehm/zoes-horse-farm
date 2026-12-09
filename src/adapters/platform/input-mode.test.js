@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyDevice, createInputMode } from './input-mode.js';
+import { classifyDevice, createInputMode, detectDevice, isPortrait } from './input-mode.js';
 import { GAME_KEYS } from './game-keys.js';
 
 /** Minimal event target: keeps the listeners and lets the tests dispatch events. */
@@ -105,5 +105,42 @@ describe('shared game keys', () => {
     expect(GAME_KEYS.has('KeyW')).toBe(true);
     expect(GAME_KEYS.has('ArrowLeft')).toBe(true);
     expect(GAME_KEYS.has('KeyX')).toBe(false);
+  });
+});
+
+describe('detectDevice with a browser window (rule 11)', () => {
+  const win = ({ maxTouchPoints = 0, touchEvents = false, fine = true } = {}) => {
+    const w = {
+      navigator: { maxTouchPoints },
+      matchMedia: () => ({ matches: fine }),
+    };
+    if (touchEvents) w.ontouchstart = null;
+    return w;
+  };
+
+  it('a desktop without touch is a keyboard device', () => {
+    expect(detectDevice(win())).toBe('keyboard');
+  });
+
+  it('touch points without a fine pointer: touch; with one: hybrid', () => {
+    expect(detectDevice(win({ maxTouchPoints: 5, fine: false }))).toBe('touch');
+    expect(detectDevice(win({ maxTouchPoints: 5, fine: true }))).toBe('hybrid');
+    expect(detectDevice(win({ touchEvents: true, fine: false }))).toBe('touch');
+  });
+
+  it('a broken matchMedia counts as no fine pointer', () => {
+    const w = win({ maxTouchPoints: 1 });
+    w.matchMedia = () => {
+      throw new Error('no');
+    };
+    expect(detectDevice(w)).toBe('touch');
+  });
+});
+
+describe('isPortrait', () => {
+  it('is true only when the window is taller than wide', () => {
+    expect(isPortrait({ innerWidth: 500, innerHeight: 900 })).toBe(true);
+    expect(isPortrait({ innerWidth: 900, innerHeight: 500 })).toBe(false);
+    expect(isPortrait({ innerWidth: 500, innerHeight: 500 })).toBe(false);
   });
 });

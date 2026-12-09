@@ -47,7 +47,8 @@ import { createStableHud, layoutViewOf } from './stable-hud.js';
 import { createStableHelp } from './stable-help.js';
 import { stableLayout } from './stable-layout.js';
 import { createPlaces } from './stable-places.js';
-import { isFoodPress, pickQuery, pointerAction } from './stable-pointer.js';
+import { gestureRoute, isFoodPress, pickQuery, pointerAction } from './stable-pointer.js';
+import { stableKeyEvent } from './stable-keys.js';
 
 /** How long the speech bubble of a reaction stays (seconds); a display value of this screen. */
 const BUBBLE_VISIBLE_S = 2.5;
@@ -413,11 +414,12 @@ export function createStableScreen(ctx, params = {}) {
   const gesture = { on: (type, fn) => gestureOut.on(type, fn) };
 
   function onGesture(type, event) {
-    if (!inputOn() || state?.view !== 'close' || state.run !== null) return;
-    if (state.held === 'hand') {
+    if (!inputOn()) return;
+    const route = gestureRoute(state);
+    if (route === 'hand') {
       const action = pointerAction(state, { type }, event.target, { busy: Boolean(care.busy) });
       if (action) petAt(action.point, action.strokes);
-    } else if (state.selection !== null) {
+    } else if (route === 'selection') {
       gestureOut.emit(type, event);
     }
   }
@@ -469,20 +471,14 @@ export function createStableScreen(ctx, params = {}) {
 
   function onKey(e) {
     if (app.current !== 'stable' || !ready || left || veilOn || lost.shown || e.repeat) return;
-    const typing = e.target instanceof Element && e.target.closest(TYPING);
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      send({ type: 'back' });
-    } else if (typing) {
-      // arrows and Enter belong to the field
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-      e.preventDefault();
-      send({ type: 'arrow', dir: e.key === 'ArrowLeft' ? -1 : 1 });
-    } else if (e.key === 'Enter') {
-      // on a button Enter presses the button (a second event would fire it twice)
-      if (e.target instanceof Element && e.target.closest('button')) return;
-      send({ type: 'enter' });
-    }
+    const element = e.target instanceof Element ? e.target : null;
+    const event = stableKeyEvent(e.key, {
+      typing: Boolean(element?.closest(TYPING)),
+      onButton: Boolean(element?.closest('button')),
+    });
+    if (!event) return;
+    if (event.type !== 'enter') e.preventDefault();
+    send(event);
   }
   window.addEventListener('keydown', onKey);
   const onResize = () => present();
@@ -550,6 +546,7 @@ export function createStableScreen(ctx, params = {}) {
       leaveStable,
       app,
       settings,
+      inputMode: ctx.inputMode,
       t,
       h,
     };

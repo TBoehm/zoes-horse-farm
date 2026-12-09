@@ -1,13 +1,14 @@
-// SRT-002 and SRT-003 in the browser: free riding, gaits, camera, pause, graphics, touch controls,
-// jumping and the jump counter. The tests read the state through the hook `window.__zhfTest`;
+// SRT-002 and SRT-003 in the browser: only what no unit test can prove (real WebGL picture, real
+// keyboard focus and keys, real touch, layout in px, several screens end to end, save and reload).
+// The riding rules, the pause menu flow, the camera toggle and the settings are unit tests:
+// src/adapters/ui/screens/ride-screen.test.js, src/adapters/ui/settings-screen.test.js,
+// src/application/*.test.js. The tests read the state through the hook `window.__zhfTest`;
 // time-based waits are replaced by "wait for state" (the software renderer of CI is slow).
 import { expect, test } from '@playwright/test';
 import {
   canvasScreenshotSize,
   createFinger,
-  createKeys,
   jumpOverCross,
-  NAMED,
   openGameMenu,
   rideState,
   screenName,
@@ -21,19 +22,14 @@ import {
 test.use({ viewport: { width: 640, height: 400 } });
 
 test.describe('free riding (SRT-002)', () => {
+  // Why not a unit test: the real WebGL picture (pixels), the real console and the real network.
   test('starts, renders a non-blank 3D scene without console errors or asset files', async ({
     page,
     browserName,
   }) => {
     const watch = watchPage(page);
     await openGameMenu(page, test, browserName);
-    const ride = await startFreeRide(page);
-    // standing at the start in a halt, default look: bay with star (rule 43)
-    expect(ride.horse).toMatchObject({ gait: 'halt', speed: 0, gallop: false });
-    expect((await storeSection(page, 'stable')).horses[1]).toMatchObject({
-      coat: 'bay',
-      marking: 'star',
-    });
+    await startFreeRide(page);
     // a few frames later the canvas shows a real scene, not one flat colour
     await page.waitForFunction(
       () => document.querySelector('canvas.scene-canvas')?.clientWidth > 0,
@@ -44,133 +40,8 @@ test.describe('free riding (SRT-002)', () => {
     expect(watch.forbidden).toEqual([]);
   });
 
-  test('W raises the speed, Shift gives canter, the horse moves', async ({ page, browserName }) => {
-    await openGameMenu(page, test, browserName);
-    const start = await startFreeRide(page);
-    const keys = createKeys(page);
-    await keys.set('w', true);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.gait === 'trot');
-    await keys.set('Shift', true);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.gait === 'canter');
-    const canter = await rideState(page);
-    expect(canter.horse.gallop).toBe(true);
-    expect(canter.horse.z).toBeGreaterThan(start.horse.z);
-    // the 3D horse stands where the simulation puts it
-    expect(canter.horsePosition[2]).toBeCloseTo(canter.horse.z, 0);
-    await keys.releaseAll();
-  });
-
-  test('the fence stops the horse head-on: halt, gallop off', async ({ page, browserName }) => {
-    await openGameMenu(page, test, browserName);
-    await startFreeRide(page);
-    const keys = createKeys(page);
-    await keys.set('w', true);
-    await keys.set('Shift', true);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.z > 30, null, { polling: 100 });
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.gait === 'halt', null, {
-      polling: 100,
-    });
-    const { horse } = await rideState(page);
-    expect(horse.z).toBeLessThanOrEqual(35);
-    expect(horse.gallop).toBe(false);
-    // Shift is still held: the canter only starts again after pressing it anew
-    await page.evaluate(
-      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
-    );
-    expect((await rideState(page)).horse.gait).toBe('halt');
-    // Turn away from the fence on the spot (W released), Shift still held ...
-    await keys.set('w', false);
-    await keys.set('a', true);
-    await page.waitForFunction(() => Math.cos(window.__zhfTest.ride().horse.heading) < -0.7, null, {
-      polling: 50,
-    });
-    await keys.set('a', false);
-    // ... trotting off does not start the canter: the old Shift press is used up ...
-    await keys.set('w', true);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.gait === 'trot', null, {
-      polling: 50,
-    });
-    await page.evaluate(
-      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
-    );
-    const trotting = (await rideState(page)).horse;
-    expect(trotting.gallop).toBe(false);
-    expect(trotting.gait).not.toBe('canter');
-    // ... only releasing and pressing Shift again does
-    await keys.set('Shift', false);
-    await keys.set('Shift', true);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.gait === 'canter', null, {
-      polling: 50,
-    });
-    expect((await rideState(page)).horse.gallop).toBe(true);
-    await keys.releaseAll();
-  });
-
-  test('A and D turn the horse on the spot', async ({ page, browserName }) => {
-    await openGameMenu(page, test, browserName);
-    await startFreeRide(page);
-    const keys = createKeys(page);
-    await keys.set('a', true);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.heading > 0.2);
-    await keys.set('a', false);
-    await keys.set('d', true);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.heading < 0);
-    await keys.releaseAll();
-    expect((await rideState(page)).horse.speed).toBe(0);
-  });
-
-  test('S from halt reins the horse back after a short pause; releasing S stops it', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName);
-    const start = await startFreeRide(page);
-    expect(start.horse.speed).toBe(0);
-    const keys = createKeys(page);
-    await keys.set('s', true);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.gait === 'back');
-    const backing = await rideState(page);
-    expect(backing.horse.speed).toBeLessThan(0);
-    await keys.set('s', false);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.speed === 0);
-    const stopped = await rideState(page);
-    expect(stopped.horse.gait).toBe('halt');
-    await keys.releaseAll();
-  });
-
-  test('Esc pauses: the horse stands still, the pause menu offers four actions', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName);
-    await startFreeRide(page);
-    const keys = createKeys(page);
-    await keys.set('w', true);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.speed > 1);
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => window.__zhfTest.ride().paused);
-    await keys.releaseAll();
-    // the "Reload" button exists only while a lost WebGL context does not come back
-    await expect(page.locator('[data-overlay="pause"] [data-action]:visible')).toHaveCount(6);
-    // the pause menu is a modal dialog with a name
-    const dialog = page.locator('[data-overlay="pause"]');
-    await expect(dialog).toHaveAttribute('role', 'dialog');
-    await expect(dialog).toHaveAttribute('aria-modal', 'true');
-    await expect(dialog).toHaveAttribute('aria-labelledby', 'ride-pause-title');
-    const before = await rideState(page);
-    // a few frames pass while paused; nothing moves
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-    );
-    const after = await rideState(page);
-    expect(after.horse.z).toBe(before.horse.z);
-    expect(after.horse.x).toBe(before.horse.x);
-    // "Continue" keeps going with the previous speed
-    await page.locator('[data-action="resume"]').click();
-    await page.waitForFunction(() => !window.__zhfTest.ride().paused);
-    expect((await rideState(page)).horse.speed).toBeGreaterThan(0.5);
-  });
-
+  // Why not a unit test: real keyboard focus (focus in the dialog, Tab navigation, Space on a
+  // focused button is the browser's own click) and which pause buttons are visible under the CSS.
   test('pause menu: Esc continues, Tab stays inside, Space presses the focused button', async ({
     page,
     browserName,
@@ -179,6 +50,8 @@ test.describe('free riding (SRT-002)', () => {
     await startFreeRide(page);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => window.__zhfTest.ride().paused);
+    // the "Reload" button exists only while a lost WebGL context does not come back
+    await expect(page.locator('[data-overlay="pause"] [data-action]:visible')).toHaveCount(6);
     await expect(page.locator('[data-action="resume"]')).toBeFocused();
     // Tab never leaves the buttons of the dialog
     for (let i = 0; i < 6; i += 1) await page.keyboard.press('Tab');
@@ -194,51 +67,26 @@ test.describe('free riding (SRT-002)', () => {
     await expect(page.locator('[data-action="resume"]')).toBeFocused();
     await page.keyboard.press('Space');
     await page.waitForFunction(() => !window.__zhfTest.ride().paused);
-    // while the ride is paused (and in the settings on top of it) keys do nothing in the game
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => window.__zhfTest.ride().paused);
-    await page.locator('[data-action="settings"]').click();
-    await expect(page.locator('.panel-settings')).toBeVisible();
-    await page.keyboard.down('w');
-    await page.keyboard.down('ArrowLeft');
-    await page.keyboard.up('ArrowLeft');
-    await page.keyboard.up('w');
-    await page.locator('.panel-settings [data-action="back"]').click();
-    expect((await rideState(page)).horse.speed).toBe(0);
   });
 
-  test('pause menu: restart puts the horse back, "to menu" leaves, settings keep the pause', async ({
-    page,
-    browserName,
-  }) => {
+  // Why not a unit test: several screens through the real app and main.js (settings pushed over the
+  // paused ride, back to a visible pause menu, the real menu screen after "to menu").
+  test('pause menu: settings keep the pause, "to menu" leaves', async ({ page, browserName }) => {
     await openGameMenu(page, test, browserName);
-    const start = await startFreeRide(page);
-    const keys = createKeys(page);
-    await keys.set('w', true);
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.z > -25);
-    await keys.releaseAll();
+    await startFreeRide(page);
     await page.keyboard.press('Escape');
     await page.locator('[data-action="settings"]').click();
     await expect(page.locator('.panel-settings')).toBeVisible();
-    // from the pause menu there is no "delete progress" (SRT-005)
-    await expect(page.locator('[data-action="reset"]')).toHaveCount(0);
     await page.locator('.panel-settings [data-action="back"]').click();
     await expect(page.locator('[data-overlay="pause"]')).toBeVisible();
-    await page.locator('[data-action="restart"]').click();
-    await page.waitForFunction(() => window.__zhfTest.ride().horse.speed === 0);
-    const restarted = await rideState(page);
-    expect(restarted).toMatchObject({ paused: false });
-    expect(restarted.horse).toMatchObject({ x: start.horse.x, z: start.horse.z, gait: 'halt' });
-    await page.keyboard.press('Escape');
     await page.locator('[data-action="quit"]').click();
     await expect(page.locator('[data-screen="menu"]')).toBeVisible();
     expect(await screenName(page)).toBe('menu');
   });
 
-  test('C toggles the camera, the choice survives a reload, settings have no camera choice', async ({
-    page,
-    browserName,
-  }) => {
+  // Why not a unit test: the real "c" key and the saved camera in real localStorage across a real
+  // reload (the toggle itself is in ride-screen.test.js).
+  test('C toggles the camera and the choice survives a reload', async ({ page, browserName }) => {
     await openGameMenu(page, test, browserName);
     expect((await startFreeRide(page)).cameraMode).toBe('follow');
     await page.keyboard.press('c');
@@ -247,27 +95,16 @@ test.describe('free riding (SRT-002)', () => {
     await page.reload();
     await page.locator('[data-entry="free"]').click();
     expect((await waitForRide(page)).cameraMode).toBe('rider');
-    await page.keyboard.press('c');
-    await page.waitForFunction(() => window.__zhfTest.ride().cameraMode === 'follow');
-    await page.keyboard.press('Escape');
-    await page.locator('[data-action="settings"]').click();
-    await expect(page.locator('[data-name="camera"]')).toHaveCount(0);
   });
 
-  test('the graphics setting offers automatic and three levels and applies the choice', async ({
+  // Why not a unit test: the real engine (WebGL) runs the ride at the chosen level, and a real
+  // reload keeps the manual level (the crash guard of the real page lifecycle does not lower it).
+  test('the graphics choice is applied in the ride and kept after a reload', async ({
     page,
     browserName,
   }) => {
     await openGameMenu(page, test, browserName);
-    // first start: automatic, at the lowest level (rule 4, SRT-014)
-    const first = await storeSection(page, 'settings');
     await page.locator('[data-entry="settings"]').click();
-    await expect(page.locator('[data-name="graphics"]')).toHaveCount(4);
-    await expect(page.locator('[data-name="graphics"][data-value="auto"]')).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
-    expect(first).toMatchObject({ graphicsAuto: true, graphicsLevel: 'low' });
     // a manual choice is saved, automatic is off, and it is used in the ride
     await page.locator('[data-name="graphics"][data-value="medium"]').click();
     expect(await storeSection(page, 'settings')).toMatchObject({
@@ -282,41 +119,12 @@ test.describe('free riding (SRT-002)', () => {
       graphicsLevel: 'medium',
     });
   });
-
-  test('invalid saved graphics and camera values fall back without a crash', async ({
-    page,
-    browserName,
-  }) => {
-    const watch = watchPage(page);
-    await openGameMenu(page, test, browserName, {
-      save: {
-        ...NAMED,
-        settings: { graphicsLevel: 'ultra', graphicsAuto: 'maybe', camera: 'sideways' },
-      },
-    });
-    await startFreeRide(page);
-    const settings = await storeSection(page, 'settings');
-    expect(settings.camera).toBe('follow');
-    expect(settings.graphicsAuto).toBe(true);
-    expect(settings.graphicsLevel).toBe('low'); // an invalid level falls back to the start level
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('a first start without a graphics level in the save starts at low', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName, {
-      save: { ...NAMED, settings: { lang: 'de' } },
-    });
-    await startFreeRide(page);
-    expect((await storeSection(page, 'settings')).graphicsLevel).toBe('low');
-  });
 });
 
 test.describe('touch controls (SRT-002)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 900, height: 420 }, hasTouch: true, isMobile: true });
 
+  // Why not a unit test: sizes in px at a real viewport and real taps that reach each button.
   test('joystick, gallop, jump, pause and camera are visible and at least 44x44 px', async ({
     page,
     browserName,
@@ -352,6 +160,8 @@ test.describe('touch controls (SRT-002)', { tag: '@variant' }, () => {
     await page.waitForFunction(() => window.__zhfTest.ride().cameraMode === 'rider');
   });
 
+  // Why not a unit test: a real touch drag through nipplejs (force and angle from real pointer
+  // events and the element geometry) and the real "end" event on release.
   test('dragging the joystick rides: speed rises, the horse turns, no page errors', async ({
     page,
     browserName,
@@ -399,20 +209,11 @@ test.describe('touch controls (SRT-002)', { tag: '@variant' }, () => {
     const later = await rideState(page);
     expect(Math.abs(later.horse.heading - released.horse.heading)).toBeLessThan(0.03);
     expect(Math.abs(later.horse.speed - released.horse.speed)).toBeLessThan(0.3);
-
-    // pulling the stick down brakes
-    await finger.down(cx, cy);
-    await finger.move(cx, cy + 20);
-    await finger.move(cx, cy + 60);
-    await page.waitForFunction(
-      (before) => window.__zhfTest.ride().horse.speed < before - 0.3,
-      later.horse.speed,
-      { polling: 100 },
-    );
-    await finger.up();
     expect(watch.errors).toEqual([]);
   });
 
+  // Why not a unit test: a real downward touch drag (the angle convention of nipplejs) reaching
+  // the simulation as rein-back; the mapping itself is in joystick-mapping.test.js.
   test('dragging the joystick straight down from halt reins the horse back', async ({
     page,
     browserName,
@@ -444,6 +245,9 @@ test.describe('touch controls (SRT-002)', { tag: '@variant' }, () => {
     expect(watch.errors).toEqual([]);
   });
 
+  // Why not a unit test: a real viewport change fires resize, the notice is visible under the real
+  // CSS, and main.js wires the notice to the pause (notices.test.js and ride-screen.test.js cover
+  // the parts).
   test('turning to portrait pauses the ride and shows the rotate notice', async ({
     page,
     browserName,
@@ -457,12 +261,9 @@ test.describe('touch controls (SRT-002)', { tag: '@variant' }, () => {
     await page.waitForFunction(() => window.__zhfTest.ride().paused);
     await page.setViewportSize({ width: 900, height: 420 });
     await expect(page.locator('[data-notice="rotate"]')).toBeHidden();
-    // still paused until "Continue"
-    expect((await rideState(page)).paused).toBe(true);
-    await page.locator('[data-action="resume"]').tap();
-    await page.waitForFunction(() => !window.__zhfTest.ride().paused);
   });
 
+  // Why not a unit test: button heights and positions in px at a real viewport.
   test('menus fit the low landscape screen and every button is at least 44 px high', async ({
     page,
     browserName,
@@ -484,6 +285,7 @@ test.describe('touch controls (SRT-002)', { tag: '@variant' }, () => {
 });
 
 test.describe('no touch controls without touch mode', () => {
+  // Why not a unit test: computed visibility under the real CSS (.touch-controls[hidden]).
   test('the desktop ride has no touch controls, only the pause hint', async ({
     page,
     browserName,
@@ -496,22 +298,15 @@ test.describe('no touch controls without touch mode', () => {
 });
 
 test.describe('jumping in free mode (SRT-003)', () => {
-  test('a jump over the cross counts once and is saved at once; the aid is shown', async ({
-    page,
-    browserName,
-  }) => {
+  // Why not a unit test: a real keyboard ride over the cross end to end, and the jump in real
+  // localStorage at once and after a real reload (the counting is in ride-session.test.js).
+  test('a jump over the cross counts once and is saved at once', async ({ page, browserName }) => {
     test.setTimeout(150_000);
     await openGameMenu(page, test, browserName);
-    const ride = await startFreeRide(page);
-    // the free-mode layout has all four kinds, undirected, and the aid is on by default (rule 42)
-    const kinds = ride.obstacles.flatMap((o) => o.elements.map((e) => e.kind));
-    expect(new Set(kinds)).toEqual(new Set(['cross', 'vertical', 'oxer']));
-    expect(ride.obstacles.some((o) => o.elements.length === 2)).toBe(true);
-    expect(ride.obstacles.every((o) => o.number === null && !o.directed)).toBe(true);
+    await startFreeRide(page);
     expect((await storeSection(page, 'progress')).jumps).toBe(0);
 
-    const { sawAid } = await jumpOverCross(page);
-    expect(sawAid).toBe(true);
+    await jumpOverCross(page);
     // the jump is counted and saved immediately (also visible after a reload)
     await expect.poll(async () => (await storeSection(page, 'progress')).jumps).toBe(1);
     const saved = await page.evaluate(
@@ -522,22 +317,6 @@ test.describe('jumping in free mode (SRT-003)', () => {
     await page.reload();
     await page.locator('[data-screen="menu"]').waitFor();
     expect((await storeSection(page, 'progress')).jumps).toBe(1);
-  });
-
-  test('both jump-aid settings are offered and kept after a reload', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName);
-    expect(await storeSection(page, 'settings')).toMatchObject({ aidFree: true, aidCourse: false });
-    await page.locator('[data-entry="settings"]').click();
-    await page.locator('[data-name="aidFree"]').click();
-    await page.locator('[data-name="aidCourse"]').click();
-    await page.reload();
-    expect(await storeSection(page, 'settings')).toMatchObject({ aidFree: false, aidCourse: true });
-    await page.locator('[data-entry="settings"]').click();
-    await expect(page.locator('[data-name="aidFree"]')).toHaveAttribute('aria-checked', 'false');
-    await expect(page.locator('[data-name="aidCourse"]')).toHaveAttribute('aria-checked', 'true');
   });
 });
 
@@ -584,35 +363,28 @@ test.describe('the selected horse in the ride (STA-007)', () => {
         }),
     );
 
-  async function rideBrightness(page, browserName, selectedBox, mode) {
+  async function rideBrightness(page, browserName, selectedBox) {
     await openGameMenu(page, test, browserName, { save: stableSave(selectedBox) });
-    if (mode === 'free') {
-      await startFreeRide(page);
-    } else {
-      await page.locator('[data-entry="courses"]').click();
-      await page.locator('[data-course="1"]').click();
-      await page.locator('[data-action="go"]').click();
-      await waitForRide(page, 'course');
-    }
+    await startFreeRide(page);
     // the horse stands at the start; the mean of a few frames smooths the camera sway
     let sum = 0;
     for (let i = 0; i < 4; i++) sum += await horseBrightness(page);
     return sum / 4;
   }
 
-  for (const mode of ['free', 'course']) {
-    test(`${mode}: the grey horse of box 4 is much brighter than the black horse of box 3`, async ({
-      page,
-      browser,
-      browserName,
-    }) => {
-      const grey = await rideBrightness(page, browserName, 4, mode);
-      // its own context: the save game of the first page must not be seen
-      const other = await browser.newContext({ viewport: { width: 640, height: 400 } });
-      const black = await rideBrightness(await other.newPage(), browserName, 3, mode);
-      await other.close();
-      expect(grey).toBeGreaterThan(0.45);
-      expect(black).toBeLessThan(0.35);
-    });
-  }
+  // Why not a unit test: the coat of the horse in the real WebGL picture (pixels). That the course
+  // ride gives the horse the same look is in ride-screen.test.js.
+  test('free: the grey horse of box 4 is much brighter than the black horse of box 3', async ({
+    page,
+    browser,
+    browserName,
+  }) => {
+    const grey = await rideBrightness(page, browserName, 4);
+    // its own context: the save game of the first page must not be seen
+    const other = await browser.newContext({ viewport: { width: 640, height: 400 } });
+    const black = await rideBrightness(await other.newPage(), browserName, 3);
+    await other.close();
+    expect(grey).toBeGreaterThan(0.45);
+    expect(black).toBeLessThan(0.35);
+  });
 });

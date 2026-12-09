@@ -1,7 +1,7 @@
 ---
 id: STA-023
 title: Stall-Tipps – eigener Abschnitt, ?-Button, Umschalter
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -200,133 +200,119 @@ Jedes Kriterium nennt seinen Nachweis (Review-Runde 2 der Umplanung, 2026-12-06)
 lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich dazu.
 
 ### Abschnitt „Stall"
-- [ ] Die Bedienungs-Tipps haben einen eigenen Abschnitt „Stall". Er erklärt genau diese fünf
+- [x] Die Bedienungs-Tipps haben einen eigenen Abschnitt „Stall". Er erklärt genau diese fünf
   Themen: Boxen wechseln, Nahansicht öffnen, Werkzeug bzw. Futter ziehen oder antippen, streicheln,
-  Reiten (Regel 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Jede Zeile besteht aus einem Symbol (am PC bei Tasten: Tastenkappen) und einem kurzen Text
-  (Regel 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Der Abschnitt zeigt die Bedienung der aktuellen Eingabeart: Ist der Touch-Modus aktiv, ist
-  Touch vorgewählt, sonst Tastatur/Maus (Regel 37; Nachweis: Smoke stable-help.spec.js mit und ohne
-  Touch-Modus).
-- [ ] Ein Umschalter zeigt die Bedienung der anderen Eingabeart und wieder zurück, wie in der
-  Übersicht zum Reiten (Regel 37, SRT-Regel 56; Nachweis: Smoke stable-help.spec.js).
-- [ ] Für Tastatur/Maus nennt der Abschnitt: Pfeil-Buttons oder Pfeiltasten zum Wechseln der Boxen
-  und Box anklicken oder Enter für die Nahansicht (Regel 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Für Touch nennt der Abschnitt: Pfeil-Buttons zum Wechseln der Boxen und Box antippen für die
-  Nahansicht (Regel 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Zu Werkzeug und Futter nennt der Abschnitt beide Wege: zum Pferd, zur Tränke oder in die Box
+  Reiten (Regel 37; Nachweis: Unit-Tests `help-panel.test.js` „help panel: texts and rows per language, input type and section" und `help-content.test.js`; Smoke stable-help.spec.js H1 für das echte Öffnen)
+- [x] Jede Zeile besteht aus einem Symbol (am PC bei Tasten: Tastenkappen) und einem kurzen Text
+  (Regel 37; Nachweis: Unit-Test `help-panel.test.js` „help panel: texts and rows per language, input type and section")
+- [x] Der Abschnitt zeigt die Bedienung der aktuellen Eingabeart: Ist der Touch-Modus aktiv, ist
+  Touch vorgewählt, sonst Tastatur/Maus (Regel 37; Nachweis: Unit-Test `stable-help.test.js` „preselects the input type of the device"; Smoke stable-help.spec.js H2 (echtes Touch-Gerät))
+- [x] Ein Umschalter zeigt die Bedienung der anderen Eingabeart und wieder zurück, wie in der
+  Übersicht zum Reiten (Regel 37, SRT-Regel 56; Nachweis: Unit-Tests `help-panel.test.js` „switching the section changes the rows and keeps the input type" und `stable-help.test.js` „a language change rebuilds the panel and keeps the input type")
+- [x] Für Tastatur/Maus nennt der Abschnitt: Pfeil-Buttons oder Pfeiltasten zum Wechseln der Boxen
+  und Box anklicken oder Enter für die Nahansicht (Regel 37; Nachweis: Unit-Test `help-panel.test.js` „help panel: texts and rows per language, input type and section")
+- [x] Für Touch nennt der Abschnitt: Pfeil-Buttons zum Wechseln der Boxen und Box antippen für die
+  Nahansicht (Regel 37; Nachweis: Unit-Test `help-panel.test.js` „help panel: texts and rows per language, input type and section")
+- [x] Zu Werkzeug und Futter nennt der Abschnitt beide Wege: zum Pferd, zur Tränke oder in die Box
   ziehen (mit der Maus bzw. mit dem Finger), oder anklicken bzw. antippen und dann die Stelle
-  (Regeln 18, 21, 23, 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Zum Streicheln nennt der Abschnitt: über Hals und Schulter ziehen, dort tippen bzw. klicken
-  oder den Button „Streicheln" (Regeln 20, 23, 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Alle Texte des Abschnitts gibt es auf Deutsch und Englisch; sie erscheinen in der
-  eingestellten Sprache (Regel 37, SRT-Regel 6; Nachweis: Unit-Test der i18n-Vollständigkeit und
-  Smoke stable-help.spec.js in beiden Sprachen).
+  (Regeln 18, 21, 23, 37; Nachweis: Unit-Test `help-panel.test.js` „help panel: texts and rows per language, input type and section")
+- [x] Zum Streicheln nennt der Abschnitt: über Hals und Schulter ziehen, dort tippen bzw. klicken
+  oder den Button „Streicheln" (Regeln 20, 23, 37; Nachweis: Unit-Tests `help-panel.test.js` „help panel: texts and rows per language, input type and section" und `i18n/stable.test.js`)
+- [x] Alle Texte des Abschnitts gibt es auf Deutsch und Englisch; sie erscheinen in der
+  eingestellten Sprache (Regel 37, SRT-Regel 6; Nachweis: Unit-Tests `i18n/stable.test.js`, `strings.test.js` und `help-panel.test.js` „help panel: texts and rows per language, input type and section" (beide Sprachen))
 
 ### Von selbst beim Öffnen des Stalls
-- [ ] Öffnet das Kind den Stall und hat den Abschnitt „Stall" noch nie mit „Verstanden" geschlossen,
+- [x] Öffnet das Kind den Stall und hat den Abschnitt „Stall" noch nie mit „Verstanden" geschlossen,
   erscheint der Abschnitt von selbst, vor den Einzügen und vor dem Ziel des Einstiegs (Regeln 8, 37;
-  Nachweis: Smoke stable-help.spec.js).
-- [ ] Das gilt bei jedem der drei Einstiege: über das Hauptmenü, über „Zum Stall" und über „Zurück"
-  aus der Parcours-Auswahl (Regel 8; Nachweis: Smoke stable-help.spec.js mit allen drei Einstiegen).
-- [ ] Dabei erscheint nur der Abschnitt „Stall": nicht die Übersicht zum Reiten und kein Umschalter
-  „Reiten"/„Stall" (Regel 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Stehen auch Einzüge an, erscheint der Abschnitt vor dem ersten Einzug. Nach „Verstanden"
-  folgen die Einzüge und danach das Ziel des Einstiegs (Regel 8; Nachweis: Smoke
-  stable-help.spec.js).
-- [ ] Stehen keine Einzüge an, folgt nach „Verstanden" das Ziel des Einstiegs: über das Hauptmenü
+  Nachweis: Unit-Tests `stable-flow.test.js` „help comes first for every entry, also with pending move-ins" und `stable-help.test.js` „reads stableHelpSeen from the settings"; Smoke stable-help.spec.js H1 für den echten Stall)
+- [x] Das gilt bei jedem der drei Einstiege: über das Hauptmenü, über „Zum Stall" und über „Zurück"
+  aus der Parcours-Auswahl (Regel 8; Nachweis: Unit-Tests `stable-flow.test.js` „help comes first for every entry, also with pending move-ins" und „toStable and courseBack lead to the close view of the selected horse"; `ride-origin.test.js` „enterStable with the params of the way back shows the close view of the selected horse")
+- [x] Dabei erscheint nur der Abschnitt „Stall": nicht die Übersicht zum Reiten und kein Umschalter
+  „Reiten"/„Stall" (Regel 37; Nachweis: Unit-Test `stable-help.test.js` „opens only the stable section, no section switch, with the veil")
+- [x] Stehen auch Einzüge an, erscheint der Abschnitt vor dem ersten Einzug. Nach „Verstanden"
+  folgen die Einzüge und danach das Ziel des Einstiegs (Regel 8; Nachweis: Unit-Tests `stable-flow.test.js` „helpDone before a move-in yields markHelpSeen then moveIn" und „plays the whole sequence help, moveIn 2, editor 2, moveIn 5, editor 5, aisle"; der echte Einzug: Smoke stable-move-in.spec.js)
+- [x] Stehen keine Einzüge an, folgt nach „Verstanden" das Ziel des Einstiegs: über das Hauptmenü
   die Gasse vor der Box des gewählten Pferdes, sonst die Nahansicht des gewählten Pferdes (Regel 8;
-  Nachweis: Smoke stable-help.spec.js).
-- [ ] Nach „Verstanden" erscheint der Abschnitt beim Öffnen des Stalls nicht mehr von selbst, auch
-  nicht nach dem Neuladen der Seite (Regeln 32, 37; Nachweis: Smoke stable-help.spec.js mit Neuladen
-  der Seite).
-- [ ] Wird die App geschlossen oder neu geladen, ohne dass „Verstanden" getippt wurde, erscheint der
-  Abschnitt beim nächsten Öffnen des Stalls wieder von selbst (Regel 37; Nachweis: Smoke
-  stable-help.spec.js mit Neuladen der Seite).
-- [ ] Der Abschnitt erscheint beim ersten Öffnen des Stalls auch dann von selbst, wenn die Übersicht
+  Nachweis: Unit-Tests `stable-flow.test.js` „menu leads to the aisle in front of the selected horse" und „toStable and courseBack lead to the close view of the selected horse")
+- [x] Nach „Verstanden" erscheint der Abschnitt beim Öffnen des Stalls nicht mehr von selbst, auch
+  nicht nach dem Neuladen der Seite (Regeln 32, 37; Nachweis: Unit-Test `stable-help.test.js` „markHelpSeen sets only the stable section flag"; Smoke stable-help.spec.js H5 (echtes Neuladen und localStorage))
+- [x] Wird die App geschlossen oder neu geladen, ohne dass „Verstanden" getippt wurde, erscheint der
+  Abschnitt beim nächsten Öffnen des Stalls wieder von selbst (Regel 37; Nachweis: Smoke stable-help.spec.js H5 (echtes Neuladen und localStorage); Unit-Test `stable-save.test.js` „keeps progress and settings (A4)")
+- [x] Der Abschnitt erscheint beim ersten Öffnen des Stalls auch dann von selbst, wenn die Übersicht
   zum Reiten längst mit „Verstanden" geschlossen wurde, z. B. bei einem bestehenden Spielstand
-  (Regel 37; Nachweis: Smoke stable-help.spec.js mit vorbereitetem Spielstand).
+  (Regel 37; Nachweis: Unit-Tests `stable-save.test.js` „keeps progress and settings (A4)" (Spielstand der Version 1 bekommt `stableHelpSeen: false`), `stable-help.test.js` „reads stableHelpSeen from the settings" und `stable-flow.test.js` „help comes first for every entry, also with pending move-ins")
 
 ### Schließen nur mit „Verstanden"
-- [ ] Der Abschnitt „Stall" im Stall (von selbst oder über den ?-Button geöffnet) hat kein „Zurück".
-  Esc schließt ihn nicht; geschlossen wird er nur mit „Verstanden" (Regeln 8, 37; Nachweis: Smoke
-  stable-help.spec.js).
-- [ ] Solange der Abschnitt im Stall offen ist, sind vom Stall keine Buttons zu sehen: kein
+- [x] Der Abschnitt „Stall" im Stall (von selbst oder über den ?-Button geöffnet) hat kein „Zurück".
+  Esc schließt ihn nicht; geschlossen wird er nur mit „Verstanden" (Regeln 8, 37; Nachweis: Smoke stable-help.spec.js H1/H7 (echte Tasten Esc, Pfeile, Enter))
+- [x] Solange der Abschnitt im Stall offen ist, sind vom Stall keine Buttons zu sehen: kein
   „Zurück", keine Pfeile, keine sieben Buttons und kein ?-Button. Zu sehen sind nur die
-  Bedienelemente des Abschnitts (Regeln 8, 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Solange der Abschnitt im Stall offen ist, wechseln die Pfeiltasten keine Box, und Enter öffnet
-  keine Nahansicht (Regeln 8, 37; Nachweis: Smoke stable-help.spec.js über view und Box im
-  Testhaken).
+  Bedienelemente des Abschnitts (Regeln 8, 37; Nachweis: Unit-Test `stable-hud.test.js` „editor: the stable shows no button, no name and no place for "?"" (auch Ansicht `help`); Smoke stable-help.spec.js H1/H7 (Liste der Buttons im Testhaken))
+- [x] Solange der Abschnitt im Stall offen ist, wechseln die Pfeiltasten keine Box, und Enter öffnet
+  keine Nahansicht (Regeln 8, 37; Nachweis: Smoke stable-help.spec.js H1/H7 (echte Tasten, view und Box im Testhaken))
 
 ### ?-Button
-- [ ] Die Gasse und die Nahansicht ohne offene Auswahl zeigen einen ?-Button (Regel 37; Nachweis:
-  Smoke stable-help.spec.js).
-- [ ] Der ?-Button öffnet nur den Abschnitt „Stall": nicht die Übersicht zum Reiten und kein
-  Umschalter „Reiten"/„Stall" (Regel 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Nach „Verstanden" ist das Kind wieder in der Ansicht, aus der es den Abschnitt geöffnet hat:
-  in der Gasse vor derselben Box bzw. in der Nahansicht desselben Pferdes (Regel 37; Nachweis: Smoke
-  stable-help.spec.js).
-- [ ] Bei offener Auswahl gibt es den ?-Button nicht: Solange „Füttern", „Putzen", „Box" oder „Nach
+- [x] Die Gasse und die Nahansicht ohne offene Auswahl zeigen einen ?-Button (Regel 37; Nachweis: Unit-Test `stable-hud.test.js` „the place of "?" exists in the aisle and the close view only"; Smoke stable-help.spec.js H8)
+- [x] Der ?-Button öffnet nur den Abschnitt „Stall": nicht die Übersicht zum Reiten und kein
+  Umschalter „Reiten"/„Stall" (Regel 37; Nachweis: Unit-Tests `stable-help.test.js` „a tap sends helpOpen" und „opens only the stable section, no section switch, with the veil")
+- [x] Nach „Verstanden" ist das Kind wieder in der Ansicht, aus der es den Abschnitt geöffnet hat:
+  in der Gasse vor derselben Box bzw. in der Nahansicht desselben Pferdes (Regel 37; Nachweis: Unit-Tests `stable-flow.test.js` „helpOpen in the aisle and in the close view opens the help with the way back" und „helpDone returns to the previous state and marks the help as seen"; Smoke stable-help.spec.js H8 (ein echter Durchlauf))
+- [x] Bei offener Auswahl gibt es den ?-Button nicht: Solange „Füttern", „Putzen", „Box" oder „Nach
   dem Ritt" offen ist, ist er nicht zu sehen, auch nicht ausgegraut. Das gilt auch während
-  Trockenführen und Abspritzen (Regeln 6, 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Ist die Auswahl geschlossen (mit „Zurück" oder nach Trockenführen bzw. Abspritzen), ist der
-  ?-Button wieder da (Regeln 6, 22, 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] In „Aussehen/Name", in der Wahl nach „Reiten" und während eines Einzugs gibt es keinen
-  ?-Button (Regel 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Der ?-Button samt „Verstanden" löst keinen Einzug aus: Steht in der Nahansicht ein Einzug an,
+  Trockenführen und Abspritzen (Regeln 6, 37; Nachweis: Unit-Tests `stable-hud.test.js` „close with the open selection %s: only back; name and needs stay, no arrows, no "?"" (feed, groom, box, afterRide), „a run in the close view shows only back, name and needs" und „the place of "?" exists in the aisle and the close view only" (auch Trockenführen und Abspritzen); Smoke stable-help.spec.js H9 (CSS wirklich verborgen))
+- [x] Ist die Auswahl geschlossen (mit „Zurück" oder nach Trockenführen bzw. Abspritzen), ist der
+  ?-Button wieder da (Regeln 6, 22, 37; Nachweis: Unit-Test `stable-hud.test.js` „the place of "?" exists in the aisle and the close view only" (nach Auswahl und nach dem Lauf wieder da); Smoke stable-help.spec.js H9)
+- [x] In „Aussehen/Name", in der Wahl nach „Reiten" und während eines Einzugs gibt es keinen
+  ?-Button (Regel 37; Nachweis: Unit-Tests `stable-hud.test.js` „editor: the stable shows no button, no name and no place for "?"" (editor, moveIn, help), „rideChoice: only back, name and needs stay, no place for "?"" und „the place of "?" exists in the aisle and the close view only")
+- [x] Der ?-Button samt „Verstanden" löst keinen Einzug aus: Steht in der Nahansicht ein Einzug an,
   ist das Kind nach „Verstanden" wieder in der Nahansicht; der Einzug folgt erst beim Wechsel in die
-  Gasse (Regeln 8, 37; Nachweis: Smoke stable-help.spec.js).
-- [ ] Der ?-Button ist mindestens 44 × 44 Pixel groß (Regel 36; Nachweis: Smoke stable-help.spec.js
-  über buttons im Testhaken).
-- [ ] Bis hinunter zu 568 × 320 Pixeln im Querformat ist der ?-Button nicht verdeckt und verdeckt
+  Gasse (Regeln 8, 37; Nachweis: Unit-Tests `stable-flow.test.js` „switching horses, the editor and the ride choice trigger no move-in", „help from the aisle with a pending move-in returns to the aisle" und „back from the close view with pending [5] moves that horse in, then the aisle at 5"; Smoke stable-move-in.spec.js „S8 the care in the stable announces the horse; the move-in starts only when the close view is left")
+- [x] Der ?-Button ist mindestens 44 × 44 Pixel groß (Regel 36; Nachweis: Smoke stable-help.spec.js
+  über buttons im Testhaken). (Nachweis: H8, H15; Ticket-Gate 2026-12-08 grün)
+- [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist der ?-Button nicht verdeckt und verdeckt
   selbst keinen anderen Button, keine Körperstelle aus Regel 19, nicht das Maul, nicht die Tränke
   und nicht die Box; das gilt für Pferd und Pony (Regel 36; Nachweis: Smoke stable-help.spec.js bei
-  568 × 320 über buttons und spots im Testhaken).
+  568 × 320 über buttons und spots im Testhaken). (Nachweis: H8, H15 auf dem Tablet im Ticket-Gate 2026-12-08 grün; H16 bei 568 × 320 mit Tag `@variant` läuft nur in GitHub CI, lokal gleichwertig nachgestellt mit dem Prüf-Skript `variant-check.mjs` (Scratch, Gasse Box 1, Nahansicht Pferd Box 1 und Pony Box 3), grün)
 
 ### Übersicht aus dem Hauptmenü, beim ersten Start und aus der Pause
-- [ ] Die Übersicht, die über „Bedienungs-Tipps" im Hauptmenü geöffnet wird, hat einen Umschalter
-  „Reiten"/„Stall" (Regel 37; Nachweis: Smoke help.spec.js).
-- [ ] Beim Öffnen steht der Umschalter auf „Reiten", bei jedem Öffnen aus dem Hauptmenü, auch wenn
-  zuletzt „Stall" gewählt war (Regel 37; Nachweis: Smoke help.spec.js).
-- [ ] Mit dem Umschalter auf „Stall" zeigt sie den Abschnitt „Stall" mit demselben Inhalt wie im
-  Stall; mit dem Umschalter auf „Reiten" zeigt sie die Übersicht zum Reiten (Regel 37; Nachweis:
-  Smoke help.spec.js).
-- [ ] „Verstanden" führt in beiden Stellungen des Umschalters ins Hauptmenü (Regel 37, SRT-Regel 56;
-  Nachweis: Smoke help.spec.js).
-- [ ] Beim ersten Start zeigt die Übersicht wie bisher nur das Reiten, ohne Umschalter
-  „Reiten"/„Stall" (Regel 37, SRT-Regel 56; Nachweis: Smoke help.spec.js).
-- [ ] Aus dem Pausemenü geöffnet zeigt die Übersicht wie bisher nur das Reiten, ohne Umschalter
-  „Reiten"/„Stall"; „Verstanden" führt zurück in die Pause (Regel 37, SRT-Regel 56; Nachweis: Smoke
-  help.spec.js).
-- [ ] Die Übersicht zum Reiten hat denselben Inhalt wie bisher (SRT-Regel 56; Nachweis: Smoke
-  help.spec.js).
+- [x] Die Übersicht, die über „Bedienungs-Tipps" im Hauptmenü geöffnet wird, hat einen Umschalter
+  „Reiten"/„Stall" (Regel 37; Nachweis: Unit-Tests `controls-help.test.js` „controls help screen: the switch in the main menu (M1)" und `help-panel.test.js`; Smoke help.spec.js „desktop: opened from the menu, the keyboard focus is on the keyboard option" (echter Fokus))
+- [x] Beim Öffnen steht der Umschalter auf „Reiten", bei jedem Öffnen aus dem Hauptmenü, auch wenn
+  zuletzt „Stall" gewählt war (Regel 37; Nachweis: Unit-Tests `controls-help.test.js` „starts on "Riding", shows the stable rows on "Stable" and starts on "Riding" again" und `help-sections.test.js`)
+- [x] Mit dem Umschalter auf „Stall" zeigt sie den Abschnitt „Stall" mit demselben Inhalt wie im
+  Stall; mit dem Umschalter auf „Reiten" zeigt sie die Übersicht zum Reiten (Regel 37; Nachweis: Unit-Tests `controls-help.test.js` „controls help screen: the switch in the main menu (M1)" und `help-panel.test.js`)
+- [x] „Verstanden" führt in beiden Stellungen des Umschalters ins Hauptmenü (Regel 37, SRT-Regel 56;
+  Nachweis: Unit-Tests `controls-help.test.js` „main menu: switch on "Riding", "Got it" marks the riding flag and goes to the menu" und „main menu on "Stable": "Got it" marks only the stable flag")
+- [x] Beim ersten Start zeigt die Übersicht wie bisher nur das Reiten, ohne Umschalter
+  „Reiten"/„Stall" (Regel 37, SRT-Regel 56; Nachweis: Unit-Tests `controls-help.test.js` „first start: no section switch, goes on with the start sequence" und `help-sections.test.js`; Smoke help.spec.js „name question, then the controls help, then the menu; not again after a reload" für die Verdrahtung in `main.js`)
+- [x] Aus dem Pausemenü geöffnet zeigt die Übersicht wie bisher nur das Reiten, ohne Umschalter
+  „Reiten"/„Stall"; „Verstanden" führt zurück in die Pause (Regel 37, SRT-Regel 56; Nachweis: Unit-Tests `controls-help.test.js` „pause: no section switch, no menu music, "Got it" pops back to the pause" und `help-sections.test.js`; Smoke help.spec.js „pause menu: the help opens on top, "Got it" returns to the open pause menu")
+- [x] Die Übersicht zum Reiten hat denselben Inhalt wie bisher (SRT-Regel 56; Nachweis: Unit-Tests `help-panel.test.js` („de, keyboard: the rows and the key caps are exactly these", „en: the title, "Got it" and the jump glyph of the touch controls") und `help-content.test.js`)
 
 ### Merker
-- [ ] „Verstanden" im Abschnitt „Stall" setzt nur den Merker des Abschnitts „Stall", egal von wo der
+- [x] „Verstanden" im Abschnitt „Stall" setzt nur den Merker des Abschnitts „Stall", egal von wo der
   Abschnitt geöffnet wurde: von selbst, über den ?-Button oder über das Hauptmenü mit dem Umschalter
-  auf „Stall" (Regel 37; Nachweis: Smoke stable-help.spec.js und Smoke help.spec.js).
-- [ ] Beispiel: Schließt das Kind den Abschnitt „Stall" im Hauptmenü mit „Verstanden", bevor es den
+  auf „Stall" (Regel 37; Nachweis: Unit-Tests `stable-help.test.js` „markHelpSeen sets only the stable section flag", `controls-help.test.js` „main menu on "Stable": "Got it" marks only the stable flag" und `settings-service.test.js` „marks only the flag of the given section"; Smoke stable-help.spec.js H5 (Speichern im Browser))
+- [x] Beispiel: Schließt das Kind den Abschnitt „Stall" im Hauptmenü mit „Verstanden", bevor es den
   Stall zum ersten Mal öffnet, erscheint der Abschnitt beim ersten Öffnen des Stalls nicht von
-  selbst (Regel 37; Nachweis: Smoke stable-help.spec.js und Smoke help.spec.js).
-- [ ] „Verstanden" in der Übersicht zum Reiten setzt nur deren Merker: Der Abschnitt „Stall"
-  erscheint danach beim ersten Öffnen des Stalls trotzdem von selbst (Regel 37; Nachweis: Smoke
-  stable-help.spec.js und Smoke help.spec.js).
-- [ ] Der Merker des Abschnitts „Stall" zählt zu den Einstellungen: „Fortschritt löschen" lässt ihn
-  unverändert (Regeln 32, 33; Nachweis: Smoke stable-help.spec.js mit Fortschritt löschen).
+  selbst (Regel 37; Nachweis: Unit-Tests `controls-help.test.js` „main menu on "Stable": "Got it" marks only the stable flag" und `stable-flow.test.js` „menu leads to the aisle in front of the selected horse" (Merker gesetzt gibt die Gasse, keine Tipps))
+- [x] „Verstanden" in der Übersicht zum Reiten setzt nur deren Merker: Der Abschnitt „Stall"
+  erscheint danach beim ersten Öffnen des Stalls trotzdem von selbst (Regel 37; Nachweis: Unit-Tests `controls-help.test.js` „main menu: switch on "Riding", "Got it" marks the riding flag and goes to the menu" (genau ein Aufruf) und `stable-flow.test.js` „help comes first for every entry, also with pending move-ins")
+- [x] Der Merker des Abschnitts „Stall" zählt zu den Einstellungen: „Fortschritt löschen" lässt ihn
+  unverändert (Regeln 32, 33; Nachweis: Unit-Tests `progress-service.test.js` „resets the progress fields and leaves the settings alone (rule 48)" und `stable-save.test.js` „deleting the progress keeps the settings and the old horse area")
 
 ### Klang, Farben, Größen
-- [ ] Wird der Abschnitt „Stall" aus dem Stall geöffnet (von selbst oder über den ?-Button), läuft
-  keine Musik; die Stall-Atmosphäre ist zu hören (Regel 35; Nachweis: Smoke stable-help.spec.js über
-  den Klang-Stand wie in stable.spec.js).
-- [ ] In der Übersicht aus dem Hauptmenü läuft die Menü-Melodie wie bisher, auch mit dem Umschalter
-  auf „Stall" (Regel 35, SRT-Regel 51; Nachweis: Smoke help.spec.js).
-- [ ] „Verstanden" ist grün, und kein Button der Tipps ist rot. Der gewählte Wert jedes Umschalters
+- [x] Wird der Abschnitt „Stall" aus dem Stall geöffnet (von selbst oder über den ?-Button), läuft
+  keine Musik; die Stall-Atmosphäre ist zu hören (Regel 35; Nachweis: Unit-Tests `stable-help.test.js` „opening, "Got it" and closing never change the app screen, so its ambience stays", `stable-places.test.js` „opens the tips in the tips place in the view help and clears it when the view is left" und `audio-wiring.test.js` „a screen with an ambience wants it and no melody, even before the audio is unlocked"; der echte Klang: Smoke stable.spec.js „stable ambience instead of music; the menu tune is back after leaving")
+- [x] In der Übersicht aus dem Hauptmenü läuft die Menü-Melodie wie bisher, auch mit dem Umschalter
+  auf „Stall" (Regel 35, SRT-Regel 51; Nachweis: Unit-Tests `controls-help.test.js` (`music` ist wahr, der Umschalter verlässt den Bildschirm nicht) und `music-gate.test.js`; `menu.test.js` („wants the menu melody and no stable ambience“))
+- [x] „Verstanden" ist grün, und kein Button der Tipps ist rot. Der gewählte Wert jedes Umschalters
   ist nicht nur an der Farbe erkennbar (SRT-Regel 57; Nachweis: Smoke stable-help.spec.js und Smoke
-  help.spec.js).
-- [ ] „Verstanden" und alle Umschalter sind mindestens 44 × 44 Pixel groß. Bis hinunter zu 568 × 320
+  help.spec.js). (Nachweis: H15, M5; colors.spec.js; Ticket-Gate 2026-12-08 grün)
+- [x] „Verstanden" und alle Umschalter sind mindestens 44 × 44 Pixel groß. Bis hinunter zu 568 × 320
   Pixeln im Querformat ist keiner dieser Buttons verdeckt, und keiner braucht Scrollen; das gilt im
   Stall und in der Übersicht aus dem Hauptmenü (Regel 36, SRT-Regel 10; Nachweis: Smoke
-  stable-help.spec.js und Smoke help.spec.js bei 568 × 320).
+  stable-help.spec.js und Smoke help.spec.js bei 568 × 320). (Nachweis: H15 auf dem Tablet im Ticket-Gate 2026-12-08 grün; H16 und M6 bei 568 × 320 mit Tag `@variant` laufen nur in GitHub CI, lokal gleichwertig nachgestellt mit dem Prüf-Skript `variant-check.mjs` (Scratch, Stall-Tipps von selbst und über den ?-Button, Übersicht aus dem Hauptmenü in beiden Abschnitten und beiden Eingabearten), grün)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 6, 8, 18, 20, 21, 22, 23, 32, 33, 35, 36, 37;
@@ -365,7 +351,18 @@ lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich da
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen
+- [x] Alle Akzeptanzkriterien erfüllt, mit Nachweis (Nachweis: Ticket-Gate 2026-12-08 grün; Smartphone-Varianten H16/M6 per Prüf-Skript `variant-check.mjs` nachgestellt, grün)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Ticket-Gate 2026-12-08 grün – Lint, Format, Unit-Tests, Build, Smoke colors.spec.js, help.spec.js, stable-help.spec.js; 2 Review-Runden durch frische Opus-Reviewer (Code, Standards, Optik), danach 0 blocker/major offen)
+- [x] Konzept/Doku nachgezogen (Nachweis: SRT-Konzept Regel 56, Architektur-Absatz STA-023, Mini-Spec `docs/specs/pferdestall/STA-023-stall-tipps.md`)
 - [ ] PR/MR gemerged
+
+## Offene Punkte
+- 2026-12-08 (Umsetzung): Die Smartphone-Prüfungen H16 und M6 (568 × 320, Tag `@variant`) laufen lokal nicht,
+  sondern erst in der CI auf GitHub.
+- 2026-12-08 (Umsetzung): Der ?-Button trägt als Symbol einen gezeichneten Ring um das „?" (eigenes `svg` in
+  `stable-help.js`), weil `stable.spec.js` an jedem Stall-Button ein Symbol verlangt; Änderung steht in Mini-Spec und
+  Architektur. Ob der Ring gefällt, entscheidet Zoe am Tablet.
+- 2026-12-08 (Review 1): Der Kamerawechsel beim Öffnen der Tipps in der Nahansicht (Flur-Kamera hinter dem Schleier, dann zurück) kommt aus `stable-screen.js` (STA-016a: `close = ['close','rideChoice','editor']` ohne `help` mit Rückkehr `close`); Folge-Punkt für STA-016a/STA-024.
+- 2026-12-08 (Review 1): Smartphone, mittel oder kleiner: schmale Textspalten und teils abgeschnittene Zeilen im Abschnitt „Stall“ (568 × 320); die zwei Umschalter stehen in EN in einer Zeile ohne Beschriftung und wirken wie eine Gruppe.
+- 2026-12-08 (Review 1): Der Kommentar in `tests/smoke/stable.spec.js` (Zeile 575) verweist noch auf das gelöschte `stable-release2.spec.js`; die Datei darf dieses Ticket nicht ändern; STA-024 räumt auf.
+- Optik (Größe der Symbole, Umbruch der Zeilen auf dem Smartphone, Schleier hinter den Tipps): Abnahme durch Zoe am echten Gerät.

@@ -119,91 +119,133 @@ Architektur.
 | Sicherheitsabfrage „Fortschritt löschen" | bisherige Frage, ergänzt um den Satz, dass die anderen Pferde ausziehen; „Löschen", „Abbrechen" | unverändert: „Löschen" rot, „Abbrechen" hell mit Rahmen; bei 568 × 320 Pixeln vollständig sichtbar |
 
 ## Akzeptanzkriterien
+
+> Umstellung der Browser-Tests (Entscheid des Users 2026-12-08): `tests/smoke/stable-move-in.spec.js`
+> behält nur, was ein Unit-Test nicht belegen kann (der echte Start mit zwei Einzügen in
+> Reihenfolge über das Menü, echtes Neuladen im Editor und in der Sequenz, Fortschritt löschen und
+> neu verdienen über mehrere Bildschirme, die Sequenz mit echter 3D-Bewegung und Tasten, Verlust des
+> 3D-Bildes). Wo ein Akzeptanzkriterium unten „Nachweis: Smoke stable-move-in.spec.js" nennt und der
+> Test entfallen ist, belegen es jetzt diese Unit-Tests: Reihenfolge, Ziel des Einstiegs
+> (`toStable`, `courseBack`) und Einzug vor dem Ziel: `stable-flow.test.js` („move-ins run in
+> ascending order …", „the goal after the move-ins is the entry target …", „the moveIn effect is
+> created …"); Vorgaben der Box und Namen am Schild: `boxes.test.js`, `stable-service.test.js`
+> („moveIn gives the box its default horse …"), `box-signs.test.js`, `appearance-editor.test.js`,
+> `stable-horses.test.js`; nicht noch einmal und nach Neuladen: `stable-service.test.js`
+> („keeps a box in metBoxes …"), `stable-save.test.js` („a moved-in horse has its defaults after a
+> reload …"); Bedingung im freien Ritt, Zeichen am Menü: `ride-session.test.js`, `roster.test.js`,
+> `menu.test.js`.
+
 ### Bedingungen ohne Ankündigung
 - [x] Die Pferde zu Bedingungen, die erfüllt waren, bevor der Stall sichtbar wurde, ziehen beim
   ersten Öffnen des Stalls ein, in Reihenfolge der Box-Nummer; das gilt für jeden bestehenden
-  Spielstand („mindestens") (Regeln 8, 25; Nachweis: Smoke stable-move-in.spec.js mit vorbereitetem
-  Spielstand).
+  Spielstand („mindestens") (Regeln 8, 25; Nachweis: Unit-Test `stable-flow.test.js` („move-ins run
+  in ascending order, each followed by the editor"), `stable-service.test.js` („lists the pending
+  move-ins"); der echte Start mit vorbereitetem Spielstand: Smoke „at least: two pending move-ins
+  happen in box order before the aisle; once; stays saved").
 - [x] Zu einer Einzugs-Bedingung, die in Release 2 erfüllt wird, gibt es keine Ankündigung: keine
   Einblendung, keine Zeile in der Ergebnisanzeige und kein Zeichen am Menüeintrag „Stall". Das Pferd
-  zieht beim nächsten Öffnen des Stalls ein (Regeln 25, 26; Nachweis: Smoke stable-move-in.spec.js).
-
-### Einzug beim Öffnen des Stalls
+  zieht beim nächsten Öffnen des Stalls ein (Regeln 25, 26; Nachweis: Unit-Test
+  `stable-service.test.js` („a second call finds nothing new and saves nothing (A41)"),
+  `courses/results-new-horses.test.js` („shows no list without new horses …") und `menu.test.js` („the entry
+  "stable" carries the mark while a move-in is pending")).
 - [x] Stehen beim Öffnen des Stalls Einzüge an, finden alle vor dem Ziel des Einstiegs statt,
   nacheinander in Reihenfolge der Box-Nummer. Das gilt für alle drei Einstiege: Hauptmenü, „Zum
-  Stall" und „Zurück" aus der Parcours-Auswahl (Regel 8; Nachweis: Smoke stable-move-in.spec.js,
-  Einstieg über das Hauptmenü und über `__zhfTest.go('stable', { entry })` mit „Zum Stall" und
-  „Zurück" aus der Parcours-Auswahl; Tests „at least …" und „entry toStable / courseBack …").
+  Stall" und „Zurück" aus der Parcours-Auswahl (Regel 8; Nachweis: Unit-Test `stable-flow.test.js`
+  („move-ins run in ascending order, each followed by the editor", „the moveIn effect is created on
+  entering the step, at all three entries", „plays the whole sequence help, moveIn 2, editor 2,
+  moveIn 5, editor 5, aisle"); der Einstieg über das Hauptmenü im Browser: Smoke „at least: two
+  pending move-ins happen in box order before the aisle; once; stays saved").
 - [x] Bei jedem Einzug steht das neue Pferd ohne Animation sofort mit den Vorgaben seiner Box in
   seiner Box; dabei gibt es keine Freude-Reaktion und keinen Text des Einzugs (Regeln 26, 27;
-  Nachweis: Smoke stable-move-in.spec.js).
+  Nachweis: Unit-Test `stable-service.test.js` („moveIn gives the box its default horse in the basic
+  state (A42)") und `stable-flow.test.js` („the moveIn effect is created on entering the step, at
+  all three entries"); im Browser: Smoke „at least: two pending move-ins happen in box order before
+  the aisle; once; stays saved").
 - [x] Das Pferd zieht in genau die Box seiner Bedingung ein, auch wenn Boxen mit kleinerer Nummer
   noch frei sind. Beispiel: 3 Auszeichnungen, bevor Parcours 3 beendet ist, lassen ein Pferd in Box
-  5 einziehen; die Boxen 3 und 4 bleiben frei (Regel 25; Nachweis: Smoke stable-move-in.spec.js).
+  5 einziehen; die Boxen 3 und 4 bleiben frei (Regel 25; Nachweis: Unit-Test
+  `stable-service.test.js` („lists the pending move-ins", „moveIn gives the box its default horse in
+  the basic state (A42)") und `boxes.test.js`).
 - [x] Nach jedem Einzug erscheint von selbst „Aussehen/Name" dieses Pferdes mit den Vorgaben seiner
-  Box und mit „Weiter" statt „Zurück" (Regeln 26, 27; Nachweis: Smoke stable-move-in.spec.js).
+  Box und mit „Weiter" statt „Zurück" (Regeln 26, 27; Nachweis: Unit-Test `stable-flow.test.js`
+  („move-ins run in ascending order, each followed by the editor", „back in the editor after a
+  move-in works like editorDone") und `appearance-editor.test.js`).
 - [x] „Weiter" (am PC auch Esc) setzt die Reihenfolge fort: Es folgt der nächste anstehende Einzug,
-  nach dem letzten das Ziel des Einstiegs (Regeln 8, 26; Nachweis: Smoke stable-move-in.spec.js).
+  nach dem letzten das Ziel des Einstiegs (Regeln 8, 26; Nachweis: Unit-Test `stable-flow.test.js`
+  („plays the whole sequence help, moveIn 2, editor 2, moveIn 5, editor 5, aisle", „back in the
+  editor after a move-in works like editorDone")).
 - [x] Das Ziel ist dasselbe wie ohne Einzüge: über das Hauptmenü die Gasse vor der Box des gewählten
   Pferdes, über „Zum Stall" und „Zurück" aus der Parcours-Auswahl die Nahansicht des gewählten
-  Pferdes, nicht die des neuen Pferdes (Regel 8; Nachweis: Smoke stable-move-in.spec.js).
+  Pferdes, nicht die des neuen Pferdes (Regel 8; Nachweis: Unit-Test `stable-flow.test.js` („the
+  goal after the move-ins is the entry target, never the move-in box")).
 - [x] Werden zwei Bedingungen gleichzeitig erfüllt (z. B. im selben Ritt Parcours 1 beendet und die
   3. Auszeichnung erhalten), ziehen beim nächsten Öffnen des Stalls beide Pferde ein: erst Box 2 mit
   „Aussehen/Name" und „Weiter", dann Box 5 mit „Aussehen/Name" und „Weiter" (Regeln 8, 25; Nachweis:
-  Smoke stable-move-in.spec.js).
-- [x] Ein Einzug ändert das gewählte Pferd nicht (Regeln 8, 28; Nachweis: Smoke
-  stable-move-in.spec.js).
+  Unit-Test `stable-flow.test.js` („all effects of two move-ins are moveIn(2) and moveIn(5), the
+  second after editorDone"); echter Start mit zwei Einzügen: Smoke „at least: two pending move-ins
+  happen in box order before the aisle; once; stays saved").
+- [x] Ein Einzug ändert das gewählte Pferd nicht (Regeln 8, 28; Nachweis: Unit-Test
+  `stable-flow.test.js` („the goal after the move-ins is the entry target, never the move-in box")).
 - [x] Jeder Einzug findet genau einmal statt: Beim nächsten Öffnen des Stalls erscheint er nicht
-  wieder (Regel 25; Nachweis: Smoke stable-move-in.spec.js).
-
-### Ein Einzug gilt mit seinem Beginn
+  wieder (Regel 25; Nachweis: Unit-Test `stable-service.test.js` („a second call finds nothing new
+  and saves nothing (A41)", „keeps a box in metBoxes after the move-in (A41)") und Smoke „at least:
+  two pending move-ins happen in box order before the aisle; once; stays saved").
 - [x] Ein Einzug gilt als geschehen und ist gespeichert, sobald er beginnt: Von da an ist die Box
-  belegt, und dieser Einzug steht nicht mehr an (Regel 26; Nachweis: Smoke stable-move-in.spec.js).
+  belegt, und dieser Einzug steht nicht mehr an (Regel 26; Nachweis: Unit-Test
+  `stable-service.test.js` („keeps a box in metBoxes after the move-in (A41)", „moveIn gives the box
+  its default horse in the basic state (A42)") und `stable-save.test.js` („a moved-in horse has its
+  defaults after a reload and is no longer pending (A42)")).
 - [x] Wird die App nach dem Beginn eines Einzugs geschlossen oder neu geladen, auch während
   „Aussehen/Name" mit „Weiter" für dieses Pferd offen ist, steht das Pferd beim nächsten Öffnen des
   Stalls mit den Vorgaben seiner Box bzw. den zuletzt gewählten Werten in seiner Box. Der Einzug und
   „Aussehen/Name" mit „Weiter" erscheinen für dieses Pferd nicht noch einmal (Regel 26; Nachweis:
-  Smoke stable-move-in.spec.js).
+  Smoke „reload after the start of a move-in: the horse stays with the chosen look, the next waits"
+  (echtes Neuladen im Editor) und Unit-Test `stable-save.test.js` („a moved-in horse has its
+  defaults after a reload and is no longer pending (A42)")).
 - [x] Ein Einzug, der noch nicht begonnen hat, geht durch Schließen oder Neuladen der App nicht
   verloren: Er steht weiter an und findet beim nächsten Öffnen des Stalls statt (Regeln 8, 32;
-  Nachweis: Smoke stable-move-in.spec.js).
-
-### Nach dem Einzug
+  Nachweis: Smoke „reload after the start of a move-in: the horse stays with the chosen look, the
+  next waits" und Unit-Test `stable-save.test.js` („selected box, counter, met boxes and pending
+  move-ins survive (A15)")).
 - [x] Nach dem Einzug ist die Box belegt: In der Gasse steht das Pferd sichtbar in seiner Box, das
   Schild der Box zeigt statt der Bedingung den Namen des Pferdes, und ihre Nahansicht lässt sich
-  öffnen (Regeln 4, 5, 25; Nachweis: Smoke stable-move-in.spec.js).
+  öffnen (Regeln 4, 5, 25; Nachweis: Unit-Test `box-signs.test.js` („an occupied box shows the name
+  of its horse at the sign anchor") und `stable-horses.test.js`).
 - [x] Ändert das Kind nach dem Einzug nichts, hat das Pferd Name, Größe, Fellfarbe und Abzeichen
   seiner Box aus der Tabelle in Regel 27; das gilt für jede der Boxen 2 bis 8. Beispiel Box 7 auf
-  Deutsch: „Karamell", Pony, Falbe, Stern (Regel 27; Nachweis: Smoke stable-move-in.spec.js).
+  Deutsch: „Karamell", Pony, Falbe, Stern (Regel 27; Nachweis: Unit-Test `boxes.test.js`,
+  `stable-service.test.js` („moveIn gives the box its default horse in the basic state (A42)") und
+  `box-signs.test.js` („a horse without an own name shows the default name of the language")).
 - [x] Ein neues Pferd beginnt ohne offene Bedürfnisse, mit sauberer Box und ohne Decke: Seine
   Nahansicht zeigt kein Bedürfnis-Symbol, die Box sieht sauber aus, und das Pferd trägt keine Decke
-  (Regel 27; Nachweis: Smoke stable-move-in.spec.js).
+  (Regel 27; Nachweis: Unit-Test `stable-service.test.js` („moveIn gives the box its default horse
+  in the basic state (A42)") und `stable-horses.test.js`).
 - [x] Nach dem Einzug sind Krippe und Tränke der bezogenen Box gefüllt: In der Krippe liegt Heu, und
-  die Tränke ist gefüllt (Regeln 15, 27; Nachweis: Smoke stable-move-in.spec.js über die Felder des
-  Testhakens).
+  die Tränke ist gefüllt (Regeln 15, 27; Nachweis: Unit-Test `stable-service.test.js` („moveIn gives
+  the box its default horse in the basic state (A42)")).
 - [x] Der Einzug bleibt gespeichert: Nach „Weiter" und einem Neuladen der Seite steht das Pferd in
-  seiner Box, mit den zuletzt gewählten Werten (Regeln 26, 32; Nachweis: Smoke
-  stable-move-in.spec.js).
+  seiner Box, mit den zuletzt gewählten Werten (Regeln 26, 32; Nachweis: Smoke „reload after the
+  start of a move-in: the horse stays with the chosen look, the next waits" und Unit-Test
+  `stable-save.test.js` („a moved-in horse has its defaults after a reload and is no longer pending
+  (A42)")).
 - [x] Sind alle 7 Bedingungen erfüllt und alle Einzüge erfolgt, sind alle 8 Boxen belegt: Die Gasse
-  zeigt keine freie Box mehr (Regel 25; Nachweis: Smoke stable-move-in.spec.js mit vorbereitetem
-  Spielstand).
-
+  zeigt keine freie Box mehr (Regel 25; Nachweis: Unit-Test `stable-service.test.js` („all eight
+  boxes taken and noted: the action that reaches 16 reports no new horse") und `box-signs.test.js`).
 ### Fortschritt löschen
 - [x] Die Sicherheitsabfrage von „Fortschritt löschen" sagt, dass die anderen Pferde ausziehen
-  (Regel 33; Nachweis: Smoke profile.spec.js).
+  (Regel 33; Nachweis: Unit-Test `reset-section.test.js` › „the question says that the other horses move out (de)", „… (en)").
 - [x] Wird die Abfrage abgebrochen, bleiben alle Pferde im Stall (Regel 33, SRT-Regel 48; Nachweis:
-  Smoke profile.spec.js).
+  Unit-Test `reset-section.test.js` › „cancelling keeps all horses and the met move-ins", „"Cancel" changes nothing").
 - [x] Nach dem Löschen steht nur das Startpferd im Stall. Die Boxen 2 bis 8 sind frei und zeigen
-  wieder ihre Bedingung (Regel 33; Nachweis: Smoke profile.spec.js und Smoke
-  stable-move-in.spec.js).
+  wieder ihre Bedingung (Regel 33; Nachweis: Unit-Test `reset-section.test.js` › „confirming resets the stable: only the start horse stays, settings stay" und Smoke
+  stable-move-in.spec.js „delete progress, then earn box 2 again with course 1: it moves in with the box defaults").
 - [x] Danach lassen sich die Pferde neu verdienen: Wird eine Bedingung erneut erfüllt, zieht das
   Pferd beim nächsten Öffnen des Stalls mit den Vorgaben seiner Box wieder ein (Regeln 27, 33;
-  Nachweis: Smoke stable-move-in.spec.js).
+  Nachweis: Smoke „delete progress, then earn box 2 again with course 1: it moves in with the box defaults").
 
 ### Texte und Größen
 - [x] Den ergänzten Text der Sicherheitsabfrage gibt es auf Deutsch und Englisch; er ist freundlich
-  formuliert (Regel 33, SRT-Regel 48; Nachweis: Unit-Test der i18n-Vollständigkeit und Smoke
-  profile.spec.js).
+  formuliert (Regel 33, SRT-Regel 48; Nachweis: Unit-Test der i18n-Vollständigkeit und `reset-section.test.js` › „the question says that the other horses move out (de)", „… (en)").
 - [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist die Sicherheitsabfrage mit dem ergänzten
   Text vollständig sichtbar (Regel 36; Nachweis: Smoke profile.spec.js bei 568 × 320).
 

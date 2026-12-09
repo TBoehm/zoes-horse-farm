@@ -114,6 +114,8 @@ describe('stable screen texts (STA-016a)', () => {
   const keys = (lang) => Object.keys(strings[lang]);
   const ACTIONS = ['feed', 'groom', 'pet', 'box', 'afterRide', 'looks', 'ride'];
   const NEEDS = ['hunger', 'thirst', 'grooming', 'sweaty'];
+  // the friendly texts that may end in "!" (the bubble, STA-022b: the announcement)
+  const FRIENDLY = ['stable.bubble.enjoysPet', 'stable.announce'];
 
   it('has the menu entry, the loading text and the arrow labels', () => {
     for (const key of [
@@ -130,6 +132,21 @@ describe('stable screen texts (STA-016a)', () => {
     expect([strings.de['menu.stable'], strings.en['menu.stable']]).toEqual(['Stall', 'Stable']);
   });
 
+  it('the buttons and the editor title read as the child sees them in each language', () => {
+    expect([
+      strings.de['stable.action.ride'],
+      strings.de['stable.action.pet'],
+      strings.de['stable.editor.title'],
+    ]).toEqual(['Reiten', 'Streicheln', 'Aussehen/Name']);
+    expect([
+      strings.en['stable.action.ride'],
+      strings.en['stable.action.pet'],
+      strings.en['stable.editor.title'],
+    ]).toEqual(['Ride', 'Pet', 'Look/Name']);
+    // the label of the back button comes from the shared texts
+    expect([all('de')['common.back'], all('en')['common.back']]).toEqual(['Zurück', 'Back']);
+  });
+
   it('has a text for each of the seven actions, four needs and three conditions', () => {
     for (const lang of ['de', 'en']) {
       for (const a of ACTIONS) expect(strings[lang][`stable.action.${a}`], a).toBeTruthy();
@@ -143,7 +160,7 @@ describe('stable screen texts (STA-016a)', () => {
   it('no stable text is urgent, sad or reproachful (rule 15): no "!" except the friendly bubble', () => {
     for (const lang of ['de', 'en']) {
       for (const key of keys(lang)) {
-        if (!key.startsWith('stable.') || key === 'stable.bubble.enjoysPet') continue;
+        if (!key.startsWith('stable.') || FRIENDLY.includes(key)) continue;
         expect(strings[lang][key], `${lang} ${key}`).not.toContain('!');
       }
     }
@@ -152,5 +169,164 @@ describe('stable screen texts (STA-016a)', () => {
   it('the editor texts replace the ones of "My horse"', () => {
     expect(strings.de['stable.editor.marking']).toBe('Kopfabzeichen');
     expect(strings.en['stable.editor.coat']).toBe('Coat');
+  });
+});
+
+describe('new horses texts (STA-022b)', () => {
+  const KEYS = ['stable.announce', 'results.newHorse', 'stable.moveIn', 'menu.stableNew'];
+
+  it('has the four texts in German and English', () => {
+    for (const lang of ['de', 'en']) {
+      for (const key of KEYS) expect(strings[lang][key], `${lang} ${key}`).toBeTruthy();
+    }
+  });
+
+  it('the German texts are exact', () => {
+    expect(strings.de['stable.announce']).toBe('Ein neues Pferd zieht in deinen Stall ein!');
+    expect(strings.de['stable.moveIn']).toBe('Willkommen, dein neues Pferd zieht ein.');
+    expect(strings.de['menu.stableNew']).toBe('Ein neues Pferd kommt');
+  });
+
+  it('the English texts are exact', () => {
+    expect(strings.en['stable.announce']).toBe('A new horse is moving into your stable!');
+    expect(strings.en['stable.moveIn']).toBe('Welcome, your new horse is moving in.');
+    expect(strings.en['menu.stableNew']).toBe('A new horse is coming');
+  });
+
+  it('the line of the result screen is the announcement', () => {
+    for (const lang of ['de', 'en']) {
+      expect(strings[lang]['results.newHorse']).toBe(strings[lang]['stable.announce']);
+    }
+  });
+
+  it('no text has a placeholder or a digit (no name, no box number)', () => {
+    for (const lang of ['de', 'en']) {
+      for (const key of KEYS) expect(strings[lang][key], `${lang} ${key}`).not.toMatch(/\{|\d/);
+    }
+  });
+});
+
+describe('stable tips texts (STA-023)', () => {
+  const SECTION = ['help.section.ride', 'help.section.stable'];
+  const FRAME = [
+    'help.stable.switch',
+    'help.stable.title',
+    'help.stable.button',
+    'help.stable.open',
+  ];
+  const ROWS = ['boxes', 'open', 'items', 'pet'].flatMap((id) => [
+    `help.stable.kb.${id}`,
+    `help.stable.touch.${id}`,
+  ]);
+  const KEYS = [...SECTION, ...FRAME, ...ROWS, 'help.stable.ride'];
+  const stableKeys = (lang) => Object.keys(strings[lang]).filter((k) => /^help\./.test(k));
+
+  it('has every text in German and English, and the same keys in both', () => {
+    for (const lang of ['de', 'en']) {
+      for (const key of KEYS) expect(strings[lang][key], `${lang} ${key}`).toBeTruthy();
+    }
+    expect(stableKeys('en').sort()).toEqual(stableKeys('de').sort());
+  });
+
+  it('names the buttons exactly as they are labeled', () => {
+    for (const lang of ['de', 'en']) {
+      const texts = all(lang);
+      for (const id of ['kb', 'touch']) {
+        expect(texts[`help.stable.${id}.pet`]).toContain(texts['stable.action.pet']);
+      }
+      for (const key of ['stable.action.ride', 'stable.ride.free', 'stable.ride.course']) {
+        expect(texts['help.stable.ride'], `${lang} ${key}`).toContain(texts[key]);
+      }
+    }
+  });
+
+  it('the section and title texts are exact', () => {
+    expect(strings.de['help.section.ride']).toBe('Reiten');
+    expect(strings.en['help.section.ride']).toBe('Riding');
+    expect(strings.de['help.section.stable']).toBe('Stall');
+    expect(strings.en['help.section.stable']).toBe('Stable');
+    expect(strings.de['help.stable.title']).toBe('Tipps für den Stall');
+    expect(strings.en['help.stable.title']).toBe('Stable tips');
+    expect(strings.de['help.stable.button']).toBe('?');
+    expect(strings.en['help.stable.button']).toBe('?');
+  });
+
+  it('the touch texts do not mention a mouse or keys', () => {
+    for (const id of ['boxes', 'open', 'items', 'pet']) {
+      expect(strings.de[`help.stable.touch.${id}`]).not.toMatch(/Maus|Enter|taste|klick/i);
+      expect(strings.en[`help.stable.touch.${id}`]).not.toMatch(/mouse|Enter|key|click/i);
+    }
+  });
+});
+
+describe('ride choice, results and pause texts (STA-021)', () => {
+  const expected = {
+    en: {
+      'stable.ride.free': 'Free Riding',
+      'stable.ride.course': 'Courses',
+      'results.toStable': 'To stable',
+      'pause.toStable': 'To stable',
+      'pause.toMenu': 'To menu',
+    },
+    de: {
+      'stable.ride.free': 'Freier Modus',
+      'stable.ride.course': 'Parcours',
+      'results.toStable': 'Zum Stall',
+      'pause.toStable': 'Zum Stall',
+      'pause.toMenu': 'Zum Menü',
+    },
+  };
+
+  for (const lang of ['en', 'de']) {
+    it(`${lang}: the texts are exact`, () => {
+      const texts = all(lang);
+      for (const [key, text] of Object.entries(expected[lang])) {
+        expect(texts[key], `${lang} ${key}`).toBe(text);
+      }
+    });
+  }
+});
+
+describe('exact item and bubble texts of the selections (STA-018, STA-020)', () => {
+  it('the English labels of the feed, box and after-ride items are exact', () => {
+    const en = strings.en;
+    expect([
+      en['stable.item.hay'],
+      en['stable.item.water'],
+      en['stable.item.oats'],
+      en['stable.item.carrot'],
+      en['stable.item.apple'],
+    ]).toEqual(['Hay', 'Water', 'Oats', 'Carrot', 'Apple']);
+    expect([
+      en['stable.item.fork'],
+      en['stable.item.straw'],
+      en['stable.item.dryWalk'],
+      en['stable.item.wash'],
+      en['stable.item.blanketOn'],
+      en['stable.item.blanketOff'],
+    ]).toEqual(['Muck out', 'Fresh straw', 'Walk dry', 'Hose down', 'Blanket on', 'Blanket off']);
+  });
+
+  it('the German labels are exact (a soft hyphen only marks where a word may wrap)', () => {
+    const de = (key) => strings.de[key].replaceAll('\u00AD', '');
+    expect(['hay', 'water', 'oats', 'carrot', 'apple'].map((k) => de(`stable.item.${k}`))).toEqual([
+      'Heu',
+      'Wasser',
+      'Hafer',
+      'Karotte',
+      'Apfel',
+    ]);
+    expect(
+      ['fork', 'straw', 'dryWalk', 'wash', 'blanketOn', 'blanketOff'].map((k) =>
+        de(`stable.item.${k}`),
+      ),
+    ).toEqual(['Ausmisten', 'Einstreuen', 'Trockenführen', 'Abspritzen', 'Decke auf', 'Decke ab']);
+  });
+
+  it('the bubbles of the box are exact and name the straw', () => {
+    expect(strings.en['stable.bubble.boxTidy']).toBe('The box is tidy');
+    expect(strings.de['stable.bubble.boxTidy']).toBe('Die Box ist ordentlich');
+    expect(strings.en['stable.bubble.needsBedding']).toMatch(/straw/i);
+    expect(strings.de['stable.bubble.needsBedding']).toMatch(/Stroh/);
   });
 });

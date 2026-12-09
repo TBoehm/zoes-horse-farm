@@ -8,6 +8,7 @@ import {
   createButtonSlot,
   createStableHud,
   hudPlan,
+  layoutViewOf,
   NEED_ICON,
 } from './stable-hud.js';
 
@@ -21,6 +22,15 @@ const state = (view, extra = {}) => ({ view, box: 3, selection: null, run: null,
 const ALL = { occupied: [1, 2, 3, 4], available: {} };
 const ids = (plan) => plan.buttons.map((b) => b.id);
 const byId = (plan, id) => plan.buttons.find((b) => b.id === id);
+
+describe('layoutViewOf', () => {
+  it('a close view with a selection is "selection", every other state keeps its view (R2)', () => {
+    expect(layoutViewOf(state('close', { selection: 'feed' }))).toBe('selection');
+    expect(layoutViewOf(state('close'))).toBe('close');
+    expect(layoutViewOf(state('aisle'))).toBe('aisle');
+    expect(layoutViewOf(state('editor'))).toBe('editor');
+  });
+});
 
 describe('hudPlan: which buttons each view shows', () => {
   it('aisle: back and the two arrows, the place of "?"; no actions', () => {
@@ -92,13 +102,16 @@ describe('hudPlan: which buttons each view shows', () => {
     }
   });
 
-  it('close with an open selection: only back; name and needs stay, no arrows, no "?"', () => {
-    const plan = hudPlan({ state: state('close', { selection: 'feed' }), ...ALL });
-    expect(ids(plan)).toEqual(['back']);
-    expect(plan.name).toBe(true);
-    expect(plan.needs).toBe(true);
-    expect(plan.helpPlace).toBe(false);
-  });
+  it.each(['feed', 'groom', 'box', 'afterRide'])(
+    'close with the open selection %s: only back; name and needs stay, no arrows, no "?"',
+    (selection) => {
+      const plan = hudPlan({ state: state('close', { selection }), ...ALL });
+      expect(ids(plan)).toEqual(['back']);
+      expect(plan.name).toBe(true);
+      expect(plan.needs).toBe(true);
+      expect(plan.helpPlace).toBe(false);
+    },
+  );
 
   it('rideChoice: only back, name and needs stay, no place for "?"', () => {
     const plan = hudPlan({ state: state('rideChoice'), ...ALL });
@@ -282,6 +295,16 @@ describe('createStableHud', () => {
     expect(visible(hud)).toEqual(['back', 'prev', 'next']);
   });
 
+  it('the back button reads Back in English and Zurück in German', () => {
+    const { hud } = makeHud();
+    hud.render({ state: state('aisle'), ...ALL, layout: null });
+    const back = () => hud.registry.list().find((e) => e.id === 'back').el;
+    expect(back().textContent.trim()).toBe('Back');
+    setLang('de');
+    hud.relabel();
+    expect(back().textContent.trim()).toBe('Zurück');
+  });
+
   it('a tap reports back, the arrow direction and the action', () => {
     const { hud, calls } = makeHud();
     hud.render({ state: state('close'), ...ALL, layout: null });
@@ -335,10 +358,56 @@ describe('createStableHud', () => {
     const place = () => root.querySelector('[data-slot="help"]');
     hud.render({ state: state('aisle'), ...ALL, layout: null });
     expect(place().hidden).toBe(false);
+    hud.render({ state: state('close'), ...ALL, layout: null });
+    expect(place().hidden).toBe(false);
+    for (const selection of ['feed', 'groom', 'box', 'afterRide']) {
+      hud.render({ state: state('close', { selection }), ...ALL, layout: null });
+      expect(place().hidden, selection).toBe(true);
+      hud.render({ state: state('close'), ...ALL, layout: null });
+      expect(place().hidden, `${selection} closed`).toBe(false);
+    }
+    // a run (dry walk, wash) hides it and it is back after the run
+    for (const run of ['dryWalk', 'wash']) {
+      hud.render({ state: state('close', { selection: 'afterRide', run }), ...ALL, layout: null });
+      expect(place().hidden, run).toBe(true);
+      hud.render({ state: state('close'), ...ALL, layout: null });
+      expect(place().hidden, `${run} done`).toBe(false);
+    }
+    for (const view of ['rideChoice', 'editor', 'moveIn', 'help']) {
+      hud.render({ state: state(view), ...ALL, layout: null });
+      expect(place().hidden, view).toBe(true);
+    }
+  });
+
+  it('relabel reaches the buttons of the strip (an open selection) after a language change', () => {
+    const { hud } = makeHud();
+    hud.render({ state: state('close', { selection: 'box' }), ...ALL, layout: null });
+    const btn = hud.slots.strip.add({
+      id: 'fork',
+      icon: 'fork',
+      labelKey: 'stable.item.fork',
+      onTap() {},
+    });
+    expect(btn.el.textContent).toContain('Muck out');
+    setLang('de');
+    hud.relabel();
+    expect(btn.el.textContent).toContain('Ausmisten');
+    setLang('en');
+    hud.relabel();
+    expect(btn.el.textContent).toContain('Muck out');
+  });
+
+  it('the back button is the same element with the same class with and without an open selection', () => {
+    const { hud } = makeHud();
+    const back = () => hud.registry.list().find((e) => e.id === 'back').el;
+    hud.render({ state: state('close'), ...ALL, layout: null });
+    const el = back();
+    const className = el.className;
+    expect(className).toMatch(/stable-btn-back/);
     hud.render({ state: state('close', { selection: 'feed' }), ...ALL, layout: null });
-    expect(place().hidden).toBe(true);
-    hud.render({ state: state('editor'), ...ALL, layout: null });
-    expect(place().hidden).toBe(true);
+    expect(back()).toBe(el);
+    expect(back().className).toBe(className);
+    expect(back().hidden).toBe(false);
   });
 
   it('positions the elements from the layout', () => {
@@ -371,6 +440,17 @@ describe('createStableHud', () => {
       ['editor', 'help', 'strip', 'tips', 'text'].sort(),
     );
     for (const slot of Object.values(hud.slots)) expect(typeof slot.add).toBe('function');
+  });
+
+  it('relabel of the HUD rewrites the buttons of the strip slot after a language change', () => {
+    const { hud } = makeHud();
+    const entry = hud.slots.strip.add({ id: 'curry', labelKey: 'stable.item.curry' });
+    const label = () => entry.el.textContent;
+    expect(label()).toBe('Curry comb');
+    setLang('de');
+    expect(label()).toBe('Curry comb');
+    hud.relabel();
+    expect(label()).toBe('Striegel');
   });
 
   it('dispose removes the hud', () => {
