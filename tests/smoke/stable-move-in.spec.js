@@ -588,12 +588,20 @@ test.describe('new horses in the stable and the sequence (STA-022b)', () => {
     await viewIs(page, 'moveIn');
     const text = page.locator('.stable-move-in-text');
     await text.waitFor();
-    if ((await toast.count()) > 0) {
-      const toastBox = await toast.boundingBox();
-      const textBox = await text.boundingBox();
-      if (toastBox && textBox)
-        expect(apart(toastBox, textBox), 'toast and welcome text').toBe(true);
-    }
+    // The toast glides to its new place (CSS transition of `bottom`): measure its resting place,
+    // after its running animations ended (a slow machine is still mid-way at the first frame).
+    const boxes = await page.evaluate(async () => {
+      const el = document.querySelector('.badge-toast[data-toast="newHorse"]:not(.is-leaving)');
+      if (!el) return null;
+      await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => null)));
+      if (!el.isConnected || el.hidden || el.classList.contains('is-leaving')) return null;
+      const box = (r) => ({ x: r.x, y: r.y, width: r.width, height: r.height });
+      const textEl = document.querySelector('.stable-move-in-text');
+      return textEl
+        ? { toast: box(el.getBoundingClientRect()), text: box(textEl.getBoundingClientRect()) }
+        : null;
+    });
+    if (boxes) expect(apart(boxes.toast, boxes.text), 'toast and welcome text').toBe(true);
     expect(watch.errors).toEqual([]);
   });
 
