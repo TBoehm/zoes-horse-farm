@@ -242,18 +242,29 @@ Striche und Ziehen (Strich-Auswertung; aus STA-014a hierher verschoben):
 
 ## Offene Punkte
 - Optik und Gefühl der Trefferflächen (zu große oder zu kleine Fläche an einzelnen Stellen, vor allem
-  Mähne, Schweif und die abgewandten Hufe) prüft Zoe am echten Gerät; Mähne und Schweif treffen auf
+  Mähne, Schweif und die abgewandten Hufe) prüft Zoe am echten Gerät; ~~Mähne und Schweif treffen auf
   dem echten Körper in etwa der Hälfte der Bildpunkte die Nachbarstelle (Hals bzw. Kruppe), Zahlen im
   Anhang der Mini-Spec (Review Runde 1, Reviewer: medium); die Volumen sind Treffer-Konstanten
-  in `hit-volumes.js` und leicht nachzustellen.
-- Hinweis an STA-018 bis STA-020: Ein Ziehen, das auf einem angemeldeten Button beginnt, endet mit einem
+  in `hit-volumes.js` und leicht nachzustellen.~~ erledigt 2026-12-09 (Nachweis: hit-volumes.test.js
+  „hits mane and tail on at least 80 % of the pixels where the real horse shows them“; in
+  `hit-volumes.js` gewinnt Mähne gegen neckShoulder und Schweif gegen croup nur beim Filter `spot`
+  mit einem Werkzeug, das das Haar bearbeitet (Kamm), wenn der Strahl nahe der Achse der Haar-Kapsel
+  läuft; Streicheln und die Körper-Werkzeuge behalten Hals und Kruppe, Tests „keeps neck skin and
+  croup skin on the body tools“ und „pets on the visible neck skin“; Zahlen im Anhang der Mini-Spec)
+  – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Hinweis an STA-018 bis STA-020: Ein Ziehen, das auf einem angemeldeten Button beginnt, endet mit einem
   `click` am Button (W3C Pointer Events, Abschnitt 10; die Fläche unterdrückt ihn nicht). Er wählt
   dasselbe Futter bzw. Werkzeug noch einmal, ohne Wirkung (Regeln 20, 23); die Oberfläche darf darauf
-  nicht anders reagieren als auf den Tipp.
-- Die Krippe-Hülle reicht 0,45 m über den Rand (nur für `spotPoints` und Tests), siehe Mini-Spec.
+  nicht anders reagieren als auf den Tipp.~~ erledigt vor 2026-12-09 (Nachweis: `selections/feed.js` `onTap` wählt dasselbe Futter noch einmal ohne Wirkung; STA-018 bis STA-020 sind umgesetzt)
+- ~~Die Krippe-Hülle reicht 0,45 m über den Rand (nur für `spotPoints` und Tests), siehe Mini-Spec.~~ erledigt vor 2026-12-09 (Nachweis: Information; die Hülle von 0,45 m ist in der Mini-Spec `STA-014b` dokumentiert)
 - Die `spotPoints` der abgewandten Beine liegen auf der Kapsel, nicht immer auf sichtbarem Netz (Review Runde 1, medium); sie sind für H1 gedacht (Tipp dort trifft die Stelle).
-- Ein langer Strich in einem einzigen `move` (mehr als zwei Mindest-Wege) ergibt mehrere `stroke`-Meldungen
-  hintereinander; bei echten Zeigern kommen die Bewegungen so dicht, dass das nur ein Randfall ist.
+  Offen, geprüft 2026-12-09: Der Punkt müsste auf den ersten Treffer des Sichtstrahls mit der
+  Haut des echten (geskinnten) Netzes gesetzt werden. Das ist im Spiel ein Strahl gegen das
+  Skinning-Netz je Aufruf (`spotPoints` läuft für das Huf-Symbol und die Stall-Oberfläche bei jedem
+  Bild), also eine Leistungs- und Entwurfsfrage (Zwischenspeicher, Stufe) und kein
+  Nebenbei-Fix; als eigenes Ticket vormerken, falls Zoe das Huf-Symbol am Tablet neben dem Bein sieht.
+- ~~Ein langer Strich in einem einzigen `move` (mehr als zwei Mindest-Wege) ergibt mehrere `stroke`-Meldungen
+  hintereinander; bei echten Zeigern kommen die Bewegungen so dicht, dass das nur ein Randfall ist.~~ erledigt vor 2026-12-09 (Nachweis: so gewollt, die Strecke zählt als Striche; Randfall ohne Folgen)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 6, 18, 19, 20, 21, 23, 36; Abschnitt

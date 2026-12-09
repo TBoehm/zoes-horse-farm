@@ -269,12 +269,14 @@ Abzeichen).
 23. Jede Pflege-Aktion mit Ziehen (Füttern, Putzen, Streicheln, Ausmisten, Einstreuen) MUSS auch ohne
     Ziehen bedienbar sein: Antippen bzw. Anklicken des Werkzeugs oder Futters und dann der
     Körperstelle bzw. des Pferdes oder der Box; das Spiel führt die Bewegung dann an dieser Stelle
-    selbst aus. Beim Putzen macht ein Tipp auf eine Körperstelle diese Stelle für das gewählte
-    Werkzeug ganz fertig (das Spiel führt alle Striche aus). Beim Streicheln genügt ein Tipp auf
-    Hals oder Schulter oder auf den Button „Streicheln". Am PC genügt die Maus. Ein Ziehen darf auf
-    dem Button des Werkzeugs bzw. Futters beginnen (das wählt es zugleich) oder, wenn es schon
-    gewählt ist, direkt im Bild. Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch eine
-    Bewegung ausführt; es wird nichts aufgestaut.
+    selbst aus. Beim Füttern zeigt das Spiel das Futter am Maul des Pferdes (nicht an der
+    angetippten Stelle), auch wenn das Kind Hals, Schulter oder Kruppe antippt (geändert am
+    2026-12-09, Entscheidung des Product Owners). Beim Putzen macht ein Tipp auf eine
+    Körperstelle diese Stelle für das gewählte Werkzeug ganz fertig (das Spiel führt alle Striche
+    aus). Beim Streicheln genügt ein Tipp auf Hals oder Schulter oder auf den Button „Streicheln".
+    Am PC genügt die Maus. Ein Ziehen darf auf dem Button des Werkzeugs bzw. Futters beginnen (das
+    wählt es zugleich) oder, wenn es schon gewählt ist, direkt im Bild. Ein neuer Tipp wirkt
+    sofort, auch wenn das Spiel gerade noch eine Bewegung ausführt; es wird nichts aufgestaut.
 
 ### Neue Pferde
 

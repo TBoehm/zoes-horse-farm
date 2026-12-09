@@ -628,6 +628,35 @@ describe.each(SIZES)('the seven reactions (%s)', (size) => {
     th.horse.dispose();
   });
 
+  // STA-011: on the way down to the water the head must not swing back towards the chest first: the
+  // muzzle only goes down and the pitch of the head (neck and head angles added up) only grows.
+  it.each([null, 'trough'])(
+    'drink: on the way to the water the muzzle only sinks and the head only tilts down (start %s)',
+    (start) => {
+      const th = fresh();
+      if (start) th.horse.setCare({ head: start });
+      simulate(th, 2);
+      const d = th.horse.emote('drink');
+      const height = [];
+      const pitch = [];
+      simulate(th, d / 2, () => {
+        const a = headAngles(th);
+        height.push(mouthLocal(th).y);
+        pitch.push(a[0] + a[3] + a[6] + a[9]);
+      });
+      // the way down ends where the muzzle first is within 1 cm of its lowest point (the swallowing
+      // afterwards bobs a little)
+      const lowest = Math.min(...height);
+      const end = height.findIndex((h) => h <= lowest + 0.01);
+      expect(end).toBeGreaterThan(30);
+      for (let i = 1; i <= end; i++) {
+        expect(height[i], `muzzle ${i}`).toBeLessThanOrEqual(height[i - 1] + 2e-3);
+        expect(pitch[i], `pitch ${i}`).toBeGreaterThanOrEqual(pitch[i - 1] - 2e-3);
+      }
+      th.horse.dispose();
+    },
+  );
+
   it('shows the motion at once after arriving and after setTier(full) (A28)', () => {
     const th = makeStableHorse({ size, seed: 8, tier: 'calm' });
     th.horse.setTier('full');

@@ -706,7 +706,7 @@ Drehen erreichbar (R19); die abgewandten Beine und Hufe bekommen vergrößerte T
 createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   layout,
   setRoster(boxes, { animate }),    // StableView.boxes: Pferde anlegen/ändern/entfernen (animate ab STA-013a, additiv)
-  setFocus(box, mode /* 'aisle' | 'close' | 'run' */, { viewRect, immediate }),   // Kamera und Stufen
+  setFocus(box, mode /* 'aisle' | 'close' | 'run' */, { viewRect, immediate, cameraSize }),   // Kamera und Stufen
   onSettled(fn),                    // Kamera angekommen
   horse(box) -> StableHorse | null,
   setBoxState(box, state, { animate }),
@@ -926,8 +926,9 @@ Festlegungen zu Stall-Pferden und Kamera (STA-013a, Mini-Spec
   dessen Nahansicht gerade gilt, gleitet die Kamera zur Nahansicht der neuen Größe; verschwindet
   dieses Pferd, gleitet sie in die Gasse vor derselben Box.
 - Kamera: Bildwinkel immer der der Engine-Kamera (`CAMERA_FOV = 58`); die Szene ändert `camera.fov`
-  nie. Jede Pose liegt im Korridor `x ∈ [0,8; 28,0]`, `y ∈ [0,9; 2,5]`, `z ∈ [0,5; 3,8]` (frei von
-  Fronten, Türen, Pferden und Dekor der Gassenwand). `viewRect = { x, y, width, height, viewWidth,
+  nie. Jede Pose liegt im Korridor `x ∈ [0,8; 31,0]`, `y ∈ [0,9; 2,5]`, `z ∈ [0,5; 3,8]` (frei von
+  Fronten, Türen und Dekor der Gassenwand; `x > 28` nur für den Einzug in die letzte Box
+  (`pastBoxRow`), dort kann ein Pferd stehen). `viewRect = { x, y, width, height, viewWidth,
   viewHeight }` in CSS-Pixeln ab oben links; fehlt es, gilt die ganze Zeichenfläche
   (`renderer.getSize`). `glidePose(from, to, t)`: kubische Hermite-Kurve für Position und Blickziel,
   Anfangsgeschwindigkeit = `from.velocity` (Wechsel mitten in der Fahrt ohne Knick), Endgeschwindigkeit
@@ -1789,7 +1790,10 @@ Festlegungen zu neuen Pferden: Ankündigung, Einzug als Ablauf, Zeichen am Menü
   `data-toast` = Auszeichnung bzw. `newHorse`. `profile/badge-toast.js` behält nur `showBadgeToast` als Hülle.
 - `move-in.js` (Inhalt Release 3): `createMoveIn(deps) → { pendingMoveIns(), run(box, { textSlot, done }),
   notify(msg), dispose() }`; rein `toastArea(layout) → { x, maxWidth, bottom }` (Mitte von `free`, Breite minus
-  16, Abstand zum unteren Rand; `setToastArea` bekommt es aus `stableLayout` der aktuellen Ansicht). `run` zeigt
+  16, Abstand zum unteren Rand; `setToastArea` bekommt es aus `stableLayout` der aktuellen Ansicht). In der
+  Ansicht `moveIn` bleibt die Einblendung über dem Platz des Einzugs-Texts (`bottom` ist dann mindestens der
+  Abstand vom Fensterrand bis zur Oberkante dieses Platzes plus ein fester Rand; die Einblendung deckt den
+  Text nie). `run` zeigt
   `stable.moveIn` als `p.stable-move-in-text[role=status]` in `textSlot.el`, spielt `scene.play('moveIn', box,
   { appearance })` (Aussehen `{ size, coat, marking }` aus `stableView().boxes`), danach `reconcile()` und
   `care.content(box, { done })`; erst dessen Ende ruft `done()` (genau einmal). Zwischen dem Dienst `moveIn` und
@@ -1877,6 +1881,9 @@ der festen Schnittstellen):
   `care.cancel()` (löscht die aufgeschobene zufriedene Reaktion). Im Ablauf sind die drei Buttons
   ausgegraut.
 - `stable-hud.js`: STA-020 ändert in `hudPlan` nur den Fall „Ablauf" (siehe „Aufbau").
+  Geändert am 2026-12-09 (Entscheidung des Product Owners, offener Punkt STA-020#22): `hudPlan` liefert
+  zusätzlich `strip`; im Ablauf ist es `false`, der Stall zeigt dann nur „Zurück", Name und Bedürfnisse
+  und blendet die ausgegraute Leiste der Auswahl aus (alle Geräte).
 
 Festlegungen zu Füttern und Tränken (STA-018, Mini-Spec
 `docs/specs/pferdestall/STA-018-fuettern-traenken.md`; additiv zum Vertrag oben, die

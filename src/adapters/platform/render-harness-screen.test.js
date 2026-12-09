@@ -3,7 +3,7 @@
 // stable scene on a fake renderer (tests/support/fake-engine.js) and the game clock stepped by the
 // test. The browser smoke test (tests/smoke/stable-harness.spec.js) keeps only what needs real
 // WebGL frames; the state of every step of the tour is proven here.
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../../tests/support/fake-canvas.js';
 import { createFakeEngine } from '../../../tests/support/fake-engine.js';
 import { fakeStore } from '../../../tests/support/test-ports.js';
@@ -29,10 +29,12 @@ afterEach(() => {
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-async function openHarness({ level = 'low' } = {}) {
+let settings;
+
+async function openHarness({ level = 'low', saved = {} } = {}) {
   window.history.replaceState({}, '', `/?testhooks&harness=stable&level=${level}&stepwise`);
-  const store = fakeStore();
-  const settings = createSettingsService(store);
+  const store = fakeStore({ settings: saved });
+  settings = createSettingsService(store);
   engine = createFakeEngine({ level });
   const ctx = { settings, t, services: { engine } };
   document.body.replaceChildren();
@@ -146,6 +148,66 @@ describe('the test page of the stable', () => {
     expect(state.groom.toolsDone).toBe(6);
     expect(state.groom.emoteS).toBeGreaterThan(0);
   }, 120_000);
+});
+
+describe('the page as a whole', () => {
+  it('shows a dash in the frame-rate display before the first rate is measured', async () => {
+    const el = await openHarness();
+    expect(el.querySelector('[data-hud="fps"]').textContent).toBe(t('debug.none'));
+  });
+
+  it('restores the graphics setting from before when the page is left (automatic on)', async () => {
+    const el = await openHarness({
+      level: 'high',
+      saved: { graphicsAuto: true, graphicsLevel: 'medium' },
+    });
+    expect(settings.get()).toMatchObject({ graphicsAuto: false, graphicsLevel: 'high' });
+    expect(el.dataset.level).toBe('high');
+    screen.destroy();
+    screen = null;
+    expect(settings.get()).toMatchObject({ graphicsAuto: true, graphicsLevel: 'medium' });
+  });
+
+  it('restores the graphics setting from before when the page is left (manual level)', async () => {
+    await openHarness({ level: 'high', saved: { graphicsAuto: false, graphicsLevel: 'low' } });
+    screen.destroy();
+    screen = null;
+    expect(settings.get()).toMatchObject({ graphicsAuto: false, graphicsLevel: 'low' });
+  });
+
+  it('writes its state on a beat and reads the world boxes of the horses once per step', async () => {
+    const el = await openHarness();
+    await arrive(el, 'aisle-1');
+    const spy = vi.spyOn(engine.stable, 'debugState');
+    // 40 frames of 0.05 s: 2 s of scene time, more than 10 written states
+    const states = new Set();
+    for (let i = 0; i < 40; i += 1) {
+      engine.step(1, 0.05);
+      states.add(el.dataset.state);
+    }
+    const withBounds = spy.mock.calls.filter(([options]) => options?.bounds === true);
+    // once per 0.15 s (about 13 times), not once per frame (40 times) after the arrival
+    expect(states.size).toBeGreaterThan(5);
+    expect(states.size).toBeLessThan(20);
+    expect(withBounds).toHaveLength(0);
+    // the written state still carries the world boxes (kept from the arrival of the step)
+    expect(readState(el).scene.horses[1].bounds.max[1]).toBeGreaterThan(0);
+    next();
+    await arrive(el, 'aisle-2');
+    expect(spy.mock.calls.filter(([options]) => options?.bounds === true)).toHaveLength(1);
+    expect(readState(el).scene.horses[2].bounds.max[1]).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('keeps the list of a round inside the window and below the line above it', async () => {
+    const el = await openHarness();
+    await arrive(el, 'aisle-1');
+    const column = el.querySelector('[data-hud="harness-metrics"]').parentElement;
+    expect(column.style.maxHeight).toBe('calc(100vh - 42px)');
+    expect(column.style.flexDirection).toBe('column');
+    const summary = el.querySelector('[data-hud="harness-summary"]');
+    expect(summary.parentElement).toBe(column);
+    expect(summary.style.overflowY).toBe('auto');
+  });
 });
 
 describe('the runs of the tour (STA-013b)', () => {

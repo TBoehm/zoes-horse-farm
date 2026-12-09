@@ -14,6 +14,7 @@
 //   4. the references between both concepts point to existing rules and sections
 //   5. README.md, CLAUDE.md and the SRT architecture name the stable at the places of the scope
 //   6. the code has no notifications and no counting of days or streaks
+//   7. no ticket has a strikethrough (`~~`) that spans a blank line or a heading
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -482,6 +483,43 @@ export function searchCode({ src, logic }) {
   return errors;
 }
 
+// --- 7. strikethrough in the tickets -----------------------------------------------------------
+
+/** A `~~` pair of a ticket may span lines of one list item, but not a blank line or a heading. */
+export function checkStrikethrough(path, text) {
+  const errors = [];
+  let open = null;
+  let stray = false;
+  let inFence = false;
+  text.split('\n').forEach((raw, i) => {
+    if (/^\s*(```|~~~)/.test(raw)) {
+      inFence = !inFence;
+      return;
+    }
+    if (inFence) return;
+    // inline code is left out, unless a code span runs over the line break (odd count of backticks)
+    const ticks = (raw.match(/`/g) ?? []).length;
+    const line = ticks % 2 === 0 ? raw.replace(/`[^`]*`/g, '') : raw;
+    const odd = (line.match(/~~/g) ?? []).length % 2 === 1;
+    const breaks = line.trim() === '' || /^#{1,6} /.test(line);
+    if (open !== null && breaks) {
+      errors.push(`${path}:${open + 1}: a strikethrough is not closed before line ${i + 1}`);
+      open = null;
+      // the closing marker of the broken pair may sit on this heading or come later
+      stray = !odd;
+      return;
+    }
+    // a stray closing marker never reaches past the next blank line or heading
+    if (breaks) stray = false;
+    if (odd) {
+      if (stray) stray = false;
+      else open = open === null ? i : null;
+    }
+  });
+  if (open !== null) errors.push(`${path}:${open + 1}: a strikethrough is never closed`);
+  return errors;
+}
+
 // --- main ---------------------------------------------------------------------------------------
 
 const isSource = (path) => path.endsWith('.js') && !path.endsWith('.test.js');
@@ -518,8 +556,23 @@ export function run(root) {
           .map((path) => ({ path: relative(root, path), text: readFileSync(path, 'utf8') }))
       : [];
 
+  const ticketDirs = [
+    'docs/features/pferdestall/tasks',
+    'docs/features/springreiten-trainer/tasks',
+  ];
+  const strikes = ticketDirs.flatMap((dir) =>
+    existsSync(join(root, dir))
+      ? readdirSync(join(root, dir))
+          .filter((name) => name.endsWith('.md'))
+          .flatMap((name) =>
+            checkStrikethrough(`${dir}/${name}`, readFileSync(join(root, dir, name), 'utf8')),
+          )
+      : [],
+  );
+
   return [
     ...checkReleaseTable(archText, statusOf),
+    ...strikes,
     ...checkImpactCoverage(stableText),
     ...checkSrtChanges(srtText),
     ...checkTerms(srtText),

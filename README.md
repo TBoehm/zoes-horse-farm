@@ -85,14 +85,14 @@ http://<rechner>:4173/?testhooks&harness=stable&level=low|medium|high[&stepwise]
 
 Dieselben Befehle wie in GitHub Actions (`.github/workflows/ci.yml`):
 
-| Gate         | Befehl                                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------------------------- |
-| Lint         | `npm run lint`                                                                                           |
-| Format check | `npm run format:check` (beheben: `npm run format`)                                                       |
-| Unit tests   | `npm test`                                                                                               |
-| Build        | `npm run build`                                                                                          |
-| Smoke        | `npm run smoke` (nach `npm run build`; Browser einmalig: `npx playwright install chromium`)              |
-| Stall-Doku   | `npm run check:stable-docs` (Abgleich der beiden Konzepte, Tickets, Code-Suche; läuft auch im Unit-Test) |
+| Gate         | Befehl                                                                                                                                     |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lint         | `npm run lint`                                                                                                                             |
+| Format check | `npm run format:check` (beheben: `npm run format`)                                                                                         |
+| Unit tests   | `npm test`                                                                                                                                 |
+| Build        | `npm run build`                                                                                                                            |
+| Smoke        | `npm run smoke` (nach `npm run build`; Browser einmalig: `npx playwright install chromium`)                                                |
+| Stall-Doku   | `npm run check:stable-docs` (Abgleich der beiden Konzepte, Tickets, Durchstreichungen in den Tickets, Code-Suche; läuft auch im Unit-Test) |
 
 Alles am Stück: `npm run qa` (entspricht dem CI-Umfang). Lokal reicht `npm run smoke:local`: Es lässt die Geräte-Varianten
 (Smartphone-Ansichten, Tag `@variant`) weg, die nur in CI laufen. `npm run smoke` nimmt alles mit.

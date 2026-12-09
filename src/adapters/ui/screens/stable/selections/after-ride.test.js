@@ -235,6 +235,12 @@ describe('createSelection (after the ride)', () => {
     expect(ctx.deps.flow.send).not.toHaveBeenCalled();
   });
 
+  it('a lost picture does not end a run that another file started (no own run)', () => {
+    ctx.state.run = 'wash'; // a run of the flow that this file did not start
+    ctx.selection.notify({ type: 'lost' });
+    expect(ctx.deps.flow.send).not.toHaveBeenCalled();
+  });
+
   it('does nothing between the loss and the restoration', () => {
     ctx.selection.notify({ type: 'lost' });
     ctx.button('dryWalk').click();
@@ -259,8 +265,11 @@ describe('createSelection (after the ride)', () => {
     expect(ctx.calls.filter((c) => c === 'flow:runEnd' || c === 'runEnded')).toEqual([]);
   });
 
-  it('dispose without a run only turns the water off', () => {
-    expect(() => ctx.selection.dispose()).not.toThrow();
+  it('dispose without a run turns the water off and cancels nothing', () => {
+    ctx.selection.dispose();
+    expect(ctx.deps.care.waterOff).toHaveBeenCalledTimes(1);
+    expect(ctx.handles).toEqual([]);
+    expect(ctx.calls.filter((c) => c.startsWith('flow:'))).toEqual([]);
   });
 });
 

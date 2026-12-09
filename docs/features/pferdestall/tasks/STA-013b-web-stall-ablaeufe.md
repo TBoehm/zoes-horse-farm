@@ -229,27 +229,43 @@ Kreuzprüfungen mit der Ausstattung aus STA-025b:
   sequences.test.js gegen decor-plan.js).
 
 ## Offene Punkte
-- Folge-Kamera am Gangende (Einzug in Box 8, Korridor-Rand): Abstand zur Hülle unter der Vorgabe
+- ~~Folge-Kamera am Gangende (Einzug in Box 8, Korridor-Rand): Abstand zur Hülle unter der Vorgabe
   0,8 m, und das Maul liegt zeitweise außerhalb des Sichtkegels (Messwerte im Anhang der
   Mini-Spec). Der Unit-Test nimmt diese Stände aus, der Smoke verlangt „Maul im Bild" für mehr als
   70 Prozent der gelesenen Stände. Der Smoke prüft „Maul im Bild" nur zwischen der ersten und der
   letzten Sekunde (dort blendet die Kamera ein und aus). Mögliche Lösung: `CORRIDOR.x` über 28,0
-  erweitern (STA-013a).
-- Nach einem Ablauf blendet die Vorderwand der Box erst aus, wenn die Kamera angekommen ist
-  (`data-settled` ist schon wahr); das Kind sieht sie kurz halbtransparent vor dem Pferd.
-- Die Kamerablenden der Abläufe (1 s) folgen nicht „Bewegung reduzieren"; der Einzug beginnt nach
-  der Gassenansicht von Box 8 mit einem langen, schnellen Flug.
+  erweitern (STA-013a).~~ erledigt 2026-12-09 (Nachweis: `CORRIDOR.x` reicht bis 31,0; nur der
+  Einzug nutzt den Teil hinter 28,0 (`followShot(…, { pastBoxRow: true })`), das Abspritzen im
+  Waschplatz bleibt bei 28,0. stable-camera.test.js „keeps 0.8 m from the hull …“ ohne Ausnahme
+  `held`, sequences.test.js „keeps the mouth of the horse/pony in the picture …“ mit Einzug in
+  Box 8 und „keeps nose and body centre in the cone …“ ohne Ausnahme; der Smoke-Wert von 70 Prozent
+  bleibt als Reserve stehen)
+- ~~Nach einem Ablauf blendet die Vorderwand der Box erst aus, wenn die Kamera angekommen ist
+  (`data-settled` ist schon wahr); das Kind sieht sie kurz halbtransparent vor dem Pferd.~~
+  erledigt 2026-12-09 (Nachweis: sequences.test.js „brings the fronts back during the last camera
+  blend, not after the camera arrived (STA-013b#2)“; die Vorderwände wechseln jetzt mit Beginn der
+  letzten Kamerablende)
+- ~~Die Kamerablenden der Abläufe (1 s) folgen nicht „Bewegung reduzieren"; der Einzug beginnt nach
+  der Gassenansicht von Box 8 mit einem langen, schnellen Flug.~~ erledigt 2026-12-09 (Nachweis:
+  sequences.test.js „with reduced motion the camera cuts: no blend at the start or at the end“ und
+  „cuts under a veil instead of flying when the start is far from the view“; Bewegung reduzieren
+  schneidet statt zu blenden, ein weiter Start (Einzug: Kamera in der Gasse von Box 8, Pferd am
+  Eingang) schneidet unter dem Schleier statt über 25 m zu fliegen)
 - Beim Abspritzen sieht das Kind meist die Kruppe des Pferdes; Kopf und Flanke zur Kamera zu drehen
-  ist Geschmackssache (Tablet-Prüfung durch Zoe).
-- `tests/smoke/stable-harness.spec.js` prüft die Abläufe nur auf „Mittel" und „Hoch" (Ankommen in
+  ist Geschmackssache (Tablet-Prüfung durch Zoe). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~`tests/smoke/stable-harness.spec.js` prüft die Abläufe nur auf „Mittel" und „Hoch" (Ankommen in
   echten Bildern, Bilder der Tour). Den Stand während der Abläufe (Trockenführen, Abspritzen, Einzug,
   freie Box) belegt seit 2026-12-08 `render-harness-screen.test.js` „dry walk, wash, the drying
-  horse, the free box, the move-in and the whole roster again".
+  horse, the free box, the move-in and the whole roster again".~~ erledigt vor 2026-12-09 (Nachweis: `render-harness-screen.test.js` „dry walk, wash, the drying horse, the free box, the move-in and the whole roster again“)
 - Das Aussehen des nassen Fells, des Strahls und der Blende, sowie der Eindruck der Folge-Kamera
-  beurteilt Zoe am echten Gerät (Tablet).
-- Tests X1 und X3 prüfen Strecken gegen Quader (AABB) von `decorParts` und `stableParts`; Teile
-  mit Öffnungen (Fenster, Ausblick) zählen in X3 nicht als Hindernis.
-- Messwerte stehen im Anhang der Mini-Spec `STA-013b-stall-ablaeufe.md`.
+  beurteilt Zoe am echten Gerät (Tablet). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Tests X1 und X3 prüfen Strecken gegen Quader (AABB) von `decorParts` und `stableParts`; Teile
+  mit Öffnungen (Fenster, Ausblick) zählen in X3 nicht als Hindernis.~~ erledigt 2026-12-09
+  (Nachweis: sequences.test.js „meets no triangle of the building or the decoration between camera
+  and body“ prüft die Strecken Kamera → Körperpunkte mit einem three.js-`Raycaster` gegen die
+  gebaute Geometrie von `stableParts` und `decorParts`, also auch gegen Teile mit Öffnungen; die
+  AABB-Tests bleiben als schnelle Vorprüfung)
+- ~~Messwerte stehen im Anhang der Mini-Spec `STA-013b-stall-ablaeufe.md`.~~ erledigt vor 2026-12-09 (Nachweis: Information; die Messwerte stehen im Anhang der Mini-Spec)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 15, 19, 22, 26, 36

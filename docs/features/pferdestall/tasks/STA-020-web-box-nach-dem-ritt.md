@@ -408,84 +408,85 @@ Gemessene Zahlen stehen im PR.
 - Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
 ## Offene Punkte
-- Mit available=true zeigt der Stall das Bedürfnis wieder („verschwitzt" und die schmutzige Box: Symbol, Schweiß, schmutzige Einstreu); Anzeige-Regel aus
+- ~~Mit available=true zeigt der Stall das Bedürfnis wieder („verschwitzt" und die schmutzige Box: Symbol, Schweiß, schmutzige Einstreu); Anzeige-Regel aus
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
-  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020 (Hinweis 2026-12-09: erledigt; die Datei ist mit STA-023 gelöscht).
-- (aus dem Review von STA-016b, 2026-12-07) Während eines Pflege-Laufs (Waschen, Trockenführen) blendet die Stall-Leiste
+  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020 (Hinweis 2026-12-09: erledigt; die Datei ist mit STA-023 gelöscht).~~ erledigt vor 2026-12-09 (Nachweis: der Smoke-Block ist entfernt, `stable-release2.spec.js` ist gelöscht)
+- ~~(aus dem Review von STA-016b, 2026-12-07) Während eines Pflege-Laufs (Waschen, Trockenführen) blendet die Stall-Leiste
   alle Knöpfe aus; bei Touch fehlt dann ein „Zurück". Bei der Umsetzung entscheiden, ob der Lauf einen eigenen
   Abbruch-Knopf bekommt; die Entscheidung steht datiert hier.
   Entscheidung 2026-12-08 (Mini-Spec STA-020, Entscheidung 1): Während eines Ablaufs zeigt das HUD
   das gewohnte „Zurück" (dazu Name und Bedürfnis-Symbole) auf allen Geräten, kein eigener Knopf der
   Auswahl; es beendet den Ablauf über `back` → `cancelRun` → Abbruch des Ablaufs der Szene, nicht
   über den Abbruch des Pflege-Wegs (der würde die aufgeschobene zufriedene Reaktion löschen, R17).
-  Dafür ändert dieses Ticket in `stable-hud.js` nur den Fall „Ablauf" von `hudPlan`.
+  Dafür ändert dieses Ticket in `stable-hud.js` nur den Fall „Ablauf" von `hudPlan`.~~ erledigt vor 2026-12-09 (Nachweis: Entscheidung 2026-12-08 im Ticket-Text; `stable-hud.js` `hudPlan` zeigt im Ablauf „Zurück“, Name und Bedürfnisse)
 - Die Optik (Markierung des gewählten Items in der Box, Symbole, Ablauf der Kamera) nimmt Zoe am echten
-  Tablet ab (Entscheidung 2026-12-06).
+  Tablet ab (Entscheidung 2026-12-06). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - Der Nachweis für „Hintergrund" (Mini-Spec Entscheidung 11) hält den Seiten-Thread 4 s an, statt die
   Seite wirklich einzufrieren: CDP `Page.setWebLifecycleState` hielt in Headless-Chromium
   `requestAnimationFrame` nicht an. Ein echter Hintergrund-Wechsel am Gerät bleibt Handprobe.
   Seit 2026-12-08 belegt der Unit-Test `frame-step.test.js` die Schrittbegrenzung der Engine-Schleife
-  statt dieses Smoke (Entscheidung: Browser-Tests nur, wo kein Unit-Test beweisen kann).
+  statt dieses Smoke (Entscheidung: Browser-Tests nur, wo kein Unit-Test beweisen kann). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 
-- Abweichung (2026-12-08, Review-Runde 1): Der Test W6 in `tests/smoke/stable-selections.spec.js`
+- ~~Abweichung (2026-12-08, Review-Runde 1): Der Test W6 in `tests/smoke/stable-selections.spec.js`
   (STA-016b) erwartet in vier Listen nun zusätzlich `'sweaty'` (Zeilen um 277-337). Grund: Mit
   `available: true` für „Nach dem Ritt" zeigt der Stall das Bedürfnis (R38). Nicht abgeschwächt,
   nur angepasst; steht in der Mini-Spec unter Files und im PR-Text, der Koordinator achtet beim
-  Merge mit STA-018/STA-019 auf dieselben Zeilen.
-- (Review-Runde 2, 2026-12-08) Auf dem gewählten „Einstreuen" liegt die Beschriftung eng am inneren Ring
-  (Rahmen 4 px, Ring 3 px). Möglich: Ring auf 2 px oder als Outline außen. Zoe beurteilt es am Tablet.
-- (Review-Runde 2, 2026-12-08) Symbole der Decke (aus STA-016): „Decke ab" ist grau und durchgestrichen und
+  Merge mit STA-018/STA-019 auf dieselben Zeilen.~~ erledigt vor 2026-12-09 (Nachweis: Abweichung im Ticket-Text und in der Mini-Spec dokumentiert, nicht abgeschwächt)
+- ~~(Review-Runde 2, 2026-12-08) Auf dem gewählten „Einstreuen" liegt die Beschriftung eng am inneren Ring
+  (Rahmen 4 px, Ring 3 px). Möglich: Ring auf 2 px oder als Outline außen. Zoe beurteilt es am Tablet.~~ erledigt 2026-12-09 (Nachweis: `stable.css` Ring der Box-Auswahl 2 px (vorher 3 px); gilt auch für „Ausmisten“ (Runde 3, minor))
+- ~~(Review-Runde 2, 2026-12-08) Symbole der Decke (aus STA-016): „Decke ab" ist grau und durchgestrichen und
   wirkt wie „nicht verfügbar"; „Decke auf" ist grün, die echte Decke ist blau. Zoe beurteilt es am Tablet;
-  später evtl. „ab" als angehobene Decke zeichnen und die Farbe angleichen.
-- (Review-Runde 2, 2026-12-08) Der Test „has no part of the decoration between the camera and mouth ..." in
+  später evtl. „ab" als angehobene Decke zeichnen und die Farbe angleichen.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-icons.test.js` „both blanket symbols use the blanket colour; "off" is not grey and not crossed out“)
+- ~~(Review-Runde 2, 2026-12-08) Der Test „has no part of the decoration between the camera and mouth ..." in
   `src/adapters/view3d/stable/sequences.test.js` (STA-013b) überschritt unter Last 5 s; ein eigenes
-  Timeout (`{ timeout: 10_000 }`) gehört in ein eigenes Ticket, nicht in dieses.
+  Timeout (`{ timeout: 10_000 }`) gehört in ein eigenes Ticket, nicht in dieses.~~ erledigt vor 2026-12-09 (Nachweis: `vitest.config.js` `testTimeout: 30_000`)
 - Zu klären durch die Optik-Abnahme: DE-Texte „Trocken­führen" (weicher Trennstrich), „Decke auf"/„Decke ab"
   und die Markierung des gewählten Items (neutraler Hintergrund, Akzent als innerer Ring).
 
 ### Review-Runde 3 (2026-12-08): offene blockierende Befunde (Entscheidung beim Koordinator)
-- (major, Code- und Standards-Review) Kriterium „Ziehen ... Ist es schon gewählt, darf das Ziehen
+- ~~(major, Code- und Standards-Review) Kriterium „Ziehen ... Ist es schon gewählt, darf das Ziehen
   auch direkt im Bild beginnen" (Mini-Spec B11) ist nur halb belegt: Jedes Ziehen in
   `tests/smoke/stable-box-after-ride.spec.js` (Finger in „B10, B11, B12, B13", Maus in „B14")
   beginnt auf einem Button; kein Smoke wählt erst Mistgabel oder Stroh und beginnt das Ziehen dann
   auf der Einstreu. `box.test.js` speist nur `stroke`-Meldungen ein. Möglicher Nachweis: `MUCKED`,
   Stroh antippen, `finger.down` auf der Einstreu, darüber streichen, `finger.up` → `clean` in
-  `boxes` und Speicher, Scroll/Zoom unverändert (dazu mit der Maus).
-- (major, Standards-Review; im Code-Review als minor) Kriterium „Ein neuer Tipp wirkt sofort ...
+  `boxes` und Speicher, Scroll/Zoom unverändert (dazu mit der Maus).~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08, B11 Ziehen im Bild mit gewähltem Werkzeug; seit der Browser-Test-Regel Unit-Test `selections/box.test.js` „a drag acts once per press, on its first stroke, and the tap animation is not started“)
+- ~~(major, Standards-Review; im Code-Review als minor) Kriterium „Ein neuer Tipp wirkt sofort ...
   nichts wird aufgestaut" (Mini-Spec B13): Der Test „B13" prüft `settled === false` nur vor dem
   Stroh-Tipp und liest den Zustand der Box erst nach `settled`; eine aufgestaute zweite Aktion
   bestünde ihn auch. Möglicher Nachweis: direkt nach dem zweiten Tipp, vor `settled`, auf `clean`
-  in `boxes` und Speicher warten (etwa 1 s).
-- Gezählt sind 3 blockierende Befunde (B11 von zwei Reviews, B13 von einem). Der Code erfüllt die
-  beiden Kriterien laut Code-Lesung beider Reviews; es fehlt der Nachweis.
+  in `boxes` und Speicher warten (etwa 1 s).~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08, B13 sofortige Wirkung; Unit-Test `care-runner.test.js` „a new tap plays its reaction at once and content follows after it, only one waits“)
+- ~~Gezählt sind 3 blockierende Befunde (B11 von zwei Reviews, B13 von einem). Der Code erfüllt die
+  beiden Kriterien laut Code-Lesung beider Reviews; es fehlt der Nachweis.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08 im Ticket-Text, Nachweise nachgetragen)
 
-- (Koordinator-Entscheid 2026-12-08) Die Review-Runde 3 meldete zwei fehlende Nachweise (B11 Ziehen im Bild mit gewähltem Werkzeug, B13 sofortige Wirkung). Beide sind nachgetragen und mit Mutations-Proben statt einer vierten Runde belegt.
+- ~~(Koordinator-Entscheid 2026-12-08) Die Review-Runde 3 meldete zwei fehlende Nachweise (B11 Ziehen im Bild mit gewähltem Werkzeug, B13 sofortige Wirkung). Beide sind nachgetragen und mit Mutations-Proben statt einer vierten Runde belegt.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08 im Ticket-Text)
+
 ### Review-Runde 3 (2026-12-08): nicht blockierende Befunde
-- (medium, Code) Unit-Tests des Fast-Gates unter Last rot: zwei 5-s-Zeitüberschreitungen in
+- ~~(medium, Code) Unit-Tests des Fast-Gates unter Last rot: zwei 5-s-Zeitüberschreitungen in
   `src/adapters/view3d/stable/sequences.test.js` und `stable-camera.test.js` (nicht von diesem
   Ticket berührt); dem Branch fehlt der Basis-Commit 8f4735c (testTimeout 30 s), kommt mit dem
-  Merge der Basis.
-- (minor, Code) Der Smoke „T3" prüft Box 3 nur teilweise: nur Auswahl „Box", nur rechter und
-  unterer Rand, keine Überlappung und keine freie Einstreu; „Nach dem Ritt" für Box 3 fehlt.
-- (minor, Code und Standards) Mini-Spec Entscheidung 3 nennt `queueMicrotask`; `box.js` nutzt
-  einen aufsteigenden `pointerdown`-Listener am Slot.
-- (minor, Standards) Testname „dispose without a run only turns the water off" in
-  `after-ride.test.js` behauptet mehr, als er prüft (nur: wirft nicht).
-- (minor, Optik) Auf dem gewählten „Ausmisten" läuft die Beschriftung ebenso in den inneren Ring
-  wie bei „Einstreuen" (568 × 320 deutlich, 1024 × 768 leicht); ergänzt den Punkt aus Runde 2.
-- (nitpick, Standards) Zwei fast gleiche Tests in `stable-hud.test.js` mit nicht unterscheidbaren
-  Namen („a run without an open selection ..." / „a run in the close view ...").
-- (nitpick, Standards) Kopfkommentar des Smoke nennt feste Wartezeiten nur für L8 und L17; L5/L7
-  nutzen auch welche.
-- (nitpick, Standards) `after-ride.js` schickt bei `lost` `back` für jeden Ablauf im Flow, nicht
-  nur für den eigenen (`run`); heute ohne Wirkung.
-- (nitpick, Code) Kopfkommentar von `box.js` sagt beim Ziehen des Strohs das Gegenteil des Codes
-  (registriert wird nur, solange es wählbar ist).
-- (nitpick, Code) Smoke B16 vergleicht die angezeigten Bedürfnis-Symbole (`.stable-needs
-  [data-need]`) nicht, nur `open` und `caredCount`.
-- (nitpick, Optik) Am Smartphone verdecken die drei ausgegrauten Buttons während eines Ablaufs
+  Merge der Basis.~~ erledigt vor 2026-12-09 (Nachweis: `vitest.config.js` `testTimeout: 30_000`)
+- ~~(minor, Code) Der Smoke „T3" prüft Box 3 nur teilweise: nur Auswahl „Box", nur rechter und
+  unterer Rand, keine Überlappung und keine freie Einstreu; „Nach dem Ritt" für Box 3 fehlt.~~ erledigt 2026-12-09 (Nachweis: `stable-box-after-ride.spec.js` T3: dieselben Prüfungen (alle Ränder, keine Überlappung, Einstreu frei) für „Box“ und „Nach dem Ritt“, bei Box 1 und bei Box 3).
+- ~~(minor, Code und Standards) Mini-Spec Entscheidung 3 nennt `queueMicrotask`; `box.js` nutzt
+  einen aufsteigenden `pointerdown`-Listener am Slot.~~ erledigt 2026-12-09 (Nachweis: Mini-Spec `docs/specs/pferdestall/STA-020-box-nach-dem-ritt.md`, Entscheidung 3, nennt jetzt den aufsteigenden `pointerdown`-Listener am Slot wie `box.js`).
+- ~~(minor, Standards) Testname „dispose without a run only turns the water off" in
+  `after-ride.test.js` behauptet mehr, als er prüft (nur: wirft nicht).~~ erledigt 2026-12-09 (Nachweis: `after-ride.test.js` „dispose without a run turns the water off and cancels nothing“).
+- ~~(minor, Optik) Auf dem gewählten „Ausmisten" läuft die Beschriftung ebenso in den inneren Ring
+  wie bei „Einstreuen" (568 × 320 deutlich, 1024 × 768 leicht); ergänzt den Punkt aus Runde 2.~~ erledigt 2026-12-09 (Nachweis: `stable.css`, Ring 2 px, wie „Einstreuen“)
+- ~~(nitpick, Standards) Zwei fast gleiche Tests in `stable-hud.test.js` mit nicht unterscheidbaren
+  Namen („a run without an open selection ..." / „a run in the close view ...").~~ erledigt 2026-12-09 (Nachweis: `stable-hud.test.js`, die beiden Tests heißen jetzt „a run state without a selection (test entry) …“ und „a run of a selection … no strip (D4)“).
+- ~~(nitpick, Standards) Kopfkommentar des Smoke nennt feste Wartezeiten nur für L8 und L17; L5/L7
+  nutzen auch welche.~~ erledigt vor 2026-12-09 (Nachweis: kein `waitForTimeout` mehr in `tests/smoke/stable-box-after-ride.spec.js`; der Kopfkommentar nennt keine festen Wartezeiten)
+- ~~(nitpick, Standards) `after-ride.js` schickt bei `lost` `back` für jeden Ablauf im Flow, nicht
+  nur für den eigenen (`run`); heute ohne Wirkung.~~ erledigt 2026-12-09 (Nachweis: `after-ride.test.js` „a lost picture does not end a run that another file started“).
+- ~~(nitpick, Code) Kopfkommentar von `box.js` sagt beim Ziehen des Strohs das Gegenteil des Codes
+  (registriert wird nur, solange es wählbar ist).~~ erledigt 2026-12-09 (Nachweis: Kopfkommentar von `selections/box.js` korrigiert).
+- ~~(nitpick, Code) Smoke B16 vergleicht die angezeigten Bedürfnis-Symbole (`.stable-needs
+  [data-need]`) nicht, nur `open` und `caredCount`.~~ überholt 2026-12-09 (der Smoke B16 ist entfallen; `tests/smoke/stable-box-after-ride.spec.js` enthält ihn nicht mehr)
+- ~~(nitpick, Optik) Am Smartphone verdecken die drei ausgegrauten Buttons während eines Ablaufs
   rund 20 % der Folge-Kamera oben rechts; das Pferd bleibt sichtbar. Option für Zoes Abnahme: die
-  Leiste im Ablauf ausblenden, nur „Zurück" lassen.
+  Leiste im Ablauf ausblenden, nur „Zurück" lassen.~~ entschieden 2026-12-09 (Entscheidung des Product Owners D4): Während eines Ablaufs zeigt der Stall auf allen Geräten nur „Zurück“, Name und Bedürfnisse; erledigt 2026-12-09 (Nachweis: Unit-Tests `stable-hud.test.js` „a run of a selection shows only back, name and needs, and no strip (D4)“ und „hides the strip of the selection while a run goes on“).
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

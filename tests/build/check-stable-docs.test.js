@@ -7,6 +7,7 @@ import {
   checkPlaces,
   checkReferences,
   checkReleaseTable,
+  checkStrikethrough,
   checkSrtChanges,
   checkTerms,
   collapse,
@@ -263,6 +264,28 @@ describe('search in the code', () => {
     expect(searchCode({ src: [{ path: 'g.js', text: 'notificationCount' }], logic: [] })).toEqual(
       [],
     );
+  });
+});
+
+describe('checkStrikethrough', () => {
+  it('accepts pairs inside a line or a list item and finds a pair across a blank line or heading', () => {
+    expect(checkStrikethrough('a.md', '- ~~done~~ ok\n- ~~two\n  lines~~ ok\n')).toEqual([]);
+    expect(checkStrikethrough('a.md', '- ~~open\n\nlabel:~~ ok\n')).toEqual([
+      'a.md:1: a strikethrough is not closed before line 2',
+    ]);
+    expect(checkStrikethrough('a.md', '- ~~open\n### Heading ~~ ok\n')).toHaveLength(1);
+    // the stray closing marker after a hit is not reported again
+    expect(checkStrikethrough('a.md', '~~a\n\nb~~\n- ~~c~~\n')).toHaveLength(1);
+    expect(checkStrikethrough('a.md', '```\n~~a\n\n```\n')).toEqual([]);
+    expect(checkStrikethrough('a.md', '~~~\n~~a\n\n~~~\n')).toEqual([]);
+    expect(checkStrikethrough('a.md', '- `a~~b` and ~~done~~\n')).toEqual([]);
+    // a second open pair after a heading hit is still found
+    expect(
+      checkStrikethrough('a.md', '- ~~open\n### Heading ~~\n\n- ~~second\n\nlabel\n'),
+    ).toHaveLength(2);
+    expect(checkStrikethrough('a.md', '~~never closed')).toEqual([
+      'a.md:1: a strikethrough is never closed',
+    ]);
   });
 });
 

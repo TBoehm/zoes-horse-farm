@@ -444,29 +444,34 @@ Teile (`toolStates`, `tapStrokes`, `hoofAfter`, Dauer-Rechnung, Texte, Huf mit n
 
 ## Offene Punkte
 - Die Optik der Markierungen (gewählt, Vorschlag, fertig; `stable.css`, Abschnitt STA-019) nimmt Zoe
-  am echten Gerät ab; Geschmacksfragen kommen hierher.
-- Mit available=true zeigt der Stall das Bedürfnis wieder (Sauberkeit: Symbol, Schmutz am Fell); Anzeige-Regel aus
+  am echten Gerät ab; Geschmacksfragen kommen hierher. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Mit available=true zeigt der Stall das Bedürfnis wieder (Sauberkeit: Symbol, Schmutz am Fell); Anzeige-Regel aus
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
-  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020 (Hinweis 2026-12-09: erledigt; die Datei ist mit STA-023 gelöscht).
-- Hufkratzer: Ein Zug über einen Huf zählt alle Striche für diesen Huf, auch wenn der Huf nach dem
+  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020 (Hinweis 2026-12-09: erledigt; die Datei ist mit STA-023 gelöscht).~~ erledigt vor 2026-12-09 (Nachweis: der Smoke-Block ist entfernt, `stable-release2.spec.js` ist gelöscht)
+- ~~Hufkratzer: Ein Zug über einen Huf zählt alle Striche für diesen Huf, auch wenn der Huf nach dem
   ersten Strich nach oben wandert (Entscheid Review-Runde 1, 2026-12-08, Variante a; Tests in `groom.test.js`
-  „one wipe on a hoof", `stroke-gesture.test.js`; der Smoke-Test dazu entfiel mit der Umstellung der Browser-Tests). Das Symbol des Spiels folgt beim Antippen dem angehobenen Huf.
+  „one wipe on a hoof", `stroke-gesture.test.js`; der Smoke-Test dazu entfiel mit der Umstellung der Browser-Tests). Das Symbol des Spiels folgt beim Antippen dem angehobenen Huf.~~ erledigt vor 2026-12-09 (Nachweis: Entscheid Review-Runde 1 im Ticket-Text; `groom.test.js` „one wipe on a hoof“, `stroke-gesture.test.js`)
 - Review-Runde 2 (2026-12-08): Schmutz-Optik (STA-010, nicht dieses Ticket): ein ganz schmutziges Pferd
   wirkt gleichmäßig braun, saubere Stellen zeigen eine harte Kante zur Nachbarstelle; Vorschlag:
   kräftigere Schlammflecken bei `freshGrooming` und weicher Übergang. Zoe schaut am Tablet.
-- Review-Runde 2: Das Wort „Kardätsche" bricht bei 64 px nach „Kar-"; der Haken „fertig" berührt beim
-  Hufkratzer-Symbol die Klinge. Beides Geschmacksfragen für Zoe (Haken evtl. 2 px weiter in die Ecke).
-- (Koordinator-Entscheid 2026-12-08) Review-Runde 3 meldete einen offenen major (der Nachweis, dass
+  Teilweise erledigt 2026-12-09: ~~weicher Übergang~~ (Nachweis: `blendDirt` mischt die Schmutzmenge
+  von Hals/Schulter, Rücken/Bauch und Kruppe über ±0,12 m um die Grenzen, `care-look.test.js`
+  „blends the dirt of the body spots“, GLSL-Zwilling in `care-look-glsl.test.js`). Offen bleibt:
+  kräftigere Schlammflecken bei frischem Schmutz; die bestehenden Tests legen `growMin`, `wobble` und
+  `veilMottle` fest, eine Änderung braucht eine Entscheidung zur Optik (Zoe am Tablet).
+- ~~Review-Runde 2: Das Wort „Kardätsche" bricht bei 64 px nach „Kar-"; der Haken „fertig" berührt beim
+  Hufkratzer-Symbol die Klinge. Beides Geschmacksfragen für Zoe (Haken evtl. 2 px weiter in die Ecke).~~ erledigt 2026-12-09 (Nachweis: `i18n/stable.js` Trennstelle „Kardät­sche“; Haken „fertig“ in `stable.css` 2 px weiter in die Ecke; Optik am Tablet nimmt Zoe ab)
+- ~~(Koordinator-Entscheid 2026-12-08) Review-Runde 3 meldete einen offenen major (der Nachweis, dass
   Ziehen während der Spiel-Striche sofort wirkt, fehlte); behoben im Smoke `stable-groom.spec.js`
-  („a drag in the picture ends the strokes of the game at once …") und mit einer Mutations-Probe belegt.
-- Der Smoke `stable-pet.spec.js` P2 war auf diesem Zweig rot, weil er den Mund zu einem festen
+  („a drag in the picture ends the strokes of the game at once …") und mit einer Mutations-Probe belegt.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08 im Ticket-Text)
+- ~~Der Smoke `stable-pet.spec.js` P2 war auf diesem Zweig rot, weil er den Mund zu einem festen
   Zeitpunkt las; seit der CI-Korrektur der Zeit-Smokes (wartet auf Bewegung oder Ruhe) läuft er hier
-  in jedem Lauf grün, eine Ursache in den Änderungen von STA-019 fand sich nicht.
-- (Review 2026-12-08, medium) Die Unit-Tests „close puts the hoof down" und „dispose of an open
+  in jedem Lauf grün, eine Ursache in den Änderungen von STA-019 fand sich nicht.~~ erledigt vor 2026-12-09 (Nachweis: Ticket-Text, der Smoke läuft seit der CI-Korrektur in jedem Lauf grün)
+- ~~(Review 2026-12-08, medium) Die Unit-Tests „close puts the hoof down" und „dispose of an open
   selection puts the hoof down" in `groom.test.js` prüften nichts, weil der Huf erst am Zugende
-  hebt; behoben (Tipp statt Zug, Mutations-Probe rot).
-- (Review 2026-12-08, medium) Das gelbe Symbol des gewählten Schwamm-Buttons verschwindet fast auf
-  dem bernsteinfarbenen Hintergrund der Auswahl; Optik, Zoe schaut am Tablet.
+  hebt; behoben (Tipp statt Zug, Mutations-Probe rot).~~ erledigt vor 2026-12-09 (Nachweis: behoben laut Ticket-Text, Tests in `groom.test.js` mit Mutations-Probe)
+- ~~(Review 2026-12-08, medium) Das gelbe Symbol des gewählten Schwamm-Buttons verschwindet fast auf
+  dem bernsteinfarbenen Hintergrund der Auswahl; Optik, Zoe schaut am Tablet.~~ erledigt 2026-12-09 (Nachweis: `stable.css` Putzen, gewählt: neutraler Grund mit innerem bernsteinfarbenem Ring statt Bernstein-Fläche)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

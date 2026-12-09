@@ -14,6 +14,7 @@ import {
   createStateGate,
   createStepMetrics,
   createTour,
+  formatNumber,
   groomPlan,
   groomedBoxes,
   harnessBoxes,
@@ -74,6 +75,11 @@ describe('the example roster', () => {
     expect(boxes.filter((b) => b.horse.blanket)).toHaveLength(1);
     expect(boxes[0].horse.open).toEqual([]);
     expect(boxes[0].horse.size).toBe('horse');
+  });
+
+  it('gives the dirty and sweaty horse of box 2 a light coat, so that dirt and sweat can be seen', () => {
+    expect(boxes[1].horse.coat).toBe('palomino');
+    expect(boxes[6].horse.coat).toBe('chestnut');
   });
 
   it('is the same every time and does not share objects', () => {
@@ -403,5 +409,22 @@ describe('the inner space of a box (STA-024)', () => {
     expect(eight.min[0]).toBeCloseTo(3.6 * 7, 6);
     expect(eight.max[0] - eight.min[0]).toBeCloseTo(3.5, 6);
     expect(() => boxInner(9)).toThrow();
+  });
+});
+
+describe('formatNumber', () => {
+  it('uses the decimal point in English and the decimal comma in German', () => {
+    expect(formatNumber(12.5, 'en')).toBe('12.5');
+    expect(formatNumber(12.5, 'de')).toBe('12,5');
+    expect(formatNumber(0.25, 'de')).toBe('0,25');
+  });
+
+  it('writes whole numbers and large numbers without a group separator', () => {
+    expect(formatNumber(60, 'de')).toBe('60');
+    expect(formatNumber(123456, 'de')).toBe('123456');
+  });
+
+  it('keeps a value that is not a number as text', () => {
+    expect(formatNumber('–', 'de')).toBe('–');
   });
 });

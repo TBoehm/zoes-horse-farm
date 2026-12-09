@@ -2,8 +2,9 @@
 // STA-020-box-nach-dem-ritt.md). Two buttons: the fork and the straw. A tap or a drag from a button
 // chooses the item (marked with `aria-pressed`); a tap or a drag over the bedding of the box then
 // acts through the care path (`deps.care.run`), never on the service directly. The straw is greyed
-// out while the read model says the box cannot be bedded down yet (R21), and only then is its drag
-// registered at the pointer surface (the screen sends `pick` at once for a registered button).
+// out while the read model says the box cannot be bedded down yet (R21); its drag is registered at
+// the pointer surface only while it can be chosen (the screen sends `pick` at once for a
+// registered button).
 // The interface is fixed: `createSelection(deps)` → { available, open(slot), close(), notify(msg),
 // dispose() }; `notify(msg)` gets { type: 'lost' | 'restored' | 'reconciled' | 'cancelRun' }.
 

@@ -124,11 +124,17 @@ describe('hudPlan: which buttons each view shows', () => {
     '%s: the stable shows no button, no name and no place for "?"',
     (view) => {
       const plan = hudPlan({ state: state(view), ...ALL });
-      expect(plan).toEqual({ buttons: [], name: false, needs: false, helpPlace: false });
+      expect(plan).toEqual({
+        buttons: [],
+        name: false,
+        needs: false,
+        helpPlace: false,
+        strip: false,
+      });
     },
   );
 
-  it('a run without an open selection shows only back, name and needs', () => {
+  it('a run state without a selection (test entry) shows only back, name and needs', () => {
     const plan = hudPlan({ state: state('close', { run: 'wash', selection: null }), ...ALL });
     expect(plan.buttons.map((b) => b.id)).toEqual(['back']);
     expect(plan.name).toBe(true);
@@ -136,7 +142,7 @@ describe('hudPlan: which buttons each view shows', () => {
     expect(plan.helpPlace).toBe(false);
   });
 
-  it('a run in the close view shows only back, name and needs', () => {
+  it('a run of a selection shows only back, name and needs, and no strip (D4)', () => {
     const plan = hudPlan({
       state: state('close', { run: 'wash', selection: 'afterRide' }),
       ...ALL,
@@ -146,6 +152,18 @@ describe('hudPlan: which buttons each view shows', () => {
     expect(plan.name).toBe(true);
     expect(plan.needs).toBe(true);
     expect(plan.helpPlace).toBe(false);
+    expect(plan.strip).toBe(false);
+  });
+
+  it.each([
+    ['rideChoice', null, null],
+    ['close', 'afterRide', null],
+  ])('%s with selection %s and no run keeps the strip', (view, selection, run) => {
+    expect(hudPlan({ state: state(view, { selection, run }), ...ALL }).strip).toBe(true);
+  });
+
+  it.each([['aisle'], ['close']])('%s without a selection has no strip', (view) => {
+    expect(hudPlan({ state: state(view), ...ALL }).strip).toBe(false);
   });
 });
 
@@ -293,6 +311,21 @@ describe('createStableHud', () => {
     expect(visible(hud)).toEqual([]);
     hud.render({ state: state('aisle'), ...ALL, layout: null });
     expect(visible(hud)).toEqual(['back', 'prev', 'next']);
+  });
+
+  it('hides the strip of the selection while a run goes on and shows it again after', () => {
+    const { hud } = makeHud();
+    const strip = () => hud.el.querySelector('[data-slot="strip"]');
+    hud.render({ state: state('close', { selection: 'afterRide' }), ...ALL, layout: null });
+    expect(strip().hidden).toBe(false);
+    hud.render({
+      state: state('close', { selection: 'afterRide', run: 'wash' }),
+      ...ALL,
+      layout: null,
+    });
+    expect(strip().hidden).toBe(true);
+    hud.render({ state: state('close', { selection: 'afterRide' }), ...ALL, layout: null });
+    expect(strip().hidden).toBe(false);
   });
 
   it('the back button reads Back in English and Zurück in German', () => {

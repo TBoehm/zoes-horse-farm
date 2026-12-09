@@ -7,7 +7,7 @@ import { t } from './i18n.js';
 import { h } from './dom.js';
 
 const MAX_VISIBLE = 3;
-const MAX_VISIBLE_LOW_SCREEN = 2;
+const MAX_VISIBLE_LOW_SCREEN = 1; // a phone: one toast at a time, it must not cover horse and rider
 const LOW_SCREEN_HEIGHT = 520;
 
 /**
@@ -74,7 +74,9 @@ const starters = new WeakMap();
 
 function layout(layer) {
   const max = window.innerHeight <= LOW_SCREEN_HEIGHT ? MAX_VISIBLE_LOW_SCREEN : MAX_VISIBLE;
-  const active = [...layer.querySelectorAll('.badge-toast:not(.is-leaving)')];
+  // A toast that fades out keeps its place until it is gone: a waiting one shows only afterwards,
+  // so that two texts never lie on top of each other
+  const active = [...layer.querySelectorAll('.badge-toast')];
   const area = areas.get(layer)?.() ?? null;
   const gap = area ?? touchGap();
   const slots = toastSlots(active.length, max);
@@ -148,7 +150,6 @@ export function showAnnounceToast(layer, { id, icon, text }, durationMs = 3200) 
     started = true;
     setTimeout(() => {
       el.classList.add('is-leaving');
-      layout(layer); // the others move down right away
     }, durationMs - 400);
     setTimeout(() => {
       el.remove();

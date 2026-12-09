@@ -169,7 +169,8 @@ export const FACE_FADE = Object.freeze([0.1, 0.5]);
  * takes away at its weakest. `faceFront`: factor on the dust on the strip of the face front that
  * holds the markings (`faceStrip`: the lateral half width in metres where it fades out), so the
  * markings stay free and the rest of the head carries the same dust as the neck. `matte`: how
- * much dirt takes the gloss away (wet fur, sweat, shine).
+ * much dirt takes the gloss away (wet fur, sweat, shine). `spotBlend`: half width (m) of the soft
+ * transition of the dirt amount between the body spots (neck, back, croup).
  */
 export const DIRT = Object.freeze({
   exponent: 0.6,
@@ -187,6 +188,7 @@ export const DIRT = Object.freeze({
   faceFront: 0.2,
   faceStrip: Object.freeze([0.05, 0.085]),
   matte: 0.85,
+  spotBlend: 0.12,
 });
 
 const toLinear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -201,6 +203,19 @@ export const DUST_COLOR = Object.freeze(linearOf(DIRT.dust));
 const isLeg = (spot) => spot >= SPOT.legFL && spot <= SPOT.legHR;
 const isHoof = (spot) => spot >= SPOT.hoofFL && spot <= SPOT.hoofHR;
 const isBody = (spot) => spot <= SPOT.croup;
+
+/**
+ * The dirt amount at a point of a spot: a clean spot next to a dirty one must not end in a hard
+ * line, so the amounts of the three body spots (neck and shoulder, back and belly, croup; `body`)
+ * blend over `spotBlend` metres either side of their borders (z of the rest space). Any other spot
+ * keeps its own amount.
+ */
+export function blendDirt(spot, z, own, body) {
+  if (spot > SPOT.croup) return own;
+  const w = DIRT.spotBlend;
+  const back = lerp(body[2], body[1], smoothstep(SPOT_ZONES.zCroup - w, SPOT_ZONES.zCroup + w, z));
+  return lerp(back, body[0], smoothstep(SPOT_ZONES.zShoulder - w, SPOT_ZONES.zShoulder + w, z));
+}
 
 /** The opacity (0..1 of its full value) that dirt of amount a has: it grows from `growMin` to 1. */
 export function dirtGrow(a) {
@@ -290,6 +305,11 @@ float hzDirtGrow(float a){
 float hzDirtVeil(float a, float n01){
   return a > 0.0 ? hzDirtGrow(a) * mix(${g(1 - DIRT.veilMottle)}, 1.0, clamp(n01, 0.0, 1.0)) : 0.0;
 }
+float hzBlendDirt(int spot, float z, float own, float aShoulder, float aBack, float aCroup){
+  if (spot > ${SPOT.croup}) return own;
+  float back = mix(aCroup, aBack, smoothstep(${g(SPOT_ZONES.zCroup - DIRT.spotBlend)}, ${g(SPOT_ZONES.zCroup + DIRT.spotBlend)}, z));
+  return mix(back, aShoulder, smoothstep(${g(SPOT_ZONES.zShoulder - DIRT.spotBlend)}, ${g(SPOT_ZONES.zShoulder + DIRT.spotBlend)}, z));
+}
 float hzMudTop(float a, float leg){
   float k = pow(clamp(a, 0.0, 1.0), ${g(DIRT.exponent)});
   return leg > 0.5 ? ${g(DIRT.leg.reach)} * k : mix(${g(DIRT.body.reach[0])}, ${g(DIRT.body.reach[1])}, k);
@@ -349,7 +369,7 @@ export const SWEAT = Object.freeze({
   specGain: 0.45,
   foam: Object.freeze([0.95, 0.88, 0.74]),
   // the share of the lather on a light and on a dark coat (cream white shows far more on black)
-  foamOpacity: 0.3,
+  foamOpacity: 0.38,
   foamOpacityDark: 0.04,
   // the lather is one soft band where the leather rubs; a single low-frequency noise octave
   // (`foamScale` per metre, features of about 15 cm) only thins it by up to `foamMottle` and never

@@ -859,97 +859,99 @@ Sprache und Grenzfälle:
 
 ## Offene Punkte
 Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):
-- Pfeil-Buttons ohne sichtbare Beschriftung (siehe Akzeptanzkriterium „Symbol und Beschriftung"):
+- ~~Pfeil-Buttons ohne sichtbare Beschriftung (siehe Akzeptanzkriterium „Symbol und Beschriftung"):
   Koordinator bestätigt die Ausnahme oder verlangt eine sichtbare Kurz-Beschriftung (dann
-  Layout-Änderung der oberen Leiste).
-- Die Beschriftungen der sieben Buttons der Nahansicht sind mit 10,5 px klein; bei 1024 × 768 wäre
-  Platz für größere Schrift und Buttons.
-- Die Bedürfnis-Symbole „Durst" (ein Tropfen) und „Verschwitzt" (zwei Tropfen) sehen sich ähnlich,
+  Layout-Änderung der oberen Leiste).~~ erledigt vor 2026-12-09 (Nachweis: Ausnahme bestätigt, Koordinator 2026-12-06, siehe den Punkt „Die Pfeil-Buttons bleiben nur Symbol“ unten)
+- ~~Die Beschriftungen der sieben Buttons der Nahansicht sind klein; bei 1024 × 768 wäre Platz für
+  größere Schrift und Buttons (Werte im Anhang der Mini-Spec).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-layout.test.js` „the cells are 64 px, and 80 px from a window of 650 x 900 (tablet, either orientation)“; Schrift 13 px in `stable.css`; Optik am Tablet nimmt Zoe ab)
+- ~~Die Bedürfnis-Symbole „Durst" (ein Tropfen) und „Verschwitzt" (zwei Tropfen) sehen sich ähnlich,
   das Symbol „Hunger" wirkt eher wie eine Krone als wie Heu (Geschmacksfrage; die Symbole werden in
-  den Stall-Tipps, STA-023, wieder verwendet).
-- Das Streicheln per Button ist kurz (ein Hin- und Rückweg, 0,9 s) und die Sprechblase sitzt über
-  der Streichel-Stelle; zwei bis drei Striche je Tipp wären sichtbarer (Option `strokes`).
+  den Stall-Tipps, STA-023, wieder verwendet).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-icons.test.js` „the four need symbols are different from each other and from hay and water“; Durst = Eimer mit Wasser, Verschwitzt = Pferdekopf mit Schweißperlen, Hunger = Heuballen)
+- ~~Das Streicheln per Button ist kurz (ein Hin- und Rückweg, Dauer im Anhang der Mini-Spec) und die Sprechblase sitzt über
+  der Streichel-Stelle; zwei bis drei Striche je Tipp wären sichtbarer (Option `strokes`).~~ erledigt 2026-12-09 (Nachweis: `PET_BUTTON_STROKES = 2` in `stable-screen.js`; die Blase sitzt jetzt über dem Kopf: Unit-Test `bubble-place.test.js`).
 - Der Name auf dem Schild schneidet lange Namen bei großen Fenstern ab, bei kleinen nicht (Runde 2:
-  Breite jetzt in `em`, mit der Schrift skaliert); Optik am Tablet prüfen.
-- Die Bedürfnis-Symbole (20 px) sind für ein Kind klein; bei Fenstern ab 800 px Breite wäre Platz für
-  24 bis 28 px.
+  Breite jetzt in `em`, mit der Schrift skaliert); Optik am Tablet prüfen. (Teil a erledigt vor 2026-12-09: Breite in `em`, `stable.css` `.box-sign`) – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Die Bedürfnis-Symbole sind für ein Kind klein; bei breiten Fenstern wäre Platz für größere
+  (Werte im Anhang der Mini-Spec).~~ erledigt 2026-12-09 (Nachweis: `stable.css` (Symbole ab 800 px Breite größer) und `stable-layout.test.js` „the row of need symbols is 28 px high from 800 px width and stays above the free area“)
 - `main.css`: `.layer-scene canvas[hidden]` blendet die Szenen-Fläche aus, solange keine
   Frame-Schleife läuft; dadurch zeigt das Hauptmenü nach einem Ritt den Himmel statt des letzten
-  Reit-Bildes (sichtbare Änderung, Zoe am Tablet prüfen).
-- Nicht als Browser-Test belegt (mittel, Runde 2): normales Schließen und Ende im Hintergrund zählen
+  Reit-Bildes (sichtbare Änderung, Zoe am Tablet prüfen). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Nicht als Browser-Test belegt (mittel, Runde 2): normales Schließen und Ende im Hintergrund zählen
   nicht als Absturz (gilt über den Seiten-Lebenszyklus von crash-guard), Stall-Atmosphäre folgt der
   Effekt-Lautstärke (nur Stummschaltung geprüft), Tipp direkt auf das Pferd (geprüft ist das Brett
-  bzw. das Schild).
-- Das Schild einer freien Box überlappt bei kleinen Fenstern den Türriegel bzw. das Halfter der
-  Nachbarbox; ein kleiner senkrechter Versatz oder eine kleinere Maximalbreite würde helfen.
+  bzw. das Schild).~~ erledigt vor 2026-12-09 (Nachweis: `audio.test.js`, `src/application/crash-guard.test.js`, `tests/smoke/graphics-crash.spec.js`, `pick-math.test.js`)
+- ~~Das Schild einer freien Box überlappt bei kleinen Fenstern den Türriegel bzw. das Halfter der
+  Nachbarbox; ein kleiner senkrechter Versatz oder eine kleinere Maximalbreite würde helfen.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `box-signs.test.js` „signLift“ und „places a sign at its projected anchor“; Schild freier Boxen sitzt 12 px höher; Optik am Tablet nimmt Zoe ab)
 
 Nach Review-Runde 3 (letzte erlaubte Runde, 2026-12-07) blieben 2 blockierende Befunde (major)
 offen; Entscheidung des Koordinators siehe „Koordinator-Entscheid 2026-12-06" unten. Beide sind
 in einer Abschlussrunde behoben:
-- major (Optik): Der Bedingungs-Text freier Boxen wird auf Deutsch mit Auslassungszeichen
+- ~~major (Optik): Der Bedingungs-Text freier Boxen wird auf Deutsch mit Auslassungszeichen
   abgeschnitten, je größer das Fenster, desto mehr (feste Höchstbreite von `.box-sign.is-free` in
   `stable.css`, Schrift wächst mit der Fensterbreite). Das Kind kann die Bedingung der Box nicht
   lesen; deshalb ist das Kriterium „Jede freie Box … zeigt … einen kurzen Text mit genau ihrer
   Bedingung" nicht abgehakt. Der Smoke-Block „a free box shows its condition…" prüft nur die
-  Textlänge und erkennt das Abschneiden nicht. Behoben: Der Text bricht auf eine zweite Zeile um; neuer Smoke prüft das Abschneiden.
-- major (Standards): `tests/smoke/stable.spec.js` legt im Block zu „Aussehen/Name" die genaue Liste
+  Textlänge und erkennt das Abschneiden nicht. Behoben: Der Text bricht auf eine zweite Zeile um; neuer Smoke prüft das Abschneiden.~~ erledigt vor 2026-12-09 (Nachweis: Smoke `stable.spec.js` „the condition texts of free boxes are not clipped“)
+- ~~major (Standards): `tests/smoke/stable.spec.js` legt im Block zu „Aussehen/Name" die genaue Liste
   der Buttons fest, und `checkAll` im Kontrast-Block sucht jede nicht als `coat-`/`marking-`
   benannte Kennung über `data-stable-button`. Sobald STA-017 die Größen-Buttons ergänzt, wird der
-  Smoke rot, und STA-017 darf `stable.spec.js` nicht ändern (Datei-Ownership). Behoben: Der Smoke prüft nur noch, dass die Buttons dieses Tickets enthalten sind und die Regeln einhalten.
+  Smoke rot, und STA-017 darf `stable.spec.js` nicht ändern (Datei-Ownership). Behoben: Der Smoke prüft nur noch, dass die Buttons dieses Tickets enthalten sind und die Regeln einhalten.~~ erledigt vor 2026-12-09 (Nachweis: `stable.spec.js` prüft nur noch Teilmengen der Buttons; die Wahl-Buttons `coat-`, `marking-` und `size-` sind ausgenommen)
 
 Aus Review-Runde 3, nicht blockierend:
-- Behoben in der Abschlussrunde: SRT-Regel 43 trägt den Satz zur Größe (Pferd oder Pony).
-- medium: Drei Kriterien nannten nur `stable.spec.js` als Nachweis, die Smoke deckt sie aber nur
+- ~~Behoben in der Abschlussrunde: SRT-Regel 43 trägt den Satz zur Größe (Pferd oder Pony).~~ erledigt vor 2026-12-09 (Nachweis: Regel 43 des Konzepts trägt den Satz zur Größe (Pferd oder Pony))
+- ~~medium: Drei Kriterien nannten nur `stable.spec.js` als Nachweis, die Smoke deckt sie aber nur
   teilweise (Lautstärke der Atmosphäre, normales Schließen und Ende im Hintergrund, Tipp direkt
   auf das Pferd); beim Abhaken sind die tatsächlichen Nachweise ergänzt (audio.test.js,
-  crash-guard.test.js, graphics-crash.spec.js, pick-math.test.js).
-- medium: Die Buttons der festen Dateien (z. B. „Zurück" und die Wahl-Buttons in
+  crash-guard.test.js, graphics-crash.spec.js, pick-math.test.js).~~ erledigt vor 2026-12-09 (Nachweis: die tatsächlichen Nachweise sind bei den Kriterien ergänzt: `audio.test.js`, `crash-guard.test.js`, `graphics-crash.spec.js`, `pick-math.test.js`)
+- ~~medium: Die Buttons der festen Dateien (z. B. „Zurück" und die Wahl-Buttons in
   „Aussehen/Name") umgehen die Eingabe-Sperre unter Schleier und Hinweis-Ebene; mit Tastatur-Fokus
-  auf „Zurück" führt Enter während eines Verlusts danach in die Nahansicht statt in „Aussehen/Name".
-- medium: Der Smoke zum Einzug prüft nicht, dass „Aussehen/Name" für die Box des Einzugs offen ist
-  (belegt ist es im Unit-Test stable-flow.test.js).
-- minor: Der Smoke „automatic graphics… slow frame feed" kann nicht fehlschlagen, weil die
+  auf „Zurück" führt Enter während eines Verlusts danach in die Nahansicht statt in
+  „Aussehen/Name".~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-screen.test.js` „the buttons of the fixed files (editor back) do nothing under the veil or after a loss“; HUD `inert` plus Capture-Sperre in `stable-screen.js`).
+- ~~medium: Der Smoke zum Einzug prüft nicht, dass „Aussehen/Name" für die Box des Einzugs offen ist
+  (belegt ist es im Unit-Test stable-flow.test.js).~~ überholt 2026-12-09 (Browser-Test-Regel vom 2026-12-08; Einzug und „Aussehen/Name“ belegt der Unit-Test `stable-flow.test.js`)
+- ~~minor: Der Smoke „automatic graphics… slow frame feed" kann nicht fehlschlagen, weil die
   gefütterte Zeit unter Schonzeit plus Messfenster bleibt; der echte Beleg ist measuresRiding in
-  scene-slot.test.js.
-- minor: Der Browser-Check „nichts Rotes, keine Animation, kein Ausrufezeichen" läuft mit einem
-  Pferd ohne Bedürfnisse, also ohne angezeigte Bedürfnis-Symbole.
-- minor: Die Fakten von `stableEnter` gelten nur für den Einstieg, nicht für die folgenden
-  Ereignisse (ein zweiter anstehender Einzug geht verloren).
-- minor: Jede feste Datei bekommt das ganze `deps`-Objekt einschließlich `settings`, obwohl der
-  Vertrag `settings` nur den Stall-Tipps gibt.
-- minor: Die bisherigen offenen Punkte nennen Pixel- und Zeitwerte im Ticket-Text; sie gehören in
-  den Anhang der Mini-Spec.
-- nitpick: `entry.setDisabled(def.disabled)` wird in `stable-hud.js` zweimal hintereinander
+  scene-slot.test.js.~~ überholt 2026-12-09 (der Smoke „automatic graphics… slow frame feed“ existiert nicht mehr; Beleg `measuresRiding` in `scene-slot.test.js`)
+- ~~minor: Der Browser-Check „nichts Rotes, keine Animation, kein Ausrufezeichen" läuft mit einem
+  Pferd ohne Bedürfnisse, also ohne angezeigte Bedürfnis-Symbole.~~ erledigt 2026-12-09 (Nachweis: `stable.spec.js` „nothing red, no animation“ läuft mit einem Pferd mit allen vier Bedürfnissen und prüft, dass die vier Symbole in der Seite stehen).
+- ~~minor: Die Fakten von `stableEnter` gelten nur für den Einstieg, nicht für die folgenden
+  Ereignisse (ein zweiter anstehender Einzug geht verloren).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-screen.test.js` „the facts of an entry (test hook) stay in force until the next entry“; `occupied` und `helpSeen` gelten bis zum nächsten Einstieg, `pending` und `selectedBox` nur für den Einstieg, damit der Einzug nicht erneut startet; JSDoc in `test-hooks.js`; ein Einzug, der erst bei offenem Stall anfällt, geht nicht verloren: Unit-Test `stable-screen.test.js` „a move-in that becomes pending while the stable is open“, die Fakten `pending` liest der Stall bei jedem Ereignis frisch aus dem Spielstand).
+- ~~minor: Jede feste Datei bekommt das ganze `deps`-Objekt einschließlich `settings`, obwohl der
+  Vertrag `settings` nur den Stall-Tipps gibt.~~ erledigt 2026-12-09 (Nachweis: `stable-screen.js` übergibt `settings` nur an `createStableHelp`; die Unit-Tests der festen Dateien laufen ohne `settings`).
+- ~~minor: Die bisherigen offenen Punkte nennen Pixel- und Zeitwerte im Ticket-Text; sie gehören in
+  den Anhang der Mini-Spec.~~ erledigt 2026-12-09 (Nachweis: die Werte stehen im Anhang der Mini-Spec `docs/specs/pferdestall/STA-016a-stall-bildschirm.md`, „Werte aus den Offenen Punkten“; die Punkte oben nennen keine Zahlen mehr).
+- ~~nitpick: `entry.setDisabled(def.disabled)` wird in `stable-hud.js` zweimal hintereinander
   aufgerufen; die Liste der vier Auswahl-Kennungen steht doppelt (stable-hud.js und
-  stable-screen.js).
-- nitpick: Der Testhaken `horseSize()` hat keinen Nutzer mehr.
+  stable-screen.js).~~ erledigt 2026-12-09 (Nachweis: `stable-hud.js` ruft `setDisabled` einmal auf; `SELECTIONS` wird aus `stable-hud.js` exportiert und von `stable-screen.js` genutzt).
+- ~~nitpick: Der Testhaken `horseSize()` hat keinen Nutzer mehr.~~ erledigt vor 2026-12-09 (Nachweis: `horseSize()` wird in `tests/smoke/stable-ride.spec.js` und `tests/smoke/stable-overall.spec.js` benutzt)
 
 Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze von 3 Review-Runden):
-- Die beiden major-Befunde (Abschneiden des Bedingungs-Texts freier Boxen; Smoke-Bindung an die
+- ~~Die beiden major-Befunde (Abschneiden des Bedingungs-Texts freier Boxen; Smoke-Bindung an die
   genaue Button-Liste) werden in einer letzten Runde behoben. Nachweise: Smoke stable.spec.js
   „the condition texts of free boxes are not clipped“ (568 × 320 und 1280 × 800, Deutsch und
-  Englisch) und die Teilmengen-Prüfung im Block „Look/Name“ bzw. im Kontrast-Block.
+  Englisch) und die Teilmengen-Prüfung im Block „Look/Name“ bzw. im Kontrast-Block.~~ erledigt vor 2026-12-09 (Nachweis: Smoke `stable.spec.js` „the condition texts of free boxes are not clipped“ und die Teilmengen-Prüfung; Entscheidung im Ticket-Text)
 - Die Pfeil-Buttons bleiben nur Symbol mit `aria-label` und `title`: bei 568 × 320 ist kein Platz
   für eine sichtbare Beschriftung. Ausnahme bestätigt.
-- Die übrigen Punkte (medium, minor, nitpick) bleiben wie oben aufgelistet offen; die Abnahme der
-  Optik macht Zoe am echten Gerät. SRT-Regel 43 trägt jetzt den Satz zur Größe (medium behoben).
+- Stand 2026-12-09: Was von den Punkten oben nicht abgehakt ist, bleibt offen (Geräteprüfung durch
+  Zoe, siehe Abnahme-Liste); die abgehakten sind erledigt. SRT-Regel 43 trägt jetzt den Satz zur
+  Größe (medium behoben).
 
 - Koordinator-Entscheid 2026-12-07, Ergebnis der QA der Abschlussrunde (nicht blockierend, offen):
-  - medium: `overflow-wrap: anywhere` am Bedingungstext freier Boxen darf ein langes Wort mitten im
+  - ~~medium: `overflow-wrap: anywhere` am Bedingungstext freier Boxen darf ein langes Wort mitten im
     Wort trennen, wenn die Schrift des Geräts breiter ist („Auszeichnungen"); die neue Smoke erkennt
-    das nicht. Auf Zoes Tablet prüfen; sonst Umbruch nur zwischen Wörtern und Breite in em.
-  - minor: Die Breite des Schilds freier Boxen ist fest, die Schrift wächst mit dem Fenster; auf
-    großen Bildschirmen bricht auch ein kurzer Text um.
-  - minor: Die Kontrast-Prüfung überspringt still Buttons ohne Stall-Attribut; ein eigener Button
-    dieses Tickets ohne Attribut fiele dort nicht mehr auf.
+    das nicht. Auf Zoes Tablet prüfen; sonst Umbruch nur zwischen Wörtern und Breite in em.~~ erledigt 2026-12-09 (Nachweis: `stable.css` `.box-sign.is-free .box-sign-text` mit `overflow-wrap: break-word; hyphens: auto`; Smoke stable.spec.js „the condition texts of free boxes are not clipped“ läuft weiter; Optik auf Zoes Tablet)
+  - ~~minor: Die Breite des Schilds freier Boxen ist fest, die Schrift wächst mit dem Fenster; auf
+    großen Bildschirmen bricht auch ein kurzer Text um.~~ erledigt 2026-12-09 (Nachweis: `stable.css` `.box-sign.is-free` mit `max-width: 13em`)
+  - ~~minor: Die Kontrast-Prüfung überspringt still Buttons ohne Stall-Attribut; ein eigener Button
+    dieses Tickets ohne Attribut fiele dort nicht mehr auf.~~ erledigt 2026-12-09 (Nachweis: `stable.spec.js` „"Ride" is green with enough contrast …“: `checkAll` erwartet für jeden Button des Schnappschusses genau ein Element mit `data-stable-button`, außer den Wahl-Buttons `coat-`, `marking-` und `size-`).
 
 Nachträge 2026-12-09 (Prüfung der Nachweise):
-- Die drei Release-2-Kriterien („Release 2: …“ ausgegraut, kein ?-Button, Einzug ohne Animation) haben
+- ~~Die drei Release-2-Kriterien („Release 2: …“ ausgegraut, kein ?-Button, Einzug ohne Animation) haben
   keinen Test des reduzierten Zustands mehr: `tests/smoke/stable-release2.spec.js` ist gelöscht (Commit 838298a), und
   STA-018 bis STA-020, STA-022b und STA-023 haben die Zustände im Spiel aufgehoben. Der Mechanismus
   („nicht verfügbar“ ist ausgegraut und öffnet nichts) ist durch Unit-Tests belegt (`stable-screen.test.js` › „an unavailable selection is greyed out and opens nothing“, `stable-hud.test.js` › „the place of "?" exists in the aisle and the close view only“, `move-in.test.js`); der
   Zustand „alle vier Auswahlen leer“, „kein ?-Button mit leerem Inhalt“ und „Einzug ohne Animation“
-  ist im Endstand nicht mehr erreichbar und wird nicht mehr geprüft.
+  ist im Endstand nicht mehr erreichbar und wird nicht mehr geprüft.~~ überholt 2026-12-09 (die Release-2-Zustände sind nicht mehr erreichbar; der Mechanismus ist durch Unit-Tests belegt: `stable-screen.test.js`, `stable-hud.test.js`, `move-in.test.js`)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 20, 23, 26, 28, 30,

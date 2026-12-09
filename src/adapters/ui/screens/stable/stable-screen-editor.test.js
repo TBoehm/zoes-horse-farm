@@ -491,6 +491,51 @@ describe('the frame of the selections (R1 to R8)', () => {
   });
 });
 
+describe('the frame-rate display in every view (STA-024)', () => {
+  const fpsEl = () => document.querySelector('[data-hud="fps"]');
+  // 40 frames of 1/60 s: more than the half second of the first rate
+  const measure = () => engine.step(40);
+
+  it('shows a rate in the aisle, the close view, a selection, the ride choice, the editor and the tips', async () => {
+    const { info } = await open({ settings: { showFps: true } });
+    const shown = [];
+    const check = (view, stateView = view) => {
+      measure();
+      expect(info().state.view, view).toBe(stateView);
+      expect(fpsEl().hidden, `${view} hidden`).toBe(false);
+      expect(fpsEl().textContent, `${view} text`).toMatch(/^\d+ fps/);
+      // it has its own place in the window, not the empty default
+      expect(fpsEl().style.left, `${view} place`).toMatch(/px$/);
+      expect(fpsEl().style.top, `${view} place`).toMatch(/px$/);
+      shown.push(view);
+    };
+    check('aisle');
+    press('help');
+    check('help');
+    openClose(info, 1);
+    check('close');
+    press('feed');
+    check('selection', 'close'); // the selection opens over the close view
+    press('back');
+    press('ride');
+    check('rideChoice');
+    press('back');
+    press('looks');
+    check('editor');
+    expect(shown).toEqual(['aisle', 'help', 'close', 'selection', 'rideChoice', 'editor']);
+  });
+
+  it('is hidden in every view when the setting is off', async () => {
+    const { info } = await open({ settings: { showFps: false } });
+    measure();
+    expect(fpsEl().hidden).toBe(true);
+    press('help');
+    measure();
+    expect(info().state.view).toBe('help');
+    expect(fpsEl().hidden).toBe(true);
+  });
+});
+
 describe('the care path with test content (W6 to W9, W13)', () => {
   it('feeding, grooming and mucking out change the needs, the box and the save', async () => {
     const { info } = await openRideStable();
