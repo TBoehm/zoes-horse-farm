@@ -369,6 +369,37 @@ describe('createStableHud', () => {
     }
   });
 
+  it('relabel reaches the buttons of the strip (an open selection) after a language change', () => {
+    const { hud } = makeHud();
+    hud.render({ state: state('close', { selection: 'box' }), ...ALL, layout: null });
+    const btn = hud.slots.strip.add({
+      id: 'fork',
+      icon: 'fork',
+      labelKey: 'stable.item.fork',
+      onTap() {},
+    });
+    expect(btn.el.textContent).toContain('Muck out');
+    setLang('de');
+    hud.relabel();
+    expect(btn.el.textContent).toContain('Ausmisten');
+    setLang('en');
+    hud.relabel();
+    expect(btn.el.textContent).toContain('Muck out');
+  });
+
+  it('the back button is the same element with the same class with and without an open selection', () => {
+    const { hud } = makeHud();
+    const back = () => hud.registry.list().find((e) => e.id === 'back').el;
+    hud.render({ state: state('close'), ...ALL, layout: null });
+    const el = back();
+    const className = el.className;
+    expect(className).toMatch(/stable-btn-back/);
+    hud.render({ state: state('close', { selection: 'feed' }), ...ALL, layout: null });
+    expect(back()).toBe(el);
+    expect(back().className).toBe(className);
+    expect(back().hidden).toBe(false);
+  });
+
   it('positions the elements from the layout', () => {
     const { hud, root } = makeHud();
     const layout = {

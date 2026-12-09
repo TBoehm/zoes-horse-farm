@@ -1,11 +1,12 @@
 // STA-016b in the browser: petting with the hand and the body spots (docs/specs/pferdestall/
-// STA-016b-streicheln-hand.md). The tests read the screen through `__zhfTest.stable()` and wait for
-// `settled`, never for fixed times (only the short gaps between two taps are fixed). Chromium only
-// (WebGL, CDP touch). The tablet (1024 x 768, touch and pen) is the target device; 568 x 320 is the
-// phone that must keep working. The pure parts (which hit makes which event, the strokes of the
-// symbol, the reactions) are unit-tested next to their files.
+// STA-016b-streicheln-hand.md). Browser tests exist only for what no unit test can prove: the real
+// WebGL picture, real mouse and touch input, real layout in px; each test says why. The pure parts
+// (which hit makes which event, the strokes of the symbol, the reactions, the 14 spots) are
+// unit-tested next to their files. The tests read the screen through `__zhfTest.stable()` and wait
+// for `settled`, never for fixed times. Chromium only (WebGL, CDP touch). The tablet (1024 x 768,
+// touch and pen) is the target device; 568 x 320 is the phone that must keep working.
 import { expect, test } from '@playwright/test';
-import { SPOTS, TOOLS, TOOL_SPOTS } from '../../src/domain/stable/grooming.js';
+import { SPOTS, TOOLS } from '../../src/domain/stable/grooming.js';
 import { TUNING } from '../../src/domain/sim/tuning.js';
 import {
   createFinger,
@@ -13,9 +14,7 @@ import {
   openGame,
   sfxCounts,
   startGameClock,
-  tapTimes,
   watchPage,
-  watchTaps,
 } from './helpers.js';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL, CDP touch');
@@ -24,8 +23,6 @@ const WAIT = { polling: 100, timeout: 120_000 };
 /** The smallest change of the crop around the mouth that counts as "the horse moved" (0..1). */
 const MOVED = 0.02;
 const NOT_MOVED = 0.01;
-/** The way of a stroke of the symbol on each side of its point (share of the shorter side). */
-const AMPLITUDE = 0.06 * 768;
 
 /** Box 1 "Blitz" (no needs: open needs now show a pointing head, STA-018), boxes 3 (pony) and 4 moved in. */
 const SAVE = {
@@ -76,11 +73,6 @@ const ghostIsAt = (page, point, reach, message) =>
       { message, timeout: 10_000, intervals: [50] },
     )
     .toBeLessThanOrEqual(reach);
-const flowOf = async (page) => {
-  const { view, box, selection, held, run } = await snap(page);
-  return { view, box, selection, held, run };
-};
-
 async function openStable(page) {
   await openGame(page, { save: SAVE, lang: 'en' });
   await page.locator('[data-screen="menu"]').waitFor();
@@ -147,6 +139,9 @@ const attach = async (page, testInfo, name) =>
 test.describe('petting on the tablet', () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
 
+  // Why a browser test: real mouse hover and finger events (the browser's hover and leave delivery)
+  // and the real px position of the rendered symbol. The follow logic is unit-tested
+  // (drag-ghost.test.js).
   test('P1: the hand follows the mouse and the finger in the close view and nowhere else', async ({
     page,
   }) => {
@@ -191,6 +186,10 @@ test.describe('petting on the tablet', () => {
     expect(watch.errors).toEqual([]);
   });
 
+  // Why a browser test: the real WebGL picture (the horse really moves in the crop around the mouth
+  // after a click and after the button) and the real px position of the symbol at the pet spot.
+  // One snort per pet, the strokes and the reaction time are unit-tested (reactions.test.js,
+  // care-runner.test.js, stable-pointer.test.js).
   test('P2: a tap on neck and shoulder and the button "Pet" each give one snort and move the horse', async ({
     page,
   }, testInfo) => {
@@ -204,12 +203,18 @@ test.describe('petting on the tablet', () => {
     await wait(1000);
     expect(difference(first, await crop(page, mouth)), 'a resting horse').toBeLessThan(NOT_MOVED);
     for (const how of ['tap', 'button']) {
-      const before = await snorts(page);
       const still = await crop(page, mouth);
       if (how === 'tap') {
         await attach(page, testInfo, 'before-tap');
         await page.mouse.click(s.spots.neckShoulder.x, s.spots.neckShoulder.y);
-      } else await press(page, 'pet');
+      } else {
+        await press(page, 'pet');
+        // the symbol strokes at the pet spot (the real px geometry of the rendered symbol)
+        const centre = await ghostCentre(page);
+        expect(Math.hypot(centre.x - s.anchors.pet.x, centre.y - s.anchors.pet.y)).toBeLessThan(
+          0.06 * 768 + 4,
+        );
+      }
       expect((await snap(page)).settled, `${how}: not settled`).toBe(false);
       // The horse moves while its reaction runs. How far it has come after a fixed second depends on
       // the frame rate (the reaction runs on the game clock, which a slow frame holds back), so the
@@ -231,58 +236,13 @@ test.describe('petting on the tablet', () => {
       ).toBeGreaterThan(MOVED);
       if (how === 'tap') await attach(page, testInfo, 'horse-moving-after-tap');
       await settled(page);
-      expect((await snorts(page)) - before, `${how}: one snort`).toBe(1);
     }
     expect(watch.errors).toEqual([]);
   });
 
-  test('P4: the symbol strokes at the tapped point; P5: a new tap jumps at once', async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    await openStable(page);
-    await openClose(page);
-    const s = await snap(page);
-    const reach = 0.06 * 768 + 4;
-    const before = await snorts(page);
-    const spot = s.spots.neckShoulder;
-    await page.mouse.click(spot.x, spot.y);
-    for (let i = 0; i < 4; i++) {
-      await ghost(page).waitFor({ state: 'visible' });
-      const centre = await ghostCentre(page);
-      expect(Math.hypot(centre.x - spot.x, centre.y - spot.y)).toBeLessThanOrEqual(reach);
-      await wait(150);
-    }
-    await settled(page);
-    expect((await snorts(page)) - before).toBe(1);
-    // Two taps close together: the second one moves the symbol to the new place at once, while the
-    // stroke of the first still runs. Everything is timed in the page on the game clock and the
-    // recorder is installed before the first tap, so that the test's own calls between the taps
-    // cannot let the old stroke run out unseen.
-    const pet = s.anchors.pet;
-    await startGameClock(page, TUNING.sim.maxDt);
-    await watchTaps(page, { point: pet, amplitude: AMPLITUDE });
-    await page.mouse.click(spot.x, spot.y);
-    await wait(100);
-    await page.mouse.click(pet.x, pet.y);
-    const taps = await tapTimes(page);
-    const strokeS = 2 * TUNING.stable.autoStrokeS; // a tap with the hand strokes twice
-    const left = strokeS - (taps.downs[1].t - taps.ups[0]);
-    // the precondition: the second tap really interrupted a running stroke, with more of it left
-    // than the bound of the jump (a stroke queued behind it would start only after that time)
-    expect(taps.downs[1].busy, 'the old stroke still ran at the second press').toBe(true);
-    expect(left, 'more of the old stroke left than the bound of the jump').toBeGreaterThan(0.3);
-    // at once: the symbol strokes on the line of the new point within a few frames; the new point is
-    // only 30 px below the old stroke, so the old stroke never satisfies the check
-    expect(taps.arrived, 'the symbol strokes at the new place').not.toBeNull();
-    expect(taps.arrived - taps.ups[1], 'the jump is not queued').toBeLessThanOrEqual(0.3);
-    // the reaction lasts 2.4 s of the game clock (a slow frame holds that clock back: never Date.now())
-    expect(taps.settledAt - taps.ups[1], 'settled within the reaction + 1 s').toBeLessThanOrEqual(
-      3.4,
-    );
-    expect((await snorts(page)) - before).toBe(3);
-  });
-
+  // Why a browser test: a real touch wipe on the canvas (CDP finger): the bubble must really be
+  // visible (box and text) during the wipe, and the browser must neither scroll, zoom nor select.
+  // The pet logic is unit-tested (stable-pointer.test.js, stroke-gesture.test.js, pointer-surface.test.js).
   test('P3 and P7: a finger wiping over neck and shoulder pets, the page stays still', async ({
     page,
   }) => {
@@ -332,69 +292,6 @@ test.describe('petting on the tablet', () => {
       })),
     ).toEqual({ x: 0, y: 0, scale: 1, selected: '' });
   });
-
-  test('P6: the other 13 spots and the empty picture do not pet; "Pet" strokes at the pet spot', async ({
-    page,
-  }) => {
-    test.setTimeout(150_000);
-    await openStable(page);
-    await openClose(page);
-    const s = await snap(page);
-    const before = await snorts(page);
-    const flow = await flowOf(page);
-    for (const spot of SPOTS.filter((name) => name !== 'neckShoulder')) {
-      await page.mouse.click(s.spots[spot].x, s.spots[spot].y);
-      expect(await snorts(page), spot).toBe(before);
-    }
-    await page.mouse.click(30, 120);
-    await page.mouse.click(700, 120);
-    await settled(page);
-    expect(await snorts(page)).toBe(before);
-    expect(await flowOf(page)).toEqual(flow);
-    await press(page, 'pet');
-    const centre = await ghostCentre(page);
-    expect(Math.hypot(centre.x - s.anchors.pet.x, centre.y - s.anchors.pet.y)).toBeLessThan(
-      0.06 * 768 + 4,
-    );
-    await settled(page);
-    expect((await snorts(page)) - before).toBe(1);
-  });
-
-  test('K2: a tap on each of the 14 spots with a tool of that spot hits exactly that spot', async ({
-    page,
-  }) => {
-    test.setTimeout(180_000);
-    await openStable(page);
-    await openClose(page);
-    await page.evaluate(
-      (tools) =>
-        window.__zhfTest.stableTestSelection('groom', {
-          buttons: tools.map((id) => ({ id, item: id })),
-        }),
-      [...TOOLS],
-    );
-    await press(page, 'groom');
-    await page.waitForFunction(() => window.__zhfTest.stable().selection === 'groom', null, WAIT);
-    await settled(page);
-    const log = () => page.evaluate(() => window.__zhfTest.stableTestSelection('groom'));
-    for (const tool of TOOLS) {
-      await press(page, tool);
-      await page.waitForFunction((t) => window.__zhfTest.stable().held === t, tool, WAIT);
-      for (const spot of TOOL_SPOTS[tool]) {
-        // the tail swings, so its point moves between reading and tapping: take a fresh point
-        // before each try; a miss may be tried again, a different spot never counts
-        let last = null;
-        for (let attempt = 0; attempt < 3 && last?.spot !== spot; attempt++) {
-          const p = (await snap(page)).spots[spot];
-          await page.mouse.click(p.x, p.y);
-          last = (await log()).gestures.at(-1);
-          if (last.spot !== null && last.spot !== spot) break;
-        }
-        expect(last, `${tool} on ${spot}`).toEqual({ type: 'tap', kind: 'spot', spot });
-      }
-    }
-    expect(new Set(TOOLS.flatMap((tool) => TOOL_SPOTS[tool]))).toEqual(new Set(SPOTS));
-  });
 });
 
 // --- phone -------------------------------------------------------------------------------------
@@ -402,6 +299,9 @@ test.describe('petting on the tablet', () => {
 test.describe('free body spots on a phone (568 x 320)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
+  // Why a browser test: the rendered rects of the buttons, name and need symbols at 568 x 320 must
+  // not cover the 14 projected spots (real layout and projection). The computed layout is
+  // unit-tested (stable-layout.test.js, hit-volumes.test.js).
   test('K1: in box 1 and 3, with and without a selection, all 14 spots are in view and not covered', async ({
     page,
   }) => {

@@ -412,6 +412,16 @@ describe('stable sounds', () => {
         expect(nodesAfter(audio)).toBeGreaterThan(0);
       });
 
+      it.each([{ sfxMuted: true }, { sfxVolume: 0 }])(
+        'created with %j it drops the sound without nodes or count',
+        (settings) => {
+          const audio = make(settings);
+          audio.unlock();
+          expect(nodesAfter(audio)).toBe(0);
+          expect(audio.getState().sfxCounts[name]).toBe(0);
+        },
+      );
+
       it('ends at the effects channel, which the effects volume changes at once', () => {
         const audio = make({ sfxVolume: 1 });
         audio.unlock();

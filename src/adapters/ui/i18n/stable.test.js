@@ -286,3 +286,47 @@ describe('ride choice, results and pause texts (STA-021)', () => {
     });
   }
 });
+
+describe('exact item and bubble texts of the selections (STA-018, STA-020)', () => {
+  it('the English labels of the feed, box and after-ride items are exact', () => {
+    const en = strings.en;
+    expect([
+      en['stable.item.hay'],
+      en['stable.item.water'],
+      en['stable.item.oats'],
+      en['stable.item.carrot'],
+      en['stable.item.apple'],
+    ]).toEqual(['Hay', 'Water', 'Oats', 'Carrot', 'Apple']);
+    expect([
+      en['stable.item.fork'],
+      en['stable.item.straw'],
+      en['stable.item.dryWalk'],
+      en['stable.item.wash'],
+      en['stable.item.blanketOn'],
+      en['stable.item.blanketOff'],
+    ]).toEqual(['Muck out', 'Fresh straw', 'Walk dry', 'Hose down', 'Blanket on', 'Blanket off']);
+  });
+
+  it('the German labels are exact (a soft hyphen only marks where a word may wrap)', () => {
+    const de = (key) => strings.de[key].replaceAll('\u00AD', '');
+    expect(['hay', 'water', 'oats', 'carrot', 'apple'].map((k) => de(`stable.item.${k}`))).toEqual([
+      'Heu',
+      'Wasser',
+      'Hafer',
+      'Karotte',
+      'Apfel',
+    ]);
+    expect(
+      ['fork', 'straw', 'dryWalk', 'wash', 'blanketOn', 'blanketOff'].map((k) =>
+        de(`stable.item.${k}`),
+      ),
+    ).toEqual(['Ausmisten', 'Einstreuen', 'Trockenführen', 'Abspritzen', 'Decke auf', 'Decke ab']);
+  });
+
+  it('the bubbles of the box are exact and name the straw', () => {
+    expect(strings.en['stable.bubble.boxTidy']).toBe('The box is tidy');
+    expect(strings.de['stable.bubble.boxTidy']).toBe('Die Box ist ordentlich');
+    expect(strings.en['stable.bubble.needsBedding']).toMatch(/straw/i);
+    expect(strings.de['stable.bubble.needsBedding']).toMatch(/Stroh/);
+  });
+});
