@@ -252,20 +252,20 @@ Kreuzprüfungen mit der Ausstattung aus STA-025b:
   schneidet statt zu blenden, ein weiter Start (Einzug: Kamera in der Gasse von Box 8, Pferd am
   Eingang) schneidet unter dem Schleier statt über 25 m zu fliegen)
 - Beim Abspritzen sieht das Kind meist die Kruppe des Pferdes; Kopf und Flanke zur Kamera zu drehen
-  ist Geschmackssache (Tablet-Prüfung durch Zoe).
-- `tests/smoke/stable-harness.spec.js` prüft die Abläufe nur auf „Mittel" und „Hoch" (Ankommen in
+  ist Geschmackssache (Tablet-Prüfung durch Zoe). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~`tests/smoke/stable-harness.spec.js` prüft die Abläufe nur auf „Mittel" und „Hoch" (Ankommen in
   echten Bildern, Bilder der Tour). Den Stand während der Abläufe (Trockenführen, Abspritzen, Einzug,
   freie Box) belegt seit 2026-12-08 `render-harness-screen.test.js` „dry walk, wash, the drying
-  horse, the free box, the move-in and the whole roster again".
+  horse, the free box, the move-in and the whole roster again".~~ erledigt vor 2026-12-09 (Nachweis: `render-harness-screen.test.js` „dry walk, wash, the drying horse, the free box, the move-in and the whole roster again“)
 - Das Aussehen des nassen Fells, des Strahls und der Blende, sowie der Eindruck der Folge-Kamera
-  beurteilt Zoe am echten Gerät (Tablet).
+  beurteilt Zoe am echten Gerät (Tablet). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - ~~Tests X1 und X3 prüfen Strecken gegen Quader (AABB) von `decorParts` und `stableParts`; Teile
   mit Öffnungen (Fenster, Ausblick) zählen in X3 nicht als Hindernis.~~ erledigt 2026-12-09
   (Nachweis: sequences.test.js „meets no triangle of the building or the decoration between camera
   and body“ prüft die Strecken Kamera → Körperpunkte mit einem three.js-`Raycaster` gegen die
   gebaute Geometrie von `stableParts` und `decorParts`, also auch gegen Teile mit Öffnungen; die
   AABB-Tests bleiben als schnelle Vorprüfung)
-- Messwerte stehen im Anhang der Mini-Spec `STA-013b-stall-ablaeufe.md`.
+- ~~Messwerte stehen im Anhang der Mini-Spec `STA-013b-stall-ablaeufe.md`.~~ erledigt vor 2026-12-09 (Nachweis: Information; die Messwerte stehen im Anhang der Mini-Spec)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 15, 19, 22, 26, 36

@@ -344,14 +344,14 @@ Körperstellen:
   pixel, with a unit direction"; der echte Klick auf die Leinwand: Smoke „P2").
 
 ## Offene Punkte
-- Optik (Größe und Bewegung des Hand-Symbols, Stupsen, Staub und Stroh) nimmt Zoe am echten Gerät ab.
-- Timing-Smokes (P5, G2, G3, W8) laufen mit Software-Rendering; die Grenzen sind großzügig gewählt, bei Flackern zuerst die Messwerte im Anhang der Mini-Spec prüfen.
+- Optik (Größe und Bewegung des Hand-Symbols, Stupsen, Staub und Stroh) nimmt Zoe am echten Gerät ab. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Timing-Smokes (P5, G2, G3, W8) laufen mit Software-Rendering; die Grenzen sind großzügig gewählt, bei Flackern zuerst die Messwerte im Anhang der Mini-Spec prüfen.~~ erledigt vor 2026-12-09 (Nachweis: Information; die Timing-Smokes warten auf Bewegung oder Ruhe)
 - ~~(Review 2026-12-07, medium) Der automatische Bürstenstrich springt am Anfang und Ende um einen halben Strich.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `drag-ghost.test.js` („starts and ends at the point“, „is continuous“); `strokeOffset` beginnt und endet bei 0).
 - (Review 2026-12-07, medium) Dunkle Symbole der Pflegesachen sind auf dunklem Fell schwer zu sehen.
-- (Review 2026-12-07, medium) Eine gewählte Pflegesache zeigt bei Touch keinen sichtbaren Auswahl-Zustand.
-- (Review 2026-12-07, medium) Der W8-Smoke prüft nur die ersten 3 s des Laufs.
-- (Review 2026-12-07, important) Während eines Pflege-Laufs gibt es bei Touch keinen „Zurück"-Knopf; entschieden wird das in STA-020 (Notiz dort).
-- (Koordinator-Entscheid 2026-12-08) Die CI-Korrektur der Timing-Smokes (P5, G2, G3) lief über die drei Review-Runden hinaus; die letzte Korrektur ist mit Mutations-Proben statt einer vierten Runde belegt.
+- ~~(Review 2026-12-07, medium) Eine gewählte Pflegesache zeigt bei Touch keinen sichtbaren Auswahl-Zustand.~~ erledigt vor 2026-12-09 (Nachweis: `stable.css` Stile für `aria-pressed` bei Futter, Putzen und Box)
+- ~~(Review 2026-12-07, medium) Der W8-Smoke prüft nur die ersten 3 s des Laufs.~~ überholt 2026-12-09 (W8 ist jetzt ein Unit-Test: `care-runner.test.js` „wash and dryWalk wait for runEnded before content (W8, W14)“ und `stable-screen-editor.test.js`)
+- ~~(Review 2026-12-07, important) Während eines Pflege-Laufs gibt es bei Touch keinen „Zurück"-Knopf; entschieden wird das in STA-020 (Notiz dort).~~ erledigt vor 2026-12-09 (Nachweis: Entscheidung STA-020 Nr. 1; `stable-hud.js` `hudPlan` zeigt im Ablauf „Zurück“)
+- ~~(Koordinator-Entscheid 2026-12-08) Die CI-Korrektur der Timing-Smokes (P5, G2, G3) lief über die drei Review-Runden hinaus; die letzte Korrektur ist mit Mutations-Proben statt einer vierten Runde belegt.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08 im Ticket-Text)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 6, 7, 10, 15, 16, 17, 18, 19, 20, 21, 22, 23, 26,

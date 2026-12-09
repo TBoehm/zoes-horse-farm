@@ -416,7 +416,7 @@ Zoes Tablet:
 - Symbole der Wahl (Fahne auf dem Grün, Sonne) sind klein bzw. blass; in der Wahl vergrößert (Werte im Anhang
   der Mini-Spec), hellere Symbolfarbe nur auf Zoes Tablet beurteilen. Auf dem Tablet (1024 × 768) sind die
   zwei Wahl-Buttons und ihre Beschriftung am kleinsten (Mindestgröße nach Regel 36 eingehalten, Werte im
-  Anhang); ob das genügt, beurteilt Zoe am Tablet.
+  Anhang); ob das genügt, beurteilt Zoe am Tablet. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - Auf Handys im Querformat deckt „Parcours" nach dem ersten Tippen die Stelle, an der „Reiten" war; wer
   doppelt tippt, landet direkt in der Parcours-Auswahl. Prüfen auf Zoes Gerät; mögliche Lösung: Wahl so
   anordnen, dass kein Wahl-Button die alte „Reiten"-Stelle überdeckt (Bedienung sofort muss bleiben).
@@ -424,8 +424,8 @@ Zoes Tablet:
   Button und Text gehören zu STA-016a (`stable-hud.js`, nicht in diesem Ticket änderbar).
 - Ergebnisanzeige bei 1024 × 768: „Zum Stall" steht allein in einer zweiten Reihe unter den drei übrigen
   Buttons (lesbar), sieht wie ein Rest aus.
-- Beschriftung „Wie möchtest du reiten?" (`stable.ride.title`) ist nur Bedienhilfe (`aria-label`); bei
-  Sprachwechsel mitten in der Wahl bleibt sie in der alten Sprache (im Stall nicht erreichbar).
+- ~~Beschriftung „Wie möchtest du reiten?" (`stable.ride.title`) ist nur Bedienhilfe (`aria-label`); bei
+  Sprachwechsel mitten in der Wahl bleibt sie in der alten Sprache (im Stall nicht erreichbar).~~ überholt 2026-12-09 (im Stall nicht erreichbar, die Sprache wechselt nur in den Einstellungen)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

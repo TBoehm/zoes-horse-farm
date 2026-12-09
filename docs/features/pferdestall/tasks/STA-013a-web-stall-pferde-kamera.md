@@ -499,17 +499,17 @@ Stand 2026-12-06, Umsetzung STA-013a (Medium und kleiner, blockieren nicht):
   built geometry is in the whole picture (X2)“ projiziert alle Eckpunkte der gebauten Geometrie
   (`buildPartGeometries`) und prüft sie gegen das ganze Bild `viewWidth × viewHeight`; der Wortlaut
   des Kriteriums oben gilt seit dem Datum für Eckpunkte der gebauten Geometrie im ganzen Bild)
-- Kopfabzeichen (Stern, Blesse, Schnippe) sind in keiner Stall-Ansicht dieses Tickets zu sehen: Das
+- ~~Kopfabzeichen (Stern, Blesse, Schnippe) sind in keiner Stall-Ansicht dieses Tickets zu sehen: Das
   Pferd steht im Profil, die Abzeichen liegen auf der Stirnseite des Kopfes (Werte im Anhang der
   Mini-Spec). Koordinator-Entscheid 2026-12-06: Die Verengung von AK P1 auf „Abzeichen an das Pferd
   übergeben" ist bestätigt. Die Sichtbarkeit im Bild prüft STA-017 („Aussehen und Name"): Dort
   zeigt die Nahansicht beim Ändern des Aussehens den Kopf so, dass das Abzeichen zu sehen ist
-  (Kriterium dort eingetragen).
+  (Kriterium dort eingetragen).~~ erledigt vor 2026-12-09 (Nachweis: Kopfbild von vorn aus STA-017, `head-preview.js` und `head-preview.test.js`; Kopf zum Kind über STA-011 A41 in `care-motion.test.js`)
 - Beim Satteln läuft die Rampe jetzt linear ab dem Beginn des Zeug-Einblendens (kein kahles Pony
-  nach der Decke); der Eindruck ist auf Zoes Gerät zu prüfen.
-- Nahansicht bei 568 × 320: die Ohren von Pony und Fuchs liegen knapp unter dem oberen Rand (Wert im
+  nach der Decke); der Eindruck ist auf Zoes Gerät zu prüfen. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Nahansicht bei 568 × 320: die Ohren von Pony und Fuchs liegen knapp unter dem oberen Rand (Wert im
   Anhang der Mini-Spec), weil die obere Leiste (Zurück, Name) von STA-016a noch nicht in den Test-Bereichen ist. Für
-  STA-016a: freier Bereich bei closeShot inklusive der oberen Leiste.
+  STA-016a: freier Bereich bei closeShot inklusive der oberen Leiste.~~ erledigt vor 2026-12-09 (Nachweis: `stable-layout.js` beginnt den freien Bereich unter der oberen Leiste, `stable-screen.js` gibt `layout.free` an die Kamera)
 - ~~Schmutz und Schweiß beim Pferd in Box 2 sind auf der Tour nur schwach zu sehen (dunklerer
   Braunton an Rumpf und Hals). Für STA-010 und Zoes Geräteprüfung vormerken; ein hellerer Fellton im
   Beispiel (grau, Palomino) würde es auf der Prüf-Seite leichter erkennbar machen.~~ erledigt 2026-12-09 (Nachweis: `render-harness.test.js` „gives the dirty and sweaty horse of box 2 a light coat“: Box 2 hat jetzt den hellen Palomino, der Fuchs steht in Box 7; ob es am Gerät gut zu sehen ist, beurteilt Zoe).
@@ -521,18 +521,18 @@ Stand 2026-12-06, Umsetzung STA-013a (Medium und kleiner, blockieren nicht):
 - ~~Die Prüf-Seite speichert die gewählte Grafikstufe als manuelle Stufe (render-harness.js, im Kopf
   beschrieben); nach einer Geräteprüfung muss „Automatisch" neu gewählt werden.~~ erledigt 2026-12-09 (Nachweis: `render-harness-screen.test.js` „restores the graphics setting from before when the page is left“, beide Fälle: Automatik an und manuelle Stufe; der Kopfkommentar von `render-harness.js` ist angepasst).
 - Optik (Schatten-Fleck, Lichtlage, Größe von Pferd im Bild) ist nur an Bildern der Tour auf
-  SwiftShader gesehen; die Abnahme macht Zoe am echten Gerät.
+  SwiftShader gesehen; die Abnahme macht Zoe am echten Gerät. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - ~~Die Prüf-Seite erzeugt beim Fotografieren eine Chromium-Treibermeldung („GPU stall due to
   ReadPixels"); der Smoke-Test filtert sie lokal, tests/smoke/helpers.js blieb unverändert.~~ erledigt 2026-12-09 (Nachweis: das Muster steht in `KNOWN_BROWSER_WARNINGS` in `tests/smoke/helpers.js`; die lokalen Filter in `stable-harness.spec.js` und `stable-assets.spec.js` sind entfernt).
 
 Review-Runde 3 (2026-12-06), offene blocker/major – Koordinator-Entscheid 2026-12-06 (Regel der
 Prüfschleife: höchstens 3 Runden):
-- Verengung von AK P1 (Abzeichen übergeben statt im Bild sichtbar): bestätigt, Sichtbarkeit an
-  STA-017 übergeben (siehe oben).
-- Gemessene Zahlen im Ticket-Text: vom Koordinator entfernt; die Werte stehen im Anhang der
+- ~~Verengung von AK P1 (Abzeichen übergeben statt im Bild sichtbar): bestätigt, Sichtbarkeit an
+  STA-017 übergeben (siehe oben).~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-06 im Ticket-Text; Sichtbarkeit an STA-017 übergeben)
+- ~~Gemessene Zahlen im Ticket-Text: vom Koordinator entfernt; die Werte stehen im Anhang der
   Mini-Spec.
 
-Review-Runde 3 (2026-12-06), nicht blockierende Befunde:
+Review-Runde 3 (2026-12-06), nicht blockierende Befunde:~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid; Werte stehen im Anhang der Mini-Spec)
 - ~~medium (code): X2 prüft nur den freien Bereich und ein Raster des Hüllquaders, der Wortlaut wurde
   ohne Entscheid des Koordinators angepasst (ein Prüf-Skript gegen das ganze Bild fand keinen Treffer).~~
   erledigt 2026-12-09 (Nachweis: stable-camera.test.js X2 prüft Eckpunkte der gebauten Geometrie
@@ -546,8 +546,8 @@ Review-Runde 3 (2026-12-06), nicht blockierende Befunde:
   `gray` statt `grey`; die Fellfarbe wird damit nur als Durchreichen geprüft, nicht am Pferd.~~
   erledigt 2026-12-09 (Nachweis: alle Tests nutzen `grey`; stable-horses.test.js „brings the coat
   colour of the roster to the horse material (grey is not bay)“ liest `uBase` am echten Pferd)
-- medium (standards): Der Smoke stable-harness.spec.js prüft die ausgeblendete Vorderwand der Tour
-  nicht (data-state ohne `front`); belegt ist sie nur über stable-scene.test.js (S2).
+- ~~medium (standards): Der Smoke stable-harness.spec.js prüft die ausgeblendete Vorderwand der Tour
+  nicht (data-state ohne `front`); belegt ist sie nur über stable-scene.test.js (S2).~~ überholt 2026-12-09 (Browser-Test-Regel vom 2026-12-08; die ausgeblendete Vorderwand belegt der Unit-Test `stable-scene.test.js` „fades the front of the shown box out in the close view and the others stay (S2, S4)“)
 - ~~minor (standards): Die Prüf-Seite schreibt ihren Zustand in jedem Bild nach der Ankunft neu
   (render-harness.js), das senkt die gemessene Bildrate.~~ erledigt 2026-12-09 (Nachweis: `render-harness-screen.test.js` „writes its state on a beat and reads the world boxes of the horses once per step“: nach der Ankunft wird der Zustand nur noch im Takt von 0,15 s geschrieben).
 - ~~minor (standards): `cancel()` eines alten Satteln-Griffs bricht auch ein neueres Satteln derselben
@@ -556,7 +556,7 @@ Review-Runde 3 (2026-12-06), nicht blockierende Befunde:
 - ~~minor (standards): X2 prüft nur den freien Bereich, nicht das ganze Bild (siehe medium oben).~~
   erledigt 2026-12-09 (Nachweis: stable-camera.test.js X2, siehe oben)
 - minor (visual): Bei 568 × 320 sind Pferd, Krippe und Tränke in der Nahansicht sehr klein; für
-  STA-016a mit dem echten freien Bereich prüfen (weniger Button-Reihen oder Spalte im Querformat).
+  STA-016a mit dem echten freien Bereich prüfen (weniger Button-Reihen oder Spalte im Querformat). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - ~~nitpick (visual): Die Bildraten-Anzeige der Prüf-Seite ist in der ersten Sekunde leer.~~ erledigt 2026-12-09 (Nachweis: `render-harness-screen.test.js` „shows a dash in the frame-rate display before the first rate is measured“).
 
 ## Links

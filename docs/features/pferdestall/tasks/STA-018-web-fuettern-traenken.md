@@ -309,18 +309,18 @@ Unit-Tests der Dateien nebenan (`selections/feed.test.js`, `stable-pointer.test.
 - Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
 ## Offene Punkte
-- Mit available=true zeigt der Stall das Bedürfnis wieder (Hunger und Durst: Symbole, leere Krippe, wenig Wasser); Anzeige-Regel aus
+- ~~Mit available=true zeigt der Stall das Bedürfnis wieder (Hunger und Durst: Symbole, leere Krippe, wenig Wasser); Anzeige-Regel aus
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
-  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020 (Hinweis 2026-12-09: erledigt; die Datei ist mit STA-023 gelöscht).
-- Solange alle Pflege-Auswahlen ausgegraut sind, zeigt der Stall kein Bedürfnis-Symbol. Mit diesem
+  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020 (Hinweis 2026-12-09: erledigt; die Datei ist mit STA-023 gelöscht).~~ erledigt vor 2026-12-09 (Nachweis: der Smoke-Block ist entfernt, `stable-release2.spec.js` ist gelöscht, Commit 838298a)
+- ~~Solange alle Pflege-Auswahlen ausgegraut sind, zeigt der Stall kein Bedürfnis-Symbol. Mit diesem
   Ticket kommt der Nachweis zurück: der Unit-Test `stable-screen.test.js`
   „shows the name and the needs it shows, and has the front off in the scene call" prüft dann Hunger
   und Durst wieder sichtbar (Koordinator-Hinweis 2026-12-07; seit 2026-12-08 ein Unit-Test statt
-  eines Smoke-Tests, weil die Anzeige keinen Browser braucht).
+  eines Smoke-Tests, weil die Anzeige keinen Browser braucht).~~ erledigt vor 2026-12-09 (Nachweis: Unit-Test `stable-screen.test.js` „shows the name and the needs it shows, and has the front off in the scene call“)
 
 - Kopf-Richtung (Hunger: Krippe, Durst: Tränke, beides: Krippe, nach dem Heu: Tränke):
   Unit-Test (Kopf-Ziel) und Smoke (Bildvergleich der Haltungen, Bildschirmfotos; Entscheidung 11 der
-  Mini-Spec) belegen sie; die Abnahme der Optik der Kopfdrehung macht Zoe am Tablet.
+  Mini-Spec) belegen sie; die Abnahme der Optik der Kopfdrehung macht Zoe am Tablet. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - ~~Die Sprechblase (Lage bei `stable-screen.js`, STA-016b) verdeckt Kopf und Tränke, im Bildschirmfoto
   bestätigt: am Tablet berührt „Yum, tasty" nach einem Treffer am Maul das untere Maul
   (`1024x768-m03-apple-eat-0.png`), „Slurp, slurp" liegt auf dem Rohr der Tränke
@@ -335,17 +335,17 @@ Unit-Tests der Dateien nebenan (`selections/feed.test.js`, `stable-pointer.test.
   Stelle zu `anchors.mouth` führen statt dort zu streichen.~~ entschieden 2026-12-09 (Entscheidung des Product Owners D3): Das Symbol streicht beim Tippen am Maul; Regel 23 des Konzepts ist angepasst. Erledigt 2026-12-09 (Nachweis: Unit-Test `selections/feed.test.js` „strokes twice at the MOUTH and feeds there“).
 - Das Symbol für Hafer (`stable-icons.js`, STA-016) ist ein dünner Halm und bei 64 px schwer
   erkennbar; Abnahme am Tablet oder kleines Icon-Ticket.
-- Abweichung in `tests/smoke/stable-pet.spec.js` (Entscheidung 14 der Mini-Spec): Box 1 hat dort
+- ~~Abweichung in `tests/smoke/stable-pet.spec.js` (Entscheidung 14 der Mini-Spec): Box 1 hat dort
   keine offenen Bedürfnisse mehr, damit P2 („a resting horse") nicht am bewegten Kopf scheitert.
   Die Streichel-Tests laufen damit nicht mehr auf einem Pferd mit offenem Bedürfnis; die verlorene
   Abdeckung, dass bei 568 × 320 kein Punkt unter `.stable-needs` liegt, hält jetzt T4 in
-  `stable-feed.spec.js` (Box 1 mit Hunger und Durst offen).
-- `stable-pet.spec.js` P2 und P3/P7 (STA-016b) scheitern unter Rechnerlast gelegentlich (P2: der
+  `stable-feed.spec.js` (Box 1 mit Hunger und Durst offen).~~ erledigt vor 2026-12-09 (Nachweis: die Abdeckung hält `stable-feed.spec.js` T4)
+- ~~`stable-pet.spec.js` P2 und P3/P7 (STA-016b) scheitern unter Rechnerlast gelegentlich (P2: der
   Bildunterschied nach 1 s liegt knapp an der Schwelle, in einem Einzellauf einmal grün, einmal
   rot; P3/P7: Sprechblase schon wieder verborgen); ebenso der Unit-Test „has no part of the
   decoration …" in `sequences.test.js` (Zeitüberschreitung 5 s unter Last, auch im ersten vollen
   Gate-Lauf der Abnahme am 2026-12-08; einzeln grün). In anderen Läufen grün, nicht von diesem
-  Ticket verursacht (Datei unverändert); Kandidat für ein eigenes Ticket (Zeitlimit oder Last).
+  Ticket verursacht (Datei unverändert); Kandidat für ein eigenes Ticket (Zeitlimit oder Last).~~ erledigt vor 2026-12-09 (Nachweis: `vitest.config.js` `testTimeout: 30_000`; die Smokes in `stable-pet.spec.js` warten auf Bewegung oder Ruhe und beobachten die Blase über den ganzen Wisch)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

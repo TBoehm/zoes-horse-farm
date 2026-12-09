@@ -358,11 +358,11 @@ lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich da
 
 ## Offene Punkte
 - 2026-12-08 (Umsetzung): Die Smartphone-Prüfungen H16 und M6 (568 × 320, Tag `@variant`) laufen lokal nicht,
-  sondern erst in der CI auf GitHub.
+  sondern erst in der CI auf GitHub. – nur in der CI prüfbar (`@variant`, GitHub), siehe Abnahme-Liste
 - 2026-12-08 (Umsetzung): Der ?-Button trägt als Symbol einen gezeichneten Ring um das „?" (eigenes `svg` in
   `stable-help.js`), weil `stable.spec.js` an jedem Stall-Button ein Symbol verlangt; Änderung steht in Mini-Spec und
-  Architektur. Ob der Ring gefällt, entscheidet Zoe am Tablet.
+  Architektur. Ob der Ring gefällt, entscheidet Zoe am Tablet. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - ~~2026-12-08 (Review 1): Der Kamerawechsel beim Öffnen der Tipps in der Nahansicht (Flur-Kamera hinter dem Schleier, dann zurück) kommt aus `stable-screen.js` (STA-016a: `close = ['close','rideChoice','editor']` ohne `help` mit Rückkehr `close`); Folge-Punkt für STA-016a/STA-024.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-screen.test.js` „the tips opened from the close view keep the close camera“; `present()` nutzt die Rückkehr-Ansicht der Tipps).
 - 2026-12-08 (Review 1): Smartphone, mittel oder kleiner: schmale Textspalten und teils abgeschnittene Zeilen im Abschnitt „Stall“ (568 × 320); die zwei Umschalter stehen in EN in einer Zeile ohne Beschriftung und wirken wie eine Gruppe.
-- 2026-12-08 (Review 1): Der Kommentar in `tests/smoke/stable.spec.js` (Zeile 575) verweist noch auf das gelöschte `stable-release2.spec.js`; die Datei darf dieses Ticket nicht ändern; STA-024 räumt auf.
-- Optik (Größe der Symbole, Umbruch der Zeilen auf dem Smartphone, Schleier hinter den Tipps): Abnahme durch Zoe am echten Gerät.
+- ~~2026-12-08 (Review 1): Der Kommentar in `tests/smoke/stable.spec.js` (Zeile 575) verweist noch auf das gelöschte `stable-release2.spec.js`; die Datei darf dieses Ticket nicht ändern; STA-024 räumt auf.~~ erledigt vor 2026-12-09 (Nachweis: kein Verweis auf `stable-release2.spec.js` mehr in `tests/` und `src/`)
+- Optik (Größe der Symbole, Umbruch der Zeilen auf dem Smartphone, Schleier hinter den Tipps): Abnahme durch Zoe am echten Gerät. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste

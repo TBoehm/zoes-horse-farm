@@ -507,8 +507,8 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
 ## Offene Punkte
-- Koordinator-Entscheid 2026-12-06 (Auftrag des Users: Empfehlungen übernehmen, weniger Rückfragen): Vorgabe-Annahme übernommen, (a) bestätigt, (b) nein. Der User kann das jederzeit ändern; die Folgen stehen unten.
-- 2026-12-06 (Konzept, Änderungs-Eintrag 2026-12-06; aufgenommen in Review-Runde 2 der Umplanung):
+- ~~Koordinator-Entscheid 2026-12-06 (Auftrag des Users: Empfehlungen übernehmen, weniger Rückfragen): Vorgabe-Annahme übernommen, (a) bestätigt, (b) nein. Der User kann das jederzeit ändern; die Folgen stehen unten.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-06 im Ticket-Text)
+- ~~2026-12-06 (Konzept, Änderungs-Eintrag 2026-12-06; aufgenommen in Review-Runde 2 der Umplanung):
   Die Bestätigung des Product Owners steht aus für (a) die dauerhafte Übergangs-Ausnahme zu Regel 26
   (in Release 2 erfüllte Einzugs-Bedingungen bekommen auch mit Release 3 keine eigene Ankündigung)
   und (b) die Frage, ob das Zeichen am Menüeintrag „Stall" schon mit Release 2 kommt. Die
@@ -521,17 +521,17 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
     `announce-toast.js` und prüft das Zeichen weiter in stable-move-in.spec.js.
   - Folge, wenn (a) abgelehnt wird: Ergebnisanzeige, Einblendung beim Reiten und
     `announce-toast.js` gehen an STA-022a; dieses Ticket behält Einzug als Ablauf, Einblendung im
-    Stall und das Zeichen am Menüeintrag, der Aufwand sinkt auf S bis M.
+    Stall und das Zeichen am Menüeintrag, der Aufwand sinkt auf S bis M.~~ erledigt vor 2026-12-09 (Nachweis: Entscheidung gefallen, siehe Punkt oben)
 
-- 2026-12-08 (STA-022b, Umsetzung): Der Kommentar in `src/application/ride-session.js` sagt noch „the UI
+- ~~2026-12-08 (STA-022b, Umsetzung): Der Kommentar in `src/application/ride-session.js` sagt noch „the UI
   ignores it for now" zum Kommando `newHorses`; die Datei war nicht in diesem Ticket (`application/**`
-  tabu) und gehört bei Gelegenheit nachgezogen.
+  tabu) und gehört bei Gelegenheit nachgezogen.~~ erledigt vor 2026-12-09 (Nachweis: `src/application/ride-session.js` beschreibt `newHorses` mit „the ride screen shows one toast per box (STA-022b)“)
 - 2026-12-08 (Runde 1): Die Smartphone-Variante von S3 (568 × 320, `@variant`) läuft nur in GitHub CI;
   lokal wurde ihr Ablauf mit einem Prüf-Skript nachgestellt (Zahlen im PR). Die Zeilen der neuen Pferde
-  stehen in einer Reihe, deren Chips sich die Breite teilen.
-- 2026-12-08: Bei Verlust der 3D-Darstellung in der zufriedenen Reaktion endet der Schritt sofort; die
+  stehen in einer Reihe, deren Chips sich die Breite teilen. – nur in der CI prüfbar (`@variant`, GitHub), siehe Abnahme-Liste
+- ~~2026-12-08: Bei Verlust der 3D-Darstellung in der zufriedenen Reaktion endet der Schritt sofort; die
   Reaktion selbst wird nicht von `move-in.js` abgebrochen (`care.cancel` gehört nicht zu den `deps`). Der
-  Wechsel der Ansicht zum Editor (`moveInDone`) beendet sie danach über `cancelPetting()` im Stall-Bildschirm.
+  Wechsel der Ansicht zum Editor (`moveInDone`) beendet sie danach über `cancelPetting()` im Stall-Bildschirm.~~ erledigt vor 2026-12-09 (Nachweis: Design-Notiz, Verhalten so gewollt)
 - 2026-12-08 (Runde 2, Smartphone und Optik, medium oder kleiner, für Zoes Tablet-Abnahme):
   - ~~Während der zufriedenen Reaktion verdeckt die Blase „Ich bin zufrieden" Kopf und Hals des neuen
     Pferdes; es steht großteils hinter der halben Wand. Mögliche Abhilfe: Blase neben oder über den
@@ -546,9 +546,9 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   - ~~`menu.js` kennt den Eintrag `stable` fest; ein optionales `mark(ctx)` am Menüeintrag (z. B. mit
     STA-024) würde das Wissen nach `stable/register.js` verlegen.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `menu.test.js` („an entry carries a mark of its own description“ und „mark for pending move-ins“); `menu.js` kennt nur noch das optionale `mark(ctx)`, `stable/register.js` liefert es).
 - 2026-12-08: Optik des Symbols „neues Pferd" (Pferdekopf mit Stern), des Punkts am Menüeintrag und des
-  Einzugs-Texts sind Geschmackssache und werden von Zoe am Tablet abgenommen.
+  Einzugs-Texts sind Geschmackssache und werden von Zoe am Tablet abgenommen. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 
-- 2026-12-08 (STA-022b, nach Review-Runde 3 von 3, Koordinator entscheidet): Ein blockierender Befund
+- ~~2026-12-08 (STA-022b, nach Review-Runde 3 von 3, Koordinator entscheidet): Ein blockierender Befund
   ist offen (Linse standards, major): Die Offenen Punkte aus Runde 2 nennen Messwerte im Ticket-Text
   (Dauer der gestapelten Einblendungen, Schriftgröße der Zeilen, Größe des Zeichens). Das verletzt die
   Nachweis-Regel vom 2026-12-06 (Messwerte nur in den Anhang der Mini-Spec oder in den PR). Vorschlag:
@@ -556,14 +556,14 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   `docs/specs/pferdestall/STA-022b-neue-pferde-ankuendigung.md` oder den PR verschieben. Grund für
   „offen": Nach Runde 3 gibt es laut Prüfschleifen-Regel keine weitere Fix-Runde.
   - Koordinator-Entscheid 2026-12-08: behoben. Die drei Punkte stehen jetzt ohne Zahlen im Ticket, die
-    Werte im Anhang „Optik-Messwerte aus Review-Runde 2" der Mini-Spec.
+    Werte im Anhang „Optik-Messwerte aus Review-Runde 2" der Mini-Spec.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08 im Ticket-Text; die Werte stehen im Anhang der Mini-Spec)
 - 2026-12-08 (Runde 3, nicht blockierend):
   - ~~(code, medium) S8b kann ohne Prüfung grün werden: Beide Erwartungen stehen in `if`-Zweigen; ist
     die Einblendung beim Start des Einzugs schon weg, prüft der Test nichts. Die Geometrie belegt der
     Unit-Test von `toastArea` („stays above the text slot of the move-in"). Abhilfe: Erwartung ohne
     Bedingung oder Rechtecke in den Frames des Einzugs mitschreiben.~~ erledigt 2026-12-09 (Nachweis: `stable-move-in.spec.js` S8b schreibt in jedem Bild die Rechtecke von Einblendung und Einzugs-Text mit, verlangt mindestens ein Bild mit beiden und prüft alle ohne Bedingung).
-  - (code, minor) Zahlen im Ticket-Text der Offenen Punkte (deckt sich mit dem blockierenden Befund
-    oben).
+  - ~~(code, minor) Zahlen im Ticket-Text der Offenen Punkte (deckt sich mit dem blockierenden Befund
+    oben).~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08, die Werte stehen im Anhang der Mini-Spec)
   - (visual, minor) Tablet: Bei drei neuen Pferden teilen sich drei gleiche Chips eine Reihe, und der
     Text bricht in jedem Chip mehrfach um. Möglich: auf breiten Bildschirmen je Chip eine eigene Reihe
     oder eine Zeile mit Anzahl.
@@ -576,8 +576,8 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
     Runde 2 nicht (in der Ansicht `moveIn` bleibt die Einblendung über dem Platz des Einzugs-Texts);
     nachtragen, weil STA-023 darauf aufbaut.~~ erledigt 2026-12-09 (Nachweis: `docs/specs/pferdestall/architecture.md`, Absatz `move-in.js`: Regel für die Ansicht `moveIn` ergänzt; Unit-Test `move-in.test.js` „stays above the text slot of the move-in“).
   - ~~(standards, nitpick) JSDoc von `toastArea` in `move-in.js` nennt `view` und `slot` nicht.~~ erledigt 2026-12-09 (Nachweis: JSDoc in `move-in.js`).
-  - (standards, nitpick) Ticket-Index (`tasks/README.md`) führt STA-022b noch als ready-for-dev; der
-    Koordinator zieht ihn bei der Integration nach.
+  - ~~(standards, nitpick) Ticket-Index (`tasks/README.md`) führt STA-022b noch als ready-for-dev; der
+    Koordinator zieht ihn bei der Integration nach.~~ erledigt vor 2026-12-09 (Nachweis: `tasks/README.md` führt STA-022b als in-review)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

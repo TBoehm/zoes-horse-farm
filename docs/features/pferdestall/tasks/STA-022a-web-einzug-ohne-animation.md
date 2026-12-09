@@ -273,8 +273,8 @@ Architektur.
   löschen")
 
 ## Offene Punkte
-- Koordinator-Entscheid 2026-12-06 (Auftrag des Users: Empfehlungen übernehmen, weniger Rückfragen): Vorgabe-Annahme übernommen, (a) bestätigt, (b) nein. Der User kann das jederzeit ändern; die Folgen stehen unten.
-- 2026-12-06 (Konzept, Änderungs-Eintrag 2026-12-06; aufgenommen in Review-Runde 2 der Umplanung):
+- ~~Koordinator-Entscheid 2026-12-06 (Auftrag des Users: Empfehlungen übernehmen, weniger Rückfragen): Vorgabe-Annahme übernommen, (a) bestätigt, (b) nein. Der User kann das jederzeit ändern; die Folgen stehen unten.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-06 im Ticket-Text)
+- ~~2026-12-06 (Konzept, Änderungs-Eintrag 2026-12-06; aufgenommen in Review-Runde 2 der Umplanung):
   Die Bestätigung des Product Owners steht aus für (a) die dauerhafte Übergangs-Ausnahme zu Regel 26
   (Einzugs-Bedingungen, die in Release 2 erfüllt werden, bekommen keine eigene Ankündigung, auch
   nicht mit Release 3) und (b) die Frage, ob das Zeichen am Menüeintrag „Stall" schon mit Release 2
@@ -291,28 +291,28 @@ Architektur.
   - Folge, wenn (a) abgelehnt wird: Die Ankündigung muss schon in Release 2 kommen. Dann wandern die
     Zeile in der Ergebnisanzeige, die Einblendung beim Reiten und `announce-toast.js` aus STA-022b in
     dieses Ticket. Weil STA-021 dieselben Dateien ändert, läuft dieses Ticket dann nach STA-021
-    statt in derselben Welle parallel dazu, und der Aufwand steigt auf M.
+    statt in derselben Welle parallel dazu, und der Aufwand steigt auf M.~~ erledigt vor 2026-12-09 (Nachweis: Entscheid 2026-12-06, Folgen im Ticket-Text; durch STA-022b abgelöst)
 
-- 2026-12-07 (Umsetzung STA-022a): Der Smoke prüft „Zum Stall" und „Zurück" über
+- ~~2026-12-07 (Umsetzung STA-022a): Der Smoke prüft „Zum Stall" und „Zurück" über
   `__zhfTest.go('stable', { entry })` aus dem Hauptmenü statt über `stableEnter`: `stableEnter` setzt
   einen offenen Stall voraus, dessen Öffnen die anstehenden Einzüge schon verbraucht hat (Abweichung
-  vom Text in „Scope"; Mini-Spec „Entscheidung (Einstiege im Smoke)").
-- 2026-12-07: Die Release-2-Nachweise (kein `moveIn`-Bild, keine Blase, kein Text, kein Ton, keine
+  vom Text in „Scope"; Mini-Spec „Entscheidung (Einstiege im Smoke)").~~ erledigt vor 2026-12-09 (Nachweis: Abweichung im Ticket-Text und in der Mini-Spec dokumentiert)
+- ~~2026-12-07: Die Release-2-Nachweise (kein `moveIn`-Bild, keine Blase, kein Text, kein Ton, keine
   Ankündigung, kein Zeichen) stehen in `stable-move-in.spec.js` im Block „release 2"; STA-022b
   ersetzt ihn (Hinweis 2026-12-09: Der Block „release 2" entfiel mit STA-022b; die Datei prüft
   heute den Einzug als Ablauf, siehe `stable-move-in.spec.js` › new horses in the stable and the
-  sequence (STA-022b)).
-- 2026-12-07: Die Zeichen-Prüfung am Menüeintrag ist `childElementCount === 0` von
+  sequence (STA-022b)).~~ erledigt vor 2026-12-09 (Nachweis: Hinweis 2026-12-09 im Ticket-Text; `stable-move-in.spec.js` prüft den Einzug heute als Ablauf)
+- ~~2026-12-07: Die Zeichen-Prüfung am Menüeintrag ist `childElementCount === 0` von
   `[data-entry="stable"]` in den Tests „a course ride ends without an announcement …" und „a
   condition met in the middle of a ride …" (beide im Block „release 2"); sie sagt nur, dass es kein Kind-Element
   gibt, nicht, dass ein späteres Zeichen anders aussähe (Hinweis 2026-12-09: Die beiden Tests entfielen
   mit dem Block „release 2"; das Zeichen am Menüeintrag prüft heute `menu.test.js` › the entry "stable"
-  carries the mark while a move-in is pending).
-- 2026-12-09 (Prüfung der Nachweise): Das Kriterium „Bei jedem Einzug steht das neue Pferd ohne
+  carries the mark while a move-in is pending).~~ erledigt vor 2026-12-09 (Nachweis: `menu.test.js` „the entry "stable" carries the mark while a move-in is pending“)
+- ~~2026-12-09 (Prüfung der Nachweise): Das Kriterium „Bei jedem Einzug steht das neue Pferd ohne
   Animation sofort … keine Freude-Reaktion und keinen Text“ beschreibt den Stand von Release 2. Mit
   STA-022b gilt das nicht mehr; die Tests des Release-2-Blocks (kein Bild, keine Blase, kein Text, kein
   Ton) sind entfallen, und kein Test belegt den Stand mehr. Abgedeckt sind weiterhin Reihenfolge,
-  Vorgaben, Speichern und Einmaligkeit (siehe die Nachweise oben).
+  Vorgaben, Speichern und Einmaligkeit (siehe die Nachweise oben).~~ überholt 2026-12-09 (das Kriterium „Einzug ohne Animation“ ist durch STA-022b abgelöst)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

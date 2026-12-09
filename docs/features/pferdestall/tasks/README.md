@@ -1,6 +1,6 @@
 # Pferdestall – Tickets
 
-Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md)
+Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdestall/architecture.md](../../../specs/pferdestall/architecture.md) · Abnahme am Tablet (Checkliste für Zoe): [../abnahme-zoe.md](../abnahme-zoe.md)
 
 | ID | Titel | Status | Plattform | Priorität | Aufwand | Welle | hängt ab von |
 | --- | --- | --- | --- | --- | --- | --- | --- |

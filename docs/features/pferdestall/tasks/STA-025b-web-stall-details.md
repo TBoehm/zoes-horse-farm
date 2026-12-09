@@ -503,13 +503,13 @@ unverändert.
 
 (Nur blocker und major blockieren; alles Weitere steht hier, Entscheidung 2026-12-06.)
 
-- Koordinator-Entscheid 2026-12-06: nach 4 Review-Runden eine abschließende Fix-Runde mit frischer QA.
-- Koordinator-Entscheid 2026-12-06: A3 (wärmere Stimmung) geht vor A2 (Tränken-Ecke nicht dunkler als
-  nach STA-025a); es gilt das Kriterium ≥ 0,3. Werte im Anhang der Mini-Spec.
+- ~~Koordinator-Entscheid 2026-12-06: nach 4 Review-Runden eine abschließende Fix-Runde mit frischer QA.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-06 im Ticket-Text)
+- ~~Koordinator-Entscheid 2026-12-06: A3 (wärmere Stimmung) geht vor A2 (Tränken-Ecke nicht dunkler als
+  nach STA-025a); es gilt das Kriterium ≥ 0,3. Werte im Anhang der Mini-Spec.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-06; Werte im Anhang der Mini-Spec)
 - Abnahme der Optik: Zoe prüft den Stall am echten Tablet (Stil, Wärme, Pferde als Blickfang); Optik
-  und Geschmacksfragen blockieren das Ticket nicht.
+  und Geschmacksfragen blockieren das Ticket nicht. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - Optische Feinheit: Das Rinnengitter (`gutterGrate` in `decor-plan.js`, `grateShape` in `decor.js`)
-  wirkt wie eine gestrichelte Straßenmarkierung; nicht geändert, Zoe entscheidet am Gerät.
+  wirkt wie eine gestrichelte Straßenmarkierung; nicht geändert, Zoe entscheidet am Gerät. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - Offene Befunde aus den Review-Runden 1 bis 4 und der abschließenden Fix-Runde (medium und
   kleiner, Stand 2026-12-06; Entscheidungen und Versuche je Runde in
   `docs/specs/pferdestall/STA-025-messwerte.md`, Abschnitte „Entscheidungen der Review-Runde 1“ bis
@@ -517,11 +517,11 @@ unverändert.
   - `props.js` (Trennwand-Rahmen, A20): keine Trittleiste an den Trennwänden (Vereinfachung gegenüber
     A20, Runde 1). Entschieden 2026-12-09: keine Trittleiste (Dreiecksbudget „Hoch“ ist nahezu
     ausgeschöpft: `stable-budget.test.js`, Block „the real stable scene“).
-  - Boxenlicht, Tränken-Ecke (A2 gegen A3): etwas dunkler als nach STA-025a, Kriterium ≥ 0,3 hält
-    (Runden 2 und 3, Koordinator-Entscheid oben).
-  - `decor-plan.js` (`gutterGrate`, A4): auf „Niedrig“ nur der graue Streifen (Runde 3).
+  - ~~Boxenlicht, Tränken-Ecke (A2 gegen A3): etwas dunkler als nach STA-025a, Kriterium ≥ 0,3 hält
+    (Runden 2 und 3, Koordinator-Entscheid oben).~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-06 im Ticket-Text, Kriterium ≥ 0,3 hält)
+  - ~~`decor-plan.js` (`gutterGrate`, A4): auf „Niedrig“ nur der graue Streifen (Runde 3).~~ erledigt vor 2026-12-09 (Nachweis: Stufen-Vereinfachung angenommen, auf „Niedrig“ nur der graue Streifen)
   - `decor-plan.js` (Wandregal und Eimer, A19): hinter dem Pferd in der Kamera `wash` kaum zu sehen,
-    Beleg ist das Bild ohne Pferd (Runde 3).
+    Beleg ist das Bild ohne Pferd (Runde 3). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
   - ~~`props.js` / `layout.js` (Raster): obere Rückwand und Ziegelsockel von Eingang und Endwand sind
     nicht gerastert (Runde 3).~~ Erledigt 2026-12-09 (Nachweis: `layout.test.js`, Test „cuts the upper
     rear wall and the plinths of the entrance and of the end wall into cells of the baked light“;
@@ -545,10 +545,10 @@ unverändert.
     `decor.test.js`, Test „makes the flower pot a round bush with a few big blossoms“).
 - Koordinator-Entscheid 2026-12-06: Nach Runde 4 und zwei abschließenden Fix-Runden stehen die
   übrigen medium- und kleineren Befunde hier und werden in STA-025b nicht mehr behoben:
-  - Holz-Band (A11): mit gebackenem Licht etwas heller als die Obergrenze des Bands ohne Licht;
-    angenommen, Schimmel und Palomino heben sich weiter ab (Werte im Anhang der Mini-Spec).
-  - Licht-Test (`stable-scene.test.js`): prüft `STABLE_LIGHTS` nur noch über Regeln (Himmel warm,
-    Aufhelllicht kühl, Umgebung < 0,5), nicht mehr über feste Werte.
+  - ~~Holz-Band (A11): mit gebackenem Licht etwas heller als die Obergrenze des Bands ohne Licht;
+    angenommen, Schimmel und Palomino heben sich weiter ab (Werte im Anhang der Mini-Spec).~~ erledigt vor 2026-12-09 (Nachweis: angenommen, Werte im Anhang der Mini-Spec)
+  - ~~Licht-Test (`stable-scene.test.js`): prüft `STABLE_LIGHTS` nur noch über Regeln (Himmel warm,
+    Aufhelllicht kühl, Umgebung < 0,5), nicht mehr über feste Werte.~~ erledigt vor 2026-12-09 (Nachweis: angenommen, der Test prüft `STABLE_LIGHTS` über Regeln)
   - Ziel-Tönungen von Decke und Balken (A6): der Test prüft sie mittelbar über Tönung × Mittel der
     Holz-Textur, nicht an den gezeichneten Pixeln. Offen, geprüft 2026-12-09: Der Canvas-Ersatz der
     Unit-Tests (`tests/support/fake-canvas.js`) zeichnet keine Pixel; ein Pixel-Test bräuchte einen
@@ -556,9 +556,9 @@ unverändert.
     Test): gezeichnetes Holz im Mittel 4,9 % dunkler als der angenommene Mittelwert (Leuchtdichte
     0,185 gegen 0,194), Stroh +2 %; die Ziele 0,48 und 0,19 sind damit um rund 5 % zu hoch angesetzt,
     die Tests (≥ 0,7 × Ziel) bleiben gültig. Ein bleibender Browser-Test dafür lohnt nicht.
-  - Dreiecks-Reserve auf „Hoch“ fast aufgebraucht: die folgenden Tickets mit Änderungen in
+  - ~~Dreiecks-Reserve auf „Hoch“ fast aufgebraucht: die folgenden Tickets mit Änderungen in
     `view3d/stable` (STA-013a, STA-016a, STA-020) müssen in `STABLE_LIMITS` bleiben (auch als
-    Constraint in der Architektur, „Vorgezogene Umsetzung“).
+    Constraint in der Architektur, „Vorgezogene Umsetzung“).~~ erledigt vor 2026-12-09 (Nachweis: Constraint in der Architektur „Vorgezogene Umsetzung“; `stable-budget.test.js` hält `STABLE_LIMITS` ein)
   - ~~Stufen-Regeln verteilt auf `layout.js` (`ridges`, Raster-Schritte), `decor-plan.js`
     (`levelPart`, Prios) und `stable-scene.js` (Sichtbarkeit der Meshes); ein gemeinsamer Ort wäre
     übersichtlicher.~~ Erledigt 2026-12-09 (Nachweis: `stable-levels.js` mit der Tabelle
@@ -567,13 +567,13 @@ unverändert.
   - ~~API nur für Tests: `bake: false` (`props.js`) und `frontDecorParts()` (`decor-plan.js`).~~
     Erledigt 2026-12-09 (Nachweis: beide als `@internal` gekennzeichnet; `frontDecorParts()` liest
     auch die Prüf-Seite `horse/care-check.js`, es bleibt daher in `decor-plan.js`).
-  - Halfter an der Front wirkt aus der Entfernung wie ein Verbotsschild (Zoe entscheidet am Gerät).
+  - Halfter an der Front wirkt aus der Entfernung wie ein Verbotsschild (Zoe entscheidet am Gerät). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
   - ~~Lange Doku-Kommentare in den Köpfen von `layout.js`, `decor.js` und `stable-scene.js`.~~
     erledigt 2026-12-09: Die Köpfe von `stable-scene.js` (rund 20 statt rund 80 Zeilen) und
     `layout.js` nennen nur noch die Schnittstelle, Begründungen stehen in den Mini-Specs; der Kopf von
     `decor.js` hat 20 Zeilen und bleibt so.
-- Eimer, Feuerlöscher und Leuchten bleiben prozedural (Modell-Pfad: STA-026). Das Aufräumen der
-  gemeinsamen Quad-Hilfen in `decor.js` ist erledigt (`rect` und `frame` im Builder, Fix-Runde).
+- ~~Eimer, Feuerlöscher und Leuchten bleiben prozedural (Modell-Pfad: STA-026). Das Aufräumen der
+  gemeinsamen Quad-Hilfen in `decor.js` ist erledigt (`rect` und `frame` im Builder, Fix-Runde).~~ erledigt vor 2026-12-09 (Nachweis: Information; Modell-Pfad in STA-026, `rect` und `frame` im Builder von `decor.js`)
 
 - Koordinator-Entscheid 2026-12-06, Ergebnis der abschließenden Bild-Prüfung (nur medium und kleiner, nicht in STA-025b behoben; Optik entscheidet Zoe am Gerät):
   - ~~Schmaler Streifen Ausblick zwischen Fensterrahmen und Laibung, wenn ein Gassenfenster schräg gesehen wird.~~

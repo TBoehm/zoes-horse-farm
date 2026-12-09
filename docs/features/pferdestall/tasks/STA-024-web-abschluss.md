@@ -578,12 +578,12 @@ ein Mensch am Gerät beurteilen kann:
 - Sicht-Prüfung durch Menschen (kein Code-Nachweis möglich): Fellfarben als sieben eigene Farben, die
   drei Zustände der Box auf einen Blick, Krippe und Tränke je Bedürfnis in den Bildern. Die Bilder
   je Schritt und Stufe liegen als Anhang des Smoke `visual tour` vor; die Abnahme der Optik macht Zoe
-  am Tablet (Beschluss 2026-12-06). Diese drei Kriterien bleiben bis dahin offen.
+  am Tablet (Beschluss 2026-12-06). Diese drei Kriterien bleiben bis dahin offen. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - Smartphone-Prüfungen (`sizes on a phone`, Tag `@variant`) laufen nur in der CI auf GitHub; lokal
   wurden sie nicht ausgeführt. Ein roter Lauf dort ist für Smartphone-Befunde `medium` oder kleiner
-  kein Blocker (Entscheidung 2026-12-07).
+  kein Blocker (Entscheidung 2026-12-07). – nur in der CI prüfbar (`@variant`, GitHub), siehe Abnahme-Liste
 - Bildrate: keine Tablet-Messung (Folge-Ticket STA-027). Die Messwerte im Container stammen vom
-  Software-Renderer (`STA-024-messwerte.md`).
+  Software-Renderer (`STA-024-messwerte.md`). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - ~~Gate: Die drei Smoke-Tests `stable-details.spec.js` › `D1` (je Stufe) schlagen auf diesem Rechner
   auch ohne STA-024 fehl (Warnung „GPU stall due to ReadPixels", nicht in `KNOWN_BROWSER_WARNINGS`);
   die Datei und `helpers.js` gehören nicht zu diesem Ticket, der Ticket-Lauf nimmt sie nicht mit.

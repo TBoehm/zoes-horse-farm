@@ -207,7 +207,7 @@ Stand 2026-12-06, Umsetzung STA-014a (Medium und kleiner, blockieren nicht):
   Streifen am oberen Rand trifft die Nachbarbox, hinter Box 8 nichts. Ein Test hält die Obergrenze fest.~~ entschieden 2026-12-09 (Product Owner): hingenommen, als bewusste Grenze in der Mini-Spec `docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md` festgehalten (Test hält die Obergrenze fest).
 - ~~Die offene Tür (nur in Abläufen ab STA-013b) ragt 6 cm in das Volumen der Nachbarbox.~~ entschieden 2026-12-09 (Product Owner): hingenommen, in der Mini-Spec festgehalten; in den Abläufen mit offener Tür tun Box-Tipps ohnehin nichts.
 - `-webkit-touch-callout` wird gesetzt, ist aber nur in Safari wirksam und in jsdom nicht lesbar; das
-  Verhalten im Browser prüft STA-016a Ende zu Ende.
-- Abnahme-Prüfung 2026-12-06 (nit): In `stable-scene.js` steht der Kommentar „Seconds of the
+  Verhalten im Browser prüft STA-016a Ende zu Ende. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Abnahme-Prüfung 2026-12-06 (nit): In `stable-scene.js` steht der Kommentar „Seconds of the
   transitions" seit dem Einfügen von `STAGE_TWO_FILTERS` über dieser Konstante statt über
-  `TRANSITION_S`.
+  `TRANSITION_S`.~~ erledigt vor 2026-12-09 (Nachweis: der Kommentar „Seconds of the transitions“ steht in `stable-scene.js` direkt über `TRANSITION_S`)

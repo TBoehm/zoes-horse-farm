@@ -459,7 +459,7 @@ Erscheinen von Sattel und Zaum (ohne und mit aufgelegter Decke).
 Stand 2026-12-06 nach Review-Runde 12 (Regel „höchstens 3 Runden, nur blocker/major blockieren“
 der CLAUDE.md; nichts davon blockiert):
 - Abnahme der Optik durch Zoe am Tablet (Schmutz, Schweiß, Nässe, Decke, Zügel am gesattelten
-  Pferd ohne Reiter).
+  Pferd ohne Reiter). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - ~~Zügel ohne Reiter: Die Kurve wird nach Parameter statt nach Länge abgetastet; die Schlaufe unter
   dem Kinn wirkt dadurch eckig (V statt U). Der Test prüft die feine Kurve, nicht die gezeichnete.~~
   erledigt 2026-12-09 (Nachweis: `createReinCurve` tastet nach Bogenlänge ab; `rein-drape.test.js`
@@ -479,7 +479,7 @@ der CLAUDE.md; nichts davon blockiert):
   `isVector3`, Testtitel „ends on the crest in front of the withers" prüft z nicht.~~
   erledigt 2026-12-09 (Nachweis: Ganzzahl-Schleifen in `care-look.test.js`, `care-look-glsl.test.js`;
   `isVector3` entfernt; `rein-drape.test.js` prüft z vor dem Widerrist).
-- Spec: die Knochen der Zügel-Punkte heißen `head, head, neck2, neck2, neck1, neck1`.
+- ~~Spec: die Knochen der Zügel-Punkte heißen `head, head, neck2, neck2, neck1, neck1`.~~ erledigt vor 2026-12-09 (Nachweis: Spec `docs/specs/pferdestall/STA-010-pflege-optik.md` nennt die Knochen `head, head, neck2, neck2, neck1, neck1`; `reinDrape(1)` liefert genau diese)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 11, 15, 17, 19, 22, 28 (dazu 9, 10, 12, 14, 20),
