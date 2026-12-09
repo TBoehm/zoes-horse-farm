@@ -126,6 +126,16 @@ function allParts() {
     ...onlySeen('py'),
     color: GRASS,
   });
+  // and past the corners of the building, north and south of it (no wedge of background there)
+  for (const [name, z0, z1] of [
+    ['north', -4.6, -L.box.inner - L.box.wall],
+    ['south', L.aisle.z1 + L.box.wall, 7.0],
+  ]) {
+    add(`yard.meadow.${name}`, 'light', [-0.1, -0.12, z0], [3, -0.02, z1], 'A', 'box', {
+      ...onlySeen('py'),
+      color: GRASS,
+    });
+  }
   add('entrance.horseshoe', 'metal', [0, 3.1, 1.85], [0.03, 3.35, 2.15], 'A', 'horseshoe', {
     facing: 'px',
   });
@@ -314,7 +324,7 @@ function allParts() {
     add(
       `entrance.tree.${k}`,
       'light',
-      [-4.18, 0.7, z - 0.9],
+      [-4.18, 0.4, z - 0.9],
       [-4.0, 2.9 + k * 0.25, z + 0.9],
       'B',
       'tree',

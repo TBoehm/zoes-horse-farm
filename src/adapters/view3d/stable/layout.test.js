@@ -485,6 +485,12 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
     expect(south.max.y).toBeGreaterThanOrEqual(12);
   });
 
+  it('lets both wings of the view reach past the corner of the building, so that no background shows behind it', () => {
+    for (const name of ['entrance.outlook.north', 'entrance.outlook.south']) {
+      expect(byName(parts, name).max.x, name).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it('draws the wings with the ridges of the wall of hills, so that the hills go on round the corners', () => {
     for (const level of ['low', 'medium', 'high']) {
       const list = stableParts(level);

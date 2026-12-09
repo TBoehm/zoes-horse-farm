@@ -413,7 +413,7 @@ describe('shapes of the parts', () => {
     expect(trees).toHaveLength(3);
     for (const p of trees) {
       // the foot of the tree stands on the band of hills, not on the floor (a trunk of 3 m)
-      expect(p.min.y, p.name).toBeGreaterThan(0.5);
+      expect(p.min.y, p.name).toBeGreaterThan(0.3);
       expect(p.crowns, p.name).toBe(3);
       const g = DECOR_SHAPES.tree(p);
       const position = g.getAttribute('position');

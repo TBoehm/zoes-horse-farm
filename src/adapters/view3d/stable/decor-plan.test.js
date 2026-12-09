@@ -127,6 +127,19 @@ describe('decorParts', () => {
     }
   });
 
+  it('lets the meadow of the yard run on past the corners of the building (no wedge of background)', () => {
+    const north = decorParts('low').find((p) => p.name === 'yard.meadow.north');
+    const south = decorParts('low').find((p) => p.name === 'yard.meadow.south');
+    for (const m of [north, south]) {
+      expect(m.min.x).toBeLessThanOrEqual(-0.1);
+      expect(m.max.x).toBeGreaterThanOrEqual(3);
+    }
+    expect(north.min.z).toBeLessThanOrEqual(-4.6);
+    expect(north.max.z).toBeCloseTo(-3.6, 9);
+    expect(south.min.z).toBeCloseTo(4.1, 9);
+    expect(south.max.z).toBeGreaterThanOrEqual(7);
+  });
+
   it('shows another tree at every window of the aisle (height and seed are not the same next to each other)', () => {
     const trees = decorParts('medium').filter((p) => /^tree\./.test(p.name));
     for (let i = 1; i < trees.length; i += 1) {

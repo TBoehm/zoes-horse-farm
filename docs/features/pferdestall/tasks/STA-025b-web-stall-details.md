@@ -552,7 +552,10 @@ unverändert.
   - Ziel-Tönungen von Decke und Balken (A6): der Test prüft sie mittelbar über Tönung × Mittel der
     Holz-Textur, nicht an den gezeichneten Pixeln. Offen, geprüft 2026-12-09: Der Canvas-Ersatz der
     Unit-Tests (`tests/support/fake-canvas.js`) zeichnet keine Pixel; ein Pixel-Test bräuchte einen
-    echten Canvas (Browser) und wäre ein Smoke-Test ohne Mehrwert gegenüber dem Mittelwert-Test.
+    echten Canvas (Browser). Gemessen 2026-12-09 in Chromium (Skript im Scratchpad, kein bleibender
+    Test): gezeichnetes Holz im Mittel 4,9 % dunkler als der angenommene Mittelwert (Leuchtdichte
+    0,185 gegen 0,194), Stroh +2 %; die Ziele 0,48 und 0,19 sind damit um rund 5 % zu hoch angesetzt,
+    die Tests (≥ 0,7 × Ziel) bleiben gültig. Ein bleibender Browser-Test dafür lohnt nicht.
   - Dreiecks-Reserve auf „Hoch“ fast aufgebraucht: die folgenden Tickets mit Änderungen in
     `view3d/stable` (STA-013a, STA-016a, STA-020) müssen in `STABLE_LIMITS` bleiben (auch als
     Constraint in der Architektur, „Vorgezogene Umsetzung“).
@@ -578,9 +581,13 @@ unverändert.
   - ~~Benachbarte Gassenfenster zeigen denselben Baum gespiegelt; der Ausblick wirkt wiederholt.~~
     Erledigt 2026-12-09 (Nachweis: `decor-plan.test.js`, Test „shows another tree at every window of
     the aisle“).
-  - Auf „Niedrig" endet das nahe Hügelband am Anfang des Hof-Flügels in einem spitzen Keil. Offen,
-    geprüft 2026-12-09: ohne Bild (kein GPU-Lauf) nicht belegbar, wo der Keil entsteht; die
-    Geometrie (`outlookShape`, Flügel in `layout.js`) ist je Stufe gleich aufgebaut. Zoe prüft am Gerät.
+  - ~~Auf „Niedrig" endet das nahe Hügelband am Anfang des Hof-Flügels in einem spitzen Keil.~~
+    Erledigt 2026-12-09 (Befund im Chromium-Bild, Kamera schräg aus dem Eingang nach Norden: Die
+    Flügel der Hügel und die Wiese endeten an der Gebäudeecke, dahinter blitzte der Hintergrund als
+    Keil auf; Flügel und Wiese (`yard.meadow.north/south`) reichen jetzt bis x 3. Nachweis: `layout.test.js`, Test „lets both
+    wings of the view reach past the corner of the building“, `decor-plan.test.js`, Test „lets the
+    meadow of the yard run on past the corners of the building“; die Bäume des Hofs stehen jetzt ab 0,4 m
+    auf dem Hügelband).
   - ~~Die Fliesen der Waschecke heben sich kaum von der Wand ab; ihre Kante liegt knapp unter dem Fensterbrett.~~
     Erledigt 2026-12-09 (Nachweis: `layout.test.js`, Test „ends the band of tiles at the sill of the
     window of the wash bay, 10 cm lower than before“; Ton der Fliesen kühler, `props.js` `TILES`; die

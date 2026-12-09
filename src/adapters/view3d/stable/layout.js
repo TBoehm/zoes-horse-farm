@@ -27,6 +27,8 @@ import { levelRules } from './stable-levels.js';
 const PITCH = 3.6; // distance of two boxes: 3.5 m inside plus a partition of 0.1 m
 const INNER = 3.5; // inner width (X) and depth (Z) of a box
 const WALL = 0.1;
+/** The wings of the view round the yard reach past the corner of the building (no background). */
+const WING_END = 3;
 
 export const STABLE_LAYOUT = Object.freeze({
   box: Object.freeze({ count: BOX_COUNT, pitch: PITCH, inner: INNER, depth: INNER, wall: WALL }),
@@ -439,11 +441,11 @@ export function stableParts(level = 'low') {
     facing: 'px',
     ...hills,
   });
-  add('entrance.outlook.north', 'light', [-4.22, -0.1, -4.62], [-WALL, 12, -4.6], 'outlook', {
+  add('entrance.outlook.north', 'light', [-4.22, -0.1, -4.62], [WING_END, 12, -4.6], 'outlook', {
     facing: 'pz',
     ...hills,
   });
-  add('entrance.outlook.south', 'light', [-4.22, -0.1, 6.98], [-WALL, 12, 7], 'outlook', {
+  add('entrance.outlook.south', 'light', [-4.22, -0.1, 6.98], [WING_END, 12, 7], 'outlook', {
     facing: 'nz',
     ...hills,
     mirror: true,
