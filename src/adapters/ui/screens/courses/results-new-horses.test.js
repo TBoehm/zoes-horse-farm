@@ -54,4 +54,12 @@ describe('the results screen: new horses (rule 26)', () => {
     expect(screenOf({ newHorses: [] }).querySelector('[data-result="newHorses"]')).toBeNull();
     expect(screenOf({}).querySelector('[data-result="newHorses"]')).toBeNull();
   });
+
+  it('three new horses on a tablet are one line with the count', () => {
+    const el = screenOf({ newHorses: [2, 5, 8] });
+    const lines = el.querySelectorAll('[data-result="newHorses"] li.new-horse');
+    expect(lines).toHaveLength(1);
+    expect(lines[0].textContent).toContain('3 new horses');
+    expect(lines[0].textContent).not.toMatch(/box/i);
+  });
 });

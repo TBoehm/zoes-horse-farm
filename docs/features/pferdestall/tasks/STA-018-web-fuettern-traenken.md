@@ -333,8 +333,8 @@ Unit-Tests der Dateien nebenan (`selections/feed.test.js`, `stable-pointer.test.
   streichen (Regel 23, wörtlich umgesetzt); ein Kind sieht dort eher ein Bürsten als ein Fressen.
   Geschmacksfrage, Abnahme durch Zoe am Tablet. Möglicher Umbau: beim Tippen das Symbol von der
   Stelle zu `anchors.mouth` führen statt dort zu streichen.~~ entschieden 2026-12-09 (Entscheidung des Product Owners D3): Das Symbol streicht beim Tippen am Maul; Regel 23 des Konzepts ist angepasst. Erledigt 2026-12-09 (Nachweis: Unit-Test `selections/feed.test.js` „strokes twice at the MOUTH and feeds there“).
-- Das Symbol für Hafer (`stable-icons.js`, STA-016) ist ein dünner Halm und bei 64 px schwer
-  erkennbar; Abnahme am Tablet oder kleines Icon-Ticket.
+- ~~Das Symbol für Hafer (`stable-icons.js`, STA-016) ist ein dünner Halm und bei 64 px schwer
+  erkennbar; Abnahme am Tablet oder kleines Icon-Ticket.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-icons.test.js` „the oats symbol has a thick stem and six grains“)
 - ~~Abweichung in `tests/smoke/stable-pet.spec.js` (Entscheidung 14 der Mini-Spec): Box 1 hat dort
   keine offenen Bedürfnisse mehr, damit P2 („a resting horse") nicht am bewegten Kopf scheitert.
   Die Streichel-Tests laufen damit nicht mehr auf einem Pferd mit offenem Bedürfnis; die verlorene

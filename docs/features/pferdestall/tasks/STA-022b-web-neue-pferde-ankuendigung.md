@@ -536,13 +536,13 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   - ~~Während der zufriedenen Reaktion verdeckt die Blase „Ich bin zufrieden" Kopf und Hals des neuen
     Pferdes; es steht großteils hinter der halben Wand. Mögliche Abhilfe: Blase neben oder über den
     Kopf, Box höher oder näher einrahmen (STA-016b / STA-013b).~~ Blase: erledigt 2026-12-09 (Nachweis: Unit-Test `bubble-place.test.js`; Blase über dem Kopf und frei von Kopf und Tränke). Die Rahmung der Box bleibt Sache von STA-013b/Zoes Abnahme.
-  - Smartphone (568 × 320, Touch): die gestapelten Einblendungen (Auszeichnung und neues Pferd) decken
+  - ~~Smartphone (568 × 320, Touch): die gestapelten Einblendungen (Auszeichnung und neues Pferd) decken
     beim freien Ritt kurz Pferd und Reiter ab (Werte im Anhang der Mini-Spec). Möglich: oben mittig anzeigen oder nur eine
-    Einblendung zugleich bei Touch-Steuerung.
-  - Smartphone: die Zeilen der neuen Pferde stehen auf dem Ergebnis klein (Werte im Anhang der
-    Mini-Spec); ggf. größer und zweizeilig setzen.
-  - Das Zeichen am Menüeintrag ist klein und sitzt auf dem Smartphone nahe am Nachbareintrag (Werte
-    im Anhang der Mini-Spec); ggf. größer und innen am rechten Ende verankern.
+    Einblendung zugleich bei Touch-Steuerung.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `announce-toast.test.js` „on a low screen › shows one toast; the next one waits until the first is gone“)
+  - ~~Smartphone: die Zeilen der neuen Pferde stehen auf dem Ergebnis klein (Werte im Anhang der
+    Mini-Spec); ggf. größer und zweizeilig setzen.~~ erledigt 2026-12-09 (Nachweis: `stable.css` Schrift der Zeilen im Smartphone-Block größer (0,76 rem); Optik am Gerät nimmt Zoe ab)
+  - ~~Das Zeichen am Menüeintrag ist klein und sitzt auf dem Smartphone nahe am Nachbareintrag (Werte
+    im Anhang der Mini-Spec); ggf. größer und innen am rechten Ende verankern.~~ erledigt 2026-12-09 (Nachweis: `stable.css` `.menu-mark` 30 px, innen am rechten Ende des Eintrags, Eintrag mit Rand links und rechts)
   - ~~`menu.js` kennt den Eintrag `stable` fest; ein optionales `mark(ctx)` am Menüeintrag (z. B. mit
     STA-024) würde das Wissen nach `stable/register.js` verlegen.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `menu.test.js` („an entry carries a mark of its own description“ und „mark for pending move-ins“); `menu.js` kennt nur noch das optionale `mark(ctx)`, `stable/register.js` liefert es).
 - 2026-12-08: Optik des Symbols „neues Pferd" (Pferdekopf mit Stern), des Punkts am Menüeintrag und des
@@ -564,12 +564,12 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
     Bedingung oder Rechtecke in den Frames des Einzugs mitschreiben.~~ erledigt 2026-12-09 (Nachweis: `stable-move-in.spec.js` S8b schreibt in jedem Bild die Rechtecke von Einblendung und Einzugs-Text mit, verlangt mindestens ein Bild mit beiden und prüft alle ohne Bedingung).
   - ~~(code, minor) Zahlen im Ticket-Text der Offenen Punkte (deckt sich mit dem blockierenden Befund
     oben).~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08, die Werte stehen im Anhang der Mini-Spec)
-  - (visual, minor) Tablet: Bei drei neuen Pferden teilen sich drei gleiche Chips eine Reihe, und der
+  - ~~(visual, minor) Tablet: Bei drei neuen Pferden teilen sich drei gleiche Chips eine Reihe, und der
     Text bricht in jedem Chip mehrfach um. Möglich: auf breiten Bildschirmen je Chip eine eigene Reihe
-    oder eine Zeile mit Anzahl.
-  - (visual, minor, Smartphone) Während die Einblendung der Auszeichnung ausblendet, rutscht die
+    oder eine Zeile mit Anzahl.~~ entschieden 2026-12-09 (Product-Owner-Vertreter): Auf dem Tablet zeigen drei oder mehr neue Pferde eine einzige Zeile mit der Anzahl („3 neue Pferde ziehen in deinen Stall ein!“); einen Namen gibt es zu diesem Zeitpunkt nicht (Regel 26), deshalb Anzahl statt Namen. Weniger als drei und das Smartphone behalten je einen Chip. Nachweis: Unit-Tests `new-horses-layout.test.js` und `results-new-horses.test.js`, Smoke stable-move-in.spec.js S3.
+  - ~~(visual, minor, Smartphone) Während die Einblendung der Auszeichnung ausblendet, rutscht die
     Einblendung „neues Pferd" schon darüber; beide Texte liegen kurz übereinander (Verhalten des
-    bisherigen `badge-toast.js`, keine Verschlechterung).
+    bisherigen `badge-toast.js`, keine Verschlechterung).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `announce-toast.test.js` „the others do not move up into a toast that fades out“ und „on a low screen“)
   - ~~(visual, nitpick) Für einen Frame zeigt die Ansicht `moveIn` keinen Einzugs-Text, bevor
     „Aussehen/Name" erscheint.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `move-in.test.js` „the welcome text goes only after `done` ran“).
   - ~~(standards, minor) Architektur, Absatz STA-022b: Der Vertrag von `toastArea` nennt die Regel aus

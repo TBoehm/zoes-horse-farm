@@ -5,7 +5,7 @@ import { BOARD_WINDOW } from '../../../view3d/stable/decor-plan.js';
 import { boxLayout } from '../../../view3d/stable/layout.js';
 import { h } from '../../dom.js';
 import strings from '../../i18n/stable.js';
-import { boardCorners, createBoxSigns, signContents } from './box-signs.js';
+import { boardCorners, createBoxSigns, signContents, signLift } from './box-signs.js';
 
 const t =
   (lang) =>
@@ -90,6 +90,13 @@ describe('signContents', () => {
   });
 });
 
+describe('signLift', () => {
+  it('lifts the sign of a free box above its anchor and leaves the name board alone', () => {
+    expect(signLift('free')).toBeLessThan(0);
+    expect(signLift('name')).toBe(0);
+  });
+});
+
 describe('boardCorners', () => {
   it('are the four corners of the name board of the box at the front plate', () => {
     for (let box = 1; box <= BOX_COUNT; box += 1) {
@@ -148,6 +155,9 @@ describe('createBoxSigns (DOM)', () => {
     expect(el(1).hidden).toBe(false);
     // the anchor of a free box is the door (y 1), of an occupied box the sign (y 2)
     expect(el(3).style.top).toBe('10px');
+    // the sign of a free box sits a little higher than its anchor (STA-016a#9)
+    expect(el(3).style.transform).toContain('-50%');
+    expect(el(3).style.transform).not.toBe(el(1).style.transform);
     // a box that is not visible is hidden
     expect(el(5).hidden).toBe(true);
     signs.place({ shown: false });

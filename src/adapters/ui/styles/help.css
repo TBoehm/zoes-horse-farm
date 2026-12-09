@@ -160,8 +160,13 @@
   .panel-help .help-head h2 {
     margin: 0;
   }
+  /* the labels stay (small): two switches without a label look like one group in English */
   .panel-help .help-switch .setting-label {
-    display: none;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .panel-help .help-switch {
+    gap: 6px;
   }
   .panel-help .help-body {
     padding-bottom: 12px;
@@ -205,5 +210,16 @@
   .help-glyph-stick {
     width: 44px;
     height: 44px;
+  }
+}
+
+/* A narrow phone (568 px): one column, so that the text keeps the whole width of the row instead of
+   a narrow strip next to the symbols, and the lines are not cut off */
+@media (max-height: 560px) and (orientation: landscape) and (max-width: 600px) {
+  .help-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .help-text {
+    font-size: 0.92rem;
   }
 }

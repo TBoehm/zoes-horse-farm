@@ -125,4 +125,40 @@ describe('announce toast (DOM)', () => {
     expect(el.style.getPropertyValue('--toast-x')).toBe('');
     expect(el.style.getPropertyValue('--toast-bottom')).toBe('0px');
   });
+
+  // STA-022b#7/#16: on a low screen (phone) one toast at a time; a toast that fades out keeps its
+  // place until it is gone, so that two texts never lie on top of each other
+  describe('on a low screen', () => {
+    let height;
+    beforeEach(() => {
+      height = window.innerHeight;
+      window.innerHeight = 400;
+    });
+    afterEach(() => {
+      window.innerHeight = height;
+    });
+
+    it('shows one toast; the next one waits until the first is gone', () => {
+      const first = showAnnounceToast(layer, { id: 'a', icon: null, text: 'A' }, 3200);
+      const second = showAnnounceToast(layer, { id: 'b', icon: null, text: 'B' }, 3200);
+      expect(first.hidden).toBe(false);
+      expect(second.hidden).toBe(true);
+      vi.advanceTimersByTime(2900); // the first one fades out
+      expect(first.classList.contains('is-leaving')).toBe(true);
+      expect(second.hidden).toBe(true);
+      vi.advanceTimersByTime(400); // the first one is gone
+      expect(layer.contains(first)).toBe(false);
+      expect(second.hidden).toBe(false);
+    });
+  });
+
+  it('on a tall screen the others do not move up into a toast that fades out', () => {
+    window.innerHeight = 768;
+    const first = showAnnounceToast(layer, { id: 'a', icon: null, text: 'A' }, 3200);
+    const second = showAnnounceToast(layer, { id: 'b', icon: null, text: 'B' }, 3200);
+    const before = second.style.getPropertyValue('--toast-bottom');
+    vi.advanceTimersByTime(2900);
+    expect(first.classList.contains('is-leaving')).toBe(true);
+    expect(second.style.getPropertyValue('--toast-bottom')).toBe(before);
+  });
 });
