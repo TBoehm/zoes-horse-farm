@@ -25,9 +25,9 @@ const spots = [
 ];
 const ANGLES = [0, 10, 20, 28];
 
-// Known open (SRT-018): a straight or slightly angled approach at 8 m/s with a fore contact from
-// the last point: the forelegs reach the pole within 2 frames, a hoof hovers 11-17 cm above it at
-// the fall. Tried: smaller maxTrail (breaks knock.test.js), lower contact sink and reach limit
+// Known open (SRT-018): an approach at 8 m/s (straight, 10 degrees or 28 degrees) with a fore
+// contact from the last point: the forelegs reach the pole within 2 frames, a hoof hovers above
+// the tolerance at the fall. Tried: smaller maxTrail (breaks knock.test.js), lower contact sink and reach limit
 // (break the fore-hoof guards of continuity.test.js). The flip test below turns red when solved.
 const OPEN = {
   horse: [

@@ -23,9 +23,16 @@ const rollOf = (u) => {
   return () => (n++ === 0 ? u : 0.5);
 };
 
+const absolute = () => [0.32, 0.37, 0.42, 0.47];
+const belowNear = (z) =>
+  [0.4, 0.25, 0.1].map((below) => Math.max(z.lastPoint + 0.02, z.near - below));
 const cases = [
-  ['vertical 0.7 at 5.8 m/s', { kind: 'vertical', height: 0.7, speed: 5.8 }],
-  ['oxer 0.7/0.7 at 5.8 m/s', { kind: 'oxer', height: 0.7, spread: 0.7, speed: 5.8 }],
+  ['vertical 0.7 at 5.8 m/s', { kind: 'vertical', height: 0.7, speed: 5.8 }, absolute],
+  ['vertical 0.85 at 6.2 m/s', { kind: 'vertical', height: 0.85, speed: 6.2 }, absolute],
+  ['oxer 0.7/0.7 at 5.8 m/s', { kind: 'oxer', height: 0.7, spread: 0.7, speed: 5.8 }, absolute],
+  ['cross 0.45 at trot (3 m/s)', { kind: 'cross', height: 0.45, speed: 3 }, belowNear],
+  // the horse is not asked to jump: it jumps by itself at the last take-off point (higher risk)
+  ['vertical 0.7 at 5.8 m/s, self-jump', { kind: 'vertical', height: 0.7, speed: 5.8 }, null],
 ];
 
 describe.each(['horse', 'pony'])(
@@ -33,30 +40,40 @@ describe.each(['horse', 'pony'])(
   (size) => {
     it.each(cases)(
       '%s: every outcome is a clean pass or a knock that reaches the pole',
-      (_name, scenario) => {
+      (_name, scenario, takeoffs) => {
         const el = makeElement(scenario.kind, scenario.height, { spread: scenario.spread || 0 });
         const z = zoneForElement(el, scenario.speed, TUNING);
+        const self = takeoffs === null;
+        const gait = scenario.speed > 4.5 ? 'canter' : 'trot';
         const riskAt = (d) =>
-          takeoffRisk(el, { gait: 'canter', speed: scenario.speed, distance: d, angle: 0 }, TUNING);
+          takeoffRisk(el, { gait, speed: scenario.speed, distance: d, angle: 0, self }, TUNING);
         // from a roll of 0 up to a little above the risk at the last take-off point
         const uMax = Math.min(0.999, riskAt(z.lastPoint) * 1.05);
+        // a self-jump is never pressed: the take-off is at the last point
+        const spots = self
+          ? [{ label: 'self-jump', dist: () => -5 }]
+          : takeoffs(z).map((d) => ({ label: `take-off ${d.toFixed(2)} m`, dist: () => d }));
         const bad = [];
         let clean = 0;
         let knocks = 0;
-        for (const d of [0.32, 0.37, 0.42, 0.47]) {
+        for (const spot of spots) {
           for (let i = 0; i < ROLLS; i++) {
             const u = (uMax * (i + 0.5)) / ROLLS;
-            const label = `take-off ${d} m, roll ${u.toFixed(3)}`;
-            const k = measureKnocked({ ...scenario, size, rng: rollOf(u), dist: () => d });
+            const label = `${spot.label}, roll ${u.toFixed(3)}`;
+            const k = measureKnocked({ ...scenario, size, rng: rollOf(u), dist: spot.dist });
             if (k.falls.length) {
               knocks++;
-              const far = k.falls[0].hooves.some(
-                (h) => Math.abs(h.dy) > HEIGHT_TOLERANCE || Math.abs(h.dz) > ALONG_TOLERANCE,
+              // a visible touch within 4 frames of the fall (AC 6): the contact of a hoof that was
+              // held back may overshoot at the very frame of the fall, as in the plain knocks
+              const touch = k.falls[0].window.some((t) =>
+                t.hooves.some(
+                  (h) => Math.abs(h.dy) <= HEIGHT_TOLERANCE && Math.abs(h.dz) <= ALONG_TOLERANCE,
+                ),
               );
-              if (far) bad.push(`${label}: knock misses the pole`);
+              if (!touch) bad.push(`${label}: knock misses the pole`);
             } else {
               clean++;
-              const c = measureClearance({ ...scenario, size, rng: rollOf(u), dist: () => d });
+              const c = measureClearance({ ...scenario, size, rng: rollOf(u), dist: spot.dist });
               for (const g of ['front', 'hind', 'tail']) {
                 if (c[g].v < -INTRUSION)
                   bad.push(`${label}: ${g} ${c[g].v.toFixed(3)} (${c[g].w})`);

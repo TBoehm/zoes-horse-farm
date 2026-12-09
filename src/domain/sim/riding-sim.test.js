@@ -2014,3 +2014,60 @@ describe('Landing behind a pole that stays up (rule 23, SRT-018)', () => {
     expect(knocked).toBeLessThan(clean - 0.5);
   });
 });
+
+describe('The knock number of an approach (rule 18, SRT-018)', () => {
+  const el = makeElement('vertical', 0.7, { id: 'n' });
+  const z = zoneForElement(el, 5.8, TUNING);
+
+  it('turning away and coming back draws a new number', () => {
+    const rng = countingRng(3);
+    const sim = makeSim([el], { rng });
+    placeBefore(sim, el, z.far + 3, { speed: 0 });
+    drive(sim, {}, { maxT: 0.2 });
+    expect(rng.calls).toBe(1);
+    turnInPlace(sim, Math.PI);
+    drive(sim, {}, { maxT: 0.2 });
+    expect(rng.calls).toBe(1);
+    turnInPlace(sim, 0);
+    drive(sim, {}, { maxT: 0.2 });
+    expect(rng.calls).toBe(2);
+  });
+
+  it('a refusal stop keeps the number while the horse still faces the obstacle', () => {
+    const rng = countingRng(3);
+    const sim = makeSim([el], { rng });
+    // trot at a vertical: refused for the gait at the last take-off point
+    placeBefore(sim, el, z.far + 3, { speed: 3 });
+    const { events } = drive(sim, TROT, {
+      maxT: 6,
+      until: (s) => s.horse.refusal === null && s.horse.speed === 0 && s.horse.z !== 0,
+    });
+    expect(ofType(events, 'refusal')).toHaveLength(1);
+    expect(rng.calls).toBe(1);
+    // reining back to beyond the last point and facing it again keeps the same number
+    drive(sim, { throttle: -1 }, { maxT: 2 });
+    drive(sim, {}, { maxT: 1 });
+    expect(rng.calls).toBe(1);
+  });
+
+  it('a horse that comes into the approach inside the last take-off point draws at the take-off', () => {
+    const rng = countingRng(3);
+    const sim = makeSim([el], { rng });
+    placeBefore(sim, el, (z.near + z.lastPoint) / 2, { speed: 5.8, gallop: true });
+    expect(rng.calls).toBe(0);
+    const { events } = drive(sim, (s) => ({ gallop: true, jump: !s.horse.jump }), { maxT: 3 });
+    expect(ofType(events, 'takeoff')).toHaveLength(1);
+    expect(rng.calls).toBe(1); // the number, drawn at the take-off
+  });
+
+  it('reset clears the number: a new ride draws again', () => {
+    const rng = countingRng(3);
+    const sim = makeSim([el], { rng });
+    placeBefore(sim, el, z.far + 3, { speed: 0 });
+    drive(sim, {}, { maxT: 0.2 });
+    expect(rng.calls).toBe(1);
+    placeBefore(sim, el, z.far + 3, { speed: 0 });
+    drive(sim, {}, { maxT: 0.2 });
+    expect(rng.calls).toBe(2);
+  });
+});

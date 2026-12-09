@@ -4,6 +4,7 @@
 // (a unit test of the pose maths alone cannot say what the IK and the joint limiter make of it).
 // Oxers too: the front pole falls and the horse clears the rear pole that stays up.
 import { describe, expect, it } from 'vitest';
+import { rideKnocked } from '../../../../tests/support/knock-helper.js';
 import { measureClearance } from '../../../../tests/support/pole-clearance.js';
 
 // what a knocked jump may be deeper in a standing pole than the clean jump from the same take-off
@@ -50,6 +51,37 @@ describe.each(['horse', 'pony'])(
       (c) => {
         const bad = [];
         for (const [label, dist] of takeoffs) {
+          for (const b of extra(c, dist, size)) bad.push(`${label}: ${b}`);
+        }
+        expect(bad).toEqual([]);
+      },
+      300000,
+    );
+  },
+);
+
+// An oxer knocked from beyond the far edge: the hind hooves trail into the rear pole (rail 1), and
+// the front pole (rail 0) stays up under the forelegs: they must not go through it, and the legs
+// and tail keep out of it as in the clean jump from the same take-off.
+describe.each(['horse', 'pony'])(
+  'oxer knocked on the rear pole: the standing front pole is kept clear (%s)',
+  (size) => {
+    const oxers = cases.filter((c) => c.kind === 'oxer');
+    const far = [
+      ['beyond the far edge', (z) => z.far + 0.2],
+      ['at the reach', (z) => z.reach - 0.05],
+    ];
+    it.each(oxers)(
+      '$name',
+      (c) => {
+        const bad = [];
+        for (const [label, dist] of far) {
+          const fallen = [];
+          rideKnocked({ ...c, size, rng: KNOCKED, dist }, ({ events }) => {
+            for (const e of events) if (e.type === 'railDown') fallen.push(e.rail);
+          });
+          // rail 1 is the rear pole: it falls, the front pole stays
+          if (fallen.join() !== '1') bad.push(`${label}: rails down ${fallen.join() || 'none'}`);
           for (const b of extra(c, dist, size)) bad.push(`${label}: ${b}`);
         }
         expect(bad).toEqual([]);

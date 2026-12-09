@@ -131,7 +131,6 @@ export function createRidingSim({
       }
     }
     armed.clear();
-    rolls.clear();
     locks.clear();
     jump = null;
     approach = computeApproach();
@@ -357,12 +356,16 @@ export function createRidingSim({
   // The poles around the horse that still stand, for the view (rule 23): while a jump runs, the
   // pole that falls is marked (`falls`), because the touching hooves must reach it.
   function syncPoles() {
+    const clear = new Map(); // keepClear once per element, not per pole
     horse.poles = nearbyPoles(elements, horse, (id, rail) => rails.get(id)?.[rail] === true, T).map(
-      (p) => ({
-        ...p,
-        falls: !!jump && jump.el.id === p.elementId && jump.falling?.rail === p.rail,
-        keepClear: keepClear(p.elementId),
-      }),
+      (p) => {
+        if (!clear.has(p.elementId)) clear.set(p.elementId, keepClear(p.elementId));
+        return {
+          ...p,
+          falls: !!jump && jump.el.id === p.elementId && jump.falling?.rail === p.rail,
+          keepClear: clear.get(p.elementId),
+        };
+      },
     );
   }
 

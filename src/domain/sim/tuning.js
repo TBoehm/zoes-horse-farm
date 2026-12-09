@@ -212,12 +212,13 @@ export const TUNING = {
     },
     // Stride adjustment before a fence (rule 23): the view keeps the forefeet off a pole while a
     // take-off a little closer than now would still be clean. How far ahead (s) the sim looks for
-    // that: about four frames (0.03-0.1 s scanned on the rendered horse and pony, see
-    // borderline-roll.test.js: shorter lets a knock start from a held-back hoof, longer a clean
-    // jump from an unheld one). A forefoot does not touch down closer than max(keepOffMin, keepOffTime ·
-    // speed) before the pole (m; the leg needs a roughly fixed time to come up, so the room grows
-    // with the speed), and the limit goes away at most `release` m/s after the pole is passed.
-    stride: { lookahead: 0.066, keepOffMin: 0.4, keepOffTime: 0.12, release: 3 },
+    // that: about three and a half frames (0.05-0.066 s passes borderline-roll.test.js on the
+    // rendered horse and pony, 0.07 s and more fails: shorter lets a knock start from a held-back
+    // hoof, longer a clean jump from an unheld one). A forefoot does not touch down closer than
+    // max(keepOffMin, keepOffTime · speed) before the pole (m; the leg needs a roughly fixed time
+    // to come up, so the room grows with the speed), and the limit goes away at most `release` m/s
+    // after the pole is passed.
+    stride: { lookahead: 0.058, keepOffMin: 0.4, keepOffTime: 0.12, release: 3 },
     // Which poles the view is told about to keep legs and tail out of them (rule 23): within
     // this far ahead of / behind the horse (m), of an element it faces at least this squarely
     // (cos of the angle to the jump axis) and at most this far (m) beside the pole's end

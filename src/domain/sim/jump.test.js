@@ -471,11 +471,22 @@ describe('A take-off nearby would still be clean (rule 23, SRT-018)', () => {
 
   it('looks a few frames ahead but never past the last take-off point', () => {
     const risk = (d) => takeoffRisk(v, { ...at(d), self: false }, TUNING);
-    const u = risk(zone.lastPoint) + 1e-6; // clean at the last point, knocked nowhere
+    const u = takeoffRisk(v, { ...at(zone.lastPoint), self: true }, TUNING) + 1e-6; // clean even as a self-jump
     expect(cleanAhead(v, at(zone.lastPoint), u, TUNING)).toBe(true);
     expect(cleanAhead(v, at(zone.lastPoint - 1), u, TUNING)).toBe(true);
     const u2 = risk(zone.near - 0.2); // knocked once the horse is 0.2 m below the near edge
     expect(cleanAhead(v, at(zone.near - 0.2 + look * speed + 0.02), u2, TUNING)).toBe(true);
     expect(cleanAhead(v, at(zone.near - 0.2 + look * speed - 0.02), u2 - 1e-9, TUNING)).toBe(false);
+  });
+
+  it('at the last take-off point the jump that is not asked for (self-jump) counts: its risk is higher', () => {
+    const risk = (self) => takeoffRisk(v, { ...at(zone.lastPoint), self }, TUNING);
+    expect(risk(true)).toBeGreaterThan(risk(false));
+    // a roll between the two risks: a Space take-off would be clean, the self-jump is knocked
+    const u = (risk(true) + risk(false)) / 2;
+    expect(cleanAhead(v, at(zone.lastPoint), u, TUNING)).toBe(false);
+    // away from the last point (not clamped) the Space risk is the one that counts
+    const d = zone.near + 1;
+    expect(cleanAhead(v, at(d), 0.0001, TUNING)).toBe(true);
   });
 });

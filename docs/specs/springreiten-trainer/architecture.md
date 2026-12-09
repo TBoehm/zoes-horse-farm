@@ -1438,18 +1438,20 @@ Umsetzung der Lösung aus dem Versuch oben. Alle Werte im Anhang gelten für das
 `jump.flight.landMin`), Pose-Werte in `poses.js` (`TAKEOFF_CLEAR`).
 
 - Domain (`riding-sim.js`, `jump.js`): `u` je Anritt (`rolls`), `cleanAhead(el, horse, u, T)` →
-  `horse.poles[*].keepClear`. Vorlauf `stride.lookahead` 0,066 s. Gemessen mit `borderline-roll.test.js`
+  `horse.poles[*].keepClear`. Vorlauf `stride.lookahead` 0,058 s. Gemessen mit `borderline-roll.test.js`
   (Steilsprung 0,7 m und Oxer 0,7/0,7 bei 5,8 m/s, Absprung 0,32-0,47 m, je 25 Würfelzahlen von 0 bis
-  knapp über das Risiko am letzten Punkt, Pferd und Pony): Vorlauf 0,03 s: 18 Abwürfe verfehlen die
-  Stange, 0,05 s: 8, 0,06 s: 4, 0,065 s: 2, 0,066 s: 0, 0,068 s: 2 saubere Sprünge mit
-  Durchdringen (-1,7 cm), 0,07 s: 4, 0,08 s: 16, 0,10 s: 22 (bis -4 cm). Es gibt also nur ein
+  knapp über das Risiko am letzten Punkt, Pferd und Pony): Vorlauf 0,05-0,066 s bestehen die fünf Fälle (Steilsprung
+  0,7 m und 0,85 m bei 6,2 m/s, Oxer, Kreuz im Trab, Selbstsprung; Fall im Fenster von AK 6, also Hufe
+  innerhalb von 4 Bildern; sauber heißt höchstens 1 cm Durchdringen), 0,07 s und mehr nicht (zu lang:
+  saubere Sprünge von einem nicht zurückgehaltenen Huf; zu kurz: ein Abwurf beginnt von einem
+  zurückgehaltenen Huf). Gewählt 0,058 s. Es gibt also nur ein
   schmales Fenster; der Zielkonflikt ist grundsätzlich (siehe Entscheidungen im Ticket).
 - View, Schrittanpassung (`motion.js`, `legs.js`): kein Vorderhuf setzt näher als
   `max(0,4 m, 0,12 s · v)` vor der Stange auf, solange `keepClear` gilt; Grenze folgt einer näheren Stange
   sofort und löst sich mit höchstens 3 m/s.
 - View, Absprung aus der Nähe (`poses.js`, `index.js`), nur im sauberen Sprung: Zurücklehnen
   (Nase hoch um bis zu 0,5 rad, Vorderhufe 0,3 m zurück, Karpus +0,5 rad, Körperneigung höchstens
-  7 rad/s), Anhebung der Vorderbeine höchstens 2 m/s, Halten des gerenderten Hufs und Knies hinter der
+  7 rad/s; die Nase um höchstens 0,5 rad = `TAKEOFF_CLEAR.deep.pitch`, mit der Körperneigung -0,4 der Absprungpose beim Sprungparameter 1 zusammen bis etwa 0,9 rad), Anhebung der Vorderbeine höchstens 2 m/s, Halten des gerenderten Hufs und Knies hinter der
   Stange (0,2 m) bis es über der Oberkante liegt.
 - Messung Stangenabstand sauberer Sprünge (`pole-clearance.test.js`, 7 Fälle × 14 Absprünge je Größe):
   kleinster Abstand Pferd Vorderbein +2,1 cm, Hinterbein +26,8 cm, Schwanz +12,0 cm; Pony Vorderbein

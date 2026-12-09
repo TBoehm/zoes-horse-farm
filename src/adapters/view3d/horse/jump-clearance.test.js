@@ -1,8 +1,9 @@
 // The pony jumps cleanly over the poles (STA-009, A18/A19): in no frame of a jump that is not
 // knocked does a vertex of the bare trunk (without hair, without the legs) lie inside the upper
 // poles (rails of the element, not the fixed ground poles), whatever the height, speed and
-// take-off point. The legs may cross the poles by less than LEG_INTRUSION. In a knocked jump the trunk is never in a pole
-// either, and the touching hooves are visibly lower than in the clean jump at the same place.
+// take-off point. The legs may cross the poles by less than LEG_INTRUSION. In a knocked jump the
+// trunk is never in a pole either, and the touching hooves are visibly lower than in the clean
+// jump at the same place.
 // The riding horse is not part of this test: it keeps its motion.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';

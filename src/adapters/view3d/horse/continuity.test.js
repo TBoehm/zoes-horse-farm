@@ -697,13 +697,13 @@ describe.each(SIZES)(
 
 // Fast hind-contact knocks (7-8 m/s, take-off between zone centre and far edge): the hind hooves
 // leave the pole towards the pose of the end of the release (poses.js, applyContact), so they do
-// not swing back, forward and back again over the landing. The absolute guard below is the old
-// one (0.49 m/frame at 8 m/s, where the clean landing moves the hooves 0.3-0.4 m/frame); the
-// comparison with the clean jump is 'the hooves leave the pole like the clean jump' further down.
+// not swing back, forward and back again over the landing. The absolute guard below is set
+// about 10 % above the worst measured step (0.229 m/frame, horse and pony); the comparison with
+// the clean jump is 'the hooves leave the pole like the clean jump' further down.
 describe.each(SIZES)(
   'knocked jumps: fast hind contact stays below the measured worst hoof step (%s)',
   (size) => {
-    const FAST_HIND_HOOF_STEP = 0.5;
+    const FAST_HIND_HOOF_STEP = 0.25;
     const fastCases = [
       ['oxer 0.7/0.7 at 8 m/s', { kind: 'oxer', height: 0.7, spread: 0.7, speed: 8 }, 0],
       ['oxer 0.7/0.7 at 7.5 m/s', { kind: 'oxer', height: 0.7, spread: 0.7, speed: 7.5 }, 0],
@@ -738,17 +738,17 @@ describe.each(SIZES)(
     const crossCanter = { kind: 'cross', height: 0.45, speed: 5.5 };
     // [name, scenario, take-off distance, measured worst step (m/frame), bound (m/frame)]
     const foreCases = [
-      ['vertical 0.7 at 5.8 m/s, last point', vertical, (z) => z.lastPoint, 0.443, 0.49],
-      ['vertical 0.7 at 5.8 m/s, 0.3 m too close', vertical, (z) => z.near - 0.3, 0.461, 0.51],
-      ['cross 0.45 at trot, last point', crossTrot, (z) => z.lastPoint, 0.298, 0.33],
+      ['vertical 0.7 at 5.8 m/s, last point', vertical, (z) => z.lastPoint, 0.175, 0.193],
+      ['vertical 0.7 at 5.8 m/s, 0.3 m too close', vertical, (z) => z.near - 0.3, 0.18, 0.198],
+      ['cross 0.45 at trot, last point', crossTrot, (z) => z.lastPoint, 0.328, 0.361],
       [
         'cross 0.45 at canter, last point + 0.02 m',
         crossCanter,
         (z) => z.lastPoint + 0.02,
-        0.518,
-        0.57,
+        0.189,
+        0.208,
       ],
-      ['oxer 0.7/0.7 at 5.8 m/s, last point', oxer, (z) => z.lastPoint, 0.375, 0.41],
+      ['oxer 0.7/0.7 at 5.8 m/s, last point', oxer, (z) => z.lastPoint, 0.334, 0.368],
     ];
     it.each(foreCases)(
       '%s: at most the bound (measured step in the table)',
