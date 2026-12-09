@@ -468,12 +468,14 @@ im PR, nicht im Ticket.
   oder Türen zu ragen (Regeln 4, 12, 15; Nachweis: Größe und Lage in der Box über debugState in
   Smoke stable-overall.spec.js, sonst die Bilder).
   Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `visual tour › visual tour on <level>` (Größe, Lage in der Box je Achse, Pony niedriger als jedes Pferd, über `data-state.scene`)
-- [ ] In den Bildern ist jede der sieben Fellfarben als eigene Fellfarbe erkennbar: Fuchs, Brauner,
+- [?] In den Bildern ist jede der sieben Fellfarben als eigene Fellfarbe erkennbar: Fuchs, Brauner,
   Rappe, Schimmel, Schecke, Falbe, Palomino (Regel 11; Nachweis: Bilder aus Smoke
   stable-overall.spec.js und Sicht-Prüfung im PR).
-- [ ] In den Bildern sind die drei Zustände der Box auf einen Blick zu unterscheiden: schmutzig,
+  Offen (Sicht-Prüfung): Ob jede Fellfarbe als eigene Farbe erkennbar ist, beurteilt nur ein Mensch an den Bildern von `visual tour on <level>`; die Abnahme der Optik macht Zoe am Tablet.
+- [?] In den Bildern sind die drei Zustände der Box auf einen Blick zu unterscheiden: schmutzig,
   ausgemistet, sauber (Regel 21; Nachweis: Bilder aus Smoke stable-overall.spec.js und Sicht-Prüfung
   im PR).
+  Offen (Sicht-Prüfung): Der Zustand je Bild ist im Test belegt, ob er „auf einen Blick" zu unterscheiden ist, beurteilt nur ein Mensch; die Abnahme der Optik macht Zoe am Tablet.
   Beleg (STA-024): Bilder `close-2` (schmutzig), `close-4` (ausgemistet, Schritt der Tour seit der Prüfrunde 2) und `close-3` (sauber) je Stufe als Anhang von `tests/smoke/stable-overall.spec.js` › `visual tour on <level>`; der Zustand je Bild ist dort im Test geprüft (`state.scene.boxes[box].state`).
 - [x] In den Bildern von „Niedrig" und „Mittel" ist nur das Pferd vor der Kamera bzw. in der
   Nahansicht voll dargestellt; die übrigen sind ruhig und vereinfacht und zeigen keine Bedürfnisse.
@@ -490,10 +492,11 @@ im PR, nicht im Ticket.
   (Regeln 6, 36; Nachweis: Smoke stable-overall.spec.js über die Anker von Krippe und Tränke und die
   Lage der Buttons).
   Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › buttons and spots` und `selections, ride choice and aisle` (Anker von Krippe und Tränke liegen im Fenster und unter keinem Button, `elementFromPoint`), `sizes on a phone › stable at 568 x 320` (CI, ebenso); dass weder Pferd noch Pony, Wand, Gitter oder Tür sie verdecken, belegen `src/adapters/ui/screens/stable/stable-layout.test.js` › `stableLayout + closeShot: nothing covers the horse, manger, trough or floor`
-- [ ] Krippe und Tränke zeigen in den Bildern das Bedürfnis, auf jeder Stufe und in jeder belegten
+- [?] Krippe und Tränke zeigen in den Bildern das Bedürfnis, auf jeder Stufe und in jeder belegten
   Box: Beim Pferd mit allen offenen Bedürfnissen ist die Krippe leer, und in der Tränke steht wenig
   Wasser. Bei den Pferden ohne Hunger und Durst liegt Heu in der Krippe, und die Tränke ist gefüllt
   (Regel 15; Nachweis: Bilder aus Smoke stable-overall.spec.js und Sicht-Prüfung im PR).
+  Offen (Sicht-Prüfung): Ob Krippe und Tränke das Bedürfnis in den Bildern sichtbar zeigen, beurteilt nur ein Mensch an den Bildern von `visual tour on <level>`; die Abnahme der Optik macht Zoe am Tablet.
 - [x] Decke: Ein Pferd mit Decke trägt sie in den Bildern von Gasse und Nahansicht sichtbar, auch
   als ruhig dargestelltes Pferd auf „Niedrig" und „Mittel" (Regeln 9, 22; Nachweis: Feld
   blanketVisible in Smoke stable-overall.spec.js, dazu die Bilder).
@@ -502,7 +505,7 @@ im PR, nicht im Ticket.
   und keine Decke, auch wenn ihm eine Decke aufgelegt ist. Auf dem Reitplatz trägt kein Pferd eine
   Decke (Regeln 22, 28; Nachweis: Felder saddled und blanketVisible in Smoke
   stable-overall.spec.js, dazu die Bilder).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `visual tour › ride choice with a blanket`, `context loss › lost in the ride choice` und `scenes and level › riding after the stable` (kein Pferd mit Decke auf dem Reitplatz).
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `visual tour › visual tour on <level>` (Schritt `saddle-3`: Box 3 mit Decke gesattelt, `blanketVisible` aus), `context loss › lost in the ride choice` (gesattelt, ohne sichtbare Decke) und `scenes and level › riding after the stable` (kein Pferd mit Decke auf dem Reitplatz).
 
 ### Doku
 - [x] Jede Zeile der Tabelle „Release 2 – reduziertes Verhalten" der Architektur ist im Endstand
@@ -563,7 +566,7 @@ im PR, nicht im Ticket.
   [SRT-014](../../springreiten-trainer/tasks/SRT-014-web-automatik-hocharbeiten.md)
 
 ## Offene Punkte
-Stand 2026-12-09, nach Review-Runde 2. Nur `medium` und kleiner, Geschmacksfragen und das, was nur
+Stand 2026-12-09, nach Review-Runde 3 (0 blocker/major). Nur `medium` und kleiner, Geschmacksfragen und das, was nur
 ein Mensch am Gerät beurteilen kann:
 
 - Sicht-Prüfung durch Menschen (kein Code-Nachweis möglich): Fellfarben als sieben eigene Farben, die
@@ -601,8 +604,9 @@ ein Mensch am Gerät beurteilen kann:
 - [x] Aufwand geschätzt
 
 ## Definition of Done
-- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
-- [ ] Quality Gates grün, Review ohne blocker/major
-- [ ] Konzept/Doku nachgezogen; das Review des Diffs findet keinen Widerspruch zwischen beiden
-  Konzepten
+- [?] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+  Offen: Alle übrigen Kriterien sind mit Test, Smoke oder Prüf-Skript belegt; die drei Kriterien der Sicht-Prüfung (Fellfarben, Zustände der Box, Krippe und Tränke) warten auf Zoes Abnahme am Tablet.
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Ticket-Gate 2026-12-09 mit Lint, Format-Check, Unit-Tests, Build und Smoke `stable-harness.spec.js` + `stable-overall.spec.js` grün; 3 Review-Runden durch frische Opus-Reviewer (Code, Standards, Optik), nach Runde 3 0 blocker/major)
+- [x] Konzept/Doku nachgezogen; das Review des Diffs findet keinen Widerspruch zwischen beiden
+  Konzepten (Nachweis: `npm run check:stable-docs` und `tests/build/check-stable-docs.test.js` grün; Review-Runde 3 ohne blocker/major)
 - [ ] PR/MR gemerged
