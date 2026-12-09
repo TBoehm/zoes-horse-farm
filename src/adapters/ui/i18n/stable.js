@@ -101,6 +101,7 @@ export default {
     // STA-022b: move-in animation, announcement
     'stable.announce': 'Ein neues Pferd zieht in deinen Stall ein!',
     'results.newHorse': 'Ein neues Pferd zieht in deinen Stall ein!',
+    'results.newHorses': '{n} neue Pferde ziehen in deinen Stall ein!',
     'stable.moveIn': 'Willkommen, dein neues Pferd zieht ein.',
     'menu.stableNew': 'Ein neues Pferd kommt',
 
@@ -226,6 +227,7 @@ export default {
     // STA-022b: move-in animation, announcement
     'stable.announce': 'A new horse is moving into your stable!',
     'results.newHorse': 'A new horse is moving into your stable!',
+    'results.newHorses': '{n} new horses are moving into your stable!',
     'stable.moveIn': 'Welcome, your new horse is moving in.',
     'menu.stableNew': 'A new horse is coming',
 

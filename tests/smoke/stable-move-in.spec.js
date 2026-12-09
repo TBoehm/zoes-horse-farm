@@ -491,7 +491,10 @@ test.describe('new horses: announcement and mark (STA-022b)', () => {
       awarded: SIX_BADGES,
       newHorses: [2, 5, 7],
     });
-    await expect(page.locator('[data-result="newHorses"] .new-horse')).toHaveCount(3);
+    // three or more new horses are one line with the count on a tablet (new-horses-layout.js)
+    const line = page.locator('[data-result="newHorses"] .new-horse');
+    await expect(line).toHaveCount(1);
+    await expect(line).toContainText('3');
     const overflow = await page.evaluate(() => {
       const body = document.querySelector('.results-body');
       return body.scrollHeight - body.clientHeight;

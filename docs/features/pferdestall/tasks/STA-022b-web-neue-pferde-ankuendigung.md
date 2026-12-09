@@ -564,9 +564,9 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
     Bedingung oder Rechtecke in den Frames des Einzugs mitschreiben.
   - (code, minor) Zahlen im Ticket-Text der Offenen Punkte (deckt sich mit dem blockierenden Befund
     oben).
-  - (visual, minor) Tablet: Bei drei neuen Pferden teilen sich drei gleiche Chips eine Reihe, und der
+  - ~~(visual, minor) Tablet: Bei drei neuen Pferden teilen sich drei gleiche Chips eine Reihe, und der
     Text bricht in jedem Chip mehrfach um. Möglich: auf breiten Bildschirmen je Chip eine eigene Reihe
-    oder eine Zeile mit Anzahl. Offen, Versuch 2026-12-09: Chips ohne Umbruch (je Chip eine Zeile) brechen in zwei Reihen um, und der Smoke S3 „a tablet (1024 x 768): the results do not scroll with six badges and three horses“ scrollt dann; zurückgenommen. Braucht eine Entscheidung zur Textlänge der Zeilen (kürzerer Text oder eine Zeile mit Anzahl).
+    oder eine Zeile mit Anzahl.~~ entschieden 2026-12-09 (Product-Owner-Vertreter): Auf dem Tablet zeigen drei oder mehr neue Pferde eine einzige Zeile mit der Anzahl („3 neue Pferde ziehen in deinen Stall ein!“); einen Namen gibt es zu diesem Zeitpunkt nicht (Regel 26), deshalb Anzahl statt Namen. Weniger als drei und das Smartphone behalten je einen Chip. Nachweis: Unit-Tests `new-horses-layout.test.js` und `results-new-horses.test.js`, Smoke stable-move-in.spec.js S3.
   - ~~(visual, minor, Smartphone) Während die Einblendung der Auszeichnung ausblendet, rutscht die
     Einblendung „neues Pferd" schon darüber; beide Texte liegen kurz übereinander (Verhalten des
     bisherigen `badge-toast.js`, keine Verschlechterung).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `announce-toast.test.js` „the others do not move up into a toast that fades out“ und „on a low screen“)

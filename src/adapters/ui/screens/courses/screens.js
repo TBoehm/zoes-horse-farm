@@ -9,6 +9,7 @@ import { newHorseIcon } from '../../announce-toast.js';
 import { badgeEmblem } from '../profile/badges-screen.js';
 import { drawCoursePlan } from './plan.js';
 import { formatCs } from './format.js';
+import { newHorsesForm } from './new-horses-layout.js';
 
 function stars(h, count, label) {
   return h(
@@ -214,14 +215,26 @@ export function createResultsScreen(ctx, params) {
         ? h(
             'ul',
             { class: 'new-horses', dataset: { result: 'newHorses' } },
-            summary.newHorses.map(() =>
-              h(
-                'li',
-                { class: 'new-horse' },
-                newHorseIcon(h),
-                h('strong', {}, t('results.newHorse')),
-              ),
-            ),
+            newHorsesForm(summary.newHorses.length, {
+              width: window.innerWidth,
+              height: window.innerHeight,
+            }) === 'count'
+              ? [
+                  h(
+                    'li',
+                    { class: 'new-horse', dataset: { form: 'count' } },
+                    newHorseIcon(h),
+                    h('strong', {}, t('results.newHorses', { n: summary.newHorses.length })),
+                  ),
+                ]
+              : summary.newHorses.map(() =>
+                  h(
+                    'li',
+                    { class: 'new-horse' },
+                    newHorseIcon(h),
+                    h('strong', {}, t('results.newHorse')),
+                  ),
+                ),
           )
         : null,
       h(
