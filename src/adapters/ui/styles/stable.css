@@ -647,6 +647,11 @@
 /* With lines for new horses the table of figures gets a little closer, so that six badges and
    three horses still fit on a tablet without scrolling (a phone has its own, tighter layout) */
 @media (min-height: 521px) {
+  /* a wider panel keeps the badges in two rows also with a wide system font (DejaVu Sans) */
+  .panel-results:has(.new-horses) {
+    width: min(660px, 100%);
+  }
+
   .results-body:has(.new-horses) .result-table {
     gap: 4px;
     margin: 6px 0;
@@ -667,8 +672,31 @@
     row-gap: 2px;
   }
   .results-body:has(.new-horses) .new-badges h3 {
+    margin: 0 2px 0 0;
     font-size: 0.85rem;
     line-height: 1.1;
+  }
+  /* the heading of the badges starts their row and the chips are a little smaller: room for a
+     wide system font (DejaVu Sans) */
+  .results-body:has(.new-horses) .new-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+  }
+  .results-body:has(.new-horses) .badge-chips {
+    display: contents;
+  }
+  .results-body:has(.new-horses) .badge-chip {
+    gap: 3px;
+    padding: 0 8px 0 1px;
+    font-size: 0.74rem;
+  }
+  .results-body:has(.new-horses) .badge-chip .badge-emblem {
+    width: 18px;
+    height: 18px;
+    font-size: 0.64rem;
   }
   .results-body:has(.new-horses) .result-table {
     gap: 2px;
