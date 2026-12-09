@@ -443,7 +443,7 @@ Gemessene Zahlen stehen im PR.
 - Zu klären durch die Optik-Abnahme: DE-Texte „Trocken­führen" (weicher Trennstrich), „Decke auf"/„Decke ab"
   und die Markierung des gewählten Items (neutraler Hintergrund, Akzent als innerer Ring).
 
-### Review-Runde 3 (2026-12-08): offene blockierende Befunde (Entscheidung beim Koordinator) – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+### Review-Runde 3 (2026-12-08): offene blockierende Befunde (Entscheidung beim Koordinator)
 - ~~(major, Code- und Standards-Review) Kriterium „Ziehen ... Ist es schon gewählt, darf das Ziehen
   auch direkt im Bild beginnen" (Mini-Spec B11) ist nur halb belegt: Jedes Ziehen in
   `tests/smoke/stable-box-after-ride.spec.js` (Finger in „B10, B11, B12, B13", Maus in „B14")
@@ -459,8 +459,9 @@ Gemessene Zahlen stehen im PR.
 - ~~Gezählt sind 3 blockierende Befunde (B11 von zwei Reviews, B13 von einem). Der Code erfüllt die
   beiden Kriterien laut Code-Lesung beider Reviews; es fehlt der Nachweis.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08 im Ticket-Text, Nachweise nachgetragen)
 
-- ~~(Koordinator-Entscheid 2026-12-08) Die Review-Runde 3 meldete zwei fehlende Nachweise (B11 Ziehen im Bild mit gewähltem Werkzeug, B13 sofortige Wirkung). Beide sind nachgetragen und mit Mutations-Proben statt einer vierten Runde belegt.
-### Review-Runde 3 (2026-12-08): nicht blockierende Befunde~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08 im Ticket-Text)
+- ~~(Koordinator-Entscheid 2026-12-08) Die Review-Runde 3 meldete zwei fehlende Nachweise (B11 Ziehen im Bild mit gewähltem Werkzeug, B13 sofortige Wirkung). Beide sind nachgetragen und mit Mutations-Proben statt einer vierten Runde belegt.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-08 im Ticket-Text)
+
+### Review-Runde 3 (2026-12-08): nicht blockierende Befunde
 - ~~(medium, Code) Unit-Tests des Fast-Gates unter Last rot: zwei 5-s-Zeitüberschreitungen in
   `src/adapters/view3d/stable/sequences.test.js` und `stable-camera.test.js` (nicht von diesem
   Ticket berührt); dem Branch fehlt der Basis-Commit 8f4735c (testTimeout 30 s), kommt mit dem

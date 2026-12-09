@@ -335,9 +335,13 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
   sichtbar ist; erledigt 2026-12-09 (Nachweis: stable-scene.test.js „frames a pony from the distance
   of a horse with cameraSize "horse" (D2)“, stable-screen.test.js „the editor frames the animal from
   the distance of a horse, the close view by its own size (D2)“)
-- ~~Bei 568 × 320 Pixeln liegen fast alle Wahl-Buttons unter dem sichtbaren Rand, und kein Hinweis
+- Bei 568 × 320 Pixeln liegen fast alle Wahl-Buttons unter dem sichtbaren Rand, und kein Hinweis
   zeigt das Scrollen an (Liste von STA-016a, durch die Größen-Gruppe verschärft). Geschmacksfrage:
-  halbe Reihe sichtbar lassen oder kleiner Pfeil „mehr unten".~~ erledigt 2026-12-09 (Nachweis: `stable.css` `.stable-editor .editor-list` blendet die letzten Zeilen aus (Maske, 18 px Rand): halbe Reihe bleibt als Hinweis sichtbar; Optik am Smartphone ist nur `minor`)
+  halbe Reihe sichtbar lassen oder kleiner Pfeil „mehr unten".
+  Offen (nur Smartphone), geprüft 2026-12-09: Die Maske in `stable.css` (`.stable-editor
+  .editor-list`) stammt aus der Zeit vor diesem Punkt und ist nicht für ihn geprüft; ein Test dafür
+  gibt es nicht (CSS-Maske, nur im echten Browser sichtbar). Nur `minor` am Smartphone, das
+  Zielgerät ist das Tablet; Abnahme der Optik durch Zoe.
 - ~~„Weiter" nutzt den Winkel-Pfeil (`next`), „Zurück" einen Pfeil mit Schaft; leicht uneinheitlich.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-icons.test.js` „back, previous and next are the same arrow, pointing left or right“)
 - Optik von Pferd und Pony in „Aussehen/Name" (Bilder liegen im Scratch-Ordner): Abnahme durch Zoe
   am Tablet. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste

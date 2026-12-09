@@ -23,7 +23,10 @@ import { STABLE_LAYOUT, horsePlace, boxLayout } from './layout.js';
 
 /** Vertical field of view in degrees: the one of the engine camera, the scene never changes it. */
 export const CAMERA_FOV = 58;
-/** The camera never leaves this box: free of fronts, doors, horses and the decoration of the wall. */
+/**
+ * The camera never leaves this box: free of fronts, doors and the decoration of the wall. Past x 28
+ * only the move-in into the last box goes (`pastBoxRow`); a horse may stand there.
+ */
 export const CORRIDOR = Object.freeze({
   // past 28.0 only the move-in into the last box goes (followShot)
   x: Object.freeze([0.8, 31.0]),

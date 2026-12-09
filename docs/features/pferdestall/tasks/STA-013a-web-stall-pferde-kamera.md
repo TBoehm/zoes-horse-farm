@@ -530,9 +530,9 @@ Prüfschleife: höchstens 3 Runden):
 - ~~Verengung von AK P1 (Abzeichen übergeben statt im Bild sichtbar): bestätigt, Sichtbarkeit an
   STA-017 übergeben (siehe oben).~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-06 im Ticket-Text; Sichtbarkeit an STA-017 übergeben)
 - ~~Gemessene Zahlen im Ticket-Text: vom Koordinator entfernt; die Werte stehen im Anhang der
-  Mini-Spec.
+  Mini-Spec.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid; Werte stehen im Anhang der Mini-Spec)
 
-Review-Runde 3 (2026-12-06), nicht blockierende Befunde:~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid; Werte stehen im Anhang der Mini-Spec)
+Review-Runde 3 (2026-12-06), nicht blockierende Befunde:
 - ~~medium (code): X2 prüft nur den freien Bereich und ein Raster des Hüllquaders, der Wortlaut wurde
   ohne Entscheid des Koordinators angepasst (ein Prüf-Skript gegen das ganze Bild fand keinen Treffer).~~
   erledigt 2026-12-09 (Nachweis: stable-camera.test.js X2 prüft Eckpunkte der gebauten Geometrie

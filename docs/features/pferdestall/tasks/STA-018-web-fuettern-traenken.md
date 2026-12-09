@@ -340,12 +340,17 @@ Unit-Tests der Dateien nebenan (`selections/feed.test.js`, `stable-pointer.test.
   Die Streichel-Tests laufen damit nicht mehr auf einem Pferd mit offenem Bedürfnis; die verlorene
   Abdeckung, dass bei 568 × 320 kein Punkt unter `.stable-needs` liegt, hält jetzt T4 in
   `stable-feed.spec.js` (Box 1 mit Hunger und Durst offen).~~ erledigt vor 2026-12-09 (Nachweis: die Abdeckung hält `stable-feed.spec.js` T4)
-- ~~`stable-pet.spec.js` P2 und P3/P7 (STA-016b) scheitern unter Rechnerlast gelegentlich (P2: der
+- `stable-pet.spec.js` P2 und P3/P7 (STA-016b) scheitern unter Rechnerlast gelegentlich (P2: der
   Bildunterschied nach 1 s liegt knapp an der Schwelle, in einem Einzellauf einmal grün, einmal
   rot; P3/P7: Sprechblase schon wieder verborgen); ebenso der Unit-Test „has no part of the
   decoration …" in `sequences.test.js` (Zeitüberschreitung 5 s unter Last, auch im ersten vollen
   Gate-Lauf der Abnahme am 2026-12-08; einzeln grün). In anderen Läufen grün, nicht von diesem
-  Ticket verursacht (Datei unverändert); Kandidat für ein eigenes Ticket (Zeitlimit oder Last).~~ erledigt vor 2026-12-09 (Nachweis: `vitest.config.js` `testTimeout: 30_000`; die Smokes in `stable-pet.spec.js` warten auf Bewegung oder Ruhe und beobachten die Blase über den ganzen Wisch)
+  Ticket verursacht (Datei unverändert); Kandidat für ein eigenes Ticket (Zeitlimit oder Last).
+  Teilweise erledigt 2026-12-09: Der Unit-Test „has no part of the decoration …" ist erledigt
+  (Nachweis: `vitest.config.js` `testTimeout: 30_000`). Die Smokes P2 und P3/P7 in
+  `stable-pet.spec.js` sind unverändert und damit offen: Das Vitest-Zeitlimit wirkt nicht auf
+  Playwright; ob sie unter Last noch scheitern, zeigt erst ein Lauf (Kandidat für ein eigenes
+  Ticket).
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

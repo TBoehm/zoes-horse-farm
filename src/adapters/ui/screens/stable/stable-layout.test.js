@@ -18,6 +18,8 @@ const SIZES = [
   [568, 320],
   [667, 375],
   [1024, 768],
+  [1024, 670],
+  [900, 650],
   [1280, 800],
   [1920, 1080],
 ];
@@ -27,10 +29,18 @@ const inside = (r, w, h) => r.x >= 0 && r.y >= 0 && r.x + r.width <= w && r.y + 
 const make = (width, height, view) => stableLayout({ width, height, view });
 
 describe('stableLayout: the close view', () => {
-  it('the cells are 64 px, and 80 px from a window of 700 x 700 (tablet)', () => {
+  it('the cells are 64 px, and 80 px from a window of 650 x 900 (tablet, either orientation)', () => {
     expect(cellSize({ width: 568, height: 320 })).toBe(BUTTON);
     expect(cellSize({ width: 1280, height: 600 })).toBe(BUTTON);
     expect(cellSize({ width: 1024, height: 768 })).toBe(BUTTON_LARGE);
+    // a landscape tablet in a browser with its bars (an iPad shows about 670 to 700 px of height)
+    expect(cellSize({ width: 1024, height: 670 })).toBe(BUTTON_LARGE);
+    expect(cellSize({ width: 900, height: 650 })).toBe(BUTTON_LARGE);
+    expect(cellSize({ width: 670, height: 1024 })).toBe(BUTTON_LARGE);
+    // a phone, or a window that is short or narrow on both sides, keeps the small cells
+    expect(cellSize({ width: 1024, height: 649 })).toBe(BUTTON);
+    expect(cellSize({ width: 899, height: 650 })).toBe(BUTTON);
+    expect(cellSize({ width: 800, height: 700 })).toBe(BUTTON);
     expect(make(1024, 768, 'close').actions.feed.width).toBe(BUTTON_LARGE);
     expect(make(1024, 768, 'selection').cells[0].height).toBe(BUTTON_LARGE);
     expect(make(568, 320, 'close').actions.feed.width).toBe(BUTTON);

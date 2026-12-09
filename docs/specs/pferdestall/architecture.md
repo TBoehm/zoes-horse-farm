@@ -706,7 +706,7 @@ Drehen erreichbar (R19); die abgewandten Beine und Hufe bekommen vergrößerte T
 createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   layout,
   setRoster(boxes, { animate }),    // StableView.boxes: Pferde anlegen/ändern/entfernen (animate ab STA-013a, additiv)
-  setFocus(box, mode /* 'aisle' | 'close' | 'run' */, { viewRect, immediate }),   // Kamera und Stufen
+  setFocus(box, mode /* 'aisle' | 'close' | 'run' */, { viewRect, immediate, cameraSize }),   // Kamera und Stufen
   onSettled(fn),                    // Kamera angekommen
   horse(box) -> StableHorse | null,
   setBoxState(box, state, { animate }),
@@ -926,8 +926,9 @@ Festlegungen zu Stall-Pferden und Kamera (STA-013a, Mini-Spec
   dessen Nahansicht gerade gilt, gleitet die Kamera zur Nahansicht der neuen Größe; verschwindet
   dieses Pferd, gleitet sie in die Gasse vor derselben Box.
 - Kamera: Bildwinkel immer der der Engine-Kamera (`CAMERA_FOV = 58`); die Szene ändert `camera.fov`
-  nie. Jede Pose liegt im Korridor `x ∈ [0,8; 28,0]`, `y ∈ [0,9; 2,5]`, `z ∈ [0,5; 3,8]` (frei von
-  Fronten, Türen, Pferden und Dekor der Gassenwand). `viewRect = { x, y, width, height, viewWidth,
+  nie. Jede Pose liegt im Korridor `x ∈ [0,8; 31,0]`, `y ∈ [0,9; 2,5]`, `z ∈ [0,5; 3,8]` (frei von
+  Fronten, Türen und Dekor der Gassenwand; `x > 28` nur für den Einzug in die letzte Box
+  (`pastBoxRow`), dort kann ein Pferd stehen). `viewRect = { x, y, width, height, viewWidth,
   viewHeight }` in CSS-Pixeln ab oben links; fehlt es, gilt die ganze Zeichenfläche
   (`renderer.getSize`). `glidePose(from, to, t)`: kubische Hermite-Kurve für Position und Blickziel,
   Anfangsgeschwindigkeit = `from.velocity` (Wechsel mitten in der Fahrt ohne Knick), Endgeschwindigkeit

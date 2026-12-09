@@ -799,3 +799,11 @@ Band der Holzverkleidung (1,2 … 2,2 m): Tönung × Mittel der Holz-Textur = 0,
 die Datei und das Canvas-Holz, beide haben den Mittelwert aus `FALLBACK_MEAN`); unter Palomino
 (0,328) 0,158, unter Schimmel (0,713) 0,543. Mit dem gebackenen Licht der Box (× 1,07) liegt die
 Fläche bei 0,183.
+
+## Nachtrag 2026-12-09 (Werte aus den Tickets verschoben)
+
+**Gezeichnetes Holz und Stroh** (Ziel-Tönungen von Decke und Balken, A6; gemessen in Chromium mit einem Skript im Scratchpad, kein bleibender Test): das gezeichnete Holz ist im Mittel 4,9 % dunkler als der angenommene Mittelwert (Leuchtdichte 0,185 gegen 0,194), das Stroh 2 % heller. Die Ziele 0,48 und 0,19 sind damit um rund 5 % zu hoch angesetzt; die Tests (≥ 0,7 × Ziel) bleiben gültig.
+
+**Datei-Köpfe:** Der Kopf von `stable-scene.js` hat rund 20 statt rund 80 Zeilen; `layout.js` nennt nur noch die Schnittstelle; der Kopf von `decor.js` hat 20 Zeilen.
+
+**Dreiecks-Reserve:** Auf „Hoch“ liegt die statische Reserve bei 45 Dreiecken, mit laufenden Effekten bei 21 (Grenze 9 500 statische Dreiecke); auf „Niedrig“ 84 / 60, auf „Mittel“ 303 / 279 (siehe die Zeilen oben).

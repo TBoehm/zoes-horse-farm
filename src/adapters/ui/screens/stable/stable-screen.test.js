@@ -654,6 +654,21 @@ describe('the move-in', () => {
   });
 });
 
+describe('a move-in that becomes pending while the stable is open', () => {
+  it('is not lost: it starts when the player leaves the close view (also after a forced entry)', async () => {
+    const s = open({ stable: singleSave() });
+    await s.boot();
+    // the entry forces facts; `pending` is for the entry only, later events read the save again
+    expect(s.info().restart('menu', { selectedBox: 1, occupied: [1], pending: [] })).toBe(true);
+    s.key('Enter');
+    expect(s.state()).toMatchObject({ view: 'close', box: 1 });
+    s.store.update('stable', (stable) => ({ ...stable, metBoxes: [2] }));
+    s.click('back');
+    expect(s.state()).toMatchObject({ view: 'moveIn', box: 2 });
+    expect(s.scene.play).toHaveBeenCalledWith('moveIn', 2, expect.anything());
+  });
+});
+
 describe('the sound of the frame and the graphics level', () => {
   it('shows the level of the engine and never writes the settings', async () => {
     const s = open({ stable: singleSave() });

@@ -85,7 +85,7 @@
 }
 
 /* A tablet or larger: the cells are 80 px (stable-layout.js, same limit), the labels 13 px */
-@media (min-width: 700px) and (min-height: 700px) {
+@media (min-width: 900px) and (min-height: 650px), (min-width: 650px) and (min-height: 900px) {
   .stable-btn {
     font-size: 13px;
     padding: 2px 2px;

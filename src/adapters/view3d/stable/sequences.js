@@ -152,10 +152,14 @@ export function createSequences({
     for (const fn of [...r.jetListeners]) fn(what);
   };
 
-  /** Fronts after the run: the box of the close view is cut away, the others are back. */
+  /**
+   * Fronts after the run: the box of the close view is cut away, the others are back. Returns the
+   * cut box, so that the end of the run can see whether the goal of the camera has moved on since.
+   */
   function fronts(animate) {
     const cutBox = camera.after()?.cutBox ?? null;
     for (let b = 1; b <= 8; b += 1) front(b, b !== cutBox, { animate });
+    return cutBox;
   }
 
   /** The state of the scene at plan time r.s: horse, door, jet, veil, camera. */
@@ -206,7 +210,7 @@ export function createSequences({
     // in front of the horse after the camera has arrived
     if (left < CAMERA_BLEND_S && !r.frontsBack && !reducedMotion()) {
       r.frontsBack = true;
-      fronts(true);
+      r.frontsCut = fronts(true);
     }
     if (left < r.endBlendS) {
       const after = camera.after();
@@ -231,6 +235,8 @@ export function createSequences({
     } else {
       if (!r.doorClosed) door(box, false, { animate: true });
       if (!r.frontsBack) fronts(true);
+      // the goal of the camera moved on after the fronts came back (a stale `after()`): set them again
+      else if ((camera.after()?.cutBox ?? null) !== r.frontsCut) fronts(false);
     }
     camera.set(null);
     finish(cancelled);
@@ -278,6 +284,7 @@ export function createSequences({
       wetBase: wet.get(box) ?? 0,
       cameraStart,
       frontsBack: false,
+      frontsCut: null,
       farStart,
       startBlendS: quick || farStart ? 0 : CAMERA_BLEND_S,
       endBlendS: quick ? 0 : CAMERA_BLEND_S,

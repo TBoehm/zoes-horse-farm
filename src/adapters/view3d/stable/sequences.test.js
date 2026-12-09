@@ -219,6 +219,7 @@ function rig({
     (...args) => {
       log.push({ name, s: clock.s, args });
     };
+  const goal = { cutBox: close ? box : null };
   const afterPose = close
     ? closeShot(STABLE_LAYOUT, box, size, TEST_RECTS[1])
     : aisleShot(STABLE_LAYOUT, box);
@@ -236,7 +237,7 @@ function rig({
     }),
     camera: {
       current: () => start,
-      after: () => ({ pose: afterPose, cutBox: close ? box : null }),
+      after: () => ({ pose: afterPose, cutBox: goal.cutBox }),
       set: vi.fn(note('camera')),
     },
     doorSeconds: 0.8,
@@ -257,7 +258,7 @@ function rig({
     return t;
   };
   const calls = (name) => log.filter((c) => c.name === name);
-  return { seq, ports, horses, log, calls, step, runOut, clock, box, size, afterPose };
+  return { seq, ports, horses, log, calls, step, runOut, clock, box, size, afterPose, goal };
 }
 const fronts = (calls) => {
   const shown = new Map();
@@ -305,7 +306,7 @@ describe('dryWalk (A1, A3, A13, A14, T1)', () => {
     const first = r.ports.camera.set.mock.calls[0][0];
     expect(first.position).toEqual(aisleShot(STABLE_LAYOUT, 3).position);
     r.runOut();
-    const sets = r.calls('camera').filter((c) => c.s >= 2 && c.s <= plan.duration - 1 - FRAME);
+    const sets = r.calls('camera').filter((c) => c.s >= 1 && c.s <= plan.duration - 1 - FRAME);
     expect(sets.length).toBeGreaterThan(600);
     for (const c of sets) {
       const at = bodyCentre(sampleWalk(plan, c.s + FRAME), 'horse');
@@ -358,6 +359,29 @@ describe('dryWalk (A1, A3, A13, A14, T1)', () => {
     // the front of the box of the close view is cut away before the camera settles
     const cut = late.filter((c) => c.args[0] === 3);
     expect(cut.at(-1).args[1]).toBe(false);
+  });
+
+  it('re-applies the fronts without animation when the goal of the camera changed after they came back', () => {
+    const r = rig({ close: true });
+    const plan = dryWalkPlan(3, 'horse');
+    r.seq.play('dryWalk', 3);
+    while (r.clock.s < plan.duration - CAMERA_BLEND_S + 4 * FRAME) r.step();
+    // the fronts are back and box 3 is cut away; then the view moves on to box 4
+    expect(fronts(r.calls('front')).get(3)).toBe(false);
+    r.goal.cutBox = 4;
+    r.runOut();
+    const last = r.calls('front').filter((c) => c.args[2].animate === false);
+    expect(last.length).toBe(8);
+    expect(fronts(last).get(3)).toBe(true);
+    expect(fronts(last).get(4)).toBe(false);
+    expect([...fronts(last).entries()].filter(([, shown]) => !shown)).toHaveLength(1);
+  });
+
+  it('keeps the fronts alone at the end when the goal of the camera did not change', () => {
+    const r = rig({ close: true });
+    r.seq.play('dryWalk', 3);
+    r.runOut();
+    expect(r.calls('front').filter((c) => c.args[2].animate === false)).toHaveLength(0);
   });
 
   it('with reduced motion the camera cuts: no blend at the start or at the end (STA-013b#3)', () => {

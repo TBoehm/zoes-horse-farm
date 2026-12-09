@@ -1393,7 +1393,7 @@ describe('H1, H12: a tap on a visible leg or hoof hits that leg or hoof', () => 
       );
       const spot = SPOTS[index];
       if (!spot || (options.only && spot !== options.only)) return;
-      const hit = pickHit(volumes, ray, 'spot', { tool: options.tool });
+      const hit = pickHit(volumes, ray, options.filter ?? 'spot', { tool: options.tool });
       const entry = tally[spot] ?? { n: 0, same: 0 };
       entry.n += 1;
       if (hit?.spot === spot) entry.same += 1;
@@ -1427,11 +1427,60 @@ describe('H1, H12: a tap on a visible leg or hoof hits that leg or hoof', () => 
       for (const box of [1, 2]) {
         for (const rect of [TEST_RECTS[5], TABLET[0]]) agreement(look(box, rect), tally);
       }
-      for (const spot of ['mane', 'tail']) {
+      for (const [spot, tool] of [
+        ['mane', 'comb'],
+        ['tail', 'comb'],
+      ]) {
+        const tally = {};
+        for (const box of [1, 2]) {
+          for (const rect of [TEST_RECTS[5], TABLET[0]]) {
+            agreement(look(box, rect), tally, { only: spot, tool });
+          }
+        }
         const { n, same } = tally[spot];
         expect(n, `${spot} is seen`).toBeGreaterThan(10);
         expect(same / n, `${spot} ${same}/${n}`).toBeGreaterThanOrEqual(0.8);
       }
+    },
+  );
+
+  it(
+    'keeps neck skin and croup skin on the body tools: the hair rule does not cost them (STA-014b#1a)',
+    { timeout: 180_000 },
+    () => {
+      for (const tool of ['body', 'curry']) {
+        const tally = {};
+        for (const box of [1, 2]) {
+          for (const rect of [TEST_RECTS[5], TABLET[0]]) {
+            agreement(look(box, rect), tally, { tool });
+          }
+        }
+        // The levels before the hair rule (measured, see the appendix of the mini-spec STA-014b).
+        for (const [spot, floor] of [
+          ['neckShoulder', 0.94],
+          ['croup', 0.89],
+        ]) {
+          const { n, same } = tally[spot];
+          expect(n, `${spot} is seen`).toBeGreaterThan(10);
+          expect(same / n, `${tool} ${spot} ${same}/${n}`).toBeGreaterThanOrEqual(floor);
+        }
+      }
+    },
+  );
+
+  it(
+    'pets on the visible neck skin, also where the mane hangs near (STA-014b#1a)',
+    { timeout: 180_000 },
+    () => {
+      const tally = {};
+      for (const box of [1, 2]) {
+        for (const rect of [TEST_RECTS[5], TABLET[0]]) {
+          agreement(look(box, rect), tally, { only: 'neckShoulder', filter: 'pet' });
+        }
+      }
+      const { n, same } = tally.neckShoulder;
+      expect(n, 'neck is seen').toBeGreaterThan(10);
+      expect(same / n, `pet ${same}/${n}`).toBeGreaterThanOrEqual(0.94);
     },
   );
 

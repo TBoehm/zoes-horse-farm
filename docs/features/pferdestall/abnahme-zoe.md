@@ -15,10 +15,12 @@ So geht's: Spiel auf dem Tablet öffnen, „Stall“ wählen, die Punkte der Rei
 - [ ] Hauptmenü nach einem Ritt: Es zeigt jetzt den Himmel statt des letzten Reit-Bildes. Ist das in Ordnung? (STA-016a)
 - [ ] Antippen und Halten (nur iPad): Es darf nichts markiert werden und kein Menü aufgehen. (STA-014a)
 - [ ] Treffen die Tipp-Flächen am Pferd, wo man hintippt (Mähne, Schweif, abgewandte Hufe)? Sind sie zu groß oder zu klein? (STA-014b)
+- [ ] Huf-Symbol: Steht es neben dem Bein, wo der Huf ist, oder daneben? (STA-014b)
 
 ## Nahansicht: Streicheln und Hand
 
 - [ ] Hand-Symbol (Größe, Bewegung), Stupsen, Staub und Stroh. (STA-016b)
+- [ ] Helles Leuchten um die Symbole der Pflegesachen: Sieht man sie auf dunklem Fell gut? (STA-016b)
 - [ ] Huf geben: Sieht es nach Huf geben aus oder eher nach Scharren? Wiehern und Schnauben als Bild. (STA-011)
 - [ ] Trinken (Falte am Halsansatz), Kauen im Nahbild, Stupsen (wirkt es wie Nicken?). (STA-011)
 - [ ] Kopf dreht sich zu Krippe und Tränke. (STA-018)
@@ -26,6 +28,7 @@ So geht's: Spiel auf dem Tablet öffnen, „Stall“ wählen, die Punkte der Rei
 ## Pflege: Putzen, Box, Nach dem Ritt
 
 - [ ] Markierungen beim Putzen: gewählt, Vorschlag, fertig. (STA-019)
+- [ ] Schlammflecken am schmutzigen Pferd: Sind sie kräftig genug und gehen weich ins Fell über? (STA-019)
 - [ ] Markierung des gewählten Items in der Box, die Symbole und der Ablauf der Kamera. (STA-020)
 - [ ] Deutsche Texte „Trocken­führen“, „Decke auf“ und „Decke ab“; Markierung des gewählten Items (neutraler Hintergrund, Akzent als innerer Ring). (STA-020)
 - [ ] App in den Hintergrund und zurück (Handprobe): Der Stall läuft danach normal weiter. (STA-020)

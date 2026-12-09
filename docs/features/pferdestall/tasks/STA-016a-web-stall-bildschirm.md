@@ -863,7 +863,7 @@ Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):
   Koordinator bestätigt die Ausnahme oder verlangt eine sichtbare Kurz-Beschriftung (dann
   Layout-Änderung der oberen Leiste).~~ erledigt vor 2026-12-09 (Nachweis: Ausnahme bestätigt, Koordinator 2026-12-06, siehe den Punkt „Die Pfeil-Buttons bleiben nur Symbol“ unten)
 - ~~Die Beschriftungen der sieben Buttons der Nahansicht sind klein; bei 1024 × 768 wäre Platz für
-  größere Schrift und Buttons (Werte im Anhang der Mini-Spec).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-layout.test.js` „the cells are 64 px, and 80 px from a window of 700 x 700“; Schrift 13 px in `stable.css`; Optik am Tablet nimmt Zoe ab)
+  größere Schrift und Buttons (Werte im Anhang der Mini-Spec).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-layout.test.js` „the cells are 64 px, and 80 px from a window of 650 x 900 (tablet, either orientation)“; Schrift 13 px in `stable.css`; Optik am Tablet nimmt Zoe ab)
 - ~~Die Bedürfnis-Symbole „Durst" (ein Tropfen) und „Verschwitzt" (zwei Tropfen) sehen sich ähnlich,
   das Symbol „Hunger" wirkt eher wie eine Krone als wie Heu (Geschmacksfrage; die Symbole werden in
   den Stall-Tipps, STA-023, wieder verwendet).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-icons.test.js` „the four need symbols are different from each other and from hay and water“; Durst = Eimer mit Wasser, Verschwitzt = Pferdekopf mit Schweißperlen, Hunger = Heuballen)
@@ -895,9 +895,9 @@ in einer Abschlussrunde behoben:
 - ~~major (Standards): `tests/smoke/stable.spec.js` legt im Block zu „Aussehen/Name" die genaue Liste
   der Buttons fest, und `checkAll` im Kontrast-Block sucht jede nicht als `coat-`/`marking-`
   benannte Kennung über `data-stable-button`. Sobald STA-017 die Größen-Buttons ergänzt, wird der
-  Smoke rot, und STA-017 darf `stable.spec.js` nicht ändern (Datei-Ownership). Behoben: Der Smoke prüft nur noch, dass die Buttons dieses Tickets enthalten sind und die Regeln einhalten.
+  Smoke rot, und STA-017 darf `stable.spec.js` nicht ändern (Datei-Ownership). Behoben: Der Smoke prüft nur noch, dass die Buttons dieses Tickets enthalten sind und die Regeln einhalten.~~ erledigt vor 2026-12-09 (Nachweis: `stable.spec.js` prüft nur noch Teilmengen der Buttons; die Wahl-Buttons `coat-`, `marking-` und `size-` sind ausgenommen)
 
-Aus Review-Runde 3, nicht blockierend:~~ erledigt vor 2026-12-09 (Nachweis: `stable.spec.js` prüft nur noch Teilmengen der Buttons; die Wahl-Buttons `coat-`, `marking-` und `size-` sind ausgenommen)
+Aus Review-Runde 3, nicht blockierend:
 - ~~Behoben in der Abschlussrunde: SRT-Regel 43 trägt den Satz zur Größe (Pferd oder Pony).~~ erledigt vor 2026-12-09 (Nachweis: Regel 43 des Konzepts trägt den Satz zur Größe (Pferd oder Pony))
 - ~~medium: Drei Kriterien nannten nur `stable.spec.js` als Nachweis, die Smoke deckt sie aber nur
   teilweise (Lautstärke der Atmosphäre, normales Schließen und Ende im Hintergrund, Tipp direkt
@@ -915,7 +915,7 @@ Aus Review-Runde 3, nicht blockierend:~~ erledigt vor 2026-12-09 (Nachweis: `sta
 - ~~minor: Der Browser-Check „nichts Rotes, keine Animation, kein Ausrufezeichen" läuft mit einem
   Pferd ohne Bedürfnisse, also ohne angezeigte Bedürfnis-Symbole.~~ erledigt 2026-12-09 (Nachweis: `stable.spec.js` „nothing red, no animation“ läuft mit einem Pferd mit allen vier Bedürfnissen und prüft, dass die vier Symbole in der Seite stehen).
 - ~~minor: Die Fakten von `stableEnter` gelten nur für den Einstieg, nicht für die folgenden
-  Ereignisse (ein zweiter anstehender Einzug geht verloren).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-screen.test.js` „the facts of an entry (test hook) stay in force until the next entry“; `occupied` und `helpSeen` gelten bis zum nächsten Einstieg, `pending` und `selectedBox` nur für den Einstieg, damit der Einzug nicht erneut startet; JSDoc in `test-hooks.js`).
+  Ereignisse (ein zweiter anstehender Einzug geht verloren).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-screen.test.js` „the facts of an entry (test hook) stay in force until the next entry“; `occupied` und `helpSeen` gelten bis zum nächsten Einstieg, `pending` und `selectedBox` nur für den Einstieg, damit der Einzug nicht erneut startet; JSDoc in `test-hooks.js`; ein Einzug, der erst bei offenem Stall anfällt, geht nicht verloren: Unit-Test `stable-screen.test.js` „a move-in that becomes pending while the stable is open“, die Fakten `pending` liest der Stall bei jedem Ereignis frisch aus dem Spielstand).
 - ~~minor: Jede feste Datei bekommt das ganze `deps`-Objekt einschließlich `settings`, obwohl der
   Vertrag `settings` nur den Stall-Tipps gibt.~~ erledigt 2026-12-09 (Nachweis: `stable-screen.js` übergibt `settings` nur an `createStableHelp`; die Unit-Tests der festen Dateien laufen ohne `settings`).
 - ~~minor: Die bisherigen offenen Punkte nennen Pixel- und Zeitwerte im Ticket-Text; sie gehören in
@@ -923,17 +923,18 @@ Aus Review-Runde 3, nicht blockierend:~~ erledigt vor 2026-12-09 (Nachweis: `sta
 - ~~nitpick: `entry.setDisabled(def.disabled)` wird in `stable-hud.js` zweimal hintereinander
   aufgerufen; die Liste der vier Auswahl-Kennungen steht doppelt (stable-hud.js und
   stable-screen.js).~~ erledigt 2026-12-09 (Nachweis: `stable-hud.js` ruft `setDisabled` einmal auf; `SELECTIONS` wird aus `stable-hud.js` exportiert und von `stable-screen.js` genutzt).
-- ~~nitpick: Der Testhaken `horseSize()` hat keinen Nutzer mehr.
+- ~~nitpick: Der Testhaken `horseSize()` hat keinen Nutzer mehr.~~ erledigt vor 2026-12-09 (Nachweis: `horseSize()` wird in `tests/smoke/stable-ride.spec.js` und `tests/smoke/stable-overall.spec.js` benutzt)
 
-Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze von 3 Review-Runden):~~ erledigt vor 2026-12-09 (Nachweis: `horseSize()` wird in `tests/smoke/stable-ride.spec.js` und `tests/smoke/stable-overall.spec.js` benutzt)
+Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze von 3 Review-Runden):
 - ~~Die beiden major-Befunde (Abschneiden des Bedingungs-Texts freier Boxen; Smoke-Bindung an die
   genaue Button-Liste) werden in einer letzten Runde behoben. Nachweise: Smoke stable.spec.js
   „the condition texts of free boxes are not clipped“ (568 × 320 und 1280 × 800, Deutsch und
   Englisch) und die Teilmengen-Prüfung im Block „Look/Name“ bzw. im Kontrast-Block.~~ erledigt vor 2026-12-09 (Nachweis: Smoke `stable.spec.js` „the condition texts of free boxes are not clipped“ und die Teilmengen-Prüfung; Entscheidung im Ticket-Text)
 - Die Pfeil-Buttons bleiben nur Symbol mit `aria-label` und `title`: bei 568 × 320 ist kein Platz
   für eine sichtbare Beschriftung. Ausnahme bestätigt.
-- Die übrigen Punkte (medium, minor, nitpick) bleiben wie oben aufgelistet offen; die Abnahme der
-  Optik macht Zoe am echten Gerät. SRT-Regel 43 trägt jetzt den Satz zur Größe (medium behoben).
+- Stand 2026-12-09: Was von den Punkten oben nicht abgehakt ist, bleibt offen (Geräteprüfung durch
+  Zoe, siehe Abnahme-Liste); die abgehakten sind erledigt. SRT-Regel 43 trägt jetzt den Satz zur
+  Größe (medium behoben).
 
 - Koordinator-Entscheid 2026-12-07, Ergebnis der QA der Abschlussrunde (nicht blockierend, offen):
   - ~~medium: `overflow-wrap: anywhere` am Bedingungstext freier Boxen darf ein langes Wort mitten im

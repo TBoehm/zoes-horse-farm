@@ -15,8 +15,12 @@
 // is only computed: six cells in the same strip, no arrows and no ?-button.
 
 export const BUTTON = 64; // the seven buttons and the cells of a selection (smallest size)
-export const BUTTON_LARGE = 80; // the same on a tablet or larger (window at least LARGE_WINDOW)
-export const LARGE_WINDOW = 700; // width and height from which the large cells apply (stable.css too)
+export const BUTTON_LARGE = 80; // the same on a tablet or larger (window large enough, see LARGE_SHORT)
+// From a window with its shorter side at least LARGE_SHORT and its longer side at least LARGE_LONG
+// the large cells apply (stable.css too). A landscape iPad in a browser with its bars shows about
+// 670 to 700 px of height, so the limit is on the shorter side.
+export const LARGE_SHORT = 650;
+export const LARGE_LONG = 900;
 export const SMALL = 44; // back, arrows, place of the ?-button
 export const GAP = 8;
 export const MARGIN = 8;
@@ -44,7 +48,9 @@ const rect = (x, y, width, height) => ({ x, y, width, height });
 
 /** The side of the seven buttons and of the selection cells: larger on a tablet, same limits as CSS. */
 export const cellSize = ({ width, height }) =>
-  width >= LARGE_WINDOW && height >= LARGE_WINDOW ? BUTTON_LARGE : BUTTON;
+  Math.min(width, height) >= LARGE_SHORT && Math.max(width, height) >= LARGE_LONG
+    ? BUTTON_LARGE
+    : BUTTON;
 const freeRect = (x, y, width, height, window) => ({
   x,
   y,

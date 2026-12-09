@@ -247,8 +247,11 @@ Striche und Ziehen (Strich-Auswertung; aus STA-014a hierher verschoben):
   Anhang der Mini-Spec (Review Runde 1, Reviewer: medium); die Volumen sind Treffer-Konstanten
   in `hit-volumes.js` und leicht nachzustellen.~~ erledigt 2026-12-09 (Nachweis: hit-volumes.test.js
   „hits mane and tail on at least 80 % of the pixels where the real horse shows them“; in
-  `hit-volumes.js` gewinnt Mähne gegen neckShoulder und Schweif gegen croup, wenn der Strahl nahe
-  der Achse der Haar-Kapsel läuft und das Werkzeug das Haar erlaubt) – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+  `hit-volumes.js` gewinnt Mähne gegen neckShoulder und Schweif gegen croup nur beim Filter `spot`
+  mit einem Werkzeug, das das Haar bearbeitet (Kamm), wenn der Strahl nahe der Achse der Haar-Kapsel
+  läuft; Streicheln und die Körper-Werkzeuge behalten Hals und Kruppe, Tests „keeps neck skin and
+  croup skin on the body tools“ und „pets on the visible neck skin“; Zahlen im Anhang der Mini-Spec)
+  – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - ~~Hinweis an STA-018 bis STA-020: Ein Ziehen, das auf einem angemeldeten Button beginnt, endet mit einem
   `click` am Button (W3C Pointer Events, Abschnitt 10; die Fläche unterdrückt ihn nicht). Er wählt
   dasselbe Futter bzw. Werkzeug noch einmal, ohne Wirkung (Regeln 20, 23); die Oberfläche darf darauf

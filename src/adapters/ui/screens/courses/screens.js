@@ -159,6 +159,34 @@ export function createResultsScreen(ctx, params) {
       h('span', {}, label),
       h('strong', {}, value),
     );
+  // The form follows the window: a rotation or a resize can turn the one counted line into chips
+  const newHorsesList = () => {
+    const count = summary.newHorses.length;
+    const counted =
+      newHorsesForm(count, { width: window.innerWidth, height: window.innerHeight }) === 'count';
+    return h(
+      'ul',
+      { class: 'new-horses', dataset: { result: 'newHorses' } },
+      counted
+        ? [
+            h(
+              'li',
+              { class: 'new-horse', dataset: { form: 'count' } },
+              newHorseIcon(h),
+              h('strong', {}, t('results.newHorses', { n: count })),
+            ),
+          ]
+        : summary.newHorses.map(() =>
+            h(
+              'li',
+              { class: 'new-horse' },
+              newHorseIcon(h),
+              h('strong', {}, t('results.newHorse')),
+            ),
+          ),
+    );
+  };
+  let newHorsesEl = summary.newHorses.length ? newHorsesList() : null;
   const el = h(
     'section',
     { class: 'panel panel-results' },
@@ -211,32 +239,7 @@ export function createResultsScreen(ctx, params) {
           )
         : null,
       // New horses: one line per box, without name or box number (rule 26)
-      summary.newHorses.length
-        ? h(
-            'ul',
-            { class: 'new-horses', dataset: { result: 'newHorses' } },
-            newHorsesForm(summary.newHorses.length, {
-              width: window.innerWidth,
-              height: window.innerHeight,
-            }) === 'count'
-              ? [
-                  h(
-                    'li',
-                    { class: 'new-horse', dataset: { form: 'count' } },
-                    newHorseIcon(h),
-                    h('strong', {}, t('results.newHorses', { n: summary.newHorses.length })),
-                  ),
-                ]
-              : summary.newHorses.map(() =>
-                  h(
-                    'li',
-                    { class: 'new-horse' },
-                    newHorseIcon(h),
-                    h('strong', {}, t('results.newHorse')),
-                  ),
-                ),
-          )
-        : null,
+      newHorsesEl,
       h(
         'div',
         { class: 'result-table' },
@@ -294,5 +297,19 @@ export function createResultsScreen(ctx, params) {
       ),
     ),
   );
-  return { el, music: true, musicDelayMs: RESULTS_MUSIC_DELAY_MS };
+  const redrawNewHorses = () => {
+    if (!newHorsesEl) return;
+    const next = newHorsesList();
+    // the same form: nothing to do (no flicker while the window is dragged)
+    if (next.firstChild?.dataset.form === newHorsesEl.firstChild?.dataset.form) return;
+    newHorsesEl.replaceWith(next);
+    newHorsesEl = next;
+  };
+  window.addEventListener('resize', redrawNewHorses);
+  return {
+    el,
+    music: true,
+    musicDelayMs: RESULTS_MUSIC_DELAY_MS,
+    destroy: () => window.removeEventListener('resize', redrawNewHorses),
+  };
 }

@@ -553,10 +553,12 @@ unverändert.
     Holz-Textur, nicht an den gezeichneten Pixeln. Offen, geprüft 2026-12-09: Der Canvas-Ersatz der
     Unit-Tests (`tests/support/fake-canvas.js`) zeichnet keine Pixel; ein Pixel-Test bräuchte einen
     echten Canvas (Browser). Gemessen 2026-12-09 in Chromium (Skript im Scratchpad, kein bleibender
-    Test): gezeichnetes Holz im Mittel 4,9 % dunkler als der angenommene Mittelwert (Leuchtdichte
-    0,185 gegen 0,194), Stroh +2 %; die Ziele 0,48 und 0,19 sind damit um rund 5 % zu hoch angesetzt,
-    die Tests (≥ 0,7 × Ziel) bleiben gültig. Ein bleibender Browser-Test dafür lohnt nicht.
-  - ~~Dreiecks-Reserve auf „Hoch“ fast aufgebraucht: die folgenden Tickets mit Änderungen in
+    Test): das gezeichnete Holz ist etwas dunkler als der angenommene Mittelwert, das Stroh etwas
+    heller; die Ziele sind damit leicht zu hoch angesetzt, die Tests (≥ 0,7 × Ziel) bleiben gültig
+    (Zahlen im Anhang der Mini-Spec, Abschnitt „Gezeichnetes Holz und Stroh“). Ein bleibender
+    Browser-Test dafür lohnt nicht.
+  - Hinweis (2026-12-09): Auf „Hoch“ sind nur noch wenige Dutzend Dreiecke bis zur Grenze frei (Zahl im Anhang der Mini-Spec, Abschnitt „Dreiecks-Reserve“); jede weitere Ausstattung braucht zuerst Budget.
+- ~~Dreiecks-Reserve auf „Hoch“ fast aufgebraucht: die folgenden Tickets mit Änderungen in
     `view3d/stable` (STA-013a, STA-016a, STA-020) müssen in `STABLE_LIMITS` bleiben (auch als
     Constraint in der Architektur, „Vorgezogene Umsetzung“).~~ erledigt vor 2026-12-09 (Nachweis: Constraint in der Architektur „Vorgezogene Umsetzung“; `stable-budget.test.js` hält `STABLE_LIMITS` ein)
   - ~~Stufen-Regeln verteilt auf `layout.js` (`ridges`, Raster-Schritte), `decor-plan.js`
@@ -569,9 +571,9 @@ unverändert.
     auch die Prüf-Seite `horse/care-check.js`, es bleibt daher in `decor-plan.js`).
   - Halfter an der Front wirkt aus der Entfernung wie ein Verbotsschild (Zoe entscheidet am Gerät). – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
   - ~~Lange Doku-Kommentare in den Köpfen von `layout.js`, `decor.js` und `stable-scene.js`.~~
-    erledigt 2026-12-09: Die Köpfe von `stable-scene.js` (rund 20 statt rund 80 Zeilen) und
-    `layout.js` nennen nur noch die Schnittstelle, Begründungen stehen in den Mini-Specs; der Kopf von
-    `decor.js` hat 20 Zeilen und bleibt so.
+    erledigt 2026-12-09: Die Köpfe von `stable-scene.js` und `layout.js` nennen nur noch die
+    Schnittstelle, Begründungen stehen in den Mini-Specs; der Kopf von `decor.js` ist kurz und bleibt
+    so (Zeilenzahlen im Anhang der Mini-Spec, Abschnitt „Datei-Köpfe“).
 - ~~Eimer, Feuerlöscher und Leuchten bleiben prozedural (Modell-Pfad: STA-026). Das Aufräumen der
   gemeinsamen Quad-Hilfen in `decor.js` ist erledigt (`rect` und `frame` im Builder, Fix-Runde).~~ erledigt vor 2026-12-09 (Nachweis: Information; Modell-Pfad in STA-026, `rect` und `frame` im Builder von `decor.js`)
 
