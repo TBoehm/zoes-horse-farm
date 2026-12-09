@@ -1,7 +1,5 @@
 // Main menu with an extensible entry list (rules 53, 54).
 // Feature areas register entries with registerMenuEntry; the order follows `order`.
-import { pendingMoveIns } from '../../application/stable-service.js';
-import { newHorseIcon } from './announce-toast.js';
 import { h } from './dom.js';
 
 const entries = [];
@@ -13,7 +11,9 @@ const entries = [];
  *   labelKey: string,
  *   onSelect: (ctx) => void,
  *   visible?: (ctx) => boolean,
+ *   mark?: (ctx) => ({ id: string, textKey: string, icon: (make: Function) => Node } | null),
  * }} entry
+ * `mark` puts a small mark (symbol and text) on the entry while it returns a description.
  */
 export function registerMenuEntry(entry) {
   const i = entries.findIndex((e) => e.id === entry.id);
@@ -40,8 +40,9 @@ export function createMainMenuScreen(ctx) {
     getMenuEntries()
       .filter((e) => !e.visible || e.visible(ctx))
       .map((e) => {
-        // a horse waits to move in: a small mark at the entry "stable" (rule 53, STA-022b)
-        const marked = e.id === 'stable' && pendingMoveIns(ctx.store).length > 0;
+        // an entry may carry a small mark, e.g. "a horse waits to move in" (rule 53, STA-022b)
+        const mark = e.mark?.(ctx) ?? null;
+        const marked = mark !== null;
         return h(
           'button',
           {
@@ -54,9 +55,9 @@ export function createMainMenuScreen(ctx) {
           marked
             ? h(
                 'span',
-                { class: 'menu-mark', dataset: { mark: 'newHorse' } },
-                newHorseIcon(h),
-                h('span', { class: 'menu-mark-text' }, t('menu.stableNew')),
+                { class: 'menu-mark', dataset: { mark: mark.id } },
+                mark.icon(h),
+                h('span', { class: 'menu-mark-text' }, t(mark.textKey)),
               )
             : null,
         );

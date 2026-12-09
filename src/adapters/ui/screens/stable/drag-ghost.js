@@ -19,13 +19,23 @@ const smooth = (u) => u * u * (3 - 2 * u);
 /** Total time of `strokes` strokes (a stroke = one way of `legS`). */
 export const strokeTotalS = ({ legS, strokes }) => strokes * legS;
 
-/** The offset (-amplitude..amplitude) after `seconds` of a stroke; clamped outside the time. */
+/**
+ * The offset (-amplitude..amplitude) after `seconds` of a stroke; clamped outside the time. It
+ * starts and ends at the point (0): a half leg out to one side, then `strokes - 1` full legs from
+ * side to side, then a half leg back; the two half legs together take one leg, so the total stays
+ * one leg per stroke and the symbol never jumps when a stroke begins or ends.
+ */
 export function strokeOffset(seconds, { legS, strokes, amplitude }) {
-  const s = Math.min(Math.max(seconds, 0), strokeTotalS({ legS, strokes }));
-  const leg = Math.min(Math.floor(s / legS), strokes - 1);
-  const u = smooth(Math.min(1, (s - leg * legS) / legS));
+  const total = strokeTotalS({ legS, strokes });
+  const s = Math.min(Math.max(seconds, 0), total);
+  const half = legS / 2;
+  if (s <= half) return -amplitude * smooth(s / half);
+  if (s >= total - half)
+    return (strokes % 2 === 0 ? amplitude : -amplitude) * (1 - smooth((s - (total - half)) / half));
+  const leg = Math.min(Math.floor((s - half) / legS), strokes - 2);
+  const u = smooth((s - half - leg * legS) / legS);
   const from = leg % 2 === 0 ? -amplitude : amplitude;
-  return from + -2 * from * u;
+  return from - 2 * from * u;
 }
 
 /**

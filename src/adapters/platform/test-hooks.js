@@ -240,7 +240,9 @@ function createSceneHooks(app, contextLoss) {
       if (screen) return snapshotStable(screen, state ?? null);
       return state ? { assets: { ...state.assets } } : null;
     },
-    // Starts the screen over with another entry / facts, and greys out a selection (STA-016a)
+    // Starts the screen over with another entry / facts, and greys out a selection (STA-016a). The
+    // facts `occupied` and `helpSeen` stay in force until the next entry; `selectedBox` and
+    // `pending` count for the entry only.
     stableEnter: (entry, facts) => app.services.stableScreen?.info().restart(entry, facts) ?? false,
     stableUnavailable: (name) => {
       const screen = app.services.stableScreen?.info();

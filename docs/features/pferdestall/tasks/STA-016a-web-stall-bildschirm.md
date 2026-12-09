@@ -867,8 +867,8 @@ Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):
 - Die Bedürfnis-Symbole „Durst" (ein Tropfen) und „Verschwitzt" (zwei Tropfen) sehen sich ähnlich,
   das Symbol „Hunger" wirkt eher wie eine Krone als wie Heu (Geschmacksfrage; die Symbole werden in
   den Stall-Tipps, STA-023, wieder verwendet).
-- Das Streicheln per Button ist kurz (ein Hin- und Rückweg, 0,9 s) und die Sprechblase sitzt über
-  der Streichel-Stelle; zwei bis drei Striche je Tipp wären sichtbarer (Option `strokes`).
+- ~~Das Streicheln per Button ist kurz (ein Hin- und Rückweg, 0,9 s) und die Sprechblase sitzt über
+  der Streichel-Stelle; zwei bis drei Striche je Tipp wären sichtbarer (Option `strokes`).~~ erledigt 2026-12-09 (Nachweis: `PET_BUTTON_STROKES = 2` in `stable-screen.js`; die Blase sitzt jetzt über dem Kopf: Unit-Test `bubble-place.test.js`).
 - Der Name auf dem Schild schneidet lange Namen bei großen Fenstern ab, bei kleinen nicht (Runde 2:
   Breite jetzt in `em`, mit der Schrift skaliert); Optik am Tablet prüfen.
 - Die Bedürfnis-Symbole (20 px) sind für ein Kind klein; bei Fenstern ab 800 px Breite wäre Platz für
@@ -903,9 +903,10 @@ Aus Review-Runde 3, nicht blockierend:
   teilweise (Lautstärke der Atmosphäre, normales Schließen und Ende im Hintergrund, Tipp direkt
   auf das Pferd); beim Abhaken sind die tatsächlichen Nachweise ergänzt (audio.test.js,
   crash-guard.test.js, graphics-crash.spec.js, pick-math.test.js).
-- medium: Die Buttons der festen Dateien (z. B. „Zurück" und die Wahl-Buttons in
+- ~~medium: Die Buttons der festen Dateien (z. B. „Zurück" und die Wahl-Buttons in
   „Aussehen/Name") umgehen die Eingabe-Sperre unter Schleier und Hinweis-Ebene; mit Tastatur-Fokus
-  auf „Zurück" führt Enter während eines Verlusts danach in die Nahansicht statt in „Aussehen/Name".
+  auf „Zurück" führt Enter während eines Verlusts danach in die Nahansicht statt in
+  „Aussehen/Name".~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-screen.test.js` „the buttons of the fixed files (editor back) do nothing under the veil or after a loss“; HUD `inert` plus Capture-Sperre in `stable-screen.js`).
 - medium: Der Smoke zum Einzug prüft nicht, dass „Aussehen/Name" für die Box des Einzugs offen ist
   (belegt ist es im Unit-Test stable-flow.test.js).
 - minor: Der Smoke „automatic graphics… slow frame feed" kann nicht fehlschlagen, weil die
@@ -913,15 +914,15 @@ Aus Review-Runde 3, nicht blockierend:
   scene-slot.test.js.
 - minor: Der Browser-Check „nichts Rotes, keine Animation, kein Ausrufezeichen" läuft mit einem
   Pferd ohne Bedürfnisse, also ohne angezeigte Bedürfnis-Symbole.
-- minor: Die Fakten von `stableEnter` gelten nur für den Einstieg, nicht für die folgenden
-  Ereignisse (ein zweiter anstehender Einzug geht verloren).
-- minor: Jede feste Datei bekommt das ganze `deps`-Objekt einschließlich `settings`, obwohl der
-  Vertrag `settings` nur den Stall-Tipps gibt.
+- ~~minor: Die Fakten von `stableEnter` gelten nur für den Einstieg, nicht für die folgenden
+  Ereignisse (ein zweiter anstehender Einzug geht verloren).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-screen.test.js` „the facts of an entry (test hook) stay in force until the next entry“; `occupied` und `helpSeen` gelten bis zum nächsten Einstieg, `pending` und `selectedBox` nur für den Einstieg, damit der Einzug nicht erneut startet; JSDoc in `test-hooks.js`).
+- ~~minor: Jede feste Datei bekommt das ganze `deps`-Objekt einschließlich `settings`, obwohl der
+  Vertrag `settings` nur den Stall-Tipps gibt.~~ erledigt 2026-12-09 (Nachweis: `stable-screen.js` übergibt `settings` nur an `createStableHelp`; die Unit-Tests der festen Dateien laufen ohne `settings`).
 - minor: Die bisherigen offenen Punkte nennen Pixel- und Zeitwerte im Ticket-Text; sie gehören in
   den Anhang der Mini-Spec.
-- nitpick: `entry.setDisabled(def.disabled)` wird in `stable-hud.js` zweimal hintereinander
+- ~~nitpick: `entry.setDisabled(def.disabled)` wird in `stable-hud.js` zweimal hintereinander
   aufgerufen; die Liste der vier Auswahl-Kennungen steht doppelt (stable-hud.js und
-  stable-screen.js).
+  stable-screen.js).~~ erledigt 2026-12-09 (Nachweis: `stable-hud.js` ruft `setDisabled` einmal auf; `SELECTIONS` wird aus `stable-hud.js` exportiert und von `stable-screen.js` genutzt).
 - nitpick: Der Testhaken `horseSize()` hat keinen Nutzer mehr.
 
 Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze von 3 Review-Runden):

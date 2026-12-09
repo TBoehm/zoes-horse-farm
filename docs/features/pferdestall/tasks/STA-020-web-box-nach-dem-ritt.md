@@ -469,23 +469,23 @@ Gemessene Zahlen stehen im PR.
   unterer Rand, keine Überlappung und keine freie Einstreu; „Nach dem Ritt" für Box 3 fehlt.
 - (minor, Code und Standards) Mini-Spec Entscheidung 3 nennt `queueMicrotask`; `box.js` nutzt
   einen aufsteigenden `pointerdown`-Listener am Slot.
-- (minor, Standards) Testname „dispose without a run only turns the water off" in
-  `after-ride.test.js` behauptet mehr, als er prüft (nur: wirft nicht).
+- ~~(minor, Standards) Testname „dispose without a run only turns the water off" in
+  `after-ride.test.js` behauptet mehr, als er prüft (nur: wirft nicht).~~ erledigt 2026-12-09 (Nachweis: `after-ride.test.js` „dispose without a run turns the water off and cancels nothing“).
 - (minor, Optik) Auf dem gewählten „Ausmisten" läuft die Beschriftung ebenso in den inneren Ring
   wie bei „Einstreuen" (568 × 320 deutlich, 1024 × 768 leicht); ergänzt den Punkt aus Runde 2.
-- (nitpick, Standards) Zwei fast gleiche Tests in `stable-hud.test.js` mit nicht unterscheidbaren
-  Namen („a run without an open selection ..." / „a run in the close view ...").
+- ~~(nitpick, Standards) Zwei fast gleiche Tests in `stable-hud.test.js` mit nicht unterscheidbaren
+  Namen („a run without an open selection ..." / „a run in the close view ...").~~ erledigt 2026-12-09 (Nachweis: `stable-hud.test.js`, die beiden Tests heißen jetzt „a run state without a selection (test entry) …“ und „a run of a selection … no strip (D4)“).
 - (nitpick, Standards) Kopfkommentar des Smoke nennt feste Wartezeiten nur für L8 und L17; L5/L7
   nutzen auch welche.
-- (nitpick, Standards) `after-ride.js` schickt bei `lost` `back` für jeden Ablauf im Flow, nicht
-  nur für den eigenen (`run`); heute ohne Wirkung.
-- (nitpick, Code) Kopfkommentar von `box.js` sagt beim Ziehen des Strohs das Gegenteil des Codes
-  (registriert wird nur, solange es wählbar ist).
+- ~~(nitpick, Standards) `after-ride.js` schickt bei `lost` `back` für jeden Ablauf im Flow, nicht
+  nur für den eigenen (`run`); heute ohne Wirkung.~~ erledigt 2026-12-09 (Nachweis: `after-ride.test.js` „a lost picture does not end a run that another file started“).
+- ~~(nitpick, Code) Kopfkommentar von `box.js` sagt beim Ziehen des Strohs das Gegenteil des Codes
+  (registriert wird nur, solange es wählbar ist).~~ erledigt 2026-12-09 (Nachweis: Kopfkommentar von `selections/box.js` korrigiert).
 - (nitpick, Code) Smoke B16 vergleicht die angezeigten Bedürfnis-Symbole (`.stable-needs
   [data-need]`) nicht, nur `open` und `caredCount`.
-- (nitpick, Optik) Am Smartphone verdecken die drei ausgegrauten Buttons während eines Ablaufs
+- ~~(nitpick, Optik) Am Smartphone verdecken die drei ausgegrauten Buttons während eines Ablaufs
   rund 20 % der Folge-Kamera oben rechts; das Pferd bleibt sichtbar. Option für Zoes Abnahme: die
-  Leiste im Ablauf ausblenden, nur „Zurück" lassen.
+  Leiste im Ablauf ausblenden, nur „Zurück" lassen.~~ entschieden 2026-12-09 (Entscheidung des Product Owners D4): Während eines Ablaufs zeigt der Stall auf allen Geräten nur „Zurück“, Name und Bedürfnisse; erledigt 2026-12-09 (Nachweis: Unit-Tests `stable-hud.test.js` „a run of a selection shows only back, name and needs, and no strip (D4)“ und „hides the strip of the selection while a run goes on“).
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

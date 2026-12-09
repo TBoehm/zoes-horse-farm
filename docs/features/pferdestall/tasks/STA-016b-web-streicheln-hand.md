@@ -346,7 +346,7 @@ Körperstellen:
 ## Offene Punkte
 - Optik (Größe und Bewegung des Hand-Symbols, Stupsen, Staub und Stroh) nimmt Zoe am echten Gerät ab.
 - Timing-Smokes (P5, G2, G3, W8) laufen mit Software-Rendering; die Grenzen sind großzügig gewählt, bei Flackern zuerst die Messwerte im Anhang der Mini-Spec prüfen.
-- (Review 2026-12-07, medium) Der automatische Bürstenstrich springt am Anfang und Ende um einen halben Strich.
+- ~~(Review 2026-12-07, medium) Der automatische Bürstenstrich springt am Anfang und Ende um einen halben Strich.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `drag-ghost.test.js` („starts and ends at the point“, „is continuous“); `strokeOffset` beginnt und endet bei 0).
 - (Review 2026-12-07, medium) Dunkle Symbole der Pflegesachen sind auf dunklem Fell schwer zu sehen.
 - (Review 2026-12-07, medium) Eine gewählte Pflegesache zeigt bei Touch keinen sichtbaren Auswahl-Zustand.
 - (Review 2026-12-07, medium) Der W8-Smoke prüft nur die ersten 3 s des Laufs.

@@ -142,6 +142,23 @@ describe('move-in: the sequence (release 3)', () => {
     moveIn.dispose();
   });
 
+  it('the welcome text goes only after `done` ran: no frame of the view without it', () => {
+    const s = setup();
+    const textAtDone = [];
+    s.done.mockImplementation(() => {
+      textAtDone.push(s.slotEl.querySelector('.stable-move-in-text') !== null);
+    });
+    const moveIn = createMoveIn(s.deps);
+    moveIn.run(4, { textSlot: s.textSlot, done: s.done });
+    s.handle.finish();
+    return flush().then(() => {
+      s.care.finishContent();
+      expect(textAtDone).toEqual([true]);
+      expect(s.slotEl.querySelector('.stable-move-in-text')).toBeNull();
+      moveIn.dispose();
+    });
+  });
+
   it('never calls done inside run', () => {
     const s = setup();
     const moveIn = createMoveIn(s.deps);

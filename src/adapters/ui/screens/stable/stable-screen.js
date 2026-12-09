@@ -33,6 +33,7 @@ import { h } from '../../dom.js';
 import { onLangChange, t } from '../../i18n.js';
 import { createAppearanceEditor } from './appearance-editor.js';
 import { boardCorners, createBoxSigns } from './box-signs.js';
+import { bubblePlace, headRect, troughRect } from './bubble-place.js';
 import { createCareRunner } from './care-runner.js';
 import { createDragGhost } from './drag-ghost.js';
 import { createMoveIn } from './move-in.js';
@@ -43,7 +44,7 @@ import { createSelection as createAfterRide } from './selections/after-ride.js';
 import { createSelection as createBoxSelection } from './selections/box.js';
 import { createSelection as createFeed } from './selections/feed.js';
 import { createSelection as createGroom } from './selections/groom.js';
-import { createStableHud, layoutViewOf } from './stable-hud.js';
+import { createStableHud, layoutViewOf, SELECTIONS } from './stable-hud.js';
 import { createStableHelp } from './stable-help.js';
 import { stableLayout } from './stable-layout.js';
 import { createPlaces } from './stable-places.js';
@@ -52,7 +53,6 @@ import { stableKeyEvent } from './stable-keys.js';
 
 /** How long the speech bubble of a reaction stays (seconds); a display value of this screen. */
 const BUBBLE_VISIBLE_S = 2.5;
-const SELECTIONS = ['feed', 'groom', 'box', 'afterRide'];
 /** The strokes of the symbol on the button "Pet" (there and back, one stroke is one way). */
 const PET_BUTTON_STROKES = 2;
 const ANCHOR_KEYS = ['sign', 'door', 'manger', 'trough', 'bedding', 'mouth', 'pet'];
@@ -132,9 +132,25 @@ export function createStableScreen(ctx, params = {}) {
     renderFps();
   });
 
+  // The veil and the lost-graphics note cover the whole HUD, the buttons of the fixed files (editor,
+  // choices) included: `inert` takes them out of focus and the pointer; the capture guard stops
+  // what still reaches them (a script click, a key on a button that had the focus before).
   const renderVeil = () => {
     veil.hidden = !veilOn || lost.shown;
+    hud.el.toggleAttribute('inert', !inputOpen());
   };
+  for (const type of ['click', 'keydown', 'pointerdown']) {
+    hud.el.addEventListener(
+      type,
+      (event) => {
+        if (!inputOpen()) {
+          event.stopPropagation();
+          event.preventDefault();
+        }
+      },
+      true,
+    );
+  }
 
   // --- facts and view helpers ---
   const currentBox = () => state.box;
@@ -156,6 +172,10 @@ export function createStableScreen(ctx, params = {}) {
     signs.update(view.boxes);
   }
 
+  // Facts a test hook entry (`restart`) forces. `occupied` and `helpSeen` hold until the next entry;
+  // `selectedBox` and `pending` are consumed by the entry itself (the move-in then reads the save).
+  let enteredFacts = {};
+
   function facts(override = {}) {
     const view = readView();
     return {
@@ -163,6 +183,7 @@ export function createStableScreen(ctx, params = {}) {
       selectedBox: view.selectedBox,
       pending: files.moveIn.pendingMoveIns(),
       helpSeen: files.help.helpSeen(),
+      ...enteredFacts,
       ...override,
     };
   }
@@ -193,7 +214,9 @@ export function createStableScreen(ctx, params = {}) {
     // after the places: they fill the slots (ride choice, editor) with their own buttons
     hud.fitLabels();
     // the camera: aisle for the aisle and the steps without a horse in view, close for the rest
-    const close = ['close', 'rideChoice', 'editor'].includes(state.view) && horse !== null;
+    // the tips keep the camera of the view they were opened from (no change behind the veil)
+    const shownView = state.view === 'help' ? (state.helpReturn?.view ?? 'help') : state.view;
+    const close = ['close', 'rideChoice', 'editor'].includes(shownView) && horse !== null;
     scene.setFocus(state.box, close ? 'close' : 'aisle', {
       viewRect: close ? layout.free : undefined,
       immediate: !focusedOnce,
@@ -324,13 +347,24 @@ export function createStableScreen(ctx, params = {}) {
     const p = scene.project(bubble.point);
     bubbleEl.hidden = !p.visible;
     if (!p.visible) return;
-    const free = layout.free;
-    const halfW = (bubbleEl.offsetWidth || 120) / 2;
-    const fullH = bubbleEl.offsetHeight || 36;
-    const x = Math.min(Math.max(p.x, free.x + halfW + 4), free.x + free.width - halfW - 4);
-    const y = Math.min(Math.max(p.y - 12, free.y + fullH + 4), free.y + free.height - 4);
-    bubbleEl.style.left = `${Math.round(x)}px`;
-    bubbleEl.style.top = `${Math.round(y)}px`;
+    // above the head, clear of the head and the trough (bubble-place.js)
+    const anchors = scene.anchors(bubble.box);
+    const mouth = anchors.mouth ? scene.project(anchors.mouth) : null;
+    const neck = anchors.pet ? scene.project(anchors.pet) : null;
+    const trough = anchors.trough ? scene.project(anchors.trough) : null;
+    const headKnown = mouth?.visible && neck?.visible;
+    const head = headKnown ? headRect(mouth, neck) : null;
+    const scale = headKnown ? Math.hypot(mouth.x - neck.x, mouth.y - neck.y) : 0;
+    const avoid = trough?.visible && scale > 0 ? [troughRect(trough, scale)] : [];
+    const at = bubblePlace({
+      point: p,
+      head,
+      avoid,
+      free: layout.free,
+      size: { width: bubbleEl.offsetWidth || 120, height: bubbleEl.offsetHeight || 36 },
+    });
+    bubbleEl.style.left = `${Math.round(at.x)}px`;
+    bubbleEl.style.top = `${Math.round(at.y)}px`;
   }
 
   function renderBubbleText() {
@@ -523,6 +557,10 @@ export function createStableScreen(ctx, params = {}) {
     // `run`) sends into the queue, never into a running `reduceStable`
     handling = true;
     try {
+      const { occupied, helpSeen } = override;
+      enteredFacts = Object.fromEntries(
+        Object.entries({ occupied, helpSeen }).filter(([, value]) => value !== undefined),
+      );
       apply(enterStable({ entry: name }, facts(override)));
     } finally {
       handling = false;
@@ -545,7 +583,6 @@ export function createStableScreen(ctx, params = {}) {
       ghost,
       leaveStable,
       app,
-      settings,
       inputMode: ctx.inputMode,
       t,
       h,
@@ -563,7 +600,7 @@ export function createStableScreen(ctx, params = {}) {
       }),
       rideChoice: createRideChoice(deps),
       moveIn: createMoveIn(deps),
-      help: createStableHelp(deps),
+      help: createStableHelp({ ...deps, settings }), // the only file that reads the settings
       editor: createAppearanceEditor(deps),
     };
   }
@@ -695,6 +732,7 @@ export function createStableScreen(ctx, params = {}) {
 
   // --- start: the veil is already on; the stable is built, then the target of the entry shows ---
   renderFps();
+  renderVeil();
   if (engine.contextLost) onContextLost();
   engine.useScene('stable').then(onSceneReady, onSceneFailed);
 

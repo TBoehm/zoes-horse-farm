@@ -321,18 +321,18 @@ Unit-Tests der Dateien nebenan (`selections/feed.test.js`, `stable-pointer.test.
 - Kopf-Richtung (Hunger: Krippe, Durst: Tränke, beides: Krippe, nach dem Heu: Tränke):
   Unit-Test (Kopf-Ziel) und Smoke (Bildvergleich der Haltungen, Bildschirmfotos; Entscheidung 11 der
   Mini-Spec) belegen sie; die Abnahme der Optik der Kopfdrehung macht Zoe am Tablet.
-- Die Sprechblase (Lage bei `stable-screen.js`, STA-016b) verdeckt Kopf und Tränke, im Bildschirmfoto
+- ~~Die Sprechblase (Lage bei `stable-screen.js`, STA-016b) verdeckt Kopf und Tränke, im Bildschirmfoto
   bestätigt: am Tablet berührt „Yum, tasty" nach einem Treffer am Maul das untere Maul
   (`1024x768-m03-apple-eat-0.png`), „Slurp, slurp" liegt auf dem Rohr der Tränke
   (`1024x768-medium-en-08-water-tap.png`); bei 568 × 320 deckt sie den unteren Kopf
   (`568x320-m03-apple-eat-1.png`) und beim Tränken fast die ganze Tränke
   (`568x320-medium-en-08-water-tap.png`). Kein Kriterium dieses Tickets (Entscheidung 5 der
   Mini-Spec). Folge-Ticket für `stable-screen.js`: die Blase über den Kopf setzen und aus dem
-  Rechteck von `anchors.trough` heraushalten.
-- Tippen mit Karotte oder Hafer auf Kruppe oder Hals lässt das Symbol zweimal an der Stelle
+  Rechteck von `anchors.trough` heraushalten.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `bubble-place.test.js` (Tablet 1024 × 768 und Smartphone 568 × 320: über dem Kopf, frei von Kopf und Tränke, innerhalb des freien Bereichs), eingebunden in `placeBubble` von `stable-screen.js`; Abnahme der Optik: Zoe am Tablet).
+- ~~Tippen mit Karotte oder Hafer auf Kruppe oder Hals lässt das Symbol zweimal an der Stelle
   streichen (Regel 23, wörtlich umgesetzt); ein Kind sieht dort eher ein Bürsten als ein Fressen.
   Geschmacksfrage, Abnahme durch Zoe am Tablet. Möglicher Umbau: beim Tippen das Symbol von der
-  Stelle zu `anchors.mouth` führen statt dort zu streichen.
+  Stelle zu `anchors.mouth` führen statt dort zu streichen.~~ entschieden 2026-12-09 (Entscheidung des Product Owners D3): Das Symbol streicht beim Tippen am Maul; Regel 23 des Konzepts ist angepasst. Erledigt 2026-12-09 (Nachweis: Unit-Test `selections/feed.test.js` „strokes twice at the MOUTH and feeds there“).
 - Das Symbol für Hafer (`stable-icons.js`, STA-016) ist ein dünner Halm und bei 64 px schwer
   erkennbar; Abnahme am Tablet oder kleines Icon-Ticket.
 - Abweichung in `tests/smoke/stable-pet.spec.js` (Entscheidung 14 der Mini-Spec): Box 1 hat dort

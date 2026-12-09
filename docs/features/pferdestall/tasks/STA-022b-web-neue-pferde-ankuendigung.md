@@ -533,9 +533,9 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   Reaktion selbst wird nicht von `move-in.js` abgebrochen (`care.cancel` gehört nicht zu den `deps`). Der
   Wechsel der Ansicht zum Editor (`moveInDone`) beendet sie danach über `cancelPetting()` im Stall-Bildschirm.
 - 2026-12-08 (Runde 2, Smartphone und Optik, medium oder kleiner, für Zoes Tablet-Abnahme):
-  - Während der zufriedenen Reaktion verdeckt die Blase „Ich bin zufrieden" Kopf und Hals des neuen
+  - ~~Während der zufriedenen Reaktion verdeckt die Blase „Ich bin zufrieden" Kopf und Hals des neuen
     Pferdes; es steht großteils hinter der halben Wand. Mögliche Abhilfe: Blase neben oder über den
-    Kopf, Box höher oder näher einrahmen (STA-016b / STA-013b).
+    Kopf, Box höher oder näher einrahmen (STA-016b / STA-013b).~~ Blase: erledigt 2026-12-09 (Nachweis: Unit-Test `bubble-place.test.js`; Blase über dem Kopf und frei von Kopf und Tränke). Die Rahmung der Box bleibt Sache von STA-013b/Zoes Abnahme.
   - Smartphone (568 × 320, Touch): die gestapelten Einblendungen (Auszeichnung und neues Pferd) decken
     beim freien Ritt kurz Pferd und Reiter ab (Werte im Anhang der Mini-Spec). Möglich: oben mittig anzeigen oder nur eine
     Einblendung zugleich bei Touch-Steuerung.
@@ -543,8 +543,8 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
     Mini-Spec); ggf. größer und zweizeilig setzen.
   - Das Zeichen am Menüeintrag ist klein und sitzt auf dem Smartphone nahe am Nachbareintrag (Werte
     im Anhang der Mini-Spec); ggf. größer und innen am rechten Ende verankern.
-  - `menu.js` kennt den Eintrag `stable` fest; ein optionales `mark(ctx)` am Menüeintrag (z. B. mit
-    STA-024) würde das Wissen nach `stable/register.js` verlegen.
+  - ~~`menu.js` kennt den Eintrag `stable` fest; ein optionales `mark(ctx)` am Menüeintrag (z. B. mit
+    STA-024) würde das Wissen nach `stable/register.js` verlegen.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `menu.test.js` („an entry carries a mark of its own description“ und „mark for pending move-ins“); `menu.js` kennt nur noch das optionale `mark(ctx)`, `stable/register.js` liefert es).
 - 2026-12-08: Optik des Symbols „neues Pferd" (Pferdekopf mit Stern), des Punkts am Menüeintrag und des
   Einzugs-Texts sind Geschmackssache und werden von Zoe am Tablet abgenommen.
 
@@ -570,12 +570,12 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   - (visual, minor, Smartphone) Während die Einblendung der Auszeichnung ausblendet, rutscht die
     Einblendung „neues Pferd" schon darüber; beide Texte liegen kurz übereinander (Verhalten des
     bisherigen `badge-toast.js`, keine Verschlechterung).
-  - (visual, nitpick) Für einen Frame zeigt die Ansicht `moveIn` keinen Einzugs-Text, bevor
-    „Aussehen/Name" erscheint.
+  - ~~(visual, nitpick) Für einen Frame zeigt die Ansicht `moveIn` keinen Einzugs-Text, bevor
+    „Aussehen/Name" erscheint.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `move-in.test.js` „the welcome text goes only after `done` ran“).
   - (standards, minor) Architektur, Absatz STA-022b: Der Vertrag von `toastArea` nennt die Regel aus
     Runde 2 nicht (in der Ansicht `moveIn` bleibt die Einblendung über dem Platz des Einzugs-Texts);
     nachtragen, weil STA-023 darauf aufbaut.
-  - (standards, nitpick) JSDoc von `toastArea` in `move-in.js` nennt `view` und `slot` nicht.
+  - ~~(standards, nitpick) JSDoc von `toastArea` in `move-in.js` nennt `view` und `slot` nicht.~~ erledigt 2026-12-09 (Nachweis: JSDoc in `move-in.js`).
   - (standards, nitpick) Ticket-Index (`tasks/README.md`) führt STA-022b noch als ready-for-dev; der
     Koordinator zieht ihn bei der Integration nach.
 

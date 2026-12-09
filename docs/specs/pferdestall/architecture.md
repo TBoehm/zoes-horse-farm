@@ -1877,6 +1877,9 @@ der festen Schnittstellen):
   `care.cancel()` (löscht die aufgeschobene zufriedene Reaktion). Im Ablauf sind die drei Buttons
   ausgegraut.
 - `stable-hud.js`: STA-020 ändert in `hudPlan` nur den Fall „Ablauf" (siehe „Aufbau").
+  Geändert am 2026-12-09 (Entscheidung des Product Owners, offener Punkt STA-020#22): `hudPlan` liefert
+  zusätzlich `strip`; im Ablauf ist es `false`, der Stall zeigt dann nur „Zurück", Name und Bedürfnisse
+  und blendet die ausgegraute Leiste der Auswahl aus (alle Geräte).
 
 Festlegungen zu Füttern und Tränken (STA-018, Mini-Spec
 `docs/specs/pferdestall/STA-018-fuettern-traenken.md`; additiv zum Vertrag oben, die

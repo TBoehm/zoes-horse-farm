@@ -20,7 +20,8 @@ export const NEED_ICON = Object.freeze({
   sweaty: 'need-sweaty',
 });
 
-const SELECTION_ACTIONS = new Set(['feed', 'groom', 'box', 'afterRide']);
+/** The four selections of the close view, which a button of the action row opens. */
+export const SELECTIONS = Object.freeze(['feed', 'groom', 'box', 'afterRide']);
 
 /** The view the layout and the places use: a close view with a selection is `selection`. */
 export function layoutViewOf(state) {
@@ -38,13 +39,14 @@ const button = (id, icon, labelKey, variant, disabled = false) => ({
 /**
  * Which buttons the stable shows itself in a state of the flow. `occupied`: boxes with a horse;
  * `available`: which selections report content (`{ feed, groom, box, afterRide }`). Returns
- * `{ buttons, name, needs, helpPlace }`: `name`/`needs` = name and need symbols are shown,
- * `helpPlace` = the place of the "?" button is kept free.
+ * `{ buttons, name, needs, helpPlace, strip }`: `name`/`needs` = name and need symbols are shown,
+ * `helpPlace` = the place of the "?" button is kept free, `strip` = the strip of the selection or
+ * the ride choice is shown (not during a run: then only back, name and needs, STA-020 D4).
  */
 export function hudPlan({ state, occupied, available = {} }) {
   const { view } = state;
   const running = state.run !== null && state.run !== undefined;
-  const none = { buttons: [], name: false, needs: false, helpPlace: false };
+  const none = { buttons: [], name: false, needs: false, helpPlace: false, strip: false };
   if (view === 'aisle') {
     return {
       buttons: [
@@ -67,6 +69,7 @@ export function hudPlan({ state, occupied, available = {} }) {
       name: false,
       needs: false,
       helpPlace: true,
+      strip: false,
     };
   }
   if (view === 'rideChoice') {
@@ -75,6 +78,7 @@ export function hudPlan({ state, occupied, available = {} }) {
       name: true,
       needs: true,
       helpPlace: false,
+      strip: true,
     };
   }
   if (view !== 'close') return none;
@@ -85,6 +89,7 @@ export function hudPlan({ state, occupied, available = {} }) {
       name: true,
       needs: true,
       helpPlace: false,
+      strip: !running,
     };
   }
   const only = { occupiedOnly: true };
@@ -94,7 +99,7 @@ export function hudPlan({ state, occupied, available = {} }) {
       `action-${id}`,
       `stable.action.${id}`,
       id === 'ride' ? 'ride' : 'plain',
-      SELECTION_ACTIONS.has(id) && available[id] !== true,
+      SELECTIONS.includes(id) && available[id] !== true,
     ),
   );
   return {
@@ -119,6 +124,7 @@ export function hudPlan({ state, occupied, available = {} }) {
     name: true,
     needs: true,
     helpPlace: true,
+    strip: false,
   };
 }
 
@@ -320,7 +326,6 @@ export function createStableHud({ root, onBack, onArrow, onAction }) {
       for (const def of plan.buttons) {
         const entry = buttons.get(def.id);
         entry.setLabelKey(def.labelKey);
-        entry.setDisabled(def.disabled);
         entry.el.className = `stable-btn stable-btn-${def.variant}`;
         entry.setDisabled(def.disabled);
         entry.el.dataset.view = state.view;
@@ -348,6 +353,7 @@ export function createStableHud({ root, onBack, onArrow, onAction }) {
       for (const [slot, views] of Object.entries(SLOT_VIEWS)) {
         slotEls[slot].hidden = !views.includes(layoutView);
       }
+      if (!plan.strip) slotEls.strip.hidden = true;
       if (!layout) return;
       for (const [id, entry] of buttons) {
         place(

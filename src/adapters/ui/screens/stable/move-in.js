@@ -19,7 +19,12 @@ const TOAST_MARGIN = 8;
 /**
  * Where the toasts go in a layout (viewport px): the middle of the free area, as wide as it is,
  * and the distance from its bottom edge to the bottom of the window.
- * @param {{ height: number, free: { x: number, y: number, width: number, height: number } }} layout
+ * @param {{
+ *   view: string,
+ *   height: number,
+ *   free: { x: number, y: number, width: number, height: number },
+ *   slot?: { x: number, y: number, width: number, height: number } | null,
+ * }} layout `view` and `slot` (the text card of the view `moveIn`) lift the toast above that card
  */
 export function toastArea(layout) {
   const { free } = layout;
@@ -88,11 +93,17 @@ export function createMoveIn(deps) {
       offLang: onLangChange(() => {
         textEl.textContent = deps.t('stable.moveIn');
       }),
-      /** The one end of the step: the text goes, `done` is called once. */
+      /** The one end of the step: `done` is called once, then the text goes. */
       finish: () => {
         if (run.ended) return;
-        drop(run);
-        done();
+        // `done` shows the next view first; the text goes after it, so that no frame shows the
+        // view "move-in" without its text
+        run.ended = true;
+        try {
+          done();
+        } finally {
+          drop(run);
+        }
       },
     };
     current = run;
