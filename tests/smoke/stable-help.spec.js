@@ -6,21 +6,19 @@
 // through `__zhfTest.stable()` and wait for states (`view`, `box`, `settled`), never for fixed
 // times (the game clock of a slow runner lags the wall clock). Chromium only (WebGL). The tablet
 // (1024 x 768) is the target device; 568 x 320 (tag @variant, CI only) is the phone that must work.
+//
+// Only what no unit test can prove stays here (CLAUDE.md, "Browser-Tests sind die Ausnahme"):
+// real layout and sizes, real keys, the real touch device, the "?" against the projected 3D spots,
+// a real reload and the way across screens. Rows, texts, languages, the flow of entries, move-ins
+// and flags are unit tested: help-panel.test.js, stable-help.test.js, stable-flow.test.js,
+// stable-hud.test.js, controls-help.test.js, stable-save.test.js, settings-service.test.js.
 import { expect, test } from '@playwright/test';
-import helpStrings from '../../src/adapters/ui/i18n/help.js';
-import stableStrings from '../../src/adapters/ui/i18n/stable.js';
-import { audioState, NAMED, openGame, storeSection, watchPage } from './helpers.js';
+import { openGame, storeSection, watchPage } from './helpers.js';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL');
 test.use({ viewport: { width: 1024, height: 768 } });
 
 const WAIT = { polling: 100, timeout: 240_000 };
-const TEXTS = {
-  de: { ...helpStrings.de, ...stableStrings.de },
-  en: { ...helpStrings.en, ...stableStrings.en },
-};
-const TOPICS = ['boxes', 'open', 'items', 'pet', 'ride'];
-const textKeyOf = (id, kind) => (id === 'ride' ? 'help.stable.ride' : `help.stable.${kind}.${id}`);
 
 /** A version 2 save: horses of the boxes, the pending move-ins in `metBoxes`, the flag as given. */
 const makeSave = ({
@@ -68,12 +66,9 @@ const viewAndBox = (page, view, box) =>
   );
 const selectionIs = (page, name) =>
   page.waitForFunction((n) => window.__zhfTest.stable()?.selection === n, name, WAIT);
-const runIs = (page, run) =>
-  page.waitForFunction((r) => window.__zhfTest.stable()?.run === r, run, WAIT);
 const press = (page, id) => page.locator(`[data-stable-button="${id}"]`).click();
 const ids = (s) => s.buttons.map((b) => b.id);
 const settings = (page) => storeSection(page, 'settings');
-const stored = (page) => storeSection(page, 'stable');
 
 async function openMenu(page, save) {
   await openGame(page, { save, lang: save.settings.lang });
@@ -109,51 +104,12 @@ const gotIt = (page) => page.locator('.stable-help [data-action="help-done"]').c
 const recordViews = (page) =>
   page.addInitScript(() => {
     window.__views = [];
-    window.__moveInHelp = [];
     setInterval(() => {
-      const state = window.__zhfTest?.stable?.();
-      const view = state?.view;
-      if (view === 'moveIn') {
-        const slot = document.querySelector('[data-slot="help"]');
-        const shown = !!slot && !slot.hidden && getComputedStyle(slot).display !== 'none';
-        const listed = (state.buttons ?? []).some((b) => b.id === 'help');
-        window.__moveInHelp.push(shown || listed);
-      }
+      const view = window.__zhfTest?.stable?.()?.view;
       if (view && window.__views[window.__views.length - 1] !== view) window.__views.push(view);
     }, 40);
   });
 const views = (page) => page.evaluate(() => window.__views);
-const moveInHelp = (page) => page.evaluate(() => window.__moveInHelp);
-
-const rowsOf = (page) =>
-  page.locator('[data-help-section="stable"] [data-help]').evaluateAll((nodes) =>
-    nodes.map((n) => ({
-      id: n.dataset.help,
-      text: n.querySelector('.help-text').textContent,
-      icons: n.querySelectorAll('.stable-icon').length,
-      caps: [...n.querySelectorAll('kbd')].map((k) => k.textContent),
-    })),
-  );
-
-/** The rows of the section in `mode`: topics, texts of the language, symbols and key caps. */
-async function expectRows(page, lang, mode) {
-  const kind = mode === 'touch' ? 'touch' : 'kb';
-  const rows = await rowsOf(page);
-  expect(rows.map((r) => r.id)).toEqual(TOPICS);
-  for (const row of rows) {
-    expect(row.text, row.id).toBe(TEXTS[lang][textKeyOf(row.id, kind)]);
-    expect(row.icons, `${row.id} has a symbol`).toBeGreaterThan(0);
-  }
-  const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
-  if (mode === 'touch') {
-    for (const row of rows) expect(row.caps, row.id).toEqual([]);
-  } else {
-    expect(byId.boxes.caps).toEqual(['←', '→']);
-    expect(byId.open.caps).toEqual(['Enter']);
-    expect(byId.items.caps).toEqual([]);
-  }
-  expect(byId.boxes.icons).toBe(2);
-}
 
 const modeOptions = (page) =>
   page
@@ -161,8 +117,6 @@ const modeOptions = (page) =>
     .evaluateAll((nodes) =>
       Object.fromEntries(nodes.map((n) => [n.dataset.value, n.getAttribute('aria-checked')])),
     );
-const mode = (page, value) => page.locator(`[data-name="helpMode"][data-value="${value}"]`);
-
 /** Size, window, hit and colour of every control of the tips (H15, H16, M5, M6). */
 async function expectControls(page, { root = '.panel-help' } = {}) {
   const size = page.viewportSize();
@@ -217,7 +171,10 @@ async function expectControls(page, { root = '.panel-help' } = {}) {
 // --- the section itself (H1, H2, H7, H12, H15) -----------------------------------------------------
 
 test.describe('the section "Stable" on the tablet', () => {
-  test('H1, H7, H12, H15: rows, switch, languages, only "Got it" leaves, ambience, controls', async ({
+  // Why not a unit test: sizes, position, hit test and computed colours of the controls at
+  // 1024 x 768, and the real keys. The rows, texts, languages, the switch, the flag and the
+  // ambience: help-panel.test.js, stable-help.test.js, stable-flow.test.js, audio-wiring.test.js.
+  test('H1, H7, H15: the tips open by themselves; the controls fit; no key leaves the view', async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -225,19 +182,8 @@ test.describe('the section "Stable" on the tablet', () => {
     await openStable(page, makeSave({ lang: 'en' }));
     await viewIs(page, 'help');
     await settled(page);
-    const section = page.locator('[data-help-section="stable"]');
-    await expect(section).toBeVisible();
-    await expect(page.locator('[data-help-section="ride"]')).toHaveCount(0);
-    await expect(page.locator('[data-name="helpSection"]')).toHaveCount(0);
-    await expect(section.locator('h2')).toHaveText(TEXTS.en['help.stable.title']);
-    expect(await modeOptions(page)).toEqual({ keyboard: 'true', touch: 'false' });
-    await expectRows(page, 'en', 'keyboard');
+    await expect(page.locator('[data-help-section="stable"]')).toBeVisible();
     await expectControls(page);
-
-    // H12: ambience instead of music
-    await expect.poll(async () => (await audioState(page)).ambience).toBe('stable');
-    await expect.poll(async () => (await audioState(page)).ambiencePlaying).toBe(true);
-    expect((await audioState(page)).musicPlaying).toBe(false);
 
     // H7: nothing but the three controls, and no key leaves the view
     const before = await snap(page);
@@ -254,37 +200,19 @@ test.describe('the section "Stable" on the tablet', () => {
     expect(ids(after).every((id) => ['helpDone', 'helpKeyboard', 'helpTouch'].includes(id))).toBe(
       true,
     );
-
-    // the switch shows the touch rows and back
-    await mode(page, 'touch').click();
-    await expectRows(page, 'en', 'touch');
-    await mode(page, 'keyboard').click();
-    await expectRows(page, 'en', 'keyboard');
-
-    // German texts, the input type stays
-    await mode(page, 'touch').click();
-    await page.evaluate(() => window.__zhfTest.setLanguage('de'));
-    await expect(section.locator('h2')).toHaveText(TEXTS.de['help.stable.title']);
-    expect(await modeOptions(page)).toEqual({ keyboard: 'false', touch: 'true' });
-    await expectRows(page, 'de', 'touch');
-    await mode(page, 'keyboard').click();
-    await expectRows(page, 'de', 'keyboard');
-
-    // "Got it": the flag of the section, the target of the entry
-    await gotIt(page);
-    await viewAndBox(page, 'aisle', 1);
-    expect((await settings(page)).stableHelpSeen).toBe(true);
     expect(watch.errors).toEqual([]);
   });
 
   test.describe('with touch', () => {
     test.use({ hasTouch: true, isMobile: true });
-    test('H2: touch is preselected and shows the touch texts', async ({ page }) => {
+    // Why not a unit test: the browser reports the real touch device (hasTouch, isMobile) that
+    // sets the input mode. The touch texts: help-panel.test.js; the preselection from the input:
+    // stable-help.test.js.
+    test('H2: touch is preselected on a touch device', async ({ page }) => {
       test.setTimeout(180_000);
       await openStable(page, makeSave({ lang: 'en' }));
       await viewIs(page, 'help');
       expect(await modeOptions(page)).toEqual({ keyboard: 'false', touch: 'true' });
-      await expectRows(page, 'en', 'touch');
     });
   });
 });
@@ -292,71 +220,9 @@ test.describe('the section "Stable" on the tablet', () => {
 // --- by itself, with the three entries (H3, H4, H5, H6, H14) -----------------------------------------
 
 test.describe('by itself when the stable opens', () => {
-  test('H3: from the main menu: the tips, then the aisle in front of the chosen box', async ({
-    page,
-  }) => {
-    test.setTimeout(180_000);
-    await openStable(
-      page,
-      makeSave({
-        horses: { 1: { name: 'Blitz' }, 3: { name: 'Sturm' } },
-        selectedBox: 3,
-        metBoxes: [3],
-      }),
-    );
-    await viewIs(page, 'help');
-    await gotIt(page);
-    await viewAndBox(page, 'aisle', 3);
-  });
-
-  for (const entry of ['toStable', 'courseBack']) {
-    test(`H3: entry ${entry}: the tips, then the close view of the chosen horse`, async ({
-      page,
-    }) => {
-      test.setTimeout(180_000);
-      await openMenu(
-        page,
-        makeSave({
-          horses: { 1: { name: 'Blitz' }, 3: { name: 'Sturm' } },
-          selectedBox: 3,
-          metBoxes: [3],
-        }),
-      );
-      await page.evaluate((e) => window.__zhfTest.go('stable', { entry: e }), entry);
-      await viewIs(page, 'help');
-      await expect(page.locator('[data-help-section="stable"]')).toBeVisible();
-      await gotIt(page);
-      await viewAndBox(page, 'close', 3);
-    });
-  }
-
-  test('H4: with a pending move-in the tips come first, then the move-in, then the editor', async ({
-    page,
-  }) => {
-    test.setTimeout(420_000);
-    await recordViews(page);
-    await openStable(page, makeSave({ metBoxes: [2] }));
-    await viewIs(page, 'help');
-    await settled(page);
-    expect(await views(page)).not.toContain('moveIn');
-    await gotIt(page);
-    await viewIs(page, 'editor');
-    await settled(page);
-    await page.locator('[data-stable-button="editorContinue"]').click();
-    await viewAndBox(page, 'aisle', 1);
-    const seen = await views(page);
-    expect(seen.indexOf('help')).toBeGreaterThanOrEqual(0);
-    expect(seen.indexOf('moveIn')).toBeGreaterThan(seen.indexOf('help'));
-    expect(seen.indexOf('editor')).toBeGreaterThan(seen.indexOf('moveIn'));
-    // H10: no "?" at any sampled moment of the move-in
-    const helpDuring = await moveInHelp(page);
-    expect(helpDuring.length).toBeGreaterThan(0);
-    expect(helpDuring.every((shown) => shown === false)).toBe(true);
-  });
-
-  test('H5: a reload before "Got it" shows it again; after it never again (flag kept apart)', async ({
-    page,
-  }) => {
+  // Why not a unit test: a real page reload with the flag in the real localStorage. The flag logic
+  // and its independence of the riding tips: stable-help.test.js and settings-service.test.js.
+  test('H5: a reload before "Got it" shows it again; after it never again', async ({ page }) => {
     test.setTimeout(300_000);
     await recordViews(page);
     await openStable(page, makeSave());
@@ -366,70 +232,30 @@ test.describe('by itself when the stable opens', () => {
     expect((await settings(page)).stableHelpSeen).toBe(false);
     await page.locator('[data-entry="stable"]').click();
     await viewIs(page, 'help');
-    const riding = (await settings(page)).controlsHelpSeen;
     await gotIt(page);
     await viewAndBox(page, 'aisle', 1);
-    expect(await settings(page)).toMatchObject({ stableHelpSeen: true, controlsHelpSeen: riding });
+    expect((await settings(page)).stableHelpSeen).toBe(true);
     await page.reload();
     await page.locator('[data-screen="menu"]').waitFor();
     await page.locator('[data-entry="stable"]').click();
     await viewAndBox(page, 'aisle', 1);
     expect(await views(page)).not.toContain('help');
   });
-
-  test('H6: a save that closed the riding tips long ago sees the stable tips once', async ({
-    page,
-  }) => {
-    test.setTimeout(180_000);
-    await openGame(page, { save: NAMED });
-    await page.locator('[data-screen="menu"]').waitFor();
-    expect((await settings(page)).controlsHelpSeen).toBe(true);
-    await page.locator('[data-entry="stable"]').click();
-    await viewIs(page, 'help');
-  });
-
-  test('H14: closed in the main menu on "Stable": not by itself; on "Riding": still by itself', async ({
-    page,
-  }) => {
-    test.setTimeout(300_000);
-    await recordViews(page);
-    await openMenu(page, makeSave());
-    await page.locator('[data-entry="help"]').click();
-    await page.locator('[data-name="helpSection"][data-value="stable"]').click();
-    await page.locator('[data-action="help-done"]').click();
-    await page.locator('[data-screen="menu"]').waitFor();
-    await page.locator('[data-entry="stable"]').click();
-    await viewAndBox(page, 'aisle', 1);
-    expect(await views(page)).not.toContain('help');
-  });
-
-  test('H14: closed in the main menu on "Riding": the stable tips still come by themselves', async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    await openMenu(page, makeSave());
-    await page.locator('[data-entry="help"]').click();
-    await page.locator('[data-action="help-done"]').click();
-    await page.locator('[data-screen="menu"]').waitFor();
-    expect(await settings(page)).toMatchObject({ stableHelpSeen: false, controlsHelpSeen: true });
-    await page.locator('[data-entry="stable"]').click();
-    await viewIs(page, 'help');
-  });
 });
 
 // --- the "?" button (H8-H13, H15) ---------------------------------------------------------------------
 
 test.describe('the "?" button', () => {
-  test('H8, H15: in the aisle and the close view; "Got it" returns to the same view and box', async ({
+  // Why not a unit test: the "?" against the projected 3D anchors and the real layout, and one
+  // real press -> tips -> "Got it" cycle through the stable screen's wiring. The flow, the flags
+  // and the hud plan: stable-flow.test.js, stable-help.test.js, stable-hud.test.js.
+  test('H8, H15: the "?" in the aisle and the close view is free; "Got it" returns to the same view and box', async ({
     page,
   }) => {
     test.setTimeout(420_000);
     const watch = watchPage(page);
-    await openStable(page, makeSave({ ...NEEDY, seen: false }));
-    await viewIs(page, 'help');
-    await gotIt(page);
+    await openStable(page, makeSave({ ...NEEDY, seen: true }));
     await viewAndBox(page, 'aisle', 1);
-    const riding = (await settings(page)).controlsHelpSeen;
     await expect(page.locator('[data-slot="help"]')).toBeVisible();
     for (const [view, box] of [
       ['aisle', 1],
@@ -454,145 +280,37 @@ test.describe('the "?" button', () => {
       expect(rect.width).toBeGreaterThanOrEqual(44);
       expect(rect.height).toBeGreaterThanOrEqual(44);
       await expectHelpButtonFree(page, s, rect);
-      await press(page, 'help');
-      await viewIs(page, 'help');
-      await expect(page.locator('[data-help-section="stable"]')).toBeVisible();
-      await expect(page.locator('[data-name="helpSection"]')).toHaveCount(0);
-      await gotIt(page);
-      await viewAndBox(page, view, box);
-      s = await snap(page);
-      expect(ids(s)).toContain('help');
-      expect(await settings(page)).toMatchObject({
-        stableHelpSeen: true,
-        controlsHelpSeen: riding,
-      });
+      // one real cycle is enough (the others are unit tested): press "?", "Got it", same view
+      if (view === 'close' && box === 3) {
+        await press(page, 'help');
+        await viewIs(page, 'help');
+        await expect(page.locator('[data-help-section="stable"]')).toBeVisible();
+        await gotIt(page);
+        await viewAndBox(page, view, box);
+        s = await snap(page);
+        expect(ids(s)).toContain('help');
+      }
     }
     expect(watch.errors).toEqual([]);
   });
 
-  test('H9, H10: no "?" while a selection is open, none in the editor and the ride choice', async ({
+  // Why not a unit test: no `[hidden]` rule protects the slots of the stable, so only the computed
+  // CSS shows whether the "?" is really gone. That it is not in the plan for any selection, run,
+  // editor or ride choice: stable-hud.test.js.
+  test('H9: the "?" is hidden by CSS while a selection is open and visible again after "Back"', async ({
     page,
   }) => {
-    test.setTimeout(600_000);
+    test.setTimeout(300_000);
     await openClose(page, makeSave({ ...NEEDY, seen: true }));
-    expect(ids(await snap(page))).toContain('help');
-    for (const name of ['feed', 'groom', 'box', 'afterRide']) {
-      await press(page, name);
-      await selectionIs(page, name);
-      await settled(page);
-      expect(ids(await snap(page)), name).not.toContain('help');
-      await expect(page.locator('[data-slot="help"]')).toBeHidden();
-      await press(page, 'back');
-      await selectionIs(page, null);
-      await settled(page);
-      expect(ids(await snap(page)), `after ${name}`).toContain('help');
-      await expect(page.locator('[data-slot="help"]')).toBeVisible();
-    }
-    // H10: the editor and the ride choice
-    await press(page, 'looks');
-    await viewIs(page, 'editor');
-    expect(ids(await snap(page))).not.toContain('help');
-    await page.keyboard.press('Escape');
-    await viewIs(page, 'close');
-    await settled(page);
-    await press(page, 'ride');
-    await viewIs(page, 'rideChoice');
-    await settled(page);
-    expect(ids(await snap(page))).not.toContain('help');
-  });
-
-  for (const kind of ['dryWalk', 'wash']) {
-    test(`H9: no "?" while the run "${kind}" goes on, it is back after the run`, async ({
-      page,
-    }) => {
-      test.setTimeout(420_000);
-      await openClose(page, makeSave({ ...NEEDY, seen: true }));
-      await press(page, 'afterRide');
-      await selectionIs(page, 'afterRide');
-      await settled(page);
-      await press(page, kind);
-      await runIs(page, kind);
-      expect(ids(await snap(page)), kind).not.toContain('help');
-      await expect(page.locator('[data-slot="help"]')).toBeHidden();
-      await runIs(page, null);
-      await settled(page);
-      const s = await snap(page);
-      expect(s.selection).toBe(null);
-      expect(ids(s), `after ${kind}`).toContain('help');
-      await expect(page.locator('[data-slot="help"]')).toBeVisible();
-    });
-  }
-
-  test('H11: a move-in that is due is not started by the "?" and "Got it", only by the aisle', async ({
-    page,
-  }) => {
-    test.setTimeout(420_000);
-    await recordViews(page);
-    // one more care step makes box 7 move in (thirst of the horse of box 1)
-    await openStable(
-      page,
-      makeSave({
-        horses: {
-          1: { name: 'Blitz', needs: { thirst: true } },
-          3: { name: 'Sturm', size: 'pony' },
-        },
-        metBoxes: [3],
-        caredCount: 4,
-        seen: true,
-      }),
-    );
-    await viewAndBox(page, 'aisle', 1);
-    await page.keyboard.press('Enter');
-    await viewAndBox(page, 'close', 1);
+    await expect(page.locator('[data-slot="help"]')).toBeVisible();
     await press(page, 'feed');
     await selectionIs(page, 'feed');
     await settled(page);
-    await press(page, 'water');
-    const trough = (await snap(page)).anchors.trough;
-    await page.mouse.move(trough.x, trough.y);
-    await page.mouse.down();
-    await page.mouse.up();
-    await expect.poll(async () => (await stored(page)).metBoxes).toContain(7);
+    await expect(page.locator('[data-slot="help"]')).toBeHidden();
     await press(page, 'back');
     await selectionIs(page, null);
     await settled(page);
-    await press(page, 'help');
-    await viewIs(page, 'help');
-    await gotIt(page);
-    await viewAndBox(page, 'close', 1);
-    expect(await views(page)).not.toContain('moveIn');
-    // leaving the close view for the aisle: now the horse of box 7 moves in
-    await press(page, 'back');
-    await viewAndBox(page, 'editor', 7);
-    expect(await views(page)).toContain('moveIn');
-  });
-
-  test('H13: the flag stays when the progress is deleted', async ({ page }) => {
-    test.setTimeout(240_000);
-    await recordViews(page);
-    await openMenu(page, makeSave({ seen: true }));
-    await page.locator('[data-entry="settings"]').click();
-    await page.locator('[data-action="reset"]').click();
-    await page.locator('[data-action="reset-confirm"]').click();
-    expect((await settings(page)).stableHelpSeen).toBe(true);
-    await page.locator('[data-action="back"]').click();
-    await page.locator('[data-screen="menu"]').waitFor();
-    await page.locator('[data-entry="stable"]').click();
-    await viewAndBox(page, 'aisle', 1);
-    expect(await views(page)).not.toContain('help');
-    expect(await stored(page)).toBeTruthy();
-  });
-
-  test('H12: the tips opened with the "?" have the stable ambience, no music', async ({ page }) => {
-    test.setTimeout(240_000);
-    await openClose(page, makeSave({ seen: true }));
-    await press(page, 'help');
-    await viewIs(page, 'help');
-    await expect.poll(async () => (await audioState(page)).ambience).toBe('stable');
-    await expect.poll(async () => (await audioState(page)).ambiencePlaying).toBe(true);
-    expect((await audioState(page)).musicPlaying).toBe(false);
-    await gotIt(page);
-    await viewIs(page, 'close');
+    await expect(page.locator('[data-slot="help"]')).toBeVisible();
   });
 });
 
@@ -639,6 +357,7 @@ async function expectHelpButtonFree(page, s, rect) {
 test.describe('the phone window', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true });
 
+  // Why not a unit test: real phone layout with touch, hit tests and the projected 3D anchors.
   test('H16: the "?" and the tips fit into the window (aisle, close view, help)', async ({
     page,
   }) => {

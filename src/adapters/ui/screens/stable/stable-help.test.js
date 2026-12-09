@@ -27,9 +27,10 @@ function setup({ stableHelpSeen = false, touch = false } = {}) {
   document.body.append(helpEl, tipsEl);
   const helpSlot = createButtonSlot(helpEl, registry);
   const tipsSlot = createButtonSlot(tipsEl, registry);
-  const help = createStableHelp({ flow, settings, t, h, inputMode: { touch } });
+  const app = { go: vi.fn(), push: vi.fn(), pop: vi.fn() };
+  const help = createStableHelp({ flow, settings, t, h, app, inputMode: { touch } });
   const ids = () => registry.list().map((e) => e.id);
-  return { help, flow, settings, registry, helpSlot, tipsSlot, tipsEl, helpEl, ids };
+  return { help, flow, settings, app, registry, helpSlot, tipsSlot, tipsEl, helpEl, ids };
 }
 const click = (el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
 
@@ -135,6 +136,16 @@ describe('stable help: the view of the tips', () => {
     click(tipsEl.querySelector('[data-action="help-done"]'));
     expect(flow.send).toHaveBeenCalledWith({ type: 'helpDone' });
     expect(settings.markHelpSectionSeen).not.toHaveBeenCalled();
+  });
+
+  it('opening, "Got it" and closing never change the app screen, so its ambience stays', () => {
+    const { help, tipsSlot, tipsEl, app } = setup();
+    help.open(tipsSlot);
+    click(tipsEl.querySelector('[data-action="help-done"]'));
+    help.close();
+    expect(app.go).not.toHaveBeenCalled();
+    expect(app.push).not.toHaveBeenCalled();
+    expect(app.pop).not.toHaveBeenCalled();
   });
 
   it('a language change rebuilds the panel and keeps the input type', () => {

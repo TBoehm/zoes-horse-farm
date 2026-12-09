@@ -1,10 +1,14 @@
 // SRT-012 in the browser: controls help on the first start, from the main menu and from the pause
 // menu (rule 56).
+//
+// Only what no unit test can prove stays here (CLAUDE.md, "Browser-Tests sind die Ausnahme"): the
+// boot sequence of main.js across screens with a real reload and the real localStorage, real
+// keyboard focus, the real touch device, real layout and computed colours, and the pause menu over
+// the live 3D ride. Rows, key caps, texts, the switch, the flags and where "Got it" leads are unit
+// tested: help-panel.test.js, controls-help.test.js, help-sections.test.js, start-flow.test.js,
+// settings-service.test.js, profile/register.test.js.
 import { expect, test } from '@playwright/test';
-import helpStrings from '../../src/adapters/ui/i18n/help.js';
-import stableStrings from '../../src/adapters/ui/i18n/stable.js';
 import {
-  audioState,
   openGame,
   openGameMenu,
   rideState,
@@ -23,25 +27,10 @@ const settings = (page) => storeSection(page, 'settings');
 const done = (page) => page.locator('[data-action="help-done"]');
 const section = (page, value) => page.locator(`[data-name="helpSection"][data-value="${value}"]`);
 const mode = (page, value) => page.locator(`[data-name="helpMode"][data-value="${value}"]`);
-const TEXTS = {
-  de: { ...helpStrings.de, ...stableStrings.de },
-  en: { ...helpStrings.en, ...stableStrings.en },
-};
-const TOPICS = ['boxes', 'open', 'items', 'pet', 'ride'];
-const rowIds = (page) =>
-  help(page)
-    .locator('[data-help]')
-    .evaluateAll((nodes) => nodes.map((n) => n.dataset.help));
-const rowTexts = (page) =>
-  help(page)
-    .locator('.help-text')
-    .evaluateAll((nodes) => nodes.map((n) => n.textContent));
-const selected = (page, name) =>
-  page
-    .locator(`[data-name="${name}"][aria-checked="true"]`)
-    .evaluateAll((nodes) => nodes.map((n) => n.dataset.value));
 
 test.describe('first start', () => {
+  // Why not a unit test: the boot sequence of main.js across the real screens, with a real reload
+  // and the flag in the real localStorage. The sequence itself: start-flow.test.js.
   test('name question, then the controls help, then the menu; not again after a reload', async ({
     page,
     browserName,
@@ -52,107 +41,33 @@ test.describe('first start', () => {
     await page.locator('[data-action="skip"]').click();
     await expect(help(page)).toBeVisible();
     await expect(menu(page)).toHaveCount(0);
-    // M3: only the riding, no switch between the sections
-    await expect(page.locator('[data-name="helpSection"]')).toHaveCount(0);
-    await expect(help(page).locator('[data-help-section="ride"]')).toHaveCount(1);
     // reloading before "Got it" shows the help again: it was not closed yet
     await page.reload();
     await expect(help(page)).toBeVisible();
     expect((await storeSection(page, 'settings')).controlsHelpSeen).toBe(false);
     await done(page).click();
     await expect(menu(page)).toBeVisible();
-    expect(await settings(page)).toMatchObject({ controlsHelpSeen: true, stableHelpSeen: false });
+    expect((await settings(page)).controlsHelpSeen).toBe(true);
     await page.reload();
     await expect(menu(page)).toBeVisible();
     await expect(help(page)).toHaveCount(0);
     expect(watch.errors).toEqual([]);
   });
-
-  test('an existing save that never closed the help sees it once before the menu', async ({
-    page,
-    browserName,
-  }) => {
-    await openGame(page, {
-      save: { horse: { nameAnswered: true, name: 'Blitz' } },
-      helpSeen: false,
-    });
-    await webglOrSkip(page, test, browserName);
-    await expect(help(page)).toBeVisible();
-    await expect(page.locator('[data-screen="namePrompt"]')).toHaveCount(0);
-    await done(page).click();
-    await expect(menu(page)).toBeVisible();
-    await expect(page.locator('[data-field="greeting"]')).toContainText('Blitz');
-  });
 });
 
 test.describe('content and switch', () => {
-  test('desktop: key caps first, the switch shows the touch controls and back', async ({
+  // Why not a unit test: real keyboard focus after the click on the menu entry. The rows, key caps,
+  // texts and the switch: help-panel.test.js and controls-help.test.js.
+  test('desktop: opened from the menu, the keyboard focus is on the keyboard option', async ({
     page,
     browserName,
   }) => {
     await openGameMenu(page, test, browserName, { lang: 'de' });
     await page.locator('[data-entry="help"]').click();
-    const keyboard = page.locator('[data-name="helpMode"][data-value="keyboard"]');
-    const touch = page.locator('[data-name="helpMode"][data-value="touch"]');
-    await expect(keyboard).toHaveAttribute('aria-checked', 'true');
-    await expect(touch).toHaveAttribute('aria-checked', 'false');
-    // keyboard focus starts on the switch
-    await expect(keyboard).toBeFocused();
-    const rows = page.locator('[data-screen="controlsHelp"] [data-help]');
-    expect(await rows.evaluateAll((nodes) => nodes.map((n) => n.dataset.help))).toEqual([
-      'faster',
-      'slower',
-      'steer',
-      'gallop',
-      'jump',
-      'camera',
-      'pause',
-    ]);
-    const caps = await help(page)
-      .locator('kbd.keycap')
-      .evaluateAll((nodes) => nodes.map((n) => n.textContent));
-    expect(caps).toEqual([
-      'W',
-      '↑',
-      'S',
-      '↓',
-      'A',
-      'D',
-      '←',
-      '→',
-      'Shift',
-      'Leertaste',
-      'C',
-      'Esc',
-    ]);
-
-    await touch.click();
-    await expect(touch).toHaveAttribute('aria-checked', 'true');
-    expect(await rows.evaluateAll((nodes) => nodes.map((n) => n.dataset.help))).toEqual([
-      'speed',
-      'steer',
-      'gallop',
-      'jump',
-      'cameraPause',
-    ]);
-    await expect(help(page).locator('kbd')).toHaveCount(0);
-    await expect(help(page).locator('.help-glyph-jump')).toHaveText('Springen');
-    await keyboard.click();
-    await expect(help(page).locator('kbd.keycap').first()).toHaveText('W');
+    await expect(page.locator('[data-name="helpMode"][data-value="keyboard"]')).toBeFocused();
   });
 
-  test('shows the texts of the chosen language, for the key caps and the touch symbols', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName, { lang: 'en' });
-    await page.locator('[data-entry="help"]').click();
-    await expect(help(page).locator('h2')).toHaveText('Controls');
-    await expect(done(page)).toHaveText('Got it');
-    await page.locator('[data-name="helpMode"][data-value="touch"]').click();
-    await expect(help(page).locator('.help-glyph-jump')).toHaveText('Jump');
-  });
-
+  // Why not a unit test: real layout, size and hit tests at a phone viewport.
   test(
     'every control is at least 44 px, inside the window, and the help fits a low phone screen (M6)',
     { tag: '@variant' },
@@ -201,6 +116,8 @@ test.describe('content and switch', () => {
 
 test.describe('touch device', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 800, height: 400 }, hasTouch: true, isMobile: true });
+  // Why not a unit test: the real touch device sets the input mode, and the glyph is really
+  // visible (computed CSS).
   test('starts on the touch controls', async ({ page, browserName }) => {
     test.skip(browserName === 'firefox', 'isMobile is not supported by Firefox');
     await openGameMenu(page, test, browserName);
@@ -214,81 +131,7 @@ test.describe('touch device', { tag: '@variant' }, () => {
 });
 
 test.describe('the switch between "Riding" and "Stable" (stable tips)', () => {
-  test('M1: the switch starts on "Riding", shows the stable rows and starts on "Riding" again', async ({
-    page,
-    browserName,
-  }) => {
-    const watch = watchPage(page);
-    await openGameMenu(page, test, browserName, { lang: 'en' });
-    await page.locator('[data-entry="help"]').click();
-    expect(await selected(page, 'helpSection')).toEqual(['ride']);
-    await expect(help(page).locator('[data-help-section="ride"]')).toHaveCount(1);
-    expect(await rowIds(page)).toEqual([
-      'faster',
-      'slower',
-      'steer',
-      'gallop',
-      'jump',
-      'camera',
-      'pause',
-    ]);
-    await section(page, 'stable').click();
-    expect(await selected(page, 'helpSection')).toEqual(['stable']);
-    await expect(help(page).locator('[data-help-section="stable"]')).toHaveCount(1);
-    expect(await rowIds(page)).toEqual(TOPICS);
-    expect(await rowTexts(page)).toEqual(
-      TOPICS.map((id) => TEXTS.en[id === 'ride' ? 'help.stable.ride' : `help.stable.kb.${id}`]),
-    );
-    // the input type stays; the touch rows have no key caps
-    await mode(page, 'touch').click();
-    expect(await rowTexts(page)).toEqual(
-      TOPICS.map((id) => TEXTS.en[id === 'ride' ? 'help.stable.ride' : `help.stable.touch.${id}`]),
-    );
-    await expect(help(page).locator('kbd')).toHaveCount(0);
-    await mode(page, 'keyboard').click();
-    await expect(help(page).locator('kbd.keycap').first()).toHaveText('←');
-    await section(page, 'ride').click();
-    expect(await rowIds(page)).toContain('faster');
-    // leaving with "Stable" selected: the next opening starts on "Riding" again
-    await section(page, 'stable').click();
-    await done(page).click();
-    await expect(menu(page)).toBeVisible();
-    await page.locator('[data-entry="help"]').click();
-    expect(await selected(page, 'helpSection')).toEqual(['ride']);
-    expect(await rowIds(page)).toContain('faster');
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('M2: "Got it" leads to the menu and sets only the flag of the shown section', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName);
-    expect(await settings(page)).toMatchObject({ controlsHelpSeen: true, stableHelpSeen: false });
-    // "Stable": only the stable flag (the riding flag was already set and stays)
-    await page.locator('[data-entry="help"]').click();
-    await section(page, 'stable').click();
-    await done(page).click();
-    await expect(menu(page)).toBeVisible();
-    expect(await settings(page)).toMatchObject({ controlsHelpSeen: true, stableHelpSeen: true });
-  });
-
-  test('M2: "Riding" leaves the stable flag alone', async ({ page, browserName }) => {
-    await openGameMenu(page, test, browserName);
-    await page.locator('[data-entry="help"]').click();
-    await done(page).click();
-    await expect(menu(page)).toBeVisible();
-    expect(await settings(page)).toMatchObject({ controlsHelpSeen: true, stableHelpSeen: false });
-  });
-
-  test('M4: the menu tune plays, also on "Stable"', async ({ page, browserName }) => {
-    await openGameMenu(page, test, browserName);
-    await page.locator('[data-entry="help"]').click();
-    await section(page, 'stable').click();
-    await page.locator('body').click({ position: { x: 5, y: 395 } });
-    await expect.poll(async () => (await audioState(page)).musicPlaying).toBe(true);
-  });
-
+  // Why not a unit test: computed CSS colours in the real browser.
   test('M5: green "Got it", no red button, the chosen value is not only a colour', async ({
     page,
     browserName,
@@ -336,18 +179,9 @@ test.describe('the switch between "Riding" and "Stable" (stable tips)', () => {
 });
 
 test.describe('open again', () => {
-  test('main menu entry opens the help, "Got it" leads back to the menu', async ({
-    page,
-    browserName,
-  }) => {
-    await openGameMenu(page, test, browserName);
-    await page.locator('[data-entry="help"]').click();
-    await expect(help(page)).toBeVisible();
-    await done(page).click();
-    await expect(menu(page)).toBeVisible();
-    await expect(help(page)).toHaveCount(0);
-  });
-
+  // Why not a unit test: the help is pushed over the paused live 3D ride (the horse must not move
+  // over real frames) and the real keyboard focus returns to the pause menu. The screen's own
+  // parameters and where "Got it" leads: controls-help.test.js.
   test('pause menu: the help opens on top, "Got it" returns to the open pause menu', async ({
     page,
     browserName,
@@ -359,8 +193,6 @@ test.describe('open again', () => {
     await page.locator('[data-action="help"]').click();
     await expect(help(page)).toBeVisible();
     expect(await screenName(page)).toBe('controlsHelp');
-    await expect(page.locator('[data-name="helpSection"]')).toHaveCount(0);
-    await expect(help(page).locator('[data-help-section="ride"]')).toHaveCount(1);
     const before = await rideState(page);
     await done(page).click();
     await expect(help(page)).toHaveCount(0);

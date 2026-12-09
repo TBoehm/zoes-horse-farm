@@ -48,3 +48,22 @@ describe('the greeting of the menu', () => {
     expect(text).toContain('Sturm');
   });
 });
+
+const greetingOf = (store) =>
+  createMainMenuScreen({ t, h, store, app: {} }).el.querySelector('[data-field="greeting"]');
+
+describe('the main menu greeting', () => {
+  it('names the selected horse', () => {
+    const store = fakeStore();
+    store.data.stable.horses[1] = { ...store.data.stable.horses[1], name: 'Blitz' };
+    expect(greetingOf(store).textContent).toBe('Blitz is waiting for you!');
+  });
+
+  it('uses the default name of the selected horse without an own name, in the language', () => {
+    const store = fakeStore({ stable: { selectedBox: 2 } });
+    store.data.stable.horses[2] = { ...store.data.stable.horses[2], name: null };
+    expect(greetingOf(store).textContent).toBe('Sunny is waiting for you!');
+    setLang('de');
+    expect(greetingOf(store).textContent).toBe('Sonne wartet auf dich!');
+  });
+});

@@ -240,70 +240,65 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 
 ### „Reiten" in der Nahansicht
 - [x] Ein Tipp auf „Reiten" in der Nahansicht macht dieses Pferd zum gewählten Pferd. Das ist sofort
-  gespeichert und gilt auch nach dem Neuladen der Seite (Regeln 28, 32; Nachweis: Smoke
-  stable-ride.spec.js mit Neuladen der Seite).
+  gespeichert und gilt auch nach dem Neuladen der Seite (Regeln 28, 32; Nachweis: Unit-Tests `stable-save.test.js` „selected box, counter, met boxes and pending move-ins survive (A15)" und `stable-service.test.js` „selects an occupied box and saves it at once (A12)"; Smoke stable-ride.spec.js „chooses the horse for good, saddles it and shows the choice in the same step" für den Tipp im Browser).
 - [x] Tippt das Kind danach bei einem anderen Pferd auf „Reiten", ist dieses das gewählte Pferd; es
-  gibt immer genau ein gewähltes Pferd (Regel 28; Nachweis: Smoke stable-ride.spec.js).
+  gibt immer genau ein gewähltes Pferd (Regel 28; Nachweis: Unit-Tests `stable-flow.test.js` „openRide selects the box and opens the choice" und `ride-choice.test.js` „chooses the horse before it starts saddling").
 - [x] Das Pferd wird dabei in seiner Box sichtbar gesattelt, mit einer kurzen Animation: Sattel und
   Zaum erscheinen am Pferd. Das Satteln ist kein eigener Schritt: Das Kind muss dafür nichts tun und
-  nichts bestätigen (Regel 28; Nachweis: Smoke stable-ride.spec.js).
+  nichts bestätigen (Regel 28; Nachweis: Smoke stable-ride.spec.js, weil das 3D-Pferd gesattelt wird).
 - [x] Die Wahl erscheint mit dem Tipp auf „Reiten". Sie zeigt genau zwei Möglichkeiten, „Freier
-  Modus" und „Parcours", und dazu „Zurück" (Regel 28; Nachweis: Smoke stable-ride.spec.js).
+  Modus" und „Parcours", und dazu „Zurück" (Regel 28; Nachweis: Unit-Test `ride-choice.test.js` „adds exactly the two ride buttons and labels the group"; Smoke stable-ride.spec.js für die Anzeige im selben Schritt).
 - [x] Die Wahl ist sofort bedienbar, auch während das Pferd noch gesattelt wird: „Freier Modus",
   „Parcours" und „Zurück" wirken beim ersten Tipp, ohne dass das Kind das Ende der Animation
-  abwarten muss (Regel 28; Nachweis: Smoke stable-ride.spec.js).
+  abwarten muss (Regel 28; Nachweis: Unit-Test `ride-choice.test.js` „sends the ride event at the first tap on each button"; Smoke stable-ride.spec.js für das Tippen während des echten Sattelns).
 - [x] In der Wahl ist das Pferd wie in der Nahansicht ganz zu sehen, bis zu den Hufen; die
   Vorderwand der Box verdeckt weder das Pferd noch das Satteln (Regeln 6, 28; Nachweis: Smoke
   stable-ride.spec.js).
 - [x] „Reiten" geht bei jedem Pferd jederzeit, auch mit offenen Bedürfnissen und schmutziger Box. Es
   gibt keine Pflicht-Pflege davor und keinen Hinweis, das Pferd erst zu versorgen (Regeln 15, 16;
-  Nachweis: Smoke stable-ride.spec.js).
+  Nachweis: Unit-Tests `stable-hud.test.js` „close: a selection that reports "not available" is greyed out; pet, looks and ride never" und `stable-flow.test.js` „openRide selects the box and opens the choice"; Smoke stable-ride.spec.js für das ganze Pferd in der Wahl).
 - [x] In der Wahl läuft keine Musik; die Stall-Atmosphäre ist weiter zu hören (Regeln 28, 35;
-  Nachweis: Smoke stable-ride.spec.js).
+  Nachweis: Unit-Tests `audio-wiring.test.js` „a screen with an ambience wants it and no melody, even before the audio is unlocked" und `stable-places.test.js`; Smoke stable.spec.js „stable ambience instead of music in every view; the menu tune is back after leaving").
 
 ### Decke und Sattel
 - [x] Trägt das Pferd eine Decke, ist sie vom Beginn des Sattelns an nicht zu sehen, solange das
   Pferd gesattelt ist: In der Wahl steht es mit Sattel und Zaum und ohne sichtbare Decke (Regel 28;
   Nachweis: Smoke stable-ride.spec.js).
 - [x] Nach „Zurück" aus der Wahl ist die Decke wieder zu sehen. „Reiten" und „Zurück" nehmen die
-  Decke nicht ab (Regeln 22, 28; Nachweis: Smoke stable-ride.spec.js).
+  Decke nicht ab (Regeln 22, 28; Nachweis: Unit-Tests `care-display.test.js` und `sequences.test.js` „cancel after the end takes the gear off as well"; Smoke stable-ride.spec.js für das 3D-Pferd).
 - [x] Die Decke bleibt bis zum Beginn der Reiteinheit aufgelegt: Geht das Kind über „Parcours" in
   die Parcours-Auswahl und mit „Zurück" wieder in den Stall, ohne einen Parcours gewählt zu haben,
-  trägt das Pferd seine Decke noch (Regeln 22, 28; Nachweis: Smoke stable-ride.spec.js).
+  trägt das Pferd seine Decke noch (Regeln 22, 28; Nachweis: Unit-Test `riding-unit.test.js` „stays on when the unit does not start (menu, course select, pre-start, results)"; Smoke stable-ride.spec.js für die sichtbare Decke).
 - [x] Geht in der Wahl die 3D-Darstellung verloren und kommt zurück, steht das Pferd weiter
   gesattelt und ohne sichtbare Decke in seiner Box, und „Freier Modus", „Parcours" und „Zurück" sind
   weiter bedienbar (Regeln 10, 28; Nachweis: Smoke stable-ride.spec.js).
 - [x] Hat das Kind den Stall über die Wahl verlassen, steht das Pferd beim nächsten Öffnen des
   Stalls ohne Sattel und Zaum in seiner Box, auf jedem Weg zurück (Hauptmenü, „Zum Stall", „Zurück"
   aus der Parcours-Auswahl), auch wenn es beim Verlassen noch gesattelt wurde. Trägt es noch eine
-  Decke, ist sie wieder zu sehen (Regeln 22, 28; Nachweis: Smoke stable-ride.spec.js).
+  Decke, ist sie wieder zu sehen (Regeln 22, 28; Nachweis: Unit-Tests `ride-choice.test.js` „resets the saddle, remembers the origin, then leaves (course)" und `riding-unit.test.js`; Smoke stable-ride.spec.js für das 3D-Pferd auf jedem Weg zurück).
 
 ### „Zurück" aus der Wahl
 - [x] „Zurück" (am PC auch Esc) aus der Wahl führt in die Nahansicht dieses Pferdes. Das Pferd steht
-  dort wieder ohne Sattel und bleibt das gewählte Pferd (Regeln 7, 28; Nachweis: Smoke
-  stable-ride.spec.js).
+  dort wieder ohne Sattel und bleibt das gewählte Pferd (Regeln 7, 28; Nachweis: Unit-Test `stable-flow.test.js` „back returns to the close view without effects"; Smoke stable-ride.spec.js (Esc) und Smoke stable.spec.js „opens the ride choice with only "Back"; Back and Escape return to the close view of the same horse").
 - [x] Tippt das Kind „Zurück", während das Pferd noch gesattelt wird, endet das Satteln sofort: Die
   Nahansicht zeigt das Pferd ganz ohne Sattel und Zaum, nicht halb gesattelt (Regel 28; Nachweis:
   Smoke stable-ride.spec.js).
 - [x] „Zurück" aus der Wahl ist kein Öffnen des Stalls: Es führt direkt in die Nahansicht; die
   Schritte der Einstiegs-Reihenfolge (Stall-Tipps, Einzüge) erscheinen dabei nicht (Regel 8;
-  Nachweis: Smoke stable-ride.spec.js).
+  Nachweis: Unit-Tests `stable-flow.test.js` „back returns to the close view without effects" und „back with helpSeen false and pending move-ins triggers nothing"; Smoke stable-ride.spec.js (Esc, ohne Einstiegs-Schritte und Schleier)).
 
 ### Vom Stall auf den Reitplatz
 - [x] „Freier Modus" in der Wahl startet den freien Modus mit diesem Pferd: Auf dem Reitplatz steht
-  es mit seiner Größe, seiner Fellfarbe und seinem Abzeichen (Regeln 28, 30; Nachweis: Smoke
-  stable-ride.spec.js).
+  es mit seiner Größe, seiner Fellfarbe und seinem Abzeichen (Regeln 28, 30; Nachweis: Unit-Test `ride-choice.test.js` „resets the saddle, remembers the origin, then leaves (free)"; Smoke stable-ride.spec.js für das 3D-Pferd auf dem Reitplatz).
 - [x] „Parcours" in der Wahl öffnet die bekannte Parcours-Auswahl. Dort läuft die Menü-Melodie; die
-  Stall-Atmosphäre ist dort nicht zu hören (Regeln 28, 35; Nachweis: Smoke stable-ride.spec.js).
+  Stall-Atmosphäre ist dort nicht zu hören (Regeln 28, 35; Nachweis: Unit-Tests `courses/screens.test.js` „wants the menu melody and no ambience" und `audio-wiring.test.js` „a later screen with music replaces the ambience by the melody"; Smoke stable-ride.spec.js für den Weg und audio.spec.js „music in the menus, none in the free ride, the pause menu or its settings").
 - [x] Ein Parcours, der nach der Wahl in der Parcours-Auswahl gestartet wird, wird mit diesem Pferd
-  geritten, im Vorstart und im Ritt (Regeln 28, 30; Nachweis: Smoke stable-ride.spec.js).
+  geritten, im Vorstart und im Ritt (Regeln 28, 30; Nachweis: Unit-Tests `ride-session.test.js` (horseSize aus dem Speicher); Smoke stable-ride.spec.js für das 3D-Pferd im Vorstart und im Ritt).
 - [x] Tippt das Kind in der Wahl auf „Freier Modus" oder „Parcours", deckt der Schleier das Bild
   sofort, ohne Einblenden. Wie das Pferd abgesattelt wird, ist dabei nie zu sehen (Regeln 9, 28;
   Nachweis: Smoke stable-ride.spec.js).
 - [x] Auf dem Reitplatz sieht das Pferd immer gepflegt aus, auch wenn im Stall Bedürfnisse offen
-  sind: kein Schmutz, kein Schweiß, keine Decke (Regeln 15, 22; Nachweis: Smoke
-  stable-ride.spec.js für die Decke und die Reiteinheit dieses Pferdes, Unit-Test `care-display.test.js`
-  „does nothing without care" für Schmutz und Schweiß).
+  sind: kein Schmutz, kein Schweiß, keine Decke (Regeln 15, 22; Nachweis: Unit-Tests `riding-unit.test.js` „starts when the riding screen is entered, with the selected horse and no time" und „the blanket (R22)", `care-display.test.js` „does nothing without care"; Smoke stable-ride.spec.js für die Verdrahtung in `main.js` und das Bild).
 - [x] Bei jedem Wechsel zwischen Stall und Reitplatz auf den neuen Wegen (aus der Wahl in den freien
   Modus und in die Parcours-Auswahl, mit „Zum Stall", mit „Zurück" aus der Parcours-Auswahl)
   erscheint die neue Szene vollständig. Ein halb aufgebauter Stall oder Reitplatz und Reste der
@@ -312,35 +307,32 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 ### „Zurück" aus der Parcours-Auswahl
 - [x] Hat das Kind den Stall über die Wahl verlassen, öffnet „Zurück" aus der Parcours-Auswahl den
   Stall mit dem Ziel Nahansicht dieses Pferdes. Stehen weder Stall-Tipps noch Einzüge an, erscheint
-  die Nahansicht direkt (Regeln 8, 28; Nachweis: Smoke stable-ride.spec.js).
+  die Nahansicht direkt (Regeln 8, 28; Nachweis: Unit-Tests `ride-origin.test.js` „after leftStable the course selection leads back to the stable" und `courses/screens.test.js` „"Back" leads where the ride origin says, to the menu without one"; Smoke stable-ride.spec.js „"Courses" opens the course selection; "Back" leads to the stable again").
 - [x] Das Pferd steht in dieser Nahansicht wieder ohne Sattel und ist weiter das gewählte Pferd;
-  trägt es eine Decke, ist sie wieder zu sehen (Regeln 22, 28; Nachweis: Smoke stable-ride.spec.js).
+  trägt es eine Decke, ist sie wieder zu sehen (Regeln 22, 28; Nachweis: Smoke stable-ride.spec.js „"Courses" opens the course selection; "Back" leads to the stable again" (3D-Pferd und Decke)).
 - [x] Das gilt auch, wenn die Parcours-Auswahl erst nach einem Ritt über „Zur Auswahl" erreicht
-  wurde, aus der Ergebnisanzeige oder aus dem Pausemenü (Regel 28; Nachweis: Smoke
-  stable-ride.spec.js).
+  wurde, aus der Ergebnisanzeige oder aus dem Pausemenü (Regel 28; Nachweis: Unit-Tests `ride-origin.test.js` „screens of the ride path keep the marker, also null in between" und `courses/screens.test.js` („To courses" führt zur Parcours-Auswahl)).
 - [x] Das gilt, bis das Kind das nächste Mal im Hauptmenü oder im Stall war. Danach führt „Zurück"
   aus der Parcours-Auswahl wieder ins Hauptmenü, bis das Kind den Stall erneut über die Wahl
-  verlässt (Regel 28; Nachweis: Smoke stable-ride.spec.js und Unit-Test ride-origin.test.js).
+  verlässt (Regel 28; Nachweis: Unit-Test `ride-origin.test.js` „reporting the menu or the stable clears the marker" und Smoke stable-ride.spec.js `"Courses" opens the course selection; "Back" leads to the stable again` (Verdrahtung in `main.js`: Besuch des Hauptmenüs, dann „Parcours" und „Zurück" führt ins Hauptmenü)).
 - [x] Wurde die Parcours-Auswahl über „Parcours" im Hauptmenü geöffnet, führt „Zurück" wie bisher
-  ins Hauptmenü (Regel 28; Nachweis: Smoke stable-ride.spec.js und Smoke courses.spec.js).
+  ins Hauptmenü (Regel 28; Nachweis: Unit-Tests `ride-origin.test.js` „without leftStable the course selection leads back to the menu" und `courses/screens.test.js`; Smoke courses.spec.js).
 - [x] „Zum Menü" führt immer ins Hauptmenü, auch wenn der Stall über die Wahl verlassen wurde (Regel
-  28; Nachweis: Smoke stable-ride.spec.js).
+  28; Nachweis: Unit-Tests `free-mode.test.js` (quitScreen menu, quitLabelKey `pause.toMenu`), `ride-choice.test.js` „resets the saddle, remembers the origin, then leaves (free)" und `i18n/stable.test.js` „ride choice, results and pause texts (STA-021)"; Smoke ride.spec.js „pause menu: restart puts the horse back, "to menu" leaves, settings keep the pause").
 
 ### „Zum Stall"
 - [x] Die Ergebnisanzeige bietet zusätzlich zu „Nochmal", „Nächster Parcours" (falls freigeschaltet)
-  und „Zur Auswahl" den Button „Zum Stall" (Regel 29; Nachweis: Smoke stable-ride.spec.js).
+  und „Zur Auswahl" den Button „Zum Stall" (Regel 29; Nachweis: Unit-Test `courses/screens.test.js` „shows the horse of the ride and the four actions in order"; Smoke stable-ride.spec.js für Farbe, Größe und den Weg in den echten Stall).
 - [x] Das Pausemenü bietet zusätzlich zu den bisherigen Optionen den Button „Zum Stall": im
-  Vorstart, im Parcours-Ritt und im freien Modus (Regel 29; Nachweis: Smoke stable-ride.spec.js).
+  Vorstart, im Parcours-Ritt und im freien Modus (Regel 29; Nachweis: Smoke stable-ride.spec.js „the pause menu of free riding leads to the close view of the ridden horse" (der Bildschirm `ride-screen.js` hat keinen Unit-Test-Rahmen) und „a course started after the choice is ridden with this horse"; Texte: Unit-Test `i18n/stable.test.js`).
 - [x] „Zum Stall" gibt es unabhängig davon, wie das Reiten begonnen hat: über die Wahl im Stall oder
-  über „Parcours" bzw. „Freier Modus" im Hauptmenü (Regel 29; Nachweis: Smoke stable-ride.spec.js).
+  über „Parcours" bzw. „Freier Modus" im Hauptmenü (Regel 29; Nachweis: Smoke stable-ride.spec.js „free"/„course: the main menu rides the chosen black horse" und die Wahl).
 - [x] „Zum Stall" öffnet den Stall mit dem Ziel Nahansicht des gerittenen Pferdes. Stehen weder
-  Stall-Tipps noch Einzüge an, erscheint die Nahansicht direkt (Regeln 8, 29; Nachweis: Smoke
-  stable-ride.spec.js).
+  Stall-Tipps noch Einzüge an, erscheint die Nahansicht direkt (Regeln 8, 29; Nachweis: Unit-Test `stable-flow.test.js` „toStable and courseBack lead to the close view of the selected horse"; Smoke stable-ride.spec.js).
 - [x] Im Pausemenü zählt „Zum Stall" vor dem Ziel als Abbruch ohne Wertung, wie „Zur Auswahl": keine
   Sterne, keine Bestleistung, keine Freischaltung, kein Zählen als gerittener Parcours, keine
   Auszeichnungen „bei Rittende". Schon gezählte Sprünge bleiben gezählt (Regel 29, SRT-Regel 40;
-  Nachweis: Smoke stable-ride.spec.js, Spielstand nach „Zum Stall" ohne Sterne, Bestleistung und
-  Freischaltung).
+  Nachweis: Unit-Tests `ride-session.test.js` „counts a jump at once, saves it and announces the first-jump badge" und „course ride with the real course mode" („does not finish or save anything on the way"), `progress-service.test.js`; Smoke courses.spec.js „after crossing the start line and a first jump: no credit, but the jump counts; the HUD shows mm:ss,hh" und Smoke stable-ride.spec.js für den Weg „Zum Stall" im Parcours-Ritt).
 - [x] „Nochmal", „Nächster Parcours", „Zur Auswahl", „Weiter", „Neu starten", Einstellungen und
   Bedienungs-Tipps verhalten sich in Ergebnisanzeige und Pausemenü wie bisher (SRT-Regeln 35, 38,
   39; Nachweis: Smoke courses.spec.js und Smoke ride.spec.js).
@@ -348,7 +340,7 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 ### Reiten über das Hauptmenü
 - [x] „Parcours" und „Freier Modus" im Hauptmenü reiten mit dem gewählten Pferd, also mit dem Pferd,
   bei dem zuletzt im Stall „Reiten" getippt wurde: Auf dem Reitplatz steht es mit seiner Größe,
-  seiner Fellfarbe und seinem Abzeichen (Regel 30; Nachweis: Smoke stable-ride.spec.js).
+  seiner Fellfarbe und seinem Abzeichen (Regel 30; Nachweis: Smoke stable-ride.spec.js (Pixel und 3D-Größe) und Unit-Tests `riding-unit.test.js`).
 - [x] Über das Hauptmenü gibt es keine Sattel-Animation und keinen Umweg über den Stall (Regel 30;
   Nachweis: Smoke stable-ride.spec.js).
 
@@ -359,8 +351,7 @@ Bildschirmfotos kommen nur zusätzlich dazu.
   wurde (Regel 31; Nachweis: Smoke courses.spec.js).
 - [x] Es ist immer der aktuelle Name: Wird das Pferd im Stall umbenannt, zeigt die Parcours-Auswahl
   danach bei seinen Bestleistungen den neuen Namen. Ein Vorgabe-Name erscheint in der eingestellten
-  Sprache (Regeln 27, 31; Nachweis: Smoke stable-ride.spec.js, Umbenennen im Stall, danach
-  Parcours-Auswahl).
+  Sprache (Regeln 27, 31; Nachweis: Unit-Tests `courses/screens.test.js` „names the horse of the best result: an own name stays, in both languages" und „a horse without an own name shows its default name, which follows the language", `course-catalog.test.js` „shows the current name when the horse was renamed afterwards").
 - [x] Bei einer Bestleistung aus der Zeit vor dem Stall steht der Name des Startpferdes (Regel 31;
   Nachweis: Smoke courses.spec.js mit vorbereitetem Spielstand).
 - [x] Ein Parcours ohne Bestleistung zeigt keinen Pferdenamen (Regel 31, SRT-Regel 55; Nachweis:
@@ -369,20 +360,19 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 ### Farben, Größen, Texte
 - [x] In der Wahl sind „Freier Modus" und „Parcours" grün, „Zurück" ist hell mit Rahmen. „Freier
   Modus" und „Parcours" tragen je ein Symbol und eine Beschriftung; kein Button ist nur an der Farbe
-  erkennbar (SRT-Regel 57; Nachweis: Smoke stable-ride.spec.js).
+  erkennbar (SRT-Regel 57; Nachweis: Smoke stable-ride.spec.js „the choice buttons are green and big enough; "Back" is light with a frame" (berechnete Farben); Unit-Tests `ride-choice.test.js` „adds exactly the two ride buttons and labels the group" (Symbol, Beschriftung) und `stable-hud.test.js` „adds a button with icon and label that calls onTap").
 - [x] „Freier Modus" und „Parcours" sind in der Wahl mindestens 64 × 64 Pixel groß und haben
   sichtbaren Abstand zueinander; „Zurück" ist mindestens 44 × 44 Pixel groß (Regel 36; Nachweis:
   Smoke stable-ride.spec.js über die Buttons im Testhaken).
 - [x] „Zum Stall" ist in Ergebnisanzeige und Pausemenü hell mit Rahmen wie „Zur Auswahl",
-  beschriftet und mindestens 44 × 44 Pixel groß (SRT-Regeln 10, 57; Nachweis: Smoke
-  stable-ride.spec.js).
+  beschriftet und mindestens 44 × 44 Pixel groß (SRT-Regeln 10, 57; Nachweis: Smoke stable-ride.spec.js (berechnete Farben und Größe); Unit-Test `courses/screens.test.js` „"To stable" looks like "To courses" and has its text in both languages").
 - [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist in der Wahl kein Button verdeckt, und
   keiner braucht Scrollen (Regel 36; Nachweis: Smoke stable-ride.spec.js bei 568 × 320).
 - [x] Auch mit dem zusätzlichen Button „Zum Stall" ist bei 568 × 320 Pixeln im Querformat in
   Ergebnisanzeige und Pausemenü kein Button verdeckt, und keiner braucht Scrollen (Regel 36;
   Nachweis: Smoke stable-ride.spec.js bei 568 × 320).
 - [x] „Freier Modus", „Parcours" und „Zum Stall" erscheinen in der eingestellten Sprache, auf
-  Deutsch und auf Englisch (Regeln 28, 29, SRT-Regel 6; Nachweis: Smoke stable-ride.spec.js).
+  Deutsch und auf Englisch (Regeln 28, 29, SRT-Regel 6; Nachweis: Unit-Tests `i18n/stable.test.js` „ride choice, results and pause texts (STA-021)" und `courses/screens.test.js`; Smoke stable-ride.spec.js „the pause menu of free riding leads to the close view of the ridden horse" für den Schlüssel im Pausemenü).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 6, 7, 8, 9, 10, 15, 16, 22, 27, 28, 29, 30, 31, 32,
