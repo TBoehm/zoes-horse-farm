@@ -221,7 +221,7 @@ Klänge kommen vom bestehenden Effekte-Regler.
   Bildschirm spielt die Stall-Atmosphäre (SRT-Regel 51).
   (Nachweis: Unit-Tests der Bildschirm-Deskriptoren, jeweils Musik wie bisher und kein `ambience`:
   `src/adapters/ui/menu.test.js` („menu: music, ambience and button colors"),
-  `settings-screen.test.js` („music and the pause menu"), `screens/ride-screen.test.js` („wants no
+  `settings-screen-rules.test.js` („music and the pause menu"), `screens/ride-screen-rules.test.js` („wants no
   music and no ambience"), `screens/courses/screens.test.js` (Auswahl, Vorstart, Ergebnisse),
   `screens/profile/name-prompt.test.js`, `screens/profile/badges-screen.test.js`,
   `screens/controls-help.test.js`; `src/adapters/ui/audio-wiring.test.js` („a screen with neither

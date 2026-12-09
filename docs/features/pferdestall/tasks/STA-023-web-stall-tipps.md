@@ -303,9 +303,9 @@ lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich da
 
 ### Klang, Farben, Größen
 - [x] Wird der Abschnitt „Stall" aus dem Stall geöffnet (von selbst oder über den ?-Button), läuft
-  keine Musik; die Stall-Atmosphäre ist zu hören (Regel 35; Nachweis: Unit-Tests `stable-help.test.js` „opening, "Got it" and closing never change the app screen, so its ambience stays", `stable-places.test.js` „opens the tips in the tips place in the view help and clears it when the view is left" und `audio-wiring.test.js` „a screen with an ambience wants it and no melody, even before the audio is unlocked"; der echte Klang: Smoke stable.spec.js „stable ambience instead of music in every view; the menu tune is back after leaving")
+  keine Musik; die Stall-Atmosphäre ist zu hören (Regel 35; Nachweis: Unit-Tests `stable-help.test.js` „opening, "Got it" and closing never change the app screen, so its ambience stays", `stable-places.test.js` „opens the tips in the tips place in the view help and clears it when the view is left" und `audio-wiring.test.js` „a screen with an ambience wants it and no melody, even before the audio is unlocked"; der echte Klang: Smoke stable.spec.js „stable ambience instead of music; the menu tune is back after leaving")
 - [x] In der Übersicht aus dem Hauptmenü läuft die Menü-Melodie wie bisher, auch mit dem Umschalter
-  auf „Stall" (Regel 35, SRT-Regel 51; Nachweis: Unit-Tests `controls-help.test.js` (`music` ist wahr, der Umschalter verlässt den Bildschirm nicht) und `music-gate.test.js`; Smoke audio.spec.js „music in the menus, none in the free ride, the pause menu or its settings")
+  auf „Stall" (Regel 35, SRT-Regel 51; Nachweis: Unit-Tests `controls-help.test.js` (`music` ist wahr, der Umschalter verlässt den Bildschirm nicht) und `music-gate.test.js`; `menu.test.js` („wants the menu melody and no stable ambience“))
 - [x] „Verstanden" ist grün, und kein Button der Tipps ist rot. Der gewählte Wert jedes Umschalters
   ist nicht nur an der Farbe erkennbar (SRT-Regel 57; Nachweis: Smoke stable-help.spec.js und Smoke
   help.spec.js). (Nachweis: H15, M5; colors.spec.js; Ticket-Gate 2026-12-08 grün)

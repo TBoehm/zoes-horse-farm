@@ -160,7 +160,7 @@ bleiben nur Pixel, berechnetes CSS, echte Größen, Esc im Namensfeld und das Ne
 ### Aussehen und Name ändern
 - [x] In der Nahansicht jedes Pferdes öffnet „Aussehen/Name" eine Ansicht mit Name, Größe, Fellfarbe
   und Kopfabzeichen dieses Pferdes; die aktuellen Werte sind vorgewählt (Regel 11; Nachweis: Unit
-  `stable-screen.test.js` „opens in front of every box with the looks and the name of that horse",
+  `stable-screen-editor.test.js` „opens in front of every box with the looks and the name of that horse",
   `appearance-editor.test.js` „preselects the current size, coat and marking and shows the name").
 - [x] Zur Wahl stehen 2 Größen (Pferd, Pony), 7 Fellfarben (Fuchs, Brauner, Rappe, Schimmel,
   Schecke, Falbe, Palomino) und 4 Kopfabzeichen (keins, Stern, Blesse, Schnippe) (Regel 11;
@@ -200,7 +200,7 @@ bleiben nur Pixel, berechnetes CSS, echte Größen, Esc im Namensfeld und das Ne
   danach leere oder zu lange Eingabe wird nicht gespeichert: Das Pferd behält den letzten gültigen
   Namen, auch wenn das Kind danach „Zurück" bzw. „Weiter" tippt (Regel 11, SRT-Regel 43; Nachweis:
   Unit `horse-name.test.js`, `stable-service.test.js` „rejects %s and keeps the last name (A27)",
-  `stable-screen.test.js` „trims the name, takes 1 to 16 characters and keeps the last valid one …"
+  `stable-screen-editor.test.js` „trims the name, takes 1 to 16 characters and keeps the last valid one …"
   und „an invalid name at "Next" is not taken …").
 - [x] Jede Änderung an Name, Größe, Fellfarbe oder Abzeichen ist sofort gespeichert: Wird die Seite
   direkt danach neu geladen, hat das Pferd die geänderten Werte (Regeln 11, 32; Nachweis: Unit
@@ -208,13 +208,13 @@ bleiben nur Pixel, berechnetes CSS, echte Größen, Esc im Namensfeld und das Ne
   (A12, A16)", `stable-screen.test.js` (sofort gespeichert); Smoke stable-appearance.spec.js „a
   reload with the view open …" für das echte Neuladen der Seite).
 - [x] Alle vier Angaben lassen sich jederzeit wieder ändern, bei jedem Pferd, auch beim gewählten
-  Pferd und bei einem Pferd mit offenen Bedürfnissen (Regel 11; Nachweis: Unit `stable-screen.test.js` „saves all four entries at once on a horse with
+  Pferd und bei einem Pferd mit offenen Bedürfnissen (Regel 11; Nachweis: Unit `stable-screen-editor.test.js` „saves all four entries at once on a horse with
   open needs and on a pony", `stable-service.test.js` `renameHorse`/`setHorseAppearance`).
 
 ### Rückweg
 - [x] Aus der Nahansicht geöffnet, führt „Zurück" (am PC auch Esc) in die Nahansicht desselben
   Pferdes; das Pferd zeigt dort die zuletzt gewählten Werte (Regel 7; Nachweis: Unit
-  `stable-screen.test.js` „after a size choice and "Back" the close view shows the same box with the
+  `stable-screen-editor.test.js` „after a size choice and "Back" the close view shows the same box with the
   new size" und „"Escape" from the focused name field …", `stable-flow.test.js`).
 - [x] „Zurück" sieht aus wie im übrigen Spiel: hell mit Rahmen (Regel 7, SRT-Regel 57; Nachweis:
   Smoke stable-appearance.spec.js „"Back" is light with a border" (berechnetes CSS)).
@@ -226,7 +226,7 @@ Kontext).
 - [x] Direkt nach einem Einzug zeigt „Aussehen/Name" die Vorgaben dieser Box aus der Tabelle in
   Regel 27: Der Vorgabe-Name steht in der eingestellten Sprache im Namensfeld, Größe, Fellfarbe und
   Abzeichen sind vorgewählt, und das Pferd in der Box sieht so aus. Beispiel Box 2 auf Deutsch:
-  „Sonne", Pony, Palomino, Blesse (Regeln 26, 27; Nachweis: Unit `stable-screen.test.js` „shows the
+  „Sonne", Pony, Palomino, Blesse (Regeln 26, 27; Nachweis: Unit `stable-screen-editor.test.js` „shows the
   defaults of box 2 with only "Next" and no "Back"", `stable-service.test.js` „moveIn gives the box its
   default horse in the basic state (A42)").
 - [x] Das Kind kann dort alle vier Angaben ändern, mit denselben Regeln wie aus der Nahansicht
@@ -238,7 +238,7 @@ Kontext).
   readable text" (berechnetes CSS)).
 - [x] Am PC wirkt Esc dort wie „Weiter", auch wenn das Namensfeld gerade den Fokus hat (Regel 26;
   Nachweis: Smoke stable-appearance.spec.js „Escape acts like "Next", also from the name field" (echte
-  Taste im fokussierten Feld); Unit `stable-screen.test.js` „Escape acts like "Next" …",
+  Taste im fokussierten Feld); Unit `stable-screen-editor.test.js` „Escape acts like "Next" …",
   `stable-flow.test.js` „back in the editor after a move-in works like editorDone").
 - [x] „Weiter" übernimmt die angezeigten Werte: Das Pferd hat danach im Stall den Namen, die Größe,
   die Fellfarbe und das Abzeichen, die zuletzt angezeigt waren (Regel 26; Nachweis: Unit
@@ -246,7 +246,7 @@ Kontext).
 - [x] Steht beim Tipp auf „Weiter" eine ungültige Eingabe im Namensfeld (leer oder zu lang), wird
   sie nicht übernommen: Es gilt der letzte gültige Name des Pferdes (ohne gültige Eingabe davor ist
   das der Vorgabe-Name), und „Weiter" schließt „Aussehen/Name" trotzdem (Regel 26, SRT-Regel 43;
-  Nachweis: Unit `stable-screen.test.js` „an invalid name at "Next" is not taken …" und „… after a
+  Nachweis: Unit `stable-screen-editor.test.js` „an invalid name at "Next" is not taken …" und „… after a
   valid one …").
 - [x] Wird die Seite neu geladen, während „Aussehen/Name" nach einem Einzug offen ist, steht das
   Pferd beim nächsten Öffnen des Stalls in seiner Box, mit den zuletzt gewählten Werten (ohne
@@ -256,24 +256,24 @@ Kontext).
   longer pending (A42)").
 - [x] Öffnet das Kind „Aussehen/Name" später aus der Nahansicht dieses Pferdes, gibt es wieder
   „Zurück" statt „Weiter", und alle vier Angaben sind weiter änderbar (Regeln 7, 26; Nachweis: Unit
-  `stable-screen.test.js` „later from the close view there is "Back" again and everything can be
+  `stable-screen-editor.test.js` „later from the close view there is "Back" again and everything can be
   changed", `stable-flow.test.js` „openEditor opens the editor in edit mode in front of the same
   box").
 
 ### Vorgabe-Name
 - [x] Lässt das Kind den Vorgabe-Namen unverändert, gilt er nicht als eigener Name: Nach einem
   Sprachwechsel heißt das Pferd wie der Vorgabe-Name der neuen Sprache. Beispiel Box 2: aus „Sonne"
-  wird „Sunny" (Regeln 26, 27; Nachweis: Unit `stable-screen.test.js` „an open editor shows the
+  wird „Sunny" (Regeln 26, 27; Nachweis: Unit `stable-screen-editor.test.js` „an open editor shows the
   unchanged default name in the new language; an own name stays").
 - [x] Gibt das Kind genau den Vorgabe-Namen der eingestellten Sprache ein, zählt das ebenfalls nicht
   als eigener Name; der Name folgt weiter der Sprache (Regel 27; Nachweis: Unit `stable-service.test.js` „typing the
-  default name means "no own name" (A25)", `stable-screen.test.js` „the name that equals the default
+  default name means "no own name" (A25)", `stable-screen-editor.test.js` „the name that equals the default
   name of the language is no own name (all eight boxes)").
 - [x] Ein Name, der sich vom Vorgabe-Namen der eingestellten Sprache unterscheidet, ist ein eigener
-  Name und bleibt bei einem Sprachwechsel unverändert (Regel 27; Nachweis: Unit `stable-screen.test.js` „the default
+  Name und bleibt bei einem Sprachwechsel unverändert (Regel 27; Nachweis: Unit `stable-screen-editor.test.js` „the default
   names follow the language and an own name stays").
 - [x] Das gilt für die Pferde aller 8 Boxen, beim Startpferd mit dem Vorgabe-Namen „Blitz" bzw.
-  „Flash" (Regel 27, SRT-Regel 43; Nachweis: Unit `stable-screen.test.js` „the start horse without an
+  „Flash" (Regel 27, SRT-Regel 43; Nachweis: Unit `stable-screen-editor.test.js` „the start horse without an
   own name is Flash in English and Blitz in German …", `i18n/stable.test.js` „the default names of the
   eight boxes").
 
@@ -288,13 +288,13 @@ Kontext).
 - [x] Jeder Wahl-Button ist auch bei 568 × 320 Pixeln erreichbar, höchstens durch Scrollen der Liste
   (Regeln 11, 36; Nachweis: Smoke stable-appearance.spec.js bei 568 × 320).
 - [x] Die Bezeichnungen der Größen und „Weiter" erscheinen in der eingestellten Sprache, auf Deutsch
-  und auf Englisch (Regel 11, SRT-Regel 6; Nachweis: Unit `stable-screen.test.js` „shows sizes and
+  und auf Englisch (Regel 11, SRT-Regel 6; Nachweis: Unit `stable-screen-editor.test.js` „shows sizes and
   "Next" in German and English, also when the language changes while open", `i18n/stable.test.js`).
 
 ## Nachweise
 Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spec.js`, Unit =
 `src/adapters/ui/screens/stable/appearance-editor.test.js` bzw. `src/application/horse-service.test.js`).
-- Aussehen und Name ändern: Vorwahl, 2/7/4 Wahlmöglichkeiten: Unit `stable-screen.test.js` „opens in
+- Aussehen und Name ändern: Vorwahl, 2/7/4 Wahlmöglichkeiten: Unit `stable-screen-editor.test.js` „opens in
   front of every box …" + „appearance editor (version "edit")", `appearanceOptions`.
 - Pony kleiner, Pferd wieder groß: Unit `stable-scene.test.js` „draws the pony clearly smaller …";
   ganzes Pferd sichtbar: Smoke „Look/Name at 640 x 400 / 568 x 320".
@@ -309,7 +309,7 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
   `stable-save.test.js` und Smoke „a reload with the view open …".
 - Rückweg: Unit `stable-screen.test.js` + `stable-flow.test.js`; „Zurück" hell mit Rahmen: Smoke
   „"Back" is light with a border".
-- Nach einem Einzug: Unit `stable-screen.test.js` („the editor after a move-in") + „version
+- Nach einem Einzug: Unit `stable-screen-editor.test.js` („the editor after a move-in") + „version
   "afterMoveIn""; „Weiter" grün: Smoke „"Next" is green with a readable text"; Esc im Namensfeld:
   Smoke „Escape acts like "Next" …"; Neuladen: Smoke „a reload with the view open …".
 - Vorgabe-Name: Unit `stable-screen.test.js` (Sprachwechsel, alle 8 Boxen, Startpferd),

@@ -854,8 +854,8 @@ Sprache und Grenzfälle:
   (Nachweis: Unit-Tests i18n/stable.test.js („de and en have the same keys“, „the buttons and the editor title read as the child sees them in each language“) und i18n.test.js, `stable-screen.test.js` („German labels from the start…“, „a language change updates the signs and the buttons“); Gate full grün.)
 - [x] Kann das Gerät oder der Browser kein 3D darstellen, erscheint wie bisher beim App-Start der
   Hinweis statt der ganzen App; der Stall ist dann nicht erreichbar, wie im Grenzfall „Kein 3D
-  möglich" beschrieben (SRT-Regel 7; Nachweis: Smoke app.spec.js und Unit-Test `notices.test.js`).
-  (Nachweis: Smoke app.spec.js „without WebGL only the notice appears instead of the app“ (die Entscheidung liegt in `main.js`), Unit-Test `notices.test.js` („renderNo3dNotice (rule 7)“); Gate full grün.)
+  möglich" beschrieben (SRT-Regel 7; Nachweis: Unit-Tests `main.test.js` und `notices.test.js`).
+  (Nachweis: Unit-Test `main.test.js` („start without WebGL (rule 7)“: „shows only the "no 3D" notice and no menu“; die Entscheidung liegt in `main.js`), Unit-Test `notices.test.js` („renderNo3dNotice (rule 7)“); Gate full grün.)
 
 ## Offene Punkte
 Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):

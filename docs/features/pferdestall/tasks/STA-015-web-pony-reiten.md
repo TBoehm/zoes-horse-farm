@@ -176,8 +176,7 @@ Zaun, rückwärts am Hindernis und in beiden Kameras, die dem PR beigelegt werde
   SRT-Regel 13).
   (Nachweis: `src/adapters/view3d/camera.test.js` „default camera (A10)“: Tier, Sattelzeug und Reiter
   bei 4:3 und 16:9 ganz im Bild, Steilsprung 12 m voraus sichtbar, obere Stange beim Pony so
-  sichtbar wie beim Pferd; `camera-math.test.js` `followFraming`; Smoke „the follow camera sits
-  lower for the pony“)
+  sichtbar wie beim Pferd; `camera-math.test.js` `followFraming`; `camera.test.js` („setSize“: „frames the horse as before; the pony lower by the framing of followFraming“))
 - [x] Die Reiter-Sicht zeigt beim Pony den Blick zwischen den Ohren des Ponys aus der tieferen
   Sitzhöhe. Die Kamera steckt nicht in Kopf, Hals oder Mähne, und das nächste Hindernis ist zu sehen
   (Regel 12, SRT-Regel 14).

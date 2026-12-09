@@ -146,7 +146,7 @@ Architektur.
   Einblendung, keine Zeile in der Ergebnisanzeige und kein Zeichen am Menüeintrag „Stall". Das Pferd
   zieht beim nächsten Öffnen des Stalls ein (Regeln 25, 26; Nachweis: Unit-Test
   `stable-service.test.js` („a second call finds nothing new and saves nothing (A41)"),
-  `courses/screens.test.js` („shows no list without new horses …") und `menu.test.js` („the entry
+  `courses/results-new-horses.test.js` („shows no list without new horses …") und `menu.test.js` („the entry
   "stable" carries the mark while a move-in is pending")).
 - [x] Stehen beim Öffnen des Stalls Einzüge an, finden alle vor dem Ziel des Einstiegs statt,
   nacheinander in Reihenfolge der Box-Nummer. Das gilt für alle drei Einstiege: Hauptmenü, „Zum

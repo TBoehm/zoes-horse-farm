@@ -221,7 +221,7 @@ woher ihre Daten kommen.
 - [x] Kann der Browser nicht speichern, wirken alle Änderungen am Stall in der laufenden Sitzung
   weiter. Das Spiel bleibt bedienbar und zeigt den bekannten Hinweis einmal je Sitzung
   (SRT-Regel 46). (Nachweis: `stable-save.test.js` › „without a working storage the changes stay
-  in memory and the notice shows once (A18)"; `notices.test.js` › „shows a message that the "OK" button removes"; Smoke `app.spec.js` › „saving blocked …: notice once per session, app usable" (Hinweis nach echtem Neuladen nicht erneut)
+  in memory and the notice shows once (A18)"; `notices-rules.test.js` › „shows a message that the "OK" button removes"; Smoke `app.spec.js` › „saving blocked …: notice once per session, app usable" (Hinweis nach echtem Neuladen nicht erneut)
 
 ### Fehlerhafte Daten
 - [x] Sind die Stall-Daten teilweise unlesbar, startet das Spiel trotzdem. Lesbare Felder bleiben
@@ -247,12 +247,12 @@ woher ihre Daten kommen.
 ### Name
 - [x] Ein Pferd ohne eigenen Namen zeigt den Vorgabe-Namen seiner Box in der eingestellten Sprache.
   Nach einem Sprachwechsel zeigt es den Vorgabe-Namen der neuen Sprache (Regel 27). (Nachweis:
-  `stable-service.test.js` › „uses the name key of the box (A24)"; `register.test.js` › „shows the selected horse; its default name follows the language")
+  `stable-service.test.js` › „uses the name key of the box (A24)"; `greeting.test.js` › „shows the selected horse; its default name follows the language")
 - [x] Wird als Name genau der Vorgabe-Name der eingestellten Sprache eingegeben, zählt das nicht als
   eigener Name: Der Name folgt weiter der Sprache (Regel 27). (Nachweis: `stable-service.test.js` ›
   „typing the default name means "no own name" (A25)"; `horse-service.test.js` › „typing the
   language default name …"; `name-prompt.test.js` › „typing the language default name keeps it following the language (name stays empty)")
-- [x] Ein eigener Name bleibt bei einem Sprachwechsel unverändert (Regel 27). (Nachweis: `register.test.js` ›
+- [x] Ein eigener Name bleibt bei einem Sprachwechsel unverändert (Regel 27). (Nachweis: `greeting.test.js` ›
   „an own name of the selected horse stays in both languages")
 - [x] Ein ungültiger Name (nach Entfernen der Leerzeichen am Rand leer oder länger als 16 Zeichen)
   wird nicht gespeichert; es gilt der letzte gültige Name (Regel 11, SRT-Regel 43). (Nachweis:
@@ -261,9 +261,9 @@ woher ihre Daten kommen.
 
 ### Gewähltes Pferd in Menü und beim Reiten
 - [x] Die Begrüßung im Hauptmenü zeigt den Namen des gewählten Pferdes, auch wenn ein anderes Pferd
-  als das Startpferd gewählt ist (Regel 30). (Nachweis: `register.test.js` › „shows the selected horse; its default name follows the language", „an own name of the selected horse stays in both languages")
+  als das Startpferd gewählt ist (Regel 30). (Nachweis: `greeting.test.js` › „shows the selected horse; its default name follows the language", „an own name of the selected horse stays in both languages")
 - [x] Die Ergebnisanzeige zeigt den Namen des gewählten Pferdes, auch wenn ein anderes Pferd als
-  das Startpferd gewählt ist (Regel 30). (Nachweis: `courses/screens.test.js` › „names the horse that rode, not the selected one", „without a horse box it names the selected horse")
+  das Startpferd gewählt ist (Regel 30). (Nachweis: `courses/screens-flow.test.js` › „names the horse that rode, not the selected one", „without a horse box it names the selected horse")
 - [x] „Parcours" und „Freier Modus" im Hauptmenü reiten mit Fellfarbe und Kopfabzeichen des
   gewählten Pferdes (Regel 30). (Nachweis: `ride-screen.test.js` › „free: the grey horse of box 4 and the black horse of box 3 are shown",
   „course: the grey horse of box 4 and the black horse of box 3 are shown";

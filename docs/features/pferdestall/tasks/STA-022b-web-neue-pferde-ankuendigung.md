@@ -305,7 +305,7 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 - [x] Wird eine Einzugs-Bedingung mit einem beendeten Ritt erfüllt (Parcours 1, 3 oder 5 beendet,
   oder 3 bzw. 6 Auszeichnungen durch eine Auszeichnung „bei Rittende"), kündigt die Ergebnisanzeige
   dieses Ritts das neue Pferd an (Regeln 25, 26; Nachweis: Unit-Test `ride-session.test.js`
-  („ride-end badges and the course together are reported in one list") und `courses/screens.test.js`
+  („ride-end badges and the course together are reported in one list") und `courses/results-new-horses.test.js`
   („shows one line per new horse with the announcement text, no name, no number"); im echten Ritt:
   Smoke „S1 a course ride: the toast comes after the badge, the ride goes on, the result has one
   line and the menu a mark").
@@ -333,11 +333,11 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   not reported again at the end of the ride")).
 - [x] Werden mit demselben Ritt zwei Bedingungen erfüllt, kündigt die Ergebnisanzeige beide neuen
   Pferde an (Regeln 25, 26; Nachweis: Unit-Test `ride-session.test.js` („ride-end badges and the
-  course together are reported in one list") und `courses/screens.test.js` („shows one line per new
+  course together are reported in one list") und `courses/results-new-horses.test.js` („shows one line per new
   horse with the announcement text, no name, no number")).
 - [x] Eine schon früher erfüllte Bedingung wird nicht noch einmal angekündigt, z. B. wenn Parcours 1
   ein weiteres Mal beendet wird (Regel 25; Nachweis: Unit-Test `stable-service.test.js` („a second
-  call finds nothing new and saves nothing (A41)") und `courses/screens.test.js` („shows no list
+  call finds nothing new and saves nothing (A41)") und `courses/results-new-horses.test.js` („shows no list
   without new horses (an empty list, or none given)")).
 - [x] Erreicht der Versorgt-Zähler durch eine Versorgung 5 bzw. 15, erscheint im Stall eine kurze
   Einblendung für das neue Pferd (Regeln 24, 26; Nachweis: Unit-Test `stable-service.test.js`
@@ -355,7 +355,7 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
 - [x] Die Ankündigung nennt weder den Namen des Pferdes noch seine Box. Auf Deutsch lautet sie „Ein
   neues Pferd zieht in deinen Stall ein!". Das gilt für die Zeile in der Ergebnisanzeige, die
   Einblendung beim Reiten und die Einblendung im Stall (Regel 26; Nachweis: Unit-Test
-  `courses/screens.test.js` („shows one line per new horse with the announcement text, no name, no
+  `courses/results-new-horses.test.js` („shows one line per new horse with the announcement text, no name, no
   number", „shows the line in German as well"), `announce-toast.test.js` („the new-horse toast says
   the announcement text and carries no name or box number") und `i18n/stable.test.js`).
 - [x] Solange mindestens ein Einzug ansteht, trägt der Menüeintrag „Stall" im Hauptmenü ein kleines
@@ -373,7 +373,7 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   Mal startet, gibt es keine eigene Ankündigung: keine Einblendung und keine Zeile in einer
   Ergebnisanzeige. Der Menüeintrag „Stall" trägt das Zeichen (Regeln 25, 26; Nachweis: Unit-Test
   `stable-service.test.js` („a second call finds nothing new and saves nothing (A41)"),
-  `courses/screens.test.js` („shows no list without new horses (an empty list, or none given)") und
+  `courses/results-new-horses.test.js` („shows no list without new horses (an empty list, or none given)") und
   `menu.test.js` („the entry "stable" carries the mark while a move-in is pending")).
 - [x] Das gilt für einen Spielstand aus der Zeit vor dem Stall und ebenso für Bedingungen, die mit
   der Zwischenversion ohne sichtbaren Stall oder mit Release 2 (ohne Ankündigung, STA-022a) erfüllt

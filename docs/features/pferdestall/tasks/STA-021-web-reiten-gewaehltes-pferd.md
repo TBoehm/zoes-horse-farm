@@ -258,7 +258,7 @@ Bildschirmfotos kommen nur zusätzlich dazu.
   gibt keine Pflicht-Pflege davor und keinen Hinweis, das Pferd erst zu versorgen (Regeln 15, 16;
   Nachweis: Unit-Tests `stable-hud.test.js` „close: a selection that reports "not available" is greyed out; pet, looks and ride never" und `stable-flow.test.js` „openRide selects the box and opens the choice"; Smoke stable-ride.spec.js für das ganze Pferd in der Wahl).
 - [x] In der Wahl läuft keine Musik; die Stall-Atmosphäre ist weiter zu hören (Regeln 28, 35;
-  Nachweis: Unit-Tests `audio-wiring.test.js` „a screen with an ambience wants it and no melody, even before the audio is unlocked" und `stable-places.test.js`; Smoke stable.spec.js „stable ambience instead of music in every view; the menu tune is back after leaving").
+  Nachweis: Unit-Tests `audio-wiring.test.js` „a screen with an ambience wants it and no melody, even before the audio is unlocked" und `stable-places.test.js`; Smoke stable.spec.js „stable ambience instead of music; the menu tune is back after leaving").
 
 ### Decke und Sattel
 - [x] Trägt das Pferd eine Decke, ist sie vom Beginn des Sattelns an nicht zu sehen, solange das
@@ -279,7 +279,7 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 
 ### „Zurück" aus der Wahl
 - [x] „Zurück" (am PC auch Esc) aus der Wahl führt in die Nahansicht dieses Pferdes. Das Pferd steht
-  dort wieder ohne Sattel und bleibt das gewählte Pferd (Regeln 7, 28; Nachweis: Unit-Test `stable-flow.test.js` „back returns to the close view without effects"; Smoke stable-ride.spec.js (Esc) und Smoke stable.spec.js „opens the ride choice with only "Back"; Back and Escape return to the close view of the same horse").
+  dort wieder ohne Sattel und bleibt das gewählte Pferd (Regeln 7, 28; Nachweis: Unit-Test `stable-flow.test.js` „back returns to the close view without effects"; Smoke stable-ride.spec.js (Esc) und Unit-Test `stable-screen.test.js` („the ride choice opens with only Back; Back and Escape return to the same horse“)).
 - [x] Tippt das Kind „Zurück", während das Pferd noch gesattelt wird, endet das Satteln sofort: Die
   Nahansicht zeigt das Pferd ganz ohne Sattel und Zaum, nicht halb gesattelt (Regel 28; Nachweis:
   Smoke stable-ride.spec.js).
@@ -291,7 +291,7 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 - [x] „Freier Modus" in der Wahl startet den freien Modus mit diesem Pferd: Auf dem Reitplatz steht
   es mit seiner Größe, seiner Fellfarbe und seinem Abzeichen (Regeln 28, 30; Nachweis: Unit-Test `ride-choice.test.js` „resets the saddle, remembers the origin, then leaves (free)"; Smoke stable-ride.spec.js für das 3D-Pferd auf dem Reitplatz).
 - [x] „Parcours" in der Wahl öffnet die bekannte Parcours-Auswahl. Dort läuft die Menü-Melodie; die
-  Stall-Atmosphäre ist dort nicht zu hören (Regeln 28, 35; Nachweis: Unit-Tests `courses/screens.test.js` „wants the menu melody and no ambience" und `audio-wiring.test.js` „a later screen with music replaces the ambience by the melody"; Smoke stable-ride.spec.js für den Weg und audio.spec.js „music in the menus, none in the free ride, the pause menu or its settings").
+  Stall-Atmosphäre ist dort nicht zu hören (Regeln 28, 35; Nachweis: Unit-Tests `courses/screens.test.js` „wants the menu melody and no ambience" und `audio-wiring.test.js` „a later screen with music replaces the ambience by the melody"; Smoke stable-ride.spec.js für den Weg und `courses/screens-rules.test.js` („wants the menu music and no stable ambience“)).
 - [x] Ein Parcours, der nach der Wahl in der Parcours-Auswahl gestartet wird, wird mit diesem Pferd
   geritten, im Vorstart und im Ritt (Regeln 28, 30; Nachweis: Unit-Tests `ride-session.test.js` (horseSize aus dem Speicher); Smoke stable-ride.spec.js für das 3D-Pferd im Vorstart und im Ritt).
 - [x] Tippt das Kind in der Wahl auf „Freier Modus" oder „Parcours", deckt der Schleier das Bild
@@ -318,7 +318,7 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 - [x] Wurde die Parcours-Auswahl über „Parcours" im Hauptmenü geöffnet, führt „Zurück" wie bisher
   ins Hauptmenü (Regel 28; Nachweis: Unit-Tests `ride-origin.test.js` „without leftStable the course selection leads back to the menu" und `courses/screens.test.js`; Smoke courses.spec.js › „course selection, pre-start, Go, HUD chips, pause, back to the menu").
 - [x] „Zum Menü" führt immer ins Hauptmenü, auch wenn der Stall über die Wahl verlassen wurde (Regel
-  28; Nachweis: Unit-Tests `free-mode.test.js` (quitScreen menu, quitLabelKey `pause.toMenu`), `ride-choice.test.js` „resets the saddle, remembers the origin, then leaves (free)" und `i18n/stable.test.js` „ride choice, results and pause texts (STA-021)"; Smoke ride.spec.js „pause menu: restart puts the horse back, "to menu" leaves, settings keep the pause").
+  28; Nachweis: Unit-Tests `free-mode.test.js` (quitScreen menu, quitLabelKey `pause.toMenu`), `ride-choice.test.js` „resets the saddle, remembers the origin, then leaves (free)" und `i18n/stable.test.js` „ride choice, results and pause texts (STA-021)"; Smoke ride.spec.js „pause menu: settings keep the pause, "to menu" leaves").
 
 ### „Zum Stall"
 - [x] Die Ergebnisanzeige bietet zusätzlich zu „Nochmal", „Nächster Parcours" (falls freigeschaltet)
@@ -332,10 +332,10 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 - [x] Im Pausemenü zählt „Zum Stall" vor dem Ziel als Abbruch ohne Wertung, wie „Zur Auswahl": keine
   Sterne, keine Bestleistung, keine Freischaltung, kein Zählen als gerittener Parcours, keine
   Auszeichnungen „bei Rittende". Schon gezählte Sprünge bleiben gezählt (Regel 29, SRT-Regel 40;
-  Nachweis: Unit-Tests `ride-session.test.js` „counts a jump at once, saves it and announces the first-jump badge" und „course ride with the real course mode" („does not finish or save anything on the way"), `progress-service.test.js`; Smoke courses.spec.js „after crossing the start line and a first jump: no credit, but the jump counts; the HUD shows mm:ss,hh" und Smoke stable-ride.spec.js für den Weg „Zum Stall" im Parcours-Ritt).
+  Nachweis: Unit-Tests `ride-session.test.js` „counts a jump at once, saves it and announces the first-jump badge" und „course ride with the real course mode" („does not finish or save anything on the way"), `progress-service.test.js`; `ride-session.test.js` („abort without credit (rules 40, 49)“: „gives no credit for a ride that was left after the start and a jump“) und `course-hud.test.js` („riding: the time chip shows mm:ss,hh and the faults chip is shown“); Smoke stable-ride.spec.js für den Weg „Zum Stall" im Parcours-Ritt).
 - [x] „Nochmal", „Nächster Parcours", „Zur Auswahl", „Weiter", „Neu starten", Einstellungen und
   Bedienungs-Tipps verhalten sich in Ergebnisanzeige und Pausemenü wie bisher (SRT-Regeln 35, 38,
-  39; Nachweis: Unit-Tests `courses/screens.test.js` › „shows name, time, penalty points as count x points and the buttons (English)", `ride-screen.test.js` › „restart puts the horse back at the start pose and continues", „"To menu" leaves for the menu; settings and help are pushed over the pause").
+  39; Nachweis: Unit-Tests `courses/screens-flow.test.js` › „shows name, time, penalty points as count x points and the buttons (English)", `ride-screen.test.js` › „restart puts the horse back at the start pose and continues", „"To menu" leaves for the menu; settings and help are pushed over the pause").
 
 ### Reiten über das Hauptmenü
 - [x] „Parcours" und „Freier Modus" im Hauptmenü reiten mit dem gewählten Pferd, also mit dem Pferd,
@@ -346,14 +346,14 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 
 ### Pferdename
 - [x] Die Ergebnisanzeige zeigt an der bisherigen Stelle den Namen des Pferdes, mit dem der Ritt
-  geritten wurde (das gewählte Pferd) (Regel 30, SRT-Regel 35; Nachweis: Unit-Test `courses/screens.test.js` › „names the horse that rode, not the selected one", „without a horse box it names the selected horse").
+  geritten wurde (das gewählte Pferd) (Regel 30, SRT-Regel 35; Nachweis: Unit-Test `courses/screens-flow.test.js` › „names the horse that rode, not the selected one", „without a horse box it names the selected horse").
 - [x] Die Parcours-Auswahl zeigt zu jeder Bestleistung den Namen des Pferdes, mit dem sie geritten
   wurde (Regel 31; Nachweis: Unit-Test `courses/screens.test.js` › „names the horse of the best result; none without a result").
 - [x] Es ist immer der aktuelle Name: Wird das Pferd im Stall umbenannt, zeigt die Parcours-Auswahl
   danach bei seinen Bestleistungen den neuen Namen. Ein Vorgabe-Name erscheint in der eingestellten
   Sprache (Regeln 27, 31; Nachweis: Unit-Tests `courses/screens.test.js` „names the horse of the best result: an own name stays, in both languages" und „a horse without an own name shows its default name, which follows the language", `course-catalog.test.js` „shows the current name when the horse was renamed afterwards").
 - [x] Bei einer Bestleistung aus der Zeit vor dem Stall steht der Name des Startpferdes (Regel 31;
-  Nachweis: Unit-Test `courses/screens.test.js` › „a best result without a horse box names the start horse").
+  Nachweis: Unit-Test `courses/screens-flow.test.js` › „a best result without a horse box names the start horse").
 - [x] Ein Parcours ohne Bestleistung zeigt keinen Pferdenamen (Regel 31, SRT-Regel 55; Nachweis:
   Unit-Test `courses/screens.test.js` › „names the horse of the best result; none without a result").
 

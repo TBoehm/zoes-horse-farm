@@ -315,7 +315,7 @@ Reiten unverändert:
   src/adapters/view3d/horse/* und die Speicher-Abschätzung in src/adapters/view3d/quality.js
   unverändert; src/adapters/view3d/arena-scene.js baut Welt und Pferd wie zuvor engine.js)
 - [x] „Mein Pferd" zeigt das Pferd in der Vorschau wie vor diesem Ticket (SRT-Regel 43). (Nachweis:
-  tests/smoke/profile.spec.js › my horse (Vorschau mit Bildprobe) unverändert und grün;
+  tests/smoke/profile.spec.js › my horse (Vorschau mit Bildprobe) unverändert und grün (Hinweis 2026-12-09: „Mein Pferd" und dieser Smoke-Test entfielen mit STA-016a; die Pferde-Ansicht mit Bildprobe prüft heute tests/smoke/stable.spec.js › "Look/Name" › a change of the coat shows on the horse in the box at once);
   src/adapters/ui gegenüber c13700f unverändert; src/adapters/view3d/arena-scene.test.js › exposes
   the world and the horse, and the horse hangs in the scene)
 - [x] Für das Kind ändert sich nichts Sichtbares: Das Hauptmenü hat dieselben Einträge wie bisher,

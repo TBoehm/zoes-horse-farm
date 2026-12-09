@@ -205,26 +205,26 @@ Streicheln:
 Rahmen der Auswahlen:
 - [x] Ist der Inhalt einer Auswahl verfügbar, öffnet ihr Button die Auswahl. Eine offene Auswahl
   ersetzt die sieben Buttons und die Pfeile durch ihre eigenen Buttons und „Zurück"; es ist immer
-  höchstens eine Auswahl offen (Regel 6; Nachweis: Unit `stable-screen.test.js` „a selection replaces the
+  höchstens eine Auswahl offen (Regel 6; Nachweis: Unit `stable-screen-editor.test.js` „a selection replaces the
   seven buttons, the arrows and the tips; the hand is held after opening“, `selections.test.js`,
   `stable-hud.test.js`).
 - [x] Auch bei offener Auswahl ist die Vorderwand der Box ausgeblendet: Das ganze Pferd bis zu den
-  Hufen, die Krippe und die Tränke sind frei zu sehen (Regel 6; Nachweis: Unit `stable-screen.test.js`
+  Hufen, die Krippe und die Tränke sind frei zu sehen (Regel 6; Nachweis: Unit `stable-screen-editor.test.js`
   „with a selection open the front of the box is cut away …“, `stable-layout.test.js` „1024 x 768
   selection“, `stable-hud.test.js` `layoutViewOf`, `stable-scene.test.js` (S2, S4)).
 - [x] Solange eine Auswahl offen ist, sind die Pfeil-Buttons nicht zu sehen, und die Pfeiltasten
-  bewirken nichts (Regel 6; Nachweis: Unit `stable-screen.test.js` „the arrows do nothing with a
+  bewirken nichts (Regel 6; Nachweis: Unit `stable-screen-editor.test.js` „the arrows do nothing with a
   selection open …“, `stable-flow.test.js`; Smoke stable-selections.spec.js „R3, R4 …“ mit der echten
   Tastatur).
 - [x] „Zurück" führt aus jeder Auswahl in die Nahansicht; am PC wirkt Esc bei offener Auswahl wie
-  „Zurück" (Regel 7; Nachweis: Unit `stable-screen.test.js` „the arrows do nothing with a selection
+  „Zurück" (Regel 7; Nachweis: Unit `stable-screen-editor.test.js` „the arrows do nothing with a selection
   open; Back and Escape close it with the hand held again“; Smoke stable-selections.spec.js „R3, R4 …“
   mit der echten Esc-Taste).
 - [x] Die Hand ist gewählt, wenn eine Auswahl geöffnet wird (bis das Kind dort etwas wählt) und wenn
   eine Auswahl geschlossen wird (Regel 20; Nachweis: Unit `stable-screen.test.js` (Feld held im Zustand), `stable-flow.test.js` „back
   closes the selection and puts the hand back“).
 - [x] Bei offener Auswahl läuft keine Musik; die leise Stall-Atmosphäre ist weiter zu hören (Regel
-  35; Nachweis: Unit `stable-screen.test.js` „asks for no music and the stable ambience“,
+  35; Nachweis: Unit `stable-screen-editor.test.js` „asks for no music and the stable ambience“,
   `audio-wiring.test.js`, `music-gate.test.js`).
 - [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist bei offener Auswahl kein Button verdeckt,
   abgeschnitten oder nur durch Scrollen erreichbar, und weder Buttons noch Name oder
@@ -258,18 +258,18 @@ Gemeinsamer Pflege-Weg:
 - [x] Nach jeder Pflege-Aktion zeigt der Stall ohne neues Öffnen den gespeicherten Stand: am Pferd,
   an Krippe und Tränke, an der Box und an den Bedürfnis-Symbolen der Nahansicht. Geprüft mit einer
   vorgegebenen Pflege-Aktion, die den Spielstand ändert (Regeln 15, 21; Nachweis: Unit
-  `stable-screen.test.js` „feeding, grooming and mucking out change the needs, the box and the
+  `stable-screen-editor.test.js` „feeding, grooming and mucking out change the needs, the box and the
   save“; Smoke stable-selections.spec.js „W6 …“ mit echten Klicks ins Bild).
 - [x] Meldet eine Pflege-Aktion, dass sie das letzte offene Bedürfnis erfüllt hat, reagiert das
   Pferd sichtbar und hörbar zufrieden: Ohren entspannt, Schnauben, für einige Sekunden glänzendes
   Fell, Wiehern. Geprüft mit einer vorgegebenen Antwort der Pflege (Regel 17; Nachweis: Unit-Test
-  care-runner.test.js mit vorgegebener Antwort der Pflege und `stable-screen.test.js` „the satisfied
+  care-runner.test.js mit vorgegebener Antwort der Pflege und `stable-screen-editor.test.js` „the satisfied
   reaction follows the last need …“).
 - [x] Erfüllt der Start eines Ablaufs (Trockenführen, Abspritzen) das letzte offene Bedürfnis, kommt
   die zufriedene Reaktion nicht beim Start, sondern erst, wenn das Ende oder der Abbruch des Ablaufs
   gemeldet ist und das Pferd wieder in seiner Box steht. Geprüft mit einer vorgegebenen Antwort der
   Pflege (Regel 17; Nachweis: Unit-Test care-runner.test.js mit vorgegebener Antwort der Pflege und
-  `stable-screen.test.js` „after the wash the satisfied reaction comes only when the run is over
+  `stable-screen-editor.test.js` „after the wash the satisfied reaction comes only when the run is over
   (W8)“).
 - [x] Die zufriedene Reaktion lässt sich auch ohne Pflege-Aktion auslösen und sieht und klingt dann
   genauso wie nach einer Pflege-Aktion. Sie meldet ihr Ende, sobald ihre Bewegung vorbei ist.
@@ -312,23 +312,23 @@ Symbol am Zeiger:
 - [x] Kommt ein neuer Tipp, während das Symbol am Zeiger noch Striche ausführt, springt die Bewegung
   sofort zur neuen Stelle und beginnt dort; nichts wird aufgestaut. Geprüft mit einem Test-Inhalt
   für eine Auswahl (Regel 23; Nachweis: Unit `drag-ghost.test.js` „a second call 0.5 s into three
-  strokes reaches the new point within 0.3 s and lasts three legs again (G3)“, `stable-screen.test.js`
+  strokes reaches the new point within 0.3 s and lasts three legs again (G3)“, `stable-screen-editor.test.js`
   „a press in the picture ends a running stroke at once (G3)“).
 
 Absturzschutz bei offener Auswahl:
 - [x] Nach einer Wiederherstellung der 3D-Darstellung ist auch eine offene Auswahl wieder da und
-  bedienbar, mit derselben Box (Regel 10; Nachweis: Unit `stable-screen.test.js` „an open selection stays open and
+  bedienbar, mit derselben Box (Regel 10; Nachweis: Unit `stable-screen-editor.test.js` „an open selection stays open and
   works after the restore“).
 - [x] Geht die 3D-Darstellung verloren und kommt zurück, erfährt der Inhalt einer Auswahl von
   beidem. Von der Wiederherstellung erfährt er auch dann, wenn seine Auswahl inzwischen geschlossen
   ist, weil ein Ablauf durch den Verlust endete. Geprüft mit einem Test-Inhalt für eine Auswahl
-  (Regeln 10, 17; Nachweis: Unit `stable-screen.test.js` „a run that ends with the loss gives the
+  (Regeln 10, 17; Nachweis: Unit `stable-screen-editor.test.js` „a run that ends with the loss gives the
   satisfied reaction only after the restore“, `test-selection.test.js` „endRunOnLost sends back at the
   loss …“).
 - [x] Geht die 3D-Darstellung verloren, während ein Ablauf als laufend gemeldet ist, beendet der
   Stall ihn nicht von sich aus: Ansicht, Auswahl und Ablauf bleiben, bis der Inhalt der Auswahl das
   Ende verlangt. Geprüft mit einem Test-Inhalt für eine Auswahl (Regeln 10, 22; Nachweis: Unit
-  `stable-screen.test.js` „without endRunOnLost the loss changes nothing in the flow; the run ends by
+  `stable-screen-editor.test.js` „without endRunOnLost the loss changes nothing in the flow; the run ends by
   itself“).
 
 Körperstellen:
