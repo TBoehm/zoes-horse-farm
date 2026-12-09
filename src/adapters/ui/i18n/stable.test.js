@@ -132,6 +132,21 @@ describe('stable screen texts (STA-016a)', () => {
     expect([strings.de['menu.stable'], strings.en['menu.stable']]).toEqual(['Stall', 'Stable']);
   });
 
+  it('the buttons and the editor title read as the child sees them in each language', () => {
+    expect([
+      strings.de['stable.action.ride'],
+      strings.de['stable.action.pet'],
+      strings.de['stable.editor.title'],
+    ]).toEqual(['Reiten', 'Streicheln', 'Aussehen/Name']);
+    expect([
+      strings.en['stable.action.ride'],
+      strings.en['stable.action.pet'],
+      strings.en['stable.editor.title'],
+    ]).toEqual(['Ride', 'Pet', 'Look/Name']);
+    // the label of the back button comes from the shared texts
+    expect([all('de')['common.back'], all('en')['common.back']]).toEqual(['Zurück', 'Back']);
+  });
+
   it('has a text for each of the seven actions, four needs and three conditions', () => {
     for (const lang of ['de', 'en']) {
       for (const a of ACTIONS) expect(strings[lang][`stable.action.${a}`], a).toBeTruthy();
