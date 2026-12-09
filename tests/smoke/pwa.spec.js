@@ -176,8 +176,9 @@ test.describe('PWA', () => {
     );
 
   // Opens version A, lets its worker control the page, then makes version B available on the server
-  // and asks the browser for it (the app itself asks at start, on return and every 30 minutes).
-  async function openWithVersionB(browser) {
+  // (the app itself asks for it at start, on return and every 30 minutes). `beforeB` runs while the
+  // server still serves A, e.g. to open further tabs that must not find B at their own start.
+  async function openWithVersionB(browser, beforeB = async () => {}) {
     let root = 'dist';
     const server = await startServer(() => root);
     const url = `http://localhost:${server.address().port}/?testhooks`;
@@ -189,6 +190,7 @@ test.describe('PWA', () => {
     await page.reload(); // from now on the worker controls the page
     await page.locator('[data-screen="menu"]').waitFor();
     expect(await versionOf(page)).toBe('A');
+    await beforeB({ context, url });
     root = makeVersionB('dist');
     return { server, context, page, url };
   }
@@ -254,10 +256,14 @@ test.describe('PWA', () => {
   test('a second tab in a ride is not reloaded by the switch of the first and follows at its menu', async ({
     browser,
   }) => {
-    const { server, context, page, url } = await openWithVersionB(browser);
-    const second = await context.newPage();
-    await second.goto(url);
-    await second.locator('[data-screen="menu"]').waitFor();
+    let second;
+    const { server, context, page } = await openWithVersionB(browser, async ({ context, url }) => {
+      // opened while A is still served, so its own start-up check does not find B
+      second = await context.newPage();
+      await second.goto(url);
+      await second.locator('[data-screen="menu"]').waitFor();
+      await second.evaluate(() => navigator.serviceWorker.ready);
+    });
     expect(await versionOf(second)).toBe('A');
     await second.evaluate(() => {
       window.__controllerChanged = false;
