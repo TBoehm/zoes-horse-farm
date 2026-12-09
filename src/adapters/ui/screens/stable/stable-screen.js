@@ -220,6 +220,8 @@ export function createStableScreen(ctx, params = {}) {
     scene.setFocus(state.box, close ? 'close' : 'aisle', {
       viewRect: close ? layout.free : undefined,
       immediate: !focusedOnce,
+      // the editor shows a pony from the distance of a horse, so the size difference shows
+      cameraSize: state.view === 'editor' ? 'horse' : undefined,
     });
     focusedOnce = true;
     renderFps();

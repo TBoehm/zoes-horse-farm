@@ -1,74 +1,23 @@
 // The stable as a scene module of the engine (STA-012; see docs/specs/pferdestall/architecture.md,
 // "Stall-Szene" and "Engine: Szenen-Slots"): a straight aisle, eight boxes and a wash bay, bright,
-// without real-time shadows, everything made at run time. The switches of a box are:
+// without real-time shadows, everything made at run time. Reasons and details of the parts below are
+// in the mini-specs STA-012, STA-013a/b, STA-014a/b and STA-025a/b (docs/specs/pferdestall/).
 //
-//   setBoxState(box, 'dirty' | 'mucked' | 'clean', { animate })
-//   setSupplies(box, { hay, water }, { animate })   booleans, only the given fields change
-//   setFront(box, shown, { animate })                wood, bars and door of the front
-//   setDoor(box, open, { animate })                  independent of the front
+// Boxes (without `animate: true` a change shows at once; with it it runs in update(dt, camera)):
+//   setBoxState(box, 'dirty' | 'mucked' | 'clean', { animate })     setSupplies(box, { hay, water }, ...)
+//   setFront(box, shown, { animate })     setDoor(box, open, { animate })     boxInfo(box)
 //   burst('dust' | 'straw' | 'water', point, strength, { from })
-//   boxInfo(box)                                     { state, hay, water, front, door } (the targets)
-//
-// Without `animate: true` the change is shown at once. A transition runs in update(dt, camera)
-// (dt capped at 0.1 s). Defaults: clean, manger empty, little water, front shown, door closed.
-// `rng` is the seeded generator of the scene (see SCENES.stable); the stand-in textures of missing
-// files take seeds of their own, so no file changes the random course of the scene.
-//
-// Textures (STA-025a): `assets` ({ level, textures, failed }, the result of the preparation of the
-// slot) holds the free texture files of the level; every texture the plan of the level names
-// (stable-asset-plan.js) is such a file or, where it is missing, its built-in stand-in. A change of
-// the level shows the geometry of the new level at once and asks `loadTier(level)` for the files
-// (never rejects; the answer only swaps `map`).
-//
-//   debugState()     { assets: { requested, loaded, failed, pending } } (the test hook of STA-025)
-//
-// Horses and camera (STA-013a, docs/specs/pferdestall/STA-013a-stall-pferde-kamera.md):
-//
-//   setRoster(boxes, { animate })      StableView.boxes → horses, box states and supplies
-//   setFocus(box, 'aisle' | 'close', { viewRect, immediate })   the camera glides, the front of the
-//                                      shown box fades out in the close view
-//   onSettled(fn) → off                the camera arrived (at the end of the update)
-//   horse(box)                         the stable horse of the box or null
-//   play(kind, box, opts) → { done, cancel() }   kind: 'saddleUp' | 'dryWalk' | 'wash' | 'moveIn'
-//                                      (STA-013b; wash also gives onJet(fn), moveIn needs opts.appearance)
-//   anchors(box)                       { sign, door, manger, trough, bedding, mouth, pet, closeTarget }
-//   project(point)                     { x, y, visible } on the screen (CSS pixels from the top left)
-//   debugState({ bounds })             also: cameraMoving, runPlaying, run, horses (per horse also size,
-//                                      tier and, with `bounds: true`, the world box: skinned meshes make it costly), boxes
-//
-// The runs (STA-013b, docs/specs/pferdestall/STA-013b-stall-ablaeufe.md): `play` leads the horse along
-// the way of walk-path.js and takes the camera (followShot); `setFocus` during a run only changes the
-// view that comes after it, `setFocus(box, 'run')` is allowed for the box of the run and does nothing.
-// A veil (`stable-veil`, one instance in front of the camera, no program of its own) hides a cut.
-//
-// Hits (STA-014a, docs/specs/pferdestall/STA-014a-zeiger-box-treffer.md):
-//
-//   pick(ray, filter, { box, tool })   'box' → { kind: 'box', box } or null (pick-math.js: one cuboid
-//                                      per box, independent of view, horses and decoration); any
-//                                      other unknown filter throws
-//   pick, STA-014b (hit-volumes.js; docs/specs/pferdestall/STA-014b-koerperstellen-treffer.md):
-//                                      'spot', 'pet', 'horse', 'mouth', 'trough', 'bedding' → { kind,
-//                                      spot, box, point } or null, computed against capsules on the
-//                                      bones of the horse and cuboids of trough and bedding; the box
-//                                      is `box` (an explicit box is taken as it is, whatever the camera
-//                                      shows; in a run: null) or the one of the close view (null in
-//                                      the aisle and before the first setFocus: every filter gives null);
-//                                      `tool` (an id of TOOLS, unknown → throws) limits 'spot' to its
-//                                      spots; front, walls, manger and decoration never count
-//   spotPoints(box)                    { [spot]: point | null }: a point per spot where a tap meets
-//                                      exactly that spot (camera of the last update; null before the
-//                                      first update and in a free box)
-//   rayAt(x, y)                        { origin, direction } through a point of the canvas (CSS
-//                                      pixels from the top left) with the camera of the last
-//                                      update, direction a unit vector; null before the first update
-//
-// Decoration (STA-025b): the fixed things of decor-plan.js (decorParts(level)) are merged into the
-// meshes of their material (`stable-bales` for the bales, `stable-glow` for the additive light on
-// the floor and round the lamps; the rest in the meshes of the building). The halter, the hook and
-// the name board of every front are one instanced mesh, `stable-front-decor`, that follows the
-// front (hidden with it). `stable-dust` (motes of dust in the light of the entrance) is shown on
-// 'high' only; the other things follow the level by their priority (A on every level, B from
-// 'medium', C on 'high').
+// Horses and camera (STA-013a/b):
+//   setRoster(boxes, { animate })         StableView.boxes → horses, box states and supplies
+//   setFocus(box, 'aisle' | 'close', { viewRect, immediate, cameraSize })
+//   onSettled(fn) → off                   horse(box)        anchors(box)       project(point)
+//   play(kind, box, opts) → { done, cancel() }   'saddleUp' | 'dryWalk' | 'wash' (onJet) | 'moveIn'
+// Hits (STA-014a/b; pick-math.js, hit-volumes.js):
+//   pick(ray, filter, { box, tool })      'box' or 'spot' | 'pet' | 'horse' | 'mouth' | 'trough' | 'bedding'
+//   spotPoints(box)                       { [spot]: point | null }        rayAt(x, y)
+// Test hooks: debugState({ bounds }) (assets, camera, run, horses, boxes).
+// Decoration and textures (STA-025a/b): decor-plan.js, `assets` ({ level, textures, failed }) and
+// `rng` (the seeded generator of the scene, see SCENES.stable).
 import * as THREE from 'three';
 import { collectGpuObjects, releaseNow } from '../resilience.js';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
@@ -88,7 +37,14 @@ import {
   setTextureRepeat,
 } from './props.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
-import { CAMERA_FOV, aisleShot, closeShot, glidePose, glideSeconds } from './stable-camera.js';
+import {
+  CAMERA_FOV,
+  FULL_VIEW,
+  aisleShot,
+  closeShot,
+  glidePose,
+  glideSeconds,
+} from './stable-camera.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
 import {
   PICK_FILTERS,
@@ -204,7 +160,6 @@ const ZERO_VELOCITY = Object.freeze({
   position: Object.freeze({ x: 0, y: 0, z: 0 }),
   target: Object.freeze({ x: 0, y: 0, z: 0 }),
 });
-const FALLBACK_SIZE = Object.freeze({ width: 1280, height: 800 });
 
 /** Identity of a camera request; only the close shot depends on the size and the free area. */
 const focusKey = (mode, box, size, rect) =>
@@ -314,6 +269,7 @@ export function createStableScene(
       set: (pose) => (pose ? followCamera(pose) : endRunCamera()),
     },
     doorSeconds: TRANSITION_S.door,
+    reducedMotion,
   });
   // the veil of the cuts (STA-013b): one instance of a quad with colours with alpha; it is made like
   // the shadow spots (the same shader program), without depth test, and drawn last
@@ -527,7 +483,7 @@ export function createStableScene(
   const cam = {
     pose: START_POSE(),
     glide: null, // { from, to, t, seconds }
-    focus: null, // { box, mode, rect } of the last setFocus
+    focus: null, // { box, mode, rect, cameraSize } of the last setFocus
     key: null, // what the last setFocus asked for (the same request starts nothing new)
     arrivedPending: false,
     lastCamera: null,
@@ -537,7 +493,7 @@ export function createStableScene(
     const size = renderer.getSize?.(new THREE.Vector2());
     return size && size.x > 0 && size.y > 0
       ? { width: size.x, height: size.y }
-      : { ...FALLBACK_SIZE };
+      : { width: FULL_VIEW.width, height: FULL_VIEW.height };
   };
   const wholeView = () => {
     const { width, height } = viewSize();
@@ -568,10 +524,12 @@ export function createStableScene(
     ];
   }
 
-  function targetPose(box, mode, rect) {
+  /** The size the close shot is made for: the animal's own, or `cameraSize` when the caller fixes it. */
+  const shotSize = (box, cameraSize) => cameraSize ?? horses.horse(box)?.size ?? 'horse';
+
+  function targetPose(box, mode, rect, cameraSize = null) {
     if (mode === 'aisle') return aisleShot(STABLE_LAYOUT, box);
-    const size = horses.horse(box)?.size ?? 'horse';
-    return closeShot(STABLE_LAYOUT, box, size, rect);
+    return closeShot(STABLE_LAYOUT, box, shotSize(box, cameraSize), rect);
   }
 
   function arrive() {
@@ -608,7 +566,7 @@ export function createStableScene(
     const f = after;
     const mode = f.mode === 'close' && horses.horse(f.box) ? 'close' : 'aisle';
     return {
-      pose: targetPose(f.box, mode, f.rect),
+      pose: targetPose(f.box, mode, f.rect, f.cameraSize),
       cutBox: mode === 'close' ? f.box : null,
     };
   }
@@ -624,8 +582,8 @@ export function createStableScene(
     const mode = cutBox === null ? 'aisle' : 'close';
     followCamera(pose);
     cam.arrivedPending = true;
-    cam.focus = { box: after.box, mode, rect: after.rect };
-    const size = mode === 'close' ? (horses.horse(after.box)?.size ?? 'horse') : '-';
+    cam.focus = { box: after.box, mode, rect: after.rect, cameraSize: after.cameraSize };
+    const size = mode === 'close' ? shotSize(after.box, after.cameraSize) : '-';
     cam.key = focusKey(mode, after.box, size, after.rect);
     horses.setFocus(after.box);
     after = null;
@@ -760,17 +718,18 @@ export function createStableScene(
       if (!walkRunning() && f && f.mode === 'close') {
         const now = horses.horse(f.box);
         if (!now) api.setFocus(f.box, 'aisle');
-        else if (cam.key !== focusKey(f.mode, f.box, now.size, f.rect)) {
-          api.setFocus(f.box, 'close', { viewRect: f.rect });
+        else if (cam.key !== focusKey(f.mode, f.box, shotSize(f.box, f.cameraSize), f.rect)) {
+          api.setFocus(f.box, 'close', { viewRect: f.rect, cameraSize: f.cameraSize });
         }
       }
     },
     /**
      * The camera glides to the aisle shot or the close shot of `box` (a free box has no close
      * shot). `viewRect` is the free area of the screen (see stable-camera.js); without it the whole
-     * view counts. `immediate` puts the camera there at once.
+     * view counts. `immediate` puts the camera there at once. `cameraSize` ('horse') frames a pony
+     * from the distance of a horse (the appearance editor, so the size difference shows).
      */
-    setFocus(box, mode = 'aisle', { viewRect = null, immediate = false } = {}) {
+    setFocus(box, mode = 'aisle', { viewRect = null, immediate = false, cameraSize = null } = {}) {
       checkBox(box);
       if (mode === 'run') {
         // the focus of a run: only for the box that runs, and it changes nothing
@@ -781,19 +740,19 @@ export function createStableScene(
       if (mode === 'close' && !horses.horse(box)) throw new Error(`Box ${box} has no horse`);
       const rect = viewRect ?? wholeView();
       if (walkRunning()) {
-        after = { box, mode, rect }; // the camera stays with the horse; this is where it goes after
+        after = { box, mode, rect, cameraSize }; // the camera stays with the horse; this is where it goes after
         return;
       }
-      const size = mode === 'close' ? horses.horse(box).size : '-';
+      const size = mode === 'close' ? shotSize(box, cameraSize) : '-';
       // the aisle shot does not depend on the free area, so a resize must not start a glide
       const key = focusKey(mode, box, size, rect);
       if (key === cam.key && !immediate) return;
       const quick = reducedMotion();
       const animate = !quick && !immediate;
-      const to = targetPose(box, mode, rect);
+      const to = targetPose(box, mode, rect, cameraSize);
       horses.setFocus(box);
       cam.key = key;
-      cam.focus = { box, mode, rect };
+      cam.focus = { box, mode, rect, cameraSize };
       cutAway(box, mode, animate);
       if (immediate) {
         cam.glide = null;
@@ -831,7 +790,12 @@ export function createStableScene(
       const before = after;
       const f = cam.focus;
       const rect = f?.mode === 'close' ? f.rect : wholeView();
-      after = { box, mode: kind === 'moveIn' ? 'aisle' : 'close', rect };
+      after = {
+        box,
+        mode: kind === 'moveIn' ? 'aisle' : 'close',
+        rect,
+        cameraSize: f?.cameraSize ?? null,
+      };
       try {
         const handle = sequences.play(kind, box, opts);
         horses.setFocus(box);
@@ -861,7 +825,10 @@ export function createStableScene(
         },
         mouth: spots.mouth && plain(spots.mouth),
         pet: spots.pet && plain(spots.pet),
-        closeTarget: plain(targetPose(box, 'close', focus).target),
+        closeTarget: plain(
+          targetPose(box, 'close', focus, cam.focus?.box === box ? cam.focus.cameraSize : null)
+            .target,
+        ),
       };
     },
     /** A point on the screen with the camera of the last update (CSS pixels from the top left). */

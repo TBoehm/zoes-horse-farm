@@ -328,9 +328,13 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
   Kopf im Profil steht; „Aussehen/Name" setzt das Kopf-Ziel `camera`, die Bewegung kommt mit STA-011
   (Architektur R11). Optional für STA-011: Kriterium „Sichtlinie zur Stirn bei gedrehtem Kopf, jede
   Box, auch Box 1". Optik des Kopfbildes (einfache Zeichnung): Abnahme durch Zoe am Tablet.
-- Pony wirkt nach der Wahl durch die Kamerafahrt (STA-013a) im Bild fast so groß wie das Pferd; nur
+- ~~Pony wirkt nach der Wahl durch die Kamerafahrt (STA-013a) im Bild fast so groß wie das Pferd; nur
   gegenüber Krippe und Wand ist es klar kleiner. Für Zoes Tablet-Abnahme; bei Bedarf feste
-  Kameradistanz in „Aussehen/Name" (STA-013a/STA-015).
+  Kameradistanz in „Aussehen/Name" (STA-013a/STA-015).~~ entschieden 2026-12-09 (Product Owner): Das
+  Pony wird in „Aussehen/Name" aus der Kameradistanz des Pferdes gezeigt, damit der Größenunterschied
+  sichtbar ist; erledigt 2026-12-09 (Nachweis: stable-scene.test.js „frames a pony from the distance
+  of a horse with cameraSize "horse" (D2)“, stable-screen.test.js „the editor frames the animal from
+  the distance of a horse, the close view by its own size (D2)“)
 - Bei 568 × 320 Pixeln liegen fast alle Wahl-Buttons unter dem sichtbaren Rand, und kein Hinweis
   zeigt das Scrollen an (Liste von STA-016a, durch die Größen-Gruppe verschärft). Geschmacksfrage:
   halbe Reihe sichtbar lassen oder kleiner Pfeil „mehr unten".
