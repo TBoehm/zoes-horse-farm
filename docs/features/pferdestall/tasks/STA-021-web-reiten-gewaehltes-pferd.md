@@ -416,16 +416,20 @@ Zoes Tablet:
 - Symbole der Wahl (Fahne auf dem Grün, Sonne) sind klein bzw. blass; in der Wahl vergrößert (Werte im Anhang
   der Mini-Spec), hellere Symbolfarbe nur auf Zoes Tablet beurteilen. Auf dem Tablet (1024 × 768) sind die
   zwei Wahl-Buttons und ihre Beschriftung am kleinsten (Mindestgröße nach Regel 36 eingehalten, Werte im
-  Anhang); ob das genügt, beurteilt Zoe am Tablet.
-- Auf Handys im Querformat deckt „Parcours" nach dem ersten Tippen die Stelle, an der „Reiten" war; wer
+  Anhang); ob das genügt, beurteilt Zoe am Tablet. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Auf Handys im Querformat deckt „Parcours" nach dem ersten Tippen die Stelle, an der „Reiten" war; wer
   doppelt tippt, landet direkt in der Parcours-Auswahl. Prüfen auf Zoes Gerät; mögliche Lösung: Wahl so
-  anordnen, dass kein Wahl-Button die alte „Reiten"-Stelle überdeckt (Bedienung sofort muss bleiben).
+  anordnen, dass kein Wahl-Button die alte „Reiten"-Stelle überdeckt (Bedienung sofort muss bleiben).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-layout.test.js` „the place of the ride choice keeps away from the old "Ride" button“ (alle Testgrößen))
 - „Zurück" der Wahl: der deutsche Text „Zurück" ist im Button knapp (Messwerte im Anhang der Mini-Spec);
   Button und Text gehören zu STA-016a (`stable-hud.js`, nicht in diesem Ticket änderbar).
-- Ergebnisanzeige bei 1024 × 768: „Zum Stall" steht allein in einer zweiten Reihe unter den drei übrigen
-  Buttons (lesbar), sieht wie ein Rest aus.
-- Beschriftung „Wie möchtest du reiten?" (`stable.ride.title`) ist nur Bedienhilfe (`aria-label`); bei
-  Sprachwechsel mitten in der Wahl bleibt sie in der alten Sprache (im Stall nicht erreichbar).
+  Teilweise erledigt 2026-12-09: Der Button ist breiter als die Mindestgröße (`stable-layout.js`
+  `BACK_WIDTH`, Rand in `stable.css`; Test `stable-layout.test.js` prüft die Breite von mindestens
+  44 px und keine Überdeckung). Dass der Text „Zurück“ in der echten Schrift hineinpasst, belegt
+  kein Test (jsdom hat keine Schriftmaße); das prüft Zoe am Tablet. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Ergebnisanzeige bei 1024 × 768: „Zum Stall" steht allein in einer zweiten Reihe unter den drei übrigen
+  Buttons (lesbar), sieht wie ein Rest aus.~~ erledigt 2026-12-09 (Nachweis: `courses.css` vier Buttons zwei mal zwei ab 700 px Breite; Optik am Tablet nimmt Zoe ab)
+- ~~Beschriftung „Wie möchtest du reiten?" (`stable.ride.title`) ist nur Bedienhilfe (`aria-label`); bei
+  Sprachwechsel mitten in der Wahl bleibt sie in der alten Sprache (im Stall nicht erreichbar).~~ überholt 2026-12-09 (im Stall nicht erreichbar, die Sprache wechselt nur in den Einstellungen)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

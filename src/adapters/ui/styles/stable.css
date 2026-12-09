@@ -84,6 +84,14 @@
   touch-action: manipulation;
 }
 
+/* A tablet or larger: the cells are 80 px (stable-layout.js, same limit), the labels 13 px */
+@media (min-width: 900px) and (min-height: 650px), (min-width: 650px) and (min-height: 900px) {
+  .stable-btn {
+    font-size: 13px;
+    padding: 2px 2px;
+  }
+}
+
 .stable-btn:hover {
   background: var(--c-neutral-press);
 }
@@ -105,7 +113,7 @@
 .stable-btn-back {
   flex-direction: row;
   gap: 6px;
-  padding: 2px 10px;
+  padding: 2px 12px;
   font-size: 1rem;
 }
 
@@ -179,11 +187,20 @@
 }
 
 .stable-needs .stable-icon {
+  box-sizing: border-box;
   width: 20px;
   height: 20px;
   padding: 1px;
   background: rgba(255, 251, 243, 0.92);
   border-radius: 50%;
+}
+
+/* From 800 px width the row in the bar is 28 px high (stable-layout.js): bigger symbols */
+@media (min-width: 800px) {
+  .stable-needs .stable-icon {
+    width: 28px;
+    height: 28px;
+  }
 }
 
 .stable-fps {
@@ -221,7 +238,7 @@
 }
 
 .box-sign.is-free {
-  max-width: 180px;
+  max-width: 13em; /* in em like the text: a short condition never wraps on a big screen */
   background: rgba(255, 251, 243, 0.8);
 }
 
@@ -230,7 +247,9 @@
   overflow: visible;
   text-overflow: clip;
   white-space: normal;
-  overflow-wrap: anywhere;
+  /* only between words; a long word is hyphenated (the document has a lang) and not cut anywhere */
+  overflow-wrap: break-word;
+  hyphens: auto;
   text-align: center;
 }
 
@@ -261,7 +280,9 @@
   height: 46px;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  /* a light halo first (dark symbols stay visible on a dark coat), then the shadow */
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 2px #fff)
+    drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
 }
 
 .stable-ghost .stable-icon {
@@ -455,10 +476,13 @@
 
 /* chosen: pressed in (inset shadow, one step down) with an amber frame colour; the label stays */
 .stable-slot-strip[data-selection='groom'] > .stable-btn[aria-pressed='true'] {
-  background: var(--c-choice-on);
-  color: var(--c-choice-on-ink);
+  /* a neutral ground with an amber inner ring: the yellow sponge keeps its contrast */
+  background: var(--c-neutral-bg);
+  color: var(--c-neutral-ink);
   border-color: var(--c-choice-on-edge);
-  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 0 0 3px var(--c-choice-on),
+    inset 0 3px 6px rgba(0, 0, 0, 0.35);
   transform: translateY(2px);
 }
 
@@ -492,8 +516,8 @@
 .stable-slot-strip[data-selection='groom'] > .stable-btn[data-done='true']::after {
   content: '';
   position: absolute;
-  top: 3px;
-  right: 3px;
+  top: 1px;
+  right: 1px;
   box-sizing: border-box;
   width: 16px;
   height: 16px;
@@ -506,8 +530,8 @@
   content: '';
   position: absolute;
   z-index: 1;
-  top: 6px;
-  right: 8px;
+  top: 4px;
+  right: 6px;
   box-sizing: border-box;
   width: 5px;
   height: 9px;
@@ -524,7 +548,7 @@
   border-width: 4px;
   border-style: solid;
   background: var(--c-neutral-bg); /* not the accent: the straw symbol is gold, it would vanish */
-  box-shadow: inset 0 0 0 3px var(--c-accent);
+  box-shadow: inset 0 0 0 2px var(--c-accent); /* thin: the label never runs into the ring */
 }
 
 .stable-slot-strip[data-selection='box'] > .stable-btn[aria-pressed='true']::after {
@@ -713,7 +737,7 @@
     gap: 4px;
     padding: 1px 10px 1px 1px;
     border-radius: 14px;
-    font-size: 0.68rem;
+    font-size: 0.76rem;
     line-height: 1.1;
   }
   .new-horse .announce-icon {
@@ -736,14 +760,18 @@
 /* The mark at the menu entry "Stall": a light dot at the top right (the text is only for readers) */
 .btn-menu.has-mark {
   position: relative;
+  /* room at both sides (the text stays centred) for the mark inside the right end of the entry */
+  padding-left: 40px;
+  padding-right: 40px;
 }
 
 .menu-mark {
   position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 26px;
-  height: 26px;
+  top: 50%;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  transform: translateY(-50%);
   border-radius: 50%;
   background: #fff7e6;
   border: 2px solid #f2d48a;

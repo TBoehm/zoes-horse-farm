@@ -75,7 +75,7 @@ export default {
     // STA-019: grooming
     'stable.item.curry': 'Striegel',
     'stable.item.dandy': 'Wurzel\u00ADbürste',
-    'stable.item.body': 'Kar\u00ADdätsche',
+    'stable.item.body': 'Kardät\u00ADsche',
     'stable.item.sponge': 'Schwamm',
     'stable.item.comb': 'Mähnen\u00ADkamm',
     'stable.item.hoofPick': 'Hufkratzer',
@@ -101,6 +101,7 @@ export default {
     // STA-022b: move-in animation, announcement
     'stable.announce': 'Ein neues Pferd zieht in deinen Stall ein!',
     'results.newHorse': 'Ein neues Pferd zieht in deinen Stall ein!',
+    'results.newHorses': '{n} neue Pferde ziehen in deinen Stall ein!',
     'stable.moveIn': 'Willkommen, dein neues Pferd zieht ein.',
     'menu.stableNew': 'Ein neues Pferd kommt',
 
@@ -226,6 +227,7 @@ export default {
     // STA-022b: move-in animation, announcement
     'stable.announce': 'A new horse is moving into your stable!',
     'results.newHorse': 'A new horse is moving into your stable!',
+    'results.newHorses': '{n} new horses are moving into your stable!',
     'stable.moveIn': 'Welcome, your new horse is moving in.',
     'menu.stableNew': 'A new horse is coming',
 

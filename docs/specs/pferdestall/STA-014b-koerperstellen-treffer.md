@@ -129,3 +129,7 @@ Gemessen mit den Tests aus `hit-volumes.test.js` (Szene auf `low`, Pferd in den 
 **Laufzeiten:** `hit-volumes.test.js` etwa 35 s, `stroke-gesture.test.js` und die neuen Blöcke von `pointer-surface.test.js` je unter 1 s; Tests mit simulierter Bewegung (H10, H12, H14) und große Raster tragen `{ timeout: 60_000 }`.
 
 **Dekor (H14 bis H16):** Keine Lage in `decor-plan.js` musste gerückt werden.
+
+## Anhang: Haar-Regel (2026-12-09)
+
+Gemessen mit den Tests „keeps neck skin and croup skin on the body tools“ und „pets on the visible neck skin“ (Raster 4 px, Boxen 1 und 2, Pony-Raum 568 × 320 und Tablet): Die Haar-Regel (Mähne gewinnt gegen `neckShoulder`, Schweif gegen `croup`) gilt nur beim Filter `spot` mit einem Werkzeug, das das Haar bearbeitet. Wirkte sie für alle Werkzeuge und für das Streicheln, sank die Übereinstimmung der Hals-Haut von rund 96 % auf rund 91 % (Körper-Bürste), die der Kruppe von rund 90 % auf rund 88 %, und das Streicheln lieferte dort nichts. Ohne die Regel für diese Fälle: `neckShoulder` ≥ 94 % und `croup` ≥ 89 % (Schwellen der Tests). Mähne und Schweif mit dem Kamm weiter ≥ 80 %.

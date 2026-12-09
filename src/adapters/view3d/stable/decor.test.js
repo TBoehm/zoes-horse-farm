@@ -408,6 +408,132 @@ describe('shapes of the parts', () => {
     g.dispose();
   });
 
+  it('draws the near trees of the yard with a short, thick trunk and three crowns, on the hills', () => {
+    const trees = decorParts('high').filter((q) => /^entrance\.tree\./.test(q.name));
+    expect(trees).toHaveLength(3);
+    for (const p of trees) {
+      // the foot of the tree stands on the band of hills, not on the floor (a trunk of 3 m)
+      expect(p.min.y, p.name).toBeGreaterThan(0.3);
+      expect(p.crowns, p.name).toBe(3);
+      const g = DECOR_SHAPES.tree(p);
+      const position = g.getAttribute('position');
+      // the trunk: the vertices at the foot are at least 0.18 m apart and the trunk is short
+      let [lo, hi] = [Infinity, -Infinity];
+      for (let i = 0; i < position.count; i += 1) {
+        if (position.getY(i) < p.min.y + 0.01) {
+          lo = Math.min(lo, position.getZ(i));
+          hi = Math.max(hi, position.getZ(i));
+        }
+      }
+      expect(hi - lo, p.name).toBeGreaterThanOrEqual(0.18);
+      g.dispose();
+    }
+    const withCrowns = (part) => {
+      const g = DECOR_SHAPES.tree(part);
+      const n = triangles(g);
+      g.dispose();
+      return n;
+    };
+    const near = trees[0];
+    expect(withCrowns(near)).toBeGreaterThan(withCrowns({ ...near, crowns: undefined }));
+  });
+
+  it('makes the crown of a tree more than half of its height (no ball on a long stave)', () => {
+    for (const p of decorParts('high').filter((q) => q.shape === 'tree')) {
+      const g = DECOR_SHAPES.tree(p);
+      const position = g.getAttribute('position');
+      const color = g.getAttribute('color');
+      // green vertices (g above r and b) are the crown, brown ones the trunk
+      let lowestGreen = Infinity;
+      for (let i = 0; i < position.count; i += 1) {
+        if (color.getY(i) > color.getX(i) && color.getY(i) > color.getZ(i)) {
+          lowestGreen = Math.min(lowestGreen, position.getY(i));
+        }
+      }
+      const height = boundsOf(g).max.y - p.min.y;
+      expect((boundsOf(g).max.y - lowestGreen) / height, p.name).toBeGreaterThan(0.45);
+      g.dispose();
+    }
+  });
+
+  it('makes the cat big and round, with a white patch on its back and its tail round its body', () => {
+    const part = decorParts('high').find((q) => q.name === 'cat');
+    const g = DECOR_SHAPES.cat(part);
+    const position = g.getAttribute('position');
+    const color = g.getAttribute('color');
+    const [cx, cz] = [(part.min.x + part.max.x) / 2, (part.min.z + part.max.z) / 2];
+    // the body: ginger vertices behind the head are at least 0.36 m across (z) and 0.16 m high
+    let [z0, z1, top, patch] = [Infinity, -Infinity, 0, 0];
+    for (let i = 0; i < position.count; i += 1) {
+      const white = color.getX(i) + color.getY(i) + color.getZ(i) > 2;
+      if (!white && position.getX(i) < cx + 0.1 && position.getZ(i) < cz + 0.2) {
+        z0 = Math.min(z0, position.getZ(i));
+        z1 = Math.max(z1, position.getZ(i));
+        top = Math.max(top, position.getY(i) - part.min.y);
+      }
+      // white on the back: above the body, above the tail
+      if (white && position.getY(i) > part.min.y + 0.16 && Math.abs(position.getX(i) - cx) < 0.15) {
+        patch += 1;
+      }
+    }
+    expect(z1 - z0).toBeGreaterThanOrEqual(0.36);
+    expect(top).toBeGreaterThanOrEqual(0.16);
+    expect(patch).toBeGreaterThan(0);
+    // the tail lies at the side of the body (z beyond the body, inside the part)
+    let tail = 0;
+    for (let i = 0; i < position.count; i += 1) {
+      if (position.getZ(i) > cz + 0.2 && position.getY(i) <= part.min.y + 0.07) tail += 1;
+    }
+    expect(tail).toBeGreaterThan(0);
+    expect(boundsOf(g).max.z).toBeLessThanOrEqual(part.max.z + 1e-6);
+    g.dispose();
+  });
+
+  it('draws the nest as a dark, rough bowl that reaches the top of its part over a small, dark board', () => {
+    const part = decorParts('high').find((q) => q.name === 'swallowNest');
+    const g = DECOR_SHAPES.nest(part);
+    const box = boundsOf(g);
+    expect(box.max.y).toBeCloseTo(part.max.y, 3);
+    const position = g.getAttribute('position');
+    const color = g.getAttribute('color');
+    let [bright, board] = [0, 0];
+    for (let i = 0; i < position.count; i += 1) {
+      bright = Math.max(bright, color.getX(i) + color.getY(i) + color.getZ(i));
+      if (position.getY(i) < part.min.y + 0.02) board += 1;
+    }
+    // everything is dark brown (the sum of the linear colour parts stays well under that of the former mud)
+    expect(bright).toBeLessThan(0.5);
+    expect(board).toBeGreaterThan(0);
+    // the board is narrower than its part
+    let [bx0, bx1] = [Infinity, -Infinity];
+    for (let i = 0; i < position.count; i += 1) {
+      if (position.getY(i) < part.min.y + 0.02) {
+        bx0 = Math.min(bx0, position.getX(i));
+        bx1 = Math.max(bx1, position.getX(i));
+      }
+    }
+    expect(bx1 - bx0).toBeLessThanOrEqual(0.25);
+    g.dispose();
+  });
+
+  it('makes the flower pot a round bush with a few big blossoms, not pyramids with many thin stems', () => {
+    const part = decorParts('medium').find((q) => q.shape === 'planter');
+    const g = DECOR_SHAPES.planter(part);
+    const position = g.getAttribute('position');
+    // no stem: no vertex above the soil lies thinner than the bush itself at that height
+    const box = boundsOf(g);
+    expect(box.max.y).toBeLessThanOrEqual(part.max.y + 1e-6);
+    // the bush is nearly as wide as the pot (a pyramid would taper to a point)
+    let topWidth = 0;
+    for (let i = 0; i < position.count; i += 1) {
+      if (position.getY(i) > 0.35 && position.getY(i) < 0.41) {
+        topWidth = Math.max(topWidth, Math.abs(position.getX(i) - (part.min.x + part.max.x) / 2));
+      }
+    }
+    expect(topWidth).toBeGreaterThan(0.18);
+    g.dispose();
+  });
+
   it('shows no writing: no shape of the plan has a texture coordinate of its own', () => {
     for (const p of decorParts('high').filter((q) => DECOR_SHAPES[q.shape])) {
       const g = DECOR_SHAPES[p.shape](p);

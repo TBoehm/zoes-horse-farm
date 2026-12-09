@@ -318,25 +318,33 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
   `i18n`-Tests (Schlüssel DE = EN).
 
 ## Offene Punkte
-- Koordinator-Entscheid 2026-12-07 (nach 3 Review-Runden): Die beiden offenen Befunde betrafen die
+- ~~Koordinator-Entscheid 2026-12-07 (nach 3 Review-Runden): Die beiden offenen Befunde betrafen die
   Kopfabzeichen. Das Kopfbild von vorn im Panel (`head-preview.js`) erfüllt beide Kriterien; das ist
   bestätigt. Die Sichtbarkeit der Abzeichen am 3D-Pferd (Kopf dreht sich zum Kind) übernimmt STA-011;
-  das Kriterium steht dort.
+  das Kriterium steht dort.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-07; `head-preview.test.js`)
 - Kopfabzeichen am 3D-Pferd: Die zwei Kriterien oben sind durch das Kopfbild von vorn erfüllt
   (Umsetzung in diesem Ticket, 2026-12-07, nach Review-Runde 2; vom Koordinator bestätigt, das
   3D-Bild geht an STA-011). Das 3D-Pferd zeigt die Abzeichen weiter nicht, solange der
   Kopf im Profil steht; „Aussehen/Name" setzt das Kopf-Ziel `camera`, die Bewegung kommt mit STA-011
   (Architektur R11). Optional für STA-011: Kriterium „Sichtlinie zur Stirn bei gedrehtem Kopf, jede
-  Box, auch Box 1". Optik des Kopfbildes (einfache Zeichnung): Abnahme durch Zoe am Tablet.
-- Pony wirkt nach der Wahl durch die Kamerafahrt (STA-013a) im Bild fast so groß wie das Pferd; nur
+  Box, auch Box 1". Optik des Kopfbildes (einfache Zeichnung): Abnahme durch Zoe am Tablet. (Teil a erledigt vor 2026-12-09: 3D-Abzeichen über STA-011 A41, `care-motion.test.js`) – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Pony wirkt nach der Wahl durch die Kamerafahrt (STA-013a) im Bild fast so groß wie das Pferd; nur
   gegenüber Krippe und Wand ist es klar kleiner. Für Zoes Tablet-Abnahme; bei Bedarf feste
-  Kameradistanz in „Aussehen/Name" (STA-013a/STA-015).
+  Kameradistanz in „Aussehen/Name" (STA-013a/STA-015).~~ entschieden 2026-12-09 (Product Owner): Das
+  Pony wird in „Aussehen/Name" aus der Kameradistanz des Pferdes gezeigt, damit der Größenunterschied
+  sichtbar ist; erledigt 2026-12-09 (Nachweis: stable-scene.test.js „frames a pony from the distance
+  of a horse with cameraSize "horse" (D2)“, stable-screen.test.js „the editor frames the animal from
+  the distance of a horse, the close view by its own size (D2)“)
 - Bei 568 × 320 Pixeln liegen fast alle Wahl-Buttons unter dem sichtbaren Rand, und kein Hinweis
   zeigt das Scrollen an (Liste von STA-016a, durch die Größen-Gruppe verschärft). Geschmacksfrage:
   halbe Reihe sichtbar lassen oder kleiner Pfeil „mehr unten".
-- „Weiter" nutzt den Winkel-Pfeil (`next`), „Zurück" einen Pfeil mit Schaft; leicht uneinheitlich.
+  Offen (nur Smartphone), geprüft 2026-12-09: Die Maske in `stable.css` (`.stable-editor
+  .editor-list`) stammt aus der Zeit vor diesem Punkt und ist nicht für ihn geprüft; einen Test dafür
+  gibt es nicht (CSS-Maske, nur im echten Browser sichtbar). Nur `minor` am Smartphone, das
+  Zielgerät ist das Tablet; Abnahme der Optik durch Zoe.
+- ~~„Weiter" nutzt den Winkel-Pfeil (`next`), „Zurück" einen Pfeil mit Schaft; leicht uneinheitlich.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-icons.test.js` „back, previous and next are the same arrow, pointing left or right“)
 - Optik von Pferd und Pony in „Aussehen/Name" (Bilder liegen im Scratch-Ordner): Abnahme durch Zoe
-  am Tablet.
+  am Tablet. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 7, 11, 12, 26, 27, 32, 36; Grenzfall „Spielstand

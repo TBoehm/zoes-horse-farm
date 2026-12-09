@@ -4,11 +4,15 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { TACK_FADE, tackFade } from '../horse/care-look.js';
+import { DECOR_SHAPES } from './decor.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
+import { buildPartGeometries } from './props.js';
 import { TUNING } from '../../../domain/sim/tuning.js';
 import { STABLE_LAYOUT, stableParts } from './layout.js';
 import {
   DRY_S,
+  FAR_START_M,
+  CAMERA_BLEND_S,
   SADDLE_UP_S,
   createSequences,
   jetPoint,
@@ -18,7 +22,7 @@ import {
 import { JET_EMIT_S, JET_TRAVEL_S } from './particles.js';
 import { TEST_RECTS, closeShot, aisleShot, followShot } from './stable-camera.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
-import { bodyCentre, dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
+import { VEIL_S, bodyCentre, dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
 
 beforeAll(() => installFakeCanvas());
 
@@ -98,6 +102,17 @@ describe('play saddleUp (A1, T3)', () => {
     const run = seq.play('saddleUp', 3);
     expect(seq.playing).toBe(true);
     run.cancel();
+    expect(seq.playing).toBe(false);
+  });
+
+  it('a stale cancel handle does not cancel a newer saddling of the same box', async () => {
+    const { seq } = runner();
+    const first = seq.play('saddleUp', 3);
+    seq.settle();
+    const second = seq.play('saddleUp', 3);
+    first.cancel();
+    expect(seq.playing).toBe(true);
+    second.cancel();
     expect(seq.playing).toBe(false);
   });
 
@@ -186,11 +201,16 @@ describe('with the real horse (A2)', () => {
 // --- the walks (STA-013b) -------------------------------------------------------------------------
 
 const FRAME = 1 / 60;
-const START_POSE = aisleShot(STABLE_LAYOUT, 1);
 const APPEARANCE = { size: 'horse', coat: 'bay', marking: 'star' };
 
 /** A runner with fake ports that note every call with the time of the run. */
-function rig({ box = 3, size = 'horse', close = true } = {}) {
+function rig({
+  box = 3,
+  size = 'horse',
+  close = true,
+  reduced = false,
+  start = aisleShot(STABLE_LAYOUT, box),
+} = {}) {
   const horses = new Map([[box, { size, setTack: vi.fn(), setLook: vi.fn() }]]);
   const clock = { s: 0 };
   const log = [];
@@ -199,6 +219,7 @@ function rig({ box = 3, size = 'horse', close = true } = {}) {
     (...args) => {
       log.push({ name, s: clock.s, args });
     };
+  const goal = { cutBox: close ? box : null };
   const afterPose = close
     ? closeShot(STABLE_LAYOUT, box, size, TEST_RECTS[1])
     : aisleShot(STABLE_LAYOUT, box);
@@ -215,11 +236,12 @@ function rig({ box = 3, size = 'horse', close = true } = {}) {
       return horses.get(b);
     }),
     camera: {
-      current: () => START_POSE,
-      after: () => ({ pose: afterPose, cutBox: close ? box : null }),
+      current: () => start,
+      after: () => ({ pose: afterPose, cutBox: goal.cutBox }),
       set: vi.fn(note('camera')),
     },
     doorSeconds: 0.8,
+    reducedMotion: () => reduced,
   };
   const seq = createSequences({ horse: (b) => horses.get(b) ?? null, ...ports });
   const step = (dt = FRAME) => {
@@ -236,7 +258,7 @@ function rig({ box = 3, size = 'horse', close = true } = {}) {
     return t;
   };
   const calls = (name) => log.filter((c) => c.name === name);
-  return { seq, ports, horses, log, calls, step, runOut, clock, box, size, afterPose };
+  return { seq, ports, horses, log, calls, step, runOut, clock, box, size, afterPose, goal };
 }
 const fronts = (calls) => {
   const shown = new Map();
@@ -282,7 +304,7 @@ describe('dryWalk (A1, A3, A13, A14, T1)', () => {
     const plan = dryWalkPlan(3, 'horse');
     r.seq.play('dryWalk', 3);
     const first = r.ports.camera.set.mock.calls[0][0];
-    expect(first.position).toEqual(START_POSE.position);
+    expect(first.position).toEqual(aisleShot(STABLE_LAYOUT, 3).position);
     r.runOut();
     const sets = r.calls('camera').filter((c) => c.s >= 1 && c.s <= plan.duration - 1 - FRAME);
     expect(sets.length).toBeGreaterThan(600);
@@ -320,6 +342,84 @@ describe('dryWalk (A1, A3, A13, A14, T1)', () => {
     aisle.seq.play('dryWalk', 3);
     aisle.runOut();
     for (const v of fronts(aisle.calls('front')).values()) expect(v).toBe(true);
+  });
+
+  it('brings the fronts back during the last camera blend, not after the camera arrived (STA-013b#2)', () => {
+    const r = rig({ close: true });
+    const plan = dryWalkPlan(3, 'horse');
+    r.seq.play('dryWalk', 3);
+    r.runOut();
+    const late = r.calls('front').filter((c) => c.s > 0);
+    expect(late.length).toBeGreaterThan(0);
+    // every change after the start happens while the camera still blends (before the last second ends)
+    for (const c of late) {
+      expect(c.s, `front ${c.args[0]}`).toBeLessThanOrEqual(plan.duration - 0.5);
+      expect(c.s).toBeGreaterThanOrEqual(plan.duration - CAMERA_BLEND_S - 2 * FRAME);
+    }
+    // the front of the box of the close view is cut away before the camera settles
+    const cut = late.filter((c) => c.args[0] === 3);
+    expect(cut.at(-1).args[1]).toBe(false);
+  });
+
+  it('re-applies the fronts without animation when the goal of the camera changed after they came back', () => {
+    const r = rig({ close: true });
+    const plan = dryWalkPlan(3, 'horse');
+    r.seq.play('dryWalk', 3);
+    while (r.clock.s < plan.duration - CAMERA_BLEND_S + 4 * FRAME) r.step();
+    // the fronts are back and box 3 is cut away; then the view moves on to box 4
+    expect(fronts(r.calls('front')).get(3)).toBe(false);
+    r.goal.cutBox = 4;
+    r.runOut();
+    const last = r.calls('front').filter((c) => c.args[2].animate === false);
+    expect(last.length).toBe(8);
+    expect(fronts(last).get(3)).toBe(true);
+    expect(fronts(last).get(4)).toBe(false);
+    expect([...fronts(last).entries()].filter(([, shown]) => !shown)).toHaveLength(1);
+  });
+
+  it('keeps the fronts alone at the end when the goal of the camera did not change', () => {
+    const r = rig({ close: true });
+    r.seq.play('dryWalk', 3);
+    r.runOut();
+    expect(r.calls('front').filter((c) => c.args[2].animate === false)).toHaveLength(0);
+  });
+
+  it('with reduced motion the camera cuts: no blend at the start or at the end (STA-013b#3)', () => {
+    const r = rig({ close: true, reduced: true });
+    const plan = dryWalkPlan(3, 'horse');
+    r.seq.play('dryWalk', 3);
+    r.runOut();
+    const sets = r.calls('camera').filter((c) => c.args[0]);
+    for (const c of sets) {
+      const at = bodyCentre(sampleWalk(plan, Math.min(c.s + FRAME, plan.duration)), 'horse');
+      const want = followShot(STABLE_LAYOUT, at, 'horse', plan.lead);
+      expect(c.args[0].position.x).toBeCloseTo(want.position.x, 2);
+    }
+    // the fronts change once, with the end of the run
+    const late = r.calls('front').filter((c) => c.s > 0);
+    for (const c of late) expect(c.s).toBeGreaterThanOrEqual(plan.duration - 2 * FRAME);
+  });
+
+  it('cuts under a veil instead of flying when the start is far from the view (STA-013b#3)', () => {
+    const far = aisleShot(STABLE_LAYOUT, 8);
+    const r = rig({ box: 8, close: false, start: far });
+    r.horses.delete(8);
+    const plan = moveInPlan(8, 'horse');
+    const first = followShot(STABLE_LAYOUT, bodyCentre(sampleWalk(plan, 0), 'horse'), 'horse', 1);
+    expect(Math.abs(far.position.x - first.position.x)).toBeGreaterThan(FAR_START_M);
+    r.seq.play('moveIn', 8, { appearance: APPEARANCE });
+    for (let i = 0; i < 60; i += 1) r.step();
+    const sets = r.calls('camera').filter((c) => c.args[0] && c.s < 0.6);
+    // the old view stays until the veil is closed, then the camera stands on the follow shot at once
+    const jumps = sets.filter(
+      (c, i) => i > 0 && Math.abs(c.args[0].position.x - sets[i - 1].args[0].position.x) > 1,
+    );
+    expect(jumps).toHaveLength(1);
+    expect(jumps[0].s).toBeGreaterThanOrEqual(VEIL_S / 2 - 2 * FRAME);
+    expect(jumps[0].s).toBeLessThanOrEqual(VEIL_S / 2 + 2 * FRAME);
+    const closed = r.calls('veil').filter((c) => Math.abs(c.s - VEIL_S / 2) <= 2 * FRAME);
+    expect(Math.max(...closed.map((c) => c.args[0]))).toBeGreaterThan(0.9);
+    r.runOut(60);
   });
 
   it('has no veil, no jet and no water (the dry walk)', () => {
@@ -615,16 +715,9 @@ describe('moveIn (A10, A11, P1, P2)', () => {
     let worst = 0;
     for (let t = 0; t <= plan.duration; t += 0.1) {
       if (veilCover(plan, t) > 0.9) continue;
-      // the end of the corridor holds the camera back at the last box: the horse then walks past it
-      // (deviation from the spec, see the appendix of the mini-spec)
-      if (
-        followShot(STABLE_LAYOUT, bodyCentre(sampleWalk(plan, t), 'horse'), 'horse', 1).position.x <
-        bodyCentre(sampleWalk(plan, t), 'horse').x + 3.2 - 1e-9
-      )
-        continue;
       const sample = sampleWalk(plan, t);
       const centre = bodyCentre(sample, 'horse');
-      const pose = followShot(STABLE_LAYOUT, centre, 'horse', 1);
+      const pose = followShot(STABLE_LAYOUT, centre, 'horse', 1, { pastBoxRow: true });
       const nose = {
         x: sample.x + Math.sin(sample.heading) * 1.1,
         y: 1.4,
@@ -738,7 +831,9 @@ describe('the follow camera sees the horse (X1)', () => {
             for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
               if (veilCover(plan, t) > 0.9) continue;
               const sample = sampleWalk(plan, t);
-              const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead);
+              const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead, {
+                pastBoxRow: kind === 'moveIn',
+              });
               for (const [i, p] of bodyPoints(sample, size).entries()) {
                 const hit = parts.find((part) => crosses(pose.position, p, part));
                 expect(
@@ -751,6 +846,69 @@ describe('the follow camera sees the horse (X1)', () => {
         }
       }
     }
+  });
+});
+
+describe('the follow camera sees the horse through the real geometry (STA-013b#7)', () => {
+  const BODY = [1.1, 0.5, -0.6, -1.4];
+
+  /** One mesh of the real parts of the building and the decoration (windows and holes included). */
+  function realWorld() {
+    const parts = [...stableParts('high'), ...decorParts('high')].filter(
+      (p) => !/^outlook/.test(p.name),
+    );
+    const geometries = buildPartGeometries(parts, 'high', { shapes: DECOR_SHAPES, bake: false });
+    const group = new THREE.Group();
+    for (const g of Object.values(geometries)) {
+      group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+    }
+    group.updateMatrixWorld(true);
+    return { group, geometries };
+  }
+
+  it('meets no triangle of the building or the decoration between camera and body (the check can fail)', () => {
+    const { group, geometries } = realWorld();
+    const caster = new THREE.Raycaster();
+    const blocked = (from, to) => {
+      const dir = new THREE.Vector3(to.x - from.x, to.y - from.y, to.z - from.z);
+      const far = dir.length();
+      caster.set(new THREE.Vector3(from.x, from.y, from.z), dir.normalize());
+      caster.far = far - 0.02;
+      return caster.intersectObject(group, true).length > 0;
+    };
+    // the check sees a wall: from the aisle through the rear wall of a box
+    expect(blocked({ x: 3.5, y: 1.5, z: 2 }, { x: 3.5, y: 1.5, z: -6 })).toBe(true);
+    let checked = 0;
+    for (const size of ['horse', 'pony']) {
+      const k = size === 'pony' ? STABLE_LAYOUT.ponyScale : 1;
+      for (const box of [1, 5, 8]) {
+        for (const plan of [dryWalkPlan(box, size), washPlan(box, size), moveInPlan(box, size)]) {
+          for (let s = 0; s <= plan.duration + 1e-9; s += 0.7) {
+            if (veilCover(plan, s) > 0.9) continue;
+            const sample = sampleWalk(plan, s);
+            const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead, {
+              pastBoxRow: plan.kind === 'moveIn',
+            });
+            for (const along of BODY) {
+              const point = {
+                x: sample.x + Math.sin(sample.heading) * along * k,
+                y: 1.4 * k,
+                z: sample.z + Math.cos(sample.heading) * along * k,
+              };
+              // inside the box the partitions stand between a camera in another box column and the horse
+              if (point.z < 0.3) continue;
+              expect(
+                blocked(pose.position, point),
+                `${size} box ${box} ${plan.kind} t ${s.toFixed(1)} at ${along}`,
+              ).toBe(false);
+              checked += 1;
+            }
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(300);
+    for (const g of Object.values(geometries)) g.dispose();
   });
 });
 
@@ -773,7 +931,9 @@ describe('the mouth stays in the picture of the follow camera (L5)', () => {
     let all = 0;
     for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
       const sample = sampleWalk(plan, t);
-      const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead);
+      const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead, {
+        pastBoxRow: plan.kind === 'moveIn',
+      });
       const k = size === 'pony' ? STABLE_LAYOUT.ponyScale : 1;
       const mouth = {
         x: sample.x + Math.sin(sample.heading) * 1.1 * k,
@@ -805,6 +965,8 @@ describe('the mouth stays in the picture of the follow camera (L5)', () => {
           0.8,
         );
       }
+      // the move-in into the last box (STA-013b#1): the camera keeps its distance at the end of the aisle
+      expect(mouthShare(moveInPlan(8, size), size), 'moveIn box 8').toBeGreaterThanOrEqual(0.8);
     },
   );
 });
@@ -890,7 +1052,9 @@ describe('the bales of the yard are in the picture at the move-in (X3)', () => {
         for (const size of ['horse', 'pony']) {
           const plan = moveInPlan(8, size);
           for (let t = 0; t <= 1.5 + 1e-9; t += 0.1) {
-            const pose = followShot(STABLE_LAYOUT, bodyCentre(sampleWalk(plan, t), size), size, 1);
+            const pose = followShot(STABLE_LAYOUT, bodyCentre(sampleWalk(plan, t), size), size, 1, {
+              pastBoxRow: true,
+            });
             const look = [
               pose.target.x - pose.position.x,
               pose.target.y - pose.position.y,

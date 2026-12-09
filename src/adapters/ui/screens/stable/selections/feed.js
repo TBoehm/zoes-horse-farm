@@ -2,9 +2,10 @@
 // `createSelection(deps)` is called once per opened stable screen (see docs/specs/pferdestall/
 // architecture.md, "Feste Schnittstellen"). It puts the buttons hay, water, oats, carrot and apple
 // into the strip, marks the chosen one, and turns taps and drops of the pointer gestures into
-// actions of the care path (`deps.care.run`): hay or an extra on the horse (tap) or at its mouth
-// (drop), water at the trough. The filters (which part of the picture counts as a target) are
-// chosen by `stable-pointer.js`; the reaction, sound and score come from the care path.
+// actions of the care path (`deps.care.run`): hay or an extra on the horse (tap; the symbol then
+// strokes at the mouth, rule 23) or at its mouth (drop), water at the trough. The filters (which
+// part of the picture counts as a target) are chosen by `stable-pointer.js`; the reaction, sound
+// and score come from the care path.
 // `notify(msg)` gets { type: 'lost' | 'restored' | 'reconciled' | 'cancelRun' }, also while closed.
 import { SELECTION_ITEMS } from '../../../../../application/stable-flow.js';
 
@@ -49,10 +50,15 @@ export function createSelection(deps) {
       const target = event?.target;
       const action = feedAction(state.held, type, target);
       if (action) {
+        // food is taken at the mouth: a tap anywhere on the horse sends the symbol there (rule 23)
+        const point =
+          action.type === 'feed' && type === 'tap'
+            ? (deps.scene.anchors(deps.box())?.mouth ?? target.point)
+            : target.point;
         if (type === 'tap') {
-          deps.ghost.stroke(() => deps.scene.project(target.point), { strokes: TAP_STROKES });
+          deps.ghost.stroke(() => deps.scene.project(point), { strokes: TAP_STROKES });
         }
-        deps.care.run(action, deps.box(), target.point);
+        deps.care.run(action, deps.box(), point);
       }
     }
     mark();

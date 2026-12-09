@@ -523,6 +523,34 @@ describe('measuresRiding', () => {
   });
 });
 
+describe('measuresRiding with a visit to the stable', () => {
+  const measures = (t, measuring = true) =>
+    measuresRiding({ measuring, kind: t.slot.active?.kind ?? null, switching: t.slot.switching });
+
+  it('measures the ride again once the arena is back after the stable, so the automatic can change the level', async () => {
+    const t = setup();
+    // in the arena the automatic measures a ride (it may change the level)
+    expect(measures(t)).toBe(true);
+    // in the stable, and while the switch runs, it never measures
+    const toStable = t.slot.use('stable');
+    expect(measures(t)).toBe(false);
+    await toStable;
+    await flush();
+    expect(t.slot.active.kind).toBe('stable');
+    expect(measures(t)).toBe(false);
+    // back in the arena: not while the switch runs, but right after it
+    const back = t.slot.use('arena');
+    expect(measures(t)).toBe(false);
+    await back;
+    await flush();
+    expect(t.slot.active.kind).toBe('arena');
+    expect(t.slot.switching).toBe(false);
+    expect(measures(t)).toBe(true);
+    // a page that is not riding (menu, hidden) measures nothing
+    expect(measures(t, false)).toBe(false);
+  });
+});
+
 describe('gpuMemoryOf', () => {
   it('reads geometries, textures and programs and counts the programs of the shadow pass', () => {
     const info = {

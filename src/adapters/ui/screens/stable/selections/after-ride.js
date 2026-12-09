@@ -116,7 +116,7 @@ export function createSelection(deps) {
     notify(msg) {
       if (msg.type === 'lost') {
         lost = true;
-        if (runKind() !== null) deps.flow.send({ type: 'back' });
+        if (run && runKind() !== null) deps.flow.send({ type: 'back' });
       } else if (msg.type === 'restored') {
         lost = false;
         if (endedWhileLost) {

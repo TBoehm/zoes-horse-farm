@@ -275,8 +275,8 @@ describe('fixed parts', () => {
       expect(byNameOf(list, 'washBay.floor').material).toBe('rubber');
       for (const n of ['washBay.sideWall', 'washBay.endWall']) {
         expect(byNameOf(list, `${n}.lower`).material).toBe('tiles');
-        expect(byNameOf(list, `${n}.lower`).max.y).toBe(1.6);
-        expect(byNameOf(list, n).min.y).toBe(1.6);
+        expect(byNameOf(list, `${n}.lower`).max.y).toBe(1.5);
+        expect(byNameOf(list, n).min.y).toBe(1.5);
       }
     }
   });
@@ -381,13 +381,34 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
     expect(wash.openings[0].u0).toBeCloseTo(1.2 + 8 * 3.6, 9);
   });
 
-  it('lets the window of the wash bay cut the band of tiles', () => {
+  it('cuts the upper rear wall and the plinths of the entrance and of the end wall into cells of the baked light', () => {
+    for (const level of ['low', 'medium', 'high']) {
+      const list = stableParts(level);
+      const grids = [
+        ['rearWall.upper', 'pz'],
+        ['entrance.west', 'px'],
+        ['entrance.west.lower', 'px'],
+        ['entrance.east', 'px'],
+        ['entrance.east.lower', 'px'],
+        ['boxRow.endWall', 'nx'],
+        ['boxRow.endWall.lower', 'nx'],
+      ];
+      for (const [name, side] of grids) {
+        const p = byNameOf(list, name);
+        expect(p.grid?.side, `${level} ${name}`).toBe(side);
+        expect(Number.isFinite(p.grid.step.u), `${level} ${name}`).toBe(true);
+      }
+    }
+  });
+
+  it('ends the band of tiles at the sill of the window of the wash bay, 10 cm lower than before', () => {
     const tiles = byName(parts, 'washBay.aisleWall.lower');
     expect(tiles.material).toBe('tiles');
-    expect(tiles.max.y).toBe(1.6);
-    expect(tiles.openings).toEqual([expect.objectContaining({ v0: 1.5, v1: 1.6 })]);
+    expect(tiles.max.y).toBe(1.5);
+    // the window starts where the tiles end: nothing is cut out of the band
+    expect(tiles.openings ?? []).toEqual([]);
     const upper = byName(parts, 'washBay.aisleWall');
-    expect(upper.openings[0]).toEqual(expect.objectContaining({ v0: 1.6, v1: 2.6 }));
+    expect(upper.openings[0]).toEqual(expect.objectContaining({ v0: 1.5, v1: 2.6 }));
   });
 
   it('ends the aisle wall at 28.8 m and gives the wash bay its own wall of tiles', () => {
@@ -396,7 +417,7 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
     expect(byName(parts, 'washBay.aisleWall.lower').material).toBe('tiles');
     expect(byName(lowParts, 'washBay.aisleWall').material).toBe('shell');
     expect(byName(lowParts, 'washBay.aisleWall').grid.band).toEqual({
-      below: 1.6,
+      below: 1.5,
       color: 0xdde6ea,
     });
   });
@@ -462,6 +483,12 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
     expect(south.max.z).toBeGreaterThanOrEqual(entrance.max.z);
     expect(south.min.y).toBeLessThan(-0.02);
     expect(south.max.y).toBeGreaterThanOrEqual(12);
+  });
+
+  it('lets both wings of the view reach past the corner of the building, so that no background shows behind it', () => {
+    for (const name of ['entrance.outlook.north', 'entrance.outlook.south']) {
+      expect(byName(parts, name).max.x, name).toBeGreaterThanOrEqual(3);
+    }
   });
 
   it('draws the wings with the ridges of the wall of hills, so that the hills go on round the corners', () => {

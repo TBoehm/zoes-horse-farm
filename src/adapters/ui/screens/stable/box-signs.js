@@ -37,6 +37,12 @@ export function signContents(boxes, t) {
   });
 }
 
+/** The sign of a free box sits a little above its anchor: it clears the latch and halter of the box next to it. */
+export const FREE_SIGN_LIFT = 12;
+
+/** The vertical shift in px of a sign from its anchor (negative = up). */
+export const signLift = (kind) => (kind === 'free' ? -FREE_SIGN_LIFT : 0);
+
 /** The four corners of the name board of a box in the world (the front plate at z = zMax). */
 export function boardCorners(box) {
   const { x0 } = boxLayout(box);
@@ -84,7 +90,9 @@ export function createBoxSigns({ container, h, scene, t }) {
         if (!p?.visible) return;
         el.style.left = `${Math.round(p.x)}px`;
         el.style.top = `${Math.round(p.y)}px`;
-        el.style.transform = 'translate(-50%, -50%)';
+        const lift = signLift(contents[i]?.kind);
+        el.style.transform =
+          lift === 0 ? 'translate(-50%, -50%)' : `translate(-50%, calc(-50% + ${lift}px))`;
       });
     },
     dispose() {

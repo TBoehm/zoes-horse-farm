@@ -15,6 +15,8 @@
 // { type: 'box', owner: 'trough' | 'bedding' | 'manger', min, max }. The rules of `pickHit`:
 //   spot    the first entry among the capsules of the 14 spots; a hit when its spot belongs to `tool`
 //           (every spot without a tool); { kind: 'spot', spot, point }
+//           hair rule: only for a tool that grooms hair (the comb), mane wins over 'neckShoulder'
+//           and tail over 'croup' where both are entered
 //   pet     the first entry among the spots, a hit only at 'neckShoulder' (the blanket is no volume)
 //   horse   the first entry among the 14 spots and the mouth volume; { kind: 'horse', spot: null }
 //   mouth   the mouth volume (the whole head, generous) and nothing else; nothing hides it
@@ -215,7 +217,15 @@ export function horseVolumes(horse) {
     if (!bone) continue;
     const a = world(bone, s.a);
     const b = world(bone, s.b);
-    out.push({ type: 'capsule', owner: 'spot', spot: s.spot, a, b, radius: s.radius * s.grow });
+    out.push({
+      type: 'capsule',
+      owner: 'spot',
+      spot: s.spot,
+      bone: s.bone,
+      a,
+      b,
+      radius: s.radius * s.grow,
+    });
     if (s.spot === 'head') {
       out.push({
         type: 'capsule',
@@ -291,8 +301,10 @@ function firstEntry(volumes, ray, accept) {
  * times the one of the first capsule, the best challenger wins. A hoof that is entered first is
  * challenged by hooves only: the far leg behind a lifted hoof is hidden by it.
  */
-function spotEntry(volumes, ray, accept) {
+function spotEntry(volumes, ray, accept, hairTool = null) {
   const first = firstEntry(volumes, ray, accept);
+  const hair = first && hairTool && hairEntry(volumes, ray, accept, first.volume.spot, hairTool);
+  if (hair) return hair;
   if (!first || !isLimb(first.volume)) return first;
   const score = (v) => (rayAxisDistance(ray, v.a, v.b) / v.radius) * (isHoof(v) ? HOOF_BIAS : 1);
   const limit = score(first.volume) * CHALLENGE;
@@ -310,6 +322,31 @@ function spotEntry(volumes, ray, accept) {
     }
   }
   return best;
+}
+
+/**
+ * Mane and tail hang on the far side of the neck and the croup: a ray from the aisle enters the
+ * capsules of neck and shoulder or of the croup first, although it meets the hair on the real body.
+ * So where the ray runs near the axis of a hair capsule (within HAIR_AXIS radii), the hair wins
+ * over neckShoulder (mane) or croup (tail), but only for a tool that works on that hair (the comb):
+ * the body tools and petting keep the neck and croup skin that the ray shows.
+ */
+const HAIR_OVER = Object.freeze({ neckShoulder: 'mane', croup: 'tail' });
+const HAIR_AXIS = 0.8;
+/** The hair capsules over the withers (neck1) and at the root of the tail (tail1) lie under the blanket: they never win. */
+const HAIR_SKIP_BONES = Object.freeze(['neck1', 'tail1']);
+function hairEntry(volumes, ray, accept, first, tool) {
+  const hair = HAIR_OVER[first];
+  if (!hair || !TOOL_SPOTS[tool].includes(hair)) return null;
+  return firstEntry(
+    volumes,
+    ray,
+    (v) =>
+      accept(v) &&
+      v.spot === hair &&
+      !HAIR_SKIP_BONES.includes(v.bone) &&
+      rayAxisDistance(ray, v.a, v.b) <= HAIR_AXIS * v.radius,
+  );
 }
 
 const pointOn = (ray, t) => ({
@@ -335,8 +372,11 @@ export function pickHit(volumes, ray, filter, { tool } = {}) {
     throw new Error(`Unknown tool ${String(tool)}`);
   }
   const accept = { spot: isSpot, pet: isSpot, horse: isBody, mouth: ownerIs('mouth') }[filter];
-  const search = filter === 'spot' || filter === 'pet' ? spotEntry : firstEntry;
-  const found = search(volumes, ray, accept ?? ownerIs(filter));
+  const hairTool = filter === 'spot' && tool ? tool : null;
+  const found =
+    filter === 'spot' || filter === 'pet'
+      ? spotEntry(volumes, ray, accept, hairTool)
+      : firstEntry(volumes, ray, accept ?? ownerIs(filter));
   if (!found) return null;
   const { volume, t } = found;
   if (filter === 'spot' && tool && !TOOL_SPOTS[tool].includes(volume.spot)) return null;

@@ -23,6 +23,8 @@ const s = (extra = '') => `fill="none" stroke="currentColor" stroke-width="1.8" 
 const line = (d, extra = '') =>
   `<path d="${d}" ${s(`stroke-linecap="round" stroke-linejoin="round" ${extra}`)}/>`;
 const fill = (d, color, extra = '') => `<path d="${d}" fill="${color}" ${extra}/>`;
+const thick = (d, width = 2.6) =>
+  `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const circle = (cx, cy, r, color) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/>`;
 
 // A horse head in side view, used by several action icons
@@ -39,12 +41,15 @@ const BODIES = {
     fill('M12 3 Q18 11 18 15 A6 6 0 0 1 6 15 Q6 11 12 3 Z', BLUE),
     line('M9 15 Q9 18 12 18', 'stroke="#ffffff"'),
   ],
+  // a panicle: a thick stem and six fat grains on both sides
   oats: [
-    line('M12 21 V6'),
-    fill('M12 6 Q8 5 8 9 Q12 10 12 6 Z', GOLD),
-    fill('M12 6 Q16 5 16 9 Q12 10 12 6 Z', GOLD),
-    fill('M12 11 Q8 10 8 14 Q12 15 12 11 Z', GOLD),
-    fill('M12 11 Q16 10 16 14 Q12 15 12 11 Z', GOLD),
+    thick('M12 22 V8'),
+    fill('M12 3 Q8 3 8 7 Q12 8 12 3 Z', GOLD),
+    fill('M12 3 Q16 3 16 7 Q12 8 12 3 Z', GOLD),
+    fill('M12 9 Q7 8 6 13 Q11 14 12 9 Z', GOLD),
+    fill('M12 9 Q17 8 18 13 Q13 14 12 9 Z', GOLD),
+    fill('M12 15 Q7 14 6 19 Q11 20 12 15 Z', GOLD),
+    fill('M12 15 Q17 14 18 19 Q13 20 12 15 Z', GOLD),
   ],
   carrot: [
     fill('M7 9 Q14 6 18 10 L6 20 Q4 14 7 9 Z', ORANGE),
@@ -111,20 +116,40 @@ const BODIES = {
     fill('M11 15 Q12 18 11 20 Q9 18 11 15 Z', BLUE),
   ],
   blanketOn: [
-    fill('M4 8 Q12 4 20 8 L19 17 Q12 20 5 17 Z', GREEN),
+    fill('M4 8 Q12 4 20 8 L19 17 Q12 20 5 17 Z', BLUE),
     line('M7 11 Q12 9 17 11 M7 14 Q12 12 17 14', 'stroke="#f6ecd6"'),
   ],
-  blanketOff: [fill('M4 8 Q12 4 20 8 L19 17 Q12 20 5 17 Z', GREY), line('M3 21 L21 3')],
+  // the blanket lifted off the back: tilted up on one side, in the blanket colour of the scene
+  blanketOff: [
+    fill('M4 14 Q10 8 17 9 L20 19 Q12 21 6 19 Z', BLUE),
+    line('M7 13 Q12 12 17 14', 'stroke="#f6ecd6"'),
+    line('M3 7 Q6 3 10 4'),
+  ],
   // the four needs: calm colours, no exclamation mark, no alarm sign
-  'need-hunger': [fill('M4 18 L6 9 L10 14 L12 6 L15 14 L19 8 L20 18 Z', GOLD), line('M4 18 H20')],
-  'need-thirst': [fill('M12 3 Q18 11 18 15 A6 6 0 0 1 6 15 Q6 11 12 3 Z', BLUE)],
+  // hunger: a bale of hay with two straps and a few stalks on top (not a crown)
+  'need-hunger': [
+    fill('M4 10 H20 V20 H4 Z', GOLD),
+    line('M4 10 H20 V20 H4 Z'),
+    line('M9 10 V20 M15 10 V20'),
+    line('M7 10 L6 5 M12 10 V4 M17 10 L18 5'),
+  ],
+  // thirst: an empty-looking bucket with a wave of water in it
+  'need-thirst': [
+    fill('M5 9 H19 L17 21 H7 Z', GREY),
+    fill('M5.6 12 Q8.5 9.5 12 12 Q15.5 14.5 18.4 12 L17.8 15 Q15 17 12 15 Q9 13 6 15 Z', BLUE),
+    line('M5 9 H19 L17 21 H7 Z'),
+  ],
   'need-grooming': [
     fill('M3 9 Q12 5 21 9 V15 Q12 19 3 15 Z', WOOD),
     line('M6 12 H18', 'stroke="#f6ecd6"'),
   ],
+  // sweaty: a horse head with beads of sweat
   'need-sweaty': [
-    fill('M8 5 Q12 11 12 14 A4 4 0 0 1 4 14 Q4 11 8 5 Z', BLUE),
-    fill('M17 9 Q20 13 20 16 A3 3 0 0 1 14 16 Q14 13 17 9 Z', BLUE),
+    HEAD,
+    line('M5 18 L7 9 Q9 4 14 4 L17 7 L20 10 L19 13 L15 12 L12 18 Z'),
+    fill('M3 3 Q5 6 5 7 A2 2 0 0 1 1 7 Q1 6 3 3 Z', BLUE),
+    fill('M21 15 Q23 18 23 19 A2 2 0 0 1 19 19 Q19 18 21 15 Z', BLUE),
+    fill('M14 16 Q16 19 16 20 A2 2 0 0 1 12 20 Q12 19 14 16 Z', BLUE),
   ],
   // the seven actions of the close view
   'action-feed': [
@@ -157,9 +182,10 @@ const BODIES = {
     fill('M6 17 Q12 12 18 17 L18 19 H6 Z', GREEN),
     line('M5 18 L7 9 Q9 4 14 4 L17 7 L20 10 L19 13 L15 12 L12 18 Z'),
   ],
+  // the three arrows are drawn alike: a head and a shaft
   back: [line('M15 5 L8 12 L15 19'), line('M8 12 H21')],
-  prev: [line('M15 5 L8 12 L15 19')],
-  next: [line('M9 5 L16 12 L9 19')],
+  prev: [line('M15 5 L8 12 L15 19'), line('M8 12 H21')],
+  next: [line('M9 5 L16 12 L9 19'), line('M16 12 H3')],
   rideFree: [fill('M3 19 Q12 8 21 19 Z', GREEN), circle(17, 7, 3, GOLD)],
   rideCourse: [line('M5 21 V4'), fill('M5 4 H17 L14 8 L17 12 H5 Z', GREEN), line('M3 21 H21')],
   // the three move-in conditions (a free box): a pole, a rosette and a care brush

@@ -385,43 +385,49 @@ Abnahme der Optik macht Zoe am echten Gerät.
 
 ## Offene Punkte
 Stand 2026-12-07 (nach Review-Runde 3, Abhaken der Kriterien). Gemessene Zahlen stehen im PR, nicht hier.
-- Review: 3 Runden mit frischen Opus-Reviewern (Linsen Code, Standards, Optik). Nach Runde 3 blieben
+- ~~Review: 3 Runden mit frischen Opus-Reviewern (Linsen Code, Standards, Optik). Nach Runde 3 blieben
   drei blockierende Befunde offen: die zwei unten und die fehlende Entscheidung zu den geänderten
   Tests (eigene Zeile weiter unten). Koordinator-Entscheid 2026-12-07 (Grenze von 3 Runden): alle drei
   erledigt. (1) Eine gemessene Löser-Zeit stand im Ticket-Text; sie steht jetzt nur im PR. (2) A9
   prüfte nur „> 0,12 m“ Abstand zu den Blickpunkten, was Stehen und Zeigen kaum trennt; der Test
   verlangt jetzt ≥ 0,18 m × Größenfaktor (die Mini-Spec nannte 0,3 m; diese Schwelle verfehlen Pferd
-  und Pony, weil `mangerLook` nur 0,12 m über dem Heu liegt).
-- Nicht blockierend aus Runde 3 (für später): Beim Trinken neigt sich der Kopf auf dem Weg zum
-  Wasser kurz zur Brust, bevor das Maul das Wasser erreicht.
-- Nachweise je Akzeptanzkriterium: alle Unit-Nachweise stehen in `care-motion.test.js` (Stehen,
+  und Pony, weil `mangerLook` nur 0,12 m über dem Heu liegt).~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-07 im Ticket-Text; `care-motion.test.js` verlangt Abstand ≥ 0,18 m × Größenfaktor; die Löser-Zeit steht nur im PR)
+- ~~Nicht blockierend aus Runde 3 (für später): Beim Trinken neigt sich der Kopf auf dem Weg zum
+  Wasser kurz zur Brust, bevor das Maul das Wasser erreicht.~~
+  geprüft 2026-12-09: Maulhöhe und Kopfneigung (Summe der Hals- und Kopfwinkel) laufen auf dem Weg
+  zum Wasser bereits monoton, ein Rückschwung ist im Modell nicht messbar; Regressionstest
+  `care-motion.test.js` „on the way to the water the muzzle only sinks and the head only tilts down“
+  (Pferd und Pony, aus Stand und aus Tränken-Blick). Ein verbleibender Eindruck bleibt Sache von Zoes
+  Abnahme am Tablet.
+- ~~Nachweise je Akzeptanzkriterium: alle Unit-Nachweise stehen in `care-motion.test.js` (Stehen,
   Zeigen, Fressen, Trinken, Erreichen, Hufe, Reaktionen, Grenzen je Bild, Durchdringen, Kopf zum
   Kind), `care-calm.test.js` (ruhige Stufe, Zähler auf `stepCareMotion`) und `care-warm.test.js` (Löser nicht im Bild); Reitpferd und Koppel
   belegen `ride-guard.test.js` und die bestehenden Tests, Layout-Invarianten die Layout-Tests aus
-  STA-012/013a; Smoke über das Gate `smoke`.
+  STA-012/013a; Smoke über das Gate `smoke`.~~ erledigt vor 2026-12-09 (Nachweis: Information; die Unit-Nachweise liegen in `care-motion.test.js`, `care-calm.test.js`, `care-warm.test.js` und `ride-guard.test.js`)
 - Nicht im Test, nur Bildfolgen im PR: Anmutung (Hufhaltung beim Huf geben: Röhrbein nicht
-  waagerecht), Wiehern und Schnauben als Bild.
-- Kopf zum Kind (A41), Durchdringen (A17, A37): umgesetzt in `care-motion.test.js` (Sichtstrahl je
+  waagerecht), Wiehern und Schnauben als Bild. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Kopf zum Kind (A41), Durchdringen (A17, A37): umgesetzt in `care-motion.test.js` (Sichtstrahl je
   Box 1–8, Pferd und Pony, Editor-Fläche 1024×768 und 1280×800; Rumpf, Vorderbeine, gebackenes Mesh,
-  Gelenkgrenzen, `boundingSphere`, Decken-Sitz mit `fitMeter`).
+  Gelenkgrenzen, `boundingSphere`, Decken-Sitz mit `fitMeter`).~~ erledigt vor 2026-12-09 (Nachweis: `care-motion.test.js`, Kopf zum Kind (A41) und Durchdringen (A17, A37))
 - Offen für Zoes Abnahme am Gerät (Geschmack, nicht blockierend): Huf geben sieht beim Vorderbein
   eher nach Scharren aus (Röhrbein hängt nach vorn statt waagerecht nach hinten); beim Trinken zeigt
   sich eine Falte am Halsansatz vor der Schulter (Pferd); das Kauen ist im Nahbild klein; das
-  Stupsen zeigt sich im Seitenbild als Nicken.
-- Koordinator-Entscheid 2026-12-07: Die Änderungen an `ride-guard.test.js` (summiert den neuen,
+  Stupsen zeigt sich im Seitenbild als Nicken. (Teil a, die Hufhaltung beim Huf geben, wird nach SRT-018 im Code behoben; Teil b ist Geschmack) – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Koordinator-Entscheid 2026-12-07: Die Änderungen an `ride-guard.test.js` (summiert den neuen,
   festen Knochen `jaw` nicht mit) und `stable-horses.test.js` (Dauer von `emote` > 0 statt des
   Platzhalters 0) bleiben, obwohl die Mini-Spec sie ausschloss. `jaw` ist neu und beim Reiten fest,
   und die 0 war ausdrücklich ein Platzhalter bis zu diesem Ticket. Alle früheren Knochen bleiben
-  festgenagelt.
-- Offen für Zoes Abnahme am Gerät: „Kopf zur Tränke" liest sich im Nahbild, besonders beim Pony,
+  festgenagelt.~~ erledigt vor 2026-12-09 (Nachweis: Koordinator-Entscheid 2026-12-07; `ride-guard.test.js` überspringt den Knochen `jaw`)
+- ~~Offen für Zoes Abnahme am Gerät: „Kopf zur Tränke" liest sich im Nahbild, besonders beim Pony,
   eher als „schaut zur Wand oder zum Heu" denn als „durstig" (der Blickpunkt liegt 0,55 m über dem
   Wasser); falls geändert: kleineres `up` (etwa 0,35 m) und etwas weniger `ahead`, dabei der Test
-  „Kopf bleibt sichtbar" (≥ 15 %) halten.
+  „Kopf bleibt sichtbar" (≥ 15 %) halten.~~
+  erledigt 2026-12-09 (Nachweis: `LOOK_TROUGH_M` in `care-rig.js` jetzt `up` 0,35 und `ahead` 0,25; `care-motion.test.js`, darunter „Kopf bleibt sichtbar“ ≥ 15 %, grün).
 - Offen: Die Zeit des kalten Lösers beim Bau des ersten Pferds einer Größe auf dem Tablet messen
   (Messung in Node siehe PR). Falls sichtbar ruckelt: beide Größen beim Bau der Stall-Szene vorab lösen oder
-  die Winkel als Konstanten mit Gleichheits-Test ausliefern.
-- Abweichungen von der Mini-Spec: siehe `docs/specs/pferdestall/STA-011-pflege-bewegung.md`
-  (Abschnitt „Abweichungen der Umsetzung").
+  die Winkel als Konstanten mit Gleichheits-Test ausliefern. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
+- ~~Abweichungen von der Mini-Spec: siehe `docs/specs/pferdestall/STA-011-pflege-bewegung.md`
+  (Abschnitt „Abweichungen der Umsetzung").~~ erledigt vor 2026-12-09 (Nachweis: Information; Abschnitt „Abweichungen der Umsetzung“ in `docs/specs/pferdestall/STA-011-pflege-bewegung.md`)
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 9, 15, 16, 17, 18, 19, 20 (dazu 12, 21, 26)

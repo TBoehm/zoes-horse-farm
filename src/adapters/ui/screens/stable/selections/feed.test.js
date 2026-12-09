@@ -10,6 +10,7 @@ import { createSelection, feedAction } from './feed.js';
 
 const ITEMS = SELECTION_ITEMS.feed;
 const POINT = { x: 1, y: 2, z: 3 };
+const MOUTH = { x: 40, y: 50, z: 60 };
 const TYPES = ['tap', 'drop', 'stroke', 'cancel'];
 const KINDS = ['horse', 'mouth', 'trough', 'spot', 'pet'];
 
@@ -85,7 +86,10 @@ function setup({ held = 'hand', run = null, selection = 'feed' } = {}) {
         if (event.type === 'pick') state.held = event.item;
       }),
     },
-    scene: { project: vi.fn((point) => ({ x: point.x, y: point.y })) },
+    scene: {
+      project: vi.fn((point) => ({ x: point.x, y: point.y })),
+      anchors: vi.fn(() => ({ mouth: MOUTH, trough: POINT })),
+    },
     care: { run: vi.fn() },
     ghost: { stroke: vi.fn() },
     gesture: { on: vi.fn((type, fn) => gestureBus.on(type, fn)) },
@@ -200,13 +204,25 @@ describe('feed selection', () => {
       ctx.file.open(ctx.slot);
     });
 
-    it('a tap at the horse with hay strokes twice at the point and feeds', () => {
+    it.each(['hay', 'carrot', 'oats', 'apple'])(
+      'a tap at the neck or the croup with %s strokes twice at the MOUTH and feeds there (D3)',
+      (food) => {
+        ctx.state.held = food;
+        ctx.gestureBus.emit('tap', { target: { kind: 'horse', point: POINT } });
+        expect(ctx.deps.ghost.stroke).toHaveBeenCalledTimes(1);
+        const [fn, options] = ctx.deps.ghost.stroke.mock.calls[0];
+        expect(options).toEqual({ strokes: 2 });
+        expect(fn()).toEqual({ x: MOUTH.x, y: MOUTH.y });
+        expect(ctx.deps.scene.project).toHaveBeenCalledWith(MOUTH);
+        expect(ctx.deps.care.run).toHaveBeenCalledWith({ type: 'feed', food }, 1, MOUTH);
+      },
+    );
+
+    it('a tap at the horse without a mouth anchor falls back to the tapped point', () => {
       ctx.state.held = 'hay';
+      ctx.deps.scene.anchors.mockReturnValue({ mouth: null });
       ctx.gestureBus.emit('tap', { target: { kind: 'horse', point: POINT } });
-      expect(ctx.deps.ghost.stroke).toHaveBeenCalledTimes(1);
-      const [fn, options] = ctx.deps.ghost.stroke.mock.calls[0];
-      expect(options).toEqual({ strokes: 2 });
-      expect(fn()).toEqual({ x: 1, y: 2 });
+      ctx.deps.ghost.stroke.mock.calls[0][0]();
       expect(ctx.deps.scene.project).toHaveBeenCalledWith(POINT);
       expect(ctx.deps.care.run).toHaveBeenCalledWith({ type: 'feed', food: 'hay' }, 1, POINT);
     });
@@ -215,6 +231,8 @@ describe('feed selection', () => {
       ctx.state.held = 'water';
       ctx.gestureBus.emit('tap', { target: { kind: 'trough', point: POINT } });
       expect(ctx.deps.ghost.stroke).toHaveBeenCalledTimes(1);
+      ctx.deps.ghost.stroke.mock.calls[0][0]();
+      expect(ctx.deps.scene.project).toHaveBeenCalledWith(POINT);
       expect(ctx.deps.care.run).toHaveBeenCalledWith({ type: 'water' }, 1, POINT);
     });
 

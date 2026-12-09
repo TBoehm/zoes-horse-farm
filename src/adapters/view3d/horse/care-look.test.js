@@ -20,6 +20,7 @@ import {
   createShine,
   dirtGrow,
   dirtMatte,
+  blendDirt,
   dirtVeil,
   dustAlpha,
   faceStrip,
@@ -324,7 +325,8 @@ describe('dirt', () => {
       // strongest at the hoof, weaker the higher it goes (no hole and no island on the way up)
       for (const n of NOISE) {
         let last = Infinity;
-        for (let y = 0; y <= 0.8; y += 0.01) {
+        for (let yi = 0; yi <= 80; yi++) {
+          const y = yi / 100;
           const alpha = mudAlpha(y, leg, 1, n);
           expect(alpha, `${name} ${n} ${y}`).toBeLessThanOrEqual(last + 1e-12);
           last = alpha;
@@ -499,6 +501,31 @@ describe('dirt', () => {
     expect(dirtMatte(0.8, 0.3)).toBeCloseTo(1 - DIRT.matte, 9);
     expect(dirtMatte(DIRT.opacity.leg, 0)).toBeLessThanOrEqual(0.4);
     expect(dirtMatte(0, DIRT.opacity.dust)).toBeLessThan(0.8);
+  });
+
+  it('blends the dirt of the body spots over their borders, so a clean spot has no hard edge (STA-019)', () => {
+    const body = [0.1, 1, 0]; // neck and shoulder, back and belly, croup
+    const at = (z) => blendDirt(SPOT.backBelly, z, 1, body);
+    // far from the borders every spot has its own amount; legs and the rest keep theirs
+    expect(blendDirt(SPOT.neckShoulder, 0.9, 0.1, body)).toBeCloseTo(0.1, 9);
+    expect(blendDirt(SPOT.croup, -0.9, 0, body)).toBeCloseTo(0, 9);
+    expect(blendDirt(SPOT.backBelly, 0, 1, body)).toBeCloseTo(1, 9);
+    expect(blendDirt(SPOT.legFL, 0.3, 0.77, body)).toBe(0.77);
+    // across a border the amount changes in small steps (no jump) and monotonically
+    let last = at(-0.5);
+    for (let zi = -49; zi <= 49; zi++) {
+      const v = at(zi / 100);
+      expect(Math.abs(v - last), `z ${zi / 100}`).toBeLessThanOrEqual(0.12);
+      last = v;
+    }
+    // both borders are soft on the spot that lies next to them, whichever spot a vertex belongs to
+    const z = SPOT_ZONES.zShoulder;
+    expect(blendDirt(SPOT.neckShoulder, z, 0.1, body)).toBeCloseTo(
+      blendDirt(SPOT.backBelly, z, 1, body),
+      9,
+    );
+    expect(blendDirt(SPOT.backBelly, z, 1, body)).toBeGreaterThan(0.1);
+    expect(blendDirt(SPOT.backBelly, z, 1, body)).toBeLessThan(1);
   });
 
   it('shows on every colour of every coat: mud at full opacity, tint, and the thinnest dust at every stroke', () => {
@@ -740,7 +767,8 @@ describe('sweat', () => {
     expect(legTop(z) + above).toBeLessThan(G.high[1] - 0.05);
     expect(foamAt(above)).toBeLessThan(0.02);
     // its edges are soft: no step of more than 0.15 between two heights 1 cm apart
-    for (let h = 0; h < 0.7; h += 0.01) {
+    for (let hi = 0; hi < 70; hi++) {
+      const h = hi / 100;
       expect(Math.abs(foamAt(h + 0.01) - foamAt(h)), `h ${h}`).toBeLessThan(0.15);
     }
   });
@@ -838,10 +866,19 @@ describe('sweat', () => {
     expect(foamOpacity(white)).toBeGreaterThanOrEqual(0.25);
     expect(foamOpacity(white)).toBeLessThanOrEqual(0.5);
     // pinned shares (the earlier 0.28 / 0.03 left the dark coat without a visible lather)
-    expect(SWEAT.foamOpacity).toBeGreaterThanOrEqual(0.29);
-    expect(SWEAT.foamOpacity).toBeLessThanOrEqual(0.32);
+    expect(SWEAT.foamOpacity).toBeGreaterThanOrEqual(0.36);
+    expect(SWEAT.foamOpacity).toBeLessThanOrEqual(0.42);
     expect(SWEAT.foamOpacityDark).toBeGreaterThanOrEqual(0.035);
     expect(SWEAT.foamOpacityDark).toBeLessThanOrEqual(0.05);
+  });
+
+  it('shows the thinnest lather on the damp coat of every coat (the palomino and grey too, STA-010)', () => {
+    for (const coat of COATS) {
+      const dry = linearOf(coatParams(coat).base);
+      const damp = dry.map((v) => v * (1 - SWEAT.darken));
+      const lather = mix(damp, SWEAT.foam, foamOpacity(dry) * foamShare(0));
+      expect(deltaE(damp, lather), coat).toBeGreaterThanOrEqual(10);
+    }
   });
 
   it('makes the damp coat clearly darker where the mask is 1, as the main signal of the sweat', () => {

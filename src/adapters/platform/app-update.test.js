@@ -288,6 +288,7 @@ describe('app update: page without a controlling worker (first visit)', () => {
     const listeners = [];
     return {
       state,
+      listeners,
       addEventListener: (_t, fn) => listeners.push(fn),
       removeEventListener: (_t, fn) => listeners.splice(listeners.indexOf(fn), 1),
       become(next) {
@@ -363,6 +364,57 @@ describe('app update: page without a controlling worker (first visit)', () => {
     expect(s.update.state().applied).toBe(false);
     s.update.onScreen('menu');
     expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('watches the worker found when the registration arrives after the refresh signal', () => {
+    // onNeedRefresh came before onRegisteredSW (no registration yet): nobody watched the worker
+    const s = setup({ controlled: false, registration: false });
+    const worker = fakeWorker('installed');
+    s.reg.waiting = worker;
+    s.update.onScreen('menu');
+    s.options().onNeedRefresh();
+    expect(worker.listeners).toHaveLength(0);
+    s.options().onRegisteredSW('sw.js', s.reg);
+    expect(worker.listeners).toHaveLength(1);
+    worker.become('activated');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('watches the worker found at registration only for a page without a controller', () => {
+    const s = setup({ controlled: true, registration: false });
+    const worker = fakeWorker('installed');
+    s.reg.waiting = worker;
+    s.options().onNeedRefresh();
+    s.options().onRegisteredSW('sw.js', s.reg);
+    expect(worker.listeners).toHaveLength(0);
+  });
+
+  it('watches the same worker only once, however often it is reported', () => {
+    const s = setup({ controlled: false, registration: false });
+    const worker = fakeWorker('installed');
+    s.reg.waiting = worker;
+    s.update.onScreen('ride');
+    s.options().onNeedRefresh();
+    s.options().onRegisteredSW('sw.js', s.reg);
+    s.options().onRegisteredSW('sw.js', s.reg);
+    s.options().onNeedRefresh();
+    expect(worker.listeners).toHaveLength(1);
+    worker.become('activated');
+    s.update.onScreen('menu');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes its listener from the worker once the worker is activated', () => {
+    const s = setup({ controlled: false });
+    const worker = fakeWorker('installing');
+    s.reg.installing = worker;
+    s.update.onScreen('menu');
+    s.options().onNeedRefresh();
+    expect(worker.listeners).toHaveLength(1);
+    worker.become('activating');
+    expect(worker.listeners).toHaveLength(1);
+    worker.become('activated');
+    expect(worker.listeners).toHaveLength(0);
   });
 
   it('worker already active when the menu is reached → reloads once', () => {

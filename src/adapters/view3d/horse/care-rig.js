@@ -42,7 +42,7 @@ export const LOOK_ABOVE_HAY_M = 0.12;
  * turned 70 degrees away from the child, so the head would hide behind the neck. In front of the near
  * rim the head is turned about 35 degrees and the face stays in view.
  */
-export const LOOK_TROUGH_M = Object.freeze({ up: 0.55, toward: 0.22, ahead: 0.3 });
+export const LOOK_TROUGH_M = Object.freeze({ up: 0.35, toward: 0.22, ahead: 0.25 });
 
 // Hull of the head (s along the head, half width, forehead side, jaw side): a few rows of HEADT.
 export const HEAD_HULL = HEAD_ROWS.filter(([s]) => [0, 0.14, 0.3, 0.4, 0.56, 0.625].includes(s));

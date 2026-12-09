@@ -1,7 +1,7 @@
 // Reins as a dynamic band (two thin tubes updated every frame; one draw call).
 import * as THREE from 'three';
 import { releaseNow } from '../resilience.js';
-import { REIN_HALF_WIDTH, REIN_RADIUS, reinCurve } from './rein-drape.js';
+import { REIN_HALF_WIDTH, REIN_RADIUS, createReinCurve } from './rein-drape.js';
 
 const SEG = 10;
 const SIDES = 4;
@@ -38,6 +38,22 @@ export function createReins() {
   const n1 = new THREE.Vector3();
   const n2 = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
+  let sampler = null;
+  /** Writes ring i of the rein at `base`: the flat band round the point p along the direction t. */
+  function writeRing(base, i, p, t) {
+    n1.crossVectors(t, up);
+    if (n1.lengthSq() < 1e-6) n1.set(1, 0, 0);
+    n1.normalize();
+    n2.crossVectors(n1, t).normalize();
+    for (let j = 0; j < SIDES; j++) {
+      const ang = (j / SIDES) * Math.PI * 2;
+      const k = (base + i * SIDES + j) * 3;
+      const w = REIN_HALF_WIDTH;
+      pos[k] = p.x + n1.x * Math.cos(ang) * w + n2.x * Math.sin(ang) * RADIUS;
+      pos[k + 1] = p.y + n1.y * Math.cos(ang) * w + n2.y * Math.sin(ang) * RADIUS;
+      pos[k + 2] = p.z + n1.z * Math.cos(ang) * w + n2.z * Math.sin(ang) * RADIUS;
+    }
+  }
   return {
     mesh,
     setMaterial(m) {
@@ -47,42 +63,21 @@ export function createReins() {
     setRein(s, a, b, sag) {
       const base = s * (SEG + 1) * SIDES;
       tan.subVectors(b, a).normalize();
-      n1.crossVectors(tan, up);
-      if (n1.lengthSq() < 1e-6) n1.set(1, 0, 0);
-      n1.normalize();
-      n2.crossVectors(n1, tan).normalize();
       for (let i = 0; i <= SEG; i++) {
         const t = i / SEG;
         p.lerpVectors(a, b, t);
         p.y -= sag * 4 * t * (1 - t);
-        for (let j = 0; j < SIDES; j++) {
-          const ang = (j / SIDES) * Math.PI * 2;
-          const k = (base + i * SIDES + j) * 3;
-          const w = REIN_HALF_WIDTH;
-          pos[k] = p.x + n1.x * Math.cos(ang) * w + n2.x * Math.sin(ang) * RADIUS;
-          pos[k + 1] = p.y + n1.y * Math.cos(ang) * w + n2.y * Math.sin(ang) * RADIUS;
-          pos[k + 2] = p.z + n1.z * Math.cos(ang) * w + n2.z * Math.sin(ang) * RADIUS;
-        }
+        writeRing(base, i, p, tan);
       }
     },
     /** Rein s (0 left, 1 right) as a smooth curve through the points (no rider: over the neck). */
     setReinPath(s, points) {
       const base = s * (SEG + 1) * SIDES;
-      const path = reinCurve(points, SEG);
+      sampler ||= createReinCurve(points.length, SEG);
+      const path = sampler.sample(points);
       for (let i = 0; i <= SEG; i++) {
         tan.subVectors(path[Math.min(i + 1, SEG)], path[Math.max(i - 1, 0)]).normalize();
-        n1.crossVectors(tan, up);
-        if (n1.lengthSq() < 1e-6) n1.set(1, 0, 0);
-        n1.normalize();
-        n2.crossVectors(n1, tan).normalize();
-        for (let j = 0; j < SIDES; j++) {
-          const ang = (j / SIDES) * Math.PI * 2;
-          const k = (base + i * SIDES + j) * 3;
-          const w = REIN_HALF_WIDTH;
-          pos[k] = path[i].x + n1.x * Math.cos(ang) * w + n2.x * Math.sin(ang) * RADIUS;
-          pos[k + 1] = path[i].y + n1.y * Math.cos(ang) * w + n2.y * Math.sin(ang) * RADIUS;
-          pos[k + 2] = path[i].z + n1.z * Math.cos(ang) * w + n2.z * Math.sin(ang) * RADIUS;
-        }
+        writeRing(base, i, path[i], tan);
       }
     },
     commit() {

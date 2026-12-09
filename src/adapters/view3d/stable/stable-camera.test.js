@@ -30,7 +30,8 @@ import {
 } from './walk-path.js';
 import { bodyMesh, makeStableHorse, mouthPoint, DT, HALT } from '../horse/care-check.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
-import { waterShape } from './props.js';
+import { DECOR_SHAPES } from './decor.js';
+import { buildPartGeometries, waterShape } from './props.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
 
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -599,47 +600,37 @@ describe('the view is not blocked by the decor (X1, X2)', () => {
     expect(boards).toBeGreaterThan(0);
   });
 
-  it('tool rack, bales and wheelbarrow are in no close view (X2)', () => {
+  it('tool rack, bales and wheelbarrow are in no close view: no vertex of the built geometry is in the whole picture (X2)', () => {
     const named = decorParts('high').filter((p) => /^(toolRack|bale|wheelbarrow)/.test(p.name));
     expect(named.length).toBeGreaterThan(0);
-    const STEPS = 8;
+    // the corners of the real triangles (the merged geometries of the parts), not the box of a part
+    const geometries = buildPartGeometries(named, 'high', { shapes: DECOR_SHAPES, bake: false });
+    const vertices = [];
+    for (const g of Object.values(geometries)) {
+      const position = g.attributes.position;
+      for (let i = 0; i < position.count; i += 1) {
+        vertices.push({ x: position.getX(i), y: position.getY(i), z: position.getZ(i) });
+      }
+      g.dispose();
+    }
+    expect(vertices.length).toBeGreaterThan(100);
     const seen = [];
     for (const box of BOXES) {
       for (const size of SIZES) {
         for (const rect of TEST_RECTS) {
           const pose = closeShot(STABLE_LAYOUT, box, size, rect);
-          for (const part of named) {
-            // the whole volume of the part, not only its corners: a part that straddles the view
-            // has corners on both sides
-            for (let i = 0; i <= STEPS; i += 1) {
-              for (let j = 0; j <= STEPS; j += 1) {
-                for (let k = 0; k <= STEPS; k += 1) {
-                  const at = (lo, hi, n) => lo + ((hi - lo) * n) / STEPS;
-                  const px = projectToView(
-                    pose,
-                    {
-                      x: at(part.min.x, part.max.x, i),
-                      y: at(part.min.y, part.max.y, j),
-                      z: at(part.min.z, part.max.z, k),
-                    },
-                    rect,
-                  );
-                  const inside =
-                    Boolean(px) &&
-                    px.x >= rect.x &&
-                    px.x <= rect.x + rect.width &&
-                    px.y >= rect.y &&
-                    px.y <= rect.y + rect.height;
-                  if (inside)
-                    seen.push(`${part.name} box ${box} ${size} ${rect.width}x${rect.height}`);
-                }
-              }
-            }
-          }
+          // the whole picture (viewWidth x viewHeight), also behind the buttons of the screen
+          const inside = vertices.some((v) => {
+            const px = projectToView(pose, v, rect);
+            return (
+              px && px.x >= 0 && px.x <= rect.viewWidth && px.y >= 0 && px.y <= rect.viewHeight
+            );
+          });
+          if (inside) seen.push(`box ${box} ${size} ${rect.width}x${rect.height}`);
         }
       }
     }
-    expect([...new Set(seen)]).toEqual([]);
+    expect(seen).toEqual([]);
   });
 });
 
@@ -666,6 +657,14 @@ describe('followShot (the camera that follows a led horse)', () => {
     const pony = followShot(STABLE_LAYOUT, { x: 12, z: 2 }, 'pony', 1);
     expect(pony.target.y).toBeCloseTo(horse.target.y * STABLE_LAYOUT.ponyScale, 9);
     expect(pony.position).toEqual(horse.position);
+  });
+
+  it('keeps the camera in the aisle (x up to 28.0) unless the move-in asks for the end of the corridor (STA-013b#1)', () => {
+    const at = { x: 27.2, z: 2 };
+    expect(followShot(STABLE_LAYOUT, at, 'horse', 1).position.x).toBe(28.0);
+    const far = followShot(STABLE_LAYOUT, at, 'horse', 1, { pastBoxRow: true });
+    expect(far.position.x).toBeCloseTo(27.2 + FOLLOW.ahead, 9);
+    expect(inCorridor(far.position)).toBe(true);
   });
 
   it('stays in the corridor at the ends of the aisle', () => {
@@ -703,14 +702,12 @@ describe('followShot (the camera that follows a led horse)', () => {
           for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
             const s = sampleWalk(plan, t);
             const at = bodyCentre(s, size);
-            const pose = followShot(STABLE_LAYOUT, at, size, lead);
+            const pose = followShot(STABLE_LAYOUT, at, size, lead, {
+              pastBoxRow: plan.kind === 'moveIn',
+            });
             const d = hullDistance(pose, s, size);
-            // the move-in into box 8 is the one run the end of the corridor holds back (open point);
-            // 0.6 m is enough there; everywhere else the formula keeps 3.2 m
-            const held =
-              plan.kind === 'moveIn' && pose.position.x < at.x + FOLLOW.ahead * lead - 1e-9;
             expect(d, `${plan.kind} box ${box} ${size} t ${t.toFixed(1)}`).toBeGreaterThanOrEqual(
-              held ? 0.6 : 0.8,
+              0.8,
             );
           }
         }

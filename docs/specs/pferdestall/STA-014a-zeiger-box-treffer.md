@@ -43,6 +43,11 @@ Bewegen, Loslassen, Abbruch und Tipp für Maus, Finger und Stift gleich, ohne Sc
   Nachbarbox (hinter Box 8 ins Leere); ein Tipp dort trifft die Nachbarbox bzw. nichts (Test hält die
   Obergrenze 0,13 m fest). Die offene Tür (nur in Abläufen ab
   STA-013b) ragt 6 cm in das Volumen der Nachbarbox; das bleibt so.
+- Entscheidung 2026-12-09 (Product Owner, Offene Punkte STA-014a): Die Überstände sind eine bewusste, hingenommene
+  Grenze, kein Fehler. Der Streifen der Laufschiene (0,13 m am oberen Rand) und die offene Tür (6 cm) bekommen
+  kein nicht-quaderförmiges Volumen und keine gekürzte Schiene. Begründung: Der Streifen liegt am oberen Rand der
+  Gasse-Ansicht, wo ein Kind kaum hintippt; die offene Tür gibt es nur in Abläufen, in denen Box-Tipps nichts
+  bewirken. Der Test hält die Obergrenze fest; wird sie überschritten, wird er rot.
 - Entscheidung: Treffer = erstes Eintreten (kleinstes `t ≥ 0`, Slab-Verfahren); Gleichstand →
   kleinere Box-Nummer. Keine Verdecker nötig: Aus der Gasse (`z ≥ 0,5`) erreicht kein Strahl eine Box
   durch Boden, Decke oder Gassenwand.

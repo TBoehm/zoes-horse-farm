@@ -77,19 +77,20 @@ neueste Version“.
   applied at the next main menu: wartet bis zum Menü, weil der Worker nicht selbst übernimmt)
 
 ## Offene Punkte
-- 2026-12-09, Einführung: Spieler, die die Version vor SRT-019 gerade offen haben, führen diese
+- ~~2026-12-09, Einführung: Spieler, die die Version vor SRT-019 gerade offen haben, führen diese
   Logik nicht aus. Sie bekommen die Version mit SRT-019 erst, nachdem sie einmal alle Tabs bzw. die
-  Startbildschirm-App geschlossen haben; danach laufen Updates automatisch.
-- 2026-12-09: Ein Browser-Test für den ersten Besuch (Version B im freien Ritt gefunden, erst am
-  Menü sichtbar) steht noch aus; die Einheitstests decken den Ablauf mit einem nachgebauten Worker ab.
+  Startbildschirm-App geschlossen haben; danach laufen Updates automatisch.~~ überholt 2026-12-09 (alter Code kann nachträglich nicht geändert werden; die Einführung ist bekannt)
+- ~~2026-12-09: Ein Browser-Test für den ersten Besuch (Version B im freien Ritt gefunden, erst am
+  Menü sichtbar) steht noch aus; die Einheitstests decken den Ablauf mit einem nachgebauten Worker ab.~~ erledigt 2026-12-09 (Nachweis: `tests/smoke/pwa.spec.js` „a first visit finds version B during a ride and switches only at the next main menu“, echter Service Worker).
 - 2026-12-09 (QA Runde 3, medium): Mehrere Tabs auf verschiedenen Versionen schreiben denselben
   Spielstand. Ein alter Tab im Ritt kann mit seinem Stand im Speicher einen Abschnitt überschreiben,
   den der neue Tab schon im neuen Format gespeichert hat. Offen, wie damit umzugehen ist (z. B.
   Formatänderungen eine Version lang für alten Code lesbar halten); bis dahin bewusst hingenommen.
-- 2026-12-09 (QA Runde 3, minor): Kommt `onNeedRefresh` vor `onRegisteredSW` in einem Tab ohne
+  Stand 2026-12-09 (Product Owner): → eigenes Ticket [SRT-020](SRT-020-web-spielstand-versionen.md); nicht Teil dieses Tickets.
+- ~~2026-12-09 (QA Runde 3, minor): Kommt `onNeedRefresh` vor `onRegisteredSW` in einem Tab ohne
   steuernden Worker, der schon am Menü ist, beobachtet niemand den Worker (praktisch nur nach einem
   harten Neuladen, dann läuft schon neuer Code). Einige Wächter der Worker-Beobachtung
-  (Doppel-Beobachtung, Abmelden des Listeners) sind nicht einzeln durch Tests abgesichert.
+  (Doppel-Beobachtung, Abmelden des Listeners) sind nicht einzeln durch Tests abgesichert.~~ erledigt 2026-12-09 (Nachweis: `app-update.js` beobachtet den Worker auch, wenn die Registrierung erst nach `onNeedRefresh` kommt; `app-update.test.js` „watches the worker found when the registration arrives after the refresh signal“, „watches the same worker only once, however often it is reported“, „removes its listener from the worker once the worker is activated“).
 
 ## Links
 Konzept Regeln 5, 45, 58; SRT-001; SRT-015 (Versionsanzeige).

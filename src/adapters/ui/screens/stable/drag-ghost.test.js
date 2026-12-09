@@ -9,18 +9,43 @@ const SIZE = { width: 1000, height: 500 };
 const AMP = 0.06 * 500;
 
 describe('strokeOffset (pure)', () => {
-  it('goes from one end to the other, one stroke = one leg', () => {
-    const o = (s) => strokeOffset(s, { legS: LEG, strokes: 1, amplitude: AMP });
-    expect(o(0)).toBeCloseTo(-AMP, 6);
-    expect(o(LEG)).toBeCloseTo(AMP, 6);
-    expect(o(LEG / 2)).toBeCloseTo(0, 6);
+  const o = (strokes) => (s) => strokeOffset(s, { legS: LEG, strokes, amplitude: AMP });
+
+  it.each([1, 2, 3, 4])('%i strokes: starts and ends at the point (no jump)', (strokes) => {
+    const offset = o(strokes);
+    expect(offset(0)).toBeCloseTo(0, 6);
+    expect(offset(strokes * LEG)).toBeCloseTo(0, 6);
   });
 
-  it('the second stroke goes back', () => {
-    const o = (s) => strokeOffset(s, { legS: LEG, strokes: 2, amplitude: AMP });
-    expect(o(LEG)).toBeCloseTo(AMP, 6);
-    expect(o(1.5 * LEG)).toBeCloseTo(0, 6);
-    expect(o(2 * LEG)).toBeCloseTo(-AMP, 6);
+  it('goes out to one side, across to the other side and back: the stroke itself is a full leg', () => {
+    const offset = o(2);
+    expect(offset(LEG / 2)).toBeCloseTo(-AMP, 6);
+    expect(offset(LEG)).toBeCloseTo(0, 6); // across, the middle of the leg
+    expect(offset(1.5 * LEG)).toBeCloseTo(AMP, 6);
+    expect(offset(2 * LEG)).toBeCloseTo(0, 6);
+  });
+
+  it('is continuous: no step between two frames, over the whole time', () => {
+    for (const strokes of [1, 2, 3]) {
+      const offset = o(strokes);
+      const total = strokeTotalS({ legS: LEG, strokes });
+      const steps = 400;
+      // the largest slope of a smooth leg is 1.5 times its mean slope; a jump would be far above
+      const limit = ((2 * AMP) / (LEG / 2)) * 1.5 * (total / steps) * 1.1;
+      let last = offset(0);
+      for (let i = 1; i <= steps; i++) {
+        const now = offset((total * i) / steps);
+        expect(Math.abs(now - last)).toBeLessThanOrEqual(limit);
+        last = now;
+      }
+    }
+  });
+
+  it('stays inside the amplitude', () => {
+    const offset = o(3);
+    for (let i = 0; i <= 100; i++) {
+      expect(Math.abs(offset((3 * LEG * i) / 100))).toBeLessThanOrEqual(AMP + 1e-9);
+    }
   });
 
   it('the total time is one leg per stroke', () => {
@@ -29,8 +54,8 @@ describe('strokeOffset (pure)', () => {
   });
 
   it('clamps outside the time range', () => {
-    expect(strokeOffset(-1, { legS: LEG, strokes: 1, amplitude: AMP })).toBeCloseTo(-AMP, 6);
-    expect(strokeOffset(99, { legS: LEG, strokes: 1, amplitude: AMP })).toBeCloseTo(AMP, 6);
+    expect(o(1)(-1)).toBeCloseTo(0, 6);
+    expect(o(1)(99)).toBeCloseTo(0, 6);
   });
 });
 
@@ -53,16 +78,18 @@ describe('createDragGhost', () => {
     expect(ghost.el.hidden).toBe(false);
     expect(ghost.el.querySelector('svg')).not.toBeNull();
     ghost.update(0);
+    expect(x(ghost)).toBeCloseTo(300, 0); // begins at the point
+    ghost.update(LEG / 2);
     expect(x(ghost)).toBeCloseTo(300 - AMP, 0);
-    ghost.update(LEG - 0.02);
-    expect(x(ghost)).toBeGreaterThan(300 + AMP * 0.9);
+    ghost.update(LEG / 2 - 0.02);
+    expect(Math.abs(x(ghost) - 300)).toBeLessThan(2); // ends at the point (0.02 s before the end)
     expect(ghost.busy).toBe(true);
     ghost.update(0.03);
     expect(ghost.busy).toBe(false);
     expect(ghost.el.hidden).toBe(true);
   });
 
-  it('three strokes change the direction twice and last three legs', () => {
+  it('three strokes turn around three times (out, across, across, back) and last three legs', () => {
     const ghost = make();
     ghost.stroke(() => point, { strokes: 3 });
     const xs = [];
@@ -78,7 +105,7 @@ describe('createDragGhost', () => {
       if (last !== 0 && dir !== last) changes += 1;
       last = dir;
     }
-    expect(changes).toBe(2);
+    expect(changes).toBe(3);
     expect(ghost.busy).toBe(true);
     ghost.update(0.1);
     expect(ghost.busy).toBe(false);
@@ -100,7 +127,7 @@ describe('createDragGhost', () => {
     ghost.update(LEG * 0.5);
     ghost.stroke(() => ({ ...point, x: 500 }), { strokes: 1 });
     ghost.update(0);
-    expect(x(ghost)).toBeCloseTo(500 - AMP, 0);
+    expect(x(ghost)).toBeCloseTo(500, 0);
     // the whole new stroke has to run again, only once
     ghost.update(LEG - 0.01);
     expect(ghost.busy).toBe(true);
@@ -207,7 +234,7 @@ describe('createDragGhost', () => {
     const ghost = make();
     ghost.follow(50, 60);
     ghost.stroke(() => point, { strokes: 1 });
-    ghost.update(0);
+    ghost.update(LEG / 2);
     ghost.follow(55, 65);
     expect(x(ghost)).toBeCloseTo(300 - AMP, 0);
     ghost.update(LEG + 0.01);

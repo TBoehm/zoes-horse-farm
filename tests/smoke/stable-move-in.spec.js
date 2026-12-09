@@ -491,7 +491,10 @@ test.describe('new horses: announcement and mark (STA-022b)', () => {
       awarded: SIX_BADGES,
       newHorses: [2, 5, 7],
     });
-    await expect(page.locator('[data-result="newHorses"] .new-horse')).toHaveCount(3);
+    // three or more new horses are one line with the count on a tablet (new-horses-layout.js)
+    const line = page.locator('[data-result="newHorses"] .new-horse');
+    await expect(line).toHaveCount(1);
+    await expect(line).toContainText('3');
     const overflow = await page.evaluate(() => {
       const body = document.querySelector('.results-body');
       return body.scrollHeight - body.clientHeight;
@@ -581,27 +584,52 @@ test.describe('new horses in the stable and the sequence (STA-022b)', () => {
     await page.mouse.up();
     const toast = newHorseToast(page);
     await toast.waitFor();
+    // Every frame of the move-in records the rects of the toast and of the welcome text, so that the
+    // check below does not depend on the moment it is made. The toast glides to its new place (CSS
+    // transition of `bottom`): only frames in which its animations ended count (its resting place).
+    await page.evaluate(() => {
+      const record = { frames: [], shown: 0, stop: false };
+      window.__s8bFrames = record;
+      const box = (r) => ({ x: r.x, y: r.y, width: r.width, height: r.height });
+      const loop = () => {
+        const el = document.querySelector('.badge-toast[data-toast="newHorse"]:not(.is-leaving)');
+        const textEl = document.querySelector('.stable-move-in-text');
+        if (el && textEl && !el.hidden) {
+          record.shown += 1;
+          if (el.getAnimations().length === 0) {
+            record.frames.push({
+              toast: box(el.getBoundingClientRect()),
+              text: box(textEl.getBoundingClientRect()),
+            });
+          }
+        }
+        if (!record.stop) requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    });
     // Back twice within the life of the toast: the move-in starts while it is still shown
     await press(page, 'back');
     await page.waitForFunction(() => window.__zhfTest.stable()?.selection === null, null, WAIT);
     await press(page, 'back');
     await viewIs(page, 'moveIn');
-    const text = page.locator('.stable-move-in-text');
-    await text.waitFor();
-    // The toast glides to its new place (CSS transition of `bottom`): measure its resting place,
-    // after its running animations ended (a slow machine is still mid-way at the first frame).
-    const boxes = await page.evaluate(async () => {
-      const el = document.querySelector('.badge-toast[data-toast="newHorse"]:not(.is-leaving)');
-      if (!el) return null;
-      await Promise.all(el.getAnimations().map((a) => a.finished.catch(() => null)));
-      if (!el.isConnected || el.hidden || el.classList.contains('is-leaving')) return null;
-      const box = (r) => ({ x: r.x, y: r.y, width: r.width, height: r.height });
-      const textEl = document.querySelector('.stable-move-in-text');
-      return textEl
-        ? { toast: box(el.getBoundingClientRect()), text: box(textEl.getBoundingClientRect()) }
-        : null;
+    await page.locator('.stable-move-in-text').waitFor();
+    // wait for a frame of the resting toast next to the welcome text (or the end of the toast)
+    await page.waitForFunction(
+      () =>
+        window.__s8bFrames.frames.length > 0 || !document.querySelector('[data-toast="newHorse"]'),
+      null,
+      WAIT,
+    );
+    const record = await page.evaluate(() => {
+      window.__s8bFrames.stop = true;
+      return window.__s8bFrames;
     });
-    if (boxes) expect(apart(boxes.toast, boxes.text), 'toast and welcome text').toBe(true);
+    // the toast was shown together with the welcome text (without this the check would test nothing)
+    expect(record.shown, 'frames with the toast and the welcome text').toBeGreaterThan(0);
+    expect(record.frames.length, 'frames with the resting toast').toBeGreaterThan(0);
+    for (const frame of record.frames) {
+      expect(apart(frame.toast, frame.text), 'toast and welcome text').toBe(true);
+    }
     expect(watch.errors).toEqual([]);
   });
 

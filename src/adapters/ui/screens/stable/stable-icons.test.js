@@ -64,4 +64,41 @@ describe('stable icons', () => {
     expect(el.querySelector('svg')).not.toBeNull();
     expect(el.getAttribute('aria-hidden')).toBe('true');
   });
+
+  // STA-016a#3: the need symbols differ from each other and from the food and water symbols
+  it('the four need symbols are different from each other and from hay and water', () => {
+    const markups = NEEDS.map((n) => iconMarkup(`need-${n}`));
+    expect(new Set(markups).size).toBe(NEEDS.length);
+    expect(iconMarkup('need-hunger')).not.toBe(iconMarkup('hay'));
+    expect(iconMarkup('need-thirst')).not.toBe(iconMarkup('water'));
+    expect(iconMarkup('need-sweaty')).not.toBe(iconMarkup('need-thirst'));
+  });
+
+  // STA-020#7: "blanket off" looks like a blanket, not like "not available" (grey and crossed out);
+  // both blanket symbols have the colour of the blanket in the scene (blue)
+  it('both blanket symbols use the blanket colour; "off" is not grey and not crossed out', () => {
+    const on = iconColors('blanketOn');
+    const off = iconColors('blanketOff');
+    expect(off).toContain('#4a90c8');
+    expect(on).toContain('#4a90c8');
+    expect(off).not.toContain('#9aa3ad');
+    expect(iconMarkup('blanketOff')).not.toContain('M3 21 L21 3');
+    expect(iconMarkup('blanketOff')).not.toBe(iconMarkup('blanketOn'));
+  });
+
+  // STA-017#5: "Back", "Previous" and "Next" are drawn alike: an arrow with a shaft
+  it('back, previous and next are the same arrow, pointing left or right', () => {
+    const paths = (id) => iconMarkup(id).match(/<path /g)?.length ?? 0;
+    expect(paths('prev')).toBe(paths('back'));
+    expect(paths('next')).toBe(paths('back'));
+    expect(iconMarkup('prev')).toBe(iconMarkup('back'));
+    expect(iconMarkup('next')).not.toBe(iconMarkup('back'));
+  });
+
+  // STA-018#6: the oats are a panicle with grains and a thick stem
+  it('the oats symbol has a thick stem and six grains', () => {
+    const markup = iconMarkup('oats');
+    expect(markup).toMatch(/stroke-width="2\.[4-9]/);
+    expect(markup.match(/fill="#e0b43c"/g)).toHaveLength(6);
+  });
 });

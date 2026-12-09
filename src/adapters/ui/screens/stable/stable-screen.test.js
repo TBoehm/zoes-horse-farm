@@ -462,6 +462,16 @@ describe('the appearance editor in the screen', () => {
     expect(stored()).toBe('Y'.repeat(16));
   });
 
+  it('the editor frames the animal from the distance of a horse, the close view by its own size (D2)', async () => {
+    const s = open({ stable: stableSave({ selectedBox: 1 }) });
+    await s.boot();
+    s.key('Enter');
+    expect(s.scene.setFocus.mock.lastCall[2].cameraSize).toBeUndefined();
+    s.click('looks');
+    expect(s.state().view).toBe('editor');
+    expect(s.scene.setFocus.mock.lastCall[2].cameraSize).toBe('horse');
+  });
+
   it('a rename in the editor shows on the box sign after going back to the aisle', async () => {
     const s = await inEditor({ stable: singleSave() });
     const before = s.q('[data-box-sign="1"]').textContent;
@@ -576,6 +586,50 @@ describe('the ways back', () => {
   });
 });
 
+describe('the tips opened from the close view', () => {
+  it('keep the close camera: no change to the aisle camera behind the veil and back', async () => {
+    const s = open({ stable: singleSave() });
+    await s.boot();
+    s.key('Enter');
+    expect(s.state().view).toBe('close');
+    s.scene.setFocus.mockClear();
+    s.click('help');
+    expect(s.state().view).toBe('help');
+    expect(s.scene.setFocus.mock.calls.map((call) => call[1])).not.toContain('aisle');
+    expect(s.scene.setFocus).toHaveBeenLastCalledWith(1, 'close', expect.anything());
+    s.q('[data-action="help-done"]').click();
+    expect(s.state().view).toBe('close');
+    expect(s.scene.setFocus.mock.calls.map((call) => call[1])).not.toContain('aisle');
+  });
+
+  it('from the aisle they keep the aisle camera', async () => {
+    const s = open({ stable: singleSave() });
+    await s.boot();
+    s.scene.setFocus.mockClear();
+    s.click('help');
+    expect(s.state().view).toBe('help');
+    expect(s.scene.setFocus.mock.calls.map((call) => call[1])).not.toContain('close');
+  });
+});
+
+describe('the facts of an entry (test hook)', () => {
+  it('stay in force until the next entry, not only for the first step', async () => {
+    const s = open({ stable: stableSave({ selectedBox: 1 }) });
+    await s.boot();
+    expect(s.info().restart('menu', { selectedBox: 1, occupied: [1] })).toBe(true);
+    s.key('Enter');
+    expect(s.state()).toMatchObject({ view: 'close', box: 1 });
+    // the stored horses are in boxes 1, 3 and 4, the entry said only box 1
+    s.key('ArrowRight');
+    expect(s.state()).toMatchObject({ view: 'close', box: 1 });
+    // a new entry without facts goes back to the stored ones
+    expect(s.info().restart('menu')).toBe(true);
+    s.key('Enter');
+    s.key('ArrowRight');
+    expect(s.state()).toMatchObject({ view: 'close', box: 3 });
+  });
+});
+
 describe('the move-in', () => {
   it('a met condition with a free box moves a horse in with the defaults and opens the editor', async () => {
     const save = { ...singleSave(), metBoxes: [2] };
@@ -597,6 +651,21 @@ describe('the move-in', () => {
     const stored = s.store.get('stable').horses[2];
     expect(stored).toMatchObject({ size: 'pony', coat: 'palomino', marking: 'blaze' });
     expect(s.q('[data-field="horseName"]').value).toBe('Sunny');
+  });
+});
+
+describe('a move-in that becomes pending while the stable is open', () => {
+  it('is not lost: it starts when the player leaves the close view (also after a forced entry)', async () => {
+    const s = open({ stable: singleSave() });
+    await s.boot();
+    // the entry forces facts; `pending` is for the entry only, later events read the save again
+    expect(s.info().restart('menu', { selectedBox: 1, occupied: [1], pending: [] })).toBe(true);
+    s.key('Enter');
+    expect(s.state()).toMatchObject({ view: 'close', box: 1 });
+    s.store.update('stable', (stable) => ({ ...stable, metBoxes: [2] }));
+    s.click('back');
+    expect(s.state()).toMatchObject({ view: 'moveIn', box: 2 });
+    expect(s.scene.play).toHaveBeenCalledWith('moveIn', 2, expect.anything());
   });
 });
 
@@ -646,6 +715,27 @@ describe('a lost 3D picture', () => {
     expect(s.lostOverlay().hidden).toBe(true);
     expect(s.state()).toMatchObject({ view: 'close', box: 3 });
     expect(s.info().lost).toBe(false);
+  });
+
+  it('the buttons of the fixed files (editor back) do nothing under the veil or after a loss', async () => {
+    const s = open({ stable: singleSave() });
+    await s.boot();
+    s.key('Enter');
+    s.click('looks');
+    expect(s.state().view).toBe('editor');
+    const hudLocked = () => s.q('.stable-hud').hasAttribute('inert');
+    expect(hudLocked()).toBe(false);
+    s.engine.loseContext();
+    expect(hudLocked()).toBe(true);
+    s.click('editorBack');
+    s.btn('editorBack').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    expect(s.state().view).toBe('editor');
+    s.engine.restoreContext();
+    expect(hudLocked()).toBe(false);
+    s.click('editorBack');
+    expect(s.state().view).toBe('close');
   });
 
   it('without a return the reload button shows after 8 seconds and the veil does not hang', async () => {

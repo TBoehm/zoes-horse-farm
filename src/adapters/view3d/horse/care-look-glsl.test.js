@@ -11,6 +11,7 @@ import {
   bayer8,
   dirtGrow,
   dirtMatte,
+  blendDirt,
   dirtVeil,
   dustAlpha,
   faceStrip,
@@ -163,6 +164,7 @@ const dirtGlsl = load(DIRT_GLSL, [
   'hzBodyTint',
   'hzMudAlpha',
   'hzDustAlpha',
+  'hzBlendDirt',
   'hzDirtMatte',
 ]);
 const sweatGlsl = load(`${SPOT_GLSL}${SWEAT_GLSL}`, [
@@ -230,7 +232,8 @@ describe('GLSL twins of the care look', () => {
 
   it('gives the same mud and dust for every amount, height, noise value and spot', () => {
     for (let spot = 0; spot < 14; spot++) {
-      for (let a = 0; a <= 1.0001; a += 0.05) {
+      for (let ai = 0; ai <= 20; ai++) {
+        const a = ai / 20;
         for (const y of [0, 0.1, 0.3, 0.6, 0.9, 1.2, 1.5, 2.0]) {
           for (const n01 of [0, 0.35, 0.5, 0.65, 1]) {
             expect(dirtGlsl.hzMudAlpha(y, spot, a, n01), `${spot} ${a} ${y}`).toBeCloseTo(
@@ -247,8 +250,19 @@ describe('GLSL twins of the care look', () => {
     }
   });
 
+  it('gives the same blended dirt amount on the body spots', () => {
+    for (let spot = 0; spot < 14; spot++) {
+      for (let zi = -10; zi <= 10; zi++) {
+        const z = zi * 0.05;
+        const got = dirtGlsl.hzBlendDirt(spot, z, 0.7, 0.2, 0.9, 0.4);
+        expect(got, `${spot} ${z}`).toBeCloseTo(blendDirt(spot, z, 0.7, [0.2, 0.9, 0.4]), 4);
+      }
+    }
+  });
+
   it('gives the same opacity growth and the same matte factor', () => {
-    for (let a = 0; a <= 1.0001; a += 0.1) {
+    for (let ai = 0; ai <= 10; ai++) {
+      const a = ai / 10;
       expect(dirtGlsl.hzDirtGrow(a)).toBeCloseTo(dirtGrow(a), 4);
     }
     for (const mud of [0, 0.2, 0.5, 0.85]) {
@@ -271,8 +285,10 @@ describe('GLSL twins of the care look', () => {
   });
 
   it('gives the same dust film for every amount and noise value', () => {
-    for (let a = 0; a <= 1.0001; a += 0.1) {
-      for (let n = -0.2; n <= 1.2; n += 0.1) {
+    for (let ai = 0; ai <= 10; ai++) {
+      const a = ai / 10;
+      for (let ni = -2; ni <= 12; ni++) {
+        const n = ni / 10;
         expect(dirtGlsl.hzDirtVeil(a, n)).toBeCloseTo(dirtVeil(a, n), 3);
       }
     }
