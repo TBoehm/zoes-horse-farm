@@ -5,6 +5,12 @@
 // fetched (no image, font, media or model: rule 2). The switch flow itself is covered by
 // graphics-scenes.spec.js and scene-slot.test.js. The tests wait for reported states, never for
 // fixed times. They read the state through `window.__zhfTest`. Chromium only.
+//
+// Why browser tests and not unit tests: the numbers are the real GPU memory of the WebGL renderer
+// between scenes, the pictures are real pixels, nothing may be requested over the real network, a
+// real context loss is injected, and the ride has to go on afterwards (several scenes end to end).
+// The logic of the slot and of the scene is proven in scene-slot.test.js and stable-scene.test.js
+// with a fake renderer.
 import { expect, test } from '@playwright/test';
 import {
   createKeys,
@@ -119,6 +125,8 @@ async function thereAndBack(page) {
 }
 
 test.describe('stable scene (STA-012)', () => {
+  // Why not a unit test: real GPU memory (net free per scene, no growth over ten trips), real pixels
+  // and the real network.
   test('S1: low, there and back, ten round trips without growth, nothing fetched', async ({
     page,
     browserName,
@@ -145,6 +153,7 @@ test.describe('stable scene (STA-012)', () => {
     expect(watch.forbidden).toEqual([]);
   });
 
+  // Why not a unit test: real GPU memory, real pixels and the ride going on afterwards.
   for (const level of ['medium', 'high']) {
     test(`S2: ${level}, there and back`, async ({ page, browserName }) => {
       test.setTimeout(180_000);
@@ -159,6 +168,8 @@ test.describe('stable scene (STA-012)', () => {
     });
   }
 
+  // Why not a unit test: a real WebGL context loss and restore, the real counts and a real picture
+  // afterwards.
   test('S3: medium, a lost context in the stable brings it back complete', async ({
     page,
     browserName,

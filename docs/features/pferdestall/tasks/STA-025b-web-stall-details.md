@@ -476,7 +476,7 @@ unverändert.
   `STABLE_LIMITS[level].triangles`; die Zahl der Shader-Programme ist auf „Niedrig" höchstens der
   Ausgangswert aus Schritt 1 von STA-025a, auf „Mittel" und „Hoch" höchstens Ausgangswert + 1. Für
   die Draw Calls von Stall und Pferden zusammen gibt es keine eigene Obergrenze; alle Werte stehen
-  in der Mini-Spec (Regel 9). (Teil Nachweis: `tests/smoke/stable-details.spec.js` D1 bis D4 (je Stufe, Programme im Budget, blockierte Medien gleiche Geometrien und Programme, Kontext-Verlust); der Smoke je fester Kamera (`shot`) hängt an STA-024 (→ STA-024))
+  in der Mini-Spec (Regel 9). (Teil Nachweis: `tests/smoke/stable-details.spec.js` D2 und D4 (kein GPU-Rest, Kontext-Verlust) und `tests/smoke/stable-assets.spec.js` A1 (je Stufe, Programme im Budget, ruhige Konsole) und A3 (je Stufe, blockierte Medien gleiche Geometrien und Programme); die früheren D1 und D3 sind seit 2026-12-08 in A1 und A3 aufgegangen; der Smoke je fester Kamera (`shot`) hängt an STA-024 (→ STA-024))
 - [x] Die Speicher-Abschätzung des Stalls bleibt auf jeder Stufe und für jedes Ergebnis der
   Anpassung an die Speicher-Grenze des Geräts höchstens so groß wie die des Reitplatzes; die echte
   Geometrie mit der Dekoration bleibt im angesetzten Anteil (Regel 9). (Nachweis: `src/adapters/view3d/stable/stable-budget.test.js` (Block „the stable never needs more memory than the arena“), Zahlen in `docs/specs/pferdestall/STA-025-messwerte.md`)

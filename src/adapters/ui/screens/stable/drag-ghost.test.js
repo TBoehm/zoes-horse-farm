@@ -110,6 +110,32 @@ describe('createDragGhost', () => {
     expect(ghost.busy).toBe(false);
   });
 
+  it('a second call 0.5 s into three strokes reaches the new point within 0.3 s and lasts three legs again (G3)', () => {
+    const ghost = make();
+    const second = { ...point, x: 600 };
+    ghost.stroke(() => point, { strokes: 3 });
+    // 0.5 s into the first stroke, on frames of 1/60 s
+    for (let s = 0; s < 0.5 - 1e-9; s += 1 / 60) ghost.update(1 / 60);
+    // more of the old stroke is left than the bound of the jump
+    expect(3 * LEG - 0.5).toBeGreaterThan(0.3);
+    expect(ghost.busy).toBe(true);
+    ghost.stroke(() => second, { strokes: 3 });
+    let arrivedAt = null;
+    let elapsed = 0;
+    while (elapsed < 3 * LEG - 0.03) {
+      ghost.update(0.01);
+      elapsed += 0.01;
+      if (arrivedAt === null && Math.abs(x(ghost) - second.x) <= AMP + 1) arrivedAt = elapsed;
+    }
+    // the symbol strokes at the new place within a few frames: nothing is queued behind the old one
+    expect(arrivedAt).not.toBeNull();
+    expect(arrivedAt).toBeLessThanOrEqual(0.3);
+    // and it lasts three legs again from the second call
+    expect(ghost.busy).toBe(true);
+    ghost.update(0.06);
+    expect(ghost.busy).toBe(false);
+  });
+
   it('is hidden when the point is not in view', () => {
     const ghost = make();
     ghost.stroke(() => ({ x: 0, y: 0, visible: false }), { strokes: 1 });
