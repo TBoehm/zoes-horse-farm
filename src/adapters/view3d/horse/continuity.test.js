@@ -584,6 +584,42 @@ describe.each(SIZES)(
   },
 );
 
+// --- clean jumps from close to the pole (rule 23, SRT-018): the deep take-off ---------------------
+// The rock back of a clean take-off from a deep spot (poses.js, TAKEOFF_CLEAR) and the hold of the
+// forelegs behind the pole must not turn the body, the rider or a leg joint faster than the other
+// jumps do. The real sim drives the real horse (rng 0.9999: no knock). Why not a unit test of the
+// pose maths: the angular speeds are what the IK, the joint limiter and the rider make of it.
+describe.each(SIZES)('clean jumps from close to the pole: no pop in the take-off (%s)', (size) => {
+  const CLEAN = () => 0.9999;
+  const vertical = { kind: 'vertical', height: 0.7, speed: 5.8 };
+  const fast = { kind: 'vertical', height: 0.7, speed: 7.5 };
+  const oxer = { kind: 'oxer', height: 0.7, spread: 0.7, speed: 5.8 };
+  const crossTrot = { kind: 'cross', height: 0.45, speed: 3.0 };
+  const spots = [
+    ['0.30 m before the pole', () => 0.3],
+    ['the near edge of the zone', (z) => z.near],
+    ['a quarter into the zone', (z) => z.near + (z.far - z.near) * 0.25],
+  ];
+  const rides = [
+    ['vertical 0.7 at 5.8 m/s', vertical],
+    ['vertical 0.7 at 7.5 m/s', fast],
+    ['oxer 0.7/0.7 at 5.8 m/s', oxer],
+    ['cross 0.45 at trot', crossTrot],
+  ];
+  const cases = rides.flatMap(([name, sc]) =>
+    spots.map(([spot, dist]) => [`${name}, ${spot}`, sc, dist]),
+  );
+  it.each(cases)('%s', (_name, scenario, dist) => {
+    const r = measureKnocked({ ...scenario, dist, size, rng: CLEAN });
+    expect(r.falls, 'a clean jump').toHaveLength(0);
+    const w = r.worst;
+    expect(w.body.v, `body bone ${w.body.w}`).toBeLessThanOrEqual(ROT_LIMIT.body);
+    expect(w.rider.v, `rider bone ${w.rider.w}`).toBeLessThanOrEqual(JUMP_RIDER_LIMIT);
+    expect(w.legStep.v, `leg joint ${w.legStep.w}`).toBeLessThanOrEqual(JUMP_LEG_LIMIT);
+    expect(w.legAccel.v, `leg joint ${w.legAccel.w}`).toBeLessThanOrEqual(LEG_ACCEL);
+  });
+});
+
 // --- knocked jumps (rule 23): the real sim drives the real horse, the touching legs go to the pole
 
 describe.each(SIZES)(

@@ -12,60 +12,50 @@ const INTRUSION = 0.01;
 const cases = [
   { name: 'vertical 0.7 at 5.8 m/s', kind: 'vertical', height: 0.7, speed: 5.8 },
   { name: 'vertical 0.7 at 7.5 m/s', kind: 'vertical', height: 0.7, speed: 7.5 },
+  { name: 'vertical 0.85 at 6.2 m/s', kind: 'vertical', height: 0.85, speed: 6.2 },
   { name: 'cross 0.45 at trot', kind: 'cross', height: 0.45, speed: 3.0 },
   { name: 'cross 0.45 at canter', kind: 'cross', height: 0.45, speed: 5.5 },
   { name: 'oxer 0.7/0.7 at 5.8 m/s', kind: 'oxer', height: 0.7, spread: 0.7, speed: 5.8 },
   { name: 'oxer 0.7/0.7 at 7.5 m/s', kind: 'oxer', height: 0.7, spread: 0.7, speed: 7.5 },
 ];
 
-const CLEAN = () => 0.9999;
-const ride = (c, share, size = 'horse') =>
-  measureClearance({
-    ...c,
-    size,
-    rng: CLEAN,
+// Where the take-off is: close to the pole (m from the front pole; the part below the near edge
+// of the zone is where the forefoot stands next to the pole when the jump starts), at the near
+// edge of the zone and a quarter into it, then up to the far edge.
+const TAKEOFFS = [
+  ...[0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7].map((d) => ({
+    name: `${d} m before the pole`,
+    dist: () => d,
+  })),
+  ...[0, 0.25, 0.5, 0.75, 1].map((share) => ({
+    name: share === 0 ? 'the near edge of the zone' : `${share * 100} % into the zone`,
     dist: (z) => z.near + (z.far - z.near) * share,
-  });
+  })),
+];
 
-function worstOf(c, shares, size) {
+const CLEAN = () => 0.9999;
+const ride = (c, take, size) => measureClearance({ ...c, size, rng: CLEAN, dist: take.dist });
+
+function worstOf(c, takes, size) {
   const bad = [];
-  for (const share of shares) {
-    const r = ride(c, share, size);
+  for (const take of takes) {
+    const r = ride(c, take, size);
     for (const g of ['front', 'hind', 'tail']) {
-      if (r[g].v < -INTRUSION) bad.push(`share ${share} ${g} ${r[g].v.toFixed(3)} (${r[g].w})`);
+      if (r[g].v < -INTRUSION) bad.push(`${take.name} ${g} ${r[g].v.toFixed(3)} (${r[g].w})`);
     }
   }
   return bad;
 }
 
-describe('clean jump: no leg or tail vertex in a standing pole (horse)', () => {
-  // the forelegs of a cross at canter still touch the poles in the near quarter of the zone
-  const NEAR_FREE = { 'cross 0.45 at canter': [0.5, 0.75, 1] };
-  it.each(cases)(
-    '$name, take-off from the near part of the zone to its far edge',
-    (c) => {
-      expect(worstOf(c, NEAR_FREE[c.name] ?? [0.25, 0.5, 0.75, 1])).toEqual([]);
-    },
-    300000,
-  );
-
-  // Known limit (SRT-018 stays open here): in the near quarter of the zone a forefoot is planted
-  // under the pole by the gait and has to come up through it; the legs cannot get out of the pole
-  // in the first frames of the take-off, and the forelegs are not raised in the approach because
-  // a jump that is knocked there would then miss the pole (knock.test.js). These tests flip to a
-  // failure when it is solved.
-  it.fails(
-    'cross 0.45 at trot, take-off at the near edge of the zone',
-    () => {
-      expect(worstOf(cases[2], [0])).toEqual([]);
-    },
-    300000,
-  );
-  it.fails(
-    'cross 0.45 at canter, take-off in the near quarter of the zone',
-    () => {
-      expect(worstOf(cases[3], [0, 0.25])).toEqual([]);
-    },
-    300000,
-  );
-});
+describe.each(['horse', 'pony'])(
+  'clean jump: no leg or tail vertex in a standing pole (%s)',
+  (size) => {
+    it.each(cases)(
+      '$name, from close to the pole up to the far edge of the zone',
+      (c) => {
+        expect(worstOf(c, TAKEOFFS, size)).toEqual([]);
+      },
+      600000,
+    );
+  },
+);

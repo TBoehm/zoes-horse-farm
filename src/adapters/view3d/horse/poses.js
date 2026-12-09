@@ -425,3 +425,77 @@ export function hoofOfBody(
   out.along = pivot + dy * Math.sin(pitch) + zb * Math.cos(pitch) - set.originZ;
   return out;
 }
+
+// --- Clean take-off from close to a pole (rule 23, SRT-018) ------------------------------------
+// A forefoot that stands next to the pole when the jump starts has a few frames to come up above
+// its top, and the leg joints turn at a limited speed. A horse that takes off from a deep spot
+// rocks back: the trunk comes up steeper, the forearms and knees come up first, the hooves stay
+// under the forearms instead of reaching forward (Bobbert and Santamaria 2005, see the appendix of
+// the mini-spec). That is done only in a clean jump; the hanging leg of a knocked one reaches the
+// rail from the front (contact, see applyContact). These are look values: Zoe checks them on the
+// device.
+export const TAKEOFF_CLEAR = Object.freeze({
+  deep: Object.freeze({
+    // gap (m) from the reference point to the nearest standing pole at the take-off: the rock back
+    // is full up to `full` and gone from `none` on
+    full: 0.4,
+    none: 1.2,
+    // forehooves pulled back (m), and the carpus folded more (rad)
+    dz: 0.3,
+    flex: 0.5,
+    // extra nose-up pitch (rad); the shown body pitch changes at most `pitchSlew` rad/s in such a
+    // jump, so that the root and the rider keep the angular speed of the other jumps
+    pitch: 0.5,
+    // over which part of the jump parameter J it comes in and goes out
+    on: Object.freeze([0, 0.25]),
+    off: Object.freeze([1.0, 2.0]),
+  }),
+  pitchSlew: 7,
+  // a foreleg is raised over the poles at most this fast (m/s): a one-frame jump of the target
+  // makes the joint limiter swing the hoof forward before it rises
+  riseRate: 2,
+  // hold of the rendered foreleg behind the pole: it keeps at least `gap` (m) behind the pole until
+  // its lowest point (hoof or knee) is above the top by `above`; `k` is the gain per frame
+  hold: Object.freeze({ gap: 0.2, above: 0.15, k: 1 }),
+});
+
+/** Share (0..1) of the deep take-off for the gap (m) between the reference point and the pole. */
+export function deepOf(gap) {
+  const d = TAKEOFF_CLEAR.deep;
+  return 1 - smooth01((gap - d.full) / (d.none - d.full));
+}
+
+/**
+ * Adds the deep take-off (`deep` 0..1, from deepOf) to the pose `out` at the jump parameter `J`:
+ * the body rocks back (nose up) and the forelegs are pulled back and folded. Returns `out`.
+ */
+export function applyDeep(out, J, deep) {
+  const d = TAKEOFF_CLEAR.deep;
+  const k =
+    deep *
+    smooth01((J - d.on[0]) / (d.on[1] - d.on[0])) *
+    (1 - smooth01((J - d.off[0]) / (d.off[1] - d.off[0])));
+  if (k <= 0) return out;
+  out[POSE_KEYS.indexOf('pitch')] -= d.pitch * k;
+  for (const leg of [0, 1]) {
+    const o = LEG_OFFSET + leg * 4;
+    out[o] -= d.dz * k;
+    out[o + 2] += d.flex * k;
+  }
+  return out;
+}
+
+/** 1 while the lowest point `low` (m) of a foreleg is below the pole top, 0 above top + margin. */
+export function holdWeight(low, top) {
+  return 1 - smooth01((low - top) / TAKEOFF_CLEAR.hold.above);
+}
+
+/**
+ * One frame of the hold: the distance (m) a foreleg is shifted back so that its rendered front
+ * (hoof or knee, `front` m ahead of the reference point) stays `hold.gap` behind the pole at
+ * `poleAlong`, counting the `v · dt` the horse covers in the frame. `back` is the shift so far.
+ */
+export function holdBackStep(back, front, poleAlong, v, dt) {
+  const h = TAKEOFF_CLEAR.hold;
+  return Math.max(0, back + h.k * (front + v * dt - (poleAlong - h.gap)));
+}

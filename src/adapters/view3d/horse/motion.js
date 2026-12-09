@@ -12,6 +12,7 @@ import {
   bump,
   scaleOf,
 } from './gaits.js';
+import { TUNING } from '../../../domain/sim/tuning.js';
 import { allPlanted, blendGait, createLegModel, stepLegs } from './legs.js';
 import { clamp, smoothstep } from './math.js';
 import { jumpParam } from './poses.js';
@@ -236,6 +237,7 @@ export function stepMotion(m, dt, state) {
   legInput.gait = gait === 'halt' ? 'walk' : gait;
   legInput.lead = m.lead;
   legInput.phi = m.phi;
+  updateFrontLimit(m.model, state, dt);
   stepLegs(m.model, legInput, dt, falls);
   const quiet = gait === 'halt' || m.jumpWeight > 0.3 || m.hopWeight > 0.4;
   if (quiet) falls.length = 0;
@@ -298,6 +300,33 @@ function scrapeHoof(leg, g, len) {
   leg.y += k * len * (0.05 + 0.07 * drag);
   leg.flex += k * (0.9 + 0.3 * drag);
   leg.past += k * 0.7;
+}
+
+/**
+ * How far before a standing pole a forefoot must touch down at `speed` (m): a fixed room at slow
+ * speed, and time for the leg to come up at a higher one (stride adjustment, rule 23).
+ */
+export function keepOffDistance(speed, stride) {
+  return Math.max(stride.keepOffMin, stride.keepOffTime * Math.abs(speed));
+}
+
+/**
+ * Sets the limit of the forefeet from the standing poles ahead (before a jump, while a take-off a
+ * little closer would still be clean: `keepClear`). A nearer pole takes the limit at once; when it
+ * goes away (the pole is passed, the take-off would knock, the jump starts) it relaxes slowly, so
+ * a hoof in the air never gets a new target in one step.
+ */
+function updateFrontLimit(model, state, dt) {
+  const stride = TUNING.jump.stride;
+  let want = Infinity;
+  if (!state.jump && state.poles) {
+    const keepOff = keepOffDistance(state.speed || 0, stride);
+    for (const p of state.poles) {
+      if (p.along > 0 && p.keepClear !== false) want = Math.min(want, p.along - keepOff);
+    }
+  }
+  if (want <= model.frontLimit) model.frontLimit = want;
+  else model.frontLimit = Math.min(want, model.frontLimit + stride.release * dt);
 }
 
 /** Base neck carriage per gait (+ = lower/forward). */

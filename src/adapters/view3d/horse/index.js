@@ -117,7 +117,12 @@ import {
   POSE_SIZE,
   CONTACT_LEGS,
   CLEARANCE,
+  TAKEOFF_CLEAR,
+  applyDeep,
   clearanceRaise,
+  deepOf,
+  holdBackStep,
+  holdWeight,
   hoofOfBody,
   applyContact,
   createContactState,
@@ -451,6 +456,25 @@ export function createHorse(options = {}) {
   const v3 = new THREE.Vector3();
   const hoofTmp = { along: 0, height: 0 };
   const raiseNow = [0, 0, 0, 0]; // the raise of each hoof over the standing poles (m)
+  // Clean take-off from close to a pole (rule 23): the deep take-off share of the running jump (-1:
+  // not decided yet), the last shown body pitch, and per foreleg the hold behind the nearest pole
+  // (m) with the rendered front and lowest point of the leg of the previous frame
+  let deep = -1;
+  let lastPitch = null;
+  const holdBack = [0, 0];
+  const holdPole = [null, null]; // { along, top } of the pole a foreleg is held behind
+  const rendered = [0, 1].map(() => ({ valid: false, front: 0, low: 0 }));
+  const hoofRest = profile.rest.front;
+  const hoofFromFetlock = [0, 1].map(
+    (i) =>
+      new THREE.Vector3(
+        (i === 0 ? 1 : -1) * (hoofRest.hoof[0] - hoofRest.fetlock[0]),
+        hoofRest.hoof[1] - hoofRest.fetlock[1],
+        hoofRest.hoof[2] - hoofRest.fetlock[2],
+      ),
+  );
+  const probe = new THREE.Vector3();
+  const probeKnee = new THREE.Vector3();
   const down = new THREE.Vector3();
   const rotOut = new Array(5);
   const legLimiters = legBones.map((bones) => bones.map(() => createJointLimiter()));
@@ -953,6 +977,31 @@ export function createHorse(options = {}) {
     return leg >= 2 || (!!state.jump && !state.jump.contact);
   }
 
+  // The deep take-off share (0..1) of a jump that starts now: 0 for a knocked jump (its hanging
+  // leg reaches the rail from the front) and without a pole ahead
+  function deepAtTakeoff(state) {
+    if (state.jump.contact || !state.poles) return 0;
+    let gap = Infinity;
+    for (const p of state.poles) if (p.along > -0.05) gap = Math.min(gap, p.along);
+    return gap === Infinity ? 0 : deepOf(gap);
+  }
+
+  // The rendered front and lowest point of the forelegs (hoof and knee) in the frame of the horse,
+  // read after the bones are posed: the hold of the next frame works on what is on the screen, not
+  // on the IK target, which the joint limiter lags behind (a jump over poles only)
+  function readRenderedForelegs() {
+    for (let leg = 0; leg < 2; leg++) {
+      const r = rendered[leg];
+      probe.copy(hoofFromFetlock[leg]).applyMatrix4(legBones[leg][4].matrixWorld);
+      object.worldToLocal(probe);
+      legBones[leg][3].getWorldPosition(probeKnee);
+      object.worldToLocal(probeKnee);
+      r.front = Math.max(probe.z, probeKnee.z);
+      r.low = Math.min(probe.y, probeKnee.y);
+      r.valid = true;
+    }
+  }
+
   function limitLeg(leg, k, target, dt, planted) {
     const f = planted ? STANCE_LIMIT_FACTOR : 1;
     return limitJoint(
@@ -993,6 +1042,9 @@ export function createHorse(options = {}) {
     let contactGroup = null; // the group of legs held at the pole of a knocked jump
     if (m.jumpWeight > 1e-3) {
       samplePoses(poses.jumpKeys, m.jumpJ, tmpPose);
+      // clean jump from close to a pole: rock back (decided once, at the first frame of the jump)
+      if (state.jump && deep < 0) deep = deepAtTakeoff(state);
+      if (deep > 0) applyDeep(tmpPose, m.jumpJ, deep);
       // knocked jump: the touching hooves go to the pole (rule 23)
       const j = state.jump;
       if (j && j.contact && j.contactAt) {
@@ -1016,6 +1068,10 @@ export function createHorse(options = {}) {
       }
       W += addPose(tmpPose, m.jumpWeight);
     }
+    if (!state.jump) {
+      deep = -1;
+      holdBack[0] = holdBack[1] = 0;
+    }
     if (m.hopWeight > 1e-3) {
       samplePoses(poses.jumpKeys, m.hopJ, tmpPose);
       const hw = m.hopWeight * (1 - m.jumpWeight);
@@ -1034,7 +1090,13 @@ export function createHorse(options = {}) {
 
     // --- body ----------------------------------------------------------------------------
     const breath = life.breath; // breathing cycle of the previous step (one frame behind: fine)
-    const pitch = m.body.pitch * G + pose[PI.pitch];
+    let pitch = m.body.pitch * G + pose[PI.pitch];
+    if (deep > 0 && lastPitch !== null) {
+      // the rock back of a deep take-off must not turn the trunk faster than the other jumps do
+      const slew = TAKEOFF_CLEAR.pitchSlew * dt;
+      pitch = lastPitch + clamp(pitch - lastPitch, -slew, slew);
+    }
+    lastPitch = pitch;
     const lift = m.body.bob * G + pose[PI.dy] + m.weights.halt * 0.004 * breath;
     const roll = m.lean + m.body.roll * G + m.runoutWeight * m.runoutDir * -0.1;
     const root = B.root;
@@ -1232,14 +1294,38 @@ export function createHorse(options = {}) {
           height = lerp(height, y + jp.height, wj);
         }
         target = clearanceRaise(along, height, poles, state.speed || 0, contactLeg);
+        if (front && state.jump) {
+          // the pole this foreleg is held behind: the nearest one that is not behind it
+          let pole = null;
+          for (const p of poles) {
+            if (p.along - along > -0.02 && (!pole || p.along < pole.along)) pole = p;
+          }
+          holdPole[leg] = pole;
+        }
       }
       // a raise goes away at a limited speed (a hoof that has just been planted comes down
       // instead of dropping)
       // (a leg that touches the falling pole follows its contact at once: it must be at the pole)
+      // (a foreleg of a clean jump is raised at a limited speed, so that its target does not jump)
+      const riseCap = front && !contactLeg ? raiseNow[leg] + TAKEOFF_CLEAR.riseRate * dt : Infinity;
       const raise = (raiseNow[leg] = contactLeg
         ? target
-        : Math.max(target, raiseNow[leg] - CLEARANCE.release * dt));
-      v3.set(legX[leg], -y + L.y + raise, legZ[leg] + L.dz).applyMatrix4(inv);
+        : Math.max(Math.min(target, riseCap), raiseNow[leg] - CLEARANCE.release * dt));
+      // hold of the rendered foreleg behind the pole until it is above the top
+      let back = 0;
+      const held = front ? holdPole[leg] : null;
+      holdPole[leg] = null;
+      if (held && state.jump && rendered[leg].valid) {
+        holdBack[leg] = holdBackStep(
+          holdBack[leg],
+          rendered[leg].front,
+          held.along,
+          state.speed || 0,
+          dt,
+        );
+        back = holdWeight(rendered[leg].low + y, held.top) * holdBack[leg];
+      }
+      v3.set(legX[leg], -y + L.y + raise, legZ[leg] + L.dz - back).applyMatrix4(inv);
       down.set(0, -1, 0).transformDirection(inv);
       const a = angD(down.z, down.y);
       // The legs at the pole of a knocked jump follow the pose by the contact envelope even while
@@ -1248,7 +1334,7 @@ export function createHorse(options = {}) {
       const Wl =
         contactGroup && CONTACT_LEGS[contactGroup].includes(leg) ? W + (1 - W) * contactState.e : W;
       const Wn = Math.max(W, 1e-4);
-      const hz = lerp(v3.z, rigL.H.z + pose[o] / Wn, Wl);
+      const hz = lerp(v3.z, rigL.H.z + pose[o] / Wn - back, Wl);
       const hy = lerp(v3.y, rigL.H.y + pose[o + 1] / Wn + raise, Wl);
       const fold = CLEARANCE.fold[front ? 'front' : 'hind'];
       const flex =
@@ -1287,6 +1373,8 @@ export function createHorse(options = {}) {
 
     // --- world matrices, ear anchor, reins -----------------------------------------------
     object.updateMatrixWorld(true);
+    if (state.poles && state.poles.length > 0) readRenderedForelegs();
+    else rendered[0].valid = rendered[1].valid = false;
     if (withRider) rider?.lateUpdate(dt);
     object.matrixWorld.decompose(tmpA, qObj, tmpB);
     B.head.matrixWorld.decompose(tmpA, qHead, tmpB);

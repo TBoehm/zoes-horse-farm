@@ -62,9 +62,6 @@ const LEG_BONES = /^(L|R)(scapula|humerus|forearm|fcannon|fpastern|femur|tibia|h
 // A leg may cross a standing pole by at most this much (SRT-018, rule 23: the same bound as for
 // the riding horse in pole-clearance.test.js; STA-009 had accepted 5 cm).
 const LEG_INTRUSION = 0.01;
-// Known limit (SRT-018 stays open here): at the near edge of the zone a forefoot planted under the
-// pole by the gait has to come up through it, so there the bound stays at the 5 cm of STA-009.
-const LEG_INTRUSION_NEAR_EDGE = 0.05;
 const PASTERNS = ['Lfpastern', 'Rfpastern', 'Lhpastern', 'Rhpastern'];
 
 /**
@@ -136,7 +133,7 @@ describe('the pony clears the poles in a clean jump', () => {
         const r = ride(c, CLEAN_RNG);
         if (r.trunk.worst < 0)
           bad.push(`${label(c)}: trunk ${r.trunk.worst.toFixed(3)} (${r.trunk.where})`);
-        if (r.legs.worst < -(c.share === 0 ? LEG_INTRUSION_NEAR_EDGE : LEG_INTRUSION)) {
+        if (r.legs.worst < -LEG_INTRUSION) {
           bad.push(`${label(c)}: leg ${r.legs.worst.toFixed(3)} (${r.legs.where})`);
         }
       }

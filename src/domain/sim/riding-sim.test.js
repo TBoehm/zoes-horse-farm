@@ -1937,7 +1937,7 @@ describe('Poles tell the view whether a nearby take-off stays clean (rule 23, SR
       },
     });
     // inside the zone the risk is 0: nothing to keep off
-    expect(seen.filter((f) => f.d > z.near + 0.3 && f.d < z.far).every((f) => f.clean)).toBe(true);
+    expect(seen.filter((f) => f.d > z.near + 0.5 && f.d < z.far).every((f) => f.clean)).toBe(true);
     expect(seen.some((f) => f.d < z.near - 0.05 && !f.clean)).toBe(true);
   });
 

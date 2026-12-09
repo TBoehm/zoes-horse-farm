@@ -216,8 +216,10 @@ export const TUNING = {
     // Stride adjustment before a fence (rule 23): the view keeps the forefeet off a pole while a
     // take-off a little closer than now would still be clean. How far ahead (s) the sim looks for
     // that: about three frames (longer lets clean jumps hit the pole, 0 starts a knock from a
-    // held-back hoof).
-    stride: { lookahead: 0.05 },
+    // held-back hoof). A forefoot does not touch down closer than max(keepOffMin, keepOffTime ·
+    // speed) before the pole (m; the leg needs a roughly fixed time to come up, so the room grows
+    // with the speed), and the limit goes away at most `release` m/s after the pole is passed.
+    stride: { lookahead: 0.066, keepOffMin: 0.4, keepOffTime: 0.12, release: 3 },
     clearance: { lookAhead: 5, lookBehind: 3.5, minCos: 0.3, sideMargin: 0.5 },
     hop: { duration: 0.4, height: 0.2 },
     // oxer, risk > 0 in the middle of the zone: chance that the pole crossed first is chosen

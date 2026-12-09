@@ -6,10 +6,15 @@ import {
   POSE_SIZE,
   CONTACT_RELEASE,
   CONTACT_RELEASE_HIND,
+  TAKEOFF_CLEAR,
   applyContact,
+  applyDeep,
   contactEnvelope,
   contactRelease,
   createContactState,
+  deepOf,
+  holdBackStep,
+  holdWeight,
   hoofPoint,
   jumpParam,
   resetContactState,
@@ -235,5 +240,101 @@ describe('knocked jump poses (rule 23)', () => {
         offset: 0,
       }),
     ).toEqual(natural(0.05));
+  });
+});
+
+describe('clean deep take-off (rule 23, SRT-018)', () => {
+  const D = TAKEOFF_CLEAR.deep;
+  const blank = () => new Array(POSE_SIZE).fill(0);
+
+  it('deepOf is 1 at a gap up to full, 0 from none on, and falls smoothly in between', () => {
+    expect(deepOf(0.1)).toBe(1);
+    expect(deepOf(D.full)).toBe(1);
+    expect(deepOf(D.none)).toBe(0);
+    expect(deepOf(3)).toBe(0);
+    let last = 1;
+    for (let g = D.full; g <= D.none; g += 0.02) {
+      const k = deepOf(g);
+      expect(k).toBeLessThanOrEqual(last + 1e-12);
+      last = k;
+    }
+    expect(deepOf((D.full + D.none) / 2)).toBeCloseTo(0.5, 6);
+  });
+
+  it('applyDeep rocks the body back, pulls the forehooves back and folds the knees at the take-off', () => {
+    const out = applyDeep(blank(), 1, 1);
+    expect(out[POSE_KEYS.indexOf('pitch')]).toBeCloseTo(-D.pitch, 6); // nose up
+    for (const leg of [0, 1]) {
+      const o = LEG_OFFSET + leg * 4;
+      expect(out[o]).toBeCloseTo(-D.dz, 6);
+      expect(out[o + 2]).toBeCloseTo(D.flex, 6);
+    }
+  });
+
+  it('applyDeep leaves the hind legs and every other key alone', () => {
+    const out = applyDeep(blank(), 1, 1);
+    for (let i = 0; i < POSE_SIZE; i++) {
+      const front = i >= LEG_OFFSET && i < LEG_OFFSET + 8;
+      if (i !== 0 && !front) expect(out[i]).toBe(0);
+    }
+    for (const leg of [2, 3]) {
+      for (let k = 0; k < 4; k++) expect(out[LEG_OFFSET + leg * 4 + k]).toBe(0);
+    }
+  });
+
+  it('applyDeep is 0 at the start of the jump and from the end of its fade-out, and scales with deep', () => {
+    expect(applyDeep(blank(), 0, 1)).toEqual(blank());
+    expect(applyDeep(blank(), D.off[1], 1)).toEqual(blank());
+    expect(applyDeep(blank(), 3, 1)).toEqual(blank());
+    expect(applyDeep(blank(), 1, 0)).toEqual(blank());
+    const half = applyDeep(blank(), 1, 0.5);
+    const full = applyDeep(blank(), 1, 1);
+    expect(half[0]).toBeCloseTo(full[0] / 2, 9);
+  });
+
+  it('comes in over the first part of the jump and goes out over the last part, without a jump', () => {
+    const at = (J) => Math.abs(applyDeep(blank(), J, 1)[0]);
+    let last = 0;
+    for (let J = 0; J <= D.on[1]; J += 0.01) {
+      expect(at(J)).toBeGreaterThanOrEqual(last - 1e-12);
+      last = at(J);
+    }
+    expect(at(D.on[1])).toBeCloseTo(D.pitch, 9);
+    last = D.pitch;
+    for (let J = D.off[0]; J <= D.off[1]; J += 0.01) {
+      expect(at(J)).toBeLessThanOrEqual(last + 1e-12);
+      last = at(J);
+    }
+  });
+});
+
+describe('hold of a foreleg behind the standing pole (rule 23, SRT-018)', () => {
+  const H = TAKEOFF_CLEAR.hold;
+
+  it('holdWeight is 1 while the leg is below the pole top and 0 above top + margin', () => {
+    expect(holdWeight(0.2, 0.7)).toBe(1);
+    expect(holdWeight(0.7, 0.7)).toBe(1);
+    expect(holdWeight(0.7 + H.above, 0.7)).toBe(0);
+    expect(holdWeight(1.5, 0.7)).toBe(0);
+    const mid = holdWeight(0.7 + H.above / 2, 0.7);
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
+  });
+
+  it('holdBackStep grows only while the front of the leg is closer to the pole than the gap', () => {
+    const pole = 1;
+    const v = 5;
+    const dt = 1 / 60;
+    // front far from the pole: nothing to hold, the hold stays at 0
+    expect(holdBackStep(0, 0.2, pole, v, dt)).toBe(0);
+    // front 0.1 m into the gap: the hold grows by (excess · k)
+    const front = pole - H.gap + 0.1 - v * dt;
+    expect(holdBackStep(0, front, pole, v, dt)).toBeCloseTo(0.1 * H.k, 6);
+    // and it falls again once the leg is behind, never below 0
+    expect(holdBackStep(0.05, pole - H.gap - 0.5, pole, v, dt)).toBe(0);
+    expect(holdBackStep(0.3, pole - H.gap - 0.1 - v * dt, pole, v, dt)).toBeCloseTo(
+      0.3 - 0.1 * H.k,
+      6,
+    );
   });
 });
