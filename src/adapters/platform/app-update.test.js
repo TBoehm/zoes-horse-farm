@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { UPDATE_CHECK_INTERVAL_MS, installAppUpdate } from './app-update.js';
+import {
+  LAST_RELOAD_KEY,
+  MIN_RELOAD_GAP_MS,
+  UPDATE_CHECK_INTERVAL_MS,
+  installAppUpdate,
+} from './app-update.js';
 
 // Fake of the registration side (what `registerSW` of vite-plugin-pwa gives and takes).
-function setup({ registration = true } = {}) {
-  const reg = { update: vi.fn(() => Promise.resolve()) };
+function setup({ registration = true, controlled = true, stored = null } = {}) {
+  const reg = { update: vi.fn(() => Promise.resolve()), waiting: null, installing: null };
+  const data = new Map(stored === null ? [] : [[LAST_RELOAD_KEY, String(stored)]]);
+  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  let time = 10_000_000;
   const updateSW = vi.fn(() => Promise.resolve());
   let options = null;
   const register = vi.fn((opts) => {
@@ -20,6 +28,9 @@ function setup({ registration = true } = {}) {
     register,
     doc,
     reload,
+    storage,
+    now: () => time,
+    hasController: () => controlled,
     setIntervalFn: (fn, ms) => {
       timers.fn = fn;
       timers.ms = ms;
@@ -38,6 +49,10 @@ function setup({ registration = true } = {}) {
     timers,
     reload,
     update,
+    data,
+    advance: (ms) => {
+      time += ms;
+    },
     options: () => options,
     show: (state) => {
       visibility = state;
@@ -47,10 +62,10 @@ function setup({ registration = true } = {}) {
 }
 
 describe('app update: checking', () => {
-  it('registers with immediate start and checks once right after start', () => {
+  it('registers after the load event (not immediately) and checks once when the registration arrives', () => {
     const s = setup();
     expect(s.register).toHaveBeenCalledTimes(1);
-    expect(s.options().immediate).toBe(true);
+    expect(s.options().immediate).toBe(false);
     expect(s.reg.update).toHaveBeenCalledTimes(1);
   });
 
@@ -104,19 +119,26 @@ describe('app update: switching at a safe moment', () => {
     expect(s.updateSW).toHaveBeenCalledWith(true);
   });
 
-  it.each(['ride', 'prestart', 'stable', 'results', 'namePrompt', 'settings', 'help', 'courses'])(
-    'does not apply while the screen is %s and applies at the next menu',
-    (name) => {
-      const s = setup();
-      s.update.onScreen(name);
-      s.options().onNeedRefresh();
-      expect(s.updateSW).not.toHaveBeenCalled();
-      s.update.onScreen(name);
-      expect(s.updateSW).not.toHaveBeenCalled();
-      s.update.onScreen('menu');
-      expect(s.updateSW).toHaveBeenCalledTimes(1);
-    },
-  );
+  it.each([
+    'ride',
+    'prestart',
+    'stable',
+    'results',
+    'namePrompt',
+    'settings',
+    'controlsHelp',
+    'courseSelect',
+    'badges',
+  ])('does not apply while the screen is %s and applies at the next menu', (name) => {
+    const s = setup();
+    s.update.onScreen(name);
+    s.options().onNeedRefresh();
+    expect(s.updateSW).not.toHaveBeenCalled();
+    s.update.onScreen(name);
+    expect(s.updateSW).not.toHaveBeenCalled();
+    s.update.onScreen('menu');
+    expect(s.updateSW).toHaveBeenCalledTimes(1);
+  });
 
   it('never applies before the first screen is known', () => {
     const s = setup();
@@ -140,11 +162,36 @@ describe('app update: switching at a safe moment', () => {
     expect(s.updateSW).toHaveBeenCalledTimes(1);
   });
 
-  it('reloads once when the new worker controls the page, even if the signal repeats', () => {
+  it('reloads once when the new worker controls the page at the menu, even if the signal repeats', () => {
     const s = setup();
+    s.update.onScreen('menu');
     s.options().onNeedReload();
     s.options().onNeedReload();
     expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload on the new worker while not at the menu; reloads at the next menu (once)', () => {
+    const s = setup();
+    s.update.onScreen('ride');
+    s.options().onNeedReload();
+    s.options().onNeedReload();
+    expect(s.reload).not.toHaveBeenCalled();
+    s.update.onScreen('stable');
+    expect(s.reload).not.toHaveBeenCalled();
+    s.update.onScreen('menu');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+    s.update.onScreen('ride');
+    s.update.onScreen('menu');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports whether a version waits and whether the switch was sent', () => {
+    const s = setup();
+    expect(s.update.state()).toEqual({ waiting: false, applied: false });
+    s.options().onNeedRefresh();
+    expect(s.update.state()).toEqual({ waiting: true, applied: false });
+    s.update.onScreen('menu');
+    expect(s.update.state()).toEqual({ waiting: true, applied: true });
   });
 
   it('swallows a failing switch', async () => {
@@ -153,6 +200,104 @@ describe('app update: switching at a safe moment', () => {
     s.update.onScreen('menu');
     expect(() => s.options().onNeedRefresh()).not.toThrow();
     await Promise.resolve();
+  });
+});
+
+describe('app update: loop guard across page loads', () => {
+  it('does not apply again within the gap after an update reload, but does after it', () => {
+    const s = setup({ stored: 10_000_000 - (MIN_RELOAD_GAP_MS - 1) });
+    s.update.onScreen('menu');
+    s.options().onNeedRefresh();
+    expect(s.updateSW).not.toHaveBeenCalled();
+    expect(s.update.state().applied).toBe(false);
+
+    const later = setup({ stored: 10_000_000 - MIN_RELOAD_GAP_MS });
+    later.update.onScreen('menu');
+    later.options().onNeedRefresh();
+    expect(later.updateSW).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores the time of the switch and of the reload', () => {
+    const s = setup();
+    s.update.onScreen('menu');
+    s.options().onNeedRefresh();
+    expect(s.data.get(LAST_RELOAD_KEY)).toBe('10000000');
+    s.advance(500);
+    s.options().onNeedReload();
+    expect(s.data.get(LAST_RELOAD_KEY)).toBe('10000500');
+  });
+
+  it('works without a usable storage', () => {
+    const updateSW = vi.fn(() => Promise.resolve());
+    const broken = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    let options = null;
+    const update = installAppUpdate({
+      register: (o) => {
+        options = o;
+        return updateSW;
+      },
+      doc: document,
+      reload: vi.fn(),
+      storage: broken,
+    });
+    update.onScreen('menu');
+    options.onNeedRefresh();
+    expect(updateSW).toHaveBeenCalledTimes(1);
+    update.destroy();
+  });
+});
+
+describe('app update: page without a controlling worker (first visit)', () => {
+  function fakeWorker(state = 'installed') {
+    const listeners = [];
+    return {
+      state,
+      addEventListener: (_t, fn) => listeners.push(fn),
+      removeEventListener: (_t, fn) => listeners.splice(listeners.indexOf(fn), 1),
+      become(next) {
+        this.state = next;
+        for (const fn of [...listeners]) fn();
+      },
+    };
+  }
+
+  it('reloads once the waiting worker is activated, not before', () => {
+    const s = setup({ controlled: false });
+    const worker = fakeWorker();
+    s.reg.waiting = worker;
+    s.update.onScreen('menu');
+    s.options().onNeedRefresh();
+    expect(s.updateSW).toHaveBeenCalledWith(true);
+    expect(s.reload).not.toHaveBeenCalled();
+    worker.become('activating');
+    expect(s.reload).not.toHaveBeenCalled();
+    worker.become('activated');
+    worker.become('activated');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('with a controlled page it waits for the control signal instead', () => {
+    const s = setup({ controlled: true });
+    const worker = fakeWorker();
+    s.reg.waiting = worker;
+    s.update.onScreen('menu');
+    s.options().onNeedRefresh();
+    worker.become('activated');
+    expect(s.reload).not.toHaveBeenCalled();
+  });
+
+  it('does not fail without a worker object', () => {
+    const s = setup({ controlled: false });
+    s.update.onScreen('menu');
+    expect(() => s.options().onNeedRefresh()).not.toThrow();
+    expect(s.reload).not.toHaveBeenCalled();
   });
 });
 

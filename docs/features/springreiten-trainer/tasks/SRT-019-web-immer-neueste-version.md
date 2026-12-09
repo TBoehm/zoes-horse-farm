@@ -34,32 +34,45 @@ neueste Version“.
 ## Akzeptanzkriterien
 - [x] Die App sucht nach dem Start, bei jeder Rückkehr der Seite in den Vordergrund und alle
   30 Minuten nach einer neuen Version; Fehler (offline, kein Service Worker) bleiben still.
-  (Beleg: src/adapters/platform/app-update.test.js › app update: checking › registers with immediate
-  start and checks once right after start / checks every time the page becomes visible again, not
+  (Nachweis: src/adapters/platform/app-update.test.js › app update: checking › registers after the load
+  event (not immediately) and checks once when the registration arrives / checks every time the page becomes visible again, not
   when it gets hidden / checks every 30 minutes while open and stops on destroy / does nothing and
   throws nothing before a registration exists or when the check fails; app update: environments
   without service worker)
 - [x] Eine wartende neue Version wird sofort übernommen, wenn das Hauptmenü angezeigt wird, und bei
-  offenem Tab ohne Schließen. (Beleg: app-update.test.js › applies immediately when a new version
+  offenem Tab ohne Schließen. (Nachweis: app-update.test.js › applies immediately when a new version
   waits and the main menu is shown; tests/smoke/pwa.spec.js › a new version is applied at the main
   menu without closing the tab, save data is kept)
 - [x] In jedem anderen Bildschirm (Ritt, Vorstart, Stall mit Sequenzen, Ergebnis, Namensabfrage,
   Einstellungen, Tipps, Parcours, Auszeichnungen) wird nicht gewechselt, sondern erst beim nächsten
-  Hauptmenü. (Beleg: app-update.test.js › does not apply while the screen is … and applies at the
+  Hauptmenü. (Nachweis: app-update.test.js › does not apply while the screen is … and applies at the
   next menu; never applies before the first screen is known; tests/smoke/pwa.spec.js › a new
   version waits during a ride and is applied at the next main menu)
-- [x] Pro neuer Version genau ein Wechsel und ein Neuladen, keine Schleife. (Beleg: app-update.test.js
-  › sends the switch only once per page load …; reloads once when the new worker controls the page …;
-  swallows a failing switch)
+- [x] Pro neuer Version genau ein Wechsel und ein Neuladen, keine Schleife: je Seitenladung ein
+  Wechsel, und innerhalb von 2 Minuten nach einem Update-Neuladen dieses Tabs (sessionStorage) kein
+  weiterer. (Nachweis: app-update.test.js › sends the switch only once per page load …; reloads once
+  when the new worker controls the page …; swallows a failing switch; app update: loop guard across
+  page loads)
+- [x] Mehrere Tabs: Ein Tab im Ritt oder in einer Stall-Sequenz wird nicht neu geladen, wenn ein
+  anderer Tab wechselt; er lädt erst an seinem nächsten Hauptmenü neu. Ein Tab ohne
+  steuernden Worker (erster Besuch) wechselt ebenfalls, sobald der neue Worker aktiv ist.
+  (Nachweis: app-update.test.js › does not reload on the new worker while not at the menu; reloads at
+  the next menu (once); app update: page without a controlling worker; tests/smoke/pwa.spec.js › a
+  second tab in a ride is not reloaded by the switch of the first and follows at its menu)
+- [x] Ein Startfehler (Fehlerhinweis statt App) verhindert den Wechsel nicht. (Nachweis:
+  src/main.test.js › start error › shows the error notice and still lets a waiting version be applied
+  at once)
 - [x] Der Spielstand bleibt erhalten; nichts Ausstehendes geht beim Neuladen verloren (Speichern
-  geschieht synchron bei jeder Änderung, Regel 45). (Beleg: tests/smoke/pwa.spec.js › a new version
+  geschieht synchron bei jeder Änderung, Regel 45). (Nachweis: tests/smoke/pwa.spec.js › a new version
   is applied at the main menu without closing the tab, save data is kept; Spec: Abschnitt „Immer die
   neueste Version“)
-- [x] Der Start ohne Internet funktioniert unverändert. (Beleg: tests/smoke/pwa.spec.js › starts
+- [x] Der Start ohne Internet funktioniert unverändert. (Nachweis: tests/smoke/pwa.spec.js › starts
   offline after the first load; opens the stable with all of its texture files offline on …)
 - [x] Kein Hinweistext, kein Knopf; ein neuer Worker übernimmt eine Seite nie von selbst
-  (`skipWaiting`/`clientsClaim` bleiben aus). (Beleg: app-update.test.js › does nothing at the menu
-  when no new version waits; Konfiguration in vite.config.js, Smoke: das Warten während des Ritts)
+  (`skipWaiting`/`clientsClaim` bleiben aus). (Nachweis: app-update.test.js › does nothing at the menu
+  when no new version waits; vite.config.js (`skipWaiting: false`, `clientsClaim: false`,
+  `registerType: 'prompt'`); tests/smoke/pwa.spec.js › a new version waits during a ride and is
+  applied at the next main menu: wartet bis zum Menü, weil der Worker nicht selbst übernimmt)
 
 ## Links
 Konzept Regeln 5, 45, 58; SRT-001; SRT-015 (Versionsanzeige).

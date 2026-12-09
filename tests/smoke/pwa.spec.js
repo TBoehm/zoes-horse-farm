@@ -154,11 +154,14 @@ test.describe('PWA', () => {
     });
   }
 
-  // A player with a named horse and the help already seen lands on the main menu at once.
+  // A player with a named horse and the help already seen lands on the main menu at once. The seed
+  // runs once per tab (flag in the sessionStorage, which survives the update reload): a save that
+  // the switch lost would not be written again, and the checks below would fail.
   const seedSave = (page, extra = {}) =>
     page.addInitScript(
       ({ key, data }) => {
-        if (localStorage.getItem(key)) return;
+        if (sessionStorage.getItem('seeded') || localStorage.getItem(key)) return;
+        sessionStorage.setItem('seeded', '1');
         localStorage.setItem(
           key,
           JSON.stringify({
@@ -190,20 +193,19 @@ test.describe('PWA', () => {
     return { server, context, page, url };
   }
 
+  // Counts the navigations of the page's main frame from now on (a reload counts as one)
+  function countNavigations(page) {
+    const counter = { n: 0 };
+    page.on('framenavigated', (frame) => {
+      if (frame === page.mainFrame()) counter.n += 1;
+    });
+    return counter;
+  }
+
+  const appUpdateState = (page) => page.evaluate(() => window.__zhfTest.appUpdate());
+
   const checkForUpdate = (page) =>
     page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-
-  const waitForWaiting = (page) =>
-    page.evaluate(
-      () =>
-        new Promise((resolve) => {
-          const check = async () => {
-            const reg = await navigator.serviceWorker.getRegistration();
-            return reg?.waiting ? resolve() : setTimeout(check, 100);
-          };
-          check();
-        }),
-    );
 
   test('a new version is applied at the main menu without closing the tab, save data is kept', async ({
     browser,
@@ -213,9 +215,9 @@ test.describe('PWA', () => {
     // The tab stays open: the app switches by itself (the page reloads onto version B)
     await expect.poll(() => versionOf(page), { timeout: 15_000 }).toBe('B');
     await expect(page.locator('[data-screen="menu"]')).toBeVisible();
-    const save = await page.evaluate(() =>
-      JSON.parse(localStorage.getItem('zoes-horse-farm.save')),
-    );
+    // seeded once only: a save lost by the switch would not come back
+    const save = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
+    expect(save.horse.name).toBe('Blitz');
     expect(save.settings.lang).toBe('en');
     expect(save.futureArea).toEqual({ kept: true });
     await context.close();
@@ -228,21 +230,58 @@ test.describe('PWA', () => {
     const { server, context, page } = await openWithVersionB(browser);
     await page.locator('[data-entry="free"]').click();
     await expect(page.locator('[data-screen="ride"]')).toBeVisible();
+    const navigations = countNavigations(page);
     await checkForUpdate(page);
-    await waitForWaiting(page);
-    // The ride is not interrupted: still version A, still riding, the new version still waits
-    await page.waitForTimeout(1500);
+    // The app itself reports that the new version waits (no wall-clock sleep: CI is slow)
+    await expect
+      .poll(async () => (await appUpdateState(page)).waiting, { timeout: 30_000 })
+      .toBe(true);
+    // The ride is not interrupted: still version A, still riding, nothing sent, no reload
+    expect((await appUpdateState(page)).applied).toBe(false);
     expect(await versionOf(page)).toBe('A');
     await expect(page.locator('[data-screen="ride"]')).toBeVisible();
-    expect(
-      await page.evaluate(async () =>
-        Boolean((await navigator.serviceWorker.getRegistration()).waiting),
-      ),
-    ).toBe(true);
+    expect(navigations.n).toBe(0);
     // Back at the main menu → the switch happens
     await page.evaluate(() => window.__zhfTest.go('menu'));
     await expect.poll(() => versionOf(page), { timeout: 15_000 }).toBe('B');
     await expect(page.locator('[data-screen="menu"]')).toBeVisible();
+    await context.close();
+    server.close();
+  });
+
+  // Why a browser test: two tabs of one browser share one real service worker; its takeover signal
+  // reaches every tab, which no fake of the adapter can show.
+  test('a second tab in a ride is not reloaded by the switch of the first and follows at its menu', async ({
+    browser,
+  }) => {
+    const { server, context, page, url } = await openWithVersionB(browser);
+    const second = await context.newPage();
+    await second.goto(url);
+    await second.locator('[data-screen="menu"]').waitFor();
+    expect(await versionOf(second)).toBe('A');
+    await second.evaluate(() => {
+      window.__controllerChanged = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        window.__controllerChanged = true;
+      });
+    });
+    await second.locator('[data-entry="free"]').click();
+    await expect(second.locator('[data-screen="ride"]')).toBeVisible();
+    const navigations = countNavigations(second);
+
+    await checkForUpdate(page); // the first tab is at its menu and switches
+    await expect.poll(() => versionOf(page), { timeout: 30_000 }).toBe('B');
+    // the new worker now controls the second tab too, which keeps riding on version A
+    await expect
+      .poll(() => second.evaluate(() => window.__controllerChanged), { timeout: 30_000 })
+      .toBe(true);
+    expect(await versionOf(second)).toBe('A');
+    await expect(second.locator('[data-screen="ride"]')).toBeVisible();
+    expect(navigations.n).toBe(0);
+
+    await second.evaluate(() => window.__zhfTest.go('menu'));
+    await expect.poll(() => versionOf(second), { timeout: 15_000 }).toBe('B');
+    await expect(second.locator('[data-screen="menu"]')).toBeVisible();
     await context.close();
     server.close();
   });

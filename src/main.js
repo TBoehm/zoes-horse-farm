@@ -52,7 +52,7 @@ import { createRideOrigin } from './application/ride-origin.js';
 import { createRidingUnit } from './application/riding-unit.js';
 import { installRidingUnitGate } from './adapters/ui/riding-unit-gate.js';
 
-function boot() {
+function boot(appUpdate) {
   // `?debug`: collect errors from the very start for the debug box of the ride
   let debugService = null;
   if (debugRequested()) {
@@ -65,9 +65,6 @@ function boot() {
   const store = createStore({ env: { defaultLang: detectLang(navigator.languages) } });
   setLang(store.get('settings').lang);
   document.documentElement.lang = getLang();
-
-  // Rule 5: always the newest version; a waiting one is switched to at the main menu
-  const appUpdate = installAppUpdate({ register: registerSW });
 
   // Rule 7: without 3D only a notice is shown instead of the whole app
   if (!hasWebGL()) {
@@ -111,6 +108,7 @@ function boot() {
   app.services.rideOrigin = createRideOrigin(); // where "Back" of the course selection leads (rule 28)
   app.on('screen', ({ name }) => app.services.rideOrigin.onScreen(name));
   app.on('screen', ({ name }) => appUpdate.onScreen(name));
+  app.services.appUpdate = appUpdate; // state for the browser test hooks
   app.services.startupCrash = previousRun; // the debug box names it as the reason of the level
   if (debugService) app.services.debug = debugService;
   app.register('menu', createMainMenuScreen);
@@ -155,11 +153,16 @@ function boot() {
   app.go(nextStartScreen(store));
 }
 
+// Rule 5: always the newest version; a waiting one is switched to at the main menu. Created before
+// anything that can fail, so that even a broken start gets the fixed version.
+const appUpdate = installAppUpdate({ register: registerSW });
+
 try {
-  boot();
+  boot(appUpdate);
 } catch (err) {
   // Unexpected start error: child-friendly notice instead of an empty page (purpose of rule 7)
   console.error(err);
   registerAllStrings(); // idempotent; the error may have happened before the texts were known
   renderErrorNotice(document.getElementById('app'));
+  appUpdate.onScreen(SAFE_SCREEN); // the notice interrupts nothing: a fixed version may take over
 }

@@ -16,3 +16,31 @@ describe('start without WebGL (rule 7)', () => {
     expect(root.children).toHaveLength(1);
   });
 });
+
+describe('start error (rule 5 keeps working)', () => {
+  it('shows the error notice and still lets a waiting version be applied at once', async () => {
+    vi.resetModules();
+    document.body.innerHTML = '<div id="app"></div>';
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const onScreen = vi.fn();
+    vi.doMock('./adapters/platform/app-update.js', () => ({
+      SAFE_SCREEN: 'menu',
+      installAppUpdate: () => ({ onScreen }),
+    }));
+    vi.doMock('./adapters/ui/i18n/index.js', () => {
+      let calls = 0;
+      return {
+        registerAllStrings: () => {
+          calls += 1;
+          if (calls === 1) throw new Error('broken start');
+        },
+      };
+    });
+    await import('./main.js');
+    const root = document.getElementById('app');
+    expect(root.querySelector('[data-notice="error"]')).not.toBeNull();
+    expect(onScreen).toHaveBeenCalledWith('menu');
+    vi.doUnmock('./adapters/platform/app-update.js');
+    vi.doUnmock('./adapters/ui/i18n/index.js');
+  });
+});

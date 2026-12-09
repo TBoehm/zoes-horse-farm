@@ -1233,7 +1233,7 @@ Worker darf keine Seite übernehmen, deren Lazy-Chunks verschwinden könnten) un
 Adapter `src/adapters/platform/app-update.js` (`installAppUpdate({ register, doc, reload, … })`, alles
 injizierbar). Der Adapter:
 
-- registriert mit `immediate: true` und fragt nach der Anmeldung einmal `registration.update()` ab,
+- registriert mit `immediate: false` (nach dem `load`-Ereignis, konkurriert nicht mit dem 3D-Start) und fragt nach der Anmeldung einmal `registration.update()` ab,
   danach bei `visibilitychange` → sichtbar und alle `UPDATE_CHECK_INTERVAL_MS` (30 min; Konstante des
   Adapters, kein Spielwert). Fehler (offline, kaputte Registrierung, kein Service-Worker-Support)
   werden verschluckt.
@@ -1242,15 +1242,39 @@ injizierbar). Der Adapter:
   `SAFE_SCREEN` (`menu`) ist, ruft er einmal `updateSW(true)` auf (sendet SKIP_WAITING); sonst wartet
   er bis zum nächsten Hauptmenü. Vor dem ersten Bildschirm wird nie gewechselt. Ohne 3D (Hinweis statt
   App) gilt der Hinweis-Bildschirm als sicher.
-- lädt über `onNeedReload` (workbox-window, Ereignis `controlling` mit `isUpdate`) die Seite einmal
-  neu. Schleifenschutz: je Seitenladung höchstens ein `updateSW` und ein Neuladen; nach dem Neuladen
-  läuft der neue Worker, es wartet nichts mehr. Wartet später eine noch neuere Version, wird sie beim
-  nächsten Hauptmenü der neuen Seite wieder übernommen.
+- lädt über `onNeedReload` (workbox-window, Ereignis `controlling` mit `isUpdate`; kommt in jedem
+  vom neuen Worker gesteuerten Tab an) die Seite einmal neu, aber nur, wenn gerade `SAFE_SCREEN`
+  gezeigt wird; sonst merkt er sich das Neuladen (`pendingReload`) und holt es beim nächsten
+  Hauptmenü nach (höchstens einmal).
+- Mehrere Tabs: Wechselt ein Tab am Hauptmenü, übernimmt der neue Worker alle offenen Tabs. Ein Tab
+  im Ritt oder in der Stall-Sequenz läuft dann mit altem JS unter dem neuen Worker weiter und lädt
+  erst an seinem nächsten Hauptmenü neu. Das ist vertretbar, weil die App nach dem Start keine
+  Lazy-Chunks nachlädt: `src/` enthält kein dynamisches `import()`, `dist/assets/` hat nur
+  `index-*.js`, `index-*.css` und `workbox-window.prod.es5-*.js`; Letzteres lädt
+  `virtual:pwa-register` bei der Anmeldung (vor jedem Wechsel, im Precache). Texturen und Modelle
+  sind Dateien mit Hash im Namen, kein Code. Ändert die neue Version solche Dateien, kann der alte
+  Code im offenen Tab sie nicht mehr im Cache finden; das ist ein seltener Randfall (nur mehrere Tabs,
+  ein Tab mitten im Ritt) und bleibt bewusst unbehandelt, weil der Tab am nächsten Hauptmenü neu lädt.
+- Erster Besuch (Seite ohne steuernden Worker, `clientsClaim` aus): Hier kommt kein `controlling`.
+  Der Adapter prüft `hasController()`; ohne Steuerung wartet er nach `updateSW(true)` auf den
+  Zustand `activated` des wartenden Workers (`statechange`) und lädt dann einmal neu (ebenfalls nur
+  am Hauptmenü).
+- Schleifenschutz: je Seitenladung höchstens ein `updateSW` und ein Neuladen, und seitenübergreifend
+  kein weiterer Wechsel innerhalb von `MIN_RELOAD_GAP_MS` (2 min) nach dem letzten Update-Neuladen
+  dieses Tabs (Zeitstempel in `sessionStorage`, Schlüssel `LAST_RELOAD_KEY`; Speicher und Uhr sind
+  injiziert, ein gesperrter Speicher schwächt nur den Schutz). Nach dem Neuladen läuft der neue
+  Worker, es wartet nichts mehr. Wartet später eine noch neuere Version, wird sie beim nächsten
+  Hauptmenü der neuen Seite (nach Ablauf der Sperre) wieder übernommen.
 - Kein Hinweis, kein Knopf. Der Spielstand wird bei jeder Änderung synchron in `localStorage`
   geschrieben (`local-store.js`, Regel 45); beim Neuladen ist also nichts ausstehend.
 
+Der Startfehler-Pfad meldet den Hinweis-Bildschirm ebenfalls als sicher (`main.js` legt den Adapter
+vor `boot()` an), damit eine korrigierte Version auch nach einem Startfehler übernommen wird. Mit
+`?testhooks` zeigt `__zhfTest.appUpdate()` `{ waiting, applied }` (Smoke-Tests warten darauf, statt
+zu schlafen).
+
 Der Offline-Start bleibt unverändert (Precache, Regel 5). Tests: `app-update.test.js` (Regeln),
-`tests/smoke/pwa.spec.js` (echter Service-Worker-Ablauf).
+`main.test.js` (Startfehler), `tests/smoke/pwa.spec.js` (echter Service-Worker-Ablauf, zwei Tabs).
 
 ### Diagnose-Box (`?debug`)
 
