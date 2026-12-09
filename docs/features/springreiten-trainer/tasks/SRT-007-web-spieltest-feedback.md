@@ -42,15 +42,13 @@ Sprung-Meldungen.
 - [x] Bei einer gefallenen Stange erscheint „Stange gefallen!" (EN „Pole down!"); Ergebnis und
   Auszeichnungen sprechen ebenso von gefallenen Stangen (Regel 23). (Nachweis:
   src/adapters/ui/i18n/strings.test.js › say "fallen pole" instead of "Abwurf" (Feedback DE/EN,
-  results.knockdowns, kein „Abwurf"/„Abwürfe" in allen DE-Texten); tests/smoke/profile.spec.js
-  (Auszeichnungstext „Komm ins Ziel"))
+  results.knockdowns, kein „Abwurf"/„Abwürfe" in allen DE-Texten); src/adapters/ui/i18n/badges.test.js › badge texts › oxer and combination badges say that it must happen in a course ride that reaches the finish („Komm ins Ziel“); src/adapters/ui/screens/profile/badges-screen.test.js › badges overview screen)
 - [x] Im Halt mit gehaltenem S geht das Pferd nach < 0,5 s langsam rückwärts (langsamer als
   Schritt), lenkbar; Loslassen hält an; W/Galopp beenden es (Regel 9). (Nachweis:
   src/domain/sim/rein-back.test.js (Pause 0,45 s, maxSpeed < walkMax/2, Loslassen, W, Galopp);
   src/domain/sim/riding-sim.test.js › Rein-back (rules 8, 9, 24) › waits a short pause in halt /
   backs along the reverse of the heading, slower than the walk / stops when S is released / can
-  be steered while backing; tests/smoke/ride.spec.js › S from halt reins the horse back after a
-  short pause; releasing S stops it)
+  be steered while backing; src/adapters/ui/screens/ride-screen.test.js › free ride: keys steer the horse and the 3D horse stands where the sim puts it › S from halt reins the horse back after a short pause; releasing S stops it)
 - [x] Per Touch: Joystick aus dem Halt nach unten gehalten = rückwärts wie S (Regel 10).
   (Nachweis: src/adapters/input/joystick-mapping.test.js › pulling the stick fully down gives
   throttle -1 / a nearly straight down hold gives steer 0; tests/smoke/ride.spec.js › dragging

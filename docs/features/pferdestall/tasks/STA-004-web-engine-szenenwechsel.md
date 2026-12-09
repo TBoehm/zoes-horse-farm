@@ -322,8 +322,8 @@ Reiten unverändert:
   the world and the horse, and the horse hangs in the scene)
 - [x] Für das Kind ändert sich nichts Sichtbares: Das Hauptmenü hat dieselben Einträge wie bisher,
   und die zweite Szene ist im normalen Spiel nicht erreichbar (SRT-Regel 53). (Nachweis:
-  tests/smoke/profile.spec.js › main menu entries › all entries of rule 53 in order, with the horse
-  name in the greeting und tests/smoke/app.spec.js unverändert und grün; src/main.js,
+  tests/smoke/profile.spec.js › main menu entries › all entries of rule 53 in the order of the
+  booted app und tests/smoke/app.spec.js unverändert und grün; src/main.js,
   src/adapters/ui und die i18n-Dateien unverändert; `useScene` wird in src nur von
   src/adapters/platform/test-hooks.js aufgerufen, das es nur mit `?testhooks` gibt)
 - [x] Nach dem Start des Spiels ist der Reitplatz die aktive Szene: Hauptmenü, Reiten und „Mein

@@ -84,6 +84,8 @@ describe('view', () => {
       z: FREE_LAYOUT.startPose.z,
       heading: FREE_LAYOUT.startPose.heading,
       speed: 0,
+      gait: 'halt',
+      gallop: false,
     });
     expect(rails.get('f1')).toEqual([true]);
     expect(aid).toBeNull();

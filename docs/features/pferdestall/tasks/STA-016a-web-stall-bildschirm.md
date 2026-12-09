@@ -491,7 +491,7 @@ Menü und Einstieg:
 - [x] Das Hauptmenü zeigt „Stall" an der Stelle, an der bisher „Mein Pferd" stand. „Mein Pferd" gibt
   es nicht mehr, weder als Menü-Eintrag noch als Bildschirm (Regel 1; Nachweis: Smoke profile.spec.js und Unit-Test `i18n/stable.test.js`
   und Smoke profile.spec.js).
-  (Nachweis: Smoke profile.spec.js „all entries of rule 53 in order, with the horse name in the greeting“ (Reihenfolge, „Mein Pferd" gibt es nicht), Unit-Test `i18n/stable.test.js` („has the menu entry, the loading text and the arrow labels“); Gate full grün.)
+  (Nachweis: Smoke profile.spec.js „all entries of rule 53 in the order of the booted app“ (Reihenfolge, „Mein Pferd" gibt es nicht), Unit-Test `i18n/stable.test.js` („has the menu entry, the loading text and the arrow labels“); Gate full grün.)
 - [x] „Stall" im Hauptmenü öffnet die Gasse; die Kamera steht vor der Box des gewählten Pferdes
   (Regeln 4, 8; Nachweis: Unit-Test `stable-screen.test.js`).
   (Nachweis: Unit-Test `stable-screen.test.js` („opens in front of the selected box and shows the horses“), `stable-flow.test.js` („enterStable target > menu leads to the aisle in front of the selected horse“); Gate full grün.)
