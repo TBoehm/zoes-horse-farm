@@ -565,6 +565,8 @@ engine.on('sceneEvicted', fn)     // STA-004: alte Szene freigegeben, Zielszene 
                                   // sceneEvicted und sceneChanged tragen { from, to } (Kennung oder null)
 engine.sceneState() -> { kind, switching, frames }                        // STA-004
 engine.gpuMemory() -> { geometries, textures, programs, shadowPrograms }  // STA-004
+engine.frameInfo() -> { calls, triangles }  // STA-024: renderer.info.render des zuletzt gezeichneten
+                                            // Bildes, nur lesen (Prüf-Seite), kein Eingriff in loop
 SceneModule = { kind, scene, compileRoot, setQuality(preset, opts), applyQualityStage(id, preset),
   syncAnisotropy(preset), restoreAfterContextLoss(), evictGpu(), gpuObjects(), update(dt, camera),
   dispose() }
@@ -1919,6 +1921,34 @@ additiv zum Vertrag oben):
   `tests/smoke/stable-release2.spec.js` entfallen. `tests/smoke/colors.spec.js` (SRT-010) zählt in der
   Übersicht aus dem Hauptmenü vier statt zwei Wahl-Buttons (zwei Umschalter).
 
+Festlegungen zum Abschluss (STA-024, Mini-Spec `docs/specs/pferdestall/STA-024-abschluss.md`;
+additiv zum Vertrag oben, 2026-12-08):
+
+- Prüf-Seite: Tour mit Schritt `groom-2` nach `unsaddle-3` (Putz-Fortschritt je Werkzeug über
+  `grooming.js`, danach `emote('content')`). Je Schritt `metrics = { fps, frameMs, calls, triangles,
+  estimateMB, arenaMB }` in `data-state` (Draw Calls und Dreiecke aus `engine.frameInfo()`,
+  `estimateMB` aus `estimateStableMB`, `arenaMB` aus `diagnostics().gpuEstimateMB`), sichtbar als
+  Messzeile unter der Bildraten-Anzeige (i18n `debug.harnessMetrics`) und nach jeder Runde als Liste
+  je Schritt (`data-summary`). Das ist die Ausnahme zu „kein eigener Text außer der Bildraten-Anzeige".
+- `shot=aisle|boxes|wash|entrance|close-2|close-3|close-6`: feste Kamera aus STA-025a, eigener
+  Bestand (`shotBoxes()`), Phasen `bare` (Messbild A), `effects` (Messbild B), `programs` (vor den
+  Pferden), `roster`; Ergebnis als JSON in `data-shot`. Geprüft in `tests/smoke/stable-harness.spec.js`.
+- `debugState()` der Stall-Szene nennt je Pferd zusätzlich `size`, `tier` und `bounds` (Welt-AABB);
+  `__zhfTest.stable()` bleibt unverändert, die Sicht-Prüfung liest diese Felder auf der Prüf-Seite.
+- `horseLoad(horses, { gear = 'real' })` rechnet Decke (jedes Pferd) und Sattelzeug (Fokus-Pferd)
+  mit den Kennzahlen aus `render-metrics.js`; `gear: 'allowance'` und `GEAR_ALLOWANCE` bleiben als
+  fester Ansatz zum Vergleich.
+- Zusätze der Umsetzung (STA-024, Abweichung nur im Detail der Mini-Spec): `debugState({ bounds })`
+  der Stall-Szene lässt mit `bounds: false` die Welt-Boxen weg (die Prüf-Seite ruft es je Bild so
+  auf; die Boxen rechnet nur der Stand, der in `data-state` geschrieben wird). Die Prüf-Seite
+  schreibt in `data-state` zusätzlich `inner` (Innenmaße je Box aus `layout.js`: `{ min, max }`),
+  `metrics` und im Schritt `groom-2` `groom = { toolsDone, emoteS }` (`emoteS` = Rückgabe von
+  `emote('content')`, größer 0 heißt: das Pferd zeigt die Reaktion). `data-summary` (JSON-Liste,
+  eine Zeile je Schritt) steht nach jeder Runde, `data-shot` (JSON `{ shot, level, a, b, programs,
+  roster: { triangles, calls }, assets }`) nach dem Ende der Phasen von `shot`; Kamera und Bildwinkel
+  setzt die Seite nach jedem `update` der Szene selbst und stellt den Bildwinkel beim Verlassen
+  zurück. `engine.frameInfo()` liefert immer dasselbe Objekt (kein Anlegen je Bild).
+
 ## Klang (`audio/`)
 
 - Neue Effekte: `chew`, `brush`, `dirtFall`, `water`, `snort`, `whinny`, `straw` (in `SFX_NAMES`,
@@ -2093,7 +2123,10 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
   Übergangs-Ausnahme zu R26 (Konzept, Änderungs-Eintrag 2026-12-06); die Bestätigung des Product
   Owners steht aus. Bis dahin steht sie als offener Punkt in STA-022a und STA-022b; STA-022a beginnt
   erst nach der Entscheidung (Review-Runde 2 der Umplanung, 2026-12-06).
-- Heikle Dateien haben zu jeder Zeit genau einen Besitzer: `engine.js` (STA-004), `horse/index.js`
+- Heikle Dateien haben zu jeder Zeit genau einen Besitzer: `engine.js` (STA-004; in Welle 6 STA-024
+  nur der Lesezugriff `frameInfo()`, dazu in `scene-slot.js` der reine Helfer `frameInfoOf` mit seinem
+  Test; `debugState` des Stall-Szene liefert Größe, Stufe und – nur auf Wunsch (`bounds: true`) – die
+  Weltbox je Pferd, der Haken `__zhfTest.stable()` bleibt ohne Weltboxen), `horse/index.js`
   (STA-005 legt alle Haken an; STA-009–011 füllen je ihr eigenes Modul), `ride-session.js` (STA-008,
   danach STA-015), `ride-screen.js` (STA-007 nur Lesezugriff auf das gewählte Pferd, danach STA-008
   nur die Übergabe von `ridingUnit` an die Ritt-Sitzung, danach STA-015, danach STA-021, danach
@@ -2105,7 +2138,9 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
   `view3d/stable/{layout,props,bedding,particles,stable-scene,stable-budget}.js` und `quality.js`
   (`estimateStableMB`): STA-012, STA-025a, STA-025b, STA-013a, dann STA-014a und STA-011 (STA-011
   nur Werte in `layout.js`, STA-014a nie `layout.js`; daher parallel erlaubt), dann STA-013b,
-  STA-014b; Tickets der Welle 5 erst danach. In Welle 3 ändert
+  STA-014b; Tickets der Welle 5 erst danach; in Welle 6 STA-024 nur `horseLoad` mit den echten
+  Kennzahlen in `stable-budget.js` und additive Felder in `debugState` (`stable-scene.js`,
+  `stable-horses.js`; Mini-Spec STA-024). In Welle 3 ändert
   nur STA-025a die Dateien des Asset-Wegs: `view3d/scene-slot.js` (`prepare`), `vite.config.js`
   (`globPatterns`), `eslint.config.js`, `.gitignore`, `tests/smoke/helpers.js` und
   `tests/smoke/pwa.spec.js`.
@@ -2115,7 +2150,7 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
   `stableTestSelection()`); additiv, 2026-12-08 (Zusatz-Regel, CI-Korrektur der Zeit-Smokes
   `tests/smoke/helpers.js`): genau das Feld `ghostBusy` mit seinem Unit-Test; kein weiteres Ticket.
   `platform/render-harness.js`: STA-013a, STA-013b,
-  STA-024 (dazu `shot`). STA-011 ändert weder `render-harness.js` noch `test-hooks.js`: Seine
+  STA-024 (Schritt `groom-2`, Messwerte, `shot`; Festlegungen siehe „Festlegungen zum Abschluss"). STA-011 ändert weder `render-harness.js` noch `test-hooks.js`: Seine
   Bildfolgen entstehen mit einem Prüf-Skript im Scratch-Ordner (eigener Renderer mit der
   Stall-Szene, wie die Bilder von STA-012 und STA-025), nicht über die Prüf-Seite.
   `tests/smoke/stable.spec.js`: nur STA-016a. `tests/smoke/stable-release2.spec.js`: STA-016a legt

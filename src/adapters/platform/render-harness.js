@@ -12,17 +12,32 @@
 //   HARNESS_STEPS, stepPlan(step), createTour(...)   the tour (pure)
 //   createStableHarnessScreen(ctx)                   the screen
 //
+// STA-024: the tour has a grooming step (`groom-2`) after the saddling; each step shows its measured
+// values (frame rate, frame time, draw calls, triangles, memory estimate: `data-state.metrics` and one
+// line under the frame-rate display), and after each round the list of all steps (`data-summary`).
+// With `shot=aisle|boxes|wash|entrance|close-2|close-3|close-6` the page holds one fixed camera of
+// STA-025a instead of the tour and measures the pictures A (no horses, no effects), B (no horses,
+// effects) and the picture with the shot roster plus the shader programs; the result is the JSON in
+// `data-shot`, then `data-settled` is 'true'.
+//
 // The page reports its state in attributes of its root element: `data-step` (the step that runs),
 // `data-settled` ('true' when the camera arrived and no sequence runs), `data-level`, and
 // `data-state` (JSON: the step, `settledS` (seconds since it settled), the debug state of the stable and
 // the projected anchors of the shown box). With
-// `stepwise` the tour waits for the document event `zhf-harness-next` before each next step. The only
-// text on the page is the frame-rate display of the ride.
+// `stepwise` the tour waits for the document event `zhf-harness-next` before each next step. The text
+// on the page is the frame-rate display of the ride, the measured values of the step (`debug.harnessMetrics`,
+// with the values of the run while it played) and the list of the last round (`data-summary`).
 import { freshGrooming } from '../../domain/stable/horse-record.js';
+import { TOOLS, TOOL_SPOTS } from '../../domain/stable/grooming.js';
+import { TUNING } from '../../domain/sim/tuning.js';
 import { stableView } from '../../application/stable-service.js';
 import { createFpsMeter, formatFpsText } from '../ui/fps-display.js';
 import { h } from '../ui/dom.js';
 import { getEngine } from '../view3d/engine.js';
+import { QUALITY_PRESETS, estimateStableMB } from '../view3d/quality.js';
+import { boxLayout, STABLE_LAYOUT } from '../view3d/stable/layout.js';
+import { stableHorses } from '../view3d/stable/stable-budget.js';
+import { CAMERA_FOV, closeShot } from '../view3d/stable/stable-camera.js';
 import { GRAPHICS_LEVELS } from '../../application/graphics-levels.js';
 
 export const HARNESS_SCREEN = 'stableHarness';
@@ -44,9 +59,11 @@ export function harnessRequested(search = SEARCH()) {
 export function harnessSearch(search = SEARCH()) {
   const params = new URLSearchParams(search);
   const level = params.get('level');
+  const shot = params.get('shot');
   return {
     level: GRAPHICS_LEVELS.includes(level) ? level : 'low',
     stepwise: params.has('stepwise'),
+    shot: SHOT_NAMES.includes(shot) ? shot : null,
   };
 }
 
@@ -72,12 +89,12 @@ const record = (size, coat, marking, extra = {}) => ({
 });
 
 /** The savegame section of the example roster (a plain object, never written anywhere). */
-function exampleStable() {
+function exampleStable({ grooming = freshGrooming() } = {}) {
   return {
     horses: {
       1: record('horse', 'bay', 'star'),
       2: record('horse', 'chestnut', 'blaze', {
-        needs: needs({ hunger: true, thirst: true, sweaty: true, grooming: freshGrooming() }),
+        needs: needs({ hunger: true, thirst: true, sweaty: true, grooming }),
         boxState: 'dirty',
       }),
       3: record('pony', 'grey', 'snip', { blanket: true }),
@@ -94,10 +111,44 @@ function exampleStable() {
   };
 }
 
+const viewOf = (section) =>
+  stableView({ get: (name) => (name === 'stable' ? section : undefined) }).boxes;
+
 /** The example roster as the stable view reports it (through a store that only reads). */
 export function harnessBoxes() {
-  const section = exampleStable();
-  return stableView({ get: (name) => (name === 'stable' ? section : undefined) }).boxes;
+  return viewOf(exampleStable());
+}
+
+// --- grooming (STA-024) -----------------------------------------------------------------------
+
+/** Play seconds that one tool takes in the grooming step (a display constant of the test page). */
+export const GROOM_TOOL_S = 0.8;
+
+/**
+ * The grooming step `t` play seconds after its start: how many tools are done, the tool that is
+ * being used (null at the end) and whether the step is finished.
+ */
+export function groomPlan(t) {
+  const toolsDone = Math.min(TOOLS.length, Math.max(0, Math.floor(t / GROOM_TOOL_S + 1e-9)));
+  const finished = toolsDone >= TOOLS.length;
+  return { toolsDone, tool: finished ? null : TOOLS[toolsDone], finished };
+}
+
+/**
+ * The example roster with the horse of box 2 after its first `toolsDone` tools: their spots have all
+ * the strokes (the dirt per spot then comes from grooming.js through the stable view). With all
+ * tools done the horse is clean.
+ */
+export function groomedBoxes(toolsDone) {
+  if (toolsDone >= TOOLS.length) {
+    const section = exampleStable({ grooming: null });
+    return viewOf(section);
+  }
+  const grooming = freshGrooming();
+  for (const tool of TOOLS.slice(0, Math.max(0, toolsDone))) {
+    for (const spot of TOOL_SPOTS[tool]) grooming[tool][spot] = TUNING.stable.strokesPerSpot;
+  }
+  return viewOf(exampleStable({ grooming }));
 }
 
 // --- the tour ---------------------------------------------------------------------------------
@@ -108,6 +159,8 @@ export const HARNESS_STEPS = Object.freeze([
   'close-3',
   'saddle-3',
   'unsaddle-3',
+  // STA-024: the grooming of the horse in box 2, one tool after the other
+  'groom-2',
   // STA-013b: the runs and the roster around them
   'drywalk-2',
   'wash-6',
@@ -133,6 +186,9 @@ const RUN_STEPS = Object.freeze({
  * ('free': the box has no horse; 'full': the whole example roster) what the roster shows.
  */
 export function stepPlan(step) {
+  if (step === 'groom-2') {
+    return { box: 2, mode: 'close', saddle: null, run: null, roster: null, groom: true };
+  }
   const more = /^(drywalk|wash|dry|free|movein|roster)-([1-8])$/.exec(step ?? '');
   if (more) return { box: Number(more[2]), saddle: null, ...RUN_STEPS[more[1]] };
   const match = /^(aisle|close|saddle|unsaddle)-([1-8])$/.exec(step ?? '');
@@ -181,8 +237,188 @@ export function createTour({ steps = HARNESS_STEPS, holdS = HOLD_S, stepwise = f
   };
 }
 
+// --- measured values (STA-024) ----------------------------------------------------------------
+
+const round1 = (value) => Math.round(value * 10) / 10;
+
+/**
+ * The values of one step: the mean frame rate and frame time over the frames that were added (from
+ * the raw frame length, which the game clock does not clamp) and the maximum of the draw calls and
+ * triangles of those frames. `reset()` starts the next step.
+ */
+export function createStepMetrics() {
+  let frames = 0;
+  let seconds = 0;
+  let calls = 0;
+  let triangles = 0;
+  return {
+    add(rawDt, info) {
+      if (!Number.isFinite(rawDt) || rawDt <= 0) return;
+      frames += 1;
+      seconds += rawDt;
+      calls = Math.max(calls, info?.calls ?? 0);
+      triangles = Math.max(triangles, info?.triangles ?? 0);
+    },
+    reset() {
+      frames = 0;
+      seconds = 0;
+      calls = 0;
+      triangles = 0;
+    },
+    read() {
+      if (frames === 0) return { fps: 0, frameMs: 0, calls: 0, triangles: 0 };
+      return {
+        fps: round1(frames / seconds),
+        frameMs: round1((seconds / frames) * 1000),
+        calls,
+        triangles,
+      };
+    },
+  };
+}
+
+/**
+ * The memory estimate of the stable for the horses of a step (`boxes`: the roster of the view,
+ * `focusBox` the box in front of the camera). Never asks the engine for its preset: that would clear
+ * the queue of the level change.
+ */
+export function stepEstimateMB({ level, ctx, boxes, focusBox }) {
+  const occupied = boxes
+    .filter((entry) => entry.horse)
+    .map((e) => ({ box: e.box, size: e.horse.size }));
+  return estimateStableMB(QUALITY_PRESETS[level], ctx, {
+    horses: stableHorses({ level, boxes: occupied, focusBox }),
+  });
+}
+
+// --- the fixed cameras (shot, STA-024) ---------------------------------------------------------
+
+export const SHOT_NAMES = Object.freeze([
+  'aisle',
+  'boxes',
+  'wash',
+  'entrance',
+  'close-2',
+  'close-3',
+  'close-6',
+]);
+
+const x4 = boxLayout(4).x0 + 3.55;
+
+/**
+ * The cameras of STA-025a ("fixed cameras"): eye, target and angle of view in degrees, the boxes
+ * whose front is hidden, and `water` (the wash bay shows water). The close cameras use the close
+ * view of the stable (`close`: the box) and carry no pose.
+ */
+export const SHOTS = Object.freeze({
+  aisle: {
+    eye: [0.5, 1.7, 3.3],
+    target: [11, 1.3, -0.3],
+    fov: 78,
+    hide: [],
+    water: false,
+    close: null,
+  },
+  boxes: {
+    eye: [x4, 1.45, 3.7],
+    target: [x4, 1.25, -2],
+    fov: 80,
+    hide: [4, 5],
+    water: false,
+    close: null,
+  },
+  wash: {
+    eye: [26.8, 1.8, 3.4],
+    target: [31, 0.9, 1.8],
+    fov: 75,
+    hide: [],
+    water: true,
+    close: null,
+  },
+  entrance: {
+    eye: [6, 1.6, 2.2],
+    target: [-3, 1, 2.4],
+    fov: 70,
+    hide: [],
+    water: false,
+    close: null,
+  },
+  'close-2': { hide: [], water: false, close: 2 },
+  'close-3': { hide: [], water: false, close: 3 },
+  'close-6': { hide: [], water: false, close: 6 },
+});
+
+/** The roster of the shot pictures: six horses and ponies, box 7 and 8 free (as in STA-025a). */
+export function shotBoxes() {
+  const hungry = needs({ hunger: true, thirst: true });
+  const section = {
+    horses: {
+      1: record('horse', 'bay', 'star', { needs: hungry }),
+      2: record('horse', 'chestnut', 'blaze'),
+      3: record('horse', 'grey', 'none'),
+      4: record('pony', 'palomino', 'snip', { needs: hungry }),
+      5: record('pony', 'pinto', 'none'),
+      6: record('horse', 'black', 'star', { needs: hungry }),
+    },
+    selectedBox: 1,
+    caredCount: 0,
+    metBoxes: [2, 3, 4, 5, 6],
+    nameAnswered: true,
+  };
+  return viewOf(section);
+}
+
+/** The box that has its door open in the shot pictures. */
+export const SHOT_OPEN_DOOR = 4;
+
+const PHASES = Object.freeze([
+  { name: 'bare', holdS: 3 }, // no horses, no effects: picture A (triangles)
+  { name: 'effects', holdS: 0.2 }, // no horses, dust, straw and water: picture B (draw calls)
+  { name: 'programs', holdS: 0 }, // the shader programs, before the horses
+  { name: 'roster', holdS: 1 }, // the shot roster: triangles and draw calls
+]);
+const PHASE_MIN_FRAMES = 2;
+
+/**
+ * The order of the measurements of a shot. A phase ends when its hold time has passed in play time
+ * and at least 2 frames were drawn in it (`frames` is the count of frames drawn so far).
+ * `tick` returns `{ finished, next }` when a phase ends, otherwise null.
+ */
+export function createShotPhases() {
+  let index = -1;
+  let elapsed = 0;
+  let startFrames = 0;
+  return {
+    get current() {
+      return index >= 0 && index < PHASES.length ? PHASES[index].name : null;
+    },
+    get done() {
+      return index >= PHASES.length;
+    },
+    start() {
+      index = 0;
+      elapsed = 0;
+      startFrames = 0;
+      return PHASES[0].name;
+    },
+    tick(dt, frames) {
+      if (index < 0 || index >= PHASES.length) return null;
+      if (elapsed === 0 && startFrames === 0) startFrames = frames;
+      elapsed += dt;
+      if (elapsed < PHASES[index].holdS || frames - startFrames < PHASE_MIN_FRAMES) return null;
+      const finished = PHASES[index].name;
+      index += 1;
+      elapsed = 0;
+      startFrames = frames;
+      return { finished, next: index < PHASES.length ? PHASES[index].name : null };
+    },
+  };
+}
+
 // --- the screen -------------------------------------------------------------------------------
 
+/** How long the list of a round stays on the screen (scene seconds). */
+const SUMMARY_SHOWN_S = 20;
 const ANCHOR_KEYS = ['mouth', 'pet', 'sign', 'door', 'manger', 'trough', 'bedding', 'closeTarget'];
 /** The page writes its state once per this much scene time (not per frame count: see below). */
 const STATE_EVERY_S = 0.15;
@@ -204,9 +440,18 @@ export function createStateGate(everyS = STATE_EVERY_S) {
   };
 }
 
+/** The inner space of box `box` (world metres): `{ min: [x, y, z], max: [x, y, z] }`, from layout.js. */
+export function boxInner(box) {
+  const { x0, x1 } = boxLayout(box);
+  const { depth } = STABLE_LAYOUT.box;
+  return { min: [x0, 0, -depth], max: [x1, STABLE_LAYOUT.ceiling, 0] };
+}
+
+const round2 = (value) => Math.round(value * 100) / 100;
+
 export function createStableHarnessScreen(ctx) {
   const { settings, t } = ctx;
-  const { level, stepwise } = harnessSearch();
+  const { level, stepwise, shot } = harnessSearch();
   // the level first, so that the engine starts on it
   settings.setGraphicsLevel(level);
   const engine = getEngine(ctx);
@@ -216,20 +461,43 @@ export function createStableHarnessScreen(ctx) {
     dataset: { hud: 'fps' },
     style: { position: 'absolute', top: '8px', left: '8px', pointerEvents: 'none' },
   });
+  // the measured values of the step (one line) and the list of the last round
+  const lineStyle = { position: 'absolute', left: '8px', pointerEvents: 'none', color: '#fff' };
+  const metricsEl = h('div', {
+    class: 'ride-fps',
+    dataset: { hud: 'harness-metrics' },
+    style: { ...lineStyle, top: '34px', fontSize: '12px' },
+  });
+  const summaryEl = h('div', {
+    class: 'ride-fps',
+    dataset: { hud: 'harness-summary' },
+    style: { ...lineStyle, top: '56px', fontSize: '11px', whiteSpace: 'pre' },
+  });
+  summaryEl.hidden = true; // no empty pill before the first round is listed
   const el = h('div', {
     class: 'stable-harness',
-    dataset: { step: '', settled: 'false', level, state: '{}' },
+    dataset: { step: '', settled: 'false', level, state: '{}', summary: '[]', shot: '' },
   });
-  el.append(fpsEl);
+  el.append(fpsEl, metricsEl, summaryEl);
 
   const tour = createTour({ stepwise });
   const fpsMeter = createFpsMeter();
+  const metrics = createStepMetrics(); // the hold time of a step (the stable stands still)
+  const runMetrics = createStepMetrics(); // the frames while a run or the grooming plays
   let stable = null;
   let run = null;
   let step = null;
+  let boxes = harnessBoxes(); // the roster that is shown (for the memory estimate)
+  let estimateMB = 0;
+  let groom = null; // { t, shown } while the grooming step runs
+  let groomed = false; // the roster still shows a groomed box 2
+  let groomInfo = null; // { toolsDone, emoteS } of the grooming step, in the state
+  let roundLog = [];
+  let summaryShownS = 0; // scene seconds that the list of the round has been on the screen
   const stateGate = createStateGate();
   let settledS = 0; // scene seconds since the camera arrived and no run plays
   let destroyed = false;
+  const startFov = engine.camera.fov;
 
   const closeRect = () => {
     const width = window.innerWidth;
@@ -244,12 +512,95 @@ export function createStableHarnessScreen(ctx) {
     };
   };
 
+  const wholeRect = () => ({
+    x: 0,
+    y: 0,
+    width: window.innerWidth,
+    height: window.innerHeight,
+    viewWidth: window.innerWidth,
+    viewHeight: window.innerHeight,
+  });
+
+  /** The memory estimate of the stable for what is shown now (the level of the page, the window). */
+  function estimate(focusBox, shown = boxes) {
+    const diag = engine.diagnostics();
+    return round2(
+      stepEstimateMB({
+        level,
+        ctx: {
+          cssWidth: window.innerWidth,
+          cssHeight: window.innerHeight,
+          devicePixelRatio: diag.devicePixelRatio,
+          pixelRatio: diag.pixelRatio,
+          antialias: diag.antialias,
+        },
+        boxes: shown,
+        focusBox,
+      }),
+    );
+  }
+
+  const currentMetrics = () => ({
+    ...metrics.read(),
+    run: runMetrics.read(),
+    estimateMB,
+    arenaMB: round2(engine.diagnostics().gpuEstimateMB ?? 0),
+  });
+
+  // before the first measured frame a value is not known: show a dash, not a zero
+  const shownValue = (values, key) => (values.fps > 0 ? values[key] : t('debug.none'));
+  const lineOf = (name, values) => {
+    const line = t('debug.harnessMetrics', {
+      step: name,
+      fps: shownValue(values, 'fps'),
+      frameMs: shownValue(values, 'frameMs'),
+      calls: shownValue(values, 'calls'),
+      triangles: shownValue(values, 'triangles'),
+      estimate: values.estimateMB,
+      arena: values.arenaMB,
+    });
+    const run = values.run;
+    if (!run || run.fps <= 0) return line;
+    return `${line} | ${t('debug.harnessRun', {
+      fps: run.fps,
+      frameMs: run.frameMs,
+      calls: run.calls,
+      triangles: run.triangles,
+    })}`;
+  };
+
+  /** Closes the step that ran (its values go to the list of the round) and shows the list after a round. */
+  function logStep(next) {
+    if (step) roundLog.push({ step, ...currentMetrics() });
+    if (next === HARNESS_STEPS[0] && roundLog.length > 1) {
+      el.dataset.summary = JSON.stringify(roundLog);
+      summaryEl.textContent = roundLog.map((entry) => lineOf(entry.step, entry)).join('\n');
+      summaryEl.hidden = false;
+      summaryShownS = 0;
+      roundLog = [];
+    }
+  }
+
+  function setRoster(next) {
+    boxes = next;
+    stable.setRoster(next);
+  }
+
   function begin(name, first = false) {
+    logStep(name);
     step = name;
     const plan = stepPlan(name);
     el.dataset.step = name;
     el.dataset.settled = 'false';
     settledS = 0;
+    groom = null;
+    groomInfo = null;
+    metrics.reset();
+    runMetrics.reset();
+    if (groomed && name === HARNESS_STEPS[0]) {
+      groomed = false;
+      setRoster(harnessBoxes());
+    }
     if (plan.saddle !== 'off' && plan.saddle !== 'on') {
       run?.cancel();
       run = null;
@@ -261,9 +612,10 @@ export function createStableHarnessScreen(ctx) {
       run = null;
     } else {
       if (plan.roster === 'free') {
-        stable.setRoster(harnessBoxes().filter((entry) => entry.box !== plan.box));
+        setRoster(harnessBoxes().filter((entry) => entry.box !== plan.box));
       } else if (plan.roster === 'full') {
-        stable.setRoster(harnessBoxes());
+        groomed = false;
+        setRoster(harnessBoxes());
       }
       // the view that the run ends on (or the view itself)
       stable.setFocus(plan.box, plan.mode, {
@@ -275,6 +627,29 @@ export function createStableHarnessScreen(ctx) {
         const { size, coat, marking } = entry.horse;
         run = stable.play(plan.run, plan.box, { appearance: { size, coat, marking } });
       }
+      if (plan.groom) {
+        groom = { t: 0, shown: 0 };
+        groomInfo = { toolsDone: 0, emoteS: 0 };
+        groomed = true;
+      }
+    }
+    // the horse that moves in is drawn from the first frame of its walk: count it in the estimate
+    estimateMB = estimate(plan.box, plan.run === 'moveIn' ? harnessBoxes() : boxes);
+  }
+
+  /** The grooming step: one tool after the other, then the horse is content (play time). */
+  function groomFrame(dt) {
+    groom.t += dt;
+    const plan = groomPlan(groom.t);
+    if (plan.toolsDone !== groom.shown) {
+      groom.shown = plan.toolsDone;
+      groomInfo.toolsDone = plan.toolsDone;
+      setRoster(groomedBoxes(plan.toolsDone));
+    }
+    if (plan.finished) {
+      // the horse is content when all tools are done; emote tells for how long it shows it (0: not at all)
+      groomInfo.emoteS = stable.horse(2)?.emote('content') ?? 0;
+      groom = null;
     }
   }
 
@@ -285,14 +660,26 @@ export function createStableHarnessScreen(ctx) {
     for (const key of ANCHOR_KEYS) {
       projected[key] = anchors[key] ? stable.project(anchors[key]) : null;
     }
+    const inner = {};
+    for (let box = 1; box <= STABLE_LAYOUT.box.count; box += 1) inner[box] = boxInner(box);
     el.dataset.state = JSON.stringify({
       step,
       settledS,
       level: engine.level,
       box: plan.box,
-      scene: stable.debugState(),
+      scene: stable.debugState({ bounds: true }),
+      fronts: Object.fromEntries(
+        Array.from({ length: STABLE_LAYOUT.box.count }, (_, i) => [
+          i + 1,
+          stable.boxInfo(i + 1).front,
+        ]),
+      ),
       anchors: projected,
+      inner,
+      metrics: currentMetrics(),
+      groom: groomInfo,
     });
+    metricsEl.textContent = lineOf(step, currentMetrics());
   }
 
   function frame(dt, rawDt) {
@@ -301,9 +688,20 @@ export function createStableHarnessScreen(ctx) {
     if (fps !== null) {
       fpsEl.textContent = formatFpsText({ fps, level: engine.level, auto: false }, t);
     }
-    const debug = stable.debugState();
-    const settled = !debug.cameraMoving && !debug.runPlaying;
+    if (groom) groomFrame(dt);
+    // the list of a round covers the scene: it stays for a while, then only `data-summary` keeps it
+    if (!summaryEl.hidden) {
+      summaryShownS += dt;
+      if (summaryShownS > SUMMARY_SHOWN_S) summaryEl.hidden = true;
+    }
+    // the bounds of the horses are only needed in the written state: not every frame
+    const debug = stable.debugState({ bounds: false });
+    const settled = !debug.cameraMoving && !debug.runPlaying && groom === null;
     settledS = settled ? settledS + dt : 0;
+    // the values of a step are those of its hold time (the frames while it stands still)
+    if (settled) metrics.add(rawDt, engine.frameInfo());
+    // the frames of a run or of the grooming are the heaviest ones: the follow camera, the water, the wet coat
+    else if (debug.runPlaying || groom !== null) runMetrics.add(rawDt, engine.frameInfo());
     const next = tour.tick(dt, settled);
     if (next) begin(next);
     const shown = settled && next === null;
@@ -311,14 +709,111 @@ export function createStableHarnessScreen(ctx) {
     if (stateGate.due(dt) || shown) writeState();
   }
 
+  // --- one fixed camera (shot) ----------------------------------------------------------------
+
+  const shotDef = shot ? SHOTS[shot] : null;
+  const shotResult = { shot, level, a: null, b: null, programs: null, roster: null, assets: null };
+  const phases = createShotPhases();
+  let pose = null; // { eye, target, fov } of the shot
+
+  function shotPose() {
+    if (!shotDef.close) return { eye: shotDef.eye, target: shotDef.target, fov: shotDef.fov };
+    const size = shotBoxes()[shotDef.close - 1].horse.size;
+    const { position: p, target: q } = closeShot(STABLE_LAYOUT, shotDef.close, size, wholeRect());
+    return { eye: [p.x, p.y, p.z], target: [q.x, q.y, q.z], fov: CAMERA_FOV };
+  }
+
+  function applyShotPose() {
+    const { camera } = engine;
+    camera.position.set(...pose.eye);
+    camera.lookAt(...pose.target);
+    if (camera.fov !== pose.fov) {
+      camera.fov = pose.fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+  }
+
+  function enterPhase(name) {
+    el.dataset.step = `shot-${shot}-${name}`;
+    if (name === 'effects') {
+      for (const kind of ['dust', 'straw', 'water']) {
+        stable.burst(kind, { x: pose.eye[0], y: 1.2, z: 1.5 }, 1);
+      }
+    } else if (name === 'roster') {
+      setRoster(shotBoxes());
+      if (shotDef.close) stable.setFocus(shotDef.close, 'close', { immediate: true });
+      hideShotFronts();
+      if (shotDef.water) {
+        const { place } = STABLE_LAYOUT.washBay;
+        stable.burst('water', { x: place.x, y: 1.1, z: place.z }, 1);
+      }
+    }
+  }
+
+  function endPhase(name) {
+    const info = engine.frameInfo();
+    if (name === 'bare') shotResult.a = info.triangles;
+    else if (name === 'effects') shotResult.b = info.calls;
+    else if (name === 'programs') {
+      const memory = engine.gpuMemory();
+      shotResult.programs = memory.programs - memory.shadowPrograms;
+    } else if (name === 'roster') {
+      shotResult.roster = { triangles: info.triangles, calls: info.calls };
+      shotResult.assets = stable.debugState({ bounds: false }).assets;
+    }
+  }
+
+  function shotFrame(dt, rawDt) {
+    stable.update(dt, engine.camera);
+    applyShotPose();
+    const fps = fpsMeter.frame(rawDt);
+    if (fps !== null) {
+      fpsEl.textContent = formatFpsText({ fps, level: engine.level, auto: false }, t);
+    }
+    const change = phases.tick(dt, engine.sceneState().frames);
+    if (!change) return;
+    endPhase(change.finished);
+    if (change.next) {
+      enterPhase(change.next);
+      return;
+    }
+    el.dataset.step = `shot-${shot}`;
+    el.dataset.shot = JSON.stringify(shotResult);
+    el.dataset.settled = 'true';
+  }
+
+  /** The fronts that the camera looks through are open (the STA-025a cameras); the door stays as set. */
+  function hideShotFronts() {
+    for (const box of shotDef.hide) stable.setFront(box, false);
+    // a close camera stands in the cut-away close view: its front is open, too
+    if (shotDef.close) stable.setFront(shotDef.close, false);
+  }
+
+  function beginShot() {
+    pose = shotPose();
+    // the stable without horses: eight free boxes
+    setRoster(shotBoxes().map((entry) => ({ ...entry, horse: null })));
+    // the focus first: it shows every front again (cutAway), then the fronts of the camera are hidden
+    stable.setFocus(shotDef.close ?? 2, 'aisle', { immediate: true });
+    hideShotFronts();
+    stable.setDoor(SHOT_OPEN_DOOR, true);
+    enterPhase(phases.start());
+  }
+
   const onNext = () => {
-    if (stable && stepwise) begin(tour.next());
+    if (stable && stepwise && !shot) begin(tour.next());
   };
   document.addEventListener(HARNESS_NEXT_EVENT, onNext);
 
   engine.useScene('stable').then((scene) => {
     if (destroyed) return;
     stable = scene;
+    if (shot) {
+      beginShot();
+      engine.run(shotFrame);
+      return;
+    }
     stable.setRoster(harnessBoxes());
     begin(tour.start(), true);
     engine.run(frame);
@@ -333,6 +828,10 @@ export function createStableHarnessScreen(ctx) {
       destroyed = true;
       document.removeEventListener(HARNESS_NEXT_EVENT, onNext);
       engine.run(null);
+      if (engine.camera.fov !== startFov) {
+        engine.camera.fov = startFov;
+        engine.camera.updateProjectionMatrix();
+      }
       engine.useScene('arena');
     },
   };

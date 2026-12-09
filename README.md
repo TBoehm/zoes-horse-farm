@@ -10,6 +10,9 @@ veröffentlicht, sobald alle Gates grün sind)
 - Konzept: [docs/features/springreiten-trainer/concept.md](docs/features/springreiten-trainer/concept.md)
 - Tickets: [docs/features/springreiten-trainer/tasks/](docs/features/springreiten-trainer/tasks/README.md)
 - Technische Spec: [docs/specs/springreiten-trainer/architecture.md](docs/specs/springreiten-trainer/architecture.md)
+- Stall (Pferdestall): [Konzept](docs/features/pferdestall/concept.md),
+  [Tickets](docs/features/pferdestall/tasks/README.md),
+  [Architektur](docs/specs/pferdestall/architecture.md)
 
 ## Entwicklung
 
@@ -53,17 +56,43 @@ beim Reiten selbst hoch, wenn das Gerät genug Reserve zeigt. Ein Grafik-Verlust
 als Überlastung. Ohne `?debug` gibt es die Box nicht. Alles Weitere zur Box steht in der
 [technischen Spec](docs/specs/springreiten-trainer/architecture.md) (Abschnitt „Diagnose-Box“).
 
+### Der Stall auf dem Gerät
+
+Die Prüf-Seite des Stalls zeigt den Stall mit einem festen Beispiel-Bestand (8 belegte Boxen, Pferde
+und Ponys, alle sieben Fellfarben) und fährt eine feste Tour. Sie braucht den Test-Hook:
+
+```
+http://<rechner>:4173/?testhooks&harness=stable&level=low|medium|high[&stepwise][&shot=<kamera>]
+```
+
+- `level` wählt die Grafikstufe (gespeichert als manuelle Stufe; danach in den Einstellungen wieder
+  „Automatisch“ wählen).
+- Die Tour geht durch die Gasse (Box 1 bis 8), die Nahansicht von Pferd und Pony, Satteln, Putzen
+  (alle sechs Werkzeuge), Trockenführen, Abspritzen, Einzug und den ganzen Bestand. Mit `stepwise`
+  wartet sie auf das Dokument-Ereignis `zhf-harness-next` vor jedem Schritt (so fahren die Smoke-Tests
+  sie).
+- Je Schritt steht oben links unter der fps-Zeile eine Messzeile: Bildrate, Bildzeit, Draw Calls,
+  Dreiecke, geschätzter Grafikspeicher des Stalls und der Reitplatz auf derselben Stufe zum Vergleich.
+  Nach jeder Runde erscheint darunter die Liste aller Schritte; dieselben Werte stehen im Attribut
+  `data-state` (aktueller Schritt) und `data-summary` (letzte Runde) des Elements `.stable-harness`.
+  So lässt sich ein Messprotokoll am Tablet ablesen (Soll: im Mittel mindestens 50 fps auf der beim
+  Reiten automatisch erreichten Stufe).
+- Mit `shot=aisle|boxes|wash|entrance|close-2|close-3|close-6` hält die Seite eine feste Kamera und
+  misst nacheinander das Messbild A (kein Pferd, keine Effekte: Dreiecke), B (Effekte: Draw Calls),
+  die Shader-Programme und das Bild mit Bestand; das Ergebnis steht als JSON im Attribut `data-shot`.
+
 ## Quality Gates
 
 Dieselben Befehle wie in GitHub Actions (`.github/workflows/ci.yml`):
 
-| Gate         | Befehl                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------- |
-| Lint         | `npm run lint`                                                                              |
-| Format check | `npm run format:check` (beheben: `npm run format`)                                          |
-| Unit tests   | `npm test`                                                                                  |
-| Build        | `npm run build`                                                                             |
-| Smoke        | `npm run smoke` (nach `npm run build`; Browser einmalig: `npx playwright install chromium`) |
+| Gate         | Befehl                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------- |
+| Lint         | `npm run lint`                                                                                           |
+| Format check | `npm run format:check` (beheben: `npm run format`)                                                       |
+| Unit tests   | `npm test`                                                                                               |
+| Build        | `npm run build`                                                                                          |
+| Smoke        | `npm run smoke` (nach `npm run build`; Browser einmalig: `npx playwright install chromium`)              |
+| Stall-Doku   | `npm run check:stable-docs` (Abgleich der beiden Konzepte, Tickets, Code-Suche; läuft auch im Unit-Test) |
 
 Alles am Stück: `npm run qa` (entspricht dem CI-Umfang). Lokal reicht `npm run smoke:local`: Es lässt die Geräte-Varianten
 (Smartphone-Ansichten, Tag `@variant`) weg, die nur in CI laufen. `npm run smoke` nimmt alles mit.
@@ -100,5 +129,10 @@ Beides erledigt auch das Skript (idempotent, mit Vorschau):
 
 Der Fortschritt liegt im `localStorage` des Browsers (Schlüssel `zoes-horse-farm.save`). Unbekannte
 Bereiche bleiben beim Speichern erhalten, damit spätere Spielbereiche eigene Daten ergänzen können.
+Seit dem Stall hat der Speicherstand die Version 2: Er hält die Pferde (Name, Größe, Aussehen, offene
+Bedürfnisse, Putz-Fortschritt, Box-Zustand, Decke) und den Zustand des Stalls (gewähltes Pferd,
+Versorgt-Zähler, erfüllte Einzugs-Bedingungen). Ein Spielstand der Version 1 wird beim Laden
+migriert: Das bisherige Pferd wird das Startpferd in Box 1. „Fortschritt löschen“ lässt nur das
+Startpferd stehen.
 Bekannte Grenze: Safari kann Daten nach längerer Nichtnutzung löschen (nicht bei Nutzung über den
 Startbildschirm).

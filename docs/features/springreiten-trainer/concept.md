@@ -227,7 +227,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 14. Per C bzw. Kamera-Button MUSS zwischen Standard-Kamera und Reiter-Sicht (zwischen den
     Pferdeohren) umgeschaltet werden können. Die zuletzt gewählte Kamera wird gespeichert (Regel 44).
     Eine Kamera-Auswahl in den Einstellungen gibt es nicht. Beim Pony zeigt die Reiter-Sicht den Blick
-    zwischen den Pony-Ohren aus der tieferen Sitzhöhe; die gewählte Kamera gilt für beide Größen.
+    zwischen den Pony-Ohren aus der tieferen Sitzhöhe; die gewählte Kamera gilt für beide Größen
+    (Stall-Regel R12).
 
 ### Reiten und Springen
 
@@ -383,16 +384,16 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 38. WENN das Kind Pause wählt (Esc/Button), das Spiel den Fokus verliert (Tab/App gewechselt,
     Fenster minimiert) oder ein Touch-Gerät ins Hochformat gedreht wird, MUSS das Spiel pausieren
     (Zeit steht, Pferd steht). Pausemenü: „Weiter", „Neu starten", „Zur Auswahl" bzw. „Zum Menü",
-    „Zum Stall" (Nahansicht des gerittenen Pferdes), Einstellungen, Bedienungs-Tipps (Regel 56).
-    Nach Fokusverlust geht es erst mit „Weiter" weiter. Nach „Weiter" MUSS das Pferd mit vorherigem
+    „Zum Stall" (Nahansicht des gerittenen Pferdes; Stall-Regel 29), Einstellungen, Bedienungs-Tipps
+    (Regel 56). Nach Fokusverlust geht es erst mit „Weiter" weiter. Nach „Weiter" MUSS das Pferd mit vorherigem
     Tempo und vorheriger Gangart weiterlaufen; Galopp per Tastatur bleibt nur, wenn Shift noch
     gehalten wird, der Touch-Umschalter behält seinen Zustand. Der Touch-Galopp-Umschalter MUSS bei
     „Los", „Neu starten" und Rittende auf aus stehen.
 39. Im Parcours führt „Neu starten" zurück in den Vorstart desselben Parcours. Im freien Modus setzt
     „Neu starten" das Pferd an den Startpunkt und baut alle Stangen auf. Beim Betreten des freien
     Modus und nach „Neu starten" steht das Pferd am Startpunkt im Halt, der Touch-Umschalter auf aus.
-40. Ein abgebrochener Ritt („Neu starten", „Zur Auswahl" oder „Zum Stall" vor dem Ziel) MUSS ohne
-    Wertung bleiben:
+40. Ein abgebrochener Ritt („Neu starten", „Zur Auswahl" oder „Zum Stall" vor dem Ziel; Stall-Regel 29) MUSS
+    ohne Wertung bleiben:
     keine Sterne, keine Bestleistung, keine Freischaltung, kein Zählen als gerittener Parcours, keine
     ritt-gebundenen Auszeichnungen (Regel 49). Der Sprungzähler zählt dagegen jeden Sprung über ein
     Hindernis (auch mit Abwurf), in jedem Modus, im Vorstart und in abgebrochenen Ritten; bei einer
@@ -499,8 +500,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     läuft in Hauptmenü und Untermenüs, auf der Vorstart-Karte und in der Ergebnisanzeige. Keine Musik
     im Vorstart, während eines Ritts, im freien Modus und im Pausemenü (auch nicht in den
     Einstellungen und Bedienungs-Tipps, wenn sie aus dem Pausemenü geöffnet wurden). Im Stall läuft
-    keine Melodie, sondern eine leise Stall-Atmosphäre (Effekte-Regler und Stumm wirken, der
-    Musik-Regler nicht). Ist die App im Hintergrund (Tab
+    keine Melodie, sondern eine leise Stall-Atmosphäre (Stall-Regel 35; Effekte-Regler und Stumm
+    wirken, der Musik-Regler nicht). Ist die App im Hintergrund (Tab
     gewechselt, minimiert), MUSS jeder Ton verstummen.
 52. Musik und Effekte MÜSSEN getrennt in der Lautstärke regelbar und stumm schaltbar sein. Ton
     startet erst nach der ersten Interaktion des Kindes (Browser-Vorgabe). Beim ersten Start sind
@@ -521,7 +522,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Parcours-Auswahl führt dann in den Stall (Nahansicht des gewählten Pferdes), sonst ins Hauptmenü.
 55. Die Parcours-Auswahl MUSS je Parcours zeigen: Nummer, Anzahl Hindernisse, gesperrt/offen, beste
     Sterne und Bestleistung (Fehler und Zeit) mit dem aktuellen Namen des Pferdes, das sie geritten
-    hat, falls vorhanden.
+    hat (Stall-Regel 32), falls vorhanden.
 
 56. Bedienungs-Tipps: WENN das Spiel zum ersten Mal startet, MUSS nach der Frage nach dem
     Pferdenamen (Regel 43) und vor dem Hauptmenü eine Übersicht der Bedienung erscheinen; das gilt

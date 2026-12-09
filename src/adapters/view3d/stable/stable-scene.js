@@ -33,7 +33,8 @@
 //                                      (STA-013b; wash also gives onJet(fn), moveIn needs opts.appearance)
 //   anchors(box)                       { sign, door, manger, trough, bedding, mouth, pet, closeTarget }
 //   project(point)                     { x, y, visible } on the screen (CSS pixels from the top left)
-//   debugState()                       also: cameraMoving, runPlaying, run, horses, boxes
+//   debugState({ bounds })             also: cameraMoving, runPlaying, run, horses (per horse also size,
+//                                      tier and, with `bounds: true`, the world box: skinned meshes make it costly), boxes
 //
 // The runs (STA-013b, docs/specs/pferdestall/STA-013b-stall-ablaeufe.md): `play` leads the horse along
 // the way of walk-path.js and takes the camera (followShot); `setFocus` during a run only changes the
@@ -659,14 +660,16 @@ export function createStableScene(
       for (const t of Object.values(textures)) applyAnisotropy(t);
     },
     /** The state of the picture for the test hook and the harness page (read only). */
-    debugState() {
+    debugState({ bounds = false } = {}) {
       const plan = stableAssetPlan(level).map(({ id }) => id);
       const loaded = plan.filter((id) => isFile(textures[id]));
       return {
         cameraMoving: cam.glide !== null,
         runPlaying: sequences.playing,
         run: sequences.state,
-        horses: Object.fromEntries(horses.boxes().map((box) => [box, horses.debug(box)])),
+        horses: Object.fromEntries(
+          horses.boxes().map((box) => [box, horses.debug(box, { bounds })]),
+        ),
         boxes: Object.fromEntries(
           boxes.map((_, i) => {
             const { state, hay, water } = api.boxInfo(i + 1);

@@ -670,6 +670,9 @@ describe('debug and disposal', () => {
       hoof: null,
       dirt: 0,
       sweat: 0,
+      size: 'horse',
+      tier: stable.horse(1).tier,
+      bounds: expect.any(Object),
     });
     stable.horse(1).setTack(0.5);
     stable.horse(1).setCare({ hoof: 'hoofFR' });
@@ -680,8 +683,45 @@ describe('debug and disposal', () => {
       hoof: 'hoofFR',
       dirt: 0,
       sweat: 0,
+      size: 'horse',
+      tier: stable.horse(1).tier,
+      bounds: expect.any(Object),
     });
     expect(stable.debug(2)).toBeNull();
+  });
+
+  it('reports size, tier and the world box of every horse (STA-024)', () => {
+    const { stable } = build('high');
+    stable.apply(targets([entry(1, view(1)), entry(2, view(2, { size: 'pony' }))]));
+    stable.setFocus(1);
+    const horse = stable.debug(1);
+    const pony = stable.debug(2);
+    expect(horse).toMatchObject({ size: 'horse', tier: 'full' });
+    expect(pony).toMatchObject({ size: 'pony' });
+    for (const { bounds } of [horse, pony]) {
+      expect(bounds.min).toHaveLength(3);
+      expect(bounds.max).toHaveLength(3);
+      for (let i = 0; i < 3; i += 1) expect(bounds.max[i]).toBeGreaterThan(bounds.min[i]);
+    }
+    // the pony is lower than the horse
+    expect(pony.bounds.max[1] - pony.bounds.min[1]).toBeLessThan(
+      horse.bounds.max[1] - horse.bounds.min[1],
+    );
+    // a horse of the calm tier on 'low' without focus
+    const low = build('low');
+    low.stable.apply(targets([entry(1, view(1)), entry(2, view(2))]));
+    low.stable.setFocus(1);
+    expect(low.stable.debug(2).tier).toBe('calm');
+  });
+
+  it('follows the horse: the box moves with its object', () => {
+    const { stable } = build('low');
+    stable.apply(targets([entry(1, view(1))]));
+    const before = stable.debug(1).bounds;
+    stable.horse(1).object.position.x += 2;
+    const after = stable.debug(1).bounds;
+    expect(after.min[0]).toBeCloseTo(before.min[0] + 2, 4);
+    expect(after.max[0]).toBeCloseTo(before.max[0] + 2, 4);
   });
 
   it('reports the strongest dirt of a spot and the sweat of the coat', () => {

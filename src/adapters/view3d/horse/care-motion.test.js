@@ -39,7 +39,8 @@ import { profileFor } from './profile.js';
 import { createSkeletonBones } from './skeleton.js';
 
 // Many tests simulate several seconds of motion frame by frame (1-4 s here, more on a busy or slower
-// CI machine); the default 5 s would cut them off while the assertions still hold.
+// CI machine); the default of vitest.config.js (30 s) can run out while the assertions still hold,
+// so this file allows 60 s.
 vi.setConfig({ testTimeout: 60_000 });
 
 const SIZES = ['horse', 'pony'];

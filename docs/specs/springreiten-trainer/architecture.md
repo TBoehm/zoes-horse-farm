@@ -81,7 +81,8 @@ erzwingt die Grenzen.
 | `src/domain/sim/` | Reit-/Sprung-Simulation, Spielwerte (`tuning.js`), Geometrie, seedbarer Zufall | `domain`, `shared` |
 | `src/domain/course/` | Parcours-Layouts, freie Aufstellung, Ritt-Zustandsautomat, Wertung (der geometrische Layout-Prüfer `layout-check.js` ist reines Test-Orakel und liegt in `tests/support/`) | `domain`, `shared` |
 | `src/domain/progress/` | Fortschritt, Bestleistung, Freischaltung, Auszeichnungen | `domain`, `shared` |
-| `src/domain/horse/` | Pferdename, Fellfarben, Abzeichen (Werte und Regeln) | `domain`, `shared` |
+| `src/domain/horse/` | Pferdename, Fellfarben, Abzeichen, Größe (Pferd/Pony) (Werte und Regeln) | `domain`, `shared` |
+| `src/domain/stable/` | Stall (Pferdestall-Konzept): Boxen, Bedürfnisse, Pflege, Putz-Fortschritt, Einzugs-Bedingungen, Pferde-Datensatz | `domain`, `shared` |
 | `src/application/save-schema.js` | Spielstand-Bereiche mit Bereinigung (Regel 47), Einstellungsfelder | `domain`, `shared`, `application/languages.js` |
 | `src/application/languages.js` | `LANGS` – die angebotenen Sprachen (einzige Quelle für Schema und UI) | – |
 | `src/application/graphics-levels.js` | `GRAPHICS_LEVELS` – die wählbaren Grafikstufen (einzige Quelle für Schema, Einstellungs-Dienst, Grafik-Presets und Pferd); `AUTO_START_LEVEL` (`'low'`) – die Stufe, bei der „Automatisch“ beginnt | – |
@@ -92,12 +93,13 @@ erzwingt die Grenzen.
 | `src/application/ride-session.js` | Anwendungsfall „Ritt": Sim-Schritt, Ereignisse, Stangen-Wiederaufbau, Sprungzähler + Sofort-Auszeichnungen, Absprung-Hilfe, Rückmeldungen | `domain`, `application`, `shared` |
 | `src/application/modes/` | Modus-Strategien `free-mode.js`, `course-mode.js` (Uhr, HUD-Modell, Rittende-Ergebnis). **Modi speichern nichts**: nur die Ritt-Sitzung schreibt, und zwar über den Fortschritts-Dienst | `domain`, `application`, `shared` |
 | `src/application/progress-service.js` | Sprung zählen, Ritt abschließen, Fortschritt löschen (über Port `store`) | `domain`, `shared` |
+| `src/application/stable-service.js`, `stable-schema.js`, `riding-unit.js` | Stall: Pflege, Einzug, gewähltes Pferd, Reiteinheit; Bereich `stable` im Spielstand mit Migration von Version 1 (siehe „Speicher“) | `domain`, `application`, `shared` |
 | `src/adapters/storage/` | localStorage-Store (implementiert Port `store`) | innen |
-| `src/adapters/platform/` | WebGL-Prüfung, Touch-Modus, Hochformat, PWA, Seiten-Lebenszyklus (`page-lifecycle.js`) und Tab-Kennung (`tab-id.js`) für den Absturzwächter | innen |
+| `src/adapters/platform/` | WebGL-Prüfung, Touch-Modus, Hochformat, PWA, Seiten-Lebenszyklus (`page-lifecycle.js`) und Tab-Kennung (`tab-id.js`) für den Absturzwächter, Prüf-Seite des Stalls (`render-harness.js`, nur mit `?testhooks&harness=stable`) | innen |
 | `src/adapters/input/` | Tastatur, Touch-Bedienung (nipplejs) → `InputState` | innen |
-| `src/adapters/view3d/` | Renderer, Grafikstufen, Welt, Hindernisse, Pferd/Reiter, Kamera, Engine | innen |
+| `src/adapters/view3d/` | Renderer, Grafikstufen, Welt, Hindernisse, Pferd/Reiter, Kamera, Engine mit Szenen-Slots (Reitplatz und Stall, `stable/`) | innen |
 | `src/adapters/audio/` | WebAudio-Synthese | innen |
-| `src/adapters/ui/` | App-Rahmen, Bildschirme (`screens/`, z. B. `screens/ride-screen.js`), Einstellungs-Abschnitte (`settings-sections.js`, `audio-wiring.js`), Bedienungs-Tipps (`screens/controls-help.js`, `screens/help-content.js`), i18n + Texte, Styles (`styles/main.css` mit den Design-Tokens, `help.css`) | innen |
+| `src/adapters/ui/` | App-Rahmen, Bildschirme (`screens/`, z. B. `screens/ride-screen.js`, `screens/stable/` für den Stall), Einstellungs-Abschnitte (`settings-sections.js`, `audio-wiring.js`), Bedienungs-Tipps (`screens/controls-help.js`, `screens/help-content.js`), i18n + Texte, Styles (`styles/main.css` mit den Design-Tokens, `help.css`) | innen |
 | `src/main.js` | Composition Root (verdrahtet Store, Einstellungs-Dienst, Absturzwächter, App, Bildschirme; Startfehler → allgemeine Fehlermeldung) | alles |
 | `tests/support/` | Test-Hilfen, die nie in den Produktions-Build gelangen: `sim-utils.js`, `test-ports.js` (Fake-Store/-Uhr), `test-host.js`, `autopilot.js` (+ Fahrbarkeits-Test), `layout-check.js` (+ Test; Layout-Orakel für `courses.test.js`), `color.js` (+ Test; WCAG-Kontrast), `scene-stats.js` (+ Test; Draw Calls und Dreiecke einer three.js-Szene ohne GL), `gpu-tracker.js` (+ Test; Stellvertreter für das, was three.js auf der GPU hält: Shader-Programme, Geometrien, Instanz-Puffer samt Spitzenwert, siehe „Gestufter Stufenwechsel“), `fake-canvas.js` (Canvas-Attrappe für Texturen in Node), `sequence-helper.js` (geskriptete Ritte für die Kontinuitätstests). Vitest-Include und ESLint-Override sind dafür eingerichtet | alles |
 
@@ -216,6 +218,13 @@ Bildschirm `controlsHelp` (`adapters/ui/screens/controls-help.js`, registriert �
   steht der Knopf `[data-action="help"]` (`pause.help`, `btn-secondary`) unter „Einstellungen“.
   Auf niedrigen Querformat-Bildschirmen ordnet `ride.css` die Pause-Knöpfe in zwei Spalten.
 
+Abschnitte der Bedienungs-Tipps (STA-023, Regel 56 und Stall-Regel 37): Die Tipps haben die Abschnitte
+`ride` (Reiten) und `stable` (Stall). `application/help-sections.js` (rein) sagt je Herkunft
+(`firstStart`, `menu`, `pause`, `stable`), welche Abschnitte der Bildschirm zeigt, ob ein Umschalter
+„Reiten“/„Stall“ steht und wohin „Verstanden“ führt. Jeder Abschnitt hat seinen eigenen Merker
+(`settings.controlsHelpSeen`, `settings.stableHelpSeen`); „Verstanden“ setzt nur den Merker des gezeigten
+Abschnitts. Der Stall öffnet den Abschnitt „Stall“ beim ersten Besuch von selbst und über den ?-Button.
+
 ### Farbsprache der Buttons (SRT-010, Regel 57)
 
 Alle Farben sind Design-Tokens im ersten `:root`-Block von `ui/styles/main.css`; Bildschirm-Styles
@@ -254,13 +263,15 @@ doppelten Schlüssel. Die Sprachliste `LANGS` kommt aus `application/languages.j
 
 ### Speicher (`src/adapters/storage/local-store.js`, `src/application/save-schema.js`)
 
-Ein JSON-Objekt unter `localStorage['zoes-horse-farm.save']`:
+Ein JSON-Objekt unter `localStorage['zoes-horse-farm.save']` (Spielstand-Version 2 seit dem Stall):
 ```js
 {
-  version: 1,
+  version: 2,
   settings: { lang, graphicsAuto, graphicsLevel (low|medium|high, Standard low), camera, aidFree,
               aidCourse, showFps, controlsHelpSeen, musicVolume, musicMuted, sfxVolume, sfxMuted },
-  horse:    { name: null|string, nameAnswered: bool, coat, marking },
+  horse:    { name: null|string, nameAnswered: bool, coat, marking },   // Altbestand der Version 1, bleibt unangetastet
+  stable:   { horses: { '1'..'8': HorseRecord }, selectedBox, caredCount, metBoxes, nameAnswered },
+              // Pferdestall-Konzept Regel 32; Form in docs/specs/pferdestall/architecture.md „Datenformat“
   progress: { unlocked: 1..5, courses: { '1': { faults, timeCs, stars } }, jumps,
               finishedRides, badges: { [badgeId]: ISO-Datum } },
   crashGuard: { rendering, level, auto, since, lastSeen, hintPending, blockedLevels, lastCrash },
@@ -290,6 +301,10 @@ anderen Bereiche bleibt unangetastet (nicht gespeicherter Fortschritt dieses Tab
 fehlgeschlagenen Speichern nicht verloren, ein veralteter anderer Tab wird nicht übernommen) und es gibt kein
 `change:<anderer Bereich>`, also auch keine Einstellungsänderung mitten im Ritt. Schlägt das Schreiben fehl
 oder gibt es keinen Speicher, bleibt der neue Wert nur im Speicher (Regel 46, `saveFailed`).
+Spielstand-Migration: `registerMigration({ toVersion, migrate })` (`save-schema.js`, reine Funktion über den
+ganzen rohen Spielstand, aufsteigend je Version). Version 1 → 2 (`stable-schema.js`): das bisherige Pferd
+(`horse`) wird das Startpferd in Box 1 des Bereichs `stable`; `horse` bleibt stehen. „Fortschritt löschen“
+lässt nur das Startpferd (Regel 48 und Stall-Regel 33).
 Neue Einstellungsfelder: `addSettingsFields({...})`; „Fortschritt löschen" =
 `progress-service.resetProgress(store)` (nur Regel-48-Felder).
 Jeder Bereich hat einen Sanitizer in `save-schema.js` (Feld für Feld, ungültig → Default,
@@ -622,6 +637,11 @@ audio.dispose()
 - **Musik pro Screen:** Screen-Flag `music`, optional `musicDelayMs` (Ergebnisse: 1,5 s, damit die
   Melodie nicht mit dem Zielsignal kollidiert); `adapters/ui/music-gate.js` setzt beides um
   (`audio-wiring.js` verdrahtet Einstellungen, Sichtbarkeit und Musik).
+- **Stall-Atmosphäre:** `audio.setAmbience('stable' | null)` (Regel 51 und Stall-Regel 35): im Stall läuft
+  keine Melodie, sondern eine leise synthetisierte Atmosphäre aus einzelnen Klängen auf dem Effekte-Bus
+  (folgt Effekte-Regler, Stumm, Pause und Hintergrund, nicht dem Musik-Regler). Der Bildschirm-Deskriptor
+  nennt sie mit `ambience: 'stable'`; `music-gate.js` setzt sie um. Einzelheiten:
+  `docs/specs/pferdestall/architecture.md`, Abschnitt „Klang“.
 - **Klang für kleine Lautsprecher:** Hufschlag und Landung haben ein kurzes „Klopp“-Transient
   (Bandpass-Rauschen 1–2,5 kHz, ca. 20 ms) und mehr Bandpass-Anteil, weil Handy-/Tablet-Lautsprecher
   unter ca. 350 Hz kaum etwas wiedergeben.
@@ -1054,6 +1074,12 @@ nachstellen kann.
   Preset-Schlüsseln `envDensity`, `grassTufts`, `flowers`, `decor`, `birds`/`butterflies`), Koppelpferde
   (`grazingHorses`, je nach `characterDetail`), Hufstaub, Pferd-/Reiter-Vertices (`characterDetail`) und
   eine Grundlast (Geometrie, Programme, Pferd, Compositor). `antialias` ist das Attribut des **echten** Kontexts.
+- `estimateStableMB(preset, ctx, { horses })` (STA-012, Regel 4 und Stall-Regel 9): dieselbe Schätzung für den
+  Stall: Zeichenpuffer wie oben, Grundlast, die Texturen des Stufen-Plans (`stable-asset-plan.js`), die feste
+  Geometrie des Stalls (`STABLE_STATIC_MB`) und die Pferde (`horses`: je Pferd Größe, Stufe, Detail, Fokus;
+  Decke und Sattelzeug mit den echten Kennzahlen aus `horse/render-metrics.js`, STA-024). Es gibt keine
+  Schatten-Karte und keine Umgebungskarte, darum liegt der Stall auf jeder Stufe unter dem Reitplatz
+  (Unit-Test `stable-budget.test.js`, gemessen an der Prüf-Seite des Stalls).
 - Der GPU-Name für das Budget kommt aus einem Wegwerf-Kontext (`probeRendererString`, vor dem
   Renderer, weil dessen Attribute von der Stufe abhängen). Er nutzt dieselbe `powerPreference`
   (`'high-performance'`) wie der echte Kontext, damit ein Laptop mit zwei GPUs dieselbe liefert

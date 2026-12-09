@@ -30,13 +30,16 @@ Diese Regeln gelten für jede Änderung (auch für Subagents). Details:
 ```
 src/shared/       reine Helfer ohne Seiteneffekte (Event-Emitter, Mathe); importiert nur shared.
 src/domain/       reine Fachlogik: Reit-/Sprung-Simulation, Parcours & Wertung, Fortschritt &
-                  Auszeichnungen, Pferd (Name, Aussehen). Kein three.js, kein DOM, kein Storage,
-                  kein Date.now()/Math.random() direkt (Zeit/Zufall werden injiziert).
-src/application/  Anwendungsfälle: Ritt-Sitzung (frei/Parcours), Fortschritt speichern, Einstellungen.
-                  Orchestriert Domain über Ports (Interfaces als Parameter: store, clock, rng, sound).
-                  Kein three.js, kein DOM.
-src/adapters/     Technik: ui/ (Bildschirme, App-Rahmen, DOM), view3d/ (three.js), input/ (Tastatur,
-                  Touch), audio/ (WebAudio), storage/ (localStorage), platform/ (PWA, WebGL, Touch-Modus).
+                  Auszeichnungen, Pferd (Name, Aussehen), Stall (Boxen, Bedürfnisse, Pflege, Einzug).
+                  Kein three.js, kein DOM, kein Storage, kein Date.now()/Math.random() direkt
+                  (Zeit/Zufall werden injiziert).
+src/application/  Anwendungsfälle: Ritt-Sitzung (frei/Parcours), Fortschritt speichern, Einstellungen,
+                  Stall (Pflege, Einzug, Reiteinheit). Orchestriert Domain über Ports (Interfaces als
+                  Parameter: store, clock, rng, sound). Kein three.js, kein DOM.
+src/adapters/     Technik: ui/ (Bildschirme, App-Rahmen, DOM, Stall-Bildschirm), view3d/ (three.js,
+                  Reitplatz und Stall als Szenen der Engine), input/ (Tastatur, Touch), audio/
+                  (WebAudio), storage/ (localStorage), platform/ (PWA, WebGL, Touch-Modus, Prüf-Seite
+                  des Stalls).
 src/main.js       Composition Root: verdrahtet alles, sonst keine Logik.
 ```
 
@@ -47,6 +50,9 @@ src/main.js       Composition Root: verdrahtet alles, sonst keine Logik.
 - UI-Bildschirme enthalten keine Fachregeln (Wertung, Freischaltung, Auszeichnungen,
   Sprungentscheidung) – sie rufen Application-Code auf und zeigen dessen Zustand an.
 - Spielwerte nur in `src/domain/sim/tuning.js`.
+- Stall: Regeln in `docs/features/pferdestall/concept.md`, Verträge in
+  `docs/specs/pferdestall/architecture.md`. `npm run check:stable-docs` prüft die Doku des Stalls
+  (Abgleich mit dem SRT-Konzept, Ticket-Stände, keine Benachrichtigungen im Code).
 
 ## Gates
 

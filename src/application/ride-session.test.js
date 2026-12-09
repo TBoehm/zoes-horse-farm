@@ -1383,3 +1383,49 @@ describe('the size of the selected horse (STA-015, R12, R13)', () => {
     for (const key of Object.keys(seen)) expect(seen[key]).toBeGreaterThan(0);
   }, 120_000);
 });
+
+describe('care does not change the ride (R16)', () => {
+  /** Rides course 1 once with the autopilot on a store whose horse 1 is as given. */
+  function rideWith(horseState) {
+    const store = fakeStore();
+    store.data.stable.horses[1] = { ...store.data.stable.horses[1], ...horseState };
+    const rider = createCourseRider(1, { store, seed: 7 });
+    const events = [];
+    const commands = [];
+    for (let t = 0; t < 400 && !commands.some((c) => c.type === 'finished'); t += DT) {
+      const out = rider.step();
+      events.push(...out.events);
+      commands.push(...out.commands);
+    }
+    const finished = finishedOf(commands);
+    expect(finished).toBeDefined();
+    return { events, commands, finished, store };
+  }
+
+  const open = {
+    needs: { hunger: true, thirst: true, sweaty: true, grooming: freshGrooming() },
+    boxState: 'dirty',
+    extrasGiven: 0,
+  };
+  const cared = {
+    needs: { hunger: false, thirst: false, sweaty: false, grooming: null },
+    boxState: 'clean',
+    extrasGiven: 3,
+  };
+
+  it('gives the same jumps, time, faults and results with four open needs as fully cared for', () => {
+    const withNeeds = rideWith(open);
+    const withoutNeeds = rideWith(cared);
+    const { newHorses: openNew, ...openParams } = withNeeds.finished.params;
+    const { newHorses: caredNew, ...caredParams } = withoutNeeds.finished.params;
+    expect(openParams.result.timeCs).toBe(caredParams.result.timeCs);
+    expect(openParams.result.faults).toEqual(caredParams.result.faults);
+    expect(openParams).toEqual(caredParams);
+    expect(openNew).toEqual(caredNew);
+    expect(withNeeds.events).toEqual(withoutNeeds.events);
+    expect(withNeeds.commands.filter((c) => c.type !== 'finished')).toEqual(
+      withoutNeeds.commands.filter((c) => c.type !== 'finished'),
+    );
+    expect(withNeeds.store.data.progress).toEqual(withoutNeeds.store.data.progress);
+  });
+});

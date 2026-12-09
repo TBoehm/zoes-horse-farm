@@ -14,8 +14,10 @@
 //     .admit(box, appearance)   the horse of the box takes the look, or a new one stands there
 //     .lead(box, walk | null)   STA-013b: a sample of walk-path.js puts the horse of the box on the
 //                               floor of the stable and gives it that gait; null puts it back (see below)
-//     .debug(box)               { saddled, blanketVisible, wet, hoof, dirt, sweat } or null (dirt:
-//                               the strongest dirt of a spot on the coat, 0..1)
+//     .debug(box)               { saddled, blanketVisible, wet, hoof, dirt, sweat, size, tier, bounds }
+//                               or null (dirt: the strongest dirt of a spot on the coat, 0..1; bounds:
+//                               the world box { min: [x, y, z], max: [x, y, z] } of what is shown,
+//                               computed only here; STA-024). `debug(box, { bounds: false })` skips it.
 //     .shadow                   the instanced soft shadow spot 'stable-horse-shadow'
 //     .dispose()
 //
@@ -39,6 +41,28 @@ import { STABLE_LAYOUT, horsePlace } from './layout.js';
 import { bodyCentre } from './walk-path.js';
 import { SHADOW_TRIANGLES } from './stable-budget.js';
 import { horseTier } from './stable-lod.js';
+
+const boundsBox = new THREE.Box3();
+const meshBox = new THREE.Box3();
+
+/** The world box of everything visible under `object`: `{ min: [x, y, z], max: [x, y, z] }`. */
+export function worldBounds(object) {
+  object.updateMatrixWorld(true);
+  boundsBox.makeEmpty();
+  object.traverseVisible((node) => {
+    if (!node.isMesh || !node.geometry) return;
+    if (node.isSkinnedMesh) {
+      node.computeBoundingBox();
+      meshBox.copy(node.boundingBox);
+    } else {
+      node.geometry.computeBoundingBox();
+      meshBox.copy(node.geometry.boundingBox);
+    }
+    boundsBox.union(meshBox.applyMatrix4(node.matrixWorld));
+  });
+  if (boundsBox.isEmpty()) return { min: [0, 0, 0], max: [0, 0, 0] };
+  return { min: boundsBox.min.toArray(), max: boundsBox.max.toArray() };
+}
 
 /** The quiet state that the horse is updated with: standing. */
 export const HORSE_CARE_IDLE = Object.freeze({
@@ -412,11 +436,14 @@ export function createStableHorses({
         pet: bones.neck1.localToWorld(local.pet.clone().sub(bones.neck1.userData.rest)),
       };
     },
-    debug(box) {
+    debug(box, { bounds = true } = {}) {
       const entry = horses.get(box);
       if (!entry) return null;
       const state = entry.stable.careState();
       return {
+        size: entry.stable.size,
+        tier: entry.stable.tier,
+        ...(bounds ? { bounds: worldBounds(entry.stable.object) } : {}),
         saddled: state.tack > 0,
         blanketVisible: state.blanketVisible,
         wet: state.wet,
