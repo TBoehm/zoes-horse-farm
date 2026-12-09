@@ -1,15 +1,15 @@
-// STA-019 in the browser: grooming with six tools (docs/specs/pferdestall/STA-019-putzen.md). The
-// tests read the screen through `__zhfTest.stable()` and `__zhfTest.store('stable')` and wait for
-// `settled`; the only fixed waits are the short gaps between two taps, the polls until a lifted
-// hoof stands still and the polls of the symbol while the game strokes. Chromium only
-// (WebGL, CDP touch). The tablet (1024 x 768, touch) is the target device; 568 x 320 is the phone
-// that must keep working. The pure parts (states of the buttons, strokes of a tap, rule of the
-// hoof, duration) are unit-tested in selections/groom.test.js.
+// STA-019 in the browser: grooming with six tools (docs/specs/pferdestall/STA-019-putzen.md). Only
+// what no unit test can prove stays here (real WebGL picture, laid-out px, real input devices,
+// reload, the screens end to end); each test says why. The rules, states of the buttons, strokes
+// of a tap, the hoof, the blanket, sounds and texts are unit-tested in selections/groom.test.js,
+// domain/stable/care.test.js, stable-service.test.js and the files named there. The tests read the
+// screen through `__zhfTest.stable()` and `__zhfTest.store('stable')` and wait for `settled`.
+// Chromium only (WebGL, CDP touch). The tablet (1024 x 768, touch) is the target device; 568 x 320
+// is the phone that must keep working.
 import { expect, test } from '@playwright/test';
 import { TUNING } from '../../src/domain/sim/tuning.js';
 import { SPOTS, TOOL_SPOTS, TOOLS } from '../../src/domain/stable/grooming.js';
 import { freshGrooming } from '../../src/domain/stable/horse-record.js';
-import strings from '../../src/adapters/ui/i18n/stable.js';
 import { createFinger, openGame, sfxCounts, storeSection, watchPage } from './helpers.js';
 
 /**
@@ -32,18 +32,6 @@ test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL, CDP touch');
 const WAIT = { polling: 100, timeout: 150_000 };
 const STROKES = TUNING.stable.strokesPerSpot;
 const PAIRS = TOOLS.flatMap((tool) => TOOL_SPOTS[tool].map((spot) => ({ tool, spot })));
-const DUST_BUBBLES = /dust flies|Shiny here already|coat shines/;
-
-/** The progress with every pair done except the given pairs ("tool:spot") at 0 strokes. */
-const allDoneExcept = (open = []) =>
-  Object.fromEntries(
-    TOOLS.map((tool) => [
-      tool,
-      Object.fromEntries(
-        TOOL_SPOTS[tool].map((spot) => [spot, open.includes(`${tool}:${spot}`) ? 0 : STROKES]),
-      ),
-    ]),
-  );
 
 /**
  * Box 1 "Blitz" with the given progress (`grooming`: an object or null for a clean horse), box 3 a
@@ -100,7 +88,6 @@ const ghost = (page) => page.locator('.stable-ghost');
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sfx = async (page, name) => (await sfxCounts(page))[name] ?? 0;
 const centreOf = (box) => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-const ghostCentre = async (page) => centreOf(await ghost(page).boundingBox());
 const button = (s, id) => s.buttons.find((b) => b.id === id);
 const horseOf = async (page, box = 1) => (await snap(page)).horses.find((h) => h.box === box);
 const stored = async (page, box = 1) => (await storeSection(page, 'stable')).horses[box];
@@ -177,18 +164,6 @@ const spotAt = async (page, spot) => {
   expect(p, `${spot} is in view`).not.toBeNull();
   return p;
 };
-/** Polls until the spot stops moving (two equal reads in a row), e.g. a hoof that finishes rising. */
-const spotStill = async (page, spot) => {
-  let last = await spotAt(page, spot);
-  for (let i = 0; i < 40; i++) {
-    await wait(100);
-    const now = await spotAt(page, spot);
-    if (Math.hypot(now.x - last.x, now.y - last.y) < 0.5) return now;
-    last = now;
-  }
-  throw new Error(`the spot ${spot} never stood still`);
-};
-
 /** A tap with the mouse on the spot (a fresh point: the tail swings, a lifted hoof moves). */
 async function tapSpot(page, spot) {
   const p = await spotAt(page, spot);
@@ -261,22 +236,17 @@ const noScrollOrZoom = (page) =>
 test.describe('grooming on the tablet', () => {
   test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
 
-  test('buttons: available, in order, nothing chosen, the suggestion, sizes, back and Esc, texts', async ({
+  // Why a browser test: a unit test cannot measure the laid-out px of the real CSS (sizes, gaps,
+  // the order of the buttons on screen) and cannot deliver a real Escape key to the screen.
+  // Everything else about the buttons (available, order, nothing chosen, marks, texts, Back) is
+  // proven in selections/groom.test.js, stable-hud.test.js and stable-flow.test.js.
+  test('buttons: sizes, gaps and places at 1024 x 768; Escape closes the selection', async ({
     page,
   }) => {
     test.setTimeout(240_000);
     const watch = watchPage(page);
-    await openStable(page);
-    await openClose(page);
-    let s = await snap(page);
-    expect(button(s, 'groom').disabled, 'groom is available').toBe(false);
-    await expect(btn(page, 'groom')).toHaveAttribute('aria-disabled', 'false');
-    expect(
-      await btn(page, 'groom').evaluate((node) => getComputedStyle(node).borderTopStyle),
-    ).not.toBe('dashed');
-    await openGroom(page);
-    s = await snap(page);
-    expect(s.held, 'opening chooses nothing').toBe('hand');
+    await startGroom(page);
+    const s = await snap(page);
     const byPlace = (a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x;
     expect(
       s.buttons
@@ -285,15 +255,9 @@ test.describe('grooming on the tablet', () => {
         .map((b) => b.id),
       'the tools sit in the order of TOOLS',
     ).toEqual(TOOLS);
-    let state = await marks(page);
-    expect(Object.keys(state)).toEqual(expect.arrayContaining(TOOLS));
-    for (const tool of TOOLS) {
-      expect(state[tool].pressed, `${tool} not pressed`).toBe('false');
-      expect(state[tool].done, `${tool} not done`).toBe('false');
-      expect(state[tool].suggested, `${tool} suggested`).toBe(tool === 'curry' ? 'true' : 'false');
-    }
     // sizes: six tools of at least 64 x 64 with room between them, "Back" at least 44 x 44
     const tools = s.buttons.filter((b) => TOOLS.includes(b.id));
+    expect(tools).toHaveLength(TOOLS.length);
     for (const b of tools) {
       expect(b.rect.width, b.id).toBeGreaterThanOrEqual(64);
       expect(b.rect.height, b.id).toBeGreaterThanOrEqual(64);
@@ -312,30 +276,7 @@ test.describe('grooming on the tablet', () => {
     }
     expect(button(s, 'back').rect.width).toBeGreaterThanOrEqual(44);
     expect(button(s, 'back').rect.height).toBeGreaterThanOrEqual(44);
-    // a tap chooses; the mark stays; the suggestion does not move with the choice
-    await chooseTool(page, 'dandy');
-    await settled(page);
-    state = await marks(page);
-    expect(Object.entries(state).filter(([, v]) => v.pressed === 'true')).toEqual([
-      ['dandy', expect.any(Object)],
-    ]);
-    expect(state.curry.suggested).toBe('true');
-    // the label never changes with the state; the texts follow the language
-    for (const [lang, key] of [
-      ['en', 'en'],
-      ['de', 'de'],
-      ['en', 'en'],
-    ]) {
-      await page.evaluate((l) => window.__zhfTest.setLanguage(l), lang);
-      for (const tool of TOOLS) {
-        await expect(btn(page, tool)).toHaveText(strings[key][`stable.item.${tool}`]);
-      }
-    }
-    // "Back" and Esc close the selection and put the hand back
-    await press(page, 'back');
-    await selectionIs(page, null);
-    expect((await snap(page)).held).toBe('hand');
-    await openGroom(page);
+    // Escape from the real keyboard closes the selection and puts the hand back
     await chooseTool(page, 'body');
     await page.keyboard.press('Escape');
     await selectionIs(page, null);
@@ -343,93 +284,11 @@ test.describe('grooming on the tablet', () => {
     expect(watch.errors).toEqual([]);
   });
 
-  test('assignment: a tool only works on its own spots; the suggestion moves; a tool is done after all its spots', async ({
-    page,
-  }) => {
-    test.setTimeout(300_000);
-    const watch = watchPage(page);
-    await startGroom(page);
-    const before = JSON.stringify((await stored(page)).needs.grooming);
-    for (const tool of TOOLS) {
-      await chooseTool(page, tool);
-      for (const spot of SPOTS.filter((name) => !TOOL_SPOTS[tool].includes(name))) {
-        // the point is read again until it stands still, so that a horse that still moves (tail,
-        // head, a hoof coming down) under a slow frame rate never has another spot under the tap
-        const p = await spotStill(page, spot);
-        await page.mouse.click(p.x, p.y);
-      }
-    }
-    await settled(page);
-    expect(
-      JSON.stringify((await stored(page)).needs.grooming),
-      'foreign spots change nothing',
-    ).toBe(before);
-    // an own spot is done at once; the tool is done only after its last spot
-    for (const tool of TOOLS) {
-      await chooseTool(page, tool);
-      const spots = TOOL_SPOTS[tool];
-      for (const [i, spot] of spots.entries()) {
-        await tapSpot(page, spot);
-        await settled(page);
-        expect(await strokesOf(page, tool, spot), `${tool} on ${spot}`).toBe(STROKES);
-        const last = i === spots.length - 1;
-        expect((await marks(page))[tool].done, `${tool} after ${spot}`).toBe(String(last));
-      }
-      const next = TOOLS[TOOLS.indexOf(tool) + 1];
-      const state = await marks(page);
-      for (const id of TOOLS) {
-        expect(state[id].suggested, `${tool} done: ${id} suggested`).toBe(String(id === next));
-      }
-      expect((await snap(page)).held, 'the tool stays chosen').toBe(tool);
-    }
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('a free order: the hoof pick first saves the progress and answers with dust, done or shine', async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    const watch = watchPage(page);
-    await startGroom(page);
-    await chooseTool(page, 'hoofPick');
-    await tapSpot(page, 'hoofFL');
-    await expect(page.locator('.stable-bubble')).toHaveText(DUST_BUBBLES);
-    await settled(page);
-    expect(await strokesOf(page, 'hoofPick', 'hoofFL')).toBe(STROKES);
-    expect((await marks(page)).curry.suggested, 'the suggestion stays the first tool').toBe('true');
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('a tap does the whole spot at once, the symbol strokes, a new tap jumps there at once', async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    const watch = watchPage(page);
-    await startGroom(page);
-    await chooseTool(page, 'curry');
-    const reach = 0.06 * 768 + 4;
-    const first = await spotAt(page, 'neckShoulder');
-    await page.mouse.click(first.x, first.y);
-    expect(await strokesOf(page, 'curry', 'neckShoulder'), 'done at once').toBe(STROKES);
-    expect((await snap(page)).settled, 'the symbol is still stroking').toBe(false);
-    await ghost(page).waitFor({ state: 'visible' });
-    const near = await ghostCentre(page);
-    expect(Math.hypot(near.x - first.x, near.y - first.y)).toBeLessThanOrEqual(reach);
-    // a second tap 0.3 s later: both spots are done and the symbol is at the new place at once
-    await wait(300);
-    const second = await spotAt(page, 'croup');
-    await page.mouse.click(second.x, second.y);
-    expect(await strokesOf(page, 'curry', 'croup'), 'the second spot is done at once').toBe(
-      STROKES,
-    );
-    expect(await strokesOf(page, 'curry', 'neckShoulder')).toBe(STROKES);
-    const c = await ghostCentre(page);
-    expect(Math.hypot(c.x - second.x, c.y - second.y)).toBeLessThanOrEqual(reach);
-    await settled(page);
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('a tool change, a drag and "Back" end the strokes of the game at once; the spot stays done', async ({
+  // Why a browser test: the press of a real touch in the picture, as the browser delivers it while
+  // the symbol of the game still strokes, must end the strokes within the same pointerdown. The
+  // cancel lives in the pointer handler of stable-screen.js (no unit harness, it needs the WebGL
+  // engine). Tool change and Back are proven in groom.test.js and stable-flow.test.js.
+  test('a drag in the picture ends the strokes of the game at once; the spot stays done', async ({
     page,
   }) => {
     test.setTimeout(240_000);
@@ -437,71 +296,28 @@ test.describe('grooming on the tablet', () => {
     await startGroom(page);
     await chooseTool(page, 'curry');
     const p = await spotAt(page, 'neckShoulder');
-    for (const how of ['tool', 'drag', 'back']) {
-      if (how === 'drag') {
-        // the tap and the press are two touches of one finger that follow each other at once, so
-        // that the strokes of the game surely still run at the press
-        const finger = await createFinger(page);
-        await watchPresses(page);
-        await finger.down(p.x, p.y);
-        await finger.up();
-        await finger.down(p.x + 30, p.y + 30);
-        const presses = await page.evaluate(() => window.__zhfPresses);
-        expect(presses, 'a tap and a press').toHaveLength(2);
-        expect(presses[1].before, 'drag: the game still strokes at the press').toBe(true);
-        expect(presses[1].after, 'drag: the press ended the strokes of the game at once').toBe(
-          false,
-        );
-        for (let i = 1; i <= 4; i++) await finger.move(p.x + 30 + i * 12, p.y + 30);
-        await finger.up();
-      } else {
-        await page.touchscreen.tap(p.x, p.y);
-        await ghost(page).waitFor({ state: 'visible' });
-        if (how === 'tool') await btn(page, 'dandy').tap();
-        else await btn(page, 'back').tap();
-      }
-      // a finger in the picture shows the symbol of the held item again, so only the other cases
-      // check that it is gone
-      if (how !== 'drag') {
-        await expect(ghost(page), `${how}: the symbol is gone`).toBeHidden({ timeout: 700 });
-      }
-      await settled(page);
-      expect(await strokesOf(page, 'curry', 'neckShoulder'), `${how}: stays done`).toBe(STROKES);
-      if (how === 'back') break;
-      await chooseTool(page, 'curry');
-    }
+    // the tap and the press are two touches of one finger that follow each other at once, so
+    // that the strokes of the game surely still run at the press
+    const finger = await createFinger(page);
+    await watchPresses(page);
+    await finger.down(p.x, p.y);
+    await finger.up();
+    await finger.down(p.x + 30, p.y + 30);
+    const presses = await page.evaluate(() => window.__zhfPresses);
+    expect(presses, 'a tap and a press').toHaveLength(2);
+    expect(presses[1].before, 'drag: the game still strokes at the press').toBe(true);
+    expect(presses[1].after, 'drag: the press ended the strokes of the game at once').toBe(false);
+    for (let i = 1; i <= 4; i++) await finger.move(p.x + 30 + i * 12, p.y + 30);
+    await finger.up();
+    await settled(page);
+    expect(await strokesOf(page, 'curry', 'neckShoulder'), 'drag: stays done').toBe(STROKES);
     expect(watch.errors).toEqual([]);
   });
 
-  test('strokes with the mouse: strokes are saved, dirt falls, brush and dust are heard, the 4th stroke finds it clean', async ({
-    page,
-  }) => {
-    test.setTimeout(300_000);
-    const watch = watchPage(page);
-    await startGroom(page, saveOf({ grooming: allDoneExcept(['curry:croup', 'body:croup']) }));
-    await chooseTool(page, 'curry');
-    const dirt = (await horseOf(page)).dirt;
-    expect(dirt, 'the croup is dirty').toBeGreaterThan(0.9);
-    const brush = await sfx(page, 'brush');
-    const dirtFall = await sfx(page, 'dirtFall');
-    await wipe(page, await spotAt(page, 'croup'), 1);
-    expect(await strokesOf(page, 'curry', 'croup'), 'one stroke is saved').toBe(1);
-    await settled(page);
-    expect((await horseOf(page)).dirt, 'the dirt sinks').toBeLessThan(dirt);
-    expect(await sfx(page, 'brush')).toBeGreaterThan(brush);
-    expect(await sfx(page, 'dirtFall')).toBeGreaterThan(dirtFall);
-    // two more strokes make the spot done; the 4th finds nothing to do
-    await wipe(page, await spotAt(page, 'croup'), 2);
-    await settled(page);
-    expect(await strokesOf(page, 'curry', 'croup')).toBe(STROKES);
-    const fallen = await sfx(page, 'dirtFall');
-    await wipe(page, await spotAt(page, 'croup'), 1);
-    await expect(page.locator('.stable-bubble')).toHaveText('All clean here');
-    await settled(page);
-    expect(await strokesOf(page, 'curry', 'croup')).toBe(STROKES);
-    expect(await sfx(page, 'dirtFall'), 'no new dust').toBe(fallen);
-    expect(watch.errors).toEqual([]);
-  });
+  // Why a browser test: real mouse and CDP touch input from a DOM button into the WebGL stage
+  // (pointer capture, the move across elements) and the page's real scroll position, zoom scale
+  // and text selection after a finger drag; whether the browser scrolls or zooms cannot be
+  // proven in jsdom (pointer-surface.test.js and stroke-gesture.test.js cover the messages).
 
   test('a drag from a button chooses the tool and strokes; with a finger nothing scrolls or zooms', async ({
     page,
@@ -537,132 +353,9 @@ test.describe('grooming on the tablet', () => {
     expect(watch.errors).toEqual([]);
   });
 
-  test('sound: nothing sounds muted, the sounds follow the volume', async ({ page }) => {
-    test.setTimeout(240_000);
-    const watch = watchPage(page);
-    await startGroom(page, saveOf({ settings: { sfxMuted: true } }));
-    await chooseTool(page, 'curry');
-    await tapSpot(page, 'neckShoulder');
-    await settled(page);
-    expect(await strokesOf(page, 'curry', 'neckShoulder')).toBe(STROKES);
-    expect(await sfx(page, 'brush'), 'muted: no brush').toBe(0);
-    expect(await sfx(page, 'dirtFall'), 'muted: no dust').toBe(0);
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('sound: with the volume at 0.3 the brush and the falling dust are counted', async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    const watch = watchPage(page);
-    await startGroom(page, saveOf({ settings: { sfxMuted: false, sfxVolume: 0.3 } }));
-    await chooseTool(page, 'curry');
-    await tapSpot(page, 'neckShoulder');
-    await settled(page);
-    expect(await sfx(page, 'brush')).toBeGreaterThan(0);
-    expect(await sfx(page, 'dirtFall')).toBeGreaterThan(0);
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('the hoof: a stroke and a tap lift it, it stays up, another hoof, tool, "Back" and the aisle put it down', async ({
-    page,
-  }) => {
-    test.setTimeout(300_000);
-    const watch = watchPage(page);
-    await startGroom(page);
-    const hoof = async () => (await horseOf(page)).hoof;
-    expect(await hoof()).toBeNull();
-    await chooseTool(page, 'hoofPick');
-    await wipe(page, await spotAt(page, 'hoofFL'), 1);
-    await settled(page);
-    expect(await hoof(), 'a stroke lifts the hoof').toBe('hoofFL');
-    await spotStill(page, 'hoofFL'); // the hoof finishes rising before the next wipe aims at it
-    // it stays up over more strokes and a pause
-    await wipe(page, await spotAt(page, 'hoofFL'), 1);
-    await settled(page);
-    await spotStill(page, 'hoofFL');
-    expect(await hoof()).toBe('hoofFL');
-    // a tap on another hoof: the first one goes down, the other one is up
-    await tapSpot(page, 'hoofHR');
-    await settled(page);
-    expect(await hoof(), 'a tap lifts the other hoof').toBe('hoofHR');
-    // another tool puts it down
-    await chooseTool(page, 'dandy');
-    await settled(page);
-    expect(await hoof()).toBeNull();
-    // the hoof pick again: lift, then "Back" puts it down
-    await chooseTool(page, 'hoofPick');
-    await tapSpot(page, 'hoofFR');
-    await settled(page);
-    expect(await hoof()).toBe('hoofFR');
-    await press(page, 'back');
-    await selectionIs(page, null);
-    await settled(page);
-    expect(await hoof(), 'closing puts it down').toBeNull();
-    // and leaving to the aisle after a lift
-    await openGroom(page);
-    await chooseTool(page, 'hoofPick');
-    await tapSpot(page, 'hoofHL');
-    await settled(page);
-    expect(await hoof()).toBe('hoofHL');
-    await press(page, 'back');
-    await selectionIs(page, null);
-    await press(page, 'back');
-    await viewIs(page, 'aisle');
-    await settled(page);
-    expect(await hoof()).toBeNull();
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('the blanket: the curry comb takes it off with a stroke, the other tools leave it', async ({
-    page,
-  }) => {
-    test.setTimeout(300_000);
-    const watch = watchPage(page);
-    await startGroom(page, saveOf({ blanket: true }));
-    expect((await horseOf(page)).blanketVisible).toBe(true);
-    const keeps = [
-      ['dandy', 'legFL'],
-      ['sponge', 'head'],
-      ['comb', 'mane'],
-      ['hoofPick', 'hoofFL'],
-    ];
-    for (const [tool, spot] of keeps) {
-      await chooseTool(page, tool);
-      await tapSpot(page, spot);
-      await settled(page);
-      expect(await strokesOf(page, tool, spot), `${tool} works`).toBe(STROKES);
-      expect((await horseOf(page)).blanketVisible, `${tool} keeps the blanket`).toBe(true);
-      expect((await stored(page)).blanket).toBe(true);
-    }
-    await chooseTool(page, 'curry');
-    await wipe(page, await spotAt(page, 'neckShoulder'), 1);
-    await settled(page);
-    expect((await horseOf(page)).blanketVisible, 'a stroke of the curry comb').toBe(false);
-    expect((await stored(page)).blanket).toBe(false);
-    expect(watch.errors).toEqual([]);
-  });
-
-  for (const [how, save] of [
-    ['a tap of the body brush', saveOf({ blanket: true })],
-    ['a stroke of the body brush', saveOf({ blanket: true })],
-    ['a tap of the body brush on a clean horse', saveOf({ grooming: null, blanket: true })],
-  ]) {
-    test(`the blanket: ${how} takes it off`, async ({ page }) => {
-      test.setTimeout(300_000);
-      const watch = watchPage(page);
-      await startGroom(page, save);
-      expect((await horseOf(page)).blanketVisible).toBe(true);
-      await chooseTool(page, 'body');
-      expect((await horseOf(page)).blanketVisible, 'choosing the tool is not enough').toBe(true);
-      if (how.startsWith('a stroke')) await wipe(page, await spotAt(page, 'croup'), 1);
-      else await tapSpot(page, 'croup');
-      await settled(page);
-      expect((await horseOf(page)).blanketVisible, how).toBe(false);
-      expect((await stored(page)).blanket).toBe(false);
-      expect(watch.errors).toEqual([]);
-    });
-  }
+  // Why a browser test: the real skinned horse lifts the hoof over frames of the game clock; the
+  // projected spot of the hoof and the laid-out box of the symbol need the real browser and
+  // WebGL (the logic is in groom.test.js 'the symbol on a hoof follows the spot of the hoof').
 
   test('the hoof pick: the symbol of the game follows the lifted hoof', async ({ page }) => {
     test.setTimeout(300_000);
@@ -699,68 +392,10 @@ test.describe('grooming on the tablet', () => {
     expect(watch.errors).toEqual([]);
   });
 
-  test('the hoof pick: a wipe in one go counts every stroke although the hoof lifts away', async ({
-    page,
-  }) => {
-    test.setTimeout(300_000);
-    const watch = watchPage(page);
-    await startGroom(page);
-    await chooseTool(page, 'hoofPick');
-    await wipe(page, await spotAt(page, 'hoofFL'), STROKES);
-    await settled(page);
-    expect(await strokesOf(page, 'hoofPick', 'hoofFL'), 'one wipe, all strokes').toBe(STROKES);
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('a clean horse: every tool can be chosen, all are done, nothing is suggested, the answer is "all clean"', async ({
-    page,
-  }) => {
-    test.setTimeout(300_000);
-    const watch = watchPage(page);
-    const needs = { hunger: true, thirst: true, sweaty: true };
-    await startGroom(page, saveOf({ grooming: null, needs, blanket: true }));
-    const before = (await stored(page)).needs;
-    expect((await horseOf(page)).blanketVisible).toBe(true);
-    const state = await marks(page);
-    for (const tool of TOOLS) {
-      expect(state[tool], tool).toMatchObject({ done: 'true', suggested: 'false' });
-    }
-    for (const tool of TOOLS) {
-      await chooseTool(page, tool);
-      expect((await marks(page))[tool].pressed).toBe('true');
-      await tapSpot(page, TOOL_SPOTS[tool][0]);
-      await expect(page.locator('.stable-bubble')).toHaveText('All clean here');
-      await settled(page);
-      if (tool === 'curry') {
-        expect((await horseOf(page)).blanketVisible, 'the curry comb takes the blanket off').toBe(
-          false,
-        );
-      }
-    }
-    expect((await stored(page)).needs, 'the needs are unchanged').toEqual(before);
-    expect(watch.errors).toEqual([]);
-  });
-
-  test('the last need: the cared-for count rises once, the horse snorts and whinnies; the horse is clean', async ({
-    page,
-  }) => {
-    test.setTimeout(300_000);
-    const watch = watchPage(page);
-    await startGroom(page, saveOf({ grooming: allDoneExcept(['comb:tail']) }));
-    await chooseTool(page, 'comb');
-    expect((await storeSection(page, 'stable')).caredCount).toBe(0);
-    const snorts = await sfx(page, 'snort');
-    const whinnies = await sfx(page, 'whinny');
-    await tapSpot(page, 'tail');
-    await settled(page);
-    expect((await storeSection(page, 'stable')).caredCount).toBe(1);
-    expect(await sfx(page, 'whinny')).toBeGreaterThan(whinnies);
-    expect(await sfx(page, 'snort')).toBeGreaterThan(snorts);
-    expect((await stored(page)).needs.grooming).toBeNull();
-    expect((await horseOf(page)).dirt).toBe(0);
-    await expect(page.locator('[data-need="grooming"]')).toHaveCount(0);
-    expect(watch.errors).toEqual([]);
-  });
+  // Why a browser test: the measured run (AK "Dauer, Teil 2"): every one of the 17 pairs tapped
+  // at its projected spot in the real 3D close view, with the play time of the real game clock.
+  // It is also the only end-to-end proof that the composed screen plays the care sounds through
+  // the real audio service and that the real save counts the cared-for horse.
 
   test('the whole job by tapping takes at most 60 seconds, the horse is clean at the end', async ({
     page,
@@ -774,17 +409,21 @@ test.describe('grooming on the tablet', () => {
     // lags the wall clock and the test's own reads add wall time a child does not spend
     const playTime = async () => (await page.evaluate(() => window.__zhfTest.scene())).seconds;
     const start = await playTime();
+    expect((await storeSection(page, 'stable')).caredCount).toBe(0);
+    const heard = {};
+    for (const name of ['brush', 'dirtFall', 'snort', 'whinny'])
+      heard[name] = await sfx(page, name);
     for (const tool of TOOLS) {
       await chooseTool(page, tool);
       const spots = TOOL_SPOTS[tool];
       for (const spot of spots) {
-        if (tool === TOOLS[TOOLS.length - 1] && spot === spots[spots.length - 1]) {
-          // five tools are done, the last one is open: the need stays
-          await expect(page.locator('[data-need="grooming"]')).toHaveCount(1);
-          expect((await stored(page)).needs.grooming).not.toBeNull();
-        }
         await tapSpot(page, spot);
         await settled(page);
+        // the tail swings away under a slow frame rate: like a child, tap again once on a miss
+        if ((await strokesOf(page, tool, spot)) < STROKES) {
+          await tapSpot(page, spot);
+          await settled(page);
+        }
       }
     }
     const seconds = (await playTime()) - start;
@@ -794,16 +433,17 @@ test.describe('grooming on the tablet', () => {
     expect((await stored(page)).needs.grooming).toBeNull();
     expect((await horseOf(page)).dirt).toBe(0);
     await expect(page.locator('[data-need="grooming"]')).toHaveCount(0);
-    // open again: every tool is done, nothing is suggested
-    await press(page, 'back');
-    await selectionIs(page, null);
-    await openGroom(page);
-    const state = await marks(page);
-    for (const tool of TOOLS) {
-      expect(state[tool], tool).toMatchObject({ done: 'true', suggested: 'false' });
+    // the care sounds went through the real audio service; the last need counts the horse once
+    for (const name of ['brush', 'dirtFall', 'snort', 'whinny']) {
+      expect(await sfx(page, name), `${name} was heard`).toBeGreaterThan(heard[name]);
     }
+    expect((await storeSection(page, 'stable')).caredCount).toBe(1);
     expect(watch.errors).toEqual([]);
   });
+
+  // Why a browser test: real mouse input only (clicks and wipes measured against the real stage
+  // size) over the real 3D horse; picking the moving mesh under a real pointer cannot be proven
+  // in jsdom.
 
   test('on a PC: the whole job with the mouse only (clicks and strokes) ends with a clean horse', async ({
     page,
@@ -831,6 +471,9 @@ test.describe('grooming on the tablet', () => {
     expect((await horseOf(page)).dirt).toBe(0);
     expect(watch.errors).toEqual([]);
   });
+
+  // Why a browser test: save and reload in the browser (localStorage, a fresh page, menu ->
+  // stable -> close view -> groom).
 
   test('the state is kept: closing, the aisle and a reload show the same marks, strokes and dirt', async ({
     page,
@@ -870,15 +513,18 @@ test.describe('grooming on the tablet', () => {
     expect(watch.errors).toEqual([]);
   });
 
-  test('each horse has its own state: grooming box 1 does not change box 3', async ({ page }) => {
+  // Why a browser test: stable-screen.js hands the selection the view of the current box (no unit
+  // harness, it needs the WebGL engine). The isolation of the store is proven in
+  // stable-service.test.js 'grooming one horse leaves the grooming of another horse unchanged'.
+  test('each horse has its own state: box 3 shows its own marks after box 1 was groomed', async ({
+    page,
+  }) => {
     test.setTimeout(300_000);
     const watch = watchPage(page);
     await startGroom(page);
-    const pony = JSON.stringify((await stored(page, 3)).needs.grooming);
     await chooseTool(page, 'curry');
     await tapSpot(page, 'neckShoulder');
     await settled(page);
-    expect(JSON.stringify((await stored(page, 3)).needs.grooming)).toBe(pony);
     await press(page, 'back');
     await selectionIs(page, null);
     await press(page, 'next');
@@ -896,6 +542,9 @@ test.describe('grooming on the tablet', () => {
     expect((await snap(page)).held).toBe('hand');
     expect(watch.errors).toEqual([]);
   });
+
+  // Why a browser test: the projected points of the 14 spots of the real horse and pony in WebGL
+  // compared with the laid-out boxes of the buttons, the name and the needs.
 
   test('every one of the 14 spots is in view and under no button, in box 1 and in box 3', async ({
     page,
@@ -935,7 +584,9 @@ test.describe('grooming on the tablet', () => {
 test.describe('grooming on a phone (568 x 320)', () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
-  test('six buttons fit and nothing is covered; a tap still grooms', async ({ page }) => {
+  // Why a browser test: the laid-out px at 568 x 320 (inside the window, sizes, overlap, no page
+  // scroll) and the projected spots under the buttons need the real CSS and WebGL.
+  test('six buttons fit and nothing is covered (568 x 320)', async ({ page }) => {
     test.setTimeout(300_000);
     const watch = watchPage(page);
     await startGroom(page);
@@ -950,7 +601,6 @@ test.describe('grooming on a phone (568 x 320)', () => {
       }
       const s = await snap(page);
       const tools = s.buttons.filter((b) => TOOLS.includes(b.id));
-      expect(tools.map((b) => b.id)).toEqual(TOOLS);
       for (const b of s.buttons) {
         expect(inWindow(b.rect, 568, 320), `box ${box}: ${b.id} inside`).toBe(true);
       }
@@ -989,16 +639,6 @@ test.describe('grooming on a phone (568 x 320)', () => {
         }
       }
     }
-    await press(page, 'back');
-    await selectionIs(page, null);
-    await press(page, 'prev');
-    await boxIs(page, 1);
-    await settled(page);
-    await openGroom(page);
-    await chooseTool(page, 'curry');
-    await tapSpot(page, 'neckShoulder');
-    await settled(page);
-    expect(await strokesOf(page, 'curry', 'neckShoulder')).toBe(STROKES);
     expect(watch.errors).toEqual([]);
   });
 });

@@ -432,6 +432,17 @@ describe('createStableHud', () => {
     for (const slot of Object.values(hud.slots)) expect(typeof slot.add).toBe('function');
   });
 
+  it('relabel of the HUD rewrites the buttons of the strip slot after a language change', () => {
+    const { hud } = makeHud();
+    const entry = hud.slots.strip.add({ id: 'curry', labelKey: 'stable.item.curry' });
+    const label = () => entry.el.textContent;
+    expect(label()).toBe('Curry comb');
+    setLang('de');
+    expect(label()).toBe('Curry comb');
+    hud.relabel();
+    expect(label()).toBe('Striegel');
+  });
+
   it('dispose removes the hud', () => {
     const { hud, root } = makeHud();
     hud.dispose();

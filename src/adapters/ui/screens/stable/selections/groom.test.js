@@ -47,6 +47,21 @@ describe('toolStates', () => {
     expect(states.filter((s) => s.chosen)).toHaveLength(1);
   });
 
+  it('a chosen tool does not take the suggestion: dandy chosen, curry stays the only suggested', () => {
+    const states = toolStates(viewOf(freshGrooming()), 'dandy');
+    expect(states.filter((s) => s.chosen).map((s) => s.tool)).toEqual(['dandy']);
+    expect(states.filter((s) => s.suggested).map((s) => s.tool)).toEqual(['curry']);
+  });
+
+  it('a tool with all but one spot done is not done, and stays suggested', () => {
+    const grooming = freshGrooming();
+    const [last, ...rest] = [...TOOL_SPOTS.curry].reverse();
+    for (const spot of rest) grooming.curry[spot] = STROKES;
+    expect(grooming.curry[last]).toBe(0);
+    const curry = toolStates(viewOf(grooming), 'curry').find((s) => s.tool === 'curry');
+    expect(curry).toMatchObject({ done: false, suggested: true });
+  });
+
   it('a clean horse: all tools done, no suggestion', () => {
     const states = toolStates(viewOf(null), 'hand');
     expect(states.every((s) => s.done && !s.suggested && !s.chosen)).toBe(true);
@@ -388,6 +403,28 @@ describe('createSelection', () => {
         1,
         { x: 3, y: 4, z: 5 },
       );
+    });
+
+    it('a tap or a stroke does not pick: the tool stays chosen, no event goes to the flow', () => {
+      env.gestureEmitter.emit('tap', { target: hit('croup') });
+      env.gestureEmitter.emit('stroke', { target: hit('croup') });
+      expect(env.flow.send).not.toHaveBeenCalled();
+      expect(env.state.held).toBe('curry');
+    });
+
+    it('a second tap while the symbol still strokes does the second spot at once and restarts the symbol there', () => {
+      env.care.busy = true;
+      env.ghost.busy = true;
+      const second = { x: 9, y: 8, z: 7 };
+      env.gestureEmitter.emit('tap', { target: hit('croup') });
+      env.gestureEmitter.emit('tap', { target: hit('neckShoulder', { point: second }) });
+      expect(env.care.run).toHaveBeenCalledTimes(2);
+      expect(env.care.run.mock.calls.map(([action]) => action.spot)).toEqual([
+        'croup',
+        'neckShoulder',
+      ]);
+      expect(env.ghost.stroke).toHaveBeenCalledTimes(2);
+      expect(env.ghost.stroke.mock.calls[1][0]()).toEqual({ x: 9, y: 8, visible: true });
     });
 
     it('the strokes are read before the care changes the read model', () => {

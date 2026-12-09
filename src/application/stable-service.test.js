@@ -17,7 +17,11 @@ import {
 } from './stable-service.js';
 import { stableDefaults } from './stable-schema.js';
 import { fakeStore } from '../../tests/support/test-ports.js';
-import { createMoveInHorse, createStartHorse } from '../domain/stable/horse-record.js';
+import {
+  createMoveInHorse,
+  createStartHorse,
+  freshGrooming,
+} from '../domain/stable/horse-record.js';
 import { SPOTS, TOOLS } from '../domain/stable/grooming.js';
 import { TUNING } from '../domain/sim/tuning.js';
 
@@ -338,6 +342,18 @@ describe('careFor', () => {
     expect(store.data.stable.horses[1].needs.hunger).toBe(true);
   });
 
+  it('grooming one horse leaves the grooming of another horse unchanged', () => {
+    const store = needy(1);
+    store.data.stable.horses[3] = horseWith(3, { needs: { grooming: freshGrooming() } });
+    const before = structuredClone(store.data.stable.horses[3].needs.grooming);
+    careFor(store, 1, { type: 'groomSpot', tool: 'curry', spot: 'neckShoulder' });
+    expect(store.data.stable.horses[1].needs.grooming.curry.neckShoulder).toBeGreaterThan(0);
+    expect(store.data.stable.horses[3].needs.grooming).toEqual(before);
+    const view = horseView(store, 3);
+    expect(Object.values(view.toolsDone).every((done) => done === false)).toBe(true);
+    expect(view.suggestedTool).toBe('curry');
+  });
+
   it('a partial grooming progress is saved (A13)', () => {
     const store = needy();
     careFor(store, 1, { type: 'groomStroke', tool: 'curry', spot: 'croup' });
@@ -634,6 +650,15 @@ describe('syncMoveIns, pendingMoveIns, moveIn', () => {
       expect(store.data.stable.metBoxes).toContain(box);
       expect(pendingMoveIns(store)).toContain(box);
       expect(closeLastNeed(store).newHorses).toEqual([]);
+    });
+
+    it('all eight boxes taken and noted: the action that reaches 16 reports no new horse', () => {
+      const horses = Object.fromEntries([2, 3, 4, 5, 6, 7, 8].map((box) => [box, horseWith(box)]));
+      const store = storeWith({ caredCount: 15, horses, metBoxes: [2, 3, 4, 5, 6, 7, 8] });
+      const outcome = closeLastNeed(store);
+      expect(outcome.newHorses).toEqual([]);
+      expect(store.data.stable.caredCount).toBe(16);
+      expect(pendingMoveIns(store)).toEqual([]);
     });
 
     it('a condition met earlier but not noted stays silent', () => {
