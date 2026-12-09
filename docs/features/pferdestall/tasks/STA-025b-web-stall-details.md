@@ -558,7 +558,7 @@ unverändert.
     (Zahlen im Anhang der Mini-Spec, Abschnitt „Gezeichnetes Holz und Stroh“). Ein bleibender
     Browser-Test dafür lohnt nicht.
   - Hinweis (2026-12-09): Auf „Hoch“ sind nur noch wenige Dutzend Dreiecke bis zur Grenze frei (Zahl im Anhang der Mini-Spec, Abschnitt „Dreiecks-Reserve“); jede weitere Ausstattung braucht zuerst Budget.
-- ~~Dreiecks-Reserve auf „Hoch“ fast aufgebraucht: die folgenden Tickets mit Änderungen in
+  - ~~Dreiecks-Reserve auf „Hoch“ fast aufgebraucht: die folgenden Tickets mit Änderungen in
     `view3d/stable` (STA-013a, STA-016a, STA-020) müssen in `STABLE_LIMITS` bleiben (auch als
     Constraint in der Architektur, „Vorgezogene Umsetzung“).~~ erledigt vor 2026-12-09 (Nachweis: Constraint in der Architektur „Vorgezogene Umsetzung“; `stable-budget.test.js` hält `STABLE_LIMITS` ein)
   - ~~Stufen-Regeln verteilt auf `layout.js` (`ridges`, Raster-Schritte), `decor-plan.js`

@@ -238,7 +238,7 @@ export function createResultsScreen(ctx, params) {
             ),
           )
         : null,
-      // New horses: one line per box, without name or box number (rule 26)
+      // New horses: one chip per box, or one counted line on a tablet (newHorsesForm); no name or box number (rule 26)
       newHorsesEl,
       h(
         'div',

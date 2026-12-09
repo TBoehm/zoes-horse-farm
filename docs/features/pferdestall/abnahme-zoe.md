@@ -40,6 +40,7 @@ So geht's: Spiel auf dem Tablet öffnen, „Stall“ wählen, die Punkte der Rei
 ## Aussehen/Name, Reiten, Einzug, Tipps
 
 - [ ] Aussehen und Name: Optik von Pferd und Pony; das Kopfbild von vorn (einfache Zeichnung) mit den Abzeichen. (STA-017)
+- [ ] „Zurück“ in der Wahl: Passt der Text in den Button? (STA-021)
 - [ ] Reiten wählen: Fahne (Grün) und Sonne sind klein oder blass; sind die zwei Wahl-Buttons und ihre Schrift groß genug? (STA-021)
 - [ ] Neue Pferde: Symbol „neues Pferd“ (Pferdekopf mit Stern), Punkt am Menüeintrag „Stall“ und der Einzugs-Text. (STA-022b)
 - [ ] Der „?“-Knopf: Gefällt der Ring um das „?“? (STA-023)
@@ -48,6 +49,7 @@ So geht's: Spiel auf dem Tablet öffnen, „Stall“ wählen, die Punkte der Rei
 ## Nebenbei auf dem Smartphone (kleiner Bildschirm, nur wenn eins da ist)
 
 - [ ] Nahansicht: Pferd, Krippe und Tränke sind sehr klein. Ist das noch brauchbar? (STA-013a)
+- [ ] „Aussehen/Name“: Lässt sich die Liste der Wahl-Buttons gut scrollen, und sieht man, dass es weitergeht? (STA-017)
 
 ## Messung am Tablet (STA-027)
 

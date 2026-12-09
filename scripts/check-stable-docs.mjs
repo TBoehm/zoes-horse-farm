@@ -491,16 +491,27 @@ export function checkStrikethrough(path, text) {
   let open = null;
   let stray = false;
   let inFence = false;
-  text.split('\n').forEach((line, i) => {
-    if (/^\s*```/.test(line)) inFence = !inFence;
-    if (inFence) return;
-    if (open !== null && (line.trim() === '' || /^#{1,6} /.test(line))) {
-      errors.push(`${path}:${open + 1}: a strikethrough is not closed before line ${i + 1}`);
-      open = null;
-      stray = true;
+  text.split('\n').forEach((raw, i) => {
+    if (/^\s*(```|~~~)/.test(raw)) {
+      inFence = !inFence;
       return;
     }
-    if ((line.match(/~~/g) ?? []).length % 2 === 1) {
+    if (inFence) return;
+    // inline code is left out, unless a code span runs over the line break (odd count of backticks)
+    const ticks = (raw.match(/`/g) ?? []).length;
+    const line = ticks % 2 === 0 ? raw.replace(/`[^`]*`/g, '') : raw;
+    const odd = (line.match(/~~/g) ?? []).length % 2 === 1;
+    const breaks = line.trim() === '' || /^#{1,6} /.test(line);
+    if (open !== null && breaks) {
+      errors.push(`${path}:${open + 1}: a strikethrough is not closed before line ${i + 1}`);
+      open = null;
+      // the closing marker of the broken pair may sit on this heading or come later
+      stray = !odd;
+      return;
+    }
+    // a stray closing marker never reaches past the next blank line or heading
+    if (breaks) stray = false;
+    if (odd) {
       if (stray) stray = false;
       else open = open === null ? i : null;
     }

@@ -277,6 +277,12 @@ describe('checkStrikethrough', () => {
     // the stray closing marker after a hit is not reported again
     expect(checkStrikethrough('a.md', '~~a\n\nb~~\n- ~~c~~\n')).toHaveLength(1);
     expect(checkStrikethrough('a.md', '```\n~~a\n\n```\n')).toEqual([]);
+    expect(checkStrikethrough('a.md', '~~~\n~~a\n\n~~~\n')).toEqual([]);
+    expect(checkStrikethrough('a.md', '- `a~~b` and ~~done~~\n')).toEqual([]);
+    // a second open pair after a heading hit is still found
+    expect(
+      checkStrikethrough('a.md', '- ~~open\n### Heading ~~\n\n- ~~second\n\nlabel\n'),
+    ).toHaveLength(2);
     expect(checkStrikethrough('a.md', '~~never closed')).toEqual([
       'a.md:1: a strikethrough is never closed',
     ]);

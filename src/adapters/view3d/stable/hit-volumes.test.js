@@ -1423,10 +1423,6 @@ describe('H1, H12: a tap on a visible leg or hoof hits that leg or hoof', () => 
     'hits mane and tail on at least 80 % of the pixels where the real horse shows them (STA-014b#1a)',
     { timeout: 180_000 },
     () => {
-      const tally = {};
-      for (const box of [1, 2]) {
-        for (const rect of [TEST_RECTS[5], TABLET[0]]) agreement(look(box, rect), tally);
-      }
       for (const [spot, tool] of [
         ['mane', 'comb'],
         ['tail', 'comb'],

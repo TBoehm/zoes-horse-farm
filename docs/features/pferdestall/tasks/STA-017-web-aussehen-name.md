@@ -339,7 +339,7 @@ Je Kriterium der Test, der es belegt (Smoke = `tests/smoke/stable-appearance.spe
   zeigt das Scrollen an (Liste von STA-016a, durch die Größen-Gruppe verschärft). Geschmacksfrage:
   halbe Reihe sichtbar lassen oder kleiner Pfeil „mehr unten".
   Offen (nur Smartphone), geprüft 2026-12-09: Die Maske in `stable.css` (`.stable-editor
-  .editor-list`) stammt aus der Zeit vor diesem Punkt und ist nicht für ihn geprüft; ein Test dafür
+  .editor-list`) stammt aus der Zeit vor diesem Punkt und ist nicht für ihn geprüft; einen Test dafür
   gibt es nicht (CSS-Maske, nur im echten Browser sichtbar). Nur `minor` am Smartphone, das
   Zielgerät ist das Tablet; Abnahme der Optik durch Zoe.
 - ~~„Weiter" nutzt den Winkel-Pfeil (`next`), „Zurück" einen Pfeil mit Schaft; leicht uneinheitlich.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-icons.test.js` „back, previous and next are the same arrow, pointing left or right“)

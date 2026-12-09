@@ -15,6 +15,8 @@
 // { type: 'box', owner: 'trough' | 'bedding' | 'manger', min, max }. The rules of `pickHit`:
 //   spot    the first entry among the capsules of the 14 spots; a hit when its spot belongs to `tool`
 //           (every spot without a tool); { kind: 'spot', spot, point }
+//           hair rule: only for a tool that grooms hair (the comb), mane wins over 'neckShoulder'
+//           and tail over 'croup' where both are entered
 //   pet     the first entry among the spots, a hit only at 'neckShoulder' (the blanket is no volume)
 //   horse   the first entry among the 14 spots and the mouth volume; { kind: 'horse', spot: null }
 //   mouth   the mouth volume (the whole head, generous) and nothing else; nothing hides it
