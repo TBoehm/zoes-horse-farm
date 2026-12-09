@@ -1890,7 +1890,7 @@ describe('horses, camera and sequences (STA-013a)', () => {
       next[4] = {
         box: 5,
         condition: null,
-        horse: view(5, { size: 'pony', coat: 'gray', marking: 'blaze' }),
+        horse: view(5, { size: 'pony', coat: 'grey', marking: 'blaze' }),
       };
       stable.setRoster(next);
       expect(stable.horse(5).size).toBe('pony');
@@ -2042,6 +2042,21 @@ describe('horses, camera and sequences (STA-013a)', () => {
       expect(fronts().every(Boolean)).toBe(true);
       arrive(stable, camera);
       expect(stable.debugState().cameraMoving).toBe(false);
+    });
+
+    it('frames a pony from the distance of a horse with cameraSize "horse" (D2)', () => {
+      const stable = buildH('low');
+      const camera = lens();
+      stable.setRoster(roster({ size: 'pony' }, [4]));
+      const rect = TEST_RECTS[0];
+      stable.setFocus(4, 'close', { viewRect: rect, cameraSize: 'horse' });
+      arrive(stable, camera);
+      expect(near(at(camera), closeShot(STABLE_LAYOUT, 4, 'horse', rect).position)).toBe(true);
+      expect(near(at(camera), closeShot(STABLE_LAYOUT, 4, 'pony', rect).position)).toBe(false);
+      // leaving the editor frames the pony by its own size again
+      stable.setFocus(4, 'close', { viewRect: rect });
+      arrive(stable, camera);
+      expect(near(at(camera), closeShot(STABLE_LAYOUT, 4, 'pony', rect).position)).toBe(true);
     });
 
     it('glides to the close shot of the horse of the box (K3)', () => {

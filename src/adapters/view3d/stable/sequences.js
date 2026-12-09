@@ -18,6 +18,7 @@
 //     .settle()                     ends a running sequence at once (a walk: cancelled)
 //     .abortFor(box)                cancels a saddling of that box (its horse leaves); a walk goes on
 //     .wetness(box)                 the wetness 0..1 that the sequences gave the horse of the box
+import { clamp } from '../../../shared/math.js';
 import { TACK_FADE } from '../horse/care-look.js';
 import { COATS, MARKINGS, SIZES } from '../../../domain/horse/appearance.js';
 import { STABLE_LAYOUT, checkBox } from './layout.js';
@@ -28,8 +29,6 @@ import { VEIL_S, bodyCentre, dryWalkPlan, moveInPlan, sampleWalk, washPlan } fro
 /** Seconds that saddle and bridle take to appear (a presentation value). */
 export const SADDLE_UP_S = 1.2;
 const MIN_TACK = 1e-3;
-
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /**
  * How much of saddle and bridle is there `s` seconds after the start: a linear ramp from the start
@@ -46,6 +45,11 @@ export function saddleTack(s) {
 export const DRY_S = 25;
 /** Seconds that the camera takes from its pose to the follow shot at the start and to its goal at the end. */
 export const CAMERA_BLEND_S = 1.0;
+/**
+ * A start farther from the follow shot than this (m; the move-in starts at the entrance while the
+ * camera shows box 8) does not fly there but cuts under a veil: a flight would be long and fast.
+ */
+export const FAR_START_M = 10;
 /** Strength of the water bursts and the fraction of the veil that is fully closed. */
 const JET_STRENGTH = 0.8;
 const VEIL_PLATEAU = 0.8;
@@ -65,6 +69,9 @@ const mix = (a, b, w) => ({
   y: a.y + (b.y - a.y) * w,
   z: a.z + (b.z - a.z) * w,
 });
+/** The veil that hides the cut at the start of a far start (same shape as the cuts of a plan). */
+const ENTRY_CUT = Object.freeze({ cuts: Object.freeze([Object.freeze({ at: VEIL_S / 2 })]) });
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const mixPose = (a, b, w) => ({
   position: clampToCorridor(mix(a.position, b.position, w)),
   target: mix(a.target, b.target, w),
@@ -114,6 +121,7 @@ export function createSequences({
   admit = null,
   camera = NO_CAMERA,
   doorSeconds = 0.8,
+  reducedMotion = () => false,
 }) {
   let run = null; // { kind, box, s, resolve, ... }
   const wet = new Map(); // box → wetness given to the horse
@@ -183,16 +191,26 @@ export function createSequences({
       const ramp = clamp((r.s - from) / (plan.jet.end - from), 0, 1);
       putWet(box, r.wetBase + (1 - r.wetBase) * ramp);
     }
-    r.veil = veilCover(plan, r.s);
+    r.veil = Math.max(veilCover(plan, r.s), r.farStart ? veilCover(ENTRY_CUT, r.s) : 0);
     veil(r.veil);
     const size = plan.size;
-    let pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead);
-    if (r.s < CAMERA_BLEND_S)
-      pose = mixPose(r.cameraStart ?? pose, pose, smooth(r.s / CAMERA_BLEND_S));
+    let pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead, {
+      pastBoxRow: plan.kind === 'moveIn',
+    });
+    if (r.farStart && r.s < VEIL_S / 2)
+      pose = r.cameraStart; // the old view until the veil is closed
+    else if (r.s < r.startBlendS)
+      pose = mixPose(r.cameraStart ?? pose, pose, smooth(r.s / r.startBlendS));
     const left = plan.duration - r.s;
-    if (left < CAMERA_BLEND_S) {
+    // the fronts come back while the camera blends to its goal, so none is seen half transparent
+    // in front of the horse after the camera has arrived
+    if (left < CAMERA_BLEND_S && !r.frontsBack && !reducedMotion()) {
+      r.frontsBack = true;
+      fronts(true);
+    }
+    if (left < r.endBlendS) {
       const after = camera.after();
-      if (after) pose = mixPose(pose, after.pose, smooth(1 - left / CAMERA_BLEND_S));
+      if (after) pose = mixPose(pose, after.pose, smooth(1 - left / r.endBlendS));
     }
     camera.set(pose);
   }
@@ -212,7 +230,7 @@ export function createSequences({
       fronts(false);
     } else {
       if (!r.doorClosed) door(box, false, { animate: true });
-      fronts(true);
+      if (!r.frontsBack) fronts(true);
     }
     camera.set(null);
     finish(cancelled);
@@ -231,6 +249,18 @@ export function createSequences({
     const done = new Promise((r) => {
       resolve = r;
     });
+    const cameraStart = camera.current();
+    // reduced motion: the camera cuts to the follow shot and to its goal instead of blending
+    const quick = reducedMotion();
+    const first = followShot(
+      STABLE_LAYOUT,
+      bodyCentre(sampleWalk(plan, 0), plan.size),
+      plan.size,
+      plan.lead,
+      { pastBoxRow: kind === 'moveIn' },
+    );
+    const flight = cameraStart ? distance(cameraStart.position, first.position) : 0;
+    const farStart = !quick && flight > FAR_START_M;
     const r = {
       kind,
       box,
@@ -246,7 +276,11 @@ export function createSequences({
       jetListeners: new Set(),
       veil: 0,
       wetBase: wet.get(box) ?? 0,
-      cameraStart: camera.current(),
+      cameraStart,
+      frontsBack: false,
+      farStart,
+      startBlendS: quick || farStart ? 0 : CAMERA_BLEND_S,
+      endBlendS: quick ? 0 : CAMERA_BLEND_S,
     };
     run = r;
     for (let b = 1; b <= 8; b += 1) front(b, true, { animate: true });
@@ -309,12 +343,14 @@ export function createSequences({
       const done = new Promise((r) => {
         resolve = r;
       });
-      run = { kind, box, s: 0, resolve };
+      const mine = { kind, box, s: 0, resolve };
+      run = mine;
       horse(box).setTack(saddleTack(0));
       return {
         done,
         cancel() {
-          cancelRun(box);
+          // A stale handle must not cancel a newer saddling of the same box.
+          if (run === mine || run?.box !== box) cancelRun(box);
         },
       };
     },

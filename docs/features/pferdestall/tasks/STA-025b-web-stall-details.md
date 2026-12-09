@@ -549,6 +549,9 @@ unverändert.
   - API nur für Tests: `bake: false` (`props.js`) und `frontDecorParts()` (`decor-plan.js`).
   - Halfter an der Front wirkt aus der Entfernung wie ein Verbotsschild (Zoe entscheidet am Gerät).
   - Lange Doku-Kommentare in den Köpfen von `layout.js`, `decor.js` und `stable-scene.js`.
+    Teilweise erledigt 2026-12-09: Der Kopf von `stable-scene.js` nennt nur noch die Schnittstelle
+    (rund 20 statt rund 80 Zeilen, Begründungen stehen in den Mini-Specs); `layout.js` und `decor.js`
+    bleiben offen (Paket P4).
 - Eimer, Feuerlöscher und Leuchten bleiben prozedural (Modell-Pfad: STA-026). Das Aufräumen der
   gemeinsamen Quad-Hilfen in `decor.js` ist erledigt (`rect` und `frame` im Builder, Fix-Runde).
 

@@ -5,7 +5,10 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { SPOT, spotAt } from '../horse/care-look.js';
+import { buildBodyGeometry } from '../horse/geometry.js';
 import { createHorse } from '../horse/index.js';
+import { PROFILES, restPoint } from '../horse/profile.js';
+import { createSkeletonBones } from '../horse/skeleton.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace } from './layout.js';
 import { horseTier } from './stable-lod.js';
@@ -67,7 +70,7 @@ describe('rosterTargets (R4, R5, R15, R21, R22, R27, R33)', () => {
         1,
         view(1, {
           size: 'pony',
-          coat: 'gray',
+          coat: 'grey',
           marking: 'blaze',
           spotDirt,
           blanket: true,
@@ -75,7 +78,7 @@ describe('rosterTargets (R4, R5, R15, R21, R22, R27, R33)', () => {
         }),
       ),
     ]);
-    expect(t.horse.appearance).toEqual({ size: 'pony', coat: 'gray', marking: 'blaze' });
+    expect(t.horse.appearance).toEqual({ size: 'pony', coat: 'grey', marking: 'blaze' });
     expect(t.horse.dirt).toEqual(spotDirt);
     expect(t.horse.blanket).toBe(true);
     expect(t.boxState).toBe('dirty');
@@ -117,6 +120,22 @@ function build(level = 'low', extra = {}) {
   parent.add(stable.group);
   return { stable, parent, heights };
 }
+/** The base coat colour (hex) that the real horse draws with, read from its shader uniforms. */
+function baseColourHex(horse) {
+  let hex = null;
+  horse.object.traverse((o) => {
+    if (hex !== null || !o.material?.onBeforeCompile) return;
+    const shader = {
+      uniforms: {},
+      vertexShader: '#include <common>\n#include <begin_vertex>',
+      fragmentShader:
+        '#include <common>\n#include <color_fragment>\n#include <roughnessmap_fragment>',
+    };
+    o.material.onBeforeCompile(shader);
+    if (shader.uniforms.uBase) hex = shader.uniforms.uBase.value.getHex();
+  });
+  return hex;
+}
 const targets = (boxes) => rosterTargets(boxes);
 /** makeHorse that records the options each horse was created with and spies on its setAppearance. */
 const recordingMaker = () => {
@@ -150,7 +169,7 @@ describe('the horses in their boxes (P1, P2, P3, P4)', () => {
     stable.apply(
       targets([
         entry(1, view(1, { coat: 'chestnut', marking: 'blaze' })),
-        entry(3, view(3, { size: 'pony', coat: 'gray', marking: 'snip' })),
+        entry(3, view(3, { size: 'pony', coat: 'grey', marking: 'snip' })),
       ]),
     );
     expect(stable.horse(1)).not.toBeNull();
@@ -164,7 +183,7 @@ describe('the horses in their boxes (P1, P2, P3, P4)', () => {
       coat: 'chestnut',
       marking: 'blaze',
     });
-    expect(made.get(3).options).toMatchObject({ size: 'pony', coat: 'gray', marking: 'snip' });
+    expect(made.get(3).options).toMatchObject({ size: 'pony', coat: 'grey', marking: 'snip' });
   });
 
   it('puts every animal at its place from layout.js, head towards the entrance, all alike (P2)', () => {
@@ -264,11 +283,21 @@ describe('the horses in their boxes (P1, P2, P3, P4)', () => {
     expect(stable.shadow.count).toBe(7);
   });
 
+  it('brings the coat colour of the roster to the horse material (grey is not bay)', () => {
+    const { stable } = build('low');
+    stable.apply(targets([entry(2, view(2, { coat: 'grey' }))]));
+    const grey = baseColourHex(stable.horse(2));
+    expect(grey).not.toBeNull();
+    stable.apply(targets([entry(2, view(2, { coat: 'bay' }))]));
+    const bay = baseColourHex(stable.horse(2));
+    expect(bay).not.toBe(grey);
+  });
+
   it('keeps the same horse when only its look changes', () => {
     const { stable } = build('low');
     stable.apply(targets([entry(2, view(2))]));
     const same = stable.horse(2);
-    stable.apply(targets([entry(2, view(2, { coat: 'gray', marking: 'blaze' }))]));
+    stable.apply(targets([entry(2, view(2, { coat: 'grey', marking: 'blaze' }))]));
     expect(stable.horse(2)).toBe(same);
     expect(stable.horse(2).size).toBe('horse');
   });
@@ -632,6 +661,27 @@ describe('anchors (T1)', () => {
     expect(z).toBeGreaterThanOrEqual(0.26);
   });
 
+  it.each(['horse', 'pony'])(
+    'keeps the pet rest point 0 to 4 cm from the skin of the %s',
+    (size) => {
+      const profile = PROFILES[size];
+      const geo = buildBodyGeometry(createSkeletonBones().index, 'high', profile);
+      const { position, aMat } = geo.attributes;
+      const [x, y, z] = restPoint(profile, [...PET_REST_POINT]);
+      let best = Infinity;
+      for (let i = 0; i < position.count; i += 1) {
+        let sum = 0;
+        for (let c = 0; c < 4; c += 1) sum += aMat.getComponent(i, c);
+        if (sum > 0) continue; // hair, hooves, eyes and inner ears are not the skin
+        best = Math.min(
+          best,
+          Math.hypot(x - position.getX(i), y - position.getY(i), z - position.getZ(i)),
+        );
+      }
+      expect(best).toBeLessThanOrEqual(0.04);
+    },
+  );
+
   it('gives mouth and pet that follow the bones and lie on the aisle side', () => {
     const { stable } = build('high');
     stable.apply(targets([entry(2, view(2)), entry(6, view(6, { size: 'pony' }))]));
@@ -807,7 +857,7 @@ describe('the led horse (STA-013b)', () => {
     const { stable } = led('high');
     stable.apply(targets([entry(1, view(1))]));
     stable.lead(1, WALK);
-    stable.apply(targets([entry(1, view(1, { size: 'pony', coat: 'gray', marking: 'blaze' }))]));
+    stable.apply(targets([entry(1, view(1, { size: 'pony', coat: 'grey', marking: 'blaze' }))]));
     expect(stable.horse(1).size).toBe('horse');
     stable.lead(1, null);
     expect(stable.horse(1).size).toBe('pony');

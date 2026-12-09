@@ -486,15 +486,19 @@ Kreuzprüfungen mit der Ausstattung aus STA-025b:
 - [x] Aus STA-025b übernommen (Koordinator-Entscheid 2026-12-06): Werkzeugleiste (A16),
   Ballen und Schubkarre (B1) liegen in keiner Nahansicht einer Box im Bild (Fix-Runde 2026-12-06: die
   Schubkarre steht im Hof weit im Westen, damit sie neben Box 1 nicht wie ein Angebot zum Ausmisten wirkt): Für jede Box, Pferd und Pony, 568 × 320
-  und 1280 × 800 liegt kein Punkt eines Rasters (9 × 9 × 9) im Hüllquader dieser Teile im Sichtkegel von closeShot (Regeln 4, 18; Nachweis: Unit-Test stable-camera.test.js gegen decor-plan.js).
-  (Nachweis: stable-camera.test.js „tool rack, bales and wheelbarrow are in no close view (X2)“ prüft
-  den freien Bereich; das Prüf-Skript x2.test.js im Scratch-Ordner des Tickets prüft dieselben Fälle
-  gegen das ganze Bild, ebenfalls ohne Treffer, Gate full grün 2026-12-06)
+  und 1280 × 800 liegt kein Eckpunkt der gebauten Geometrie dieser Teile im ganzen Bild von closeShot
+  (Regeln 4, 18; Wortlaut am 2026-12-09 angeglichen, vorher: Raster 9 × 9 × 9 im Hüllquader; Nachweis:
+  Unit-Test stable-camera.test.js „tool rack, bales and wheelbarrow are in no close view: no vertex of
+  the built geometry is in the whole picture (X2)“ gegen decor-plan.js und `buildPartGeometries`)
 
 ## Offene Punkte
 Stand 2026-12-06, Umsetzung STA-013a (Medium und kleiner, blockieren nicht):
-- Kreuzprüfung X2 (Sichtkegel) prüft ein dichtes Raster im Volumen jedes Teils (Werkzeugleiste,
-  Ballen, Schubkarre), nicht die Eckpunkte der fertigen Geometrie.
+- ~~Kreuzprüfung X2 (Sichtkegel) prüft ein dichtes Raster im Volumen jedes Teils (Werkzeugleiste,
+  Ballen, Schubkarre), nicht die Eckpunkte der fertigen Geometrie.~~ erledigt 2026-12-09 (Nachweis:
+  stable-camera.test.js „tool rack, bales and wheelbarrow are in no close view: no vertex of the
+  built geometry is in the whole picture (X2)“ projiziert alle Eckpunkte der gebauten Geometrie
+  (`buildPartGeometries`) und prüft sie gegen das ganze Bild `viewWidth × viewHeight`; der Wortlaut
+  des Kriteriums oben gilt seit dem Datum für Eckpunkte der gebauten Geometrie im ganzen Bild)
 - Kopfabzeichen (Stern, Blesse, Schnippe) sind in keiner Stall-Ansicht dieses Tickets zu sehen: Das
   Pferd steht im Profil, die Abzeichen liegen auf der Stirnseite des Kopfes (Werte im Anhang der
   Mini-Spec). Koordinator-Entscheid 2026-12-06: Die Verengung von AK P1 auf „Abzeichen an das Pferd
@@ -509,9 +513,11 @@ Stand 2026-12-06, Umsetzung STA-013a (Medium und kleiner, blockieren nicht):
 - Schmutz und Schweiß beim Pferd in Box 2 sind auf der Tour nur schwach zu sehen (dunklerer
   Braunton an Rumpf und Hals). Für STA-010 und Zoes Geräteprüfung vormerken; ein hellerer Fellton im
   Beispiel (grau, Palomino) würde es auf der Prüf-Seite leichter erkennbar machen.
-- Das Streicheln-Ziel (`pet`) ist ein fester Punkt im Ruhe-Raum (PET_REST_POINT in
+- ~~Das Streicheln-Ziel (`pet`) ist ein fester Punkt im Ruhe-Raum (PET_REST_POINT in
   stable-horses.js); ein Test belegt, dass er in der Zone neckShoulder liegt, die Lage auf der
-  Körperoberfläche ist nicht geprüft (STA-016a platziert dort die Hand).
+  Körperoberfläche ist nicht geprüft (STA-016a platziert dort die Hand).~~ erledigt 2026-12-09
+  (Nachweis: stable-horses.test.js „keeps the pet rest point 0 to 4 cm from the skin of the horse /
+  pony“; der Punkt wurde dafür von (0,26; 1,32; 0,70) auf (0,24; 1,32; 0,69) gelegt)
 - Die Prüf-Seite speichert die gewählte Grafikstufe als manuelle Stufe (render-harness.js, im Kopf
   beschrieben); nach einer Geräteprüfung muss „Automatisch" neu gewählt werden.
 - Optik (Schatten-Fleck, Lichtlage, Größe von Pferd im Bild) ist nur an Bildern der Tour auf
@@ -527,19 +533,28 @@ Prüfschleife: höchstens 3 Runden):
   Mini-Spec.
 
 Review-Runde 3 (2026-12-06), nicht blockierende Befunde:
-- medium (code): X2 prüft nur den freien Bereich und ein Raster des Hüllquaders, der Wortlaut wurde
-  ohne Entscheid des Koordinators angepasst (ein Prüf-Skript gegen das ganze Bild fand keinen Treffer).
-- nitpick (code): `run.kind` in sequences.js wird nie gelesen, `clamp` doppelt in sequences.js und
-  stable-camera.js, der Vorgabe-Bildbereich steht doppelt (stable-camera.js und stable-scene.js).
-- medium (standards): Tests in stable-horses.test.js und stable-scene.test.js nutzen die Fellfarbe
-  `gray` statt `grey`; die Fellfarbe wird damit nur als Durchreichen geprüft, nicht am Pferd.
+- ~~medium (code): X2 prüft nur den freien Bereich und ein Raster des Hüllquaders, der Wortlaut wurde
+  ohne Entscheid des Koordinators angepasst (ein Prüf-Skript gegen das ganze Bild fand keinen Treffer).~~
+  erledigt 2026-12-09 (Nachweis: stable-camera.test.js X2 prüft Eckpunkte der gebauten Geometrie
+  gegen das ganze Bild; der Wortlaut des Kriteriums wurde am 2026-12-09 entsprechend angeglichen)
+- ~~nitpick (code): `run.kind` in sequences.js wird nie gelesen, `clamp` doppelt in sequences.js und
+  stable-camera.js, der Vorgabe-Bildbereich steht doppelt (stable-camera.js und stable-scene.js).~~
+  erledigt 2026-12-09 (Nachweis: `clamp` kommt aus `src/shared/math.js`, `FULL_VIEW` steht nur in
+  stable-camera.js und wird von stable-scene.js genutzt; `run.kind` wird längst gelesen, u. a. im
+  `state`-Getter und in `update`; Lint, Format und Unit-Tests grün)
+- ~~medium (standards): Tests in stable-horses.test.js und stable-scene.test.js nutzen die Fellfarbe
+  `gray` statt `grey`; die Fellfarbe wird damit nur als Durchreichen geprüft, nicht am Pferd.~~
+  erledigt 2026-12-09 (Nachweis: alle Tests nutzen `grey`; stable-horses.test.js „brings the coat
+  colour of the roster to the horse material (grey is not bay)“ liest `uBase` am echten Pferd)
 - medium (standards): Der Smoke stable-harness.spec.js prüft die ausgeblendete Vorderwand der Tour
   nicht (data-state ohne `front`); belegt ist sie nur über stable-scene.test.js (S2).
 - minor (standards): Die Prüf-Seite schreibt ihren Zustand in jedem Bild nach der Ankunft neu
   (render-harness.js), das senkt die gemessene Bildrate.
-- minor (standards): `cancel()` eines alten Satteln-Griffs bricht auch ein neueres Satteln derselben
-  Box ab (sequences.js).
-- minor (standards): X2 prüft nur den freien Bereich, nicht das ganze Bild (siehe medium oben).
+- ~~minor (standards): `cancel()` eines alten Satteln-Griffs bricht auch ein neueres Satteln derselben
+  Box ab (sequences.js).~~ erledigt 2026-12-09 (Nachweis: sequences.test.js „a stale cancel handle
+  does not cancel a newer saddling of the same box“)
+- ~~minor (standards): X2 prüft nur den freien Bereich, nicht das ganze Bild (siehe medium oben).~~
+  erledigt 2026-12-09 (Nachweis: stable-camera.test.js X2, siehe oben)
 - minor (visual): Bei 568 × 320 sind Pferd, Krippe und Tränke in der Nahansicht sehr klein; für
   STA-016a mit dem echten freien Bereich prüfen (weniger Button-Reihen oder Spalte im Querformat).
 - nitpick (visual): Die Bildraten-Anzeige der Prüf-Seite ist in der ersten Sekunde leer.

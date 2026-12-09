@@ -213,7 +213,7 @@ function shadowGeometry() {
 // --- anchors ----------------------------------------------------------------------------------
 
 /** The pet spot in the rest space: neck and shoulder on the left side (+x, the aisle side), at the bone neck1. */
-export const PET_REST_POINT = Object.freeze([0.26, 1.32, 0.7]);
+export const PET_REST_POINT = Object.freeze([0.24, 1.32, 0.69]);
 
 /** Mouth (middle of the two bit rings, in the frame of the head bone) and pet spot (neck bone). */
 function anchorOffsets(size) {

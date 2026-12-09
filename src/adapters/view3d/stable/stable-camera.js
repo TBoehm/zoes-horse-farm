@@ -18,13 +18,15 @@
 //
 // The `layout` parameter of aisleShot and closeShot is reserved for the contract: the poses always
 // come from STABLE_LAYOUT (layout.js: boxLayout, horsePlace); a different layout is not supported.
+import { clamp } from '../../../shared/math.js';
 import { STABLE_LAYOUT, horsePlace, boxLayout } from './layout.js';
 
 /** Vertical field of view in degrees: the one of the engine camera, the scene never changes it. */
 export const CAMERA_FOV = 58;
 /** The camera never leaves this box: free of fronts, doors, horses and the decoration of the wall. */
 export const CORRIDOR = Object.freeze({
-  x: Object.freeze([0.8, 28.0]),
+  // past 28.0 only the move-in into the last box goes (followShot)
+  x: Object.freeze([0.8, 31.0]),
   y: Object.freeze([0.9, 2.5]),
   z: Object.freeze([0.5, 3.8]),
 });
@@ -57,6 +59,16 @@ export const HORSE_EXTENTS = Object.freeze({
 });
 
 /** Free areas of the screen next to rows or columns of 64 px buttons (8 px gaps), see the spec. */
+/** The default view (1280 x 800) when no size or free area is known. */
+export const FULL_VIEW = Object.freeze({
+  x: 0,
+  y: 0,
+  width: 1280,
+  height: 800,
+  viewWidth: 1280,
+  viewHeight: 800,
+});
+
 export const TEST_RECTS = Object.freeze([
   Object.freeze({ x: 0, y: 0, width: 568, height: 168, viewWidth: 568, viewHeight: 320 }),
   Object.freeze({ x: 0, y: 0, width: 416, height: 320, viewWidth: 568, viewHeight: 320 }),
@@ -66,7 +78,6 @@ export const TEST_RECTS = Object.freeze([
   Object.freeze({ x: 0, y: 0, width: 1280, height: 800, viewWidth: 1280, viewHeight: 800 }),
 ]);
 
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const point = (x, y, z) => ({ x, y, z });
 
 export function clampToCorridor(p) {
@@ -88,17 +99,26 @@ export function aisleShot(layout, box) {
 
 /** The follow shot: the camera stands this far ahead of the animal in the way of the lead, high and at the aisle wall. */
 export const FOLLOW = Object.freeze({ ahead: 3.2, y: 1.75, z: 3.4, targetY: 1.0 });
+/** The end of the aisle for the follow camera of walks into the wash bay (m): see `followShot`. */
+const FOLLOW_AISLE_X_MAX = 28.0;
 
 /**
  * The camera that follows a led animal: `at` is the middle of its body { x, z }, `size` 'horse' or
  * 'pony', `lead` +1 or -1 the side of the aisle (the camera stands `ahead` m to that side of the
  * animal). Inside the corridor (so it never meets a front, a door, a horse or the decoration of the
- * wall); the target is the body of the animal.
+ * wall); the target is the body of the animal. Walks that lead into the wash bay keep the camera
+ * in the aisle (x up to 28.0: ahead of the animal in the wash bay would be its end wall); the
+ * move-in into the last box (`pastBoxRow`) may use the corridor up to its end, so the camera keeps
+ * its distance and the mouth stays in the picture.
  */
-export function followShot(layout, at, size, lead) {
+export function followShot(layout, at, size, lead, { pastBoxRow = false } = {}) {
   const s = size === 'pony' ? STABLE_LAYOUT.ponyScale : 1;
+  const ahead = point(at.x + FOLLOW.ahead * lead, FOLLOW.y, FOLLOW.z);
+  const limited = pastBoxRow
+    ? ahead
+    : point(Math.min(ahead.x, FOLLOW_AISLE_X_MAX), ahead.y, ahead.z);
   return {
-    position: clampToCorridor(point(at.x + FOLLOW.ahead * lead, FOLLOW.y, FOLLOW.z)),
+    position: clampToCorridor(limited),
     target: point(at.x, FOLLOW.targetY * s, at.z),
   };
 }
@@ -250,14 +270,7 @@ function poseFrom(position, aim, points) {
  * a rect the whole view of 1280 x 800 counts.
  */
 export function closeShot(layout, box, size, viewRect) {
-  const rect = viewRect ?? {
-    x: 0,
-    y: 0,
-    width: 1280,
-    height: 800,
-    viewWidth: 1280,
-    viewHeight: 800,
-  };
+  const rect = viewRect ?? FULL_VIEW;
   const points = closePoints(box, size);
   const xs = points.map((p) => p.x);
   const cx = clamp((Math.min(...xs) + Math.max(...xs)) / 2, CORRIDOR.x[0], CORRIDOR.x[1]);

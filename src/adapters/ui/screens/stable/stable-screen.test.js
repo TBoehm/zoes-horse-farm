@@ -462,6 +462,16 @@ describe('the appearance editor in the screen', () => {
     expect(stored()).toBe('Y'.repeat(16));
   });
 
+  it('the editor frames the animal from the distance of a horse, the close view by its own size (D2)', async () => {
+    const s = open({ stable: stableSave({ selectedBox: 1 }) });
+    await s.boot();
+    s.key('Enter');
+    expect(s.scene.setFocus.mock.lastCall[2].cameraSize).toBeUndefined();
+    s.click('looks');
+    expect(s.state().view).toBe('editor');
+    expect(s.scene.setFocus.mock.lastCall[2].cameraSize).toBe('horse');
+  });
+
   it('a rename in the editor shows on the box sign after going back to the aisle', async () => {
     const s = await inEditor({ stable: singleSave() });
     const before = s.q('[data-box-sign="1"]').textContent;
