@@ -558,10 +558,10 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   - Koordinator-Entscheid 2026-12-08: behoben. Die drei Punkte stehen jetzt ohne Zahlen im Ticket, die
     Werte im Anhang „Optik-Messwerte aus Review-Runde 2" der Mini-Spec.
 - 2026-12-08 (Runde 3, nicht blockierend):
-  - (code, medium) S8b kann ohne Prüfung grün werden: Beide Erwartungen stehen in `if`-Zweigen; ist
+  - ~~(code, medium) S8b kann ohne Prüfung grün werden: Beide Erwartungen stehen in `if`-Zweigen; ist
     die Einblendung beim Start des Einzugs schon weg, prüft der Test nichts. Die Geometrie belegt der
     Unit-Test von `toastArea` („stays above the text slot of the move-in"). Abhilfe: Erwartung ohne
-    Bedingung oder Rechtecke in den Frames des Einzugs mitschreiben.
+    Bedingung oder Rechtecke in den Frames des Einzugs mitschreiben.~~ erledigt 2026-12-09 (Nachweis: `stable-move-in.spec.js` S8b schreibt in jedem Bild die Rechtecke von Einblendung und Einzugs-Text mit, verlangt mindestens ein Bild mit beiden und prüft alle ohne Bedingung).
   - (code, minor) Zahlen im Ticket-Text der Offenen Punkte (deckt sich mit dem blockierenden Befund
     oben).
   - (visual, minor) Tablet: Bei drei neuen Pferden teilen sich drei gleiche Chips eine Reihe, und der
@@ -572,9 +572,9 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
     bisherigen `badge-toast.js`, keine Verschlechterung).
   - ~~(visual, nitpick) Für einen Frame zeigt die Ansicht `moveIn` keinen Einzugs-Text, bevor
     „Aussehen/Name" erscheint.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `move-in.test.js` „the welcome text goes only after `done` ran“).
-  - (standards, minor) Architektur, Absatz STA-022b: Der Vertrag von `toastArea` nennt die Regel aus
+  - ~~(standards, minor) Architektur, Absatz STA-022b: Der Vertrag von `toastArea` nennt die Regel aus
     Runde 2 nicht (in der Ansicht `moveIn` bleibt die Einblendung über dem Platz des Einzugs-Texts);
-    nachtragen, weil STA-023 darauf aufbaut.
+    nachtragen, weil STA-023 darauf aufbaut.~~ erledigt 2026-12-09 (Nachweis: `docs/specs/pferdestall/architecture.md`, Absatz `move-in.js`: Regel für die Ansicht `moveIn` ergänzt; Unit-Test `move-in.test.js` „stays above the text slot of the move-in“).
   - ~~(standards, nitpick) JSDoc von `toastArea` in `move-in.js` nennt `view` und `slot` nicht.~~ erledigt 2026-12-09 (Nachweis: JSDoc in `move-in.js`).
   - (standards, nitpick) Ticket-Index (`tasks/README.md`) führt STA-022b noch als ready-for-dev; der
     Koordinator zieht ihn bei der Integration nach.

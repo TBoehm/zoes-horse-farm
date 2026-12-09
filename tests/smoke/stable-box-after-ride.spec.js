@@ -303,44 +303,52 @@ test.describe('the phone window', () => {
     test.setTimeout(240_000);
     await openClose(page, NEEDY);
     const size = page.viewportSize();
-    for (const name of ['box', 'afterRide']) {
-      await openSelection(page, name);
+    // the same checks for the horse with needs (box 1) and the one without (box 3)
+    const expectFits = async (label) => {
       const s = await snap(page);
       const rects = s.buttons.map((b) => b.rect);
       for (const rect of rects) {
-        expect(rect.x).toBeGreaterThanOrEqual(-0.5);
-        expect(rect.y).toBeGreaterThanOrEqual(-0.5);
-        expect(rect.x + rect.width).toBeLessThanOrEqual(size.width + 0.5);
-        expect(rect.y + rect.height).toBeLessThanOrEqual(size.height + 0.5);
+        expect(rect.x, label).toBeGreaterThanOrEqual(-0.5);
+        expect(rect.y, label).toBeGreaterThanOrEqual(-0.5);
+        expect(rect.x + rect.width, label).toBeLessThanOrEqual(size.width + 0.5);
+        expect(rect.y + rect.height, label).toBeLessThanOrEqual(size.height + 0.5);
       }
       for (const [i, a] of rects.entries()) {
-        for (const b of rects.slice(i + 1)) expect(overlaps(a, b), 'buttons overlap').toBe(false);
+        for (const b of rects.slice(i + 1)) {
+          expect(overlaps(a, b), `${label}: buttons overlap`).toBe(false);
+        }
       }
       expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
       const bedding = s.anchors.bedding;
       for (const selector of ['.stable-name', '.stable-needs']) {
         const el = await page.locator(selector).boundingBox();
-        if (el)
-          expect(inWindow(bedding, size) && overlaps({ ...bedding, width: 1, height: 1 }, el)).toBe(
-            false,
-          );
+        if (el) {
+          expect(
+            inWindow(bedding, size) && overlaps({ ...bedding, width: 1, height: 1 }, el),
+            `${label}: ${selector} covers the bedding`,
+          ).toBe(false);
+        }
       }
       for (const rect of rects) {
-        expect(overlaps({ x: bedding.x, y: bedding.y, width: 1, height: 1 }, rect)).toBe(false);
+        expect(
+          overlaps({ x: bedding.x, y: bedding.y, width: 1, height: 1 }, rect),
+          `${label}: a button covers the bedding`,
+        ).toBe(false);
       }
-      await press(page, 'back');
-      await selectionIs(page, null);
-      await settled(page);
-    }
-    // box 3 has no needs: the same
+    };
+    const checkSelections = async (box) => {
+      for (const name of ['box', 'afterRide']) {
+        await openSelection(page, name);
+        await expectFits(`box ${box} ${name}`);
+        await press(page, 'back');
+        await selectionIs(page, null);
+        await settled(page);
+      }
+    };
+    await checkSelections(1);
     await press(page, 'next');
     await page.waitForFunction(() => window.__zhfTest.stable()?.box === 3, null, WAIT);
     await settled(page);
-    await openSelection(page, 'box');
-    const s = await snap(page);
-    for (const { rect } of s.buttons) {
-      expect(rect.x + rect.width).toBeLessThanOrEqual(size.width + 0.5);
-      expect(rect.y + rect.height).toBeLessThanOrEqual(size.height + 0.5);
-    }
+    await checkSelections(3);
   });
 });

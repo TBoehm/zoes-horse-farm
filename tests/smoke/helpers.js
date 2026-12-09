@@ -17,11 +17,13 @@ const FORBIDDEN_EXT =
 
 /**
  * Known warnings that are not the app's: Playwright's own line when a test blocks the service
- * worker, and headless Chromium without the extension three.js looks for. Everything else counts.
+ * worker, headless Chromium without the extension three.js looks for, and the driver's note that
+ * the test's own screenshots (pixel readback) stall the GPU. Everything else counts.
  */
 export const KNOWN_BROWSER_WARNINGS = [
   /^Service Worker registration blocked by Playwright$/,
   /^THREE\.WebGLRenderer: KHR_parallel_shader_compile extension not supported\.$/,
+  /GL Driver Message.*GPU stall due to ReadPixels/,
 ];
 
 /**

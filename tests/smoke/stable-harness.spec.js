@@ -31,9 +31,6 @@ import {
 import { SHOT_NAMES } from '../../src/adapters/platform/render-harness.js';
 import { KNOWN_BROWSER_WARNINGS, watchPage, webglOrSkip } from './helpers.js';
 
-// Chromium's driver note that the test's own screenshots (pixel readback) stall the GPU.
-const DRIVER_READBACK_WARNING = /GL Driver Message.*GPU stall due to ReadPixels/;
-
 test.use({ viewport: { width: 640, height: 400 } });
 // The tour on "high" runs the stable's long runs (move-in, walking dry, washing) on the game clock;
 // below 10 fps that clock is slower than the wall clock, so on the CI's software renderer the tour
@@ -77,6 +74,29 @@ const PICTURES = new Set([
 const root = '.stable-harness';
 const readState = (page) =>
   page.evaluate((selector) => JSON.parse(document.querySelector(selector).dataset.state), root);
+
+/**
+ * The measured triangles and draw calls (of a step or of the frames of its run) against the budget
+ * of the level: the stable's own limit plus the planned calls of the horses that stand in it.
+ */
+function expectWithinBudget(label, values, state, level) {
+  expect(values.triangles, `${label} triangles`).toBeLessThanOrEqual(
+    STABLE_LIMITS[level].triangles,
+  );
+  const planned = horseLoad(
+    stableHorses({
+      level,
+      boxes: Object.entries(state.scene.horses).map(([box, h]) => ({
+        box: Number(box),
+        size: h.size,
+      })),
+      focusBox: state.box,
+    }),
+  );
+  expect(values.calls, `${label} draw calls`).toBeLessThanOrEqual(
+    STABLE_LIMITS[level].drawCalls + planned.drawCalls,
+  );
+}
 
 /** Waits until the page shows the step and reports it as settled; returns its state. */
 async function arrived(page, step) {
@@ -148,27 +168,14 @@ for (const level of LEVELS) {
       for (const key of ['fps', 'frameMs', 'calls', 'triangles', 'estimateMB', 'arenaMB']) {
         expect(m[key], `${step} ${key}`).toBeGreaterThan(0);
       }
-      expect(m.triangles, `${step} triangles`).toBeLessThanOrEqual(STABLE_LIMITS[level].triangles);
-      // draw calls: the stable's own limit plus the planned calls of the horses that stand in it
-      const planned = horseLoad(
-        stableHorses({
-          level,
-          boxes: Object.entries(state.scene.horses).map(([box, h]) => ({
-            box: Number(box),
-            size: h.size,
-          })),
-          focusBox: state.box,
-        }),
-      );
-      expect(m.calls, `${step} draw calls`).toBeLessThanOrEqual(
-        STABLE_LIMITS[level].drawCalls + planned.drawCalls,
-      );
+      expectWithinBudget(step, m, state, level);
       expect(m.estimateMB, `${step} memory`).toBeLessThanOrEqual(m.arenaMB);
       // the grooming and the runs report the frames while they played, too (the heaviest ones)
       if (RUN_FRAME_STEPS.includes(step)) {
         expect(m.run.fps, `${step} run fps`).toBeGreaterThan(0);
         expect(m.run.calls, `${step} run draw calls`).toBeGreaterThan(0);
         expect(m.run.triangles, `${step} run triangles`).toBeGreaterThan(0);
+        expectWithinBudget(`${step} run`, m.run, state, level);
       }
       await expect(page.locator('[data-hud="harness-metrics"]')).toContainText(step);
       if (step === 'close-2') {
@@ -186,6 +193,12 @@ for (const level of LEVELS) {
       await page.evaluate(() => document.dispatchEvent(new Event('zhf-harness-next')));
       await arrived(page, step);
       await stateWhere(page, step, (st) => st.metrics.fps > 0);
+      // every step of the tour stays within the budget, also the ones that are not looked at one by one
+      const state = await readState(page);
+      expectWithinBudget(step, state.metrics, state, level);
+      if (RUN_FRAME_STEPS.includes(step)) {
+        expectWithinBudget(`${step} run`, state.metrics.run, state, level);
+      }
     }
     // after the last step the tour starts again: the page lists the values of the round
     await page.evaluate(() => document.dispatchEvent(new Event('zhf-harness-next')));
@@ -211,7 +224,7 @@ for (const level of LEVELS) {
     await expect(page.locator('[data-hud="fps"]')).toContainText('fps');
     expect(watch.errors).toEqual([]);
     expect(watch.forbidden).toEqual([]);
-    const known = [...KNOWN_BROWSER_WARNINGS, DRIVER_READBACK_WARNING];
+    const known = KNOWN_BROWSER_WARNINGS;
     expect(watch.warnings.filter((w) => !known.some((re) => re.test(w)))).toEqual([]);
   });
 }

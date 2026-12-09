@@ -6,6 +6,7 @@
 // Only what a unit test cannot prove stays here: real pixels, layout, input devices, GPU memory,
 // several screens end to end and saving across a reload. Each test says why.
 import { expect, test } from '@playwright/test';
+import { freshGrooming } from '../../src/domain/stable/horse-record.js';
 import { contrastRatio } from '../support/color.js';
 import {
   NAMED,
@@ -70,6 +71,25 @@ const fullSave = ({ settings = {} } = {}) => ({
 const singleSave = (settings = {}) => ({
   ...NAMED,
   settings: { lang: 'en', stableHelpSeen: true, ...settings },
+});
+
+/** One horse in box 1 with all four needs open (hungry, thirsty, sweaty, dirty) in a dirty box. */
+const needySave = () => ({
+  version: 2,
+  stable: {
+    horses: {
+      1: {
+        name: 'Blitz',
+        needs: { hunger: true, thirst: true, sweaty: true, grooming: freshGrooming() },
+        boxState: 'dirty',
+      },
+    },
+    selectedBox: 1,
+    caredCount: 0,
+    metBoxes: [],
+    nameAnswered: true,
+  },
+  settings: { lang: 'en', stableHelpSeen: true },
 });
 
 // --- helpers -----------------------------------------------------------------------------------
@@ -444,8 +464,10 @@ test.describe('the close view', () => {
   // Browser only: computed styles of the real cascade (no running animation, nothing red). The
   // texts without "!" are proven by i18n/stable.test.js, the need symbols by stable-hud.test.js.
   test('nothing red, no animation', async ({ page }) => {
-    await openStable(page, { save: singleSave() });
+    // the horse has every need open, so the need symbols are in the page when the colours are read
+    await openStable(page, { save: needySave() });
     await openClose(page, 1);
+    await expect(page.locator('.stable-needs [data-need]')).toHaveCount(4);
     const problems = await page.evaluate(() => {
       const out = [];
       for (const el of document.querySelectorAll('.stable-root *')) {
@@ -499,9 +521,9 @@ test.describe('the close view', () => {
     const checkAll = async (label) => {
       for (const b of (await snap(page)).buttons) {
         // the choice buttons of the editor have the global settings style (checked there)
-        if (/^(coat|marking)-/.test(b.id)) continue;
-        // a button of a later ticket may carry no stable button attribute: only look at the ones with it
-        if ((await page.locator(`[data-stable-button="${b.id}"]`).count()) === 0) continue;
+        if (/^(coat|marking|size)-/.test(b.id)) continue;
+        // every button of the snapshot has its stable button attribute exactly once
+        expect(await page.locator(`[data-stable-button="${b.id}"]`).count(), b.id).toBe(1);
         const look = await style(b.id);
         if (!look.text) continue; // the arrows have a symbol only
         expect(

@@ -21,9 +21,6 @@ import {
 
 test.use({ viewport: { width: 640, height: 400 } });
 
-// Chromium's driver note about pixel readback (a stall of the GPU) is no message of the game.
-const DRIVER_READBACK_WARNING = /GL Driver Message.*GPU stall due to ReadPixels/;
-
 // Shader programs of the stable before STA-025a, on every level, as the app counts them
 // (docs/specs/pferdestall/STA-025-messwerte.md, "Ausgangswerte": 13 in the scratch renderer, which
 // has one program more than the app, 12 in the app): "low" keeps them, "medium" and "high" may add
@@ -116,7 +113,7 @@ test.describe('stable texture files (STA-025a)', () => {
       expect(watch.errors).toEqual([]);
       expect(watch.forbidden).toEqual([]);
       // the console stays quiet: no warning besides the known ones of the browser, no log line
-      const known = [...KNOWN_BROWSER_WARNINGS, DRIVER_READBACK_WARNING];
+      const known = KNOWN_BROWSER_WARNINGS;
       expect(watch.warnings.filter((w) => !known.some((re) => re.test(w)))).toEqual([]);
       expect(watch.logs).toEqual([]);
     });

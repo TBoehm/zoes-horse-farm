@@ -510,20 +510,20 @@ Stand 2026-12-06, Umsetzung STA-013a (Medium und kleiner, blockieren nicht):
 - Nahansicht bei 568 × 320: die Ohren von Pony und Fuchs liegen knapp unter dem oberen Rand (Wert im
   Anhang der Mini-Spec), weil die obere Leiste (Zurück, Name) von STA-016a noch nicht in den Test-Bereichen ist. Für
   STA-016a: freier Bereich bei closeShot inklusive der oberen Leiste.
-- Schmutz und Schweiß beim Pferd in Box 2 sind auf der Tour nur schwach zu sehen (dunklerer
+- ~~Schmutz und Schweiß beim Pferd in Box 2 sind auf der Tour nur schwach zu sehen (dunklerer
   Braunton an Rumpf und Hals). Für STA-010 und Zoes Geräteprüfung vormerken; ein hellerer Fellton im
-  Beispiel (grau, Palomino) würde es auf der Prüf-Seite leichter erkennbar machen.
+  Beispiel (grau, Palomino) würde es auf der Prüf-Seite leichter erkennbar machen.~~ erledigt 2026-12-09 (Nachweis: `render-harness.test.js` „gives the dirty and sweaty horse of box 2 a light coat“: Box 2 hat jetzt den hellen Palomino, der Fuchs steht in Box 7; ob es am Gerät gut zu sehen ist, beurteilt Zoe).
 - ~~Das Streicheln-Ziel (`pet`) ist ein fester Punkt im Ruhe-Raum (PET_REST_POINT in
   stable-horses.js); ein Test belegt, dass er in der Zone neckShoulder liegt, die Lage auf der
   Körperoberfläche ist nicht geprüft (STA-016a platziert dort die Hand).~~ erledigt 2026-12-09
   (Nachweis: stable-horses.test.js „keeps the pet rest point 0 to 4 cm from the skin of the horse /
   pony“; der Punkt wurde dafür von (0,26; 1,32; 0,70) auf (0,24; 1,32; 0,69) gelegt)
-- Die Prüf-Seite speichert die gewählte Grafikstufe als manuelle Stufe (render-harness.js, im Kopf
-  beschrieben); nach einer Geräteprüfung muss „Automatisch" neu gewählt werden.
+- ~~Die Prüf-Seite speichert die gewählte Grafikstufe als manuelle Stufe (render-harness.js, im Kopf
+  beschrieben); nach einer Geräteprüfung muss „Automatisch" neu gewählt werden.~~ erledigt 2026-12-09 (Nachweis: `render-harness-screen.test.js` „restores the graphics setting from before when the page is left“, beide Fälle: Automatik an und manuelle Stufe; der Kopfkommentar von `render-harness.js` ist angepasst).
 - Optik (Schatten-Fleck, Lichtlage, Größe von Pferd im Bild) ist nur an Bildern der Tour auf
   SwiftShader gesehen; die Abnahme macht Zoe am echten Gerät.
-- Die Prüf-Seite erzeugt beim Fotografieren eine Chromium-Treibermeldung („GPU stall due to
-  ReadPixels"); der Smoke-Test filtert sie lokal, tests/smoke/helpers.js blieb unverändert.
+- ~~Die Prüf-Seite erzeugt beim Fotografieren eine Chromium-Treibermeldung („GPU stall due to
+  ReadPixels"); der Smoke-Test filtert sie lokal, tests/smoke/helpers.js blieb unverändert.~~ erledigt 2026-12-09 (Nachweis: das Muster steht in `KNOWN_BROWSER_WARNINGS` in `tests/smoke/helpers.js`; die lokalen Filter in `stable-harness.spec.js` und `stable-assets.spec.js` sind entfernt).
 
 Review-Runde 3 (2026-12-06), offene blocker/major – Koordinator-Entscheid 2026-12-06 (Regel der
 Prüfschleife: höchstens 3 Runden):
@@ -548,8 +548,8 @@ Review-Runde 3 (2026-12-06), nicht blockierende Befunde:
   colour of the roster to the horse material (grey is not bay)“ liest `uBase` am echten Pferd)
 - medium (standards): Der Smoke stable-harness.spec.js prüft die ausgeblendete Vorderwand der Tour
   nicht (data-state ohne `front`); belegt ist sie nur über stable-scene.test.js (S2).
-- minor (standards): Die Prüf-Seite schreibt ihren Zustand in jedem Bild nach der Ankunft neu
-  (render-harness.js), das senkt die gemessene Bildrate.
+- ~~minor (standards): Die Prüf-Seite schreibt ihren Zustand in jedem Bild nach der Ankunft neu
+  (render-harness.js), das senkt die gemessene Bildrate.~~ erledigt 2026-12-09 (Nachweis: `render-harness-screen.test.js` „writes its state on a beat and reads the world boxes of the horses once per step“: nach der Ankunft wird der Zustand nur noch im Takt von 0,15 s geschrieben).
 - ~~minor (standards): `cancel()` eines alten Satteln-Griffs bricht auch ein neueres Satteln derselben
   Box ab (sequences.js).~~ erledigt 2026-12-09 (Nachweis: sequences.test.js „a stale cancel handle
   does not cancel a newer saddling of the same box“)
@@ -557,7 +557,7 @@ Review-Runde 3 (2026-12-06), nicht blockierende Befunde:
   erledigt 2026-12-09 (Nachweis: stable-camera.test.js X2, siehe oben)
 - minor (visual): Bei 568 × 320 sind Pferd, Krippe und Tränke in der Nahansicht sehr klein; für
   STA-016a mit dem echten freien Bereich prüfen (weniger Button-Reihen oder Spalte im Querformat).
-- nitpick (visual): Die Bildraten-Anzeige der Prüf-Seite ist in der ersten Sekunde leer.
+- ~~nitpick (visual): Die Bildraten-Anzeige der Prüf-Seite ist in der ersten Sekunde leer.~~ erledigt 2026-12-09 (Nachweis: `render-harness-screen.test.js` „shows a dash in the frame-rate display before the first rate is measured“).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 4, 5, 6, 9, 10, 12, 15, 19, 20, 21, 22, 27, 28, 32,

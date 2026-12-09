@@ -6,6 +6,7 @@ import {
   createMoveInHorse,
   createStartHorse,
   freshGrooming,
+  groomingAfterTools,
   hasOpenNeeds,
   NEEDS,
   openNeeds,
@@ -43,6 +44,27 @@ describe('freshGrooming', () => {
     a.curry.croup = 2;
     expect(freshGrooming().curry.croup).toBe(0);
     expect(freshGrooming()).not.toBe(freshGrooming());
+  });
+});
+
+describe('groomingAfterTools', () => {
+  it('has all strokes in the spots of the first n tools and none in the others', () => {
+    const g = groomingAfterTools(2, 3);
+    for (const [index, tool] of TOOLS.entries()) {
+      for (const spot of TOOL_SPOTS[tool])
+        expect(g[tool][spot], `${tool} ${spot}`).toBe(index < 2 ? 3 : 0);
+    }
+  });
+
+  it('is fresh for 0 (or fewer) tools and complete for all (or more) tools', () => {
+    expect(groomingAfterTools(0, 3)).toEqual(freshGrooming());
+    expect(groomingAfterTools(-4, 3)).toEqual(freshGrooming());
+    const all = groomingAfterTools(TOOLS.length + 5, 3);
+    for (const tool of TOOLS) for (const spot of TOOL_SPOTS[tool]) expect(all[tool][spot]).toBe(3);
+  });
+
+  it('returns a new object each time', () => {
+    expect(groomingAfterTools(1, 3)).not.toBe(groomingAfterTools(1, 3));
   });
 });
 

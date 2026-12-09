@@ -465,10 +465,10 @@ Gemessene Zahlen stehen im PR.
   `src/adapters/view3d/stable/sequences.test.js` und `stable-camera.test.js` (nicht von diesem
   Ticket berührt); dem Branch fehlt der Basis-Commit 8f4735c (testTimeout 30 s), kommt mit dem
   Merge der Basis.
-- (minor, Code) Der Smoke „T3" prüft Box 3 nur teilweise: nur Auswahl „Box", nur rechter und
-  unterer Rand, keine Überlappung und keine freie Einstreu; „Nach dem Ritt" für Box 3 fehlt.
-- (minor, Code und Standards) Mini-Spec Entscheidung 3 nennt `queueMicrotask`; `box.js` nutzt
-  einen aufsteigenden `pointerdown`-Listener am Slot.
+- ~~(minor, Code) Der Smoke „T3" prüft Box 3 nur teilweise: nur Auswahl „Box", nur rechter und
+  unterer Rand, keine Überlappung und keine freie Einstreu; „Nach dem Ritt" für Box 3 fehlt.~~ erledigt 2026-12-09 (Nachweis: `stable-box-after-ride.spec.js` T3: dieselben Prüfungen (alle Ränder, keine Überlappung, Einstreu frei) für „Box“ und „Nach dem Ritt“, bei Box 1 und bei Box 3).
+- ~~(minor, Code und Standards) Mini-Spec Entscheidung 3 nennt `queueMicrotask`; `box.js` nutzt
+  einen aufsteigenden `pointerdown`-Listener am Slot.~~ erledigt 2026-12-09 (Nachweis: Mini-Spec `docs/specs/pferdestall/STA-020-box-nach-dem-ritt.md`, Entscheidung 3, nennt jetzt den aufsteigenden `pointerdown`-Listener am Slot wie `box.js`).
 - ~~(minor, Standards) Testname „dispose without a run only turns the water off" in
   `after-ride.test.js` behauptet mehr, als er prüft (nur: wirft nicht).~~ erledigt 2026-12-09 (Nachweis: `after-ride.test.js` „dispose without a run turns the water off and cancels nothing“).
 - (minor, Optik) Auf dem gewählten „Ausmisten" läuft die Beschriftung ebenso in den inneren Ring
