@@ -107,11 +107,11 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
   Nachweis: `view3d/horse/jump-clearance.test.js` (Grenze 1 cm außer an der nahen Zonenkante, dort 5 cm). Stand: teilweise, gleiche Restpunkte wie AK 1.
 - [ ] Bei nahem Absprung (0,3-0,7 m, bis zur Zonenkante) durchdringt das vordere Bein die Stange
   im Absprung nicht, auch beim Kreuz 0,45 m im Trab (Regel 23).
-  Nachweis (geplant): `pole-clearance.test.js`. Stand: nicht erfüllt, siehe Offene Punkte.
+  Nachweis (geplant): `pole-clearance.test.js`. Stand 2026-12-09: nicht erfüllt, siehe Offene Punkte (Schrittanpassung versucht, kippt `knock.test.js`).
 - [ ] Beim Abwurf kommt kein Durchdringen einer stehenden Stange hinzu, das der saubere Sprung vom
   selben Absprung nicht hat; beim Oxer mit Berührung der hinteren Stange laufen die Vorderhufe nicht
   durch die stehende vordere (Regel 23).
-  Stand: nicht bearbeitet (Abbruch an AK 1/3, siehe Offene Punkte).
+  Nachweis: `view3d/horse/knock-clearance.test.js` (Steilsprung 0,7/0,85 m, Kreuz 0,45 m im Trab und Galopp, Pferd und Pony). Stand 2026-12-09: für Steilsprung und Kreuz erfüllt; Oxer offen (siehe Offene Punkte).
 - [ ] Oxer mit Hinterkontakt auf der vorderen Stange: kein Hinterfessel in der stehenden hinteren
   Stange (auch bei 8 m/s); schnelle Hinterkontakt-Abwürfe (7-8 m/s) schwingen die Hinterhufe nicht
   zurück-vor-zurück (Hufschritt höchstens das 1,15-fache des sauberen Sprungs) (Regeln 23, 24).
@@ -135,7 +135,10 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 
 ## Offene Punkte
 - 2026-12-09, Abbruch an AK 1/3: Die Vorderbeine werden nur in einem sauberen Sprung ab dem Absprung über die Stangen gehoben (Hinterbeine und Schwanz immer frei); hob man sie schon im Anritt, träfen Abwürfe bei nahem Absprung die Stange nicht mehr rechtzeitig (`knock.test.js`, AK 7). Ein Vorderhuf, den der Gang beim Absprung an der nahen Zonenkante (Kreuz 0,45 m im Trab ab etwa 0,62 m, Steilsprung/Oxer bei hohem Tempo) schon unter der Stange aufgesetzt hat, muss im Absprung durch die Stange nach oben. Das lässt sich in der Beinhaltung nicht lösen; es braucht eine Änderung des Gangs vor dem Absprung (Aufsetzpunkte der Vorderhufe in einem Fenster um die Stange meiden, `legs.js`/`gaits.js`) oder des Absprungabstands. Ein Versuch mit Vorlauf, Fenstergröße und Anheben der Absprungposen änderte daran nichts.
-- AK 4 bis 7 sind nicht bearbeitet.
+- 2026-12-09, Schrittanpassung (Auftrag des Koordinators): Recherche und Versuch stehen im Anhang SRT-018 von `docs/specs/springreiten-trainer/architecture.md`. Ergebnis: Die Verkürzung des letzten Schritts der Vorderbeine macht Kreuz 0,45 m (Trab und Galopp) und Steilsprung 0,7 m an der Zonenkante frei, kippt aber `knock.test.js` (Absprung 0,30 m) und `continuity.test.js` (Lösen der Vorderhufe, Oxer 5,8 m/s, letzter Punkt), weil beim Absprung nicht bekannt ist, ob der Sprung abgeworfen wird, und die Gelenke dann an der Geschwindigkeitsgrenze laufen. Deshalb nicht übernommen. Vorschlag: den Abwurf einmal beim Beginn der Annäherung würfeln (ändert die Regel „im sicheren Kern kein Würfeln“) und den Schritt nur bei sauberem Sprung verkürzen; Entscheidung des Product Owners nötig.
+- 2026-12-09, `landMin` 2,5 m an den echten Parcours geprüft: unkritisch (`courses.test.js`).
+- 2026-12-09, AK 4 beim Oxer: Hinterbein und Schwanz laufen bei Abwurf 1-5 cm in die stehende hintere Stange (Landung nur 1,2 m hinter ihr; längere Landung kippt `knock.test.js`).
+- AK 5 bis 7 sind nicht bearbeitet (AK 6 und 7 hängen an derselben Frage: die Vorderhufe erreichen die Stange nach der Verkürzung nicht rechtzeitig).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 23, 24

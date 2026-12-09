@@ -1380,3 +1380,49 @@ Schwanz immer frei (kleinster Abstand ≥ 0 cm), Vorderbein: in der nahen Zonenh
 Anritt wäre es in 6 von 220 Sprüngen, das ließ aber `knock.test.js` (Abwurf bei nahem Absprung) kippen. Die Hinterbeine allein wurden durch `landMin` 2,0 m gelöst; der Schwanz
 brauchte 2,5 m. Verworfen: Beinposen-Schlüssel für Schwanz und Absprung ändern (keine Wirkung),
 größerer Vorlauf (`lead` 0,25-0,3: mehr Treffer, nicht weniger), größeres Fenster.
+
+### Nachtrag 2026-12-09: Schrittanpassung vor dem Zaun (Versuch, nicht übernommen)
+
+Recherche: In der letzten Galoppsprung-Phase vor dem Absprung stehen die Vorderbeine noch am Boden,
+der Schub der Vorderbeine endet erst mit dem Abfußen des führenden Vorderbeins (Bobbert und
+Santamaría 2005, J Exp Biol 208:249: Fußfolge hinteres äußeres, hinteres inneres, vorderes äußeres,
+vorderes führendes Bein; der Absprung geschieht im letzten Galoppsprung). Reiter verkürzen oder
+verlängern die letzten Galoppsprünge, damit der Absprung zum Zaun passt (Reitlehre,
+„Verkürzen/Verlängern“). Ein Pferd setzt das Vorderbein also nahe, aber nicht unter die Stange.
+
+Versuch: `legs.js` begrenzt, wie weit ein Vorderhuf beim Aufsetzen vor seiner Grundstellung liegen
+darf (Reichweite = Abstand der nächsten stehenden Stange − `keepOff`, Pferd und Pony); die Grenze
+folgt einer näher kommenden Stange sofort und wird nach dem Überqueren mit 3 m/s gelöst, damit kein
+Huf in der Luft ein neues Ziel auf einen Schlag bekommt. Mit `keepOff` 0,6 m sind Kreuz 0,45 m im Trab
+(Absprung an der Zonenkante), Kreuz im Galopp (nahes Viertel der Zone) und Steilsprung 0,7 m bei 5,8
+m/s im ganzen Bereich frei (kleinster Abstand der Vorderbeine +5 bis +9 cm statt -1,6 bis -3,2 cm). Bei
+0,45 m und kleiner bleibt der Vorderhuf in der Stange (-3 bis -4 cm). Bei Absprüngen 0,3 bis 0,6 m
+vor der Stange bleiben aber -4 cm (Kreuz im Galopp, 0,3 m) und -3 cm (Steilsprung, 0,4 m).
+
+Warum nicht übernommen: Es kippt `knock.test.js` (Steilsprung 0,7 m bei 5,8 m/s, Absprung 0,30 m:
+Huf 0,16-0,29 m hinter der Berührung statt höchstens 0,15 m, Pferd und Pony) und
+`continuity.test.js` (Lösen der Vorderhufe, Oxer 0,7 bei 5,8 m/s, letzter Punkt: 0,428 statt
+höchstens 0,41 m je Bild). Ursache: Das Abwurfziel ist beim Absprung noch nicht bekannt (die Sim
+würfelt erst bei der Leertaste, im sicheren Kern gar nicht, getestet in `riding-sim.test.js`), also
+muss der Vorderhuf für den sauberen Sprung weit hinter der Stange stehen, für die Berührung beim
+Abwurf aber an ihr. Die Beingelenke laufen im Absprung mit der erlaubten Höchstgeschwindigkeit
+(0,333 von 0,35 rad je Bild), der zu weit hinten stehende Huf kommt nicht rechtzeitig zur Stange. Je
+Stellgröße geprüft ohne Erfolg: `keepOff` 0,3-0,8 m, untere Grenze der Hufposition, späteres Lösen
+des Hinterschritts, Gangversatz der Berührungsbeine (`slack`), Abwurf-Parameter `minDelay` 0,15-0,2 s,
+`maxTrail` 0,35-0,6 m, `frontLead` 0,1-0,2 m (je nach Wert andere Fälle von `knock.test.js`
+verletzt). Mögliche Lösung für das Folgeticket: Die Sim würfelt den Abwurf einmal beim Beginn der
+Annäherung (die Regel „im sicheren Kern kein Würfeln“ muss dann neu gefasst werden); der View
+verkürzt den Schritt nur, wenn der Sprung sauber bleibt.
+
+Prüfung `landMin` 2,5 m an den echten Parcours: Die Kombinationen (7,3 m von Mitte zu Mitte, Parcours
+5 und Freies Reiten) lassen zwischen der Landung (höchstens 2,6 m hinter der hinteren Stange) und dem fernen
+Rand der Absprungzone des zweiten Sprungs bei 3 bis 8 m/s mindestens 1,78 m (vorher 3,1 m). Alle
+anderen Linien haben verwandte Abstände von 22 m. Wache: `courses.test.js`, „the landing of a clean
+jump fits the related distances“.
+
+Abwurf, stehende Stangen (AK 4): Steilsprung 0,7 und 0,85 m sowie Kreuz 0,45 m (Trab, Galopp): kein
+zusätzliches Durchdringen gegenüber dem sauberen Sprung vom selben Absprung (`knock-clearance.test.js`,
+Pferd und Pony, Absprung vom letzten Punkt bis zur Mitte der fernen Zonenhälfte). Oxer: Hinterbein und
+Schwanz laufen bei der Landung 1-5 cm in die stehende hintere Stange (Landung bei Abwurf nur 1,2 m
+hinter der Stange, `landMinKnocked`; 1,5 und 1,8 m kippen `knock.test.js`, größerer Sicherheitsabstand der Anhebung ohne Wirkung, das Bein kann sich bei so niedrigem Flug nicht
+weiter anziehen).

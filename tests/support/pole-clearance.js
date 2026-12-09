@@ -36,21 +36,26 @@ function segDist(p, a, b) {
 
 /**
  * Rides one jump and returns, per group (front, hind, tail, trunk), the smallest clearance (m) of
- * a mesh vertex to a standing pole of the element (negative: inside) over the frames before a pole
- * falls, and where it happens. Scenario as for rideKnocked; the poles are the upper poles of the
- * element and, with `ground`, its fixed ground pole too.
+ * a mesh vertex to a standing pole of the element (negative: inside) over the frames of the jump
+ * and 30 after it, and where it happens. Scenario as for rideKnocked; the poles are the upper
+ * poles of the element and, with `ground`, its fixed ground pole too. In a jump where a pole falls
+ * the frames before the fall count only; with `standing` the whole jump counts, against the poles
+ * that stay up (the falling pole itself is the one the hooves touch).
  */
 export function measureClearance(scenario) {
   const worst = {};
   for (const g of ['front', 'hind', 'tail', 'trunk']) worst[g] = { v: Infinity, w: '' };
   let fell = false;
+  let fallenRail; // the rail that has fallen (it lies on the ground, no leg touches it any more)
   let jumped = false;
   let after = 0;
   let skin = null;
   let names = null;
   const v = new THREE.Vector3();
   rideKnocked(scenario, ({ horse, sim, events, frame, el }) => {
-    if (events.some((e) => e.type === 'railDown')) fell = true;
+    const down = events.find((e) => e.type === 'railDown');
+    if (down) fell = true;
+    if (down && scenario.standing) fallenRail = down.rail;
     const h = sim.horse;
     horse.object.position.set(h.x, h.y, h.z);
     horse.object.rotation.y = h.heading;
@@ -59,7 +64,11 @@ export function measureClearance(scenario) {
       jumped = true;
       after = 0;
     } else if (jumped) after++;
-    if ((!h.jump && (!jumped || after > AFTER_FRAMES)) || fell) return;
+    if ((!h.jump && (!jumped || after > AFTER_FRAMES)) || (fell && !scenario.standing)) return;
+    // the pole that falls, or has fallen
+    const skip = scenario.standing
+      ? (h.poles?.find((q) => q.falls)?.rail ?? fallenRail)
+      : undefined;
     const body = horse.object.getObjectByName('horse-body');
     if (!skin) {
       skin = body.geometry.attributes.skinIndex.array;
@@ -67,7 +76,7 @@ export function measureClearance(scenario) {
     }
     const g = bakeSkinnedGeometry(body.geometry, body);
     const p = g.attributes.position.array;
-    const poles = polesOf(el).filter((q) => scenario.ground || q.rail >= 0);
+    const poles = polesOf(el).filter((q) => (scenario.ground || q.rail >= 0) && q.rail !== skip);
     for (let i = 0; i < p.length / 3; i++) {
       v.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]).applyMatrix4(body.matrixWorld);
       const l = toLocal(el, v.x, v.z);
