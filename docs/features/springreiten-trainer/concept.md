@@ -297,7 +297,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 23. Bei einem Abwurf MUSS das Pferd die Stange sichtbar berühren: Es springt erkennbar tiefer als
     bei einem sauberen Sprung und streift die Stange mit den Vorder- oder Hinterbeinen. Die Stange
     MUSS erst im Moment dieser Berührung fallen, nie während das Pferd sichtbar darüber schwebt. Bei
-    einem sauberen Sprung bleibt alles wie bisher. Bei einem Abwurf MUSS die Stange sichtbar fallen;
+    einem sauberen Sprung darf kein Bein und kein Schwanz sichtbar durch eine stehende Stange laufen;
+    Beine und Schwanz kommen über die Stangen frei (die Beinhaltung des sauberen Sprungs darf sich
+    dafür ändern; geändert am 2026-12-09, Entscheidung des Product Owners). Bei einem Abwurf MUSS die Stange sichtbar fallen;
     die Meldung im Spiel sagt es kindgerecht („Stange gefallen!"), damit sie nicht mit einem Sturz
     verwechselt wird. Wann sie wieder aufgebaut wird, regeln die Regeln 26, 27, 29, 31 und 41.
 24. Das Pferd MUSS je Gangart, beim Rückwärtsrichten und beim Sprung (Absprung, Flug, Landung)

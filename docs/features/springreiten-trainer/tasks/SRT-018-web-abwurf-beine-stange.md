@@ -1,7 +1,7 @@
 ---
 id: SRT-018
 title: Beine durchdringen stehende Stangen – Landung, nahe Absprünge, Schwanz
-status: draft
+status: in-progress
 platform: web
 feature: docs/features/springreiten-trainer/concept.md
 priority: p2
@@ -135,7 +135,7 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 - [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
 - [x] Ziel-Plattform gesetzt
 - [x] Betroffene Produkt-Plattformen benannt
-- [ ] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand (offen: Regel 23 sagt „Bei einem sauberen Sprung bleibt alles wie bisher“; dieses Ticket ändert die Beinhaltung des sauberen Sprungs bewusst. Regel 23 per plan-feature-Ablauf anpassen: ein sauberer Sprung darf nicht sichtbar durch stehende Stangen laufen; danach Review und Status ready-for-dev)
+- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand (Regel 23 am 2026-12-09 angepasst: ein sauberer Sprung darf nicht sichtbar durch stehende Stangen laufen; Entscheidung des Product Owners, Konflikt kein Blocker; Status war ready-for-dev, jetzt in-progress)
 - [x] Akzeptanzkriterien einzeln prüfbar
 - [x] Abhängigkeiten benannt, passend zu depends_on
 - [x] Aufwand geschätzt
