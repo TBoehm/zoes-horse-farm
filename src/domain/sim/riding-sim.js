@@ -29,6 +29,7 @@ import {
   gaitAllows,
   jumpPhase,
   landingDistance,
+  nearbyPoles,
   railLayout,
   selfMinSpeed,
   takeoffRisk,
@@ -90,6 +91,7 @@ export function createRidingSim({
     hop: null,
     refusal: null,
     turnRate: 0,
+    poles: [],
   };
 
   let settling = false;
@@ -127,6 +129,7 @@ export function createRidingSim({
     locks.clear();
     jump = null;
     approach = computeApproach();
+    syncPoles();
   }
 
   function reset({ x = 0, z = 0, heading = 0, speed = 0, gallop = false } = {}) {
@@ -142,6 +145,7 @@ export function createRidingSim({
       hop: null,
       refusal: null,
       turnRate: 0,
+      poles: [],
     });
     settling = false;
     control.backHold = 0;
@@ -157,6 +161,7 @@ export function createRidingSim({
     locks.clear();
     armed.clear();
     approach = computeApproach();
+    syncPoles();
   }
 
   function rebuild(elementId) {
@@ -285,7 +290,7 @@ export function createRidingSim({
     // T.jump.contact) reach it.
     const contact = fallRail >= 0 ? contactGroup(info.distance, zone) : null;
     const u0 = toLocal(el, horse.x, horse.z).along * info.dir;
-    const uEnd = (el.spread || 0) / 2 + landingDistance(el, info.distance, T);
+    const uEnd = (el.spread || 0) / 2 + landingDistance(el, info.distance, T, fallRail >= 0);
     const crossings = railLayout(el).map((r) => ({
       rail: r.rail,
       u: r.along * info.dir,
@@ -327,6 +332,17 @@ export function createRidingSim({
     horse.turnRate = 0;
     events.push({ type: 'takeoff', elementId: el.id, dir: info.dir, self, risk });
     syncJumpView(0);
+  }
+
+  // The poles around the horse that still stand, for the view (rule 23): while a jump runs, the
+  // pole that falls is marked (`falls`), because the touching hooves must reach it.
+  function syncPoles() {
+    horse.poles = nearbyPoles(elements, horse, (id, rail) => rails.get(id)?.[rail] === true, T).map(
+      (p) => ({
+        ...p,
+        falls: !!jump && jump.el.id === p.elementId && jump.falling?.rail === p.rail,
+      }),
+    );
   }
 
   // `u`: front point along the jump direction (for the offset of the hooves after the fall)
@@ -734,6 +750,7 @@ export function createRidingSim({
       for (let i = 0; i < n; i++) substep(total / n, inp, events);
     }
     approach = computeApproach();
+    syncPoles();
     return events;
   }
 

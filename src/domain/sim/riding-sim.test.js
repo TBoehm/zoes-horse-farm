@@ -49,6 +49,7 @@ describe('Contract', () => {
     sim.reset({ x: 0, z: -10, heading: 0 });
     expect(Object.keys(sim.horse).sort()).toEqual(
       [
+        'poles',
         'x',
         'z',
         'heading',
@@ -1763,5 +1764,67 @@ describe('Rein-back (rules 8, 9, 24)', () => {
         },
       },
     );
+  });
+});
+
+describe('Standing poles announced to the view (rule 23, SRT-018)', () => {
+  /** The `poles` of horse.jump at every step of a jump: [{ along, top, rail }] per frame. */
+  function polesDuring(el, rng) {
+    const sim = makeSim([el], { rng });
+    const z = zoneForElement(el, 5.8, TUNING);
+    placeBefore(sim, el, z.reach - 0.05, { speed: 5.8, gallop: true });
+    const frames = [];
+    const events = [];
+    let taken = false;
+    drive(sim, () => ({ gallop: true, jump: !taken }), {
+      maxT: 8,
+      onStep: (s, ev) => {
+        events.push(...ev);
+        if (s.horse.jump) taken = true;
+        if (s.horse.jump) frames.push({ poles: s.horse.poles });
+      },
+    });
+    return { frames, events };
+  }
+
+  it('lists the upper poles with their position ahead of the horse and their top', () => {
+    const el = makeElement('oxer', 0.7, { id: 'o', spread: 0.7 });
+    const { frames } = polesDuring(el, () => 0.999);
+    expect(frames.length).toBeGreaterThan(10);
+    const first = frames[0].poles;
+    expect(first).toHaveLength(2);
+    for (const p of first) expect(p.top).toBeCloseTo(0.7, 5);
+    // the rails are 0.7 m apart, the nearer one is closer ahead
+    expect(first[1].along - first[0].along).toBeCloseTo(0.7, 5);
+    expect(first[0].along).toBeGreaterThan(0.3);
+    // while the horse moves on, the poles come closer and pass behind it
+    const rail0 = (f) => f.poles.find((p) => p.rail === 0);
+    expect(rail0(frames.findLast((f) => rail0(f))).along).toBeLessThan(-1);
+    for (let i = 1; i < frames.length; i++) {
+      if (rail0(frames[i]) && rail0(frames[i - 1]))
+        expect(rail0(frames[i]).along).toBeLessThan(rail0(frames[i - 1]).along);
+    }
+  });
+
+  it('the poles are listed in the approach too, before the jump starts', () => {
+    const el = makeElement('cross', 0.45, { id: 'c' });
+    const sim = makeSim([el], { rng: () => 0.999 });
+    placeBefore(sim, el, 3, { speed: S.trotMax });
+    sim.step(DT, {});
+    expect(sim.horse.jump).toBeNull();
+    expect(sim.horse.poles).toHaveLength(1);
+    expect(sim.horse.poles[0].along).toBeGreaterThan(2.5);
+    expect(sim.horse.poles[0].along).toBeLessThan(3.1);
+  });
+
+  it('a pole that has fallen is not listed any more, the others stay', () => {
+    const el = makeElement('oxer', 0.7, { id: 'o', spread: 0.7 });
+    const { frames, events } = polesDuring(el, () => 0);
+    expect(ofType(events, 'railDown')).toHaveLength(1);
+    const counts = new Set(frames.map((f) => f.poles.length));
+    expect(counts.has(2)).toBe(true);
+    expect(counts.has(1)).toBe(true);
+    expect(Math.max(...counts)).toBe(2);
+    expect(frames.some((f) => f.poles.some((p) => p.falls))).toBe(true);
   });
 });

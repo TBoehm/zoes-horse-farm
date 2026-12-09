@@ -414,7 +414,18 @@ Vorderbeine, `CONTACT_RELEASE_HIND` 0,2 s für die Hinterbeine (die Gelenke dreh
 (`riding-sim.js` `syncJumpView`: Pole minus Brustpunkt), damit der gehaltene Huf an ihr bleibt.
 `hoofPoint` rechnet die Huf-Position einer Pose rein nach. Nachweis der Kopplung am gerenderten
 Modell: `view3d/horse/knock.test.js` (Hufe am Fall-Frame, auch schräg), `continuity.test.js` ›
-knocked jumps (über `tests/support/knock-helper.js`) und `poses.test.js`. Das Risiko ordentlichen
+knocked jumps (über `tests/support/knock-helper.js`) und `poses.test.js`. Stangen frei halten (Regel 23, SRT-018): Die Sim meldet dem View in `horse.poles` die stehenden
+Stangen der Elemente ringsum (`nearbyPoles` in `jump.js`, `tuning.jump.clearance`): `along` vor
+dem Bezugspunkt in Pferde-Metern (negativ = dahinter), `top`, `rail`, `falls` (die fallende Stange).
+Der View (`poses.js` `clearanceRaise`, `index.js` je Bein) hebt jeden nicht aufgesetzten Huf (Hinterbeine immer, Vorderbeine nur in einem sauberen Sprung ab dem Absprung: ein Abwurf wird erst beim Absprung entschieden, und Vorderbeine, die vorher über die Stange gehoben wurden, erreichen ihre Oberkante nicht rechtzeitig, `knock.test.js`) über
+die Oberkante plus Rand, im Fenster um die Stange, davor um den Weg von `lead` Sekunden länger;
+eine nicht mehr nötige Anhebung geht mit höchstens `CLEARANCE.release` m/s zurück (ein eben
+aufgesetzter Huf sinkt, statt zu fallen). Beine, die die fallende Stange berühren, übergehen
+diese eine. Der Mindest-Landeabstand `flight.landMin` ist für saubere Sprünge 2,5 m (vorher 1,2 m; Abwurf: `landMinKnocked` 1,2 m, die Geometrie der Berührungsmessung): Hinterbeine und
+Schwanz sind dann an der Stange vorbei, bevor der Körper tief ist. Messung: `tests/support/pole-clearance.js`.
+Bekannte Grenze: siehe SRT-018 „Offene Punkte“.
+
+Das Risiko ordentlichen
 Anreitens ist gesenkt (Regel 18, höchstens 8 %): Der sichere Kern ist breiter
 (`jump.safeAngle.base` 12° → 16°, mit der Schwierigkeit schmaler; Anritte bis etwa 14-16° sind
 immer sauber), in `risk` sind `perDistance` 0,4 → 0,2 und `perDegree` 0,02 → 0,012 gesenkt, und
@@ -1357,3 +1368,15 @@ von Hand im Browser.
 - Manueller Wechsel auf `high`: die Prüfung gegen das Budget (`applyQuality` → `fitFor`).
 - Verdrahtung des Hinweises bei niedriger fps (`canHintLowerLevel` → Toast).
 - Die Diagnose-Box existiert ohne `?debug` nicht (Verdrahtung in `main.js` und im Ritt-Bildschirm).
+
+## Anhang SRT-018: Messwerte (Stangenabstand sauberer Sprünge, Pferd)
+
+Abstand jedes Vertex des Skinned Mesh zu den Stangenzylindern (negativ = in der Stange), 60 Bilder
+je Sekunde, 220 Sprünge (22 Elemente und Tempi, 5 Absprungpunkte von der nahen bis zur fernen
+Zonenkante, Pferd und Pony). Vorher (landMin 1,2 m, ohne Anhebung): Hinterbein bis -4,8 cm bei der
+Landung in allen Fällen, Schwanz bis -4,8 cm, Vorderbein bis -4,9 cm. Nachher: Hinterbein und
+Schwanz immer frei (kleinster Abstand ≥ 0 cm), Vorderbein: in der nahen Zonenhälfte weiter bis etwa -4 cm
+(Kreuz im Trab und im Galopp, nahes Viertel der Zone), sonst frei; mit Anheben der Vorderbeine schon im
+Anritt wäre es in 6 von 220 Sprüngen, das ließ aber `knock.test.js` (Abwurf bei nahem Absprung) kippen. Die Hinterbeine allein wurden durch `landMin` 2,0 m gelöst; der Schwanz
+brauchte 2,5 m. Verworfen: Beinposen-Schlüssel für Schwanz und Absprung ändern (keine Wirkung),
+größerer Vorlauf (`lead` 0,25-0,3: mehr Treffer, nicht weniger), größeres Fenster.

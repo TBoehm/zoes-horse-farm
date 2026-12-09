@@ -101,16 +101,21 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
 - [ ] Bei sauberem Sprung (Risiko 0) durchdringt kein Vertex von Beinen und Schwanz die stehenden
   Stangenzylinder um mehr als 1 cm, für Steilsprung 0,7 m, Kreuz 0,45 m (Trab und Galopp) und
   Oxer 0,7/0,7, über die ganze Absprungzone (Messung am gerenderten Modell wie oben) (Regel 23).
+  Nachweis: `view3d/horse/pole-clearance.test.js` (Pferd, Messung am gerenderten Modell), `clearance.test.js` (reine Geometrie), `domain/sim/jump.test.js` und `riding-sim.test.js` (Stangenliste). Stand 2026-12-09: Hinterbeine und Schwanz in der ganzen Zone sowie die Vorderbeine ab dem nahen Zonenteil erfüllt; offen: Kreuz 0,45 m im Trab und einzelne Vorderbein-Fälle genau an der nahen Zonenkante (siehe Offene Punkte). Messwerte: Anhang in `docs/specs/springreiten-trainer/architecture.md`.
 - [ ] Für das Pony gilt dasselbe: `jump-clearance.test.js` prüft die Unterbeine des Ponys mit
   derselben Grenze wie AK 1 statt der vorläufigen 5 cm aus STA-009 (Regel 23).
+  Nachweis: `view3d/horse/jump-clearance.test.js` (Grenze 1 cm außer an der nahen Zonenkante, dort 5 cm). Stand: teilweise, gleiche Restpunkte wie AK 1.
 - [ ] Bei nahem Absprung (0,3-0,7 m, bis zur Zonenkante) durchdringt das vordere Bein die Stange
   im Absprung nicht, auch beim Kreuz 0,45 m im Trab (Regel 23).
+  Nachweis (geplant): `pole-clearance.test.js`. Stand: nicht erfüllt, siehe Offene Punkte.
 - [ ] Beim Abwurf kommt kein Durchdringen einer stehenden Stange hinzu, das der saubere Sprung vom
   selben Absprung nicht hat; beim Oxer mit Berührung der hinteren Stange laufen die Vorderhufe nicht
   durch die stehende vordere (Regel 23).
+  Stand: nicht bearbeitet (Abbruch an AK 1/3, siehe Offene Punkte).
 - [ ] Oxer mit Hinterkontakt auf der vorderen Stange: kein Hinterfessel in der stehenden hinteren
   Stange (auch bei 8 m/s); schnelle Hinterkontakt-Abwürfe (7-8 m/s) schwingen die Hinterhufe nicht
   zurück-vor-zurück (Hufschritt höchstens das 1,15-fache des sauberen Sprungs) (Regeln 23, 24).
+  Stand: nicht bearbeitet.
 - [ ] Bei jedem Abwurf ist eine Berührung zu sehen: Ein Huf des berührenden Beinpaars liegt
   spätestens 4 Bilder (bei 60 Bildern je Sekunde) vor oder nach dem Beginn des Falls höchstens
   0,15 m entlang und 0,1 m in der Höhe neben der Stange. Das gilt für jedes Tempo vom Trab
@@ -118,12 +123,19 @@ Kein neues UI. Nur Bewegung des Pferdes (und gegebenenfalls der Mindest-Landeabs
   Absprungpunkt (auch späte Leertaste) bis zur Reichweite, für Kreuz 0,45 m, Steilsprung 0,7 m und
   0,85 m und Oxer 0,7/0,7, auch für den bekannten Fall Oxer 0,7 bei 8 m/s, 20°, Selbstsprung.
   Bildgenau muss die Berührung nicht sein (Entscheidung des Nutzers 2026-12-05) (Regel 23).
+  Stand: nicht bearbeitet.
 - [ ] Nach einer Vorderberührung bewegen sich die Vorderhufe je Bild höchstens 1,15-mal so schnell
   (relativ zum Pferd) wie im sauberen Sprung vom selben Absprung (Regel 24).
+  Stand: nicht bearbeitet.
 - [ ] Die Hufposition am Fall-Frame (knock.test.js) und die Geschmeidigkeit (continuity.test.js)
   bleiben innerhalb der Grenzen, die die bestehenden Tests setzen, soweit AK 4 und AK 6 sie
   nicht verschärfen; die Wachen „nicht schlechter als gemessen“ werden dann auf die neuen Grenzen
   gesetzt (Regeln 23, 24).
+  Nachweis: `knock.test.js` und `continuity.test.js` laufen unverändert grün (keine Grenze verschoben).
+
+## Offene Punkte
+- 2026-12-09, Abbruch an AK 1/3: Die Vorderbeine werden nur in einem sauberen Sprung ab dem Absprung über die Stangen gehoben (Hinterbeine und Schwanz immer frei); hob man sie schon im Anritt, träfen Abwürfe bei nahem Absprung die Stange nicht mehr rechtzeitig (`knock.test.js`, AK 7). Ein Vorderhuf, den der Gang beim Absprung an der nahen Zonenkante (Kreuz 0,45 m im Trab ab etwa 0,62 m, Steilsprung/Oxer bei hohem Tempo) schon unter der Stange aufgesetzt hat, muss im Absprung durch die Stange nach oben. Das lässt sich in der Beinhaltung nicht lösen; es braucht eine Änderung des Gangs vor dem Absprung (Aufsetzpunkte der Vorderhufe in einem Fenster um die Stange meiden, `legs.js`/`gaits.js`) oder des Absprungabstands. Ein Versuch mit Vorlauf, Fenstergröße und Anheben der Absprungposen änderte daran nichts.
+- AK 4 bis 7 sind nicht bearbeitet.
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 23, 24

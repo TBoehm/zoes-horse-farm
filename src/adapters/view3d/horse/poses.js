@@ -367,3 +367,61 @@ function smooth01(x) {
   const t = clamp(x, 0, 1);
   return t * t * (3 - 2 * t);
 }
+
+// --- Clearance of the standing poles (rule 23, SRT-018) -----------------------------------------
+// A clean jump must not take a leg through a standing pole. The domain announces the poles that
+// still stand (`along` ahead of the reference point, `top`); a hoof that is within the window
+// around a pole is held above its top by `margin`, whatever the pose or the gait puts there, and
+// eased back outside the window. The raise is geometric, so it needs no state of its own; the
+// leg joint limiter of index.js keeps the movement smooth.
+export const CLEARANCE = Object.freeze({
+  // the hoof is held above the pole top by this much (m)
+  margin: 0.08,
+  // the raise is full while the hoof is within this of the pole: behind it / before it (m); before
+  // it the window is longer by what the horse covers in `lead` s, so that the legs, which turn at
+  // a limited speed, start early enough
+  holdBack: 0.3,
+  holdAhead: 0.45,
+  lead: 0.15,
+  // a raise that is not needed any more goes away at most this fast (m/s)
+  release: 4,
+  // and eased out over this much more (m)
+  ease: 0.35,
+  // joint folds that go with a raise of 1 m of the hoof, per pair of legs: [flex, past]
+  fold: Object.freeze({ front: [4, 2], hind: [1.7, 2] }),
+});
+
+/**
+ * How far (m) a hoof at `along` ahead of the reference point and `height` above the ground must
+ * be raised to clear the standing `poles` ([{ along, top, falls }], see the riding sim) at the
+ * horse's `speed` (m/s). Legs that touch the falling pole (`touching`) ignore that one.
+ */
+export function clearanceRaise(along, height, poles, speed = 0, touching = false) {
+  const k = CLEARANCE;
+  const lead = speed * k.lead;
+  let raise = 0;
+  for (const pole of poles) {
+    if (touching && pole.falls) continue;
+    const gap = pole.along - along;
+    const e = gap > 0 ? (gap - k.holdAhead - lead) / (k.ease + lead) : (-gap - k.holdBack) / k.ease;
+    const bump = 1 - smooth01(e);
+    if (bump > 0) raise = Math.max(raise, (pole.top + k.margin - height) * bump);
+  }
+  return raise;
+}
+
+/** Hoof of `leg` for a body frame: leg pose offsets (dz, dy) as in JUMP_KEYS, body pitch, pivot. */
+export function hoofOfBody(
+  leg,
+  dz,
+  dy,
+  pitch,
+  pivot,
+  out = { along: 0, height: 0 },
+  set = HORSE_POSES,
+) {
+  const zb = set.restZ[leg] + dz - pivot;
+  out.height = dy * Math.cos(pitch) - zb * Math.sin(pitch);
+  out.along = pivot + dy * Math.sin(pitch) + zb * Math.cos(pitch) - set.originZ;
+  return out;
+}

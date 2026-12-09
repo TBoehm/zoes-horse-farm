@@ -116,6 +116,9 @@ import {
   POSE_KEYS,
   POSE_SIZE,
   CONTACT_LEGS,
+  CLEARANCE,
+  clearanceRaise,
+  hoofOfBody,
   applyContact,
   createContactState,
   jumpParam,
@@ -446,6 +449,8 @@ export function createHorse(options = {}) {
   const hipPivot = new THREE.Vector3();
   const hipRoll = [0, 0]; // roll of the left and right femur about the hip (rad)
   const v3 = new THREE.Vector3();
+  const hoofTmp = { along: 0, height: 0 };
+  const raiseNow = [0, 0, 0, 0]; // the raise of each hoof over the standing poles (m)
   const down = new THREE.Vector3();
   const rotOut = new Array(5);
   const legLimiters = legBones.map((bones) => bones.map(() => createJointLimiter()));
@@ -941,6 +946,13 @@ export function createHorse(options = {}) {
     }
   }
 
+  // Which legs keep out of the standing poles (rule 23): the hind legs always; the forelegs only in
+  // a jump that is not knocked, because the knocked jump decides at the take-off and the forelegs
+  // that were raised over the pole before it would not reach its top in time (SRT-018).
+  function clearsPoles(leg, state) {
+    return leg >= 2 || (!!state.jump && !state.jump.contact);
+  }
+
   function limitLeg(leg, k, target, dt, planted) {
     const f = planted ? STANCE_LIMIT_FACTOR : 1;
     return limitJoint(
@@ -1188,10 +1200,48 @@ export function createHorse(options = {}) {
       const L = m.legs[leg];
       const planted = L.stance && !L.squaring && W < 0.02 && y <= 1e-3 && leg !== careLeg;
       // gait target in rig space (ground = −y because the integration lifts the object by y)
-      v3.set(legX[leg], -y + L.y, legZ[leg] + L.dz).applyMatrix4(inv);
+      const o = LEG_OFFSET + leg * 4;
+      // The legs keep out of the poles that still stand (rule 23): the hoof of this frame is the
+      // blend of the gait and the pose, and what it needs to clear the poles is added to both. A
+      // planted hoof stays where it is (the legs of a hoof on the ground do not lean into a pole).
+      let target = 0;
+      const poles = state.poles;
+      const contactLeg = !!contactGroup && CONTACT_LEGS[contactGroup].includes(leg);
+      if (
+        poles &&
+        poles.length > 0 &&
+        !contactLeg &&
+        clearsPoles(leg, state) &&
+        (!planted || state.jump)
+      ) {
+        let along = poses.restZ[leg] - poses.originZ + L.dz;
+        let height = L.y;
+        if (W > 1e-3) {
+          const Wj = Math.max(W, 1e-4);
+          const jp = hoofOfBody(
+            leg,
+            pose[o] / Wj,
+            pose[o + 1] / Wj,
+            pose[PI.pitch],
+            pivotZ,
+            hoofTmp,
+            poses,
+          );
+          const wj = contactLeg ? W + (1 - W) * contactState.e : W;
+          along = lerp(along, jp.along, wj);
+          height = lerp(height, y + jp.height, wj);
+        }
+        target = clearanceRaise(along, height, poles, state.speed || 0, contactLeg);
+      }
+      // a raise goes away at a limited speed (a hoof that has just been planted comes down
+      // instead of dropping)
+      // (a leg that touches the falling pole follows its contact at once: it must be at the pole)
+      const raise = (raiseNow[leg] = contactLeg
+        ? target
+        : Math.max(target, raiseNow[leg] - CLEARANCE.release * dt));
+      v3.set(legX[leg], -y + L.y + raise, legZ[leg] + L.dz).applyMatrix4(inv);
       down.set(0, -1, 0).transformDirection(inv);
       const a = angD(down.z, down.y);
-      const o = LEG_OFFSET + leg * 4;
       // The legs at the pole of a knocked jump follow the pose by the contact envelope even while
       // the jump weight of the body is still coming in (a close take-off touches the pole within
       // a few frames); the envelope starts at 0, so nothing pops.
@@ -1199,9 +1249,12 @@ export function createHorse(options = {}) {
         contactGroup && CONTACT_LEGS[contactGroup].includes(leg) ? W + (1 - W) * contactState.e : W;
       const Wn = Math.max(W, 1e-4);
       const hz = lerp(v3.z, rigL.H.z + pose[o] / Wn, Wl);
-      const hy = lerp(v3.y, rigL.H.y + pose[o + 1] / Wn, Wl);
-      const flex = L.flex * (1 - Wl) + (pose[o + 2] / Wn) * Wl;
-      const pastFold = L.past * (1 - Wl) + (pose[o + 3] / Wn) * Wl;
+      const hy = lerp(v3.y, rigL.H.y + pose[o + 1] / Wn + raise, Wl);
+      const fold = CLEARANCE.fold[front ? 'front' : 'hind'];
+      const flex =
+        (L.flex + fold[0] * raise) * (1 - Wl) + (pose[o + 2] / Wn + fold[0] * raise) * Wl;
+      const pastFold =
+        (L.past + fold[1] * raise) * (1 - Wl) + (pose[o + 3] / Wn + fold[1] * raise) * Wl;
       const past = rigL.t4 + a * (1 - 0.7 * Wl) + L.sink * 6 * (1 - Wl) - pastFold;
       if (front) {
         const scap = scapulaSlide(hz - rigL.H.z);
