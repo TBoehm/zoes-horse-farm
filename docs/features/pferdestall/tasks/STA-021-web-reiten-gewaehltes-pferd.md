@@ -348,14 +348,14 @@ Bildschirmfotos kommen nur zusätzlich dazu.
 - [x] Die Ergebnisanzeige zeigt an der bisherigen Stelle den Namen des Pferdes, mit dem der Ritt
   geritten wurde (das gewählte Pferd) (Regel 30, SRT-Regel 35; Nachweis: Unit-Test `courses/screens-flow.test.js` › „names the horse that rode, not the selected one", „without a horse box it names the selected horse").
 - [x] Die Parcours-Auswahl zeigt zu jeder Bestleistung den Namen des Pferdes, mit dem sie geritten
-  wurde (Regel 31; Nachweis: Unit-Test `courses/screens.test.js` › „names the horse of the best result; none without a result").
+  wurde (Regel 31; Nachweis: Unit-Test `courses/screens-flow.test.js` › „names the horse of the best result; none without a result").
 - [x] Es ist immer der aktuelle Name: Wird das Pferd im Stall umbenannt, zeigt die Parcours-Auswahl
   danach bei seinen Bestleistungen den neuen Namen. Ein Vorgabe-Name erscheint in der eingestellten
   Sprache (Regeln 27, 31; Nachweis: Unit-Tests `courses/screens.test.js` „names the horse of the best result: an own name stays, in both languages" und „a horse without an own name shows its default name, which follows the language", `course-catalog.test.js` „shows the current name when the horse was renamed afterwards").
 - [x] Bei einer Bestleistung aus der Zeit vor dem Stall steht der Name des Startpferdes (Regel 31;
   Nachweis: Unit-Test `courses/screens-flow.test.js` › „a best result without a horse box names the start horse").
 - [x] Ein Parcours ohne Bestleistung zeigt keinen Pferdenamen (Regel 31, SRT-Regel 55; Nachweis:
-  Unit-Test `courses/screens.test.js` › „names the horse of the best result; none without a result").
+  Unit-Test `courses/screens-flow.test.js` › „names the horse of the best result; none without a result").
 
 ### Farben, Größen, Texte
 - [x] In der Wahl sind „Freier Modus" und „Parcours" grün, „Zurück" ist hell mit Rahmen. „Freier

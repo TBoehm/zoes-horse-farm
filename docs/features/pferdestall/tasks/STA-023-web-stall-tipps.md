@@ -62,7 +62,7 @@ Datei-Ownership laut Architektur:
 - `tests/smoke/stable-release2.spec.js` (STA-016a, Stand von Release 2): Dieses Ticket entfernt dort
   den letzten Block „kein ?-Button", weil es den ?-Button bringt. Die Blöcke der übrigen Zustände
   haben STA-018 bis STA-020 und STA-022b schon entfernt; die Datei ist danach leer, und dieses
-  Ticket löscht sie (Review-Runde 2 der Umplanung, 2026-12-06).
+  Ticket löscht sie (Review-Runde 2 der Umplanung, 2026-12-06). (Hinweis 2026-12-09: erledigt, Commit 838298a.)
 - Außerhalb des Stall-Bildschirms ändert dieses Ticket die Dateien der Bedienungs-Tipps
   (`controls-help.js`, daraus herausgelöst `help-panel.js`; `help-content.js`; neu
   `help-sections.js`) und die bestehende Smoke-Datei `tests/smoke/help.spec.js`. Diese ändert im

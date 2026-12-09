@@ -149,7 +149,7 @@ Datei-Ownership laut Architektur:
   „Einzugs-Schritt ohne Animation sofort abgeschlossen" und „kein ?-Button". Danach entfernt jedes
   aufhebende Ticket genau seinen Block: STA-018 („Füttern"), STA-019 („Putzen"), STA-020 („Box",
   „Nach dem Ritt"), STA-022b (Einzugs-Schritt), STA-023 (?-Button; danach ist die Datei leer, und
-  STA-023 löscht sie). STA-018 bis STA-020 dürfen das parallel tun, weil jedes nur seinen Block
+  STA-023 löscht sie; Hinweis 2026-12-09: erledigt, gelöscht mit Commit 838298a). STA-018 bis STA-020 dürfen das parallel tun, weil jedes nur seinen Block
   ändert.
 - `appearance-editor.js` legt dieses Ticket an (eine Fassung); danach ändert es nur STA-017.
 - `ride-screen.js` ändert dieses Ticket nicht (Kette: STA-007, STA-008, STA-015, STA-021, STA-022b).
@@ -573,9 +573,14 @@ Nahansicht:
   (Nachweis: Unit-Tests `stable-screen.test.js` („an unavailable selection is greyed out and opens nothing“, je Button), `stable-hud.test.js`, Smoke stable.spec.js „a button that is not available yet has a dashed border“ (berechneter Rahmen, Testhaken stableUnavailable); Gate full grün.)
 - [x] Release 2: Mit dem leeren Inhalt der vier Auswahlen sind „Füttern", „Putzen", „Box" und „Nach
   dem Ritt" im Spiel ausgegraut und öffnen nichts (Regel 6, reduziert bis STA-018 bis STA-020;
-  Nachweis: Smoke stable-release2.spec.js, je Button ein eigener Block).
-  (Nachweis: Smoke stable-release2.spec.js, vier eigene Blöcke „"Feed"/"Groom"/"Box"/"After ride" is
-  greyed out and opens nothing“; Gate full grün.)
+  Nachweis: Unit-Tests `src/adapters/ui/screens/stable/stable-screen.test.js` › the close view › an
+  unavailable selection is greyed out and opens nothing und
+  `src/adapters/ui/screens/stable/stable-hud.test.js` › hudPlan: which buttons each view shows ›
+  close: a selection that reports "not available" is greyed out; pet, looks and ride never).
+  (Hinweis 2026-12-09: Die vier Smoke-Blöcke in `tests/smoke/stable-release2.spec.js` entfielen, als
+  STA-018 bis STA-020 den Zustand aufhoben, die Datei mit STA-023. Den Zustand mit leerem Inhalt gibt
+  es im Spiel nicht mehr; geprüft ist der Mechanismus für eine nicht verfügbare Auswahl, siehe
+  „Offene Punkte“.)
 - [x] Die Pfeil-Buttons und am PC die Pfeiltasten wechseln in der Nahansicht zur Nahansicht des
   nächsten belegten Pferdes in dieser Richtung; freie Boxen werden übersprungen (Regel 6; Nachweis: Unit-Test `stable-screen.test.js`).
   (Nachweis: Unit-Tests `stable-screen.test.js` („the arrows go to the next horse and the name follows“), `stable-flow.test.js` („close view > arrow jumps to the next occupied horse in the direction“), `stable-hud.test.js`; Gate full grün.)
@@ -704,9 +709,13 @@ Größen und Farben:
   (Nachweis: Unit-Test stable-layout.test.js und stable-hud.test.js, Smoke stable.spec.js bei 568 ×
   320; Gate full grün.)
 - [x] Release 2: Mit dem leeren Inhalt der Stall-Tipps zeigt der Stall keinen ?-Button (Regel 37,
-  reduziert bis STA-023; Nachweis: Smoke stable-release2.spec.js).
-  (Nachweis: Smoke stable-release2.spec.js „there is no "?" button in the aisle and the close view;
-  its place stays free“; Gate full grün.)
+  reduziert bis STA-023; Nachweis: Unit-Test `src/adapters/ui/screens/stable/stable-hud.test.js` ›
+  createStableHud › the place of "?" exists in the aisle and the close view only).
+  (Hinweis 2026-12-09: Der Smoke-Block „there is no "?" button in the aisle and the close view; its
+  place stays free“ in `tests/smoke/stable-release2.spec.js` entfiel mit STA-023, die Datei wurde
+  gelöscht. Den ?-Button mit Inhalt prüft heute `tests/smoke/stable-help.spec.js` › the "?" button ›
+  H8, H15: the "?" in the aisle and the close view is free; "Got it" returns to the same view and
+  box; den Zustand ohne Inhalt gibt es nicht mehr, siehe „Offene Punkte“.)
 - [x] Der Bildschirm ruft die festen Schnittstellen von `stable-help.js` auf, damit STA-023 nur diese
   Datei füllt: `mountButton(slot)` einmal mit dem frei gehaltenen Platz des ?-Buttons, `open(slot)`
   in der Ansicht `help` mit dem Platz für die Tipps, `close()` und Leeren des Platzes beim
@@ -815,10 +824,13 @@ Prüfzugang für den Einzugs-Schritt:
   (Nachweis: Unit-Tests `stable-screen.test.js` („a met condition with a free box moves a horse in with the defaults and opens the editor“), stable-flow.test.js (Editor für die Box des Einzugs), `stable-service.test.js` („moveIn gives the box its default horse in the basic state“); Gate full grün.)
 - [x] Release 2: Der Einzugs-Schritt wird mit dem leeren bzw. von STA-022a gefüllten Inhalt des
   Einzugs ohne Animation sofort abgeschlossen; es erscheint kein Text des Einzugs (Regel 26,
-  reduziert bis STA-022b; Nachweis: Smoke stable-release2.spec.js über den Testhaken für den
-  Einstieg).
-  (Nachweis: Smoke stable-release2.spec.js „the move-in step ends at once: no animation, no text,
-  the editor follows“; Gate full grün.)
+  reduziert bis STA-022b; Nachweis: Unit-Tests `src/adapters/ui/screens/stable/stable-screen.test.js`
+  › the move-in und `src/adapters/ui/screens/stable/move-in.test.js` › move-in: the sequence (release 3)).
+  (Hinweis 2026-12-09: Der Smoke-Block „the move-in step ends at once: no animation, no text, the
+  editor follows“ in `tests/smoke/stable-release2.spec.js` entfiel mit STA-022b, die Datei wurde mit
+  STA-023 gelöscht. Den Einzug als Ablauf mit Text und Freude prüfen heute die genannten Unit-Tests
+  und `tests/smoke/stable-move-in.spec.js` › new horses in the stable and the sequence (STA-022b); den
+  Zustand ohne Animation gibt es nicht mehr, siehe „Offene Punkte“.)
 
 Prüfzugang für Browser-Tests:
 - [x] Mit eingeschalteten Testhaken gibt der Stall an, ob das Spiel gerade eine Bewegung ausführt:
@@ -942,6 +954,14 @@ Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze v
     großen Bildschirmen bricht auch ein kurzer Text um.
   - minor: Die Kontrast-Prüfung überspringt still Buttons ohne Stall-Attribut; ein eigener Button
     dieses Tickets ohne Attribut fiele dort nicht mehr auf.
+
+Nachträge 2026-12-09 (Prüfung der Nachweise):
+- Die drei Release-2-Kriterien („Release 2: …“ ausgegraut, kein ?-Button, Einzug ohne Animation) haben
+  keinen Test des reduzierten Zustands mehr: `tests/smoke/stable-release2.spec.js` ist gelöscht, und
+  STA-018 bis STA-020, STA-022b und STA-023 haben die Zustände im Spiel aufgehoben. Der Mechanismus
+  („nicht verfügbar“ ist ausgegraut und öffnet nichts) ist durch Unit-Tests belegt (siehe oben); der
+  Zustand „alle vier Auswahlen leer“, „kein ?-Button mit leerem Inhalt“ und „Einzug ohne Animation“
+  ist im Endstand nicht mehr erreichbar und wird nicht mehr geprüft.
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 20, 23, 26, 28, 30,

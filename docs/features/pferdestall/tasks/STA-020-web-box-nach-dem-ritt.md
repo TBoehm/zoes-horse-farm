@@ -68,7 +68,7 @@ STA-018, STA-019 und STA-020 (Welle 5) keine Datei. Einzige Ausnahme ist
 `tests/smoke/stable-release2.spec.js` (STA-016a, Stand von Release 2): Dieses Ticket entfernt dort
 genau die Blöcke „Box ausgegraut" und „Nach dem Ritt ausgegraut", weil es diese Zustände aufhebt;
 die übrigen Blöcke bleiben. Da jedes der drei Tickets nur seine eigenen Blöcke entfernt, dürfen sie
-parallel laufen (Review-Runde 2 der Umplanung, 2026-12-06).
+parallel laufen (Review-Runde 2 der Umplanung, 2026-12-06). (Hinweis 2026-12-09: Die Datei ist mit STA-023 gelöscht; die Blöcke sind entfernt.)
 
 ## Ziel
 Das Kind versorgt sein Pferd nach dem Reiten wie im echten Stall, macht die Box wieder schön und
@@ -314,7 +314,7 @@ Gemessene Zahlen stehen im PR.
   weitere Eingabe und ohne Mini-Spiel. Die Dauer liegt im Richtwert von 10 bis 15 Sekunden (Regel
   22; Nachweis: Unit-Tests `tuning.test.js` „the dry walk and the wash last 10 to 15 seconds (rule 22)", `walk-path.test.js` „the dry walk of box %i takes exactly the tuned time (A3)" und „the wash of box %i takes exactly the tuned time (A3)" und `sequences.test.js` „takes the duration of the care time, ends at its place and resolves (A3, T1)"; Smoke „L4, L20" (der Abspritz-Ablauf läuft im echten WebGL von selbst zu Ende)).
 - [x] Beim Trockenführen geht das Pferd im Schritt mit der Kamera durch die Stallgasse und zurück in
-  seine Box (Regel 22; Nachweis: `sequences.test.js` „shows all fronts and opens the door from the start and closes it before the end (A13)" und „keeps the mouth in the cone of the follow camera for at least 80 % of the dry walk and of the wash (L5)" (Trockenführen)).
+  seine Box (Regel 22; Nachweis: `sequences.test.js` „shows all fronts and opens the door from the start and closes it before the end (A13)" und „the mouth stays in the picture of the follow camera (L5)“ › „keeps the mouth of the %s in the picture for at least 80 % of the dry walk and of the wash“ (Trockenführen)).
 - [x] Beim Abspritzen geht das Pferd zum Waschplatz am Ende der Stallgasse und wird mit dem
   Wasserstrahl abgespritzt (Regel 22; Nachweis: `sequences.test.js` „wets the fur from the jet at the horse to 1 at the end and dries it in 25 s (A5)" und „the mouth stays in the picture of the follow camera (L5)"; Smoke „L4, L20" (Abspritzen im echten WebGL ohne Fehler)).
 - [x] Beim Abspritzen ist Wasser zu hören, solange der Wasserstrahl läuft: Das Geräusch beginnt mit
@@ -410,7 +410,7 @@ Gemessene Zahlen stehen im PR.
 ## Offene Punkte
 - Mit available=true zeigt der Stall das Bedürfnis wieder („verschwitzt" und die schmutzige Box: Symbol, Schweiß, schmutzige Einstreu); Anzeige-Regel aus
   R38, Koordinator-Entscheid 2026-12-07. Den Smoke-Block „needs of greyed-out care" in
-  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020.
+  `tests/smoke/stable-release2.spec.js` entfernt das letzte der Tickets STA-018 bis STA-020 (Hinweis 2026-12-09: erledigt; die Datei ist mit STA-023 gelöscht).
 - (aus dem Review von STA-016b, 2026-12-07) Während eines Pflege-Laufs (Waschen, Trockenführen) blendet die Stall-Leiste
   alle Knöpfe aus; bei Touch fehlt dann ein „Zurück". Bei der Umsetzung entscheiden, ob der Lauf einen eigenen
   Abbruch-Knopf bekommt; die Entscheidung steht datiert hier.
