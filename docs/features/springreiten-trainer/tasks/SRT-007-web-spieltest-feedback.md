@@ -75,8 +75,7 @@ Sprung-Meldungen.
   tapping: the joystick still speeds the horse up; Hinweis: auf einem echten Handy erneut
   testen, der ursprüngliche Fehler war nur dort sichtbar)
 - [x] WebGL-Kontextverlust pausiert das Spiel; nach der Wiederherstellung geht es weiter (Regel 4).
-  (Nachweis: tests/smoke/graphics.spec.js › the ride pauses on loss and can go on after the
-  restore; src/adapters/view3d/resilience.test.js › watchContextLoss › reports loss and restore
+  (Nachweis: tests/smoke/graphics.spec.js › the ride pauses on loss and can go on after the restore; src/adapters/ui/screens/ride-screen-rules.test.js › ride screen: lost graphics context (rule 4) (Pausemenü, Hinweis, „Weiter“ aus, Esc ohne Wirkung, „Weiter“ nach der Wiederherstellung); src/adapters/view3d/resilience.test.js › watchContextLoss › reports loss and restore
   and tracks the state / createRestoreWatchdog › fires once when the restore does not arrive in
   time)
 - [x] Manuelle Stufe < 30 fps über 5 s → einmal je Ritt ein Hinweis; Stufe bleibt (Regel 4).
@@ -88,14 +87,11 @@ Sprung-Meldungen.
   sichtbar, ~2×/s aktualisiert, verdeckt keine Bedienelemente (Regeln 4, 44). (Nachweis:
   src/application/settings-schema.test.js, settings-service.test.js › fps display;
   src/adapters/ui/fps-display.test.js › createFpsMeter › reports the average about twice per second;
-  tests/smoke/graphics.spec.js › off by default; the toggle shows fps and level in the ride,
-  updates live and is saved / in free mode, pre-start and course ride it covers no control)
+  src/adapters/ui/settings-screen-rules.test.js › settings screen: fps switch and the build version; src/adapters/ui/screens/ride-screen-rules.test.js › ride screen: fps display (rules 4, 44); tests/smoke/graphics.spec.js › in free mode, pre-start and course ride it covers no control)
 - [x] Die fps-Anzeige zeigt zusätzlich die aktuelle Grafikstufe, bei automatisch gewählter Stufe
   mit „(Auto)" (z. B. „58 fps · Mittel (Auto)", EN „58 fps · Medium (auto)"); sie folgt einem
   Stufenwechsel (Automatik oder Einstellungen) sofort (Regel 4). (Nachweis:
-  src/adapters/ui/fps-display.test.js › formatFpsText; tests/smoke/graphics.spec.js › off by
-  default; the toggle shows fps and level … (Format mit „(auto)", sofortiger Wechsel nach
-  manueller Stufe))
+  src/adapters/ui/fps-display.test.js › formatFpsText; src/adapters/ui/screens/ride-screen-rules.test.js › ride screen: fps display (rules 4, 44) › shows the frame rate and the level, "(auto)" for an automatic level / follows the settings live: a manual level loses "(auto)", the switch hides it at once)
 
 ## Links
 Konzept Regeln 4, 8, 9, 10, 23, 24, 44; SRT-002, SRT-003.

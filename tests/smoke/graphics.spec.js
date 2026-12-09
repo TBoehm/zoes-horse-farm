@@ -2,8 +2,9 @@
 // during a ride, WebGL context loss with its pause and restore, a budget-capped "high" that still
 // renders, the debug box, the fps display. Chromium only. The rules behind them (staged changes,
 // governors, budget fitting, hints, fallbacks) are unit-tested in src/adapters/view3d/ and
-// src/adapters/ui/; these tests only prove that the pieces work together in a real browser. They
-// read the state through `window.__zhfTest`.
+// src/adapters/ui/ (ride-screen.test.js: pause menu and lost-context note, fps display, debug box
+// lines; settings-screen.test.js: the switches); these tests only prove what needs a real browser.
+// They read the state through `window.__zhfTest`.
 import { expect, test } from '@playwright/test';
 import {
   createFinger,
@@ -14,7 +15,6 @@ import {
   rideCourseOne,
   rideState,
   startFreeRide,
-  storeSection,
   waitForRide,
   watchPage,
 } from './helpers.js';
@@ -54,6 +54,8 @@ async function switchLevelInPause(page, value) {
   await page.waitForFunction(() => !window.__zhfTest.ride().paused);
 }
 
+// Why not a unit test: real shader compile and render after a switch in the real three.js engine
+// (a WebGL context), real keyboard input and a picture check across pause, settings and resume.
 test.describe('graphics level switch during a ride (rule 4)', () => {
   test('after changing the level in both directions the ride stays steerable', async ({
     page,
@@ -88,6 +90,8 @@ test.describe('graphics level switch during a ride (rule 4)', () => {
   });
 });
 
+// Why not a unit test: real touch taps and touch drags on the joystick after a real WebGL level
+// switch, and a picture check.
 test.describe('graphics level switch with touch (rule 4)', { tag: '@variant' }, () => {
   // A small window keeps the software renderer fast enough
   test.use({ viewport: { width: 640, height: 360 }, hasTouch: true, isMobile: true });
@@ -156,6 +160,8 @@ test.describe('graphics level switch with touch (rule 4)', { tag: '@variant' }, 
   });
 });
 
+// Why not a unit test: a real context loss and restore of the WebGL renderer (the pause menu, the
+// note and "Continue" off while lost are unit-tested in ride-screen.test.js) and the picture after it.
 test.describe('WebGL context loss (rule 4)', () => {
   test('the ride pauses on loss and can go on after the restore', async ({ page, browserName }) => {
     const watch = watchPage(page);
@@ -167,18 +173,10 @@ test.describe('WebGL context loss (rule 4)', () => {
     expect(await page.evaluate(() => window.__zhfTest.loseContext())).toBe(true);
     await page.waitForFunction(() => window.__zhfTest.ride().contextLost);
     expect((await rideState(page)).paused).toBe(true);
-    await expect(page.locator('[data-overlay="pause"]')).toBeVisible();
-    await expect(page.locator('[data-note="graphics-lost"]')).toBeVisible();
-    // there is no going on without a picture: Continue is off and Esc does nothing
-    await expect(page.locator('[data-action="resume"]')).toBeDisabled();
-    await page.keyboard.press('Escape');
-    expect((await rideState(page)).paused).toBe(true);
 
     // the browser gives the memory back: the note goes, the ride can be continued
     expect(await page.evaluate(() => window.__zhfTest.restoreContext())).toBe(true);
     await page.waitForFunction(() => !window.__zhfTest.ride().contextLost);
-    await expect(page.locator('[data-note="graphics-lost"]')).toBeHidden();
-    await expect(page.locator('[data-action="resume"]')).toBeEnabled();
     await page.locator('[data-action="resume"]').click();
     await page.waitForFunction(() => !window.__zhfTest.ride().paused);
 
@@ -189,6 +187,9 @@ test.describe('WebGL context loss (rule 4)', () => {
   });
 });
 
+// Why not a unit test: the pixel ratio the real renderer applies at a device pixel ratio of 2 and the
+// engine's real diagnostics line (the fitting rules and the line format are unit-tested in
+// quality.test.js and debug-display.test.js), and the ride renders at "high".
 test.describe('GPU memory budget (rule 4)', () => {
   // A device pixel ratio of 2 gives the level's pixel ratio something to cap. A small window
   // keeps the frames of the software renderer short: a frame of "high" takes more than a second
@@ -220,10 +221,14 @@ test.describe('GPU memory budget (rule 4)', () => {
   });
 });
 
+// Why not a unit test: the lines come from the real engine diagnostics (GPU, canvas, texture size,
+// context counts after a real loss) and the box has a position in the real layout. The version
+// line, "no errors", the error list and the twice-per-second redraw are unit-tested in
+// debug-display.test.js, debug-info.test.js and ride-screen.test.js.
 test.describe('debug box (?debug)', () => {
   const debugBox = (page) => page.locator('[data-hud="debug"]');
 
-  test('shows GPU, level, pixel ratios, buffer, context counts and the last errors', async ({
+  test('shows GPU, level, pixel ratios, buffer, and context counts', async ({
     page,
     browserName,
   }) => {
@@ -236,7 +241,6 @@ test.describe('debug box (?debug)', () => {
     await startFreeRide(page);
     const box = debugBox(page);
     await expect(box).toBeVisible();
-    await expect(box).toContainText(/^Version: (\d{4}-\d{2}-\d{2} · [0-9a-f]{7}|dev)/);
     await expect(box).toContainText(/GPU: \S+/);
     await expect(box).toContainText('Level: Low (auto)');
     await expect(box).toContainText(/Pixel ratio: device [\d.]+, drawing [\d.]+/);
@@ -244,33 +248,10 @@ test.describe('debug box (?debug)', () => {
     await expect(box).toContainText(/Largest texture: \d+/);
     await expect(box).toContainText(/Antialiasing: (on|off)/);
     await expect(box).toContainText(/GPU est\. \d+ \/ \d+ MB/);
-    await expect(box).toContainText('Graphics lost: 0× (–), back: 0× (–)');
-    await expect(box).toContainText('Errors: none');
-
-    // the same version is shown at the bottom of the settings, also from the pause menu (rule 58)
-    const version = (await box.innerText()).match(/^Version: (.+)$/m)[1];
-    await page.keyboard.press('Escape');
-    await page.waitForFunction(() => window.__zhfTest.ride().paused);
-    await page.locator('[data-action="settings"]').click();
-    await expect(page.locator('.panel-settings [data-field="version"]')).toHaveText(
-      `Version ${version}`,
-    );
-    await page.locator('.panel-settings [data-action="back"]').click();
-    await page.locator('[data-action="resume"]').click();
-    await page.waitForFunction(() => !window.__zhfTest.ride().paused);
 
     // it sits under the fps line in the HUD column (the fps line is off: it is the first line)
     const y = await box.evaluate((el) => el.getBoundingClientRect().top);
     expect(y).toBeLessThan(120);
-
-    // errors show up (newest first), about twice per second
-    await page.evaluate(() => {
-      window.dispatchEvent(new ErrorEvent('error', { message: 'first problem' }));
-      window.dispatchEvent(new ErrorEvent('error', { message: 'second problem' }));
-    });
-    await expect(box).toContainText('Last errors (2):', { timeout: 5000 });
-    const text = await box.innerText();
-    expect(text.indexOf('second problem')).toBeLessThan(text.indexOf('first problem'));
 
     // context counts follow a loss and a restore
     expect(await page.evaluate(() => window.__zhfTest.loseContext())).toBe(true);
@@ -281,63 +262,9 @@ test.describe('debug box (?debug)', () => {
   });
 });
 
-test.describe('fps display (rules 4, 44)', () => {
-  test('off by default; the toggle shows fps and level in the ride, updates live and is saved', async ({
-    page,
-    browserName,
-  }) => {
-    // three ride starts, a switch to medium (shader compile) and a reload on the software renderer
-    test.setTimeout(120_000);
-    await openGameMenu(page, test, browserName, { lang: 'en' });
-    expect((await storeSection(page, 'settings')).showFps).toBe(false);
-
-    // off: nothing in the ride
-    await startFreeRide(page);
-    await expect(fpsHud(page)).toBeHidden();
-    await page.keyboard.press('Escape');
-    await page.locator('[data-action="quit"]').click();
-
-    // switch on in the settings
-    await page.locator('[data-entry="settings"]').click();
-    const toggle = page.locator('[data-name="showFps"]');
-    await expect(toggle).toHaveAttribute('aria-checked', 'false');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-checked', 'true');
-    expect((await storeSection(page, 'settings')).showFps).toBe(true);
-    await page.locator('[data-action="back"]').click();
-
-    // on: a number and the level (first start: picked automatically)
-    await startFreeRide(page);
-    await expect(fpsHud(page)).toBeVisible();
-    await expect(fpsHud(page)).toHaveText(/^\d+ fps · (Low|Medium|High) \(auto\)$/, {
-      timeout: 15_000,
-    });
-
-    // a manual choice in the pause menu shows up at once, without "(auto)"
-    await switchLevelInPause(page, 'low');
-    await expect(fpsHud(page)).toHaveText(/ · Low$/);
-    await expect(fpsHud(page)).not.toContainText('auto');
-    await switchLevelInPause(page, 'medium');
-    await expect(fpsHud(page)).toHaveText(/ · Medium$/);
-
-    // saved: it survives a reload and shows in the next ride
-    await page.reload();
-    await page.locator('[data-screen="menu"]').waitFor();
-    expect((await storeSection(page, 'settings')).showFps).toBe(true);
-    await page.locator('[data-entry="free"]').click();
-    await waitForRide(page, 'free');
-    await expect(fpsHud(page)).toBeVisible();
-
-    // off again from the pause menu: gone at once
-    await page.keyboard.press('Escape');
-    await page.locator('[data-action="settings"]').click();
-    await page.locator('[data-name="showFps"]').click();
-    await page.locator('.panel-settings [data-action="back"]').click();
-    await expect(fpsHud(page)).toBeHidden();
-    expect((await storeSection(page, 'settings')).showFps).toBe(false);
-  });
-});
-
+// Why not a unit test: bounding boxes of the real layout (the fps box must not cover a control).
+// The display itself (off by default, the switch, live level text) is unit-tested in
+// ride-screen.test.js, fps-display.test.js and settings-screen.test.js.
 test.describe('fps display layout (touch)', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 900, height: 420 }, hasTouch: true, isMobile: true });
 

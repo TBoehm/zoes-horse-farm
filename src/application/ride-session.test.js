@@ -509,6 +509,15 @@ describe('restart', () => {
     expect(session.view.horse).toMatchObject({ x: start.x, z: start.z, speed: 0 });
   });
 
+  it('never asks for the start signal: it belongs to "Go" on the pre-start card', () => {
+    const { session } = setup({ mode: createCourseMode({ courseId: 1 }) });
+    const all = run(session, { throttle: 1 }, { maxT: 3 });
+    all.commands.push(...session.restart().commands);
+    all.commands.push(...run(session, { throttle: 1 }, { maxT: 1 }).commands);
+    const sounds = ofType(all.commands, 'sound').map((c) => c.name);
+    expect(sounds).not.toContain('startSignal');
+  });
+
   it('starts a fresh course run', () => {
     const { session } = setup({ mode: createCourseMode({ courseId: 1 }) });
     run(session, { throttle: 1 }, { maxT: 3 });

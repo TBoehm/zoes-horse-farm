@@ -33,8 +33,7 @@ Kein Design-Werkzeug. Unten in den Einstellungen eine kleine, dezente Zeile
   (Nachweis: tests/smoke/app.spec.js › the settings show the build version at the bottom (rule 58))
 - [x] Die Debug-Anzeige zeigt dieselbe Version (Regel 58). (Nachweis:
   src/adapters/ui/debug-display.test.js › starts with the build version when one is given …;
-  tests/smoke/graphics.spec.js › shows GPU, level, pixel ratios, buffer, context counts and the last
-  errors – prüft auch dieselbe Version unten in den Einstellungen aus dem Pausemenü)
+  src/adapters/ui/screens/ride-screen-rules.test.js › ride screen: debug box (?debug) › starts with the build version line; src/adapters/ui/settings-screen-rules.test.js › settings screen: fps switch and the build version › shows the build version line, also when opened from the pause menu)
 - [x] Die Version wird beim Build erzeugt: im GitHub-Build aus dem Commit, lokal aus dem
   Git-Stand bzw. „dev", wenn keiner vorhanden ist (Regel 58). (Nachweis:
   tests/build/app-version.test.js › joins the commit date and the 7-character sha / prefers

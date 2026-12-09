@@ -76,6 +76,10 @@ describe('help panel', () => {
     expect(
       [...group(panel, 'helpSection').querySelectorAll('button')].map((b) => b.textContent),
     ).toEqual(['Riding', 'Stable']);
+    // both switches are option groups (rule 57): four option buttons in all
+    const options = panel.el.querySelectorAll('.help-head [data-name]');
+    expect(options).toHaveLength(4);
+    for (const b of options) expect(b.classList.contains('btn-choice')).toBe(true);
   });
 
   it('starts on the given section', () => {
