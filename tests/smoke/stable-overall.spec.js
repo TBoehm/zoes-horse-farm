@@ -294,8 +294,7 @@ async function rideAgain(page, box, how = 'mouse', atChoice = async () => {}) {
   });
 }
 
-/** The frame-rate display shows a number: it counts the frames of the real scene in every view. */
-/** The display is on (not hidden by the stable) and shows a number. */
+/** The frame-rate display is on (not hidden by the stable) and shows a number of the real scene. */
 const fpsShows = async (page) => {
   const fps = page.locator('[data-hud="fps"]');
   await expect(fps).toBeVisible();
@@ -466,7 +465,8 @@ test.describe('edge cases', () => {
   // one horse: `stable-hud.test.js` `close: the arrows skip free boxes; none left means greyed
   // out`, `stable-flow.test.js` `arrow at the edge and with only one horse changes nothing`)
   // and E12 (no WebGL: `main.test.js`, `app.spec.js`), E11 (storage blocked: `stable-save.test.js`
-  // `without a working storage the changes stay in memory and the notice shows once (A18)`).
+  // `without a working storage the changes stay in memory and the notice shows once (A18)`,
+  // `a horse is cared for to the end and counted although nothing can be written (E11)`).
   //
   // E3 (two conditions at once), E4 (a condition in the free mode) and E5 (a condition in the close
   // view) are proven in stable-move-in.spec.js: `at least: two pending move-ins happen in box order
@@ -825,7 +825,7 @@ test.describe('scenes and level', () => {
     expect((await page.evaluate(() => window.__zhfTest.ride())).horse).toBeTruthy();
     // no blanket on the ridden horse, whatever the stable showed
     expect((await stored(page)).blanket).toBe(false);
-    // the ride may lower the level by itself (automatic measures); the automatic stays on
+    // the ride may change the level by itself (automatic measures); the automatic stays on
     expect((await storeSection(page, 'settings')).graphicsAuto).toBe(true);
   });
 });

@@ -357,8 +357,14 @@ describe('what the stable does not show (STA-024 N1, N3, N4)', () => {
 
   it('no text outside the stable keys names a need or the state of a box (N3)', () => {
     const needWords =
-      /hunger|hungrig|durst|durstig|verschwitzt|schmutzig|hungry|thirsty|sweaty|dirty|needs? care|braucht pflege/i;
+      /hunger|hungrig|durst|durstig|verschwitzt|schmutzig|hungry|thirsty|sweaty|dirty|needs? care|braucht pflege|groom|putz|muck|mist|straw|stroh|bedding|einstreu/i;
     for (const lang of ['de', 'en']) {
+      // the words do name the needs and the box inside the stable, so the check can see them
+      expect(all(lang)['stable.bubble.needsMucking']).toMatch(needWords);
+      for (const [key, text] of Object.entries(all(lang)).filter(([k]) =>
+        k.startsWith('stable.need.'),
+      ))
+        expect(text, `${lang} ${key}`).toMatch(needWords);
       const outside = Object.entries(all(lang)).filter(([key]) => !key.startsWith('stable.'));
       expect(outside.length).toBeGreaterThan(100);
       for (const [key, text] of outside) {
