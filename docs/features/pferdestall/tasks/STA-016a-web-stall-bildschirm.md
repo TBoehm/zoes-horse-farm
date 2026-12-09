@@ -862,17 +862,17 @@ Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):
 - Pfeil-Buttons ohne sichtbare Beschriftung (siehe Akzeptanzkriterium „Symbol und Beschriftung"):
   Koordinator bestätigt die Ausnahme oder verlangt eine sichtbare Kurz-Beschriftung (dann
   Layout-Änderung der oberen Leiste).
-- Die Beschriftungen der sieben Buttons der Nahansicht sind mit 10,5 px klein; bei 1024 × 768 wäre
-  Platz für größere Schrift und Buttons.
-- Die Bedürfnis-Symbole „Durst" (ein Tropfen) und „Verschwitzt" (zwei Tropfen) sehen sich ähnlich,
+- ~~Die Beschriftungen der sieben Buttons der Nahansicht sind mit 10,5 px klein; bei 1024 × 768 wäre
+  Platz für größere Schrift und Buttons.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-layout.test.js` „the cells are 64 px, and 80 px from a window of 700 x 700“; Schrift 13 px in `stable.css`; Optik am Tablet nimmt Zoe ab)
+- ~~Die Bedürfnis-Symbole „Durst" (ein Tropfen) und „Verschwitzt" (zwei Tropfen) sehen sich ähnlich,
   das Symbol „Hunger" wirkt eher wie eine Krone als wie Heu (Geschmacksfrage; die Symbole werden in
-  den Stall-Tipps, STA-023, wieder verwendet).
+  den Stall-Tipps, STA-023, wieder verwendet).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-icons.test.js` „the four need symbols are different from each other and from hay and water“; Durst = Eimer mit Wasser, Verschwitzt = Pferdekopf mit Schweißperlen, Hunger = Heuballen)
 - Das Streicheln per Button ist kurz (ein Hin- und Rückweg, 0,9 s) und die Sprechblase sitzt über
   der Streichel-Stelle; zwei bis drei Striche je Tipp wären sichtbarer (Option `strokes`).
 - Der Name auf dem Schild schneidet lange Namen bei großen Fenstern ab, bei kleinen nicht (Runde 2:
   Breite jetzt in `em`, mit der Schrift skaliert); Optik am Tablet prüfen.
-- Die Bedürfnis-Symbole (20 px) sind für ein Kind klein; bei Fenstern ab 800 px Breite wäre Platz für
-  24 bis 28 px.
+- ~~Die Bedürfnis-Symbole (20 px) sind für ein Kind klein; bei Fenstern ab 800 px Breite wäre Platz für
+  24 bis 28 px.~~ erledigt 2026-12-09 (Nachweis: `stable.css` (Symbole ab 800 px Breite größer) und `stable-layout.test.js` „the row of need symbols is 28 px high from 800 px width and stays above the free area“)
 - `main.css`: `.layer-scene canvas[hidden]` blendet die Szenen-Fläche aus, solange keine
   Frame-Schleife läuft; dadurch zeigt das Hauptmenü nach einem Ritt den Himmel statt des letzten
   Reit-Bildes (sichtbare Änderung, Zoe am Tablet prüfen).
@@ -880,8 +880,8 @@ Aus Review-Runde 1, nicht blockierend (Abnahme der Optik durch Zoe am Tablet):
   nicht als Absturz (gilt über den Seiten-Lebenszyklus von crash-guard), Stall-Atmosphäre folgt der
   Effekt-Lautstärke (nur Stummschaltung geprüft), Tipp direkt auf das Pferd (geprüft ist das Brett
   bzw. das Schild).
-- Das Schild einer freien Box überlappt bei kleinen Fenstern den Türriegel bzw. das Halfter der
-  Nachbarbox; ein kleiner senkrechter Versatz oder eine kleinere Maximalbreite würde helfen.
+- ~~Das Schild einer freien Box überlappt bei kleinen Fenstern den Türriegel bzw. das Halfter der
+  Nachbarbox; ein kleiner senkrechter Versatz oder eine kleinere Maximalbreite würde helfen.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `box-signs.test.js` „signLift“ und „places a sign at its projected anchor“; Schild freier Boxen sitzt 12 px höher; Optik am Tablet nimmt Zoe ab)
 
 Nach Review-Runde 3 (letzte erlaubte Runde, 2026-12-07) blieben 2 blockierende Befunde (major)
 offen; Entscheidung des Koordinators siehe „Koordinator-Entscheid 2026-12-06" unten. Beide sind
@@ -935,11 +935,11 @@ Koordinator-Entscheid 2026-12-06 (Abschlussrunde nach Erreichen der Obergrenze v
   Optik macht Zoe am echten Gerät. SRT-Regel 43 trägt jetzt den Satz zur Größe (medium behoben).
 
 - Koordinator-Entscheid 2026-12-07, Ergebnis der QA der Abschlussrunde (nicht blockierend, offen):
-  - medium: `overflow-wrap: anywhere` am Bedingungstext freier Boxen darf ein langes Wort mitten im
+  - ~~medium: `overflow-wrap: anywhere` am Bedingungstext freier Boxen darf ein langes Wort mitten im
     Wort trennen, wenn die Schrift des Geräts breiter ist („Auszeichnungen"); die neue Smoke erkennt
-    das nicht. Auf Zoes Tablet prüfen; sonst Umbruch nur zwischen Wörtern und Breite in em.
-  - minor: Die Breite des Schilds freier Boxen ist fest, die Schrift wächst mit dem Fenster; auf
-    großen Bildschirmen bricht auch ein kurzer Text um.
+    das nicht. Auf Zoes Tablet prüfen; sonst Umbruch nur zwischen Wörtern und Breite in em.~~ erledigt 2026-12-09 (Nachweis: `stable.css` `.box-sign.is-free .box-sign-text` mit `overflow-wrap: break-word; hyphens: auto`; Smoke stable.spec.js „the condition texts of free boxes are not clipped“ läuft weiter; Optik auf Zoes Tablet)
+  - ~~minor: Die Breite des Schilds freier Boxen ist fest, die Schrift wächst mit dem Fenster; auf
+    großen Bildschirmen bricht auch ein kurzer Text um.~~ erledigt 2026-12-09 (Nachweis: `stable.css` `.box-sign.is-free` mit `max-width: 13em`)
   - minor: Die Kontrast-Prüfung überspringt still Buttons ohne Stall-Attribut; ein eigener Button
     dieses Tickets ohne Attribut fiele dort nicht mehr auf.
 

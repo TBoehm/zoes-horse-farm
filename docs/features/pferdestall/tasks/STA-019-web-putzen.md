@@ -454,8 +454,8 @@ Teile (`toolStates`, `tapStrokes`, `hoofAfter`, Dauer-Rechnung, Texte, Huf mit n
 - Review-Runde 2 (2026-12-08): Schmutz-Optik (STA-010, nicht dieses Ticket): ein ganz schmutziges Pferd
   wirkt gleichmäßig braun, saubere Stellen zeigen eine harte Kante zur Nachbarstelle; Vorschlag:
   kräftigere Schlammflecken bei `freshGrooming` und weicher Übergang. Zoe schaut am Tablet.
-- Review-Runde 2: Das Wort „Kardätsche" bricht bei 64 px nach „Kar-"; der Haken „fertig" berührt beim
-  Hufkratzer-Symbol die Klinge. Beides Geschmacksfragen für Zoe (Haken evtl. 2 px weiter in die Ecke).
+- ~~Review-Runde 2: Das Wort „Kardätsche" bricht bei 64 px nach „Kar-"; der Haken „fertig" berührt beim
+  Hufkratzer-Symbol die Klinge. Beides Geschmacksfragen für Zoe (Haken evtl. 2 px weiter in die Ecke).~~ erledigt 2026-12-09 (Nachweis: `i18n/stable.js` Trennstelle „Kardät­sche“; Haken „fertig“ in `stable.css` 2 px weiter in die Ecke; Optik am Tablet nimmt Zoe ab)
 - (Koordinator-Entscheid 2026-12-08) Review-Runde 3 meldete einen offenen major (der Nachweis, dass
   Ziehen während der Spiel-Striche sofort wirkt, fehlte); behoben im Smoke `stable-groom.spec.js`
   („a drag in the picture ends the strokes of the game at once …") und mit einer Mutations-Probe belegt.
@@ -465,8 +465,8 @@ Teile (`toolStates`, `tapStrokes`, `hoofAfter`, Dauer-Rechnung, Texte, Huf mit n
 - (Review 2026-12-08, medium) Die Unit-Tests „close puts the hoof down" und „dispose of an open
   selection puts the hoof down" in `groom.test.js` prüften nichts, weil der Huf erst am Zugende
   hebt; behoben (Tipp statt Zug, Mutations-Probe rot).
-- (Review 2026-12-08, medium) Das gelbe Symbol des gewählten Schwamm-Buttons verschwindet fast auf
-  dem bernsteinfarbenen Hintergrund der Auswahl; Optik, Zoe schaut am Tablet.
+- ~~(Review 2026-12-08, medium) Das gelbe Symbol des gewählten Schwamm-Buttons verschwindet fast auf
+  dem bernsteinfarbenen Hintergrund der Auswahl; Optik, Zoe schaut am Tablet.~~ erledigt 2026-12-09 (Nachweis: `stable.css` Putzen, gewählt: neutraler Grund mit innerem bernsteinfarbenem Ring statt Bernstein-Fläche)
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

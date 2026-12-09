@@ -14,7 +14,9 @@
 // the larger free area; "Ride" is the biggest button (two cells). `selection` (an open selection)
 // is only computed: six cells in the same strip, no arrows and no ?-button.
 
-export const BUTTON = 64; // the seven buttons and the cells of a selection
+export const BUTTON = 64; // the seven buttons and the cells of a selection (smallest size)
+export const BUTTON_LARGE = 80; // the same on a tablet or larger (window at least LARGE_WINDOW)
+export const LARGE_WINDOW = 700; // width and height from which the large cells apply (stable.css too)
 export const SMALL = 44; // back, arrows, place of the ?-button
 export const GAP = 8;
 export const MARGIN = 8;
@@ -29,12 +31,20 @@ export const ACTION_IDS = Object.freeze([
   'ride',
 ]);
 export const SELECTION_CELLS = 6;
-const BACK_WIDTH = 104; // icon and label "Zurück" / "Back"
+const BACK_WIDTH = 112; // icon and label "Zurück" / "Back"
 const FPS_SIZE = Object.freeze({ width: 176, height: 22 });
 const EDITOR_PANEL = Object.freeze({ share: 0.4, min: 240, max: 420 });
 const TEXT_SLOT = Object.freeze({ width: 480, height: 88 });
 
+const NEEDS_HEIGHT = 22; // the row of need symbols in the bar (28 on a wide window: bigger symbols)
+const NEEDS_HEIGHT_WIDE = 28;
+const WIDE_WINDOW = 800; // from this width the need symbols are 26 px (stable.css, same limit)
+
 const rect = (x, y, width, height) => ({ x, y, width, height });
+
+/** The side of the seven buttons and of the selection cells: larger on a tablet, same limits as CSS. */
+export const cellSize = ({ width, height }) =>
+  width >= LARGE_WINDOW && height >= LARGE_WINDOW ? BUTTON_LARGE : BUTTON;
 const freeRect = (x, y, width, height, window) => ({
   x,
   y,
@@ -59,23 +69,23 @@ export function distance(a, b) {
 // --- the strip of cells ------------------------------------------------------------------------
 
 /** Size of a grid of cols x rows cells. */
-const gridSize = (cols, rows) =>
-  rect(0, 0, cols * BUTTON + (cols - 1) * GAP, rows * BUTTON + (rows - 1) * GAP);
+const gridSize = (cols, rows, cell) =>
+  rect(0, 0, cols * cell + (cols - 1) * GAP, rows * cell + (rows - 1) * GAP);
 
 /**
  * The cell rects of `ids` in a grid (row by row, left to right); the item `double` takes two cells
  * in a row (two rows in a single column). `origin` is the top left of the grid.
  */
-function placeCells(ids, { cols, origin, double = null }) {
+function placeCells(ids, { cols, origin, cell, double = null }) {
   const out = {};
   let col = 0;
   let row = 0;
   const at = (c, r, w, h) =>
     rect(
-      origin.x + c * (BUTTON + GAP),
-      origin.y + r * (BUTTON + GAP),
-      w * BUTTON + (w - 1) * GAP,
-      h * BUTTON + (h - 1) * GAP,
+      origin.x + c * (cell + GAP),
+      origin.y + r * (cell + GAP),
+      w * cell + (w - 1) * GAP,
+      h * cell + (h - 1) * GAP,
     );
   for (const id of ids) {
     const wide = id === double;
@@ -107,14 +117,16 @@ const rowsFor = (cells, cols) => Math.ceil(cells / cols);
  */
 function candidates(window, cells) {
   const out = [];
+  const cell = cellSize(window);
   const topY = MARGIN + BAR_HEIGHT + MARGIN;
   for (const rows of [1, 2]) {
     const cols = rowsFor(cells, rows);
-    const size = gridSize(cols, rows);
+    const size = gridSize(cols, rows, cell);
     if (size.width > window.width - 2 * MARGIN) continue;
     const y = window.height - MARGIN - size.height;
     out.push({
       orientation: 'rows',
+      cell,
       cols,
       strip: rect(Math.round((window.width - size.width) / 2), y, size.width, size.height),
       free: freeRect(0, topY, window.width, y - GAP - topY, window),
@@ -123,11 +135,12 @@ function candidates(window, cells) {
   }
   for (const cols of [1, 2]) {
     const rows = rowsFor(cells, cols);
-    const size = gridSize(cols, rows);
+    const size = gridSize(cols, rows, cell);
     if (size.height > window.height - 2 * MARGIN) continue;
     const x = window.width - MARGIN - size.width;
     out.push({
       orientation: 'columns',
+      cell,
       cols,
       strip: rect(x, Math.round((window.height - size.height) / 2), size.width, size.height),
       free: freeRect(0, topY, x - MARGIN, window.height - topY, window),
@@ -153,7 +166,7 @@ function bestStrip(window, cells) {
  * Back on the left, the arrows and the place of the ?-button on the right (not in a selection),
  * name above need symbols in between. `limit` is the right end of the bar.
  */
-function topBar(limit, { arrows }) {
+function topBar(limit, { arrows, wide = false }) {
   const y = MARGIN;
   const back = rect(MARGIN, y, BACK_WIDTH, SMALL);
   const bar = rect(MARGIN, y, limit - MARGIN, BAR_HEIGHT);
@@ -170,8 +183,33 @@ function topBar(limit, { arrows }) {
   const left = back.x + back.width + GAP;
   const nameWidth = Math.max(0, right - left);
   const name = rect(left, y, nameWidth, 22);
-  const needs = rect(left, y + 22, nameWidth, 22);
+  const needs = rect(left, y + 22, nameWidth, wide ? NEEDS_HEIGHT_WIDE : NEEDS_HEIGHT);
   return { bar, back, prev, next, help, name, needs };
+}
+
+/**
+ * The place of the two choice buttons after "Ride" (STA-021): the largest part of the strip that
+ * keeps a gap to the old "Ride" button of the close view, so that a second tap on the same spot
+ * cannot start a mode by mistake. The part is a rect at the top, bottom, left or right of "Ride".
+ */
+function rideChoiceSlot(pick) {
+  const { strip } = pick;
+  const ride = placeCells(ACTION_IDS, {
+    cols: pick.cols,
+    cell: pick.cell,
+    origin: { x: strip.x, y: strip.y },
+    double: 'ride',
+  }).ride;
+  const right = (r) => r.x + r.width;
+  const bottom = (r) => r.y + r.height;
+  const parts = [
+    rect(strip.x, strip.y, strip.width, ride.y - GAP - strip.y),
+    rect(strip.x, bottom(ride) + GAP, strip.width, bottom(strip) - bottom(ride) - GAP),
+    rect(strip.x, strip.y, ride.x - GAP - strip.x, strip.height),
+    rect(right(ride) + GAP, strip.y, right(strip) - right(ride) - GAP, strip.height),
+  ].filter((r) => r.width >= pick.cell && r.height >= pick.cell);
+  if (parts.length === 0) throw new Error('No room for the ride choice next to "Ride"');
+  return parts.reduce((best, r) => (r.width * r.height > best.width * best.height ? r : best));
 }
 
 const fpsRect = (free) =>
@@ -198,6 +236,7 @@ function buttonList(parts) {
  */
 export function stableLayout({ width, height, view }) {
   const window = { width, height };
+  const wide = width >= WIDE_WINDOW;
   const base = {
     view,
     width,
@@ -218,7 +257,7 @@ export function stableLayout({ width, height, view }) {
   let out;
   switch (view) {
     case 'aisle': {
-      const bar = topBar(width - MARGIN, { arrows: true });
+      const bar = topBar(width - MARGIN, { arrows: true, wide });
       const top = MARGIN + BAR_HEIGHT + MARGIN;
       out = { ...base, ...bar, free: freeRect(0, top, width, height - top, window) };
       break;
@@ -227,12 +266,13 @@ export function stableLayout({ width, height, view }) {
       const pick = bestStrip(window, ACTION_IDS.length + 1);
       const actions = placeCells(ACTION_IDS, {
         cols: pick.cols,
+        cell: pick.cell,
         origin: { x: pick.strip.x, y: pick.strip.y },
         double: 'ride',
       });
       out = {
         ...base,
-        ...topBar(pick.barRight, { arrows: true }),
+        ...topBar(pick.barRight, { arrows: true, wide }),
         orientation: pick.orientation,
         strip: pick.strip,
         actions,
@@ -246,15 +286,16 @@ export function stableLayout({ width, height, view }) {
       const ids = Array.from({ length: SELECTION_CELLS }, (_, i) => `cell${i}`);
       const cells = placeCells(ids, {
         cols: pick.cols,
+        cell: pick.cell,
         origin: { x: pick.strip.x, y: pick.strip.y },
       });
       out = {
         ...base,
-        ...topBar(pick.barRight, { arrows: false }),
+        ...topBar(pick.barRight, { arrows: false, wide }),
         orientation: pick.orientation,
-        strip: pick.strip,
+        strip: view === 'rideChoice' ? rideChoiceSlot(pick) : pick.strip,
         cells: view === 'selection' ? ids.map((id) => cells[id]) : [],
-        slot: view === 'rideChoice' ? pick.strip : null,
+        slot: view === 'rideChoice' ? rideChoiceSlot(pick) : null,
         free: pick.free,
       };
       break;

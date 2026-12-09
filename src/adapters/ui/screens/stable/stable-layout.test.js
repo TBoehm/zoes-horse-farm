@@ -4,6 +4,8 @@ import { closePoints, closeShot, projectToView } from '../../../view3d/stable/st
 import {
   ACTION_IDS,
   BUTTON,
+  BUTTON_LARGE,
+  cellSize,
   distance,
   GAP,
   overlaps,
@@ -25,6 +27,28 @@ const inside = (r, w, h) => r.x >= 0 && r.y >= 0 && r.x + r.width <= w && r.y + 
 const make = (width, height, view) => stableLayout({ width, height, view });
 
 describe('stableLayout: the close view', () => {
+  it('the cells are 64 px, and 80 px from a window of 700 x 700 (tablet)', () => {
+    expect(cellSize({ width: 568, height: 320 })).toBe(BUTTON);
+    expect(cellSize({ width: 1280, height: 600 })).toBe(BUTTON);
+    expect(cellSize({ width: 1024, height: 768 })).toBe(BUTTON_LARGE);
+    expect(make(1024, 768, 'close').actions.feed.width).toBe(BUTTON_LARGE);
+    expect(make(1024, 768, 'selection').cells[0].height).toBe(BUTTON_LARGE);
+    expect(make(568, 320, 'close').actions.feed.width).toBe(BUTTON);
+  });
+
+  it('the row of need symbols is 28 px high from 800 px width and stays above the free area', () => {
+    expect(make(667, 375, 'close').needs.height).toBe(22);
+    for (const [w, h] of [
+      [1024, 768],
+      [1280, 800],
+      [1920, 1080],
+    ]) {
+      const layout = make(w, h, 'close');
+      expect(layout.needs.height).toBe(28);
+      expect(layout.needs.y + layout.needs.height).toBeLessThanOrEqual(layout.free.y);
+    }
+  });
+
   it.each(SIZES)('%i x %i: seven buttons of at least 64 x 64 with a gap of at least 8', (w, h) => {
     const layout = make(w, h, 'close');
     expect(Object.keys(layout.actions)).toEqual(ACTION_IDS);
@@ -67,7 +91,8 @@ describe('stableLayout: the close view', () => {
     const thickness = (layout) => Math.min(layout.strip.width, layout.strip.height);
     expect(thickness(make(568, 320, 'close'))).toBe(2 * BUTTON + GAP);
     expect(thickness(make(667, 375, 'close'))).toBe(2 * BUTTON + GAP);
-    expect(thickness(make(1280, 800, 'close'))).toBe(BUTTON);
+    expect(thickness(make(1280, 800, 'close'))).toBe(BUTTON_LARGE);
+    expect(thickness(make(1280, 600, 'close'))).toBe(BUTTON);
   });
 
   it.each(SIZES)('%i x %i: nothing overlaps, everything lies in the window', (w, h) => {
@@ -169,6 +194,21 @@ describe('stableLayout: the other views', () => {
     expect(layout.name.width).toBeGreaterThan(0);
     expect(layout.slot).toEqual(layout.strip);
   });
+
+  // STA-021#2: the two choice buttons never lie on the spot of the "Ride" button of the close view,
+  // so that a second tap on the same place cannot start a mode by mistake.
+  it.each([...SIZES, [1280, 600], [800, 1280]])(
+    '%i x %i: the place of the ride choice keeps away from the old "Ride" button',
+    (w, h) => {
+      const close = make(w, h, 'close');
+      const choice = make(w, h, 'rideChoice');
+      expect(overlaps(choice.slot, close.actions.ride)).toBe(false);
+      expect(distance(choice.slot, close.actions.ride)).toBeGreaterThanOrEqual(GAP);
+      expect(choice.slot.width).toBeGreaterThanOrEqual(cellSize({ width: w, height: h }));
+      expect(choice.slot.height).toBeGreaterThanOrEqual(cellSize({ width: w, height: h }));
+      expect(inside(choice.slot, w, h)).toBe(true);
+    },
+  );
 
   it('editor: the panel at the left is 40 % wide (240 to 420), the free area at the right', () => {
     expect(make(568, 320, 'editor').slot.width).toBe(240);

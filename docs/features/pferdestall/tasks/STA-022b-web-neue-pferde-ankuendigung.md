@@ -536,13 +536,13 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
   - Während der zufriedenen Reaktion verdeckt die Blase „Ich bin zufrieden" Kopf und Hals des neuen
     Pferdes; es steht großteils hinter der halben Wand. Mögliche Abhilfe: Blase neben oder über den
     Kopf, Box höher oder näher einrahmen (STA-016b / STA-013b).
-  - Smartphone (568 × 320, Touch): die gestapelten Einblendungen (Auszeichnung und neues Pferd) decken
+  - ~~Smartphone (568 × 320, Touch): die gestapelten Einblendungen (Auszeichnung und neues Pferd) decken
     beim freien Ritt kurz Pferd und Reiter ab (Werte im Anhang der Mini-Spec). Möglich: oben mittig anzeigen oder nur eine
-    Einblendung zugleich bei Touch-Steuerung.
-  - Smartphone: die Zeilen der neuen Pferde stehen auf dem Ergebnis klein (Werte im Anhang der
-    Mini-Spec); ggf. größer und zweizeilig setzen.
-  - Das Zeichen am Menüeintrag ist klein und sitzt auf dem Smartphone nahe am Nachbareintrag (Werte
-    im Anhang der Mini-Spec); ggf. größer und innen am rechten Ende verankern.
+    Einblendung zugleich bei Touch-Steuerung.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `announce-toast.test.js` „on a low screen › shows one toast; the next one waits until the first is gone“)
+  - ~~Smartphone: die Zeilen der neuen Pferde stehen auf dem Ergebnis klein (Werte im Anhang der
+    Mini-Spec); ggf. größer und zweizeilig setzen.~~ erledigt 2026-12-09 (Nachweis: `stable.css` Schrift der Zeilen im Smartphone-Block größer (0,76 rem); Optik am Gerät nimmt Zoe ab)
+  - ~~Das Zeichen am Menüeintrag ist klein und sitzt auf dem Smartphone nahe am Nachbareintrag (Werte
+    im Anhang der Mini-Spec); ggf. größer und innen am rechten Ende verankern.~~ erledigt 2026-12-09 (Nachweis: `stable.css` `.menu-mark` 30 px, innen am rechten Ende des Eintrags, Eintrag mit Rand links und rechts)
   - `menu.js` kennt den Eintrag `stable` fest; ein optionales `mark(ctx)` am Menüeintrag (z. B. mit
     STA-024) würde das Wissen nach `stable/register.js` verlegen.
 - 2026-12-08: Optik des Symbols „neues Pferd" (Pferdekopf mit Stern), des Punkts am Menüeintrag und des
@@ -566,10 +566,10 @@ Architektur. Alle Texte sind kurz und neutral-freundlich (Regel 15).
     oben).
   - (visual, minor) Tablet: Bei drei neuen Pferden teilen sich drei gleiche Chips eine Reihe, und der
     Text bricht in jedem Chip mehrfach um. Möglich: auf breiten Bildschirmen je Chip eine eigene Reihe
-    oder eine Zeile mit Anzahl.
-  - (visual, minor, Smartphone) Während die Einblendung der Auszeichnung ausblendet, rutscht die
+    oder eine Zeile mit Anzahl. Offen, Versuch 2026-12-09: Chips ohne Umbruch (je Chip eine Zeile) brechen in zwei Reihen um, und der Smoke S3 „a tablet (1024 x 768): the results do not scroll with six badges and three horses“ scrollt dann; zurückgenommen. Braucht eine Entscheidung zur Textlänge der Zeilen (kürzerer Text oder eine Zeile mit Anzahl).
+  - ~~(visual, minor, Smartphone) Während die Einblendung der Auszeichnung ausblendet, rutscht die
     Einblendung „neues Pferd" schon darüber; beide Texte liegen kurz übereinander (Verhalten des
-    bisherigen `badge-toast.js`, keine Verschlechterung).
+    bisherigen `badge-toast.js`, keine Verschlechterung).~~ erledigt 2026-12-09 (Nachweis: Unit-Test `announce-toast.test.js` „the others do not move up into a toast that fades out“ und „on a low screen“)
   - (visual, nitpick) Für einen Frame zeigt die Ansicht `moveIn` keinen Einzugs-Text, bevor
     „Aussehen/Name" erscheint.
   - (standards, minor) Architektur, Absatz STA-022b: Der Vertrag von `toastArea` nennt die Regel aus

@@ -347,7 +347,7 @@ Körperstellen:
 - Optik (Größe und Bewegung des Hand-Symbols, Stupsen, Staub und Stroh) nimmt Zoe am echten Gerät ab.
 - Timing-Smokes (P5, G2, G3, W8) laufen mit Software-Rendering; die Grenzen sind großzügig gewählt, bei Flackern zuerst die Messwerte im Anhang der Mini-Spec prüfen.
 - (Review 2026-12-07, medium) Der automatische Bürstenstrich springt am Anfang und Ende um einen halben Strich.
-- (Review 2026-12-07, medium) Dunkle Symbole der Pflegesachen sind auf dunklem Fell schwer zu sehen.
+- ~~(Review 2026-12-07, medium) Dunkle Symbole der Pflegesachen sind auf dunklem Fell schwer zu sehen.~~ erledigt 2026-12-09 (Nachweis: `stable.css` `.stable-ghost` mit hellem Halo (zwei weiße `drop-shadow`); Optik am Tablet nimmt Zoe ab)
 - (Review 2026-12-07, medium) Eine gewählte Pflegesache zeigt bei Touch keinen sichtbaren Auswahl-Zustand.
 - (Review 2026-12-07, medium) Der W8-Smoke prüft nur die ersten 3 s des Laufs.
 - (Review 2026-12-07, important) Während eines Pflege-Laufs gibt es bei Touch keinen „Zurück"-Knopf; entschieden wird das in STA-020 (Notiz dort).

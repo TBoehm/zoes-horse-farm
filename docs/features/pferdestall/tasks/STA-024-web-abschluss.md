@@ -588,12 +588,12 @@ ein Mensch am Gerät beurteilen kann:
   auch ohne STA-024 fehl (Warnung „GPU stall due to ReadPixels", nicht in `KNOWN_BROWSER_WARNINGS`);
   die Datei und `helpers.js` gehören nicht zu diesem Ticket, der Ticket-Lauf nimmt sie nicht mit.
   Der Koordinator entscheidet, ob die Warnung in `helpers.js` aufgenommen wird.
-- Smartphone, `medium` (Befund der Gesamtprüfung 2026-12-09, gehört zu STA-023): Die Stall-Tipps legen
+- ~~Smartphone, `medium` (Befund der Gesamtprüfung 2026-12-09, gehört zu STA-023): Die Stall-Tipps legen
   bei 568 × 320 Pixeln die Symbole in breite und den Text in sehr schmale Spalten (Zeilen mit einem
   Wort, Text unten am Rand abgeschnitten, der Textkörper scrollt). Alle Buttons sind erreichbar, das
   Kriterium zur Größe ist erfüllt; Tablet (1024 × 768) und 667 × 375 sehen gut aus. Später im Layout der
   Tipps beheben (unter etwa 600 Pixeln Breite Symbol über den Text stellen oder dem Text die restliche
-  Breite geben). Wegen der Zielgerät-Entscheidung 2026-12-07 löst das keine neue Runde aus.
+  Breite geben). Wegen der Zielgerät-Entscheidung 2026-12-07 löst das keine neue Runde aus.~~ erledigt 2026-12-09 (Nachweis: `help.css`, eine Spalte unter 600 px Breite und beschriftete Umschalter)
 - `medium`: `stable-harness.spec.js` prüft die Budgets für Draw Calls und Dreiecke je Schritt nur in der
   Tour-Schleife (Schritte bis `groom-2` auf „Niedrig"); für die übrigen Schritte auf „Niedrig" gibt es
   nur Messwerte in der Liste der Runde, und die Werte der Bildfolge in den Abläufen (`metrics.run`) werden

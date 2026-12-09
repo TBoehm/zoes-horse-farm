@@ -432,11 +432,11 @@ Gemessene Zahlen stehen im PR.
   `available: true` für „Nach dem Ritt" zeigt der Stall das Bedürfnis (R38). Nicht abgeschwächt,
   nur angepasst; steht in der Mini-Spec unter Files und im PR-Text, der Koordinator achtet beim
   Merge mit STA-018/STA-019 auf dieselben Zeilen.
-- (Review-Runde 2, 2026-12-08) Auf dem gewählten „Einstreuen" liegt die Beschriftung eng am inneren Ring
-  (Rahmen 4 px, Ring 3 px). Möglich: Ring auf 2 px oder als Outline außen. Zoe beurteilt es am Tablet.
-- (Review-Runde 2, 2026-12-08) Symbole der Decke (aus STA-016): „Decke ab" ist grau und durchgestrichen und
+- ~~(Review-Runde 2, 2026-12-08) Auf dem gewählten „Einstreuen" liegt die Beschriftung eng am inneren Ring
+  (Rahmen 4 px, Ring 3 px). Möglich: Ring auf 2 px oder als Outline außen. Zoe beurteilt es am Tablet.~~ erledigt 2026-12-09 (Nachweis: `stable.css` Ring der Box-Auswahl 2 px (vorher 3 px); gilt auch für „Ausmisten“ (Runde 3, minor))
+- ~~(Review-Runde 2, 2026-12-08) Symbole der Decke (aus STA-016): „Decke ab" ist grau und durchgestrichen und
   wirkt wie „nicht verfügbar"; „Decke auf" ist grün, die echte Decke ist blau. Zoe beurteilt es am Tablet;
-  später evtl. „ab" als angehobene Decke zeichnen und die Farbe angleichen.
+  später evtl. „ab" als angehobene Decke zeichnen und die Farbe angleichen.~~ erledigt 2026-12-09 (Nachweis: Unit-Test `stable-icons.test.js` „both blanket symbols use the blanket colour; "off" is not grey and not crossed out“)
 - (Review-Runde 2, 2026-12-08) Der Test „has no part of the decoration between the camera and mouth ..." in
   `src/adapters/view3d/stable/sequences.test.js` (STA-013b) überschritt unter Last 5 s; ein eigenes
   Timeout (`{ timeout: 10_000 }`) gehört in ein eigenes Ticket, nicht in dieses.
@@ -471,8 +471,8 @@ Gemessene Zahlen stehen im PR.
   einen aufsteigenden `pointerdown`-Listener am Slot.
 - (minor, Standards) Testname „dispose without a run only turns the water off" in
   `after-ride.test.js` behauptet mehr, als er prüft (nur: wirft nicht).
-- (minor, Optik) Auf dem gewählten „Ausmisten" läuft die Beschriftung ebenso in den inneren Ring
-  wie bei „Einstreuen" (568 × 320 deutlich, 1024 × 768 leicht); ergänzt den Punkt aus Runde 2.
+- ~~(minor, Optik) Auf dem gewählten „Ausmisten" läuft die Beschriftung ebenso in den inneren Ring
+  wie bei „Einstreuen" (568 × 320 deutlich, 1024 × 768 leicht); ergänzt den Punkt aus Runde 2.~~ erledigt 2026-12-09 (Nachweis: `stable.css`, Ring 2 px, wie „Einstreuen“)
 - (nitpick, Standards) Zwei fast gleiche Tests in `stable-hud.test.js` mit nicht unterscheidbaren
   Namen („a run without an open selection ..." / „a run in the close view ...").
 - (nitpick, Standards) Kopfkommentar des Smoke nennt feste Wartezeiten nur für L8 und L17; L5/L7

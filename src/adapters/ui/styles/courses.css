@@ -367,3 +367,12 @@
 .panel-results .panel-actions {
   flex: none;
 }
+
+/* Four buttons in the result (with "To the stable"): two by two on a tablet, so that the last one
+   does not stand alone in a second row. On a phone the buttons keep their row (see above). */
+@media (min-width: 700px) and (min-height: 521px) {
+  .panel-results .panel-actions:has(> .btn:nth-child(4)) > .btn {
+    flex: 1 1 calc(50% - 6px);
+    max-width: calc(50% - 6px);
+  }
+}

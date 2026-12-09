@@ -363,6 +363,6 @@ lesen den Zustand über den Testhaken; Bildschirmfotos kommen nur zusätzlich da
   `stable-help.js`), weil `stable.spec.js` an jedem Stall-Button ein Symbol verlangt; Änderung steht in Mini-Spec und
   Architektur. Ob der Ring gefällt, entscheidet Zoe am Tablet.
 - 2026-12-08 (Review 1): Der Kamerawechsel beim Öffnen der Tipps in der Nahansicht (Flur-Kamera hinter dem Schleier, dann zurück) kommt aus `stable-screen.js` (STA-016a: `close = ['close','rideChoice','editor']` ohne `help` mit Rückkehr `close`); Folge-Punkt für STA-016a/STA-024.
-- 2026-12-08 (Review 1): Smartphone, mittel oder kleiner: schmale Textspalten und teils abgeschnittene Zeilen im Abschnitt „Stall“ (568 × 320); die zwei Umschalter stehen in EN in einer Zeile ohne Beschriftung und wirken wie eine Gruppe.
+- ~~2026-12-08 (Review 1): Smartphone, mittel oder kleiner: schmale Textspalten und teils abgeschnittene Zeilen im Abschnitt „Stall“ (568 × 320); die zwei Umschalter stehen in EN in einer Zeile ohne Beschriftung und wirken wie eine Gruppe.~~ erledigt 2026-12-09 (Nachweis: `help.css` (unter 600 px Breite eine Spalte, Beschriftung der Umschalter bleibt sichtbar))
 - 2026-12-08 (Review 1): Der Kommentar in `tests/smoke/stable.spec.js` (Zeile 575) verweist noch auf das gelöschte `stable-release2.spec.js`; die Datei darf dieses Ticket nicht ändern; STA-024 räumt auf.
 - Optik (Größe der Symbole, Umbruch der Zeilen auf dem Smartphone, Schleier hinter den Tipps): Abnahme durch Zoe am echten Gerät.
