@@ -459,6 +459,14 @@ test.describe('"Ride" in the close view', () => {
     const horse = horseOf(s, 3);
     expect(horse.saddled).toBe(false);
     expect(horse.blanketVisible).toBe(true);
+    // After a visit of the main menu "Back" leads to the menu: this is the only proof of the
+    // main.js subscription that clears the ride origin on a screen change.
+    await page.evaluate(() => window.__zhfTest.go('menu'));
+    await screenIs(page, 'menu');
+    await page.locator('[data-entry="courses"]').click();
+    await screenIs(page, 'courseSelect');
+    await page.locator('[data-action="back"]').click();
+    await screenIs(page, 'menu');
     expect(watch.errors).toEqual([]);
   });
 

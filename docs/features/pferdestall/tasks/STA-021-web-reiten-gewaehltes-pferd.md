@@ -314,7 +314,7 @@ Bildschirmfotos kommen nur zusätzlich dazu.
   wurde, aus der Ergebnisanzeige oder aus dem Pausemenü (Regel 28; Nachweis: Unit-Tests `ride-origin.test.js` „screens of the ride path keep the marker, also null in between" und `courses/screens.test.js` („To courses" führt zur Parcours-Auswahl)).
 - [x] Das gilt, bis das Kind das nächste Mal im Hauptmenü oder im Stall war. Danach führt „Zurück"
   aus der Parcours-Auswahl wieder ins Hauptmenü, bis das Kind den Stall erneut über die Wahl
-  verlässt (Regel 28; Nachweis: Unit-Test `ride-origin.test.js` „reporting the menu or the stable clears the marker").
+  verlässt (Regel 28; Nachweis: Unit-Test `ride-origin.test.js` „reporting the menu or the stable clears the marker" und Smoke stable-ride.spec.js `"Courses" opens the course selection; "Back" leads to the stable again` (Verdrahtung in `main.js`: Besuch des Hauptmenüs, dann „Parcours" und „Zurück" führt ins Hauptmenü)).
 - [x] Wurde die Parcours-Auswahl über „Parcours" im Hauptmenü geöffnet, führt „Zurück" wie bisher
   ins Hauptmenü (Regel 28; Nachweis: Unit-Tests `ride-origin.test.js` „without leftStable the course selection leads back to the menu" und `courses/screens.test.js`; Smoke courses.spec.js).
 - [x] „Zum Menü" führt immer ins Hauptmenü, auch wenn der Stall über die Wahl verlassen wurde (Regel
