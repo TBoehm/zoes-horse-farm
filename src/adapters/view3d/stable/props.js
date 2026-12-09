@@ -158,7 +158,7 @@ export const WOOD_TARGETS = Object.freeze({ band: 0.17, ceiling: 0.48, beam: 0.1
 const AISLE_PAVING = 0xc9bca6;
 const WASH_PAVING_LOW = 0x4a4f55;
 const RUBBER = 0x6e7378;
-const TILES = 0xe8e4da;
+const TILES = 0xcfe0e4; // cool and pale: set apart from the warm plaster of the wall above
 const BRICK = 0xc4a08c;
 
 /** The rail and the base of a partition: dark wood, so that the wood below is framed (A20). */
@@ -575,8 +575,10 @@ const BALE_UV_TILE = 1.2;
 /**
  * The fixed building and its decoration as merged geometries by material (vertex colours with the
  * baked light, uv in metres). `shapes` maps a shape name to `(part) => geometry` in the box of the
- * part (decor.js: DECOR_SHAPES); a shape may bring its own `color` attribute. `bake: false` leaves
- * the baked light out (the colours the surfaces have without it: for tests).
+ * part (decor.js: DECOR_SHAPES); a shape may bring its own `color` attribute.
+ *
+ * @internal `bake: false` leaves the baked light out (the colours the surfaces have without it); it
+ * exists for tests only, the scene always bakes.
  */
 export function buildPartGeometries(parts, level = 'low', { shapes = {}, bake = true } = {}) {
   const lists = {

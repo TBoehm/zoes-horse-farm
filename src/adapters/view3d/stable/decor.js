@@ -501,9 +501,9 @@ function outlookShape(part) {
 const shade = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
 
 /**
- * A tree in front of the view: a trunk that reaches down to the hill line and a round, irregular
- * crown of two overlapping blobs (a wide one behind, a smaller one in front, lighter on top and
- * darker underneath). Width, height and shape differ from tree to tree (seeded numbers).
+ * A tree in front of the view: a short, thick trunk that reaches down to the foot of its part and a
+ * round, irregular crown of three overlapping blobs (a wide one behind, two smaller ones in front,
+ * lighter on top and darker underneath). Width, height and shape differ from tree to tree (seeded numbers).
  */
 function treeShape(part) {
   const b = createBuilder();
@@ -514,19 +514,19 @@ function treeShape(part) {
   const t = plane.thickness;
   const mid = (u0 + u1) / 2;
   const half = (u1 - u0) / 2;
-  const crownHeight = (v1 - v0) * (0.36 + 0.08 * rng());
+  const crownHeight = (v1 - v0) * (0.56 + 0.08 * rng());
   const crownBottom = v1 - crownHeight;
   const green = [0x6faa5a, 0x7fb865, 0x5f9a4f][Math.floor(rng() * 3)];
   const trunk = 0x6e5236;
-  const trunkTop = crownBottom + crownHeight * 0.35;
+  const trunkTop = crownBottom + crownHeight * 0.4;
   polygon(
     b,
     plane,
     [
-      [mid - 0.05, v0],
-      [mid + 0.05, v0],
-      [mid + 0.03, trunkTop],
-      [mid - 0.03, trunkTop],
+      [mid - 0.1, v0],
+      [mid + 0.1, v0],
+      [mid + 0.06, trunkTop],
+      [mid - 0.06, trunkTop],
     ],
     t * 0.4,
     [shade(trunk, 0.8), shade(trunk, 0.8), trunk, trunk],
@@ -569,6 +569,19 @@ function treeShape(part) {
     t * 0.8,
     shade(green, 1.08),
   );
+  // a third, small crown on the other side for the near trees of the yard (budget): a tree of
+  // three crowns, not one ball on a stave
+  if (part.crowns === 3) {
+    blob(
+      mid - side * width * 0.45,
+      crownBottom + crownHeight * 0.42,
+      width * 0.5,
+      crownHeight * 0.3,
+      5,
+      t * 0.9,
+      shade(green, 0.98),
+    );
+  }
   return plain(b.build());
 }
 
@@ -882,7 +895,7 @@ function placed(geometry, part) {
   return geometry;
 }
 
-/** A flower pot with soil, a green mound and a few flowers. */
+/** A flower pot with soil and a round, leafy bush with a few big blossoms. */
 function planterShape(part) {
   const b = createBuilder();
   const cx = (part.min.x + part.max.x) / 2;
@@ -892,30 +905,25 @@ function planterShape(part) {
   const pot = 0xc1704a;
   b.frustum(cx, cz, 0, 0.3, r * 0.7, r, 8, [pot, 0x8f4e30, pot], { caps: 'top' });
   b.frustum(cx, cz, 0.3, 0.3, r * 0.95, r * 0.95, 8, 0x4a3326, { caps: 'top' });
-  b.frustum(cx, cz, 0.3, 0.42, r * 0.85, r * 0.2, 6, 0x5f9a4f, {});
-  const petals = [0xe9525a, 0xf6d04d, 0xf2f0e8, 0xf08fb8, 0x9a7cd0];
-  for (let k = 0; k < 5; k += 1) {
+  // a round bush: two stacked domes of foliage, with a few big blossoms lying on its top
+  b.frustum(cx, cz, 0.3, 0.4, r * 0.9, r * 0.98, 6, 0x5f9a4f, {});
+  b.frustum(cx, cz, 0.4, 0.5, r * 0.98, r * 0.5, 6, [0x6faa5a, 0x7fb865, 0x6faa5a], {
+    caps: 'top',
+  });
+  const petals = [0xe9525a, 0xf6d04d, 0xf2f0e8, 0xf08fb8];
+  for (let k = 0; k < 4; k += 1) {
     const a = rng() * Math.PI * 2;
-    const rad = rng() * r * 0.6;
+    const rad = rng() * r * 0.4;
     const [fx, fz] = [cx + Math.cos(a) * rad, cz + Math.sin(a) * rad];
-    const top = 0.46 + rng() * 0.07;
     const c = petals[k % petals.length];
-    b.quad(
-      [fx - 0.004, 0.36, fz],
-      [fx + 0.004, 0.36, fz],
-      [fx + 0.004, top, fz],
-      [fx - 0.004, top, fz],
-      0x4f8a3f,
-      OUT.pz,
-    );
-    b.frustum(fx, fz, top, top + 0.02, 0.035, 0.012, 5, [c, c, c], { caps: 'top' });
+    b.frustum(fx, fz, 0.45, 0.52, 0.075, 0.04, 5, [c, c, c], { caps: 'top' });
   }
   return plainOf(b);
 }
 
 /**
- * A sleeping cat, curled up on the bales, ginger so that it stands out against the straw: a flat
- * oval body, a head that rests on two white front paws and looks towards +X (the aisle), two ears,
+ * A sleeping cat, curled up on the bales, ginger so that it stands out against the straw: a big
+ * round body with a white patch on its back, a head that rests on two white front paws and looks towards +X (the aisle), two ears,
  * a white muzzle and a tail with a white tip that wraps around the front.
  */
 function catShape(part) {
@@ -927,9 +935,18 @@ function catShape(part) {
   const white = 0xf1ede4;
   const pink = 0xe3a8a0;
   const body = createBuilder();
-  body.frustum(0, 0, 0, 0.12, 0.2, 0.15, 8, [coat, coatTop, coat], { caps: 'top' });
+  // a big round loaf (a curled cat is as tall as it is round), a lighter back and a white patch
+  body.frustum(0, 0, 0, 0.17, 0.2, 0.15, 8, [coat, coatTop, coat], { caps: 'top' });
+  body.quad(
+    [-0.1, 0.171, -0.07],
+    [-0.1, 0.171, 0.07],
+    [0.0, 0.171, 0.07],
+    [0.0, 0.171, -0.07],
+    white,
+    OUT.py,
+  );
   const oval = body.build();
-  oval.scale(1, 1, 0.72); // flat along z: an oval
+  oval.scale(1, 1, 0.92); // nearly round, as a cat curls up
   oval.computeVertexNormals();
   oval.translate(cx - 0.02, y, cz);
   const b = createBuilder();
@@ -982,29 +999,38 @@ function catShape(part) {
       },
     );
   }
-  // the tail wraps around the front side of the body, with a white tip
-  b.box([cx - 0.24, y, cz + 0.1], [cx + 0.06, y + 0.05, cz + 0.16], coat, { hidden: ['ny'] });
-  b.box([cx + 0.06, y, cz + 0.08], [cx + 0.2, y + 0.05, cz + 0.14], white, { hidden: ['ny'] });
+  // the tail wraps around the side of the body (round the outside of its foot), with a white tip
+  b.box([cx - 0.2, y, cz + 0.17], [cx + 0.05, y + 0.06, cz + 0.235], coat, { hidden: ['ny'] });
+  b.box([cx + 0.05, y, cz + 0.13], [cx + 0.2, y + 0.06, cz + 0.19], white, { hidden: ['ny'] });
   const merged = mergeGeometries([oval, b.build()].map(plain), false);
   oval.dispose();
   return merged;
 }
 
-/** A swallow's nest, a cup of mud, with a small board under it that catches the droppings. */
+/**
+ * A swallow's nest: a rough, dark half bowl of mud close under the beam (the top of its part) with a
+ * small, dark board under it that catches the droppings.
+ */
 function nestShape(part) {
   const b = createBuilder();
   const cx = (part.min.x + part.max.x) / 2;
   const depth = part.max.z - part.min.z;
   const cz = part.max.z - depth / 2;
   const y = part.min.y;
-  const mud = 0x8a6a4a;
-  b.box([part.min.x + 0.03, y, part.min.z], [part.max.x - 0.03, y + 0.02, part.max.z], TRIM_WOOD, {
+  const top = part.max.y;
+  const mud = 0x5a4430;
+  const rough = 0x6e5438;
+  b.box([cx - 0.12, y, part.min.z], [cx + 0.12, y + 0.015, part.max.z], shade(TRIM_WOOD, 0.6), {
     hidden: ['pz', 'nz'],
   });
-  b.frustum(cx, cz, y + 0.02, y + 0.14, depth * 0.3, depth / 2, 8, [mud, mud, mud], {
+  // the bowl: a wide belly that narrows to the rim, then a lumpy, lighter rim
+  b.frustum(cx, cz, y + 0.015, top - 0.07, depth * 0.3, depth / 2, 6, [mud, mud, mud], {
     caps: 'bottom',
   });
-  b.frustum(cx, cz, y + 0.04, y + 0.14, depth * 0.25, depth * 0.45, 8, 0x4a3a2a, { inward: true });
+  b.frustum(cx, cz, top - 0.07, top, depth / 2, depth * 0.4, 6, [rough, rough, rough], {
+    rotate: 0.3,
+  });
+  b.frustum(cx, cz, top - 0.09, top, depth * 0.34, depth * 0.34, 6, 0x2e2418, { inward: true });
   return plainOf(b);
 }
 

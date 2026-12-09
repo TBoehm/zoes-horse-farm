@@ -515,23 +515,34 @@ unverändert.
   `docs/specs/pferdestall/STA-025-messwerte.md`, Abschnitte „Entscheidungen der Review-Runde 1“ bis
   „4“ und „… der abschließenden Fix-Runde“):
   - `props.js` (Trennwand-Rahmen, A20): keine Trittleiste an den Trennwänden (Vereinfachung gegenüber
-    A20, Runde 1).
+    A20, Runde 1). Entschieden 2026-12-09: keine Trittleiste (Dreiecksbudget „Hoch“ ist nahezu
+    ausgeschöpft: `stable-budget.test.js`, Block „the real stable scene“).
   - Boxenlicht, Tränken-Ecke (A2 gegen A3): etwas dunkler als nach STA-025a, Kriterium ≥ 0,3 hält
     (Runden 2 und 3, Koordinator-Entscheid oben).
   - `decor-plan.js` (`gutterGrate`, A4): auf „Niedrig“ nur der graue Streifen (Runde 3).
   - `decor-plan.js` (Wandregal und Eimer, A19): hinter dem Pferd in der Kamera `wash` kaum zu sehen,
     Beleg ist das Bild ohne Pferd (Runde 3).
-  - `props.js` / `layout.js` (Raster): obere Rückwand und Ziegelsockel von Eingang und Endwand sind
-    nicht gerastert (Runde 3).
-  - `decor.js` (`treeShape`) und `decor-plan.js` (`entrance.tree.*`): die Bäume im Ausblick wirken wie
+  - ~~`props.js` / `layout.js` (Raster): obere Rückwand und Ziegelsockel von Eingang und Endwand sind
+    nicht gerastert (Runde 3).~~ Erledigt 2026-12-09 (Nachweis: `layout.test.js`, Test „cuts the upper
+    rear wall and the plinths of the entrance and of the end wall into cells of the baked light“;
+    Budget: `stable-budget.test.js`, Block „the real stable scene“).
+  - ~~`decor.js` (`treeShape`) und `decor-plan.js` (`entrance.tree.*`): die Bäume im Ausblick wirken wie
     Kugeln auf langem Stab und stehen am Rand des Pflasters; Vorschlag: kürzerer, dickerer Stamm,
-    zwei bis drei Kronen, Bäume auf das Hügelband (Zoe entscheidet).
-  - `decor.js` (`catShape`): die Katze wirkt klein und eher wie ein Fuchs; Vorschlag: größer, runder
-    eingerollt mit dem Schwanz um den Körper, zweifarbig (Zoe entscheidet).
-  - `decor.js` (`nestShape`): das Schwalbennest wirkt wie eine Tasse auf einem Brett; Vorschlag:
-    dunklere, rauere Halbschale dicht unter dem Balken, Brett tiefer.
-  - `decor.js` (`planterShape`): die Pflanzen wirken aus dem Eingang wie grüne Pyramiden; Vorschlag:
-    weniger, größere Blüten über dem Laub oder ein rundlicher Busch.
+    zwei bis drei Kronen, Bäume auf das Hügelband (Zoe entscheidet).~~ Erledigt 2026-12-09 (Nachweis:
+    `decor.test.js`, Tests „draws the near trees of the yard with a short, thick trunk and three
+    crowns, on the hills“ und „makes the crown of a tree more than half of its height“; die Optik
+    nimmt Zoe am Gerät ab).
+  - ~~`decor.js` (`catShape`): die Katze wirkt klein und eher wie ein Fuchs; Vorschlag: größer, runder
+    eingerollt mit dem Schwanz um den Körper, zweifarbig (Zoe entscheidet).~~ Erledigt 2026-12-09
+    (Nachweis: `decor.test.js`, Test „makes the cat big and round, with a white patch on its back and
+    its tail round its body“).
+  - ~~`decor.js` (`nestShape`): das Schwalbennest wirkt wie eine Tasse auf einem Brett; Vorschlag:
+    dunklere, rauere Halbschale dicht unter dem Balken, Brett tiefer.~~ Erledigt 2026-12-09 (Nachweis:
+    `decor.test.js`, Test „draws the nest as a dark, rough bowl that reaches the top of its part over
+    a small, dark board“; gilt auch für den Punkt „dunkles Brett“ unten).
+  - ~~`decor.js` (`planterShape`): die Pflanzen wirken aus dem Eingang wie grüne Pyramiden; Vorschlag:
+    weniger, größere Blüten über dem Laub oder ein rundlicher Busch.~~ Erledigt 2026-12-09 (Nachweis:
+    `decor.test.js`, Test „makes the flower pot a round bush with a few big blossoms“).
 - Koordinator-Entscheid 2026-12-06: Nach Runde 4 und zwei abschließenden Fix-Runden stehen die
   übrigen medium- und kleineren Befunde hier und werden in STA-025b nicht mehr behoben:
   - Holz-Band (A11): mit gebackenem Licht etwas heller als die Obergrenze des Bands ohne Licht;
@@ -539,28 +550,51 @@ unverändert.
   - Licht-Test (`stable-scene.test.js`): prüft `STABLE_LIGHTS` nur noch über Regeln (Himmel warm,
     Aufhelllicht kühl, Umgebung < 0,5), nicht mehr über feste Werte.
   - Ziel-Tönungen von Decke und Balken (A6): der Test prüft sie mittelbar über Tönung × Mittel der
-    Holz-Textur, nicht an den gezeichneten Pixeln.
+    Holz-Textur, nicht an den gezeichneten Pixeln. Offen, geprüft 2026-12-09: Der Canvas-Ersatz der
+    Unit-Tests (`tests/support/fake-canvas.js`) zeichnet keine Pixel; ein Pixel-Test bräuchte einen
+    echten Canvas (Browser). Gemessen 2026-12-09 in Chromium (Skript im Scratchpad, kein bleibender
+    Test): gezeichnetes Holz im Mittel 4,9 % dunkler als der angenommene Mittelwert (Leuchtdichte
+    0,185 gegen 0,194), Stroh +2 %; die Ziele 0,48 und 0,19 sind damit um rund 5 % zu hoch angesetzt,
+    die Tests (≥ 0,7 × Ziel) bleiben gültig. Ein bleibender Browser-Test dafür lohnt nicht.
   - Dreiecks-Reserve auf „Hoch“ fast aufgebraucht: die folgenden Tickets mit Änderungen in
     `view3d/stable` (STA-013a, STA-016a, STA-020) müssen in `STABLE_LIMITS` bleiben (auch als
     Constraint in der Architektur, „Vorgezogene Umsetzung“).
-  - Stufen-Regeln verteilt auf `layout.js` (`ridges`, Raster-Schritte), `decor-plan.js`
+  - ~~Stufen-Regeln verteilt auf `layout.js` (`ridges`, Raster-Schritte), `decor-plan.js`
     (`levelPart`, Prios) und `stable-scene.js` (Sichtbarkeit der Meshes); ein gemeinsamer Ort wäre
-    übersichtlicher.
-  - API nur für Tests: `bake: false` (`props.js`) und `frontDecorParts()` (`decor-plan.js`).
+    übersichtlicher.~~ Erledigt 2026-12-09 (Nachweis: `stable-levels.js` mit der Tabelle
+    `STABLE_LEVELS`, `stable-levels.test.js`; `layout.js`, `decor-plan.js` und die Staub-Sichtbarkeit
+    in `stable-scene.js` lesen daraus).
+  - ~~API nur für Tests: `bake: false` (`props.js`) und `frontDecorParts()` (`decor-plan.js`).~~
+    Erledigt 2026-12-09 (Nachweis: beide als `@internal` gekennzeichnet; `frontDecorParts()` liest
+    auch die Prüf-Seite `horse/care-check.js`, es bleibt daher in `decor-plan.js`).
   - Halfter an der Front wirkt aus der Entfernung wie ein Verbotsschild (Zoe entscheidet am Gerät).
-  - Lange Doku-Kommentare in den Köpfen von `layout.js`, `decor.js` und `stable-scene.js`.
-    Teilweise erledigt 2026-12-09: Der Kopf von `stable-scene.js` nennt nur noch die Schnittstelle
-    (rund 20 statt rund 80 Zeilen, Begründungen stehen in den Mini-Specs); `layout.js` und `decor.js`
-    bleiben offen (Paket P4).
+  - ~~Lange Doku-Kommentare in den Köpfen von `layout.js`, `decor.js` und `stable-scene.js`.~~
+    erledigt 2026-12-09: Die Köpfe von `stable-scene.js` (rund 20 statt rund 80 Zeilen) und
+    `layout.js` nennen nur noch die Schnittstelle, Begründungen stehen in den Mini-Specs; der Kopf von
+    `decor.js` hat 20 Zeilen und bleibt so.
 - Eimer, Feuerlöscher und Leuchten bleiben prozedural (Modell-Pfad: STA-026). Das Aufräumen der
   gemeinsamen Quad-Hilfen in `decor.js` ist erledigt (`rect` und `frame` im Builder, Fix-Runde).
 
 - Koordinator-Entscheid 2026-12-06, Ergebnis der abschließenden Bild-Prüfung (nur medium und kleiner, nicht in STA-025b behoben; Optik entscheidet Zoe am Gerät):
-  - Schmaler Streifen Ausblick zwischen Fensterrahmen und Laibung, wenn ein Gassenfenster schräg gesehen wird.
-  - Benachbarte Gassenfenster zeigen denselben Baum gespiegelt; der Ausblick wirkt wiederholt.
-  - Auf „Niedrig" endet das nahe Hügelband am Anfang des Hof-Flügels in einem spitzen Keil.
-  - Die Fliesen der Waschecke heben sich kaum von der Wand ab; ihre Kante liegt knapp unter dem Fensterbrett.
-  - Das Schwalbennest (nur „Hoch") wirkt wie ein kleines dunkles Brett.
+  - ~~Schmaler Streifen Ausblick zwischen Fensterrahmen und Laibung, wenn ein Gassenfenster schräg gesehen wird.~~
+    Erledigt 2026-12-09 (Nachweis: `decor-plan.test.js`, Test „lets the frame of a window of the aisle
+    go through the whole wall“).
+  - ~~Benachbarte Gassenfenster zeigen denselben Baum gespiegelt; der Ausblick wirkt wiederholt.~~
+    Erledigt 2026-12-09 (Nachweis: `decor-plan.test.js`, Test „shows another tree at every window of
+    the aisle“).
+  - ~~Auf „Niedrig" endet das nahe Hügelband am Anfang des Hof-Flügels in einem spitzen Keil.~~
+    Erledigt 2026-12-09 (Befund im Chromium-Bild, Kamera schräg aus dem Eingang nach Norden: Die
+    Flügel der Hügel und die Wiese endeten an der Gebäudeecke, dahinter blitzte der Hintergrund als
+    Keil auf; Flügel und Wiese (`yard.meadow.north/south`) reichen jetzt bis x 3. Nachweis: `layout.test.js`, Test „lets both
+    wings of the view reach past the corner of the building“, `decor-plan.test.js`, Test „lets the
+    meadow of the yard run on past the corners of the building“; die Bäume des Hofs stehen jetzt ab 0,4 m
+    auf dem Hügelband).
+  - ~~Die Fliesen der Waschecke heben sich kaum von der Wand ab; ihre Kante liegt knapp unter dem Fensterbrett.~~
+    Erledigt 2026-12-09 (Nachweis: `layout.test.js`, Test „ends the band of tiles at the sill of the
+    window of the wash bay, 10 cm lower than before“; Ton der Fliesen kühler, `props.js` `TILES`; die
+    Fugen der Textur-Datei sind unverändert).
+  - ~~Das Schwalbennest (nur „Hoch") wirkt wie ein kleines dunkles Brett.~~ Erledigt 2026-12-09
+    (Nachweis: siehe `nestShape` oben).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regel 4 (ergänzt um die Ausstattung als Dekoration),
