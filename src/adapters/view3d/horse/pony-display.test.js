@@ -7,7 +7,7 @@ import { sceneStats } from '../../../../tests/support/scene-stats.js';
 import { createRng } from '../textures.js';
 import { createGeometryCache } from './geometry-cache.js';
 import { bitRingPoint } from './geometry.js';
-import { reinBoneRest, reinDrape } from './rein-drape.js';
+import { reinDrape } from './rein-drape.js';
 import { createHorse } from './index.js';
 import { profileFor, restPoint } from './profile.js';
 import { horseTriangles } from './render-metrics.js';
@@ -382,7 +382,11 @@ describe('the anchors of the reins follow the size', () => {
   const carried = (horse, bone, anchor, point) => {
     const profile = profileFor(horse.appearanceSize);
     const rest = new THREE.Vector3(...restPoint(profile, point.toArray()));
-    const origin = new THREE.Vector3(...reinBoneRest(profile.rest, anchor));
+    // written out, not through reinBoneRest (the function of the code under test)
+    const [n1, n2, n3] = profile.rest.neck;
+    const origin = new THREE.Vector3(
+      ...{ head: profile.rest.head, neck1: n1, neck2: n2, neck3: n3 }[anchor],
+    );
     return rest.sub(origin).applyMatrix4(horse.bones[bone].matrixWorld);
   };
 

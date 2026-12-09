@@ -392,8 +392,13 @@ Stand 2026-12-07 (nach Review-Runde 3, Abhaken der Kriterien). Gemessene Zahlen 
   prüfte nur „> 0,12 m“ Abstand zu den Blickpunkten, was Stehen und Zeigen kaum trennt; der Test
   verlangt jetzt ≥ 0,18 m × Größenfaktor (die Mini-Spec nannte 0,3 m; diese Schwelle verfehlen Pferd
   und Pony, weil `mangerLook` nur 0,12 m über dem Heu liegt).
-- Nicht blockierend aus Runde 3 (für später): Beim Trinken neigt sich der Kopf auf dem Weg zum
-  Wasser kurz zur Brust, bevor das Maul das Wasser erreicht.
+- ~~Nicht blockierend aus Runde 3 (für später): Beim Trinken neigt sich der Kopf auf dem Weg zum
+  Wasser kurz zur Brust, bevor das Maul das Wasser erreicht.~~
+  geprüft 2026-12-09: Maulhöhe und Kopfneigung (Summe der Hals- und Kopfwinkel) laufen auf dem Weg
+  zum Wasser bereits monoton, ein Rückschwung ist im Modell nicht messbar; Regressionstest
+  `care-motion.test.js` „on the way to the water the muzzle only sinks and the head only tilts down“
+  (Pferd und Pony, aus Stand und aus Tränken-Blick). Ein verbleibender Eindruck bleibt Sache von Zoes
+  Abnahme am Tablet.
 - Nachweise je Akzeptanzkriterium: alle Unit-Nachweise stehen in `care-motion.test.js` (Stehen,
   Zeigen, Fressen, Trinken, Erreichen, Hufe, Reaktionen, Grenzen je Bild, Durchdringen, Kopf zum
   Kind), `care-calm.test.js` (ruhige Stufe, Zähler auf `stepCareMotion`) und `care-warm.test.js` (Löser nicht im Bild); Reitpferd und Koppel
@@ -413,10 +418,11 @@ Stand 2026-12-07 (nach Review-Runde 3, Abhaken der Kriterien). Gemessene Zahlen 
   Platzhalters 0) bleiben, obwohl die Mini-Spec sie ausschloss. `jaw` ist neu und beim Reiten fest,
   und die 0 war ausdrücklich ein Platzhalter bis zu diesem Ticket. Alle früheren Knochen bleiben
   festgenagelt.
-- Offen für Zoes Abnahme am Gerät: „Kopf zur Tränke" liest sich im Nahbild, besonders beim Pony,
+- ~~Offen für Zoes Abnahme am Gerät: „Kopf zur Tränke" liest sich im Nahbild, besonders beim Pony,
   eher als „schaut zur Wand oder zum Heu" denn als „durstig" (der Blickpunkt liegt 0,55 m über dem
   Wasser); falls geändert: kleineres `up` (etwa 0,35 m) und etwas weniger `ahead`, dabei der Test
-  „Kopf bleibt sichtbar" (≥ 15 %) halten.
+  „Kopf bleibt sichtbar" (≥ 15 %) halten.~~
+  erledigt 2026-12-09 (Nachweis: `LOOK_TROUGH_M` in `care-rig.js` jetzt `up` 0,35 und `ahead` 0,25; `care-motion.test.js`, darunter „Kopf bleibt sichtbar“ ≥ 15 %, grün).
 - Offen: Die Zeit des kalten Lösers beim Bau des ersten Pferds einer Größe auf dem Tablet messen
   (Messung in Node siehe PR). Falls sichtbar ruckelt: beide Größen beim Bau der Stall-Szene vorab lösen oder
   die Winkel als Konstanten mit Gleichheits-Test ausliefern.

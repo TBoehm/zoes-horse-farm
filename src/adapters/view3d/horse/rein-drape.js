@@ -13,12 +13,12 @@ export const REIN_HALF_WIDTH = REIN_RADIUS * 1.6;
 
 // Where the rein lies on the neck: curve parameter u, angle round the neck (0 side, 90° crest,
 // −90° throat side), and the distance from the skin (m). The last one is the resting point on the
-// crest.
+// crest, held above the mane (which lies on the right side) so no point runs into the hair.
 const ON_NECK = Object.freeze([
   [0.68, -30, 0.04],
   [0.52, -5, 0.05],
   [0.4, 35, 0.045],
-  [0.3, 84, 0.035],
+  [0.3, 84, 0.06],
 ]);
 // The rein falls from the bit: sideways (outwards), down and back (m).
 const HANG = Object.freeze([0.045, -0.09, -0.1]);
@@ -61,14 +61,29 @@ export function reinBoneRest(rest, bone) {
   return rest.neck[Number(bone.slice(-1)) - 1];
 }
 
+/**
+ * A reusable sampler for the smooth curve through `controlCount` control points: `sample` writes
+ * `count` + 1 points, spaced evenly by arc length (so the drawn rings keep an even distance and a
+ * hanging loop stays round, not cut into a V), into `out` (first and last: the end control
+ * points). No allocation per call.
+ */
+export function createReinCurve(controlCount, count) {
+  const control = Array.from({ length: controlCount }, () => new THREE.Vector3());
+  const curve = new THREE.CatmullRomCurve3(control, false, 'centripetal');
+  const out = Array.from({ length: count + 1 }, () => new THREE.Vector3());
+  return {
+    sample(points) {
+      points.forEach((p, i) => control[i].set(p.x, p.y, p.z));
+      curve.updateArcLengths();
+      for (let i = 0; i <= count; i++) curve.getPointAt(i / count, out[i]);
+      return out;
+    },
+  };
+}
+
 /** `count` + 1 points of the smooth curve through the control points (ends: first and last). */
 export function reinCurve(points, count) {
-  const curve = new THREE.CatmullRomCurve3(
-    points.map((p) => new THREE.Vector3(p.x, p.y, p.z)),
-    false,
-    'centripetal',
-  );
-  const out = [];
-  for (let i = 0; i <= count; i++) out.push(curve.getPoint(i / count));
-  return out;
+  return createReinCurve(points.length, count)
+    .sample(points)
+    .map((p) => p.clone());
 }
