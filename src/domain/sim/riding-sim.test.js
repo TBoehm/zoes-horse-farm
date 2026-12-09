@@ -1978,3 +1978,39 @@ describe('Poles tell the view whether a nearby take-off stays clean (rule 23, SR
     expect(knockedAtFalse).toBeGreaterThan(0);
   });
 });
+
+describe('Landing behind a pole that stays up (rule 23, SRT-018)', () => {
+  /** Where (m behind the rear pole) the horse is when it lands after a jump at `rng`. */
+  function landedBehindRear(el, rng, distance) {
+    const sim = makeSim([el], { rng });
+    const speed = 5.8;
+    placeBefore(sim, el, distance + 1.5, { speed, gallop: true });
+    let at = null;
+    drive(sim, pressAt(CANTER, distance), {
+      maxT: 6,
+      onStep: (s, ev) => {
+        if (ev.some((e) => e.type === 'landed')) {
+          at = toLocal(el, s.horse.x, s.horse.z).along - (el.spread || 0) / 2;
+        }
+      },
+    });
+    return at;
+  }
+
+  it('a knocked oxer (front pole falls, rear pole stands) lands as far behind the rear pole as a clean jump', () => {
+    const el = makeElement('oxer', 0.7, { spread: 0.7 });
+    const z = zoneForElement(el, 5.8, TUNING);
+    const clean = landedBehindRear(el, () => 0.9999, z.near - 0.1);
+    const knocked = landedBehindRear(el, () => 0, z.near - 0.1);
+    expect(clean).toBeGreaterThanOrEqual(TUNING.jump.flight.landMin - 0.15);
+    expect(knocked).toBeGreaterThanOrEqual(clean - 0.05);
+  });
+
+  it('a knocked vertical lands at the short knocked distance (nothing stands behind the pole)', () => {
+    const el = makeElement('vertical', 0.7);
+    const z = zoneForElement(el, 5.8, TUNING);
+    const clean = landedBehindRear(el, () => 0.9999, z.near - 0.1);
+    const knocked = landedBehindRear(el, () => 0, z.near - 0.1);
+    expect(knocked).toBeLessThan(clean - 0.5);
+  });
+});

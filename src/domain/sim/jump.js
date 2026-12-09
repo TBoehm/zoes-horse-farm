@@ -206,13 +206,21 @@ export function blockExtents(element, tuning, alongMargin = tuning.horse.frontMa
 /**
  * Landing distance behind the rear pole. A clean jump lands far enough behind it for the hind legs
  * and the tail to be past the pole before the body is low (`landMin`, rule 23); a knocked jump
- * keeps the shorter `landMinKnocked`, the geometry its contact moments are measured for.
+ * keeps the shorter `landMinKnocked`, the geometry its contact moments are measured for. Not when
+ * a pole stays up behind the one that falls (`standingBehind`, the front pole of an oxer): the
+ * horse must clear it like a clean jump does.
  */
-export function landingDistance(element, takeoffDistance, tuning, knocked = false) {
+export function landingDistance(
+  element,
+  takeoffDistance,
+  tuning,
+  knocked = false,
+  standingBehind = false,
+) {
   const f = tuning.jump.flight;
   return clamp(
     f.landBase + f.landPerTakeoff * takeoffDistance + f.landPerHeight * element.height,
-    knocked ? f.landMinKnocked : f.landMin,
+    knocked && !standingBehind ? f.landMinKnocked : f.landMin,
     f.landMax,
   );
 }

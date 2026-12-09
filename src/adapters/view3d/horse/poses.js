@@ -224,15 +224,20 @@ const HORSE_POSES = Object.freeze({
 
 /** Time state of the contact pose of one horse (reset it when no knocked jump runs). */
 export function createContactState() {
-  return { sinceFall: -1, pitch: null, e: 0 };
+  return { sinceFall: -1, pitch: null, e: 0, rate: 0, lastJ: null, snap: null };
 }
 
 export function resetContactState(state) {
   state.sinceFall = -1;
   state.pitch = null;
   state.e = 0;
+  state.rate = 0;
+  state.lastJ = null;
+  state.snap = null;
   return state;
 }
+
+const releaseTmp = new Array(POSE_SIZE);
 
 /**
  * Smooth 0..1..0 envelope (raised cosine) around the contact parameter Jc. It rises over J up to
@@ -303,8 +308,18 @@ export function applyContact(out, c, time = null, set = HORSE_POSES) {
     held = time.fallen ? contactRelease(st.sinceFall, release) : 1;
   }
   const e = contactEnvelope(c.J, c.Jc, c.group, held);
-  if (time) time.state.e = e;
+  if (time) {
+    const st = time.state;
+    st.e = e;
+    // how fast the jump parameter runs (per second), to know where the pose will be
+    if (st.lastJ !== null && time.dt > 0) {
+      const inst = Math.max(0, (c.J - st.lastJ) / time.dt);
+      st.rate = st.rate > 0 ? st.rate + 0.3 * (inst - st.rate) : inst;
+    }
+    st.lastJ = c.J;
+  }
   if (e <= 0 && !(time && time.state.pitch !== null)) return out;
+  const releasing = time && time.fallen && time.state.sinceFall > 0 && time.state.snap && e > 0;
   const piv = out[6] * w;
   // wanted hoof points (relative to the ground pivot frame, before the pitch is changed)
   const p0 = out[0];
@@ -321,7 +336,7 @@ export function applyContact(out, c, time = null, set = HORSE_POSES) {
   // body just enough for the hooves to get there (at most fully, towards 0).
   let k = 1;
   const reachMin = set.reachMin[c.group];
-  if (e > 0 && Math.min(...want.map((q) => bodyDy(q, p0 * w))) < reachMin) {
+  if (!releasing && e > 0 && Math.min(...want.map((q) => bodyDy(q, p0 * w))) < reachMin) {
     let lo = 0;
     let hi = 1;
     for (let i = 0; i < 14; i++) {
@@ -340,6 +355,24 @@ export function applyContact(out, c, time = null, set = HORSE_POSES) {
     st.pitch = e <= 0 && Math.abs(p - p0) < 1e-4 ? null : p;
   }
   out[0] = p;
+  if (releasing) {
+    // Rule 24: the touching legs leave the pole towards the pose they will have at the END of the
+    // release (the natural pose a little later, by the pace of the jump), in one smooth move from
+    // where they were held. A release towards the pose of this moment chases a pose that runs
+    // away (the landing) and whips the hoof back, forward and back.
+    const st = time.state;
+    const duration = c.group === 'hind' ? CONTACT_RELEASE_HIND : CONTACT_RELEASE;
+    const Jend = clamp(c.J + st.rate * Math.max(0, duration - st.sinceFall), 0, 3);
+    samplePoses(set.jumpKeys, Jend, releaseTmp);
+    const share = 1 - contactRelease(st.sinceFall, duration);
+    for (const leg of legs) {
+      const o = LEG_OFFSET + leg * 4;
+      for (let i = 0; i < 4; i++) {
+        out[o + i] = st.snap[leg][i] + (releaseTmp[o + i] - st.snap[leg][i]) * share;
+      }
+    }
+    return out;
+  }
   const pa = p * w; // the pitch of the body as it is built
   const sp = Math.sin(pa);
   const cp = Math.cos(pa);
@@ -354,6 +387,13 @@ export function applyContact(out, c, time = null, set = HORSE_POSES) {
     const f = 1 + (r - 1) * f1;
     out[o + 2] *= f;
     out[o + 3] *= f;
+  }
+  if (time) {
+    // where the legs are held, for the release
+    const st = time.state;
+    st.snap ??= [];
+    for (const leg of legs)
+      st.snap[leg] = out.slice(LEG_OFFSET + leg * 4, LEG_OFFSET + leg * 4 + 4);
   }
   return out;
 }

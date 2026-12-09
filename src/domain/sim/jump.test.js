@@ -421,6 +421,18 @@ describe('Landing distance (rule 23, SRT-018)', () => {
     }
   });
 
+  it('a knocked jump with a standing pole behind the falling one lands as far as a clean jump', () => {
+    for (const el of [oxer70, oxer85]) {
+      for (const d of [0.4, 1, 2, 3]) {
+        expect(landingDistance(el, d, TUNING, true, true)).toBe(landingDistance(el, d, TUNING));
+        // the last pole falling (nothing stands behind it) keeps the short landing
+        expect(landingDistance(el, d, TUNING, true, false)).toBe(
+          landingDistance(el, d, TUNING, true),
+        );
+      }
+    }
+  });
+
   it('the clean landing leaves the hind hooves (1.3 m behind the chest) and the tail behind the pole', () => {
     expect(TUNING.jump.flight.landMin).toBeGreaterThan(1.9 + 0.3);
   });

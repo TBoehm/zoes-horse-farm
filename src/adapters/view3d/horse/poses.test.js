@@ -122,6 +122,52 @@ describe('knocked jump poses (rule 23)', () => {
       for (let i = 1; i < es.length; i++) expect(es[i]).toBeLessThanOrEqual(es[i - 1]);
     });
 
+    it.each(['front', 'hind'])(
+      'releases a %s contact towards the natural pose of the end of the release, not the moving one',
+      (group) => {
+        // the jump runs on at a steady J rate (as in the flight); the pole falls at Jc
+        const rate = 0.06;
+        const Jc = 1.1;
+        const state = createContactState();
+        const cc = (J) => ({
+          group,
+          J,
+          Jc,
+          top: 0.7,
+          y: 0.5,
+          offset: group === 'front' ? 0.15 : -0.95,
+        });
+        const legs = group === 'front' ? [0, 1] : [2, 3];
+        const dz = (pose, leg) => pose[LEG_OFFSET + leg * 4];
+        let J = Jc - 0.3;
+        const time = (fallen) => ({ state, dt: frame, fallen });
+        while (J < Jc) {
+          applyContact(natural(J), cc(J), time(false));
+          J += rate;
+        }
+        const duration = group === 'front' ? CONTACT_RELEASE : CONTACT_RELEASE_HIND;
+        const shown = [];
+        const free = [];
+        for (let i = 0; i <= Math.ceil(duration / frame) + 3; i++) {
+          const out = applyContact(natural(J), cc(J), time(true));
+          shown.push(legs.map((l) => dz(out, l)));
+          free.push(legs.map((l) => dz(natural(J), l)));
+          J += rate;
+        }
+        // after the release the pose is the natural pose again, with no jump at the hand-over
+        const last = shown.length - 1;
+        for (let k = 0; k < legs.length; k++) {
+          expect(Math.abs(shown[last][k] - free[last][k])).toBeLessThan(1e-9);
+          const handOver = Math.abs(shown[last - 1][k] - shown[last][k]);
+          const naturalStep = Math.max(...free.slice(1).map((f, i) => Math.abs(f[k] - free[i][k])));
+          expect(handOver).toBeLessThanOrEqual(1.15 * naturalStep + 0.01);
+          // and the hoof never moves faster than the natural pose does over the release
+          const worst = Math.max(...shown.slice(1).map((f, i) => Math.abs(f[k] - shown[i][k])));
+          expect(worst).toBeLessThanOrEqual(1.15 * naturalStep + 0.01);
+        }
+      },
+    );
+
     it('a hind contact is released over the longer hind time', () => {
       const state = createContactState();
       const hind = { ...c(1.9), group: 'hind' };

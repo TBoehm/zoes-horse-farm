@@ -300,7 +300,17 @@ export function createRidingSim({
     // T.jump.contact) reach it.
     const contact = fallRail >= 0 ? contactGroup(info.distance, zone) : null;
     const u0 = toLocal(el, horse.x, horse.z).along * info.dir;
-    const uEnd = (el.spread || 0) / 2 + landingDistance(el, info.distance, T, fallRail >= 0);
+    // a pole that stays up behind the falling one (oxer): the landing clears it like a clean jump
+    const standingBehind =
+      fallRail >= 0 &&
+      railLayout(el).some(
+        (r) =>
+          r.rail !== fallRail &&
+          rails.get(el.id)[r.rail] &&
+          r.along * info.dir > railLayout(el)[fallRail].along * info.dir,
+      );
+    const uEnd =
+      (el.spread || 0) / 2 + landingDistance(el, info.distance, T, fallRail >= 0, standingBehind);
     const crossings = railLayout(el).map((r) => ({
       rail: r.rail,
       u: r.along * info.dir,

@@ -695,11 +695,11 @@ describe.each(SIZES)(
   },
 );
 
-// Fast hind-contact knocks (7-8 m/s, take-off between zone centre and far edge): the 0.2 s release
-// of the hind hooves overlaps the landing, so they swing back, forward and back again. This is
-// measured, not fixed (a shorter release made it worse: more cases above 0.2 m/frame, SRT-018):
-// the guard keeps it from getting worse than the measured worst case (0.49 m/frame at 8 m/s,
-// where the clean landing already moves the hooves 0.3-0.4 m/frame).
+// Fast hind-contact knocks (7-8 m/s, take-off between zone centre and far edge): the hind hooves
+// leave the pole towards the pose of the end of the release (poses.js, applyContact), so they do
+// not swing back, forward and back again over the landing. The absolute guard below is the old
+// one (0.49 m/frame at 8 m/s, where the clean landing moves the hooves 0.3-0.4 m/frame); the
+// comparison with the clean jump is 'the hooves leave the pole like the clean jump' further down.
 describe.each(SIZES)(
   'knocked jumps: fast hind contact stays below the measured worst hoof step (%s)',
   (size) => {
@@ -725,12 +725,10 @@ describe.each(SIZES)(
   },
 );
 
-// Fore-hoof release after a front contact (known limitation, SRT-018): the held fore hooves leave
-// the pole over CONTACT_RELEASE (0.1 s), faster than the clean jump moves them from the same
-// take-off (0.16-0.17 m per frame for vertical 0.7 m at 5.8 m/s). The filmstrips show no
-// single-frame pop. The guard keeps the release from getting faster than measured: each bound is
-// about 10 % above the worst fore-hoof step (m per frame, relative to the horse) in the 20 frames
-// after the fall, measured on the bones of the real model at 60 fps.
+// Fore-hoof release after a front contact: the guard keeps the release from getting faster than
+// measured; each bound is about 10 % above the worst fore-hoof step (m per frame, relative to the
+// horse) in the 20 frames after the fall, measured on the bones of the real model at 60 fps. The
+// release towards the clean jump (criterion 7) is 'the hooves leave the pole like the clean jump'.
 describe.each(SIZES)(
   'knocked jumps: the fore hooves leave the pole no faster than measured (%s)',
   (size) => {
@@ -762,5 +760,60 @@ describe.each(SIZES)(
         expect(w.v, `fore hoof ${w.w}`).toBeLessThanOrEqual(bound);
       },
     );
+  },
+);
+
+// --- the release of a touch is no faster than the clean jump (rule 24, SRT-018, criteria 5 and 7) ---
+// After a knock the touching hooves leave the pole. Measured against the clean jump from the same
+// take-off in the same 20 frames after the fall (the hoof step per frame, relative to the horse),
+// the release is at most RELEASE_RATIO times as fast: no whip back-forward-back of the hind hooves
+// that overlaps the landing, no sweep of the forelegs. Why not a unit test: the step of the hoof is
+// what the IK, the joint limiter and the landing make of the pose blend (see poses.test.js for the
+// blend itself).
+const RELEASE_RATIO = 1.15;
+describe.each(SIZES)(
+  'knocked jumps: the hooves leave the pole like the clean jump (%s)',
+  (size) => {
+    const CLEAN = () => 0.9999;
+    const kinds = [
+      ['vertical 0.7', { kind: 'vertical', height: 0.7 }],
+      ['oxer 0.7/0.7', { kind: 'oxer', height: 0.7, spread: 0.7 }],
+    ];
+    const spots = [
+      ['the last point', (z) => z.lastPoint + 0.02],
+      ['0.3 m too close', (z) => z.near - 0.3],
+      ['the near edge', (z) => z.near],
+      ['between centre and far edge', (z) => (z.center + z.far) / 2],
+      ['the reach', (z) => z.reach - 0.05],
+    ];
+    const cases = [];
+    for (const [kind, k] of kinds)
+      for (const speed of [5.8, 7.5, 8])
+        for (const angle of [0, 20])
+          for (const [spot, dist] of spots)
+            cases.push([
+              `${kind} at ${speed} m/s, ${angle} deg, ${spot}`,
+              { ...k, speed },
+              dist,
+              angle,
+            ]);
+    it.each(cases)('%s', (_name, scenario, dist, angle) => {
+      const r = measureKnocked({ ...scenario, dist, angle, size });
+      if (r.falls.length === 0) return; // no knock from this take-off (risk 0 there)
+      const group = r.falls[0].contact === 'front' ? 'foreHoofStep' : 'hindHoofStep';
+      const clean = measureKnocked({
+        ...scenario,
+        dist,
+        angle,
+        size,
+        rng: CLEAN,
+        hoofFrom: r.falls[0].frame,
+      });
+      const k = r.worst[group];
+      const c = clean.worst[group];
+      expect(k.v, `${group} ${k.w} (clean ${c.v.toFixed(3)})`).toBeLessThanOrEqual(
+        RELEASE_RATIO * c.v,
+      );
+    });
   },
 );

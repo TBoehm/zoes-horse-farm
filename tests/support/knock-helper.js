@@ -77,7 +77,8 @@ const RIDER_BONE = /^(pelvis|spine|chest|neck|head|(L|R)(upperArm|forearm|hand|t
  *   and of the leg joints, plus the worst change of a leg joint's per-frame rotation (accel),
  *   all while the jump runs;
  * - at the frame of each railDown event, for each touching hoof: height above the pole top (dy)
- *   and distance along the jump ahead of the pole (dz), both in m, measured on the bones.
+ *   and distance along the jump ahead of the pole (dz), both in m, measured on the bones; the
+ *   same for every frame within 4 frames of the fall (`window`).
  */
 export function measureKnocked(scenario) {
   const angle = (scenario.angle ?? 0) * DEG;
@@ -97,6 +98,10 @@ export function measureKnocked(scenario) {
   let fellAt = scenario.hoofFrom ?? -1;
   const prevHoof = [null, null, null, null];
   const falls = [];
+  // the touching hooves of every frame of a knocked jump relative to the falling rail
+  // ({ frame, hooves: [{ dy, dz }] }), for the look of the touch around the fall (rule 23)
+  const trace = [];
+  let fallingRail = -1;
   const prevQ = new Map();
   const prevX = new Map();
   const prevD = new Map();
@@ -164,6 +169,26 @@ export function measureKnocked(scenario) {
         prevHoof[leg] = { z: hoof.z, y: hoof.y };
       }
     }
+    if (h.jump && h.jump.contact) {
+      const marked = h.poles.find((p) => p.falls);
+      if (marked) fallingRail = marked.rail;
+      if (fallingRail >= 0) {
+        const byName = Object.fromEntries(bones.map((b) => [b.name, b]));
+        const rail = railLayout(el).find((r) => r.rail === fallingRail).along;
+        const front = toLocal(el, h.x, h.z).along;
+        const legs = h.jump.contact === 'front' ? [0, 1] : [2, 3];
+        trace.push({
+          frame,
+          hooves: legs.map((leg) => {
+            hoof
+              .copy(HOOF_REST[leg])
+              .sub(FETLOCK_REST[leg])
+              .applyMatrix4(byName[PASTERN[leg]].matrixWorld);
+            return { dy: hoof.y - h.jump.contactTop, dz: front + hoof.z * Math.cos(angle) - rail };
+          }),
+        });
+      }
+    }
     for (const e of events) {
       if (e.type !== 'railDown' || !h.jump) continue;
       const byName = Object.fromEntries(bones.map((b) => [b.name, b]));
@@ -187,5 +212,6 @@ export function measureKnocked(scenario) {
       });
     }
   });
+  for (const f of falls) f.window = trace.filter((t) => Math.abs(t.frame - f.frame) <= 4);
   return { ...result, worst, falls };
 }
