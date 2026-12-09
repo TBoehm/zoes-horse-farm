@@ -35,6 +35,7 @@ export const SAFE_SCREEN = 'menu';
  *   storage?: { getItem(key: string): string | null, setItem(key: string, value: string): void } | null,
  *   now?: () => number,
  *   hasController?: () => boolean,
+ *   onControllerChange?: (callback: () => void) => (() => void),
  *   setIntervalFn?: typeof setInterval,
  *   clearIntervalFn?: typeof clearInterval,
  * }} deps `register` is `registerSW` of `virtual:pwa-register`
@@ -53,6 +54,7 @@ export function installAppUpdate({
   storage = defaultStorage(),
   now = () => Date.now(),
   hasController = () => Boolean(globalThis.navigator?.serviceWorker?.controller),
+  onControllerChange = defaultOnControllerChange,
 }) {
   let registration = null;
   let screen = null;
@@ -62,6 +64,9 @@ export function installAppUpdate({
   let pendingReload = false; // the new worker took over while this tab was busy
   let updateSW = null;
   let intervalId = null;
+  let unsubscribeController = () => {};
+  let watchedWorker = null;
+  const wasControlled = hasController(); // a page without a controller never sees a takeover
 
   function check() {
     try {
@@ -102,11 +107,13 @@ export function installAppUpdate({
     reload();
   }
 
-  // An uncontrolled page (first visit) never sees the new worker take control: reload by hand once
-  // that worker is active.
+  // An uncontrolled page (first visit) never sees the new worker take control, and the browser
+  // activates that worker by itself right after its install (no client to wait for): reload once
+  // it is active, deferred to the menu by reloadWhenSafe.
   function reloadWhenActivated() {
-    const worker = registration?.waiting ?? registration?.installing;
-    if (!worker) return;
+    const worker = registration?.installing ?? registration?.waiting;
+    if (!worker || worker === watchedWorker) return;
+    watchedWorker = worker;
     const onChange = () => {
       if (worker.state !== 'activated') return;
       worker.removeEventListener?.('statechange', onChange);
@@ -121,9 +128,15 @@ export function installAppUpdate({
     if (recentlyReloaded()) return;
     applied = true;
     markReload();
-    const uncontrolled = !hasController();
+    if (!wasControlled && !hasController()) {
+      // the worker may have activated while the page was busy: nothing waits any more
+      if (!registration?.waiting && !registration?.installing && registration?.active) {
+        reloadWhenSafe();
+        return;
+      }
+      reloadWhenActivated();
+    }
     try {
-      if (uncontrolled) reloadWhenActivated();
       Promise.resolve(updateSW(true)).catch(() => {});
     } catch {
       // see check()
@@ -143,12 +156,17 @@ export function installAppUpdate({
       },
       onNeedRefresh: () => {
         waiting = true;
+        if (!hasController()) reloadWhenActivated(); // do not wait for the menu to watch it
         apply();
       },
       onNeedReload: reloadWhenSafe,
       onRegisterError: () => {},
     });
     doc.addEventListener('visibilitychange', onVisibility);
+    // independent of the plugin's onNeedReload (a 200 ms timer race in workbox-window)
+    unsubscribeController = onControllerChange(() => {
+      if (wasControlled) reloadWhenSafe();
+    });
     intervalId = setIntervalFn(check, UPDATE_CHECK_INTERVAL_MS);
   } catch {
     // no service worker support: the app runs as before
@@ -165,6 +183,8 @@ export function installAppUpdate({
       doc.removeEventListener('visibilitychange', onVisibility);
       if (intervalId !== null) clearIntervalFn(intervalId);
       intervalId = null;
+      unsubscribeController();
+      unsubscribeController = () => {};
     },
   };
 }
@@ -175,4 +195,11 @@ function defaultStorage() {
   } catch {
     return null;
   }
+}
+
+function defaultOnControllerChange(callback) {
+  const container = globalThis.navigator?.serviceWorker;
+  if (!container?.addEventListener) return () => {};
+  container.addEventListener('controllerchange', callback);
+  return () => container.removeEventListener('controllerchange', callback);
 }

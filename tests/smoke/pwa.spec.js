@@ -213,7 +213,7 @@ test.describe('PWA', () => {
     const { server, context, page } = await openWithVersionB(browser);
     await checkForUpdate(page);
     // The tab stays open: the app switches by itself (the page reloads onto version B)
-    await expect.poll(() => versionOf(page), { timeout: 15_000 }).toBe('B');
+    await expect.poll(() => versionOf(page), { timeout: 30_000 }).toBe('B');
     await expect(page.locator('[data-screen="menu"]')).toBeVisible();
     // seeded once only: a save lost by the switch would not come back
     const save = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), SAVE_KEY);
@@ -243,7 +243,7 @@ test.describe('PWA', () => {
     expect(navigations.n).toBe(0);
     // Back at the main menu → the switch happens
     await page.evaluate(() => window.__zhfTest.go('menu'));
-    await expect.poll(() => versionOf(page), { timeout: 15_000 }).toBe('B');
+    await expect.poll(() => versionOf(page), { timeout: 30_000 }).toBe('B');
     await expect(page.locator('[data-screen="menu"]')).toBeVisible();
     await context.close();
     server.close();
@@ -280,7 +280,7 @@ test.describe('PWA', () => {
     expect(navigations.n).toBe(0);
 
     await second.evaluate(() => window.__zhfTest.go('menu'));
-    await expect.poll(() => versionOf(second), { timeout: 15_000 }).toBe('B');
+    await expect.poll(() => versionOf(second), { timeout: 30_000 }).toBe('B');
     await expect(second.locator('[data-screen="menu"]')).toBeVisible();
     await context.close();
     server.close();

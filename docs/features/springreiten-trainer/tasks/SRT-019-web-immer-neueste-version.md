@@ -74,6 +74,13 @@ neueste Version“.
   `registerType: 'prompt'`); tests/smoke/pwa.spec.js › a new version waits during a ride and is
   applied at the next main menu: wartet bis zum Menü, weil der Worker nicht selbst übernimmt)
 
+## Offene Punkte
+- 2026-12-09, Einführung: Spieler, die die Version vor SRT-019 gerade offen haben, führen diese
+  Logik nicht aus. Sie bekommen die Version mit SRT-019 erst, nachdem sie einmal alle Tabs bzw. die
+  Startbildschirm-App geschlossen haben; danach laufen Updates automatisch.
+- 2026-12-09: Ein Browser-Test für den ersten Besuch (Version B im freien Ritt gefunden, erst am
+  Menü sichtbar) steht noch aus; die Einheitstests decken den Ablauf mit einem nachgebauten Worker ab.
+
 ## Links
 Konzept Regeln 5, 45, 58; SRT-001; SRT-015 (Versionsanzeige).
 

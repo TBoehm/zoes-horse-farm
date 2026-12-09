@@ -1255,10 +1255,17 @@ injizierbar). Der Adapter:
   sind Dateien mit Hash im Namen, kein Code. Ändert die neue Version solche Dateien, kann der alte
   Code im offenen Tab sie nicht mehr im Cache finden; das ist ein seltener Randfall (nur mehrere Tabs,
   ein Tab mitten im Ritt) und bleibt bewusst unbehandelt, weil der Tab am nächsten Hauptmenü neu lädt.
-- Erster Besuch (Seite ohne steuernden Worker, `clientsClaim` aus): Hier kommt kein `controlling`.
-  Der Adapter prüft `hasController()`; ohne Steuerung wartet er nach `updateSW(true)` auf den
-  Zustand `activated` des wartenden Workers (`statechange`) und lädt dann einmal neu (ebenfalls nur
-  am Hauptmenü).
+- Erster Besuch (Seite ohne steuernden Worker, `clientsClaim` aus): Hier kommt kein `controlling`,
+  und der Browser aktiviert den neuen Worker gleich nach der Installation von selbst (kein Client
+  wartet), also ohne SKIP_WAITING und auch mitten im Ritt. Der Adapter prüft `hasController()`: ohne
+  Steuerung beobachtet er schon in `onNeedRefresh` den installierenden oder wartenden Worker auf
+  `activated` (`statechange`) und ruft dann `reloadWhenSafe()` (Neuladen nur am Hauptmenü, sonst
+  `pendingReload`). Ist der Worker beim Erreichen des Menüs schon aktiv (weder wartend noch
+  installierend, `registration.active` gesetzt), lädt `apply()` direkt über `reloadWhenSafe()` neu.
+- Zusätzlich zu `onNeedReload` hört der Adapter über den injizierten Port `onControllerChange(cb)`
+  (`navigator.serviceWorker`, Ereignis `controllerchange`) und ruft bei einer zu Beginn gesteuerten
+  Seite `reloadWhenSafe()`; das macht den Wechsel unabhängig vom 200-ms-Timer von workbox-window.
+  Der Wächter `reloaded` verhindert doppeltes Neuladen.
 - Schleifenschutz: je Seitenladung höchstens ein `updateSW` und ein Neuladen, und seitenübergreifend
   kein weiterer Wechsel innerhalb von `MIN_RELOAD_GAP_MS` (2 min) nach dem letzten Update-Neuladen
   dieses Tabs (Zeitstempel in `sessionStorage`, Schlüssel `LAST_RELOAD_KEY`; Speicher und Uhr sind
@@ -1272,6 +1279,10 @@ Der Startfehler-Pfad meldet den Hinweis-Bildschirm ebenfalls als sicher (`main.j
 vor `boot()` an), damit eine korrigierte Version auch nach einem Startfehler übernommen wird. Mit
 `?testhooks` zeigt `__zhfTest.appUpdate()` `{ waiting, applied }` (Smoke-Tests warten darauf, statt
 zu schlafen).
+
+Einführung: Spieler, die die Version vor SRT-019 offen haben, führen diese Logik nicht aus; sie
+bekommen die erste Version damit erst, nachdem sie einmal alle Tabs geschlossen haben, danach
+laufen Updates automatisch.
 
 Der Offline-Start bleibt unverändert (Precache, Regel 5). Tests: `app-update.test.js` (Regeln),
 `main.test.js` (Startfehler), `tests/smoke/pwa.spec.js` (echter Service-Worker-Ablauf, zwei Tabs).

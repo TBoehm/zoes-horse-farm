@@ -8,10 +8,30 @@ import {
 } from './app-update.js';
 
 // Fake of the registration side (what `registerSW` of vite-plugin-pwa gives and takes).
-function setup({ registration = true, controlled = true, stored = null } = {}) {
-  const reg = { update: vi.fn(() => Promise.resolve()), waiting: null, installing: null };
+function setup({
+  registration = true,
+  controlled = true,
+  stored = null,
+  brokenStorage = false,
+} = {}) {
+  const reg = {
+    update: vi.fn(() => Promise.resolve()),
+    waiting: null,
+    installing: null,
+    active: null,
+  };
   const data = new Map(stored === null ? [] : [[LAST_RELOAD_KEY, String(stored)]]);
-  const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  const storage = brokenStorage
+    ? {
+        getItem: () => {
+          throw new Error('blocked');
+        },
+        setItem: () => {
+          throw new Error('blocked');
+        },
+      }
+    : { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  const controllerListeners = [];
   let time = 10_000_000;
   const updateSW = vi.fn(() => Promise.resolve());
   let options = null;
@@ -31,6 +51,10 @@ function setup({ registration = true, controlled = true, stored = null } = {}) {
     storage,
     now: () => time,
     hasController: () => controlled,
+    onControllerChange: (cb) => {
+      controllerListeners.push(cb);
+      return () => controllerListeners.splice(controllerListeners.indexOf(cb), 1);
+    },
     setIntervalFn: (fn, ms) => {
       timers.fn = fn;
       timers.ms = ms;
@@ -54,6 +78,8 @@ function setup({ registration = true, controlled = true, stored = null } = {}) {
       time += ms;
     },
     options: () => options,
+    controllerChange: () => [...controllerListeners].forEach((cb) => cb()),
+    controllerListeners,
     show: (state) => {
       visibility = state;
       doc.dispatchEvent(new Event('visibilitychange'));
@@ -293,11 +319,116 @@ describe('app update: page without a controlling worker (first visit)', () => {
     expect(s.reload).not.toHaveBeenCalled();
   });
 
-  it('does not fail without a worker object', () => {
+  it('does not fail without a worker object, and without an active worker it has nothing to reload', () => {
     const s = setup({ controlled: false });
     s.update.onScreen('menu');
     expect(() => s.options().onNeedRefresh()).not.toThrow();
     expect(s.reload).not.toHaveBeenCalled();
+  });
+
+  it('found during a ride, activated during the ride, reloads only at the next menu', () => {
+    const s = setup({ controlled: false });
+    const worker = fakeWorker('installing');
+    s.reg.installing = worker;
+    s.update.onScreen('ride');
+    s.options().onNeedRefresh();
+    expect(s.updateSW).not.toHaveBeenCalled();
+    worker.become('activated'); // the browser activates it by itself: no client to wait for
+    s.reg.installing = null; // like the real registration: the worker is now the active one
+    s.reg.active = worker;
+    expect(s.reload).not.toHaveBeenCalled();
+    s.update.onScreen('stable');
+    expect(s.reload).not.toHaveBeenCalled();
+    s.update.onScreen('menu');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+    s.update.onScreen('menu');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('first-visit activated during a ride does not reload until the menu', () => {
+    const s = setup({ controlled: false });
+    const worker = fakeWorker('installed');
+    s.reg.waiting = worker;
+    s.update.onScreen('ride');
+    s.options().onNeedRefresh();
+    worker.become('activating');
+    worker.become('activated');
+    s.reg.waiting = null;
+    s.reg.active = worker;
+    expect(s.reload).not.toHaveBeenCalled();
+    expect(s.update.state().applied).toBe(false);
+    s.update.onScreen('menu');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('worker already active when the menu is reached → reloads once', () => {
+    const s = setup({ controlled: false });
+    s.update.onScreen('ride');
+    s.options().onNeedRefresh(); // already activated meanwhile: no waiting or installing worker left
+    s.reg.active = fakeWorker('activated');
+    s.update.onScreen('menu');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+    s.update.onScreen('ride');
+    s.update.onScreen('menu');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('app update: controller change of a controlled page', () => {
+  it('reloads at the menu when another tab let the new worker take over, without the plugin signal', () => {
+    const s = setup({ controlled: true });
+    s.update.onScreen('menu');
+    s.controllerChange();
+    s.controllerChange();
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('defers to the next menu while busy, and does not double-reload with the plugin signal', () => {
+    const s = setup({ controlled: true });
+    s.update.onScreen('ride');
+    s.controllerChange();
+    expect(s.reload).not.toHaveBeenCalled();
+    s.update.onScreen('menu');
+    expect(s.reload).toHaveBeenCalledTimes(1);
+    s.options().onNeedReload();
+    expect(s.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores the controller change of a page that had no controller at start (first visit)', () => {
+    const s = setup({ controlled: false });
+    s.update.onScreen('menu');
+    s.controllerChange();
+    expect(s.reload).not.toHaveBeenCalled();
+  });
+
+  it('stops listening on destroy', () => {
+    const s = setup({ controlled: true });
+    expect(s.controllerListeners).toHaveLength(1);
+    s.update.destroy();
+    expect(s.controllerListeners).toHaveLength(0);
+  });
+});
+
+describe('app update: per-page applied guard on its own', () => {
+  it('sends the switch once even when no storage works (no loop guard across loads)', () => {
+    const s = setup({ brokenStorage: true });
+    s.update.onScreen('menu');
+    s.options().onNeedRefresh();
+    s.update.onScreen('ride');
+    s.update.onScreen('menu');
+    s.options().onNeedRefresh();
+    expect(s.updateSW).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the switch once even when the gap since the last reload has passed', () => {
+    const s = setup();
+    s.update.onScreen('menu');
+    s.options().onNeedRefresh();
+    s.advance(MIN_RELOAD_GAP_MS + 1);
+    s.update.onScreen('ride');
+    s.update.onScreen('menu');
+    s.options().onNeedRefresh();
+    expect(s.updateSW).toHaveBeenCalledTimes(1);
   });
 });
 

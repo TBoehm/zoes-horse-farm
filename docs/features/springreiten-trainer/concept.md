@@ -183,8 +183,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
    Ergebnisanzeige …) offen ist. Es gibt keinen Hinweis und keinen Knopf. Sind mehrere Tabs
    offen, wechselt jeder erst an seinem eigenen Hauptmenü; ein Tab im Ritt wird nicht neu geladen,
    weil ein anderer Tab wechselt. Pro neuer Version passiert der Wechsel nur einmal (keine
-   Neulade-Schleife); der Spielstand bleibt erhalten (Regel
-   45). Der Start ohne Internet MUSS unverändert klappen.
+   Neulade-Schleife); der Spielstand bleibt erhalten (Regel 45). Der Start ohne Internet MUSS unverändert klappen.
 6. Alle Texte MÜSSEN auf Deutsch und Englisch vorliegen. Beim ersten Start gilt die Browsersprache
    (Deutsch, wenn sie Deutsch ist, sonst Englisch); die Sprache ist in den Einstellungen umschaltbar.
    Texte SOLLEN kurz und für eine 3. Klasse lesbar sein.
