@@ -65,29 +65,29 @@ Ticket `docs/features/pferdestall/tasks/STA-024-web-abschluss.md`; Regeln 3, 4, 
 
 - G1 Kreis: `stable-overall` › `circle on the tablet (finger, horse)` und `circle on the PC (mouse and keys, pony)`: Ergebnis → „Zum Stall" → vier Bedürfnisse → „Reiten" → zweiter Ritt, `watchPage` ohne Fehler.
 - G2/G3: dieselben Tests: nach dem Ritt `open` = 4 Bedürfnisse, Box `dirty`, `shown == open`, jede Auswahl `available: true`, Symbole sichtbar; nach dem letzten `reaction`/Emote zufrieden, keine Symbole, `caredCount` + 1.
-- G4: `last need sweaty`: Trockenführen bzw. Abspritzen zuletzt; zufrieden erst, wenn `run` null und das Pferd in der Box steht.
-- G5/G6: die beiden Kreis-Tests (Finger + Antippen bzw. Maus/Tastatur + Ziehen; Pferd bzw. Pony) plus `tablet touch ride`.
+- G4: Unit `care-runner.test.js` › `wash and dryWalk wait for runEnded before content (W8, W14)` und `stable-service.test.js` › `only "sweaty" open: dry walk and wash both count (A33)`; Smoke `stable-overall` › `circle › circle on the tablet (finger, horse)`: Trockenführen als letztes Bedürfnis, danach `run` null, nichts offen, `caredCount` 1.
+- G5/G6: die beiden Kreis-Tests (Finger + Antippen, Joystick, Pause und Weiter bzw. Maus/Tastatur + Ziehen; Pferd bzw. Pony); der Tablet-Kreis enthält den Tablet-Touch-Ritt (Joystick bewegt das Pferd, Pause-Button im Fenster, Pause und Weiter).
 - G7: `new horse earned`: Parcours 1 → Ankündigung, Zeichen am Menüeintrag, Einzug Box 2, Aussehen/Name „Weiter", Ritt mit Box 2 (`ridingUnit().box`).
-- G8: `first open with a move-in`: Reihenfolge Tipps-Abschnitt „Stall" → Einzug → Aussehen/Name → Ziel des Einstiegs (Folge der `view`-Werte).
-- N1/N4: `time passes`: Datum + 5 Tage, Neuladen: Bedürfnisse, Extras, Box, Decke aller Pferde gleich; keine Anzeige mit Tagen/Serien (i18n-Texte fehlen im DOM); Skript-Suche grün.
-- N2: `no reminder`: Zähler der Erlaubnis-/Push-Aufrufe = 0 über den ganzen Kreis; Skript-Suche nach Benachrichtigungen grün.
-- N3: `nothing outside the stable`: Hauptmenü, Parcours-Auswahl, Vorstart, Ritt, Pause, Ergebnis ohne Stall-Bedürfnis-Text/Symbol; Zeichen am „Stall" nur mit anstehendem Einzug.
+- G8: Unit `stable-flow.test.js` › `help comes first for every entry, also with pending move-ins`, `helpDone before a move-in yields markHelpSeen then moveIn` und `plays the whole sequence help, moveIn 2, editor 2, moveIn 5, editor 5, aisle` (Folge der Schritte); Smoke `new horse earned` (Einzug, „Aussehen/Name", „Weiter" im echten Stall).
+- N1/N4: Unit `stable-save.test.js` › `time passing (N1, N4) › five days later the stable is exactly as it was: needs, extras, box state and blankets`, `i18n/stable.test.js` › `what the stable does not show (STA-024 N1, N3, N4) › no text of the app names days, streaks or a series, in German and English (N1, N4)`; Smoke `edge cases › E9, N1: reload during the dry walk five days later - …` (Datum + 5 Tage im echten Browser); Skript-Suche grün.
+- N2: `node scripts/check-stable-docs.mjs` (Suche nach Benachrichtigungen im Code) und `tests/build/check-stable-docs.test.js` › `search in the code › finds notifications in the sources and counting of days only in domain and application`; der Smoke mit den Zählern der Erlaubnis-/Push-Aufrufe entfiel, weil die Suche jeden Aufruf im Code ausschließt.
+- N3: Unit `i18n/stable.test.js` › `what the stable does not show (STA-024 N1, N3, N4) › the need texts and the need symbols are used by the stable screens only (N3)` (kein Bildschirm außerhalb des Stalls kennt Bedürfnis-Text oder Symbol) und `menu.test.js` › `menu: mark for pending move-ins (rule 53)` (Zeichen am „Stall" nur mit anstehendem Einzug).
 - N5: Unit `ride-session.test.js` › `care does not change the ride (R16)`.
-- E1–E13: je ein Test in `stable-overall` › `edge cases`: `no horse name`, `all eight boxes`, `two conditions in one ride`, `condition in free mode`, `condition in the close view`, `reload during the ride`, `ride again with open needs`, `care aborted by reload`, `run aborted by reload`, `only one horse`, `storage blocked`, `no WebGL`, `offline` (je mit vorbereitetem Spielstand, Neuladen bzw. `context.setOffline`).
+- E1–E13: je Grenzfall der Nachweis, der ihn vollständig belegt, ein Smoke nur, wo ein Browser nötig ist: E1 `start-flow.test.js`, `name-prompt.test.js`, `stable-screen-editor.test.js` (Standardname „Flash"/„Blitz"); E2 `stable-screen.test.js` (Gang bis Box 8), `stable-service.test.js`, `visual tour on <level>` (acht echte Pferde im Schritt `roster-8`); E3 bis E5 `stable-move-in.spec.js`; E6/E8 Smoke `edge cases › E6, E8: reload during the ride and during the grooming - …`; E7 `riding-unit.test.js`; E9 Smoke `edge cases › E9, N1: reload during the dry walk five days later - …` und `stable-save.test.js` › `… a dry walk counts at its start …`; E10 `stable-hud.test.js`, `stable-flow.test.js`; E11 `stable-save.test.js` › `… without a working storage the changes stay in memory and the notice shows once (A18)`; E12 `main.test.js`, `app.spec.js`; E13 Smoke `edge cases › E13: offline - …`.
 - L1: `stable-harness` › `the stable page runs its tour on <level>` mit `groom-2` und `metrics` je Schritt sichtbar und vollständig.
 - L2/L3/L6/L7: Unit `stable-budget.test.js` (Grenzen und Speicher mit echten Kennzahlen, beide Werte gerechnet) und Tour-Prüfungen `triangles`/`estimateMB ≤ arenaMB`; Zahl der Abweichung im PR.
 - L4/L5: `stable-harness` › `shot <camera> on <level> (files | blocked)`: A ≤ `staticTriangles`, B ≤ `drawCalls`, Bestand ≤ `triangles`, Programme ≤ 12 („Niedrig") bzw. ≤ 13, gesperrt gleich geladen; `stable-details.spec.js` unverändert grün.
 - L8/L9: `stable-overall` › `scene paths` (drei Wege hinein, drei hinaus: `between` ohne Objekte der verlassenen Szene) und `ten switches` (nach dem zehnten ≤ nach dem ersten, gelesen nach gezeichneten Bildern).
-- L10/L13: `level kept` (Auto und manuell, Stufe vor = nach Besuch) und `riding after the stable` (Reitplatz vollständig, Stufe wie danach, Automatik wie bisher).
-- L11: `fps in every view` (Gasse, Nahansicht, Auswahl, Ablauf, Wahl nach „Reiten": `[data-hud="fps"]` sichtbar mit Zahl).
+- L10/L13: Unit `stable-screen.test.js` › `shows the level of the engine and never writes the settings`, `crash-guard.test.js`; Smoke `scenes and level › riding after the stable: the arena is complete and the level is as before; a normal reload leaves no crash mark` (Reitplatz vollständig, Stufe und Automatik wie davor).
+- L11: Smoke `circle › circle on the PC (mouse and keys, pony)` (Gasse, Nahansicht, Auswahl, Ablauf, Wahl nach „Reiten": `[data-hud="fps"]` sichtbar mit Zahl); Unit `fps-display.test.js`.
 - L12: STA-027 angelegt, fehlende Tablet-Messung im PR benannt.
-- A1–A6: `stable-overall` › `context loss`: je Ansicht Hinweis-Ebene und nach Polling „Bitte lade die Seite neu"; Laden je Einstieg; Zustand gleich nach `restoreContext`; Ablauf endet wie „Zurück"; Einzug abgeschlossen ohne Wiederholung; Auto → „Niedrig", manuell > „Niedrig" mit Hinweis.
-- A7: Unit `crash-guard.test.js` (Stall-Marke) und `stable-overall` › `crash mark in the stable`.
-- S1/S4/S5/S6/S7: `stable-overall` › `sizes on <tablet|PC>` und `sizes on a phone` (`@variant`): Buttons im Fenster, nicht überdeckt, 14 Stellen/Maul/Tränke/Box frei und erreichbar, 64/44 px, „Reiten" am größten.
-- S2/S3: `appearance editor sizes` und `results and pause at 568 x 320` (`@variant`, DOM-Rechtecke, `scrollHeight == clientHeight` außer Liste).
+- A1–A6: Smoke `context loss › lost in every view and state: …` (Tipps, Gasse, Nahansicht, Auswahl mit Werkzeug, Ablauf, „Aussehen/Name": Hinweis-Ebene, Zustand gleich nach `restoreContext`, Ablauf endet wie „Zurück") und `context loss › lost while loading and in the ride choice: …` (Laden je Einstieg, gesattelt ohne Decke); Einzug `stable-move-in.spec.js` › `S12 …`; Grafikstufe `quality.test.js`, `stable-screen.test.js`.
+- A7: Unit `crash-guard.test.js` (Stall-Marke) und `stable-screen.test.js` › `marks rendering when the stable is ready and releases it on destroy`; Smoke `scenes and level › riding after the stable: …` (Marke gesetzt, echtes Neuladen ohne Absturz).
+- S1/S4/S5/S6/S7: `stable-overall` › `sizes on tablet|PC › the stable on <size>: buttons and spots, selections, ride choice, aisle and editor are inside the window, apart, and big enough` und `sizes on a phone › stable at 568 x 320, horse|pony: …` (`@variant`): Buttons im Fenster, nicht überdeckt, 14 Stellen/Maul/Tränke/Box frei und erreichbar, 64/44 px, „Reiten" am größten.
+- S2/S3: derselbe Test für „Aussehen/Name" (Tablet, PC) und `sizes on a phone › results and pause at 568 x 320: …` (`@variant`, DOM-Rechtecke, `scrollHeight == clientHeight` außer Liste).
 - V1/V3/V4/V8: Anhänge je Stufe und Schritt aus `stable-overall` › `visual tour on <level>`; Sicht-Prüfung (Fellfarben, Box-Zustände, Krippe/Tränke) durch den QA-Agenten im PR.
-- V10: Anker Krippe/Tränke frei in `sizes on <tablet|PC>` und `sizes on a phone` (`elementFromPoint`).
-- V2/V5/V6/V7/V9: derselbe Test über `data-state.scene`: Pony-`bounds` niedriger, `bounds` in `inner`, `tier` calm/full je Stufe, `front` 0 in der Nahansicht, `blanketVisible`; `lost in the ride choice` (`saddled`, kein `blanketVisible`).
+- V10: Anker Krippe/Tränke frei in `sizes on tablet|PC › the stable on <size>: …` und `sizes on a phone › stable at 568 x 320, horse|pony: …` (`elementFromPoint`).
+- V2/V5/V6/V7/V9: derselbe Test über `data-state.scene`: Pony-`bounds` niedriger, `bounds` in `inner`, `tier` calm/full je Stufe, `front` 0 in der Nahansicht, `blanketVisible`; `context loss › lost while loading and in the ride choice: …` (`saddled`, kein `blanketVisible`).
 - D1–D6: `node scripts/check-stable-docs.mjs` Exit 0 (Tabelle, Liste, Kernsätze, Begriffe, Verweise, Stichwörter, Code-Suche) und `tests/build/check-stable-docs.test.js`.
 
 ## References
@@ -127,3 +127,16 @@ Ticket `docs/features/pferdestall/tasks/STA-024-web-abschluss.md`; Regeln 3, 4, 
   diesem Container schon auf dem Stand vor STA-024 fehl, weil Chromium dreimal „GPU stall due to
   ReadPixels" als Warnung schreibt und `KNOWN_BROWSER_WARNINGS` (`tests/smoke/helpers.js`, gesperrt)
   sie nicht kennt.
+
+## Umstellung auf Unit-Tests (Stand 2026-12-09, nach Prüfrunde 3)
+
+Nach CLAUDE.md („Browser-Tests sind die Ausnahme", Entscheidung des Users 2026-12-08) hält
+`stable-overall.spec.js` nur noch, was ein Unit-Test nachweislich nicht abdeckt; jeder Smoke nennt im
+Kommentar „Why a browser test". Gestrichen oder in Unit-Tests überführt, mit dem belegenden Test in
+der Verification oben: `last need sweaty`, `time passes` (Unit `stable-save.test.js` + i18n-Test, der
+Browser-Teil ging in `E9, N1`), `no reminder` (Skript-Suche), `nothing outside the stable` (i18n-Test),
+E1, E2, E7, E11, `level kept`, `tablet touch ride` (ging im Tablet-Kreis auf), `fps in every view`
+(ging im PC-Kreis auf), `crash mark in the stable` (Unit + Neuladen in `riding after the stable`).
+Zusammengelegt: E6 + E8 (ein Neuladen im Ritt, eins im Putzen), `lost in every view` + Auswahl + Ablauf
+(eine Sitzung), die drei `lost while loading` + `lost in the ride choice` (eine Sitzung), die drei Tests
+je Größe von Tablet und PC (ein Test je Größe).

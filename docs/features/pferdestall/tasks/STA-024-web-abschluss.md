@@ -119,6 +119,10 @@ beschrieben, und die Dokumentation stimmt.
       Stufe (`level`), je Pferd offene Bedürfnisse, `saddled`, `blanketVisible` und `wet`, Lage der
       Körperstellen und der Buttons. Der Test wartet auf `settled` statt auf feste Zeiten. Im
       Durchlauf meldet er jede Anfrage nach der Erlaubnis für Benachrichtigungen als Fehler.
+      Umgesetzt nach CLAUDE.md („Browser-Tests sind die Ausnahme", Entscheidung des Users
+      2026-12-08): Die Datei hält nur, was kein Unit-Test beweisen kann; Grenzfälle und Nicht-Ziele,
+      die Unit-Tests vollständig abdecken, stehen dort (Belege bei den Kriterien), und die Suche
+      nach Benachrichtigungen übernimmt `check-stable-docs.mjs`.
       `tests/smoke/stable.spec.js` (STA-016) und die Smoke-Dateien der übrigen Tickets bleiben
       unverändert. `tests/smoke/stable-harness.spec.js` (STA-013) passt dieses Ticket nur an, wenn
       die ergänzte Tour sie bricht.
@@ -210,7 +214,7 @@ im PR, nicht im Ticket.
 - [x] Ist das letzte erfüllte Bedürfnis „verschwitzt" (Start von Trockenführen oder Abspritzen),
   reagiert das Pferd zufrieden, sobald es wieder in seiner Box steht (Regel 17; Nachweis: Smoke
   stable-overall.spec.js).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `circle › last need sweaty` (Zustand) und `care-runner.test.js` › `wash and dryWalk wait for runEnded before content (W8, W14)`
+  Beleg (STA-024): `care-runner.test.js` › `wash and dryWalk wait for runEnded before content (W8, W14)` (die Reaktion „zufrieden" erst nach `runEnded`), `src/application/stable-service.test.js` › `only "sweaty" open: dry walk and wash both count (A33)` (der Zähler steigt genau einmal) und `tests/smoke/stable-overall.spec.js` › `circle › circle on the tablet (finger, horse)` (das Trockenführen ist dort das letzte Bedürfnis: danach `run` null, nichts offen, `caredCount` 1); der Smoke `last need sweaty` wurde gestrichen, weil diese Tests ihn abdecken.
 - [x] Der Ablauf gelingt allein mit dem Finger und ebenso allein mit Maus und Tastatur; jede
   Pflege-Aktion mit Ziehen gelingt dabei auch mit Antippen (Regel 23; Nachweis: Smoke
   stable-overall.spec.js mit Touch-Eingabe und mit Maus und Tastatur).
@@ -233,24 +237,24 @@ im PR, nicht im Ticket.
   Tage vorgestellt und die App neu geöffnet, sind bei allen Pferden Bedürfnisse, gegebene Extras,
   Zustand der Box und Decke unverändert (Regel 14; Nachweis: Smoke stable-overall.spec.js mit
   vorgestelltem Datum des Geräts).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `non-goals › time passes`.
+  Beleg (STA-024): `src/adapters/storage/stable-save.test.js` › `time passing (N1, N4) › five days later the stable is exactly as it was: needs, extras, box state and blankets` (Uhr fünf Tage vor, Bedürfnisse, Extras, Box und Decke aller Pferde gleich) und `tests/smoke/stable-overall.spec.js` › `edge cases › E9, N1: reload during the dry walk five days later - the horse is in its box, counted once, nothing else changed` (echter Browser mit um 5 Tage vorgestelltem Datum; der Smoke `time passes` ging darin auf).
 - [x] Das Spiel erinnert nie an den Stall (Nicht-Ziel des Konzepts): Es fragt nicht nach der
   Erlaubnis für Benachrichtigungen und schickt keine, weder bei geöffneter noch bei geschlossener
   App (Regeln 14, 15; Nachweis: Prüf-Skript check-stable-docs.mjs mit der Suche im Code nach
   Benachrichtigungen und Smoke stable-overall.spec.js, der im Durchlauf jede Anfrage nach der
   Erlaubnis für Benachrichtigungen als Fehler meldet).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `non-goals › no reminder` und `npm run check:stable-docs` (Suche im Code).
+  Beleg (STA-024): `npm run check:stable-docs` (Suche im Code nach `Notification`, `requestPermission`, `showNotification`, `PushManager` in `src/`) und `tests/build/check-stable-docs.test.js` › `search in the code › finds notifications in the sources and counting of days only in domain and application`; der Smoke `no reminder` wurde gestrichen, weil die Suche jeden Aufruf im Code ausschließt.
 - [x] Außerhalb des Stalls weist nichts auf unversorgte Pferde hin (Nicht-Ziel des Konzepts): Mit
   vier offenen Bedürfnissen und schmutziger Box zeigen Hauptmenü, Parcours-Auswahl, Vorstart, Ritt,
   Pausemenü und Ergebnisanzeige weder ein Symbol noch einen Text dazu. Der Menüeintrag „Stall" trägt
   ein Zeichen nur, solange ein Einzug ansteht (Regeln 15, 26; Nachweis: Smoke
   stable-overall.spec.js).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `non-goals › nothing outside the stable` (Hauptmenü, Parcours-Auswahl, Vorstart, Ritt, Pausemenü, Ergebnisanzeige) und `src/adapters/ui/menu.test.js` › `the entry "stable" has no mark without a pending move-in`, `the entry "stable" carries the mark while a move-in is pending`, `no mark once the horse has moved in` (das Zeichen in beide Richtungen; der Smoke dazu wurde gestrichen, weil diese Unit-Tests ihn vollständig abdecken); der Smoke `nothing outside the stable` prüft, dass ohne anstehenden Einzug kein Zeichen am Menüeintrag steht.
+  Beleg (STA-024): `src/adapters/ui/i18n/stable.test.js` › `what the stable does not show (STA-024 N1, N3, N4) › the need texts and the need symbols are used by the stable screens only (N3)` (kein Bildschirm außerhalb des Stalls kennt einen Bedürfnis-Text oder ein Symbol) und `src/adapters/ui/menu.test.js` › `menu: mark for pending move-ins (rule 53) › the entry "stable" has no mark without a pending move-in`, `the entry "stable" carries the mark while a move-in is pending`, `no mark once the horse has moved in` (das Zeichen in beide Richtungen); der Smoke `nothing outside the stable` wurde gestrichen, weil diese Unit-Tests ihn vollständig abdecken.
 - [x] Es gibt keine Tages- und keine Serien-Zählung (Nicht-Ziel des Konzepts): Nichts im Spiel hängt
   davon ab, an welchen oder an wie vielen Tagen gespielt wurde, und keine Anzeige nennt Tage oder
   Serien (Regeln 14, 25; Nachweis: Prüf-Skript check-stable-docs.mjs mit der Suche im Code nach
   Tages- und Serien-Zählung und Smoke stable-overall.spec.js mit vorgestelltem Datum des Geräts).
-  Beleg (STA-024): `npm run check:stable-docs` (Suche im Code), `tests/smoke/stable-overall.spec.js` › `non-goals › time passes`.
+  Beleg (STA-024): `npm run check:stable-docs` (Suche im Code nach Tages- und Serien-Zählung), `src/adapters/ui/i18n/stable.test.js` › `what the stable does not show (STA-024 N1, N3, N4) › no text of the app names days, streaks or a series, in German and English (N1, N4)`, `src/application/riding-unit.test.js` › `without a ride › has no clock: it needs only a store` und `tests/smoke/stable-overall.spec.js` › `edge cases › E9, N1: reload during the dry walk five days later - the horse is in its box, counted once, nothing else changed`.
 - [x] Pflege beeinflusst das Reiten nicht (Nicht-Ziel des Konzepts): Dasselbe Pferd liefert mit vier
   offenen Bedürfnissen und ganz versorgt bei gleichen Eingaben dieselben Sprung-Ergebnisse, Zeiten
   und Fehlerpunkte. Geprüft mit fester Eingabefolge, festem Zufall und fester Uhr, einmal mit
@@ -262,11 +266,11 @@ im PR, nicht im Ticket.
 - [x] Spielstand ohne Pferdenamen: Das Startpferd heißt wie bisher „Blitz" bzw. „Flash", und die
   Namensfrage erscheint beim Start wie bisher (Regel 3, SRT-Regel 43; Nachweis: Smoke
   stable-overall.spec.js mit vorbereitetem Spielstand).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `edge cases › E1: no horse name`.
+  Beleg (STA-024): `src/application/start-flow.test.js` › `startSequence › first start: name question, controls help, then the menu (rule 56)`, `src/adapters/ui/screens/profile/name-prompt.test.js` › `name question screen › skipping keeps the default name (no own name), counts as answered and goes on` und `src/adapters/ui/screens/stable/stable-screen-editor.test.js` › `the start horse without an own name is Flash in English and Blitz in German; the save keeps null`; der Smoke `E1` wurde gestrichen, weil diese Unit-Tests ihn vollständig abdecken.
 - [x] Alle 8 Boxen belegt: Sind alle Bedingungen erfüllt und alle Einzüge erfolgt, gibt es keine
   freie Box mehr; jede Bedingung hat genau ein Pferd gebracht (Regel 25; Nachweis: Smoke
   stable-overall.spec.js).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `edge cases › E2: all eight boxes` (acht echte Pferde, Gang bis Box 8) und `src/application/stable-service.test.js` › `all eight boxes taken and noted: the action that reaches 16 reports no new horse`
+  Beleg (STA-024): `src/adapters/ui/screens/stable/stable-screen.test.js` › `the aisle › ArrowLeft/ArrowRight on the page and the arrow buttons move box by box` (Gang bis Box 8), `src/application/stable-service.test.js` › `all eight boxes taken and noted: the action that reaches 16 reports no new horse`, `src/adapters/platform/render-harness-screen.test.js` › `the runs of the tour (STA-013b) › dry walk, wash, the drying horse, the free box, the move-in and the whole roster again` (acht Pferde) und `tests/smoke/stable-overall.spec.js` › `visual tour › visual tour on <level>` (Schritt `roster-8`: acht echte Pferde); der Smoke `E2` wurde gestrichen.
 - [x] Zwei Bedingungen gleichzeitig erfüllt (im selben Ritt): Beide Pferde ziehen beim nächsten
   Öffnen des Stalls ein, nacheinander, in Reihenfolge der Box-Nummer (Regeln 8, 25; Nachweis: Smoke
   stable-overall.spec.js).
@@ -281,26 +285,26 @@ im PR, nicht im Ticket.
 - [x] App während des Reitens geschlossen oder neu geladen: Bedürfnisse, die schon entstanden sind,
   bleiben; sonst ändert sich nichts (Regel 14; Nachweis: Smoke stable-overall.spec.js mit Neuladen
   der Seite während des Ritts).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `edge cases › E6: reload during the ride`.
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `edge cases › E6, E8: reload during the ride and during the grooming - the needs and the done strokes stay` (Neuladen mitten im Ritt eines Pferdes mit vier offenen Bedürfnissen: Bedürfnisse und Box unverändert) und `src/application/riding-unit.test.js` › `a ride that is not long enough › a reload mid-ride forgets the time but keeps what was opened`
 - [x] Pferd mit offenen Bedürfnissen wird erneut geritten: Entstehen erneut Bedürfnisse, sind wieder
   alle vier offen; der Versorgt-Zähler ändert sich dadurch nicht (Regeln 14, 24; Nachweis: Smoke
   stable-overall.spec.js).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `edge cases › E7: ride again with open needs` (Start mit teilweise versorgtem Pferd: nur Hunger offen, ein Werkzeug fertig, Box sauber; nach dem Ritt alle vier offen, Putzen frisch, Box schmutzig, Zähler gleich) und `src/application/riding-unit.test.js` › `a horse with partly done care is opened afresh`
+  Beleg (STA-024): `src/application/riding-unit.test.js` › `opening the needs (R14) › a horse with partly done care is opened afresh`, `a second unit opens the needs again, also when two needs were met meanwhile` und `does not touch the cared-for counter` (Start mit teilweise versorgtem Pferd, nach dem Ritt alle vier offen, Putzen frisch, Box schmutzig, Zähler gleich); die Verdrahtung Ritt → Bedürfnisse im echten Spiel zeigen `tests/smoke/stable-overall.spec.js` › `circle › circle on the tablet (finger, horse)` und `circle › circle on the PC (mouse and keys, pony)` (nach dem Ritt alle vier offen); der Smoke `E7` wurde gestrichen.
 - [x] Pflege abgebrochen: Verlässt das Kind den Stall mitten im Putzen oder schließt die App, bleibt
   der erreichte Zustand gespeichert; fertige Werkzeuge und Körperstellen sind beim nächsten Besuch
   noch fertig (Regel 32; Nachweis: Smoke stable-overall.spec.js mit Neuladen der Seite).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `edge cases › E8: care aborted by reload`.
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `edge cases › E6, E8: reload during the ride and during the grooming - the needs and the done strokes stay` (Neuladen mit zwei fertigen Werkzeugen und dem dritten gewählt: fertige Stellen fertig, der Rest offen) und `src/adapters/storage/stable-save.test.js` › `every service change is saved at once (A12-A18) › partial care progress, extras, box state and blanket survive (A13, A14)`
 - [x] Trockenführen oder Abspritzen vorzeitig beendet oder App dabei geschlossen: „verschwitzt"
   bleibt erfüllt, und das Pferd steht in seiner Box (Regel 22; Nachweis: Smoke
   stable-overall.spec.js mit Neuladen der Seite).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `edge cases › E9: run aborted by reload`.
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `edge cases › E9, N1: reload during the dry walk five days later - the horse is in its box, counted once, nothing else changed` und `src/adapters/storage/stable-save.test.js` › `every service change is saved at once (A12-A18) › a dry walk counts at its start: a reload during the run finds sweaty done and the horse counted once (E9)`
 - [x] Nur ein Pferd im Stall: Beide Pfeile der Nahansicht sind ausgegraut und ohne Wirkung (Regel 6;
   Nachweis: Smoke stable-overall.spec.js).
   Beleg (STA-024): `src/adapters/ui/screens/stable/stable-hud.test.js` › `close: the arrows skip free boxes; none left means greyed out` und `src/application/stable-flow.test.js` › `arrow at the edge and with only one horse changes nothing` (der Smoke dazu wurde gestrichen, weil diese Unit-Tests ihn vollständig abdecken).
 - [x] Speichern nicht möglich: Der Stall funktioniert in der Sitzung weiter (Pflege,
   Versorgt-Zähler, Einzug, Wahl des Pferdes); der Hinweis erscheint wie bisher einmal je Sitzung
   (SRT-Regel 46; Nachweis: Smoke stable-overall.spec.js mit gesperrtem Speicher).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `edge cases › E11: storage blocked` (gesperrter Speicher: Einzug mit „Aussehen/Name", Pflege, Zähler, Wahl von Box 2 mit dem Pfeil und Reiten dieses Pferdes; der Hinweis erscheint nach mehreren fehlgeschlagenen Schreibvorgängen genau einmal) und `src/adapters/storage/local-store.test.js` › `shows the notice once per session, not again after a reload`
+  Beleg (STA-024): `src/adapters/storage/stable-save.test.js` › `every service change is saved at once (A12-A18) › without a working storage the changes stay in memory and the notice shows once (A18)` (Einzug, Wahl des Pferdes, Pflege, Zähler ohne Speicher; der Hinweis genau einmal) und `src/adapters/storage/local-store.test.js` › `saving not possible (rule 46) › shows the notice once per session, not again after a reload`; der Smoke `E11` wurde gestrichen, weil ein gesperrter Speicher im Browser dieselbe Ausnahme beim Schreiben ist, die der Unit-Test auslöst.
 - [x] Kein 3D möglich: Beim App-Start erscheint wie bisher der kindgerechte Hinweis statt der ganzen
   App, also auch statt des Stalls (SRT-Regel 7; Nachweis: Smoke stable-overall.spec.js mit
   gesperrtem WebGL).
@@ -368,10 +372,10 @@ im PR, nicht im Ticket.
   Stallbesuch ist die Stufe dieselbe wie davor, egal wie lange er dauert, mit „Automatisch" und mit
   manuell gewählter Stufe, sofern im Stall die 3D-Darstellung nicht verloren ging (dann Regel 10)
   (Regel 9; Nachweis: Smoke stable-overall.spec.js über level im Testhaken).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `scenes and level › level kept (auto|manual)`.
+  Beleg (STA-024): `src/adapters/ui/screens/stable/stable-screen.test.js` › `the sound of the frame and the graphics level › shows the level of the engine and never writes the settings` (Stufe und Automatik bleiben, auch nach Verlust und Wiederherstellung) und `tests/smoke/stable-overall.spec.js` › `scenes and level › riding after the stable: the arena is complete and the level is as before; a normal reload leaves no crash mark` (nach dem Stallbesuch Stufe und Automatik wie davor); der Smoke `level kept` wurde gestrichen.
 - [x] Ist die Bildraten-Anzeige eingeschaltet, zeigt sie die Bildrate in jeder Ansicht des Stalls
   (Regel 9; Nachweis: Smoke stable-overall.spec.js).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `scenes and level › fps in every view` (Gasse, Nahansicht, Auswahl, Ablauf, Wahl nach „Reiten").
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `circle › circle on the PC (mouse and keys, pony)` (die Bildraten-Anzeige zeigt eine Zahl in Gasse, Nahansicht, bei offener Auswahl, im Ablauf und in der Wahl nach „Reiten") und `src/adapters/ui/fps-display.test.js` (Text und Zählung); der eigene Smoke `fps in every view` ging im Kreis auf.
 - [x] Geräte-Messung: Ein Messprotokoll mit Gerät, Browser, Stufe und den Messwerten je Ansicht
   liegt vor und belegt, dass der Stall auf einem echten Tablet auf der beim Reiten automatisch
   erreichten Stufe über die Tour im Mittel mindestens 50 fps erreicht. Oder die fehlende Messung ist
@@ -382,29 +386,29 @@ im PR, nicht im Ticket.
   vollständig auf der Stufe, die nach dem Stallbesuch gilt, und Automatik, Stufenwechsel und
   Absturzschutz verhalten sich beim Reiten wie bisher (Regel 9, SRT-Regel 4; Nachweis: Smoke
   stable-overall.spec.js).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `scenes and level › riding after the stable`.
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `scenes and level › riding after the stable: the arena is complete and the level is as before; a normal reload leaves no crash mark` (Reitplatz vollständig, Stufe und Automatik wie davor, Absturzschutz-Marke gesetzt, kein Absturz nach dem Neuladen) und `src/application/crash-guard.test.js` › `a lease of the stable (STA-024, rule 10)`.
 
 ### Absturzschutz
 - [x] Geht die 3D-Darstellung im Stall verloren, erscheint die Hinweis-Ebene über dem Stall, nach
   Zeitablauf mit „Bitte lade die Seite neu" und Button. Das gilt in Gasse, Nahansicht, bei offener
   Auswahl, während Trockenführen und Abspritzen, während eines Einzugs, in den Stall-Tipps, in
   „Aussehen/Name" und in der Wahl nach „Reiten" (Regel 10; Nachweis: Smoke stable-overall.spec.js).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `context loss › lost in every view: aisle|close|help|editor` (Gasse, Nahansicht, Stall-Tipps, „Aussehen/Name"; echter Verlust und echte Wiederherstellung), `lost with the groom selection open` (Auswahl), `lost in a run` (Trockenführen), `lost in the ride choice` (Wahl nach „Reiten"); `tests/smoke/stable-move-in.spec.js` › `S12 …` (Einzug); `src/adapters/ui/screens/stable/stable-screen.test.js` › `a lost 3D picture › shows the note, hides the veil, and the restore keeps view and box`, `without a return the reload button shows after 8 seconds and the veil does not hang` (Hinweis-Ebene und „Bitte lade die Seite neu" nach Zeitablauf); `stable-screen-editor.test.js` › `a lost picture with a selection (A1 to A3)`
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `context loss › lost in every view and state: the note shows and after the restore view, box, selection and care are as before` (Stall-Tipps, Gasse, Nahansicht, offene Auswahl, Trockenführen, „Aussehen/Name"; echter Verlust und echte Wiederherstellung) und `context loss › lost while loading and in the ride choice: the note shows instead of the veil at all three entries; the horse stays saddled without a visible blanket` (Wahl nach „Reiten"); `tests/smoke/stable-move-in.spec.js` › `S12 losing the 3D picture in the sequence ends it at once; after the restore the box is filled` (Einzug); `src/adapters/ui/screens/stable/stable-screen.test.js` › `a lost 3D picture › shows the note, hides the veil, and the restore keeps view and box`, `without a return the reload button shows after 8 seconds and the veil does not hang` (Hinweis-Ebene und „Bitte lade die Seite neu" nach Zeitablauf); `stable-screen-editor.test.js` › `a lost picture with a selection (A1 to A3)`
 - [x] Geht die 3D-Darstellung verloren, während der Stall geladen wird, erscheint dieselbe
   Hinweis-Ebene. Kommt die Darstellung zurück, öffnet sich der Stall wie sonst; das gilt für alle
   drei Einstiege (Regeln 8, 10; Nachweis: Smoke stable-overall.spec.js).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `context loss › lost while loading, main menu|"To stable" of the results|"Back" of the course selection` (alle drei Einstiege, echter Verlust beim Szenenwechsel: Hinweis-Ebene statt Schleier, nach der Rückkehr Gasse bzw. Nahansicht); `src/adapters/ui/screens/stable/stable-screen.test.js` › `a loss while the stable loads shows the note, not the veil; after the return the aisle shows`, `a loss while leaving shows the note, and after the restore the menu comes`
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `context loss › lost while loading and in the ride choice: the note shows instead of the veil at all three entries; the horse stays saddled without a visible blanket` (alle drei Einstiege, echter Verlust beim Szenenwechsel: Hinweis-Ebene statt Schleier, nach der Rückkehr Gasse bzw. Nahansicht); `src/adapters/ui/screens/stable/stable-screen.test.js` › `a lost 3D picture › a loss while the stable loads shows the note, not the veil; after the return the aisle shows`, `a loss while leaving shows the note, and after the restore the menu comes`
 - [x] Nach der Wiederherstellung ist der Stall im selben Zustand weiter bedienbar: dieselbe Ansicht,
   dieselbe Box, dieselbe offene Auswahl, dasselbe gewählte Werkzeug oder Futter; Bedürfnisse und
   Putz-Fortschritt sind unverändert; in der Wahl nach „Reiten" steht das Pferd weiter gesattelt und
   ohne sichtbare Decke. Anders ist es nur bei einem laufenden Ablauf und einem laufenden Einzug (die
   beiden nächsten Kriterien) (Regeln 10, 28; Nachweis: Smoke stable-overall.spec.js).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `context loss › lost with the groom selection open` (Auswahl, Werkzeug, Putz-Fortschritt), `lost in every view: aisle|close|help|editor` (Ansicht und Box), `lost in the ride choice` (gesattelt, ohne Decke)
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `context loss › lost in every view and state: the note shows and after the restore view, box, selection and care are as before` (Ansicht, Box, offene Auswahl, gewähltes Werkzeug, Putz-Fortschritt) und `context loss › lost while loading and in the ride choice: the note shows instead of the veil at all three entries; the horse stays saddled without a visible blanket` (gesattelt, ohne sichtbare Decke)
 - [x] Geht die 3D-Darstellung während Trockenführen oder Abspritzen verloren, endet der Ablauf wie
   mit „Zurück": Nach der Wiederherstellung steht das Pferd in seiner Box, die Auswahl ist
   geschlossen, und „verschwitzt" bleibt erfüllt (Regeln 10, 22; Nachweis: Smoke
   stable-overall.spec.js).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `context loss › lost in a run`.
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `context loss › lost in every view and state: the note shows and after the restore view, box, selection and care are as before` (Schritt Trockenführen: danach `run` null, Auswahl zu, Pferd in der Box, „verschwitzt" erfüllt) und `src/application/stable-flow.test.js` › `aftercare run › graphics loss during a run arrives as back and ends the run like back`
 - [x] Geht die 3D-Darstellung während eines Einzugs verloren, gilt der Einzug als abgeschlossen:
   Nach der Wiederherstellung steht das Pferd in seiner Box, Krippe und Tränke der Box sind gefüllt,
   es folgt „Aussehen/Name" mit „Weiter", und der Einzug wiederholt sich nicht (Regeln 10, 15, 26,
@@ -419,7 +423,7 @@ im PR, nicht im Ticket.
   zählt das beim nächsten Start wie ein Verlust der 3D-Darstellung; ein normales Schließen zählt
   nicht (Regel 10, SRT-Regel 4; Nachweis: Unit-Test crash-guard.test.js und Smoke
   stable-overall.spec.js).
-  Beleg (STA-024): `src/application/crash-guard.test.js` › `a lease of the stable (STA-024, rule 10)` und `tests/smoke/stable-overall.spec.js` › `context loss › crash mark in the stable`.
+  Beleg (STA-024): `src/application/crash-guard.test.js` › `crash guard: check of the previous run › a lease of the stable (STA-024, rule 10) › an unreleased lease counts as a crash at the next start` und `a normal close (background mark) is no crash, also with the lease still held`, `src/adapters/ui/screens/stable/stable-screen.test.js` › `the sound of the frame and the graphics level › marks rendering when the stable is ready and releases it on destroy` und `tests/smoke/stable-overall.spec.js` › `scenes and level › riding after the stable: the arena is complete and the level is as before; a normal reload leaves no crash mark` (echtes Neuladen im Stall hinterlässt keinen Absturz); der Smoke `crash mark in the stable` (Marke vorgegeben) wurde gestrichen, weil `crash-guard.test.js` und `graphics-crash.spec.js` › `a normal reload during the ride is not a crash (pagehide)` ihn abdecken.
 
 ### Größen in allen Ansichten
 - [x] Bis hinunter zu 568 × 320 Pixeln im Querformat ist in keiner Ansicht des Stalls ein Button
@@ -427,22 +431,22 @@ im PR, nicht im Ticket.
   Wahl nach „Reiten", Abschnitt „Stall" der Tipps und Hinweis-Ebene. Geprüft bei 568 × 320 Pixeln,
   bei einer Tablet-Größe und bei einer PC-Größe (Regel 36; Nachweis: Smoke stable-overall.spec.js
   bei 568 × 320, Tablet- und PC-Größe über buttons im Testhaken).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › buttons and spots` (Nahansicht), `sizes on tablet|PC › selections, ride choice and aisle` (Gasse, vier Auswahlen, Wahl nach „Reiten": innerhalb des Fensters, ohne Überlappung) und (nur in der CI, `@variant`) `sizes on a phone › stable at 568 x 320, horse|pony: buttons, body spots, the selections, the ride choice, the aisle and the editor`, `tips and the lost-picture note at 568 x 320 fit the window` (Tipps ohne Scrollen, Hinweis-Ebene); die berechnete Anordnung belegt `src/adapters/ui/screens/stable/stable-layout.test.js`
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › the stable on <size>: buttons and spots, selections, ride choice, aisle and editor are inside the window, apart, and big enough` (Nahansicht, Gasse, vier Auswahlen, Wahl nach „Reiten": innerhalb des Fensters, ohne Überlappung) und (nur in der CI, `@variant`) `sizes on a phone › stable at 568 x 320, horse|pony: buttons, body spots, the selections, the ride choice, the aisle and the editor`, `tips and the lost-picture note at 568 x 320 fit the window` (Tipps ohne Scrollen, Hinweis-Ebene); die berechnete Anordnung belegt `src/adapters/ui/screens/stable/stable-layout.test.js`
 - [x] In „Aussehen/Name" (aus der Nahansicht und nach einem Einzug) scrollt bei kleinen Fenstern
   höchstens die Liste der Wahl-Buttons. „Zurück" bzw. „Weiter", das Namensfeld und das ganze Pferd
   bleiben bis hinunter zu 568 × 320 Pixeln sichtbar (Regel 36; Nachweis: Smoke
   stable-overall.spec.js bei 568 × 320 über buttons im Testhaken).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › appearance and name: the editor fits` und (CI, `@variant`) `sizes on a phone › stable at 568 x 320 …`
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › the stable on <size>: buttons and spots, selections, ride choice, aisle and editor are inside the window, apart, and big enough` (der Schritt „Aussehen/Name": Buttons im Fenster und mindestens 44 × 44 Pixel) und (CI, `@variant`) `sizes on a phone › stable at 568 x 320, horse|pony: buttons, body spots, the selections, the ride choice, the aisle and the editor`
 - [x] Bei 568 × 320 Pixeln ist in der Ergebnisanzeige (mit neuen Auszeichnungen, zwei Zeilen für
   neue Pferde und „Zum Stall") und im Pausemenü (mit „Zum Stall") kein Button verdeckt, und keiner
   braucht Scrollen (Regel 36; Nachweis: Smoke stable-overall.spec.js bei 568 × 320 über buttons im
   Testhaken).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on a phone › results and pause at 568 x 320: with new badges, two new horses and "To stable" …` (nur in der CI, `@variant`; mit drei neuen Auszeichnungen, zwei Zeilen für neue Pferde und „Zum Stall", dazu das Pausemenü) und `tests/smoke/stable-move-in.spec.js` › `S3 a phone (568 x 320): the results do not scroll …` (CI)
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on a phone › results and pause at 568 x 320: with new badges, two new horses and "To stable" …` (nur in der CI, `@variant`; mit drei neuen Auszeichnungen, zwei Zeilen für neue Pferde und „Zum Stall", dazu das Pausemenü) und `tests/smoke/stable-move-in.spec.js` › `S3 the results screen keeps its buttons inside the window (640 x 400)` (kleinere Größe als Tablet, ohne Tag)
 - [x] In der Nahansicht und bei jeder offenen Auswahl bleiben alle 14 Körperstellen aus Regel 19,
   das Maul, die Tränke und die Box frei von Buttons, für Pferd und Pony, bis hinunter zu 568 × 320
   Pixeln (Regel 36; Nachweis: Smoke stable-overall.spec.js bei 568 × 320 über spots, anchors und
   buttons im Testhaken).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › buttons and spots` (Körperstellen und Anker frei von Buttons), `sizes on tablet|PC › selections, ride choice and aisle` (Krippe und Tränke bei jeder Auswahl frei von Buttons), `sizes on a phone › stable at 568 x 320, horse|pony` (CI); `tests/smoke/stable-groom.spec.js` › `every one of the 14 spots is in view and under no button`
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › the stable on <size>: buttons and spots, selections, ride choice, aisle and editor are inside the window, apart, and big enough` (Körperstellen und Anker frei von Buttons, Krippe und Tränke bei jeder Auswahl frei von Buttons), `sizes on a phone › stable at 568 x 320, horse|pony` (CI); `tests/smoke/stable-groom.spec.js` › `every one of the 14 spots is in view and under no button`
 - [x] Alle 14 Körperstellen sind in der Nahansicht bei Pferd und Pony erreichbar, ohne das Pferd zu
   drehen, auch bei 568 × 320 Pixeln (Regeln 19, 36; Nachweis: Smoke stable-overall.spec.js bei 568 ×
   320 über spots im Testhaken).
@@ -451,11 +455,11 @@ im PR, nicht im Ticket.
   Modus" und „Parcours" der Wahl nach „Reiten" sind mindestens 64 × 64 Pixel groß und haben
   sichtbaren Abstand; „Reiten" ist der größte der sieben (Regel 36; Nachweis: Smoke
   stable-overall.spec.js über buttons im Testhaken).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › buttons and spots on <size>` (die sieben Buttons der Nahansicht, „Reiten" der größte) und `sizes on tablet|PC › selections, ride choice and aisle on <size>` (jeder Button der vier Auswahlen sowie „Freier Modus" und „Parcours": mindestens 64 × 64 Pixel, ohne Überlappung); `src/adapters/ui/screens/stable/stable-layout.test.js` › `<w> x <h>: six cells of at least 64 x 64 and back; no arrows, no "?"` und `seven buttons of at least 64 x 64 with a gap of at least 8`
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › the stable on <size>: buttons and spots, selections, ride choice, aisle and editor are inside the window, apart, and big enough` (die sieben Buttons der Nahansicht, „Reiten" der größte; jeder Button der vier Auswahlen sowie „Freier Modus" und „Parcours": mindestens 64 × 64 Pixel, ohne Überlappung); `src/adapters/ui/screens/stable/stable-layout.test.js` › `<w> x <h>: six cells of at least 64 x 64 and back; no arrows, no "?"` und `seven buttons of at least 64 x 64 with a gap of at least 8`
 - [x] „Zurück", „Weiter", der ?-Button, die Pfeil-Buttons und die Wahl-Buttons in „Aussehen/Name"
   sind mindestens 44 × 44 Pixel groß (Regel 36; Nachweis: Smoke stable-overall.spec.js über buttons
   im Testhaken).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › appearance and name on <size>: the editor fits`
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › the stable on <size>: buttons and spots, selections, ride choice, aisle and editor are inside the window, apart, and big enough` (die Buttons von „Aussehen/Name" im Fenster)
 
 ### Sicht-Prüfung
 - [x] Bilder der Tour auf allen drei Stufen liegen je Ansicht vor. Sie zeigen den festen
@@ -472,6 +476,7 @@ im PR, nicht im Ticket.
   Rappe, Schimmel, Schecke, Falbe, Palomino (Regel 11; Nachweis: Bilder aus Smoke
   stable-overall.spec.js und Sicht-Prüfung im PR).
   Offen (Sicht-Prüfung): Ob jede Fellfarbe als eigene Farbe erkennbar ist, beurteilt nur ein Mensch an den Bildern von `visual tour on <level>`; die Abnahme der Optik macht Zoe am Tablet.
+  Beleg (STA-024): Bilder je Schritt und Stufe als Anhang von `tests/smoke/stable-overall.spec.js` › `visual tour › visual tour on <level>` (Beispiel-Bestand mit allen sieben Fellfarben); die Farbwerte je Fell und dass Falbe und Palomino sich von allen anderen unterscheiden, belegt `src/adapters/view3d/horse/coats.test.js` › `dun and palomino are recognisable against every other coat (body or mane/tail clearly differs)`.
 - [?] In den Bildern sind die drei Zustände der Box auf einen Blick zu unterscheiden: schmutzig,
   ausgemistet, sauber (Regel 21; Nachweis: Bilder aus Smoke stable-overall.spec.js und Sicht-Prüfung
   im PR).
@@ -491,12 +496,13 @@ im PR, nicht im Ticket.
   PC-Größe weder vom Pferd bzw. Pony noch von Buttons, Wänden, Gittern oder der Tür verdeckt
   (Regeln 6, 36; Nachweis: Smoke stable-overall.spec.js über die Anker von Krippe und Tränke und die
   Lage der Buttons).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › buttons and spots` und `selections, ride choice and aisle` (Anker von Krippe und Tränke liegen im Fenster und unter keinem Button, `elementFromPoint`), `sizes on a phone › stable at 568 x 320` (CI, ebenso); dass weder Pferd noch Pony, Wand, Gitter oder Tür sie verdecken, belegen `src/adapters/ui/screens/stable/stable-layout.test.js` › `stableLayout + closeShot: nothing covers the horse, manger, trough or floor`
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `sizes on tablet|PC › the stable on <size>: buttons and spots, selections, ride choice, aisle and editor are inside the window, apart, and big enough` (Anker von Krippe und Tränke liegen im Fenster und unter keinem Button, `elementFromPoint`), `sizes on a phone › stable at 568 x 320` (CI, ebenso); dass weder Pferd noch Pony, Wand, Gitter oder Tür sie verdecken, belegen `src/adapters/ui/screens/stable/stable-layout.test.js` › `stableLayout + closeShot: nothing covers the horse, manger, trough or floor`
 - [?] Krippe und Tränke zeigen in den Bildern das Bedürfnis, auf jeder Stufe und in jeder belegten
   Box: Beim Pferd mit allen offenen Bedürfnissen ist die Krippe leer, und in der Tränke steht wenig
   Wasser. Bei den Pferden ohne Hunger und Durst liegt Heu in der Krippe, und die Tränke ist gefüllt
   (Regel 15; Nachweis: Bilder aus Smoke stable-overall.spec.js und Sicht-Prüfung im PR).
   Offen (Sicht-Prüfung): Ob Krippe und Tränke das Bedürfnis in den Bildern sichtbar zeigen, beurteilt nur ein Mensch an den Bildern von `visual tour on <level>`; die Abnahme der Optik macht Zoe am Tablet.
+  Beleg (STA-024): Bilder je Schritt und Stufe als Anhang von `tests/smoke/stable-overall.spec.js` › `visual tour › visual tour on <level>`; dass Krippe und Tränke je Box Heu und Wasserstand zeigen, belegt `src/adapters/view3d/stable/stable-scene.test.js` › `fills the manger of one box only` und `fills the trough of one box only and leaves the hay alone`.
 - [x] Decke: Ein Pferd mit Decke trägt sie in den Bildern von Gasse und Nahansicht sichtbar, auch
   als ruhig dargestelltes Pferd auf „Niedrig" und „Mittel" (Regeln 9, 22; Nachweis: Feld
   blanketVisible in Smoke stable-overall.spec.js, dazu die Bilder).
@@ -505,7 +511,7 @@ im PR, nicht im Ticket.
   und keine Decke, auch wenn ihm eine Decke aufgelegt ist. Auf dem Reitplatz trägt kein Pferd eine
   Decke (Regeln 22, 28; Nachweis: Felder saddled und blanketVisible in Smoke
   stable-overall.spec.js, dazu die Bilder).
-  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `visual tour › visual tour on <level>` (Schritt `saddle-3`: Box 3 mit Decke gesattelt, `blanketVisible` aus), `context loss › lost in the ride choice` (gesattelt, ohne sichtbare Decke) und `scenes and level › riding after the stable` (kein Pferd mit Decke auf dem Reitplatz).
+  Beleg (STA-024): `tests/smoke/stable-overall.spec.js` › `visual tour › visual tour on <level>` (Schritt `saddle-3`: Box 3 mit Decke gesattelt, `blanketVisible` aus), `context loss › lost while loading and in the ride choice: the note shows instead of the veil at all three entries; the horse stays saddled without a visible blanket` (gesattelt, ohne sichtbare Decke) und `scenes and level › riding after the stable: the arena is complete and the level is as before; a normal reload leaves no crash mark` (kein Pferd mit Decke auf dem Reitplatz).
 
 ### Doku
 - [x] Jede Zeile der Tabelle „Release 2 – reduziertes Verhalten" der Architektur ist im Endstand
@@ -588,6 +594,21 @@ ein Mensch am Gerät beurteilen kann:
   Kriterium zur Größe ist erfüllt; Tablet (1024 × 768) und 667 × 375 sehen gut aus. Später im Layout der
   Tipps beheben (unter etwa 600 Pixeln Breite Symbol über den Text stellen oder dem Text die restliche
   Breite geben). Wegen der Zielgerät-Entscheidung 2026-12-07 löst das keine neue Runde aus.
+- `medium`: `stable-harness.spec.js` prüft die Budgets für Draw Calls und Dreiecke je Schritt nur in der
+  Tour-Schleife (Schritte bis `groom-2` auf „Niedrig"); für die übrigen Schritte auf „Niedrig" gibt es
+  nur Messwerte in der Liste der Runde, und die Werte der Bildfolge in den Abläufen (`metrics.run`) werden
+  nie gegen die Budgets geprüft (nur auf `> 0`).
+- `medium`: In `render-harness.js` (Bildraten-Seite, Messwerte der Tour) rechnet die Seite alle 0,15 s die
+  Welt-Boxen der Pferde (`debugState` mit `bounds`), während sie die Bildrate mittelt; das kostet Bildzeit
+  und kann die Bildrate der Messung leicht verfälschen. Messung ohne `bounds` wäre genauer.
+- `minor`: Zwei Smokes decken weniger ab, als der Wortlaut ihres Kriteriums nennt: Die Bildraten-Anzeige
+  wird im Kreis in Gasse, Nahansicht, Auswahl, Ablauf und Wahl nach „Reiten" geprüft, nicht in den Tipps
+  und in „Aussehen/Name"; „Reiten nach dem Stall" prüft Reitplatz, Stufe und Automatik, aber keinen
+  Stufenwechsel durch die Automatik.
+- `minor` (Smartphone): Die Prüf-Seite (`render-harness.js`) lässt die Liste der Runde bei 568 × 320 Pixeln
+  unten über den Rand laufen, und die festen Abstände von oben lassen die Schrittzeile die Liste
+  überdecken.
+- `nitpick`: Die deutsche Schrittzeile der Prüf-Seite zeigt Dezimalzahlen mit Punkt statt Komma.
 - `medium` und kleiner, nebenbei: die Bilder der Tour sind nicht als Referenz abgelegt (nur Anhang
   des Testlaufs); die Prüf-Seite baut den Putz-Fortschritt für die Tour selbst (`groomedBoxes`)
   statt über einen Helfer der Domain.
@@ -606,7 +627,7 @@ ein Mensch am Gerät beurteilen kann:
 ## Definition of Done
 - [?] Alle Akzeptanzkriterien erfüllt, mit Nachweis
   Offen: Alle übrigen Kriterien sind mit Test, Smoke oder Prüf-Skript belegt; die drei Kriterien der Sicht-Prüfung (Fellfarben, Zustände der Box, Krippe und Tränke) warten auf Zoes Abnahme am Tablet.
-- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Ticket-Gate 2026-12-09 mit Lint, Format-Check, Unit-Tests, Build und Smoke `stable-harness.spec.js` + `stable-overall.spec.js` grün; 3 Review-Runden durch frische Opus-Reviewer (Code, Standards, Optik), nach Runde 3 0 blocker/major)
+- [x] Quality Gates grün, Review ohne blocker/major (Nachweis: Ticket-Gate 2026-12-09 mit Lint, Format-Check, Unit-Tests, Build und Smoke `stable-harness.spec.js` + `stable-overall.spec.js` grün, nach der Umstellung auf Unit-Tests (CLAUDE.md, Browser-Tests sind die Ausnahme) erneut grün; 3 Review-Runden durch frische Opus-Reviewer (Code, Standards, Optik), nach Runde 3 0 blocker/major)
 - [x] Konzept/Doku nachgezogen; das Review des Diffs findet keinen Widerspruch zwischen beiden
   Konzepten (Nachweis: `npm run check:stable-docs` und `tests/build/check-stable-docs.test.js` grün; Review-Runde 3 ohne blocker/major)
 - [ ] PR/MR gemerged

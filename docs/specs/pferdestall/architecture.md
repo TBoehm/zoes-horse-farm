@@ -1934,7 +1934,8 @@ additiv zum Vertrag oben, 2026-12-08):
   Bestand (`shotBoxes()`), Phasen `bare` (Messbild A), `effects` (Messbild B), `programs` (vor den
   Pferden), `roster`; Ergebnis als JSON in `data-shot`. Geprüft in `tests/smoke/stable-harness.spec.js`.
 - `debugState()` der Stall-Szene nennt je Pferd zusätzlich `size`, `tier` und `bounds` (Welt-AABB);
-  `__zhfTest.stable()` bleibt unverändert, die Sicht-Prüfung liest diese Felder auf der Prüf-Seite.
+  `__zhfTest.stable()` meldet je Pferd dadurch zusätzlich `size` und `tier` (`bounds` nur auf Anfrage, die
+  Sicht-Prüfung liest sie auf der Prüf-Seite); `test-hooks.js` bleibt unverändert.
 - `horseLoad(horses, { gear = 'real' })` rechnet Decke (jedes Pferd) und Sattelzeug (Fokus-Pferd)
   mit den Kennzahlen aus `render-metrics.js`; `gear: 'allowance'` und `GEAR_ALLOWANCE` bleiben als
   fester Ansatz zum Vergleich.

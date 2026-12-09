@@ -1,5 +1,5 @@
 // The real store together with the stable schema (migration, sanitizing) and the stable service.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStore, SAVE_KEY } from './local-store.js';
 import { SAVE_VERSION } from '../../application/save-schema.js';
 import '../../application/settings-schema.js';
@@ -202,6 +202,28 @@ describe('every service change is saved at once (A12-A18)', () => {
     expect(horseView(again, 1).grooming.curry.croup).toBe(2);
   });
 
+  it('a dry walk counts at its start: a reload during the run finds sweaty done and the horse counted once (E9)', () => {
+    const backend = withSave({
+      version: 2,
+      stable: {
+        caredCount: 0,
+        horses: {
+          1: {
+            needs: { hunger: false, thirst: false, sweaty: true, grooming: null },
+            boxState: 'clean',
+          },
+        },
+      },
+    });
+    const store = open(backend);
+    expect(careFor(store, 1, { type: 'dryWalk' })).toMatchObject({ reaction: 'walkStart' });
+    // the page is closed before the run ends: nothing but the saved state is left
+    const again = reload(backend);
+    expect(horseView(again, 1).open).toEqual([]);
+    expect(again.get('stable').horses[1].needs.sweaty).toBe(false);
+    expect(again.get('stable').caredCount).toBe(1);
+  });
+
   it('bedding down leaves a clean box after a reload (A14)', () => {
     const { backend, store } = stableWithThree();
     applyRideNeeds(store, 1);
@@ -325,5 +347,31 @@ describe('unknown data stays (A22)', () => {
     resetProgress(store);
     expect(saved(backend).horse).toEqual(V1.horse);
     expect(saved(backend).settings).toMatchObject(V1.settings);
+  });
+});
+
+describe('time passing (N1, N4)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('five days later the stable is exactly as it was: needs, extras, box state and blankets', () => {
+    const backend = withSave({
+      version: 2,
+      stable: {
+        caredCount: 3,
+        metBoxes: [3],
+        horses: {
+          1: { needs: { hunger: true, thirst: true, sweaty: true }, boxState: 'dirty' },
+          3: { size: 'pony', blanket: true, boxState: 'mucked', needs: { hunger: true } },
+        },
+      },
+    });
+    vi.useFakeTimers({ now: new Date('2026-12-01T10:00:00Z') });
+    const before = open(backend);
+    const stableBefore = structuredClone(before.get('stable'));
+    vi.setSystemTime(new Date('2026-12-06T10:00:00Z'));
+    const later = open(backend);
+    expect(later.get('stable')).toEqual(stableBefore);
+    for (const box of [1, 3]) expect(horseView(later, box)).toEqual(horseView(before, box));
+    expect(stableView(later)).toEqual(stableView(before));
   });
 });

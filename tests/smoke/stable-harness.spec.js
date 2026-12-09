@@ -109,6 +109,12 @@ const stateWhere = (page, step, test) =>
   );
 
 for (const level of LEVELS) {
+  // Why a browser test (STA-024 additions: `groom-2`, the measured values, the round list): the
+  // frame rate, frame time, draw calls, triangles and memory estimate of every step are what the
+  // real GPU draws; the step plan, the grooming plan and the states of the page are unit-tested
+  // (render-harness.test.js `the grooming step (STA-024)`, `the measured values of a step
+  // (STA-024)`, render-harness-screen.test.js `grooms the horse in box 2 with the six tools, one
+  // after the other`), the limits and the memory estimate in stable-budget.test.js.
   test(`the stable page runs its tour on ${level}`, async ({ page, browserName }, testInfo) => {
     const watch = watchPage(page);
     await page.goto(`./?testhooks&harness=stable&level=${level}&stepwise`);
@@ -234,9 +240,10 @@ test.describe('shot (STA-024)', () => {
 
   for (const level of LEVELS) {
     for (const camera of SHOT_NAMES) {
-      // Browser only: the triangles, draw calls and shader programs of the fixed camera are what the real
-      // GPU draws, with the texture files and with them blocked; the camera table and the URL rules
-      // are unit-tested (render-harness.test.js), the limits in stable-budget.test.js.
+      // Why a browser test: the triangles, draw calls and shader programs of the fixed camera are
+      // what the real GPU draws, with the texture files and with them blocked (a real network
+      // request that fails); the camera table and the URL rules are unit-tested
+      // (render-harness.test.js), the limits in stable-budget.test.js.
       test(`shot ${camera} on ${level} (files | blocked)`, async ({
         page,
         browserName,

@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COATS, MARKINGS, SIZES } from '../../../domain/horse/appearance.js';
 import { BOXES } from '../../../domain/stable/boxes.js';
@@ -328,5 +329,38 @@ describe('exact item and bubble texts of the selections (STA-018, STA-020)', () 
     expect(strings.de['stable.bubble.boxTidy']).toBe('Die Box ist ordentlich');
     expect(strings.en['stable.bubble.needsBedding']).toMatch(/straw/i);
     expect(strings.de['stable.bubble.needsBedding']).toMatch(/Stroh/);
+  });
+});
+
+describe('what the stable does not show (STA-024 N1, N3, N4)', () => {
+  const SRC = new URL('../../../', import.meta.url);
+  /** The sources of the app (no tests) with their path below `src/`. */
+  const sources = () =>
+    readdirSync(SRC, { recursive: true })
+      .map((path) => String(path).replaceAll('\\', '/'))
+      .filter((path) => path.endsWith('.js') && !path.endsWith('.test.js'))
+      .map((path) => ({ path, text: readFileSync(new URL(path, SRC), 'utf8') }));
+  const STABLE_PLACES = ['adapters/ui/screens/stable/', 'adapters/ui/i18n/stable.js'];
+
+  it('the need texts and the need symbols are used by the stable screens only (N3)', () => {
+    const outside = sources().filter(({ path }) => !STABLE_PLACES.some((p) => path.startsWith(p)));
+    expect(outside.length).toBeGreaterThan(100);
+    for (const { path, text } of outside) {
+      expect(text, `${path} uses a need text`).not.toMatch(/stable\.need\./);
+      expect(text, `${path} draws a need symbol`).not.toMatch(/data-need|dataset\.need/);
+    }
+    // the screens of the stable are the only users, so the check above looks at the right thing
+    const hud = sources().find(({ path }) => path.endsWith('stable/stable-hud.js'));
+    expect(hud.text).toMatch(/stable\.need\./);
+    expect(hud.text).toMatch(/dataset\.need/);
+  });
+
+  it('no text of the app names days, streaks or a series, in German and English (N1, N4)', () => {
+    const days = /\b(days?|streaks?|tage[sn]?|serien?)\b/i;
+    for (const lang of ['de', 'en']) {
+      for (const [key, text] of Object.entries(all(lang))) {
+        expect(text, `${lang} ${key}`).not.toMatch(days);
+      }
+    }
   });
 });
