@@ -24,14 +24,15 @@ test.use({ viewport: { width: 640, height: 400 } });
 // Shader programs of the stable before STA-025a, on every level, as the app counts them
 // (docs/specs/pferdestall/STA-025-messwerte.md, "Ausgangswerte": 13 in the scratch renderer, which
 // has one program more than the app, 12 in the app): "low" keeps them, "medium" and "high" may add
-// one.
+// one. The skinned figure of the leader (STA-028) is one more on every level (LEAD_PROGRAMS).
 const BASELINE_PROGRAMS = 12;
+const LEAD_PROGRAMS = 1;
 const programsOfStable = (memory) => memory.programs - memory.shadowPrograms;
 const expectProgramsInBudget = (memory, level) => {
   const programs = programsOfStable(memory);
   expect(programs, `${level} programs`).toBeGreaterThanOrEqual(BASELINE_PROGRAMS);
   expect(programs, `${level} programs`).toBeLessThanOrEqual(
-    BASELINE_PROGRAMS + (level === 'low' ? 0 : 1),
+    BASELINE_PROGRAMS + LEAD_PROGRAMS + (level === 'low' ? 0 : 1),
   );
 };
 

@@ -43,3 +43,29 @@ export function sceneStats(root) {
   });
   return stats;
 }
+
+/**
+ * `sceneStats` of the picture inside the stable: the named objects (the yard, `stable-outdoor`) are
+ * left out. With a horse outside, the horses inside are hidden, so the two pictures never add up.
+ */
+export function sceneStatsWithout(root, names) {
+  const hidden = [];
+  root.traverse((object) => {
+    if (names.includes(object.name) && object.visible) {
+      object.visible = false;
+      hidden.push(object);
+    }
+  });
+  const stats = sceneStats(root);
+  for (const object of hidden) object.visible = true;
+  return stats;
+}
+
+/** The picture inside the stable (see `sceneStatsWithout`). */
+export const insideStats = (root) => sceneStatsWithout(root, ['stable-outdoor']);
+
+/** The picture of the yard alone: only the mesh `stable-outdoor`. */
+export function outdoorStats(root) {
+  const mesh = root.getObjectByName('stable-outdoor');
+  return mesh ? sceneStats(mesh) : sceneStats({ traverseVisible() {} });
+}

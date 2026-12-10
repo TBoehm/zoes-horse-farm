@@ -374,3 +374,32 @@ describe.each(SIZES)('the %s keeps out of the building and the decoration (A13, 
     });
   }
 });
+
+describe('the turn in front of the door (STA-028, rule 38)', () => {
+  // The spin on the aisle line in front of the door is the one that faces the horse to the door: the
+  // segment before the straight run through the door. The leader walks at the LEFT shoulder of the
+  // horse; the heading grows towards the left of the horse (fwd = (sin h, cos h), left = (cos h, -sin h)),
+  // so a positive spin turns the horse towards her and she walks round the outside of it
+  // (lead-figure.test.js, "walks at a walking pace"); a negative spin turns it away from her.
+  const doorSpin = (plan) => {
+    const run = plan.compiled.segments.filter((s) => s.type === 'run').at(-1);
+    return plan.compiled.segments.filter((s) => s.type === 'spin' && s.t0 < run.t0).at(-1);
+  };
+
+  it.each(SIZES)('turns the %s to the left (towards the leader) when it moves in', (size) => {
+    // allowed for now: the move-in path is unchanged (STA-028 mini-spec, "Weg unverändert"); new
+    // plans (STA-029/030) can turn away from the leader
+    for (const box of BOXES) {
+      expect(doorSpin(moveInPlan(box, size)).rad, `box ${box}`).toBeCloseTo(Math.PI / 2, 9);
+    }
+  });
+
+  it.each(SIZES)(
+    'turns the %s to the right (away from the leader) when the wash brings it back',
+    (size) => {
+      for (const box of BOXES) {
+        expect(doorSpin(washPlan(box, size)).rad, `box ${box}`).toBeCloseTo(-Math.PI / 2, 9);
+      }
+    },
+  );
+});

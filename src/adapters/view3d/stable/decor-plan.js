@@ -17,7 +17,14 @@
 //
 // Materials: shell, wood, metal, light (unlit), paving, bales (straw texture), glow (additive).
 import { STABLE_LEVELS, levelRules } from './stable-levels.js';
-import { AISLE_WINDOW, BOX_WINDOW, STABLE_LAYOUT, aisleWindowX, boxLayout } from './layout.js';
+import {
+  AISLE_WINDOW,
+  BOX_WINDOW,
+  STABLE_LAYOUT,
+  aisleWindowX,
+  boxLayout,
+  leadFreeOverlaps,
+} from './layout.js';
 
 const L = STABLE_LAYOUT;
 const BOX_COUNT = L.box.count;
@@ -42,7 +49,6 @@ const DARK_WOOD = 0x4a3426;
 export const TRIM_WOOD = 0x6b4a30;
 /** The size of a bale, hay and straw alike (x length, y height, z depth). */
 export const BALE_SIZE = Object.freeze({ x: 0.9, y: 0.35, z: 0.45 });
-const GRASS = 0x7fae62;
 
 const make = (name, material, min, max, prio, shape, extra = {}) =>
   Object.freeze({
@@ -115,27 +121,6 @@ function allParts() {
     ...onlySeen('ny'),
     color: 0xfff4d6,
   });
-  // the yard is outside: its paving does not take the baked light of the building (`unbaked`);
-  // round it lies the meadow up to the view outside, so that nothing shows the background
-  add('yard.paving', 'paving', [-4.2, -0.1, -1.0], [0, 0, 5.0], 'A', 'box', {
-    ...onlySeen('py'),
-    color: 0xaeb0b2,
-    unbaked: true,
-  });
-  add('yard.meadow', 'light', [-4.2, -0.12, -4.6], [-0.1, -0.02, 7.0], 'A', 'box', {
-    ...onlySeen('py'),
-    color: GRASS,
-  });
-  // and past the corners of the building, north and south of it (no wedge of background there)
-  for (const [name, z0, z1] of [
-    ['north', -4.6, -L.box.inner - L.box.wall],
-    ['south', L.aisle.z1 + L.box.wall, 7.0],
-  ]) {
-    add(`yard.meadow.${name}`, 'light', [-0.1, -0.12, z0], [3, -0.02, z1], 'A', 'box', {
-      ...onlySeen('py'),
-      color: GRASS,
-    });
-  }
   add('entrance.horseshoe', 'metal', [0, 3.1, 1.85], [0.03, 3.35, 2.15], 'A', 'horseshoe', {
     facing: 'px',
   });
@@ -262,8 +247,8 @@ function allParts() {
     [2, 1, 'straw'],
   ];
   stack.forEach(([layer, side, kind], k) => {
-    const x = -2.05 + (layer === 1 ? 0.07 : 0) - (layer === 2 ? 0.04 : 0);
-    const z = 2.65 + side * BALE_SIZE.z;
+    const x = -1.1 + (layer === 1 ? 0.07 : 0) - (layer === 2 ? 0.04 : 0);
+    const z = 4.9 + side * BALE_SIZE.z;
     add(
       `bale.${k}`,
       'bales',
@@ -273,12 +258,14 @@ function allParts() {
       kind === 'hay' ? 'hayBale' : 'strawBale',
     );
   });
-  // it stands with its length along z, so that the entrance camera sees the wheel at its side, far
-  // out at the west of the yard: no close view of a box reaches it (it would look like an offer to
-  // muck out, which is a later game action)
-  add('wheelbarrow', 'metal', [-3.8, 0, -0.1], [-3.2, 0.6, 1.1], 'B', 'wheelbarrow');
-  add('planter.0', 'metal', [-0.95, 0, 0.6], [-0.45, 0.55, 1.05], 'B', 'planter', { seed: 0 });
-  add('planter.1', 'metal', [-0.95, 0, 2.95], [-0.45, 0.55, 3.4], 'B', 'planter', { seed: 1 });
+  // it stands with its length along z, so that the entrance camera sees the wheel at its side, out
+  // at the south end of the strip next to the wall of the building: no close view of a box reaches it (it would look like an offer to
+  // muck out, which is a later game action). The things of the yard stand at its edge, in the
+  // strip next to the wall, so that the led pairs (LEAD_FREE) and the camera of the yard
+  // (YARD_CAMERA) have the rest of it
+  add('wheelbarrow', 'metal', [-1.1, 0, 6.0], [-0.5, 0.6, 7.2], 'B', 'wheelbarrow');
+  add('planter.0', 'metal', [-0.95, 0, 0.5], [-0.45, 0.55, 0.89], 'B', 'planter', { seed: 0 });
+  add('planter.1', 'metal', [-0.95, 0, 3.11], [-0.45, 0.55, 3.5], 'B', 'planter', { seed: 1 });
   // light on the floor under the lamps and inside the entrance, and a halo at every lamp
   for (let i = 0; i < BOX_COUNT + 1; i += 2) {
     const c = 1.75 + i * PITCH;
@@ -319,25 +306,8 @@ function allParts() {
       });
     }
   }
-  for (let k = 0; k < 3; k += 1) {
-    const z = -1 + k * 3.5;
-    add(
-      `entrance.tree.${k}`,
-      'light',
-      [-4.18, 0.4, z - 0.9],
-      [-4.0, 2.9 + k * 0.25, z + 0.9],
-      'B',
-      'tree',
-      {
-        facing: 'px',
-        seed: 9 + k,
-        crowns: 3,
-      },
-    );
-  }
-
   // --- only on the high level (prio C) -------------------------------------------------------------
-  add('cat', 'metal', [-1.95, 1.05, 2.72], [-1.3, 1.3, 3.2], 'C', 'cat');
+  add('cat', 'metal', [-0.95, 1.05, 5.0], [-0.3, 1.3, 5.48], 'C', 'cat');
   add('swallowNest', 'metal', [3.5, 3.0, 3.86], [3.9, 3.3, 4.0], 'C', 'nest');
   for (const b of BOXES) {
     const x0 = boxLayout(b).x0;
@@ -460,7 +430,7 @@ const WASH_FREE = Object.freeze([
 ]);
 /** The free ways of the yard: the path of the arrival and the opening of the entrance. */
 export const YARD_FREE = Object.freeze([
-  region(-2.5, 0, 0, 3, 1.4, 2.6),
+  region(-2.5, 0, 0, 3, 0.9, 3.1),
   region(-0.1, 0.1, 0, 3, 0.5, 3.5),
 ]);
 
@@ -477,6 +447,7 @@ const EPS = 1e-9;
  *          at most 0.15 m deep, and in the grid band 1.2 .. 2.2 m only the name board
  * 'wash'   in the space of the horse or of the jet of the wash bay (flat things excepted)
  * 'yard'   on the arrival path of the yard or in the entrance opening (flat things excepted)
+ * 'lead'   in the ground of the led pairs of the yard (LEAD_FREE, flat things excepted)
  */
 export function partViolations(part) {
   const out = [];
@@ -543,5 +514,6 @@ export function partViolations(part) {
   }
   if (!flat && WASH_FREE.some((r) => overlaps(part, r))) out.push('wash');
   if (!flat && YARD_FREE.some((r) => overlaps(part, r))) out.push('yard');
+  if (!flat && leadFreeOverlaps(part)) out.push('lead');
   return out;
 }

@@ -40,14 +40,50 @@ describe('harnessRequested and harnessSearch', () => {
       level: 'high',
       stepwise: false,
       shot: null,
+      startStep: null,
     });
     expect(harnessSearch('?testhooks&harness=stable&level=medium&stepwise')).toEqual({
       level: 'medium',
       stepwise: true,
       shot: null,
+      startStep: null,
     });
     expect(harnessSearch('?testhooks&harness=stable&level=ultra').level).toBe('low');
     expect(harnessSearch('?testhooks&harness=stable').level).toBe('low');
+  });
+});
+
+describe('the step of the test route outdoors (STA-028)', () => {
+  it('leads the horse of the box over the yard, is not part of the tour and can be asked for', () => {
+    expect(stepPlan('leadyard-6')).toEqual({
+      box: 6,
+      saddle: null,
+      mode: 'aisle',
+      run: 'leadYard',
+      roster: null,
+    });
+    expect(HARNESS_STEPS).not.toContain('leadyard-6');
+    expect(harnessSearch('?testhooks&harness=stable&step=leadyard-6').startStep).toBe('leadyard-6');
+    expect(harnessSearch('?testhooks&harness=stable&step=leadyard-9').startStep).toBeNull();
+  });
+});
+
+describe('the start step (STA-028)', () => {
+  it('reads step=<name> of the tour and drops an unknown name', () => {
+    expect(harnessSearch('?testhooks&harness=stable&step=movein-8').startStep).toBe('movein-8');
+    expect(harnessSearch('?testhooks&harness=stable&step=wash-6&stepwise').startStep).toBe(
+      'wash-6',
+    );
+    expect(harnessSearch('?testhooks&harness=stable&step=nonsense').startStep).toBeNull();
+    expect(harnessSearch('?testhooks&harness=stable').startStep).toBeNull();
+  });
+
+  it('starts the tour at that step and goes on from there', () => {
+    const tour = createTour({ steps: ['a', 'b', 'c'], stepwise: true });
+    expect(tour.start('b')).toBe('b');
+    expect(tour.current).toBe('b');
+    expect(tour.next()).toBe('c');
+    expect(createTour({ steps: ['a', 'b'] }).start('zzz')).toBe('a');
   });
 });
 

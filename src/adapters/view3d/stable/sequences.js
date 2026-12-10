@@ -10,11 +10,19 @@
 //                                   burst(kind, point, strength, { from }), clearWater()
 //                                   veil(cover 0..1), camera: { current(), after() → { pose, cutBox }, set(pose | null) }
 //                                   admit(box, appearance) → the horse that enters (moveIn)
+//                                   leader({ x, z, heading } | null)   the leader of a wash or a move-in
+//                                     (STA-028; the run takes exactly the time of the plan: her entry and
+//                                     exit are part of it, see lead-run.js)
+//                                   halter(box, t 0..1)               the halter of the horse of the box
+//                                   rope(on)                          the lead rope between her hand and the halter
+//                                   outdoors(on)                      the horse is outside the aisle
 //                                   doorSeconds                       the time the door takes to close
-//     .play(kind, box, opts)        'saddleUp' | 'dryWalk' | 'wash' | 'moveIn' (opts.appearance)
+//     .play(kind, box, opts)        'saddleUp' | 'dryWalk' | 'wash' | 'moveIn' (opts.appearance) |
+//                                   'leadYard' (the test route outdoors, test page only)
 //                                   → { done: Promise<{ cancelled }>, cancel(), onJet(fn) (wash) }
 //     .update(dt)                   advances the running sequence and dries the wet horses
 //     .playing / .state             a sequence runs / { kind, box, s, seconds, jet, veil } or null
+//     .endTail()                    ends the leader's walk out after a run at once
 //     .settle()                     ends a running sequence at once (a walk: cancelled)
 //     .abortFor(box)                cancels a saddling of that box (its horse leaves); a walk goes on
 //     .wetness(box)                 the wetness 0..1 that the sequences gave the horse of the box
@@ -23,8 +31,25 @@ import { TACK_FADE } from '../horse/care-look.js';
 import { COATS, MARKINGS, SIZES } from '../../../domain/horse/appearance.js';
 import { STABLE_LAYOUT, checkBox } from './layout.js';
 import { JET_EMIT_S, JET_TRAVEL_S } from './particles.js';
-import { clampToCorridor, followShot } from './stable-camera.js';
-import { VEIL_S, bodyCentre, dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
+import { leaderTrack } from './lead-figure.js';
+import { leadRun } from './lead-run.js';
+import {
+  clampToCorridor,
+  createOutdoorFollow,
+  entranceBlend,
+  followShot,
+  outdoorShot,
+  pairCentre,
+} from './stable-camera.js';
+import {
+  VEIL_S,
+  bodyCentre,
+  dryWalkPlan,
+  moveInPlan,
+  outdoorTestPlan,
+  sampleWalk,
+  washPlan,
+} from './walk-path.js';
 
 /** Seconds that saddle and bridle take to appear (a presentation value). */
 export const SADDLE_UP_S = 1.2;
@@ -50,6 +75,10 @@ export const CAMERA_BLEND_S = 1.0;
  * camera shows box 8) does not fly there but cuts under a veil: a flight would be long and fast.
  */
 export const FAR_START_M = 10;
+/** The horse is outside when its body centre is this far out of the entrance wall (x, m). */
+export const OUTDOORS_X = -0.5;
+/** Seconds in which the halter fades in or out (a presentation value). */
+export const HALTER_FADE_S = 0.5;
 /** Strength of the water bursts and the fraction of the veil that is fully closed. */
 const JET_STRENGTH = 0.8;
 const VEIL_PLATEAU = 0.8;
@@ -58,7 +87,9 @@ const JET_SWEEP_S = 1.2;
 const JET_BACK_M = Object.freeze([0.3, 1.5]);
 const JET_HEIGHT_M = 1.1;
 const JET_SIDE_M = 0.3;
-const WALKS = Object.freeze(['dryWalk', 'wash', 'moveIn']);
+// 'leadYard' is the test route outdoors (the round and the way to the gate) of the test page (STA-028)
+const WALKS = Object.freeze(['dryWalk', 'wash', 'moveIn', 'leadYard']);
+const YARD_TAIL_S = 0.6; // the halter comes off after the last step of the route
 
 const smooth = (t) => {
   const u = clamp(t, 0, 1);
@@ -76,6 +107,7 @@ const mixPose = (a, b, w) => ({
   position: clampToCorridor(mix(a.position, b.position, w)),
   target: mix(a.target, b.target, w),
 });
+const isOutside = (pose) => pose.position.x < 0;
 
 /** How much the veil covers the view (0..1) at plan time `s`: closed for a moment at the middle of a cut. */
 export function veilCover(plan, s) {
@@ -119,11 +151,31 @@ export function createSequences({
   clearWater = noop,
   veil = noop,
   admit = null,
+  leader = null,
+  halter = noop,
+  rope = noop,
+  outdoors = noop,
   camera = NO_CAMERA,
   doorSeconds = 0.8,
   reducedMotion = () => false,
 }) {
   let run = null; // { kind, box, s, resolve, ... }
+  // The leader still walks out of the picture after a led run has ended (she cannot leave the box
+  // before the horse has passed her, and the run keeps the time of its plan): { led, s } or null.
+  // It changes nothing in the stable, and the next run, settle() or a cancel ends it at once.
+  let tail = null;
+  function dropTail() {
+    if (!tail) return;
+    tail = null;
+    leader(null);
+  }
+  function stepTail(dt) {
+    if (!tail) return;
+    tail.s += dt;
+    const end = tail.plan.duration + tail.led.tailS;
+    if (tail.s >= end) dropTail();
+    else leader(tail.led.at(tail.s));
+  }
   const wet = new Map(); // box → wetness given to the horse
 
   const putWet = (box, value) => {
@@ -163,10 +215,11 @@ export function createSequences({
   }
 
   /** The state of the scene at plan time r.s: horse, door, jet, veil, camera. */
-  function frame(r) {
+  function frame(r, dt = 0) {
     const { plan, box } = r;
     const stable = horse(box);
-    const sample = sampleWalk(plan, r.s);
+    const planS = clamp(r.s, 0, plan.duration);
+    const sample = sampleWalk(plan, planS);
     lead(box, sample);
     if (!r.doorClosed && r.s >= r.closeAt) {
       r.doorClosed = true;
@@ -195,16 +248,21 @@ export function createSequences({
       const ramp = clamp((r.s - from) / (plan.jet.end - from), 0, 1);
       putWet(box, r.wetBase + (1 - r.wetBase) * ramp);
     }
-    r.veil = Math.max(veilCover(plan, r.s), r.farStart ? veilCover(ENTRY_CUT, r.s) : 0);
+    r.veil = Math.max(veilCover(plan, r.s), r.farStart ? veilCover(ENTRY_CUT, r.t) : 0);
     veil(r.veil);
     const size = plan.size;
-    let pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead, {
-      pastBoxRow: plan.kind === 'moveIn',
-    });
-    if (r.farStart && r.s < VEIL_S / 2)
+    const here = bodyCentre(sample, size);
+    const away = here.x < OUTDOORS_X;
+    if (away !== r.outdoors) {
+      r.outdoors = away;
+      outdoors(away);
+    }
+    let pose = cameraGoal(r, sample, here, dt);
+    if (r.farStart && r.t < VEIL_S / 2)
       pose = r.cameraStart; // the old view until the veil is closed
-    else if (r.s < r.startBlendS)
-      pose = mixPose(r.cameraStart ?? pose, pose, smooth(r.s / r.startBlendS));
+    else if (r.t < r.startBlendS)
+      pose = mixPose(r.cameraStart ?? pose, pose, smooth(r.t / r.startBlendS));
+    if (r.led) ledFrame(r);
     const left = plan.duration - r.s;
     // the fronts come back while the camera blends to its goal, so none is seen half transparent
     // in front of the horse after the camera has arrived
@@ -219,12 +277,61 @@ export function createSequences({
     camera.set(pose);
   }
 
+  /** The camera for a sample: the follow shot of the aisle, the shot outside, and the way between them. */
+  function cameraGoal(r, sample, here, dt) {
+    const { plan } = r;
+    const size = plan.size;
+    const inside = followShot(STABLE_LAYOUT, here, size, plan.lead, {
+      pastBoxRow: plan.kind === 'moveIn',
+    });
+    const want = r.outdoors ? 1 : 0;
+    if (r.blend === null) r.blend = want;
+    const rate = reducedMotion() ? 1 : dt / CAMERA_BLEND_S;
+    r.blend += clamp(want - r.blend, -rate, rate);
+    if (r.blend <= 0 && !r.outdoors) {
+      r.follow = null;
+      return inside;
+    }
+    const goal = outdoorShot(STABLE_LAYOUT, pairCentre(here, sample.heading, size), size);
+    r.follow ??= createOutdoorFollow();
+    const outside = r.follow.step(goal, dt);
+    return r.blend >= 1 ? outside : entranceBlend(inside, outside, smooth(r.blend));
+  }
+
+  /** The leader, the halter and the rope at the time of the run. */
+  function ledFrame(r) {
+    const { plan, box } = r;
+    const place = r.led.at(r.s);
+    leader(place);
+    let value;
+    if (r.s < r.led.goAt)
+      value = plan.kind === 'wash' ? (r.s - r.led.comeS + HALTER_FADE_S) / HALTER_FADE_S : 1;
+    else value = 1 - (r.s - r.led.goAt) / HALTER_FADE_S;
+    value = clamp(value, 0, 1);
+    if (value !== r.halter) {
+      r.halter = value;
+      halter(box, value);
+    }
+    const roped = value > 0 && r.s <= r.led.ropeOffAt;
+    if (roped !== r.roped) {
+      r.roped = roped;
+      rope(roped);
+    }
+  }
+
   /** Ends a walk: at its place, door closed, jet and veil off, the camera on its goal. */
   function endWalk(r, cancelled) {
     const { box } = r;
     lead(box, null);
     clearWater();
     veil(0);
+    if (r.led) {
+      if (!cancelled && r.led.tailS > 0) tail = { led: r.led, plan: r.plan, s: r.plan.duration };
+      else leader(null);
+      halter(box, 0);
+      rope(false);
+    }
+    if (r.outdoors) outdoors(false);
     if (r.jetStarted && !r.jetEnded) {
       r.jetEnded = true;
       emitJet(r, 'end');
@@ -247,7 +354,9 @@ export function createSequences({
     const plan =
       kind === 'moveIn'
         ? moveInPlan(box, opts.appearance.size)
-        : (kind === 'wash' ? washPlan : dryWalkPlan)(box, stable.size);
+        : kind === 'leadYard'
+          ? outdoorTestPlan(stable.size)
+          : (kind === 'wash' ? washPlan : dryWalkPlan)(box, stable.size);
     if (kind === 'moveIn') {
       admit?.(box, opts.appearance);
     }
@@ -258,22 +367,51 @@ export function createSequences({
     const cameraStart = camera.current();
     // reduced motion: the camera cuts to the follow shot and to its goal instead of blending
     const quick = reducedMotion();
-    const first = followShot(
-      STABLE_LAYOUT,
-      bodyCentre(sampleWalk(plan, 0), plan.size),
-      plan.size,
-      plan.lead,
-      { pastBoxRow: kind === 'moveIn' },
-    );
+    const start = sampleWalk(plan, 0);
+    const startCentre = bodyCentre(start, plan.size);
+    const first =
+      startCentre.x < OUTDOORS_X
+        ? outdoorShot(STABLE_LAYOUT, pairCentre(startCentre, start.heading, plan.size), plan.size)
+        : followShot(STABLE_LAYOUT, startCentre, plan.size, plan.lead, {
+            pastBoxRow: kind === 'moveIn',
+          });
     const flight = cameraStart ? distance(cameraStart.position, first.position) : 0;
-    const farStart = !quick && flight > FAR_START_M;
+    // a start from the other side of the entrance (the move-in starts outside) cuts as well: the camera
+    // never flies through the wall
+    const farStart =
+      !quick &&
+      (flight > FAR_START_M ||
+        (cameraStart !== null && isOutside(cameraStart) !== isOutside(first)));
+    let led = null;
+    if (leader && kind === 'leadYard') {
+      // no door and no aisle: she walks the track of the route and stays at its end until the halter is off
+      const track = leaderTrack((t) => sampleWalk(plan, t), plan.duration, plan.size, null);
+      led = {
+        entryS: 0,
+        exitS: YARD_TAIL_S,
+        comeS: 0,
+        goAt: plan.duration,
+        ropeOffAt: plan.duration + YARD_TAIL_S - 0.3,
+        doorOutAt: plan.duration + YARD_TAIL_S,
+        at: (s) => track.at(clamp(s, 0, plan.duration)),
+      };
+    } else if (leader && kind !== 'dryWalk') {
+      led = leadRun(plan, box, { entry: kind === 'wash' });
+    }
     const r = {
       kind,
       box,
       plan,
       s: 0,
+      t: 0,
+      led,
+      halter: 0,
+      roped: false,
+      outdoors: false,
+      blend: null,
+      follow: null,
       resolve,
-      closeAt: Math.min(plan.doorCloseAt, plan.duration - doorSeconds),
+      closeAt: led ? led.doorOutAt : Math.min(plan.doorCloseAt, plan.duration - doorSeconds),
       doorClosed: false,
       jet: false,
       jetStarted: false,
@@ -292,7 +430,7 @@ export function createSequences({
     run = r;
     for (let b = 1; b <= 8; b += 1) front(b, true, { animate: true });
     door(box, true, { animate: true });
-    frame(r);
+    frame(r, 0);
     const handle = {
       done,
       cancel() {
@@ -328,8 +466,9 @@ export function createSequences({
         ? {
             kind: run.kind,
             box: run.box,
-            s: run.s,
+            s: run.plan ? clamp(run.s, 0, run.plan.duration) : run.s,
             seconds: run.plan?.duration ?? SADDLE_UP_S,
+            outdoors: run.outdoors === true,
             jet: run.jet === true,
             veil: run.veil ?? 0,
           }
@@ -345,6 +484,7 @@ export function createSequences({
         if (!validAppearance(opts?.appearance)) throw new Error('moveIn needs a valid appearance');
       } else if (!horse(box)) throw new Error(`Box ${box} has no horse`);
       if (run) throw new Error('Another sequence is playing');
+      dropTail();
       if (kind !== 'saddleUp') return playWalk(kind, box, opts ?? {});
       let resolve;
       const done = new Promise((r) => {
@@ -364,14 +504,17 @@ export function createSequences({
     update(dt) {
       const step = Math.max(0, dt);
       dry(step);
+      stepTail(step);
       if (!run) return;
       run.s += step;
       if (run.kind !== 'saddleUp') {
-        if (run.s >= run.plan.duration) {
-          run.s = run.plan.duration;
-          frame(run);
+        run.t += step;
+        const end = run.plan.duration + (run.led?.exitS ?? 0);
+        if (run.s >= end) {
+          run.s = end;
+          frame(run, step);
           endWalk(run, false);
-        } else frame(run);
+        } else frame(run, step);
         return;
       }
       const stable = horse(run.box);
@@ -382,7 +525,10 @@ export function createSequences({
         stable?.setTack(saddleTack(run.s));
       }
     },
+    /** Ends the leader's walk out after a led run at once (the view changes: she is seen only in the sequences). */
+    endTail: dropTail,
     settle() {
+      dropTail();
       if (!run) return;
       if (run.kind !== 'saddleUp') {
         endWalk(run, true);

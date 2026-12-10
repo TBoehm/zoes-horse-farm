@@ -9,6 +9,10 @@
 //   closeShot(layout, box, size, viewRect)    the pose that fits horse, manger, trough and bedding
 //                                             of the box into `viewRect`
 //   followShot(layout, at, size, lead)        the camera that follows a led animal (STA-013b)
+//   outdoorShot(layout, pair, size)           the camera outside, beside the led pair (STA-028)
+//   pairCentre(centre, heading, size)         the middle of horse and leader from the body centre
+//   createOutdoorFollow()                     the critically damped follow of the outdoor camera
+//   entranceBlend(inside, outside, u)         the pose between the two shots, through the opening
 //   glideSeconds(fromX, toBox, { reducedMotion })
 //   glidePose(from, to, t, seconds)           cubic Hermite from `from` (with its velocity in m/s)
 //                                             to `to` at rest; { position, target, velocity }
@@ -19,7 +23,7 @@
 // The `layout` parameter of aisleShot and closeShot is reserved for the contract: the poses always
 // come from STABLE_LAYOUT (layout.js: boxLayout, horsePlace); a different layout is not supported.
 import { clamp } from '../../../shared/math.js';
-import { STABLE_LAYOUT, horsePlace, boxLayout } from './layout.js';
+import { STABLE_LAYOUT, YARD_CAMERA, horsePlace, boxLayout } from './layout.js';
 
 /** Vertical field of view in degrees: the one of the engine camera, the scene never changes it. */
 export const CAMERA_FOV = 58;
@@ -124,6 +128,150 @@ export function followShot(layout, at, size, lead, { pastBoxRow = false } = {}) 
     position: clampToCorridor(limited),
     target: point(at.x, FOLLOW.targetY * s, at.z),
   };
+}
+
+// --- the camera outside (STA-028) -----------------------------------------------------------------
+
+/**
+ * The shot outside: the camera stands on the side of the leader (the left of the horse), 35 degrees
+ * ahead of the cross axis, `distance` m from the middle of the pair, 1.7 m high, looking at the
+ * middle at 1.1 m. `settleS` is the time in which the follow settles (outdoorFollow).
+ */
+export const OUTDOOR = Object.freeze({
+  distance: 4.5,
+  ponyDistance: 4.0,
+  y: 1.7,
+  targetY: 1.1,
+  ahead: (35 * Math.PI) / 180,
+  settleS: 0.6,
+});
+
+/** How far the leader walks from the middle of the pair to the left of the horse (m), half her side. */
+const PAIR_SIDE = Object.freeze({ horse: 0.375, pony: 0.35 });
+
+/** The middle of horse and leader, { x, z, heading }, from the body centre of the horse and its heading. */
+export function pairCentre(centre, heading, size) {
+  const side = size === 'pony' ? PAIR_SIDE.pony : PAIR_SIDE.horse;
+  return {
+    x: centre.x + Math.cos(heading) * side,
+    z: centre.z - Math.sin(heading) * side,
+    heading,
+  };
+}
+
+/** Pushes a ground point out of the keep-out discs of the yard camera. */
+function outOfKeepOut(p) {
+  let { x, z } = p;
+  for (const disc of YARD_CAMERA.keepOut) {
+    const dx = x - disc.x;
+    const dz = z - disc.z;
+    const d = Math.hypot(dx, dz);
+    if (d < disc.r) {
+      const k = d < 1e-6 ? 1 : disc.r / d;
+      x = disc.x + (d < 1e-6 ? disc.r : dx * k);
+      z = disc.z + (d < 1e-6 ? 0 : dz * k);
+    }
+  }
+  return { x, z };
+}
+
+/** A camera position inside YARD_CAMERA: the box, then out of the discs, then the box again. */
+export function clampToYard(p) {
+  const x = clamp(p.x, YARD_CAMERA.x[0], YARD_CAMERA.x[1]);
+  const y = clamp(p.y, YARD_CAMERA.y[0], YARD_CAMERA.y[1]);
+  const z = clamp(p.z, YARD_CAMERA.z[0], YARD_CAMERA.z[1]);
+  const out = outOfKeepOut({ x, z });
+  return point(
+    clamp(out.x, YARD_CAMERA.x[0], YARD_CAMERA.x[1]),
+    y,
+    clamp(out.z, YARD_CAMERA.z[0], YARD_CAMERA.z[1]),
+  );
+}
+
+/**
+ * The camera outside for the pair `{ x, z, heading }` (the middle of horse and leader, the heading of
+ * the horse; see pairCentre) of `size`. Inside YARD_CAMERA (the fence, the building, the island and
+ * the round are never in the way); the target is the middle of the pair.
+ */
+export function outdoorShot(layout, pair, size) {
+  const distance = size === 'pony' ? OUTDOOR.ponyDistance : OUTDOOR.distance;
+  const h = pair.heading;
+  const left = { x: Math.cos(h), z: -Math.sin(h) };
+  const ahead = { x: Math.sin(h), z: Math.cos(h) };
+  const c = Math.cos(OUTDOOR.ahead);
+  const s = Math.sin(OUTDOOR.ahead);
+  const position = clampToYard(
+    point(
+      pair.x + (left.x * c + ahead.x * s) * distance,
+      OUTDOOR.y,
+      pair.z + (left.z * c + ahead.z * s) * distance,
+    ),
+  );
+  return { position, target: point(pair.x, OUTDOOR.targetY, pair.z) };
+}
+
+/** x of (1 + x) e^-x = 0.02: a critically damped step is within 2 percent after x / omega. */
+const SETTLE_X = 5.834;
+
+/**
+ * The follow of the outdoor camera in the run: a critically damped spring on position and target.
+ * `settleS` (0.6 s) is the time it takes to settle to 2 percent of a step (omega = 5.834 / settleS):
+ * with a time constant of 0.6 s it would trail the pair by 1.7 m at the walking pace and lose it
+ * from the picture. `step(goal, dt)` returns { position, target }; `reset(pose)` sets it at once.
+ */
+export function createOutdoorFollow({ settleS = OUTDOOR.settleS } = {}) {
+  const omega = SETTLE_X / settleS;
+  let state = null;
+  const axis = (x, v, goal, dt) => {
+    const delta = x - goal;
+    const temp = (v + omega * delta) * dt;
+    const decay = Math.exp(-omega * dt);
+    return { x: goal + (delta + temp) * decay, v: (v - omega * temp) * decay };
+  };
+  const stepPoint = (cur, goal, dt) => {
+    const out = {};
+    for (const a of ['x', 'y', 'z']) out[a] = axis(cur[a].x, cur[a].v, goal[a], dt);
+    return out;
+  };
+  const toState = (p) => ({
+    x: { x: p.x, v: 0 },
+    y: { x: p.y, v: 0 },
+    z: { x: p.z, v: 0 },
+  });
+  const read = (st) => point(st.x.x, st.y.x, st.z.x);
+  return {
+    reset(pose) {
+      state = { position: toState(pose.position), target: toState(pose.target) };
+      return { position: { ...pose.position }, target: { ...pose.target } };
+    },
+    step(goal, dt) {
+      if (!state) return this.reset(goal);
+      state = {
+        position: stepPoint(state.position, goal.position, dt),
+        target: stepPoint(state.target, goal.target, dt),
+      };
+      return { position: read(state.position), target: read(state.target) };
+    },
+  };
+}
+
+/** The centre of the opening of the entrance and its free width (the wall is x from -0.1 to 0). */
+export const ENTRANCE = Object.freeze({ x: -0.05, z: 2.0, y: 1.7 });
+
+/**
+ * The pose between the camera inside (`inside`) and outside (`outside`) at `u` (0..1): the position
+ * goes through the middle of the opening of the entrance (never into the wall), the target blends
+ * straight. `u` is not smoothed: the caller passes the eased value.
+ */
+export function entranceBlend(inside, outside, u) {
+  const k = clamp(u, 0, 1);
+  const e = k;
+  const through = point(ENTRANCE.x, ENTRANCE.y, ENTRANCE.z);
+  const mix = (a, b, t) =>
+    point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+  const position =
+    e < 0.5 ? mix(inside.position, through, e * 2) : mix(through, outside.position, e * 2 - 1);
+  return { position, target: mix(inside.target, outside.target, e) };
 }
 
 // --- projection -----------------------------------------------------------------------------

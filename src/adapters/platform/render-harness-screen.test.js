@@ -6,7 +6,9 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../../tests/support/fake-canvas.js';
 import { createFakeEngine } from '../../../tests/support/fake-engine.js';
+import { sceneStats } from '../../../tests/support/scene-stats.js';
 import { fakeStore } from '../../../tests/support/test-ports.js';
+import { STABLE_LIMITS } from '../view3d/stable/stable-budget.js';
 import { createSettingsService } from '../../application/settings-service.js';
 import { registerAllStrings } from '../ui/i18n/index.js';
 import { setLang, t } from '../ui/i18n.js';
@@ -244,6 +246,8 @@ describe('the runs of the tour (STA-013b)', () => {
     const washing = samples.filter((st) => st.step === 'wash-6' && st.scene.run?.kind === 'wash');
     expect(washing.some((st) => st.scene.run.jet)).toBe(true);
     expect(washing.some((st) => st.scene.run.veil > 0)).toBe(true);
+    // the run reports its draw calls and its shader programs (the smoke test of the led runs reads them)
+    expect(washing.every((st) => Number.isFinite(st.metrics.run.programs))).toBe(true);
     expect(washing.some((st) => st.scene.run?.jet && st.scene.horses[6].wet > 0.3)).toBe(true);
     expect(state.scene.horses[6].wet).toBeGreaterThan(0.9);
 
@@ -279,4 +283,30 @@ describe('the runs of the tour (STA-013b)', () => {
     ({ state } = await arrive(el, 'roster-8'));
     expect(Object.keys(state.scene.horses)).toHaveLength(8);
   }, 300_000);
+});
+
+describe('the fixed cameras and the yard (STA-028)', () => {
+  it('measures picture A without the yard and the pictures with horses and effects with it', async () => {
+    window.history.replaceState({}, '', '/?testhooks&harness=stable&level=low&shot=aisle');
+    settings = createSettingsService(fakeStore({ settings: {} }));
+    engine = createFakeEngine({ level: 'low' });
+    // the triangles and calls of the visible scene, as the renderer would count them
+    engine.frameInfo = () => sceneStats(engine.stable.scene);
+    screen = createStableHarnessScreen({ settings, t, services: { engine } });
+    document.body.replaceChildren();
+    document.body.append(screen.el);
+    await tick();
+    const yard = () => engine.stable.scene.getObjectByName('stable-outdoor');
+    expect(yard().visible).toBe(false); // picture A: the stable inside only
+    for (let i = 0; i < 4000 && screen.el.dataset.shot === ''; i += 1) {
+      engine.step(1, 0.1);
+      if (i % 20 === 0) await tick();
+    }
+    const shot = JSON.parse(screen.el.dataset.shot);
+    expect(yard().visible).toBe(true); // shown for the effects, the programs and the roster
+    expect(shot.a).toBeGreaterThan(0);
+    expect(shot.a).toBeLessThanOrEqual(STABLE_LIMITS.low.staticTriangles);
+    expect(shot.b).toBeGreaterThan(0);
+    expect(shot.b).toBeLessThanOrEqual(STABLE_LIMITS.low.drawCalls);
+  }, 60_000);
 });

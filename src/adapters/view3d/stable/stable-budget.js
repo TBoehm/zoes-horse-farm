@@ -3,8 +3,10 @@
 // saddles and bridles count with their real numbers from there too. The fixed allowance of STA-012
 // (GEAR_ALLOWANCE) stays as the comparison value (`horseLoad(horses, { gear: 'allowance' })`).
 //
-//   STABLE_LIMITS[level]    { triangles, drawCalls, staticTriangles }: the stable and its eight
-//                           horses together, the static draw calls, the triangles without horses
+//   LEAD_LOAD[level]        { triangles, drawCalls }: leader, halter and lead rope of a led run (STA-028)
+//   STABLE_LIMITS[level]    { triangles, drawCalls, staticTriangles, outdoorTriangles }: the stable and
+//                           its eight horses together, the static draw calls, the triangles without
+//                           horses (and without the yard), the triangles of the yard
 //   GEAR_ALLOWANCE          { blanket, saddle }[detail] = { triangles, drawCalls, bytes } per horse
 //   gearAllowance({ detail, focus })     the entry that counts for one horse
 //   stableHorses({ level, boxes, focusBox })   [{ box, size, tier, detail, focus }]
@@ -24,9 +26,10 @@ const freeze = (value) => {
 
 export const STABLE_LIMITS = freeze({
   // the limits of the whole plan STA-025a + STA-025b (textures, then furnishing and light)
-  low: { triangles: 42500, drawCalls: 22, staticTriangles: 8000 },
-  medium: { triangles: 51500, drawCalls: 26, staticTriangles: 9500 },
-  high: { triangles: 110500, drawCalls: 30, staticTriangles: 9500 },
+  // `outdoorTriangles`: the yard in front of the entrance, one mesh of its own (STA-028)
+  low: { triangles: 42500, drawCalls: 22, staticTriangles: 8000, outdoorTriangles: 3000 },
+  medium: { triangles: 51500, drawCalls: 26, staticTriangles: 9500, outdoorTriangles: 4500 },
+  high: { triangles: 110500, drawCalls: 30, staticTriangles: 9500, outdoorTriangles: 7000 },
 });
 
 /**
@@ -43,13 +46,24 @@ export const GEAR_ALLOWANCE = freeze({
   },
   saddle: {
     low: { triangles: 1400, drawCalls: 2, bytes: 53248 },
-    medium: { triangles: 3600, drawCalls: 2, bytes: 131072 },
-    high: { triangles: 7500, drawCalls: 2, bytes: 278528 },
+    medium: { triangles: 3600, drawCalls: 2, bytes: 135168 },
+    high: { triangles: 7500, drawCalls: 2, bytes: 286720 },
   },
 });
 
 /** Triangles of the soft shadow spot under each horse (stable-horses.js: a fan of 16). */
 export const SHADOW_TRIANGLES = 16;
+
+/**
+ * What a led run adds to the picture (STA-028): the leader (the rider model on foot: 1336, 1336 (the
+ * medium level draws the low figure) and 7400 triangles per level), the halter (at most 300, 600 and 1000) and the lead rope (200), in 3 draw
+ * calls (one each). They are not part of the static stable: they show only while a horse is led.
+ */
+export const LEAD_LOAD = freeze({
+  low: { triangles: 1336 + 300 + 200, drawCalls: 3 },
+  medium: { triangles: 1336 + 600 + 200, drawCalls: 3 },
+  high: { triangles: 7400 + 1000 + 200, drawCalls: 3 },
+});
 
 export const STABLE_STATIC_MB = freeze({ low: 1.5, medium: 1.75, high: 2 });
 
@@ -88,7 +102,8 @@ export function horseLoad(horses, { gear = 'real' } = {}) {
   for (const horse of horses) {
     let counted;
     if (real) {
-      counted = { ...horse, tack: horse.focus === true, blanket: true };
+      // every horse can be led once and then keeps its halter mesh (STA-028)
+      counted = { ...horse, tack: horse.focus === true, blanket: true, halter: true };
       triangles += horseTriangles(counted) + SHADOW_TRIANGLES;
       drawCalls += horseDrawCalls(counted);
     } else {

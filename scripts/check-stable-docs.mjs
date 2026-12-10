@@ -148,6 +148,13 @@ export const SRT_CHECKS = [
     },
   },
   {
+    nonGoal: 'Keine weiteren Hindernisarten',
+    label: 'non-goal: no terrain outside the arena',
+    tickets: {
+      'STA-028': ['Der Führweg vor dem Stall ist ein Teil des Stalls und kein Reitgelände'],
+    },
+  },
+  {
     rule: 4,
     tickets: {
       'STA-004': ['DÜRFEN nie gleichzeitig im Grafikspeicher liegen'],
