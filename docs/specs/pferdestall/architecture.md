@@ -1191,7 +1191,7 @@ Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md
 
 - `createHorse({ care: true })` ist das Stall-Pferd: Fell-Programm mit `#define HORSE_CARE`
   (Schlüssel `zhf-horse-coat-low-care` / `-std-care`), Sattelzeug mit Einblende-Programm
-  (`zhf-tack-fade-low` / `-std`). Ohne `care` bleiben `setLook`, `setBlanket`, `setTack` und
+  (`zhf-tack-part-low` / `-std`, seit STA-028 mit dem Vertex-Attribut `part`: Sattel 0, Trense 1). Ohne `care` bleiben `setLook`, `setBlanket`, `setTack` und
   `shine` ohne Wirkung (Reitpferd, Koppel, „Mein Pferd"; R15, R22). STA-013 legt Stall-Pferde mit
   `rider: false, tack: false, care: true` an; `tack` nennt bei `care` nur den Anfangswert von `t`.
 - Reine Teile in `horse/care-look.js` (kein three.js): Zonen der 14 Stellen im Ruheraum

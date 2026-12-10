@@ -345,5 +345,35 @@ STA-029 und STA-030 nacheinander, STA-029 zuerst):
 
 ## Anhang „Messwerte"
 
-Leer bis zur Umsetzung (Dreiecke, Draw Calls, Speicher, Dauer der Pläne je Box, Bilder der
-Sicht-QA).
+STA-028 (2026-12-10), Messbild aus dem Szenengraph (alles sichtbar, ohne Frustum-Culling), Einzug in
+Box 3 mit sieben Pferden in den anderen Boxen, 1280 × 800.
+
+| Größe | low | medium | high |
+| --- | --- | --- | --- |
+| Führerin (Dreiecke) | 1314 | 1314 (Figur der Stufe low, siehe unten) | 6922 |
+| Strick (Dreiecke) | 192 | 192 | 192 |
+| Halfter (Dreiecke, Pferd und Pony) | 252 | 472 | 904 |
+| Hof `stable-outdoor` (Dreiecke, Grenze) | 1516 (3000) | 3566 (4500) | 5324 (7000) |
+| Bild des Einzugs, Spitze (Dreiecke, Grenze) | 41 996 (42 500) | 50 633 (51 500) | 107 719 (110 500) |
+| Bild des Einzugs, Spitze (Draw Calls) | 40 | 44 | 45 |
+| Bild draußen, Spitze (Dreiecke) | 14 374 | 23 011 | 40 057 |
+| Bild draußen, Spitze (Draw Calls) | 26 | 30 | 31 |
+
+Die Führerin zeichnet auf `medium` die Figur der Stufe low (Material unverändert): Mit der Figur der
+Stufe medium (3928 Dreiecke) lag die Spitze des Einzugs bei 53 247 und damit über der Grenze von
+51 500, weil Hof, acht Pferde, Führerin und Halfter zugleich im Szenengraph stehen. `LEAD_LOAD`
+medium ist deshalb 1336 + 600 + 200 statt 4300 + 600 + 200.
+
+Halfter-Speicher je Pferd (Bytes, Pferd und Pony): 10 472 (low), 19 152 (medium), 35 952 (high);
+`horseLoad` zählt es für jedes Pferd mit. Das Sattelzeug hat durch das Attribut `part` je Stufe mehr
+Bytes (48 968 / 130 776 / 278 832); `GEAR_ALLOWANCE.saddle.bytes` medium und high stiegen auf 135 168
+und 286 720.
+
+Dauer der Pläne (Sekunden, Pferd): `washPlan` 15,00 für jede Box, dazu Weg der Führerin hinein 3,37
+und hinaus 3,40; `moveInPlan` 8,16 (Box 1) bzw. 10,98 (Boxen 2 bis 8), dazu 3,40 hinaus; Testweg
+draußen (`outdoorTestPlan`) 24,40. Die Pläne selbst sind unverändert, der Weg der Führerin läuft
+davor und danach (Lauf = Eintritt + Plan + Austritt).
+
+Programme: Die Führerin und das Halfter teilen das Programm des Sattelzeugs (`zhf-tack-part-*`,
+Faktor 1 = alles sichtbar), der Strick hat ein Lambert-Material mit Vertexfarben wie die
+Hof-Teile; die Führerin und der Strick sind schon beim Aufbau mitübersetzt (`compileRoot`).

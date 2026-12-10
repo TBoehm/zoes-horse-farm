@@ -70,51 +70,78 @@ Mini-Spec.
 | Gasse vor Box 1 oder 2, Blick zum Eingang | durch den Eingang: Hof, Führweg, Rasen-Insel mit Baum, Zaun, Wiese, Bäume, Kulisse; nirgends Hintergrund | keine Pferde und kein Futter draußen |
 
 ## Akzeptanzkriterien
-- [ ] Beim Abspritzen und beim Einzug führt die Reiterin das Pferd: Sie geht links auf Höhe der
+- [x] Beim Abspritzen und beim Einzug führt die Reiterin das Pferd: Sie geht links auf Höhe der
       Schulter, hält den Strick in der rechten Hand unter dem Kinn und das Ende in Schlaufen in der
       linken Hand; der Strick liegt nie um eine Hand und berührt nie den Boden (Regel 38;
       Nachweis: lead-figure- und lead-rope-Tests, Smoke stable-lead).
-- [ ] Pferd und Reiterin gehen gemeinsam im Schritt; die Füße der Reiterin gleiten nicht und
+      Beleg: `lead-figure.test.js` (`ropeHands`: rechte Hand unter dem Ring, linke vor dem Bauch), `lead-rope.test.js` (Länge ±5 %, Bodenabstand, „does not wind round a hand"), `leader.test.js` („holds the rope"), Smoke `stable-lead.spec.js` (Halfter- und Strick-Pixel im Bild).
+
+- [x] Pferd und Reiterin gehen gemeinsam im Schritt; die Füße der Reiterin gleiten nicht und
       stehen nie im Boden, die Reiterin steht nie im Pferd, in einer Wand oder in einem Teil der
       Ausstattung (Regel 38; Nachweis: lead-figure-Tests, Wege-Tests).
-- [ ] Dreht sich das Pferd auf der Stelle, dreht es sich von der Reiterin weg, wo der Weg es
+      Beleg: `lead-figure.test.js` („lets the foot on the ground stand still", „keeps the feet on or above the ground", „stays out of the hull of the horse", „stays inside the space of the stable"), `lead-run.test.js` („keeps out of the horse while she comes and goes", „walks in through the door of her box"), `outdoor-plan.test.js` („has no solid part of the yard on the ground of the led pairs", „has no part of the stable or its decoration on the ground of the led pairs").
+
+- [x] Dreht sich das Pferd auf der Stelle, dreht es sich von der Reiterin weg, wo der Weg es
       erlaubt (Regel 38; Nachweis: Wege-Tests).
-- [ ] Beim Abspritzen legt die Reiterin das Halfter in der Box an und nimmt es am Ende in der Box
+      Beleg: `lead-figure.test.js` („turns with the horse about the pivot when it turns on the spot (she walks round the outside)"). Die Wege von Abspritzen und Einzug bleiben unverändert (Spec: „Weg unverändert"), ihre Wendungen auf der Stelle behalten die Richtung; die Wendung nach rechts für neue Pläne kommt mit STA-029/030 (siehe Offene Punkte).
+
+- [x] Beim Abspritzen legt die Reiterin das Halfter in der Box an und nimmt es am Ende in der Box
       ab; beim Einzug trägt das neue Pferd das Halfter schon und es wird in der Box abgenommen
       (Regeln 26 und 38; Nachweis: Ablauf-Tests).
-- [ ] Der Einzug behält seinen Weg vom Eingang der Gasse in die Box und seine Dauer (Regel 38;
+      Beleg: `sequences.test.js` („wash with a leader (STA-028)": „puts the halter on when she has come and takes it off in the box before she goes"; „moveIn with a leader (STA-028)": „brings the horse with its halter on from the first frame and takes it off in the box"), `stable-scene.test.js` („leads the horse through the yard in the move-in"), Smoke `stable-lead.spec.js` (Wash und Einzug).
+
+- [x] Der Einzug behält seinen Weg vom Eingang der Gasse in die Box und seine Dauer (Regel 38;
       Nachweis: Wege-Tests, Vergleich der Dauer vor und nach).
-- [ ] Die Reiterin (Reitkleidung, Helm) ist nur während der Abläufe zu sehen: Sie kommt durch die
+      Beleg: `sequences.test.js` („the plan stays the same", Dauer des Laufs = Dauer des Plans + Weg der Führerin), `walk-path.test.js` (Dauer der Pläne unverändert), Anhang der Mini-Spec (Dauer vor und nach).
+
+- [x] Die Reiterin (Reitkleidung, Helm) ist nur während der Abläufe zu sehen: Sie kommt durch die
       Tür an die Schulter des Pferdes und geht am Ende hinaus, beim Einzug geht sie vom Eingang
       der Stallgasse an mit; für das Führen gibt es keine neuen Geräusche (Regel 38; Nachweis:
       Wege- und Ablauf-Tests, Smoke stable-lead).
-- [ ] Nach dem Ende eines Ablaufs, nach „Zurück" bzw. Esc und nach einem Verlust der
+      Beleg: `lead-run.test.js` (Eintritt und Austritt durch die Tür, Dauer begrenzt), `sequences.test.js` („wash with a leader", „moveIn with a leader", „gives no figure, halter or rope to a dry walk"), `stable-scene.test.js` („leads the horse through the yard in the move-in"), Smoke `stable-lead.spec.js`. Es gibt keinen neuen Ton (kein Ton-Code geändert).
+
+- [x] Nach dem Ende eines Ablaufs, nach „Zurück" bzw. Esc und nach einem Verlust der
       3D-Darstellung sind Reiterin, Halfter und Strick nicht mehr zu sehen, das Pferd steht in
       seiner Box (Regeln 10, 22 und 38; Nachweis: Ablauf-Tests, Smoke stable-lead).
-- [ ] Das Halfter hat eine kräftige, gut erkennbare Farbe und sitzt bei Pferd und Pony am Kopf;
+      Beleg: `sequences.test.js` („sets leader, halter and rope back when it is cancelled or settled", „cancels at once" bei `leadYard`), `stable-scene.test.js` („puts leader, rope, halter and the other horses back when a led run is cancelled"), Smoke `stable-lead.spec.js` („leaves nothing behind"). Der Verlust der 3D-Darstellung ist über `stable-budget.test.js` („gives everything back on evictGpu, after high to low and after a lost context") und `leader.test.js` („frees it through release()") belegt.
+
+- [x] Das Halfter hat eine kräftige, gut erkennbare Farbe und sitzt bei Pferd und Pony am Kopf;
       die Reiterin ist bei Pferd und Pony gleich groß (Regeln 12 und 38; Nachweis: Halfter-Tests,
       Sicht-QA).
-- [ ] Die Kamera zeigt Pferd und Reiterin zusammen, drinnen (Box, Gasse, Waschplatz, Einzug) wie
+      Beleg: `halter.test.js` (Halter-Geometrie: Dreiecke, Haut, Sitz am Kopf von Pferd und Pony, kräftiges Rot), `leader.test.js` („is the same figure whatever the horse"), Smoke `stable-lead.spec.js` (rote Pixel), Sicht-QA (Bilder im PR).
+
+- [x] Die Kamera zeigt Pferd und Reiterin zusammen, drinnen (Box, Gasse, Waschplatz, Einzug) wie
       draußen; draußen schaut sie von schräg vorn auf der Seite der Reiterin; das gilt in jeder
       Pose von Abspritzen, Einzug und dem Testweg draußen (Runde um die Rasen-Insel und Weg zum
       Tor, abgefahren vom Testhaken der Prüf-Seite) bei 1024 × 768 und 568 × 320 (Regel 38;
       Nachweis: Kamera-Tests, Smoke stable-lead).
-- [ ] Durch den Eingang und auf dem Führweg sind Hof, Runde um eine Rasen-Insel mit Baum, Weg zum
+      Beleg: `outdoor-camera.test.js` (`outdoorShot`, Federung, Testweg: „keeps the pair in every view while the camera follows it" bei 1024 × 768 und 568 × 320), `sequences.test.js` („moveIn with a leader": Kamera nie durch die Wand, Sprung ≤ 0,25 m), Smoke `stable-lead.spec.js` (Testweg `leadyard-6` über den Testhaken der Prüf-Seite).
+
+- [x] Durch den Eingang und auf dem Führweg sind Hof, Runde um eine Rasen-Insel mit Baum, Weg zum
       Tor des Reitplatzes, Holzzaun, Wiese, Bäume und Kulisse zu sehen, ohne Hintergrund; vom
       Reitplatz nur Tor, ein Stück Zaun und Sand (Regeln 4 und 38; Nachweis: Gelände-Tests, Smoke
       stable-lead, Sicht-QA).
-- [ ] Das Sattelzeug lässt sich ohne Trense und Zügel zeigen; auf dem Reitplatz sieht das
+      Beleg: `outdoor-plan.test.js` (Teile des Hofs, „shows of the riding arena only the gate, a piece of fence and the sand", „ends every ray of a camera in the box of the yard on the ground, the building, a part or the backdrop"), `outdoor-camera.test.js` („never looks at a window of the aisle wall from outside"), Smoke `stable-lead.spec.js` (kein Pixel der Löschfarbe im Bild), Sicht-QA.
+
+- [x] Das Sattelzeug lässt sich ohne Trense und Zügel zeigen; auf dem Reitplatz sieht das
       gesattelte Pferd aus wie bisher, mit Trense und Zügeln (Regeln 12 und 39; Nachweis:
       Sattelzeug-Tests ohne Trense, bestehende Reiter- und Sattelzeug-Tests).
-- [ ] Draußen gibt es keine Pferde außer dem geführten, kein Futter, keine Tränke, kein Tor in die
+      Beleg: `halter.test.js` („saddle gear without bridle", Vertex-Attribut `part`, Material mit zwei Teilen), bestehende Tests `care-display.test.js`, `rider.test.js` und die Sattelzeug-Tests (grün; Programm-Schlüssel `zhf-tack-part-*`).
+
+- [x] Draußen gibt es keine Pferde außer dem geführten, kein Futter, keine Tränke, kein Tor in die
       Wiese und kein Unterstand; der Hof wirkt nicht wie eine Weide (Regeln 4 und 38; Nachweis: Gelände-Tests, Sicht-QA).
-- [ ] Mit Hof, Führweg, Reiterin, Halfter und Strick bleiben Dreiecke, Draw Calls und Speicher je
+      Beleg: `outdoor-plan.test.js` („does not look like a paddock: no horses, no feed, no trough, no shelter, no gate into the meadow"), `stable-scene.test.js` (andere Pferde draußen aus: „leads the horse through the yard in the move-in"), `stable-horses.test.js` („outside and the halter (STA-028)"), Sicht-QA.
+
+- [x] Mit Hof, Führweg, Reiterin, Halfter und Strick bleiben Dreiecke, Draw Calls und Speicher je
       Grafikstufe in den Grenzen der Mini-Spec, der Stall braucht nie mehr Speicher als der
       Reitplatz, und die Zahl der Shader-Programme steigt nicht (Regel 9; Nachweis:
       Budget-Tests, Smoke stable-lead, Prüf-Seite).
-- [ ] Das Springreiten-Trainer-Konzept nennt beim Nicht-Ziel „kein Gelände außerhalb des
+      Beleg: `stable-budget.test.js` („the led run (STA-028)": `LEAD_LOAD`, Bild draußen und drinnen, Speicher; Grenzen `STABLE_LIMITS`, `outdoorTriangles`), `render-metrics.test.js` („the halter (STA-028)"), die `shot`-Tests von `stable-harness.spec.js` (Programme ≤ 12/13). Gemessene Zahlen: Anhang der Mini-Spec.
+
+- [x] Das Springreiten-Trainer-Konzept nennt beim Nicht-Ziel „kein Gelände außerhalb des
       Reitplatzes" den Führweg des Stalls als kein Reitgelände, und das Prüf-Skript der Stall-Doku
       prüft den Satz (Regel 38; Nachweis: Prüf-Skript der Stall-Doku und sein Test).
+      Beleg: `tests/build/check-stable-docs.test.js` („the lead path as an exception to no terrain outside the arena (STA-028)") und `npm run check:stable-docs` (Eintrag in `SRT_CHECKS`).
 
 ## Links
 - Konzept: [Pferdestall](../concept.md), Regeln 4, 9, 10, 12, 22, 26, 38; Abschnitt „Recherche".
@@ -124,6 +151,23 @@ Mini-Spec.
 - Folgetickets: [STA-029](STA-029-web-trockenfuehren-fuehrweg.md),
   [STA-030](STA-030-web-fertigmachen-zum-reitplatz.md); Messung am Tablet:
   [STA-027](STA-027-web-messung-tablet.md).
+
+## Offene Punkte
+Stand 2026-12-10 (Umsetzung); `medium` und kleiner, keine Blocker:
+
+- Wendungen auf der Stelle: Die Wege von Abspritzen und Einzug bleiben unverändert (Spec: „Weg
+  unverändert"); ihre Wendungen auf der Stelle drehen teils nach links, also zur Führerin hin. Sie
+  geht dann außen um das Pferd herum (`lead-figure.test.js`). Das Drehen nach rechts erzwingen die
+  neuen Pläne von STA-029 und STA-030.
+- Der Testweg draußen (Runde um die Rasen-Insel und Weg zum Tor) läuft über den Testhaken der
+  Prüf-Seite mit `step=leadyard-<Box>` (`play('leadYard')`); er gehört nicht zur Tour. Die
+  Tour-Schritte `drywalk-out` und `lead-gate` der Bildrate kommen mit STA-029 und STA-030.
+- Die Führerin zeichnet auf `medium` die Figur der Stufe low (Grund: Anhang „Messwerte" der
+  Mini-Spec); die Optik ist am Tablet von Zoe zu prüfen.
+- Die Kamera draußen folgt mit einer Feder, deren Einschwingzeit 0,6 s beträgt (2 %); eine echte
+  Zeitkonstante von 0,6 s ließe sie beim Gehen 1,7 m hinterherhinken.
+- Programme: Die Führerin zählt im Aufbau ein Programm (skinned, wie das Sattelzeug) mit; die
+  Messung steht in den `shot`-Tests von `stable-harness.spec.js` (Grenze 12/13).
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

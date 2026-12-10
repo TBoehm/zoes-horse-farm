@@ -644,6 +644,8 @@ Folgende Stellen im [Springreiten-Trainer-Konzept](../springreiten-trainer/conce
 der Umsetzung dieses Konzepts angepasst:
 
 - Nicht-Ziel „weitere Spielbereiche … mehrere eigene Pferde": verweist auf dieses Konzept.
+- Nicht-Ziel „kein Gelände außerhalb des Reitplatzes": Ausnahme für den Führweg vor dem Stall, der
+  kein Reitgelände ist (Regel 38 hier).
 - Nicht-Ziel „Keine Pferde mit unterschiedlichen Eigenschaften": Ausnahme für die längenabhängigen
   Abstände des Ponys (Regel 12 hier).
 - Regel 9 (Rückwärtsrichten): Abstand folgt der kürzeren Länge des Ponys; Regel 24 (Stopp an der
