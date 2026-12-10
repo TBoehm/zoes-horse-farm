@@ -312,4 +312,53 @@ describe('standing on foot (STA-028)', () => {
     expect(before).toBeLessThanOrEqual(TRIANGLE_BUDGET.low);
     rider.dispose();
   });
+
+  // the angle by which the knee is bent: 0 is a straight leg
+  const kneeBend = (rider, side) => {
+    const [hip, knee, ankle] = [`${side}thigh`, `${side}shin`, `${side}foot`].map((n) =>
+      worldOf(rider, n),
+    );
+    const upper = knee.clone().sub(hip).normalize();
+    const lower = ankle.clone().sub(knee).normalize();
+    return (Math.acos(Math.min(1, upper.dot(lower))) * 180) / Math.PI;
+  };
+
+  it('stands with straight legs: the knees are bent by less than 10 degrees (STA-028, rule 38)', () => {
+    for (const level of LEVELS) {
+      const rider = createRider({ quality: level, onFoot: true });
+      rider.updateOnFoot(1 / 60, stand());
+      for (const side of ['L', 'R']) expect(kneeBend(rider, side)).toBeLessThan(10);
+      rider.dispose();
+    }
+  });
+
+  it('lowers the hips for a wide step instead of leaving the feet off their targets', () => {
+    const rider = createRider({ quality: 'low', onFoot: true });
+    const pose = stand({
+      feet: { left: { x: 0.1, y: 0, z: 0.4 }, right: { x: -0.1, y: 0, z: -0.4 } },
+    });
+    rider.updateOnFoot(1 / 60, pose);
+    for (const [side, name] of [
+      ['left', 'Lfoot'],
+      ['right', 'Rfoot'],
+    ]) {
+      const p = worldOf(rider, name);
+      const t = pose.feet[side];
+      expect(Math.hypot(p.x - t.x, p.y - (t.y + 0.07), p.z - t.z)).toBeLessThan(0.01);
+    }
+    rider.dispose();
+  });
+
+  it('has no stirrup irons and leathers on foot, and keeps them when mounted', () => {
+    for (const level of LEVELS) {
+      const mounted = createRider({ quality: level });
+      const walking = createRider({ quality: level, onFoot: true });
+      expect(trianglesOf(walking)).toBeLessThan(trianglesOf(mounted));
+      walking.setQuality(level === 'low' ? 'medium' : 'low');
+      walking.setQuality(level);
+      expect(trianglesOf(walking)).toBeLessThan(trianglesOf(mounted));
+      mounted.dispose();
+      walking.dispose();
+    }
+  });
 });

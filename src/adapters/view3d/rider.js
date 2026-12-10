@@ -66,8 +66,16 @@ const J = {
 };
 /** Height of the ankle above the sole of the boot (m). */
 const ANKLE_ABOVE_SOLE = 0.07;
-/** A standing leg is slightly bent (the soft reach of the IK starts at 0.86): its share of the full length. */
-const STAND_LEG = 0.85;
+/**
+ * A standing leg is as good as straight (knee bent by less than 10 degrees): its share of the full
+ * length, with a hard limit of the reach (the soft reach of the riding legs would bend it by 60).
+ */
+const STAND_LEG = 0.997;
+/** The longest reach of a leg on foot (share of the full length): it never locks. */
+const STAND_LEG_MAX = 0.998;
+/** The reach of a leg on foot: as asked up to the limit (the soft reach would bend the knee). */
+const standingReach = (dist, l1, l2) =>
+  Math.min(Math.max(dist, Math.abs(l1 - l2) + 1e-3), STAND_LEG_MAX * (l1 + l2));
 /** The head turns by at most this much (rad) when she looks at something (about 50 degrees). */
 const LOOK_MAX = { yaw: 0.85, pitch: 0.6 };
 const LEG_LENGTH =
@@ -217,7 +225,7 @@ function limb(b, points, radii, bones, color, D, opts = {}) {
   });
 }
 
-function buildRiderGeometry(index, level) {
+function buildRiderGeometry(index, level, { stirrups = true } = {}) {
   const D = DETAIL[level] || DETAIL.medium;
   const b = new MeshBuilder(index, { color: 3 });
 
@@ -370,6 +378,8 @@ function buildRiderGeometry(index, level) {
       D,
       { n: D.foot },
     );
+    // (the leader on foot has no stirrups: STA-028)
+    if (!stirrups) continue;
     // Stirrup iron under the ball of the foot, leather up to the saddle
     const iron = torusData(0.055, 0.007, D.iron[0], D.iron[1]);
     const ip = new THREE.Vector3(J.toe[0] * s, J.toe[1] + 0.055 - 0.035, J.toe[2] - 0.07);
@@ -401,6 +411,7 @@ export function createRider({
   release = releaseNow,
   material = null,
   detail = null,
+  onFoot = false,
 } = {}) {
   // `material(level)`: the material of the body, when the scene wants its own (the leader of the stable
   // shares the shader program of the saddle gear, STA-028)
@@ -415,7 +426,7 @@ export function createRider({
   object.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(list);
   const mesh = new THREE.SkinnedMesh(
-    buildRiderGeometry(index, geometryFor(level)),
+    buildRiderGeometry(index, geometryFor(level), { stirrups: !onFoot }),
     makeMaterial(level),
   );
   mesh.name = 'rider-body';
@@ -459,12 +470,12 @@ export function createRider({
     bone.updateMatrixWorld(true);
   }
 
-  function twoBone(a, bMid, end, target, pole) {
+  function twoBone(a, bMid, end, target, pole, reach = limbReach) {
     frameOf(a, pRoot, qParent);
     const l1 = bMid.position.length();
     const l2 = end.position.length();
     const d = vA.subVectors(target, pRoot);
-    const dist = limbReach(d.length(), l1, l2);
+    const dist = reach(d.length(), l1, l2);
     d.normalize();
     const x = (l1 * l1 + dist * dist - l2 * l2) / (2 * dist);
     const h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
@@ -553,7 +564,6 @@ export function createRider({
     updateOnFoot(dt, pose) {
       const B = bones;
       const bob = pose.hipBob || 0;
-      const top = standingHipHeight() + bob;
       B.base.position.set(0, bob, 0);
       B.pelvis.position.set(J.pelvis[0], J.pelvis[1], J.pelvis[2]);
       B.pelvis.rotation.set(0, 0, 0);
@@ -566,20 +576,40 @@ export function createRider({
       B.head.rotation.set(pitch * LOOK_SHARE.head, yaw * LOOK_SHARE.head, 0);
       B.base.updateMatrixWorld(true);
       invBase.copy(B.base.matrixWorld).invert();
+      // The legs are nearly straight: for a wide step the hips go down by as much as the feet need
+      // (instead of the knees bending when she stands, or the feet leaving their targets).
+      const top = standingHipHeight() + bob;
+      const reachMax = STAND_LEG_MAX * LEG_LENGTH;
+      let drop = 0;
+      for (const s of SIDES) {
+        const names = s > 0 ? LEFT_NAMES : RIGHT_NAMES;
+        const foot = s > 0 ? pose.feet.left : pose.feet.right;
+        frameOf(B[names.thigh], pRoot, qParent);
+        const across = Math.hypot(foot.x - pRoot.x, foot.z - pRoot.z);
+        const height = pRoot.y - (foot.y + ANKLE_ABOVE_SOLE - top);
+        drop = Math.max(
+          drop,
+          height - Math.sqrt(Math.max(0, reachMax * reachMax - across * across)),
+        );
+      }
+      const hip = top - drop;
+      B.base.position.set(0, bob - drop, 0);
+      B.base.updateMatrixWorld(true);
+      invBase.copy(B.base.matrixWorld).invert();
       for (const s of SIDES) {
         const names = s > 0 ? LEFT_NAMES : RIGHT_NAMES;
         const foot = s > 0 ? pose.feet.left : pose.feet.right;
         // the ankle above the sole; the knee goes forward
-        pTarget.set(foot.x, foot.y + ANKLE_ABOVE_SOLE - top, foot.z);
+        pTarget.set(foot.x, foot.y + ANKLE_ABOVE_SOLE - hip, foot.z);
         pPole.set(foot.x + 0.05 * s, -0.1, foot.z + 1.2);
-        twoBone(B[names.thigh], B[names.shin], B[names.foot], pTarget, pPole);
+        twoBone(B[names.thigh], B[names.shin], B[names.foot], pTarget, pPole, standingReach);
         frameOf(B[names.shin], vA, qParent);
         // flat on the ground: the foot in the frame of the base, the toe up by the rest angle
         B[names.foot].quaternion.copy(qParent).invert();
         B[names.foot].rotateX(-0.19);
         const hand = s > 0 ? pose.hands?.left : pose.hands?.right;
-        const goal = hand || { x: 0.2 * s, y: top - 0.3, z: 0 };
-        pTarget.set(goal.x, goal.y - top, goal.z);
+        const goal = hand || { x: 0.2 * s, y: hip - 0.3, z: 0 };
+        pTarget.set(goal.x, goal.y - hip, goal.z);
         pPole.set(0.5 * s, -0.4, -0.6);
         twoBone(B[names.upperArm], B[names.forearm], B[names.hand], pTarget, pPole);
         frameOf(B[names.forearm], vA, qParent);
@@ -635,7 +665,7 @@ export function createRider({
       level = l;
       release(mesh.geometry);
       release(mesh.material);
-      mesh.geometry = buildRiderGeometry(index, geometryFor(level));
+      mesh.geometry = buildRiderGeometry(index, geometryFor(level), { stirrups: !onFoot });
       mesh.material = makeMaterial(level);
       mesh.castShadow = level !== 'low';
     },

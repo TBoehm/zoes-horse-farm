@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { standingHipHeight } from '../rider.js';
+import { createRider, standingHipHeight } from '../rider.js';
 import { createLeader } from './leader.js';
 import { STEP_M, leaderPlace } from './lead-figure.js';
 
@@ -80,10 +80,20 @@ describe('createLeader', () => {
     leader.setPose({ x: 0, z: 0, heading: 0 });
     leader.update(1 / 60);
     leader.setPose({ x: 0, z: STEP_M, heading: 0 });
-    leader.update(1 / 60);
+    leader.update(0.5);
     leader.setPose({ x: 0, z: STEP_M * 2, heading: 0 });
-    leader.update(1 / 60);
+    leader.update(0.5);
     expect(leader.gaitPhase()).toBeCloseTo(1, 6);
+    leader.dispose();
+  });
+
+  it('does not count a jump faster than anyone walks (here 0.5 m in a frame) as way', () => {
+    const leader = createLeader({ level: 'low' });
+    leader.setPose({ x: 0, z: 0, heading: 0 });
+    leader.update(1 / 60);
+    leader.setPose({ x: 0.5, z: 0, heading: 0 });
+    leader.update(1 / 60);
+    expect(leader.gaitPhase()).toBeCloseTo(0, 6);
     leader.dispose();
   });
 
@@ -95,6 +105,23 @@ describe('createLeader', () => {
     leader.update(1 / 60);
     expect(leader.gaitPhase()).toBeCloseTo(0, 6);
     leader.dispose();
+  });
+
+  it('walks on foot without the stirrup irons and leathers of the rider (rule 38)', () => {
+    for (const level of ['low', 'high']) {
+      const leader = createLeader({ level });
+      const mounted = createRider({ quality: level });
+      const triangles = (root) => {
+        let n = 0;
+        root.traverse((o) => {
+          if (o.isMesh) n += o.geometry.index.count / 3;
+        });
+        return n;
+      };
+      expect(triangles(leader.object)).toBeLessThan(triangles(mounted.object));
+      leader.dispose();
+      mounted.dispose();
+    }
   });
 
   it('has one skinned mesh (one draw call) and frees it through release()', () => {

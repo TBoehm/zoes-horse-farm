@@ -16,12 +16,14 @@ import { createGait, leaderGait, ropeHands } from './lead-figure.js';
 
 /** The eyes of the leader above the ground (m) and the height of the head of the horse she looks at. */
 const EYE_Y = 1.45;
-const CUT_M = 1;
+/** Faster than this (m/s) the leader is not walking but jumps (a cut under the veil): no steps. */
+const MAX_WALK_MPS = 4;
 
 export function createLeader({ level = 'low', release = releaseNow } = {}) {
   // the shader program of the saddle gear (the fade at 1 draws everything): no program of its own
   const fade = { uFade: { value: 1 }, uBridle: { value: 1 } };
   const rider = createRider({
+    onFoot: true,
     quality: level,
     release,
     material: (l) => createVertexColorMaterial(l, 0.7, { fade }),
@@ -72,9 +74,7 @@ export function createLeader({ level = 'low', release = releaseNow } = {}) {
         object.visible = false;
         return;
       }
-      if (last && Math.hypot(next.x - last.x, next.z - last.z) <= CUT_M) {
-        travelled += Math.hypot(next.x - last.x, next.z - last.z);
-      }
+      if (last) travelled += Math.hypot(next.x - last.x, next.z - last.z);
       pose = { x: next.x, z: next.z, heading: next.heading, floor: next.floor ?? 0 };
       last = pose;
       object.visible = true;
@@ -87,7 +87,9 @@ export function createLeader({ level = 'low', release = releaseNow } = {}) {
       object.position.set(pose.x, pose.floor, pose.z);
       object.rotation.y = pose.heading;
       root.position.y = standingHipHeight();
-      const g = leaderGait(gait, travelled, dt);
+      // only the way that she really walked counts for the steps, not a jump over a cut
+      const walked = dt > 0 && travelled / dt <= MAX_WALK_MPS ? travelled : 0;
+      const g = leaderGait(gait, walked, dt);
       travelled = 0;
       const world = ring ? ropeHands(pose, ring) : null;
       hand = world ?? hand;
