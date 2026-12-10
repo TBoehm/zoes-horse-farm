@@ -334,7 +334,9 @@ Abzeichen).
     - Treffen: Aus jeder Lage der Kamera MUSS jede sichtbare Stelle so zu treffen sein wie in der
       Nahansicht (Regeln 19, 23); was das Pferd selbst verdeckt, wird nicht getroffen. Die Beine
       und Hufe der Wandseite bleiben von der Gassenseite aus nach Regel 19 zu treffen (und
-      umgekehrt).
+      umgekehrt). Ausnahme: Ist ein Bein oder Huf für das Werkzeug fertig, gibt es den Strahl an
+      ein offenes Bein oder einen offenen Huf desselben Paars (vorn oder hinten) weiter, das dahinter
+      liegt.
     - Anfang und Ende: Beim Öffnen der Auswahl „Putzen" steht die Kamera wie in der Nahansicht auf
       der Gassenseite. Mit „Zurück" (bzw. Esc) gleitet sie von der aktuellen Lage zurück in die
       Nahansicht. Die Lage wird nicht gespeichert.

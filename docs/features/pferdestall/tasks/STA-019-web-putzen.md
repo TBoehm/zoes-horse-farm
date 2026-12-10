@@ -448,7 +448,7 @@ sauber", der Haken an der Wurzelbürste erscheint aber nie.
 
 - Ursache: Das abgewandte Vorderbein (`legFR`) steht in der Nahansicht fast ganz hinter dem nahen
   Vorderbein; es ist fast ganz verdeckt, sein Schlamm ist praktisch nicht zu sehen. Wo sich die Treffer-Kapseln überlappen, verteilte `pickHit` (`hit-volumes.js`,
-  `spotEntry`) die Bildpunkte des nahen Beins etwa hälftig auf `legFL` und `legFR`; ein Wischen
+  `spotEntry`) die Bildpunkte des nahen Beins auf `legFL` und `legFR` (Messwerte im Anhang der Mini-Spec STA-014b); ein Wischen
   wechselte dadurch ständig das Ziel, und `stroke-gesture.js` setzt die Strichstrecke bei jedem
   Zielwechsel auf 0. Die Striche landeten fast nur am schon sauberen nahen Bein („Hier ist alles
   sauber"), das verdeckte Bein bekam kaum einen Strich; die Wurzelbürste war nie fertig. Regeln,
@@ -468,6 +468,7 @@ sauber", der Haken an der Wurzelbürste erscheint aber nie.
 - Das Sehen der abgewandten Seite (Kamera um das Pferd) plant STA-031.
 
 ## Offene Punkte
+- Wurzelbürste, QA-Runde 2 (2026-12-10, Koordinator-Entscheid offen): Ist das nahe Vorderbein offen und das abgewandte fertig, gehen auch Bildpunkte des sichtbaren abgewandten Beins an das offene nahe Bein. Eine Einschränkung „nur dahinter liegende Kapseln (Eintrittsabstand größer)“ wurde probiert: Sie hält das sichtbare abgewandte Bein frei, lässt aber bei offenem nahem Bein knapp die Hälfte der Bildpunkte des nahen Beins am fertigen abgewandten Bein hängen (Test „the near legs keep their pixels while they are open“ rot). Beide Fälle sind aus den Kapseln allein nicht zu trennen; es bleibt beim Stand von a81cdc7/9f2fd7a.
 - Die Optik der Markierungen (gewählt, Vorschlag, fertig; `stable.css`, Abschnitt STA-019) nimmt Zoe
   am echten Gerät ab; Geschmacksfragen kommen hierher. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste
 - ~~Mit available=true zeigt der Stall das Bedürfnis wieder (Sauberkeit: Symbol, Schmutz am Fell); Anzeige-Regel aus

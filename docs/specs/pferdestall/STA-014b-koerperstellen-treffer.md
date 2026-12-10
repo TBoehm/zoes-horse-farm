@@ -139,5 +139,12 @@ Gemessen mit den Tests „keeps neck skin and croup skin on the body tools“ un
 
 Zur Regel „offene Stelle hinter fertiger“ (Nachtrag 2026-12-10, Test „the far leg behind the clean near leg“, Tablet):
 
-- Das abgewandte Vorderbein zeigt in der Nahansicht unter 15 % der Bildpunkte beider Vorderbeine.
-- Anteil der Bein-Bildpunkte, die das offene abgewandte Bein treffen, vorher / nachher: Box 1 (echtes Pferd) Vorderbeine 44 %, Hinterbeine 27 %; nachher in beiden Fällen über 80 %.
+- Das abgewandte Vorderbein zeigt in der Nahansicht unter 15 % der Bildpunkte beider Vorderbeine (Box 1: rund 10 %, Box 2: rund 7 %); das abgewandte Hinterbein unter 15 % der Bildpunkte beider Hinterbeine (Box 1: rund 14 %, Box 2: rund 10 %).
+- Anteil der Bein-Bildpunkte eines Beinpaars, die das offene abgewandte Bein treffen (Raster 4 px, die drei Tablet-Flächen zusammen; Box 1 echtes Pferd, Box 2 Pony):
+
+  | Box | Beinpaar | vorher | nachher |
+  | --- | -------- | ------ | ------- |
+  | 1 | vorn | 44 % | 91 % |
+  | 1 | hinten | 27 % | 83 % |
+  | 2 | vorn | 40 % | 90 % |
+  | 2 | hinten | 22 % | 83 % |

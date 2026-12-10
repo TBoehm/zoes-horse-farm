@@ -3330,7 +3330,7 @@ describe('hits at the horse (STA-014b)', () => {
         if (plain?.spot === 'legFL' && farOpen?.spot === 'legFR') changed += 1;
       }
     }
-    expect(changed).toBeGreaterThan(0);
+    expect(changed).toBeGreaterThanOrEqual(15); // the far leg takes over a real share of the near leg
   });
 
   it('keeps the box filter as it was, also in the close view', () => {
