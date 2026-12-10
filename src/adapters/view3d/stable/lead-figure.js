@@ -1,0 +1,268 @@
+// Where the leader stands and how she walks (STA-028). Pure: no three.js, no DOM.
+//
+//   leaderPlace(sample, size, { door })   { x, z, heading } of the leader for a pose of the horse
+//                                         (a sample of sampleWalk): at its left shoulder, and in
+//                                         front of its head while the horse is in a door
+//   doorPoint(box)                        the middle of the door of a box (the front of the box)
+//   createGait()                          the state of the gait (the way she has walked)
+//   leaderGait(state, travelled, dt)      the feet, the hip and the free hand for the way she
+//                                         walked in this frame (in her own frame, see below)
+//   ropeHands(leader, ring)               the world points of her two hands on the rope
+//
+// The frame of the leader: x to her left, y up, z ahead. The feet are at the ground (y 0) or
+// lifted; the hip bob is added to the standing height of the figure (rider.js: standingHipHeight).
+import { clamp } from '../../../shared/math.js';
+import { STABLE_LAYOUT, boxLayout } from './layout.js';
+import { HORSE_EXTENTS } from './stable-camera.js';
+
+/** Side of the horse: the middle of the leader is this far from its middle line (m). */
+export const LEADER_SIDE_M = 0.75;
+export const LEADER_SIDE_PONY_M = 0.7;
+/** She stands this far ahead of the origin of the horse (the front hooves), times the scale (m). */
+export const LEADER_AHEAD_M = 0.1;
+/** The space that she needs round her middle (m). */
+export const LEADER_RADIUS = 0.2;
+/** One step of the leader (m): the phase of the gait is the way in strides of two steps. */
+export const STEP_M = 0.65;
+/** The swing foot rises by at most this much (m). */
+export const LIFT_M = 0.08;
+/** Half the width between her feet (m). */
+const FOOT_X = 0.1;
+/** The share of a stride in which a foot is on the ground. */
+const STANCE = 0.6;
+/** The share at which she is beside the head; before it she goes ahead, after it in front. */
+const STAGE = 0.45;
+/** The speed (m/s) above which the gait is full; below it the feet go to the standing pose. */
+const FULL_GAIT_SPEED = 0.35;
+/** Where she is when the horse is in a door: this far in front of the head (m). */
+const FRONT_OF_HEAD_M = 0.5;
+
+/** Her shoulder height and the reach of her arm (m). */
+const SHOULDER_Y = 1.3;
+const SHOULDER_HALF = 0.2;
+const ARM_REACH = 0.47;
+
+const scaleOf = (size) => (size === 'pony' ? STABLE_LAYOUT.ponyScale : 1);
+const smoothstep = (a, b, x) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/** The middle of the door of a box in the plane of its front (x, z). */
+export function doorPoint(box) {
+  return { x: boxLayout(box).center.x, z: 0 };
+}
+
+/** How long the leader looks ahead for the door, and how fast she changes her place (1 per s). */
+const DOOR_LOOK_S = 1.4;
+const DOOR_RATE = 0.8;
+const TRACK_DT = 1 / 60;
+
+/**
+ * Whether the door is in front of the horse (1) or not (0): it faces the door (within about 25
+ * degrees) and the door is ahead of its origin by less than 3.5 m; once the origin is past the
+ * door by 0.9 m she is back at the shoulder.
+ */
+function doorGoal(sample, door) {
+  const rx = door.x - sample.x;
+  const rz = door.z - sample.z;
+  const along = rx * Math.sin(sample.heading) + rz * Math.cos(sample.heading);
+  const to = Math.atan2(rx, rz);
+  let off = Math.abs(sample.heading - to) % (2 * Math.PI);
+  if (off > Math.PI) off = 2 * Math.PI - off;
+  const facing = 1 - smoothstep(0.45, 0.95, off);
+  const near = 1 - smoothstep(2.4, 3.5, along);
+  const past = smoothstep(-0.9, 0.3, along);
+  return facing * near * past;
+}
+
+/**
+ * Where the leader stands for a pose of the horse. `share` (0..1, from leaderTrack) is how far she
+ * is on her way to the front of the head: side by side the two do not fit through a door that is
+ * 1.2 m wide, so she goes ahead of the head first (still at its side), then to the middle line,
+ * towards the door; she never stands in the body of the horse.
+ */
+export function leaderPlace(sample, size, { door = null, share = 0, aim = null } = {}) {
+  const hull = HORSE_EXTENTS[size === 'pony' ? 'pony' : 'horse'];
+  const side = size === 'pony' ? LEADER_SIDE_PONY_M : LEADER_SIDE_M;
+  const h = sample.heading;
+  const [fx, fz] = [Math.sin(h), Math.cos(h)];
+  const [lx, lz] = [Math.cos(h), -Math.sin(h)];
+  const ahead = LEADER_AHEAD_M * scaleOf(size);
+  let x = sample.x + lx * side + fx * ahead;
+  let z = sample.z + lz * side + fz * ahead;
+  if (door && share > 0) {
+    const head = hull.max[2] + FRONT_OF_HEAD_M;
+    // the way to the door (`aim`, the heading that the horse has when it goes through): steady
+    // while the horse turns on the spot
+    // (towards the other side only a little: the line must not cross the head)
+    let delta = (((aim ?? h) - h) % (2 * Math.PI)) + 2 * Math.PI;
+    delta %= 2 * Math.PI;
+    if (delta > Math.PI) delta -= 2 * Math.PI;
+    const a = h + Math.max(delta, -0.6);
+    const ux = Math.sin(a);
+    const uz = Math.cos(a);
+    // beside the head, then in front of it on the line to the door
+    // (beside the head along the aim when the door is on her side, else along the horse)
+    const bx = sample.x + lx * side + (a > h ? ux : fx) * head;
+    const bz = sample.z + lz * side + (a > h ? uz : fz) * head;
+    const cx = sample.x + ux * head;
+    const cz = sample.z + uz * head;
+    const t = clamp(share, 0, 1);
+    if (t <= STAGE) {
+      x = lerp(x, bx, t / STAGE);
+      z = lerp(z, bz, t / STAGE);
+    } else {
+      x = lerp(bx, cx, (t - STAGE) / (1 - STAGE));
+      z = lerp(bz, cz, (t - STAGE) / (1 - STAGE));
+    }
+  }
+  return { x, z, heading: h };
+}
+
+/**
+ * The front wall of the box (z -0.12 .. 0.16) is open only in the door: she never walks through it,
+ * but stays on the side of it where the origin of the horse is (outside the door).
+ */
+function clearWall(place, sample, door) {
+  // a funnel: the way through the wall narrows to the door (no jump when she enters it)
+  const funnel = 8 * Math.max(0, 0.75 - Math.abs(place.x - door.x));
+  return sample.z >= door.z
+    ? { ...place, z: Math.max(place.z, 0.17 - funnel) }
+    : { ...place, z: Math.min(place.z, -0.13 + funnel) };
+}
+
+/**
+ * The leader on the whole way of a plan: `sampler(t)` is the pose of the horse (sampleWalk of the
+ * plan), `door` the door of its box (doorPoint) or null. The share of the way to the front of the
+ * head follows the door with a look ahead and a limited rate, so that she is in front of the head
+ * before it is in the door and her steps stay those of a walking person. Returns `at(t)`.
+ */
+export function leaderTrack(sampler, duration, size, door = null) {
+  const n = Math.ceil(duration / TRACK_DT) + 1;
+  const shares = new Float64Array(n);
+  const xs = new Float64Array(n);
+  const zs = new Float64Array(n);
+  const headings = new Float64Array(n);
+  let share = 0;
+  for (let i = 0; i < n; i += 1) {
+    const t = Math.min(duration, i * TRACK_DT);
+    const sample = sampler(t);
+    const goal = door ? doorGoal(sampler(Math.min(duration, t + DOOR_LOOK_S)), door) : 0;
+    const want = Math.max(goal, door ? doorGoal(sample, door) : 0);
+    share += clamp(want - share, -DOOR_RATE * TRACK_DT, DOOR_RATE * TRACK_DT);
+    shares[i] = share;
+    // the heading that she aims for: the one that the horse will have when it faces the door
+    const ahead = sampler(Math.min(duration, t + DOOR_LOOK_S));
+    const aim = door && doorGoal(ahead, door) > 0.3 ? ahead.heading : sample.heading;
+    const raw = leaderPlace(sample, size, { door, share, aim });
+    const place = door ? clearWall(raw, sample, door) : raw;
+    xs[i] = place.x;
+    zs[i] = place.z;
+    headings[i] = place.heading;
+  }
+  const index = (t) => {
+    const k = clamp(t / TRACK_DT, 0, n - 1);
+    const i = Math.floor(k);
+    return [i, Math.min(n - 1, i + 1), k - i];
+  };
+  return {
+    share(t) {
+      const [i, j, f] = index(t);
+      return lerp(shares[i], shares[j], f);
+    },
+    at(t) {
+      const [i, j, f] = index(t);
+      // across a cut the leader jumps with the horse: no blending over it
+      const cut = Math.hypot(xs[j] - xs[i], zs[j] - zs[i]) > 1;
+      const k = cut ? (f < 0.5 ? 0 : 1) : f;
+      return {
+        x: lerp(xs[i], xs[j], k),
+        z: lerp(zs[i], zs[j], k),
+        heading: headings[k < 0.5 ? i : j],
+      };
+    },
+  };
+}
+
+/** A new gait: she stands. */
+export function createGait() {
+  return { distance: 0, blend: 0 };
+}
+
+/**
+ * The gait for the way `travelled` (m) that she has walked in the time `dt`. The foot on the ground
+ * stands still in the world (it moves back in her frame as fast as she walks), the swing foot comes
+ * forward and rises by up to LIFT_M. Standing, both feet are side by side.
+ */
+export function leaderGait(state, travelled, dt) {
+  state.distance += Math.max(0, travelled);
+  const speed = dt > 0 ? travelled / dt : 0;
+  const goal = clamp(speed / FULL_GAIT_SPEED, 0, 1);
+  state.blend += (goal - state.blend) * Math.min(1, dt * 10);
+  const phase = state.distance / (2 * STEP_M);
+  const half = (STANCE * STEP_M * 2) / 2;
+  const foot = (offset, x) => {
+    const c = (((phase + offset) % 1) + 1) % 1;
+    let z;
+    let y = 0;
+    if (c < STANCE) {
+      z = lerp(half, -half, c / STANCE);
+    } else {
+      const u = (c - STANCE) / (1 - STANCE);
+      z = lerp(-half, half, u * u * (3 - 2 * u));
+      y = LIFT_M * Math.sin(Math.PI * u);
+    }
+    return { x, y: y * state.blend, z: z * state.blend };
+  };
+  return {
+    phase,
+    blend: state.blend,
+    left: foot(0, FOOT_X),
+    right: foot(0.5, -FOOT_X),
+    // two bobs in a stride: the hip is lowest when both feet are on the ground
+    hipBob: -0.012 * Math.cos(4 * Math.PI * phase) * state.blend,
+    // the left hand swings a little (it holds only the end of the rope)
+    handSwing: 0.05 * Math.sin(2 * Math.PI * phase) * state.blend + 0.05 * state.blend,
+  };
+}
+
+/**
+ * The world points of her hands: the right hand on the rope 0.3 m below the ring, as near as her
+ * arm reaches; the left hand in front of her belly (it holds the end of the rope in loops).
+ */
+export function ropeHands(leader, ring) {
+  const h = leader.heading;
+  const fx = Math.sin(h);
+  const fz = Math.cos(h);
+  // her right is towards the horse: to the right of her heading (she stands on its left side)
+  const rx = -Math.cos(h);
+  const rz = Math.sin(h);
+  const shoulder = {
+    x: leader.x + rx * SHOULDER_HALF,
+    y: SHOULDER_Y,
+    z: leader.z + rz * SHOULDER_HALF,
+  };
+  // the hand tries for a point 0.3 m below the ring, a little towards her
+  const toX = leader.x - ring.x;
+  const toZ = leader.z - ring.z;
+  const len = Math.hypot(toX, toZ) || 1;
+  const goal = {
+    x: ring.x + (toX / len) * 0.15,
+    y: clamp(ring.y - 0.3, 0.95, 1.3),
+    z: ring.z + (toZ / len) * 0.15,
+  };
+  const dx = goal.x - shoulder.x;
+  const dy = goal.y - shoulder.y;
+  const dz = goal.z - shoulder.z;
+  const reach = Math.hypot(dx, dy, dz) || 1;
+  const k = Math.min(1, ARM_REACH / reach);
+  const right = { x: shoulder.x + dx * k, y: shoulder.y + dy * k, z: shoulder.z + dz * k };
+  const left = {
+    x: leader.x + fx * 0.28 + rx * 0.06,
+    y: 1.05,
+    z: leader.z + fz * 0.28 + rz * 0.06,
+  };
+  return { right, left };
+}
