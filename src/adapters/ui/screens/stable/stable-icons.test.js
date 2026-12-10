@@ -102,8 +102,23 @@ describe('stable icons', () => {
     expect(markup.match(/fill="#e0b43c"/g)).toHaveLength(6);
   });
 
-  // STA-019: every grooming tool is drawn after the real tool and differs from the others by
-  // silhouette (its outline path), not only by colour (rule 36)
+  // `line` takes the colour of an own stroke="#rrggbb" instead of repeating the attribute
+  it('no element repeats an attribute, and a line with its own colour does not stroke in currentColor', () => {
+    for (const id of ICON_IDS) {
+      for (const tag of iconMarkup(id).match(/<(?:path|circle|ellipse)\b[^>]*>/g) ?? []) {
+        const names = [...tag.matchAll(/\s([a-z-]+)="/g)].map((m) => m[1]);
+        expect(new Set(names).size, `${id}: ${tag}`).toBe(names.length);
+      }
+    }
+    const white = iconMarkup('water')
+      .match(/<path\b[^>]*>/g)
+      .find((tag) => tag.includes('stroke="#ffffff"'));
+    expect(white).toBeDefined();
+    expect(white).not.toContain('stroke="currentColor"');
+  });
+
+  // STA-016a: every grooming tool is drawn after the real tool and differs from the others by
+  // silhouette (its outline path), not only by colour
   describe('grooming tools', () => {
     const silhouette = (id) => iconMarkup(id).replace(/<svg[^>]*>|<\/svg>/g, '');
 

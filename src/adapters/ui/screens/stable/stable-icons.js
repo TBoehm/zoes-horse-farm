@@ -39,7 +39,7 @@ const line = (d, extra = '') => {
 const fill = (d, color, extra = '') => `<path d="${d}" fill="${color}" ${extra}/>`;
 const thick = (d, width = 2.6) =>
   `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-// a stroke with its own colour (the `line` helper always strokes with currentColor)
+// a stroke with its own colour and width, for strokes that must not follow currentColor
 const pen = (d, color, width) =>
   `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const OUTLINE = 'stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"';

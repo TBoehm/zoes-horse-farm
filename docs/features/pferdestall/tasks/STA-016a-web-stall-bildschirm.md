@@ -968,9 +968,12 @@ statelinetack.com „Horse Grooming Kit Essentials", hoovesandpaws.com „Horse 
 - Schwamm: poröser gelber Block, für Augen, Maul und Nüstern. Symbol: Block mit Poren und Wassertropfen.
 - Mähnenkamm: Kunststoff oder Metall, lange, weit stehende Zähne. Symbol: Rücken mit fünf langen Zähnen.
 - Hufkratzer: Metallhaken mit Griff (oft mit Hufpinsel). Symbol: Griff, Metallschaft mit Haken, Pinselchen.
-- Offen (vorher schon so): Der Zusatz `line(d, 'stroke="#…"')` ignorierte bei älteren Symbolen die Farbe; der
-  Helfer `line` übernimmt sie jetzt, die Symbole Wasser, Decke an/ab, Pflege und Putzen zeigen damit
-  die vorgesehenen hellen Striche (Optik nimmt Zoe am Tablet ab).
+- Behoben 2026-12-10: Der Helfer `line` in `stable-icons.js` ignorierte eine eigene Strichfarbe
+  (`stroke="#…"`); er übernimmt sie jetzt. Dadurch zeigen Wasser, Decke an/ab, Pflege und Putzen die
+  vorgesehenen hellen Striche, und die Führleine bei „Trockenführen" ist braun (Nachweis: Unit-Test
+  `stable-icons.test.js`, „no element repeats an attribute").
+- Offen, Optik (Zoe beurteilt am Tablet): Beim Hufkratzer ist der Haken bei der Symbolgröße klein und
+  kann wie ein Schraubenschlüssel wirken; das kleine Bürstchen am Griff ist kaum zu sehen.
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 20, 23, 26, 28, 30,
