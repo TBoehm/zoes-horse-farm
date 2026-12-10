@@ -953,6 +953,22 @@ Nachträge 2026-12-09 (Prüfung der Nachweise):
   Zustand „alle vier Auswahlen leer“, „kein ?-Button mit leerem Inhalt“ und „Einzug ohne Animation“
   ist im Endstand nicht mehr erreichbar und wird nicht mehr geprüft.~~ überholt 2026-12-09 (die Release-2-Zustände sind nicht mehr erreichbar; der Mechanismus ist durch Unit-Tests belegt: `stable-screen.test.js`, `stable-hud.test.js`, `move-in.test.js`)
 
+Rückmeldung der Spielerin 2026-12-10: Die Werkzeug-Symbole (Striegel, Wurzelbürste, Kardätsche, Schwamm,
+Mähnenkamm, Hufkratzer) hätten wenig mit dem echten Werkzeug zu tun. Neu gezeichnet am 2026-12-10
+(Nachweis: Unit-Test `stable-icons.test.js`, Abschnitt „grooming tools"; Vorher-Nachher-Blatt als PNG im
+PR; Optik nimmt Zoe am Tablet ab). Recherche (Quellen: pferdchen.org „Putzzeug", equusvitalis.de „Kleines
+Putz-ABC", cavallo.de „4 Bürsten für Pferde im Test", Horse Illustrated „Guide to Grooming Tools",
+statelinetack.com „Horse Grooming Kit Essentials", hoovesandpaws.com „Horse Grooming Brushes Guide"):
+- Gummistriegel: Gummi mit Noppen/Zähnchen in Ringen, Handschlaufe auf dem Rücken; löst Schmutz und Haar.
+  Symbol: runde blaue Scheibe mit gestrichelten Ringen.
+- Wurzelbürste: kräftige, lange, steife Borsten, Holz- oder Kunststoffrücken; für groben Schmutz.
+  Symbol: kurzer Holzrücken mit Griffmulde, hoher Block heller Borsten mit unebener Kante.
+- Kardätsche: meist ovale Naturborsten-Bürste mit Holzboden und Lederschlaufe, dicht und weich.
+  Symbol: flaches Oval mit Lederschlaufe, dichte dunkle kurze Borsten.
+- Schwamm: poröser gelber Block, für Augen, Maul und Nüstern. Symbol: Block mit Poren und Wassertropfen.
+- Mähnenkamm: Kunststoff oder Metall, lange, weit stehende Zähne. Symbol: Rücken mit fünf langen Zähnen.
+- Hufkratzer: Metallhaken mit Griff (oft mit Hufpinsel). Symbol: Griff, Metallschaft mit Haken, Pinselchen.
+
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 20, 23, 26, 28, 30,
   32, 34, 35, 36, 37 (Regeln 19, 21 und 22 nur für die Felder des Testhakens); Abschnitte
