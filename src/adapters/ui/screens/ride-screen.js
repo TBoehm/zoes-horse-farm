@@ -249,7 +249,7 @@ export function createRideScreen(ctx, params = {}, { rng }) {
 
   function placeHorse(state) {
     horse.object.position.set(state.x, state.y ?? 0, state.z);
-    horse.object.rotation.y = state.heading;
+    horse.object.rotation.set(0, state.heading, 0);
   }
 
   function restart() {

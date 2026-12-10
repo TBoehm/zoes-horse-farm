@@ -345,6 +345,16 @@ eine Bildfolge des Sprungs (sauber und mit Abwurf) für beide Größen.
   (Nachweis: Vergleichsbilder Seite, hinten, schräg hinten, Draufsicht und Sprung-Bildfolge, von der
   Koordination am 2026-12-06 freigegeben; die Freigabe durch Zoe folgt mit dem Stall.)
 
+## Nachtrag 2026-12-10: Fehler beim Größenwechsel (Meldung von Zoe)
+
+Nach einem Ritt mit einer Blickrichtung über 90 Grad und dem Wechsel zwischen Pferd und Pony lief das
+Tier gespiegelt: Es schaute zur Kamera, und das Steuerkreuz schien die Kamera zu drehen. Ursache: Der
+Größenwechsel (`applySize` in `horse/index.js`) stellte die Lage über das Quaternion wieder her; daraus
+entstand eine Drehung mit x = z = π, und Ritt und Stall setzen danach nur noch `rotation.y`. Behoben
+2026-12-10: Die Lage wird als Euler-Winkel gesichert und zurückgesetzt; Ritt und Stall setzen die
+Drehung vollständig (`rotation.set(0, heading, 0)`). Nachweis: `size-placement.test.js` „a size
+switch at heading … leaves a pure yaw that the ride can keep setting“.
+
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 11, 12, 13 (dazu 9, 27), Begriff „Pony", Abschnitt
   „Auswirkungen auf den Springreiten-Trainer" (Regel 24)
