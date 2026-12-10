@@ -64,6 +64,23 @@ const J = {
   toe: [0.365, -0.59, 0.31],
   ...PONY_JOINTS,
 };
+/** Height of the ankle above the sole of the boot (m). */
+const ANKLE_ABOVE_SOLE = 0.07;
+/** A standing leg is slightly bent (the soft reach of the IK starts at 0.86): its share of the full length. */
+const STAND_LEG = 0.85;
+/** The head turns by at most this much (rad) when she looks at something (about 50 degrees). */
+const LOOK_MAX = { yaw: 0.85, pitch: 0.6 };
+const LEG_LENGTH =
+  Math.hypot(J.knee[0] - J.hip[0], J.knee[1] - J.hip[1], J.knee[2] - J.hip[2]) +
+  Math.hypot(J.ankle[0] - J.knee[0], J.ankle[1] - J.knee[1], J.ankle[2] - J.knee[2]);
+
+/**
+ * Height of the base bone (the pelvis joint, the origin of the object) above the ground when the
+ * rider stands on both feet: the boots, the bent legs, and the offset of the hip joint from the base.
+ */
+export function standingHipHeight() {
+  return ANKLE_ABOVE_SOLE + LEG_LENGTH * STAND_LEG - J.hip[1];
+}
 const mir = (a, s) => [a[0] * s, a[1], a[2]];
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
@@ -510,6 +527,49 @@ export function createRider({ quality = 'medium', release = releaseNow } = {}) {
           seat.handY + PAT.y * patS + PAT.tap * pat.tap * patS,
           seat.handZ + PAT.z * patS,
         );
+        pPole.set(0.5 * s, -0.4, -0.6);
+        twoBone(B[names.upperArm], B[names.forearm], B[names.hand], pTarget, pPole);
+        frameOf(B[names.forearm], vA, qParent);
+        B[names.hand].quaternion.copy(qParent).invert();
+        B[names.hand].rotateZ(-0.5 * s);
+      }
+    },
+    /**
+     * Standing on foot (the leader, STA-028). `pose`: { hipBob, feet: { left, right }, hands: { left,
+     * right }, look: { yaw, pitch } }, all points { x, y, z } in metres with the origin on the ground
+     * below the object (x to the left, z ahead). The object stands at standingHipHeight() above the
+     * ground; the legs and arms follow their targets by two-bone IK, the torso stays upright.
+     */
+    updateOnFoot(dt, pose) {
+      const B = bones;
+      const bob = pose.hipBob || 0;
+      const top = standingHipHeight() + bob;
+      B.base.position.set(0, bob, 0);
+      B.pelvis.position.set(J.pelvis[0], J.pelvis[1], J.pelvis[2]);
+      B.pelvis.rotation.set(0, 0, 0);
+      B.spine.rotation.set(0, 0, 0);
+      B.chest.rotation.set(0, 0, 0);
+      const look = pose.look || { yaw: 0, pitch: 0 };
+      const yaw = Math.max(-LOOK_MAX.yaw, Math.min(LOOK_MAX.yaw, look.yaw || 0));
+      const pitch = Math.max(-LOOK_MAX.pitch, Math.min(LOOK_MAX.pitch, look.pitch || 0));
+      B.neck.rotation.set(pitch * LOOK_SHARE.neck, yaw * LOOK_SHARE.neck, 0);
+      B.head.rotation.set(pitch * LOOK_SHARE.head, yaw * LOOK_SHARE.head, 0);
+      B.base.updateMatrixWorld(true);
+      invBase.copy(B.base.matrixWorld).invert();
+      for (const s of SIDES) {
+        const names = s > 0 ? LEFT_NAMES : RIGHT_NAMES;
+        const foot = s > 0 ? pose.feet.left : pose.feet.right;
+        // the ankle above the sole; the knee goes forward
+        pTarget.set(foot.x, foot.y + ANKLE_ABOVE_SOLE - top, foot.z);
+        pPole.set(foot.x + 0.05 * s, -0.1, foot.z + 1.2);
+        twoBone(B[names.thigh], B[names.shin], B[names.foot], pTarget, pPole);
+        frameOf(B[names.shin], vA, qParent);
+        // flat on the ground: the foot in the frame of the base, the toe up by the rest angle
+        B[names.foot].quaternion.copy(qParent).invert();
+        B[names.foot].rotateX(-0.19);
+        const hand = s > 0 ? pose.hands?.left : pose.hands?.right;
+        const goal = hand || { x: 0.2 * s, y: top - 0.3, z: 0 };
+        pTarget.set(goal.x, goal.y - top, goal.z);
         pPole.set(0.5 * s, -0.4, -0.6);
         twoBone(B[names.upperArm], B[names.forearm], B[names.hand], pTarget, pPole);
         frameOf(B[names.forearm], vA, qParent);
