@@ -438,10 +438,11 @@ export function createStableScreen(ctx, params = {}) {
   // pointer was dragged (stable-pointer.js asks, the scene answers)
   const strokeGesture = createStrokeGesture({
     resolve(x, y, { dragged }) {
-      const query = pickQuery(state, { dragged });
+      const query = pickQuery(state, { dragged, horse: currentHorse() });
       if (!query || !scene) return null;
       const ray = scene.rayAt(x, y);
-      return ray ? scene.pick(ray, query.filter, query.tool ? { tool: query.tool } : {}) : null;
+      const { filter, ...options } = query;
+      return ray ? scene.pick(ray, filter, options) : null;
     },
     isFoodPress: () => isFoodPress(state),
   });

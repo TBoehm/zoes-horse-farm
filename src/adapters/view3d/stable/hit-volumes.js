@@ -8,7 +8,7 @@
 //   horseVolumes(horse)           the capsules of a stable horse ({ bones, size, object }) in the world,
 //                                 made anew at every call, so they follow every movement
 //   fixtureVolumes(box, bedHeight)   cuboids of trough, bedding and manger of a box (pure)
-//   pickHit(volumes, ray, filter, { tool })   the hit of a filter (pure, see below)
+//   pickHit(volumes, ray, filter, { tool, open })   the hit of a filter (pure, see below)
 //   spotPointsFrom(volumes, eye, inView)      a point per spot that a tap meets exactly there (pure)
 //
 // A volume is { type: 'capsule', owner: 'spot' | 'mouth', spot, a, b, radius } (world points) or
@@ -17,6 +17,8 @@
 //           (every spot without a tool); { kind: 'spot', spot, point }
 //           hair rule: only for a tool that grooms hair (the comb), mane wins over 'neckShoulder'
 //           and tail over 'croup' where both are entered
+//           open rule: with `open` (the spots of the tool not done yet), an open leg or hoof of the
+//           tool that the ray enters wins over a done one (the far leg behind the near one)
 //   pet     the first entry among the spots, a hit only at 'neckShoulder' (the blanket is no volume)
 //   horse   the first entry among the 14 spots and the mouth volume; { kind: 'horse', spot: null }
 //   mouth   the mouth volume (the whole head, generous) and nothing else; nothing hides it
@@ -362,21 +364,57 @@ const isBody = (v) => v.owner === 'spot' || v.owner === 'mouth';
 const ownerIs = (owner) => (v) => v.owner === owner;
 
 /**
- * What the ray hits for a filter ('spot', 'pet', 'horse', 'mouth', 'trough', 'bedding'), see the
- * header: `{ kind, spot, point, t }` or null. `tool` (an id of TOOLS) limits 'spot' to its spots.
- * Throws for an unknown filter or tool.
+ * The open leg or hoof behind a done one (2026-12-10): the far front leg stands almost wholly behind
+ * the near one in the close view, so a wipe over the clean near leg must clean the far leg behind it.
+ * When the chosen capsule is a leg or hoof of the tool whose spot is done, the leg or hoof capsule of
+ * an open spot of the tool from the same pair (front or hind) that the ray also enters wins (the
+ * one the ray runs through nearest to its axis, like spotEntry); else null (the usual choice stays).
  */
-export function pickHit(volumes, ray, filter, { tool } = {}) {
+function openEntry(volumes, ray, found, tool, open) {
+  const spot = found?.volume.spot;
+  if (!found || !isLimb(found.volume) || !TOOL_SPOTS[tool].includes(spot) || open.includes(spot)) {
+    return null;
+  }
+  const pairOf = (name) => (name.startsWith('leg') ? name[3] : name[4]); // 'F' or 'H'
+  const wanted = (v) =>
+    isSpot(v) &&
+    isLimb(v) &&
+    open.includes(v.spot) &&
+    TOOL_SPOTS[tool].includes(v.spot) &&
+    pairOf(v.spot) === pairOf(spot);
+  let best = null;
+  let bestScore = Infinity;
+  for (const volume of volumes) {
+    if (!wanted(volume)) continue;
+    const t = entry(volume, ray);
+    if (t === null) continue;
+    const s = rayAxisDistance(ray, volume.a, volume.b) / volume.radius;
+    if (s < bestScore - TIE) {
+      best = { volume, t };
+      bestScore = s;
+    }
+  }
+  return best;
+}
+
+/**
+ * What the ray hits for a filter ('spot', 'pet', 'horse', 'mouth', 'trough', 'bedding'), see the
+ * header: `{ kind, spot, point, t }` or null. `tool` (an id of TOOLS) limits 'spot' to its spots;
+ * `open` (the spots of the tool that are not done yet, optional) lets an open leg or hoof behind a
+ * done one win (openEntry). Throws for an unknown filter or tool.
+ */
+export function pickHit(volumes, ray, filter, { tool, open } = {}) {
   if (!PICK_FILTERS.includes(filter)) throw new Error(`Unknown pick filter ${String(filter)}`);
   if (tool !== undefined && tool !== null && !TOOLS.includes(tool)) {
     throw new Error(`Unknown tool ${String(tool)}`);
   }
   const accept = { spot: isSpot, pet: isSpot, horse: isBody, mouth: ownerIs('mouth') }[filter];
   const hairTool = filter === 'spot' && tool ? tool : null;
-  const found =
+  let found =
     filter === 'spot' || filter === 'pet'
       ? spotEntry(volumes, ray, accept, hairTool)
       : firstEntry(volumes, ray, accept ?? ownerIs(filter));
+  if (hairTool && Array.isArray(open)) found = openEntry(volumes, ray, found, tool, open) ?? found;
   if (!found) return null;
   const { volume, t } = found;
   if (filter === 'spot' && tool && !TOOL_SPOTS[tool].includes(volume.spot)) return null;

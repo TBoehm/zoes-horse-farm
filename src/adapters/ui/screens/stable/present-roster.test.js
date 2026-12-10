@@ -16,6 +16,7 @@ function needyView() {
     open: ['hunger', 'thirst', 'grooming', 'sweaty'],
     grooming: { curry: { neck: 0 }, hoofPick: { hoofFL: 2 } },
     toolsDone: { curry: false, hoofPick: false },
+    openSpots: { curry: ['neck'], hoofPick: ['hoofFL'] },
     suggestedTool: 'curry',
     spotDirt: { neck: 1, hoofFL: 0.5 },
     extrasLeft: 3,
@@ -58,6 +59,7 @@ describe('presentHorse', () => {
     expect(shown.grooming).toBeNull();
     expect(shown.suggestedTool).toBeNull();
     expect(shown.toolsDone).toEqual({ curry: true, hoofPick: true });
+    expect(shown.openSpots).toEqual({ curry: [], hoofPick: [] });
     expect(shown.boxState).toBe('clean');
     expect(shown.canBedDown).toBe(true);
     // name, looks, extras and blanket are no need: they stay
@@ -116,6 +118,7 @@ describe('presentHorse', () => {
       open: [],
       grooming: null,
       toolsDone: { curry: true, hoofPick: true },
+      openSpots: { curry: [], hoofPick: [] },
       suggestedTool: null,
       spotDirt: { neck: 0, hoofFL: 0 },
       boxState: 'clean',

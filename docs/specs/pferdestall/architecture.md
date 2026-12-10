@@ -222,7 +222,7 @@ Reaktionen (`REACTIONS`, geschlossene Liste; jede Pflege-Funktion liefert genau 
 | Heu | `eats` (Hunger erfüllt) | `full` |
 | Extra | `eats` (`extrasGiven` + 1) | `full` (Grenze erreicht) |
 | Wasser | `drinks` (Durst erfüllt) | `notThirsty` |
-| Strich | `dirtFalls`, bei fertiger Stelle `spotDone`, bei fertigem Werkzeug `toolDone` | `alreadyClean` (Sauberkeit nicht offen oder Stelle schon fertig) |
+| Strich | `dirtFalls`, bei fertiger Stelle `spotDone`, bei fertigem Werkzeug `toolDone` | `alreadyClean` (Sauberkeit nicht offen oder Stelle schon fertig); ab STA-031 `alreadyClean` nur bei nicht offener Sauberkeit, sonst `spotClean` (Stelle fertig, Werkzeug hat noch offene Stellen) bzw. `toolClean` (Werkzeug fertig, Sauberkeit offen; Regel 41) |
 | Streicheln | `enjoysPet` | – |
 | Ausmisten | `mucked` (schmutzig) | `boxTidy` (sauber) bzw. `needsBedding` (schon ausgemistet: freundlicher Hinweis auf frisches Stroh, R21) |
 | Einstreuen | `bedded` | `boxTidy` (sauber) bzw. `needsMucking` (schmutzig; Button ist dann ausgegraut) |
@@ -266,7 +266,7 @@ Festlegungen zur Fachlogik (STA-002; Einzelheiten in `STA-002-stall-fachlogik.md
   `openNeeds(horse) -> NeedId[]`, `hasOpenNeeds(horse) -> boolean`.
 - Zusätzliche Exporte: `horse-record.js`: `NEEDS = ['hunger', 'thirst', 'grooming', 'sweaty']`
   (Reihenfolge von `openNeeds` und `HorseView.open`) und `freshGrooming()`; `care.js`:
-  `EXTRAS` und `isCared(result) -> boolean`. `REACTIONS` ist eine eingefrorene Liste der 18
+  `EXTRAS` und `isCared(result) -> boolean`. `REACTIONS` ist eine eingefrorene Liste der 18 (ab STA-031: 20, mit `spotClean` und `toolClean`)
   Kennungen der Tabelle „Reaktionen".
 - `tuning` ist in `domain/stable` der Block `TUNING.stable` (gelesen werden `extrasLimit` und
   `strokesPerSpot`); der Parameter hat `TUNING.stable` als Vorgabewert, `strokesPerSpot` der vier
@@ -300,6 +300,7 @@ stableView(store) -> { selectedBox, caredCount, pending: number[], nameAnswered,
 horseView(store, box) -> HorseView | null
 HorseView = { box, name /* string|null */, nameKey, size, coat, marking,
   open: NeedId[] /* 'hunger'|'thirst'|'grooming'|'sweaty' */, grooming, toolsDone: {[tool]: boolean},
+  openSpots: {[tool]: SpotId[]} /* offene Stellen je Werkzeug, 2026-12-10 */,
   suggestedTool, spotDirt: {[spot]: 0..1}, extrasLeft, boxState, canBedDown, blanket }
 selectedHorse(store) -> HorseView
 selectHorse(store, box) -> void                                   // R28
@@ -716,7 +717,7 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   anchors(box) -> { sign, door, manger, trough, bedding, mouth, pet, closeTarget },   // Weltkoordinaten; pet ab STA-013a
   spotPoints(box) -> { [SpotId]: point | null },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014b)
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
-  pick(ray, filter, { box, tool }) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b (Optionen additiv, STA-014b)
+  pick(ray, filter, { box, tool, open }) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b (Optionen additiv, STA-014b; open 2026-12-10)
   rayAt(x, y) -> Ray | null,        // STA-014a: Strahl durch einen Punkt der Zeichenfläche (CSS-Pixel ab oben links)
   play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' */, box, opts) -> { done: Promise, cancel() },
                                     // 'saddleUp' ab STA-013a, die übrigen ab STA-013b
@@ -1022,7 +1023,7 @@ Festlegungen zu Box-Treffer und Zeiger-Fläche (STA-014a, Mini-Spec
 Festlegungen zu Körperstellen-Treffern und Strich-Auswertung (STA-014b, Mini-Spec
 `docs/specs/pferdestall/STA-014b-koerperstellen-treffer.md`; additiv zum Vertrag oben, 2026-12-07):
 
-- `pick(ray, filter, { box, tool } = {})`: Fehlt `box`, gilt die Box der Nahansicht (letztes
+- `pick(ray, filter, { box, tool, open } = {})`: Fehlt `box`, gilt die Box der Nahansicht (letztes
   `setFocus(b, 'close')`); in Gasse, Ablauf oder vor dem ersten `setFocus` liefern `spot`, `pet`,
   `horse`, `mouth`, `trough`, `bedding` `null`. `tool` (Kennung aus `TOOLS`) beschränkt `spot` auf
   `TOOL_SPOTS[tool]`; ohne `tool` zählt jede Stelle; ein unbekanntes Werkzeug wirft `Error`. `box`
@@ -1034,6 +1035,15 @@ Festlegungen zu Körperstellen-Treffern und Strich-Auswertung (STA-014b, Mini-Sp
   `trough`, `bedding` = nur das eigene Volumen, nichts verdeckt es (Kopf gilt vor Krippe und Tränke,
   mit Wasser gilt die Tränke auch hinter dem Kopf, der Boden auch hinter dem Pferd). Front, Wände,
   Krippe, Decke und Dekor sind nie Ziel und verdecken nie. `point` = Eintrittspunkt.
+- Offene Stellen (Nachtrag 2026-12-10, Fehler „Wurzelbürste wird nie fertig“): `open` (Liste der
+  Stellen des Werkzeugs, die noch nicht fertig sind; `HorseView.openSpots[tool]`, gefragt von
+  `stable-pointer.js` `pickQuery(state, { dragged, horse })`) gilt nur mit `spot` und `tool`. Ist die
+  gewählte Kapsel ein Bein oder Huf des Werkzeugs, dessen Stelle fertig ist, gewinnt unter den Bein-
+  und Huf-Kapseln offener Stellen des Werkzeugs, in die der Strahl ebenfalls eintritt, die mit dem
+  kleinsten Achsabstand ÷ Radius. Grund: Das abgewandte Vorderbein steht in der Nahansicht fast ganz
+  hinter dem nahen (fast ganz verdeckt; Messwerte im Anhang der Mini-Spec STA-014b); ein Wischen über das
+  saubere nahe Bein muss das verdeckte abgewandte erreichen. Ohne `open` (oder mit leerer Liste)
+  gilt die Wahl wie oben.
 - `view3d/stable/hit-volumes.js`: Kapseln je Stelle im Bezugsraum des Pferdes (Grenzen wie `spotAt`
   in `care-look.js`), je an einem Knochen, bei jedem Aufruf über `bone.localToWorld` in die Welt
   (folgt jeder Bewegung, Pony über `restPoint`); die abgewandten Beine und Hufe (`legFR`, `legHR`,
@@ -2209,6 +2219,36 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
 - Fällt die Prüfung im Ritt (STA-015) wegen des Körperbaus oder der Sprung-Bewegung des Ponys
   durch, behebt STA-015 das nur in den Modulen aus STA-009 (`horse/profile.js`, Posen, Bewegung),
   nie in `horse/index.js`; braucht die Korrektur `horse/index.js`, folgt sie nach STA-011.
+
+### Welle 9: Rundum-Ansicht beim Putzen (STA-031)
+
+Konzept-Änderung vom 2026-12-10 (Regeln 40 und 41 neu; Entscheidungen dort). Plan und Verträge im
+Einzelnen: Mini-Spec `STA-031-rundum-putzen.md`. Kurzfassung der Verträge:
+
+- **Kamera:** `orbitShot(layout, box, size, viewRect, yaw)` ist die Nahansicht, um die senkrechte
+  Achse durch die Mitte des Pferdes gedreht (`yaw = 0` = `closeShot`); `cutPlane(pose, box, size,
+  margin)` liefert die Schnittebene vor dem Pferd. Beide rein in `stable-camera.js`.
+- **Szene:** `setOrbit(yaw, { animate })`, `orbitYaw()`, `debugState().orbit`. Die Schnittebene
+  (three.js „local clipping") hängt von Anfang an an den Materialien von Gebäude und Ausstattung,
+  auch an Krippe und Tränke, nicht an Boden, Einstreu und Pferden; Nachbarpferde auf der Seite der Kamera sind
+  aus. Kein neuer Draw Call, kein neues Shader-Programm während des Spiels.
+- **Treffen:** `pick` und `hit-volumes.js` bleiben (inklusive der offenen Stellen aus STA-019,
+  „Fehlerbehebung 2026-12-10"); der Strahl kommt aus der gedrehten Kamera.
+- **Fachlogik:** neue Reaktionen `spotClean` und `toolClean` (Regel 41) in `care.js`; Zuordnung
+  in `reactions.js` wie `alreadyClean`, je eigener Text.
+- **Oberfläche:** reine Helfer in `ui/screens/stable/orbit.js` (`swipeYaw`, `nextStop`,
+  `pressKind`, `orbitIntent`, `orbitHint`); Buttons `orbitLeft`/`orbitRight` an den Plätzen
+  von `prev`/`next` bei offener Auswahl „Putzen"; Pfeiltasten melden dann `orbit`. Der Gierwinkel
+  ist Lage der Kamera, keine Fachregel: `application/stable-flow.js` bleibt unverändert, nichts wird
+  gespeichert.
+- **Spielwerte:** `TUNING.stable.orbit` (`swipeTurn`, `stopGlideS`,
+  `tailClearM`, `hintS`, `cutMarginM`, `swipeStripPx`).
+- **Datei-Ownership:** STA-031 läuft nicht parallel zu Welle 8; beide ändern `stable-camera.js`,
+  `stable-scene.js`, `stable-hud.js`, `stable-layout.js`, `stable-keys.js`, `stable-icons.js`,
+  `i18n/stable.js`, die Stall-Tipps und die Regeln 36 und 37 des Konzepts. Wer später kommt, setzt
+  auf dem Stand des anderen auf. Nur STA-031 legt `orbit.js` und `tests/smoke/stable-orbit.spec.js`
+  an und ändert `care.js` und `reactions.js`.
+- **Prüf-Seite:** Schritte `groom-orbit` (Wandseite) und `groom-orbit-tail` (Schweif).
 
 ## Release 2 – reduziertes Verhalten
 
