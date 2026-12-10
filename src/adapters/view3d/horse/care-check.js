@@ -38,7 +38,7 @@ export function makeStableHorse({
   });
   const place = horsePlace(box, size);
   horse.object.position.set(place.x, 0, place.z);
-  horse.object.rotation.y = place.heading;
+  horse.object.rotation.set(0, place.heading, 0);
   horse.object.updateMatrixWorld(true);
   const profile = profileFor(size);
   return {

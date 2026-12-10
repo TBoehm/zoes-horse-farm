@@ -131,7 +131,7 @@ export function createGrazingHorses({
     const x = g.x + Math.sin(g.heading) * GRAZING.bodyOffset;
     const z = g.z + Math.cos(g.heading) * GRAZING.bodyOffset;
     horses[i].object.position.set(x, groundY(x, z), z);
-    horses[i].object.rotation.y = g.heading;
+    horses[i].object.rotation.set(0, g.heading, 0);
   }
 
   function update(dt) {

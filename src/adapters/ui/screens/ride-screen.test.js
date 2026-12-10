@@ -43,7 +43,15 @@ const settingsDefaults = () => getSections().get('settings').defaults({});
 function fakeEngine() {
   let frame = null;
   const horse = {
-    object: { position: { set: vi.fn() }, rotation: { y: 0 } },
+    object: {
+      position: { set: vi.fn() },
+      rotation: {
+        y: 0,
+        set(x, y, z) {
+          Object.assign(this, { x, y, z });
+        },
+      },
+    },
     setAppearance: vi.fn(),
     update: vi.fn(),
     earAnchor: null,
@@ -186,6 +194,14 @@ describe('free ride: keys steer the horse and the 3D horse stands where the sim 
     const last = r.engine.horse.object.position.set.mock.calls.at(-1);
     expect(last[0]).toBeCloseTo(r.horse().x, 6);
     expect(last[2]).toBeCloseTo(r.horse().z, 6);
+    expect(r.engine.horse.object.rotation.y).toBeCloseTo(r.horse().heading, 6);
+  });
+
+  it('places the horse with a pure yaw, even when x and z were turned before', () => {
+    const r = setup();
+    Object.assign(r.engine.horse.object.rotation, { x: Math.PI, z: Math.PI });
+    r.engine.frames(2);
+    expect(r.engine.horse.object.rotation).toMatchObject({ x: 0, z: 0 });
     expect(r.engine.horse.object.rotation.y).toBeCloseTo(r.horse().heading, 6);
   });
 
