@@ -68,7 +68,6 @@ describe('decorParts', () => {
     expect(has(/^plinthTrim$/)).toHaveLength(1); // A5
     expect(has(/^ceilingBand$/)).toHaveLength(1); // A6
     expect(has(/^entrance\.horseshoe$/)).toHaveLength(1); // A10
-    expect(has(/^yard\.paving$/)).toHaveLength(1);
     expect(has(/^extinguisher\./)).toHaveLength(2); // A16
     expect(has(/^noticeBoard\.0$/)).toHaveLength(1);
     expect(has(/^halterRack\./)).toHaveLength(2);
@@ -127,19 +126,6 @@ describe('decorParts', () => {
     }
   });
 
-  it('lets the meadow of the yard run on past the corners of the building (no wedge of background)', () => {
-    const north = decorParts('low').find((p) => p.name === 'yard.meadow.north');
-    const south = decorParts('low').find((p) => p.name === 'yard.meadow.south');
-    for (const m of [north, south]) {
-      expect(m.min.x).toBeLessThanOrEqual(-0.1);
-      expect(m.max.x).toBeGreaterThanOrEqual(3);
-    }
-    expect(north.min.z).toBeLessThanOrEqual(-4.6);
-    expect(north.max.z).toBeCloseTo(-3.6, 9);
-    expect(south.min.z).toBeCloseTo(4.1, 9);
-    expect(south.max.z).toBeGreaterThanOrEqual(7);
-  });
-
   it('shows another tree at every window of the aisle (height and seed are not the same next to each other)', () => {
     const trees = decorParts('medium').filter((p) => /^tree\./.test(p.name));
     for (let i = 1; i < trees.length; i += 1) {
@@ -158,64 +144,6 @@ describe('decorParts', () => {
         if (a !== b)
           expect(a.max.x <= b.min.x || b.max.x <= a.min.x, `${a.name} ${b.name}`).toBe(true);
       }
-    }
-  });
-
-  it('lets the yard paving reach the plane of the view outside (no gap that shows the background)', () => {
-    const paving = byName('low', 'yard.paving');
-    const outlook = stableParts('low').find((p) => p.name === 'entrance.outlook');
-    expect(paving.min.x).toBeLessThanOrEqual(outlook.max.x + 1e-9);
-  });
-
-  it('surrounds the opening of the entrance with the view outside: no ray from the aisle leaves the world', () => {
-    // a camera in the aisle in front of box 1 (x 0.8 .. 3.6, y 1.2 .. 1.8), on the side of the boxes
-    // (z 0.3, 0.7) or of the aisle wall (z 3.3 .. 4.0), looks at a slant through the opening (x 0,
-    // z 0.5 .. 3.5, y up to 2.9): the first thing behind the wall must always be a part (the hills,
-    // the wings, the paving, the meadow, a thing of the yard)
-    const parts = [...stableParts('high'), ...decorParts('high')].map((p) => ({
-      name: p.name,
-      box: new THREE.Box3(
-        new THREE.Vector3(p.min.x, p.min.y, p.min.z),
-        new THREE.Vector3(p.max.x, p.max.y, p.max.z),
-      ),
-    }));
-    const firstHit = (from, dir) => {
-      let best = null;
-      for (const { name, box } of parts) {
-        const at = new THREE.Ray(from, dir).intersectBox(box, new THREE.Vector3());
-        if (at && (!best || at.distanceTo(from) < best.distance)) {
-          best = { name, distance: at.distanceTo(from) };
-        }
-      }
-      return best;
-    };
-    const seen = new Set();
-    for (const cx of [0.8, 1.8, 2.7, 3.6]) {
-      for (const cz of [0.3, 0.7, 3.3, 3.65, 4.0]) {
-        for (const cy of [1.2, 1.5, 1.8]) {
-          const cam = new THREE.Vector3(cx, cy, cz);
-          for (let z = 0.5; z <= 3.5; z += 0.25) {
-            for (let y = 0.1; y <= 2.9; y += 0.4) {
-              const dir = new THREE.Vector3(0, y, z).sub(cam).normalize();
-              // start behind the outer face of the entrance wall (x = -0.1)
-              const from = cam.clone().addScaledVector(dir, (cx + 0.11) / -dir.x);
-              if (from.y < 0) continue; // this ray meets the floor of the aisle first
-              const hit = firstHit(from, dir);
-              expect(hit, `from ${cx} ${cy} ${cz} through z ${z} y ${y}`).not.toBeNull();
-              seen.add(hit.name);
-            }
-          }
-        }
-      }
-    }
-    // the wings, the hills and the ground are really what the rays meet
-    for (const name of [
-      'entrance.outlook',
-      'entrance.outlook.north',
-      'entrance.outlook.south',
-      'yard.paving',
-    ]) {
-      expect(seen.has(name), name).toBe(true);
     }
   });
 

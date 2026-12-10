@@ -51,6 +51,10 @@ Entscheidungen stehen in „Entscheidungen" am Ende.
 | Hand / Werkzeug / Futter gewählt | `held: 'hand' \| ItemId` |
 | Trockenführen, Abspritzen | `dryWalk`, `wash` (Ablauf: `run`) |
 | Körperstelle | `spot` |
+| Reiterin zu Fuß, Führen (R38) | `leader`, `lead` (ab STA-028) |
+| Halfter, Führstrick | `halter`, `leadRope` (ab STA-028) |
+| Hof mit Führweg, Tor des Reitplatzes | `yard`, `YARD`, `stable-outdoor`, `gate` (ab STA-028) |
+| Fertigmachen, Führen zum Reitplatz (R39) | Ansichten `tackUp`, `leadOut`; Ablauf `rideLead` (ab STA-030) |
 
 ## Schichten und neue Module
 
@@ -235,7 +239,7 @@ Reaktionen (`REACTIONS`, geschlossene Liste; jede Pflege-Funktion liefert genau 
 Reaktion (`null`); die Oberfläche bietet solche Stellen gar nicht an.
 
 Spielwerte (`TUNING.stable`): `minRidingTimeS: 45`, `extrasLimit: 3`, `strokesPerSpot: 3`,
-`aftercareDurationS: 15` (bis STA-013b 12; Wege aus der Box und zurück brauchen die Obergrenze aus R22, Mini-Spec STA-013b), `strokeMinTravel: 0.08` (Anteil der kürzeren Bildschirmseite je Strich),
+`aftercareDurationS: 15` (bis STA-013b 12; Wege aus der Box und zurück brauchen die Obergrenze aus R22, Mini-Spec STA-013b; ab STA-029 nur noch für das Abspritzen), `dryWalkDurationS: 20` (ab STA-029, R22), `rideLeadDurationS: 13`, `leadStartDelayS: 1`, `leadSkipLockS: 1` (ab STA-030, R39; Mini-Spec STA-028 bis STA-030), `strokeMinTravel: 0.08` (Anteil der kürzeren Bildschirmseite je Strich),
 `autoStrokeS: 0.45` (Dauer eines vom Spiel ausgeführten Strichs). Richtwert-Prüfung R19: 17 Paare
 × 3 Striche = 51 Striche (Ziehen ≤ 2 min); Antippen 17 × 3 × 0,45 s ≈ 23 s plus Bedienung
 (≤ 1 min). `TUNING.sizes = { horse: {…}, pony: {…} }` enthält nur die längenabhängigen Werte
@@ -449,12 +453,15 @@ enterStable({ entry /* 'menu' | 'toStable' | 'courseBack' */ }, facts) -> { stat
 reduceStable(state, event, facts) -> { state, effects: Effect[] }
 facts = { occupied: number[], selectedBox, pending: number[], helpSeen: boolean }
 FlowState = {
-  view: 'help' | 'moveIn' | 'editor' | 'aisle' | 'close' | 'rideChoice',
+  view: 'help' | 'moveIn' | 'editor' | 'aisle' | 'close' | 'rideChoice'
+    | 'tackUp' | 'leadOut',              // ab STA-030 (R39)
   box,                                   // Box, vor der die Kamera steht
   queue: Step[],                         // noch anstehende Schritte des Einstiegs (R8)
   selection: null | 'feed' | 'groom' | 'box' | 'afterRide',
   held: 'hand' | ItemId,                 // R20: immer genau eines gewählt
-  run: null | 'dryWalk' | 'wash',        // laufender Ablauf (R22)
+  run: null | 'dryWalk' | 'wash' | 'rideLead',   // laufender Ablauf (R22; 'rideLead' ab STA-030)
+  mode: null | 'free' | 'course',        // ab STA-030: gewählter Modus in tackUp/leadOut
+  tack: null | { halter, saddle },       // ab STA-030: angelegte Teile in tackUp/leadOut (R39)
   editorMode: 'edit' | 'afterMoveIn',
   helpReturn: null | FlowState,          // Tipps über den ?-Button: danach zurück
 }
@@ -462,8 +469,10 @@ Event = { type: 'back' } | { type: 'arrow', dir: -1 | 1 } | { type: 'enter' } | 
   | { type: 'open', selection } | { type: 'pick', item } | { type: 'openEditor' } | { type: 'openRide' }
   | { type: 'ride', mode: 'free' | 'course' } | { type: 'helpOpen' } | { type: 'helpDone' }
   | { type: 'moveInDone' } | { type: 'editorDone' } | { type: 'runStart', kind } | { type: 'runEnd' }
+  | { type: 'place', item } | { type: 'leadStart' } | { type: 'skip' }   // ab STA-030
 Effect = { type: 'markHelpSeen' } | { type: 'moveIn', box } | { type: 'select', box }
   | { type: 'leave', to: 'menu' | 'free' | 'course' } | { type: 'cancelRun' }
+  | { type: 'tack', item } | { type: 'untack' }                          // ab STA-030
 SELECTION_ITEMS = { feed: ['hay', 'water', 'oats', 'carrot', 'apple'], groom: TOOLS,
   box: ['fork', 'straw'], afterRide: ['dryWalk', 'wash', 'blanket'] }
 ```
@@ -481,7 +490,9 @@ SELECTION_ITEMS = { feed: ['hay', 'water', 'oats', 'carrot', 'apple'], groom: TO
 | `close`, Auswahl offen | Auswahl schließen, `held = 'hand'` | wirkungslos (Pfeile sind ersetzt, R6) | – | `pick` wählt Futter/Werkzeug (`held`); in `afterRide` startet der Bildschirm den Ablauf und meldet `runStart` |
 | `close`, `run` läuft | `cancelRun`, Auswahl geschlossen, `held = 'hand'` | wirkungslos | – | `pick` wirkungslos; `runEnd` → Auswahl geschlossen, `held = 'hand'` |
 | `editor` (`edit`) | → `close` | – | – | – |
-| `rideChoice` | → `close` (kein Einzug) | – | – | `ride` → `leave` (`free` bzw. `course`) |
+| `rideChoice` | → `close` (kein Einzug) | – | – | `ride` → `leave` (`free` bzw. `course`); ab STA-030: `ride` → `tackUp` (Mode merken), kein `leave` |
+| `tackUp` (ab STA-030) | `untack`, → `close` | wirkungslos | – | `pick`/`place` von `halter`/`saddle` (R39); beides angelegt → `leadOut` (Wartesekunde, `run: null`) |
+| `leadOut` (ab STA-030) | `cancelRun` (falls `run`), `untack`, → `close` | wirkungslos | – | `leadStart` → `run: 'rideLead'`; `skip`, `runEnd` → `leave` (`mode`) |
 
 Ergänzende Festlegungen:
 
@@ -497,7 +508,10 @@ Ergänzende Festlegungen:
   des Schritts, und der Bildschirm sendet `moveInDone` (der Einzug gilt als abgeschlossen, R10);
   nach der Wiederherstellung steht das Pferd in seiner Box.
 - `openRide` → `select`, `rideChoice`: Die Wahl ist sofort bedienbar; „Zurück" bricht ein noch
-  laufendes Satteln ab (`play('saddleUp').cancel()`, R28).
+  laufendes Satteln ab (`play('saddleUp').cancel()`, R28). Ab STA-030 sattelt `rideChoice` nicht
+  mehr; Fertigmachen und Führen zum Reitplatz folgen der Tabelle oben, Einzelheiten (Normalform,
+  Wartesekunde, Sperrzeit, Verlust) in der Mini-Spec STA-028 bis STA-030, Abschnitt „Ablauf im
+  Automaten".
 - Geht während `run` die 3D-Darstellung verloren, sendet die Auswahl „Nach dem Ritt"
   (`selections/after-ride.js`, sie hat den Ablauf gestartet) `back` (Ablauf endet wie mit „Zurück",
   R10, R22); der Bildschirm reicht nur die Meldung „Verlust" weiter und sendet selbst kein `back`.
@@ -719,8 +733,10 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
   pick(ray, filter, { box, tool, open }) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b (Optionen additiv, STA-014b; open 2026-12-10)
   rayAt(x, y) -> Ray | null,        // STA-014a: Strahl durch einen Punkt der Zeichenfläche (CSS-Pixel ab oben links)
-  play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' */, box, opts) -> { done: Promise, cancel() },
-                                    // 'saddleUp' ab STA-013a, die übrigen ab STA-013b
+  play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' | 'halterOn' | 'rideLead' */, box, opts) -> { done: Promise, cancel() },
+                                    // 'saddleUp' ab STA-013a, die übrigen ab STA-013b; 'halterOn',
+                                    // 'rideLead' (zusätzlich skip()) und saddleUp mit { bridle: false } ab STA-030;
+                                    // Reiterin, Halfter und Strick in den Wegen ab STA-028
                                     // 'wash' zusätzlich onJet(fn): 'start' und 'end' des Wasserstrahls
   debugState() -> { cameraMoving, runPlaying,
     horses: { [box]: { saddled, blanketVisible, wet, hoof, dirt, sweat } },   // dirt, sweat: R38
@@ -734,7 +750,8 @@ Hit = { kind: 'box', box } | { kind: 'spot', spot, point } | { kind: 'pet', poin
     | { kind: 'horse', point } | { kind: 'mouth' | 'trough' | 'bedding', point }
 Ray = { origin: { x, y, z }, direction: { x, y, z } }   // STA-014a; ein THREE.Ray passt ebenfalls
 StableHorse = { setAppearance({ coat, marking, size }), setTier('full' | 'calm'),
-  setLook({ dirt: {[spot]: 0..1}, sweat: 0..1, wet: 0..1 }), setBlanket(on), setTack(t /* 0..1 */),
+  setLook({ dirt: {[spot]: 0..1}, sweat: 0..1, wet: 0..1 }), setBlanket(on), setTack(t /* 0..1 */, { bridle } /* ab STA-028 */),
+  setHalter(t /* 0..1, ab STA-028 */),
   setCare({ head: 'manger' | 'trough' | 'camera' | null, eating: boolean, hoof: SpotId | null }),
   emote(kind /* 'content' | 'snort' | 'nudge' | 'whinny' | 'full' | 'chew' | 'drink' */)
     -> seconds }
@@ -1184,7 +1201,7 @@ Festlegungen zur Pflege-Optik (STA-010; Einzelheiten in `STA-010-pflege-optik.md
 
 - `createHorse({ care: true })` ist das Stall-Pferd: Fell-Programm mit `#define HORSE_CARE`
   (Schlüssel `zhf-horse-coat-low-care` / `-std-care`), Sattelzeug mit Einblende-Programm
-  (`zhf-tack-fade-low` / `-std`). Ohne `care` bleiben `setLook`, `setBlanket`, `setTack` und
+  (`zhf-tack-part-low` / `-std`, seit STA-028 mit dem Vertex-Attribut `part`: Sattel 0, Trense 1). Ohne `care` bleiben `setLook`, `setBlanket`, `setTack` und
   `shine` ohne Wirkung (Reitpferd, Koppel, „Mein Pferd"; R15, R22). STA-013 legt Stall-Pferde mit
   `rider: false, tack: false, care: true` an; `tack` nennt bei `care` nur den Anfangswert von `t`.
 - Reine Teile in `horse/care-look.js` (kein three.js): Zonen der 14 Stellen im Ruheraum
@@ -2219,6 +2236,43 @@ unverändert; was Release 2 reduziert zeigt, steht je Regel in „Release 2 – 
 - Fällt die Prüfung im Ritt (STA-015) wegen des Körperbaus oder der Sprung-Bewegung des Ponys
   durch, behebt STA-015 das nur in den Modulen aus STA-009 (`horse/profile.js`, Posen, Bewegung),
   nie in `horse/index.js`; braucht die Korrektur `horse/index.js`, folgt sie nach STA-011.
+
+### Welle 8: Führen, Führweg und Fertigmachen (STA-028 bis STA-030)
+
+Konzept-Änderung vom 2026-12-10 (Regeln 38 und 39 neu; Entscheidungen dort). Plan und Verträge im
+Einzelnen: Mini-Spec `STA-028-fuehren-und-fertigmachen.md`. Kurzfassung der Verträge:
+
+- **Eine Szene:** Hof, Führweg und Tor des Reitplatzes gehören zur Stall-Szene (R9: nie zwei
+  Szenen im Grafikspeicher). Alle Teile im Freien bilden ein Mesh `stable-outdoor` mit
+  Vertex-Farben (1 Draw Call, kein neues Shader-Programm); es ersetzt die Kulisse vor dem Eingang
+  (`entrance.outlook*`, `yard.meadow*`, `entrance.tree.*`). `layout.js` bekommt `YARD`,
+  `LEAD_FREE`, `YARD_CAMERA` als einzige Quelle der Lage.
+- **Budget:** `STABLE_LIMITS[level].outdoorTriangles` (3000 / 4500 / 7000) ist ein neues Feld;
+  die übrigen Grenzen bleiben unverändert (Constraint vom 2026-12-06). Solange die Kamera draußen
+  steht, sind alle Pferde außer dem geführten aus. Führerin, Halfter und Strick zählen als
+  `LEAD_LOAD`; Speicher bleibt ≤ Reitplatz.
+- **Führerin:** `createRider` mit neuer Haltung `updateOnFoot` (Reiten unverändert); reine Module
+  `lead-figure.js` (Lage, Gang, Hände) und `lead-rope.js` (Kurve des Stricks); Adapter
+  `leader.js`, `rope-mesh.js`.
+- **Pferd:** `buildHalterGeometry`, `setHalter(t)`, Anker `halterRing`; Sattelzeug mit Teilen
+  Sattel und Trense (`setTack(t, { bridle })`).
+- **Kamera:** `outdoorShot` (schräg vorn auf der Seite der Reiterin), Übergang am Eingang;
+  `followShot` drinnen unverändert.
+- **Wege:** `dryWalkPlan` neu (STA-029), `rideLeadPlan` (STA-030), Führerin in `washPlan` und
+  `moveInPlan` (STA-028); jeder Plan liefert `leader` und `outdoors` je Zeitpunkt.
+- **Datei-Ownership:** STA-028 zuerst allein. Danach STA-029 und STA-030 parallel in eigenen
+  Worktrees; `walk-path.js`, `sequences.js`, `sequences.test.js`, `walk-path.test.js`,
+  `tuning.js` und `tests/smoke/stable-harness.spec.js` ändern STA-029 und danach STA-030
+  (nacheinander, STA-030 baut auf dem Stand von STA-029 auf). Nur STA-030 ändert
+  `application/stable-flow.js`, `ride-choice.js`, `stable-hud.js`, `stable-layout.js`,
+  `stable-keys.js`, `stable-icons.js`, die Stall-Tipps und legt `tack-up.js` an. Nur STA-028 ändert
+  `rider.js`, `horse/geometry.js`, `horse/index.js`, `layout.js`, `decor-plan.js`,
+  `stable-camera.js`, `stable-budget.js`, das SRT-Konzept (Nicht-Ziel Gelände) und
+  `scripts/check-stable-docs.mjs` (Eintrag dazu).
+- **Smoke:** `stable-lead.spec.js` (STA-028, neu), `stable-box-after-ride.spec.js` (STA-029,
+  Dauer und Runde draußen), `stable-tack-up.spec.js` (STA-030, neu; Smartphone-Block `@variant`),
+  `stable-ride.spec.js` (STA-030, nur die Tests zum Satteln), `stable-harness.spec.js` (Schritte
+  `drywalk-out`, `lead-gate`).
 
 ### Welle 9: Rundum-Ansicht beim Putzen (STA-031)
 

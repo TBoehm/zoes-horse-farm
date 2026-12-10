@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { resolve } from 'node:path';
 import {
   RITT_TERM,
+  SRT_CHECKS,
   checkImpactCoverage,
   checkPlaces,
   checkReferences,
@@ -166,6 +167,38 @@ describe('the changes of the SRT concept', () => {
       'impact list: rule 40 has no check in the script',
     ]);
     expect(checkImpactCoverage('# none')).toHaveLength(1);
+  });
+});
+
+describe('the lead path as an exception to "no terrain outside the arena" (STA-028)', () => {
+  const check = SRT_CHECKS.find((c) => c.nonGoal === 'Keine weiteren Hindernisarten');
+  const nonGoal = [
+    '- Keine weiteren Hindernisarten (Mauer, Wassergraben) und kein Gelände außerhalb des Reitplatzes.',
+    '  Ausnahme: Der Führweg vor dem Stall ist ein Teil des Stalls und kein Reitgelände; dort wird',
+    '  nur geführt (Stall-Regel 38, [Pferdestall](../pferdestall/concept.md)).',
+    '- Keine Gamepad-Steuerung.',
+  ].join('\n');
+
+  it('has a check for the non-goal that names STA-028', () => {
+    expect(check.tickets['STA-028']).toHaveLength(1);
+  });
+
+  it('is green with the sentence and the pointer to the stable concept', () => {
+    expect(checkSrtChanges(nonGoal, [check])).toEqual([]);
+  });
+
+  it('fails without the pointer or without the sentence', () => {
+    const noPointer = nonGoal.replace(
+      'Stall-Regel 38, [Pferdestall](../pferdestall/concept.md)',
+      'x',
+    );
+    expect(checkSrtChanges(noPointer, [check])).toEqual([
+      'SRT non-goal: no terrain outside the arena: does not point to the stable concept',
+    ]);
+    const noSentence = nonGoal.replace('ist ein Teil des Stalls', 'ist ein Weg');
+    expect(checkSrtChanges(noSentence, [check])).toEqual([
+      expect.stringContaining('sentence of STA-028 is missing'),
+    ]);
   });
 });
 

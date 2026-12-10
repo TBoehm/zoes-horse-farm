@@ -14,6 +14,12 @@
 //     .admit(box, appearance)   the horse of the box takes the look, or a new one stands there
 //     .lead(box, walk | null)   STA-013b: a sample of walk-path.js puts the horse of the box on the
 //                               floor of the stable and gives it that gait; null puts it back (see below)
+//     .setHalter(box, t)        STA-028: the halter of the horse of the box fades in (0..1)
+//     .ring(box)                the ring of its halter in world space (the lead rope clips on), or null
+//     .showOnly(box | null)     the horse outside the aisle: only this horse (and its shadow spot) is
+//                               shown, null shows all again; a horse that is created meanwhile follows
+//     .floor(box, z)            the height of the floor at z (m): the bedding of the box, 0 in the aisle
+//     .setLeaderSpot(pose | null, floor)   the soft shadow spot of the leader on that floor, one instance more
 //     .debug(box)               { saddled, blanketVisible, wet, hoof, dirt, sweat, size, tier, bounds }
 //                               or null (dirt: the strongest dirt of a spot on the coat, 0..1; bounds:
 //                               the world box { min: [x, y, z], max: [x, y, z] } of what is shown,
@@ -91,7 +97,9 @@ export const SHADOW_ELLIPSE = Object.freeze({
   triangles: SHADOW_TRIANGLES,
 });
 
-const SHADOW_CAPACITY = BOX_COUNT;
+/** The shadow spot of the leader: a disc of this size (m, a share of the ellipse of a horse). */
+const LEADER_SPOT = Object.freeze({ scaleX: 0.38, scaleZ: 0.38 });
+const SHADOW_CAPACITY = BOX_COUNT + 1;
 /** The shadow spot of a led horse leaves the bedding between these body centre z (the floor of the aisle at 0). */
 const SPOT_FADE_Z = Object.freeze([-0.6, 0]);
 const smoothstep = (a, b, x) => {
@@ -177,7 +185,12 @@ function createStableHorse(raw) {
     },
     setLook: (look) => raw.setLook(look),
     setBlanket: (on) => raw.setBlanket(on),
-    setTack: (t) => raw.setTack(t),
+    setTack: (t, options) => raw.setTack(t, options),
+    setHalter: (t) => raw.setHalter(t),
+    gearState: () => raw.gearState(),
+    get halterRing() {
+      return raw.halterRing;
+    },
     setCare(care = {}) {
       for (const key of ['head', 'eating', 'hoof'])
         if (care[key] !== undefined) kept[key] = care[key];
@@ -243,6 +256,8 @@ export function createStableHorses({
 } = {}) {
   let level = level0;
   let focusBox = null;
+  let only = null; // the horse that is shown outside the aisle (showOnly), null: all
+  let leaderSpot = null; // { x, z, heading } of the leader, or null
   let frame = 0;
   const group = new THREE.Group();
   group.name = 'stable-horses';
@@ -295,6 +310,7 @@ export function createStableHorses({
     const stable = createStableHorse(raw);
     stable.setLevelAndTier(detail, tier);
     place(box, stable);
+    stable.object.visible = only === null || only === box;
     group.add(stable.object);
     const entry = { stable, raw, last: null, owed: 0, led: null, pending: null };
     horses.set(box, entry);
@@ -347,6 +363,25 @@ export function createStableHorses({
       writeShadow();
     },
     horse: (box) => horses.get(box)?.stable ?? null,
+    setHalter(box, t) {
+      horses.get(box)?.stable.setHalter(t);
+    },
+    ring(box) {
+      const ring = horses.get(box)?.stable.halterRing;
+      if (!ring) return null;
+      ring.updateWorldMatrix(true, false);
+      return ring.getWorldPosition(new THREE.Vector3());
+    },
+    showOnly(box) {
+      only = Number.isInteger(box) ? box : null;
+      for (const [b, entry] of horses) entry.stable.object.visible = only === null || only === b;
+      writeShadow();
+    },
+    floor: (box, z) => bedHeight(box) * (1 - smoothstep(...SPOT_FADE_Z, z)),
+    setLeaderSpot(pose, floor = 0) {
+      leaderSpot = pose ? { x: pose.x, z: pose.z, heading: pose.heading, floor } : null;
+      writeShadow();
+    },
     boxes: () => [...horses.keys()].sort((a, b) => a - b),
     setFocus(box) {
       focusBox = Number.isInteger(box) ? box : null;
@@ -445,6 +480,7 @@ export function createStableHorses({
         tier: entry.stable.tier,
         ...(bounds ? { bounds: worldBounds(entry.stable.object) } : {}),
         saddled: state.tack > 0,
+        halter: entry.stable.gearState().halter,
         blanketVisible: state.blanketVisible,
         wet: state.wet,
         hoof: state.hoof,
@@ -474,6 +510,7 @@ export function createStableHorses({
     let i = 0;
     for (const box of api.boxes()) {
       const { stable } = horses.get(box);
+      if (!stable.object.visible) continue;
       const s = stable.size === 'pony' ? STABLE_LAYOUT.ponyScale : 1;
       const yaw = stable.object.rotation.y;
       const back = -SHADOW_ELLIPSE.behind * s;
@@ -489,6 +526,13 @@ export function createStableHorses({
       );
       quaternion.setFromAxisAngle(up, yaw);
       scale.set(s, 1, s);
+      shadow.setMatrixAt(i, matrix.compose(position, quaternion, scale));
+      i += 1;
+    }
+    if (leaderSpot) {
+      position.set(leaderSpot.x, leaderSpot.floor + SHADOW_ELLIPSE.lift, leaderSpot.z);
+      quaternion.setFromAxisAngle(up, leaderSpot.heading);
+      scale.set(LEADER_SPOT.scaleX, 1, LEADER_SPOT.scaleZ);
       shadow.setMatrixAt(i, matrix.compose(position, quaternion, scale));
       i += 1;
     }

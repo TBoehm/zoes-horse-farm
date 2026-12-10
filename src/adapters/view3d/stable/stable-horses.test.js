@@ -720,6 +720,7 @@ describe('debug and disposal', () => {
       hoof: null,
       dirt: 0,
       sweat: 0,
+      halter: 0,
       size: 'horse',
       tier: stable.horse(1).tier,
       bounds: expect.any(Object),
@@ -733,6 +734,7 @@ describe('debug and disposal', () => {
       hoof: 'hoofFR',
       dirt: 0,
       sweat: 0,
+      halter: 0,
       size: 'horse',
       tier: stable.horse(1).tier,
       bounds: expect.any(Object),
@@ -973,5 +975,46 @@ describe('admit (the move-in, STA-013b)', () => {
     expect(stable.admit(3, LOOK)).toBe(before);
     expect(before.object).toBe(object);
     expect(before.size).toBe('pony');
+  });
+});
+
+describe('outside and the halter (STA-028)', () => {
+  it('shows only the led horse outside and all of them again afterwards', () => {
+    const { stable } = build('low');
+    stable.apply(targets([entry(1, view(1)), entry(2, view(2))]));
+    stable.showOnly(2);
+    expect(stable.horse(1).object.visible).toBe(false);
+    expect(stable.horse(2).object.visible).toBe(true);
+    stable.showOnly(null);
+    expect(stable.horse(1).object.visible).toBe(true);
+    expect(stable.horse(2).object.visible).toBe(true);
+  });
+
+  it('keeps a horse that comes in while only one is shown hidden, until it is shown again', () => {
+    const { stable } = build('low');
+    stable.apply(targets([entry(1, view(1))]));
+    stable.showOnly(1);
+    stable.apply(targets([entry(1, view(1)), entry(2, view(2))]));
+    expect(stable.horse(2).object.visible).toBe(false);
+    stable.showOnly(null);
+    expect(stable.horse(2).object.visible).toBe(true);
+  });
+
+  it('fades the halter in and reports it, and gives the ring in world space', () => {
+    const { stable } = build('high');
+    stable.apply(targets([entry(1, view(1))]));
+    expect(stable.ring(2)).toBeNull();
+    expect(stable.debug(1).halter).toBe(0);
+    stable.setHalter(1, 1);
+    expect(stable.debug(1).halter).toBe(1);
+    const ring = stable.ring(1);
+    expect(Number.isFinite(ring.x + ring.y + ring.z)).toBe(true);
+    expect(ring.y).toBeGreaterThan(0.8);
+  });
+
+  it('gives the floor of the bedding in the box and zero in the aisle', () => {
+    const { stable } = build('low');
+    expect(stable.floor(1, -2)).toBeGreaterThan(0);
+    expect(stable.floor(1, 3)).toBe(0);
   });
 });

@@ -10,7 +10,9 @@
 //   gearMetrics({ size, detail, tier })            { blanket, saddle } = { triangles, drawCalls, bytes } of
 //                                                  the blanket and of the saddle gear (tack + reins)
 //   horseGeometryBytes(horses)                     GPU bytes of a group of horses, shared geometry
-//                                                  counted once
+//                                                  counted once; `halter: true` adds the halter mesh of
+//                                                  that horse (STA-028, not shared, not in the triangles
+//                                                  or draw calls: they are in LEAD_LOAD)
 //
 // Defaults: size 'horse', tier 'full', detail 'low', tack false, blanket false; an unknown size counts
 // as 'horse'. The blanket (STA-010) is only counted without tack: a saddled horse has taken it off.
@@ -29,9 +31,9 @@ export const HORSE_GEOMETRY = freeze({
       high: { vertices: 8851, triangles: 17316, bytes: 882784 },
     },
     tack: {
-      low: { vertices: 650, triangles: 1228, bytes: 46368 },
-      medium: { vertices: 1728, triangles: 3364, bytes: 123864 },
-      high: { vertices: 3678, triangles: 7240, bytes: 264120 },
+      low: { vertices: 650, triangles: 1228, bytes: 48968 },
+      medium: { vertices: 1728, triangles: 3364, bytes: 130776 },
+      high: { vertices: 3678, triangles: 7240, bytes: 278832 },
     },
     // the low body baked in the calm pose: no skin attributes
     calmBody: {
@@ -46,6 +48,12 @@ export const HORSE_GEOMETRY = freeze({
     calmBlanket: {
       low: { vertices: 364, triangles: 728, bytes: 17472 },
     },
+    // the halter (STA-028): its own mesh per horse, made on the first lead and kept; not in horseParts
+    halter: {
+      low: { vertices: 140, triangles: 252, bytes: 10472 },
+      medium: { vertices: 255, triangles: 472, bytes: 19152 },
+      high: { vertices: 477, triangles: 904, bytes: 35952 },
+    },
   },
   // the pony is built from the same tables (profile.js): the same counts as the horse
   pony: {
@@ -55,9 +63,9 @@ export const HORSE_GEOMETRY = freeze({
       high: { vertices: 8851, triangles: 17316, bytes: 882784 },
     },
     tack: {
-      low: { vertices: 650, triangles: 1228, bytes: 46368 },
-      medium: { vertices: 1728, triangles: 3364, bytes: 123864 },
-      high: { vertices: 3678, triangles: 7240, bytes: 264120 },
+      low: { vertices: 650, triangles: 1228, bytes: 48968 },
+      medium: { vertices: 1728, triangles: 3364, bytes: 130776 },
+      high: { vertices: 3678, triangles: 7240, bytes: 278832 },
     },
     calmBody: {
       low: { vertices: 1681, triangles: 3202, bytes: 126796 },
@@ -69,6 +77,12 @@ export const HORSE_GEOMETRY = freeze({
     },
     calmBlanket: {
       low: { vertices: 364, triangles: 728, bytes: 17472 },
+    },
+    // the halter (STA-028): its own mesh per horse, made on the first lead and kept; not in horseParts
+    halter: {
+      low: { vertices: 140, triangles: 252, bytes: 10472 },
+      medium: { vertices: 255, triangles: 472, bytes: 19152 },
+      high: { vertices: 477, triangles: 904, bytes: 35952 },
     },
   },
 });
@@ -159,6 +173,7 @@ export function horseGeometryBytes(horses = []) {
     detail = 'low',
     tack = false,
     blanket = false,
+    halter = false,
   } of horses) {
     const s = sizeOf(size);
     for (const p of horseParts({ tier, detail, tack, blanket })) {
@@ -171,6 +186,7 @@ export function horseGeometryBytes(horses = []) {
       bytes += HORSE_EXTRAS.boneTextureBytes;
       if (tack) bytes += HORSE_EXTRAS.reins.bytes;
     }
+    if (halter) bytes += HORSE_GEOMETRY[s].halter[detailOf(detail)].bytes;
   }
   return bytes;
 }

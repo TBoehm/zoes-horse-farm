@@ -1,0 +1,956 @@
+// The yard in front of the entrance as one mesh (STA-028; docs/specs/pferdestall/STA-028-fuehren-und-fertigmachen.md,
+// "Szene und Gelände"). Pure: no three.js, no DOM, no state. Metres, ground at y = 0; the numbers of
+// the yard (where the court, the round, the lane, the fence, the gate and the backdrop are) come
+// from layout.js (YARD); what is written here are the shapes, the colours and the rules of the levels.
+//
+//   outdoorParts(level)       the parts: { name, kind, flat, min, max, ... } (see below); `flat` parts
+//                             (meadow, court, sand, lawn) are no obstacle, the others are solid
+//   outdoorSolids(level)      the solid parts: the boxes that the tests keep the ways and cameras out of
+//   outdoorGeometry(level)    the whole mesh as plain arrays { position, normal, color, triangles }
+//                             (non-indexed, vertex colours in linear rgb, the light of the faces is
+//                             baked in, the unlit material of the view outside draws it)
+//   groundHeight(x, z)        the height of the meadow (0 inside, a little higher at the backdrop)
+//   OUTDOOR_COLORS            the colours (sRGB hex)
+//
+// Kinds of parts: 'ground' (the meadow, a polar grid), 'rect' (a flat rectangle), 'ring' (a flat
+// annulus), 'island' (the raised lawn with its kerb), 'box', 'oriented' (a box turned about Y),
+// 'tree', 'roof', 'gable', 'backdrop' (hills and sky in a ring) and 'dome' (its lid).
+// The part that the backdrop and the ground make is round the middle of the backdrop (YARD.backdrop).
+import { YARD } from './layout.js';
+
+export const OUTDOOR_COLORS = Object.freeze({
+  grass: 0x7fae62,
+  grassDark: 0x6f9f55,
+  lawn: 0x8cbc6c,
+  paving: 0xaeb0b2,
+  sand: 0xd9c798,
+  arena: 0xd2b887,
+  kerb: 0x9d9488,
+  fence: 0xa27c4f,
+  fencePost: 0x7c5a38,
+  gate: 0xb8905c,
+  trunk: 0x6e5236,
+  leaves: Object.freeze([0x6faa5a, 0x7fb865, 0x5f9a4f, 0x78b05e]),
+  brick: 0xc4a08c,
+  plaster: 0xf2eadb,
+  gableWood: 0xc29a66,
+  roof: 0x9b5646,
+  roofUnder: 0xb59a74,
+  skyLow: 0xeaf4f2,
+  skyTop: 0xa6d3ee,
+  hillsNear: Object.freeze([0x86b66a, 0x92c074]),
+  hillsFar: Object.freeze([0x9fc09a, 0xb4d0b0]),
+});
+
+/** The rules of the levels: segments of the rounds and of the backdrop, blobs of a crown, detail of the ground. */
+const LEVEL_RULES = Object.freeze({
+  low: Object.freeze({
+    ringSegments: 32,
+    islandSegments: 12,
+    backdropSegments: 40,
+    groundSegments: 24,
+    groundRings: Object.freeze([0, 7, 13, 17, 18.5, 20.5]),
+    crownBlobs: 2,
+    blobSubdivision: 0,
+    trunkSides: 6,
+    farRidge: false,
+    postSpacing: 2.8,
+    meadowTrees: 4,
+  }),
+  medium: Object.freeze({
+    ringSegments: 48,
+    islandSegments: 16,
+    backdropSegments: 56,
+    groundSegments: 32,
+    groundRings: Object.freeze([0, 5, 9, 13, 16, 18, 19, 20.5]),
+    crownBlobs: 3,
+    blobSubdivision: 1,
+    trunkSides: 6,
+    farRidge: true,
+    postSpacing: 2.4,
+    meadowTrees: 6,
+  }),
+  high: Object.freeze({
+    ringSegments: 64,
+    islandSegments: 24,
+    backdropSegments: 72,
+    groundSegments: 40,
+    groundRings: Object.freeze([0, 4, 8, 11, 14, 16, 17.5, 18.5, 19.5, 20.5]),
+    crownBlobs: 4,
+    blobSubdivision: 1,
+    trunkSides: 8,
+    farRidge: true,
+    postSpacing: 2.0,
+    meadowTrees: 8,
+  }),
+});
+const rulesOf = (level) => LEVEL_RULES[level] ?? LEVEL_RULES.low;
+
+// --- helpers ------------------------------------------------------------------------------------
+
+const TWO_PI = Math.PI * 2;
+const clamp01 = (t) => Math.min(1, Math.max(0, t));
+const smoothstep = (a, b, x) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const mix = (a, b, t) => a + (b - a) * t;
+
+/** A small seeded generator (mulberry32), so that the yard is the same on every start. */
+function rngOf(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const B = YARD.backdrop;
+
+/** The height of the meadow: flat inside `flat` m of the middle of the backdrop, then it rises a little. */
+export function groundHeight(x, z) {
+  const r = Math.hypot(x - B.x, z - B.z);
+  if (r <= B.flat) return 0;
+  const a = Math.atan2(z - B.z, x - B.x);
+  return smoothstep(B.flat, B.flat + 2.5, r) * (0.7 + 0.25 * Math.sin(3 * a + 1));
+}
+
+/** Heights of the two rows of hills of the backdrop at the angle `a` (rad, m). */
+export function hillHeights(a) {
+  const near = 2.4 + 0.9 * Math.sin(3 * a + 1) + 0.5 * Math.sin(7 * a + 2);
+  const far = near + 1.5 + 0.7 * Math.sin(2 * a + 0.5) + 0.5 * Math.sin(5 * a);
+  return { near, far };
+}
+
+const srgbToLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const linearOf = (hex) => [
+  srgbToLinear(((hex >> 16) & 255) / 255),
+  srgbToLinear(((hex >> 8) & 255) / 255),
+  srgbToLinear((hex & 255) / 255),
+];
+
+/** The light that is baked into the faces: a fixed direction, a bright top, darker sides. */
+const LIGHT = (() => {
+  const l = [-0.35, 0.8, 0.5];
+  const n = Math.hypot(...l);
+  return l.map((v) => v / n);
+})();
+const shade = (n) => 0.66 + 0.34 * Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const cross = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (v) => {
+  const l = Math.hypot(...v) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+
+/** Collects triangles with colours; `facing` is the direction the front side must point to. */
+function createBuilder() {
+  const position = [];
+  const normal = [];
+  const color = [];
+  /** A triangle; `colors`: one hex, or one per corner; `lit` false leaves the baked light out (the backdrop). */
+  function tri(a, b, c, colors, facing, lit = true) {
+    const n = cross(sub(b, a), sub(c, a));
+    if (Math.hypot(...n) < 1e-12) return;
+    const flip = facing && dot(n, facing) < 0;
+    const u = unit(n).map((v) => (flip ? -v : v));
+    const pts = flip ? [a, c, b] : [a, b, c];
+    const list = Array.isArray(colors) ? colors : [colors, colors, colors];
+    const order = flip ? [0, 2, 1] : [0, 1, 2];
+    const k = lit ? shade(u) : 1;
+    order.forEach((src, i) => {
+      position.push(...pts[i]);
+      normal.push(...u);
+      const rgb = linearOf(list[src]);
+      color.push(rgb[0] * k, rgb[1] * k, rgb[2] * k);
+    });
+  }
+  function quad(a, b, c, d, colors, facing, lit = true) {
+    const list = Array.isArray(colors) ? colors : [colors, colors, colors, colors];
+    tri(a, b, c, [list[0], list[1], list[2]], facing, lit);
+    tri(a, c, d, [list[0], list[2], list[3]], facing, lit);
+  }
+  return {
+    tri,
+    quad,
+    result() {
+      return {
+        position: new Float32Array(position),
+        normal: new Float32Array(normal),
+        color: new Float32Array(color),
+        triangles: position.length / 9,
+      };
+    },
+  };
+}
+
+/** The corners of a box turned about Y by `yaw`: faces 'px' | 'nx' | 'py' | 'ny' | 'pz' | 'nz' of the local frame. */
+function orientedFaces(center, yaw, half) {
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  // local x → (c, 0, -s), local z → (s, 0, c) (the rotation of horse.object about Y)
+  const ex = [c, 0, -s];
+  const ey = [0, 1, 0];
+  const ez = [s, 0, c];
+  const at = (sx, sy, sz) => [
+    center[0] + ex[0] * half[0] * sx + ez[0] * half[2] * sz,
+    center[1] + half[1] * sy,
+    center[2] + ex[2] * half[0] * sx + ez[2] * half[2] * sz,
+  ];
+  const sides = {
+    px: { corners: [at(1, -1, -1), at(1, -1, 1), at(1, 1, 1), at(1, 1, -1)], n: ex },
+    nx: {
+      corners: [at(-1, -1, 1), at(-1, -1, -1), at(-1, 1, -1), at(-1, 1, 1)],
+      n: ex.map((v) => -v),
+    },
+    py: { corners: [at(-1, 1, -1), at(1, 1, -1), at(1, 1, 1), at(-1, 1, 1)], n: ey },
+    ny: { corners: [at(-1, -1, 1), at(1, -1, 1), at(1, -1, -1), at(-1, -1, -1)], n: [0, -1, 0] },
+    pz: { corners: [at(-1, -1, 1), at(1, -1, 1), at(1, 1, 1), at(-1, 1, 1)], n: ez },
+    nz: {
+      corners: [at(1, -1, -1), at(-1, -1, -1), at(-1, 1, -1), at(1, 1, -1)],
+      n: ez.map((v) => -v),
+    },
+  };
+  return sides;
+}
+
+function boxBounds(center, yaw, half) {
+  const faces = orientedFaces(center, yaw, half);
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const { corners } of Object.values(faces)) {
+    for (const p of corners) {
+      for (let i = 0; i < 3; i += 1) {
+        min[i] = Math.min(min[i], p[i]);
+        max[i] = Math.max(max[i], p[i]);
+      }
+    }
+  }
+  return { min, max };
+}
+
+const xyz = (a) => Object.freeze({ x: a[0], y: a[1], z: a[2] });
+const make = (name, kind, min, max, flat, extra = {}) =>
+  Object.freeze({ name, kind, flat, min: xyz(min), max: xyz(max), ...extra });
+
+/** A box of the parts: axis aligned (`yaw` 0) or turned about Y; `hidden` are the sides that are not built. */
+const box = (name, [x0, y0, z0], [x1, y1, z1], color, hidden = []) =>
+  make(name, 'box', [x0, y0, z0], [x1, y1, z1], false, { color, hidden });
+const oriented = (name, center, yaw, half, color, hidden = []) => {
+  const { min, max } = boxBounds(center, yaw, half);
+  return make(name, 'oriented', min, max, false, { center, yaw, half, color, hidden });
+};
+
+// --- the parts ----------------------------------------------------------------------------------
+
+/** The line of the fence as a list of runs { from, to } (x, z); the gate leaves its gap. */
+function fenceRuns() {
+  const f = YARD.fence;
+  const g = YARD.gate;
+  const gap = [g.x - g.width / 2, g.x + g.width / 2];
+  const building = { north: -3.6 - 0.1, south: 4.6 };
+  return [
+    { name: 'west', from: [f.x0, f.z1], to: [f.x0, f.z0] },
+    { name: 'north.west', from: [f.x0, f.z0], to: [gap[0], f.z0] },
+    { name: 'north.east', from: [gap[1], f.z0], to: [f.x1, f.z0] },
+    { name: 'east.north', from: [f.x1, f.z0], to: [f.x1, building.north] },
+    { name: 'east.south', from: [f.x1, building.south], to: [f.x1, f.z1] },
+    { name: 'south', from: [f.x1, f.z1], to: [f.x0, f.z1] },
+  ];
+}
+
+const POST = Object.freeze({ half: 0.06, height: 1.25 });
+const RAIL = Object.freeze({ half: 0.03, thick: 0.045, heights: [0.55, 1.0] });
+
+/** Posts and rails along a run: the posts at the spacing, a rail of each height between two posts. */
+function fenceParts(prefix, run, spacing) {
+  const [x0, z0] = run.from;
+  const [x1, z1] = run.to;
+  const length = Math.hypot(x1 - x0, z1 - z0);
+  const count = Math.max(1, Math.round(length / spacing));
+  const yaw = Math.atan2(x1 - x0, z1 - z0) - Math.PI / 2; // local x along the run
+  const parts = [];
+  const at = (u) => [mix(x0, x1, u), mix(z0, z1, u)];
+  for (let i = 0; i <= count; i += 1) {
+    const [x, z] = at(i / count);
+    parts.push(
+      box(
+        `${prefix}.${run.name}.post.${i}`,
+        [x - POST.half, 0, z - POST.half],
+        [x + POST.half, POST.height, z + POST.half],
+        OUTDOOR_COLORS.fencePost,
+        ['ny'],
+      ),
+    );
+  }
+  for (let i = 0; i < count; i += 1) {
+    const [ax, az] = at(i / count);
+    const [bx, bz] = at((i + 1) / count);
+    const mid = [(ax + bx) / 2, 0, (az + bz) / 2];
+    for (const [k, y] of RAIL.heights.entries()) {
+      parts.push(
+        oriented(
+          `${prefix}.${run.name}.rail.${i}.${k}`,
+          [mid[0], y, mid[2]],
+          yaw,
+          [length / count / 2 - POST.half, RAIL.half, RAIL.thick],
+          OUTDOOR_COLORS.fence,
+          ['px', 'nx', 'ny'],
+        ),
+      );
+    }
+  }
+  return parts;
+}
+
+/** A tree: `trunk` height, crown blobs (centre offsets and radii) from the seed; base at y = `base`. */
+function treePart(name, x, z, { height, radius, seed, base = 0 }) {
+  const crownR = radius;
+  return make(
+    name,
+    'tree',
+    [x - crownR, base, z - crownR],
+    [x + crownR, base + height, z + crownR],
+    false,
+    { x, z, base, height, radius, seed },
+  );
+}
+
+/** The extent of the exterior of the building that the yard sees (m along +X from the front wall). */
+const BUILDING_LENGTH = 11.2;
+const WALL_TOP = 3.7;
+const RIDGE = Object.freeze({ z: 0.25, y: 5.7 });
+const EAVES = Object.freeze({ north: -4.2, south: 4.7, y: 3.75 });
+
+const MEADOW_TREES = Object.freeze([
+  [-20.5, -3.0, 5.2, 2.0, 11],
+  [-19.8, 6.5, 4.6, 1.8, 12],
+  [-13.5, 13.0, 5.6, 2.2, 13],
+  [-3.5, 13.5, 4.8, 1.9, 14],
+  [-21.0, 0.8, 4.2, 1.7, 15],
+  [-8.5, 14.8, 5.0, 2.0, 16],
+  [-18.4, -9.5, 4.9, 1.9, 17],
+  [-2.5, -13.0, 5.3, 2.1, 18],
+]);
+
+const PLAN_CACHE = new Map();
+
+/** The parts of the yard of a level (see the header). */
+export function outdoorParts(level = 'low') {
+  const key = LEVEL_RULES[level] ? level : 'low';
+  if (PLAN_CACHE.has(key)) return PLAN_CACHE.get(key);
+  const rules = rulesOf(key);
+  const parts = [];
+  const add = (p) => parts.push(p);
+  const flatRect = (name, [x0, z0, x1, z1], y, color) =>
+    add(make(name, 'rect', [x0, y, z0], [x1, y, z1], true, { y, color }));
+
+  // the meadow, the court, the sand
+  add(
+    make(
+      'ground',
+      'ground',
+      [B.x - 20.5, -0.02, B.z - 20.5],
+      [B.x + 20.5, 0.9, B.z + 20.5],
+      true,
+      {},
+    ),
+  );
+  const pv = YARD.paving;
+  flatRect('yard.paving', [pv.x0, pv.z0, pv.x1, pv.z1], 0, OUTDOOR_COLORS.paving);
+  const lane = YARD.lane;
+  flatRect(
+    'yard.lane',
+    [lane.xEnd, lane.z - lane.halfWidth, pv.x0, lane.z + lane.halfWidth],
+    0.012,
+    OUTDOOR_COLORS.sand,
+  );
+  const ring = YARD.ring;
+  add(
+    make(
+      'yard.ring',
+      'ring',
+      [ring.x - ring.sandOuter, 0.012, ring.z - ring.sandOuter],
+      [ring.x + ring.sandOuter, 0.012, ring.z + ring.sandOuter],
+      true,
+      { x: ring.x, z: ring.z, r0: ring.sandInner, r1: ring.sandOuter, y: 0.012 },
+    ),
+  );
+  const path = YARD.gate.path;
+  flatRect(
+    'yard.gatePath',
+    [path.x - path.halfWidth, YARD.gate.z - 0.4, path.x + path.halfWidth, ring.z],
+    0.012,
+    OUTDOOR_COLORS.sand,
+  );
+  const ar = YARD.arena;
+  flatRect('arena.sand', [ar.x0, ar.z0, ar.x1, ar.z1], 0.006, OUTDOOR_COLORS.arena);
+  flatRect(
+    'arena.gateSand',
+    [
+      YARD.gate.x - YARD.gate.width / 2,
+      YARD.gate.z - 0.4,
+      YARD.gate.x + YARD.gate.width / 2,
+      YARD.gate.z + 0.4,
+    ],
+    0.008,
+    OUTDOOR_COLORS.sand,
+  );
+
+  // the island: a raised lawn with a kerb, a tree on it
+  const is = YARD.island;
+  add(
+    make(
+      'island',
+      'island',
+      [is.x - is.radius, 0, is.z - is.radius],
+      [is.x + is.radius, 0.12, is.z + is.radius],
+      false,
+      { x: is.x, z: is.z, radius: is.radius, height: 0.12 },
+    ),
+  );
+  add(treePart('island.tree', is.x, is.z, { height: 4.3, radius: 1.04, seed: 3, base: 0.1 }));
+
+  // the fence round the yard, and the piece of the fence of the riding arena
+  for (const run of fenceRuns())
+    for (const p of fenceParts('fence', run, rules.postSpacing)) add(p);
+  const far = {
+    name: 'arena',
+    from: [ar.x0 + 1, ar.z0],
+    to: [ar.x1 - 1, ar.z0],
+  };
+  for (const p of fenceParts('fence', far, rules.postSpacing)) add(p);
+
+  // the gate: two tall posts and two open leaves that swing into the arena
+  const g = YARD.gate;
+  for (const [k, side] of [-1, 1].entries()) {
+    const px = g.x + (side * g.width) / 2;
+    add(
+      box(
+        `gate.post.${k}`,
+        [px - 0.1, 0, g.z - 0.1],
+        [px + 0.1, 1.75, g.z + 0.1],
+        OUTDOOR_COLORS.fencePost,
+        ['ny'],
+      ),
+    );
+    // a leaf: swung open into the arena, a little away from the opening
+    const len = 1.5;
+    const dir = unit([side * 0.3, 0, -1]);
+    const yaw = Math.atan2(dir[0], dir[2]);
+    const cx = px + dir[0] * (len / 2);
+    const cz = g.z + dir[2] * (len / 2);
+    for (const [i, y] of [0.5, 0.95, 1.4].entries()) {
+      add(
+        oriented(
+          `gate.leaf.${k}.${i}`,
+          [cx, y, cz],
+          yaw,
+          [0.045, 0.045, len / 2],
+          OUTDOOR_COLORS.gate,
+          ['ny'],
+        ),
+      );
+    }
+  }
+
+  // the exterior of the building (the front wall and the entrance are the stable parts): the
+  // lengthwise walls for the first metres, the gable, the roof
+  const bx1 = -0.1 + BUILDING_LENGTH;
+  add(
+    box('building.north.lower', [-0.1, 0, -3.7], [bx1, 1.2, -3.6], OUTDOOR_COLORS.brick, [
+      'px',
+      'py',
+      'ny',
+      'pz',
+    ]),
+  );
+  add(
+    box('building.north.upper', [-0.1, 1.2, -3.7], [bx1, WALL_TOP, -3.6], OUTDOOR_COLORS.plaster, [
+      'px',
+      'py',
+      'ny',
+      'pz',
+    ]),
+  );
+  // the south wall is thick: the views behind the windows (stableParts window.*) stand inside it
+  add(
+    box('building.south.lower', [-0.1, 0, 4.1], [bx1, 1.2, 4.6], OUTDOOR_COLORS.brick, [
+      'px',
+      'py',
+      'ny',
+      'nz',
+    ]),
+  );
+  add(
+    box('building.south.upper', [-0.1, 1.2, 4.1], [bx1, WALL_TOP, 4.6], OUTDOOR_COLORS.plaster, [
+      'px',
+      'py',
+      'ny',
+      'nz',
+    ]),
+  );
+  add(
+    make('building.gable', 'gable', [-0.1, WALL_TOP, -3.7], [-0.1, RIDGE.y, 4.6], false, {
+      x: -0.1,
+      z0: -3.7,
+      z1: 4.6,
+      y0: WALL_TOP,
+      peak: RIDGE,
+    }),
+  );
+  add(
+    make(
+      'building.roof',
+      'roof',
+      [-0.6, EAVES.y - 0.15, EAVES.north],
+      [bx1, RIDGE.y, EAVES.south],
+      false,
+      {
+        x0: -0.6,
+        x1: bx1,
+      },
+    ),
+  );
+
+  // the trees of the meadow (outside the fence)
+  for (const [i, [x, z, height, radius, seed]] of MEADOW_TREES.slice(
+    0,
+    rules.meadowTrees,
+  ).entries()) {
+    add(treePart(`tree.${i}`, x, z, { height, radius, seed, base: groundHeight(x, z) - 0.3 }));
+  }
+
+  // the view round everything: hills and sky, and the lid over it
+  add(
+    make(
+      'backdrop',
+      'backdrop',
+      [B.x - B.radius, -0.1, B.z - B.radius],
+      [B.x + B.radius, B.height, B.z + B.radius],
+      true,
+      {},
+    ),
+  );
+  add(
+    make(
+      'backdrop.dome',
+      'dome',
+      [B.x - B.radius, B.height, B.z - B.radius],
+      [B.x + B.radius, B.height + 5, B.z + B.radius],
+      true,
+      {},
+    ),
+  );
+  const frozen = Object.freeze(parts);
+  PLAN_CACHE.set(key, frozen);
+  return frozen;
+}
+
+/** The solid parts of a level (everything that is not flat and not the view round the yard). */
+export function outdoorSolids(level = 'low') {
+  return outdoorParts(level).filter((p) => !p.flat);
+}
+
+// --- the shapes ---------------------------------------------------------------------------------
+
+function buildBox(b, part) {
+  const { min, max, color, hidden } = part;
+  const x = [min.x, max.x];
+  const y = [min.y, max.y];
+  const z = [min.z, max.z];
+  const c = (sx, sy, sz) => [x[sx], y[sy], z[sz]];
+  const faces = {
+    px: [c(1, 0, 1), c(1, 0, 0), c(1, 1, 0), c(1, 1, 1), [1, 0, 0]],
+    nx: [c(0, 0, 0), c(0, 0, 1), c(0, 1, 1), c(0, 1, 0), [-1, 0, 0]],
+    py: [c(0, 1, 1), c(1, 1, 1), c(1, 1, 0), c(0, 1, 0), [0, 1, 0]],
+    ny: [c(0, 0, 0), c(1, 0, 0), c(1, 0, 1), c(0, 0, 1), [0, -1, 0]],
+    pz: [c(0, 0, 1), c(1, 0, 1), c(1, 1, 1), c(0, 1, 1), [0, 0, 1]],
+    nz: [c(1, 0, 0), c(0, 0, 0), c(0, 1, 0), c(1, 1, 0), [0, 0, -1]],
+  };
+  for (const [side, [p, q, r, s, n]] of Object.entries(faces)) {
+    if (!hidden.includes(side)) b.quad(p, q, r, s, color, n);
+  }
+}
+
+function buildOriented(b, part) {
+  const faces = orientedFaces(part.center, part.yaw, part.half);
+  for (const [side, { corners, n }] of Object.entries(faces)) {
+    if (!part.hidden.includes(side))
+      b.quad(corners[0], corners[1], corners[2], corners[3], part.color, n);
+  }
+}
+
+/** A flat annulus (or a disc when r0 is 0) of `segments` at height y. */
+function buildRing(b, { x, z, r0, r1, y }, segments, color) {
+  const up = [0, 1, 0];
+  for (let i = 0; i < segments; i += 1) {
+    const a0 = (i / segments) * TWO_PI;
+    const a1 = ((i + 1) / segments) * TWO_PI;
+    const at = (a, r) => [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
+    if (r0 <= 0) b.tri(at(a0, 0), at(a1, r1), at(a0, r1), color, up);
+    else b.quad(at(a0, r0), at(a1, r0), at(a1, r1), at(a0, r1), color, up);
+  }
+}
+
+function buildIsland(b, part, segments) {
+  const { x, z, radius, height } = part;
+  const kerb = OUTDOOR_COLORS.kerb;
+  buildRing(b, { x, z, r0: 0, r1: radius, y: height }, segments, OUTDOOR_COLORS.lawn);
+  for (let i = 0; i < segments; i += 1) {
+    const a0 = (i / segments) * TWO_PI;
+    const a1 = ((i + 1) / segments) * TWO_PI;
+    const mid = (a0 + a1) / 2;
+    const at = (a, y) => [x + Math.cos(a) * radius, y, z + Math.sin(a) * radius];
+    b.quad(at(a0, 0), at(a1, 0), at(a1, height), at(a0, height), kerb, [
+      Math.cos(mid),
+      0,
+      Math.sin(mid),
+    ]);
+  }
+}
+
+/** The meadow: a polar grid round the middle of the backdrop with a little colour in it. */
+function buildGround(b, rules) {
+  const rings = rules.groundRings;
+  const n = rules.groundSegments;
+  const tint = (r, a) => {
+    const k = 0.5 + 0.5 * Math.sin(a * 3 + r * 0.45) * Math.cos(a * 2 - r * 0.2);
+    return k > 0.62 ? OUTDOOR_COLORS.grassDark : OUTDOOR_COLORS.grass;
+  };
+  const at = (ri, i) => {
+    const a = (i / n) * TWO_PI;
+    const r = rings[ri];
+    const x = B.x + Math.cos(a) * r;
+    const z = B.z + Math.sin(a) * r;
+    // under the building (its floor and walls are the stable's own) the meadow sinks away
+    const under = x > -0.1 && z > -3.7 && z < 4.6;
+    return [x, under ? -0.3 : ri === 0 ? -0.02 : groundHeight(x, z) - 0.02, z];
+  };
+  const up = [0, 1, 0];
+  for (let ri = 0; ri + 1 < rings.length; ri += 1) {
+    for (let i = 0; i < n; i += 1) {
+      const a = ((i + 0.5) / n) * TWO_PI;
+      const color = tint(rings[ri + 1], a);
+      if (ri === 0) b.tri(at(0, i), at(1, i + 1), at(1, i), color, up);
+      else b.quad(at(ri, i), at(ri, i + 1), at(ri + 1, i + 1), at(ri + 1, i), color, up);
+    }
+  }
+}
+
+/** An icosphere of `subdivision` levels as triangles of unit points (a crown is one, squashed). */
+function icosphere(subdivision) {
+  const t = (1 + Math.sqrt(5)) / 2;
+  let vertices = [
+    [-1, t, 0],
+    [1, t, 0],
+    [-1, -t, 0],
+    [1, -t, 0],
+    [0, -1, t],
+    [0, 1, t],
+    [0, -1, -t],
+    [0, 1, -t],
+    [t, 0, -1],
+    [t, 0, 1],
+    [-t, 0, -1],
+    [-t, 0, 1],
+  ].map(unit);
+  let faces = [
+    [0, 11, 5],
+    [0, 5, 1],
+    [0, 1, 7],
+    [0, 7, 10],
+    [0, 10, 11],
+    [1, 5, 9],
+    [5, 11, 4],
+    [11, 10, 2],
+    [10, 7, 6],
+    [7, 1, 8],
+    [3, 9, 4],
+    [3, 4, 2],
+    [3, 2, 6],
+    [3, 6, 8],
+    [3, 8, 9],
+    [4, 9, 5],
+    [2, 4, 11],
+    [6, 2, 10],
+    [8, 6, 7],
+    [9, 8, 1],
+  ];
+  for (let s = 0; s < subdivision; s += 1) {
+    const cache = new Map();
+    const midpoint = (i, j) => {
+      const k = i < j ? `${i}/${j}` : `${j}/${i}`;
+      if (!cache.has(k)) {
+        const m = unit([
+          (vertices[i][0] + vertices[j][0]) / 2,
+          (vertices[i][1] + vertices[j][1]) / 2,
+          (vertices[i][2] + vertices[j][2]) / 2,
+        ]);
+        vertices = [...vertices, m];
+        cache.set(k, vertices.length - 1);
+      }
+      return cache.get(k);
+    };
+    const next = [];
+    for (const [a, c, d] of faces) {
+      const ab = midpoint(a, c);
+      const cd = midpoint(c, d);
+      const da = midpoint(d, a);
+      next.push([a, ab, da], [c, cd, ab], [d, da, cd], [ab, cd, da]);
+    }
+    faces = next;
+  }
+  return faces.map((f) => f.map((i) => vertices[i]));
+}
+
+const ICOSPHERES = new Map();
+const sphereFaces = (subdivision) => {
+  if (!ICOSPHERES.has(subdivision)) ICOSPHERES.set(subdivision, icosphere(subdivision));
+  return ICOSPHERES.get(subdivision);
+};
+
+/** A tree: a trunk (a prism that narrows up) and a few round crowns, lighter on top. */
+function buildTree(b, part, rules) {
+  const { x, z, base, height, radius, seed } = part;
+  const rng = rngOf(seed * 7919 + 13);
+  const trunkTop = base + height * 0.62;
+  const sides = rules.trunkSides;
+  const r0 = 0.16 * (radius / 1.8 + 0.4);
+  const r1 = r0 * 0.6;
+  for (let i = 0; i < sides; i += 1) {
+    const a0 = (i / sides) * TWO_PI;
+    const a1 = ((i + 1) / sides) * TWO_PI;
+    const mid = (a0 + a1) / 2;
+    b.quad(
+      [x + Math.cos(a0) * r0, base, z + Math.sin(a0) * r0],
+      [x + Math.cos(a1) * r0, base, z + Math.sin(a1) * r0],
+      [x + Math.cos(a1) * r1, trunkTop, z + Math.sin(a1) * r1],
+      [x + Math.cos(a0) * r1, trunkTop, z + Math.sin(a0) * r1],
+      OUTDOOR_COLORS.trunk,
+      [Math.cos(mid), 0.1, Math.sin(mid)],
+    );
+  }
+  const green = OUTDOOR_COLORS.leaves[Math.floor(rng() * OUTDOOR_COLORS.leaves.length)];
+  const faces = sphereFaces(rules.blobSubdivision);
+  const crownBase = base + height * 0.42;
+  const crownHeight = height - (crownBase - base);
+  // the crowns: a wide one and smaller ones round it, each with its own wobble
+  for (let k = 0; k < rules.crownBlobs; k += 1) {
+    const angle = rng() * TWO_PI + k * 2.1;
+    const spread = k === 0 ? 0 : radius * (0.38 + 0.12 * rng());
+    const cx = x + Math.cos(angle) * spread;
+    const cz = z + Math.sin(angle) * spread;
+    const cy = crownBase + crownHeight * (k === 0 ? 0.5 : 0.42 + 0.16 * rng());
+    const rx = radius * (k === 0 ? 1 : 0.6 + 0.1 * rng());
+    const ry = crownHeight * (k === 0 ? 0.5 : 0.34);
+    const wobble = [rng() * TWO_PI, rng() * TWO_PI];
+    const tintOf = (p) => {
+      const t = clamp01((p[1] + 1) / 2);
+      return t > 0.66 ? lighten(green, 1.18) : t < 0.33 ? lighten(green, 0.78) : green;
+    };
+    const place = (u) => {
+      const w =
+        1 + 0.1 * Math.sin(wobble[0] + u[0] * 3 + u[2] * 2) * Math.cos(wobble[1] + u[1] * 3);
+      return [cx + u[0] * rx * w, cy + u[1] * ry * w, cz + u[2] * rx * w];
+    };
+    for (const f of faces) {
+      const pts = f.map(place);
+      const centre = unit([
+        f[0][0] + f[1][0] + f[2][0],
+        f[0][1] + f[1][1] + f[2][1],
+        f[0][2] + f[1][2] + f[2][2],
+      ]);
+      b.tri(pts[0], pts[1], pts[2], tintOf(centre), centre);
+    }
+  }
+}
+
+const lighten = (hex, k) => {
+  const c = (v) => Math.min(255, Math.round(v * k));
+  return (c((hex >> 16) & 255) << 16) | (c((hex >> 8) & 255) << 8) | c(hex & 255);
+};
+
+function buildGable(b, part) {
+  const { x, z0, z1, y0, peak } = part;
+  b.tri([x, y0, z0], [x, y0, z1], [x, peak.y, peak.z], OUTDOOR_COLORS.gableWood, [-1, 0, 0]);
+}
+
+/** The gable roof: two slopes with a little thickness, an overhang at the front, a fascia and an underside. */
+function buildRoof(b, part) {
+  const { x0, x1 } = part;
+  const e = EAVES;
+  const t = 0.15;
+  const ridge = [RIDGE.z, RIDGE.y];
+  const slope = (zEave) => {
+    const dz = ridge[0] - zEave;
+    const dy = ridge[1] - e.y;
+    const len = Math.hypot(dz, dy);
+    return [-dy / len, dz / len]; // the normal in (z, y) of the upper face, pointing up and out
+  };
+  for (const zEave of [e.north, e.south]) {
+    const [nz, ny] = slope(zEave);
+    const top = [
+      [x0, e.y, zEave],
+      [x1, e.y, zEave],
+      [x1, ridge[1], ridge[0]],
+      [x0, ridge[1], ridge[0]],
+    ];
+    const sign = zEave < ridge[0] ? -1 : 1;
+    b.quad(top[0], top[1], top[2], top[3], OUTDOOR_COLORS.roof, [0, ny, sign * Math.abs(nz)]);
+    const under = top.map((p) => [p[0], p[1] - t, p[2]]);
+    b.quad(under[0], under[1], under[2], under[3], OUTDOOR_COLORS.roofUnder, [
+      0,
+      -ny,
+      -sign * Math.abs(nz),
+    ]);
+    // the edge at the eave
+    b.quad(top[0], top[1], under[1], under[0], OUTDOOR_COLORS.roof, [0, 0, sign]);
+  }
+  // the fascia at the front: the triangle of the end of the roof, with its thickness
+  b.tri(
+    [x0, e.y, e.north],
+    [x0, e.y, e.south],
+    [x0, ridge[1], ridge[0]],
+    OUTDOOR_COLORS.roof,
+    [-1, 0, 0],
+  );
+}
+
+/** The ring of hills and sky round the yard: seen from inside, the hills lower than the far row, then the sky. */
+function buildBackdrop(b, rules) {
+  const n = rules.backdropSegments;
+  const r = B.radius;
+  const bottom = -0.1;
+  const lit = false;
+  const at = (a, y) => [B.x + Math.cos(a) * r, y, B.z + Math.sin(a) * r];
+  for (let i = 0; i < n; i += 1) {
+    const a0 = (i / n) * TWO_PI;
+    const a1 = ((i + 1) / n) * TWO_PI;
+    const mid = (a0 + a1) / 2;
+    const inward = [-Math.cos(mid), 0, -Math.sin(mid)];
+    const h0 = hillHeights(a0);
+    const h1 = hillHeights(a1);
+    const [nearFoot, nearCrest] = OUTDOOR_COLORS.hillsNear;
+    const [farFoot, farCrest] = OUTDOOR_COLORS.hillsFar;
+    const skyAbove = rules.farRidge ? [h0.far, h1.far] : [h0.near, h1.near];
+    if (rules.farRidge) {
+      // the far row: from the near crest to its own crest
+      b.quad(
+        at(a0, h0.near),
+        at(a1, h1.near),
+        at(a1, h1.far),
+        at(a0, h0.far),
+        [farFoot, farFoot, farCrest, farCrest],
+        inward,
+        lit,
+      );
+    }
+    b.quad(
+      at(a0, bottom),
+      at(a1, bottom),
+      at(a1, h1.near),
+      at(a0, h0.near),
+      [nearFoot, nearFoot, nearCrest, nearCrest],
+      inward,
+      lit,
+    );
+    b.quad(
+      at(a0, skyAbove[0]),
+      at(a1, skyAbove[1]),
+      at(a1, B.height),
+      at(a0, B.height),
+      [OUTDOOR_COLORS.skyLow, OUTDOOR_COLORS.skyLow, OUTDOOR_COLORS.skyTop, OUTDOOR_COLORS.skyTop],
+      inward,
+      lit,
+    );
+  }
+}
+
+function buildDome(b, rules) {
+  const n = rules.backdropSegments;
+  const r = B.radius;
+  const top = [B.x, B.height + 5, B.z];
+  for (let i = 0; i < n; i += 1) {
+    const a0 = (i / n) * TWO_PI;
+    const a1 = ((i + 1) / n) * TWO_PI;
+    b.tri(
+      [B.x + Math.cos(a0) * r, B.height, B.z + Math.sin(a0) * r],
+      [B.x + Math.cos(a1) * r, B.height, B.z + Math.sin(a1) * r],
+      top,
+      OUTDOOR_COLORS.skyTop,
+      [0, -1, 0],
+      false,
+    );
+  }
+}
+
+const GEOMETRY_CACHE = new Map();
+
+/** The whole mesh of a level as plain arrays (see the header); the same object for the same level. */
+export function outdoorGeometry(level = 'low') {
+  const key = LEVEL_RULES[level] ? level : 'low';
+  if (GEOMETRY_CACHE.has(key)) return GEOMETRY_CACHE.get(key);
+  const rules = rulesOf(key);
+  const b = createBuilder();
+  for (const part of outdoorParts(key)) {
+    switch (part.kind) {
+      case 'ground':
+        buildGround(b, rules);
+        break;
+      case 'rect': {
+        const { min, max, y, color } = part;
+        b.quad(
+          [min.x, y, min.z],
+          [min.x, y, max.z],
+          [max.x, y, max.z],
+          [max.x, y, min.z],
+          color,
+          [0, 1, 0],
+        );
+        break;
+      }
+      case 'ring':
+        buildRing(b, part, rules.ringSegments, OUTDOOR_COLORS.sand);
+        break;
+      case 'island':
+        buildIsland(b, part, rules.islandSegments);
+        break;
+      case 'box':
+        buildBox(b, part);
+        break;
+      case 'oriented':
+        buildOriented(b, part);
+        break;
+      case 'tree':
+        buildTree(b, part, rules);
+        break;
+      case 'gable':
+        buildGable(b, part);
+        break;
+      case 'roof':
+        buildRoof(b, part);
+        break;
+      case 'backdrop':
+        buildBackdrop(b, rules);
+        break;
+      case 'dome':
+        buildDome(b, rules);
+        break;
+      default:
+        throw new Error(`Unknown outdoor part "${part.kind}"`);
+    }
+  }
+  const result = b.result();
+  GEOMETRY_CACHE.set(key, result);
+  return result;
+}

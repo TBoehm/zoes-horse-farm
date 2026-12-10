@@ -329,23 +329,6 @@ describe('shapes of the parts', () => {
     expect(hillsAt(view, 'x', 0)).not.toEqual(hillsAt(view, 'x', 4));
   });
 
-  it('lets the hills of the entrance go on round both corners of the yard (no step at the wings)', () => {
-    for (const level of ['low', 'high']) {
-      const parts = stableParts(level);
-      const get = (name) => parts.find((p) => p.name === name);
-      const hills = get('entrance.outlook');
-      const north = get('entrance.outlook.north');
-      const south = get('entrance.outlook.south');
-      // the wall of hills meets the north wing at its north end, the south wing at its south end;
-      // both wings meet it at their west end
-      const atNorth = hillsAt(hills, 'z', hills.min.z);
-      const atSouth = hillsAt(hills, 'z', hills.max.z);
-      expect(atNorth.length, level).toBe(hills.ridges);
-      expect(hillsAt(north, 'x', north.min.x), `${level} north`).toEqual(atNorth);
-      expect(hillsAt(south, 'x', south.min.x), `${level} south`).toEqual(atSouth);
-    }
-  });
-
   it('lets the hills behind the windows go on from one window to the next', () => {
     const parts = [...stableParts('high'), ...decorParts('high')];
     const rows = [
@@ -406,36 +389,6 @@ describe('shapes of the parts', () => {
     // two clear ears: triangles of about 4 cm that rise above the head
     expect(box.max.y - part.min.y).toBeGreaterThan(0.16);
     g.dispose();
-  });
-
-  it('draws the near trees of the yard with a short, thick trunk and three crowns, on the hills', () => {
-    const trees = decorParts('high').filter((q) => /^entrance\.tree\./.test(q.name));
-    expect(trees).toHaveLength(3);
-    for (const p of trees) {
-      // the foot of the tree stands on the band of hills, not on the floor (a trunk of 3 m)
-      expect(p.min.y, p.name).toBeGreaterThan(0.3);
-      expect(p.crowns, p.name).toBe(3);
-      const g = DECOR_SHAPES.tree(p);
-      const position = g.getAttribute('position');
-      // the trunk: the vertices at the foot are at least 0.18 m apart and the trunk is short
-      let [lo, hi] = [Infinity, -Infinity];
-      for (let i = 0; i < position.count; i += 1) {
-        if (position.getY(i) < p.min.y + 0.01) {
-          lo = Math.min(lo, position.getZ(i));
-          hi = Math.max(hi, position.getZ(i));
-        }
-      }
-      expect(hi - lo, p.name).toBeGreaterThanOrEqual(0.18);
-      g.dispose();
-    }
-    const withCrowns = (part) => {
-      const g = DECOR_SHAPES.tree(part);
-      const n = triangles(g);
-      g.dispose();
-      return n;
-    };
-    const near = trees[0];
-    expect(withCrowns(near)).toBeGreaterThan(withCrowns({ ...near, crowns: undefined }));
   });
 
   it('makes the crown of a tree more than half of its height (no ball on a long stave)', () => {

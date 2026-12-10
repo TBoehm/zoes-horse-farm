@@ -226,16 +226,16 @@ describe('material: the care program', () => {
   });
 
   it('fades the saddle gear in with a dither and keeps the plain material without a fade', () => {
-    const fade = { uFade: { value: 0.5 } };
+    const fade = { uFade: { value: 0.5 }, uBridle: { value: 0.5 } };
     for (const level of ['low', 'medium']) {
       const material = createVertexColorMaterial(level, 0.55, { fade });
       const shader = compile(material);
       expect(material.customProgramCacheKey()).toBe(
-        level === 'low' ? 'zhf-tack-fade-low' : 'zhf-tack-fade-std',
+        level === 'low' ? 'zhf-tack-part-low' : 'zhf-tack-part-std',
       );
       expect(shader.uniforms.uFade).toBe(fade.uFade);
       expect(shader.fragmentShader).toContain(
-        'if (uFade < 1.0 && hzBayer(gl_FragCoord.xy) >= uFade) discard;',
+        'if (hzGear < 1.0 && hzBayer(gl_FragCoord.xy) >= hzGear) discard;',
       );
       expect(material.transparent).toBe(false);
     }
@@ -735,7 +735,7 @@ describe('changes', () => {
     expect(parts(cache)).toEqual(['horse/body/low', 'horse/tack/low']);
     horse.setAppearance({ size: 'pony', coat: 'dun' });
     expect(parts(cache)).toEqual(['pony/body/low', 'pony/tack/low']);
-    expect(named(horse, 'horse-tack').material.customProgramCacheKey()).toBe('zhf-tack-fade-low');
+    expect(named(horse, 'horse-tack').material.customProgramCacheKey()).toBe('zhf-tack-part-low');
     horse.setTack(0);
     expect(parts(cache)).toEqual(['pony/body/low', 'pony/blanket/low']);
     expect(sceneStats(horse.object).triangles).toBe(

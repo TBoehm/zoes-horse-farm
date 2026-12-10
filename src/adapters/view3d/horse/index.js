@@ -42,6 +42,13 @@
 //   setTack(t)                     0..1: saddle gear fades in (t > 0 takes the 'tack' geometry and makes
 //                                  the reins, t = 0 gives it back); blanket and saddle gear never show
 //                                  together. With `care`, the option `tack` only gives the first t.
+//   setTack(t, { bridle })         with `bridle: false` the saddle gear shows without bridle and reins
+//                                  (STA-028, the horse that is led in the halter); default true
+//   setHalter(t)                   0..1: the strong red halter fades in on the head (made when it is
+//                                  first shown, t = 0 gives it back); anchor `halterRing` for the
+//                                  lead rope; the halter does not need the saddle gear
+//   gearState()                    { bridle, halter, fade, bridleFade }: what is set and the dither
+//                                  values of saddle part and bridle part
 //   shine()                        starts the short shine; it runs with update(dt), not when calm
 //   careState()                    copy of the state: dirt, sweat, wet, shine, blanket, tack,
 //                                  blanketVisible, tackVisible
@@ -81,7 +88,13 @@ import {
 } from './care-look.js';
 import { SIZES } from '../../../domain/horse/appearance.js';
 import { createGeometryCache } from './geometry-cache.js';
-import { bitRingPoint, buildBodyGeometry, buildTackGeometry } from './geometry.js';
+import {
+  bitRingPoint,
+  buildBodyGeometry,
+  buildHalterGeometry,
+  buildTackGeometry,
+  halterRingPoint,
+} from './geometry.js';
 import {
   angD,
   hindSweep,
@@ -244,7 +257,11 @@ export function createHorse(options = {}) {
   let blanketWanted = false;
   let tackT = care && withTack ? 1 : 0;
   const shine = createShine();
-  const fade = { uFade: { value: tackFade(tackT) } };
+  let bridleWanted = true; // the bridle (with the reins) belongs to the saddle gear that shows
+  const fade = { uFade: { value: tackFade(tackT) }, uBridle: { value: tackFade(tackT) } };
+  // the halter (STA-028): its own dither, it shows without the saddle gear
+  let halterT = 0;
+  const halterFade = { uFade: { value: 0 }, uBridle: { value: 0 } };
 
   const uniforms = createCoatUniforms({ care });
   applyAppearance(uniforms, appearance);
@@ -266,7 +283,14 @@ export function createHorse(options = {}) {
   addToRig(body);
   if (tack) addToRig(tack);
   // the shared geometries that this horse holds (cache keys), null = none
-  const held = { body: null, tack: null, calm: null, blanket: null, calmBlanket: null };
+  const held = {
+    body: null,
+    tack: null,
+    calm: null,
+    blanket: null,
+    calmBlanket: null,
+    halter: null,
+  };
   const cacheKey = (part, detail) => ({ part, detail, size });
   let materialLevel = null; // the level that the materials of body and tack were made for
   let calmMesh = null; // 'horse-calm', made when the horse is calm for the first time
@@ -276,6 +300,9 @@ export function createHorse(options = {}) {
   let tackOn = withTack && !care; // the saddle gear holds its geometry and is drawn
   let blanketSkinned = false; // the skinned blanket holds its geometry and is drawn
   let tackMaterialLevel = null;
+  let halterMesh = null; // made when the halter shows for the first time (ensureHalter)
+  let halterOn = false; // the halter holds its geometry and is drawn
+  let halterMaterialLevel = null;
   let blanketMaterialLevel = null;
 
   // leg rigs in the local frames of spineFront / spineRear
@@ -338,6 +365,10 @@ export function createHorse(options = {}) {
   const earAnchor = new THREE.Object3D();
   earAnchor.name = 'horse-ear-anchor';
   B.head.add(earAnchor);
+  // the ring of the halter under the chin (lead rope), in the frame of the head bone
+  const halterRing = new THREE.Object3D();
+  halterRing.name = 'horse-halter-ring';
+  B.head.add(halterRing);
 
   // reins (dynamic, bit → hands or neck)
   let reins = withTack && !care ? createReins() : null;
@@ -354,6 +385,7 @@ export function createHorse(options = {}) {
   function placeAnchors() {
     const head = new THREE.Vector3(...profile.rest.head);
     earAnchor.position.copy(placed(EAR_ANCHOR()).sub(head));
+    halterRing.position.copy(placed(halterRingPoint()).sub(head));
     [1, -1].forEach((s, i) => {
       bitLocal[i].copy(placed(bitRingPoint(s))).sub(head);
       reinDrape(s).forEach(({ point, bone }, k) => {
@@ -384,6 +416,19 @@ export function createHorse(options = {}) {
     tack.bind(skeleton, bindMatrix);
   }
 
+  /** The same for the halter (its own material and dither). */
+  function applyHalter(geometry) {
+    if (geometry) {
+      swapGeometry(halterMesh, 'halter', () => buildHalterGeometry(skel.index, level, profile));
+    }
+    if (halterMaterialLevel !== level) {
+      release(halterMesh.material);
+      halterMesh.material = createVertexColorMaterial(level, 0.55, { fade: halterFade });
+      halterMaterialLevel = level;
+    }
+    halterMesh.bind(skeleton, bindMatrix);
+  }
+
   /** The same for the skinned blanket. */
   function applyBlanket(geometry) {
     if (geometry) {
@@ -407,6 +452,7 @@ export function createHorse(options = {}) {
     // Always bind with the rest-pose matrix: the object may have been moved since (quality change)
     body.bind(skeleton, bindMatrix);
     if (tack && tackOn) applyTack(geometry);
+    if (halterMesh && halterOn) applyHalter(geometry);
     if (blanketMesh && blanketSkinned) applyBlanket(geometry);
     materialLevel = level;
     const shadows = shadowsFor(level);
@@ -497,6 +543,7 @@ export function createHorse(options = {}) {
   const api = {
     object,
     earAnchor,
+    halterRing,
     onFootfall: null,
     rider,
     footfalls,
@@ -556,11 +603,30 @@ export function createHorse(options = {}) {
       blanketWanted = Boolean(on);
       refreshGear();
     },
-    /** 0..1: how much of saddle, bridle and reins is there (0 none; not a number is 0). */
-    setTack(t) {
+    /**
+     * 0..1: how much of saddle, bridle and reins is there (0 none; not a number is 0). With
+     * `bridle: false` the bridle and the reins stay away (the horse is led in the halter).
+     */
+    setTack(t, { bridle = true } = {}) {
       if (!care) return;
       tackT = unit(t);
+      bridleWanted = bridle !== false;
       refreshGear();
+    },
+    /** 0..1: how much of the halter is there (0 none; takes the geometry only when shown). */
+    setHalter(t) {
+      if (!care) return;
+      halterT = unit(t);
+      refreshGear();
+    },
+    /** What is set for the saddle gear and the halter, and the dither values that follow. */
+    gearState() {
+      return {
+        bridle: bridleWanted,
+        halter: halterT,
+        fade: fade.uFade.value,
+        bridleFade: fade.uBridle.value,
+      };
     },
     /** Starts the shine (again from the level it has); it runs with update(dt) until it ends. */
     shine() {
@@ -605,10 +671,12 @@ export function createHorse(options = {}) {
     },
     dispose() {
       // through `release`, so that objects of a lost context are not freed with GL calls
-      for (const part of ['body', 'tack', 'calm', 'blanket', 'calmBlanket']) dropGeometry(part);
+      for (const part of ['body', 'tack', 'calm', 'blanket', 'calmBlanket', 'halter'])
+        dropGeometry(part);
       release(emptyGeometry);
       release(body.material);
       release(tack?.material);
+      release(halterMesh?.material);
       release(calmMesh?.material);
       release(blanketMesh?.material);
       release(calmBlanketMesh?.material);
@@ -780,6 +848,14 @@ export function createHorse(options = {}) {
     rig.add(reins.mesh);
   }
 
+  /** The halter of the stable horse: its mesh, made when it is needed. */
+  function ensureHalter() {
+    if (halterMesh) return;
+    halterMesh = new THREE.SkinnedMesh(emptyGeometry, new THREE.MeshBasicMaterial());
+    halterMesh.name = 'horse-halter';
+    addToRig(halterMesh);
+  }
+
   function dropGeometry(part) {
     if (held[part]) cache.release(held[part]);
     held[part] = null;
@@ -806,10 +882,11 @@ export function createHorse(options = {}) {
    * of its level.
    */
   function applyGearShadows() {
+    if (halterMesh) halterMesh.castShadow = shadowsFor(level) && halterFade.uFade.value >= 1;
     if (!tack) return;
     const casts = shadowsFor(level) && (!care || fade.uFade.value >= 1);
     tack.castShadow = casts;
-    if (reins) reins.mesh.castShadow = casts;
+    if (reins) reins.mesh.castShadow = casts && bridleWanted;
   }
 
   /**
@@ -827,7 +904,6 @@ export function createHorse(options = {}) {
       tackOn = true;
       applyTack(true);
       tack.visible = true;
-      reins.mesh.visible = true;
       object.updateMatrixWorld(true);
       updateReins();
     } else if (!vis.tack && tackOn) {
@@ -838,7 +914,10 @@ export function createHorse(options = {}) {
       dropGeometry('tack');
     }
     fade.uFade.value = tackFade(tackT);
+    fade.uBridle.value = bridleWanted ? fade.uFade.value : 0;
     uniforms.uWraps.value = vis.tack ? fade.uFade.value : 0;
+    if (reins) reins.mesh.visible = tackOn && bridleWanted;
+    refreshHalter(calm);
     applyGearShadows();
 
     const wantSkinned = vis.blanket && !calm;
@@ -879,6 +958,24 @@ export function createHorse(options = {}) {
     }
   }
 
+  /** Shows the halter (t > 0, not in the calm tier) and holds its geometry only then. */
+  function refreshHalter(calm) {
+    halterFade.uFade.value = halterT;
+    halterFade.uBridle.value = halterT;
+    const want = halterT > 0 && !calm;
+    if (want && !halterOn) {
+      ensureHalter();
+      halterOn = true;
+      applyHalter(true);
+      halterMesh.visible = true;
+    } else if (!want && halterOn) {
+      halterOn = false;
+      halterMesh.visible = false;
+      halterMesh.geometry = emptyGeometry;
+      dropGeometry('halter');
+    }
+  }
+
   /** calm → full: at once, the animation goes on from the calm pose. */
   function leaveCalm() {
     calmMesh.visible = false;
@@ -894,7 +991,8 @@ export function createHorse(options = {}) {
   function setPartsVisible(visible) {
     body.visible = visible;
     if (tack) tack.visible = visible && tackOn;
-    if (reins) reins.mesh.visible = visible && tackOn;
+    if (reins) reins.mesh.visible = visible && tackOn && bridleWanted;
+    if (halterMesh) halterMesh.visible = visible && halterOn;
     if (rider) rider.object.visible = visible;
   }
 
@@ -946,6 +1044,7 @@ export function createHorse(options = {}) {
     bindMatrix.copy(body.matrixWorld);
     body.bind(skeleton, bindMatrix);
     tack?.bind(skeleton, bindMatrix);
+    halterMesh?.bind(skeleton, bindMatrix);
     blanketMesh?.bind(skeleton, bindMatrix);
     object.position.copy(saved[0]);
     object.rotation.copy(saved[1]);
@@ -1396,7 +1495,7 @@ export function createHorse(options = {}) {
 
   /** Bit → hands (or the neck without a rider): the reins follow the head and the rider. */
   function updateReins() {
-    if (!reins || !tackOn) return;
+    if (!reins || !tackOn || !bridleWanted) return;
     mInvRig.copy(rig.matrixWorld).invert();
     const handTargets = rider ? rider.hands : null;
     for (let s = 0; s < 2; s++) {

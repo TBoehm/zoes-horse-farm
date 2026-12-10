@@ -10,7 +10,7 @@
 // care: true })`, program keys `zhf-horse-coat-low-care` / `-std-care`) adds dirt per body spot,
 // sweat, wet fur and shine; every path of it is behind `if (value > 0.0)`, so zero values give the
 // pixels of the program without it. The saddle gear of a stable horse fades in with a dither
-// (`createVertexColorMaterial(level, roughness, { fade })`, keys `zhf-tack-fade-low` / `-std`).
+// (`createVertexColorMaterial(level, roughness, { fade })`, keys `zhf-tack-part-low` / `-std`).
 import * as THREE from 'three';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import {
@@ -447,9 +447,11 @@ vRest = aRest; vMat = aMat; vFace = aFace;`,
 }
 
 /**
- * Vertex-colour material (tack, rider, blanket). `fade` ({ uFade: { value } }) fades the mesh in
- * with an ordered 8 × 8 dither (pixels are thrown away, no transparency, so no sorting): at
- * uFade 1 it draws exactly like the material without it.
+ * Vertex-colour material (tack, rider, blanket, halter). `fade` ({ uFade, uBridle }: { value }) fades
+ * the mesh in with an ordered 8 x 8 dither (pixels are thrown away, no transparency, so no sorting):
+ * at 1 it draws exactly like the material without it. The vertex attribute `part` of the saddle gear
+ * picks the value of a pixel: 0 (saddle, girth, wraps, halter) fades with uFade, 1 (bridle) with
+ * uBridle, so the stable can show the saddle without the bridle (STA-028). One program for both.
  */
 export function createVertexColorMaterial(level, roughness = 0.6, { fade = null } = {}) {
   const mat =
@@ -459,15 +461,26 @@ export function createVertexColorMaterial(level, roughness = 0.6, { fade = null 
   if (fade) {
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uFade = fade.uFade;
+      shader.uniforms.uBridle = fade.uBridle;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nattribute float part;\nvarying float vPart;',
+        )
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vPart = part;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nuniform float uFade;\n${BAYER_GLSL}`)
+        .replace(
+          '#include <common>',
+          `#include <common>\nuniform float uFade;\nuniform float uBridle;\nvarying float vPart;\n${BAYER_GLSL}`,
+        )
         .replace(
           '#include <clipping_planes_fragment>',
           `#include <clipping_planes_fragment>
-  if (uFade < 1.0 && hzBayer(gl_FragCoord.xy) >= uFade) discard;`,
+  float hzGear = vPart > 0.5 ? uBridle : uFade;
+  if (hzGear < 1.0 && hzBayer(gl_FragCoord.xy) >= hzGear) discard;`,
         );
     };
-    mat.customProgramCacheKey = () => `zhf-tack-fade-${level === 'low' ? 'low' : 'std'}`;
+    mat.customProgramCacheKey = () => `zhf-tack-part-${level === 'low' ? 'low' : 'std'}`;
   }
   return mat;
 }

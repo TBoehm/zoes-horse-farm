@@ -67,6 +67,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 - Kein Parcours-Editor; der freie Modus hat eine feste Aufstellung.
 - Kein Sturz und kein Ausschluss.
 - Keine weiteren Hindernisarten (Mauer, Wassergraben) und kein Gelände außerhalb des Reitplatzes in dieser Version.
+  Ausnahme: Der Führweg vor dem Stall ist ein Teil des Stalls und kein Reitgelände; dort wird nur
+  geführt, nie geritten (Stall-Regel 38, [Pferdestall](../pferdestall/concept.md)).
 - Keine Gamepad-Steuerung in dieser Version.
 - Keine Hochformat-Darstellung auf Touch-Geräten.
 - Keine weiteren Spielbereiche wie Zucht oder Spielwährung; sie werden in eigenen Konzepten geplant.

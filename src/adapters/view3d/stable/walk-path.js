@@ -5,6 +5,9 @@
 //   washPlan(box, size, opts)      out of the box, to the wash bay (a veil hides the long way), the jet,
 //                                  back (again under a veil), into the box
 //   moveInPlan(box, size)          from the entrance of the aisle into the box
+//   outdoorTestPlan(size)          the test way of the yard (STA-028): from the entrance along the lane to
+//                                  the south point of the round, one lap clockwise and a quarter, then
+//                                  north to the gate; the stable never plays it (the test hook does)
 //   sampleWalk(plan, t)            { x, z, heading, speed, turnRate, gait } of horse.object at time t
 //   bodyCentre(sample, size)       the middle of the body (nose to tail) of a sample, { x, z }
 //   walkLead(box)                  +1 for the boxes 1 to 4 (the way goes towards +X), -1 for 5 to 8
@@ -28,7 +31,7 @@
 import { TUNING } from '../../../domain/sim/tuning.js';
 import { GRAZING } from '../horse/grazing-logic.js';
 import { profileFor } from '../horse/profile.js';
-import { STABLE_LAYOUT, boxLayout, checkBox, horsePlace } from './layout.js';
+import { STABLE_LAYOUT, YARD, boxLayout, checkBox, horsePlace } from './layout.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
 
 /** Speed of the led horse (m/s): the walking pace of the person at its head. */
@@ -648,4 +651,45 @@ export function moveInPlan(box, size) {
     pieces.push(...into.pieces(toStop));
   }
   return makePlan('moveIn', box, size, pieces, start, LEAD_SPEED, { lead: 1 });
+}
+
+/** The length of an arc of `turn` rad whose end points lie on a circle of radius `radius` (bisection). */
+function arcLengthForRadius(turn, radius) {
+  const radiusOf = (m) => {
+    const end = arcNodes(turn, m).at(-1);
+    return Math.hypot(end.x, end.z) / (2 * Math.sin(Math.abs(turn) / 2));
+  };
+  let lo = Math.abs(turn) * radius * 0.5;
+  let hi = Math.abs(turn) * radius * 2;
+  for (let i = 0; i < 60; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (radiusOf(mid) < radius) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** The arcs that one piece of the round has (an eighth of a turn each). */
+const ROUND_STEP = Math.PI / 4;
+/** Eighths of the way round: a lap and a quarter. */
+const ROUND_PIECES = 10;
+/** The pivot stops this far before the gate (m): the leader at the shoulder is ahead of it. */
+const GATE_STOP_BEFORE_M = 1.6;
+
+/**
+ * The test way of the yard (STA-028): from the entrance (x 0.5, the lane z = RUN_Z) straight to the
+ * south point of the round, one lap clockwise (to the right) and a quarter, then north on the gate path
+ * to the gate, ending at rest. The pivot goes on the circle of the round (YARD.ring.radius), the
+ * leader on the outside. A plan of kind 'outdoor' that only the test hook and the tests play.
+ */
+export function outdoorTestPlan(size) {
+  const radius = YARD.ring.radius;
+  const piece = arcLengthForRadius(-ROUND_STEP, radius);
+  const start = pivotOf({ x: 0.5, z: RUN_Z, h: -QUARTER }, size);
+  const lane = start.x - YARD.ring.x;
+  const toGate = YARD.ring.z - (YARD.gate.z + GATE_STOP_BEFORE_M);
+  const pieces = [{ walk: lane, turn: 0 }];
+  for (let i = 0; i < ROUND_PIECES; i += 1) pieces.push({ walk: piece, turn: -ROUND_STEP });
+  pieces.push({ walk: toGate, turn: 0 });
+  return makePlan('outdoor', 1, size, pieces, start, LEAD_SPEED, { lead: 1 });
 }

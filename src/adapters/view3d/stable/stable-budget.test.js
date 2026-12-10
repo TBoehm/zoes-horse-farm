@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { createGpuTracker } from '../../../../tests/support/gpu-tracker.js';
-import { sceneStats } from '../../../../tests/support/scene-stats.js';
+import { insideStats, outdoorStats, sceneStats } from '../../../../tests/support/scene-stats.js';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { createGpuEpoch, detachFromLostContext } from '../resilience.js';
 import { STABLE_SEED, createRng } from '../textures.js';
@@ -12,6 +12,7 @@ import { createWorld } from '../world.js';
 import { createStableScene } from './stable-scene.js';
 import {
   GEAR_ALLOWANCE,
+  LEAD_LOAD,
   SHADOW_TRIANGLES,
   STABLE_LIMITS,
   STABLE_STATIC_MB,
@@ -43,16 +44,24 @@ describe('limits', () => {
   it('holds the limits of the architecture per level and is frozen', () => {
     // STA-025a: the limits of the whole plan of STA-025a + STA-025b (before: 40000 / 20 / 5500,
     // 50000 / 24 / 8000, 110000 / 30 / 9000)
-    expect(STABLE_LIMITS.low).toEqual({ triangles: 42500, drawCalls: 22, staticTriangles: 8000 });
+    // STA-028 adds the yard (outdoorTriangles): its own budget, one draw call more in the limits
+    expect(STABLE_LIMITS.low).toEqual({
+      triangles: 42500,
+      drawCalls: 22,
+      staticTriangles: 8000,
+      outdoorTriangles: 3000,
+    });
     expect(STABLE_LIMITS.medium).toEqual({
       triangles: 51500,
       drawCalls: 26,
       staticTriangles: 9500,
+      outdoorTriangles: 4500,
     });
     expect(STABLE_LIMITS.high).toEqual({
       triangles: 110500,
       drawCalls: 30,
       staticTriangles: 9500,
+      outdoorTriangles: 7000,
     });
     expect(Object.isFrozen(STABLE_LIMITS)).toBe(true);
     expect(Object.isFrozen(STABLE_LIMITS.low)).toBe(true);
@@ -238,7 +247,7 @@ describe('horseLoad with the real gear (STA-024)', () => {
     let drawCalls = 0;
     const groups = new Map();
     for (const horse of horses) {
-      const counted = { ...horse, tack: horse.focus, blanket: true };
+      const counted = { ...horse, tack: horse.focus, blanket: true, halter: true };
       triangles += horseTriangles(counted) + SHADOW_TRIANGLES;
       drawCalls += horseDrawCalls(counted);
       groups.set(horse.size, [...(groups.get(horse.size) ?? []), counted]);
@@ -270,9 +279,12 @@ describe('horseLoad with the real gear (STA-024)', () => {
     const calm = { size: 'horse', tier: 'calm', detail: 'low', focus: false };
     const one = horseLoad([calm]).bytes;
     const eight = horseLoad(Array.from({ length: 8 }, () => calm)).bytes;
-    expect(eight).toBe(one);
+    expect(eight).toBe(one + 7 * HORSE_GEOMETRY.horse.halter.low.bytes);
+    // the shared geometry once, the halter of every horse of its own (STA-028)
     expect(one).toBe(
-      HORSE_GEOMETRY.horse.calmBody.low.bytes + HORSE_GEOMETRY.horse.calmBlanket.low.bytes,
+      HORSE_GEOMETRY.horse.calmBody.low.bytes +
+        HORSE_GEOMETRY.horse.calmBlanket.low.bytes +
+        HORSE_GEOMETRY.horse.halter.low.bytes,
     );
   });
 
@@ -324,9 +336,9 @@ describe('horseLoad with the real gear (STA-024)', () => {
 
   // eight boxes, horses and ponies mixed: allowance minus real gear (same for every focus box)
   it.each([
-    ['low', 1916, 0, 326208],
-    ['medium', 1980, 0, 326536],
-    ['high', 8360, 0, 832744],
+    ['low', 1916, 0, 239832],
+    ['medium', 1980, 0, 231264],
+    ['high', 8360, 0, 656208],
   ])(
     'the fixed allowance exceeds the real gear on %s by %i triangles, %i calls, %i bytes',
     (level, triangles, drawCalls, bytes) => {
@@ -582,14 +594,28 @@ describe('the real stable scene', () => {
     (_name, extra) => {
       for (const level of LEVELS) {
         const stable = build(level, extra(level));
-        expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(
+        expect(insideStats(stable.scene).triangles).toBeLessThanOrEqual(
           STABLE_LIMITS[level].staticTriangles,
         );
         startEffects(stable);
         run(stable, 0.2);
-        expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(
+        expect(insideStats(stable.scene).triangles).toBeLessThanOrEqual(
           STABLE_LIMITS[level].staticTriangles,
         );
+        stable.dispose();
+      }
+    },
+  );
+
+  it.each(ASSET_CASES)(
+    'keeps the yard in one draw call within its own triangle limit (%s)',
+    (_name, extra) => {
+      for (const level of LEVELS) {
+        const stable = build(level, extra(level));
+        const yard = outdoorStats(stable.scene);
+        expect(yard.calls, level).toBe(1);
+        expect(yard.triangles, level).toBeGreaterThan(0);
+        expect(yard.triangles, level).toBeLessThanOrEqual(STABLE_LIMITS[level].outdoorTriangles);
         stable.dispose();
       }
     },
@@ -725,13 +751,16 @@ describe('the veil of the runs (STA-013b)', () => {
       expect(closed).toBe(true);
       expect(veil.visible).toBe(true);
       tracker.compile(stable.compileRoot);
+      // the leader, her rope and the halter are compiled with the rest (compileRoot), the halter and
+      // the leader share the shader of the saddle gear: the wash adds no program (STA-028)
       expect(tracker.snapshot().programs).toBe(without);
       // the stable with its effects and the veil, plus what the budget plans for the eight horses
       const planned = horseLoad(
         stableHorses({ level, focusBox: 1, boxes: occupied('horse') }),
       ).drawCalls;
+      // the leader, her rope and the halter are in the picture of the wash (STA-028)
       expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(
-        STABLE_LIMITS[level].drawCalls + planned,
+        STABLE_LIMITS[level].drawCalls + planned + LEAD_LOAD[level].drawCalls,
       );
       stable.dispose();
     },
@@ -744,9 +773,9 @@ describe('the veil of the runs (STA-013b)', () => {
       rng: createRng(STABLE_SEED),
     });
     const veil = stable.scene.getObjectByName('stable-veil');
-    const before = sceneStats(stable.scene);
+    const before = insideStats(stable.scene);
     veil.visible = true;
-    const after = sceneStats(stable.scene);
+    const after = insideStats(stable.scene);
     expect(after.calls).toBe(before.calls + 1);
     expect(after.triangles).toBe(before.triangles + 2);
     stable.dispose();
@@ -800,7 +829,7 @@ describe('the real stable with eight horses (D5, D6)', () => {
             { blankets: true, saddle: true },
           ]) {
             const stable = standing(level, mix, { focus, ...options });
-            const triangles = sceneStats(stable.scene).triangles;
+            const triangles = insideStats(stable.scene).triangles;
             expect(
               triangles,
               `${level} ${mix} focus ${focus} ${JSON.stringify(options)}`,
@@ -828,7 +857,7 @@ describe('the real stable with eight horses (D5, D6)', () => {
           boxes: ALL_BOXES.map((box) => ({ box, size: MIX_SIZES[mix](box) })),
         });
         const planned = horseLoad(horses).triangles + STABLE_LIMITS[level].staticTriangles;
-        expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(planned);
+        expect(insideStats(stable.scene).triangles).toBeLessThanOrEqual(planned);
         stable.dispose();
       }
     },
@@ -878,4 +907,119 @@ describe('the real stable with eight horses (D5, D6)', () => {
       stable.dispose();
     }
   });
+});
+
+// the visible triangles and calls of the named objects (and their children)
+function sceneStatsOf(root, names) {
+  const total = { calls: 0, triangles: 0 };
+  root.traverse((o) => {
+    if (!names.includes(o.name)) return;
+    const stats = sceneStats(o);
+    total.calls += stats.calls;
+    total.triangles += stats.triangles;
+  });
+  return total;
+}
+
+describe('the led run (STA-028)', () => {
+  beforeAll(() => installFakeCanvas());
+
+  const renderer = () => ({
+    shadowMap: { enabled: true },
+    capabilities: { getMaxAnisotropy: () => 8 },
+    getSize: (v) => v.set(1280, 800),
+  });
+  const view = (box) => ({
+    box,
+    condition: null,
+    horse: {
+      box,
+      size: 'horse',
+      coat: 'bay',
+      marking: 'star',
+      open: ['hunger'],
+      spotDirt: Object.fromEntries(SPOTS.map((spot) => [spot, 0])),
+      boxState: 'clean',
+      blanket: true,
+    },
+  });
+  const LOOK = { size: 'horse', coat: 'bay', marking: 'star' };
+
+  it('holds the load of leader, halter and rope in a frozen table of three draw calls', () => {
+    expect(Object.isFrozen(LEAD_LOAD)).toBe(true);
+    for (const level of LEVELS) expect(LEAD_LOAD[level].drawCalls).toBe(3);
+    expect(LEAD_LOAD.low.triangles).toBeLessThan(LEAD_LOAD.medium.triangles);
+    expect(LEAD_LOAD.medium.triangles).toBeLessThan(LEAD_LOAD.high.triangles);
+  });
+
+  // The moment of the most load: the move-in outdoors, one horse, leader and rope in the picture and
+  // the picture inside behind the entrance, everything else of the stable hidden or far away.
+  it.each(LEVELS)(
+    'keeps leader, halter and rope within LEAD_LOAD and the picture within the limits on %s',
+    (level) => {
+      const stable = createStableScene(renderer(), {
+        quality: QUALITY_PRESETS[level],
+        rng: createRng(STABLE_SEED),
+      });
+      const camera = new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900);
+      stable.setRoster(ALL_BOXES.filter((b) => b !== 3).map(view));
+      stable.play('moveIn', 3, { appearance: LOOK });
+      let outdoorsSeen = false;
+      let ledSeen = false;
+      let peak = { calls: 0, triangles: 0 };
+      let lead = { calls: 0, triangles: 0 };
+      for (let i = 0; i < 2400 && stable.debugState().runPlaying; i += 1) {
+        stable.update(1 / 30, camera);
+        const state = stable.debugState();
+        if (!state.leader) continue;
+        ledSeen = true;
+        const all = sceneStats(stable.scene);
+        if (all.triangles > peak.triangles) peak = all;
+        if (state.camera.outdoors) outdoorsSeen = true;
+        const part = sceneStatsOf(stable.scene, ['stable-leader', 'stable-rope', 'horse-halter']);
+        if (part.triangles > lead.triangles) lead = part;
+      }
+      expect(ledSeen).toBe(true);
+      expect(outdoorsSeen).toBe(true);
+      expect(lead.triangles).toBeLessThanOrEqual(LEAD_LOAD[level].triangles);
+      expect(lead.calls).toBeLessThanOrEqual(LEAD_LOAD[level].drawCalls);
+      expect(peak.triangles).toBeLessThanOrEqual(STABLE_LIMITS[level].triangles);
+      // the eight horses of the stable are never all in the picture with the yard: the whole count
+      // stays below the limit of the stable with its eight horses and the led load
+      const horses = horseLoad(stableHorses({ level, focusBox: 3, boxes: occupied('horse') }));
+      expect(peak.calls).toBeLessThanOrEqual(
+        STABLE_LIMITS[level].drawCalls + horses.drawCalls + LEAD_LOAD[level].drawCalls,
+      );
+      stable.dispose();
+    },
+    60_000,
+  );
+
+  it.each(LEVELS)('counts the halter of every horse in the memory estimate on %s', (level) => {
+    const preset = QUALITY_PRESETS[level];
+    const horses = stableHorses({ level, boxes: occupied('horse'), focusBox: null });
+    const base = estimateStableMB(preset, {}, { horses: [] });
+    const withHorses = estimateStableMB(preset, {}, { horses });
+    const halters = horses.reduce(
+      (sum, h) => sum + HORSE_GEOMETRY.horse.halter[h.detail ?? 'low'].bytes,
+      0,
+    );
+    const noHalter = horseLoad(horses).bytes - halters;
+    expect(withHorses - base).toBeCloseTo((noHalter + halters) / MIB, 6);
+    expect(halters).toBeGreaterThan(0);
+  });
+
+  it.each(LEVELS)(
+    'keeps leader and rope in the scene from the start, hidden and compiled with it (%s)',
+    (level) => {
+      const stable = createStableScene(renderer(), {
+        quality: QUALITY_PRESETS[level],
+        rng: createRng(STABLE_SEED),
+      });
+      expect(stable.scene.getObjectByName('stable-leader').visible).toBe(false);
+      expect(stable.scene.getObjectByName('stable-rope').visible).toBe(false);
+      expect(outdoorStats(stable.scene).calls).toBe(1);
+      stable.dispose();
+    },
+  );
 });
