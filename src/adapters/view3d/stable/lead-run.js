@@ -4,6 +4,7 @@
 //                                   run lasts as long as the plan, the entry and the exit are part
 //                                   of it (rules 22 and 38: the durations stay)
 //     .entryS, .exitS               0: nothing is added before or after the plan
+//     .tailS                        seconds after the plan that she still walks out of the picture
 //     .comeS                        seconds at the start by which she is at her place by the horse (0
 //                                   without `entry`: she is there from the start)
 //     .goAt                         plan time at which she takes the halter off and goes
@@ -25,8 +26,17 @@ export const GO_S = 2.3;
 export const UNHALTER_S = 0.5;
 /** The points just in front of and behind the front wall of the box (m from the door plane). */
 const DOOR_MARGIN_M = 0.45;
-/** How far into the aisle she goes at the end (m from the door plane). */
-const AISLE_M = 1.0;
+/**
+ * Where she ends: out of the picture of the aisle camera (a person near the door is in it, see
+ * lead-run.test.js): this far to the side (towards the middle of the aisle) and into the aisle (m).
+ */
+const AISLE_SIDE_M = 2.2;
+const AISLE_M = 1.8;
+/**
+ * Seconds after the end of the plan that she still walks out of the picture (sequences.js: the run
+ * itself ends with the plan, she cannot leave the box before the horse has passed her).
+ */
+const TAIL_S = 1.8;
 
 export function leadRun(plan, box, { entry = false } = {}) {
   const size = plan.size;
@@ -34,13 +44,14 @@ export function leadRun(plan, box, { entry = false } = {}) {
   const cx = boxLayout(box).center.x;
   const out = { x: cx, z: DOOR_MARGIN_M };
   const inn = { x: cx, z: -DOOR_MARGIN_M };
-  const aisle = { x: cx, z: AISLE_M };
+  const side = cx < 14 ? 1 : -1;
+  const aisle = { x: cx + side * AISLE_SIDE_M, z: AISLE_M };
   const goS = Math.min(GO_S, plan.duration / 2);
   const goAt = plan.duration - goS;
   const leaveAt = goAt + Math.min(UNHALTER_S, goS / 2);
   // the wash: she is in the door at the start and walks to her place at the horse; at the end she
   // goes through the door (the follower of the track keeps her out of the body of the horse)
-  const track = leaderTrack((t) => sampleWalk(plan, t), plan.duration, size, door, {
+  const track = leaderTrack((t) => sampleWalk(plan, t), plan.duration + TAIL_S, size, door, {
     start: entry ? out : null,
     leave: { at: leaveAt, via: [inn, out, aisle] },
   });
@@ -55,6 +66,7 @@ export function leadRun(plan, box, { entry = false } = {}) {
   return {
     entryS: 0,
     exitS: 0,
+    tailS: TAIL_S,
     comeS: entry ? Math.min(COME_S, plan.duration / 2) : 0,
     goAt,
     ropeOffAt: leaveAt,

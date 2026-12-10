@@ -1050,6 +1050,9 @@ describe('wash with a leader (STA-028)', () => {
         expect(Math.abs(took - plan.duration), `${size} box ${box}`).toBeLessThanOrEqual(2 * FRAME);
         expect(plan.duration).toBeLessThanOrEqual(15 + 1e-9);
         await expect(handle.done).resolves.toEqual({ cancelled: false });
+        // the run has ended with its plan; she walks on out of the picture, then she is gone
+        expect(r.calls('leader').at(-1).args[0]).not.toBeNull();
+        for (let t = 0; t < 2.5; t += FRAME) r.step();
         expect(r.calls('leader').at(-1).args).toEqual([null]);
       }
     }
@@ -1162,8 +1165,19 @@ describe('moveIn with a leader (STA-028)', () => {
     expect(run.exitS).toBe(0);
     expect(r.calls('halter').at(-1).args).toEqual([2, 0]);
     await expect(handle.done).resolves.toEqual({ cancelled: false });
+    expect(r.calls('leader').at(-1).args[0]).not.toBeNull();
+    for (let t = 0; t < 2.5; t += FRAME) r.step();
     expect(r.calls('leader').at(-1).args).toEqual([null]);
     expect(r.calls('rope').at(-1).args).toEqual([false]);
+  });
+
+  it('ends her walk out at once when the stable settles', () => {
+    const r = walk();
+    r.seq.play('moveIn', 2, { appearance: APPEARANCE });
+    r.runOut();
+    expect(r.calls('leader').at(-1).args[0]).not.toBeNull();
+    r.seq.settle();
+    expect(r.calls('leader').at(-1).args).toEqual([null]);
   });
 
   it('starts outside, goes in through the entrance and the camera goes with it through the opening', () => {

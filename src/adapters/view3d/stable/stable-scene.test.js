@@ -2486,6 +2486,8 @@ describe('horses, camera and sequences (STA-013a)', () => {
       }
       await expect(run.done).resolves.toEqual({ cancelled: false });
       expect(seen).toEqual({ leader: true, rope: true, outdoors: true, alone: true, halter: 1 });
+      // she walks on out of the picture after the run, then she is gone
+      for (let i = 0; i < 300 && stable.debugState().leader; i += 1) stable.update(1 / 60, camera);
       const after = stable.debugState();
       expect(after.leader).toBeNull();
       expect(after.horses[2].halter).toBe(0);

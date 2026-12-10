@@ -159,6 +159,22 @@ export function createSequences({
   reducedMotion = () => false,
 }) {
   let run = null; // { kind, box, s, resolve, ... }
+  // The leader still walks out of the picture after a led run has ended (she cannot leave the box
+  // before the horse has passed her, and the run keeps the time of its plan): { led, s } or null.
+  // It changes nothing in the stable, and the next run, settle() or a cancel ends it at once.
+  let tail = null;
+  function dropTail() {
+    if (!tail) return;
+    tail = null;
+    leader(null);
+  }
+  function stepTail(dt) {
+    if (!tail) return;
+    tail.s += dt;
+    const end = tail.plan.duration + tail.led.tailS;
+    if (tail.s >= end) dropTail();
+    else leader(tail.led.at(tail.s));
+  }
   const wet = new Map(); // box → wetness given to the horse
 
   const putWet = (box, value) => {
@@ -309,7 +325,8 @@ export function createSequences({
     clearWater();
     veil(0);
     if (r.led) {
-      leader(null);
+      if (!cancelled && r.led.tailS > 0) tail = { led: r.led, plan: r.plan, s: r.plan.duration };
+      else leader(null);
       halter(box, 0);
       rope(false);
     }
@@ -466,6 +483,7 @@ export function createSequences({
         if (!validAppearance(opts?.appearance)) throw new Error('moveIn needs a valid appearance');
       } else if (!horse(box)) throw new Error(`Box ${box} has no horse`);
       if (run) throw new Error('Another sequence is playing');
+      dropTail();
       if (kind !== 'saddleUp') return playWalk(kind, box, opts ?? {});
       let resolve;
       const done = new Promise((r) => {
@@ -485,6 +503,7 @@ export function createSequences({
     update(dt) {
       const step = Math.max(0, dt);
       dry(step);
+      stepTail(step);
       if (!run) return;
       run.s += step;
       if (run.kind !== 'saddleUp') {
@@ -506,6 +525,7 @@ export function createSequences({
       }
     },
     settle() {
+      dropTail();
       if (!run) return;
       if (run.kind !== 'saddleUp') {
         endWalk(run, true);

@@ -59,7 +59,7 @@ const DOOR_LOOK_S = 1.4;
 const DOOR_RATE = 0.8;
 const TRACK_DT = 1 / 60;
 /** The fastest that she walks in her track (m/s) and how hard she hurries after her place (1/s). */
-export const TRACK_MAX_SPEED = 2.3;
+export const TRACK_MAX_SPEED = 1.9;
 const TRACK_PULL = 6;
 /** A jump of the horse of more than this (m) in one step is a cut: she goes with it. */
 const CUT_M = 0.3;

@@ -120,11 +120,15 @@ Regeln für den Außenbereich (reine Tests in `layout.test.js` / `outdoor-plan.t
 - Ein- und Austritt (Entscheidung 2026-12-10): Der Lauf dauert genau so lang wie der Plan, Ein- und
   Austritt liegen darin (Regeln 22 und 38: die Dauern bleiben). Beim Abspritzen steht die Führerin
   zu Beginn in der Tür und geht in etwa 1,5 s (`COME_S`) an die linke Schulter; in den letzten
-  2,3 s (`GO_S`) nimmt sie 0,5 s lang das Halfter ab, geht dann durch die Tür und einen Meter in
-  die Gasse; sie geht dabei höchstens mit 2,3 m/s (`TRACK_MAX_SPEED`) und hält sich außerhalb des
-  Pferdes (`leaderTrack` mit Folge-Zustand). Beim Einzug geht sie von Anfang an mit. Am Ende wird
-  sie unsichtbar, sobald ihr Hüllkörper außerhalb des Bildes der Zielpose der Kamera liegt oder
-  die Front sie verdeckt (Test mit `projectToView`). Beim Führen zum Reitplatz endet der Plan am Tor.
+  2,3 s (`GO_S`) nimmt sie 0,5 s lang das Halfter ab und geht dann durch die Tür; sie geht dabei
+  höchstens mit 1,9 m/s (`TRACK_MAX_SPEED`) und hält sich außerhalb des Pferdes (`leaderTrack` mit
+  Folge-Zustand). Beim Einzug geht sie von Anfang an mit. Sie kann die Box erst verlassen, wenn
+  das Pferd an ihr vorbei ist; der Lauf endet deshalb mit dem Plan (Zeit, `done`, Zustand), und
+  sie geht noch `tailS` (1,8 s) weiter aus dem Bild (`sequences.js`, `stepTail`; `settle()`, ein
+  Abbruch und der nächste Lauf beenden das sofort) und wird unsichtbar erst, wenn ihr Hüllkörper
+  außerhalb des Bildes der Zielpose der Kamera liegt (Test mit `projectToView`: `lead-run.test.js`,
+  „is outside the picture of the camera that the run ends in", alle Boxen, Pferd und Pony, Einzug
+  mit `aisleShot`, Abspritzen mit `closeShot`). Beim Führen zum Reitplatz endet der Plan am Tor.
 
 ## Halfter und Führstrick (STA-028)
 
@@ -388,8 +392,9 @@ zusätzliche Programm gegenüber STA-025a gehört zur Figur der Führerin (`zhf-
 Skinning); `compileRoot` übersetzt es und den Strick beim Aufbau des Stalls mit, damit der erste
 geführte Lauf nicht stockt. Die Grenzen in `stable-harness.spec.js` (`SHOT_PROGRAMS`) und
 `stable-assets.spec.js` (`LEAD_PROGRAMS`) steigen deshalb um eines; `stable-lead.spec.js` liest
-Programme und Draw Calls während eines echten geführten Laufs aus `renderer.info` und prüft sie gegen
-diese Grenzen.
+Programme und Draw Calls während eines echten geführten Laufs aus `renderer.info`; die Programme
+prüft es gegen `RUN_PROGRAMS` = 17 (low). Gemessen mit acht Pferden auf low: 16 Programme vor dem
+Lauf, 17 im Lauf mit Führen (dazu kommt der Schleier der Blenden).
 
 Prüf-Seite (Entscheidung 2026-12-10): Bild A der festen Kameras (`staticTriangles`) zeigt den Stall
 drinnen; der Hof (`stable-outdoor`) ist in Phase `bare` ausgeblendet und wird in den übrigen Phasen

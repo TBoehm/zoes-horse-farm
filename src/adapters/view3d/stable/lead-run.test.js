@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
 import { LEADER_RADIUS, TRACK_MAX_SPEED } from './lead-figure.js';
-import { boxLayout } from './layout.js';
+import { STABLE_LAYOUT, boxLayout } from './layout.js';
+import { TEST_RECTS, aisleShot, closeShot, projectToView } from './stable-camera.js';
 import { COME_S, GO_S, leadRun } from './lead-run.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
 import { moveInPlan, sampleWalk, washPlan } from './walk-path.js';
@@ -99,13 +100,60 @@ describe('leadRun', () => {
     }
   });
 
-  it('is out of the door, in the aisle in front of it, at the end of the run', () => {
+  it('is through the door at the end of the run (and then walks out of the picture)', () => {
     for (const size of SIZES) {
       for (const box of BOXES) {
         for (const [plan, entry] of runsOf(box, size)) {
           const end = leadRun(plan, box, { entry }).at(plan.duration);
-          expect(end.z).toBeGreaterThan(0.6);
-          expect(Math.abs(end.x - boxLayout(box).center.x)).toBeLessThan(0.55);
+          expect(end.z).toBeGreaterThan(0.4);
+        }
+      }
+    }
+  });
+
+  // She may vanish at the end of the run (the figure is hidden then) only where nobody sees it: outside
+  // the picture of the camera that the run ends in, as projectToView puts it (STA-028 mini-spec).
+  it('is outside the picture of the camera that the run ends in, for every box, horse and pony', () => {
+    const inPicture = (pose, view, at) =>
+      [0, 0.5, 1.0, 1.75].some((y) =>
+        [
+          [0, 0],
+          [0.2, 0],
+          [-0.2, 0],
+          [0, 0.2],
+          [0, -0.2],
+        ].some(([dx, dz]) => {
+          const p = projectToView(pose, { x: at.x + dx, y, z: at.z + dz }, view);
+          return (
+            p !== null && p.x >= 0 && p.x <= view.viewWidth && p.y >= 0 && p.y <= view.viewHeight
+          );
+        }),
+      );
+    for (const size of SIZES) {
+      for (const box of BOXES) {
+        for (const [plan, entry, pose, views] of [
+          [moveInPlan(box, size), false, aisleShot(STABLE_LAYOUT, box), TEST_RECTS],
+          [
+            washPlan(box, size),
+            true,
+            closeShot(STABLE_LAYOUT, box, size, TEST_RECTS[1]),
+            [TEST_RECTS[1]],
+          ],
+          [
+            washPlan(box, size),
+            true,
+            closeShot(STABLE_LAYOUT, box, size, TEST_RECTS[4]),
+            [TEST_RECTS[4]],
+          ],
+        ]) {
+          const run = leadRun(plan, box, { entry });
+          const end = run.at(plan.duration + run.tailS);
+          for (const rect of views) {
+            expect(
+              inPicture(pose, rect, end),
+              `${size} ${plan.kind} box ${box} view ${rect.viewWidth}x${rect.viewHeight}`,
+            ).toBe(false);
+          }
         }
       }
     }

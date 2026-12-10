@@ -136,7 +136,7 @@ function expectRunInBudget(state, level) {
   // The stable has 12 programs before STA-025a (stable-harness.spec.js counts them in the picture
   // without horses) and the leader adds one. In a run with eight horses the app counts more: the horse
   // coats and their care variant, the horse shadow spot, the veil of the cuts and the water; measured
-  // 17 on low in the wash (16 in a dry walk, where the veil of the cuts is not drawn yet).
+  // 17 on low in the runs that this spec plays (16 before the first run, then the veil of the cuts).
   expect(run.programs, 'shader programs of the run').toBeGreaterThan(0);
   expect(run.programs, 'shader programs of the run').toBeLessThanOrEqual(RUN_PROGRAMS[level]);
 }
