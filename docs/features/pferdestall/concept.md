@@ -1,6 +1,6 @@
 # Pferdestall (Konzept)
 
-Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+Status: freigegeben · Stand: 2026-12-10 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
 
 Änderungen nach der Freigabe vom 2026-12-05:
 
@@ -21,6 +21,54 @@ Status: freigegeben · Stand: 2026-12-06 · Plattform: Web (statisch, Browser au
   Koordinator-Entscheid vom 2026-12-06 (Empfehlung übernommen, vom User jederzeit änderbar); das
   Zeichen am Menüeintrag wird nicht in Release 2 vorgezogen. Sonst sind die
   Regeln unverändert.
+- 2026-12-10: Führen, Führweg und Fertigmachen (Wünsche von Zoe: „Trockenführen … das Pferd wird
+  von dem Reiter geführt, also die Bodenarbeit … dafür brauchst du natürlich auch ein Gelände" und
+  „aus dem Stall heraus, wenn es zum Reiten geht, … das Halfter anlegen … den Sattel aufsatteln und
+  dann das Pferd … vom Stall zum Reitplatz führen"). Neu sind die Regeln 38 (Führen und Führweg)
+  und 39 (Fertigmachen und zum Reitplatz führen); geändert sind die Regeln 4, 6, 8, 9, 10, 12, 20, 22, 26,
+  28, 30, 32, 36 und 37, die Nicht-Ziele zu Satteln, Herumlaufen, Weide und Mini-Spielen, die
+  Begriffe, die Grenzfälle und die Plattform-Ausprägungen; der Abschnitt „Recherche" belegt die
+  Praxis. Alle Entscheidungen dieser Änderung stammen vom Koordinator am 2026-12-10 (Entscheidung
+  (Empfehlung übernommen), vom User jederzeit änderbar):
+  - Die Reiterin (dieselbe Figur wie beim Reiten, zu Fuß) führt das Pferd von links an der
+    Schulter am Halfter mit Führstrick, wie im echten Stall.
+  - Trockenführen geht hinaus auf den Führweg (eine Runde) und zurück in die Box; Richtwert
+    20 Sekunden statt 10–15, weil der Weg nach draußen länger ist; die Decke bleibt dabei auf.
+  - Die Reiterin führt auch beim Abspritzen und beim Einzug: Ein Pferd, das allein durch den Stall
+    geht, passt nicht mehr zum Führen.
+  - Der Führweg ist ein Weg auf dem Hof, keine Weide und kein Reitgelände; vom Reitplatz ist dort
+    nur das Tor zu sehen.
+  - Kamera draußen von schräg vorn auf der Seite der Reiterin, damit Pferd und Reiterin zu sehen
+    sind.
+  - Die Wahl „Freier Modus"/„Parcours" bleibt direkt nach „Reiten" (vor dem Fertigmachen): Das
+    Kind entscheidet einmal, danach läuft alles ohne Unterbrechung bis zum Reitplatz; die Rückwege
+    aus Regel 28 bleiben.
+  - Fertigmachen besteht aus Halfter und Sattel (mit Satteldecke, Gurt automatisch); die Trense
+    legt das Spiel am Tor selbst an, so wie im echten Stall oft erst vor dem Aufsteigen getrenst
+    wird. Vorgeschlagen ist zuerst das Halfter, die andere Reihenfolge ist erlaubt.
+  - Das Führen zum Reitplatz beginnt von selbst, sobald beides angelegt ist; ein Tipp oder
+    „Weiter" überspringt es; Aufsteigen ist eine kurze Blende am Tor.
+  - Über das Hauptmenü ändert sich nichts (kein Fertigmachen, kein Führen); Fertigmachen ist keine
+    Pflege.
+  - Halfter und Sattel werden nicht gespeichert; nach dem Ritt wird das Pferd nicht zurückgeführt.
+  - Nach dem Konzept-Review (Runde 1, 2026-12-10): Das Fertigmachen verhält sich wie eine Auswahl
+    (Halfter, Sattel und „Zurück" ersetzen die sieben Buttons, die Pfeile und den ?-Button), weil
+    Regel 28 es schon wie eine Auswahl verlässt und bei 568 × 320 das ganze Pferd frei bleiben
+    muss. Der Einzug behält seinen Weg und seine Dauer (vom Eingang der Stallgasse in die Box);
+    neu ist nur, dass die Reiterin das Pferd am Halfter hereinführt, damit mehrere Einzüge
+    nacheinander nicht länger dauern. Es gibt keine neuen Geräusche: Auch auf dem Hof läuft die
+    Stall-Atmosphäre, das Pferd schnaubt beim Anlegen (Regel 34).
+  - Nach dem Konzept-Review (Runde 2, 2026-12-10): Ein Tipp ins Bild überspringt das Führen zum
+    Reitplatz erst, wenn er nach einer kurzen Sperrzeit nach dem Start beginnt (Spielwert,
+    Richtwert 1 Sekunde), damit Zoe den gewünschten Weg nicht durch Nachtippen beim Anlegen
+    verliert; „Weiter" wirkt sofort. Nach dem Anlegen eines Teils ist wieder die Hand gewählt; ein
+    angelegtes Teil lässt sich weder antippen noch ziehen. Die Wartesekunde vor dem Führen gehört
+    schon zum Führen, die Blende am Tor ist nicht mehr abbrechbar. Der Merker der Stall-Tipps wird
+    nicht zurückgesetzt: Der hervorgehobene Halfter-Button führt durch das Fertigmachen.
+  - Nach dem Konzept-Review (Runde 3, 2026-12-10): Die Wiese am Führweg bleibt, aber ohne
+    Koppel-Merkmale (Ausnahme in Regel 4), damit der Hof wie ein echter Hof aussieht und trotzdem
+    keine Weide andeutet. Beim Einzug geht die Reiterin vom Eingang der Stallgasse an mit. Ein
+    Verlust der 3D-Darstellung in der Blende am Tor gilt als Verlust beim Laden des Reitplatzes.
 
 ## Ziel
 
@@ -53,6 +101,10 @@ Abzeichen).
 | Extras          | Hafer, Karotte und Apfel: Futter, das kein Bedürfnis stillt und je Pferd begrenzt ist (Regel 18).                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Pflege-Aktion   | Eine Handlung im Stall: füttern, tränken, ein Putzwerkzeug benutzen, streicheln, ausmisten, einstreuen, trockenführen, abspritzen, Decke auflegen oder abnehmen.                                                                                                                                                                                                                                                                                                                                                           |
 | Versorgt        | Übergang eines Pferdes von „hat offene Bedürfnisse" zu „hat keine offenen Bedürfnisse".                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Reiterin        | Die Reiter-Figur des Springreiten-Trainers („Reiter"); beim Führen geht sie zu Fuß (Regel 38). |
+| Führen          | Die Reiterin geht zu Fuß links neben dem Pferd und führt es am Halfter mit dem Führstrick (Regel 38). |
+| Führweg         | Fester, ebener Weg im Freien auf dem Hof vor dem Stall: eine kurze Runde und der Weg zum Tor des Reitplatzes (Regel 38). Keine Weide. |
+| Fertigmachen    | Halfter und Sattel anlegen, bevor das Kind das Pferd aus dem Stall zum Reitplatz führt (Regel 39); keine Pflege-Aktion. |
 | Einzug          | Moment, in dem ein neues Pferd seine Box bezieht.                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 ## Nicht-Ziele
@@ -69,10 +121,19 @@ Abzeichen).
 - Keine Zucht, keine Fohlen, kein Altern.
 - Kein schädliches Futter zum Auswählen (Brot, Schokolade, Rasenschnitt); es wird auch kein
   „Fehler-Füttern" gespielt.
-- Keine Pflicht-Pflege vor dem Reiten; Satteln geschieht automatisch.
-- Kein Herumlaufen im Stall mit der Reit-Steuerung.
-- Kein Weide-/Koppelbereich, kein Hufschmied, kein Tierarzt in dieser Version.
-- Abspritzen und Trockenführen sind keine Mini-Spiele (sie laufen von selbst ab).
+- Keine Pflicht-Pflege vor dem Reiten. Fertigmachen (Halfter und Sattel, Regel 39) gibt es nur auf
+  dem Weg aus dem Stall; es ist keine Pflege, erfüllt kein Bedürfnis und hängt nicht vom Zustand
+  des Pferdes ab. Über das Hauptmenü geht es ohne Fertigmachen und ohne Führen los (Regel 30); die
+  Trense legt das Spiel immer selbst an.
+- Kein Herumlaufen im Stall oder auf dem Hof mit der Reit-Steuerung; Reiterin und Pferd gehen beim
+  Führen von selbst (Regel 38).
+- Kein Weide-/Koppelbereich, kein Hufschmied, kein Tierarzt in dieser Version. Der Führweg
+  (Regel 38) ist ein Weg auf dem Hof, keine Weide und kein Reitgelände: Dort grasen keine Pferde,
+  kein Pferd wird losgelassen, und das Kind betritt ihn nicht frei.
+- Abspritzen, Trockenführen und das Führen zum Reitplatz sind keine Mini-Spiele (sie laufen von
+  selbst ab); Fertigmachen ist je Teil eine einzige Aktion.
+- Kein Zurückführen vom Reitplatz in den Stall; nach dem Ritt steht das Pferd ohne Sattel in seiner
+  Box (Regel 28).
 
 ## Regeln
 
@@ -93,7 +154,10 @@ Abzeichen).
    draußen, an jeder Box ein Namensschild). Diese Ausstattung ist Dekoration: Sie reagiert nicht auf
    Antippen und ist an belegten und freien Boxen gleich. Sie deutet keine Funktionen an, die es im
    Spiel nicht gibt (z. B. Weide, Tierarzt, Hufschmied), und zeigt in und an den Boxen nichts, was
-   wie Futter, Wasser, eine Decke, Sattelzeug oder Pflegezeug aussieht.
+   wie Futter, Wasser, eine Decke, Sattelzeug oder Pflegezeug aussieht. Vor dem Eingang liegt der
+   Hof mit dem Führweg (Regel 38); er gehört zum Stall und ist durch den Eingang zu sehen. Die
+   Wiese hinter dem Holzzaun am Führweg ist erlaubt, solange sie nichts von einer Koppel hat: kein
+   Tor in die Wiese, keine Tränke, kein Unterstand, keine Pferde darauf.
    Das Kind bewegt sich nicht selbst durch den Stall. Es gibt zwei Ansichten:
    - Gasse: Die Kamera steht vor einer Box. Zwei Pfeil-Buttons (am PC auch die Pfeiltasten) lassen
      sie zur Nachbarbox gleiten, auch zu freien Boxen. An Box 1 und Box 8 endet die Reihe; der Pfeil
@@ -111,7 +175,7 @@ Abzeichen).
    frei zu sehen sind), seinen Namen, seine offenen Bedürfnisse
    als Symbole und sieben große Symbol-Buttons: Füttern, Putzen, Streicheln, Box, Nach dem Ritt,
    Aussehen/Name, Reiten. Alle sieben sind in der Nahansicht immer vorhanden, unabhängig von offenen
-   Bedürfnissen. Füttern, Putzen, Box und Nach dem Ritt öffnen je eine Auswahl ihrer Futter,
+   Bedürfnissen; nur eine offene Auswahl, das Fertigmachen und das Führen zum Reitplatz (Regel 39) ersetzen sie. Füttern, Putzen, Box und Nach dem Ritt öffnen je eine Auswahl ihrer Futter,
    Werkzeuge bzw. Aktionen (Regeln 18, 19, 21, 22). Eine offene Auswahl ersetzt die sieben Buttons,
    die Pfeile und den ?-Button durch ihre eigenen Buttons, bis sie mit „Zurück" geschlossen wird; es ist immer
    höchstens eine Auswahl offen. Das Öffnen einer Auswahl wählt noch nichts; erst ein Tipp auf ein
@@ -135,9 +199,10 @@ Abzeichen).
    ist (Regel 24), findet der Einzug statt, sobald es mit „Zurück" aus der Nahansicht in die Gasse
    wechselt; danach steht die Kamera in der Gasse vor der Box des eingezogenen Pferdes (bei
    mehreren: des zuletzt eingezogenen). Der Wechsel zum Nachbarpferd, eine Auswahl, „Aussehen/Name"
-   und „Reiten" lösen keinen Einzug aus; verlässt das Kind den Stall über die Wahl nach „Reiten"
-   (Regel 28), findet der Einzug beim nächsten Öffnen des Stalls statt. „Zurück" aus der Wahl selbst
-   ist kein Öffnen des Stalls (das Kind hat ihn nicht verlassen).
+   und „Reiten" lösen keinen Einzug aus, ebenso Fertigmachen und Führen (Regel 39); verlässt das
+   Kind den Stall über das Tor des Reitplatzes (Regel 28), findet der Einzug beim nächsten Öffnen
+   des Stalls statt. „Zurück" aus der Wahl, aus dem Fertigmachen und aus dem Führen ist kein Öffnen
+   des Stalls (das Kind hat ihn nicht verlassen).
 
 9. Leistung: Der Stall MUSS die beim Reiten erreichte bzw. eingestellte Grafikstufe nutzen; die
    Automatik misst im Stall nicht und stuft dort nicht um (Regel 4 des Springreiten-Trainers misst
@@ -146,7 +211,8 @@ Abzeichen).
    bzw. dessen Nahansicht offen ist, voll dargestellt und animiert sein; die übrigen MÜSSEN ruhig und
    vereinfacht dargestellt werden. Stall und Reitplatz DÜRFEN nie gleichzeitig im
    Grafikspeicher liegen: Beim Wechsel MUSS die eine Szene freigegeben sein, bevor die andere
-   aufgebaut wird. Die Speicher-Abschätzung der Grafikstufen (Regel 4 des Springreiten-Trainers)
+   aufgebaut wird. Hof und Führweg (Regel 38) gehören zum Stall: Für sie gelten Speicher und
+   Bildrate des Stalls, auch während des Führens. Die Speicher-Abschätzung der Grafikstufen (Regel 4 des Springreiten-Trainers)
    MUSS für den Stall genauso gelten wie für den Reitplatz: Auf jeder Stufe DARF der Stall nicht
    mehr Grafikspeicher brauchen als der Reitplatz auf dieser Stufe. Auf der beim Reiten automatisch erreichten Stufe MÜSSEN auch im Stall im Mittel
    mindestens 50 fps erreicht werden (wie Regel 3 des Springreiten-Trainers). Ist die
@@ -156,7 +222,11 @@ Abzeichen).
     Seite neu" mit Button, wie im Pausemenü beim Reiten); nach der Wiederherstellung MUSS der Stall
     im selben Zustand weiter bedienbar sein. Ein laufendes Trockenführen oder Abspritzen endet bei
     einem Verlust wie mit „Zurück" (Regel 22); ein laufender Einzug gilt als abgeschlossen
-    (Regel 26). Die Folgen für die Grafikstufe sind dieselben wie in
+    (Regel 26). Beim Fertigmachen bleiben angelegte Teile nach der Wiederherstellung angelegt; ein
+    laufendes Führen zum Reitplatz gilt bei einem Verlust als beendet wie mit „Weiter": Nach der
+    Wiederherstellung geht es zum Reitplatz bzw. zur Parcours-Auswahl (Regel 39). Während der Blende
+    am Tor gilt ein Verlust als Verlust beim Laden des Reitplatzes (Regel 4 des
+    Springreiten-Trainers); danach beginnt der gewählte Modus. Die Folgen für die Grafikstufe sind dieselben wie in
     Regel 4 des Springreiten-Trainers.
 
 ### Aussehen und Ponys
@@ -171,7 +241,8 @@ Abzeichen).
     kräftigerer Rumpf; die Körperlänge darf
     1,0–1,1 × Widerristhöhe betragen. Die übrigen Körperbau-Regeln für das Pferd (Regel 24 des
     Springreiten-Trainers: Kruppenhöhe, Hinterhand, Sitzbeinhöcker, Lot, Beckenbewegung) gelten
-    unverändert. Sattel und Kamera MÜSSEN zur Größe passen. Der Reiter bleibt gleich groß und sitzt
+    unverändert. Sattel, Halfter und Kamera MÜSSEN zur Größe passen. Die Reiterin bleibt gleich groß
+    (auch zu Fuß beim Führen) und sitzt
     auf dem Pony entsprechend tiefer. Abstände, die von der sichtbaren Länge des Pferdes abhängen
     (Stopp am Zaun, Rückwärtsrichten an Hindernissen und Zaun), MÜSSEN zum Körper des Ponys passen:
     Beim Rückwärtsrichten folgen sie seiner kürzeren Länge. Beim Stopp vorn MUSS der Abstand so
@@ -241,7 +312,8 @@ Abzeichen).
     die Stelle oder Antippen der Stelle, solange die Hand gewählt ist, oder durch einen Tipp auf den
     Button „Streicheln" (das Spiel streichelt dann selbst am Hals). Das Pferd reagiert (Schnauben,
     Ohren entspannt, stupst mit der Nase). In der Nahansicht ist immer genau eines gewählt: die
-    Hand, ein Werkzeug oder ein Futter. Die Hand ist gewählt, wenn die Nahansicht geöffnet wird,
+    Hand, ein Werkzeug oder ein Futter, beim Fertigmachen die Hand, das Halfter oder der Sattel
+    (Regel 39). Die Hand ist gewählt, wenn die Nahansicht geöffnet wird,
     wenn eine Auswahl geöffnet wird (bis das Kind dort etwas wählt) und wenn eine Auswahl
     geschlossen wird.
 21. Box: Das Kind MUSS die Box ausmisten (Mistgabel) und danach frisch einstreuen können. Eine Box
@@ -252,10 +324,12 @@ Abzeichen).
     dass jetzt frisches Stroh fehlt, ohne Änderung. Eine Box wird nur nach Regel 14 schmutzig.
 22. Nach dem Ritt: Das Kind MUSS das Pferd trockenführen oder abspritzen können; beides ist
     gleichwertig und erfüllt das Bedürfnis „verschwitzt". Beides startet mit einem Tipp und läuft
-    dann von selbst ab (Dauer ist ein Spielwert, Richtwert 10–15 Sekunden): Beim Trockenführen geht
-    das Pferd im Schritt mit der Kamera durch die Stallgasse und zurück in seine Box; beim
-    Abspritzen geht es zum Waschplatz am Ende der Stallgasse und wird mit dem Wasserstrahl
-    abgespritzt. „Verschwitzt" ist mit dem Start des Ablaufs erfüllt und gespeichert. Während des
+    dann von selbst ab; die Dauer ist je ein Spielwert (Trockenführen Richtwert 20 Sekunden,
+    mindestens 15 und höchstens 25; Abspritzen Richtwert 10–15 Sekunden). Beim Trockenführen führt
+    die Reiterin das Pferd (Regel 38) im Schritt aus der Box durch die Stallgasse hinaus auf den
+    Führweg, dort eine Runde und zurück in seine Box. Beim Abspritzen führt sie es zum Waschplatz
+    am Ende der Stallgasse, wo es mit dem Wasserstrahl abgespritzt wird, und zurück in seine Box.
+    Lange Wege durch die Stallgasse DÜRFEN mit einer kurzen Blende abgekürzt werden. „Verschwitzt" ist mit dem Start des Ablaufs erfüllt und gespeichert. Während des
     Ablaufs sind die Buttons der Auswahl ohne Wirkung; „Zurück" bzw. Esc beendet den Ablauf
     vorzeitig, das Pferd steht dann sofort wieder in seiner Box (Nahansicht). Wird die App
     währenddessen geschlossen, steht das Pferd beim nächsten Öffnen in seiner Box. Nach dem Ablauf
@@ -265,7 +339,8 @@ Abzeichen).
     jederzeit eine Decke auflegen und wieder abnehmen können (dritte Aktion der Auswahl „Nach dem
     Ritt"). Die Decke ist nur zum Anschauen und nur im Stall sichtbar. Sie wird automatisch
     abgenommen, wenn das Kind ein Putzwerkzeug für den Körper benutzt (Striegel, Kardätsche), wenn
-    das Abspritzen beginnt und zu Beginn jeder Reiteinheit; beim Trockenführen bleibt sie aufgelegt.
+    das Abspritzen beginnt und zu Beginn jeder Reiteinheit; beim Trockenführen bleibt sie aufgelegt
+    (wie eine Abschwitzdecke).
 23. Jede Pflege-Aktion mit Ziehen (Füttern, Putzen, Streicheln, Ausmisten, Einstreuen) MUSS auch ohne
     Ziehen bedienbar sein: Antippen bzw. Anklicken des Werkzeugs oder Futters und dann der
     Körperstelle bzw. des Pferdes oder der Box; das Spiel führt die Bewegung dann an dieser Stelle
@@ -313,7 +388,8 @@ Abzeichen).
     Version mit dem Stall zum ersten Mal startet (Regel 25), gibt es keine eigene Ankündigung; das
     Zeichen genügt. Die Ankündigung nennt weder Name noch Box („Ein neues Pferd zieht in deinen
     Stall ein!").
-    Der Einzug selbst (Pferd kommt in seine Box, Freude) findet im Stall statt (Regel 8); er läuft
+    Der Einzug selbst (die Reiterin führt das Pferd in seine Box, Regel 38; Freude) findet im Stall
+    statt (Regel 8); er läuft
     von selbst ab und gilt als geschehen und gespeichert, sobald er beginnt (wird die App
     währenddessen geschlossen, steht das Pferd beim nächsten Öffnen mit seinen Vorgaben in seiner
     Box). Nach dem
@@ -342,24 +418,26 @@ Abzeichen).
 
 ### Reiten mit dem gewählten Pferd
 
-28. In der Nahansicht MUSS „Reiten" das Pferd zum gewählten Pferd machen, es in der Box sichtbar
-    satteln (kurze Animation, kein eigener Schritt) und die Wahl „Freier Modus" oder „Parcours"
-    zeigen. Die Wahl ist sofort bedienbar, auch während das Pferd noch gesattelt wird. Trägt das
-    Pferd eine Decke, ist sie nicht zu sehen, solange es gesattelt ist; aufgelegt bleibt sie bis zum
-    Beginn der Reiteinheit (Regel 22). Die Wahl erscheint im Stall (Stall-Atmosphäre, Regel 35); die Parcours-Auswahl ist die
-    bekannte Anzeige mit Menü-Melodie. „Zurück" aus der Wahl führt in die Nahansicht (Pferd wieder ohne Sattel, es bleibt das
-    gewählte Pferd). Hat das Kind den
-    Stall über diese Wahl verlassen („Parcours" oder „Freier Modus"), MUSS „Zurück" aus der
-    Parcours-Auswahl in den Stall zur Nahansicht dieses Pferdes führen (Regel 8), auch wenn die
-    Parcours-Auswahl nach einem Ritt über „Zur Auswahl" erreicht wurde; das gilt, bis das Kind das
-    nächste Mal im Hauptmenü oder im Stall war. Das Pferd steht in der Nahansicht dann wieder ohne
-    Sattel und bleibt das gewählte Pferd. „Zum Menü" führt immer ins Hauptmenü.
+28. In der Nahansicht MUSS „Reiten" das Pferd zum gewählten Pferd machen und die Wahl „Freier
+    Modus" oder „Parcours" zeigen. Die Wahl erscheint im Stall (Stall-Atmosphäre, Regel 35); das
+    Pferd steht dabei noch ohne Sattel in seiner Box. Nach der Wahl macht das Kind das Pferd fertig
+    und führt es zum Reitplatz (Regel 39); erst am Tor des Reitplatzes verlässt es den Stall: Mit
+    „Freier Modus" beginnt der freie Modus, mit „Parcours" erscheint die bekannte Parcours-Auswahl
+    mit Menü-Melodie. „Zurück" aus der Wahl, aus dem Fertigmachen und aus dem Führen führt in die
+    Nahansicht: Das Pferd steht sofort ohne Halfter und Sattel in seiner Box und bleibt das
+    gewählte Pferd. Trägt das Pferd eine Decke, ist sie nicht zu sehen, solange es gesattelt ist;
+    aufgelegt bleibt sie bis zum Beginn der Reiteinheit (Regel 22). Hat das Kind den Stall über das
+    Tor verlassen („Parcours" oder „Freier Modus"), MUSS „Zurück" aus der Parcours-Auswahl in den
+    Stall zur Nahansicht dieses Pferdes führen (Regel 8), auch wenn die Parcours-Auswahl nach einem
+    Ritt über „Zur Auswahl" erreicht wurde; das gilt, bis das Kind das nächste Mal im Hauptmenü oder
+    im Stall war. Das Pferd steht in der Nahansicht dann wieder ohne Halfter und Sattel und bleibt
+    das gewählte Pferd. „Zum Menü" führt immer ins Hauptmenü.
 29. Ergebnisanzeige und Pausemenü MÜSSEN zusätzlich zu den bisherigen Optionen „Zum Stall" anbieten;
     es führt in den Stall zur Nahansicht des gerittenen Pferdes (Regel 8). Im Pausemenü zählt „Zum
     Stall" vor dem Ziel als Abbruch ohne Wertung, wie „Zur Auswahl" (Regel 40 des
     Springreiten-Trainers).
-30. „Parcours" und „Freier Modus" im Hauptmenü MÜSSEN mit dem gewählten Pferd reiten (ohne
-    Sattel-Animation). Hauptmenü (Begrüßung) und Ergebnisanzeige zeigen den Namen des gewählten
+30. „Parcours" und „Freier Modus" im Hauptmenü MÜSSEN mit dem gewählten Pferd reiten, ohne
+    Fertigmachen und ohne Führen (das Pferd ist fertig). Hauptmenü (Begrüßung) und Ergebnisanzeige zeigen den Namen des gewählten
     Pferds.
 31. Parcours-Freischaltung, Sterne, Bestleistungen, Auszeichnungen und Zähler MÜSSEN für das Kind
     gemeinsam gelten (nicht je Pferd). Eine Bestleistung MUSS sich merken, mit welchem Pferd sie
@@ -373,7 +451,8 @@ Abzeichen).
     Zustand der Box (schmutzig, ausgemistet, sauber), Decke. Dazu: das gewählte Pferd, der Versorgt-Zähler, welche Einzugs-Bedingungen
     schon erfüllt sind, welche Einzüge noch anstehen, je Bestleistung das Pferd (Regel 31) und ob
     der Abschnitt „Stall" der Bedienungs-Tipps schon mit „Verstanden" geschlossen wurde (Regel 37;
-    zählt zu den Einstellungen). Gespeichert wird sofort bei jeder Änderung.
+    zählt zu den Einstellungen). Gespeichert wird sofort bei jeder Änderung. Nicht gespeichert
+    werden Halfter, Sattel und der Stand des Fertigmachens und des Führens (Regel 39).
 33. „Fortschritt löschen" MUSS zusätzlich alle Pferde außer dem Startpferd entfernen; das Startpferd
     behält Name, Größe und Aussehen und wird das gewählte Pferd. Versorgt-Zähler, erfüllte
     Einzugs-Bedingungen, anstehende Einzüge und der Zustand des Startpferds (Bedürfnisse, gegebene
@@ -394,15 +473,18 @@ Abzeichen).
     MÜSSEN mindestens 64 × 64 Pixel groß sein, mit sichtbarem Abstand; „Reiten" ist der größte.
     „Zurück", der ?-Button und die Pfeil-Buttons MÜSSEN mindestens 44 × 44 Pixel groß sein (wie im
     übrigen Spiel). Passen die Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten.
+    Die Buttons des Fertigmachens (Halfter, Sattel) und „Weiter" beim Führen (Regel 39) MÜSSEN
+    mindestens 64 × 64 Pixel groß sein.
     Bis hinunter zu 568 × 320 Pixeln im Querformat DARF kein Button verdeckt sein oder Scrollen
     brauchen, und alle Körperstellen aus Regel 19, das Maul, die Tränke und die Box MÜSSEN für
-    Antippen und Ziehen frei bleiben (nicht von Buttons verdeckt). In „Aussehen/Name" DARF die Liste
+    Antippen und Ziehen frei bleiben (nicht von Buttons verdeckt); beim Fertigmachen gilt das für
+    das ganze Pferd. In „Aussehen/Name" DARF die Liste
     der Wahl-Buttons (Größe, Fellfarbe, Abzeichen; je mindestens 44 × 44 Pixel) bei kleinen Fenstern
     scrollen; „Zurück" bzw. „Weiter", das Namensfeld und das ganze Pferd MÜSSEN dabei sichtbar
     bleiben.
 37. Die Bedienungs-Tipps (Regel 56 des Springreiten-Trainers) MÜSSEN einen eigenen Abschnitt „Stall"
     bekommen (Boxen wechseln, Nahansicht öffnen, Werkzeug bzw. Futter ziehen oder antippen,
-    streicheln, Reiten), kurz, mit Symbolen und für die aktuelle Eingabeart, umschaltbar wie die
+    streicheln, Reiten mit Fertigmachen: Halfter und Sattel ziehen oder antippen), kurz, mit Symbolen und für die aktuelle Eingabeart, umschaltbar wie die
     Übersicht. Der Abschnitt hat einen eigenen Merker, getrennt von dem der Übersicht:
     - WENN das Kind den Stall öffnet und den Abschnitt „Stall" noch nie mit „Verstanden" geschlossen
       hat, MUSS er von selbst erscheinen (nur dieser Abschnitt, nicht die Übersicht zum Reiten).
@@ -413,6 +495,63 @@ Abzeichen).
       die Übersicht wie bisher nur das Reiten.
     - „Verstanden" im Abschnitt „Stall" setzt nur dessen Merker, egal von wo er geöffnet wurde;
       „Verstanden" in der Übersicht zum Reiten setzt nur deren Merker.
+
+### Führen und Fertigmachen
+
+38. Führen: WENN ein Pferd für einen Ablauf seine Box verlässt oder betritt (Trockenführen,
+    Abspritzen, Einzug, Führen zum Reitplatz), MUSS die Reiterin es führen. Sie ist dieselbe Figur
+    wie beim Reiten, zu Fuß in ihrer Reitkleidung mit Helm, und geht auf der linken Seite des Pferdes
+    auf Höhe seiner Schulter. Sie führt es am Halfter mit dem Führstrick: den Strick in der rechten
+    Hand ein Stück unter dem Kinn des Pferdes, das Ende in Schlaufen gelegt in der linken Hand; der
+    Strick ist nie um die Hand gewickelt und schleift nie am Boden. Pferd und Reiterin gehen
+    gemeinsam im Schritt; dreht sich das Pferd auf der Stelle, dreht es sich von der Reiterin weg,
+    wo der Weg das erlaubt. Das Halfter hat eine kräftige, gut erkennbare Farbe. Beim
+    Trockenführen und Abspritzen legt die Reiterin es in der Box selbst an, beim Einzug trägt das
+    neue Pferd es schon; am Ende nimmt sie es in der Box wieder ab (kein eigener Schritt für das
+    Kind). Der Einzug behält seinen Weg vom Eingang der Stallgasse in die Box und seine Dauer. Die Reiterin ist nur während dieser Abläufe zu
+    sehen: Sie kommt zu Beginn durch die Tür an die Schulter des Pferdes und geht am Ende hinaus
+    (beim Einzug geht sie vom Eingang der Stallgasse an mit dem Pferd und verlässt die Box am Ende);
+    bei „Zurück", Esc oder einem Verlust der 3D-Darstellung ist sie sofort fort. Die Kamera MUSS Pferd und Reiterin zusammen zeigen; draußen schaut sie von schräg vorn
+    auf der Seite der Reiterin.
+    Führweg: Vor dem Eingang des Stalls liegt der Hof mit dem Führweg, einem festen, ebenen Weg im
+    Freien mit einer kurzen Runde um eine Rasen-Insel mit Baum und einem Weg zum Tor des
+    Reitplatzes, gesäumt von Holzzaun, Wiese und Bäumen (die Wiese ohne Koppel-Merkmale, Regel 4). Er ist keine Weide und kein Reitgelände
+    (Nicht-Ziele): Dort grasen keine Pferde, kein Pferd wird losgelassen, und das Kind sieht ihn nur
+    in den Abläufen und durch den Eingang. Vom Reitplatz sind dort nur das Tor, ein Stück Zaun und
+    Sand zu sehen. Auf dem Hof läuft dieselbe Stall-Atmosphäre wie im Stall (Regel 35); neue
+    Geräusche gibt es für das Führen nicht.
+39. Fertigmachen: Nach der Wahl „Freier Modus" oder „Parcours" (Regel 28) MUSS die Nahansicht zwei
+    große Buttons zeigen: Halfter und Sattel (der Sattel mit Satteldecke in einem; den Gurt schließt
+    das Spiel selbst). Wie eine Auswahl (Regel 6) ersetzen sie mit „Zurück" die sieben Buttons, die
+    Pfeile und den ?-Button; Pflege und Pferdewechsel gibt es beim Fertigmachen nicht. Beim Öffnen
+    ist die Hand gewählt (Regel 20). Das Kind legt jedes Teil an, indem es den Button zum Pferd
+    zieht oder erst den Button (das wählt das Teil) und dann das Pferd antippt (Regel 23); dabei
+    zählt jede Stelle des Pferdes. Ein Ziehen, das woanders endet, und ein Tipp woanders bewirken
+    nichts; das Teil bleibt gewählt. Vorgeschlagen ist die echte Reihenfolge, zuerst das
+    Halfter (der nächste Button ist hervorgehoben); die andere Reihenfolge ist erlaubt. Jedes Teil
+    erscheint mit einer kurzen Animation an seinem Platz, und das Pferd reagiert freundlich
+    (Schnauben, Ohren nach vorn); danach ist wieder die Hand gewählt. Ein angelegtes Teil ist am
+    Button als fertig markiert; es lässt sich weder antippen noch ziehen. Fertigmachen ist keine Pflege: Es erfüllt kein Bedürfnis,
+    zählt nicht für „versorgt" (Regel 24) und geht unabhängig von offenen Bedürfnissen. Die Trense
+    legt das Spiel am Tor selbst an.
+    Führen zum Reitplatz: Sobald Halfter und Sattel angelegt sind, MUSS nach einem kurzen Moment
+    (etwa 1 Sekunde) das Führen beginnen: Die Reiterin führt das gesattelte Pferd (Regel 38) aus
+    der Box durch die Stallgasse und über den Führweg bis zum Tor des Reitplatzes. Das läuft von
+    selbst ab (Dauer ist ein Spielwert, Richtwert 10–15 Sekunden); lange Wege durch die Stallgasse
+    DÜRFEN mit einer kurzen Blende abgekürzt werden. Der kurze Moment vor dem Start gehört schon
+    zum Führen. „Weiter" (am PC auch Enter) überspringt den Rest des Weges sofort; ein Tipp ins
+    Bild überspringt ihn nur, wenn er nach einer Sperrzeit nach dem Start beginnt (Spielwert,
+    Richtwert 1 Sekunde), damit Nachtippen beim Anlegen das Führen nicht beendet. Am Tor folgt
+    eine kurze Blende (Trense anlegen, Aufsteigen, ohne eigenes Bild), die nicht mehr abbrechbar
+    ist; danach beginnt der gewählte Modus (Regel 28). Die Reiteinheit
+    beginnt wie im Begriff „Reiteinheit" mit dem Vorstart bzw. dem freien Modus; das Tor und die
+    Parcours-Auswahl allein beginnen sie nicht. „Zurück" bzw. Esc beendet Fertigmachen und Führen wie in
+    Regel 28.
+    Halfter, Sattel und der Stand des Fertigmachens werden nicht gespeichert: Wird die App beim
+    Fertigmachen oder Führen geschlossen, steht das Pferd beim nächsten Öffnen ohne Halfter und
+    Sattel in seiner Box; es bleibt das gewählte Pferd (Regel 28). Über das Hauptmenü und nach einem
+    Ritt („Nochmal", „Nächster Parcours", „Zur Auswahl") gibt es kein Fertigmachen und kein Führen
+    (Regel 30).
 
 ## Grenzfälle
 
@@ -432,6 +571,17 @@ Abzeichen).
 - Pflege abgebrochen (Stall verlassen mitten im Putzen): der erreichte Zustand bleibt gespeichert.
 - Trockenführen oder Abspritzen vorzeitig beendet oder App dabei geschlossen: „verschwitzt" bleibt
   erfüllt (Regel 22).
+- Trockenführen mit aufgelegter Decke: Die Decke bleibt auf, auch draußen auf dem Führweg
+  (Regel 22).
+- Fertigmachen oder Führen zum Reitplatz mit „Zurück" beendet oder App dabei geschlossen: Das Pferd
+  steht ohne Halfter und Sattel in seiner Box und bleibt das gewählte Pferd; kein Einzug
+  (Regeln 8, 28, 39).
+- Führen zum Reitplatz übersprungen: Blende am Tor wie am Ende des Weges (Regel 39).
+- Verlust der 3D-Darstellung beim Fertigmachen, beim Führen oder in der Blende am Tor: Regel 10.
+- Nach dem Ritt „Zum Stall": Das Pferd steht ohne Halfter und Sattel in der Nahansicht; es wird
+  nicht zurückgeführt (Nicht-Ziele).
+- Pony: Halfter und Sattel passen zum Pony, die Reiterin bleibt gleich groß (Regel 12).
+- Mehrere Einzüge nacheinander: Die Reiterin führt jedes Pferd einzeln in seine Box (Regeln 26, 38).
 - Nur ein Pferd im Stall: Die Pfeile in der Nahansicht sind ausgegraut (Regel 6).
 - Speichern nicht möglich: wie Regel 46 des Springreiten-Trainers; der Stall funktioniert in der
   Sitzung weiter.
@@ -448,7 +598,45 @@ Eine Ziel-Plattform (Web). Abweichungen nach Eingabeart:
 | Nahansicht öffnen                | Box anklicken oder Enter                       | Box antippen                                    |
 | Zurück                           | Button oder Esc                                | Button                                          |
 | Putzen, Füttern, Streicheln, Box | Maus ziehen; alternativ anklicken, dann Stelle | Finger ziehen; alternativ antippen, dann Stelle |
+| Halfter und Sattel anlegen       | Maus ziehen; alternativ anklicken, dann Pferd  | Finger ziehen; alternativ antippen, dann Pferd  |
+| Führen zum Reitplatz überspringen | Klick ins Bild, „Weiter" oder Enter          | Tipp ins Bild oder „Weiter"                     |
 | Buttons                          | wie Touch                                      | Größen nach Regel 36                            |
+
+## Recherche (Stand 2026-12-10)
+
+Grundlage der Regeln 22, 38 und 39 (echte Reitstall-Praxis, damit ein reitendes Kind sie
+wiedererkennt):
+
+- Führen: Geführt wird mit Halfter und Führstrick von der linken Seite auf Höhe der Schulter. Die
+  rechte Hand hält den Strick etwa 30 cm unter dem Halfter, das Ende liegt in Schlaufen in der
+  linken Hand; der Strick wird nie um Hand oder Finger gewickelt, damit man ihn loslassen kann,
+  wenn das Pferd erschrickt. Feste Schuhe und Handschuhe gehören dazu. Gewendet wird das Pferd vom
+  Führenden weg. (pferdewissen.ch „Führen"; tipps-zum-pferd.de „Pferd richtig führen";
+  ehorses.de „Pferde richtig führen"; PM-Forum Digital „Tipps zum Führen mit Halfter".)
+- Trockenführen: Nach der Arbeit wird das Pferd im Schritt auf festem, ebenem Boden geführt, oft
+  draußen auf dem Hof oder einem Weg, etwa 10–20 Minuten, bis die Atmung ruhig und das Fell
+  trocken ist. Sattel ab oder Gurt gelockert; bei Kälte und Wind liegt eine Abschwitzdecke auf,
+  die die Feuchtigkeit nach außen leitet. (ahrens-reitsport.de „Abschwitzdecke richtig nutzen";
+  ridersdeal.com „Pferd abkühlen nach dem Reiten"; kavalio.de „Pferd trocknen nach dem Training".)
+- Alternativen: Trockenreiten (10–15 Minuten Schritt am langen Zügel im Sattel, vor dem Absitzen)
+  und die Führanlage (Führmaschine, in der mehrere Pferde im Kreis gehen) sind im Reitstall üblich;
+  das Spiel zeigt das Führen von Hand, weil Zoe es sich so wünscht und es Bodenarbeit ist.
+- Fertigmachen: Das Pferd bekommt zum Putzen und Anbinden das Stallhalfter mit Führstrick im Ring
+  unter dem Kinn. Gesattelt wird vor dem Trensen, damit das Pferd lange am Halfter angebunden
+  bleibt: Satteldecke und Sattel von links etwas zu weit vorn auflegen und mit dem Fell nach hinten
+  schieben, den Gurt erst locker, später nachgurten. Getrenst wird zuletzt, oft erst kurz vor dem
+  Aufsteigen. (pferdewissen.ch „Anbinden, Satteln & Zäumen"; horseandharmonie-shop.de „Pferd
+  satteln und trensen"; FN „Pferde satteln und trensen".)
+
+Quellen (abgerufen 2026-12-10): https://www.pferdewissen.ch/fuehren.php,
+https://www.pferdewissen.ch/anbindenusw.php,
+https://www.tipps-zum-pferd.de/pferd-richtig-fuehren_tipp_10.html,
+https://www.ehorses.de/magazin/pferd-richtig-fuehren-tipps/,
+https://magazin.pferdesport-deutschland.de/project/young-pm-tipps-zum-fuehren-03-2019/,
+https://ahrens-reitsport.de/blog/abschwitzdecke-richtig-nutzen,
+https://www.ridersdeal.com/ratgeber/pferd-abkuehlen-sommer-richtig,
+https://kavalio.de/blogs/news/pferd-trocknen-nach-dem-training-abschwitzdecke-solarium-techniken,
+https://www.pferdesport-deutschland.de/news/aktuelle-meldungen/breitensport-vereine-und-betriebe/teil-3---pferde-satteln-und-trensen.
 
 ## Auswirkungen auf den Springreiten-Trainer
 
