@@ -30,6 +30,12 @@ export function createRopeMesh({ material = null } = {}) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  // present from the start (setCurve fills it): without a normal the renderer would build a
+  // shader program of its own for the rope when it is compiled with the scene
+  geo.setAttribute(
+    'normal',
+    new THREE.BufferAttribute(new Float32Array(verts * 3), 3).setUsage(THREE.DynamicDrawUsage),
+  );
   geo.setIndex(index);
   const mesh = new THREE.Mesh(
     geo,

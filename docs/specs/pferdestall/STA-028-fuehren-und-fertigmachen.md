@@ -259,7 +259,7 @@ Regeln für den Außenbereich (reine Tests in `layout.test.js` / `outdoor-plan.t
 - Bild drinnen mit Ablauf: Bestand mit acht Pferden + `LEAD_LOAD` + `stable-outdoor` ≤ `triangles`
   (Test mit dem Beispiel-Bestand aus `stable-budget.test.js`).
 - Speicher: `estimateStableMB` zählt `stable-outdoor`, Führerin, Halfter und Strick mit und bleibt
-  auf jeder Stufe ≤ Reitplatz (R9); Shader-Programme bleiben ≤ 12 (low) bzw. 13 (Prüf-Seite).
+  auf jeder Stufe ≤ Reitplatz (R9); Shader-Programme steigen um genau eines (die geskinnte Führerin; siehe Anhang): ≤ 13 (low) bzw. 14 (Prüf-Seite).
 - Bildrate (R9): Die Tour der Prüf-Seite (`stable-harness.spec.js`) bekommt die Schritte
   `drywalk-out` (Runde draußen) und `lead-gate` (am Tor); STA-027 misst vorher nur den
   bestehenden Stall; die Messung draußen am Tablet steht als offener Punkt in STA-030 und läuft
@@ -374,6 +374,15 @@ und hinaus 3,40; `moveInPlan` 8,16 (Box 1) bzw. 10,98 (Boxen 2 bis 8), dazu 3,40
 draußen (`outdoorTestPlan`) 24,40. Die Pläne selbst sind unverändert, der Weg der Führerin läuft
 davor und danach (Lauf = Eintritt + Plan + Austritt).
 
-Programme: Die Führerin und das Halfter teilen das Programm des Sattelzeugs (`zhf-tack-part-*`,
-Faktor 1 = alles sichtbar), der Strick hat ein Lambert-Material mit Vertexfarben wie die
-Hof-Teile; die Führerin und der Strick sind schon beim Aufbau mitübersetzt (`compileRoot`).
+Programme (Entscheidung 2026-12-10): Das Halfter teilt das Programm des Sattelzeugs
+(`zhf-tack-part-*`), der Strick und `stable-outdoor` teilen die Programme der Gasse (Lambert bzw.
+Basic mit Vertexfarben); dafür tragen ihre Geometrien von Anfang an ein Normalen-Attribut, denn ohne
+Normale baut der Renderer ein eigenes Programm (Bit `vertexNormals` im Schlüssel). Die Führerin ist
+ein Skin (Knochen) und braucht ein eigenes Programm (+1 gegenüber STA-025a); die Grenzen in
+`stable-harness.spec.js` (`SHOT_PROGRAMS`) und `stable-assets.spec.js` (`LEAD_PROGRAMS`) steigen
+deshalb um eines. Die Führerin und der Strick werden schon beim Aufbau mitübersetzt
+(`compileRoot`).
+
+Prüf-Seite (Entscheidung 2026-12-10): Bild A der festen Kameras (`staticTriangles`) zeigt den Stall
+drinnen; der Hof (`stable-outdoor`) ist in Phase `bare` ausgeblendet und wird in den übrigen Phasen
+mitgemessen. Programme im echten Renderer (`shot=aisle`, low): 12 vorher, 13 nachher.

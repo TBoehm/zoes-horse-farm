@@ -15,6 +15,12 @@ describe('createRopeMesh', () => {
     rope.dispose();
   });
 
+  it('has normals before the first curve, so that the renderer shares the program of the stable', () => {
+    const rope = createRopeMesh();
+    expect(rope.mesh.geometry.attributes.normal.count).toBe(ROPE_POINTS * 4);
+    rope.dispose();
+  });
+
   it('follows the curve: finite positions that start at its first point and end at its last', () => {
     const rope = createRopeMesh();
     const points = curve();

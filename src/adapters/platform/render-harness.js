@@ -811,8 +811,15 @@ export function createStableHarnessScreen(ctx) {
     camera.updateMatrixWorld();
   }
 
+  // picture A is the stable inside (STABLE_LIMITS.staticTriangles): the yard is measured on its own
+  const setYard = (on) => {
+    const yard = stable.scene.getObjectByName('stable-outdoor');
+    if (yard) yard.visible = on;
+  };
+
   function enterPhase(name) {
     el.dataset.step = `shot-${shot}-${name}`;
+    if (name !== 'bare') setYard(true);
     if (name === 'effects') {
       for (const kind of ['dust', 'straw', 'water']) {
         stable.burst(kind, { x: pose.eye[0], y: 1.2, z: 1.5 }, 1);
@@ -877,6 +884,7 @@ export function createStableHarnessScreen(ctx) {
     stable.setFocus(shotDef.close ?? 2, 'aisle', { immediate: true });
     hideShotFronts();
     stable.setDoor(SHOT_OPEN_DOOR, true);
+    setYard(false);
     enterPhase(phases.start());
   }
 

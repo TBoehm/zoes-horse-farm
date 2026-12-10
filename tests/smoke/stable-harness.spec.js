@@ -231,7 +231,8 @@ for (const level of LEVELS) {
 
 // --- the fixed cameras (STA-025a "fixed cameras", measured here by STA-024) ----------------------
 
-const SHOT_PROGRAMS = (level) => (level === 'low' ? 12 : 13);
+// the skinned figure of the leader (STA-028) is the one program on top of STA-025a
+const SHOT_PROGRAMS = (level) => (level === 'low' ? 13 : 14);
 const readShot = async (page, level, camera) => {
   await page.goto(`./?testhooks&harness=stable&level=${level}&shot=${camera}`);
   await page.locator(root).waitFor({ state: 'attached' });
