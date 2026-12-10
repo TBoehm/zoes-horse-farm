@@ -1041,7 +1041,7 @@ Festlegungen zu Körperstellen-Treffern und Strich-Auswertung (STA-014b, Mini-Sp
   gewählte Kapsel ein Bein oder Huf des Werkzeugs, dessen Stelle fertig ist, gewinnt unter den Bein-
   und Huf-Kapseln offener Stellen des Werkzeugs, in die der Strahl ebenfalls eintritt, die mit dem
   kleinsten Achsabstand ÷ Radius. Grund: Das abgewandte Vorderbein steht in der Nahansicht fast ganz
-  hinter dem nahen (sichtbar unter 15 % der Bildpunkte beider Vorderbeine); ein Wischen über das
+  hinter dem nahen (fast ganz verdeckt; Messwerte im Anhang der Mini-Spec STA-014b); ein Wischen über das
   saubere nahe Bein muss das verdeckte abgewandte erreichen. Ohne `open` (oder mit leerer Liste)
   gilt die Wahl wie oben.
 - `view3d/stable/hit-volumes.js`: Kapseln je Stelle im Bezugsraum des Pferdes (Grenzen wie `spotAt`

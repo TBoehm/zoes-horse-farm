@@ -207,11 +207,24 @@ describe('pickHit', () => {
         });
       });
 
-      it('takes the open spot that the ray runs through nearest to its axis', () => {
+      it('takes the open spot of the same pair that the ray runs through nearest to its axis', () => {
         const farA = post(1, 'legFR', 'spot', 0.15, 0.2);
         const farB = post(1.5, 'legHR', 'spot', 0.05, 0.2);
-        const hit = pickHit([nearLeg, farA, farB], rayAt(0), 'spot', dandy(['legFR', 'legHR']));
-        expect(hit).toMatchObject({ spot: 'legHR' });
+        const farC = post(2, 'legFL', 'spot', 0.1, 0.2);
+        const hit = pickHit(
+          [nearLeg, farA, farB, farC],
+          rayAt(0),
+          'spot',
+          dandy(['legFR', 'legHR']),
+        );
+        expect(hit).toMatchObject({ spot: 'legFR' });
+      });
+
+      it('ignores an open leg of the other pair behind a done one', () => {
+        const hind = post(1, 'legHR', 'spot', 0.05, 0.2);
+        expect(pickHit([nearLeg, hind], rayAt(0), 'spot', dandy(['legHR']))).toMatchObject({
+          spot: 'legFL',
+        });
       });
 
       it('keeps a miss where the first capsule is a hoof that the tool does not work on', () => {

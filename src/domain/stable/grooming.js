@@ -1,6 +1,7 @@
 // Grooming data (stable concept R19, R22): tools, body spots and which tool works on which spot.
-// Pure data and the progress functions (spot/tool done, open spots, suggested tool, spot dirt). Lists are frozen,
-// copy to build state. Progress = { tool: { spot: strokes } }; `null` means the horse is clean.
+// Pure data and the progress functions (spot/tool done, open spots, suggested tool, spot dirt).
+// Lists are frozen, copy to build state. Progress = { tool: { spot: strokes } }; `null` means the
+// horse is clean.
 import { TUNING } from '../sim/tuning.js';
 
 const BODY_SPOTS = Object.freeze(['neckShoulder', 'backBelly', 'croup']);

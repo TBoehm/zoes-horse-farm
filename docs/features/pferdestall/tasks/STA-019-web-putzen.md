@@ -447,8 +447,7 @@ Meldung von Zoe (Tablet): Alle Beine sehen sauber aus, beim Bürsten kommt immer
 sauber", der Haken an der Wurzelbürste erscheint aber nie.
 
 - Ursache: Das abgewandte Vorderbein (`legFR`) steht in der Nahansicht fast ganz hinter dem nahen
-  Vorderbein; es zeigt unter 15 % der Bildpunkte beider Vorderbeine, sein Schlamm ist praktisch nicht
-  zu sehen. Wo sich die Treffer-Kapseln überlappen, verteilte `pickHit` (`hit-volumes.js`,
+  Vorderbein; es ist fast ganz verdeckt, sein Schlamm ist praktisch nicht zu sehen. Wo sich die Treffer-Kapseln überlappen, verteilte `pickHit` (`hit-volumes.js`,
   `spotEntry`) die Bildpunkte des nahen Beins etwa hälftig auf `legFL` und `legFR`; ein Wischen
   wechselte dadurch ständig das Ziel, und `stroke-gesture.js` setzt die Strichstrecke bei jedem
   Zielwechsel auf 0. Die Striche landeten fast nur am schon sauberen nahen Bein („Hier ist alles
@@ -463,8 +462,7 @@ sauber", der Haken an der Wurzelbürste erscheint aber nie.
   nur noch, wo auch dahinter nichts mehr offen ist.
 - Nachweis: `grooming.test.js` „openSpots"; `stable-service.test.js` „lists the open spots of every
   tool"; `hit-volumes.test.js` „open spots of the tool" und „the far leg behind the clean near leg"
-  (echtes Pferd und Pony, Tablet: vorher 44 % bzw. 27 % der Bein-Bildpunkte treffen das offene
-  abgewandte Bein, nachher über 80 %); `stable-scene.test.js` „passes the open spots of the tool on";
+  (echtes Pferd und Pony, Tablet; Messwerte im Anhang der Mini-Spec STA-014b); `stable-scene.test.js` „passes the open spots of the tool on";
   `stable-pointer.test.js` und `stable-screen.test.js` (Weitergabe von `open`);
   `present-roster.test.js`.
 - Das Sehen der abgewandten Seite (Kamera um das Pferd) plant STA-031.

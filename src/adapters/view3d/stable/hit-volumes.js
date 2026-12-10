@@ -367,16 +367,21 @@ const ownerIs = (owner) => (v) => v.owner === owner;
  * The open leg or hoof behind a done one (2026-12-10): the far front leg stands almost wholly behind
  * the near one in the close view, so a wipe over the clean near leg must clean the far leg behind it.
  * When the chosen capsule is a leg or hoof of the tool whose spot is done, the leg or hoof capsule of
- * an open spot of the tool that the ray also enters wins (the one the ray runs through
- * nearest to its axis, like spotEntry); else null (the usual choice stays).
+ * an open spot of the tool from the same pair (front or hind) that the ray also enters wins (the
+ * one the ray runs through nearest to its axis, like spotEntry); else null (the usual choice stays).
  */
 function openEntry(volumes, ray, found, tool, open) {
   const spot = found?.volume.spot;
   if (!found || !isLimb(found.volume) || !TOOL_SPOTS[tool].includes(spot) || open.includes(spot)) {
     return null;
   }
+  const pairOf = (name) => (name.startsWith('leg') ? name[3] : name[4]); // 'F' or 'H'
   const wanted = (v) =>
-    isSpot(v) && isLimb(v) && open.includes(v.spot) && TOOL_SPOTS[tool].includes(v.spot);
+    isSpot(v) &&
+    isLimb(v) &&
+    open.includes(v.spot) &&
+    TOOL_SPOTS[tool].includes(v.spot) &&
+    pairOf(v.spot) === pairOf(spot);
   let best = null;
   let bestScore = Infinity;
   for (const volume of volumes) {
