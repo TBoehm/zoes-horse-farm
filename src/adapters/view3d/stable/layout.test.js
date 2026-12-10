@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
-import { decorParts } from './decor-plan.js';
+import { outdoorParts } from './outdoor-plan.js';
 import { STABLE_LAYOUT, barOffsets, boxLayout, horsePlace, stableParts } from './layout.js';
 
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
@@ -440,7 +440,7 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
 
   it('covers the threshold of the entrance (x -0.1 .. 0) without a gap between yard and aisle', () => {
     const aisle = byName(parts, 'floor.aisle');
-    const yard = decorParts('low').find((p) => p.name === 'yard.paving');
+    const yard = outdoorParts('low').find((p) => p.name === 'yard.paving');
     // the cells of the aisle floor start at x 0, so the yard paving has to reach exactly there
     expect(aisle.grid.rect.u0).toBe(0);
     expect(yard.max.x).toBeGreaterThanOrEqual(aisle.grid.rect.u0);
@@ -461,55 +461,6 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
       expect(w.min.x).toBeLessThan(a);
       expect(w.max.x).toBeGreaterThan(b);
     }
-    const entrance = byName(parts, 'entrance.outlook');
-    expect([entrance.material, entrance.facing]).toEqual(['light', 'px']);
-    expect(entrance.max.x).toBeLessThan(-4);
-    // the view wraps round the yard: a wing to the north joins the wall of hills, and the wall of
-    // hills reaches as far to the north as the wing
-    const wing = byName(parts, 'entrance.outlook.north');
-    expect([wing.material, wing.shape, wing.facing]).toEqual(['light', 'outlook', 'pz']);
-    // they overlap at the corner and stand below the floor of the yard (no line of background)
-    expect(wing.min.x).toBeLessThanOrEqual(entrance.min.x);
-    expect(entrance.min.z).toBeLessThanOrEqual(wing.min.z);
-    expect(Math.max(wing.min.y, entrance.min.y)).toBeLessThan(-0.02);
-    expect(wing.max.x).toBeGreaterThan(-0.2);
-    expect(Math.min(wing.max.y, entrance.max.y)).toBeGreaterThanOrEqual(12);
-    // and a wing to the south, at the southern end of the wall of hills (seen from the yard)
-    const south = byName(parts, 'entrance.outlook.south');
-    expect([south.material, south.shape, south.facing]).toEqual(['light', 'outlook', 'nz']);
-    expect(south.min.x).toBeLessThanOrEqual(entrance.min.x);
-    expect(south.max.x).toBeGreaterThan(-0.2);
-    expect(south.min.z).toBeLessThanOrEqual(entrance.max.z);
-    expect(south.max.z).toBeGreaterThanOrEqual(entrance.max.z);
-    expect(south.min.y).toBeLessThan(-0.02);
-    expect(south.max.y).toBeGreaterThanOrEqual(12);
-  });
-
-  it('lets both wings of the view reach past the corner of the building, so that no background shows behind it', () => {
-    for (const name of ['entrance.outlook.north', 'entrance.outlook.south']) {
-      expect(byName(parts, name).max.x, name).toBeGreaterThanOrEqual(3);
-    }
-  });
-
-  it('draws the wings with the ridges of the wall of hills, so that the hills go on round the corners', () => {
-    for (const level of ['low', 'medium', 'high']) {
-      const list = stableParts(level);
-      const hills = byName(list, 'entrance.outlook');
-      for (const name of ['entrance.outlook.north', 'entrance.outlook.south']) {
-        const wing = byName(list, name);
-        expect([wing.ridges, wing.horizon, wing.min.y], `${level} ${name}`).toEqual([
-          hills.ridges,
-          hills.horizon,
-          hills.min.y,
-        ]);
-      }
-    }
-    // the wall of hills runs from north (u0) to south (u1); the north wing starts at the corner
-    // (u0 = its west end), the south wing is mirrored so that its west end continues the south end
-    const list = stableParts('high');
-    expect(byName(list, 'entrance.outlook').mirror).toBeFalsy();
-    expect(byName(list, 'entrance.outlook.north').mirror).toBeFalsy();
-    expect(byName(list, 'entrance.outlook.south').mirror).toBe(true);
   });
 
   it('joins the views behind the windows without a gap, the hills mirrored from window to window', () => {

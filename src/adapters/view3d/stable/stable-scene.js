@@ -27,6 +27,7 @@ import { decorParts } from './decor-plan.js';
 import { STABLE_LAYOUT, boxLayout, checkBox, stableParts } from './layout.js';
 import { createParticles } from './particles.js';
 import { levelRules } from './stable-levels.js';
+import { buildOutdoorGeometry } from './outdoor.js';
 import {
   TEXTURE_USERS,
   buildPartGeometries,
@@ -236,6 +237,9 @@ export function createStableScene(
   }
   buildParts();
   scene.add(...Object.values(partMeshes));
+  // the yard in front of the entrance (STA-028): one mesh of its own, rebuilt with the level
+  const outdoorMesh = named('stable-outdoor', buildOutdoorGeometry(level), materials.lamps);
+  scene.add(outdoorMesh);
 
   const fronts = createFrontSet(materials);
   const fittings = createFittings(materials, rng);
@@ -446,6 +450,9 @@ export function createStableScene(
     if (next === level) return;
     level = next;
     buildParts();
+    const oldOutdoor = outdoorMesh.geometry;
+    outdoorMesh.geometry = buildOutdoorGeometry(level);
+    release(oldOutdoor);
     // what the new plan names stays (in its old edge until the answer), new ids start as stand-ins
     const kept = {};
     for (const { id, edge } of stableAssetPlan(level)) {

@@ -1103,7 +1103,7 @@ describe('texture files and stand-ins', () => {
     expect(one()).toBe(two());
   });
 
-  it('counts the draw calls of the surfaces: 19 on low, 23 on medium and high (18 / 20 / 20 before STA-025b)', () => {
+  it('counts the draw calls of the surfaces: 20 on low, 24 on medium and high (19 / 23 / 23 before the yard of STA-028)', () => {
     const calls = (stable) => {
       let n = 0;
       stable.scene.traverseVisible((o) => {
@@ -1112,9 +1112,9 @@ describe('texture files and stand-ins', () => {
       return n;
     };
     for (const [level, expected] of [
-      ['low', 19],
-      ['medium', 23],
-      ['high', 23],
+      ['low', 20],
+      ['medium', 24],
+      ['high', 24],
     ]) {
       const stable = build(level);
       expect(calls(stable), level).toBe(expected);

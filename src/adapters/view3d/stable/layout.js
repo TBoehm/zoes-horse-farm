@@ -15,6 +15,11 @@
 //                         the visible side into cells for the baked light, `openings` are holes
 //                         (windows), `hidden` lists faces that are not built, `shape` names a shape
 //                         in the box (decor.js) and `color` tints the part.
+//   YARD, LEAD_FREE, YARD_CAMERA, leadFreeOverlaps(part)
+//                         the yard in front of the entrance (STA-028): where the paving, the island,
+//                         the round, the lane, the way to the gate, the fence and the backdrop are
+//                         (outdoor-plan.js builds them), the ground that the led pairs use, the
+//                         box that the outdoor camera stays in
 //   AISLE_LIGHT_ROWS                           the rows of the baked light on the aisle floor
 //   AISLE_WINDOW, BOX_WINDOW, aisleWindowX(i)   the windows of the aisle wall and of the rear wall
 //
@@ -27,8 +32,6 @@ import { levelRules } from './stable-levels.js';
 const PITCH = 3.6; // distance of two boxes: 3.5 m inside plus a partition of 0.1 m
 const INNER = 3.5; // inner width (X) and depth (Z) of a box
 const WALL = 0.1;
-/** The wings of the view round the yard reach past the corner of the building (no background). */
-const WING_END = 3;
 
 export const STABLE_LAYOUT = Object.freeze({
   box: Object.freeze({ count: BOX_COUNT, pitch: PITCH, inner: INNER, depth: INNER, wall: WALL }),
@@ -67,6 +70,102 @@ export const STABLE_LAYOUT = Object.freeze({
     nozzle: Object.freeze({ x: 31.8, y: 1.2, z: 3.8 }),
   }),
 });
+
+/**
+ * The yard in front of the entrance (STA-028; docs/specs/pferdestall/STA-028-fuehren-und-fertigmachen.md,
+ * "Szene und Gelände"). Metres, the entrance is the wall at x = -0.1, the yard lies at x < 0.
+ *   paving     the paved court next to the entrance (grey); the rest inside the fence is lawn
+ *   fence      the wooden fence round the yard (the gate of the riding arena is in its north side)
+ *   island     the lawn island with the tree; ring: the round that the led pairs walk (clockwise seen
+ *              from above, so to the right), `radius` is the line of the horse, the sand reaches from
+ *              `sandInner` to `sandOuter`
+ *   lane       the sand lane from the court to the round, on the line z = 2 of the aisle (it meets the
+ *              round at its south point (x, z + radius))
+ *   gate       the gate of the riding arena in the north fence, `path` the sand way from the west
+ *              point of the round to it (x of the line of the horse, half width)
+ *   arena      the sand of the riding arena behind the gate (a piece of it and of its fence is all of
+ *              the arena that shows, rule 38)
+ *   backdrop   the view round the yard: a ring of hills and sky of `radius` m round (x, z); the
+ *              meadow under everything is flat to `flat` m from its middle and rises slightly past it
+ */
+export const YARD = Object.freeze({
+  paving: Object.freeze({ x0: -5.5, x1: 0, z0: -3.2, z1: 7.2 }),
+  fence: Object.freeze({ x0: -16.5, x1: 0, z0: -8.5, z1: 9.5 }),
+  island: Object.freeze({ x: -8, z: -0.15, radius: 1.0 }),
+  ring: Object.freeze({ x: -8, z: -0.15, radius: 2.15, sandInner: 1.25, sandOuter: 3.55 }),
+  lane: Object.freeze({ z: 2.0, halfWidth: 1.15, xEnd: -8 }),
+  gate: Object.freeze({
+    x: -10.15,
+    z: -8.5,
+    width: 3.2,
+    path: Object.freeze({ x: -10.15, halfWidth: 1.15 }),
+  }),
+  arena: Object.freeze({ x0: -16, x1: -2, z0: -15.5, z1: -8.5 }),
+  backdrop: Object.freeze({ x: -8, z: 0.5, radius: 19, height: 12, flat: 18 }),
+});
+
+/**
+ * Where the led pairs (horse with the hull of HORSE_EXTENTS plus 0.2 m, leader 0.3 m) walk in the yard:
+ * no solid part of the yard, the stable or its decoration stands in it (flat things excepted). `rects`
+ * are x/z rectangles, `rings` annuli (x, z, r0, r1), all from the floor up to `height`.
+ */
+export const LEAD_FREE = Object.freeze({
+  height: 2.6,
+  rects: Object.freeze([
+    Object.freeze({ name: 'lane', x0: YARD.lane.xEnd, x1: 0, z0: 0.9, z1: 3.1 }),
+    Object.freeze({
+      name: 'gatePath',
+      x0: YARD.gate.path.x - 1.1,
+      x1: YARD.gate.path.x + 0.6,
+      z0: YARD.gate.z + 0.1,
+      z1: YARD.island.z,
+    }),
+  ]),
+  rings: Object.freeze([
+    Object.freeze({ name: 'ring', x: YARD.ring.x, z: YARD.ring.z, r0: 1.5, r1: 3.35 }),
+  ]),
+});
+
+/**
+ * The box that the camera of the yard stays in (see stable-camera.js outdoorShot): inside the fence
+ * with room to spare, in front of the building, and out of the keep-out discs (the island with its
+ * tree and the round). Nothing solid stands in it.
+ */
+export const YARD_CAMERA = Object.freeze({
+  x: Object.freeze([-15.7, -1.3]),
+  y: Object.freeze([1.0, 2.4]),
+  z: Object.freeze([-7.7, 8.7]),
+  keepOut: Object.freeze([
+    Object.freeze({ x: YARD.ring.x, z: YARD.ring.z, r: YARD.ring.sandOuter + 0.15 }),
+  ]),
+});
+
+/** Does the box `part` ({ min, max }) reach into the ground of the led pairs of the yard? */
+export function leadFreeOverlaps(part) {
+  if (part.max.y <= 0.02 || part.min.y >= LEAD_FREE.height) return false;
+  // a round part (the island, a tree) counts with its disc, not with the corners of its box
+  const round = part.kind === 'island' || part.kind === 'tree';
+  const inRect = LEAD_FREE.rects.some((r) => {
+    if (round) {
+      const dx = Math.max(r.x0 - part.x, 0, part.x - r.x1);
+      const dz = Math.max(r.z0 - part.z, 0, part.z - r.z1);
+      return Math.hypot(dx, dz) <= part.radius;
+    }
+    return part.min.x <= r.x1 && part.max.x >= r.x0 && part.min.z <= r.z1 && part.max.z >= r.z0;
+  });
+  if (inRect) return true;
+  return LEAD_FREE.rings.some((r) => {
+    if (round) {
+      const d = Math.hypot(part.x - r.x, part.z - r.z);
+      return d - part.radius <= r.r1 && d + part.radius >= r.r0;
+    }
+    const dx = Math.max(part.min.x - r.x, 0, r.x - part.max.x);
+    const dz = Math.max(part.min.z - r.z, 0, r.z - part.max.z);
+    const fx = Math.max(Math.abs(part.min.x - r.x), Math.abs(part.max.x - r.x));
+    const fz = Math.max(Math.abs(part.min.z - r.z), Math.abs(part.max.z - r.z));
+    return Math.hypot(dx, dz) <= r.r1 && Math.hypot(fx, fz) >= r.r0;
+  });
+}
 
 const L = STABLE_LAYOUT;
 const v = (x, y, z) => Object.freeze({ x, y, z });
@@ -414,8 +513,9 @@ export function stableParts(level = 'low') {
   // the end wall of box 8 towards the wash bay
   plinth('boxRow.endWall', [rowEnd - WALL, -INNER, rowEnd, 0], 'nx');
 
-  // what is seen through the windows of the aisle wall and of the entrance (the view outside,
-  // unlit, 0.4 m behind the wall) and the lamps over the aisle (above 3 m). The views of the windows
+  // what is seen through the windows of the aisle wall (the view outside, unlit, 0.4 m behind the
+  // wall; the yard outside the entrance is outdoor-plan.js) and the lamps over the aisle (above
+  // 3 m). The views of the windows
   // join without a gap (one box pitch each, from the corner of the building to past its end), so a
   // slanted look through a window meets the view of the next one; every second one is mirrored, so
   // the hills go on from one to the next
@@ -429,27 +529,6 @@ export function stableParts(level = 'low') {
       ...(i % 2 ? { mirror: true } : {}),
     });
   }
-  // behind the entrance the view outside wraps round the yard: a wall of hills to the west and a
-  // wing to the north and to the south (a camera in the aisle looks through the opening at a slant
-  // and must never see where the view ends); all 12 m high so that a steep look up still ends in
-  // sky, with the hills at the height of a 4.5 m backdrop (`horizon`); they stand 0.1 m below the
-  // floor and overlap at the corners, so that no thin line of background shows between them and
-  // the ground. The wings have the ridges of the wall of hills and start with its heights at the
-  // corner (the south wing mirrored), so the hills go on round the corners
-  const hills = { horizon: 4.5, ridges };
-  add('entrance.outlook', 'light', [-4.22, -0.1, -4.62], [-4.2, 12, 7], 'outlook', {
-    facing: 'px',
-    ...hills,
-  });
-  add('entrance.outlook.north', 'light', [-4.22, -0.1, -4.62], [WING_END, 12, -4.6], 'outlook', {
-    facing: 'pz',
-    ...hills,
-  });
-  add('entrance.outlook.south', 'light', [-4.22, -0.1, 6.98], [WING_END, 12, 7], 'outlook', {
-    facing: 'nz',
-    ...hills,
-    mirror: true,
-  });
   for (let i = 0; i < BOX_COUNT + 1; i += 2) {
     const x = 1.55 + i * PITCH;
     add(`lamp.${i}`, 'light', [x, 3.1, 1.8], [x + 0.4, 3.3, 2.2], 'lamp');

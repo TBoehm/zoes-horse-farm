@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { createGpuTracker } from '../../../../tests/support/gpu-tracker.js';
-import { sceneStats } from '../../../../tests/support/scene-stats.js';
+import { insideStats, outdoorStats, sceneStats } from '../../../../tests/support/scene-stats.js';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { createGpuEpoch, detachFromLostContext } from '../resilience.js';
 import { STABLE_SEED, createRng } from '../textures.js';
@@ -43,16 +43,24 @@ describe('limits', () => {
   it('holds the limits of the architecture per level and is frozen', () => {
     // STA-025a: the limits of the whole plan of STA-025a + STA-025b (before: 40000 / 20 / 5500,
     // 50000 / 24 / 8000, 110000 / 30 / 9000)
-    expect(STABLE_LIMITS.low).toEqual({ triangles: 42500, drawCalls: 22, staticTriangles: 8000 });
+    // STA-028 adds the yard (outdoorTriangles): its own budget, one draw call more in the limits
+    expect(STABLE_LIMITS.low).toEqual({
+      triangles: 42500,
+      drawCalls: 22,
+      staticTriangles: 8000,
+      outdoorTriangles: 3000,
+    });
     expect(STABLE_LIMITS.medium).toEqual({
       triangles: 51500,
       drawCalls: 26,
       staticTriangles: 9500,
+      outdoorTriangles: 4500,
     });
     expect(STABLE_LIMITS.high).toEqual({
       triangles: 110500,
       drawCalls: 30,
       staticTriangles: 9500,
+      outdoorTriangles: 7000,
     });
     expect(Object.isFrozen(STABLE_LIMITS)).toBe(true);
     expect(Object.isFrozen(STABLE_LIMITS.low)).toBe(true);
@@ -554,7 +562,7 @@ describe('the real stable scene', () => {
         const stable = build(level, extra(level));
         startEffects(stable);
         run(stable, 0.3);
-        expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
+        expect(insideStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
         stable.dispose();
       }
     },
@@ -571,7 +579,7 @@ describe('the real stable scene', () => {
         stable.setDoor(4, true, { animate: true });
         startEffects(stable);
         run(stable, 0.2);
-        expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
+        expect(insideStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
         stable.dispose();
       }
     },
@@ -582,14 +590,28 @@ describe('the real stable scene', () => {
     (_name, extra) => {
       for (const level of LEVELS) {
         const stable = build(level, extra(level));
-        expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(
+        expect(insideStats(stable.scene).triangles).toBeLessThanOrEqual(
           STABLE_LIMITS[level].staticTriangles,
         );
         startEffects(stable);
         run(stable, 0.2);
-        expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(
+        expect(insideStats(stable.scene).triangles).toBeLessThanOrEqual(
           STABLE_LIMITS[level].staticTriangles,
         );
+        stable.dispose();
+      }
+    },
+  );
+
+  it.each(ASSET_CASES)(
+    'keeps the yard in one draw call within its own triangle limit (%s)',
+    (_name, extra) => {
+      for (const level of LEVELS) {
+        const stable = build(level, extra(level));
+        const yard = outdoorStats(stable.scene);
+        expect(yard.calls, level).toBe(1);
+        expect(yard.triangles, level).toBeGreaterThan(0);
+        expect(yard.triangles, level).toBeLessThanOrEqual(STABLE_LIMITS[level].outdoorTriangles);
         stable.dispose();
       }
     },
@@ -730,7 +752,7 @@ describe('the veil of the runs (STA-013b)', () => {
       const planned = horseLoad(
         stableHorses({ level, focusBox: 1, boxes: occupied('horse') }),
       ).drawCalls;
-      expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(
+      expect(insideStats(stable.scene).calls).toBeLessThanOrEqual(
         STABLE_LIMITS[level].drawCalls + planned,
       );
       stable.dispose();
@@ -744,9 +766,9 @@ describe('the veil of the runs (STA-013b)', () => {
       rng: createRng(STABLE_SEED),
     });
     const veil = stable.scene.getObjectByName('stable-veil');
-    const before = sceneStats(stable.scene);
+    const before = insideStats(stable.scene);
     veil.visible = true;
-    const after = sceneStats(stable.scene);
+    const after = insideStats(stable.scene);
     expect(after.calls).toBe(before.calls + 1);
     expect(after.triangles).toBe(before.triangles + 2);
     stable.dispose();
@@ -800,7 +822,7 @@ describe('the real stable with eight horses (D5, D6)', () => {
             { blankets: true, saddle: true },
           ]) {
             const stable = standing(level, mix, { focus, ...options });
-            const triangles = sceneStats(stable.scene).triangles;
+            const triangles = insideStats(stable.scene).triangles;
             expect(
               triangles,
               `${level} ${mix} focus ${focus} ${JSON.stringify(options)}`,
@@ -828,7 +850,7 @@ describe('the real stable with eight horses (D5, D6)', () => {
           boxes: ALL_BOXES.map((box) => ({ box, size: MIX_SIZES[mix](box) })),
         });
         const planned = horseLoad(horses).triangles + STABLE_LIMITS[level].staticTriangles;
-        expect(sceneStats(stable.scene).triangles).toBeLessThanOrEqual(planned);
+        expect(insideStats(stable.scene).triangles).toBeLessThanOrEqual(planned);
         stable.dispose();
       }
     },

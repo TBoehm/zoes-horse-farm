@@ -3,8 +3,9 @@
 // saddles and bridles count with their real numbers from there too. The fixed allowance of STA-012
 // (GEAR_ALLOWANCE) stays as the comparison value (`horseLoad(horses, { gear: 'allowance' })`).
 //
-//   STABLE_LIMITS[level]    { triangles, drawCalls, staticTriangles }: the stable and its eight
-//                           horses together, the static draw calls, the triangles without horses
+//   STABLE_LIMITS[level]    { triangles, drawCalls, staticTriangles, outdoorTriangles }: the stable and
+//                           its eight horses together, the static draw calls, the triangles without
+//                           horses (and without the yard), the triangles of the yard
 //   GEAR_ALLOWANCE          { blanket, saddle }[detail] = { triangles, drawCalls, bytes } per horse
 //   gearAllowance({ detail, focus })     the entry that counts for one horse
 //   stableHorses({ level, boxes, focusBox })   [{ box, size, tier, detail, focus }]
@@ -24,9 +25,10 @@ const freeze = (value) => {
 
 export const STABLE_LIMITS = freeze({
   // the limits of the whole plan STA-025a + STA-025b (textures, then furnishing and light)
-  low: { triangles: 42500, drawCalls: 22, staticTriangles: 8000 },
-  medium: { triangles: 51500, drawCalls: 26, staticTriangles: 9500 },
-  high: { triangles: 110500, drawCalls: 30, staticTriangles: 9500 },
+  // `outdoorTriangles`: the yard in front of the entrance, one mesh of its own (STA-028)
+  low: { triangles: 42500, drawCalls: 22, staticTriangles: 8000, outdoorTriangles: 3000 },
+  medium: { triangles: 51500, drawCalls: 26, staticTriangles: 9500, outdoorTriangles: 4500 },
+  high: { triangles: 110500, drawCalls: 30, staticTriangles: 9500, outdoorTriangles: 7000 },
 });
 
 /**
