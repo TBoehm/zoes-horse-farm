@@ -11,9 +11,8 @@
 //                                   veil(cover 0..1), camera: { current(), after() → { pose, cutBox }, set(pose | null) }
 //                                   admit(box, appearance) → the horse that enters (moveIn)
 //                                   leader({ x, z, heading } | null)   the leader of a wash or a move-in
-//                                     (STA-028; without this port the walks have no leader and run as
-//                                     the plan says: the wash with `entryS` seconds more before the
-//                                     plan, both with `exitS` more after it, see lead-run.js)
+//                                     (STA-028; the run takes exactly the time of the plan: her entry and
+//                                     exit are part of it, see lead-run.js)
 //                                   halter(box, t 0..1)               the halter of the horse of the box
 //                                   rope(on)                          the lead rope between her hand and the halter
 //                                   outdoors(on)                      the horse is outside the aisle
@@ -288,15 +287,15 @@ export function createSequences({
     const place = r.led.at(r.s);
     leader(place);
     let value;
-    if (r.s < plan.duration)
-      value = plan.kind === 'wash' ? (r.s + HALTER_FADE_S) / HALTER_FADE_S : 1;
-    else value = 1 - (r.s - plan.duration) / HALTER_FADE_S;
+    if (r.s < r.led.goAt)
+      value = plan.kind === 'wash' ? (r.s - r.led.comeS + HALTER_FADE_S) / HALTER_FADE_S : 1;
+    else value = 1 - (r.s - r.led.goAt) / HALTER_FADE_S;
     value = clamp(value, 0, 1);
     if (value !== r.halter) {
       r.halter = value;
       halter(box, value);
     }
-    const roped = value > 0 && r.s <= plan.duration + r.led.exitS - 0.3;
+    const roped = value > 0 && r.s <= r.led.ropeOffAt;
     if (roped !== r.roped) {
       r.roped = roped;
       rope(roped);
@@ -372,7 +371,10 @@ export function createSequences({
       led = {
         entryS: 0,
         exitS: YARD_TAIL_S,
-        doorOutS: YARD_TAIL_S,
+        comeS: 0,
+        goAt: plan.duration,
+        ropeOffAt: plan.duration + YARD_TAIL_S - 0.3,
+        doorOutAt: plan.duration + YARD_TAIL_S,
         at: (s) => track.at(clamp(s, 0, plan.duration)),
       };
     } else if (leader && kind !== 'dryWalk') {
@@ -382,7 +384,7 @@ export function createSequences({
       kind,
       box,
       plan,
-      s: -(led?.entryS ?? 0),
+      s: 0,
       t: 0,
       led,
       halter: 0,
@@ -391,9 +393,7 @@ export function createSequences({
       blend: null,
       follow: null,
       resolve,
-      closeAt: led
-        ? plan.duration + led.doorOutS
-        : Math.min(plan.doorCloseAt, plan.duration - doorSeconds),
+      closeAt: led ? led.doorOutAt : Math.min(plan.doorCloseAt, plan.duration - doorSeconds),
       doorClosed: false,
       jet: false,
       jetStarted: false,

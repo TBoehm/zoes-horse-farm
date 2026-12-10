@@ -58,6 +58,16 @@ export function doorPoint(box) {
 const DOOR_LOOK_S = 1.4;
 const DOOR_RATE = 0.8;
 const TRACK_DT = 1 / 60;
+/** The fastest that she walks in her track (m/s) and how hard she hurries after her place (1/s). */
+export const TRACK_MAX_SPEED = 2.3;
+const TRACK_PULL = 6;
+/** A jump of the horse of more than this (m) in one step is a cut: she goes with it. */
+const CUT_M = 0.3;
+/** Her goal keeps this much more room round the horse, so that she is not caught by its turn (m). */
+const GOAL_ROOM_M = 0.25;
+/** How fast she turns to look where she goes when she leaves (rad/s). */
+const TRACK_TURN = 5;
+const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /**
  * Whether the door is in front of the horse (1) or not (0): it faces the door (within about 25
@@ -133,19 +143,58 @@ function clearWall(place, sample, door) {
     : { ...place, z: Math.min(place.z, -0.13 + funnel) };
 }
 
+/** Moves `pos` out of the body of the horse (and the room that she needs round it), the shortest way. */
+function outOfHorse(pos, sample, size, extra = 0) {
+  const hull = HORSE_EXTENTS[size === 'pony' ? 'pony' : 'horse'];
+  const h = sample.heading;
+  const dx = pos.x - sample.x;
+  const dz = pos.z - sample.z;
+  const lx = dx * Math.cos(h) - dz * Math.sin(h);
+  const lz = dx * Math.sin(h) + dz * Math.cos(h);
+  const room = LEADER_RADIUS + extra;
+  const lo = [hull.min[0] - room, hull.min[2] - room];
+  const hi = [hull.max[0] + room, hull.max[2] + room];
+  if (lx <= lo[0] || lx >= hi[0] || lz <= lo[1] || lz >= hi[1]) return pos;
+  const gaps = [
+    [lx - lo[0], 'x', lo[0]],
+    [hi[0] - lx, 'x', hi[0]],
+    [lz - lo[1], 'z', lo[1]],
+    [hi[1] - lz, 'z', hi[1]],
+  ].sort((a, b) => a[0] - b[0]);
+  const [, axis, to] = gaps[0];
+  const px = axis === 'x' ? to : lx;
+  const pz = axis === 'z' ? to : lz;
+  return {
+    x: sample.x + px * Math.cos(h) + pz * Math.sin(h),
+    z: sample.z - px * Math.sin(h) + pz * Math.cos(h),
+  };
+}
+
 /**
  * The leader on the whole way of a plan: `sampler(t)` is the pose of the horse (sampleWalk of the
  * plan), `door` the door of its box (doorPoint) or null. The share of the way to the front of the
  * head follows the door with a look ahead and a limited rate, so that she is in front of the head
- * before it is in the door and her steps stay those of a walking person. Returns `at(t)`.
+ * before it is in the door and her steps stay those of a walking person. She is at her place at
+ * t = 0, or at `start` ({ x, z }): then she walks from there to her place. From `leave.at` on she
+ * goes through the points `leave.via` ({ x, z } each, the last is where she stops). Returns `at(t)`.
  */
-export function leaderTrack(sampler, duration, size, door = null) {
+export function leaderTrack(
+  sampler,
+  duration,
+  size,
+  door = null,
+  { start = null, leave = null } = {},
+) {
   const n = Math.ceil(duration / TRACK_DT) + 1;
   const shares = new Float64Array(n);
   const xs = new Float64Array(n);
   const zs = new Float64Array(n);
   const headings = new Float64Array(n);
   let share = 0;
+  let pos = start ? { x: start.x, z: start.z } : null;
+  let before = null;
+  let leg = 0;
+  let walkHeading = 0;
   for (let i = 0; i < n; i += 1) {
     const t = Math.min(duration, i * TRACK_DT);
     const sample = sampler(t);
@@ -158,9 +207,54 @@ export function leaderTrack(sampler, duration, size, door = null) {
     const aim = door && doorGoal(ahead, door) > 0.3 ? ahead.heading : sample.heading;
     const raw = leaderPlace(sample, size, { door, share, aim });
     const place = door ? clearWall(raw, sample, door) : raw;
-    xs[i] = place.x;
-    zs[i] = place.z;
-    headings[i] = place.heading;
+    // she walks to her place at a walking pace (the horse turns on the spot faster than she walks);
+    // over a cut she goes with the horse
+    let target = outOfHorse(place, sample, size, GOAL_ROOM_M);
+    if (leave && t >= leave.at) {
+      // she goes from point to point; a point is done when she is within 15 cm of it
+      while (
+        leg < leave.via.length - 1 &&
+        pos &&
+        Math.hypot(leave.via[leg].x - pos.x, leave.via[leg].z - pos.z) < 0.15
+      )
+        leg += 1;
+      target = leave.via[leg];
+    }
+    const cut = before && Math.hypot(sample.x - before.x, sample.z - before.z) > CUT_M;
+    if (!pos || (cut && i > 0)) pos = { x: target.x, z: target.z };
+    else {
+      // the horse pushes her aside first; with what is left of her pace she walks towards her place
+      // (never into the horse: she shortens her step until the whole move stays at a walking pace)
+      const pushed = outOfHorse(pos, sample, size);
+      const dx = target.x - pushed.x;
+      const dz = target.z - pushed.z;
+      const dist = Math.hypot(dx, dz);
+      const full = Math.min(dist, TRACK_MAX_SPEED * TRACK_DT, dist * TRACK_PULL * TRACK_DT);
+      let next = pushed;
+      for (const k of [1, 0.75, 0.5, 0.25, 0]) {
+        const step = full * k;
+        const free =
+          dist > 1e-9
+            ? { x: pushed.x + (dx / dist) * step, z: pushed.z + (dz / dist) * step }
+            : pushed;
+        next = outOfHorse(free, sample, size);
+        if (Math.hypot(next.x - pos.x, next.z - pos.z) <= TRACK_MAX_SPEED * TRACK_DT * 1.04) break;
+      }
+      pos = next;
+    }
+    before = sample;
+    xs[i] = pos.x;
+    zs[i] = pos.z;
+    if (leave && t >= leave.at) {
+      // on her way out she looks where she goes
+      const to = Math.atan2(target.x - pos.x, target.z - pos.z);
+      const turn = wrapAngle(to - walkHeading);
+      walkHeading += clamp(turn, -TRACK_TURN * TRACK_DT, TRACK_TURN * TRACK_DT);
+      headings[i] = walkHeading;
+    } else {
+      walkHeading = place.heading;
+      headings[i] = place.heading;
+    }
   }
   const index = (t) => {
     const k = clamp(t / TRACK_DT, 0, n - 1);

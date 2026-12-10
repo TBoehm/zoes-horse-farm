@@ -1038,28 +1038,30 @@ describe('the shadow spot of the led horse (D4)', () => {
 // --- the leader, the halter and the rope in wash and move-in (STA-028) ---------------------------
 
 describe('wash with a leader (STA-028)', () => {
-  it('lets her come to the standing horse first, then walks the plan, then lets her go (the plan stays the same)', async () => {
+  it('takes exactly the time of the plan, for every box, horse and pony: the entry and the exit are part of it (R22, R38)', async () => {
+    for (const size of ['horse', 'pony']) {
+      for (let box = 1; box <= 8; box += 1) {
+        const r = rig({ led: true, box, size });
+        const plan = washPlan(box, size);
+        const handle = r.seq.play('wash', box);
+        expect(r.seq.state.seconds).toBe(plan.duration);
+        expect(r.seq.state.s).toBe(0);
+        const took = r.runOut();
+        expect(Math.abs(took - plan.duration), `${size} box ${box}`).toBeLessThanOrEqual(2 * FRAME);
+        expect(plan.duration).toBeLessThanOrEqual(15 + 1e-9);
+        await expect(handle.done).resolves.toEqual({ cancelled: false });
+        expect(r.calls('leader').at(-1).args).toEqual([null]);
+      }
+    }
+  });
+
+  it('has her in the door at the start, then walks the horse out with her', () => {
     const r = rig({ led: true, box: 3 });
     const plan = washPlan(3, 'horse');
-    const run = leadRun(plan, 3, { entry: true });
-    const handle = r.seq.play('wash', 3);
-    expect(r.seq.state.seconds).toBe(plan.duration);
-    // before the plan the horse stands on its first pose
-    let steps = 0;
-    for (let t = FRAME; t < run.entryS - 0.1; t += FRAME) {
-      r.step();
-      steps += 1;
-      expect(r.calls('lead').at(-1).args[1]).toEqual(sampleWalk(plan, 0));
-      expect(r.seq.state.s).toBe(0);
-    }
+    r.seq.play('wash', 3);
     const first = r.calls('leader')[0].args[0];
-    expect(first.z).toBeGreaterThan(1);
-    const took = r.runOut() + steps * FRAME;
-    expect(Math.abs(took - (run.entryS + plan.duration + run.exitS))).toBeLessThanOrEqual(
-      2 * FRAME,
-    );
-    await expect(handle.done).resolves.toEqual({ cancelled: false });
-    expect(r.calls('leader').at(-1).args).toEqual([null]);
+    expect(first.z).toBeGreaterThan(0.1);
+    expect(r.calls('lead')[0].args[1]).toEqual(sampleWalk(plan, 0));
   });
 
   it('puts the halter on when she has come and takes it off in the box before she goes (R26, R38)', () => {
@@ -1073,12 +1075,12 @@ describe('wash with a leader (STA-028)', () => {
     const values = halter.map((c) => c.args[1]);
     expect(values.at(-1)).toBe(0);
     expect(Math.max(...values)).toBe(1);
-    // none before she is near (the first value comes in the last half second before the plan)
-    expect(halter[0].s).toBeGreaterThanOrEqual(run.entryS - 0.5 - 2 * FRAME);
-    // the halter is gone before the plan time has run through her way out
+    // none before she is near (the first value comes in the last half second before she is there)
+    expect(halter[0].s).toBeGreaterThanOrEqual(run.comeS - 0.5 - 2 * FRAME);
+    // the halter comes off in the box, before she goes through the door, and within the plan
     const off = halter.find((c, i) => i > 0 && c.args[1] === 0);
-    expect(off.s).toBeGreaterThanOrEqual(run.entryS + plan.duration - 2 * FRAME);
-    expect(off.s).toBeLessThanOrEqual(run.entryS + plan.duration + 0.6);
+    expect(off.s).toBeGreaterThanOrEqual(run.goAt - 2 * FRAME);
+    expect(off.s).toBeLessThanOrEqual(plan.duration + 2 * FRAME);
     // and the rope: on with the halter, off before she is out
     const rope = r.calls('rope').map((c) => c.args[0]);
     expect(rope[0]).toBe(true);
@@ -1092,7 +1094,7 @@ describe('wash with a leader (STA-028)', () => {
     r.seq.play('wash', 3);
     r.runOut();
     const close = r.calls('door').find((c) => c.args[1] === false);
-    expect(close.s).toBeGreaterThanOrEqual(run.entryS + plan.duration + run.doorOutS - 2 * FRAME);
+    expect(close.s).toBeGreaterThanOrEqual(run.doorOutAt - 2 * FRAME);
   });
 
   it('gives no figure, halter or rope to a dry walk (STA-029) and sets none up without the port', () => {
@@ -1136,6 +1138,18 @@ describe('wash with a leader (STA-028)', () => {
 describe('moveIn with a leader (STA-028)', () => {
   const walk = (box = 2) => rig({ led: true, box, start: aisleShot(STABLE_LAYOUT, box) });
 
+  it('takes exactly the time of the plan, for every box, horse and pony (R38: the move-in keeps its duration)', () => {
+    for (const size of ['horse', 'pony']) {
+      for (let box = 1; box <= 8; box += 1) {
+        const r = walk(box);
+        r.seq.play('moveIn', box, { appearance: { ...APPEARANCE, size } });
+        const took = r.runOut();
+        const plan = moveInPlan(box, size);
+        expect(Math.abs(took - plan.duration), `${size} box ${box}`).toBeLessThanOrEqual(2 * FRAME);
+      }
+    }
+  });
+
   it('brings the horse with its halter on from the first frame and takes it off in the box', async () => {
     const r = walk();
     const plan = moveInPlan(2, 'horse');
@@ -1144,7 +1158,8 @@ describe('moveIn with a leader (STA-028)', () => {
     expect(r.calls('rope')[0].args).toEqual([true]);
     const took = r.runOut();
     const run = leadRun(plan, 2, { entry: false });
-    expect(Math.abs(took - (plan.duration + run.exitS))).toBeLessThanOrEqual(2 * FRAME);
+    expect(Math.abs(took - plan.duration)).toBeLessThanOrEqual(2 * FRAME);
+    expect(run.exitS).toBe(0);
     expect(r.calls('halter').at(-1).args).toEqual([2, 0]);
     await expect(handle.done).resolves.toEqual({ cancelled: false });
     expect(r.calls('leader').at(-1).args).toEqual([null]);

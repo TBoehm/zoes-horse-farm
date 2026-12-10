@@ -20,8 +20,8 @@ import { moveInPlan, sampleWalk, washPlan } from './walk-path.js';
 const SIZES = ['horse', 'pony'];
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
 
-const trackOf = (plan, size, box) =>
-  leaderTrack((t) => sampleWalk(plan, t), plan.duration, size, doorPoint(box));
+const trackOf = (plan, size, box, options) =>
+  leaderTrack((t) => sampleWalk(plan, t), plan.duration, size, doorPoint(box), options);
 
 /** The leader in the frame of the horse: x to the left of the horse, z ahead of its origin. */
 function inHorseFrame(sample, p) {
@@ -89,22 +89,24 @@ describe('leaderPlace', () => {
     }
   });
 
-  it('is continuous: no step of more than 45 cm in 50 ms (she steps quickly in front of the head at the door) along the whole way of every box', () => {
+  it('walks at a walking pace: at most 2.5 m/s, sampled at 60 fps, outside the veils, for every box, horse and pony', () => {
     for (const size of SIZES) {
       for (const box of BOXES) {
         for (const plan of [washPlan(box, size), moveInPlan(box, size)]) {
-          const track = trackOf(plan, size, box);
+          // the wash starts with her in the door (leadRun): she walks from there to the horse
+          const start = plan.kind === 'wash' ? { x: boxLayout(box).center.x, z: 0.45 } : null;
+          const track = trackOf(plan, size, box, { start });
           let before = null;
-          for (let t = 0; t <= plan.duration; t += 0.05) {
+          for (let t = 0; t <= plan.duration; t += 1 / 60) {
+            const veiled = plan.cuts.some((c) => t >= c.from - 0.02 && t <= c.to + 0.02);
             const p = track.at(t);
-            const here = sampleWalk(plan, t);
-            const cut =
-              before && Math.hypot(here.x - before.horse.x, here.z - before.horse.z) > 0.3;
-            if (before && !cut) {
-              const step = Math.hypot(p.x - before.x, p.z - before.z);
-              expect(step, `${size} box ${box} t ${t.toFixed(2)}`).toBeLessThan(0.45);
+            if (before && !veiled) {
+              const v = Math.hypot(p.x - before.x, p.z - before.z) * 60;
+              expect(v, `${size} ${plan.kind} box ${box} t ${t.toFixed(3)}`).toBeLessThanOrEqual(
+                2.5,
+              );
             }
-            before = { ...p, horse: here };
+            before = p;
           }
         }
       }
