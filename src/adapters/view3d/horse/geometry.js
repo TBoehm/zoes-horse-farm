@@ -715,12 +715,20 @@ const lin = (c) => {
 
 const tuOf = (z) => (z - TZ0) / (TZ1 - TZ0);
 
+/** Values of the vertex attribute `part` of the saddle gear. */
+export const PART_SADDLE = 0;
+export const PART_BRIDLE = 1;
+
 export function buildTackGeometry(boneIndex, level = 'medium', profile = PROFILES.horse) {
   const D = DETAIL[level] || DETAIL.medium;
-  const b = new MeshBuilder(boneIndex, { color: 3 }, { place: profile.place });
+  const b = new MeshBuilder(boneIndex, { color: 3, part: 1 }, { place: profile.place });
   const C = Object.fromEntries(Object.entries(COL).map(([k, v]) => [k, lin(v)]));
   const torso = makeTorso();
   const head = makeHead();
+
+  // `part` (vertex attribute): 0 saddle, girth and leg wraps, 1 bridle (bands, bit rings), so that the
+  // stable can show the saddle gear without the bridle (STA-028)
+  b.setDefaults({ part: [PART_SADDLE] });
 
   // saddle pad
   const [pn, pv] = D.pad;
@@ -790,6 +798,7 @@ export function buildTackGeometry(boneIndex, level = 'medium', profile = PROFILE
   });
 
   // bridle: noseband, crownpiece, browband, cheekpieces
+  b.setDefaults({ part: [PART_BRIDLE] });
   const ringBand = (s0, s1, color, th = 0.009) =>
     buildShell(b, head, {
       nu: D.band[0],
@@ -827,6 +836,7 @@ export function buildTackGeometry(boneIndex, level = 'medium', profile = PROFILE
   }
   // leg wraps on all four cannon bones (medium, high; low paints them in the shader)
   const [wn, wv] = D.wrap;
+  b.setDefaults({ part: [PART_SADDLE] });
   if (wn > 0) {
     for (const front of [true, false]) {
       for (const side of SIDES) {
@@ -845,6 +855,7 @@ export function buildTackGeometry(boneIndex, level = 'medium', profile = PROFILE
   }
 
   // bit rings
+  b.setDefaults({ part: [PART_BRIDLE] });
   const ring = torusData(0.026, 0.0045, D.ring[0], D.ring[1]);
   for (const side of SIDES) {
     const p = bitRingPoint(side);
@@ -857,6 +868,64 @@ export function buildTackGeometry(boneIndex, level = 'medium', profile = PROFILE
       () => ({ color: C.steel }),
     );
   }
+  return b.build();
+}
+
+// The halter (STA-028): a strong red head collar with a ring under the chin for the lead rope. It
+// sits on the head loft like the bridle (noseband, crownpiece, cheekpieces), has no bit and no reins.
+const HALTER_RED = [0.78, 0.07, 0.09];
+const HALTER_NOSE = { s0: 0.37, s1: 0.425, thickness: 0.012 };
+const HALTER_RING = { s: 0.4, radius: 0.022, tube: 0.0045 };
+
+/** The ring of the halter under the chin where the lead rope clips on (rest-pose reference space). */
+export function halterRingPoint() {
+  const [, , jaw] = HEADT(HALTER_RING.s);
+  return headPoint(HALTER_RING.s, -(jaw + HALTER_RING.radius + 0.004), 0);
+}
+
+export function buildHalterGeometry(boneIndex, level = 'medium', profile = PROFILES.horse) {
+  const D = DETAIL[level] || DETAIL.medium;
+  const b = new MeshBuilder(boneIndex, { color: 3, part: 1 }, { place: profile.place });
+  b.setDefaults({ part: [PART_SADDLE] });
+  const red = lin(HALTER_RED);
+  const head = makeHead();
+  const band = (s0, s1, th) =>
+    buildShell(b, head, {
+      nu: D.band[0],
+      nv: D.band[1],
+      closedV: true,
+      map: (su, sv) => [headU(lerp(s0, s1, su)), sv * TAU],
+      thickness: () => th,
+      inset: 0.002,
+      attrs: () => ({ color: red }),
+    });
+  band(HALTER_NOSE.s0, HALTER_NOSE.s1, HALTER_NOSE.thickness); // noseband
+  band(-0.012, 0.014, 0.011); // crownpiece behind the ears
+  const [cn, cv] = D.cheek;
+  for (const side of SIDES) {
+    // cheekpiece from the crownpiece down the cheek to the noseband
+    buildShell(b, head, {
+      nu: Math.min(cn, 10),
+      nv: cv,
+      map: (su, sv) => {
+        const s = lerp(0.0, HALTER_NOSE.s0 + 0.01, su);
+        const ac = lerp(0.12, -0.5, su) + (sv - 0.5) * 0.2;
+        return [headU(s), side > 0 ? ac : Math.PI - ac];
+      },
+      thickness: () => 0.01,
+      inset: 0.002,
+      attrs: () => ({ color: red }),
+    });
+  }
+  const ring = torusData(HALTER_RING.radius, HALTER_RING.tube, D.ring[0], D.ring[1]);
+  const m = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(halterRingPoint());
+  b.addIndexed(
+    ring.p,
+    ring.idx,
+    m,
+    () => [['jaw', 1]],
+    () => ({ color: lin(COL.steel) }),
+  );
   return b.build();
 }
 

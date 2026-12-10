@@ -29,9 +29,9 @@ export const HORSE_GEOMETRY = freeze({
       high: { vertices: 8851, triangles: 17316, bytes: 882784 },
     },
     tack: {
-      low: { vertices: 650, triangles: 1228, bytes: 46368 },
-      medium: { vertices: 1728, triangles: 3364, bytes: 123864 },
-      high: { vertices: 3678, triangles: 7240, bytes: 264120 },
+      low: { vertices: 650, triangles: 1228, bytes: 48968 },
+      medium: { vertices: 1728, triangles: 3364, bytes: 130776 },
+      high: { vertices: 3678, triangles: 7240, bytes: 278832 },
     },
     // the low body baked in the calm pose: no skin attributes
     calmBody: {
@@ -55,9 +55,9 @@ export const HORSE_GEOMETRY = freeze({
       high: { vertices: 8851, triangles: 17316, bytes: 882784 },
     },
     tack: {
-      low: { vertices: 650, triangles: 1228, bytes: 46368 },
-      medium: { vertices: 1728, triangles: 3364, bytes: 123864 },
-      high: { vertices: 3678, triangles: 7240, bytes: 264120 },
+      low: { vertices: 650, triangles: 1228, bytes: 48968 },
+      medium: { vertices: 1728, triangles: 3364, bytes: 130776 },
+      high: { vertices: 3678, triangles: 7240, bytes: 278832 },
     },
     calmBody: {
       low: { vertices: 1681, triangles: 3202, bytes: 126796 },
