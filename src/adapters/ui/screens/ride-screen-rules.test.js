@@ -38,7 +38,15 @@ function fakeEngine({ level = 'low', contextLost = false, hint = false } = {}) {
     emitHoofDust: vi.fn(),
     world: spies(),
     horse: spies({
-      object: { position: { set: vi.fn() }, rotation: {} },
+      object: {
+        position: { set: vi.fn() },
+        rotation: {
+          y: 0,
+          set(x, y, z) {
+            Object.assign(this, { x, y, z });
+          },
+        },
+      },
       earAnchor: {},
       onFootfall: null,
     }),

@@ -39,6 +39,7 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-028](STA-028-web-fuehren-fuehrweg.md) | Führen und Führweg – Reiterin zu Fuß, Halfter, Führstrick, Hof mit Führweg | ready-for-dev | web | p1 | L | 8 | STA-024 |
 | [STA-029](STA-029-web-trockenfuehren-fuehrweg.md) | Trockenführen auf dem Führweg – eine Runde draußen und zurück in die Box | ready-for-dev | web | p1 | M | 8 | STA-028 |
 | [STA-030](STA-030-web-fertigmachen-zum-reitplatz.md) | Fertigmachen und zum Reitplatz führen – Halfter und Sattel anlegen, Pferd zum Tor führen | ready-for-dev | web | p1 | L | 8 | STA-028, STA-029 |
+| [STA-031](STA-031-web-rundum-ansicht-putzen.md) | Rundum-Ansicht beim Putzen – um das Pferd herumgehen, ehrliche Rückmeldung „sauber" | ready-for-dev | web | p1 | L | 9 | STA-019, STA-024 |
 
 Reihenfolge (Wellen laut Architektur):
 
@@ -55,6 +56,8 @@ Reihenfolge (Wellen laut Architektur):
 - Welle 6: STA-024.
 - Welle 7: STA-027 (Messung am Tablet, nach STA-024).
 - Welle 8: STA-028 → STA-029 → STA-030 (Führen, Führweg, Fertigmachen; nach STA-024).
+- Welle 9: STA-031 (Rundum-Ansicht beim Putzen, nach STA-019 und STA-024; nicht parallel zu Welle 8
+  STA-028 bis STA-030, weil beide dieselben Dateien ändern; Nummer 8 ist für Führen vergeben).
 - Ohne Welle: STA-026 (Entwurf; wird geplant, sobald ein konkretes Modell feststeht).
 
 Auslieferung (Umplanung 2026-12-06, Entscheidung des Users: Stall-Bildschirm vorziehen):

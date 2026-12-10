@@ -1032,10 +1032,12 @@ export function createHorse(options = {}) {
     });
     rig.position.z = -originOffset;
     // binding: world matrices of the rest pose with the object as a unit, as when it was made
-    const { position, quaternion, scale } = object;
-    const saved = [position.clone(), quaternion.clone(), scale.clone()];
+    // the Euler angles, not the quaternion: a quaternion round trip turns a yaw beyond 90 degrees
+    // into x = z = pi, and callers that set only rotation.y would then see a mirrored horse
+    const { position, rotation, scale } = object;
+    const saved = [position.clone(), rotation.clone(), scale.clone()];
     object.position.set(0, 0, 0);
-    object.quaternion.identity();
+    object.rotation.set(0, 0, 0);
     object.scale.set(1, 1, 1);
     object.updateMatrixWorld(true);
     skeleton.calculateInverses();
@@ -1045,7 +1047,7 @@ export function createHorse(options = {}) {
     halterMesh?.bind(skeleton, bindMatrix);
     blanketMesh?.bind(skeleton, bindMatrix);
     object.position.copy(saved[0]);
-    object.quaternion.copy(saved[1]);
+    object.rotation.copy(saved[1]);
     object.scale.copy(saved[2]);
     object.updateMatrixWorld(true);
 

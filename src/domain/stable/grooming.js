@@ -1,6 +1,7 @@
 // Grooming data (stable concept R19, R22): tools, body spots and which tool works on which spot.
-// Pure data and the progress functions (spot/tool done, suggested tool, spot dirt). Lists are frozen,
-// copy to build state. Progress = { tool: { spot: strokes } }; `null` means the horse is clean.
+// Pure data and the progress functions (spot/tool done, open spots, suggested tool, spot dirt).
+// Lists are frozen, copy to build state. Progress = { tool: { spot: strokes } }; `null` means the
+// horse is clean.
 import { TUNING } from '../sim/tuning.js';
 
 const BODY_SPOTS = Object.freeze(['neckShoulder', 'backBelly', 'croup']);
@@ -54,6 +55,15 @@ export function spotDone(grooming, tool, spot, strokesPerSpot = TUNING.stable.st
 export function toolDone(grooming, tool, strokesPerSpot = TUNING.stable.strokesPerSpot) {
   if (!TOOLS.includes(tool)) return false;
   return TOOL_SPOTS[tool].every((spot) => spotDone(grooming, tool, spot, strokesPerSpot));
+}
+
+/**
+ * The spots of the tool that are not done yet, in the order of TOOL_SPOTS; empty when the tool is
+ * done, when clean (`null`) and for an unknown tool.
+ */
+export function openSpots(grooming, tool, strokesPerSpot = TUNING.stable.strokesPerSpot) {
+  if (!TOOLS.includes(tool)) return [];
+  return TOOL_SPOTS[tool].filter((spot) => !spotDone(grooming, tool, spot, strokesPerSpot));
 }
 
 /** First tool in `TOOLS` order that is not done yet; `null` when clean or all pairs are done. */

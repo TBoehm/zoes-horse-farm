@@ -101,4 +101,67 @@ describe('stable icons', () => {
     expect(markup).toMatch(/stroke-width="2\.[4-9]/);
     expect(markup.match(/fill="#e0b43c"/g)).toHaveLength(6);
   });
+
+  // `line` takes the colour of an own stroke="#rrggbb" instead of repeating the attribute
+  it('no element repeats an attribute, and a line with its own colour does not stroke in currentColor', () => {
+    for (const id of ICON_IDS) {
+      for (const tag of iconMarkup(id).match(/<(?:path|circle|ellipse)\b[^>]*>/g) ?? []) {
+        const names = [...tag.matchAll(/\s([a-z-]+)="/g)].map((m) => m[1]);
+        expect(new Set(names).size, `${id}: ${tag}`).toBe(names.length);
+      }
+    }
+    const white = iconMarkup('water')
+      .match(/<path\b[^>]*>/g)
+      .find((tag) => tag.includes('stroke="#ffffff"'));
+    expect(white).toBeDefined();
+    expect(white).not.toContain('stroke="currentColor"');
+  });
+
+  // STA-016a: every grooming tool is drawn after the real tool and differs from the others by
+  // silhouette (its outline path), not only by colour
+  describe('grooming tools', () => {
+    const silhouette = (id) => iconMarkup(id).replace(/<svg[^>]*>|<\/svg>/g, '');
+
+    it('every tool is a valid, non-empty SVG in the shared 24 unit viewBox', () => {
+      for (const id of TOOLS) {
+        const markup = iconMarkup(id);
+        expect(markup, id).toMatch(/viewBox="0 0 24 24"/);
+        const el = createIcon(id).querySelector('svg');
+        expect(el, id).not.toBeNull();
+        expect(el.querySelectorAll('path, circle, ellipse').length, id).toBeGreaterThanOrEqual(2);
+      }
+    });
+
+    it('no two tools share a path', () => {
+      expect(new Set(TOOLS.map(silhouette)).size).toBe(TOOLS.length);
+      const seen = new Map();
+      for (const id of TOOLS) {
+        for (const d of new Set(iconMarkup(id).match(/ d="[^"]+"/g) ?? [])) {
+          expect(seen.get(d), `${id} repeats a shape of ${seen.get(d)}`).toBeUndefined();
+          seen.set(d, id);
+        }
+      }
+    });
+
+    it('each tool shows the parts of the real tool', () => {
+      // curry comb: rings of rubber teeth drawn as dashes
+      expect(iconMarkup('curry')).toContain('stroke-dasharray');
+      // dandy brush: a wooden back and long straw bristles
+      expect(iconColors('dandy')).toEqual(expect.arrayContaining(['#8a5a2b', '#e6cf8f']));
+      // body brush: a leather strap, a wooden back and dark bristles
+      expect(iconColors('body')).toEqual(expect.arrayContaining(['#a8703a', '#8a5a2b', '#4a3524']));
+      // sponge: pores and a drip of water
+      expect(iconMarkup('sponge')).toContain('<ellipse');
+      expect(iconColors('sponge')).toContain('#4a90c8');
+      // mane comb: a spine and five or more separate long teeth
+      const teeth = iconMarkup('comb').match(/M[\d.]+ 9\.5 V21/g) ?? [];
+      expect(teeth.length).toBeGreaterThanOrEqual(5);
+      // hoof pick: a metal shaft with a hook and a grip
+      expect(iconColors('hoofPick')).toEqual(expect.arrayContaining(['#7d8791', '#4a90c8']));
+    });
+
+    it('the tools are more than one colour, so they do not rely on a single tint', () => {
+      for (const id of TOOLS) expect(iconColors(id).length, id).toBeGreaterThanOrEqual(2);
+    });
+  });
 });

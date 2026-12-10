@@ -281,7 +281,7 @@ export function createStableHorses({
   const place = (box, stable) => {
     const p = horsePlace(box, stable.size);
     stable.object.position.set(p.x, 0, p.z);
-    stable.object.rotation.y = p.heading;
+    stable.object.rotation.set(0, p.heading, 0);
   };
 
   function retier(box, entry) {
@@ -423,7 +423,7 @@ export function createStableHorses({
         const first = !entry.led;
         entry.led = walk;
         s.object.position.set(walk.x, 0, walk.z);
-        s.object.rotation.y = walk.heading;
+        s.object.rotation.set(0, walk.heading, 0);
         if (first) {
           s.setQuiet(true);
           retier(box, entry);

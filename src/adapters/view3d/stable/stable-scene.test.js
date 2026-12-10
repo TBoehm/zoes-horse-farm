@@ -10,7 +10,7 @@ import { STABLE_SEED, createRng } from '../textures.js';
 import { beddingLook } from './bedding.js';
 import { DECOR_SHAPES } from './decor.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
-import { SPOTS } from '../../../domain/stable/grooming.js';
+import { SPOTS, TOOL_SPOTS } from '../../../domain/stable/grooming.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
 import { moveInPlan, sampleWalk } from './walk-path.js';
 import { TEST_RECTS, aisleShot, closeShot, projectToView } from './stable-camera.js';
@@ -3401,6 +3401,23 @@ describe('hits at the horse (STA-014b)', () => {
     expect(() => stable.pick(ray, 'spot', { tool: 'whip' })).toThrow(/tool/i);
     stable.setFocus(1, 'aisle', { immediate: true });
     expect(() => stable.pick(ray, 'spot', { tool: 'whip' })).toThrow(/tool/i);
+  });
+
+  it('passes the open spots of the tool on: an open far leg behind the near one wins', () => {
+    const stable = build568();
+    close(stable, 1);
+    let changed = 0;
+    for (let y = 2; y < 320; y += 4) {
+      for (let x = 2; x < 568; x += 4) {
+        const ray = stable.rayAt(x, y);
+        const plain = stable.pick(ray, 'spot', { box: 1, tool: 'dandy' });
+        const allOpen = stable.pick(ray, 'spot', { box: 1, tool: 'dandy', open: TOOL_SPOTS.dandy });
+        expect(allOpen?.spot ?? null).toBe(plain?.spot ?? null);
+        const farOpen = stable.pick(ray, 'spot', { box: 1, tool: 'dandy', open: ['legFR'] });
+        if (plain?.spot === 'legFL' && farOpen?.spot === 'legFR') changed += 1;
+      }
+    }
+    expect(changed).toBeGreaterThanOrEqual(15); // the far leg takes over a real share of the near leg
   });
 
   it('keeps the box filter as it was, also in the close view', () => {

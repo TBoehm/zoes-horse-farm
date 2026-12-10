@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TUNING } from '../sim/tuning.js';
 import {
   BODY_TOOLS,
+  openSpots,
   SPOTS,
   spotDirt,
   spotDone,
@@ -225,5 +226,33 @@ describe('spotDirt', () => {
   it('honours strokesPerSpot 1 and 2', () => {
     expect(spotDirt({ sponge: { head: 1 } }, 'head', 2)).toBeCloseTo(0.5);
     expect(spotDirt({ sponge: { head: 1 } }, 'head', 1)).toBe(0);
+  });
+});
+
+describe('openSpots', () => {
+  it('lists the spots of the tool that are not done yet, in the order of TOOL_SPOTS', () => {
+    const g = progress();
+    expect(openSpots(g, 'dandy')).toEqual(['legFL', 'legFR', 'legHL', 'legHR']);
+    g.dandy.legFL = 3;
+    g.dandy.legHL = 3;
+    g.dandy.legHR = 2;
+    expect(openSpots(g, 'dandy')).toEqual(['legFR', 'legHR']);
+  });
+
+  it('is empty when the tool is done, when clean (null) and for an unknown tool', () => {
+    const g = progress();
+    for (const spot of TOOL_SPOTS.dandy) g.dandy[spot] = 3;
+    expect(openSpots(g, 'dandy')).toEqual([]);
+    expect(openSpots(null, 'dandy')).toEqual([]);
+    expect(openSpots(progress(), 'whip')).toEqual([]);
+  });
+
+  it('agrees with toolDone and honours strokesPerSpot', () => {
+    expect(openSpots({ dandy: { legFL: 1, legFR: 1, legHL: 1, legHR: 1 } }, 'dandy', 1)).toEqual(
+      [],
+    );
+    const g = { dandy: { legFL: 1, legFR: 0, legHL: 1, legHR: 1 } };
+    expect(openSpots(g, 'dandy', 1)).toEqual(['legFR']);
+    expect(toolDone(g, 'dandy', 1)).toBe(false);
   });
 });

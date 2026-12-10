@@ -69,6 +69,16 @@ Status: freigegeben · Stand: 2026-12-10 · Plattform: Web (statisch, Browser au
     Koppel-Merkmale (Ausnahme in Regel 4), damit der Hof wie ein echter Hof aussieht und trotzdem
     keine Weide andeutet. Beim Einzug geht die Reiterin vom Eingang der Stallgasse an mit. Ein
     Verlust der 3D-Darstellung in der Blende am Tor gilt als Verlust beim Laden des Reitplatzes.
+- 2026-12-10: Rundum-Ansicht beim Putzen und ehrliche Rückmeldung „sauber" (Wunsch von Zoe: „Vielleicht
+  wäre es auch gut, wenn man durch Wischen links, rechts sich um das Pferd drehen könnte, um das
+  Pferd von allen Seiten zu sehen. Generell beim Putzen. Dann muss es aber wirklich sauber sein.").
+  Neu: Regeln 40 und 41 (Abschnitt „Rundum-Ansicht beim Putzen"); ergänzt: Regeln 19, 23, 36 und 37,
+  Begriffe, Nicht-Ziele, Grenzfälle, Plattform-Ausprägungen. Die Nummern 38 und 39 sind für die
+  parallel geplanten Regeln „Führen" und „Fertigmachen" vergeben. Anlass war auch ein Fehler (Ticket
+  STA-019, „Fehlerbehebung 2026-12-10"): Das abgewandte Vorderbein war von der Gasse aus fast nicht
+  zu sehen, die Wurzelbürste wurde nie fertig, während das Spiel „Hier ist alles sauber" meldete.
+  Entscheidungen (Empfehlung übernommen) 2026-12-10, vom User jederzeit änderbar; umgesetzt mit
+  STA-031. Die übrigen Regeln sind unverändert.
 
 ## Ziel
 
@@ -93,6 +103,7 @@ Abzeichen).
 | Gewähltes Pferd | Das Pferd, mit dem Parcours und freier Modus geritten werden; zuletzt im Stall mit „Reiten" gewählt.                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Gasse           | Ansicht des Stalls, in der die Kamera vor einer Box steht (Regel 4).                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Nahansicht      | Ansicht eines einzelnen Pferdes in seiner Box mit den Pflege-Buttons (Regel 6). Nicht zu verwechseln mit dem gewählten Pferd.                                                                                                                                                                                                                                                                                                                                                                                              |
+| Rundum-Ansicht  | Die Nahansicht beim Putzen, in der das Kind mit der Kamera um das Pferd herumgehen kann (Regel 40). Das Pferd bleibt dabei stehen. Vier Blickrichtungen: Gassenseite (wie die Nahansicht), Schweif, Wandseite (abgewandte Seite), Kopf.                                                                                                                                                                                                                                                                                    |
 | Reiteinheit     | Zeit auf dem Reitplatz mit einem Pferd. Sie beginnt mit dem Betreten des Reitplatzes (Vorstart bzw. freier Modus) und endet erst, wenn das Kind in den Stall oder ins Hauptmenü zurückkehrt oder die App geschlossen bzw. neu geladen wird. Vorstart, Parcours-Ritte (beendet oder abgebrochen), Ergebnisanzeige, Parcours-Auswahl („Zur Auswahl", „Nächster Parcours") und freier Modus dazwischen gehören zur selben Reiteinheit. Der Begriff „Ritt" behält seine Bedeutung aus dem Springreiten-Trainer (nur Parcours). |
 | Reine Reitzeit  | Zeit einer Reiteinheit, in der geritten werden kann: ohne Pause, ohne Vorstart-Karte, ohne Ergebnisanzeige und Parcours-Auswahl, ohne Zeit im Hintergrund. Sie summiert sich über alle Ritte und den freien Modus einer Reiteinheit.                                                                                                                                                                                                                                                                                       |
 | Pony            | Pferd mit kleinerer Größe (etwa 1,40 m statt 1,65 m Widerristhöhe); reitet und springt wie ein Pferd.                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -127,6 +138,8 @@ Abzeichen).
   Trense legt das Spiel immer selbst an.
 - Kein Herumlaufen im Stall oder auf dem Hof mit der Reit-Steuerung; Reiterin und Pferd gehen beim
   Führen von selbst (Regel 38).
+- Keine freie Kamera im Stall: Um das Pferd herumgehen gibt es nur beim Putzen (Regel 40), ohne
+  Zoomen, ohne Kippen nach oben oder unten und ohne dass das Pferd sich dreht.
 - Kein Weide-/Koppelbereich, kein Hufschmied, kein Tierarzt in dieser Version. Der Führweg
   (Regel 38) ist ein Weg auf dem Hof, keine Weide und kein Reitgelände: Dort grasen keine Pferde,
   kein Pferd wird losgelassen, und das Kind betritt ihn nicht frei.
@@ -301,11 +314,14 @@ Abzeichen).
     Werkzeug wirkt an seinen Körperstellen: Striegel und Kardätsche an den drei Stellen des Körpers
     (Hals und Schulter, Rücken und Bauch, Kruppe), Wurzelbürste an den vier Beinen, Schwamm am Kopf,
     Mähnenkamm an zwei Stellen (Mähne, Schweif), Hufkratzer an den vier Hufen. Alle Stellen MÜSSEN in der
-    Nahansicht erreichbar sein, ohne das Pferd zu drehen. Eine
+    Nahansicht erreichbar sein, ohne das Pferd zu drehen; die Stellen der abgewandten Seite MÜSSEN
+    außerdem in der Rundum-Ansicht von ihrer Seite aus zu sehen und zu treffen sein (Regel 40). Eine
     Körperstelle ist für ein Werkzeug fertig, wenn es dort eine feste Zahl Striche ausgeführt hat
     (Spielwert, Richtwert 3 Striche je Stelle). Das
     Bedürfnis Sauberkeit ist erfüllt, wenn alle 6 Werkzeuge alle ihre Stellen fertig bearbeitet
-    haben; jedes Werkzeug zeigt, ob es fertig ist. Die Spielwerte MÜSSEN so gewählt sein, dass ein
+    haben, auch die Beine und Hufe der abgewandten Seite (die Stellen von Körper, Kopf, Mähne und
+    Schweif gelten für das ganze Pferd); jedes Werkzeug zeigt, ob es fertig ist. Was das Pferd an
+    einer schon fertigen Stelle zeigt, regelt Regel 41. Die Spielwerte MÜSSEN so gewählt sein, dass ein
     vollständiges Putzen mit Ziehen höchstens etwa 2 Minuten und mit Antippen (Regel 23) höchstens
     etwa 1 Minute dauert.
 20. Streicheln: Das Kind MUSS das Pferd an Hals und Schulter streicheln können: durch Ziehen über
@@ -350,8 +366,78 @@ Abzeichen).
     Körperstelle diese Stelle für das gewählte Werkzeug ganz fertig (das Spiel führt alle Striche
     aus). Beim Streicheln genügt ein Tipp auf Hals oder Schulter oder auf den Button „Streicheln".
     Am PC genügt die Maus. Ein Ziehen darf auf dem Button des Werkzeugs bzw. Futters beginnen (das
-    wählt es zugleich) oder, wenn es schon gewählt ist, direkt im Bild. Ein neuer Tipp wirkt
-    sofort, auch wenn das Spiel gerade noch eine Bewegung ausführt; es wird nichts aufgestaut.
+    wählt es zugleich) oder, wenn es schon gewählt ist, direkt im Bild; bei offener Auswahl
+    „Putzen" beginnt ein solches Ziehen auf dem Pferd, auf freier Fläche ist es Herumgehen (Regel
+    40). Ein neuer Tipp wirkt sofort, auch wenn das Spiel gerade noch eine Bewegung ausführt; es
+    wird nichts aufgestaut.
+
+### Rundum-Ansicht beim Putzen
+
+40. Rundum-Ansicht: SOLANGE die Auswahl „Putzen" offen ist, MUSS das Kind mit der Kamera um das
+    Pferd herumgehen können, ganz herum und in beide Richtungen ohne Ende, auch auf die abgewandte
+    Seite (Wandseite). Das Pferd bleibt dabei an seinem Platz stehen und dreht sich nicht.
+    - Wischen: Ein Wischen, das auf freier Fläche des Bildes beginnt (nicht auf dem Pferd, nicht
+      auf einem Button) und überwiegend waagrecht ist, dreht die Kamera um das Pferd, sobald es
+      eine Mindeststrecke (Spielwert, wie beim Strich) zurückgelegt hat; ein schräges Wischen dreht
+      nur mit seinem waagrechten Anteil. Die Kamera folgt dem Finger bzw. der Maus und bleibt beim
+      Loslassen stehen (kein Nachlaufen). Das Bild folgt dem Finger wie ein Drehteller: Wischt das
+      Kind nach links, dreht sich das Pferd im Bild nach links (die Kamera geht dabei rechts herum
+      um das Pferd). Ein Wischen über die ganze Breite des freien Bildes entspricht etwa einer
+      halben Runde. Überwiegend senkrechtes Wischen, ein Druck unter der Mindeststrecke und
+      Antippen freier Fläche bewirken nichts.
+    - Vorrang des Putzens: Ein Druck, der auf dem Pferd beginnt, ist Putzen bzw. Streicheln (Regeln
+      19, 20), auch wenn er danach über freie Fläche geht; ein Ziehen, das auf einem Werkzeug-Button
+      beginnt, ist Ziehen des Werkzeugs (Regel 23). Was ein Druck ist, entscheidet sein Anfang. Als
+      „auf dem Pferd" zählt jede Stelle des Pferdes, unabhängig vom gewählten Werkzeug.
+    - Ohne Wischen (Regel 23): Zwei Buttons „um das Pferd gehen" links und rechts (am PC auch die
+      Pfeiltasten ← und →) drehen das Bild wie ein Wischen in ihre Richtung: Der linke dreht das
+      Pferd im Bild nach links wie ein Wischen nach links. Sie zeigen gebogene Dreh-Pfeile (nicht
+      die geraden Pfeile der Gasse), weil sie anders wirken als die Pfeile beim Wechseln der Box
+      (Regel 4); auch die Pfeiltasten wirken beim Putzen so und nicht wie in der Gasse. Jeder Tipp
+      führt bis zur nächsten der vier Blickrichtungen (ein Viertelkreis von einer aus); die
+      Kamera gleitet dorthin. Ein Tipp während des Gleitens gilt sofort ab der aktuellen Lage. Die
+      Pfeil-Buttons der Nahansicht (Regel 6) sind bei offener Auswahl ersetzt; diese zwei Buttons
+      stehen an ihrem Platz. In den anderen Auswahlen bewirken die Pfeiltasten nichts.
+    - Sicht: Die Kamera hält das ganze Pferd im freien Bildbereich, aus jeder Richtung etwa gleich
+      groß (gleiche Höhe des Pferdes im Bild) und mit der Kamera auf derselben Höhe wie in der
+      Nahansicht. Hinter dem Pferd geht sie mit Abstand vorbei (mindestens ein fester Abstand zur
+      Hinterhand, Spielwert, Richtwert 2 m; wie man es im Reitstall lernt). Wände, Trennwände,
+      Ausstattung (auch Krippe und Tränke) und Nachbarpferde, die zwischen Kamera und Pferd stehen,
+      werden ausgeblendet, solange sie im Weg sind; sie verdecken nichts und sind kein Ziel. So
+      bleibt in der Blickrichtung Kopf das Gesicht frei. Das Pferd und die Einstreu der eigenen Box
+      bleiben immer sichtbar.
+    - Treffen: Aus jeder Lage der Kamera MUSS jede sichtbare Stelle so zu treffen sein wie in der
+      Nahansicht (Regeln 19, 23); was das Pferd selbst verdeckt, wird nicht getroffen. Die Beine
+      und Hufe der Wandseite bleiben von der Gassenseite aus nach Regel 19 zu treffen (und
+      umgekehrt). Ausnahme: Ist ein Bein oder Huf für das Werkzeug fertig, gibt es den Strahl an
+      ein offenes Bein oder einen offenen Huf desselben Paars (vorn oder hinten) weiter, das dahinter
+      liegt.
+    - Anfang und Ende: Beim Öffnen der Auswahl „Putzen" steht die Kamera wie in der Nahansicht auf
+      der Gassenseite. Mit „Zurück" (bzw. Esc) gleitet sie von der aktuellen Lage zurück in die
+      Nahansicht. Die Lage wird nicht gespeichert.
+    - Pferd und Stimmung: Das Herumgehen ändert kein Bedürfnis und zeigt keine eigene Reaktion des
+      Pferdes, kein Geräusch und keinen Text; das Pferd steht ruhig. Beim Gleiten nach einem Button
+      laufen Bewegungen (Reaktion, gehobener Huf, Spiel-Striche eines Tipps) weiter. Ein Wischen zum
+      Herumgehen beendet die Spiel-Striche eines Tipps wie ein neuer Druck; die Stelle bleibt dabei
+      fertig (Regel 23). Reaktion und gehobener Huf laufen auch beim Wischen weiter.
+    - Ist am Gerät „Bewegung reduzieren" eingestellt (Systemeinstellung), gleitet die Kamera bei den
+      Buttons und bei „Zurück" so kurz wie beim Wechsel der Box; das Folgen beim Wischen bleibt.
+    - Leistung: Regel 9 gilt auch beim Herumgehen (im Mittel mindestens 50 fps auf der beim Reiten
+      automatisch erreichten Stufe), aus jeder Lage der Kamera.
+41. Rückmeldung an fertigen Stellen: WENN das Kind mit einem Werkzeug eine Stelle bearbeitet, die für
+    dieses Werkzeug schon fertig ist, MUSS das Pferd freundlich zeigen, dass diese Stelle sauber ist,
+    ohne Änderung. Der Text richtet sich danach, was noch offen ist (Sinn; der genaue Wortlaut steht
+    in den Texten des Spiels):
+    - Das Werkzeug hat noch offene Stellen: „Hier ist es schon sauber". Dazu zeigt das Spiel, wo
+      noch etwas fehlt: Liegt eine offene Stelle dieses Werkzeugs im Blick, leuchtet sie kurz auf;
+      sonst leuchtet der Button „um das Pferd gehen" kurz auf, der auf kürzerem Weg zur nächsten
+      offenen Stelle führt (kürzerer Weg = kleinerer Drehwinkel der Kamera, bis eine offene Stelle
+      dieses Werkzeugs nach Regel 40 „Treffen" zu treffen ist; bei gleich langen Wegen der rechte). „Im Blick" heißt: von der aktuellen
+      Lage aus nach Regel 40 „Treffen" zu treffen.
+    - Das Werkzeug ist fertig, die Sauberkeit aber noch offen (andere Werkzeuge fehlen): „Mit
+      diesem Werkzeug ist alles fertig"; kein Hinweis.
+    - Die Sauberkeit ist nicht offen: „Hier ist alles sauber"; kein Hinweis.
+    Der Hinweis ist ein Angebot, kein Zwang; er erscheint nur nach einer solchen Aktion.
 
 ### Neue Pferde
 
@@ -471,20 +557,23 @@ Abzeichen).
     Stall geöffnet werden.
 36. Die sieben Buttons der Nahansicht und die Buttons ihrer Auswahlen (Futter, Werkzeuge, Aktionen)
     MÜSSEN mindestens 64 × 64 Pixel groß sein, mit sichtbarem Abstand; „Reiten" ist der größte.
-    „Zurück", der ?-Button und die Pfeil-Buttons MÜSSEN mindestens 44 × 44 Pixel groß sein (wie im
-    übrigen Spiel). Passen die Buttons nicht in eine Leiste, stehen sie in zwei Reihen bzw. Spalten.
-    Die Buttons des Fertigmachens (Halfter, Sattel) und „Weiter" beim Führen (Regel 39) MÜSSEN
-    mindestens 64 × 64 Pixel groß sein.
+    „Zurück", der ?-Button, die Pfeil-Buttons und die Buttons „um das Pferd gehen" (Regel 40) MÜSSEN
+    mindestens 44 × 44 Pixel groß sein (wie im übrigen Spiel). Passen die Buttons nicht in eine
+    Leiste, stehen sie in zwei Reihen bzw. Spalten. Die Buttons des Fertigmachens (Halfter, Sattel)
+    und „Weiter" beim Führen (Regel 39) MÜSSEN mindestens 64 × 64 Pixel groß sein.
     Bis hinunter zu 568 × 320 Pixeln im Querformat DARF kein Button verdeckt sein oder Scrollen
     brauchen, und alle Körperstellen aus Regel 19, das Maul, die Tränke und die Box MÜSSEN für
     Antippen und Ziehen frei bleiben (nicht von Buttons verdeckt); beim Fertigmachen gilt das für
-    das ganze Pferd. In „Aussehen/Name" DARF die Liste
-    der Wahl-Buttons (Größe, Fellfarbe, Abzeichen; je mindestens 44 × 44 Pixel) bei kleinen Fenstern
-    scrollen; „Zurück" bzw. „Weiter", das Namensfeld und das ganze Pferd MÜSSEN dabei sichtbar
-    bleiben.
+    das ganze Pferd, in der Rundum-Ansicht aus jeder Lage der Kamera für die jeweils sichtbaren
+    Körperstellen. Neben dem Pferd MUSS in der Rundum-Ansicht auf mindestens einer Seite ein freier
+    Streifen zum Wischen bleiben, mindestens 44 Pixel breit und so hoch wie die halbe freie
+    Bildfläche (Regel 40). In „Aussehen/Name" DARF die Liste der Wahl-Buttons (Größe, Fellfarbe,
+    Abzeichen; je mindestens 44 × 44 Pixel) bei kleinen Fenstern scrollen; „Zurück" bzw. „Weiter",
+    das Namensfeld und das ganze Pferd MÜSSEN dabei sichtbar bleiben.
 37. Die Bedienungs-Tipps (Regel 56 des Springreiten-Trainers) MÜSSEN einen eigenen Abschnitt „Stall"
     bekommen (Boxen wechseln, Nahansicht öffnen, Werkzeug bzw. Futter ziehen oder antippen,
-    streicheln, Reiten mit Fertigmachen: Halfter und Sattel ziehen oder antippen), kurz, mit Symbolen und für die aktuelle Eingabeart, umschaltbar wie die
+    streicheln, beim Putzen um das Pferd herumgehen, Reiten mit Fertigmachen: Halfter und Sattel
+    ziehen oder antippen), kurz, mit Symbolen und für die aktuelle Eingabeart, umschaltbar wie die
     Übersicht. Der Abschnitt hat einen eigenen Merker, getrennt von dem der Übersicht:
     - WENN das Kind den Stall öffnet und den Abschnitt „Stall" noch nie mit „Verstanden" geschlossen
       hat, MUSS er von selbst erscheinen (nur dieser Abschnitt, nicht die Übersicht zum Reiten).
@@ -569,6 +658,20 @@ Abzeichen).
 - Pferd mit offenen Bedürfnissen wird erneut geritten: Entstehen nach Regel 14 erneut Bedürfnisse,
   sind wieder alle vier offen; der Versorgt-Zähler ändert sich dadurch nicht.
 - Pflege abgebrochen (Stall verlassen mitten im Putzen): der erreichte Zustand bleibt gespeichert.
+- Rundum-Ansicht auf der Wandseite, dann „Zurück" oder Stall verlassen: Die Kamera gleitet zurück
+  in die Nahansicht bzw. der Stall schließt wie sonst; beim nächsten Öffnen von „Putzen" beginnt sie
+  wieder auf der Gassenseite (Regel 40).
+- Wischen beginnt auf freier Fläche und endet auf dem Pferd: nur Herumgehen, kein Strich; Wischen
+  beginnt auf dem Pferd und endet auf freier Fläche: nur Putzen bzw. Streicheln (Regel 40).
+- Wischen, während die Kamera nach einem Button noch gleitet: Das Gleiten endet, die Kamera folgt
+  dem Finger ab der aktuellen Lage (Regel 40).
+- Zwei Finger gleichzeitig: Es zählt nur der erste (wie beim Ziehen); Zoomen gibt es nicht.
+- Hufkratzer mit gehobenem Huf, dann Herumgehen: Der Huf bleibt gehoben, bis ein anderes Werkzeug
+  gewählt oder die Auswahl geschlossen wird (wie bisher).
+- Pony und Pferd, Box 1 und Box 8: Herumgehen geht in jeder Box gleich, auch an den Enden der Reihe
+  (Eingang, Waschplatz).
+- Kleines Fenster (Handy quer, 568 × 320): Die Buttons „um das Pferd gehen" und die freie Fläche
+  zum Wischen bleiben erhalten (Regel 36).
 - Trockenführen oder Abspritzen vorzeitig beendet oder App dabei geschlossen: „verschwitzt" bleibt
   erfüllt (Regel 22).
 - Trockenführen mit aufgelegter Decke: Die Decke bleibt auf, auch draußen auf dem Führweg
@@ -592,15 +695,16 @@ Abzeichen).
 
 Eine Ziel-Plattform (Web). Abweichungen nach Eingabeart:
 
-|                                  | Tastatur/Maus (PC)                             | Touch (Tablet/Handy)                            |
-| -------------------------------- | ---------------------------------------------- | ----------------------------------------------- |
-| Boxen wechseln                   | Pfeil-Buttons oder Pfeiltasten                 | Pfeil-Buttons                                   |
-| Nahansicht öffnen                | Box anklicken oder Enter                       | Box antippen                                    |
-| Zurück                           | Button oder Esc                                | Button                                          |
-| Putzen, Füttern, Streicheln, Box | Maus ziehen; alternativ anklicken, dann Stelle | Finger ziehen; alternativ antippen, dann Stelle |
-| Halfter und Sattel anlegen       | Maus ziehen; alternativ anklicken, dann Pferd  | Finger ziehen; alternativ antippen, dann Pferd  |
-| Führen zum Reitplatz überspringen | Klick ins Bild, „Weiter" oder Enter          | Tipp ins Bild oder „Weiter"                     |
-| Buttons                          | wie Touch                                      | Größen nach Regel 36                            |
+|                                   | Tastatur/Maus (PC)                                      | Touch (Tablet/Handy)                            |
+| --------------------------------- | ------------------------------------------------------- | ----------------------------------------------- |
+| Boxen wechseln                    | Pfeil-Buttons oder Pfeiltasten                          | Pfeil-Buttons                                   |
+| Nahansicht öffnen                 | Box anklicken oder Enter                                | Box antippen                                    |
+| Zurück                            | Button oder Esc                                         | Button                                          |
+| Putzen, Füttern, Streicheln, Box  | Maus ziehen; alternativ anklicken, dann Stelle          | Finger ziehen; alternativ antippen, dann Stelle |
+| Halfter und Sattel anlegen        | Maus ziehen; alternativ anklicken, dann Pferd           | Finger ziehen; alternativ antippen, dann Pferd  |
+| Führen zum Reitplatz überspringen | Klick ins Bild, „Weiter" oder Enter                     | Tipp ins Bild oder „Weiter"                     |
+| Um das Pferd gehen (beim Putzen)  | Maus auf freier Fläche ziehen, Buttons oder Pfeiltasten | Wischen auf freier Fläche oder Buttons          |
+| Buttons                           | wie Touch                                               | Größen nach Regel 36                            |
 
 ## Recherche (Stand 2026-12-10)
 
