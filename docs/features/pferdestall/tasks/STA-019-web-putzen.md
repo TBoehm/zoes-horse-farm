@@ -442,6 +442,33 @@ Teile (`toolStates`, `tapStrokes`, `hoofAfter`, Dauer-Rechnung, Texte, Huf mit n
   STA-012 (Staub), STA-013 (Bestand in der Szene), STA-020 (Decke), STA-023 (?-Button)
 - Button-Farben: [SRT-010](../../springreiten-trainer/tasks/SRT-010-web-button-farben.md)
 
+## Fehlerbehebung 2026-12-10: Wurzelbürste wird nicht abgehakt
+Meldung von Zoe (Tablet): Alle Beine sehen sauber aus, beim Bürsten kommt immer „Hier ist alles
+sauber", der Haken an der Wurzelbürste erscheint aber nie.
+
+- Ursache: Das abgewandte Vorderbein (`legFR`) steht in der Nahansicht fast ganz hinter dem nahen
+  Vorderbein; es zeigt unter 15 % der Bildpunkte beider Vorderbeine, sein Schlamm ist praktisch nicht
+  zu sehen. Wo sich die Treffer-Kapseln überlappen, verteilte `pickHit` (`hit-volumes.js`,
+  `spotEntry`) die Bildpunkte des nahen Beins etwa hälftig auf `legFL` und `legFR`; ein Wischen
+  wechselte dadurch ständig das Ziel, und `stroke-gesture.js` setzt die Strichstrecke bei jedem
+  Zielwechsel auf 0. Die Striche landeten fast nur am schon sauberen nahen Bein („Hier ist alles
+  sauber"), das verdeckte Bein bekam kaum einen Strich; die Wurzelbürste war nie fertig. Regeln,
+  Rundung und gespeicherte Form sind in Ordnung (`toolDone` und „schon sauber" lesen dieselben
+  Striche).
+- Behebung: Die Lesesicht des Pferdes nennt je Werkzeug die offenen Stellen (`openSpots`, Domain
+  `openSpots` in `grooming.js`); `pickQuery` gibt sie als `open` an `pick` weiter. Trifft der Strahl
+  ein fertiges Bein oder einen fertigen Huf des Werkzeugs und tritt er auch in die Kapsel einer
+  offenen Stelle des Werkzeugs ein, gewinnt die offene (Architektur „Festlegungen zu
+  Körperstellen-Treffern", Nachtrag 2026-12-10). „Hier ist alles sauber" kommt an den Beinen damit
+  nur noch, wo auch dahinter nichts mehr offen ist.
+- Nachweis: `grooming.test.js` „openSpots"; `stable-service.test.js` „lists the open spots of every
+  tool"; `hit-volumes.test.js` „open spots of the tool" und „the far leg behind the clean near leg"
+  (echtes Pferd und Pony, Tablet: vorher 44 % bzw. 27 % der Bein-Bildpunkte treffen das offene
+  abgewandte Bein, nachher über 80 %); `stable-scene.test.js` „passes the open spots of the tool on";
+  `stable-pointer.test.js` und `stable-screen.test.js` (Weitergabe von `open`);
+  `present-roster.test.js`.
+- Das Sehen der abgewandten Seite (Kamera um das Pferd) plant STA-031.
+
 ## Offene Punkte
 - Die Optik der Markierungen (gewählt, Vorschlag, fertig; `stable.css`, Abschnitt STA-019) nimmt Zoe
   am echten Gerät ab; Geschmacksfragen kommen hierher. – Geräteprüfung (Zoe/Tablet), siehe Abnahme-Liste

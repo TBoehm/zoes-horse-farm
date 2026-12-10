@@ -300,6 +300,7 @@ stableView(store) -> { selectedBox, caredCount, pending: number[], nameAnswered,
 horseView(store, box) -> HorseView | null
 HorseView = { box, name /* string|null */, nameKey, size, coat, marking,
   open: NeedId[] /* 'hunger'|'thirst'|'grooming'|'sweaty' */, grooming, toolsDone: {[tool]: boolean},
+  openSpots: {[tool]: SpotId[]} /* offene Stellen je Werkzeug, 2026-12-10 */,
   suggestedTool, spotDirt: {[spot]: 0..1}, extrasLeft, boxState, canBedDown, blanket }
 selectedHorse(store) -> HorseView
 selectHorse(store, box) -> void                                   // R28
@@ -716,7 +717,7 @@ createStableScene(renderer, { quality, release, rng }) -> SceneModule & {
   anchors(box) -> { sign, door, manger, trough, bedding, mouth, pet, closeTarget },   // Weltkoordinaten; pet ab STA-013a
   spotPoints(box) -> { [SpotId]: point | null },   // je Stelle ein Punkt, an dem ein Tipp genau sie trifft (STA-014b)
   project(point) -> { x, y, visible },                                            // auf den Bildschirm
-  pick(ray, filter, { box, tool }) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b (Optionen additiv, STA-014b)
+  pick(ray, filter, { box, tool, open }) -> Hit | null,  // Treffer box ab STA-014a, alle übrigen ab STA-014b (Optionen additiv, STA-014b; open 2026-12-10)
   rayAt(x, y) -> Ray | null,        // STA-014a: Strahl durch einen Punkt der Zeichenfläche (CSS-Pixel ab oben links)
   play(kind /* 'dryWalk' | 'wash' | 'moveIn' | 'saddleUp' */, box, opts) -> { done: Promise, cancel() },
                                     // 'saddleUp' ab STA-013a, die übrigen ab STA-013b
@@ -1022,7 +1023,7 @@ Festlegungen zu Box-Treffer und Zeiger-Fläche (STA-014a, Mini-Spec
 Festlegungen zu Körperstellen-Treffern und Strich-Auswertung (STA-014b, Mini-Spec
 `docs/specs/pferdestall/STA-014b-koerperstellen-treffer.md`; additiv zum Vertrag oben, 2026-12-07):
 
-- `pick(ray, filter, { box, tool } = {})`: Fehlt `box`, gilt die Box der Nahansicht (letztes
+- `pick(ray, filter, { box, tool, open } = {})`: Fehlt `box`, gilt die Box der Nahansicht (letztes
   `setFocus(b, 'close')`); in Gasse, Ablauf oder vor dem ersten `setFocus` liefern `spot`, `pet`,
   `horse`, `mouth`, `trough`, `bedding` `null`. `tool` (Kennung aus `TOOLS`) beschränkt `spot` auf
   `TOOL_SPOTS[tool]`; ohne `tool` zählt jede Stelle; ein unbekanntes Werkzeug wirft `Error`. `box`
@@ -1034,6 +1035,15 @@ Festlegungen zu Körperstellen-Treffern und Strich-Auswertung (STA-014b, Mini-Sp
   `trough`, `bedding` = nur das eigene Volumen, nichts verdeckt es (Kopf gilt vor Krippe und Tränke,
   mit Wasser gilt die Tränke auch hinter dem Kopf, der Boden auch hinter dem Pferd). Front, Wände,
   Krippe, Decke und Dekor sind nie Ziel und verdecken nie. `point` = Eintrittspunkt.
+- Offene Stellen (Nachtrag 2026-12-10, Fehler „Wurzelbürste wird nie fertig“): `open` (Liste der
+  Stellen des Werkzeugs, die noch nicht fertig sind; `HorseView.openSpots[tool]`, gefragt von
+  `stable-pointer.js` `pickQuery(state, { dragged, horse })`) gilt nur mit `spot` und `tool`. Ist die
+  gewählte Kapsel ein Bein oder Huf des Werkzeugs, dessen Stelle fertig ist, gewinnt unter den Bein-
+  und Huf-Kapseln offener Stellen des Werkzeugs, in die der Strahl ebenfalls eintritt, die mit dem
+  kleinsten Achsabstand ÷ Radius. Grund: Das abgewandte Vorderbein steht in der Nahansicht fast ganz
+  hinter dem nahen (sichtbar unter 15 % der Bildpunkte beider Vorderbeine); ein Wischen über das
+  saubere nahe Bein muss das verdeckte abgewandte erreichen. Ohne `open` (oder mit leerer Liste)
+  gilt die Wahl wie oben.
 - `view3d/stable/hit-volumes.js`: Kapseln je Stelle im Bezugsraum des Pferdes (Grenzen wie `spotAt`
   in `care-look.js`), je an einem Knochen, bei jedem Aufruf über `bone.localToWorld` in die Welt
   (folgt jeder Bewegung, Pony über `restPoint`); die abgewandten Beine und Hufe (`legFR`, `legHR`,

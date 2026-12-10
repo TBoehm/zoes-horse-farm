@@ -13,16 +13,24 @@ const TAP_STROKES = 2;
 const isCloseFree = (state) => state?.view === 'close' && !state.run;
 
 /**
- * The question for `scene.pick(ray, filter, { tool })` in the current state: `{ filter, tool? }`,
- * or `null` when nothing is picked (editor, run, items of the after-ride, ...). `dragged` says
- * whether the pointer was dragged (food then aims at the mouth, a tap at any place of the horse).
+ * The question for `scene.pick(ray, filter, { tool, open })` in the current state:
+ * `{ filter, tool?, open? }`, or `null` when nothing is picked (editor, run, items of the
+ * after-ride, ...). `dragged` says whether the pointer was dragged (food then aims at the mouth, a
+ * tap at any place of the horse). `horse` is the read model of the horse in the close view: a tool
+ * passes its open spots on (`horse.openSpots[tool]`), so a wipe over a clean near leg reaches the
+ * open far leg behind it (2026-12-10).
  */
-export function pickQuery(state, { dragged = false } = {}) {
+export function pickQuery(state, { dragged = false, horse = null } = {}) {
   if (state?.view === 'aisle') return { filter: 'box' };
   if (!isCloseFree(state)) return null;
   const { held } = state;
   if (held === 'hand') return { filter: 'pet' };
-  if (TOOLS.includes(held)) return { filter: 'spot', tool: held };
+  if (TOOLS.includes(held)) {
+    const open = horse?.openSpots?.[held];
+    return Array.isArray(open)
+      ? { filter: 'spot', tool: held, open }
+      : { filter: 'spot', tool: held };
+  }
   if (FOOD.includes(held)) return { filter: dragged ? 'mouth' : 'horse' };
   if (held === 'water') return { filter: 'trough' };
   if (BEDDING.includes(held)) return { filter: 'bedding' };

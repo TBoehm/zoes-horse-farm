@@ -4,7 +4,12 @@
 // failing scene switches. The real picture, the real layout and the real input devices stay in the
 // browser test tests/smoke/stable.spec.js.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMoveInHorse, createStartHorse } from '../../../../domain/stable/horse-record.js';
+import { TOOLS } from '../../../../domain/stable/grooming.js';
+import {
+  createMoveInHorse,
+  createStartHorse,
+  freshGrooming,
+} from '../../../../domain/stable/horse-record.js';
 import { createEmitter } from '../../../../shared/events.js';
 import { fakeStore } from '../../../../../tests/support/test-ports.js';
 import { registerAllStrings } from '../../i18n/index.js';
@@ -421,6 +426,51 @@ describe('petting', () => {
     s.click('pet');
     s.click('pet');
     expect(s.audio.sfx.snort).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('grooming: what the stage asks the scene', () => {
+  it('passes the open spots of the held tool on (the far front leg behind the clean near one)', async () => {
+    const grooming = freshGrooming();
+    for (const tool of TOOLS) {
+      for (const spot of Object.keys(grooming[tool])) grooming[tool][spot] = 3;
+    }
+    grooming.dandy.legFR = 1;
+    const save = singleSave();
+    save.horses[1] = { ...save.horses[1], needs: { ...save.horses[1].needs, grooming } };
+    const s = open({ stable: save });
+    await s.boot();
+    s.key('Enter');
+    s.click('groom');
+    s.click('dandy');
+    expect(s.state().held).toBe('dandy');
+    const ray = { origin: { x: 0, y: 1, z: 3 }, direction: { x: 0, y: 0, z: -1 } };
+    s.scene.rayAt.mockReturnValue(ray);
+    const stage = s.q('.stable-stage');
+    stage.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 568,
+      height: 320,
+      right: 568,
+      bottom: 320,
+      x: 0,
+      y: 0,
+    });
+    stage.setPointerCapture = () => {};
+    stage.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: 'touch',
+        isPrimary: true,
+        button: 0,
+        clientX: 100,
+        clientY: 100,
+      }),
+    );
+    expect(s.scene.pick).toHaveBeenCalledWith(ray, 'spot', { tool: 'dandy', open: ['legFR'] });
   });
 });
 

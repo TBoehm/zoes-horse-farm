@@ -13,7 +13,7 @@
 //   onSettled(fn) → off                   horse(box)        anchors(box)       project(point)
 //   play(kind, box, opts) → { done, cancel() }   'saddleUp' | 'dryWalk' | 'wash' (onJet) | 'moveIn'
 // Hits (STA-014a/b; pick-math.js, hit-volumes.js):
-//   pick(ray, filter, { box, tool })      'box' or 'spot' | 'pet' | 'horse' | 'mouth' | 'trough' | 'bedding'
+//   pick(ray, filter, { box, tool, open })  'box' or 'spot' | 'pet' | 'horse' | 'mouth' | 'trough' | 'bedding'
 //   spotPoints(box)                       { [spot]: point | null }        rayAt(x, y)
 // Test hooks: debugState({ bounds }) (assets, camera, run, horses, boxes).
 // Decoration and textures (STA-025a/b): decor-plan.js, `assets` ({ level, textures, failed }) and
@@ -843,7 +843,7 @@ export function createStableScene(
     },
 
     /** What a ray hits for a filter, see the header: 'box' (aisle) and the filters of the close view. */
-    pick(ray, filter, { box = null, tool } = {}) {
+    pick(ray, filter, { box = null, tool, open } = {}) {
       if (filter === 'box') {
         const hit = pickBox(ray);
         return hit === null ? null : { kind: 'box', box: hit };
@@ -851,8 +851,8 @@ export function createStableScene(
       if (!PICK_FILTERS.includes(filter)) throw new Error(`Unknown pick filter ${String(filter)}`);
       const target = hitBox(box);
       // the tool is checked for every call, whether or not there is a box to look at
-      if (target === null) return pickHit([], ray, filter, { tool });
-      const hit = pickHit(hitVolumes(target), ray, filter, { tool });
+      if (target === null) return pickHit([], ray, filter, { tool, open });
+      const hit = pickHit(hitVolumes(target), ray, filter, { tool, open });
       return hit && { kind: hit.kind, spot: hit.spot, box: target, point: hit.point };
     },
 
