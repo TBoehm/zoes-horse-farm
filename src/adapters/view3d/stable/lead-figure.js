@@ -63,6 +63,10 @@ export const TRACK_MAX_SPEED = 1.9;
 const TRACK_PULL = 6;
 /** A jump of the horse of more than this (m) in one step is a cut: she goes with it. */
 const CUT_M = 0.3;
+/** A look ahead that lands this far (m) from the horse crosses a veil: the door of the far side does not count. */
+const LOOK_JUMP_M = 3;
+/** The share of the door goal from which a horse is squarely in front of its door. */
+const SQUARE_AT_DOOR = 0.9;
 /** Her goal keeps this much more room round the horse, so that she is not caught by its turn (m). */
 const GOAL_ROOM_M = 0.25;
 /** How fast she turns to look where she goes when she leaves (rad/s). */
@@ -198,13 +202,21 @@ export function leaderTrack(
   for (let i = 0; i < n; i += 1) {
     const t = Math.min(duration, i * TRACK_DT);
     const sample = sampler(t);
-    const goal = door ? doorGoal(sampler(Math.min(duration, t + DOOR_LOOK_S)), door) : 0;
-    const want = Math.max(goal, door ? doorGoal(sample, door) : 0);
-    share += clamp(want - share, -DOOR_RATE * TRACK_DT, DOOR_RATE * TRACK_DT);
+    // the horse that she looks at: the one in DOOR_LOOK_S, but not one beyond a veil (it is somewhere
+    // else then: she is with the horse that she is with)
+    const ahead = sampler(Math.min(duration, t + DOOR_LOOK_S));
+    const seen = Math.hypot(ahead.x - sample.x, ahead.z - sample.z) > LOOK_JUMP_M ? sample : ahead;
+    const goal = door ? doorGoal(seen, door) : 0;
+    const here = door ? doorGoal(sample, door) : 0;
+    const want = Math.max(goal, here);
+    const jumped = before && Math.hypot(sample.x - before.x, sample.z - before.z) > CUT_M;
+    // a veil that sets the horse down squarely in front of its door (dry walk) takes her along to the
+    // front of its head; elsewhere she has the time to go there
+    if (jumped && here > SQUARE_AT_DOOR) share = want;
+    else share += clamp(want - share, -DOOR_RATE * TRACK_DT, DOOR_RATE * TRACK_DT);
     shares[i] = share;
     // the heading that she aims for: the one that the horse will have when it faces the door
-    const ahead = sampler(Math.min(duration, t + DOOR_LOOK_S));
-    const aim = door && doorGoal(ahead, door) > 0.3 ? ahead.heading : sample.heading;
+    const aim = door && doorGoal(seen, door) > 0.3 ? seen.heading : sample.heading;
     const raw = leaderPlace(sample, size, { door, share, aim });
     const place = door ? clearWall(raw, sample, door) : raw;
     // she walks to her place at a walking pace (the horse turns on the spot faster than she walks);
@@ -220,8 +232,7 @@ export function leaderTrack(
         leg += 1;
       target = leave.via[leg];
     }
-    const cut = before && Math.hypot(sample.x - before.x, sample.z - before.z) > CUT_M;
-    if (!pos || (cut && i > 0)) pos = { x: target.x, z: target.z };
+    if (!pos || (jumped && i > 0)) pos = { x: target.x, z: target.z };
     else {
       // the horse pushes her aside first; with what is left of her pace she walks towards her place
       // (never into the horse: she shortens her step until the whole move stays at a walking pace)

@@ -109,6 +109,9 @@ const mixPose = (a, b, w) => ({
 });
 const isOutside = (pose) => pose.position.x < 0;
 
+/** The pair has been taken this far (m) between two frames: a veil. */
+const JUMP_M = 1;
+
 /** How much the veil covers the view (0..1) at plan time `s`: closed for a moment at the middle of a cut. */
 export function veilCover(plan, s) {
   for (const cut of plan.cuts) {
@@ -257,7 +260,10 @@ export function createSequences({
       r.outdoors = away;
       outdoors(away);
     }
-    let pose = cameraGoal(r, sample, here, dt);
+    // a veil moves the pair somewhere else (into the yard, back to the door): the camera goes with it
+    const jumped = r.here && Math.hypot(here.x - r.here.x, here.z - r.here.z) > JUMP_M;
+    r.here = here;
+    let pose = cameraGoal(r, sample, here, dt, jumped);
     if (r.farStart && r.t < VEIL_S / 2)
       pose = r.cameraStart; // the old view until the veil is closed
     else if (r.t < r.startBlendS)
@@ -278,14 +284,17 @@ export function createSequences({
   }
 
   /** The camera for a sample: the follow shot of the aisle, the shot outside, and the way between them. */
-  function cameraGoal(r, sample, here, dt) {
+  function cameraGoal(r, sample, here, dt, jumped = false) {
     const { plan } = r;
     const size = plan.size;
     const inside = followShot(STABLE_LAYOUT, here, size, plan.lead, {
-      pastBoxRow: plan.kind === 'moveIn',
+      pastBoxRow: plan.kind !== 'wash',
     });
     const want = r.outdoors ? 1 : 0;
-    if (r.blend === null) r.blend = want;
+    if (r.blend === null || jumped) {
+      r.blend = want;
+      if (jumped) r.follow = null;
+    }
     const rate = reducedMotion() ? 1 : dt / CAMERA_BLEND_S;
     r.blend += clamp(want - r.blend, -rate, rate);
     if (r.blend <= 0 && !r.outdoors) {
@@ -300,12 +309,12 @@ export function createSequences({
 
   /** The leader, the halter and the rope at the time of the run. */
   function ledFrame(r) {
-    const { plan, box } = r;
+    const { box } = r;
     const place = r.led.at(r.s);
     leader(place);
     let value;
     if (r.s < r.led.goAt)
-      value = plan.kind === 'wash' ? (r.s - r.led.comeS + HALTER_FADE_S) / HALTER_FADE_S : 1;
+      value = r.led.comeS > 0 ? (r.s - r.led.comeS + HALTER_FADE_S) / HALTER_FADE_S : 1;
     else value = 1 - (r.s - r.led.goAt) / HALTER_FADE_S;
     value = clamp(value, 0, 1);
     if (value !== r.halter) {
@@ -373,7 +382,7 @@ export function createSequences({
       startCentre.x < OUTDOORS_X
         ? outdoorShot(STABLE_LAYOUT, pairCentre(startCentre, start.heading, plan.size), plan.size)
         : followShot(STABLE_LAYOUT, startCentre, plan.size, plan.lead, {
-            pastBoxRow: kind === 'moveIn',
+            pastBoxRow: kind !== 'wash',
           });
     const flight = cameraStart ? distance(cameraStart.position, first.position) : 0;
     // a start from the other side of the entrance (the move-in starts outside) cuts as well: the camera
@@ -395,8 +404,9 @@ export function createSequences({
         doorOutAt: plan.duration + YARD_TAIL_S,
         at: (s) => track.at(clamp(s, 0, plan.duration)),
       };
-    } else if (leader && kind !== 'dryWalk') {
-      led = leadRun(plan, box, { entry: kind === 'wash' });
+    } else if (leader) {
+      // the wash and the dry walk start with her coming in to put the halter on; the move-in with her at the horse
+      led = leadRun(plan, box, { entry: kind === 'wash' || kind === 'dryWalk' });
     }
     const r = {
       kind,

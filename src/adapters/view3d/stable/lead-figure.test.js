@@ -15,7 +15,7 @@ import {
   leaderTrack,
   ropeHands,
 } from './lead-figure.js';
-import { moveInPlan, sampleWalk, washPlan } from './walk-path.js';
+import { dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
 
 const SIZES = ['horse', 'pony'];
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
@@ -71,7 +71,7 @@ describe('leaderPlace', () => {
     for (const size of SIZES) {
       const hull = HORSE_EXTENTS[size];
       for (const box of BOXES) {
-        for (const plan of [washPlan(box, size), moveInPlan(box, size)]) {
+        for (const plan of [washPlan(box, size), moveInPlan(box, size), dryWalkPlan(box, size)]) {
           const track = trackOf(plan, size, box);
           for (let t = 0; t <= plan.duration; t += 0.05) {
             const s = sampleWalk(plan, t);
@@ -92,9 +92,12 @@ describe('leaderPlace', () => {
   it('walks at a walking pace: at most 2.5 m/s, sampled at 60 fps, outside the veils, for every box, horse and pony', () => {
     for (const size of SIZES) {
       for (const box of BOXES) {
-        for (const plan of [washPlan(box, size), moveInPlan(box, size)]) {
+        for (const plan of [washPlan(box, size), moveInPlan(box, size), dryWalkPlan(box, size)]) {
           // the wash starts with her in the door (leadRun): she walks from there to the horse
-          const start = plan.kind === 'wash' ? { x: boxLayout(box).center.x, z: 0.45 } : null;
+          const start =
+            plan.kind === 'wash' || plan.kind === 'dryWalk'
+              ? { x: boxLayout(box).center.x, z: 0.45 }
+              : null;
           const track = trackOf(plan, size, box, { start });
           let before = null;
           for (let t = 0; t <= plan.duration; t += 1 / 60) {
@@ -141,21 +144,49 @@ describe('leaderPlace', () => {
     for (const size of SIZES) {
       for (const box of BOXES) {
         const l = boxLayout(box);
-        const plan = washPlan(box, size);
-        const track = trackOf(plan, size, box);
-        for (let t = 0; t <= plan.duration; t += 0.05) {
-          const p = track.at(t);
-          if (p.x < 0 || p.x > L.aisle.x1) continue; // the yard and the wash bay: other rules
-          const inAisle = p.z >= 0.16 && p.z < L.aisle.z1 - 0.3;
-          const inBox =
-            p.z <= -0.12 && p.z > -L.box.depth + 0.25 && p.x > l.x0 + 0.25 && p.x < l.x1 - 0.25;
-          // the front wall of the box (z -0.12 .. 0.16) is open only in the door
-          const inDoor = p.z > -0.12 && p.z < 0.16 && Math.abs(p.x - l.center.x) < 0.75;
-          expect(
-            inAisle || inBox || inDoor,
-            `${size} box ${box} t ${t.toFixed(2)} ${p.x} ${p.z}`,
-          ).toBe(true);
+        for (const plan of [washPlan(box, size), dryWalkPlan(box, size)]) {
+          const track = trackOf(plan, size, box);
+          for (let t = 0; t <= plan.duration; t += 0.05) {
+            const p = track.at(t);
+            if (p.x < 0 || p.x > L.aisle.x1) continue; // the yard and the wash bay: other rules
+            const inAisle = p.z >= 0.16 && p.z < L.aisle.z1 - 0.3;
+            const inBox =
+              p.z <= -0.12 && p.z > -L.box.depth + 0.25 && p.x > l.x0 + 0.25 && p.x < l.x1 - 0.25;
+            // the front wall of the box (z -0.12 .. 0.16) is open only in the door
+            const inDoor = p.z > -0.12 && p.z < 0.16 && Math.abs(p.x - l.center.x) < 0.75;
+            expect(
+              inAisle || inBox || inDoor,
+              `${size} ${plan.kind} box ${box} t ${t.toFixed(2)} ${p.x} ${p.z}`,
+            ).toBe(true);
+          }
         }
+      }
+    }
+  });
+
+  it('is at the left shoulder of the horse while the pair walks the lane and the round (dry walk)', () => {
+    // her track follows her place with a lag of her speed over the pull of the follower (at most 0.35 m
+    // behind it on the way) and she keeps the room round the horse that leaderTrack gives her (the hull,
+    // her radius and 0.25 m: GOAL_ROOM_M), which is more than her place for the pony: 'at the shoulder'
+    for (const size of SIZES) {
+      const room = HORSE_EXTENTS[size].max[0] + LEADER_RADIUS + 0.25;
+      for (const box of BOXES) {
+        const plan = dryWalkPlan(box, size);
+        const track = trackOf(plan, size, box, { start: { x: boxLayout(box).center.x, z: 0.45 } });
+        const [first, second] = plan.cuts;
+        let checked = 0;
+        for (let t = first.to + 0.5; t <= second.from; t += 0.05) {
+          const s = sampleWalk(plan, t);
+          const mine = inHorseFrame(s, track.at(t));
+          const want = inHorseFrame(s, leaderPlace(s, size));
+          const tag = `${size} box ${box} t ${t.toFixed(2)}`;
+          expect(mine.x, tag).toBeGreaterThan(want.x - 0.05);
+          expect(mine.x, tag).toBeLessThan(Math.max(want.x, room) + 0.08);
+          expect(want.z - mine.z, tag).toBeLessThan(0.35);
+          expect(mine.z - want.z, tag).toBeLessThan(0.1);
+          checked += 1;
+        }
+        expect(checked).toBeGreaterThan(100);
       }
     }
   });

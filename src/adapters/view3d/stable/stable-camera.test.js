@@ -20,14 +20,7 @@ import {
   projectToView,
 } from './stable-camera.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
-import {
-  bodyCentre,
-  dryWalkPlan,
-  moveInPlan,
-  sampleWalk,
-  washPlan,
-  walkLead,
-} from './walk-path.js';
+import { bodyCentre, dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
 import { bodyMesh, makeStableHorse, mouthPoint, DT, HALT } from '../horse/care-check.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
 import { DECOR_SHAPES } from './decor.js';
@@ -694,16 +687,19 @@ describe('followShot (the camera that follows a led horse)', () => {
     for (const size of SIZES) {
       for (const box of BOXES) {
         const plans = [
-          [dryWalkPlan(box, size), walkLead(box)],
-          [washPlan(box, size), washPlan(box, size).lead],
-          [moveInPlan(box, size), 1],
+          [dryWalkPlan(box, size), (t, plan) => plan.lead],
+          [washPlan(box, size), (t, plan) => plan.lead],
+          [moveInPlan(box, size), () => 1],
         ];
-        for (const [plan, lead] of plans) {
+        for (const [plan, leadAt] of plans) {
           for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
             const s = sampleWalk(plan, t);
+            if (s.x < 0) continue; // outdoors: the yard camera
+            if (plan.cuts.some((c) => t > c.from + 0.1 && t < c.to - 0.1)) continue; // under a veil
+            const lead = leadAt(t, plan);
             const at = bodyCentre(s, size);
             const pose = followShot(STABLE_LAYOUT, at, size, lead, {
-              pastBoxRow: plan.kind === 'moveIn',
+              pastBoxRow: plan.kind !== 'wash',
             });
             const d = hullDistance(pose, s, size);
             expect(d, `${plan.kind} box ${box} ${size} t ${t.toFixed(1)}`).toBeGreaterThanOrEqual(

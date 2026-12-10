@@ -8,18 +8,24 @@ import { createMotion, stepMotion } from '../horse/motion.js';
 import { PROFILES } from '../horse/profile.js';
 import { inside, makeStableHorse, objectVertices } from '../horse/care-check.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
+import { outdoorSolids } from './outdoor-plan.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
 import { TRANSITION_S } from './stable-scene.js';
-import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
+import { LEAD_FREE, STABLE_LAYOUT, YARD, boxLayout, horsePlace, stableParts } from './layout.js';
+import { leaderPlace } from './lead-figure.js';
 import {
   ARC_M,
   ARC_SIDE,
   LEAD_ACCEL,
   LEAD_SPEED,
   MIN_JET_S,
+  NO_CUT_BELOW_LEAD,
   RUN_Z,
+  START_HOLD_S,
   TURN_MAX,
   VEIL_S,
+  bodyCentre,
+  dryWalkHasAisleCut,
   dryWalkPlan,
   moveInPlan,
   normalizeAngle,
@@ -116,22 +122,6 @@ describe.each(SIZES)('plans of the %s', (size) => {
     });
   });
 
-  it.each([1, 3, 4, 5, 8])('the dry walk of box %i takes exactly the tuned time (A3)', (box) => {
-    const plan = dryWalkPlan(box, size);
-    expect(plan.duration).toBeCloseTo(TUNING.stable.aftercareDurationS, 6);
-    expect(plan.cuts).toHaveLength(0);
-    expect(plan.straight).toBeGreaterThanOrEqual(0.5);
-    // the half turn turns the nose over the side of the aisle wall (+Z)
-    const turn = plan.compiled.segments.find((s) => s.type === 'spin' && Math.abs(s.rad) > 3);
-    const nose = (t) => {
-      const s = sampleWalk(plan, t);
-      return s.z + Math.cos(s.heading) * 1.0;
-    };
-    let top = -Infinity;
-    for (let t = turn.t0; t <= turn.t0 + turn.duration; t += 0.05) top = Math.max(top, nose(t));
-    expect(top).toBeGreaterThan(RUN_Z + 0.7);
-  });
-
   it.each([1, 3, 4, 5, 7, 8])('the wash of box %i takes exactly the tuned time (A3)', (box) => {
     const plan = washPlan(box, size);
     expect(plan.duration).toBeCloseTo(TUNING.stable.aftercareDurationS, 6);
@@ -183,10 +173,11 @@ describe.each(SIZES)('plans of the %s', (size) => {
 });
 
 describe('the side of the follow camera', () => {
-  it('is the side of the way for the dry walk and the wash, and +1 for the move-in', () => {
+  it('is the side of the way for the wash, +1 for the move-in and the dry walk (the box side)', () => {
     for (const box of [1, 2, 3, 4, 5, 6, 7, 8]) {
       for (const size of ['horse', 'pony']) {
-        expect(dryWalkPlan(box, size).lead).toBe(walkLead(box));
+        const dry = dryWalkPlan(box, size);
+        expect(dry.lead).toBe(1);
         expect(washPlan(box, size).lead).toBe(walkLead(box));
         expect(moveInPlan(box, size).lead).toBe(1);
       }
@@ -205,7 +196,7 @@ describe('sampleWalk', () => {
     }
     expect([...seen].sort()).toEqual(['halt', 'walk']);
     // the first quarter turn is to the left (heading grows, the sim turn rate is negative)
-    const early = sampleWalk(plan, 0.5);
+    const early = sampleWalk(plan, START_HOLD_S + 0.5);
     expect(early.turnRate).toBeLessThan(0);
   });
 
@@ -399,6 +390,223 @@ describe('the turn in front of the door (STA-028, rule 38)', () => {
     (size) => {
       for (const box of BOXES) {
         expect(doorSpin(washPlan(box, size)).rad, `box ${box}`).toBeCloseTo(-Math.PI / 2, 9);
+      }
+    },
+  );
+});
+
+describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
+  const ALL_BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+  const spins = (plan) => plan.compiled.segments.filter((x) => x.type === 'spin');
+
+  it.each(SIZES)(
+    'takes 15 to 25 seconds for every box of the %s and the tuned time where the way allows',
+    (size) => {
+      const target = TUNING.stable.dryWalkDurationS;
+      expect(target).toBe(20);
+      for (const box of ALL_BOXES) {
+        const plan = dryWalkPlan(box, size);
+        expect(plan.duration, `box ${box}`).toBeGreaterThanOrEqual(15);
+        expect(plan.duration, `box ${box}`).toBeLessThanOrEqual(25);
+        // a half lap is the least of the round: the way out and in of the far boxes is shorter, so it is solved there
+        if (plan.round > Math.PI + 1e-9) {
+          expect(Math.abs(plan.duration - target), `box ${box}`).toBeLessThanOrEqual(0.05);
+        } else {
+          expect(plan.duration, `box ${box}`).toBeGreaterThanOrEqual(target - 0.05);
+        }
+      }
+    },
+  );
+
+  it('takes the tuned time for the boxes that have a veil in the aisle, horse and pony', () => {
+    for (const size of SIZES) {
+      for (const box of ALL_BOXES.filter(dryWalkHasAisleCut)) {
+        expect(Math.abs(dryWalkPlan(box, size).duration - 20), `${size} box ${box}`).toBeLessThan(
+          0.05,
+        );
+      }
+    }
+  });
+
+  it('takes the duration that it is given and keeps it within a whole lap', () => {
+    const longer = dryWalkPlan(5, 'horse', { duration: 21.5 });
+    expect(Math.abs(longer.duration - 21.5)).toBeLessThan(0.05);
+    const long = dryWalkPlan(5, 'horse', { duration: 40 });
+    expect(long.round).toBeCloseTo(2 * Math.PI, 9);
+    expect(long.duration).toBeLessThan(40);
+  });
+
+  it.each(SIZES)('stands at its place while she puts the halter on, then goes (the %s)', (size) => {
+    for (const box of [1, 5, 8]) {
+      const plan = dryWalkPlan(box, size);
+      const place = horsePlace(box, size);
+      expect(plan.startHoldS).toBe(START_HOLD_S);
+      for (let t = 0; t <= START_HOLD_S; t += 0.1) {
+        const s = sampleWalk(plan, t);
+        expect([s.x, s.z, s.speed]).toEqual([
+          expect.closeTo(place.x, 9),
+          expect.closeTo(place.z, 9),
+          0,
+        ]);
+      }
+      expect(sampleWalk(plan, START_HOLD_S + 0.3).turnRate).not.toBe(0);
+    }
+  });
+
+  it('has the veil in the aisle from the third box on and in the yard for the boxes 1 and 2', () => {
+    expect(NO_CUT_BELOW_LEAD).toBe(6);
+    expect(ALL_BOXES.map(dryWalkHasAisleCut)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    for (const size of SIZES) {
+      for (const box of ALL_BOXES) {
+        const plan = dryWalkPlan(box, size);
+        expect(plan.cuts).toHaveLength(2);
+        const before = sampleWalk(plan, plan.cuts[0].from);
+        // the first veil starts in the aisle (a box with a veil there) or out in the yard (the boxes 1 and 2)
+        if (dryWalkHasAisleCut(box)) expect(before.x, `box ${box}`).toBeGreaterThan(1);
+        else expect(bodyCentre(before, size).x, `box ${box}`).toBeLessThan(-0.5);
+        expect(plan.cuts[1].from).toBeGreaterThan(plan.cuts[0].to);
+        expect(plan.duration - plan.cuts[1].to).toBeGreaterThan(3);
+      }
+    }
+  });
+
+  it.each(SIZES)(
+    'goes round the island to the right, never turns left outdoors and keeps on the round (the %s)',
+    (size) => {
+      for (const box of ALL_BOXES) {
+        const plan = dryWalkPlan(box, size);
+        const [first, second] = plan.cuts;
+        expect(plan.round).toBeGreaterThanOrEqual(Math.PI - 1e-9);
+        expect(plan.round).toBeLessThanOrEqual(2 * Math.PI + 1e-9);
+        // after the veil it stands on the lane in front of the south point of the round, heading west
+        const landed = sampleWalk(plan, first.to);
+        expect(landed.speed).toBe(0);
+        expect(angleGap(landed.heading, -Math.PI / 2)).toBeLessThan(1e-9);
+        expect(landed.z).toBeCloseTo(RUN_Z, 9);
+        let turned = 0;
+        let before = sampleWalk(plan, first.to);
+        let worst = 0;
+        for (let t = first.to; t <= second.from; t += 1 / 60) {
+          const s = sampleWalk(plan, t);
+          let d = s.heading - before.heading;
+          if (d > Math.PI) d -= 2 * Math.PI;
+          if (d < -Math.PI) d += 2 * Math.PI;
+          expect(d, `box ${box} t ${t.toFixed(2)}`).toBeLessThan(1e-9);
+          turned += d;
+          before = s;
+          const pivot = {
+            x: s.x - Math.sin(s.heading) * pivotBehind(size),
+            z: s.z - Math.cos(s.heading) * pivotBehind(size),
+          };
+          const r = Math.hypot(pivot.x - YARD.ring.x, pivot.z - YARD.ring.z);
+          if (t > first.to + 2.5) worst = Math.max(worst, Math.abs(r - YARD.ring.radius));
+        }
+        expect(-turned, `box ${box}`).toBeGreaterThan(plan.round - 0.05);
+        // the pivot is on the circle of the round (the steady curvature starts a little before it)
+        expect(worst, `box ${box}`).toBeLessThan(0.15);
+      }
+    },
+  );
+
+  it.each(SIZES)(
+    'keeps horse and leader on the lane and the round while it is outdoors (the %s)',
+    (size) => {
+      const onGround = (p) =>
+        LEAD_FREE.rects.some((r) => p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1) ||
+        LEAD_FREE.rings.some((r) => {
+          const d = Math.hypot(p.x - r.x, p.z - r.z);
+          return d >= r.r0 && d <= r.r1;
+        });
+      for (const box of ALL_BOXES) {
+        const plan = dryWalkPlan(box, size);
+        let outdoors = 0;
+        for (let t = 0; t <= plan.duration; t += 0.05) {
+          const s = sampleWalk(plan, t);
+          const c = bodyCentre(s, size);
+          if (c.x > -0.2 || !outsideVeils(plan, t)) continue;
+          outdoors += 1;
+          for (const p of [c, leaderPlace(s, size)]) {
+            expect(
+              onGround(p),
+              `box ${box} t ${t.toFixed(2)} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`,
+            ).toBe(true);
+          }
+        }
+        expect(outdoors).toBeGreaterThan(100);
+      }
+    },
+  );
+
+  it.each(SIZES)(
+    'keeps the hull of the %s (0.2 m more) and the leader (0.3 m) out of every solid part of the yard',
+    (size) => {
+      const solids = outdoorSolids('high').filter(
+        (p) => p.max.y > 0.02 && p.min.y < 2.3 && p.kind !== 'backdrop',
+      );
+      expect(solids.some((p) => p.kind === 'island' && p.radius > 0)).toBe(true);
+      const hull = HORSE_EXTENTS[size];
+      const margin = 0.2;
+      const rim = [];
+      for (let i = 0; i <= 8; i += 1) {
+        for (let j = 0; j <= 8; j += 1) {
+          if (i % 8 && j % 8) continue;
+          rim.push([
+            hull.min[0] - margin + ((hull.max[0] - hull.min[0] + 2 * margin) * i) / 8,
+            hull.min[2] - margin + ((hull.max[2] - hull.min[2] + 2 * margin) * j) / 8,
+          ]);
+        }
+      }
+      const hits = (p, r) => {
+        const round = p.kind === 'island' || p.kind === 'tree';
+        if (round) return Math.hypot(r.x - p.x, r.z - p.z) <= p.radius + (r.r ?? 0);
+        const rr = r.r ?? 0;
+        return (
+          r.x >= p.min.x - rr && r.x <= p.max.x + rr && r.z >= p.min.z - rr && r.z <= p.max.z + rr
+        );
+      };
+      for (const box of ALL_BOXES) {
+        const plan = dryWalkPlan(box, size);
+        for (let t = 0; t <= plan.duration; t += 0.1) {
+          if (!outsideVeils(plan, t)) continue;
+          const s = sampleWalk(plan, t);
+          const points = rim.map(([lx, lz]) => ({
+            x: s.x + lx * Math.cos(s.heading) + lz * Math.sin(s.heading),
+            z: s.z - lx * Math.sin(s.heading) + lz * Math.cos(s.heading),
+          }));
+          points.push({ ...leaderPlace(s, size), r: 0.3 });
+          for (const point of points) {
+            if (point.x > -0.2) continue; // in the entrance and the aisle: the tests of the stable
+            for (const part of solids) {
+              expect(hits(part, point), `box ${box} t ${t.toFixed(1)} ${part.name}`).toBe(false);
+            }
+          }
+        }
+      }
+    },
+  );
+
+  it.each(SIZES)(
+    'turns away from the leader in front of the door and towards the door out of the box (the %s)',
+    (size) => {
+      for (const box of ALL_BOXES) {
+        const plan = dryWalkPlan(box, size);
+        const list = spins(plan);
+        // out of the box (the box is too small for the horse to turn the other way: 'where the way allows')
+        expect(list[0].rad, `box ${box}`).toBeCloseTo(Math.PI / 2, 9);
+        // in front of the door of the box after the second veil: to the right, away from her (the veil comes first)
+        const back = plan.cuts.at(-1);
+        expect(list).toHaveLength(2);
+        expect(list[1].t0, `box ${box}`).toBeGreaterThan(back.to);
+        expect(list[1].rad, `box ${box}`).toBeCloseTo(Math.PI / 2, 9);
       }
     },
   );

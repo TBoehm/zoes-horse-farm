@@ -32,6 +32,7 @@ import { TUNING } from '../../../domain/sim/tuning.js';
 import { GRAZING } from '../horse/grazing-logic.js';
 import { profileFor } from '../horse/profile.js';
 import { STABLE_LAYOUT, YARD, boxLayout, checkBox, horsePlace } from './layout.js';
+import { LEADER_SIDE_M, LEADER_SIDE_PONY_M, TRACK_MAX_SPEED } from './lead-figure.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
 
 /** Speed of the led horse (m/s): the walking pace of the person at its head. */
@@ -94,8 +95,7 @@ const NO_CUT_BELOW = 3.0;
 const WASH_LEAD_S = 1.0;
 /** Metres of the way on the aisle line after the second veil (before the arc into the box). */
 const WASH_RETURN_M = 2.5;
-/** Shortest straight of the dry walk and shortest jet (a presentation floor). */
-const MIN_STRAIGHT_M = 0.5;
+/** Shortest jet (a presentation floor). */
 export const MIN_JET_S = 2.5;
 /** The way of the move-in: start of the origin, and when it gets a veil. */
 const MOVE_IN_START_X = -0.5;
@@ -196,6 +196,25 @@ const arcHeading = (turn, u) => turn * (u - Math.sin(TWO_PI * u) / TWO_PI);
 /** d heading / d s of the arc (1 / m, signed). */
 const arcCurvature = (turn, m, u) => (turn / m) * (1 - Math.cos(TWO_PI * u));
 
+/**
+ * A steady arc (a piece with `ramp`): the curvature rises over `ramp` m to its steady value, stays
+ * there and falls over `ramp` m, so that a round has the curvature of its circle and the turn rate
+ * has no jump. The heading and the curvature at the way `s` of an arc of length m.
+ */
+function steadyHeading(turn, m, ramp, s) {
+  const k = turn / (m - ramp);
+  const rise = (x) => (x / 2 - (ramp / TWO_PI) * Math.sin((Math.PI * x) / ramp)) * k;
+  if (s < ramp) return rise(s);
+  if (s > m - ramp) return turn - rise(m - s);
+  return k * (ramp / 2 + (s - ramp));
+}
+function steadyCurvature(turn, m, ramp, s) {
+  const k = turn / (m - ramp);
+  if (s < ramp) return (k * (1 - Math.cos((Math.PI * s) / ramp))) / 2;
+  if (s > m - ramp) return (k * (1 - Math.cos((Math.PI * (m - s)) / ramp))) / 2;
+  return k;
+}
+
 const GAUSS = [
   [0.5 - Math.sqrt(0.15), 5 / 18],
   [0.5, 8 / 18],
@@ -203,21 +222,25 @@ const GAUSS = [
 ];
 
 /** The nodes of an arc that starts at the origin with heading 0: [{ s, x, z, h, k }]. */
-function arcNodes(turn, m) {
-  const key = `${turn}/${m}`;
+function arcNodes(turn, m, ramp = 0) {
+  const key = `${turn}/${m}/${ramp}`;
   if (arcCache.has(key)) return arcCache.get(key);
+  const headingAt =
+    ramp > 0 ? (u) => steadyHeading(turn, m, ramp, u * m) : (u) => arcHeading(turn, u);
+  const curvatureAt =
+    ramp > 0 ? (u) => steadyCurvature(turn, m, ramp, u * m) : (u) => arcCurvature(turn, m, u);
   const n = Math.max(1, Math.ceil(m / NODE_DS));
   const nodes = [];
   let x = 0;
   let z = 0;
   for (let i = 0; i <= n; i += 1) {
     const u = i / n;
-    nodes.push({ s: u * m, x, z, h: arcHeading(turn, u), k: arcCurvature(turn, m, u) });
+    nodes.push({ s: u * m, x, z, h: headingAt(u), k: curvatureAt(u) });
     if (i === n) break;
     let dx = 0;
     let dz = 0;
     for (const [g, w] of GAUSS) {
-      const h = arcHeading(turn, (i + g) / n);
+      const h = headingAt((i + g) / n);
       dx += w * Math.sin(h);
       dz += w * Math.cos(h);
     }
@@ -261,7 +284,8 @@ function compileRun(pieces, pose, { open, vMax }) {
   let s = 0;
   for (const piece of pieces) {
     const turn = piece.turn ?? 0;
-    const local = turn === 0 ? null : arcNodes(turn, piece.walk);
+    const cap = piece.cap ?? Infinity;
+    const local = turn === 0 ? null : arcNodes(turn, piece.walk, piece.ramp ?? 0);
     const count = turn === 0 ? Math.max(1, Math.ceil(piece.walk / NODE_DS)) : local.length - 1;
     for (let i = 0; i <= count; i += 1) {
       if (i === 0 && nodes.length) continue;
@@ -269,11 +293,11 @@ function compileRun(pieces, pose, { open, vMax }) {
       if (turn === 0) {
         const d = (i / count) * piece.walk;
         const f = fwd(at.h);
-        node = { s: s + d, x: at.x + f.x * d, z: at.z + f.z * d, h: at.h, k: 0 };
+        node = { s: s + d, x: at.x + f.x * d, z: at.z + f.z * d, h: at.h, k: 0, cap };
       } else {
         const l = local[i];
         const p = turned(l.x, l.z, at.h);
-        node = { s: s + l.s, x: at.x + p.x, z: at.z + p.z, h: at.h + l.h, k: l.k };
+        node = { s: s + l.s, x: at.x + p.x, z: at.z + p.z, h: at.h + l.h, k: l.k, cap };
       }
       nodes.push(node);
     }
@@ -284,7 +308,7 @@ function compileRun(pieces, pose, { open, vMax }) {
   // speed along the run: the curvature limit, then the acceleration passes
   const n = nodes.length;
   const v = nodes.map((node) =>
-    Math.min(vMax, node.k === 0 ? Infinity : TURN_CAP / Math.abs(node.k)),
+    Math.min(vMax, node.cap, node.k === 0 ? Infinity : TURN_CAP / Math.abs(node.k)),
   );
   v[0] = 0;
   for (let i = 1; i < n; i += 1) {
@@ -531,52 +555,117 @@ function intoBox(box, size, cameFrom) {
       { spin: QUARTER, about },
     ],
     stopX: cx,
+    // the pose after the turn in front of the door (the horse faces the box) and the rest of the way
+    facing: { x: cx, z: RUN_Z, h: turn > 0 ? Math.PI : -Math.PI },
+    finish: [
+      { walk: RUN_Z - pivotIn.z, turn: 0 },
+      { spin: QUARTER, about },
+    ],
   };
 }
 
-/** The pieces of a dry walk with the straight `a` (out, straight, half turn, back in). */
-function dryWalkPieces(box, size, a) {
-  const lead = walkLead(box);
-  const out = outOfBox(box, size, lead);
-  const back = intoBox(box, size, lead);
-  const pieces = [...out.pieces];
-  pieces.push({ walk: a, turn: 0 });
-  pieces.push({ spin: -lead * Math.PI });
-  pieces.push(...back.pieces(a + ARC_SIDE));
-  // the pivot must stay on the aisle line: the half turn is about the pivot itself (about = undefined)
+// --- the dry walk on the lead path (STA-029) --------------------------------------------------------
+
+/** Seconds that the horse stands at the start: she comes through the door and puts the halter on (rule 38). */
+export const START_HOLD_S = 1.5;
+/** A box whose door is no further than this from the entrance (m, x of its middle) has no veil in the aisle (rule 22). */
+export const NO_CUT_BELOW_LEAD = 6;
+/** A box without a veil in the aisle walks out to this x (m) and has its veil in the yard. */
+const YARD_VEIL_X = -1.5;
+/** A box with a veil in the aisle walks this far on the aisle line before it (m). */
+const AISLE_LEAD_M = 0.5;
+/** After the veil the pair stands on the lane this far (m) before the south point of the ring. */
+const APPROACH_M = 1.0;
+/** The curvature of the round takes this long to rise to its steady value (m). */
+const ROUND_RAMP_M = 0.8;
+/** The round is solved between a half and a whole lap (rad). */
+const ROUND_MIN = Math.PI;
+const ROUND_MAX = 2 * Math.PI;
+
+/** She walks this far (m) outside her nominal place on the round (leaderTrack keeps more room round the horse). */
+const ROUND_LEADER_ROOM_M = 0.1;
+/** The horse speed on the round (m/s): on the outside of it the leader walks faster by her share of the radius. */
+function roundSpeedCap(size) {
+  const side = size === 'pony' ? LEADER_SIDE_PONY_M : LEADER_SIDE_M;
+  return (0.95 * TRACK_MAX_SPEED) / (1 + (side + ROUND_LEADER_ROOM_M) / YARD.ring.radius);
+}
+
+/**
+ * Where the round starts on the lane line (x, m): the curvature of an arc rises over its ramp, so the
+ * steady circle of the round is a little off the point where it starts; the start is put so that this
+ * circle is the one of the ring (the pivot goes round the island at the radius of the ring).
+ */
+const ROUND_START_X = (() => {
+  const ring = YARD.ring;
+  const nodes = arcNodes(-Math.PI, Math.PI * ring.radius + ROUND_RAMP_M, ROUND_RAMP_M);
+  const mid = nodes[Math.floor(nodes.length / 2)];
+  // the centre of the circle (local: the start heads +z), to the right of the path
+  const centreZ = mid.z + ring.radius * Math.sin(mid.h);
+  return ring.x + centreZ;
+})();
+
+/** Whether the way of the dry walk of a box has its veil in the aisle (rule 22: not for the boxes 1 and 2). */
+export const dryWalkHasAisleCut = (box) => boxLayout(box).center.x > NO_CUT_BELOW_LEAD;
+
+/**
+ * The pieces of the dry walk of a box with a round of `round` rad: out of the box and along the aisle (a
+ * veil from the third box on, else out of the entrance), a veil to the lane in front of the round, to the
+ * right (clockwise seen from above, the leader on the outside) round the island, a veil to the front of
+ * the door of the box, in.
+ */
+function dryWalkPieces(box, size, round) {
+  const ring = YARD.ring;
+  const out = outOfBox(box, size, -1);
+  const into = intoBox(box, size, 1);
+  const pieces = [{ hold: START_HOLD_S }, ...out.pieces];
+  const toVeil = dryWalkHasAisleCut(box) ? AISLE_LEAD_M : out.arcEnd.x - YARD_VEIL_X;
+  pieces.push({ walk: toVeil, turn: 0 });
+  pieces.push({ cut: { x: ROUND_START_X + APPROACH_M, z: RUN_Z, h: -QUARTER } });
+  pieces.push({ walk: APPROACH_M, turn: 0 });
+  const m = round * ring.radius + ROUND_RAMP_M;
+  pieces.push({ walk: m, turn: -round, ramp: ROUND_RAMP_M, cap: roundSpeedCap(size) });
+  pieces.push({ cut: into.facing }, ...into.finish);
   return { out, pieces };
 }
 
-/** Solves the free length for the exact duration; raises the speed when the minimum does not fit. */
-function solveStraight(build, target, vMax0, cap) {
-  const duration = (a, vMax) => compile(build(a), build.start, vMax).duration;
-  let vMax = vMax0;
-  while (duration(MIN_STRAIGHT_M, vMax) > target && vMax < cap) {
-    vMax = Math.min(cap, vMax + 0.05);
-  }
-  let lo = MIN_STRAIGHT_M;
-  let hi = 30;
-  if (duration(lo, vMax) >= target) return { a: lo, vMax };
-  for (let i = 0; i < 60; i += 1) {
+/** The round (rad) that gives the duration `target` at the speed `vMax`, within [ROUND_MIN, ROUND_MAX] (bisection). */
+function solveRound(box, size, target, vMax) {
+  const first = dryWalkPieces(box, size, ROUND_MIN);
+  const duration = (round) =>
+    compile(dryWalkPieces(box, size, round).pieces, first.out.start, vMax).duration;
+  if (duration(ROUND_MIN) >= target) return ROUND_MIN;
+  if (duration(ROUND_MAX) <= target) return ROUND_MAX;
+  let lo = ROUND_MIN;
+  let hi = ROUND_MAX;
+  for (let i = 0; i < 14; i += 1) {
     const mid = (lo + hi) / 2;
-    if (duration(mid, vMax) < target) lo = mid;
+    if (duration(mid) < target) lo = mid;
     else hi = mid;
   }
-  return { a: (lo + hi) / 2, vMax };
+  return (lo + hi) / 2;
 }
 
-/** The plan of the dry walk: out of the box, along the aisle, a half turn, back, into the box. */
-export function dryWalkPlan(box, size, { duration = TUNING.stable.aftercareDurationS } = {}) {
+/**
+ * The plan of the dry walk (STA-029, rule 22): the leader comes through the door and puts the halter on
+ * (the horse stands for START_HOLD_S), the pair walks out of the box and along the aisle (a veil from
+ * the third box on) and out of the entrance, a veil takes it to the lane in front of the round, it goes
+ * round the island to the right, a veil takes it to the front of the door, and the horse goes into its
+ * box. The way of the round is solved so that the plan takes `duration` (a half lap at least, a whole lap
+ * at most; with a half lap the plan takes longer than `duration` where the way out and in is long).
+ */
+export function dryWalkPlan(box, size, { duration = TUNING.stable.dryWalkDurationS } = {}) {
   checkBox(box);
-  const lead = walkLead(box);
-  const first = dryWalkPieces(box, size, MIN_STRAIGHT_M);
-  const build = (a) => dryWalkPieces(box, size, a).pieces;
-  build.start = first.out.start;
-  const { a, vMax } = solveStraight(build, duration, LEAD_SPEED, speedCap(size));
-  const { out, pieces } = dryWalkPieces(box, size, a);
-  const plan = makePlan('dryWalk', box, size, pieces, out.start, vMax, { lead });
-  plan.straight = a;
+  const vMax = speedCap(size);
+  const round = solveRound(box, size, duration, vMax);
+  const { out, pieces } = dryWalkPieces(box, size, round);
+  const plan = makePlan('dryWalk', box, size, pieces, out.start, vMax, {
+    // the camera of the aisle follows from the side of the boxes (a camera ahead of the pair would
+    // stand at the end of the aisle and lose the mouth at the entrance)
+    lead: 1,
+    startHoldS: START_HOLD_S,
+  });
   plan.speedMax = vMax;
+  plan.round = round;
   return plan;
 }
 

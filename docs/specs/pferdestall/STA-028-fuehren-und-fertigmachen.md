@@ -152,14 +152,18 @@ Regeln für den Außenbereich (reine Tests in `layout.test.js` / `outdoor-plan.t
 
 ## Wege (`walk-path.js`)
 
-- `dryWalkPlan(box, size, { duration })` (STA-029, ersetzt den bisherigen Plan): Führerin kommt
-  in die Box, Halfter an (`events: [{ at, halter: 1 }]`), Pferd dreht in der Box nach rechts zur
-  Tür, Bogen hinaus; ab Box 3 Blende zu einem Punkt 2 m vor dem Eingang, Richtung −X; hinaus, 2 m
-  geradeaus, Runde im Uhrzeigersinn um die Insel, zurück durch den Eingang; ab Box 3 Blende zu
-  einem Punkt 2,5 m vor der Box; Bogen hinein, Drehung, Halfter ab, Führerin hinaus. Gelöst wird
-  wie bisher über die Länge der Geraden draußen (`solveStraight`), gedeckelt durch
-  `LEAD_SPEED`/`speedCap`. Ergebnis: `plan.duration` = `dryWalkDurationS` ± 0,05 s, wo der Weg es
-  zulässt, sonst die kürzeste mögliche Dauer; immer 15–25 s.
+- `dryWalkPlan(box, size, { duration })` (STA-029, umgesetzt 2026-12-10, ersetzt den bisherigen
+  Plan): Haltezeit `START_HOLD_S` (1,5 s): Führerin kommt in die Box, Halfter an, dann geht das
+  Pferd. Pferd dreht in der Box nach links zur Tür (eine Rechtsdrehung wären 270°), Bogen nach
+  rechts in die Gasse, Richtung −X. Ab Box 3 erste Blende 0,5 m hinter dem Bogen in der Gasse
+  auf die Lane vor der Runde; Box 1 und 2 gehen die kurze Gasse ohne Blende und bekommen die erste
+  Blende im Hof (x = −1,5). Runde im Uhrzeigersinn um die Insel (gleichmäßiger Bogen mit Anlauf,
+  Reiterin außen), der Winkel wird je Box in [π, 2π] auf die Dauer gelöst (`solveRound`),
+  gedeckelt durch `LEAD_SPEED`/`speedCap` und die Geschwindigkeit der Reiterin außen
+  (`roundSpeedCap`). Zweite Blende von der Runde direkt vor die Box (Pose mit Blick zur Tür),
+  dann Gerade und Drehung hinein, Halfter ab. Die Folge-Kamera drinnen steht auf der Seite der
+  Boxen (`lead` +1). Ergebnis: `plan.duration` = `dryWalkDurationS` ± 0,05 s, wo der Weg es
+  zulässt, sonst die kürzeste mögliche Dauer; immer 15–25 s (Zahlen im Anhang).
 - `washPlan` und `moveInPlan` (STA-028): Weg unverändert, dazu Führerin und Halfter-Ereignisse
   (Einzug: Pferd kommt mit Halfter, die Führerin geht vom Eingang der Stallgasse an mit, Halfter in
   der Box ab, dann geht sie durch die Tür hinaus).
@@ -346,8 +350,9 @@ STA-028 (Grundlage, nacheinander):
 Danach parallel (eigene Worktrees, verschiedene Dateien; `walk-path.js` und `sequences.js` ändern
 STA-029 und STA-030 nacheinander, STA-029 zuerst):
 
-- STA-029: `dryWalkDurationS`; `dryWalkPlan` neu (TDD); `sequences.test.js`; Dauer in
-  `after-ride.test.js` und im Smoke; Harness-Schritt `drywalk-out`.
+- STA-029 (umgesetzt): `dryWalkDurationS`; `dryWalkPlan` neu (TDD); `sequences.test.js`; Dauer im
+  Smoke; Runde draußen im bestehenden Harness-Schritt `drywalk-2` (kein eigener Schritt
+  `drywalk-out`, Entscheidung 2026-12-10).
 - STA-030: Spielwerte `rideLeadDurationS`, `leadStartDelayS`, `leadSkipLockS`; `stable-flow.js` (TDD, ganze
   Tabelle); `rideLeadPlan`, `play('rideLead')`, `halterOn`, `saddleUp` ohne Trense; `tack-up.js`,
   `ride-choice.js`, `stable-hud.js`, `stable-layout.js`, `stable-keys.js`, Symbole, i18n, Tipps;
@@ -409,3 +414,11 @@ gestreckte Beine); für Zoe am Tablet zu prüfen (Offener Punkt im Ticket).
 
 Auslauf nach dem Lauf: `tailS` = 1,8 s; er endet sofort bei `play`, `settle` und einem Wechsel der
 Ansicht (`setFocus`).
+
+Trockenführen (STA-029, 2026-12-10, Pferd / Pony, `dryWalkDurationS` = 20): `plan.duration` 20,00 s
+für Box 1 und 3 bis 8 beim Pferd (Rundenwinkel 1,16 π bei Box 1, 1,34 π bei Box 3 bis 8), Box 2
+Pferd 21,18 s (Rundenwinkel am Minimum π, die Gasse bis zum Hof ist am längsten); Pony 20,00 s
+für Box 3 bis 8 (1,19 π), Box 1 20,29 s und Box 2 22,86 s (beide am Minimum π). Erste Blende bei
+6,5 s (Box 3 bis 8, Pferd), zweite bei 15,8 s. Höchstgeschwindigkeit Pferd 1,8 m/s, Pony 1,4 m/s;
+auf der Runde höchstens etwa 1,29 bzw. 1,31 m/s (`roundSpeedCap`, die Reiterin außen geht nie
+schneller als `TRACK_MAX_SPEED`). Eine volle Runde (2π) passt nur bei einer Dauer von etwa 40 s.

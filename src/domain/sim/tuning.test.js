@@ -59,11 +59,12 @@ describe('tuning values the other layers read', () => {
 describe('stable values (STA-001)', () => {
   const stable = TUNING.stable;
 
-  it('has exactly the six keys', () => {
+  it('has exactly the seven keys', () => {
     expect(Object.keys(stable).sort()).toEqual(
       [
         'aftercareDurationS',
         'autoStrokeS',
+        'dryWalkDurationS',
         'extrasLimit',
         'minRidingTimeS',
         'strokeMinTravel',
@@ -86,9 +87,15 @@ describe('stable values (STA-001)', () => {
     expect(Number.isInteger(stable.strokesPerSpot)).toBe(true);
   });
 
-  it('the dry walk and the wash last 10 to 15 seconds (rule 22)', () => {
+  it('the wash lasts 10 to 15 seconds (rule 22)', () => {
     expect(stable.aftercareDurationS).toBeGreaterThanOrEqual(10);
     expect(stable.aftercareDurationS).toBeLessThanOrEqual(15);
+  });
+
+  it('the dry walk on the lead path lasts 20 seconds, within 15 to 25 (rule 22, STA-029)', () => {
+    expect(stable.dryWalkDurationS).toBe(20);
+    expect(stable.dryWalkDurationS).toBeGreaterThanOrEqual(15);
+    expect(stable.dryWalkDurationS).toBeLessThanOrEqual(25);
   });
 
   it('the stroke values are finite and positive; one stroke is a share of the shorter screen side', () => {

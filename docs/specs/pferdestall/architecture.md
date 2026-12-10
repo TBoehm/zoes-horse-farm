@@ -855,9 +855,9 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
   `followShot`, `glidePose(from, to, t)`; Fahrtdauer `0,45 + 0,12 · |Δbox|` s (höchstens 1,2 s), bei
   `prefers-reduced-motion` 0,15 s.
 - Abläufe (`walk-path.js`, `sequences.js`): reine Zeitleisten `t → { Pferde-Pose, Kamera, Requisiten }`
-  für Trockenführen (Gasse hin und zurück), Abspritzen (zum Waschplatz, Wasserstrahl, zurück),
-  Einzug (vom Eingang in die Box) und Satteln. Dauer von Trockenführen und Abspritzen aus
-  `TUNING.stable.aftercareDurationS`; der Einzug dauert so lange wie sein Weg, das Satteln
+  für Trockenführen (Gasse, Runde auf dem Führweg des Hofes und zurück, ab STA-029), Abspritzen (zum Waschplatz, Wasserstrahl, zurück),
+  Einzug (vom Eingang in die Box) und Satteln. Dauer von Trockenführen aus
+  `TUNING.stable.dryWalkDurationS`, des Abspritzens aus `TUNING.stable.aftercareDurationS`; der Einzug dauert so lange wie sein Weg, das Satteln
   `SADDLE_UP_S` (STA-013b, 2026-12-07); `cancel()` stellt das Pferd sofort in seine Box (R22).
 
 Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012-stall-szene.md`):
@@ -990,7 +990,7 @@ Festlegungen zu den Stall-Abläufen (STA-013b, Mini-Spec
   Bögen mit stetiger Krümmung und Drehen auf der Stelle, Geschwindigkeit und Drehrate stetig (Schritt,
   höchstens 2,0 rad/s). Abspritzen und Einzug dürfen lange Wege in der Gasse unter einer kurzen
   Blende (Mesh `stable-veil`, 0,3 s aus, 0,3 s ein, kein neues Shader-Programm) überspringen;
-  Trockenführen läuft ohne Blende. Grund: Vom Waschplatz zu Box 1 sind es knapp 30 m, im Schritt
+  das Trockenführen (ab STA-029) hat zwei Blenden (ab Box 3 in der Gasse, sonst im Hof). Grund: Vom Waschplatz zu Box 1 sind es knapp 30 m, im Schritt
   in `aftercareDurationS` nicht hin und zurück zu gehen. Aus der Box und wieder hinein braucht das
   Pferd zusammen etwa 9 s; deshalb ist `aftercareDurationS` 15 s (Obergrenze des Richtwerts aus R22).
 - `play(kind, box, opts)` übernimmt die Kamera: `followShot` (rein, `stable-camera.js`, im Korridor
