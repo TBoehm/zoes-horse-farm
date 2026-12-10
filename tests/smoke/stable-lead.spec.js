@@ -109,11 +109,20 @@ const colours = (page, lead) =>
 /** The most shader programs that a led run draws, as the app counts them (see expectRunInBudget). */
 const RUN_PROGRAMS = { low: 17 };
 
-/** The colours of the picture around the halter and the rope, once the page reports where they are. */
+/**
+ * The colours of the picture around the halter and the rope, once the page reports where they are. The
+ * state and the frame are read a moment apart while the camera and the horse move, so the window can
+ * miss the halter by a few pixels: the measure is repeated until the halter and the rope are found.
+ */
 async function ledColours(page) {
-  await stateWhere(page, (st) => st.lead !== null);
-  const state = await readState(page);
-  return colours(page, state.lead ?? null);
+  let counts = null;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await stateWhere(page, (st) => st.lead !== null);
+    const state = await readState(page);
+    counts = await colours(page, state.lead ?? null);
+    if (counts.red > 0 && counts.blue > 0) break;
+  }
+  return counts;
 }
 
 /** The frames of a led run stay within the draw calls and shader programs of the stable (STA-028). */
