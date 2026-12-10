@@ -956,7 +956,7 @@ Nachträge 2026-12-09 (Prüfung der Nachweise):
 Rückmeldung der Spielerin 2026-12-10: Die Werkzeug-Symbole (Striegel, Wurzelbürste, Kardätsche, Schwamm,
 Mähnenkamm, Hufkratzer) hätten wenig mit dem echten Werkzeug zu tun. Neu gezeichnet am 2026-12-10
 (Nachweis: Unit-Test `stable-icons.test.js`, Abschnitt „grooming tools"; Vorher-Nachher-Blatt als PNG im
-PR; Optik nimmt Zoe am Tablet ab). Recherche (Quellen: pferdchen.org „Putzzeug", equusvitalis.de „Kleines
+PR; Optik und Unterscheidbarkeit der Umrisse nimmt Zoe am Tablet ab; der Test prüft nur, dass kein Pfad doppelt vorkommt). Recherche (Quellen: pferdchen.org „Putzzeug", equusvitalis.de „Kleines
 Putz-ABC", cavallo.de „4 Bürsten für Pferde im Test", Horse Illustrated „Guide to Grooming Tools",
 statelinetack.com „Horse Grooming Kit Essentials", hoovesandpaws.com „Horse Grooming Brushes Guide"):
 - Gummistriegel: Gummi mit Noppen/Zähnchen in Ringen, Handschlaufe auf dem Rücken; löst Schmutz und Haar.
@@ -968,6 +968,9 @@ statelinetack.com „Horse Grooming Kit Essentials", hoovesandpaws.com „Horse 
 - Schwamm: poröser gelber Block, für Augen, Maul und Nüstern. Symbol: Block mit Poren und Wassertropfen.
 - Mähnenkamm: Kunststoff oder Metall, lange, weit stehende Zähne. Symbol: Rücken mit fünf langen Zähnen.
 - Hufkratzer: Metallhaken mit Griff (oft mit Hufpinsel). Symbol: Griff, Metallschaft mit Haken, Pinselchen.
+- Offen (vorher schon so): Der Zusatz `line(d, 'stroke="#…"')` ignorierte bei älteren Symbolen die Farbe; der
+  Helfer `line` übernimmt sie jetzt, die Symbole Wasser, Decke an/ab, Pflege und Putzen zeigen damit
+  die vorgesehenen hellen Striche (Optik nimmt Zoe am Tablet ab).
 
 ## Links
 - Konzept: [../concept.md](../concept.md) Regeln 1, 4, 5, 6, 7, 8, 9, 10, 15, 20, 23, 26, 28, 30,

@@ -18,17 +18,24 @@ const CREAM = '#f6ecd6';
 const ORANGE = '#e8892b';
 const LEAF = '#4f9a3a';
 const STRAW = '#e6cf8f';
+const BRISTLE_LINE = '#9c7424'; // 3:1 against the button backgrounds #fff4e0 and #f3dfba
+const BRISTLE_SOFT = '#8a6a4a';
+const TOOTH = '#5c6670';
 const WOOD_DARK = '#5e3c1a';
 const LEATHER = '#a8703a';
 const BRISTLE_DARK = '#4a3524';
 const RUBBER_DARK = '#2f6a9a';
-const GRIP = '#4a90c8';
-const METAL = '#b4bcc6';
+const METAL = '#7d8791'; // 3:1 against the button backgrounds
 const SPONGE_PORE = '#b98a22';
 
-const s = (extra = '') => `fill="none" stroke="currentColor" stroke-width="1.8" ${extra}`;
-const line = (d, extra = '') =>
-  `<path d="${d}" ${s(`stroke-linecap="round" stroke-linejoin="round" ${extra}`)}/>`;
+const s = (extra = '', color = 'currentColor', width = 1.8) =>
+  `fill="none" stroke="${color}" stroke-width="${width}" ${extra}`;
+// `extra` may carry its own `stroke="#rrggbb"`, which replaces the default current colour
+const line = (d, extra = '') => {
+  const own = /stroke="([^"]+)"/.exec(extra);
+  const rest = extra.replace(/stroke="[^"]+"/, '');
+  return `<path d="${d}" ${s(`stroke-linecap="round" stroke-linejoin="round" ${rest}`, own ? own[1] : 'currentColor')}/>`;
+};
 const fill = (d, color, extra = '') => `<path d="${d}" fill="${color}" ${extra}/>`;
 const thick = (d, width = 2.6) =>
   `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -76,25 +83,30 @@ const BODIES = {
     line('M12 8 Q12 5 14 3'),
     fill('M14 4 Q18 3 18 6 Q15 7 14 4 Z', LEAF),
   ],
-  // Grooming tools: each one has its own silhouette (STA-019), drawn after the real tool.
+  // Grooming tools: each one has its own silhouette (STA-016a), drawn after the real tool.
   // curry: a round rubber curry comb, concentric rings of short rubber teeth (dashes), a thumb dot
   curry: [
     fill('M12 2.5 A9.5 9.5 0 1 1 11.99 2.5 Z', BLUE),
     ring(12, 12, 7, RUBBER_DARK),
     ring(12, 12, 4, RUBBER_DARK),
     circle(12, 12, 1.2, RUBBER_DARK),
-    `<circle cx="12" cy="12" r="9.5" ${s()} stroke-width="1.4"/>`,
+    `<circle cx="12" cy="12" r="9.5" ${s('', 'currentColor', 1.4)}/>`,
   ],
-  // dandy: a short wooden back with a handle groove and a tall block of long, stiff straw bristles
-  // with an uneven lower edge
+  // dandy: a short wooden back with a handle groove and a wide, dense block of long, stiff bristles
+  // (an outlined block, not separate teeth, so it differs from the comb)
   dandy: [
-    fill('M3 3 H21 V9 H3 Z', WOOD, OUTLINE),
-    fill('M7 5 H17 V7 H7 Z', WOOD_DARK),
+    fill('M3 3 H21 V8.5 H3 Z', WOOD, OUTLINE),
+    fill('M7 5 H17 V6.8 H7 Z', WOOD_DARK),
     fill(
-      'M3.5 9 H20.5 L20 20.5 L18 18.5 L16.5 21 L14.5 19 L12.5 21.5 L10.5 19 L8.5 21 L6.5 18.5 L4 20.5 Z',
+      'M2.5 8.5 H21.5 L21 18 L19.5 20 L17.5 18.5 L15.5 20.5 L13.5 18.5 L11.5 20.5 L9.5 18.5 L7.5 20.5 L5.5 18.5 L3.5 20 L3 18 Z',
       STRAW,
+      OUTLINE,
     ),
-    pen('M6.5 10 V17 M9.5 10 V18 M12.5 10 V19 M15.5 10 V18 M18 10 V17', '#b5934d', 1.1),
+    pen(
+      'M5.5 10.5 V17 M8 10.5 V17.5 M10.5 10.5 V18 M13 10.5 V18 M15.5 10.5 V17.5 M18 10.5 V17',
+      BRISTLE_LINE,
+      1.1,
+    ),
   ],
   // body: an oval brush seen from the side: a leather hand strap arching over a wide wooden back
   // and a flat, dense pad of short dark bristles
@@ -104,7 +116,7 @@ const BODIES = {
     fill('M2.5 12 H21.5 Q22.5 18 18 19 H6 Q1.5 18 2.5 12 Z', BRISTLE_DARK),
     pen(
       'M5 13.5 V17 M7.5 13.5 V18 M10 13.5 V18.5 M12.5 13.5 V18.5 M15 13.5 V18.5 M17.5 13.5 V18 M20 13.5 V17',
-      '#8a6a4a',
+      BRISTLE_SOFT,
       1,
     ),
   ],
@@ -122,21 +134,22 @@ const BODIES = {
     `<ellipse cx="17.5" cy="14.5" rx="1.1" ry="0.9" fill="${SPONGE_PORE}"/>`,
     fill('M19 18 Q21 21 21 22 A2 2 0 0 1 17 22 Q17 21 19 18 Z', BLUE),
   ],
-  // comb: a mane comb: a green plastic spine and eight long, thin, evenly spaced teeth
+  // comb: a mane comb: a green plastic spine and five long, thin, evenly spaced teeth
   comb: [
     fill(
       'M2.5 3 H21.5 Q22.5 3 22.5 4 V8 Q22.5 9 21.5 9 H2.5 Q1.5 9 1.5 8 V4 Q1.5 3 2.5 3 Z',
       GREEN,
       OUTLINE,
     ),
-    pen('M4.5 9.5 V21 M8.3 9.5 V21 M12 9.5 V21 M15.7 9.5 V21 M19.5 9.5 V21', '#5c6670', 1.9),
+    pen('M4.5 9.5 V21 M8.3 9.5 V21 M12 9.5 V21 M15.7 9.5 V21 M19.5 9.5 V21', TOOTH, 1.9),
   ],
   // hoofPick: a blue rubber grip, a metal shaft and a small hook at the tip, a bristle brush on the grip
   hoofPick: [
-    `<path d="M4.5 19.5 L10 14" fill="none" stroke="${GRIP}" stroke-width="5.4" stroke-linecap="round"/>`,
-    `<path d="M10 14 L17 7 Q19.5 4.5 21.5 7.5 L19.5 9" fill="none" stroke="${METAL}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
-    `<path d="M10 14 L17 7 Q19.5 4.5 21.5 7.5 L19.5 9" ${s('stroke-linecap="round" stroke-linejoin="round"')} stroke-width="0.9" opacity="0.55"/>`,
-    fill('M2 21 L1 18 L3 19 L2.5 16.5 L4.5 18.5 Z', STRAW),
+    pen('M4.5 19.5 L10 14', 'currentColor', 6.8),
+    pen('M4.5 19.5 L10 14', BLUE, 5.2),
+    pen('M10 14 L17 7 Q19.5 4.5 21.5 7.5 L19.5 9', 'currentColor', 4.4),
+    pen('M10 14 L17 7 Q19.5 4.5 21.5 7.5 L19.5 9', METAL, 2.6),
+    fill('M2 21 L1 18 L3 19 L2.5 16.5 L4.5 18.5 Z', BRISTLE_LINE, OUTLINE),
   ],
   hand: [
     fill(

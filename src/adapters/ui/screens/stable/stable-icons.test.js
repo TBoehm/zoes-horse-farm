@@ -117,7 +117,7 @@ describe('stable icons', () => {
       }
     });
 
-    it('no two tools share their shapes', () => {
+    it('no two tools share a path', () => {
       expect(new Set(TOOLS.map(silhouette)).size).toBe(TOOLS.length);
       const seen = new Map();
       for (const id of TOOLS) {
@@ -142,7 +142,7 @@ describe('stable icons', () => {
       const teeth = iconMarkup('comb').match(/M[\d.]+ 9\.5 V21/g) ?? [];
       expect(teeth.length).toBeGreaterThanOrEqual(5);
       // hoof pick: a metal shaft with a hook and a grip
-      expect(iconColors('hoofPick')).toEqual(expect.arrayContaining(['#b4bcc6', '#4a90c8']));
+      expect(iconColors('hoofPick')).toEqual(expect.arrayContaining(['#7d8791', '#4a90c8']));
     });
 
     it('the tools are more than one colour, so they do not rely on a single tint', () => {
