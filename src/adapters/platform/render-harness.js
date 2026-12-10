@@ -530,6 +530,7 @@ export function createStableHarnessScreen(ctx) {
   const fpsMeter = createFpsMeter();
   const metrics = createStepMetrics(); // the hold time of a step (the stable stands still)
   const runMetrics = createStepMetrics(); // the frames while a run or the grooming plays
+  let runPrograms = 0; // the most shader programs of the stable while a run plays (STA-028)
   let stable = null;
   let run = null;
   let step = null;
@@ -593,7 +594,7 @@ export function createStableHarnessScreen(ctx) {
 
   const currentMetrics = () => ({
     ...metrics.read(),
-    run: runMetrics.read(),
+    run: { ...runMetrics.read(), programs: runPrograms },
     estimateMB,
     arenaMB: round2(engine.diagnostics().gpuEstimateMB ?? 0),
   });
@@ -651,6 +652,7 @@ export function createStableHarnessScreen(ctx) {
     wasShown = false;
     metrics.reset();
     runMetrics.reset();
+    runPrograms = 0;
     if (groomed && name === HARNESS_STEPS[0]) {
       groomed = false;
       setRoster(harnessBoxes());
@@ -729,6 +731,12 @@ export function createStableHarnessScreen(ctx) {
     for (const key of ANCHOR_KEYS) {
       projected[key] = anchors[key] ? stable.project(anchors[key]) : null;
     }
+    const scene = sceneState(withBounds);
+    // where the halter ring and the hand on the rope are in the picture (the smoke test counts the
+    // colours of the halter and the rope there)
+    const lead = scene.lead
+      ? { ring: stable.project(scene.lead.ring), hand: stable.project(scene.lead.hand) }
+      : null;
     const inner = {};
     for (let box = 1; box <= STABLE_LAYOUT.box.count; box += 1) inner[box] = boxInner(box);
     el.dataset.state = JSON.stringify({
@@ -736,7 +744,8 @@ export function createStableHarnessScreen(ctx) {
       settledS,
       level: engine.level,
       box: plan.box,
-      scene: sceneState(withBounds),
+      scene,
+      lead,
       fronts: Object.fromEntries(
         Array.from({ length: STABLE_LAYOUT.box.count }, (_, i) => [
           i + 1,
@@ -772,7 +781,13 @@ export function createStableHarnessScreen(ctx) {
     if (skipMeasure) skipMeasure = false;
     else if (settled) metrics.add(rawDt, engine.frameInfo());
     // the frames of a run or of the grooming are the heaviest ones: the follow camera, the water, the wet coat
-    else if (debug.runPlaying || groom !== null) runMetrics.add(rawDt, engine.frameInfo());
+    else if (debug.runPlaying || groom !== null) {
+      runMetrics.add(rawDt, engine.frameInfo());
+      if (debug.runPlaying && typeof engine.gpuMemory === 'function') {
+        const memory = engine.gpuMemory();
+        runPrograms = Math.max(runPrograms, memory.programs - (memory.shadowPrograms ?? 0));
+      }
+    }
     const next = tour.tick(dt, settled);
     if (next) begin(next);
     const shown = settled && next === null;

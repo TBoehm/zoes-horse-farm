@@ -638,6 +638,16 @@ export function createStableScene(
     } else rope.setVisible(false);
   }
 
+  /** The ring of the halter and the hand on the rope while the rope is drawn, else null. */
+  function leadPoints() {
+    if (!ropeOn || !ledBox || !leader.state() || !rope.mesh.visible) return null;
+    const ring = horses.ring(ledBox);
+    const hand = leader.hands()?.right;
+    if (!ring || !hand) return null;
+    const plain = ({ x, y, z }) => ({ x, y, z });
+    return { ring: plain(ring), hand: plain(hand) };
+  }
+
   const compileRoot = {
     traverse(fn) {
       scene.traverseVisible(fn);
@@ -674,6 +684,8 @@ export function createStableScene(
         cameraMoving: cam.glide !== null,
         camera: { outdoors: cam.pose.position.x < 0 },
         leader: leader.state(),
+        // the ring of the halter and the right hand on the rope (world points) while the rope is shown
+        lead: leadPoints(),
         runPlaying: sequences.playing,
         run: sequences.state,
         horses: Object.fromEntries(

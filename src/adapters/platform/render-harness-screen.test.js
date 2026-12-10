@@ -246,6 +246,8 @@ describe('the runs of the tour (STA-013b)', () => {
     const washing = samples.filter((st) => st.step === 'wash-6' && st.scene.run?.kind === 'wash');
     expect(washing.some((st) => st.scene.run.jet)).toBe(true);
     expect(washing.some((st) => st.scene.run.veil > 0)).toBe(true);
+    // the run reports its draw calls and its shader programs (the smoke test of the led runs reads them)
+    expect(washing.every((st) => Number.isFinite(st.metrics.run.programs))).toBe(true);
     expect(washing.some((st) => st.scene.run?.jet && st.scene.horses[6].wet > 0.3)).toBe(true);
     expect(state.scene.horses[6].wet).toBeGreaterThan(0.9);
 

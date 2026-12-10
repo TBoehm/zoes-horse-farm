@@ -566,7 +566,7 @@ describe('the real stable scene', () => {
         const stable = build(level, extra(level));
         startEffects(stable);
         run(stable, 0.3);
-        expect(insideStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
+        expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
         stable.dispose();
       }
     },
@@ -583,7 +583,7 @@ describe('the real stable scene', () => {
         stable.setDoor(4, true, { animate: true });
         startEffects(stable);
         run(stable, 0.2);
-        expect(insideStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
+        expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(STABLE_LIMITS[level].drawCalls);
         stable.dispose();
       }
     },
@@ -740,7 +740,6 @@ describe('the veil of the runs (STA-013b)', () => {
       stable.burst('water', { x: 12, y: 0.8, z: -2 }, 1);
       tracker.compile(stable.compileRoot);
       const without = tracker.snapshot().programs;
-      const before = tracker.programKeys();
       const veil = stable.scene.getObjectByName('stable-veil');
       expect(veil.visible).toBe(false);
       stable.play('wash', 1);
@@ -752,18 +751,15 @@ describe('the veil of the runs (STA-013b)', () => {
       expect(closed).toBe(true);
       expect(veil.visible).toBe(true);
       tracker.compile(stable.compileRoot);
-      // the leader and her rope are compiled with the rest; the only new program is the halter,
-      // which shares its shader with the saddle gear (STA-028)
-      const added = tracker.programKeys().filter((k) => !before.includes(k));
-      expect(added.every((k) => k.includes('zhf-tack-part-'))).toBe(true);
-      expect(added.length).toBeLessThanOrEqual(1);
-      expect(tracker.snapshot().programs).toBeLessThanOrEqual(without + 1);
+      // the leader, her rope and the halter are compiled with the rest (compileRoot), the halter and
+      // the leader share the shader of the saddle gear: the wash adds no program (STA-028)
+      expect(tracker.snapshot().programs).toBe(without);
       // the stable with its effects and the veil, plus what the budget plans for the eight horses
       const planned = horseLoad(
         stableHorses({ level, focusBox: 1, boxes: occupied('horse') }),
       ).drawCalls;
       // the leader, her rope and the halter are in the picture of the wash (STA-028)
-      expect(insideStats(stable.scene).calls).toBeLessThanOrEqual(
+      expect(sceneStats(stable.scene).calls).toBeLessThanOrEqual(
         STABLE_LIMITS[level].drawCalls + planned + LEAD_LOAD[level].drawCalls,
       );
       stable.dispose();

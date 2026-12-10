@@ -2471,7 +2471,13 @@ describe('horses, camera and sequences (STA-013a)', () => {
         stable.update(1 / 60, camera);
         const state = stable.debugState();
         if (state.leader) seen.leader = true;
-        if (mesh(stable, 'stable-rope').visible) seen.rope = true;
+        if (mesh(stable, 'stable-rope').visible) {
+          seen.rope = true;
+          // the points where the halter ring and the hand are (the smoke test looks for the colours there)
+          expect(Number.isFinite(state.lead.ring.y) && Number.isFinite(state.lead.hand.y)).toBe(
+            true,
+          );
+        } else expect(state.lead).toBeNull();
         if (state.camera.outdoors) {
           seen.outdoors = true;
           if (!stable.horse(1).object.visible && stable.horse(2).object.visible) seen.alone = true;

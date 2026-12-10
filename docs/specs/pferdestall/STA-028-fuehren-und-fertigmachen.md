@@ -117,9 +117,13 @@ Regeln für den Außenbereich (reine Tests in `layout.test.js` / `outdoor-plan.t
 - Adapter `view3d/stable/leader.js` (three.js): eine Führerin je Szene, mit der Szene gebaut, Stufe
   der Figur = Detailstufe des Fokus-Pferdes, unsichtbar außer in Abläufen mit Führen;
   `setPose(pose | null)`; Schatten-Fleck wie bei den Pferden (eine Instanz mehr).
-- Ein- und Austritt: Zu Beginn eines Ablaufs kommt die Führerin durch die geöffnete Tür in die Box
-  an die linke Schulter (Teil des Plans, etwa 1,5 s), am Ende geht sie durch die Tür hinaus und
-  wird unsichtbar, sobald ihr Hüllkörper außerhalb des Bildes der Zielpose der Kamera liegt oder
+- Ein- und Austritt (Entscheidung 2026-12-10): Der Lauf dauert genau so lang wie der Plan, Ein- und
+  Austritt liegen darin (Regeln 22 und 38: die Dauern bleiben). Beim Abspritzen steht die Führerin
+  zu Beginn in der Tür und geht in etwa 1,5 s (`COME_S`) an die linke Schulter; in den letzten
+  2,3 s (`GO_S`) nimmt sie 0,5 s lang das Halfter ab, geht dann durch die Tür und einen Meter in
+  die Gasse; sie geht dabei höchstens mit 2,3 m/s (`TRACK_MAX_SPEED`) und hält sich außerhalb des
+  Pferdes (`leaderTrack` mit Folge-Zustand). Beim Einzug geht sie von Anfang an mit. Am Ende wird
+  sie unsichtbar, sobald ihr Hüllkörper außerhalb des Bildes der Zielpose der Kamera liegt oder
   die Front sie verdeckt (Test mit `projectToView`). Beim Führen zum Reitplatz endet der Plan am Tor.
 
 ## Halfter und Führstrick (STA-028)
@@ -166,14 +170,16 @@ Regeln für den Außenbereich (reine Tests in `layout.test.js` / `outdoor-plan.t
 - `outdoorShot(layout, pair, size)` → `{ position, target }`: `pair` = Mittelpunkt von Pferd und
   Führerin mit Richtung; Kamera auf der Seite der Führerin, 35° vor der Querachse, Abstand 4,5 m
   (Pony 4,0 m), Höhe 1,7 m, Ziel in 1,1 m Höhe; in `YARD_CAMERA` geklemmt; Nachführung mit einer
-  kritisch gedämpften Feder (Zeitkonstante 0,6 s) im Ablauf, nicht in der reinen Funktion.
+  kritisch gedämpften Feder im Ablauf, nicht in der reinen Funktion; sie schwingt in 0,6 s auf 2 % des
+  Sprungs ein (`settleS`; eine Zeitkonstante von 0,6 s ließe sie beim Gehen 1,7 m hinterherhinken).
 - Übergang am Eingang: Zwischen `followShot` (drinnen) und `outdoorShot` blendet die Pose über
   `CAMERA_BLEND_S`, sobald das Pferd die Öffnung passiert; die Kamera bleibt dabei in der Öffnung
   oder draußen (nie in der Wand; Test über die Pose-Folge).
 - Tests: Hülle von Pferd und Führerin liegt in den freien Rechtecken `TEST_RECTS` (1024 × 768,
   568 × 320) in jeder Pose aller Pläne drinnen und draußen (Abspritzen, Einzug, Trockenführen,
   Führen zum Reitplatz; drinnen mit `followShot`, das bei Bedarf so nachgestellt wird, dass die
-  Führerin auf der linken Seite nicht abgeschnitten ist); Kamera-Sprung je Bild höchstens 0,25 m außer in
+  Führerin auf der linken Seite nicht abgeschnitten ist; `followShot(layout, at, size, lead,
+  { pastBoxRow })`, beim Einzug in die letzte Box mit `pastBoxRow`); Kamera-Sprung je Bild höchstens 0,25 m außer in
   Blenden; Pony und Pferd.
 
 ## Abläufe (`sequences.js`) und Szene (`stable-scene.js`)
@@ -251,7 +257,7 @@ Regeln für den Außenbereich (reine Tests in `layout.test.js` / `outdoor-plan.t
 - Draw Calls im Messbild B: +1 (`stable-outdoor`): low 21 ≤ 22, medium 25 ≤ 26, high 26 ≤ 30
   (Ausgangswerte aus dem Anhang von STA-024).
 - `LEAD_LOAD[level]` (Führerin + Halfter + Strick): Dreiecke höchstens 1336 + 300 + 200 (low),
-  4300 + 600 + 200 (medium), 7400 + 1000 + 200 (high); 3 Draw Calls.
+  1336 + 600 + 200 (medium, die Führerin zeichnet dort die Figur der Stufe low, siehe Anhang), 7400 + 1000 + 200 (high); 3 Draw Calls.
 - Bild draußen (Entscheidung 9): Teile drinnen + `stable-outdoor` + geführtes Pferd (voll, mit
   Sattel) + `LEAD_LOAD` ≤ `triangles` der Stufe; Draw Calls ≤ 30. Rechnung mit den heutigen
   Zahlen: low etwa 7916 + 3000 + 4590 + 1836 ≈ 17 400 (Grenze 42 500), medium etwa 30 700 (51 500),
@@ -350,7 +356,7 @@ Box 3 mit sieben Pferden in den anderen Boxen, 1280 × 800.
 
 | Größe | low | medium | high |
 | --- | --- | --- | --- |
-| Führerin (Dreiecke) | 1314 | 1314 (Figur der Stufe low, siehe unten) | 6922 |
+| Führerin (Dreiecke) | 1222 | 1222 (Figur der Stufe low, siehe unten) | 6634 |
 | Strick (Dreiecke) | 192 | 192 | 192 |
 | Halfter (Dreiecke, Pferd und Pony) | 252 | 472 | 904 |
 | Hof `stable-outdoor` (Dreiecke, Grenze) | 1516 (3000) | 3566 (4500) | 5324 (7000) |
@@ -369,19 +375,21 @@ Halfter-Speicher je Pferd (Bytes, Pferd und Pony): 10 472 (low), 19 152 (medium)
 Bytes (48 968 / 130 776 / 278 832); `GEAR_ALLOWANCE.saddle.bytes` medium und high stiegen auf 135 168
 und 286 720.
 
-Dauer der Pläne (Sekunden, Pferd): `washPlan` 15,00 für jede Box, dazu Weg der Führerin hinein 3,37
-und hinaus 3,40; `moveInPlan` 8,16 (Box 1) bzw. 10,98 (Boxen 2 bis 8), dazu 3,40 hinaus; Testweg
-draußen (`outdoorTestPlan`) 24,40. Die Pläne selbst sind unverändert, der Weg der Führerin läuft
-davor und danach (Lauf = Eintritt + Plan + Austritt).
+Dauer der Läufe (Sekunden, Pferd): `washPlan` 15,00 für jede Box und `moveInPlan` 8,16 (Box 1) bzw.
+10,98 (Boxen 2 bis 8) wie vor STA-028; der Lauf mit Führerin dauert genau so lang (Eintritt und
+Austritt liegen im Plan, Entscheidung 2026-12-10). Testweg draußen (`outdoorTestPlan`) 24,40 plus
+0,6 s Halfter-ab.
 
 Programme (Entscheidung 2026-12-10): Das Halfter teilt das Programm des Sattelzeugs
 (`zhf-tack-part-*`), der Strick und `stable-outdoor` teilen die Programme der Gasse (Lambert bzw.
 Basic mit Vertexfarben); dafür tragen ihre Geometrien von Anfang an ein Normalen-Attribut, denn ohne
-Normale baut der Renderer ein eigenes Programm (Bit `vertexNormals` im Schlüssel). Die Führerin ist
-ein Skin (Knochen) und braucht ein eigenes Programm (+1 gegenüber STA-025a); die Grenzen in
-`stable-harness.spec.js` (`SHOT_PROGRAMS`) und `stable-assets.spec.js` (`LEAD_PROGRAMS`) steigen
-deshalb um eines. Die Führerin und der Strick werden schon beim Aufbau mitübersetzt
-(`compileRoot`).
+Normale baut der Renderer ein eigenes Programm (Bit `vertexNormals` im Schlüssel). Das eine
+zusätzliche Programm gegenüber STA-025a gehört zur Figur der Führerin (`zhf-tack-part-*` mit
+Skinning); `compileRoot` übersetzt es und den Strick beim Aufbau des Stalls mit, damit der erste
+geführte Lauf nicht stockt. Die Grenzen in `stable-harness.spec.js` (`SHOT_PROGRAMS`) und
+`stable-assets.spec.js` (`LEAD_PROGRAMS`) steigen deshalb um eines; `stable-lead.spec.js` liest
+Programme und Draw Calls während eines echten geführten Laufs aus `renderer.info` und prüft sie gegen
+diese Grenzen.
 
 Prüf-Seite (Entscheidung 2026-12-10): Bild A der festen Kameras (`staticTriangles`) zeigt den Stall
 drinnen; der Hof (`stable-outdoor`) ist in Phase `bare` ausgeblendet und wird in den übrigen Phasen

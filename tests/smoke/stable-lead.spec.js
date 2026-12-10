@@ -13,6 +13,12 @@
 // grass island and the way to the gate) the yard fills the picture; after a run nothing of them is
 // left. Chromium only.
 import { expect, test } from '@playwright/test';
+import {
+  LEAD_LOAD,
+  STABLE_LIMITS,
+  horseLoad,
+  stableHorses,
+} from '../../src/adapters/view3d/stable/stable-budget.js';
 import { watchPage, webglOrSkip } from './helpers.js';
 
 test.use({ viewport: { width: 1024, height: 768 } });
@@ -39,38 +45,95 @@ const stateWhere = (page, test) =>
   );
 
 /**
- * Counts pixels of the canvas in the next frame (the drawing buffer is only valid there): the clear
- * colour, the red of the halter and the dark blue of the rope, in a copy of 256 x 192 pixels.
+ * Counts pixels of the canvas in the next frame (the drawing buffer is only valid there), at the full
+ * resolution of the canvas: the clear colour anywhere, the red of the halter only around the ring of
+ * the halter and the dark blue of the rope only in the box between the ring and the hand (`lead` of
+ * the state: projected points). The red doors and the blue things of the boxes elsewhere in the picture
+ * are not counted.
  */
-const colours = (page) =>
+const colours = (page, lead) =>
   page.evaluate(
-    (clear) =>
+    ([clear, led]) =>
       new Promise((resolve) => {
         requestAnimationFrame(() => {
           const canvas = document.querySelector('canvas.scene-canvas');
           const probe = document.createElement('canvas');
-          probe.width = 256;
-          probe.height = 192;
+          probe.width = canvas.width;
+          probe.height = canvas.height;
           const context = probe.getContext('2d', { willReadFrequently: true });
           context.drawImage(canvas, 0, 0, probe.width, probe.height);
           const { data } = context.getImageData(0, 0, probe.width, probe.height);
+          // projected points are in the CSS pixels of the view: scale them to the canvas
+          const k = canvas.width / canvas.clientWidth;
+          const ring = led && { x: led.ring.x * k, y: led.ring.y * k };
+          const hand = led && { x: led.hand.x * k, y: led.hand.y * k };
+          const halterR = 90 * k;
+          const margin = 40 * k;
+          const box = led && {
+            x0: Math.min(ring.x, hand.x) - margin,
+            x1: Math.max(ring.x, hand.x) + margin,
+            y0: Math.min(ring.y, hand.y) - margin,
+            y1: Math.max(ring.y, hand.y) + margin,
+          };
           const counts = { clear: 0, red: 0, blue: 0 };
           for (let i = 0; i < data.length; i += 4) {
             const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+            const px = (i / 4) % probe.width;
+            const py = Math.floor(i / 4 / probe.width);
             if (
               Math.abs(r - clear[0]) <= 2 &&
               Math.abs(g - clear[1]) <= 2 &&
               Math.abs(b - clear[2]) <= 2
             )
               counts.clear += 1;
-            if (r > 170 && g < 50 && b < 60) counts.red += 1;
-            if (b > r + 50 && b > g + 30 && b < 200) counts.blue += 1;
+            if (!led) continue;
+            if (r > 170 && g < 50 && b < 60 && Math.hypot(px - ring.x, py - ring.y) <= halterR)
+              counts.red += 1;
+            if (
+              b > r + 50 &&
+              b > g + 30 &&
+              b < 200 &&
+              px >= box.x0 &&
+              px <= box.x1 &&
+              py >= box.y0 &&
+              py <= box.y1
+            )
+              counts.blue += 1;
           }
           resolve(counts);
         });
       }),
-    CLEAR,
+    [CLEAR, lead],
   );
+
+/** The colours of the picture around the halter and the rope, once the page reports where they are. */
+async function ledColours(page) {
+  await stateWhere(page, (st) => st.lead !== null);
+  const state = await readState(page);
+  return colours(page, state.lead ?? null);
+}
+
+/** The frames of a led run stay within the draw calls and shader programs of the stable (STA-028). */
+function expectRunInBudget(state, level) {
+  const run = state.metrics.run;
+  const planned = horseLoad(
+    stableHorses({
+      level,
+      boxes: Object.entries(state.scene.horses).map(([box, h]) => ({
+        box: Number(box),
+        size: h.size,
+      })),
+      focusBox: state.box,
+    }),
+  );
+  expect(run.calls, 'draw calls of the run').toBeGreaterThan(0);
+  expect(run.calls, 'draw calls of the run').toBeLessThanOrEqual(
+    STABLE_LIMITS[level].drawCalls + planned.drawCalls + LEAD_LOAD[level].drawCalls,
+  );
+  // 12 of the stable before STA-025a plus the one of the leader (see stable-harness.spec.js)
+  expect(run.programs, 'shader programs of the run').toBeGreaterThan(0);
+  expect(run.programs, 'shader programs of the run').toBeLessThanOrEqual(level === 'low' ? 13 : 14);
+}
 
 test('the move-in shows the leader with halter and rope at the entrance and leaves nothing behind', async ({
   page,
@@ -90,14 +153,14 @@ test('the move-in shows the leader with halter and rope at the entrance and leav
       st.scene.leader !== null &&
       st.scene.horses[8].halter > 0.99,
   );
-  const seen = { outdoors: await colours(page), indoors: null };
+  const seen = { outdoors: await ledColours(page), indoors: null };
   await page.screenshot({ path: testInfo.outputPath('movein-outdoors.png') });
   // then the leader and the horse walk down the aisle with the camera inside
   await stateWhere(
     page,
     (st) => st.scene.run?.s > 5 && !st.scene.camera.outdoors && st.scene.leader !== null,
   );
-  seen.indoors = await colours(page);
+  seen.indoors = await ledColours(page);
   await page.screenshot({ path: testInfo.outputPath('movein-indoors.png') });
   // outdoors: halter and rope are drawn, and the yard fills the opening: not one pixel of the clear colour
   expect(seen.outdoors.red, 'halter pixels').toBeGreaterThan(0);
@@ -109,6 +172,7 @@ test('the move-in shows the leader with halter and rope at the entrance and leav
   await stateWhere(page, (st) => st.scene.run === null && st.step === 'movein-8');
   await stateWhere(page, (st) => st.scene.leader === null && st.scene.horses[8].halter === 0);
   const after = await readState(page);
+  expectRunInBudget(after, 'low');
   expect(after.scene.camera.outdoors).toBe(false);
   expect(Object.keys(after.scene.horses)).toHaveLength(8);
   expect(watch.errors).toEqual([]);
@@ -129,7 +193,7 @@ test('the wash shows the leader with the halter leading the horse out of its box
     page,
     (st) => st.step === 'wash-6' && st.scene.leader !== null && st.scene.horses[6].halter > 0.99,
   );
-  const led = await colours(page);
+  const led = await ledColours(page);
   await page.screenshot({ path: testInfo.outputPath('wash-led.png') });
   expect(led.red, 'halter pixels').toBeGreaterThan(0);
   expect(led.blue, 'rope pixels').toBeGreaterThan(0);
@@ -137,6 +201,7 @@ test('the wash shows the leader with the halter leading the horse out of its box
   // after the run: no leader, no halter, the horse stands in its box again
   await stateWhere(page, (st) => st.scene.run === null && st.scene.leader === null);
   const after = await readState(page);
+  expectRunInBudget(after, 'low');
   expect(after.scene.horses[6].halter).toBe(0);
   expect(watch.errors).toEqual([]);
   expect(watch.forbidden).toEqual([]);
@@ -160,7 +225,7 @@ test('the test route outdoors shows the yard without a hole around the leader, t
       page,
       new Function('st', `return (${outdoors.toString()})(st) && st.scene.run?.s > ${seconds}`),
     );
-    pictures.push(await colours(page));
+    pictures.push(await ledColours(page));
     await page.screenshot({ path: testInfo.outputPath(`yard-${seconds}.png`) });
   }
   for (const picture of pictures) {
@@ -172,6 +237,7 @@ test('the test route outdoors shows the yard without a hole around the leader, t
   // at the end the horse is back in its box in the aisle and nothing of the yard walk is left
   await stateWhere(page, (st) => st.scene.run === null && st.scene.leader === null);
   const after = await readState(page);
+  expectRunInBudget(after, 'low');
   expect(after.scene.camera.outdoors).toBe(false);
   expect(after.scene.horses[6].halter).toBe(0);
   expect(watch.errors).toEqual([]);

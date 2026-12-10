@@ -92,13 +92,14 @@ Mini-Spec.
 
 - [x] Der Einzug behält seinen Weg vom Eingang der Gasse in die Box und seine Dauer (Regel 38;
       Nachweis: Wege-Tests, Vergleich der Dauer vor und nach).
-      Beleg: `sequences.test.js` („the plan stays the same", Dauer des Laufs = Dauer des Plans + Weg der Führerin), `walk-path.test.js` (Dauer der Pläne unverändert), Anhang der Mini-Spec (Dauer vor und nach).
+      Beleg: `sequences.test.js` („takes exactly the time of the plan, for every box, horse and pony" für Abspritzen und Einzug: der Lauf dauert so lang wie der Plan, Eintritt und Austritt der Führerin liegen darin), `lead-run.test.js` („takes no time of its own"), `walk-path.test.js` (Dauer der Pläne unverändert), Anhang der Mini-Spec (Dauer vor und nach).
 
 - [x] Die Reiterin (Reitkleidung, Helm) ist nur während der Abläufe zu sehen: Sie kommt durch die
       Tür an die Schulter des Pferdes und geht am Ende hinaus, beim Einzug geht sie vom Eingang
-      der Stallgasse an mit; für das Führen gibt es keine neuen Geräusche (Regel 38; Nachweis:
-      Wege- und Ablauf-Tests, Smoke stable-lead).
-      Beleg: `lead-run.test.js` (Eintritt und Austritt durch die Tür, Dauer begrenzt), `sequences.test.js` („wash with a leader", „moveIn with a leader", „gives no figure, halter or rope to a dry walk"), `stable-scene.test.js` („leads the horse through the yard in the move-in"), Smoke `stable-lead.spec.js`. Es gibt keinen neuen Ton (kein Ton-Code geändert).
+      der Stallgasse an mit; sie geht aufrecht mit fast gestreckten Beinen und ohne Steigbügel;
+      für das Führen gibt es keine neuen Geräusche (Regel 38; Nachweis: Wege- und Ablauf-Tests,
+      Rider-Tests, Smoke stable-lead).
+      Beleg: `lead-run.test.js` (Eintritt und Austritt durch die Tür, Schritttempo über den ganzen Lauf, nie im Pferd), `lead-figure.test.js` („walks at a walking pace"), `rider.test.js` („stands with straight legs", „has no stirrup irons and leathers on foot"), `leader.test.js`, `sequences.test.js` („wash with a leader", „moveIn with a leader", „gives no figure, halter or rope to a dry walk"), `stable-scene.test.js` („leads the horse through the yard in the move-in"), Smoke `stable-lead.spec.js`. Es gibt keinen neuen Ton (kein Ton-Code geändert).
 
 - [x] Nach dem Ende eines Ablaufs, nach „Zurück" bzw. Esc und nach einem Verlust der
       3D-Darstellung sind Reiterin, Halfter und Strick nicht mehr zu sehen, das Pferd steht in
@@ -134,9 +135,10 @@ Mini-Spec.
 
 - [x] Mit Hof, Führweg, Reiterin, Halfter und Strick bleiben Dreiecke, Draw Calls und Speicher je
       Grafikstufe in den Grenzen der Mini-Spec, der Stall braucht nie mehr Speicher als der
-      Reitplatz, und die Zahl der Shader-Programme steigt nicht (Regel 9; Nachweis:
-      Budget-Tests, Smoke stable-lead, Prüf-Seite).
-      Beleg: `stable-budget.test.js` („the led run (STA-028)": `LEAD_LOAD`, Bild draußen und drinnen, Speicher; Grenzen `STABLE_LIMITS`, `outdoorTriangles`), `render-metrics.test.js` („the halter (STA-028)"), die `shot`-Tests von `stable-harness.spec.js` (Programme ≤ 12/13). Gemessene Zahlen: Anhang der Mini-Spec.
+      Reitplatz, und die Zahl der Shader-Programme steigt um höchstens eines, das beim Aufbau des
+      Stalls mitübersetzt wird (Regel 9; Entscheidung 2026-12-10; Nachweis: Budget-Tests,
+      Smoke stable-lead, Prüf-Seite).
+      Beleg: `stable-budget.test.js` („the led run (STA-028)": `LEAD_LOAD`, Bild draußen und drinnen, Speicher; Grenzen `STABLE_LIMITS`, `outdoorTriangles`), `render-metrics.test.js` („the halter (STA-028)"), die `shot`-Tests von `stable-harness.spec.js` und `stable-assets.spec.js` (Programme innerhalb der Grenzen mit `LEAD_PROGRAMS`), Smoke `stable-lead.spec.js` (Draw Calls und Programme von `renderer.info` während eines echten geführten Laufs). Gemessene Zahlen: Anhang der Mini-Spec.
 
 - [x] Das Springreiten-Trainer-Konzept nennt beim Nicht-Ziel „kein Gelände außerhalb des
       Reitplatzes" den Führweg des Stalls als kein Reitgelände, und das Prüf-Skript der Stall-Doku
@@ -156,18 +158,24 @@ Mini-Spec.
 Stand 2026-12-10 (Umsetzung); `medium` und kleiner, keine Blocker:
 
 - Wendungen auf der Stelle: Die Wege von Abspritzen und Einzug bleiben unverändert (Spec: „Weg
-  unverändert"); ihre Wendungen auf der Stelle drehen teils nach links, also zur Führerin hin. Sie
-  geht dann außen um das Pferd herum (`lead-figure.test.js`). Das Drehen nach rechts erzwingen die
-  neuen Pläne von STA-029 und STA-030.
+  unverändert"). Der Einzug dreht vor der Tür nach links, also zur Führerin hin; sie geht dann
+  außen um das Pferd herum, im Schritttempo (`lead-figure.test.js`). Die Richtung der Wendungen
+  ist in `walk-path.test.js` festgehalten („the turn in front of the door"). Das Drehen von ihr
+  weg erzwingen erst die neuen Pläne von STA-029 und STA-030.
 - Der Testweg draußen (Runde um die Rasen-Insel und Weg zum Tor) läuft über den Testhaken der
   Prüf-Seite mit `step=leadyard-<Box>` (`play('leadYard')`); er gehört nicht zur Tour. Die
   Tour-Schritte `drywalk-out` und `lead-gate` der Bildrate kommen mit STA-029 und STA-030.
 - Die Führerin zeichnet auf `medium` die Figur der Stufe low (Grund: Anhang „Messwerte" der
   Mini-Spec); die Optik ist am Tablet von Zoe zu prüfen.
-- Die Kamera draußen folgt mit einer Feder, deren Einschwingzeit 0,6 s beträgt (2 %); eine echte
-  Zeitkonstante von 0,6 s ließe sie beim Gehen 1,7 m hinterherhinken.
-- Programme: Die Führerin zählt im Aufbau ein Programm (skinned, wie das Sattelzeug) mit; die
-  Messung steht in den `shot`-Tests von `stable-harness.spec.js` (Grenze 12/13).
+- Die Kamera draußen folgt mit einer Feder, deren Einschwingzeit der Mini-Spec entspricht (Anhang);
+  eine echte Zeitkonstante in dieser Größe ließe sie beim Gehen zu weit hinterherhinken.
+- Programme (Entscheidung 2026-12-10): Das Programm der Führerin wird beim Aufbau des Stalls
+  mitübersetzt (`compileRoot`), damit der erste geführte Lauf nicht stockt; es ist das eine
+  zusätzliche Programm gegenüber STA-025a. Die Grenzen stehen in `stable-harness.spec.js`
+  (`SHOT_PROGRAMS`) und `stable-assets.spec.js` (`LEAD_PROGRAMS`); die Messung steht im Anhang der
+  Mini-Spec.
+- Am Ende der Stallwand bei Box 8 zeigt der Einzug einen Spalt zwischen Wand und Hof (Bild
+  `movein-09` der Sicht-QA); eigener Punkt, kein Fehler der Führer-Funktion.
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt
