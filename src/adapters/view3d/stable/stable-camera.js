@@ -261,11 +261,11 @@ export const ENTRANCE = Object.freeze({ x: -0.05, z: 2.0, y: 1.7 });
 /**
  * The pose between the camera inside (`inside`) and outside (`outside`) at `u` (0..1): the position
  * goes through the middle of the opening of the entrance (never into the wall), the target blends
- * straight. `u` is smoothed here.
+ * straight. `u` is not smoothed: the caller passes the eased value.
  */
 export function entranceBlend(inside, outside, u) {
   const k = clamp(u, 0, 1);
-  const e = k * k * (3 - 2 * k);
+  const e = k;
   const through = point(ENTRANCE.x, ENTRANCE.y, ENTRANCE.z);
   const mix = (a, b, t) =>
     point(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);

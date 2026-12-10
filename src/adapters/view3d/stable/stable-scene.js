@@ -47,6 +47,9 @@ import {
   glidePose,
   glideSeconds,
 } from './stable-camera.js';
+import { createLeader } from './leader.js';
+import { ropeCurve, ROPE_POINTS } from './lead-rope.js';
+import { createRopeMesh } from './rope-mesh.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
 import {
   PICK_FILTERS,
@@ -254,8 +257,30 @@ export function createStableScene(
     release,
     bedHeight: (box) => shownLook(boxes[box - 1]).height,
   });
+  // the leader and her lead rope (STA-028): one figure and one band for the scene, shown only while a
+  // wash or a move-in runs (the sequences set them)
+  const leader = createLeader({ level, release });
+  const rope = createRopeMesh();
+  rope.mesh.visible = false;
+  const ropePoints = Array.from({ length: ROPE_POINTS }, () => ({ x: 0, y: 0, z: 0 }));
+  let ledBox = null; // the box of the horse that she leads
+  let ropeOn = false;
   const sequences = createSequences({
     horse: horses.horse,
+    leader: (pose) => {
+      const floor = pose && ledBox ? horses.floor(ledBox, pose.z) : 0;
+      leader.setPose(pose && { ...pose, floor });
+      horses.setLeaderSpot(pose, floor);
+    },
+    halter: (box, t) => {
+      ledBox = box;
+      horses.setHalter(box, t);
+    },
+    rope: (on) => {
+      ropeOn = on;
+      if (!on) rope.setVisible(false);
+    },
+    outdoors: (on) => horses.showOnly(on ? (sequences.state?.box ?? null) : null),
     lead: (box, walk) => horses.lead(box, walk),
     admit: (box, appearance) => horses.admit(box, appearance),
     door: (box, open, { animate }) =>
@@ -273,6 +298,7 @@ export function createStableScene(
     doorSeconds: TRANSITION_S.door,
     reducedMotion,
   });
+  scene.add(leader.object, rope.mesh);
   // the veil of the cuts (STA-013b): one instance of a quad with colours with alpha; it is made like
   // the shadow spots (the same shader program), without depth test, and drawn last
   const veilGeometry = new THREE.PlaneGeometry(1, 1);
@@ -468,6 +494,7 @@ export function createStableScene(
     bindTextures();
     bedding.setLevel(level);
     horses.setLevel(level);
+    leader.setLevel(level);
     dust.points.visible = levelRules(level).dust;
     scene.traverse(fixBounds);
     effects.setLevel(level);
@@ -598,9 +625,26 @@ export function createStableScene(
   // files prepared for another level than the one that is built: fetch the right ones
   if (assets && assets.level !== level) requestTier();
 
+  /** Leader and rope after the horses moved: the ring of the halter is where her right hand goes. */
+  function updateLeader(step) {
+    const ring = ropeOn && ledBox ? horses.ring(ledBox) : null;
+    leader.setRing(ring);
+    leader.update(step);
+    if (ring && leader.state()) {
+      const { right, left } = leader.hands();
+      ropeCurve(ring, right, left, ropePoints);
+      rope.setCurve(ropePoints);
+      rope.setVisible(true);
+    } else rope.setVisible(false);
+  }
+
   const compileRoot = {
     traverse(fn) {
       scene.traverseVisible(fn);
+      // the leader and her rope are hidden most of the time: their programs are built with the
+      // rest, not with the first step outdoors (STA-028)
+      if (!leader.object.visible) leader.object.traverse(fn);
+      if (!rope.mesh.visible) fn(rope.mesh);
     },
     // the lights are the scene's (see world.js: compileRoot)
     traverseVisible() {},
@@ -628,6 +672,8 @@ export function createStableScene(
       const loaded = plan.filter((id) => isFile(textures[id]));
       return {
         cameraMoving: cam.glide !== null,
+        camera: { outdoors: cam.pose.position.x < 0 },
+        leader: leader.state(),
         runPlaying: sequences.playing,
         run: sequences.state,
         horses: Object.fromEntries(
@@ -911,6 +957,7 @@ export function createStableScene(
       });
       sequences.update(step);
       horses.update(step);
+      updateLeader(step);
       effects.update(step);
       if (dust.points.visible) dust.update(step);
       if (cam.glide) {
@@ -937,6 +984,8 @@ export function createStableScene(
       sequences.settle();
       sequences.dryAll();
       horses.dispose();
+      leader.dispose();
+      rope.dispose(release);
       effects.dispose();
       for (const object of gpuObjects()) object.dispose();
       for (const t of Object.values(textures)) {

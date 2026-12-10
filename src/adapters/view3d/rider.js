@@ -396,7 +396,17 @@ function buildRiderGeometry(index, level) {
 }
 
 /** Rider from bind pose; update() applies the seat and IK. */
-export function createRider({ quality = 'medium', release = releaseNow } = {}) {
+export function createRider({
+  quality = 'medium',
+  release = releaseNow,
+  material = null,
+  detail = null,
+} = {}) {
+  // `material(level)`: the material of the body, when the scene wants its own (the leader of the stable
+  // shares the shader program of the saddle gear, STA-028)
+  // `detail(level)`: the level of the geometry when it is not the level of the material
+  const geometryFor = (l) => detail?.(l) ?? l;
+  const makeMaterial = (l) => material?.(l) ?? createVertexColorMaterial(l, 0.7);
   let level = quality;
   const object = new THREE.Group();
   object.name = 'rider';
@@ -405,8 +415,8 @@ export function createRider({ quality = 'medium', release = releaseNow } = {}) {
   object.updateMatrixWorld(true);
   const skeleton = new THREE.Skeleton(list);
   const mesh = new THREE.SkinnedMesh(
-    buildRiderGeometry(index, level),
-    createVertexColorMaterial(level, 0.7),
+    buildRiderGeometry(index, geometryFor(level)),
+    makeMaterial(level),
   );
   mesh.name = 'rider-body';
   mesh.frustumCulled = false;
@@ -625,15 +635,15 @@ export function createRider({ quality = 'medium', release = releaseNow } = {}) {
       level = l;
       release(mesh.geometry);
       release(mesh.material);
-      mesh.geometry = buildRiderGeometry(index, level);
-      mesh.material = createVertexColorMaterial(level, 0.7);
+      mesh.geometry = buildRiderGeometry(index, geometryFor(level));
+      mesh.material = makeMaterial(level);
       mesh.castShadow = level !== 'low';
     },
     dispose() {
       // through `release`, so that objects of a lost context are not freed with GL calls
       release(mesh.geometry);
       release(mesh.material);
-      release(skeleton.boneTexture);
+      if (skeleton.boneTexture) release(skeleton.boneTexture);
       object.removeFromParent();
     },
   };

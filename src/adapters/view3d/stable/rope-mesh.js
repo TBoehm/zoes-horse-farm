@@ -31,7 +31,10 @@ export function createRopeMesh({ material = null } = {}) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(index);
-  const mesh = new THREE.Mesh(geo, material ?? new THREE.MeshBasicMaterial({ vertexColors: true }));
+  const mesh = new THREE.Mesh(
+    geo,
+    material ?? new THREE.MeshLambertMaterial({ vertexColors: true }),
+  );
   mesh.name = 'stable-rope';
   mesh.frustumCulled = false;
   mesh.visible = false;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { standingHipHeight } from '../rider.js';
 import { createLeader } from './leader.js';
-import { STEP_M } from './lead-figure.js';
+import { STEP_M, leaderPlace } from './lead-figure.js';
 
 const RING = { x: 4.4, y: 1.45, z: 2 };
 
@@ -105,5 +105,38 @@ describe('createLeader', () => {
     expect(meshes).toHaveLength(1);
     leader.dispose();
     expect(release).toHaveBeenCalled();
+  });
+
+  it('is the same figure whatever the horse: as tall at the pony as at the horse (STA-028, rule 12)', () => {
+    const height = (pose) => {
+      const leader = createLeader({ level: 'high' });
+      leader.setPose(pose);
+      leader.update(1 / 60);
+      const box = new THREE.Box3().setFromObject(leader.object);
+      leader.dispose();
+      return box.max.y - box.min.y;
+    };
+    // her place is the place of the left shoulder of the horse or of the pony (0.75 m and 0.7 m away)
+    const sample = { x: 3, z: 1.3, heading: 0.3 };
+    const horse = height(leaderPlace(sample, 'horse'));
+    const pony = height(leaderPlace(sample, 'pony'));
+    expect(leaderPlace(sample, 'horse').x).not.toBeCloseTo(leaderPlace(sample, 'pony').x, 3);
+    expect(horse).toBeCloseTo(pony, 9);
+    expect(horse).toBeGreaterThan(1.5);
+    expect(horse).toBeLessThan(1.9);
+  });
+
+  it('draws the figure of the low level on medium, to keep the picture of the run within its triangles', () => {
+    const triangles = (level) => {
+      const leader = createLeader({ level });
+      let n = 0;
+      leader.object.traverse((o) => {
+        if (o.isMesh) n += o.geometry.attributes.position.count / 3;
+      });
+      leader.dispose();
+      return n;
+    };
+    expect(triangles('medium')).toBe(triangles('low'));
+    expect(triangles('high')).toBeGreaterThan(triangles('medium'));
   });
 });

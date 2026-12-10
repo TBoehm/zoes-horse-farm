@@ -189,7 +189,9 @@ describe('contract', () => {
       if (o.isMesh || o.isPoints) {
         // the soft shadow spot of the horses shows only with a horse (STA-013a), the veil of the
         // runs only while it covers something (STA-013b)
-        expect(o.visible, o.name).toBe(!['stable-horse-shadow', 'stable-veil'].includes(o.name));
+        // the leader and her rope (STA-028) hide as a whole: the group is off, the parts stay on
+        const ownVisible = !['stable-horse-shadow', 'stable-veil', 'stable-rope'].includes(o.name);
+        expect(o.visible, o.name).toBe(ownVisible);
         expect(o.frustumCulled, o.name).toBe(false);
         expect(o.castShadow, o.name).toBe(false);
       }
@@ -211,7 +213,17 @@ describe('contract', () => {
     stable.compileRoot.traverse((o) => seen.push(o));
     const visible = [];
     stable.scene.traverseVisible((o) => visible.push(o));
-    expect(seen.length).toBe(visible.length);
+    // what is visible, and the hidden leader with her rope (STA-028), so that no program is built
+    // with the first step outdoors
+    const hidden = seen.filter((o) => !visible.includes(o));
+    expect(seen.length).toBe(visible.length + hidden.length);
+    expect(hidden.length).toBeGreaterThan(0);
+    for (const o of hidden) {
+      let inside = false;
+      for (let n = o; n; n = n.parent)
+        if (n.name === 'stable-leader' || n.name === 'stable-rope') inside = true;
+      expect(inside, o.name).toBe(true);
+    }
     let n = 0;
     stable.compileRoot.traverseVisible(() => (n += 1));
     expect(n).toBe(0);
@@ -1469,13 +1481,18 @@ describe('details of the stable (STA-025b)', () => {
     // from the entrance to the wash bay, 0.15 m from the fronts and 0.15 m from the wall: nothing
     // between 0.02 m and 2.6 m (flat things on the floor and the lamps under the ceiling pass)
     const AISLE = { x0: 0.05, x1: 28.75, z0: 0.15, z1: 3.85, y0: 0.02, y1: 2.6 };
+    // visible in the picture: the object and every parent (the leader hides as a group)
+    const shown = (o) => {
+      for (let n = o; n; n = n.parent) if (!n.visible) return false;
+      return true;
+    };
     const stray = (stable) => {
       stable.scene.updateMatrixWorld(true);
       const found = [];
       const v = new THREE.Vector3();
       const matrix = new THREE.Matrix4();
       stable.scene.traverse((o) => {
-        if (!(o.isMesh || o.isPoints) || !o.visible || o.name.startsWith('stable-fx')) return;
+        if (!(o.isMesh || o.isPoints) || !shown(o) || o.name.startsWith('stable-fx')) return;
         if (o.name === 'stable-dust') return;
         const { position } = o.geometry.attributes;
         const copies = o.isInstancedMesh ? o.count : 1;
@@ -2439,8 +2456,54 @@ describe('horses, camera and sequences (STA-013a)', () => {
       expect(events).toEqual(['start', 'end']);
       expect(wetAtJet).toBeGreaterThan(0);
       expect(stable.debugState().horses[2].wet).toBeCloseTo(1, 6);
-      tick(stable, camera, 25.5);
+      tick(stable, camera, 30);
       expect(stable.debugState().horses[2].wet).toBe(0);
+    });
+
+    it('leads the horse through the yard in the move-in: leader, rope, halter, other horses away (STA-028)', async () => {
+      const stable = buildH('high');
+      const camera = lens();
+      stable.setRoster(roster({}, [1, 2, 3]));
+      expect(stable.debugState().leader).toBeNull();
+      const run = stable.play('moveIn', 2, { appearance: LOOK });
+      const seen = { leader: false, rope: false, outdoors: false, alone: false, halter: 0 };
+      for (let i = 0; i < 3000 && stable.debugState().runPlaying; i += 1) {
+        stable.update(1 / 60, camera);
+        const state = stable.debugState();
+        if (state.leader) seen.leader = true;
+        if (mesh(stable, 'stable-rope').visible) seen.rope = true;
+        if (state.camera.outdoors) {
+          seen.outdoors = true;
+          if (!stable.horse(1).object.visible && stable.horse(2).object.visible) seen.alone = true;
+        }
+        seen.halter = Math.max(seen.halter, state.horses[2].halter);
+      }
+      await expect(run.done).resolves.toEqual({ cancelled: false });
+      expect(seen).toEqual({ leader: true, rope: true, outdoors: true, alone: true, halter: 1 });
+      const after = stable.debugState();
+      expect(after.leader).toBeNull();
+      expect(after.horses[2].halter).toBe(0);
+      expect(mesh(stable, 'stable-rope').visible).toBe(false);
+      expect(stable.horse(1).object.visible).toBe(true);
+      stable.dispose();
+    });
+
+    it('puts leader, rope, halter and the other horses back when a led run is cancelled (STA-028)', async () => {
+      const stable = buildH('low');
+      const camera = lens();
+      stable.setRoster(roster({}, [1, 2]));
+      const run = stable.play('wash', 2);
+      for (let i = 0; i < 3000 && !stable.debugState().leader; i += 1)
+        stable.update(1 / 60, camera);
+      expect(stable.debugState().leader).not.toBeNull();
+      run.cancel();
+      await expect(run.done).resolves.toEqual({ cancelled: true });
+      stable.update(1 / 60, camera);
+      expect(stable.debugState().leader).toBeNull();
+      expect(mesh(stable, 'stable-rope').visible).toBe(false);
+      expect(stable.horse(1).object.visible).toBe(true);
+      expect(stable.debugState().horses[2].halter).toBe(0);
+      stable.dispose();
     });
 
     it('moves a new horse in at the entrance and ends it in the box (P1, P2, P3)', async () => {
@@ -2614,6 +2677,7 @@ describe('horses, camera and sequences (STA-013a)', () => {
         hoof: 'hoofHL',
         dirt: 0,
         sweat: 0,
+        halter: 0,
         size: 'horse',
         tier: expect.any(String),
       });

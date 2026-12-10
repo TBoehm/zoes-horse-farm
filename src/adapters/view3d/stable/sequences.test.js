@@ -22,7 +22,17 @@ import {
 import { JET_EMIT_S, JET_TRAVEL_S } from './particles.js';
 import { TEST_RECTS, closeShot, aisleShot, followShot } from './stable-camera.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
-import { VEIL_S, bodyCentre, dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
+import {
+  VEIL_S,
+  bodyCentre,
+  dryWalkPlan,
+  moveInPlan,
+  outdoorTestPlan,
+  sampleWalk,
+  washPlan,
+} from './walk-path.js';
+import { leaderTrack } from './lead-figure.js';
+import { leadRun } from './lead-run.js';
 
 beforeAll(() => installFakeCanvas());
 
@@ -210,6 +220,7 @@ function rig({
   close = true,
   reduced = false,
   start = aisleShot(STABLE_LAYOUT, box),
+  led = false,
 } = {}) {
   const horses = new Map([[box, { size, setTack: vi.fn(), setLook: vi.fn() }]]);
   const clock = { s: 0 };
@@ -242,6 +253,14 @@ function rig({
     },
     doorSeconds: 0.8,
     reducedMotion: () => reduced,
+    ...(led
+      ? {
+          leader: vi.fn(note('leader')),
+          halter: vi.fn(note('halter')),
+          rope: vi.fn(note('rope')),
+          outdoors: vi.fn(note('outdoors')),
+        }
+      : {}),
   };
   const seq = createSequences({ horse: (b) => horses.get(b) ?? null, ...ports });
   const step = (dt = FRAME) => {
@@ -1013,5 +1032,232 @@ describe('the shadow spot of the led horse (D4)', () => {
       if (centre.z > 0.2) expect(spot.y).toBeCloseTo(0.008, 6);
       if (centre.z < -0.7) expect(spot.y).toBeCloseTo(0.12 + 0.008, 6);
     }
+  });
+});
+
+// --- the leader, the halter and the rope in wash and move-in (STA-028) ---------------------------
+
+describe('wash with a leader (STA-028)', () => {
+  it('lets her come to the standing horse first, then walks the plan, then lets her go (the plan stays the same)', async () => {
+    const r = rig({ led: true, box: 3 });
+    const plan = washPlan(3, 'horse');
+    const run = leadRun(plan, 3, { entry: true });
+    const handle = r.seq.play('wash', 3);
+    expect(r.seq.state.seconds).toBe(plan.duration);
+    // before the plan the horse stands on its first pose
+    let steps = 0;
+    for (let t = FRAME; t < run.entryS - 0.1; t += FRAME) {
+      r.step();
+      steps += 1;
+      expect(r.calls('lead').at(-1).args[1]).toEqual(sampleWalk(plan, 0));
+      expect(r.seq.state.s).toBe(0);
+    }
+    const first = r.calls('leader')[0].args[0];
+    expect(first.z).toBeGreaterThan(1);
+    const took = r.runOut() + steps * FRAME;
+    expect(Math.abs(took - (run.entryS + plan.duration + run.exitS))).toBeLessThanOrEqual(
+      2 * FRAME,
+    );
+    await expect(handle.done).resolves.toEqual({ cancelled: false });
+    expect(r.calls('leader').at(-1).args).toEqual([null]);
+  });
+
+  it('puts the halter on when she has come and takes it off in the box before she goes (R26, R38)', () => {
+    const r = rig({ led: true, box: 3 });
+    const plan = washPlan(3, 'horse');
+    const run = leadRun(plan, 3, { entry: true });
+    r.seq.play('wash', 3);
+    r.runOut();
+    const halter = r.calls('halter');
+    expect(halter.every((c) => c.args[0] === 3)).toBe(true);
+    const values = halter.map((c) => c.args[1]);
+    expect(values.at(-1)).toBe(0);
+    expect(Math.max(...values)).toBe(1);
+    // none before she is near (the first value comes in the last half second before the plan)
+    expect(halter[0].s).toBeGreaterThanOrEqual(run.entryS - 0.5 - 2 * FRAME);
+    // the halter is gone before the plan time has run through her way out
+    const off = halter.find((c, i) => i > 0 && c.args[1] === 0);
+    expect(off.s).toBeGreaterThanOrEqual(run.entryS + plan.duration - 2 * FRAME);
+    expect(off.s).toBeLessThanOrEqual(run.entryS + plan.duration + 0.6);
+    // and the rope: on with the halter, off before she is out
+    const rope = r.calls('rope').map((c) => c.args[0]);
+    expect(rope[0]).toBe(true);
+    expect(rope.at(-1)).toBe(false);
+  });
+
+  it('keeps the door open until she is out of it and closes it then (R38)', () => {
+    const r = rig({ led: true, box: 3 });
+    const plan = washPlan(3, 'horse');
+    const run = leadRun(plan, 3, { entry: true });
+    r.seq.play('wash', 3);
+    r.runOut();
+    const close = r.calls('door').find((c) => c.args[1] === false);
+    expect(close.s).toBeGreaterThanOrEqual(run.entryS + plan.duration + run.doorOutS - 2 * FRAME);
+  });
+
+  it('gives no figure, halter or rope to a dry walk (STA-029) and sets none up without the port', () => {
+    const r = rig({ led: true, box: 3 });
+    r.seq.play('dryWalk', 3);
+    r.runOut();
+    for (const name of ['leader', 'halter', 'rope']) expect(r.calls(name)).toEqual([]);
+    const plain = rig({ box: 3 });
+    plain.seq.play('wash', 3);
+    const took = plain.runOut();
+    expect(Math.abs(took - washPlan(3, 'horse').duration)).toBeLessThanOrEqual(2 * FRAME);
+  });
+
+  it('sets leader, halter and rope back when it is cancelled or settled (R10, R22)', async () => {
+    for (const how of ['cancel', 'settle']) {
+      const r = rig({ led: true, box: 3 });
+      const handle = r.seq.play('wash', 3);
+      for (let i = 0; i < 240; i += 1) r.step();
+      expect(r.calls('rope').at(-1).args[0]).toBe(true);
+      if (how === 'cancel') handle.cancel();
+      else r.seq.settle();
+      expect(r.calls('leader').at(-1).args).toEqual([null]);
+      expect(r.calls('halter').at(-1).args).toEqual([3, 0]);
+      expect(r.calls('rope').at(-1).args).toEqual([false]);
+      await expect(handle.done).resolves.toEqual({ cancelled: true });
+      expect(r.seq.playing).toBe(false);
+    }
+  });
+
+  it('stays inside the aisle: no outdoors, the follow shot all the way', () => {
+    const r = rig({ led: true, box: 3 });
+    r.seq.play('wash', 3);
+    r.runOut();
+    expect(r.calls('outdoors')).toEqual([]);
+    for (const c of r.calls('camera')) {
+      if (c.args[0]) expect(c.args[0].position.x).toBeGreaterThan(0.7);
+    }
+  });
+});
+
+describe('moveIn with a leader (STA-028)', () => {
+  const walk = (box = 2) => rig({ led: true, box, start: aisleShot(STABLE_LAYOUT, box) });
+
+  it('brings the horse with its halter on from the first frame and takes it off in the box', async () => {
+    const r = walk();
+    const plan = moveInPlan(2, 'horse');
+    const handle = r.seq.play('moveIn', 2, { appearance: APPEARANCE });
+    expect(r.calls('halter')[0].args).toEqual([2, 1]);
+    expect(r.calls('rope')[0].args).toEqual([true]);
+    const took = r.runOut();
+    const run = leadRun(plan, 2, { entry: false });
+    expect(Math.abs(took - (plan.duration + run.exitS))).toBeLessThanOrEqual(2 * FRAME);
+    expect(r.calls('halter').at(-1).args).toEqual([2, 0]);
+    await expect(handle.done).resolves.toEqual({ cancelled: false });
+    expect(r.calls('leader').at(-1).args).toEqual([null]);
+    expect(r.calls('rope').at(-1).args).toEqual([false]);
+  });
+
+  it('starts outside, goes in through the entrance and the camera goes with it through the opening', () => {
+    const r = walk();
+    r.seq.play('moveIn', 2, { appearance: APPEARANCE });
+    expect(r.calls('outdoors')[0].args).toEqual([true]);
+    expect(r.seq.state.outdoors).toBe(true);
+    r.runOut();
+    const flips = r.calls('outdoors').map((c) => c.args[0]);
+    expect(flips).toEqual([true, false]);
+    // the camera goes out and in again; none of its poses is ever in the wall of the entrance
+    const poses = r.calls('camera').filter((c) => c.args[0]);
+    expect(poses.some((c) => c.args[0].position.x < 0)).toBe(true);
+    let outside = poses[0].args[0].position.x < 0;
+    let crossed = 0;
+    for (const { args } of poses) {
+      const { x, y, z } = args[0].position;
+      if (x > -0.12 && x < 0.02) {
+        expect(z).toBeGreaterThan(0.55);
+        expect(z).toBeLessThan(3.45);
+        expect(y).toBeLessThan(2.9);
+      }
+      if (outside !== x < 0) crossed += 1;
+      outside = x < 0;
+    }
+    expect(crossed).toBe(2); // the view of the stable, outside, the view of the box
+  });
+
+  it('never has a jump of the camera of more than 0.25 m per frame except under a veil', () => {
+    const r = walk(2);
+    r.seq.play('moveIn', 2, { appearance: APPEARANCE });
+    let before = null;
+    let worst = 0;
+    while (r.seq.playing) {
+      r.step();
+      const pose = r.calls('camera').at(-1).args[0];
+      const veil = r.calls('veil').at(-1)?.args[0] ?? 0;
+      if (pose && before && veil < 0.01) {
+        worst = Math.max(
+          worst,
+          Math.hypot(
+            pose.position.x - before.position.x,
+            pose.position.y - before.position.y,
+            pose.position.z - before.position.z,
+          ),
+        );
+      }
+      before = pose;
+    }
+    expect(worst).toBeLessThanOrEqual(0.25);
+  });
+
+  it('ends with nothing outside, and cancelling outside puts the other horses back', () => {
+    const r = walk();
+    const handle = r.seq.play('moveIn', 2, { appearance: APPEARANCE });
+    for (let i = 0; i < 20; i += 1) r.step();
+    handle.cancel();
+    expect(r.calls('outdoors').at(-1).args).toEqual([false]);
+    expect(r.calls('leader').at(-1).args).toEqual([null]);
+  });
+});
+
+describe('leadYard, the test route outdoors (STA-028)', () => {
+  const yard = (size = 'horse') =>
+    rig({ led: true, box: 6, size, start: aisleShot(STABLE_LAYOUT, 6) });
+
+  it('leads the horse of the box over the route outdoors and back to its box', async () => {
+    const r = yard();
+    const plan = outdoorTestPlan('horse');
+    const handle = r.seq.play('leadYard', 6);
+    // the route starts at the entrance of the aisle and goes out into the yard
+    expect(r.seq.state).toMatchObject({ kind: 'leadYard', box: 6, outdoors: false });
+    expect(r.calls('lead')[0].args[1]).toMatchObject({ x: sampleWalk(plan, 0).x });
+    expect(r.calls('halter')[0].args).toEqual([6, 1]);
+    const took = r.runOut(80);
+    expect(took).toBeGreaterThan(plan.duration);
+    expect(took).toBeLessThan(plan.duration + 3);
+    await expect(handle.done).resolves.toEqual({ cancelled: false });
+    expect(r.calls('lead').at(-1).args).toEqual([6, null]);
+    expect(r.calls('leader').at(-1).args).toEqual([null]);
+    expect(r.calls('halter').at(-1).args).toEqual([6, 0]);
+    expect(r.calls('rope').at(-1).args).toEqual([false]);
+    // out into the yard, and the horses are shown again at the end
+    expect(r.calls('outdoors').map((c) => c.args[0])).toEqual([true, false]);
+  });
+
+  it('keeps the leader on the track of the leader along the route', () => {
+    const r = yard('pony');
+    const plan = outdoorTestPlan('pony');
+    r.seq.play('leadYard', 6);
+    const track = leaderTrack((t) => sampleWalk(plan, t), plan.duration, 'pony', null);
+    for (let i = 0; i < 40 && r.seq.playing; i += 1) r.step(0.5);
+    const placed = r.calls('leader').filter((c) => c.args[0]);
+    expect(placed.length).toBeGreaterThan(10);
+    const at = r.seq.state.s;
+    const here = r.calls('leader').at(-1).args[0];
+    expect(Math.hypot(here.x - track.at(at).x, here.z - track.at(at).z)).toBeLessThan(0.6);
+  });
+
+  it('cancels at once: leader, rope, halter and the other horses are back', async () => {
+    const r = yard();
+    const handle = r.seq.play('leadYard', 6);
+    for (let i = 0; i < 100; i += 1) r.step();
+    handle.cancel();
+    await expect(handle.done).resolves.toEqual({ cancelled: true });
+    expect(r.seq.playing).toBe(false);
+    expect(r.calls('leader').at(-1).args).toEqual([null]);
+    expect(r.calls('rope').at(-1).args).toEqual([false]);
+    expect(r.calls('halter').at(-1).args).toEqual([6, 0]);
+    expect(r.calls('outdoors').at(-1).args).toEqual([false]);
   });
 });

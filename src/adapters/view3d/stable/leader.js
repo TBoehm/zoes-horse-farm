@@ -3,12 +3,14 @@
 //   createLeader({ level, release })  { object, rider, setPose, setRing, update, hands, state,
 //                                       gaitPhase, setLevel, dispose }
 //
-// `setPose({ x, z, heading } | null)` places her (null hides her), `setRing(point | null)` is the
+// `setPose({ x, z, heading, floor? } | null)` places her (`floor`: the height of the ground under her,
+// the bedding of a box; null hides her), `setRing(point | null)` is the
 // ring of the halter in the world (her right hand holds the rope below it and she looks at it).
 // `update(dt)` takes the way she walked since the last pose for the gait (lead-figure.js) and
 // poses the model (rider.updateOnFoot); a jump of more than 1 m (a cut of the picture) is no way.
 import * as THREE from 'three';
 import { createRider, standingHipHeight } from '../rider.js';
+import { createVertexColorMaterial } from '../horse/material.js';
 import { releaseNow } from '../resilience.js';
 import { createGait, leaderGait, ropeHands } from './lead-figure.js';
 
@@ -17,10 +19,25 @@ const EYE_Y = 1.45;
 const CUT_M = 1;
 
 export function createLeader({ level = 'low', release = releaseNow } = {}) {
-  const rider = createRider({ quality: level, release });
+  // the shader program of the saddle gear (the fade at 1 draws everything): no program of its own
+  const fade = { uFade: { value: 1 }, uBridle: { value: 1 } };
+  const rider = createRider({
+    quality: level,
+    release,
+    material: (l) => createVertexColorMaterial(l, 0.7, { fade }),
+    // small in the picture of the stable: the medium level draws the figure of the low level, so that
+    // the stable with eight horses, the yard and the led run stay within the triangles of the level
+    detail: (l) => (l === 'medium' ? 'low' : l),
+  });
   const object = new THREE.Group();
   object.name = 'stable-leader';
   object.add(rider.object);
+  // the stable has no shadow maps: she never casts one, whatever the level of the rider says
+  const noShadow = () =>
+    rider.object.traverse((o) => {
+      if (o.isMesh) o.castShadow = false;
+    });
+  noShadow();
   object.visible = false;
   rider.object.position.set(0, 0, 0);
   const root = rider.object;
@@ -58,7 +75,7 @@ export function createLeader({ level = 'low', release = releaseNow } = {}) {
       if (last && Math.hypot(next.x - last.x, next.z - last.z) <= CUT_M) {
         travelled += Math.hypot(next.x - last.x, next.z - last.z);
       }
-      pose = { x: next.x, z: next.z, heading: next.heading };
+      pose = { x: next.x, z: next.z, heading: next.heading, floor: next.floor ?? 0 };
       last = pose;
       object.visible = true;
     },
@@ -67,7 +84,7 @@ export function createLeader({ level = 'low', release = releaseNow } = {}) {
     },
     update(dt) {
       if (!pose) return;
-      object.position.set(pose.x, 0, pose.z);
+      object.position.set(pose.x, pose.floor, pose.z);
       object.rotation.y = pose.heading;
       root.position.y = standingHipHeight();
       const g = leaderGait(gait, travelled, dt);
@@ -98,6 +115,7 @@ export function createLeader({ level = 'low', release = releaseNow } = {}) {
     gaitPhase: () => gait.distance / (2 * 0.65),
     setLevel(next) {
       rider.setQuality(next);
+      noShadow();
     },
     dispose() {
       rider.dispose();

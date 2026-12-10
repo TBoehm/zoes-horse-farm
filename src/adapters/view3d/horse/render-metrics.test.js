@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { bakeSkinnedGeometry } from './calm-geometry.js';
 import { buildBlanketGeometry } from './blanket.js';
-import { buildBodyGeometry, buildTackGeometry } from './geometry.js';
+import { buildBodyGeometry, buildHalterGeometry, buildTackGeometry } from './geometry.js';
 import {
   HORSE_EXTRAS,
   HORSE_GEOMETRY,
@@ -276,5 +276,34 @@ describe('blanket rows and gear metrics (STA-010)', () => {
     const calm = gearMetrics({ tier: 'calm', detail: 'high' });
     expect(calm.blanket).toEqual({ triangles: 728, drawCalls: 1, bytes: 17472 });
     expect(calm.saddle).toEqual({ triangles: 0, drawCalls: 0, bytes: 0 });
+  });
+});
+
+describe('the halter (STA-028)', () => {
+  it.each(['horse', 'pony'])('has the numbers of the real geometry for the %s', (size) => {
+    const { index } = createSkeletonBones(PROFILES[size]);
+    for (const detail of DETAILS) {
+      const geometry = buildHalterGeometry(index, detail, PROFILES[size]);
+      expect(HORSE_GEOMETRY[size].halter[detail]).toEqual(rowOf(geometry));
+    }
+  });
+
+  it('adds its bytes per horse, not shared, and only when asked for', () => {
+    const one = { size: 'horse', tier: 'full', detail: 'medium' };
+    const base = horseGeometryBytes([one]);
+    const withHalter = horseGeometryBytes([{ ...one, halter: true }]);
+    expect(withHalter - base).toBe(HORSE_GEOMETRY.horse.halter.medium.bytes);
+    expect(
+      horseGeometryBytes([
+        { ...one, halter: true },
+        { ...one, halter: true },
+      ]) - horseGeometryBytes([one, one]),
+    ).toBe(2 * HORSE_GEOMETRY.horse.halter.medium.bytes);
+  });
+
+  it('keeps the triangles and draw calls out of the horse (they are in LEAD_LOAD)', () => {
+    expect(horseTriangles({ size: 'horse', tier: 'full', detail: 'low', halter: true })).toBe(
+      horseTriangles({ size: 'horse', tier: 'full', detail: 'low' }),
+    );
   });
 });
