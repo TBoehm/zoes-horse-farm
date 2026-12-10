@@ -810,6 +810,7 @@ export function createStableScene(
       // the aisle shot does not depend on the free area, so a resize must not start a glide
       const key = focusKey(mode, box, size, rect);
       if (key === cam.key && !immediate) return;
+      sequences.endTail(); // a new view: the leader is seen only in the sequences (rule 38)
       const quick = reducedMotion();
       const animate = !quick && !immediate;
       const to = targetPose(box, mode, rect, cameraSize);

@@ -174,14 +174,14 @@ Stand 2026-12-10 (Umsetzung); `medium` und kleiner, keine Blocker:
   zusätzliche Programm gegenüber STA-025a. Die Grenzen stehen in `stable-harness.spec.js`
   (`SHOT_PROGRAMS`) und `stable-assets.spec.js` (`LEAD_PROGRAMS`); die Messung steht im Anhang der
   Mini-Spec.
-- Beim Abspritzen läuft das Pferd los (0 bis 1,07 s), während das Halfter noch einblendet (1,0 bis
-  1,5 s): Der Plan hat keine Reserve für eine Wartezeit (der Strahl ist schon auf dem Mindestwert),
+- Beim Abspritzen läuft das Pferd los, während das Halfter noch einblendet (Zeiten im Anhang
+  „Messwerte" der Mini-Spec): Der Plan hat keine Reserve für eine Wartezeit (der Strahl ist schon auf dem Mindestwert),
   Regel 38 sähe das Halfter vor dem Führen. Löst erst ein neuer Plan (STA-029/030).
-- Die Hüfte der Führerin sinkt im Doppelstand der Schritte um etwa 10 cm, weil die Beine fast
-  gestreckt sind; zu prüfen am Tablet von Zoe.
+- Die Hüfte der Führerin sinkt im Doppelstand der Schritte (Maß im Anhang „Messwerte" der
+  Mini-Spec), weil die Beine fast gestreckt sind; zu prüfen am Tablet von Zoe.
 - Das Schritttempo der Führerin ist höchstens `TRACK_MAX_SPEED` (etwas über einem Spaziergang), weil
   Eintritt und Austritt in die Planzeit passen müssen.
-- Sie geht nach dem Lauf noch kurz aus dem Bild (`tailS`), weil sie die Box erst verlassen kann,
+- Sie geht nach dem Lauf noch aus dem Bild (`tailS`), weil sie die Box erst verlassen kann,
   wenn das Pferd an ihr vorbei ist; der Lauf selbst endet mit seinem Plan.
 - Am Ende der Stallwand bei Box 8 zeigt der Einzug einen Spalt zwischen Wand und Hof (Bild
   `movein-09` der Sicht-QA); eigener Punkt, kein Fehler der Führer-Funktion.

@@ -399,3 +399,13 @@ Lauf, 17 im Lauf mit Führen (dazu kommt der Schleier der Blenden).
 Prüf-Seite (Entscheidung 2026-12-10): Bild A der festen Kameras (`staticTriangles`) zeigt den Stall
 drinnen; der Hof (`stable-outdoor`) ist in Phase `bare` ausgeblendet und wird in den übrigen Phasen
 mitgemessen. Programme im echten Renderer (`shot=aisle`, low): 12 vorher, 13 nachher.
+
+Abspritzen, Start (Mess-Skript über den Testhaken, Stufe low): Das Pferd läuft von 0 bis 1,07 s los,
+das Halfter blendet von 1,0 bis 1,5 s ein; der Plan hat keine Reserve für eine Wartezeit, weil der
+Strahl schon auf dem Mindestwert liegt (Offener Punkt im Ticket).
+
+Hüfte der Führerin im Doppelstand der Schritte: sie sinkt um etwa 10 cm (`STAND_LEG` 0,997, fast
+gestreckte Beine); für Zoe am Tablet zu prüfen (Offener Punkt im Ticket).
+
+Auslauf nach dem Lauf: `tailS` = 1,8 s; er endet sofort bei `play`, `settle` und einem Wechsel der
+Ansicht (`setFocus`).

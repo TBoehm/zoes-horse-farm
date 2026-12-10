@@ -112,12 +112,14 @@ const RUN_PROGRAMS = { low: 17 };
 /**
  * The colours of the picture around the halter and the rope, once the page reports where they are. The
  * state and the frame are read a moment apart while the camera and the horse move, so the window can
- * miss the halter by a few pixels: the measure is repeated until the halter and the rope are found.
+ * miss the halter by a few pixels: the measure is repeated until the halter and the rope are found,
+ * and only while the page is still in the phase (`phase`) that the sample is meant for.
  */
-async function ledColours(page) {
+async function ledColours(page, phase = () => true) {
   let counts = null;
   for (let attempt = 0; attempt < 6; attempt += 1) {
-    await stateWhere(page, (st) => st.lead !== null);
+    // the predicate runs in the page: it is passed as source text
+    await stateWhere(page, { toString: () => `(st) => st.lead !== null && (${phase})(st)` });
     const state = await readState(page);
     counts = await colours(page, state.lead ?? null);
     if (counts.red > 0 && counts.blue > 0) break;
@@ -168,14 +170,17 @@ test('the move-in shows the leader with halter and rope at the entrance and leav
       st.scene.leader !== null &&
       st.scene.horses[8].halter > 0.99,
   );
-  const seen = { outdoors: await ledColours(page), indoors: null };
+  const seen = {
+    outdoors: await ledColours(page, (st) => st.scene.camera.outdoors),
+    indoors: null,
+  };
   await page.screenshot({ path: testInfo.outputPath('movein-outdoors.png') });
   // then the leader and the horse walk down the aisle with the camera inside
   await stateWhere(
     page,
     (st) => st.scene.run?.s > 5 && !st.scene.camera.outdoors && st.scene.leader !== null,
   );
-  seen.indoors = await ledColours(page);
+  seen.indoors = await ledColours(page, (st) => !st.scene.camera.outdoors);
   await page.screenshot({ path: testInfo.outputPath('movein-indoors.png') });
   // outdoors: halter and rope are drawn, and the yard fills the opening: not one pixel of the clear colour
   expect(seen.outdoors.red, 'halter pixels').toBeGreaterThan(0);

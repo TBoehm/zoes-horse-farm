@@ -22,6 +22,7 @@
 //                                   → { done: Promise<{ cancelled }>, cancel(), onJet(fn) (wash) }
 //     .update(dt)                   advances the running sequence and dries the wet horses
 //     .playing / .state             a sequence runs / { kind, box, s, seconds, jet, veil } or null
+//     .endTail()                    ends the leader's walk out after a run at once
 //     .settle()                     ends a running sequence at once (a walk: cancelled)
 //     .abortFor(box)                cancels a saddling of that box (its horse leaves); a walk goes on
 //     .wetness(box)                 the wetness 0..1 that the sequences gave the horse of the box
@@ -524,6 +525,8 @@ export function createSequences({
         stable?.setTack(saddleTack(run.s));
       }
     },
+    /** Ends the leader's walk out after a led run at once (the view changes: she is seen only in the sequences). */
+    endTail: dropTail,
     settle() {
       dropTail();
       if (!run) return;

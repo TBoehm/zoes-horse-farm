@@ -2496,6 +2496,21 @@ describe('horses, camera and sequences (STA-013a)', () => {
       stable.dispose();
     });
 
+    it('ends her walk out at once when the view changes (STA-028, rule 38)', async () => {
+      const stable = buildH('low');
+      const camera = lens();
+      stable.setRoster(roster({}, [1, 2, 3]));
+      const run = stable.play('moveIn', 2, { appearance: LOOK });
+      for (let i = 0; i < 3000 && stable.debugState().runPlaying; i += 1) {
+        stable.update(1 / 60, camera);
+      }
+      await run.done;
+      expect(stable.debugState().leader).not.toBeNull();
+      stable.setFocus(5, 'aisle', { immediate: true });
+      expect(stable.debugState().leader).toBeNull();
+      stable.dispose();
+    });
+
     it('puts leader, rope, halter and the other horses back when a led run is cancelled (STA-028)', async () => {
       const stable = buildH('low');
       const camera = lens();

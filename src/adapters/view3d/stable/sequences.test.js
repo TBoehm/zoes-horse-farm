@@ -1180,6 +1180,25 @@ describe('moveIn with a leader (STA-028)', () => {
     expect(r.calls('leader').at(-1).args).toEqual([null]);
   });
 
+  it('ends her walk out at once when the next run starts', () => {
+    const r = walk();
+    r.seq.play('moveIn', 2, { appearance: APPEARANCE });
+    r.runOut();
+    expect(r.calls('leader').at(-1).args[0]).not.toBeNull();
+    r.seq.play('saddleUp', 2); // a run that does not lead: only the end of the tail clears her
+    expect(r.calls('leader').at(-1).args).toEqual([null]);
+    r.seq.settle();
+  });
+
+  it('ends her walk out at once on endTail', () => {
+    const r = walk();
+    r.seq.play('moveIn', 2, { appearance: APPEARANCE });
+    r.runOut();
+    expect(r.calls('leader').at(-1).args[0]).not.toBeNull();
+    r.seq.endTail();
+    expect(r.calls('leader').at(-1).args).toEqual([null]);
+  });
+
   it('starts outside, goes in through the entrance and the camera goes with it through the opening', () => {
     const r = walk();
     r.seq.play('moveIn', 2, { appearance: APPEARANCE });

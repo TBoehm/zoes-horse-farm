@@ -65,7 +65,7 @@ describe('leadRun', () => {
         const cx = boxLayout(box).center.x;
         for (const [plan, entry] of runsOf(box, size)) {
           const run = leadRun(plan, box, { entry });
-          for (let s = 0; s <= plan.duration; s += 1 / 60) {
+          for (let s = 0; s <= plan.duration + run.tailS; s += 1 / 60) {
             if (s > run.comeS && s < run.ropeOffAt) continue; // inside the plan: lead-figure.test.js
             const p = run.at(s);
             if (p.z > -0.12 && p.z < 0.16) {
@@ -84,7 +84,7 @@ describe('leadRun', () => {
         for (const [plan, entry] of runsOf(box, size)) {
           const run = leadRun(plan, box, { entry });
           let before = null;
-          for (let s = 0; s <= plan.duration; s += 1 / 60) {
+          for (let s = 0; s <= plan.duration + run.tailS; s += 1 / 60) {
             const p = run.at(s);
             const horse = sampleWalk(plan, s);
             const tag = `${size} ${plan.kind} box ${box} s ${s.toFixed(3)}`;
