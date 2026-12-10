@@ -23,7 +23,14 @@ import {
   startAftercare,
   water,
 } from '../domain/stable/care.js';
-import { SPOTS, spotDirt, suggestedTool, toolDone, TOOLS } from '../domain/stable/grooming.js';
+import {
+  openSpots,
+  SPOTS,
+  spotDirt,
+  suggestedTool,
+  toolDone,
+  TOOLS,
+} from '../domain/stable/grooming.js';
 import { openNeeds } from '../domain/stable/horse-record.js';
 import * as roster from '../domain/stable/roster.js';
 import { metBoxes as conditionsMet } from '../domain/stable/unlocks.js';
@@ -64,6 +71,7 @@ function viewOf(stable, box) {
     open: openNeeds(horse),
     grooming: grooming === null ? null : structuredClone(grooming),
     toolsDone: Object.fromEntries(TOOLS.map((tool) => [tool, toolDone(grooming, tool)])),
+    openSpots: Object.fromEntries(TOOLS.map((tool) => [tool, openSpots(grooming, tool)])),
     suggestedTool: suggestedTool(grooming),
     spotDirt: Object.fromEntries(SPOTS.map((spot) => [spot, spotDirt(grooming, spot)])),
     extrasLeft: TUNING.stable.extrasLimit - horse.extrasGiven,

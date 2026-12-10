@@ -117,6 +117,27 @@ describe('horseView', () => {
     });
   });
 
+  it('lists the open spots of every tool (the far front leg is the last open one of the dandy brush)', () => {
+    // the saved shape of a horse whose legs look clean but whose far front leg has 1 of 3 strokes
+    const grooming = freshGrooming();
+    for (const tool of ['curry', 'body', 'sponge', 'comb', 'hoofPick']) {
+      for (const spot of Object.keys(grooming[tool])) grooming[tool][spot] = 3;
+    }
+    grooming.dandy = { legFL: 3, legFR: 1, legHL: 3, legHR: 3 };
+    const store = storeWith({ horses: { 1: horseWith(1, { needs: { grooming } }) } });
+    const view = horseView(store, 1);
+    expect(view.toolsDone.dandy).toBe(false);
+    expect(view.openSpots).toEqual({
+      curry: [],
+      dandy: ['legFR'],
+      body: [],
+      sponge: [],
+      comb: [],
+      hoofPick: [],
+    });
+    expect(horseView(storeWith(), 1).openSpots.dandy).toEqual([]);
+  });
+
   it('shows needs, grooming progress, dirty box and extras', () => {
     const store = storeWith();
     applyRideNeeds(store, 1);
