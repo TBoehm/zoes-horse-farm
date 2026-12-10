@@ -11,7 +11,12 @@
 // `available` is { feed, groom, box, afterRide } (a missing entry counts as greyed out). Neither
 // function changes its input; without anything to hide the view itself comes back.
 import { canBedDown } from '../../../../domain/stable/care.js';
-import { spotDirt, suggestedTool, toolDone } from '../../../../domain/stable/grooming.js';
+import {
+  openSpots,
+  spotDirt,
+  suggestedTool,
+  toolDone,
+} from '../../../../domain/stable/grooming.js';
 
 /** The selection of the close view that fulfils each need. */
 export const NEED_SELECTION = Object.freeze({
@@ -43,6 +48,7 @@ export function presentHorse(view, available = {}) {
     // a clean coat is `grooming: null` in the domain: the same read functions give its look
     shown.grooming = null;
     shown.toolsDone = mapKeys(view.toolsDone, (tool) => toolDone(null, tool));
+    shown.openSpots = mapKeys(view.openSpots, (tool) => openSpots(null, tool));
     shown.suggestedTool = suggestedTool(null);
     shown.spotDirt = mapKeys(view.spotDirt, (spot) => spotDirt(null, spot));
   }

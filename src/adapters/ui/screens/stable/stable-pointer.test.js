@@ -41,6 +41,22 @@ describe('pickQuery', () => {
     }
   });
 
+  it('a tool passes the open spots of the horse on (the far leg behind a clean near one)', () => {
+    const horse = { openSpots: { dandy: ['legFR'], hoofPick: [] } };
+    expect(pickQuery(close('dandy'), { dragged: true, horse })).toEqual({
+      filter: 'spot',
+      tool: 'dandy',
+      open: ['legFR'],
+    });
+    expect(pickQuery(close('hoofPick'), { horse })).toEqual({
+      filter: 'spot',
+      tool: 'hoofPick',
+      open: [],
+    });
+    expect(pickQuery(close('curry'), { horse })).toEqual({ filter: 'spot', tool: 'curry' });
+    expect(pickQuery(close('hand'), { horse })).toEqual({ filter: 'pet' });
+  });
+
   it.each(['hay', 'oats', 'carrot', 'apple'])('food %s: dragged mouth, tapped horse', (item) => {
     expect(pickQuery(close(item), { dragged: true })).toEqual({ filter: 'mouth' });
     expect(pickQuery(close(item), { dragged: false })).toEqual({ filter: 'horse' });

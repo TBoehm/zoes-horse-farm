@@ -182,6 +182,75 @@ describe('pickHit', () => {
     it('works the same for the hand (pet) and does not turn a leg into neck and shoulder', () => {
       expect(pickHit([nearLeg, farLeg], rayAt(0.15), 'pet')).toBeNull();
     });
+
+    describe('open spots of the tool (the far leg hidden behind a clean near leg, 2026-12-10)', () => {
+      const dandy = (open) => ({ tool: 'dandy', open });
+
+      it('gives the ray to an open leg behind a done one that the ray also enters', () => {
+        const behind = post(1, 'legFR', 'spot', 0.1, 0.2);
+        const hit = pickHit([nearLeg, behind], rayAt(0), 'spot', dandy(['legFR']));
+        expect(hit).toMatchObject({ spot: 'legFR' });
+        expect(hit.point.x).toBeCloseTo(1 - Math.sqrt(0.2 ** 2 - 0.1 ** 2), 9);
+      });
+
+      it('keeps the usual choice when that spot is open itself or nothing is open', () => {
+        for (const open of [['legFL', 'legFR'], ['legFL'], [], undefined]) {
+          expect(pickHit([nearLeg, farLeg], rayAt(0), 'spot', dandy(open))).toMatchObject({
+            spot: 'legFL',
+          });
+        }
+      });
+
+      it('keeps the done leg when the ray does not enter the open one', () => {
+        expect(pickHit([nearLeg, farLeg], rayAt(-0.15), 'spot', dandy(['legFR']))).toMatchObject({
+          spot: 'legFL',
+        });
+      });
+
+      it('takes the open spot of the same pair that the ray runs through nearest to its axis', () => {
+        const farA = post(1, 'legFR', 'spot', 0.15, 0.2);
+        const farB = post(1.5, 'legHR', 'spot', 0.05, 0.2);
+        const farC = post(2, 'legFL', 'spot', 0.1, 0.2);
+        const hit = pickHit(
+          [nearLeg, farA, farB, farC],
+          rayAt(0),
+          'spot',
+          dandy(['legFR', 'legHR']),
+        );
+        expect(hit).toMatchObject({ spot: 'legFR' });
+      });
+
+      it('ignores an open leg of the other pair behind a done one', () => {
+        const hind = post(1, 'legHR', 'spot', 0.05, 0.2);
+        expect(pickHit([nearLeg, hind], rayAt(0), 'spot', dandy(['legHR']))).toMatchObject({
+          spot: 'legFL',
+        });
+      });
+
+      it('keeps a miss where the first capsule is a hoof that the tool does not work on', () => {
+        const hoofFirst = post(0, 'hoofFL', 'spot', 0, 0.2);
+        const behind = post(1, 'legFR', 'spot', 0.1, 0.2);
+        expect(pickHit([hoofFirst, behind], rayAt(0), 'spot', dandy(['legFR']))).toBeNull();
+      });
+
+      it('works the same for the hooves of the hoof pick', () => {
+        const nearHoof = post(0, 'hoofFL', 'spot', 0, 0.2);
+        const farHoof = post(1, 'hoofFR', 'spot', 0.1, 0.2);
+        const pick = (open) =>
+          pickHit([nearHoof, farHoof], rayAt(0), 'spot', { tool: 'hoofPick', open });
+        expect(pick(['hoofFR'])).toMatchObject({ spot: 'hoofFR' });
+        expect(pick(['hoofFL', 'hoofFR'])).toMatchObject({ spot: 'hoofFL' });
+      });
+
+      it('ignores open spots of other tools, a first entry that is no limb and the hand', () => {
+        expect(
+          pickHit([nearLeg, farLeg], rayAt(0), 'spot', { tool: 'hoofPick', open: ['legFR'] }),
+        ).toBeNull();
+        const body = post(0, 'backBelly', 'spot', 0, 0.2);
+        expect(pickHit([body, farLeg], rayAt(0), 'spot', dandy(['legFR']))).toBeNull();
+        expect(pickHit([nearLeg, farLeg], rayAt(0), 'pet', { open: ['legFR'] })).toBeNull();
+      });
+    });
   });
 
   it('pet: only neckShoulder, hidden by the spot in front of it', () => {
@@ -1498,6 +1567,82 @@ describe('H1, H12: a tap on a visible leg or hoof hits that leg or hoof', () => 
         expect(n, `${spot} is seen`).toBeGreaterThan(8);
         expect(same / n, `${spot} lifted ${same}/${n}`).toBeGreaterThanOrEqual(MIN_HOOF);
       }
+    },
+  );
+});
+
+describe('the far leg behind the clean near leg (Zoe, 2026-12-10: the dandy brush is never done)', () => {
+  /**
+   * Per pair of legs the pixels where the real body shows one of the two legs (above the bedding)
+   * and the spot that `pick` with the dandy brush gives there, with `open` as the open spots.
+   */
+  function legPixels(shot, legs, open) {
+    const meshes = realMeshes(shot.horse);
+    const volumes = shot.volumes();
+    const bed = stable.anchors(shot.box).bedding.y;
+    const tally = { n: 0, shown: {}, hit: {} };
+    raster(hullOf(volumes, shot.rect), 4, (x, y) => {
+      const ray = shot.ray(x, y);
+      const first = realHit(meshes, ray);
+      if (!first || first.name !== 'horse-body' || first.point.y < bed) return;
+      const { aRest, aMat, aFace } = first.object.geometry.attributes;
+      const i = first.face.a;
+      const spot =
+        SPOTS[
+          spotAt(
+            [0, 1, 2].map((c) => aRest.getComponent(i, c)),
+            [0, 1, 2, 3].map((c) => aMat.getComponent(i, c)),
+            [0, 1, 2].map((c) => aFace.getComponent(i, c)),
+          )
+        ];
+      if (!legs.includes(spot)) return;
+      const hit = pickHit(volumes, ray, 'spot', { tool: 'dandy', open })?.spot ?? 'none';
+      tally.n += 1;
+      tally.shown[spot] = (tally.shown[spot] ?? 0) + 1;
+      tally.hit[hit] = (tally.hit[hit] ?? 0) + 1;
+    });
+    disposeMeshes(meshes);
+    return tally;
+  }
+
+  /** Calls `fn(shot)` for boxes 1 and 2 in the three free areas of the tablet (one scene at a time). */
+  const eachShot = (fn) => {
+    for (const box of [1, 2]) for (const rect of TABLET) fn(look(box, rect));
+  };
+
+  it(
+    'shows almost nothing of the far front leg: it stands behind the near one (the cause)',
+    { timeout: 180_000 },
+    () => {
+      eachShot((shot) => {
+        const { n, shown } = legPixels(shot, ['legFL', 'legFR'], []);
+        expect(n, `box ${shot.box}`).toBeGreaterThan(50);
+        expect((shown.legFR ?? 0) / n, `box ${shot.box} legFR shown`).toBeLessThan(0.15);
+      });
+    },
+  );
+
+  it(
+    'a wipe over the front legs cleans the far front leg while it is the open one',
+    { timeout: 180_000 },
+    () => {
+      eachShot((shot) => {
+        const { n, hit } = legPixels(shot, ['legFL', 'legFR'], ['legFR']);
+        expect((hit.legFR ?? 0) / n, `box ${shot.box} ${JSON.stringify(hit)}`).toBeGreaterThan(0.8);
+      });
+    },
+  );
+
+  it(
+    'the same for the far hind leg, and the near legs keep their pixels while they are open',
+    { timeout: 180_000 },
+    () => {
+      eachShot((shot) => {
+        const hind = legPixels(shot, ['legHL', 'legHR'], ['legHR']);
+        expect((hind.hit.legHR ?? 0) / hind.n, `box ${shot.box} hind`).toBeGreaterThan(0.8);
+        const near = legPixels(shot, ['legFL', 'legFR'], ['legFL']);
+        expect((near.hit.legFL ?? 0) / near.n, `box ${shot.box} near`).toBeGreaterThan(0.8);
+      });
     },
   );
 });
