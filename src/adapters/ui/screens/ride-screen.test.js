@@ -43,7 +43,15 @@ const settingsDefaults = () => getSections().get('settings').defaults({});
 function fakeEngine() {
   let frame = null;
   const horse = {
-    object: { position: { set: vi.fn() }, rotation: { y: 0 } },
+    object: {
+      position: { set: vi.fn() },
+      rotation: {
+        y: 0,
+        set(x, y, z) {
+          Object.assign(this, { x, y, z });
+        },
+      },
+    },
     setAppearance: vi.fn(),
     update: vi.fn(),
     earAnchor: null,
