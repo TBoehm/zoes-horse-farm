@@ -197,6 +197,14 @@ describe('free ride: keys steer the horse and the 3D horse stands where the sim 
     expect(r.engine.horse.object.rotation.y).toBeCloseTo(r.horse().heading, 6);
   });
 
+  it('places the horse with a pure yaw, even when x and z were turned before', () => {
+    const r = setup();
+    Object.assign(r.engine.horse.object.rotation, { x: Math.PI, z: Math.PI });
+    r.engine.frames(2);
+    expect(r.engine.horse.object.rotation).toMatchObject({ x: 0, z: 0 });
+    expect(r.engine.horse.object.rotation.y).toBeCloseTo(r.horse().heading, 6);
+  });
+
   it('A and D turn the horse on the spot', () => {
     const r = ride();
     r.down('KeyA');

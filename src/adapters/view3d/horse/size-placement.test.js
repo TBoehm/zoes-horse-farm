@@ -21,6 +21,11 @@ describe('size change keeps the placement of the object', () => {
       expect(horse.object.rotation.y).toBeCloseTo(heading, 6);
       horse.object.rotation.y = 0.3; // the next frame of the ride (placeHorse)
       expect(worldYaw(horse.object)).toBeCloseTo(0.3, 6);
+      horse.object.rotation.y = heading;
+      horse.setAppearance({ size: 'horse' }); // and back
+      expect(horse.object.rotation.x).toBeCloseTo(0, 6);
+      expect(horse.object.rotation.z).toBeCloseTo(0, 6);
+      expect(horse.object.rotation.y).toBeCloseTo(heading, 6);
     });
   }
 });
