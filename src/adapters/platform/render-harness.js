@@ -15,6 +15,7 @@
 // STA-024: the tour has a grooming step (`groom-2`) after the saddling; each step shows its measured
 // values (frame rate, frame time, draw calls, triangles, memory estimate: `data-state.metrics` and one
 // line under the frame-rate display), and after each round the list of all steps (`data-summary`).
+// With `step=<name>` (a step of the tour, e.g. `movein-8`) the tour starts there (STA-028).
 // With `shot=aisle|boxes|wash|entrance|close-2|close-3|close-6` the page holds one fixed camera of
 // STA-025a instead of the tour and measures the pictures A (no horses, no effects), B (no horses,
 // effects) and the picture with the shot roster plus the shader programs; the result is the JSON in
@@ -57,6 +58,12 @@ export function harnessRequested(search = SEARCH()) {
   return params.has('testhooks') && params.get('harness') === 'stable';
 }
 
+// the test route outdoors (STA-028): only through `step=`, not in the tour (it takes minutes on a
+// software renderer, and the tour is measured on the stable)
+const OUTSIDE_STEPS = /^leadyard-[1-8]$/;
+const validStartStep = (name) =>
+  HARNESS_STEPS.includes(name) || OUTSIDE_STEPS.test(name ?? '') ? name : null;
+
 export function harnessSearch(search = SEARCH()) {
   const params = new URLSearchParams(search);
   const level = params.get('level');
@@ -65,6 +72,8 @@ export function harnessSearch(search = SEARCH()) {
     level: GRAPHICS_LEVELS.includes(level) ? level : 'low',
     stepwise: params.has('stepwise'),
     shot: SHOT_NAMES.includes(shot) ? shot : null,
+    // `step=movein-8`: the tour starts at that step (STA-028, the test page for a run)
+    startStep: validStartStep(params.get('step')),
   };
 }
 
@@ -178,6 +187,8 @@ const RUN_STEPS = Object.freeze({
   free: { mode: 'aisle', run: null, roster: 'free' },
   movein: { mode: 'aisle', run: 'moveIn', roster: null },
   roster: { mode: 'aisle', run: null, roster: 'full' },
+  // STA-028: the test route outdoors with the horse of the box (not in the tour)
+  leadyard: { mode: 'aisle', run: 'leadYard', roster: null },
 });
 
 /**
@@ -189,7 +200,7 @@ export function stepPlan(step) {
   if (step === 'groom-2') {
     return { box: 2, mode: 'close', saddle: null, run: null, roster: null, groom: true };
   }
-  const more = /^(drywalk|wash|dry|free|movein|roster)-([1-8])$/.exec(step ?? '');
+  const more = /^(drywalk|wash|dry|free|movein|roster|leadyard)-([1-8])$/.exec(step ?? '');
   if (more) return { box: Number(more[2]), saddle: null, ...RUN_STEPS[more[1]] };
   const match = /^(aisle|close|saddle|unsaddle)-([1-8])$/.exec(step ?? '');
   if (!match) throw new Error(`Unknown step "${String(step)}"`);
@@ -223,7 +234,7 @@ export function createTour({ steps = HARNESS_STEPS, holdS = HOLD_S, stepwise = f
     get current() {
       return index < 0 ? null : steps[index];
     },
-    start: () => go(0),
+    start: (name = null) => go(Math.max(0, steps.indexOf(name))),
     next: () => go(index + 1),
     tick(dt, settled) {
       if (stepwise || index < 0) return null;
@@ -458,7 +469,7 @@ const round2 = (value) => Math.round(value * 100) / 100;
 
 export function createStableHarnessScreen(ctx) {
   const { settings, t } = ctx;
-  const { level, stepwise, shot } = harnessSearch();
+  const { level, stepwise, shot, startStep } = harnessSearch();
   // the level first, so that the engine starts on it; the setting before is restored on leaving
   const before = settings.get();
   settings.setGraphicsLevel(level);
@@ -893,7 +904,11 @@ export function createStableHarnessScreen(ctx) {
       return;
     }
     stable.setRoster(harnessBoxes());
-    begin(tour.start(), true);
+    // a step that is not in the tour starts on its own; `next` then goes to the first step of the tour
+    begin(
+      startStep && !HARNESS_STEPS.includes(startStep) ? startStep : tour.start(startStep),
+      true,
+    );
     engine.run(frame);
   });
 
