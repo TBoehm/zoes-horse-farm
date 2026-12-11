@@ -807,6 +807,12 @@ export function createStableHarnessScreen(ctx) {
         runPrograms = Math.max(runPrograms, memory.programs - (memory.shadowPrograms ?? 0));
       }
     }
+    // STA-031: the shader programs while the view is walked round (the cut plane is on the materials
+    // from the start, so there must be no program more than in the other steps)
+    if (orbitDone && stepPlan(step).orbit !== undefined && typeof engine.gpuMemory === 'function') {
+      const memory = engine.gpuMemory();
+      runPrograms = Math.max(runPrograms, memory.programs - (memory.shadowPrograms ?? 0));
+    }
     const next = tour.tick(dt, settled);
     if (next) begin(next);
     const shown = settled && next === null;

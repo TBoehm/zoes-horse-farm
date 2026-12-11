@@ -16,7 +16,7 @@
 // Hits (STA-014a/b; pick-math.js, hit-volumes.js):
 //   pick(ray, filter, { box, tool, open })  'box' or 'spot' | 'pet' | 'horse' | 'mouth' | 'trough' | 'bedding'
 //   spotPoints(box)                       { [spot]: point | null }        rayAt(x, y)
-// Walking round the horse (STA-031; orbit-cut.js): setOrbit(yaw, { animate }) → bool, orbitYaw(), orbitTarget(), orbitSpots(box);
+// Walking round the horse (STA-031; orbit-cut.js): setOrbit(yaw, { animate }) → bool, orbitYaw(), orbitSpots(box);
 //   debugState().orbit = { yaw, cut, hiddenHorses }
 // Test hooks: debugState({ bounds }) (assets, camera, run, horses, boxes).
 // Decoration and textures (STA-025a/b): decor-plan.js, `assets` ({ level, textures, failed }) and
@@ -230,10 +230,12 @@ export function createStableScene(
   // later) and cuts nothing until the camera leaves the aisle side.
   renderer.localClippingEnabled = true;
   const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), CUT_OFF);
+  // the materials the plane never cuts get a plane that stays off, so that they use the same shader
+  // programs as the cut ones (the program depends on the number of clipping planes)
+  const offPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), CUT_OFF);
   for (const [key, material] of Object.entries(materials)) {
-    if (!UNCUT_MATERIALS.includes(key) && !BEDDING_MATERIALS.includes(key)) {
-      material.clippingPlanes = [cutPlane];
-    }
+    const cut = !UNCUT_MATERIALS.includes(key) && !BEDDING_MATERIALS.includes(key);
+    material.clippingPlanes = [cut ? cutPlane : offPlane];
   }
 
   const named = (name, geometry, material) => {
@@ -385,6 +387,13 @@ export function createStableScene(
     if (object.isInstancedMesh) object.boundingSphere = BOUNDS.clone();
   };
   scene.traverse(fixBounds);
+  // every other material gets the off plane too: one clipping setup everywhere, so the materials that
+  // look alike keep sharing a shader program (the plane count is part of the program)
+  scene.traverse((object) => {
+    for (const material of [object.material ?? []].flat()) {
+      if (!material.clippingPlanes) material.clippingPlanes = [offPlane];
+    }
+  });
 
   // state of the boxes: what is shown now (tweens) and what it runs to
   const boxes = Array.from({ length: BOX_COUNT }, () => ({
@@ -951,10 +960,6 @@ export function createStableScene(
         };
       }
       return { centre: horseCentre(box, horse.size), spots };
-    },
-    /** The yaw the camera is heading for (the one it stands at when no turn glides). */
-    orbitTarget() {
-      return orbit.glide ? orbit.glide.to : orbit.yaw;
     },
     /** Calls `fn` when the camera has arrived (at the end of the update); returns the way to stop. */
     onSettled(fn) {

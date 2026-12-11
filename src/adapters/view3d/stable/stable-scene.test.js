@@ -2131,9 +2131,12 @@ describe('horses, camera and sequences (STA-013a)', () => {
         for (const name of ['stable-wood', 'stable-metal', 'stable-brick', 'stable-tiles']) {
           expect(planes.get(name)[0], name).toBe(shared[0]);
         }
-        // the floor is never cut
+        // the floor is never cut: it carries another plane that stays off (the same shader programs)
         for (const name of ['stable-paving', 'stable-rubber']) {
-          expect(planes.get(name) ?? [], name).toHaveLength(0);
+          const own = planes.get(name);
+          expect(own, name).toHaveLength(1);
+          expect(own[0], name).not.toBe(shared[0]);
+          expect(own[0].constant, name).toBeGreaterThan(1000);
         }
       });
 
@@ -2248,10 +2251,6 @@ describe('horses, camera and sequences (STA-013a)', () => {
         // the left legs stand on the aisle side (z grows to the aisle), the right ones on the wall side
         expect(spots.legFL.z).toBeGreaterThan(centre.z);
         expect(spots.legFR.z).toBeLessThan(centre.z);
-        expect(stable.orbitTarget()).toBe(0);
-        stable.setOrbit(0.5);
-        stable.setOrbit(Math.PI, { animate: true });
-        expect(stable.orbitTarget()).toBe(Math.PI);
         expect(stable.orbitSpots(1)).toEqual({ centre: null, spots: {} });
       });
 

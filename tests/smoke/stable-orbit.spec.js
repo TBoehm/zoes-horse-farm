@@ -142,7 +142,7 @@ test.describe('walking round the horse on the tablet', () => {
     expect(gap.width, 'a free strip beside the horse').toBeGreaterThanOrEqual(44);
     const from = { x: gap.x, y: gap.y };
     await finger.down(from.x, from.y);
-    for (let i = 1; i <= 10; i += 1) await finger.move(from.x - i * 8, from.y + i);
+    for (let i = 1; i <= 24; i += 1) await finger.move(from.x - i * 8, from.y + i);
     await finger.up();
     await settled(page);
     const turned = await yawOf(page);
@@ -244,7 +244,7 @@ test.describe('walking round the horse with mouse and keyboard', () => {
     const gap = gapOf(s);
     await page.mouse.move(gap.x, gap.y);
     await page.mouse.down();
-    for (let i = 1; i <= 10; i += 1) await page.mouse.move(gap.x - i * 8, gap.y);
+    for (let i = 1; i <= 24; i += 1) await page.mouse.move(gap.x - i * 8, gap.y);
     await page.mouse.up();
     await settled(page);
     expect(await yawOf(page)).toBeGreaterThan(0.1);

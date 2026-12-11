@@ -126,79 +126,81 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
 
 ## Akzeptanzkriterien
 
-- [ ] Bei offener Auswahl „Putzen" stehen links und rechts zwei Buttons „um das Pferd gehen" an der
+- [x] Bei offener Auswahl „Putzen" stehen links und rechts zwei Buttons „um das Pferd gehen" an der
       Stelle der Pfeil-Buttons, je mindestens 44 × 44 Pixel; ohne offene Auswahl oder bei einer
       anderen Auswahl gibt es sie nicht (Regeln 36, 40; Nachweis: `stable-hud.test.js`,
       `stable-layout.test.js`).
-- [ ] Ein Tipp auf einen der Buttons bzw. die Pfeiltaste in seiner Richtung dreht das Bild wie ein
+- [x] Ein Tipp auf einen der Buttons bzw. die Pfeiltaste in seiner Richtung dreht das Bild wie ein
       Wischen in diese Richtung bis zur nächsten der vier Blickrichtungen; viermal rechts führt
       einmal ganz herum zurück auf die Gassenseite; ein Tipp während des Gleitens gilt ab der
       aktuellen Lage. In den anderen Auswahlen bewirken die Pfeiltasten nichts (Regel 40; Nachweis:
       `orbit.test.js` mit `nextStop`, `stable-keys.test.js`, `stable-screen.test.js`).
-- [ ] Ein waagrechtes Wischen, das auf freier Fläche beginnt, dreht die Kamera wie ein Drehteller um
+- [x] Ein waagrechtes Wischen, das auf freier Fläche beginnt, dreht die Kamera wie ein Drehteller um
       das Pferd: Wischen nach links dreht das Pferd im Bild nach links, die ganze Breite des freien
       Bildes ist eine halbe Runde; ein schräges Wischen dreht nur mit seinem waagrechten Anteil;
       beim Loslassen bleibt die Kamera stehen; ein Wischen während des Gleitens beendet das Gleiten
       und folgt dem Finger ab der aktuellen Lage (Regel 40, Grenzfall; Nachweis: `orbit.test.js` mit
       `swipeYaw` und `orbitIntent`, `stable-scene.test.js`, Smoke `stable-orbit.spec.js`).
-- [ ] Ein Druck, der auf dem Pferd beginnt, ist nie Herumgehen, auch wenn er über freie Fläche
+- [x] Ein Druck, der auf dem Pferd beginnt, ist nie Herumgehen, auch wenn er über freie Fläche
       weitergeht; er putzt bzw. streichelt, wo das gewählte Werkzeug bzw. die Hand wirkt, und
       bewirkt sonst nichts; ein Druck auf freier Fläche erzeugt nie einen Strich, auch wenn er
       auf dem Pferd endet; ein Ziehen ab einem Werkzeug-Button bleibt Ziehen des Werkzeugs (Regeln
       23, 40; Nachweis: `orbit.test.js` und `stable-pointer.test.js` mit `pressKind`,
       `stable-screen.test.js`).
-- [ ] Überwiegend senkrechtes Wischen, ein Druck unter der Mindeststrecke und Antippen freier Fläche
+- [x] Überwiegend senkrechtes Wischen, ein Druck unter der Mindeststrecke und Antippen freier Fläche
       bewirken nichts; ein zweiter Finger bewirkt nichts (Regel 40, Grenzfälle; Nachweis:
       `orbit.test.js`, `stable-screen.test.js`).
-- [ ] Aus jeder der vier Blickrichtungen und aus 16 Lagen ringsum liegt das ganze Pferd im freien
+- [x] Aus jeder der vier Blickrichtungen und aus 16 Lagen ringsum liegt das ganze Pferd im freien
       Bildbereich, aus jeder Richtung etwa gleich groß (Höhe des Pferdes im Bild 0,8- bis 1,25-fach
       der Nahansicht) und mit der Kamera auf der Höhe der Nahansicht; hinter dem Pferd bleibt die
-      Kamera mindestens 2 m von der Hinterhand entfernt (Regel 40; Nachweis: `stable-camera.test.js`
+      Kamera mindestens 2 m von der Hinterhand entfernt (Regel 40; Nachweis: `orbit-camera.test.js`
       mit `orbitShot`, Pferd und Pony, Box 1 und Box 8, Tablet 1024 × 768 und Handy 568 × 320).
-- [ ] Zwischen Kamera und Pferd verdeckt kein Teil von Wänden, Trennwänden, Ausstattung (auch Krippe
+- [x] Zwischen Kamera und Pferd verdeckt kein Teil von Wänden, Trennwänden, Ausstattung (auch Krippe
       und Tränke) oder Nachbarpferden das Pferd; in der Blickrichtung Kopf ist das Gesicht frei; das
       Pferd und die Einstreu der eigenen Box bleiben sichtbar (Regel 40; Nachweis:
-      `stable-camera.test.js` mit `cutPlane` und Sichtstrahlen zu den 14 Stellen,
+      `orbit-camera.test.js` mit `cutPlane` und Sichtstrahlen zu den 14 Stellen,
       `stable-scene.test.js` mit ausgeblendeten Nachbarpferden, Smoke `stable-orbit.spec.js` mit
       Bild der Wandseite).
-- [ ] Aus den 16 Lagen ringsum (darunter die vier Blickrichtungen) trifft ein Tipp auf jede dort
-      sichtbare Stelle diese Stelle; von der Wandseite aus treffen die Beine `legFR` und `legHR` und die Hufe `hoofFR` und
-      `hoofHR` bei mehr als 80 Prozent ihrer Bildpunkte die richtige Stelle; von der Gassenseite aus
+- [x] Aus den 16 Lagen ringsum (darunter die vier Blickrichtungen) trifft ein Tipp auf jede dort
+      sichtbare Stelle diese Stelle. Gemessen wie im Spiel, mit Werkzeug und offener Stelle
+      (Umleitung auf offene Stellen aus STA-019): von der Wandseite aus treffen die offenen Beine
+      `legFR` und `legHR` und die offenen Hufe `hoofFR` und `hoofHR` bei mehr als 80 Prozent ihrer
+      Bildpunkte die richtige Stelle, in allen 8 Boxen (Pferd und Pony); von der Gassenseite aus
       bleiben die Beine und Hufe der Wandseite wie bisher zu treffen (Regeln 19, 40; Nachweis:
-      `hit-volumes.test.js` mit echtem Pferd aus `orbitShot`, bestehende Tests „the far leg behind
-      the clean near leg").
-- [ ] Beim Öffnen von „Putzen" steht die Kamera auf der Gassenseite wie in der Nahansicht; „Zurück"
+      `hit-volumes.test.js` mit echtem Pferd aus `orbitShot`, Test „each open far leg and hoof wins
+      its pixels in all 8 boxes", bestehende Tests „the far leg behind the clean near leg").
+- [x] Beim Öffnen von „Putzen" steht die Kamera auf der Gassenseite wie in der Nahansicht; „Zurück"
       bzw. Esc lässt sie aus jeder Lage zurück in die Nahansicht gleiten; nach erneutem Öffnen steht
       sie wieder auf der Gassenseite; die Lage steht nicht im Spielstand (Regel 40, Grenzfall;
       Nachweis: `stable-screen.test.js`, Smoke `stable-orbit.spec.js`).
-- [ ] Herumgehen ändert kein Bedürfnis, spielt kein Geräusch, zeigt keinen Text und keine Reaktion;
+- [x] Herumgehen ändert kein Bedürfnis, spielt kein Geräusch, zeigt keinen Text und keine Reaktion;
       ein gehobener Huf bleibt gehoben, eine laufende Reaktion läuft weiter; ein Wischen zum
       Herumgehen beendet die Spiel-Striche eines Tipps, die Stelle bleibt fertig; ein Tipp auf einen
       Button „um das Pferd gehen" bzw. eine Pfeiltaste lässt sie weiterlaufen (Regeln 23, 40,
       Grenzfall; Nachweis: `stable-screen.test.js`, `groom.test.js`).
-- [ ] Ist am Gerät „Bewegung reduzieren" eingestellt, gleitet die Kamera bei Buttons und Zurück so
+- [x] Ist am Gerät „Bewegung reduzieren" eingestellt, gleitet die Kamera bei Buttons und Zurück so
       kurz wie beim Wechsel der Box; das Folgen beim Wischen bleibt (Regel 40; Nachweis:
       `stable-scene.test.js`).
-- [ ] Ein Strich oder Tipp auf eine fertige Stelle liefert: `spotClean` („Hier ist es schon sauber"
+- [x] Ein Strich oder Tipp auf eine fertige Stelle liefert: `spotClean` („Hier ist es schon sauber"
       / „This spot is already clean"), wenn das Werkzeug noch offene Stellen hat; `toolClean` („Mit
       diesem Werkzeug ist alles fertig" / „All done with this tool"), wenn das Werkzeug fertig, die
       Sauberkeit aber offen ist; `alreadyClean` („Hier ist alles sauber" / „All clean here"), wenn
       die Sauberkeit nicht offen ist. Alle drei zeigen keine Bewegung und keinen Staub und spielen
       das Bürsten-Geräusch; keiner ändert den Putz-Fortschritt (Regel 41;
       Nachweis: `care.test.js`, `reactions.test.js`, `i18n/stable.test.js`).
-- [ ] Nach `spotClean` leuchtet 1,5 s lang ein Hinweis: Ist eine offene Stelle des Werkzeugs im
+- [x] Nach `spotClean` leuchtet 1,5 s lang ein Hinweis: Ist eine offene Stelle des Werkzeugs im
       Blick (von der aktuellen Lage aus zu treffen), ein Ring um die davon, die im Bild der
       bearbeiteten Stelle am nächsten liegt; sonst der Button
       „um das Pferd gehen" mit dem kürzeren Weg zur nächsten offenen Stelle, bei gleich langen Wegen
       der rechte. Nach `toolClean`, `alreadyClean` und allen anderen Reaktionen leuchtet nichts
       (Regel 41; Nachweis: `orbit.test.js` mit `orbitHint`, `groom.test.js`).
-- [ ] Die Stall-Tipps nennen beim Putzen das Herumgehen, für Touch (neben dem Pferd wischen oder die
+- [x] Die Stall-Tipps nennen beim Putzen das Herumgehen, für Touch (neben dem Pferd wischen oder die
       runden Pfeile) und für Maus und Tastatur (neben dem Pferd ziehen oder Pfeiltasten), DE und EN;
       Wortlaut in der Mini-Spec (Regel 37; Nachweis: `stable-help.test.js`, `i18n/stable.test.js`).
-- [ ] In jeder Lage und bei 1024 × 768 wie bei 568 × 320 bleibt auf mindestens einer Seite des
+- [x] In jeder Lage und bei 1024 × 768 wie bei 568 × 320 bleibt auf mindestens einer Seite des
       Pferdes ein freier Streifen zum Wischen, mindestens 44 Pixel breit und so hoch wie die halbe
       freie Bildfläche, ohne Button; die Buttons und das ganze Pferd bleiben im Bild (Regel 36,
-      Grenzfall; Nachweis: `stable-camera.test.js` mit `orbitShot`, `stable-layout.test.js`, Smoke
+      Grenzfall; Nachweis: `orbit-camera.test.js` mit `orbitShot`, `stable-layout.test.js`, Smoke
       `@variant` in `stable-orbit.spec.js`).
 - [ ] Leistung: Die Prüf-Seite des Stalls hat einen Schritt `groom-orbit` (Wandseite) und einen
       Schritt `groom-orbit-tail` (Schweif); beide halten die Budgets der Architektur für Dreiecke
@@ -247,4 +249,17 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
 
 ## Offene Punkte
 
-- Keine.
+Entscheidung des Koordinators 2026-12-11 (Empfehlung übernommen, vom User jederzeit änderbar): Die
+Trefferquote der Beine und Hufe wird mit Werkzeug und offener Stelle gemessen, weil das Spiel beides
+immer kennt; `FAR_GROW` bleibt.
+
+- Leistung am Tablet (mindestens 50 fps im Mittel über beide Schritte `groom-orbit` und
+  `groom-orbit-tail`): ohne Gerät nicht gemessen; wird mit STA-027 gemessen. Die Budgets für
+  Dreiecke, Draw Calls und Programme prüfen `stable-harness.spec.js` und `stable-scene.test.js`.
+- Abweichungen von der Mini-Spec (Einzelheiten dort unter „Anpassungen bei der Umsetzung"):
+  Schnittebene liegt im Pferd (`cutMarginM`) und blendet ein (`cutEngage`); deutscher Text von
+  `toolClean` gekürzt auf die Grenze der Sprechblase; Stall-Tipps sagen „Beim Pflegen"; die Tests
+  der Kamera heißen `orbit-camera.test.js`; Tipp auf einen Dreh-Button während des Gleitens zählt
+  von der aktuellen Lage; alle übrigen Materialien tragen eine dauerhaft ausgeschaltete Ebene,
+  damit sich die Shader-Programme nicht vermehren.
+- Optik (Abnahme durch Zoe am Tablet): Bilder der Wandseite und des Schweifs liegen in der PR.

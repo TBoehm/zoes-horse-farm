@@ -205,11 +205,11 @@ export function createStableScreen(ctx, params = {}) {
     state?.view === 'close' && state.selection === 'groom' && (state.run ?? null) === null;
   let orbitWasOpen = false;
   let orbitPress = null; // { start, threshold, decided: 'pending' | 'orbit' | 'none', x0, yaw0 }
-  /** One quarter turn in direction `dir` from where the camera is heading (button, arrow key). */
+  /** One quarter turn in direction `dir` from where the camera is now (button, arrow key). */
   function orbitTurn(dir) {
     if (!orbitOpen() || !scene) return;
     orbitHint.clear();
-    scene.setOrbit(nextStop(scene.orbitTarget(), dir), { animate: true });
+    scene.setOrbit(nextStop(scene.orbitYaw(), dir), { animate: true });
   }
 
   const windowSize = () => ({ width: window.innerWidth, height: window.innerHeight });

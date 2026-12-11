@@ -1673,10 +1673,10 @@ describe('STA-031: the pixels where the real horse shows a leg or a hoof, seen f
   afterAll(() => stable.setOrbit(0));
 
   /** Per spot: the pixels where the real body shows it and the ones where `pick` answers it. */
-  function tally(yaw, spots, options = {}) {
+  function tally(yaw, spots, options = {}, boxes = [1, 2], rects = [TEST_RECTS[5], TABLET[0]]) {
     const out = {};
-    for (const box of [1, 2]) {
-      for (const rect of [TEST_RECTS[5], TABLET[0]]) {
+    for (const box of boxes) {
+      for (const rect of rects) {
         const shot = lookAround(box, rect, yaw);
         const meshes = realMeshes(shot.horse);
         const volumes = shot.volumes();
@@ -1727,6 +1727,28 @@ describe('STA-031: the pixels where the real horse shows a leg or a hoof, seen f
       for (const spot of ['legFR', 'legHR']) {
         const found = tally(Math.PI, [spot], { tool: 'dandy', open: [spot] });
         shares(found, [spot], 0.8, failures, `open ${spot}`);
+      }
+      expect(failures).toEqual([]);
+    },
+  );
+
+  it(
+    'from the wall side each open far leg and hoof wins its pixels in all 8 boxes, horse and pony',
+    { timeout: 120_000 },
+    () => {
+      // in play the hit test knows the tool and the open spots (the STA-019 open-spot redirect)
+      const failures = [];
+      const cases = [
+        ['dandy', 'legFR'],
+        ['dandy', 'legHR'],
+        ['hoofPick', 'hoofFR'],
+        ['hoofPick', 'hoofHR'],
+      ];
+      for (const box of BOXES) {
+        for (const [tool, spot] of cases) {
+          const found = tally(Math.PI, [spot], { tool, open: [spot] }, [box], [TABLET[0]]);
+          shares(found, [spot], 0.8, failures, `box ${box} ${sizeOf(box)} open ${spot}`);
+        }
       }
       expect(failures).toEqual([]);
     },

@@ -149,6 +149,7 @@ for (const level of LEVELS) {
     expect(await page.evaluate(() => window.__zhfTest.screen())).toBe('stableHarness');
     await expect(page.locator(root)).toHaveAttribute('data-level', level);
 
+    let orbitPrograms = null;
     for (const [index, step] of stepsOf(level).entries()) {
       if (index > 0)
         await page.evaluate(() => document.dispatchEvent(new Event('zhf-harness-next')));
@@ -178,6 +179,13 @@ for (const level of LEVELS) {
         expect(m.run.calls, `${step} run draw calls`).toBeGreaterThan(0);
         expect(m.run.triangles, `${step} run triangles`).toBeGreaterThan(0);
         expectWithinBudget(`${step} run`, m.run, state, level);
+      }
+      // STA-031: walking round the horse builds no shader program: going on from the wall side to
+      // the tail adds none (the programs are the whole tour's, so only the two steps are compared)
+      if (step.startsWith('groom-orbit')) {
+        expect(m.run.programs, `${step} shader programs`).toBeGreaterThan(0);
+        orbitPrograms ??= m.run.programs;
+        expect(m.run.programs, `${step} shader programs`).toBe(orbitPrograms);
       }
       await expect(page.locator('[data-hud="harness-metrics"]')).toContainText(step);
       if (step === 'close-2') {

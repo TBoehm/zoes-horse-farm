@@ -77,7 +77,6 @@ function fakeScene() {
     setFocus: vi.fn(),
     setOrbit: vi.fn(),
     orbitYaw: vi.fn(() => 0),
-    orbitTarget: vi.fn(() => 0),
     boxInfo: () => ({ front: true }),
     spotPoints: () => ({}),
     horse: () => horseHandle,
@@ -529,14 +528,14 @@ describe('walking round the horse while grooming (STA-031)', () => {
     expect(s.btn('prev').hidden).toBe(true);
   });
 
-  it('the turn buttons go to the next view direction, from where the glide is heading', async () => {
+  it('the turn buttons go to the next view direction from where the camera is now', async () => {
     const { s } = await inGroom();
     s.click('orbitLeft');
     expect(s.scene.setOrbit).toHaveBeenLastCalledWith(Math.PI / 2, { animate: true });
-    s.scene.orbitTarget.mockReturnValue(Math.PI / 2);
+    s.scene.orbitYaw.mockReturnValue(Math.PI / 2);
     s.click('orbitLeft');
     expect(s.scene.setOrbit).toHaveBeenLastCalledWith(Math.PI, { animate: true });
-    s.scene.orbitTarget.mockReturnValue(0);
+    s.scene.orbitYaw.mockReturnValue(0);
     s.click('orbitRight');
     expect(s.scene.setOrbit).toHaveBeenLastCalledWith(-Math.PI / 2, { animate: true });
   });
