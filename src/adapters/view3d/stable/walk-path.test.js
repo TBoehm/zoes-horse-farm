@@ -488,7 +488,7 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
             let d = s.heading - before.heading;
             if (d > Math.PI) d -= 2 * Math.PI;
             if (d < -Math.PI) d += 2 * Math.PI;
-            if (d >= 1e-9) lefts.push(`box ${box} t ${t.toFixed(2)}`);
+            expect(d, `box ${box} t ${t.toFixed(2)}`).toBeLessThan(1e-9);
             turned += d;
           }
           before = s;
@@ -709,7 +709,7 @@ describe('the lead to the gate of the arena (STA-030, rules 38 and 39)', () => {
             let d = s.heading - before.heading;
             if (d > Math.PI) d -= 2 * Math.PI;
             if (d < -Math.PI) d += 2 * Math.PI;
-            expect(d, `box ${box} t ${t.toFixed(2)}`).toBeLessThan(1e-9);
+            if (d >= 1e-9) lefts.push(`box ${box} t ${t.toFixed(2)}`);
             turned += d;
           }
           before = s;
