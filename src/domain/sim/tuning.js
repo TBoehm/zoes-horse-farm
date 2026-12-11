@@ -285,6 +285,13 @@ export const TUNING = {
     // guide value of the dry walk on the lead path (box, aisle, yard, one lap, back) (s) (R22: 15 to 30);
     // the plan takes its natural length at walking pace, the tests hold it to the window
     dryWalkDurationS: 25,
+    // guide value of leading the saddled horse from its box to the gate of the arena (s) (R39: 10 to 15);
+    // the plan takes its natural length at walking pace, the tests hold it to the window
+    rideLeadDurationS: 13,
+    // the wait between putting on the second piece and the start of the lead (s) (R39: about 1)
+    leadStartDelayS: 1,
+    // a tap into the picture skips the lead only this long after its start (s) (R39: about 1)
+    leadSkipLockS: 1,
     // minimum travel of a stroke as a share of the shorter screen side
     strokeMinTravel: 0.08,
     // duration (s) of a stroke the game performs on tapping; 17 pairs x 3 strokes x 0.45 s = 23 s
