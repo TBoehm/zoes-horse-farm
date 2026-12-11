@@ -247,16 +247,18 @@ describe('leadRun to the gate (STA-030, stay)', () => {
         const plan = rideLeadPlan(box, size);
         const run = leadRun(plan, box, { entry: true, stay: true });
         let before = null;
+        const bad = []; // asserted once: a failure per sample would time out
         for (let s = 0; s <= plan.duration; s += 1 / 60) {
           const p = run.at(s);
           const tag = `${size} box ${box} s ${s.toFixed(3)}`;
-          expect(insideHull(sampleWalk(plan, s), p, size), tag).toBe(false);
+          if (insideHull(sampleWalk(plan, s), p, size)) bad.push(`in horse ${tag}`);
           const veiled = plan.cuts.some((c) => s >= c.from - 0.02 && s <= c.to + 0.02);
-          if (before && !veiled) {
-            expect(Math.hypot(p.x - before.x, p.z - before.z) * 60, tag).toBeLessThanOrEqual(2.5);
+          if (before && !veiled && Math.hypot(p.x - before.x, p.z - before.z) * 60 > 2.5) {
+            bad.push(`too fast ${tag}`);
           }
           before = p;
         }
+        expect(bad).toEqual([]);
       }
     }
   });

@@ -1,11 +1,11 @@
 // STA-021 in the browser: riding the chosen horse (docs/specs/pferdestall/STA-021-reiten-gewaehltes-
-// pferd.md): "Ride" chooses and saddles the horse, the choice works at the first tap, "Back" takes the
-// saddle off, the two ways to the riding ground, "Back" of the course selection, "To stable" from
-// the pause menu and the results. The tests read the stable through `__zhfTest.stable()` and wait
+// pferd.md): "Ride" chooses the horse and opens the choice (nothing is put on, STA-030: getting ready
+// and the lead follow in stable-tack-up.spec.js), "Back" takes the gear off, the two ways to the
+// riding ground, "Back" of the course selection, "To stable" from the pause menu and the results. The tests read the stable through `__zhfTest.stable()` and wait
 // for `settled` or states of the hook, never for fixed times. Chromium only (WebGL).
 //
 // Only what no unit test can prove stays here (CLAUDE.md, "Browser-Tests sind die Ausnahme"): the
-// real 3D picture and the saddle on the live scene, real CSS layout and sizes, the per-frame scene
+// real 3D picture and the gear on the live scene, real CSS layout and sizes, the per-frame scene
 // recorder, real WebGL context loss and the way across several screens. Logic, texts and the
 // state of the store are proven by unit tests: ride-choice.test.js, stable-flow.test.js,
 // stable-hud.test.js, ride-origin.test.js, riding-unit.test.js, courses/screens.test.js,
@@ -93,51 +93,6 @@ async function openClose(page, browserName, save, options = {}) {
 }
 
 /**
- * Taps "Ride" and, in the same page task, waits for the frames while saddling still runs. There it
- * reads what the stable shows (`before`) and taps `id` of the choice (nothing for `null`), then
- * reads what it shows right after that tap (`after`), all in the same task.
- */
-const rideAndTapDuringSaddling = (page, id, box = null) =>
-  page.evaluate(
-    ([buttonId, wanted]) =>
-      new Promise((resolve, reject) => {
-        const tap = (name) => document.querySelector(`[data-stable-button="${name}"]`).click();
-        const read = (s) => {
-          const horse = s.horses.find((h) => h.box === (wanted ?? s.box));
-          return {
-            view: s.view,
-            ids: s.buttons.map((b) => b.id).sort(),
-            veil: s.veil,
-            settled: s.settled,
-            saddled: horse?.saddled,
-            blanketVisible: horse?.blanketVisible,
-          };
-        };
-        tap('ride');
-        let frames = 0;
-        const check = () => {
-          const s = window.__zhfTest.stable();
-          const horse = s.horses.find((h) => h.box === (wanted ?? s.box));
-          if (horse?.saddled && !s.settled) {
-            const before = read(s);
-            if (buttonId) tap(buttonId);
-            resolve({
-              before,
-              after: read(window.__zhfTest.stable()),
-              veilTransition: getComputedStyle(document.querySelector('[data-overlay="veil"]'))
-                .transitionDuration,
-              veilOpacity: getComputedStyle(document.querySelector('[data-overlay="veil"]'))
-                .opacity,
-            });
-          } else if (++frames > 600) reject(new Error('saddling never seen in progress'));
-          else requestAnimationFrame(check);
-        };
-        requestAnimationFrame(check);
-      }),
-    [id, box],
-  );
-
-/**
  * Records, frame by frame, the view of the stable and whether the veil shows (`window.__views`),
  * and every frame in which a screen shows the wrong scene without a veil in front (`window.__rec`:
  * the stable screen without the stable scene or in the middle of a scene switch, the ride without
@@ -218,11 +173,27 @@ const pauseOpen = async (page) => {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => window.__zhfTest.ride().paused);
 };
-/** Taps "Ride" and then `id` of the choice (it works at the first tap, saddling or not). */
+/**
+ * Puts a piece on the way a child does: a tap on its button, then a tap on the horse (the neck), and
+ * waits until the flow knows it is on.
+ */
+const putOn = async (page, item) => {
+  await settled(page);
+  await press(page, item);
+  const { anchors } = await snap(page);
+  await page.mouse.click(anchors.pet.x, anchors.pet.y);
+  await page.waitForFunction((i) => window.__zhfTest.stable()?.tack?.[i] === true, item, WAIT);
+};
+/** Taps "Ride", then `id` of the choice, puts on halter and saddle and takes "Next" at the gate. */
 const chooseRide = async (page, id) => {
   await press(page, 'ride');
   await viewIs(page, 'rideChoice');
   await press(page, id);
+  await viewIs(page, 'tackUp');
+  await putOn(page, 'halter');
+  await putOn(page, 'saddle');
+  await viewIs(page, 'leadOut');
+  await press(page, 'skip');
 };
 /** Waits for a few frames, so that a resize or a language change has been laid out. */
 const nextFrames = (page, count = 4) =>
@@ -257,10 +228,10 @@ const lookOf = (page, selector) =>
 
 test.describe('"Ride" in the close view', () => {
   // Why not a unit test: the real arrow key, the same-task path from the tap through the stable
-  // screen's queue, flow and ride choice to the HUD, and the saddle on the live 3D horse need the
+  // screen's queue, flow and ride choice to the HUD, and the gear on the live 3D horse need the
   // 3D scene. The stored box and the reload are proven by stable-save.test.js, stable-flow.test.js
   // and ride-choice.test.js.
-  test('chooses the horse for good, saddles it and shows the choice in the same step', async ({
+  test('chooses the horse for good, saddles nothing and leads on to getting ready', async ({
     page,
     browserName,
   }) => {
@@ -279,19 +250,27 @@ test.describe('"Ride" in the close view', () => {
     expect(atTap.view).toBe('rideChoice');
     expect(atTap.ids).toEqual(['back', 'rideCourse', 'rideFree']);
     expect((await storeSection(page, 'stable')).selectedBox).toBe(2);
-    // saddling runs on its own; nothing else to tap
+    await settled(page);
+    // the choice puts nothing on the horse (rule 39)
+    const choice = await snap(page);
+    expect(horseOf(choice, 2).saddled).toBe(false);
+    expect(horseOf(choice, 2).halter).toBeFalsy();
+    await press(page, 'rideFree');
+    await viewIs(page, 'tackUp');
     await settled(page);
     const s = await snap(page);
-    expect(horseOf(s, 2).saddled).toBe(true);
+    expect(ids(s)).toEqual(['back', 'halter', 'saddle']);
+    expect(s.mode).toBe('free');
+    expect(s.tack).toEqual({ halter: false, saddle: false });
+    expect(horseOf(s, 2).saddled).toBe(false);
     expect(s.boxes.find((b) => b.box === 2).front).toBe(false);
     expect(watch.errors).toEqual([]);
   });
 
   // Why not a unit test: the projected 3D anchors (mouth, pet, bedding) and the real layout of the
-  // buttons decide whether the horse is in view. "Ride" works at once and gives no hint:
-  // stable-hud.test.js, stable-flow.test.js and ride-choice.test.js. The stable ambience in the
-  // choice: stable.spec.js.
-  test('with open needs and a dirty box the saddled horse is fully in view and no button covers it', async ({
+  // buttons decide whether the horse is in view. The state of getting ready: stable-flow.test.js,
+  // tack-up.test.js and stable-layout.test.js.
+  test('with open needs and a dirty box the horse is fully in view while getting ready and no button covers it', async ({
     page,
     browserName,
   }) => {
@@ -302,9 +281,10 @@ test.describe('"Ride" in the close view', () => {
     expect(horseOf(close, 1).open.length).toBeGreaterThan(0);
     await press(page, 'ride');
     await viewIs(page, 'rideChoice');
+    await press(page, 'rideFree');
+    await viewIs(page, 'tackUp');
     await settled(page);
     const s = await snap(page);
-    expect(horseOf(s, 1).saddled).toBe(true);
     // the front wall of the box is out of the way; head, hooves and bedding are in the picture
     // and none of the buttons covers them
     expect(s.boxes.find((b) => b.box === 1).front).toBe(false);
@@ -371,63 +351,56 @@ test.describe('"Ride" in the close view', () => {
     expect(back.border).toMatch(/^[1-9]\d*(\.\d+)?px solid rgb\(/);
   });
 
-  // Why not a unit test: the real Escape key and the per-frame recording of the views and the veil
-  // while the 3D horse is unsaddled. The logic of "Back" (no effects, no horse chosen anew) is in
-  // stable-flow.test.js and ride-choice.test.js; the click on "Back" is in stable.spec.js.
-  {
-    test('"Esc" leads straight to the close view of the same horse without saddle; no entry steps, no veil', async ({
-      page,
-      browserName,
-    }) => {
-      test.setTimeout(150_000);
-      await openClose(page, browserName, rideSave({ selectedBox: 1 }));
-      await page.keyboard.press('ArrowRight');
-      await page.waitForFunction(() => window.__zhfTest.stable()?.box === 2, null, WAIT);
-      await settled(page);
-      await press(page, 'ride');
-      await viewIs(page, 'rideChoice');
-      await settled(page);
-      expect(horseOf(await snap(page), 2).saddled).toBe(true);
-      await startRecorder(page);
-      await page.keyboard.press('Escape');
-      await viewIs(page, 'close');
-      // a few more frames: nothing else shows up
-      await nextFrames(page, 10);
-      const views = await page.evaluate(() => window.__views);
-      const seen = [...new Set(views.map((x) => x.view))];
-      expect(
-        seen.every((v) => ['rideChoice', 'close'].includes(v)),
-        seen.join(),
-      ).toBe(true);
-      const firstClose = views.findIndex((x) => x.view === 'close');
-      expect(views.slice(firstClose).every((x) => x.view === 'close' && !x.veil)).toBe(true);
-      await settled(page);
-      const s = await snap(page);
-      expect(s.view).toBe('close');
-      expect(s.box).toBe(2);
-      expect(horseOf(s, 2).saddled).toBe(false);
-    });
-  }
-
-  // Why not a unit test: the tap in the same page task while the 3D saddling runs (veil, saddle off
-  // at once) and the grey pixels of the pony in the arena. The stored horse and the logic of the
-  // tap: ride-choice.test.js and stable-service.test.js.
-  test('the choice works at the first tap while saddling still runs: free riding with the pony', async ({
+  // Why not a unit test: the real Escape key, the per-frame recording of the views and the veil
+  // and the blanket and gear meshes of the live 3D horse. The logic of "Back" (untack, no horse
+  // chosen anew): stable-flow.test.js and tack-up.test.js.
+  test('"Esc" while getting ready leads straight to the close view; the gear is off and the blanket is back', async ({
     page,
     browserName,
   }) => {
     test.setTimeout(150_000);
     const watch = watchPage(page);
+    await openClose(page, browserName, rideSave({ selectedBox: 3 }));
+    expect(horseOf(await snap(page), 3).blanketVisible).toBe(true);
+    await press(page, 'ride');
+    await viewIs(page, 'rideChoice');
+    // the blanket stays on through the choice
+    expect(horseOf(await snap(page), 3).blanketVisible).toBe(true);
+    await press(page, 'rideFree');
+    await viewIs(page, 'tackUp');
+    await putOn(page, 'saddle');
+    await settled(page);
+    expect(horseOf(await snap(page), 3)).toMatchObject({ saddled: true, blanketVisible: false });
+    await startRecorder(page);
+    await page.keyboard.press('Escape');
+    await viewIs(page, 'close');
+    await nextFrames(page, 10);
+    const views = await page.evaluate(() => window.__views);
+    const seen = [...new Set(views.map((x) => x.view))];
+    expect(
+      seen.every((v) => ['tackUp', 'close'].includes(v)),
+      seen.join(),
+    ).toBe(true);
+    const firstClose = views.findIndex((x) => x.view === 'close');
+    expect(views.slice(firstClose).every((x) => x.view === 'close' && !x.veil)).toBe(true);
+    await settled(page);
+    const back = horseOf(await snap(page), 3);
+    expect(back.saddled).toBe(false);
+    expect(back.blanketVisible).toBe(true);
+    expect(back.halter).toBeFalsy();
+    expect(watch.errors).toEqual([]);
+  });
+
+  // Why not a unit test: the grey pixels of the pony in the arena after the real lead to the gate.
+  // The stored horse and the logic of the flow: stable-flow.test.js and stable-service.test.js.
+  test('getting ready and the lead end in free riding with the pony', async ({
+    page,
+    browserName,
+  }) => {
+    test.setTimeout(180_000);
+    const watch = watchPage(page);
     await openClose(page, browserName, rideSave({ selectedBox: 2 }));
-    const during = await rideAndTapDuringSaddling(page, 'rideFree');
-    expect(during.before.view).toBe('rideChoice');
-    expect(during.before.ids).toEqual(['back', 'rideCourse', 'rideFree']);
-    expect(during.before.settled).toBe(false);
-    // the veil covers at once and the saddle is already off (no picture in between)
-    expect(during.after.veil).toBe(true);
-    expect(during.after.saddled).toBe(false);
-    expect(during.veilTransition).toBe('0s');
-    expect(during.veilOpacity).toBe('1');
+    await chooseRide(page, 'rideFree');
     await screenIs(page, 'ride');
     const ride = await waitForRide(page, 'free');
     // size, coat and marking of the horse of box 2
@@ -445,10 +418,10 @@ test.describe('"Ride" in the close view', () => {
     page,
     browserName,
   }) => {
-    test.setTimeout(150_000);
+    test.setTimeout(180_000);
     const watch = watchPage(page);
     await openClose(page, browserName, rideSave({ selectedBox: 3 }));
-    await rideAndTapDuringSaddling(page, 'rideCourse');
+    await chooseRide(page, 'rideCourse');
     await screenIs(page, 'courseSelect');
     await page.locator('[data-action="back"]').click();
     await screenIs(page, 'stable');
@@ -459,6 +432,8 @@ test.describe('"Ride" in the close view', () => {
     const horse = horseOf(s, 3);
     expect(horse.saddled).toBe(false);
     expect(horse.blanketVisible).toBe(true);
+    // the riding unit has not begun: the blanket is still stored as on (rules 22 and 39)
+    expect((await storeSection(page, 'stable')).horses[3].blanket).toBe(true);
     // After a visit of the main menu "Back" leads to the menu: this is the only proof of the
     // main.js subscription that clears the ride origin on a screen change.
     await page.evaluate(() => window.__zhfTest.go('menu'));
@@ -470,42 +445,21 @@ test.describe('"Ride" in the close view', () => {
     expect(watch.errors).toEqual([]);
   });
 
-  // Why not a unit test: the blanket and the saddle are meshes of the live 3D horse; the first
-  // tap and "Back" in the same page task need the real scene. The care display and the sequences
-  // are unit tested (care-display.test.js, sequences.test.js).
-  test('a black horse with a blanket: the blanket is gone from the first tap while saddled, back with "Back"', async ({
-    page,
-    browserName,
-  }) => {
-    test.setTimeout(150_000);
-    const watch = watchPage(page);
-    await openClose(page, browserName, rideSave({ selectedBox: 3 }));
-    expect(horseOf(await snap(page), 3).blanketVisible).toBe(true);
-    // in the middle of saddling: saddle on, blanket already off; "Back" takes the saddle off in
-    // the same task
-    const mid = await rideAndTapDuringSaddling(page, 'back', 3);
-    expect(mid.before).toMatchObject({ saddled: true, blanketVisible: false, settled: false });
-    expect(mid.after).toMatchObject({ view: 'close', saddled: false, veil: false });
-    await settled(page);
-    const back = horseOf(await snap(page), 3);
-    expect(back.saddled).toBe(false);
-    expect(back.blanketVisible).toBe(true);
-    expect(watch.errors).toEqual([]);
-  });
-
   // Why not a unit test: across several screens the reused 3D stable scene must show no saddled
-  // horse and the blanket again. The logic is in ride-choice.test.js and sequences.test.js.
-  test('left in the middle of saddling: back at the stable by the menu, "To stable" or the course selection no horse is saddled, the blanket is back', async ({
+  // horse and the blanket again. The logic is in tack-up.test.js and sequences.test.js.
+  test('left while getting ready: back at the stable by the menu or "To stable" no horse is saddled, the blanket is back', async ({
     page,
     browserName,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     const watch = watchPage(page);
     await openClose(page, browserName, rideSave({ selectedBox: 3 }));
-    // the course selection, then the main menu, then the stable
-    const left = await rideAndTapDuringSaddling(page, 'rideCourse', 3);
-    expect(left.before).toMatchObject({ saddled: true, blanketVisible: false, settled: false });
-    await screenIs(page, 'courseSelect');
+    await press(page, 'ride');
+    await viewIs(page, 'rideChoice');
+    await press(page, 'rideCourse');
+    await viewIs(page, 'tackUp');
+    await putOn(page, 'saddle');
+    // the main menu, then the stable
     await page.evaluate(() => window.__zhfTest.go('menu'));
     await page.locator('[data-entry="stable"]').click();
     await screenIs(page, 'stable');
@@ -517,7 +471,7 @@ test.describe('"Ride" in the close view', () => {
     await page.evaluate(() => window.__zhfTest.go('stable', { entry: 'toStable' }));
     await viewIs(page, 'close');
     await settled(page);
-    await rideAndTapDuringSaddling(page, 'rideFree', 3);
+    await chooseRide(page, 'rideFree');
     await waitForRide(page, 'free');
     await pauseOpen(page);
     await page.locator('[data-action="toStable"]').click();
@@ -528,42 +482,33 @@ test.describe('"Ride" in the close view', () => {
     expect(watch.errors).toEqual([]);
   });
 
-  // Why not a unit test: a real WebGL context loss and restore (WEBGL_lose_context) during the
-  // 3D saddling. The logic is in ride-choice.test.js and resilience.test.js.
-  test('a lost graphics context in the middle of saddling: after the restore it is saddled and the choice works', async ({
+  // Why not a unit test: a real WebGL context loss and restore (WEBGL_lose_context) with the
+  // saddle on. The logic is in tack-up.test.js and resilience.test.js.
+  test('a lost graphics context while getting ready: after the restore the saddle is still on and the halter can follow', async ({
     page,
     browserName,
   }) => {
     test.setTimeout(150_000);
     const watch = watchPage(page);
     await openClose(page, browserName, rideSave({ selectedBox: 3 }));
-    // the context goes away while the horse is still being saddled
-    const lost = await page.evaluate(
-      () =>
-        new Promise((resolve, reject) => {
-          document.querySelector('[data-stable-button="ride"]').click();
-          let frames = 0;
-          const check = () => {
-            const s = window.__zhfTest.stable();
-            const horse = s.horses.find((h) => h.box === 3);
-            if (horse?.saddled && !s.settled) resolve(window.__zhfTest.loseContext());
-            else if (++frames > 600) reject(new Error('saddling never seen in progress'));
-            else requestAnimationFrame(check);
-          };
-          requestAnimationFrame(check);
-        }),
-    );
-    expect(lost).toBe(true);
+    await press(page, 'ride');
+    await viewIs(page, 'rideChoice');
+    await press(page, 'rideCourse');
+    await viewIs(page, 'tackUp');
+    await putOn(page, 'saddle');
+    await settled(page);
+    expect(await page.evaluate(() => window.__zhfTest.loseContext())).toBe(true);
     await page.waitForFunction(() => window.__zhfTest.stable()?.lost === true, null, WAIT);
     expect(await page.evaluate(() => window.__zhfTest.restoreContext())).toBe(true);
     await page.waitForFunction(() => window.__zhfTest.stable()?.lost === false, null, WAIT);
     await settled(page);
     const s = await snap(page);
-    expect(ids(s)).toEqual(['back', 'rideCourse', 'rideFree']);
+    expect(s.view).toBe('tackUp');
+    expect(ids(s)).toEqual(['back', 'halter', 'saddle']);
     expect(horseOf(s, 3).saddled).toBe(true);
     expect(horseOf(s, 3).blanketVisible).toBe(false);
-    await press(page, 'rideCourse');
-    await screenIs(page, 'courseSelect');
+    await putOn(page, 'halter');
+    await viewIs(page, 'leadOut');
     expect(watch.errors).toEqual([]);
   });
 });

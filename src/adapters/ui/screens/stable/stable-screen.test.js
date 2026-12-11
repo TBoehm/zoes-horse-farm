@@ -636,6 +636,94 @@ describe('the ways back', () => {
   });
 });
 
+describe('getting ready and the gate of the arena (STA-030)', () => {
+  /** A tap on the horse at the stage (the scene hits the horse). */
+  function tapHorse(s) {
+    s.scene.rayAt.mockReturnValue({
+      origin: { x: 0, y: 1, z: 3 },
+      direction: { x: 0, y: 0, z: -1 },
+    });
+    s.scene.pick.mockReturnValue({ kind: 'horse', box: 1, point: { x: 0, y: 1, z: 0 } });
+    const stage = s.q('.stable-stage');
+    stage.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 568,
+      height: 320,
+      right: 568,
+      bottom: 320,
+      x: 0,
+      y: 0,
+    });
+    stage.setPointerCapture = () => {};
+    stage.releasePointerCapture = () => {};
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      pointerId: 1,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+    };
+    stage.dispatchEvent(new PointerEvent('pointerdown', init));
+    stage.dispatchEvent(new PointerEvent('pointerup', init));
+  }
+
+  async function atTheLead() {
+    const s = open({ stable: singleSave() });
+    await s.boot();
+    s.key('Enter');
+    s.click('ride');
+    s.click('rideFree');
+    expect(s.state()).toMatchObject({ view: 'tackUp', mode: 'free' });
+    s.click('halter');
+    tapHorse(s);
+    expect(s.state().tack).toEqual({ halter: true, saddle: false });
+    s.click('saddle');
+    tapHorse(s);
+    expect(s.state()).toMatchObject({ view: 'leadOut', tack: { halter: true, saddle: true } });
+    return s;
+  }
+
+  it('the choice only opens getting ready; each piece goes on by a tap on its button and a tap on the horse', async () => {
+    const s = await atTheLead();
+    expect(s.scene.play).toHaveBeenCalledWith('halterOn', 1);
+    expect(s.scene.play).toHaveBeenCalledWith('saddleUp', 1, { bridle: false });
+    expect(s.info().buttons.map((b) => b.id)).toContain('skip');
+  });
+
+  it('"Next" raises the veil at the gate, requests the arena and then leaves; Back and Escape no longer act', async () => {
+    const s = await atTheLead();
+    s.engine.useScene.mockClear();
+    s.click('skip');
+    expect(s.veil().hidden).toBe(false);
+    expect(s.engine.useScene).toHaveBeenCalledWith('arena');
+    expect(s.app.go).not.toHaveBeenCalled();
+    s.key('Escape');
+    s.click('back');
+    expect(s.state().view).toBe('leadOut');
+    s.engine.settle('arena');
+    await flush();
+    expect(s.app.go).toHaveBeenCalledTimes(1);
+  });
+
+  it('Back while getting ready returns to the close view of the same horse with everything off', async () => {
+    const s = open({ stable: singleSave() });
+    await s.boot();
+    s.key('Enter');
+    s.click('ride');
+    s.click('rideCourse');
+    s.click('halter');
+    tapHorse(s);
+    s.click('back');
+    expect(s.state()).toMatchObject({ view: 'close', box: 1 });
+    expect(s.scene.horse().setTack).toHaveBeenLastCalledWith(0);
+    expect(s.scene.horse().setHalter).toBeUndefined();
+  });
+});
+
 describe('the tips opened from the close view', () => {
   it('keep the close camera: no change to the aisle camera behind the veil and back', async () => {
     const s = open({ stable: singleSave() });

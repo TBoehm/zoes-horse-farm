@@ -291,15 +291,31 @@ describe('leadOut view', () => {
     expect(sent).toEqual([{ type: 'skip' }]);
   });
 
-  it('leave skips the lead, leaves the stable and does not cancel it afterwards', () => {
-    const { ui, deps, lead: handle } = lead();
+  it('leave skips the lead, raises the veil first and only then takes the gear off behind it', () => {
+    const { ui, deps, lead: handle, horse } = lead();
+    const order = [];
+    deps.leaveStable.mockImplementation(() => order.push('leaveStable'));
+    handle.cancel.mockImplementation(() => order.push('cancel'));
+    horse.setTack.mockImplementation(() => order.push('setTack'));
     ui.update(T.leadStartDelayS);
-    ui.leave('ride');
+    ui.leave('free');
     expect(handle.skip).toHaveBeenCalled();
     expect(deps.app.services.rideOrigin.leftStable).toHaveBeenCalled();
-    expect(deps.leaveStable).toHaveBeenCalledWith('ride');
+    expect(deps.leaveStable).toHaveBeenCalledWith('free');
+    // the horse stays at the gate until the veil covers the picture, then it is ungeared (rule 28)
+    expect(order).toEqual(['leaveStable', 'cancel', 'setTack']);
+    expect(horse.setTack).toHaveBeenCalledWith(0);
+    expect(horse.setHalter).toHaveBeenCalledWith(0);
+  });
+
+  it('dispose while getting ready or leading (the stable is left another way) takes the gear off', () => {
+    const { ui, slot, horse, lead: handle } = lead();
+    ui.open(slot);
+    ui.update(T.leadStartDelayS);
     ui.dispose();
-    expect(handle.cancel).not.toHaveBeenCalled();
+    expect(handle.cancel).toHaveBeenCalled();
+    expect(horse.setTack).toHaveBeenCalledWith(0);
+    expect(horse.setHalter).toHaveBeenCalledWith(0);
   });
 
   it('cancelRun cancels the lead', () => {

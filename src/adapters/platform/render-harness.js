@@ -60,7 +60,7 @@ export function harnessRequested(search = SEARCH()) {
 
 // the test route outdoors (STA-028): only through `step=`, not in the tour (it takes minutes on a
 // software renderer, and the tour is measured on the stable)
-const OUTSIDE_STEPS = /^leadyard-[1-8]$/;
+const OUTSIDE_STEPS = /^(leadyard|leadgate)-[1-8]$/;
 const validStartStep = (name) =>
   HARNESS_STEPS.includes(name) || OUTSIDE_STEPS.test(name ?? '') ? name : null;
 
@@ -189,6 +189,8 @@ const RUN_STEPS = Object.freeze({
   roster: { mode: 'aisle', run: null, roster: 'full' },
   // STA-028: the test route outdoors with the horse of the box (not in the tour)
   leadyard: { mode: 'aisle', run: 'leadYard', roster: null },
+  // STA-030: the lead of the saddled horse to the gate of the arena, where it stays (not in the tour)
+  leadgate: { mode: 'aisle', run: 'rideLead', roster: null },
 });
 
 /**
@@ -200,7 +202,7 @@ export function stepPlan(step) {
   if (step === 'groom-2') {
     return { box: 2, mode: 'close', saddle: null, run: null, roster: null, groom: true };
   }
-  const more = /^(drywalk|wash|dry|free|movein|roster|leadyard)-([1-8])$/.exec(step ?? '');
+  const more = /^(drywalk|wash|dry|free|movein|roster|leadyard|leadgate)-([1-8])$/.exec(step ?? '');
   if (more) return { box: Number(more[2]), saddle: null, ...RUN_STEPS[more[1]] };
   const match = /^(aisle|close|saddle|unsaddle)-([1-8])$/.exec(step ?? '');
   if (!match) throw new Error(`Unknown step "${String(step)}"`);
@@ -681,6 +683,8 @@ export function createStableHarnessScreen(ctx) {
       if (plan.run) {
         const entry = harnessBoxes().find((e) => e.box === plan.box);
         const { size, coat, marking } = entry.horse;
+        // the lead to the gate belongs to a saddled horse; its fade-in is settled when the lead starts
+        if (plan.run === 'rideLead') stable.play('saddleUp', plan.box, { bridle: false });
         run = stable.play(plan.run, plan.box, { appearance: { size, coat, marking } });
       }
       if (plan.groom) {

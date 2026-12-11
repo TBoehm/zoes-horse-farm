@@ -488,7 +488,7 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
             let d = s.heading - before.heading;
             if (d > Math.PI) d -= 2 * Math.PI;
             if (d < -Math.PI) d += 2 * Math.PI;
-            expect(d, `box ${box} t ${t.toFixed(2)}`).toBeLessThan(1e-9);
+            if (d >= 1e-9) lefts.push(`box ${box} t ${t.toFixed(2)}`);
             turned += d;
           }
           before = s;
@@ -524,18 +524,19 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
       for (const box of ALL_BOXES) {
         const plan = dryWalkPlan(box, size);
         let outdoors = 0;
+        const off = [];
         for (let t = 0; t <= plan.duration; t += 0.05) {
           const s = sampleWalk(plan, t);
           const c = bodyCentre(s, size);
           if (c.x > -0.2 || !outsideVeils(plan, t)) continue;
           outdoors += 1;
           for (const p of [c, leaderPlace(s, size)]) {
-            expect(
-              onGround(p),
-              `box ${box} t ${t.toFixed(2)} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`,
-            ).toBe(true);
+            if (!onGround(p)) {
+              off.push(`box ${box} t ${t.toFixed(2)} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`);
+            }
           }
         }
+        expect(off).toEqual([]);
         expect(outdoors).toBeGreaterThan(100);
       }
     },
@@ -647,14 +648,18 @@ describe('the lead to the gate of the arena (STA-030, rules 38 and 39)', () => {
         const plan = rideLeadPlan(box, size);
         const place = horsePlace(box, size);
         expect(plan.startHoldS).toBe(RIDE_HOLD_S);
+        const moved = [];
         for (let t = 0; t <= RIDE_HOLD_S; t += 0.1) {
           const s = sampleWalk(plan, t);
-          expect([s.x, s.z, s.speed]).toEqual([
-            expect.closeTo(place.x, 9),
-            expect.closeTo(place.z, 9),
-            0,
-          ]);
+          if (
+            Math.abs(s.x - place.x) > 1e-9 ||
+            Math.abs(s.z - place.z) > 1e-9 ||
+            Math.abs(s.speed) > 1e-9
+          ) {
+            moved.push(`box ${box} t ${t.toFixed(2)}`);
+          }
         }
+        expect(moved).toEqual([]);
       }
     },
   );
@@ -689,6 +694,7 @@ describe('the lead to the gate of the arena (STA-030, rules 38 and 39)', () => {
         const plan = rideLeadPlan(box, size);
         let before = null;
         let turned = 0;
+        const lefts = [];
         for (let t = 0; t <= plan.duration; t += 1 / 60) {
           const s = sampleWalk(plan, t);
           if (s.x > -0.5) {
@@ -704,6 +710,7 @@ describe('the lead to the gate of the arena (STA-030, rules 38 and 39)', () => {
           }
           before = s;
         }
+        expect(lefts).toEqual([]); // asserted once: a failure per sample would time out
         // a quarter of the round, to the right
         expect(-turned, `box ${box}`).toBeGreaterThan(Math.PI / 2 - 0.05);
         expect(-turned, `box ${box}`).toBeLessThan(Math.PI / 2 + 0.05);
@@ -756,16 +763,21 @@ describe('the lead to the gate of the arena (STA-030, rules 38 and 39)', () => {
       for (const box of ALL_BOXES) {
         const plan = rideLeadPlan(box, size);
         let before = null;
+        const bad = [];
         for (let t = 0; t <= plan.duration; t += 1 / 60) {
           const s = sampleWalk(plan, t);
-          expect(Math.abs(s.turnRate), `${size} ${box} ${t.toFixed(2)}`).toBeLessThanOrEqual(
-            TURN_MAX + 1e-6,
-          );
-          if (before && outsideVeils(plan, t)) {
-            expect(Math.abs(s.speed - before.speed) * 60).toBeLessThanOrEqual(LEAD_ACCEL + 0.2);
+          if (Math.abs(s.turnRate) > TURN_MAX + 1e-6)
+            bad.push(`turn ${size} ${box} ${t.toFixed(2)}`);
+          if (
+            before &&
+            outsideVeils(plan, t) &&
+            Math.abs(s.speed - before.speed) * 60 > LEAD_ACCEL + 0.2
+          ) {
+            bad.push(`accel ${size} ${box} ${t.toFixed(2)}`);
           }
           before = s;
         }
+        expect(bad).toEqual([]);
       }
     }
   });

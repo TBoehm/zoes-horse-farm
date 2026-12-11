@@ -230,10 +230,18 @@ export function createTackUp(deps) {
       left = true;
       deps.app.services?.rideOrigin?.leftStable();
       deps.leaveStable(to);
+      // the veil is up now: behind it the stable scene gets its horse back, without gear, for the way
+      // back to the stable ("Back" of the course selection, rule 28)
+      lead?.cancel();
+      lead = null;
+      untack();
     },
     dispose() {
       this.close();
-      if (!left) lead?.cancel();
+      if (!left) {
+        lead?.cancel();
+        untack(); // the stable is left another way (menu, back button of the browser): nothing stays on
+      }
       lead = null;
       tackRuns.clear();
     },
