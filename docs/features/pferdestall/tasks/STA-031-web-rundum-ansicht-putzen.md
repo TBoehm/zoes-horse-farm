@@ -173,9 +173,9 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
       (mehr als 75 Prozent, wie in der Nahansicht); die dünne Sichel des abgewandten Beins wird
       geputzt, sobald das nahe Bein fertig ist (Umleitung aus STA-019; Regeln 19, 40; Beleg:
       `hit-volumes.test.js` mit echtem Pferd aus `orbitShot`, Tests „from the wall side each far leg
-      and hoof wins its pixels with the full open list of a fresh tool, all 8 boxes" und „from the
-      aisle side the near legs and every hoof win their pixels with the full open list of a fresh
-      tool"; die bestehenden Tests „the far leg behind the clean near leg" bleiben unverändert).
+      and hoof wins its pixels with the full open list of a fresh tool in box %i (all 8 boxes)" und
+      „from the aisle side the near legs and every hoof win their pixels with the full open list of
+      a fresh tool in box %i", je ein Test pro Box; die bestehenden Tests „the far leg behind the clean near leg" bleiben unverändert).
 - [x] Beim Öffnen von „Putzen" steht die Kamera auf der Gassenseite wie in der Nahansicht; „Zurück"
       bzw. Esc lässt sie aus jeder Lage zurück in die Nahansicht gleiten, ohne dass beim Gleiten
       Wände ins Bild springen, auch wenn davor ein Gleiten lief; nach erneutem Öffnen steht sie

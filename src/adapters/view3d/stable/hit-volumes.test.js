@@ -1759,10 +1759,12 @@ describe('STA-031: the pixels where the real horse shows a leg or a hoof, seen f
     },
   );
 
-  it(
-    'from the wall side each open far leg and hoof wins its pixels in all 8 boxes, horse and pony',
+  // one test per box (all 8 boxes, horse and pony): raycasting the real meshes is slow, and one test
+  // over all boxes ran past the time limit of a test on the CI machine
+  it.each(BOXES)(
+    'from the wall side each open far leg and hoof wins its pixels in box %i (all 8 boxes, horse and pony)',
     { timeout: 120_000 },
-    () => {
+    (box) => {
       // in play the hit test knows the tool and the open spots (the STA-019 open-spot redirect)
       const failures = [];
       const cases = [
@@ -1771,20 +1773,18 @@ describe('STA-031: the pixels where the real horse shows a leg or a hoof, seen f
         ['hoofPick', 'hoofFR'],
         ['hoofPick', 'hoofHR'],
       ];
-      for (const box of BOXES) {
-        for (const [tool, spot] of cases) {
-          const found = tally(Math.PI, [spot], { tool, open: [spot] }, [box], [TABLET[0]]);
-          shares(found, [spot], 0.8, failures, `box ${box} ${sizeOf(box)} open ${spot}`);
-        }
+      for (const [tool, spot] of cases) {
+        const found = tally(Math.PI, [spot], { tool, open: [spot] }, [box], [TABLET[0]]);
+        shares(found, [spot], 0.8, failures, `box ${box} ${sizeOf(box)} open ${spot}`);
       }
       expect(failures).toEqual([]);
     },
   );
 
-  it(
-    'from the wall side each far leg and hoof wins its pixels with the full open list of a fresh tool, all 8 boxes',
+  it.each(BOXES)(
+    'from the wall side each far leg and hoof wins its pixels with the full open list of a fresh tool in box %i (all 8 boxes)',
     { timeout: 120_000 },
-    () => {
+    (box) => {
       // in play a brush tool starts with all its legs (or hooves) open, so the open-spot redirect
       // cannot separate them: the camera-dependent far-leg rule has to do it (the legs turned
       // away from the camera grow)
@@ -1793,38 +1793,34 @@ describe('STA-031: the pixels where the real horse shows a leg or a hoof, seen f
         ['dandy', ['legFR', 'legHR']],
         ['hoofPick', ['hoofFR', 'hoofHR']],
       ];
-      for (const box of BOXES) {
-        for (const [tool, spots] of cases) {
-          const open = [...TOOL_SPOTS[tool]];
-          const found = tally(Math.PI, spots, { tool, open }, [box], [TABLET[0]]);
-          shares(found, spots, 0.8, failures, `box ${box} ${sizeOf(box)} ${tool}`);
-        }
+      for (const [tool, spots] of cases) {
+        const open = [...TOOL_SPOTS[tool]];
+        const found = tally(Math.PI, spots, { tool, open }, [box], [TABLET[0]]);
+        shares(found, spots, 0.8, failures, `box ${box} ${sizeOf(box)} ${tool}`);
       }
       expect(failures).toEqual([]);
     },
   );
 
-  it(
-    'from the aisle side the near legs and every hoof win their pixels with the full open list of a fresh tool',
+  it.each(BOXES)(
+    'from the aisle side the near legs and every hoof win their pixels with the full open list of a fresh tool in box %i',
     { timeout: 120_000 },
-    () => {
+    (box) => {
       // the same real-play list as above, seen from the other side: the legs of the aisle side show
       // nearly all of the leg pixels; the far legs behind them show a thin sliver (the open-spot
       // redirect cleans them once the near legs are done)
       const failures = [];
-      for (const box of BOXES) {
-        const legs = tally(
-          0,
-          ['legFL', 'legHL'],
-          { tool: 'dandy', open: [...TOOL_SPOTS.dandy] },
-          [box],
-          [TABLET[0]],
-        );
-        shares(legs, ['legFL', 'legHL'], 0.8, failures, `box ${box} ${sizeOf(box)} dandy`);
-        const open = [...TOOL_SPOTS.hoofPick];
-        const hooves = tally(0, open, { tool: 'hoofPick', open }, [box]); // both free areas: few pixels
-        shares(hooves, open, 0.75, failures, `box ${box} ${sizeOf(box)} hoofPick`);
-      }
+      const legs = tally(
+        0,
+        ['legFL', 'legHL'],
+        { tool: 'dandy', open: [...TOOL_SPOTS.dandy] },
+        [box],
+        [TABLET[0]],
+      );
+      shares(legs, ['legFL', 'legHL'], 0.8, failures, `box ${box} ${sizeOf(box)} dandy`);
+      const open = [...TOOL_SPOTS.hoofPick];
+      const hooves = tally(0, open, { tool: 'hoofPick', open }, [box]); // both free areas: few pixels
+      shares(hooves, open, 0.75, failures, `box ${box} ${sizeOf(box)} hoofPick`);
       expect(failures).toEqual([]);
     },
   );
