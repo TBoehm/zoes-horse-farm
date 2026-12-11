@@ -19,6 +19,8 @@
 //           and tail over 'croup' where both are entered
 //           open rule: with `open` (the spots of the tool not done yet), an open leg or hoof of the
 //           tool that the ray enters wins over a done one (the far leg behind the near one)
+//           core rule: with `open`, the leg that the ray enters first keeps it within the core of
+//           its capsule (NEAR_CORE), so the leg behind it takes only the outer sliver
 //   pet     the first entry among the spots, a hit only at 'neckShoulder' (the blanket is no volume)
 //   horse   the first entry among the 14 spots and the mouth volume; { kind: 'horse', spot: null }
 //   mouth   the mouth volume (the whole head, generous) and nothing else; nothing hides it
@@ -52,6 +54,14 @@ const MOUTH_MARGIN = 0.08;
 const HOOF_BIAS = 0.5;
 /** A leg or hoof behind the first one wins only with a score below this share of the first one's. */
 const CHALLENGE = 0.8;
+/**
+ * With a tool in play (the tool and its open spots are known) the leg that a ray enters first keeps
+ * the ray when it runs within this many radii of its axis (the core of the leg, hoofs excepted): the
+ * leg behind it wins only in the outer part, where the visible sliver of the far leg is. Seen from
+ * the side the two front legs and the two hind legs stand almost in a line, so with both open the
+ * leg behind would otherwise take about half of the pixels of the near one (from every side).
+ */
+const NEAR_CORE = 0.5;
 const TROUGH_MARGIN = 0.05;
 const BEDDING_MARGIN = 0.03;
 const MANGER_MARGIN = 0.03;
@@ -300,15 +310,17 @@ function firstEntry(volumes, ray, accept) {
  * hoof capsule behind it wins if the ray runs clearly nearer to its axis (the visible far leg lies
  * beside the near one, whose capsule reaches over it). The distance to the axis in units of the
  * radius is the score, a hoof counts it with HOOF_BIAS; a challenger needs a score below CHALLENGE
- * times the one of the first capsule, the best challenger wins. A hoof that is entered first is
+ * times the one of the first capsule, the best challenger wins. With `solid` (a tool and its open
+ * spots are known) a first leg keeps the ray within its core (NEAR_CORE). A hoof that is entered first is
  * challenged by hooves only: the far leg behind a lifted hoof is hidden by it.
  */
-function spotEntry(volumes, ray, accept, hairTool = null) {
+function spotEntry(volumes, ray, accept, hairTool = null, solid = false) {
   const first = firstEntry(volumes, ray, accept);
   const hair = first && hairTool && hairEntry(volumes, ray, accept, first.volume.spot, hairTool);
   if (hair) return hair;
   if (!first || !isLimb(first.volume)) return first;
   const score = (v) => (rayAxisDistance(ray, v.a, v.b) / v.radius) * (isHoof(v) ? HOOF_BIAS : 1);
+  if (solid && !isHoof(first.volume) && score(first.volume) <= NEAR_CORE) return first;
   const limit = score(first.volume) * CHALLENGE;
   let best = first;
   let bestScore = limit;
@@ -412,7 +424,7 @@ export function pickHit(volumes, ray, filter, { tool, open } = {}) {
   const hairTool = filter === 'spot' && tool ? tool : null;
   let found =
     filter === 'spot' || filter === 'pet'
-      ? spotEntry(volumes, ray, accept, hairTool)
+      ? spotEntry(volumes, ray, accept, hairTool, Boolean(hairTool) && Array.isArray(open))
       : firstEntry(volumes, ray, accept ?? ownerIs(filter));
   if (hairTool && Array.isArray(open)) found = openEntry(volumes, ray, found, tool, open) ?? found;
   if (!found) return null;

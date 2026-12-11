@@ -328,6 +328,33 @@ describe('pickHit', () => {
   });
 });
 
+describe('the core of the near leg (the far leg behind it takes only the outer sliver)', () => {
+  const leg = (spot, z, x) => ({
+    type: 'capsule',
+    owner: 'spot',
+    spot,
+    a: p(x, 0, z),
+    b: p(x, 1, z),
+    radius: 0.1,
+  });
+  // seen from the aisle: the left leg is near, the right one stands behind it, a little beside
+  const volumes = [leg('legFL', 0.5, 0), leg('legFR', -0.5, 0.04)];
+  const aim = (x) => ray(p(x, 0.5, 5), p(0, 0, -1));
+  const both = TOOL_SPOTS.dandy.filter((spot) => ['legFL', 'legFR'].includes(spot));
+
+  it('without the open spots the leg behind wins where its axis is clearly nearer', () => {
+    expect(pickHit(volumes, aim(0.03), 'spot', { tool: 'dandy' })?.spot).toBe('legFR');
+  });
+
+  it('with the open spots the near leg keeps the ray within its core', () => {
+    expect(pickHit(volumes, aim(0.03), 'spot', { tool: 'dandy', open: both })?.spot).toBe('legFL');
+  });
+
+  it('with the open spots the leg behind still wins in the outer part of the near leg', () => {
+    expect(pickHit(volumes, aim(0.075), 'spot', { tool: 'dandy', open: both })?.spot).toBe('legFR');
+  });
+});
+
 describe('fixtureVolumes', () => {
   it('builds trough, bedding and manger cuboids of a box with the margins of the spec', () => {
     for (const box of [1, 4, 8]) {
@@ -1749,6 +1776,54 @@ describe('STA-031: the pixels where the real horse shows a leg or a hoof, seen f
           const found = tally(Math.PI, [spot], { tool, open: [spot] }, [box], [TABLET[0]]);
           shares(found, [spot], 0.8, failures, `box ${box} ${sizeOf(box)} open ${spot}`);
         }
+      }
+      expect(failures).toEqual([]);
+    },
+  );
+
+  it(
+    'from the wall side each far leg and hoof wins its pixels with the full open list of a fresh tool, all 8 boxes',
+    { timeout: 120_000 },
+    () => {
+      // in play a brush tool starts with all its legs (or hooves) open, so the open-spot redirect
+      // cannot separate them: the camera-dependent far-leg rule has to do it (the legs turned
+      // away from the camera grow)
+      const failures = [];
+      const cases = [
+        ['dandy', ['legFR', 'legHR']],
+        ['hoofPick', ['hoofFR', 'hoofHR']],
+      ];
+      for (const box of BOXES) {
+        for (const [tool, spots] of cases) {
+          const open = [...TOOL_SPOTS[tool]];
+          const found = tally(Math.PI, spots, { tool, open }, [box], [TABLET[0]]);
+          shares(found, spots, 0.8, failures, `box ${box} ${sizeOf(box)} ${tool}`);
+        }
+      }
+      expect(failures).toEqual([]);
+    },
+  );
+
+  it(
+    'from the aisle side the near legs and every hoof win their pixels with the full open list of a fresh tool',
+    { timeout: 120_000 },
+    () => {
+      // the same real-play list as above, seen from the other side: the legs of the aisle side show
+      // nearly all of the leg pixels; the far legs behind them show a thin sliver (the open-spot
+      // redirect cleans them once the near legs are done)
+      const failures = [];
+      for (const box of BOXES) {
+        const legs = tally(
+          0,
+          ['legFL', 'legHL'],
+          { tool: 'dandy', open: [...TOOL_SPOTS.dandy] },
+          [box],
+          [TABLET[0]],
+        );
+        shares(legs, ['legFL', 'legHL'], 0.8, failures, `box ${box} ${sizeOf(box)} dandy`);
+        const open = [...TOOL_SPOTS.hoofPick];
+        const hooves = tally(0, open, { tool: 'hoofPick', open }, [box]); // both free areas: few pixels
+        shares(hooves, open, 0.75, failures, `box ${box} ${sizeOf(box)} hoofPick`);
       }
       expect(failures).toEqual([]);
     },

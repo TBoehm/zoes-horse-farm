@@ -3627,7 +3627,15 @@ describe('hits at the horse (STA-014b)', () => {
         const ray = stable.rayAt(x, y);
         const plain = stable.pick(ray, 'spot', { box: 1, tool: 'dandy' });
         const allOpen = stable.pick(ray, 'spot', { box: 1, tool: 'dandy', open: TOOL_SPOTS.dandy });
-        expect(allOpen?.spot ?? null).toBe(plain?.spot ?? null);
+        // with all spots open the near-core rule may move a pixel only within the front or the hind
+        // limbs (the near leg keeps its core against the leg or hoof behind it); where the plain pick
+        // is empty (a far hoof the tool does not brush) the pick without a tool names that hoof
+        if ((allOpen?.spot ?? null) !== (plain?.spot ?? null)) {
+          const pair = (s) => /^(?:leg|hoof)([FH])[LR]$/.exec(s ?? '')?.[1] ?? s ?? null;
+          const before = plain ?? stable.pick(ray, 'spot', { box: 1 });
+          expect(allOpen?.spot, `${x},${y}`).toMatch(/^leg[FH][LR]$/);
+          expect(pair(allOpen?.spot), `${x},${y}`).toBe(pair(before?.spot));
+        }
         const farOpen = stable.pick(ray, 'spot', { box: 1, tool: 'dandy', open: ['legFR'] });
         if (plain?.spot === 'legFL' && farOpen?.spot === 'legFR') changed += 1;
       }

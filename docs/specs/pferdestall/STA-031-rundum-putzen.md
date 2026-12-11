@@ -14,7 +14,7 @@ Buttons „um das Pferd gehen" die Kamera um das stehende Pferd. Alles zwischen 
 weggeschnitten, Nachbarpferde auf der Seite der Kamera sind aus. Jede sichtbare Stelle ist aus
 jeder Lage zu treffen. An einer fertigen Stelle sagt das Pferd ehrlich, was noch offen ist: „Hier
 ist es schon sauber" (Werkzeug offen; dazu leuchtet die nächste offene Stelle oder der Button zu
-ihr auf), „Mit diesem Werkzeug ist alles fertig" (Werkzeug fertig, Sauberkeit offen) oder „Hier ist
+ihr auf), „Alles fertig mit diesem Werkzeug" (Werkzeug fertig, Sauberkeit offen) oder „Hier ist
 alles sauber" (Sauberkeit nicht offen).
 
 ## Entscheidungen
@@ -192,12 +192,12 @@ debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[], turning: bool
   - `stable.orbitLeft`: „Pferd nach links drehen" / „Turn the horse to the left"; `stable.orbitRight`:
     „Pferd nach rechts drehen" / „Turn the horse to the right" (für Vorlese-Programme; das Pferd
     steht, das Bild dreht sich wie beim Wischen).
-  - `help.stable.touch.orbit`: „Beim Pflegen: neben dem Pferd wischen oder die runden Pfeile – so
+  - `help.stable.touch.orbit`: „Beim Bürsten: neben dem Pferd wischen oder die runden Pfeile – so
     siehst du es von allen Seiten" / „When brushing: swipe beside the horse or use the round
     arrows to see it from all sides".
-  - `help.stable.kb.orbit`: „Beim Pflegen: neben dem Pferd ziehen oder Pfeiltasten – um das Pferd
+  - `help.stable.kb.orbit`: „Beim Bürsten: neben dem Pferd ziehen oder Pfeiltasten – um das Pferd
     gehen" / „When brushing: drag beside the horse or use the arrow keys to walk around it".
-    („Pflegen" und „brushing" statt „Putzen" und „grooming": der Test `i18n/stable.test.js` N3
+    („Bürsten" und „brushing" statt „Putzen" und „grooming": der Test `i18n/stable.test.js` N3
     verbietet die Bedürfniswörter in Texten außerhalb von `stable.*`; die Tipps stehen unter
     `help.stable.*`.)
 
@@ -222,9 +222,11 @@ debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[], turning: bool
   jede Stelle, zu der `spotPoints` einen Punkt gibt, wird dort getroffen und liegt im freien Bereich
   (aus Gasse, Wand und Kopf mindestens 11 von 14); von der Wandseite aus trifft für jede der 14
   Stellen eine Fläche von Bildpunkten genau sie; an den Pixeln, an denen das echte Pferd von der
-  Wandseite ein Bein oder einen Huf zeigt, treffen Hufe zu mehr als 75 Prozent, ein Bein, das das
-  Werkzeug noch offen hat, zu mehr als 80 Prozent und jedes Bein ohne Kenntnis der offenen Stellen
-  zu mindestens der Hälfte (Zahlen im Anhang; Abweichung vom Ticket, siehe „Anpassungen").
+  Wandseite ein Bein oder einen Huf zeigt, treffen Hufe zu mehr als 75 Prozent und jedes Bein ohne
+  Kenntnis der offenen Stellen zu mindestens der Hälfte; mit der vollen Liste offener Stellen eines
+  frischen Werkzeugs treffen von der Wandseite `legFR`, `legHR`, `hoofFR`, `hoofHR` und von der
+  Gassenseite `legFL` und `legHL` zu mehr als 80 Prozent, alle Hufe zu mehr als 75 Prozent, in allen
+  8 Boxen (Zahlen im Anhang); Kern-Regel und Kamera-Abhängigkeit siehe „Anpassungen".
 - `stable-scene.test.js`: die Ebene hängt von Anfang an an den Materialien (nicht an Boden und
   Einstreu), `localClippingEnabled`; `setOrbit` setzt Lage und Ebene, blendet Nachbarpferde aus und
   wieder ein, `setFocus` auf andere Box oder `'aisle'` setzt 0, ein anderes Rechteck behält ihn; Gleiten mit und ohne „Bewegung reduzieren", Ende des
@@ -240,8 +242,8 @@ debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[], turning: bool
   echtes Wischen mit Touch-Zeiger die Kamera dreht, ohne dass der Browser scrollt oder zoomt, und
   dass im echten WebGL-Bild die Wandseite ohne Wand vor dem Pferd erscheint (Bildpunkte des Pferdes
   über `__zhfTest.stable()` und ein Bild). Inhalt: Wischen nach links → `debugState().orbit.yaw`
-  wächst; Button rechts viermal → zurück auf der Gassenseite; Tipp auf `legFR` von der Wandseite →
-  Strich zählt; Zurück → Nahansicht, `yaw` 0.
+  wächst; Tipp auf `legFR` von der Wandseite → Strich zählt; Zurück → Nahansicht, `yaw` 0. (Die vier
+  Drehungen zurück auf die Gassenseite prüfen `orbit.test.js` und `stable-screen.test.js`.)
 
 ## Tasks (Reihenfolge für die Umsetzung)
 
@@ -276,18 +278,43 @@ Schritten; fps am Tablet).
   blieben Wände und die Krippe im Bild. `cutEngage` (Überblendung über 0,3 rad) und `hiddenBoxes`
   (Rand 0) kommen in `orbit-cut.js`.
 - Text `toolClean` (DE): „Alles fertig mit diesem Werkzeug" (32 Zeichen), weil der Test für Sprechblasen
-  höchstens 32 Zeichen erlaubt. Die Stall-Tipps sagen „Beim Pflegen:" bzw. „When brushing:" (Wortregel N3).
+  höchstens 32 Zeichen erlaubt. Die Stall-Tipps sagen „Beim Bürsten:" bzw. „When brushing:" (Wortregel N3).
 - Tests der Kamera liegen in `orbit-camera.test.js` statt `stable-camera.test.js`.
 - Ein Tipp auf einen Dreh-Button während des Gleitens zählt von der aktuellen Lage (`orbitYaw()`).
-- Befund „Treffen von der Wandseite": Ohne Wissen über Werkzeug und offene Stellen trifft `legFR`
-  nur bei 62 Prozent der Bildpunkte die richtige Stelle (rund 29 Prozent gehen an `legFL`); `legHR` 83,
-  `hoofHR` 89, `hoofFR` 100 Prozent. Mit Kratzbürste und offenem `legFR` sind es 91, mit offenem `legHR`
-  99 Prozent. Das Kriterium „mehr als 80 Prozent" ist für `legFR` ohne Werkzeugwissen nicht erfüllt;
-  `hit-volumes.js` blieb außerhalb des Umfangs. Optionen: Regel „abgewandtes Bein" (`FAR_GROW`) ändern
-  oder so belassen. `hit-volumes.test.js` prüft Hufe über 0,75, offene Beine über 0,8, jedes Bein ab 0,5.
+- Beim Gleiten zurück in die Gasse (Zurück oder Esc aus einer Seitenansicht) bleiben Schnitt und
+  ausgeblendete Nachbarpferde bis zum Ende des Gleitens und blenden dabei aus (`orbit.hold` in
+  `stable-scene.js`), damit keine Wand ins Bild springt. `setOrbit` wirkt auch während eines Gleitens
+  der Kamera (Größenänderung): Es setzt den Winkel sofort und lenkt das Gleiten auf die Aufnahme dieses
+  Winkels um.
+- Die Überblendbreite des Schnitts ist `TUNING.stable.orbit.cutEngageRad`; die Dauer des Drehens mit
+  „Bewegung reduzieren" ist die des Kamera-Gleitens (`GLIDE.reduced`).
+- Die Ebene (Aus-Ebene) liegt nur auf den Materialien des Stalls, nicht auf denen der Pferde;
+  `renderer.localClippingEnabled` wird beim Entsorgen zurückgesetzt.
+- Treffen der Beine: Ohne die Kern-Regel verlor das nahe Bein mit voller Liste offener Stellen rund
+  die Hälfte seiner Bildpunkte an das Bein dahinter, von beiden Seiten. Eine Regel „abgewandtes Bein
+  wächst" in Abhängigkeit von der Kamera brachte nichts: Sie machte das nahe Bein schlechter. Darum
+  behält in `hit-volumes.js` das zuerst getroffene Bein den Strahl im Kern seiner Kapsel (`NEAR_CORE`),
+  wenn Werkzeug und offene Stellen bekannt sind (Hufe ausgenommen); `FAR_GROW` bleibt wie bisher.
+  Die Tests: `hit-volumes.test.js` prüft mit der vollen Liste von der Wandseite die Beine und Hufe
+  der rechten Seite über 0,8 und von der Gassenseite die nahen Beine über 0,8 und alle Hufe über
+  0,75; Hufe über 0,75 und jedes Bein ab 0,5 ohne Werkzeugwissen. Das abgewandte Bein zeigt nur eine
+  dünne Sichel und wird geputzt, sobald das nahe fertig ist (STA-019).
 
 ## Anhang: Messwerte (Ergänzung)
 
 Pixelanteile siehe oben. Dreiecke, Draw Calls und Programme der Schritte `groom-orbit` und
 `groom-orbit-tail` prüft `tests/smoke/stable-harness.spec.js` gegen die Budgets je Stufe; fps am Tablet:
 offen für STA-027.
+
+Treffen der Beine und Hufe mit der vollen Liste eines frischen Werkzeugs (Tablet 1024 × 768, alle
+8 Boxen, Anteil der Bildpunkte, an denen das echte Pferd die Stelle zeigt und der Tipp sie trifft;
+in Klammern die schlechteste Box):
+
+- Wandseite (yaw π): `legFR` 93 Prozent (89), `legHR` 92 (92), `hoofFR` 91 (85), `hoofHR` 82 (81); das
+  abgewandte `legFL` 35 (31), `legHL` 55 (55) zeigen nur 158 bzw. 479 Bildpunkte.
+- Gassenseite (yaw 0): `legFL` 87 (87), `legHL` 86 (85), `hoofFL` 91, `hoofFR` 100, `hoofHL` 81 (80),
+  `hoofHR` 88; das abgewandte `legFR` 46 (33), `legHR` 61 (55).
+- Vor der Kern-Regel (Boxen 1 und 2, Tablet): Wandseite `legFR` 53 bis 62, `legHR` 80 bis 83; Gassenseite
+  `legFL` 52, `legFR` 66, `legHL` 75, `legHR` 73. Von der Wandseite gingen rund 29 Prozent der
+  Bildpunkte von `legFR` an `legFL`. Eine Kamera-abhängige Regel „abgewandtes Bein wächst" gab von der
+  Wandseite `legFR` 53 (schlechter als vorher).

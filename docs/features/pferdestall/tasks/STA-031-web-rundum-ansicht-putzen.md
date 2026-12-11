@@ -57,7 +57,7 @@ fehlt.
     der Gassenseite, Zurückgleiten, keine Speicherung, keine Reaktion des Pferdes, „Bewegung
     reduzieren", Leistung nach Regel 9.
   - Regel 41: ehrliche Rückmeldung an einer fertigen Stelle in drei Stufen („Hier ist es schon
-    sauber", „Mit diesem Werkzeug ist alles fertig", „Hier ist alles sauber"); Hinweis auf die
+    sauber", „Alles fertig mit diesem Werkzeug", „Hier ist alles sauber"); Hinweis auf die
     nächste offene Stelle (die Stelle leuchtet, wenn sie im Blick ist, sonst der Button „um das
     Pferd gehen").
   - Regel 23 (Teil): Bei offener Auswahl „Putzen" ist ein Ziehen im Bild nur auf dem Pferd Putzen,
@@ -145,11 +145,14 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
       weitergeht; er putzt bzw. streichelt, wo das gewählte Werkzeug bzw. die Hand wirkt, und
       bewirkt sonst nichts; ein Druck auf freier Fläche erzeugt nie einen Strich, auch wenn er
       auf dem Pferd endet; ein Ziehen ab einem Werkzeug-Button bleibt Ziehen des Werkzeugs (Regeln
-      23, 40; Nachweis: `orbit.test.js` und `stable-pointer.test.js` mit `pressKind`,
-      `stable-screen.test.js`).
+      23, 40; Beleg: `orbit.test.js` mit `pressKind`, `stable-screen.test.js` „a press on the horse
+      never turns the view", „a swipe on free space makes no stroke" und „a drag that begins on a
+      tool button stays the drag of the tool").
 - [x] Überwiegend senkrechtes Wischen, ein Druck unter der Mindeststrecke und Antippen freier Fläche
-      bewirken nichts; ein zweiter Finger bewirkt nichts (Regel 40, Grenzfälle; Nachweis:
-      `orbit.test.js`, `stable-screen.test.js`).
+      bewirken nichts; ein zweiter Finger bewirkt nichts (Regel 40, Grenzfälle; Beleg: `orbit.test.js`
+      mit `orbitIntent`, `stable-screen.test.js` „a vertical swipe on free space turns nothing", „a
+      press that stays under the minimum travel" und „a second finger during a swipe that turns the
+      view does nothing").
 - [x] Aus jeder der vier Blickrichtungen und aus 16 Lagen ringsum liegt das ganze Pferd im freien
       Bildbereich, aus jeder Richtung etwa gleich groß (Höhe des Pferdes im Bild 0,8- bis 1,25-fach
       der Nahansicht) und mit der Kamera auf der Höhe der Nahansicht; hinter dem Pferd bleibt die
@@ -162,17 +165,24 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
       `stable-scene.test.js` mit ausgeblendeten Nachbarpferden, Smoke `stable-orbit.spec.js` mit
       Bild der Wandseite).
 - [x] Aus den 16 Lagen ringsum (darunter die vier Blickrichtungen) trifft ein Tipp auf jede dort
-      sichtbare Stelle diese Stelle. Gemessen wie im Spiel, mit Werkzeug und offener Stelle
-      (Umleitung auf offene Stellen aus STA-019): von der Wandseite aus treffen die offenen Beine
-      `legFR` und `legHR` und die offenen Hufe `hoofFR` und `hoofHR` bei mehr als 80 Prozent ihrer
+      sichtbare Stelle diese Stelle. Gemessen wie im Spiel, mit dem Werkzeug und seiner vollen Liste
+      offener Stellen (alle vier Beine bzw. alle vier Hufe offen): von der Wandseite aus treffen die
+      Beine `legFR` und `legHR` und die Hufe `hoofFR` und `hoofHR` bei mehr als 80 Prozent ihrer
       Bildpunkte die richtige Stelle, in allen 8 Boxen (Pferd und Pony); von der Gassenseite aus
-      bleiben die Beine und Hufe der Wandseite wie bisher zu treffen (Regeln 19, 40; Nachweis:
-      `hit-volumes.test.js` mit echtem Pferd aus `orbitShot`, Test „each open far leg and hoof wins
-      its pixels in all 8 boxes", bestehende Tests „the far leg behind the clean near leg").
+      gilt dasselbe für die Beine `legFL` und `legHL` (mehr als 80 Prozent) und für alle vier Hufe
+      (mehr als 75 Prozent, wie in der Nahansicht); die dünne Sichel des abgewandten Beins wird
+      geputzt, sobald das nahe Bein fertig ist (Umleitung aus STA-019; Regeln 19, 40; Beleg:
+      `hit-volumes.test.js` mit echtem Pferd aus `orbitShot`, Tests „from the wall side each far leg
+      and hoof wins its pixels with the full open list of a fresh tool, all 8 boxes" und „from the
+      aisle side the near legs and every hoof win their pixels with the full open list of a fresh
+      tool"; die bestehenden Tests „the far leg behind the clean near leg" bleiben unverändert).
 - [x] Beim Öffnen von „Putzen" steht die Kamera auf der Gassenseite wie in der Nahansicht; „Zurück"
-      bzw. Esc lässt sie aus jeder Lage zurück in die Nahansicht gleiten; nach erneutem Öffnen steht
-      sie wieder auf der Gassenseite; die Lage steht nicht im Spielstand (Regel 40, Grenzfall;
-      Nachweis: `stable-screen.test.js`, Smoke `stable-orbit.spec.js`).
+      bzw. Esc lässt sie aus jeder Lage zurück in die Nahansicht gleiten, ohne dass beim Gleiten
+      Wände ins Bild springen, auch wenn davor ein Gleiten lief; nach erneutem Öffnen steht sie
+      wieder auf der Gassenseite; die Lage steht nicht im Spielstand (Regel 40, Grenzfall; Beleg:
+      `stable-screen.test.js`; `stable-scene.test.js` „keeps the cut and the hidden neighbours while
+      the camera glides back to the aisle" und „retargets a running glide when the yaw is reset in
+      it"; Smoke `stable-orbit.spec.js`, der die Rückkehr im echten Bild zeigt).
 - [x] Herumgehen ändert kein Bedürfnis, spielt kein Geräusch, zeigt keinen Text und keine Reaktion;
       ein gehobener Huf bleibt gehoben, eine laufende Reaktion läuft weiter; ein Wischen zum
       Herumgehen beendet die Spiel-Striche eines Tipps, die Stelle bleibt fertig; ein Tipp auf einen
@@ -193,7 +203,8 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
       bearbeiteten Stelle am nächsten liegt; sonst der Button
       „um das Pferd gehen" mit dem kürzeren Weg zur nächsten offenen Stelle, bei gleich langen Wegen
       der rechte. Nach `toolClean`, `alreadyClean` und allen anderen Reaktionen leuchtet nichts
-      (Regel 41; Nachweis: `orbit.test.js` mit `orbitHint`, `groom.test.js`).
+      (Regel 41; Beleg: `orbit.test.js` mit `orbitHint`, `groom.test.js` „the hint after" mit
+      „takes a hint that still shows away at every other reaction").
 - [x] Die Stall-Tipps nennen beim Putzen das Herumgehen, für Touch (neben dem Pferd wischen oder die
       runden Pfeile) und für Maus und Tastatur (neben dem Pferd ziehen oder Pfeiltasten), DE und EN;
       Wortlaut in der Mini-Spec (Regel 37; Nachweis: `stable-help.test.js`, `i18n/stable.test.js`).
@@ -206,8 +217,11 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
       Schritt `groom-orbit-tail` (Schweif); beide halten die Budgets der Architektur für Dreiecke
       und Draw Calls auf allen drei Stufen ein, und beim Öffnen von „Putzen" und beim Herumgehen
       entsteht kein neues Shader-Programm. Am Tablet zeigt die Messung im Mittel mindestens 50 fps
-      über beide Schritte (Regel 9; Nachweis: `stable-budget.test.js`, `stable-scene.test.js`,
-      Messprotokoll im Anhang der Mini-Spec; ohne Gerät offen für STA-027).
+      über beide Schritte (Regel 9; Beleg: Smoke `stable-harness.spec.js` (Budgets und Programme je
+      Stufe, gleiche Zahl Programme wie bei `groom-2`), `render-harness.test.js` und
+      `render-harness-screen.test.js` (die Schritte in der Tour), `stable-scene.test.js` „keeps the
+      number of shader programs"; Messprotokoll im Anhang der Mini-Spec; die fps am Tablet ohne
+      Gerät offen für STA-027).
 
 ## Links
 
@@ -249,16 +263,22 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
 
 ## Offene Punkte
 
-Entscheidung des Koordinators 2026-12-11 (Empfehlung übernommen, vom User jederzeit änderbar): Die
-Trefferquote der Beine und Hufe wird mit Werkzeug und offener Stelle gemessen, weil das Spiel beides
-immer kennt; `FAR_GROW` bleibt.
+Entscheidung des Koordinators 2026-12-11 (ersetzt die frühere Notiz, die das Kriterium für das Treffen
+auf „mit Werkzeug und einer offenen Stelle" gemessen umdefiniert hatte): Das Kriterium gilt wieder für
+den echten Spielstand, also mit der vollen Liste offener Stellen eines frischen Werkzeugs. Dafür behält
+in `hit-volumes.js` das zuerst getroffene Bein den Strahl im Kern seiner Kapsel (`NEAR_CORE`), sobald
+Werkzeug und offene Stellen bekannt sind; das Bein dahinter gewinnt nur am Rand. Eine bloße
+Kamera-Abhängigkeit der Regel „abgewandtes Bein" (`FAR_GROW`) hat die Messung widerlegt: Sie
+verschlechterte das nahe Bein (siehe Mini-Spec, Anhang). Offene Folge: Das abgewandte Bein (in der
+Gassenseite `legFR`, `legHR`) wird mit voller Liste seltener direkt getroffen (Zahlen im Anhang der
+Mini-Spec); es wird geputzt, sobald das nahe Bein fertig ist. Vom User jederzeit änderbar.
 
 - Leistung am Tablet (mindestens 50 fps im Mittel über beide Schritte `groom-orbit` und
   `groom-orbit-tail`): ohne Gerät nicht gemessen; wird mit STA-027 gemessen. Die Budgets für
   Dreiecke, Draw Calls und Programme prüfen `stable-harness.spec.js` und `stable-scene.test.js`.
 - Abweichungen von der Mini-Spec (Einzelheiten dort unter „Anpassungen bei der Umsetzung"):
   Schnittebene liegt im Pferd (`cutMarginM`) und blendet ein (`cutEngage`); deutscher Text von
-  `toolClean` gekürzt auf die Grenze der Sprechblase; Stall-Tipps sagen „Beim Pflegen"; die Tests
+  `toolClean` gekürzt auf die Grenze der Sprechblase; Stall-Tipps sagen „Beim Bürsten"; die Tests
   der Kamera heißen `orbit-camera.test.js`; Tipp auf einen Dreh-Button während des Gleitens zählt
   von der aktuellen Lage; alle übrigen Materialien tragen eine dauerhaft ausgeschaltete Ebene,
   damit sich die Shader-Programme nicht vermehren.
