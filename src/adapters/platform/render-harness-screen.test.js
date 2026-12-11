@@ -150,6 +150,26 @@ describe('the test page of the stable', () => {
     expect(state.groom.toolsDone).toBe(6);
     expect(state.groom.emoteS).toBeGreaterThan(0);
   }, 120_000);
+
+  it('walks round the horse of box 2: the wall side and the tail, with the cut in effect (STA-031)', async () => {
+    const el = await openHarness();
+    for (const [index, step] of HARNESS_STEPS.slice(0, 14).entries()) {
+      if (index > 0) next();
+      await arrive(el, step);
+    }
+    expect(HARNESS_STEPS.slice(14, 16)).toEqual(['groom-orbit', 'groom-orbit-tail']);
+    next();
+    let { state } = await arrive(el, 'groom-orbit');
+    expect(state.scene.orbit.yaw).toBeCloseTo(Math.PI, 6);
+    expect(state.scene.orbit.cut).toBe(true);
+    next();
+    ({ state } = await arrive(el, 'groom-orbit-tail'));
+    expect(state.scene.orbit.yaw).toBeCloseTo(Math.PI / 2, 6);
+    expect(state.scene.orbit.cut).toBe(true);
+    next();
+    ({ state } = await arrive(el, 'drywalk-2'));
+    expect(state.scene.orbit.cut).toBe(false);
+  }, 120_000);
 });
 
 describe('the page as a whole', () => {
@@ -216,11 +236,11 @@ describe('the runs of the tour (STA-013b)', () => {
   it('dry walk, wash, the drying horse, the free box, the move-in and the whole roster again', async () => {
     const el = await openHarness();
     // the tour up to the runs: step through the first steps without checking them again
-    for (const [index, step] of HARNESS_STEPS.slice(0, 14).entries()) {
+    for (const [index, step] of HARNESS_STEPS.slice(0, 16).entries()) {
       if (index > 0) next();
       await arrive(el, step);
     }
-    const { runs } = { runs: HARNESS_STEPS.slice(14) };
+    const { runs } = { runs: HARNESS_STEPS.slice(16) };
     expect(runs).toEqual(['drywalk-2', 'wash-6', 'dry-6', 'free-8', 'movein-8', 'roster-8']);
 
     // dry walk (STA-029): the follow shot holds in the aisle, the camera goes out to the yard for the

@@ -53,6 +53,8 @@ const STEPS = [
   'unsaddle-3',
   'close-4',
   'groom-2',
+  'groom-orbit',
+  'groom-orbit-tail',
 ];
 const RUN_STEPS = ['drywalk-2', 'wash-6', 'dry-6', 'free-8', 'movein-8', 'roster-8'];
 // "low" keeps the tour of STA-013a (the runs are long); the other levels go through the runs as well
