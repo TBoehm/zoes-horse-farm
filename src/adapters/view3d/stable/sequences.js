@@ -213,7 +213,8 @@ export function createSequences({
 
   function cancelRun(kind, box) {
     takeOff(kind, box);
-    if (run?.box === box) finish(true);
+    // only a tack run of its own box ends here: a way ends through endWalk
+    if (run?.box === box && TACK_KINDS.includes(run.kind)) finish(true);
   }
 
   /** The lead to the gate is at its end (or skipped): the horse and she stay where they are, under no veil. */
@@ -543,6 +544,12 @@ export function createSequences({
       if (kind === 'moveIn') {
         if (!validAppearance(opts?.appearance)) throw new Error('moveIn needs a valid appearance');
       } else if (!horse(box)) throw new Error(`Box ${box} has no horse`);
+      // a piece of gear that still fades in is finished at once when something else starts (the lead to the
+      // gate begins a second after the last piece, while it may still fade in)
+      if (run && TACK_KINDS.includes(run.kind) && run.kind !== kind) {
+        showTack(run, 1);
+        finish(false);
+      }
       if (run) throw new Error('Another sequence is playing');
       dropTail();
       if (!TACK_KINDS.includes(kind)) return playWalk(kind, box, opts ?? {});

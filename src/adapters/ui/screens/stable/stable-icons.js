@@ -250,6 +250,20 @@ const BODIES = {
   back: [line('M15 5 L8 12 L15 19'), line('M8 12 H21')],
   prev: [line('M15 5 L8 12 L15 19'), line('M8 12 H21')],
   next: [line('M9 5 L16 12 L9 19'), line('M16 12 H3')],
+  // getting ready (STA-030): the halter on a head, and a saddle on a blanket with a girth (no red tone)
+  halter: [
+    HEAD,
+    line('M5 18 L7 9 Q9 4 14 4 L17 7 L20 10 L19 13 L15 12 L12 18 Z'),
+    pen('M9 6 L16 12', ORANGE, 2.2),
+    pen('M14 5 L11 15', ORANGE, 2.2),
+    circle(11, 16, 1.7, GOLD),
+  ],
+  saddle: [
+    fill('M3 14 H21 V17 H3 Z', BLUE),
+    fill('M5 14 Q5 8 12 8 Q19 8 19 14 Z', LEATHER),
+    line('M5 14 Q5 8 12 8 Q19 8 19 14 Z'),
+    pen('M12 14 V20', ORANGE, 2),
+  ],
   rideFree: [fill('M3 19 Q12 8 21 19 Z', GREEN), circle(17, 7, 3, GOLD)],
   rideCourse: [line('M5 21 V4'), fill('M5 4 H17 L14 8 L17 12 H5 Z', GREEN), line('M3 21 H21')],
   // the three move-in conditions (a free box): a pole, a rosette and a care brush

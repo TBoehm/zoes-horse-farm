@@ -72,6 +72,17 @@ export function hudPlan({ state, occupied, available = {} }) {
       strip: false,
     };
   }
+  // getting ready and leading out (STA-030, rule 39): like a selection, "back", name and needs; the
+  // buttons of the view (halter and saddle, "Next") are the file's in the strip
+  if (view === 'tackUp' || view === 'leadOut') {
+    return {
+      buttons: [button('back', 'back', 'common.back', 'back')],
+      name: true,
+      needs: true,
+      helpPlace: false,
+      strip: true,
+    };
+  }
   if (view === 'rideChoice') {
     return {
       buttons: [button('back', 'back', 'common.back', 'back')],
@@ -309,7 +320,7 @@ export function createStableHud({ root, onBack, onArrow, onAction }) {
   const fitButtonLabels = () => fitLabels(hud, '.stable-btn-label', { container: '.stable-btn' });
 
   const SLOT_VIEWS = {
-    strip: ['rideChoice', 'selection'],
+    strip: ['rideChoice', 'selection', 'tackUp', 'leadOut'],
     editor: ['editor'],
     text: ['moveIn'],
     tips: ['help'],

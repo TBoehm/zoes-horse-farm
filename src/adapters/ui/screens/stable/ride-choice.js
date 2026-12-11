@@ -1,8 +1,8 @@
-// The choice after "Ride" (STA-021; the fixed interface comes from STA-016a). The screen opens and
-// closes it with the view `rideChoice`, hands it the effect `select` (choose the horse and start
-// saddling) and the effect `leave` with the targets free mode and course selection, and the
-// messages of the screen ({ type: 'lost' | 'restored' | 'reconciled' | 'cancelRun' }, also while
-// closed). The two buttons work at the first tap, also while saddling still runs. "Back" stays
+// The choice after "Ride" (STA-021; the fixed interface comes from STA-016a, changed by STA-030). The
+// screen opens and closes it with the view `rideChoice` and hands it the effect `select` (choose the
+// horse: it stands in its box without gear, rule 28) and the messages of the screen
+// ({ type: 'lost' | 'restored' | 'reconciled' | 'cancelRun' }, also while closed). A button sends the
+// event `ride` with its mode; getting ready (tack-up.js) follows, nothing is put on here. "Back" stays
 // with the HUD of the screen.
 
 const GROUP_LABEL_KEY = 'stable.ride.title';
@@ -11,19 +11,10 @@ const BUTTONS = [
   { id: 'rideCourse', labelKey: 'stable.ride.course', mode: 'course' },
 ];
 
-/** @param {object} deps scene, service, flow, leaveStable(to), app, t (the rest is not used) */
+/** @param {object} deps service, flow, t (the rest is not used) */
 export function createRideChoice(deps) {
   let slot = null; // the place while the choice is open
-  let box = null; // the horse that is being saddled
-  let run = null; // the saddling sequence
   let lost = false; // between the messages `lost` and `restored` the buttons do nothing
-
-  function resetSaddle() {
-    run?.cancel();
-    run = null;
-    if (box !== null) deps.scene.horse(box)?.setTack(0);
-    box = null;
-  }
 
   function tap(mode) {
     if (!lost) deps.flow.send({ type: 'ride', mode });
@@ -40,34 +31,18 @@ export function createRideChoice(deps) {
     },
     close() {
       if (slot === null) return;
-      resetSaddle();
       slot.clear();
       slot.el.removeAttribute('role');
       slot.el.removeAttribute('aria-label');
       slot = null;
     },
+    /** The effect `select`: the horse of the box becomes the chosen one (it stays without gear). */
     select(horseBox) {
       deps.service.selectHorse(horseBox);
-      box = horseBox;
-      try {
-        run = deps.scene.play('saddleUp', horseBox);
-      } catch (error) {
-        console.error('Saddling could not start', error);
-        run = null;
-        deps.scene.horse(horseBox)?.setTack(1);
-      }
-    },
-    leave(to) {
-      resetSaddle();
-      deps.app.services?.rideOrigin?.leftStable();
-      deps.leaveStable(to);
     },
     notify(msg) {
       if (msg.type === 'lost') lost = true;
-      else if (msg.type === 'restored') {
-        lost = false;
-        if (slot !== null && box !== null) deps.scene.horse(box)?.setTack(1);
-      }
+      else if (msg.type === 'restored') lost = false;
     },
     dispose() {
       this.close();

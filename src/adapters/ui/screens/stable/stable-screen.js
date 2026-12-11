@@ -2,7 +2,7 @@
 // stable behind a veil, shows the aisle and the close view, pets per button, edits "Look/Name" and
 // gives the riding ground back on every way out. It holds no rule: the transitions come from
 // application/stable-flow.js, the care from the stable service, the free files of later tickets
-// (selections, ride choice, move-in, tips) are plugged in with a fixed interface.
+// (selections, ride choice, getting ready, move-in, tips) are plugged in with a fixed interface.
 //
 // STA-016b: the hand and the chosen item follow the pointer in the close view, a tap or a drag at
 // the neck and shoulder pets, the frame of the selections (`selections.js`) opens the selection of
@@ -46,6 +46,7 @@ import { createSelection as createFeed } from './selections/feed.js';
 import { createSelection as createGroom } from './selections/groom.js';
 import { createStableHud, layoutViewOf, SELECTIONS } from './stable-hud.js';
 import { createStableHelp } from './stable-help.js';
+import { createTackUp } from './tack-up.js';
 import { stableLayout } from './stable-layout.js';
 import { createPlaces } from './stable-places.js';
 import { gestureRoute, isFoodPress, pickQuery, pointerAction } from './stable-pointer.js';
@@ -208,6 +209,7 @@ export function createStableScreen(ctx, params = {}) {
       open: horse ? presentHorse(horse, availability()).open : [],
     });
     places.show(state.view);
+    files.tackUp.sync();
     files.selections.show(state, layout);
     ghost.hold(state.held);
     if (!symbolShown()) ghost.unfollow();
@@ -216,7 +218,8 @@ export function createStableScreen(ctx, params = {}) {
     // the camera: aisle for the aisle and the steps without a horse in view, close for the rest
     // the tips keep the camera of the view they were opened from (no change behind the veil)
     const shownView = state.view === 'help' ? (state.helpReturn?.view ?? 'help') : state.view;
-    const close = ['close', 'rideChoice', 'editor'].includes(shownView) && horse !== null;
+    const close =
+      ['close', 'rideChoice', 'tackUp', 'leadOut', 'editor'].includes(shownView) && horse !== null;
     scene.setFocus(state.box, close ? 'close' : 'aisle', {
       viewRect: close ? layout.free : undefined,
       immediate: !focusedOnce,
@@ -275,11 +278,16 @@ export function createStableScreen(ctx, params = {}) {
         break;
       case 'leave':
         if (effect.to === 'menu') leaveStable('menu');
-        else files.rideChoice.leave(effect.to);
+        else files.tackUp.leave(effect.to);
         break;
       case 'cancelRun':
-        // the file of the selection that was open
-        if (previous?.selection) files.selections.cancelRun(previous.selection);
+        // the lead to the gate, or the file of the selection that was open
+        if (previous?.view === 'leadOut') files.tackUp.effect(effect);
+        else if (previous?.selection) files.selections.cancelRun(previous.selection);
+        break;
+      case 'tack':
+      case 'untack':
+        files.tackUp.effect(effect);
         break;
       default:
         break;
@@ -303,6 +311,7 @@ export function createStableScreen(ctx, params = {}) {
     if (!files) return;
     files.selections.notify(msg);
     files.rideChoice.notify(msg);
+    files.tackUp.notify(msg);
     files.moveIn.notify(msg);
   }
 
@@ -466,7 +475,8 @@ export function createStableScreen(ctx, params = {}) {
 
   // the symbol of the held item follows the pointer in the close view (not in a run, not under the
   // veil, not after a loss); a finger lifts it off, a mouse or pen hovers
-  const symbolShown = () => inputOn() && state?.view === 'close' && state.run === null;
+  const symbolShown = () =>
+    inputOn() && ((state?.view === 'close' && state.run === null) || state?.view === 'tackUp');
   const followAt = (x, y) => (symbolShown() ? ghost.follow(x, y) : ghost.unfollow());
 
   pointer.on('down', (message) => {
@@ -474,6 +484,7 @@ export function createStableScreen(ctx, params = {}) {
     // a drag that begins on the button of an item chooses the item at once; the click that
     // follows chooses the same item again without effect
     if (message.button !== undefined) send({ type: 'pick', item: message.button });
+    else if (state?.view === 'leadOut') files.tackUp.pictureDown();
     strokeGesture.handle('down', message);
     if (message.button === undefined) {
       ghost.cancel(); // a press in the picture ends a stroke of the game
@@ -535,6 +546,7 @@ export function createStableScreen(ctx, params = {}) {
     const active = engine.scene === scene && !left;
     if (active) scene.update(dt, engine.camera);
     care.update(dt);
+    if (!left) files.tackUp.update(dt);
     ghost.update(dt);
     if (bubble) {
       bubble.remaining -= rawDt;
@@ -586,6 +598,7 @@ export function createStableScreen(ctx, params = {}) {
       ghost,
       leaveStable,
       app,
+      sfx: (name) => services.audio?.sfx[name]?.(),
       inputMode: ctx.inputMode,
       t,
       h,
@@ -602,6 +615,7 @@ export function createStableScreen(ctx, params = {}) {
         slot: hud.slots.strip,
       }),
       rideChoice: createRideChoice(deps),
+      tackUp: createTackUp(deps),
       moveIn: createMoveIn(deps),
       help: createStableHelp({ ...deps, settings }), // the only file that reads the settings
       editor: createAppearanceEditor(deps),
@@ -683,6 +697,8 @@ export function createStableScreen(ctx, params = {}) {
       selection: state.selection,
       held: state.held,
       run: state.run,
+      mode: state.mode,
+      tack: state.tack,
     },
     veil: veilOn,
     switching: engine.sceneState().switching,
@@ -766,6 +782,7 @@ export function createStableScreen(ctx, params = {}) {
       if (files) {
         files.selections.dispose();
         files.rideChoice.dispose();
+        files.tackUp.dispose();
         files.moveIn.dispose();
         files.help.dispose();
         files.editor.dispose();

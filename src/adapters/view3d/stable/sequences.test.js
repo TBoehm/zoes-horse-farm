@@ -1553,3 +1553,32 @@ describe('rideLead, the lead to the gate (STA-030, rules 38 and 39)', () => {
     expect(r.calls('outdoors').map((c) => c.args[0])).toEqual([true]);
   });
 });
+
+describe('a piece of gear that still fades in when the next run starts (STA-030)', () => {
+  it('is finished at once, complete, so the lead to the gate or the other piece can start', async () => {
+    const halter = vi.fn();
+    const horses = new Map([[3, { size: 'horse', setTack: vi.fn(), setLook: vi.fn() }]]);
+    const seq = createSequences({ horse: (b) => horses.get(b) ?? null, halter });
+    const saddle = seq.play('saddleUp', 3, { bridle: false });
+    seq.update(0.3);
+    const next = seq.play('halterOn', 3);
+    expect(horses.get(3).setTack).toHaveBeenLastCalledWith(1, { bridle: false });
+    await expect(saddle.done).resolves.toEqual({ cancelled: false });
+    expect(seq.state.kind).toBe('halterOn');
+    next.cancel();
+  });
+
+  it('does not let a tack run end the run of a way when its stale handle is cancelled', () => {
+    const r = rig({
+      led: true,
+      box: 3,
+      start: closeShot(STABLE_LAYOUT, 3, 'horse', TEST_RECTS[1]),
+    });
+    const tack = r.seq.play('saddleUp', 3, { bridle: false });
+    const lead = r.seq.play('rideLead', 3);
+    expect(r.seq.state.kind).toBe('rideLead');
+    tack.cancel();
+    expect(r.seq.state?.kind).toBe('rideLead');
+    lead.cancel();
+  });
+});
