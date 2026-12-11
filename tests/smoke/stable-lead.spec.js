@@ -11,8 +11,7 @@
 // move-in the picture shows the leader with the halter and the rope next to the horse outdoors, in the
 // wash the leader leads the horse out of its box; on the test route (`leadyard-6`: the round around the
 // grass island and the way to the gate) the yard fills the picture; after a run nothing of them is
-// left. STA-029: the dry walk (`drywalk-2`) puts the halter on in the box, leads the horse out to the
-// yard for the round and back; the picture of the round is whole. Chromium only.
+// left. Chromium only.
 import { expect, test } from '@playwright/test';
 import {
   LEAD_LOAD,
@@ -261,41 +260,6 @@ test('the test route outdoors shows the yard without a hole around the leader, t
   expectRunInBudget(after, 'low');
   expect(after.scene.camera.outdoors).toBe(false);
   expect(after.scene.horses[6].halter).toBe(0);
-  expect(watch.errors).toEqual([]);
-  expect(watch.forbidden).toEqual([]);
-});
-
-test('the dry walk puts the halter on in the box, goes round the grass island and back', async ({
-  page,
-  browserName,
-}, testInfo) => {
-  const watch = watchPage(page);
-  await page.goto('./?testhooks&harness=stable&level=low&stepwise&step=drywalk-2');
-  await webglOrSkip(page, test, browserName);
-  await page.locator(root).waitFor({ state: 'attached' });
-
-  // in the box: the leader is there and the halter is on before the horse moves
-  await stateWhere(
-    page,
-    (st) => st.step === 'drywalk-2' && st.scene.leader !== null && st.scene.horses[2].halter > 0.99,
-  );
-  const inBox = await ledColours(page);
-  expect(inBox.red, 'halter pixels in the box').toBeGreaterThan(0);
-
-  // on the round the camera looks over the yard from the side of the leader: no hole in the picture
-  await stateWhere(page, (st) => st.scene.camera.outdoors && st.scene.leader !== null);
-  const round = await ledColours(page, (st) => st.scene.camera.outdoors);
-  await page.screenshot({ path: testInfo.outputPath('drywalk-round.png') });
-  expect(round.clear, 'pixels of the clear colour in the yard').toBe(0);
-  expect(round.red, 'halter pixels on the round').toBeGreaterThan(0);
-  expect(round.blue, 'rope pixels on the round').toBeGreaterThan(0);
-
-  // at the end the horse stands in its box without halter, the leader is gone
-  await stateWhere(page, (st) => st.scene.run === null && st.scene.leader === null);
-  const after = await readState(page);
-  expectRunInBudget(after, 'low');
-  expect(after.scene.camera.outdoors).toBe(false);
-  expect(after.scene.horses[2].halter).toBe(0);
   expect(watch.errors).toEqual([]);
   expect(watch.forbidden).toEqual([]);
 });

@@ -51,7 +51,7 @@ Files, Tasks) und trägt gemessene Zahlen nur im Anhang „Messwerte" ein.
 9. **Andere Pferde draußen aus.** Solange die Kamera draußen steht (Pose `outdoorShot`), sind alle
    Pferde außer dem geführten unsichtbar (sie stehen in ihren Boxen hinter Wänden und wären nicht zu
    sehen); das hält das Bild draußen weit unter dem Budget.
-10. **Spielwerte** (nur `tuning.js`, `TUNING.stable`): `dryWalkDurationS: 20` (R22, 15–25),
+10. **Spielwerte** (nur `tuning.js`, `TUNING.stable`): `dryWalkDurationS: 25` (R22, 15–30; geändert 2026-12-10),
     `aftercareDurationS: 15` bleibt für das Abspritzen, `rideLeadDurationS: 13` (R39, 10–15),
     `leadStartDelayS: 1` (R39), `leadSkipLockS: 1` (R39: Sperrzeit für den Tipp ins Bild nach dem
     Start des Führens). Gehtempo, Schrittlänge, Kamera-Abstände sind Darstellungswerte
@@ -152,18 +152,19 @@ Regeln für den Außenbereich (reine Tests in `layout.test.js` / `outdoor-plan.t
 
 ## Wege (`walk-path.js`)
 
-- `dryWalkPlan(box, size, { duration })` (STA-029, umgesetzt 2026-12-10, ersetzt den bisherigen
-  Plan): Haltezeit `START_HOLD_S` (1,5 s): Führerin kommt in die Box, Halfter an, dann geht das
-  Pferd. Pferd dreht in der Box nach links zur Tür (eine Rechtsdrehung wären 270°), Bogen nach
-  rechts in die Gasse, Richtung −X. Ab Box 3 erste Blende 0,5 m hinter dem Bogen in der Gasse
-  auf die Lane vor der Runde; Box 1 und 2 gehen die kurze Gasse ohne Blende und bekommen die erste
-  Blende im Hof (x = −1,5). Runde im Uhrzeigersinn um die Insel (gleichmäßiger Bogen mit Anlauf,
-  Reiterin außen), der Winkel wird je Box in [π, 2π] auf die Dauer gelöst (`solveRound`),
-  gedeckelt durch `LEAD_SPEED`/`speedCap` und die Geschwindigkeit der Reiterin außen
-  (`roundSpeedCap`). Zweite Blende von der Runde direkt vor die Box (Pose mit Blick zur Tür),
-  dann Gerade und Drehung hinein, Halfter ab. Die Folge-Kamera drinnen steht auf der Seite der
-  Boxen (`lead` +1). Ergebnis: `plan.duration` = `dryWalkDurationS` ± 0,05 s, wo der Weg es
-  zulässt, sonst die kürzeste mögliche Dauer; immer 15–25 s (Zahlen im Anhang).
+- `dryWalkPlan(box, size)` (STA-029, umgesetzt 2026-12-10, ersetzt den bisherigen Plan; Entscheidung
+  Koordinator 2026-12-10, Empfehlung übernommen, vom User jederzeit änderbar): Haltezeit
+  `START_HOLD_S` (1,5 s): Führerin kommt in die Box, Halfter an, dann geht das Pferd. Pferd dreht
+  in der Box nach links zur Tür (eine Rechtsdrehung wären 270°), Bogen nach rechts in die Gasse,
+  Richtung −X. Ab Box 2 eine Blende in der Gasse bis 1,2 m vor den Eingang; dann hinaus durch den
+  Eingang und auf der Gasse bis zum Kreis, eine ganze Runde im Uhrzeigersinn um die Insel
+  (gleichmäßiger Bogen mit Anlauf, Reiterin außen, `roundSpeedCap`), danach genau eine Blende vor
+  die Tür der Box (Pose mit Blick zur Tür), Gerade und Drehung hinein, Halfter ab. Keine Blende im
+  Hof. Das Pferd geht höchstens 1,5 m/s (`DRY_WALK_SPEED`: die Reiterin holt auf, ihr Schritt ist
+  `TRACK_MAX_SPEED`). Die Folge-Kamera drinnen steht auf der Seite der Boxen (`lead` +1). Es wird
+  nicht auf eine Dauer gelöst: `plan.duration` ist die natürliche Länge, 15–30 s für jede Box und
+  Größe (Zahlen im Anhang). Die Kamera wird bei jeder Blende zurückgesetzt (auch beim Abspritzen:
+  `sequences.js` setzt Blende und Folge der Kamera zurück, wenn das Paar springt).
 - `washPlan` und `moveInPlan` (STA-028): Weg unverändert, dazu Führerin und Halfter-Ereignisse
   (Einzug: Pferd kommt mit Halfter, die Führerin geht vom Eingang der Stallgasse an mit, Halfter in
   der Box ab, dann geht sie durch die Tür hinaus).
@@ -288,7 +289,7 @@ Unit (Vitest, ohne Browser):
 - `stable-flow.test.js` (STA-030): ganze Tabelle oben, Normalform, wirkungslose Ereignisse
   (`place` doppelt, `leadStart` vor beiden Teilen, `skip` außerhalb `leadOut`), kein Einzug in
   `tackUp`/`leadOut`, `leave` erst am Tor.
-- `walk-path.test.js`: je Box 1–8 und Größe: Dauer (R22: 15–25 und nahe 20; R39: 10–15),
+- `walk-path.test.js`: je Box 1–8 und Größe: Dauer (R22: 15–30 und nahe 25; R39: 10–15),
   Stetigkeit (Lage, Tempo, Drehrate wie bisher), Wendungen auf der Stelle nach rechts, Wege in
   `LEAD_FREE`, `outdoors` nur außerhalb, Blende nur ab Box 3, Ende `rideLeadPlan` am Tor.
 - `lead-figure.test.js`: Führerin links an der Schulter (±0,1 m), nie in der Pferde-Hülle, in Box,
@@ -350,7 +351,7 @@ STA-028 (Grundlage, nacheinander):
 Danach parallel (eigene Worktrees, verschiedene Dateien; `walk-path.js` und `sequences.js` ändern
 STA-029 und STA-030 nacheinander, STA-029 zuerst):
 
-- STA-029 (umgesetzt): `dryWalkDurationS`; `dryWalkPlan` neu (TDD); `sequences.test.js`; Dauer im
+- STA-029 (umgesetzt): `dryWalkDurationS` (Richtwert 25 s); `dryWalkPlan` neu (TDD); `sequences.test.js`; Dauer im
   Smoke; Runde draußen im bestehenden Harness-Schritt `drywalk-2` (kein eigener Schritt
   `drywalk-out`, Entscheidung 2026-12-10).
 - STA-030: Spielwerte `rideLeadDurationS`, `leadStartDelayS`, `leadSkipLockS`; `stable-flow.js` (TDD, ganze
@@ -415,10 +416,10 @@ gestreckte Beine); für Zoe am Tablet zu prüfen (Offener Punkt im Ticket).
 Auslauf nach dem Lauf: `tailS` = 1,8 s; er endet sofort bei `play`, `settle` und einem Wechsel der
 Ansicht (`setFocus`).
 
-Trockenführen (STA-029, 2026-12-10, Pferd / Pony, `dryWalkDurationS` = 20): `plan.duration` 20,00 s
-für Box 1 und 3 bis 8 beim Pferd (Rundenwinkel 1,16 π bei Box 1, 1,34 π bei Box 3 bis 8), Box 2
-Pferd 21,18 s (Rundenwinkel am Minimum π, die Gasse bis zum Hof ist am längsten); Pony 20,00 s
-für Box 3 bis 8 (1,19 π), Box 1 20,29 s und Box 2 22,86 s (beide am Minimum π). Erste Blende bei
-6,5 s (Box 3 bis 8, Pferd), zweite bei 15,8 s. Höchstgeschwindigkeit Pferd 1,8 m/s, Pony 1,4 m/s;
-auf der Runde höchstens etwa 1,29 bzw. 1,31 m/s (`roundSpeedCap`, die Reiterin außen geht nie
-schneller als `TRACK_MAX_SPEED`). Eine volle Runde (2π) passt nur bei einer Dauer von etwa 40 s.
+Trockenführen (STA-029, 2026-12-10, ganze Runde, Pferd 1,5 m/s, Pony 1,4 m/s, Blende ab Box 2):
+Pferd Box 1 27,8 s, Box 2 bis 8 je 29,3 s (mit Vorlauf der Haltezeit 1,5 s); Pony Box 1 28,3 s,
+Box 2 bis 8 je 29,8 s. Das Fenster ist 15–30 s, Richtwert 25 (`dryWalkDurationS`). Ein Entwurf mit Rückweg zu Fuß
+(U-Wende auf der Gasse) und ganzer Runde brauchte 36 bis 45 s; deshalb gibt es nach der Runde eine
+Blende vor die Tür. Das Pony in Box 2 liegt nur mit der Blende in der Gasse (ab Box 2) unter 30 s
+(ohne sie 30,7 s). Reiterin an der Schulter: innerhalb von 0,1 m
+nach den ersten 2,5 s draußen (`lead-figure.test.js`).

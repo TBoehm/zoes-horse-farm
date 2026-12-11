@@ -19,7 +19,6 @@ import {
   LEAD_ACCEL,
   LEAD_SPEED,
   MIN_JET_S,
-  NO_CUT_BELOW_LEAD,
   RUN_Z,
   START_HOLD_S,
   TURN_MAX,
@@ -399,41 +398,20 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
   const ALL_BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
   const spins = (plan) => plan.compiled.segments.filter((x) => x.type === 'spin');
 
-  it.each(SIZES)(
-    'takes 15 to 25 seconds for every box of the %s and the tuned time where the way allows',
-    (size) => {
-      const target = TUNING.stable.dryWalkDurationS;
-      expect(target).toBe(20);
+  it('takes 15 to 30 seconds at walking pace for every box, horse and pony, near the guide value (rule 22)', () => {
+    const guide = TUNING.stable.dryWalkDurationS;
+    expect(guide).toBe(25);
+    for (const size of SIZES) {
       for (const box of ALL_BOXES) {
         const plan = dryWalkPlan(box, size);
-        expect(plan.duration, `box ${box}`).toBeGreaterThanOrEqual(15);
-        expect(plan.duration, `box ${box}`).toBeLessThanOrEqual(25);
-        // a half lap is the least of the round: the way out and in of the far boxes is shorter, so it is solved there
-        if (plan.round > Math.PI + 1e-9) {
-          expect(Math.abs(plan.duration - target), `box ${box}`).toBeLessThanOrEqual(0.05);
-        } else {
-          expect(plan.duration, `box ${box}`).toBeGreaterThanOrEqual(target - 0.05);
-        }
-      }
-    },
-  );
-
-  it('takes the tuned time for the boxes that have a veil in the aisle, horse and pony', () => {
-    for (const size of SIZES) {
-      for (const box of ALL_BOXES.filter(dryWalkHasAisleCut)) {
-        expect(Math.abs(dryWalkPlan(box, size).duration - 20), `${size} box ${box}`).toBeLessThan(
-          0.05,
+        expect(plan.duration, `${size} box ${box}`).toBeGreaterThanOrEqual(15);
+        expect(plan.duration, `${size} box ${box}`).toBeLessThanOrEqual(30);
+        expect(Math.abs(plan.duration - guide), `${size} box ${box}`).toBeLessThanOrEqual(5);
+        expect(plan.speedMax, `${size} box ${box}`).toBeLessThanOrEqual(
+          size === 'pony' ? 1.4 : TUNING.speeds.walkMax,
         );
       }
     }
-  });
-
-  it('takes the duration that it is given and keeps it within a whole lap', () => {
-    const longer = dryWalkPlan(5, 'horse', { duration: 21.5 });
-    expect(Math.abs(longer.duration - 21.5)).toBeLessThan(0.05);
-    const long = dryWalkPlan(5, 'horse', { duration: 40 });
-    expect(long.round).toBeCloseTo(2 * Math.PI, 9);
-    expect(long.duration).toBeLessThan(40);
   });
 
   it.each(SIZES)('stands at its place while she puts the halter on, then goes (the %s)', (size) => {
@@ -453,11 +431,10 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
     }
   });
 
-  it('has the veil in the aisle from the third box on and in the yard for the boxes 1 and 2', () => {
-    expect(NO_CUT_BELOW_LEAD).toBe(6);
+  it('has a veil in the aisle from the second box on and exactly one veil on the way back, never one in the yard before the lap', () => {
     expect(ALL_BOXES.map(dryWalkHasAisleCut)).toEqual([
       false,
-      false,
+      true,
       true,
       true,
       true,
@@ -468,50 +445,66 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
     for (const size of SIZES) {
       for (const box of ALL_BOXES) {
         const plan = dryWalkPlan(box, size);
-        expect(plan.cuts).toHaveLength(2);
-        const before = sampleWalk(plan, plan.cuts[0].from);
-        // the first veil starts in the aisle (a box with a veil there) or out in the yard (the boxes 1 and 2)
-        if (dryWalkHasAisleCut(box)) expect(before.x, `box ${box}`).toBeGreaterThan(1);
-        else expect(bodyCentre(before, size).x, `box ${box}`).toBeLessThan(-0.5);
-        expect(plan.cuts[1].from).toBeGreaterThan(plan.cuts[0].to);
-        expect(plan.duration - plan.cuts[1].to).toBeGreaterThan(3);
+        const aisle = dryWalkHasAisleCut(box);
+        expect(plan.cuts, `${size} box ${box}`).toHaveLength(aisle ? 2 : 1);
+        if (aisle) {
+          // the first veil is in the aisle, the pair walks out of the entrance and along the lane after it
+          const before = sampleWalk(plan, plan.cuts[0].from);
+          expect(before.x, `${size} box ${box}`).toBeGreaterThan(1);
+          const landed = sampleWalk(plan, plan.cuts[0].to);
+          expect(landed.x, `${size} box ${box}`).toBeGreaterThan(0);
+          expect(landed.x, `${size} box ${box}`).toBeLessThan(2);
+        }
+        // the only veil of the way back comes after the whole lap and leaves time to walk into the box
+        const last = plan.cuts.at(-1);
+        expect(bodyCentre(sampleWalk(plan, last.from), size).x, `${size} box ${box}`).toBeLessThan(
+          YARD.ring.x + YARD.ring.radius,
+        );
+        expect(plan.duration - last.to).toBeGreaterThan(3);
       }
     }
   });
 
   it.each(SIZES)(
-    'goes round the island to the right, never turns left outdoors and keeps on the round (the %s)',
+    'goes one whole lap round the island to the right, never turns left outdoors and keeps on the round (the %s)',
     (size) => {
       for (const box of ALL_BOXES) {
         const plan = dryWalkPlan(box, size);
-        const [first, second] = plan.cuts;
-        expect(plan.round).toBeGreaterThanOrEqual(Math.PI - 1e-9);
-        expect(plan.round).toBeLessThanOrEqual(2 * Math.PI + 1e-9);
-        // after the veil it stands on the lane in front of the south point of the round, heading west
-        const landed = sampleWalk(plan, first.to);
-        expect(landed.speed).toBe(0);
-        expect(angleGap(landed.heading, -Math.PI / 2)).toBeLessThan(1e-9);
-        expect(landed.z).toBeCloseTo(RUN_Z, 9);
+        const end = plan.cuts.at(-1).from;
+        expect(plan.round).toBeCloseTo(2 * Math.PI, 9);
         let turned = 0;
-        let before = sampleWalk(plan, first.to);
+        let before = null;
         let worst = 0;
-        for (let t = first.to; t <= second.from; t += 1 / 60) {
+        let onRound = 0;
+        for (let t = 0; t <= end; t += 1 / 60) {
           const s = sampleWalk(plan, t);
-          let d = s.heading - before.heading;
-          if (d > Math.PI) d -= 2 * Math.PI;
-          if (d < -Math.PI) d += 2 * Math.PI;
-          expect(d, `box ${box} t ${t.toFixed(2)}`).toBeLessThan(1e-9);
-          turned += d;
+          if (s.x > -0.5 || !outsideVeils(plan, t)) {
+            before = null;
+            continue;
+          }
+          if (before) {
+            let d = s.heading - before.heading;
+            if (d > Math.PI) d -= 2 * Math.PI;
+            if (d < -Math.PI) d += 2 * Math.PI;
+            expect(d, `box ${box} t ${t.toFixed(2)}`).toBeLessThan(1e-9);
+            turned += d;
+          }
           before = s;
           const pivot = {
             x: s.x - Math.sin(s.heading) * pivotBehind(size),
             z: s.z - Math.cos(s.heading) * pivotBehind(size),
           };
           const r = Math.hypot(pivot.x - YARD.ring.x, pivot.z - YARD.ring.z);
-          if (t > first.to + 2.5) worst = Math.max(worst, Math.abs(r - YARD.ring.radius));
+          // the steady circle: after the first and before the last half metre of the curvature ramp
+          if (turned < -0.5 && turned > -(2 * Math.PI - 0.5)) {
+            worst = Math.max(worst, Math.abs(r - YARD.ring.radius));
+            onRound += 1;
+          }
         }
-        expect(-turned, `box ${box}`).toBeGreaterThan(plan.round - 0.05);
-        // the pivot is on the circle of the round (the steady curvature starts a little before it)
+        // one whole lap, not a step more or less, and the pivot goes round on the circle of the ring
+        expect(-turned, `box ${box}`).toBeGreaterThan(2 * Math.PI - 0.05);
+        expect(-turned, `box ${box}`).toBeLessThan(2 * Math.PI + 0.05);
+        expect(onRound, `box ${box}`).toBeGreaterThan(300);
         expect(worst, `box ${box}`).toBeLessThan(0.15);
       }
     },
@@ -595,17 +588,19 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
   );
 
   it.each(SIZES)(
-    'turns away from the leader in front of the door and towards the door out of the box (the %s)',
+    'turns towards the door, i.e. towards the leader, out of the box and into it: a turn away would be 270 degrees in the box (the %s)',
     (size) => {
+      // Rule 38 asks for turns away from the leader "where the way allows". The box lies to the left of
+      // the horse in both directions (it walks west out of it and east into it, the leader at its left
+      // shoulder), so the quarter turns at the door go the short way, to the left, towards her: the other
+      // way is 270 degrees in a box of 3.5 m. On the lane the round goes to the right (tested above).
       for (const box of ALL_BOXES) {
         const plan = dryWalkPlan(box, size);
         const list = spins(plan);
-        // out of the box (the box is too small for the horse to turn the other way: 'where the way allows')
+        expect(list, `box ${box}`).toHaveLength(2);
         expect(list[0].rad, `box ${box}`).toBeCloseTo(Math.PI / 2, 9);
-        // in front of the door of the box after the second veil: to the right, away from her (the veil comes first)
-        const back = plan.cuts.at(-1);
-        expect(list).toHaveLength(2);
-        expect(list[1].t0, `box ${box}`).toBeGreaterThan(back.to);
+        // the second turn comes after the veil, in front of the door (the veil comes first)
+        expect(list[1].t0, `box ${box}`).toBeGreaterThan(plan.cuts.at(-1).to);
         expect(list[1].rad, `box ${box}`).toBeCloseTo(Math.PI / 2, 9);
       }
     },

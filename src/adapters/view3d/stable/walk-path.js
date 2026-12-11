@@ -569,18 +569,17 @@ function intoBox(box, size, cameFrom) {
 /** Seconds that the horse stands at the start: she comes through the door and puts the halter on (rule 38). */
 export const START_HOLD_S = 1.5;
 /** A box whose door is no further than this from the entrance (m, x of its middle) has no veil in the aisle (rule 22). */
-export const NO_CUT_BELOW_LEAD = 6;
-/** A box without a veil in the aisle walks out to this x (m) and has its veil in the yard. */
-const YARD_VEIL_X = -1.5;
+export const NO_CUT_BELOW_LEAD = 5;
 /** A box with a veil in the aisle walks this far on the aisle line before it (m). */
-const AISLE_LEAD_M = 0.5;
-/** After the veil the pair stands on the lane this far (m) before the south point of the ring. */
-const APPROACH_M = 1.0;
+const AISLE_LEAD_M = 0.3;
+/** After the veil in the aisle the pair stands this far inside the entrance (x, m) and walks out of it. */
+const AISLE_EXIT_X = 1.2;
+/** The horse walks the dry walk this fast at most (m/s): she has to catch up with it at the shoulder, her pace is TRACK_MAX_SPEED. */
+const DRY_WALK_SPEED = 1.5;
 /** The curvature of the round takes this long to rise to its steady value (m). */
-const ROUND_RAMP_M = 0.8;
-/** The round is solved between a half and a whole lap (rad). */
-const ROUND_MIN = Math.PI;
-const ROUND_MAX = 2 * Math.PI;
+const ROUND_RAMP_M = 1.2;
+/** The round is one whole lap (rad): "eine Runde" (rule 22). */
+const ROUND = 2 * Math.PI;
 
 /** She walks this far (m) outside her nominal place on the round (leaderTrack keeps more room round the horse). */
 const ROUND_LEADER_ROOM_M = 0.1;
@@ -604,60 +603,49 @@ const ROUND_START_X = (() => {
   return ring.x + centreZ;
 })();
 
-/** Whether the way of the dry walk of a box has its veil in the aisle (rule 22: not for the boxes 1 and 2). */
+/** Whether the way out of the dry walk of a box has a veil in the aisle (rule 22: the way of box 1 is too short for one). */
 export const dryWalkHasAisleCut = (box) => boxLayout(box).center.x > NO_CUT_BELOW_LEAD;
 
 /**
- * The pieces of the dry walk of a box with a round of `round` rad: out of the box and along the aisle (a
- * veil from the third box on, else out of the entrance), a veil to the lane in front of the round, to the
- * right (clockwise seen from above, the leader on the outside) round the island, a veil to the front of
- * the door of the box, in.
+ * The pieces of the dry walk of a box: out of the box and along the aisle (a veil in the aisle from
+ * the third box on), out of the entrance and along the lane, one whole lap to the right (clockwise
+ * seen from above, the leader on the outside) round the island, then the only veil of the way back: it
+ * takes the pair to the front of the door of the box (the way back is the way out), and in.
  */
-function dryWalkPieces(box, size, round) {
+function dryWalkPieces(box, size) {
   const ring = YARD.ring;
   const out = outOfBox(box, size, -1);
   const into = intoBox(box, size, 1);
   const pieces = [{ hold: START_HOLD_S }, ...out.pieces];
-  const toVeil = dryWalkHasAisleCut(box) ? AISLE_LEAD_M : out.arcEnd.x - YARD_VEIL_X;
-  pieces.push({ walk: toVeil, turn: 0 });
-  pieces.push({ cut: { x: ROUND_START_X + APPROACH_M, z: RUN_Z, h: -QUARTER } });
-  pieces.push({ walk: APPROACH_M, turn: 0 });
-  const m = round * ring.radius + ROUND_RAMP_M;
-  pieces.push({ walk: m, turn: -round, ramp: ROUND_RAMP_M, cap: roundSpeedCap(size) });
+  let x = out.arcEnd.x;
+  if (dryWalkHasAisleCut(box)) {
+    pieces.push({ walk: AISLE_LEAD_M, turn: 0 });
+    pieces.push({ cut: { x: AISLE_EXIT_X, z: RUN_Z, h: -QUARTER } });
+    x = AISLE_EXIT_X;
+  }
+  pieces.push({ walk: x - ROUND_START_X, turn: 0 });
+  pieces.push({
+    walk: ROUND * ring.radius + ROUND_RAMP_M,
+    turn: -ROUND,
+    ramp: ROUND_RAMP_M,
+    cap: roundSpeedCap(size),
+  });
   pieces.push({ cut: into.facing }, ...into.finish);
   return { out, pieces };
 }
 
-/** The round (rad) that gives the duration `target` at the speed `vMax`, within [ROUND_MIN, ROUND_MAX] (bisection). */
-function solveRound(box, size, target, vMax) {
-  const first = dryWalkPieces(box, size, ROUND_MIN);
-  const duration = (round) =>
-    compile(dryWalkPieces(box, size, round).pieces, first.out.start, vMax).duration;
-  if (duration(ROUND_MIN) >= target) return ROUND_MIN;
-  if (duration(ROUND_MAX) <= target) return ROUND_MAX;
-  let lo = ROUND_MIN;
-  let hi = ROUND_MAX;
-  for (let i = 0; i < 14; i += 1) {
-    const mid = (lo + hi) / 2;
-    if (duration(mid) < target) lo = mid;
-    else hi = mid;
-  }
-  return (lo + hi) / 2;
-}
-
 /**
  * The plan of the dry walk (STA-029, rule 22): the leader comes through the door and puts the halter on
- * (the horse stands for START_HOLD_S), the pair walks out of the box and along the aisle (a veil from
- * the third box on) and out of the entrance, a veil takes it to the lane in front of the round, it goes
- * round the island to the right, a veil takes it to the front of the door, and the horse goes into its
- * box. The way of the round is solved so that the plan takes `duration` (a half lap at least, a whole lap
- * at most; with a half lap the plan takes longer than `duration` where the way out and in is long).
+ * (the horse stands for START_HOLD_S), the pair walks out of the box, along the aisle (a veil in the
+ * aisle from the third box on), out of the entrance and along the lane, one whole lap to the right round
+ * the island, a veil takes it to the front of the door, and the horse goes into its box. The plan takes
+ * its natural length at walking pace (15 to 30 s for every box, horse and pony; TUNING.stable
+ * .dryWalkDurationS is the guide value).
  */
-export function dryWalkPlan(box, size, { duration = TUNING.stable.dryWalkDurationS } = {}) {
+export function dryWalkPlan(box, size) {
   checkBox(box);
-  const vMax = speedCap(size);
-  const round = solveRound(box, size, duration, vMax);
-  const { out, pieces } = dryWalkPieces(box, size, round);
+  const vMax = Math.min(speedCap(size), DRY_WALK_SPEED);
+  const { out, pieces } = dryWalkPieces(box, size);
   const plan = makePlan('dryWalk', box, size, pieces, out.start, vMax, {
     // the camera of the aisle follows from the side of the boxes (a camera ahead of the pair would
     // stand at the end of the aisle and lose the mouth at the entrance)
@@ -665,7 +653,7 @@ export function dryWalkPlan(box, size, { duration = TUNING.stable.dryWalkDuratio
     startHoldS: START_HOLD_S,
   });
   plan.speedMax = vMax;
-  plan.round = round;
+  plan.round = ROUND;
   return plan;
 }
 

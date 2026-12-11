@@ -239,11 +239,11 @@ test.describe('the box and the after-ride selection on the tablet', () => {
     await openSelection(page, 'afterRide');
     await press(page, 'dryWalk');
     await runIs(page, 'dryWalk');
-    // the run is the walk on the lead path (STA-029): 15 to 25 s of the game clock
+    // the run is the walk on the lead path (STA-029): 15 to 30 s of the game clock
     await page.waitForFunction(() => window.__zhfTest.stable()?.runTime !== null, null, WAIT);
     const { of: seconds } = (await snap(page)).runTime;
     expect(seconds).toBeGreaterThanOrEqual(15);
-    expect(seconds).toBeLessThanOrEqual(25);
+    expect(seconds).toBeLessThanOrEqual(30);
     await reloadIntoClose(page);
     const s = await snap(page);
     expect(s.run).toBeNull();

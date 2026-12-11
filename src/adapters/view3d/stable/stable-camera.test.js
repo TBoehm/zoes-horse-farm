@@ -686,19 +686,14 @@ describe('followShot (the camera that follows a led horse)', () => {
     };
     for (const size of SIZES) {
       for (const box of BOXES) {
-        const plans = [
-          [dryWalkPlan(box, size), (t, plan) => plan.lead],
-          [washPlan(box, size), (t, plan) => plan.lead],
-          [moveInPlan(box, size), () => 1],
-        ];
-        for (const [plan, leadAt] of plans) {
+        const plans = [dryWalkPlan(box, size), washPlan(box, size), moveInPlan(box, size)];
+        for (const plan of plans) {
           for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
             const s = sampleWalk(plan, t);
             if (s.x < 0) continue; // outdoors: the yard camera
             if (plan.cuts.some((c) => t > c.from + 0.1 && t < c.to - 0.1)) continue; // under a veil
-            const lead = leadAt(t, plan);
             const at = bodyCentre(s, size);
-            const pose = followShot(STABLE_LAYOUT, at, size, lead, {
+            const pose = followShot(STABLE_LAYOUT, at, size, plan.lead, {
               pastBoxRow: plan.kind !== 'wash',
             });
             const d = hullDistance(pose, s, size);

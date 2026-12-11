@@ -395,8 +395,6 @@ describe('the dry walk outdoors (STA-029)', () => {
           before = pose.position;
           expect(pose.position.x).toBeGreaterThanOrEqual(YARD_CAMERA.x[0] - 1e-6);
           expect(pose.position.x).toBeLessThanOrEqual(YARD_CAMERA.x[1] + 1e-6);
-          // the pair may leave the picture while the camera still settles on a new place
-          if (t - outdoorsSince < 1) continue;
           seen += 1;
           if (seen % 6 !== 0) continue;
           for (const view of VIEWS) {

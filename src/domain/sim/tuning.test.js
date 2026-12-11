@@ -92,10 +92,10 @@ describe('stable values (STA-001)', () => {
     expect(stable.aftercareDurationS).toBeLessThanOrEqual(15);
   });
 
-  it('the dry walk on the lead path lasts 20 seconds, within 15 to 25 (rule 22, STA-029)', () => {
-    expect(stable.dryWalkDurationS).toBe(20);
+  it('the dry walk on the lead path has the guide value 25 seconds, within 15 to 30 (rule 22, STA-029)', () => {
+    expect(stable.dryWalkDurationS).toBe(25);
     expect(stable.dryWalkDurationS).toBeGreaterThanOrEqual(15);
-    expect(stable.dryWalkDurationS).toBeLessThanOrEqual(25);
+    expect(stable.dryWalkDurationS).toBeLessThanOrEqual(30);
   });
 
   it('the stroke values are finite and positive; one stroke is a share of the shorter screen side', () => {

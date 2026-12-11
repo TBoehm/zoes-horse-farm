@@ -60,7 +60,11 @@ const DOOR_RATE = 0.8;
 const TRACK_DT = 1 / 60;
 /** The fastest that she walks in her track (m/s) and how hard she hurries after her place (1/s). */
 export const TRACK_MAX_SPEED = 1.9;
-const TRACK_PULL = 6;
+const TRACK_PULL = 8;
+/** Her place moves at most this far (m) in one step for the feed forward; a bigger move is a jump of it. */
+const FEED_MAX_M = 0.1;
+/** The feed forward is for a horse that walks (m/s): at rest her place only moves with the share of the door. */
+const FEED_MIN_SPEED = 0.3;
 /** A jump of the horse of more than this (m) in one step is a cut: she goes with it. */
 const CUT_M = 0.3;
 /** A look ahead that lands this far (m) from the horse crosses a veil: the door of the far side does not count. */
@@ -199,6 +203,7 @@ export function leaderTrack(
   let before = null;
   let leg = 0;
   let walkHeading = 0;
+  let lastTarget = null;
   for (let i = 0; i < n; i += 1) {
     const t = Math.min(duration, i * TRACK_DT);
     const sample = sampler(t);
@@ -237,16 +242,30 @@ export function leaderTrack(
       // the horse pushes her aside first; with what is left of her pace she walks towards her place
       // (never into the horse: she shortens her step until the whole move stays at a walking pace)
       const pushed = outOfHorse(pos, sample, size);
+      // her place moves with the horse: she walks that step as well (a feed forward), so that she does
+      // not trail by her pull (speed / TRACK_PULL) but stays at the shoulder; not on her way out and
+      // not over a jump of the place
+      const going = leave && t >= leave.at;
+      const feed =
+        !going &&
+        sample.speed > FEED_MIN_SPEED &&
+        lastTarget &&
+        Math.hypot(target.x - lastTarget.x, target.z - lastTarget.z) < FEED_MAX_M
+          ? { x: target.x - lastTarget.x, z: target.z - lastTarget.z }
+          : { x: 0, z: 0 };
       const dx = target.x - pushed.x;
       const dz = target.z - pushed.z;
       const dist = Math.hypot(dx, dz);
-      const full = Math.min(dist, TRACK_MAX_SPEED * TRACK_DT, dist * TRACK_PULL * TRACK_DT);
+      const sx = feed.x + Math.min(1, TRACK_PULL * TRACK_DT) * dx;
+      const sz = feed.z + Math.min(1, TRACK_PULL * TRACK_DT) * dz;
+      const length = Math.hypot(sx, sz);
+      const full = Math.min(length, TRACK_MAX_SPEED * TRACK_DT, dist + Math.hypot(feed.x, feed.z));
       let next = pushed;
       for (const k of [1, 0.75, 0.5, 0.25, 0]) {
         const step = full * k;
         const free =
-          dist > 1e-9
-            ? { x: pushed.x + (dx / dist) * step, z: pushed.z + (dz / dist) * step }
+          length > 1e-9
+            ? { x: pushed.x + (sx / length) * step, z: pushed.z + (sz / length) * step }
             : pushed;
         next = outOfHorse(free, sample, size);
         if (Math.hypot(next.x - pos.x, next.z - pos.z) <= TRACK_MAX_SPEED * TRACK_DT * 1.04) break;
@@ -254,6 +273,7 @@ export function leaderTrack(
       pos = next;
     }
     before = sample;
+    lastTarget = target;
     xs[i] = pos.x;
     zs[i] = pos.z;
     if (leave && t >= leave.at) {

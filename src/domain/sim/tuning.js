@@ -282,8 +282,9 @@ export const TUNING = {
     strokesPerSpot: 3,
     // the wash lasts this long (s) (R22)
     aftercareDurationS: 15,
-    // the dry walk on the lead path (box, aisle, yard, back) lasts this long (s) (R22: 15 to 25)
-    dryWalkDurationS: 20,
+    // guide value of the dry walk on the lead path (box, aisle, yard, one lap, back) (s) (R22: 15 to 30);
+    // the plan takes its natural length at walking pace, the tests hold it to the window
+    dryWalkDurationS: 25,
     // minimum travel of a stroke as a share of the shorter screen side
     strokeMinTravel: 0.08,
     // duration (s) of a stroke the game performs on tapping; 17 pairs x 3 strokes x 0.45 s = 23 s

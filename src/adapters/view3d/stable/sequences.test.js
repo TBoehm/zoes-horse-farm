@@ -306,7 +306,7 @@ describe('dryWalk (A1, A3, A13, A14, T1)', () => {
     const run = r.seq.play('dryWalk', 3);
     expect(r.seq.playing).toBe(true);
     const took = r.runOut();
-    expect(Math.abs(took - TUNING.stable.dryWalkDurationS)).toBeLessThanOrEqual(FRAME + 1e-9);
+    expect(Math.abs(took - dryWalkPlan(3, 'horse').duration)).toBeLessThanOrEqual(FRAME + 1e-9);
     expect(r.seq.playing).toBe(false);
     expect(r.calls('lead').at(-1).args).toEqual([3, null]);
     await expect(run.done).resolves.toEqual({ cancelled: false });
@@ -459,7 +459,7 @@ describe('dryWalk (A1, A3, A13, A14, T1)', () => {
   });
 
   it('cancel at ten moments: horse at its place, camera on its goal, door and fronts at once (A4)', async () => {
-    const total = TUNING.stable.dryWalkDurationS;
+    const total = dryWalkPlan(3, 'horse').duration;
     for (let k = 0; k < 10; k += 1) {
       const r = rig();
       const run = r.seq.play('dryWalk', 3);
@@ -1141,9 +1141,11 @@ describe('wash with a leader (STA-028)', () => {
       r.seq.play('dryWalk', box);
       r.runOut();
       const sets = r.calls('camera').filter((c) => c.args[0]);
-      const roundAt = plan.cuts[0].to + 1;
-      expect(r.calls('outdoors').some((c) => c.args[0] === true && c.s < roundAt)).toBe(true);
-      const outside = sets.filter((c) => c.s > roundAt && c.s < plan.cuts[1].from - 0.5);
+      // the pair is outdoors from the moment that its middle has left the entrance
+      let outAt = 0;
+      while (bodyCentre(sampleWalk(plan, outAt), 'horse').x > -0.5) outAt += FRAME;
+      expect(r.calls('outdoors').some((c) => c.args[0] === true && c.s < outAt + 0.5)).toBe(true);
+      const outside = sets.filter((c) => c.s > outAt + 2 && c.s < plan.cuts.at(-1).from - 0.5);
       expect(outside.length).toBeGreaterThan(300);
       expect(outside.every((c) => c.args[0].position.x < 0)).toBe(true);
       for (let i = 1; i < sets.length; i += 1) {
