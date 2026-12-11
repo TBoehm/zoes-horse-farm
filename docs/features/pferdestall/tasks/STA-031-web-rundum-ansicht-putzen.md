@@ -181,8 +181,12 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
       Wände ins Bild springen, auch wenn davor ein Gleiten lief; nach erneutem Öffnen steht sie
       wieder auf der Gassenseite; die Lage steht nicht im Spielstand (Regel 40, Grenzfall; Beleg:
       `stable-screen.test.js`; `stable-scene.test.js` „keeps the cut and the hidden neighbours while
-      the camera glides back to the aisle" und „retargets a running glide when the yaw is reset in
-      it"; Smoke `stable-orbit.spec.js`, der die Rückkehr im echten Bild zeigt).
+      the camera glides back to the aisle", „retargets a running glide when the yaw is reset in
+      it", „keeps the side of the horse on a resize at a side view (no jump into the aisle, no
+      chord)", „walks round the horse on the circle back to the aisle side when the view leaves the
+      close view", „does not jump when Back is pressed twice within the glide back (yaw glide, then
+      the aisle)" und „keeps the cut of the left side view when another view is asked for while the
+      cut fades"; Smoke `stable-orbit.spec.js`, der die Rückkehr im echten Bild zeigt).
 - [x] Herumgehen ändert kein Bedürfnis, spielt kein Geräusch, zeigt keinen Text und keine Reaktion;
       ein gehobener Huf bleibt gehoben, eine laufende Reaktion läuft weiter; ein Wischen zum
       Herumgehen beendet die Spiel-Striche eines Tipps, die Stelle bleibt fertig; ein Tipp auf einen

@@ -128,7 +128,7 @@ orbitShot(layout, box, size, viewRect, yaw) -> { position, target } // yaw 0 = c
 cutPlane(pose, box, size, margin) -> { normal, constant } // three.js Plane form
 
 // stable-scene.js
-setOrbit(yaw, { animate = false } = {}) -> boolean // only in the close view of a horse (not while the camera glides to it, not in a run); 0 with animate returns to the nearest whole round
+setOrbit(yaw, { animate = false } = {}) -> boolean // only in the close view of a horse (not in a run); while the camera glides it takes a round yaw (0 with animate: the glide walks back on the circle) or, in the glide of a resize at a side view, any yaw; a side yaw during a glide that flies in from the aisle side returns false (the camera would cross the wall); 0 with animate returns to the nearest whole round
 orbitYaw() -> number
 orbitSpots(box) -> { centre: { x, z } | null, spots: { [spot]: { x, y, z } } } // for the hint
 debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[], turning: boolean }
@@ -157,6 +157,12 @@ debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[], turning: bool
   `orbitShot` (kein Gleiten auf der Sehne, das würde das Pferd durchqueren). Ein `setOrbit` ohne `animate` beendet ein laufendes Gleiten.
 - `setFocus(box, 'close', …)` mit anderem Rechteck (Drehen des Geräts) behält den Winkel;
   `setFocus` mit anderer Box oder `'aisle'` setzt ihn auf 0.
+- Gleiten aus einer Seitenansicht: Die Kamera gleitet nie auf der Sehne (sie läge im Pferd und in der
+  Wand). Verlässt `setFocus` die Nahansicht (andere Box oder `'aisle'`) bei einem Winkel ungleich 0,
+  geht sie zuerst auf dem Kreis (`orbitShot` in jedem Bild, `stopGlideS`, reduziert `GLIDE.reduced`)
+  zur Gassenseite, danach gleitet sie wie sonst; der Schnitt blendet dabei mit dem Winkel aus. Ein
+  neues Rechteck bei einem Seitenwinkel (Drehen des Geräts) gleitet ohne die Klemme auf den Gang
+  (`glidePose`, `corridor: false`), weil beide Lagen auf dem Kreis liegen.
 
 ## Oberfläche
 
@@ -290,8 +296,8 @@ Schritten; fps am Tablet).
   „Bewegung reduzieren" ist die des Kamera-Gleitens (`GLIDE.reduced`).
 - Die Ebene (Aus-Ebene) liegt nur auf den Materialien des Stalls, nicht auf denen der Pferde;
   `renderer.localClippingEnabled` wird beim Entsorgen zurückgesetzt.
-- Treffen der Beine: Ohne die Kern-Regel verlor das nahe Bein mit voller Liste offener Stellen rund
-  die Hälfte seiner Bildpunkte an das Bein dahinter, von beiden Seiten. Eine Regel „abgewandtes Bein
+- Treffen der Beine: Ohne die Kern-Regel verlor das nahe Bein mit voller Liste offener Stellen einen
+  großen Teil seiner Bildpunkte an das Bein dahinter, von beiden Seiten (Zahlen im Anhang). Eine Regel „abgewandtes Bein
   wächst" in Abhängigkeit von der Kamera brachte nichts: Sie machte das nahe Bein schlechter. Darum
   behält in `hit-volumes.js` das zuerst getroffene Bein den Strahl im Kern seiner Kapsel (`NEAR_CORE`),
   wenn Werkzeug und offene Stellen bekannt sind (Hufe ausgenommen); `FAR_GROW` bleibt wie bisher.
@@ -302,7 +308,7 @@ Schritten; fps am Tablet).
 
 ## Anhang: Messwerte (Ergänzung)
 
-Pixelanteile siehe oben. Dreiecke, Draw Calls und Programme der Schritte `groom-orbit` und
+Dreiecke, Draw Calls und Programme der Schritte `groom-orbit` und
 `groom-orbit-tail` prüft `tests/smoke/stable-harness.spec.js` gegen die Budgets je Stufe; fps am Tablet:
 offen für STA-027.
 

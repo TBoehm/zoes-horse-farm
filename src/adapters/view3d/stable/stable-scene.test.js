@@ -2276,6 +2276,93 @@ describe('horses, camera and sequences (STA-013a)', () => {
         expect(stable.debugState().orbit).toMatchObject({ yaw: 0, cut: false, hiddenHorses: [] });
       });
 
+      // frames of a run: the camera position after each update, for the "no jump, never the chord" checks
+      const frames = (stable, camera, seconds) => {
+        const out = [at(camera)];
+        for (let t = 0; t < seconds - 1e-9; t += 1 / 60) {
+          stable.update(1 / 60, camera);
+          out.push(at(camera));
+        }
+        return out;
+      };
+      // a half turn round a horse in stopGlideS is about 1.1 m per frame at its fastest; a teleport is 8 m or more
+      const MAX_FRAME_STEP_M = 1.5;
+      const maxStep = (list) =>
+        Math.max(
+          ...list
+            .slice(1)
+            .map((p, i) => Math.hypot(p.x - list[i].x, p.y - list[i].y, p.z - list[i].z)),
+        );
+      // the camera of a side view is behind the horse (z < 0); the aisle (z 0.5..3.8) is the other side of the wall
+      const staysBehind = (list, limit) => list.every((p) => p.z < limit);
+
+      it('keeps the side of the horse on a resize at a side view (no jump into the aisle, no chord)', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        const start = at(camera);
+        expect(start.z).toBeLessThan(-3);
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[1] });
+        expect(stable.debugState().cameraMoving).toBe(true);
+        const list = frames(stable, camera, 3);
+        expect(maxStep(list)).toBeLessThan(MAX_FRAME_STEP_M);
+        expect(staysBehind(list, 0)).toBe(true);
+        const shot = orbitShot(STABLE_LAYOUT, 2, 'horse', TEST_RECTS[1], Math.PI);
+        expect(near(at(camera), shot.position)).toBe(true);
+      });
+
+      it('walks round the horse on the circle back to the aisle side when the view leaves the close view', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        const centre = horseCentre(2, stable.horse(2).size);
+        const radius = (p) => Math.hypot(p.x - centre.x, p.z - centre.z);
+        const r0 = radius(at(camera));
+        stable.setFocus(2, 'aisle');
+        const arc = frames(stable, camera, 0.55);
+        expect(maxStep(arc)).toBeLessThan(MAX_FRAME_STEP_M);
+        // on the circle the distance to the horse stays (the chord would cut through its middle)
+        for (const p of arc) expect(radius(p)).toBeGreaterThan(r0 * 0.9);
+        const rest = frames(stable, camera, 4);
+        expect(maxStep(rest)).toBeLessThan(MAX_FRAME_STEP_M);
+        arrive(stable, camera);
+        expect(near(at(camera), aisleShot(STABLE_LAYOUT, 2).position)).toBe(true);
+      });
+
+      it('does not jump when Back is pressed twice within the glide back (yaw glide, then the aisle)', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        stable.setOrbit(0, { animate: true }); // the first Back: the whole way round to the aisle side
+        const first = frames(stable, camera, 0.3);
+        stable.setFocus(2, 'aisle'); // the second Back, while the yaw still glides
+        const second = frames(stable, camera, 5);
+        const list = [...first, ...second];
+        expect(maxStep(list)).toBeLessThan(MAX_FRAME_STEP_M);
+        // never from the side straight into the aisle: the camera passes the aisle side of the horse
+        const centre = horseCentre(2, stable.horse(2).size);
+        const nearest = Math.min(...second.map((p) => Math.hypot(p.x - centre.x, p.z - centre.z)));
+        expect(nearest).toBeGreaterThan(1);
+        arrive(stable, camera);
+        expect(near(at(camera), aisleShot(STABLE_LAYOUT, 2).position)).toBe(true);
+      });
+
+      it('keeps the cut of the left side view when another view is asked for while the cut fades', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI / 2);
+        stable.update(1 / 60, camera);
+        stable.setFocus(2, 'aisle');
+        tick(stable, camera, 0.1);
+        expect(stable.debugState().orbit.cut).toBe(true);
+        // a second setFocus (a resize of the aisle view, Back twice) must not drop the hold
+        stable.setFocus(3, 'aisle');
+        stable.update(1 / 60, camera);
+        expect(stable.debugState().orbit.cut).toBe(true);
+        arrive(stable, camera);
+        stable.update(1 / 60, camera);
+        expect(stable.debugState().orbit).toMatchObject({ cut: false, hiddenHorses: [] });
+      });
+
       it('tells the centre of the horse and the middle of each of its 14 spots (the hint)', () => {
         const { stable } = closeUp();
         const { centre, spots } = stable.orbitSpots(2);

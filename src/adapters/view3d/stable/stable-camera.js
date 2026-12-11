@@ -627,7 +627,7 @@ const ZERO = point(0, 0, 0);
  * position and target, starting with the velocity `from.velocity` ({ position, target } in m/s) and
  * ending at rest. The position stays in the corridor. Returns { position, target, velocity }.
  */
-export function glidePose(from, to, t, seconds) {
+export function glidePose(from, to, t, seconds, { corridor = true } = {}) {
   const u = clamp(t, 0, 1);
   const h = hermite(u);
   const v0 = from.velocity ?? { position: ZERO, target: ZERO };
@@ -646,7 +646,7 @@ export function glidePose(from, to, t, seconds) {
   const position = curve('position');
   const target = curve('target');
   return {
-    position: clampToCorridor(position.value),
+    position: corridor ? clampToCorridor(position.value) : position.value,
     target: target.value,
     velocity: { position: position.velocity, target: target.velocity },
   };

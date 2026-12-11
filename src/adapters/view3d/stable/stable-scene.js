@@ -674,6 +674,43 @@ export function createStableScene(
     after = null;
   }
 
+  /** The nearest whole round of a yaw (the aisle side). */
+  const nearestRound = (yaw) => Math.round(yaw / TWO_PI) * TWO_PI;
+  /** True when the camera stands (or turns) away from the aisle side of the close view. */
+  const atSide = (yaw) => Math.abs(yaw - nearestRound(yaw)) > 1e-6;
+
+  /**
+   * The first leg of a glide that starts at a side view: the camera walks round the horse back to the
+   * aisle side on the circle (the pose of `orbitShot` in each frame), never on the chord through the
+   * wall; the glide to its target starts from where it ends. `focus` is the close view that is left.
+   */
+  function arcLeg(focus, yaw) {
+    return {
+      box: focus.box,
+      size: shotSize(focus.box, focus.cameraSize),
+      rect: focus.rect,
+      from: yaw,
+      to: nearestRound(yaw),
+      yaw,
+      t: 0,
+      seconds: reducedMotion() ? GLIDE.reduced : TUNING.stable.orbit.stopGlideS,
+    };
+  }
+
+  function stepArc(step) {
+    const g = cam.glide;
+    const arc = g.arc;
+    arc.t = Math.min(1, arc.t + step / arc.seconds);
+    arc.yaw =
+      arc.t >= 1 ? arc.to : arc.from + (arc.to - arc.from) * (arc.t * arc.t * (3 - 2 * arc.t));
+    const shot = orbitShot(STABLE_LAYOUT, arc.box, arc.size, arc.rect, arc.yaw);
+    cam.pose = { position: shot.position, target: shot.target, velocity: ZERO_VELOCITY };
+    if (arc.t >= 1) {
+      g.arc = null;
+      g.from = { position: shot.position, target: shot.target, velocity: ZERO_VELOCITY };
+    }
+  }
+
   /** The yaw one step on, the pose of the orbit shot, the cut plane and the horses that are left out. */
   function stepOrbit(step) {
     const f = cam.focus;
@@ -687,7 +724,7 @@ export function createStableScene(
     if (!cam.glide) orbit.hold = null;
     const hold = orbit.hold;
     const engage = hold
-      ? cutEngage(hold.yaw) * (1 - cam.glide.t)
+      ? cutEngage(cam.glide.arc ? cam.glide.arc.yaw : hold.yaw) * (1 - cam.glide.t)
       : active
         ? cutEngage(orbit.yaw)
         : 0;
@@ -911,8 +948,12 @@ export function createStableScene(
       // the aisle shot does not depend on the free area, so a resize must not start a glide
       const key = focusKey(mode, box, size, rect);
       if (key === cam.key && !immediate) return;
-      if (mode !== 'close' || cam.focus?.box !== box || cam.focus.mode !== 'close') {
-        const hold = immediate ? null : holdOfCut();
+      const left = cam.focus;
+      const leftYaw = orbit.yaw;
+      let arc = null;
+      if (mode !== 'close' || left?.box !== box || left.mode !== 'close') {
+        const hold = immediate ? null : (orbit.hold ?? holdOfCut());
+        if (!immediate && left?.mode === 'close' && atSide(leftYaw)) arc = arcLeg(left, leftYaw);
         resetOrbit();
         orbit.hold = hold;
       }
@@ -935,11 +976,16 @@ export function createStableScene(
         target: cam.pose.target,
         velocity: cam.pose.velocity ?? ZERO_VELOCITY,
       };
+      // a resize at a side view stays on its circle: the corridor of the aisle does not apply there
+      const free =
+        !arc && mode === 'close' && left?.box === box && left.mode === 'close' && atSide(leftYaw);
       cam.glide = {
         from,
         to,
         t: 0,
         seconds: glideSeconds(from.position.x, box, { reducedMotion: quick }),
+        arc,
+        free,
       };
     },
     /**
@@ -954,10 +1000,20 @@ export function createStableScene(
       const f = cam.focus;
       if (!f || f.mode !== 'close' || walkRunning()) return false;
       if (cam.glide) {
+        const g = cam.glide;
+        const wasYaw = orbit.yaw;
+        const toRound = !atSide(yaw);
+        // a glide that flies in from the aisle side (or another box) cannot take a side view: the
+        // camera would cross the wall on the chord
+        if (!g.free && !toRound) return false;
         const hold = orbit.hold ?? holdOfCut();
         orbit.glide = null;
         orbit.yaw = yaw;
-        cam.glide.to = targetPose(f.box, 'close', f.rect, f.cameraSize);
+        g.to = targetPose(f.box, 'close', f.rect, f.cameraSize);
+        if (g.free && toRound) {
+          if (atSide(wasYaw)) g.arc = arcLeg(f, wasYaw);
+          g.free = false;
+        }
         orbit.hold = hold && cutEngage(orbit.yaw) === 0 ? hold : null;
         return true;
       }
@@ -1132,11 +1188,14 @@ export function createStableScene(
       effects.update(step);
       if (dust.points.visible) dust.update(step);
       if (cam.glide) {
-        cam.glide.t = Math.min(1, cam.glide.t + step / cam.glide.seconds);
-        if (cam.glide.t >= 1) arrive();
+        if (cam.glide.arc) stepArc(step);
         else {
-          const { from, to, t, seconds } = cam.glide;
-          cam.pose = glidePose(from, to, t, seconds);
+          cam.glide.t = Math.min(1, cam.glide.t + step / cam.glide.seconds);
+          if (cam.glide.t >= 1) arrive();
+          else {
+            const { from, to, t, seconds, free } = cam.glide;
+            cam.pose = glidePose(from, to, t, seconds, { corridor: !free });
+          }
         }
       }
       stepOrbit(step);
