@@ -2140,6 +2140,30 @@ describe('horses, camera and sequences (STA-013a)', () => {
         }
       });
 
+      it('puts the off plane on every material of the scene, the horses and the leader included (one program per look)', () => {
+        // the plane count is part of the shader program: horses, leader, rope and the building share
+        // programs only when all of them are drawn with the same count (the budget of a led run)
+        const { stable, camera } = closeUp();
+        const check = () => {
+          let meshes = 0;
+          stable.scene.traverse((o) => {
+            if (!o.isMesh) return;
+            meshes += 1;
+            for (const m of [o.material].flat()) {
+              expect(m.clippingPlanes, o.name || o.uuid).toHaveLength(1);
+            }
+          });
+          return meshes;
+        };
+        expect(check()).toBeGreaterThan(0);
+        // horses that come later and the tier changes bring new materials: the next frame has them too
+        stable.setRoster(roster({}, [1, 2, 3, 4, 5, 6, 7, 8]));
+        expect(check()).toBeGreaterThan(0);
+        stable.setFocus(5, 'close', { viewRect: TEST_RECTS[0], immediate: true });
+        stable.update(1 / 60, camera);
+        expect(check()).toBeGreaterThan(0);
+      });
+
       it('sets localClippingEnabled on the renderer', () => {
         const target = {
           shadowMap: { enabled: true },

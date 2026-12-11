@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TUNING } from '../../../../domain/sim/tuning.js';
 import { createOrbitHint } from './orbit-hint.js';
@@ -74,5 +75,23 @@ describe('createOrbitHint', () => {
 
   it('the ring never takes a tap and is hidden from assistive technology', () => {
     expect(ring().getAttribute('aria-hidden')).toBe('true');
+  });
+});
+
+describe('the look of the hint', () => {
+  const css = readFileSync('src/adapters/ui/styles/stable.css', 'utf8').replace(
+    /\/\*[\s\S]*?\*\//g,
+    '',
+  );
+
+  it('is static: the stable has no running animation in the close view, so the hint has none', () => {
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, selector]) =>
+      /stable-hint|data-hint/.test(selector),
+    );
+    expect(rules.length).toBeGreaterThan(0);
+    for (const [, selector, body] of rules) {
+      expect(body, selector.trim()).not.toMatch(/animation|transition/);
+    }
+    expect(css).not.toMatch(/@keyframes\s+stable-hint/);
   });
 });

@@ -284,40 +284,14 @@
   box-shadow: 0 0 0 3px #fff;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  animation: stable-hint-pulse 0.7s ease-in-out infinite alternate;
 }
 
-/* the turn button that leads to an open spot (STA-031): a ring round the button, not only colour */
+/* the turn button that leads to an open spot (STA-031): a ring round the button, not only colour.
+   Both hints stand still: the close view has no running animation. */
 .stable-btn[data-hint='true'] {
   box-shadow:
     0 0 0 4px var(--c-positive),
     0 0 0 7px #fff;
-  animation: stable-hint-glow 0.7s ease-in-out infinite alternate;
-}
-
-@keyframes stable-hint-glow {
-  from {
-    transform: scale(0.96);
-  }
-  to {
-    transform: scale(1.04);
-  }
-}
-
-@keyframes stable-hint-pulse {
-  from {
-    transform: translate(-50%, -50%) scale(0.92);
-  }
-  to {
-    transform: translate(-50%, -50%) scale(1.06);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stable-hint,
-  .stable-btn[data-hint='true'] {
-    animation: none;
-  }
 }
 
 .stable-ghost {

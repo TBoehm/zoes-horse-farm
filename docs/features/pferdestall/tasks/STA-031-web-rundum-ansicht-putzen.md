@@ -294,3 +294,21 @@ Mini-Spec); es wird geputzt, sobald das nahe Bein fertig ist. Vom User jederzeit
   von der aktuellen Lage; alle übrigen Materialien tragen eine dauerhaft ausgeschaltete Ebene,
   damit sich die Shader-Programme nicht vermehren.
 - Optik (Abnahme durch Zoe am Tablet): Bilder der Wandseite und des Schweifs liegen in der PR.
+- Korrektur nach dem vollen Smoke 2026-12-11 (Befunde außerhalb der eigenen Specs):
+  - Programme im Führlauf (`stable-lead.spec.js`) und im Bild (`stable-harness.spec.js`, `shot`): Die
+    Materialien der Pferde (vom Pferde-Modul gebaut, bei jedem Stufenwechsel neu) trugen keine Ebene,
+    Führer und Seil, die dieselben Programme teilen, schon; die Anzahl der Ebenen ist Teil des
+    Programms, also entstanden zwei Programme mehr. Jetzt tragen auch die Pferde die ausgeschaltete
+    Ebene (nach jedem Setzen des Rosters, in jedem Bild und beim Kompilieren). Das Budget
+    `RUN_PROGRAMS` bleibt unverändert. Test: `stable-scene.test.js` (jedes Material der Szene mit
+    genau einer Ebene, auch nach neuem Roster und Nahansicht).
+  - Größen (`stable-overall.spec.js`, „sizes on tablet/PC"): Die Dreh-Buttons stehen an der Stelle der
+    Pfeil-Buttons und sind laut Kriterium mindestens 44 × 44 Pixel; die alte Erwartung (jeder Button
+    außer Zurück und Pfeilen mindestens 64 × 64) kannte sie nicht und war für diesen Entwurf falsch.
+    Sie zählen jetzt wie die Pfeile zu den kleinen Buttons (`SMALL`); das Layout ist unverändert.
+  - Rundgang (`stable-overall.spec.js`, „visual tour"): Die Lage-Prüfung im Box überspringt Pferde, die
+    der Schnitt absichtlich versteckt (`orbit.hiddenHorses`; ihre Weltbox ist leer). Alle sichtbaren
+    Pferde werden weiter geprüft.
+  - Ruhige Ansicht (`stable.spec.js`, „nothing red, no animation"): Ring und Leuchten des Hinweises
+    pulsieren nicht mehr, sie stehen still (die Nahansicht hat keine laufende Animation). Test:
+    `orbit-hint.test.js` (kein `animation`/`transition`/`@keyframes` am Hinweis).

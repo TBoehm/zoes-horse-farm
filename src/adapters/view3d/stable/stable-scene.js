@@ -389,7 +389,6 @@ export function createStableScene(
   scene.traverse(fixBounds);
   // every other material of the stable gets the off plane too: one clipping setup in the stable, so the
   // materials that look alike keep sharing a shader program (the plane count is part of the program).
-  // The horses are never cut and their materials are not the stable's own: they stay as they are.
   for (const child of scene.children) {
     if (child === horses.group) continue;
     child.traverse((object) => {
@@ -398,6 +397,17 @@ export function createStableScene(
       }
     });
   }
+  // The horses are never cut, but their materials (made by the horse module, new ones with every tier
+  // change or new horse) carry the off plane too: the leader, the rope and the horses are made of the same
+  // material kinds and share their shader programs, which only works with the same plane count.
+  const keepOff = (object) => {
+    if (!object.material) return;
+    for (const material of [object.material].flat()) {
+      if (!material.clippingPlanes) material.clippingPlanes = [offPlane];
+    }
+  };
+  const clipHorses = () => horses.group.traverse(keepOff);
+  clipHorses();
 
   // state of the boxes: what is shown now (tweens) and what it runs to
   const boxes = Array.from({ length: BOX_COUNT }, () => ({
@@ -808,6 +818,7 @@ export function createStableScene(
 
   const compileRoot = {
     traverse(fn) {
+      clipHorses();
       scene.traverseVisible(fn);
       // the leader and her rope are hidden most of the time: their programs are built with the
       // rest, not with the first step outdoors (STA-028)
@@ -939,6 +950,7 @@ export function createStableScene(
         api.setSupplies(box, { hay: t.hay, water: t.water }, { animate });
       });
       horses.apply(targets);
+      clipHorses();
       // the close view follows the animal: another size → another shot, a horse that left → the aisle
       // (a run keeps the camera and looks at the view after it when it ends)
       const f = cam.focus;
@@ -1213,6 +1225,7 @@ export function createStableScene(
       });
       sequences.update(step);
       horses.update(step);
+      clipHorses();
       updateLeader(step);
       effects.update(step);
       if (dust.points.visible) dust.update(step);
