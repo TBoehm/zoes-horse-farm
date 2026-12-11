@@ -116,7 +116,8 @@ function createContextLossControl(app) {
  * move-in; without a scene state it is false. Per horse `open` is the stored list of open needs (the
  * save) and `shown` the needs the screen shows: in release 2 a need whose selection is greyed out
  * is shown as fulfilled (R38 in "Release 2 – reduziertes Verhalten"); `boxes[]` reports the scene,
- * i.e. what is shown. `ghostBusy` is true while the symbol at the pointer performs a stroke.
+ * i.e. what is shown. `ghostBusy` is true while the symbol at the pointer performs a stroke; `orbit` and `hint` (STA-031)
+ * report the walk round the horse and whether its hint shows, and a turn that glides is not settled.
  * `runTime` is the play time of the running sequence (`{ kind, at, of }` in seconds of the game
  * clock, so a slow machine does not change it) or null.
  */
@@ -127,6 +128,7 @@ export function snapshotStable(info, debugState) {
     !info.veil &&
     !info.switching &&
     !debug.cameraMoving &&
+    !debug.orbit?.turning &&
     !debug.runPlaying &&
     !info.careBusy &&
     !info.ghostBusy &&
@@ -164,6 +166,9 @@ export function snapshotStable(info, debugState) {
     runTime: debug?.run ? { kind: debug.run.kind, at: debug.run.s, of: debug.run.seconds } : null,
     settled,
     ghostBusy: Boolean(info.ghostBusy),
+    // the walk round the horse (STA-031): { yaw, cut, hiddenHorses, turning } and whether a hint shows
+    orbit: debug?.orbit ? { ...debug.orbit, hiddenHorses: [...debug.orbit.hiddenHorses] } : null,
+    hint: Boolean(info.hint),
     veil: info.veil,
     switching: info.switching,
     lost: info.lost,

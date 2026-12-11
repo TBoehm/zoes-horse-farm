@@ -63,8 +63,8 @@ describe('stable help content (STA-023)', () => {
   const ids = (rows) => rows.map((r) => r.id);
   const keyLabels = (row) => (row.keys ?? []).flat().map((k) => k.label);
 
-  it('both input types explain the same six topics in order', () => {
-    const topics = ['boxes', 'open', 'items', 'pet', 'ride', 'tackUp'];
+  it('both input types explain the same seven topics in order', () => {
+    const topics = ['boxes', 'open', 'items', 'orbit', 'pet', 'ride', 'tackUp'];
     expect(ids(STABLE_KEYBOARD_ROWS)).toEqual(topics);
     expect(ids(STABLE_TOUCH_ROWS)).toEqual(topics);
   });
@@ -83,6 +83,7 @@ describe('stable help content (STA-023)', () => {
         boxes: ['prev', 'next'],
         open: ['action-box'],
         items: ['hay', 'curry'],
+        orbit: ['orbitLeft', 'orbitRight'],
         pet: ['action-pet'],
         ride: ['action-ride'],
         tackUp: ['halter', 'saddle'],
@@ -94,6 +95,7 @@ describe('stable help content (STA-023)', () => {
     const byId = Object.fromEntries(STABLE_KEYBOARD_ROWS.map((r) => [r.id, r]));
     expect(keyLabels(byId.boxes)).toEqual(['←', '→']);
     expect(keyLabels(byId.open)).toEqual(['Enter']);
+    expect(keyLabels(byId.orbit)).toEqual(['←', '→']);
     for (const row of STABLE_TOUCH_ROWS) expect(row.keys, row.id).toBeUndefined();
   });
 
@@ -110,6 +112,7 @@ describe('stable help content (STA-023)', () => {
       'help.stable.kb.boxes',
       'help.stable.kb.open',
       'help.stable.kb.items',
+      'help.stable.kb.orbit',
       'help.stable.kb.pet',
       'help.stable.ride',
       'help.stable.kb.tackUp',
@@ -118,6 +121,7 @@ describe('stable help content (STA-023)', () => {
       'help.stable.touch.boxes',
       'help.stable.touch.open',
       'help.stable.touch.items',
+      'help.stable.touch.orbit',
       'help.stable.touch.pet',
       'help.stable.ride',
       'help.stable.touch.tackUp',

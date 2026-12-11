@@ -37,6 +37,7 @@
 .stable-fps[hidden],
 .box-sign[hidden],
 .stable-bubble[hidden],
+.stable-hint[hidden],
 .stable-ghost[hidden],
 .stable-veil[hidden],
 .stable-lost[hidden] {
@@ -271,6 +272,26 @@
   box-shadow: 0 4px 12px rgba(40, 25, 10, 0.25);
   transform: translate(-50%, -100%);
   pointer-events: none;
+}
+
+.stable-hint {
+  position: absolute;
+  z-index: 5;
+  width: 64px;
+  height: 64px;
+  border: 5px solid var(--c-positive);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #fff;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* the turn button that leads to an open spot (STA-031): a ring round the button, not only colour.
+   Both hints stand still: the close view has no running animation. */
+.stable-btn[data-hint='true'] {
+  box-shadow:
+    0 0 0 4px var(--c-positive),
+    0 0 0 7px #fff;
 }
 
 .stable-ghost {

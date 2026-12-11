@@ -170,6 +170,9 @@ export const HARNESS_STEPS = Object.freeze([
   'close-4',
   // STA-024: the grooming of the horse in box 2, one tool after the other
   'groom-2',
+  // STA-031: the same horse seen from the wall side and from behind (the cut walls, the other horses)
+  'groom-orbit',
+  'groom-orbit-tail',
   // STA-013b: the runs and the roster around them
   'drywalk-2',
   'wash-6',
@@ -199,6 +202,11 @@ const RUN_STEPS = Object.freeze({
  * ('free': the box has no horse; 'full': the whole example roster) what the roster shows.
  */
 export function stepPlan(step) {
+  if (step === 'groom-orbit' || step === 'groom-orbit-tail') {
+    // the close view of box 2, walked round to the wall side (pi) or the tail (pi / 2)
+    const orbit = step === 'groom-orbit' ? Math.PI : Math.PI / 2;
+    return { box: 2, mode: 'close', saddle: null, run: null, roster: null, orbit };
+  }
   if (step === 'groom-2') {
     return { box: 2, mode: 'close', saddle: null, run: null, roster: null, groom: true };
   }
@@ -540,6 +548,7 @@ export function createStableHarnessScreen(ctx) {
   let estimateMB = 0;
   let groom = null; // { t, shown } while the grooming step runs
   let groomed = false; // the roster still shows a groomed box 2
+  let orbitDone = true; // the walk round the horse of an orbit step has been set
   let groomInfo = null; // { toolsDone, emoteS } of the grooming step, in the state
   let roundLog = [];
   let summaryShownS = 0; // scene seconds that the list of the round has been on the screen
@@ -687,6 +696,8 @@ export function createStableHarnessScreen(ctx) {
         if (plan.run === 'rideLead') stable.play('saddleUp', plan.box, { bridle: false });
         run = stable.play(plan.run, plan.box, { appearance: { size, coat, marking } });
       }
+      if (!plan.orbit && stable.orbitYaw() !== 0) stable.setOrbit(0);
+      orbitDone = !plan.orbit;
       if (plan.groom) {
         groom = { t: 0, shown: 0 };
         groomInfo = { toolsDone: 0, emoteS: 0 };
@@ -765,6 +776,10 @@ export function createStableHarnessScreen(ctx) {
   }
 
   function frame(dt, rawDt) {
+    // an orbit step turns the view as soon as the camera has arrived in the close view
+    if (!orbitDone && stable.debugState({ bounds: false }).cameraMoving === false) {
+      orbitDone = stable.setOrbit(stepPlan(step).orbit);
+    }
     stable.update(dt, engine.camera);
     const fps = fpsMeter.frame(rawDt);
     if (fps !== null) {
@@ -778,7 +793,7 @@ export function createStableHarnessScreen(ctx) {
     }
     // the bounds of the horses are only needed in the written state: not every frame
     const debug = stable.debugState({ bounds: false });
-    const settled = !debug.cameraMoving && !debug.runPlaying && groom === null;
+    const settled = !debug.cameraMoving && !debug.runPlaying && groom === null && orbitDone;
     settledS = settled ? settledS + dt : 0;
     // the values of a step are those of its hold time (the frames while it stands still)
     // (the frame after the read of the world boxes is left out: its length holds that read)
@@ -787,10 +802,16 @@ export function createStableHarnessScreen(ctx) {
     // the frames of a run or of the grooming are the heaviest ones: the follow camera, the water, the wet coat
     else if (debug.runPlaying || groom !== null) {
       runMetrics.add(rawDt, engine.frameInfo());
-      if (debug.runPlaying && typeof engine.gpuMemory === 'function') {
+      if (typeof engine.gpuMemory === 'function') {
         const memory = engine.gpuMemory();
         runPrograms = Math.max(runPrograms, memory.programs - (memory.shadowPrograms ?? 0));
       }
+    }
+    // STA-031: the shader programs while the view is walked round (the cut plane is on the materials
+    // from the start, so there must be no program more than in the other steps)
+    if (orbitDone && stepPlan(step).orbit !== undefined && typeof engine.gpuMemory === 'function') {
+      const memory = engine.gpuMemory();
+      runPrograms = Math.max(runPrograms, memory.programs - (memory.shadowPrograms ?? 0));
     }
     const next = tour.tick(dt, settled);
     if (next) begin(next);

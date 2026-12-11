@@ -104,6 +104,7 @@ describe('stable help: the view of the tips', () => {
       'boxes',
       'open',
       'items',
+      'orbit',
       'pet',
       'ride',
       'tackUp',

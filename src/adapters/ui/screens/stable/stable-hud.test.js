@@ -102,7 +102,7 @@ describe('hudPlan: which buttons each view shows', () => {
     }
   });
 
-  it.each(['feed', 'groom', 'box', 'afterRide'])(
+  it.each(['feed', 'box', 'afterRide'])(
     'close with the open selection %s: only back; name and needs stay, no arrows, no "?"',
     (selection) => {
       const plan = hudPlan({ state: state('close', { selection }), ...ALL });
@@ -176,6 +176,34 @@ describe('hudPlan: which buttons each view shows', () => {
 
   it.each([['aisle'], ['close']])('%s without a selection has no strip', (view) => {
     expect(hudPlan({ state: state(view), ...ALL }).strip).toBe(false);
+  });
+});
+
+describe('hudPlan: the walk round the horse while grooming (STA-031)', () => {
+  const groom = (extra = {}) =>
+    hudPlan({ state: state('close', { selection: 'groom', ...extra }), ...ALL });
+
+  it('an open groom selection shows back and the two turn buttons, never greyed out', () => {
+    const plan = groom();
+    expect(ids(plan)).toEqual(['back', 'orbitLeft', 'orbitRight']);
+    for (const id of ['orbitLeft', 'orbitRight']) {
+      const b = byId(plan, id);
+      expect(b.variant).toBe('arrow');
+      expect(b.disabled).toBe(false);
+      expect(b.icon).toBe(id);
+      expect(b.labelKey).toBe(`stable.${id}`);
+    }
+    expect(plan.strip).toBe(true);
+    expect(plan.helpPlace).toBe(false);
+  });
+
+  it('the other selections and a run show no turn buttons', () => {
+    for (const selection of ['feed', 'box', 'afterRide']) {
+      expect(ids(hudPlan({ state: state('close', { selection }), ...ALL })), selection).toEqual([
+        'back',
+      ]);
+    }
+    expect(ids(groom({ run: { kind: 'wash' } }))).toEqual(['back']);
   });
 });
 
@@ -366,6 +394,33 @@ describe('createStableHud', () => {
       ['action', 'pet'],
       ['action', 'ride'],
     ]);
+  });
+
+  it('the turn buttons of an open groom selection report their direction', () => {
+    const turns = [];
+    const { hud } = makeHud({ onOrbit: (dir) => turns.push(dir) });
+    hud.render({ state: state('close', { selection: 'groom' }), ...ALL, layout: null });
+    expect(visible(hud)).toEqual(['back', 'orbitLeft', 'orbitRight']);
+    const el = (id) => hud.registry.list().find((e) => e.id === id).el;
+    el('orbitLeft').click();
+    el('orbitRight').click();
+    expect(turns).toEqual([-1, 1]);
+    expect(el('orbitLeft').getAttribute('aria-label')).toBe('Turn the horse to the left');
+    hud.render({ state: state('close'), ...ALL, layout: null });
+    expect(visible(hud)).not.toContain('orbitLeft');
+  });
+
+  it('puts the turn buttons on the places of the layout', () => {
+    const { hud } = makeHud();
+    const layout = {
+      back: { x: 8, y: 8, width: 104, height: 44 },
+      orbitLeft: { x: 100, y: 8, width: 44, height: 44 },
+      orbitRight: { x: 150, y: 8, width: 44, height: 44 },
+    };
+    hud.render({ state: state('close', { selection: 'groom' }), ...ALL, layout });
+    const el = (id) => hud.registry.list().find((e) => e.id === id).el;
+    expect(el('orbitLeft').style.left).toBe('100px');
+    expect(el('orbitRight').style.left).toBe('150px');
   });
 
   it('a greyed-out action reports nothing', () => {

@@ -332,6 +332,28 @@ describe('exact item and bubble texts of the selections (STA-018, STA-020)', () 
   });
 });
 
+describe('honest feedback and walking around (STA-031)', () => {
+  it('the three clean bubbles are exact', () => {
+    expect(strings.de['stable.bubble.spotClean']).toBe('Hier ist es schon sauber');
+    expect(strings.en['stable.bubble.spotClean']).toBe('This spot is already clean');
+    expect(strings.de['stable.bubble.toolClean']).toBe('Alles fertig mit diesem Werkzeug');
+    expect(strings.en['stable.bubble.toolClean']).toBe('All done with this tool');
+    expect(strings.de['stable.bubble.alreadyClean']).toBe('Hier ist alles sauber');
+    expect(strings.en['stable.bubble.alreadyClean']).toBe('All clean here');
+  });
+
+  it('the orbit buttons and tips are exact in both languages', () => {
+    expect(strings.de['stable.orbitLeft']).toBe('Pferd nach links drehen');
+    expect(strings.de['stable.orbitRight']).toBe('Pferd nach rechts drehen');
+    expect(strings.en['stable.orbitLeft']).toBe('Turn the horse to the left');
+    expect(strings.en['stable.orbitRight']).toBe('Turn the horse to the right');
+    expect(strings.de['help.stable.touch.orbit']).toMatch(/wischen.*runden Pfeile/);
+    expect(strings.de['help.stable.kb.orbit']).toMatch(/ziehen.*Pfeiltasten/);
+    expect(strings.en['help.stable.touch.orbit']).toMatch(/swipe.*round arrows/);
+    expect(strings.en['help.stable.kb.orbit']).toMatch(/drag.*arrow keys/);
+  });
+});
+
 describe('what the stable does not show (STA-024 N1, N3, N4)', () => {
   const SRC = new URL('../../../', import.meta.url);
   /** The sources of the app (no tests) with their path below `src/`. */

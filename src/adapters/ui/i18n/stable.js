@@ -21,6 +21,9 @@ export default {
     'stable.nextBox': 'Nächste Box',
     'stable.prevHorse': 'Voriges Pferd',
     'stable.nextHorse': 'Nächstes Pferd',
+    // STA-031: walking around the horse while grooming (the picture turns, the horse stands)
+    'stable.orbitLeft': 'Pferd nach links drehen',
+    'stable.orbitRight': 'Pferd nach rechts drehen',
     'stable.free.course': 'Parcours {n} schaffen',
     'stable.free.badges': '{n} Auszeichnungen sammeln',
     'stable.free.cared': '{n} Pferde versorgen',
@@ -49,6 +52,8 @@ export default {
     'stable.bubble.dirtFalls': 'Der Staub fliegt',
     'stable.bubble.spotDone': 'Hier glänzt es schon',
     'stable.bubble.toolDone': 'Das Fell glänzt',
+    'stable.bubble.spotClean': 'Hier ist es schon sauber',
+    'stable.bubble.toolClean': 'Alles fertig mit diesem Werkzeug',
     'stable.bubble.alreadyClean': 'Hier ist alles sauber',
     'stable.bubble.mucked': 'Frisch ausgemistet',
     'stable.bubble.bedded': 'Frisches Stroh',
@@ -130,6 +135,10 @@ export default {
       'Mit dem Finger zum Pferd, zur Tränke oder in die Box ziehen. Oder antippen, dann die Stelle antippen',
     'help.stable.touch.pet':
       'Mit dem Finger über Hals und Schulter streichen oder dort tippen. Oder Button „Streicheln“',
+    'help.stable.touch.orbit':
+      'Beim Bürsten: neben dem Pferd wischen oder die runden Pfeile – so siehst du es von allen Seiten',
+    'help.stable.kb.orbit':
+      'Beim Bürsten: neben dem Pferd ziehen oder Pfeiltasten – um das Pferd gehen',
     'help.stable.ride': 'Button „Reiten“, dann „Freier Modus“ oder „Parcours“',
     'help.stable.kb.tackUp':
       'Reiten: Halfter und Sattel mit der Maus zum Pferd ziehen oder anklicken, dann führt ihr zum Reitplatz',
@@ -157,6 +166,9 @@ export default {
     'stable.nextBox': 'Next box',
     'stable.prevHorse': 'Previous horse',
     'stable.nextHorse': 'Next horse',
+    // STA-031: walking around the horse while grooming (the picture turns, the horse stands)
+    'stable.orbitLeft': 'Turn the horse to the left',
+    'stable.orbitRight': 'Turn the horse to the right',
     'stable.free.course': 'Finish course {n}',
     'stable.free.badges': 'Collect {n} badges',
     'stable.free.cared': 'Care for {n} horses',
@@ -185,6 +197,8 @@ export default {
     'stable.bubble.dirtFalls': 'The dust flies',
     'stable.bubble.spotDone': 'Shiny here already',
     'stable.bubble.toolDone': 'The coat shines',
+    'stable.bubble.spotClean': 'This spot is already clean',
+    'stable.bubble.toolClean': 'All done with this tool',
     'stable.bubble.alreadyClean': 'All clean here',
     'stable.bubble.mucked': 'Freshly mucked out',
     'stable.bubble.bedded': 'Fresh straw',
@@ -267,6 +281,10 @@ export default {
       'Drag with your finger to the horse, the water or into the box. Or tap, then tap the spot',
     'help.stable.touch.pet':
       'Stroke neck and shoulder with your finger or tap there. Or the button "Pet"',
+    'help.stable.touch.orbit':
+      'When brushing: swipe beside the horse or use the round arrows to see it from all sides',
+    'help.stable.kb.orbit':
+      'When brushing: drag beside the horse or use the arrow keys to walk around it',
     'help.stable.ride': 'Button "Ride", then "Free Riding" or "Courses"',
     'help.stable.kb.tackUp':
       'Riding: drag the halter and the saddle to the horse with the mouse or click them, then you lead it to the arena',

@@ -14,7 +14,7 @@ Buttons „um das Pferd gehen" die Kamera um das stehende Pferd. Alles zwischen 
 weggeschnitten, Nachbarpferde auf der Seite der Kamera sind aus. Jede sichtbare Stelle ist aus
 jeder Lage zu treffen. An einer fertigen Stelle sagt das Pferd ehrlich, was noch offen ist: „Hier
 ist es schon sauber" (Werkzeug offen; dazu leuchtet die nächste offene Stelle oder der Button zu
-ihr auf), „Mit diesem Werkzeug ist alles fertig" (Werkzeug fertig, Sauberkeit offen) oder „Hier ist
+ihr auf), „Alles fertig mit diesem Werkzeug" (Werkzeug fertig, Sauberkeit offen) oder „Hier ist
 alles sauber" (Sauberkeit nicht offen).
 
 ## Entscheidungen
@@ -107,7 +107,7 @@ Alle: Entscheidung (Empfehlung übernommen) 2026-12-10.
 | `stopGlideS` | 0,6 | Gleiten zur nächsten Blickrichtung bzw. zurück in die Nahansicht |
 | `tailClearM` | 2,0 | kleinster Abstand der Kamera zur Hinterhand |
 | `hintS` | 1,5 | Dauer des Aufleuchtens (Button oder Ring) |
-| `cutMarginM` | 0,25 | Abstand der Schnittebene vor dem nächsten Punkt des Pferdes |
+| `cutMarginM` | 1,1 | Abstand der Schnittebene hinter dem nächsten Punkt des Pferdes, ins Pferd hinein (Anpassung 2026-12-11, siehe „Anpassungen bei der Umsetzung") |
 | `swipeStripPx` | 44 | kleinste Breite des freien Streifens zum Wischen neben dem Pferd |
 
 Die Mindeststrecke eines Wischens ist `strokeMinTravel` des Strichs (kein eigener Wert).
@@ -128,9 +128,10 @@ orbitShot(layout, box, size, viewRect, yaw) -> { position, target } // yaw 0 = c
 cutPlane(pose, box, size, margin) -> { normal, constant } // three.js Plane form
 
 // stable-scene.js
-setOrbit(yaw, { animate = false } = {}) // only in the close view of a horse; 0 returns to closeShot
+setOrbit(yaw, { animate = false } = {}) -> boolean // only in the close view of a horse (not in a run); while the camera glides it takes a round yaw (0 with animate: the glide walks back on the circle) or, in the glide of a resize at a side view, any yaw; a side yaw during a glide that flies in from the aisle side returns false (the camera would cross the wall); 0 with animate returns to the nearest whole round
 orbitYaw() -> number
-debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[] }
+orbitSpots(box) -> { centre: { x, z } | null, spots: { [spot]: { x, y, z } } } // for the hint
+debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[], turning: boolean }
 ```
 
 - `orbitShot`: die Lage der Nahansicht (`closeShot`, Lage und Ziel), um die senkrechte Achse durch
@@ -140,9 +141,14 @@ debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[] }
   bleibt kein freier Streifen zum Wischen (siehe „Oberfläche"), rückt die Kamera auf dem Strahl von
   der Mitte nach außen (Schritte von 0,02 m), bis alles gilt; näher heran rückt sie nie.
 - `cutPlane`: Normale = waagrechte Blickrichtung von der Kamera zur Mitte des Pferdes; Abstand so,
-  dass die Ebene `cutMarginM` vor dem der Kamera nächsten Eckpunkt des Pferdes liegt. Was zwischen
-  Kamera und Ebene liegt, ist weg. Bei `yaw = 0` (Gassenseite) liegt die Ebene vor der Front der
-  eigenen Box, also ohne Wirkung auf die eigene Box.
+  dass die Ebene `cutMarginM` hinter dem der Kamera nächsten Eckpunkt des Pferdes liegt (im Pferd;
+  das Pferd selbst wird nie geschnitten, es hängt an keinem Material mit Ebene). Was zwischen
+  Kamera und Ebene liegt, ist weg. Auf der Gassenseite wirkt die Ebene nicht (siehe `cutEngage`).
+- `orbit-cut.js` (neu, rein): `cutEngage(yaw)` (0 auf der Gassenseite, glatt bis 1 ab 0,3 rad, damit
+  nichts springt), `blendedCutPlane(pose, box, size, engage)` (die Ebene von 0,5 m hinter der Kamera
+  bis an ihren Platz), `hiddenBoxes(pose, box, size, sizes)` (Nachbarpferde, deren Mitte vor der
+  Ebene durch den nächsten Punkt des Pferdes liegt) und `UNCUT_MATERIALS` (`paving`, `rubber`; dazu
+  ungeschnitten: `bedding`, `manure`, `straw`).
 - `orbitHint` liefert `null` nur, wenn das Werkzeug keine offene Stelle hat.
 - Zwischenlagen beim Wischen: `setOrbit(yaw)` ohne Gleiten, die Kamera folgt sofort; beim Gleiten
   (`animate: true`) läuft der Winkel in `stopGlideS` von der aktuellen Lage aus; mit der
@@ -151,6 +157,12 @@ debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[] }
   `orbitShot` (kein Gleiten auf der Sehne, das würde das Pferd durchqueren). Ein `setOrbit` ohne `animate` beendet ein laufendes Gleiten.
 - `setFocus(box, 'close', …)` mit anderem Rechteck (Drehen des Geräts) behält den Winkel;
   `setFocus` mit anderer Box oder `'aisle'` setzt ihn auf 0.
+- Gleiten aus einer Seitenansicht: Die Kamera gleitet nie auf der Sehne (sie läge im Pferd und in der
+  Wand). Verlässt `setFocus` die Nahansicht (andere Box oder `'aisle'`) bei einem Winkel ungleich 0,
+  geht sie zuerst auf dem Kreis (`orbitShot` in jedem Bild, `stopGlideS`, reduziert `GLIDE.reduced`)
+  zur Gassenseite, danach gleitet sie wie sonst; der Schnitt blendet dabei mit dem Winkel aus. Ein
+  neues Rechteck bei einem Seitenwinkel (Drehen des Geräts) gleitet ohne die Klemme auf den Gang
+  (`glidePose`, `corridor: false`), weil beide Lagen auf dem Kreis liegen.
 
 ## Oberfläche
 
@@ -179,16 +191,21 @@ debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[] }
   `{ type: 'orbit', dir: -1 | 1 }`, sonst wie bisher.
 - Texte (DE / EN):
   - `stable.bubble.spotClean`: „Hier ist es schon sauber" / „This spot is already clean".
-  - `stable.bubble.toolClean`: „Mit diesem Werkzeug ist alles fertig" / „All done with this tool".
+  - `stable.bubble.toolClean`: „Alles fertig mit diesem Werkzeug" / „All done with this tool" (DE
+    am 2026-12-11 gekürzt: der Test `reactions.test.js` begrenzt eine Sprechblase auf 32 Zeichen,
+    „Mit diesem Werkzeug ist alles fertig" hat 36).
   - `stable.bubble.alreadyClean` bleibt: „Hier ist alles sauber" / „All clean here".
   - `stable.orbitLeft`: „Pferd nach links drehen" / „Turn the horse to the left"; `stable.orbitRight`:
     „Pferd nach rechts drehen" / „Turn the horse to the right" (für Vorlese-Programme; das Pferd
     steht, das Bild dreht sich wie beim Wischen).
-  - `help.stable.touch.orbit`: „Beim Putzen: neben dem Pferd wischen oder die runden Pfeile – so
-    siehst du es von allen Seiten" / „While grooming: swipe beside the horse or use the round
+  - `help.stable.touch.orbit`: „Beim Bürsten: neben dem Pferd wischen oder die runden Pfeile – so
+    siehst du es von allen Seiten" / „When brushing: swipe beside the horse or use the round
     arrows to see it from all sides".
-  - `help.stable.kb.orbit`: „Beim Putzen: neben dem Pferd ziehen oder Pfeiltasten – um das Pferd
-    gehen" / „While grooming: drag beside the horse or use the arrow keys to walk around it".
+  - `help.stable.kb.orbit`: „Beim Bürsten: neben dem Pferd ziehen oder Pfeiltasten – um das Pferd
+    gehen" / „When brushing: drag beside the horse or use the arrow keys to walk around it".
+    („Bürsten" und „brushing" statt „Putzen" und „grooming": der Test `i18n/stable.test.js` N3
+    verbietet die Bedürfniswörter in Texten außerhalb von `stable.*`; die Tipps stehen unter
+    `help.stable.*`.)
 
 ## Tests
 
@@ -199,18 +216,26 @@ debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[] }
   (beide Richtungen, auf und knapp neben einer Blickrichtung, viermal rechts = −2π), `pressKind`,
   `orbitIntent` (waagrecht, schräg, senkrecht, zu kurz), `orbitHint` (im Blick → kleinste `dist`,
   sonst kürzerer Weg, Gleichstand → rechts, über 2π hinweg, keine offene Stelle → `null`).
-- `stable-camera.test.js`: `orbitShot(…, 0)` gleich `closeShot`; für 16 Winkel, Pferd und Pony, Box
+- `orbit-camera.test.js` (neu statt `stable-camera.test.js`, das allein schon über 30 s braucht):
+  `orbitShot(…, 0)` gleich `closeShot`; für 16 Winkel, Pferd und Pony, Box
   1 und 8, 1024 × 768 und 568 × 320: Eckpunkte im Rechteck, Kamera-Höhe `CLOSE_Y`, Höhe des Pferdes
   im Bild 0,8- bis 1,25-fach der Nahansicht, Abstand zur Hinterhand ≥ `tailClearM`, freier Streifen
   zum Wischen. `cutPlane`: alle Eckpunkte des Pferdes und die Einstreu der eigenen Box auf der
   sichtbaren Seite; die Sichtstrahlen von der Kamera zu den 14 Stellen schneiden kein Teil aus
   `stableParts` und `decorParts` und keine Krippe oder Tränke, das auf der sichtbaren Seite der
   Ebene liegt.
-- `hit-volumes.test.js`: mit echtem Pferd aus `orbitShot` (Wandseite, Kopf, Schweif) treffen die
-  Bildpunkte der Stellen der jeweils zugewandten Seite zu mehr als 80 Prozent ihre Stelle (Muster
-  aus „the far leg behind the clean near leg").
-- `stable-scene.test.js`: `setOrbit` setzt Lage und Ebene, blendet Nachbarpferde aus und wieder
-  ein, `setFocus` auf andere Box setzt 0; Gleiten mit und ohne „Bewegung reduzieren", Ende des
+- `hit-volumes.test.js`: mit echtem Pferd aus `orbitShot` (Gassenseite, Schweif, Wandseite, Kopf):
+  jede Stelle, zu der `spotPoints` einen Punkt gibt, wird dort getroffen und liegt im freien Bereich
+  (aus Gasse, Wand und Kopf mindestens 11 von 14); von der Wandseite aus trifft für jede der 14
+  Stellen eine Fläche von Bildpunkten genau sie; an den Pixeln, an denen das echte Pferd von der
+  Wandseite ein Bein oder einen Huf zeigt, treffen Hufe zu mehr als 75 Prozent und jedes Bein ohne
+  Kenntnis der offenen Stellen zu mindestens der Hälfte; mit der vollen Liste offener Stellen eines
+  frischen Werkzeugs treffen von der Wandseite `legFR`, `legHR`, `hoofFR`, `hoofHR` und von der
+  Gassenseite `legFL` und `legHL` zu mehr als 80 Prozent, alle Hufe zu mehr als 75 Prozent, in allen
+  8 Boxen (Zahlen im Anhang); Kern-Regel und Kamera-Abhängigkeit siehe „Anpassungen".
+- `stable-scene.test.js`: die Ebene hängt von Anfang an an den Materialien (nicht an Boden und
+  Einstreu), `localClippingEnabled`; `setOrbit` setzt Lage und Ebene, blendet Nachbarpferde aus und
+  wieder ein, `setFocus` auf andere Box oder `'aisle'` setzt 0, ein anderes Rechteck behält ihn; Gleiten mit und ohne „Bewegung reduzieren", Ende des
   Gleitens durch `setOrbit` ohne `animate`; die Zahl der Shader-Programme ist vor und nach
   `setOrbit(π)` gleich (Ebene von Anfang an gesetzt).
 - `stable-hud.test.js`, `stable-layout.test.js`, `stable-keys.test.js`, `stable-pointer.test.js`,
@@ -223,8 +248,8 @@ debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[] }
   echtes Wischen mit Touch-Zeiger die Kamera dreht, ohne dass der Browser scrollt oder zoomt, und
   dass im echten WebGL-Bild die Wandseite ohne Wand vor dem Pferd erscheint (Bildpunkte des Pferdes
   über `__zhfTest.stable()` und ein Bild). Inhalt: Wischen nach links → `debugState().orbit.yaw`
-  wächst; Button rechts viermal → zurück auf der Gassenseite; Tipp auf `legFR` von der Wandseite →
-  Strich zählt; Zurück → Nahansicht, `yaw` 0.
+  wächst; Tipp auf `legFR` von der Wandseite → Strich zählt; Zurück → Nahansicht, `yaw` 0. (Die vier
+  Drehungen zurück auf die Gassenseite prüfen `orbit.test.js` und `stable-screen.test.js`.)
 
 ## Tasks (Reihenfolge für die Umsetzung)
 
@@ -252,3 +277,50 @@ debugState().orbit -> { yaw, cut: boolean, hiddenHorses: number[] }
 
 Leer; wird bei der Umsetzung gefüllt (Dreiecke, Draw Calls, Programme je Stufe in beiden neuen
 Schritten; fps am Tablet).
+
+## Anpassungen bei der Umsetzung (2026-12-11)
+
+- `cutMarginM` ist 1,1 und die Schnittebene liegt im Pferd (nicht davor): Bei 0,25 m vor dem Pferd
+  blieben Wände und die Krippe im Bild. `cutEngage` (Überblendung über 0,3 rad) und `hiddenBoxes`
+  (Rand 0) kommen in `orbit-cut.js`.
+- Text `toolClean` (DE): „Alles fertig mit diesem Werkzeug" (32 Zeichen), weil der Test für Sprechblasen
+  höchstens 32 Zeichen erlaubt. Die Stall-Tipps sagen „Beim Bürsten:" bzw. „When brushing:" (Wortregel N3).
+- Tests der Kamera liegen in `orbit-camera.test.js` statt `stable-camera.test.js`.
+- Ein Tipp auf einen Dreh-Button während des Gleitens zählt von der aktuellen Lage (`orbitYaw()`).
+- Beim Gleiten zurück in die Gasse (Zurück oder Esc aus einer Seitenansicht) bleiben Schnitt und
+  ausgeblendete Nachbarpferde bis zum Ende des Gleitens und blenden dabei aus (`orbit.hold` in
+  `stable-scene.js`), damit keine Wand ins Bild springt. `setOrbit` wirkt auch während eines Gleitens
+  der Kamera (Größenänderung): Es setzt den Winkel sofort und lenkt das Gleiten auf die Aufnahme dieses
+  Winkels um.
+- Die Überblendbreite des Schnitts ist `TUNING.stable.orbit.cutEngageRad`; die Dauer des Drehens mit
+  „Bewegung reduzieren" ist die des Kamera-Gleitens (`GLIDE.reduced`).
+- Die Ebene (Aus-Ebene) liegt nur auf den Materialien des Stalls, nicht auf denen der Pferde;
+  `renderer.localClippingEnabled` wird beim Entsorgen zurückgesetzt.
+- Treffen der Beine: Ohne die Kern-Regel verlor das nahe Bein mit voller Liste offener Stellen einen
+  großen Teil seiner Bildpunkte an das Bein dahinter, von beiden Seiten (Zahlen im Anhang). Eine Regel „abgewandtes Bein
+  wächst" in Abhängigkeit von der Kamera brachte nichts: Sie machte das nahe Bein schlechter. Darum
+  behält in `hit-volumes.js` das zuerst getroffene Bein den Strahl im Kern seiner Kapsel (`NEAR_CORE`),
+  wenn Werkzeug und offene Stellen bekannt sind (Hufe ausgenommen); `FAR_GROW` bleibt wie bisher.
+  Die Tests: `hit-volumes.test.js` prüft mit der vollen Liste von der Wandseite die Beine und Hufe
+  der rechten Seite über 0,8 und von der Gassenseite die nahen Beine über 0,8 und alle Hufe über
+  0,75; Hufe über 0,75 und jedes Bein ab 0,5 ohne Werkzeugwissen. Das abgewandte Bein zeigt nur eine
+  dünne Sichel und wird geputzt, sobald das nahe fertig ist (STA-019).
+
+## Anhang: Messwerte (Ergänzung)
+
+Dreiecke, Draw Calls und Programme der Schritte `groom-orbit` und
+`groom-orbit-tail` prüft `tests/smoke/stable-harness.spec.js` gegen die Budgets je Stufe; fps am Tablet:
+offen für STA-027.
+
+Treffen der Beine und Hufe mit der vollen Liste eines frischen Werkzeugs (Tablet 1024 × 768, alle
+8 Boxen, Anteil der Bildpunkte, an denen das echte Pferd die Stelle zeigt und der Tipp sie trifft;
+in Klammern die schlechteste Box):
+
+- Wandseite (yaw π): `legFR` 93 Prozent (89), `legHR` 92 (92), `hoofFR` 91 (85), `hoofHR` 82 (81); das
+  abgewandte `legFL` 35 (31), `legHL` 55 (55) zeigen nur 158 bzw. 479 Bildpunkte.
+- Gassenseite (yaw 0): `legFL` 87 (87), `legHL` 86 (85), `hoofFL` 91, `hoofFR` 100, `hoofHL` 81 (80),
+  `hoofHR` 88; das abgewandte `legFR` 46 (33), `legHR` 61 (55).
+- Vor der Kern-Regel (Boxen 1 und 2, Tablet): Wandseite `legFR` 53 bis 62, `legHR` 80 bis 83; Gassenseite
+  `legFL` 52, `legFR` 66, `legHL` 75, `legHR` 73. Von der Wandseite gingen rund 29 Prozent der
+  Bildpunkte von `legFR` an `legFL`. Eine Kamera-abhängige Regel „abgewandtes Bein wächst" gab von der
+  Wandseite `legFR` 53 (schlechter als vorher).

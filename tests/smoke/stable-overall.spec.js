@@ -994,9 +994,10 @@ test.describe('context loss', () => {
 // --- part 5: sizes -----------------------------------------------------------------------------
 
 // the seven buttons of the close view and every button of a selection or of the ride choice are at
-// least 64 x 64 px, the arrows and "Back" at least 44 x 44 px
+// least 64 x 64 px, the arrows, the turn buttons that take the arrows' place in the grooming selection
+// (STA-031) and "Back" at least 44 x 44 px
 const BIG = ['feed', 'groom', 'pet', 'box', 'afterRide', 'looks', 'ride'];
-const SMALL = ['back', 'prev', 'next'];
+const SMALL = ['back', 'prev', 'next', 'orbitLeft', 'orbitRight'];
 const SELECTIONS = ['feed', 'groom', 'box', 'afterRide'];
 const SIZES = [
   { name: 'tablet', width: 1024, height: 768 },
@@ -1401,10 +1402,13 @@ test.describe('visual tour', () => {
         });
         const horses = state.scene.horses;
         // V2: every horse stays inside its box (the sides, the depth and the height)
+        // (STA-031: at a side view the horses between the camera and the horse are hidden on purpose, the
+        // world box of a hidden horse is empty; it is checked for every horse that is shown)
+        const hidden = state.scene.orbit?.hiddenHorses ?? [];
         for (const [box, horse] of Object.entries(horses)) {
           const { min, max } = horse.bounds;
           const inner = state.inner[box];
-          for (const axis of [0, 1, 2]) {
+          for (const axis of hidden.includes(Number(box)) ? [] : [0, 1, 2]) {
             expect(min[axis], `${step} box ${box} min ${axis}`).toBeGreaterThanOrEqual(
               inner.min[axis] - BOUNDS_SLACK,
             );

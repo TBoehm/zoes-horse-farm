@@ -16,6 +16,7 @@
 //                               floor of the stable and gives it that gait; null puts it back (see below)
 //     .setHalter(box, t)        STA-028: the halter of the horse of the box fades in (0..1)
 //     .ring(box)                the ring of its halter in world space (the lead rope clips on), or null
+//     .setHidden(boxes)         leaves these horses out (walking round a horse, STA-031)
 //     .showOnly(box | null)     the horse outside the aisle: only this horse (and its shadow spot) is
 //                               shown, null shows all again; a horse that is created meanwhile follows
 //     .floor(box, z)            the height of the floor at z (m): the bedding of the box, 0 in the aisle
@@ -257,6 +258,8 @@ export function createStableHorses({
   let level = level0;
   let focusBox = null;
   let only = null; // the horse that is shown outside the aisle (showOnly), null: all
+  let hidden = new Set(); // horses left out while walking round another one (setHidden, STA-031)
+  const shown = (box) => (only === null || only === box) && !hidden.has(box);
   let leaderSpot = null; // { x, z, heading } of the leader, or null
   let frame = 0;
   const group = new THREE.Group();
@@ -310,7 +313,7 @@ export function createStableHorses({
     const stable = createStableHorse(raw);
     stable.setLevelAndTier(detail, tier);
     place(box, stable);
-    stable.object.visible = only === null || only === box;
+    stable.object.visible = shown(box);
     group.add(stable.object);
     const entry = { stable, raw, last: null, owed: 0, led: null, pending: null };
     horses.set(box, entry);
@@ -374,7 +377,15 @@ export function createStableHorses({
     },
     showOnly(box) {
       only = Number.isInteger(box) ? box : null;
-      for (const [b, entry] of horses) entry.stable.object.visible = only === null || only === b;
+      for (const [b, entry] of horses) entry.stable.object.visible = shown(b);
+      writeShadow();
+    },
+    /** Leaves the horses of `list` (box numbers) out of the picture; an empty list shows all again. */
+    setHidden(list) {
+      const next = new Set(list);
+      if (next.size === hidden.size && [...next].every((b) => hidden.has(b))) return;
+      hidden = next;
+      for (const [b, entry] of horses) entry.stable.object.visible = shown(b);
       writeShadow();
     },
     floor: (box, z) => bedHeight(box) * (1 - smoothstep(...SPOT_FADE_Z, z)),

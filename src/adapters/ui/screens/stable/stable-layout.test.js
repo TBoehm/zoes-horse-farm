@@ -197,6 +197,50 @@ describe('stableLayout: an open selection (computed only)', () => {
   });
 });
 
+describe('stableLayout: an open groom selection with the walk round the horse (STA-031)', () => {
+  const orbit = (w, h) => stableLayout({ width: w, height: h, view: 'selection', orbit: true });
+
+  it.each(SIZES)('%i x %i: two orbit buttons of at least 44 x 44 at the arrow places', (w, h) => {
+    const layout = orbit(w, h);
+    const close = make(w, h, 'close');
+    expect(layout.prev).toBeNull();
+    expect(layout.next).toBeNull();
+    expect(layout.orbitLeft.width).toBeGreaterThanOrEqual(44);
+    expect(layout.orbitLeft.height).toBeGreaterThanOrEqual(44);
+    expect(layout.orbitRight.width).toBeGreaterThanOrEqual(44);
+    expect(layout.orbitRight.height).toBeGreaterThanOrEqual(44);
+    expect(layout.orbitLeft.y).toBe(close.prev.y);
+    expect(layout.orbitRight.y).toBe(close.next.y);
+    expect(inside(layout.orbitLeft, w, h)).toBe(true);
+    expect(inside(layout.orbitRight, w, h)).toBe(true);
+    expect(overlaps(layout.orbitLeft, layout.orbitRight)).toBe(false);
+    expect(overlaps(layout.orbitLeft, layout.back)).toBe(false);
+    expect(overlaps(layout.orbitLeft, layout.free)).toBe(false);
+    expect(overlaps(layout.orbitRight, layout.free)).toBe(false);
+    expect(layout.name.width).toBeGreaterThan(60);
+    expect(layout.buttons.map((b) => b.id)).toEqual(['back', 'orbitLeft', 'orbitRight']);
+  });
+
+  it.each(SIZES)(
+    '%i x %i: the free area is the one of the selection, 44 px wide at least',
+    (w, h) => {
+      const plain = make(w, h, 'selection');
+      const layout = orbit(w, h);
+      expect(layout.free).toEqual(plain.free);
+      expect(layout.free.width).toBeGreaterThanOrEqual(44);
+      expect(layout.cells).toEqual(plain.cells);
+    },
+  );
+
+  it('without the option there are no orbit buttons in any view', () => {
+    for (const view of VIEWS) {
+      const layout = make(1024, 768, view);
+      expect(layout.orbitLeft, view).toBeNull();
+      expect(layout.orbitRight, view).toBeNull();
+    }
+  });
+});
+
 describe('stableLayout: the other views', () => {
   it('rideChoice: only back in the bar, the strip is the place of the file', () => {
     const layout = make(568, 320, 'rideChoice');
