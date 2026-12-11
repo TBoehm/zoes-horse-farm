@@ -185,8 +185,11 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
       it", „keeps the side of the horse on a resize at a side view (no jump into the aisle, no
       chord)", „walks round the horse on the circle back to the aisle side when the view leaves the
       close view", „does not jump when Back is pressed twice within the glide back (yaw glide, then
-      the aisle)" und „keeps the cut of the left side view when another view is asked for while the
-      cut fades"; Smoke `stable-orbit.spec.js`, der die Rückkehr im echten Bild zeigt).
+      the aisle)", „keeps the cut of the left side view when another view is asked for while the
+      cut fades", „keeps the cut off in every frame after the arc ends" (normal und reduzierte
+      Bewegung), „carries the arc on when setFocus(… ) comes while it runs", „carries an arc that
+      started in a resize glide on when the rect changes again" und „starts the arc after a reset
+      in a resize glide from the pose of the camera"; Smoke `stable-orbit.spec.js`, der die Rückkehr im echten Bild zeigt).
 - [x] Herumgehen ändert kein Bedürfnis, spielt kein Geräusch, zeigt keinen Text und keine Reaktion;
       ein gehobener Huf bleibt gehoben, eine laufende Reaktion läuft weiter; ein Wischen zum
       Herumgehen beendet die Spiel-Striche eines Tipps, die Stelle bleibt fertig; ein Tipp auf einen
@@ -266,6 +269,10 @@ dieser Hervorhebung, ebenfalls 1,5 s. Die Abnahme der Optik macht Zoe am Tablet.
   zweite Runde, weil kein Befund critical oder high war.
 
 ## Offene Punkte
+
+Entscheidung Koordinator 2026-12-11: Nach Runde 3 offene major (Schnitt springt am Ende des Bogens
+zurück; setFocus während des Bogens springt durch die Wand) werden behoben, mit Tests; anschließend
+gezielte Nachprüfung durch den Koordinator.
 
 Entscheidung des Koordinators 2026-12-11 (ersetzt die frühere Notiz, die das Kriterium für das Treffen
 auf „mit Werkzeug und einer offenen Stelle" gemessen umdefiniert hatte): Das Kriterium gilt wieder für

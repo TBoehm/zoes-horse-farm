@@ -685,9 +685,22 @@ export function createStableScene(
    * wall; the glide to its target starts from where it ends. `focus` is the close view that is left.
    */
   function arcLeg(focus, yaw) {
+    const size = shotSize(focus.box, focus.cameraSize);
+    // where the camera is now differs from the shot at its yaw while it is still in a glide (a resize):
+    // the difference fades out over the arc, so the first frame does not step
+    const shot = orbitShot(STABLE_LAYOUT, focus.box, size, focus.rect, yaw);
+    const gap = (now, wanted) => ({
+      x: now.x - wanted.x,
+      y: now.y - wanted.y,
+      z: now.z - wanted.z,
+    });
     return {
+      offset: {
+        position: gap(cam.pose.position, shot.position),
+        target: gap(cam.pose.target, shot.target),
+      },
       box: focus.box,
-      size: shotSize(focus.box, focus.cameraSize),
+      size,
       rect: focus.rect,
       from: yaw,
       to: nearestRound(yaw),
@@ -704,9 +717,22 @@ export function createStableScene(
     arc.yaw =
       arc.t >= 1 ? arc.to : arc.from + (arc.to - arc.from) * (arc.t * arc.t * (3 - 2 * arc.t));
     const shot = orbitShot(STABLE_LAYOUT, arc.box, arc.size, arc.rect, arc.yaw);
-    cam.pose = { position: shot.position, target: shot.target, velocity: ZERO_VELOCITY };
+    const left = 1 - arc.t * arc.t * (3 - 2 * arc.t); // the share of the gap to the shot that is left
+    const shifted = (point, gap) => ({
+      x: point.x + gap.x * left,
+      y: point.y + gap.y * left,
+      z: point.z + gap.z * left,
+    });
+    cam.pose = {
+      position: shifted(shot.position, arc.offset.position),
+      target: shifted(shot.target, arc.offset.target),
+      velocity: ZERO_VELOCITY,
+    };
     if (arc.t >= 1) {
       g.arc = null;
+      // the camera is at the aisle side now: the cut of the side view is over (the hold would bring
+      // it back at full strength for the rest of the glide)
+      orbit.hold = null;
       g.from = { position: shot.position, target: shot.target, velocity: ZERO_VELOCITY };
     }
   }
@@ -950,10 +976,13 @@ export function createStableScene(
       if (key === cam.key && !immediate) return;
       const left = cam.focus;
       const leftYaw = orbit.yaw;
-      let arc = null;
+      // an arc that still runs (Back twice, a resize in the walk back) is carried on into the new glide
+      let arc = immediate ? null : (cam.glide?.arc ?? null);
       if (mode !== 'close' || left?.box !== box || left.mode !== 'close') {
         const hold = immediate ? null : (orbit.hold ?? holdOfCut());
-        if (!immediate && left?.mode === 'close' && atSide(leftYaw)) arc = arcLeg(left, leftYaw);
+        if (!immediate && !arc && left?.mode === 'close' && atSide(leftYaw)) {
+          arc = arcLeg(left, leftYaw);
+        }
         resetOrbit();
         orbit.hold = hold;
       }

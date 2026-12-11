@@ -208,8 +208,8 @@ export function createStableScreen(ctx, params = {}) {
   /** One quarter turn in direction `dir` from where the camera is now (button, arrow key). */
   function orbitTurn(dir) {
     if (!orbitOpen() || !scene) return;
-    orbitHint.clear();
-    scene.setOrbit(nextStop(scene.orbitYaw(), dir), { animate: true });
+    // the hint goes only when the camera takes the turn (it refuses while it glides in from elsewhere)
+    if (scene.setOrbit(nextStop(scene.orbitYaw(), dir), { animate: true })) orbitHint.clear();
   }
 
   const windowSize = () => ({ width: window.innerWidth, height: window.innerHeight });
@@ -539,14 +539,19 @@ export function createStableScreen(ctx, params = {}) {
       press.decided = intent;
       if (intent === 'orbit') {
         ghost.cancel(); // a swipe ends the strokes of the game
-        orbitHint.clear();
         press.x0 = message.x;
         press.yaw0 = scene.orbitYaw();
       }
       return;
     }
     if (press.decided === 'orbit') {
-      scene.setOrbit(swipeYaw(press.yaw0, message.x - press.x0, layout.free.width));
+      if (scene.setOrbit(swipeYaw(press.yaw0, message.x - press.x0, layout.free.width))) {
+        orbitHint.clear();
+      } else {
+        // refused (the camera glides in from elsewhere): go on from here, not by the whole swipe at once
+        press.x0 = message.x;
+        press.yaw0 = scene.orbitYaw();
+      }
     }
   }
 

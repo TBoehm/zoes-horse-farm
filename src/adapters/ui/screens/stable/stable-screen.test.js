@@ -75,7 +75,7 @@ function fakeScene() {
     pick: vi.fn(() => null),
     setRoster: vi.fn(),
     setFocus: vi.fn(),
-    setOrbit: vi.fn(),
+    setOrbit: vi.fn(() => true),
     orbitYaw: vi.fn(() => 0),
     boxInfo: () => ({ front: true }),
     spotPoints: () => ({}),
@@ -564,6 +564,85 @@ describe('walking round the horse while grooming (STA-031)', () => {
     send('pointermove', 400, 301);
     send('pointermove', 520, 302);
     expect(s.scene.setOrbit.mock.lastCall[0]).toBeLessThan(0);
+  });
+
+  it('a swipe that the scene refuses (the camera glides) goes on from where it is when it takes it again', async () => {
+    const { s, send } = await inGroom();
+    send('pointerdown', 500, 300);
+    send('pointermove', 400, 302); // the swipe is decided
+    s.scene.setOrbit.mockReturnValue(false);
+    send('pointermove', 300, 304); // refused: the finger has moved on without the view
+    s.scene.setOrbit.mockReturnValue(true);
+    s.scene.setOrbit.mockClear();
+    send('pointermove', 290, 304);
+    const resumed = s.scene.setOrbit.mock.lastCall[0];
+    send('pointerup', 290, 304);
+    // the same ten pixels of a swipe that was never refused
+    send('pointerdown', 500, 300);
+    send('pointermove', 400, 302);
+    s.scene.setOrbit.mockClear();
+    send('pointermove', 390, 304);
+    expect(resumed).toBeCloseTo(s.scene.setOrbit.mock.lastCall[0], 9);
+  });
+
+  it('keeps the hint when the scene refuses the turn, and clears it when the turn is taken', async () => {
+    const grooming = freshGrooming();
+    for (const tool of TOOLS) {
+      for (const spot of Object.keys(grooming[tool])) grooming[tool][spot] = 3;
+    }
+    // every spot is done but one on the far side: a tap on a done spot says "already clean" and shows the way on
+    grooming.dandy.legFR = 1;
+    const save = singleSave();
+    save.horses[1] = { ...save.horses[1], needs: { ...save.horses[1].needs, grooming } };
+    const s = open({ stable: save });
+    await s.boot();
+    s.key('Enter');
+    s.click('groom');
+    s.click('dandy');
+    s.scene.orbitSpots = () => ({
+      centre: { x: 0, z: 0 },
+      spots: { legFL: { x: 0, y: 0.5, z: 1 }, legFR: { x: 0, y: 0.5, z: -1 } },
+    });
+    s.scene.spotPoints = () => ({ legFL: { x: 0, y: 0.5, z: 1 } });
+    s.scene.rayAt.mockReturnValue(RAY);
+    s.scene.pick.mockImplementation((_ray, filter) => {
+      if (filter === 'horse') return { kind: 'horse', box: 1 };
+      return { kind: 'spot', box: 1, spot: 'legFL', point: { x: 0, y: 0.5, z: 1 } };
+    });
+    const stage = s.q('.stable-stage');
+    stage.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 1024,
+      height: 768,
+      right: 1024,
+      bottom: 768,
+      x: 0,
+      y: 0,
+    });
+    stage.setPointerCapture = () => {};
+    const send = (type, x, y) =>
+      stage.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: 'touch',
+          isPrimary: true,
+          button: 0,
+          clientX: x,
+          clientY: y,
+        }),
+      );
+    send('pointerdown', 500, 300);
+    send('pointerup', 500, 300);
+    expect(s.info().hint).toBe(true);
+    s.scene.setOrbit.mockReturnValue(false);
+    s.click('orbitLeft');
+    expect(s.info().hint).toBe(true);
+    s.scene.setOrbit.mockReturnValue(true);
+    s.click('orbitLeft');
+    expect(s.info().hint).toBe(false);
   });
 
   it('a vertical swipe on free space turns nothing', async () => {

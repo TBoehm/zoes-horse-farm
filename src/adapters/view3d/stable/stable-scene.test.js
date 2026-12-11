@@ -2285,7 +2285,7 @@ describe('horses, camera and sequences (STA-013a)', () => {
         }
         return out;
       };
-      // a half turn round a horse in stopGlideS is about 1.1 m per frame at its fastest; a teleport is 8 m or more
+      // a half turn round a horse in stopGlideS is about 0.65 m per frame at its fastest; a teleport is 8 m or more
       const MAX_FRAME_STEP_M = 1.5;
       const maxStep = (list) =>
         Math.max(
@@ -2345,6 +2345,100 @@ describe('horses, camera and sequences (STA-013a)', () => {
         expect(nearest).toBeGreaterThan(1);
         arrive(stable, camera);
         expect(near(at(camera), aisleShot(STABLE_LAYOUT, 2).position)).toBe(true);
+      });
+
+      // the cut of every frame of a run, and the frames after the arc (the walk back to the aisle side)
+      const cutFrames = (stable, camera, seconds) => {
+        const out = [];
+        for (let t = 0; t < seconds - 1e-9; t += 1 / 60) {
+          stable.update(1 / 60, camera);
+          out.push(stable.debugState().orbit.cut);
+        }
+        return out;
+      };
+
+      it.each([
+        ['normal motion', false, 0.6],
+        ['reduced motion', true, 0.2],
+      ])(
+        'keeps the cut off in every frame after the arc ends (%s)',
+        (_name, reduced, arcSeconds) => {
+          const { stable, camera } = closeUp(reduced);
+          stable.setOrbit(Math.PI);
+          stable.update(1 / 60, camera);
+          expect(stable.debugState().orbit.cut).toBe(true);
+          stable.setFocus(2, 'aisle');
+          const frameCount = Math.ceil(arcSeconds * 60) + 2;
+          cutFrames(stable, camera, frameCount / 60);
+          expect(stable.debugState().cameraMoving).toBe(true);
+          // the walls are back for good: the plane does not jump in front of the camera
+          const after = [];
+          for (let i = 0; i < 20 && stable.debugState().cameraMoving; i += 1) {
+            stable.update(1 / 60, camera);
+            after.push(stable.debugState().orbit);
+          }
+          expect(after.length).toBeGreaterThan(0);
+          for (const o of after) expect(o).toMatchObject({ cut: false, hiddenHorses: [] });
+        },
+      );
+
+      // setFocus while the arc runs: carried on, no jump through the wall
+      it.each([
+        [3, 'aisle'],
+        [2, 'close'],
+        [3, 'close'],
+      ])('carries the arc on when setFocus(%i, %s) comes while it runs (no jump)', (box, mode) => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        stable.setFocus(2, 'aisle');
+        const first = frames(stable, camera, 12 / 60);
+        stable.setFocus(box, mode, { viewRect: TEST_RECTS[0] });
+        const second = frames(stable, camera, 6);
+        const list = [...first, ...second];
+        expect(maxStep(list)).toBeLessThan(MAX_FRAME_STEP_M);
+        // the camera walks round on the circle: it never passes through the horse (the chord)
+        const centre = horseCentre(2, stable.horse(2).size);
+        const nearest = Math.min(...second.map((p) => Math.hypot(p.x - centre.x, p.z - centre.z)));
+        expect(nearest).toBeGreaterThan(1);
+        arrive(stable, camera);
+        const shot =
+          mode === 'aisle'
+            ? aisleShot(STABLE_LAYOUT, box)
+            : orbitShot(STABLE_LAYOUT, box, 'horse', TEST_RECTS[0], 0);
+        expect(near(at(camera), shot.position)).toBe(true);
+      });
+
+      it('carries an arc that started in a resize glide on when the rect changes again', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[1] });
+        const early = frames(stable, camera, 0.1);
+        expect(stable.setOrbit(0, { animate: true })).toBe(true);
+        const arcFrames = frames(stable, camera, 0.2);
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[2] });
+        const rest = frames(stable, camera, 5);
+        const list = [...early, ...arcFrames, ...rest];
+        expect(maxStep(list)).toBeLessThan(MAX_FRAME_STEP_M);
+        const centre = horseCentre(2, stable.horse(2).size);
+        const nearest = Math.min(...rest.map((p) => Math.hypot(p.x - centre.x, p.z - centre.z)));
+        expect(nearest).toBeGreaterThan(1);
+        arrive(stable, camera);
+        const shot = orbitShot(STABLE_LAYOUT, 2, 'horse', TEST_RECTS[2], 0);
+        expect(near(at(camera), shot.position)).toBe(true);
+      });
+
+      it('starts the arc after a reset in a resize glide from the pose of the camera (no step)', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[1] });
+        const early = frames(stable, camera, 0.15);
+        expect(stable.setOrbit(0, { animate: true })).toBe(true);
+        const after = frames(stable, camera, 1);
+        // no frame is more than the speed of the walk round (about 0.65 m per frame), not a 1.3 m step
+        expect(maxStep([early[early.length - 1], ...after])).toBeLessThan(0.9);
       });
 
       it('keeps the cut of the left side view when another view is asked for while the cut fades', () => {
