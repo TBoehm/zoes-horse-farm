@@ -55,7 +55,7 @@ const unchangedExcept = (before, after, ...keys) => {
 };
 
 describe('REACTIONS and EXTRAS', () => {
-  it('lists the 18 reactions in table order, frozen and unique', () => {
+  it('lists the 20 reactions in table order, frozen and unique', () => {
     expect(REACTIONS).toEqual([
       'eats',
       'full',
@@ -65,6 +65,8 @@ describe('REACTIONS and EXTRAS', () => {
       'spotDone',
       'toolDone',
       'alreadyClean',
+      'spotClean',
+      'toolClean',
       'enjoysPet',
       'mucked',
       'bedded',
@@ -76,7 +78,7 @@ describe('REACTIONS and EXTRAS', () => {
       'blanketOn',
       'blanketOff',
     ]);
-    expect(new Set(REACTIONS).size).toBe(18);
+    expect(new Set(REACTIONS).size).toBe(20);
     expect(Object.isFrozen(REACTIONS)).toBe(true);
   });
 
@@ -341,13 +343,28 @@ describe('groomStroke', () => {
     }
   });
 
-  it('is alreadyClean on a done spot and when grooming is not open', () => {
+  it('is spotClean on a done spot while the tool has open spots, the horse stays unchanged', () => {
+    let h = ridden();
+    for (let i = 0; i < 3; i++) h = groomStroke(h, 'curry', 'croup').horse;
+    const done = groomStroke(h, 'curry', 'croup');
+    expect(done.reaction).toBe('spotClean');
+    expect(done.satisfied).toBeNull();
+    expect(done.horse).toBe(h);
+    const tapped = groomSpot(h, 'curry', 'croup');
+    expect(tapped).toEqual({ horse: h, reaction: 'spotClean', satisfied: null });
+  });
+
+  it('is toolClean on a done spot of a finished tool while grooming is open', () => {
     let h = ridden();
     for (let i = 0; i < 3; i++) h = groomStroke(h, 'sponge', 'head').horse;
     const done = groomStroke(h, 'sponge', 'head');
-    expect(done.reaction).toBe('alreadyClean');
+    expect(done.reaction).toBe('toolClean');
     expect(done.satisfied).toBeNull();
     expect(done.horse.needs).toEqual(h.needs);
+    expect(groomSpot(h, 'sponge', 'head').reaction).toBe('toolClean');
+  });
+
+  it('is alreadyClean only when grooming is not open', () => {
     for (const [tool, spot] of PAIRS) {
       const c = calm();
       const out = groomStroke(c, tool, spot);
@@ -399,9 +416,9 @@ describe('groomSpot (tapping)', () => {
     }
   });
 
-  it('is alreadyClean on a done spot, without grooming and for non-pairs', () => {
+  it('is toolClean on a finished tool, alreadyClean without grooming and null for non-pairs', () => {
     const h = groomSpot(ridden(), 'sponge', 'head').horse;
-    expect(groomSpot(h, 'sponge', 'head').reaction).toBe('alreadyClean');
+    expect(groomSpot(h, 'sponge', 'head').reaction).toBe('toolClean');
     const c = calm();
     expect(groomSpot(c, 'curry', 'croup')).toEqual({
       horse: c,

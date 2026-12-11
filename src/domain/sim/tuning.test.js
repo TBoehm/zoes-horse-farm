@@ -59,7 +59,7 @@ describe('tuning values the other layers read', () => {
 describe('stable values (STA-001)', () => {
   const stable = TUNING.stable;
 
-  it('has exactly the ten keys', () => {
+  it('has exactly the eleven keys', () => {
     expect(Object.keys(stable).sort()).toEqual(
       [
         'aftercareDurationS',
@@ -69,6 +69,7 @@ describe('stable values (STA-001)', () => {
         'leadSkipLockS',
         'leadStartDelayS',
         'minRidingTimeS',
+        'orbit',
         'rideLeadDurationS',
         'strokeMinTravel',
         'strokesPerSpot',
@@ -123,6 +124,25 @@ describe('stable values (STA-001)', () => {
       expect(v).toBeGreaterThan(0);
     }
     expect(stable.strokeMinTravel).toBeLessThan(1);
+  });
+});
+
+describe('orbit values (rule 40, STA-031)', () => {
+  const orbit = TUNING.stable.orbit;
+
+  it('has exactly the six values of the spec', () => {
+    expect(Object.keys(orbit).sort()).toEqual(
+      ['cutMarginM', 'hintS', 'stopGlideS', 'swipeStripPx', 'swipeTurn', 'tailClearM'].sort(),
+    );
+  });
+
+  it('a swipe over the whole width is half a round, the hint lasts 1.5 s, the strip is 44 px', () => {
+    expect(orbit.swipeTurn).toBe(Math.PI);
+    expect(orbit.hintS).toBe(1.5);
+    expect(orbit.swipeStripPx).toBe(44);
+    expect(orbit.tailClearM).toBe(2);
+    expect(orbit.stopGlideS).toBe(0.6);
+    expect(orbit.cutMarginM).toBe(1.1);
   });
 });
 

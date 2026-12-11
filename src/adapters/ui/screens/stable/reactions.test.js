@@ -65,8 +65,17 @@ describe('reactions', () => {
     expect(reactionView(id)).toMatchObject({ sfx: ['brush', 'dirtFall'], burst: 'dust' });
   });
 
-  it('a clean coat brushes without dirt falling and without dust', () => {
-    expect(reactionView('alreadyClean')).toMatchObject({ sfx: ['brush'], burst: null });
+  it.each(['alreadyClean', 'spotClean', 'toolClean'])(
+    '%s brushes without movement, without dirt falling and without dust',
+    (id) => {
+      expect(reactionView(id)).toMatchObject({ emote: null, sfx: ['brush'], burst: null });
+    },
+  );
+
+  it('the three clean reactions have their own bubble text key', () => {
+    expect(reactionView('spotClean').bubbleKey).toBe('stable.bubble.spotClean');
+    expect(reactionView('toolClean').bubbleKey).toBe('stable.bubble.toolClean');
+    expect(reactionView('alreadyClean').bubbleKey).toBe('stable.bubble.alreadyClean');
   });
 
   it('bedding and mucking raise straw', () => {

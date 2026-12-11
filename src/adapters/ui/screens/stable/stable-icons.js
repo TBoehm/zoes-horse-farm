@@ -250,6 +250,18 @@ const BODIES = {
   back: [line('M15 5 L8 12 L15 19'), line('M8 12 H21')],
   prev: [line('M15 5 L8 12 L15 19'), line('M8 12 H21')],
   next: [line('M9 5 L16 12 L9 19'), line('M16 12 H3')],
+  // walking around the horse (STA-031): a curved turn arrow along the front of a ring (dashed behind),
+  // not the straight arrows of the aisle
+  orbitLeft: [
+    line('M20 11 A8 5.5 0 0 1 4 11', 'stroke-dasharray="1.6 2.6"'),
+    thick('M20 12 A8 5.5 0 0 0 5.2 14.2'),
+    line('M2.6 10.4 L5.2 14.6 L9.8 13.2'),
+  ],
+  orbitRight: [
+    line('M4 11 A8 5.5 0 0 1 20 11', 'stroke-dasharray="1.6 2.6"'),
+    thick('M4 12 A8 5.5 0 0 0 18.8 14.2'),
+    line('M21.4 10.4 L18.8 14.6 L14.2 13.2'),
+  ],
   // getting ready (STA-030): the halter on a head, and a saddle on a blanket with a girth (no red tone)
   halter: [
     HEAD,

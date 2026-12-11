@@ -296,6 +296,23 @@ export const TUNING = {
     strokeMinTravel: 0.08,
     // duration (s) of a stroke the game performs on tapping; 17 pairs x 3 strokes x 0.45 s = 23 s
     autoStrokeS: 0.45,
+    // walking around the horse while grooming (R40, STA-031)
+    orbit: {
+      // yaw (rad) that a swipe over the whole width of the free picture turns: half a round
+      swipeTurn: Math.PI,
+      // seconds of the glide to the next view direction and back to the close view
+      stopGlideS: 0.6,
+      // the camera stays at least this far (m) from the hindquarters of the horse
+      tailClearM: 2.0,
+      // how long (s) the hint (a button or a ring) lights up after "this spot is already clean"
+      hintS: 1.5,
+      // the cut plane lies this far (m) behind the nearest point of the horse, inside the horse
+      // (the horse is never cut): the head wall and the manger reach 0.5 m behind its head and the
+      // diagonal views need more; the aisle side of the box stays 1.6 m beyond the far side
+      cutMarginM: 1.1,
+      // the free strip beside the horse for swiping is at least this wide (px)
+      swipeStripPx: 44,
+    },
   },
 
   // length-dependent distances per horse size (m) (R12), applied by tuningForSize (size-tuning.js).
