@@ -802,7 +802,7 @@ export function createStableHarnessScreen(ctx) {
     // the frames of a run or of the grooming are the heaviest ones: the follow camera, the water, the wet coat
     else if (debug.runPlaying || groom !== null) {
       runMetrics.add(rawDt, engine.frameInfo());
-      if (debug.runPlaying && typeof engine.gpuMemory === 'function') {
+      if (typeof engine.gpuMemory === 'function') {
         const memory = engine.gpuMemory();
         runPrograms = Math.max(runPrograms, memory.programs - (memory.shadowPrograms ?? 0));
       }

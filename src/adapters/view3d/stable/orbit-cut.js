@@ -8,26 +8,25 @@
 //   blendedCutPlane(pose, box, size, engage)   the plane in effect (three.js Plane form)
 //   hiddenBoxes(pose, box, size, sizes)        the boxes whose horse stands on the camera side
 import { clamp } from '../../../shared/math.js';
+import { TUNING } from '../../../domain/sim/tuning.js';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
 import { cutPlane, horseCentre } from './stable-camera.js';
 
 /** Parts of the floor (the aisle, the rubber mats) are never cut: the floor stays under the camera. */
 export const UNCUT_MATERIALS = Object.freeze(['paving', 'rubber']);
 
-/** The angle (rad) from the aisle side from which the plane is fully in effect. */
-export const ENGAGE_RAD = 0.3;
 /** Distance (m) behind the camera of the plane that is not in effect: it cuts nothing. */
 const OFF_BEHIND_M = 0.5;
 const TAU = 2 * Math.PI;
 
 /**
  * How far the cut is in effect for a yaw: 0 on the aisle side (the picture is the close view as it
- * was, nothing is cut) up to 1 from `ENGAGE_RAD` on, smooth in between so that nothing pops.
+ * was, nothing is cut) up to 1 from `TUNING.stable.orbit.cutEngageRad` on, smooth in between so that nothing pops.
  */
 export function cutEngage(yaw) {
   const turn = ((yaw % TAU) + TAU) % TAU;
   const away = Math.min(turn, TAU - turn);
-  const t = clamp(away / ENGAGE_RAD, 0, 1);
+  const t = clamp(away / TUNING.stable.orbit.cutEngageRad, 0, 1);
   return t * t * (3 - 2 * t);
 }
 

@@ -2243,6 +2243,39 @@ describe('horses, camera and sequences (STA-013a)', () => {
         expect(stable.orbitYaw()).toBe(0);
       });
 
+      it('keeps the cut and the hidden neighbours while the camera glides back to the aisle (no wall pops in)', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI / 2);
+        stable.update(1 / 60, camera);
+        expect(stable.debugState().orbit.cut).toBe(true);
+        // Back or Esc twice at a side view: the view leaves the close view with a glide
+        stable.setFocus(2, 'aisle');
+        tick(stable, camera, 0.1);
+        expect(stable.orbitYaw()).toBe(0);
+        expect(stable.debugState().cameraMoving).toBe(true);
+        expect(stable.debugState().orbit.cut).toBe(true);
+        expect(stable.debugState().orbit.hiddenHorses.length).toBeGreaterThan(0);
+        arrive(stable, camera);
+        stable.update(1 / 60, camera);
+        expect(stable.debugState().orbit).toMatchObject({ cut: false, hiddenHorses: [] });
+      });
+
+      it('retargets a running glide when the yaw is reset in it (resize glide, then the selection closes)', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        // a resize starts a glide to the shot at the new free area (yaw kept)
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[1] });
+        expect(stable.debugState().cameraMoving).toBe(true);
+        expect(stable.setOrbit(0, { animate: true })).toBe(true);
+        expect(stable.orbitYaw()).toBe(0);
+        arrive(stable, camera);
+        stable.update(1 / 60, camera);
+        const shot = orbitShot(STABLE_LAYOUT, 2, 'horse', TEST_RECTS[1], 0);
+        expect(near(at(camera), shot.position)).toBe(true);
+        expect(stable.debugState().orbit).toMatchObject({ yaw: 0, cut: false, hiddenHorses: [] });
+      });
+
       it('tells the centre of the horse and the middle of each of its 14 spots (the hint)', () => {
         const { stable } = closeUp();
         const { centre, spots } = stable.orbitSpots(2);

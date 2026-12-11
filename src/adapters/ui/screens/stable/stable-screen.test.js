@@ -575,6 +575,36 @@ describe('walking round the horse while grooming (STA-031)', () => {
     expect(s.scene.setOrbit).not.toHaveBeenCalled();
   });
 
+  it('a second finger during a swipe that turns the view does nothing (rule 40)', async () => {
+    const { s, send } = await inGroom();
+    const stage = s.q('.stable-stage');
+    const second = (type, x, y) =>
+      stage.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 2,
+          pointerType: 'touch',
+          isPrimary: false,
+          button: 0,
+          clientX: x,
+          clientY: y,
+        }),
+      );
+    send('pointerdown', 500, 300);
+    send('pointermove', 400, 302); // the swipe of the first finger is decided
+    s.scene.setOrbit.mockClear();
+    second('pointerdown', 200, 300);
+    second('pointermove', 100, 302);
+    second('pointermove', 20, 304);
+    second('pointerup', 20, 304);
+    expect(s.scene.setOrbit).not.toHaveBeenCalled();
+    // the first finger goes on turning from where it was, as if the second had not been there
+    send('pointermove', 300, 304);
+    expect(s.scene.setOrbit).toHaveBeenCalledTimes(1);
+    expect(s.scene.setOrbit.mock.lastCall[0]).toBeGreaterThan(0);
+  });
+
   it('a press on the horse never turns the view (rule 40): it strokes', async () => {
     const { s, send } = await inGroom({ onHorse: true });
     send('pointerdown', 500, 300);

@@ -45,6 +45,7 @@ import { stableAssetPlan } from './stable-asset-plan.js';
 import {
   CAMERA_FOV,
   FULL_VIEW,
+  GLIDE,
   aisleShot,
   glidePose,
   glideSeconds,
@@ -159,8 +160,6 @@ const CUT_OFF = 1e4;
 /** The materials of the bedding and what lies on it: the camera never gets in the way of those. */
 const BEDDING_MATERIALS = Object.freeze(['bedding', 'manure', 'straw']);
 const TWO_PI = 2 * Math.PI;
-/** Seconds of a turn of the orbit with reduced motion (the same as a camera glide). */
-const ORBIT_REDUCED_S = 0.15;
 
 const isFile = (texture) => Boolean(texture) && !texture.userData.fallback;
 
@@ -228,6 +227,7 @@ export function createStableScene(
   // walking round the horse (STA-031): the one plane that cuts away what stands between the camera and
   // the horse. It sits on the materials of the building from the start (so no shader program appears
   // later) and cuts nothing until the camera leaves the aisle side.
+  const hadLocalClipping = renderer.localClippingEnabled;
   renderer.localClippingEnabled = true;
   const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), CUT_OFF);
   // the materials the plane never cuts get a plane that stays off, so that they use the same shader
@@ -387,13 +387,17 @@ export function createStableScene(
     if (object.isInstancedMesh) object.boundingSphere = BOUNDS.clone();
   };
   scene.traverse(fixBounds);
-  // every other material gets the off plane too: one clipping setup everywhere, so the materials that
-  // look alike keep sharing a shader program (the plane count is part of the program)
-  scene.traverse((object) => {
-    for (const material of [object.material ?? []].flat()) {
-      if (!material.clippingPlanes) material.clippingPlanes = [offPlane];
-    }
-  });
+  // every other material of the stable gets the off plane too: one clipping setup in the stable, so the
+  // materials that look alike keep sharing a shader program (the plane count is part of the program).
+  // The horses are never cut and their materials are not the stable's own: they stay as they are.
+  for (const child of scene.children) {
+    if (child === horses.group) continue;
+    child.traverse((object) => {
+      for (const material of [object.material ?? []].flat()) {
+        if (!material.clippingPlanes) material.clippingPlanes = [offPlane];
+      }
+    });
+  }
 
   // state of the boxes: what is shown now (tweens) and what it runs to
   const boxes = Array.from({ length: BOX_COUNT }, () => ({
@@ -555,10 +559,18 @@ export function createStableScene(
   };
   const settledListeners = new Set();
   // the camera's walk round the horse of the close view (STA-031); `yaw` is never saved
-  const orbit = { yaw: 0, glide: null, cut: false, hidden: [], posed: 0 }; // glide: { from, to, t, seconds }
+  // glide: { from, to, t, seconds }; hold: { box, size, yaw }, the cut of a view that the camera leaves
+  // by a glide (kept, fading out over the glide, so that no wall pops in while the camera is behind it)
+  const orbit = { yaw: 0, glide: null, cut: false, hidden: [], posed: 0, hold: null };
   const resetOrbit = () => {
     orbit.yaw = 0;
     orbit.glide = null;
+  };
+  /** The cut that is in effect now, as the hold of a camera glide that is about to start (or null). */
+  const holdOfCut = () => {
+    const f = cam.focus;
+    if (!orbit.cut || f?.mode !== 'close') return null;
+    return { box: f.box, size: shotSize(f.box, f.cameraSize), yaw: orbit.yaw };
   };
   const viewSize = () => {
     const size = renderer.getSize?.(new THREE.Vector2());
@@ -672,7 +684,13 @@ export function createStableScene(
       orbit.yaw = g.t >= 1 ? g.to : g.from + (g.to - g.from) * (g.t * g.t * (3 - 2 * g.t));
       if (g.t >= 1) orbit.glide = null;
     }
-    const engage = active ? cutEngage(orbit.yaw) : 0;
+    if (!cam.glide) orbit.hold = null;
+    const hold = orbit.hold;
+    const engage = hold
+      ? cutEngage(hold.yaw) * (1 - cam.glide.t)
+      : active
+        ? cutEngage(orbit.yaw)
+        : 0;
     if (active && !cam.glide && orbit.yaw !== orbit.posed) {
       const shot = targetPose(f.box, 'close', f.rect, f.cameraSize);
       cam.pose = { position: shot.position, target: shot.target, velocity: ZERO_VELOCITY };
@@ -680,12 +698,13 @@ export function createStableScene(
     orbit.posed = active ? orbit.yaw : 0;
     let hidden = [];
     if (engage > 0) {
-      const size = shotSize(f.box, f.cameraSize);
-      const full = blendedCutPlane(cam.pose, f.box, size, engage);
+      const cutBox = hold ? hold.box : f.box;
+      const size = hold ? hold.size : shotSize(f.box, f.cameraSize);
+      const full = blendedCutPlane(cam.pose, cutBox, size, engage);
       cutPlane.normal.set(full.normal.x, 0, full.normal.z);
       cutPlane.constant = full.constant;
       const sizes = Object.fromEntries(horses.boxes().map((b) => [b, horses.horse(b).size]));
-      hidden = hiddenBoxes(cam.pose, f.box, size, sizes);
+      hidden = hiddenBoxes(cam.pose, cutBox, size, sizes);
     } else {
       cutPlane.normal.set(0, 0, 1);
       cutPlane.constant = CUT_OFF;
@@ -892,7 +911,11 @@ export function createStableScene(
       // the aisle shot does not depend on the free area, so a resize must not start a glide
       const key = focusKey(mode, box, size, rect);
       if (key === cam.key && !immediate) return;
-      if (mode !== 'close' || cam.focus?.box !== box || cam.focus.mode !== 'close') resetOrbit();
+      if (mode !== 'close' || cam.focus?.box !== box || cam.focus.mode !== 'close') {
+        const hold = immediate ? null : holdOfCut();
+        resetOrbit();
+        orbit.hold = hold;
+      }
       sequences.endTail(); // a new view: the leader is seen only in the sequences (rule 38)
       const quick = reducedMotion();
       const animate = !quick && !immediate;
@@ -922,19 +945,29 @@ export function createStableScene(
     /**
      * Walks the camera round the horse of the close view to `yaw` (rad, 0 the aisle side, growing to
      * the left, unbounded). With `animate` it glides there (the whole way back for 0: to the nearest
-     * round), else it is there at once and a running glide ends. Returns false and changes nothing
-     * outside the close view, while the camera glides to it and during a run.
+     * round), else it is there at once and a running glide ends. While the camera glides (a resize,
+     * a new box) the yaw is there at once and the glide is retargeted to the shot at that yaw; the cut
+     * of the old yaw fades out over the rest of the glide. Returns false and changes nothing outside
+     * the close view and during a run.
      */
     setOrbit(yaw, { animate = false } = {}) {
       const f = cam.focus;
-      if (!f || f.mode !== 'close' || cam.glide || walkRunning()) return false;
+      if (!f || f.mode !== 'close' || walkRunning()) return false;
+      if (cam.glide) {
+        const hold = orbit.hold ?? holdOfCut();
+        orbit.glide = null;
+        orbit.yaw = yaw;
+        cam.glide.to = targetPose(f.box, 'close', f.rect, f.cameraSize);
+        orbit.hold = hold && cutEngage(orbit.yaw) === 0 ? hold : null;
+        return true;
+      }
       if (!animate) {
         orbit.glide = null;
         orbit.yaw = yaw;
         return true;
       }
       const to = yaw === 0 ? Math.round(orbit.yaw / TWO_PI) * TWO_PI : yaw;
-      const seconds = reducedMotion() ? ORBIT_REDUCED_S : TUNING.stable.orbit.stopGlideS;
+      const seconds = reducedMotion() ? GLIDE.reduced : TUNING.stable.orbit.stopGlideS;
       orbit.glide = to === orbit.yaw ? null : { from: orbit.yaw, to, t: 0, seconds };
       return true;
     },
@@ -1122,6 +1155,7 @@ export function createStableScene(
       tierToken += 1;
       sequences.settle();
       sequences.dryAll();
+      renderer.localClippingEnabled = hadLocalClipping;
       horses.dispose();
       leader.dispose();
       rope.dispose(release);

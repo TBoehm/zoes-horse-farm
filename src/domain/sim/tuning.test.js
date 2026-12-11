@@ -130,9 +130,17 @@ describe('stable values (STA-001)', () => {
 describe('orbit values (rule 40, STA-031)', () => {
   const orbit = TUNING.stable.orbit;
 
-  it('has exactly the six values of the spec', () => {
+  it('has exactly the seven values of the spec', () => {
     expect(Object.keys(orbit).sort()).toEqual(
-      ['cutMarginM', 'hintS', 'stopGlideS', 'swipeStripPx', 'swipeTurn', 'tailClearM'].sort(),
+      [
+        'cutEngageRad',
+        'cutMarginM',
+        'hintS',
+        'stopGlideS',
+        'swipeStripPx',
+        'swipeTurn',
+        'tailClearM',
+      ].sort(),
     );
   });
 
@@ -143,6 +151,7 @@ describe('orbit values (rule 40, STA-031)', () => {
     expect(orbit.tailClearM).toBe(2);
     expect(orbit.stopGlideS).toBe(0.6);
     expect(orbit.cutMarginM).toBe(1.1);
+    expect(orbit.cutEngageRad).toBe(0.3);
   });
 });
 

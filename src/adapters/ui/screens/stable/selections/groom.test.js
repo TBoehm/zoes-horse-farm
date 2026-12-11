@@ -724,6 +724,21 @@ describe('createSelection', () => {
       expect(env.hint.show).not.toHaveBeenCalled();
     });
 
+    it('takes a hint that still shows away at every other reaction, for a stroke and for a tap', () => {
+      setup({ open: ['legFR'], points: { legFR: null }, spots: { legFR: { x: 1, y: 1, z: -3 } } });
+      stroke();
+      expect(env.hint.clear).not.toHaveBeenCalled();
+      for (const reaction of ['groomed', 'toolClean', 'alreadyClean']) {
+        env.hint.clear.mockClear();
+        env.care.run.mockReturnValue({ reaction, cared: false });
+        stroke();
+        expect(env.hint.clear, `stroke ${reaction}`).toHaveBeenCalledTimes(1);
+        env.hint.clear.mockClear();
+        env.gestureEmitter.emit('tap', { target: hit('croup') });
+        expect(env.hint.clear, `tap ${reaction}`).toHaveBeenCalledTimes(1);
+      }
+    });
+
     it('works without a hint place (the stand-in screens of other tests)', () => {
       selection.close();
       slot.clear();

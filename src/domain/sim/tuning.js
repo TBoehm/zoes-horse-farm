@@ -310,6 +310,8 @@ export const TUNING = {
       // (the horse is never cut): the head wall and the manger reach 0.5 m behind its head and the
       // diagonal views need more; the aisle side of the box stays 1.6 m beyond the far side
       cutMarginM: 1.1,
+      // the cut plane fades in over this angle (rad) from the aisle side: no pop when walking round
+      cutEngageRad: 0.3,
       // the free strip beside the horse for swiping is at least this wide (px)
       swipeStripPx: 44,
     },

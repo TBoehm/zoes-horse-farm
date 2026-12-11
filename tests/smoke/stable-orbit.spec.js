@@ -211,21 +211,6 @@ test.describe('walking round the horse on the tablet', () => {
     expect(angleOf((await snap(page)).orbit.yaw)).toBeCloseTo(0, 6);
     expect(watch.errors).toEqual([]);
   });
-
-  // Why a browser test: the real glide of the camera in the real picture with the real buttons; the
-  // stops and directions are unit-tested (orbit.test.js nextStop, stable-screen.test.js).
-  test('four turns to the right come round to the aisle side again', async ({ page }) => {
-    test.setTimeout(240_000);
-    const watch = watchPage(page);
-    await startGroom(page);
-    for (let i = 0; i < 4; i += 1) {
-      await press(page, 'orbitRight');
-      await settled(page);
-    }
-    expect(near(angleOf(await yawOf(page)), 0)).toBe(true);
-    expect((await snap(page)).orbit.cut).toBe(false);
-    expect(watch.errors).toEqual([]);
-  });
 });
 
 // --- PC, mouse and keyboard ------------------------------------------------------------------

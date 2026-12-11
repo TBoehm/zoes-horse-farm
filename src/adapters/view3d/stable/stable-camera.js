@@ -47,7 +47,7 @@ const CLOSE_Z = Object.freeze({ from: 1.2, to: 3.8, step: 0.02 });
 const CLOSE_LOW_STEP = 0.1;
 const FIT_MARGIN = 0.04;
 /** Seconds of a glide: 0.45 + 0.12 per box passed, at most 1.2; with reduced motion 0.15. */
-const GLIDE = Object.freeze({ base: 0.45, perBox: 0.12, max: 1.2, reduced: 0.15 });
+export const GLIDE = Object.freeze({ base: 0.45, perBox: 0.12, max: 1.2, reduced: 0.15 });
 /** Pitch of the box in the aisle (x of the camera → box number, as a real number). */
 const BOX_PITCH = 3.6;
 const FIRST_BOX_X = 1.75;

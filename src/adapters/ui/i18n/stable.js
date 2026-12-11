@@ -136,9 +136,9 @@ export default {
     'help.stable.touch.pet':
       'Mit dem Finger über Hals und Schulter streichen oder dort tippen. Oder Button „Streicheln“',
     'help.stable.touch.orbit':
-      'Beim Pflegen: neben dem Pferd wischen oder die runden Pfeile – so siehst du es von allen Seiten',
+      'Beim Bürsten: neben dem Pferd wischen oder die runden Pfeile – so siehst du es von allen Seiten',
     'help.stable.kb.orbit':
-      'Beim Pflegen: neben dem Pferd ziehen oder Pfeiltasten – um das Pferd gehen',
+      'Beim Bürsten: neben dem Pferd ziehen oder Pfeiltasten – um das Pferd gehen',
     'help.stable.ride': 'Button „Reiten“, dann „Freier Modus“ oder „Parcours“',
     'help.stable.kb.tackUp':
       'Reiten: Halfter und Sattel mit der Maus zum Pferd ziehen oder anklicken, dann führt ihr zum Reitplatz',

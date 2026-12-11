@@ -197,7 +197,7 @@ export function createSelection(deps) {
       const { point, spot } = target;
       if (type === 'stroke') {
         const outcome = deps.care.run({ type: 'groomStroke', tool, spot }, deps.box(), point);
-        if (outcome?.reaction === 'spotClean') hintAfter(tool, spot, point);
+        reacted(outcome, tool, spot, point);
         if (tool === HOOF_TOOL && HOOVES.includes(spot)) sticky = spot;
         else setHoof(hoofAfter(raised, { type: 'hit', tool, spot }));
       } else {
@@ -206,11 +206,17 @@ export function createSelection(deps) {
         const strokes = tapStrokes(deps.horse()?.grooming, tool, spot);
         deps.ghost.stroke(ghostPointOf(deps.scene, deps.box(), spot, point), { strokes });
         const outcome = deps.care.run({ type: 'groomSpot', tool, spot }, deps.box(), point);
-        if (outcome?.reaction === 'spotClean') hintAfter(tool, spot, point);
+        reacted(outcome, tool, spot, point);
         setHoof(hoofAfter(raised, { type: 'hit', tool, spot }));
       }
     }
     refresh();
+  }
+
+  /** A new reaction replaces a hint that still shows: only `spotClean` brings a new one. */
+  function reacted(outcome, tool, spot, point) {
+    if (outcome?.reaction === 'spotClean') hintAfter(tool, spot, point);
+    else if (outcome?.reaction) deps.hint?.clear();
   }
 
   return {
