@@ -295,6 +295,7 @@ describe('leadOut view', () => {
     const { ui, deps, lead: handle, horse } = lead();
     const order = [];
     deps.leaveStable.mockImplementation(() => order.push('leaveStable'));
+    deps.app.services.rideOrigin.leftStable.mockImplementation(() => order.push('leftStable'));
     handle.cancel.mockImplementation(() => order.push('cancel'));
     horse.setTack.mockImplementation(() => order.push('setTack'));
     ui.update(T.leadStartDelayS);
@@ -303,9 +304,38 @@ describe('leadOut view', () => {
     expect(deps.app.services.rideOrigin.leftStable).toHaveBeenCalled();
     expect(deps.leaveStable).toHaveBeenCalledWith('free');
     // the horse stays at the gate until the veil covers the picture, then it is ungeared (rule 28)
-    expect(order).toEqual(['leaveStable', 'cancel', 'setTack']);
+    expect(order).toEqual(['leftStable', 'leaveStable', 'cancel', 'setTack']);
     expect(horse.setTack).toHaveBeenCalledWith(0);
     expect(horse.setHalter).toHaveBeenCalledWith(0);
+  });
+
+  it('a loss and restore while the veil waits for the arena puts nothing back on (rule 28)', () => {
+    const { ui, deps, horse, sent } = lead();
+    ui.update(T.leadStartDelayS);
+    ui.leave('free');
+    horse.setTack.mockClear();
+    horse.setHalter.mockClear();
+    ui.notify({ type: 'lost' });
+    ui.notify({ type: 'restored' });
+    expect(horse.setTack).not.toHaveBeenCalledWith(1, expect.anything());
+    expect(horse.setTack).not.toHaveBeenCalledWith(1);
+    expect(horse.setHalter).not.toHaveBeenCalledWith(1);
+    expect(sent.filter((e) => e.type === 'skip')).toEqual([]);
+    expect(deps.app.services.rideOrigin.leftStable).toHaveBeenCalledTimes(1);
+    expect(deps.leaveStable).toHaveBeenCalledTimes(1);
+  });
+
+  it('dispose always leaves the gear off, also after leave, and twice is harmless', () => {
+    const { ui, horse } = lead();
+    ui.update(T.leadStartDelayS);
+    ui.leave('free');
+    horse.setTack.mockClear();
+    horse.setHalter.mockClear();
+    ui.dispose();
+    ui.dispose();
+    expect(horse.setTack).toHaveBeenCalledWith(0);
+    expect(horse.setHalter).toHaveBeenCalledWith(0);
+    expect(horse.setTack).not.toHaveBeenCalledWith(1, expect.anything());
   });
 
   it('dispose while getting ready or leading (the stable is left another way) takes the gear off', () => {

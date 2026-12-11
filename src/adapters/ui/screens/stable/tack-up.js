@@ -187,6 +187,7 @@ export function createTackUp(deps) {
     /** Brings the marks of the buttons up to date (after every state of the flow). */
     sync: mark,
     notify(msg) {
+      if (left) return; // the gate veil waits for the arena: nothing is put back on (rule 28)
       if (msg?.type === 'lost') lost = true;
       else if (msg?.type === 'restored') {
         lost = false;
@@ -238,10 +239,8 @@ export function createTackUp(deps) {
     },
     dispose() {
       this.close();
-      if (!left) {
-        lead?.cancel();
-        untack(); // the stable is left another way (menu, back button of the browser): nothing stays on
-      }
+      if (!left) lead?.cancel();
+      untack(); // idempotent: whichever way the stable is left, nothing stays on the horse
       lead = null;
       tackRuns.clear();
     },

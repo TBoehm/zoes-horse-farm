@@ -137,11 +137,11 @@ die Mini-Spec. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
       nächsten Öffnen ohne Halfter und Sattel in seiner Box und ist das gewählte Pferd (Regeln 32
       und 39; Nachweis: Smoke stable-tack-up).
       Beleg: Smoke `stable-tack-up.spec.js` („"Back" during the lead and a reload during the lead both give an ungeared horse“).
-- [ ] Nach einem Verlust der 3D-Darstellung bleiben angelegte Teile angelegt; ein laufendes Führen
+- [x] Nach einem Verlust der 3D-Darstellung bleiben angelegte Teile angelegt; ein laufendes Führen
       (auch im kurzen Moment vor dem Start) gilt als beendet wie mit „Weiter", nach der Wiederherstellung geht es zum Reitplatz bzw. zur
       Parcours-Auswahl; ein Verlust in der Blende am Tor folgt dem Laden des Reitplatzes, danach
       beginnt der gewählte Modus (Regel 10; Nachweis: Tests der Datei Fertigmachen).
-      Beleg: `tack-up.test.js` („restored re-applies the gear that is on“, „loss and restore during the lead count as Next“, „does not count time while the picture is lost“), Smoke `stable-ride.spec.js` („a lost graphics context while getting ready …“). Das Laden des Reitplatzes in der Blende nach einem Verlust folgt dem bestehenden `leaveStable` (Test „back from the aisle raises the veil …“); ein eigener Test für den Verlust in der Blende am Tor fehlt.
+      Beleg: `tack-up.test.js` („restored re-applies the gear that is on“, „loss and restore during the lead count as Next“, „does not count time while the picture is lost“), Smoke `stable-ride.spec.js` („a lost graphics context while getting ready …“). Verlust in der Blende am Tor: `tack-up.test.js` („a loss and restore while the veil waits for the arena puts nothing back on (rule 28)“, „dispose always leaves the gear off, also after leave …“); das Laden des Reitplatzes folgt dem bestehenden `leaveStable`.
 - [x] „Parcours" und „Freier Modus" im Hauptmenü und „Nochmal", „Nächster Parcours" und „Zur
       Auswahl" nach einem Ritt reiten ohne Fertigmachen und ohne Führen (Regeln 30 und 39;
       Nachweis: bestehende Smokes courses und ride, Smoke stable-tack-up).
@@ -175,13 +175,12 @@ die Mini-Spec. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
   später gemessen wird.
 - Entscheidung (Empfehlung übernommen), 2026-12-11: Die Dauer des Führens zum Reitplatz ist 15 bis
   25 Sekunden (Richtwert 20) statt 10 bis 15; Regel 39 und die Mini-Spec sind angepasst. Grund: Der
-  Hof aus STA-028 und das Schritt-Tempo (Pferd 1,5 m/s, Pony 1,4 m/s) lassen nichts unter 17 s zu;
-  eine Blende draußen wurde verworfen. Die Zahlen stehen im Anhang „Messwerte“ der Mini-Spec.
+  Hof aus STA-028 und das Schritt-Tempo (Pferd 1,5 m/s, Pony 1,4 m/s) lassen keine 10 bis 15 s zu;
+  eine Blende draußen wurde verworfen. Die gemessenen Zahlen stehen im Anhang „Messwerte“ der
+  Mini-Spec.
 - Die Prüf-Seite hat den Schritt `leadgate-N` (außerhalb der Tour, wie `leadyard-N`); er ist in
   `stable-lead.spec.js` belegt, nicht in `stable-harness.spec.js`. Der Schritt `drywalk-out` entfiel
   (STA-029 hat ihn in `drywalk-2` aufgenommen).
-- Ein Test für den Verlust der 3D-Darstellung in der Blende am Tor fehlt; der Pfad ist der bestehende
-  `leaveStable` (siehe Beleg des Verlust-AKs).
 - Das Bild der Blende am Tor ist nicht als Bild belegt (die Blende steht nur Bruchteile einer Sekunde);
   belegt ist, dass sie steht und danach der Reitplatz erscheint.
 - Für Zoe am Tablet: Optik der neuen Buttons (Halfter, Sattel, „Weiter“), Passform von Halfter und

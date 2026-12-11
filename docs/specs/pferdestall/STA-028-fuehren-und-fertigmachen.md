@@ -428,5 +428,5 @@ Führen zum Reitplatz (STA-030, 2026-12-11, `rideLeadPlan`, mit 1,2 s Halten am 
 Pony 1,4 m/s, Blende nur in der Gasse ab Box 3): Pferd Box 1 19,34 s, Box 2 21,74 s, Boxen 3 bis 8
 je 20,43 s; Pony Box 1 20,38 s, Box 2 22,96 s, Boxen 3 bis 8 je 21,46 s. Alle 16 Fälle liegen im
 Fenster 15–25 s. Das ursprüngliche Fenster 10–15 s ging nicht: Allein die 20,15 m auf dem Hof nach
-der Blende brauchen 11,2 s (Pferd, 1,8 m/s) bzw. 14,4 s (Pony, 1,4 m/s); der Plan mit 17 bis 23 s am
-Ende war schon der kürzeste mit dem Hof aus STA-028 (Entscheidung 2026-12-11).
+der Blende brauchen 13,4 s (Pferd, 1,5 m/s) bzw. 14,4 s (Pony, 1,4 m/s); mit Halten, Weg aus der Box und Bogen
+ergeben sich die 19,34 bis 22,96 s oben, die kürzesten mit dem Hof aus STA-028 (Entscheidung 2026-12-11).

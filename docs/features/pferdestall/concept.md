@@ -41,8 +41,7 @@ Status: freigegeben · Stand: 2026-12-10 · Plattform: Web (statisch, Browser au
     Nach der Runde gibt es genau eine Blende vor die Box-Tür.
   - Änderung nach der Umsetzung von STA-030 (Entscheidung Koordinator 2026-12-11, Empfehlung
     übernommen, vom User jederzeit änderbar): Das Führen zum Reitplatz (Regel 39) braucht mit dem
-    Hof aus STA-028 bei Schritt-Tempo (Pferd 1,5 m/s, Pony 1,4 m/s) 19 bis 23 Sekunden; die
-    geplanten 10–15 Sekunden gingen nur mit schnellerem Gehen oder einer Blende draußen. Fenster
+    Hof aus STA-028 bei Schritt-Tempo mehr Zeit als die geplanten 10–15 Sekunden; diese gingen nur mit schnellerem Gehen oder einer Blende draußen. Fenster
     15–25 Sekunden, Richtwert 20; die Blende gibt es nur in der Stallgasse, draußen nicht.
   - Die Reiterin führt auch beim Abspritzen und beim Einzug: Ein Pferd, das allein durch den Stall
     geht, passt nicht mehr zum Führen.

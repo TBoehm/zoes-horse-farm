@@ -126,7 +126,7 @@ test.describe('tablet with touch', () => {
   });
 
   // Why a browser test: the real lead in the picture (the horse leaves its box and the yard to the
-  // gate, never snaps back), its length in the clock of the game, the veil at the gate and the
+  // gate), its length in the clock of the game, the veil at the gate and the
   // arena after it. The plan: walk-path.test.js; the speed: lead-run.test.js.
   test('the lead takes 15 to 25 s, shows "Next" of 64 px and ends at the gate with the veil and the arena', async ({
     page,
@@ -149,7 +149,7 @@ test.describe('tablet with touch', () => {
       WAIT,
     );
     await shot(page, 'lead-to-gate');
-    // arrival: the veil comes at the gate and covers the picture; the horse is not drawn back into its box
+    // arrival: the veil comes at the gate and covers the picture;
     await page.waitForFunction(() => window.__zhfTest.stable()?.veil === true, null, {
       ...WAIT,
       polling: 'raf',
@@ -265,7 +265,7 @@ test.describe('568 x 320', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true });
 
   // Why a browser test: the layout in px on the smallest picture: the buttons of at least 64 px, and
-  // the head, the neck and the bedding of the horse in the picture and not under a button.
+  // the head, the neck, the hooves (bedding) and the mouth of the horse in the picture and not under a button (rule 36).
   test('getting ready and the lead keep their buttons at 64 px and the horse free of them', async ({
     page,
     browserName,
@@ -282,7 +282,7 @@ test.describe('568 x 320', { tag: '@variant' }, () => {
         expect(b.rect.x + b.rect.width).toBeLessThanOrEqual(568);
         expect(b.rect.y + b.rect.height).toBeLessThanOrEqual(320);
       }
-      for (const key of ['mouth', 'pet']) {
+      for (const key of ['mouth', 'pet', 'bedding']) {
         expect(s.anchors[key].visible, `${view} ${key}`).toBe(true);
         expect(
           s.buttons.some((b) => within(s.anchors[key], b.rect)),
