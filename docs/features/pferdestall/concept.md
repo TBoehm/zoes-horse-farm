@@ -34,6 +34,11 @@ Status: freigegeben · Stand: 2026-12-10 · Plattform: Web (statisch, Browser au
     Schulter am Halfter mit Führstrick, wie im echten Stall.
   - Trockenführen geht hinaus auf den Führweg (eine Runde) und zurück in die Box; Richtwert
     20 Sekunden statt 10–15, weil der Weg nach draußen länger ist; die Decke bleibt dabei auf.
+  - Änderung nach der Umsetzung von STA-029 (Entscheidung Koordinator 2026-12-10, Empfehlung
+    übernommen, vom User jederzeit änderbar): Das Trockenführen geht immer eine ganze Runde um die
+    Insel; mit dem Hof aus STA-028 braucht das mehr Zeit. Fenster für das Trockenführen 15–30
+    Sekunden, Richtwert 25; Abspritzen und die übrigen Abläufe bleiben bei 15 bzw. 10–15 Sekunden.
+    Nach der Runde gibt es genau eine Blende vor die Box-Tür.
   - Die Reiterin führt auch beim Abspritzen und beim Einzug: Ein Pferd, das allein durch den Stall
     geht, passt nicht mehr zum Führen.
   - Der Führweg ist ein Weg auf dem Hof, keine Weide und kein Reitgelände; vom Reitplatz ist dort
@@ -340,12 +345,12 @@ Abzeichen).
     dass jetzt frisches Stroh fehlt, ohne Änderung. Eine Box wird nur nach Regel 14 schmutzig.
 22. Nach dem Ritt: Das Kind MUSS das Pferd trockenführen oder abspritzen können; beides ist
     gleichwertig und erfüllt das Bedürfnis „verschwitzt". Beides startet mit einem Tipp und läuft
-    dann von selbst ab; die Dauer ist je ein Spielwert (Trockenführen Richtwert 20 Sekunden,
-    mindestens 15 und höchstens 25; Abspritzen Richtwert 10–15 Sekunden). Beim Trockenführen führt
+    dann von selbst ab; die Dauer ist je ein Spielwert (Trockenführen Richtwert 25 Sekunden,
+    mindestens 15 und höchstens 30; Abspritzen Richtwert 10–15 Sekunden). Beim Trockenführen führt
     die Reiterin das Pferd (Regel 38) im Schritt aus der Box durch die Stallgasse hinaus auf den
-    Führweg, dort eine Runde und zurück in seine Box. Beim Abspritzen führt sie es zum Waschplatz
+    Führweg, dort eine ganze Runde um die Insel und zurück in seine Box. Beim Abspritzen führt sie es zum Waschplatz
     am Ende der Stallgasse, wo es mit dem Wasserstrahl abgespritzt wird, und zurück in seine Box.
-    Lange Wege durch die Stallgasse DÜRFEN mit einer kurzen Blende abgekürzt werden. „Verschwitzt" ist mit dem Start des Ablaufs erfüllt und gespeichert. Während des
+    Lange Wege durch die Stallgasse DÜRFEN mit einer kurzen Blende abgekürzt werden; beim Trockenführen ist der Weg hinaus bis auf die Gasse des Hofes zu sehen, nach der Runde bringt genau eine Blende das Paar vor die Tür der Box. „Verschwitzt" ist mit dem Start des Ablaufs erfüllt und gespeichert. Während des
     Ablaufs sind die Buttons der Auswahl ohne Wirkung; „Zurück" bzw. Esc beendet den Ablauf
     vorzeitig, das Pferd steht dann sofort wieder in seiner Box (Nahansicht). Wird die App
     währenddessen geschlossen, steht das Pferd beim nächsten Öffnen in seiner Box. Nach dem Ablauf

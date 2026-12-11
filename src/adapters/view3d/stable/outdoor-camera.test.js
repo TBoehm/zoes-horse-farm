@@ -19,7 +19,7 @@ import {
   pairCentre,
   projectToView,
 } from './stable-camera.js';
-import { bodyCentre, outdoorTestPlan, sampleWalk } from './walk-path.js';
+import { bodyCentre, dryWalkPlan, outdoorTestPlan, sampleWalk } from './walk-path.js';
 
 const SIZES = ['horse', 'pony'];
 const WHOLE = (w, h) => ({ x: 0, y: 0, width: w, height: h, viewWidth: w, viewHeight: h });
@@ -353,5 +353,64 @@ describe('the test way of the yard', () => {
         expect(rays).toBeGreaterThan(100);
       });
     });
+  }
+});
+
+describe('the dry walk outdoors (STA-029)', () => {
+  for (const size of SIZES) {
+    for (const box of [1, 2, 3, 8]) {
+      it(`keeps the pair of the ${size} of box ${box} in every view and the camera in the yard box, and jumps only under a veil`, () => {
+        const plan = dryWalkPlan(box, size);
+        let follow = null;
+        let outdoorsSince = null;
+        let before = null;
+        let seen = 0;
+        let jump = 0;
+        for (let t = 0; t <= plan.duration; t += DT) {
+          const sample = sampleWalk(plan, t);
+          const centre = bodyCentre(sample, size);
+          const under = plan.cuts.some((c) => t >= c.from && t <= c.to);
+          if (centre.x >= -0.5 || under) {
+            // the camera of the aisle films, or the veil is closed: the follow starts anew
+            outdoorsSince = null;
+            before = null;
+            continue;
+          }
+          const goal = outdoorShot(STABLE_LAYOUT, pairOf(sample, size), size);
+          if (outdoorsSince === null) {
+            outdoorsSince = t;
+            follow = createOutdoorFollow();
+          }
+          const pose = follow.step(goal, DT);
+          if (before) {
+            jump = Math.max(
+              jump,
+              Math.hypot(
+                pose.position.x - before.x,
+                pose.position.y - before.y,
+                pose.position.z - before.z,
+              ),
+            );
+          }
+          before = pose.position;
+          expect(pose.position.x).toBeGreaterThanOrEqual(YARD_CAMERA.x[0] - 1e-6);
+          expect(pose.position.x).toBeLessThanOrEqual(YARD_CAMERA.x[1] + 1e-6);
+          seen += 1;
+          if (seen % 6 !== 0) continue;
+          for (const view of VIEWS) {
+            for (const p of hullPoints(sample, size)) {
+              const px = projectToView(pose, p, view);
+              expect(px, `behind the camera at ${t.toFixed(2)} s`).not.toBeNull();
+              expect(px.x).toBeGreaterThanOrEqual(0);
+              expect(px.x).toBeLessThanOrEqual(view.viewWidth);
+              expect(px.y).toBeGreaterThanOrEqual(0);
+              expect(px.y).toBeLessThanOrEqual(view.viewHeight);
+            }
+          }
+        }
+        expect(seen).toBeGreaterThan(200);
+        expect(jump).toBeLessThanOrEqual(0.25);
+      });
+    }
   }
 });

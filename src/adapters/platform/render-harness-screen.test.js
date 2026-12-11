@@ -223,7 +223,8 @@ describe('the runs of the tour (STA-013b)', () => {
     const { runs } = { runs: HARNESS_STEPS.slice(14) };
     expect(runs).toEqual(['drywalk-2', 'wash-6', 'dry-6', 'free-8', 'movein-8', 'roster-8']);
 
-    // dry walk: the camera blends in and out in the first and the last second, the follow shot holds
+    // dry walk (STA-029): the follow shot holds in the aisle, the camera goes out to the yard for the
+    // round and the two veils hide the jumps of the pair; the mouth is in the picture indoors
     next();
     let { state, samples } = await arrive(el, 'drywalk-2');
     const walking = samples.filter(
@@ -234,10 +235,13 @@ describe('the runs of the tour (STA-013b)', () => {
         st.scene.run.s <= st.scene.run.seconds - 1,
     );
     expect(walking.length).toBeGreaterThan(20);
-    for (const st of walking) {
+    const indoors = walking.filter((st) => !st.scene.camera.outdoors && st.scene.run.veil < 0.5);
+    expect(indoors.length).toBeGreaterThan(5);
+    for (const st of indoors) {
       expect(visible(st.anchors.mouth), `mouth at ${st.scene.run.s}`).toBe(true);
-      expect(st.scene.run.veil).toBe(0);
     }
+    expect(walking.some((st) => st.scene.camera.outdoors)).toBe(true);
+    expect(walking.some((st) => st.scene.run.veil > 0.5)).toBe(true);
     expect(state.scene.run).toBeNull();
 
     // wash: the jet is seen, the veil closes for a moment, the horse is wet in the end

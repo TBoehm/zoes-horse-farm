@@ -306,7 +306,7 @@ describe('dryWalk (A1, A3, A13, A14, T1)', () => {
     const run = r.seq.play('dryWalk', 3);
     expect(r.seq.playing).toBe(true);
     const took = r.runOut();
-    expect(Math.abs(took - TUNING.stable.aftercareDurationS)).toBeLessThanOrEqual(FRAME + 1e-9);
+    expect(Math.abs(took - dryWalkPlan(3, 'horse').duration)).toBeLessThanOrEqual(FRAME + 1e-9);
     expect(r.seq.playing).toBe(false);
     expect(r.calls('lead').at(-1).args).toEqual([3, null]);
     await expect(run.done).resolves.toEqual({ cancelled: false });
@@ -325,8 +325,10 @@ describe('dryWalk (A1, A3, A13, A14, T1)', () => {
     const first = r.ports.camera.set.mock.calls[0][0];
     expect(first.position).toEqual(aisleShot(STABLE_LAYOUT, 3).position);
     r.runOut();
-    const sets = r.calls('camera').filter((c) => c.s >= 1 && c.s <= plan.duration - 1 - FRAME);
-    expect(sets.length).toBeGreaterThan(600);
+    // box 3 has its first veil in the aisle: the follow shot is checked up to it
+    const veilAt = plan.cuts[0].at;
+    const sets = r.calls('camera').filter((c) => c.s >= 1 && c.s <= veilAt - 0.5 - FRAME);
+    expect(sets.length).toBeGreaterThan(100);
     for (const c of sets) {
       const at = bodyCentre(sampleWalk(plan, c.s + FRAME), 'horse');
       const pose = c.args[0];
@@ -411,6 +413,7 @@ describe('dryWalk (A1, A3, A13, A14, T1)', () => {
     const sets = r.calls('camera').filter((c) => c.args[0]);
     for (const c of sets) {
       const at = bodyCentre(sampleWalk(plan, Math.min(c.s + FRAME, plan.duration)), 'horse');
+      if (at.x < 0) continue; // outdoors the yard camera takes over
       const want = followShot(STABLE_LAYOUT, at, 'horse', plan.lead);
       expect(c.args[0].position.x).toBeCloseTo(want.position.x, 2);
     }
@@ -441,16 +444,22 @@ describe('dryWalk (A1, A3, A13, A14, T1)', () => {
     r.runOut(60);
   });
 
-  it('has no veil, no jet and no water (the dry walk)', () => {
+  it('has two veils, no jet and no water (the dry walk)', () => {
     const r = rig();
     r.seq.play('dryWalk', 3);
     r.runOut();
-    expect(r.calls('veil').every((c) => c.args[0] === 0)).toBe(true);
+    const veils = r.calls('veil').map((c) => c.args[0]);
+    let peaks = 0;
+    for (let i = 1; i < veils.length - 1; i += 1) {
+      if (veils[i] > 0.9 && veils[i] >= veils[i - 1] && veils[i] > veils[i + 1]) peaks += 1;
+    }
+    expect(peaks).toBeGreaterThanOrEqual(2);
+    expect(veils.at(-1)).toBe(0);
     expect(r.ports.burst).not.toHaveBeenCalled();
   });
 
   it('cancel at ten moments: horse at its place, camera on its goal, door and fronts at once (A4)', async () => {
-    const total = TUNING.stable.aftercareDurationS;
+    const total = dryWalkPlan(3, 'horse').duration;
     for (let k = 0; k < 10; k += 1) {
       const r = rig();
       const run = r.seq.play('dryWalk', 3);
@@ -850,8 +859,9 @@ describe('the follow camera sees the horse (X1)', () => {
             for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
               if (veilCover(plan, t) > 0.9) continue;
               const sample = sampleWalk(plan, t);
+              if (sample.x < 0) continue; // outdoors: the yard camera, see outdoor-camera.test.js
               const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead, {
-                pastBoxRow: kind === 'moveIn',
+                pastBoxRow: kind !== 'wash',
               });
               for (const [i, p] of bodyPoints(sample, size).entries()) {
                 const hit = parts.find((part) => crosses(pose.position, p, part));
@@ -905,8 +915,9 @@ describe('the follow camera sees the horse through the real geometry (STA-013b#7
           for (let s = 0; s <= plan.duration + 1e-9; s += 0.7) {
             if (veilCover(plan, s) > 0.9) continue;
             const sample = sampleWalk(plan, s);
+            if (sample.x < 0) continue; // outdoors: the yard camera
             const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead, {
-              pastBoxRow: plan.kind === 'moveIn',
+              pastBoxRow: plan.kind !== 'wash',
             });
             for (const along of BODY) {
               const point = {
@@ -950,8 +961,9 @@ describe('the mouth stays in the picture of the follow camera (L5)', () => {
     let all = 0;
     for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
       const sample = sampleWalk(plan, t);
+      if (sample.x < 0) continue; // outdoors: the yard camera
       const pose = followShot(STABLE_LAYOUT, bodyCentre(sample, size), size, plan.lead, {
-        pastBoxRow: plan.kind === 'moveIn',
+        pastBoxRow: plan.kind !== 'wash',
       });
       const k = size === 'pony' ? STABLE_LAYOUT.ponyScale : 1;
       const mouth = {
@@ -1100,15 +1112,62 @@ describe('wash with a leader (STA-028)', () => {
     expect(close.s).toBeGreaterThanOrEqual(run.doorOutAt - 2 * FRAME);
   });
 
-  it('gives no figure, halter or rope to a dry walk (STA-029) and sets none up without the port', () => {
+  it('leads the dry walk by hand: halter on before the horse goes, off at the end, out and back (STA-029)', () => {
     const r = rig({ led: true, box: 3 });
+    const plan = dryWalkPlan(3, 'horse');
+    const run = leadRun(plan, 3, { entry: true });
+    expect(run.comeS).toBe(plan.startHoldS);
     r.seq.play('dryWalk', 3);
     r.runOut();
-    for (const name of ['leader', 'halter', 'rope']) expect(r.calls(name)).toEqual([]);
+    expect(r.calls('leader').length).toBeGreaterThan(100);
+    const halter = r.calls('halter');
+    // the halter is fully on when she steps off, a moment before the hold ends, and it is off again at the end
+    const onBy = halter.find((c) => c.args[1] >= 1);
+    expect(onBy.s).toBeLessThanOrEqual(run.halterOnAt + 2 * FRAME);
+    expect(halter.at(-1).args).toEqual([3, 0]);
+    const outdoors = r.calls('outdoors').map((c) => c.args[0]);
+    expect(outdoors).toContain(true);
+    expect(outdoors.at(-1)).toBe(false);
+    expect(r.calls('rope').some((c) => c.args[0] === true)).toBe(true);
+    expect(r.calls('rope').at(-1).args).toEqual([false]);
+    // the horse is led, the blanket is left alone
+    expect(r.horses.get(3).setLook).not.toHaveBeenCalled();
+  });
+
+  it('films the round outdoors and jumps only under a veil (STA-029)', () => {
+    for (const box of [1, 3, 8]) {
+      const r = rig({ led: true, box });
+      const plan = dryWalkPlan(box, 'horse');
+      r.seq.play('dryWalk', box);
+      r.runOut();
+      const sets = r.calls('camera').filter((c) => c.args[0]);
+      // the pair is outdoors from the moment that its middle has left the entrance
+      let outAt = 0;
+      while (bodyCentre(sampleWalk(plan, outAt), 'horse').x > -0.5) outAt += FRAME;
+      expect(r.calls('outdoors').some((c) => c.args[0] === true && c.s < outAt + 0.5)).toBe(true);
+      const outside = sets.filter((c) => c.s > outAt + 2 && c.s < plan.cuts.at(-1).from - 0.5);
+      expect(outside.length).toBeGreaterThan(300);
+      expect(outside.every((c) => c.args[0].position.x < 0)).toBe(true);
+      for (let i = 1; i < sets.length; i += 1) {
+        const a = sets[i - 1].args[0].position;
+        const b = sets[i].args[0].position;
+        const jump = Math.hypot(a.x - b.x, a.z - b.z);
+        if (jump <= 0.5) continue;
+        const under = plan.cuts.some((c) => sets[i].s >= c.from && sets[i].s <= c.to + 2 * FRAME);
+        // the start of the run and its end blend from and to the goal of the camera
+        const edge = sets[i].s < 1 || sets[i].s > plan.duration - 1.5;
+        expect(under || edge, `box ${box} t ${sets[i].s.toFixed(2)} jump ${jump.toFixed(2)}`).toBe(
+          true,
+        );
+      }
+    }
+  });
+
+  it('works without the leader ports (the plain rig of the run)', () => {
     const plain = rig({ box: 3 });
-    plain.seq.play('wash', 3);
+    plain.seq.play('dryWalk', 3);
     const took = plain.runOut();
-    expect(Math.abs(took - washPlan(3, 'horse').duration)).toBeLessThanOrEqual(2 * FRAME);
+    expect(Math.abs(took - dryWalkPlan(3, 'horse').duration)).toBeLessThanOrEqual(2 * FRAME);
   });
 
   it('sets leader, halter and rope back when it is cancelled or settled (R10, R22)', async () => {

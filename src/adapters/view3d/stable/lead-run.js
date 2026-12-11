@@ -1,4 +1,4 @@
-// The leader on the whole run of a wash or a move-in (STA-028). Pure: no three.js, no DOM.
+// The leader on the whole run of a dry walk, a wash or a move-in (STA-028, STA-029). Pure: no three.js, no DOM.
 //
 //   leadRun(plan, box, { entry })   the way of the leader in plan time `s` (0 .. plan.duration): the
 //                                   run lasts as long as the plan, the entry and the exit are part
@@ -6,7 +6,9 @@
 //     .entryS, .exitS               0: nothing is added before or after the plan
 //     .tailS                        seconds after the plan that she still walks out of the picture
 //     .comeS                        seconds at the start by which she is at her place by the horse (0
-//                                   without `entry`: she is there from the start)
+//                                   without `entry`: she is there from the start); the dry walk has the
+//                                   horse stand that long (plan.startHoldS), so the halter is on when it goes
+//     .halterOnAt                   plan time at which the halter is fully on (dry walk; 0 without a hold)
 //     .goAt                         plan time at which she takes the halter off and goes
 //     .ropeOffAt                    plan time at which she lets go of the rope (the halter is off)
 //     .doorOutAt                    plan time at which she has passed the door on her way out
@@ -15,7 +17,7 @@
 // In the plan she is where leaderTrack (lead-figure.js) puts her. At the start (wash) she is in the
 // door and walks to the horse (the follower of the track keeps her out of its body); at the end she takes the halter off, goes through the door and a
 // little way into the aisle, all at a walking pace (at most TRACK_MAX_SPEED).
-import { doorPoint, leaderTrack } from './lead-figure.js';
+import { STEP_OFF_EARLY_S, doorPoint, leaderTrack } from './lead-figure.js';
 import { boxLayout } from './layout.js';
 import { sampleWalk } from './walk-path.js';
 
@@ -54,6 +56,7 @@ export function leadRun(plan, box, { entry = false } = {}) {
   const track = leaderTrack((t) => sampleWalk(plan, t), plan.duration + TAIL_S, size, door, {
     start: entry ? out : null,
     leave: { at: leaveAt, via: [inn, out, aisle] },
+    holdS: entry ? (plan.startHoldS ?? 0) : 0,
   });
   let doorOutAt = plan.duration;
   for (let t = leaveAt; t <= plan.duration; t += 1 / 60) {
@@ -67,7 +70,13 @@ export function leadRun(plan, box, { entry = false } = {}) {
     entryS: 0,
     exitS: 0,
     tailS: TAIL_S,
-    comeS: entry ? Math.min(COME_S, plan.duration / 2) : 0,
+    comeS: entry
+      ? plan.startHoldS > 0
+        ? plan.startHoldS
+        : Math.min(COME_S, plan.duration / 2)
+      : 0,
+    // the halter is fully on when she steps off, a moment before the horse turns
+    halterOnAt: entry && plan.startHoldS > 0 ? plan.startHoldS - STEP_OFF_EARLY_S : 0,
     goAt,
     ropeOffAt: leaveAt,
     doorOutAt,

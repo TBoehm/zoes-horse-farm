@@ -1,12 +1,13 @@
 // The leader on the whole run (STA-028): the way in through the door, the plan, the way out.
 import { describe, expect, it } from 'vitest';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
-import { LEADER_RADIUS, TRACK_MAX_SPEED } from './lead-figure.js';
+import { LEADER_RADIUS, TRACK_MAX_SPEED, leaderPlace } from './lead-figure.js';
 import { STABLE_LAYOUT, boxLayout } from './layout.js';
 import { TEST_RECTS, aisleShot, closeShot, projectToView } from './stable-camera.js';
 import { COME_S, GO_S, leadRun } from './lead-run.js';
+import { HALTER_FADE_S } from './sequences.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
-import { moveInPlan, sampleWalk, washPlan } from './walk-path.js';
+import { dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
 
 const SIZES = ['horse', 'pony'];
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
@@ -28,6 +29,7 @@ function insideHull(sample, p, size) {
 const runsOf = (box, size) => [
   [washPlan(box, size), true],
   [moveInPlan(box, size), false],
+  [dryWalkPlan(box, size), true],
 ];
 
 describe('leadRun', () => {
@@ -38,7 +40,7 @@ describe('leadRun', () => {
           const run = leadRun(plan, box, { entry });
           expect(run.entryS).toBe(0);
           expect(run.exitS).toBe(0);
-          expect(run.comeS).toBe(entry ? COME_S : 0);
+          expect(run.comeS).toBe(entry ? (plan.startHoldS ?? COME_S) : 0);
           expect(run.goAt).toBeCloseTo(plan.duration - GO_S, 9);
           expect(run.ropeOffAt).toBeGreaterThanOrEqual(run.goAt);
           expect(run.doorOutAt).toBeGreaterThan(run.ropeOffAt);
@@ -145,6 +147,18 @@ describe('leadRun', () => {
             closeShot(STABLE_LAYOUT, box, size, TEST_RECTS[4]),
             [TEST_RECTS[4]],
           ],
+          [
+            dryWalkPlan(box, size),
+            true,
+            closeShot(STABLE_LAYOUT, box, size, TEST_RECTS[1]),
+            [TEST_RECTS[1]],
+          ],
+          [
+            dryWalkPlan(box, size),
+            true,
+            closeShot(STABLE_LAYOUT, box, size, TEST_RECTS[4]),
+            [TEST_RECTS[4]],
+          ],
         ]) {
           const run = leadRun(plan, box, { entry });
           const end = run.at(plan.duration + run.tailS);
@@ -164,6 +178,47 @@ describe('leadRun', () => {
       const start = leadRun(washPlan(box, 'horse'), box, { entry: true }).at(0);
       expect(start.z).toBeGreaterThan(0.1);
       expect(Math.abs(start.x - boxLayout(box).center.x)).toBeLessThan(0.05);
+    }
+  });
+
+  it('has her at the shoulder of the horse with the halter on before the horse of a dry walk goes (STA-029)', () => {
+    for (const size of SIZES) {
+      for (const box of BOXES) {
+        const plan = dryWalkPlan(box, size);
+        const run = leadRun(plan, box, { entry: true });
+        expect(run.comeS).toBe(plan.startHoldS);
+        // the horse stands until she is by it ...
+        expect(sampleWalk(plan, run.comeS - 0.01).speed).toBe(0);
+        expect(sampleWalk(plan, run.comeS - 0.01).turnRate).toBe(0);
+        // ... and she is at its side then, not in its way
+        const horse = sampleWalk(plan, run.comeS);
+        const p = run.at(run.comeS);
+        const dx = p.x - horse.x;
+        const dz = p.z - horse.z;
+        const side = dx * Math.cos(horse.heading) - dz * Math.sin(horse.heading);
+        expect(side, `${size} box ${box}`).toBeGreaterThan(0.6);
+        expect(insideHull(horse, p, size), `${size} box ${box}`).toBe(false);
+      }
+    }
+  });
+
+  it('stands within 0.2 m of her place at the shoulder during the whole fade of the halter of a dry walk (STA-029)', () => {
+    for (const size of SIZES) {
+      for (const box of BOXES) {
+        const plan = dryWalkPlan(box, size);
+        const run = leadRun(plan, box, { entry: true });
+        const horse = sampleWalk(plan, run.comeS);
+        const place = leaderPlace(horse, size);
+        // the fade takes HALTER_FADE_S and ends when she steps off, a moment before the horse turns
+        expect(run.halterOnAt).toBeLessThan(run.comeS);
+        for (let s = run.halterOnAt - HALTER_FADE_S; s <= run.halterOnAt + 1e-9; s += 1 / 60) {
+          const p = run.at(s);
+          expect(
+            Math.hypot(p.x - place.x, p.z - place.z),
+            `${size} box ${box} s ${s.toFixed(2)}`,
+          ).toBeLessThanOrEqual(0.2);
+        }
+      }
     }
   });
 });
