@@ -6,6 +6,9 @@
 //                                  veil to the door of the box, into the box (STA-029)
 //   washPlan(box, size, opts)      out of the box, to the wash bay (a veil hides the long way), the jet,
 //                                  back (again under a veil), into the box
+//   rideLeadPlan(box, size)        the lead of the saddled horse to the gate of the arena (STA-030): out of
+//                                  the box, the aisle (a veil from box 3), the lane, a quarter of the round,
+//                                  the gate path, standing at the gate
 //   moveInPlan(box, size)          from the entrance of the aisle into the box
 //   outdoorTestPlan(size)          the test way of the yard (STA-028): from the entrance along the lane to
 //                                  the south point of the round, one lap clockwise and a quarter, then
@@ -754,6 +757,47 @@ const ROUND_STEP = Math.PI / 4;
 const ROUND_PIECES = 10;
 /** The pivot stops this far before the gate (m): the leader at the shoulder is ahead of it. */
 const GATE_STOP_BEFORE_M = 1.6;
+
+/** The lead to the gate has no veil in the aisle for a box whose door is no further than this from the entrance (m). */
+export const RIDE_NO_CUT_BELOW = 6;
+/** Seconds that the horse stands at the start of the lead to the gate: she comes through the door to its shoulder (halter on already). */
+export const RIDE_HOLD_S = 1.2;
+/** The pivot stops this far before the gate (m). */
+const RIDE_GATE_STOP_M = 1.0;
+
+/** Whether the lead to the gate from a box has a veil in the aisle (rule 39: from the third box on). */
+export const rideLeadHasAisleCut = (box) => boxLayout(box).center.x > RIDE_NO_CUT_BELOW;
+
+/**
+ * The plan of leading the saddled horse to the gate of the arena (STA-030, rule 39): the leader comes
+ * through the door to the shoulder (the halter is on already), the pair walks out of the box, along the
+ * aisle (a veil in the aisle from the third box on, none outdoors), out of the entrance, along the lane,
+ * a quarter of the round to the right and north on the gate path, and stands at the gate. The plan takes
+ * its natural length at walking pace (15 to 25 s for every box, horse and pony; TUNING.stable
+ * .rideLeadDurationS is the guide value).
+ */
+export function rideLeadPlan(box, size) {
+  checkBox(box);
+  const piece = arcLengthForRadius(-ROUND_STEP, YARD.ring.radius);
+  const out = outOfBox(box, size, -1);
+  const pieces = [{ hold: RIDE_HOLD_S }, ...out.pieces];
+  let x = out.arcEnd.x;
+  if (rideLeadHasAisleCut(box)) {
+    pieces.push({ walk: AISLE_LEAD_M, turn: 0 });
+    pieces.push({ cut: { x: AISLE_EXIT_X, z: RUN_Z, h: -QUARTER } });
+    x = AISLE_EXIT_X;
+  }
+  pieces.push({ walk: x - YARD.ring.x, turn: 0 });
+  pieces.push({ walk: piece, turn: -ROUND_STEP }, { walk: piece, turn: -ROUND_STEP });
+  pieces.push({ walk: YARD.ring.z - (YARD.gate.z + RIDE_GATE_STOP_M), turn: 0 });
+  const vMax = Math.min(speedCap(size), DRY_WALK_SPEED);
+  const plan = makePlan('rideLead', box, size, pieces, out.start, vMax, {
+    lead: 1,
+    startHoldS: RIDE_HOLD_S,
+  });
+  plan.speedMax = vMax;
+  return plan;
+}
 
 /**
  * The test way of the yard (STA-028): from the entrance (x 0.5, the lane z = RUN_Z) straight to the

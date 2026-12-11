@@ -263,3 +263,31 @@ test('the test route outdoors shows the yard without a hole around the leader, t
   expect(watch.errors).toEqual([]);
   expect(watch.forbidden).toEqual([]);
 });
+
+// Why a browser test: only the real picture shows that at the gate the leader stands at the horse
+// with the halter and the rope, that the yard shows no hole, that the horse is not drawn back into
+// its box (the run stays parked at the end) and that the picture is inside the budget with the
+// saddle on. The plan, its length and the parked end: walk-path.test.js, lead-run.test.js and
+// sequences.test.js (STA-030).
+test('the lead to the gate ends outdoors with the leader, the halter and the rope and no hole in the yard', async ({
+  page,
+  browserName,
+}, testInfo) => {
+  const watch = watchPage(page);
+  await page.goto('./?testhooks&harness=stable&level=low&stepwise&step=leadgate-6');
+  await webglOrSkip(page, test, browserName);
+  await page.locator(root).waitFor({ state: 'attached' });
+  await stateWhere(page, (st) => st.step === 'leadgate-6' && st.scene.run?.arrived === true);
+  const end = await readState(page);
+  expect(end.scene.camera.outdoors).toBe(true);
+  expect(end.scene.leader).not.toBeNull();
+  expect(end.scene.horses[6].halter).toBeGreaterThan(0);
+  const picture = await ledColours(page);
+  expect(picture.clear, 'pixels of the clear colour in the yard').toBe(0);
+  expect(picture.red, 'halter pixels').toBeGreaterThan(0);
+  expect(picture.blue, 'rope pixels').toBeGreaterThan(0);
+  expectRunInBudget(end, 'low');
+  await page.screenshot({ path: testInfo.outputPath('gate.png') });
+  expect(watch.errors).toEqual([]);
+  expect(watch.forbidden).toEqual([]);
+});

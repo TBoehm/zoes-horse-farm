@@ -29,6 +29,9 @@ import {
   moveInPlan,
   normalizeAngle,
   pivotBehind,
+  rideLeadHasAisleCut,
+  rideLeadPlan,
+  RIDE_HOLD_S,
   sampleWalk,
   walkLead,
   washPlan,
@@ -521,18 +524,19 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
       for (const box of ALL_BOXES) {
         const plan = dryWalkPlan(box, size);
         let outdoors = 0;
+        const off = [];
         for (let t = 0; t <= plan.duration; t += 0.05) {
           const s = sampleWalk(plan, t);
           const c = bodyCentre(s, size);
           if (c.x > -0.2 || !outsideVeils(plan, t)) continue;
           outdoors += 1;
           for (const p of [c, leaderPlace(s, size)]) {
-            expect(
-              onGround(p),
-              `box ${box} t ${t.toFixed(2)} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`,
-            ).toBe(true);
+            if (!onGround(p)) {
+              off.push(`box ${box} t ${t.toFixed(2)} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`);
+            }
           }
         }
+        expect(off).toEqual([]);
         expect(outdoors).toBeGreaterThan(100);
       }
     },
@@ -608,4 +612,177 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
       }
     },
   );
+});
+
+describe('the lead to the gate of the arena (STA-030, rules 38 and 39)', () => {
+  const ALL_BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+  const onGround = (p) =>
+    LEAD_FREE.rects.some((r) => p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1) ||
+    LEAD_FREE.rings.some((r) => {
+      const d = Math.hypot(p.x - r.x, p.z - r.z);
+      return d >= r.r0 && d <= r.r1;
+    });
+
+  it('takes 15 to 25 seconds in every one of the 16 cases (box 1 to 8, horse and pony), at walking pace', () => {
+    let cases = 0;
+    for (const size of SIZES) {
+      for (const box of ALL_BOXES) {
+        const plan = rideLeadPlan(box, size);
+        cases += 1;
+        // the lower bound catches a regression to a short walk (the way to the gate is long)
+        expect(plan.duration, `${size} box ${box}`).toBeGreaterThanOrEqual(15);
+        expect(plan.duration, `${size} box ${box}`).toBeLessThanOrEqual(25);
+        expect(plan.speedMax, `${size} box ${box}`).toBeLessThanOrEqual(
+          size === 'pony' ? 1.4 : 1.5,
+        );
+      }
+    }
+    expect(cases).toBe(16);
+  });
+
+  it('has the guide value of the tuning inside the window of the plans', () => {
+    expect(TUNING.stable.rideLeadDurationS).toBeGreaterThanOrEqual(15);
+    expect(TUNING.stable.rideLeadDurationS).toBeLessThanOrEqual(25);
+  });
+
+  it.each(SIZES)(
+    'stands at its place while she comes to the shoulder, then goes (the %s)',
+    (size) => {
+      for (const box of ALL_BOXES) {
+        const plan = rideLeadPlan(box, size);
+        const place = horsePlace(box, size);
+        expect(plan.startHoldS).toBe(RIDE_HOLD_S);
+        const moved = [];
+        for (let t = 0; t <= RIDE_HOLD_S; t += 0.1) {
+          const s = sampleWalk(plan, t);
+          if (
+            Math.abs(s.x - place.x) > 1e-9 ||
+            Math.abs(s.z - place.z) > 1e-9 ||
+            Math.abs(s.speed) > 1e-9
+          ) {
+            moved.push(`box ${box} t ${t.toFixed(2)}`);
+          }
+        }
+        expect(moved).toEqual([]);
+      }
+    },
+  );
+
+  it('has a veil in the aisle from the third box on and never one outdoors', () => {
+    expect(ALL_BOXES.map(rideLeadHasAisleCut)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    for (const size of SIZES) {
+      for (const box of ALL_BOXES) {
+        const plan = rideLeadPlan(box, size);
+        expect(plan.cuts, `${size} box ${box}`).toHaveLength(rideLeadHasAisleCut(box) ? 1 : 0);
+        for (const cut of plan.cuts) {
+          expect(sampleWalk(plan, cut.from).x, `${size} box ${box}`).toBeGreaterThan(1);
+          expect(sampleWalk(plan, cut.to).x, `${size} box ${box}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it.each(SIZES)(
+    'turns only to the right outdoors and ends at rest at the gate path (the %s)',
+    (size) => {
+      for (const box of ALL_BOXES) {
+        const plan = rideLeadPlan(box, size);
+        let before = null;
+        let turned = 0;
+        const lefts = [];
+        for (let t = 0; t <= plan.duration; t += 1 / 60) {
+          const s = sampleWalk(plan, t);
+          if (s.x > -0.5) {
+            before = null;
+            continue;
+          }
+          if (before) {
+            let d = s.heading - before.heading;
+            if (d > Math.PI) d -= 2 * Math.PI;
+            if (d < -Math.PI) d += 2 * Math.PI;
+            if (d >= 1e-9) lefts.push(`box ${box} t ${t.toFixed(2)}`);
+            turned += d;
+          }
+          before = s;
+        }
+        expect(lefts).toEqual([]); // asserted once: a failure per sample would time out
+        // a quarter of the round, to the right
+        expect(-turned, `box ${box}`).toBeGreaterThan(Math.PI / 2 - 0.05);
+        expect(-turned, `box ${box}`).toBeLessThan(Math.PI / 2 + 0.05);
+        const end = sampleWalk(plan, plan.duration);
+        expect(end.speed).toBeLessThan(1e-6);
+        const c = bodyCentre(end, size);
+        expect(Math.abs(c.x - YARD.gate.path.x)).toBeLessThan(0.3);
+        expect(c.z).toBeLessThan(YARD.gate.z + 2.5);
+        expect(c.z).toBeGreaterThan(YARD.gate.z);
+      }
+    },
+  );
+
+  it.each(SIZES)(
+    'keeps horse and leader on the lane, the round and the gate path (the %s)',
+    (size) => {
+      for (const box of ALL_BOXES) {
+        const plan = rideLeadPlan(box, size);
+        let outdoors = 0;
+        for (let t = 0; t <= plan.duration; t += 0.05) {
+          const s = sampleWalk(plan, t);
+          const c = bodyCentre(s, size);
+          if (c.x > -0.2 || !outsideVeils(plan, t)) continue;
+          outdoors += 1;
+          for (const p of [c, leaderPlace(s, size)]) {
+            expect(
+              onGround(p),
+              `box ${box} t ${t.toFixed(2)} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`,
+            ).toBe(true);
+          }
+        }
+        expect(outdoors).toBeGreaterThan(100);
+      }
+    },
+  );
+
+  it.each(SIZES)(
+    'turns towards the door out of the box (a turn away would be 270 degrees) (the %s)',
+    (size) => {
+      for (const box of ALL_BOXES) {
+        const spins = rideLeadPlan(box, size).compiled.segments.filter((x) => x.type === 'spin');
+        expect(spins).toHaveLength(1);
+        expect(spins[0].rad).toBeCloseTo(Math.PI / 2, 9);
+      }
+    },
+  );
+
+  it('keeps the speed, the acceleration and the turn rate of the other ways', () => {
+    for (const size of SIZES) {
+      for (const box of ALL_BOXES) {
+        const plan = rideLeadPlan(box, size);
+        let before = null;
+        const bad = [];
+        for (let t = 0; t <= plan.duration; t += 1 / 60) {
+          const s = sampleWalk(plan, t);
+          if (Math.abs(s.turnRate) > TURN_MAX + 1e-6)
+            bad.push(`turn ${size} ${box} ${t.toFixed(2)}`);
+          if (
+            before &&
+            outsideVeils(plan, t) &&
+            Math.abs(s.speed - before.speed) * 60 > LEAD_ACCEL + 0.2
+          ) {
+            bad.push(`accel ${size} ${box} ${t.toFixed(2)}`);
+          }
+          before = s;
+        }
+        expect(bad).toEqual([]);
+      }
+    }
+  });
 });

@@ -464,3 +464,18 @@ describe('formatNumber', () => {
     expect(formatNumber('–', 'de')).toBe('–');
   });
 });
+
+describe('the step of the lead to the gate (STA-030)', () => {
+  it('leads the horse of the box to the gate of the arena, is not part of the tour and can be asked for', () => {
+    expect(stepPlan('leadgate-3')).toEqual({
+      box: 3,
+      saddle: null,
+      mode: 'aisle',
+      run: 'rideLead',
+      roster: null,
+    });
+    expect(HARNESS_STEPS).not.toContain('leadgate-3');
+    expect(harnessSearch('?testhooks&harness=stable&step=leadgate-3').startStep).toBe('leadgate-3');
+    expect(harnessSearch('?testhooks&harness=stable&step=leadgate-0').startStep).toBeNull();
+  });
+});

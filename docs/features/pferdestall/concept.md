@@ -39,6 +39,11 @@ Status: freigegeben · Stand: 2026-12-10 · Plattform: Web (statisch, Browser au
     Insel; mit dem Hof aus STA-028 braucht das mehr Zeit. Fenster für das Trockenführen 15–30
     Sekunden, Richtwert 25; Abspritzen und die übrigen Abläufe bleiben bei 15 bzw. 10–15 Sekunden.
     Nach der Runde gibt es genau eine Blende vor die Box-Tür.
+  - Änderung nach der Umsetzung von STA-030 (Entscheidung Koordinator 2026-12-11, Empfehlung
+    übernommen, vom User jederzeit änderbar): Das Führen zum Reitplatz (Regel 39) braucht mit dem
+    Hof aus STA-028 bei Schritt-Tempo mehr Zeit als die geplanten 10–15 Sekunden; diese gingen nur
+    mit schnellerem Gehen oder einer Blende draußen. Fenster 15–25 Sekunden, Richtwert 20; die
+    Blende gibt es nur in der Stallgasse, draußen nicht.
   - Die Reiterin führt auch beim Abspritzen und beim Einzug: Ein Pferd, das allein durch den Stall
     geht, passt nicht mehr zum Führen.
   - Der Führweg ist ein Weg auf dem Hof, keine Weide und kein Reitgelände; vom Reitplatz ist dort
@@ -631,7 +636,7 @@ Abzeichen).
     Führen zum Reitplatz: Sobald Halfter und Sattel angelegt sind, MUSS nach einem kurzen Moment
     (etwa 1 Sekunde) das Führen beginnen: Die Reiterin führt das gesattelte Pferd (Regel 38) aus
     der Box durch die Stallgasse und über den Führweg bis zum Tor des Reitplatzes. Das läuft von
-    selbst ab (Dauer ist ein Spielwert, Richtwert 10–15 Sekunden); lange Wege durch die Stallgasse
+    selbst ab (Dauer ist ein Spielwert, Richtwert 20 Sekunden, mindestens 15 und höchstens 25); lange Wege durch die Stallgasse
     DÜRFEN mit einer kurzen Blende abgekürzt werden. Der kurze Moment vor dem Start gehört schon
     zum Führen. „Weiter" (am PC auch Enter) überspringt den Rest des Weges sofort; ein Tipp ins
     Bild überspringt ihn nur, wenn er nach einer Sperrzeit nach dem Start beginnt (Spielwert,

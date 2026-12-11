@@ -239,7 +239,7 @@ Reaktionen (`REACTIONS`, geschlossene Liste; jede Pflege-Funktion liefert genau 
 Reaktion (`null`); die Oberfläche bietet solche Stellen gar nicht an.
 
 Spielwerte (`TUNING.stable`): `minRidingTimeS: 45`, `extrasLimit: 3`, `strokesPerSpot: 3`,
-`aftercareDurationS: 15` (bis STA-013b 12; Wege aus der Box und zurück brauchen die Obergrenze aus R22, Mini-Spec STA-013b; ab STA-029 nur noch für das Abspritzen), `dryWalkDurationS: 25` (ab STA-029, Richtwert; Fenster 15–30, R22), `rideLeadDurationS: 13`, `leadStartDelayS: 1`, `leadSkipLockS: 1` (ab STA-030, R39; Mini-Spec STA-028 bis STA-030), `strokeMinTravel: 0.08` (Anteil der kürzeren Bildschirmseite je Strich),
+`aftercareDurationS: 15` (bis STA-013b 12; Wege aus der Box und zurück brauchen die Obergrenze aus R22, Mini-Spec STA-013b; ab STA-029 nur noch für das Abspritzen), `dryWalkDurationS: 25` (ab STA-029, Richtwert; Fenster 15–30, R22), `rideLeadDurationS: 20` (Fenster 15–25, R39), `leadStartDelayS: 1`, `leadSkipLockS: 1` (ab STA-030, R39; Mini-Spec STA-028 bis STA-030), `strokeMinTravel: 0.08` (Anteil der kürzeren Bildschirmseite je Strich),
 `autoStrokeS: 0.45` (Dauer eines vom Spiel ausgeführten Strichs). Richtwert-Prüfung R19: 17 Paare
 × 3 Striche = 51 Striche (Ziehen ≤ 2 min); Antippen 17 × 3 × 0,45 s ≈ 23 s plus Bedienung
 (≤ 1 min). `TUNING.sizes = { horse: {…}, pony: {…} }` enthält nur die längenabhängigen Werte

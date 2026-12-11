@@ -92,6 +92,12 @@ export default {
     'stable.ride.title': 'Wie möchtest du reiten?',
     'stable.ride.free': 'Freier Modus',
     'stable.ride.course': 'Parcours',
+
+    // STA-030: getting ready and leading to the arena
+    'stable.item.halter': 'Halfter',
+    'stable.item.saddle': 'Sattel',
+    'stable.lead.skip': 'Weiter',
+    'stable.tackUp.hint': 'Zieh Halfter und Sattel zum Pferd. Oder tipp sie an und dann das Pferd.',
     'results.toStable': 'Zum Stall',
     'pause.toStable': 'Zum Stall',
     'courses.bestHorse': 'mit {name}',
@@ -125,6 +131,10 @@ export default {
     'help.stable.touch.pet':
       'Mit dem Finger über Hals und Schulter streichen oder dort tippen. Oder Button „Streicheln“',
     'help.stable.ride': 'Button „Reiten“, dann „Freier Modus“ oder „Parcours“',
+    'help.stable.kb.tackUp':
+      'Reiten: Halfter und Sattel mit der Maus zum Pferd ziehen oder anklicken, dann führt ihr zum Reitplatz',
+    'help.stable.touch.tackUp':
+      'Reiten: Halfter und Sattel mit dem Finger zum Pferd ziehen oder antippen, dann führt ihr zum Reitplatz',
   },
   en: {
     // STA-001: coats, sizes, default names of the boxes
@@ -218,6 +228,13 @@ export default {
     'stable.ride.title': 'How do you want to ride?',
     'stable.ride.free': 'Free Riding',
     'stable.ride.course': 'Courses',
+
+    // STA-030: getting ready and leading to the arena
+    'stable.item.halter': 'Halter',
+    'stable.item.saddle': 'Saddle',
+    'stable.lead.skip': 'Next',
+    'stable.tackUp.hint':
+      'Drag the halter and the saddle to the horse. Or tap one, then the horse.',
     'results.toStable': 'To stable',
     'pause.toStable': 'To stable',
     'courses.bestHorse': 'with {name}',
@@ -251,5 +268,9 @@ export default {
     'help.stable.touch.pet':
       'Stroke neck and shoulder with your finger or tap there. Or the button "Pet"',
     'help.stable.ride': 'Button "Ride", then "Free Riding" or "Courses"',
+    'help.stable.kb.tackUp':
+      'Riding: drag the halter and the saddle to the horse with the mouse or click them, then you lead it to the arena',
+    'help.stable.touch.tackUp':
+      'Riding: drag the halter and the saddle to the horse with your finger or tap them, then you lead it to the arena',
   },
 };

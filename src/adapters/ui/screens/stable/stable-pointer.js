@@ -22,6 +22,8 @@ const isCloseFree = (state) => state?.view === 'close' && !state.run;
  */
 export function pickQuery(state, { dragged = false, horse = null } = {}) {
   if (state?.view === 'aisle') return { filter: 'box' };
+  // getting ready (rule 39): every place of the horse counts, for a tap and for a drop
+  if (state?.view === 'tackUp') return { filter: 'horse' };
   if (!isCloseFree(state)) return null;
   const { held } = state;
   if (held === 'hand') return { filter: 'pet' };
@@ -43,6 +45,8 @@ export function pickQuery(state, { dragged = false, horse = null } = {}) {
  * and no selection). Whether the game is busy never matters here: a new tap always acts at once.
  */
 export function gestureRoute(state) {
+  // getting ready: the file of the view hears the gestures (the hand does nothing there)
+  if (state?.view === 'tackUp') return 'selection';
   if (state?.view !== 'close' || state.run !== null) return null;
   if (state.held === 'hand') return 'hand';
   return state.selection !== null ? 'selection' : null;

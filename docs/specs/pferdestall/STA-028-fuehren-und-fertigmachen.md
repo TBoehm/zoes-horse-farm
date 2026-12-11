@@ -52,7 +52,7 @@ Files, Tasks) und trägt gemessene Zahlen nur im Anhang „Messwerte" ein.
    Pferde außer dem geführten unsichtbar (sie stehen in ihren Boxen hinter Wänden und wären nicht zu
    sehen); das hält das Bild draußen weit unter dem Budget.
 10. **Spielwerte** (nur `tuning.js`, `TUNING.stable`): `dryWalkDurationS: 25` (R22, 15–30; geändert 2026-12-10),
-    `aftercareDurationS: 15` bleibt für das Abspritzen, `rideLeadDurationS: 13` (R39, 10–15),
+    `aftercareDurationS: 15` bleibt für das Abspritzen, `rideLeadDurationS: 20` (R39, Fenster 15–25, geändert 2026-12-11),
     `leadStartDelayS: 1` (R39), `leadSkipLockS: 1` (R39: Sperrzeit für den Tipp ins Bild nach dem
     Start des Führens). Gehtempo, Schrittlänge, Kamera-Abstände sind Darstellungswerte
     (Module der Adapter).
@@ -170,7 +170,7 @@ Regeln für den Außenbereich (reine Tests in `layout.test.js` / `outdoor-plan.t
   der Box ab, dann geht sie durch die Tür hinaus).
 - `rideLeadPlan(box, size, { duration })` (STA-030): Pferd steht gesattelt mit Halfter; Führerin
   kommt in die Box, Pferd dreht zur Tür, hinaus, ab Box 3 Blende vor den Eingang, hinaus, Bogen
-  rechts, Weg zum Tor; endet stehend am Tor. `plan.duration` 10–15 s für jede Box und Größe.
+  rechts, Weg zum Tor; endet stehend am Tor (1 m vor dem Tor). Pferd und Reiterin gehen im Schritt-Tempo (Pferd 1,5 m/s, Pony 1,4 m/s), nach 1,2 s Halten am Platz; die Blende gibt es nur in der Gasse (ab Box 3), draußen nicht. `plan.duration` 15–25 s für jede Box und Größe (Zahlen im Anhang).
 - Jeder Plan liefert zusätzlich je Zeitpunkt `leader` (aus `leaderPlace`) und `outdoors`
   (`true`, solange der Mittelpunkt des Pferdes draußen ist, x < −0,5).
 
@@ -289,7 +289,7 @@ Unit (Vitest, ohne Browser):
 - `stable-flow.test.js` (STA-030): ganze Tabelle oben, Normalform, wirkungslose Ereignisse
   (`place` doppelt, `leadStart` vor beiden Teilen, `skip` außerhalb `leadOut`), kein Einzug in
   `tackUp`/`leadOut`, `leave` erst am Tor.
-- `walk-path.test.js`: je Box 1–8 und Größe: Dauer (R22: 15–30; R39: 10–15),
+- `walk-path.test.js`: je Box 1–8 und Größe: Dauer (R22: 15–30; R39: 15–25, alle 16 Fälle),
   Stetigkeit (Lage, Tempo, Drehrate wie bisher), Wendungen auf der Stelle nach rechts, Wege in
   `LEAD_FREE`, `outdoors` nur außerhalb, Blende in der Gasse nur ab Box 2, Ende `rideLeadPlan` am Tor.
 - `lead-figure.test.js`: Führerin links an der Schulter (±0,1 m), nie in der Pferde-Hülle, in Box,
@@ -327,7 +327,8 @@ Smoke (nur, was ein Unit-Test nicht kann; jede Datei nennt im Kopf den Grund):
   Speichern/Neuladen.
 - `tests/smoke/stable-ride.spec.js` (STA-021): Erwartung „Satteln in der Box" wird zu
   „Fertigmachen" (nur die betroffenen Tests, STA-030).
-- `tests/smoke/stable-harness.spec.js`: Schritte `drywalk-out`, `lead-gate` (STA-029, STA-030).
+- `tests/smoke/stable-harness.spec.js`: Schritt `drywalk-2` (STA-029); der Schritt am Tor heißt `leadgate-N`
+  (außerhalb der Tour wie `leadyard-N`) und ist in `tests/smoke/stable-lead.spec.js` belegt (STA-030).
 
 ## Umsetzungsreihenfolge (für einen Sonnet-Umsetzer)
 
@@ -422,3 +423,10 @@ Box 2 bis 8 je 29,6 s. Das Fenster ist 15–30 s, Richtwert 25 (`dryWalkDuration
 (U-Wende auf der Gasse) und ganzer Runde brauchte 36 bis 45 s; deshalb gibt es nach der Runde eine
 Blende vor die Tür. Reiterin an der Schulter: innerhalb von 0,1 m
 nach den ersten 2,5 s draußen (`lead-figure.test.js`); während der Haltezeit steht sie bis 0,1 s vor dem Losgehen an der Schulter, das Halfter ist dann ganz an (`lead-run.test.js`).
+
+Führen zum Reitplatz (STA-030, 2026-12-11, `rideLeadPlan`, mit 1,2 s Halten am Platz, Pferd 1,5 m/s,
+Pony 1,4 m/s, Blende nur in der Gasse ab Box 3): Pferd Box 1 19,34 s, Box 2 21,74 s, Boxen 3 bis 8
+je 20,43 s; Pony Box 1 20,38 s, Box 2 22,96 s, Boxen 3 bis 8 je 21,46 s. Alle 16 Fälle liegen im
+Fenster 15–25 s. Das ursprüngliche Fenster 10–15 s ging nicht: Allein die 20,15 m auf dem Hof nach
+der Blende brauchen 13,4 s (Pferd, 1,5 m/s) bzw. 14,4 s (Pony, 1,4 m/s); mit Halten, Weg aus der Box und Bogen
+ergeben sich die 19,34 bis 22,96 s oben, die kürzesten mit dem Hof aus STA-028 (Entscheidung 2026-12-11).

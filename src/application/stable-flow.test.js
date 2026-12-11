@@ -47,6 +47,8 @@ const normal = (view, box, extra = {}) => ({
   selection: null,
   held: 'hand',
   run: null,
+  mode: null,
+  tack: null,
   editorMode: 'edit',
   helpReturn: null,
   ...extra,
@@ -464,20 +466,25 @@ describe('ride choice', () => {
     expect(r.effects).toEqual([{ type: 'select', box: 7 }]);
   });
 
-  it('ride leaves with free or course and keeps the state', () => {
+  it('ride goes to getting ready with the mode, nothing put on, the hand held, and does not leave', () => {
     const f = facts();
     const start = inClose(f, ev('openRide'));
-    for (const [mode, to] of [
-      ['free', 'free'],
-      ['course', 'course'],
-    ]) {
+    for (const mode of ['free', 'course']) {
       const r = reduceStable(start.state, ev('ride', { mode }), f);
-      expect(r.state).toBe(start.state);
-      expect(r.effects).toEqual([{ type: 'leave', to }]);
+      expect(r.state).toEqual(
+        normal('tackUp', 3, { mode, tack: { halter: false, saddle: false } }),
+      );
+      expect(r.effects).toEqual([]);
     }
   });
 
-  it('back returns to the close view without effects', () => {
+  it('ride with another mode does nothing', () => {
+    const f = facts();
+    const start = inClose(f, ev('openRide'));
+    expectInert(start, f, [ev('ride', { mode: 'bogus' }), ev('ride')], 'ride choice');
+  });
+
+  it('back returns to the close view without effects (no untack: nothing was put on)', () => {
     const r = inClose(facts(), ev('openRide'), ev('back'));
     expect(r.state).toEqual(normal('close', 3));
     expect(r.effects).toEqual([]);
@@ -489,6 +496,211 @@ describe('ride choice', () => {
     const r = play(start, f, ev('back'));
     expect(r.state).toEqual(normal('close', 3));
     expect(r.effects).toEqual([]);
+  });
+});
+
+describe('getting ready (tackUp, rule 39)', () => {
+  const f = facts();
+  const ready = (mode = 'free', ...events) =>
+    inClose(f, ev('openRide'), ev('ride', { mode }), ...events);
+  const tackUp = (tack, over = {}) =>
+    normal('tackUp', 3, { mode: 'free', tack: { halter: false, saddle: false, ...tack }, ...over });
+
+  it('starts with nothing put on and the hand held', () => {
+    expect(ready().state).toEqual(tackUp({}));
+  });
+
+  it('pick chooses halter or saddle; the same item again changes nothing', () => {
+    expect(ready('free', ev('pick', { item: 'halter' })).state).toEqual(
+      tackUp({}, { held: 'halter' }),
+    );
+    expect(ready('free', ev('pick', { item: 'saddle' })).state).toEqual(
+      tackUp({}, { held: 'saddle' }),
+    );
+    const again = ready('free', ev('pick', { item: 'saddle' }));
+    expectInert(again, f, [ev('pick', { item: 'saddle' })], 'same item');
+  });
+
+  it('pick of something else does nothing', () => {
+    expectInert(
+      ready(),
+      f,
+      [ev('pick', { item: 'hay' }), ev('pick', { item: 'hand' }), ev('pick', { item: 'bridle' })],
+      'tackUp',
+    );
+  });
+
+  it('place of the chosen item puts it on, takes the hand again and asks for the tack effect', () => {
+    const r = ready('course', ev('pick', { item: 'halter' }), ev('place', { item: 'halter' }));
+    expect(r.state).toEqual(tackUp({ halter: true }, { mode: 'course' }));
+    expect(r.effects).toEqual([{ type: 'tack', item: 'halter' }]);
+  });
+
+  it('place names the item itself when it was dragged (nothing was chosen before)', () => {
+    const r = ready('free', ev('place', { item: 'saddle' }));
+    expect(r.state).toEqual(tackUp({ saddle: true }));
+    expect(r.effects).toEqual([{ type: 'tack', item: 'saddle' }]);
+  });
+
+  it('place without an item takes the chosen one; with the hand it does nothing', () => {
+    const chosen = ready('free', ev('pick', { item: 'saddle' }), ev('place'));
+    expect(chosen.state).toEqual(tackUp({ saddle: true }));
+    expectInert(ready(), f, [ev('place'), ev('place', { item: 'hand' })], 'hand');
+  });
+
+  it('a piece that is on can be neither chosen nor put on again', () => {
+    const r = ready('free', ev('place', { item: 'halter' }));
+    expectInert(
+      r,
+      f,
+      [ev('pick', { item: 'halter' }), ev('place', { item: 'halter' })],
+      'halter on',
+    );
+  });
+
+  it('both pieces in either order lead to the same state: the wait before leading', () => {
+    const a = ready('free', ev('place', { item: 'halter' }), ev('place', { item: 'saddle' }));
+    const b = ready(
+      'free',
+      ev('pick', { item: 'saddle' }),
+      ev('place'),
+      ev('pick', { item: 'halter' }),
+      ev('place'),
+    );
+    const expected = normal('leadOut', 3, { mode: 'free', tack: { halter: true, saddle: true } });
+    expect(a.state).toEqual(expected);
+    expect(b.state).toEqual(expected);
+    expect(a.effects).toEqual([{ type: 'tack', item: 'saddle' }]);
+  });
+
+  it('changes no care state and asks for nothing but the tack effect', () => {
+    const r = ready('free', ev('place', { item: 'halter' }), ev('place', { item: 'saddle' }));
+    expect(r.all.filter((e) => e.type !== 'tack' && e.type !== 'select')).toEqual([]);
+  });
+
+  it('back takes everything off at once and returns to the close view of the same box', () => {
+    const r = ready('free', ev('place', { item: 'halter' }), ev('back'));
+    expect(r.state).toEqual(normal('close', 3));
+    expect(r.effects).toEqual([{ type: 'untack' }]);
+  });
+
+  it('arrows, care, help, move-in and the editor do nothing', () => {
+    expectInert(
+      ready(),
+      f,
+      [
+        ev('arrow', { dir: 1 }),
+        ev('enter'),
+        ev('tapBox', { box: 1 }),
+        ev('open', { selection: 'feed' }),
+        ev('openEditor'),
+        ev('openRide'),
+        ev('helpOpen'),
+        ev('runStart', { kind: 'wash' }),
+        ev('skip'),
+        ev('leadStart'),
+        ev('ride', { mode: 'course' }),
+      ],
+      'tackUp',
+    );
+  });
+
+  it('pending move-ins and an unseen help do not start anything while getting ready', () => {
+    const g = facts({ helpSeen: false, pending: [2] });
+    const start = { state: tackUp({}), effects: [] };
+    expectInert(start, g, [ev('helpOpen'), ev('arrow', { dir: 1 }), ev('moveInDone')], 'tackUp');
+  });
+});
+
+describe('leading to the arena (leadOut, rule 39)', () => {
+  const f = facts();
+  const waiting = (mode = 'free') =>
+    inClose(
+      f,
+      ev('openRide'),
+      ev('ride', { mode }),
+      ev('place', { item: 'halter' }),
+      ev('place', { item: 'saddle' }),
+    );
+  const out = (mode, run = null) =>
+    normal('leadOut', 3, { mode, tack: { halter: true, saddle: true }, run });
+
+  it('the wait before the start belongs to leading: the state is leadOut without a run', () => {
+    expect(waiting('course').state).toEqual(out('course'));
+  });
+
+  it('leadStart starts the run rideLead', () => {
+    const r = reduceStable(waiting().state, ev('leadStart'), f);
+    expect(r.state).toEqual(out('free', 'rideLead'));
+    expect(r.effects).toEqual([]);
+  });
+
+  it('skip leaves for the chosen mode, in the wait and during the run', () => {
+    for (const mode of ['free', 'course']) {
+      const waited = reduceStable(waiting(mode).state, ev('skip'), f);
+      expect(waited.effects).toEqual([{ type: 'leave', to: mode }]);
+      const started = reduceStable(out(mode, 'rideLead'), ev('skip'), f);
+      expect(started.effects).toEqual([{ type: 'leave', to: mode }]);
+    }
+  });
+
+  it('enter acts like skip (the PC key for "Next")', () => {
+    for (const state of [out('free'), out('free', 'rideLead')]) {
+      expect(reduceStable(state, ev('enter'), f).effects).toEqual([{ type: 'leave', to: 'free' }]);
+    }
+  });
+
+  it('runEnd (the horse stands at the gate) leaves for the chosen mode', () => {
+    const r = reduceStable(out('course', 'rideLead'), ev('runEnd'), f);
+    expect(r.effects).toEqual([{ type: 'leave', to: 'course' }]);
+  });
+
+  it('runEnd without a running lead does nothing', () => {
+    expectInert({ state: out('free') }, f, [ev('runEnd')], 'wait');
+  });
+
+  it('back in the wait takes everything off and returns to the close view', () => {
+    const r = reduceStable(out('free'), ev('back'), f);
+    expect(r.state).toEqual(normal('close', 3));
+    expect(r.effects).toEqual([{ type: 'untack' }]);
+  });
+
+  it('back during the run stops the run, then takes everything off, and returns to the close view', () => {
+    const r = reduceStable(out('free', 'rideLead'), ev('back'), f);
+    expect(r.state).toEqual(normal('close', 3));
+    expect(r.effects).toEqual([{ type: 'cancelRun' }, { type: 'untack' }]);
+  });
+
+  it('nothing else acts: no move-in, no care, no second place, no help', () => {
+    for (const run of [null, 'rideLead']) {
+      expectInert(
+        { state: out('free', run) },
+        f,
+        [
+          ev('arrow', { dir: 1 }),
+          ev('tapBox', { box: 1 }),
+          ev('open', { selection: 'feed' }),
+          ev('pick', { item: 'halter' }),
+          ev('place', { item: 'halter' }),
+          ev('openRide'),
+          ev('helpOpen'),
+          ev('moveInDone'),
+          ev('ride', { mode: 'course' }),
+          ev('runStart', { kind: 'wash' }),
+        ],
+        `leadOut ${run}`,
+      );
+    }
+  });
+
+  it('a lead started before both pieces are on does nothing', () => {
+    const half = inClose(
+      f,
+      ev('openRide'),
+      ev('ride', { mode: 'free' }),
+      ev('place', { item: 'halter' }),
+    );
+    expectInert(half, f, [ev('leadStart'), ev('skip')], 'half');
   });
 });
 
@@ -590,7 +802,14 @@ describe('move-in during a visit', () => {
 
   it('after leaving, enterStable with the same pending shows the move-in', () => {
     const f = facts({ pending: [5] });
-    const away = visit(f, ev('openRide'), ev('ride', { mode: 'free' }));
+    const away = visit(
+      f,
+      ev('openRide'),
+      ev('ride', { mode: 'free' }),
+      ev('place', { item: 'halter' }),
+      ev('place', { item: 'saddle' }),
+      ev('skip'),
+    );
     expect(away.effects).toEqual([{ type: 'leave', to: 'free' }]);
     const back = enterStable({ entry: 'courseBack' }, f);
     expect(back.effects).toEqual([{ type: 'moveIn', box: 5 }]);
@@ -616,6 +835,9 @@ const EVENT_TYPES = [
   'editorDone',
   'runStart',
   'runEnd',
+  'place',
+  'leadStart',
+  'skip',
 ];
 
 const exampleEvents = (f, ownBox) => {
@@ -645,6 +867,12 @@ const exampleEvents = (f, ownBox) => {
     ev('runStart', { kind: 'wash' }),
     ev('runStart', { kind: 'dryWalk' }),
     ev('runEnd'),
+    ev('place', { item: 'halter' }),
+    ev('place', { item: 'saddle' }),
+    ev('pick', { item: 'halter' }),
+    ev('pick', { item: 'saddle' }),
+    ev('leadStart'),
+    ev('skip'),
     ev('nonsense'),
     deepFreeze({}),
   ];
@@ -690,6 +918,18 @@ describe('inert cells', () => {
       ['back', 'runEnd'],
     ],
     rideChoice: [normal('rideChoice', 3), ['back', 'ride']],
+    tackUp: [
+      normal('tackUp', 3, { mode: 'free', tack: { halter: false, saddle: false } }),
+      ['back', 'pick', 'place'],
+    ],
+    'leadOut wait': [
+      normal('leadOut', 3, { mode: 'free', tack: { halter: true, saddle: true } }),
+      ['back', 'enter', 'leadStart', 'skip'],
+    ],
+    'leadOut run': [
+      normal('leadOut', 3, { mode: 'free', tack: { halter: true, saddle: true }, run: 'rideLead' }),
+      ['back', 'enter', 'skip', 'runEnd'],
+    ],
   };
 
   for (const [name, [state, active]] of Object.entries(positions)) {
@@ -727,7 +967,7 @@ describe('inert cells', () => {
 // Guard: seeded random walk with invariants.
 
 describe('random walk', () => {
-  const VIEWS = ['help', 'moveIn', 'editor', 'aisle', 'close', 'rideChoice'];
+  const VIEWS = ['help', 'moveIn', 'editor', 'aisle', 'close', 'rideChoice', 'tackUp', 'leadOut'];
   const FIELDS = [
     'view',
     'box',
@@ -735,13 +975,17 @@ describe('random walk', () => {
     'selection',
     'held',
     'run',
+    'mode',
+    'tack',
     'editorMode',
     'helpReturn',
   ].sort();
 
-  function randomEvent(rng) {
+  function randomEvent(rng, view) {
     const pickOf = (list) => list[Math.floor(rng() * list.length)];
-    const type = pickOf([...EVENT_TYPES, 'bogus']);
+    // the way to the ride has few events that act: favour them there, so every state is reached
+    const near = { rideChoice: 'ride', tackUp: 'place', leadOut: 'leadStart' }[view];
+    const type = near && rng() < 0.4 ? near : pickOf([...EVENT_TYPES, 'bogus']);
     switch (type) {
       case 'arrow':
         return { type, dir: pickOf([-1, 1, 0, 2]) };
@@ -752,8 +996,21 @@ describe('random walk', () => {
       case 'pick':
         return {
           type,
-          item: pickOf(['hay', 'water', 'fork', 'straw', 'comb', 'blanket', 'wash', 'bogus']),
+          item: pickOf([
+            'hay',
+            'water',
+            'fork',
+            'straw',
+            'comb',
+            'blanket',
+            'wash',
+            'halter',
+            'saddle',
+            'bogus',
+          ]),
         };
+      case 'place':
+        return { type, item: pickOf(['halter', 'saddle', 'saddle', 'halter', undefined, 'bogus']) };
       case 'ride':
         return { type, mode: pickOf(['free', 'course', 'bogus']) };
       case 'runStart':
@@ -770,6 +1027,9 @@ describe('random walk', () => {
       held: false,
       helpButton: false,
       visitMoveIn: false,
+      tackHeld: false,
+      tackUp: false,
+      lead: false,
     };
     for (let seed = 1; seed <= 200; seed += 1) {
       const rng = seededRng(seed);
@@ -789,7 +1049,11 @@ describe('random walk', () => {
         expect(state.box).toBeGreaterThanOrEqual(1);
         expect(state.box).toBeLessThanOrEqual(8);
         // I2
-        if (state.held !== 'hand') {
+        if (state.held !== 'hand' && state.view === 'tackUp') {
+          expect(['halter', 'saddle']).toContain(state.held);
+          expect(state.tack[state.held]).toBe(false);
+          seen.tackHeld = true;
+        } else if (state.held !== 'hand') {
           expect(state.view).toBe('close');
           expect(['feed', 'groom', 'box']).toContain(state.selection);
           expect(SELECTION_ITEMS[state.selection]).toContain(state.held);
@@ -797,9 +1061,22 @@ describe('random walk', () => {
         }
         // I3
         if (state.selection !== null) expect(state.view).toBe('close');
-        if (state.run !== null) {
+        if (state.view === 'leadOut') {
+          expect(state.tack).toEqual({ halter: true, saddle: true });
+          expect([null, 'rideLead']).toContain(state.run);
+          if (state.run !== null) seen.lead = true;
+        } else if (state.run !== null) {
           expect(state.selection).toBe('afterRide');
           seen.run = true;
+        }
+        // I3b: mode and tack only while getting ready or leading out
+        if (state.view === 'tackUp' || state.view === 'leadOut') {
+          expect(['free', 'course']).toContain(state.mode);
+          expect(state.tack).not.toBeNull();
+          seen.tackUp = true;
+        } else {
+          expect(state.mode).toBeNull();
+          expect(state.tack).toBeNull();
         }
         // I4
         const sequence =
@@ -842,7 +1119,7 @@ describe('random walk', () => {
           const free = [1, 2, 4, 5, 6, 8].find((b) => !world.occupied.includes(b));
           if (free && !world.pending.includes(free)) world.pending = [...world.pending, free];
         }
-        const event = randomEvent(rng);
+        const event = randomEvent(rng, current.state.view);
         const before = current.state;
         const inputBefore = structuredClone(before);
         const next = reduceStable(before, deepFreeze(event), snapshot());
@@ -860,5 +1137,8 @@ describe('random walk', () => {
     expect(seen.held).toBe(true);
     expect(seen.helpButton).toBe(true);
     expect(seen.visitMoveIn).toBe(true);
+    expect(seen.tackHeld).toBe(true);
+    expect(seen.tackUp).toBe(true);
+    expect(seen.lead).toBe(true);
   });
 });

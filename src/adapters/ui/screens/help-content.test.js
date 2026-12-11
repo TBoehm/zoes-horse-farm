@@ -63,8 +63,8 @@ describe('stable help content (STA-023)', () => {
   const ids = (rows) => rows.map((r) => r.id);
   const keyLabels = (row) => (row.keys ?? []).flat().map((k) => k.label);
 
-  it('both input types explain the same five topics in order', () => {
-    const topics = ['boxes', 'open', 'items', 'pet', 'ride'];
+  it('both input types explain the same six topics in order', () => {
+    const topics = ['boxes', 'open', 'items', 'pet', 'ride', 'tackUp'];
     expect(ids(STABLE_KEYBOARD_ROWS)).toEqual(topics);
     expect(ids(STABLE_TOUCH_ROWS)).toEqual(topics);
   });
@@ -85,6 +85,7 @@ describe('stable help content (STA-023)', () => {
         items: ['hay', 'curry'],
         pet: ['action-pet'],
         ride: ['action-ride'],
+        tackUp: ['halter', 'saddle'],
       });
     }
   });
@@ -111,6 +112,7 @@ describe('stable help content (STA-023)', () => {
       'help.stable.kb.items',
       'help.stable.kb.pet',
       'help.stable.ride',
+      'help.stable.kb.tackUp',
     ]);
     expect(STABLE_TOUCH_ROWS.map((r) => r.textKey)).toEqual([
       'help.stable.touch.boxes',
@@ -118,6 +120,7 @@ describe('stable help content (STA-023)', () => {
       'help.stable.touch.items',
       'help.stable.touch.pet',
       'help.stable.ride',
+      'help.stable.touch.tackUp',
     ]);
   });
 

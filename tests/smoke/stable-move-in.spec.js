@@ -12,6 +12,7 @@
 // (WebGL). A move-in takes about 11 s plus the reaction, so the timeouts are generous.
 import { expect, test } from '@playwright/test';
 import {
+  getReady,
   jumpOverCross,
   openGame,
   rideCourseOne,
@@ -664,6 +665,7 @@ test.describe('new horses in the stable and the sequence (STA-022b)', () => {
     await press(page, 'ride');
     await viewIs(page, 'rideChoice');
     await press(page, 'rideFree');
+    await getReady(page);
     await waitForRide(page, 'free');
     await page.evaluate(() => window.__zhfTest.go('menu'));
     await page.locator('[data-screen="menu"]').waitFor();

@@ -159,6 +159,8 @@ export function snapshotStable(info, debugState) {
     selection: info.state?.selection ?? null,
     held: info.state?.held ?? null,
     run: info.state?.run ?? null,
+    mode: info.state?.mode ?? null,
+    tack: info.state?.tack ? { ...info.state.tack } : null,
     runTime: debug?.run ? { kind: debug.run.kind, at: debug.run.s, of: debug.run.seconds } : null,
     settled,
     ghostBusy: Boolean(info.ghostBusy),

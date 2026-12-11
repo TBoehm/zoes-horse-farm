@@ -20,6 +20,7 @@ import { TOOLS, TOOL_SPOTS } from '../../src/domain/stable/grooming.js';
 import { freshGrooming } from '../../src/domain/stable/horse-record.js';
 import { TUNING } from '../../src/domain/sim/tuning.js';
 import {
+  getReady,
   NAMED,
   createFinger,
   openGameMenu,
@@ -287,6 +288,7 @@ async function rideAgain(page, box, how = 'mouse', atChoice = async () => {}) {
   await settled(page);
   await atChoice();
   await pressBy(page, 'rideFree', how);
+  await getReady(page);
   await waitForRide(page, 'free');
   expect(await page.evaluate(() => window.__zhfTest.ridingUnit())).toMatchObject({
     active: true,
@@ -418,6 +420,7 @@ test.describe('circle', () => {
     await settled(page);
     await fpsShows(page);
     await press(page, 'rideCourse');
+    await getReady(page);
     await screenIs(page, 'courseSelect');
     await page.locator('[data-course="1"]').click();
     await page.locator('[data-action="go"]').click();
@@ -507,6 +510,7 @@ test.describe('edge cases', () => {
     await viewIs(page, 'rideChoice');
     await settled(page);
     await press(page, 'rideFree');
+    await getReady(page);
     await waitForRide(page, 'free');
     expect(await page.evaluate(() => window.__zhfTest.ridingUnit().box)).toBe(2);
   });
@@ -538,6 +542,7 @@ test.describe('edge cases', () => {
     await viewIs(page, 'rideChoice');
     await settled(page);
     await press(page, 'rideFree');
+    await getReady(page);
     await waitForRide(page, 'free');
     await page.reload();
     await page.locator('[data-screen="menu"]').waitFor();
@@ -698,6 +703,7 @@ test.describe('scenes and level', () => {
     await viewIs(page, 'rideChoice');
     await settled(page);
     await press(page, 'rideFree');
+    await getReady(page);
     await waitForRide(page, 'free');
     await drawn(page);
     // in 2: "To stable" of the results (the arena is the scene of the results)
@@ -710,6 +716,7 @@ test.describe('scenes and level', () => {
     await viewIs(page, 'rideChoice');
     await settled(page);
     await press(page, 'rideCourse');
+    await getReady(page);
     await screenIs(page, 'courseSelect');
     await page.locator('[data-action="back"]').click();
     await screenIs(page, 'stable');
@@ -943,7 +950,7 @@ test.describe('context loss', () => {
   // loads shows the note, not the veil; after the return the aisle shows`) and the tack rule. One
   // session goes through the three entries (main menu, "To stable" of the results, "Back" of the
   // course selection).
-  test('lost while loading and in the ride choice: the note shows instead of the veil at all three entries; the horse stays saddled without a visible blanket', async ({
+  test('lost while loading and in the ride choice: the note shows instead of the veil at all three entries; in the choice the horse keeps its blanket', async ({
     page,
     browserName,
   }) => {
@@ -965,16 +972,17 @@ test.describe('context loss', () => {
     await loseWhileLoading(page);
     await page.locator('[data-action="toStable"]').click();
     await noteInsteadOfVeil(page, 'close');
-    // the ride choice: saddled, the blanket is not visible, also after a loss and the restore
+    // the ride choice: nothing on the horse yet, the blanket stays visible, also after a loss and the restore
     await press(page, 'ride');
     await viewIs(page, 'rideChoice');
     await settled(page);
-    expect(horseOf(await snap(page))).toMatchObject({ saddled: true, blanketVisible: false });
+    expect(horseOf(await snap(page))).toMatchObject({ saddled: false, blanketVisible: true });
     await loseAndRestore(page);
     expect(await snap(page)).toMatchObject({ view: 'rideChoice', lost: false });
-    expect(horseOf(await snap(page))).toMatchObject({ saddled: true, blanketVisible: false });
+    expect(horseOf(await snap(page))).toMatchObject({ saddled: false, blanketVisible: true });
     // entry 3: "Back" of the course selection (the course selection is on the arena scene)
     await press(page, 'rideCourse');
+    await getReady(page);
     await screenIs(page, 'courseSelect');
     await page.waitForFunction(() => window.__zhfTest.scene()?.kind === 'arena', null, WAIT);
     await loseWhileLoading(page);
