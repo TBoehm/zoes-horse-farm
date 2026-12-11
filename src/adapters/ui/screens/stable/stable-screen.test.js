@@ -75,6 +75,9 @@ function fakeScene() {
     pick: vi.fn(() => null),
     setRoster: vi.fn(),
     setFocus: vi.fn(),
+    setOrbit: vi.fn(),
+    orbitYaw: vi.fn(() => 0),
+    orbitTarget: vi.fn(() => 0),
     boxInfo: () => ({ front: true }),
     spotPoints: () => ({}),
     horse: () => horseHandle,
@@ -446,6 +449,10 @@ describe('grooming: what the stage asks the scene', () => {
     expect(s.state().held).toBe('dandy');
     const ray = { origin: { x: 0, y: 1, z: 3 }, direction: { x: 0, y: 0, z: -1 } };
     s.scene.rayAt.mockReturnValue(ray);
+    // the press is on the horse (a press on free space would turn the view instead)
+    s.scene.pick.mockImplementation((_ray, filter) =>
+      filter === 'horse' ? { kind: 'horse', box: 1 } : null,
+    );
     const stage = s.q('.stable-stage');
     stage.getBoundingClientRect = () => ({
       left: 0,
@@ -471,6 +478,186 @@ describe('grooming: what the stage asks the scene', () => {
       }),
     );
     expect(s.scene.pick).toHaveBeenCalledWith(ray, 'spot', { tool: 'dandy', open: ['legFR'] });
+  });
+});
+
+describe('walking round the horse while grooming (STA-031)', () => {
+  const RAY = { origin: { x: 0, y: 1, z: 3 }, direction: { x: 0, y: 0, z: -1 } };
+  async function inGroom({ onHorse = false } = {}) {
+    const s = open({ stable: singleSave() });
+    await s.boot();
+    s.key('Enter');
+    s.click('groom');
+    s.scene.rayAt.mockReturnValue(RAY);
+    s.scene.pick.mockImplementation((_ray, filter) =>
+      onHorse && filter === 'horse' ? { kind: 'horse', box: 1 } : null,
+    );
+    const stage = s.q('.stable-stage');
+    stage.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 1024,
+      height: 768,
+      right: 1024,
+      bottom: 768,
+      x: 0,
+      y: 0,
+    });
+    stage.setPointerCapture = () => {};
+    const send = (type, x, y) =>
+      stage.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: 'touch',
+          isPrimary: true,
+          button: 0,
+          clientX: x,
+          clientY: y,
+        }),
+      );
+    s.scene.setOrbit.mockClear();
+    return { s, send };
+  }
+
+  it('opening the groom selection starts on the aisle side, and the turn buttons show', async () => {
+    const { s } = await inGroom();
+    expect(s.scene.setOrbit).not.toHaveBeenCalledWith(expect.anything(), { animate: true });
+    expect(s.btn('orbitLeft').hidden).toBe(false);
+    expect(s.btn('orbitRight').hidden).toBe(false);
+    expect(s.btn('prev').hidden).toBe(true);
+  });
+
+  it('the turn buttons go to the next view direction, from where the glide is heading', async () => {
+    const { s } = await inGroom();
+    s.click('orbitLeft');
+    expect(s.scene.setOrbit).toHaveBeenLastCalledWith(Math.PI / 2, { animate: true });
+    s.scene.orbitTarget.mockReturnValue(Math.PI / 2);
+    s.click('orbitLeft');
+    expect(s.scene.setOrbit).toHaveBeenLastCalledWith(Math.PI, { animate: true });
+    s.scene.orbitTarget.mockReturnValue(0);
+    s.click('orbitRight');
+    expect(s.scene.setOrbit).toHaveBeenLastCalledWith(-Math.PI / 2, { animate: true });
+  });
+
+  it('the arrow keys turn the view while grooming and do not change the horse', async () => {
+    const { s } = await inGroom();
+    s.key('ArrowLeft');
+    expect(s.scene.setOrbit).toHaveBeenLastCalledWith(Math.PI / 2, { animate: true });
+    s.key('ArrowRight');
+    expect(s.scene.setOrbit).toHaveBeenLastCalledWith(-Math.PI / 2, { animate: true });
+    expect(s.state()).toMatchObject({ view: 'close', box: 1, selection: 'groom' });
+  });
+
+  it('a swipe on free space turns the view with the finger, a swipe to the left makes yaw grow', async () => {
+    const { s, send } = await inGroom();
+    send('pointerdown', 500, 300);
+    send('pointermove', 400, 302); // past the minimum travel: the swipe is decided
+    s.scene.setOrbit.mockClear();
+    send('pointermove', 300, 304);
+    const [yaw, options] = s.scene.setOrbit.mock.lastCall;
+    expect(yaw).toBeGreaterThan(0);
+    expect(options).toBeUndefined();
+    send('pointerup', 300, 304);
+    s.scene.setOrbit.mockClear();
+    send('pointerdown', 300, 300);
+    send('pointermove', 400, 301);
+    send('pointermove', 520, 302);
+    expect(s.scene.setOrbit.mock.lastCall[0]).toBeLessThan(0);
+  });
+
+  it('a vertical swipe on free space turns nothing', async () => {
+    const { s, send } = await inGroom();
+    send('pointerdown', 500, 300);
+    send('pointermove', 502, 400);
+    send('pointermove', 504, 500);
+    send('pointerup', 504, 500);
+    expect(s.scene.setOrbit).not.toHaveBeenCalled();
+  });
+
+  it('a press on the horse never turns the view (rule 40): it strokes', async () => {
+    const { s, send } = await inGroom({ onHorse: true });
+    send('pointerdown', 500, 300);
+    send('pointermove', 400, 302);
+    send('pointermove', 300, 304);
+    send('pointerup', 300, 304);
+    expect(s.scene.setOrbit).not.toHaveBeenCalled();
+  });
+
+  it('a swipe on free space makes no stroke, also when it ends over the horse', async () => {
+    const { s, send } = await inGroom();
+    send('pointerdown', 700, 300);
+    send('pointermove', 600, 302);
+    s.scene.pick.mockImplementation((_ray, filter) =>
+      filter === 'horse' ? { kind: 'horse', box: 1 } : null,
+    );
+    send('pointermove', 400, 304);
+    send('pointerup', 400, 304);
+    const filters = s.scene.pick.mock.calls.map(([, filter]) => filter);
+    expect(filters).not.toContain('spot');
+    expect(s.scene.setOrbit).toHaveBeenCalled();
+  });
+
+  it('a press that stays under the minimum travel and a tap on free space turn nothing', async () => {
+    const { s, send } = await inGroom();
+    send('pointerdown', 500, 300);
+    send('pointermove', 520, 301);
+    send('pointerup', 520, 301);
+    send('pointerdown', 500, 300);
+    send('pointerup', 500, 300);
+    expect(s.scene.setOrbit).not.toHaveBeenCalled();
+  });
+
+  it('a drag that begins on a tool button stays the drag of the tool, never a turn', async () => {
+    const { s, send } = await inGroom();
+    const tool = s.btn('dandy');
+    tool.setPointerCapture = () => {};
+    tool.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        pointerType: 'touch',
+        isPrimary: true,
+        button: 0,
+        clientX: 900,
+        clientY: 700,
+      }),
+    );
+    expect(s.state().held).toBe('dandy');
+    send('pointermove', 700, 600);
+    send('pointermove', 400, 590);
+    send('pointerup', 400, 590);
+    expect(s.scene.setOrbit).not.toHaveBeenCalled();
+  });
+
+  it('the arrow keys do nothing to the view in the other selections', async () => {
+    const s = open({ stable: singleSave() });
+    await s.boot();
+    s.key('Enter');
+    s.click('feed');
+    s.scene.setOrbit.mockClear();
+    s.key('ArrowLeft');
+    s.key('ArrowRight');
+    expect(s.scene.setOrbit).not.toHaveBeenCalled();
+    expect(s.state()).toMatchObject({ view: 'close', selection: 'feed' });
+  });
+
+  it('outside the groom selection a swipe on free space turns nothing', async () => {
+    const { s, send } = await inGroom();
+    s.click('back');
+    s.scene.setOrbit.mockClear();
+    send('pointerdown', 500, 300);
+    send('pointermove', 400, 302);
+    send('pointermove', 300, 304);
+    expect(s.scene.setOrbit).not.toHaveBeenCalled();
+  });
+
+  it('closing the selection glides the view back to the aisle side', async () => {
+    const { s } = await inGroom();
+    s.click('back');
+    expect(s.scene.setOrbit).toHaveBeenLastCalledWith(0, { animate: true });
   });
 });
 

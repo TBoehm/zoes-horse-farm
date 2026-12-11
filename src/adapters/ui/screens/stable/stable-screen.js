@@ -51,6 +51,8 @@ import { stableLayout } from './stable-layout.js';
 import { createPlaces } from './stable-places.js';
 import { gestureRoute, isFoodPress, pickQuery, pointerAction } from './stable-pointer.js';
 import { stableKeyEvent } from './stable-keys.js';
+import { nextStop, orbitIntent, pressKind, swipeYaw } from './orbit.js';
+import { createOrbitHint } from './orbit-hint.js';
 
 /** How long the speech bubble of a reaction stays (seconds); a display value of this screen. */
 const BUBBLE_VISIBLE_S = 2.5;
@@ -87,9 +89,16 @@ export function createStableScreen(ctx, params = {}) {
     onBack: () => inputOpen() && send({ type: 'back' }),
     onArrow: (dir) => inputOpen() && send({ type: 'arrow', dir }),
     onAction: (id) => onAction(id),
+    onOrbit: (dir) => inputOpen() && orbitTurn(dir),
   });
   el.append(bubbleEl, veil);
   const ghost = createDragGhost({ root: el });
+  // the hint after "this spot is already clean" (STA-031): a ring or a glow on a turn button
+  const orbitHint = createOrbitHint({
+    root: el,
+    project: (point) => scene.project(point),
+    button: (id) => hud.registry.list().find((entry) => entry.id === id)?.el ?? null,
+  });
   const lost = createGraphicsLostOverlay({ layer: el });
 
   // --- state ---
@@ -191,13 +200,25 @@ export function createStableScreen(ctx, params = {}) {
 
   const layoutView = () => layoutViewOf(state);
 
+  // walking round the horse (STA-031): only while the groom selection is open and nothing runs
+  const orbitOpen = () =>
+    state?.view === 'close' && state.selection === 'groom' && (state.run ?? null) === null;
+  let orbitWasOpen = false;
+  let orbitPress = null; // { start, threshold, decided: 'pending' | 'orbit' | 'none', x0, yaw0 }
+  /** One quarter turn in direction `dir` from where the camera is heading (button, arrow key). */
+  function orbitTurn(dir) {
+    if (!orbitOpen() || !scene) return;
+    orbitHint.clear();
+    scene.setOrbit(nextStop(scene.orbitTarget(), dir), { animate: true });
+  }
+
   const windowSize = () => ({ width: window.innerWidth, height: window.innerHeight });
 
   // --- the picture of the state ---
   function present() {
     if (!ready || !state || left) return;
     const { width, height } = windowSize();
-    layout = stableLayout({ width, height, view: layoutView() });
+    layout = stableLayout({ width, height, view: layoutView(), orbit: orbitOpen() });
     const view = readView();
     const horse = currentHorse();
     hud.render({
@@ -227,6 +248,17 @@ export function createStableScreen(ctx, params = {}) {
       cameraSize: state.view === 'editor' ? 'horse' : undefined,
     });
     focusedOnce = true;
+    // the selection opens on the aisle side and gives the view back when it closes
+    const groomOpen = orbitOpen();
+    if (groomOpen !== orbitWasOpen) {
+      orbitWasOpen = groomOpen;
+      if (groomOpen) scene.setOrbit(0);
+      else {
+        orbitPress = null;
+        orbitHint.clear();
+        scene.setOrbit(0, { animate: true });
+      }
+    }
     renderFps();
   }
 
@@ -479,8 +511,51 @@ export function createStableScreen(ctx, params = {}) {
     inputOn() && ((state?.view === 'close' && state.run === null) || state?.view === 'tackUp');
   const followAt = (x, y) => (symbolShown() ? ghost.follow(x, y) : ghost.unfollow());
 
+  /** Is the press at (x, y) on the horse (rule 40: then it strokes, never turns the view)? */
+  function onHorseAt(x, y) {
+    const ray = scene?.rayAt(x, y);
+    return Boolean(ray && scene.pick(ray, 'horse'));
+  }
+
+  /** A press on free space may become a swipe that turns the view; true when it did not go on. */
+  function orbitDown(message) {
+    if (message.button !== undefined || !orbitOpen()) return false;
+    if (pressKind({ onHorse: onHorseAt(message.x, message.y) }) !== 'orbit') return false;
+    orbitPress = {
+      start: { x: message.x, y: message.y },
+      threshold: message.threshold,
+      decided: 'pending',
+      x0: 0,
+      yaw0: 0,
+    };
+    return true;
+  }
+
+  function orbitMove(message) {
+    const press = orbitPress;
+    if (press.decided === 'pending') {
+      const intent = orbitIntent(press.start, message, press.threshold);
+      if (intent === 'pending') return;
+      press.decided = intent;
+      if (intent === 'orbit') {
+        ghost.cancel(); // a swipe ends the strokes of the game
+        orbitHint.clear();
+        press.x0 = message.x;
+        press.yaw0 = scene.orbitYaw();
+      }
+      return;
+    }
+    if (press.decided === 'orbit') {
+      scene.setOrbit(swipeYaw(press.yaw0, message.x - press.x0, layout.free.width));
+    }
+  }
+
   pointer.on('down', (message) => {
     if (!inputOn()) return;
+    if (orbitDown(message)) {
+      followAt(message.x, message.y);
+      return;
+    }
     // a drag that begins on the button of an item chooses the item at once; the click that
     // follows chooses the same item again without effect
     if (message.button !== undefined) send({ type: 'pick', item: message.button });
@@ -493,16 +568,19 @@ export function createStableScreen(ctx, params = {}) {
   });
   pointer.on('move', (message) => {
     if (!inputOn()) return;
-    strokeGesture.handle('move', message);
+    if (orbitPress) orbitMove(message);
+    else strokeGesture.handle('move', message);
     if (message.inside) followAt(message.x, message.y);
     else ghost.unfollow();
   });
   pointer.on('up', (message) => {
-    strokeGesture.handle('up', message);
+    if (orbitPress) orbitPress = null;
+    else strokeGesture.handle('up', message);
     if (message.pointerType === 'touch' || !message.inside) ghost.unfollow();
   });
   pointer.on('cancel', (message) => {
-    strokeGesture.handle('cancel', message);
+    if (orbitPress) orbitPress = null;
+    else strokeGesture.handle('cancel', message);
     ghost.unfollow();
   });
 
@@ -523,10 +601,12 @@ export function createStableScreen(ctx, params = {}) {
     const event = stableKeyEvent(e.key, {
       typing: Boolean(element?.closest(TYPING)),
       onButton: Boolean(element?.closest('button')),
+      orbit: orbitOpen(),
     });
     if (!event) return;
     if (event.type !== 'enter') e.preventDefault();
-    send(event);
+    if (event.type === 'orbit') orbitTurn(event.dir);
+    else send(event);
   }
   window.addEventListener('keydown', onKey);
   const onResize = () => present();
@@ -548,6 +628,7 @@ export function createStableScreen(ctx, params = {}) {
     care.update(dt);
     if (!left) files.tackUp.update(dt);
     ghost.update(dt);
+    orbitHint.frame(rawDt);
     if (bubble) {
       bubble.remaining -= rawDt;
       if (bubble.remaining <= 0) {
@@ -596,6 +677,7 @@ export function createStableScreen(ctx, params = {}) {
       pointer,
       gesture,
       ghost,
+      hint: orbitHint,
       leaveStable,
       app,
       sfx: (name) => services.audio?.sfx[name]?.(),
@@ -706,6 +788,7 @@ export function createStableScreen(ctx, params = {}) {
     level: engine.level,
     careBusy: Boolean(care?.busy),
     ghostBusy: ghost.busy,
+    hint: orbitHint.shown,
     moveInRunning,
     boxes: ready ? readView().boxes : [],
     names: ready
@@ -776,6 +859,7 @@ export function createStableScreen(ctx, params = {}) {
       stage.removeEventListener('pointerleave', onLeave);
       pointer.dispose();
       ghost.dispose();
+      orbitHint.dispose();
       signs?.dispose();
       hud.dispose();
       lost.dispose();

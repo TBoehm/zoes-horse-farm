@@ -3,7 +3,8 @@
 // the place of the ?-button, the frame-rate display and the free area for the 3D picture are.
 // No DOM, no three.js. All rects are { x, y, width, height } in CSS pixels from the top left.
 //
-//   stableLayout({ width, height, view })
+//   stableLayout({ width, height, view, orbit })   `orbit`: the selection has the two turn buttons
+//                                                    (orbitLeft, orbitRight; STA-031)
 //     view: 'aisle' | 'close' | 'selection' | 'editor' | 'rideChoice' | 'tackUp' | 'leadOut' | 'moveIn' | 'help'
 //     → { view, width, height, orientation, bar, back, name, needs, prev, next, help, strip,
 //         actions, cells, slot, fps, free, buttons }
@@ -232,6 +233,8 @@ function buttonList(parts) {
   if (parts.back) list.push({ id: 'back', rect: parts.back });
   if (parts.prev) list.push({ id: 'prev', rect: parts.prev });
   if (parts.next) list.push({ id: 'next', rect: parts.next });
+  if (parts.orbitLeft) list.push({ id: 'orbitLeft', rect: parts.orbitLeft });
+  if (parts.orbitRight) list.push({ id: 'orbitRight', rect: parts.orbitRight });
   if (parts.actions) {
     for (const id of ACTION_IDS) list.push({ id, rect: parts.actions[id] });
   }
@@ -239,9 +242,11 @@ function buttonList(parts) {
 }
 
 /**
- * @param {{ width: number, height: number, view: string }} input
+ * @param {{ width: number, height: number, view: string, orbit?: boolean }} input `orbit`: an open
+ *   selection shows the two buttons that turn the view round the horse (STA-031) at the places of
+ *   the arrows of the close view
  */
-export function stableLayout({ width, height, view }) {
+export function stableLayout({ width, height, view, orbit = false }) {
   const window = { width, height };
   const wide = width >= WIDE_WINDOW;
   const base = {
@@ -255,6 +260,8 @@ export function stableLayout({ width, height, view }) {
     needs: null,
     prev: null,
     next: null,
+    orbitLeft: null,
+    orbitRight: null,
     help: null,
     strip: null,
     actions: null,
@@ -296,9 +303,16 @@ export function stableLayout({ width, height, view }) {
         cell: pick.cell,
         origin: { x: pick.strip.x, y: pick.strip.y },
       });
+      const bar = topBar(pick.barRight, { arrows: orbit && view === 'selection', wide });
+      // the turn buttons take the places of the arrows; the place of the ?-button stays empty
+      const turn = bar.prev ? { orbitLeft: bar.prev, orbitRight: bar.next } : {};
       out = {
         ...base,
-        ...topBar(pick.barRight, { arrows: false, wide }),
+        ...bar,
+        prev: null,
+        next: null,
+        help: null,
+        ...turn,
         orientation: pick.orientation,
         strip: view === 'rideChoice' ? rideChoiceSlot(pick) : pick.strip,
         cells: view === 'selection' ? ids.map((id) => cells[id]) : [],

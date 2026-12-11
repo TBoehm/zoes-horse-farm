@@ -15,6 +15,16 @@ describe('stableKeyEvent', () => {
     expect(key('ArrowRight')).toEqual({ type: 'arrow', dir: 1 });
   });
 
+  it('with the walk round the horse open the arrows turn the view: left -1, right +1', () => {
+    expect(key('ArrowLeft', { orbit: true })).toEqual({ type: 'orbit', dir: -1 });
+    expect(key('ArrowRight', { orbit: true })).toEqual({ type: 'orbit', dir: 1 });
+    expect(key('ArrowLeft', { orbit: true, onButton: true })).toEqual({ type: 'orbit', dir: -1 });
+    expect(key('ArrowLeft', { orbit: true, typing: true })).toBeNull();
+    expect(key('ArrowLeft', { orbit: true, repeat: true })).toBeNull();
+    expect(key('Enter', { orbit: true })).toEqual({ type: 'enter' });
+    expect(key('Escape', { orbit: true })).toEqual({ type: 'back' });
+  });
+
   it('Enter opens the close view', () => {
     expect(key('Enter')).toEqual({ type: 'enter' });
   });
