@@ -56,7 +56,8 @@ Mini-Spec.
       Nachweis: Wege- und Ablauf-Tests, Smoke stable-box-after-ride).
       Beleg: `walk-path.test.js` („the dry walk on the lead path"), `lead-run.test.js` („with the
       halter on before the horse of a dry walk goes"), `sequences.test.js` („leads the dry walk by
-      hand"), Smoke `stable-box-after-ride.spec.js` (L15, echter Lauf).
+      hand"), `lead-run.test.js` („stands within 0.2 m of her place at the shoulder during the whole fade of
+      the halter of a dry walk"), Smoke `stable-box-after-ride.spec.js` (L15, echter Lauf).
 - [x] Die Runde geht rechts herum, die Reiterin geht außen (Regel 38; Nachweis: Wege-Tests).
       Beleg: `walk-path.test.js` („goes one whole lap round the island to the right, never turns left outdoors …") und
       `lead-figure.test.js` („is at the left shoulder of the horse, within 0.1 m …").
@@ -133,7 +134,7 @@ Mini-Spec.
   wären („wo der Weg es erlaubt", Regel 38). Auf dem Hof geht die Runde rechts herum, sie geht außen.
 - Das Halfter liegt vor dem Losgehen an (`START_HOLD_S` = 1,8 s Haltezeit am Anfang; die Reiterin steht bis kurz davor an der Schulter).
 - Reiterin an der Schulter: auf Gasse und Runde bleibt sie nach den ersten Sekunden draußen
-  (Einholen nach dem Austritt aus der Box) und bis kurz vor dem Ende der Runde innerhalb von 0,1 m
+  (Einholen nach dem Austritt aus der Box) und bis zur letzten Blende innerhalb von 0,1 m
   an ihrem Platz; beim Einholen geht das Pferd höchstens 1,5 m/s, sie höchstens 1,9 m/s.
 - Prüf-Seite: Es gibt keinen eigenen Schritt `drywalk-out`; der bestehende Schritt `drywalk-2`
   läuft jetzt die Runde draußen und wird damit von der Tour (Bildrate, Budget) gemessen.

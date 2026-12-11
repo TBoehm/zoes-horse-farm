@@ -398,11 +398,13 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
   const ALL_BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
   const spins = (plan) => plan.compiled.segments.filter((x) => x.type === 'spin');
 
-  it('takes 15 to 30 seconds at walking pace for every box, horse and pony (rule 22)', () => {
+  it('takes 20 to 30 seconds (rule 22 window 15 to 30) at walking pace for every box, horse and pony (rule 22)', () => {
     for (const size of SIZES) {
       for (const box of ALL_BOXES) {
         const plan = dryWalkPlan(box, size);
-        expect(plan.duration, `${size} box ${box}`).toBeGreaterThanOrEqual(15);
+        // a whole lap plus the way out and back at walking pace is never short: a shorter plan
+        // would mean the lap or the way was cut
+        expect(plan.duration, `${size} box ${box}`).toBeGreaterThanOrEqual(20);
         expect(plan.duration, `${size} box ${box}`).toBeLessThanOrEqual(30);
         expect(plan.speedMax, `${size} box ${box}`).toBeLessThanOrEqual(
           size === 'pony' ? 1.4 : TUNING.speeds.walkMax,

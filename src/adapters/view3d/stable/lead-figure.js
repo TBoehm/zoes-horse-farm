@@ -61,9 +61,9 @@ const TRACK_DT = 1 / 60;
 /** The fastest that she walks in her track (m/s) and how hard she hurries after her place (1/s). */
 export const TRACK_MAX_SPEED = 1.9;
 const TRACK_PULL = 8;
-/** Her place moves at most this far (m) in one step for the feed forward; a bigger move is a jump of it. */
 /** She steps off this long (s) before the hold ends, so that she is out of the way of its first turn. */
 export const STEP_OFF_EARLY_S = 0.1;
+/** Her place moves at most this far (m) in one step for the feed forward; a bigger move is a jump of it. */
 const FEED_MAX_M = 0.1;
 /** The feed forward is for a horse that walks (m/s): at rest her place only moves with the share of the door. */
 const FEED_MIN_SPEED = 0.3;

@@ -42,8 +42,8 @@ Files, Tasks) und trägt gemessene Zahlen nur im Anhang „Messwerte" ein.
    (Überblendung über `CAMERA_BLEND_S`, keine Blende nötig).
 7. **Kurze Wege durch Blenden.** Weite Wege durch die Gasse kürzt eine Blende ab (Muster
    `washPlan`): Box hinaus → Blende → kurz vor dem Eingang weiter; zurück ebenso. Boxen, deren Tür
-   höchstens `NO_CUT_BELOW_LEAD` (Richtwert 6 m) vom Eingang entfernt ist (Box 1 und 2), gehen ohne
-   Blende.
+   höchstens `NO_CUT_BELOW_LEAD` (5 m) vom Eingang entfernt ist, gehen ohne Blende (Box 1; im
+   Trockenführen bekommt schon Box 2 eine Blende in der Gasse).
 8. **Runde rechts herum.** Die Runde um die Rasen-Insel geht im Uhrzeigersinn (von oben gesehen),
    also nach rechts: Die Führerin geht außen, das Pferd wendet von ihr weg (R38), und die Kamera
    steht außerhalb der Runde mit Insel und Baum im Hintergrund. Der Weg zum Reitplatz biegt am
@@ -420,6 +420,5 @@ Trockenführen (STA-029, 2026-12-10, ganze Runde, Pferd 1,5 m/s, Pony 1,4 m/s, B
 Pferd Box 1 28,1 s, Box 2 bis 8 je 29,2 s (mit der Haltezeit 1,8 s); Pony Box 1 28,6 s,
 Box 2 bis 8 je 29,6 s. Das Fenster ist 15–30 s, Richtwert 25 (`dryWalkDurationS`). Ein Entwurf mit Rückweg zu Fuß
 (U-Wende auf der Gasse) und ganzer Runde brauchte 36 bis 45 s; deshalb gibt es nach der Runde eine
-Blende vor die Tür. Das Pony in Box 2 liegt nur mit der Blende in der Gasse (ab Box 2) unter 30 s
-(ohne sie 30,7 s). Reiterin an der Schulter: innerhalb von 0,1 m
+Blende vor die Tür. Reiterin an der Schulter: innerhalb von 0,1 m
 nach den ersten 2,5 s draußen (`lead-figure.test.js`); während der Haltezeit steht sie bis 0,1 s vor dem Losgehen an der Schulter, das Halfter ist dann ganz an (`lead-run.test.js`).

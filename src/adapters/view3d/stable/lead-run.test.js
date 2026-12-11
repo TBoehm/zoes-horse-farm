@@ -5,6 +5,7 @@ import { LEADER_RADIUS, TRACK_MAX_SPEED, leaderPlace } from './lead-figure.js';
 import { STABLE_LAYOUT, boxLayout } from './layout.js';
 import { TEST_RECTS, aisleShot, closeShot, projectToView } from './stable-camera.js';
 import { COME_S, GO_S, leadRun } from './lead-run.js';
+import { HALTER_FADE_S } from './sequences.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
 import { dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
 
@@ -208,9 +209,9 @@ describe('leadRun', () => {
         const run = leadRun(plan, box, { entry: true });
         const horse = sampleWalk(plan, run.comeS);
         const place = leaderPlace(horse, size);
-        // the fade takes 0.5 s and ends when she steps off, a moment before the horse turns
+        // the fade takes HALTER_FADE_S and ends when she steps off, a moment before the horse turns
         expect(run.halterOnAt).toBeLessThan(run.comeS);
-        for (let s = run.halterOnAt - 0.5; s <= run.halterOnAt + 1e-9; s += 1 / 60) {
+        for (let s = run.halterOnAt - HALTER_FADE_S; s <= run.halterOnAt + 1e-9; s += 1 / 60) {
           const p = run.at(s);
           expect(
             Math.hypot(p.x - place.x, p.z - place.z),

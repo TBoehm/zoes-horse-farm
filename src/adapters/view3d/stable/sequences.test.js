@@ -1121,9 +1121,9 @@ describe('wash with a leader (STA-028)', () => {
     r.runOut();
     expect(r.calls('leader').length).toBeGreaterThan(100);
     const halter = r.calls('halter');
-    // the halter is fully on when the hold ends, and it is off again at the end
+    // the halter is fully on when she steps off, a moment before the hold ends, and it is off again at the end
     const onBy = halter.find((c) => c.args[1] >= 1);
-    expect(onBy.s).toBeLessThanOrEqual(plan.startHoldS + 2 * FRAME);
+    expect(onBy.s).toBeLessThanOrEqual(run.halterOnAt + 2 * FRAME);
     expect(halter.at(-1).args).toEqual([3, 0]);
     const outdoors = r.calls('outdoors').map((c) => c.args[0]);
     expect(outdoors).toContain(true);
