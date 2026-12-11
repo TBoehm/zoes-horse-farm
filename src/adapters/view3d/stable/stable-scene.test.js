@@ -2266,7 +2266,7 @@ describe('horses, camera and sequences (STA-013a)', () => {
       return { x: o.position.x, z: o.position.z, heading: o.rotation.y };
     };
 
-    it('walks the horse out and back in 15 s, with the camera on its close view at the end', async () => {
+    it('walks the horse out, round the island and back in, with the camera on its close view at the end', async () => {
       const stable = buildH('high');
       const camera = lens();
       stable.setRoster(roster({}, [3]));
@@ -2279,7 +2279,7 @@ describe('horses, camera and sequences (STA-013a)', () => {
       stable.update(0.1, camera);
       for (let b = 1; b <= 8; b += 1) expect(stable.boxInfo(b).front, `front ${b}`).toBe(true);
       expect(stable.boxInfo(3).door).toBe(true);
-      tick(stable, camera, 4);
+      tick(stable, camera, 5);
       expect(origin(stable, 3).z).toBeGreaterThan(0.5); // in the aisle
       finish(stable, camera);
       await expect(run.done).resolves.toEqual({ cancelled: false });
@@ -2343,7 +2343,7 @@ describe('horses, camera and sequences (STA-013a)', () => {
             stable.play(kind, 3);
           }
           const trace = [];
-          for (let i = 0; i < 1500 && stable.debugState().runPlaying; i += 1) {
+          for (let i = 0; i < 2400 && stable.debugState().runPlaying; i += 1) {
             stable.update(1 / 60, camera);
             if (withRoster && i === 200) {
               // another look and another need for the box that runs
