@@ -569,6 +569,9 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
           r.x >= p.min.x - rr && r.x <= p.max.x + rr && r.z >= p.min.z - rr && r.z <= p.max.z + rr
         );
       };
+      // collected first and asserted once: one expect per point and part made the test too slow for
+      // the CI runner
+      const collisions = [];
       for (const box of ALL_BOXES) {
         const plan = dryWalkPlan(box, size);
         for (let t = 0; t <= plan.duration; t += 0.1) {
@@ -582,11 +585,12 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
           for (const point of points) {
             if (point.x > -0.2) continue; // in the entrance and the aisle: the tests of the stable
             for (const part of solids) {
-              expect(hits(part, point), `box ${box} t ${t.toFixed(1)} ${part.name}`).toBe(false);
+              if (hits(part, point)) collisions.push(`box ${box} t ${t.toFixed(1)} ${part.name}`);
             }
           }
         }
       }
+      expect(collisions).toEqual([]);
     },
   );
 
