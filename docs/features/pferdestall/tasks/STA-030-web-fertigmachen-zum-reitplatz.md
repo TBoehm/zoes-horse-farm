@@ -141,7 +141,7 @@ die Mini-Spec. Symbole sind Inline-Grafiken mit kurzer Beschriftung.
       (auch im kurzen Moment vor dem Start) gilt als beendet wie mit „Weiter", nach der Wiederherstellung geht es zum Reitplatz bzw. zur
       Parcours-Auswahl; ein Verlust in der Blende am Tor folgt dem Laden des Reitplatzes, danach
       beginnt der gewählte Modus (Regel 10; Nachweis: Tests der Datei Fertigmachen).
-      Beleg: `tack-up.test.js` („restored re-applies the gear that is on“, „loss and restore during the lead count as Next“, „does not count time while the picture is lost“), Smoke `stable-ride.spec.js` („a lost graphics context while getting ready …“). Verlust in der Blende am Tor: `tack-up.test.js` („a loss and restore while the veil waits for the arena puts nothing back on (rule 28)“, „dispose always leaves the gear off, also after leave …“); das Laden des Reitplatzes folgt dem bestehenden `leaveStable`.
+      Beleg: `tack-up.test.js` („restored re-applies the gear that is on“, „loss and restore during the lead count as Next“, „does not count time while the picture is lost“), Smoke `stable-ride.spec.js` („a lost graphics context while getting ready …“). Verlust in der Blende am Tor: `tack-up.test.js` („a loss and restore while the veil waits for the arena puts nothing back on (rule 28)“, „dispose always leaves the gear off, also after leave …“); `stable-screen.test.js` („a loss and restore while the veil waits for the arena: the chosen mode starts, nothing is put back on“).
 - [x] „Parcours" und „Freier Modus" im Hauptmenü und „Nochmal", „Nächster Parcours" und „Zur
       Auswahl" nach einem Ritt reiten ohne Fertigmachen und ohne Führen (Regeln 30 und 39;
       Nachweis: bestehende Smokes courses und ride, Smoke stable-tack-up).

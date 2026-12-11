@@ -671,8 +671,8 @@ describe('getting ready and the gate of the arena (STA-030)', () => {
     stage.dispatchEvent(new PointerEvent('pointerup', init));
   }
 
-  async function atTheLead() {
-    const s = open({ stable: singleSave() });
+  async function atTheLead(services = {}) {
+    const s = open({ stable: singleSave(), services });
     await s.boot();
     s.key('Enter');
     s.click('ride');
@@ -707,6 +707,27 @@ describe('getting ready and the gate of the arena (STA-030)', () => {
     s.engine.settle('arena');
     await flush();
     expect(s.app.go).toHaveBeenCalledTimes(1);
+  });
+
+  it('a loss and restore while the veil waits for the arena: the chosen mode starts, nothing is put back on', async () => {
+    const rideOrigin = { leftStable: vi.fn() };
+    const s = await atTheLead();
+    s.app.services = { rideOrigin };
+    const horse = s.scene.horse();
+    s.engine.useScene.mockClear();
+    s.click('skip');
+    expect(s.engine.useScene).toHaveBeenCalledTimes(1);
+    s.engine.loseContext();
+    s.engine.restoreContext();
+    s.engine.settle('arena');
+    await flush();
+    expect(s.app.go).toHaveBeenCalledTimes(1);
+    expect(s.app.go).toHaveBeenCalledWith('ride', { mode: 'free' });
+    expect(horse.setTack).not.toHaveBeenCalledWith(1);
+    expect(horse.setTack).not.toHaveBeenCalledWith(1, expect.anything());
+    expect(horse.setTack).toHaveBeenLastCalledWith(0);
+    expect(rideOrigin.leftStable).toHaveBeenCalledTimes(1);
+    expect(s.engine.useScene).toHaveBeenCalledTimes(1);
   });
 
   it('Back while getting ready returns to the close view of the same horse with everything off', async () => {

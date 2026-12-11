@@ -265,7 +265,8 @@ test.describe('568 x 320', { tag: '@variant' }, () => {
   test.use({ viewport: { width: 568, height: 320 }, hasTouch: true });
 
   // Why a browser test: the layout in px on the smallest picture: the buttons of at least 64 px, and
-  // the head, the neck, the hooves (bedding) and the mouth of the horse in the picture and not under a button (rule 36).
+  // the mouth, the neck and the box floor under the horse (bedding) in the picture and not under a
+  // button (rule 36).
   test('getting ready and the lead keep their buttons at 64 px and the horse free of them', async ({
     page,
     browserName,

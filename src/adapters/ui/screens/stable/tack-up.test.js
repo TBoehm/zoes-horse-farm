@@ -313,13 +313,13 @@ describe('leadOut view', () => {
     const { ui, deps, horse, sent } = lead();
     ui.update(T.leadStartDelayS);
     ui.leave('free');
-    horse.setTack.mockClear();
-    horse.setHalter.mockClear();
     ui.notify({ type: 'lost' });
     ui.notify({ type: 'restored' });
     expect(horse.setTack).not.toHaveBeenCalledWith(1, expect.anything());
     expect(horse.setTack).not.toHaveBeenCalledWith(1);
     expect(horse.setHalter).not.toHaveBeenCalledWith(1);
+    expect(horse.setTack).toHaveBeenLastCalledWith(0);
+    expect(horse.setHalter).toHaveBeenLastCalledWith(0);
     expect(sent.filter((e) => e.type === 'skip')).toEqual([]);
     expect(deps.app.services.rideOrigin.leftStable).toHaveBeenCalledTimes(1);
     expect(deps.leaveStable).toHaveBeenCalledTimes(1);
@@ -333,8 +333,8 @@ describe('leadOut view', () => {
     horse.setHalter.mockClear();
     ui.dispose();
     ui.dispose();
-    expect(horse.setTack).toHaveBeenCalledWith(0);
-    expect(horse.setHalter).toHaveBeenCalledWith(0);
+    expect(horse.setTack).toHaveBeenLastCalledWith(0);
+    expect(horse.setHalter).toHaveBeenLastCalledWith(0);
     expect(horse.setTack).not.toHaveBeenCalledWith(1, expect.anything());
   });
 
