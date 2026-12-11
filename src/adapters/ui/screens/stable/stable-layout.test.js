@@ -207,6 +207,21 @@ describe('stableLayout: the other views', () => {
     expect(layout.slot).toEqual(layout.strip);
   });
 
+  // STA-030 rule 36: the pieces and "Next" are at least 64 px, down to 568x320
+  it.each([...SIZES, [568, 320], [1280, 600]])(
+    '%i x %i: tackUp and leadOut keep a 64 px strip',
+    (w, h) => {
+      for (const view of ['tackUp', 'leadOut']) {
+        const layout = make(w, h, view);
+        expect(layout.buttons.map((b) => b.id)).toEqual(['back']);
+        expect(layout.strip.width).toBeGreaterThanOrEqual(64);
+        expect(layout.strip.height).toBeGreaterThanOrEqual(64);
+        expect(inside(layout.strip, w, h)).toBe(true);
+        expect(layout.free.width).toBeGreaterThan(100);
+      }
+    },
+  );
+
   // STA-021#2: the two choice buttons never lie on the spot of the "Ride" button of the close view,
   // so that a second tap on the same place cannot start a mode by mistake.
   it.each([...SIZES, [1280, 600], [800, 1280]])(
@@ -286,6 +301,8 @@ describe('stableLayout + closeShot: nothing covers the horse, manger, trough or 
     [568, 320, 'close'],
     [568, 320, 'selection'],
     [568, 320, 'rideChoice'],
+    [568, 320, 'tackUp'],
+    [568, 320, 'leadOut'],
     [568, 320, 'editor'],
     [667, 375, 'close'],
     [1024, 768, 'close'],

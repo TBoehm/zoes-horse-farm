@@ -63,6 +63,7 @@ const STABLE_ICONS = {
   items: ['hay', 'curry'],
   pet: ['action-pet'],
   ride: ['action-ride'],
+  tackUp: ['halter', 'saddle'],
 };
 
 export const STABLE_KEYBOARD_ROWS = [
@@ -76,6 +77,7 @@ export const STABLE_KEYBOARD_ROWS = [
   { id: 'items', icons: STABLE_ICONS.items, textKey: 'help.stable.kb.items' },
   { id: 'pet', icons: STABLE_ICONS.pet, textKey: 'help.stable.kb.pet' },
   { id: 'ride', icons: STABLE_ICONS.ride, textKey: 'help.stable.ride' },
+  { id: 'tackUp', icons: STABLE_ICONS.tackUp, textKey: 'help.stable.kb.tackUp' },
 ];
 
 export const STABLE_TOUCH_ROWS = [
@@ -84,6 +86,7 @@ export const STABLE_TOUCH_ROWS = [
   { id: 'items', icons: STABLE_ICONS.items, textKey: 'help.stable.touch.items' },
   { id: 'pet', icons: STABLE_ICONS.pet, textKey: 'help.stable.touch.pet' },
   { id: 'ride', icons: STABLE_ICONS.ride, textKey: 'help.stable.ride' },
+  { id: 'tackUp', icons: STABLE_ICONS.tackUp, textKey: 'help.stable.touch.tackUp' },
 ];
 
 export const HELP_MODES = ['keyboard', 'touch'];

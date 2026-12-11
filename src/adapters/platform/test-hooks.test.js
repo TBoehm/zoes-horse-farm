@@ -465,6 +465,18 @@ describe('snapshotStable (STA-016a)', () => {
     ...over,
   });
 
+  it('reports the mode and the gear of the ride preparation (STA-030), copied', () => {
+    const tack = { halter: true, saddle: false };
+    const snap = snapshotStable(
+      { ...info(), state: { ...info().state, mode: 'free', tack } },
+      debug(),
+    );
+    expect(snap.mode).toBe('free');
+    expect(snap.tack).toEqual(tack);
+    expect(snap.tack).not.toBe(tack);
+    expect(snapshotStable(info(), debug()).tack).toBeNull();
+  });
+
   it('reports the play time of the running sequence, null without one', () => {
     expect(snapshotStable(info(), debug()).runTime).toBeNull();
     expect(snapshotStable(info(), debug({ run: null })).runTime).toBeNull();

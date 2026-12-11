@@ -7,7 +7,7 @@
 // for `settled`, never for fixed times. Chromium only (WebGL). The tablet (1024 x 768) is the
 // target device; 568 x 320 is the phone that must keep working.
 import { expect, test } from '@playwright/test';
-import { createFinger, openGame, sfxCounts, storeSection, watchPage } from './helpers.js';
+import { createFinger, getReady, openGame, sfxCounts, storeSection, watchPage } from './helpers.js';
 
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL');
 
@@ -289,6 +289,7 @@ test.describe('the box and the after-ride selection on the tablet', () => {
     await viewIs(page, 'rideChoice');
     await settled(page);
     await press(page, 'rideFree');
+    await getReady(page);
     await page.waitForFunction(() => window.__zhfTest.screen() === 'ride', null, WAIT);
     expect((await stored(page)).blanket).toBe(false);
     await page.evaluate(() => window.__zhfTest.go('stable', { entry: 'toStable' }));

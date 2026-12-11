@@ -4,26 +4,9 @@ import { createRideChoice } from './ride-choice.js';
 
 const MESSAGES = ['lost', 'restored', 'reconciled', 'cancelRun'].map((type) => ({ type }));
 
-function setup({ playThrows = false, withOrigin = true } = {}) {
-  const calls = [];
-  const log =
-    (name) =>
-    (...args) =>
-      calls.push([name, ...args]);
-  const handle = { done: new Promise(() => {}), cancel: vi.fn(log('cancel')) };
-  const horse = { setTack: vi.fn(log('setTack')), setBlanket: vi.fn() };
-  const scene = {
-    play: vi.fn((...args) => {
-      calls.push(['play', ...args]);
-      if (playThrows) throw new Error('boom');
-      return handle;
-    }),
-    horse: vi.fn(() => horse),
-  };
-  const service = { selectHorse: vi.fn(log('selectHorse')) };
-  const flow = { send: vi.fn(log('send')) };
-  const rideOrigin = { leftStable: vi.fn(log('leftStable')) };
-  const leaveStable = vi.fn(log('leaveStable'));
+function setup() {
+  const service = { selectHorse: vi.fn() };
+  const flow = { send: vi.fn() };
   const added = [];
   const slot = {
     el: {
@@ -39,46 +22,25 @@ function setup({ playThrows = false, withOrigin = true } = {}) {
       added.push(spec);
       return { el: {}, remove() {} };
     }),
-    clear: vi.fn(log('clear')),
+    clear: vi.fn(),
   };
-  const deps = {
-    scene,
-    service,
-    flow,
-    leaveStable,
-    app: { services: withOrigin ? { rideOrigin } : {} },
-    t: (key) => `T:${key}`,
-  };
-  return {
-    choice: createRideChoice(deps),
-    deps,
-    calls,
-    handle,
-    horse,
-    scene,
-    service,
-    flow,
-    rideOrigin,
-    leaveStable,
-    slot,
-    added,
-  };
+  // no scene, no leave and no ride origin: the file puts nothing on and leaves nothing (STA-030)
+  const deps = { service, flow, t: (key) => `T:${key}` };
+  return { choice: createRideChoice(deps), service, flow, slot, added };
 }
 
-const names = (calls) => calls.map((c) => c[0]);
-
 describe('ride choice interface', () => {
-  it('has the fixed interface', () => {
+  it('has the fixed interface, without a way to leave: the lead to the gate leaves', () => {
     const { choice } = setup();
-    for (const method of ['open', 'close', 'select', 'leave', 'notify', 'dispose']) {
+    for (const method of ['open', 'close', 'select', 'notify', 'dispose']) {
       expect(typeof choice[method], method).toBe('function');
     }
+    expect(choice.leave).toBeUndefined();
   });
 
   it('accepts every message while closed', () => {
-    const { choice, horse } = setup();
+    const { choice } = setup();
     for (const msg of MESSAGES) expect(() => choice.notify(msg)).not.toThrow();
-    expect(horse.setTack).not.toHaveBeenCalled();
   });
 });
 
@@ -95,40 +57,27 @@ describe('open', () => {
 });
 
 describe('select', () => {
-  it('chooses the horse before it starts saddling', () => {
-    const { choice, calls } = setup();
+  it('chooses the horse and does nothing else (it stays without saddle, rule 28)', () => {
+    const { choice, service } = setup();
     choice.select(3);
-    expect(calls).toEqual([
-      ['selectHorse', 3],
-      ['play', 'saddleUp', 3],
-    ]);
-  });
-
-  it('logs the error and shows the saddle at once when play throws', () => {
-    const { choice, horse } = setup({ playThrows: true });
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => choice.select(2)).not.toThrow();
-    expect(error).toHaveBeenCalled();
-    expect(horse.setTack).toHaveBeenCalledWith(1);
-    error.mockRestore();
+    expect(service.selectHorse).toHaveBeenCalledTimes(1);
+    expect(service.selectHorse).toHaveBeenCalledWith(3);
   });
 });
 
-describe('choice works while saddling still runs', () => {
-  it('sends the ride event at the first tap on each button', () => {
+describe('the buttons', () => {
+  it('send the ride event with the mode at the first tap', () => {
     const { choice, slot, added, flow } = setup();
     choice.open(slot);
-    choice.select(2);
     added[0].onTap();
     added[1].onTap();
     expect(flow.send).toHaveBeenNthCalledWith(1, { type: 'ride', mode: 'free' });
     expect(flow.send).toHaveBeenNthCalledWith(2, { type: 'ride', mode: 'course' });
   });
 
-  it('ignores taps between lost and restored', () => {
+  it('ignore taps between lost and restored', () => {
     const { choice, slot, added, flow } = setup();
     choice.open(slot);
-    choice.select(2);
     choice.notify({ type: 'lost' });
     added[0].onTap();
     expect(flow.send).not.toHaveBeenCalled();
@@ -138,82 +87,23 @@ describe('choice works while saddling still runs', () => {
   });
 });
 
-describe('close (Back while saddling runs)', () => {
-  it('cancels saddling, takes the saddle off and clears the place', () => {
-    const { choice, slot, handle, horse, scene } = setup();
+describe('close', () => {
+  it('clears the place and the labels, once', () => {
+    const { choice, slot } = setup();
     choice.open(slot);
-    choice.select(2);
     choice.close();
-    expect(handle.cancel).toHaveBeenCalledTimes(1);
-    expect(scene.horse).toHaveBeenCalledWith(2);
-    expect(horse.setTack).toHaveBeenCalledWith(0);
+    choice.close();
     expect(slot.clear).toHaveBeenCalledTimes(1);
     expect(slot.el.attrs).toEqual({});
-    expect(horse.setBlanket).not.toHaveBeenCalled();
   });
 
-  it('does nothing when it was not open', () => {
-    const { choice, handle, slot } = setup();
+  it('does nothing when it was not open; dispose while open behaves like close', () => {
+    const { choice, slot } = setup();
     choice.close();
-    expect(handle.cancel).not.toHaveBeenCalled();
     expect(slot.clear).not.toHaveBeenCalled();
-  });
-
-  it('dispose while open behaves like close, once', () => {
-    const { choice, slot, handle, horse } = setup();
     choice.open(slot);
-    choice.select(2);
     choice.dispose();
-    choice.dispose();
-    expect(handle.cancel).toHaveBeenCalledTimes(1);
-    expect(horse.setTack).toHaveBeenCalledWith(0);
     expect(slot.clear).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('leave', () => {
-  it.each(['free', 'course'])('resets the saddle, remembers the origin, then leaves (%s)', (to) => {
-    const { choice, slot, calls } = setup();
-    choice.open(slot);
-    choice.select(2);
-    calls.length = 0;
-    choice.leave(to);
-    expect(calls).toEqual([['cancel'], ['setTack', 0], ['leftStable'], ['leaveStable', to]]);
-  });
-
-  it('works without a ride origin service', () => {
-    const { choice, slot, leaveStable } = setup({ withOrigin: false });
-    choice.open(slot);
-    choice.select(2);
-    expect(() => choice.leave('free')).not.toThrow();
-    expect(leaveStable).toHaveBeenCalledWith('free');
-  });
-
-  it('works when saddling never started', () => {
-    const { choice, leaveStable, calls } = setup();
-    choice.leave('course');
-    expect(names(calls)).toEqual(['leftStable', 'leaveStable']);
-    expect(leaveStable).toHaveBeenCalledWith('course');
-  });
-});
-
-describe('notify', () => {
-  it('restored while open puts the saddle on again', () => {
-    const { choice, slot, horse } = setup();
-    choice.open(slot);
-    choice.select(2);
-    choice.notify({ type: 'restored' });
-    expect(horse.setTack).toHaveBeenCalledWith(1);
-  });
-
-  it('restored while closed and the other messages have no effect', () => {
-    const { choice, slot, horse } = setup();
-    choice.notify({ type: 'restored' });
-    choice.open(slot);
-    choice.select(2);
-    horse.setTack.mockClear();
-    for (const type of ['reconciled', 'cancelRun']) choice.notify({ type });
-    expect(horse.setTack).not.toHaveBeenCalled();
   });
 });
 

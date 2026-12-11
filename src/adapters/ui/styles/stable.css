@@ -599,6 +599,106 @@
   }
 }
 
+/* STA-030: getting ready (halter, saddle) and the lead to the gate ("Next"). The strip holds one or two
+   buttons of at least 64 px; the suggested piece has a double outline and a triangle mark, the chosen one
+   a thick frame, a piece that is on a tick: none of them only by colour (WCAG 1.4.1) */
+.stable-slot-strip:has(> .stable-btn-tack) {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.stable-slot-strip > .stable-btn-tack {
+  position: relative;
+  flex: 1 1 64px;
+  box-sizing: border-box;
+  min-width: 64px;
+  min-height: 64px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  overflow: visible;
+}
+
+.stable-btn-tack .stable-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.stable-btn-tack[aria-pressed='true'] {
+  background: var(--c-choice-on);
+  color: var(--c-choice-on-ink);
+  box-shadow: inset 0 0 0 3px var(--c-choice-on-ink);
+}
+
+.stable-btn-tack[data-suggested='true'] {
+  outline: 4px double var(--c-brand);
+  outline-offset: 1px;
+}
+
+.stable-btn-tack[data-suggested='true']:focus-visible {
+  outline: 4px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+.stable-btn-tack[data-suggested='true']::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 0;
+  margin-left: -6px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 9px solid var(--c-brand);
+}
+
+.stable-btn-tack[data-done='true'] {
+  cursor: default;
+}
+
+.stable-btn-tack[data-done='true'] .stable-icon {
+  opacity: 0.55;
+}
+
+.stable-btn-tack[data-done='true']::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  background: var(--c-positive);
+  border: 2px solid var(--c-positive-dark);
+  border-radius: 50%;
+}
+
+.stable-btn-tack[data-done='true']::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  right: 8px;
+  box-sizing: border-box;
+  width: 5px;
+  height: 10px;
+  border-right: 2.5px solid var(--c-positive-ink);
+  border-bottom: 2.5px solid var(--c-positive-ink);
+  transform: rotate(45deg);
+}
+
+/* "Next" while leading: the green button like the ride buttons */
+.stable-btn-tack[data-stable-button='skip'] {
+  color: var(--c-positive-ink);
+  background: var(--c-positive);
+  border-color: var(--c-positive-dark);
+  font-size: 1.1rem;
+}
+
 /* STA-022a: move-in without animation */
 
 /* STA-022b: move-in animation, announcement */

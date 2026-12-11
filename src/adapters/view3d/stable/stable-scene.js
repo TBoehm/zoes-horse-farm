@@ -11,7 +11,8 @@
 //   setRoster(boxes, { animate })         StableView.boxes → horses, box states and supplies
 //   setFocus(box, 'aisle' | 'close', { viewRect, immediate, cameraSize })
 //   onSettled(fn) → off                   horse(box)        anchors(box)       project(point)
-//   play(kind, box, opts) → { done, cancel() }   'saddleUp' | 'dryWalk' | 'wash' (onJet) | 'moveIn'
+//   play(kind, box, opts) → { done, cancel() }   'saddleUp' ({ bridle: false }) | 'halterOn' | 'dryWalk' | 'wash' (onJet) | 'moveIn'
+//                                              | 'rideLead' (skip(); done: { cancelled, arrived })
 // Hits (STA-014a/b; pick-math.js, hit-volumes.js):
 //   pick(ray, filter, { box, tool, open })  'box' or 'spot' | 'pet' | 'horse' | 'mouth' | 'trough' | 'bedding'
 //   spotPoints(box)                       { [spot]: point | null }        rayAt(x, y)
@@ -590,7 +591,7 @@ export function createStableScene(
   let after = null; // { box, mode, rect } of the view after the run (setFocus changes it meanwhile)
   const walkRunning = () => {
     const run = sequences.state;
-    return run !== null && run.kind !== 'saddleUp';
+    return run !== null && run.kind !== 'saddleUp' && run.kind !== 'halterOn';
   };
 
   /** The view after the run: the close view of the box (aisle shot without a horse) or the aisle shot. */
@@ -850,7 +851,7 @@ export function createStableScene(
      * anything else, a box without a horse (moveIn aside), a second run, and changes nothing then.
      */
     play(kind, box, opts = {}) {
-      if (kind === 'saddleUp') return sequences.play(kind, box);
+      if (kind === 'saddleUp' || kind === 'halterOn') return sequences.play(kind, box, opts);
       const before = after;
       const f = cam.focus;
       const rect = f?.mode === 'close' ? f.rect : wholeView();

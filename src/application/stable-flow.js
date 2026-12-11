@@ -1,5 +1,5 @@
 // Pure state machine of the stable screen: entry sequence, aisle, close view, selections, aftercare
-// run, appearance editor and the ride choice. Every function returns { state, effects } and never
+// run, appearance editor, the ride choice and the way to the ride (getting ready, leading out). Every function returns { state, effects } and never
 // mutates its input; the screen executes the effects (see docs/specs/pferdestall/architecture.md).
 import { BOX_COUNT, neighbourBox } from '../domain/stable/boxes.js';
 import { TOOLS } from '../domain/stable/grooming.js';
@@ -12,21 +12,27 @@ export const SELECTION_ITEMS = Object.freeze({
   afterRide: Object.freeze(['dryWalk', 'wash', 'blanket']),
 });
 
+/** The pieces of getting ready for a ride, in the order that is suggested (rule 39). */
+export const TACK_ITEMS = Object.freeze(['halter', 'saddle']);
+
 /**
  * @typedef {{ view: 'help' } | { view: 'moveIn', box: number } | { view: 'aisle' | 'close', box: number }} Step
  * @typedef {{
- *   view: 'help'|'moveIn'|'editor'|'aisle'|'close'|'rideChoice',
+ *   view: 'help'|'moveIn'|'editor'|'aisle'|'close'|'rideChoice'|'tackUp'|'leadOut',
  *   box: number,
  *   queue: Step[],
  *   selection: null|'feed'|'groom'|'box'|'afterRide',
  *   held: string,
- *   run: null|'dryWalk'|'wash',
+ *   run: null|'dryWalk'|'wash'|'rideLead',
+ *   mode: null|'free'|'course',
+ *   tack: null|{ halter: boolean, saddle: boolean },
  *   editorMode: 'edit'|'afterMoveIn',
  *   helpReturn: null|FlowState,
  * }} FlowState
  * @typedef {{ type: string, [key: string]: unknown }} Event
  * @typedef {{ type: 'markHelpSeen' } | { type: 'moveIn', box: number } | { type: 'select', box: number }
- *   | { type: 'leave', to: 'menu'|'free'|'course' } | { type: 'cancelRun' }} Effect
+ *   | { type: 'leave', to: 'menu'|'free'|'course' } | { type: 'cancelRun' }
+ *   | { type: 'tack', item: 'halter'|'saddle' } | { type: 'untack' }} Effect
  * @typedef {{ occupied: number[], selectedBox: number, pending: number[], helpSeen: boolean }} Facts
  */
 
@@ -40,6 +46,8 @@ const flowState = (view, box, extra = {}) => ({
   selection: null,
   held: 'hand',
   run: null,
+  mode: null,
+  tack: null,
   editorMode: 'edit',
   helpReturn: null,
   ...extra,
@@ -177,9 +185,57 @@ function reduceClose(state, event, facts) {
 function reduceRideChoice(state, event) {
   if (event.type === 'back') return same(flowState('close', state.box));
   if (event.type === 'ride' && RIDE_MODES.includes(event.mode)) {
-    return { state, effects: [{ type: 'leave', to: event.mode }] };
+    // getting ready (rule 39): the horse is only chosen and stands without gear; the hand is held
+    return same(
+      flowState('tackUp', state.box, { mode: event.mode, tack: { halter: false, saddle: false } }),
+    );
   }
   return same(state);
+}
+
+/** Getting ready (rule 39): halter and saddle in either order; with both on the lead begins (the wait is part of it). */
+function reduceTackUp(state, event) {
+  if (event.type === 'back') {
+    return { state: flowState('close', state.box), effects: [{ type: 'untack' }] };
+  }
+  const free = (item) => TACK_ITEMS.includes(item) && state.tack[item] === false;
+  if (event.type === 'pick') {
+    return free(event.item) && event.item !== state.held
+      ? same({ ...state, held: event.item })
+      : same(state);
+  }
+  if (event.type === 'place') {
+    const item = event.item ?? state.held;
+    if (!free(item)) return same(state);
+    const tack = { ...state.tack, [item]: true };
+    const effects = [{ type: 'tack', item }];
+    if (tack.halter && tack.saddle) {
+      return { state: { ...state, view: 'leadOut', held: 'hand', run: null, tack }, effects };
+    }
+    return { state: { ...state, held: 'hand', tack }, effects };
+  }
+  return same(state);
+}
+
+/** Leading the saddled horse to the gate (rule 39): the wait before the start and the run are one view. */
+function reduceLeadOut(state, event) {
+  const leave = { state, effects: [{ type: 'leave', to: state.mode }] };
+  switch (event.type) {
+    case 'back':
+      return {
+        state: flowState('close', state.box),
+        effects: [...(state.run === null ? [] : [{ type: 'cancelRun' }]), { type: 'untack' }],
+      };
+    case 'skip':
+    case 'enter':
+      return leave;
+    case 'leadStart':
+      return state.run === null ? same({ ...state, run: 'rideLead' }) : same(state);
+    case 'runEnd':
+      return state.run === 'rideLead' ? leave : same(state);
+    default:
+      return same(state);
+  }
 }
 
 const REDUCERS = {
@@ -189,6 +245,8 @@ const REDUCERS = {
   aisle: reduceAisle,
   close: reduceClose,
   rideChoice: reduceRideChoice,
+  tackUp: reduceTackUp,
+  leadOut: reduceLeadOut,
 };
 
 /**

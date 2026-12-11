@@ -580,3 +580,23 @@ export async function rideCourseOne(page, { timeoutMs = 240_000, stopWhen } = {}
   }
   await keys.releaseAll();
 }
+
+/**
+ * Gets the horse ready the way a child does (STA-030, rule 39): in the view `tackUp` it taps the
+ * button of a piece and then the neck of the horse, for the halter and the saddle, and then takes
+ * "Next" of the lead at once, so the ride starts at the gate. Needs the test hook of the stable.
+ */
+export async function getReady(page, { timeout = 120_000 } = {}) {
+  const wait = { polling: 100, timeout };
+  const state = () => page.evaluate(() => window.__zhfTest.stable());
+  await page.waitForFunction(() => window.__zhfTest.stable()?.view === 'tackUp', null, wait);
+  for (const item of ['halter', 'saddle']) {
+    await page.waitForFunction(() => window.__zhfTest.stable()?.settled === true, null, wait);
+    await page.locator(`[data-stable-button="${item}"]`).click();
+    const { anchors } = await state();
+    await page.mouse.click(anchors.pet.x, anchors.pet.y);
+    await page.waitForFunction((i) => window.__zhfTest.stable()?.tack?.[i] === true, item, wait);
+  }
+  await page.waitForFunction(() => window.__zhfTest.stable()?.view === 'leadOut', null, wait);
+  await page.locator('[data-stable-button="skip"]').click();
+}

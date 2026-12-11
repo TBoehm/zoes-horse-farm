@@ -26,6 +26,15 @@ describe('pickQuery', () => {
     expect(pickQuery(state(view), { dragged: false })).toBeNull();
   });
 
+  it('tackUp asks for the horse only (STA-030)', () => {
+    expect(pickQuery(state('tackUp'), { dragged: false })).toEqual({ filter: 'horse' });
+    expect(pickQuery(state('tackUp'), { dragged: true })).toEqual({ filter: 'horse' });
+  });
+
+  it('leadOut does not pick', () => {
+    expect(pickQuery(state('leadOut'), { dragged: false })).toBeNull();
+  });
+
   it('is null without a state', () => {
     expect(pickQuery(null, { dragged: false })).toBeNull();
   });

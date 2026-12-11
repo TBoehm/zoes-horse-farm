@@ -12,6 +12,7 @@ import { STABLE_LAYOUT, stableParts } from './layout.js';
 import {
   DRY_S,
   FAR_START_M,
+  HALTER_FADE_S,
   CAMERA_BLEND_S,
   SADDLE_UP_S,
   createSequences,
@@ -28,6 +29,7 @@ import {
   dryWalkPlan,
   moveInPlan,
   outdoorTestPlan,
+  rideLeadPlan,
   sampleWalk,
   washPlan,
 } from './walk-path.js';
@@ -1366,5 +1368,217 @@ describe('leadYard, the test route outdoors (STA-028)', () => {
     expect(r.calls('rope').at(-1).args).toEqual([false]);
     expect(r.calls('halter').at(-1).args).toEqual([6, 0]);
     expect(r.calls('outdoors').at(-1).args).toEqual([false]);
+  });
+});
+
+describe('saddleUp without the bridle and halterOn (STA-030, rule 39)', () => {
+  it('shows saddle and blanket-free gear without bridle and reins when asked, to the end', async () => {
+    const { seq, horses } = runner();
+    const run = seq.play('saddleUp', 3, { bridle: false });
+    seq.update(0.3);
+    const calls = horses.get(3).setTack.mock.calls;
+    expect(calls.length).toBeGreaterThan(1);
+    for (const call of calls) expect(call[1]).toEqual({ bridle: false });
+    for (let i = 0; i < 20; i += 1) seq.update(0.1);
+    expect(horses.get(3).setTack).toHaveBeenLastCalledWith(1, { bridle: false });
+    await expect(run.done).resolves.toEqual({ cancelled: false });
+  });
+
+  it('keeps the plain call (with the bridle) without the option', () => {
+    const { seq, horses } = runner();
+    seq.play('saddleUp', 3);
+    expect(horses.get(3).setTack.mock.calls[0]).toHaveLength(1);
+  });
+
+  it('fades the halter in over HALTER_FADE_S through the halter port and resolves', async () => {
+    const halter = vi.fn();
+    const seq = createSequences({ horse: () => ({ setTack: vi.fn() }), halter });
+    const run = seq.play('halterOn', 3);
+    expect(seq.playing).toBe(true);
+    expect(seq.state).toMatchObject({ kind: 'halterOn', box: 3, seconds: HALTER_FADE_S });
+    expect(halter.mock.calls[0][0]).toBe(3);
+    expect(halter.mock.calls[0][1]).toBeGreaterThan(0);
+    let last = 0;
+    for (let s = 0; s < HALTER_FADE_S - 0.05; s += 0.05) {
+      seq.update(0.05);
+      const t = halter.mock.calls.at(-1)[1];
+      expect(t).toBeGreaterThanOrEqual(last);
+      last = t;
+    }
+    expect(seq.playing).toBe(true);
+    seq.update(0.1);
+    expect(seq.playing).toBe(false);
+    expect(halter).toHaveBeenLastCalledWith(3, 1);
+    await expect(run.done).resolves.toEqual({ cancelled: false });
+  });
+
+  it('takes the halter off when halterOn is cancelled or the horse leaves, and finishes it on settle', async () => {
+    const halter = vi.fn();
+    const seq = createSequences({ horse: () => ({ setTack: vi.fn() }), halter });
+    const a = seq.play('halterOn', 3);
+    seq.update(0.2);
+    a.cancel();
+    expect(halter).toHaveBeenLastCalledWith(3, 0);
+    await expect(a.done).resolves.toEqual({ cancelled: true });
+    const b = seq.play('halterOn', 3);
+    seq.settle();
+    expect(halter).toHaveBeenLastCalledWith(3, 1);
+    await expect(b.done).resolves.toEqual({ cancelled: false });
+    const c = seq.play('halterOn', 3);
+    seq.abortFor(3);
+    expect(halter).toHaveBeenLastCalledWith(3, 0);
+    await expect(c.done).resolves.toEqual({ cancelled: true });
+    expect(seq.playing).toBe(false);
+  });
+});
+
+describe('rideLead, the lead to the gate (STA-030, rules 38 and 39)', () => {
+  const lead = (box = 3, size = 'horse') =>
+    rig({ led: true, box, size, start: closeShot(STABLE_LAYOUT, box, size, TEST_RECTS[1]) });
+
+  it('lasts exactly the time of the plan, for every box, horse and pony, and then has arrived', async () => {
+    for (const size of ['horse', 'pony']) {
+      for (let box = 1; box <= 8; box += 1) {
+        const r = lead(box, size);
+        const handle = r.seq.play('rideLead', box);
+        let took = 0;
+        while (!r.seq.state.arrived && took < 40) {
+          r.step();
+          took += FRAME;
+        }
+        const plan = rideLeadPlan(box, size);
+        expect(Math.abs(took - plan.duration), `${size} box ${box}`).toBeLessThanOrEqual(
+          FRAME + 1e-9,
+        );
+        await expect(handle.done).resolves.toEqual({ cancelled: false, arrived: true });
+      }
+    }
+  });
+
+  it('keeps the halter on from the first frame and the rope in her hand when she steps off', () => {
+    const r = lead(3);
+    r.seq.play('rideLead', 3);
+    expect(r.calls('halter')[0].args).toEqual([3, 1]);
+    const plan = rideLeadPlan(3, 'horse');
+    for (let t = 0; t < plan.startHoldS + 0.2; t += FRAME) r.step();
+    expect(r.calls('rope').map((c) => c.args[0])).toEqual([true]);
+    expect(r.calls('halter').map((c) => c.args[1])).toEqual([1]);
+  });
+
+  it('stays at the gate: horse, leader, halter and rope are not reset, the camera stays outdoors', () => {
+    const r = lead(3);
+    r.seq.play('rideLead', 3);
+    while (!r.seq.state.arrived) r.step();
+    const leads = r.calls('lead').length;
+    for (let i = 0; i < 120; i += 1) r.step();
+    // after the arrival nothing moves any more
+    expect(r.calls('lead')).toHaveLength(leads);
+    expect(r.calls('lead').at(-1).args[1]).not.toBeNull();
+    expect(r.calls('leader').at(-1).args[0]).not.toBeNull();
+    expect(r.calls('halter').at(-1).args).toEqual([3, 1]);
+    expect(r.calls('rope').at(-1).args).toEqual([true]);
+    expect(r.calls('outdoors').at(-1).args).toEqual([true]);
+    expect(r.calls('camera').at(-1).args[0].position.x).toBeLessThan(0);
+    expect(r.calls('veil').at(-1).args[0]).toBe(0);
+    expect(r.ports.camera.set).not.toHaveBeenLastCalledWith(null);
+  });
+
+  it('never blends the camera back to the box in the last second', () => {
+    const r = lead(3);
+    r.seq.play('rideLead', 3);
+    while (!r.seq.state.arrived) r.step();
+    expect(
+      r.calls('front').filter((c) => c.s > 5 && c.args[1] === true && c.s > r.seq.state.s - 1.5),
+    ).toEqual([]);
+    const end = r.calls('camera').at(-1).args[0];
+    expect(end.position.x).toBeLessThan(-1);
+  });
+
+  it('skip arrives at once where the horse is and keeps it there; a second skip changes nothing', async () => {
+    const r = lead(3);
+    const handle = r.seq.play('rideLead', 3);
+    for (let i = 0; i < 90; i += 1) r.step();
+    const at = r.calls('lead').at(-1).args[1];
+    handle.skip();
+    expect(r.seq.state.arrived).toBe(true);
+    await expect(handle.done).resolves.toEqual({ cancelled: false, arrived: true });
+    for (let i = 0; i < 30; i += 1) r.step();
+    expect(r.calls('lead').at(-1).args[1]).toEqual(at);
+    expect(r.calls('lead').at(-1).args[1]).not.toBeNull();
+    expect(r.calls('veil').at(-1).args[0]).toBe(0);
+    handle.skip();
+    expect(r.seq.state.arrived).toBe(true);
+  });
+
+  it('skip works in the first frame, before the horse has moved', async () => {
+    const r = lead(5);
+    const handle = r.seq.play('rideLead', 5);
+    handle.skip();
+    await expect(handle.done).resolves.toEqual({ cancelled: false, arrived: true });
+  });
+
+  it('cancel puts the horse in its box and the leader and the rope away, and leaves the halter to the screen', async () => {
+    const r = lead(3);
+    const handle = r.seq.play('rideLead', 3);
+    for (let i = 0; i < 500; i += 1) r.step();
+    expect(r.calls('outdoors').at(-1).args).toEqual([true]);
+    handle.cancel();
+    await expect(handle.done).resolves.toEqual({ cancelled: true, arrived: false });
+    expect(r.seq.playing).toBe(false);
+    expect(r.calls('lead').at(-1).args).toEqual([3, null]);
+    expect(r.calls('leader').at(-1).args).toEqual([null]);
+    expect(r.calls('rope').at(-1).args).toEqual([false]);
+    expect(r.calls('outdoors').at(-1).args).toEqual([false]);
+    expect(r.calls('halter').every((c) => c.args[1] === 1)).toBe(true);
+  });
+
+  it('cancel after the arrival puts everything back as well; settle ends it at once', () => {
+    for (const how of ['cancel', 'settle']) {
+      const r = lead(3);
+      const handle = r.seq.play('rideLead', 3);
+      while (!r.seq.state.arrived) r.step();
+      if (how === 'cancel') handle.cancel();
+      else r.seq.settle();
+      expect(r.seq.playing).toBe(false);
+      expect(r.calls('lead').at(-1).args).toEqual([3, null]);
+      expect(r.calls('leader').at(-1).args).toEqual([null]);
+      expect(r.calls('outdoors').at(-1).args).toEqual([false]);
+    }
+  });
+
+  it('puts the leader outside the aisle only through the entrance: outdoors flips once, to true', () => {
+    const r = lead(3);
+    r.seq.play('rideLead', 3);
+    while (!r.seq.state.arrived) r.step();
+    expect(r.calls('outdoors').map((c) => c.args[0])).toEqual([true]);
+  });
+});
+
+describe('a piece of gear that still fades in when the next run starts (STA-030)', () => {
+  it('is finished at once, complete, so the lead to the gate or the other piece can start', async () => {
+    const halter = vi.fn();
+    const horses = new Map([[3, { size: 'horse', setTack: vi.fn(), setLook: vi.fn() }]]);
+    const seq = createSequences({ horse: (b) => horses.get(b) ?? null, halter });
+    const saddle = seq.play('saddleUp', 3, { bridle: false });
+    seq.update(0.3);
+    const next = seq.play('halterOn', 3);
+    expect(horses.get(3).setTack).toHaveBeenLastCalledWith(1, { bridle: false });
+    await expect(saddle.done).resolves.toEqual({ cancelled: false });
+    expect(seq.state.kind).toBe('halterOn');
+    next.cancel();
+  });
+
+  it('does not let a tack run end the run of a way when its stale handle is cancelled', () => {
+    const r = rig({
+      led: true,
+      box: 3,
+      start: closeShot(STABLE_LAYOUT, 3, 'horse', TEST_RECTS[1]),
+    });
+    const tack = r.seq.play('saddleUp', 3, { bridle: false });
+    const lead = r.seq.play('rideLead', 3);
+    expect(r.seq.state.kind).toBe('rideLead');
+    tack.cancel();
+    expect(r.seq.state?.kind).toBe('rideLead');
+    lead.cancel();
   });
 });

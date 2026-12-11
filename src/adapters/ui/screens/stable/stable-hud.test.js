@@ -120,6 +120,18 @@ describe('hudPlan: which buttons each view shows', () => {
     expect(plan.helpPlace).toBe(false);
   });
 
+  it.each(['tackUp', 'leadOut'])(
+    '%s (STA-030): only back, name and needs, the strip, no "?"',
+    (view) => {
+      const plan = hudPlan({ state: state(view), ...ALL });
+      expect(ids(plan)).toEqual(['back']);
+      expect(plan.name).toBe(true);
+      expect(plan.needs).toBe(true);
+      expect(plan.helpPlace).toBe(false);
+      expect(plan.strip).toBe(true);
+    },
+  );
+
   it.each(['editor', 'moveIn', 'help'])(
     '%s: the stable shows no button, no name and no place for "?"',
     (view) => {

@@ -17,9 +17,13 @@
 //                                   rope(on)                          the lead rope between her hand and the halter
 //                                   outdoors(on)                      the horse is outside the aisle
 //                                   doorSeconds                       the time the door takes to close
-//     .play(kind, box, opts)        'saddleUp' | 'dryWalk' | 'wash' | 'moveIn' (opts.appearance) |
+//     .play(kind, box, opts)        'saddleUp' (opts.bridle false: saddle only, STA-030) | 'halterOn' |
+//                                   'dryWalk' | 'wash' | 'moveIn' (opts.appearance) |
+//                                   'rideLead' (STA-030: to the gate; the halter is on; she and the horse stay
+//                                   there, the run lasts until cancel, settle or the next run) |
 //                                   'leadYard' (the test route outdoors, test page only)
-//                                   → { done: Promise<{ cancelled }>, cancel(), onJet(fn) (wash) }
+//                                   → { done: Promise<{ cancelled }>, cancel(), onJet(fn) (wash),
+//                                       skip() (rideLead: arrives at once; done: { cancelled, arrived }) }
 //     .update(dt)                   advances the running sequence and dries the wet horses
 //     .playing / .state             a sequence runs / { kind, box, s, seconds, jet, veil } or null
 //     .endTail()                    ends the leader's walk out after a run at once
@@ -47,6 +51,7 @@ import {
   dryWalkPlan,
   moveInPlan,
   outdoorTestPlan,
+  rideLeadPlan,
   sampleWalk,
   washPlan,
 } from './walk-path.js';
@@ -88,7 +93,9 @@ const JET_BACK_M = Object.freeze([0.3, 1.5]);
 const JET_HEIGHT_M = 1.1;
 const JET_SIDE_M = 0.3;
 // 'leadYard' is the test route outdoors (the round and the way to the gate) of the test page (STA-028)
-const WALKS = Object.freeze(['dryWalk', 'wash', 'moveIn', 'leadYard']);
+const WALKS = Object.freeze(['dryWalk', 'wash', 'moveIn', 'leadYard', 'rideLead']);
+/** The runs that only show a piece of gear (no way): the horse stays where it is. */
+const TACK_KINDS = Object.freeze(['saddleUp', 'halterOn']);
 const YARD_TAIL_S = 0.6; // the halter comes off after the last step of the route
 
 const smooth = (t) => {
@@ -195,12 +202,28 @@ export function createSequences({
   function finish(cancelled) {
     const current = run;
     run = null;
-    current.resolve({ cancelled });
+    current.resolve(current.kind === 'rideLead' ? { cancelled, arrived: false } : { cancelled });
   }
 
-  function cancelRun(box) {
-    horse(box)?.setTack(0);
-    if (run?.box === box) finish(true);
+  /** The gear that a tack run shows is taken off (halterOn: the halter, saddleUp: saddle and bridle). */
+  function takeOff(kind, box) {
+    if (kind === 'halterOn') halter(box, 0);
+    else horse(box)?.setTack(0);
+  }
+
+  function cancelRun(kind, box) {
+    takeOff(kind, box);
+    // only a tack run of its own box ends here: a way ends through endWalk
+    if (run?.box === box && TACK_KINDS.includes(run.kind)) finish(true);
+  }
+
+  /** The lead to the gate is at its end (or skipped): the horse and she stay where they are, under no veil. */
+  function arrive(r) {
+    if (r.arrived) return;
+    r.arrived = true;
+    r.veil = 0;
+    veil(0);
+    r.resolve({ cancelled: false, arrived: true });
   }
 
   const emitJet = (r, what) => {
@@ -272,7 +295,7 @@ export function createSequences({
     const left = plan.duration - r.s;
     // the fronts come back while the camera blends to its goal, so none is seen half transparent
     // in front of the horse after the camera has arrived
-    if (left < CAMERA_BLEND_S && !r.frontsBack && !reducedMotion()) {
+    if (left < CAMERA_BLEND_S && !r.frontsBack && !r.stays && !reducedMotion()) {
       r.frontsBack = true;
       r.frontsCut = fronts(true);
     }
@@ -313,7 +336,8 @@ export function createSequences({
     const place = r.led.at(r.s);
     leader(place);
     let value;
-    if (r.s < r.led.goAt)
+    if (r.led.haltered) value = 1;
+    else if (r.s < r.led.goAt)
       value =
         r.led.comeS > 0
           ? (r.s - (r.led.halterOnAt || r.led.comeS) + HALTER_FADE_S) / HALTER_FADE_S
@@ -324,7 +348,7 @@ export function createSequences({
       r.halter = value;
       halter(box, value);
     }
-    const roped = value > 0 && r.s <= r.led.ropeOffAt;
+    const roped = value > 0 && r.s >= (r.led.ropeOnAt ?? 0) && r.s <= r.led.ropeOffAt;
     if (roped !== r.roped) {
       r.roped = roped;
       rope(roped);
@@ -340,7 +364,7 @@ export function createSequences({
     if (r.led) {
       if (!cancelled && r.led.tailS > 0) tail = { led: r.led, plan: r.plan, s: r.plan.duration };
       else leader(null);
-      halter(box, 0);
+      if (!r.led.haltered) halter(box, 0); // the halter of the lead to the gate belongs to the screen
       rope(false);
     }
     if (r.outdoors) outdoors(false);
@@ -361,6 +385,17 @@ export function createSequences({
     finish(cancelled);
   }
 
+  /** The gear of a tack run at its time (or `t` when given): saddle with or without the bridle, or the halter. */
+  function showTack(r, t = null) {
+    if (r.kind === 'halterOn') {
+      halter(r.box, t ?? clamp(r.s / HALTER_FADE_S, MIN_TACK, 1));
+      return;
+    }
+    const value = t ?? saddleTack(r.s);
+    if (r.bridle) horse(r.box)?.setTack(value);
+    else horse(r.box)?.setTack(value, { bridle: false });
+  }
+
   function playWalk(kind, box, opts) {
     const stable = horse(box);
     const plan =
@@ -368,7 +403,9 @@ export function createSequences({
         ? moveInPlan(box, opts.appearance.size)
         : kind === 'leadYard'
           ? outdoorTestPlan(stable.size)
-          : (kind === 'wash' ? washPlan : dryWalkPlan)(box, stable.size);
+          : kind === 'rideLead'
+            ? rideLeadPlan(box, stable.size)
+            : (kind === 'wash' ? washPlan : dryWalkPlan)(box, stable.size);
     if (kind === 'moveIn') {
       admit?.(box, opts.appearance);
     }
@@ -409,7 +446,10 @@ export function createSequences({
       };
     } else if (leader) {
       // the wash and the dry walk start with her coming in to put the halter on; the move-in with her at the horse
-      led = leadRun(plan, box, { entry: kind === 'wash' || kind === 'dryWalk' });
+      led = leadRun(plan, box, {
+        entry: kind !== 'moveIn',
+        stay: kind === 'rideLead',
+      });
     }
     const r = {
       kind,
@@ -437,8 +477,10 @@ export function createSequences({
       frontsBack: false,
       frontsCut: null,
       farStart,
+      stays: kind === 'rideLead',
+      arrived: false,
       startBlendS: quick || farStart ? 0 : CAMERA_BLEND_S,
-      endBlendS: quick ? 0 : CAMERA_BLEND_S,
+      endBlendS: quick || kind === 'rideLead' ? 0 : CAMERA_BLEND_S,
     };
     run = r;
     for (let b = 1; b <= 8; b += 1) front(b, true, { animate: true });
@@ -450,6 +492,11 @@ export function createSequences({
         if (run === r) endWalk(r, true);
       },
     };
+    if (kind === 'rideLead') {
+      handle.skip = () => {
+        if (run === r) arrive(r);
+      };
+    }
     if (kind === 'wash') {
       handle.onJet = (fn) => {
         r.jetListeners.add(fn);
@@ -480,7 +527,8 @@ export function createSequences({
             kind: run.kind,
             box: run.box,
             s: run.plan ? clamp(run.s, 0, run.plan.duration) : run.s,
-            seconds: run.plan?.duration ?? SADDLE_UP_S,
+            seconds: run.plan?.duration ?? run.seconds,
+            arrived: run.arrived === true,
             outdoors: run.outdoors === true,
             jet: run.jet === true,
             veil: run.veil ?? 0,
@@ -489,28 +537,41 @@ export function createSequences({
     },
     wetness: (box) => wet.get(box) ?? 0,
     play(kind, box, opts = {}) {
-      if (kind !== 'saddleUp' && !WALKS.includes(kind)) {
+      if (!TACK_KINDS.includes(kind) && !WALKS.includes(kind)) {
         throw new Error(`Unknown sequence "${String(kind)}"`);
       }
       checkBox(box);
       if (kind === 'moveIn') {
         if (!validAppearance(opts?.appearance)) throw new Error('moveIn needs a valid appearance');
       } else if (!horse(box)) throw new Error(`Box ${box} has no horse`);
+      // a piece of gear that still fades in is finished at once when something else starts (the lead to the
+      // gate begins a second after the last piece, while it may still fade in)
+      if (run && TACK_KINDS.includes(run.kind) && run.kind !== kind) {
+        showTack(run, 1);
+        finish(false);
+      }
       if (run) throw new Error('Another sequence is playing');
       dropTail();
-      if (kind !== 'saddleUp') return playWalk(kind, box, opts ?? {});
+      if (!TACK_KINDS.includes(kind)) return playWalk(kind, box, opts ?? {});
       let resolve;
       const done = new Promise((r) => {
         resolve = r;
       });
-      const mine = { kind, box, s: 0, resolve };
+      const mine = {
+        kind,
+        box,
+        s: 0,
+        resolve,
+        seconds: kind === 'halterOn' ? HALTER_FADE_S : SADDLE_UP_S,
+        bridle: opts?.bridle !== false,
+      };
       run = mine;
-      horse(box).setTack(saddleTack(0));
+      showTack(mine);
       return {
         done,
         cancel() {
-          // A stale handle must not cancel a newer saddling of the same box.
-          if (run === mine || run?.box !== box) cancelRun(box);
+          // A stale handle must not cancel a newer run of the same box.
+          if (run === mine || run?.box !== box) cancelRun(kind, box);
         },
       };
     },
@@ -520,7 +581,15 @@ export function createSequences({
       stepTail(step);
       if (!run) return;
       run.s += step;
-      if (run.kind !== 'saddleUp') {
+      if (run.arrived) return;
+      if (run.kind === 'rideLead' && run.s >= run.plan.duration) {
+        run.s = run.plan.duration;
+        run.t += step;
+        frame(run, step);
+        arrive(run);
+        return;
+      }
+      if (!TACK_KINDS.includes(run.kind)) {
         run.t += step;
         const end = run.plan.duration + (run.led?.exitS ?? 0);
         if (run.s >= end) {
@@ -530,24 +599,21 @@ export function createSequences({
         } else frame(run, step);
         return;
       }
-      const stable = horse(run.box);
-      if (run.s >= SADDLE_UP_S) {
-        stable?.setTack(1);
+      if (run.s >= run.seconds) {
+        showTack(run, 1);
         finish(false);
-      } else {
-        stable?.setTack(saddleTack(run.s));
-      }
+      } else showTack(run);
     },
     /** Ends the leader's walk out after a led run at once (the view changes: she is seen only in the sequences). */
     endTail: dropTail,
     settle() {
       dropTail();
       if (!run) return;
-      if (run.kind !== 'saddleUp') {
+      if (!TACK_KINDS.includes(run.kind)) {
         endWalk(run, true);
         return;
       }
-      horse(run.box)?.setTack(1);
+      showTack(run, 1);
       finish(false);
     },
     /** Every coat is dry at once (the stable is left). */
@@ -555,7 +621,7 @@ export function createSequences({
       for (const box of [...wet.keys()]) putWet(box, 0);
     },
     abortFor(box) {
-      if (run?.box === box && run.kind === 'saddleUp') cancelRun(box);
+      if (run?.box === box && TACK_KINDS.includes(run.kind)) cancelRun(run.kind, box);
     },
   };
 }

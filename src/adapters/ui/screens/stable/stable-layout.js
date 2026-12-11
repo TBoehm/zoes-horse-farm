@@ -4,7 +4,7 @@
 // No DOM, no three.js. All rects are { x, y, width, height } in CSS pixels from the top left.
 //
 //   stableLayout({ width, height, view })
-//     view: 'aisle' | 'close' | 'selection' | 'editor' | 'rideChoice' | 'moveIn' | 'help'
+//     view: 'aisle' | 'close' | 'selection' | 'editor' | 'rideChoice' | 'tackUp' | 'leadOut' | 'moveIn' | 'help'
 //     → { view, width, height, orientation, bar, back, name, needs, prev, next, help, strip,
 //         actions, cells, slot, fps, free, buttons }
 //
@@ -35,6 +35,7 @@ export const ACTION_IDS = Object.freeze([
   'ride',
 ]);
 export const SELECTION_CELLS = 6;
+export const TACK_CELLS = 2; // halter and saddle (STA-030)
 const BACK_WIDTH = 112; // icon and label "Zurück" / "Back"
 const FPS_SIZE = Object.freeze({ width: 176, height: 22 });
 const EDITOR_PANEL = Object.freeze({ share: 0.4, min: 240, max: 420 });
@@ -302,6 +303,19 @@ export function stableLayout({ width, height, view }) {
         strip: view === 'rideChoice' ? rideChoiceSlot(pick) : pick.strip,
         cells: view === 'selection' ? ids.map((id) => cells[id]) : [],
         slot: view === 'rideChoice' ? rideChoiceSlot(pick) : null,
+        free: pick.free,
+      };
+      break;
+    }
+    case 'tackUp':
+    case 'leadOut': {
+      // halter and saddle (two cells) or "Next" (one cell): the smallest strip, so that the whole horse is free
+      const pick = bestStrip(window, view === 'tackUp' ? TACK_CELLS : 1);
+      out = {
+        ...base,
+        ...topBar(pick.barRight, { arrows: false, wide }),
+        orientation: pick.orientation,
+        strip: pick.strip,
         free: pick.free,
       };
       break;

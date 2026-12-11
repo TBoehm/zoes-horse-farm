@@ -59,14 +59,17 @@ describe('tuning values the other layers read', () => {
 describe('stable values (STA-001)', () => {
   const stable = TUNING.stable;
 
-  it('has exactly the seven keys', () => {
+  it('has exactly the ten keys', () => {
     expect(Object.keys(stable).sort()).toEqual(
       [
         'aftercareDurationS',
         'autoStrokeS',
         'dryWalkDurationS',
         'extrasLimit',
+        'leadSkipLockS',
+        'leadStartDelayS',
         'minRidingTimeS',
+        'rideLeadDurationS',
         'strokeMinTravel',
         'strokesPerSpot',
       ].sort(),
@@ -96,6 +99,22 @@ describe('stable values (STA-001)', () => {
     expect(stable.dryWalkDurationS).toBe(25);
     expect(stable.dryWalkDurationS).toBeGreaterThanOrEqual(15);
     expect(stable.dryWalkDurationS).toBeLessThanOrEqual(30);
+  });
+
+  it('leading to the arena has the guide value 20 seconds, within 15 to 25 (rule 39, STA-030)', () => {
+    expect(stable.rideLeadDurationS).toBe(20);
+    expect(stable.rideLeadDurationS).toBeGreaterThanOrEqual(15);
+    expect(stable.rideLeadDurationS).toBeLessThanOrEqual(25);
+  });
+
+  it('the wait before leading is 1 second and the lock on a tap into the picture is 1 second (rule 39)', () => {
+    expect(stable.leadStartDelayS).toBe(1);
+    expect(stable.leadSkipLockS).toBe(1);
+  });
+
+  it('the skip lock is shorter than the lead (rule 39: the tap must be able to skip)', () => {
+    expect(stable.leadSkipLockS).toBeGreaterThan(0);
+    expect(stable.leadSkipLockS).toBeLessThan(stable.rideLeadDurationS);
   });
 
   it('the stroke values are finite and positive; one stroke is a share of the shorter screen side', () => {
