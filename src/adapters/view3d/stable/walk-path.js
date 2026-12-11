@@ -1,7 +1,9 @@
 // The ways of the horses in the stable sequences (STA-013b; docs/specs/pferdestall/STA-013b-stall-ablaeufe.md).
 // Pure: no three.js, no DOM, no clock. A plan is the whole way of one sequence as a function of time:
 //
-//   dryWalkPlan(box, size, opts)   out of the box, along the aisle, a turn on the spot, back into the box
+//   dryWalkPlan(box, size)         the halter on, out of the box (a veil in the aisle from box 2), out of
+//                                  the entrance, one whole lap round the island on the lead path, one
+//                                  veil to the door of the box, into the box (STA-029)
 //   washPlan(box, size, opts)      out of the box, to the wash bay (a veil hides the long way), the jet,
 //                                  back (again under a veil), into the box
 //   moveInPlan(box, size)          from the entrance of the aisle into the box
@@ -567,13 +569,13 @@ function intoBox(box, size, cameFrom) {
 // --- the dry walk on the lead path (STA-029) --------------------------------------------------------
 
 /** Seconds that the horse stands at the start: she comes through the door and puts the halter on (rule 38). */
-export const START_HOLD_S = 1.5;
+export const START_HOLD_S = 1.8;
 /** A box whose door is no further than this from the entrance (m, x of its middle) has no veil in the aisle (rule 22). */
 export const NO_CUT_BELOW_LEAD = 5;
 /** A box with a veil in the aisle walks this far on the aisle line before it (m). */
-const AISLE_LEAD_M = 0.3;
+const AISLE_LEAD_M = 0.2;
 /** After the veil in the aisle the pair stands this far inside the entrance (x, m) and walks out of it. */
-const AISLE_EXIT_X = 1.2;
+const AISLE_EXIT_X = 0.7;
 /** The horse walks the dry walk this fast at most (m/s): she has to catch up with it at the shoulder, her pace is TRACK_MAX_SPEED. */
 const DRY_WALK_SPEED = 1.5;
 /** The curvature of the round takes this long to rise to its steady value (m). */
@@ -608,7 +610,7 @@ export const dryWalkHasAisleCut = (box) => boxLayout(box).center.x > NO_CUT_BELO
 
 /**
  * The pieces of the dry walk of a box: out of the box and along the aisle (a veil in the aisle from
- * the third box on), out of the entrance and along the lane, one whole lap to the right (clockwise
+ * the second box on), out of the entrance and along the lane, one whole lap to the right (clockwise
  * seen from above, the leader on the outside) round the island, then the only veil of the way back: it
  * takes the pair to the front of the door of the box (the way back is the way out), and in.
  */
@@ -637,7 +639,7 @@ function dryWalkPieces(box, size) {
 /**
  * The plan of the dry walk (STA-029, rule 22): the leader comes through the door and puts the halter on
  * (the horse stands for START_HOLD_S), the pair walks out of the box, along the aisle (a veil in the
- * aisle from the third box on), out of the entrance and along the lane, one whole lap to the right round
+ * aisle from the second box on), out of the entrance and along the lane, one whole lap to the right round
  * the island, a veil takes it to the front of the door, and the horse goes into its box. The plan takes
  * its natural length at walking pace (15 to 30 s for every box, horse and pony; TUNING.stable
  * .dryWalkDurationS is the guide value).

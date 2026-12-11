@@ -1,7 +1,7 @@
 // The leader on the whole run (STA-028): the way in through the door, the plan, the way out.
 import { describe, expect, it } from 'vitest';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
-import { LEADER_RADIUS, TRACK_MAX_SPEED } from './lead-figure.js';
+import { LEADER_RADIUS, TRACK_MAX_SPEED, leaderPlace } from './lead-figure.js';
 import { STABLE_LAYOUT, boxLayout } from './layout.js';
 import { TEST_RECTS, aisleShot, closeShot, projectToView } from './stable-camera.js';
 import { COME_S, GO_S, leadRun } from './lead-run.js';
@@ -197,6 +197,26 @@ describe('leadRun', () => {
         const side = dx * Math.cos(horse.heading) - dz * Math.sin(horse.heading);
         expect(side, `${size} box ${box}`).toBeGreaterThan(0.6);
         expect(insideHull(horse, p, size), `${size} box ${box}`).toBe(false);
+      }
+    }
+  });
+
+  it('stands within 0.2 m of her place at the shoulder during the whole fade of the halter of a dry walk (STA-029)', () => {
+    for (const size of SIZES) {
+      for (const box of BOXES) {
+        const plan = dryWalkPlan(box, size);
+        const run = leadRun(plan, box, { entry: true });
+        const horse = sampleWalk(plan, run.comeS);
+        const place = leaderPlace(horse, size);
+        // the fade takes 0.5 s and ends when she steps off, a moment before the horse turns
+        expect(run.halterOnAt).toBeLessThan(run.comeS);
+        for (let s = run.halterOnAt - 0.5; s <= run.halterOnAt + 1e-9; s += 1 / 60) {
+          const p = run.at(s);
+          expect(
+            Math.hypot(p.x - place.x, p.z - place.z),
+            `${size} box ${box} s ${s.toFixed(2)}`,
+          ).toBeLessThanOrEqual(0.2);
+        }
       }
     }
   });

@@ -314,7 +314,10 @@ export function createSequences({
     leader(place);
     let value;
     if (r.s < r.led.goAt)
-      value = r.led.comeS > 0 ? (r.s - r.led.comeS + HALTER_FADE_S) / HALTER_FADE_S : 1;
+      value =
+        r.led.comeS > 0
+          ? (r.s - (r.led.halterOnAt || r.led.comeS) + HALTER_FADE_S) / HALTER_FADE_S
+          : 1;
     else value = 1 - (r.s - r.led.goAt) / HALTER_FADE_S;
     value = clamp(value, 0, 1);
     if (value !== r.halter) {

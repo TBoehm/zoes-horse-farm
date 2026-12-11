@@ -62,6 +62,8 @@ const TRACK_DT = 1 / 60;
 export const TRACK_MAX_SPEED = 1.9;
 const TRACK_PULL = 8;
 /** Her place moves at most this far (m) in one step for the feed forward; a bigger move is a jump of it. */
+/** She steps off this long (s) before the hold ends, so that she is out of the way of its first turn. */
+export const STEP_OFF_EARLY_S = 0.1;
 const FEED_MAX_M = 0.1;
 /** The feed forward is for a horse that walks (m/s): at rest her place only moves with the share of the door. */
 const FEED_MIN_SPEED = 0.3;
@@ -191,7 +193,7 @@ export function leaderTrack(
   duration,
   size,
   door = null,
-  { start = null, leave = null } = {},
+  { start = null, leave = null, holdS = 0 } = {},
 ) {
   const n = Math.ceil(duration / TRACK_DT) + 1;
   const shares = new Float64Array(n);
@@ -211,13 +213,17 @@ export function leaderTrack(
     // else then: she is with the horse that she is with)
     const ahead = sampler(Math.min(duration, t + DOOR_LOOK_S));
     const seen = Math.hypot(ahead.x - sample.x, ahead.z - sample.z) > LOOK_JUMP_M ? sample : ahead;
-    const goal = door ? doorGoal(seen, door) : 0;
-    const here = door ? doorGoal(sample, door) : 0;
+    // while the horse stands for the halter (`holdS`) she is at its shoulder: the door ahead does not pull her
+    const holding = t < holdS - STEP_OFF_EARLY_S;
+    const wasHolding = i > 0 && t - TRACK_DT < holdS - STEP_OFF_EARLY_S && !holding;
+    const goal = door && !holding ? doorGoal(seen, door) : 0;
+    const here = door && !holding ? doorGoal(sample, door) : 0;
     const want = Math.max(goal, here);
     const jumped = before && Math.hypot(sample.x - before.x, sample.z - before.z) > CUT_M;
     // a veil that sets the horse down squarely in front of its door (dry walk) takes her along to the
     // front of its head; elsewhere she has the time to go there
-    if (jumped && here > SQUARE_AT_DOOR) share = want;
+    // the horse that turns to the door after the hold has her go ahead at once: its nose turns to her side
+    if ((jumped && here > SQUARE_AT_DOOR) || (wasHolding && !holding)) share = want;
     else share += clamp(want - share, -DOOR_RATE * TRACK_DT, DOOR_RATE * TRACK_DT);
     shares[i] = share;
     // the heading that she aims for: the one that the horse will have when it faces the door

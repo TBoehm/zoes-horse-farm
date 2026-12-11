@@ -856,8 +856,8 @@ Darstellungs-Stufen (`stable-lod.js`, rein: `horseTier({ level, box, focusBox })
   `prefers-reduced-motion` 0,15 s.
 - Abläufe (`walk-path.js`, `sequences.js`): reine Zeitleisten `t → { Pferde-Pose, Kamera, Requisiten }`
   für Trockenführen (Gasse, Runde auf dem Führweg des Hofes und zurück, ab STA-029), Abspritzen (zum Waschplatz, Wasserstrahl, zurück),
-  Einzug (vom Eingang in die Box) und Satteln. Dauer von Trockenführen aus
-  `TUNING.stable.dryWalkDurationS`, des Abspritzens aus `TUNING.stable.aftercareDurationS`; der Einzug dauert so lange wie sein Weg, das Satteln
+  Einzug (vom Eingang in die Box) und Satteln. Trockenführen hat seine natürliche Länge im Schritt
+  und liegt im Fenster 15–30 s (`TUNING.stable.dryWalkDurationS` ist nur der Richtwert, die Tests prüfen das Fenster); die Dauer des Abspritzens aus `TUNING.stable.aftercareDurationS`; der Einzug dauert so lange wie sein Weg, das Satteln
   `SADDLE_UP_S` (STA-013b, 2026-12-07); `cancel()` stellt das Pferd sofort in seine Box (R22).
 
 Festlegungen zur Stall-Szene (STA-012, Mini-Spec `docs/specs/pferdestall/STA-012-stall-szene.md`):

@@ -58,12 +58,11 @@ Mini-Spec.
       halter on before the horse of a dry walk goes"), `sequences.test.js` („leads the dry walk by
       hand"), Smoke `stable-box-after-ride.spec.js` (L15, echter Lauf).
 - [x] Die Runde geht rechts herum, die Reiterin geht außen (Regel 38; Nachweis: Wege-Tests).
-      Beleg: `walk-path.test.js` („goes round the island to the right, never turns left outdoors") und
-      Die Runde ist eine ganze
-      Runde (`walk-path.test.js`, „goes one whole lap …").
+      Beleg: `walk-path.test.js` („goes one whole lap round the island to the right, never turns left outdoors …") und
+      `lead-figure.test.js` („is at the left shoulder of the horse, within 0.1 m …").
 - [x] Lange Wege durch die Gasse sind durch eine kurze Blende in der Gasse abgekürzt (ab Box 2; Box 1
       hat keinen langen Weg); draußen gibt es keine Blende bis zum Ende der Runde, danach genau eine
-      Blende vor die Tür der Box; der Weg hinaus ist vom Tür bis zur Gasse des Hofes zu sehen (Regel 22;
+      Blende vor die Tür der Box; der Weg hinaus ist von der Tür bis zur Gasse des Hofes zu sehen (Regel 22;
       Nachweis: Wege-Tests).
       Beleg: `walk-path.test.js` („has a veil in the aisle from the second box on and exactly one
       veil on the way back …").
@@ -112,9 +111,11 @@ Mini-Spec.
       Beleg: unveränderte Tests `after-ride.test.js`, `sequences.test.js` (`settle`).
 - [x] Das Bild draußen bleibt in den Grenzen der Mini-Spec; die Prüf-Seite hat den Schritt „Runde
       draußen" (Regel 9; Nachweis: Budget-Tests, Smoke stable-harness).
-      Beleg: `stable-budget.test.js` (unverändert, Bild draußen), Smoke `stable-lead.spec.js`
-      (`expectRunInBudget`), Prüf-Seite: der Schritt `drywalk-2` läuft die Runde draußen
-      (`render-harness-screen.test.js`, Smoke `stable-harness.spec.js`), siehe Offene Punkte.
+      Beleg: Smoke `stable-harness.spec.js` (Schritt `drywalk-2`: Draw Calls und Dreiecke der Bilder
+      des Laufs gegen die Grenzen; die Shader-Programme bleiben von Bau her gleich, der Lauf nutzt
+      nur vorhandene Materialien), `stable-budget.test.js` (Bild draußen, unverändert) und
+      `render-harness-screen.test.js` (der Schritt `drywalk-2` läuft die Runde draußen), siehe
+      Offene Punkte.
 
 ## Entscheidung Koordinator 2026-12-10 (Empfehlung übernommen, vom User jederzeit änderbar)
 - Das Trockenführen geht immer eine ganze Runde (2π) um die Insel und ist von der Tür der Box über
@@ -130,7 +131,7 @@ Mini-Spec.
 - Wenden weg von der Reiterin: Aus der Box heraus und in die Box hinein dreht das Pferd zur Tür hin
   (zur Reiterin), weil die Box links vom Pferd liegt und eine Drehung weg von ihr 270° in der Box
   wären („wo der Weg es erlaubt", Regel 38). Auf dem Hof geht die Runde rechts herum, sie geht außen.
-- Das Halfter liegt vor dem Losgehen an (`START_HOLD_S` = 1,5 s Haltezeit am Anfang).
+- Das Halfter liegt vor dem Losgehen an (`START_HOLD_S` = 1,8 s Haltezeit am Anfang; die Reiterin steht bis kurz davor an der Schulter).
 - Reiterin an der Schulter: auf Gasse und Runde bleibt sie nach den ersten Sekunden draußen
   (Einholen nach dem Austritt aus der Box) und bis kurz vor dem Ende der Runde innerhalb von 0,1 m
   an ihrem Platz; beim Einholen geht das Pferd höchstens 1,5 m/s, sie höchstens 1,9 m/s.

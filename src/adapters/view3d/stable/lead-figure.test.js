@@ -169,15 +169,15 @@ describe('leaderPlace', () => {
     // she does not trail the shoulder by her speed over the pull; with the room round the horse that
     // leaderTrack gives her (the hull, her radius and 0.25 m: GOAL_ROOM_M) her place is further out than
     // the nominal one for the pony
-    // (she comes out of the door of the box on the wrong side of the horse and closes up on the way out
-    // of the entrance: the first SETTLE_S seconds outdoors are left out)
+    // (she comes out of the door of the box behind the horse and closes up on the way out of the
+    // entrance: the first SETTLE_S seconds outdoors are left out)
     const SETTLE_S = 2.5;
     for (const size of SIZES) {
       const room = HORSE_EXTENTS[size].max[0] + LEADER_RADIUS + 0.25;
       for (const box of BOXES) {
         const plan = dryWalkPlan(box, size);
         const track = trackOf(plan, size, box, { start: { x: boxLayout(box).center.x, z: 0.45 } });
-        const end = plan.cuts.at(-1).from - 1.5; // the last 1.5 seconds, where the curvature of the round runs out
+        const end = plan.cuts.at(-1).from;
         let outSince = null;
         let checked = 0;
         for (let t = 0; t <= end; t += 0.05) {

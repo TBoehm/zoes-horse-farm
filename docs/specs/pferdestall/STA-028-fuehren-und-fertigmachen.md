@@ -154,9 +154,9 @@ Regeln für den Außenbereich (reine Tests in `layout.test.js` / `outdoor-plan.t
 
 - `dryWalkPlan(box, size)` (STA-029, umgesetzt 2026-12-10, ersetzt den bisherigen Plan; Entscheidung
   Koordinator 2026-12-10, Empfehlung übernommen, vom User jederzeit änderbar): Haltezeit
-  `START_HOLD_S` (1,5 s): Führerin kommt in die Box, Halfter an, dann geht das Pferd. Pferd dreht
+  `START_HOLD_S` (1,8 s): Führerin kommt in die Box, Halfter an, dann geht das Pferd. Pferd dreht
   in der Box nach links zur Tür (eine Rechtsdrehung wären 270°), Bogen nach rechts in die Gasse,
-  Richtung −X. Ab Box 2 eine Blende in der Gasse bis 1,2 m vor den Eingang; dann hinaus durch den
+  Richtung −X. Ab Box 2 eine Blende in der Gasse bis 0,7 m vor den Eingang; dann hinaus durch den
   Eingang und auf der Gasse bis zum Kreis, eine ganze Runde im Uhrzeigersinn um die Insel
   (gleichmäßiger Bogen mit Anlauf, Reiterin außen, `roundSpeedCap`), danach genau eine Blende vor
   die Tür der Box (Pose mit Blick zur Tür), Gerade und Drehung hinein, Halfter ab. Keine Blende im
@@ -289,9 +289,9 @@ Unit (Vitest, ohne Browser):
 - `stable-flow.test.js` (STA-030): ganze Tabelle oben, Normalform, wirkungslose Ereignisse
   (`place` doppelt, `leadStart` vor beiden Teilen, `skip` außerhalb `leadOut`), kein Einzug in
   `tackUp`/`leadOut`, `leave` erst am Tor.
-- `walk-path.test.js`: je Box 1–8 und Größe: Dauer (R22: 15–30 und nahe 25; R39: 10–15),
+- `walk-path.test.js`: je Box 1–8 und Größe: Dauer (R22: 15–30; R39: 10–15),
   Stetigkeit (Lage, Tempo, Drehrate wie bisher), Wendungen auf der Stelle nach rechts, Wege in
-  `LEAD_FREE`, `outdoors` nur außerhalb, Blende nur ab Box 3, Ende `rideLeadPlan` am Tor.
+  `LEAD_FREE`, `outdoors` nur außerhalb, Blende in der Gasse nur ab Box 2, Ende `rideLeadPlan` am Tor.
 - `lead-figure.test.js`: Führerin links an der Schulter (±0,1 m), nie in der Pferde-Hülle, in Box,
   Gasse, Öffnung und Weg frei, Abstand Hand–Ring ≤ Strick, Standbein gleitet ≤ 2 cm, Füße nie
   unter dem Boden, Gangphase stetig.
@@ -417,9 +417,9 @@ Auslauf nach dem Lauf: `tailS` = 1,8 s; er endet sofort bei `play`, `settle` und
 Ansicht (`setFocus`).
 
 Trockenführen (STA-029, 2026-12-10, ganze Runde, Pferd 1,5 m/s, Pony 1,4 m/s, Blende ab Box 2):
-Pferd Box 1 27,8 s, Box 2 bis 8 je 29,3 s (mit Vorlauf der Haltezeit 1,5 s); Pony Box 1 28,3 s,
-Box 2 bis 8 je 29,8 s. Das Fenster ist 15–30 s, Richtwert 25 (`dryWalkDurationS`). Ein Entwurf mit Rückweg zu Fuß
+Pferd Box 1 28,1 s, Box 2 bis 8 je 29,2 s (mit der Haltezeit 1,8 s); Pony Box 1 28,6 s,
+Box 2 bis 8 je 29,6 s. Das Fenster ist 15–30 s, Richtwert 25 (`dryWalkDurationS`). Ein Entwurf mit Rückweg zu Fuß
 (U-Wende auf der Gasse) und ganzer Runde brauchte 36 bis 45 s; deshalb gibt es nach der Runde eine
 Blende vor die Tür. Das Pony in Box 2 liegt nur mit der Blende in der Gasse (ab Box 2) unter 30 s
 (ohne sie 30,7 s). Reiterin an der Schulter: innerhalb von 0,1 m
-nach den ersten 2,5 s draußen (`lead-figure.test.js`).
+nach den ersten 2,5 s draußen (`lead-figure.test.js`); während der Haltezeit steht sie bis 0,1 s vor dem Losgehen an der Schulter, das Halfter ist dann ganz an (`lead-run.test.js`).
