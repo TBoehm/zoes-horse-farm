@@ -285,9 +285,9 @@ export const TUNING = {
     // guide value of the dry walk on the lead path (box, aisle, yard, one lap, back) (s) (R22: 15 to 30);
     // the plan takes its natural length at walking pace, the tests hold it to the window
     dryWalkDurationS: 25,
-    // guide value of leading the saddled horse from its box to the gate of the arena (s) (R39: 10 to 15);
+    // guide value of leading the saddled horse from its box to the gate of the arena (s) (R39: 15 to 25);
     // the plan takes its natural length at walking pace, the tests hold it to the window
-    rideLeadDurationS: 13,
+    rideLeadDurationS: 20,
     // the wait between putting on the second piece and the start of the lead (s) (R39: about 1)
     leadStartDelayS: 1,
     // a tap into the picture skips the lead only this long after its start (s) (R39: about 1)

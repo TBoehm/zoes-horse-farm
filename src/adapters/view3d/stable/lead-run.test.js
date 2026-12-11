@@ -7,7 +7,7 @@ import { TEST_RECTS, aisleShot, closeShot, projectToView } from './stable-camera
 import { COME_S, GO_S, leadRun } from './lead-run.js';
 import { HALTER_FADE_S } from './sequences.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
-import { dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
+import { dryWalkPlan, moveInPlan, rideLeadPlan, sampleWalk, washPlan } from './walk-path.js';
 
 const SIZES = ['horse', 'pony'];
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
@@ -218,6 +218,73 @@ describe('leadRun', () => {
             `${size} box ${box} s ${s.toFixed(2)}`,
           ).toBeLessThanOrEqual(0.2);
         }
+      }
+    }
+  });
+});
+
+describe('leadRun to the gate (STA-030, stay)', () => {
+  const ALL = [1, 2, 3, 4, 5, 6, 7, 8];
+
+  it('keeps the halter on the whole way, does not leave and takes no time of its own', () => {
+    for (const size of SIZES) {
+      for (const box of ALL) {
+        const plan = rideLeadPlan(box, size);
+        const run = leadRun(plan, box, { entry: true, stay: true });
+        expect(run.haltered).toBe(true);
+        expect(run.goAt).toBe(Infinity);
+        expect(run.ropeOffAt).toBe(Infinity);
+        expect(run.tailS).toBe(0);
+        expect(run.entryS + run.exitS).toBe(0);
+        expect(run.comeS).toBe(plan.startHoldS);
+      }
+    }
+  });
+
+  it('keeps out of the horse and walks at a walking pace (at most 2.5 m/s at 60 fps, outside the veils)', () => {
+    for (const size of SIZES) {
+      for (const box of ALL) {
+        const plan = rideLeadPlan(box, size);
+        const run = leadRun(plan, box, { entry: true, stay: true });
+        let before = null;
+        for (let s = 0; s <= plan.duration; s += 1 / 60) {
+          const p = run.at(s);
+          const tag = `${size} box ${box} s ${s.toFixed(3)}`;
+          expect(insideHull(sampleWalk(plan, s), p, size), tag).toBe(false);
+          const veiled = plan.cuts.some((c) => s >= c.from - 0.02 && s <= c.to + 0.02);
+          if (before && !veiled) {
+            expect(Math.hypot(p.x - before.x, p.z - before.z) * 60, tag).toBeLessThanOrEqual(2.5);
+          }
+          before = p;
+        }
+      }
+    }
+  });
+
+  it('is at the left shoulder when the horse goes and when it stands at the gate (within 0.1 m after the first 2.5 s outdoors)', () => {
+    for (const size of SIZES) {
+      for (const box of ALL) {
+        const plan = rideLeadPlan(box, size);
+        const run = leadRun(plan, box, { entry: true, stay: true });
+        const horse = sampleWalk(plan, run.comeS);
+        const side = (p, h) =>
+          (p.x - h.x) * Math.cos(h.heading) - (p.z - h.z) * Math.sin(h.heading);
+        expect(side(run.at(run.comeS), horse), `${size} box ${box}`).toBeGreaterThan(0.6);
+        const end = sampleWalk(plan, plan.duration);
+        const place = leaderPlace(end, size);
+        const p = run.at(plan.duration);
+        // in the frame of the horse: level with the shoulder (z) and at its side; the pony gets the room
+        // that leaderTrack gives her round the hull (hull, her radius and 0.25 m)
+        const local = (q) => ({
+          x: (q.x - end.x) * Math.cos(end.heading) - (q.z - end.z) * Math.sin(end.heading),
+          z: (q.x - end.x) * Math.sin(end.heading) + (q.z - end.z) * Math.cos(end.heading),
+        });
+        const mine = local(p);
+        const want = local(place);
+        const room = HORSE_EXTENTS[size].max[0] + LEADER_RADIUS + 0.25;
+        expect(Math.abs(mine.z - want.z), `${size} box ${box}`).toBeLessThanOrEqual(0.1);
+        expect(mine.x, `${size} box ${box}`).toBeGreaterThan(want.x - 0.1);
+        expect(mine.x, `${size} box ${box}`).toBeLessThan(Math.max(want.x, room) + 0.1);
       }
     }
   });

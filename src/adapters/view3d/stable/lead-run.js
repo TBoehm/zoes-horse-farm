@@ -12,6 +12,8 @@
 //     .goAt                         plan time at which she takes the halter off and goes
 //     .ropeOffAt                    plan time at which she lets go of the rope (the halter is off)
 //     .doorOutAt                    plan time at which she has passed the door on her way out
+//     .ropeOnAt                     plan time from which the rope is drawn (`stay`; else from the halter)
+//     .haltered                     the halter is on all the time (the lead to the gate, `stay`: she stays at the end)
 //     .at(s)                        { x, z, heading } at plan time s
 //
 // In the plan she is where leaderTrack (lead-figure.js) puts her. At the start (wash) she is in the
@@ -40,7 +42,33 @@ const AISLE_M = 1.8;
  */
 const TAIL_S = 1.8;
 
-export function leadRun(plan, box, { entry = false } = {}) {
+/**
+ * The leader of the lead to the gate (STA-030, `stay`): the halter is on already; she comes through the
+ * door to the shoulder (the plan holds the horse for it), goes with it to the gate and stays there with
+ * the rope: nothing is taken off and she does not leave (the arena follows under a veil).
+ */
+function stayRun(plan, door, out) {
+  const track = leaderTrack((t) => sampleWalk(plan, t), plan.duration, plan.size, door, {
+    start: out,
+    holdS: plan.startHoldS ?? 0,
+  });
+  return {
+    entryS: 0,
+    exitS: 0,
+    tailS: 0,
+    comeS: plan.startHoldS ?? 0,
+    haltered: true,
+    halterOnAt: 0,
+    // the rope is in her hand when she steps off, a moment before the horse turns
+    ropeOnAt: Math.max(0, (plan.startHoldS ?? 0) - STEP_OFF_EARLY_S),
+    goAt: Infinity,
+    ropeOffAt: Infinity,
+    doorOutAt: plan.doorCloseAt,
+    at: (s) => track.at(s),
+  };
+}
+
+export function leadRun(plan, box, { entry = false, stay = false } = {}) {
   const size = plan.size;
   const door = doorPoint(box);
   const cx = boxLayout(box).center.x;
@@ -48,6 +76,7 @@ export function leadRun(plan, box, { entry = false } = {}) {
   const inn = { x: cx, z: -DOOR_MARGIN_M };
   const side = cx < 14 ? 1 : -1;
   const aisle = { x: cx + side * AISLE_SIDE_M, z: AISLE_M };
+  if (stay) return stayRun(plan, door, out);
   const goS = Math.min(GO_S, plan.duration / 2);
   const goAt = plan.duration - goS;
   const leaveAt = goAt + Math.min(UNHALTER_S, goS / 2);

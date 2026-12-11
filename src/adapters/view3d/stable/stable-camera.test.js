@@ -20,7 +20,14 @@ import {
   projectToView,
 } from './stable-camera.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
-import { bodyCentre, dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
+import {
+  bodyCentre,
+  dryWalkPlan,
+  moveInPlan,
+  rideLeadPlan,
+  sampleWalk,
+  washPlan,
+} from './walk-path.js';
 import { bodyMesh, makeStableHorse, mouthPoint, DT, HALT } from '../horse/care-check.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
 import { DECOR_SHAPES } from './decor.js';
@@ -686,7 +693,12 @@ describe('followShot (the camera that follows a led horse)', () => {
     };
     for (const size of SIZES) {
       for (const box of BOXES) {
-        const plans = [dryWalkPlan(box, size), washPlan(box, size), moveInPlan(box, size)];
+        const plans = [
+          dryWalkPlan(box, size),
+          washPlan(box, size),
+          moveInPlan(box, size),
+          rideLeadPlan(box, size),
+        ];
         for (const plan of plans) {
           for (let t = 0; t <= plan.duration + 1e-9; t += 0.1) {
             const s = sampleWalk(plan, t);

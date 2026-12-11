@@ -101,10 +101,10 @@ describe('stable values (STA-001)', () => {
     expect(stable.dryWalkDurationS).toBeLessThanOrEqual(30);
   });
 
-  it('leading to the arena has the guide value 13 seconds, within 10 to 15 (rule 39, STA-030)', () => {
-    expect(stable.rideLeadDurationS).toBe(13);
-    expect(stable.rideLeadDurationS).toBeGreaterThanOrEqual(10);
-    expect(stable.rideLeadDurationS).toBeLessThanOrEqual(15);
+  it('leading to the arena has the guide value 20 seconds, within 15 to 25 (rule 39, STA-030)', () => {
+    expect(stable.rideLeadDurationS).toBe(20);
+    expect(stable.rideLeadDurationS).toBeGreaterThanOrEqual(15);
+    expect(stable.rideLeadDurationS).toBeLessThanOrEqual(25);
   });
 
   it('the wait before leading is 1 second and the lock on a tap into the picture is 1 second (rule 39)', () => {

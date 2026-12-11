@@ -15,7 +15,14 @@ import {
   leaderTrack,
   ropeHands,
 } from './lead-figure.js';
-import { bodyCentre, dryWalkPlan, moveInPlan, sampleWalk, washPlan } from './walk-path.js';
+import {
+  bodyCentre,
+  dryWalkPlan,
+  moveInPlan,
+  rideLeadPlan,
+  sampleWalk,
+  washPlan,
+} from './walk-path.js';
 
 const SIZES = ['horse', 'pony'];
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
@@ -71,7 +78,12 @@ describe('leaderPlace', () => {
     for (const size of SIZES) {
       const hull = HORSE_EXTENTS[size];
       for (const box of BOXES) {
-        for (const plan of [washPlan(box, size), moveInPlan(box, size), dryWalkPlan(box, size)]) {
+        for (const plan of [
+          washPlan(box, size),
+          moveInPlan(box, size),
+          dryWalkPlan(box, size),
+          rideLeadPlan(box, size),
+        ]) {
           const track = trackOf(plan, size, box);
           for (let t = 0; t <= plan.duration; t += 0.05) {
             const s = sampleWalk(plan, t);
@@ -92,10 +104,15 @@ describe('leaderPlace', () => {
   it('walks at a walking pace: at most 2.5 m/s, sampled at 60 fps, outside the veils, for every box, horse and pony', () => {
     for (const size of SIZES) {
       for (const box of BOXES) {
-        for (const plan of [washPlan(box, size), moveInPlan(box, size), dryWalkPlan(box, size)]) {
+        for (const plan of [
+          washPlan(box, size),
+          moveInPlan(box, size),
+          dryWalkPlan(box, size),
+          rideLeadPlan(box, size),
+        ]) {
           // the wash starts with her in the door (leadRun): she walks from there to the horse
           const start =
-            plan.kind === 'wash' || plan.kind === 'dryWalk'
+            plan.kind === 'wash' || plan.kind === 'dryWalk' || plan.kind === 'rideLead'
               ? { x: boxLayout(box).center.x, z: 0.45 }
               : null;
           const track = trackOf(plan, size, box, { start });
