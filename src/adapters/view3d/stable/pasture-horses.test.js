@@ -281,7 +281,10 @@ describe('the horses that are drawn from the yard (STA-033a)', () => {
   const FAR = { x: 40, z: 40 };
   const sphereFrustum = (x, z, r) => ({
     intersectsSphere: (sphere) => Math.hypot(sphere.center.x - x, sphere.center.z - z) <= r,
+    containsPoint: (point) => Math.hypot(point.x - x, point.z - z) <= r,
   });
+  const EVERYTHING = { intersectsSphere: () => true, containsPoint: () => true };
+  const NOTHING = { intersectsSphere: () => false, containsPoint: () => false };
   const make = (level = 'low') => {
     const pasture = createPastureHorses({ level });
     pasture.set(eight());
@@ -312,7 +315,7 @@ describe('the horses that are drawn from the yard (STA-033a)', () => {
 
   it('draws the nearest horses first as long as their triangles fit the allowance', () => {
     const pasture = make();
-    const all = { intersectsSphere: () => true };
+    const all = EVERYTHING;
     // low: a horse of the pasture has 3202 triangles
     pasture.cull({ frustum: all, allowance: 3202 * 3 + 100 });
     const drawn = pasture.debug().filter((h) => h.drawn);
@@ -326,6 +329,55 @@ describe('the horses that are drawn from the yard (STA-033a)', () => {
     pasture.dispose();
   });
 
+  it('keeps a horse that is drawn when the allowance only holds as many as before', () => {
+    const pasture = make();
+    // three horses fit: the three nearest are drawn; then a horse that was not drawn comes nearer, yet
+    // the three that are drawn stay (no popping)
+    pasture.cull({ frustum: EVERYTHING, allowance: 3202 * 3 + 100 });
+    const before = pasture
+      .debug()
+      .filter((h) => h.drawn)
+      .map((h) => h.box);
+    const far = pasture.debug().find((h) => !h.drawn);
+    pasture.update(0.1, { x: far.x, z: far.z });
+    pasture.cull({ frustum: EVERYTHING, allowance: 3202 * 3 + 100 });
+    const after = pasture
+      .debug()
+      .filter((h) => h.drawn)
+      .map((h) => h.box);
+    expect(after.sort()).toEqual(before.sort());
+    pasture.dispose();
+  });
+
+  it('drops a horse that is off the screen before one that is in the picture when the budget shrinks', () => {
+    const pasture = make();
+    pasture.cull({ frustum: EVERYTHING });
+    const [a, b] = pasture.debug();
+    // only `a` is inside the picture, `b` is touched at the edge; room for one horse
+    const frustum = {
+      intersectsSphere: (sphere) =>
+        [a, b].some((h) => h.x === sphere.center.x && h.z === sphere.center.z),
+      containsPoint: (point) => a.x === point.x && a.z === point.z,
+    };
+    pasture.cull({ frustum, allowance: 3202 + 100 });
+    expect(
+      pasture
+        .debug()
+        .filter((h) => h.drawn)
+        .map((h) => h.box),
+    ).toEqual([a.box]);
+    pasture.dispose();
+  });
+
+  it('draws a horse that comes into the picture only when it fits beside the drawn ones', () => {
+    const pasture = make();
+    pasture.cull({ frustum: EVERYTHING, allowance: 3202 * 2 + 100 });
+    expect(pasture.debug().filter((h) => h.drawn)).toHaveLength(2);
+    pasture.cull({ frustum: EVERYTHING, allowance: 3202 * 3 + 100 });
+    expect(pasture.debug().filter((h) => h.drawn)).toHaveLength(3);
+    pasture.dispose();
+  });
+
   it('does not animate a horse that is not drawn, and takes it up again when it is drawn', () => {
     const pasture = make();
     const calls = new Map();
@@ -335,7 +387,7 @@ describe('the horses that are drawn from the yard (STA-033a)', () => {
       calls.set(box, 0);
       raw.update = (...args) => (calls.set(box, calls.get(box) + 1), update(...args));
     }
-    pasture.cull({ frustum: { intersectsSphere: () => false } });
+    pasture.cull({ frustum: NOTHING });
     run(pasture, 1, FAR);
     for (const box of BOXES) expect(calls.get(box)).toBe(0);
     pasture.cull(null);

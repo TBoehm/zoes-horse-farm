@@ -160,6 +160,9 @@ und die Mini-Spec.
   nacheinander hereinholen (Warteschlange, eines nach dem anderen in der Reihenfolge der Tipps).
 
 ## Offene Punkte
+- Die Box eines Pferdes, das auf der Koppel ist, verliert in der Szene den Box-Schmutz und das
+  Namensschild (Regel 43): STA-033a ersetzt den Eintrag der Box durch „kein Pferd". Hier klären und
+  umsetzen (Box-Schmutz und Namensschild bleiben, nur das Pferd fehlt).
 - Konzept, „Offene Punkte (Koppel und Futterplatz)" 5, 6 und 9 (fester Aussichtspunkt,
   Bedürfnisse auf der Koppel, Wetter und Tageszeit).
 

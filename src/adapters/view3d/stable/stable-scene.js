@@ -66,7 +66,8 @@ import { ropeCurve, ROPE_POINTS } from './lead-rope.js';
 import { createRopeMesh } from './rope-mesh.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
 import { createRng } from '../textures.js';
-import { PASTURE_YARD_ALLOWANCE } from './stable-budget.js';
+import { STABLE_LIMITS } from './stable-budget.js';
+import { visibleTriangles } from './visible-triangles.js';
 import { pastureShown } from './stable-lod.js';
 import {
   PICK_FILTERS,
@@ -877,15 +878,24 @@ export function createStableScene(
   let lastRoster = null; // the last roster that setRoster was given (see setPastureHorses)
   const pastureFrustum = new THREE.Frustum();
   const pastureMatrix = new THREE.Matrix4();
-  /** From the yard only the horses in the picture are drawn, as many as the budget holds (STA-033a). */
-  function cullPasture(camera) {
-    if (!pastureHorses.group.visible) return;
+  /**
+   * From the yard only the horses in the picture are drawn, as many as the limit holds (STA-033a): what is
+   * left of `pastureTriangles` after everything else that is drawn (the stable, the yard, the pasture, the
+   * led horse with its real tack and blanket, the leader, the rope). Every frame, so the tack and the
+   * blanket of the led horse count as they are. The camera is the one of the last frame.
+   */
+  function pastureCullView(withCamera) {
+    const camera = withCamera ? cam.lastCamera : null;
+    if (!camera || !pastureHorses.group.visible) return null;
+    let allowance = Infinity;
+    if (!pastureView) {
+      pastureHorses.group.visible = false;
+      allowance = (STABLE_LIMITS[level]?.pastureTriangles ?? Infinity) - visibleTriangles(scene);
+      pastureHorses.group.visible = true;
+    }
     pastureMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     pastureFrustum.setFromProjectionMatrix(pastureMatrix);
-    pastureHorses.cull({
-      frustum: pastureFrustum,
-      allowance: pastureView ? Infinity : (PASTURE_YARD_ALLOWANCE[level] ?? Infinity),
-    });
+    return { frustum: pastureFrustum, allowance };
   }
 
   /** The horses on the pasture are drawn from the yard and in the pasture view (rule 44). */
@@ -1373,12 +1383,8 @@ export function createStableScene(
       });
       sequences.update(step);
       horses.update(step);
-      refreshPasture();
-      pastureHorses.update(step, cam.pose.position);
-      clipHorses();
-      updateLeader(step);
-      effects.update(step);
-      if (dust.points.visible) dust.update(step);
+      // the camera of this frame is placed first: the pasture is shown and culled for the picture that is
+      // drawn (not for the one before)
       if (cam.glide) {
         if (cam.glide.arc) stepArc(step);
         else {
@@ -1396,9 +1402,16 @@ export function createStableScene(
         camera.lookAt(cam.pose.target.x, cam.pose.target.y, cam.pose.target.z);
         camera.updateMatrixWorld();
         cam.lastCamera = camera;
-        cullPasture(camera);
         if (veilCoverNow > 0) placeVeil(camera);
-      } else pastureHorses.cull(null);
+      }
+      refreshPasture();
+      clipHorses();
+      updateLeader(step);
+      // the horses of the pasture are culled before they are animated (no old pose on the first frame
+      // that a horse is drawn again) and after all else is placed: the picture of the last frame
+      pastureHorses.update(step, cam.pose.position, () => pastureCullView(Boolean(camera)));
+      effects.update(step);
+      if (dust.points.visible) dust.update(step);
       if (cam.arrivedPending) fireSettled();
     },
 

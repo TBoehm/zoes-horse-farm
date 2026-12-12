@@ -2427,7 +2427,8 @@ Tablet. Kurzfassung der Verträge:
   übrigen Grenzen bleiben (Constraint vom 2026-12-06), mit einer Ausnahme (Entscheidung User
   2026-12-12): `triangles` von „Niedrig" und „Mittel" wurden für die Koppel angehoben (Zahlen im
   Anhang der Mini-Spec `STA-033-koppel.md`). Vom Hof aus zeichnet die Szene nur die Pferde der Koppel,
-  die im Bild liegen, die nächsten zuerst, solange sie in `PASTURE_YARD_ALLOWANCE` passen. In der Koppel-Ansicht sind alle Pferde in
+  die im Bild liegen, solange sie in den Rest von `pastureTriangles` passen (in jedem Bild neu: `pastureTriangles`
+  minus das, was ohne sie gezeichnet wird; schon gezeichnete Pferde behalten ihren Platz). In der Koppel-Ansicht sind alle Pferde in
   den Boxen aus, in Gasse und Nahansicht alle Pferde auf der Koppel. Speicher ≤ Reitplatz
   (`estimateStableMB` mit 8 Pferden auf der Koppel).
 - **Oberfläche:** Button „Koppel" in der Gasse, „Hereinholen" an der leeren Box

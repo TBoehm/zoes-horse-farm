@@ -91,7 +91,7 @@ und die Mini-Spec.
       Pferden auf der Koppel in `STABLE_LIMITS` mit `pastureTriangles`, auch vom Hof aus; der
       Speicher bleibt ≤ Reitplatz (Regeln 4, 9, 45; Nachweis: Tests `stable-lod`,
       `stable-budget`, `quality`).
-      Beleg: `stable-lod.test.js` (`pastureTier`), `stable-budget.test.js` (8 Pferde auf der Koppel und der Führlauf im Hof mit 7 Pferden auf der Koppel, mit und ohne Decken, in `pastureTriangles` und Draw Calls, Speicher ≤ Reitplatz je Stufe, Mesh-Grenze), `pasture-horses.test.js` (halbe Bildrate nur auf Niedrig und Mittel; Pferde im Bild, Allowance), `render-harness-screen.test.js` (`pasture-8` je Stufe).
+      Beleg: `stable-lod.test.js` (`pastureTier`), `stable-budget.test.js` (8 Pferde auf der Koppel und alle Läufe im Hof (Führlauf, Führlauf mit Sattel, Futterweg mit Portion, Trockenführen) mit 7 Pferden auf der Koppel, mit und ohne Decken, in `pastureTriangles` und Draw Calls, Speicher ≤ Reitplatz je Stufe, Mesh-Grenze), `pasture-horses.test.js` (halbe Bildrate nur auf Niedrig und Mittel; Pferde im Bild, Rest-Budget und Vorrang der gezeichneten Pferde), `visible-triangles.test.js`, `stable-scene.test.js` (gezeichnete Pferde im Bild je Stufe, kein Wechsel im Bild), `render-harness-screen.test.js` (`pasture-8` je Stufe).
 - [ ] Die Prüf-Seite hat den Schritt `pasture-8` (8 Pferde auf der Koppel vom Aussichtspunkt); der
       Lauf hält Draw Calls und Dreiecke ein und zeigt die Bildrate; die Zahlen stehen im Anhang
       der Mini-Spec (Regeln 9, 45; Nachweis: Smoke stable-harness).

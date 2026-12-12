@@ -12,12 +12,16 @@
 //   pasture.setLevel(level)         the detail of the horses follows pastureTier of stable-lod.js
 //   pasture.setShown(on)            draws the horses or not (the group and the movement go on)
 //   pasture.cull(view)              view null: every horse is drawn; { frustum, allowance }: only the horses that
-//                                   the frustum (three.js Frustum) touches are drawn, the nearest first, as long
-//                                   as their triangles stay within `allowance` (STA-033a: the picture from the
-//                                   yard stays within its limit); a horse that is not drawn is not animated
-//   pasture.update(dt, eye)         the movement, the postures and the tiers; `eye` { x, z } is the camera
+//                                   the frustum (three.js Frustum) touches are drawn, as long as their triangles
+//                                   stay within `allowance` (STA-033a: the picture from the yard stays within
+//                                   its limit). A horse that is drawn keeps its place first (no popping), then
+//                                   the nearest ones that are in the picture, then the others; a horse that is
+//                                   not drawn is not animated
+//   pasture.update(dt, eye, viewOf) the movement, the postures and the tiers; `eye` { x, z } is the camera
 //                                   (the nearest horses are drawn best); the horses from rank 4 on are
-//                                   animated every other frame on every level
+//                                   animated every other frame on every level; `viewOf` (optional) returns the
+//                                   view for `cull` and is called once the tiers of this frame are set, so the
+//                                   triangles that `cull` counts are the ones that are drawn
 //   pasture.debug()                 [{ box, size, x, z, heading, activity, tier, detail, halfRate, halter, saddled,
 //                                   blanketVisible, drawn }] for the tests and the test page
 //   pasture.dispose()
@@ -41,6 +45,8 @@ const WALKING_SPEED = 0.15;
 // the sphere that holds a horse for the frustum test: the body centre, a little more than its half length
 const HORSE_CENTRE_Y = 1.0;
 const HORSE_RADIUS = 1.7;
+const CENTRE = new THREE.Sphere(new THREE.Vector3(), HORSE_RADIUS);
+const POINT = new THREE.Vector3();
 
 /** The state that the horse model is updated with: the gait follows the speed, the head the graze value. */
 function stateOf(agent) {
@@ -140,6 +146,46 @@ export function createPastureHorses({
     made.raw.object.rotation.set(0, a.heading, 0);
   }
 
+  /** See the header: which horses are drawn. */
+  function cull(view = null) {
+    const list = [...horses.values()];
+    if (!view) {
+      for (const made of list) made.drawn = true;
+    } else {
+      const { frustum, allowance = Infinity } = view;
+      // the horses that the frustum touches, with the rank of their claim: a horse that is drawn keeps its
+      // place before a new one comes in (no popping), one that is in the picture before one that is only
+      // touched at its edge; so a horse that the budget forces out goes while it is off the screen
+      const near = [];
+      for (const made of list) {
+        const { x, z } = made.agent;
+        CENTRE.center.set(x, HORSE_CENTRE_Y, z);
+        const touched = !frustum || frustum.intersectsSphere(CENTRE);
+        const inside =
+          touched && (!frustum || frustum.containsPoint(POINT.set(x, HORSE_CENTRE_Y, z)));
+        near.push({ made, touched, claim: (made.drawn ? 0 : 2) + (inside ? 0 : 1) });
+      }
+      for (const made of list) made.drawn = false;
+      const d = (made) => (eye ? Math.hypot(made.agent.x - eye.x, made.agent.z - eye.z) : 0);
+      near.sort((p, q) => p.claim - q.claim || d(p.made) - d(q.made) || p.made.box - q.made.box);
+      let left = allowance;
+      for (const { made, touched } of near) {
+        if (!touched) continue;
+        const cost = horseTriangles({
+          size: made.raw.size,
+          tier: made.tier,
+          detail: made.detail,
+          blanket: made.blanket,
+        });
+        if (cost <= left) {
+          made.drawn = true;
+          left -= cost;
+        }
+      }
+    }
+    for (const made of list) made.raw.object.visible = made.drawn;
+  }
+
   /** The ranks by the distance to the camera (0: the nearest), and the tier of each horse. */
   function retier() {
     const list = [...horses.values()];
@@ -189,38 +235,8 @@ export function createPastureHorses({
     setShown(on) {
       group.visible = Boolean(on);
     },
-    cull(view = null) {
-      const list = [...horses.values()];
-      if (!view) {
-        for (const made of list) made.drawn = true;
-      } else {
-        const { frustum, allowance = Infinity } = view;
-        const centre = new THREE.Sphere(new THREE.Vector3(), HORSE_RADIUS);
-        const near = [];
-        for (const made of list) {
-          made.drawn = false;
-          centre.center.set(made.agent.x, HORSE_CENTRE_Y, made.agent.z);
-          if (!frustum || frustum.intersectsSphere(centre)) near.push(made);
-        }
-        const d = (made) => (eye ? Math.hypot(made.agent.x - eye.x, made.agent.z - eye.z) : 0);
-        near.sort((p, q) => d(p) - d(q) || p.box - q.box);
-        let left = allowance;
-        for (const made of near) {
-          const cost = horseTriangles({
-            size: made.raw.size,
-            tier: made.tier,
-            detail: made.detail,
-            blanket: made.blanket,
-          });
-          if (cost <= left) {
-            made.drawn = true;
-            left -= cost;
-          }
-        }
-      }
-      for (const made of list) made.raw.object.visible = made.drawn;
-    },
-    update(dt, camera = null) {
+    cull,
+    update(dt, camera = null, viewOf = null) {
       frame += 1;
       if (camera) eye = { x: camera.x, z: camera.z };
       herd.step(dt);
@@ -228,6 +244,8 @@ export function createPastureHorses({
       // not drawn: the movement goes on, the horses are not animated
       if (!group.visible) return;
       retier();
+      // the horses are culled with their tiers of this frame (the cost of a horse follows its tier)
+      if (viewOf) cull(viewOf());
       for (const made of horses.values()) {
         if (!made.drawn) continue;
         pose(made);

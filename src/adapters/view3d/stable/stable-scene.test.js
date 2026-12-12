@@ -4031,6 +4031,7 @@ describe('the pasture in the scene (STA-033a)', () => {
       blanket: false,
     }));
   const ALL = [1, 2, 3, 4, 5, 6, 7, 8];
+  const QUALITY_LEVELS = ['low', 'medium', 'high'];
   const make = (level = 'low') =>
     createStableScene(
       { ...renderer(), getSize: (v) => v.set(1280, 800) },
@@ -4141,33 +4142,85 @@ describe('the pasture in the scene (STA-033a)', () => {
     stable.dispose();
   });
 
-  it('has horses of the pasture in the picture on the led round in the yard (rule 44)', () => {
-    const stable = make();
-    stable.setRoster(roster([1, 2, 3, 4, 5, 6]));
-    stable.setPastureHorses(entries([1, 2, 3, 4, 5, 7, 8]));
-    const run1 = stable.play('leadYard', 6, {
-      appearance: { size: 'horse', coat: 'bay', marking: 'star' },
-    });
-    const seen = { frames: 0, withHorse: 0, pairs: 0, inView: 0 };
+  /** The outdoor frames of a run: calls `onFrame(state)` after each update of the camera outdoors. */
+  const outdoorFrames = (stable, onFrame) => {
     const camera = new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900);
+    let frames = 0;
     for (let i = 0; i < 6000 && stable.debugState().runPlaying; i += 1) {
       stable.update(0.05, camera);
       const state = stable.debugState();
       if (!state.camera.outdoors) continue;
-      seen.frames += 1;
-      const visible = state.pasture.horses.filter(
-        (h) => stable.project({ x: h.x, y: 1.0, z: h.z }).visible,
-      );
-      seen.pairs += state.pasture.horses.length;
-      seen.inView += visible.length;
-      if (visible.length > 0) seen.withHorse += 1;
+      frames += 1;
+      onFrame(state);
     }
-    // measured: about two thirds of the frames of the round (frustum only, the building may cover them)
-    expect(seen.frames).toBeGreaterThan(100);
-    expect(seen.withHorse / seen.frames).toBeGreaterThan(0.3);
-    run1.cancel();
-    stable.dispose();
-  });
+    return frames;
+  };
+  const ledRun = (stable, kind) => {
+    const appearance = { size: 'horse', coat: 'bay', marking: 'star' };
+    if (kind === 'rideLead') {
+      stable.play('saddleUp', 6, { bridle: false });
+      stable.horse(6).setTack(1);
+    }
+    return stable.play(kind, 6, { appearance });
+  };
+
+  it.each(QUALITY_LEVELS)(
+    'has horses of the pasture in the picture on the led round in the yard on %s (rule 44)',
+    (level) => {
+      const stable = make(level);
+      stable.setRoster(roster([1, 2, 3, 4, 5, 6]));
+      stable.setPastureHorses(entries([1, 2, 3, 4, 5, 7, 8]));
+      const run1 = ledRun(stable, 'leadYard');
+      const seen = { withHorse: 0, withDrawnHorse: 0 };
+      const frames = outdoorFrames(stable, (state) => {
+        const visible = state.pasture.horses.filter(
+          (h) => stable.project({ x: h.x, y: 1.0, z: h.z }).visible,
+        );
+        if (visible.length > 0) seen.withHorse += 1;
+        // the horses in the picture are drawn, not only left out to fit the budget
+        if (visible.some((h) => h.drawn)) seen.withDrawnHorse += 1;
+      });
+      // measured: about two thirds of the frames of the round (frustum only, the building may cover them)
+      expect(frames).toBeGreaterThan(100);
+      expect(seen.withHorse / frames).toBeGreaterThan(0.3);
+      expect(seen.withDrawnHorse / frames).toBeGreaterThan(0.3);
+      run1.cancel();
+      stable.dispose();
+    },
+    120_000,
+  );
+
+  // a horse in plain view does not pop on and off (hysteresis of the budget, pasture-horses.js `cull`): one
+  // that is drawn is never dropped while it is in the picture; one that is in the picture but did not fit
+  // the budget comes in at most MOST_APPEARING times per run, when room frees up (another horse leaves)
+  const MOST_APPEARING = 2;
+  it.each(QUALITY_LEVELS.flatMap((level) => ['leadYard', 'rideLead'].map((kind) => [level, kind])))(
+    'does not switch a horse in the picture on and off on %s during %s',
+    (level, kind) => {
+      const stable = make(level);
+      stable.setRoster(roster([1, 2, 3, 4, 5, 6]));
+      stable.setPastureHorses(entries([1, 2, 3, 4, 5, 7, 8]));
+      const run1 = ledRun(stable, kind);
+      const last = new Map();
+      const switches = { dropped: 0, appeared: 0 };
+      const frames = outdoorFrames(stable, (state) => {
+        for (const h of state.pasture.horses) {
+          const inPicture = stable.project({ x: h.x, y: 1.0, z: h.z }).visible;
+          const before = last.get(h.box);
+          if (before?.inPicture && inPicture && before.drawn !== h.drawn) {
+            switches[h.drawn ? 'appeared' : 'dropped'] += 1;
+          }
+          last.set(h.box, { inPicture, drawn: h.drawn });
+        }
+      });
+      expect(frames).toBeGreaterThan(100);
+      expect(switches.dropped).toBe(0);
+      expect(switches.appeared).toBeLessThanOrEqual(MOST_APPEARING);
+      run1.cancel();
+      stable.dispose();
+    },
+    120_000,
+  );
 
   it('shows no horse in the box of a horse that is on the pasture, and gives it back when it comes in', () => {
     const stable = make();

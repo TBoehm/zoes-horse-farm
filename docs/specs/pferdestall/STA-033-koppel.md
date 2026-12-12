@@ -65,11 +65,17 @@ Bis STA-033b gibt es die Koppel nur über die Prüf-Seite (Schritt `pasture-8`) 
   die übrigen `full/medium`, alle mit voller Bildrate; „Mittel" und „Niedrig": alle `full/low`, ab
   Rang 4 halbe Bildrate (R45: halbe Bildrate nur dort). Nie `calm`.
 - Vom Hof aus (Kamera draußen) zeichnet die Szene nur die Pferde der Koppel, die im Blickfeld
-  liegen, die nächsten zuerst, solange ihre Dreiecke in `PASTURE_YARD_ALLOWANCE[level]` passen
-  (`stable-budget.js`, `pasture-horses.js` `cull`); ein nicht gezeichnetes Pferd wird nicht
-  animiert, seine Bewegung läuft weiter. In der Koppel-Ansicht sind alle acht Pferde da. Damit
-  bleibt der Führlauf mit den sieben anderen Pferden auf der Koppel in `pastureTriangles`, mit und
-  ohne Decken (`stable-budget.test.js`).
+  liegen, solange ihre Dreiecke in den Rest von `pastureTriangles` passen: in jedem Bild
+  `pastureTriangles` minus das, was ohne die Pferde der Koppel gezeichnet wird (Stall, Hof, Koppel,
+  das geführte Pferd mit seinem echten Sattelzeug und seiner Decke, Führer, Strick; `visible-triangles.js`),
+  kein fester Wert. Ein schon gezeichnetes Pferd behält seinen Platz zuerst (kein Aufpoppen), dann die
+  nächsten im Bild, dann die am Rand; muss das Budget eines streichen, geht es dort, wo es nicht im
+  Bild ist (`pasture-horses.js` `cull`). Die Pferde werden mit den Stufen des Bildes beschnitten und
+  nach der Kamera des Bildes, vor dem Animieren; ein nicht gezeichnetes Pferd wird nicht animiert,
+  seine Bewegung läuft weiter. In der Koppel-Ansicht sind alle acht Pferde da. Damit bleiben alle
+  Läufe im Hof (Führlauf, Führlauf mit Sattel, Futterweg mit Portion, Trockenführen) mit den sieben
+  anderen Pferden auf der Koppel in `pastureTriangles`, mit und ohne Decken
+  (`stable-budget.test.js`).
 - `STABLE_LIMITS[level].pastureTriangles` (neu): das ganze Bild mit 8 Pferden auf der Koppel;
   `pastureMeshTriangles`: das Koppel-Mesh allein. Die Draw-Call-Grenzen bleiben.
   `pastureHorses({ level, boxes })` in `stable-budget.js` liefert die Pferde der Koppel für
@@ -184,15 +190,20 @@ Aussichtspunkt, alle 8 Pferde auf der Koppel, ohne Verdeckung durch Culling.
 - Schritt `pasture-8` im Browser (Software-Renderer ohne GPU, 1 024 × 768, Smoke
   `stable-pasture-scene.spec.js`), „Niedrig": 30 Draw Calls, 36 811 Dreiecke, Speicher-Schätzung 27,31 MB
   (Reitplatz 28,08 MB), etwa 22 Bilder/s; die Bildrate am Tablet misst STA-034.
-- Führlauf im Hof (`leadYard`, Pferd in Box 6 geführt, 7 weitere Pferde auf der Koppel), Höchstwerte
-  der Dreiecke ohne / mit Decken; vorher (alle sieben Pferde der Koppel gezeichnet): Niedrig 37 781 /
-  43 605, Mittel 46 500 / 52 916, Hoch 135 294 / 153 974; jetzt (nur Pferde im Blickfeld, die
-  nächsten zuerst, in `PASTURE_YARD_ALLOWANCE`): Niedrig 37 781 / 39 675, Mittel 43 298 / 45 056,
-  Hoch 126 964 / 134 674, gegen `pastureTriangles` 43 000 / 46 300 / 138 000 (auf „Niedrig" und
-  „Mittel" damit auch unter `triangles`). Der Führlauf ohne Pferde auf der Koppel hat bei den Decken
-  16 095 / 25 406 / 43 984 Dreiecke; `PASTURE_YARD_ALLOWANCE` 26 900 / 20 800 / 94 000 ist
-  `pastureTriangles` minus diesen Wert. Auf „Hoch" gilt für das Bild mit Pferden auf der Koppel
-  `pastureTriangles`, nicht `triangles`.
+- Läufe im Hof mit 7 weiteren Pferden auf der Koppel (Pferd in Box 6 geführt), Höchstwerte der Dreiecke
+  ohne / mit Decken, Rest von `pastureTriangles` je Bild (kein fester Wert). Führlauf: Niedrig 37 781 /
+  39 675, Mittel 43 298 / 45 056, Hoch 135 294 / 134 674; Führlauf mit Sattel: Niedrig 39 009 / 40 175,
+  Mittel 43 460 / 43 170, Hoch 134 204 / 129 320; Futterweg mit Portion: Niedrig 37 781 / 39 675,
+  Mittel 43 298 / 45 056, Hoch 135 294 / 133 714; Trockenführen: Niedrig 37 783 / 39 677, Mittel
+  43 300 / 45 058, Hoch 135 296 / 134 676; gegen `pastureTriangles` 43 000 / 46 300 / 138 000 (auf
+  „Niedrig" und „Mittel" damit auch unter `triangles`). Vorher, mit einem festen Wert für ein Pferd
+  ohne Sattel, lag der Führlauf mit Sattel auf „Mittel" bei 46 662 / 47 100 und auf „Hoch" mit Decke
+  bei 138 970, das Trockenführen auf „Hoch" mit Decke bei 144 324; ganz ohne Beschnitt lag der
+  Führlauf bei Niedrig 37 781 / 43 605, Mittel 46 500 / 52 916, Hoch 135 294 / 153 974. Auf „Hoch" gilt
+  für das Bild mit Pferden auf der Koppel `pastureTriangles`, nicht `triangles`. Pferde im Bild
+  wechseln im Hof nicht zwischen gezeichnet und nicht gezeichnet: kein Wegfall, höchstens zwei
+  Auftritte je Lauf (ein Pferd im Bild, das nicht passte, kommt, wenn ein anderes das Bild verlässt;
+  `stable-scene.test.js`).
 - Aussichtspunkt bei vollem Bild: Kamera etwa bei (−2,7; 8,8; −33,8), rund 30 m von der Mitte der
   Kulisse, innerhalb ihres Rings (Radius 38 m).
 - Versuch Wälzen: 9 Schlüsselbilder, Gesamtdauer 10 s; die Winkel stehen in

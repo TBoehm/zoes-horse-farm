@@ -3,7 +3,6 @@
 // saddles and bridles count with their real numbers from there too. The fixed allowance of STA-012
 // (GEAR_ALLOWANCE) stays as the comparison value (`horseLoad(horses, { gear: 'allowance' })`).
 //
-//   PASTURE_YARD_ALLOWANCE[level]   triangles of the pasture horses from the yard
 //   LEAD_LOAD[level]        { triangles, drawCalls }: leader, halter and lead rope of a led run (STA-028)
 //   STABLE_LIMITS[level]    { triangles, drawCalls, staticTriangles, outdoorTriangles, pastureMeshTriangles,
 //                           pastureTriangles }: the stable and
@@ -25,14 +24,6 @@ const freeze = (value) => {
   for (const child of Object.values(value)) if (child && typeof child === 'object') freeze(child);
   return Object.freeze(value);
 };
-
-/**
- * Triangles that the horses on the pasture may use in the picture from the yard (STA-033a, the camera
- * outdoors): `pastureTriangles` minus the peak of the led round without them (stable, yard, pasture,
- * the led horse with a blanket, leader, rope). The horses that the camera sees are drawn the nearest
- * first as long as they fit (pasture-horses.js `cull`); the pasture view has all eight.
- */
-export const PASTURE_YARD_ALLOWANCE = freeze({ low: 26900, medium: 20800, high: 94000 });
 
 export const STABLE_LIMITS = freeze({
   // the limits of the whole plan STA-025a + STA-025b (textures, then furnishing and light)
