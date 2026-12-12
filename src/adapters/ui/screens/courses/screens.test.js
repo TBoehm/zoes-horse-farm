@@ -107,6 +107,39 @@ describe('course selection', () => {
   });
 });
 
+describe('course selection with concentrate feed (R48)', () => {
+  const entry = (extra = {}) => ({ stars: 2, faults: 4, timeCs: 5000, horseBox: 1, ...extra });
+  const symbols = () => [...root.querySelectorAll('[data-course] [data-best-horse] [role="img"]')];
+
+  beforeEach(() => setLang('en'));
+
+  it('shows the symbol next to the horse name of a best result ridden with concentrate feed', () => {
+    store = fakeStore({
+      progress: { unlocked: 3, courses: { 1: entry({ boosted: true }), 2: entry() } },
+    });
+    mountApp('courseSelect', createCourseSelectScreen);
+    const mark = root.querySelector('[data-course="1"] [data-best-horse] [role="img"]');
+    expect(mark).not.toBeNull();
+    expect(mark.getAttribute('aria-label')).toBe('Concentrate feed');
+    expect(root.querySelector('[data-course="2"] [data-best-horse] [role="img"]')).toBeNull();
+    expect(symbols()).toHaveLength(1);
+    expect(bestHorse()).toBe('with Flash');
+  });
+
+  it('shows none for an entry from before (no field) and none without a best result', () => {
+    store = fakeStore({ progress: { unlocked: 2, courses: { 1: entry() } } });
+    mountApp('courseSelect', createCourseSelectScreen);
+    expect(symbols()).toHaveLength(0);
+  });
+
+  it('the label follows the language', () => {
+    store = fakeStore({ progress: { unlocked: 1, courses: { 1: entry({ boosted: true }) } } });
+    mountApp('courseSelect', createCourseSelectScreen);
+    setLang('de');
+    expect(symbols()[0].getAttribute('aria-label')).toBe('Kraftfutter');
+  });
+});
+
 describe('results screen', () => {
   const actions = () =>
     [...root.querySelectorAll('.panel-results [data-action]')].map((n) => n.dataset.action);
@@ -124,6 +157,10 @@ describe('results screen', () => {
     expect(actions()).toEqual(['again', 'next', 'toSelect', 'toStable']);
   });
 
+  it('shows no line "with concentrate feed" for a ride without it', () => {
+    expect(root.querySelector('[data-result="boosted"]')).toBeNull();
+  });
+
   it('"To stable" looks like "To courses" and has its text in both languages', () => {
     expect(button('toStable').className).toBe(button('toSelect').className);
     expect(button('toStable').className).toBe('btn btn-secondary');
@@ -139,5 +176,33 @@ describe('results screen', () => {
     expect(go).toHaveBeenLastCalledWith('courseSelect');
     button('toStable').click();
     expect(go).toHaveBeenLastCalledWith('stable', { entry: 'toStable' });
+  });
+});
+
+describe('results screen after a ride with concentrate feed (R48)', () => {
+  beforeEach(() => {
+    setLang('en');
+    store = fakeStore({ progress: { unlocked: 2 } });
+    mountApp('results', createResultsScreen, { ...RESULT, boosted: true });
+  });
+
+  const line = () => root.querySelector('[data-result="boosted"]');
+
+  it('shows the line with the symbol and "with concentrate feed", friendly', () => {
+    expect(line().textContent).toBe('with concentrate feed');
+    expect(line().querySelector('.boost-icon svg')).not.toBeNull();
+    expect(line().textContent).not.toMatch(/only|nur/i);
+  });
+
+  it('follows the language', () => {
+    setLang('de');
+    expect(line().textContent).toBe('mit Kraftfutter');
+  });
+
+  it('leaves the figures and the four actions as they are', () => {
+    expect(root.querySelector('[data-result="time"]')).not.toBeNull();
+    expect(
+      [...root.querySelectorAll('.panel-results [data-action]')].map((n) => n.dataset.action),
+    ).toEqual(['again', 'next', 'toSelect', 'toStable']);
   });
 });

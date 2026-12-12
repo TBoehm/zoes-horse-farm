@@ -294,10 +294,10 @@ describe('exact item and bubble texts of the selections (STA-018, STA-020)', () 
     expect([
       en['stable.item.hay'],
       en['stable.item.water'],
-      en['stable.item.oats'],
+      en['stable.item.treat'],
       en['stable.item.carrot'],
       en['stable.item.apple'],
-    ]).toEqual(['Hay', 'Water', 'Oats', 'Carrot', 'Apple']);
+    ]).toEqual(['Hay', 'Water', 'Treat', 'Carrot', 'Apple']);
     expect([
       en['stable.item.fork'],
       en['stable.item.straw'],
@@ -310,13 +310,9 @@ describe('exact item and bubble texts of the selections (STA-018, STA-020)', () 
 
   it('the German labels are exact (a soft hyphen only marks where a word may wrap)', () => {
     const de = (key) => strings.de[key].replaceAll('\u00AD', '');
-    expect(['hay', 'water', 'oats', 'carrot', 'apple'].map((k) => de(`stable.item.${k}`))).toEqual([
-      'Heu',
-      'Wasser',
-      'Hafer',
-      'Karotte',
-      'Apfel',
-    ]);
+    expect(['hay', 'water', 'treat', 'carrot', 'apple'].map((k) => de(`stable.item.${k}`))).toEqual(
+      ['Heu', 'Wasser', 'Leckerli', 'Karotte', 'Apfel'],
+    );
     expect(
       ['fork', 'straw', 'dryWalk', 'wash', 'blanketOn', 'blanketOff'].map((k) =>
         de(`stable.item.${k}`),
@@ -402,5 +398,55 @@ describe('what the stable does not show (STA-024 N1, N3, N4)', () => {
         expect(text, `${lang} ${key}`).not.toMatch(days);
       }
     }
+  });
+});
+
+describe('concentrate feed texts (STA-032a)', () => {
+  it('has the hint, the label and the results line in German and English', () => {
+    expect(strings.de['boost.announce']).toBe('{name} ist heute voller Schwung!');
+    expect(strings.en['boost.announce']).toBe('{name} is full of energy today!');
+    expect(strings.de['results.boosted']).toBe('mit Kraftfutter');
+    expect(strings.en['results.boosted']).toBe('with concentrate feed');
+    expect(strings.de['boost.label']).toBe('Kraftfutter');
+    expect(strings.en['boost.label']).toBe('Concentrate feed');
+  });
+
+  it('is friendly: never "only with", never reproachful (R48)', () => {
+    for (const lang of ['de', 'en']) {
+      for (const key of ['boost.announce', 'boost.label', 'results.boosted']) {
+        expect(strings[lang][key], `${lang} ${key}`).not.toMatch(
+          /nur mit|only with|cheat|schummel/i,
+        );
+      }
+    }
+    expect(strings.de['boost.announce'].endsWith('!')).toBe(true);
+    expect(strings.de['results.boosted']).not.toContain('!');
+    expect(strings.en['results.boosted']).not.toContain('!');
+  });
+
+  // STA-032b: the feeding place (R46); "Hafer" only stands for the kind of concentrate feed
+  it('names the feeding place and the three kinds of concentrate feed in both languages', () => {
+    const de = (key) => strings.de[key].replaceAll('\u00AD', '');
+    expect(de('stable.item.feedStand')).toBe('Zum Futterplatz');
+    expect(strings.en['stable.item.feedStand']).toBe('To the feeding place');
+    expect(['oats', 'muesli', 'pellets'].map((k) => de(`stable.concentrate.${k}`))).toEqual([
+      'Hafer',
+      'Müsli',
+      'Pellets',
+    ]);
+    expect(['oats', 'muesli', 'pellets'].map((k) => strings.en[`stable.concentrate.${k}`])).toEqual(
+      ['Oats', 'Muesli', 'Pellets'],
+    );
+    expect(strings.de['stable.feedChoice.hint']).toContain('Heu');
+    expect(strings.en['stable.feedChoice.hint']).toContain('hay');
+    // the wording of the concept: a small portion for horses that work, no replacement for hay
+    expect(strings.de['stable.feedChoice.hint']).toContain('für Pferde, die arbeiten');
+    expect(strings.en['stable.feedChoice.hint']).toContain('horses that work');
+    for (const lang of ['de', 'en']) {
+      expect(strings[lang]['stable.feedStand.done'], lang).toBeTruthy();
+      expect(strings[lang]['stable.feedStand.done'], lang).not.toContain('!');
+    }
+    expect(Object.hasOwn(strings.de, 'stable.item.oats')).toBe(false);
+    expect(Object.hasOwn(strings.en, 'stable.item.oats')).toBe(false);
   });
 });

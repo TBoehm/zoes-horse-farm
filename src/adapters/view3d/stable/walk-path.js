@@ -4,6 +4,10 @@
 //   dryWalkPlan(box, size)         the halter on, out of the box (a veil in the aisle from box 2), out of
 //                                  the entrance, one whole lap round the island on the lead path, one
 //                                  veil to the door of the box, into the box (STA-029)
+//   feedWalkPlan(box, size)        the halter on, out of the box (a veil in the aisle from box 2), out of the
+//                                  entrance, along the lane and a left turn to the feeding place, where the
+//                                  horse stands while it is fed (`plan.stand`), one veil to the door of the
+//                                  box, into the box (STA-032b)
 //   washPlan(box, size, opts)      out of the box, to the wash bay (a veil hides the long way), the jet,
 //                                  back (again under a veil), into the box
 //   rideLeadPlan(box, size)        the lead of the saddled horse to the gate of the arena (STA-030): out of
@@ -36,7 +40,7 @@
 import { TUNING } from '../../../domain/sim/tuning.js';
 import { GRAZING } from '../horse/grazing-logic.js';
 import { profileFor } from '../horse/profile.js';
-import { STABLE_LAYOUT, YARD, boxLayout, checkBox, horsePlace } from './layout.js';
+import { STABLE_LAYOUT, YARD, boxLayout, checkBox, feedStandPlace, horsePlace } from './layout.js';
 import { LEADER_SIDE_M, LEADER_SIDE_PONY_M, TRACK_MAX_SPEED } from './lead-figure.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
 
@@ -659,6 +663,61 @@ export function dryWalkPlan(box, size) {
   });
   plan.speedMax = vMax;
   plan.round = ROUND;
+  return plan;
+}
+
+// --- the walk to the feeding place (STA-032b) ------------------------------------------------------
+
+/**
+ * The pieces of the walk to the feeding place: like the dry walk out of the box and (from box 2) one
+ * veil in the aisle, then along the lane, a quarter turn to the left (to the leader, who is on the
+ * left of the horse) and straight to the trough, where the horse stands for `standS` seconds (the
+ * choice of the feed and the eating, the sequence stops the clock while it waits for the choice);
+ * one veil takes the pair to the front of the door of the box, and in.
+ */
+function feedWalkPieces(box, size, standS) {
+  const out = outOfBox(box, size, -1);
+  const into = intoBox(box, size, 1);
+  const stand = feedStandPlace(size);
+  const stop = pivotOf({ x: stand.x, z: stand.z, h: stand.heading }, size);
+  const pieces = [{ hold: START_HOLD_S }, ...out.pieces];
+  let x = out.arcEnd.x;
+  if (dryWalkHasAisleCut(box)) {
+    pieces.push({ walk: AISLE_LEAD_M, turn: 0 });
+    pieces.push({ cut: { x: AISLE_EXIT_X, z: RUN_Z, h: -QUARTER } });
+    x = AISLE_EXIT_X;
+  }
+  // the quarter arc to the left reaches RUN_Z - ARC_Z ahead and ARC_SIDE to the side
+  const turnX = stop.x + (RUN_Z - ARC_Z);
+  pieces.push({ walk: x - turnX, turn: 0 });
+  pieces.push({ walk: ARC_M, turn: QUARTER });
+  pieces.push({ walk: stop.z - (RUN_Z + ARC_SIDE), turn: 0 });
+  pieces.push({ hold: standS });
+  pieces.push({ cut: into.facing }, ...into.finish);
+  return { out, pieces };
+}
+
+/**
+ * The plan of the way to the feeding place (STA-032b, rule 46): the leader comes through the door and
+ * puts the halter on (the horse stands for START_HOLD_S), the pair walks out of the box, along the
+ * aisle (a veil from the second box on), out of the entrance, along the lane and to the feeding place
+ * and stands there (`plan.stand = { t0, t1 }`, `t0` is the time of arrival and the length of the way
+ * there, `t1 - t0` the time of the feed, TUNING.stable.feedWalk.eatS); then one veil takes it to the
+ * door of the box and the horse goes in. The way there takes its natural length at walking pace (8 to
+ * 15 s for every box, horse and pony; TUNING.stable.feedWalk.outS is the guide value).
+ */
+export function feedWalkPlan(box, size) {
+  checkBox(box);
+  const vMax = Math.min(speedCap(size), DRY_WALK_SPEED);
+  const standS = TUNING.stable.feedWalk.eatS;
+  const { out, pieces } = feedWalkPieces(box, size, standS);
+  const plan = makePlan('feedWalk', box, size, pieces, out.start, vMax, {
+    lead: 1,
+    startHoldS: START_HOLD_S,
+  });
+  const stand = plan.compiled.segments.find((seg) => seg.type === 'hold' && seg.t0 > START_HOLD_S);
+  plan.stand = { t0: stand.t0, t1: stand.t0 + stand.duration };
+  plan.speedMax = vMax;
   return plan;
 }
 

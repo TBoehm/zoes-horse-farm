@@ -151,6 +151,9 @@ export const TUNING = {
     safeAngle: { base: 16 * DEG, perDifficulty: 2 * DEG },
     // target speed range (m/s)
     speedBand: {
+      // factor on the whole target range incl. the self-jump minimum (1 = as is); only
+      // tuningForBoost raises it, together with the speeds (stable concept R47)
+      scale: 1,
       crossMin: 2.6,
       crossMax: 7.2,
       crossSelfMin: 2.2,
@@ -288,6 +291,9 @@ export const TUNING = {
     // guide value of leading the saddled horse from its box to the gate of the arena (s) (R39: 15 to 25);
     // the plan takes its natural length at walking pace, the tests hold it to the window
     rideLeadDurationS: 20,
+    // the way to the feeding place (R46): guide value, window and the time the horse eats (s); the plan
+    // takes its natural length at walking pace, the tests hold it to the window
+    feedWalk: { outS: 12, outMinS: 8, outMaxS: 15, eatS: 6 },
     // the wait between putting on the second piece and the start of the lead (s) (R39: about 1)
     leadStartDelayS: 1,
     // a tap into the picture skips the lead only this long after its start (s) (R39: about 1)
@@ -315,6 +321,18 @@ export const TUNING = {
       // the free strip beside the horse for swiping is at least this wide (px)
       swipeStripPx: 44,
     },
+  },
+
+  // Concentrate feed (stable concept R47, STA-032a): for one riding unit the horse is faster and
+  // jumps visibly higher. Applied by tuningForBoost (boost-tuning.js); the target speed range of
+  // the jumps grows with the same factor (jump.speedBand.scale), so full speed is not punished.
+  boost: {
+    // factor on the medium/maximum trot and canter speed (window 1.05 to 1.15)
+    speedFactor: 1.1,
+    // factor on the acceleration (control.speedUp, control.canterDepart)
+    accelFactor: 1.1,
+    // extra height (m) of a clean jump over the pole and of the hop (window 0.15 to 0.20)
+    extraClearanceM: 0.18,
   },
 
   // length-dependent distances per horse size (m) (R12), applied by tuningForSize (size-tuning.js).

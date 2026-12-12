@@ -6,6 +6,7 @@ import { canStart, getCourse, listCourses } from '../../../../application/course
 import { displayName } from '../../../../application/horse-service.js';
 import { summarizeResult } from '../../../../application/result-summary.js';
 import { newHorseIcon } from '../../announce-toast.js';
+import { boostIcon } from '../../boost-icon.js';
 import { badgeEmblem } from '../profile/badges-screen.js';
 import { drawCoursePlan } from './plan.js';
 import { formatCs } from './format.js';
@@ -30,7 +31,7 @@ function backButton(h, t, onclick) {
 export function createCourseSelectScreen(ctx) {
   const { t, h, store, app, services } = ctx;
   const cards = listCourses(store).map((course) => {
-    const { id, open, best, bestHorse } = course;
+    const { id, open, best, bestHorse, bestBoosted } = course;
     return h(
       'button',
       {
@@ -61,6 +62,8 @@ export function createCourseSelectScreen(ctx) {
             'span',
             { class: 'course-best', dataset: { bestHorse: '' } },
             t('courses.bestHorse', { name: displayName(bestHorse, t(bestHorse.nameKey)) }),
+            // the best result was ridden with concentrate feed (R48)
+            bestBoosted ? boostIcon(h, t('boost.label')) : null,
           )
         : null,
     );
@@ -205,6 +208,15 @@ export function createResultsScreen(ctx, params) {
             { class: 'results-horse' },
             t('results.horse', { name: displayName(rider, t(rider.nameKey)) }),
           ),
+          // the ride had concentrate feed (R47): it counts like any other, the line says so (R48)
+          summary.boosted
+            ? h(
+                'p',
+                { class: 'results-horse results-boost', dataset: { result: 'boosted' } },
+                boostIcon(h),
+                t('results.boosted'),
+              )
+            : null,
         ),
         stars(h, summary.stars, t('courses.starsLabel', { count: summary.stars })),
         summary.isNewBest

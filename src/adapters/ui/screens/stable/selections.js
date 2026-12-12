@@ -103,6 +103,7 @@ export function createSelectionsFrame({ factories, deps, slot }) {
         closeOpen();
         if (want !== null) open(want);
       }
+      if (openName !== null) files[openName].sync?.(state); // e.g. the choice at the feeding place
       position();
     },
     /** A message of the screen reaches every file, open or not. */

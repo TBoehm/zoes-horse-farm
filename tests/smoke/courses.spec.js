@@ -65,7 +65,12 @@ test.describe('pre-start, HUD and pause in a course', () => {
     expect((await ridingUnit(page)).active).toBe(true);
     await page.locator('[data-action="back"]').click();
     await page.locator('[data-screen="menu"]').waitFor();
-    expect(await ridingUnit(page)).toEqual({ active: false, box: null, ridingTimeS: 0 });
+    expect(await ridingUnit(page)).toEqual({
+      active: false,
+      box: null,
+      ridingTimeS: 0,
+      boosted: false,
+    });
     expect(watch.errors).toEqual([]);
     expect(watch.forbidden).toEqual([]);
   });
@@ -172,7 +177,12 @@ test.describe('a complete ride of course 1', () => {
     // the start horse rode it: remembered with the best result (STA-008)
     expect(progress.courses[1].horseBox).toBe(1);
     // a reload ends the riding unit; what was saved stays (needs open, box 2 noted, no move-in yet)
-    expect(await ridingUnit(page)).toEqual({ active: false, box: null, ridingTimeS: 0 });
+    expect(await ridingUnit(page)).toEqual({
+      active: false,
+      box: null,
+      ridingTimeS: 0,
+      boosted: false,
+    });
     const stableReloaded = await storeSection(page, 'stable');
     expect(stableReloaded.horses[1]).toMatchObject({
       needs: { hunger: true, thirst: true, sweaty: true },

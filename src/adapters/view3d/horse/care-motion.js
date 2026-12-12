@@ -161,6 +161,22 @@ export function startReaction(c, kind) {
   return duration;
 }
 
+/**
+ * Starts a round of eating at once that takes `seconds` in all (STA-032b, the feeding place): down,
+ * one bite, chewing for the rest, up. A running reaction ends (it would stop the round). Needs
+ * `eating` to be wanted, as every round does. Returns the seconds, 0 for a value that is no time.
+ */
+export function startEatRound(c, seconds) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+  const r = c.round;
+  c.reaction = null;
+  r.phase = 'down';
+  r.t = 0;
+  r.bites = 1;
+  r.chewFor = Math.max(0.5, seconds - 2 * EAT.down - EAT.biteS);
+  return seconds;
+}
+
 /** The posture (the four angles) that the standing and pointing ask for now, before the springs. */
 function basePosture(c, dt, into) {
   into.fill(0);

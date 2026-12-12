@@ -24,6 +24,7 @@ describe('listCourses', () => {
       stars: 0,
       best: null,
       bestHorse: null,
+      bestBoosted: false,
     });
     expect(list.slice(1).every((c) => !c.open)).toBe(true);
   });
@@ -60,6 +61,21 @@ describe('listCourses: horse of the best result (R31)', () => {
       null,
       null,
       null,
+    ]);
+  });
+
+  it('reports whether the best result was ridden with concentrate feed (R48)', () => {
+    const store = withHorse3({
+      1: entry({ horseBox: 3, boosted: true }),
+      2: entry({ horseBox: 1 }),
+      3: entry({ horseBox: 1, boosted: 'yes' }),
+    });
+    expect(listCourses(store).map((c) => c.bestBoosted)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
     ]);
   });
 

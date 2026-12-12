@@ -12,7 +12,7 @@ import { createFinger, openGame, storeSection, watchPage } from './helpers.js';
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL, CDP touch');
 
 const WAIT = { polling: 100, timeout: 120_000 };
-const ITEMS = ['hay', 'water', 'oats', 'carrot', 'apple'];
+const ITEMS = ['hay', 'water', 'treat', 'carrot', 'apple'];
 /** The smallest change of the crop around the mouth that counts as "the horse moved" (0..1). */
 const MOVED = 0.02;
 /** The share of the picture around the mouth that shows the jaw (the head crop is 0.2). */
@@ -424,7 +424,9 @@ test.describe('feeding on a phone (568 x 320)', () => {
     await openClose(page);
     const check = async (label) => {
       const s = await snap(page);
-      expect(s.buttons.map((b) => b.id).sort(), label).toEqual([...ITEMS, 'back'].sort());
+      expect(s.buttons.map((b) => b.id).sort(), label).toEqual(
+        [...ITEMS, 'feedStand', 'back'].sort(),
+      );
       for (const b of s.buttons) {
         const { x, y, width, height } = b.rect;
         expect(x >= 0 && y >= 0 && x + width <= 568 && y + height <= 320, `${label}: ${b.id}`).toBe(

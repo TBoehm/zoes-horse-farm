@@ -145,6 +145,9 @@ export const SRT_CHECKS = [
       'STA-015': [
         'Ausnahme: Beim Pony passen der Stopp an der Umzäunung und das Rückwärtsrichten zu seinem Körper',
       ],
+      'STA-032a': [
+        'Ausnahme: Kraftfutter (Stall-Regel 47): Ein Pferd mit Kraftfutter läuft in seiner nächsten Reiteinheit schneller und springt höher, für jedes Pferd gleich und ohne bleibende Eigenschaft',
+      ],
     },
   },
   {
@@ -152,6 +155,9 @@ export const SRT_CHECKS = [
     label: 'non-goal: no terrain outside the arena',
     tickets: {
       'STA-028': ['Der Führweg vor dem Stall ist ein Teil des Stalls und kein Reitgelände'],
+      'STA-032b': [
+        'Ebenso ist der Futterplatz neben dem Führweg ein Teil des Stalls und kein Reitgelände; dort frisst das Pferd, geritten wird nie',
+      ],
     },
   },
   {
@@ -182,6 +188,22 @@ export const SRT_CHECKS = [
     tickets: { 'STA-015': ['Beim Pony zeigt die Reiter-Sicht den Blick zwischen den Pony-Ohren'] },
   },
   {
+    rule: 18,
+    tickets: {
+      'STA-032a': [
+        'Mit Kraftfutter (Stall-Regel 47) wächst der Zielbereich des Tempos (auch das Mindesttempo zum Selbst-Springen) mit demselben Faktor wie das Tempo',
+      ],
+    },
+  },
+  {
+    rule: 23,
+    tickets: {
+      'STA-032a': [
+        'Mit Kraftfutter (Stall-Regel 47) ist der Bogen eines sauberen Sprungs und des Hopsers nur sichtbar höher; bei einem Abwurf berührt das Pferd die Stange wie bisher',
+      ],
+    },
+  },
+  {
     rule: 24,
     tickets: {
       'STA-009': [
@@ -189,6 +211,24 @@ export const SRT_CHECKS = [
       ],
       'STA-015': [
         'Beim Pony passt der Stopp-Abstand vor der Umzäunung zu seinem Körper (Stall-Regel R12)',
+      ],
+      'STA-032a': [
+        'Auch bis zum erhöhten Höchsttempo mit Kraftfutter (Stall-Regel 47) passen die Gangarten zum Tempo, die Hufe rutschen nicht',
+      ],
+    },
+  },
+  {
+    rule: 33,
+    tickets: {
+      'STA-032a': ['Mit Kraftfutter (Stall-Regel 47) bleibt die erlaubte Zeit dieselbe Zahl'],
+    },
+  },
+  {
+    rule: 34,
+    tickets: {
+      'STA-032a': [
+        'Mit Kraftfutter (Stall-Regel 47) zeigt die Anzeige zusätzlich ein kleines Kraftfutter-Symbol mit dem Pferdenamen, auch im Vorstart und im freien Modus',
+        'beim Betreten des Reitplatzes erscheint die Einblendung <Name> ist heute voller Schwung!',
       ],
     },
   },
@@ -200,6 +240,9 @@ export const SRT_CHECKS = [
         'Der Pferdename ist der des Pferdes, das den Ritt gemacht hat',
       ],
       'STA-022b': ['neue Pferde (Stall-Regel 26'],
+      'STA-032a': [
+        'Nach einem Ritt mit Kraftfutter (Stall-Regel 47) steht in der Ergebnisanzeige zusätzlich die Zeile mit Kraftfutter mit Symbol (Stall-Regel 48)',
+      ],
     },
   },
   {
@@ -222,11 +265,19 @@ export const SRT_CHECKS = [
         'Name, Fellfarbe und Kopfabzeichen werden im Stall',
         'jedes Pferd eine Größe (Pferd oder Pony)',
       ],
+      'STA-032a': [
+        'Kraftfutter (Stall-Regel 47) ist keine Anpassung und keine Eigenschaft des Pferdes; es wirkt nur eine Reiteinheit lang',
+      ],
     },
   },
   {
     rule: 44,
-    tickets: { 'STA-007': ['die Pferde und der Zustand des Stalls'] },
+    tickets: {
+      'STA-007': ['die Pferde und der Zustand des Stalls'],
+      'STA-032a': [
+        'das unverbrauchte Kraftfutter je Pferd und das Merkmal mit Kraftfutter je Bestleistung',
+      ],
+    },
   },
   {
     rule: 48,
@@ -235,6 +286,7 @@ export const SRT_CHECKS = [
         'alle anderen Pferde ziehen aus',
         'Die Sicherheitsabfrage sagt, dass die anderen Pferde ausziehen',
       ],
+      'STA-032a': ['Zustand des Startpferds (ohne Kraftfutter) sind wie beim ersten Start'],
     },
   },
   {
@@ -271,7 +323,12 @@ export const SRT_CHECKS = [
   },
   {
     rule: 55,
-    tickets: { 'STA-021': ['mit dem aktuellen Namen des Pferdes, das sie geritten hat'] },
+    tickets: {
+      'STA-021': ['mit dem aktuellen Namen des Pferdes, das sie geritten hat'],
+      'STA-032a': [
+        'wurde sie mit Kraftfutter geritten, steht daneben das Kraftfutter-Symbol (Stall-Regel 48)',
+      ],
+    },
   },
   {
     rule: 56,

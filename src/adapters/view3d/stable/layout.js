@@ -20,6 +20,9 @@
 //                         the round, the lane, the way to the gate, the fence and the backdrop are
 //                         (outdoor-plan.js builds them), the ground that the led pairs use, the
 //                         box that the outdoor camera stays in
+//   FEED_STAND, feedStandPlace(size)
+//                         the feeding place on the yard (STA-032b, R46): a roofed trough at a fixed
+//                         place south of the lane, and where the led horse of a size stands at it
 //   AISLE_LIGHT_ROWS                           the rows of the baked light on the aisle floor
 //   AISLE_WINDOW, BOX_WINDOW, aisleWindowX(i)   the windows of the aisle wall and of the rear wall
 //
@@ -105,6 +108,35 @@ export const YARD = Object.freeze({
 });
 
 /**
+ * The feeding place (STA-032b, rule 46): a trough on four legs with a roof on two posts behind it,
+ * south of the lane. The led horse stands north of it facing south (heading 0), the leader at its left
+ * shoulder (+X side), and eats from the trough the way the horse of a box eats from its manger: the
+ * trough has the rim height and the lateral and forward offset of the manger (the care pose of the
+ * head is made for it). `x` is the axis of the standing horse and the middle of the trough; `trough.z`
+ * its middle. All metres, ground at y = 0.
+ *   trough   `length` along X, `depth` along Z, `rim` height of the upper edge, `floor` of the bowl
+ *   roof     a flat slab `y0..y1` over the trough and the two posts behind it (`halfWidth` along X, from
+ *            `z0` to `z1`); it stays above the raised head of the horse and is not over the leader
+ */
+export const FEED_STAND = Object.freeze({
+  x: -4.6,
+  trough: Object.freeze({ z: 6.4, length: 0.6, depth: 0.45, rim: 0.85, floor: 0.55, wall: 0.05 }),
+  roof: Object.freeze({ halfWidth: 0.95, z0: 5.95, z1: 7.3, y0: 2.3, y1: 2.42 }),
+  postZ: 7.1,
+});
+
+/**
+ * Where the led horse of `size` stands at the feeding place: the origin of horse.object, heading 0
+ * (it faces south, +Z). The trough lies as far in front of it as the manger of a box lies in front of
+ * the horse there, so that the eating pose of the box reaches it.
+ */
+export function feedStandPlace(size = 'horse') {
+  const place = horsePlace(1, size);
+  const ahead = place.x - boxLayout(1).manger.center.x;
+  return Object.freeze({ x: FEED_STAND.x, z: FEED_STAND.trough.z - ahead, heading: 0 });
+}
+
+/**
  * Where the led pairs (horse with the hull of HORSE_EXTENTS plus 0.2 m, leader 0.3 m) walk in the yard:
  * no solid part of the yard, the stable or its decoration stands in it (flat things excepted). `rects`
  * are x/z rectangles, `rings` annuli (x, z, r0, r1), all from the floor up to `height`.
@@ -119,6 +151,15 @@ export const LEAD_FREE = Object.freeze({
       x1: YARD.gate.path.x + 0.6,
       z0: YARD.gate.z + 0.1,
       z1: YARD.island.z,
+    }),
+    // the way from the lane to the feeding place (STA-032b): the horse stands at most up to its
+    // forelegs' line (`feedStandPlace`), the leader at its left shoulder
+    Object.freeze({
+      name: 'feedPath',
+      x0: FEED_STAND.x - 1.1,
+      x1: FEED_STAND.x + 1.5,
+      z0: YARD.lane.z,
+      z1: FEED_STAND.trough.z - 0.7,
     }),
   ]),
   rings: Object.freeze([
@@ -137,6 +178,12 @@ export const YARD_CAMERA = Object.freeze({
   z: Object.freeze([-7.7, 8.7]),
   keepOut: Object.freeze([
     Object.freeze({ x: YARD.ring.x, z: YARD.ring.z, r: YARD.ring.sandOuter + 0.15 }),
+    // the roofed trough of the feeding place (STA-032b): its roof, trough and posts lie in this disc
+    Object.freeze({
+      x: FEED_STAND.x,
+      z: (FEED_STAND.roof.z0 + FEED_STAND.roof.z1) / 2,
+      r: 1.3,
+    }),
   ]),
 });
 

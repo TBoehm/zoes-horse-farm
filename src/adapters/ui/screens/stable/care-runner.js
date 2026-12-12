@@ -97,7 +97,8 @@ export function createCareRunner({ careFor, reconcile, horse, playSfx, showBubbl
     },
     /**
      * One care action on the horse of `box`; `point` is where it happens (a point of the world, or
-     * null). `options.outcome` replaces the call of the care rule (test content only).
+     * null). `options.outcome` replaces the call of the care rule: a reaction only, nothing is written
+     * (the friendly reaction at the feeding place, and test content).
      * @returns the outcome of the care
      */
     run(action, box, point, { outcome: given } = {}) {

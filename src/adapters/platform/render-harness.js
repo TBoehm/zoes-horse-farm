@@ -60,7 +60,9 @@ export function harnessRequested(search = SEARCH()) {
 
 // the test route outdoors (STA-028): only through `step=`, not in the tour (it takes minutes on a
 // software renderer, and the tour is measured on the stable)
-const OUTSIDE_STEPS = /^(leadyard|leadgate)-[1-8]$/;
+/** The kind of concentrate feed the test page picks at the trough (all kinds have the same effect). */
+const HARNESS_PORTION = 'muesli';
+const OUTSIDE_STEPS = /^(leadyard|leadgate|feedstand)-[1-8]$/;
 const validStartStep = (name) =>
   HARNESS_STEPS.includes(name) || OUTSIDE_STEPS.test(name ?? '') ? name : null;
 
@@ -194,6 +196,8 @@ const RUN_STEPS = Object.freeze({
   leadyard: { mode: 'aisle', run: 'leadYard', roster: null },
   // STA-030: the lead of the saddled horse to the gate of the arena, where it stays (not in the tour)
   leadgate: { mode: 'aisle', run: 'rideLead', roster: null },
+  // STA-032b: the walk to the feeding place; at the trough the page takes muesli by itself (not in the tour)
+  feedstand: { mode: 'aisle', run: 'feedWalk', roster: null },
 });
 
 /**
@@ -210,7 +214,9 @@ export function stepPlan(step) {
   if (step === 'groom-2') {
     return { box: 2, mode: 'close', saddle: null, run: null, roster: null, groom: true };
   }
-  const more = /^(drywalk|wash|dry|free|movein|roster|leadyard|leadgate)-([1-8])$/.exec(step ?? '');
+  const more = /^(drywalk|wash|dry|free|movein|roster|leadyard|leadgate|feedstand)-([1-8])$/.exec(
+    step ?? '',
+  );
   if (more) return { box: Number(more[2]), saddle: null, ...RUN_STEPS[more[1]] };
   const match = /^(aisle|close|saddle|unsaddle)-([1-8])$/.exec(step ?? '');
   if (!match) throw new Error(`Unknown step "${String(step)}"`);
@@ -695,6 +701,11 @@ export function createStableHarnessScreen(ctx) {
         // the lead to the gate belongs to a saddled horse; its fade-in is settled when the lead starts
         if (plan.run === 'rideLead') stable.play('saddleUp', plan.box, { bridle: false });
         run = stable.play(plan.run, plan.box, { appearance: { size, coat, marking } });
+        // nobody taps at the trough here: the page takes a kind itself, so that the walk goes on
+        if (plan.run === 'feedWalk') {
+          const walk = run;
+          walk.onArrive?.(() => walk.choose?.(HARNESS_PORTION));
+        }
       }
       if (!plan.orbit && stable.orbitYaw() !== 0) stable.setOrbit(0);
       orbitDone = !plan.orbit;

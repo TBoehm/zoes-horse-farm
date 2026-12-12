@@ -27,6 +27,7 @@ import {
   VEIL_S,
   bodyCentre,
   dryWalkPlan,
+  feedWalkPlan,
   moveInPlan,
   outdoorTestPlan,
   rideLeadPlan,
@@ -224,7 +225,7 @@ function rig({
   start = aisleShot(STABLE_LAYOUT, box),
   led = false,
 } = {}) {
-  const horses = new Map([[box, { size, setTack: vi.fn(), setLook: vi.fn() }]]);
+  const horses = new Map([[box, { size, setTack: vi.fn(), setLook: vi.fn(), emote: vi.fn() }]]);
   const clock = { s: 0 };
   const log = [];
   const note =
@@ -261,6 +262,8 @@ function rig({
           halter: vi.fn(note('halter')),
           rope: vi.fn(note('rope')),
           outdoors: vi.fn(note('outdoors')),
+          portion: vi.fn(note('portion')),
+          eat: vi.fn(note('eat')),
         }
       : {}),
   };
@@ -1551,6 +1554,139 @@ describe('rideLead, the lead to the gate (STA-030, rules 38 and 39)', () => {
     r.seq.play('rideLead', 3);
     while (!r.seq.state.arrived) r.step();
     expect(r.calls('outdoors').map((c) => c.args[0])).toEqual([true]);
+  });
+});
+
+describe('feedWalk, the way to the feeding place (STA-032b, rule 46)', () => {
+  const feed = (box = 3, size = 'horse') =>
+    rig({ led: true, box, size, start: closeShot(STABLE_LAYOUT, box, size, TEST_RECTS[1]) });
+  const arrive = (r) => {
+    let took = 0;
+    while (r.seq.state?.phase !== 'choice' && took < 40) {
+      r.step();
+      took += FRAME;
+    }
+    return took;
+  };
+
+  it('walks to the trough in the time of the plan, for every box, horse and pony, and waits there', () => {
+    for (const size of ['horse', 'pony']) {
+      for (let box = 1; box <= 8; box += 1) {
+        const r = feed(box, size);
+        const arrived = vi.fn();
+        r.seq.play('feedWalk', box).onArrive(arrived);
+        const took = arrive(r);
+        const plan = feedWalkPlan(box, size);
+        expect(Math.abs(took - plan.stand.t0), `${size} box ${box}`).toBeLessThanOrEqual(
+          FRAME + 1e-9,
+        );
+        expect(arrived).toHaveBeenCalledTimes(1);
+      }
+    }
+  });
+
+  it('stops the clock at the trough until a kind is chosen: nothing moves, the camera stays outdoors', () => {
+    const r = feed();
+    r.seq.play('feedWalk', 3);
+    arrive(r);
+    const s0 = r.seq.state.s;
+    for (let i = 0; i < 300; i += 1) r.step();
+    expect(r.seq.state.s).toBe(s0);
+    expect(r.seq.state.phase).toBe('choice');
+    const poses = r
+      .calls('lead')
+      .slice(-60)
+      .map((c) => JSON.stringify(c.args[1]));
+    expect(new Set(poses).size).toBe(1);
+    expect(r.calls('portion')).toHaveLength(0);
+    expect(r.calls('outdoors').at(-1).args).toEqual([true]);
+    expect(r.calls('camera').at(-1).args[0].position.x).toBeLessThan(0);
+  });
+
+  it('ignores a choice before the trough, an unknown kind and a second choice', () => {
+    const r = feed();
+    const handle = r.seq.play('feedWalk', 3);
+    expect(handle.choose('oats')).toBe(false);
+    arrive(r);
+    expect(handle.choose('carrot')).toBe(false);
+    expect(handle.choose(undefined)).toBe(false);
+    expect(handle.choose('pellets')).toBe(true);
+    expect(handle.choose('oats')).toBe(false);
+    expect(r.calls('portion').map((c) => c.args[0])).toEqual(['pellets']);
+  });
+
+  it('puts the portion in the trough, lets the horse eat for the eating time, then snorts and goes back', async () => {
+    const r = feed(2);
+    const handle = r.seq.play('feedWalk', 2);
+    const eaten = vi.fn();
+    handle.onEaten(eaten);
+    arrive(r);
+    handle.choose('muesli');
+    expect(r.seq.state.phase).toBe('eat');
+    expect(r.calls('portion').map((c) => c.args[0])).toEqual(['muesli']);
+    expect(r.calls('eat').at(-1).args).toEqual([2, true, TUNING.stable.feedWalk.eatS]);
+    const start = r.clock.s;
+    while (r.seq.state?.phase === 'eat') r.step();
+    expect(r.clock.s - start).toBeGreaterThanOrEqual(TUNING.stable.feedWalk.eatS - FRAME);
+    expect(r.clock.s - start).toBeLessThanOrEqual(TUNING.stable.feedWalk.eatS + 2 * FRAME);
+    expect(eaten).toHaveBeenCalledTimes(1);
+    expect(r.calls('portion').at(-1).args).toEqual([null]);
+    expect(r.calls('eat').at(-1).args).toEqual([2, false, 0]);
+    expect(r.horses.get(2).emote).toHaveBeenCalledWith('snort');
+    // then exactly one veil takes it to the door of the box
+    const veilsBefore = r.calls('veil').filter((c) => c.args[0] >= 0.99).length;
+    r.runOut();
+    const veilsAfter = r.calls('veil').filter((c) => c.args[0] >= 0.99).length;
+    expect(veilsAfter - veilsBefore).toBeGreaterThanOrEqual(1);
+    await expect(handle.done).resolves.toEqual({ cancelled: false });
+    expect(r.calls('lead').at(-1).args).toEqual([2, null]);
+    // she walks out of the picture after the end, as after the dry walk
+    for (let i = 0; i < 240; i += 1) r.step();
+    expect(r.calls('leader').at(-1).args).toEqual([null]);
+    expect(r.seq.playing).toBe(false);
+  });
+
+  it('ends in the box at once when it is cancelled at any moment, with nothing left in the trough', async () => {
+    const plan = feedWalkPlan(3, 'horse');
+    const total = plan.duration + 2;
+    for (let at = 0; at < total; at += 1.1) {
+      const r = feed(3);
+      const handle = r.seq.play('feedWalk', 3);
+      let t = 0;
+      let chose = false;
+      while (t < at) {
+        r.step();
+        t += FRAME;
+        if (!chose && r.seq.state?.phase === 'choice' && at > plan.stand.t0 + 1) {
+          handle.choose('oats');
+          chose = true;
+        }
+        if (!r.seq.playing) break;
+      }
+      if (r.seq.playing) {
+        handle.cancel();
+        await expect(handle.done).resolves.toEqual({ cancelled: true });
+        expect(r.calls('lead').at(-1).args).toEqual([3, null]);
+        expect(r.calls('leader').at(-1).args).toEqual([null]);
+        expect(r.calls('rope').at(-1).args).toEqual([false]);
+        expect(r.calls('outdoors').at(-1)?.args ?? [false]).toEqual([false]);
+        const portions = r.calls('portion');
+        if (portions.length > 0) expect(portions.at(-1).args).toEqual([null]);
+        const eats = r.calls('eat');
+        if (eats.length > 0) expect(eats.at(-1).args[1]).toBe(false);
+      }
+      expect(r.seq.playing, `at ${at}`).toBe(false);
+    }
+  });
+
+  it('settle ends it like a cancel, also while it waits at the trough', async () => {
+    const r = feed();
+    const handle = r.seq.play('feedWalk', 3);
+    arrive(r);
+    r.seq.settle();
+    await expect(handle.done).resolves.toEqual({ cancelled: true });
+    expect(r.calls('lead').at(-1).args).toEqual([3, null]);
+    expect(r.seq.playing).toBe(false);
   });
 });
 

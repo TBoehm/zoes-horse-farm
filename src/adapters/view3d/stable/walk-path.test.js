@@ -11,7 +11,16 @@ import { decorParts, frontDecorParts } from './decor-plan.js';
 import { outdoorSolids } from './outdoor-plan.js';
 import { HORSE_EXTENTS } from './stable-camera.js';
 import { TRANSITION_S } from './stable-scene.js';
-import { LEAD_FREE, STABLE_LAYOUT, YARD, boxLayout, horsePlace, stableParts } from './layout.js';
+import {
+  FEED_STAND,
+  LEAD_FREE,
+  STABLE_LAYOUT,
+  YARD,
+  boxLayout,
+  feedStandPlace,
+  horsePlace,
+  stableParts,
+} from './layout.js';
 import { leaderPlace } from './lead-figure.js';
 import {
   ARC_M,
@@ -26,6 +35,7 @@ import {
   bodyCentre,
   dryWalkHasAisleCut,
   dryWalkPlan,
+  feedWalkPlan,
   moveInPlan,
   normalizeAngle,
   pivotBehind,
@@ -42,7 +52,12 @@ beforeAll(() => installFakeCanvas());
 const SIZES = ['horse', 'pony'];
 const BOXES = [1, 4, 5, 8];
 const FRAME = 1 / 60;
-const PLANS = Object.freeze({ dryWalk: dryWalkPlan, wash: washPlan, moveIn: moveInPlan });
+const PLANS = Object.freeze({
+  dryWalk: dryWalkPlan,
+  wash: washPlan,
+  moveIn: moveInPlan,
+  feedWalk: feedWalkPlan,
+});
 const angleGap = (a, b) => Math.abs(normalizeAngle(a - b));
 
 /** Times of a plan that are not under a veil (the pose jumps there). */
@@ -572,20 +587,33 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
       // collected first and asserted once: one expect per point and part made the test too slow for
       // the CI runner
       const collisions = [];
-      for (const box of ALL_BOXES) {
-        const plan = dryWalkPlan(box, size);
+      // the last second of the way: the head already comes over the rim, as the pose at the manger does
+      const APPROACH_S = 1;
+      const headFrom = Math.max(...rim.map(([, lz]) => lz)) - 0.5;
+      const plans = ALL_BOXES.flatMap((box) => [
+        ['dry', box, dryWalkPlan(box, size)],
+        ['feed', box, feedWalkPlan(box, size)],
+      ]);
+      for (const [kind, box, plan] of plans) {
         for (let t = 0; t <= plan.duration; t += 0.1) {
           if (!outsideVeils(plan, t)) continue;
+          // at the feeding place the horse's head is over the trough while it eats (STA-032b)
+          const eating = kind === 'feed' && t >= plan.stand.t0 - APPROACH_S && t <= plan.stand.t1;
           const s = sampleWalk(plan, t);
           const points = rim.map(([lx, lz]) => ({
             x: s.x + lx * Math.cos(s.heading) + lz * Math.sin(s.heading),
             z: s.z - lx * Math.sin(s.heading) + lz * Math.cos(s.heading),
+            // only the front row of the hull (the head) may reach over the rim of the trough
+            head: lz > headFrom,
           }));
           points.push({ ...leaderPlace(s, size), r: 0.3 });
           for (const point of points) {
             if (point.x > -0.2) continue; // in the entrance and the aisle: the tests of the stable
             for (const part of solids) {
-              if (hits(part, point)) collisions.push(`box ${box} t ${t.toFixed(1)} ${part.name}`);
+              if (eating && point.head && /^feed\.trough/.test(part.name)) continue;
+              if (hits(part, point)) {
+                collisions.push(`${kind} box ${box} t ${t.toFixed(1)} ${part.name}`);
+              }
             }
           }
         }
@@ -782,6 +810,128 @@ describe('the lead to the gate of the arena (STA-030, rules 38 and 39)', () => {
           before = s;
         }
         expect(bad).toEqual([]);
+      }
+    }
+  });
+});
+
+describe('the way to the feeding place (STA-032b, rule 46)', () => {
+  const ALL_BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+  const onGround = (p) =>
+    LEAD_FREE.rects.some((r) => p.x >= r.x0 && p.x <= r.x1 && p.z >= r.z0 && p.z <= r.z1) ||
+    LEAD_FREE.rings.some((r) => {
+      const d = Math.hypot(p.x - r.x, p.z - r.z);
+      return d >= r.r0 && d <= r.r1;
+    });
+
+  it('takes 8 to 15 seconds to the trough in every one of the 16 cases, at walking pace', () => {
+    const { outMinS, outMaxS, outS } = TUNING.stable.feedWalk;
+    let cases = 0;
+    for (const size of SIZES) {
+      for (const box of ALL_BOXES) {
+        const plan = feedWalkPlan(box, size);
+        cases += 1;
+        expect(plan.stand.t0, `${size} box ${box}`).toBeGreaterThanOrEqual(outMinS);
+        expect(plan.stand.t0, `${size} box ${box}`).toBeLessThanOrEqual(outMaxS);
+        // close to the guide value (within a few seconds), not just inside the window
+        expect(Math.abs(plan.stand.t0 - outS), `${size} box ${box}`).toBeLessThan(3);
+        expect(plan.speedMax, `${size} box ${box}`).toBeLessThanOrEqual(
+          size === 'pony' ? 1.4 : 1.5,
+        );
+      }
+    }
+    expect(cases).toBe(16);
+  });
+
+  it('stands at the feeding place for the eating time, at rest, facing the trough', () => {
+    for (const size of SIZES) {
+      const place = feedStandPlace(size);
+      for (const box of ALL_BOXES) {
+        const plan = feedWalkPlan(box, size);
+        expect(plan.stand.t1 - plan.stand.t0, `${size} box ${box}`).toBeCloseTo(
+          TUNING.stable.feedWalk.eatS,
+          9,
+        );
+        for (const t of [
+          plan.stand.t0,
+          (plan.stand.t0 + plan.stand.t1) / 2,
+          plan.stand.t1 - 0.01,
+        ]) {
+          const s = sampleWalk(plan, t);
+          expect(s.x, `${size} box ${box}`).toBeCloseTo(place.x, 6);
+          expect(s.z, `${size} box ${box}`).toBeCloseTo(place.z, 6);
+          expect(s.heading, `${size} box ${box}`).toBeCloseTo(0, 6);
+          expect(s.speed).toBe(0);
+          expect(s.gait).toBe('halt');
+        }
+      }
+    }
+  });
+
+  it('lets the trough lie in front of the horse as the manger of a box does', () => {
+    for (const size of SIZES) {
+      const place = feedStandPlace(size);
+      const manger = boxLayout(3).manger.center;
+      const horse = horsePlace(3, size);
+      // the horse of a box faces -X; the manger is `ahead` in front of its origin
+      const ahead = horse.x - manger.x;
+      expect(FEED_STAND.trough.z - place.z).toBeCloseTo(ahead, 9);
+      expect(FEED_STAND.trough.rim).toBe(manger.y);
+    }
+  });
+
+  it('has the veil in the aisle from box 2 and exactly one veil for the way back', () => {
+    for (const size of SIZES) {
+      for (const box of ALL_BOXES) {
+        const plan = feedWalkPlan(box, size);
+        expect(plan.cuts, `${size} box ${box}`).toHaveLength(dryWalkHasAisleCut(box) ? 2 : 1);
+        const back = plan.cuts.filter((c) => c.from >= plan.stand.t1 - 1e-9);
+        expect(back, `${size} box ${box}`).toHaveLength(1);
+        // no veil outdoors: the way there is one piece from the entrance to the trough
+        for (const cut of plan.cuts.filter((c) => c.from < plan.stand.t0)) {
+          expect(sampleWalk(plan, cut.from).x, `${size} box ${box}`).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('goes into the box at the end and stands at its place', () => {
+    for (const size of SIZES) {
+      for (const box of ALL_BOXES) {
+        const plan = feedWalkPlan(box, size);
+        const end = sampleWalk(plan, plan.duration);
+        const place = horsePlace(box, size);
+        expect(end.x, `${size} box ${box}`).toBeCloseTo(place.x, 3);
+        expect(end.z, `${size} box ${box}`).toBeCloseTo(place.z, 3);
+        expect(angleGap(end.heading, place.heading), `${size} box ${box}`).toBeLessThan(0.01);
+      }
+    }
+  });
+
+  it('turns to the left, towards the leader, and keeps horse and leader on the free ground outdoors', () => {
+    for (const size of SIZES) {
+      for (const box of ALL_BOXES) {
+        const plan = feedWalkPlan(box, size);
+        let turned = 0;
+        let before = null;
+        const off = [];
+        for (let t = 0; t <= plan.stand.t1; t += 0.05) {
+          const s = sampleWalk(plan, t);
+          if (before && outsideVeils(plan, t) && outsideVeils(plan, before.t)) {
+            const d = normalizeAngle(s.heading - before.heading);
+            if (s.x < -0.5 && before.x < -0.5) turned += d;
+          }
+          before = { t, heading: s.heading, x: s.x };
+          const c = bodyCentre(s, size);
+          if (c.x > -0.2 || !outsideVeils(plan, t)) continue;
+          for (const p of [c, leaderPlace(s, size)]) {
+            if (!onGround(p))
+              off.push(`${size} box ${box} t ${t.toFixed(2)} ${p.x.toFixed(2)} ${p.z.toFixed(2)}`);
+          }
+        }
+        // one quarter turn outdoors, to the left (positive)
+        expect(turned, `${size} box ${box}`).toBeCloseTo(Math.PI / 2, 1);
+        expect(off).toEqual([]);
       }
     }
   });

@@ -7,6 +7,7 @@
 // stays focusable and on its place, but never calls its onTap (WCAG 1.4.1: more than colour).
 import { neighbourBox } from '../../../../domain/stable/boxes.js';
 import { h } from '../../dom.js';
+import { boostIcon } from '../../boost-icon.js';
 import { fitLabels } from '../../fit-text.js';
 import { t } from '../../i18n.js';
 import { ACTION_IDS } from './stable-layout.js';
@@ -108,7 +109,8 @@ export function hudPlan({ state, occupied, available = {} }) {
       name: true,
       needs: true,
       helpPlace: false,
-      strip: !running,
+      // at the trough of the feeding place the strip holds the three kinds of concentrate feed
+      strip: !running || (state.run === 'feedWalk' && state.feed === 'choice'),
     };
   }
   const only = { occupiedOnly: true };
@@ -347,7 +349,7 @@ export function createStableHud({ root, onBack, onArrow, onAction, onOrbit = () 
     registry,
     slots,
     fps: fpsEl,
-    render({ state, occupied, available, layout, name = '', open = [] }) {
+    render({ state, occupied, available, layout, name = '', open = [], boost = false }) {
       const plan = hudPlan({ state, occupied, available });
       const shown = new Set(plan.buttons.map((b) => b.id));
       for (const def of plan.buttons) {
@@ -360,7 +362,10 @@ export function createStableHud({ root, onBack, onArrow, onAction, onOrbit = () 
       }
       for (const [id, entry] of buttons) entry.el.hidden = !shown.has(id);
       nameEl.hidden = !plan.name;
-      nameEl.textContent = plan.name ? name : '';
+      // the symbol of the concentrate feed stands beside the name; it is no need (STA-032b)
+      nameEl.replaceChildren(
+        ...(plan.name ? [name, ...(boost ? [boostIcon(h, t('boost.label'))] : [])] : []),
+      );
       needsEl.hidden = !plan.needs;
       needsEl.replaceChildren(
         ...(plan.needs

@@ -11,14 +11,14 @@
 //   setRoster(boxes, { animate })         StableView.boxes → horses, box states and supplies
 //   setFocus(box, 'aisle' | 'close', { viewRect, immediate, cameraSize })
 //   onSettled(fn) → off                   horse(box)        anchors(box)       project(point)
-//   play(kind, box, opts) → { done, cancel() }   'saddleUp' ({ bridle: false }) | 'halterOn' | 'dryWalk' | 'wash' (onJet) | 'moveIn'
+//   play(kind, box, opts) → { done, cancel() }   'saddleUp' ({ bridle: false }) | 'halterOn' | 'dryWalk' | 'wash' (onJet) | 'moveIn' | 'feedWalk' (STA-032b: onArrive, choose(kind), onEaten)
 //                                              | 'rideLead' (skip(); done: { cancelled, arrived })
 // Hits (STA-014a/b; pick-math.js, hit-volumes.js):
 //   pick(ray, filter, { box, tool, open })  'box' or 'spot' | 'pet' | 'horse' | 'mouth' | 'trough' | 'bedding'
 //   spotPoints(box)                       { [spot]: point | null }        rayAt(x, y)
 // Walking round the horse (STA-031; orbit-cut.js): setOrbit(yaw, { animate }) → bool, orbitYaw(), orbitSpots(box);
 //   debugState().orbit = { yaw, cut, hiddenHorses }
-// Test hooks: debugState({ bounds }) (assets, camera, run, horses, boxes).
+// Test hooks: debugState({ bounds }) (assets, camera, run, portion, horses, boxes).
 // Decoration and textures (STA-025a/b): decor-plan.js, `assets` ({ level, textures, failed }) and
 // `rng` (the seeded generator of the scene, see SCENES.stable).
 import * as THREE from 'three';
@@ -269,6 +269,15 @@ export function createStableScene(
   // the yard in front of the entrance (STA-028): one mesh of its own, rebuilt with the level
   const outdoorMesh = named('stable-outdoor', buildOutdoorGeometry(level), materials.lamps);
   scene.add(outdoorMesh);
+  // the feed that lies in the trough of the feeding place (STA-032b): another geometry of the same mesh
+  let portion = null;
+  function setPortion(kind) {
+    if (kind === portion) return;
+    portion = kind;
+    const old = outdoorMesh.geometry;
+    outdoorMesh.geometry = buildOutdoorGeometry(level, portion);
+    release(old);
+  }
 
   const fronts = createFrontSet(materials);
   const fittings = createFittings(materials, rng);
@@ -306,6 +315,8 @@ export function createStableScene(
       ropeOn = on;
       if (!on) rope.setVisible(false);
     },
+    portion: (kind) => setPortion(kind),
+    eat: (box, on, seconds) => horses.setEating(box, on, seconds),
     outdoors: (on) => horses.showOnly(on ? (sequences.state?.box ?? null) : null),
     lead: (box, walk) => horses.lead(box, walk),
     admit: (box, appearance) => horses.admit(box, appearance),
@@ -524,7 +535,7 @@ export function createStableScene(
     level = next;
     buildParts();
     const oldOutdoor = outdoorMesh.geometry;
-    outdoorMesh.geometry = buildOutdoorGeometry(level);
+    outdoorMesh.geometry = buildOutdoorGeometry(level, portion);
     release(oldOutdoor);
     // what the new plan names stays (in its old edge until the answer), new ids start as stand-ins
     const kept = {};
@@ -863,6 +874,8 @@ export function createStableScene(
         lead: leadPoints(),
         runPlaying: sequences.playing,
         run: sequences.state,
+        // the kind of concentrate feed shown in the trough of the feeding place, or null
+        portion,
         horses: Object.fromEntries(
           horses.boxes().map((box) => [box, horses.debug(box, { bounds })]),
         ),

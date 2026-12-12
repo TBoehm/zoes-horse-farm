@@ -83,7 +83,7 @@ describe('REACTIONS and EXTRAS', () => {
   });
 
   it('lists the three extras, frozen', () => {
-    expect(EXTRAS).toEqual(['oats', 'carrot', 'apple']);
+    expect(EXTRAS).toEqual(['treat', 'carrot', 'apple']);
     expect(Object.isFrozen(EXTRAS)).toBe(true);
   });
 });
@@ -185,7 +185,7 @@ describe('feed', () => {
   it('honours extrasLimit 2', () => {
     const tuning = { extrasLimit: 2, strokesPerSpot: 3 };
     let h = calm();
-    h = feed(h, 'oats', tuning).horse;
+    h = feed(h, 'treat', tuning).horse;
     h = feed(h, 'carrot', tuning).horse;
     const third = feed(h, 'apple', tuning);
     expect(third.reaction).toBe('full');
@@ -196,7 +196,7 @@ describe('feed', () => {
     const run = (start) => {
       let h = start;
       const out = [];
-      for (const food of ['oats', 'hay', 'carrot', 'apple', 'oats']) {
+      for (const food of ['treat', 'hay', 'carrot', 'apple', 'treat']) {
         const r = feed(h, food);
         h = r.horse;
         out.push([r.reaction, h.extrasGiven]);
@@ -667,7 +667,7 @@ describe('actions on a horse without open needs', () => {
     for (const [label, act] of ACTIONS) expect(act(full).horse.extrasGiven, label).toBe(3);
     const nextRound = applyRideNeeds(full);
     expect(nextRound.extrasGiven).toBe(0);
-    expect(feed(nextRound, 'oats').reaction).toBe('eats');
+    expect(feed(nextRound, 'treat').reaction).toBe('eats');
   });
 });
 

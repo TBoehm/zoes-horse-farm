@@ -66,7 +66,7 @@ describe('pickQuery', () => {
     expect(pickQuery(close('hand'), { horse })).toEqual({ filter: 'pet' });
   });
 
-  it.each(['hay', 'oats', 'carrot', 'apple'])('food %s: dragged mouth, tapped horse', (item) => {
+  it.each(['hay', 'treat', 'carrot', 'apple'])('food %s: dragged mouth, tapped horse', (item) => {
     expect(pickQuery(close(item), { dragged: true })).toEqual({ filter: 'mouth' });
     expect(pickQuery(close(item), { dragged: false })).toEqual({ filter: 'horse' });
   });

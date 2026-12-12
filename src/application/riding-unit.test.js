@@ -349,3 +349,138 @@ describe('without a ride', () => {
     expect(() => createRidingUnit({ store: fakeStore() })).not.toThrow();
   });
 });
+
+describe('concentrate feed (R46, R47)', () => {
+  const boostedStore = (extra = {}) => {
+    const store = twoHorses(extra);
+    store.data.stable.horses[1].boost = true;
+    return store;
+  };
+
+  it('is used up and saved when the unit starts, and the unit reports it until its end', () => {
+    const store = boostedStore();
+    const unit = createRidingUnit({ store });
+    expect(unit.boosted).toBe(false);
+    unit.onScreen('ride');
+    expect(unit.boosted).toBe(true);
+    expect(horseOf(store).boost).toBe(false);
+    rideFor(unit, MIN + 5);
+    unit.courseFinished();
+    expect(unit.boosted).toBe(true);
+  });
+
+  it.each(['courseSelect', 'prestart', 'results', 'ride'])(
+    'stays through the screen "%s" inside the unit ("again", "next course", "to the selection")',
+    (name) => {
+      const store = boostedStore();
+      const unit = ride(store);
+      unit.onScreen(name);
+      expect(unit.boosted).toBe(true);
+      expect(unit.active).toBe(true);
+    },
+  );
+
+  it.each(['menu', 'stable'])('ends with the screen "%s": the next unit has none', (name) => {
+    const store = boostedStore();
+    const unit = ride(store);
+    unit.onScreen(name);
+    expect(unit.boosted).toBe(false);
+    unit.onScreen('ride');
+    expect(unit.boosted).toBe(false);
+  });
+
+  it('start() begins the unit like the riding screen and a later screen event changes nothing', () => {
+    const store = boostedStore();
+    const unit = createRidingUnit({ store });
+    unit.start();
+    expect(unit).toMatchObject({ active: true, box: 1, boosted: true });
+    unit.onScreen('ride');
+    unit.start();
+    expect(unit).toMatchObject({ active: true, box: 1, boosted: true });
+    expect(horseOf(store).boost).toBe(false);
+  });
+
+  it('works the same when the ride starts from the main menu (parcours or free mode)', () => {
+    const store = boostedStore();
+    const unit = createRidingUnit({ store });
+    for (const name of ['menu', 'courseSelect', 'prestart']) unit.onScreen(name);
+    expect(horseOf(store).boost).toBe(true);
+    unit.start();
+    expect(unit.boosted).toBe(true);
+    expect(horseOf(store).boost).toBe(false);
+  });
+
+  it('nothing is used up without riding: menu, stable and course screens leave it', () => {
+    const store = boostedStore();
+    const unit = createRidingUnit({ store });
+    for (const name of ['menu', 'courseSelect', 'prestart', 'results', 'stable', null]) {
+      unit.onScreen(name);
+    }
+    expect(horseOf(store).boost).toBe(true);
+    expect(unit.boosted).toBe(false);
+  });
+
+  it('stays unused through any amount of time without a unit', () => {
+    const store = boostedStore();
+    const unit = createRidingUnit({ store });
+    rideFor(unit, 3600);
+    expect(horseOf(store).boost).toBe(true);
+  });
+
+  it('closing the app in the unit: it is used up at the next opening; closing before: still there', () => {
+    const store = boostedStore();
+    ride(store);
+    // a new service on the saved state, like after a reload
+    const reopened = createRidingUnit({ store });
+    expect(horseOf(store).boost).toBe(false);
+    expect(reopened.boosted).toBe(false);
+    reopened.onScreen('ride');
+    expect(reopened.boosted).toBe(false);
+
+    const other = boostedStore();
+    createRidingUnit({ store: other });
+    expect(horseOf(other).boost).toBe(true);
+    const unit = ride(other);
+    expect(unit.boosted).toBe(true);
+  });
+
+  it('riding another horse does not use up the feed of the horse that stays in its box', () => {
+    const store = twoHorses({ selectedBox: 3 });
+    store.data.stable.horses[1].boost = true;
+    const unit = ride(store);
+    expect(unit.boosted).toBe(false);
+    expect(horseOf(store, 1).boost).toBe(true);
+  });
+
+  it('a horse without the feed rides without it and nothing else changes', () => {
+    const store = twoHorses();
+    const unit = ride(store);
+    expect(unit.boosted).toBe(false);
+    expect(horseOf(store).boost).toBe(false);
+  });
+
+  it('announces it once per unit', () => {
+    const store = boostedStore();
+    const unit = ride(store);
+    expect(unit.takeAnnouncement()).toBe(true);
+    expect(unit.takeAnnouncement()).toBe(false);
+    unit.onScreen('results');
+    unit.onScreen('ride');
+    expect(unit.takeAnnouncement()).toBe(false);
+  });
+
+  it('announces nothing without the feed or without a unit', () => {
+    expect(createRidingUnit({ store: boostedStore() }).takeAnnouncement()).toBe(false);
+    expect(ride(twoHorses()).takeAnnouncement()).toBe(false);
+  });
+
+  it('the next unit with a new portion announces again', () => {
+    const store = boostedStore();
+    const unit = ride(store);
+    unit.takeAnnouncement();
+    unit.onScreen('menu');
+    store.data.stable.horses[1].boost = true;
+    unit.onScreen('ride');
+    expect(unit.takeAnnouncement()).toBe(true);
+  });
+});

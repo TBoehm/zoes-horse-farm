@@ -179,6 +179,35 @@
   pointer-events: none;
 }
 
+.stable-name .boost-icon {
+  width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* STA-032b: the sentence at the trough sits in the free lower part of the strip, under the three
+   buttons of the kinds (they fill the first row or the first rows; the strip is made for six) */
+.stable-feed-hint {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--c-ink);
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  background: rgba(255, 251, 243, 0.92);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
 .stable-needs {
   position: absolute;
   display: flex;
@@ -508,7 +537,7 @@
 }
 
 /* suggested: a triangle mark at the top middle and a double outline (never dashed: that is the
-   greyed-out look); done: a round tick mark at the top right; the triangle and the tick lie inside the button, the
+   greyed-out look); done: a round tick mark at the top right (in the strips of Pflegen and Füttern); the triangle and the tick lie inside the button, the
    double outline sits just outside it */
 .stable-slot-strip[data-selection='groom'] > .stable-btn[data-suggested='true'] {
   outline: 4px double var(--c-brand);
@@ -534,7 +563,8 @@
   border-top: 9px solid var(--c-brand);
 }
 
-.stable-slot-strip[data-selection='groom'] > .stable-btn[data-done='true']::after {
+.stable-slot-strip:is([data-selection='groom'], [data-selection='feed'])
+  > .stable-btn[data-done='true']::after {
   content: '';
   position: absolute;
   top: 1px;
@@ -547,7 +577,8 @@
   border-radius: 50%;
 }
 
-.stable-slot-strip[data-selection='groom'] > .stable-btn[data-done='true']::before {
+.stable-slot-strip:is([data-selection='groom'], [data-selection='feed'])
+  > .stable-btn[data-done='true']::before {
   content: '';
   position: absolute;
   z-index: 1;

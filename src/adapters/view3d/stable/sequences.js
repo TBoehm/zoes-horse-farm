@@ -15,14 +15,19 @@
 //                                     exit are part of it, see lead-run.js)
 //                                   halter(box, t 0..1)               the halter of the horse of the box
 //                                   rope(on)                          the lead rope between her hand and the halter
+//                                   portion(kind | null)              the feed in the trough of the feeding place (STA-032b)
+//                                   eat(box, on, seconds)             the led horse eats (head to the trough, chewing)
 //                                   outdoors(on)                      the horse is outside the aisle
 //                                   doorSeconds                       the time the door takes to close
 //     .play(kind, box, opts)        'saddleUp' (opts.bridle false: saddle only, STA-030) | 'halterOn' |
 //                                   'dryWalk' | 'wash' | 'moveIn' (opts.appearance) |
 //                                   'rideLead' (STA-030: to the gate; the halter is on; she and the horse stay
 //                                   there, the run lasts until cancel, settle or the next run) |
+//                                   'feedWalk' (STA-032b: to the feeding place, stops there until choose(kind),
+//                                   then eats, then back into the box) |
 //                                   'leadYard' (the test route outdoors, test page only)
 //                                   → { done: Promise<{ cancelled }>, cancel(), onJet(fn) (wash),
+//                                       onArrive(fn), choose(kind), onEaten(fn) (feedWalk),
 //                                       skip() (rideLead: arrives at once; done: { cancelled, arrived }) }
 //     .update(dt)                   advances the running sequence and dries the wet horses
 //     .playing / .state             a sequence runs / { kind, box, s, seconds, jet, veil } or null
@@ -34,6 +39,7 @@ import { clamp } from '../../../shared/math.js';
 import { TACK_FADE } from '../horse/care-look.js';
 import { COATS, MARKINGS, SIZES } from '../../../domain/horse/appearance.js';
 import { STABLE_LAYOUT, checkBox } from './layout.js';
+import { PORTIONS } from './outdoor-plan.js';
 import { JET_EMIT_S, JET_TRAVEL_S } from './particles.js';
 import { leaderTrack } from './lead-figure.js';
 import { leadRun } from './lead-run.js';
@@ -49,6 +55,7 @@ import {
   VEIL_S,
   bodyCentre,
   dryWalkPlan,
+  feedWalkPlan,
   moveInPlan,
   outdoorTestPlan,
   rideLeadPlan,
@@ -93,7 +100,7 @@ const JET_BACK_M = Object.freeze([0.3, 1.5]);
 const JET_HEIGHT_M = 1.1;
 const JET_SIDE_M = 0.3;
 // 'leadYard' is the test route outdoors (the round and the way to the gate) of the test page (STA-028)
-const WALKS = Object.freeze(['dryWalk', 'wash', 'moveIn', 'leadYard', 'rideLead']);
+const WALKS = Object.freeze(['dryWalk', 'wash', 'moveIn', 'leadYard', 'rideLead', 'feedWalk']);
 /** The runs that only show a piece of gear (no way): the horse stays where it is. */
 const TACK_KINDS = Object.freeze(['saddleUp', 'halterOn']);
 const YARD_TAIL_S = 0.6; // the halter comes off after the last step of the route
@@ -164,6 +171,8 @@ export function createSequences({
   leader = null,
   halter = noop,
   rope = noop,
+  portion = noop,
+  eat = noop,
   outdoors = noop,
   camera = NO_CAMERA,
   doorSeconds = 0.8,
@@ -355,9 +364,66 @@ export function createSequences({
     }
   }
 
+  /** The feed leaves the trough and the horse stops eating (the end of the eating, a cancel, the end of the walk). */
+  function stopEating(r) {
+    if (r.portioned) {
+      r.portioned = false;
+      portion(null);
+    }
+    if (r.eating) {
+      r.eating = false;
+      eat(r.box, false, 0);
+    }
+  }
+
+  /** The tap on a kind of feed (the walk waits for it): the portion lies in the trough and the horse eats. */
+  function choose(r, kind) {
+    if (run !== r || r.phase !== 'choice' || !PORTIONS.includes(kind)) return false;
+    r.phase = 'eat';
+    r.portioned = true;
+    portion(kind);
+    r.eating = true;
+    eat(r.box, true, r.plan.stand.t1 - r.plan.stand.t0);
+    return true;
+  }
+
+  const emitFeed = (r, what) => {
+    for (const fn of [...r.feedListeners[what]]) fn();
+  };
+
+  /** One step of the walk to the feeding place: the clock stops at the trough until the choice, then runs on. */
+  function stepFeedWalk(r, dt) {
+    r.t += dt;
+    if (r.phase === 'choice') {
+      frame(r, dt);
+      return;
+    }
+    r.s += dt;
+    const { stand } = r.plan;
+    if (r.phase === 'out' && r.s >= stand.t0) {
+      r.s = stand.t0;
+      r.phase = 'choice';
+      frame(r, dt);
+      emitFeed(r, 'arrive');
+      return;
+    }
+    if (r.phase === 'eat' && r.s >= stand.t1) {
+      r.phase = 'back';
+      stopEating(r);
+      horse(r.box)?.emote?.('snort');
+      emitFeed(r, 'eaten');
+    }
+    if (r.s >= r.plan.duration) {
+      r.s = r.plan.duration;
+      frame(r, dt);
+      endWalk(r, false);
+    } else frame(r, dt);
+  }
+
   /** Ends a walk: at its place, door closed, jet and veil off, the camera on its goal. */
   function endWalk(r, cancelled) {
     const { box } = r;
+    if (r.kind === 'feedWalk') stopEating(r);
     lead(box, null);
     clearWater();
     veil(0);
@@ -405,7 +471,9 @@ export function createSequences({
           ? outdoorTestPlan(stable.size)
           : kind === 'rideLead'
             ? rideLeadPlan(box, stable.size)
-            : (kind === 'wash' ? washPlan : dryWalkPlan)(box, stable.size);
+            : kind === 'feedWalk'
+              ? feedWalkPlan(box, stable.size)
+              : (kind === 'wash' ? washPlan : dryWalkPlan)(box, stable.size);
     if (kind === 'moveIn') {
       admit?.(box, opts.appearance);
     }
@@ -479,6 +547,10 @@ export function createSequences({
       farStart,
       stays: kind === 'rideLead',
       arrived: false,
+      phase: kind === 'feedWalk' ? 'out' : null,
+      portioned: false,
+      eating: false,
+      feedListeners: { arrive: new Set(), eaten: new Set() },
       startBlendS: quick || farStart ? 0 : CAMERA_BLEND_S,
       endBlendS: quick || kind === 'rideLead' ? 0 : CAMERA_BLEND_S,
     };
@@ -496,6 +568,17 @@ export function createSequences({
       handle.skip = () => {
         if (run === r) arrive(r);
       };
+    }
+    if (kind === 'feedWalk') {
+      handle.onArrive = (fn) => {
+        r.feedListeners.arrive.add(fn);
+        return () => r.feedListeners.arrive.delete(fn);
+      };
+      handle.onEaten = (fn) => {
+        r.feedListeners.eaten.add(fn);
+        return () => r.feedListeners.eaten.delete(fn);
+      };
+      handle.choose = (feed) => choose(r, feed);
     }
     if (kind === 'wash') {
       handle.onJet = (fn) => {
@@ -529,6 +612,7 @@ export function createSequences({
             s: run.plan ? clamp(run.s, 0, run.plan.duration) : run.s,
             seconds: run.plan?.duration ?? run.seconds,
             arrived: run.arrived === true,
+            phase: run.phase ?? null,
             outdoors: run.outdoors === true,
             jet: run.jet === true,
             veil: run.veil ?? 0,
@@ -580,6 +664,10 @@ export function createSequences({
       dry(step);
       stepTail(step);
       if (!run) return;
+      if (run.kind === 'feedWalk') {
+        stepFeedWalk(run, step);
+        return;
+      }
       run.s += step;
       if (run.arrived) return;
       if (run.kind === 'rideLead' && run.s >= run.plan.duration) {

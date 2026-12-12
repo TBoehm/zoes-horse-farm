@@ -31,7 +31,7 @@ export const REACTIONS = Object.freeze([
 ]);
 
 /** Treats that satisfy no need; all share one limit per care round (R18). */
-export const EXTRAS = Object.freeze(['oats', 'carrot', 'apple']);
+export const EXTRAS = Object.freeze(['treat', 'carrot', 'apple']);
 
 const result = (horse, reaction, satisfied = null) => ({ horse, reaction, satisfied });
 const invalid = (horse) => result(horse, null);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tuningForBoost } from '../sim/boost-tuning.js';
 import { TUNING } from '../sim/tuning.js';
 import {
   allowedTime,
@@ -131,5 +132,21 @@ describe('Best result (glossary)', () => {
     };
     expect(isBetterResult(result, { faults: 4, timeCs: 3000 })).toBe(true);
     expect(isBetterResult({ faults: 4, timeCs: 3000 }, result)).toBe(false);
+  });
+});
+
+describe('allowed time with concentrate feed (R47, SRT-R34)', () => {
+  it('never reads the values of a riding unit: every course keeps its number', () => {
+    for (const course of COURSES) {
+      const speed = course.pace === 'trot' ? TUNING.speeds.trotMedium : TUNING.speeds.canterMedium;
+      expect(allowedTime(course)).toBe(allowedTime(course, speed));
+      expect(course.allowedTimeS).toBe(allowedTime(course, speed));
+    }
+  });
+
+  it('is computed from the plain TUNING only (no boost values leak in)', () => {
+    const before = COURSES.map((c) => c.allowedTimeS);
+    tuningForBoost();
+    expect(COURSES.map((c) => c.allowedTimeS)).toEqual(before);
   });
 });

@@ -72,6 +72,38 @@ const BODIES = {
     fill('M12 15 Q7 14 6 19 Q11 20 12 15 Z', GOLD),
     fill('M12 15 Q17 14 18 19 Q13 20 12 15 Z', GOLD),
   ],
+  // a treat: a round biscuit with a few dark crumbs (the extra "Leckerli"/"Treat", STA-032b)
+  treat: [
+    fill('M12 4 Q20 4 20 12 Q20 20 12 20 Q4 20 4 12 Q4 4 12 4 Z', SKIN, OUTLINE),
+    circle(9, 10, 1.1, WOOD),
+    circle(14.5, 9, 1, WOOD),
+    circle(12, 14.5, 1.2, WOOD),
+    circle(16, 14, 0.9, WOOD),
+  ],
+  // the three kinds of concentrate feed (STA-032b): oats are the panicle above, muesli a bowl with
+  // mixed bits, pellets a bowl with short dark cylinders
+  muesli: [
+    fill('M3 12 H21 Q20 20 12 20 Q4 20 3 12 Z', WOOD, OUTLINE),
+    circle(8, 10.5, 1.5, GOLD),
+    circle(12, 9.5, 1.6, ORANGE),
+    circle(16, 10.5, 1.5, GOLD),
+    circle(10, 7.5, 1.2, LEAF),
+    circle(14, 7.2, 1.2, STRAW),
+  ],
+  pellets: [
+    fill('M3 12 H21 Q20 20 12 20 Q4 20 3 12 Z', WOOD, OUTLINE),
+    `<ellipse cx="8" cy="10.5" rx="2" ry="1.2" fill="${WOOD_DARK}"/>`,
+    `<ellipse cx="12.5" cy="9.5" rx="2" ry="1.2" fill="${WOOD_DARK}"/>`,
+    `<ellipse cx="16.5" cy="10.5" rx="2" ry="1.2" fill="${WOOD_DARK}"/>`,
+    `<ellipse cx="10" cy="7.6" rx="2" ry="1.2" fill="${WOOD_DARK}"/>`,
+    `<ellipse cx="14.5" cy="7.3" rx="2" ry="1.2" fill="${WOOD_DARK}"/>`,
+  ],
+  // the feeding place (STA-032b): a roofed trough on two posts
+  feedStand: [
+    fill('M2 8 L12 3 L22 8 Z', WOOD, OUTLINE),
+    line('M5 8 V20 M19 8 V20'),
+    fill('M4 14 H20 L18.5 19 H5.5 Z', STRAW, OUTLINE),
+  ],
   carrot: [
     fill('M7 9 Q14 6 18 10 L6 20 Q4 14 7 9 Z', ORANGE),
     fill('M16 9 L19 4 L21 8 Z', GREEN),

@@ -1,10 +1,12 @@
 // Short toast for announcements without interrupting what the child does: an instantly awarded
-// badge (rule 49, `profile/badge-toast.js`) and "a new horse is moving in" (rule 26, STA-022b).
+// badge (rule 49, `profile/badge-toast.js`), "a new horse is moving in" (rule 26, STA-022b) and
+// "<name> is full of energy today" (concentrate feed, R47, STA-032a).
 // Small and at the bottom centre, so that it does not cover the course HUD (top left). In touch
 // mode it sits in the free gap between the joystick and the Gallop/Jump buttons instead; a screen
 // with its own free area (the stable) sets it with `setToastArea`.
 import { t } from './i18n.js';
 import { h } from './dom.js';
+import { boostIcon } from './boost-icon.js';
 
 const MAX_VISIBLE = 3;
 const MAX_VISIBLE_LOW_SCREEN = 1; // a phone: one toast at a time, it must not cover horse and rider
@@ -169,5 +171,14 @@ export function showNewHorseToast(layer) {
     id: 'newHorse',
     icon: newHorseIcon(h),
     text: t('stable.announce'),
+  });
+}
+
+/** "<Name> is full of energy today!" when the arena is entered with concentrate feed (R47). */
+export function showBoostToast(layer, name) {
+  return showAnnounceToast(layer, {
+    id: 'boost',
+    icon: boostIcon(h),
+    text: t('boost.announce', { name }),
   });
 }

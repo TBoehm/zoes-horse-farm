@@ -84,6 +84,21 @@
   letter-spacing: 0.04em;
 }
 
+/* Concentrate feed (R47): the symbol with the horse name, the last and smallest line of the HUD */
+.ride-boost {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.ride-boost .boost-icon {
+  width: 22px;
+  height: 22px;
+}
+
 .hud-chip.is-warning {
   background: #ffe1a8;
 }

@@ -22,12 +22,12 @@ function cleanBoxes(boxes) {
 /**
  * @param {object} store store port
  * @param {{ courseId: number, result: object, isNewBest: boolean, unlockedCourse: number|null,
- *   awarded?: string[], horseBox?: number, newHorses?: number[] }} finished the `finished`
- *   command params of the ride session
+ *   awarded?: string[], horseBox?: number, boosted?: boolean, newHorses?: number[] }} finished the
+ *   `finished` command params of the ride session
  */
 export function summarizeResult(
   store,
-  { courseId, result, isNewBest, unlockedCourse, awarded, horseBox, newHorses },
+  { courseId, result, isNewBest, unlockedCourse, awarded, horseBox, boosted, newHorses },
 ) {
   const f = result.faults;
   return {
@@ -52,6 +52,8 @@ export function summarizeResult(
       .map(({ id, nameKey }) => ({ id, nameKey })),
     nextCourse: nextCourse(store, courseId),
     horse: horseOfRide(store, horseBox),
+    // the ride had concentrate feed (R47): the results screen shows the line "with concentrate feed" (R48)
+    boosted: boosted === true,
     newHorses: cleanBoxes(newHorses),
   };
 }

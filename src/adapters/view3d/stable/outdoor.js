@@ -8,9 +8,12 @@
 import * as THREE from 'three';
 import { outdoorGeometry } from './outdoor-plan.js';
 
-/** The geometry of the yard on `level` (a new object each time; the caller releases it). */
-export function buildOutdoorGeometry(level) {
-  const plan = outdoorGeometry(level);
+/**
+ * The geometry of the yard on `level` (a new object each time; the caller releases it); `portion`
+ * is the kind of feed that lies in the trough of the feeding place, or null (STA-032b).
+ */
+export function buildOutdoorGeometry(level, portion = null) {
+  const plan = outdoorGeometry(level, { portion });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(plan.position), 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(plan.color), 3));
