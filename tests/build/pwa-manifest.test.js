@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { manifest } from '../../scripts/pwa-manifest.mjs';
 
@@ -16,8 +17,15 @@ describe('PWA manifest', () => {
     expect(manifest.icons.some((i) => i.type === 'image/svg+xml')).toBe(true);
   });
 
-  it('names the app', () => {
+  it('names the app with Zoe everywhere, also under the icon of the installed app', () => {
     expect(manifest.name).toBe("Zoe's Horse Farm");
-    expect(manifest.short_name).toBeTruthy();
+    expect(manifest.short_name).toBe("Zoe's Horse Farm");
+  });
+
+  it('gives the app on the home screen of an iPad or iPhone the same name', () => {
+    const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    expect(html).toContain(
+      '<meta name="apple-mobile-web-app-title" content="Zoe\'s Horse Farm" />',
+    );
   });
 });
