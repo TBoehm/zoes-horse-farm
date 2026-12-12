@@ -4244,7 +4244,12 @@ describe('the pasture in the scene (STA-033a)', () => {
     const stable = make();
     stable.setPastureView(true, { immediate: true });
     run(stable, 0.5);
-    expect(stable.debugState().pasture).toEqual({ view: true, shown: false, horses: [] });
+    expect(stable.debugState().pasture).toEqual({
+      view: true,
+      shown: false,
+      passes: [],
+      horses: [],
+    });
     stable.setPastureHorses(entries([1]));
     run(stable, 0.5);
     expect(stable.debugState().pasture.shown).toBe(true);
@@ -4311,5 +4316,117 @@ describe('the pasture in the scene (STA-033a)', () => {
     stable.dispose();
     expect(release).toHaveBeenCalled();
     expect(stable.scene.getObjectByName('pasture-horses')?.children.length ?? 0).toBe(0);
+  });
+  describe('the passes through the paddock door (STA-033b)', () => {
+    it('leads a horse out: the door opens, the horse of the box leaves, a horse of the pasture stands outside', async () => {
+      const stable = make();
+      stable.setRoster(roster([1, 2, 3]));
+      run(stable, 0.5);
+      const handle = stable.paddockPass('out', 2);
+      expect(stable.passBoxes()).toEqual([2]);
+      run(stable, 1.5);
+      expect(stable.boxInfo(2).pastureDoor).toBe(true);
+      expect(stable.horse(2)).not.toBeNull();
+      expect(stable.horse(2).object.position.z).toBeLessThan(-1);
+      run(stable, 6);
+      await expect(handle.done).resolves.toEqual({ done: true });
+      expect(stable.passBoxes()).toEqual([]);
+      expect(stable.horse(2)).toBeNull();
+      expect(stable.debugState().pasture.horses.map((h) => h.box)).toEqual([2]);
+      // the save data follows later: the entry of the pasture is listed, the roster still lists the horse
+      stable.setPastureHorses(entries([2]));
+      stable.setRoster(roster([1, 2, 3]));
+      expect(stable.horse(2)).toBeNull();
+      expect(stable.horse(1)).not.toBeNull();
+      // the door closes a little after the horse is out
+      run(stable, 4);
+      expect(stable.boxInfo(2).pastureDoor).toBe(false);
+      stable.dispose();
+    });
+
+    it('keeps the state of the box and the supplies of a box whose horse is out (rule 43)', () => {
+      const stable = make();
+      const dirty = (box) => ({
+        box,
+        condition: null,
+        horse: { ...horse(box), boxState: 'dirty', open: ['hunger'] },
+      });
+      stable.setRoster([dirty(1), dirty(2)]);
+      stable.setPastureHorses(entries([2]));
+      stable.setRoster([dirty(1), dirty(2)]);
+      expect(stable.horse(2)).toBeNull();
+      expect(stable.debugState().boxes[2]).toEqual({ state: 'dirty', hay: false, water: true });
+      stable.dispose();
+    });
+
+    it('brings a horse in: it comes to its door, walks in and stands at its place', async () => {
+      const stable = make();
+      stable.setRoster(roster([1, 2]));
+      stable.setPastureHorses(entries([2]));
+      run(stable, 0.5);
+      expect(stable.horse(2)).toBeNull();
+      const handle = stable.paddockPass('in', 2);
+      // the save data still says "pasture": the horse is not shown twice
+      stable.setPastureHorses(entries([2]));
+      stable.setRoster(roster([1, 2]));
+      run(stable, 14);
+      await expect(handle.done).resolves.toEqual({ done: true });
+      expect(stable.passBoxes()).toEqual([]);
+      expect(stable.debugState().pasture.horses).toEqual([]);
+      const place = horsePlace(2, 'pony');
+      const o = stable.horse(2).object;
+      expect([o.position.x, o.position.z]).toEqual([
+        expect.closeTo(place.x, 6),
+        expect.closeTo(place.z, 6),
+      ]);
+      stable.setPastureHorses([]);
+      stable.setRoster(roster([1, 2]));
+      expect(stable.horse(2)).not.toBeNull();
+      run(stable, 4);
+      expect(stable.boxInfo(2).pastureDoor).toBe(false);
+      stable.dispose();
+    });
+
+    it('settles every pass at once (the 3D picture was lost) and ends in the state of the save data', async () => {
+      const stable = make();
+      stable.setRoster(roster([1, 2, 3]));
+      stable.setPastureHorses(entries([3]));
+      const out = stable.paddockPass('out', 1);
+      const into = stable.paddockPass('in', 3);
+      run(stable, 1);
+      stable.settlePasses();
+      await expect(Promise.all([out.done, into.done])).resolves.toEqual([
+        { done: true },
+        { done: true },
+      ]);
+      expect(stable.passBoxes()).toEqual([]);
+      expect(stable.debugState().pasture.horses.map((h) => h.box)).toEqual([1]);
+      expect(stable.horse(3)).not.toBeNull();
+      stable.dispose();
+    });
+
+    it('does nothing for a box without a horse for the pass and rejects unknown kinds and boxes', async () => {
+      const stable = make();
+      await expect(stable.paddockPass('out', 4).done).resolves.toEqual({ done: false });
+      await expect(stable.paddockPass('in', 4).done).resolves.toEqual({ done: false });
+      expect(() => stable.paddockPass('sideways', 1)).toThrow();
+      expect(() => stable.paddockPass('out', 9)).toThrow();
+      stable.dispose();
+    });
+
+    it('runs the passes of two boxes at the same time', async () => {
+      const stable = make();
+      stable.setRoster(roster([1, 5]));
+      const a = stable.paddockPass('out', 1);
+      const b = stable.paddockPass('out', 5);
+      expect(stable.passBoxes()).toEqual([1, 5]);
+      run(stable, 8);
+      await expect(Promise.all([a.done, b.done])).resolves.toEqual([
+        { done: true },
+        { done: true },
+      ]);
+      expect(stable.debugState().pasture.horses.map((h) => h.box)).toEqual([1, 5]);
+      stable.dispose();
+    });
   });
 });

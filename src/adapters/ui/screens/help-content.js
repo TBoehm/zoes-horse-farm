@@ -66,6 +66,8 @@ const STABLE_ICONS = {
   ride: ['action-ride'],
   tackUp: ['halter', 'saddle'],
   feedStand: ['feedStand'],
+  pasture: ['action-toPasture', 'pasture-open'],
+  bringIn: ['bring-in'],
 };
 
 export const STABLE_KEYBOARD_ROWS = [
@@ -87,6 +89,8 @@ export const STABLE_KEYBOARD_ROWS = [
   { id: 'ride', icons: STABLE_ICONS.ride, textKey: 'help.stable.ride' },
   { id: 'tackUp', icons: STABLE_ICONS.tackUp, textKey: 'help.stable.kb.tackUp' },
   { id: 'feedStand', icons: STABLE_ICONS.feedStand, textKey: 'help.stable.kb.feedStand' },
+  { id: 'pasture', icons: STABLE_ICONS.pasture, textKey: 'help.stable.kb.pasture' },
+  { id: 'bringIn', icons: STABLE_ICONS.bringIn, textKey: 'help.stable.kb.bringIn' },
 ];
 
 export const STABLE_TOUCH_ROWS = [
@@ -98,6 +102,8 @@ export const STABLE_TOUCH_ROWS = [
   { id: 'ride', icons: STABLE_ICONS.ride, textKey: 'help.stable.ride' },
   { id: 'tackUp', icons: STABLE_ICONS.tackUp, textKey: 'help.stable.touch.tackUp' },
   { id: 'feedStand', icons: STABLE_ICONS.feedStand, textKey: 'help.stable.touch.feedStand' },
+  { id: 'pasture', icons: STABLE_ICONS.pasture, textKey: 'help.stable.touch.pasture' },
+  { id: 'bringIn', icons: STABLE_ICONS.bringIn, textKey: 'help.stable.touch.bringIn' },
 ];
 
 export const HELP_MODES = ['keyboard', 'touch'];

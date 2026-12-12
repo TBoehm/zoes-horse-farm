@@ -283,6 +283,10 @@
   text-align: center;
 }
 
+.box-sign.is-away {
+  background: rgba(255, 251, 243, 0.9);
+}
+
 .box-sign .stable-icon {
   width: 20px;
   height: 20px;
@@ -1013,4 +1017,35 @@
 /* all texts of the stable section start in one column: the icon column keeps its width */
 .panel-help[data-help-section='stable'] .help-visual {
   flex: 0 0 176px;
+}
+
+/* STA-033b: the name buttons of the pasture view stand in the strip, the note of an empty pasture too */
+.pasture-horse .stable-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.pasture-horse[data-status='waiting'] {
+  border-style: dashed;
+}
+
+.pasture-horse[data-status='coming'] {
+  background: var(--c-neutral-press);
+}
+
+.pasture-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 4px 12px;
+  font-size: clamp(14px, 2vw, 18px);
+  font-weight: 700;
+  text-align: center;
+  color: var(--c-ink);
+  background: rgba(255, 251, 243, 0.88);
+  border-radius: var(--radius);
+  pointer-events: none;
 }

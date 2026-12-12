@@ -3,16 +3,21 @@
 // the place of the ?-button, the frame-rate display and the free area for the 3D picture are.
 // No DOM, no three.js. All rects are { x, y, width, height } in CSS pixels from the top left.
 //
-//   stableLayout({ width, height, view, orbit })   `orbit`: the selection has the two turn buttons
-//                                                    (orbitLeft, orbitRight; STA-031)
-//     view: 'aisle' | 'close' | 'selection' | 'editor' | 'rideChoice' | 'tackUp' | 'leadOut' | 'moveIn' | 'help'
+//   stableLayout({ width, height, view, orbit, outside })   `orbit`: the selection has the two turn buttons
+//                                                    (orbitLeft, orbitRight; STA-031); `outside`: the horse of the
+//                                                    box in front is on the pasture (STA-033b: the aisle shows "bring in")
+//     view: 'aisle' | 'close' | 'selection' | 'editor' | 'rideChoice' | 'tackUp' | 'leadOut' | 'moveIn' | 'help' | 'pasture'
 //     → { view, width, height, orientation, bar, back, name, needs, prev, next, help, strip,
-//         actions, cells, slot, fps, free, buttons }
+//         actions, cells, slot, fps, free, buttons, pastureOpen, bringIn }
 //
 // `free` is the free area for the picture (what the close shot of the camera fits the horse into,
 // with viewWidth/viewHeight of the whole window); the top bar lies above it. The seven buttons of
 // the close view stand in a strip at the bottom (rows) or at the right (columns), whichever leaves
-// the larger free area; "Ride" is the biggest button (two cells). `selection` (an open selection)
+// the larger free area; "Ride" is the biggest button (two cells). In the aisle "Pasture" (`pastureOpen`, 44 px
+// high) stands left of the arrows and, in front of the empty box of a horse that is outside, "Bring in"
+// (`bringIn`, a cell high) at the bottom. The view `pasture` (STA-033b) has "back" and the "?" button at
+// the top and the name buttons of the horses outside in `cells` (at most PASTURE_CELLS, one or two rows
+// at the bottom, `strip` is their rect and the place of the hint), the whole window above is free. `selection` (an open selection)
 // is only computed: six cells in the same strip, no arrows and no ?-button.
 
 export const BUTTON = 64; // the seven buttons and the cells of a selection (smallest size)
@@ -32,9 +37,13 @@ export const ACTION_IDS = Object.freeze([
   'pet',
   'box',
   'afterRide',
+  'toPasture',
   'looks',
   'ride',
 ]);
+export const PASTURE_CELLS = 8; // the name buttons of the pasture view: one per box
+const PASTURE_BUTTON_WIDTH = 100; // "Pasture" in the aisle (shrinks to what the bar leaves, never below SMALL)
+const BRING_IN_WIDTH = 160; // "Bring in" in front of the empty box
 export const SELECTION_CELLS = 6;
 export const TACK_CELLS = 2; // halter and saddle (STA-030)
 const BACK_WIDTH = 112; // icon and label "Zurück" / "Back"
@@ -141,7 +150,8 @@ function candidates(window, cells) {
       barRight: window.width - MARGIN,
     });
   }
-  for (const cols of [1, 2]) {
+  // three columns only help a window that is too short for two (nine cells of the close view, a phone)
+  for (const cols of [1, 2, 3]) {
     const rows = rowsFor(cells, cols);
     const size = gridSize(cols, rows, cell);
     if (size.height > window.height - 2 * MARGIN) continue;
@@ -174,7 +184,7 @@ function bestStrip(window, cells) {
  * Back on the left, the arrows and the place of the ?-button on the right (not in a selection),
  * name above need symbols in between. `limit` is the right end of the bar.
  */
-function topBar(limit, { arrows, wide = false }) {
+function topBar(limit, { arrows, wide = false, helpOnly = false, withHelp = true }) {
   const y = MARGIN;
   const back = rect(MARGIN, y, BACK_WIDTH, SMALL);
   const bar = rect(MARGIN, y, limit - MARGIN, BAR_HEIGHT);
@@ -182,9 +192,15 @@ function topBar(limit, { arrows, wide = false }) {
   let help = null;
   let prev = null;
   let next = null;
-  if (arrows) {
+  if (helpOnly) {
     help = rect(right - SMALL, y, SMALL, SMALL);
-    next = rect(help.x - GAP - SMALL, y, SMALL, SMALL);
+    right = help.x - GAP;
+  }
+  if (arrows) {
+    // a selection has no "?" button: its turn buttons stand at the right end of the bar (STA-033b: the bar is
+    // narrower where the strip has three columns)
+    if (withHelp) help = rect(right - SMALL, y, SMALL, SMALL);
+    next = rect(help ? help.x - GAP - SMALL : right - SMALL, y, SMALL, SMALL);
     prev = rect(next.x - GAP - SMALL, y, SMALL, SMALL);
     right = prev.x - GAP;
   }
@@ -231,6 +247,8 @@ const fpsRect = (free) =>
 function buttonList(parts) {
   const list = [];
   if (parts.back) list.push({ id: 'back', rect: parts.back });
+  if (parts.pastureOpen) list.push({ id: 'pastureOpen', rect: parts.pastureOpen });
+  if (parts.bringIn) list.push({ id: 'bringIn', rect: parts.bringIn });
   if (parts.prev) list.push({ id: 'prev', rect: parts.prev });
   if (parts.next) list.push({ id: 'next', rect: parts.next });
   if (parts.orbitLeft) list.push({ id: 'orbitLeft', rect: parts.orbitLeft });
@@ -242,11 +260,48 @@ function buttonList(parts) {
 }
 
 /**
+ * The view of the pasture (STA-033b): the cells of the name buttons in one row when they fit with a
+ * gap of GAP (or 4 px), else in two rows of four, at the bottom centre; the whole window above is free.
+ */
+function pastureLayout(window, wide) {
+  const cell = cellSize(window);
+  const room = window.width - 2 * MARGIN;
+  const gap = [GAP, 4].find((g) => PASTURE_CELLS * cell + (PASTURE_CELLS - 1) * g <= room) ?? null;
+  const rows = gap === null ? 2 : 1;
+  const cols = Math.ceil(PASTURE_CELLS / rows);
+  const between = gap ?? GAP;
+  const stripWidth = cols * cell + (cols - 1) * between;
+  const stripHeight = rows * cell + (rows - 1) * between;
+  if (stripWidth > room) {
+    throw new Error(`No room for ${PASTURE_CELLS} horses in ${window.width}x${window.height}`);
+  }
+  const x0 = Math.round((window.width - stripWidth) / 2);
+  const y0 = window.height - MARGIN - stripHeight;
+  const cells = Array.from({ length: PASTURE_CELLS }, (_, i) =>
+    rect(
+      x0 + (i % cols) * (cell + between),
+      y0 + Math.floor(i / cols) * (cell + between),
+      cell,
+      cell,
+    ),
+  );
+  const top = MARGIN + BAR_HEIGHT + MARGIN;
+  const bar = topBar(window.width - MARGIN, { arrows: false, helpOnly: true, wide });
+  return {
+    ...bar,
+    orientation: 'rows',
+    strip: rect(x0, y0, stripWidth, stripHeight),
+    cells,
+    free: freeRect(0, top, window.width, y0 - GAP - top, window),
+  };
+}
+
+/**
  * @param {{ width: number, height: number, view: string, orbit?: boolean }} input `orbit`: an open
  *   selection shows the two buttons that turn the view round the horse (STA-031) at the places of
  *   the arrows of the close view
  */
-export function stableLayout({ width, height, view, orbit = false }) {
+export function stableLayout({ width, height, view, orbit = false, outside = false }) {
   const window = { width, height };
   const wide = width >= WIDE_WINDOW;
   const base = {
@@ -267,13 +322,34 @@ export function stableLayout({ width, height, view, orbit = false }) {
     actions: null,
     cells: [],
     slot: null,
+    pastureOpen: null,
+    bringIn: null,
   };
   let out;
   switch (view) {
     case 'aisle': {
       const bar = topBar(width - MARGIN, { arrows: true, wide });
       const top = MARGIN + BAR_HEIGHT + MARGIN;
-      out = { ...base, ...bar, free: freeRect(0, top, width, height - top, window) };
+      // "Pasture" left of the arrows, as wide as the bar leaves room for
+      const room = bar.prev.x - GAP - (bar.back.x + bar.back.width + GAP);
+      const pastureWidth = Math.max(SMALL, Math.min(PASTURE_BUTTON_WIDTH, room));
+      const pastureOpen = rect(bar.prev.x - GAP - pastureWidth, MARGIN, pastureWidth, SMALL);
+      const cell = cellSize(window);
+      const bringWidth = Math.min(BRING_IN_WIDTH, width - 2 * MARGIN);
+      const bringIn = outside
+        ? rect(Math.round((width - bringWidth) / 2), height - MARGIN - cell, bringWidth, cell)
+        : null;
+      out = {
+        ...base,
+        ...bar,
+        pastureOpen,
+        bringIn,
+        free: freeRect(0, top, width, height - top, window),
+      };
+      break;
+    }
+    case 'pasture': {
+      out = { ...base, ...pastureLayout(window, wide) };
       break;
     }
     case 'close': {
@@ -303,8 +379,12 @@ export function stableLayout({ width, height, view, orbit = false }) {
         cell: pick.cell,
         origin: { x: pick.strip.x, y: pick.strip.y },
       });
-      const bar = topBar(pick.barRight, { arrows: orbit && view === 'selection', wide });
-      // the turn buttons take the places of the arrows; the place of the ?-button stays empty
+      const bar = topBar(pick.barRight, {
+        arrows: orbit && view === 'selection',
+        withHelp: false,
+        wide,
+      });
+      // the turn buttons stand where the arrows are, at the right end of the bar (no ?-button here)
       const turn = bar.prev ? { orbitLeft: bar.prev, orbitRight: bar.next } : {};
       out = {
         ...base,

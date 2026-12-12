@@ -268,6 +268,37 @@ const BODIES = {
     fill('M4 8 Q12 4 20 8 L19 17 Q12 20 5 17 Z', GREEN),
     fill('M15 3 Q17 6 16 8 Q13 6 15 3 Z', BLUE),
   ],
+  // the pasture (STA-033b): a fence with grass in front of a low hill; no red tone
+  'action-toPasture': [
+    fill('M2 20 Q8 12 14 14 Q19 15 22 12 V20 Z', LEAF),
+    line('M3 10 H21 M3 14.5 H21'),
+    line('M6 8 V20 M12 8 V20 M18 8 V20', `stroke="${WOOD}"`),
+  ],
+  // the button "Pasture" of the aisle: the same fence with a horse head over it
+  'pasture-open': [
+    fill('M2 20 Q8 14 14 16 Q19 17 22 14 V20 Z', LEAF),
+    line('M3 16 H21'),
+    line('M6 12 V20 M12 12 V20 M18 12 V20', `stroke="${WOOD}"`),
+    fill('M9 11 L10.5 5 Q12 2 15 3 L17 5 L18 7 L17 9 L14 8 L12 11 Z', SKIN),
+  ],
+  // "Bring in": the door of a box with an arrow into it
+  'bring-in': [
+    fill('M13 20 V8 L18 5 L22 8 V20 Z', WOOD),
+    fill('M16.5 20 V12 H19.5 V20 Z', CREAM),
+    line('M2 13 H11 M8 9.5 L11.5 13 L8 16.5'),
+  ],
+  // a horse is waiting for its turn: an hourglass (the symbol and the word tell it, not the colour)
+  waiting: [
+    line('M7 4 H17 M7 20 H17'),
+    fill('M8 4 H16 Q16 11 12 12 Q8 11 8 4 Z', STRAW),
+    fill('M12 12 Q16 13 16 20 H8 Q8 13 12 12 Z', GOLD),
+  ],
+  // on the sign of an empty box: the horse is on the pasture
+  away: [
+    fill('M2 20 Q8 12 14 14 Q19 15 22 12 V20 Z', LEAF),
+    line('M5 9 H19 M5 13 H19'),
+    line('M7 7 V20 M17 7 V20', `stroke="${WOOD}"`),
+  ],
   'action-looks': [
     HEAD,
     line('M5 18 L7 9 Q9 4 14 4 L17 7 L20 10 L19 13 L15 12 L12 18 Z'),

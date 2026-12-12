@@ -61,20 +61,23 @@ describe('stableLayout: the close view', () => {
     }
   });
 
-  it.each(SIZES)('%i x %i: seven buttons of at least 64 x 64 with a gap of at least 8', (w, h) => {
-    const layout = make(w, h, 'close');
-    expect(Object.keys(layout.actions)).toEqual(ACTION_IDS);
-    for (const id of ACTION_IDS) {
-      expect(layout.actions[id].width, id).toBeGreaterThanOrEqual(BUTTON);
-      expect(layout.actions[id].height, id).toBeGreaterThanOrEqual(BUTTON);
-    }
-    for (let i = 0; i < ACTION_IDS.length; i += 1) {
-      for (let j = i + 1; j < ACTION_IDS.length; j += 1) {
-        const gap = distance(layout.actions[ACTION_IDS[i]], layout.actions[ACTION_IDS[j]]);
-        expect(gap, `${ACTION_IDS[i]} ${ACTION_IDS[j]}`).toBeGreaterThanOrEqual(GAP);
+  it.each(SIZES)(
+    '%i x %i: eight buttons and Ride of at least 64 x 64 with a gap of at least 8',
+    (w, h) => {
+      const layout = make(w, h, 'close');
+      expect(Object.keys(layout.actions)).toEqual(ACTION_IDS);
+      for (const id of ACTION_IDS) {
+        expect(layout.actions[id].width, id).toBeGreaterThanOrEqual(BUTTON);
+        expect(layout.actions[id].height, id).toBeGreaterThanOrEqual(BUTTON);
       }
-    }
-  });
+      for (let i = 0; i < ACTION_IDS.length; i += 1) {
+        for (let j = i + 1; j < ACTION_IDS.length; j += 1) {
+          const gap = distance(layout.actions[ACTION_IDS[i]], layout.actions[ACTION_IDS[j]]);
+          expect(gap, `${ACTION_IDS[i]} ${ACTION_IDS[j]}`).toBeGreaterThanOrEqual(GAP);
+        }
+      }
+    },
+  );
 
   it.each(SIZES)('%i x %i: "Ride" is the biggest button', (w, h) => {
     const { actions } = make(w, h, 'close');
@@ -91,20 +94,21 @@ describe('stableLayout: the close view', () => {
     }
   });
 
-  it('568 x 320: two columns of four cells at the right', () => {
+  it('568 x 320: three columns of three cells at the right (the eighth button of STA-033b)', () => {
     const layout = make(568, 320, 'close');
     expect(layout.orientation).toBe('columns');
-    expect(layout.strip.width).toBe(2 * BUTTON + GAP);
-    expect(layout.strip.height).toBe(4 * BUTTON + 3 * GAP);
+    expect(layout.strip.width).toBe(3 * BUTTON + 2 * GAP);
+    expect(layout.strip.height).toBe(3 * BUTTON + 2 * GAP);
     expect(layout.strip.x + layout.strip.width).toBeLessThan(568);
   });
 
   it('the buttons stand in one strip where it fits, in two rows or columns where it does not', () => {
     const thickness = (layout) => Math.min(layout.strip.width, layout.strip.height);
-    expect(thickness(make(568, 320, 'close'))).toBe(2 * BUTTON + GAP);
+    expect(thickness(make(568, 320, 'close'))).toBe(3 * BUTTON + 2 * GAP);
     expect(thickness(make(667, 375, 'close'))).toBe(2 * BUTTON + GAP);
     expect(thickness(make(1280, 800, 'close'))).toBe(BUTTON_LARGE);
-    expect(thickness(make(1280, 600, 'close'))).toBe(BUTTON);
+    // nine cells no longer fit one column of 64 px in 600 px of height (STA-033b): two columns
+    expect(thickness(make(1280, 600, 'close'))).toBe(2 * BUTTON + GAP);
   });
 
   it.each(SIZES)('%i x %i: nothing overlaps, everything lies in the window', (w, h) => {
@@ -160,7 +164,7 @@ describe('stableLayout: the aisle', () => {
     const layout = make(w, h, 'aisle');
     expect(layout.actions).toBeNull();
     expect(layout.strip).toBeNull();
-    expect(layout.buttons.map((b) => b.id)).toEqual(['back', 'prev', 'next']);
+    expect(layout.buttons.map((b) => b.id)).toEqual(['back', 'pastureOpen', 'prev', 'next']);
     for (const b of layout.buttons) expect(b.rect.width).toBeGreaterThanOrEqual(SMALL);
     expect(layout.help.x + layout.help.width).toBeLessThanOrEqual(w);
     expect(layout.name.width).toBeGreaterThan(100);
@@ -192,7 +196,8 @@ describe('stableLayout: an open selection (computed only)', () => {
   it('568 x 320: the six cells and back fit without touching the free area', () => {
     const layout = make(568, 320, 'selection');
     expect(layout.orientation).toBe('columns');
-    expect(layout.free.width).toBe(416);
+    // the strip has three columns for the nine cells of the close view (STA-033b)
+    expect(layout.free.width).toBe(344);
     expect(layout.free.height).toBe(260);
   });
 });
@@ -396,5 +401,96 @@ describe('stableLayout + closeShot: nothing covers the horse, manger, trough or 
       }
     }
     expect(worst).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe('stableLayout: the aisle with the pasture (STA-033b)', () => {
+  const aisle = (w, h, outside = false) =>
+    stableLayout({ width: w, height: h, view: 'aisle', outside });
+
+  it.each(SIZES)(
+    '%i x %i: "Pasture" is at least 44 x 44, left of the arrows, clear of back and name',
+    (w, h) => {
+      const layout = aisle(w, h);
+      const { pastureOpen: p } = layout;
+      expect(p.width).toBeGreaterThanOrEqual(SMALL);
+      expect(p.height).toBeGreaterThanOrEqual(SMALL);
+      expect(p.x + p.width + GAP).toBeLessThanOrEqual(layout.prev.x);
+      expect(p.x).toBeGreaterThanOrEqual(layout.back.x + layout.back.width + GAP);
+      expect(inside(p, w, h)).toBe(true);
+      expect(layout.bringIn).toBeNull();
+    },
+  );
+
+  it.each(SIZES)(
+    '%i x %i: "Bring in" stands at the bottom, at least a cell, only for a horse outside',
+    (w, h) => {
+      const layout = aisle(w, h, true);
+      const r = layout.bringIn;
+      expect(r.width).toBeGreaterThanOrEqual(cellSize({ width: w, height: h }));
+      expect(r.height).toBe(cellSize({ width: w, height: h }));
+      expect(inside(r, w, h)).toBe(true);
+      expect(overlaps(r, layout.pastureOpen)).toBe(false);
+      expect(layout.buttons.map((b) => b.id)).toContain('bringIn');
+      expect(aisle(w, h).buttons.map((b) => b.id)).not.toContain('bringIn');
+    },
+  );
+});
+
+describe('stableLayout: the view of the pasture (STA-033b)', () => {
+  it.each(SIZES)(
+    '%i x %i: eight name buttons of at least a cell in at most two rows, in the lower third',
+    (w, h) => {
+      const layout = make(w, h, 'pasture');
+      const cell = cellSize({ width: w, height: h });
+      expect(layout.cells).toHaveLength(8);
+      for (const c of layout.cells) {
+        expect(c.width).toBeGreaterThanOrEqual(cell);
+        expect(c.height).toBeGreaterThanOrEqual(cell);
+        expect(inside(c, w, h)).toBe(true);
+        expect(overlaps(c, layout.free)).toBe(false);
+        expect(c.y + c.height).toBeGreaterThan((h * 2) / 3);
+      }
+      expect(new Set(layout.cells.map((c) => c.y)).size).toBeLessThanOrEqual(2);
+      for (let i = 0; i < layout.cells.length; i += 1) {
+        for (let j = i + 1; j < layout.cells.length; j += 1) {
+          expect(overlaps(layout.cells[i], layout.cells[j])).toBe(false);
+          expect(distance(layout.cells[i], layout.cells[j])).toBeGreaterThanOrEqual(4);
+        }
+      }
+    },
+  );
+
+  it.each(SIZES)(
+    '%i x %i: back and the "?" button are in the bar, the whole window above the strip is free',
+    (w, h) => {
+      const layout = make(w, h, 'pasture');
+      expect(layout.buttons.map((b) => b.id)).toEqual(['back']);
+      expect(layout.help.width).toBeGreaterThanOrEqual(SMALL);
+      expect(layout.help.height).toBeGreaterThanOrEqual(SMALL);
+      expect(inside(layout.help, w, h)).toBe(true);
+      expect(overlaps(layout.help, layout.back)).toBe(false);
+      expect(layout.free.x).toBe(0);
+      expect(layout.free.width).toBe(w);
+      expect(layout.free.y + layout.free.height).toBeLessThan(layout.strip.y);
+      expect(layout.free.height).toBeGreaterThan(h / 2 - 40);
+      expect(overlaps(layout.back, layout.free)).toBe(false);
+      expect(overlaps(layout.help, layout.free)).toBe(false);
+    },
+  );
+
+  it('568 x 320: one row of eight with a gap of 4 px, tablets: one row with the large cells', () => {
+    const phone = make(568, 320, 'pasture');
+    expect(new Set(phone.cells.map((c) => c.y)).size).toBe(1);
+    expect(phone.cells[1].x - (phone.cells[0].x + phone.cells[0].width)).toBe(4);
+    const tablet = make(1024, 768, 'pasture');
+    expect(tablet.cells[0].width).toBe(BUTTON_LARGE);
+    expect(new Set(tablet.cells.map((c) => c.y)).size).toBe(1);
+  });
+
+  it('a narrow window uses two rows of four', () => {
+    const layout = make(360, 640, 'pasture');
+    expect(new Set(layout.cells.map((c) => c.y)).size).toBe(2);
+    expect(layout.cells.filter((c) => c.y === layout.cells[0].y)).toHaveLength(4);
   });
 });

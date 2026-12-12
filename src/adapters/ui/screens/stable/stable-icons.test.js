@@ -10,7 +10,10 @@ const REQUIRED = [
   ...TOOLS,
   ...['hand', 'fork', 'straw', 'dryWalk', 'wash', 'blanketOn', 'blanketOff'],
   ...NEEDS.map((n) => `need-${n}`),
-  ...['feed', 'groom', 'pet', 'box', 'afterRide', 'looks', 'ride'].map((a) => `action-${a}`),
+  ...['feed', 'groom', 'pet', 'box', 'afterRide', 'toPasture', 'looks', 'ride'].map(
+    (a) => `action-${a}`,
+  ),
+  ...['pasture-open', 'bring-in', 'waiting', 'away'], // STA-033b
   ...['back', 'prev', 'next', 'rideFree', 'rideCourse'],
   ...['course', 'badges', 'cared'].map((c) => `free-${c}`),
 ];

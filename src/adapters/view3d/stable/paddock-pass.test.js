@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { TUNING } from '../../../domain/sim/tuning.js';
-import { DOOR_LINGER_S, createPaddockPasses } from './paddock-pass.js';
+import { DOOR_LINGER_S, JUMP_COVER_S, createPaddockPasses } from './paddock-pass.js';
 import { bringInPlan, bringInStart, turnOutPlan } from './walk-path.js';
 
 beforeAll(() => installFakeCanvas());
@@ -157,6 +157,9 @@ describe('a horse that is brought in', () => {
     expect(f.jumps).toEqual([]);
     run(f.passes, 0.4);
     expect(f.jumps).toEqual([5]);
+    // the horse is put at its door when the veil is closed, not before
+    expect(f.log.some((e) => e[0] === 'jump')).toBe(false);
+    run(f.passes, JUMP_COVER_S + 0.1);
     expect(f.log).toContainEqual(['jump', 5, expect.any(Number)]);
     run(f.passes, bringInPlan(5, 'horse').duration + 0.2);
     await expect(handle.done).resolves.toEqual({ done: true });

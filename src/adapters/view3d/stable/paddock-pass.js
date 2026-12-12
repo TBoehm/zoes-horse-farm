@@ -25,6 +25,8 @@ import { bodyCentre, bringInPlan, bringInStart, sampleWalk, turnOutPlan } from '
 
 /** Seconds that the door stays open after a horse went out (the horse walks away from it). */
 export const DOOR_LINGER_S = 1.6;
+/** Seconds from the start of the veil of a jump to the moment that the horse is put at its door (the veil is closed). */
+export const JUMP_COVER_S = 0.3;
 /** How far the horse that went out is sent on (m): out of the way of the door leaf. */
 const WALK_ON_M = 3.5;
 
@@ -109,6 +111,15 @@ export function createPaddockPasses({ horses, pasture, door, onJump = () => {} }
       if (pasture.called(pass.box)) enter(pass);
       else if (pass.t >= TUNING.stable.pasture.bringIn.walkS) {
         onJump(pass.box);
+        pass.phase = 'veil';
+        pass.veilT = 0;
+      }
+      return;
+    }
+    if (pass.phase === 'veil') {
+      // the veil covers the picture (the scene lays it); under it the horse is put at its door
+      pass.veilT += dt;
+      if (pass.veilT >= JUMP_COVER_S) {
         pasture.jump(pass.box, pass.point);
         enter(pass);
       }
@@ -128,7 +139,7 @@ export function createPaddockPasses({ horses, pasture, door, onJump = () => {} }
       handOver(pass);
       return;
     }
-    if (pass.phase === 'call') {
+    if (pass.phase === 'call' || pass.phase === 'veil') {
       pasture.jump(pass.box, pass.point);
       enter(pass);
       if (!passes.has(pass.box)) return;

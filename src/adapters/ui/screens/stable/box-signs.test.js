@@ -90,6 +90,50 @@ describe('signContents', () => {
   });
 });
 
+describe('the box of a horse on the pasture (STA-033b, rule 43)', () => {
+  const view = (place) =>
+    boxesView([1, 2]).map((b) =>
+      b.horse && b.box === 1 ? { ...b, horse: { ...b.horse, place } } : b,
+    );
+
+  it('keeps the name board and adds the sign "on the pasture" at the door', () => {
+    const [first, second] = signContents(view('pasture'), t('de'));
+    expect(first).toMatchObject({ kind: 'name', text: 'Blitz', anchor: 'sign', away: true });
+    expect(second.away).toBe(false);
+    expect(signContents(view('box'), t('de'))[0].away).toBe(false);
+    expect(signContents(view('pasture'), t('de')).filter((s) => s.away)).toHaveLength(1);
+  });
+
+  it('shows the second sign only for such a box, with the symbol and the words, in both languages', () => {
+    const container = h('div');
+    document.body.append(container);
+    const scene = {
+      anchors: (box) => ({ sign: { x: box, y: 2, z: 0 }, door: { x: box, y: 1, z: 0 } }),
+      project: (p) => ({ x: p.x * 10, y: p.y * 10, visible: true }),
+    };
+    const signs = createBoxSigns({ container, h, scene, t: t('de') });
+    signs.update(view('pasture'));
+    signs.place({ shown: true });
+    const away = (n) => container.querySelector(`[data-box-away="${n}"]`);
+    expect(away(1).hidden).toBe(false);
+    expect(away(1).textContent).toContain('auf der Koppel');
+    expect(away(1).querySelector('.stable-icon')).not.toBeNull();
+    expect(away(1).style.top).toBe('10px');
+    expect(away(2).hidden).toBe(true);
+    // the name board of the same box stays
+    expect(container.querySelector('[data-box-sign="1"]').textContent).toContain('Blitz');
+    signs.place({ shown: false });
+    expect(away(1).hidden).toBe(true);
+    const en = createBoxSigns({ container: h('div'), h, scene, t: t('en') });
+    en.update(view('pasture'));
+    signs.update(view('box'));
+    signs.place({ shown: true });
+    expect(away(1).hidden).toBe(true);
+    signs.dispose();
+    expect(container.querySelectorAll('.box-sign')).toHaveLength(0);
+  });
+});
+
 describe('signLift', () => {
   it('lifts the sign of a free box above its anchor and leaves the name board alone', () => {
     expect(signLift('free')).toBeLessThan(0);

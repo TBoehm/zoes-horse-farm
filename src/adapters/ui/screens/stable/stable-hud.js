@@ -44,14 +44,38 @@ const button = (id, icon, labelKey, variant, disabled = false) => ({
  * `helpPlace` = the place of the "?" button is kept free, `strip` = the strip of the selection or
  * the ride choice is shown (not during a run: then only back, name and needs, STA-020 D4).
  */
-export function hudPlan({ state, occupied, available = {} }) {
+export function hudPlan({ state, occupied, available = {}, outside = [] }) {
   const { view } = state;
   const running = state.run !== null && state.run !== undefined;
   const none = { buttons: [], name: false, needs: false, helpPlace: false, strip: false };
+  // the view of the pasture (STA-033b): "back" and the "?" button; the name buttons are the file's in the strip
+  if (view === 'pasture') {
+    return {
+      buttons: [button('back', 'back', 'common.back', 'back')],
+      name: false,
+      needs: false,
+      helpPlace: true,
+      strip: true,
+    };
+  }
+  if (view === 'aisle' && running) {
+    // a horse is fetched in: only "back" (it brings every horse home at once)
+    return {
+      buttons: [button('back', 'back', 'common.back', 'back')],
+      name: false,
+      needs: false,
+      helpPlace: false,
+      strip: false,
+    };
+  }
   if (view === 'aisle') {
     return {
       buttons: [
         button('back', 'back', 'common.back', 'back'),
+        button('pastureOpen', 'pasture-open', 'stable.pastureOpen', 'plain'),
+        ...(outside.includes(state.box)
+          ? [button('bringIn', 'bring-in', 'stable.bringIn', 'plain')]
+          : []),
         button(
           'prev',
           'prev',
@@ -271,7 +295,15 @@ export function createButtonSlot(container, registry) {
 
 // --- the HUD ----------------------------------------------------------------------------------------
 
-const BAR_BUTTONS = Object.freeze(['back', 'prev', 'next', 'orbitLeft', 'orbitRight']);
+const BAR_BUTTONS = Object.freeze([
+  'back',
+  'prev',
+  'next',
+  'orbitLeft',
+  'orbitRight',
+  'pastureOpen',
+  'bringIn',
+]);
 const px = (n) => `${Math.round(n)}px`;
 function place(el, rect) {
   if (!rect) return;
@@ -307,6 +339,12 @@ export function createStableHud({ root, onBack, onArrow, onAction, onOrbit = () 
   const definitions = [
     ...planOf(null),
     ...planOf('groom').filter((def) => def.id.startsWith('orbit')),
+    // the buttons of the aisle that the close view does not have (STA-033b)
+    ...hudPlan({
+      state: { view: 'aisle', box: 1, run: null },
+      occupied: [1, 2],
+      outside: [1],
+    }).buttons.filter((def) => def.id === 'pastureOpen' || def.id === 'bringIn'),
   ];
   for (const def of definitions) {
     const entry = own.add({
@@ -338,7 +376,7 @@ export function createStableHud({ root, onBack, onArrow, onAction, onOrbit = () 
   const fitButtonLabels = () => fitLabels(hud, '.stable-btn-label', { container: '.stable-btn' });
 
   const SLOT_VIEWS = {
-    strip: ['rideChoice', 'selection', 'tackUp', 'leadOut'],
+    strip: ['rideChoice', 'selection', 'tackUp', 'leadOut', 'pasture'],
     editor: ['editor'],
     text: ['moveIn'],
     tips: ['help'],
@@ -349,8 +387,17 @@ export function createStableHud({ root, onBack, onArrow, onAction, onOrbit = () 
     registry,
     slots,
     fps: fpsEl,
-    render({ state, occupied, available, layout, name = '', open = [], boost = false }) {
-      const plan = hudPlan({ state, occupied, available });
+    render({
+      state,
+      occupied,
+      available,
+      layout,
+      outside = [],
+      name = '',
+      open = [],
+      boost = false,
+    }) {
+      const plan = hudPlan({ state, occupied, available, outside });
       const shown = new Set(plan.buttons.map((b) => b.id));
       for (const def of plan.buttons) {
         const entry = buttons.get(def.id);

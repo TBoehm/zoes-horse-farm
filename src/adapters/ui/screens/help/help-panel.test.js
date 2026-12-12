@@ -245,6 +245,8 @@ describe('help panel: texts and rows per language, input type and section', () =
       'ride',
       'tackUp',
       'feedStand',
+      'pasture',
+      'bringIn',
     ]);
     expect(panel.el.querySelector('[data-help="boxes"] .help-text').textContent).toBe(
       'Arrow buttons or arrow keys: change box',
