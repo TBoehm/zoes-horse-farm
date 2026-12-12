@@ -55,6 +55,9 @@ Entscheidungen stehen in „Entscheidungen" am Ende.
 | Halfter, Führstrick | `halter`, `leadRope` (ab STA-028) |
 | Hof mit Führweg, Tor des Reitplatzes | `yard`, `YARD`, `stable-outdoor`, `gate` (ab STA-028) |
 | Fertigmachen, Führen zum Reitplatz (R39) | Ansichten `tackUp`, `leadOut`; Ablauf `rideLead` (ab STA-030) |
+| Futterplatz, Kraftfutter, Wirkung (R46–R48) | `feedStand`, `concentrate` (`'oats' \| 'muesli' \| 'pellets'`), `HorseRecord.boost`, Ablauf `feedWalk`, Ansicht `feedChoice`, `progress.courses[id].boosted` (ab STA-032a/b) |
+| Koppel, Paddock-Tür, Ort, Koppel-Ansicht, Stall-Zeit (R42–R45) | `pasture`, `PASTURE`, `pastureDoor`, `HorseRecord.place: 'box' \| 'pasture'`, Ansicht `pasture`, Abläufe `turnOut`/`bringIn`, `stableTimeS` (ab STA-033a) |
+| Verhalten auf der Koppel (R45) | `activity: 'graze' \| 'walk' \| 'look' \| 'drink' \| 'doze' \| 'roll' \| 'groom' \| 'play'` (ab STA-033b) |
 
 ## Schichten und neue Module
 
@@ -2308,6 +2311,109 @@ Einzelnen: Mini-Spec `STA-031-rundum-putzen.md`. Kurzfassung der Verträge:
   an und ändert `care.js` und `reactions.js`.
 - **Prüf-Seite:** Schritte `groom-orbit` (Wandseite) und `groom-orbit-tail` (Schweif).
 
+### Welle 10: Futterplatz und Kraftfutter (STA-032a, STA-032b)
+
+Konzept-Änderung vom 2026-12-12 (Regeln 46 bis 48 neu; Entscheidungen dort). Plan und Verträge im
+Einzelnen: Mini-Spec `STA-032-futterplatz-kraftfutter.md` (legt STA-032a an). Kurzfassung der
+Verträge:
+
+- **Fachlogik:** `HorseRecord.boost: boolean` (unverbrauchtes Kraftfutter, R47), Vorgabe `false`,
+  Rückfall in `sanitizeHorse`; `CONCENTRATES = ['oats','muesli','pellets']` in
+  `domain/stable/feed.js` (rein) mit `giveConcentrate(record, kind)` → `{ record, reaction }`
+  (`reaction`: `'concentrate'` bzw. `'alreadyBoosted'` ohne Änderung). Kein neuer
+  `SAVE_VERSION`: neue Felder sind additiv, Bereinigung mit Rückfall (Muster `blanket`).
+- **Spielwerte:** `TUNING.boost` (`speedFactor` 1,10, `accelFactor` 1,10, `extraClearanceM`
+  0,10; Fenster 1,05–1,15 bzw. 0,05–0,15 m, geprüft im Tuning-Test) und `TUNING.stable.feedWalk`
+  (`outS` 12 mit Fenster 8–15, `eatS` 6). `domain/sim/boost-tuning.js`:
+  `tuningForBoost(base = TUNING)` nach dem Muster von `tuningForSize`: skaliert `trotMedium`,
+  `trotMax`, `canterMedium`, `canterMax`, `control.speedUp`, `control.canterDepart` und erhöht
+  `jump.flight.clearance` und `jump.hop.height`; `jump.speedBand`, `jump.zone`, `jump.risk`,
+  `refusal`, Gangart-Grenzen (`walkMax`, `trotMin`, `canterMin`), Wendigkeit und die Spielwerte
+  der erlaubten Zeit bleiben **dasselbe Objekt** (Test auf Identität). Zusammensetzung in
+  `ride-session.js`: `tuningForBoost(tuningForSize(size))` nur, wenn die Reiteinheit `boosted` ist.
+- **Anwendung:** `stable-service.giveConcentrate(store, box, kind)` (einziger Schreiber);
+  `riding-unit.js` verbraucht beim Beginn der Reiteinheit (`boost` → `false`, sofort gespeichert)
+  und meldet `boosted` für die ganze Reiteinheit, auch auf dem Weg über das Hauptmenü;
+  `progress-service.finishRide` speichert `courses[id].boosted` mit der Bestleistung (fehlt =
+  `false`); `result-summary.js` liefert `boosted`; `course-catalog.js` liefert das Merkmal zur
+  Bestleistung. Die Ergebnisanzeige und die Parcours-Auswahl zeigen nur an (keine Regel im UI).
+- **Ablauf im Stall (STA-032b):** `stable-flow.js`: Button `feedStand` in der Auswahl `feed`,
+  Ablauf `feedWalk` mit Ansicht `feedChoice` (drei Sorten, „Zurück"); `walk-path.js`:
+  `feedWalkPlan(box, size)` (Box → Gasse mit Blende ab Box 2 → Hof → Futterplatz, Rückweg = eine
+  Blende vor die Tür der Box, wie `dryWalkPlan`); `sequences.js` spielt Hinweg, Fressen
+  (Kau-Bewegung aus STA-011, Portion im Trog) und Rückweg. `layout.js` bekommt `FEED_STAND`
+  (Lage, Trog, Haltepunkt des Paares) und erweitert `LEAD_FREE`; der Futterplatz liegt im Mesh
+  `stable-outdoor` (kein neuer Draw Call, kein neues Shader-Programm), die Portion im Trog nutzt
+  vorhandene Materialien. Kamera am Futterplatz: `outdoorShot` (Seite der Reiterin).
+- **Oberfläche:** Button „Zum Futterplatz" in `selections/feed.js` (`done`, solange `boost`), drei
+  Buttons in `ui/screens/stable/feed-choice.js`, Symbol in der Nahansicht (`stable-hud.js`),
+  Symbole in `stable-icons.js`, Texte DE/EN in `i18n/stable.js` bzw. den Texten von Ergebnisanzeige
+  und Parcours-Auswahl.
+- **Datei-Ownership:** STA-032a zuerst (domain, application, `tuning.js`, `ride-session.js`,
+  Ergebnisanzeige, Parcours-Auswahl, SRT-Konzept Regeln 35, 43, 44, 48, 55 und Nicht-Ziel
+  „Eigenschaften", Einträge in `scripts/check-stable-docs.mjs`). Danach STA-032b (Stall-Szene,
+  `layout.js`, `walk-path.js`, `sequences.js`, `stable-flow.js`, Stall-UI, Stall-Tipps,
+  SRT-Nicht-Ziel „Gelände" für den Futterplatz).
+- **Smoke:** `stable-feed-stand.spec.js` (STA-032b, neu: Weg, Wahl, Zurück, Neuladen, Hinweis bei
+  unverbrauchtem Kraftfutter); `stable-ride.spec.js` (STA-032a: Wirkung messbar über den
+  Testhaken `ridingUnit()`, Merkmal in Ergebnisanzeige und Parcours-Auswahl nach Neuladen);
+  Prüf-Seite Schritt `feedstand`.
+
+### Welle 11: Koppel (STA-033a, STA-033b)
+
+Konzept-Änderung vom 2026-12-12 (Regeln 42 bis 45 neu; Entscheidungen dort). Plan und Verträge im
+Einzelnen: Mini-Spec `STA-033-koppel.md` (legt STA-033a an). Kurzfassung der Verträge:
+
+- **Fachlogik:** `HorseRecord.place: 'box' | 'pasture'` (R43), Vorgabe `'box'`, Rückfall in
+  `sanitizeHorse`; `domain/stable/pasture.js` (rein, Zufall injiziert): `autoMove({ horses,
+  focusBox, pinned, busy }, rng)` → `{ box, to } | null` (wer von selbst wechselt; nie `focusBox`,
+  nie `pinned`, höchstens einer, solange `busy`) und `pastureTick(state, dt, rng)` für den Takt
+  (`TUNING.stable.pasture.autoMoveMeanS` 60). `domain/stable/herd.js` (rein, ab STA-033b):
+  `nextActivity({ horse, others, recent }, rng)` wählt die Verhaltensweise und bei `groom`/`play`
+  die Partner nach R45 (Anteile, Nachfolge beim Wälzen, Fellpflege nur ab zwei Pferden, Spiel
+  selten); Dauern und Anteile in `TUNING.stable.herd`. Das Verhalten ändert nichts am Spielstand.
+- **Anwendung:** `stable-service.sendOut(store, box)`, `bringIn(store, box)`, `autoMove(store, …)`
+  (einzige Schreiber von `place`, gespeichert mit dem Beginn des Wechsels); `riding-unit.js` setzt
+  `place` des gerittenen Pferdes beim Beginn der Reiteinheit auf `'box'`. Die Stall-Zeit zählt
+  `application/stable-time.js` (rein, Uhr als Parameter; läuft nur in den Ansichten nach R43, steht
+  bei Abläufen, Tipps, „Aussehen/Name" und App im Hintergrund). `stable-flow.js`: Ansicht
+  `pasture`, Abläufe `turnOut`/`bringIn`, Button `toPasture` (achter Button der Nahansicht),
+  `bringIn` an der leeren Box und in der Koppel-Ansicht, Ziel nach dem Hereinholen; `pinned` (vom
+  Kind gebrachte Pferde dieses Besuchs) nur im Arbeitsspeicher.
+- **Szene:** `layout.js` bekommt `PASTURE` (Fläche, Zaun, Tränke, Unterstand, Wälzplatz,
+  Aussichtspunkt `PASTURE_CAMERA`) und je Box `pastureDoor` in der Rückwand (neben `BOX_WINDOW`);
+  die Koppel ist ein Mesh `stable-pasture` mit Vertex-Farben (1 Draw Call, kein neues
+  Shader-Programm), die Türen gehören zu den schaltbaren Teilen (`props.js`). Stall und Koppel
+  bleiben **eine** Szene (R9).
+- **Bewegung auf der Koppel:** `view3d/stable/pasture-motion.js` (rein) setzt Wege und Lage um
+  (Abstand, Zaun, Hindernisse) und baut auf `horse/grazing-logic.js` auf (Grasen, Schritte,
+  Abstand der Körper); `pasture-horses.js` (Adapter) spielt die Haltungen. STA-033a bringt Grasen,
+  Umhergehen, Umsehen und Trinken; STA-033b ergänzt Dösen (`restLeg`), Wälzen (`lieDown`, `roll`,
+  `getUp`, `shake`), gegenseitige Fellpflege (`groom` als Paar-Haltung) und Spielen/Rennen
+  (Trab und Galopp aus `motion.js`, `buck`) als neue Haltungen in `horse/` (Muster `care-motion.js`:
+  reine Posen-Funktionen, nur vom Adapter gespielt).
+- **Stufen und Budget:** `stable-lod.js` bekommt `pastureTier({ level, rank })` (`rank` = Abstand
+  zur Kamera; „Hoch": die vier nächsten `full/high`, die übrigen `full/medium` mit halber Bildrate;
+  „Mittel" und „Niedrig": alle `full/low`, ab Rang 4 halbe Bildrate; nie `calm`, damit jedes
+  Verhalten sichtbar bleibt). `STABLE_LIMITS[level].pastureTriangles` ist ein neues Feld; die
+  übrigen Grenzen bleiben (Constraint vom 2026-12-06). In der Koppel-Ansicht sind alle Pferde in
+  den Boxen aus, in Gasse und Nahansicht alle Pferde auf der Koppel. Speicher ≤ Reitplatz
+  (`estimateStableMB` mit 8 Pferden auf der Koppel).
+- **Oberfläche:** Button „Koppel" in der Gasse, „Hereinholen" an der leeren Box
+  (`box-signs.js`), Namens-Buttons in `ui/screens/stable/pasture-view.js` (zwei Reihen, unteres
+  Drittel), Texte DE/EN, Stall-Tipps.
+- **Datei-Ownership:** Welle 11 nach Welle 10, nicht parallel (beide ändern `horse-record.js`,
+  `stable-service.js`, `riding-unit.js`, `stable-flow.js`, `layout.js`, `stable-hud.js`,
+  `stable-icons.js`, `i18n/stable.js`, die Stall-Tipps). STA-033a vor STA-033b; reine Module von
+  STA-033b (`herd.js`, Posen-Funktionen) dürfen früher beginnen. Nur STA-033a ändert das
+  SRT-Konzept (Regel 4, Regeln 44 und 48 für den Ort, Nicht-Ziel „Gelände" für die Koppel) und die
+  Einträge dazu in `scripts/check-stable-docs.mjs`.
+- **Smoke:** `stable-pasture.spec.js` (STA-033a, neu: Hinaus und Herein per Button, Koppel-Ansicht,
+  Ort nach Neuladen, leere Box, Reiten über das Hauptmenü; Smartphone-Block `@variant`),
+  `stable-pasture-herd.spec.js` (STA-033b, neu: alle Verhaltensweisen im echten Bild mit festem
+  Zufall); Prüf-Seite Schritte `pasture-8` (8 Pferde auf der Koppel, Bildrate und Budget) und
+  `pasture-roll` (Wälzen im Bild).
+
 ## Release 2 – reduziertes Verhalten
 
 Release 2 zeigt den Stall mit Absicht reduziert (Umplanung 2026-12-06, Entscheidung des Users). Die
@@ -2372,6 +2478,8 @@ Für R8 (Einzug ohne Animation) ersetzt STA-022b zusätzlich den Block „releas
 | Modell-Pfad erst mit STA-026 (Ticket-Review STA-025, Runde 1) | einziges passendes Modell (Schaufel, 226 statt etwa 20 Dreiecke, klein, nur ab „Mittel") trägt Lader-Chunk, GLB-Prüfung und Umformung nicht | Modell-Pfad in STA-025 für die Schaufel |
 | STA-025a und STA-025b vorgezogen vor STA-011, STA-013, STA-014 und STA-016 (Koordination, 2026-12-06; „Vorgezogene Umsetzung") | sichtbarer Schritt beim Stall-Look früh; die Grundregeln der Ausstattung sind rein geometrisch prüfbar, die übrigen Kriterien prüfen die späteren Tickets mit ihren Modulen | Warten auf Welle 3; Prüf-Seite und Testhaken in STA-025 vorwegnehmen |
 | Auslieferung in zwei PRs, Grundlagen zuerst (ersetzt am 2026-12-06 durch „Release 2 vorgezogen"; die Grundlagen sind als Zwischen-Release 1 ausgeliefert) | heikle Umbauten (Engine, Spielstand) werden früh und getrennt geprüft; kein halber Stall sichtbar | ein einziger großer PR; sichtbare Zwischenstände |
+| Kraftfutter als zusammengesetzte Spielwerte `tuningForBoost(tuningForSize(size))` für eine Reiteinheit (Welle 10, 2026-12-12) | eine Quelle der Werte, Sprung- und Wertungsregeln bleiben dasselbe Objekt, testbar wie das Pony | Faktor im Simulationsschritt; eigene Pferde-Eigenschaft im Spielstand |
+| Koppel hinter dem Stall mit Paddock-Tür je Box, Stall und Koppel eine Szene (Welle 11, 2026-12-12) | Pferde gehen allein nur durch ihre Tür (Führen bleibt Regel), kein zweiter Szenen-Slot, R9 bleibt | Koppel am Führweg (Pferde allein über den Hof); Koppel als eigener Szenen-Slot (Ladezeit, zweiter Speicher) |
 | Release 2 vorgezogen: Stall ansehen, Pferd wählen und reiten vor der Pflege (User, 2026-12-06) | Zoe sieht ihren Stall früh, geht von Box zu Box, wählt ein Pferd und reitet es; die Pflege folgt mit Release 3. Reduziertes Verhalten steht je Regel in „Release 2 – reduziertes Verhalten" | Stall erst vollständig mit einem PR „Stall" sichtbar |
 | Teilung von STA-013, STA-014, STA-016 und STA-022 in a und b (Umplanung 2026-12-06) | jeder Teil hat einen klaren Umfang, eigene Kriterien und ein kleines Review; Release 2 hängt nicht an STA-011 und an den Treffern am Pferd | nur Abhängigkeiten umhängen und STA-016 als XL mit abgeschalteten Teilen (Vorschlag A) |
 | Feld `available` an den Auswahl-Dateien; Buttons ohne Inhalt ausgegraut (Umplanung 2026-12-06) | die sieben Buttons bleiben an ihrem Platz (R6), nichts öffnet ins Leere; additive Erweiterung der festen Schnittstelle | Buttons ausblenden (Layout springt mit Release 3); leere Auswahl mit „Zurück" |
