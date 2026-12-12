@@ -291,6 +291,9 @@ export const TUNING = {
     // guide value of leading the saddled horse from its box to the gate of the arena (s) (R39: 15 to 25);
     // the plan takes its natural length at walking pace, the tests hold it to the window
     rideLeadDurationS: 20,
+    // the way to the feeding place (R46): guide value, window and the time the horse eats (s); the plan
+    // takes its natural length at walking pace, the tests hold it to the window
+    feedWalk: { outS: 12, outMinS: 8, outMaxS: 15, eatS: 6 },
     // the wait between putting on the second piece and the start of the lead (s) (R39: about 1)
     leadStartDelayS: 1,
     // a tap into the picture skips the lead only this long after its start (s) (R39: about 1)

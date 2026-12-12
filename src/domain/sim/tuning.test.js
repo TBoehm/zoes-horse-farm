@@ -59,13 +59,14 @@ describe('tuning values the other layers read', () => {
 describe('stable values (STA-001)', () => {
   const stable = TUNING.stable;
 
-  it('has exactly the eleven keys', () => {
+  it('has exactly the twelve keys', () => {
     expect(Object.keys(stable).sort()).toEqual(
       [
         'aftercareDurationS',
         'autoStrokeS',
         'dryWalkDurationS',
         'extrasLimit',
+        'feedWalk',
         'leadSkipLockS',
         'leadStartDelayS',
         'minRidingTimeS',
@@ -106,6 +107,18 @@ describe('stable values (STA-001)', () => {
     expect(stable.rideLeadDurationS).toBe(20);
     expect(stable.rideLeadDurationS).toBeGreaterThanOrEqual(15);
     expect(stable.rideLeadDurationS).toBeLessThanOrEqual(25);
+  });
+
+  // STA-032b (R46): the way to the feeding place has the guide value 12 seconds, within 8 to 15;
+  // eating takes about 6 seconds
+  it('the way to the feeding place has the guide value 12 seconds, within 8 to 15, and eating takes 6 (rule 46)', () => {
+    const { outS, outMinS, outMaxS, eatS } = stable.feedWalk;
+    expect(outS).toBe(12);
+    expect(outMinS).toBe(8);
+    expect(outMaxS).toBe(15);
+    expect(outS).toBeGreaterThanOrEqual(outMinS);
+    expect(outS).toBeLessThanOrEqual(outMaxS);
+    expect(eatS).toBe(6);
   });
 
   it('the wait before leading is 1 second and the lock on a tap into the picture is 1 second (rule 39)', () => {

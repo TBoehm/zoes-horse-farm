@@ -6,9 +6,12 @@
 //   outdoorParts(level)       the parts: { name, kind, flat, min, max, ... } (see below); `flat` parts
 //                             (meadow, court, sand, lawn) are no obstacle, the others are solid
 //   outdoorSolids(level)      the solid parts: the boxes that the tests keep the ways and cameras out of
-//   outdoorGeometry(level)    the whole mesh as plain arrays { position, normal, color, triangles }
+//   outdoorGeometry(level, { portion })
+//                             the whole mesh as plain arrays { position, normal, color, triangles }
 //                             (non-indexed, vertex colours in linear rgb, the light of the faces is
 //                             baked in, the unlit material of the view outside draws it)
+//                             `portion` ('oats' | 'muesli' | 'pellets' | null): the feed in the trough of the
+//                             feeding place (STA-032b); the mesh is another one, no other draw call
 //   groundHeight(x, z)        the height of the meadow (0 inside, a little higher at the backdrop)
 //   OUTDOOR_COLORS            the colours (sRGB hex)
 //
@@ -16,7 +19,7 @@
 // annulus), 'island' (the raised lawn with its kerb), 'box', 'oriented' (a box turned about Y),
 // 'tree', 'roof', 'gable', 'backdrop' (hills and sky in a ring) and 'dome' (its lid).
 // The part that the backdrop and the ground make is round the middle of the backdrop (YARD.backdrop).
-import { YARD } from './layout.js';
+import { FEED_STAND, YARD } from './layout.js';
 
 export const OUTDOOR_COLORS = Object.freeze({
   grass: 0x7fae62,
@@ -36,6 +39,9 @@ export const OUTDOOR_COLORS = Object.freeze({
   gableWood: 0xc29a66,
   roof: 0x9b5646,
   roofUnder: 0xb59a74,
+  trough: 0x8d6a42,
+  troughInner: 0x6a4a2c,
+  portion: Object.freeze({ oats: 0xe3c46a, muesli: 0xb98d5b, pellets: 0x6a4a34 }),
   skyLow: 0xeaf4f2,
   skyTop: 0xa6d3ee,
   hillsNear: Object.freeze([0x86b66a, 0x92c074]),
@@ -522,6 +528,97 @@ export function outdoorParts(level = 'low') {
     ),
   );
 
+  // the feeding place (STA-032b, rule 46): a trough on four legs and a roof on two posts behind it
+  const fs = FEED_STAND;
+  const tr = fs.trough;
+  const tx0 = fs.x - tr.length / 2;
+  const tx1 = fs.x + tr.length / 2;
+  const tz0 = tr.z - tr.depth / 2;
+  const tz1 = tr.z + tr.depth / 2;
+  const hiddenIn = ['ny'];
+  add(
+    box(
+      'feed.trough.bottom',
+      [tx0, tr.floor, tz0],
+      [tx1, tr.floor + tr.wall, tz1],
+      OUTDOOR_COLORS.troughInner,
+      ['ny'],
+    ),
+  );
+  add(
+    box(
+      'feed.trough.wall.n',
+      [tx0, tr.floor + tr.wall, tz0],
+      [tx1, tr.rim, tz0 + tr.wall],
+      OUTDOOR_COLORS.trough,
+      hiddenIn,
+    ),
+  );
+  add(
+    box(
+      'feed.trough.wall.s',
+      [tx0, tr.floor + tr.wall, tz1 - tr.wall],
+      [tx1, tr.rim, tz1],
+      OUTDOOR_COLORS.trough,
+      hiddenIn,
+    ),
+  );
+  add(
+    box(
+      'feed.trough.wall.w',
+      [tx0, tr.floor + tr.wall, tz0 + tr.wall],
+      [tx0 + tr.wall, tr.rim, tz1 - tr.wall],
+      OUTDOOR_COLORS.trough,
+      hiddenIn,
+    ),
+  );
+  add(
+    box(
+      'feed.trough.wall.e',
+      [tx1 - tr.wall, tr.floor + tr.wall, tz0 + tr.wall],
+      [tx1, tr.rim, tz1 - tr.wall],
+      OUTDOOR_COLORS.trough,
+      hiddenIn,
+    ),
+  );
+  for (const [i, [lx, lz]] of [
+    [tx0 + 0.04, tz0 + 0.04],
+    [tx1 - 0.04, tz0 + 0.04],
+    [tx0 + 0.04, tz1 - 0.04],
+    [tx1 - 0.04, tz1 - 0.04],
+  ].entries()) {
+    add(
+      box(
+        `feed.trough.leg.${i}`,
+        [lx - 0.04, 0, lz - 0.04],
+        [lx + 0.04, tr.floor, lz + 0.04],
+        OUTDOOR_COLORS.fencePost,
+        ['ny'],
+      ),
+    );
+  }
+  const rf = fs.roof;
+  for (const [i, px] of [fs.x - rf.halfWidth + 0.08, fs.x + rf.halfWidth - 0.08].entries()) {
+    add(
+      box(
+        `feed.post.${i}`,
+        [px - 0.07, 0, fs.postZ - 0.07],
+        [px + 0.07, rf.y0, fs.postZ + 0.07],
+        OUTDOOR_COLORS.fencePost,
+        ['ny', 'py'],
+      ),
+    );
+  }
+  add(
+    box(
+      'feed.roof',
+      [fs.x - rf.halfWidth, rf.y0, rf.z0],
+      [fs.x + rf.halfWidth, rf.y1, rf.z1],
+      OUTDOOR_COLORS.roof,
+      [],
+    ),
+  );
+
   // the trees of the meadow (outside the fence)
   for (const [i, [x, z, height, radius, seed]] of MEADOW_TREES.slice(
     0,
@@ -894,15 +991,45 @@ function buildDome(b, rules) {
   }
 }
 
+/** The kinds of feed that the trough can show (the concentrate feed of the stable, STA-032b). */
+export const PORTIONS = Object.freeze(['oats', 'muesli', 'pellets']);
+
+/** The portion in the trough: a heap of two boxes in the colour of the kind (not solid, not part of the plan). */
+export function portionParts(kind) {
+  if (!PORTIONS.includes(kind)) return [];
+  const { trough: tr } = FEED_STAND;
+  const color = OUTDOOR_COLORS.portion[kind];
+  const y0 = tr.floor + tr.wall;
+  const hx = tr.length / 2 - tr.wall - 0.02;
+  const hz = tr.depth / 2 - tr.wall - 0.02;
+  return [
+    box(
+      `feed.portion.${kind}.base`,
+      [FEED_STAND.x - hx, y0, tr.z - hz],
+      [FEED_STAND.x + hx, y0 + 0.07, tr.z + hz],
+      color,
+      ['ny'],
+    ),
+    box(
+      `feed.portion.${kind}.top`,
+      [FEED_STAND.x - hx * 0.6, y0 + 0.07, tr.z - hz * 0.6],
+      [FEED_STAND.x + hx * 0.6, y0 + 0.12, tr.z + hz * 0.6],
+      color,
+      ['ny'],
+    ),
+  ];
+}
+
 const GEOMETRY_CACHE = new Map();
 
-/** The whole mesh of a level as plain arrays (see the header); the same object for the same level. */
-export function outdoorGeometry(level = 'low') {
+/** The whole mesh of a level as plain arrays (see the header); the same object for the same level and portion. */
+export function outdoorGeometry(level = 'low', { portion = null } = {}) {
   const key = LEVEL_RULES[level] ? level : 'low';
-  if (GEOMETRY_CACHE.has(key)) return GEOMETRY_CACHE.get(key);
+  const cacheKey = PORTIONS.includes(portion) ? `${key}:${portion}` : key;
+  if (GEOMETRY_CACHE.has(cacheKey)) return GEOMETRY_CACHE.get(cacheKey);
   const rules = rulesOf(key);
   const b = createBuilder();
-  for (const part of outdoorParts(key)) {
+  for (const part of [...outdoorParts(key), ...portionParts(portion)]) {
     switch (part.kind) {
       case 'ground':
         buildGround(b, rules);
@@ -951,6 +1078,6 @@ export function outdoorGeometry(level = 'low') {
     }
   }
   const result = b.result();
-  GEOMETRY_CACHE.set(key, result);
+  GEOMETRY_CACHE.set(cacheKey, result);
   return result;
 }

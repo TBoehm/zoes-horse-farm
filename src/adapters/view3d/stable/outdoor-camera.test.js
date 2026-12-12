@@ -5,7 +5,7 @@ import { hitBoxes, hitTriangles, lookDirection } from '../../../../tests/support
 import { decorParts } from './decor-plan.js';
 import { LEADER_SIDE_M, LEADER_SIDE_PONY_M, leaderPlace } from './lead-figure.js';
 import { LEAD_FREE, STABLE_LAYOUT, YARD, YARD_CAMERA, stableParts } from './layout.js';
-import { outdoorGeometry } from './outdoor-plan.js';
+import { outdoorGeometry, outdoorSolids } from './outdoor-plan.js';
 import {
   CORRIDOR,
   ENTRANCE,
@@ -19,7 +19,14 @@ import {
   pairCentre,
   projectToView,
 } from './stable-camera.js';
-import { bodyCentre, dryWalkPlan, outdoorTestPlan, rideLeadPlan, sampleWalk } from './walk-path.js';
+import {
+  bodyCentre,
+  dryWalkPlan,
+  feedWalkPlan,
+  outdoorTestPlan,
+  rideLeadPlan,
+  sampleWalk,
+} from './walk-path.js';
 
 const SIZES = ['horse', 'pony'];
 const WHOLE = (w, h) => ({ x: 0, y: 0, width: w, height: h, viewWidth: w, viewHeight: h });
@@ -412,6 +419,87 @@ describe('the dry walk outdoors (STA-029)', () => {
         expect(jump).toBeLessThanOrEqual(0.25);
       });
     }
+  }
+});
+
+describe('the way to the feeding place outdoors (STA-032b)', () => {
+  for (const size of SIZES) {
+    for (const box of [1, 2, 8]) {
+      it(`keeps the pair of the ${size} of box ${box} in every view, the camera in the yard box, and jumps only under a veil`, () => {
+        const plan = feedWalkPlan(box, size);
+        let follow = null;
+        let before = null;
+        let seen = 0;
+        let jump = 0;
+        let atStand = 0;
+        for (let t = 0; t <= plan.duration; t += DT) {
+          const sample = sampleWalk(plan, t);
+          const centre = bodyCentre(sample, size);
+          const under = plan.cuts.some((c) => t >= c.from && t <= c.to);
+          if (centre.x >= -0.5 || under) {
+            before = null;
+            follow = null;
+            continue;
+          }
+          const goal = outdoorShot(STABLE_LAYOUT, pairOf(sample, size), size);
+          follow ??= createOutdoorFollow();
+          const pose = follow.step(goal, DT);
+          if (before) {
+            jump = Math.max(
+              jump,
+              Math.hypot(
+                pose.position.x - before.x,
+                pose.position.y - before.y,
+                pose.position.z - before.z,
+              ),
+            );
+          }
+          before = pose.position;
+          expect(pose.position.x).toBeGreaterThanOrEqual(YARD_CAMERA.x[0] - 1e-6);
+          expect(pose.position.x).toBeLessThanOrEqual(YARD_CAMERA.x[1] + 1e-6);
+          seen += 1;
+          if (seen % 6 !== 0) continue;
+          for (const view of VIEWS) {
+            for (const p of hullPoints(sample, size)) {
+              const px = projectToView(pose, p, view);
+              expect(px, `behind the camera at ${t.toFixed(2)} s`).not.toBeNull();
+              expect(px.x).toBeGreaterThanOrEqual(0);
+              expect(px.x).toBeLessThanOrEqual(view.viewWidth);
+              expect(px.y).toBeGreaterThanOrEqual(0);
+              expect(px.y).toBeLessThanOrEqual(view.viewHeight);
+            }
+          }
+          if (t >= plan.stand.t0 && t <= plan.stand.t1) atStand += 1;
+        }
+        expect(seen).toBeGreaterThan(200);
+        expect(atStand).toBeGreaterThan(30);
+        expect(jump).toBeLessThanOrEqual(0.25);
+      });
+    }
+
+    it(`sees the horse and the leader of the ${size} at the trough past the roof and the trough (nothing in the way)`, () => {
+      const plan = feedWalkPlan(3, size);
+      const sample = sampleWalk(plan, plan.stand.t0 + 1);
+      const pose = outdoorShot(STABLE_LAYOUT, pairOf(sample, size), size);
+      const solids = outdoorSolids('low').filter((p) => /^feed\./.test(p.name));
+      expect(solids.length).toBeGreaterThan(5);
+      const o = [pose.position.x, pose.position.y, pose.position.z];
+      const k = sizeScale(size);
+      // the head, the croup and the leader's head are in the open from the camera
+      const here = bodyCentre(sample, size);
+      const leader = leaderPlace(sample, size);
+      const points = [
+        [here.x, 1.2 * k, here.z],
+        [sample.x, 1.0 * k, sample.z + 0.5],
+        [leader.x, 1.6 * k, leader.z],
+      ];
+      for (const q of points) {
+        const d = [q[0] - o[0], q[1] - o[1], q[2] - o[2]];
+        const len = Math.hypot(...d);
+        const dir = d.map((v) => v / len);
+        expect(hitBoxes(solids, o, dir), JSON.stringify(q)).toBeGreaterThan(len);
+      }
+    });
   }
 });
 
