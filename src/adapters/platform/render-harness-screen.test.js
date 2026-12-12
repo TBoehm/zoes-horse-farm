@@ -310,6 +310,46 @@ describe('the runs of the tour (STA-013b)', () => {
   }, 300_000);
 });
 
+/** Runs frames until the state that the page wrote satisfies `until`. */
+async function playUntil(el, until) {
+  for (let i = 0; i < 4000; i += 1) {
+    engine.step(1, 0.05);
+    if (i % 20 === 0) await tick();
+    if (until(readState(el))) return;
+  }
+  throw new Error('the state never matched');
+}
+
+describe('the state on demand', () => {
+  it('writes the state of the frame that was just drawn when the document event arrives', async () => {
+    const el = await openHarness({ step: 'movein-8' });
+    await playUntil(el, (st) => st.scene?.run?.s > 2);
+    // the page writes on its beat of 0.15 s: within a few frames of 0.05 s one is not written yet
+    let live = 0;
+    let written = 0;
+    for (let i = 0; i < 6 && live === written; i += 1) {
+      engine.step(1, 0.05);
+      live = engine.stable.debugState({ bounds: false }).run.s;
+      written = readState(el).scene.run.s;
+    }
+    expect(live).toBeGreaterThan(written);
+    document.dispatchEvent(new Event('zhf-harness-state'));
+    expect(readState(el).scene.run.s).toBe(live);
+  }, 120_000);
+
+  it('stops listening when the page is left', async () => {
+    const el = await openHarness({ step: 'movein-8' });
+    await playUntil(el, (st) => st.scene?.run?.s > 2);
+    const before = el.dataset.state;
+    engine.step(1, 0.05);
+    screen.destroy();
+    screen = null;
+    el.dataset.state = before;
+    document.dispatchEvent(new Event('zhf-harness-state'));
+    expect(el.dataset.state).toBe(before);
+  }, 120_000);
+});
+
 describe('the fixed cameras and the yard (STA-028)', () => {
   it('measures picture A without the yard and the pictures with horses and effects with it', async () => {
     window.history.replaceState({}, '', '/?testhooks&harness=stable&level=low&shot=aisle');

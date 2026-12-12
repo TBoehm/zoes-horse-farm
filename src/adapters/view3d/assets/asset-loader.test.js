@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assetUrl, loadAssets } from './asset-loader.js';
+import { assetUrl, createResponsiveBudget, loadAssets } from './asset-loader.js';
 
 const entries = [
   { id: 'stable-wood', edge: 128 },
@@ -75,6 +75,18 @@ describe('loadAssets', () => {
     expect(late.disposed).toBe(1);
   });
 
+  it('still gives up on files that do not come while the page is responsive', async () => {
+    const load = (url, entry) =>
+      entry.id === 'stable-wood' ? Promise.resolve(fakeTexture('wood')) : new Promise(() => {});
+    const promise = loadAssets({ entries, load, timeoutMs: 8000 });
+    await vi.advanceTimersByTimeAsync(7750);
+    expect(vi.getTimerCount()).toBe(1); // the limit has not fired yet
+    await vi.advanceTimersByTimeAsync(250);
+    const result = await promise;
+    expect(result.failed).toEqual(['stable-straw', 'stable-brick']);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('does not wait for the time limit when everything has arrived', async () => {
     const load = async (url, entry) => fakeTexture(entry.id);
     const result = await loadAssets({ entries, load, timeoutMs: 8000 });
@@ -93,5 +105,37 @@ describe('loadAssets', () => {
       textures: {},
       failed: [],
     });
+  });
+});
+
+describe('createResponsiveBudget', () => {
+  const beats = (budget, count, stepMs, startMs = 0) => {
+    let expired = false;
+    for (let i = 1; i <= count; i += 1) expired = budget.beat(startMs + i * stepMs);
+    return expired;
+  };
+
+  it('expires after 32 on-time beats of 250 ms against 8000 ms, not after 31', () => {
+    expect(beats(createResponsiveBudget({ limitMs: 8000, beatMs: 250 }), 31, 250)).toBe(false);
+    expect(beats(createResponsiveBudget({ limitMs: 8000, beatMs: 250 }), 32, 250)).toBe(true);
+  });
+
+  it('counts a gap of 12 s (the page was stuck) as twice a beat', () => {
+    const budget = createResponsiveBudget({ limitMs: 8000, beatMs: 250 });
+    expect(budget.beat(12000)).toBe(false);
+    expect(budget.waitedMs).toBe(500);
+  });
+
+  it('counts beats that a throttled page delivers every second as 500 ms each: 16 expire it', () => {
+    expect(beats(createResponsiveBudget({ limitMs: 8000, beatMs: 250 }), 15, 1000)).toBe(false);
+    expect(beats(createResponsiveBudget({ limitMs: 8000, beatMs: 250 }), 16, 1000)).toBe(true);
+  });
+
+  it('counts a clock that jumps backwards as nothing', () => {
+    const budget = createResponsiveBudget({ limitMs: 8000, beatMs: 250 });
+    budget.beat(1000);
+    const before = budget.waitedMs;
+    expect(budget.beat(400)).toBe(false);
+    expect(budget.waitedMs).toBe(before);
   });
 });
