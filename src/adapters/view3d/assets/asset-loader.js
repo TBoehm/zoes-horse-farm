@@ -17,6 +17,26 @@ export const LOAD_TIMEOUT_MS = 8000;
 /** The page is looked at this often while files load; a longer gap is a stall of the page. */
 const BEAT_MS = 250;
 
+/**
+ * The time that the limit of a load has used, counted only while the page is responsive: `beat(nowMs)`
+ * is called on every beat of about `beatMs` and returns true when `limitMs` is used up. A gap since
+ * the last beat counts at most twice `beatMs` (the page was stuck or throttled), and never less than
+ * nothing (the clock went back). Pure: the time is passed in.
+ */
+export function createResponsiveBudget({ limitMs, beatMs, startMs = 0 }) {
+  let last = startMs;
+  const budget = {
+    waitedMs: 0,
+    beat(nowMs) {
+      const gapMs = Math.max(0, nowMs - last);
+      last = nowMs;
+      budget.waitedMs += Math.min(gapMs, 2 * beatMs);
+      return budget.waitedMs >= limitMs;
+    },
+  };
+  return budget;
+}
+
 export const assetUrl = ({ id, edge }) => `media/stable/textures/${id}-${edge}.webp`;
 
 const SETTLED = Symbol('settled');
@@ -30,7 +50,8 @@ const SETTLED = Symbol('settled');
  * compiling of shaders holds the page (on a slow device for many seconds), the load events of files
  * that have long arrived cannot run either, and a plain timer would fire before them and throw
  * good files away for the whole session. So the time is counted in beats of `BEAT_MS`: a beat that
- * comes late (the page was stuck) counts at most twice its length.
+ * comes late (the page was stuck) counts at most twice its length. A hidden or throttled tab thus
+ * stretches the wall-clock limit; that is intended, only responsive time counts.
  */
 export async function loadAssets({ entries = [], load, timeoutMs = LOAD_TIMEOUT_MS } = {}) {
   const textures = {};
@@ -52,13 +73,13 @@ export async function loadAssets({ entries = [], load, timeoutMs = LOAD_TIMEOUT_
   });
   const limit = new Promise((resolve) => {
     const beatMs = Math.min(BEAT_MS, timeoutMs);
-    let waitedMs = 0;
-    let last = Date.now();
+    const budget = createResponsiveBudget({
+      limitMs: timeoutMs,
+      beatMs,
+      startMs: performance.now(),
+    });
     timer = setInterval(() => {
-      const now = Date.now();
-      waitedMs += Math.min(now - last, 2 * beatMs);
-      last = now;
-      if (waitedMs >= timeoutMs) resolve(SETTLED);
+      if (budget.beat(performance.now())) resolve(SETTLED);
     }, beatMs);
   });
   const results = new Map();

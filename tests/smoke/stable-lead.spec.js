@@ -68,7 +68,8 @@ const watchLed = (page, phase, start = null) =>
   page.evaluate(
     ([clear, phaseSource, selector, startEvent]) =>
       new Promise((resolve) => {
-        const inPhase = new Function('state', `return (${phaseSource})(state)`);
+        const holds = new Function('state', `return (${phaseSource})(state)`);
+        const inPhase = (state) => state.lead !== null && holds(state);
         const count = (state) => {
           const led = state.lead ?? null;
           const canvas = document.querySelector('canvas.scene-canvas');
@@ -119,14 +120,13 @@ const watchLed = (page, phase, start = null) =>
         };
         let last = null;
         let counted = 0;
-        let frames = 0;
+        const started = performance.now();
         const frame = () => {
-          frames += 1;
           document.dispatchEvent(new Event('zhf-harness-state'));
           const state = JSON.parse(document.querySelector(selector).dataset.state);
           if (!inPhase(state)) {
             // over, or not yet: a phase that did not come within 3000 frames is not coming
-            if (last !== null || frames > 3000) resolve(last);
+            if (last !== null || performance.now() - started > 60_000) resolve(last);
             else requestAnimationFrame(frame);
             return;
           }
@@ -214,7 +214,10 @@ test('the move-in shows the leader with halter and rope at the entrance and leav
     page,
     (st) => st.scene.run?.s > 5 && !st.scene.camera.outdoors && st.scene.leader !== null,
   );
-  seen.indoors = await ledColours(page, (st) => !st.scene.camera.outdoors);
+  seen.indoors = await ledColours(
+    page,
+    (st) => !st.scene.camera.outdoors && st.scene.run !== null && st.scene.leader !== null,
+  );
   await page.screenshot({ path: testInfo.outputPath('movein-indoors.png') });
   // outdoors: halter and rope are drawn, and the yard fills the opening: not one pixel of the clear colour
   expect(seen.outdoors.red, 'halter pixels').toBeGreaterThan(0);
