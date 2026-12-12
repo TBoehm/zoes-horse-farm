@@ -91,10 +91,11 @@ Status: freigegeben (Änderung vom 2026-12-12: Review und Freigabe des Users off
   STA-031. Die übrigen Regeln sind unverändert.
 - 2026-12-12: Koppel und Futterplatz mit Kraftfutter (Entscheidungen des Users vom 2026-12-12 für
   Zoe). Neu: Regeln 42 bis 45 (Abschnitt „Koppel") und 46 bis 48 (Abschnitt „Futterplatz und
-  Kraftfutter"); geändert: Regeln 3, 4, 6, 9, 10, 13, 18, 27, 30, 31, 32, 33, 36, 37, 38 und 39,
+  Kraftfutter"); geändert: Regeln 3, 4, 6, 8, 9, 10, 13, 18, 27, 30, 31, 32, 33, 36, 37, 38 und 39,
   die Nicht-Ziele zu Zeit, Reiten, Futter, Herumlaufen, Kamera, Weide/Koppel und Mini-Spielen, die
   Begriffe, die Grenzfälle, die Plattform-Ausprägungen, die Recherche und „Auswirkungen auf den
   Springreiten-Trainer". Neu ist auch der Abschnitt „Offene Punkte (Koppel und Futterplatz)".
+  Überarbeitet nach dem Konzept-Review vom 2026-12-12 (Runde 1).
   Entscheidungen des Users (2026-12-12):
   - Koppel am Stall: Die Pferde gehen von selbst auf die Koppel und zurück in ihre Box; dazu gibt
     es je Pferd „Auf die Koppel" und „Hereinholen". Auf der Koppel grasen sie, wälzen sich, putzen
@@ -108,6 +109,14 @@ Status: freigegeben (Änderung vom 2026-12-12: Review und Freigabe des Users off
     Ritt dieses Pferdes, danach ist das Kraftfutter verbraucht; neues gibt es erst nach diesem
     Ritt; kein Verfall über echte Zeit. Das Nicht-Ziel „Pflege beeinflusst das Reiten nicht"
     bekommt dafür eine Ausnahme. Kein schädliches Futter, kein Überfüttern (Nicht-Ziele bleiben).
+  - Nach dem Konzept-Review (Runde 1): Eine Portion Kraftfutter wirkt die ganze nächste
+    Reiteinheit dieses Pferdes (Begriff „Reiteinheit"); zu ihrem Beginn ist sie verbraucht.
+  - Nach dem Konzept-Review (Runde 1): Der höhere Sprung ist nur sichtbar (Sprungbogen 0,15–0,20 m
+    höher, deutlich zu sehen); Abwurf- und Fehlerregeln bleiben. Volles Tempo wird nicht bestraft:
+    Der Zielbereich des Tempos beim Springen wächst mit demselben Faktor wie das Tempo. Beim
+    Betreten des Reitplatzes zeigt eine kurze Einblendung „<Name> ist heute voller Schwung!", und
+    die Anzeige während des Reitens zeigt ein kleines Kraftfutter-Symbol mit dem Pferdenamen
+    (kleine Änderung von Regel 34 des Springreiten-Trainers).
   Alle übrigen Entscheidungen dieser Änderung: Entscheidung Koordinator 2026-12-12 (Empfehlung
   übernommen, vom User jederzeit änderbar):
   - Die Koppel liegt hinter dem Stall und grenzt an den Hof. Jede Box bekommt in ihrer Rückwand
@@ -118,7 +127,18 @@ Status: freigegeben (Änderung vom 2026-12-12: Review und Freigabe des Users off
     war. Ein Wechsel gilt mit seinem Beginn.
   - Von selbst wechseln Pferde nur während eines Stallbesuchs (gezählt wird Stall-Zeit, nie Zeit
     bei geschlossener App), höchstens eines zur Zeit, nie das Pferd vor der Kamera und nie ein
-    Pferd, das Zoe in diesem Besuch selbst hinaus- oder hereingebracht hat.
+    Pferd, das Zoe in diesem Besuch selbst hinaus- oder hereingebracht hat. Nach dem Konzept-Review
+    (Runde 1): Von selbst hinaus geht nur ein Pferd ohne offene Bedürfnisse; herein kommt jedes.
+  - Nach dem Konzept-Review (Runde 1): „Zurück" direkt nach „Auf die Koppel" (während das Pferd
+    hinausgeht) führt in die Gasse, nicht in die Koppel-Ansicht. Holt Zoe mehrere Pferde nacheinander
+    herein, geht jedes seinen eigenen Weg, eines nach dem anderen in der Reihenfolge der Tipps
+    (Warteschlange).
+  - Nach dem Konzept-Review (Runde 1): Die Pferde auf der Koppel sind vom Hof und vom Führweg aus
+    zu sehen, wo die Lage es erlaubt. Die Deko-Koppel am Reitplatz (Regel 3 des
+    Springreiten-Trainers) bleibt; ihre Pferde sind keine Stall-Pferde und haben keine Namen und
+    keine Buttons.
+  - Nach dem Konzept-Review (Runde 1): Ein Stall-Tipp erklärt das Wälzen („Pferde wälzen sich gern,
+    wenn sie sich wohlfühlen").
   - „Auf die Koppel" ist der achte Button der Nahansicht; danach zeigt das Spiel die
     Koppel-Ansicht. „Hereinholen" gibt es an der leeren Box in der Gasse und als Namens-Button in
     der Koppel-Ansicht. Die Koppel-Ansicht hat einen festen Aussichtspunkt und öffnet sich mit dem
@@ -133,12 +153,15 @@ Status: freigegeben (Änderung vom 2026-12-12: Review und Freigabe des Users off
     Bildrate entfernter Pferde.
   - „Zum Futterplatz" steht in der Auswahl „Füttern". Drei Sorten Hafer, Müsli und Pellets mit
     gleicher Wirkung; die Sorte wird nicht gespeichert. Das Kraftfutter gilt als gegeben, sobald
-    Zoe die Sorte antippt.
-  - „Nächster Ritt" heißt: die nächste Reiteinheit dieses Pferdes (Begriff „Reiteinheit"). Zu ihrem
-    Beginn ist das Kraftfutter verbraucht, die Wirkung hält bis zu ihrem Ende.
-  - Wirkung: Trab- und Galopp-Tempo und Beschleunigung etwa 10 % höher (5–15 %), Sprungbogen etwa
-    0,10 m höher (0,05–0,15 m); Absprungzone, Zielbereich des Tempos, Abwurfrisiko, Verweigerung,
-    Wendigkeit, erlaubte Zeit, Fehlerpunkte und Sterne bleiben unverändert (Regel 47).
+    Zoe die Sorte antippt. Nach dem Konzept-Review (Runde 1): Der Gang zum Futterplatz macht das
+    Pferd zum gewählten Pferd; das Hauptmenü zeigt neben dem Namen des gewählten Pferdes ein
+    Kraftfutter-Symbol, solange es ein unverbrauchtes Kraftfutter hat.
+  - Nach dem Konzept-Review (Runde 1): Das Extra „Hafer" heißt jetzt „Leckerli", damit Hafer nur
+    noch Kraftfutter ist.
+  - Wirkung: Trab- und Galopp-Tempo und Beschleunigung etwa 10 % höher (5–15 %); der Zielbereich
+    des Tempos beim Springen wächst mit demselben Faktor (Entscheidung des Users); Absprungzone und
+    Abwurfrisiko relativ zum Zielbereich, Verweigerung, Wendigkeit, erlaubte Zeit, Fehlerpunkte und
+    Sterne bleiben unverändert (Regel 47).
   - Gewertete Ritte mit Kraftfutter zählen normal (Sterne, Freischaltung, Auszeichnungen, Zähler,
     Einzugs-Bedingungen). Eine Bestleistung merkt sich, ob sie mit Kraftfutter geritten wurde; die
     Parcours-Auswahl zeigt dann ein Symbol, die Ergebnisanzeige eine Zeile „mit Kraftfutter". Es gibt
@@ -176,7 +199,7 @@ Abzeichen).
 | Pony            | Pferd mit kleinerer Größe (etwa 1,40 m statt 1,65 m Widerristhöhe); reitet und springt wie ein Pferd.                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Bedürfnis       | Hunger, Durst, Sauberkeit (ein Bedürfnis für Fell, Beine, Kopf, Mähne/Schweif und Hufe), verschwitzt. Entsteht nur durch Reiten (Regel 14).                                                                                                                                                                                                                                                                                                                                                                                |
 | Zustand der Box | Schmutzig, ausgemistet oder sauber (Regel 21); kein Bedürfnis.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Extras          | Hafer, Karotte und Apfel: Futter, das kein Bedürfnis stillt und je Pferd begrenzt ist (Regel 18).                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Extras          | Leckerli, Karotte und Apfel: Futter, das kein Bedürfnis stillt und je Pferd begrenzt ist (Regel 18).                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Pflege-Aktion   | Eine Handlung im Stall: füttern, tränken, ein Putzwerkzeug benutzen, streicheln, ausmisten, einstreuen, trockenführen, abspritzen, Decke auflegen oder abnehmen.                                                                                                                                                                                                                                                                                                                                                           |
 | Versorgt        | Übergang eines Pferdes von „hat offene Bedürfnisse" zu „hat keine offenen Bedürfnisse".                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | Reiterin        | Die Reiter-Figur des Springreiten-Trainers („Reiter"); beim Führen geht sie zu Fuß (Regel 38). |
@@ -321,7 +344,8 @@ Abzeichen).
    Grafikspeicher liegen: Beim Wechsel MUSS die eine Szene freigegeben sein, bevor die andere
    aufgebaut wird. Hof und Führweg (Regel 38), Futterplatz (Regel 46) und Koppel (Regel 42)
    gehören zum Stall: Für sie gelten Speicher und Bildrate des Stalls, auch während des Führens und
-   in der Koppel-Ansicht mit allen 8 Pferden auf der Koppel (Regel 45). Die Speicher-Abschätzung der Grafikstufen (Regel 4 des Springreiten-Trainers)
+   in der Koppel-Ansicht mit allen 8 Pferden auf der Koppel (Regel 45) und auf dem Hof, von dem
+   aus die Pferde auf der Koppel zu sehen sind (Regel 44). Die Speicher-Abschätzung der Grafikstufen (Regel 4 des Springreiten-Trainers)
    MUSS für den Stall genauso gelten wie für den Reitplatz: Auf jeder Stufe DARF der Stall nicht
    mehr Grafikspeicher brauchen als der Reitplatz auf dieser Stufe. Auf der beim Reiten automatisch erreichten Stufe MÜSSEN auch im Stall im Mittel
    mindestens 50 fps erreicht werden (wie Regel 3 des Springreiten-Trainers). Ist die
@@ -397,17 +421,17 @@ Abzeichen).
 
 ### Pflege
 
-18. Füttern: Das Kind MUSS Heu, Hafer, Karotte und Apfel geben und Wasser auffüllen können, durch
+18. Füttern: Das Kind MUSS Heu, Leckerli, Karotte und Apfel geben und Wasser auffüllen können, durch
     Ziehen zum Maul bzw. zur Tränke oder durch Antippen von Futter und dann Pferd (bei Wasser: dann
     Tränke). Nur Heu stillt den
-    Hunger, nur Wasser den Durst. Hafer, Karotte und Apfel sind Extras mit einer gemeinsamen Grenze
+    Hunger, nur Wasser den Durst. Leckerli, Karotte und Apfel sind Extras mit einer gemeinsamen Grenze
     je Pferd (Anzahl ist ein Spielwert, Richtwert 3); ist sie erreicht, zeigt das Pferd freundlich,
     dass es satt ist, und nimmt kein Extra mehr. Die Grenze wird wieder frei, sobald für dieses Pferd
     nach Regel 14 Bedürfnisse entstehen. Das Pferd kaut sichtbar und hörbar. Beim Antippen zählt
     jede Stelle des Pferdes, beim Ziehen der Kopf des Pferdes. Ein Futter, das woanders losgelassen
     oder angetippt wird, bewirkt nichts und bleibt gewählt. Die Auswahl „Füttern" zeigt außerdem
-    den Button „Zum Futterplatz" (Regel 46); Hafer als Extra ist eine Handvoll aus der Hand und
-    wirkt nicht beim Reiten, anders als Kraftfutter am Futterplatz.
+    den Button „Zum Futterplatz" (Regel 46). Extras wirken nicht beim Reiten, anders als
+    Kraftfutter am Futterplatz (Regel 47); Hafer gibt es nur als Kraftfutter.
 19. Putzen: Es MUSS 6 Werkzeuge geben, in der echten Reihenfolge vorgeschlagen: Striegel,
     Wurzelbürste, Kardätsche, Schwamm, Mähnenkamm, Hufkratzer. Das Kind wischt mit dem Werkzeug über
     das Pferd; Schmutz fällt sichtbar und hörbar ab. Die Reihenfolge ist ein Vorschlag (das nächste
@@ -629,7 +653,8 @@ Abzeichen).
     Fertigmachen und ohne Führen (das Pferd ist fertig). Steht das gewählte Pferd auf der Koppel,
     wird es ebenso ohne eigenen Schritt geritten und steht danach in seiner Box (Regel 43); ein
     Kraftfutter wirkt auch auf diesem Weg (Regel 47). Hauptmenü (Begrüßung) und Ergebnisanzeige
-    zeigen den Namen des gewählten Pferds.
+    zeigen den Namen des gewählten Pferds; hat es ein unverbrauchtes Kraftfutter, zeigt das
+    Hauptmenü daneben das Kraftfutter-Symbol (Regel 46).
 31. Parcours-Freischaltung, Sterne, Bestleistungen, Auszeichnungen und Zähler MÜSSEN für das Kind
     gemeinsam gelten (nicht je Pferd). Eine Bestleistung MUSS sich merken, mit welchem Pferd sie
     geritten wurde und ob mit Kraftfutter (Regel 48); die Parcours-Auswahl zeigt den aktuellen Namen
@@ -688,7 +713,8 @@ Abzeichen).
     bekommen (Boxen wechseln, Nahansicht öffnen, Werkzeug bzw. Futter ziehen oder antippen,
     streicheln, beim Putzen um das Pferd herumgehen, Reiten mit Fertigmachen: Halfter und Sattel
     ziehen oder antippen, die Koppel ansehen, ein Pferd auf die Koppel bringen und hereinholen,
-    Kraftfutter am Futterplatz), kurz, mit Symbolen und für die aktuelle Eingabeart, umschaltbar wie die
+    warum Pferde sich wälzen: „Pferde wälzen sich gern, wenn sie sich wohlfühlen", Kraftfutter am
+    Futterplatz), kurz, mit Symbolen und für die aktuelle Eingabeart, umschaltbar wie die
     Übersicht. Der Abschnitt hat einen eigenen Merker, getrennt von dem der Übersicht:
     - WENN das Kind den Stall öffnet und den Abschnitt „Stall" noch nie mit „Verstanden" geschlossen
       hat, MUSS er von selbst erscheinen (nur dieser Abschnitt, nicht die Übersicht zum Reiten).
@@ -771,7 +797,9 @@ Abzeichen).
     die Stallgasse oder über den Hof. Jedes Pferd ist zu jeder Zeit an genau einem Ort: in seiner
     Box oder auf der Koppel. Tränke, Unterstand, Wälzplatz, Zaun und Paddock-Türen reagieren nicht
     auf Antippen. Auf der Koppel tragen Pferde nie Halfter oder Sattel; eine aufgelegte Decke
-    (Regel 22) bleibt auf (wie eine Weidedecke).
+    (Regel 22) bleibt auf (wie eine Weidedecke). Die Deko-Koppel am Reitplatz (Regel 3 des
+    Springreiten-Trainers) ist nicht diese Koppel: Sie bleibt, ihre Pferde sind keine Stall-Pferde
+    und haben keine Namen und keine Buttons.
 43. Hinaus und herein: Pferde MÜSSEN von selbst und auf Wunsch des Kindes zwischen Box und Koppel
     wechseln. Ein Pferd geht dabei allein im Schritt durch seine Paddock-Tür, die sich dafür öffnet
     und danach schließt; lange Wege auf der Koppel DÜRFEN mit einer kurzen Blende abgekürzt werden.
@@ -779,18 +807,23 @@ Abzeichen).
     - Von selbst: In der Stall-Zeit MUSS von Zeit zu Zeit ein Pferd von selbst auf die Koppel bzw.
       zurück in seine Box gehen (Takt ist ein Spielwert, Richtwert im Mittel ein Wechsel je 60
       Sekunden Stall-Zeit; welches Pferd und wohin, entscheidet der Zufall; höchstens ein Pferd
-      zur Zeit). Stall-Zeit zählt nur, solange der Stall offen und die App im Vordergrund ist und
+      zur Zeit). Von selbst hinaus geht nur ein Pferd ohne offene Bedürfnisse (Regel 14); herein
+      kommt jedes. Stall-Zeit zählt nur, solange der Stall offen und die App im Vordergrund ist und
       weder ein Ablauf (Regeln 22, 39, 46), ein Einzug, das Fertigmachen, die Stall-Tipps noch
       „Aussehen/Name" offen ist. Von selbst geht nie das Pferd, vor dessen Box die Kamera steht
       oder dessen Nahansicht offen ist, und nie ein Pferd, das das Kind in diesem Stallbesuch
       selbst hinausgebracht oder hereingeholt hat: Es bleibt bis zum Verlassen des Stalls dort.
     - Auf Wunsch: In der Nahansicht bringt „Auf die Koppel" das Pferd hinaus: Es dreht sich zur
       Paddock-Tür und geht hinaus; sobald es durch die Tür ist, zeigt das Spiel die Koppel-Ansicht
-      (Regel 44), in der es auf die Koppel kommt. „Hereinholen" (an der Box in der Gasse und in der
-      Koppel-Ansicht) holt ein Pferd herein: Es geht zu seiner Paddock-Tür und in seine Box. Aus der
-      Gasse öffnet sich danach von selbst die Nahansicht dieses Pferdes; in der Koppel-Ansicht
-      bleibt das Bild auf der Koppel. „Zurück" bzw. Esc während des Gehens stellt das Pferd sofort
-      an sein Ziel.
+      (Regel 44), in der es auf die Koppel kommt. „Zurück" bzw. Esc, solange es noch hinausgeht,
+      stellt es sofort auf die Koppel und führt in die Gasse vor seine leere Box (nicht in die
+      Koppel-Ansicht). „Hereinholen" (an der Box in der Gasse und in der Koppel-Ansicht) holt ein
+      Pferd herein: Es geht zu seiner Paddock-Tür und in seine Box. Aus der Gasse öffnet sich danach
+      von selbst die Nahansicht dieses Pferdes; in der Koppel-Ansicht bleibt das Bild auf der
+      Koppel, und das Kind kann weitere Pferde hereinholen: Jedes geht seinen eigenen Weg, eines nach
+      dem anderen in der Reihenfolge der Tipps; wer wartet, zeigt das an seinem Namens-Button. Ein
+      Pferd, das gerade von selbst geht, geht zuerst zu Ende. „Zurück" bzw. Esc während des
+      Hereinholens stellt alle wartenden und gehenden Pferde sofort in ihre Boxen.
     - Pferd auf der Koppel im Stall: Seine Box ist leer, mit Namensschild, einem Symbol und kurzem
       Text „auf der Koppel" und dem Button „Hereinholen". Antippen der Box lässt die Kamera nur
       hingleiten (wie bei einer freien Box); am PC wirkt Enter vor dieser Box wie „Hereinholen".
@@ -810,7 +843,10 @@ Abzeichen).
     mit einem freundlichen Hinweis, dass gerade alle im Stall sind. Den ?-Button gibt es dort wie
     in der Gasse. Die Stall-Atmosphäre läuft weiter (Regel 35); neue Geräusche gibt es nicht. In der
     Koppel-Ansicht sind die Pferde in den Boxen nicht zu sehen; in Gasse und Nahansicht DÜRFEN die
-    Pferde auf der Koppel unsichtbar sein (auch durch Fenster und Paddock-Türen).
+    Pferde auf der Koppel unsichtbar sein (auch durch Fenster und Paddock-Türen). Vom Hof und vom
+    Führweg aus (Abläufe draußen, Regeln 22, 39, 46) MÜSSEN die Pferde auf der Koppel zu sehen sein,
+    wo die Lage es erlaubt; die Mini-Spec legt fest, welche Teile der Koppel von dort im Bild
+    liegen.
 45. Verhalten auf der Koppel: Jedes Pferd auf der Koppel MUSS echtes Pferdeverhalten zeigen, das
     von selbst wechselt (Zufall; Dauer und Häufigkeit sind Spielwerte):
     - Grasen: Kopf tief im Gras, ab und zu ein paar langsame Schritte zur nächsten Stelle; das
@@ -835,14 +871,17 @@ Abzeichen).
     keinen Hunger, Trinken keinen Durst, Wälzen macht nicht schmutzig (Regel 14). Pferd und Pony
     verhalten sich gleich. Leistung (Regel 9): Auf jeder Grafikstufe zeigen die Pferde alle diese
     Verhaltensweisen; auf „Niedrig" und „Mittel" DÜRFEN sie vereinfacht dargestellt und weiter
-    entfernte Pferde mit halber Bildrate bewegt werden. Mit 8 Pferden auf der Koppel MÜSSEN auf der
-    beim Reiten automatisch erreichten Stufe im Mittel mindestens 50 fps erreicht werden.
+    entfernte Pferde mit halber Bildrate bewegt werden. Mit 8 Pferden auf der Koppel SOLLEN auf der
+    beim Reiten automatisch erreichten Stufe im Mittel mindestens 50 fps erreicht werden. Das ist
+    ein Ziel, bis die Messung am Tablet (STA-034, nach STA-027) es belegt; danach gilt es wie
+    Regel 9 als Abnahmegrenze.
 
 ### Futterplatz und Kraftfutter
 
 46. Futterplatz: Auf dem Hof neben dem Führweg MUSS ein Futterplatz stehen (ein überdachter
     Futtertrog an festem Platz, Dekoration, nicht antippbar), der den Führweg nicht versperrt. Ein
-    Tipp auf „Zum Futterplatz" (Auswahl „Füttern", Regel 18) startet einen Ablauf wie das
+    Tipp auf „Zum Futterplatz" (Auswahl „Füttern", Regel 18) macht das Pferd zum gewählten Pferd
+    (wie „Reiten", Regel 28; es bleibt das gewählte, auch nach „Zurück") und startet einen Ablauf wie das
     Trockenführen (Regeln 22, 38): Die Reiterin legt das Halfter an und führt das Pferd im Schritt
     aus der Box durch die Stallgasse hinaus zum Futterplatz (Dauer ist ein Spielwert, Richtwert 12
     Sekunden, mindestens 8, höchstens 15; lange Wege durch die Stallgasse DÜRFEN mit einer kurzen
@@ -865,13 +904,15 @@ Abzeichen).
       erledigt markiert; ein Tipp darauf lässt das Pferd nur freundlich zeigen, dass es seine
       Portion schon hat, ohne Ablauf und ohne Änderung. Mehr als eine Portion je Reiteinheit gibt es
       nicht.
+    - Solange das gewählte Pferd ein unverbrauchtes Kraftfutter hat, zeigt das Hauptmenü neben
+      seinem Namen das Kraftfutter-Symbol (Regel 30).
     - Die Texte sind freundlich und richtig: Kraftfutter ist eine kleine Portion für Pferde, die
       arbeiten, und kein Ersatz für Heu.
 47. Wirkung beim Reiten: Ein Pferd mit Kraftfutter MUSS in seiner nächsten Reiteinheit schneller
     laufen und höher springen, in jedem Modus (Vorstart, gewertete Parcours, freier Modus), auch über
     das Hauptmenü (Regel 30) und nach „Nochmal", „Nächster Parcours" und „Zur Auswahl" innerhalb
     derselben Reiteinheit.
-    - Verbrauch: Zu Beginn dieser Reiteinheit ist das Kraftfutter verbraucht und gespeichert; die
+    - Verbrauch (Entscheidung des Users): Zu Beginn dieser Reiteinheit ist das Kraftfutter verbraucht und gespeichert; die
       Wirkung gilt bis zum Ende der Reiteinheit. Wird die App in der Reiteinheit geschlossen, ist
       es trotzdem verbraucht. Ein neues Kraftfutter gibt es erst danach (Regel 46). Ohne Reiten
       wird nichts verbraucht und nichts verfällt, auch nicht über Tage. Kraftfutter gilt je Pferd:
@@ -879,14 +920,27 @@ Abzeichen).
     - Schneller: Trab- und Galopp-Tempo (mittleres und höchstes) und die Beschleunigung sind etwas
       höher (Spielwert, Richtwert +10 %, mindestens +5 %, höchstens +15 %). Die Grenzen der
       Gangarten, die Wendigkeit, das Rückwärtsrichten und der Stopp am Zaun bleiben.
-    - Höher: Bei jedem sauberen Sprung und beim Hopser fliegt das Pferd sichtbar höher (Spielwert,
-      Richtwert 0,10 m mehr über der Stange, mindestens 0,05 m, höchstens 0,15 m). Bei einem Abwurf
-      berührt es die Stange wie bisher (Regel 23 des Springreiten-Trainers).
-    - Unverändert bleiben die Sprung- und Wertungsregeln des Springreiten-Trainers: Absprungzone,
-      Zielbereich des Tempos, Abwurfrisiko, Verweigerung, erlaubte Zeit, Fehlerpunkte und Sterne.
-      Kraftfutter macht also nicht sicherer: Wer schneller als der Zielbereich anreitet, wirft wie
+    - Volles Tempo wird nicht bestraft: Der Zielbereich des Tempos beim Springen (Regel 18 des
+      Springreiten-Trainers; Unter- und Obergrenze, auch das Mindesttempo zum Selbst-Springen) wächst
+      mit demselben Faktor wie das Tempo. Wer mit Kraftfutter im gleichen Anteil seines Tempos
+      anreitet wie ohne, liegt im Zielbereich genauso wie ohne.
+    - Höher: Bei jedem sauberen Sprung und beim Hopser fliegt das Pferd deutlich sichtbar höher
+      (Spielwert, Richtwert 0,18 m mehr über der Stange, mindestens 0,15 m, höchstens 0,20 m). Das
+      ist nur sichtbar. Bei einem Abwurf berührt es die Stange wie bisher (Regel 23 des
+      Springreiten-Trainers).
+    - Unverändert bleiben die übrigen Sprung- und Wertungsregeln des Springreiten-Trainers:
+      Absprungzone und Abwurfrisiko gelten wie bisher relativ zum (mitgewachsenen) Zielbereich,
+      Verweigerung, erlaubte Zeit (dieselben Zahlen mit und ohne Kraftfutter), Fehlerpunkte und
+      Sterne. Kraftfutter macht nicht sicherer: Wer schneller als der Zielbereich anreitet, wirft wie
       bisher eher ab.
-    - Auf dem Reitplatz sieht das Pferd mit Kraftfutter aus wie ohne.
+    - Hinweis: Beim Betreten des Reitplatzes (Vorstart bzw. freier Modus) mit Kraftfutter MUSS eine
+      kurze Einblendung ohne Unterbrechung erscheinen: „<Name> ist heute voller Schwung!" (wie die
+      Einblendung einer Auszeichnung). Solange die Reiteinheit Kraftfutter hat, zeigt die Anzeige
+      während des Reitens (Vorstart, Ritt, freier Modus) ein kleines Kraftfutter-Symbol mit dem
+      Pferdenamen (Regel 34 des Springreiten-Trainers).
+    - Auf dem Reitplatz sieht das Pferd mit Kraftfutter aus wie ohne; die Gangarten passen bis zum
+      erhöhten Höchsttempo zum Tempo, ohne dass die Hufe rutschen (Regel 24 des
+      Springreiten-Trainers).
 48. Bestleistung mit Kraftfutter: Ein beendeter Parcours-Ritt mit Kraftfutter MUSS gewertet werden
     wie jeder andere: Sterne, Freischaltung, Bestleistung, Auszeichnungen, Zähler und
     Einzugs-Bedingungen gelten wie ohne. Die Ergebnisanzeige MUSS dann eine Zeile „mit Kraftfutter"
@@ -956,6 +1010,15 @@ Abzeichen).
   Fellpflege gibt es nicht (Regel 45).
 - Zoe bringt ein Pferd hinaus, und es geht in diesem Besuch nicht von selbst wieder herein (und
   umgekehrt); beim nächsten Öffnen des Stalls darf es wieder von selbst wechseln (Regel 43).
+- Pferd mit offenen Bedürfnissen (nach dem Reiten): Es geht nicht von selbst hinaus, Zoe darf es
+  aber hinausbringen; ein Pferd auf der Koppel kommt von selbst herein, auch mit offenen
+  Bedürfnissen (Regel 43).
+- „Zurück" gleich nach „Auf die Koppel": Das Pferd steht sofort auf der Koppel, das Bild zeigt die
+  Gasse vor seiner leeren Box (Regel 43).
+- Mehrere Pferde nacheinander hereinholen: Jedes geht seinen eigenen Weg, eines nach dem anderen
+  in der Reihenfolge der Tipps; „Zurück" stellt alle sofort in ihre Boxen (Regel 43).
+- Pferde auf der Koppel während eines Ablaufs draußen: Sie sind vom Hof aus zu sehen, wo die Lage
+  es erlaubt, und wechseln während des Ablaufs nicht von selbst den Ort (Regeln 43, 44).
 - Ein Pferd geht gerade von selbst hinaus, und Zoe tippt seine Box an: Es geht weiter hinaus; die
   Box zeigt danach „Hereinholen".
 - Einzug, während Pferde auf der Koppel sind: Das neue Pferd zieht durch die Stallgasse in seine
@@ -973,7 +1036,10 @@ Abzeichen).
 - App beim Gang zum Futterplatz geschlossen: vor dem Tipp auf eine Sorte kein Kraftfutter, danach
   gegeben; das Pferd steht beim nächsten Öffnen in seiner Box (Regel 46).
 - Kraftfutter und der Weg über das Hauptmenü: Es wirkt genauso („Parcours", „Freier Modus" im
-  Hauptmenü, Regel 30); verbraucht wird es zu Beginn dieser Reiteinheit.
+  Hauptmenü, Regel 30); verbraucht wird es zu Beginn dieser Reiteinheit. Der Gang zum
+  Futterplatz hat das Pferd zum gewählten gemacht; das Hauptmenü zeigt das Symbol (Regel 46).
+- Kraftfutter und volles Tempo: Galopp mit vollem Tempo liegt mit Kraftfutter genauso im bzw. am
+  Zielbereich wie ohne (Regel 47).
 - Kraftfutter gegeben, dann ein anderes Pferd geritten: Das Kraftfutter bleibt beim ersten Pferd
   (Regel 47).
 - Kraftfutter gegeben, dann Reitplatz betreten und sofort zurück: Die Reiteinheit hat begonnen, das
@@ -1003,36 +1069,28 @@ Eine Ziel-Plattform (Web). Abweichungen nach Eingabeart:
 
 ## Offene Punkte (Koppel und Futterplatz)
 
-Stand 2026-12-12. Nicht vom User entschieden und nicht still erfunden; bis zu einer Entscheidung
+Stand 2026-12-12 (nach dem Konzept-Review, Runde 1: Hafer als Extra, nur sichtbar höherer Sprung
+und Symbol während des Ritts sind entschieden). Nicht vom User entschieden und nicht still erfunden; bis zu einer Entscheidung
 gilt der Text der Regeln:
 
-1. Hafer gibt es zweimal: als Extra in „Füttern" (Regel 18, wirkt nicht) und als Kraftfutter am
-   Futterplatz (Regel 46, wirkt). Regel 18 erklärt den Unterschied; ob das Extra „Hafer" umbenannt
-   oder ersetzt werden soll, entscheidet der User.
-2. „Springt höher" ist nur sichtbar (höherer Sprungbogen); das Abwurfrisiko sinkt nicht
-   (Regel 47). Wünscht sich Zoe weniger Abwürfe mit Kraftfutter, ändert das die Wertung und
-   Bestleistungen und braucht eine neue Entscheidung.
-3. Während des Ritts zeigt der Reitplatz kein Kraftfutter-Symbol (nur Ergebnisanzeige und
-   Parcours-Auswahl, Regel 48). Ein Symbol in der Anzeige während des Ritts würde Regel 34 des
-   Springreiten-Trainers ändern.
-4. Im echten Stall gibt es zuerst Heu, dann Kraftfutter. Das Spiel verlangt das nicht (keine
+1. Im echten Stall gibt es zuerst Heu, dann Kraftfutter. Das Spiel verlangt das nicht (keine
    Pflicht-Pflege); ob die Stall-Tipps es erwähnen, ist offen.
-5. Echte Ponys bekommen meist wenig oder kein Kraftfutter; im Spiel wirkt es bei Pony und Pferd
+2. Echte Ponys bekommen meist wenig oder kein Kraftfutter; im Spiel wirkt es bei Pony und Pferd
    gleich (Regel 13).
-6. Liegen und Schlafen im Liegen auf der Koppel (echte Pferde liegen täglich etwa 30 Minuten bis
+3. Liegen und Schlafen im Liegen auf der Koppel (echte Pferde liegen täglich etwa 30 Minuten bis
    2 Stunden) ist nicht geplant; nur Wälzen und Dösen im Stehen.
-7. Die Rangordnung der Herde (z. B. ein Pferd macht einem anderen an der Tränke Platz) wird nicht
+4. Die Rangordnung der Herde (z. B. ein Pferd macht einem anderen an der Tränke Platz) wird nicht
    gezeigt.
-8. Die Koppel-Ansicht hat einen festen Aussichtspunkt; Umsehen, einem Pferd folgen oder ein Pferd
+5. Die Koppel-Ansicht hat einen festen Aussichtspunkt; Umsehen, einem Pferd folgen oder ein Pferd
    auf der Koppel antippen gibt es nicht.
-9. Grasen stillt keinen Hunger und Wälzen macht nicht schmutzig (Regel 45); im echten Stall wäre
+6. Grasen stillt keinen Hunger und Wälzen macht nicht schmutzig (Regel 45); im echten Stall wäre
    beides so. Eine Änderung würde Regel 14 aufweichen.
-10. Die Bildrate mit 8 Pferden auf der Koppel ist auf dem Tablet nicht gemessen (die Messung am
-    Tablet, STA-027, steht aus). Nach der Koppel folgt eine Messung nach dem Verfahren von STA-027;
-    der Koordinator legt das Ticket an, sobald STA-027 abgeschlossen ist.
-11. Lage, Größe und Ausstattung der Koppel und des Futterplatzes stehen als Richtwerte in den Regeln
+7. Die Bildrate mit 8 Pferden auf der Koppel ist auf dem Tablet nicht gemessen (die Messung am
+    Tablet, STA-027, steht aus). Die Messung mit dem Verfahren von STA-027 ist als STA-034
+    angelegt; bis dahin ist die Bildrate der Koppel ein Ziel (Regel 45).
+8. Lage, Größe und Ausstattung der Koppel und des Futterplatzes stehen als Richtwerte in den Regeln
     42 und 46; die genaue Lage legt die Mini-Spec fest, Zoe nimmt die Optik am Tablet ab.
-12. Wetter, Tageszeit und „abends alle Pferde herein" sind nicht geplant.
+9. Wetter, Tageszeit und „abends alle Pferde herein" sind nicht geplant.
 
 ## Recherche (Stand 2026-12-10)
 
@@ -1149,6 +1207,11 @@ der Umsetzung dieses Konzepts angepasst:
   erscheint auch im Stall. Die Abschätzung zählt Koppel und Futterplatz mit, mit 8 Pferden auf der
   Koppel (Regeln 9 und 45 hier, STA-033a).
 - Regel 24: Körperbau des Ponys (Regel 12 hier).
+- Anzeige während des Ritts (SRT-Regel 34, kleine Änderung): Mit Kraftfutter zeigt sie zusätzlich
+  ein kleines Kraftfutter-Symbol mit dem Pferdenamen, auch im Vorstart und im freien Modus; beim
+  Betreten des Reitplatzes erscheint die Einblendung „<Name> ist heute voller Schwung!" (Regel 47
+  hier, STA-032a; STA-032a trägt die Prüfung dieser Zeile in `scripts/check-stable-docs.mjs` ein
+  und darf sie dann als Zeile „Regel 34" schreiben).
 - Regel 35: „Zum Stall" und Ankündigung neuer Pferde in der Ergebnisanzeige; Zeile „mit
   Kraftfutter" (Regel 48 hier, STA-032a).
 - Regeln 38 und 40: „Zum Stall" im Pausemenü, zählt vor dem Ziel als Abbruch.
@@ -1170,8 +1233,12 @@ der Umsetzung dieses Konzepts angepasst:
   geritten wurde, das Kraftfutter-Symbol (Regel 48 hier, STA-032a).
 - Regel 56: Abschnitt „Stall" in den Bedienungs-Tipps mit eigenem Merker und Umschalter (Regel 37
   hier).
-- Unverändert bleiben die Sprung- und Wertungsregeln des Springreiten-Trainers (Regeln 15 bis 23
-  und 32 bis 37): Kraftfutter ändert Tempo und Höhe des Sprungbogens, nicht Absprungzone,
-  Zielbereich, Risiko, erlaubte Zeit, Fehler und Sterne (Regel 47 hier).
+- Sprung und Wertung (SRT-Regeln 15 bis 23 und 32 bis 37): Mit Kraftfutter wächst der Zielbereich
+  des Tempos (SRT-Regel 18) mit demselben Faktor wie das Tempo, der Sprungbogen ist nur sichtbar
+  höher (SRT-Regel 23); Absprungzone und Risiko relativ zum Zielbereich, Verweigerung, erlaubte
+  Zeit, Fehler und Sterne bleiben (Regel 47 hier, STA-032a). Die Gangarten passen bis zum erhöhten
+  Höchsttempo (SRT-Regel 24).
+- Die Deko-Koppel am Reitplatz (SRT-Regel 3) bleibt unverändert; ihre Pferde sind keine
+  Stall-Pferde (Regel 42 hier).
 - Der Begriff „Ritt" bleibt unverändert; neu sind hier „Reiteinheit" und „reine Reitzeit". Der
   „nächste Ritt" des Kraftfutters ist die nächste Reiteinheit (Regel 47 hier).
