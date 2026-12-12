@@ -4,7 +4,12 @@ import * as THREE from 'three';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
 import { createGpuTracker } from '../../../../tests/support/gpu-tracker.js';
-import { insideStats, outdoorStats, sceneStats } from '../../../../tests/support/scene-stats.js';
+import {
+  insideStats,
+  outdoorStats,
+  pastureStats,
+  sceneStats,
+} from '../../../../tests/support/scene-stats.js';
 import { SPOTS } from '../../../domain/stable/grooming.js';
 import { createGpuEpoch, detachFromLostContext } from '../resilience.js';
 import { STABLE_SEED, createRng } from '../textures.js';
@@ -18,9 +23,10 @@ import {
   STABLE_STATIC_MB,
   gearAllowance,
   horseLoad,
+  pastureHorses,
   stableHorses,
 } from './stable-budget.js';
-import { horseTier } from './stable-lod.js';
+import { horseTier, pastureTier } from './stable-lod.js';
 import {
   QUALITY_PRESETS,
   estimateGpuMemoryMB,
@@ -45,23 +51,31 @@ describe('limits', () => {
     // STA-025a: the limits of the whole plan of STA-025a + STA-025b (before: 40000 / 20 / 5500,
     // 50000 / 24 / 8000, 110000 / 30 / 9000)
     // STA-028 adds the yard (outdoorTriangles): its own budget, one draw call more in the limits
+    // STA-033a adds the pasture (pastureMeshTriangles, pastureTriangles) and raises `triangles` of low and
+    // medium (42500 -> 43500, 51500 -> 52300; decision of the user 2026-12-12)
     expect(STABLE_LIMITS.low).toEqual({
-      triangles: 42500,
+      triangles: 43500,
       drawCalls: 22,
       staticTriangles: 8000,
       outdoorTriangles: 3000,
+      pastureMeshTriangles: 1500,
+      pastureTriangles: 43000,
     });
     expect(STABLE_LIMITS.medium).toEqual({
-      triangles: 51500,
+      triangles: 52300,
       drawCalls: 26,
       staticTriangles: 9500,
       outdoorTriangles: 4500,
+      pastureMeshTriangles: 1600,
+      pastureTriangles: 46300,
     });
     expect(STABLE_LIMITS.high).toEqual({
       triangles: 110500,
       drawCalls: 30,
       staticTriangles: 9500,
       outdoorTriangles: 7000,
+      pastureMeshTriangles: 1800,
+      pastureTriangles: 138000,
     });
     expect(Object.isFrozen(STABLE_LIMITS)).toBe(true);
     expect(Object.isFrozen(STABLE_LIMITS.low)).toBe(true);
@@ -1022,4 +1036,107 @@ describe('the led run (STA-028)', () => {
       stable.dispose();
     },
   );
+});
+
+describe('the pasture with eight horses (STA-033a, rules 4, 9 and 45)', () => {
+  const MIXED = ALL_BOXES.map((box) => ({ box, size: box % 2 ? 'horse' : 'pony' }));
+  const entries = (blanket) =>
+    MIXED.map(({ box, size }) => ({
+      box,
+      appearance: { size, coat: 'bay', marking: 'star' },
+      blanket,
+    }));
+  const build = (level) =>
+    createStableScene(
+      {
+        shadowMap: { enabled: true },
+        capabilities: { getMaxAnisotropy: () => 8 },
+        getSize: (v) => v.set(1280, 800),
+      },
+      { quality: QUALITY_PRESETS[level], rng: createRng(STABLE_SEED) },
+    );
+
+  it('gives the horses the tiers of pastureTier by their rank, never calm', () => {
+    for (const level of LEVELS) {
+      const horses = pastureHorses({ level, boxes: MIXED });
+      horses.forEach((horse, rank) => {
+        const { tier, detail } = pastureTier({ level, rank });
+        expect(horse).toEqual({
+          box: MIXED[rank].box,
+          size: MIXED[rank].size,
+          tier,
+          detail,
+          focus: false,
+        });
+        expect(horse.tier).toBe('full');
+      });
+    }
+    expect(pastureHorses({ level: 'low', boxes: [] })).toEqual([]);
+  });
+
+  it.each(LEVELS)(
+    'keeps the whole picture with the eight horses on the pasture within pastureTriangles on %s, also with blankets',
+    (level) => {
+      const limit = STABLE_LIMITS[level];
+      for (const blanket of [false, true]) {
+        const stable = build(level);
+        stable.setPastureHorses(entries(blanket));
+        // the pasture view: the stable, the yard, the pasture and the horses on it, no horse in a box
+        stable.setPastureView(true, { immediate: true });
+        for (let i = 0; i < 20; i += 1) stable.update(0.1);
+        expect(stable.debugState().pasture.horses).toHaveLength(8);
+        const all = sceneStats(stable.scene);
+        expect(all.triangles, `${level} blanket ${blanket}`).toBeLessThanOrEqual(
+          limit.pastureTriangles,
+        );
+        // the draw calls: the static ones of the limit and the planned calls of the horses
+        const planned = horseLoad(pastureHorses({ level, boxes: MIXED }));
+        expect(all.calls, `${level} blanket ${blanket}`).toBeLessThanOrEqual(
+          limit.drawCalls + planned.drawCalls,
+        );
+        // the parts of the picture each stay within their own limit
+        expect(pastureStats(stable.scene).triangles).toBeLessThanOrEqual(
+          limit.pastureMeshTriangles,
+        );
+        expect(outdoorStats(stable.scene).triangles).toBeLessThanOrEqual(limit.outdoorTriangles);
+        stable.dispose();
+      }
+    },
+    120_000,
+  );
+
+  it.each(LEVELS)(
+    'needs no more memory than the arena with the eight horses on the pasture on %s',
+    (level) => {
+      for (const ctx of [
+        { cssWidth: 568, cssHeight: 320, devicePixelRatio: 2 },
+        { cssWidth: 1024, cssHeight: 768, devicePixelRatio: 2 },
+        { cssWidth: 1280, cssHeight: 800, devicePixelRatio: 1.5 },
+      ]) {
+        const arena = estimateGpuMemoryMB(QUALITY_PRESETS[level], ctx);
+        for (const boxes of [
+          MIXED,
+          MIXED.map(({ box }) => ({ box, size: 'horse' })),
+          MIXED.map(({ box }) => ({ box, size: 'pony' })),
+        ]) {
+          const mb = estimateStableMB(QUALITY_PRESETS[level], ctx, {
+            horses: pastureHorses({ level, boxes }),
+          });
+          expect(mb).toBeLessThanOrEqual(arena);
+        }
+      }
+    },
+  );
+
+  it('keeps the pasture mesh and the stable inside within their own limits when no horse is out', () => {
+    for (const level of LEVELS) {
+      const stable = build(level);
+      stable.update(0.1);
+      expect(pastureStats(stable.scene).triangles).toBeLessThanOrEqual(
+        STABLE_LIMITS[level].pastureMeshTriangles,
+      );
+      expect(pastureStats(stable.scene).calls).toBe(1);
+      stable.dispose();
+    }
+  });
 });

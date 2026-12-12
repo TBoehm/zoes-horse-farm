@@ -6,6 +6,7 @@
 // Boxes (without `animate: true` a change shows at once; with it it runs in update(dt, camera)):
 //   setBoxState(box, 'dirty' | 'mucked' | 'clean', { animate })     setSupplies(box, { hay, water }, ...)
 //   setFront(box, shown, { animate })     setDoor(box, open, { animate })     boxInfo(box)
+//   setPastureDoor(box, open, { animate })   the paddock door in the rear wall (STA-033a; pasture.js)
 //   burst('dust' | 'straw' | 'water', point, strength, { from })
 // Horses and camera (STA-013a/b):
 //   setRoster(boxes, { animate })         StableView.boxes → horses, box states and supplies
@@ -18,6 +19,9 @@
 //   spotPoints(box)                       { [spot]: point | null }        rayAt(x, y)
 // Walking round the horse (STA-031; orbit-cut.js): setOrbit(yaw, { animate }) → bool, orbitYaw(), orbitSpots(box);
 //   debugState().orbit = { yaw, cut, hiddenHorses }
+// The pasture (STA-033a): setPastureHorses(entries) [{ box, appearance, blanket }] puts horses on it,
+//   setPastureView(on, { viewRect, immediate }) the camera at the viewpoint (the horses of the boxes are off),
+//   pastureInfo(); debugState().pasture = { view, shown, horses }
 // Test hooks: debugState({ bounds }) (assets, camera, run, portion, horses, boxes).
 // Decoration and textures (STA-025a/b): decor-plan.js, `assets` ({ level, textures, failed }) and
 // `rng` (the seeded generator of the scene, see SCENES.stable).
@@ -31,6 +35,8 @@ import { STABLE_LAYOUT, boxLayout, checkBox, stableParts } from './layout.js';
 import { createParticles } from './particles.js';
 import { levelRules } from './stable-levels.js';
 import { buildOutdoorGeometry } from './outdoor.js';
+import { createPasture } from './pasture-mesh.js';
+import { createPastureHorses } from './pasture-horses.js';
 import {
   TEXTURE_USERS,
   buildPartGeometries,
@@ -51,6 +57,7 @@ import {
   glideSeconds,
   horseCentre,
   orbitShot,
+  pastureShot,
 } from './stable-camera.js';
 import { UNCUT_MATERIALS, blendedCutPlane, cutEngage, hiddenBoxes } from './orbit-cut.js';
 import { TUNING } from '../../../domain/sim/tuning.js';
@@ -58,6 +65,7 @@ import { createLeader } from './leader.js';
 import { ropeCurve, ROPE_POINTS } from './lead-rope.js';
 import { createRopeMesh } from './rope-mesh.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
+import { pastureShown } from './stable-lod.js';
 import {
   PICK_FILTERS,
   fixtureVolumes,
@@ -269,6 +277,9 @@ export function createStableScene(
   // the yard in front of the entrance (STA-028): one mesh of its own, rebuilt with the level
   const outdoorMesh = named('stable-outdoor', buildOutdoorGeometry(level), materials.lamps);
   scene.add(outdoorMesh);
+  // the pasture behind the stable (STA-033a): a mesh of its own (one more draw call), with the paddock doors
+  const pasture = createPasture({ level, material: materials.lamps, release });
+  scene.add(pasture.mesh);
   // the feed that lies in the trough of the feeding place (STA-032b): another geometry of the same mesh
   let portion = null;
   function setPortion(kind) {
@@ -292,6 +303,10 @@ export function createStableScene(
     release,
     bedHeight: (box) => shownLook(boxes[box - 1]).height,
   });
+  // the horses on the pasture (STA-033a): drawn from the yard and in the pasture view
+  const pastureHorses = createPastureHorses({ level, release });
+  pastureHorses.setShown(false);
+  let pastureView = false;
   // the leader and her lead rope (STA-028): one figure and one band for the scene, shown only while a
   // wash or a move-in runs (the sequences set them)
   const leader = createLeader({ level, release });
@@ -393,6 +408,7 @@ export function createStableScene(
     effects.group,
     dust.points,
     horses.group,
+    pastureHorses.group,
   );
   const fixBounds = (object) => {
     if (object.isInstancedMesh) object.boundingSphere = BOUNDS.clone();
@@ -401,7 +417,7 @@ export function createStableScene(
   // every other material of the stable gets the off plane too: one clipping setup in the stable, so the
   // materials that look alike keep sharing a shader program (the plane count is part of the program).
   for (const child of scene.children) {
-    if (child === horses.group) continue;
+    if (child === horses.group || child === pastureHorses.group) continue;
     child.traverse((object) => {
       for (const material of [object.material ?? []].flat()) {
         if (!material.clippingPlanes) material.clippingPlanes = [offPlane];
@@ -417,13 +433,17 @@ export function createStableScene(
       if (!material.clippingPlanes) material.clippingPlanes = [offPlane];
     }
   };
-  const clipHorses = () => horses.group.traverse(keepOff);
+  const clipHorses = () => {
+    horses.group.traverse(keepOff);
+    pastureHorses.group.traverse(keepOff);
+  };
   clipHorses();
 
   // state of the boxes: what is shown now (tweens) and what it runs to
   const boxes = Array.from({ length: BOX_COUNT }, () => ({
     front: createTween(1),
     door: createTween(0),
+    pastureDoor: createTween(0),
     hay: createTween(0),
     water: createTween(0),
     state: 'clean',
@@ -537,6 +557,7 @@ export function createStableScene(
     const oldOutdoor = outdoorMesh.geometry;
     outdoorMesh.geometry = buildOutdoorGeometry(level, portion);
     release(oldOutdoor);
+    pasture.setLevel(level);
     // what the new plan names stays (in its old edge until the answer), new ids start as stand-ins
     const kept = {};
     for (const { id, edge } of stableAssetPlan(level)) {
@@ -552,6 +573,7 @@ export function createStableScene(
     bindTextures();
     bedding.setLevel(level);
     horses.setLevel(level);
+    pastureHorses.setLevel(level);
     leader.setLevel(level);
     dust.points.visible = levelRules(level).dust;
     scene.traverse(fixBounds);
@@ -835,10 +857,23 @@ export function createStableScene(
       // rest, not with the first step outdoors (STA-028)
       if (!leader.object.visible) leader.object.traverse(fn);
       if (!rope.mesh.visible) fn(rope.mesh);
+      // the horses on the pasture are drawn later: their programs are built with the rest (without
+      // a horse there is nothing to build)
+      if (!pastureHorses.group.visible && pastureHorses.boxes().length > 0) {
+        pastureHorses.group.traverse(fn);
+      }
     },
     // the lights are the scene's (see world.js: compileRoot)
     traverseVisible() {},
   };
+
+  /** The horses on the pasture are drawn from the yard and in the pasture view (rule 44). */
+  function refreshPasture() {
+    pastureHorses.setShown(
+      pastureShown({ outdoors: cam.pose.position.x < 0, pastureView }) &&
+        pastureHorses.boxes().length > 0,
+    );
+  }
 
   const api = {
     kind: 'stable',
@@ -869,6 +904,11 @@ export function createStableScene(
           turning: orbit.glide !== null,
         },
         camera: { outdoors: cam.pose.position.x < 0 },
+        pasture: {
+          view: pastureView,
+          shown: pastureHorses.group.visible,
+          horses: pastureHorses.debug(),
+        },
         leader: leader.state(),
         // the ring of the halter and the right hand on the rope (world points) while the rope is shown
         lead: leadPoints(),
@@ -934,6 +974,12 @@ export function createStableScene(
       checkBox(box);
       if (aim(boxes[box - 1].door, open ? 1 : 0, TRANSITION_S.door, animate)) show(box);
     },
+    /** The paddock door in the rear wall of `box` (STA-033a): opens out to the pasture. */
+    setPastureDoor(box, open, { animate = false } = {}) {
+      checkBox(box);
+      const tween = boxes[box - 1].pastureDoor;
+      if (aim(tween, open ? 1 : 0, TRANSITION_S.door, animate)) pasture.setDoor(box, tween.value);
+    },
     burst(kind, point, strength, options) {
       effects.burst(kind, point, strength, options);
     },
@@ -947,6 +993,7 @@ export function createStableScene(
         water: b.water.target === 1,
         front: b.front.target === 1,
         door: b.door.target === 1,
+        pastureDoor: b.pastureDoor.target === 1,
       };
     },
 
@@ -990,6 +1037,11 @@ export function createStableScene(
       }
       if (mode !== 'aisle' && mode !== 'close') throw new Error(`Unknown view "${String(mode)}"`);
       if (mode === 'close' && !horses.horse(box)) throw new Error(`Box ${box} has no horse`);
+      const fromPasture = pastureView;
+      if (pastureView) {
+        pastureView = false;
+        horses.setSuppressed(false);
+      }
       const rect = viewRect ?? wholeView();
       if (walkRunning()) {
         after = { box, mode, rect, cameraSize }; // the camera stays with the horse; this is where it goes after
@@ -1032,7 +1084,8 @@ export function createStableScene(
       };
       // a resize at a side view stays on its circle: the corridor of the aisle does not apply there
       const free =
-        !arc && mode === 'close' && left?.box === box && left.mode === 'close' && atSide(leftYaw);
+        fromPasture ||
+        (!arc && mode === 'close' && left?.box === box && left.mode === 'close' && atSide(leftYaw));
       cam.glide = {
         from,
         to,
@@ -1041,6 +1094,55 @@ export function createStableScene(
         arc,
         free,
       };
+    },
+    /**
+     * The horses on the pasture (STA-033a): `entries` is [{ box, appearance: { size, coat, marking }, blanket }];
+     * they graze, walk and drink by themselves (pasture-motion.js), and are drawn from the yard (the camera
+     * outdoors) and in the pasture view. The boxes of these horses show no horse: the caller leaves them out
+     * of the roster.
+     */
+    setPastureHorses(entries) {
+      pastureHorses.set(entries ?? []);
+      refreshPasture();
+    },
+    /**
+     * The camera of the pasture view (STA-033a): it glides to the viewpoint that shows the whole pasture
+     * (`viewRect` is the free area of the screen), the horses in the boxes are off; `immediate` puts it
+     * there at once. `setPastureView(false)` only gives the horses of the boxes back: the camera goes on
+     * with the next setFocus. Nothing happens during a run.
+     */
+    setPastureView(on, { viewRect = null, immediate = false } = {}) {
+      if (!on) {
+        pastureView = false;
+        horses.setSuppressed(false);
+        refreshPasture();
+        return;
+      }
+      if (walkRunning()) return;
+      pastureView = true;
+      horses.setSuppressed(true);
+      refreshPasture();
+      resetOrbit();
+      orbit.hold = null;
+      sequences.endTail();
+      const animate = !reducedMotion() && !immediate;
+      for (let b = 1; b <= BOX_COUNT; b += 1) api.setFront(b, true, { animate });
+      cam.key = null; // the next setFocus starts its glide
+      cam.focus = null;
+      horses.setFocus(null);
+      const to = pastureShot(STABLE_LAYOUT, viewRect ?? wholeView());
+      if (!animate) {
+        cam.glide = null;
+        cam.pose = { position: to.position, target: to.target, velocity: ZERO_VELOCITY };
+        cam.arrivedPending = true;
+        return;
+      }
+      const from = {
+        position: cam.pose.position,
+        target: cam.pose.target,
+        velocity: cam.pose.velocity ?? ZERO_VELOCITY,
+      };
+      cam.glide = { from, to, t: 0, seconds: GLIDE.max, arc: null, free: true };
     },
     /**
      * Walks the camera round the horse of the close view to `yaw` (rad, 0 the aisle side, growing to
@@ -1231,6 +1333,7 @@ export function createStableScene(
       boxes.forEach((b, i) => {
         let moved = advance(b.front, step);
         moved = advance(b.door, step) || moved;
+        if (advance(b.pastureDoor, step)) pasture.setDoor(i + 1, b.pastureDoor.value);
         moved = advance(b.hay, step) || moved;
         moved = advance(b.water, step) || moved;
         moved = advance(b.look, step) || moved;
@@ -1238,6 +1341,8 @@ export function createStableScene(
       });
       sequences.update(step);
       horses.update(step);
+      refreshPasture();
+      pastureHorses.update(step, cam.pose.position);
       clipHorses();
       updateLeader(step);
       effects.update(step);
@@ -1271,6 +1376,7 @@ export function createStableScene(
       sequences.dryAll();
       renderer.localClippingEnabled = hadLocalClipping;
       horses.dispose();
+      pastureHorses.dispose();
       leader.dispose();
       rope.dispose(release);
       effects.dispose();

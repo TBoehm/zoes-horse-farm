@@ -17,6 +17,7 @@
 //     .setHalter(box, t)        STA-028: the halter of the horse of the box fades in (0..1)
 //     .ring(box)                the ring of its halter in world space (the lead rope clips on), or null
 //     .setHidden(boxes)         leaves these horses out (walking round a horse, STA-031)
+//     .setSuppressed(on)        STA-033a: the pasture view shows no horse in the boxes (the shadow spots too)
 //     .showOnly(box | null)     the horse outside the aisle: only this horse (and its shadow spot) is
 //                               shown, null shows all again; a horse that is created meanwhile follows
 //     .floor(box, z)            the height of the floor at z (m): the bedding of the box, 0 in the aisle
@@ -283,7 +284,8 @@ export function createStableHorses({
   let focusBox = null;
   let only = null; // the horse that is shown outside the aisle (showOnly), null: all
   let hidden = new Set(); // horses left out while walking round another one (setHidden, STA-031)
-  const shown = (box) => (only === null || only === box) && !hidden.has(box);
+  let suppressed = false; // the pasture view: no horse of the boxes is shown (STA-033a)
+  const shown = (box) => !suppressed && (only === null || only === box) && !hidden.has(box);
   let leaderSpot = null; // { x, z, heading } of the leader, or null
   let frame = 0;
   const group = new THREE.Group();
@@ -405,6 +407,14 @@ export function createStableHorses({
     },
     showOnly(box) {
       only = Number.isInteger(box) ? box : null;
+      for (const [b, entry] of horses) entry.stable.object.visible = shown(b);
+      writeShadow();
+    },
+    /** The pasture view (STA-033a): no horse of the boxes is shown while it is on; off shows them again. */
+    setSuppressed(on) {
+      const next = Boolean(on);
+      if (next === suppressed) return;
+      suppressed = next;
       for (const [b, entry] of horses) entry.stable.object.visible = shown(b);
       writeShadow();
     },

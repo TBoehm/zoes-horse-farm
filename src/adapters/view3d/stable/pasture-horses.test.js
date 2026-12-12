@@ -1,0 +1,273 @@
+// The horses on the pasture (STA-033a, rules 42, 44, 45): no halter and no saddle, a blanket stays on,
+// pony and horse alike, the tiers follow pastureTier (never calm), the posture follows the movement.
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
+import { GRAZING } from '../horse/grazing-logic.js';
+import { createHorse } from '../horse/index.js';
+import { PASTURE } from './layout.js';
+import { drinkCentre } from './pasture-motion.js';
+import { PASTURE_CAPACITY, createPastureHorses } from './pasture-horses.js';
+import { pastureTier } from './stable-lod.js';
+
+beforeAll(() => installFakeCanvas());
+
+const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
+const entry = (box, extra = {}) => ({
+  box,
+  appearance: {
+    size: box % 3 === 0 ? 'pony' : 'horse',
+    coat: 'bay',
+    marking: 'star',
+    ...extra.appearance,
+  },
+  blanket: extra.blanket ?? false,
+});
+const eight = (extra) => BOXES.map((box) => entry(box, extra));
+const run = (pasture, seconds, eye) => {
+  for (let i = 0; i < seconds * 10; i += 1) pasture.update(0.1, eye);
+};
+
+describe('the horses on the pasture', () => {
+  it('puts the horses of the entries on the pasture, keeps one that stays and removes one that goes', () => {
+    const pasture = createPastureHorses({ level: 'low' });
+    pasture.set([entry(2), entry(5)]);
+    expect(pasture.boxes()).toEqual([2, 5]);
+    const horse2 = pasture.horse(2);
+    const at = { ...pasture.agent(2) };
+    pasture.set([entry(2), entry(7)]);
+    expect(pasture.boxes()).toEqual([2, 7]);
+    expect(pasture.horse(2)).toBe(horse2);
+    expect(pasture.agent(2).x).toBe(at.x);
+    expect(pasture.horse(5)).toBeNull();
+    expect(pasture.group.children).toHaveLength(2);
+    pasture.set([]);
+    expect(pasture.group.children).toHaveLength(0);
+    pasture.dispose();
+  });
+
+  it('holds at most eight horses', () => {
+    const pasture = createPastureHorses({ level: 'low' });
+    pasture.set([...eight(), entry(9)]);
+    expect(pasture.boxes()).toHaveLength(PASTURE_CAPACITY);
+    pasture.dispose();
+  });
+
+  it('wears no halter and no saddle, horse or pony, and a blanket stays on (R42)', () => {
+    const pasture = createPastureHorses({ level: 'high' });
+    pasture.set(eight().map((e, i) => ({ ...e, blanket: i % 2 === 0 })));
+    run(pasture, 60, { x: 0, z: 0 });
+    const info = pasture.debug();
+    expect(info.map((h) => h.size)).toContain('pony');
+    expect(info.map((h) => h.size)).toContain('horse');
+    info.forEach((h, i) => {
+      expect(h.halter, `box ${h.box}`).toBe(0);
+      expect(h.saddled, `box ${h.box}`).toBe(false);
+      expect(h.blanketVisible, `box ${h.box}`).toBe(i % 2 === 0);
+    });
+    // a blanket that was put on stays on while the horse moves; it comes off only with the entry
+    pasture.set(eight({ blanket: false }));
+    run(pasture, 1);
+    expect(pasture.debug().every((h) => !h.blanketVisible)).toBe(true);
+    pasture.dispose();
+  });
+
+  it('behaves the same for a pony as for a horse', () => {
+    const pasture = createPastureHorses({ level: 'low' });
+    pasture.set(eight());
+    run(pasture, 120);
+    const seen = new Map();
+    for (let i = 0; i < 600; i += 1) {
+      pasture.update(0.1);
+      for (const h of pasture.debug()) {
+        seen.set(h.size, new Set([...(seen.get(h.size) ?? []), h.activity]));
+      }
+    }
+    for (const size of ['pony', 'horse']) {
+      for (const activity of ['graze', 'look', 'turn', 'walk']) {
+        expect(seen.get(size).has(activity), `${size} ${activity}`).toBe(true);
+      }
+    }
+    pasture.dispose();
+  });
+
+  it('is never calm, on every level; the tier of each horse follows pastureTier by the distance to the camera', () => {
+    for (const level of ['low', 'medium', 'high']) {
+      const pasture = createPastureHorses({ level });
+      pasture.set(eight());
+      pasture.update(0.1, { x: PASTURE.area.x0, z: PASTURE.area.z0 });
+      const byDistance = pasture
+        .debug()
+        .map((h) => ({ ...h, d: Math.hypot(h.x - PASTURE.area.x0, h.z - PASTURE.area.z0) }))
+        .sort((a, b) => a.d - b.d);
+      byDistance.forEach((h, rank) => {
+        const wanted = pastureTier({ level, rank });
+        expect(h.tier, `${level} rank ${rank}`).toBe('full');
+        expect(h.detail, `${level} rank ${rank}`).toBe(wanted.detail);
+        expect(h.halfRate, `${level} rank ${rank}`).toBe(wanted.halfRate);
+      });
+      pasture.dispose();
+    }
+  });
+
+  it('takes the new detail when the level changes and ranks anew when the camera moves', () => {
+    const pasture = createPastureHorses({ level: 'low' });
+    pasture.set(eight());
+    pasture.update(0.1, { x: 0, z: -24 });
+    expect(pasture.debug().every((h) => h.detail === 'low')).toBe(true);
+    pasture.setLevel('high');
+    const detail = (h) => h.detail;
+    expect(
+      pasture
+        .debug()
+        .map(detail)
+        .filter((d) => d === 'high'),
+    ).toHaveLength(4);
+    expect(
+      pasture
+        .debug()
+        .map(detail)
+        .filter((d) => d === 'medium'),
+    ).toHaveLength(4);
+    const near = (box) => pasture.debug().find((h) => h.box === box).detail;
+    const first = pasture.debug().map((h) => [h.box, h.detail]);
+    pasture.update(0.1, { x: 40, z: 40 });
+    expect(pasture.debug().map((h) => [h.box, h.detail])).not.toEqual(first);
+    expect(near(1)).toMatch(/high|medium/);
+    pasture.dispose();
+  });
+
+  it('animates the horses from rank 4 on every other frame (half rate)', () => {
+    const pasture = createPastureHorses({ level: 'high' });
+    pasture.set(eight());
+    pasture.update(0.1, { x: 0, z: -24 });
+    const spies = new Map();
+    const calls = new Map();
+    for (const box of BOXES) {
+      const raw = pasture.horse(box);
+      const update = raw.update.bind(raw);
+      calls.set(box, 0);
+      raw.update = (...args) => {
+        calls.set(box, calls.get(box) + 1);
+        spies.set(box, args[0]);
+        return update(...args);
+      };
+    }
+    const half = new Set(
+      pasture
+        .debug()
+        .filter((h) => h.halfRate)
+        .map((h) => h.box),
+    );
+    expect(half.size).toBe(4);
+    for (let i = 0; i < 20; i += 1) pasture.update(0.1, { x: 0, z: -24 });
+    for (const box of BOXES) {
+      expect(calls.get(box), `box ${box}`).toBe(half.has(box) ? 10 : 20);
+    }
+    // a horse at half rate gets the time of the frame it skipped
+    for (const box of half) expect(spies.get(box)).toBeCloseTo(0.2, 9);
+    pasture.dispose();
+  });
+
+  it('hides and shows the group without stopping the movement', () => {
+    const pasture = createPastureHorses({ level: 'low' });
+    pasture.set(eight());
+    pasture.setShown(false);
+    expect(pasture.group.visible).toBe(false);
+    const where = () => pasture.debug().map((h) => [h.x, h.z]);
+    const before = where();
+    run(pasture, 120);
+    expect(where()).not.toEqual(before);
+    pasture.setShown(true);
+    expect(pasture.group.visible).toBe(true);
+    pasture.dispose();
+  });
+
+  it('puts the object of a horse ahead of its body centre, on the ground, heading as the movement', () => {
+    const pasture = createPastureHorses({ level: 'low' });
+    pasture.set(eight());
+    run(pasture, 20);
+    for (const box of BOXES) {
+      const agent = pasture.agent(box);
+      const object = pasture.horse(box).object;
+      expect(object.position.y).toBe(0);
+      expect(object.position.x).toBeCloseTo(
+        agent.x + Math.sin(agent.heading) * GRAZING.bodyOffset,
+        9,
+      );
+      expect(object.position.z).toBeCloseTo(
+        agent.z + Math.cos(agent.heading) * GRAZING.bodyOffset,
+        9,
+      );
+      expect(object.rotation.y).toBeCloseTo(agent.heading, 9);
+    }
+    pasture.dispose();
+  });
+
+  it('puts the head at the trough while it drinks and up again after (the care posture of the horse model)', () => {
+    const heads = new Map();
+    const makeHorse = (options) => {
+      const raw = createHorse(options);
+      const setCare = raw.setCare.bind(raw);
+      raw.setCare = (next) => {
+        if (next.head !== undefined) heads.set(options.seed, next.head);
+        setCare(next);
+      };
+      return raw;
+    };
+    const pasture = createPastureHorses({ level: 'low', makeHorse });
+    pasture.set(eight());
+    const states = { drinking: 0, other: 0 };
+    for (let i = 0; i < 6000 && (states.drinking < 20 || states.other < 20); i += 1) {
+      pasture.update(0.1);
+      for (const box of BOXES) {
+        const head = heads.get(200 + box) ?? null;
+        if (pasture.agent(box).activity === 'drink') {
+          expect(head, `box ${box}`).toBe('trough');
+          states.drinking += 1;
+        } else {
+          expect(head, `box ${box}`).toBeNull();
+          states.other += 1;
+        }
+      }
+    }
+    expect(states.drinking).toBeGreaterThanOrEqual(20);
+    pasture.dispose();
+  }, 120_000);
+
+  it('stands at the drinking place while it drinks, the object origin at the pose of the box', () => {
+    const pasture = createPastureHorses({ level: 'low' });
+    pasture.set([entry(1)]);
+    let checked = 0;
+    for (let i = 0; i < 20000 && checked < 5; i += 1) {
+      pasture.update(0.1);
+      const agent = pasture.agent(1);
+      if (agent.activity !== 'drink' || agent.speed !== 0) continue;
+      const place = drinkCentre('horse', 0);
+      if (Math.hypot(agent.x - place.x, agent.z - place.z) > 0.011) continue;
+      const object = pasture.horse(1).object;
+      const bowl = new THREE.Vector3(
+        PASTURE.trough.x + PASTURE.trough.spots[0],
+        0,
+        PASTURE.trough.z,
+      );
+      // the origin lies as far from the bowl as the origin of the horse in its box lies from the bowl of the box
+      expect(object.position.x - bowl.x).toBeCloseTo(0.53, 2);
+      expect(object.position.z - bowl.z).toBeCloseTo(0.8, 2);
+      expect(object.rotation.y).toBeCloseTo(-Math.PI / 2, 1);
+      checked += 1;
+    }
+    expect(checked).toBe(5);
+    pasture.dispose();
+  }, 120_000);
+
+  it('releases the horses and the geometry on dispose, and takes the group out of the scene', () => {
+    const scene = new THREE.Group();
+    const pasture = createPastureHorses({ level: 'low' });
+    scene.add(pasture.group);
+    pasture.set(eight());
+    pasture.dispose();
+    expect(scene.children).toHaveLength(0);
+    expect(pasture.boxes()).toEqual([]);
+  });
+});

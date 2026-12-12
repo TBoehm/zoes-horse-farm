@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
 import { outdoorParts } from './outdoor-plan.js';
-import { STABLE_LAYOUT, barOffsets, boxLayout, horsePlace, stableParts } from './layout.js';
+import {
+  LEAD_FREE,
+  PASTURE,
+  PASTURE_CAMERA,
+  STABLE_LAYOUT,
+  YARD,
+  barOffsets,
+  boxLayout,
+  horsePlace,
+  leadFreeOverlaps,
+  pastureDrinkSpots,
+  pastureObstacles,
+  pastureSpawns,
+  stableParts,
+} from './layout.js';
+import { pastureParts } from './pasture-plan.js';
 
 const BOXES = Array.from({ length: BOX_COUNT }, (_, i) => i + 1);
 const rel = (value, box) => value - boxLayout(box).x0;
@@ -510,5 +525,135 @@ describe('fixed parts of STA-025b (furnishing and light)', () => {
     expect(horsePlace(2, 'horse')).toEqual(
       expect.objectContaining({ x: 3.6 + 0.95 + 0.2, z: -2.35 }),
     );
+  });
+});
+
+describe('the pasture behind the stable (STA-033a, rules 4 and 42)', () => {
+  const a = PASTURE.area;
+  const parts = stableParts('high');
+  const rearWall = (prefix) =>
+    parts.filter((p) => p.name === prefix || p.name.startsWith(`${prefix}.`));
+
+  it('is as long as the row of boxes and about 20 m deep, directly behind the rear wall', () => {
+    const rowLength = boxLayout(BOX_COUNT).x1 - boxLayout(1).x0;
+    expect(a.x1 - a.x0).toBeGreaterThanOrEqual(rowLength);
+    expect(a.z1 - a.z0).toBeGreaterThanOrEqual(20);
+    expect(a.x0).toBeLessThanOrEqual(boxLayout(1).x0);
+    // the grass ends at the rear wall, which is 0.2 m thick
+    expect(a.z1).toBeLessThan(-STABLE_LAYOUT.box.depth);
+    expect(a.z1).toBeGreaterThan(-STABLE_LAYOUT.box.depth - 0.5);
+  });
+
+  it('shares its fence with the yard: the west side lies on the east fence of the yard', () => {
+    expect(a.x0).toBe(YARD.fence.x1);
+    expect(a.z0).toBeLessThan(YARD.fence.z0);
+    expect(a.z1).toBeGreaterThan(YARD.fence.z0);
+  });
+
+  it('keeps the trough, the shelter and the sand on the grass, apart from each other and from the doors', () => {
+    const rects = pastureObstacles();
+    expect(rects.map((r) => r.name).sort()).toEqual(['shelter', 'trough']);
+    for (const r of rects) {
+      expect(r.x0).toBeGreaterThan(a.x0 + 3);
+      expect(r.x1).toBeLessThan(a.x1 - 1);
+      expect(r.z0).toBeGreaterThan(a.z0);
+      expect(r.z1).toBeLessThan(a.z1 - 3);
+    }
+    const [trough, shelter] = rects;
+    expect(trough.x1 < shelter.x0 || shelter.x1 < trough.x0).toBe(true);
+    const roll = PASTURE.roll;
+    expect(roll.x - roll.radius).toBeGreaterThan(a.x0);
+    expect(roll.x + roll.radius).toBeLessThan(a.x1);
+    expect(roll.z - roll.radius).toBeGreaterThan(a.z0);
+    expect(roll.z + roll.radius).toBeLessThan(a.z1);
+  });
+
+  it('gives every box a paddock door in the middle of its rear wall, as wide as the others, as high as the band', () => {
+    for (const box of BOXES) {
+      const l = boxLayout(box);
+      const d = l.pastureDoor;
+      expect((d.x0 + d.x1) / 2).toBeCloseTo((l.x0 + l.x1) / 2, 9);
+      expect(d.width).toBe(STABLE_LAYOUT.pastureDoor.width);
+      expect(d.height).toBe(2.2);
+      expect(rel(d.x0, box)).toBeCloseTo(rel(boxLayout(1).pastureDoor.x0, 1), 9);
+      // the leaf is flush with the inside of the wall, hinged at the side of the head wall
+      expect(d.leaf.z1).toBeCloseTo(-STABLE_LAYOUT.box.depth, 9);
+      expect(d.hinge.x).toBe(d.x0);
+    }
+  });
+
+  it('leaves a gap of the width of the door in the lower rear wall and in the band of every box', () => {
+    for (const name of ['rearWall.lower', 'rearWall.band']) {
+      const pieces = rearWall(name);
+      expect(pieces).toHaveLength(BOX_COUNT + 1);
+      for (const box of BOXES) {
+        const d = boxLayout(box).pastureDoor;
+        const left = pieces[box - 1];
+        const right = pieces[box];
+        expect(left.max.x, `${name} box ${box}`).toBeCloseTo(d.x0, 9);
+        expect(right.min.x, `${name} box ${box}`).toBeCloseTo(d.x1, 9);
+      }
+    }
+    // the plaster above the doors stays closed
+    expect(rearWall('rearWall.upper')).toHaveLength(1);
+  });
+
+  it('puts the pasture and its parts out of the way of the led pairs (LEAD_FREE)', () => {
+    expect(LEAD_FREE.rects.length).toBeGreaterThan(0);
+    for (const part of pastureParts('high')) {
+      expect(leadFreeOverlaps(part), part.name).toBe(false);
+    }
+  });
+
+  it('has the viewpoint outside the fence, so far that the whole pasture shows (see pastureShot)', () => {
+    const { target, direction } = PASTURE_CAMERA;
+    expect(Math.hypot(direction.x, direction.y, direction.z)).toBeCloseTo(1, 9);
+    expect(target.x).toBeCloseTo((a.x0 + a.x1) / 2, 9);
+    expect(target.z).toBeCloseTo((a.z0 + a.z1) / 2, 9);
+    // from the north-west, looking down a little
+    expect(direction.x).toBeLessThan(0);
+    expect(direction.z).toBeLessThan(0);
+    expect(direction.y).toBeGreaterThan(0);
+  });
+
+  it('has a drinking place that puts the head of the horse at the trough as in the box, for horse and pony', () => {
+    for (const size of ['horse', 'pony']) {
+      const spots = pastureDrinkSpots(size);
+      expect(spots).toHaveLength(1);
+      const t = PASTURE.trough;
+      for (const { bowl, origin } of spots) {
+        expect(bowl.z).toBe(t.z);
+        expect(bowl.x).toBeGreaterThan(t.x - t.length / 2);
+        expect(bowl.x).toBeLessThan(t.x + t.length / 2);
+        // the horse faces west, as in the box, south of the trough
+        expect(origin.heading).toBeCloseTo(-Math.PI / 2, 9);
+        expect(origin.z).toBeGreaterThan(t.z + t.depth / 2);
+        const inBox = horsePlace(1, size);
+        const bowlInBox = boxLayout(1).trough.center;
+        expect(origin.x - bowl.x).toBeCloseTo(inBox.x - bowlInBox.x, 9);
+        expect(origin.z - bowl.z).toBeCloseTo(inBox.z - bowlInBox.z, 9);
+      }
+    }
+  });
+
+  it('has eight places to start, apart from each other, the trough, the shelter and the fence', () => {
+    const spawns = pastureSpawns(8);
+    expect(spawns).toHaveLength(8);
+    expect(pastureSpawns(3)).toHaveLength(3);
+    expect(pastureSpawns(0)).toHaveLength(0);
+    expect(pastureSpawns(20)).toHaveLength(8);
+    for (const [i, p] of spawns.entries()) {
+      expect(p.x).toBeGreaterThan(a.x0 + 3);
+      expect(p.x).toBeLessThan(a.x1 - 3);
+      expect(p.z).toBeGreaterThan(a.z0 + 3);
+      expect(p.z).toBeLessThan(a.z1 - 3);
+      for (const q of spawns.slice(i + 1))
+        expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(5);
+      for (const r of pastureObstacles()) {
+        const dx = Math.max(r.x0 - p.x, 0, p.x - r.x1);
+        const dz = Math.max(r.z0 - p.z, 0, p.z - r.z1);
+        expect(Math.hypot(dx, dz)).toBeGreaterThan(3);
+      }
+    }
   });
 });

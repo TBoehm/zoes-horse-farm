@@ -59,7 +59,7 @@ describe('tuning values the other layers read', () => {
 describe('stable values (STA-001)', () => {
   const stable = TUNING.stable;
 
-  it('has exactly the twelve keys', () => {
+  it('has exactly the thirteen keys', () => {
     expect(Object.keys(stable).sort()).toEqual(
       [
         'aftercareDurationS',
@@ -71,6 +71,7 @@ describe('stable values (STA-001)', () => {
         'leadStartDelayS',
         'minRidingTimeS',
         'orbit',
+        'pasture',
         'rideLeadDurationS',
         'strokeMinTravel',
         'strokesPerSpot',
@@ -119,6 +120,28 @@ describe('stable values (STA-001)', () => {
     expect(outS).toBeGreaterThanOrEqual(outMinS);
     expect(outS).toBeLessThanOrEqual(outMaxS);
     expect(eatS).toBe(6);
+  });
+
+  // STA-033a (R45): grazing is the most frequent behaviour; the other values give the pace of the day
+  it('the pasture values are ranges of seconds and metres, shares of chance, and grazing takes at least half', () => {
+    const p = stable.pasture;
+    for (const range of [p.grazeS, p.lookS, p.stepM, p.drinkS]) {
+      expect(range).toHaveLength(2);
+      expect(range[0]).toBeGreaterThan(0);
+      expect(range[1]).toBeGreaterThanOrEqual(range[0]);
+    }
+    expect(p.moveChance + p.drinkChance).toBeLessThanOrEqual(1);
+    expect(p.moveChance).toBeGreaterThan(0);
+    expect(p.drinkChance).toBeGreaterThan(0);
+    expect(p.walkSpeedMps).toBeGreaterThan(0.3);
+    expect(p.walkSpeedMps).toBeLessThanOrEqual(1.4);
+    expect(p.grazeShareMin).toBe(0.5);
+    for (const key of ['drinkStageM', 'drinkLeaveM', 'bodyHalfLengthM', 'bodyRadiusM', 'minGapM']) {
+      expect(p[key], key).toBeGreaterThan(0);
+    }
+    expect(p.stallS).toBeGreaterThan(0);
+    expect(p.arriveM).toBeGreaterThan(0.05);
+    expect(p.arriveM).toBeLessThan(0.5);
   });
 
   it('the wait before leading is 1 second and the lock on a tap into the picture is 1 second (rule 39)', () => {

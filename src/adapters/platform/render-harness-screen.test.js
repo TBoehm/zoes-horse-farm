@@ -33,8 +33,9 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 let settings;
 
-async function openHarness({ level = 'low', saved = {} } = {}) {
-  window.history.replaceState({}, '', `/?testhooks&harness=stable&level=${level}&stepwise`);
+async function openHarness({ level = 'low', saved = {}, step = null } = {}) {
+  const at = step ? `&step=${step}` : '';
+  window.history.replaceState({}, '', `/?testhooks&harness=stable&level=${level}&stepwise${at}`);
   const store = fakeStore({ settings: saved });
   settings = createSettingsService(store);
   engine = createFakeEngine({ level });
@@ -333,4 +334,23 @@ describe('the fixed cameras and the yard (STA-028)', () => {
     expect(shot.b).toBeGreaterThan(0);
     expect(shot.b).toBeLessThanOrEqual(STABLE_LIMITS.low.drawCalls);
   }, 60_000);
+});
+
+describe('the pasture step (STA-033a)', () => {
+  it.each(['low', 'medium', 'high'])(
+    'puts all eight horses on the pasture, in view, within the budget on %s',
+    async (level) => {
+      const el = await openHarness({ level, step: 'pasture-8' });
+      const { state } = await arrive(el, 'pasture-8');
+      const pasture = state.scene.pasture;
+      expect(pasture.view).toBe(true);
+      expect(pasture.shown).toBe(true);
+      expect(pasture.horses).toHaveLength(8);
+      expect(state.scene.cameraMoving).toBe(false);
+      expect(state.metrics.estimateMB).toBeGreaterThan(0);
+      const stats = sceneStats(engine.stable.scene);
+      expect(stats.triangles).toBeLessThanOrEqual(STABLE_LIMITS[level].pastureTriangles);
+    },
+    120000,
+  );
 });

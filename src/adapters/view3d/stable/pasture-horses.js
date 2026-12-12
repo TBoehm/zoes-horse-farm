@@ -1,0 +1,229 @@
+// The horses on the pasture (STA-033a, rules 42, 44 and 45; docs/specs/pferdestall/STA-033-koppel.md):
+// the horses of the stable that stand outside, with the movement of pasture-motion.js and the postures
+// of the horse model (graze, walk, turn, the head at the trough).
+//
+//   createPastureHorses({ level, release, makeHorse, rng }) → pasture
+//   pasture.group                   the horses (one object for the scene)
+//   pasture.set(entries)            the horses on the pasture: [{ box, appearance: { size, coat, marking }, blanket }];
+//                                   a new one comes to a free place, one that is not listed leaves, a listed one
+//                                   keeps its place and takes the new look (more than 8, or no free place: left out)
+//   pasture.boxes() / .horse(box)   the boxes on the pasture, the horse of a box (or null)
+//   pasture.agent(box)              its movement { x, z, heading, activity, ... } (see pasture-motion.js)
+//   pasture.setLevel(level)         the detail of the horses follows pastureTier of stable-lod.js
+//   pasture.setShown(on)            draws the horses or not (the group and the movement go on)
+//   pasture.update(dt, eye)         the movement, the postures and the tiers; `eye` { x, z } is the camera
+//                                   (the nearest horses are drawn best); the horses from rank 4 on are
+//                                   animated every other frame on every level
+//   pasture.debug()                 [{ box, size, x, z, heading, activity, tier, detail, halfRate, halter, saddled,
+//                                   blanketVisible }] for the tests and the test page
+//   pasture.dispose()
+//
+// The horses are care horses (the same shader program as in the boxes). They wear no halter and no
+// saddle; a blanket that lies on a horse stays on (R42). They are never calm (R45): every behaviour
+// shows on every level. Pony and horse behave the same; the pony only drinks a little lower.
+import * as THREE from 'three';
+import { releaseNow } from '../resilience.js';
+import { createGeometryCache } from '../horse/geometry-cache.js';
+import { GRAZING } from '../horse/grazing-logic.js';
+import { createHorse } from '../horse/index.js';
+import { createRng } from '../textures.js';
+import { createHerd } from './pasture-motion.js';
+import { pastureTier } from './stable-lod.js';
+
+/** The most horses on the pasture: the boxes of the stable. */
+export const PASTURE_CAPACITY = 8;
+const WALKING_SPEED = 0.15;
+
+/** The state that the horse model is updated with: the gait follows the speed, the head the graze value. */
+function stateOf(agent) {
+  return {
+    gait: agent.speed >= WALKING_SPEED ? 'walk' : 'halt',
+    speed: agent.speed,
+    turnRate: agent.turnRate,
+    graze: agent.graze,
+    y: 0,
+    jump: null,
+    hop: null,
+    refusal: null,
+  };
+}
+
+export function createPastureHorses({
+  level: level0 = 'low',
+  release = releaseNow,
+  makeHorse = createHorse,
+  rng = createRng(33),
+} = {}) {
+  let level = level0;
+  let frame = 0;
+  let eye = null;
+  const group = new THREE.Group();
+  group.name = 'pasture-horses';
+  const cache = createGeometryCache({ release, retain: true });
+  const herd = createHerd({ count: 0, rng });
+  const horses = new Map(); // box → { box, raw, agent, blanket, tier, detail, halfRate, head, owed }
+
+  function create(entry) {
+    const agent = herd.add(entry.appearance.size);
+    if (!agent) return null;
+    const { tier, detail } = pastureTier({ level, rank: horses.size });
+    const raw = makeHorse({
+      size: entry.appearance.size,
+      coat: entry.appearance.coat,
+      marking: entry.appearance.marking,
+      quality: detail,
+      tier,
+      geometryCache: cache,
+      cull: true,
+      rider: false,
+      tack: false,
+      care: true,
+      castShadow: false,
+      seed: 200 + entry.box,
+      release,
+    });
+    raw.object.name = `pasture-horse-${entry.box}`;
+    raw.setCare({ head: null, eating: false, hoof: null });
+    group.add(raw.object);
+    const made = {
+      box: entry.box,
+      raw,
+      agent,
+      blanket: false,
+      tier,
+      detail,
+      halfRate: false,
+      head: null,
+      owed: 0,
+    };
+    horses.set(entry.box, made);
+    return made;
+  }
+
+  function look(made, entry) {
+    const a = entry.appearance;
+    if (a.size !== made.raw.size) {
+      made.raw.setAppearance({ size: a.size });
+      made.agent.size = a.size === 'pony' ? 'pony' : 'horse';
+    }
+    made.raw.setAppearance({ coat: a.coat, marking: a.marking });
+    const blanket = Boolean(entry.blanket);
+    if (blanket !== made.blanket) {
+      made.blanket = blanket;
+      made.raw.setBlanket(blanket);
+    }
+  }
+
+  function remove(box) {
+    const made = horses.get(box);
+    if (!made) return;
+    horses.delete(box);
+    herd.remove(made.agent);
+    made.raw.dispose();
+  }
+
+  /** The object of a horse stands on the ground a little ahead of its body centre. */
+  function place(made) {
+    const a = made.agent;
+    const x = a.x + Math.sin(a.heading) * GRAZING.bodyOffset;
+    const z = a.z + Math.cos(a.heading) * GRAZING.bodyOffset;
+    made.raw.object.position.set(x, 0, z);
+    made.raw.object.rotation.set(0, a.heading, 0);
+  }
+
+  /** The ranks by the distance to the camera (0: the nearest), and the tier of each horse. */
+  function retier() {
+    const list = [...horses.values()];
+    if (eye) {
+      const d = (made) => Math.hypot(made.agent.x - eye.x, made.agent.z - eye.z);
+      list.sort((p, q) => d(p) - d(q) || p.box - q.box);
+    } else list.sort((p, q) => p.box - q.box);
+    list.forEach((made, rank) => {
+      const { tier, detail, halfRate } = pastureTier({ level, rank });
+      made.halfRate = halfRate;
+      if (made.detail !== detail || made.tier !== tier) {
+        made.detail = detail;
+        made.tier = tier;
+        made.raw.setQuality(detail);
+        made.raw.setTier(tier);
+      }
+    });
+  }
+
+  function pose(made) {
+    const head = made.agent.activity === 'drink' ? 'trough' : null;
+    if (head !== made.head) {
+      made.head = head;
+      made.raw.setCare({ head, eating: false });
+    }
+  }
+
+  const pasture = {
+    group,
+    set(entries) {
+      const wanted = new Set(entries.map((e) => e.box));
+      for (const box of [...horses.keys()]) if (!wanted.has(box)) remove(box);
+      for (const entry of entries.slice(0, PASTURE_CAPACITY)) {
+        const made = horses.get(entry.box) ?? create(entry);
+        if (made) look(made, entry);
+      }
+      retier();
+      for (const made of horses.values()) place(made);
+    },
+    boxes: () => [...horses.keys()].sort((a, b) => a - b),
+    horse: (box) => horses.get(box)?.raw ?? null,
+    agent: (box) => horses.get(box)?.agent ?? null,
+    setLevel(next) {
+      level = next;
+      retier();
+    },
+    setShown(on) {
+      group.visible = Boolean(on);
+    },
+    update(dt, camera = null) {
+      frame += 1;
+      if (camera) eye = { x: camera.x, z: camera.z };
+      herd.step(dt);
+      for (const made of horses.values()) place(made);
+      // not drawn: the movement goes on, the horses are not animated
+      if (!group.visible) return;
+      retier();
+      for (const made of horses.values()) {
+        pose(made);
+        made.owed += dt;
+        if (!made.halfRate || frame % 2 === 0) {
+          made.raw.update(made.owed, stateOf(made.agent));
+          made.owed = 0;
+        }
+      }
+    },
+    debug() {
+      return [...horses.values()]
+        .sort((p, q) => p.box - q.box)
+        .map((made) => {
+          const state = made.raw.careState();
+          const { agent } = made;
+          return {
+            box: made.box,
+            size: made.raw.size,
+            x: agent.x,
+            z: agent.z,
+            heading: agent.heading,
+            activity: agent.activity,
+            tier: made.raw.tier,
+            detail: made.detail,
+            halfRate: made.halfRate,
+            halter: made.raw.gearState().halter,
+            saddled: state.tack > 0,
+            blanketVisible: state.blanketVisible,
+          };
+        });
+    },
+    dispose() {
+      for (const box of [...horses.keys()]) remove(box);
+      group.removeFromParent();
+      cache.dispose();
+    },
+  };
+  return pasture;
+}

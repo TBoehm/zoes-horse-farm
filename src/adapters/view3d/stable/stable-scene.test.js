@@ -11,7 +11,14 @@ import { beddingLook } from './bedding.js';
 import { DECOR_SHAPES } from './decor.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
 import { SPOTS, TOOL_SPOTS } from '../../../domain/stable/grooming.js';
-import { FEED_STAND, STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
+import {
+  FEED_STAND,
+  PASTURE,
+  STABLE_LAYOUT,
+  boxLayout,
+  horsePlace,
+  stableParts,
+} from './layout.js';
 import { PICK_FILTERS } from './hit-volumes.js';
 import { moveInPlan, sampleWalk } from './walk-path.js';
 import {
@@ -20,6 +27,7 @@ import {
   closeShot,
   horseCentre,
   orbitShot,
+  pastureShot,
   projectToView,
 } from './stable-camera.js';
 import { boxVolume, rayThroughPixel } from './pick-math.js';
@@ -1123,7 +1131,7 @@ describe('texture files and stand-ins', () => {
     expect(one()).toBe(two());
   });
 
-  it('counts the draw calls of the surfaces: 20 on low, 24 on medium and high (19 / 23 / 23 before the yard of STA-028)', () => {
+  it('counts the draw calls of the surfaces: 21 on low, 25 on medium and high (20 / 24 / 24 before the pasture of STA-033a)', () => {
     const calls = (stable) => {
       let n = 0;
       stable.scene.traverseVisible((o) => {
@@ -1132,9 +1140,9 @@ describe('texture files and stand-ins', () => {
       return n;
     };
     for (const [level, expected] of [
-      ['low', 20],
-      ['medium', 24],
-      ['high', 24],
+      ['low', 21],
+      ['medium', 25],
+      ['high', 25],
     ]) {
       const stable = build(level);
       expect(calls(stable), level).toBe(expected);
@@ -4000,5 +4008,235 @@ describe('the feeding place in the scene (STA-032b)', () => {
         expect(stable.pick(ray, filter, { box: 1 }), filter).toBeNull();
       }
     }
+  });
+});
+
+describe('the pasture in the scene (STA-033a)', () => {
+  const spots = Object.fromEntries(SPOTS.map((spot) => [spot, 0]));
+  const horse = (box) => ({
+    box,
+    size: box % 2 ? 'horse' : 'pony',
+    coat: 'bay',
+    marking: 'star',
+    open: [],
+    spotDirt: spots,
+    boxState: 'clean',
+    blanket: false,
+  });
+  const roster = (boxes) => boxes.map((box) => ({ box, condition: null, horse: horse(box) }));
+  const entries = (boxes) =>
+    boxes.map((box) => ({
+      box,
+      appearance: { size: horse(box).size, coat: 'bay', marking: 'star' },
+      blanket: false,
+    }));
+  const ALL = [1, 2, 3, 4, 5, 6, 7, 8];
+  const make = (level = 'low') =>
+    createStableScene(
+      { ...renderer(), getSize: (v) => v.set(1280, 800) },
+      { quality: QUALITY_PRESETS[level], rng: createRng(STABLE_SEED) },
+    );
+  const leaf = (stable, box) => {
+    const { position } = mesh(stable, 'stable-pasture').geometry.attributes;
+    const first = mesh(stable, 'stable-pasture').geometry.userData.leafFirst;
+    const from = (first + (box - 1) * 36) * 3;
+    return Array.from(position.array.slice(from, from + 36 * 3));
+  };
+
+  it('has the mesh of the pasture: one more draw call, always shown, unculled, no shadow', () => {
+    const stable = make();
+    const pasture = mesh(stable, 'stable-pasture');
+    expect(pasture.isMesh).toBe(true);
+    expect(pasture.visible).toBe(true);
+    expect(pasture.frustumCulled).toBe(false);
+    expect(pasture.castShadow).toBe(false);
+    stable.dispose();
+  });
+
+  it('keeps every paddock door shut at the start and opens and shuts it like a door of the scene', () => {
+    const stable = make();
+    for (const box of ALL) expect(stable.boxInfo(box).pastureDoor).toBe(false);
+    const shut = leaf(stable, 3);
+    const others = leaf(stable, 4);
+    stable.setPastureDoor(3, true);
+    expect(stable.boxInfo(3).pastureDoor).toBe(true);
+    expect(leaf(stable, 3)).not.toEqual(shut);
+    expect(leaf(stable, 4)).toEqual(others);
+    stable.setPastureDoor(3, false);
+    expect(leaf(stable, 3)).toEqual(shut);
+    expect(() => stable.setPastureDoor(9, true)).toThrow();
+    stable.dispose();
+  });
+
+  it('runs the door with a transition: half open in the middle of it, open at its end', () => {
+    const stable = make();
+    const shut = leaf(stable, 2);
+    stable.setPastureDoor(2, true, { animate: true });
+    expect(leaf(stable, 2)).toEqual(shut);
+    for (let t = 0; t < TRANSITION_S.door / 2; t += 0.05) stable.update(0.05);
+    const half = leaf(stable, 2);
+    expect(half).not.toEqual(shut);
+    run(stable, TRANSITION_S.door);
+    const open = leaf(stable, 2);
+    expect(open).not.toEqual(half);
+    expect(stable.boxInfo(2).pastureDoor).toBe(true);
+    stable.dispose();
+  });
+
+  it('keeps the state of the doors over a change of the level', () => {
+    const stable = make('low');
+    stable.setPastureDoor(5, true);
+    const open = leaf(stable, 5);
+    stable.setQuality(QUALITY_PRESETS.high);
+    expect(leaf(stable, 5)).toEqual(open);
+    stable.dispose();
+  });
+
+  it('draws the horses on the pasture only from the yard and in the pasture view, not in the aisle (rule 44)', () => {
+    const stable = make();
+    stable.setRoster(roster([1, 2]));
+    stable.setPastureHorses(entries([3, 4, 5]));
+    stable.setFocus(1, 'aisle', { immediate: true });
+    run(stable, 1);
+    const info = () => stable.debugState().pasture;
+    expect(info().horses.map((h) => h.box)).toEqual([3, 4, 5]);
+    expect(info().shown).toBe(false);
+    expect(stable.horse(1).object.visible).toBe(true);
+    // the pasture view: the horses of the boxes are off, the horses on the pasture are on
+    stable.setPastureView(true, { immediate: true });
+    run(stable, 1);
+    expect(info().view).toBe(true);
+    expect(info().shown).toBe(true);
+    expect(stable.horse(1).object.visible).toBe(false);
+    expect(stable.horse(2).object.visible).toBe(false);
+    // a view of the stable gives the boxes back and puts the pasture away again
+    stable.setFocus(2, 'aisle', { immediate: true });
+    run(stable, 1);
+    expect(info().view).toBe(false);
+    expect(info().shown).toBe(false);
+    expect(stable.horse(1).object.visible).toBe(true);
+    stable.dispose();
+  });
+
+  it('draws the pasture horses while the camera is outdoors (the led run in the yard)', () => {
+    const stable = make();
+    stable.setRoster(roster([1, 2]));
+    stable.setPastureHorses(entries([5, 6, 7]));
+    const run1 = stable.play('moveIn', 2, {
+      appearance: { size: 'horse', coat: 'bay', marking: 'star' },
+    });
+    const seen = { outdoors: 0, shownOutdoors: 0, shownIndoors: 0 };
+    for (let i = 0; i < 4000 && stable.debugState().runPlaying; i += 1) {
+      stable.update(0.05);
+      const state = stable.debugState();
+      if (state.camera.outdoors) {
+        seen.outdoors += 1;
+        if (state.pasture.shown) seen.shownOutdoors += 1;
+      } else if (state.pasture.shown) seen.shownIndoors += 1;
+    }
+    expect(seen.outdoors).toBeGreaterThan(10);
+    expect(seen.shownOutdoors).toBe(seen.outdoors);
+    expect(seen.shownIndoors).toBe(0);
+    run1.cancel();
+    stable.dispose();
+  });
+
+  it('has horses of the pasture in the picture on the led round in the yard (rule 44)', () => {
+    const stable = make();
+    stable.setRoster(roster([1, 2, 3, 4, 5, 6]));
+    stable.setPastureHorses(entries([1, 2, 3, 4, 5, 7, 8]));
+    const run1 = stable.play('leadYard', 6, {
+      appearance: { size: 'horse', coat: 'bay', marking: 'star' },
+    });
+    const seen = { frames: 0, withHorse: 0, pairs: 0, inView: 0 };
+    const camera = new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900);
+    for (let i = 0; i < 6000 && stable.debugState().runPlaying; i += 1) {
+      stable.update(0.05, camera);
+      const state = stable.debugState();
+      if (!state.camera.outdoors) continue;
+      seen.frames += 1;
+      const visible = state.pasture.horses.filter(
+        (h) => stable.project({ x: h.x, y: 1.0, z: h.z }).visible,
+      );
+      seen.pairs += state.pasture.horses.length;
+      seen.inView += visible.length;
+      if (visible.length > 0) seen.withHorse += 1;
+    }
+    // measured: about two thirds of the frames of the round (frustum only, the building may cover them)
+    expect(seen.frames).toBeGreaterThan(100);
+    expect(seen.withHorse / seen.frames).toBeGreaterThan(0.3);
+    run1.cancel();
+    stable.dispose();
+  });
+
+  it('shows nothing of the pasture without a horse on it, also in the pasture view', () => {
+    const stable = make();
+    stable.setPastureView(true, { immediate: true });
+    run(stable, 0.5);
+    expect(stable.debugState().pasture).toEqual({ view: true, shown: false, horses: [] });
+    stable.setPastureHorses(entries([1]));
+    run(stable, 0.5);
+    expect(stable.debugState().pasture.shown).toBe(true);
+    stable.dispose();
+  });
+
+  it('puts the camera of the pasture view at the viewpoint, at once or with a glide', () => {
+    const stable = make();
+    const camera = new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900);
+    const wanted = pastureShot(STABLE_LAYOUT, {
+      x: 0,
+      y: 0,
+      width: 1280,
+      height: 800,
+      viewWidth: 1280,
+      viewHeight: 800,
+    });
+    stable.setPastureView(true, { immediate: true });
+    stable.update(0.1, camera);
+    expect(camera.position.x).toBeCloseTo(wanted.position.x, 6);
+    expect(camera.position.y).toBeCloseTo(wanted.position.y, 6);
+    expect(camera.position.z).toBeCloseTo(wanted.position.z, 6);
+    stable.setFocus(1, 'aisle', { immediate: true });
+    stable.update(0.1, camera);
+    expect(camera.position.z).toBeGreaterThan(0);
+    stable.setPastureView(true);
+    expect(stable.debugState().cameraMoving).toBe(true);
+    for (let i = 0; i < 200 && stable.debugState().cameraMoving; i += 1)
+      stable.update(0.05, camera);
+    expect(stable.debugState().cameraMoving).toBe(false);
+    expect(camera.position.z).toBeCloseTo(wanted.position.z, 6);
+    stable.dispose();
+  });
+
+  it('is not hit by a tap: no trough, shelter, fence or door of the pasture is a target', () => {
+    const stable = make();
+    stable.setRoster(roster(ALL));
+    stable.setPastureView(true, { immediate: true });
+    stable.update(0.1, new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900));
+    const t = PASTURE.trough;
+    const door = boxLayout(3).pastureDoor;
+    for (const to of [
+      { x: t.x, y: 0.7, z: t.z },
+      { x: (PASTURE.shelter.x0 + PASTURE.shelter.x1) / 2, y: 2, z: PASTURE.shelter.z1 },
+      { x: (door.x0 + door.x1) / 2, y: 1.2, z: -3.6 },
+    ]) {
+      const from = stable.rayAt(640, 400).origin;
+      const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+      const len = Math.hypot(d.x, d.y, d.z);
+      const ray = { origin: from, direction: { x: d.x / len, y: d.y / len, z: d.z / len } };
+      for (const filter of PICK_FILTERS) expect(stable.pick(ray, filter), filter).toBeNull();
+    }
+    stable.dispose();
+  });
+
+  it('frees the horses on the pasture with the scene', () => {
+    const release = vi.fn();
+    const stable = createStableScene(
+      { ...renderer(), getSize: (v) => v.set(1280, 800) },
+      { quality: QUALITY_PRESETS.low, rng: createRng(STABLE_SEED), release },
+    );
+    stable.setPastureHorses(entries(ALL));
+    stable.dispose();
+    expect(stable.scene.getObjectByName('pasture-horses')?.children.length ?? 0).toBe(0);
   });
 });
