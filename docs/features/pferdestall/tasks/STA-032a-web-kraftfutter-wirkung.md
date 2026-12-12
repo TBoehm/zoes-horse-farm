@@ -115,7 +115,8 @@ die Architektur.
       ohne Kraftfutter; Fehlerpunkte und Sterne sind unverändert; `jump.zone`, `jump.risk`,
       `refusal` sind dasselbe Objekt (Regel 47, SRT-Regeln 18 bis 23; Nachweis: Tests `jump`,
       `boost-tuning`, `riding-sim` mit festem Zufall).
-      Beleg: `boost-tuning.test.js`, `riding-sim.test.js` (siehe Offene Punkte zur Abweichung beim Risiko außerhalb des Bands).
+      Beleg: `boost-tuning.test.js` („the same share of the band and the same distance to the zone
+      give the same risk“, auch mit Anteilen unter und über dem Band), `riding-sim.test.js`.
 - [x] Mit Kraftfutter fliegt das Pferd bei jedem sauberen Sprung und beim Hopser um den Spielwert
       höher (Richtwert 0,18 m, Tuning-Test 0,15 bis 0,20 m); das ist nur sichtbar, das
       Abwurfrisiko bleibt; bei einem Abwurf berührt es die Stange wie bisher (Regel 47,
@@ -193,10 +194,12 @@ die Architektur.
 - Abweichung `gaits.js`: bleibt unverändert; die Hufe rutschen bis zum erhöhten Höchsttempo nicht,
   weil das Beinmodell die Hufe am Boden verankert (Beleg: `boost-gaits.test.js`, Messung im Anhang
   der Mini-Spec).
-- Abweichung Risiko: `jump.risk` bleibt dasselbe Objekt (Architektur, Welle 10). Im Zielbereich ist
-  das Risiko in beiden Fällen 0 und die Absprungzone gleich; außerhalb des Bands hängt es von der
-  Abweichung in m/s ab und ist bei gleichem relativem Abstand deshalb etwas höher als ohne
-  Kraftfutter. Der Koordinator entscheidet, ob das angepasst werden soll.
+- Entscheidung Koordinator 2026-12-12 (QA-Runde 1): Das Abwurfrisiko außerhalb des Zielbereichs
+  zählt die Abweichung relativ zum mitgewachsenen Band (geteilt durch dessen Faktor), damit volles
+  Tempo mit Kraftfutter nicht bestraft wird (Regel 47, Entscheidung des Users).
+- QA-Runde 1 (medium): Der Smoke zum Kraftfutter-Chip prüft eine Fenstergröße im freien Reiten;
+  ein Parcours-Ritt in Tablet-Größe mit der Anzeige aus SRT-Regel 34 ist noch nicht im Browser
+  geprüft (die Abnahme am Gerät macht Zoe).
 - Konzept, „Offene Punkte (Koppel und Futterplatz)" 1 und 2 (Heu vor Kraftfutter, Ponys).
 - Nach dem Zusammenführen der Wellen 8 und 9 prüft der Koordinator Ist-Stand und Dateinamen
   dieses Tickets noch einmal.

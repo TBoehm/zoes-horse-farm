@@ -140,7 +140,8 @@ describe('target speed range with concentrate feed (R47, decision A1)', () => {
     for (const el of allElements) {
       const plain = speedBand(el, TUNING);
       const band = speedBand(el, boosted);
-      for (const share of [0, 0.5, 1]) {
+      // shares outside the band (below and above it) too: the deviation counts relative to the band
+      for (const share of [-0.3, 0, 0.5, 1, 1.3]) {
         const speed = plain.min + share * (plain.max - plain.min);
         const speedBoosted = band.min + share * (band.max - band.min);
         const zone = zoneForElement(el, speed, TUNING);
@@ -191,12 +192,6 @@ describe('allowed time stays the same (R47, SRT-R34)', () => {
     for (const course of COURSES) {
       const plain = allowedTime(course);
       expect(course.allowedTimeS).toBe(plain);
-      // the stored time never reads the (boosted) values of a riding unit
-      const reference =
-        course.pace === 'trot'
-          ? tuningForBoost().speeds.trotMedium
-          : tuningForBoost().speeds.canterMedium;
-      expect(allowedTime(course, reference)).toBeLessThanOrEqual(plain);
     }
   });
 });

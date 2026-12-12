@@ -28,7 +28,7 @@ export function speedBand(element, tuning) {
   const b = tuning.jump.speedBand;
   const scale = b.scale ?? 1;
   const s = tuning.speeds;
-  // the lower limit of the gaits and the cap (canterMax) are those of the plain tuning times scale
+  // the band grows by scale; the cap is canterMax of the given tuning (with Kraftfutter already scaled)
   if (element.kind === 'cross') return { min: b.crossMin * scale, max: b.crossMax * scale };
   const min = Math.max(
     s.canterMin * scale,
@@ -101,7 +101,9 @@ export function takeoffRisk(element, { gait, speed, distance, angle, self = fals
   const band = speedBand(element, tuning);
   const difficulty = difficultyOf(element, tuning);
   const severity = r.severityBase + r.severityGain * difficulty;
-  const dv = Math.max(0, band.min - speed, speed - band.max);
+  // the deviation counts relative to the band: with Kraftfutter the band grows by its scale, so the
+  // same share of the band above or below it gives the same risk (full speed is not punished)
+  const dv = Math.max(0, band.min - speed, speed - band.max) / (tuning.jump.speedBand.scale ?? 1);
   const dd = Math.max(0, zone.near - distance, distance - zone.far);
   const da = Math.max(0, angle - safeAngle(element, tuning)) / DEG;
   const parts = [r.perSpeed * dv, r.perDistance * dd, r.perDegree * da].map((p) =>
