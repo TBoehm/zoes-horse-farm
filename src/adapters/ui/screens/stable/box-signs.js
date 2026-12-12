@@ -82,7 +82,7 @@ export function createBoxSigns({ container, h, scene, t }) {
       contents = signContents(boxes, t);
       anchors = contents.map((c) => scene.anchors(c.box)[c.anchor]);
       awayAnchors = contents.map((c) => (c.away ? scene.anchors(c.box).door : null));
-      awayEls.forEach((el, i) => {
+      awayEls.forEach((el) => {
         el.replaceChildren(
           createIcon('away'),
           h('span', { class: 'box-sign-text' }, t('stable.away')),
