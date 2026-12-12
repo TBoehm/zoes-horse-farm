@@ -88,6 +88,23 @@ describe('sanitizeStable', () => {
       expect(out.horses[2].boost).toBe(false);
     });
 
+    it('the place is kept as pasture, and every other value reads as box (R43)', () => {
+      const horses = (place) => ({ ...base(), horses: { 1: { ...createStartHorse(), place } } });
+      expect(sanitizeStable(horses('pasture')).horses[1].place).toBe('pasture');
+      for (const place of ['box', undefined, 'garden', 1, null, true]) {
+        expect(sanitizeStable(horses(place)).horses[1].place).toBe('box');
+      }
+      // a stable saved before the pasture existed has horses without a place
+      const old = { ...createStartHorse() };
+      delete old.place;
+      expect(
+        sanitizeStable({ ...base(), horses: { 1: old, 2: { coat: 'grey' } } }).horses,
+      ).toMatchObject({
+        1: { place: 'box' },
+        2: { place: 'box' },
+      });
+    });
+
     it('boxes 2-8 are cleaned when they are objects and dropped otherwise', () => {
       const out = sanitizeStable({
         ...base(),
@@ -228,6 +245,7 @@ describe('migration to version 2', () => {
           boxState: 'clean',
           blanket: false,
           boost: false,
+          place: 'box',
         },
       },
       selectedBox: 1,
@@ -286,6 +304,11 @@ describe('migration to version 2', () => {
   it('the migrated start horse has no concentrate feed, whatever the old save holds (R3)', () => {
     const out = migrateSave(v1({ name: 'Blitz', boost: true }));
     expect(out.stable.horses[1].boost).toBe(false);
+  });
+
+  it('the migrated start horse stands in its box, whatever the old save holds (R3, R43)', () => {
+    const out = migrateSave(v1({ name: 'Blitz', place: 'pasture' }));
+    expect(out.stable.horses[1].place).toBe('box');
   });
 
   it('does not migrate a save that is already version 2', () => {

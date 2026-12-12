@@ -320,6 +320,16 @@ export const TUNING = {
       minGapM: 0.5,
       stallS: 3,
       arriveM: 0.2,
+      // the way between the box and the pasture through the paddock door (R43, STA-033b), seconds: guide
+      // value and the most it may take (R43: out 6, in 8, at most 12); `walkS` is the most that a horse
+      // that is called in walks across the grass before a veil brings it to the door (R43: a long way
+      // may be shortened with a veil), `callSpeedMps` the pace of that walk
+      turnOut: { targetS: 6, maxS: 12 },
+      bringIn: { targetS: 8, maxS: 12, walkS: 3.5 },
+      callSpeedMps: 1.4,
+      // a horse changes its place by itself about every `meanS` seconds of stable time (R43), never
+      // sooner than `minS` after the last change; when nobody can go, the next try comes after `retryS`
+      autoMove: { meanS: 60, minS: 15, retryS: 6 },
     },
     // the wait between putting on the second piece and the start of the lead (s) (R39: about 1)
     leadStartDelayS: 1,

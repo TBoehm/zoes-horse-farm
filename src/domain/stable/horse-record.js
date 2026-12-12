@@ -13,6 +13,9 @@ export const NEEDS = Object.freeze(['hunger', 'thirst', 'grooming', 'sweaty']);
 
 const BOX_STATES = ['dirty', 'mucked', 'clean'];
 
+/** Where a horse is (R43): in its box or on the pasture. Every horse is in exactly one of them. */
+export const PLACES = Object.freeze(['box', 'pasture']);
+
 const isBox = (value) => Number.isInteger(value) && value >= 1 && value <= BOX_COUNT;
 
 // A name is readable when the name check would not change it.
@@ -30,6 +33,8 @@ const newHorse = ({ size, coat, marking }, name = null) => ({
   blanket: false,
   // unused concentrate feed (R47): consumed when a riding unit with this horse starts
   boost: false,
+  // where the horse is (R43): every new horse stands in its box
+  place: 'box',
 });
 
 /** Open cleanliness: every tool with each of its spots at 0 strokes (17 pairs); a new object. */
@@ -122,6 +127,7 @@ export function sanitizeHorse(raw, box, tuning = TUNING.stable) {
     boxState: BOX_STATES.includes(raw.boxState) ? raw.boxState : 'clean',
     blanket: raw.blanket === true,
     boost: raw.boost === true,
+    place: PLACES.includes(raw.place) ? raw.place : 'box',
   };
 }
 

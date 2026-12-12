@@ -144,6 +144,25 @@ describe('stable values (STA-001)', () => {
     expect(p.arriveM).toBeLessThan(0.5);
   });
 
+  // STA-033b (R43): the way through the paddock door and the beat of the changes by themselves
+  it('the way through the paddock door has a guide value below its limit of 12 seconds (R43)', () => {
+    const { turnOut, bringIn, callSpeedMps, autoMove } = stable.pasture;
+    expect(turnOut.targetS).toBe(6);
+    expect(bringIn.targetS).toBe(8);
+    for (const way of [turnOut, bringIn]) {
+      expect(way.maxS).toBe(12);
+      expect(way.targetS).toBeLessThan(way.maxS);
+    }
+    expect(bringIn.walkS).toBeGreaterThan(0);
+    expect(bringIn.walkS).toBeLessThan(bringIn.maxS);
+    expect(callSpeedMps).toBeGreaterThan(stable.pasture.walkSpeedMps);
+    expect(callSpeedMps).toBeLessThanOrEqual(TUNING.speeds.walkMax);
+    expect(autoMove.meanS).toBe(60);
+    expect(autoMove.minS).toBeGreaterThan(0);
+    expect(autoMove.minS).toBeLessThan(autoMove.meanS);
+    expect(autoMove.retryS).toBeGreaterThan(0);
+  });
+
   it('the wait before leading is 1 second and the lock on a tap into the picture is 1 second (rule 39)', () => {
     expect(stable.leadStartDelayS).toBe(1);
     expect(stable.leadSkipLockS).toBe(1);

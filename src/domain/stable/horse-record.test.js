@@ -10,6 +10,7 @@ import {
   hasOpenNeeds,
   NEEDS,
   openNeeds,
+  PLACES,
   sanitizeHorse,
 } from './horse-record.js';
 
@@ -79,6 +80,7 @@ describe('createStartHorse', () => {
     boxState: 'clean',
     blanket: false,
     boost: false,
+    place: 'box',
   };
 
   it('creates the default start horse without a source', () => {
@@ -129,6 +131,7 @@ describe('createMoveInHorse', () => {
         boxState: 'clean',
         blanket: false,
         boost: false,
+        place: 'box',
       });
       expect(horse).not.toHaveProperty('nameKey');
     }
@@ -186,6 +189,7 @@ describe('sanitizeHorse', () => {
     boxState: 'mucked',
     blanket: true,
     boost: true,
+    place: 'pasture',
   };
 
   it('returns a valid horse unchanged in content, as a new object', () => {
@@ -248,6 +252,23 @@ describe('sanitizeHorse', () => {
   it('a start horse with a source, a new horse and a move-in horse have no concentrate feed (R3, R27)', () => {
     expect(createStartHorse({ name: 'Bella', boost: true }).boost).toBe(false);
     for (const { box } of BOXES) expect(createMoveInHorse(box).boost).toBe(false);
+  });
+
+  it('keeps the place box or pasture; every other value reads as box (R43)', () => {
+    expect(PLACES).toEqual(['box', 'pasture']);
+    expect(sanitizeHorse({ place: 'pasture' }, 1).place).toBe('pasture');
+    expect(sanitizeHorse({ place: 'box' }, 1).place).toBe('box');
+    for (const place of [undefined, null, 1, 'Pasture', 'outside', {}, [], true]) {
+      expect(sanitizeHorse({ place }, 1).place).toBe('box');
+    }
+    // a save from before the pasture has no place at all
+    expect(sanitizeHorse({ name: 'Bella' }, 1).place).toBe('box');
+    expect(sanitizeHorse('x', 4).place).toBe('box');
+  });
+
+  it('the start horse and every new or move-in horse stand in their box (R3, R27, R43)', () => {
+    expect(createStartHorse({ name: 'Bella', place: 'pasture' }).place).toBe('box');
+    for (const { box } of BOXES) expect(createMoveInHorse(box).place).toBe('box');
   });
 
   it('keeps a readable name only when it is already clean', () => {
