@@ -3,7 +3,7 @@
 // of one frame. The stable uses it to give the horses of the pasture what is left of the limit.
 //
 //   visibleTriangles(root)   triangles of the visible meshes (instances counted), sprites 2 each
-function trianglesOf(geometry) {
+export function trianglesOf(geometry) {
   const position = geometry?.attributes?.position;
   if (!position) return 0;
   const total = geometry.index ? geometry.index.count : position.count;

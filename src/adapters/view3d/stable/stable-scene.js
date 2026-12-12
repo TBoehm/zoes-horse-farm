@@ -882,7 +882,7 @@ export function createStableScene(
    * From the yard only the horses in the picture are drawn, as many as the limit holds (STA-033a): what is
    * left of `pastureTriangles` after everything else that is drawn (the stable, the yard, the pasture, the
    * led horse with its real tack and blanket, the leader, the rope). Every frame, so the tack and the
-   * blanket of the led horse count as they are. The camera is the one of the last frame.
+   * blanket of the led horse count as they are. The camera is the one of this frame (placed before the pasture is culled).
    */
   function pastureCullView(withCamera) {
     const camera = withCamera ? cam.lastCamera : null;
@@ -1408,7 +1408,9 @@ export function createStableScene(
       clipHorses();
       updateLeader(step);
       // the horses of the pasture are culled before they are animated (no old pose on the first frame
-      // that a horse is drawn again) and after all else is placed: the picture of the last frame
+      // that a horse is drawn again) and after all else is placed: the picture of this frame.
+      // The allowance is measured before `effects.update`, so straw bursts count one frame late; straw is
+      // not used outdoors today, so the lag is accepted.
       pastureHorses.update(step, cam.pose.position, () => pastureCullView(Boolean(camera)));
       effects.update(step);
       if (dust.points.visible) dust.update(step);

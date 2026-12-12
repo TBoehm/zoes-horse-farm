@@ -1136,7 +1136,7 @@ describe('the pasture with eight horses (STA-033a, rules 4, 9 and 45)', () => {
     },
     {
       name: 'dryWalk',
-      outdoors: false,
+      outdoors: true,
       start: (stable, appearance) => stable.play('dryWalk', 6, { appearance }),
     },
   ];
@@ -1201,7 +1201,7 @@ describe('the pasture with eight horses (STA-033a, rules 4, 9 and 45)', () => {
         peak.triangles,
         `${level} ${run.name} blanket ${blanket} pastureTriangles`,
       ).toBeLessThanOrEqual(limit.pastureTriangles);
-      expect(outdoor).toBeGreaterThanOrEqual(0);
+      expect(outdoor, `${level} ${run.name} has outdoor frames`).toBeGreaterThan(0);
       stable.dispose();
     },
     120_000,

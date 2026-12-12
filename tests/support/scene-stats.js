@@ -1,15 +1,7 @@
 // Draw calls and triangles of a scene as three.js would submit them (rule 3: the budget per
 // quality level). No GL: the numbers come from the scene graph, so Node tests can compare the
 // levels. Frustum culling is ignored, so the numbers are an upper bound of one frame.
-
-function trianglesOf(geometry) {
-  const position = geometry?.attributes?.position;
-  if (!position) return 0;
-  const total = geometry.index ? geometry.index.count : position.count;
-  const { start, count } = geometry.drawRange;
-  const used = Math.max(0, Math.min(total - start, count));
-  return Math.floor(used / 3);
-}
+import { trianglesOf } from '../../src/adapters/view3d/stable/visible-triangles.js';
 
 /**
  * Counts the visible meshes and point clouds: draw calls (one per mesh, one per material group)
