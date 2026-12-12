@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   applyRideNeeds,
   careFor,
+  consumeConcentrate,
+  giveConcentrate,
   horseView,
   moveIn,
   pendingMoveIns,
@@ -748,5 +750,81 @@ describe('resetStable (A43-A46, A48)', () => {
     const store = fakeStore();
     resetStable(store);
     expect(store.data.stable).toEqual({ ...stableDefaults() });
+  });
+});
+
+describe('concentrate feed (R46, R47)', () => {
+  it('the view and the selected horse report the unused portion', () => {
+    const store = storeWith({ horses: { 2: horseWith(2, { boost: true }) }, selectedBox: 2 });
+    expect(horseView(store, 2).boost).toBe(true);
+    expect(horseView(store, 1).boost).toBe(false);
+    expect(selectedHorse(store).boost).toBe(true);
+    expect(stableView(store).boxes[1].horse.boost).toBe(true);
+  });
+
+  it('giving it saves at once and reacts with "concentrate"', () => {
+    const store = storeWith({ horses: { 2: horseWith(2) } });
+    const seen = changesOf(store);
+    expect(giveConcentrate(store, 2, 'muesli')).toEqual({ reaction: 'concentrate' });
+    expect(store.data.stable.horses[2].boost).toBe(true);
+    expect(seen).toHaveLength(1);
+  });
+
+  it('it changes no need, no extra, not the cared-for counter and no other horse', () => {
+    const open = { hunger: true, thirst: true, sweaty: false, grooming: freshGrooming() };
+    const store = storeWith({
+      horses: { 2: horseWith(2, { needs: open, extrasGiven: 2 }), 3: horseWith(3) },
+      caredCount: 4,
+    });
+    const before = structuredClone(store.data.stable);
+    giveConcentrate(store, 2, 'pellets');
+    const after = store.data.stable;
+    expect(after.horses[2]).toEqual({ ...before.horses[2], boost: true });
+    expect(after.horses[3]).toEqual(before.horses[3]);
+    expect(after.horses[1]).toEqual(before.horses[1]);
+    expect(after.caredCount).toBe(4);
+  });
+
+  it('a horse that has its portion already reacts with "alreadyBoosted" and saves nothing', () => {
+    const store = storeWith({ horses: { 2: horseWith(2, { boost: true }) } });
+    const seen = changesOf(store);
+    expect(giveConcentrate(store, 2, 'oats')).toEqual({ reaction: 'alreadyBoosted' });
+    expect(seen).toHaveLength(0);
+  });
+
+  it('a free box, an invalid box or an unknown kind saves nothing and has no reaction', () => {
+    const store = storeWith();
+    const seen = changesOf(store);
+    expect(giveConcentrate(store, 5, 'oats')).toEqual({ reaction: null });
+    expect(giveConcentrate(store, 0, 'oats')).toEqual({ reaction: null });
+    expect(giveConcentrate(store, 1, 'hay')).toEqual({ reaction: null });
+    expect(seen).toHaveLength(0);
+    expect(store.data.stable.horses[1].boost).toBe(false);
+  });
+
+  it('consuming it saves at once and reports that there was one', () => {
+    const store = storeWith({ horses: { 2: horseWith(2, { boost: true }) } });
+    const seen = changesOf(store);
+    expect(consumeConcentrate(store, 2)).toBe(true);
+    expect(store.data.stable.horses[2].boost).toBe(false);
+    expect(seen).toHaveLength(1);
+    expect(consumeConcentrate(store, 2)).toBe(false);
+    expect(seen).toHaveLength(1);
+  });
+
+  it('consuming touches only that horse and nothing for a free box', () => {
+    const store = storeWith({
+      horses: { 2: horseWith(2, { boost: true }), 3: horseWith(3, { boost: true }) },
+    });
+    expect(consumeConcentrate(store, 4)).toBe(false);
+    expect(consumeConcentrate(store, 2)).toBe(true);
+    expect(store.data.stable.horses[3].boost).toBe(true);
+  });
+
+  it('a save without the field reads as none', () => {
+    const store = storeWith();
+    delete store.data.stable.horses[1].boost;
+    expect(selectedHorse(store).boost).toBe(false);
+    expect(consumeConcentrate(store, 1)).toBe(false);
   });
 });

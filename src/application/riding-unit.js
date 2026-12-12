@@ -3,9 +3,16 @@
 // It adds up the pure riding time and opens the needs of the ridden horse once per unit: at the
 // end of a finished course ride or when the pure riding time reaches the minimum (R14). The blanket
 // comes off when the unit starts (R22). Time arrives only as frame steps (dt); no time source is injected.
-// All writes to the stable go through stable-service.
+// The horse's concentrate feed is used up (and saved) when the unit starts and works until the unit
+// ends (R47), also when the ride was started from the main menu. All writes to the stable go through
+// stable-service.
 import { TUNING } from '../domain/sim/tuning.js';
-import { applyRideNeeds, selectedHorse, takeOffBlanket } from './stable-service.js';
+import {
+  applyRideNeeds,
+  consumeConcentrate,
+  selectedHorse,
+  takeOffBlanket,
+} from './stable-service.js';
 
 /**
  * @param {object} deps
@@ -17,12 +24,28 @@ export function createRidingUnit({ store, tuning = TUNING }) {
   let box = null;
   let ridingTimeS = 0;
   let opened = false;
+  let boosted = false;
+  let announced = false;
 
   function reset() {
     active = false;
     box = null;
     ridingTimeS = 0;
     opened = false;
+    boosted = false;
+    announced = false;
+  }
+
+  // Begins the unit with the selected horse (unless one runs): blanket off, concentrate feed used up.
+  function start() {
+    if (active) return;
+    active = true;
+    box = selectedHorse(store).box;
+    ridingTimeS = 0;
+    opened = false;
+    announced = false;
+    takeOffBlanket(store, box);
+    boosted = consumeConcentrate(store, box);
   }
 
   function open() {
@@ -38,6 +61,10 @@ export function createRidingUnit({ store, tuning = TUNING }) {
     get box() {
       return box;
     },
+    /** The running unit has concentrate feed (R47): it works until the unit ends. */
+    get boosted() {
+      return boosted;
+    },
     /** Pure riding time of the running unit in seconds. */
     get ridingTimeS() {
       return ridingTimeS;
@@ -48,15 +75,21 @@ export function createRidingUnit({ store, tuning = TUNING }) {
      */
     onScreen(name) {
       if (name === 'ride') {
-        if (active) return;
-        active = true;
-        box = selectedHorse(store).box;
-        ridingTimeS = 0;
-        opened = false;
-        takeOffBlanket(store, box);
+        start();
       } else if (name === 'menu' || name === 'stable') {
         reset();
       }
+    },
+    /**
+     * Begins the unit like entering the riding screen does. The ride session calls it when it is
+     * built: the screen is created before its "screen" event, and the session needs `boosted` then.
+     */
+    start,
+    /** Whether the hint "full of energy" is due: once per unit with concentrate feed (R47). */
+    takeAnnouncement() {
+      if (!active || !boosted || announced) return false;
+      announced = true;
+      return true;
     },
     /** Pure riding time of one simulation step (seconds); only finite values above 0 count. */
     addRidingTime(dt) {

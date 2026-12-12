@@ -268,3 +268,16 @@ describe('course mode', () => {
     });
   });
 });
+
+describe('course mode with concentrate feed (R47, SRT-R34)', () => {
+  // The mode never sees the values of a riding unit: the allowed time of every course is the stored
+  // number from the plain tuning, with and without concentrate feed; the ride session test
+  // ("the allowed time of a course is the same with the feed") rides it through a boosted unit.
+  it.each(COURSES.map((c) => c.id))('course %s shows and ends by its stored allowed time', (id) => {
+    const ridden = COURSES.find((c) => c.id === id);
+    const mode = createCourseMode({ courseId: id });
+    const host = fakeHost();
+    startRide(mode, host, ridden);
+    expect(mode.hudModel().allowedS).toBe(ridden.allowedTimeS);
+  });
+});

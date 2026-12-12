@@ -35,6 +35,7 @@ export function resetStable(stable) {
         extrasGiven: 0,
         boxState: 'clean',
         blanket: false,
+        boost: false,
       },
     },
     selectedBox: 1,

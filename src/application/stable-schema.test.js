@@ -78,6 +78,16 @@ describe('sanitizeStable', () => {
       expect(out.horses[1]).toMatchObject({ name: 'Blitz', coat: 'bay', size: 'horse' });
     });
 
+    it('the concentrate feed is kept as true, and every other value reads as none (R47)', () => {
+      const horses = (boost) => ({ ...base(), horses: { 1: { ...createStartHorse(), boost } } });
+      expect(sanitizeStable(horses(true)).horses[1].boost).toBe(true);
+      for (const boost of [false, undefined, 'true', 1, null]) {
+        expect(sanitizeStable(horses(boost)).horses[1].boost).toBe(false);
+      }
+      const out = sanitizeStable({ ...base(), horses: { 1: createStartHorse(), 2: {} } });
+      expect(out.horses[2].boost).toBe(false);
+    });
+
     it('boxes 2-8 are cleaned when they are objects and dropped otherwise', () => {
       const out = sanitizeStable({
         ...base(),
@@ -217,6 +227,7 @@ describe('migration to version 2', () => {
           extrasGiven: 0,
           boxState: 'clean',
           blanket: false,
+          boost: false,
         },
       },
       selectedBox: 1,
@@ -270,6 +281,11 @@ describe('migration to version 2', () => {
     const once = migrateSave(v1({ name: 'Blitz', nameAnswered: true }));
     expect(migrateSave({ ...once, version: 1 })).toEqual(once);
     expect(migrateSave(once)).toEqual(once);
+  });
+
+  it('the migrated start horse has no concentrate feed, whatever the old save holds (R3)', () => {
+    const out = migrateSave(v1({ name: 'Blitz', boost: true }));
+    expect(out.stable.horses[1].boost).toBe(false);
   });
 
   it('does not migrate a save that is already version 2', () => {

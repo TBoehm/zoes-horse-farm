@@ -914,6 +914,8 @@ function spyUnit() {
     calls,
     addRidingTime: (dt) => calls.push(['time', dt]),
     courseFinished: () => calls.push(['courseFinished']),
+    start: () => {},
+    boosted: false,
   };
 }
 
@@ -1438,5 +1440,115 @@ describe('care does not change the ride (R16)', () => {
       withoutNeeds.commands.filter((c) => c.type !== 'finished'),
     );
     expect(withNeeds.store.data.progress).toEqual(withoutNeeds.store.data.progress);
+  });
+});
+
+describe('concentrate feed in the ride session (R47, R48)', () => {
+  const boostedStore = () => {
+    const store = fakeStore();
+    store.data.stable.horses[1].boost = true;
+    return store;
+  };
+  const boostedUnit = (store = boostedStore()) => ({ store, unit: createRidingUnit({ store }) });
+  const topSpeed = (session, input) => {
+    let max = 0;
+    for (let t = 0; t < 8; t += DT) {
+      session.step(DT, input);
+      max = Math.max(max, session.view.horse.speed);
+    }
+    return max;
+  };
+
+  it('starts the unit itself, so the feed is used up before the first step', () => {
+    const { store, unit } = boostedUnit();
+    createRideSession({
+      mode: createFreeMode(),
+      store,
+      clock: fixedClock(NOW),
+      rng: seededRng(1),
+      ridingUnit: unit,
+    });
+    expect(unit.active).toBe(true);
+    expect(store.data.stable.horses[1].boost).toBe(false);
+  });
+
+  it('a unit with the feed rides faster in free mode and in a course', () => {
+    const plainSession = sessionWith({ ridingUnit: createRidingUnit({ store: fakeStore() }) });
+    const { store, unit } = boostedUnit();
+    const boostedSession = sessionWith({ store, ridingUnit: unit });
+    const input = { throttle: 1 };
+    expect(topSpeed(boostedSession.session, input)).toBeCloseTo(
+      topSpeed(plainSession.session, input) * TUNING.boost.speedFactor,
+      6,
+    );
+    const course = sessionWith({
+      mode: createCourseMode({ courseId: 3 }),
+      store: boostedStore(),
+      ridingUnit: createRidingUnit({ store: boostedStore() }),
+    });
+    expect(course.session.boosted).toBe(true);
+  });
+
+  it('a session without the feed, or without a unit, uses the plain values', () => {
+    const { session } = sessionWith({ ridingUnit: createRidingUnit({ store: fakeStore() }) });
+    expect(session.boosted).toBe(false);
+    expect(topSpeed(session, { throttle: 1 })).toBeCloseTo(TUNING.speeds.trotMax, 6);
+    expect(sessionWith().session.boosted).toBe(false);
+  });
+
+  it('the pony gets the raised values on top of its own distances', () => {
+    const store = boostedStore();
+    store.data.stable.horses[1].size = 'pony';
+    const { session } = sessionWith({ store, ridingUnit: createRidingUnit({ store }) });
+    expect(session.horseSize).toBe('pony');
+    expect(topSpeed(session, { throttle: 1 })).toBeCloseTo(
+      TUNING.speeds.trotMax * TUNING.boost.speedFactor,
+      6,
+    );
+  });
+
+  it('the next session of the same unit ("again", "next course") is still boosted, the save is not', () => {
+    const { store, unit } = boostedUnit();
+    const first = sessionWith({ store, ridingUnit: unit });
+    const second = sessionWith({ store, ridingUnit: unit });
+    expect(first.session.boosted).toBe(true);
+    expect(second.session.boosted).toBe(true);
+    expect(store.data.stable.horses[1].boost).toBe(false);
+  });
+
+  it('a session after the unit ended has none and starts a new unit', () => {
+    const { store, unit } = boostedUnit();
+    sessionWith({ store, ridingUnit: unit });
+    unit.onScreen('menu');
+    const next = sessionWith({ store, ridingUnit: unit });
+    expect(next.session.boosted).toBe(false);
+  });
+
+  it('the finished command carries boosted; the ride counts and the mark is saved with the best result', () => {
+    const { store, unit } = boostedUnit();
+    const rider = createCourseRider(1, { store, ridingUnit: unit });
+    const finished = finishedOf(rideToEnd(rider));
+    expect(finished.params.boosted).toBe(true);
+    expect(store.data.progress.courses['1'].boosted).toBe(true);
+    expect(store.data.progress.finishedRides).toBe(1);
+    expect(store.data.progress.unlocked).toBeGreaterThanOrEqual(2);
+  });
+
+  it('a ride without the feed carries boosted false and no mark', () => {
+    const store = fakeStore();
+    const rider = createCourseRider(1, { store, ridingUnit: createRidingUnit({ store }) });
+    const finished = finishedOf(rideToEnd(rider));
+    expect(finished.params.boosted).toBe(false);
+    expect(store.data.progress.courses['1']).not.toHaveProperty('boosted');
+  });
+
+  it('the allowed time of a course is the same with the feed', () => {
+    const { store, unit } = boostedUnit();
+    const { session } = sessionWith({
+      mode: createCourseMode({ courseId: 2 }),
+      store,
+      ridingUnit: unit,
+    });
+    expect(session.view.hud.allowedS).toBe(courseById(2).allowedTimeS);
   });
 });
