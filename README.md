@@ -105,9 +105,9 @@ Einzelversuche möglich (`SMOKE_BROWSERS=firefox npm run smoke`), laufen aber ni
 ## CI/CD
 
 - **Pull Request:** Lint, Format check, Unit tests, Build und Smoke (Chromium, mit allen
-  Geräte-Varianten) laufen als eigene Checks (`ci.yml`). Der Smoke läuft in drei parallelen Teilen
+  Geräte-Varianten) laufen als eigene Checks (`ci.yml`). Der Smoke läuft in vier parallelen Teilen
   („Smoke part 1/4" bis „4/4", aufgeteilt nach Spec-Dateien); der Check „Smoke (chromium)" ist nur
-  grün, wenn alle drei Teile grün sind.
+  grün, wenn alle vier Teile grün sind.
 - **Merge auf main:** `deploy.yml` führt alle Gates erneut aus; nur wenn alle grün sind, wird
   `dist/` auf GitHub Pages veröffentlicht (Job „Deploy to GitHub Pages" hängt von allen Gates ab).
 
