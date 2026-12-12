@@ -25,7 +25,8 @@
 // `data-settled` ('true' when the camera arrived and no sequence runs), `data-level`, and
 // `data-state` (JSON: the step, `settledS` (seconds since it settled), the debug state of the stable and
 // the projected anchors of the shown box). With
-// `stepwise` the tour waits for the document event `zhf-harness-next` before each next step. The text
+// `stepwise` the tour waits for the document event `zhf-harness-next` before each next step. The event
+// `zhf-harness-state` writes the state at once (it is otherwise written every 0.15 s of scene time). The text
 // on the page is the frame-rate display of the ride, the measured values of the step (`debug.harnessMetrics`,
 // with the values of the run while it played) and the list of the last round (`data-summary`).
 import { freshGrooming, groomingAfterTools } from '../../domain/stable/horse-record.js';
@@ -45,6 +46,9 @@ import { GRAPHICS_LEVELS } from '../../application/graphics-levels.js';
 export const HARNESS_SCREEN = 'stableHarness';
 // the smoke test (tests/smoke/stable-harness.spec.js) sends this event by name
 const HARNESS_NEXT_EVENT = 'zhf-harness-next';
+// the smoke test sends this one from the callback of an animation frame, right after the frame was
+// drawn: the state (projected points included) is then written for exactly that frame
+const HARNESS_STATE_EVENT = 'zhf-harness-state';
 
 const HOLD_S = 1.5;
 /** The close view leaves this many pixels at the bottom free (where the buttons will be). */
@@ -953,6 +957,13 @@ export function createStableHarnessScreen(ctx) {
     if (stable && stepwise && !shot) begin(tour.next());
   };
   document.addEventListener(HARNESS_NEXT_EVENT, onNext);
+  // the state is written on a beat (STATE_EVERY_S) and so is behind the picture by up to the beat plus a
+  // frame, and on a slow machine a frame is long: whoever compares the state with the pixels of the
+  // canvas asks for the state of the frame that is on the canvas
+  const onState = () => {
+    if (stable && !shot) writeState(false);
+  };
+  document.addEventListener(HARNESS_STATE_EVENT, onState);
 
   engine.useScene('stable').then((scene) => {
     if (destroyed) return;
@@ -979,6 +990,7 @@ export function createStableHarnessScreen(ctx) {
     destroy() {
       destroyed = true;
       document.removeEventListener(HARNESS_NEXT_EVENT, onNext);
+      document.removeEventListener(HARNESS_STATE_EVENT, onState);
       engine.run(null);
       restoreGraphics();
       if (engine.camera.fov !== startFov) {
