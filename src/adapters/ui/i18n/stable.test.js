@@ -294,10 +294,10 @@ describe('exact item and bubble texts of the selections (STA-018, STA-020)', () 
     expect([
       en['stable.item.hay'],
       en['stable.item.water'],
-      en['stable.item.oats'],
+      en['stable.item.treat'],
       en['stable.item.carrot'],
       en['stable.item.apple'],
-    ]).toEqual(['Hay', 'Water', 'Oats', 'Carrot', 'Apple']);
+    ]).toEqual(['Hay', 'Water', 'Treat', 'Carrot', 'Apple']);
     expect([
       en['stable.item.fork'],
       en['stable.item.straw'],
@@ -310,13 +310,9 @@ describe('exact item and bubble texts of the selections (STA-018, STA-020)', () 
 
   it('the German labels are exact (a soft hyphen only marks where a word may wrap)', () => {
     const de = (key) => strings.de[key].replaceAll('\u00AD', '');
-    expect(['hay', 'water', 'oats', 'carrot', 'apple'].map((k) => de(`stable.item.${k}`))).toEqual([
-      'Heu',
-      'Wasser',
-      'Hafer',
-      'Karotte',
-      'Apfel',
-    ]);
+    expect(['hay', 'water', 'treat', 'carrot', 'apple'].map((k) => de(`stable.item.${k}`))).toEqual(
+      ['Heu', 'Wasser', 'Leckerli', 'Karotte', 'Apfel'],
+    );
     expect(
       ['fork', 'straw', 'dryWalk', 'wash', 'blanketOn', 'blanketOff'].map((k) =>
         de(`stable.item.${k}`),
@@ -426,5 +422,24 @@ describe('concentrate feed texts (STA-032a)', () => {
     expect(strings.de['boost.announce'].endsWith('!')).toBe(true);
     expect(strings.de['results.boosted']).not.toContain('!');
     expect(strings.en['results.boosted']).not.toContain('!');
+  });
+
+  // STA-032b: the feeding place (R46); "Hafer" only stands for the kind of concentrate feed
+  it('names the feeding place and the three kinds of concentrate feed in both languages', () => {
+    const de = (key) => strings.de[key].replaceAll('\u00AD', '');
+    expect(de('stable.item.feedStand')).toBe('Zum Futterplatz');
+    expect(strings.en['stable.item.feedStand']).toBe('To the feeding place');
+    expect(['oats', 'muesli', 'pellets'].map((k) => de(`stable.concentrate.${k}`))).toEqual([
+      'Hafer',
+      'Müsli',
+      'Pellets',
+    ]);
+    expect(['oats', 'muesli', 'pellets'].map((k) => strings.en[`stable.concentrate.${k}`])).toEqual(
+      ['Oats', 'Muesli', 'Pellets'],
+    );
+    expect(strings.de['stable.feedChoice.hint']).toContain('Heu');
+    expect(strings.en['stable.feedChoice.hint']).toContain('hay');
+    expect(Object.hasOwn(strings.de, 'stable.item.oats')).toBe(false);
+    expect(Object.hasOwn(strings.en, 'stable.item.oats')).toBe(false);
   });
 });

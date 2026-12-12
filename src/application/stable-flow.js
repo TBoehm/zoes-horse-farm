@@ -6,7 +6,7 @@ import { TOOLS } from '../domain/stable/grooming.js';
 
 /** Items that can be picked per selection (rules 6, 18, 19, 21, 22). */
 export const SELECTION_ITEMS = Object.freeze({
-  feed: Object.freeze(['hay', 'water', 'oats', 'carrot', 'apple']),
+  feed: Object.freeze(['hay', 'water', 'treat', 'carrot', 'apple']),
   groom: TOOLS,
   box: Object.freeze(['fork', 'straw']),
   afterRide: Object.freeze(['dryWalk', 'wash', 'blanket']),

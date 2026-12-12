@@ -1,6 +1,6 @@
 // Selection "feeding and watering" of the close view (STA-018). The interface is fixed:
 // `createSelection(deps)` is called once per opened stable screen (see docs/specs/pferdestall/
-// architecture.md, "Feste Schnittstellen"). It puts the buttons hay, water, oats, carrot and apple
+// architecture.md, "Feste Schnittstellen"). It puts the buttons hay, water, treat, carrot and apple
 // into the strip, marks the chosen one, and turns taps and drops of the pointer gestures into
 // actions of the care path (`deps.care.run`): hay or an extra on the horse (tap; the symbol then
 // strokes at the mouth, rule 23) or at its mouth (drop), water at the trough. The filters (which

@@ -66,7 +66,7 @@ const inSelection = (selection, f = facts(), ...more) =>
 
 describe('SELECTION_ITEMS', () => {
   it('lists the items of the four selections', () => {
-    expect(SELECTION_ITEMS.feed).toEqual(['hay', 'water', 'oats', 'carrot', 'apple']);
+    expect(SELECTION_ITEMS.feed).toEqual(['hay', 'water', 'treat', 'carrot', 'apple']);
     expect(SELECTION_ITEMS.box).toEqual(['fork', 'straw']);
     expect(SELECTION_ITEMS.afterRide).toEqual(['dryWalk', 'wash', 'blanket']);
     expect(SELECTION_ITEMS.groom).toBe(TOOLS);
@@ -343,9 +343,9 @@ describe('selections', () => {
 
   it('picking another item switches, picking the same again changes nothing', () => {
     const f = facts();
-    const r = inSelection('feed', f, ev('pick', { item: 'hay' }), ev('pick', { item: 'oats' }));
-    expect(r.state.held).toBe('oats');
-    expectInert(r, f, [ev('pick', { item: 'oats' })], 'same item');
+    const r = inSelection('feed', f, ev('pick', { item: 'hay' }), ev('pick', { item: 'treat' }));
+    expect(r.state.held).toBe('treat');
+    expectInert(r, f, [ev('pick', { item: 'treat' })], 'same item');
   });
 
   it('a foreign or invalid item changes nothing', () => {

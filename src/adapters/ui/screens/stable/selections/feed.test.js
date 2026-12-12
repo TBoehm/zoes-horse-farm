@@ -185,7 +185,7 @@ describe('feed selection', () => {
   it('follows the state after a press in the picture, after a gesture and on messages', () => {
     ctx.file.open(ctx.slot);
     const marks = () => buttons(ctx.container).map((el) => el.getAttribute('aria-pressed'));
-    ctx.state.held = 'oats';
+    ctx.state.held = 'treat';
     ctx.pointerBus.emit('down', { x: 1, y: 1 });
     expect(marks()).toEqual(['false', 'false', 'true', 'false', 'false']);
     ctx.state.held = 'water';
@@ -204,7 +204,7 @@ describe('feed selection', () => {
       ctx.file.open(ctx.slot);
     });
 
-    it.each(['hay', 'carrot', 'oats', 'apple'])(
+    it.each(['hay', 'carrot', 'treat', 'apple'])(
       'a tap at the neck or the croup with %s strokes twice at the MOUTH and feeds there (D3)',
       (food) => {
         ctx.state.held = food;
@@ -309,8 +309,8 @@ describe('feed selection', () => {
 
 describe('feed texts', () => {
   const EXPECTED = {
-    de: ['Heu', 'Wasser', 'Hafer', 'Karotte', 'Apfel'],
-    en: ['Hay', 'Water', 'Oats', 'Carrot', 'Apple'],
+    de: ['Heu', 'Wasser', 'Leckerli', 'Karotte', 'Apfel'],
+    en: ['Hay', 'Water', 'Treat', 'Carrot', 'Apple'],
   };
 
   it.each(['de', 'en'])('has a friendly label for each item in %s', (lang) => {

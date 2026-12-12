@@ -108,6 +108,7 @@ describe('stable help: the view of the tips', () => {
       'pet',
       'ride',
       'tackUp',
+      'feedStand',
     ]);
   });
 

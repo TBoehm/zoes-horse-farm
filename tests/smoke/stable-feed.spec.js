@@ -12,7 +12,7 @@ import { createFinger, openGame, storeSection, watchPage } from './helpers.js';
 test.skip(({ browserName }) => browserName !== 'chromium', 'WebGL, CDP touch');
 
 const WAIT = { polling: 100, timeout: 120_000 };
-const ITEMS = ['hay', 'water', 'oats', 'carrot', 'apple'];
+const ITEMS = ['hay', 'water', 'treat', 'carrot', 'apple'];
 /** The smallest change of the crop around the mouth that counts as "the horse moved" (0..1). */
 const MOVED = 0.02;
 /** The share of the picture around the mouth that shows the jaw (the head crop is 0.2). */

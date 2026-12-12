@@ -236,7 +236,16 @@ describe('help panel: texts and rows per language, input type and section', () =
       titleKey: 'help.stable.title',
     });
     expect(panel.el.querySelector('h2').textContent).toBe('Stable tips');
-    expect(rowIds(panel)).toEqual(['boxes', 'open', 'items', 'orbit', 'pet', 'ride', 'tackUp']);
+    expect(rowIds(panel)).toEqual([
+      'boxes',
+      'open',
+      'items',
+      'orbit',
+      'pet',
+      'ride',
+      'tackUp',
+      'feedStand',
+    ]);
     expect(panel.el.querySelector('[data-help="boxes"] .help-text').textContent).toBe(
       'Arrow buttons or arrow keys: change box',
     );

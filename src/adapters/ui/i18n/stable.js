@@ -73,7 +73,7 @@ export default {
     // STA-018: feeding and watering
     'stable.item.hay': 'Heu',
     'stable.item.water': 'Wasser',
-    'stable.item.oats': 'Hafer',
+    'stable.item.treat': 'Leckerli',
     'stable.item.carrot': 'Karotte',
     'stable.item.apple': 'Apfel',
 
@@ -149,6 +149,19 @@ export default {
       'Reiten: Halfter und Sattel mit der Maus zum Pferd ziehen oder anklicken, dann führt ihr zum Reitplatz',
     'help.stable.touch.tackUp':
       'Reiten: Halfter und Sattel mit dem Finger zum Pferd ziehen oder antippen, dann führt ihr zum Reitplatz',
+    // STA-032b: the feeding place (R46)
+    'stable.item.feedStand': 'Zum Futter\u00ADplatz',
+    'stable.concentrate.oats': 'Hafer',
+    'stable.concentrate.muesli': 'Müsli',
+    'stable.concentrate.pellets': 'Pellets',
+    'stable.feedChoice.group': 'Kraftfutter wählen',
+    'stable.feedChoice.hint': 'Eine kleine Portion für unterwegs – Heu bleibt das Wichtigste.',
+    'stable.bubble.concentrate': 'Mmh, das gibt Schwung',
+    'stable.bubble.alreadyBoosted': 'Ich hatte meine Portion schon',
+    'help.stable.kb.feedStand':
+      'Füttern, dann „Zum Futterplatz“: Hafer, Müsli oder Pellets – eine kleine Portion, kein Ersatz für Heu',
+    'help.stable.touch.feedStand':
+      'Füttern, dann „Zum Futterplatz“ antippen: Hafer, Müsli oder Pellets – eine kleine Portion, kein Ersatz für Heu',
   },
   en: {
     // STA-001: coats, sizes, default names of the boxes
@@ -223,7 +236,7 @@ export default {
     // STA-018: feeding and watering
     'stable.item.hay': 'Hay',
     'stable.item.water': 'Water',
-    'stable.item.oats': 'Oats',
+    'stable.item.treat': 'Treat',
     'stable.item.carrot': 'Carrot',
     'stable.item.apple': 'Apple',
 
@@ -300,5 +313,18 @@ export default {
       'Riding: drag the halter and the saddle to the horse with the mouse or click them, then you lead it to the arena',
     'help.stable.touch.tackUp':
       'Riding: drag the halter and the saddle to the horse with your finger or tap them, then you lead it to the arena',
+    // STA-032b: the feeding place (R46)
+    'stable.item.feedStand': 'To the feeding place',
+    'stable.concentrate.oats': 'Oats',
+    'stable.concentrate.muesli': 'Muesli',
+    'stable.concentrate.pellets': 'Pellets',
+    'stable.feedChoice.group': 'Choose concentrate feed',
+    'stable.feedChoice.hint': 'A small portion for the ride – hay stays the most important.',
+    'stable.bubble.concentrate': 'Mmm, that gives energy',
+    'stable.bubble.alreadyBoosted': 'I already had my portion',
+    'help.stable.kb.feedStand':
+      'Feeding, then "To the feeding place": oats, muesli or pellets - a small portion, no replacement for hay',
+    'help.stable.touch.feedStand':
+      'Feeding, then tap "To the feeding place": oats, muesli or pellets - a small portion, no replacement for hay',
   },
 };
