@@ -199,8 +199,8 @@ function partColor(part, level) {
   if (material === 'rubber') return tintToward('stable-rubber', RUBBER);
   if (material === 'wood') {
     const grey = (target) => [woodTint(target), woodTint(target), woodTint(target)];
-    if (name === 'rearWall.lower') return grey(WOOD_CLADDING_LUMINANCE);
-    if (name === 'rearWall.band') return grey(WOOD_TARGETS.band);
+    if (/^rearWall\.lower(\.\d+)?$/.test(name)) return grey(WOOD_CLADDING_LUMINANCE);
+    if (/^rearWall\.band(\.\d+)?$/.test(name)) return grey(WOOD_TARGETS.band);
     if (name === 'ceiling') return grey(WOOD_TARGETS.ceiling);
     if (/^beam\./.test(name)) return grey(WOOD_TARGETS.beam);
     return /^partition\.\d+\.wood$/.test(name) ? [1, 1, 1] : partColorHex(name);

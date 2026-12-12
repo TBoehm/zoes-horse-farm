@@ -165,6 +165,9 @@ export const SRT_CHECKS = [
     tickets: {
       'STA-004': ['DÜRFEN nie gleichzeitig im Grafikspeicher liegen'],
       'STA-012': ['Die Abschätzung gilt auch für den Stall'],
+      'STA-033a': [
+        'Das gilt auch mit der Koppel hinter dem Stall und 8 Pferden darauf (Stall-Regel 42 und 45',
+      ],
       'STA-016a': [
         'erscheint stattdessen eine Hinweis-Ebene über dem Stall',
         'und im Stall die aktuelle Bildrate',

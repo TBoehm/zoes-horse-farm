@@ -23,11 +23,16 @@
 //   FEED_STAND, feedStandPlace(size)
 //                         the feeding place on the yard (STA-032b, R46): a roofed trough at a fixed
 //                         place south of the lane, and where the led horse of a size stands at it
+//   PASTURE, PASTURE_CAMERA, pastureDrinkSpots(size), pastureObstacles(), pastureSpawns(count)
+//                         the pasture behind the stable (STA-033a, R42): the grass inside the fence, the
+//                         trough, the shelter, the sand to roll on, the viewpoint, where a horse stands to
+//                         drink, the solid rectangles and the places where horses start
 //   AISLE_LIGHT_ROWS                           the rows of the baked light on the aisle floor
 //   AISLE_WINDOW, BOX_WINDOW, aisleWindowX(i)   the windows of the aisle wall and of the rear wall
 //
 // The fronts, doors, bars and rails are not in stableParts(): they switch (props.js), and
-// boxLayout(box) tells where they stand. Everything that belongs to a box stands at the same place
+// boxLayout(box) tells where they stand. The paddock door of a box (`pastureDoor`, STA-033a) is a gap
+// in the rear wall (stableParts leaves it open); its leaf is part of the pasture mesh (pasture-plan.js). Everything that belongs to a box stands at the same place
 // relative to `x0` in every box.
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
 import { levelRules } from './stable-levels.js';
@@ -56,6 +61,16 @@ export const STABLE_LAYOUT = Object.freeze({
     railY: 2.4,
   }),
   door: Object.freeze({ width: 1.26, height: 2.2, z0: 0.07, z1: 0.11, travel: 1.23 }),
+  // the paddock door in the rear wall of every box (STA-033a, R42): `width` of the gap in the middle of the
+  // box, `height` up to the plaster of the wall, the leaf (`leafZ0..leafZ1`, flush with the inside of the wall, hinged at the
+  // side of the head wall) swings out to the pasture by `openRad`
+  pastureDoor: Object.freeze({
+    width: 1.2,
+    height: 2.2,
+    leafZ0: -3.56,
+    leafZ1: -3.5,
+    openRad: 1.75,
+  }),
   manger: Object.freeze({ length: 0.6, width: 0.45, rim: 0.85, depth: 0.25, wall: 0.04 }),
   trough: Object.freeze({ dx: 0.62, z: -3.15, radius: 0.2, rim: 0.75, depth: 0.06 }),
   // the chest of the horse model stands this far in front of the origin (TORSO_Z1 - hoof z)
@@ -88,8 +103,10 @@ export const STABLE_LAYOUT = Object.freeze({
  *              point of the round to it (x of the line of the horse, half width)
  *   arena      the sand of the riding arena behind the gate (a piece of it and of its fence is all of
  *              the arena that shows, rule 38)
- *   backdrop   the view round the yard: a ring of hills and sky of `radius` m round (x, z); the
- *              meadow under everything is flat to `flat` m from its middle and rises slightly past it
+ *   backdrop   the view round the yard and the pasture (STA-033a: the ring is wide enough for both, its
+ *              middle lies between them): a ring of hills and sky of `radius` m round (x, z), the hills
+ *              `scale` times the size they had at 19 m; the meadow under everything is flat to `flat` m
+ *              from its middle and rises slightly past it
  */
 export const YARD = Object.freeze({
   paving: Object.freeze({ x0: -5.5, x1: 0, z0: -3.2, z1: 7.2 }),
@@ -104,7 +121,14 @@ export const YARD = Object.freeze({
     path: Object.freeze({ x: -10.15, halfWidth: 1.15 }),
   }),
   arena: Object.freeze({ x0: -16, x1: -2, z0: -15.5, z1: -8.5 }),
-  backdrop: Object.freeze({ x: -8, z: 0.5, radius: 19, height: 12, flat: 18 }),
+  backdrop: Object.freeze({
+    x: 4,
+    z: -4.5,
+    radius: 38,
+    height: 18,
+    flat: 36,
+    scale: 1.7,
+  }),
 });
 
 /**
@@ -187,6 +211,119 @@ export const YARD_CAMERA = Object.freeze({
   ]),
 });
 
+/**
+ * The pasture behind the stable (STA-033a, rule 42; docs/specs/pferdestall/STA-033-koppel.md). Metres,
+ * ground at y = 0. The grass lies inside a wooden fence on three sides; the fourth side (south) is the
+ * rear wall of the stable, in which every box has its paddock door. The fence on the west side is the
+ * east fence of the yard (YARD.fence) and goes on to the north.
+ *   area      the grass inside the fence (x0..x1, z0..z1): about 29 x 20.5 m, room for 8 horses
+ *   trough    the long water trough, `length` along X, `depth` along Z, the upper edge at `rim` (the height
+ *             of the trough in a box, so that the drinking pose of the box fits); `spots` are the x offsets
+ *             from `x` of the places at which a horse drinks (one, at the west end: the horse leaves to the
+ *             west, so its tail clears the trough before it turns; the others wait)
+ *   shelter   the open shelter: a roof (`roofY0..roofY1`) on four posts over the footprint, a wall of
+ *             boards at the north side (`wallHeight`); the south side and both ends are open
+ *   roll      the disc of sand to roll on (`radius`)
+ */
+export const PASTURE = Object.freeze({
+  area: Object.freeze({ x0: 0, x1: 28.9, z0: -24.2, z1: -3.7 }),
+  trough: Object.freeze({
+    x: 9.4,
+    z: -13.6,
+    length: 3.2,
+    depth: 0.3,
+    rim: 0.75,
+    wall: 0.06,
+    spots: Object.freeze([-1.1]),
+  }),
+  shelter: Object.freeze({
+    x0: 21.6,
+    x1: 27.6,
+    z0: -23.9,
+    z1: -19.9,
+    roofY0: 2.55,
+    roofY1: 2.68,
+    wallHeight: 2.3,
+  }),
+  roll: Object.freeze({ x: 15.2, z: -12.0, radius: 3.0 }),
+});
+
+/**
+ * The viewpoint of the pasture: the camera stands outside the north-west corner of the fence, high
+ * enough to see all of it, on the line from `target` (the middle of the grass) in `direction`
+ * (a unit vector); stable-camera.js `pastureShot` finds the distance at which the whole pasture fits
+ * into the view. `fit` are the points that must lie in the picture: the four corners of the grass on
+ * the ground and as high as a horse (`headY`).
+ */
+export const PASTURE_CAMERA = Object.freeze({
+  target: Object.freeze({ x: 14.45, y: 0.5, z: -13.95 }),
+  direction: Object.freeze(
+    (() => {
+      const d = [-0.62, 0.3, -0.72];
+      const l = Math.hypot(...d);
+      return { x: d[0] / l, y: d[1] / l, z: d[2] / l };
+    })(),
+  ),
+  distance: Object.freeze([14, 90]),
+  headY: 1.9,
+});
+
+/**
+ * Where a horse of `size` stands to drink at the place of the trough (`PASTURE.trough.spots`): the head reaches the trough
+ * as it reaches the trough of its box (the care pose of the head is made for that), so the origin of
+ * horse.object lies as far from the bowl as in the box. `bowl` is the point on the trough that the head
+ * reaches, `origin` { x, z, heading } where horse.object stands (the horse faces west, the trough lies
+ * to its right).
+ */
+export function pastureDrinkSpots(size = 'horse') {
+  const place = horsePlace(1, size);
+  const bowl = boxLayout(1).trough.center;
+  const dx = place.x - bowl.x;
+  const dz = place.z - bowl.z;
+  const t = PASTURE.trough;
+  return t.spots.map((offset) =>
+    Object.freeze({
+      bowl: Object.freeze({ x: t.x + offset, z: t.z }),
+      origin: Object.freeze({ x: t.x + offset + dx, z: t.z + dz, heading: place.heading }),
+    }),
+  );
+}
+
+/** The solid things on the grass as x/z rectangles { name, x0, x1, z0, z1 } (the trough and the shelter). */
+export function pastureObstacles() {
+  const t = PASTURE.trough;
+  const sh = PASTURE.shelter;
+  return [
+    {
+      name: 'trough',
+      x0: t.x - t.length / 2,
+      x1: t.x + t.length / 2,
+      z0: t.z - t.depth / 2,
+      z1: t.z + t.depth / 2,
+    },
+    { name: 'shelter', x0: sh.x0, x1: sh.x1, z0: sh.z0, z1: sh.z1 },
+  ];
+}
+
+/**
+ * The places { x, z, heading } (body centres) at which the first `count` horses stand when the test
+ * page or the test hook puts them on the pasture: spread over the grass, apart from each other, the
+ * trough and the shelter and the fence (pasture-motion.js checks that against the size of a horse).
+ */
+export function pastureSpawns(count = 8) {
+  const all = [
+    { x: 5.0, z: -8.0, heading: 0.6 },
+    { x: 11.5, z: -7.5, heading: -1.2 },
+    { x: 18.0, z: -8.5, heading: 2.2 },
+    { x: 24.0, z: -9.0, heading: 1.0 },
+    { x: 4.5, z: -19.5, heading: -2.4 },
+    { x: 11.5, z: -19.0, heading: 0.2 },
+    { x: 17.5, z: -17.5, heading: -0.7 },
+    { x: 24.5, z: -15.5, heading: 2.8 },
+  ];
+  return all.slice(0, Math.max(0, Math.min(count, all.length))).map((p) => Object.freeze(p));
+}
+
 /** Does the box `part` ({ min, max }) reach into the ground of the led pairs of the yard? */
 export function leadFreeOverlaps(part) {
   if (part.max.y <= 0.02 || part.min.y >= LEAD_FREE.height) return false;
@@ -265,6 +402,7 @@ export function boxLayout(box) {
   const pony = horsePlace(box, 'pony');
   const m = L.manger;
   const t = L.trough;
+  const pd = L.pastureDoor;
   const plates = [
     { x0, x1: cx - half },
     { x0: cx + half, x1 },
@@ -311,6 +449,15 @@ export function boxLayout(box) {
       max: v(x1 - 0.05, 0, -0.05),
     }),
     sign: v((plates[0].x0 + plates[0].x1) / 2, 2.0, f.thickness + 0.04),
+    pastureDoor: Object.freeze({
+      x0: cx - pd.width / 2,
+      x1: cx + pd.width / 2,
+      width: pd.width,
+      height: pd.height,
+      // the leaf is flush with the inside of the wall; it is hinged at the side of the head wall and swings out
+      hinge: Object.freeze({ x: cx - pd.width / 2, z: (pd.leafZ0 + pd.leafZ1) / 2 }),
+      leaf: Object.freeze({ z0: pd.leafZ0, z1: pd.leafZ1, openRad: pd.openRad }),
+    }),
     place: Object.freeze({ horse, pony }),
   });
 }
@@ -430,22 +577,29 @@ export function stableParts(level = 'low') {
   // outer walls. Rear wall: wood to 1.2 m, a darker wood band to 2.2 m (behind the heads), plaster
   // above with a window per box. Only the side towards the box is built.
   const seenFromBox = { hidden: ['nx', 'px', 'py', 'ny', 'nz'] };
-  add(
-    'rearWall.lower',
-    'wood',
-    [-WALL, 0, -INNER - WALL],
-    [rowEnd, f.woodHeight, -INNER],
-    undefined,
-    seenFromBox,
-  );
-  add(
-    'rearWall.band',
-    'wood',
-    [-WALL, f.woodHeight, -INNER - WALL],
-    [rowEnd, BAND_TOP, -INNER],
-    undefined,
-    seenFromBox,
-  );
+  // the paddock door of every box (STA-033a) leaves a gap of its width in the lower wall and in the band
+  // (the door is as high as the band); the pieces between the gaps keep the names `rearWall.lower` and
+  // `rearWall.band` (the first piece) and count on (`rearWall.lower.1` ...)
+  const gaps = Array.from({ length: BOX_COUNT }, (_, i) => {
+    const d = boxLayout(i + 1).pastureDoor;
+    return [d.x0, d.x1];
+  });
+  const rearWallPieces = (name, y0, y1) => {
+    let from = -WALL;
+    [...gaps, [rowEnd, rowEnd]].forEach(([gapFrom, gapTo], i) => {
+      add(
+        i === 0 ? name : `${name}.${i}`,
+        'wood',
+        [from, y0, -INNER - WALL],
+        [gapFrom, y1, -INNER],
+        undefined,
+        seenFromBox,
+      );
+      from = gapTo;
+    });
+  };
+  rearWallPieces('rearWall.lower', 0, f.woodHeight);
+  rearWallPieces('rearWall.band', f.woodHeight, BAND_TOP);
   add('rearWall.upper', 'shell', [-WALL, BAND_TOP, -INNER - WALL], [rowEnd, H, -INNER], undefined, {
     grid: { side: 'pz', step: { u: wallStep * 2, v: Infinity } },
     openings: Array.from({ length: BOX_COUNT }, (_, i) => ({

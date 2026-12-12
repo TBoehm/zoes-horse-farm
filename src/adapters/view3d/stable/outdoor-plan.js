@@ -19,7 +19,7 @@
 // annulus), 'island' (the raised lawn with its kerb), 'box', 'oriented' (a box turned about Y),
 // 'tree', 'roof', 'gable', 'backdrop' (hills and sky in a ring) and 'dome' (its lid).
 // The part that the backdrop and the ground make is round the middle of the backdrop (YARD.backdrop).
-import { FEED_STAND, YARD } from './layout.js';
+import { boxLayout, FEED_STAND, YARD } from './layout.js';
 
 export const OUTDOOR_COLORS = Object.freeze({
   grass: 0x7fae62,
@@ -90,6 +90,8 @@ const LEVEL_RULES = Object.freeze({
     meadowTrees: 8,
   }),
 });
+/** The ground rings were laid out for a backdrop with a meadow of 18 m; they grow with the backdrop. */
+const RING_BASE = 20.5;
 const rulesOf = (level) => LEVEL_RULES[level] ?? LEVEL_RULES.low;
 
 // --- helpers ------------------------------------------------------------------------------------
@@ -100,7 +102,7 @@ const smoothstep = (a, b, x) => {
   const t = clamp01((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-const mix = (a, b, t) => a + (b - a) * t;
+export const mix = (a, b, t) => a + (b - a) * t;
 
 /** A small seeded generator (mulberry32), so that the yard is the same on every start. */
 function rngOf(seed) {
@@ -159,7 +161,7 @@ const unit = (v) => {
 };
 
 /** Collects triangles with colours; `facing` is the direction the front side must point to. */
-function createBuilder() {
+export function createBuilder() {
   const position = [];
   const normal = [];
   const color = [];
@@ -245,13 +247,13 @@ function boxBounds(center, yaw, half) {
 }
 
 const xyz = (a) => Object.freeze({ x: a[0], y: a[1], z: a[2] });
-const make = (name, kind, min, max, flat, extra = {}) =>
+export const make = (name, kind, min, max, flat, extra = {}) =>
   Object.freeze({ name, kind, flat, min: xyz(min), max: xyz(max), ...extra });
 
 /** A box of the parts: axis aligned (`yaw` 0) or turned about Y; `hidden` are the sides that are not built. */
-const box = (name, [x0, y0, z0], [x1, y1, z1], color, hidden = []) =>
+export const box = (name, [x0, y0, z0], [x1, y1, z1], color, hidden = []) =>
   make(name, 'box', [x0, y0, z0], [x1, y1, z1], false, { color, hidden });
-const oriented = (name, center, yaw, half, color, hidden = []) => {
+export const oriented = (name, center, yaw, half, color, hidden = []) => {
   const { min, max } = boxBounds(center, yaw, half);
   return make(name, 'oriented', min, max, false, { center, yaw, half, color, hidden });
 };
@@ -274,11 +276,11 @@ function fenceRuns() {
   ];
 }
 
-const POST = Object.freeze({ half: 0.06, height: 1.25 });
-const RAIL = Object.freeze({ half: 0.03, thick: 0.045, heights: [0.55, 1.0] });
+export const POST = Object.freeze({ half: 0.06, height: 1.25 });
+export const RAIL = Object.freeze({ half: 0.03, thick: 0.045, heights: [0.55, 1.0] });
 
 /** Posts and rails along a run: the posts at the spacing, a rail of each height between two posts. */
-function fenceParts(prefix, run, spacing) {
+export function fenceParts(prefix, run, spacing) {
   const [x0, z0] = run.from;
   const [x1, z1] = run.to;
   const length = Math.hypot(x1 - x0, z1 - z0);
@@ -332,10 +334,10 @@ function treePart(name, x, z, { height, radius, seed, base = 0 }) {
 }
 
 /** The extent of the exterior of the building that the yard sees (m along +X from the front wall). */
-const BUILDING_LENGTH = 11.2;
-const WALL_TOP = 3.7;
-const RIDGE = Object.freeze({ z: 0.25, y: 5.7 });
-const EAVES = Object.freeze({ north: -4.2, south: 4.7, y: 3.75 });
+export const BUILDING_LENGTH = 11.2;
+export const WALL_TOP = 3.7;
+export const RIDGE = Object.freeze({ z: 0.25, y: 5.7 });
+export const EAVES = Object.freeze({ north: -4.2, south: 4.7, y: 3.75 });
 
 const MEADOW_TREES = Object.freeze([
   [-20.5, -3.0, 5.2, 2.0, 11],
@@ -365,8 +367,8 @@ export function outdoorParts(level = 'low') {
     make(
       'ground',
       'ground',
-      [B.x - 20.5, -0.02, B.z - 20.5],
-      [B.x + 20.5, 0.9, B.z + 20.5],
+      [B.x - (B.flat + 2.5), -0.02, B.z - (B.flat + 2.5)],
+      [B.x + (B.flat + 2.5), 0.9, B.z + (B.flat + 2.5)],
       true,
       {},
     ),
@@ -472,8 +474,11 @@ export function outdoorParts(level = 'low') {
   // the exterior of the building (the front wall and the entrance are the stable parts): the
   // lengthwise walls for the first metres, the gable, the roof
   const bx1 = -0.1 + BUILDING_LENGTH;
+  // the north wall is the rear wall of the box row: the paddock door of the first box (STA-033a) leaves a
+  // gap in it, the rest of the wall (and of the roof) is part of the pasture mesh (pasture-plan.js)
+  const northEnd = boxLayout(1).pastureDoor.x0;
   add(
-    box('building.north.lower', [-0.1, 0, -3.7], [bx1, 1.2, -3.6], OUTDOOR_COLORS.brick, [
+    box('building.north.lower', [-0.1, 0, -3.7], [northEnd, 1.2, -3.6], OUTDOOR_COLORS.brick, [
       'px',
       'py',
       'ny',
@@ -481,12 +486,13 @@ export function outdoorParts(level = 'low') {
     ]),
   );
   add(
-    box('building.north.upper', [-0.1, 1.2, -3.7], [bx1, WALL_TOP, -3.6], OUTDOOR_COLORS.plaster, [
-      'px',
-      'py',
-      'ny',
-      'pz',
-    ]),
+    box(
+      'building.north.upper',
+      [-0.1, 1.2, -3.7],
+      [northEnd, WALL_TOP, -3.6],
+      OUTDOOR_COLORS.plaster,
+      ['px', 'py', 'ny', 'pz'],
+    ),
   );
   // the south wall is thick: the views behind the windows (stableParts window.*) stand inside it
   add(
@@ -718,7 +724,8 @@ function buildIsland(b, part, segments) {
 
 /** The meadow: a polar grid round the middle of the backdrop with a little colour in it. */
 function buildGround(b, rules) {
-  const rings = rules.groundRings;
+  const grow = (B.flat + 2.5) / RING_BASE;
+  const rings = rules.groundRings.map((r) => r * grow);
   const n = rules.groundSegments;
   const tint = (r, a) => {
     const k = 0.5 + 0.5 * Math.sin(a * 3 + r * 0.45) * Math.cos(a * 2 - r * 0.2);
@@ -923,6 +930,12 @@ function buildRoof(b, part) {
   );
 }
 
+/** The hills of the backdrop, grown with the ring so that they keep their look from the middle of the yard. */
+function scaledHills(a) {
+  const h = hillHeights(a);
+  return { near: h.near * B.scale, far: h.far * B.scale };
+}
+
 /** The ring of hills and sky round the yard: seen from inside, the hills lower than the far row, then the sky. */
 function buildBackdrop(b, rules) {
   const n = rules.backdropSegments;
@@ -935,8 +948,8 @@ function buildBackdrop(b, rules) {
     const a1 = ((i + 1) / n) * TWO_PI;
     const mid = (a0 + a1) / 2;
     const inward = [-Math.cos(mid), 0, -Math.sin(mid)];
-    const h0 = hillHeights(a0);
-    const h1 = hillHeights(a1);
+    const h0 = scaledHills(a0);
+    const h1 = scaledHills(a1);
     const [nearFoot, nearCrest] = OUTDOOR_COLORS.hillsNear;
     const [farFoot, farCrest] = OUTDOOR_COLORS.hillsFar;
     const skyAbove = rules.farRidge ? [h0.far, h1.far] : [h0.near, h1.near];
@@ -1027,9 +1040,16 @@ export function outdoorGeometry(level = 'low', { portion = null } = {}) {
   const key = LEVEL_RULES[level] ? level : 'low';
   const cacheKey = PORTIONS.includes(portion) ? `${key}:${portion}` : key;
   if (GEOMETRY_CACHE.has(cacheKey)) return GEOMETRY_CACHE.get(cacheKey);
-  const rules = rulesOf(key);
+  const result = partsGeometry([...outdoorParts(key), ...portionParts(portion)], key);
+  GEOMETRY_CACHE.set(cacheKey, result);
+  return result;
+}
+
+/** The mesh of a list of parts of this file's kinds as plain arrays (see the header); not cached. */
+export function partsGeometry(parts, level = 'low') {
+  const rules = rulesOf(level);
   const b = createBuilder();
-  for (const part of [...outdoorParts(key), ...portionParts(portion)]) {
+  for (const part of parts) {
     switch (part.kind) {
       case 'ground':
         buildGround(b, rules);
@@ -1077,7 +1097,5 @@ export function outdoorGeometry(level = 'low', { portion = null } = {}) {
         throw new Error(`Unknown outdoor part "${part.kind}"`);
     }
   }
-  const result = b.result();
-  GEOMETRY_CACHE.set(cacheKey, result);
-  return result;
+  return b.result();
 }

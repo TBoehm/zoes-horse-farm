@@ -264,6 +264,17 @@ function createSceneHooks(app, contextLoss) {
       screen.unavailable(name);
       return true;
     },
+    // Puts horses on the pasture and takes them off again (STA-033a, only for tests and the test page):
+    // `entries` is [{ box, appearance: { size, coat, marking }, blanket }], `view` true moves the
+    // camera to the viewpoint of the pasture (at once), false gives the horses of the boxes back.
+    // False without a stable scene.
+    stablePasture(entries, view = false) {
+      const stable = app.services.engine?.stable;
+      if (!stable?.setPastureHorses) return false;
+      stable.setPastureHorses(entries ?? []);
+      stable.setPastureView(Boolean(view), { immediate: true });
+      return true;
+    },
     // Test content for a selection (STA-016b): with `content` the selection `name` gets the test
     // file of test-selection.js (false without an open screen); without it the log of that file
     // (null without an open screen or without test content)

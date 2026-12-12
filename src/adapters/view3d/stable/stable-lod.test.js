@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { horseTier } from './stable-lod.js';
+import { horseTier, pastureShown, pastureTier } from './stable-lod.js';
 
 const LEVELS = ['low', 'medium', 'high'];
 const ALL_BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -89,5 +89,62 @@ describe('horseTier', () => {
   it('does not match a focus that is not an integer box number', () => {
     expect(horseTier({ level: 'low', box: 1, focusBox: '1' }).tier).toBe('calm');
     expect(horseTier({ level: 'low', box: NaN, focusBox: NaN }).tier).toBe('calm');
+  });
+});
+
+describe('pastureTier (STA-033a)', () => {
+  const ranks = [0, 1, 2, 3, 4, 5, 6, 7];
+
+  it('keeps the four nearest horses full/high and the others full/medium on high, none at half rate', () => {
+    for (const rank of ranks) {
+      expect(pastureTier({ level: 'high', rank })).toEqual({
+        tier: 'full',
+        detail: rank < 4 ? 'high' : 'medium',
+        halfRate: false,
+      });
+    }
+  });
+
+  it.each(['low', 'medium'])(
+    'keeps every horse full/low on %s, those from rank 4 at half rate',
+    (level) => {
+      for (const rank of ranks) {
+        expect(pastureTier({ level, rank })).toEqual({
+          tier: 'full',
+          detail: 'low',
+          halfRate: rank >= 4,
+        });
+      }
+    },
+  );
+
+  it('is never calm, on any level and for any rank', () => {
+    for (const level of ['low', 'medium', 'high', 'nonsense', undefined]) {
+      for (const rank of [...ranks, -1, 99, null, undefined, 1.5]) {
+        expect(pastureTier({ level, rank }).tier).toBe('full');
+      }
+    }
+  });
+
+  it('treats an unknown level as low and an unknown rank as the farthest horse', () => {
+    expect(pastureTier({ level: 'nonsense', rank: 0 })).toEqual(
+      pastureTier({ level: 'low', rank: 0 }),
+    );
+    expect(pastureTier({ level: 'high', rank: undefined })).toEqual(
+      pastureTier({ level: 'high', rank: 7 }),
+    );
+    expect(pastureTier({ level: 'high', rank: -1 })).toEqual(
+      pastureTier({ level: 'high', rank: 7 }),
+    );
+  });
+});
+
+describe('pastureShown (STA-033a, rule 44)', () => {
+  it('shows the horses on the pasture outdoors and in the pasture view, not in the aisle or the close view', () => {
+    expect(pastureShown({ outdoors: true })).toBe(true);
+    expect(pastureShown({ pastureView: true })).toBe(true);
+    expect(pastureShown({ outdoors: true, pastureView: true })).toBe(true);
+    expect(pastureShown({ outdoors: false, pastureView: false })).toBe(false);
+    expect(pastureShown()).toBe(false);
   });
 });

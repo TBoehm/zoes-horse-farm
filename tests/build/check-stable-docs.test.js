@@ -212,6 +212,28 @@ describe('the lead path as an exception to "no terrain outside the arena" (STA-0
   });
 });
 
+describe('the pasture in the estimate of rule 4 of the SRT concept (STA-033a)', () => {
+  const check = SRT_CHECKS.find((c) => c.rule === 4);
+  const rule4 = [
+    '4. Grafik. Die Abschätzung gilt auch für den Stall ([Pferdestall](../pferdestall/concept.md), Regel 9).',
+    '   Das gilt auch mit der Koppel hinter dem Stall und 8 Pferden darauf',
+    '   (Stall-Regel 42 und 45, [Pferdestall](../pferdestall/concept.md)).',
+    '5. Other.',
+  ].join('\n');
+
+  it('has a sentence of STA-033a in the check of rule 4', () => {
+    expect(check.tickets['STA-033a']).toHaveLength(1);
+  });
+
+  it('is green with the sentence and fails without it', () => {
+    const only = { rule: 4, tickets: { 'STA-033a': check.tickets['STA-033a'] } };
+    expect(checkSrtChanges(rule4, [only])).toEqual([]);
+    expect(checkSrtChanges(rule4.replace('mit der Koppel', 'mit der Wiese'), [only])).toEqual([
+      expect.stringContaining('sentence of STA-033a is missing'),
+    ]);
+  });
+});
+
 describe('terms', () => {
   const units =
     '| Reiteinheit, reine Reitzeit | Siehe [Pferdestall-Konzept](../pferdestall/concept.md). |';
