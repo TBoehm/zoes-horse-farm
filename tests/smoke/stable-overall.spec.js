@@ -1377,7 +1377,10 @@ const TOUR_GROUPS = Object.freeze([
   ['aisle-1', 'aisle-2', 'aisle-3', 'aisle-4', 'aisle-5'],
   ['aisle-6', 'aisle-7', 'aisle-8'],
   ['close-2', 'close-3', 'saddle-3', 'unsaddle-3', 'close-4'],
-  ['groom-2', 'groom-orbit', 'groom-orbit-tail', 'drywalk-2', 'wash-6', 'dry-6'],
+  ['groom-2', 'groom-orbit', 'groom-orbit-tail'],
+  // split here: the grooming plays in real time and the six steps together came near the budget of a
+  // group on a slow runner; from drywalk-2 on the pictures show the plain roster (no assertion uses it)
+  ['drywalk-2', 'wash-6', 'dry-6'],
   ['free-8', 'movein-8', 'roster-8'],
 ]);
 // the budget of one group on a slow runner (about 4 to 6 steps at up to a minute each, plus the start of
