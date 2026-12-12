@@ -39,7 +39,7 @@ import { getLang } from '../ui/i18n.js';
 import { getEngine } from '../view3d/engine.js';
 import { QUALITY_PRESETS, estimateStableMB } from '../view3d/quality.js';
 import { boxLayout, STABLE_LAYOUT } from '../view3d/stable/layout.js';
-import { stableHorses } from '../view3d/stable/stable-budget.js';
+import { pastureHorses, stableHorses } from '../view3d/stable/stable-budget.js';
 import { CAMERA_FOV, closeShot } from '../view3d/stable/stable-camera.js';
 import { GRAPHICS_LEVELS } from '../../application/graphics-levels.js';
 
@@ -66,7 +66,8 @@ export function harnessRequested(search = SEARCH()) {
 // software renderer, and the tour is measured on the stable)
 /** The kind of concentrate feed the test page picks at the trough (all kinds have the same effect). */
 const HARNESS_PORTION = 'muesli';
-const OUTSIDE_STEPS = /^(leadyard|leadgate|feedstand)-[1-8]$/;
+// STA-033a: `pasture-8` is the pasture view with all eight horses out (the memory estimate counts them)
+const OUTSIDE_STEPS = /^((leadyard|leadgate|feedstand)-[1-8]|pasture-8)$/;
 const validStartStep = (name) =>
   HARNESS_STEPS.includes(name) || OUTSIDE_STEPS.test(name ?? '') ? name : null;
 
@@ -218,6 +219,9 @@ export function stepPlan(step) {
   if (step === 'groom-2') {
     return { box: 2, mode: 'close', saddle: null, run: null, roster: null, groom: true };
   }
+  if (step === 'pasture-8') {
+    return { box: 8, mode: 'aisle', saddle: null, run: null, roster: null, pasture: true };
+  }
   const more = /^(drywalk|wash|dry|free|movein|roster|leadyard|leadgate|feedstand)-([1-8])$/.exec(
     step ?? '',
   );
@@ -320,12 +324,15 @@ export function createStepMetrics() {
  * `focusBox` the box in front of the camera). Never asks the engine for its preset: that would clear
  * the queue of the level change.
  */
-export function stepEstimateMB({ level, ctx, boxes, focusBox }) {
+export function stepEstimateMB({ level, ctx, boxes, focusBox, pasture = false }) {
   const occupied = boxes
     .filter((entry) => entry.horse)
     .map((e) => ({ box: e.box, size: e.horse.size }));
   return estimateStableMB(QUALITY_PRESETS[level], ctx, {
-    horses: stableHorses({ level, boxes: occupied, focusBox }),
+    // on the pasture the horses are out of their boxes: the tiers of the pasture, no focus horse
+    horses: pasture
+      ? pastureHorses({ level, boxes: occupied })
+      : stableHorses({ level, boxes: occupied, focusBox }),
   });
 }
 
@@ -595,7 +602,7 @@ export function createStableHarnessScreen(ctx) {
   });
 
   /** The memory estimate of the stable for what is shown now (the level of the page, the window). */
-  function estimate(focusBox, shown = boxes) {
+  function estimate(focusBox, shown = boxes, pasture = false) {
     const diag = engine.diagnostics();
     return round2(
       stepEstimateMB({
@@ -609,6 +616,7 @@ export function createStableHarnessScreen(ctx) {
         },
         boxes: shown,
         focusBox,
+        pasture,
       }),
     );
   }
@@ -681,6 +689,28 @@ export function createStableHarnessScreen(ctx) {
     if (plan.saddle !== 'off' && plan.saddle !== 'on') {
       run?.cancel();
       run = null;
+    }
+    if (plan.pasture) {
+      // all eight horses out on the pasture, the camera at the viewpoint (STA-033a)
+      groomed = false;
+      setRoster(harnessBoxes());
+      stable.setPastureHorses(
+        boxes
+          .filter((entry) => entry.horse)
+          .map((entry) => ({
+            box: entry.box,
+            appearance: {
+              size: entry.horse.size,
+              coat: entry.horse.coat,
+              marking: entry.horse.marking,
+            },
+            blanket: Boolean(entry.horse.blanket),
+          })),
+      );
+      stable.setPastureView(true, { viewRect: wholeRect(), immediate: first });
+      orbitDone = true;
+      estimateMB = estimate(plan.box, boxes, true);
+      return;
     }
     if (plan.saddle === 'on') {
       run = stable.play('saddleUp', plan.box);
@@ -866,10 +896,13 @@ export function createStableHarnessScreen(ctx) {
     camera.updateMatrixWorld();
   }
 
-  // picture A is the stable inside (STABLE_LIMITS.staticTriangles): the yard is measured on its own
+  // picture A is the stable inside (STABLE_LIMITS.staticTriangles): the yard and the pasture (STA-033a)
+  // are measured on their own
   const setYard = (on) => {
-    const yard = stable.scene.getObjectByName('stable-outdoor');
-    if (yard) yard.visible = on;
+    for (const name of ['stable-outdoor', 'stable-pasture']) {
+      const mesh = stable.scene.getObjectByName(name);
+      if (mesh) mesh.visible = on;
+    }
   };
 
   function enterPhase(name) {

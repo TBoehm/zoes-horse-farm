@@ -2421,10 +2421,14 @@ Tablet. Kurzfassung der Verträge:
   (Trab und Galopp aus `motion.js`, `buck`) als neue Haltungen in `horse/` (Muster `care-motion.js`:
   reine Posen-Funktionen, nur vom Adapter gespielt).
 - **Stufen und Budget:** `stable-lod.js` bekommt `pastureTier({ level, rank })` (`rank` = Abstand
-  zur Kamera; „Hoch": die vier nächsten `full/high`, die übrigen `full/medium` mit halber Bildrate;
-  „Mittel" und „Niedrig": alle `full/low`, ab Rang 4 halbe Bildrate; nie `calm`, damit jedes
+  zur Kamera; „Hoch": die vier nächsten `full/high`, die übrigen `full/medium`, alle mit voller
+  Bildrate; „Mittel" und „Niedrig": alle `full/low`, ab Rang 4 halbe Bildrate (R45); nie `calm`, damit jedes
   Verhalten sichtbar bleibt). `STABLE_LIMITS[level].pastureTriangles` ist ein neues Feld; die
-  übrigen Grenzen bleiben (Constraint vom 2026-12-06). In der Koppel-Ansicht sind alle Pferde in
+  übrigen Grenzen bleiben (Constraint vom 2026-12-06), mit einer Ausnahme (Entscheidung User
+  2026-12-12): `triangles` von „Niedrig" und „Mittel" wurden für die Koppel angehoben (Zahlen im
+  Anhang der Mini-Spec `STA-033-koppel.md`). Vom Hof aus zeichnet die Szene nur die Pferde der Koppel,
+  die im Bild liegen, solange sie in den Rest von `pastureTriangles` passen (in jedem Bild neu: `pastureTriangles`
+  minus das, was ohne sie gezeichnet wird; schon gezeichnete Pferde behalten ihren Platz). In der Koppel-Ansicht sind alle Pferde in
   den Boxen aus, in Gasse und Nahansicht alle Pferde auf der Koppel. Speicher ≤ Reitplatz
   (`estimateStableMB` mit 8 Pferden auf der Koppel).
 - **Oberfläche:** Button „Koppel" in der Gasse, „Hereinholen" an der leeren Box
@@ -2441,7 +2445,8 @@ Tablet. Kurzfassung der Verträge:
   den Ort, Nicht-Ziel „Gelände" für die Koppel) mit den Einträgen in
   `scripts/check-stable-docs.mjs`. Reine Module von STA-033c (`herd.js`, Posen-Funktionen) dürfen
   früher beginnen. STA-034 misst nur.
-- **Smoke:** `stable-pasture.spec.js` (STA-033b, neu: Hinaus und Herein per Button, Koppel-Ansicht,
+- **Smoke:** `stable-pasture-scene.spec.js` (STA-033a, neu: `pasture-8` und die Koppel vom Führweg im
+  echten Bild), `stable-pasture.spec.js` (STA-033b, neu: Hinaus und Herein per Button, Koppel-Ansicht,
   Ort nach Neuladen, leere Box; Smartphone-Block `@variant`), `stable-pasture-herd.spec.js`
   (STA-033c, neu: alle Verhaltensweisen im echten Bild mit festem Zufall); Prüf-Seite Schritte
   `pasture-8` (STA-033a: 8 Pferde auf der Koppel, Bildrate und Budget) und `pasture-roll`

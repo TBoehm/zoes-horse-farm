@@ -4,7 +4,8 @@
 // (GEAR_ALLOWANCE) stays as the comparison value (`horseLoad(horses, { gear: 'allowance' })`).
 //
 //   LEAD_LOAD[level]        { triangles, drawCalls }: leader, halter and lead rope of a led run (STA-028)
-//   STABLE_LIMITS[level]    { triangles, drawCalls, staticTriangles, outdoorTriangles }: the stable and
+//   STABLE_LIMITS[level]    { triangles, drawCalls, staticTriangles, outdoorTriangles, pastureMeshTriangles,
+//                           pastureTriangles }: the stable and
 //                           its eight horses together, the static draw calls, the triangles without
 //                           horses (and without the yard), the triangles of the yard
 //   GEAR_ALLOWANCE          { blanket, saddle }[detail] = { triangles, drawCalls, bytes } per horse
@@ -17,7 +18,7 @@
 //   STABLE_STATIC_MB        geometry, instance buffers, effect pools and the effect sprite (32 px)
 //                           of the stable per level
 import { horseDrawCalls, horseGeometryBytes, horseTriangles } from '../horse/render-metrics.js';
-import { horseTier } from './stable-lod.js';
+import { horseTier, pastureTier } from './stable-lod.js';
 
 const freeze = (value) => {
   for (const child of Object.values(value)) if (child && typeof child === 'object') freeze(child);
@@ -26,10 +27,39 @@ const freeze = (value) => {
 
 export const STABLE_LIMITS = freeze({
   // the limits of the whole plan STA-025a + STA-025b (textures, then furnishing and light)
+  // STA-033a (decision of the user 2026-12-12): `triangles` of low and medium raised for the pasture mesh
+  // (STA-028 and the pasture are in the picture of the led run); the picture with horses on the pasture
+  // has `pastureTriangles` instead (below), also from the yard
   // `outdoorTriangles`: the yard in front of the entrance, one mesh of its own (STA-028)
-  low: { triangles: 42500, drawCalls: 22, staticTriangles: 8000, outdoorTriangles: 3000 },
-  medium: { triangles: 51500, drawCalls: 26, staticTriangles: 9500, outdoorTriangles: 4500 },
-  high: { triangles: 110500, drawCalls: 30, staticTriangles: 9500, outdoorTriangles: 7000 },
+  // `pastureMeshTriangles`: the pasture behind the stable, one mesh of its own (STA-033a, doors included)
+  // `pastureTriangles`: the whole picture when the 8 horses are on the pasture (the stable, the yard, the
+  //   pasture and its horses of `pastureTier`, every one of them full, none calm); its own limit because
+  //   the horses of the pasture are drawn better than the calm ones in the boxes (`triangles` is for
+  //   the stable with its horses in the boxes)
+  low: {
+    triangles: 43500,
+    drawCalls: 22,
+    staticTriangles: 8000,
+    outdoorTriangles: 3000,
+    pastureMeshTriangles: 1500,
+    pastureTriangles: 43000,
+  },
+  medium: {
+    triangles: 52300,
+    drawCalls: 26,
+    staticTriangles: 9500,
+    outdoorTriangles: 4500,
+    pastureMeshTriangles: 1600,
+    pastureTriangles: 46300,
+  },
+  high: {
+    triangles: 110500,
+    drawCalls: 30,
+    staticTriangles: 9500,
+    outdoorTriangles: 7000,
+    pastureMeshTriangles: 1800,
+    pastureTriangles: 138000,
+  },
 });
 
 /**
@@ -80,6 +110,18 @@ export function stableHorses({ level, boxes, focusBox }) {
   return boxes.map(({ box, size }) => {
     const { tier, detail } = horseTier({ level, box, focusBox });
     return { box, size, tier, detail, focus: Number.isInteger(focusBox) && box === focusBox };
+  });
+}
+
+/**
+ * The horses on the pasture as they are shown (STA-033a): `boxes` is [{ box, size }] of the horses that are
+ * out, the nearest to the camera first (the rank decides the tier, see pastureTier). They are never calm
+ * and never in focus (no saddle).
+ */
+export function pastureHorses({ level, boxes }) {
+  return boxes.map(({ box, size }, rank) => {
+    const { tier, detail } = pastureTier({ level, rank });
+    return { box, size, tier, detail, focus: false };
   });
 }
 

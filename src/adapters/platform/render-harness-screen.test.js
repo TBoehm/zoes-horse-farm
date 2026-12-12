@@ -33,8 +33,8 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 let settings;
 
-async function openHarness({ level = 'low', saved = {}, start = null } = {}) {
-  const at = start ? `&step=${start}` : '';
+async function openHarness({ level = 'low', saved = {}, step = null } = {}) {
+  const at = step ? `&step=${step}` : '';
   window.history.replaceState({}, '', `/?testhooks&harness=stable&level=${level}&stepwise${at}`);
   const store = fakeStore({ settings: saved });
   settings = createSettingsService(store);
@@ -322,7 +322,7 @@ async function playUntil(el, until) {
 
 describe('the state on demand', () => {
   it('writes the state of the frame that was just drawn when the document event arrives', async () => {
-    const el = await openHarness({ start: 'movein-8' });
+    const el = await openHarness({ step: 'movein-8' });
     await playUntil(el, (st) => st.scene?.run?.s > 2);
     // the page writes on its beat of 0.15 s: within a few frames of 0.05 s one is not written yet
     let live = 0;
@@ -338,7 +338,7 @@ describe('the state on demand', () => {
   }, 120_000);
 
   it('stops listening when the page is left', async () => {
-    const el = await openHarness({ start: 'movein-8' });
+    const el = await openHarness({ step: 'movein-8' });
     await playUntil(el, (st) => st.scene?.run?.s > 2);
     const before = el.dataset.state;
     engine.step(1, 0.05);
@@ -374,4 +374,25 @@ describe('the fixed cameras and the yard (STA-028)', () => {
     expect(shot.b).toBeGreaterThan(0);
     expect(shot.b).toBeLessThanOrEqual(STABLE_LIMITS.low.drawCalls);
   }, 60_000);
+});
+
+describe('the pasture step (STA-033a)', () => {
+  it.each(['low', 'medium', 'high'])(
+    'puts all eight horses on the pasture, in view, within the budget on %s',
+    async (level) => {
+      const el = await openHarness({ level, step: 'pasture-8' });
+      const { state } = await arrive(el, 'pasture-8');
+      const pasture = state.scene.pasture;
+      expect(pasture.view).toBe(true);
+      expect(pasture.shown).toBe(true);
+      expect(pasture.horses).toHaveLength(8);
+      // a horse that is out is not in its box: the page holds eight horses, not sixteen
+      expect(Object.keys(state.scene.horses)).toEqual([]);
+      expect(state.scene.cameraMoving).toBe(false);
+      expect(state.metrics.estimateMB).toBeGreaterThan(0);
+      const stats = sceneStats(engine.stable.scene);
+      expect(stats.triangles).toBeLessThanOrEqual(STABLE_LIMITS[level].pastureTriangles);
+    },
+    120000,
+  );
 });

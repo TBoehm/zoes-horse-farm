@@ -21,12 +21,21 @@
 //   HORSE_EXTENTS                             hull box of the calm horse and pony (frame of horse.object)
 //   TEST_RECTS                                the fixed free areas that the unit tests fit into
 //   projectToView(pose, point, view)          pixel of a point, null when it is behind the camera
+//   pastureShot(layout, viewRect)             the viewpoint of the pasture: the whole pasture in the picture (STA-033a)
+//   pasturePoints()                           the points that the viewpoint must show
 //
 // The `layout` parameter of aisleShot and closeShot is reserved for the contract: the poses always
 // come from STABLE_LAYOUT (layout.js: boxLayout, horsePlace); a different layout is not supported.
 import { clamp } from '../../../shared/math.js';
 import { TUNING } from '../../../domain/sim/tuning.js';
-import { STABLE_LAYOUT, YARD_CAMERA, horsePlace, boxLayout } from './layout.js';
+import {
+  PASTURE,
+  PASTURE_CAMERA,
+  STABLE_LAYOUT,
+  YARD_CAMERA,
+  horsePlace,
+  boxLayout,
+} from './layout.js';
 
 /** Vertical field of view in degrees: the one of the engine camera, the scene never changes it. */
 export const CAMERA_FOV = 58;
@@ -650,4 +659,51 @@ export function glidePose(from, to, t, seconds, { corridor = true } = {}) {
     target: target.value,
     velocity: { position: position.velocity, target: target.velocity },
   };
+}
+
+// --- the pasture (STA-033a) -----------------------------------------------------------------------
+
+/** The points that the viewpoint of the pasture shows: the four corners of the grass, on the ground and head high. */
+export function pasturePoints() {
+  const a = PASTURE.area;
+  const out = [];
+  for (const x of [a.x0, a.x1]) {
+    for (const z of [a.z0, a.z1]) {
+      for (const y of [0, PASTURE_CAMERA.headY]) out.push(point(x, y, z));
+    }
+  }
+  return out;
+}
+
+const PASTURE_STEP = 0.25;
+
+/**
+ * The camera of the pasture view: it stands at the viewpoint outside the north-west corner of the fence,
+ * on the line from the middle of the grass in the direction of PASTURE_CAMERA, at the shortest distance at
+ * which the whole pasture lies inside `viewRect` (the free area of the screen, as for the close shot; the
+ * whole view without it). The `layout` parameter is reserved like the one of aisleShot.
+ */
+export function pastureShot(layout, viewRect) {
+  const rect = viewRect ?? FULL_VIEW;
+  const { target, direction, distance } = PASTURE_CAMERA;
+  const points = pasturePoints();
+  const margin = FIT_MARGIN * Math.min(rect.width, rect.height);
+  const at = (d) =>
+    point(target.x + direction.x * d, target.y + direction.y * d, target.z + direction.z * d);
+  const fitsAt = (d) => {
+    const pose = { position: at(d), target: point(target.x, target.y, target.z) };
+    return points.every((p) => {
+      const px = projectToView(pose, p, rect);
+      return (
+        px !== null &&
+        px.x >= rect.x + margin &&
+        px.x <= rect.x + rect.width - margin &&
+        px.y >= rect.y + margin &&
+        px.y <= rect.y + rect.height - margin
+      );
+    });
+  };
+  let d = distance[0];
+  while (d < distance[1] && !fitsAt(d)) d += PASTURE_STEP;
+  return { position: at(d), target: point(target.x, target.y, target.z) };
 }

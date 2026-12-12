@@ -1,0 +1,289 @@
+// The horses on the pasture (STA-033a, rules 42, 44 and 45; docs/specs/pferdestall/STA-033-koppel.md):
+// the horses of the stable that stand outside, with the movement of pasture-motion.js and the postures
+// of the horse model (graze, walk, turn, the head at the trough).
+//
+//   createPastureHorses({ level, release, makeHorse, rng }) → pasture
+//   pasture.group                   the horses (one object for the scene)
+//   pasture.set(entries)            the horses on the pasture: [{ box, appearance: { size, coat, marking }, blanket }];
+//                                   a new one comes to a free place, one that is not listed leaves, a listed one
+//                                   keeps its place and takes the new look (more than 8, or no free place: left out)
+//   pasture.boxes() / .horse(box)   the boxes on the pasture, the horse of a box (or null)
+//   pasture.agent(box)              its movement { x, z, heading, activity, ... } (see pasture-motion.js)
+//   pasture.setLevel(level)         the detail of the horses follows pastureTier of stable-lod.js
+//   pasture.setShown(on)            draws the horses or not (the group and the movement go on)
+//   pasture.cull(view)              view null: every horse is drawn; { frustum, allowance }: only the horses that
+//                                   the frustum (three.js Frustum) touches are drawn, as long as their triangles
+//                                   stay within `allowance` (STA-033a: the picture from the yard stays within
+//                                   its limit). A horse that is drawn keeps its place first (no popping), then
+//                                   the nearest ones that are in the picture, then the others; a horse that is
+//                                   not drawn is not animated
+//   pasture.update(dt, eye, viewOf) the movement, the postures and the tiers; `eye` { x, z } is the camera
+//                                   (the nearest horses are drawn best); the horses from rank 4 on are
+//                                   animated every other frame on every level; `viewOf` (optional) returns the
+//                                   view for `cull` and is called once the tiers of this frame are set, so the
+//                                   triangles that `cull` counts are the ones that are drawn
+//   pasture.debug()                 [{ box, size, x, z, heading, activity, tier, detail, halfRate, halter, saddled,
+//                                   blanketVisible, drawn }] for the tests and the test page
+//   pasture.dispose()
+//
+// The horses are care horses (the same shader program as in the boxes). They wear no halter and no
+// saddle; a blanket that lies on a horse stays on (R42). They are never calm (R45): every behaviour
+// shows on every level. Pony and horse behave the same; the pony only drinks a little lower.
+import * as THREE from 'three';
+import { releaseNow } from '../resilience.js';
+import { createGeometryCache } from '../horse/geometry-cache.js';
+import { GRAZING } from '../horse/grazing-logic.js';
+import { horseTriangles } from '../horse/render-metrics.js';
+import { createHorse } from '../horse/index.js';
+import { createRng } from '../textures.js';
+import { createHerd } from './pasture-motion.js';
+import { pastureTier } from './stable-lod.js';
+
+/** The most horses on the pasture: the boxes of the stable. */
+export const PASTURE_CAPACITY = 8;
+const WALKING_SPEED = 0.15;
+// the sphere that holds a horse for the frustum test: the body centre, a little more than its half length
+const HORSE_CENTRE_Y = 1.0;
+const HORSE_RADIUS = 1.7;
+const CENTRE = new THREE.Sphere(new THREE.Vector3(), HORSE_RADIUS);
+const POINT = new THREE.Vector3();
+
+/** The state that the horse model is updated with: the gait follows the speed, the head the graze value. */
+function stateOf(agent) {
+  return {
+    gait: agent.speed >= WALKING_SPEED ? 'walk' : 'halt',
+    speed: agent.speed,
+    turnRate: agent.turnRate,
+    graze: agent.graze,
+    y: 0,
+    jump: null,
+    hop: null,
+    refusal: null,
+  };
+}
+
+export function createPastureHorses({
+  level: level0 = 'low',
+  release = releaseNow,
+  makeHorse = createHorse,
+  rng = createRng(33),
+} = {}) {
+  let level = level0;
+  let frame = 0;
+  let eye = null;
+  const group = new THREE.Group();
+  group.name = 'pasture-horses';
+  const cache = createGeometryCache({ release, retain: true });
+  const herd = createHerd({ count: 0, rng });
+  const horses = new Map(); // box → { box, raw, agent, blanket, tier, detail, halfRate, head, owed }
+
+  function create(entry) {
+    const agent = herd.add(entry.appearance.size);
+    if (!agent) return null;
+    const { tier, detail } = pastureTier({ level, rank: horses.size });
+    const raw = makeHorse({
+      size: entry.appearance.size,
+      coat: entry.appearance.coat,
+      marking: entry.appearance.marking,
+      quality: detail,
+      tier,
+      geometryCache: cache,
+      cull: true,
+      rider: false,
+      tack: false,
+      care: true,
+      castShadow: false,
+      seed: 200 + entry.box,
+      release,
+    });
+    raw.object.name = `pasture-horse-${entry.box}`;
+    raw.setCare({ head: null, eating: false, hoof: null });
+    group.add(raw.object);
+    const made = {
+      box: entry.box,
+      raw,
+      agent,
+      blanket: false,
+      tier,
+      detail,
+      halfRate: false,
+      head: null,
+      owed: 0,
+      drawn: true,
+    };
+    horses.set(entry.box, made);
+    return made;
+  }
+
+  function look(made, entry) {
+    const a = entry.appearance;
+    if (a.size !== made.raw.size) {
+      made.raw.setAppearance({ size: a.size });
+      made.agent.size = a.size === 'pony' ? 'pony' : 'horse';
+    }
+    made.raw.setAppearance({ coat: a.coat, marking: a.marking });
+    const blanket = Boolean(entry.blanket);
+    if (blanket !== made.blanket) {
+      made.blanket = blanket;
+      made.raw.setBlanket(blanket);
+    }
+  }
+
+  function remove(box) {
+    const made = horses.get(box);
+    if (!made) return;
+    horses.delete(box);
+    herd.remove(made.agent);
+    made.raw.dispose();
+  }
+
+  /** The object of a horse stands on the ground a little ahead of its body centre. */
+  function place(made) {
+    const a = made.agent;
+    const x = a.x + Math.sin(a.heading) * GRAZING.bodyOffset;
+    const z = a.z + Math.cos(a.heading) * GRAZING.bodyOffset;
+    made.raw.object.position.set(x, 0, z);
+    made.raw.object.rotation.set(0, a.heading, 0);
+  }
+
+  /** See the header: which horses are drawn. */
+  function cull(view = null) {
+    const list = [...horses.values()];
+    if (!view) {
+      for (const made of list) made.drawn = true;
+    } else {
+      const { frustum, allowance = Infinity } = view;
+      // the horses that the frustum touches, with the rank of their claim: a horse that is drawn keeps its
+      // place before a new one comes in (no popping), one that is in the picture before one that is only
+      // touched at its edge; so a horse that the budget forces out goes while it is off the screen
+      const near = [];
+      for (const made of list) {
+        const { x, z } = made.agent;
+        CENTRE.center.set(x, HORSE_CENTRE_Y, z);
+        const touched = !frustum || frustum.intersectsSphere(CENTRE);
+        const inside =
+          touched && (!frustum || frustum.containsPoint(POINT.set(x, HORSE_CENTRE_Y, z)));
+        near.push({ made, touched, claim: (made.drawn ? 0 : 2) + (inside ? 0 : 1) });
+      }
+      for (const made of list) made.drawn = false;
+      const d = (made) => (eye ? Math.hypot(made.agent.x - eye.x, made.agent.z - eye.z) : 0);
+      near.sort((p, q) => p.claim - q.claim || d(p.made) - d(q.made) || p.made.box - q.made.box);
+      let left = allowance;
+      for (const { made, touched } of near) {
+        if (!touched) continue;
+        const cost = horseTriangles({
+          size: made.raw.size,
+          tier: made.tier,
+          detail: made.detail,
+          blanket: made.blanket,
+        });
+        if (cost <= left) {
+          made.drawn = true;
+          left -= cost;
+        }
+      }
+    }
+    for (const made of list) made.raw.object.visible = made.drawn;
+  }
+
+  /** The ranks by the distance to the camera (0: the nearest), and the tier of each horse. */
+  function retier() {
+    const list = [...horses.values()];
+    if (eye) {
+      const d = (made) => Math.hypot(made.agent.x - eye.x, made.agent.z - eye.z);
+      list.sort((p, q) => d(p) - d(q) || p.box - q.box);
+    } else list.sort((p, q) => p.box - q.box);
+    list.forEach((made, rank) => {
+      const { tier, detail, halfRate } = pastureTier({ level, rank });
+      made.halfRate = halfRate;
+      if (made.detail !== detail || made.tier !== tier) {
+        made.detail = detail;
+        made.tier = tier;
+        made.raw.setQuality(detail);
+        made.raw.setTier(tier);
+      }
+    });
+  }
+
+  function pose(made) {
+    const head = made.agent.activity === 'drink' ? 'trough' : null;
+    if (head !== made.head) {
+      made.head = head;
+      made.raw.setCare({ head, eating: false });
+    }
+  }
+
+  const pasture = {
+    group,
+    set(entries) {
+      const wanted = new Set(entries.map((e) => e.box));
+      for (const box of [...horses.keys()]) if (!wanted.has(box)) remove(box);
+      for (const entry of entries.slice(0, PASTURE_CAPACITY)) {
+        const made = horses.get(entry.box) ?? create(entry);
+        if (made) look(made, entry);
+      }
+      retier();
+      for (const made of horses.values()) place(made);
+    },
+    boxes: () => [...horses.keys()].sort((a, b) => a - b),
+    horse: (box) => horses.get(box)?.raw ?? null,
+    agent: (box) => horses.get(box)?.agent ?? null,
+    setLevel(next) {
+      level = next;
+      retier();
+    },
+    setShown(on) {
+      group.visible = Boolean(on);
+    },
+    cull,
+    update(dt, camera = null, viewOf = null) {
+      frame += 1;
+      if (camera) eye = { x: camera.x, z: camera.z };
+      herd.step(dt);
+      for (const made of horses.values()) place(made);
+      // not drawn: the movement goes on, the horses are not animated
+      if (!group.visible) return;
+      retier();
+      // the horses are culled with their tiers of this frame (the cost of a horse follows its tier)
+      if (viewOf) cull(viewOf());
+      for (const made of horses.values()) {
+        if (!made.drawn) continue;
+        pose(made);
+        made.owed += dt;
+        if (!made.halfRate || frame % 2 === 0) {
+          made.raw.update(made.owed, stateOf(made.agent));
+          made.owed = 0;
+        }
+      }
+    },
+    debug() {
+      return [...horses.values()]
+        .sort((p, q) => p.box - q.box)
+        .map((made) => {
+          const state = made.raw.careState();
+          const { agent } = made;
+          return {
+            box: made.box,
+            size: made.raw.size,
+            x: agent.x,
+            z: agent.z,
+            heading: agent.heading,
+            activity: agent.activity,
+            tier: made.raw.tier,
+            detail: made.detail,
+            halfRate: made.halfRate,
+            halter: made.raw.gearState().halter,
+            saddled: state.tack > 0,
+            blanketVisible: state.blanketVisible,
+            drawn: made.drawn,
+          };
+        });
+    },
+    dispose() {
+      for (const box of [...horses.keys()]) remove(box);
+      group.removeFromParent();
+      cache.dispose();
+    },
+  };
+  return pasture;
+}

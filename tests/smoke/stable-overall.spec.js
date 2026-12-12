@@ -1365,97 +1365,133 @@ async function tourTo(page, step) {
   return tourState(page);
 }
 
+// The tour is split into groups of consecutive steps, one browser test per group and level. One test
+// over the whole tour took longer with every new step and with every slower runner (the deploy run hit
+// its 15-minute budget on the high level), and a single test cannot be spread over the shards. A group
+// starts the test page at its first step (`step=`), so the groups share no state: every first step below
+// is a step whose state does not depend on the steps before it (the roster is the plain example roster
+// there; `groom-2` is the step that begins the groomed roster of box 2, which the steps up to `dry-6`
+// keep). `saddle-3` must not start a group: it keeps the close view of box 3 from `close-3`.
+// A group has at most 6 steps, so that it stays far below the timeout on a slow runner.
+const TOUR_GROUPS = Object.freeze([
+  ['aisle-1', 'aisle-2', 'aisle-3', 'aisle-4', 'aisle-5'],
+  ['aisle-6', 'aisle-7', 'aisle-8'],
+  ['close-2', 'close-3', 'saddle-3', 'unsaddle-3', 'close-4'],
+  ['groom-2', 'groom-orbit', 'groom-orbit-tail'],
+  // split here: the grooming plays in real time and the six steps together came near the budget of a
+  // group on a slow runner; from drywalk-2 on the pictures show the plain roster (no assertion uses it)
+  ['drywalk-2', 'wash-6', 'dry-6'],
+  ['free-8', 'movein-8', 'roster-8'],
+]);
+// the budget of one group on a slow runner (about 4 to 6 steps at up to a minute each, plus the start of
+// the scene); the former whole tour needed 900 s and still timed out
+const TOUR_GROUP_TIMEOUT_MS = 480_000;
+
 test.describe('visual tour', () => {
+  test('the groups of the tour cover exactly the steps of the test page, each once, in order', () => {
+    // a new step of the test page must be put into a group here, otherwise it would get no picture
+    expect(TOUR_GROUPS.flat()).toEqual([...HARNESS_STEPS]);
+    for (const group of TOUR_GROUPS) {
+      expect(group.length, `${group[0]} group size`).toBeLessThanOrEqual(6);
+    }
+  });
+
   for (const level of LEVELS) {
-    // Why a browser test: the pictures and the world boxes of the skinned horses, the camera and the
-    // front of the boxes come from the real WebGL scene; render-harness-screen.test.js proves the
-    // states on a fake renderer.
-    test(`visual tour on ${level}: the tour of the test page, with a picture per step`, async ({
-      page,
-      browserName,
-    }, testInfo) => {
-      test.setTimeout(900_000);
-      const watch = watchPage(page);
-      await page.goto(`./?testhooks&harness=stable&level=${level}&stepwise`);
-      await webglOrSkip(page, test, browserName);
-      await page.locator(HARNESS_ROOT).waitFor({ state: 'attached' });
-      const steps = [];
-      for (const [index, step] of HARNESS_STEPS.entries()) {
-        let state;
-        if (index === 0) {
-          await page.waitForFunction(
-            (selector) => {
-              const el = document.querySelector(selector);
-              return el?.dataset.step === 'aisle-1' && el.dataset.settled === 'true';
-            },
-            HARNESS_ROOT,
-            { polling: 100, timeout: 300_000 },
-          );
-          state = await tourState(page);
-        } else {
-          state = await tourTo(page, step);
-        }
-        steps.push(state.step);
-        await testInfo.attach(`${level}-${String(index).padStart(2, '0')}-${state.step}`, {
-          body: await page.screenshot(),
-          contentType: 'image/png',
-        });
-        const horses = state.scene.horses;
-        // V2: every horse stays inside its box (the sides, the depth and the height)
-        // (STA-031: at a side view the horses between the camera and the horse are hidden on purpose, the
-        // world box of a hidden horse is empty; it is checked for every horse that is shown)
-        const hidden = state.scene.orbit?.hiddenHorses ?? [];
-        for (const [box, horse] of Object.entries(horses)) {
-          const { min, max } = horse.bounds;
-          const inner = state.inner[box];
-          for (const axis of hidden.includes(Number(box)) ? [] : [0, 1, 2]) {
-            expect(min[axis], `${step} box ${box} min ${axis}`).toBeGreaterThanOrEqual(
-              inner.min[axis] - BOUNDS_SLACK,
+    for (const group of TOUR_GROUPS) {
+      // Why a browser test: the pictures and the world boxes of the skinned horses, the camera and the
+      // front of the boxes come from the real WebGL scene; render-harness-screen.test.js proves the
+      // states on a fake renderer.
+      test(`visual tour on ${level}: ${group[0]} to ${group.at(-1)}, with a picture per step`, async ({
+        page,
+        browserName,
+      }, testInfo) => {
+        test.setTimeout(TOUR_GROUP_TIMEOUT_MS);
+        const watch = watchPage(page);
+        await page.goto(`./?testhooks&harness=stable&level=${level}&stepwise&step=${group[0]}`);
+        await webglOrSkip(page, test, browserName);
+        await page.locator(HARNESS_ROOT).waitFor({ state: 'attached' });
+        const steps = [];
+        for (const [position, step] of group.entries()) {
+          const index = HARNESS_STEPS.indexOf(step);
+          let state;
+          if (position === 0) {
+            await page.waitForFunction(
+              ([selector, name]) => {
+                const el = document.querySelector(selector);
+                return el?.dataset.step === name && el.dataset.settled === 'true';
+              },
+              [HARNESS_ROOT, step],
+              { polling: 100, timeout: 300_000 },
             );
-            expect(max[axis], `${step} box ${box} max ${axis}`).toBeLessThanOrEqual(
-              inner.max[axis] + BOUNDS_SLACK,
-            );
+            state = await tourState(page);
+          } else {
+            state = await tourTo(page, step);
           }
-          // V5: the tier follows the level (the horse in front of the camera is full everywhere)
-          const inFront = Number(box) === state.box;
-          const expected = level === 'high' || inFront ? 'full' : 'calm';
-          expect(horse.tier, `${step} box ${box} tier`).toBe(expected);
-          expect(horse.size, `${step} box ${box} size`).toBe(
-            PONY_BOXES.includes(Number(box)) ? 'pony' : 'horse',
-          );
+          steps.push(state.step);
+          await testInfo.attach(`${level}-${String(index).padStart(2, '0')}-${state.step}`, {
+            body: await page.screenshot(),
+            contentType: 'image/png',
+          });
+          checkTourStep(level, step, state);
         }
-        // E2: after the whole roster is set again, all eight boxes hold a horse
-        if (step === 'roster-8') expect(Object.keys(horses), 'eight horses').toHaveLength(8);
-        // V2: a pony stands lower than every horse of the roster
-        if (step === 'aisle-1') {
-          const ponyTop = Math.max(...PONY_BOXES.map((b) => horses[b].bounds.max[1]));
-          const horseTop = Math.min(
-            ...Object.keys(horses)
-              .map(Number)
-              .filter((b) => !PONY_BOXES.includes(b))
-              .map((b) => horses[b].bounds.max[1]),
-          );
-          expect(ponyTop, 'the ponies are lower than the horses').toBeLessThan(horseTop);
-        }
-        // V6: the front of the box in the close view is open, in the aisle every front is shown
-        const closeView = /^(close|saddle|unsaddle|groom|drywalk|wash|dry)-/.test(step);
-        if (closeView) expect(state.fronts[state.box], `${step} front`).toBe(false);
-        else
-          for (const shown of Object.values(state.fronts))
-            expect(shown, `${step} fronts`).toBe(true);
-        // V9: the blanket of box 3 shows on every level until the horse is saddled
-        if (['aisle-1', 'aisle-3', 'close-2', 'close-3'].includes(step)) {
-          expect(horses[3].blanketVisible, `${step} blanket`).toBe(true);
-        }
-        if (step === 'saddle-3') expect(horses[3].blanketVisible).toBe(false);
-        // V4: the three states of the box, each in a close view without the front (the pictures show them)
-        const STATES = { 'close-2': 'dirty', 'close-3': 'clean', 'close-4': 'mucked' };
-        if (STATES[step]) {
-          expect(state.scene.boxes[state.box].state, `${step} box state`).toBe(STATES[step]);
-        }
-      }
-      expect(steps).toEqual([...HARNESS_STEPS]);
-      expect(watch.errors).toEqual([]);
-    });
+        expect(steps).toEqual(group);
+        expect(watch.errors).toEqual([]);
+      });
+    }
   }
 });
+
+/** The checks of one step of the tour (the states of the scene at that step). */
+function checkTourStep(level, step, state) {
+  const horses = state.scene.horses;
+  // V2: every horse stays inside its box (the sides, the depth and the height)
+  // (STA-031: at a side view the horses between the camera and the horse are hidden on purpose, the
+  // world box of a hidden horse is empty; it is checked for every horse that is shown)
+  const hidden = state.scene.orbit?.hiddenHorses ?? [];
+  for (const [box, horse] of Object.entries(horses)) {
+    const { min, max } = horse.bounds;
+    const inner = state.inner[box];
+    for (const axis of hidden.includes(Number(box)) ? [] : [0, 1, 2]) {
+      expect(min[axis], `${step} box ${box} min ${axis}`).toBeGreaterThanOrEqual(
+        inner.min[axis] - BOUNDS_SLACK,
+      );
+      expect(max[axis], `${step} box ${box} max ${axis}`).toBeLessThanOrEqual(
+        inner.max[axis] + BOUNDS_SLACK,
+      );
+    }
+    // V5: the tier follows the level (the horse in front of the camera is full everywhere)
+    const inFront = Number(box) === state.box;
+    const expected = level === 'high' || inFront ? 'full' : 'calm';
+    expect(horse.tier, `${step} box ${box} tier`).toBe(expected);
+    expect(horse.size, `${step} box ${box} size`).toBe(
+      PONY_BOXES.includes(Number(box)) ? 'pony' : 'horse',
+    );
+  }
+  // E2: after the whole roster is set again, all eight boxes hold a horse
+  if (step === 'roster-8') expect(Object.keys(horses), 'eight horses').toHaveLength(8);
+  // V2: a pony stands lower than every horse of the roster
+  if (step === 'aisle-1') {
+    const ponyTop = Math.max(...PONY_BOXES.map((b) => horses[b].bounds.max[1]));
+    const horseTop = Math.min(
+      ...Object.keys(horses)
+        .map(Number)
+        .filter((b) => !PONY_BOXES.includes(b))
+        .map((b) => horses[b].bounds.max[1]),
+    );
+    expect(ponyTop, 'the ponies are lower than the horses').toBeLessThan(horseTop);
+  }
+  // V6: the front of the box in the close view is open, in the aisle every front is shown
+  const closeView = /^(close|saddle|unsaddle|groom|drywalk|wash|dry)-/.test(step);
+  if (closeView) expect(state.fronts[state.box], `${step} front`).toBe(false);
+  else for (const shown of Object.values(state.fronts)) expect(shown, `${step} fronts`).toBe(true);
+  // V9: the blanket of box 3 shows on every level until the horse is saddled
+  if (['aisle-1', 'aisle-3', 'close-2', 'close-3'].includes(step)) {
+    expect(horses[3].blanketVisible, `${step} blanket`).toBe(true);
+  }
+  if (step === 'saddle-3') expect(horses[3].blanketVisible).toBe(false);
+  // V4: the three states of the box, each in a close view without the front (the pictures show them)
+  const STATES = { 'close-2': 'dirty', 'close-3': 'clean', 'close-4': 'mucked' };
+  if (STATES[step]) {
+    expect(state.scene.boxes[state.box].state, `${step} box state`).toBe(STATES[step]);
+  }
+}

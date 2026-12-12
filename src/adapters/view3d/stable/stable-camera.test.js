@@ -17,7 +17,10 @@ import {
   followShot,
   glidePose,
   glideSeconds,
+  pasturePoints,
+  pastureShot,
   projectToView,
+  FULL_VIEW,
 } from './stable-camera.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
 import {
@@ -29,7 +32,7 @@ import {
   washPlan,
 } from './walk-path.js';
 import { bodyMesh, makeStableHorse, mouthPoint, DT, HALT } from '../horse/care-check.js';
-import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
+import { PASTURE, STABLE_LAYOUT, YARD, boxLayout, horsePlace, stableParts } from './layout.js';
 import { DECOR_SHAPES } from './decor.js';
 import { buildPartGeometries, waterShape } from './props.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
@@ -788,4 +791,67 @@ describe('the view onto manger and trough with the care postures of STA-011 (S1)
       }
     }
   }, 300000);
+});
+
+describe('pastureShot (STA-033a, rule 42: the whole pasture from the viewpoint)', () => {
+  const VIEWS_OF_THE_PASTURE = [
+    ...TEST_RECTS.slice(1),
+    FULL_VIEW,
+    WHOLE(1280, 530),
+    WHOLE(1024, 768),
+  ];
+
+  it('has the four corners of the grass on the ground and head high as the points to show', () => {
+    const points = pasturePoints();
+    expect(points).toHaveLength(8);
+    const a = PASTURE.area;
+    for (const p of points) {
+      expect([a.x0, a.x1]).toContain(p.x);
+      expect([a.z0, a.z1]).toContain(p.z);
+    }
+    expect(new Set(points.map((p) => p.y)).size).toBe(2);
+  });
+
+  it.each(VIEWS_OF_THE_PASTURE.map((rect) => [rect.width, rect.height, rect]))(
+    'shows the whole pasture in a free area of %i x %i',
+    (_w, _h, rect) => {
+      const pose = pastureShot(STABLE_LAYOUT, rect);
+      for (const p of pasturePoints()) {
+        const px = projectToView(pose, p, rect);
+        expect(px, JSON.stringify(p)).not.toBeNull();
+        expect(px.x).toBeGreaterThan(rect.x);
+        expect(px.x).toBeLessThan(rect.x + rect.width);
+        expect(px.y).toBeGreaterThan(rect.y);
+        expect(px.y).toBeLessThan(rect.y + rect.height);
+      }
+    },
+  );
+
+  it('stands outside the fence, above the ground, and looks at the middle of the grass', () => {
+    const a = PASTURE.area;
+    for (const rect of [FULL_VIEW, WHOLE(1280, 530), WHOLE(1024, 768)]) {
+      const { position, target } = pastureShot(STABLE_LAYOUT, rect);
+      const outside =
+        position.x < a.x0 || position.x > a.x1 || position.z < a.z0 || position.z > a.z1;
+      expect(outside).toBe(true);
+      expect(position.y).toBeGreaterThan(2);
+      expect(target.x).toBeCloseTo((a.x0 + a.x1) / 2, 6);
+      expect(target.z).toBeCloseTo((a.z0 + a.z1) / 2, 6);
+      // inside the ring of the hills round the yard and the pasture
+      const ring = YARD.backdrop;
+      expect(Math.hypot(position.x - ring.x, position.z - ring.z)).toBeLessThan(ring.radius);
+    }
+  });
+
+  it('takes the shortest distance that fits: a smaller area sets the camera back, the default view is the full view', () => {
+    const full = pastureShot(STABLE_LAYOUT, FULL_VIEW);
+    const small = pastureShot(STABLE_LAYOUT, {
+      ...WHOLE(640, 800),
+      viewWidth: 1280,
+    });
+    expect(pastureShot(STABLE_LAYOUT)).toEqual(full);
+    const dist = (pose) =>
+      Math.hypot(pose.position.x - pose.target.x, pose.position.z - pose.target.z);
+    expect(dist(small)).toBeGreaterThan(dist(full));
+  });
 });

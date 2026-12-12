@@ -658,6 +658,43 @@ describe('stable hook with an open screen (STA-016a)', () => {
   });
 });
 
+describe('stablePasture hook (STA-033a)', () => {
+  const entry = {
+    box: 1,
+    appearance: { size: 'horse', coat: 'bay', marking: 'none' },
+    blanket: false,
+  };
+
+  it('puts the horses on the pasture and sets the view, or takes them off', () => {
+    const calls = [];
+    const stable = {
+      setPastureHorses: (entries) => calls.push(['horses', entries]),
+      setPastureView: (on, options) => calls.push(['view', on, options]),
+    };
+    const target = {};
+    installTestHooks({
+      app: fakeApp({ engine: { stable } }),
+      store: { get: () => ({}) },
+      inputMode: {},
+      target,
+    });
+    expect(target.__zhfTest.stablePasture([entry], true)).toBe(true);
+    expect(target.__zhfTest.stablePasture([])).toBe(true);
+    expect(calls).toEqual([
+      ['horses', [entry]],
+      ['view', true, { immediate: true }],
+      ['horses', []],
+      ['view', false, { immediate: true }],
+    ]);
+  });
+
+  it('returns false without a stable scene', () => {
+    const target = {};
+    installTestHooks({ app: fakeApp({}), store: { get: () => ({}) }, inputMode: {}, target });
+    expect(target.__zhfTest.stablePasture([entry], true)).toBe(false);
+  });
+});
+
 describe('spots and test selections of the stable (STA-016b)', () => {
   const baseInfo = (over = {}) => ({
     state: { view: 'close', box: 1, selection: null, held: 'hand', run: null },

@@ -1088,6 +1088,17 @@ describe('details of the fixed parts (STA-025b)', () => {
       }
     });
 
+    it('tints the pieces of the rear wall between the paddock doors like the first piece (STA-033a)', () => {
+      for (const base of ['rearWall.lower', 'rearWall.band']) {
+        const first = woodOf(base)[0].c;
+        for (let i = 1; i <= 8; i += 1) {
+          const piece = woodOf(`${base}.${i}`);
+          expect(piece.length, `${base}.${i}`).toBeGreaterThan(0);
+          for (const q of piece) expect(q.c, `${base}.${i}`).toEqual(first);
+        }
+      }
+    });
+
     it('makes the ceiling 0.48 and the beams 0.19 bright (before the light)', () => {
       expect(woodTint(WOOD_TARGETS.band) * meanLuminance('stable-wood')).toBeCloseTo(
         WOOD_TARGETS.band,

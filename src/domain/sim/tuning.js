@@ -294,6 +294,33 @@ export const TUNING = {
     // the way to the feeding place (R46): guide value, window and the time the horse eats (s); the plan
     // takes its natural length at walking pace, the tests hold it to the window
     feedWalk: { outS: 12, outMinS: 8, outMaxS: 15, eatS: 6 },
+    // the horses on the pasture (R45, STA-033a): how long they graze, look up, walk a few steps and drink;
+    // `moveChance` and `drinkChance` are the shares of the looks that end with a few steps or at the
+    // trough (the rest goes back to the grass); `grazeShareMin` is the share of the time that grazing
+    // takes at least (R45: at least half), which the tests hold the mean to
+    pasture: {
+      grazeS: [12, 30],
+      lookS: [2.5, 6],
+      moveChance: 0.55,
+      drinkChance: 0.2,
+      stepM: [2.5, 6],
+      walkSpeedMps: 0.85,
+      drinkS: [6, 12],
+      grazeShareMin: 0.5,
+      // the way to the trough and away from it (m): the stage east of the trough end, where the horse turns
+      // to walk west to its place along the trough, and how far it walks on in a straight line when it leaves
+      // (as far as its tail needs to clear the trough: it cannot turn on the spot there)
+      drinkStageM: 2.2,
+      drinkLeaveM: 2.8,
+      // the body of a horse for the rules of the walk: a capsule of this half length and radius (m) round
+      // the body centre along the heading; two horses keep `minGapM` between their capsules, a stop
+      // that lasts `stallS` ends the walk
+      bodyHalfLengthM: 1,
+      bodyRadiusM: 0.35,
+      minGapM: 0.5,
+      stallS: 3,
+      arriveM: 0.2,
+    },
     // the wait between putting on the second piece and the start of the lead (s) (R39: about 1)
     leadStartDelayS: 1,
     // a tap into the picture skips the lead only this long after its start (s) (R39: about 1)

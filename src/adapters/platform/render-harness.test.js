@@ -512,3 +512,38 @@ describe('the step of the walk to the feeding place (STA-032b)', () => {
     expect(harnessSearch('?testhooks&harness=stable&step=feedstand-0').startStep).toBeNull();
   });
 });
+
+describe('the pasture step (STA-033a)', () => {
+  it('shows the pasture with all eight horses out, is not part of the tour and can be asked for', () => {
+    expect(stepPlan('pasture-8')).toEqual({
+      box: 8,
+      mode: 'aisle',
+      saddle: null,
+      run: null,
+      roster: null,
+      pasture: true,
+    });
+    expect(HARNESS_STEPS).not.toContain('pasture-8');
+    expect(harnessSearch('?testhooks&harness=stable&step=pasture-8').startStep).toBe('pasture-8');
+    expect(harnessSearch('?testhooks&harness=stable&step=pasture-3').startStep).toBeNull();
+  });
+
+  it('estimates the memory with the horses of the pasture, per level', () => {
+    const ctx = {
+      cssWidth: 1024,
+      cssHeight: 768,
+      devicePixelRatio: 2,
+      pixelRatio: 2,
+      antialias: true,
+    };
+    const boxes = harnessBoxes();
+    for (const level of ['low', 'medium', 'high']) {
+      const pasture = stepEstimateMB({ level, ctx, boxes, focusBox: 8, pasture: true });
+      expect(pasture).toBeGreaterThan(0);
+      const horsesOnly = boxes.filter((b) => b.horse.size === 'horse');
+      expect(
+        stepEstimateMB({ level, ctx, boxes: horsesOnly, focusBox: 8, pasture: true }),
+      ).toBeLessThan(pasture);
+    }
+  });
+});
