@@ -75,6 +75,36 @@ describe('loadAssets', () => {
     expect(late.disposed).toBe(1);
   });
 
+  it('does not count a stall of the page against the time limit (files that arrived while it was stuck)', async () => {
+    const wood = fakeTexture('wood');
+    const arrivals = [];
+    const load = (url, entry) =>
+      entry.id === 'stable-wood'
+        ? Promise.resolve(wood)
+        : new Promise((resolve) => arrivals.push(() => resolve(fakeTexture(entry.id))));
+    const promise = loadAssets({ entries, load, timeoutMs: 8000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    // the page is stuck for 12 s (a shader compile, a long script): the clock goes on, no timer runs
+    vi.setSystemTime(Date.now() + 12000);
+    // the stall ends: the timer of the limit is due first, the files that arrived meanwhile after it
+    await vi.advanceTimersByTimeAsync(250);
+    arrivals.forEach((arrive) => arrive());
+    const result = await promise;
+    expect(result.failed).toEqual([]);
+    expect(Object.keys(result.textures)).toEqual(['stable-wood', 'stable-straw', 'stable-brick']);
+  });
+
+  it('still gives up on files that do not come while the page is responsive', async () => {
+    const load = (url, entry) =>
+      entry.id === 'stable-wood' ? Promise.resolve(fakeTexture('wood')) : new Promise(() => {});
+    const promise = loadAssets({ entries, load, timeoutMs: 8000 });
+    await vi.advanceTimersByTimeAsync(7900);
+    await vi.advanceTimersByTimeAsync(100);
+    const result = await promise;
+    expect(result.failed).toEqual(['stable-straw', 'stable-brick']);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('does not wait for the time limit when everything has arrived', async () => {
     const load = async (url, entry) => fakeTexture(entry.id);
     const result = await loadAssets({ entries, load, timeoutMs: 8000 });
