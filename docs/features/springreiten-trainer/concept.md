@@ -71,6 +71,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 - Keine weiteren Hindernisarten (Mauer, Wassergraben) und kein Gelände außerhalb des Reitplatzes in dieser Version.
   Ausnahme: Der Führweg vor dem Stall ist ein Teil des Stalls und kein Reitgelände; dort wird nur
   geführt, nie geritten (Stall-Regel 38, [Pferdestall](../pferdestall/concept.md)).
+  Ebenso ist der Futterplatz neben dem Führweg ein Teil des Stalls und kein Reitgelände; dort frisst
+  das Pferd, geritten wird nie (Stall-Regel 46, [Pferdestall](../pferdestall/concept.md)).
 - Keine Gamepad-Steuerung in dieser Version.
 - Keine Hochformat-Darstellung auf Touch-Geräten.
 - Keine weiteren Spielbereiche wie Zucht oder Spielwährung; sie werden in eigenen Konzepten geplant.

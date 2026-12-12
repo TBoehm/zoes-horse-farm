@@ -155,6 +155,9 @@ export const SRT_CHECKS = [
     label: 'non-goal: no terrain outside the arena',
     tickets: {
       'STA-028': ['Der Führweg vor dem Stall ist ein Teil des Stalls und kein Reitgelände'],
+      'STA-032b': [
+        'Ebenso ist der Futterplatz neben dem Führweg ein Teil des Stalls und kein Reitgelände; dort frisst das Pferd, geritten wird nie',
+      ],
     },
   },
   {

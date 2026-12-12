@@ -2,7 +2,7 @@
 
 Tickets: [STA-032a](../../features/pferdestall/tasks/STA-032a-web-kraftfutter-wirkung.md)
 (Kraftfutter-Wirkung, hier umgesetzt) und [STA-032b](../../features/pferdestall/tasks/STA-032b-web-futterplatz.md)
-(Futterplatz im Stall, folgt). Konzept Stall, Regeln 46 bis 48 (neu am 2026-12-12) und Teile von 3,
+(Futterplatz im Stall, hier umgesetzt). Konzept Stall, Regeln 46 bis 48 (neu am 2026-12-12) und Teile von 3,
 13, 27, 30 bis 33. Vertrag: Architektur „Welle 10: Futterplatz und Kraftfutter". Dieses Dokument
 legt STA-032a an; STA-032b ergänzt seinen Teil (Weg, Wahl der Sorte, Oberfläche im Stall) im
 Abschnitt „Teil STA-032b".
@@ -132,7 +132,63 @@ setzt es auf `speedFactor`. `TUNING.stable.feedWalk` gehört zu STA-032b.
 
 ## Teil STA-032b
 
-Offen; STA-032b ergänzt hier Weg, Wahl der Sorte, Oberfläche im Stall und die Messung.
+### Ort und Weg
+
+- Der Futterplatz steht auf dem Hof westlich der Gasse (`FEED_STAND` in `layout.js`): ein Trog mit
+  vier Beinen unter einem Dach auf zwei Pfosten, alles Teile des Meshes `stable-outdoor`
+  (`outdoor-plan.js`, Teile `feed.*`). Er ist nicht antippbar und liegt außerhalb von `LEAD_FREE`;
+  der Streifen `feedPath` hält die Zeile vor dem Trog frei. Die Kamera-Sperrscheibe
+  (`YARD_CAMERA.keepOut`) ist klein gehalten, damit der Gang zum Trockenführen und zur Prüf-Route
+  die Kamera unverändert bekommt.
+- Die Portion im Trog ist keine eigene Figur: `buildOutdoorGeometry(level, portion)` tauscht die
+  Geometrie desselben Meshes (zwei Quader in der Farbe der Sorte). Kein neuer Draw Call, kein neues
+  Shader-Programm.
+- `feedWalkPlan(box, size)` (`walk-path.js`) hat dieselben Stücke wie der Gang beim Trockenführen:
+  Halfter und Aufbruch aus der Box, Blende ab Box 2, Gasse entlang, Viertelbogen nach links, hinaus
+  zum Trog, dann ein Halten (`{ hold }`) für das Fressen. `plan.stand = { t0, t1 }` sind Ankunft
+  und Ende des Fressens; danach folgt eine Blende vor die Tür der Box und das Hineinführen.
+  Die Zeiten stehen in `TUNING.stable.feedWalk` (Anhang), nicht im Code der Szene.
+- Am Trog frisst das Pferd mit der Kau-Bewegung der Pflege (`care-motion.js` `startEatRound`,
+  `horse.eatFor(seconds)`): derselbe Mundpunkt wie am Heu der Box, weil der Trog die Maße des
+  Futtertrogs der Box wiederholt. `stable-horses.js` hebt dafür für die Zeit des Fressens die Ruhe
+  des geführten Pferdes auf (`setEating`).
+
+### Ablauf (Fluss und Szene)
+
+- Fluss (`stable-flow.js`): `feedStand` in der Auswahl „Füttern" startet `run: 'feedWalk'`,
+  `feed: 'out'` mit dem Effekt `select` (das Pferd wird das gewählte). Hat das Pferd unverbrauchtes
+  Kraftfutter (`facts.boosted`), gibt es nur den Effekt `feedHas`, keinen Zustandswechsel.
+  `feedArrived` (out → choice), `feedPick { kind }` (choice → eat, nur die drei Sorten, Effekt
+  `concentrate`), `feedEaten` (eat → back); „Zurück" in jeder Phase beendet den Gang (`cancelRun`),
+  `runEnd` schließt die Auswahl.
+- Szene (`sequences.js`): Phasen `out` → `choice` (die Uhr des Plans steht bei `stand.t0`) → `eat`
+  (`choose(kind)`: Portion im Trog, Fressen) → `back` (bei `stand.t1`: Schnauben, Ereignis `eaten`,
+  Rückweg). Abbruch zu jeder Zeit lässt das Pferd ohne Halfter in der Box, die Reiterin geht, die
+  Portion verschwindet.
+- Gegeben ist das Kraftfutter in dem Augenblick, in dem die Sorte angetippt wird (Pflege-Aktion
+  `concentrate` in `stable-service.js`, Reaktion `concentrate` mit Kauen, sonst `alreadyBoosted`).
+  „Zurück" vor dem Tipp lässt das Kraftfutter ungegeben, danach bleibt es gegeben.
+
+### Oberfläche
+
+- `selections/feed.js`: sechster Button „Zum Futterplatz" (Symbol `feedStand`, `data-done`
+  solange `boost`). Am Trog (`state.feed === 'choice'`) ersetzt `sync(state)` die Buttons durch die
+  drei Sorten (Hafer, Müsli, Pellets, Symbole `oats`, `muesli`, `pellets`) und zeigt einen Satz
+  (`stable.feedChoice.hint`) im freien unteren Teil des Streifens. `hudPlan` zeigt den Streifen im
+  Gang nur in dieser Phase.
+- Kraftfutter-Symbol (`ui/boost-icon.js`) neben dem Namen in der Nahansicht, kein Bedürfnis-Symbol.
+- Stall-Tipps: neue Zeile `feedStand` (Tastatur und Touch).
+- Prüf-Seite: Schritt `feedstand-N` (nicht in der Tour); die Seite wählt am Trog selbst Müsli.
+  `debugState().portion` und im Testhaken `feed`, `runPhase`, `portion`.
+- Smoke: `stable-feed-stand.spec.js` (Tablet: ganzer Ablauf, Zurück, Neuladen im Gang, Tipp bei
+  unverbrauchtem Kraftfutter; Smartphone `@variant`: Grenzen und Tipp mit Finger bei 568 × 320).
+
+### Offene Punkte
+
+- Die Optik (Dach, Trog, Farben der Portionen) prüft Zoe am Gerät.
+- Der Satz am Trog steht im freien Teil des Streifens; bei sehr schmalen Streifen (Tablet,
+  80 Pixel Breite) bricht er in mehrere Zeilen um. Geschmacksfrage, nicht blockierend.
+- Keine neuen Geräusche: das Kauen nutzt `chew`.
 
 ## Anhang: Messwerte
 
@@ -143,3 +199,12 @@ Galopp 3,0 → 3,3 m/s². Bogen eines sauberen Sprungs über der Stange 0,25 →
 7,79 → 6,15 bis 8,57; Kreuz 0,45 m: 2,60 bis 7,20 → 2,86 bis 7,92. Mindesttempo zum Selbst-Springen
 Steilsprung 0,8 m: 4,38 → 4,82 m/s. Hufe: größter Weg eines aufgesetzten Hufes gegenüber dem Boden je
 Bild bei 60 fps: 0 mm bis zum erhöhten Höchsttempo (Grenze der Tests 1 mm).
+
+### Messwerte STA-032b
+
+- Gang zum Futterplatz (`feedWalkPlan`): Ankunft am Trog nach 12,3 s (Pferd, Box 1) bis 13,9 s
+  (Pony, Boxen 2 bis 8), Ende des Fressens 6,0 s später, Gesamtdauer 23,1 bis 24,8 s. Grenze der
+  Tests: Ankunft zwischen 8 und 15 s (`TUNING.stable.feedWalk.outMinS`, `outMaxS`).
+- Dreiecke des Hofes (`stable-outdoor`) ohne und mit Portion: niedrig 1634 und 1654 (Grenze 3000),
+  mittel 3684 und 3704 (4500), hoch 5442 und 5462 (7000); vorher 1516, 3566, 5324. Draw Calls und
+  Shader-Programme unverändert.

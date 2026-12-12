@@ -206,7 +206,7 @@ suggestedTool(grooming, strokesPerSpot) -> ToolId | null // erstes nicht fertige
 spotDirt(grooming, spot, strokesPerSpot) -> 0..1          // sichtbarer Schmutz einer Stelle (Mittel über ihre Werkzeuge)
 // care.js – jede Funktion: (horse, …, tuning) -> { horse, reaction, satisfied }
 applyRideNeeds(horse) -> horse            // R14: alle vier offen, Fortschritt weg, Box schmutzig, Extras 0
-feed(horse, food /* 'hay'|'oats'|'carrot'|'apple' */, tuning)
+feed(horse, food /* 'hay'|'treat'|'carrot'|'apple' */, tuning)
 water(horse)
 groomStroke(horse, tool, spot, tuning)    // ein Strich
 groomSpot(horse, tool, spot, tuning)      // Antippen: Stelle für dieses Werkzeug ganz fertig (R23)
@@ -476,7 +476,7 @@ Event = { type: 'back' } | { type: 'arrow', dir: -1 | 1 } | { type: 'enter' } | 
 Effect = { type: 'markHelpSeen' } | { type: 'moveIn', box } | { type: 'select', box }
   | { type: 'leave', to: 'menu' | 'free' | 'course' } | { type: 'cancelRun' }
   | { type: 'tack', item } | { type: 'untack' }                          // ab STA-030
-SELECTION_ITEMS = { feed: ['hay', 'water', 'oats', 'carrot', 'apple'], groom: TOOLS,
+SELECTION_ITEMS = { feed: ['hay', 'water', 'treat', 'carrot', 'apple'], groom: TOOLS,
   box: ['fork', 'straw'], afterRide: ['dryWalk', 'wash', 'blanket'] }
 ```
 
@@ -1855,7 +1855,7 @@ Festlegungen zu Streicheln mit der Hand und Pflege-Rahmen (STA-016b, Mini-Spec
   Hand streichelt der Bildschirm selbst). Ziehen ab einem Button: `deps.pointer.registerDragStart(el,
   item)` mit der Kennung des Items; ein `down` mit `button` sendet sofort `{ type: 'pick', item }`.
 - `stable-pointer.js`: `pickQuery(state, { dragged })` ersetzt `pickFilterFor`: Gasse `box`;
-  Nahansicht ohne Ablauf je `held`: Hand `pet`, Werkzeug `spot` mit `tool`, Heu, Hafer, Karotte, Apfel
+  Nahansicht ohne Ablauf je `held`: Hand `pet`, Werkzeug `spot` mit `tool`, Heu, Leckerli, Karotte, Apfel
   gezogen `mouth`, angetippt `horse`, Wasser `trough`, Mistgabel und Stroh `bedding`; sonst `null`.
   `pointerAction(state, event, hit, { busy })` liefert zusätzlich `{ type: 'pet', point, strokes }`.
 - `care-runner.js`: `run(action, box, point, { outcome })` (`outcome` ersetzt `careFor`, nur der
@@ -2363,7 +2363,7 @@ Konzept-Review Runde 1). Plan und Verträge im Einzelnen: Mini-Spec
   Auswahl `feed`, Symbol, i18n-Schlüssel `stable.item.treat` „Leckerli"/„Treat", Tests); nicht
   gespeichert (nur `extrasGiven` zählt), daher keine Migration. Owner: STA-032b.
 - **Oberfläche:** Button „Zum Futterplatz" in `selections/feed.js` (`done`, solange `boost`), drei
-  Buttons in `ui/screens/stable/feed-choice.js`, Symbol in der Nahansicht (`stable-hud.js`),
+  Buttons in `selections/feed.js` (`sync(state)` zeigt sie nur am Trog), Symbol in der Nahansicht (`stable-hud.js`),
   Symbole in `stable-icons.js`, Texte DE/EN in `i18n/stable.js` bzw. den Texten von Ergebnisanzeige
   und Parcours-Auswahl.
 - **Datei-Ownership:** STA-032a zuerst (domain, application, `tuning.js`, `ride-session.js`,
