@@ -1,6 +1,6 @@
 # Pferdestall (Konzept)
 
-Status: freigegeben (Änderung vom 2026-12-12: Review und Freigabe des Users offen) · Stand: 2026-12-12 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+Status: freigegeben (Änderung vom 2026-12-12 Koppel und Futterplatz: vom User freigegeben am 2026-12-12) · Stand: 2026-12-12 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
 
 Änderungen nach der Freigabe vom 2026-12-05:
 
