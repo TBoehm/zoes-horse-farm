@@ -36,8 +36,12 @@ import {
   dryWalkHasAisleCut,
   dryWalkPlan,
   feedWalkPlan,
+  bringInPlan,
+  bringInStart,
   moveInPlan,
   normalizeAngle,
+  PADDOCK_HOLD_S,
+  turnOutPlan,
   pivotBehind,
   rideLeadHasAisleCut,
   rideLeadPlan,
@@ -936,3 +940,98 @@ describe('the way to the feeding place (STA-032b, rule 46)', () => {
     }
   });
 });
+
+describe.each(SIZES)(
+  'the ways through the paddock door of the %s (STA-033b, rules 42 and 43)',
+  (size) => {
+    const ALL = [1, 2, 3, 4, 5, 6, 7, 8];
+    let verts;
+    beforeAll(() => {
+      verts = objectVertices(makeStableHorse({ size, box: 1 }));
+    });
+
+    function violations(plan, box) {
+      // the view behind the window is a picture plane outside the wall, not a solid
+      const list = obstacles(box).filter((o) => !/boxWindow\.\d+\.outlook/.test(o.name));
+      const bad = [];
+      for (let t = 0; t <= plan.duration + 1e-9; t += 0.05) {
+        if (!outsideVeils(plan, t)) continue;
+        const s = sampleWalk(plan, Math.min(t, plan.duration));
+        const c = Math.cos(s.heading);
+        const sn = Math.sin(s.heading);
+        for (let i = 0; i < verts.length; i += 3) {
+          const p = {
+            x: s.x + verts[i] * c + verts[i + 2] * sn,
+            y: verts[i + 1],
+            z: s.z - verts[i] * sn + verts[i + 2] * c,
+          };
+          for (const o of list) {
+            // the ear tips of the model at rest reach 2.225 m, 2.5 cm over the door (2.2 m); the
+            // horse that walks carries its head lower, so only the upper wall gets this tolerance
+            const inset = o.name === 'rearWall.upper' ? 0.03 : 0.005;
+            if (inside(p, o.min, o.max, inset)) {
+              bad.push(`${o.name} at t ${t.toFixed(2)}`);
+              break;
+            }
+          }
+          if (bad.length > 3) return bad;
+        }
+      }
+      return bad;
+    }
+
+    it.each(ALL)(
+      'turns out of box %i: the door opens first, the way ends in a veil outside',
+      (box) => {
+        const plan = turnOutPlan(box, size);
+        const place = horsePlace(box, size);
+        const start = sampleWalk(plan, 0);
+        expect([start.x, start.z]).toEqual([
+          expect.closeTo(place.x, 9),
+          expect.closeTo(place.z, 9),
+        ]);
+        for (let t = 0; t <= PADDOCK_HOLD_S; t += 0.1) expect(sampleWalk(plan, t).speed).toBe(0);
+        expect(plan.cuts).toHaveLength(1);
+        expect(plan.handover.at).toBeGreaterThan(PADDOCK_HOLD_S);
+        expect(plan.handover.from).toBeLessThan(plan.handover.at);
+        expect(plan.duration).toBeLessThanOrEqual(TUNING.stable.pasture.turnOut.targetS);
+        // the horse turns to the right (towards the back of the box) and faces away from the aisle
+        const before = sampleWalk(plan, plan.handover.from);
+        expect(angleGap(before.heading, Math.PI)).toBeLessThan(1e-6);
+        expect(before.z).toBeLessThan(-3.5 - 0.4);
+        expect(before.x).toBeCloseTo(boxLayout(box).center.x, 6);
+        expect(before.speed).toBeGreaterThan(0.5);
+      },
+    );
+
+    it.each(ALL)('stays out of the walls and decoration when it turns out of box %i', (box) => {
+      expect(violations(turnOutPlan(box, size), box)).toEqual([]);
+    });
+
+    it.each(ALL)('brings in box %i: from outside the door to the place, at rest', (box) => {
+      const plan = bringInPlan(box, size);
+      const place = horsePlace(box, size);
+      const start = sampleWalk(plan, 0);
+      const wait = bringInStart(box, size);
+      expect([start.x, start.z]).toEqual([expect.closeTo(wait.x, 9), expect.closeTo(wait.z, 9)]);
+      expect(plan.cuts).toHaveLength(0);
+      const end = sampleWalk(plan, plan.duration);
+      expect([end.x, end.z]).toEqual([expect.closeTo(place.x, 6), expect.closeTo(place.z, 6)]);
+      expect(angleGap(end.heading, place.heading)).toBeLessThan(1e-6);
+      expect([end.speed, end.turnRate]).toEqual([0, expect.closeTo(0, 9)]);
+      expect(plan.duration + TUNING.stable.pasture.bringIn.walkS).toBeLessThanOrEqual(
+        TUNING.stable.pasture.bringIn.maxS,
+      );
+    });
+
+    it.each(ALL)('stays out of the walls and decoration when it comes into box %i', (box) => {
+      expect(violations(bringInPlan(box, size), box)).toEqual([]);
+    });
+
+    it('waits outside the rear wall with the nose clear of it', () => {
+      const wait = bringInStart(1, size);
+      expect(wait.z + HORSE_EXTENTS[size].max[2]).toBeLessThan(-3.6);
+      expect(wait.h).toBe(0);
+    });
+  },
+);
