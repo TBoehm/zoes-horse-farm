@@ -15,11 +15,15 @@ Betroffene Produkt-Plattformen: web (Tablet zuerst, PC, Handy); der native Port 
 Auslöser: Entscheidung des Users vom 2026-12-12 für Zoe: ein Futterplatz auf dem Hof neben dem
 Führweg; Zoe tippt „Zum Futterplatz", Reiterin und Pferd gehen von selbst hin (wie beim
 Trockenführen, kein Mini-Spiel), Zoe wählt das Kraftfutter, das Pferd frisst und wird zurück in
-seine Box geführt. Regel 46 ist neu, Regeln 4, 6, 10, 18, 36, 37 und 38 sind geändert.
+seine Box geführt. Regel 46 ist neu, Regeln 4, 6, 10, 18, 36, 37 und 38 sind geändert. Nach dem
+Konzept-Review (Runde 1) heißt das Extra „Hafer" künftig „Leckerli" (Hafer gibt es nur noch als
+Kraftfutter), und der Gang zum Futterplatz macht das Pferd zum gewählten Pferd.
 
-Ist (nach STA-032a): Kraftfutter und seine Wirkung gibt es in der Fachlogik; im Stall gibt es
+Ist (nach STA-032a und STA-029): Kraftfutter und seine Wirkung gibt es in der Fachlogik; im Stall gibt es
 keinen Weg dorthin. Hof, Führweg, Reiterin, Halfter, `dryWalkPlan` und `outdoorShot` gibt es
-(STA-028, STA-029).
+(STA-028, STA-029). Das Extra heißt im Code `oats` (`care.js` `EXTRAS`, Auswahl `feed`, Symbol,
+i18n `stable.item.oats` „Hafer"). Die Wellen 8 und 9 sind beim Schreiben nicht in `main`; der
+Koordinator prüft Ist-Stand und Dateinamen nach ihrem Zusammenführen noch einmal.
 
 Technischer Plan: Architektur, Abschnitt „Welle 10: Futterplatz und Kraftfutter"; Mini-Spec
 `STA-032-futterplatz-kraftfutter.md` (aus STA-032a), Abschnitte zu Weg, Ablauf und Oberfläche.
@@ -27,16 +31,19 @@ Technischer Plan: Architektur, Abschnitt „Welle 10: Futterplatz und Kraftfutte
 ## Ziel
 In der Auswahl „Füttern" führt „Zum Futterplatz" das Pferd hinaus zum Futterplatz; dort wählt Zoe
 Hafer, Müsli oder Pellets, das Pferd frisst und kommt zurück in seine Box und hat damit Kraftfutter
-für die nächste Reiteinheit.
+für die nächste Reiteinheit. Das Extra „Hafer" heißt jetzt „Leckerli".
 
 ## Scope
 - In: Futterplatz auf dem Hof (überdachter Trog, im Mesh `stable-outdoor`, `LEAD_FREE` frei);
   Button „Zum Futterplatz" in „Füttern" mit Zustand „erledigt"; Weg `feedWalkPlan` (hin, eine
-  Blende zurück); Wahl der Sorte mit drei Buttons und „Zurück"; Fressen mit Portion im Trog,
+  Blende zurück); der Start macht das Pferd zum gewählten Pferd (`selectedBox`); Wahl der Sorte mit drei Buttons und „Zurück"; Fressen mit Portion im Trog,
   Kauen, Freude; Rückweg; „Zurück"/Esc und Verlust der 3D-Darstellung; Kraftfutter-Symbol in der
   Nahansicht; Grenzen bis 568 × 320; Stall-Tipps; Texte DE/EN; SRT-Nicht-Ziel „Gelände" (Satz zum
-  Futterplatz) mit Eintrag im Prüf-Skript; Schritt `feedstand` der Prüf-Seite.
-- Out: Wirkung beim Reiten und Merkmal der Bestleistung (STA-032a); Koppel (STA-033a); neue
+  Futterplatz) mit Eintrag im Prüf-Skript; Schritt `feedstand` der Prüf-Seite; Umbenennung des
+  Extras `oats` in `treat` „Leckerli"/„Treat" (`care.js`, `stable-flow.js`, Auswahl `feed`,
+  `stable-icons.js`, i18n DE/EN, Tests; kein Spielstand betroffen).
+- Out: Wirkung beim Reiten, Merkmal der Bestleistung und Symbol im Hauptmenü (STA-032a); Koppel
+  (STA-033a bis STA-033c); neue
   Geräusche (Konzept: keine); Messung am Tablet.
 
 ## Design (SSoT)
@@ -45,7 +52,7 @@ Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle, das Konzept (Regel
 
 | Ansicht/Zustand | Sichtbar | Hinweise |
 | --- | --- | --- |
-| Auswahl „Füttern" | bisherige Futter-Buttons und „Zum Futterplatz" (Trog-Symbol) | mindestens 64 × 64 Pixel; mit Haken, solange Kraftfutter unverbraucht |
+| Auswahl „Füttern" | Heu, Wasser, Leckerli, Karotte, Apfel und „Zum Futterplatz" (Trog-Symbol) | mindestens 64 × 64 Pixel; mit Haken, solange Kraftfutter unverbraucht |
 | Gang hin | wie Trockenführen: Reiterin legt Halfter an, führt das Pferd aus Box und Gasse (Blende ab Box 2) hinaus zum Futterplatz; „Zurück" sichtbar | Kamera draußen schräg vorn auf der Seite der Reiterin |
 | Wahl am Futterplatz | Pferd und Reiterin am Trog; drei Buttons Hafer, Müsli, Pellets mit Symbol und Namen, kurzer freundlicher Satz, „Zurück" | ganzes Pferd frei, auch bei 568 × 320 |
 | Fressen | Portion der gewählten Sorte im Trog, Pferd frisst (Kauen), schnaubt, Ohren nach vorn | etwa 6 Sekunden |
@@ -59,8 +66,9 @@ Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle, das Konzept (Regel
       Beleg: offen (Umsetzung).
 - [ ] Die Auswahl „Füttern" zeigt „Zum Futterplatz"; ein Tipp startet den Ablauf: Die Reiterin
       legt das Halfter an und führt das Pferd im Schritt aus der Box durch die Gasse (Blende ab
-      Box 2) hinaus zum Futterplatz (Regeln 18, 38, 46; Nachweis: Automaten-, Wege- und
-      Ablauf-Tests, Smoke stable-feed-stand).
+      Box 2) hinaus zum Futterplatz; mit dem Tipp ist das Pferd das gewählte Pferd, auch nach
+      „Zurück" (Regeln 18, 28, 38, 46; Nachweis: Automaten-, Wege- und Ablauf-Tests, Tests
+      `stable-service`, Smoke stable-feed-stand).
       Beleg: offen (Umsetzung).
 - [ ] Der Weg hin dauert für jede Box und Pferd wie Pony im Schritt mindestens 8 und höchstens
       15 Sekunden (Richtwert 12, Spielwert) (Regel 46; Nachweis: Tuning- und Wege-Tests).
@@ -112,6 +120,12 @@ Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle, das Konzept (Regel
       Shader-Programm); die Prüf-Seite hat den Schritt `feedstand` (Regel 9; Nachweis:
       Budget-Tests, Smoke stable-harness).
       Beleg: offen (Umsetzung).
+- [ ] Das Extra „Hafer" heißt in der Auswahl „Füttern", im Symbol, in Stall-Tipps und Texten
+      „Leckerli" (EN „Treat"); im Code `treat` statt `oats`; „Hafer" erscheint nur noch als Sorte
+      des Kraftfutters; Wirkung und Grenze der Extras bleiben (Regel 18; Nachweis: Tests
+      `care.js`, `stable-flow`, der Auswahl, der Texte und eine Suche ohne Treffer für
+      `stable.item.oats`).
+      Beleg: offen (Umsetzung).
 - [ ] Das SRT-Nicht-Ziel „Gelände" nennt den Futterplatz als Teil des Stalls; das Prüf-Skript
       prüft den Satz (Nachweis: `npm run check:stable-docs` und sein Test).
       Beleg: offen (Umsetzung).
@@ -121,13 +135,15 @@ Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle, das Konzept (Regel
 - Drei Sorten mit gleicher Wirkung; die Sorte wird nicht gespeichert; gegeben mit dem Tipp auf die
   Sorte.
 - Hinweg ohne Überspringen (wie Trockenführen), Rückweg mit genau einer Blende.
+- Nach dem Konzept-Review (Runde 1): Das Extra „Hafer" heißt „Leckerli"; der Gang zum
+  Futterplatz macht das Pferd zum gewählten Pferd.
 
 ## Offene Punkte
-- Konzept, offene Punkte 1 und 4 (Hafer doppelt; Heu vor Kraftfutter in den Tipps).
+- Konzept, „Offene Punkte (Koppel und Futterplatz)" 1 (Heu vor Kraftfutter in den Tipps).
 - Lage und Aussehen des Futterplatzes legt die Mini-Spec fest; die Optik nimmt Zoe am Tablet ab.
 
 ## Links
-- Konzept: [Pferdestall](../concept.md), Regeln 4, 6, 10, 18, 36–38, 46.
+- Konzept: [Pferdestall](../concept.md), Regeln 4, 6, 10, 18, 28, 36–38, 46.
 - Architektur: [Welle 10](../../../specs/pferdestall/architecture.md).
 - Grundlage: [STA-032a](STA-032a-web-kraftfutter-wirkung.md), [STA-029](STA-029-web-trockenfuehren-fuehrweg.md),
   [STA-030](STA-030-web-fertigmachen-zum-reitplatz.md).

@@ -40,10 +40,12 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-029](STA-029-web-trockenfuehren-fuehrweg.md) | Trockenführen auf dem Führweg – eine Runde draußen und zurück in die Box | ready-for-dev | web | p1 | M | 8 | STA-028 |
 | [STA-030](STA-030-web-fertigmachen-zum-reitplatz.md) | Fertigmachen und zum Reitplatz führen – Halfter und Sattel anlegen, Pferd zum Tor führen | ready-for-dev | web | p1 | L | 8 | STA-028, STA-029 |
 | [STA-031](STA-031-web-rundum-ansicht-putzen.md) | Rundum-Ansicht beim Putzen – um das Pferd herumgehen, ehrliche Rückmeldung „sauber" | ready-for-dev | web | p1 | L | 9 | STA-019, STA-024 |
-| [STA-032a](STA-032a-web-kraftfutter-wirkung.md) | Kraftfutter-Wirkung – schneller laufen und höher springen in der nächsten Reiteinheit, Bestleistung mit Merkmal | ready-for-dev | web | p1 | M | 10 | STA-030, STA-031 |
+| [STA-032a](STA-032a-web-kraftfutter-wirkung.md) | Kraftfutter-Wirkung – schneller laufen und sichtbar höher springen in der nächsten Reiteinheit, Hinweis und Merkmal | ready-for-dev | web | p1 | L | 10 | STA-030, STA-031 |
 | [STA-032b](STA-032b-web-futterplatz.md) | Futterplatz – Pferd zum Futterplatz führen, Kraftfutter wählen, fressen, zurück in die Box | ready-for-dev | web | p1 | L | 10 | STA-032a, STA-029, STA-030 |
-| [STA-033a](STA-033a-web-koppel.md) | Koppel – Koppel hinter dem Stall, Paddock-Türen, hinaus und herein von selbst und per Button, Koppel-Ansicht | ready-for-dev | web | p1 | L | 11 | STA-032b, STA-031 |
-| [STA-033b](STA-033b-web-koppel-verhalten.md) | Koppel-Verhalten – dösen, wälzen, sich gegenseitig putzen, spielen und rennen | draft | web | p1 | L | 11 | STA-033a |
+| [STA-033a](STA-033a-web-koppel-szene.md) | Koppel-Szene – Koppel hinter dem Stall, Paddock-Türen, grasende Pferde, Stufen und Budget, Vorversuch Wälzen | ready-for-dev | web | p1 | L | 11 | STA-032b, STA-031 |
+| [STA-033b](STA-033b-web-koppel-orte.md) | Koppel-Orte – hinaus und herein von selbst und per Button, Koppel-Ansicht, Wege durch die Paddock-Tür, Speichern | ready-for-dev | web | p1 | L | 11 | STA-033a |
+| [STA-033c](STA-033c-web-koppel-verhalten.md) | Koppel-Verhalten – dösen, wälzen, sich gegenseitig putzen, spielen und rennen | draft | web | p1 | L | 11 | STA-033b |
+| [STA-034](STA-034-web-messung-koppel.md) | Messung am Tablet – Bildrate mit 8 Pferden auf der Koppel | ready-for-dev | web | p1 | S | 12 | STA-027, STA-033c |
 
 Reihenfolge (Wellen laut Architektur):
 
@@ -64,10 +66,13 @@ Reihenfolge (Wellen laut Architektur):
   STA-028 bis STA-030, weil beide dieselben Dateien ändern; Nummer 8 ist für Führen vergeben).
 - Welle 10: STA-032a → STA-032b (Futterplatz und Kraftfutter; Konzept-Änderung vom 2026-12-12,
   nach Welle 8 und 9).
-- Welle 11: STA-033a → STA-033b (Koppel; nach Welle 10, nicht parallel, weil beide dieselben
-  Dateien ändern; reine Module von STA-033b dürfen früher beginnen). STA-033b ist `draft`, bis der
-  Vorversuch zu Liegen und Wälzen aus STA-033a vorliegt. Die Messung der Koppel am Tablet folgt
-  als eigenes Ticket nach STA-027.
+- Welle 11: STA-033a → STA-033b → STA-033c (Koppel: Szene, Orte und Wege, Verhalten; nach
+  Welle 10, nicht parallel, weil sie dieselben Dateien ändern; reine Module von STA-033c dürfen
+  früher beginnen). STA-033c ist `draft`, bis der Vorversuch zu Liegen und Wälzen aus STA-033a
+  vorliegt.
+- Welle 12: STA-034 (Messung der Koppel am Tablet, nach STA-027 und STA-033c).
+- Die Tickets der Wellen 10 bis 12 beschreiben den Stand nach den Wellen 8 und 9; nach deren
+  Zusammenführen prüft der Koordinator Ist-Stand, Dateinamen und Abhängigkeiten noch einmal.
 - Ohne Welle: STA-026 (Entwurf; wird geplant, sobald ein konkretes Modell feststeht).
 
 Auslieferung (Umplanung 2026-12-06, Entscheidung des Users: Stall-Bildschirm vorziehen):

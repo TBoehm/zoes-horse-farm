@@ -1086,10 +1086,10 @@ gilt der Text der Regeln:
 6. Grasen stillt keinen Hunger und Wälzen macht nicht schmutzig (Regel 45); im echten Stall wäre
    beides so. Eine Änderung würde Regel 14 aufweichen.
 7. Die Bildrate mit 8 Pferden auf der Koppel ist auf dem Tablet nicht gemessen (die Messung am
-    Tablet, STA-027, steht aus). Die Messung mit dem Verfahren von STA-027 ist als STA-034
-    angelegt; bis dahin ist die Bildrate der Koppel ein Ziel (Regel 45).
+   Tablet, STA-027, steht aus). Die Messung mit dem Verfahren von STA-027 ist als STA-034
+   angelegt; bis dahin ist die Bildrate der Koppel ein Ziel (Regel 45).
 8. Lage, Größe und Ausstattung der Koppel und des Futterplatzes stehen als Richtwerte in den Regeln
-    42 und 46; die genaue Lage legt die Mini-Spec fest, Zoe nimmt die Optik am Tablet ab.
+   42 und 46; die genaue Lage legt die Mini-Spec fest, Zoe nimmt die Optik am Tablet ab.
 9. Wetter, Tageszeit und „abends alle Pferde herein" sind nicht geplant.
 
 ## Recherche (Stand 2026-12-10)
@@ -1194,7 +1194,7 @@ der Umsetzung dieses Konzepts angepasst:
 - Nicht-Ziel „weitere Spielbereiche … mehrere eigene Pferde": verweist auf dieses Konzept.
 - Nicht-Ziel „kein Gelände außerhalb des Reitplatzes": Ausnahme für den Führweg vor dem Stall, der
   kein Reitgelände ist (Regel 38 hier); ebenso sind Koppel und Futterplatz Teile des Stalls, auf
-  denen nicht geritten wird (Regeln 42 und 46 hier, STA-032b und STA-033a).
+  denen nicht geritten wird (Regeln 42 und 46 hier, STA-032b und STA-033b).
 - Nicht-Ziel „Keine Pferde mit unterschiedlichen Eigenschaften": Ausnahme für die längenabhängigen
   Abstände des Ponys (Regel 12 hier) und für Kraftfutter: Ein Pferd mit Kraftfutter läuft in seiner
   nächsten Reiteinheit schneller und springt höher, für jedes Pferd gleich und ohne bleibende
@@ -1220,9 +1220,9 @@ der Umsetzung dieses Konzepts angepasst:
   (Regel 47 hier, STA-032a).
 - Regel 44: Speicherung mehrerer Pferde und des Stall-Zustands, auch Ort (Box oder Koppel),
   unverbrauchtes Kraftfutter je Pferd und das Merkmal „mit Kraftfutter" je Bestleistung (Regel 32
-  hier, STA-032a und STA-033a).
+  hier, STA-032a und STA-033b).
 - Regel 48: Fortschritt löschen (Regel 33 hier); das Startpferd steht danach in seiner Box und hat
-  kein Kraftfutter (STA-032a, STA-033a).
+  kein Kraftfutter (STA-032a, STA-033b).
 - Regel 49: Ankündigung erfüllter Einzugs-Bedingungen wie Auszeichnungen (Regel 26 hier).
 - Regel 51: keine Musik im Stall, Stall-Atmosphäre.
 - Regel 53: Menüeintrag „Stall" statt „Mein Pferd", mit Zeichen für anstehende Einzüge (Regel 26

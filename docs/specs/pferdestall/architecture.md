@@ -56,7 +56,7 @@ Entscheidungen stehen in „Entscheidungen" am Ende.
 | Hof mit Führweg, Tor des Reitplatzes | `yard`, `YARD`, `stable-outdoor`, `gate` (ab STA-028) |
 | Fertigmachen, Führen zum Reitplatz (R39) | Ansichten `tackUp`, `leadOut`; Ablauf `rideLead` (ab STA-030) |
 | Futterplatz, Kraftfutter, Wirkung (R46–R48) | `feedStand`, `concentrate` (`'oats' \| 'muesli' \| 'pellets'`), `HorseRecord.boost`, Ablauf `feedWalk`, Ansicht `feedChoice`, `progress.courses[id].boosted` (ab STA-032a/b) |
-| Koppel, Paddock-Tür, Ort, Koppel-Ansicht, Stall-Zeit (R42–R45) | `pasture`, `PASTURE`, `pastureDoor`, `HorseRecord.place: 'box' \| 'pasture'`, Ansicht `pasture`, Abläufe `turnOut`/`bringIn`, `stableTimeS` (ab STA-033a) |
+| Koppel, Paddock-Tür, Ort, Koppel-Ansicht, Stall-Zeit (R42–R45) | `pasture`, `PASTURE`, `pastureDoor`, `HorseRecord.place: 'box' \| 'pasture'`, Ansicht `pasture`, Abläufe `turnOut`/`bringIn`, `stableTimeS` (Szene ab STA-033a, Ort und Abläufe ab STA-033b) |
 | Verhalten auf der Koppel (R45) | `activity: 'graze' \| 'walk' \| 'look' \| 'drink' \| 'doze' \| 'roll' \| 'groom' \| 'play'` (ab STA-033a/033c) |
 
 ## Schichten und neue Module
