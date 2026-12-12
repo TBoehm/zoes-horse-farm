@@ -193,6 +193,7 @@ export function createStableScreen(ctx, params = {}) {
       selectedBox: view.selectedBox,
       pending: files.moveIn.pendingMoveIns(),
       helpSeen: files.help.helpSeen(),
+      boosted: state ? currentHorse()?.boost === true : false,
       ...enteredFacts,
       ...override,
     };
@@ -228,6 +229,7 @@ export function createStableScreen(ctx, params = {}) {
       layout,
       name: horse ? displayName(horse, t(horse.nameKey)) : '',
       open: horse ? presentHorse(horse, availability()).open : [],
+      boost: horse?.boost === true,
     });
     places.show(state.view);
     files.tackUp.sync();
@@ -320,6 +322,11 @@ export function createStableScreen(ctx, params = {}) {
       case 'tack':
       case 'untack':
         files.tackUp.effect(effect);
+        break;
+      case 'concentrate':
+      case 'feedHas':
+        // the feed file gives the portion (care path) and shows it (scene)
+        files.selections.notify({ type: 'feedEffect', effect });
         break;
       default:
         break;
@@ -784,6 +791,7 @@ export function createStableScreen(ctx, params = {}) {
       selection: state.selection,
       held: state.held,
       run: state.run,
+      feed: state.feed,
       mode: state.mode,
       tack: state.tack,
     },

@@ -36,6 +36,15 @@ const REACTIONS = {
   blanketOff: snort(),
   walkStart: silent,
   washStart: silent,
+  // concentrate feed (R46): the horse eats at the trough by itself (no movement from here), the
+  // chewing is heard while it eats; a horse with its portion left only snorts
+  concentrate: {
+    emote: null,
+    sfx: ['chew', 'chew', 'chew', 'chew', 'chew'],
+    sfxAtS: [1, 2, 3, 4, 5],
+    burst: null,
+  },
+  alreadyBoosted: { emote: 'full', sfx: ['snort'], burst: null },
   // the satisfied reaction: ears relaxed and shine; the snort and the raised head of the movement
   content: { emote: 'content', sfx: ['snort', 'whinny'], sfxAtS: [0.4, 1.3], burst: null },
 };

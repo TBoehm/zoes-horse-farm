@@ -637,6 +637,78 @@ describe('the care path with test content (W6 to W9, W13)', () => {
   });
 });
 
+describe('the feeding place (STA-032b)', () => {
+  it('walks out, shows the choice at the trough, gives the portion on a pick and closes the selection', async () => {
+    const { info } = await openRideStable();
+    press('feed');
+    press('feedStand');
+    expect(info().state).toMatchObject({ run: 'feedWalk', feed: 'out', selection: 'feed' });
+    let steps = 0;
+    while (info().state.feed !== 'choice' && steps < 1500) {
+      engine.step(1, 0.1);
+      steps += 1;
+    }
+    expect(info().state.feed).toBe('choice');
+    expect(idsOf(info)).toEqual(expect.arrayContaining(['oats', 'muesli', 'pellets']));
+    expect(info().boxes[0].horse.boost).toBe(false);
+    press('muesli');
+    expect(info().state.feed).toBe('eat');
+    await tick();
+    expect(info().boxes[0].horse.boost).toBe(true);
+    steps = 0;
+    while (info().state.run !== null && steps < 3000) {
+      engine.step(1, 0.1);
+      if (steps % 10 === 0) await tick();
+      steps += 1;
+    }
+    await tick();
+    expect(info().state).toMatchObject({ view: 'close', selection: null, run: null, feed: null });
+  });
+});
+
+describe('the feeding place, ending and repeating (STA-032b)', () => {
+  it('"Back" at the trough ends the walk and leaves the portion not given', async () => {
+    const { info } = await openRideStable();
+    press('feed');
+    press('feedStand');
+    let steps = 0;
+    while (info().state.feed !== 'choice' && steps < 1500) {
+      engine.step(1, 0.1);
+      steps += 1;
+    }
+    press('back');
+    await tick();
+    expect(info().state).toMatchObject({ view: 'close', selection: null, run: null, feed: null });
+    expect(info().boxes[0].horse.boost).toBe(false);
+  });
+
+  it('a horse with a portion shows only a reaction: no walk, a snort', async () => {
+    const { info } = await openRideStable();
+    press('feed');
+    press('feedStand');
+    let steps = 0;
+    while (info().state.feed !== 'choice' && steps < 1500) {
+      engine.step(1, 0.1);
+      steps += 1;
+    }
+    press('oats');
+    steps = 0;
+    while (info().state.run !== null && steps < 3000) {
+      engine.step(1, 0.1);
+      if (steps % 10 === 0) await tick();
+      steps += 1;
+    }
+    await tick();
+    expect(info().boxes[0].horse.boost).toBe(true);
+    press('feed');
+    const before = sounds('snort');
+    press('feedStand');
+    expect(info().state).toMatchObject({ selection: 'feed', run: null, feed: null });
+    engine.stepSeconds(2);
+    expect(sounds('snort')).toBeGreaterThan(before);
+  });
+});
+
 describe('a lost picture with a selection (A1 to A3)', () => {
   const WASH = {
     id: 'wash',

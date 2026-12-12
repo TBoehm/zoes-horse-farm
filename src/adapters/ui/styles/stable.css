@@ -179,6 +179,32 @@
   pointer-events: none;
 }
 
+.stable-name .boost-icon {
+  width: 20px;
+  height: 20px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* STA-032b: the sentence at the trough sits above the strip with the three kinds of feed */
+.stable-feed-hint {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  box-sizing: border-box;
+  max-width: min(100%, 22rem);
+  margin: 0 0 4px;
+  padding: 4px 10px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--c-ink);
+  text-align: center;
+  background: rgba(255, 251, 243, 0.92);
+  border-radius: 10px;
+  pointer-events: none;
+}
+
 .stable-needs {
   position: absolute;
   display: flex;

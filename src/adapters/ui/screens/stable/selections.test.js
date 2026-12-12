@@ -151,6 +151,22 @@ describe('createSelectionsFrame', () => {
     expect(parseFloat(el.style.top)).toBe(Math.round(small.cells[0].y - small.strip.y));
   });
 
+  it('tells the open file every state (sync), a closed one nothing', () => {
+    const frame = make();
+    files.feed.sync = vi.fn();
+    files.groom.sync = vi.fn();
+    const layout = layoutFor(1024, 768);
+    const open = state({ selection: 'feed' });
+    frame.show(open, layout);
+    expect(files.feed.sync).toHaveBeenCalledWith(open);
+    const walking = state({ selection: 'feed', run: 'feedWalk', feed: 'choice' });
+    frame.show(walking, layout);
+    expect(files.feed.sync).toHaveBeenLastCalledWith(walking);
+    expect(files.groom.sync).not.toHaveBeenCalled();
+    frame.show(state(), layout);
+    expect(files.feed.sync).toHaveBeenCalledTimes(2);
+  });
+
   it('a seventh button throws', () => {
     const frame = make({ feed: { buttons: 7 } });
     expect(() => frame.show(state({ selection: 'feed' }), layoutFor(1024, 768))).toThrow(/six|6/i);

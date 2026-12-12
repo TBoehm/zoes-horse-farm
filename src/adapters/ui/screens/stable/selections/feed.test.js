@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SELECTION_ITEMS } from '../../../../../application/stable-flow.js';
 import { EXTRAS } from '../../../../../domain/stable/care.js';
 import { createEmitter } from '../../../../../shared/events.js';
+import { registerAllStrings } from '../../../i18n/index.js';
 import strings from '../../../i18n/stable.js';
+import { setLang } from '../../../i18n.js';
 import { h } from '../../../dom.js';
 import { createButtonRegistry, createButtonSlot } from '../stable-hud.js';
 import { createSelection, feedAction } from './feed.js';
@@ -106,7 +108,9 @@ function setup({ held = 'hand', run = null, selection = 'feed' } = {}) {
   return { file, deps, state, slot, container, gestureBus, pointerBus, dragOffs };
 }
 
-const buttons = (container) => [...container.querySelectorAll('.stable-btn')];
+const allButtons = (container) => [...container.querySelectorAll('.stable-btn')];
+// the five items (the sixth button, the feeding place, has no pressed state)
+const buttons = (container) => allButtons(container).slice(0, ITEMS.length);
 const pressed = (container) =>
   buttons(container)
     .filter((el) => el.getAttribute('aria-pressed') === 'true')
@@ -128,7 +132,7 @@ describe('feed selection', () => {
   it('makes one button per item in order with icon, label key and a drag start', () => {
     const add = vi.spyOn(ctx.slot, 'add');
     ctx.file.open(ctx.slot);
-    expect(add.mock.calls.map(([spec]) => spec.id)).toEqual(ITEMS);
+    expect(add.mock.calls.map(([spec]) => spec.id)).toEqual([...ITEMS, 'feedStand']);
     for (const [spec] of add.mock.calls) {
       expect(spec.icon).toBe(spec.id);
       expect(spec.labelKey).toBe(`stable.item.${spec.id}`);
@@ -320,5 +324,153 @@ describe('feed texts', () => {
       expect(text).not.toContain('!');
       expect(text).not.toMatch(/nicht|kein|schade|traurig|\bnot\b|\bno\b|sad|sorry/i);
     });
+  });
+});
+
+describe('the feeding place (STA-032b)', () => {
+  beforeAll(() => {
+    registerAllStrings();
+    setLang('de');
+  });
+
+  function stand({ boost = false } = {}) {
+    const ctx = setup();
+    const horse = { boost };
+    ctx.deps.horse = () => horse;
+    const handlers = {};
+    let finish;
+    const handle = {
+      done: new Promise((resolve) => (finish = resolve)),
+      onArrive: vi.fn((fn) => (handlers.arrive = fn)),
+      onEaten: vi.fn((fn) => (handlers.eaten = fn)),
+      cancel: vi.fn(),
+      choose: vi.fn(),
+    };
+    ctx.deps.scene.play = vi.fn(() => handle);
+    // the flow of the screen: the start tap makes the walk of a horse without a portion
+    ctx.deps.flow.send = vi.fn((event) => {
+      if (event.type === 'feedStand' && !horse.boost) {
+        ctx.state.run = 'feedWalk';
+        ctx.state.feed = 'out';
+      }
+      if (event.type === 'runEnd') ctx.state.run = null;
+      if (event.type === 'back') ctx.state.run = null;
+    });
+    ctx.file.open(ctx.slot);
+    const standButton = () =>
+      ctx.container.querySelector('[data-id="feedStand"], #feedStand') ??
+      allButtons(ctx.container)[5];
+    return { ...ctx, horse, handlers, handle, finish, standButton };
+  }
+
+  it('has the sixth button with the trough symbol, ticked while a portion is unused', () => {
+    const c = stand();
+    expect(allButtons(c.container)).toHaveLength(6);
+    expect(c.standButton().dataset.done).toBe('false');
+    c.horse.boost = true;
+    c.file.notify({ type: 'reconciled' });
+    expect(c.standButton().dataset.done).toBe('true');
+  });
+
+  it('a tap starts the walk of the scene for the box and listens for arrival and end', () => {
+    const c = stand();
+    c.standButton().click();
+    expect(c.deps.flow.send).toHaveBeenCalledWith({ type: 'feedStand' });
+    expect(c.deps.scene.play).toHaveBeenCalledWith('feedWalk', 1);
+    c.handlers.arrive();
+    expect(c.deps.flow.send).toHaveBeenCalledWith({ type: 'feedArrived' });
+    c.handlers.eaten();
+    expect(c.deps.flow.send).toHaveBeenCalledWith({ type: 'feedEaten' });
+  });
+
+  it('a tap with an unused portion starts no walk and the reaction comes by the effect', () => {
+    const c = stand({ boost: true });
+    c.standButton().click();
+    expect(c.deps.scene.play).not.toHaveBeenCalled();
+    c.file.notify({ type: 'feedEffect', effect: { type: 'feedHas' } });
+    expect(c.deps.care.run).toHaveBeenCalledTimes(1);
+    expect(c.deps.care.run.mock.calls[0][0].type).toBe('concentrate');
+  });
+
+  it('a second tap during the walk does nothing', () => {
+    const c = stand();
+    c.standButton().click();
+    c.standButton().click();
+    expect(c.deps.scene.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the three kinds and a sentence only at the trough, and sends the pick', () => {
+    const c = stand();
+    c.standButton().click();
+    c.file.sync({ ...c.state, feed: 'out' });
+    expect(allButtons(c.container)).toHaveLength(6);
+    expect(c.container.querySelector('.stable-feed-hint')).toBeNull();
+    c.state.feed = 'choice';
+    c.file.sync(c.state);
+    const shown = allButtons(c.container);
+    expect(shown).toHaveLength(3);
+    for (const el of shown) {
+      expect(el.querySelector('.stable-icon')).not.toBeNull();
+      expect(el.textContent.length).toBeGreaterThan(0);
+    }
+    expect(shown.map((el) => el.textContent.replace(/\u00AD/g, ''))).toEqual([
+      strings.de['stable.concentrate.oats'],
+      strings.de['stable.concentrate.muesli'],
+      strings.de['stable.concentrate.pellets'],
+    ]);
+    expect(c.container.querySelector('.stable-feed-hint').textContent).toBe(
+      strings.de['stable.feedChoice.hint'],
+    );
+    shown[1].click();
+    expect(c.deps.flow.send).toHaveBeenCalledWith({ type: 'feedPick', kind: 'muesli' });
+    c.state.feed = 'eat';
+    c.file.sync(c.state);
+    expect(c.container.querySelector('.stable-feed-hint')).toBeNull();
+  });
+
+  it('the effect gives the portion by the care path and shows it in the scene', () => {
+    const c = stand();
+    c.standButton().click();
+    c.file.notify({ type: 'feedEffect', effect: { type: 'concentrate', kind: 'pellets' } });
+    expect(c.deps.care.run).toHaveBeenCalledWith({ type: 'concentrate', kind: 'pellets' }, 1, null);
+    expect(c.handle.choose).toHaveBeenCalledWith('pellets');
+  });
+
+  it('cancelRun ends the walk of the scene', () => {
+    const c = stand();
+    c.standButton().click();
+    c.file.notify({ type: 'cancelRun' });
+    expect(c.handle.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('the end of the walk tells the flow once; a lost picture sends back', async () => {
+    const c = stand();
+    c.standButton().click();
+    c.file.notify({ type: 'lost' });
+    expect(c.deps.flow.send).toHaveBeenCalledWith({ type: 'back' });
+    const d = stand();
+    d.standButton().click();
+    d.finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(d.deps.flow.send).toHaveBeenCalledWith({ type: 'runEnd' });
+  });
+
+  it('a walk that cannot start ends the run again', () => {
+    const c = stand();
+    c.deps.scene.play = vi.fn(() => {
+      throw new Error('no scene');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    c.standButton().click();
+    expect(c.deps.flow.send).toHaveBeenCalledWith({ type: 'runEnd' });
+    error.mockRestore();
+  });
+
+  it('dispose ends a walk that still runs', () => {
+    const c = stand();
+    c.standButton().click();
+    c.file.dispose();
+    expect(c.handle.cancel).toHaveBeenCalled();
   });
 });
