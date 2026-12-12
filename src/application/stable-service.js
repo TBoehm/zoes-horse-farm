@@ -187,6 +187,11 @@ function applyAction(horse, action) {
       return startAftercare(horse, action.type);
     case 'blanket':
       return setBlanket(horse, action.on);
+    case 'concentrate': {
+      const given = giveHorseConcentrate(horse, action.kind);
+      if (given.reaction === null) return null;
+      return { horse: given.record, reaction: given.reaction, satisfied: null };
+    }
     default:
       return null;
   }

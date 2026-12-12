@@ -754,6 +754,27 @@ describe('resetStable (A43-A46, A48)', () => {
 });
 
 describe('concentrate feed (R46, R47)', () => {
+  it('the care action "concentrate" gives the portion and counts nothing as cared for', () => {
+    const open = { hunger: true, thirst: false, sweaty: false, grooming: freshGrooming() };
+    const store = storeWith({ horses: { 2: horseWith(2, { needs: open }) }, caredCount: 1 });
+    const out = careFor(store, 2, { type: 'concentrate', kind: 'pellets' });
+    expect(out).toMatchObject({ reaction: 'concentrate', satisfied: null, cared: false });
+    expect(store.data.stable.horses[2]).toMatchObject({ boost: true, needs: open });
+    expect(store.data.stable.caredCount).toBe(1);
+    expect(careFor(store, 2, { type: 'concentrate', kind: 'oats' }).reaction).toBe(
+      'alreadyBoosted',
+    );
+  });
+
+  it('the care action "concentrate" ignores an unknown kind and a free box', () => {
+    const store = storeWith({ horses: { 2: horseWith(2) } });
+    const seen = changesOf(store);
+    expect(careFor(store, 2, { type: 'concentrate', kind: 'carrot' }).reaction).toBeNull();
+    expect(careFor(store, 5, { type: 'concentrate', kind: 'oats' }).reaction).toBeNull();
+    expect(store.data.stable.horses[2].boost).toBe(false);
+    expect(seen).toHaveLength(0);
+  });
+
   it('the view and the selected horse report the unused portion', () => {
     const store = storeWith({ horses: { 2: horseWith(2, { boost: true }) }, selectedBox: 2 });
     expect(horseView(store, 2).boost).toBe(true);

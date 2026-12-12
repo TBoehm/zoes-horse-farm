@@ -2,6 +2,7 @@
 // run, appearance editor, the ride choice and the way to the ride (getting ready, leading out). Every function returns { state, effects } and never
 // mutates its input; the screen executes the effects (see docs/specs/pferdestall/architecture.md).
 import { BOX_COUNT, neighbourBox } from '../domain/stable/boxes.js';
+import { CONCENTRATES } from '../domain/stable/feed.js';
 import { TOOLS } from '../domain/stable/grooming.js';
 
 /** Items that can be picked per selection (rules 6, 18, 19, 21, 22). */
@@ -23,7 +24,8 @@ export const TACK_ITEMS = Object.freeze(['halter', 'saddle']);
  *   queue: Step[],
  *   selection: null|'feed'|'groom'|'box'|'afterRide',
  *   held: string,
- *   run: null|'dryWalk'|'wash'|'rideLead',
+ *   run: null|'dryWalk'|'wash'|'feedWalk'|'rideLead',
+ *   feed: null|'out'|'choice'|'eat'|'back',
  *   mode: null|'free'|'course',
  *   tack: null|{ halter: boolean, saddle: boolean },
  *   editorMode: 'edit'|'afterMoveIn',
@@ -32,8 +34,10 @@ export const TACK_ITEMS = Object.freeze(['halter', 'saddle']);
  * @typedef {{ type: string, [key: string]: unknown }} Event
  * @typedef {{ type: 'markHelpSeen' } | { type: 'moveIn', box: number } | { type: 'select', box: number }
  *   | { type: 'leave', to: 'menu'|'free'|'course' } | { type: 'cancelRun' }
- *   | { type: 'tack', item: 'halter'|'saddle' } | { type: 'untack' }} Effect
- * @typedef {{ occupied: number[], selectedBox: number, pending: number[], helpSeen: boolean }} Facts
+ *   | { type: 'tack', item: 'halter'|'saddle' } | { type: 'untack' }
+ *   | { type: 'concentrate', kind: string } | { type: 'feedHas' }} Effect
+ * @typedef {{ occupied: number[], selectedBox: number, pending: number[], helpSeen: boolean,
+ *   boosted?: boolean }} Facts `boosted`: the horse of the box has concentrate feed that is not used up
  */
 
 const RUN_KINDS = ['dryWalk', 'wash'];
@@ -46,6 +50,7 @@ const flowState = (view, box, extra = {}) => ({
   selection: null,
   held: 'hand',
   run: null,
+  feed: null,
   mode: null,
   tack: null,
   editorMode: 'edit',
@@ -125,16 +130,52 @@ function reduceAisle(state, event, facts) {
   }
 }
 
+/**
+ * The walk to the feeding place (rule 46): out → the choice of the feed at the trough → eating → back;
+ * "Back" ends it at any moment. The concentrate feed is given with the tap on a kind (effect
+ * `concentrate`), not before.
+ */
+function reduceFeedWalk(state, event) {
+  switch (event.type) {
+    case 'feedArrived':
+      return state.feed === 'out' ? same({ ...state, feed: 'choice' }) : same(state);
+    case 'feedPick':
+      if (state.feed !== 'choice' || !CONCENTRATES.includes(event.kind)) return same(state);
+      return {
+        state: { ...state, feed: 'eat' },
+        effects: [{ type: 'concentrate', kind: event.kind }],
+      };
+    case 'feedEaten':
+      return state.feed === 'eat' ? same({ ...state, feed: 'back' }) : same(state);
+    default:
+      return same(state);
+  }
+}
+
 function reduceRun(state, event) {
   if (event.type === 'back') {
     return { state: flowState('close', state.box), effects: [{ type: 'cancelRun' }] };
   }
   if (event.type === 'runEnd') return same(flowState('close', state.box));
+  if (state.run === 'feedWalk') return reduceFeedWalk(state, event);
   return same(state);
 }
 
-function reduceSelection(state, event) {
+/**
+ * "To the feeding place" (rule 46): the horse becomes the chosen one and the walk starts; a horse
+ * with concentrate feed left only shows that it has had its portion (no walk, nothing changes).
+ */
+function startFeedWalk(state, facts) {
+  if (facts.boosted === true) return { state, effects: [{ type: 'feedHas' }] };
+  return {
+    state: { ...state, run: 'feedWalk', feed: 'out' },
+    effects: [{ type: 'select', box: state.box }],
+  };
+}
+
+function reduceSelection(state, event, facts) {
   if (event.type === 'back') return same(flowState('close', state.box));
+  if (state.selection === 'feed' && event.type === 'feedStand') return startFeedWalk(state, facts);
   if (state.selection === 'afterRide') {
     if (event.type === 'runStart' && RUN_KINDS.includes(event.kind)) {
       return same({ ...state, run: event.kind });
@@ -153,7 +194,7 @@ function reduceSelection(state, event) {
 
 function reduceClose(state, event, facts) {
   if (state.run !== null) return reduceRun(state, event);
-  if (state.selection !== null) return reduceSelection(state, event);
+  if (state.selection !== null) return reduceSelection(state, event, facts);
   switch (event.type) {
     case 'back': {
       if (facts.pending.length === 0) return same(flowState('aisle', state.box));

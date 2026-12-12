@@ -47,6 +47,7 @@ const normal = (view, box, extra = {}) => ({
   selection: null,
   held: 'hand',
   run: null,
+  feed: null,
   mode: null,
   tack: null,
   editorMode: 'edit',
@@ -817,6 +818,119 @@ describe('move-in during a visit', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
+// The way to the feeding place (STA-032b, rule 46).
+
+describe('the way to the feeding place', () => {
+  const f = facts();
+  const inFeed = (...events) =>
+    play(
+      play(enterStable({ entry: 'toStable' }, f), f, ev('enter')),
+      f,
+      ev('open', { selection: 'feed' }),
+      ...events,
+    );
+
+  it('starts the walk with the horse as the chosen one', () => {
+    const r = inFeed(ev('feedStand'));
+    expect(r.state).toMatchObject({
+      view: 'close',
+      selection: 'feed',
+      run: 'feedWalk',
+      feed: 'out',
+    });
+    expect(r.effects).toEqual([{ type: 'select', box: r.state.box }]);
+  });
+
+  it('only shows a reaction while a portion is unused: no walk, nothing changes', () => {
+    const boosted = facts({ boosted: true });
+    const start = play(
+      play(enterStable({ entry: 'toStable' }, boosted), boosted, ev('enter')),
+      boosted,
+      ev('open', { selection: 'feed' }),
+    );
+    const r = reduceStable(deepFreeze(start.state), ev('feedStand'), boosted);
+    expect(r.state).toBe(start.state);
+    expect(r.effects).toEqual([{ type: 'feedHas' }]);
+  });
+
+  it('leads out, to the choice, to eating and back in this order only', () => {
+    const r = inFeed(ev('feedStand'), ev('feedArrived'));
+    expect(r.state.feed).toBe('choice');
+    const eat = reduceStable(deepFreeze(r.state), ev('feedPick', { kind: 'muesli' }), f);
+    expect(eat.state.feed).toBe('eat');
+    expect(eat.effects).toEqual([{ type: 'concentrate', kind: 'muesli' }]);
+    const back = reduceStable(deepFreeze(eat.state), ev('feedEaten'), f);
+    expect(back.state.feed).toBe('back');
+    const end = reduceStable(deepFreeze(back.state), ev('runEnd'), f);
+    expect(end.state).toMatchObject({ view: 'close', selection: null, run: null, feed: null });
+  });
+
+  it('gives the concentrate only for the three kinds and only at the trough', () => {
+    const out = inFeed(ev('feedStand')).state;
+    expect(reduceStable(deepFreeze(out), ev('feedPick', { kind: 'oats' }), f).effects).toEqual([]);
+    const choice = reduceStable(deepFreeze(out), ev('feedArrived'), f).state;
+    for (const kind of ['bogus', undefined, 5, 'hay']) {
+      const r = reduceStable(deepFreeze(choice), ev('feedPick', { kind }), f);
+      expect(r.state).toBe(choice);
+      expect(r.effects).toEqual([]);
+    }
+    for (const kind of ['oats', 'muesli', 'pellets']) {
+      expect(reduceStable(deepFreeze(choice), ev('feedPick', { kind }), f).effects).toEqual([
+        { type: 'concentrate', kind },
+      ]);
+    }
+  });
+
+  it('a second pick does not give a second portion', () => {
+    const eat = inFeed(ev('feedStand'), ev('feedArrived'), ev('feedPick', { kind: 'oats' }));
+    const r = reduceStable(deepFreeze(eat.state), ev('feedPick', { kind: 'muesli' }), f);
+    expect(r.effects).toEqual([]);
+  });
+
+  it('back ends the walk in every phase: selection closed, run cancelled', () => {
+    const phases = [
+      [],
+      [ev('feedArrived')],
+      [ev('feedArrived'), ev('feedPick', { kind: 'pellets' })],
+      [ev('feedArrived'), ev('feedPick', { kind: 'pellets' }), ev('feedEaten')],
+    ];
+    for (const more of phases) {
+      const r = inFeed(ev('feedStand'), ...more, ev('back'));
+      expect(r.state).toMatchObject({ view: 'close', selection: null, run: null, feed: null });
+      expect(r.effects).toEqual([{ type: 'cancelRun' }]);
+    }
+  });
+
+  it('events of the other buttons do nothing during the walk', () => {
+    const state = inFeed(ev('feedStand')).state;
+    for (const event of [
+      ev('pick', { item: 'hay' }),
+      ev('open', { selection: 'groom' }),
+      ev('feedStand'),
+      ev('runStart', { kind: 'wash' }),
+      ev('arrow', { dir: 1 }),
+    ]) {
+      const r = reduceStable(deepFreeze(state), event, f);
+      expect(r.state).toBe(state);
+      expect(r.effects).toEqual([]);
+    }
+  });
+
+  it('the feeding place is only in the feed selection', () => {
+    for (const selection of ['groom', 'box']) {
+      const start = play(
+        play(enterStable({ entry: 'toStable' }, f), f, ev('enter')),
+        f,
+        ev('open', { selection }),
+      );
+      const r = reduceStable(deepFreeze(start.state), ev('feedStand'), f);
+      expect(r.state).toBe(start.state);
+      expect(r.effects).toEqual([]);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
 // Guard: every no-op cell of the transition table.
 
 const EVENT_TYPES = [
@@ -838,6 +952,10 @@ const EVENT_TYPES = [
   'place',
   'leadStart',
   'skip',
+  'feedStand',
+  'feedArrived',
+  'feedPick',
+  'feedEaten',
 ];
 
 const exampleEvents = (f, ownBox) => {
@@ -873,6 +991,11 @@ const exampleEvents = (f, ownBox) => {
     ev('pick', { item: 'saddle' }),
     ev('leadStart'),
     ev('skip'),
+    ev('feedStand'),
+    ev('feedArrived'),
+    ev('feedPick', { kind: 'oats' }),
+    ev('feedPick', { kind: 'bogus' }),
+    ev('feedEaten'),
     ev('nonsense'),
     deepFreeze({}),
   ];
@@ -909,12 +1032,28 @@ describe('inert cells', () => {
       normal('close', 3),
       ['back', 'arrow', 'open', 'openEditor', 'openRide', 'helpOpen'],
     ],
-    'close with feed': [normal('close', 3, { selection: 'feed' }), ['back', 'pick']],
+    'close with feed': [normal('close', 3, { selection: 'feed' }), ['back', 'pick', 'feedStand']],
     'close with groom': [normal('close', 3, { selection: 'groom' }), ['back', 'pick']],
     'close with box': [normal('close', 3, { selection: 'box', held: 'fork' }), ['back', 'pick']],
     'close with afterRide': [normal('close', 3, { selection: 'afterRide' }), ['back', 'runStart']],
     'close with run': [
       normal('close', 3, { selection: 'afterRide', run: 'wash' }),
+      ['back', 'runEnd'],
+    ],
+    'feed walk out': [
+      normal('close', 3, { selection: 'feed', run: 'feedWalk', feed: 'out' }),
+      ['back', 'runEnd', 'feedArrived'],
+    ],
+    'feed walk choice': [
+      normal('close', 3, { selection: 'feed', run: 'feedWalk', feed: 'choice' }),
+      ['back', 'runEnd', 'feedPick'],
+    ],
+    'feed walk eat': [
+      normal('close', 3, { selection: 'feed', run: 'feedWalk', feed: 'eat' }),
+      ['back', 'runEnd', 'feedEaten'],
+    ],
+    'feed walk back': [
+      normal('close', 3, { selection: 'feed', run: 'feedWalk', feed: 'back' }),
       ['back', 'runEnd'],
     ],
     rideChoice: [normal('rideChoice', 3), ['back', 'ride']],
@@ -979,6 +1118,7 @@ describe('random walk', () => {
     'tack',
     'editorMode',
     'helpReturn',
+    'feed',
   ].sort();
 
   function randomEvent(rng, view) {
@@ -1015,6 +1155,8 @@ describe('random walk', () => {
         return { type, mode: pickOf(['free', 'course', 'bogus']) };
       case 'runStart':
         return { type, kind: pickOf(['dryWalk', 'wash', 'blanket', 'bogus']) };
+      case 'feedPick':
+        return { type, kind: pickOf(['oats', 'muesli', 'pellets', 'bogus', undefined]) };
       default:
         return { type };
     }
@@ -1066,9 +1208,11 @@ describe('random walk', () => {
           expect([null, 'rideLead']).toContain(state.run);
           if (state.run !== null) seen.lead = true;
         } else if (state.run !== null) {
-          expect(state.selection).toBe('afterRide');
+          expect(state.selection).toBe(state.run === 'feedWalk' ? 'feed' : 'afterRide');
           seen.run = true;
         }
+        // the feeding place phase exists exactly during its walk
+        expect(state.feed !== null).toBe(state.run === 'feedWalk');
         // I3b: mode and tack only while getting ready or leading out
         if (state.view === 'tackUp' || state.view === 'leadOut') {
           expect(['free', 'course']).toContain(state.mode);
