@@ -537,7 +537,7 @@
 }
 
 /* suggested: a triangle mark at the top middle and a double outline (never dashed: that is the
-   greyed-out look); done: a round tick mark at the top right; the triangle and the tick lie inside the button, the
+   greyed-out look); done: a round tick mark at the top right (in the strips of Pflegen and Füttern); the triangle and the tick lie inside the button, the
    double outline sits just outside it */
 .stable-slot-strip[data-selection='groom'] > .stable-btn[data-suggested='true'] {
   outline: 4px double var(--c-brand);

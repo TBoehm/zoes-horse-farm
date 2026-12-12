@@ -589,6 +589,7 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
       const collisions = [];
       // the last second of the way: the head already comes over the rim, as the pose at the manger does
       const APPROACH_S = 1;
+      const headFrom = Math.max(...rim.map(([, lz]) => lz)) - 0.5;
       const plans = ALL_BOXES.flatMap((box) => [
         ['dry', box, dryWalkPlan(box, size)],
         ['feed', box, feedWalkPlan(box, size)],
@@ -602,12 +603,14 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
           const points = rim.map(([lx, lz]) => ({
             x: s.x + lx * Math.cos(s.heading) + lz * Math.sin(s.heading),
             z: s.z - lx * Math.sin(s.heading) + lz * Math.cos(s.heading),
+            // only the front row of the hull (the head) may reach over the rim of the trough
+            head: lz > headFrom,
           }));
           points.push({ ...leaderPlace(s, size), r: 0.3 });
           for (const point of points) {
             if (point.x > -0.2) continue; // in the entrance and the aisle: the tests of the stable
             for (const part of solids) {
-              if (eating && /^feed\.trough/.test(part.name)) continue;
+              if (eating && point.head && /^feed\.trough/.test(part.name)) continue;
               if (hits(part, point)) {
                 collisions.push(`${kind} box ${box} t ${t.toFixed(1)} ${part.name}`);
               }
