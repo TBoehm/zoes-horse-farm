@@ -1,7 +1,7 @@
 ---
 id: STA-032a
 title: Kraftfutter-Wirkung – schneller laufen und sichtbar höher springen in der nächsten Reiteinheit, Hinweis und Merkmal
-status: ready-for-dev
+status: in-review
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -69,108 +69,108 @@ die Architektur.
 | Parcours-Auswahl | neben dem Pferdenamen der Bestleistung das Kraftfutter-Symbol, wenn sie mit Kraftfutter geritten wurde | Symbol mit Beschriftung für Bedienhilfen |
 
 ## Akzeptanzkriterien
-- [ ] Jedes Pferd hat ein gespeichertes Feld „unverbrauchtes Kraftfutter"; Startpferd (übernommen
+- [x] Jedes Pferd hat ein gespeichertes Feld „unverbrauchtes Kraftfutter"; Startpferd (übernommen
       oder neu), neue Pferde und ein unlesbarer Wert beginnen ohne Kraftfutter; „Fortschritt
       löschen" entfernt es (Regeln 3, 27, 32, 33; Nachweis: Tests von `horse-record`,
       `stable-schema`, `progress-service`).
-      Beleg: offen (Umsetzung).
-- [ ] Kraftfutter geben setzt das Feld und speichert sofort; hat das Pferd schon eines, ändert sich
+      Beleg: `horse-record.test.js`, `roster.test.js`, `stable-schema.test.js`, `progress-service.test.js`.
+- [x] Kraftfutter geben setzt das Feld und speichert sofort; hat das Pferd schon eines, ändert sich
       nichts und die Reaktion „hat seine Portion schon" kommt zurück; es ändert kein Bedürfnis,
       nicht die Extras, nicht den Versorgt-Zähler (Regeln 46, 47; Nachweis: Tests `feed.js`,
       `stable-service`).
-      Beleg: offen (Umsetzung).
-- [ ] Zu Beginn einer Reiteinheit mit dem Pferd ist das Kraftfutter verbraucht und gespeichert;
+      Beleg: `feed.test.js`, `stable-service.test.js` (`giveConcentrate`).
+- [x] Zu Beginn einer Reiteinheit mit dem Pferd ist das Kraftfutter verbraucht und gespeichert;
       die Reiteinheit meldet `boosted` bis zu ihrem Ende, auch über „Nochmal", „Nächster Parcours"
       und „Zur Auswahl"; ohne Reiten verfällt nichts; ein anderes Pferd zu reiten verbraucht es
       nicht (Regel 47, Entscheidung des Users; Nachweis: Tests `riding-unit`, `ride-session`).
-      Beleg: offen (Umsetzung).
-- [ ] Über „Parcours" und „Freier Modus" im Hauptmenü wirkt das Kraftfutter genauso und wird zu
+      Beleg: `riding-unit.test.js` (Verbrauch zu Beginn, gespeichert), `ride-session.test.js`.
+- [x] Über „Parcours" und „Freier Modus" im Hauptmenü wirkt das Kraftfutter genauso und wird zu
       Beginn verbraucht (Regeln 30, 47; Nachweis: Tests `riding-unit` für den Start aus dem
       Hauptmenü; kein eigener Smoke).
-      Beleg: offen (Umsetzung).
-- [ ] Wird die App in einer Reiteinheit mit Kraftfutter geschlossen, ist es beim nächsten Öffnen
+      Beleg: `riding-unit.test.js` (Hauptmenü beendet die Reiteinheit, Auswahl und Vorstart nicht), `ride-session.test.js`, `course-mode.test.js`.
+- [x] Wird die App in einer Reiteinheit mit Kraftfutter geschlossen, ist es beim nächsten Öffnen
       verbraucht; wird sie vor dem Reiten geschlossen, ist es noch da (Regel 47, Grenzfälle;
       Nachweis: Tests `riding-unit` mit gespeichertem Zustand und neuem Dienst; Smoke stable-ride
       mit Neuladen, weil nur er das echte Speichern im Browser zeigt).
-      Beleg: offen (Umsetzung).
-- [ ] Mit Kraftfutter sind mittleres und höchstes Trab- und Galopp-Tempo und die Beschleunigung
+      Beleg: `riding-unit.test.js` (Neuladen), Smoke `stable-ride.spec.js` (Neuladen im Browser).
+- [x] Mit Kraftfutter sind mittleres und höchstes Trab- und Galopp-Tempo und die Beschleunigung
       um den Spielwert erhöht (Richtwert +10 %, Tuning-Test hält ihn zwischen +5 und +15 %); die
       Grenzen der Gangarten, Wendigkeit, Rückwärtsrichten und Stopp am Zaun sind unverändert
       (Regel 47; Nachweis: Tests `boost-tuning`, `tuning`, `movement`).
-      Beleg: offen (Umsetzung).
-- [ ] Formel Tempo-Band: Für jedes Hindernis-Element der Parcours-Daten (jede Art und Höhe) gilt
+      Beleg: `boost-tuning.test.js`, `movement.test.js`, `riding-sim.test.js`.
+- [x] Formel Tempo-Band: Für jedes Hindernis-Element der Parcours-Daten (jede Art und Höhe) gilt
       `speedBand(el, tuningForBoost(t)) = speedFactor × speedBand(el, t)` für Unter- und
       Obergrenze, ebenso für das Mindesttempo zum Selbst-Springen; für Pferd und Pony (SRT-Regel
       18, Regel 47, Entscheidung des Users A1; Nachweis: Test `jump` über alle Elemente der
       Parcours-Daten, Test `boost-tuning`).
-      Beleg: offen (Umsetzung).
-- [ ] Formel erlaubte Zeit: `allowedTime` jedes Parcours ergibt mit und ohne Kraftfutter
+      Beleg: `boost-tuning.test.js` (alle Elemente aller Parcours), `jump.test.js` (Skala).
+- [x] Formel erlaubte Zeit: `allowedTime` jedes Parcours ergibt mit und ohne Kraftfutter
       dieselbe Zahl; `referenceSpeed` liest nie die Spielwerte der Reiteinheit (Regel 47,
       SRT-Regel 34; Nachweis: Test `scoring` über alle Parcours, Test `course-mode` mit
       `boosted`).
-      Beleg: offen (Umsetzung).
-- [ ] Risiko, Absprungzone und Verweigerung ergeben für denselben Anreit-Zustand relativ zum
+      Beleg: `boost-tuning.test.js`, `scoring.test.js`.
+- [x] Risiko, Absprungzone und Verweigerung ergeben für denselben Anreit-Zustand relativ zum
       (skalierten) Band dasselbe Ergebnis: gleicher Anteil des Tempos am Band, gleicher Abstand zur
       Zone, gleiche Richtung → gleiches Abwurfrisiko, gleiche Zone, gleiche Verweigerung, mit und
       ohne Kraftfutter; Fehlerpunkte und Sterne sind unverändert; `jump.zone`, `jump.risk`,
       `refusal` sind dasselbe Objekt (Regel 47, SRT-Regeln 18 bis 23; Nachweis: Tests `jump`,
       `boost-tuning`, `riding-sim` mit festem Zufall).
-      Beleg: offen (Umsetzung).
-- [ ] Mit Kraftfutter fliegt das Pferd bei jedem sauberen Sprung und beim Hopser um den Spielwert
+      Beleg: `boost-tuning.test.js`, `riding-sim.test.js` (siehe Offene Punkte zur Abweichung beim Risiko außerhalb des Bands).
+- [x] Mit Kraftfutter fliegt das Pferd bei jedem sauberen Sprung und beim Hopser um den Spielwert
       höher (Richtwert 0,18 m, Tuning-Test 0,15 bis 0,20 m); das ist nur sichtbar, das
       Abwurfrisiko bleibt; bei einem Abwurf berührt es die Stange wie bisher (Regel 47,
       Entscheidung des Users, SRT-Regel 23; Nachweis: Tests `riding-sim`, `jump`).
-      Beleg: offen (Umsetzung).
-- [ ] Die Gangarten passen bis zum erhöhten Höchsttempo (`canterMax × speedFactor`, Pferd und
+      Beleg: `boost-tuning.test.js`, `riding-sim.test.js` (höherer Bogen, Abwurf wie bisher, Hopser).
+- [x] Die Gangarten passen bis zum erhöhten Höchsttempo (`canterMax × speedFactor`, Pferd und
       Pony) zum Tempo: die Hufe rutschen in der Stützphase nicht (Weg des Hufes am Boden innerhalb
       der bestehenden Toleranz der Gangart-Tests) (Regel 47, SRT-Regel 24; Nachweis: Tests
       `gaits` mit den Spielwerten der Reiteinheit).
-      Beleg: offen (Umsetzung).
-- [ ] Pferd und Pony bekommen dieselbe Wirkung; die längenabhängigen Abstände des Ponys bleiben
+      Beleg: `boost-gaits.test.js` (kein Rutschen bis zum erhöhten Höchsttempo; `gaits.js` bleibt unverändert, siehe Offene Punkte).
+- [x] Pferd und Pony bekommen dieselbe Wirkung; die längenabhängigen Abstände des Ponys bleiben
       (`tuningForBoost(tuningForSize('pony'))`) (Regeln 12, 13, 47; Nachweis: Tests
       `boost-tuning`, `size-tuning`).
-      Beleg: offen (Umsetzung).
-- [ ] Beim Betreten des Reitplatzes (Vorstart bzw. freier Modus) mit `boosted` erscheint einmal die
+      Beleg: `boost-tuning.test.js`, `riding-sim.test.js`, `boost-gaits.test.js` (Pferd und Pony).
+- [x] Beim Betreten des Reitplatzes (Vorstart bzw. freier Modus) mit `boosted` erscheint einmal die
       Einblendung „<Name> ist heute voller Schwung!" ohne Unterbrechung; ohne Kraftfutter nicht;
       nach „Nochmal" innerhalb der Reiteinheit nicht erneut (Regel 47, Entscheidung des Users;
       Nachweis: Tests des Ritt-Bildschirms mit jsdom und der Texte DE/EN).
-      Beleg: offen (Umsetzung).
-- [ ] Solange die Reiteinheit `boosted` ist, zeigt die Anzeige während des Reitens (Vorstart, Ritt,
+      Beleg: `ride-screen.test.js`, `announce-toast.test.js`, `i18n/stable.test.js`, `riding-unit.test.js` (`takeAnnouncement`), Smoke `stable-ride.spec.js`.
+- [x] Solange die Reiteinheit `boosted` ist, zeigt die Anzeige während des Reitens (Vorstart, Ritt,
       freier Modus) ein kleines Kraftfutter-Symbol mit dem Pferdenamen und einer Beschriftung für
       Bedienhilfen; Zeit, erlaubte Zeit, Fehler und nächstes Hindernis bleiben wie bisher
       (SRT-Regel 34, Regel 47; Nachweis: Tests der Anzeige mit jsdom; Smoke stable-ride prüft nur,
       dass das Symbol im echten Layout nichts überdeckt, Tablet und PC).
-      Beleg: offen (Umsetzung).
-- [ ] Das Hauptmenü zeigt neben dem Namen des gewählten Pferdes das Kraftfutter-Symbol, solange
+      Beleg: `ride-screen.test.js`, `boost-icon.test.js`, Smoke `stable-ride.spec.js` (Lage zum Hinweis-Text).
+- [x] Das Hauptmenü zeigt neben dem Namen des gewählten Pferdes das Kraftfutter-Symbol, solange
       es ein unverbrauchtes Kraftfutter hat; nach Beginn der Reiteinheit nicht mehr (Regeln 30,
       46; Nachweis: Tests des Hauptmenüs mit jsdom und von `stable-service`).
-      Beleg: offen (Umsetzung).
-- [ ] Ein beendeter Parcours-Ritt mit Kraftfutter zählt für Sterne, Freischaltung, Bestleistung,
+      Beleg: `greeting.test.js`, Smoke `stable-ride.spec.js`.
+- [x] Ein beendeter Parcours-Ritt mit Kraftfutter zählt für Sterne, Freischaltung, Bestleistung,
       Auszeichnungen, Zähler und Einzugs-Bedingungen wie jeder andere (Regel 48; Nachweis: Tests
       `progress-service`, `ride-session`).
-      Beleg: offen (Umsetzung).
-- [ ] Die Bestleistung merkt sich `boosted`; eine bessere Bestleistung ersetzt sie mit ihrem
+      Beleg: `ride-session.test.js`, `progress-service.test.js`, `progress.test.js`, `course-mode.test.js`.
+- [x] Die Bestleistung merkt sich `boosted`; eine bessere Bestleistung ersetzt sie mit ihrem
       eigenen Merkmal; Bestleistungen ohne Feld gelten als ohne Kraftfutter (Regeln 31, 48;
       Nachweis: Tests `progress`, `progress-service`, `course-catalog`).
-      Beleg: offen (Umsetzung).
-- [ ] Die Ergebnisanzeige zeigt nach einem Ritt mit Kraftfutter die Zeile „mit Kraftfutter" mit
+      Beleg: `progress.test.js`, `progress-service.test.js`, `course-catalog.test.js`, `screens.test.js` (Karte).
+- [x] Die Ergebnisanzeige zeigt nach einem Ritt mit Kraftfutter die Zeile „mit Kraftfutter" mit
       Symbol, die Parcours-Auswahl das Symbol neben dem Pferdenamen der Bestleistung; Texte in
       Deutsch und Englisch, freundlich (Regel 48; Nachweis: Tests `result-summary`, der
       Bildschirme mit jsdom und der Texte; Smoke stable-ride nur für die Anzeige nach Neuladen im
       Browser).
-      Beleg: offen (Umsetzung).
-- [ ] Auf dem Reitplatz sieht ein Pferd mit Kraftfutter aus wie ohne (Regel 47; Nachweis: Test,
+      Beleg: `result-summary.test.js`, `courses/screens.test.js`, Smoke `stable-ride.spec.js`.
+- [x] Auf dem Reitplatz sieht ein Pferd mit Kraftfutter aus wie ohne (Regel 47; Nachweis: Test,
       dass die Ansicht des Pferdes `boosted` nur für die Gangart-Spielwerte liest, nicht für Fell,
       Größe oder Ausrüstung).
-      Beleg: offen (Umsetzung).
-- [ ] Das SRT-Konzept trägt die Sätze zu Nicht-Ziel „Eigenschaften", zu SRT-Regel 34 (danach als
+      Beleg: `boost-gaits.test.js` (Ansicht liest `boost` nicht).
+- [x] Das SRT-Konzept trägt die Sätze zu Nicht-Ziel „Eigenschaften", zu SRT-Regel 34 (danach als
       Zeile „- Regel 34"), zu den SRT-Regeln 35, 43, 44, 48 und 55 und zu „Sprung und Wertung";
       `npm run check:stable-docs` prüft sie (Abschnitt „Auswirkungen auf den
       Springreiten-Trainer"; Nachweis: Prüf-Skript und sein Test).
-      Beleg: offen (Umsetzung).
-- [ ] Keine Spielwerte außerhalb von `tuning.js`; Domain und Application ohne three.js/DOM
+      Beleg: `npm run check:stable-docs`, `tests/build/check-stable-docs.test.js`.
+- [x] Keine Spielwerte außerhalb von `tuning.js`; Domain und Application ohne three.js/DOM
       (CLAUDE.md; Nachweis: Lint, Tuning-Test).
-      Beleg: offen (Umsetzung).
+      Beleg: `boost-tuning.test.js` (alle neuen Werte aus `tuning.js`), ESLint-Schichtregeln.
 
 ## Entscheidungen des Users 2026-12-12
 - Eine Kraftfutter-Portion gilt für die ganze Reiteinheit (verbraucht zu ihrem Beginn, Wirkung
@@ -190,6 +190,13 @@ die Architektur.
 - Kein neuer `SAVE_VERSION`: die neuen Felder sind additiv mit Rückfall.
 
 ## Offene Punkte
+- Abweichung `gaits.js`: bleibt unverändert; die Hufe rutschen bis zum erhöhten Höchsttempo nicht,
+  weil das Beinmodell die Hufe am Boden verankert (Beleg: `boost-gaits.test.js`, Messung im Anhang
+  der Mini-Spec).
+- Abweichung Risiko: `jump.risk` bleibt dasselbe Objekt (Architektur, Welle 10). Im Zielbereich ist
+  das Risiko in beiden Fällen 0 und die Absprungzone gleich; außerhalb des Bands hängt es von der
+  Abweichung in m/s ab und ist bei gleichem relativem Abstand deshalb etwas höher als ohne
+  Kraftfutter. Der Koordinator entscheidet, ob das angepasst werden soll.
 - Konzept, „Offene Punkte (Koppel und Futterplatz)" 1 und 2 (Heu vor Kraftfutter, Ponys).
 - Nach dem Zusammenführen der Wellen 8 und 9 prüft der Koordinator Ist-Stand und Dateinamen
   dieses Tickets noch einmal.

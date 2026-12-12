@@ -1207,11 +1207,10 @@ der Umsetzung dieses Konzepts angepasst:
   erscheint auch im Stall. Die Abschätzung zählt Koppel und Futterplatz mit, mit 8 Pferden auf der
   Koppel (Regeln 9 und 45 hier, STA-033a).
 - Regel 24: Körperbau des Ponys (Regel 12 hier).
-- Anzeige während des Ritts (SRT-Regel 34, kleine Änderung): Mit Kraftfutter zeigt sie zusätzlich
+- Regel 34 (Anzeige während des Ritts, kleine Änderung): Mit Kraftfutter zeigt sie zusätzlich
   ein kleines Kraftfutter-Symbol mit dem Pferdenamen, auch im Vorstart und im freien Modus; beim
   Betreten des Reitplatzes erscheint die Einblendung „<Name> ist heute voller Schwung!" (Regel 47
-  hier, STA-032a; STA-032a trägt die Prüfung dieser Zeile in `scripts/check-stable-docs.mjs` ein
-  und darf sie dann als Zeile „Regel 34" schreiben).
+  hier, STA-032a; die Prüfung steht in `scripts/check-stable-docs.mjs`).
 - Regel 35: „Zum Stall" und Ankündigung neuer Pferde in der Ergebnisanzeige; Zeile „mit
   Kraftfutter" (Regel 48 hier, STA-032a).
 - Regeln 38 und 40: „Zum Stall" im Pausemenü, zählt vor dem Ziel als Abbruch.
