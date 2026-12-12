@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyRideNeeds,
+  autoMoveHorse,
+  bringIn,
   careFor,
   consumeConcentrate,
   giveConcentrate,
@@ -11,6 +13,7 @@ import {
   resetStable,
   selectedHorse,
   selectHorse,
+  sendOut,
   setHorseAppearance,
   setNameAnswered,
   stableView,
@@ -26,6 +29,7 @@ import {
 } from '../domain/stable/horse-record.js';
 import { SPOTS, TOOLS } from '../domain/stable/grooming.js';
 import { TUNING } from '../domain/sim/tuning.js';
+import { createRng } from '../domain/sim/rng.js';
 
 const horseWith = (box, patch = {}) => {
   const horse = createMoveInHorse(box);
@@ -847,5 +851,119 @@ describe('concentrate feed (R46, R47)', () => {
     delete store.data.stable.horses[1].boost;
     expect(selectedHorse(store).boost).toBe(false);
     expect(consumeConcentrate(store, 1)).toBe(false);
+  });
+});
+
+describe('the place of a horse (R43, STA-033b)', () => {
+  it('a horse view tells the place; a new horse stands in its box', () => {
+    const store = storeWith({ horses: { 3: horseWith(3) } });
+    expect(horseView(store, 1).place).toBe('box');
+    expect(stableView(store).boxes[2].horse.place).toBe('box');
+    expect(selectedHorse(store).place).toBe('box');
+  });
+
+  it('sendOut puts the horse on the pasture and saves it at once (R43)', () => {
+    const store = storeWith();
+    const seen = changesOf(store);
+    expect(sendOut(store, 1)).toBe(true);
+    expect(horseView(store, 1).place).toBe('pasture');
+    expect(store.data.stable.horses[1].place).toBe('pasture');
+    expect(seen).toHaveLength(1);
+  });
+
+  it('sendOut keeps everything else of the horse, also its box state and needs (R43)', () => {
+    const store = storeWith({
+      horses: { 2: horseWith(2, { boxState: 'dirty', blanket: true, needs: { hunger: true } }) },
+    });
+    const before = structuredClone(store.data.stable.horses[2]);
+    expect(sendOut(store, 2)).toBe(true);
+    expect(store.data.stable.horses[2]).toEqual({ ...before, place: 'pasture' });
+  });
+
+  it('bringIn puts the horse back into its box', () => {
+    const store = storeWith({ horses: { 2: horseWith(2, { place: 'pasture' }) } });
+    expect(bringIn(store, 2)).toBe(true);
+    expect(horseView(store, 2).place).toBe('box');
+  });
+
+  it('changes nothing and saves nothing when the horse is already there or the box is free', () => {
+    const store = storeWith({ horses: { 2: horseWith(2, { place: 'pasture' }) } });
+    const seen = changesOf(store);
+    expect(sendOut(store, 2)).toBe(false);
+    expect(bringIn(store, 1)).toBe(false);
+    expect(sendOut(store, 5)).toBe(false);
+    expect(bringIn(store, 5)).toBe(false);
+    for (const bad of [0, 9, 1.5, '1', null, undefined]) {
+      expect(sendOut(store, bad)).toBe(false);
+      expect(bringIn(store, bad)).toBe(false);
+    }
+    expect(seen).toEqual([]);
+  });
+
+  it('a horse out on the pasture stays selectable and keeps being the chosen one (R8)', () => {
+    const store = storeWith({ horses: { 3: horseWith(3) }, selectedBox: 3 });
+    sendOut(store, 3);
+    expect(selectedHorse(store)).toMatchObject({ box: 3, place: 'pasture' });
+    selectHorse(store, 3);
+    expect(stableView(store).selectedBox).toBe(3);
+  });
+
+  it('the place survives a new service on the same save (R43)', () => {
+    const store = storeWith({ horses: { 2: horseWith(2) } });
+    sendOut(store, 2);
+    expect(horseView(store, 2).place).toBe('pasture');
+    // the "new service": every read goes through the store again
+    expect(stableView(store).boxes[1].horse.place).toBe('pasture');
+  });
+
+  it('reset puts the start horse back in its box (R33)', () => {
+    const store = storeWith();
+    sendOut(store, 1);
+    resetStable(store);
+    expect(horseView(store, 1).place).toBe('box');
+  });
+
+  describe('autoMoveHorse', () => {
+    const horses = () => ({ 2: horseWith(2), 3: horseWith(3, { place: 'pasture' }) });
+
+    it('moves one horse by chance and saves the new place with the start of the change', () => {
+      const store = storeWith({ horses: horses() });
+      const move = autoMoveHorse(store, { focusBox: 1, pinned: [], busy: false }, createRng(3));
+      expect(move).not.toBeNull();
+      const horse = store.data.stable.horses[move.box];
+      expect(horse.place).toBe(move.to);
+      expect([2, 3]).toContain(move.box);
+    });
+
+    it('never moves the horse in front of the camera nor one the child brought', () => {
+      for (let seed = 1; seed <= 60; seed += 1) {
+        const store = storeWith({ horses: horses() });
+        const move = autoMoveHorse(
+          store,
+          { focusBox: 2, pinned: [1], busy: false },
+          createRng(seed),
+        );
+        expect(move).toEqual({ box: 3, to: 'box' });
+      }
+    });
+
+    it('moves nobody while a change runs and when nobody may go', () => {
+      const store = storeWith({ horses: horses() });
+      const before = structuredClone(store.data.stable);
+      expect(
+        autoMoveHorse(store, { focusBox: null, pinned: [], busy: true }, createRng(1)),
+      ).toBeNull();
+      expect(
+        autoMoveHorse(store, { focusBox: 1, pinned: [2, 3], busy: false }, createRng(1)),
+      ).toBeNull();
+      expect(store.data.stable).toEqual(before);
+    });
+
+    it('a horse with an open need does not go out by itself', () => {
+      const store = storeWith({ horses: { 1: horseWith(1, { needs: { thirst: true } }) } });
+      expect(
+        autoMoveHorse(store, { focusBox: null, pinned: [], busy: false }, createRng(1)),
+      ).toBeNull();
+    });
   });
 });

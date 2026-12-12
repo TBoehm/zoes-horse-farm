@@ -3,12 +3,14 @@
 // It adds up the pure riding time and opens the needs of the ridden horse once per unit: at the
 // end of a finished course ride or when the pure riding time reaches the minimum (R14). The blanket
 // comes off when the unit starts (R22). Time arrives only as frame steps (dt); no time source is injected.
+// The ridden horse stands in its box afterwards (R43, also when it was on the pasture).
 // The horse's concentrate feed is used up (and saved) when the unit starts and works until the unit
 // ends (R47), also when the ride was started from the main menu. All writes to the stable go through
 // stable-service.
 import { TUNING } from '../domain/sim/tuning.js';
 import {
   applyRideNeeds,
+  bringIn,
   consumeConcentrate,
   selectedHorse,
   takeOffBlanket,
@@ -45,6 +47,8 @@ export function createRidingUnit({ store, tuning = TUNING }) {
     opened = false;
     announced = false;
     takeOffBlanket(store, box);
+    // a horse that stands on the pasture is in its box afterwards, without a step of its own (R43)
+    bringIn(store, box);
     boosted = consumeConcentrate(store, box);
   }
 

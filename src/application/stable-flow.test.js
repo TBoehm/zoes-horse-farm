@@ -52,6 +52,7 @@ const normal = (view, box, extra = {}) => ({
   tack: null,
   editorMode: 'edit',
   helpReturn: null,
+  bring: null,
   ...extra,
 });
 const expectInert = (result, f, events, label = '') => {
@@ -956,6 +957,12 @@ const EVENT_TYPES = [
   'feedArrived',
   'feedPick',
   'feedEaten',
+  'toPasture',
+  'openPasture',
+  'bringIn',
+  'bringInDone',
+  'turnOutDone',
+  'settle',
 ];
 
 const exampleEvents = (f, ownBox) => {
@@ -996,6 +1003,12 @@ const exampleEvents = (f, ownBox) => {
     ev('feedPick', { kind: 'oats' }),
     ev('feedPick', { kind: 'bogus' }),
     ev('feedEaten'),
+    ev('toPasture'),
+    ev('openPasture'),
+    ev('bringIn', { box: ownBox }),
+    ev('bringInDone', { box: ownBox }),
+    ev('turnOutDone'),
+    ev('settle'),
     ev('nonsense'),
     deepFreeze({}),
   ];
@@ -1027,10 +1040,10 @@ describe('inert cells', () => {
       ['back', 'editorDone'],
     ],
     'editor edit': [normal('editor', 3), ['back']],
-    aisle: [normal('aisle', 3), ['back', 'arrow', 'enter', 'tapBox', 'helpOpen']],
+    aisle: [normal('aisle', 3), ['back', 'arrow', 'enter', 'tapBox', 'helpOpen', 'openPasture']],
     'close without selection': [
       normal('close', 3),
-      ['back', 'arrow', 'open', 'openEditor', 'openRide', 'helpOpen'],
+      ['back', 'arrow', 'open', 'openEditor', 'openRide', 'helpOpen', 'toPasture'],
     ],
     'close with feed': [normal('close', 3, { selection: 'feed' }), ['back', 'pick', 'feedStand']],
     'close with groom': [normal('close', 3, { selection: 'groom' }), ['back', 'pick']],
@@ -1103,10 +1116,348 @@ describe('inert cells', () => {
 });
 
 // ---------------------------------------------------------------------------------------------
+// The pasture (STA-033b, R43, R44)
+
+describe('the pasture (R43, R44)', () => {
+  // boxes 1, 3 and 7 hold a horse in the box, the horses of boxes 2 and 5 are on the pasture
+  const pf = (over = {}) => facts({ outside: [2, 5, 6], occupied: [1, 3, 7], ...over });
+  const idle = { current: null, queue: [] };
+  const pastureAt = (box, bring = idle) => normal('pasture', box, { bring });
+  const inPasture = (f = pf(), ...events) => enter('menu', f, ev('openPasture'), ...events);
+
+  describe('entering the stable with the chosen horse on the pasture (R8)', () => {
+    it('toStable and courseBack lead to the aisle in front of its empty box', () => {
+      for (const entry of ['toStable', 'courseBack']) {
+        expect(enterStable({ entry }, pf({ selectedBox: 5 })).state).toEqual(normal('aisle', 5));
+      }
+    });
+
+    it('the menu leads to the aisle in front of the empty box, and a horse in its box still to the close view', () => {
+      expect(enterStable({ entry: 'menu' }, pf({ selectedBox: 5 })).state).toEqual(
+        normal('aisle', 5),
+      );
+      expect(enterStable({ entry: 'toStable' }, pf()).state).toEqual(normal('close', 3));
+    });
+
+    it('the way between the aisle and the pasture view is no entry: no move-in starts (R8)', () => {
+      const f = pf({ pending: [4] });
+      const aisle = reduceStable(normal('aisle', 3), ev('openPasture'), f);
+      expect(aisle.effects).toEqual([]);
+      expect(aisle.state).toEqual(pastureAt(3));
+      const back = reduceStable(aisle.state, ev('back'), f);
+      expect(back.state).toEqual(normal('aisle', 3));
+      expect(back.effects.filter((e) => e.type === 'moveIn')).toEqual([]);
+    });
+
+    it('a move-in goes in through the aisle although other horses are outside (R27)', () => {
+      const start = enterStable({ entry: 'menu' }, pf({ pending: [4] }));
+      expect(start.effects).toEqual([{ type: 'moveIn', box: 4 }]);
+      expect(start.state.view).toBe('moveIn');
+    });
+  });
+
+  describe('the aisle in front of an empty box with the horse outside', () => {
+    it('a tap on such a box only lets the camera glide there (no close view)', () => {
+      const r = reduceStable(normal('aisle', 3), ev('tapBox', { box: 5 }), pf());
+      expect(r.state).toEqual(normal('aisle', 5));
+      expect(r.effects).toEqual([]);
+    });
+
+    it('"bring in" at the box calls the horse in: the walk runs, then the close view opens (R43)', () => {
+      const f = pf();
+      const r = reduceStable(normal('aisle', 5), ev('bringIn'), f);
+      expect(r.state).toEqual(normal('aisle', 5, { run: 'bringIn' }));
+      expect(r.effects).toEqual([{ type: 'bringIn', box: 5, from: 'aisle' }]);
+      const done = reduceStable(r.state, ev('bringInDone', { box: 5 }), f);
+      expect(done.state).toEqual(normal('close', 5));
+      expect(done.effects).toEqual([]);
+    });
+
+    it('Enter before the box acts like "bring in"; before a horse in its box it opens the close view', () => {
+      const f = pf();
+      expect(reduceStable(normal('aisle', 5), ev('enter'), f)).toEqual({
+        state: normal('aisle', 5, { run: 'bringIn' }),
+        effects: [{ type: 'bringIn', box: 5, from: 'aisle' }],
+      });
+      expect(reduceStable(normal('aisle', 3), ev('enter'), f).state).toEqual(normal('close', 3));
+      // a free box: nothing
+      const free = normal('aisle', 4);
+      expect(reduceStable(free, ev('enter'), f).state).toBe(free);
+    });
+
+    it('"bring in" at a box whose horse is not outside does nothing', () => {
+      const f = pf();
+      for (const box of [1, 3, 4, 8]) {
+        const s = normal('aisle', box);
+        expect(reduceStable(s, ev('bringIn'), f).state).toBe(s);
+      }
+    });
+
+    it('"Back" during the walk puts the horse in its box and stays in the aisle (R43)', () => {
+      const f = pf();
+      const running = normal('aisle', 5, { run: 'bringIn' });
+      const r = reduceStable(running, ev('back'), f);
+      expect(r.state).toEqual(normal('aisle', 5));
+      expect(r.effects).toEqual([{ type: 'settlePasses' }]);
+    });
+
+    it('a loss of the picture ends the walk at its goal, in the close view (R10)', () => {
+      const r = reduceStable(normal('aisle', 5, { run: 'bringIn' }), ev('settle'), pf());
+      expect(r.state).toEqual(normal('close', 5));
+    });
+
+    it('during the walk nothing else acts', () => {
+      const f = pf();
+      const running = deepFreeze(normal('aisle', 5, { run: 'bringIn' }));
+      expectInert(
+        { state: running },
+        f,
+        [
+          ev('arrow', { dir: 1 }),
+          ev('enter'),
+          ev('tapBox', { box: 3 }),
+          ev('openPasture'),
+          ev('bringIn'),
+          ev('helpOpen'),
+          ev('toPasture'),
+        ],
+        'bring in walk',
+      );
+    });
+
+    it('the arrows of the close view skip the horses outside (R6)', () => {
+      const f = pf();
+      const close3 = normal('close', 3);
+      expect(reduceStable(close3, ev('arrow', { dir: 1 }), f).state).toEqual(normal('close', 7));
+      expect(reduceStable(close3, ev('arrow', { dir: -1 }), f).state).toEqual(normal('close', 1));
+    });
+  });
+
+  describe('"to the pasture" in the close view', () => {
+    it('starts the way out: the horse goes through its door (R43)', () => {
+      const r = reduceStable(normal('close', 3), ev('toPasture'), pf());
+      expect(r.state).toEqual(normal('close', 3, { run: 'turnOut' }));
+      expect(r.effects).toEqual([{ type: 'turnOut', box: 3 }]);
+    });
+
+    it('when the horse is through the door, the pasture view shows (R43)', () => {
+      const r = reduceStable(normal('close', 3, { run: 'turnOut' }), ev('turnOutDone'), pf());
+      expect(r.state).toEqual(pastureAt(3));
+      expect(r.effects).toEqual([]);
+    });
+
+    it('"Back" while it still goes out puts it on the pasture at once and leads to the aisle in front of its box (R43)', () => {
+      const r = reduceStable(normal('close', 3, { run: 'turnOut' }), ev('back'), pf());
+      expect(r.state).toEqual(normal('aisle', 3));
+      expect(r.effects).toEqual([{ type: 'settlePasses' }]);
+    });
+
+    it('a loss of the picture ends the way out at its goal and shows the pasture view (R10)', () => {
+      const r = reduceStable(normal('close', 3, { run: 'turnOut' }), ev('settle'), pf());
+      expect(r.state).toEqual(pastureAt(3));
+    });
+
+    it('nothing but "Back", the end and the loss acts during the way out', () => {
+      const running = deepFreeze(normal('close', 3, { run: 'turnOut' }));
+      expectInert(
+        { state: running },
+        pf(),
+        [
+          ev('arrow', { dir: 1 }),
+          ev('open', { selection: 'feed' }),
+          ev('openEditor'),
+          ev('openRide'),
+          ev('helpOpen'),
+          ev('toPasture'),
+          ev('runEnd'),
+          ev('bringIn', { box: 5 }),
+        ],
+        'turn out',
+      );
+    });
+
+    it('is not offered in a selection or in a run of another kind', () => {
+      const state = normal('close', 3, { selection: 'afterRide' });
+      expectInert({ state }, pf(), [ev('toPasture')], 'selection');
+    });
+  });
+
+  describe('the pasture view', () => {
+    it('opens from the aisle with the box that "Back" returns to (R44)', () => {
+      const r = reduceStable(normal('aisle', 4), ev('openPasture'), pf());
+      expect(r.state).toEqual(pastureAt(4));
+      expect(r.effects).toEqual([]);
+    });
+
+    it('"Back" leads to the aisle in front of the box of before, and settles what walks', () => {
+      const r = inPasture(pf(), ev('back'));
+      expect(r.state).toEqual(normal('aisle', 3));
+      expect(r.effects).toEqual([{ type: 'settlePasses' }]);
+    });
+
+    it('a tap on a name calls that horse in; the view stays (R43)', () => {
+      const r = inPasture(pf(), ev('bringIn', { box: 5 }));
+      expect(r.state).toEqual(pastureAt(3, { current: 5, queue: [] }));
+      expect(r.effects).toEqual([{ type: 'bringIn', box: 5, from: 'pasture' }]);
+    });
+
+    it('more taps queue the horses in the order of the taps; one walks at a time', () => {
+      const f = pf();
+      const r = inPasture(
+        f,
+        ev('bringIn', { box: 6 }),
+        ev('bringIn', { box: 2 }),
+        ev('bringIn', { box: 5 }),
+      );
+      expect(r.state.bring).toEqual({ current: 6, queue: [2, 5] });
+      expect(r.all.filter((e) => e.type === 'bringIn')).toEqual([
+        { type: 'bringIn', box: 6, from: 'pasture' },
+      ]);
+    });
+
+    it('when one has arrived the next walks, in the order of the taps; the view stays on the pasture', () => {
+      const f = pf();
+      let r = inPasture(
+        f,
+        ev('bringIn', { box: 6 }),
+        ev('bringIn', { box: 2 }),
+        ev('bringIn', { box: 5 }),
+      );
+      r = play(r, f, ev('bringInDone', { box: 6 }));
+      expect(r.state).toEqual(pastureAt(3, { current: 2, queue: [5] }));
+      expect(r.effects).toEqual([{ type: 'bringIn', box: 2, from: 'pasture' }]);
+      r = play(r, f, ev('bringInDone', { box: 2 }), ev('bringInDone', { box: 5 }));
+      expect(r.state).toEqual(pastureAt(3));
+      expect(r.state.view).toBe('pasture');
+    });
+
+    it('a second tap on a horse that walks or waits changes nothing (R43)', () => {
+      const f = pf();
+      const r = inPasture(f, ev('bringIn', { box: 6 }), ev('bringIn', { box: 2 }));
+      for (const box of [6, 2]) {
+        const again = reduceStable(r.state, ev('bringIn', { box }), f);
+        expect(again.state).toBe(r.state);
+        expect(again.effects).toEqual([]);
+      }
+    });
+
+    it('a tap on a name of a horse that is not outside and the end of another horse change nothing', () => {
+      const f = pf();
+      const r = inPasture(f, ev('bringIn', { box: 6 }));
+      for (const event of [
+        ev('bringIn', { box: 3 }),
+        ev('bringIn', { box: 4 }),
+        ev('bringIn', { box: 0 }),
+        ev('bringIn', { box: 'x' }),
+        ev('bringInDone', { box: 2 }),
+        ev('turnOutDone'),
+      ]) {
+        const next = reduceStable(r.state, event, f);
+        expect(next.state, JSON.stringify(event)).toBe(r.state);
+        expect(next.effects).toEqual([]);
+      }
+    });
+
+    it('"Back" during the walk puts all that walk or wait in their boxes and leads to the aisle (R43)', () => {
+      const f = pf();
+      const r = inPasture(f, ev('bringIn', { box: 6 }), ev('bringIn', { box: 2 }), ev('back'));
+      expect(r.state).toEqual(normal('aisle', 3));
+      expect(r.effects).toEqual([{ type: 'settlePasses' }]);
+    });
+
+    it('a loss of the picture ends the walks at their goals and the view stays (R10)', () => {
+      const f = pf();
+      const r = inPasture(f, ev('bringIn', { box: 6 }), ev('bringIn', { box: 2 }), ev('settle'));
+      expect(r.state).toEqual(pastureAt(3));
+      expect(r.effects).toEqual([{ type: 'settlePasses' }]);
+      // nothing walks: a loss changes nothing
+      const quiet = reduceStable(pastureAt(3), ev('settle'), f);
+      expect(quiet.effects).toEqual([]);
+    });
+
+    it('the tips open from here and return to the same view; a walk that ends meanwhile goes on (R37, R43)', () => {
+      const f = pf();
+      const walking = inPasture(f, ev('bringIn', { box: 6 }), ev('bringIn', { box: 2 }));
+      const help = play(walking, f, ev('helpOpen'));
+      expect(help.state.view).toBe('help');
+      const ended = play(help, f, ev('bringInDone', { box: 6 }));
+      expect(ended.effects).toEqual([{ type: 'bringIn', box: 2, from: 'pasture' }]);
+      const back = play(ended, f, ev('helpDone'));
+      expect(back.state).toEqual(pastureAt(3, { current: 2, queue: [] }));
+    });
+
+    it('has no way to a horse in a box, a ride, the editor or the close view', () => {
+      const state = deepFreeze(pastureAt(3));
+      expectInert(
+        { state },
+        pf(),
+        [
+          ev('arrow', { dir: 1 }),
+          ev('enter'),
+          ev('tapBox', { box: 7 }),
+          ev('open', { selection: 'feed' }),
+          ev('openEditor'),
+          ev('openRide'),
+          ev('toPasture'),
+          ev('openPasture'),
+        ],
+        'pasture',
+      );
+    });
+  });
+
+  describe('random walk over the pasture events', () => {
+    const TYPES = [
+      'back',
+      'openPasture',
+      'toPasture',
+      'bringIn',
+      'bringInDone',
+      'turnOutDone',
+      'settle',
+      'enter',
+      'tapBox',
+      'arrow',
+      'helpOpen',
+      'helpDone',
+    ];
+
+    it('keeps the queue free of duplicates and of horses that are not outside, over 150 seeds', () => {
+      for (let seed = 1; seed <= 150; seed += 1) {
+        const rng = seededRng(seed);
+        const f = pf();
+        let current = enterStable({ entry: seed % 2 ? 'menu' : 'toStable' }, f);
+        const walking = new Set();
+        for (let step = 0; step < 80; step += 1) {
+          const type = TYPES[Math.floor(rng() * TYPES.length)];
+          const box = [2, 5, 6, 3, 7, 4][Math.floor(rng() * 6)];
+          const event = { type, box, dir: rng() < 0.5 ? -1 : 1 };
+          const next = reduceStable(deepFreeze(current.state), event, f);
+          for (const e of next.effects) if (e.type === 'bringIn') walking.add(e.box);
+          if (next.effects.some((e) => e.type === 'settlePasses')) walking.clear();
+          const { bring } = next.state;
+          if (bring) {
+            const all = bring.current === null ? bring.queue : [bring.current, ...bring.queue];
+            expect(new Set(all).size).toBe(all.length);
+            for (const b of all) expect(f.outside).toContain(b);
+            if (bring.current === null) expect(bring.queue).toEqual([]);
+          }
+          if (next.state.view !== 'pasture' && next.state.view !== 'help') {
+            expect(next.state.bring).toBeNull();
+          }
+          current = next;
+        }
+      }
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------
 // Guard: seeded random walk with invariants.
 
 describe('random walk', () => {
   const VIEWS = ['help', 'moveIn', 'editor', 'aisle', 'close', 'rideChoice', 'tackUp', 'leadOut'];
+  const ALL_VIEWS = [...VIEWS, 'pasture'];
   const FIELDS = [
     'view',
     'box',
@@ -1119,6 +1470,7 @@ describe('random walk', () => {
     'editorMode',
     'helpReturn',
     'feed',
+    'bring',
   ].sort();
 
   function randomEvent(rng, view) {
@@ -1187,7 +1539,7 @@ describe('random walk', () => {
         const { state, effects } = result;
         // I1
         expect(Object.keys(state).sort()).toEqual(FIELDS);
-        expect(VIEWS).toContain(state.view);
+        expect(ALL_VIEWS).toContain(state.view);
         expect(state.box).toBeGreaterThanOrEqual(1);
         expect(state.box).toBeLessThanOrEqual(8);
         // I2
@@ -1207,6 +1559,11 @@ describe('random walk', () => {
           expect(state.tack).toEqual({ halter: true, saddle: true });
           expect([null, 'rideLead']).toContain(state.run);
           if (state.run !== null) seen.lead = true;
+        } else if (state.run === 'turnOut') {
+          expect(state.view).toBe('close');
+          expect(state.selection).toBeNull();
+        } else if (state.run === 'bringIn') {
+          expect(state.view).toBe('aisle');
         } else if (state.run !== null) {
           expect(state.selection).toBe(state.run === 'feedWalk' ? 'feed' : 'afterRide');
           seen.run = true;
