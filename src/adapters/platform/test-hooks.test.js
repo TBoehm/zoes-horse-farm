@@ -465,6 +465,31 @@ describe('snapshotStable (STA-016a)', () => {
     ...over,
   });
 
+  it('reports the walk to the feeding place: the phase of the flow, of the scene and the portion (STA-032b)', () => {
+    const snap = snapshotStable(
+      info({
+        state: {
+          view: 'close',
+          box: 1,
+          selection: 'feed',
+          held: null,
+          run: 'feedWalk',
+          feed: 'choice',
+        },
+      }),
+      debug({
+        runPlaying: true,
+        run: { kind: 'feedWalk', box: 1, s: 9, seconds: 24, phase: 'choice', jet: null },
+        portion: 'pellets',
+      }),
+    );
+    expect(snap.feed).toBe('choice');
+    expect(snap.runPhase).toBe('choice');
+    expect(snap.portion).toBe('pellets');
+    const idle = snapshotStable(info(), debug());
+    expect([idle.feed, idle.runPhase, idle.portion]).toEqual([null, null, null]);
+  });
+
   it('names the unused concentrate feed of every horse (STA-032a, R47)', () => {
     const snap = snapshotStable(
       info({

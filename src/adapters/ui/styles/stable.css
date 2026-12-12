@@ -186,20 +186,23 @@
   vertical-align: middle;
 }
 
-/* STA-032b: the sentence at the trough sits above the strip with the three kinds of feed */
+/* STA-032b: the sentence at the trough sits in the free lower part of the strip, under the three
+   buttons of the kinds (they fill the first row or the first rows; the strip is made for six) */
 .stable-feed-hint {
   position: absolute;
   right: 0;
-  bottom: 100%;
+  bottom: 0;
+  left: 0;
   box-sizing: border-box;
-  max-width: min(100%, 22rem);
-  margin: 0 0 4px;
-  padding: 4px 10px;
-  font-size: 0.95rem;
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 0.8rem;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.2;
   color: var(--c-ink);
   text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   background: rgba(255, 251, 243, 0.92);
   border-radius: 10px;
   pointer-events: none;

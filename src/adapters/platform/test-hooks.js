@@ -163,6 +163,11 @@ export function snapshotStable(info, debugState) {
     selection: info.state?.selection ?? null,
     held: info.state?.held ?? null,
     run: info.state?.run ?? null,
+    // the walk to the feeding place (STA-032b): the phase of the flow (out, choice, eat, back), the
+    // phase of the scene's sequence and the kind of portion in the trough
+    feed: info.state?.feed ?? null,
+    runPhase: debug?.run?.phase ?? null,
+    portion: debug?.portion ?? null,
     mode: info.state?.mode ?? null,
     tack: info.state?.tack ? { ...info.state.tack } : null,
     runTime: debug?.run ? { kind: debug.run.kind, at: debug.run.s, of: debug.run.seconds } : null,
