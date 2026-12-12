@@ -789,14 +789,43 @@ test.describe('concentrate feed (STA-032a)', () => {
       });
       expect(overlaps(symbol, r)).toBe(false);
     }
-    // riding from the menu: the portion is used up at the start, the hint and the symbol show
+    // riding from the menu: the portion is used up at the start, the hint and the symbol show.
+    // The toast lives only 3.2 s, so on a stalled runner it can be gone before an assertion runs.
+    // Record it on insertion instead of polling for it later: its text at once, its geometry once
+    // the short entry animation (it slides up 16 px) is over, both inside the page.
+    await page.evaluate(() => {
+      const record = { seen: false, text: null, settled: null };
+      window.__boostToast = record;
+      const read = (el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x, y, width, height };
+      };
+      new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          for (const node of m.addedNodes) {
+            if (node.nodeType !== 1 || record.seen) continue;
+            const el = node.matches('[data-toast="boost"]')
+              ? node
+              : node.querySelector('[data-toast="boost"]');
+            if (!el) continue;
+            record.seen = true;
+            record.text = el.textContent;
+            requestAnimationFrame(async () => {
+              await Promise.all(el.getAnimations().map((a) => a.finished)).catch(() => {});
+              record.settled = read(el);
+            });
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+    });
     await startFreeRide(page);
     expect(await page.evaluate(() => window.__zhfTest.ridingUnit().boosted)).toBe(true);
     expect((await storeSection(page, 'stable')).horses[1].boost).toBe(false);
-    const toast = page.locator('[data-toast="boost"]');
-    await expect(toast).toBeVisible();
-    await expect(toast).toHaveText('Blitz is full of energy today!');
-    expect(inside(await rectOf(page, '[data-toast="boost"]'))).toBe(true);
+    await expect.poll(() => page.evaluate(() => window.__boostToast.settled !== null)).toBe(true);
+    const toast = await page.evaluate(() => window.__boostToast);
+    expect(toast.seen).toBe(true);
+    expect(toast.text).toBe('Blitz is full of energy today!');
+    expect(inside(toast.settled)).toBe(true);
     const chip = await rectOf(page, '[data-hud="boost"]');
     expect(inside(chip)).toBe(true);
     // the display of the ride shows nothing else in its place: the hint and the chip do not meet
