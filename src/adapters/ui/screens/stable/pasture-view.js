@@ -29,7 +29,9 @@ export function createPastureView(deps) {
   let note = null;
 
   function clear() {
+    // the slot only forgets the registered buttons, their elements go with us
     slot?.clear();
+    for (const { el } of buttons) el.remove();
     buttons = [];
     note?.remove();
     note = null;

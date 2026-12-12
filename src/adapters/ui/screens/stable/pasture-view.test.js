@@ -12,9 +12,8 @@ function setup() {
   const registered = {};
   const slot = {
     el,
-    clear: vi.fn(() => {
-      el.replaceChildren();
-    }),
+    // like the real slot: it forgets the registered buttons but leaves their elements in place
+    clear: vi.fn(),
     register: (id, node) => {
       registered[id] = node;
     },
@@ -84,6 +83,17 @@ describe('pasture view buttons', () => {
     expect(el.querySelector('button')).toBe(first);
     view.sync({ horses: [], bring: null, layout });
     expect(el.querySelectorAll('button')).toHaveLength(0);
+    view.sync({ horses: [{ box: 2, name: 'Cy' }], bring: null, layout });
+    view.sync({
+      horses: [
+        { box: 2, name: 'Cy' },
+        { box: 3, name: 'Di' },
+      ],
+      bring: null,
+      layout,
+    });
+    expect(el.querySelectorAll('button')).toHaveLength(2);
+    view.sync({ horses: [], bring: null, layout });
     expect(el.querySelector('.pasture-note').textContent).toBe('T:stable.pasture.empty');
     expect(view.buttons()).toEqual([]);
   });

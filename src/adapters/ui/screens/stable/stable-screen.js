@@ -275,8 +275,11 @@ export function createStableScreen(ctx, params = {}, { rng = null } = {}) {
     // the camera: aisle for the aisle and the steps without a horse in view, close for the rest
     // the tips keep the camera of the view they were opened from (no change behind the veil)
     const shownView = state.view === 'help' ? (state.helpReturn?.view ?? 'help') : state.view;
+    // the horse of the box is in the scene: a horse that left through its paddock door (R43) has no close shot
     const close =
-      ['close', 'rideChoice', 'tackUp', 'leadOut', 'editor'].includes(shownView) && horse !== null;
+      ['close', 'rideChoice', 'tackUp', 'leadOut', 'editor'].includes(shownView) &&
+      horse !== null &&
+      scene.horse(state.box) !== null;
     if (shownView === 'pasture') showPastureCamera();
     else {
       if (pastureCamera !== null) {
