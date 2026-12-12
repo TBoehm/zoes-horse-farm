@@ -66,52 +66,52 @@ und die Mini-Spec.
       grenzt mit ihrem Zaun an den Hof und versperrt den Führweg nicht; nichts davon reagiert auf
       Antippen (Regeln 4, 42; Nachweis: Tests `layout`, Koppel-Plan gegen `LEAD_FREE`, Kamera-Test
       des Aussichtspunkts).
-      Beleg: offen (Umsetzung).
+      Beleg: `layout.test.js` (Koppel, Zaun an den Hof, Koppel-Teile gegen `LEAD_FREE`, nicht antippbar), `pasture-plan.test.js`, `stable-camera.test.js` (`pastureShot`: Aussichtspunkt zeigt die ganze Koppel), `stable-scene.test.js`.
 - [ ] Jede Box hat in der Rückwand eine Paddock-Tür direkt auf die Koppel; sie ist geschlossen und
       lässt sich als Teil der Szene öffnen und schließen (Regel 42; Nachweis: Tests `layout`,
       `props`).
-      Beleg: offen (Umsetzung).
+      Beleg: `layout.test.js` (`pastureDoor` je Box), `props.test.js` (Paddock-Türen, Tönung der Rückwand-Teile), `stable-scene.test.js` (`setPastureDoor` öffnet und schließt, bleibt über Stufenwechsel).
 - [ ] Auf der Koppel grasen die Pferde, gehen ein paar Schritte, sehen sich um und trinken an der
       Tränke; Grasen hat im Mittel mindestens die Hälfte der Zeit; sie gehen nie ineinander, durch
       Zaun, Tränke oder Unterstand und bleiben auf der Koppel (Regel 45 für diese
       Verhaltensweisen; Nachweis: Tests `pasture-motion` über viele Zufalls-Seeds mit fester
       Toleranz).
-      Beleg: offen (Umsetzung).
+      Beleg: `pasture-motion.test.js` (24 Seeds, Anteil Grasen im Mittel, Abstände, Tränke, Unterstand, Zaun, Trinken, Determinismus), `tuning.test.js`.
 - [ ] Auf der Koppel tragen Pferde kein Halfter und keinen Sattel; eine Decke bleibt auf; Pferd und
       Pony verhalten sich gleich (Regeln 12, 42, 45; Nachweis: Tests `pasture-horses`).
-      Beleg: offen (Umsetzung).
+      Beleg: `pasture-horses.test.js` (kein Halfter, kein Sattel, Decke bleibt, Pferd und Pony gleich).
 - [ ] Vom Hof und vom Führweg aus (Kameras der Abläufe draußen) sind die Pferde auf der Koppel zu
       sehen, soweit die Mini-Spec diese Teile der Koppel als im Bild festlegt; in Gasse und
       Nahansicht dürfen sie aus sein (Regel 44; Nachweis: Tests der Sichtbarkeit je Kamera in
       `stable-lod`/`pasture-horses`, Smoke stable-harness mit Schritt vom Führweg, weil nur er das
       echte Bild zeigt).
-      Beleg: offen (Umsetzung).
+      Beleg: `stable-lod.test.js` (`pastureShown`), `stable-scene.test.js` (Pferde der Koppel nur draußen und in der Koppel-Ansicht; Blickfeld auf dem Führweg), Smoke `stable-pasture-scene.spec.js` (Pferde der Koppel im echten Bild vom Führweg).
 - [ ] Die Stufen der Pferde auf der Koppel folgen `pastureTier` (nie `calm`); auf „Niedrig" und
       „Mittel" dürfen entfernte Pferde mit halber Bildrate bewegt werden; das Bild bleibt mit 8
       Pferden auf der Koppel in `STABLE_LIMITS` mit `pastureTriangles`, auch vom Hof aus; der
       Speicher bleibt ≤ Reitplatz (Regeln 4, 9, 45; Nachweis: Tests `stable-lod`,
       `stable-budget`, `quality`).
-      Beleg: offen (Umsetzung).
+      Beleg: `stable-lod.test.js` (`pastureTier`), `stable-budget.test.js` (8 Pferde auf der Koppel in `pastureTriangles` und Draw Calls, Speicher ≤ Reitplatz je Stufe, Mesh-Grenze), `pasture-horses.test.js` (halbe Bildrate), `render-harness-screen.test.js` (`pasture-8` je Stufe).
 - [ ] Die Prüf-Seite hat den Schritt `pasture-8` (8 Pferde auf der Koppel vom Aussichtspunkt); der
       Lauf hält Draw Calls und Dreiecke ein und zeigt die Bildrate; die Zahlen stehen im Anhang
       der Mini-Spec (Regeln 9, 45; Nachweis: Smoke stable-harness).
-      Beleg: offen (Umsetzung).
+      Beleg: `render-harness.test.js` und `render-harness-screen.test.js` (Schritt `pasture-8`, Speicher-Schätzung), `test-hooks.test.js` (`stablePasture`), Smoke `stable-pasture-scene.spec.js` (Grenzen, Bildrate, Bild); Zahlen im Anhang der Mini-Spec.
 - [ ] Die Deko-Koppel am Reitplatz bleibt unverändert; ihre Pferde haben keine Namen und keine
       Buttons (Regel 42; Nachweis: unveränderte Tests von `grazing-logic` und `world-layout`).
-      Beleg: offen (Umsetzung).
+      Beleg: `grazing-logic.test.js` und `world-layout.test.js` unverändert grün (keine Änderung an `world-layout.js`, `grazing-logic.js`, `grazing.js`).
 - [ ] Vorversuch Wälzen: Die Mini-Spec hat einen Abschnitt „Wälzen", der für Hinlegen, Wälzen auf
       den Rücken und zurück und Aufstehen mit den Vorderbeinen zuerst am prozeduralen Pferd (mit
       `care-rig.js`/`care-neck.js`) die Machbarkeit (machbar / machbar mit Einschränkungen /
       nicht machbar, mit Begründung und Bildern der Prüf-Seite) und den Aufwand (S, M oder L)
       nennt; der Versuchs-Code bleibt außerhalb des Produkt-Pfads oder ist getestet (Regel 45;
       Nachweis: Abschnitt „Wälzen" der Mini-Spec, vom Koordinator gelesen).
-      Beleg: offen (Umsetzung).
+      Beleg: Abschnitt „Wälzen“ der Mini-Spec [STA-033-koppel.md](../../../specs/pferdestall/STA-033-koppel.md), Versuchs-Seite `dev/roll-trial.html` (nicht ausgeliefert); Ergebnis siehe „Vorversuch Wälzen (2026-12-12)“.
 - [ ] Das SRT-Konzept trägt den Satz zu Regel 4 (Koppel in der Abschätzung); das Prüf-Skript prüft
       ihn (Nachweis: `npm run check:stable-docs` und sein Test).
-      Beleg: offen (Umsetzung).
+      Beleg: `npm run check:stable-docs` und `tests/build/check-stable-docs.test.js` (Eintrag `STA-033a` in `SRT_CHECKS`).
 - [ ] Spielwerte der Bewegung nur in `TUNING.stable.pasture`; reine Hilfsfunktionen mit Tests
       (CLAUDE.md; Nachweis: Lint, Tuning-Test).
-      Beleg: offen (Umsetzung).
+      Beleg: `tuning.test.js` (`TUNING.stable.pasture`), Lint (`no-restricted-imports`) und die reinen Tests `pasture-motion.test.js`.
 
 ## Entscheidung Koordinator 2026-12-12 (Empfehlung übernommen, vom User jederzeit änderbar)
 - Koppel hinter dem Stall mit Paddock-Tür je Box, Stall und Koppel als eine Szene.
@@ -121,7 +121,23 @@ und die Mini-Spec.
 - Aufteilung der Koppel in STA-033a (Szene), STA-033b (Orte und Wege), STA-033c (Verhalten),
   STA-034 (Messung).
 
+## Entscheidung User 2026-12-12
+- Dreiecks-Grenzen low/medium für die Koppel angehoben (statt Test aufzuteilen). Der Test des
+  Führlaufs (STA-028) bleibt unverändert; Zahlen im Anhang der Mini-Spec.
+
+## Vorversuch Wälzen (2026-12-12)
+- Ergebnis: machbar mit Einschränkungen, Aufwand M (Abschnitt „Wälzen“ der Mini-Spec, mit Bildern).
+  Damit kann STA-033c aus dem Entwurf (`draft`) mit Aufwand M geplant werden; Einschränkungen und
+  Ausgangs-Posen stehen in der Mini-Spec.
+
 ## Offene Punkte
+- 0,1 m breiter Durchblick-Spalt an den Tür-Pfosten der Paddock-Türen (nicht behoben).
+- Dem Unterstand fehlt der östliche Dachabschluss, der Südwand ein Rest (vom Aussichtspunkt und
+  vom Hof nicht im Bild).
+- Kein weicher Schatten-Fleck unter den Pferden auf der Koppel.
+- Ein Trinkplatz an der Tränke; ein Pferd zur Zeit trinkt.
+- Beim Einzug (`moveIn`) ist die Kamera draußen nur kurz und zeigt die Koppel nicht; auf dem
+  Führweg zeigt sie in einem Großteil der Bilder Pferde der Koppel (Mini-Spec, Anhang).
 - Konzept, „Offene Punkte (Koppel und Futterplatz)" 3, 4, 7 und 8 (Liegen, Rangordnung, Messung am
   Tablet als STA-034, Lage und Größe).
 

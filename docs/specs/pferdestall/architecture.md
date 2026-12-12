@@ -2441,7 +2441,8 @@ Tablet. Kurzfassung der Verträge:
   den Ort, Nicht-Ziel „Gelände" für die Koppel) mit den Einträgen in
   `scripts/check-stable-docs.mjs`. Reine Module von STA-033c (`herd.js`, Posen-Funktionen) dürfen
   früher beginnen. STA-034 misst nur.
-- **Smoke:** `stable-pasture.spec.js` (STA-033b, neu: Hinaus und Herein per Button, Koppel-Ansicht,
+- **Smoke:** `stable-pasture-scene.spec.js` (STA-033a, neu: `pasture-8` und die Koppel vom Führweg im
+  echten Bild), `stable-pasture.spec.js` (STA-033b, neu: Hinaus und Herein per Button, Koppel-Ansicht,
   Ort nach Neuladen, leere Box; Smartphone-Block `@variant`), `stable-pasture-herd.spec.js`
   (STA-033c, neu: alle Verhaltensweisen im echten Bild mit festem Zufall); Prüf-Seite Schritte
   `pasture-8` (STA-033a: 8 Pferde auf der Koppel, Bildrate und Budget) und `pasture-roll`

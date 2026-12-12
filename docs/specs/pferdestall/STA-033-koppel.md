@@ -1,0 +1,184 @@
+# STA-033 – Koppel (Mini-Spec für STA-033a bis STA-033c und STA-034)
+
+Tickets: [STA-033a](../../features/pferdestall/tasks/STA-033a-web-koppel-szene.md) (Koppel-Szene,
+hier umgesetzt); STA-033b (Orte und Wege), STA-033c (Verhalten) und STA-034 (Messung am Tablet)
+ergänzen ihren Teil. Konzept Stall, Regeln 4, 9, 42 bis 45. Vertrag: Architektur „Welle 11:
+Koppel". `Rn` = Regel im Stall-Konzept. Gemessene Zahlen stehen nur im Anhang.
+
+## Outcome (STA-033a)
+
+Hinter dem Stall liegt eine eingezäunte Koppel mit Tränke, offenem Unterstand und Wälzplatz; jede
+Box hat in der Rückwand eine Paddock-Tür auf die Koppel (R42). Pferde auf der Koppel grasen, gehen
+ein paar Schritte, sehen sich um und trinken (R45), ohne Halfter und Sattel; eine Decke bleibt auf.
+Bis STA-033b gibt es die Koppel nur über die Prüf-Seite (Schritt `pasture-8`) und den Testhaken
+`stablePasture`.
+
+## Entscheidungen
+
+- Stall und Koppel sind **eine** Szene (R9): ein Mesh `stable-pasture` mit Vertex-Farben, ein Draw
+  Call, Material `lamps` (kein neues Shader-Programm). Die Tür-Flügel sind die letzten Vertices des
+  Meshs und werden auf der CPU gedreht (`setPastureDoor`).
+- Die Pferde auf der Koppel sind nie `calm` (R45), damit jede Verhaltensweise auf jeder Stufe
+  sichtbar bleibt. Es sind Pflege-Pferde (`createHorse({ care: true })`), damit sie dasselbe
+  Shader-Programm wie die Pferde in den Boxen nutzen.
+- Entscheidung User 2026-12-12: Die Dreiecks-Grenzen `STABLE_LIMITS[level].triangles` von
+  „Niedrig" und „Mittel" werden für die Koppel angehoben, statt den Test des Führlaufs (STA-028)
+  aufzuteilen. Der Test des Führlaufs bleibt wörtlich wie in `main`; die alten und neuen Zahlen
+  stehen im Anhang.
+- Spielwerte der Bewegung nur in `TUNING.stable.pasture`.
+
+## Szene (`layout.js`, `pasture-plan.js`, `pasture-mesh.js`)
+
+- `PASTURE.area`: die Grasfläche (rund 29 × 20,5 m, Richtwert 30 × 20 m) hinter der Rückwand der
+  Boxen; ihr Zaun grenzt an den Hof. Der Plan wird gegen `LEAD_FREE` (Führweg) geprüft
+  (`layout.test.js`): kein Teil der Koppel liegt im Führweg.
+- `PASTURE.trough`: Tränke (3,2 m lang, Rand 0,75 m) mit **einem** Trinkplatz am Westende
+  (`spots`), `PASTURE.shelter`: offener Unterstand mit Dach (Ostende der Koppel), `PASTURE.roll`:
+  Wälzplatz (Kreis, Radius 3 m; benutzt wird er erst ab STA-033c).
+- `pastureDoor(box)`: die Paddock-Tür in der Rückwand (Öffnung mit Pfosten und Sturz), der Flügel
+  schließt bündig mit der Innenseite der Rückwand (Test „zeigt das Innere einer Box ohne Front":
+  Strahl bei z = −3,5). Geschlossen, nicht antippbar (kein Trefferkörper).
+- `PASTURE_CAMERA`: der Aussichtspunkt vor der Nordwest-Ecke des Zauns; `pastureShot` in
+  `stable-camera.js` sucht per Abstandssuche (`projectToView`) den Abstand, bei dem die vier Ecken
+  der Grasfläche am Boden und in Pferdehöhe (`headY`) ganz im Bild liegen (Test
+  `stable-camera.test.js`). Gleitfahrten dorthin ohne Korridor-Begrenzung („free").
+
+## Bewegung (`pasture-motion.js`, `pasture-horses.js`)
+
+- `pasture-motion.js` (rein, Zufall und Zeit injiziert) ist ein Herden-Modell auf
+  `grazing-logic.js` (`stepGrazer`, `pickSpot`, Ausweichkreise): Zustände grasen, umsehen, gehen,
+  drehen, trinken. Körper sind Kapseln; der Abstand der Körper wird je Schritt geprüft, ebenso
+  Zaun, Tränke und Unterstand; ein Pferd, das stockt, bricht den Weg ab (`stallS`).
+- Trinken: ein Pferd zur Zeit am Trinkplatz. Weg: Anlauf von Osten, Aufstellen, Trinken, dann
+  gerade nach Westen weg (`drinkLeaveM`), erst danach wird gedreht; so schwingt der Schweif nie in
+  die Tränke.
+- `pasture-horses.js` (Adapter): bis zu 8 Pferde (`PASTURE_CAPACITY`), ein Eintrag je Box
+  `{ box, appearance, blanket }`; ein neues Pferd kommt auf einen freien Startplatz, eines, das
+  nicht mehr aufgeführt ist, geht, ein aufgeführtes behält Platz und nimmt das neue Aussehen. Ohne
+  Halfter, ohne Sattel; die Decke bleibt (R42). Pferd und Pony verhalten sich gleich; das Pony
+  trinkt nur etwas tiefer. Ist die Gruppe verborgen, läuft nur das Herden-Modell weiter, die Pferde
+  werden nicht animiert.
+
+## Stufen und Budget
+
+- `pastureTier({ level, rank })` (`stable-lod.js`): „Hoch": die vier nächsten Pferde `full/high`,
+  die übrigen `full/medium` mit halber Bildrate; „Mittel" und „Niedrig": alle `full/low`, ab Rang 4
+  halbe Bildrate. Nie `calm`.
+- `STABLE_LIMITS[level].pastureTriangles` (neu): das ganze Bild mit 8 Pferden auf der Koppel;
+  `pastureMeshTriangles`: das Koppel-Mesh allein. Die Draw-Call-Grenzen bleiben.
+  `pastureHorses({ level, boxes })` in `stable-budget.js` liefert die Pferde der Koppel für
+  `horseLoad`/`estimateStableMB`. Die Pferde der Koppel werfen keinen Schatten-Fleck (offener Punkt).
+- Speicher: `estimateStableMB` mit 8 Pferden auf der Koppel bleibt ≤ Reitplatz auf allen Stufen
+  (`stable-budget.test.js`).
+
+## Sicht vom Hof und Führweg (R44)
+
+- Die Koppel (Zaun, Tränke, Unterstand, Pferde) wird gezeichnet, solange die Kamera draußen ist
+  (`pastureShown`); in Gasse und Nahansicht sind nur die Pferde der Koppel aus, das Mesh bleibt (die
+  Rückwand-Fenster und Türen zeigen es). „Im Bild" heißt hier: vom Blickfeld der Kamera erfasst; ob
+  der Bau ein Pferd verdeckt, zeigt nur das echte Bild (Smoke `stable-pasture-scene.spec.js`).
+- Führweg (`leadYard`, Kameras des Rundgangs): ein Pferd der Koppel liegt in einem Großteil der
+  Bilder im Blickfeld (Test `stable-scene.test.js`, Messung im Anhang). Beim Einzug (`moveIn`) ist
+  die Kamera nur kurz draußen und zeigt die Koppel nicht; das ist gewollt (der Blick gilt dem
+  Pferd). Teile der Koppel, die vom Hof aus nicht im Bild liegen, sind der östliche Dachabschluss
+  des Unterstands und der Rest der Südwand (nur für den Aussichtspunkt gebaut, siehe offene Punkte).
+- Koppel-Ansicht (`setPastureView`): alle Fronten offen, die Pferde der Boxen aus, die Kamera am
+  Aussichtspunkt. Das Umschalten der Ansicht per Button ist STA-033b.
+
+## Prüf-Seite und Testhaken
+
+- Schritt `pasture-8`: nur über `step=pasture-8`, nicht in der Tour (wie `leadyard-*`). Alle acht
+  Pferde des Beispiel-Bestands stehen draußen, die Kamera am Aussichtspunkt; die Seite zeigt die
+  Bildrate, `data-state.metrics` die Zahlen, der Speicher wird mit den Pferden der Koppel
+  geschätzt.
+- Testhaken `window.__zhfTest.stablePasture(entries, view)`: stellt Pferde auf die Koppel
+  (`entries`), mit `view` springt die Kamera sofort zum Aussichtspunkt. Nur mit `testhooks`.
+
+## Wälzen (Vorversuch)
+
+Frage: Kann das prozedurale Pferd sich hinlegen, auf den Rücken wälzen und zurück, und mit den
+Vorderbeinen zuerst aufstehen, und wie aufwendig ist das?
+
+Versuch: Seite `dev/roll-trial.html` (nicht ausgeliefert, kein Teil des Produkt-Pfads; reine
+Keyframes in `dev/roll-trial-pose.js`). Das Pflege-Pferd (`createHorse({ care: true })`) wird allein
+über seine Knochen (`horse.bones`) gestellt, nach `horse.update`, ohne eine Zeile Produkt-Code zu
+ändern; die Höhe wird je Bild so gesetzt, dass der tiefste Vertex des Körpers (ohne Schweif und
+Mähne) auf dem Boden liegt. Abfolge: Stand, Knien (Vorderbeine), Brustlage, Seitenlage, Rückenlage,
+Seitenlage, Brustlage, Hund-Sitz (Vorderbeine gestreckt, Hinterhand unten), Stand.
+
+Bilder der Versuchs-Seite: [STA-033-waelzen-versuch.png](STA-033-waelzen-versuch.png) (acht
+Schlüsselbilder, von links oben nach rechts unten: Stand, Knien, Brustlage, Seitenlage,
+Rückenlage, Seitenlage beim Zurückrollen, Hund-Sitz, Aufstehen).
+
+**Ergebnis: machbar mit Einschränkungen. Aufwand: M.**
+
+- Machbar: Mit den vorhandenen Knochen (Wirbelsäule, Schulter, Ellbogen, Vorderfußwurzel, Hüfte,
+  Knie, Sprunggelenk, Hals) und dem Drehen des Wurzelknochens um die Längsachse sind alle Lagen
+  erkennbar als Pferd: Knien, Brust-, Seiten- und Rückenlage und das Aufstehen mit den Vorderbeinen
+  zuerst (Hund-Sitz). Ein Rückgrat-Biegen oder neue Knochen sind nicht nötig. Alle Winkel stehen in
+  einer Tabelle von 9 Schlüsselbildern.
+- Einschränkungen, die im Produkt zu lösen sind: (1) Schweif und Mähne hängen im Versuch durch den
+  Boden und in den Körper, sie brauchen eine eigene Liege-Haltung (Schweif-Knochen drehen,
+  Federn der Haare aus). (2) Die gefalteten Beine durchdringen sich an Schulter und Ellbogen leicht;
+  bei Seiten- und Rückenlage fehlt eine Kollision der Beine mit dem Körper. (3) Beim Aufstehen und
+  Hinlegen schweben die Hufe der Hinterhand, weil nur der tiefste Punkt auf den Boden gesetzt wird;
+  ein Boden-Kontakt je Fuß (wie die Füße beim Gehen, `legs.js`) fehlt. (4) Die Decke
+  (`horse-blanket`, mit Knochen verformt) und das Lauf-Modell der Haare müssen in jeder Lage
+  geprüft werden. (5) Der Wälzplatz braucht Platz für ein liegendes Pferd (Radius 3 m reicht).
+- Aufwand M: Posen-Funktionen im Muster von `care-motion.js` (rein, mit Tests, Übergänge zwischen
+  den Schlüsselbildern, Boden-Kontakt der Füße, Schweif und Mähne), Wälzen als Verhalten in
+  `pasture-motion.js` (Platz am Wälzplatz, Dauer, andere Pferde fressen weiter) und ein Smoke-Schritt
+  `pasture-roll`. Das Ergebnis für STA-033c: das Ticket kann aus dem Entwurf (`draft`) und wird mit
+  Aufwand M geplant; die Pose-Tabelle des Versuchs ist der Ausgangspunkt.
+
+## Tests
+
+- `layout.test.js` (Koppel, Türen, Führweg), `pasture-plan.test.js`, `props.test.js` (Tönung der
+  Rückwand-Teile), `stable-scene.test.js` (Mesh, Türen, Pferde der Koppel, Kamera, Sicht draußen),
+  `pasture-motion.test.js` (Anteile, Abstände, Zaun, Tränke, Unterstand über viele Seeds, feste
+  Toleranz), `pasture-horses.test.js` (Halfter, Sattel, Decke, Pony), `stable-lod.test.js`,
+  `stable-budget.test.js`, `stable-camera.test.js`, `tuning.test.js`,
+  `check-stable-docs.test.js`, `render-harness*.test.js`, `test-hooks.test.js`.
+- Smoke `stable-pasture-scene.spec.js` (nur für das echte Bild): Schritt `pasture-8` auf „Niedrig" und
+  „Mittel" in den Grenzen, Pferde der Koppel im Bild vom Führweg. Ein Unit-Test kann das echte Bild
+  nicht zeigen (Gras, Zaun und Pferde im Canvas, keine Löcher zur Löschfarbe).
+
+## Offene Punkte
+
+- Die Tür-Pfosten lassen an den Türen einen 0,1 m breiten Spalt, durch den man die Koppel sieht
+  (Durchsicht), nicht behoben.
+- Dem Unterstand fehlt der östliche Dachabschluss, der Südwand ein Rest; beides liegt vom Aussichtspunkt
+  und vom Hof aus nicht im Bild.
+- Die Pferde auf der Koppel werfen keinen weichen Schatten-Fleck.
+- Ein Trinkplatz an der Tränke (Westende); ein zweiter ist nicht nötig, solange nur ein Pferd
+  zur Zeit trinkt.
+
+## Anhang: Messwerte
+
+Gemessen in Node mit den echten Modulen, falscher Leinwand und `tests/support/scene-stats.js`,
+Aussichtspunkt, alle 8 Pferde auf der Koppel, ohne Verdeckung durch Culling.
+
+| Stufe | Dreiecke / Draw Calls ohne Decken | mit Decken | Gasse ohne Pferde (Dreiecke / Calls) |
+| --- | --- | --- | --- |
+| Niedrig | 36 083 / 29 | 41 907 / 37 | 10 467 / 21 |
+| Mittel | 39 454 / 33 | 45 278 / 41 | 13 838 / 25 |
+| Hoch | 118 546 / 34 | 135 602 / 42 | 15 962 / 26 |
+
+- Grenzen: `triangles` „Niedrig" 42 500 → 43 500, „Mittel" 51 500 → 52 300, „Hoch" unverändert
+  (Anhebung auf den gemessenen Höchstwert des Führlaufs plus kleinem Abstand; Höchstwert alt:
+  42 991 und 51 710). `pastureTriangles` 43 000 / 46 300 / 138 000 (Messung mit Decken plus
+  kleinem Abstand). `pastureMeshTriangles` 1 500 / 1 600 / 1 800. Draw-Call-Grenzen 22 / 26 / 30
+  unverändert; Draw Calls des Stalls ohne Pferde 21 / 25 / 26 (das Koppel-Mesh ist einer davon).
+- Bewegung über 24 Seeds mit je 400 s, 8 Pferde (Mittel): grasen 60,6 %, umsehen 12,6 %, gehen
+  20,9 %, drehen 4,9 %, trinken 1,0 %; die Anforderung ist: Grasen im Mittel mindestens 50 %
+  (`grazeShareMin`). Kein Überlappen, kein Gehen durch Tränke, Unterstand oder Zaun.
+- Sicht vom Führweg (`leadYard`, Pferd in Box 6 geführt, 7 weitere Pferde auf der Koppel, Kamera
+  58°, 1 280 × 800): 431 Bilder draußen; in 273 Bildern (63 %) liegt mindestens ein Pferd der Koppel
+  im Blickfeld, 1 454 von 3 017 Pferd-Bildern (48 %).
+- Schritt `pasture-8` im Browser (Software-Renderer ohne GPU, 1 024 × 768, Smoke
+  `stable-pasture-scene.spec.js`), „Niedrig": 30 Draw Calls, 36 811 Dreiecke, Speicher-Schätzung 27,31 MB
+  (Reitplatz 28,08 MB), etwa 22 Bilder/s; die Bildrate am Tablet misst STA-034.
+- Aussichtspunkt bei vollem Bild: Kamera etwa bei (−2,7; 8,8; −33,8), rund 30 m von der Mitte der
+  Kulisse, innerhalb ihres Rings (Radius 38 m).
+- Versuch Wälzen: 9 Schlüsselbilder, Gesamtdauer 10 s; die Winkel stehen in
+  `dev/roll-trial-pose.js`.
