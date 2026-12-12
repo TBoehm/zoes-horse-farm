@@ -150,6 +150,7 @@ function createStableHorse(raw) {
   const kept = { head: null, eating: false, hoof: null };
   let detail = 'low';
   let quiet = false; // led: the posture is not shown, the remembered values wait
+  let eatSaved = null; // the care posture before the feeding place, while the horse is fed (STA-032b)
   const pushCare = () => raw.setCare(raw.tier === 'calm' || quiet ? { ...CALM_CARE } : { ...kept });
   return {
     get object() {
@@ -198,6 +199,29 @@ function createStableHorse(raw) {
       pushCare();
     },
     emote: (kind) => raw.emote(kind),
+    /**
+     * The horse is fed at the feeding place (STA-032b): the posture of a horse at its manger is shown
+     * although it is led (not quiet), and one round of eating of `seconds` starts. Off: the posture
+     * before comes back (the walk, which keeps the horse quiet, goes on).
+     */
+    setEating(on, seconds = 0) {
+      if (on) {
+        eatSaved ??= { head: kept.head, eating: kept.eating };
+        kept.head = null;
+        kept.eating = true;
+        quiet = false;
+        pushCare();
+        return raw.eatFor(seconds);
+      }
+      if (eatSaved) {
+        kept.head = eatSaved.head;
+        kept.eating = eatSaved.eating;
+        eatSaved = null;
+        quiet = true;
+        pushCare();
+      }
+      return 0;
+    },
     careState: () => ({ ...raw.careState(), ...kept }),
     update: (dt, state = HORSE_CARE_IDLE) => raw.update(dt, state),
   };
@@ -368,6 +392,10 @@ export function createStableHorses({
     horse: (box) => horses.get(box)?.stable ?? null,
     setHalter(box, t) {
       horses.get(box)?.stable.setHalter(t);
+    },
+    /** The led horse of `box` eats (or not) at the feeding place for `seconds` (STA-032b). */
+    setEating(box, on, seconds = 0) {
+      return horses.get(box)?.stable.setEating(on, seconds) ?? 0;
     },
     ring(box) {
       const ring = horses.get(box)?.stable.halterRing;

@@ -189,7 +189,7 @@ describe('createDragGhost', () => {
     const ghost = make();
     expect(ghost.el.dataset.item).toBe('hand');
     expect(ghost.el.querySelector('.stable-icon-hand')).not.toBeNull();
-    for (const item of ['hay', 'water', 'oats', 'carrot', 'apple', 'curry', 'dandy', 'body']) {
+    for (const item of ['hay', 'water', 'treat', 'carrot', 'apple', 'curry', 'dandy', 'body']) {
       ghost.hold(item);
       expect(ghost.el.dataset.item).toBe(item);
       expect(ghost.el.querySelector(`.stable-icon-${item}`), item).not.toBeNull();

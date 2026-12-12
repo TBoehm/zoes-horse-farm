@@ -167,6 +167,19 @@ describe('hudPlan: which buttons each view shows', () => {
     expect(plan.strip).toBe(false);
   });
 
+  it('the walk to the feeding place shows the strip only at the trough (STA-032b)', () => {
+    const strip = (feed) =>
+      hudPlan({
+        state: state('close', { run: 'feedWalk', selection: 'feed', feed }),
+        ...ALL,
+      });
+    for (const feed of ['out', 'eat', 'back']) expect(strip(feed).strip, feed).toBe(false);
+    const choice = strip('choice');
+    expect(choice.strip).toBe(true);
+    expect(choice.buttons.map((b) => b.id)).toEqual(['back']);
+    expect(choice.name).toBe(true);
+  });
+
   it.each([
     ['rideChoice', null, null],
     ['close', 'afterRide', null],
@@ -366,6 +379,20 @@ describe('createStableHud', () => {
     expect(strip().hidden).toBe(true);
     hud.render({ state: state('close', { selection: 'afterRide' }), ...ALL, layout: null });
     expect(strip().hidden).toBe(false);
+  });
+
+  it('shows the symbol of the concentrate feed beside the name, and no need symbol for it', () => {
+    const { hud } = makeHud();
+    const nameEl = () => hud.el.querySelector('[data-field="stableName"]');
+    hud.render({ state: state('close'), ...ALL, layout: null, name: 'Blitz', boost: true });
+    expect(nameEl().textContent).toBe('Blitz');
+    expect(nameEl().querySelector('.boost-icon')).not.toBeNull();
+    expect(hud.el.querySelectorAll('.stable-needs .boost-icon')).toHaveLength(0);
+    hud.render({ state: state('close'), ...ALL, layout: null, name: 'Blitz' });
+    expect(nameEl().querySelector('.boost-icon')).toBeNull();
+    hud.render({ state: state('editor'), ...ALL, layout: null, name: 'Blitz', boost: true });
+    expect(nameEl().hidden).toBe(true);
+    expect(nameEl().querySelector('.boost-icon')).toBeNull();
   });
 
   it('the back button reads Back in English and Zurück in German', () => {

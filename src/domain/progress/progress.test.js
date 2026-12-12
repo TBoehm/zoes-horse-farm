@@ -3,6 +3,7 @@ import {
   PROGRESS_DEFAULTS,
   addJump,
   applyFinishedRide,
+  bestBoosted,
   bestHorseBox,
   resetProgress,
   sanitizeProgress,
@@ -337,5 +338,73 @@ describe('resetProgress', () => {
     const r = resetProgress(fresh());
     r.courses['1'] = { faults: 0, timeCs: 1, stars: 3 };
     expect(PROGRESS_DEFAULTS.courses).toEqual({});
+  });
+});
+
+describe('best result with concentrate feed (R31, R48)', () => {
+  it('a new best result ridden with concentrate feed remembers it', () => {
+    const r = applyFinishedRide(fresh(), ride(1, 4, 6000), { horseBox: 2, boosted: true });
+    expect(r.progress.courses['1']).toEqual({
+      faults: 4,
+      timeCs: 6000,
+      stars: 2,
+      horseBox: 2,
+      boosted: true,
+    });
+    expect(bestBoosted(r.progress.courses['1'])).toBe(true);
+  });
+
+  it('a result ridden without it carries no mark', () => {
+    for (const options of [{ horseBox: 2 }, { horseBox: 2, boosted: false }, {}]) {
+      const r = applyFinishedRide(fresh(), ride(1, 4, 6000), options);
+      expect(r.progress.courses['1']).not.toHaveProperty('boosted');
+      expect(bestBoosted(r.progress.courses['1'])).toBe(false);
+    }
+  });
+
+  it.each([1, 'yes', null, {}])(
+    'only the boolean true counts as concentrate feed (%s)',
+    (boosted) => {
+      const r = applyFinishedRide(fresh(), ride(1, 4, 6000), { boosted });
+      expect(bestBoosted(r.progress.courses['1'])).toBe(false);
+    },
+  );
+
+  it('a better result replaces the old one with its own mark, both ways', () => {
+    let p = applyFinishedRide(fresh(), ride(1, 8, 7000), { boosted: true }).progress;
+    p = applyFinishedRide(p, ride(1, 4, 6000), { boosted: false }).progress;
+    expect(bestBoosted(p.courses['1'])).toBe(false);
+    p = applyFinishedRide(p, ride(1, 0, 6000), { boosted: true }).progress;
+    expect(bestBoosted(p.courses['1'])).toBe(true);
+  });
+
+  it('a worse result changes neither the best result nor its mark', () => {
+    const p = applyFinishedRide(fresh(), ride(1, 0, 6000), { boosted: false }).progress;
+    const worse = applyFinishedRide(p, ride(1, 9, 5000), { boosted: true });
+    expect(worse.isNewBest).toBe(false);
+    expect(bestBoosted(worse.progress.courses['1'])).toBe(false);
+    const boostedBest = applyFinishedRide(fresh(), ride(1, 0, 6000), { boosted: true }).progress;
+    const again = applyFinishedRide(boostedBest, ride(1, 9, 5000), { boosted: false });
+    expect(bestBoosted(again.progress.courses['1'])).toBe(true);
+  });
+
+  it('an entry from before has no mark and counts as without concentrate feed', () => {
+    expect(bestBoosted({ faults: 0, timeCs: 5000, stars: 3 })).toBe(false);
+    for (const entry of [undefined, null, 'x']) expect(bestBoosted(entry)).toBe(false);
+  });
+
+  it('the mark does not change stars, unlocking or counters', () => {
+    const plain = applyFinishedRide(fresh(), ride(1, 0, 6000), {});
+    const high = applyFinishedRide(fresh(), ride(1, 0, 6000), { boosted: true });
+    expect(high.unlockedCourse).toBe(plain.unlockedCourse);
+    expect(high.progress.finishedRides).toBe(plain.progress.finishedRides);
+    expect(high.progress.courses['1'].stars).toBe(plain.progress.courses['1'].stars);
+  });
+
+  it('keeps the mark of a stored entry through sanitizing', () => {
+    const p = sanitizeProgress({
+      courses: { 1: { faults: 0, timeCs: 5000, stars: 3, boosted: true } },
+    });
+    expect(bestBoosted(p.courses['1'])).toBe(true);
   });
 });

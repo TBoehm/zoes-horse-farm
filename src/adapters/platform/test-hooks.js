@@ -143,6 +143,8 @@ export function snapshotStable(info, debugState) {
         size: horse.size,
         open: [...horse.open],
         shown: [...(info.shown?.[i] ?? horse.open)],
+        // unused concentrate feed (R47)
+        boost: Boolean(horse.boost),
         ...(debug?.horses?.[box] ?? {}),
       });
     }
@@ -161,6 +163,11 @@ export function snapshotStable(info, debugState) {
     selection: info.state?.selection ?? null,
     held: info.state?.held ?? null,
     run: info.state?.run ?? null,
+    // the walk to the feeding place (STA-032b): the phase of the flow (out, choice, eat, back), the
+    // phase of the scene's sequence and the kind of portion in the trough
+    feed: info.state?.feed ?? null,
+    runPhase: debug?.run?.phase ?? null,
+    portion: debug?.portion ?? null,
     mode: info.state?.mode ?? null,
     tack: info.state?.tack ? { ...info.state.tack } : null,
     runTime: debug?.run ? { kind: debug.run.kind, at: debug.run.s, of: debug.run.seconds } : null,
@@ -303,10 +310,18 @@ export function installTestHooks({
     store: (section) => store.get(section),
     // The size of the horse shown in the arena right now ('horse' | 'pony'), null without an engine
     horseSize: () => app.services.engine?.horse.size ?? null,
-    // The riding unit of the stable (STA-008): is one running, for which box, pure riding time
+    // The riding unit of the stable (STA-008): is one running, for which box, pure riding time, boosted
     ridingUnit: () => {
       const unit = app.services.ridingUnit;
-      return unit ? { active: unit.active, box: unit.box, ridingTimeS: unit.ridingTimeS } : null;
+      return unit
+        ? {
+            active: unit.active,
+            box: unit.box,
+            ridingTimeS: unit.ridingTimeS,
+            // the unit has concentrate feed (STA-032a, R47)
+            boosted: unit.boosted,
+          }
+        : null;
     },
     // The state of the app update (SRT-019): is a new version waiting, was the switch sent
     appUpdate: () => app.services.appUpdate?.state() ?? null,

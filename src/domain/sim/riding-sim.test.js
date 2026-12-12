@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ARENA, COMBI_DISTANCE, TUNING } from './tuning.js';
 import { approachInfo, toLocal, wrapAngle } from './geometry.js';
+import { tuningForBoost } from './boost-tuning.js';
+import { tuningForSize } from './size-tuning.js';
 import { blockExtents, railLayout, speedBand, zoneForElement } from './jump.js';
 import { createRidingSim } from './riding-sim.js';
 import { createRng } from './rng.js';
@@ -2069,5 +2071,96 @@ describe('The knock number of an approach (rule 18, SRT-018)', () => {
     placeBefore(sim, el, z.far + 3, { speed: 0 });
     drive(sim, {}, { maxT: 0.2 });
     expect(rng.calls).toBe(2);
+  });
+});
+
+describe('Concentrate feed in the ride (R47, rules 18, 21, 23)', () => {
+  const boosted = tuningForBoost();
+  const f = TUNING.boost.speedFactor;
+
+  // One jump from the middle of the take-off zone at `share` of the target range of the tuning;
+  // `u` is the fixed knock number. Returns the events, the highest point and the fallen pole.
+  function jumpAt(tuning, u, { share = 0.5, kind = 'vertical', height = 0.8 } = {}) {
+    const el = makeElement(kind, height, { id: 'e' });
+    const band = speedBand(el, tuning);
+    const speed = band.min + share * (band.max - band.min);
+    const sim = makeSim([el], { rng: () => u, tuning });
+    const zone = zoneForElement(el, speed, tuning);
+    placeBefore(sim, el, zone.center, { speed, gallop: true });
+    let maxY = 0;
+    const { events } = drive(
+      sim,
+      { gallop: true, jump: true },
+      {
+        maxT: 4,
+        onStep: (s) => {
+          maxY = Math.max(maxY, s.horse.y);
+        },
+      },
+    );
+    return { events, maxY, el };
+  }
+
+  it('a clean jump flies higher by the extra height, from every height', () => {
+    for (const height of [0.45, 0.8, 1.05]) {
+      const plain = jumpAt(TUNING, 0.999, { height });
+      const high = jumpAt(boosted, 0.999, { height });
+      expect(ofType(plain.events, 'railDown')).toHaveLength(0);
+      expect(ofType(high.events, 'railDown')).toHaveLength(0);
+      expect(high.maxY - plain.maxY).toBeCloseTo(TUNING.boost.extraClearanceM, 2);
+    }
+  });
+
+  it('a knocked jump touches the pole as before', () => {
+    // faster than the target range: a risk above 0, so the knock number 0 knocks
+    const plain = jumpAt(TUNING, 0, { share: 1.4 });
+    const high = jumpAt(boosted, 0, { share: 1.4 });
+    expect(ofType(plain.events, 'railDown')).toHaveLength(1);
+    expect(ofType(high.events, 'railDown')).toHaveLength(1);
+    expect(high.maxY).toBeCloseTo(plain.maxY, 2);
+  });
+
+  it('the same place in the target range gives the same result for the same knock number', () => {
+    for (const share of [0, 0.5, 1]) {
+      for (const u of [0, 0.3, 0.999]) {
+        const plain = jumpAt(TUNING, u, { share });
+        const high = jumpAt(boosted, u, { share });
+        expect(ofType(high.events, 'railDown').length).toBe(
+          ofType(plain.events, 'railDown').length,
+        );
+        expect(ofType(high.events, 'refusal').length).toBe(ofType(plain.events, 'refusal').length);
+        expect(ofType(high.events, 'landed').length).toBe(ofType(plain.events, 'landed').length);
+      }
+    }
+  });
+
+  it('the hop is higher by the extra height', () => {
+    const peak = (tuning) => {
+      const sim = makeSim([], { tuning });
+      sim.reset({ x: 0, z: 0, heading: 0, speed: S.trotMedium });
+      sim.step(1 / 60, { jump: true });
+      let maxY = 0;
+      drive(
+        sim,
+        {},
+        {
+          maxT: 1,
+          onStep: (s) => {
+            maxY = Math.max(maxY, s.horse.y);
+          },
+        },
+      );
+      return maxY;
+    };
+    expect(peak(boosted) - peak(TUNING)).toBeCloseTo(TUNING.boost.extraClearanceM, 2);
+  });
+
+  it('a pony gets the same effect', () => {
+    const pony = tuningForSize('pony');
+    const high = tuningForBoost(pony);
+    const a = jumpAt(pony, 0.999);
+    const b = jumpAt(high, 0.999);
+    expect(b.maxY - a.maxY).toBeCloseTo(TUNING.boost.extraClearanceM, 2);
+    expect(f).toBeGreaterThan(1);
   });
 });

@@ -63,12 +63,16 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 - Keine mehreren Profile; ein Spielstand je Browser.
 - Keine Pferde mit unterschiedlichen Eigenschaften; Anpassung ist rein optisch. Der Reiter ist nicht
   anpassbar. Ausnahme: Beim Pony passen der Stopp an der Umzäunung und das Rückwärtsrichten zu seinem
-  Körper (Stall-Regel R12); Sprung, Tempo, Wendigkeit und Wertung bleiben gleich.
+  Körper (Stall-Regel R12); Sprung, Tempo, Wendigkeit und Wertung bleiben gleich. Ausnahme:
+  Kraftfutter (Stall-Regel 47): Ein Pferd mit Kraftfutter läuft in seiner nächsten Reiteinheit
+  schneller und springt höher, für jedes Pferd gleich und ohne bleibende Eigenschaft.
 - Kein Parcours-Editor; der freie Modus hat eine feste Aufstellung.
 - Kein Sturz und kein Ausschluss.
 - Keine weiteren Hindernisarten (Mauer, Wassergraben) und kein Gelände außerhalb des Reitplatzes in dieser Version.
   Ausnahme: Der Führweg vor dem Stall ist ein Teil des Stalls und kein Reitgelände; dort wird nur
   geführt, nie geritten (Stall-Regel 38, [Pferdestall](../pferdestall/concept.md)).
+  Ebenso ist der Futterplatz neben dem Führweg ein Teil des Stalls und kein Reitgelände; dort frisst
+  das Pferd, geritten wird nie (Stall-Regel 46, [Pferdestall](../pferdestall/concept.md)).
 - Keine Gamepad-Steuerung in dieser Version.
 - Keine Hochformat-Darstellung auf Touch-Geräten.
 - Keine weiteren Spielbereiche wie Zucht oder Spielwährung; sie werden in eigenen Konzepten geplant.
@@ -261,7 +265,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 18. Sicherer Kern, Risiko am Rand: WENN Gangart, Winkel, Tempo und Absprungdistanz innerhalb der
     Absprungzone und ihrer Toleranzen liegen, MUSS der Sprung **immer** sauber gelingen (kein Zufall).
     Je weiter eine Größe darüber hinaus abweicht, desto höher MUSS die Wahrscheinlichkeit eines
-    Abwurfs sein. Ein ordentlicher, nicht perfekter Anlauf im Galopp (bis 0,3 m neben der
+    Abwurfs sein. Mit Kraftfutter (Stall-Regel 47) wächst der Zielbereich des Tempos (auch das
+    Mindesttempo zum Selbst-Springen) mit demselben Faktor wie das Tempo; Absprungzone und Risiko
+    gelten relativ zum Zielbereich wie bisher. Ein ordentlicher, nicht perfekter Anlauf im Galopp (bis 0,3 m neben der
     Absprungzone und bis 15° schräg, Tempo im Zielbereich) MUSS bei Kreuzen und Steilsprüngen bis
     0,7 m höchstens 8 % Abwurfrisiko haben. Technischer Hinweis (geändert am 2026-12-09,
     SRT-018): Die Zufallszahl für einen möglichen Abwurf wird einmal gezogen, wenn das Hindernis in
@@ -312,6 +318,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Stange wie ein sauberer Sprung. Bei einem Abwurf MUSS die Stange sichtbar fallen;
     die Meldung im Spiel sagt es kindgerecht („Stange gefallen!"), damit sie nicht mit einem Sturz
     verwechselt wird. Wann sie wieder aufgebaut wird, regeln die Regeln 26, 27, 29, 31 und 41.
+    Mit Kraftfutter (Stall-Regel 47) ist der Bogen eines sauberen Sprungs und des Hopsers nur
+    sichtbar höher; bei einem Abwurf berührt das Pferd die Stange wie bisher.
 24. Das Pferd MUSS je Gangart, beim Rückwärtsrichten und beim Sprung (Absprung, Flug, Landung)
     erkennbar animiert sein. Die Bewegungen MÜSSEN geschmeidig sein: Gangartwechsel, Galoppwechsel,
     Übergänge in und aus dem Sprung, Verweigerung und Halt laufen ohne sichtbares Springen oder
@@ -331,7 +339,9 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Das Pferd kann den Platz nicht verlassen. Trifft es frontal auf die Umzäunung, MUSS es stoppen
     und ist danach im Halt (Galopp aus, wie Regel 22); trifft es schräg auf, MUSS es mit
     unverändertem Tempo daran entlanggleiten. Ab wann „frontal" gilt, ist ein Spielwert. Beim Pony
-    passt der Stopp-Abstand vor der Umzäunung zu seinem Körper (Stall-Regel R12).
+    passt der Stopp-Abstand vor der Umzäunung zu seinem Körper (Stall-Regel R12). Auch bis zum
+    erhöhten Höchsttempo mit Kraftfutter (Stall-Regel 47) passen die Gangarten zum Tempo, die Hufe
+    rutschen nicht.
 
 ### Gewerteter Parcours
 
@@ -387,16 +397,21 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
 33. Zeitfehler: Jeder Parcours hat eine erlaubte Zeit = Zeit für die Ideallinie bei mittlerem
     Galopptempo × 1,5 (aufgerundet auf volle Sekunden). Ausnahme Parcours 1: mittleres Trabtempo
     statt Galopptempo, damit er auch im Trab ohne Zeitfehler schaffbar ist. Je angefangene 4 Sekunden über der erlaubten
-    Zeit gibt es 1 Fehlerpunkt.
+    Zeit gibt es 1 Fehlerpunkt. Mit Kraftfutter (Stall-Regel 47) bleibt die erlaubte Zeit dieselbe
+    Zahl.
 34. Während des Ritts MÜSSEN laufende Zeit, erlaubte Zeit, aktuelle Fehlerpunkte und das nächste
-    Hindernis sichtbar sein.
+    Hindernis sichtbar sein. Mit Kraftfutter (Stall-Regel 47) zeigt die Anzeige zusätzlich ein
+    kleines Kraftfutter-Symbol mit dem Pferdenamen, auch im Vorstart und im freien Modus; beim
+    Betreten des Reitplatzes erscheint die Einblendung „<Name> ist heute voller Schwung!".
 35. Nach dem Ziel MUSS eine Ergebnisanzeige erscheinen: Pferdename, Zeit, Fehler aufgeschlüsselt
     (Abwürfe, Verweigerungen, Zeitfehler), Sterne, ob es eine neue Bestleistung ist, neu erhaltene
     Auszeichnungen (nur die bei Rittende vergebenen, Regel 49), neue Pferde (Stall-Regel 26: je
     Pferd eine Zeile „Ein neues Pferd zieht in deinen Stall ein!", ohne Namen und Box) und die
     Optionen „Nochmal" (führt zur Vorstart-Karte desselben Parcours), „Nächster Parcours" (falls
     freigeschaltet), „Zur Auswahl" und „Zum Stall" (Nahansicht des gerittenen Pferdes). Der
-    Pferdename ist der des Pferdes, das den Ritt gemacht hat.
+    Pferdename ist der des Pferdes, das den Ritt gemacht hat. Nach einem Ritt mit Kraftfutter
+    (Stall-Regel 47) steht in der Ergebnisanzeige zusätzlich die Zeile „mit Kraftfutter" mit Symbol
+    (Stall-Regel 48); der Ritt zählt wie jeder andere.
     Der erste beendete Ritt eines Parcours ist immer eine neue Bestleistung.
 36. Sterne: 3 Sterne = 0 Fehler (inklusive Zeitfehler), 2 Sterne = 1 bis 4 Fehler, 1 Stern =
     beendet mit mehr als 4 Fehlern. Je Parcours zählt die beste je erreichte Sternzahl.
@@ -456,14 +471,16 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     in „Aussehen/Name" geändert (der Eintrag „Mein Pferd" im Hauptmenü entfällt). Zusätzlich hat
     jedes Pferd eine Größe (Pferd oder Pony); sie wird im Stall bei der Gestaltung des Pferdes
     gewählt, ist rein optisch und gilt in allen Modi (Pferd: Widerristhöhe etwa 1,65 m, Pony etwa
-    1,40 m; Stall-Regeln 11 und 12).
+    1,40 m; Stall-Regeln 11 und 12). Kraftfutter (Stall-Regel 47) ist keine Anpassung und keine
+    Eigenschaft des Pferdes; es wirkt nur eine Reiteinheit lang.
 
 ### Fortschritt und Speicherung
 
 44. Im Browser gespeichert werden MÜSSEN: freigeschaltete Parcours, Bestleistung (Fehler und Zeit)
     und beste Sternzahl je Parcours, erhaltene Auszeichnungen mit Datum, Zähler (beendete
     Parcours-Ritte, Sprünge), die Pferde und der Zustand des Stalls (alle Werte nach Regel 32 des
-    Stall-Konzepts, auch das Pferd je Bestleistung) und Einstellungen (Sprache,
+    Stall-Konzepts, auch das Pferd je Bestleistung, das unverbrauchte Kraftfutter je Pferd und das
+    Merkmal „mit Kraftfutter" je Bestleistung) und Einstellungen (Sprache,
     Lautstärke und Stumm je Kanal (Musik, Effekte), Grafikstufe und ob „Automatisch",
     Bildraten-Anzeige, Absprung-Hilfe je Modus, Kamera, ob die Bedienungs-Tipps schon geschlossen
     wurden). Wo der Browser es anbietet, MUSS dauerhafter Speicher angefordert werden. Bekannte
@@ -484,7 +501,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     sind Parcours-Freischaltung, Bestleistungen, Sterne, Auszeichnungen und Zähler wie beim ersten
     Start; Einstellungen bleiben erhalten; vom Stall bleibt nur das Startpferd mit Name, Größe und
     Aussehen, alle anderen Pferde ziehen aus, und Versorgt-Zähler, erfüllte Einzugs-Bedingungen und
-    Zustand des Startpferds sind wie beim ersten Start (Regel 33 des Stall-Konzepts).
+    Zustand des Startpferds (ohne Kraftfutter) sind wie beim ersten Start (Regel 33 des
+    Stall-Konzepts).
     Die Sicherheitsabfrage sagt, dass die anderen Pferde ausziehen.
 
 ### Auszeichnungen
@@ -547,7 +565,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Parcours-Auswahl führt dann in den Stall (Nahansicht des gewählten Pferdes), sonst ins Hauptmenü.
 55. Die Parcours-Auswahl MUSS je Parcours zeigen: Nummer, Anzahl Hindernisse, gesperrt/offen, beste
     Sterne und Bestleistung (Fehler und Zeit) mit dem aktuellen Namen des Pferdes, das sie geritten
-    hat (Stall-Regel 32), falls vorhanden.
+    hat (Stall-Regel 32), falls vorhanden; wurde sie mit Kraftfutter geritten, steht daneben das
+    Kraftfutter-Symbol (Stall-Regel 48).
 
 56. Bedienungs-Tipps: WENN das Spiel zum ersten Mal startet, MUSS nach der Frage nach dem
     Pferdenamen (Regel 43) und vor dem Hauptmenü eine Übersicht der Bedienung erscheinen; das gilt

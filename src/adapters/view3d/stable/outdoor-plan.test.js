@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { hitBoxes, hitTriangles, lookDirection } from '../../../../tests/support/ray-cast.js';
 import { decorParts } from './decor-plan.js';
 import {
+  FEED_STAND,
   LEAD_FREE,
   STABLE_LAYOUT,
   YARD,
@@ -13,6 +14,7 @@ import {
 } from './layout.js';
 import {
   OUTDOOR_COLORS,
+  PORTIONS,
   groundHeight,
   outdoorGeometry,
   outdoorParts,
@@ -100,9 +102,11 @@ describe('outdoorParts', () => {
     expect(names.some((n) => n.startsWith('tree.'))).toBe(true);
   });
 
-  it('does not look like a paddock: no horses, no feed, no trough, no shelter, no gate into the meadow', () => {
+  // the one exception is the feeding place of the stable (STA-032b, rule 46): parts named `feed.*`
+  it('does not look like a paddock: no horses, no hay, no water, no shelter, no gate into the meadow, only the feeding place', () => {
     for (const level of LEVELS) {
       for (const p of outdoorParts(level)) {
+        if (/^feed\./.test(p.name)) continue;
         expect(p.name, p.name).not.toMatch(/horse|pony|hay|feed|trough|water|shelter|stand/i);
       }
       // the one gate leads to the riding arena (north fence); the fence of the sides has no gap
@@ -297,5 +301,73 @@ describe('the gate path and the lane are sand', () => {
     const lane = parts.find((p) => p.name === 'yard.lane');
     expect(lane.max.x).toBeCloseTo(YARD.paving.x0, 9);
     expect(inside(lane.min.z, [0.5, 3.5])).toBe(true);
+  });
+});
+
+describe('the feeding place (STA-032b, rule 46)', () => {
+  const feedParts = (level) => outdoorSolids(level).filter((p) => /^feed\./.test(p.name));
+
+  it('stands on the yard next to the lane, inside the fence, in front of the building and out of the way', () => {
+    const { fence, lane } = YARD;
+    for (const level of LEVELS) {
+      const parts = feedParts(level);
+      expect(parts.length, level).toBeGreaterThanOrEqual(10);
+      for (const p of parts) {
+        expect(p.min.x, p.name).toBeGreaterThan(fence.x0);
+        expect(p.max.x, p.name).toBeLessThan(-0.1);
+        expect(p.min.z, p.name).toBeGreaterThan(lane.z + lane.halfWidth);
+        expect(p.max.z, p.name).toBeLessThan(fence.z1);
+        // the way of the pairs and the ground of the others stay free of it (also tested for all solids)
+        expect(leadFreeOverlaps(p), `${level} ${p.name}`).toBe(false);
+      }
+    }
+  });
+
+  it('has a trough at the height of a manger and a roof high above the raised head of a horse', () => {
+    const parts = feedParts('low');
+    const roof = parts.find((p) => p.name === 'feed.roof');
+    expect(roof.min.y).toBeGreaterThanOrEqual(2.2);
+    expect(roof.max.x - roof.min.x).toBeGreaterThan(FEED_STAND.trough.length);
+    const walls = parts.filter((p) => p.name.startsWith('feed.trough.wall'));
+    expect(walls).toHaveLength(4);
+    for (const w of walls) expect(w.max.y).toBeCloseTo(FEED_STAND.trough.rim, 9);
+    // the pair that stands there is not under the roof: it begins in front of the forelegs
+    expect(roof.min.z).toBeGreaterThan(LEAD_FREE.rects.at(-1).z1);
+  });
+
+  it('shows the portion of each kind in the trough in a colour of its own, with the same triangles', () => {
+    for (const level of LEVELS) {
+      const plain = outdoorGeometry(level);
+      const colours = new Set();
+      let triangles = null;
+      for (const kind of PORTIONS) {
+        const mesh = outdoorGeometry(level, { portion: kind });
+        expect(mesh.triangles, `${level} ${kind}`).toBeGreaterThan(plain.triangles);
+        expect(mesh.triangles, `${level} ${kind}`).toBeLessThanOrEqual(
+          STABLE_LIMITS[level].outdoorTriangles,
+        );
+        triangles ??= mesh.triangles;
+        expect(mesh.triangles).toBe(triangles);
+        colours.add(mesh.color.slice(-9).join(','));
+        // the same object for the same level and kind
+        expect(outdoorGeometry(level, { portion: kind })).toBe(mesh);
+      }
+      expect(colours.size).toBe(PORTIONS.length);
+      expect(outdoorGeometry(level, { portion: 'carrot' })).toBe(plain);
+      expect(outdoorGeometry(level, { portion: null })).toBe(plain);
+    }
+  });
+
+  it('lies inside the bowl of the trough', () => {
+    for (const kind of PORTIONS) {
+      const mesh = outdoorGeometry('low', { portion: kind });
+      const t = FEED_STAND.trough;
+      const p = mesh.position;
+      for (let i = p.length - 9 * 20; i < p.length; i += 3) {
+        expect(Math.abs(p[i] - FEED_STAND.x)).toBeLessThanOrEqual(t.length / 2);
+        expect(Math.abs(p[i + 2] - t.z)).toBeLessThanOrEqual(t.depth / 2);
+        expect(p[i + 1]).toBeLessThanOrEqual(t.rim);
+      }
+    }
   });
 });

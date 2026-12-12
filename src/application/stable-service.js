@@ -1,4 +1,4 @@
-// Stable use cases (stable concept R8, R14-R28, R32, R33): the one writer of the `stable` area.
+// Stable use cases (stable concept R8, R14-R28, R32, R33, R46, R47): the one writer of the `stable` area.
 // The rules live in domain/stable and domain/horse; this service reads the area (always sanitized),
 // applies one rule and saves the result at once, and only when something changed (R32).
 // Importing it registers the stable area, the migration from version 1 and `stableHelpSeen`.
@@ -9,6 +9,7 @@ import { BADGE_IDS, COURSE_IDS } from '../domain/progress/badges.js';
 import { sanitizeProgress } from '../domain/progress/progress.js';
 import { TUNING } from '../domain/sim/tuning.js';
 import { BOX_COUNT, BOXES } from '../domain/stable/boxes.js';
+import { giveConcentrate as giveHorseConcentrate } from '../domain/stable/feed.js';
 import {
   applyRideNeeds as openRideNeeds,
   bedDown,
@@ -78,6 +79,8 @@ function viewOf(stable, box) {
     boxState: horse.boxState,
     canBedDown: canBedDown(horse),
     blanket: horse.blanket,
+    // unused concentrate feed (R46, R47)
+    boost: horse.boost,
   };
 }
 
@@ -184,6 +187,11 @@ function applyAction(horse, action) {
       return startAftercare(horse, action.type);
     case 'blanket':
       return setBlanket(horse, action.on);
+    case 'concentrate': {
+      const given = giveHorseConcentrate(horse, action.kind);
+      if (given.reaction === null) return null;
+      return { horse: given.record, reaction: given.reaction, satisfied: null };
+    }
     default:
       return null;
   }
@@ -257,6 +265,32 @@ export function takeOffBlanket(store, box) {
   const horse = horseAt(stable, box);
   if (horse === null || !horse.blanket) return;
   commit(store, stable, withHorse(stable, box, { ...horse, blanket: false }));
+}
+
+/**
+ * Gives the horse of `box` its concentrate feed (R46), saved at once. It changes no need, no extra
+ * and not the cared-for counter.
+ * @returns {{ reaction: 'concentrate'|'alreadyBoosted'|null }} `null`: free box or unknown kind
+ */
+export function giveConcentrate(store, box, kind) {
+  const stable = read(store);
+  const horse = horseAt(stable, box);
+  if (horse === null) return { reaction: null };
+  const result = giveHorseConcentrate(horse, kind);
+  commit(store, stable, withHorse(stable, box, result.record));
+  return { reaction: result.reaction };
+}
+
+/**
+ * The concentrate feed of the horse of `box` is used up (a riding unit begins, R47), saved at once.
+ * @returns {boolean} whether the horse had one
+ */
+export function consumeConcentrate(store, box) {
+  const stable = read(store);
+  const horse = horseAt(stable, box);
+  if (horse === null || !horse.boost) return false;
+  commit(store, stable, withHorse(stable, box, { ...horse, boost: false }));
+  return true;
 }
 
 /**

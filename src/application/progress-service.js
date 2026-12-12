@@ -24,13 +24,14 @@ export function recordJump(store, clock) {
 
 /**
  * Scores a FINISHED ride (never pass aborted rides, rule 40) and awards end-of-ride badges.
- * `horseBox`: box of the horse that rode it (kept with a new best result, stable concept R31).
+ * `horseBox`: box of the horse that rode it, `boosted`: whether the unit had concentrate feed (both
+ * kept with a new best result, stable concept R31, R48; the ride counts like any other).
  * @returns {{ isNewBest: boolean, unlockedCourse: number|null, awarded: string[] }}
  */
-export function finishRide(store, clock, result, { horseBox } = {}) {
+export function finishRide(store, clock, result, { horseBox, boosted } = {}) {
   let outcome = null;
   store.update('progress', (progress) => {
-    const applied = applyFinishedRide(progress, result, { horseBox });
+    const applied = applyFinishedRide(progress, result, { horseBox, boosted });
     const badges = checkRideEndBadges(applied.progress, result, clock.nowIso());
     outcome = {
       isNewBest: applied.isNewBest,

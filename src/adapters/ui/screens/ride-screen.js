@@ -14,8 +14,10 @@ import { trapTab } from '../../input/focus-trap.js';
 import { createRideMode } from '../../../application/modes/index.js';
 import { createRideSession } from '../../../application/ride-session.js';
 import { canStart } from '../../../application/course-catalog.js';
+import { displayName } from '../../../application/horse-service.js';
 import { selectedHorse } from '../../../application/stable-service.js';
-import { showNewHorseToast } from '../announce-toast.js';
+import { showBoostToast, showNewHorseToast } from '../announce-toast.js';
+import { boostIcon } from '../boost-icon.js';
 import { showBadgeToast } from './profile/badge-toast.js';
 
 const HUDS = {};
@@ -126,6 +128,16 @@ export function createRideScreen(ctx, params = {}, { rng }) {
     : null;
   if (debugBox) hud.append(debugBox.el);
   if (hudView) hud.append(hudView.el);
+  // Concentrate feed (R47): a small symbol with the horse name below the other chips (SRT-R34)
+  const boostLabel = h('span', {});
+  const boostChip = h(
+    'div',
+    { class: 'hud-chip ride-boost', dataset: { hud: 'boost' }, hidden: !session.boosted },
+    boostIcon(h, t('boost.label')),
+    boostLabel,
+  );
+  hud.append(boostChip);
+  const horseName = () => displayName(rider, t(rider.nameKey));
   const renderHud = (model = session.view.hud) => hudView?.render(model);
 
   // --- fps display (rule 4): setting, averaged value, level text ---
@@ -180,6 +192,8 @@ export function createRideScreen(ctx, params = {}, { rng }) {
     renderFps();
     debugBox?.renderTexts();
     hudView?.renderTexts();
+    boostLabel.textContent = horseName();
+    boostChip.querySelector('[role="img"]').setAttribute('aria-label', t('boost.label'));
     renderHud();
     applyLines(session.view.lines); // the line labels are translated texts too
   };
@@ -432,6 +446,8 @@ export function createRideScreen(ctx, params = {}, { rng }) {
   cameraRig.setMode(settings.get().camera);
   cameraRig.setSize(session.horseSize);
   restart();
+  // "<Name> is full of energy today!" once per riding unit when the arena is entered (R47)
+  if (services.ridingUnit?.takeAnnouncement()) showBoostToast(app.layers.overlay, horseName());
   // The context may have been lost while no ride was running: start paused then
   if (engine.contextLost) onContextLost();
   else showContextLossHint(); // a loss between two rides may have left a hint

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { REACTIONS } from '../../../../domain/stable/care.js';
+import { CONCENTRATE_REACTIONS } from '../../../../domain/stable/feed.js';
 import { SFX_NAMES } from '../../../audio/index.js';
+import { TUNING } from '../../../../domain/sim/tuning.js';
 import strings from '../../i18n/stable.js';
 import { reactionView } from './reactions.js';
 
 const EMOTES = ['content', 'nudge', 'snort', 'whinny', 'full', 'chew', 'drink'];
-const IDS = [...REACTIONS, 'content'];
+const IDS = [...REACTIONS, ...CONCENTRATE_REACTIONS, 'content'];
 
 describe('reactions', () => {
   it('maps enjoysPet to the nudge movement, a snort and a friendly text', () => {
@@ -41,6 +43,13 @@ describe('reactions', () => {
     }
     expect(strings.de[key]).not.toMatch(/nicht|kein|schade|traurig/i);
     expect(strings.en[key]).not.toMatch(/\bnot\b|\bno\b|sad|sorry/i);
+  });
+
+  it('the portion of concentrate is chewed for as long as the horse eats at the trough', () => {
+    const view = reactionView('concentrate');
+    expect(view.emote).toBeNull();
+    expect(view.sfx.every((name) => name === 'chew')).toBe(true);
+    expect(view.sfxAtS[view.sfxAtS.length - 1]).toBeLessThan(TUNING.stable.feedWalk.eatS);
   });
 
   it('the satisfied reaction is content with a snort at 0.4 s and a whinny at 1.3 s', () => {

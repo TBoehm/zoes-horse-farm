@@ -91,6 +91,7 @@ describe('resetStable', () => {
           extrasGiven: 2,
           boxState: 'dirty',
           blanket: true,
+          boost: true,
           future: 'kept',
         },
         2: createMoveInHorse(2),
@@ -127,6 +128,7 @@ describe('resetStable', () => {
     expect(horse.extrasGiven).toBe(0);
     expect(horse.boxState).toBe('clean');
     expect(horse.blanket).toBe(false);
+    expect(horse.boost).toBe(false);
   });
 
   it('keeps nameAnswered and unknown fields of the area and of the horse', () => {

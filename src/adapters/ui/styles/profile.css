@@ -70,6 +70,13 @@
   color: var(--c-positive);
 }
 
+.menu-greeting .boost-icon {
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
 .panel-head {
   display: flex;
   align-items: center;

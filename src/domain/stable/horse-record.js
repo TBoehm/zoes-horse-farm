@@ -1,4 +1,4 @@
-// The horse record of the stable (stable concept R3, R27, SRT-R47): start state, move-in horses,
+// The horse record of the stable (stable concept R3, R27, R47, SRT-R47): start state, move-in horses,
 // repairing unreadable saved data and reading the open needs. Pure functions, no state, no time,
 // no randomness; no function changes its input.
 import { isPlainObject } from '../../shared/math.js';
@@ -28,6 +28,8 @@ const newHorse = ({ size, coat, marking }, name = null) => ({
   extrasGiven: 0,
   boxState: 'clean',
   blanket: false,
+  // unused concentrate feed (R47): consumed when a riding unit with this horse starts
+  boost: false,
 });
 
 /** Open cleanliness: every tool with each of its spots at 0 strokes (17 pairs); a new object. */
@@ -119,6 +121,7 @@ export function sanitizeHorse(raw, box, tuning = TUNING.stable) {
       : 0,
     boxState: BOX_STATES.includes(raw.boxState) ? raw.boxState : 'clean',
     blanket: raw.blanket === true,
+    boost: raw.boost === true,
   };
 }
 

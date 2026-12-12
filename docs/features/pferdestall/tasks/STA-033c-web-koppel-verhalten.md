@@ -1,0 +1,152 @@
+---
+id: STA-033c
+title: Koppel-Verhalten – dösen, wälzen, sich gegenseitig putzen, spielen und rennen
+status: draft
+platform: web
+feature: docs/features/pferdestall/concept.md
+priority: p1
+depends_on: [STA-033b]
+effort: L
+---
+## Kontext
+Betroffene Produkt-Plattformen: web (Tablet zuerst, PC, Handy); der native Port (Branch `kmp-cmp`)
+übernimmt die Regeln später.
+
+Auslöser: Entscheidung des Users vom 2026-12-12 für Zoe: Auf der Koppel grasen die Pferde, wälzen
+sich, putzen sich gegenseitig, dösen, spielen und rennen zusammen oder allein. Regel 45 ist neu
+(Abschnitt „Recherche Koppel und Kraftfutter" belegt das echte Verhalten).
+
+Ist (nach STA-033b): Koppel, Paddock-Türen, Hinaus und Herein, Koppel-Ansicht; auf der Koppel
+grasen, gehen, sehen sich um und trinken die Pferde. Die Wellen 8 und 9 sind beim Schreiben nicht
+in `main`; der Koordinator prüft Ist-Stand und Dateinamen nach ihrem Zusammenführen noch einmal.
+
+Technischer Plan: Architektur, Abschnitt „Welle 11: Koppel" (`herd.js`, neue Haltungen in
+`horse/`, `pasture-horses.js`); Mini-Spec `STA-033-koppel.md` (aus STA-033a).
+
+Status `draft`: Die Definition of Ready ist nicht ganz erfüllt (siehe unten); der Aufwand ist
+vorläufig. Für Liegen, Wälzen
+und Aufstehen braucht das prozedurale Pferd Haltungen, die es bisher nicht gibt (Körper am Boden,
+Rücken unten); ob das mit dem bestehenden Knochengerüst (`care-rig.js`, `care-neck.js`) und den
+Grenzen der Stufen geht, ist ungeprüft. Ein kurzer Vorversuch in STA-033a (Mini-Spec, Abschnitt
+„Wälzen") klärt das und den Aufwand; danach setzt der Koordinator das Ticket auf `ready-for-dev`.
+
+## Ziel
+Auf der Koppel zeigen die Pferde echtes Herdenverhalten: Sie dösen im Stehen, wälzen sich auf dem
+Wälzplatz, putzen sich gegenseitig am Widerrist und spielen oder rennen kurz zusammen oder allein,
+ohne Streit, auf jeder Grafikstufe.
+
+## Scope
+- In: `herd.js` (Wahl der Verhaltensweise und der Partner nach Regel 45, Anteile, Nachfolge beim
+  Wälzen, Wälzen bald nach dem Hinauskommen, Fellpflege ab zwei Pferden, Spiel selten und kurz);
+  Haltungen Dösen (Hinterbein entlastet, Kopf tief, Ohren seitlich, Augen halb zu), Hinlegen,
+  Wälzen, Aufstehen, Schütteln, gegenseitige Fellpflege als Paar, Trab und Galopp auf der Koppel,
+  kleiner Bocksprung; Abstände und Wege in `pasture-motion.js`; Spielwerte in
+  `TUNING.stable.herd` (Anteile `shares`, Dauern, Häufigkeiten); Stall-Tipp zum Wälzen; Prüf-Seite
+  Schritt `pasture-roll`; Smoke `stable-pasture-herd.spec.js`.
+- Out: Liegen zum Schlafen, Rangordnung, Drohen/Beißen/Treten (Konzept: nicht geplant bzw.
+  Nicht-Ziel); neue Geräusche; Messung am Tablet (STA-034).
+
+## Design (SSoT)
+Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle, das Konzept (Regel 45, Recherche) und
+die Mini-Spec.
+
+| Verhalten | Sichtbar | Hinweise |
+| --- | --- | --- |
+| Dösen | Kopf und Hals tief, ein Hinterbein auf der Hufspitze, Ohren seitlich, Augen halb zu; gern im Unterstand | ruhig, keine Hufe im Boden |
+| Wälzen | hinlegen (Vorderbeine einknicken), auf die Seite, auf den Rücken und zurück, Vorderbeine zuerst aufstehen, schütteln | meist auf dem Wälzplatz; ein zweites Pferd folgt oft an derselben Stelle |
+| Gegenseitige Fellpflege | zwei Pferde dicht nebeneinander, Kopf an Schulter in entgegengesetzter Richtung, knabbern am Mähnenkamm | 10–30 s, kein Durchdringen |
+| Spielen und Rennen | kurzer Trab oder Galopp zu zweit oder mehr, kleiner Bocksprung; allein auch | höchstens 10 s, selten |
+
+## Akzeptanzkriterien
+- [ ] Jedes Pferd auf der Koppel wechselt von selbst zwischen Grasen, Umhergehen, Umsehen, Trinken,
+      Dösen, Wälzen, gegenseitiger Fellpflege und Spielen. Die Anteile der Zeit stehen als
+      Spielwerte in `TUNING.stable.herd.shares` (Grasen mindestens 0,5, Tuning-Test); über
+      mindestens 200 Zufalls-Seeds und je 30 Minuten simulierte Stall-Zeit mit 8 Pferden weicht
+      der gemessene Anteil jeder Verhaltensweise um höchstens 0,05 vom Spielwert ab (Regel 45;
+      Nachweis: Tests `herd.js` mit festen Seeds).
+      Beleg: offen (Umsetzung).
+- [ ] Dösen zeigt Kopf und Hals tief, ein entlastetes Hinterbein auf der Hufspitze, Ohren seitlich,
+      Augen halb geschlossen; kein Huf im Boden (Regel 45; Nachweis: Posen-Tests, Smoke
+      stable-pasture-herd).
+      Beleg: offen (Umsetzung).
+- [ ] Wälzen: Das Pferd legt sich hin, wälzt sich auf den Rücken und zurück, steht mit den
+      Vorderbeinen zuerst auf und schüttelt sich; kein Teil des Körpers geht durch den Boden; ein
+      Pferd, das auf die Koppel kommt, wälzt sich in den ersten 60 Sekunden mit der Häufigkeit
+      `herd.rollAfterTurnOut` (Spielwert, Richtwert 0,5), und nach einem Wälzen folgt ein zweites
+      Pferd an derselben Stelle mit der Häufigkeit `herd.rollFollow` (Richtwert 0,4), beides über
+      mindestens 200 Seeds auf ±0,05 genau (Regel 45; Nachweis: Tests `herd.js`, Posen-Tests,
+      Smoke stable-pasture-herd, Prüf-Seite `pasture-roll`).
+      Beleg: offen (Umsetzung).
+- [ ] Gegenseitige Fellpflege gibt es nur mit mindestens zwei Pferden auf der Koppel; die beiden
+      stehen Kopf an Schulter in entgegengesetzter Richtung und knabbern am Mähnenkamm, 10 bis 30
+      Sekunden (Spielwerte), ohne sich zu durchdringen (Regel 45; Nachweis: Tests `herd.js`,
+      `pasture-motion`, Smoke stable-pasture-herd).
+      Beleg: offen (Umsetzung).
+- [ ] Spielen und Rennen: zwei oder mehr Pferde (oder eines allein) traben oder galoppieren kurz
+      und machen einen kleinen Bocksprung; jedes Spiel dauert höchstens 10 Sekunden, und zwischen
+      zwei Spielen auf der ganzen Koppel liegen mindestens 2 Minuten Stall-Zeit (Spielwerte
+      `herd.playMaxS`, `herd.playGapS`; in jedem von mindestens 200 Seeds eingehalten) (Regel 45;
+      Nachweis: Tests `herd.js`).
+      Beleg: offen (Umsetzung).
+- [ ] Mit nur einem Pferd auf der Koppel gibt es alles außer gegenseitiger Fellpflege (Grenzfälle;
+      Nachweis: Tests `herd.js`).
+      Beleg: offen (Umsetzung).
+- [ ] Pferde berühren sich nur bei der Fellpflege, gehen nie ineinander, durch Zaun, Tränke oder
+      Unterstand, bleiben auf der Koppel, auch beim Rennen und Wälzen; es gibt kein Drohen,
+      Beißen, Treten oder Verjagen (Regel 45, Nicht-Ziele; Nachweis: Tests `pasture-motion` über
+      viele Seeds, `herd.js` kennt diese Verhaltensweisen nicht).
+      Beleg: offen (Umsetzung).
+- [ ] Das Verhalten ändert nichts am Spielstand (keine Bedürfnisse, kein Schmutz durch Wälzen);
+      Pferd und Pony verhalten sich gleich und passen in ihren Haltungen zu ihrer Größe (Regeln 12,
+      45; Nachweis: Tests `herd.js`, Posen-Tests für Pony).
+      Beleg: offen (Umsetzung).
+- [ ] Alle Verhaltensweisen sind auf jeder Grafikstufe zu sehen; mit 8 Pferden auf der Koppel
+      bleibt das Bild in den Grenzen der Mini-Spec, der Speicher ≤ Reitplatz, und die Prüf-Seite
+      zeigt die Bildrate in `pasture-8` und `pasture-roll` (Regeln 9, 45; Nachweis: Tests
+      `stable-lod`, `stable-budget`, Smoke stable-harness).
+      Beleg: offen (Umsetzung).
+- [ ] Ein Stall-Tipp erklärt das Wälzen: „Pferde wälzen sich gern, wenn sie sich wohlfühlen", in
+      Deutsch und Englisch (Regel 37; Nachweis: Tests der Stall-Tipps und der Texte).
+      Beleg: offen (Umsetzung).
+- [ ] Spielwerte (Anteile, Dauern, Häufigkeiten, Abstände) stehen nur in `TUNING.stable.herd`; `herd.js` ist rein
+      und bekommt den Zufall injiziert (CLAUDE.md; Nachweis: Lint, Tuning-Test).
+      Beleg: offen (Umsetzung).
+
+## Entscheidung Koordinator 2026-12-12 (Empfehlung übernommen, vom User jederzeit änderbar)
+- Kein Streit, keine sichtbare Rangordnung; Spiel kurz und selten (Recherche: viel Spiel bei
+  erwachsenen Pferden kann Unruhe anzeigen).
+- Wälzen ändert den Schmutz nicht (Regel 14 bleibt).
+- Alle Verhaltensweisen auf jeder Stufe; vereinfacht werden nur Körper und Bildrate entfernter
+  Pferde.
+- Nach dem Konzept-Review (Runde 1): Ein Stall-Tipp erklärt das Wälzen; Anteile und
+  Häufigkeiten sind Spielwerte, die Tests über feste Seeds mit Toleranz prüfen.
+
+## Offene Punkte
+- Konzept, „Offene Punkte (Koppel und Futterplatz)" 3, 4, 6 und 7 (Liegen, Rangordnung,
+  Bedürfnisse, Messung am Tablet als STA-034).
+- DoR offen: Machbarkeit und Aufwand der Haltungen Liegen/Wälzen/Aufstehen am prozeduralen Pferd
+  (Vorversuch in STA-033a).
+
+## Links
+- Konzept: [Pferdestall](../concept.md), Regeln 9, 12, 14, 37, 45; Abschnitt „Recherche Koppel und
+  Kraftfutter".
+- Architektur: [Welle 11](../../../specs/pferdestall/architecture.md).
+- Grundlage: [STA-033a](STA-033a-web-koppel-szene.md) (Vorversuch Wälzen),
+  [STA-033b](STA-033b-web-koppel-orte.md). Folgt: [STA-034](STA-034-web-messung-koppel.md).
+
+## Definition of Ready
+- [x] Ziel klar, nutzersichtbares Ergebnis benannt
+- [x] Fachlichkeit geplant; UI designt oder "kein UI"
+- [x] Zuordnung zu Feature/Konzept gesetzt und auflösbar
+- [x] Ziel-Plattform gesetzt
+- [x] Betroffene Produkt-Plattformen benannt
+- [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
+- [x] Akzeptanzkriterien einzeln prüfbar
+- [x] Abhängigkeiten benannt, passend zu depends_on
+- [ ] Aufwand geschätzt (vorläufig L; belastbar erst nach dem Vorversuch zu Liegen und Wälzen)
+
+## Definition of Done
+- [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
+- [ ] Quality Gates grün, Review ohne blocker/major
+- [ ] Konzept/Doku nachgezogen
+- [ ] PR/MR gemerged

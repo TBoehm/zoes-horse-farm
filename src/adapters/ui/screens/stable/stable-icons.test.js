@@ -5,7 +5,8 @@ import { NEEDS } from '../../../../domain/stable/horse-record.js';
 import { createIcon, hueOf, ICON_IDS, iconColors, iconMarkup } from './stable-icons.js';
 
 const REQUIRED = [
-  ...['hay', 'water', 'oats', 'carrot', 'apple'],
+  ...['hay', 'water', 'treat', 'carrot', 'apple'],
+  ...['oats', 'muesli', 'pellets', 'feedStand'],
   ...TOOLS,
   ...['hand', 'fork', 'straw', 'dryWalk', 'wash', 'blanketOn', 'blanketOff'],
   ...NEEDS.map((n) => `need-${n}`),
@@ -113,6 +114,12 @@ describe('stable icons', () => {
     const markup = iconMarkup('oats');
     expect(markup).toMatch(/stroke-width="2\.[4-9]/);
     expect(markup.match(/fill="#e0b43c"/g)).toHaveLength(6);
+  });
+
+  // STA-032b: the treat is a biscuit, not the panicle of the oats (which now only stand for the concentrate)
+  it('the treat, the three concentrate kinds and the feeding place have symbols of their own', () => {
+    const ids = ['treat', 'oats', 'muesli', 'pellets', 'feedStand', 'carrot'];
+    expect(new Set(ids.map((id) => iconMarkup(id))).size).toBe(ids.length);
   });
 
   // `line` takes the colour of an own stroke="#rrggbb" instead of repeating the attribute

@@ -13,6 +13,43 @@ const clean = (courseId, timeCs = 5000) => ({
   cleanCombination: false,
 });
 
+describe('finishRide with concentrate feed (R48)', () => {
+  it('counts like any other ride: stars, unlocking, counter, badges, result', () => {
+    const plain = fakeStore();
+    const high = fakeStore();
+    const a = finishRide(plain, fixedClock(), clean(1), { horseBox: 2 });
+    const b = finishRide(high, fixedClock(), clean(1), { horseBox: 2, boosted: true });
+    expect(b).toEqual(a);
+    expect(high.data.progress.finishedRides).toBe(plain.data.progress.finishedRides);
+    expect(high.data.progress.unlocked).toBe(plain.data.progress.unlocked);
+    expect(high.data.progress.courses['1']).toEqual({
+      ...plain.data.progress.courses['1'],
+      boosted: true,
+    });
+    expect(high.data.progress.badges).toEqual(plain.data.progress.badges);
+  });
+
+  it('saves the mark with a new best result and replaces it with a better one', () => {
+    const store = fakeStore();
+    finishRide(store, fixedClock(), clean(1, 5000), { horseBox: 1, boosted: true });
+    expect(store.data.progress.courses['1'].boosted).toBe(true);
+    const out = finishRide(store, fixedClock(), clean(1, 4000), { horseBox: 1 });
+    expect(out.isNewBest).toBe(true);
+    expect(store.data.progress.courses['1']).not.toHaveProperty('boosted');
+  });
+
+  it('keeps the old mark when the ride is not a new best', () => {
+    const store = fakeStore({
+      progress: {
+        unlocked: 2,
+        courses: { 1: { faults: 0, timeCs: 4000, stars: 3, boosted: true } },
+      },
+    });
+    finishRide(store, fixedClock(), clean(1, 4500), { boosted: false });
+    expect(store.data.progress.courses['1'].boosted).toBe(true);
+  });
+});
+
 describe('recordJump', () => {
   it('counts the jump, saves it at once and awards "first jump"', () => {
     const store = fakeStore();
@@ -84,7 +121,13 @@ describe('finishRide', () => {
 describe('resetProgress', () => {
   const stableWithGuests = () => ({
     horses: {
-      1: { ...createStartHorse({ name: 'Blitz' }), coat: 'grey', boxState: 'dirty', blanket: true },
+      1: {
+        ...createStartHorse({ name: 'Blitz' }),
+        coat: 'grey',
+        boxState: 'dirty',
+        blanket: true,
+        boost: true,
+      },
       3: createMoveInHorse(3),
       7: createMoveInHorse(7),
     },

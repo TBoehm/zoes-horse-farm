@@ -495,3 +495,20 @@ describe('the step of the lead to the gate (STA-030)', () => {
     expect(harnessSearch('?testhooks&harness=stable&step=leadgate-0').startStep).toBeNull();
   });
 });
+
+describe('the step of the walk to the feeding place (STA-032b)', () => {
+  it('walks the horse of the box to the feeding place, is not part of the tour and can be asked for', () => {
+    expect(stepPlan('feedstand-4')).toEqual({
+      box: 4,
+      saddle: null,
+      mode: 'aisle',
+      run: 'feedWalk',
+      roster: null,
+    });
+    expect(HARNESS_STEPS).not.toContain('feedstand-4');
+    expect(harnessSearch('?testhooks&harness=stable&step=feedstand-4').startStep).toBe(
+      'feedstand-4',
+    );
+    expect(harnessSearch('?testhooks&harness=stable&step=feedstand-0').startStep).toBeNull();
+  });
+});

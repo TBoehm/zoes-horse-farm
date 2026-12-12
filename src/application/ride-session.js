@@ -2,6 +2,7 @@
 // a rule, not a pixel: stepping the sim, rebuilding fallen rails, counting jumps with instant
 // badges, the jump aid, feedback and the end of a course ride. The UI adapter only feeds input
 // and time, shows `view` and executes the returned commands. No DOM, no three.js.
+import { tuningForBoost } from '../domain/sim/boost-tuning.js';
 import { createRidingSim } from '../domain/sim/riding-sim.js';
 import { tuningForSize } from '../domain/sim/size-tuning.js';
 import { finishRide, recordJump } from './progress-service.js';
@@ -12,7 +13,12 @@ import { createSoundMapper } from './ride-sounds.js';
 const NONE = Object.freeze([]);
 
 // Stand-in for the riding unit when none is given (e.g. autopilot tests): reports go nowhere.
-const NO_RIDING_UNIT = Object.freeze({ addRidingTime() {}, courseFinished() {} });
+const NO_RIDING_UNIT = Object.freeze({
+  addRidingTime() {},
+  courseFinished() {},
+  start() {},
+  boosted: false,
+});
 
 /**
  * @param {object} deps
@@ -20,8 +26,10 @@ const NO_RIDING_UNIT = Object.freeze({ addRidingTime() {}, courseFinished() {} }
  * @param {object} deps.store store port { get, update, onChange }
  * @param {{ nowIso(): string }} deps.clock clock port (badge dates)
  * @param {() => number} deps.rng random source in [0, 1)
- * @param {{ addRidingTime(dt: number): void, courseFinished(): void }} [deps.ridingUnit] gets the
- *   pure riding time of every step and the end of a finished course ride (stable concept R14)
+ * @param {{ addRidingTime(dt: number): void, courseFinished(): void, start(): void,
+ *   boosted: boolean }} [deps.ridingUnit] gets the pure riding time of every step and the end of a
+ *   finished course ride (stable concept R14); the session starts it (it is a no-op inside a
+ *   running unit) and rides with the concentrate feed values while it reports `boosted` (R47)
  *
  * Commands returned by restart()/step():
  *   { type: 'endGallop' }  { type: 'resetTouchGallop' }  { type: 'feedback', key }
@@ -30,10 +38,15 @@ const NO_RIDING_UNIT = Object.freeze({ addRidingTime() {}, courseFinished() {} }
  *   `newHorses` comes right after `badges` when instant badges met a move-in condition (R25);
  *   the ride screen shows one toast per box (STA-022b).
  *   { type: 'finished', screen, params }  (course ride ended, progress is already saved;
- *   a { type: 'sound', name: 'finishSignal' } comes right before it; `params` carry `horseBox`
- *   and `newHorses`, the boxes whose move-in condition this ride met)
+ *   a { type: 'sound', name: 'finishSignal' } comes right before it; `params` carry `horseBox`,
+ *   `boosted` (the unit had concentrate feed, R48) and `newHorses`, the boxes whose move-in
+ *   condition this ride met)
  */
 export function createRideSession({ mode, store, clock, rng, ridingUnit = NO_RIDING_UNIT }) {
+  // The riding screen is created before its screen event: the unit starts here, so that the
+  // feed is used up and reported (R47) before the sim is built; a running unit stays as it is
+  ridingUnit.start();
+  const boosted = ridingUnit.boosted === true;
   // The horse of the ride (best result memory, R31): the selected one when the session starts
   const selected = selectedHorse(store);
   const horseBox = selected.box;
@@ -43,7 +56,7 @@ export function createRideSession({ mode, store, clock, rng, ridingUnit = NO_RID
     obstacles: mode.obstacles,
     rules: mode.rules,
     rng,
-    tuning: tuningForSize(horseSize),
+    tuning: boosted ? tuningForBoost(tuningForSize(horseSize)) : tuningForSize(horseSize),
   });
   let rebuilds = [];
   let finished = false;
@@ -130,13 +143,13 @@ export function createRideSession({ mode, store, clock, rng, ridingUnit = NO_RID
   function finish({ screen, result, params }) {
     finished = true;
     commands.push({ type: 'sound', name: 'finishSignal' });
-    const outcome = finishRide(store, clock, result, { horseBox });
+    const outcome = finishRide(store, clock, result, { horseBox, boosted });
     ridingUnit.courseFinished();
     const newHorses = syncMoveIns(store);
     commands.push({
       type: 'finished',
       screen,
-      params: { ...params, result, ...outcome, horseBox, newHorses },
+      params: { ...params, result, ...outcome, horseBox, boosted, newHorses },
     });
   }
 
@@ -186,6 +199,8 @@ export function createRideSession({ mode, store, clock, rng, ridingUnit = NO_RID
     modeId: mode.id,
     /** Size of the horse of this ride ('horse' | 'pony'), see tuningForSize. */
     horseSize,
+    /** The ride has the concentrate feed values (R47); the same for every session of a unit. */
+    boosted,
     obstacles: mode.obstacles,
     flags: mode.flags,
     quitLabelKey: mode.quitLabelKey,

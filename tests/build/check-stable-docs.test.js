@@ -176,11 +176,14 @@ describe('the lead path as an exception to "no terrain outside the arena" (STA-0
     '- Keine weiteren Hindernisarten (Mauer, Wassergraben) und kein Gelände außerhalb des Reitplatzes.',
     '  Ausnahme: Der Führweg vor dem Stall ist ein Teil des Stalls und kein Reitgelände; dort wird',
     '  nur geführt (Stall-Regel 38, [Pferdestall](../pferdestall/concept.md)).',
+    '  Ebenso ist der Futterplatz neben dem Führweg ein Teil des Stalls und kein Reitgelände; dort',
+    '  frisst das Pferd, geritten wird nie (Stall-Regel 46, [Pferdestall](../pferdestall/concept.md)).',
     '- Keine Gamepad-Steuerung.',
   ].join('\n');
 
-  it('has a check for the non-goal that names STA-028', () => {
+  it('has a check for the non-goal that names STA-028 and the feeding place (STA-032b)', () => {
     expect(check.tickets['STA-028']).toHaveLength(1);
+    expect(check.tickets['STA-032b']).toHaveLength(1);
   });
 
   it('is green with the sentence and the pointer to the stable concept', () => {
@@ -188,16 +191,23 @@ describe('the lead path as an exception to "no terrain outside the arena" (STA-0
   });
 
   it('fails without the pointer or without the sentence', () => {
-    const noPointer = nonGoal.replace(
-      'Stall-Regel 38, [Pferdestall](../pferdestall/concept.md)',
+    const noPointer = nonGoal.replaceAll(
+      /Stall-Regel \d+, \[Pferdestall\]\(..\/pferdestall\/concept.md\)/g,
       'x',
     );
     expect(checkSrtChanges(noPointer, [check])).toEqual([
       'SRT non-goal: no terrain outside the arena: does not point to the stable concept',
     ]);
-    const noSentence = nonGoal.replace('ist ein Teil des Stalls', 'ist ein Weg');
+    const noSentence = nonGoal.replace(
+      'Führweg vor dem Stall ist ein Teil',
+      'Führweg vor dem Stall ist ein Weg',
+    );
     expect(checkSrtChanges(noSentence, [check])).toEqual([
       expect.stringContaining('sentence of STA-028 is missing'),
+    ]);
+    const noFeedingPlace = nonGoal.replace('Ebenso ist der Futterplatz', 'Ebenso ist die Wiese');
+    expect(checkSrtChanges(noFeedingPlace, [check])).toEqual([
+      expect.stringContaining('sentence of STA-032b is missing'),
     ]);
   });
 });

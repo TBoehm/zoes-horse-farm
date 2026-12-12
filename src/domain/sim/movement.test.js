@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { tuningForBoost } from './boost-tuning.js';
 import { TUNING, ARENA } from './tuning.js';
 import { forwardOf, wrapAngle } from './geometry.js';
 import { gaitForSpeed, maxTurnRate } from './movement.js';
@@ -436,5 +437,48 @@ describe('Fencing (rule 24)', () => {
         },
       },
     );
+  });
+});
+
+describe('Movement with concentrate feed (R47)', () => {
+  const boosted = tuningForBoost();
+  const f = TUNING.boost.speedFactor;
+
+  it('the trot reaches the raised maximum, the canter the raised maximum, never beyond', () => {
+    const trot = makeSim([], { tuning: boosted });
+    drive(trot, { throttle: 1 }, { maxT: 8 });
+    expect(trot.horse.speed).toBeCloseTo(S.trotMax * f, 6);
+    const canter = makeSim([], { tuning: boosted });
+    canter.reset({ x: 0, z: -34, heading: 0, speed: S.canterMin, gallop: true });
+    drive(canter, { gallop: true, throttle: 1 }, { maxT: 3 });
+    expect(canter.horse.speed).toBeCloseTo(S.canterMax * f, 6);
+  });
+
+  it('speeds up faster, by the acceleration factor', () => {
+    const time = (tuning) => {
+      const sim = makeSim([], { tuning });
+      return drive(sim, { throttle: 1 }, { maxT: 3, until: (s) => s.horse.speed >= 3 }).t;
+    };
+    expect(time(boosted)).toBeLessThan(time(TUNING));
+    expect(time(TUNING) / time(boosted)).toBeCloseTo(TUNING.boost.accelFactor, 1);
+  });
+
+  it('keeps the gait limits, the agility, the rein-back and the stop at the fence', () => {
+    for (const v of [S.walkMax, S.walkMax + 0.1, S.trotMax, 0]) {
+      expect(gaitForSpeed(v, false, boosted.speeds)).toBe(gaitForSpeed(v, false, S));
+    }
+    for (const v of [1.5, S.trotMedium, S.canterMedium, S.canterMax]) {
+      expect(maxTurnRate(v, boosted)).toBe(maxTurnRate(v, TUNING));
+    }
+    expect(boosted.reinBack).toBe(TUNING.reinBack);
+    expect(boosted.horse).toBe(TUNING.horse);
+    const ahead = (tuning) => {
+      const sim = makeSim([], { tuning });
+      sim.reset({ x: 0, z: 30, heading: 0, speed: S.trotMedium });
+      drive(sim, { throttle: 0 }, { maxT: 4 });
+      return sim.horse.z;
+    };
+    // stopped at the same place before the fence (the fence stop reads only horse.radius)
+    expect(ahead(boosted)).toBeCloseTo(ahead(TUNING), 6);
   });
 });

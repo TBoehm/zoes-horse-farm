@@ -87,3 +87,22 @@ describe('summarizeResult', () => {
     });
   });
 });
+
+describe('summarizeResult with concentrate feed (R48)', () => {
+  it('reports it when the ride had concentrate feed', () => {
+    const store = fakeStore({ progress: { unlocked: 2 } });
+    expect(summarizeResult(store, params({ boosted: true })).boosted).toBe(true);
+  });
+
+  it.each([undefined, false, 'yes', 1, null])('reports none for %s', (boosted) => {
+    const store = fakeStore({ progress: { unlocked: 2 } });
+    expect(summarizeResult(store, params({ boosted })).boosted).toBe(false);
+  });
+
+  it('changes nothing else in the summary', () => {
+    const store = fakeStore({ progress: { unlocked: 2 } });
+    const { boosted: _a, ...plain } = summarizeResult(store, params());
+    const { boosted: _b, ...high } = summarizeResult(store, params({ boosted: true }));
+    expect(high).toEqual(plain);
+  });
+});

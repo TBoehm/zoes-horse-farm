@@ -57,6 +57,8 @@
 //                                  round at the hay), hoof 'hoofFL' | 'hoofFR' | 'hoofHL' | 'hoofHR' | null
 //                                  (the leg is raised and held); only the given fields change; a horse
 //                                  that stands calm only remembers them
+//   eatFor(seconds)                a round of eating that takes `seconds` starts now (STA-032b; the head goes
+//                                  down to the hay target, one bite, chewing, up); needs `eating` in setCare
 //   emote(kind)                    'content' | 'nudge' | 'snort' | 'whinny' | 'full' | 'chew' | 'drink':
 //                                  a short movement; returns its duration in s (0 for anything else, and
 //                                  without `care`); a calm horse names the duration but does not move;
@@ -117,6 +119,7 @@ import {
   createCareMotion,
   reactionDuration,
   setCareWant,
+  startEatRound,
   startReaction,
   stepCareMotion,
 } from './care-motion.js';
@@ -668,6 +671,16 @@ export function createHorse(options = {}) {
       if (kind === 'content') api.shine();
       if (phase === 'full') startReaction(careMotion, kind);
       return duration;
+    },
+    /**
+     * A round of eating that takes `seconds` starts now (the feeding place, STA-032b; needs `care`
+     * and `setCare({ eating: true })`); returns the seconds, 0 without `care`. A calm horse names
+     * the time and does not move.
+     */
+    eatFor(seconds) {
+      if (!care) return 0;
+      if (phase === 'full') return startEatRound(careMotion, seconds);
+      return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
     },
     dispose() {
       // through `release`, so that objects of a lost context are not freed with GL calls
