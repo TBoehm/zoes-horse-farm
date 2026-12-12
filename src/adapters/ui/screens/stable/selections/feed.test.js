@@ -367,9 +367,17 @@ describe('the feeding place (STA-032b)', () => {
     const c = stand();
     expect(allButtons(c.container)).toHaveLength(6);
     expect(c.standButton().dataset.done).toBe('false');
+    expect(c.standButton().hasAttribute('aria-description')).toBe(false);
     c.horse.boost = true;
     c.file.notify({ type: 'reconciled' });
     expect(c.standButton().dataset.done).toBe('true');
+    // the tick is drawn, so it needs a text for assistive tech as well
+    expect(c.standButton().getAttribute('aria-description')).toBe(
+      strings.de['stable.feedStand.done'],
+    );
+    c.horse.boost = false;
+    c.file.notify({ type: 'reconciled' });
+    expect(c.standButton().hasAttribute('aria-description')).toBe(false);
   });
 
   it('a tap starts the walk of the scene for the box and listens for arrival and end', () => {
@@ -388,8 +396,11 @@ describe('the feeding place (STA-032b)', () => {
     c.standButton().click();
     expect(c.deps.scene.play).not.toHaveBeenCalled();
     c.file.notify({ type: 'feedEffect', effect: { type: 'feedHas' } });
+    // only the reaction is shown: the care rule is not called, so nothing can be written
     expect(c.deps.care.run).toHaveBeenCalledTimes(1);
-    expect(c.deps.care.run.mock.calls[0][0].type).toBe('concentrate');
+    expect(c.deps.care.run).toHaveBeenCalledWith({ type: 'feedHas' }, 1, null, {
+      outcome: { reaction: 'alreadyBoosted' },
+    });
   });
 
   it('a second tap during the walk does nothing', () => {
@@ -434,6 +445,23 @@ describe('the feeding place (STA-032b)', () => {
     c.file.notify({ type: 'feedEffect', effect: { type: 'concentrate', kind: 'pellets' } });
     expect(c.deps.care.run).toHaveBeenCalledWith({ type: 'concentrate', kind: 'pellets' }, 1, null);
     expect(c.handle.choose).toHaveBeenCalledWith('pellets');
+  });
+
+  it('leaves no group role or label on the strip when the choice goes away or the file closes', () => {
+    const c = stand();
+    c.standButton().click();
+    c.state.feed = 'choice';
+    c.file.sync(c.state);
+    expect(c.container.getAttribute('role')).toBe('group');
+    c.state.feed = 'eat';
+    c.file.sync(c.state);
+    expect(c.container.hasAttribute('role')).toBe(false);
+    expect(c.container.hasAttribute('aria-label')).toBe(false);
+    c.state.feed = 'choice';
+    c.file.sync(c.state);
+    c.file.close();
+    expect(c.container.hasAttribute('role')).toBe(false);
+    expect(c.container.hasAttribute('aria-label')).toBe(false);
   });
 
   it('cancelRun ends the walk of the scene', () => {

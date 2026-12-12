@@ -155,7 +155,9 @@ export default {
     'stable.concentrate.muesli': 'Müsli',
     'stable.concentrate.pellets': 'Pellets',
     'stable.feedChoice.group': 'Kraftfutter wählen',
-    'stable.feedChoice.hint': 'Eine kleine Portion für unterwegs – Heu bleibt das Wichtigste.',
+    'stable.feedStand.done': 'Schon erledigt: Das Pferd hat seine Portion',
+    'stable.feedChoice.hint':
+      'Eine kleine Portion für Pferde, die arbeiten – Heu bleibt das Wichtigste.',
     'stable.bubble.concentrate': 'Mmh, das gibt Schwung',
     'stable.bubble.alreadyBoosted': 'Ich hatte meine Portion schon',
     'help.stable.kb.feedStand':
@@ -319,7 +321,9 @@ export default {
     'stable.concentrate.muesli': 'Muesli',
     'stable.concentrate.pellets': 'Pellets',
     'stable.feedChoice.group': 'Choose concentrate feed',
-    'stable.feedChoice.hint': 'A small portion for the ride – hay stays the most important.',
+    'stable.feedStand.done': 'Done: the horse has its portion',
+    'stable.feedChoice.hint':
+      'A small portion for horses that work – hay stays the most important.',
     'stable.bubble.concentrate': 'Mmm, that gives energy',
     'stable.bubble.alreadyBoosted': 'I already had my portion',
     'help.stable.kb.feedStand':

@@ -587,10 +587,17 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
       // collected first and asserted once: one expect per point and part made the test too slow for
       // the CI runner
       const collisions = [];
-      for (const box of ALL_BOXES) {
-        const plan = dryWalkPlan(box, size);
+      // the last second of the way: the head already comes over the rim, as the pose at the manger does
+      const APPROACH_S = 1;
+      const plans = ALL_BOXES.flatMap((box) => [
+        ['dry', box, dryWalkPlan(box, size)],
+        ['feed', box, feedWalkPlan(box, size)],
+      ]);
+      for (const [kind, box, plan] of plans) {
         for (let t = 0; t <= plan.duration; t += 0.1) {
           if (!outsideVeils(plan, t)) continue;
+          // at the feeding place the horse's head is over the trough while it eats (STA-032b)
+          const eating = kind === 'feed' && t >= plan.stand.t0 - APPROACH_S && t <= plan.stand.t1;
           const s = sampleWalk(plan, t);
           const points = rim.map(([lx, lz]) => ({
             x: s.x + lx * Math.cos(s.heading) + lz * Math.sin(s.heading),
@@ -600,7 +607,10 @@ describe('the dry walk on the lead path (STA-029, rules 22 and 38)', () => {
           for (const point of points) {
             if (point.x > -0.2) continue; // in the entrance and the aisle: the tests of the stable
             for (const part of solids) {
-              if (hits(part, point)) collisions.push(`box ${box} t ${t.toFixed(1)} ${part.name}`);
+              if (eating && /^feed\.trough/.test(part.name)) continue;
+              if (hits(part, point)) {
+                collisions.push(`${kind} box ${box} t ${t.toFixed(1)} ${part.name}`);
+              }
             }
           }
         }

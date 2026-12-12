@@ -196,7 +196,7 @@ describe('feed', () => {
     const run = (start) => {
       let h = start;
       const out = [];
-      for (const food of ['treat', 'hay', 'carrot', 'apple', 'oats']) {
+      for (const food of ['treat', 'hay', 'carrot', 'apple', 'treat']) {
         const r = feed(h, food);
         h = r.horse;
         out.push([r.reaction, h.extrasGiven]);

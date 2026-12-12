@@ -63,7 +63,13 @@ export function createSelection(deps) {
   function mark() {
     const { held } = flowState();
     for (const { item, el } of entries) el.setAttribute('aria-pressed', String(item === held));
-    if (standEntry) standEntry.el.dataset.done = String(deps.horse?.()?.boost === true);
+    if (standEntry) {
+      const done = deps.horse?.()?.boost === true;
+      standEntry.el.dataset.done = String(done);
+      // the tick is a picture: say the same in words
+      if (done) standEntry.el.setAttribute('aria-description', t('stable.feedStand.done'));
+      else standEntry.el.removeAttribute('aria-description');
+    }
   }
 
   function onGesture(type, event) {
@@ -116,6 +122,8 @@ export function createSelection(deps) {
     hintEl?.remove();
     hintEl = null;
     choiceShown = false;
+    slot?.el.removeAttribute('role');
+    slot?.el.removeAttribute('aria-label');
   }
 
   /** The strip at the trough: the three kinds of concentrate feed and a short sentence. */
@@ -149,8 +157,6 @@ export function createSelection(deps) {
     entries = [];
     standEntry = null;
     removeChoice();
-    slot?.el.removeAttribute('role');
-    slot?.el.removeAttribute('aria-label');
   }
 
   return {
@@ -206,8 +212,10 @@ export function createSelection(deps) {
           deps.care.run({ type: 'concentrate', kind: effect.kind }, deps.box(), null);
           walk?.handle.choose?.(effect.kind);
         } else if (effect?.type === 'feedHas') {
-          // the horse has its portion: the care rule answers with "alreadyBoosted" and changes nothing
-          deps.care.run({ type: 'concentrate', kind: CONCENTRATES[0] }, deps.box(), null);
+          // the horse has its portion: only the friendly reaction shows, the care rule is not called
+          deps.care.run({ type: 'feedHas' }, deps.box(), null, {
+            outcome: { reaction: 'alreadyBoosted' },
+          });
         }
       }
     },

@@ -11,7 +11,8 @@ import { beddingLook } from './bedding.js';
 import { DECOR_SHAPES } from './decor.js';
 import { decorParts, frontDecorParts } from './decor-plan.js';
 import { SPOTS, TOOL_SPOTS } from '../../../domain/stable/grooming.js';
-import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
+import { FEED_STAND, STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
+import { PICK_FILTERS } from './hit-volumes.js';
 import { moveInPlan, sampleWalk } from './walk-path.js';
 import {
   TEST_RECTS,
@@ -3905,6 +3906,99 @@ describe('hits at the horse (STA-014b)', () => {
       expect(px.visible).toBe(true);
       expect(px.x).toBeGreaterThanOrEqual(rect.x + 4);
       expect(px.x).toBeLessThanOrEqual(rect.x + rect.width - 4);
+    }
+  });
+});
+
+describe('the feeding place in the scene (STA-032b)', () => {
+  const spots = Object.fromEntries(SPOTS.map((spot) => [spot, 0]));
+  const horse = (box) => ({
+    box,
+    size: 'horse',
+    coat: 'bay',
+    marking: 'star',
+    open: [],
+    spotDirt: spots,
+    boxState: 'clean',
+    blanket: false,
+  });
+  const make = (extra = {}) => {
+    const stable = createStableScene(
+      { ...renderer(), getSize: (v) => v.set(1280, 800) },
+      { quality: QUALITY_PRESETS.low, rng: createRng(STABLE_SEED), ...extra },
+    );
+    stable.setRoster([{ box: 1, condition: null, horse: horse(1) }]);
+    return stable;
+  };
+  const meshes = (stable) => {
+    const out = [];
+    stable.scene.traverse((o) => {
+      if (o.isMesh) out.push(o);
+    });
+    return out;
+  };
+  /** Plays the walk to the feeding place until it waits at the trough. */
+  const toTrough = (stable) => {
+    const run = stable.play('feedWalk', 1);
+    for (let i = 0; i < 4000 && stable.debugState().run?.phase !== 'choice'; i += 1) {
+      stable.update(0.05);
+    }
+    expect(stable.debugState().run.phase).toBe('choice');
+    return run;
+  };
+
+  it('swaps only the geometry of the yard mesh for a portion: same meshes, same materials, the old geometry is freed', () => {
+    const release = vi.fn();
+    const stable = make({ release });
+    const run = toTrough(stable); // the leader and the rope of the walk are in the scene by now
+    const before = meshes(stable);
+    const geometries = new Map(before.map((m) => [m, m.geometry]));
+    const materials = new Map(before.map((m) => [m, m.material]));
+    const yard = mesh(stable, 'stable-outdoor');
+    const bare = yard.geometry;
+    release.mockClear();
+
+    run.choose('oats');
+    const after = meshes(stable);
+    expect(after).toEqual(before); // no mesh added or removed: no new draw call
+    expect(mesh(stable, 'stable-outdoor')).toBe(yard);
+    expect(yard.geometry).not.toBe(bare);
+    expect(stable.debugState().portion).toBe('oats');
+    expect(release).toHaveBeenCalledWith(bare);
+    for (const m of after) {
+      expect(m.material, m.name).toBe(materials.get(m)); // no new program
+      if (m !== yard) expect(m.geometry, m.name).toBe(geometries.get(m));
+    }
+
+    // when the walk is over the trough is bare again and the geometry of the portion is freed
+    const withPortion = yard.geometry;
+    release.mockClear();
+    run.cancel();
+    expect(stable.debugState().portion).toBeNull();
+    expect(release).toHaveBeenCalledWith(withPortion);
+  });
+
+  it('keeps the portion across a level change', () => {
+    const stable = make();
+    toTrough(stable).choose('muesli');
+    stable.setQuality(QUALITY_PRESETS.medium);
+    expect(stable.debugState().portion).toBe('muesli');
+  });
+
+  it('gives no hit for any filter on the trough, the roof or the posts of the yard', () => {
+    const stable = make();
+    const { x, trough, roof, postZ } = FEED_STAND;
+    const aims = [
+      [x, trough.rim - 0.1, trough.z],
+      [x, roof.y0 + 0.05, (roof.z0 + roof.z1) / 2],
+      [x + roof.halfWidth - 0.1, 1, postZ],
+    ];
+    for (const [ax, ay, az] of aims) {
+      const ray = { origin: { x: ax, y: ay + 3, z: az }, direction: { x: 0, y: -1, z: 0 } };
+      expect(stable.pick(ray, 'box'), 'box').toBeNull();
+      for (const filter of PICK_FILTERS) {
+        expect(stable.pick(ray, filter, { box: 1 }), filter).toBeNull();
+      }
     }
   });
 });

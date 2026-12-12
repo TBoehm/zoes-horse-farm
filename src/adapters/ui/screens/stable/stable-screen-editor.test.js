@@ -702,10 +702,50 @@ describe('the feeding place, ending and repeating (STA-032b)', () => {
     expect(info().boxes[0].horse.boost).toBe(true);
     press('feed');
     const before = sounds('snort');
+    const saveBefore = structuredClone(ctx.store.get('stable'));
     press('feedStand');
     expect(info().state).toMatchObject({ selection: 'feed', run: null, feed: null });
     engine.stepSeconds(2);
     expect(sounds('snort')).toBeGreaterThan(before);
+    // only the reaction was shown: the save is the same as before the tap
+    expect(info().boxes[0].horse.boost).toBe(true);
+    expect(saveBefore).toEqual(ctx.store.get('stable'));
+  });
+});
+
+describe('the feeding place and a lost picture (STA-032b, rule 10)', () => {
+  it('a loss while the horse eats ends the walk like "Back"; the portion stays given', async () => {
+    const { info } = await openRideStable();
+    press('feed');
+    press('feedStand');
+    let steps = 0;
+    while (info().state.feed !== 'choice' && steps < 1500) {
+      engine.step(1, 0.1);
+      steps += 1;
+    }
+    press('pellets');
+    expect(info().state.feed).toBe('eat');
+    engine.loseContext();
+    await tick();
+    expect(info().state).toMatchObject({ view: 'close', selection: null, run: null, feed: null });
+    expect(info().boxes[0].horse.boost).toBe(true);
+    engine.restoreContext();
+    await tick();
+    engine.stepSeconds(2);
+    expect(info().state).toMatchObject({ view: 'close', selection: null, run: null });
+    expect(info().boxes[0].horse.boost).toBe(true);
+  });
+
+  it('a loss on the way out ends the walk and gives nothing', async () => {
+    const { info } = await openRideStable();
+    press('feed');
+    press('feedStand');
+    engine.step(20, 0.1);
+    expect(info().state.run).toBe('feedWalk');
+    engine.loseContext();
+    await tick();
+    expect(info().state).toMatchObject({ selection: null, run: null, feed: null });
+    expect(info().boxes[0].horse.boost).toBe(false);
   });
 });
 

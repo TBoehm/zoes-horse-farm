@@ -439,6 +439,13 @@ describe('concentrate feed texts (STA-032a)', () => {
     );
     expect(strings.de['stable.feedChoice.hint']).toContain('Heu');
     expect(strings.en['stable.feedChoice.hint']).toContain('hay');
+    // the wording of the concept: a small portion for horses that work, no replacement for hay
+    expect(strings.de['stable.feedChoice.hint']).toContain('für Pferde, die arbeiten');
+    expect(strings.en['stable.feedChoice.hint']).toContain('horses that work');
+    for (const lang of ['de', 'en']) {
+      expect(strings[lang]['stable.feedStand.done'], lang).toBeTruthy();
+      expect(strings[lang]['stable.feedStand.done'], lang).not.toContain('!');
+    }
     expect(Object.hasOwn(strings.de, 'stable.item.oats')).toBe(false);
     expect(Object.hasOwn(strings.en, 'stable.item.oats')).toBe(false);
   });

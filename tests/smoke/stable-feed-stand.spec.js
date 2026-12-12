@@ -139,8 +139,9 @@ test.describe('the feeding place on the tablet (1024 x 768)', () => {
     expect(watch.forbidden).toEqual([]);
   });
 
-  // Why a browser test: "Back" and the loss of the real page must leave the real scene clean (no
-  // leader, no halter, no portion) and the real save without a portion.
+  // Why a browser test: "Back" must leave the real scene clean (no leader, no halter, no portion)
+  // and the real save without a portion. (The loss of the 3D view is unit-tested in
+  // stable-screen-editor.test.js.)
   test('"Back" at the trough ends the walk; nothing is given', async ({ page }) => {
     await openFeed(page);
     await press(page, 'feedStand');
@@ -166,22 +167,26 @@ test.describe('the feeding place on the tablet (1024 x 768)', () => {
     expect((await saved(page)).boost).toBeFalsy();
   });
 
-  // Why a browser test: the tick on the real button and the friendly reaction with the real picture;
-  // the rule (no walk while a portion is unused) is unit-tested in the flow.
-  test('with an unused portion the button is ticked and a tap starts no walk', async ({ page }) => {
+  // Why a browser test: whether the tick of "done" is really drawn (the CSS rule of the strip, as
+  // the browser computes it) can only be seen in a real browser; that a tap starts no walk is
+  // unit-tested (selections/feed.test.js, stable-flow.test.js).
+  test('with an unused portion the button shows a drawn tick', async ({ page }) => {
     await openFeed(page, { boost: true });
-    const s = await snap(page);
-    expect(button(s, 'feedStand')).toBeTruthy();
-    await expect(page.locator('[data-stable-button="feedStand"]')).toHaveAttribute(
-      'data-done',
-      'true',
-    );
-    await press(page, 'feedStand');
-    await settled(page);
-    const after = await snap(page);
-    expect(after.run).toBeNull();
-    expect(after.selection).toBe('feed');
-    expect((await saved(page)).boost).toBe(true);
+    const tick = (id) =>
+      page.evaluate((buttonId) => {
+        const el = document.querySelector(`[data-stable-button="${buttonId}"]`);
+        return {
+          done: el.dataset.done,
+          after: getComputedStyle(el, '::after').content,
+          before: getComputedStyle(el, '::before').content,
+        };
+      }, id);
+    const shown = await tick('feedStand');
+    expect(shown.done).toBe('true');
+    expect(shown.after).not.toBe('none');
+    expect(shown.before).not.toBe('none');
+    // another button of the strip carries no tick
+    expect((await tick('hay')).after).toBe('none');
   });
 });
 

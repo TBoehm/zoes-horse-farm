@@ -563,7 +563,8 @@
   border-top: 9px solid var(--c-brand);
 }
 
-.stable-slot-strip[data-selection='groom'] > .stable-btn[data-done='true']::after {
+.stable-slot-strip:is([data-selection='groom'], [data-selection='feed'])
+  > .stable-btn[data-done='true']::after {
   content: '';
   position: absolute;
   top: 1px;
@@ -576,7 +577,8 @@
   border-radius: 50%;
 }
 
-.stable-slot-strip[data-selection='groom'] > .stable-btn[data-done='true']::before {
+.stable-slot-strip:is([data-selection='groom'], [data-selection='feed'])
+  > .stable-btn[data-done='true']::before {
   content: '';
   position: absolute;
   z-index: 1;

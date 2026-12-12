@@ -63,7 +63,7 @@ Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle, das Konzept (Regel
 - [x] Auf dem Hof neben dem Führweg steht ein überdachter Futterplatz mit Trog; er versperrt den
       Führweg nicht und reagiert nicht auf Antippen (Regeln 4, 38, 46; Nachweis: Tests `layout`,
       `outdoor-plan`/Gelände gegen `LEAD_FREE`, Sicht-QA).
-      Beleg: `layout.test.js` (`FEED_STAND`, `LEAD_FREE`), `outdoor-plan.test.js` (Teile `feed.*`, Dreiecke, kein Draw Call, nicht antippbar), `outdoor-camera.test.js` (Sicht am Futterplatz).
+      Beleg: `layout.test.js` (`LEAD_FREE` bleibt frei, Kamera-Scheibe), `outdoor-plan.test.js` (Teile `feed.*`, Dreiecke), `stable-scene.test.js` (kein Treffer auf Trog, Dach und Pfosten für jeden Pick-Filter), `outdoor-camera.test.js` (Sicht am Futterplatz), `walk-path.test.js` (Hüllen-gegen-Festkörper-Test auch für `feedWalk`).
 - [x] Die Auswahl „Füttern" zeigt „Zum Futterplatz"; ein Tipp startet den Ablauf: Die Reiterin
       legt das Halfter an und führt das Pferd im Schritt aus der Box durch die Gasse (Blende ab
       Box 2) hinaus zum Futterplatz; mit dem Tipp ist das Pferd das gewählte Pferd, auch nach
@@ -93,7 +93,7 @@ Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle, das Konzept (Regel
       Beleg: Smoke `stable-feed-stand.spec.js` („a reload during the walk gives no portion"); `stable-service.test.js` (Portion erst mit dem Tipp gespeichert).
 - [x] Ein Verlust der 3D-Darstellung beendet den Gang wie „Zurück"; ein schon gegebenes
       Kraftfutter bleibt gegeben (Regel 10; Nachweis: Ablauf- und Bildschirm-Tests).
-      Beleg: `selections/feed.test.js` („lost" sendet `back`), `sequences.test.js` (Abbruch jederzeit), `stable-screen-editor.test.js`.
+      Beleg: `selections/feed.test.js` („lost" sendet `back`), `sequences.test.js` (Abbruch jederzeit), `stable-screen-editor.test.js` („a loss while the horse eats …", Portion bleibt gegeben; „a loss on the way out …", nichts gegeben).
 - [x] Während des Ablaufs sind die Buttons der Auswahl ohne Wirkung; der Gang ändert kein
       Bedürfnis, keine Extras, nicht den Versorgt-Zähler, geht auch mit offenen Bedürfnissen;
       eine Decke bleibt auf (Regel 46; Nachweis: Automaten- und Ablauf-Tests).
@@ -102,7 +102,7 @@ Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle, das Konzept (Regel
       ein Tipp zeigt nur die freundliche Reaktion ohne Ablauf; die Nahansicht zeigt neben dem
       Namen das Kraftfutter-Symbol (kein Bedürfnis-Symbol) (Regeln 6, 46; Nachweis: Tests der
       Auswahl und des HUD, Smoke stable-feed-stand).
-      Beleg: `selections/feed.test.js` (Haken, nur Reaktion), `stable-flow.test.js` (`feedHas`), `stable-hud.test.js` (Symbol am Namen), `stable-screen-editor.test.js` („a horse with a portion shows only a reaction"); Smoke `stable-feed-stand.spec.js`.
+      Beleg: `selections/feed.test.js` (Haken und Textalternative, nur Reaktion ohne Schreiben), `stable-flow.test.js` (`feedHas`), `stable-hud.test.js` (Symbol am Namen), `stable-screen-editor.test.js` („a horse with a portion shows only a reaction", Spielstand unverändert); Smoke `stable-feed-stand.spec.js` (der Haken ist im Browser gezeichnet).
 - [x] Für den Gang gelten die Führ-, Wege- und Kamera-AKs von STA-028: Reiterin links an der
       Schulter, Strick nie am Boden, nie im Pferd oder in einer Wand, Kamera draußen schräg vorn
       auf der Seite der Reiterin zeigt beide bei 1024 × 768 und 568 × 320 (Regel 38; Nachweis:
@@ -119,7 +119,7 @@ Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle, das Konzept (Regel
 - [x] Das Bild am Futterplatz bleibt in den Grenzen der Mini-Spec (kein neuer Draw Call, kein neues
       Shader-Programm); die Prüf-Seite hat den Schritt `feedstand` (Regel 9; Nachweis:
       Budget-Tests, Smoke stable-harness).
-      Beleg: `outdoor-plan.test.js` (Dreiecke je Stufe, gleiches Mesh), `render-harness.test.js` (Schritt `feedstand-N`), `sequences.test.js` (kein neuer Draw Call, Portion tauscht nur die Geometrie), Smoke `stable-harness.spec.js` (Tour unverändert in den Budgets).
+      Beleg: `outdoor-plan.test.js` (Dreiecke je Stufe, gleiches Mesh), `stable-scene.test.js` („swaps only the geometry of the yard mesh …": gleiche Meshes und Materialien, nur die Geometrie von `stable-outdoor` wechselt, die alte wird freigegeben), `render-harness.test.js` (Schritt `feedstand-N`), Smoke `stable-harness.spec.js` (Tour unverändert in den Budgets).
 - [x] Das Extra „Hafer" heißt in der Auswahl „Füttern", im Symbol, in Stall-Tipps und Texten
       „Leckerli" (EN „Treat"); im Code `treat` statt `oats`; „Hafer" erscheint nur noch als Sorte
       des Kraftfutters; Wirkung und Grenze der Extras bleiben (Regel 18; Nachweis: Tests
@@ -149,6 +149,7 @@ Es gibt kein Design-Werkzeug. Maßgeblich sind diese Tabelle, das Konzept (Regel
 - Der Satz am Trog steht im freien unteren Teil des Streifens und bricht in schmalen Streifen
   mehrzeilig um (Geschmacksfrage, nicht blockierend).
 - Keine neuen Geräusche (Kauen nutzt `chew`), wie im Scope.
+- QA-Runde 1: Der Haken an „Zum Futterplatz" stand im CSS nur für die Auswahl „Pflegen"; er gilt jetzt auch für „Füttern" und hat eine Textalternative (`stable.feedStand.done`). Das Kraftfutter-Symbol am Namen hat sein Etikett schon.
 - Der Smoke `stable-feed-stand.spec.js` und die Messwerte (Gang, Dreiecke) stehen im Anhang der
   Mini-Spec; die Optik prüft Zoe am Gerät.
 
