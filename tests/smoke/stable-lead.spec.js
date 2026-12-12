@@ -45,17 +45,32 @@ const stateWhere = (page, test) =>
   );
 
 /**
- * Counts pixels of the canvas in the next frame (the drawing buffer is only valid there), at the full
- * resolution of the canvas: the clear colour anywhere, the red of the halter only around the ring of
- * the halter and the dark blue of the rope only in the box between the ring and the hand (`lead` of
- * the state: projected points). The red doors and the blue things of the boxes elsewhere in the picture
- * are not counted.
+ * Looks at the frames of the page, one after the other, inside the page: in every frame the state is
+ * asked for (the document event of the page, right after the frame was drawn, so that the projected
+ * points and the pixels are those of one frame) and `phase` (source of a function of the state) is
+ * checked on it. The frames in which it holds are counted until the halter and the rope are both
+ * found, at most ten of them. Resolves with the colours of the last counted frame, or with null when
+ * the phase never held. A phase that is over is not waited for.
+ *
+ * Why in the page and not by polling from the test: the run goes on in the page while the test talks
+ * to it, and on a slow machine one round trip takes seconds, many frames of the run. A phase of
+ * 0.75 s of the run (the camera outdoors at the start of the move-in) is gone before the first poll
+ * arrives. A frame advances the run by 0.1 s at most, so the page sees at least seven frames in it.
+ * With `start` the page sends that document event first (the move-in begins with it), so that the
+ * watch is in place before the run starts.
+ *
+ * The counts, at the full resolution of the canvas: the clear colour anywhere, the red of the halter
+ * only around the ring of the halter and the dark blue of the rope only in the box between the ring
+ * and the hand (`lead` of the state: projected points). The red doors and the blue things of the
+ * boxes elsewhere in the picture are not counted.
  */
-const colours = (page, lead) =>
+const watchLed = (page, phase, start = null) =>
   page.evaluate(
-    ([clear, led]) =>
+    ([clear, phaseSource, selector, startEvent]) =>
       new Promise((resolve) => {
-        requestAnimationFrame(() => {
+        const inPhase = new Function('state', `return (${phaseSource})(state)`);
+        const count = (state) => {
+          const led = state.lead ?? null;
           const canvas = document.querySelector('canvas.scene-canvas');
           const probe = document.createElement('canvas');
           probe.width = canvas.width;
@@ -100,30 +115,39 @@ const colours = (page, lead) =>
             )
               counts.blue += 1;
           }
-          resolve(counts);
-        });
+          return counts;
+        };
+        let last = null;
+        let counted = 0;
+        let frames = 0;
+        const frame = () => {
+          frames += 1;
+          document.dispatchEvent(new Event('zhf-harness-state'));
+          const state = JSON.parse(document.querySelector(selector).dataset.state);
+          if (!inPhase(state)) {
+            // over, or not yet: a phase that did not come within 3000 frames is not coming
+            if (last !== null || frames > 3000) resolve(last);
+            else requestAnimationFrame(frame);
+            return;
+          }
+          last = count(state);
+          counted += 1;
+          if ((last.red > 0 && last.blue > 0) || counted >= 10) resolve(last);
+          else requestAnimationFrame(frame);
+        };
+        if (startEvent) document.dispatchEvent(new Event(startEvent));
+        requestAnimationFrame(frame);
       }),
-    [CLEAR, lead],
+    [CLEAR, phase.toString(), root, start],
   );
 
 /** The most shader programs that a led run draws, as the app counts them (see expectRunInBudget). */
 const RUN_PROGRAMS = { low: 17 };
 
-/**
- * The colours of the picture around the halter and the rope, once the page reports where they are. The
- * state and the frame are read a moment apart while the camera and the horse move, so the window can
- * miss the halter by a few pixels: the measure is repeated until the halter and the rope are found,
- * and only while the page is still in the phase (`phase`) that the sample is meant for.
- */
-async function ledColours(page, phase = () => true) {
-  let counts = null;
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    // the predicate runs in the page: it is passed as source text
-    await stateWhere(page, { toString: () => `(st) => st.lead !== null && (${phase})(st)` });
-    const state = await readState(page);
-    counts = await colours(page, state.lead ?? null);
-    if (counts.red > 0 && counts.blue > 0) break;
-  }
+/** The colours of the picture around the halter and the rope while `phase` holds (see `watchLed`). */
+async function ledColours(page, phase = () => true, start = null) {
+  const counts = await watchLed(page, phase, start);
+  if (counts === null) throw new Error('the phase did not hold in any frame of the page');
   return counts;
 }
 
@@ -157,21 +181,31 @@ test('the move-in shows the leader with halter and rope at the entrance and leav
   browserName,
 }, testInfo) => {
   const watch = watchPage(page);
-  await page.goto('./?testhooks&harness=stable&level=low&stepwise&step=movein-8');
+  // the page stands in the step before the move-in (the box is empty); the move-in begins when the test
+  // says so, with the watch of the frames in place (see watchLed): its outdoor part is short
+  await page.goto('./?testhooks&harness=stable&level=low&stepwise&step=free-8');
   await webglOrSkip(page, test, browserName);
   await page.locator(root).waitFor({ state: 'attached' });
+  await page.waitForFunction(
+    (selector) => {
+      const el = document.querySelector(selector);
+      return el?.dataset.step === 'free-8' && el.dataset.settled === 'true';
+    },
+    root,
+    WAIT,
+  );
 
   // the run starts at the entrance: the camera is outdoors, the leader and the horse come in
-  await stateWhere(
-    page,
-    (st) =>
-      st.step === 'movein-8' &&
-      st.scene.camera.outdoors &&
-      st.scene.leader !== null &&
-      st.scene.horses[8].halter > 0.99,
-  );
   const seen = {
-    outdoors: await ledColours(page, (st) => st.scene.camera.outdoors),
+    outdoors: await ledColours(
+      page,
+      (st) =>
+        st.step === 'movein-8' &&
+        st.scene.camera.outdoors &&
+        st.scene.leader !== null &&
+        st.scene.horses[8]?.halter > 0.99,
+      'zhf-harness-next',
+    ),
     indoors: null,
   };
   await page.screenshot({ path: testInfo.outputPath('movein-outdoors.png') });
