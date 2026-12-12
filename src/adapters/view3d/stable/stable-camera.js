@@ -8,6 +8,8 @@
 //   aisleShot(layout, box)                    the camera in front of the box, looking at its front
 //   closeShot(layout, box, size, viewRect)    the pose that fits horse, manger, trough and bedding
 //                                             of the box into `viewRect`
+//   orbitShot(layout, box, size, viewRect, yaw)  the close shot turned round the horse (STA-031)
+//   cutPlane(pose, box, size, margin)         the plane that cuts away what stands between camera and horse
 //   followShot(layout, at, size, lead)        the camera that follows a led animal (STA-013b)
 //   outdoorShot(layout, pair, size)           the camera outside, beside the led pair (STA-028)
 //   pairCentre(centre, heading, size)         the middle of horse and leader from the body centre
@@ -23,6 +25,7 @@
 // The `layout` parameter of aisleShot and closeShot is reserved for the contract: the poses always
 // come from STABLE_LAYOUT (layout.js: boxLayout, horsePlace); a different layout is not supported.
 import { clamp } from '../../../shared/math.js';
+import { TUNING } from '../../../domain/sim/tuning.js';
 import { STABLE_LAYOUT, YARD_CAMERA, horsePlace, boxLayout } from './layout.js';
 
 /** Vertical field of view in degrees: the one of the engine camera, the scene never changes it. */
@@ -44,7 +47,7 @@ const CLOSE_Z = Object.freeze({ from: 1.2, to: 3.8, step: 0.02 });
 const CLOSE_LOW_STEP = 0.1;
 const FIT_MARGIN = 0.04;
 /** Seconds of a glide: 0.45 + 0.12 per box passed, at most 1.2; with reduced motion 0.15. */
-const GLIDE = Object.freeze({ base: 0.45, perBox: 0.12, max: 1.2, reduced: 0.15 });
+export const GLIDE = Object.freeze({ base: 0.45, perBox: 0.12, max: 1.2, reduced: 0.15 });
 /** Pitch of the box in the aisle (x of the camera → box number, as a real number). */
 const BOX_PITCH = 3.6;
 const FIRST_BOX_X = 1.75;
@@ -447,6 +450,152 @@ export function closeShot(layout, box, size, viewRect) {
   );
 }
 
+// --- walking round the horse (STA-031) --------------------------------------------------------
+
+const TAU = 2 * Math.PI;
+const ORBIT_PUSH_STEP = 0.02;
+const ORBIT_PUSH_MAX = 12;
+/** The angle from the aisle side from which the look is aimed at the horse alone (rad). */
+const ORBIT_AIM_RAD = 0.5;
+
+/** The middle of the horse on the ground, { x, z }: the mean of the corners of its hull. */
+export function horseCentre(box, size) {
+  const corners = horseCorners(box, size);
+  return {
+    x: corners.reduce((sum, p) => sum + p.x, 0) / corners.length,
+    z: corners.reduce((sum, p) => sum + p.z, 0) / corners.length,
+  };
+}
+
+/** The four corners of the hind face of the hull (the quarters of the horse) in world coordinates. */
+export function hindCorners(box, size) {
+  const place = horsePlace(box, size);
+  const { min, max } = HORSE_EXTENTS[size === 'pony' ? 'pony' : 'horse'];
+  const c = Math.cos(place.heading);
+  const s = Math.sin(place.heading);
+  const out = [];
+  for (const lx of [min[0], max[0]]) {
+    for (const ly of [min[1], max[1]]) {
+      const lz = min[2];
+      out.push(point(place.x + lx * c + lz * s, ly, place.z - lx * s + lz * c));
+    }
+  }
+  return out;
+}
+
+/** Turns `p` about the vertical axis through `centre` by `yaw` (the camera goes to the tail side as yaw grows). */
+function turnAbout(p, centre, yaw) {
+  const ox = p.x - centre.x;
+  const oz = p.z - centre.z;
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  return point(centre.x + ox * c + oz * s, p.y, centre.z - ox * s + oz * c);
+}
+
+/** The pixel hull of the corners seen from `pose`, or null when one is behind the camera. */
+function cornerHull(pose, corners, view) {
+  const { yaw, pitch } = anglesOf(pose.position, pose.target);
+  const b = basis(yaw, pitch);
+  const hull = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (const p of corners) {
+    const px = projectWith(b, pose.position, p, view);
+    if (!px) return null;
+    hull.x0 = Math.min(hull.x0, px.x);
+    hull.x1 = Math.max(hull.x1, px.x);
+    hull.y0 = Math.min(hull.y0, px.y);
+    hull.y1 = Math.max(hull.y1, px.y);
+  }
+  return hull;
+}
+
+/**
+ * Does the horse show well from `pose`: its corners inside `rect` with the margin, the camera at
+ * least `tailClearM` from the quarters, and a free strip of `swipeStripPx` beside the horse (the
+ * picture is free there: no button stands in `rect`)? Returns the hull of the corners or null.
+ */
+export function orbitFits(pose, box, size, rect) {
+  const hull = cornerHull(pose, horseCorners(box, size), rect);
+  if (!hull || !fits(hull, rect)) return null;
+  const { tailClearM, swipeStripPx } = TUNING.stable.orbit;
+  const near = Math.min(
+    ...hindCorners(box, size).map((p) =>
+      Math.hypot(p.x - pose.position.x, p.y - pose.position.y, p.z - pose.position.z),
+    ),
+  );
+  if (near < tailClearM) return null;
+  const strip = Math.max(hull.x0 - rect.x, rect.x + rect.width - hull.x1);
+  return strip >= swipeStripPx ? hull : null;
+}
+
+/**
+ * The close shot turned round the horse: the pose of `closeShot` turned by `yaw` (rad, 0 = aisle
+ * side, growing to the tail side) about the vertical axis through the middle of the horse, at the
+ * same height and with the same look. At `yaw` 0 (or a whole round) it is `closeShot`. Where the
+ * horse would not fit `viewRect` with the margin, the camera would stand nearer than `tailClearM`
+ * behind it or no free strip was left beside the horse, the camera moves outwards on the ray from
+ * the middle in steps of 0.02 m; it never moves nearer.
+ */
+export function orbitShot(layout, box, size, viewRect, yaw) {
+  const base = closeShot(layout, box, size, viewRect);
+  const turn = ((yaw % TAU) + TAU) % TAU;
+  if (turn < 1e-9 || TAU - turn < 1e-9) return base;
+  const rect = viewRect ?? FULL_VIEW;
+  const centre = horseCentre(box, size);
+  const corners = horseCorners(box, size);
+  const position = turnAbout(base.position, centre, turn);
+  const turned = turnAbout(base.target, centre, turn);
+  // the close view looks at horse, manger, trough and floor together; going round, the look moves
+  // to the horse itself (the more the further round), so that it uses the picture as well as it can
+  const mix = smoothAway(turn);
+  const look = (at) => {
+    const aim = aimAt(at, corners, rect);
+    if (!aim) return turned;
+    const aimed = poseFrom(at, aim, corners).target;
+    return point(
+      turned.x + (aimed.x - turned.x) * mix,
+      turned.y + (aimed.y - turned.y) * mix,
+      turned.z + (aimed.z - turned.z) * mix,
+    );
+  };
+  const away = { x: position.x - centre.x, z: position.z - centre.z };
+  const length = Math.hypot(away.x, away.z) || 1;
+  let at = position;
+  for (let i = 0; i < ORBIT_PUSH_MAX / ORBIT_PUSH_STEP; i += 1) {
+    const pose = { position: at, target: look(at) };
+    if (orbitFits(pose, box, size, rect)) return pose;
+    at = point(
+      at.x + (away.x / length) * ORBIT_PUSH_STEP,
+      at.y,
+      at.z + (away.z / length) * ORBIT_PUSH_STEP,
+    );
+  }
+  return { position, target: look(position) };
+}
+
+/** 0 on the aisle side, 1 from `ORBIT_AIM_RAD` away from it, smooth between (an angle in 0..2 pi). */
+function smoothAway(turn) {
+  const t = clamp(Math.min(turn, TAU - turn) / ORBIT_AIM_RAD, 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * The plane that cuts away what stands between the camera and the horse, in the form of a three.js
+ * `Plane` (`normal`, `constant`; what lies on the camera side, with a negative distance, is cut):
+ * the normal is the horizontal look from the camera to the middle of the horse, and the plane lies
+ * `margin` m behind the nearest point of the hull of the horse, inside the hull. The horse is never
+ * cut, so this is safe for it; it has to reach in because the head of the horse touches its head
+ * wall: a plane in front of the hull would leave the wall standing in front of the face.
+ */
+export function cutPlane(pose, box, size, margin = TUNING.stable.orbit.cutMarginM) {
+  const centre = horseCentre(box, size);
+  const dx = centre.x - pose.position.x;
+  const dz = centre.z - pose.position.z;
+  const length = Math.hypot(dx, dz) || 1;
+  const normal = point(dx / length, 0, dz / length);
+  const nearest = Math.min(...horseCorners(box, size).map((p) => normal.x * p.x + normal.z * p.z));
+  return { normal, constant: -(nearest + margin) };
+}
+
 // --- the glide ------------------------------------------------------------------------------
 
 /** Box number (a real number) that the camera x stands in front of. */
@@ -478,7 +627,7 @@ const ZERO = point(0, 0, 0);
  * position and target, starting with the velocity `from.velocity` ({ position, target } in m/s) and
  * ending at rest. The position stays in the corridor. Returns { position, target, velocity }.
  */
-export function glidePose(from, to, t, seconds) {
+export function glidePose(from, to, t, seconds, { corridor = true } = {}) {
   const u = clamp(t, 0, 1);
   const h = hermite(u);
   const v0 = from.velocity ?? { position: ZERO, target: ZERO };
@@ -497,7 +646,7 @@ export function glidePose(from, to, t, seconds) {
   const position = curve('position');
   const target = curve('target');
   return {
-    position: clampToCorridor(position.value),
+    position: corridor ? clampToCorridor(position.value) : position.value,
     target: target.value,
     velocity: { position: position.velocity, target: target.velocity },
   };

@@ -5,14 +5,19 @@
 /**
  * The flow event for a key, or `null`. `typing`: the target is a text field (arrows and Enter then
  * belong to the field); `onButton`: the target is a button (Enter then presses the button, a second
- * event would fire it twice); `repeat`: the key is held down (never acts again).
+ * event would fire it twice); `repeat`: the key is held down (never acts again); `orbit`: the groom
+ * selection is open, the arrows then turn the view round the horse (STA-031).
  */
-export function stableKeyEvent(key, { repeat = false, typing = false, onButton = false } = {}) {
+export function stableKeyEvent(
+  key,
+  { repeat = false, typing = false, onButton = false, orbit = false } = {},
+) {
   if (repeat) return null;
   if (key === 'Escape') return { type: 'back' };
   if (typing) return null;
   if (key === 'ArrowLeft' || key === 'ArrowRight') {
-    return { type: 'arrow', dir: key === 'ArrowLeft' ? -1 : 1 };
+    const dir = key === 'ArrowLeft' ? -1 : 1;
+    return { type: orbit ? 'orbit' : 'arrow', dir };
   }
   if (key === 'Enter' && !onButton) return { type: 'enter' };
   return null;

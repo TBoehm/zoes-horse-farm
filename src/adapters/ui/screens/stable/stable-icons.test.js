@@ -95,6 +95,19 @@ describe('stable icons', () => {
     expect(iconMarkup('next')).not.toBe(iconMarkup('back'));
   });
 
+  // STA-031: the walk-around buttons are curved turn arrows, mirrored, not the straight arrows
+  it('orbitLeft and orbitRight are mirrored curves, different from the straight arrows', () => {
+    expect(ICON_IDS).toContain('orbitLeft');
+    expect(ICON_IDS).toContain('orbitRight');
+    expect(iconMarkup('orbitLeft')).not.toBe(iconMarkup('orbitRight'));
+    for (const id of ['orbitLeft', 'orbitRight']) {
+      expect(iconMarkup(id), id).toMatch(/ A\d/); // an elliptical arc
+      for (const straight of ['prev', 'next', 'back']) {
+        expect(iconMarkup(id), `${id} vs ${straight}`).not.toBe(iconMarkup(straight));
+      }
+    }
+  });
+
   // STA-018#6: the oats are a panicle with grains and a thick stem
   it('the oats symbol has a thick stem and six grains', () => {
     const markup = iconMarkup('oats');

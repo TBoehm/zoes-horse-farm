@@ -141,6 +141,8 @@ describe('the tour', () => {
       'unsaddle-3',
       'close-4',
       'groom-2',
+      'groom-orbit',
+      'groom-orbit-tail',
       'drywalk-2',
       'wash-6',
       'dry-6',
@@ -207,6 +209,20 @@ describe('the tour', () => {
       run: null,
       roster: null,
       groom: true,
+    });
+    // STA-031: box 2 in the close view, walked round to the wall side and to the tail
+    expect(stepPlan('groom-orbit')).toEqual({
+      box: 2,
+      mode: 'close',
+      saddle: null,
+      run: null,
+      roster: null,
+      orbit: Math.PI,
+    });
+    expect(stepPlan('groom-orbit-tail')).toMatchObject({
+      box: 2,
+      mode: 'close',
+      orbit: Math.PI / 2,
     });
     expect(() => stepPlan('nonsense')).toThrow();
     expect(() => stepPlan('wash-9')).toThrow();

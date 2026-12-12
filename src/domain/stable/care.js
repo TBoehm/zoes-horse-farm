@@ -16,6 +16,8 @@ export const REACTIONS = Object.freeze([
   'spotDone',
   'toolDone',
   'alreadyClean',
+  'spotClean',
+  'toolClean',
   'enjoysPet',
   'mucked',
   'bedded',
@@ -76,8 +78,11 @@ function groom(horse, tool, spot, tuning, tap) {
   if (!TOOLS.includes(tool) || !TOOL_SPOTS[tool].includes(spot)) return invalid(horse);
   const base = BODY_TOOLS.includes(tool) && horse.blanket ? { ...horse, blanket: false } : horse;
   const grooming = base.needs.grooming;
-  if (grooming === null || spotDone(grooming, tool, spot, strokesPerSpot)) {
-    return result(base, 'alreadyClean');
+  if (grooming === null) return result(base, 'alreadyClean');
+  if (spotDone(grooming, tool, spot, strokesPerSpot)) {
+    // honest feedback (R41): say whether the tool or only this spot is finished
+    const toolFinished = toolDone(grooming, tool, strokesPerSpot);
+    return result(base, toolFinished ? 'toolClean' : 'spotClean');
   }
   const current = grooming[tool]?.[spot];
   const strokes = tap

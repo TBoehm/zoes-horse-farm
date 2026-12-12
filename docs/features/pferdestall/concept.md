@@ -445,7 +445,8 @@ Abzeichen).
       dieses Werkzeugs nach Regel 40 „Treffen" zu treffen ist; bei gleich langen Wegen der rechte). „Im Blick" heißt: von der aktuellen
       Lage aus nach Regel 40 „Treffen" zu treffen.
     - Das Werkzeug ist fertig, die Sauberkeit aber noch offen (andere Werkzeuge fehlen): „Mit
-      diesem Werkzeug ist alles fertig"; kein Hinweis.
+      diesem Werkzeug ist alles fertig" (im Spiel gekürzt auf „Alles fertig mit diesem Werkzeug", weil
+      Sprechblasen höchstens 32 Zeichen haben); kein Hinweis.
     - Die Sauberkeit ist nicht offen: „Hier ist alles sauber"; kein Hinweis.
     Der Hinweis ist ein Angebot, kein Zwang; er erscheint nur nach einer solchen Aktion.
 

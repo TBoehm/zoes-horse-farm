@@ -16,6 +16,8 @@
 // Hits (STA-014a/b; pick-math.js, hit-volumes.js):
 //   pick(ray, filter, { box, tool, open })  'box' or 'spot' | 'pet' | 'horse' | 'mouth' | 'trough' | 'bedding'
 //   spotPoints(box)                       { [spot]: point | null }        rayAt(x, y)
+// Walking round the horse (STA-031; orbit-cut.js): setOrbit(yaw, { animate }) → bool, orbitYaw(), orbitSpots(box);
+//   debugState().orbit = { yaw, cut, hiddenHorses }
 // Test hooks: debugState({ bounds }) (assets, camera, run, horses, boxes).
 // Decoration and textures (STA-025a/b): decor-plan.js, `assets` ({ level, textures, failed }) and
 // `rng` (the seeded generator of the scene, see SCENES.stable).
@@ -43,11 +45,15 @@ import { stableAssetPlan } from './stable-asset-plan.js';
 import {
   CAMERA_FOV,
   FULL_VIEW,
+  GLIDE,
   aisleShot,
-  closeShot,
   glidePose,
   glideSeconds,
+  horseCentre,
+  orbitShot,
 } from './stable-camera.js';
+import { UNCUT_MATERIALS, blendedCutPlane, cutEngage, hiddenBoxes } from './orbit-cut.js';
+import { TUNING } from '../../../domain/sim/tuning.js';
 import { createLeader } from './leader.js';
 import { ropeCurve, ROPE_POINTS } from './lead-rope.js';
 import { createRopeMesh } from './rope-mesh.js';
@@ -149,6 +155,12 @@ const PART_MESHES = Object.freeze({
   glow: 'stable-glow',
 });
 
+/** A plane constant that keeps every point of the stable on the shown side: nothing is cut. */
+const CUT_OFF = 1e4;
+/** The materials of the bedding and what lies on it: the camera never gets in the way of those. */
+const BEDDING_MATERIALS = Object.freeze(['bedding', 'manure', 'straw']);
+const TWO_PI = 2 * Math.PI;
+
 const isFile = (texture) => Boolean(texture) && !texture.userData.fallback;
 
 const prefersReducedMotion = () =>
@@ -212,6 +224,19 @@ export function createStableScene(
     if (!isFile(textures[id]) && textures[id]) warnFailed(id);
   }
   const materials = createStableMaterials(textures);
+  // walking round the horse (STA-031): the one plane that cuts away what stands between the camera and
+  // the horse. It sits on the materials of the building from the start (so no shader program appears
+  // later) and cuts nothing until the camera leaves the aisle side.
+  const hadLocalClipping = renderer.localClippingEnabled;
+  renderer.localClippingEnabled = true;
+  const cutPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), CUT_OFF);
+  // the materials the plane never cuts get a plane that stays off, so that they use the same shader
+  // programs as the cut ones (the program depends on the number of clipping planes)
+  const offPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), CUT_OFF);
+  for (const [key, material] of Object.entries(materials)) {
+    const cut = !UNCUT_MATERIALS.includes(key) && !BEDDING_MATERIALS.includes(key);
+    material.clippingPlanes = [cut ? cutPlane : offPlane];
+  }
 
   const named = (name, geometry, material) => {
     const m = new THREE.Mesh(geometry, material);
@@ -362,6 +387,27 @@ export function createStableScene(
     if (object.isInstancedMesh) object.boundingSphere = BOUNDS.clone();
   };
   scene.traverse(fixBounds);
+  // every other material of the stable gets the off plane too: one clipping setup in the stable, so the
+  // materials that look alike keep sharing a shader program (the plane count is part of the program).
+  for (const child of scene.children) {
+    if (child === horses.group) continue;
+    child.traverse((object) => {
+      for (const material of [object.material ?? []].flat()) {
+        if (!material.clippingPlanes) material.clippingPlanes = [offPlane];
+      }
+    });
+  }
+  // The horses are never cut, but their materials (made by the horse module, new ones with every tier
+  // change or new horse) carry the off plane too: the leader, the rope and the horses are made of the same
+  // material kinds and share their shader programs, which only works with the same plane count.
+  const keepOff = (object) => {
+    if (!object.material) return;
+    for (const material of [object.material].flat()) {
+      if (!material.clippingPlanes) material.clippingPlanes = [offPlane];
+    }
+  };
+  const clipHorses = () => horses.group.traverse(keepOff);
+  clipHorses();
 
   // state of the boxes: what is shown now (tweens) and what it runs to
   const boxes = Array.from({ length: BOX_COUNT }, () => ({
@@ -522,6 +568,20 @@ export function createStableScene(
     lastCamera: null,
   };
   const settledListeners = new Set();
+  // the camera's walk round the horse of the close view (STA-031); `yaw` is never saved
+  // glide: { from, to, t, seconds }; hold: { box, size, yaw }, the cut of a view that the camera leaves
+  // by a glide (kept, fading out over the glide, so that no wall pops in while the camera is behind it)
+  const orbit = { yaw: 0, glide: null, cut: false, hidden: [], posed: 0, hold: null };
+  const resetOrbit = () => {
+    orbit.yaw = 0;
+    orbit.glide = null;
+  };
+  /** The cut that is in effect now, as the hold of a camera glide that is about to start (or null). */
+  const holdOfCut = () => {
+    const f = cam.focus;
+    if (!orbit.cut || f?.mode !== 'close') return null;
+    return { box: f.box, size: shotSize(f.box, f.cameraSize), yaw: orbit.yaw };
+  };
   const viewSize = () => {
     const size = renderer.getSize?.(new THREE.Vector2());
     return size && size.x > 0 && size.y > 0
@@ -562,7 +622,8 @@ export function createStableScene(
 
   function targetPose(box, mode, rect, cameraSize = null) {
     if (mode === 'aisle') return aisleShot(STABLE_LAYOUT, box);
-    return closeShot(STABLE_LAYOUT, box, shotSize(box, cameraSize), rect);
+    const yaw = cam.focus?.box === box && cam.focus.mode === 'close' ? orbit.yaw : 0;
+    return orbitShot(STABLE_LAYOUT, box, shotSize(box, cameraSize), rect, yaw);
   }
 
   function arrive() {
@@ -611,6 +672,7 @@ export function createStableScene(
 
   /** The run is over: the camera is on the view after it, which counts as the last setFocus. */
   function endRunCamera() {
+    resetOrbit();
     const { pose, cutBox } = afterRun();
     const mode = cutBox === null ? 'aisle' : 'close';
     followCamera(pose);
@@ -620,6 +682,111 @@ export function createStableScene(
     cam.key = focusKey(mode, after.box, size, after.rect);
     horses.setFocus(after.box);
     after = null;
+  }
+
+  /** The nearest whole round of a yaw (the aisle side). */
+  const nearestRound = (yaw) => Math.round(yaw / TWO_PI) * TWO_PI;
+  /** True when the camera stands (or turns) away from the aisle side of the close view. */
+  const atSide = (yaw) => Math.abs(yaw - nearestRound(yaw)) > 1e-6;
+
+  /**
+   * The first leg of a glide that starts at a side view: the camera walks round the horse back to the
+   * aisle side on the circle (the pose of `orbitShot` in each frame), never on the chord through the
+   * wall; the glide to its target starts from where it ends. `focus` is the close view that is left.
+   */
+  function arcLeg(focus, yaw) {
+    const size = shotSize(focus.box, focus.cameraSize);
+    // where the camera is now differs from the shot at its yaw while it is still in a glide (a resize):
+    // the difference fades out over the arc, so the first frame does not step
+    const shot = orbitShot(STABLE_LAYOUT, focus.box, size, focus.rect, yaw);
+    const gap = (now, wanted) => ({
+      x: now.x - wanted.x,
+      y: now.y - wanted.y,
+      z: now.z - wanted.z,
+    });
+    return {
+      offset: {
+        position: gap(cam.pose.position, shot.position),
+        target: gap(cam.pose.target, shot.target),
+      },
+      box: focus.box,
+      size,
+      rect: focus.rect,
+      from: yaw,
+      to: nearestRound(yaw),
+      yaw,
+      t: 0,
+      seconds: reducedMotion() ? GLIDE.reduced : TUNING.stable.orbit.stopGlideS,
+    };
+  }
+
+  function stepArc(step) {
+    const g = cam.glide;
+    const arc = g.arc;
+    arc.t = Math.min(1, arc.t + step / arc.seconds);
+    arc.yaw =
+      arc.t >= 1 ? arc.to : arc.from + (arc.to - arc.from) * (arc.t * arc.t * (3 - 2 * arc.t));
+    const shot = orbitShot(STABLE_LAYOUT, arc.box, arc.size, arc.rect, arc.yaw);
+    const left = 1 - arc.t * arc.t * (3 - 2 * arc.t); // the share of the gap to the shot that is left
+    const shifted = (point, gap) => ({
+      x: point.x + gap.x * left,
+      y: point.y + gap.y * left,
+      z: point.z + gap.z * left,
+    });
+    cam.pose = {
+      position: shifted(shot.position, arc.offset.position),
+      target: shifted(shot.target, arc.offset.target),
+      velocity: ZERO_VELOCITY,
+    };
+    if (arc.t >= 1) {
+      g.arc = null;
+      // the camera is at the aisle side now: the cut of the side view is over (the hold would bring
+      // it back at full strength for the rest of the glide)
+      orbit.hold = null;
+      g.from = { position: shot.position, target: shot.target, velocity: ZERO_VELOCITY };
+    }
+  }
+
+  /** The yaw one step on, the pose of the orbit shot, the cut plane and the horses that are left out. */
+  function stepOrbit(step) {
+    const f = cam.focus;
+    const active = f?.mode === 'close' && !walkRunning();
+    if (orbit.glide) {
+      const g = orbit.glide;
+      g.t = Math.min(1, g.t + step / g.seconds);
+      orbit.yaw = g.t >= 1 ? g.to : g.from + (g.to - g.from) * (g.t * g.t * (3 - 2 * g.t));
+      if (g.t >= 1) orbit.glide = null;
+    }
+    if (!cam.glide) orbit.hold = null;
+    const hold = orbit.hold;
+    const engage = hold
+      ? cutEngage(cam.glide.arc ? cam.glide.arc.yaw : hold.yaw) * (1 - cam.glide.t)
+      : active
+        ? cutEngage(orbit.yaw)
+        : 0;
+    if (active && !cam.glide && orbit.yaw !== orbit.posed) {
+      const shot = targetPose(f.box, 'close', f.rect, f.cameraSize);
+      cam.pose = { position: shot.position, target: shot.target, velocity: ZERO_VELOCITY };
+    }
+    orbit.posed = active ? orbit.yaw : 0;
+    let hidden = [];
+    if (engage > 0) {
+      const cutBox = hold ? hold.box : f.box;
+      const size = hold ? hold.size : shotSize(f.box, f.cameraSize);
+      const full = blendedCutPlane(cam.pose, cutBox, size, engage);
+      cutPlane.normal.set(full.normal.x, 0, full.normal.z);
+      cutPlane.constant = full.constant;
+      const sizes = Object.fromEntries(horses.boxes().map((b) => [b, horses.horse(b).size]));
+      hidden = hiddenBoxes(cam.pose, cutBox, size, sizes);
+    } else {
+      cutPlane.normal.set(0, 0, 1);
+      cutPlane.constant = CUT_OFF;
+    }
+    orbit.cut = engage > 0;
+    if (hidden.join() !== orbit.hidden.join()) {
+      orbit.hidden = hidden;
+      horses.setHidden(hidden);
+    }
   }
 
   const gpuObjects = () => collectGpuObjects(scene);
@@ -651,6 +818,7 @@ export function createStableScene(
 
   const compileRoot = {
     traverse(fn) {
+      clipHorses();
       scene.traverseVisible(fn);
       // the leader and her rope are hidden most of the time: their programs are built with the
       // rest, not with the first step outdoors (STA-028)
@@ -683,6 +851,12 @@ export function createStableScene(
       const loaded = plan.filter((id) => isFile(textures[id]));
       return {
         cameraMoving: cam.glide !== null,
+        orbit: {
+          yaw: orbit.yaw,
+          cut: orbit.cut,
+          hiddenHorses: [...orbit.hidden],
+          turning: orbit.glide !== null,
+        },
         camera: { outdoors: cam.pose.position.x < 0 },
         leader: leader.state(),
         // the ring of the halter and the right hand on the rope (world points) while the rope is shown
@@ -776,6 +950,7 @@ export function createStableScene(
         api.setSupplies(box, { hay: t.hay, water: t.water }, { animate });
       });
       horses.apply(targets);
+      clipHorses();
       // the close view follows the animal: another size → another shot, a horse that left → the aisle
       // (a run keeps the camera and looks at the view after it when it ends)
       const f = cam.focus;
@@ -811,6 +986,18 @@ export function createStableScene(
       // the aisle shot does not depend on the free area, so a resize must not start a glide
       const key = focusKey(mode, box, size, rect);
       if (key === cam.key && !immediate) return;
+      const left = cam.focus;
+      const leftYaw = orbit.yaw;
+      // an arc that still runs (Back twice, a resize in the walk back) is carried on into the new glide
+      let arc = immediate ? null : (cam.glide?.arc ?? null);
+      if (mode !== 'close' || left?.box !== box || left.mode !== 'close') {
+        const hold = immediate ? null : (orbit.hold ?? holdOfCut());
+        if (!immediate && !arc && left?.mode === 'close' && atSide(leftYaw)) {
+          arc = arcLeg(left, leftYaw);
+        }
+        resetOrbit();
+        orbit.hold = hold;
+      }
       sequences.endTail(); // a new view: the leader is seen only in the sequences (rule 38)
       const quick = reducedMotion();
       const animate = !quick && !immediate;
@@ -830,12 +1017,79 @@ export function createStableScene(
         target: cam.pose.target,
         velocity: cam.pose.velocity ?? ZERO_VELOCITY,
       };
+      // a resize at a side view stays on its circle: the corridor of the aisle does not apply there
+      const free =
+        !arc && mode === 'close' && left?.box === box && left.mode === 'close' && atSide(leftYaw);
       cam.glide = {
         from,
         to,
         t: 0,
         seconds: glideSeconds(from.position.x, box, { reducedMotion: quick }),
+        arc,
+        free,
       };
+    },
+    /**
+     * Walks the camera round the horse of the close view to `yaw` (rad, 0 the aisle side, growing to
+     * the left, unbounded). With `animate` it glides there (the whole way back for 0: to the nearest
+     * round), else it is there at once and a running glide ends. While the camera glides (a resize,
+     * a new box) the yaw is there at once and the glide is retargeted to the shot at that yaw; the cut
+     * of the old yaw fades out over the rest of the glide. Returns false and changes nothing outside
+     * the close view and during a run.
+     */
+    setOrbit(yaw, { animate = false } = {}) {
+      const f = cam.focus;
+      if (!f || f.mode !== 'close' || walkRunning()) return false;
+      if (cam.glide) {
+        const g = cam.glide;
+        const wasYaw = orbit.yaw;
+        const toRound = !atSide(yaw);
+        // a glide that flies in from the aisle side (or another box) cannot take a side view: the
+        // camera would cross the wall on the chord
+        if (!g.free && !toRound) return false;
+        const hold = orbit.hold ?? holdOfCut();
+        orbit.glide = null;
+        orbit.yaw = yaw;
+        g.to = targetPose(f.box, 'close', f.rect, f.cameraSize);
+        if (g.free && toRound) {
+          if (atSide(wasYaw)) g.arc = arcLeg(f, wasYaw);
+          g.free = false;
+        }
+        orbit.hold = hold && cutEngage(orbit.yaw) === 0 ? hold : null;
+        return true;
+      }
+      if (!animate) {
+        orbit.glide = null;
+        orbit.yaw = yaw;
+        return true;
+      }
+      const to = yaw === 0 ? Math.round(orbit.yaw / TWO_PI) * TWO_PI : yaw;
+      const seconds = reducedMotion() ? GLIDE.reduced : TUNING.stable.orbit.stopGlideS;
+      orbit.glide = to === orbit.yaw ? null : { from: orbit.yaw, to, t: 0, seconds };
+      return true;
+    },
+    /** The yaw of the camera round the horse now (0 on the aisle side). */
+    orbitYaw() {
+      return orbit.yaw;
+    },
+    /**
+     * Where the horse of `box` stands for the hint of the walk round it: `centre` ({ x, z }, the
+     * middle of its hull) and the world point of each of its 14 spots (the middle of its capsule).
+     */
+    orbitSpots(box) {
+      checkBox(box);
+      const horse = horses.horse(box);
+      if (!horse) return { centre: null, spots: {} };
+      const spots = {};
+      for (const v of horseVolumes(horse)) {
+        if (v.owner !== 'spot') continue;
+        spots[v.spot] = {
+          x: (v.a.x + v.b.x) / 2,
+          y: (v.a.y + v.b.y) / 2,
+          z: (v.a.z + v.b.z) / 2,
+        };
+      }
+      return { centre: horseCentre(box, horse.size), spots };
     },
     /** Calls `fn` when the camera has arrived (at the end of the update); returns the way to stop. */
     onSettled(fn) {
@@ -971,17 +1225,22 @@ export function createStableScene(
       });
       sequences.update(step);
       horses.update(step);
+      clipHorses();
       updateLeader(step);
       effects.update(step);
       if (dust.points.visible) dust.update(step);
       if (cam.glide) {
-        cam.glide.t = Math.min(1, cam.glide.t + step / cam.glide.seconds);
-        if (cam.glide.t >= 1) arrive();
+        if (cam.glide.arc) stepArc(step);
         else {
-          const { from, to, t, seconds } = cam.glide;
-          cam.pose = glidePose(from, to, t, seconds);
+          cam.glide.t = Math.min(1, cam.glide.t + step / cam.glide.seconds);
+          if (cam.glide.t >= 1) arrive();
+          else {
+            const { from, to, t, seconds, free } = cam.glide;
+            cam.pose = glidePose(from, to, t, seconds, { corridor: !free });
+          }
         }
       }
+      stepOrbit(step);
       if (camera) {
         camera.position.set(cam.pose.position.x, cam.pose.position.y, cam.pose.position.z);
         camera.lookAt(cam.pose.target.x, cam.pose.target.y, cam.pose.target.z);
@@ -997,6 +1256,7 @@ export function createStableScene(
       tierToken += 1;
       sequences.settle();
       sequences.dryAll();
+      renderer.localClippingEnabled = hadLocalClipping;
       horses.dispose();
       leader.dispose();
       rope.dispose(release);

@@ -95,8 +95,16 @@ export function hudPlan({ state, occupied, available = {} }) {
   if (view !== 'close') return none;
   // a run shows "back" like an open selection (STA-020): it ends the run (R22)
   if (state.selection !== null || running) {
+    // walking round the horse while grooming (STA-031): two turn buttons beside "back"
+    const turns =
+      state.selection === 'groom' && !running
+        ? [
+            button('orbitLeft', 'orbitLeft', 'stable.orbitLeft', 'arrow'),
+            button('orbitRight', 'orbitRight', 'stable.orbitRight', 'arrow'),
+          ]
+        : [];
     return {
-      buttons: [button('back', 'back', 'common.back', 'back')],
+      buttons: [button('back', 'back', 'common.back', 'back'), ...turns],
       name: true,
       needs: true,
       helpPlace: false,
@@ -261,6 +269,7 @@ export function createButtonSlot(container, registry) {
 
 // --- the HUD ----------------------------------------------------------------------------------------
 
+const BAR_BUTTONS = Object.freeze(['back', 'prev', 'next', 'orbitLeft', 'orbitRight']);
 const px = (n) => `${Math.round(n)}px`;
 function place(el, rect) {
   if (!rect) return;
@@ -275,7 +284,7 @@ function place(el, rect) {
  * the places for the files of later tickets and the frame-rate display. `render` shows what the
  * plan of the view says and positions everything from the layout.
  */
-export function createStableHud({ root, onBack, onArrow, onAction }) {
+export function createStableHud({ root, onBack, onArrow, onAction, onOrbit = () => {} }) {
   const registry = createButtonRegistry();
   const hud = h('div', { class: 'stable-hud' });
   const own = createButtonSlot(hud, registry);
@@ -283,13 +292,20 @@ export function createStableHud({ root, onBack, onArrow, onAction }) {
     back: () => onBack(),
     prev: () => onArrow(-1),
     next: () => onArrow(1),
+    orbitLeft: () => onOrbit(-1),
+    orbitRight: () => onOrbit(1),
   };
   const buttons = new Map();
-  const definitions = hudPlan({
-    state: { view: 'close', box: 1, selection: null, run: null },
-    occupied: [1, 2],
-    available: {},
-  }).buttons;
+  const planOf = (selection) =>
+    hudPlan({
+      state: { view: 'close', box: 1, selection, run: null },
+      occupied: [1, 2],
+      available: {},
+    }).buttons;
+  const definitions = [
+    ...planOf(null),
+    ...planOf('groom').filter((def) => def.id.startsWith('orbit')),
+  ];
   for (const def of definitions) {
     const entry = own.add({
       ...def,
@@ -367,10 +383,7 @@ export function createStableHud({ root, onBack, onArrow, onAction }) {
       if (!plan.strip) slotEls.strip.hidden = true;
       if (!layout) return;
       for (const [id, entry] of buttons) {
-        place(
-          entry.el,
-          id === 'back' || id === 'prev' || id === 'next' ? layout[id] : layout.actions?.[id],
-        );
+        place(entry.el, BAR_BUTTONS.includes(id) ? layout[id] : layout.actions?.[id]);
       }
       place(nameEl, layout.name);
       place(needsEl, layout.needs);

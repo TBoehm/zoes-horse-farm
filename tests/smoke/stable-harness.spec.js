@@ -53,6 +53,8 @@ const STEPS = [
   'unsaddle-3',
   'close-4',
   'groom-2',
+  'groom-orbit',
+  'groom-orbit-tail',
 ];
 const RUN_STEPS = ['drywalk-2', 'wash-6', 'dry-6', 'free-8', 'movein-8', 'roster-8'];
 // "low" keeps the tour of STA-013a (the runs are long); the other levels go through the runs as well
@@ -147,6 +149,8 @@ for (const level of LEVELS) {
     expect(await page.evaluate(() => window.__zhfTest.screen())).toBe('stableHarness');
     await expect(page.locator(root)).toHaveAttribute('data-level', level);
 
+    let orbitPrograms = null;
+    let groomPrograms = null;
     for (const [index, step] of stepsOf(level).entries()) {
       if (index > 0)
         await page.evaluate(() => document.dispatchEvent(new Event('zhf-harness-next')));
@@ -176,6 +180,17 @@ for (const level of LEVELS) {
         expect(m.run.calls, `${step} run draw calls`).toBeGreaterThan(0);
         expect(m.run.triangles, `${step} run triangles`).toBeGreaterThan(0);
         expectWithinBudget(`${step} run`, m.run, state, level);
+      }
+      // STA-031: walking round the horse builds no shader program: the wall side (cut on) and the tail
+      // have as many programs as the grooming on the aisle side before them (`groom-2`, no cut)
+      if (step === 'groom-2') groomPrograms = m.run.programs;
+      if (step.startsWith('groom-orbit')) {
+        expect(m.run.programs, `${step} shader programs`).toBeGreaterThan(0);
+        orbitPrograms ??= m.run.programs;
+        expect(m.run.programs, `${step} shader programs`).toBe(orbitPrograms);
+        if (groomPrograms !== null) {
+          expect(m.run.programs, `${step} shader programs like groom-2`).toBe(groomPrograms);
+        }
       }
       await expect(page.locator('[data-hud="harness-metrics"]')).toContainText(step);
       if (step === 'close-2') {

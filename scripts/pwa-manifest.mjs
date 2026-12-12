@@ -1,7 +1,7 @@
 // The web app manifest (PWA), shared by vite.config.js and the manifest test.
 export const manifest = {
   name: "Zoe's Horse Farm",
-  short_name: 'Horse Farm',
+  short_name: "Zoe's Horse Farm",
   description: 'Springreiten üben – Show jumping practice',
   lang: 'de',
   start_url: './',

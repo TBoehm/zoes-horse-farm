@@ -514,6 +514,11 @@ describe('snapshotStable (STA-016a)', () => {
     ['a veil', info({ veil: true }), debug()],
     ['a scene switch', info({ switching: true }), debug()],
     ['a camera glide', info(), debug({ cameraMoving: true })],
+    [
+      'a turn round the horse',
+      info(),
+      debug({ orbit: { yaw: 1, cut: false, hiddenHorses: [], turning: true } }),
+    ],
     ['a run', info(), debug({ runPlaying: true })],
     ['care in progress', info({ careBusy: true }), debug()],
     ['a hand in motion', info({ ghostBusy: true }), debug()],
@@ -521,6 +526,17 @@ describe('snapshotStable (STA-016a)', () => {
     ['no scene state', info(), null],
   ])('is not settled with %s', (_name, i, d) => {
     expect(snapshotStable(i, d).settled).toBe(false);
+  });
+
+  it('reports the walk round the horse and the hint (STA-031)', () => {
+    const orbit = { yaw: 3, cut: true, hiddenHorses: [3], turning: false };
+    const snap = snapshotStable(info({ hint: true }), debug({ orbit }));
+    expect(snap.orbit).toEqual(orbit);
+    expect(snap.orbit).not.toBe(orbit);
+    expect(snap.hint).toBe(true);
+    expect(snapshotStable(info(), debug({ orbit })).settled).toBe(true);
+    expect(snapshotStable(info(), debug()).orbit).toBeNull();
+    expect(snapshotStable(info(), debug()).hint).toBe(false);
   });
 
   it('reports whether the symbol at the pointer performs a stroke', () => {

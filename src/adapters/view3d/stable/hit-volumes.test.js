@@ -23,7 +23,7 @@ import {
 } from './hit-volumes.js';
 import { STABLE_LAYOUT, boxLayout } from './layout.js';
 import { rayHitsAabb, rayHitsCapsule, rayThroughPixel } from './pick-math.js';
-import { CAMERA_FOV, TEST_RECTS, closeShot } from './stable-camera.js';
+import { CAMERA_FOV, TEST_RECTS, closeShot, orbitShot } from './stable-camera.js';
 import { createStableScene } from './stable-scene.js';
 
 const p = (x, y, z) => ({ x, y, z });
@@ -325,6 +325,33 @@ describe('pickHit', () => {
   it('does not depend on the length of the direction', () => {
     const slow = pickHit(volumes, ray(p(-3, 0.5, 0), p(0.1, 0, 0)), 'spot');
     expect(slow.point.x).toBeCloseTo(-0.1, 12);
+  });
+});
+
+describe('the core of the near leg (the far leg behind it takes only the outer sliver)', () => {
+  const leg = (spot, z, x) => ({
+    type: 'capsule',
+    owner: 'spot',
+    spot,
+    a: p(x, 0, z),
+    b: p(x, 1, z),
+    radius: 0.1,
+  });
+  // seen from the aisle: the left leg is near, the right one stands behind it, a little beside
+  const volumes = [leg('legFL', 0.5, 0), leg('legFR', -0.5, 0.04)];
+  const aim = (x) => ray(p(x, 0.5, 5), p(0, 0, -1));
+  const both = TOOL_SPOTS.dandy.filter((spot) => ['legFL', 'legFR'].includes(spot));
+
+  it('without the open spots the leg behind wins where its axis is clearly nearer', () => {
+    expect(pickHit(volumes, aim(0.03), 'spot', { tool: 'dandy' })?.spot).toBe('legFR');
+  });
+
+  it('with the open spots the near leg keeps the ray within its core', () => {
+    expect(pickHit(volumes, aim(0.03), 'spot', { tool: 'dandy', open: both })?.spot).toBe('legFL');
+  });
+
+  it('with the open spots the leg behind still wins in the outer part of the near leg', () => {
+    expect(pickHit(volumes, aim(0.075), 'spot', { tool: 'dandy', open: both })?.spot).toBe('legFR');
   });
 });
 
@@ -1647,6 +1674,170 @@ describe('the far leg behind the clean near leg (Zoe, 2026-12-10: the dandy brus
   );
 });
 
+describe('STA-031: the pixels where the real horse shows a leg or a hoof, seen from round the horse', () => {
+  /** The orbit view of `box` at `yaw`: camera, scene and the ray of a pixel (like `look`). */
+  function lookAround(box, rect, yaw) {
+    view.x = rect.viewWidth;
+    view.y = rect.viewHeight;
+    const camera = new THREE.PerspectiveCamera(CAMERA_FOV, view.x / view.y, 0.1, 100);
+    stable.setFocus(box, 'close', { viewRect: rect, immediate: true });
+    stable.setOrbit(0);
+    stable.setOrbit(yaw);
+    stable.update(0, camera);
+    const horse = stable.horse(box);
+    const pose = orbitShot(STABLE_LAYOUT, box, horse.size, rect, yaw);
+    return {
+      box,
+      rect,
+      horse,
+      ray: (x, y) => rayThroughPixel(pose, rect, x, y),
+      volumes: () => [
+        ...horseVolumes(horse),
+        ...fixtureVolumes(box, stable.anchors(box).bedding.y),
+      ],
+    };
+  }
+  afterAll(() => stable.setOrbit(0));
+
+  /** Per spot: the pixels where the real body shows it and the ones where `pick` answers it. */
+  function tally(yaw, spots, options = {}, boxes = [1, 2], rects = [TEST_RECTS[5], TABLET[0]]) {
+    const out = {};
+    for (const box of boxes) {
+      for (const rect of rects) {
+        const shot = lookAround(box, rect, yaw);
+        const meshes = realMeshes(shot.horse);
+        const volumes = shot.volumes();
+        raster(hullOf(volumes, rect), 4, (x, y) => {
+          const ray = shot.ray(x, y);
+          const first = realHit(meshes, ray);
+          if (!first || first.name !== 'horse-body') return;
+          const { aRest, aMat, aFace } = first.object.geometry.attributes;
+          const i = first.face.a;
+          const spot =
+            SPOTS[
+              spotAt(
+                [0, 1, 2].map((c) => aRest.getComponent(i, c)),
+                [0, 1, 2, 3].map((c) => aMat.getComponent(i, c)),
+                [0, 1, 2].map((c) => aFace.getComponent(i, c)),
+              )
+            ];
+          if (!spots.includes(spot)) return;
+          const hit = pickHit(volumes, ray, 'spot', options);
+          const entry = out[spot] ?? { n: 0, same: 0 };
+          entry.n += 1;
+          if (hit?.spot === spot) entry.same += 1;
+          out[spot] = entry;
+        });
+        disposeMeshes(meshes);
+      }
+    }
+    return out;
+  }
+
+  /** The share of the pixels of a spot that answer it; failures name the spots below `floor`. */
+  const shares = (found, spots, floor, failures, label) => {
+    for (const spot of spots) {
+      const { n, same } = found[spot] ?? { n: 0, same: 0 };
+      if (n <= 10 || same / n <= floor) failures.push(`${label} ${spot} ${same}/${n}`);
+    }
+  };
+
+  it(
+    'from the wall side the right legs and hooves (now the near ones) hit their own spot',
+    { timeout: 120_000 },
+    () => {
+      const failures = [];
+      // a hoof is hit as it is at the aisle side (no tool: the first volume wins)
+      shares(tally(Math.PI, ['hoofFR', 'hoofHR']), ['hoofFR', 'hoofHR'], 0.75, failures, 'hoof');
+      // the leg that the tool still has open takes the pixels that show it (the far legs on this
+      // side are the left ones now, hidden behind: the same rule as at the aisle side)
+      for (const spot of ['legFR', 'legHR']) {
+        const found = tally(Math.PI, [spot], { tool: 'dandy', open: [spot] });
+        shares(found, [spot], 0.8, failures, `open ${spot}`);
+      }
+      expect(failures).toEqual([]);
+    },
+  );
+
+  // one test per box (all 8 boxes, horse and pony): raycasting the real meshes is slow, and one test
+  // over all boxes ran past the time limit of a test on the CI machine
+  it.each(BOXES)(
+    'from the wall side each open far leg and hoof wins its pixels in box %i (all 8 boxes, horse and pony)',
+    { timeout: 120_000 },
+    (box) => {
+      // in play the hit test knows the tool and the open spots (the STA-019 open-spot redirect)
+      const failures = [];
+      const cases = [
+        ['dandy', 'legFR'],
+        ['dandy', 'legHR'],
+        ['hoofPick', 'hoofFR'],
+        ['hoofPick', 'hoofHR'],
+      ];
+      for (const [tool, spot] of cases) {
+        const found = tally(Math.PI, [spot], { tool, open: [spot] }, [box], [TABLET[0]]);
+        shares(found, [spot], 0.8, failures, `box ${box} ${sizeOf(box)} open ${spot}`);
+      }
+      expect(failures).toEqual([]);
+    },
+  );
+
+  it.each(BOXES)(
+    'from the wall side each far leg and hoof wins its pixels with the full open list of a fresh tool in box %i (all 8 boxes)',
+    { timeout: 120_000 },
+    (box) => {
+      // in play a brush tool starts with all its legs (or hooves) open, so the open-spot redirect
+      // cannot separate them: the camera-dependent far-leg rule has to do it (the legs turned
+      // away from the camera grow)
+      const failures = [];
+      const cases = [
+        ['dandy', ['legFR', 'legHR']],
+        ['hoofPick', ['hoofFR', 'hoofHR']],
+      ];
+      for (const [tool, spots] of cases) {
+        const open = [...TOOL_SPOTS[tool]];
+        const found = tally(Math.PI, spots, { tool, open }, [box], [TABLET[0]]);
+        shares(found, spots, 0.8, failures, `box ${box} ${sizeOf(box)} ${tool}`);
+      }
+      expect(failures).toEqual([]);
+    },
+  );
+
+  it.each(BOXES)(
+    'from the aisle side the near legs and every hoof win their pixels with the full open list of a fresh tool in box %i',
+    { timeout: 120_000 },
+    (box) => {
+      // the same real-play list as above, seen from the other side: the legs of the aisle side show
+      // nearly all of the leg pixels; the far legs behind them show a thin sliver (the open-spot
+      // redirect cleans them once the near legs are done)
+      const failures = [];
+      const legs = tally(
+        0,
+        ['legFL', 'legHL'],
+        { tool: 'dandy', open: [...TOOL_SPOTS.dandy] },
+        [box],
+        [TABLET[0]],
+      );
+      shares(legs, ['legFL', 'legHL'], 0.8, failures, `box ${box} ${sizeOf(box)} dandy`);
+      const open = [...TOOL_SPOTS.hoofPick];
+      const hooves = tally(0, open, { tool: 'hoofPick', open }, [box]); // both free areas: few pixels
+      shares(hooves, open, 0.75, failures, `box ${box} ${sizeOf(box)} hoofPick`);
+      expect(failures).toEqual([]);
+    },
+  );
+
+  it(
+    'from the wall side every leg keeps at least half of its pixels without knowing the open spots',
+    { timeout: 120_000 },
+    () => {
+      // the same floor as at the aisle side (H1, H12 above): with both front legs open the far
+      // one takes some pixels of the near one, see the offer in the ticket (open points)
+      const failures = [];
+      shares(tally(Math.PI, ['legFR', 'legHR']), ['legFR', 'legHR'], 0.5, failures, 'leg');
+      expect(failures).toEqual([]);
+    },
+  );
+});
+
 describe('H14: the decoration keeps clear of the volumes', () => {
   it(
     'lets no decoration box touch a capsule or a cuboid, in rest, at manger, trough, camera and hooves',
@@ -1784,4 +1975,83 @@ describe('H16: the decoration does not stand in the way of the spot points', () 
       }
     },
   );
+});
+
+// --- walking round the horse (STA-031) -----------------------------------------------------------
+
+describe('STA-031: the spots from the wall side, the tail and the head', () => {
+  const YAWS = { aisle: 0, tail: Math.PI / 2, wall: Math.PI, head: (3 * Math.PI) / 2 };
+  const FAR_LEGS = ['legFR', 'legHR', 'hoofFR', 'hoofHR'];
+
+  /** The orbit view of `box` at `yaw` in `rect`; the camera and the scene are set. */
+  function around(box, rect, yaw) {
+    view.x = rect.viewWidth;
+    view.y = rect.viewHeight;
+    const camera = new THREE.PerspectiveCamera(CAMERA_FOV, view.x / view.y, 0.1, 100);
+    stable.setFocus(box, 'close', { viewRect: rect, immediate: true });
+    stable.setOrbit(0);
+    stable.setOrbit(yaw);
+    stable.update(0, camera);
+    return stable.spotPoints(box);
+  }
+  afterAll(() => stable.setOrbit(0));
+
+  it('every spot of the side that faces the camera has a point that a tap meets exactly', () => {
+    const failures = [];
+    for (const rect of RECTS) {
+      for (const box of [1, 2, 5, 8]) {
+        for (const [name, yaw] of Object.entries(YAWS)) {
+          const points = around(box, rect, yaw);
+          const found = SPOTS.filter((spot) => points[spot] !== null);
+          // every point is a point that a ray through its pixel meets at that spot, in the free area
+          for (const spot of found) {
+            const px = stable.project(points[spot]);
+            const hit = stable.pick(stable.rayAt(px.x, px.y), 'spot', { box });
+            if (!insideRect(px, rect, 4) || hit?.spot !== spot) {
+              failures.push(`${rect.viewWidth}x${rect.viewHeight} box ${box} ${name} ${spot}`);
+            }
+          }
+          // from the aisle, the wall and the head a clear majority of the 14 spots can be tapped
+          if (name !== 'tail' && found.length < 11) {
+            failures.push(
+              `${rect.viewWidth}x${rect.viewHeight} box ${box} ${name}: ${found.length}`,
+            );
+          }
+          // the far legs, seen from the wall side, are the near ones now (the mirror of rule 19)
+          if (name === 'wall') {
+            for (const spot of FAR_LEGS) {
+              if (points[spot] === null) {
+                failures.push(
+                  `${rect.viewWidth}x${rect.viewHeight} box ${box} wall ${spot} missing`,
+                );
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
+  it('a raster over the horse from the wall side meets each of the 14 spots (never nothing but the legs)', () => {
+    const failures = [];
+    for (const rect of RECTS) {
+      for (const box of [1, 4]) {
+        around(box, rect, Math.PI);
+        const volumes = [...horseVolumes(stable.horse(box))];
+        const area = Object.fromEntries(SPOTS.map((spot) => [spot, 0]));
+        raster(hullOf(volumes, rect), 4, (x, y) => {
+          const hit = stable.pick(stable.rayAt(x, y), 'spot', { box });
+          if (hit) area[hit.spot] += 1;
+        });
+        const need = rect.viewWidth === 568 ? 3 : 20; // raster points of 4 px
+        for (const spot of SPOTS) {
+          if (area[spot] < need) {
+            failures.push(`${rect.viewWidth}x${rect.viewHeight} box ${box} ${spot}: ${area[spot]}`);
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
 });

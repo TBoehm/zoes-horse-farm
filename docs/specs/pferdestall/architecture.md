@@ -2281,8 +2281,12 @@ Einzelnen: Mini-Spec `STA-031-rundum-putzen.md`. Kurzfassung der Verträge:
 
 - **Kamera:** `orbitShot(layout, box, size, viewRect, yaw)` ist die Nahansicht, um die senkrechte
   Achse durch die Mitte des Pferdes gedreht (`yaw = 0` = `closeShot`); `cutPlane(pose, box, size,
-  margin)` liefert die Schnittebene vor dem Pferd. Beide rein in `stable-camera.js`.
-- **Szene:** `setOrbit(yaw, { animate })`, `orbitYaw()`, `debugState().orbit`. Die Schnittebene
+  margin)` liefert die Schnittebene; sie liegt `cutMarginM` (1,1 m, Umsetzung 2026-12-11) hinter dem
+  nächsten Punkt des Pferdes, also im Pferd, damit auch Wand und Krippe dicht am Pferd wegfallen.
+  Beide rein in `stable-camera.js`; `orbit-cut.js` (rein) blendet die Ebene mit `cutEngage` über 0,3 rad
+  ein und liefert `hiddenBoxes` (Nachbarpferde) und `UNCUT_MATERIALS`.
+- **Szene:** `setOrbit(yaw, { animate })` (liefert `true`, wenn angenommen), `orbitYaw()`, `orbitSpots(box)`,
+  `debugState().orbit` (`yaw`, `cut`, `hiddenHorses`, `turning`); der Testhaken `stable()` nennt `orbit` und `hint`. Die Schnittebene
   (three.js „local clipping") hängt von Anfang an an den Materialien von Gebäude und Ausstattung,
   auch an Krippe und Tränke, nicht an Boden, Einstreu und Pferden; Nachbarpferde auf der Seite der Kamera sind
   aus. Kein neuer Draw Call, kein neues Shader-Programm während des Spiels.

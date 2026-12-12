@@ -13,7 +13,14 @@ import { decorParts, frontDecorParts } from './decor-plan.js';
 import { SPOTS, TOOL_SPOTS } from '../../../domain/stable/grooming.js';
 import { STABLE_LAYOUT, boxLayout, horsePlace, stableParts } from './layout.js';
 import { moveInPlan, sampleWalk } from './walk-path.js';
-import { TEST_RECTS, aisleShot, closeShot, projectToView } from './stable-camera.js';
+import {
+  TEST_RECTS,
+  aisleShot,
+  closeShot,
+  horseCentre,
+  orbitShot,
+  projectToView,
+} from './stable-camera.js';
 import { boxVolume, rayThroughPixel } from './pick-math.js';
 import { REVEAL_KEY, buildPartGeometries, hayShape, waterShape } from './props.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
@@ -2090,6 +2097,419 @@ describe('horses, camera and sequences (STA-013a)', () => {
       expect(near(at(camera), aisleShot(STABLE_LAYOUT, 4).position)).toBe(true);
     });
 
+    describe('walking round the horse (STA-031)', () => {
+      const closeUp = (reduced = false) => {
+        const stable = buildH('low', { reducedMotion: () => reduced });
+        const camera = lens();
+        stable.setRoster(roster({}, [2, 3, 6]));
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[0], immediate: true });
+        stable.update(1 / 60, camera);
+        return { stable, camera };
+      };
+      const clipped = (stable) => {
+        const found = new Map();
+        stable.scene.traverse((o) => {
+          if (!o.isMesh) return;
+          for (const m of [o.material].flat()) found.set(o.name || o.uuid, m.clippingPlanes);
+        });
+        return found;
+      };
+
+      it('enables local clipping and puts the one plane on the building from the start', () => {
+        const flags = {};
+        const stable = createStableScene(
+          {
+            ...flags,
+            shadowMap: { enabled: true },
+            capabilities: { getMaxAnisotropy: () => 8 },
+          },
+          { quality: QUALITY_PRESETS.low, rng: createRng(STABLE_SEED) },
+        );
+        const planes = clipped(stable);
+        const shared = planes.get('stable-shell');
+        expect(shared).toHaveLength(1);
+        for (const name of ['stable-wood', 'stable-metal', 'stable-brick', 'stable-tiles']) {
+          expect(planes.get(name)[0], name).toBe(shared[0]);
+        }
+        // the floor is never cut: it carries another plane that stays off (the same shader programs)
+        for (const name of ['stable-paving', 'stable-rubber']) {
+          const own = planes.get(name);
+          expect(own, name).toHaveLength(1);
+          expect(own[0], name).not.toBe(shared[0]);
+          expect(own[0].constant, name).toBeGreaterThan(1000);
+        }
+      });
+
+      it('puts the off plane on every material of the scene, the horses and the leader included (one program per look)', () => {
+        // the plane count is part of the shader program: horses, leader, rope and the building share
+        // programs only when all of them are drawn with the same count (the budget of a led run)
+        const { stable, camera } = closeUp();
+        const check = () => {
+          let meshes = 0;
+          stable.scene.traverse((o) => {
+            if (!o.isMesh) return;
+            meshes += 1;
+            for (const m of [o.material].flat()) {
+              expect(m.clippingPlanes, o.name || o.uuid).toHaveLength(1);
+            }
+          });
+          return meshes;
+        };
+        expect(check()).toBeGreaterThan(0);
+        // horses that come later and the tier changes bring new materials: the next frame has them too
+        stable.setRoster(roster({}, [1, 2, 3, 4, 5, 6, 7, 8]));
+        expect(check()).toBeGreaterThan(0);
+        stable.setFocus(5, 'close', { viewRect: TEST_RECTS[0], immediate: true });
+        stable.update(1 / 60, camera);
+        expect(check()).toBeGreaterThan(0);
+      });
+
+      it('sets localClippingEnabled on the renderer', () => {
+        const target = {
+          shadowMap: { enabled: true },
+          capabilities: { getMaxAnisotropy: () => 8 },
+        };
+        createStableScene(target, { quality: QUALITY_PRESETS.low, rng: createRng(STABLE_SEED) });
+        expect(target.localClippingEnabled).toBe(true);
+      });
+
+      it('starts on the aisle side with nothing cut and the neighbours shown', () => {
+        const { stable } = closeUp();
+        expect(stable.orbitYaw()).toBe(0);
+        const { orbit } = stable.debugState();
+        expect(orbit).toMatchObject({ yaw: 0, cut: false, hiddenHorses: [], turning: false });
+      });
+
+      it('follows setOrbit at once: the camera is on the orbit shot of that yaw', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        const shot = orbitShot(STABLE_LAYOUT, 2, 'horse', TEST_RECTS[0], Math.PI);
+        expect(near(at(camera), shot.position)).toBe(true);
+        expect(stable.orbitYaw()).toBe(Math.PI);
+      });
+
+      it('cuts the walls on the camera side and leaves out the horse beyond it', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        const { orbit } = stable.debugState();
+        expect(orbit.cut).toBe(true);
+        const [plane] = clipped(stable).get('stable-shell');
+        const eye = camera.position;
+        expect(plane.normal.x * eye.x + plane.normal.z * eye.z + plane.constant).toBeLessThan(0);
+        // back at the aisle side: nothing is cut and every horse is shown again
+        stable.setOrbit(0);
+        stable.update(1 / 60, camera);
+        expect(stable.debugState().orbit).toMatchObject({ cut: false, hiddenHorses: [] });
+        expect(stable.horse(3).object.visible).toBe(true);
+      });
+
+      it('hides the horses on the camera side only while it is there', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI / 2);
+        stable.update(1 / 60, camera);
+        const hidden = stable.debugState().orbit.hiddenHorses;
+        for (const box of hidden) expect(stable.horse(box).object.visible).toBe(false);
+        for (const box of [2, 3, 6].filter((b) => !hidden.includes(b))) {
+          expect(stable.horse(box).object.visible).toBe(true);
+        }
+        expect(hidden).not.toContain(2);
+      });
+
+      it('glides to the nearest whole round with animate and sets it at once without', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(2 * Math.PI + 0.4);
+        stable.setOrbit(0, { animate: true });
+        expect(stable.debugState().orbit.turning).toBe(true);
+        stable.update(0.1, camera);
+        const mid = stable.orbitYaw();
+        expect(mid).toBeLessThan(2 * Math.PI + 0.4);
+        expect(mid).toBeGreaterThan(2 * Math.PI);
+        run(stable, 1);
+        expect(stable.orbitYaw()).toBeCloseTo(2 * Math.PI, 9);
+        // without animate a running glide ends where it is asked to
+        stable.setOrbit(1.2, { animate: true });
+        stable.setOrbit(0.5);
+        stable.update(0.1, camera);
+        expect(stable.orbitYaw()).toBe(0.5);
+      });
+
+      it('glides in the reduced time with reduced motion', () => {
+        const { stable, camera } = closeUp(true);
+        stable.setOrbit(1);
+        stable.setOrbit(0, { animate: true });
+        for (let i = 0; i < 12; i += 1) stable.update(1 / 60, camera);
+        expect(stable.orbitYaw()).toBeCloseTo(0, 9);
+      });
+
+      it('keeps the number of shader programs and the yaw out of the aisle view', () => {
+        const { stable, camera } = closeUp();
+        const programs = () => {
+          const keys = new Set();
+          stable.scene.traverse((o) => {
+            if (!o.isMesh) return;
+            for (const m of [o.material].flat()) {
+              keys.add([m.type, m.vertexColors, m.side, m.clippingPlanes?.length ?? 0].join('|'));
+            }
+          });
+          return keys.size;
+        };
+        const before = programs();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        expect(programs()).toBe(before);
+        // another box or the aisle starts again on the aisle side
+        stable.setFocus(3, 'close', { viewRect: TEST_RECTS[0], immediate: true });
+        expect(stable.orbitYaw()).toBe(0);
+        stable.setOrbit(1);
+        stable.setFocus(3, 'aisle', { immediate: true });
+        expect(stable.orbitYaw()).toBe(0);
+      });
+
+      it('keeps the cut and the hidden neighbours while the camera glides back to the aisle (no wall pops in)', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI / 2);
+        stable.update(1 / 60, camera);
+        expect(stable.debugState().orbit.cut).toBe(true);
+        // Back or Esc twice at a side view: the view leaves the close view with a glide
+        stable.setFocus(2, 'aisle');
+        tick(stable, camera, 0.1);
+        expect(stable.orbitYaw()).toBe(0);
+        expect(stable.debugState().cameraMoving).toBe(true);
+        expect(stable.debugState().orbit.cut).toBe(true);
+        expect(stable.debugState().orbit.hiddenHorses.length).toBeGreaterThan(0);
+        arrive(stable, camera);
+        stable.update(1 / 60, camera);
+        expect(stable.debugState().orbit).toMatchObject({ cut: false, hiddenHorses: [] });
+      });
+
+      it('retargets a running glide when the yaw is reset in it (resize glide, then the selection closes)', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        // a resize starts a glide to the shot at the new free area (yaw kept)
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[1] });
+        expect(stable.debugState().cameraMoving).toBe(true);
+        expect(stable.setOrbit(0, { animate: true })).toBe(true);
+        expect(stable.orbitYaw()).toBe(0);
+        arrive(stable, camera);
+        stable.update(1 / 60, camera);
+        const shot = orbitShot(STABLE_LAYOUT, 2, 'horse', TEST_RECTS[1], 0);
+        expect(near(at(camera), shot.position)).toBe(true);
+        expect(stable.debugState().orbit).toMatchObject({ yaw: 0, cut: false, hiddenHorses: [] });
+      });
+
+      // frames of a run: the camera position after each update, for the "no jump, never the chord" checks
+      const frames = (stable, camera, seconds) => {
+        const out = [at(camera)];
+        for (let t = 0; t < seconds - 1e-9; t += 1 / 60) {
+          stable.update(1 / 60, camera);
+          out.push(at(camera));
+        }
+        return out;
+      };
+      // a half turn round a horse in stopGlideS is about 0.65 m per frame at its fastest; a teleport is 8 m or more
+      const MAX_FRAME_STEP_M = 1.5;
+      const maxStep = (list) =>
+        Math.max(
+          ...list
+            .slice(1)
+            .map((p, i) => Math.hypot(p.x - list[i].x, p.y - list[i].y, p.z - list[i].z)),
+        );
+      // the camera of a side view is behind the horse (z < 0); the aisle (z 0.5..3.8) is the other side of the wall
+      const staysBehind = (list, limit) => list.every((p) => p.z < limit);
+
+      it('keeps the side of the horse on a resize at a side view (no jump into the aisle, no chord)', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        const start = at(camera);
+        expect(start.z).toBeLessThan(-3);
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[1] });
+        expect(stable.debugState().cameraMoving).toBe(true);
+        const list = frames(stable, camera, 3);
+        expect(maxStep(list)).toBeLessThan(MAX_FRAME_STEP_M);
+        expect(staysBehind(list, 0)).toBe(true);
+        const shot = orbitShot(STABLE_LAYOUT, 2, 'horse', TEST_RECTS[1], Math.PI);
+        expect(near(at(camera), shot.position)).toBe(true);
+      });
+
+      it('walks round the horse on the circle back to the aisle side when the view leaves the close view', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        const centre = horseCentre(2, stable.horse(2).size);
+        const radius = (p) => Math.hypot(p.x - centre.x, p.z - centre.z);
+        const r0 = radius(at(camera));
+        stable.setFocus(2, 'aisle');
+        const arc = frames(stable, camera, 0.55);
+        expect(maxStep(arc)).toBeLessThan(MAX_FRAME_STEP_M);
+        // on the circle the distance to the horse stays (the chord would cut through its middle)
+        for (const p of arc) expect(radius(p)).toBeGreaterThan(r0 * 0.9);
+        const rest = frames(stable, camera, 4);
+        expect(maxStep(rest)).toBeLessThan(MAX_FRAME_STEP_M);
+        arrive(stable, camera);
+        expect(near(at(camera), aisleShot(STABLE_LAYOUT, 2).position)).toBe(true);
+      });
+
+      it('does not jump when Back is pressed twice within the glide back (yaw glide, then the aisle)', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        stable.setOrbit(0, { animate: true }); // the first Back: the whole way round to the aisle side
+        const first = frames(stable, camera, 0.3);
+        stable.setFocus(2, 'aisle'); // the second Back, while the yaw still glides
+        const second = frames(stable, camera, 5);
+        const list = [...first, ...second];
+        expect(maxStep(list)).toBeLessThan(MAX_FRAME_STEP_M);
+        // never from the side straight into the aisle: the camera passes the aisle side of the horse
+        const centre = horseCentre(2, stable.horse(2).size);
+        const nearest = Math.min(...second.map((p) => Math.hypot(p.x - centre.x, p.z - centre.z)));
+        expect(nearest).toBeGreaterThan(1);
+        arrive(stable, camera);
+        expect(near(at(camera), aisleShot(STABLE_LAYOUT, 2).position)).toBe(true);
+      });
+
+      // the cut of every frame of a run, and the frames after the arc (the walk back to the aisle side)
+      const cutFrames = (stable, camera, seconds) => {
+        const out = [];
+        for (let t = 0; t < seconds - 1e-9; t += 1 / 60) {
+          stable.update(1 / 60, camera);
+          out.push(stable.debugState().orbit.cut);
+        }
+        return out;
+      };
+
+      it.each([
+        ['normal motion', false, 0.6],
+        ['reduced motion', true, 0.2],
+      ])(
+        'keeps the cut off in every frame after the arc ends (%s)',
+        (_name, reduced, arcSeconds) => {
+          const { stable, camera } = closeUp(reduced);
+          stable.setOrbit(Math.PI);
+          stable.update(1 / 60, camera);
+          expect(stable.debugState().orbit.cut).toBe(true);
+          stable.setFocus(2, 'aisle');
+          const frameCount = Math.ceil(arcSeconds * 60) + 2;
+          cutFrames(stable, camera, frameCount / 60);
+          expect(stable.debugState().cameraMoving).toBe(true);
+          // the walls are back for good: the plane does not jump in front of the camera
+          const after = [];
+          for (let i = 0; i < 20 && stable.debugState().cameraMoving; i += 1) {
+            stable.update(1 / 60, camera);
+            after.push(stable.debugState().orbit);
+          }
+          expect(after.length).toBeGreaterThan(0);
+          for (const o of after) expect(o).toMatchObject({ cut: false, hiddenHorses: [] });
+        },
+      );
+
+      // setFocus while the arc runs: carried on, no jump through the wall
+      it.each([
+        [3, 'aisle'],
+        [2, 'close'],
+        [3, 'close'],
+      ])('carries the arc on when setFocus(%i, %s) comes while it runs (no jump)', (box, mode) => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        stable.setFocus(2, 'aisle');
+        const first = frames(stable, camera, 12 / 60);
+        stable.setFocus(box, mode, { viewRect: TEST_RECTS[0] });
+        const second = frames(stable, camera, 6);
+        const list = [...first, ...second];
+        expect(maxStep(list)).toBeLessThan(MAX_FRAME_STEP_M);
+        // the camera walks round on the circle: it never passes through the horse (the chord)
+        const centre = horseCentre(2, stable.horse(2).size);
+        const nearest = Math.min(...second.map((p) => Math.hypot(p.x - centre.x, p.z - centre.z)));
+        expect(nearest).toBeGreaterThan(1);
+        arrive(stable, camera);
+        const shot =
+          mode === 'aisle'
+            ? aisleShot(STABLE_LAYOUT, box)
+            : orbitShot(STABLE_LAYOUT, box, 'horse', TEST_RECTS[0], 0);
+        expect(near(at(camera), shot.position)).toBe(true);
+      });
+
+      it('carries an arc that started in a resize glide on when the rect changes again', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[1] });
+        const early = frames(stable, camera, 0.1);
+        expect(stable.setOrbit(0, { animate: true })).toBe(true);
+        const arcFrames = frames(stable, camera, 0.2);
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[2] });
+        const rest = frames(stable, camera, 5);
+        const list = [...early, ...arcFrames, ...rest];
+        expect(maxStep(list)).toBeLessThan(MAX_FRAME_STEP_M);
+        const centre = horseCentre(2, stable.horse(2).size);
+        const nearest = Math.min(...rest.map((p) => Math.hypot(p.x - centre.x, p.z - centre.z)));
+        expect(nearest).toBeGreaterThan(1);
+        arrive(stable, camera);
+        const shot = orbitShot(STABLE_LAYOUT, 2, 'horse', TEST_RECTS[2], 0);
+        expect(near(at(camera), shot.position)).toBe(true);
+      });
+
+      it('starts the arc after a reset in a resize glide from the pose of the camera (no step)', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI);
+        stable.update(1 / 60, camera);
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[1] });
+        const early = frames(stable, camera, 0.15);
+        expect(stable.setOrbit(0, { animate: true })).toBe(true);
+        const after = frames(stable, camera, 1);
+        // no frame is more than the speed of the walk round (about 0.65 m per frame), not a 1.3 m step
+        expect(maxStep([early[early.length - 1], ...after])).toBeLessThan(0.9);
+      });
+
+      it('keeps the cut of the left side view when another view is asked for while the cut fades', () => {
+        const { stable, camera } = closeUp();
+        stable.setOrbit(Math.PI / 2);
+        stable.update(1 / 60, camera);
+        stable.setFocus(2, 'aisle');
+        tick(stable, camera, 0.1);
+        expect(stable.debugState().orbit.cut).toBe(true);
+        // a second setFocus (a resize of the aisle view, Back twice) must not drop the hold
+        stable.setFocus(3, 'aisle');
+        stable.update(1 / 60, camera);
+        expect(stable.debugState().orbit.cut).toBe(true);
+        arrive(stable, camera);
+        stable.update(1 / 60, camera);
+        expect(stable.debugState().orbit).toMatchObject({ cut: false, hiddenHorses: [] });
+      });
+
+      it('tells the centre of the horse and the middle of each of its 14 spots (the hint)', () => {
+        const { stable } = closeUp();
+        const { centre, spots } = stable.orbitSpots(2);
+        expect(Object.keys(spots).sort()).toEqual([...SPOTS].sort());
+        expect(centre).toEqual(horseCentre(2, stable.horse(2).size));
+        // the left legs stand on the aisle side (z grows to the aisle), the right ones on the wall side
+        expect(spots.legFL.z).toBeGreaterThan(centre.z);
+        expect(spots.legFR.z).toBeLessThan(centre.z);
+        expect(stable.orbitSpots(1)).toEqual({ centre: null, spots: {} });
+      });
+
+      it('ignores setOrbit outside the close view and keeps yaw on a change of the free area', () => {
+        const stable = buildH('low');
+        const camera = lens();
+        stable.setRoster(roster({}, [2]));
+        stable.setFocus(2, 'aisle', { immediate: true });
+        stable.setOrbit(1);
+        expect(stable.orbitYaw()).toBe(0);
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[0], immediate: true });
+        stable.update(1 / 60, camera);
+        stable.setOrbit(1);
+        stable.setFocus(2, 'close', { viewRect: TEST_RECTS[1], immediate: true });
+        expect(stable.orbitYaw()).toBe(1);
+        stable.update(1 / 60, camera);
+        const shot = orbitShot(STABLE_LAYOUT, 2, 'horse', TEST_RECTS[1], 1);
+        expect(near(at(camera), shot.position)).toBe(true);
+      });
+    });
+
     it('takes a new target in the middle of a glide without a jump (K5)', () => {
       const stable = buildH('low');
       const camera = lens();
@@ -3412,7 +3832,15 @@ describe('hits at the horse (STA-014b)', () => {
         const ray = stable.rayAt(x, y);
         const plain = stable.pick(ray, 'spot', { box: 1, tool: 'dandy' });
         const allOpen = stable.pick(ray, 'spot', { box: 1, tool: 'dandy', open: TOOL_SPOTS.dandy });
-        expect(allOpen?.spot ?? null).toBe(plain?.spot ?? null);
+        // with all spots open the near-core rule may move a pixel only within the front or the hind
+        // limbs (the near leg keeps its core against the leg or hoof behind it); where the plain pick
+        // is empty (a far hoof the tool does not brush) the pick without a tool names that hoof
+        if ((allOpen?.spot ?? null) !== (plain?.spot ?? null)) {
+          const pair = (s) => /^(?:leg|hoof)([FH])[LR]$/.exec(s ?? '')?.[1] ?? s ?? null;
+          const before = plain ?? stable.pick(ray, 'spot', { box: 1 });
+          expect(allOpen?.spot, `${x},${y}`).toMatch(/^leg[FH][LR]$/);
+          expect(pair(allOpen?.spot), `${x},${y}`).toBe(pair(before?.spot));
+        }
         const farOpen = stable.pick(ray, 'spot', { box: 1, tool: 'dandy', open: ['legFR'] });
         if (plain?.spot === 'legFL' && farOpen?.spot === 'legFR') changed += 1;
       }

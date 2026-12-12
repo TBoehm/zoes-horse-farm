@@ -662,6 +662,100 @@ describe('createSelection', () => {
     });
   });
 
+  describe('the hint after "this spot is already clean" (STA-031)', () => {
+    const CENTRE = { x: 0, z: -2.35 };
+    const clean = () => ({ reaction: 'spotClean', cared: false });
+    const setup = ({ open, points, spots }) => {
+      env.hint = { show: vi.fn(), clear: vi.fn() };
+      env.view = { ...viewOf(freshGrooming()), openSpots: { curry: open } };
+      env.scene.orbitYaw = vi.fn(() => 0);
+      env.scene.orbitSpots = vi.fn(() => ({ centre: CENTRE, spots }));
+      env.scene.spotPoints = vi.fn(() => points);
+      env.care.run.mockReturnValue(clean());
+      selection.close();
+      slot.clear();
+      selection = createSelection({ ...depsOf(env), hint: env.hint });
+      selection.open(slot);
+      choose('curry');
+    };
+    const stroke = () => env.gestureEmitter.emit('stroke', { target: hit('croup') });
+
+    it('shows the open spot that is in view, the nearest one to the spot just worked on', () => {
+      setup({
+        open: ['legHR', 'barrel'],
+        points: { legHR: { x: 80, y: 90, z: 0 }, barrel: { x: 10, y: 10, z: 0 } },
+        spots: { legHR: { x: 1, y: 0.5, z: -2.0 }, barrel: { x: 0, y: 1, z: -2.0 } },
+      });
+      stroke();
+      expect(env.hint.show).toHaveBeenCalledWith({ spot: 'barrel', point: { x: 10, y: 10, z: 0 } });
+    });
+
+    it('points at the left button when the open spot is behind the horse to the left', () => {
+      setup({
+        open: ['legFL'],
+        points: { legFL: null },
+        spots: { legFL: { x: 1.2, y: 0.5, z: -2.35 } }, // the tail side: yaw about pi / 2
+      });
+      stroke();
+      expect(env.hint.show).toHaveBeenCalledWith({ dir: -1 });
+    });
+
+    it('points at the right button when the open spot is on the other side the other way', () => {
+      setup({
+        open: ['legFR'],
+        points: { legFR: null },
+        spots: { legFR: { x: -1.2, y: 0.5, z: -2.35 } }, // the head side: yaw about -pi / 2
+      });
+      stroke();
+      expect(env.hint.show).toHaveBeenCalledWith({ dir: 1 });
+    });
+
+    it('gives no hint for any other answer, and none when the tool has no open spot', () => {
+      setup({ open: ['legFR'], points: { legFR: null }, spots: { legFR: { x: 1, y: 1, z: -3 } } });
+      env.care.run.mockReturnValue({ reaction: 'groomed', cared: false });
+      stroke();
+      env.care.run.mockReturnValue({ reaction: 'toolClean', cared: false });
+      stroke();
+      env.care.run.mockReturnValue(undefined);
+      stroke();
+      expect(env.hint.show).not.toHaveBeenCalled();
+      setup({ open: [], points: {}, spots: {} });
+      stroke();
+      expect(env.hint.show).not.toHaveBeenCalled();
+    });
+
+    it('takes a hint that still shows away at every other reaction, for a stroke and for a tap', () => {
+      setup({ open: ['legFR'], points: { legFR: null }, spots: { legFR: { x: 1, y: 1, z: -3 } } });
+      stroke();
+      expect(env.hint.clear).not.toHaveBeenCalled();
+      for (const reaction of ['groomed', 'toolClean', 'alreadyClean']) {
+        env.hint.clear.mockClear();
+        env.care.run.mockReturnValue({ reaction, cared: false });
+        stroke();
+        expect(env.hint.clear, `stroke ${reaction}`).toHaveBeenCalledTimes(1);
+        env.hint.clear.mockClear();
+        env.gestureEmitter.emit('tap', { target: hit('croup') });
+        expect(env.hint.clear, `tap ${reaction}`).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it('works without a hint place (the stand-in screens of other tests)', () => {
+      selection.close();
+      slot.clear();
+      selection = createSelection(depsOf(env));
+      selection.open(slot);
+      choose('curry');
+      env.care.run.mockReturnValue(clean());
+      expect(() => stroke()).not.toThrow();
+    });
+
+    it('closing the selection takes the hint away', () => {
+      setup({ open: ['legFR'], points: { legFR: null }, spots: { legFR: { x: 1, y: 1, z: -3 } } });
+      selection.close();
+      expect(env.hint.clear).toHaveBeenCalled();
+    });
+  });
+
   it('notify while closed and unknown messages do not throw', () => {
     for (const type of ['lost', 'restored', 'reconciled', 'cancelRun', 'other']) {
       expect(() => selection.notify({ type })).not.toThrow();

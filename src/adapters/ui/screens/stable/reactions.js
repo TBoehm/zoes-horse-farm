@@ -23,7 +23,10 @@ const REACTIONS = {
   dirtFalls: dust(),
   spotDone: dust(),
   toolDone: dust(),
+  // honest feedback on a finished spot (R41): the same brush without dust, which would feign progress
   alreadyClean: { emote: null, sfx: ['brush'], burst: null },
+  spotClean: { emote: null, sfx: ['brush'], burst: null },
+  toolClean: { emote: null, sfx: ['brush'], burst: null },
   mucked: { emote: null, sfx: ['straw'], burst: 'straw' },
   bedded: { emote: null, sfx: ['straw'], burst: 'straw' },
   boxTidy: snort(),

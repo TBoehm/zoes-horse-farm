@@ -9,6 +9,7 @@
 // notify(msg), dispose() }`; `notify` gets { type: 'lost' | 'restored' | 'reconciled' | 'cancelRun' }.
 import { TUNING } from '../../../../../domain/sim/tuning.js';
 import { TOOL_SPOTS, TOOLS } from '../../../../../domain/stable/grooming.js';
+import { orbitHint, spotYaw } from '../orbit.js';
 
 const HOOF_TOOL = 'hoofPick';
 const HOOVES = TOOL_SPOTS[HOOF_TOOL];
@@ -142,6 +143,43 @@ export function createSelection(deps) {
       : null;
   };
 
+  /**
+   * After "this spot is already clean" (STA-031): shows where the work goes on. The open spot that a
+   * tap meets from here (the nearest to the one just worked on), else the button that turns the
+   * view toward an open spot of the tool; nothing when the tool has none. The decision is
+   * `orbitHint`; this only gathers what it needs from the scene and the read model.
+   */
+  function hintAfter(tool, worked, point) {
+    const { scene, hint } = deps;
+    const open = deps.horse()?.openSpots?.[tool];
+    if (!hint) return;
+    const left = Array.isArray(open) ? open.filter((spot) => spot !== worked) : [];
+    if (left.length === 0 || typeof scene.orbitSpots !== 'function') {
+      hint.clear();
+      return;
+    }
+    const box = deps.box();
+    const { centre, spots } = scene.orbitSpots(box);
+    const points = scene.spotPoints(box) ?? {};
+    const from = scene.project(point);
+    const entries = left
+      .filter((spot) => spots[spot])
+      .map((spot) => {
+        const seen = points[spot] ?? null;
+        const at = seen && scene.project(seen);
+        return {
+          spot,
+          yaw: spotYaw(spots[spot], centre),
+          inView: seen !== null,
+          dist: at ? Math.hypot(at.x - from.x, at.y - from.y) : Infinity,
+        };
+      });
+    const result = orbitHint(scene.orbitYaw(), entries);
+    if (result === null) hint.clear();
+    else if (result.spot) hint.show({ spot: result.spot, point: points[result.spot] });
+    else hint.show(result);
+  }
+
   function onGesture(type, event) {
     const tool = heldTool();
     if (type === 'drop' || type === 'cancel') {
@@ -158,7 +196,8 @@ export function createSelection(deps) {
     if (target) {
       const { point, spot } = target;
       if (type === 'stroke') {
-        deps.care.run({ type: 'groomStroke', tool, spot }, deps.box(), point);
+        const outcome = deps.care.run({ type: 'groomStroke', tool, spot }, deps.box(), point);
+        reacted(outcome, tool, spot, point);
         if (tool === HOOF_TOOL && HOOVES.includes(spot)) sticky = spot;
         else setHoof(hoofAfter(raised, { type: 'hit', tool, spot }));
       } else {
@@ -166,11 +205,18 @@ export function createSelection(deps) {
         // read before the care changes the read model
         const strokes = tapStrokes(deps.horse()?.grooming, tool, spot);
         deps.ghost.stroke(ghostPointOf(deps.scene, deps.box(), spot, point), { strokes });
-        deps.care.run({ type: 'groomSpot', tool, spot }, deps.box(), point);
+        const outcome = deps.care.run({ type: 'groomSpot', tool, spot }, deps.box(), point);
+        reacted(outcome, tool, spot, point);
         setHoof(hoofAfter(raised, { type: 'hit', tool, spot }));
       }
     }
     refresh();
+  }
+
+  /** A new reaction replaces a hint that still shows: only `spotClean` brings a new one. */
+  function reacted(outcome, tool, spot, point) {
+    if (outcome?.reaction === 'spotClean') hintAfter(tool, spot, point);
+    else if (outcome?.reaction) deps.hint?.clear();
   }
 
   return {
@@ -203,6 +249,7 @@ export function createSelection(deps) {
     close() {
       if (!opened) return;
       deps.ghost.cancel();
+      deps.hint?.clear();
       sticky = null;
       setHoof(hoofAfter(raised, { type: 'close' }));
       for (const off of offs) off?.();
