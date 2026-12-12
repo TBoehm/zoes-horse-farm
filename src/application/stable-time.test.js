@@ -24,6 +24,13 @@ describe('stableTimeRuns (R43: the stable time)', () => {
     expect(stableTimeRuns(state('aisle', { run: 'bringIn' }), GO)).toBe(false);
   });
 
+  it('stands while a horse is called in from the pasture view', () => {
+    expect(stableTimeRuns(state('pasture', { bring: { current: 3, queue: [] } }), GO)).toBe(false);
+    expect(stableTimeRuns(state('pasture', { bring: { current: null, queue: [] } }), GO)).toBe(
+      true,
+    );
+  });
+
   it('stands during the move-in, the getting ready, the tips and "Look/Name"', () => {
     for (const view of ['moveIn', 'tackUp', 'leadOut', 'help', 'editor']) {
       expect(stableTimeRuns(state(view), GO), view).toBe(false);

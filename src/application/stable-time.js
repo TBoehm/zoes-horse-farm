@@ -18,6 +18,8 @@ export const MAX_STEP_S = 0.25;
 export function stableTimeRuns(state, { foreground = true, ready = true } = {}) {
   if (!state || !foreground || !ready) return false;
   if (!RUNNING_VIEWS.includes(state.view)) return false;
+  // a horse that is called in from the pasture view is a run too (R43)
+  if (typeof state.bring?.current === 'number') return false;
   return (state.run ?? null) === null;
 }
 

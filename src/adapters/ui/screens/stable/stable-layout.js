@@ -372,7 +372,14 @@ export function stableLayout({ width, height, view, orbit = false, outside = fal
     }
     case 'selection':
     case 'rideChoice': {
-      const pick = bestStrip(window, ACTION_IDS.length + 1);
+      const closePick = bestStrip(window, ACTION_IDS.length + 1);
+      // the strip of the selection is the strip of the close view, so the camera does not move when it opens.
+      // Only where the close view needs three columns (a phone, STA-033b), the selection keeps the strip of
+      // seven buttons: its six cells do not need the third column and the horse keeps its room (orbit camera)
+      const pick =
+        view === 'selection' && closePick.cols === 3
+          ? bestStrip(window, ACTION_IDS.length)
+          : closePick;
       const ids = Array.from({ length: SELECTION_CELLS }, (_, i) => `cell${i}`);
       const cells = placeCells(ids, {
         cols: pick.cols,

@@ -196,8 +196,8 @@ describe('stableLayout: an open selection (computed only)', () => {
   it('568 x 320: the six cells and back fit without touching the free area', () => {
     const layout = make(568, 320, 'selection');
     expect(layout.orientation).toBe('columns');
-    // the strip has three columns for the nine cells of the close view (STA-033b)
-    expect(layout.free.width).toBe(344);
+    // the selection keeps two columns although the close view needs three (STA-033b)
+    expect(layout.free.width).toBe(416);
     expect(layout.free.height).toBe(260);
   });
 });

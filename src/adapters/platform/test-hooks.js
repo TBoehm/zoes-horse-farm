@@ -132,7 +132,8 @@ export function snapshotStable(info, debugState) {
     !debug.runPlaying &&
     !info.careBusy &&
     !info.ghostBusy &&
-    !info.moveInRunning;
+    !info.moveInRunning &&
+    (debug.pasture?.passes?.length ?? 0) === 0;
   const horses = [];
   const boxes = [];
   info.boxes.forEach(({ box, horse }, i) => {
@@ -169,6 +170,13 @@ export function snapshotStable(info, debugState) {
     runPhase: debug?.run?.phase ?? null,
     portion: debug?.portion ?? null,
     mode: info.state?.mode ?? null,
+    // the pasture (STA-033b): the boxes of the horses outside, the queue of the bringing in, the passes
+    // through the paddock door that run or wait and the name buttons of the pasture view
+    outside: [...(info.outside ?? [])],
+    bring: info.state?.bring ? { ...info.state.bring, queue: [...info.state.bring.queue] } : null,
+    passes: [...(debug?.pasture?.passes ?? [])],
+    waiting: [...(info.passQueue ?? [])],
+    pastureButtons: (info.pastureButtons ?? []).map((b) => ({ ...b })),
     tack: info.state?.tack ? { ...info.state.tack } : null,
     runTime: debug?.run ? { kind: debug.run.kind, at: debug.run.s, of: debug.run.seconds } : null,
     settled,

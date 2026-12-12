@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { NEED_SELECTION, presentBoxes, presentHorse } from './present-roster.js';
+import {
+  insideBoxes,
+  NEED_SELECTION,
+  outsideBoxes,
+  pastureEntries,
+  presentBoxes,
+  presentHorse,
+} from './present-roster.js';
 
 const ALL_ON = { feed: true, groom: true, box: true, afterRide: true };
 const ALL_OFF = { feed: false, groom: false, box: false, afterRide: false };
@@ -149,5 +156,33 @@ describe('presentBoxes', () => {
 
   it('copes with a missing list', () => {
     expect(presentBoxes(undefined, ALL_OFF)).toEqual([]);
+  });
+});
+
+describe('the places of the horses (STA-033b)', () => {
+  const boxes = [
+    { box: 1, horse: { size: 'horse', coat: 'bay', marking: 'star', blanket: true, place: 'box' } },
+    { box: 2, horse: null },
+    {
+      box: 3,
+      horse: { size: 'pony', coat: 'black', marking: 'none', blanket: false, place: 'pasture' },
+    },
+    {
+      box: 4,
+      horse: { size: 'horse', coat: 'bay', marking: 'none', blanket: false, place: 'pasture' },
+    },
+  ];
+
+  it('lists the boxes with a horse inside and outside', () => {
+    expect(insideBoxes(boxes)).toEqual([1]);
+    expect(outsideBoxes(boxes)).toEqual([3, 4]);
+    expect(outsideBoxes(undefined)).toEqual([]);
+  });
+
+  it('gives the scene the look and the blanket of the horses on the pasture', () => {
+    expect(pastureEntries(boxes)).toEqual([
+      { box: 3, appearance: { size: 'pony', coat: 'black', marking: 'none' }, blanket: false },
+      { box: 4, appearance: { size: 'horse', coat: 'bay', marking: 'none' }, blanket: false },
+    ]);
   });
 });

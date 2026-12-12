@@ -4344,6 +4344,33 @@ describe('the pasture in the scene (STA-033a)', () => {
       stable.dispose();
     });
 
+    it('shows no second horse for a horse that is in its pass out, whatever the entries say', async () => {
+      const stable = make();
+      stable.setRoster(roster([1, 2]));
+      run(stable, 0.5);
+      const handle = stable.paddockPass('out', 2);
+      // the save data is written at the start of the pass: the entry of the pasture is there at once
+      stable.setPastureHorses(entries([2]));
+      expect(stable.debugState().pasture.horses).toEqual([]);
+      run(stable, 7);
+      await expect(handle.done).resolves.toEqual({ done: true });
+      stable.setPastureHorses(entries([2]));
+      expect(stable.debugState().pasture.horses.map((h) => h.box)).toEqual([2]);
+      stable.dispose();
+    });
+
+    it('puts the camera at the pasture view in the middle of a blink when it is asked with the veil', () => {
+      const stable = make();
+      stable.setRoster(roster([1]));
+      stable.setPastureHorses(entries([1]));
+      run(stable, 0.5);
+      stable.setPastureView(true, { veil: true });
+      expect(stable.debugState().pasture.view).toBe(false);
+      run(stable, 0.4);
+      expect(stable.debugState().pasture.view).toBe(true);
+      stable.dispose();
+    });
+
     it('keeps the state of the box and the supplies of a box whose horse is out (rule 43)', () => {
       const stable = make();
       const dirty = (box) => ({

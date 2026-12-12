@@ -17,6 +17,7 @@
 //   passes.update(dt)       advances all passes and the doors that are about to close
 //   passes.settleAll()      brings every pass to its end at once (context loss, a view that has no time)
 //   passes.boxes()          the boxes with a pass that runs
+//   passes.comingIn()       the boxes with a pass that fetches a horse in (the horse is not in its box yet)
 //
 // The door of an exit stays open for DOOR_LINGER_S after the horse is out (the leaf swings out, the
 // horse is a few steps away by then) and closes when the next pass of the box has not started.
@@ -203,6 +204,7 @@ export function createPaddockPasses({ horses, pasture, door, onJump = () => {} }
       }
     },
     boxes: () => new Set(passes.keys()),
+    comingIn: () => new Set([...passes.values()].filter((p) => p.kind === 'in').map((p) => p.box)),
   };
   return api;
 }

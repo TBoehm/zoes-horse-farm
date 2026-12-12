@@ -116,7 +116,7 @@ function boot(appUpdate) {
   // The ride use case gets its random source here (the application layer never calls Math.random)
   app.register('ride', (ctx, params) => createRideScreen(ctx, params, { rng: Math.random }));
   registerProfile(app);
-  registerStable(app);
+  registerStable(app, { rng: Math.random });
   registerCourses(app);
   registerControlsHelp(app);
   registerAudio(app);

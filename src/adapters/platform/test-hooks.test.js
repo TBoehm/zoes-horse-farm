@@ -465,6 +465,38 @@ describe('snapshotStable (STA-016a)', () => {
     ...over,
   });
 
+  it('reports the pasture: who is outside, the queue, the passes and the name buttons (STA-033b)', () => {
+    const snap = snapshotStable(
+      info({
+        outside: [2],
+        passQueue: [3],
+        pastureButtons: [{ box: 2, status: 'waiting' }],
+        state: { view: 'pasture', box: 1, bring: { current: 4, queue: [2] } },
+      }),
+      debug({ pasture: { view: true, shown: true, passes: [4], horses: [] } }),
+    );
+    expect(snap).toMatchObject({
+      view: 'pasture',
+      outside: [2],
+      waiting: [3],
+      passes: [4],
+      bring: { current: 4, queue: [2] },
+      pastureButtons: [{ box: 2, status: 'waiting' }],
+      settled: false,
+    });
+  });
+
+  it('is settled again when the passes are over and reports an empty pasture by default', () => {
+    const snap = snapshotStable(info(), debug({ pasture: { passes: [] } }));
+    expect(snap).toMatchObject({
+      outside: [],
+      bring: null,
+      passes: [],
+      waiting: [],
+      settled: true,
+    });
+  });
+
   it('reports the walk to the feeding place: the phase of the flow, of the scene and the portion (STA-032b)', () => {
     const snap = snapshotStable(
       info({

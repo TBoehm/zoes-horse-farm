@@ -20,7 +20,7 @@
 // Walking round the horse (STA-031; orbit-cut.js): setOrbit(yaw, { animate }) → bool, orbitYaw(), orbitSpots(box);
 //   debugState().orbit = { yaw, cut, hiddenHorses }
 // The pasture (STA-033a): setPastureHorses(entries) [{ box, appearance, blanket }] puts horses on it,
-//   setPastureView(on, { viewRect, immediate }) the camera at the viewpoint (the horses of the boxes are off),
+//   setPastureView(on, { viewRect, immediate, veil }) the camera at the viewpoint (the horses of the boxes are off),
 //   pastureInfo(); debugState().pasture = { view, shown, horses }
 // Test hooks: debugState({ bounds }) (assets, camera, run, portion, horses, boxes).
 // Decoration and textures (STA-025a/b): decor-plan.js, `assets` ({ level, textures, failed }) and
@@ -1070,7 +1070,7 @@ export function createStableScene(
       lastRoster = rosterIn;
       // a horse that is on the pasture, or on its way through the paddock door, is not in its box (rule 43):
       // the box shows no horse but keeps its state (dirt, hay, water) and its name sign
-      const out = new Set([...pastureHorses.boxes(), ...passes.boxes()]);
+      const out = new Set([...pastureHorses.boxes(), ...passes.comingIn()]);
       const targets = rosterTargets(rosterIn).map((t, i) =>
         out.has(i + 1) ? { ...t, horse: null } : t,
       );
@@ -1173,7 +1173,12 @@ export function createStableScene(
      * shows no horse as long as the horse is out, whatever the roster says, and gets it back when it is not.
      */
     setPastureHorses(entries) {
-      pastureHorses.set(entries ?? [], { keep: passes.boxes() });
+      // a horse in a pass belongs to the pass (it goes out or comes in through its door): no copy of it here
+      const inPass = new Set(passes.boxes());
+      pastureHorses.set(
+        (entries ?? []).filter((e) => !inPass.has(e.box)),
+        { keep: inPass },
+      );
       refreshPasture();
       // the boxes of the horses that went out show no horse, those of the horses that came back do
       if (lastRoster) api.setRoster(lastRoster);
@@ -1203,7 +1208,13 @@ export function createStableScene(
      * there at once. `setPastureView(false)` only gives the horses of the boxes back: the camera goes on
      * with the next setFocus. Nothing happens during a run.
      */
-    setPastureView(on, { viewRect = null, immediate = false } = {}) {
+    setPastureView(on, { viewRect = null, immediate = false, veil = false } = {}) {
+      if (on && veil && !reducedMotion() && !walkRunning()) {
+        // the cut from the paddock door to the pasture view: the picture closes, the camera is there at the
+        // middle of the blink, the picture opens (no glide through the wall)
+        blink = { t: 0, onMid: () => api.setPastureView(true, { viewRect, immediate: true }) };
+        return;
+      }
       if (!on) {
         pastureView = false;
         horses.setSuppressed(false);
@@ -1436,6 +1447,11 @@ export function createStableScene(
       if (blink) {
         blink.t += step;
         const u = blink.t / BLINK_S;
+        if (u >= 0.5 && blink.onMid) {
+          const onMid = blink.onMid;
+          blink.onMid = null;
+          onMid();
+        }
         if (u >= 1) {
           blink = null;
           setVeil(0);
