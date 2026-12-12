@@ -15,6 +15,12 @@
 //                                     (x, z: the BODY CENTRE, see grazing-logic.js; the object origin of the horse
 //                                     is GRAZING.bodyOffset ahead of it); activity is 'graze' | 'look' | 'turn' |
 //                                     'walk' | 'drink' ('drink': the head at the trough, the horse stands at its place)
+//     .addAt(pose, size, walkTo)      a horse that comes through the paddock door (STA-033b): it stands at `pose` (body
+//                                     centre { x, z, heading }) and walks on to `walkTo` { x, z } when given; always added
+//     .call(agent, point)             the horse walks to `point` at TUNING.stable.pasture.callSpeedMps (STA-033b: it is
+//                                     called to its door); it gives up a place at the trough; `.called(agent)` tells
+//                                     when it has arrived (then it stands still until it is removed)
+//     .jump(agent, point)             the horse is at `point` at once (the veil of a long way), standing
 //     .step(dt)                       advances all horses (dt is cut to 0.1 s)
 //
 // A horse drinks at the place at the west end of the trough, one horse at a time, always facing west (the
@@ -49,6 +55,13 @@ const GRAZING_TUNED = Object.freeze({
   stepDistance: P.stepM,
   walkSpeed: P.walkSpeedMps,
   arrive: P.arriveM,
+});
+
+/** The tuning of a horse that is called: the pace of the lead, every look and graze given up. */
+const CALL_TUNED = Object.freeze({
+  ...GRAZING_TUNED,
+  walkSpeed: P.callSpeedMps,
+  lookThenMove: 0,
 });
 
 // --- the area ---------------------------------------------------------------------------------------
@@ -187,7 +200,7 @@ function createAgent({ spawn, size, rng }) {
   const agent = {
     size,
     g,
-    task: null, // { phase: 'approach' | 'settle' | 'drink' | 'leave', spot, route, timer }
+    task: null, // { phase: 'approach' | 'settle' | 'drink' | 'leave' | 'call' | 'called', spot, route, timer }
     stalledS: 0,
     get x() {
       return g.x;
@@ -363,10 +376,43 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     if (task && wasWalking && g.state === GRAZER_STATES.graze) reached(a);
   }
 
+  /** A called horse walks to its point (the way is not checked against the fence), then stands. */
+  function calling(a, dt) {
+    const g = a.g;
+    const task = a.task;
+    if (task.phase === 'called') {
+      g.speed = 0;
+      g.turnRate = 0;
+      g.graze = 0;
+      smoothTo(g.headDown, 0, GRAZING.headOmega, dt);
+      return;
+    }
+    const before = { x: g.x, z: g.z, heading: g.heading };
+    const wasWalking = g.state === GRAZER_STATES.walk;
+    stepGrazer(g, dt, area, grazers, rng, CALL_TUNED);
+    if (!allowed(a, before)) {
+      g.x = before.x;
+      g.z = before.z;
+      g.heading = before.heading;
+      g.speed = 0;
+      a.stalledS += dt;
+      return;
+    }
+    a.stalledS = 0;
+    if (wasWalking && g.state === GRAZER_STATES.graze) {
+      task.phase = 'called';
+      g.target = null;
+    } else if (g.state === GRAZER_STATES.graze) {
+      // a grazer that stopped for another reason is sent on again
+      aim(a, task.route[0]);
+    }
+  }
+
   function advance(a, dt) {
     const phase = a.task?.phase;
     const spot = a.task?.spot;
-    if (phase === 'settle') settle(a, dt);
+    if (phase === 'call' || phase === 'called') calling(a, dt);
+    else if (phase === 'settle') settle(a, dt);
     else if (phase === 'drink') drinking(a, dt);
     else move(a, dt);
     // the place at the trough is given back when the horse has gone a few metres
@@ -401,6 +447,36 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
       agents.push(agent);
       grazers.push(agent.g);
       return agent;
+    },
+    /** A horse comes through a paddock door: at `pose`, then on to `walkTo` (STA-033b). */
+    addAt(pose, size = 'horse', walkTo = null) {
+      const agent = createAgent({ spawn: pose, size: size === 'pony' ? 'pony' : 'horse', rng });
+      agents.push(agent);
+      grazers.push(agent.g);
+      if (walkTo) aim(agent, walkTo, true);
+      return agent;
+    },
+    /** The horse is called to `point` (a body centre); it walks there at the call pace. */
+    call(agent, point) {
+      release(agent);
+      agent.task = { phase: 'call', spot: null, route: [{ x: point.x, z: point.z }], timer: 0 };
+      agent.stalledS = 0;
+      aim(agent, point);
+    },
+    /** Whether a called horse has arrived. */
+    called: (agent) => agent.task?.phase === 'called',
+    /** The horse is at `point` at once and stands (the veil of a long way). */
+    jump(agent, point) {
+      release(agent);
+      const g = agent.g;
+      g.x = point.x;
+      g.z = point.z;
+      g.heading = point.heading ?? g.heading;
+      g.speed = 0;
+      g.turnRate = 0;
+      g.target = null;
+      g.state = GRAZER_STATES.graze;
+      agent.task = { phase: 'called', spot: null, route: [], timer: 0 };
     },
     /** A horse leaves the pasture (it gives back its place at the trough). */
     remove(agent) {

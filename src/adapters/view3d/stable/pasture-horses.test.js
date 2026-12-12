@@ -396,3 +396,55 @@ describe('the horses that are drawn from the yard (STA-033a)', () => {
     pasture.dispose();
   });
 });
+
+describe('the horses at the paddock doors (STA-033b)', () => {
+  it('keeps the horses of `keep` when they are not listed', () => {
+    const pasture = createPastureHorses({ level: 'low' });
+    pasture.set([entry(2), entry(5)]);
+    pasture.set([entry(2)], { keep: [5] });
+    expect(pasture.boxes()).toEqual([2, 5]);
+    pasture.set([], { keep: [] });
+    expect(pasture.boxes()).toEqual([]);
+    pasture.dispose();
+  });
+
+  it('puts a horse that comes out of a door at its pose, once per box, and gives it back with its look', () => {
+    const pasture = createPastureHorses({ level: 'low' });
+    const pose = { x: 1.75, z: -5.9, heading: Math.PI };
+    expect(pasture.putAt(entry(1, { blanket: true }), pose, { x: 1.75, z: -9 })).toBe(true);
+    expect(pasture.putAt(entry(1), pose)).toBe(false);
+    const o = pasture.horse(1).object;
+    expect([o.position.x, o.position.z]).toEqual([
+      expect.closeTo(1.75, 9),
+      expect.closeTo(-5.9, 9),
+    ]);
+    expect(pasture.look(1)).toEqual({
+      appearance: { size: 'horse', coat: 'bay', marking: 'star' },
+      blanket: true,
+    });
+    run(pasture, 5, { x: 0, z: 0 });
+    expect(pasture.agent(1).z).toBeLessThan(-6.5);
+    const taken = pasture.take(1);
+    expect(taken.blanket).toBe(true);
+    expect(taken.appearance.coat).toBe('bay');
+    expect(pasture.boxes()).toEqual([]);
+    expect(pasture.take(1)).toBeNull();
+    expect(pasture.group.children).toHaveLength(0);
+    pasture.dispose();
+  });
+
+  it('calls a horse to a point, then it stands, and jumps it there at once', () => {
+    const pasture = createPastureHorses({ level: 'low' });
+    pasture.set([entry(4)]);
+    const point = { x: 12, z: -6.6, heading: 0 };
+    pasture.call(4, point);
+    expect(pasture.called(4)).toBe(false);
+    for (let i = 0; i < 1200 && !pasture.called(4); i += 1) pasture.update(0.1, { x: 0, z: 0 });
+    expect(pasture.called(4)).toBe(true);
+    pasture.set([entry(6)], { keep: [4] });
+    pasture.jump(6, point);
+    expect([pasture.agent(6).x, pasture.agent(6).z]).toEqual([12, -6.6]);
+    expect(pasture.called(6)).toBe(true);
+    pasture.dispose();
+  });
+});

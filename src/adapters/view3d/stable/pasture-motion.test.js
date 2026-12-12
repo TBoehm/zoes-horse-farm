@@ -279,3 +279,57 @@ describe('the herd', () => {
     );
   });
 });
+
+describe('the horses at the paddock doors (STA-033b, rules 42 and 43)', () => {
+  const DOOR = { x: 1.75, z: -6.6, heading: 0 };
+
+  it('puts a horse that comes through a door at its pose and lets it walk on', () => {
+    const herd = createHerd({ count: 0, rng: createRng(5) });
+    const agent = herd.addAt({ x: 1.75, z: -6.0, heading: Math.PI }, 'pony', { x: 1.75, z: -9 });
+    expect(agent.size).toBe('pony');
+    expect([agent.x, agent.z]).toEqual([1.75, -6.0]);
+    for (let t = 0; t < 12; t += 0.1) herd.step(0.1);
+    expect(agent.z).toBeLessThan(-8);
+    expect(herd.agents).toHaveLength(1);
+  });
+
+  it('calls a horse to its door at the pace of the lead and keeps it standing there', () => {
+    const herd = createHerd({ count: 1, rng: createRng(8) });
+    const agent = herd.agents[0];
+    herd.call(agent, DOOR);
+    expect(herd.called(agent)).toBe(false);
+    let fastest = 0;
+    let t = 0;
+    while (!herd.called(agent) && t < 120) {
+      herd.step(0.1);
+      fastest = Math.max(fastest, agent.speed);
+      t += 0.1;
+    }
+    expect(herd.called(agent)).toBe(true);
+    expect(fastest).toBeLessThanOrEqual(P.callSpeedMps + 1e-6);
+    expect(Math.hypot(agent.x - DOOR.x, agent.z - DOOR.z)).toBeLessThan(P.arriveM + 0.05);
+    const at = { x: agent.x, z: agent.z };
+    for (let i = 0; i < 100; i += 1) herd.step(0.1);
+    expect([agent.x, agent.z]).toEqual([at.x, at.z]);
+    expect(agent.speed).toBe(0);
+  });
+
+  it('gives back the place at the trough when a horse is called', () => {
+    const herd = createHerd({ count: 2, rng: createRng(3) });
+    // a horse on its way to the trough is called: the other one may take the place
+    for (let i = 0; i < 4000 && !herd.agents.some((a) => a.task); i += 1) herd.step(0.1);
+    const drinker = herd.agents.find((a) => a.task);
+    expect(drinker).toBeTruthy();
+    herd.call(drinker, DOOR);
+    expect(drinker.task.phase).toBe('call');
+    expect(drinker.activity).not.toBe('drink');
+  });
+
+  it('puts a horse at a point at once and standing (the veil of a long way)', () => {
+    const herd = createHerd({ count: 1, rng: createRng(8) });
+    const agent = herd.agents[0];
+    herd.jump(agent, DOOR);
+    expect([agent.x, agent.z, agent.speed]).toEqual([DOOR.x, DOOR.z, 0]);
+    expect(herd.called(agent)).toBe(true);
+  });
+});
