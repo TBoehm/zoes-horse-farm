@@ -9,6 +9,7 @@ import { getSections } from '../../../application/save-schema.js';
 import '../../../application/settings-schema.js';
 import { sanitizeStable } from '../../../application/stable-schema.js';
 import { createSettingsService } from '../../../application/settings-service.js';
+import { createRidingUnit } from '../../../application/riding-unit.js';
 import { registerAllStrings } from '../i18n/index.js';
 import { setLang, t } from '../i18n.js';
 
@@ -98,7 +99,7 @@ function fakeEngine() {
   };
 }
 
-function setup({ params = {}, stable, settings = {}, touch = false } = {}) {
+function setup({ params = {}, stable, settings = {}, touch = false, boosted = false } = {}) {
   const store = fakeStore({
     settings: { ...settingsDefaults(), ...settings },
     stable: stable ? sanitizeStable(stable) : undefined,
@@ -115,7 +116,16 @@ function setup({ params = {}, stable, settings = {}, touch = false } = {}) {
   };
   const engine = fakeEngine();
   const sfx = { startSignal: vi.fn(), finishSignal: vi.fn(), hoof: vi.fn() };
-  const ridingUnit = { addRidingTime: vi.fn(), courseFinished: vi.fn() };
+  // `boosted`: the real riding unit on a horse that has concentrate feed (R47)
+  const ridingUnit = boosted
+    ? createRidingUnit({ store })
+    : {
+        addRidingTime: vi.fn(),
+        courseFinished: vi.fn(),
+        start: vi.fn(),
+        boosted: false,
+        takeAnnouncement: vi.fn(() => false),
+      };
   const inputMode = { touch, onChange: vi.fn(() => () => {}) };
   const ctx = {
     t,
@@ -564,5 +574,81 @@ describe('course ride: leaving and commands of the session', () => {
     injected.push({ type: 'endGallop' });
     r.engine.frames(6);
     expect(r.horse().gallop).toBe(false);
+  });
+});
+
+describe('concentrate feed on the ride screen (R47)', () => {
+  const COURSE = { mode: 'course', courseId: 1 };
+  const BOOSTED = { horses: { 1: { name: 'Blitz', boost: true } }, nameAnswered: true };
+  const chip = (r) => r.screen.el.querySelector('[data-hud="boost"]');
+  const toasts = (r) => [...r.app.layers.overlay.querySelectorAll('[data-toast="boost"]')];
+
+  it('shows the symbol with the horse name in the display, in free mode and in a course', () => {
+    for (const params of [{}, COURSE]) {
+      const r = ride({ params, stable: BOOSTED, boosted: true });
+      expect(chip(r).hidden).toBe(false);
+      expect(chip(r).textContent).toBe('Blitz');
+      expect(chip(r).querySelector('[role="img"]').getAttribute('aria-label')).toBe(
+        'Concentrate feed',
+      );
+      expect(r.screen.el.querySelector('.ride-hud').contains(chip(r))).toBe(true);
+    }
+  });
+
+  it('the name follows the language, also for the default name', () => {
+    const r = ride({ stable: { horses: { 1: { boost: true } } }, boosted: true });
+    expect(chip(r).textContent).toBe('Flash');
+    setLang('de');
+    expect(chip(r).textContent).toBe('Blitz');
+    expect(chip(r).querySelector('[role="img"]').getAttribute('aria-label')).toBe('Kraftfutter');
+  });
+
+  it('shows no symbol and no hint without concentrate feed', () => {
+    const r = ride({ stable: { horses: { 1: { name: 'Blitz' } } } });
+    expect(chip(r).hidden).toBe(true);
+    expect(toasts(r)).toHaveLength(0);
+  });
+
+  it('announces "<Name> is full of energy today!" once when the arena is entered', () => {
+    const r = ride({ stable: BOOSTED, boosted: true });
+    expect(toasts(r)).toHaveLength(1);
+    expect(toasts(r)[0].textContent).toBe('Blitz is full of energy today!');
+    r.engine.frames(30);
+    expect(toasts(r)).toHaveLength(1);
+    expect(r.app.go).not.toHaveBeenCalled();
+  });
+
+  it('announces in the language of the moment', () => {
+    setLang('de');
+    const r = ride({ stable: BOOSTED, boosted: true });
+    expect(toasts(r)[0].textContent).toBe('Blitz ist heute voller Schwung!');
+  });
+
+  it('does not announce again for "again" or "next course" of the same unit, but keeps the symbol', () => {
+    const first = ride({ params: COURSE, stable: BOOSTED, boosted: true });
+    const unit = first.ctx.services.ridingUnit;
+    first.screen.destroy();
+    first.app.layers.overlay.replaceChildren();
+    // a new ride screen of the same running unit
+    const again = createRideScreen(
+      { ...first.ctx, services: { ...first.ctx.services, ridingUnit: unit } },
+      COURSE,
+      { rng: seededRng(1) },
+    );
+    live.push({ screen: again });
+    expect(first.app.layers.overlay.querySelectorAll('[data-toast="boost"]')).toHaveLength(0);
+    expect(again.el.querySelector('[data-hud="boost"]').hidden).toBe(false);
+  });
+
+  it('a pause does not remove the symbol and the horse looks as without (only the speeds differ)', () => {
+    const r = ride({ stable: BOOSTED, boosted: true });
+    expect(r.engine.horse.setAppearance).toHaveBeenCalledWith(
+      expect.objectContaining({ coat: 'bay', marking: 'star', size: 'horse' }),
+    );
+    expect(Object.keys(r.engine.horse.setAppearance.mock.calls[0][0]).sort()).toEqual([
+      'coat',
+      'marking',
+      'size',
+    ]);
   });
 });

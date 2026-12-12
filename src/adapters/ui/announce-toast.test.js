@@ -4,6 +4,7 @@ import {
   newHorseIcon,
   setToastArea,
   showAnnounceToast,
+  showBoostToast,
   showNewHorseToast,
   stackOffsets,
   toastGap,
@@ -160,5 +161,22 @@ describe('announce toast (DOM)', () => {
     vi.advanceTimersByTime(2900);
     expect(first.classList.contains('is-leaving')).toBe(true);
     expect(second.style.getPropertyValue('--toast-bottom')).toBe(before);
+  });
+});
+
+describe('boost toast (R47)', () => {
+  beforeEach(() => setLang('en'));
+
+  it('says that the horse is full of energy, with its name, and carries the symbol', () => {
+    const layer = document.createElement('div');
+    document.body.append(layer);
+    const el = showBoostToast(layer, 'Blitz');
+    expect(el.dataset.toast).toBe('boost');
+    expect(el.textContent).toBe('Blitz is full of energy today!');
+    expect(el.getAttribute('role')).toBe('status');
+    expect(el.querySelector('.boost-icon svg')).not.toBeNull();
+    setLang('de');
+    expect(showBoostToast(layer, 'Blitz').textContent).toBe('Blitz ist heute voller Schwung!');
+    layer.remove();
   });
 });

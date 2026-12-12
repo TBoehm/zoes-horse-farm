@@ -404,3 +404,27 @@ describe('what the stable does not show (STA-024 N1, N3, N4)', () => {
     }
   });
 });
+
+describe('concentrate feed texts (STA-032a)', () => {
+  it('has the hint, the label and the results line in German and English', () => {
+    expect(strings.de['boost.announce']).toBe('{name} ist heute voller Schwung!');
+    expect(strings.en['boost.announce']).toBe('{name} is full of energy today!');
+    expect(strings.de['results.boosted']).toBe('mit Kraftfutter');
+    expect(strings.en['results.boosted']).toBe('with concentrate feed');
+    expect(strings.de['boost.label']).toBe('Kraftfutter');
+    expect(strings.en['boost.label']).toBe('Concentrate feed');
+  });
+
+  it('is friendly: never "only with", never reproachful (R48)', () => {
+    for (const lang of ['de', 'en']) {
+      for (const key of ['boost.announce', 'boost.label', 'results.boosted']) {
+        expect(strings[lang][key], `${lang} ${key}`).not.toMatch(
+          /nur mit|only with|cheat|schummel/i,
+        );
+      }
+    }
+    expect(strings.de['boost.announce'].endsWith('!')).toBe(true);
+    expect(strings.de['results.boosted']).not.toContain('!');
+    expect(strings.en['results.boosted']).not.toContain('!');
+  });
+});

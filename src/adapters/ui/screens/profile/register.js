@@ -5,6 +5,7 @@ import { registerSettingsSection } from '../../settings-screen.js';
 import { createBadgesScreen } from './badges-screen.js';
 import { createNamePromptScreen } from './name-prompt.js';
 import { renderResetSection } from './reset-section.js';
+import { boostIcon } from '../../boost-icon.js';
 import { displayName } from '../../../../application/horse-service.js';
 import { selectedHorse } from '../../../../application/stable-service.js';
 
@@ -19,11 +20,13 @@ export function registerProfile(app) {
   });
   registerMenuHeader(({ h, t, store }) => {
     const selected = selectedHorse(store);
-    return h(
-      'p',
-      { class: 'menu-greeting', dataset: { field: 'greeting' } },
-      t('menu.greeting', { name: displayName(selected, t(selected.nameKey)) }),
-    );
+    const text = t('menu.greeting', { name: displayName(selected, t(selected.nameKey)) });
+    // an unused concentrate feed (R46): the symbol next to the name, so Zoe sees it before riding
+    if (!selected.boost)
+      return h('p', { class: 'menu-greeting', dataset: { field: 'greeting' } }, text);
+    const icon = boostIcon(h, t('boost.label'));
+    icon.dataset.field = 'boost';
+    return h('p', { class: 'menu-greeting', dataset: { field: 'greeting' } }, text, icon);
   });
   registerSettingsSection({ id: 'reset', order: 90, render: renderResetSection });
 }

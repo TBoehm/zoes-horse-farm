@@ -107,6 +107,11 @@ export default {
     'pause.toStable': 'Zum Stall',
     'courses.bestHorse': 'mit {name}',
 
+    // STA-032a: concentrate feed (R46 to R48)
+    'boost.announce': '{name} ist heute voller Schwung!',
+    'boost.label': 'Kraftfutter',
+    'results.boosted': 'mit Kraftfutter',
+
     // STA-022a: move-in without animation
 
     // STA-022b: move-in animation, announcement
@@ -252,6 +257,11 @@ export default {
     'results.toStable': 'To stable',
     'pause.toStable': 'To stable',
     'courses.bestHorse': 'with {name}',
+
+    // STA-032a: concentrate feed (R46 to R48)
+    'boost.announce': '{name} is full of energy today!',
+    'boost.label': 'Concentrate feed',
+    'results.boosted': 'with concentrate feed',
 
     // STA-022a: move-in without animation
 

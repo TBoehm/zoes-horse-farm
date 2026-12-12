@@ -747,6 +747,92 @@ test.describe('"To stable" from the riding ground', () => {
   );
 });
 
+test.describe('concentrate feed (STA-032a)', () => {
+  // Why not a unit test: the real layout of the symbol and the hint over the live picture (nothing
+  // covered, everything inside the window), and the real save in the browser across a reload (the
+  // portion is gone, the mark of the best result stays). The rules, texts, the values, the use of
+  // the portion and the state of the store: riding-unit.test.js, ride-session.test.js,
+  // boost-tuning.test.js, ride-screen.test.js, greeting.test.js, courses/screens.test.js.
+  const boostedSave = () =>
+    rideSave({
+      extra: {
+        progress: {
+          unlocked: 1,
+          courses: { 1: { faults: 0, timeCs: 5000, stars: 3, horseBox: 1, boosted: true } },
+        },
+      },
+    });
+  const inside = (r) =>
+    r.x >= 0 && r.y >= 0 && r.x + r.width <= 640 && r.y + r.height <= 400 && r.width > 0;
+  const rectOf = (page, selector) =>
+    page.locator(selector).evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+
+  test('the symbol and the hint are in the window, the portion is used up and stays so after a reload', async ({
+    page,
+    browserName,
+  }) => {
+    test.setTimeout(150_000);
+    const watch = watchPage(page);
+    const save = boostedSave();
+    save.stable.horses[1].boost = true;
+    await openGameMenu(page, test, browserName, { save });
+    // the main menu: the symbol next to the name, away from the entries
+    const symbol = await rectOf(page, '[data-field="greeting"] [data-field="boost"]');
+    expect(inside(symbol)).toBe(true);
+    for (const entry of await page.locator('[data-entry]').all()) {
+      const r = await entry.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x, y, width, height };
+      });
+      expect(overlaps(symbol, r)).toBe(false);
+    }
+    // riding from the menu: the portion is used up at the start, the hint and the symbol show
+    await startFreeRide(page);
+    expect(await page.evaluate(() => window.__zhfTest.ridingUnit().boosted)).toBe(true);
+    expect((await storeSection(page, 'stable')).horses[1].boost).toBe(false);
+    const toast = page.locator('[data-toast="boost"]');
+    await expect(toast).toBeVisible();
+    await expect(toast).toHaveText('Blitz is full of energy today!');
+    expect(inside(await rectOf(page, '[data-toast="boost"]'))).toBe(true);
+    const chip = await rectOf(page, '[data-hud="boost"]');
+    expect(inside(chip)).toBe(true);
+    // the display of the ride shows nothing else in its place: the hint and the chip do not meet
+    expect(overlaps(chip, await rectOf(page, '.ride-hint'))).toBe(false);
+    // closing the app in the unit: used up after the reload, and no symbol in the menu
+    await page.reload();
+    await page.locator('[data-screen="menu"]').waitFor();
+    expect((await storeSection(page, 'stable')).horses[1].boost).toBe(false);
+    await expect(page.locator('[data-field="boost"]')).toHaveCount(0);
+    // the course selection after the reload: the mark of the best result next to the horse's name
+    await page.locator('[data-entry="courses"]').click();
+    const mark = await rectOf(page, '[data-course="1"] [data-best-horse] [role="img"]');
+    const card = await rectOf(page, '[data-course="1"]');
+    expect(mark.x).toBeGreaterThanOrEqual(card.x);
+    expect(mark.x + mark.width).toBeLessThanOrEqual(card.x + card.width);
+    expect(mark.y + mark.height).toBeLessThanOrEqual(card.y + card.height);
+    // the results screen: the line is inside, and so is every button
+    await page.evaluate((params) => window.__zhfTest.go('results', params), {
+      ...RESULT,
+      horseBox: 1,
+      boosted: true,
+    });
+    await expect(page.locator('[data-result="boosted"]')).toBeVisible();
+    const buttons = await page.locator('.panel-results [data-action]').all();
+    for (const button of buttons) {
+      const r = await button.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x, y, width, height };
+      });
+      expect(inside(r)).toBe(true);
+    }
+    expect(inside(await rectOf(page, '[data-result="boosted"]'))).toBe(true);
+    expect(watch.errors).toEqual([]);
+  });
+});
+
 test.describe('the choice on tablets', () => {
   // Why not a unit test: real CSS layout at tablet sizes in both languages (clipping, size, square).
   test('1024 x 768 and 1280 x 800, English and German: two square buttons with the whole label', async ({

@@ -140,6 +140,24 @@
   color: var(--c-ink-soft);
 }
 
+.results-boost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.results-boost .boost-icon,
+.course-card .boost-icon {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+}
+
+.course-card .boost-icon {
+  margin-left: 4px;
+}
+
 .new-best {
   margin: 8px auto;
   display: inline-block;

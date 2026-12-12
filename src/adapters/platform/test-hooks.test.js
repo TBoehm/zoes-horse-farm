@@ -465,6 +465,22 @@ describe('snapshotStable (STA-016a)', () => {
     ...over,
   });
 
+  it('names the unused concentrate feed of every horse (STA-032a, R47)', () => {
+    const snap = snapshotStable(
+      info({
+        boxes: [
+          { box: 1, condition: null, horse: { size: 'horse', open: [], boost: true } },
+          { box: 2, condition: null, horse: { size: 'pony', open: [] } },
+        ],
+        names: ['Bella', 'Sunny'],
+        shown: [[], []],
+        fronts: [1, 0],
+      }),
+      debug({ boxes: { 1: { state: 'clean', hay: 1, water: 1 } } }),
+    );
+    expect(snap.horses.map((h) => h.boost)).toEqual([true, false]);
+  });
+
   it('reports the mode and the gear of the ride preparation (STA-030), copied', () => {
     const tack = { halter: true, saddle: false };
     const snap = snapshotStable(
@@ -497,6 +513,7 @@ describe('snapshotStable (STA-016a)', () => {
         size: 'pony',
         open: ['hunger'],
         shown: [],
+        boost: false,
         saddled: false,
         blanketVisible: false,
         wet: false,
@@ -707,5 +724,34 @@ describe('setLanguage hook (STA-016a)', () => {
     expect(seen).toEqual([other]);
     off();
     target.__zhfTest.setLanguage(before);
+  });
+});
+
+describe('the riding unit hook (STA-008, STA-032a)', () => {
+  const hooks = (ridingUnit) => {
+    const target = {};
+    installTestHooks({
+      app: fakeApp({ ridingUnit }),
+      store: { get: () => ({}) },
+      inputMode: { touch: false },
+      target,
+      search: '?testhooks',
+    });
+    return target.__zhfTest;
+  };
+
+  it('names whether the running unit has concentrate feed', () => {
+    const unit = { active: true, box: 2, ridingTimeS: 3, boosted: true };
+    expect(hooks(unit).ridingUnit()).toEqual({
+      active: true,
+      box: 2,
+      ridingTimeS: 3,
+      boosted: true,
+    });
+    expect(hooks({ ...unit, boosted: false }).ridingUnit().boosted).toBe(false);
+  });
+
+  it('is null without a riding unit', () => {
+    expect(hooks(undefined).ridingUnit()).toBeNull();
   });
 });
