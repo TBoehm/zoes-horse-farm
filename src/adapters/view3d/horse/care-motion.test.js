@@ -258,6 +258,35 @@ describe.each(SIZES)('pointing, eating and drinking (%s)', (size) => {
     return p;
   };
 
+  // STA-032b: the feeding place starts one round of eating at once and it lasts as long as it is asked
+  it('eats from the hay point for the asked time: down at once, chewing, up again (eatFor)', () => {
+    const th = makeStableHorse({ size, seed: 9 });
+    th.horse.setCare({ head: null, eating: true });
+    simulate(th, 1);
+    const stand = mouthLocal(th).clone();
+    expect(th.horse.eatFor(6)).toBe(6);
+    const reach = (p) => dist(p, T.hay);
+    const near = [];
+    simulate(th, 7, (i) => {
+      if (i % 6 === 0) near.push(reach(mouthLocal(th)) <= 0.12);
+    });
+    const at = (s) => near[Math.round((s * 60) / 6)];
+    // in the second second the muzzle is at the hay already, and still in the fifth
+    expect(at(2.5)).toBe(true);
+    expect(at(4.5)).toBe(true);
+    // before the end it is up again, near where it stood
+    expect(mouthLocal(th).distanceTo(stand)).toBeLessThan(0.25);
+    th.horse.dispose();
+  });
+
+  it('eatFor does nothing for a time that is none', () => {
+    const th = makeStableHorse({ size, seed: 9 });
+    th.horse.setCare({ eating: true });
+    expect(th.horse.eatFor(0)).toBe(0);
+    expect(th.horse.eatFor(Number.NaN)).toBe(0);
+    th.horse.dispose();
+  });
+
   it('puts the muzzle on the points of the manger and the trough (A5)', () => {
     expect(dist(settled({ head: 'manger' }), T.mangerLook)).toBeLessThanOrEqual(0.08);
     expect(dist(settled({ head: 'trough' }), T.troughLook)).toBeLessThanOrEqual(0.08);
