@@ -424,7 +424,9 @@ test.describe('feeding on a phone (568 x 320)', () => {
     await openClose(page);
     const check = async (label) => {
       const s = await snap(page);
-      expect(s.buttons.map((b) => b.id).sort(), label).toEqual([...ITEMS, 'back'].sort());
+      expect(s.buttons.map((b) => b.id).sort(), label).toEqual(
+        [...ITEMS, 'feedStand', 'back'].sort(),
+      );
       for (const b of s.buttons) {
         const { x, y, width, height } = b.rect;
         expect(x >= 0 && y >= 0 && x + width <= 568 && y + height <= 320, `${label}: ${b.id}`).toBe(
