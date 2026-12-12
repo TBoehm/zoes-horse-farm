@@ -87,12 +87,18 @@ export function bestHorseBox(entry) {
   return isBox(entry?.horseBox) ? entry.horseBox : 1;
 }
 
+/** Whether the best result of a course entry was ridden with concentrate feed (R48); no field = no. */
+export function bestBoosted(entry) {
+  return entry?.boosted === true;
+}
+
 /**
  * Applies a FINISHED ride (never pass aborted rides, rule 40). `horseBox`: box of the horse that
- * rode it; it is stored only with a new best result (stable concept R31).
+ * rode it, `boosted`: whether it had concentrate feed (R47); both are stored only with a new best
+ * result (stable concept R31, R48), a result without concentrate feed carries no mark.
  * @returns {{ progress: object, isNewBest: boolean, unlockedCourse: number|null }}
  */
-export function applyFinishedRide(progress, result, { horseBox } = {}) {
+export function applyFinishedRide(progress, result, { horseBox, boosted } = {}) {
   const key = String(result.courseId);
   const courseId = Number(result.courseId);
   if (!Number.isInteger(courseId) || courseId < 1 || courseId > COURSE_COUNT) {
@@ -103,8 +109,16 @@ export function applyFinishedRide(progress, result, { horseBox } = {}) {
   const previous = progress.courses?.[key];
   const isNewBest = isBetterResult(candidate, previous);
   const best = isNewBest
-    ? { ...candidate, horseBox: isBox(horseBox) ? horseBox : 1 }
+    ? {
+        ...candidate,
+        horseBox: isBox(horseBox) ? horseBox : 1,
+        ...(boosted === true && { boosted }),
+      }
     : { faults: previous.faults, timeCs: previous.timeCs };
+  // the mark belongs to the best result: a new best brings its own (none = without), a worse ride
+  // keeps the old one
+  const entry = { ...previous, ...best, stars: Math.max(previous?.stars ?? 0, stars) };
+  if (isNewBest && best.boosted !== true) delete entry.boosted;
 
   const next = Math.min(COURSE_COUNT, courseId + 1);
   const unlockedCourse = next > progress.unlocked ? next : null;
@@ -115,7 +129,7 @@ export function applyFinishedRide(progress, result, { horseBox } = {}) {
       unlocked: unlockedCourse ?? progress.unlocked,
       courses: {
         ...progress.courses,
-        [key]: { ...previous, ...best, stars: Math.max(previous?.stars ?? 0, stars) },
+        [key]: entry,
       },
       finishedRides: progress.finishedRides + 1,
     },

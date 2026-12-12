@@ -78,6 +78,7 @@ describe('createStartHorse', () => {
     extrasGiven: 0,
     boxState: 'clean',
     blanket: false,
+    boost: false,
   };
 
   it('creates the default start horse without a source', () => {
@@ -127,6 +128,7 @@ describe('createMoveInHorse', () => {
         extrasGiven: 0,
         boxState: 'clean',
         blanket: false,
+        boost: false,
       });
       expect(horse).not.toHaveProperty('nameKey');
     }
@@ -163,9 +165,9 @@ describe('openNeeds / hasOpenNeeds', () => {
     expect(openNeeds(horse({ ...calmNeeds, grooming: freshGrooming() }))).toEqual(['grooming']);
   });
 
-  it('never counts box state, extras or blanket', () => {
+  it('never counts box state, extras, blanket or concentrate feed', () => {
     for (const boxState of ['dirty', 'mucked', 'clean']) {
-      const h = horse(calmNeeds, { boxState, extrasGiven: 3, blanket: true });
+      const h = horse(calmNeeds, { boxState, extrasGiven: 3, blanket: true, boost: true });
       expect(openNeeds(h)).toEqual([]);
       expect(hasOpenNeeds(h)).toBe(false);
     }
@@ -183,6 +185,7 @@ describe('sanitizeHorse', () => {
     extrasGiven: 2,
     boxState: 'mucked',
     blanket: true,
+    boost: true,
   };
 
   it('returns a valid horse unchanged in content, as a new object', () => {
@@ -216,13 +219,35 @@ describe('sanitizeHorse', () => {
 
   it('falls back per field to the defaults of the box', () => {
     const out = sanitizeHorse(
-      { name: '', size: 'cow', coat: 'blue', marking: 'x', boxState: 'wet', blanket: 'yes' },
+      {
+        name: '',
+        size: 'cow',
+        coat: 'blue',
+        marking: 'x',
+        boxState: 'wet',
+        blanket: 'yes',
+        boost: 'yes',
+      },
       2,
     );
     expect(out).toEqual({ ...createMoveInHorse(2), name: null });
     expect(out.size).toBe(box2.size);
     expect(out.coat).toBe(box2.coat);
     expect(out.marking).toBe(box2.marking);
+  });
+
+  it('keeps the concentrate feed only as the boolean true; everything else is none (R47)', () => {
+    expect(sanitizeHorse({ boost: true }, 1).boost).toBe(true);
+    expect(sanitizeHorse({ boost: false }, 1).boost).toBe(false);
+    for (const boost of [undefined, null, 1, 'true', {}, []]) {
+      expect(sanitizeHorse({ boost }, 1).boost).toBe(false);
+    }
+    expect(sanitizeHorse({}, 3).boost).toBe(false);
+  });
+
+  it('a start horse with a source, a new horse and a move-in horse have no concentrate feed (R3, R27)', () => {
+    expect(createStartHorse({ name: 'Bella', boost: true }).boost).toBe(false);
+    for (const { box } of BOXES) expect(createMoveInHorse(box).boost).toBe(false);
   });
 
   it('keeps a readable name only when it is already clean', () => {

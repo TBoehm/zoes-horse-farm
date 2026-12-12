@@ -490,3 +490,34 @@ describe('A take-off nearby would still be clean (rule 23, SRT-018)', () => {
     expect(cleanAhead(v, at(d), 0.0001, TUNING)).toBe(true);
   });
 });
+
+describe('Target speed range scale (R47)', () => {
+  const scaled = (scale) => ({
+    ...TUNING,
+    jump: { ...TUNING.jump, speedBand: { ...TUNING.jump.speedBand, scale } },
+  });
+
+  it('a missing or 1 scale leaves the range and the self-jump minimum as they are', () => {
+    const { scale: _scale, ...without } = TUNING.jump.speedBand;
+    const bare = { ...TUNING, jump: { ...TUNING.jump, speedBand: without } };
+    for (const el of all) {
+      expect(speedBand(el, bare)).toEqual(speedBand(el, TUNING));
+      expect(speedBand(el, scaled(1))).toEqual(speedBand(el, TUNING));
+      expect(selfMinSpeed(el, bare)).toBe(selfMinSpeed(el, TUNING));
+    }
+  });
+
+  it('scales lower limit, upper limit and self-jump minimum of every element', () => {
+    const t = scaled(1.1);
+    for (const el of all) {
+      const plain = speedBand(el, TUNING);
+      expect(speedBand(el, t).min).toBeCloseTo(1.1 * plain.min, 9);
+      expect(selfMinSpeed(el, t)).toBeCloseTo(1.1 * selfMinSpeed(el, TUNING), 9);
+    }
+  });
+
+  it('the upper limit stays capped by canterMax', () => {
+    const t = { ...scaled(1.5), speeds: { ...TUNING.speeds, canterMax: 7 } };
+    for (const el of [vertical80, oxer85]) expect(speedBand(el, t).max).toBeLessThanOrEqual(7);
+  });
+});

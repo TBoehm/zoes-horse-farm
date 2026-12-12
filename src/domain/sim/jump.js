@@ -20,23 +20,29 @@ export function gaitAllows(element, gait) {
   return false;
 }
 
-/** Target speed range { min, max } of the safe core. */
+/**
+ * Target speed range { min, max } of the safe core. The whole range (also the self-jump minimum)
+ * grows with `jump.speedBand.scale` (1 = as is; concentrate feed raises it with the speeds, R47).
+ */
 export function speedBand(element, tuning) {
   const b = tuning.jump.speedBand;
+  const scale = b.scale ?? 1;
   const s = tuning.speeds;
-  if (element.kind === 'cross') return { min: b.crossMin, max: b.crossMax };
+  // the lower limit of the gaits and the cap (canterMax) are those of the plain tuning times scale
+  if (element.kind === 'cross') return { min: b.crossMin * scale, max: b.crossMax * scale };
   const min = Math.max(
-    s.canterMin,
-    b.base + b.perHeight * element.height + b.perSpread * (element.spread || 0),
+    s.canterMin * scale,
+    (b.base + b.perHeight * element.height + b.perSpread * (element.spread || 0)) * scale,
   );
-  return { min, max: Math.min(s.canterMax, min + b.width) };
+  return { min, max: Math.min(s.canterMax, min + b.width * scale) };
 }
 
 /** Minimum speed for a self jump at the last takeoff point (rule 20). */
 export function selfMinSpeed(element, tuning) {
   const b = tuning.jump.speedBand;
-  if (element.kind === 'cross') return b.crossSelfMin;
-  return speedBand(element, tuning).min - b.selfMargin;
+  const scale = b.scale ?? 1;
+  if (element.kind === 'cross') return b.crossSelfMin * scale;
+  return speedBand(element, tuning).min - b.selfMargin * scale;
 }
 
 /** Angle tolerance of the safe core (rad). */
