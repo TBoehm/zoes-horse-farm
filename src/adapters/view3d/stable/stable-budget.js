@@ -3,6 +3,7 @@
 // saddles and bridles count with their real numbers from there too. The fixed allowance of STA-012
 // (GEAR_ALLOWANCE) stays as the comparison value (`horseLoad(horses, { gear: 'allowance' })`).
 //
+//   PASTURE_YARD_ALLOWANCE[level]   triangles of the pasture horses from the yard
 //   LEAD_LOAD[level]        { triangles, drawCalls }: leader, halter and lead rope of a led run (STA-028)
 //   STABLE_LIMITS[level]    { triangles, drawCalls, staticTriangles, outdoorTriangles, pastureMeshTriangles,
 //                           pastureTriangles }: the stable and
@@ -25,15 +26,25 @@ const freeze = (value) => {
   return Object.freeze(value);
 };
 
+/**
+ * Triangles that the horses on the pasture may use in the picture from the yard (STA-033a, the camera
+ * outdoors): `pastureTriangles` minus the peak of the led round without them (stable, yard, pasture,
+ * the led horse with a blanket, leader, rope). The horses that the camera sees are drawn the nearest
+ * first as long as they fit (pasture-horses.js `cull`); the pasture view has all eight.
+ */
+export const PASTURE_YARD_ALLOWANCE = freeze({ low: 26900, medium: 20800, high: 94000 });
+
 export const STABLE_LIMITS = freeze({
   // the limits of the whole plan STA-025a + STA-025b (textures, then furnishing and light)
   // STA-033a (decision of the user 2026-12-12): `triangles` of low and medium raised for the pasture mesh
-  // (STA-028 and the pasture are in the picture of the led run)
+  // (STA-028 and the pasture are in the picture of the led run); the picture with horses on the pasture
+  // has `pastureTriangles` instead (below), also from the yard
   // `outdoorTriangles`: the yard in front of the entrance, one mesh of its own (STA-028)
   // `pastureMeshTriangles`: the pasture behind the stable, one mesh of its own (STA-033a, doors included)
   // `pastureTriangles`: the whole picture when the 8 horses are on the pasture (the stable, the yard, the
   //   pasture and its horses of `pastureTier`, every one of them full, none calm); its own limit because
-  //   the horses of the pasture are drawn better than the calm ones in the boxes (`triangles` stays)
+  //   the horses of the pasture are drawn better than the calm ones in the boxes (`triangles` is for
+  //   the stable with its horses in the boxes)
   low: {
     triangles: 43500,
     drawCalls: 22,

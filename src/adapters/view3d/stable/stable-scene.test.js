@@ -4169,6 +4169,24 @@ describe('the pasture in the scene (STA-033a)', () => {
     stable.dispose();
   });
 
+  it('shows no horse in the box of a horse that is on the pasture, and gives it back when it comes in', () => {
+    const stable = make();
+    stable.setRoster(roster([1, 2, 3]));
+    run(stable, 0.5);
+    expect(stable.horse(2)).not.toBeNull();
+    stable.setPastureHorses(entries([2]));
+    run(stable, 0.5);
+    expect(stable.horse(2)).toBeNull();
+    expect(stable.horse(1)).not.toBeNull();
+    // a roster that comes later lists the horse again: its box still shows none
+    stable.setRoster(roster([1, 2, 3]));
+    expect(stable.horse(2)).toBeNull();
+    stable.setPastureHorses([]);
+    run(stable, 0.5);
+    expect(stable.horse(2)).not.toBeNull();
+    stable.dispose();
+  });
+
   it('shows nothing of the pasture without a horse on it, also in the pasture view', () => {
     const stable = make();
     stable.setPastureView(true, { immediate: true });
@@ -4236,7 +4254,9 @@ describe('the pasture in the scene (STA-033a)', () => {
       { quality: QUALITY_PRESETS.low, rng: createRng(STABLE_SEED), release },
     );
     stable.setPastureHorses(entries(ALL));
+    release.mockClear();
     stable.dispose();
+    expect(release).toHaveBeenCalled();
     expect(stable.scene.getObjectByName('pasture-horses')?.children.length ?? 0).toBe(0);
   });
 });

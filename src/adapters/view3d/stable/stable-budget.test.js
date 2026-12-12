@@ -1039,6 +1039,7 @@ describe('the led run (STA-028)', () => {
 });
 
 describe('the pasture with eight horses (STA-033a, rules 4, 9 and 45)', () => {
+  beforeAll(() => installFakeCanvas());
   const MIXED = ALL_BOXES.map((box) => ({ box, size: box % 2 ? 'horse' : 'pony' }));
   const entries = (blanket) =>
     MIXED.map(({ box, size }) => ({
@@ -1103,6 +1104,64 @@ describe('the pasture with eight horses (STA-033a, rules 4, 9 and 45)', () => {
       }
     },
     120_000,
+  );
+
+  // the led round in the yard with the other seven horses on the pasture (STA-033a, AK 6: also from the
+  // yard): the stable, the yard, the pasture, the led horse with leader and rope, and the horses of the
+  // pasture that the camera sees; both limits of the level hold, also with blankets
+  it.each(LEVELS)(
+    'keeps the led round in the yard with seven horses on the pasture within the limits on %s, also with blankets',
+    (level) => {
+      const limit = STABLE_LIMITS[level];
+      const boxes = MIXED.filter(({ box }) => box !== 6);
+      for (const blanket of [false, true]) {
+        const stable = build(level);
+        stable.setRoster([
+          {
+            box: 6,
+            condition: null,
+            horse: {
+              size: 'pony',
+              coat: 'bay',
+              marking: 'star',
+              open: [],
+              spotDirt: Object.fromEntries(SPOTS.map((spot) => [spot, 0])),
+              boxState: 'clean',
+              blanket,
+            },
+          },
+        ]);
+        stable.setPastureHorses(
+          boxes.map(({ box, size }) => ({
+            box,
+            appearance: { size, coat: 'bay', marking: 'star' },
+            blanket,
+          })),
+        );
+        stable.play('leadYard', 6, { appearance: { size: 'pony', coat: 'bay', marking: 'star' } });
+        const camera = new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900);
+        let peak = { triangles: 0, calls: 0 };
+        for (let i = 0; i < 6000 && stable.debugState().runPlaying; i += 1) {
+          stable.update(0.05, camera);
+          if (!stable.debugState().camera.outdoors) continue;
+          const now = sceneStats(stable.scene);
+          if (now.triangles > peak.triangles) peak = now;
+          expect(now.calls).toBeLessThanOrEqual(
+            limit.drawCalls +
+              horseLoad(pastureHorses({ level, boxes })).drawCalls +
+              horseLoad(stableHorses({ level, boxes: [{ box: 6, size: 'pony' }], focusBox: 6 }))
+                .drawCalls +
+              LEAD_LOAD[level].drawCalls,
+          );
+        }
+        expect(peak.triangles, `${level} blanket ${blanket}`).toBeGreaterThan(0);
+        expect(peak.triangles, `${level} blanket ${blanket} pastureTriangles`).toBeLessThanOrEqual(
+          limit.pastureTriangles,
+        );
+        stable.dispose();
+      }
+    },
+    240_000,
   );
 
   it.each(LEVELS)(

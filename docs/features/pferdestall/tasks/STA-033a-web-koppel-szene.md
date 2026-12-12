@@ -85,13 +85,13 @@ und die Mini-Spec.
       Nahansicht dürfen sie aus sein (Regel 44; Nachweis: Tests der Sichtbarkeit je Kamera in
       `stable-lod`/`pasture-horses`, Smoke stable-harness mit Schritt vom Führweg, weil nur er das
       echte Bild zeigt).
-      Beleg: `stable-lod.test.js` (`pastureShown`), `stable-scene.test.js` (Pferde der Koppel nur draußen und in der Koppel-Ansicht; Blickfeld auf dem Führweg), Smoke `stable-pasture-scene.spec.js` (Pferde der Koppel im echten Bild vom Führweg).
+      Beleg: `stable-lod.test.js` (`pastureShown`), `stable-scene.test.js` (Pferde der Koppel nur draußen und in der Koppel-Ansicht; Blickfeld auf dem Führweg), Smoke `stable-pasture-scene.spec.js` (Bild mit und ohne Pferde der Koppel unterscheidet sich dort, wo die Seite sie hinstellt).
 - [ ] Die Stufen der Pferde auf der Koppel folgen `pastureTier` (nie `calm`); auf „Niedrig" und
       „Mittel" dürfen entfernte Pferde mit halber Bildrate bewegt werden; das Bild bleibt mit 8
       Pferden auf der Koppel in `STABLE_LIMITS` mit `pastureTriangles`, auch vom Hof aus; der
       Speicher bleibt ≤ Reitplatz (Regeln 4, 9, 45; Nachweis: Tests `stable-lod`,
       `stable-budget`, `quality`).
-      Beleg: `stable-lod.test.js` (`pastureTier`), `stable-budget.test.js` (8 Pferde auf der Koppel in `pastureTriangles` und Draw Calls, Speicher ≤ Reitplatz je Stufe, Mesh-Grenze), `pasture-horses.test.js` (halbe Bildrate), `render-harness-screen.test.js` (`pasture-8` je Stufe).
+      Beleg: `stable-lod.test.js` (`pastureTier`), `stable-budget.test.js` (8 Pferde auf der Koppel und der Führlauf im Hof mit 7 Pferden auf der Koppel, mit und ohne Decken, in `pastureTriangles` und Draw Calls, Speicher ≤ Reitplatz je Stufe, Mesh-Grenze), `pasture-horses.test.js` (halbe Bildrate nur auf Niedrig und Mittel; Pferde im Bild, Allowance), `render-harness-screen.test.js` (`pasture-8` je Stufe).
 - [ ] Die Prüf-Seite hat den Schritt `pasture-8` (8 Pferde auf der Koppel vom Aussichtspunkt); der
       Lauf hält Draw Calls und Dreiecke ein und zeigt die Bildrate; die Zahlen stehen im Anhang
       der Mini-Spec (Regeln 9, 45; Nachweis: Smoke stable-harness).
@@ -136,6 +136,9 @@ und die Mini-Spec.
   vom Hof nicht im Bild).
 - Kein weicher Schatten-Fleck unter den Pferden auf der Koppel.
 - Ein Trinkplatz an der Tränke; ein Pferd zur Zeit trinkt.
+- STA-033b: Pferde, die erst später auf die Koppel kommen, teilen die Shader-Programme der Pferde in
+  den Boxen; beim Einbau in die App prüfen, dass das erste Hinausstellen kein Programm baut
+  (`compileRoot` zählt die Pferde der Koppel nur, wenn schon welche dort sind).
 - Beim Einzug (`moveIn`) ist die Kamera draußen nur kurz und zeigt die Koppel nicht; auf dem
   Führweg zeigt sie in einem Großteil der Bilder Pferde der Koppel (Mini-Spec, Anhang).
 - Konzept, „Offene Punkte (Koppel und Futterplatz)" 3, 4, 7 und 8 (Liegen, Rangordnung, Messung am

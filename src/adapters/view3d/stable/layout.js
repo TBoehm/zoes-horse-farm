@@ -269,7 +269,7 @@ export const PASTURE_CAMERA = Object.freeze({
 });
 
 /**
- * Where a horse of `size` stands to drink at the two places of the trough: the head reaches the trough
+ * Where a horse of `size` stands to drink at the place of the trough (`PASTURE.trough.spots`): the head reaches the trough
  * as it reaches the trough of its box (the care pose of the head is made for that), so the origin of
  * horse.object lies as far from the bowl as in the box. `bowl` is the point on the trough that the head
  * reaches, `origin` { x, z, heading } where horse.object stands (the horse faces west, the trough lies

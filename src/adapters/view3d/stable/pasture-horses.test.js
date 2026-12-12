@@ -137,8 +137,13 @@ describe('the horses on the pasture', () => {
     pasture.dispose();
   });
 
-  it('animates the horses from rank 4 on every other frame (half rate)', () => {
-    const pasture = createPastureHorses({ level: 'high' });
+  it('animates the horses from rank 4 on every other frame (half rate) on low and medium, all of them on high', () => {
+    const high = createPastureHorses({ level: 'high' });
+    high.set(eight());
+    high.update(0.1, { x: 0, z: -24 });
+    expect(high.debug().some((h) => h.halfRate)).toBe(false);
+    high.dispose();
+    const pasture = createPastureHorses({ level: 'low' });
     pasture.set(eight());
     pasture.update(0.1, { x: 0, z: -24 });
     const spies = new Map();
@@ -269,5 +274,73 @@ describe('the horses on the pasture', () => {
     pasture.dispose();
     expect(scene.children).toHaveLength(0);
     expect(pasture.boxes()).toEqual([]);
+  });
+});
+
+describe('the horses that are drawn from the yard (STA-033a)', () => {
+  const FAR = { x: 40, z: 40 };
+  const sphereFrustum = (x, z, r) => ({
+    intersectsSphere: (sphere) => Math.hypot(sphere.center.x - x, sphere.center.z - z) <= r,
+  });
+  const make = (level = 'low') => {
+    const pasture = createPastureHorses({ level });
+    pasture.set(eight());
+    pasture.update(0.1, FAR);
+    return pasture;
+  };
+
+  it('draws every horse without a view', () => {
+    const pasture = make();
+    pasture.cull(null);
+    expect(pasture.debug().every((h) => h.drawn)).toBe(true);
+    expect(pasture.group.children.every((o) => o.visible)).toBe(true);
+    pasture.dispose();
+  });
+
+  it('draws only the horses that the frustum touches', () => {
+    const pasture = make();
+    const one = pasture.agent(3);
+    pasture.cull({ frustum: sphereFrustum(one.x, one.z, 0.1) });
+    const drawn = pasture.debug().filter((h) => h.drawn);
+    expect(drawn.map((h) => h.box)).toContain(3);
+    expect(drawn.length).toBeLessThan(8);
+    expect(pasture.horse(3).object.visible).toBe(true);
+    const hidden = pasture.debug().find((h) => !h.drawn);
+    expect(pasture.horse(hidden.box).object.visible).toBe(false);
+    pasture.dispose();
+  });
+
+  it('draws the nearest horses first as long as their triangles fit the allowance', () => {
+    const pasture = make();
+    const all = { intersectsSphere: () => true };
+    // low: a horse of the pasture has 3202 triangles
+    pasture.cull({ frustum: all, allowance: 3202 * 3 + 100 });
+    const drawn = pasture.debug().filter((h) => h.drawn);
+    expect(drawn).toHaveLength(3);
+    const by = (h) => Math.hypot(h.x - FAR.x, h.z - FAR.z);
+    const farthestDrawn = Math.max(...drawn.map(by));
+    for (const h of pasture.debug().filter((x) => !x.drawn))
+      expect(by(h)).toBeGreaterThan(farthestDrawn);
+    pasture.cull({ frustum: all, allowance: 0 });
+    expect(pasture.debug().some((h) => h.drawn)).toBe(false);
+    pasture.dispose();
+  });
+
+  it('does not animate a horse that is not drawn, and takes it up again when it is drawn', () => {
+    const pasture = make();
+    const calls = new Map();
+    for (const box of BOXES) {
+      const raw = pasture.horse(box);
+      const update = raw.update.bind(raw);
+      calls.set(box, 0);
+      raw.update = (...args) => (calls.set(box, calls.get(box) + 1), update(...args));
+    }
+    pasture.cull({ frustum: { intersectsSphere: () => false } });
+    run(pasture, 1, FAR);
+    for (const box of BOXES) expect(calls.get(box)).toBe(0);
+    pasture.cull(null);
+    pasture.update(0.1, FAR);
+    for (const box of BOXES) expect(calls.get(box)).toBeGreaterThan(0);
+    pasture.dispose();
   });
 });

@@ -65,6 +65,8 @@ import { createLeader } from './leader.js';
 import { ropeCurve, ROPE_POINTS } from './lead-rope.js';
 import { createRopeMesh } from './rope-mesh.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
+import { createRng } from '../textures.js';
+import { PASTURE_YARD_ALLOWANCE } from './stable-budget.js';
 import { pastureShown } from './stable-lod.js';
 import {
   PICK_FILTERS,
@@ -304,7 +306,11 @@ export function createStableScene(
     bedHeight: (box) => shownLook(boxes[box - 1]).height,
   });
   // the horses on the pasture (STA-033a): drawn from the yard and in the pasture view
-  const pastureHorses = createPastureHorses({ level, release });
+  const pastureHorses = createPastureHorses({
+    level,
+    release,
+    rng: createRng(Math.floor(rng() * 0x7fffffff)),
+  });
   pastureHorses.setShown(false);
   let pastureView = false;
   // the leader and her lead rope (STA-028): one figure and one band for the scene, shown only while a
@@ -858,7 +864,8 @@ export function createStableScene(
       if (!leader.object.visible) leader.object.traverse(fn);
       if (!rope.mesh.visible) fn(rope.mesh);
       // the horses on the pasture are drawn later: their programs are built with the rest (without
-      // a horse there is nothing to build)
+      // a horse there is nothing to build; horses that come later share the programs of the horses
+      // in the boxes, STA-033b checks that when it puts horses out in the app)
       if (!pastureHorses.group.visible && pastureHorses.boxes().length > 0) {
         pastureHorses.group.traverse(fn);
       }
@@ -866,6 +873,20 @@ export function createStableScene(
     // the lights are the scene's (see world.js: compileRoot)
     traverseVisible() {},
   };
+
+  let lastRoster = null; // the last roster that setRoster was given (see setPastureHorses)
+  const pastureFrustum = new THREE.Frustum();
+  const pastureMatrix = new THREE.Matrix4();
+  /** From the yard only the horses in the picture are drawn, as many as the budget holds (STA-033a). */
+  function cullPasture(camera) {
+    if (!pastureHorses.group.visible) return;
+    pastureMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    pastureFrustum.setFromProjectionMatrix(pastureMatrix);
+    pastureHorses.cull({
+      frustum: pastureFrustum,
+      allowance: pastureView ? Infinity : (PASTURE_YARD_ALLOWANCE[level] ?? Infinity),
+    });
+  }
 
   /** The horses on the pasture are drawn from the yard and in the pasture view (rule 44). */
   function refreshPasture() {
@@ -907,7 +928,10 @@ export function createStableScene(
         pasture: {
           view: pastureView,
           shown: pastureHorses.group.visible,
-          horses: pastureHorses.debug(),
+          // `screen`: where the body centre (1 m high) is on the screen (CSS pixels), for the browser test
+          horses: pastureHorses
+            .debug()
+            .map((h) => ({ ...h, screen: api.project({ x: h.x, y: 1.0, z: h.z }) })),
         },
         leader: leader.state(),
         // the ring of the halter and the right hand on the rope (world points) while the rope is shown
@@ -1001,7 +1025,13 @@ export function createStableScene(
      * Shows the horses of `StableView.boxes` (the only way the state of the savegame gets into the
      * scene): horses, dirt, sweat, blanket and head; box state and supplies of every box.
      */
-    setRoster(roster, { animate = false } = {}) {
+    setRoster(rosterIn, { animate = false } = {}) {
+      lastRoster = rosterIn;
+      // a horse that is on the pasture is not in its box (rule 43): its box shows no horse
+      const out = new Set(pastureHorses.boxes());
+      const roster = out.size
+        ? rosterIn.map((entry) => (out.has(entry.box) ? { ...entry, horse: null } : entry))
+        : rosterIn;
       const targets = rosterTargets(roster);
       targets.forEach((t, i) => {
         const box = i + 1;
@@ -1098,12 +1128,14 @@ export function createStableScene(
     /**
      * The horses on the pasture (STA-033a): `entries` is [{ box, appearance: { size, coat, marking }, blanket }];
      * they graze, walk and drink by themselves (pasture-motion.js), and are drawn from the yard (the camera
-     * outdoors) and in the pasture view. The boxes of these horses show no horse: the caller leaves them out
-     * of the roster.
+     * outdoors) and in the pasture view. A horse on the pasture is not in its box (rule 43): the box
+     * shows no horse as long as the horse is out, whatever the roster says, and gets it back when it is not.
      */
     setPastureHorses(entries) {
       pastureHorses.set(entries ?? []);
       refreshPasture();
+      // the boxes of the horses that went out show no horse, those of the horses that came back do
+      if (lastRoster) api.setRoster(lastRoster);
     },
     /**
      * The camera of the pasture view (STA-033a): it glides to the viewpoint that shows the whole pasture
@@ -1364,8 +1396,9 @@ export function createStableScene(
         camera.lookAt(cam.pose.target.x, cam.pose.target.y, cam.pose.target.z);
         camera.updateMatrixWorld();
         cam.lastCamera = camera;
+        cullPasture(camera);
         if (veilCoverNow > 0) placeVeil(camera);
-      }
+      } else pastureHorses.cull(null);
       if (cam.arrivedPending) fireSettled();
     },
 

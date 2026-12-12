@@ -164,7 +164,7 @@ describe('the herd', () => {
           expect(
             bodyGap(a, herd.agents[m]),
             `seed ${seed} horses ${n} and ${m}`,
-          ).toBeGreaterThanOrEqual(0);
+          ).toBeGreaterThanOrEqual(P.minGapM - 1e-6);
         }
       });
       onStep?.(herd, i);

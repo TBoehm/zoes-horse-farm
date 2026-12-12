@@ -30,13 +30,14 @@ export function horseTier({ level, box, focusBox }) {
 //   pastureShown({ outdoors, pastureView }) → whether the horses on the pasture are drawn
 //
 //   rank   0 for the horse nearest to the camera, 1 for the next one, and so on (unknown: the farthest)
-//   high:   the four nearest horses are full/high, the others full/medium at half the frame rate
+//   high:   the four nearest horses are full/high, the others full/medium, all at the full frame rate
 //   medium, low (and every unknown level): all horses are full/low, from rank 4 on at half the frame rate
+//           (rule 45: half rate only on "Niedrig" and "Mittel")
 const NEAR_HORSES = 4;
 const PASTURE = Object.freeze({
   high: Object.freeze({
     near: Object.freeze({ tier: 'full', detail: 'high', halfRate: false }),
-    far: Object.freeze({ tier: 'full', detail: 'medium', halfRate: true }),
+    far: Object.freeze({ tier: 'full', detail: 'medium', halfRate: false }),
   }),
   other: Object.freeze({
     near: Object.freeze({ tier: 'full', detail: 'low', halfRate: false }),

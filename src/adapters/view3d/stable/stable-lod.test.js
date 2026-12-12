@@ -95,12 +95,12 @@ describe('horseTier', () => {
 describe('pastureTier (STA-033a)', () => {
   const ranks = [0, 1, 2, 3, 4, 5, 6, 7];
 
-  it('keeps the four nearest horses full/high and the others full/medium at half rate on high', () => {
+  it('keeps the four nearest horses full/high and the others full/medium on high, none at half rate', () => {
     for (const rank of ranks) {
       expect(pastureTier({ level: 'high', rank })).toEqual({
         tier: 'full',
         detail: rank < 4 ? 'high' : 'medium',
-        halfRate: rank >= 4,
+        halfRate: false,
       });
     }
   });

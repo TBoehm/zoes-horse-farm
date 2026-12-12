@@ -346,6 +346,8 @@ describe('the pasture step (STA-033a)', () => {
       expect(pasture.view).toBe(true);
       expect(pasture.shown).toBe(true);
       expect(pasture.horses).toHaveLength(8);
+      // a horse that is out is not in its box: the page holds eight horses, not sixteen
+      expect(Object.keys(state.scene.horses)).toEqual([]);
       expect(state.scene.cameraMoving).toBe(false);
       expect(state.metrics.estimateMB).toBeGreaterThan(0);
       const stats = sceneStats(engine.stable.scene);

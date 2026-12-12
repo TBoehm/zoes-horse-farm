@@ -11,11 +11,15 @@
 //   pasture.agent(box)              its movement { x, z, heading, activity, ... } (see pasture-motion.js)
 //   pasture.setLevel(level)         the detail of the horses follows pastureTier of stable-lod.js
 //   pasture.setShown(on)            draws the horses or not (the group and the movement go on)
+//   pasture.cull(view)              view null: every horse is drawn; { frustum, allowance }: only the horses that
+//                                   the frustum (three.js Frustum) touches are drawn, the nearest first, as long
+//                                   as their triangles stay within `allowance` (STA-033a: the picture from the
+//                                   yard stays within its limit); a horse that is not drawn is not animated
 //   pasture.update(dt, eye)         the movement, the postures and the tiers; `eye` { x, z } is the camera
 //                                   (the nearest horses are drawn best); the horses from rank 4 on are
 //                                   animated every other frame on every level
 //   pasture.debug()                 [{ box, size, x, z, heading, activity, tier, detail, halfRate, halter, saddled,
-//                                   blanketVisible }] for the tests and the test page
+//                                   blanketVisible, drawn }] for the tests and the test page
 //   pasture.dispose()
 //
 // The horses are care horses (the same shader program as in the boxes). They wear no halter and no
@@ -25,6 +29,7 @@ import * as THREE from 'three';
 import { releaseNow } from '../resilience.js';
 import { createGeometryCache } from '../horse/geometry-cache.js';
 import { GRAZING } from '../horse/grazing-logic.js';
+import { horseTriangles } from '../horse/render-metrics.js';
 import { createHorse } from '../horse/index.js';
 import { createRng } from '../textures.js';
 import { createHerd } from './pasture-motion.js';
@@ -33,6 +38,9 @@ import { pastureTier } from './stable-lod.js';
 /** The most horses on the pasture: the boxes of the stable. */
 export const PASTURE_CAPACITY = 8;
 const WALKING_SPEED = 0.15;
+// the sphere that holds a horse for the frustum test: the body centre, a little more than its half length
+const HORSE_CENTRE_Y = 1.0;
+const HORSE_RADIUS = 1.7;
 
 /** The state that the horse model is updated with: the gait follows the speed, the head the graze value. */
 function stateOf(agent) {
@@ -95,6 +103,7 @@ export function createPastureHorses({
       halfRate: false,
       head: null,
       owed: 0,
+      drawn: true,
     };
     horses.set(entry.box, made);
     return made;
@@ -180,6 +189,37 @@ export function createPastureHorses({
     setShown(on) {
       group.visible = Boolean(on);
     },
+    cull(view = null) {
+      const list = [...horses.values()];
+      if (!view) {
+        for (const made of list) made.drawn = true;
+      } else {
+        const { frustum, allowance = Infinity } = view;
+        const centre = new THREE.Sphere(new THREE.Vector3(), HORSE_RADIUS);
+        const near = [];
+        for (const made of list) {
+          made.drawn = false;
+          centre.center.set(made.agent.x, HORSE_CENTRE_Y, made.agent.z);
+          if (!frustum || frustum.intersectsSphere(centre)) near.push(made);
+        }
+        const d = (made) => (eye ? Math.hypot(made.agent.x - eye.x, made.agent.z - eye.z) : 0);
+        near.sort((p, q) => d(p) - d(q) || p.box - q.box);
+        let left = allowance;
+        for (const made of near) {
+          const cost = horseTriangles({
+            size: made.raw.size,
+            tier: made.tier,
+            detail: made.detail,
+            blanket: made.blanket,
+          });
+          if (cost <= left) {
+            made.drawn = true;
+            left -= cost;
+          }
+        }
+      }
+      for (const made of list) made.raw.object.visible = made.drawn;
+    },
     update(dt, camera = null) {
       frame += 1;
       if (camera) eye = { x: camera.x, z: camera.z };
@@ -189,6 +229,7 @@ export function createPastureHorses({
       if (!group.visible) return;
       retier();
       for (const made of horses.values()) {
+        if (!made.drawn) continue;
         pose(made);
         made.owed += dt;
         if (!made.halfRate || frame % 2 === 0) {
@@ -216,6 +257,7 @@ export function createPastureHorses({
             halter: made.raw.gearState().halter,
             saddled: state.tack > 0,
             blanketVisible: state.blanketVisible,
+            drawn: made.drawn,
           };
         });
     },
