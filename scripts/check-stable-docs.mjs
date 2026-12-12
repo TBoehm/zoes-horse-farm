@@ -158,6 +158,9 @@ export const SRT_CHECKS = [
       'STA-032b': [
         'Ebenso ist der Futterplatz neben dem Führweg ein Teil des Stalls und kein Reitgelände; dort frisst das Pferd, geritten wird nie',
       ],
+      'STA-033b': [
+        'Ebenso ist die Koppel hinter dem Stall ein Teil des Stalls und kein Reitgelände; dort stehen und gehen die Pferde, geritten wird nie',
+      ],
     },
   },
   {
@@ -280,6 +283,7 @@ export const SRT_CHECKS = [
       'STA-032a': [
         'das unverbrauchte Kraftfutter je Pferd und das Merkmal mit Kraftfutter je Bestleistung',
       ],
+      'STA-033b': ['der Ort jedes Pferdes, Box oder Koppel, Stall-Regel 43'],
     },
   },
   {
@@ -290,6 +294,7 @@ export const SRT_CHECKS = [
         'Die Sicherheitsabfrage sagt, dass die anderen Pferde ausziehen',
       ],
       'STA-032a': ['Zustand des Startpferds (ohne Kraftfutter) sind wie beim ersten Start'],
+      'STA-033b': ['Das Startpferd steht danach in seiner Box (Stall-Regel 43)'],
     },
   },
   {

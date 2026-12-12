@@ -53,6 +53,28 @@ describe('installTestHooks', () => {
     expect(hooks.audio()).toBeNull();
   });
 
+  it('switches the stable time off unless the URL asks for it (STA-033b)', () => {
+    const store = { get: () => ({}) };
+    const off = fakeApp();
+    installTestHooks({
+      app: off,
+      store,
+      inputMode: { touch: false },
+      target: {},
+      search: '?testhooks',
+    });
+    expect(off.services.stableTime).toEqual({ off: true });
+    const on = fakeApp();
+    installTestHooks({
+      app: on,
+      store,
+      inputMode: { touch: false },
+      target: {},
+      search: '?testhooks&stabletime',
+    });
+    expect(on.services.stableTime).toBeUndefined();
+  });
+
   it('reports the audio state when the audio service offers one', () => {
     const target = {};
     const app = fakeApp({ audio: { getState: () => ({ unlocked: false }) } });

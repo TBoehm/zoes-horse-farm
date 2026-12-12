@@ -73,6 +73,8 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
   geführt, nie geritten (Stall-Regel 38, [Pferdestall](../pferdestall/concept.md)).
   Ebenso ist der Futterplatz neben dem Führweg ein Teil des Stalls und kein Reitgelände; dort frisst
   das Pferd, geritten wird nie (Stall-Regel 46, [Pferdestall](../pferdestall/concept.md)).
+  Ebenso ist die Koppel hinter dem Stall ein Teil des Stalls und kein Reitgelände; dort stehen und
+  gehen die Pferde, geritten wird nie (Stall-Regeln 42 und 43, [Pferdestall](../pferdestall/concept.md)).
 - Keine Gamepad-Steuerung in dieser Version.
 - Keine Hochformat-Darstellung auf Touch-Geräten.
 - Keine weiteren Spielbereiche wie Zucht oder Spielwährung; sie werden in eigenen Konzepten geplant.
@@ -481,7 +483,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     und beste Sternzahl je Parcours, erhaltene Auszeichnungen mit Datum, Zähler (beendete
     Parcours-Ritte, Sprünge), die Pferde und der Zustand des Stalls (alle Werte nach Regel 32 des
     Stall-Konzepts, auch das Pferd je Bestleistung, das unverbrauchte Kraftfutter je Pferd und das
-    Merkmal „mit Kraftfutter" je Bestleistung) und Einstellungen (Sprache,
+    Merkmal „mit Kraftfutter" je Bestleistung und der Ort jedes Pferdes, Box oder Koppel, Stall-Regel 43) und Einstellungen (Sprache,
     Lautstärke und Stumm je Kanal (Musik, Effekte), Grafikstufe und ob „Automatisch",
     Bildraten-Anzeige, Absprung-Hilfe je Modus, Kamera, ob die Bedienungs-Tipps schon geschlossen
     wurden). Wo der Browser es anbietet, MUSS dauerhafter Speicher angefordert werden. Bekannte
@@ -503,7 +505,7 @@ Konzept hält nur fest, was diese Erweiterbarkeit vom ersten Feature verlangt (R
     Start; Einstellungen bleiben erhalten; vom Stall bleibt nur das Startpferd mit Name, Größe und
     Aussehen, alle anderen Pferde ziehen aus, und Versorgt-Zähler, erfüllte Einzugs-Bedingungen und
     Zustand des Startpferds (ohne Kraftfutter) sind wie beim ersten Start (Regel 33 des
-    Stall-Konzepts).
+    Stall-Konzepts). Das Startpferd steht danach in seiner Box (Stall-Regel 43).
     Die Sicherheitsabfrage sagt, dass die anderen Pferde ausziehen.
 
 ### Auszeichnungen

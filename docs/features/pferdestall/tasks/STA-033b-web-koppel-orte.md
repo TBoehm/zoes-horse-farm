@@ -64,90 +64,90 @@ und die Mini-Spec.
 - [ ] Jedes Pferd hat den gespeicherten Ort Box oder Koppel; Startpferd, neue Pferde, unlesbare
       Werte und „Fortschritt löschen" ergeben „Box" (Regeln 3, 27, 32, 33, 43; Nachweis: Tests
       `horse-record`, `stable-schema`, `progress-service`).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `horse-record.test.js` (Feld, Bereinigung), `stable-schema.test.js` und `stable-service.test.js` (auch Zurücksetzen); Mini-Spec Abschnitt „Entscheidungen".
 - [ ] „Auf die Koppel" in der Nahansicht: Das Pferd dreht sich zur Paddock-Tür, die Tür öffnet
       sich, das Pferd geht allein im Schritt hinaus, die Tür schließt; danach zeigt das Spiel die
       Koppel-Ansicht mit dem Pferd auf der Koppel; der Ort ist mit dem Beginn gespeichert (Regeln
       6, 43; Nachweis: Automaten-, Dienst- und Wege-Tests, Smoke stable-pasture).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-flow.test.js` (Lauf `turnOut`, Wirkung `turnOut`), `walk-path.test.js` (Plan: drehen, hinaus, Tür), `paddock-pass.test.js`, `stable-scene.test.js` (Durchgang hinaus), `stable-screen.test.js` (Ort mit dem Beginn gespeichert, Koppel-Ansicht hinter der Blende); Smoke `stable-pasture.spec.js` P1.
 - [ ] „Zurück" bzw. Esc, solange das Pferd noch hinausgeht, stellt es sofort auf die Koppel und
       führt in die Gasse vor seine leere Box, nicht in die Koppel-Ansicht (Regel 43; Nachweis:
       Automaten-Tests).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-flow.test.js` (Zurück/Esc im Lauf `turnOut`: Gasse, `settlePasses`) und `stable-screen.test.js` („settles a horse that goes out when Back comes").
 - [ ] „Hereinholen" an der leeren Box (am PC auch Enter vor ihr): Das Pferd geht zu seiner
       Paddock-Tür und in seine Box; danach öffnet sich seine Nahansicht (Regeln 43, 44; Nachweis:
       Automaten- und Wege-Tests, Smoke stable-pasture).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-flow.test.js` (`bringIn` aus der Gasse, Enter, danach Nahansicht), `walk-path.test.js`, `paddock-pass.test.js`, `stable-screen.test.js`; Smoke `stable-pasture.spec.js` P2.
 - [ ] In der Koppel-Ansicht holt ein Tipp auf einen Namens-Button das Pferd herein; weitere Tipps
       stellen weitere Pferde in eine Warteschlange: eines nach dem anderen in der Reihenfolge der
       Tipps, wartende zeigen es am Namens-Button; ein Pferd, das gerade von selbst geht, geht zuerst
       zu Ende; ein zweiter Tipp auf ein wartendes Pferd ändert nichts; das Bild bleibt auf der
       Koppel (Regel 43; Nachweis: Automaten-Tests der Warteschlange, Tests des HUD).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-flow.test.js` (Warteschlange, zweiter Tipp wirkungslos), `pasture-view.test.js` und `stable-hud.test.js` (Zustand „wartet"), `stable-screen.test.js` (ein Durchgang nach dem anderen, Reihenfolge der Tipps; ein von selbst gehendes Pferd geht zuerst zu Ende, weil der Bildschirm nur einen Durchgang zur Zeit startet); Smoke P3.
 - [ ] „Zurück" bzw. Esc während des Hereinholens stellt alle wartenden und gehenden Pferde sofort
       in ihre Boxen und führt in die Gasse (Regeln 43, 44; Nachweis: Automaten-Tests).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-flow.test.js` und `stable-screen.test.js` („puts all horses in their boxes on Back during the bringing in").
 - [ ] Hinaus dauert höchstens 12 Sekunden (Richtwert 6), herein höchstens 12 (Richtwert 8), für
       jede Box und Pferd wie Pony (Regel 43; Nachweis: Tuning- und Wege-Tests).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `walk-path.test.js` (Dauer je Box und Größe gegen `TUNING.stable.pasture.turnOut`/`bringIn`), `tuning.test.js`; Zahlen im Anhang der Mini-Spec.
 - [ ] Ein Pferd geht allein nur durch seine Paddock-Tür, nie durch die Stallgasse oder über den
       Hof; auf dem Weg trägt es kein Halfter und keinen Sattel, eine Decke bleibt auf (Regeln 38,
       42; Nachweis: Wege-Tests gegen Gasse und `LEAD_FREE`, Ablauf-Tests).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `walk-path.test.js` (echte Vertices von Pferd und Pony gegen Rückwand, Pfosten, Gasse; nur durch die Paddock-Tür), `paddock-pass.test.js`, `pasture-horses.test.js` (kein Halfter, kein Sattel, Decke bleibt), `stable-horses.test.js`.
 - [ ] In der Stall-Zeit wechselt im Mittel etwa alle 60 Sekunden (Spielwert) ein Pferd von selbst
       den Ort, höchstens eines zur Zeit; hinaus geht von selbst nur ein Pferd ohne offene
       Bedürfnisse, herein kommt jedes; nie das Pferd vor der Kamera bzw. in der Nahansicht und nie
       ein Pferd, das das Kind in diesem Besuch selbst gebracht hat (Regel 43; Nachweis: Tests
       `pasture.js` über viele Zufalls-Seeds, `stable-time`).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `pasture.test.js` (Auswahl über viele Seeds, nur ohne offene Bedürfnisse hinaus, nie Fokus-Pferd, nie gebrachtes Pferd, höchstens eines), `stable-time.test.js` (Takt), `stable-service.test.js`, `stable-screen.test.js` (Stall-Zeit, `pinned`, `busy`).
 - [ ] Die Stall-Zeit steht bei laufenden Abläufen (auch dem Gang zum Futterplatz), Einzug,
       Fertigmachen, Stall-Tipps, „Aussehen/Name", App im Hintergrund und außerhalb des Stalls;
       ohne Stallbesuch wechselt kein Pferd den Ort (Regel 43, Nicht-Ziele; Nachweis: Tests
       `stable-time`, Bildschirm-Tests).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-time.test.js` (Ansichten, Läufe, Warteschlange, Einzug, Fertigmachen, Tipps, Editor, Hintergrund), `stable-screen.test.js` (Hintergrund, Testhaken aus, Lauf des Kindes); außerhalb des Stalls läuft die Zeit nicht, weil sie im Bildbeat des Bildschirms steckt (`destroy`).
 - [ ] Nach dem Neuladen steht jedes Pferd an seinem gespeicherten Ort (auf der Koppel an einer
       freien Stelle); ein beim Schließen laufender Wechsel gilt als abgeschlossen (Regel 43;
       Nachweis: Tests `stable-service` mit neuem Dienst; Smoke stable-pasture mit Neuladen, weil
       nur er das echte Speichern im Browser zeigt).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-service.test.js` und `horse-record.test.js` (gespeicherter Ort, Rückkehr der Pferde an ihren Ort), `stable-scene.test.js` (Pferd der Koppel an freiem Platz); Smoke `stable-pasture.spec.js` P1 (Neuladen).
 - [ ] Ein Pferd auf der Koppel: leere Box mit Namensschild, Symbol, „auf der Koppel" und
       „Hereinholen"; Antippen der Box lässt die Kamera nur hingleiten; keine Nahansicht, Pflege,
       kein Futterplatz, kein Fertigmachen und kein Reiten aus dem Stall; die Pfeile der Nahansicht
       überspringen es (Regeln 4, 6, 43; Nachweis: Automaten-Tests, `box-signs`, Smoke
       stable-pasture).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-flow.test.js` (Tipp auf die Box gleitet nur, Pfeile überspringen), `box-signs.test.js` (Schild, Symbol, „auf der Koppel"), `stable-hud.test.js`, `stable-screen.test.js`; Smoke P1, P2.
 - [ ] Über „Parcours"/„Freier Modus" im Hauptmenü wird ein Pferd auf der Koppel ohne eigenen
       Schritt geritten und steht danach in seiner Box (Regeln 30, 43; Nachweis: Tests
       `riding-unit`; kein eigener Smoke).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `riding-unit.test.js` (Start holt das Pferd von der Koppel in die Box); kein eigener Smoke.
 - [ ] Der Einstieg in den Stall mit dem gewählten Pferd auf der Koppel zeigt die Gasse vor seiner
       leeren Box; der Wechsel zwischen Gasse und Koppel-Ansicht ist kein Öffnen des Stalls und
       löst keinen Einzug aus; ein Einzug bringt das neue Pferd durch die Stallgasse in seine Box,
       auch wenn andere draußen sind (Regeln 8, 27; Nachweis: Automaten-Tests).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-flow.test.js` (Einstieg mit Pferd draußen, Wechsel Gasse/Koppel-Ansicht kein Öffnen, Einzug), `stable-screen.test.js`.
 - [ ] Der Button „Koppel" in der Gasse öffnet die Koppel-Ansicht (Blende erlaubt) mit der ganzen
       Koppel; „Zurück"/Esc führt in die Gasse vor die vorherige Box bzw. nach „Auf die Koppel" vor
       die Box dieses Pferdes; ohne Pferd draußen zeigt sie den freundlichen Hinweis; der ?-Button
       ist da; in der Koppel-Ansicht sind die Pferde in den Boxen aus (Regel 44; Nachweis:
       Automaten-Tests, Kamera-Tests, Smoke stable-pasture).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-flow.test.js`, `stable-hud.test.js` (Button „Koppel", Rückkehr), `stable-scene.test.js` (Kamera `setPastureView`, Pferde der Boxen aus), `pasture-view.test.js` (Hinweis), `stable-screen.test.js`; Smoke P1, P3.
 - [ ] Ein Verlust der 3D-Darstellung in der Koppel-Ansicht oder beim Wechsel stellt gehende und
       wartende Pferde an ihr Ziel; die Koppel-Ansicht bleibt (Regel 10; Nachweis: Bildschirm- und
       Ablauf-Tests).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-screen.test.js` (Verlust in der Koppel-Ansicht, Ansicht bleibt), `stable-flow.test.js` (`settle`), `paddock-pass.test.js` (`settleAll`), `stable-scene.test.js`.
 - [ ] „Auf die Koppel", „Hereinholen" und die Namens-Buttons sind mindestens 64 × 64 Pixel,
       „Koppel" mindestens 44 × 44; bis 568 × 320 ist nichts verdeckt und nichts scrollt; die
       Namens-Buttons von 8 Pferden stehen in höchstens zwei Reihen im unteren Drittel (Regel 36;
       Nachweis: Layout- und HUD-Tests, Smoke stable-pasture für Tablet und PC, Smartphone-Block
       `@variant`).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable-layout.test.js` (Gasse, Koppel-Ansicht, 8 Namens-Buttons, alle Größen bis 568 × 320), `stable-hud.test.js`; Smoke `stable-pasture.spec.js` P1, P3 (Tablet) und P4, P5 (Smartphone, `@variant`, nur in der CI).
 - [ ] Die Stall-Tipps nennen Koppel-Ansicht, „Auf die Koppel" und „Hereinholen", in Deutsch und
       Englisch (Regel 37; Nachweis: Tests der Stall-Tipps und der Texte).
-      Beleg: offen (Umsetzung).
+      Beleg: Tests `stable.test.js` (Texte DE und EN), `help-content.test.js`, `stable-help.test.js`, `help-panel.test.js`.
 - [ ] Das SRT-Konzept trägt die Sätze zu den SRT-Regeln 44 und 48 (Ort) und zum Nicht-Ziel
       „Gelände" (Koppel); das Prüf-Skript prüft sie (Nachweis: `npm run check:stable-docs` und
       sein Test).
-      Beleg: offen (Umsetzung).
+      Beleg: `npm run check:stable-docs` und `tests/build/check-stable-docs.test.js`; Sätze im SRT-Konzept (Nicht-Ziel, Regeln 44 und 48).
 
 ## Entscheidung Koordinator 2026-12-12 (Empfehlung übernommen, vom User jederzeit änderbar)
 - Ort wird gespeichert; Wechsel gelten mit ihrem Beginn.
@@ -159,8 +159,21 @@ und die Mini-Spec.
   „Zurück" direkt nach „Auf die Koppel" führt in die Gasse; mehrere Pferde lassen sich
   nacheinander hereinholen (Warteschlange, eines nach dem anderen in der Reihenfolge der Tipps).
 
+## Entscheidungen der Umsetzung 2026-12-12
+- Box-Schmutz und Namensschild bleiben bei einem Pferd draußen; nur das Pferd fehlt (Szene
+  `setRoster`, zweites Schild „auf der Koppel"). Damit ist der erste offene Punkt unten erledigt.
+- Konzept-Punkte 5, 6 und 9: fester Aussichtspunkt, keine Bedürfnisse auf der Koppel, kein Wetter
+  und keine Tageszeit; so umgesetzt, Zoe prüft am Gerät.
+- Smartphone 568 × 320: die Nahansicht braucht mit neun Zellen drei Spalten; die Auswahl behält zwei
+  Spalten, damit das Pferd seinen Raum behält (offen: die Kamera gleitet beim Öffnen dort ein Stück).
+- Der neue Wege-Test lässt die Fenster-Bildebene (`boxWindow.N.outlook`, eine Kulisse) aus und gibt
+  der oberen Rückwand 3 cm Toleranz für die Ohrspitzen (2,225 m gegen Tür 2,2 m); bestehende Tests
+  sind unverändert.
+- Neue Shader-Programme entstehen nicht: Pferde der Koppel nutzen die Programme der Pferde in den
+  Boxen (Test in `stable-budget.test.js`), darum keine Vorübersetzung zur Laufzeit.
+
 ## Offene Punkte
-- Die Box eines Pferdes, das auf der Koppel ist, verliert in der Szene den Box-Schmutz und das
+- Erledigt (siehe Entscheidungen): Die Box eines Pferdes, das auf der Koppel ist, verliert in der Szene den Box-Schmutz und das
   Namensschild (Regel 43): STA-033a ersetzt den Eintrag der Box durch „kein Pferd". Hier klären und
   umsetzen (Box-Schmutz und Namensschild bleiben, nur das Pferd fehlt).
 - Konzept, „Offene Punkte (Koppel und Futterplatz)" 5, 6 und 9 (fester Aussichtspunkt,

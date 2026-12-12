@@ -1480,6 +1480,17 @@ describe('the pasture (STA-033b)', () => {
       expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
     });
 
+    it('stands when the test hook switches it off', async () => {
+      const s = open({
+        stable: pastureSave({ selectedBox: 3 }),
+        rng: () => 0,
+        services: { stableTime: { off: true } },
+      });
+      await s.boot();
+      run(s, 40);
+      expect(s.scene.paddockPass).not.toHaveBeenCalled();
+    });
+
     it('stands while the app is in the background', async () => {
       const s = open({ stable: pastureSave({ selectedBox: 3 }), rng: () => 0 });
       await s.boot();

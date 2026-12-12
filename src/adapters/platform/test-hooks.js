@@ -320,6 +320,9 @@ export function installTestHooks({
   search = globalThis.location?.search ?? '',
 }) {
   redirectToHarness(app, search);
+  // The stable time (STA-033b, R43) lets horses change their place by itself; browser tests that count on
+  // the horses in their boxes switch it off, `&stabletime` keeps it.
+  if (!new URLSearchParams(search).has('stabletime')) app.services.stableTime = { off: true };
   const contextLoss = createContextLossControl(app);
   const sceneHooks = createSceneHooks(app, contextLoss);
   target.__zhfTest = {

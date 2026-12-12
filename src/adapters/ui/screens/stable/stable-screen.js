@@ -806,7 +806,7 @@ export function createStableScreen(ctx, params = {}, { rng = null } = {}) {
         bubbleEl.hidden = true;
       } else placeBubble();
     }
-    if (rng && ready && !left && state) {
+    if (rng && services.stableTime?.off !== true && ready && !left && state) {
       const running = stableTimeRuns(state, {
         foreground: document.visibilityState !== 'hidden',
         ready: inputOpen() && !moveInRunning && !passesBusy(),

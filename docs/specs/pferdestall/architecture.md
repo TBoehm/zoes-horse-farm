@@ -2451,6 +2451,13 @@ Tablet. Kurzfassung der Verträge:
   (STA-033c, neu: alle Verhaltensweisen im echten Bild mit festem Zufall); Prüf-Seite Schritte
   `pasture-8` (STA-033a: 8 Pferde auf der Koppel, Bildrate und Budget) und `pasture-roll`
   (STA-033c: Wälzen im Bild).
+- **Umsetzung STA-033b (Stand):** Die Wege durch die Paddock-Tür sind Durchgänge der Szene
+  (`paddockPass(kind, box)` → `{ done }`, `settlePasses()`, `passBoxes()`; `paddock-pass.js`), nicht Läufe
+  der `sequences`; der Bildschirm startet sie einzeln nacheinander und schreibt den Ort mit dem Beginn.
+  `setPastureView(on, { veil })` legt den Schnitt von der Tür in die Koppel-Ansicht hinter eine
+  Blende. Der Zufall der Stall-Zeit kommt über `registerStable(app, { rng })` von `main.js`; der
+  Testhaken schaltet die Stall-Zeit aus (`services.stableTime.off`, `&stabletime` behält sie). Details:
+  `STA-033b-koppel-orte.md`.
 - **Hinweis:** Die Tickets der Wellen 10 und 11 beschreiben den Stand nach den Wellen 8 und 9.
   Sobald STA-028 bis STA-031 in `main` sind, prüft der Koordinator Ist-Stand, Dateinamen und
   Abhängigkeiten der Tickets STA-032a bis STA-034 noch einmal.
