@@ -206,8 +206,15 @@ describe('stable values (STA-001)', () => {
       'rollTwoRoundsS',
       'groomWalkMps',
       'groomAwayWaitS',
+      'rollRetryS',
+      'rollGrassLateS',
+      'rollFollowNearM',
       'groomLaneClearM',
+      'groomRoomM',
       'routeRoomM',
+      'routeEndsM',
+      'routeCutM',
+      'rollArriveM',
       'rollNoProgressS',
       'rollNoProgressM',
       'rollWalkFactor',
@@ -220,6 +227,7 @@ describe('stable values (STA-001)', () => {
       'routeLegMaxM',
       'sidestepM',
       'playLaneClearM',
+      'playMateClearM',
       'playMinPeakMps',
       'playBuckM',
       'buckS',
@@ -230,7 +238,11 @@ describe('stable values (STA-001)', () => {
     expect(h.sidestepTurns.length).toBeGreaterThan(2);
     expect(Number.isInteger(h.rollSpotsMax)).toBe(true);
     expect(h.rollSpotsMax).toBeGreaterThanOrEqual(2);
+    expect(h.rollWayGraceS).toBeGreaterThanOrEqual(0);
+    expect(h.groomAwayShortM.length).toBeGreaterThan(1);
+    expect(Math.min(...h.groomAwayShortM)).toBeLessThan(Math.min(...h.groomAwayM));
     expect(h.deficitFloor).toBeLessThan(1);
+    expect(h.rollGrassLateS).toBeLessThan(h.rollWindowS - h.rollAfterTurnOutS[1]);
     expect(h.rollTwoRoundsS).toBeGreaterThan(h.durationS.roll[0]);
     expect(h.rollTwoRoundsS).toBeLessThan(h.durationS.roll[1]);
   });

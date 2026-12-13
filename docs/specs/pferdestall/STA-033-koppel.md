@@ -157,17 +157,26 @@ Rückenlage, Seitenlage beim Zurückrollen, Hund-Sitz, Aufstehen).
   (`dozeShelterGapM`) oder dort, wo das Pferd steht. Wälzen: Das Pferd geht (im Tempo des Rufens) zum
   Wälzplatz; der Sand (`PASTURE.roll`) hat `rollSpotsMax` Plätze, geplante Wälzer und Aufträge der Nachfolge
   gehen vor einem freien Wälzen der Herde (Vorrang, `reservedRolls`), Aufträge gelten `rollFollowValidS`.
-  Die Wege der Wälzer gehen um die Pferde herum, die dort stehen (Wegsuche über ein Raster,
-  `routeAroundHorses`); ein Pferd, das neben einem anderen nicht drehen kann, tritt ein Stück zurück,
-  und ein Weg, der nicht vorankommt, wird aufgegeben; ein geplantes Wälzen, das den Sand nicht erreicht,
-  findet dann auf dem Gras statt, wo das Pferd steht. Pferde, die grasen, wählen keinen Platz auf dem Sand.
+  Die Wege der Wälzer gehen um die Pferde herum, die dort stehen (Wegsuche A* über ein Raster,
+  `routeAroundHorses`; die Gitterpunkte und ihre festen Verbindungen werden einmal beim Erzeugen der Herde
+  berechnet, geprüft werden nur nahe Pferde); lange Wege werden an den Wegpunkten abgekürzt, wenn die
+  Strecke weiter frei ist (`routeCutM`), ein Platz gilt ab `rollArriveM` als erreicht. Ein Pferd, das neben
+  einem anderen nicht drehen kann, tritt ein Stück zurück. Ist der Sand nur belegt, wartet das Pferd und
+  versucht es nach `rollRetryS` erneut; auf dem Gras wälzt es sich nur, wenn der Weg zum Sand nicht
+  gelingt oder die Zeit (`rollWindowS`) fast abgelaufen ist (`rollGrassLateS`). Ein folgendes Pferd legt sich
+  an die Stelle des ersten, sonst in deren Nähe (`rollFollowNearM`); wer die Stelle nicht erreicht, zählt
+  nicht als folgend. Nach dem Wälzen geht das Pferd vom Sand weg (`sandKeepFreeM`). Pferde, die grasen, wählen keinen Platz auf dem Sand.
   Liegende Pferde brauchen `lyingGapExtraM` mehr Abstand; ein gerufenes liegendes Pferd steht zügig auf
   (`hurryLying`) und geht dann. Die Zeit des Wälzens richtet sich nach `durationS.roll` (zwei Runden ab
   `rollTwoRoundsS`, der Rest ist Ruhe). Fellpflege:
   das führende Pferd geht zu einem Standplatz (`groomStageM`), nähert sich auf einer geraden Bahn
   (`groomWalkMps`), steht entgegengesetzt Kopf an Schulter; nach 10 bis 30 s geht ein Pferd allein
-  ≥ 5,2 m weg (das andere bleibt stehen). Spielen: gerade Bahnen in Trab oder Galopp mit höchstens
-  einmaligem Bremsen und einem kleinen Bocksprung (`hop`, `y`).
+  weg (das andere bleibt stehen): zuerst auf einer freien geraden Bahn (`groomAwayShortM`), sonst nach
+  `groomAwayWaitS` Schritt für Schritt in jeder freien Richtung (`stepApart`), bis der Mindestabstand
+  erreicht ist; um ein Paar bleibt `groomRoomM` frei. Spielen: gerade Bahnen in Trab oder Galopp und ein
+  kleiner Bocksprung (`hop`, `y`). Ein Spiel beginnt nur, wenn alle laufenden Pferde auf einer Kopie ihrer
+  Bewegung die ersten Sekunden (bis `playMinPeakMps`) ohne Bremsen schaffen (Zaun, Nachbarn, Mitläufer,
+  `playMateClearM`); die Spur wird vom kleinsten Drehen aus gewählt.
 - Prüf-Seite: Schritt `pasture-roll` nur über `step=pasture-roll` (nicht in der Tour): wie `pasture-8`,
   das Pferd in Box 3 wälzt sich zwei Sekunden nach dem Start (`rollAtS` des Eintrags in
   `setPastureHorses`); `data-state.scene.pasture.horses[].lying` und `.activity` zeigen es.
@@ -266,10 +275,19 @@ Aussichtspunkt, alle 8 Pferde auf der Koppel, ohne Verdeckung durch Culling.
 - Der Anteil „spielen" ist von 0,01 auf 0,006 gesenkt: Der Abstand zwischen zwei Spielen (`playGapS` bis
   120 s, für die ganze Herde) begrenzt das Spiel auf etwa 0,55 % der Pferd-Zeit; 1 % ist bei dieser
   Kappe und der Länge eines Spiels nicht erreichbar. Die Kappe selbst ist unverändert.
-- Hinausführen (8 Pferde im Abstand von 2 s und von 10 s, je 200
-  Seeds; `pasture-motion.turnout.test.js`): ein Pferd wälzt sich in der ersten Minute mit 0,47 (2 s) und
-  0,45 (10 s) [Soll 0,5 ± 0,05]; die Nachfolge liegt bei 0,38 und 0,37 [Soll 0,4 ± 0,05]; gezählt
-  wurden 637 und 532 Wälzen. Höchstens `rollSpotsMax` Pferde liegen zugleich auf dem Sand.
+- Hinausführen (8 Pferde im Abstand von 2 s und von 10 s, je 200 Seeds;
+  `pasture-motion.turnout.test.js`): ein Pferd wälzt sich in der ersten Minute mit 0,46 (2 s und 10 s)
+  [Soll 0,5 ± 0,05]; davon auf dem Sand 0,54 (2 s) und 0,66 (10 s) [Soll über 0,5]. Die Nachfolge (nur
+  Pferde, die an der Stelle des ersten oder höchstens `rollFollowNearM` daneben liegen; gezählt ab der
+  zweiten Minute, ein Folgender mit der Rolle, der er folgt) liegt bei 0,36 und 0,38 [Soll 0,4 ± 0,05];
+  gezählt wurden 731 und 701 Wälzen. Höchstens `rollSpotsMax` (3) Pferde liegen zugleich auf dem Sand.
+- Fellpflege: längste zusammenhängende Fellpflege-Tätigkeit (Standplatz, Pflege, Weggehen) über 100 Seeds
+  mit je 1 800 s etwa 69 s (Grenze im Test: `durationS.groom[1]` + 45 s).
+- Spiel: in 100 Seeds mit je 1 800 s begannen etwa 1 150 Spiele von Pferden; kein Spiel ohne Trab oder
+  Galopp über 1,5 m/s (vorher etwa ein Viertel gebremst und langsam).
+- Zeit eines einzelnen Schritts von `createHerd` (8 Pferde, 6 Seeds, 900 s, mit Hinausführen; jeder Schritt
+  dreimal gemessen, die beste Zeit zählt; Node, ohne Last): längster Schritt etwa 1,5 ms (vorher etwa 7 ms
+  beim ersten Wälzen); Grenze im Test 2 ms.
 - Haltung (`lying-pose.test.js`, Pferd und Pony, beide Seiten, drei Stufen, jedes Bild): Hufe schweben in
   Übergängen höchstens etwa 0,052 m, Haare tauchen höchstens etwa 0,02 m ein.
 - Über 80 Seeds mit je 1 800 s bei Schritt 0,1 s, 0,05 s und 1/30 s: kein Verletzen von Zaun, Tränke,

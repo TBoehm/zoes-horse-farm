@@ -342,6 +342,8 @@ describe('the horses at the paddock doors (STA-033b, rules 42 and 43)', () => {
 describe('the behaviours of the herd (STA-033c, rule 45)', () => {
   const H = TUNING.stable.herd;
   const HERD_SEEDS = 12;
+  // the way to the partner and the way away, with the wait for a free lane, besides the 10 to 30 s of the groom (s)
+  const GROOM_WAYS_S = 45;
   const HERD_SECONDS = 900;
   const trough = pastureObstacles().find((o) => o.name === 'trough');
   const shelter = pastureObstacles().find((o) => o.name === 'shelter');
@@ -351,6 +353,7 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
     violations: [],
     plays: [], // { startS, endS, longestS }
     groomTimes: [],
+    groomActivityS: [], // how long a horse shows `groom` in one go (the way there and away included)
     lyingFrames: 0,
     bucks: 0,
     gaits: new Set(),
@@ -372,6 +375,7 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
     for (let seed = 1; seed <= HERD_SEEDS; seed += 1) {
       let play = null;
       const groomSince = new Map();
+      const groomActive = new Map();
       simulate(seed, {
         onStep(herd, nowS) {
           herd.agents.forEach((a, n) => {
@@ -397,6 +401,12 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
               if (bodyGap(a, b) < (pair ? 0 : P.minGapM - 1e-6)) {
                 stat.violations.push(`${where} and ${m}`);
               }
+            }
+            // the whole of a groom, the way to the partner and the way away included
+            if (a.activity === 'groom') groomActive.set(a, (groomActive.get(a) ?? 0) + DT);
+            else if (groomActive.has(a)) {
+              stat.groomActivityS.push(groomActive.get(a));
+              groomActive.delete(a);
             }
             // a groom is 10 to 30 s
             if (a.groomSide !== 0 && !groomSince.has(a)) groomSince.set(a, nowS);
@@ -437,6 +447,12 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
     }
   });
 
+  it('never stands in a groom for long without grooming: the whole of it is the groom and short ways', () => {
+    expect(stat.groomActivityS.length).toBeGreaterThan(0);
+    const longest = Math.max(...stat.groomActivityS);
+    expect(longest).toBeLessThanOrEqual(H.durationS.groom[1] + GROOM_WAYS_S);
+  });
+
   it('plays for at most 10 s, with at least 2 minutes between two plays on the whole pasture, bucking once', () => {
     expect(stat.plays.length).toBeGreaterThanOrEqual(2);
     expect(stat.bucks).toBeGreaterThan(0);
@@ -448,7 +464,8 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
       const prev = stat.plays[i - 1];
       const next = stat.plays[i];
       if (next.seed !== prev.seed) continue;
-      expect(next.startS - prev.endS).toBeGreaterThanOrEqual(H.playGapS - 1);
+      // (`endS` is the time of the last frame of the play: the play ends one step later)
+      expect(next.startS - (prev.endS + DT)).toBeGreaterThanOrEqual(H.playGapS);
     }
   });
 
@@ -458,15 +475,20 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
     for (const gait of stat.gaits) expect(['halt', 'walk', 'trot', 'canter']).toContain(gait);
   });
 
-  it('never has two horses lying at the same time (one sand)', () => {
+  it('never has more horses lying on the sand than the sand has room for (rollSpotsMax)', () => {
+    let most = 0;
     for (let seed = 1; seed <= 3; seed += 1) {
       simulate(seed, {
         seconds: 600,
         onStep: (herd) => {
-          expect(herd.agents.filter((a) => a.lying).length).toBeLessThanOrEqual(1);
+          // a roll on the grass beside the sand takes no room of it
+          const onSand = herd.agents.filter((a) => a.lying && a.act?.local !== true).length;
+          most = Math.max(most, onSand);
+          expect(onSand).toBeLessThanOrEqual(TUNING.stable.herd.rollSpotsMax);
         },
       });
     }
+    expect(most).toBeGreaterThan(0);
   }, 60_000);
 
   it('rolls within the first minute with a plan, mostly on the sand, and lies down there', () => {

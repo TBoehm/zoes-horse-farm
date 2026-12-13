@@ -535,14 +535,11 @@ describe('the behaviours of the herd on the pasture (STA-033c, rule 45)', () => 
         const states = calls.get(box).states;
         const now = open.get(box);
         if (agent.activity === 'play') {
-          if (!now) open.set(box, { from: states.length, braked: false });
-          else if (agent.act?.braking) now.braked = true;
+          if (!now) open.set(box, { from: states.length });
         } else if (now) {
           const told = states.slice(now.from);
           plays.push({
-            // (a horse that runs into another one on its lane brakes: that play is short and slow)
-            fast:
-              now.braked || told.some((s) => ['trot', 'canter'].includes(s.gait) && s.speed > 1.5),
+            fast: told.some((s) => ['trot', 'canter'].includes(s.gait) && s.speed > 1.5),
             buck: told.some((s) => s.hop && s.hop.progress >= 0 && s.y > 0),
           });
           open.delete(box);

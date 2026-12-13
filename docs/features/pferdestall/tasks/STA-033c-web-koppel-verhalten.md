@@ -78,18 +78,18 @@ die Mini-Spec.
       mindestens 200 Seeds auf ±0,05 genau, auch wenn mehrere Pferde im Abstand von 2 oder 10 s
       hinausgeführt werden (Regel 45; Nachweis: Tests `herd.js` und an der Bewegung, Posen-Tests,
       Smoke stable-pasture-herd, Prüf-Seite `pasture-roll`).
-      Beleg: `herd.test.js` (Chance `rollAfterTurnOut` und `rollFollow` über 2000 Seeds, Nachfolge nur mit freiem Pferd, in der ersten Minute kein freies Wälzen), `pasture-motion.turnout.test.js` (8 Pferde im Abstand von 2 und 10 s hinausgeführt, je 200 Seeds: Häufigkeit des Wälzens in der ersten Minute und der Nachfolge in der Bewegung, höchstens `rollSpotsMax` Pferde auf dem Sand), `pasture-motion.test.js` (Wälzen in den ersten 60 s über 40 Seeds, die Liegezeit liegt in `durationS.roll`, ein gerufenes liegendes Pferd steht erst auf, ein Wälzer zur Zeit pro Platz), `horse/lying-pose.test.js` (Zeitlinie Hinlegen, Rücken, Aufstehen, Schütteln; Vorderbeine zuerst; zügiges Aufstehen ohne Sprung; Boden-Kontakt und stetiger Verlauf an echter Geometrie, Pferd und Pony, beide Seiten, drei Stufen), Prüf-Seite `pasture-roll` (`render-harness*.test.js`), Smoke `stable-pasture-herd.spec.js` (liegendes Pferd im echten Bild).
+      Beleg: `herd.test.js` (Chance `rollAfterTurnOut` und `rollFollow` über 2000 Seeds, Nachfolge nur mit freiem Pferd, in der ersten Minute kein freies Wälzen), `pasture-motion.turnout.test.js` (8 Pferde im Abstand von 2 und 10 s hinausgeführt, je 200 Seeds: Häufigkeit des Wälzens in der ersten Minute und der Nachfolge in der Bewegung, in der ersten Minute liegen die meisten Wälzer auf dem Sand, ein Pferd folgt nur, wenn es nahe der ersten Stelle liegt, höchstens `rollSpotsMax` Pferde auf dem Sand), `pasture-motion.test.js` (Wälzen in den ersten 60 s über 40 Seeds, die Liegezeit liegt in `durationS.roll`, ein gerufenes liegendes Pferd steht erst auf, ein Wälzer zur Zeit pro Platz), `horse/lying-pose.test.js` (Zeitlinie Hinlegen, Rücken, Aufstehen, Schütteln; Vorderbeine zuerst; zügiges Aufstehen ohne Sprung; Boden-Kontakt und stetiger Verlauf an echter Geometrie, Pferd und Pony, beide Seiten, drei Stufen), Prüf-Seite `pasture-roll` (`render-harness*.test.js`), Smoke `stable-pasture-herd.spec.js` (liegendes Pferd im echten Bild).
 - [ ] Gegenseitige Fellpflege gibt es nur mit mindestens zwei Pferden auf der Koppel; die beiden
       stehen Kopf an Schulter in entgegengesetzter Richtung und knabbern am Mähnenkamm, 10 bis 30
       Sekunden (Spielwerte), ohne sich zu durchdringen (Regel 45; Nachweis: Tests `herd.js`,
       `pasture-motion`, Smoke stable-pasture-herd).
-      Beleg: `herd.test.js` ("is only with two horses at least and a free partner", "lasts between the values of the tuning"), `pasture-motion.test.js` (Fellpflege 10 bis 30 s, nur das Paar berührt sich, nur mit zwei Pferden; einzelnes Pferd ohne Fellpflege), `horse/care-doze.test.js` (Hals zur Seite des Partners), `pasture-horses.test.js` (Fellpflege-Haltung). Ein Smoke dafür entfällt: ein Unit-Test deckt die Wirkung vollständig ab.
+      Beleg: `herd.test.js` ("is only with two horses at least and a free partner", "lasts between the values of the tuning"), `pasture-motion.test.js` (Fellpflege 10 bis 30 s, keine lange Fellpflege-Tätigkeit ohne Pflege, nur das Paar berührt sich, nur mit zwei Pferden; einzelnes Pferd ohne Fellpflege), `horse/care-doze.test.js` (Hals zur Seite des Partners), `pasture-horses.test.js` (Fellpflege-Haltung). Ein Smoke dafür entfällt: ein Unit-Test deckt die Wirkung vollständig ab.
 - [ ] Spielen und Rennen: zwei oder mehr Pferde (oder eines allein) traben oder galoppieren kurz
       und machen einen kleinen Bocksprung; jedes Spiel dauert höchstens 10 Sekunden, und zwischen
       zwei Spielen auf der ganzen Koppel liegen mindestens 2 Minuten Stall-Zeit (Spielwerte
       `herd.playMaxS`, `herd.playGapS`; in jedem von mindestens 200 Seeds eingehalten) (Regel 45;
       Nachweis: Tests `herd.js`).
-      Beleg: `herd.test.js` ("lasts at most playMaxS and starts at least playGapS after the last one on the whole pasture, in 200 seeds", Partner, Warten), `pasture-motion.test.js` (Spiel höchstens 10 s, Abstand ≥ 119 s, Bocksprung), `pasture-horses.test.js` (Trab, Galopp und in jedem Spiel ein Bocksprung am Pferd; alle anderen Pferde Schritt und Halt).
+      Beleg: `herd.test.js` ("lasts at most playMaxS and starts at least playGapS after the last one on the whole pasture, in 200 seeds", Partner, Warten), `pasture-motion.test.js` (Spiel höchstens 10 s, Abstand ≥ `playGapS` ab dem Ende des Spiels, Bocksprung), `pasture-horses.test.js` (in jedem Spiel Trab oder Galopp über 1,5 m/s und ein Bocksprung am Pferd; alle anderen Pferde Schritt und Halt).
 - [ ] Mit nur einem Pferd auf der Koppel gibt es alles außer gegenseitiger Fellpflege (Grenzfälle;
       Nachweis: Tests `herd.js`).
       Beleg: `herd.test.js` ("does everything but the groom, and has all the shares of the others without it"), `pasture-motion.test.js` (ein einzelnes Pferd und Pony über 12 Seeds mit je 1 500 s: alles außer Fellpflege).
@@ -102,7 +102,7 @@ die Mini-Spec.
       Pferd und Pony verhalten sich gleich und passen in ihren Haltungen zu ihrer Größe (Regeln 12,
       45; Nachweis: Tests `herd.js`, Posen-Tests für Pony).
       Beleg: `herd.test.js` ("does not change the state of the game: the module imports nothing but the tuning", "is the same for a horse and a pony"), `horse/lying-pose.test.js` und `horse/care-doze.test.js` (Pony), `pasture-motion.test.js` (Pony und Pferd).
-- [ ] Alle Verhaltensweisen sind auf jeder Grafikstufe zu sehen; mit 8 Pferden auf der Koppel
+- [ ] Alle Verhaltensweisen sind auf jeder Grafikstufe zu sehen; ein einzelner Schritt der Herde bleibt kurz (`pasture-motion.turnout.test.js`); mit 8 Pferden auf der Koppel
       bleibt das Bild in den Grenzen der Mini-Spec, der Speicher ≤ Reitplatz, und die Prüf-Seite
       zeigt die Bildrate in `pasture-8` und `pasture-roll` (Regeln 9, 45; Nachweis: Tests
       `stable-lod`, `stable-budget`, Smoke stable-harness).
@@ -118,19 +118,26 @@ die Mini-Spec.
 - Dösen „gern im Unterstand": Das Dach des Unterstands ist ein Sperrkreis, auf dem kein Pferd stehen
   darf; gedöst wird deshalb an der Südseite (`dozeShelterGapM`) oder dort, wo das Pferd steht.
 - Anteile: `herd.js` wählt mit einer Bilanz (Soll minus gezeigter Anteil, Kosten je Wahl); die
-  Bewegung zählt Weg, Warten und Gehen zum Platz für die Verhaltensweise. Der Spielanteil ist auf
-  0,006 gesenkt, weil der Abstand zwischen zwei Spielen (`playGapS`) ihn nach oben begrenzt; die
-  Begründung und die gemessenen Zahlen stehen im Anhang der Mini-Spec.
-- Wälzen nach dem Hinauskommen wird einmal geplant (`planTurnOut`, 4 bis 25 s) und unterbricht Grasen,
-  Umsehen, Gehen und den Weg zur Tränke; ein Wälzer zur Zeit, ein folgendes Pferd über Aufträge mit
-  Verzögerung (`rollFollowValidS`). Der Sand hat `rollSpotsMax` (2) Plätze; geplante Wälzer und
-  Aufträge gehen vor einem freien Wälzen der Herde. Kommt ein Pferd auf dem Weg zum Sand nicht
-  weiter, wälzt es sich auf dem Gras, wo es steht. Liegende Pferde brauchen `lyingGapExtraM` mehr
+  Bewegung zählt Weg, Warten und Gehen zum Platz für die Verhaltensweise. Der Spielanteil steht
+  auf 0,006 (siehe „Entscheidung Koordinator 2026-12-13“ unten).
+- Wälzen nach dem Hinauskommen wird einmal geplant (`planTurnOut`, `rollAfterTurnOutS`) und
+  unterbricht Grasen, Umsehen, Gehen und den Weg zur Tränke. Ein folgendes Pferd kommt über Aufträge
+  mit Verzögerung (`rollFollowValidS`) an dieselbe Stelle, oder, wenn dort ein Pferd steht, in deren
+  Nähe (`rollFollowNearM`); nur solche Wälzer zählen als „folgt“. Der Sand hat `rollSpotsMax` (3)
+  Plätze; geplante Wälzer und Aufträge gehen vor einem freien Wälzen der Herde. Ist der Sand nur
+  belegt, versucht das Pferd es nach `rollRetryS` erneut; auf dem Gras wälzt es sich nur, wenn der
+  Weg zum Sand nicht gelingt oder die Zeit (`rollWindowS`) abläuft. Liegende Pferde brauchen `lyingGapExtraM` mehr
   Abstand; ein gerufenes liegendes Pferd steht zügig auf, bevor es geht.
 - Fellpflege: das führende Pferd geht zu einem Standplatz, nähert sich auf gerader Bahn, das Paar steht
-  entgegengesetzt; zum Ende geht nur ein Pferd weg (mindestens 5,2 m), notfalls wartet das Paar bis zu
-  600 s auf eine freie Bahn statt nebeneinander zu enden.
-- Spiel: gerade Bahnen in Trab oder Galopp, höchstens einmaliges Bremsen, ein Bocksprung (`hop`, `y`).
+  entgegengesetzt; zum Ende geht nur ein Pferd weg; findet es nach `groomAwayWaitS` (wenige Sekunden)
+  keine freie gerade Bahn, tritt es in beliebiger freier Richtung zur Seite, bis der Mindestabstand
+  erreicht ist. Das Paar steht so nie lange berührend ohne Fellpflege.
+- Spiel: gerade Bahnen in Trab oder Galopp, ein Bocksprung (`hop`, `y`). Ein Spiel beginnt nur, wenn
+  jedes laufende Pferd auf einer Kopie seiner Bewegung die ersten Sekunden ohne Bremsen schafft
+  (Zaun, Nachbarn, Mitläufer); so ist jedes Spiel mit Trab oder Galopp schneller als 1,5 m/s zu sehen.
+- Wegsuche um Pferde (`routeAroundHorses`): Gitterpunkte und ihre festen Verbindungen werden einmal
+  berechnet, die Suche läuft mit A* und prüft nur nahe Pferde; ein Test begrenzt die Zeit eines
+  einzelnen Schritts von `createHerd`.
 - `grazing-logic.js` bleibt unverändert (der Reitplatz-Paddock nutzt es); alles Neue liegt in
   `pasture-motion.js` und `horse/`.
 - Bestehende Tests wurden angepasst, nicht gelockert: Abstandsprüfung nimmt vom Mindestabstand nur das
@@ -158,6 +165,10 @@ die Mini-Spec.
   Häufigkeiten sind Spielwerte, die Tests über feste Seeds mit Toleranz prüfen.
 
 ## Entscheidung Koordinator 2026-12-13 (Empfehlung übernommen, vom User jederzeit änderbar)
+- Spielanteil: `shares.play` steht auf 0,006 statt 0,01. Grund: Das Konzept legt nur „höchstens alle
+  2 Minuten, höchstens 10 s“ fest; das erlaubt höchstens etwa 0,55 % Spielzeit, ein Wert von 0,01
+  wäre also nie erreichbar. Der User kann den Wert jederzeit ändern (Begründung und Messung im
+  Anhang der Mini-Spec).
 - Der Vorversuch Wälzen (STA-033a) zeigt: machbar mit den vorhandenen Knochen, Aufwand für das
   Wälzen M. Das Ticket bleibt wegen Dösen, Fellpflege als Paar und Spielen bei Aufwand L und geht
   auf `ready-for-dev`.

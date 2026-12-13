@@ -354,7 +354,7 @@ export const TUNING = {
       // came out (always within `rollWindowS`); when a horse rolls, another one follows at the same place
       // with chance `rollFollow`, `rollFollowDelayS` seconds after the first one has got up
       rollAfterTurnOut: 0.5,
-      rollAfterTurnOutS: [4, 25],
+      rollAfterTurnOutS: [3, 15],
       rollWindowS: 60,
       rollFollow: 0.4,
       rollFollowDelayS: [1.5, 6],
@@ -362,7 +362,7 @@ export const TUNING = {
       // valid `rollFollowValidS` after its delay; the horse that has got up walks `rollAwayM` away from the place
       // (the one that follows takes it); the roll is two rounds over the back from `rollTwoRoundsS` on (the rest
       // of its time is the rest on the breast bone)
-      rollSpotsMax: 2,
+      rollSpotsMax: 3,
       rollFollowValidS: 120,
       rollAwayM: 5,
       rollTwoRoundsS: 20.5,
@@ -395,19 +395,35 @@ export const TUNING = {
       playMinPeakMps: 2.2,
       // a play keeps this far (m) from the horses it passes
       playLaneClearM: 3,
+      // the first metres of a lane keep the gap to the horses that run too (m)
+      playMateClearM: 4,
       // the pair that grooms each other: the second horse stands `groomLateralM` beside the first, its
       // withers `groomAlongM` ahead of the withers of the first (the heads reach the withers of the other)
       groomLateralM: 0.78,
       groomAlongM: 0.9,
       // the last metres to the groom place at this pace (m/s); a pair that cannot part (no free way) waits this long
-      // (s) for one; the way of the lead keeps this gap (m) between the bodies and the other horses; the room (m) that a planned
+      // (s) for one, then it leaves straight on by the first of the shorter ways `groomAwayShortM` (m) that is clear; the way of the lead keeps this gap (m) between the bodies and the other horses; the room (m) that a planned
       // way keeps from the trough and the shelter
       groomWalkMps: 0.6,
-      groomAwayWaitS: 600,
+      groomAwayWaitS: 4,
+      groomAwayShortM: [4.6, 4, 3.4],
       groomLaneClearM: 1,
+      // the room (m) that the other horses leave a pair that grooms, besides the gap that horses keep
+      groomRoomM: 0.6,
       routeRoomM: 0.3,
+      routeEndsM: 0.5,
+      routeCutM: 1.0,
+      rollArriveM: 0.8,
       // a roll whose way stays blocked is tried again after this long (s)
       rollBlockedRetryS: [1, 3],
+      // a roll that is due and finds the sand taken waits and asks again after `rollRetryS` (s); only in the last
+      // `rollGrassLateS` (s) of the first minute out, or when the way to the sand has failed for `rollWayGraceS` (s), it is
+      // done on the grass beside the sand
+      rollRetryS: 1,
+      rollGrassLateS: 20,
+      rollWayGraceS: 0,
+      // a horse that follows lies down at the place of the roll, or when a horse stands there up to this far (m) from it
+      rollFollowNearM: 3,
       // a walk to the sand that gets less than `rollNoProgressM` (m) in `rollNoProgressS` (s) is given up
       rollNoProgressS: 4,
       rollNoProgressM: 0.5,
@@ -422,7 +438,7 @@ export const TUNING = {
       backoffTries: 3,
       // a walk that a horse blocks tries a way point this far off (m), turned from the way to the goal by these (rad)
       // the horses that graze keep this far off the sand of the roll (m, beyond its radius)
-      sandKeepFreeM: 0.5,
+      sandKeepFreeM: 2.5,
       // a roll plans its way round the horses that stand there (the first metre of it is not looked at)
       routeStartFreeM: 1,
       // the longest leg between two way points of such a way (m)
