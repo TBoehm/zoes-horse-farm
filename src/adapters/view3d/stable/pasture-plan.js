@@ -19,7 +19,7 @@
 // (building.north.* of outdoor-plan.js ends at the first door), the roof from where the yard stops
 // seeing it, and everything on the grass.
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
-import { boxLayout, PASTURE } from './layout.js';
+import { boxLayout, PASTURE, pastureWornSpots } from './layout.js';
 import {
   box,
   BUILDING_LENGTH,
@@ -28,7 +28,10 @@ import {
   make,
   OUTDOOR_COLORS,
   partsGeometry,
+  patchPart,
+  POST,
   RIDGE,
+  rngOf,
   WALL_TOP,
 } from './outdoor-plan.js';
 
@@ -38,7 +41,28 @@ export const PASTURE_COLORS = Object.freeze({
   water: 0x7fb3cf,
   shelterRoof: 0x8a5a45,
   boards: 0xb4905f,
+  // STA-033d: the tones of the grass (light, middle, dark, olive), the worn earth (middle, rim that runs
+  // into the grass), the shadow of the tree (middle, rim), hay, the salt lick, the iron of the gate
+  grass: Object.freeze([0x93c46f, 0x7fae62, 0x6a9a50, 0x8aa85c]),
+  earth: 0x7d5b38,
+  earthRim: 0x948e58,
+  shade: 0x477238,
+  shadeRim: 0x588444,
+  hay: 0xdcbc62,
+  hayTop: 0xeed98a,
+  lick: 0xeadfd6,
+  lickTop: 0xf7f1ec,
+  iron: 0x3b3d40,
 });
+
+/** The rules of the levels (STA-033d): cells of the grass patches, corners of an ellipse (earth, shadow). */
+export const DECOR_RULES = Object.freeze({
+  low: Object.freeze({ cells: [6, 4], sides: 5, shadeSides: 8 }),
+  medium: Object.freeze({ cells: [7, 5], sides: 6, shadeSides: 10 }),
+  high: Object.freeze({ cells: [9, 6], sides: 8, shadeSides: 12 }),
+});
+export const GRASS_SEED = 56;
+const HEIGHTS = Object.freeze({ grass: 0.006, earth: 0.018, shade: 0.022 });
 
 const PLASTER_FROM = 1.2; // the brick of the exterior wall ends here (outdoor-plan.js)
 const DOOR_TOP = 2.2;
@@ -49,9 +73,12 @@ const WALL_Z = [-3.7, -3.6];
 /** The runs of the fence { name, from, to } (x, z): north, east, and the west side that the yard does not have. */
 function fenceRunsOfPasture() {
   const a = PASTURE.area;
+  const g = PASTURE.gate;
   return [
     { name: 'west', from: [a.x0, -8.5], to: [a.x0, a.z0] },
-    { name: 'north', from: [a.x0, a.z0], to: [a.x1, a.z0] },
+    // the gate stands between two posts of the north fence (STA-033d)
+    { name: 'north.west', from: [a.x0, a.z0], to: [g.x0, a.z0] },
+    { name: 'north.east', from: [g.x1, a.z0], to: [a.x1, a.z0] },
     { name: 'east', from: [a.x1, a.z0], to: [a.x1, a.z1] },
   ];
 }
@@ -191,6 +218,218 @@ function shelterParts() {
   return parts;
 }
 
+/**
+ * The grass of the pasture as patches (STA-033d, rule 42): a lattice of cells over the whole grass with
+ * jittered inner corners, every cell in one of four tones. A tone is more likely to run on from the cell
+ * to the west or north, so that there are patches of different sizes and every tone comes up in several.
+ * Returns the cells { name, tone, cell: [i, j], part } and the tone grid.
+ */
+export function grassCells(level = 'low', seed = GRASS_SEED) {
+  const rules = DECOR_RULES[level] ?? DECOR_RULES.low;
+  const [nx, nz] = rules.cells;
+  const a = PASTURE.area;
+  const rng = rngOf(seed * 1009 + nx);
+  // the corners on the edge of the grass stay on the edge; the inner ones are jittered
+  const cx = (a.x1 - a.x0) / nx;
+  const cz = (a.z1 - a.z0) / nz;
+  const corner = (i, j) => {
+    const jx = i === 0 || i === nx ? 0 : (rng() - 0.5) * cx * 0.6;
+    const jz = j === 0 || j === nz ? 0 : (rng() - 0.5) * cz * 0.6;
+    return [i === nx ? a.x1 : a.x0 + i * cx + jx, j === nz ? a.z1 : a.z0 + j * cz + jz];
+  };
+  const lattice = Array.from({ length: nx + 1 }, (_, i) =>
+    Array.from({ length: nz + 1 }, (_, j) => corner(i, j)),
+  );
+  const tones = PASTURE_COLORS.grass.length;
+  const grid = Array.from({ length: nx }, () => new Array(nz).fill(0));
+  const used = new Array(tones).fill(0);
+  const cells = [];
+  for (let j = 0; j < nz; j += 1) {
+    for (let i = 0; i < nx; i += 1) {
+      const west = i > 0 ? grid[i - 1][j] : null;
+      const north = j > 0 ? grid[i][j - 1] : null;
+      // a tone is likely to run on from the west or the north; else the tone that is used least so far comes up
+      // more often than the others, so that no tone takes over
+      const roll = rng();
+      let tone;
+      if (west !== null && roll < 0.22) tone = west;
+      else if (north !== null && roll < 0.4) tone = north;
+      else if (roll < 0.75) tone = used.indexOf(Math.min(...used));
+      else tone = Math.floor(rng() * tones);
+      used[tone] += 1;
+      grid[i][j] = tone;
+      const points = [lattice[i][j], lattice[i + 1][j], lattice[i + 1][j + 1], lattice[i][j + 1]];
+      cells.push({
+        name: `pasture.grass.${i}.${j}`,
+        tone,
+        cell: [i, j],
+        part: {
+          ...patchPart(
+            `pasture.grass.${i}.${j}`,
+            points,
+            HEIGHTS.grass,
+            PASTURE_COLORS.grass[tone],
+          ),
+          tone,
+          cell: [i, j],
+        },
+      });
+    }
+  }
+  return { cells, grid, nx, nz };
+}
+
+/** An ellipse as `sides` points (the radius wobbles a little, by `seed`) round (x, z). */
+function ellipsePoints(x, z, rx, rz, sides, seed) {
+  const rng = rngOf(seed);
+  const a = PASTURE.area;
+  const within = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  return Array.from({ length: sides }, (_, k) => {
+    const t = (k / sides) * Math.PI * 2;
+    const w = 0.9 + 0.2 * rng();
+    // the grass ends at the fence and at the wall
+    return [
+      within(x + Math.cos(t) * rx * w, a.x0, a.x1),
+      within(z + Math.sin(t) * rz * w, a.z0, a.z1),
+    ];
+  });
+}
+
+/** The worn places of the earth and the shadow of the tree as soft patches (centre dark, rim into the grass). */
+function groundParts(rules) {
+  const parts = [];
+  for (const [k, spot] of pastureWornSpots().entries()) {
+    parts.push({
+      ...patchPart(
+        `pasture.earth.${spot.name}`,
+        ellipsePoints(spot.x, spot.z, spot.rx, spot.rz, rules.sides, 100 + k),
+        HEIGHTS.earth,
+        PASTURE_COLORS.earthRim,
+        { x: spot.x, z: spot.z, color: PASTURE_COLORS.earth },
+      ),
+      ellipse: spot,
+    });
+  }
+  const sh = PASTURE.tree.shade;
+  parts.push({
+    ...patchPart(
+      'pasture.shade',
+      ellipsePoints(sh.x, sh.z, sh.rx, sh.rz, rules.shadeSides, 200),
+      HEIGHTS.shade,
+      PASTURE_COLORS.shadeRim,
+      { x: sh.x, z: sh.z, color: PASTURE_COLORS.shade },
+    ),
+    ellipse: sh,
+  });
+  return parts;
+}
+
+/** The gate in the north fence: a frame with cross boards, a board in the middle and a latch of iron. */
+function gateParts() {
+  const g = PASTURE.gate;
+  const z = PASTURE.area.z0;
+  const wood = OUTDOOR_COLORS.gate;
+  const from = g.x0 + POST.half;
+  const to = g.x1 - POST.half;
+  const parts = [];
+  for (const [k, [x0, x1]] of [
+    [from, from + 0.1],
+    [to - 0.1, to],
+  ].entries()) {
+    parts.push(
+      box(
+        `pasture.gate.stile.${k}`,
+        [x0, 0.12, z - 0.04],
+        [x1, g.height, z + 0.04],
+        wood,
+        ['ny'],
+        OUTDOOR_COLORS.fencePostCut,
+      ),
+    );
+  }
+  for (const [k, y] of [0.28, 0.62, g.height - 0.14].entries()) {
+    parts.push(
+      box(
+        `pasture.gate.board.${k}`,
+        [from + 0.1, y, z - 0.03],
+        [to - 0.1, y + 0.12, z + 0.03],
+        k % 2 ? OUTDOOR_COLORS.fenceAlt : wood,
+        ['ny', 'px', 'nx'],
+      ),
+    );
+  }
+  // the latch on the outer side: a bar over the free stile and a knob on it
+  parts.push(
+    box(
+      'pasture.gate.latch.bar',
+      [to - 0.62, 0.8, z - 0.08],
+      [to - 0.04, 0.86, z - 0.04],
+      PASTURE_COLORS.iron,
+      ['ny', 'pz'],
+    ),
+    box(
+      'pasture.gate.latch.knob',
+      [to - 0.24, 0.76, z - 0.11],
+      [to - 0.16, 0.9, z - 0.04],
+      PASTURE_COLORS.iron,
+      ['ny', 'pz'],
+    ),
+  );
+  return parts;
+}
+
+/** The hay rack (hay in a frame on two legs) and the salt lick (a block in a holder) in the shelter. */
+function furnishingParts() {
+  const r = PASTURE.rack;
+  const l = PASTURE.lick;
+  const wood = OUTDOOR_COLORS.trough;
+  const midZ = (r.z0 + r.z1) / 2;
+  const parts = [];
+  for (const [k, x] of [r.x0 + 0.1, r.x1 - 0.1].entries()) {
+    parts.push(
+      box(
+        `shelter.rack.leg.${k}`,
+        [x - 0.05, 0, midZ - 0.05],
+        [x + 0.05, r.y0, midZ + 0.05],
+        OUTDOOR_COLORS.fencePost,
+        ['ny', 'py'],
+      ),
+    );
+  }
+  parts.push(
+    box('shelter.rack.bed', [r.x0, r.y0, r.z0], [r.x1, r.y0 + 0.06, r.z1], wood, ['ny']),
+    box(
+      'shelter.rack.hay',
+      [r.x0 + 0.05, r.y0 + 0.06, r.z0 + 0.05],
+      [r.x1 - 0.05, r.y1, r.z1 - 0.05],
+      PASTURE_COLORS.hay,
+      ['ny'],
+      PASTURE_COLORS.hayTop,
+    ),
+    box('shelter.rack.front', [r.x0, r.y0 + 0.12, r.z1 - 0.04], [r.x1, r.y0 + 0.22, r.z1], wood, [
+      'ny',
+    ]),
+  );
+  parts.push(
+    box(
+      'shelter.lick.post',
+      [l.x - 0.05, 0, l.z - 0.05],
+      [l.x + 0.05, l.holder, l.z + 0.05],
+      OUTDOOR_COLORS.fencePost,
+      ['ny', 'py'],
+    ),
+    box(
+      'shelter.lick.block',
+      [l.x - l.size / 2, l.holder, l.z - l.size / 2],
+      [l.x + l.size / 2, l.holder + l.size * 0.9, l.z + l.size / 2],
+      PASTURE_COLORS.lick,
+      ['ny'],
+      PASTURE_COLORS.lickTop,
+    ),
+  );
+  return parts;
+}
+
 const PLAN_CACHE = new Map();
 
 /** The parts of the pasture (the same list for the same level; not the door leaves). */
@@ -224,6 +463,14 @@ export function pastureParts(level = 'low') {
       true,
       { x: roll.x, z: roll.z, r0: 0, r1: roll.radius, y: 0.014 },
     ),
+  );
+  // STA-033d (rule 42): the grass in patches, worn earth, the shadow, the gate, the rack and the lick, the shade tree
+  const rules = DECOR_RULES[key];
+  parts.push(
+    ...grassCells(key).cells.map((c) => c.part),
+    ...groundParts(rules),
+    ...gateParts(),
+    ...furnishingParts(),
   );
   PLAN_CACHE.set(key, Object.freeze(parts));
   return PLAN_CACHE.get(key);

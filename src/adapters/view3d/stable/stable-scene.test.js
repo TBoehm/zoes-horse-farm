@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
+import { sceneStats } from '../../../../tests/support/scene-stats.js';
 import { collectGpuObjects, createGpuEpoch, detachFromLostContext } from '../resilience.js';
 import { QUALITY_PRESETS } from '../quality.js';
 import { STABLE_SEED, createRng } from '../textures.js';
@@ -206,7 +207,13 @@ describe('contract', () => {
         // the soft shadow spot of the horses shows only with a horse (STA-013a), the veil of the
         // runs only while it covers something (STA-013b)
         // the leader and her rope (STA-028) hide as a whole: the group is off, the parts stay on
-        const ownVisible = !['stable-horse-shadow', 'stable-veil', 'stable-rope'].includes(o.name);
+        // the tufts and flowers (STA-033d) show only in the pasture view (tested there)
+        const ownVisible = ![
+          'stable-horse-shadow',
+          'stable-veil',
+          'stable-rope',
+          'stable-pasture-details',
+        ].includes(o.name);
         expect(o.visible, o.name).toBe(ownVisible);
         expect(o.frustumCulled, o.name).toBe(false);
         expect(o.castShadow, o.name).toBe(false);
@@ -4303,6 +4310,105 @@ describe('the pasture in the scene (STA-033a)', () => {
       for (const filter of PICK_FILTERS) expect(stable.pick(ray, filter), filter).toBeNull();
     }
     stable.dispose();
+  });
+
+  // STA-033d (rule 42): the tufts of grass and the flowers are one mesh of their own that only the pasture view
+  // draws; it shares the material of the pasture (no new shader program) and costs one draw call
+  describe('the tufts and flowers of the pasture (STA-033d)', () => {
+    const details = (stable) => mesh(stable, 'stable-pasture-details');
+
+    it.each(QUALITY_LEVELS)(
+      'draws them in the pasture view only, with the material of the pasture and one more draw call on %s',
+      (level) => {
+        const stable = make(level);
+        expect(details(stable).isMesh).toBe(true);
+        expect(details(stable).material).toBe(mesh(stable, 'stable-pasture').material);
+        expect(details(stable).castShadow).toBe(false);
+        expect(details(stable).visible).toBe(false);
+        const callsOff = sceneStats(stable.scene).calls;
+        stable.setPastureView(true, { immediate: true });
+        run(stable, 0.3);
+        expect(details(stable).visible).toBe(true);
+        expect(sceneStats(stable.scene).calls - callsOff).toBe(1);
+        // a view of the stable puts them away again
+        stable.setFocus(1, 'aisle', { immediate: true });
+        run(stable, 0.3);
+        expect(details(stable).visible).toBe(false);
+        expect(sceneStats(stable.scene).calls).toBe(callsOff);
+        stable.dispose();
+      },
+    );
+
+    it('does not draw them while the camera is outdoors (the led run in the yard, rule 44)', () => {
+      const stable = make();
+      stable.setRoster(roster([1, 2, 3, 4, 5, 6]));
+      stable.setPastureHorses(entries([1, 2, 3, 4, 5, 7, 8]));
+      const run1 = stable.play('leadYard', 6, {
+        appearance: { size: 'horse', coat: 'bay', marking: 'star' },
+      });
+      let outdoors = 0;
+      for (let i = 0; i < 4000 && stable.debugState().runPlaying; i += 1) {
+        stable.update(0.05);
+        if (stable.debugState().camera.outdoors) {
+          outdoors += 1;
+          expect(details(stable).visible).toBe(false);
+        }
+      }
+      expect(outdoors).toBeGreaterThan(10);
+      run1.cancel();
+      stable.dispose();
+    });
+
+    it('has fewer tufts and flowers on low than on medium, and on medium at most as many as on high', () => {
+      const triangles = QUALITY_LEVELS.map((level) => {
+        const stable = make(level);
+        const count = details(stable).geometry.attributes.position.count / 3;
+        stable.dispose();
+        return count;
+      });
+      expect(triangles[0]).toBeLessThan(triangles[1]);
+      expect(triangles[1]).toBeLessThanOrEqual(triangles[2]);
+    });
+
+    it('follows a change of the level and keeps the doors and the view', () => {
+      const stable = make('low');
+      stable.setPastureDoor(5, true);
+      stable.setPastureView(true, { immediate: true });
+      const low = details(stable).geometry.attributes.position.count;
+      stable.setQuality(QUALITY_PRESETS.high);
+      expect(details(stable).geometry.attributes.position.count).toBeGreaterThan(low);
+      expect(details(stable).visible).toBe(true);
+      expect(stable.boxInfo(5).pastureDoor).toBe(true);
+      stable.dispose();
+    });
+
+    it('is not hit by a tap: no tree, gate, hay rack, salt lick or hedge is a target in the pasture view', () => {
+      const stable = make();
+      stable.setRoster(roster(ALL));
+      stable.setPastureView(true, { immediate: true });
+      stable.update(0.1, new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900));
+      const tree = PASTURE.tree;
+      const rack = PASTURE.rack;
+      const lick = PASTURE.lick;
+      const gate = PASTURE.gate;
+      const targets = [
+        { x: tree.trunk.x, y: 1.5, z: tree.trunk.z },
+        { x: tree.crown[0].x, y: tree.crown[0].y, z: tree.crown[0].z },
+        { x: (gate.x0 + gate.x1) / 2, y: 0.7, z: PASTURE.area.z0 },
+        { x: (rack.x0 + rack.x1) / 2, y: rack.y1, z: (rack.z0 + rack.z1) / 2 },
+        { x: lick.x, y: lick.holder + 0.1, z: lick.z },
+        { x: 10, y: 0.7, z: PASTURE.surround.north.z0 + 0.5 },
+        { x: PASTURE.surround.east.x0 + 0.5, y: 0.7, z: -20 },
+      ];
+      for (const to of targets) {
+        const from = stable.rayAt(640, 400).origin;
+        const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
+        const len = Math.hypot(d.x, d.y, d.z);
+        const ray = { origin: from, direction: { x: d.x / len, y: d.y / len, z: d.z / len } };
+        for (const filter of PICK_FILTERS) expect(stable.pick(ray, filter), filter).toBeNull();
+      }
+      stable.dispose();
+    });
   });
 
   it('frees the horses on the pasture with the scene', () => {

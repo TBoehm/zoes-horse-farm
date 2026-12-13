@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOX_COUNT } from '../../../domain/stable/boxes.js';
-import { outdoorParts } from './outdoor-plan.js';
+import { BLOB_WOBBLE, outdoorParts } from './outdoor-plan.js';
 import {
   LEAD_FREE,
   PASTURE,
@@ -14,6 +14,7 @@ import {
   pastureDrinkSpots,
   pastureObstacles,
   pastureSpawns,
+  pastureWornSpots,
   stableParts,
 } from './layout.js';
 import { pastureParts } from './pasture-plan.js';
@@ -655,5 +656,158 @@ describe('the pasture behind the stable (STA-033a, rules 4 and 42)', () => {
         expect(Math.hypot(dx, dz)).toBeGreaterThan(3);
       }
     }
+  });
+});
+
+describe('the furnishing of the pasture (STA-033d, rule 42)', () => {
+  const a = PASTURE.area;
+
+  it('puts the gate into the north fence, wide enough for a horse, apart from the corners and the yard', () => {
+    const g = PASTURE.gate;
+    expect(g.x1 - g.x0).toBeGreaterThanOrEqual(2.5);
+    expect(g.x0).toBeGreaterThan(a.x0 + 2);
+    expect(g.x1).toBeLessThan(a.x1 - 2);
+    for (const r of LEAD_FREE.rects)
+      expect(g.x0 > r.x1 || g.x1 < r.x0 || a.z0 < r.z0 - 1).toBe(true);
+    // not in the line of the shelter or in front of the trough
+    expect(g.x1).toBeLessThan(PASTURE.shelter.x0);
+  });
+
+  it('has a worn place in front of each of the eight paddock doors, at the drinking place, in front of the shelter and the gate', () => {
+    const spots = pastureWornSpots();
+    expect(spots.map((spot) => spot.name)).toEqual([
+      ...BOXES.map((box) => `door.${box}`),
+      'trough',
+      'shelter',
+      'gate',
+    ]);
+    for (const box of BOXES) {
+      const d = boxLayout(box).pastureDoor;
+      const spot = spots.find((e) => e.name === `door.${box}`);
+      expect(spot.x).toBeCloseTo((d.x0 + d.x1) / 2, 9);
+      expect(spot.z + spot.rz).toBeCloseTo(a.z1, 9);
+    }
+    const trough = spots.find((e) => e.name === 'trough');
+    expect(trough.x).toBeCloseTo(PASTURE.trough.x + PASTURE.trough.spots[0], 9);
+    const shelter = spots.find((e) => e.name === 'shelter');
+    expect(shelter.z - shelter.rz).toBeGreaterThan(PASTURE.shelter.z1);
+    const gate = spots.find((e) => e.name === 'gate');
+    expect(gate.x).toBeCloseTo((PASTURE.gate.x0 + PASTURE.gate.x1) / 2, 9);
+    // all of them lie on the grass and apart from each other
+    for (const spot of spots) {
+      expect(spot.x - spot.rx).toBeGreaterThan(a.x0);
+      expect(spot.x + spot.rx).toBeLessThan(a.x1);
+      expect(spot.z - spot.rz).toBeGreaterThanOrEqual(a.z0 - 1e-9);
+      expect(spot.z + spot.rz).toBeLessThanOrEqual(a.z1 + 1e-9);
+    }
+    for (const [i, p] of spots.entries()) {
+      for (const q of spots.slice(i + 1)) {
+        expect(
+          Math.abs(p.x - q.x) >= p.rx + q.rx || Math.abs(p.z - q.z) >= p.rz + q.rz,
+          `${p.name} ${q.name}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('keeps the worn places off the sand to roll on', () => {
+    const roll = PASTURE.roll;
+    for (const spot of pastureWornSpots()) {
+      expect(
+        Math.hypot(spot.x - roll.x, spot.z - roll.z) - Math.max(spot.rx, spot.rz) * 1.1,
+      ).toBeGreaterThan(roll.radius);
+    }
+  });
+
+  it('stands the tree outside the fence with its crown over the pasture, at least 3 m above the grass', () => {
+    const t = PASTURE.tree;
+    expect(t.trunk.x - t.trunk.radius).toBeGreaterThan(a.x1);
+    expect(t.crown.some((b) => b.x - b.rx < a.x1)).toBe(true);
+    for (const b of t.crown) {
+      expect(b.y - b.ry * BLOB_WOBBLE, 'lowest point of a blob').toBeGreaterThanOrEqual(
+        t.minCrownY,
+      );
+    }
+    expect(t.minCrownY).toBeGreaterThanOrEqual(3);
+    // the shadow lies on the grass, under the crown
+    expect(t.shade.x + t.shade.rx).toBeLessThanOrEqual(a.x1);
+    expect(t.shade.z - t.shade.rz).toBeGreaterThan(a.z0);
+    expect(t.shade.z + t.shade.rz).toBeLessThan(a.z1);
+    const part = {
+      kind: 'tree',
+      name: 'tree.shade',
+      x: t.trunk.x,
+      z: t.trunk.z,
+      radius: Math.max(...t.crown.map((b) => Math.hypot(b.x - t.trunk.x, b.z - t.trunk.z) + b.rx)),
+      min: { x: t.trunk.x - 5, y: 0, z: t.trunk.z - 5 },
+      max: { x: t.trunk.x + 5, y: 9, z: t.trunk.z + 5 },
+    };
+    expect(leadFreeOverlaps(part)).toBe(false);
+  });
+
+  it('keeps the tree away from what the pasture view shows: the trough, the shelter, the sand and the gate', () => {
+    const t = PASTURE.tree;
+    // the crown does not reach over the trough, the sand, the gate or the shelter (they are seen from the north-west)
+    const reach = Math.min(...t.crown.map((b) => b.x - b.rx));
+    expect(reach).toBeGreaterThan(PASTURE.roll.x + PASTURE.roll.radius);
+    expect(reach).toBeGreaterThan(PASTURE.gate.x1);
+    expect(reach).toBeGreaterThan(PASTURE.trough.x + PASTURE.trough.length / 2);
+    const sh = PASTURE.shelter;
+    for (const b of t.crown) {
+      expect(b.z - b.rx > sh.z1 || b.x - b.rx > sh.x1 + 0.3).toBe(true);
+    }
+  });
+
+  it('puts the hay rack and the salt lick inside the footprint of the shelter, hung under the roof', () => {
+    const sh = PASTURE.shelter;
+    const r = PASTURE.rack;
+    const l = PASTURE.lick;
+    expect(r.x0).toBeGreaterThan(sh.x0);
+    expect(r.x1).toBeLessThan(sh.x1);
+    expect(r.z0).toBeGreaterThan(sh.z0 + 0.1);
+    expect(r.z1).toBeLessThan(sh.z1);
+    expect(r.y1).toBeLessThan(sh.roofY0);
+    expect(l.x - l.size / 2).toBeGreaterThan(sh.x0);
+    expect(l.x + l.size / 2).toBeLessThan(sh.x1);
+    expect(l.z - l.size / 2).toBeGreaterThan(sh.z0 + 0.1);
+    expect(l.z + l.size / 2).toBeLessThan(sh.z1);
+    // the two do not stand in each other
+    expect(l.x - l.size / 2 > r.x1 || l.z - l.size / 2 > r.z1 || l.z + l.size / 2 < r.z0).toBe(
+      true,
+    );
+  });
+
+  it('keeps the tufts low: at most 0.3 m, the height of the grass a pony walks through', () => {
+    expect(PASTURE.tufts.maxHeight).toBeLessThanOrEqual(0.3);
+  });
+
+  it('has the hedges behind the north and the east fence with gaps between the spans, inside the backdrop', () => {
+    const s = PASTURE.surround;
+    expect(s.north.z0 + s.hedgeThick).toBeLessThan(a.z0 - 1);
+    expect(s.east.x0).toBeGreaterThan(a.x1 + 1);
+    for (const spans of [s.north.spans, s.east.spans]) {
+      expect(spans.length).toBeGreaterThanOrEqual(2);
+      for (const [i, [from, to]] of spans.entries()) {
+        expect(to).toBeGreaterThan(from);
+        if (i > 0) expect(from - spans[i - 1][1], 'a gap').toBeGreaterThan(0.5);
+      }
+    }
+    const b = YARD.backdrop;
+    const corner = [s.east.x0 + s.hedgeThick, s.north.z0];
+    expect(Math.hypot(corner[0] - b.x, corner[1] - b.z)).toBeLessThan(b.radius);
+    // the trees of different heights stand outside the fence, inside the backdrop with their crowns
+    expect(new Set(s.trees.map((tree) => tree.height)).size).toBeGreaterThanOrEqual(3);
+    for (const tree of s.trees) {
+      expect(tree.x > a.x1 + 3 || tree.z < a.z0 - 3, `${tree.x} ${tree.z}`).toBe(true);
+      expect(Math.hypot(tree.x - b.x, tree.z - b.z) + tree.radius).toBeLessThan(b.radius);
+    }
+  });
+
+  it('lets the parts of the pasture outside the fence stay off the ground of the led pairs', () => {
+    const outside = outdoorParts('high').filter((p) =>
+      /^(hedge|tree\.pasture|tree\.shade)/.test(p.name),
+    );
+    expect(outside.length).toBeGreaterThan(5);
+    for (const part of outside) expect(leadFreeOverlaps(part), part.name).toBe(false);
   });
 });

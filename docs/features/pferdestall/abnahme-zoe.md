@@ -46,6 +46,12 @@ So geht's: Spiel auf dem Tablet öffnen, „Stall“ wählen, die Punkte der Rei
 - [ ] Der „?“-Knopf: Gefällt der Ring um das „?“? (STA-023)
 - [ ] Tipps: Größe der Symbole, Umbruch der Zeilen, Schleier hinter den Tipps. (STA-023)
 
+## Koppel-Details (STA-033d)
+
+- [ ] Koppel von außen: Wirkt das Gras abwechslungsreich (Flecken in vier Grüntönen), sind die Erdflecken an Türen, Tränke und Unterstand glaubhaft? (STA-033d)
+- [ ] Tor, Heuraufe und Leckstein: Erkennt man sie? Stören Hecken oder Bäume den Blick auf Tränke und Unterstand? (STA-033d)
+- [ ] Büschel und Blumen: Zu groß, zu bunt oder zu viele? Ragen sie in die Pferde? (STA-033d)
+
 ## Nebenbei auf dem Smartphone (kleiner Bildschirm, nur wenn eins da ist)
 
 - [ ] Nahansicht: Pferd, Krippe und Tränke sind sehr klein. Ist das noch brauchbar? (STA-013a)

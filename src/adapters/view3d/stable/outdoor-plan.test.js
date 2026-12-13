@@ -6,6 +6,7 @@ import { decorParts } from './decor-plan.js';
 import {
   FEED_STAND,
   LEAD_FREE,
+  PASTURE,
   STABLE_LAYOUT,
   YARD,
   YARD_CAMERA,
@@ -13,12 +14,15 @@ import {
   stableParts,
 } from './layout.js';
 import {
+  BLOB_WOBBLE,
   OUTDOOR_COLORS,
   PORTIONS,
   groundHeight,
+  hillHeights,
   outdoorGeometry,
   outdoorParts,
   outdoorSolids,
+  partsGeometry,
 } from './outdoor-plan.js';
 import { STABLE_LIMITS } from './stable-budget.js';
 
@@ -121,7 +125,10 @@ describe('outdoorParts', () => {
   it('shows of the riding arena only the gate, a piece of fence and the sand', () => {
     const arenaParts = outdoorParts('high').filter((p) => p.min.z < YARD.gate.z - 0.6);
     for (const p of arenaParts) {
-      expect(p.name, p.name).toMatch(/^(arena\.|fence\.arena|gate\.leaf|ground|backdrop|tree\.)/);
+      // the hedges and trees behind the fence of the pasture (STA-033d) lie in the same band of the map
+      expect(p.name, p.name).toMatch(
+        /^(arena\.|fence\.arena|gate\.leaf|ground|backdrop|tree\.|hedge\.)/,
+      );
     }
   });
 });
@@ -367,6 +374,156 @@ describe('the feeding place (STA-032b, rule 46)', () => {
         expect(Math.abs(p[i] - FEED_STAND.x)).toBeLessThanOrEqual(t.length / 2);
         expect(Math.abs(p[i + 2] - t.z)).toBeLessThanOrEqual(t.depth / 2);
         expect(p[i + 1]).toBeLessThanOrEqual(t.rim);
+      }
+    }
+  });
+});
+
+// --- STA-033d: what the pasture view shows beyond the fence (rule 42) ------------------------------------------------
+
+const luma = (hex) =>
+  0.299 * ((hex >> 16) & 255) + 0.587 * ((hex >> 8) & 255) + 0.114 * (hex & 255);
+
+describe('the fence of the yard shows wood (STA-033d)', () => {
+  // the piece of the east fence of the yard that is the west fence of the pasture (from the north corner of the
+  // yard to the building) belongs to this mesh: only its colours change, no part is added
+  it.each(LEVELS)(
+    'gives every post two tones, a lighter cut on top, and the rails tones on %s',
+    (level) => {
+      const posts = outdoorParts(level).filter((p) => /^fence\..*\.post\./.test(p.name));
+      expect(posts.length).toBeGreaterThan(10);
+      for (const p of posts) {
+        expect(p.color, p.name).not.toBe(p.topColor);
+        expect(luma(p.topColor), p.name).toBeGreaterThan(luma(p.color));
+      }
+      const east = outdoorParts(level).filter((p) => p.name.startsWith('fence.east.north.'));
+      expect(east.length).toBeGreaterThan(0);
+      const rails = east.filter((p) => p.name.includes('.rail.'));
+      expect(new Set(rails.map((r) => r.color)).size).toBeGreaterThanOrEqual(2);
+    },
+  );
+
+  it('has as many parts and triangles in the fence of the yard as before the new colours', () => {
+    // measured before STA-033d (posts: 5 faces, rails: 3 faces; the same list of runs)
+    const expected = {
+      low: { west: 142, north: 130, east: 108, south: 142 },
+      medium: { west: 186, north: 152, east: 108, south: 164 },
+      high: { west: 208, north: 152, east: 108, south: 186 },
+    };
+    for (const level of LEVELS) {
+      for (const [side, triangles] of Object.entries(expected[level])) {
+        const parts = outdoorParts(level).filter((p) => p.name.startsWith(`fence.${side}.`));
+        expect(partsGeometry(parts, level).triangles, `${level} ${side}`).toBe(triangles);
+      }
+    }
+  });
+});
+
+describe('the tree, the hedges and the hills round the pasture (STA-033d, rule 42)', () => {
+  const a = PASTURE.area;
+  const B = YARD.backdrop;
+  const hedges = (level) => outdoorParts(level).filter((p) => p.name.startsWith('hedge.'));
+
+  it.each(LEVELS)(
+    'stands the shade tree outside the fence with its crown over the grass, 3 m up, on %s',
+    (level) => {
+      const tree = outdoorParts(level).find((p) => p.name === 'tree.shade');
+      expect(tree).toBeDefined();
+      expect(tree.trunk.x - tree.trunk.radius).toBeGreaterThan(a.x1);
+      expect(tree.crownMinY).toBeGreaterThanOrEqual(PASTURE.tree.minCrownY);
+      // from the real triangles: nothing of the crown (what is not the trunk) is lower than 3 m, and it reaches over the grass
+      const g = partsGeometry([tree], level);
+      let lowest = Infinity;
+      let overGrass = false;
+      for (let i = 0; i < g.position.length; i += 3) {
+        const [x, y, z] = [g.position[i], g.position[i + 1], g.position[i + 2]];
+        if (Math.hypot(x - tree.trunk.x, z - tree.trunk.z) <= tree.trunk.radius + 0.05) continue;
+        lowest = Math.min(lowest, y);
+        if (x < a.x1 && y >= 3) overGrass = true;
+      }
+      expect(lowest).toBeGreaterThanOrEqual(PASTURE.tree.minCrownY - 0.05);
+      expect(overGrass).toBe(true);
+      expect(tree.crownMinY).toBeCloseTo(
+        Math.min(...PASTURE.tree.crown.map((b) => b.y - b.ry * BLOB_WOBBLE)),
+        9,
+      );
+    },
+  );
+
+  it.each(LEVELS)(
+    'has hedges with gaps behind the north and the east fence, outside it, inside the backdrop on %s',
+    (level) => {
+      const list = hedges(level);
+      const north = list.filter((p) => p.name.startsWith('hedge.north.'));
+      const east = list.filter((p) => p.name.startsWith('hedge.east.'));
+      expect(north.length).toBeGreaterThanOrEqual(PASTURE.surround.north.spans.length);
+      expect(east.length).toBeGreaterThanOrEqual(PASTURE.surround.east.spans.length);
+      for (const p of north) expect(p.max.z, p.name).toBeLessThan(a.z0);
+      for (const p of east) expect(p.min.x, p.name).toBeGreaterThan(a.x1);
+      for (const p of list) {
+        expect(p.max.y, p.name).toBeLessThanOrEqual(PASTURE.surround.hedgeHeight[1] + 1e-9);
+        expect(p.max.y, p.name).toBeGreaterThanOrEqual(PASTURE.surround.hedgeHeight[0] - 1e-9);
+        for (const [x, z] of [
+          [p.min.x, p.min.z],
+          [p.max.x, p.max.z],
+          [p.min.x, p.max.z],
+          [p.max.x, p.min.z],
+        ]) {
+          expect(Math.hypot(x - B.x, z - B.z), p.name).toBeLessThan(B.radius);
+        }
+        expect(leadFreeOverlaps(p), p.name).toBe(false);
+      }
+      // gaps: between the hedges along each fence there is room to look through (at least two)
+      const gapsOf = (side, key) => {
+        const spans = [...side.map((p) => [p.min[key], p.max[key]])].sort((m, n) => m[0] - n[0]);
+        return spans.slice(1).filter(([from], i) => from - spans[i][1] > 0.5).length;
+      };
+      expect(gapsOf(north, 'x')).toBeGreaterThanOrEqual(2);
+      expect(gapsOf(east, 'z')).toBeGreaterThanOrEqual(1);
+      // more pieces on the higher levels, the same spans
+      expect(hedges('low').length).toBeLessThanOrEqual(hedges('high').length);
+    },
+  );
+
+  it.each(LEVELS)(
+    'has trees of different heights behind the fence, outside it, inside the backdrop on %s',
+    (level) => {
+      const trees = outdoorParts(level).filter((p) => p.name.startsWith('tree.pasture.'));
+      // one behind each fence on every level, more on high
+      expect(trees.length).toBeGreaterThanOrEqual(2);
+      expect(trees.some((t) => t.z < a.z0 - 3)).toBe(true);
+      expect(trees.some((t) => t.x > a.x1 + 3)).toBe(true);
+      expect(new Set(trees.map((t) => t.height)).size).toBe(trees.length);
+      for (const t of trees) {
+        expect(t.x > a.x1 || t.z < a.z0, t.name).toBe(true);
+        expect(Math.hypot(t.x - B.x, t.z - B.z) + t.radius, t.name).toBeLessThan(B.radius);
+        expect(leadFreeOverlaps(t), t.name).toBe(false);
+      }
+    },
+  );
+
+  it('closes the ring of hills: in every direction a hill rises above the meadow, up to the sky', () => {
+    const min = 0.9 * B.scale; // the lowest crest of the near row (hillHeights) times the scale of the backdrop
+    for (const level of LEVELS) {
+      const backdrop = outdoorParts(level).find((p) => p.name === 'backdrop');
+      const g = partsGeometry([backdrop], level);
+      for (let deg = 0; deg < 360; deg += 2) {
+        const t = (deg / 180) * Math.PI;
+        const near = hillHeights(t).near * B.scale;
+        expect(near, `${level} ${deg} deg`).toBeGreaterThan(min);
+        // a ray along the ground at the height of the eye meets the ring: no hole in it
+        const hit = hitTriangles(g, [B.x, 1.0, B.z], [Math.cos(t), 0, Math.sin(t)]);
+        expect(hit, `${level} ${deg} deg`).toBeGreaterThan(B.radius - 0.5);
+        expect(hit, `${level} ${deg} deg`).toBeLessThan(B.radius + 0.5);
+        // and a ray that climbs to just under the crest still meets the hill, over the crest the sky
+        const up = hitTriangles(
+          g,
+          [B.x, 1.0, B.z],
+          [Math.cos(t) * B.radius, near - 0.3 - 1.0, Math.sin(t) * B.radius].map(
+            (v, i, all) => v / Math.hypot(...all),
+          ),
+        );
+        expect(up, `${level} ${deg} deg`).toBeLessThan(Infinity);
       }
     }
   });

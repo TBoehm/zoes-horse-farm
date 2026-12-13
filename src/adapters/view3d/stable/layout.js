@@ -23,7 +23,7 @@
 //   FEED_STAND, feedStandPlace(size)
 //                         the feeding place on the yard (STA-032b, R46): a roofed trough at a fixed
 //                         place south of the lane, and where the led horse of a size stands at it
-//   PASTURE, PASTURE_CAMERA, pastureDrinkSpots(size), pastureObstacles(), pastureSpawns(count)
+//   PASTURE, PASTURE_CAMERA, pastureDrinkSpots(size), pastureObstacles(), pastureSpawns(count), pastureWornSpots()
 //                         the pasture behind the stable (STA-033a, R42): the grass inside the fence, the
 //                         trough, the shelter, the sand to roll on, the viewpoint, where a horse stands to
 //                         drink, the solid rectangles and the places where horses start
@@ -246,7 +246,107 @@ export const PASTURE = Object.freeze({
     wallHeight: 2.3,
   }),
   roll: Object.freeze({ x: 15.2, z: -12.0, radius: 3.0 }),
+  // STA-033d (rule 42): the furnishing of the pasture. Nothing of it is solid for the herd: it is flat
+  // (tufts, flowers, worn ground, shadow), inside the footprint of the shelter (rack, lick), in the line of the
+  // fence (gate) or above the height of a horse (crown); the trunk and the hedges stand outside the fence.
+  gate: Object.freeze({ x0: 10.9, x1: 13.9, height: 1.1 }),
+  tree: Object.freeze({
+    trunk: Object.freeze({ x: 31.0, z: -13.2, radius: 0.34, height: 4.2 }),
+    // the crown: squashed blobs; the lowest point of a blob is `y - ry * BLOB_WOBBLE` (outdoor-plan.js)
+    crown: Object.freeze([
+      Object.freeze({ x: 30.4, z: -13.2, y: 6.8, rx: 4.6, ry: 2.6 }),
+      Object.freeze({ x: 28.4, z: -14.8, y: 5.9, rx: 3.0, ry: 1.9 }),
+      Object.freeze({ x: 29.2, z: -11.6, y: 6.2, rx: 3.0, ry: 1.9 }),
+    ]),
+    // the shadow on the grass: an ellipse under the crown, inside the grass
+    shade: Object.freeze({ x: 27.4, z: -13.2, rx: 1.4, rz: 3.0 }),
+    minCrownY: 3.0,
+  }),
+  // the hay rack and the salt lick stand in the west half of the shelter, open to the west end
+  rack: Object.freeze({ x0: 22.1, x1: 23.5, z0: -22.8, z1: -22.3, y0: 0.95, y1: 1.5 }),
+  lick: Object.freeze({ x: 23.5, z: -21.0, holder: 0.5, size: 0.26 }),
+  // the worn places (earth): half sizes of the ellipses; where they lie: pastureWornSpots()
+  worn: Object.freeze({
+    door: Object.freeze({ rx: 1.1, rz: 0.9 }),
+    trough: Object.freeze({ rx: 1.5, rz: 1.0 }),
+    shelter: Object.freeze({ rx: 3.0, rz: 1.0 }),
+    gate: Object.freeze({ rx: 1.7, rz: 0.85 }),
+  }),
+  tufts: Object.freeze({ maxHeight: 0.3 }),
+  // what stands behind the fence (outside the grass): hedges along the north and the east fence with gaps
+  // between the spans, and trees of different heights
+  surround: Object.freeze({
+    hedgeHeight: Object.freeze([0.85, 1.1]),
+    hedgeThick: 0.8,
+    north: Object.freeze({
+      z0: -27.5,
+      spans: Object.freeze([
+        Object.freeze([-0.4, 6.2]),
+        Object.freeze([8.6, 15.4]),
+        Object.freeze([17.4, 24.2]),
+        Object.freeze([26.0, 31.4]),
+      ]),
+    }),
+    east: Object.freeze({
+      x0: 30.2,
+      spans: Object.freeze([Object.freeze([-25.4, -17.6]), Object.freeze([-9.4, -4.9])]),
+    }),
+    // the first two (one behind each fence) stand on every level; the others from medium or high on
+    trees: Object.freeze([
+      Object.freeze({ x: 20.5, z: -32.0, height: 6.2, radius: 2.2, seed: 21 }),
+      Object.freeze({ x: 35.5, z: -6.5, height: 5.6, radius: 2.0, seed: 23 }),
+      Object.freeze({ x: 27.0, z: -30.4, height: 4.8, radius: 1.8, seed: 22 }),
+      Object.freeze({ x: 36.0, z: -21.0, height: 4.6, radius: 1.7, seed: 24 }),
+    ]),
+  }),
 });
+
+/**
+ * The worn, earthy places of the pasture (STA-033d, rule 42) as ellipses { name, x, z, rx, rz }: in front
+ * of every paddock door, at the drinking place of the trough, in front of the open south side of the shelter
+ * and inside the gate. They lie on the grass; flat, no obstacle.
+ */
+export function pastureWornSpots() {
+  const a = PASTURE.area;
+  const w = PASTURE.worn;
+  const spots = [];
+  for (let box = 1; box <= BOX_COUNT; box += 1) {
+    const d = boxLayout(box).pastureDoor;
+    spots.push({
+      name: `door.${box}`,
+      x: (d.x0 + d.x1) / 2,
+      z: a.z1 - w.door.rz,
+      rx: w.door.rx,
+      rz: w.door.rz,
+    });
+  }
+  const [drink] = pastureDrinkSpots('horse');
+  spots.push({
+    name: 'trough',
+    x: drink.bowl.x,
+    z: drink.origin.z,
+    rx: w.trough.rx,
+    rz: w.trough.rz,
+  });
+  const sh = PASTURE.shelter;
+  spots.push({
+    name: 'shelter',
+    x: (sh.x0 + sh.x1) / 2,
+    // the edge of the patch wobbles by 10 %: the centre lies so far out that it stays in front of the shelter
+    z: sh.z1 + w.shelter.rz * 1.1,
+    rx: w.shelter.rx,
+    rz: w.shelter.rz,
+  });
+  const g = PASTURE.gate;
+  spots.push({
+    name: 'gate',
+    x: (g.x0 + g.x1) / 2,
+    z: a.z0 + w.gate.rz,
+    rx: w.gate.rx,
+    rz: w.gate.rz,
+  });
+  return spots.map((spot) => Object.freeze(spot));
+}
 
 /**
  * The viewpoint of the pasture: the camera stands outside the north-west corner of the fence, high

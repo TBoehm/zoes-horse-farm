@@ -54,12 +54,26 @@ export function sceneStatsWithout(root, names) {
 }
 
 /** The picture inside the stable (see `sceneStatsWithout`). */
-export const insideStats = (root) => sceneStatsWithout(root, ['stable-outdoor', 'stable-pasture']);
+export const insideStats = (root) =>
+  sceneStatsWithout(root, ['stable-outdoor', 'stable-pasture', 'stable-pasture-details']);
 
-/** The picture of the pasture mesh alone (STA-033a): only the mesh `stable-pasture` (its own limit). */
+/**
+ * The picture of the pasture meshes (STA-033a; STA-033d): the mesh `stable-pasture` and the mesh of the tufts and
+ * flowers `stable-pasture-details` together (they share the limit `pastureMeshTriangles`).
+ */
 export function pastureStats(root) {
-  const mesh = root.getObjectByName('stable-pasture');
-  return mesh ? sceneStats(mesh) : sceneStats({ traverseVisible() {} });
+  const total = { calls: 0, triangles: 0, instances: 0, shadowPass: { calls: 0, triangles: 0 } };
+  for (const name of ['stable-pasture', 'stable-pasture-details']) {
+    const mesh = root.getObjectByName(name);
+    if (!mesh) continue;
+    const part = sceneStats(mesh);
+    total.calls += part.calls;
+    total.triangles += part.triangles;
+    total.instances += part.instances;
+    total.shadowPass.calls += part.shadowPass.calls;
+    total.shadowPass.triangles += part.shadowPass.triangles;
+  }
+  return total;
 }
 
 /** The picture of the yard alone: only the mesh `stable-outdoor`. */

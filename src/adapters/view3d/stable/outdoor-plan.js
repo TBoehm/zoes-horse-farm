@@ -19,7 +19,7 @@
 // annulus), 'island' (the raised lawn with its kerb), 'box', 'oriented' (a box turned about Y),
 // 'tree', 'roof', 'gable', 'backdrop' (hills and sky in a ring) and 'dome' (its lid).
 // The part that the backdrop and the ground make is round the middle of the backdrop (YARD.backdrop).
-import { boxLayout, FEED_STAND, YARD } from './layout.js';
+import { boxLayout, FEED_STAND, PASTURE, YARD } from './layout.js';
 
 export const OUTDOOR_COLORS = Object.freeze({
   grass: 0x7fae62,
@@ -30,7 +30,9 @@ export const OUTDOOR_COLORS = Object.freeze({
   arena: 0xd2b887,
   kerb: 0x9d9488,
   fence: 0xa27c4f,
+  fenceAlt: 0xb58b58,
   fencePost: 0x7c5a38,
+  fencePostCut: 0xd2b27c,
   gate: 0xb8905c,
   trunk: 0x6e5236,
   leaves: Object.freeze([0x6faa5a, 0x7fb865, 0x5f9a4f, 0x78b05e]),
@@ -46,6 +48,8 @@ export const OUTDOOR_COLORS = Object.freeze({
   skyTop: 0xa6d3ee,
   hillsNear: Object.freeze([0x86b66a, 0x92c074]),
   hillsFar: Object.freeze([0x9fc09a, 0xb4d0b0]),
+  hedge: Object.freeze([0x4f8a47, 0x5d9a50, 0x468041]),
+  hedgeTop: 0x74ae5e,
 });
 
 /** The rules of the levels: segments of the rounds and of the backdrop, blobs of a crown, detail of the ground. */
@@ -62,6 +66,10 @@ const LEVEL_RULES = Object.freeze({
     farRidge: false,
     postSpacing: 2.8,
     meadowTrees: 4,
+    hedgePiece: Infinity,
+    surroundTrees: 2,
+    surroundTree: Object.freeze({ crownBlobs: 2, blobSubdivision: 0, trunkSides: 6 }),
+    shadeTree: Object.freeze({ blobSubdivision: 0, trunkSides: 6 }),
   }),
   medium: Object.freeze({
     ringSegments: 48,
@@ -75,6 +83,10 @@ const LEVEL_RULES = Object.freeze({
     farRidge: true,
     postSpacing: 2.4,
     meadowTrees: 6,
+    hedgePiece: 5.5,
+    surroundTrees: 2,
+    surroundTree: Object.freeze({ crownBlobs: 2, blobSubdivision: 0, trunkSides: 6 }),
+    shadeTree: Object.freeze({ blobSubdivision: 0, trunkSides: 6 }),
   }),
   high: Object.freeze({
     ringSegments: 64,
@@ -88,6 +100,10 @@ const LEVEL_RULES = Object.freeze({
     farRidge: true,
     postSpacing: 2.0,
     meadowTrees: 8,
+    hedgePiece: 3.2,
+    surroundTrees: 4,
+    surroundTree: Object.freeze({ crownBlobs: 3, blobSubdivision: 0, trunkSides: 8 }),
+    shadeTree: Object.freeze({ blobSubdivision: 1, trunkSides: 8 }),
   }),
 });
 /** The ground rings were laid out for a backdrop with a meadow of 18 m; they grow with the backdrop. */
@@ -105,7 +121,7 @@ const smoothstep = (a, b, x) => {
 export const mix = (a, b, t) => a + (b - a) * t;
 
 /** A small seeded generator (mulberry32), so that the yard is the same on every start. */
-function rngOf(seed) {
+export function rngOf(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -251,8 +267,8 @@ export const make = (name, kind, min, max, flat, extra = {}) =>
   Object.freeze({ name, kind, flat, min: xyz(min), max: xyz(max), ...extra });
 
 /** A box of the parts: axis aligned (`yaw` 0) or turned about Y; `hidden` are the sides that are not built. */
-export const box = (name, [x0, y0, z0], [x1, y1, z1], color, hidden = []) =>
-  make(name, 'box', [x0, y0, z0], [x1, y1, z1], false, { color, hidden });
+export const box = (name, [x0, y0, z0], [x1, y1, z1], color, hidden = [], topColor = color) =>
+  make(name, 'box', [x0, y0, z0], [x1, y1, z1], false, { color, hidden, topColor });
 export const oriented = (name, center, yaw, half, color, hidden = []) => {
   const { min, max } = boxBounds(center, yaw, half);
   return make(name, 'oriented', min, max, false, { center, yaw, half, color, hidden });
@@ -297,6 +313,7 @@ export function fenceParts(prefix, run, spacing) {
         [x + POST.half, POST.height, z + POST.half],
         OUTDOOR_COLORS.fencePost,
         ['ny'],
+        OUTDOOR_COLORS.fencePostCut,
       ),
     );
   }
@@ -311,7 +328,7 @@ export function fenceParts(prefix, run, spacing) {
           [mid[0], y, mid[2]],
           yaw,
           [length / count / 2 - POST.half, RAIL.half, RAIL.thick],
-          OUTDOOR_COLORS.fence,
+          (i + k) % 2 === 0 ? OUTDOOR_COLORS.fence : OUTDOOR_COLORS.fenceAlt,
           ['px', 'nx', 'ny'],
         ),
       );
@@ -333,6 +350,93 @@ function treePart(name, x, z, { height, radius, seed, base = 0 }) {
   );
 }
 
+/** A flat patch on the ground (see `buildPatch`): `points` [[x, z], ...], `colors` one hex or one per point. */
+export function patchPart(name, points, y, colors, center = null) {
+  const xs = points.map((p) => p[0]);
+  const zs = points.map((p) => p[1]);
+  return make(
+    name,
+    'patch',
+    [Math.min(...xs), y, Math.min(...zs)],
+    [Math.max(...xs), y, Math.max(...zs)],
+    true,
+    {
+      y,
+      points,
+      colors,
+      center,
+    },
+  );
+}
+
+/** The shade tree of the pasture (PASTURE.tree): its trunk and crown blobs. */
+export function shadeTreePart(name, { trunk, crown }, { blobSubdivision, trunkSides }) {
+  const lows = crown.map((c) => c.y - c.ry * BLOB_WOBBLE);
+  const highs = crown.map((c) => c.y + c.ry * BLOB_WOBBLE);
+  return make(
+    name,
+    'shadeTree',
+    [
+      Math.min(...crown.map((c) => c.x - c.rx), trunk.x),
+      0,
+      Math.min(...crown.map((c) => c.z - c.rx)),
+    ],
+    [
+      Math.max(...crown.map((c) => c.x + c.rx), trunk.x),
+      Math.max(...highs),
+      Math.max(...crown.map((c) => c.z + c.rx)),
+    ],
+    false,
+    {
+      trunk,
+      crown,
+      blobSubdivision,
+      trunkSides,
+      color: OUTDOOR_COLORS.leaves[1],
+      crownMinY: Math.min(...lows),
+    },
+  );
+}
+
+/**
+ * The hedges behind the north and the east fence of the pasture (STA-033d, rule 42): spans with gaps
+ * between them (PASTURE.surround), cut into pieces of at most `piece` m (heights and tones differ by piece).
+ */
+function hedgeParts(piece) {
+  const sur = PASTURE.surround;
+  const [lowH, highH] = sur.hedgeHeight;
+  const parts = [];
+  const rng = rngOf(4411);
+  let n = 0;
+  const run = (side, from, to, at) => {
+    const pieces = Math.max(1, Math.ceil((to - from) / piece));
+    for (let i = 0; i < pieces; i += 1) {
+      const a = mix(from, to, i / pieces);
+      const c = mix(from, to, (i + 1) / pieces);
+      const h = mix(lowH, highH, rng());
+      const color = OUTDOOR_COLORS.hedge[n % OUTDOOR_COLORS.hedge.length];
+      const [min, max] = at(a, c, h);
+      parts.push(box(`hedge.${side}.${n}`, min, max, color, ['ny'], OUTDOOR_COLORS.hedgeTop));
+      n += 1;
+    }
+  };
+  for (const [from, to] of sur.north.spans) {
+    run('north', from, to, (a, c, h) =>
+      [
+        [a, 0, sur.north.z0],
+        [c, h, sur.north.z0 + sur.hedgeThick],
+      ].map((v) => v),
+    );
+  }
+  for (const [from, to] of sur.east.spans) {
+    run('east', from, to, (a, c, h) => [
+      [sur.east.x0, 0, a],
+      [sur.east.x0 + sur.hedgeThick, h, c],
+    ]);
+  }
+  return parts;
+}
+
 /** The extent of the exterior of the building that the yard sees (m along +X from the front wall). */
 export const BUILDING_LENGTH = 11.2;
 export const WALL_TOP = 3.7;
@@ -347,7 +451,8 @@ const MEADOW_TREES = Object.freeze([
   [-21.0, 0.8, 4.2, 1.7, 15],
   [-8.5, 14.8, 5.0, 2.0, 16],
   [-18.4, -9.5, 4.9, 1.9, 17],
-  [-2.5, -13.0, 5.3, 2.1, 18],
+  // STA-033d: moved west so that its crown does not hide the corner of the pasture from the viewpoint
+  [-9.0, -17.5, 5.3, 2.1, 18],
 ]);
 
 const PLAN_CACHE = new Map();
@@ -633,6 +738,21 @@ export function outdoorParts(level = 'low') {
     add(treePart(`tree.${i}`, x, z, { height, radius, seed, base: groundHeight(x, z) - 0.3 }));
   }
 
+  // behind the fence of the pasture (STA-033d, rule 42): hedges with gaps and trees of different heights
+  add(shadeTreePart('tree.shade', PASTURE.tree, rules.shadeTree));
+  for (const p of hedgeParts(rules.hedgePiece)) add(p);
+  for (const [i, t] of PASTURE.surround.trees.slice(0, rules.surroundTrees).entries()) {
+    add({
+      ...treePart(`tree.pasture.${i}`, t.x, t.z, {
+        height: t.height,
+        radius: t.radius,
+        seed: t.seed,
+        base: groundHeight(t.x, t.z) - 0.2,
+      }),
+      rules: rules.surroundTree,
+    });
+  }
+
   // the view round everything: hills and sky, and the lid over it
   add(
     make(
@@ -667,7 +787,7 @@ export function outdoorSolids(level = 'low') {
 // --- the shapes ---------------------------------------------------------------------------------
 
 function buildBox(b, part) {
-  const { min, max, color, hidden } = part;
+  const { min, max, color, hidden, topColor = color } = part;
   const x = [min.x, max.x];
   const y = [min.y, max.y];
   const z = [min.z, max.z];
@@ -681,7 +801,7 @@ function buildBox(b, part) {
     nz: [c(1, 0, 0), c(0, 0, 0), c(0, 1, 0), c(1, 1, 0), [0, 0, -1]],
   };
   for (const [side, [p, q, r, s, n]] of Object.entries(faces)) {
-    if (!hidden.includes(side)) b.quad(p, q, r, s, color, n);
+    if (!hidden.includes(side)) b.quad(p, q, r, s, side === 'py' ? topColor : color, n);
   }
 }
 
@@ -823,14 +943,11 @@ const sphereFaces = (subdivision) => {
   return ICOSPHERES.get(subdivision);
 };
 
-/** A tree: a trunk (a prism that narrows up) and a few round crowns, lighter on top. */
-function buildTree(b, part, rules) {
-  const { x, z, base, height, radius, seed } = part;
-  const rng = rngOf(seed * 7919 + 13);
-  const trunkTop = base + height * 0.62;
-  const sides = rules.trunkSides;
-  const r0 = 0.16 * (radius / 1.8 + 0.4);
-  const r1 = r0 * 0.6;
+/** How far the wobble of a crown blob can push its surface out (see `drawBlob`): the lowest point of a blob is y - ry * this. */
+export const BLOB_WOBBLE = 1.1;
+
+/** A prism that narrows up from the base circle (r0) to the top circle (r1), `sides` sides. */
+function drawTrunk(b, { x, z, base, top, r0, r1, sides, color }) {
   for (let i = 0; i < sides; i += 1) {
     const a0 = (i / sides) * TWO_PI;
     const a1 = ((i + 1) / sides) * TWO_PI;
@@ -838,12 +955,55 @@ function buildTree(b, part, rules) {
     b.quad(
       [x + Math.cos(a0) * r0, base, z + Math.sin(a0) * r0],
       [x + Math.cos(a1) * r0, base, z + Math.sin(a1) * r0],
-      [x + Math.cos(a1) * r1, trunkTop, z + Math.sin(a1) * r1],
-      [x + Math.cos(a0) * r1, trunkTop, z + Math.sin(a0) * r1],
-      OUTDOOR_COLORS.trunk,
+      [x + Math.cos(a1) * r1, top, z + Math.sin(a1) * r1],
+      [x + Math.cos(a0) * r1, top, z + Math.sin(a0) * r1],
+      color,
       [Math.cos(mid), 0.1, Math.sin(mid)],
     );
   }
+}
+
+/** One round crown: an icosphere squashed to (rx, ry), lighter on top, with a wobble of its surface. */
+function drawBlob(b, faces, { cx, cy, cz, rx, ry, wobble, green }) {
+  const tintOf = (p) => {
+    const t = clamp01((p[1] + 1) / 2);
+    return t > 0.66 ? lighten(green, 1.18) : t < 0.33 ? lighten(green, 0.78) : green;
+  };
+  const place = (u) => {
+    const w = 1 + 0.1 * Math.sin(wobble[0] + u[0] * 3 + u[2] * 2) * Math.cos(wobble[1] + u[1] * 3);
+    return [cx + u[0] * rx * w, cy + u[1] * ry * w, cz + u[2] * rx * w];
+  };
+  for (const f of faces) {
+    const pts = f.map(place);
+    const centre = unit([
+      f[0][0] + f[1][0] + f[2][0],
+      f[0][1] + f[1][1] + f[2][1],
+      f[0][2] + f[1][2] + f[2][2],
+    ]);
+    b.tri(pts[0], pts[1], pts[2], tintOf(centre), centre);
+  }
+}
+
+/**
+ * A tree: a trunk (a prism that narrows up) and a few round crowns, lighter on top. `part.rules` (the
+ * pasture's own trees, STA-033d) replaces the rules of the level: { crownBlobs, blobSubdivision, trunkSides }.
+ */
+function buildTree(b, part, levelRules) {
+  const { x, z, base, height, radius, seed } = part;
+  const rules = part.rules ?? levelRules;
+  const rng = rngOf(seed * 7919 + 13);
+  const trunkTop = base + height * 0.62;
+  const r0 = 0.16 * (radius / 1.8 + 0.4);
+  drawTrunk(b, {
+    x,
+    z,
+    base,
+    top: trunkTop,
+    r0,
+    r1: r0 * 0.6,
+    sides: rules.trunkSides,
+    color: OUTDOOR_COLORS.trunk,
+  });
   const green = OUTDOOR_COLORS.leaves[Math.floor(rng() * OUTDOOR_COLORS.leaves.length)];
   const faces = sphereFaces(rules.blobSubdivision);
   const crownBase = base + height * 0.42;
@@ -852,30 +1012,80 @@ function buildTree(b, part, rules) {
   for (let k = 0; k < rules.crownBlobs; k += 1) {
     const angle = rng() * TWO_PI + k * 2.1;
     const spread = k === 0 ? 0 : radius * (0.38 + 0.12 * rng());
-    const cx = x + Math.cos(angle) * spread;
-    const cz = z + Math.sin(angle) * spread;
     const cy = crownBase + crownHeight * (k === 0 ? 0.5 : 0.42 + 0.16 * rng());
     const rx = radius * (k === 0 ? 1 : 0.6 + 0.1 * rng());
     const ry = crownHeight * (k === 0 ? 0.5 : 0.34);
     const wobble = [rng() * TWO_PI, rng() * TWO_PI];
-    const tintOf = (p) => {
-      const t = clamp01((p[1] + 1) / 2);
-      return t > 0.66 ? lighten(green, 1.18) : t < 0.33 ? lighten(green, 0.78) : green;
-    };
-    const place = (u) => {
-      const w =
-        1 + 0.1 * Math.sin(wobble[0] + u[0] * 3 + u[2] * 2) * Math.cos(wobble[1] + u[1] * 3);
-      return [cx + u[0] * rx * w, cy + u[1] * ry * w, cz + u[2] * rx * w];
-    };
-    for (const f of faces) {
-      const pts = f.map(place);
-      const centre = unit([
-        f[0][0] + f[1][0] + f[2][0],
-        f[0][1] + f[1][1] + f[2][1],
-        f[0][2] + f[1][2] + f[2][2],
-      ]);
-      b.tri(pts[0], pts[1], pts[2], tintOf(centre), centre);
+    drawBlob(b, faces, {
+      cx: x + Math.cos(angle) * spread,
+      cy,
+      cz: z + Math.sin(angle) * spread,
+      rx,
+      ry,
+      wobble,
+      green,
+    });
+  }
+}
+
+/** The shade tree (STA-033d): a trunk and the crown blobs of PASTURE.tree, as the plan lists them. */
+function buildShadeTree(b, part, levelRules) {
+  const { trunk, crown, blobSubdivision, color } = part;
+  drawTrunk(b, {
+    x: trunk.x,
+    z: trunk.z,
+    base: 0,
+    top: trunk.height,
+    r0: trunk.radius,
+    r1: trunk.radius * 0.7,
+    sides: part.trunkSides ?? levelRules.trunkSides,
+    color: OUTDOOR_COLORS.trunk,
+  });
+  const faces = sphereFaces(blobSubdivision);
+  crown.forEach((blob, k) =>
+    drawBlob(b, faces, {
+      cx: blob.x,
+      cy: blob.y,
+      cz: blob.z,
+      rx: blob.rx,
+      ry: blob.ry,
+      wobble: [0.7 + k * 1.9, 1.3 + k * 2.3],
+      green: color,
+    }),
+  );
+}
+
+/**
+ * A flat patch on the ground at height `y`: the points (x, z) in order round it, a colour per point or one
+ * for all. With `center` ({ x, z, color }) the patch is a fan from there (the colours run from the middle to
+ * the rim: a soft edge); without it a convex polygon fanned from its first point.
+ */
+function buildPatch(b, part) {
+  const { y, points, colors, center } = part;
+  const up = [0, 1, 0];
+  const at = (p) => [p[0], y, p[1]];
+  const colorOf = (i) => (Array.isArray(colors) ? colors[i] : colors);
+  if (center) {
+    for (let i = 0; i < points.length; i += 1) {
+      const j = (i + 1) % points.length;
+      b.tri(
+        [center.x, y, center.z],
+        at(points[j]),
+        at(points[i]),
+        [center.color, colorOf(j), colorOf(i)],
+        up,
+      );
     }
+    return;
+  }
+  for (let i = 1; i + 1 < points.length; i += 1) {
+    b.tri(
+      at(points[0]),
+      at(points[i + 1]),
+      at(points[i]),
+      [colorOf(0), colorOf(i + 1), colorOf(i)],
+      up,
+    );
   }
 }
 
@@ -1080,6 +1290,12 @@ export function partsGeometry(parts, level = 'low') {
         break;
       case 'tree':
         buildTree(b, part, rules);
+        break;
+      case 'shadeTree':
+        buildShadeTree(b, part, rules);
+        break;
+      case 'patch':
+        buildPatch(b, part);
         break;
       case 'gable':
         buildGable(b, part);
