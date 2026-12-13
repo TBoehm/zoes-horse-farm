@@ -3,6 +3,8 @@
 // the pony that no part of the body goes through the ground and that the hooves stand on it before and after.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { TUNING } from '../../../domain/sim/tuning.js';
+import { GRAZING } from './grazing-logic.js';
 import { createHorse } from './index.js';
 import {
   POSES,
@@ -257,6 +259,49 @@ describe('the horse model that lies', () => {
       expect(Math.abs(after.F)).toBeLessThan(0.03);
       expect(Math.abs(after.H)).toBeLessThan(0.03);
     }, 300_000);
+  }
+
+  // The room that a lying horse takes (STA-033c, QA round 3): the herd keeps `minGapM + lyingGapExtraM` between the
+  // capsule of a lying horse and the others, so each of the two may reach `minGapM / 2 + lyingGapExtraM` beyond its
+  // capsule (head, tail and legs, all frames, the horse and the pony, both sides) before it touches the other.
+  for (const [size, side] of [
+    ['horse', 1],
+    ['horse', -1],
+    ['pony', 1],
+    ['pony', -1],
+  ]) {
+    it(`stays inside the room that the herd keeps for a lying ${size} (side ${side}): the envelope of every frame`, () => {
+      const P = TUNING.stable.pasture;
+      const room = P.minGapM / 2 + TUNING.stable.herd.lyingGapExtraM;
+      const horse = createHorse({
+        size,
+        rider: false,
+        tack: false,
+        care: true,
+        castShadow: false,
+        quality: 'low',
+      });
+      const body = horse.object.getObjectByName('horse-body');
+      const position = body.geometry.attributes.position;
+      const v = new THREE.Vector3();
+      const l = createLying({ side, rounds: 2, restS: 1 });
+      let reach = 0;
+      for (let i = 0; i < 30; i += 1) horse.update(DT, STATE);
+      for (let t = 0; t < l.totalS + 0.2; t += 1 / 30) {
+        horse.setLying(stepLying(l, 1 / 30));
+        horse.update(1 / 30, STATE);
+        horse.object.updateMatrixWorld(true);
+        body.skeleton.update();
+        for (let k = 0; k < position.count; k += 1) {
+          body.getVertexPosition(k, v).applyMatrix4(body.matrixWorld);
+          // the distance to the capsule of the herd: its axis runs 1 m (bodyHalfLengthM) either side of the body
+          // centre, which is GRAZING.bodyOffset behind the origin of the horse; its radius is bodyRadiusM
+          const along = Math.max(0, Math.abs(v.z + GRAZING.bodyOffset) - P.bodyHalfLengthM);
+          reach = Math.max(reach, Math.hypot(v.x, along) - P.bodyRadiusM);
+        }
+      }
+      expect(reach).toBeLessThanOrEqual(room);
+    }, 120_000);
   }
 
   it('ignores the lying pose when the horse is a riding horse (no care)', () => {

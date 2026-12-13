@@ -283,6 +283,26 @@ describe('the herd (R45, STA-033c)', () => {
       expect(Math.abs(followed / seeds - H.rollFollow)).toBeLessThanOrEqual(0.05);
     });
 
+    it('the horse that follows is the nearest one that can get to the place', () => {
+      const others = [
+        { id: 1, kind: 'graze', free: true, distanceM: 9, reachable: true },
+        { id: 2, kind: 'graze', free: true, distanceM: 3, reachable: false },
+        { id: 3, kind: 'look', free: true, distanceM: 5, reachable: true },
+        { id: 4, kind: 'graze', free: true, distanceM: 1, reachable: true },
+        { id: 5, kind: 'roll', free: false, distanceM: 0.5, reachable: true },
+      ];
+      for (let seed = 1; seed <= 200; seed += 1) {
+        const f = followAfterRoll({ others }, createRng(seed));
+        if (f) expect(f.id).toBe(4);
+      }
+      // none that can get there: the nearest free one is still asked (it may get there later)
+      const none = others.map((o) => ({ ...o, reachable: false }));
+      for (let seed = 1; seed <= 200; seed += 1) {
+        const f = followAfterRoll({ others: none }, createRng(seed));
+        if (f) expect(f.id).toBe(4);
+      }
+    });
+
     it('nobody follows when nobody is free, and a lone horse has nobody to follow', () => {
       expect(followAfterRoll({ others: [] }, () => 0)).toBeNull();
       expect(

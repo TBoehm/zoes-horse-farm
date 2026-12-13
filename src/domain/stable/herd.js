@@ -21,6 +21,7 @@
 //   planTurnOut(rng) → { rollAtS }           whether a horse that comes out rolls soon, and when (s after it came out)
 //   rollDue(horse) → boolean                 the planned roll is due
 //   followAfterRoll({ others }, rng) → { id, delayS } | null   whether a second horse follows a roll at the same place
+//                (the nearest free horse that can get there, when the horses carry `distanceM` and `reachable`)
 //   meanDurationS(kind)                      the mean nominal time of a behaviour
 //   realisedShares(seconds) → { kind: share }   the shares of the time so far, with the prior of the tuning
 //
@@ -143,11 +144,19 @@ function pick(list, count, rng) {
   return out;
 }
 
-/** After a roll: with the chance `rollFollow` one of the free horses follows at the same place, after a delay. */
+/**
+ * After a roll: with the chance `rollFollow` one of the free horses follows at the same place, after a delay.
+ * A horse that is near the place and can get to it comes first: with `distanceM` and `reachable` (optional) on the
+ * horses it is the nearest of those that can get there (else the nearest free one); without them any free one.
+ */
 export function followAfterRoll({ others }, rng) {
   const free = others.filter((o) => o.free);
   if (free.length === 0 || rng() >= H.rollFollow) return null;
-  const [other] = pick(free, 1, rng);
+  const able = free.filter((o) => o.reachable === true);
+  const from = able.length > 0 ? able : free;
+  const other = from.every((o) => typeof o.distanceM === 'number')
+    ? from.reduce((best, o) => (o.distanceM < best.distanceM ? o : best))
+    : pick(from, 1, rng)[0];
   return { id: other.id, delayS: between(rng, H.rollFollowDelayS) };
 }
 

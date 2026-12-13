@@ -78,7 +78,7 @@ die Mini-Spec.
       mindestens 200 Seeds auf ±0,05 genau, auch wenn mehrere Pferde im Abstand von 2 oder 10 s
       hinausgeführt werden (Regel 45; Nachweis: Tests `herd.js` und an der Bewegung, Posen-Tests,
       Smoke stable-pasture-herd, Prüf-Seite `pasture-roll`).
-      Beleg: `herd.test.js` (Chance `rollAfterTurnOut` und `rollFollow` über 2000 Seeds, Nachfolge nur mit freiem Pferd, in der ersten Minute kein freies Wälzen), `pasture-motion.turnout.test.js` (8 Pferde im Abstand von 2 und 10 s hinausgeführt, je 200 Seeds: Häufigkeit des Wälzens in der ersten Minute und der Nachfolge in der Bewegung, in der ersten Minute liegen die meisten Wälzer auf dem Sand, ein Pferd folgt nur, wenn es nahe der ersten Stelle liegt, höchstens `rollSpotsMax` Pferde auf dem Sand), `pasture-motion.test.js` (Wälzen in den ersten 60 s über 40 Seeds, die Liegezeit liegt in `durationS.roll`, ein gerufenes liegendes Pferd steht erst auf, ein Wälzer zur Zeit pro Platz), `horse/lying-pose.test.js` (Zeitlinie Hinlegen, Rücken, Aufstehen, Schütteln; Vorderbeine zuerst; zügiges Aufstehen ohne Sprung; Boden-Kontakt und stetiger Verlauf an echter Geometrie, Pferd und Pony, beide Seiten, drei Stufen), Prüf-Seite `pasture-roll` (`render-harness*.test.js`), Smoke `stable-pasture-herd.spec.js` (liegendes Pferd im echten Bild).
+      Beleg: `herd.test.js` (Chance `rollAfterTurnOut` und `rollFollow` über 2000 Seeds, Nachfolge nur mit freiem Pferd, in der ersten Minute kein freies Wälzen), `pasture-motion.turnout-2s.test.js` und `pasture-motion.turnout-10s.test.js` (8 Pferde im Abstand von 2 und 10 s hinausgeführt, je 200 Seeds: Häufigkeit des Wälzens in der ersten Minute und der Nachfolge in der Bewegung, in der ersten Minute liegen die meisten Wälzer auf dem Sand; jedes folgende Pferd liegt auf den Zentimeter an der Stelle des Wälzens, dem es folgt (`lastRoll.origin`, genau dieses Wälzen; ein Auftrag gilt höchstens `rollFollowValidS` = 120 s); die Häufigkeit der Nachfolge 0,4 ± 0,05 ist nur für die Wälzer geprüft, die zwischen der ersten Minute des letzten Pferdes und dem Ende des Laufs liegen (das Wälzen der ersten Minute eines Pferdes folgt dem Plan `rollAfterTurnOut` und wird nicht auf die Nachfolge geprüft; seine Nachfolge-Häufigkeit steht nur im Anhang der Mini-Spec); höchstens `rollSpotsMax` Pferde auf dem Sand; die Dateien `pasture-motion.turnout-2s.test.js` und `-10s` laufen getrennt), `pasture-motion.test.js` (Wälzen in den ersten 60 s über 40 Seeds, die Liegezeit liegt in `durationS.roll`, ein gerufenes liegendes Pferd steht erst auf, ein Wälzer zur Zeit pro Platz), `horse/lying-pose.test.js` (Hülle des liegenden Pferdes ≤ Kapsel + `lyingGapExtraM` + `minGapM`/2, Pferd und Pony, beide Seiten; Zeitlinie Hinlegen, Rücken, Aufstehen, Schütteln; Vorderbeine zuerst; zügiges Aufstehen ohne Sprung; Boden-Kontakt und stetiger Verlauf an echter Geometrie, Pferd und Pony, beide Seiten, drei Stufen), Prüf-Seite `pasture-roll` (`render-harness*.test.js`), Smoke `stable-pasture-herd.spec.js` (liegendes Pferd im echten Bild).
 - [ ] Gegenseitige Fellpflege gibt es nur mit mindestens zwei Pferden auf der Koppel; die beiden
       stehen Kopf an Schulter in entgegengesetzter Richtung und knabbern am Mähnenkamm, 10 bis 30
       Sekunden (Spielwerte), ohne sich zu durchdringen (Regel 45; Nachweis: Tests `herd.js`,
@@ -102,7 +102,7 @@ die Mini-Spec.
       Pferd und Pony verhalten sich gleich und passen in ihren Haltungen zu ihrer Größe (Regeln 12,
       45; Nachweis: Tests `herd.js`, Posen-Tests für Pony).
       Beleg: `herd.test.js` ("does not change the state of the game: the module imports nothing but the tuning", "is the same for a horse and a pony"), `horse/lying-pose.test.js` und `horse/care-doze.test.js` (Pony), `pasture-motion.test.js` (Pony und Pferd).
-- [ ] Alle Verhaltensweisen sind auf jeder Grafikstufe zu sehen; ein einzelner Schritt der Herde bleibt kurz (`pasture-motion.turnout.test.js`); mit 8 Pferden auf der Koppel
+- [ ] Alle Verhaltensweisen sind auf jeder Grafikstufe zu sehen; ein einzelner Schritt der Herde bleibt kurz (`pasture-motion.step-time.timing.test.js`, läuft allein nach den anderen Tests); mit 8 Pferden auf der Koppel
       bleibt das Bild in den Grenzen der Mini-Spec, der Speicher ≤ Reitplatz, und die Prüf-Seite
       zeigt die Bildrate in `pasture-8` und `pasture-roll` (Regeln 9, 45; Nachweis: Tests
       `stable-lod`, `stable-budget`, Smoke stable-harness).
@@ -121,13 +121,14 @@ die Mini-Spec.
   Bewegung zählt Weg, Warten und Gehen zum Platz für die Verhaltensweise. Der Spielanteil steht
   auf 0,006 (siehe „Entscheidung Koordinator 2026-12-13“ unten).
 - Wälzen nach dem Hinauskommen wird einmal geplant (`planTurnOut`, `rollAfterTurnOutS`) und
-  unterbricht Grasen, Umsehen, Gehen und den Weg zur Tränke. Ein folgendes Pferd kommt über Aufträge
-  mit Verzögerung (`rollFollowValidS`) an dieselbe Stelle, oder, wenn dort ein Pferd steht, in deren
-  Nähe (`rollFollowNearM`); nur solche Wälzer zählen als „folgt“. Der Sand hat `rollSpotsMax` (3)
-  Plätze; geplante Wälzer und Aufträge gehen vor einem freien Wälzen der Herde. Ist der Sand nur
+  unterbricht Grasen, Umsehen, Gehen und den Weg zur Tränke. Ein folgendes Pferd (das nächste, das die
+  Stelle erreichen kann) kommt über Aufträge mit Verzögerung (`rollFollowValidS`, höchstens 120 s) an dieselbe Stelle: Es geht zu ihr und wartet dort höchstens
+  `rollFollowWaitS`, bis das Pferd vor ihm weg ist, und legt sich dann genau dorthin (kein Umkreis). Plätze zum
+  Wälzen halten `rollSpotClearM` Abstand von Tränke und Unterstand, damit ein Folgender sie erreicht.
+  Der Sand hat `rollSpotsMax` (3) Plätze; geplante Wälzer und Aufträge gehen vor einem freien Wälzen der Herde. Ist der Sand nur
   belegt, versucht das Pferd es nach `rollRetryS` erneut; auf dem Gras wälzt es sich nur, wenn der
   Weg zum Sand nicht gelingt oder die Zeit (`rollWindowS`) abläuft. Liegende Pferde brauchen `lyingGapExtraM` mehr
-  Abstand; ein gerufenes liegendes Pferd steht zügig auf, bevor es geht.
+  Abstand (aus der gemessenen Hülle der liegenden Pferde abgeleitet, siehe Mini-Spec); ein gerufenes liegendes Pferd steht zügig auf, bevor es geht.
 - Fellpflege: das führende Pferd geht zu einem Standplatz, nähert sich auf gerader Bahn, das Paar steht
   entgegengesetzt; zum Ende geht nur ein Pferd weg; findet es nach `groomAwayWaitS` (wenige Sekunden)
   keine freie gerade Bahn, tritt es in beliebiger freier Richtung zur Seite, bis der Mindestabstand
@@ -138,6 +139,15 @@ die Mini-Spec.
 - Wegsuche um Pferde (`routeAroundHorses`): Gitterpunkte und ihre festen Verbindungen werden einmal
   berechnet, die Suche läuft mit A* und prüft nur nahe Pferde; ein Test begrenzt die Zeit eines
   einzelnen Schritts von `createHerd`.
+- Der Test „Pferde liegen höchstens auf dem Sand“ (`pasture-motion.test.js`) folgt `rollSpotsMax`: Als
+  `rollSpotsMax` von 2 auf 3 stieg, wurde seine Grenze von „höchstens 2“ auf `rollSpotsMax` geändert
+  (und prüft, dass mindestens ein Pferd liegt); die Obergrenze ist damit nicht gelockert, sie gilt
+  jetzt für den Spielwert.
+- Fellpflege: Kommt ein Paar nicht auseinander (rundum Pferde), tritt das gehende Pferd in mehreren
+  Bildern (`groomStepEaseS`) zur Seite; nach `groomStepFailsMax` vergeblichen Versuchen endet die
+  Fellpflege.
+- Tests mit Zeitmessung heißen `*.timing.test.js` und laufen in einem eigenen Vitest-Projekt allein nach
+  den anderen (`npm test`); der CI-Job der Unit-Tests hat `timeout-minutes: 30`.
 - `grazing-logic.js` bleibt unverändert (der Reitplatz-Paddock nutzt es); alles Neue liegt in
   `pasture-motion.js` und `horse/`.
 - Bestehende Tests wurden angepasst, nicht gelockert: Abstandsprüfung nimmt vom Mindestabstand nur das
@@ -165,9 +175,11 @@ die Mini-Spec.
   Häufigkeiten sind Spielwerte, die Tests über feste Seeds mit Toleranz prüfen.
 
 ## Entscheidung Koordinator 2026-12-13 (Empfehlung übernommen, vom User jederzeit änderbar)
+- Entscheidung Koordinator 2026-12-13: Review-Runde 3 von 3 abgeschlossen, alle Befunde (1 major, 4 medium, 3 minor) werden behoben, Prüfung der Behebung durch den Koordinator statt einer 4. Runde.
+- Entscheidung Koordinator 2026-12-13: `rollFollowValidS` höchstens 120 s, damit das Folgen sichtbar zusammenhängt.
 - Spielanteil: `shares.play` steht auf 0,006 statt 0,01. Grund: Das Konzept legt nur „höchstens alle
-  2 Minuten, höchstens 10 s“ fest; das erlaubt höchstens etwa 0,55 % Spielzeit, ein Wert von 0,01
-  wäre also nie erreichbar. Der User kann den Wert jederzeit ändern (Begründung und Messung im
+  2 Minuten, höchstens 10 s“ fest; die Obergrenze für die Spielzeit steht im Anhang der
+  Mini-Spec, ein Wert von 0,01 wäre also nie erreichbar. Der User kann den Wert jederzeit ändern (Begründung und Messung im
   Anhang der Mini-Spec).
 - Der Vorversuch Wälzen (STA-033a) zeigt: machbar mit den vorhandenen Knochen, Aufwand für das
   Wälzen M. Das Ticket bleibt wegen Dösen, Fellpflege als Paar und Spielen bei Aufwand L und geht

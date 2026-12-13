@@ -208,9 +208,13 @@ describe('stable values (STA-001)', () => {
       'groomAwayWaitS',
       'rollRetryS',
       'rollGrassLateS',
-      'rollFollowNearM',
+      'rollFollowWaitS',
+      'rollFollowApproachM',
+      'rollSpotClearM',
       'groomLaneClearM',
       'groomRoomM',
+      'groomStepEaseS',
+      'groomStepFailsMax',
       'routeRoomM',
       'routeEndsM',
       'routeCutM',
@@ -239,6 +243,9 @@ describe('stable values (STA-001)', () => {
     expect(Number.isInteger(h.rollSpotsMax)).toBe(true);
     expect(h.rollSpotsMax).toBeGreaterThanOrEqual(2);
     expect(h.rollWayGraceS).toBeGreaterThanOrEqual(0);
+    expect(h.rollFollowWaitS).toBeGreaterThan(0);
+    // a horse that follows comes soon enough to be seen following (coordinator decision 2026-12-13)
+    expect(h.rollFollowValidS).toBeLessThanOrEqual(120);
     expect(h.groomAwayShortM.length).toBeGreaterThan(1);
     expect(Math.min(...h.groomAwayShortM)).toBeLessThan(Math.min(...h.groomAwayM));
     expect(h.deficitFloor).toBeLessThan(1);

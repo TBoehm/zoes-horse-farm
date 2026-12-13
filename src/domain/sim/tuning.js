@@ -387,7 +387,7 @@ export const TUNING = {
       // groom place from which the second horse walks up, and the ways (m, the longest first) on which it walks away
       // again (the partner stands, so it must go at least 5 m for the bodies to be 0.5 m apart); a play runs this far (m) from the
       // fence; the height of the buck (m); the slowest peak speed (m/s) of a play that is cut short
-      lyingGapExtraM: 0.6,
+      lyingGapExtraM: 1.1,
       groomStageM: 3.5,
       groomAwayM: [6.4, 5.8, 5.2],
       playInsetM: 2.6,
@@ -406,6 +406,10 @@ export const TUNING = {
       // way keeps from the trough and the shelter
       groomWalkMps: 0.6,
       groomAwayWaitS: 4,
+      // a step apart of a pair that cannot part otherwise takes `groomStepEaseS` s; after `groomStepFailsMax` steps in vain
+      // (boxed in) the pair is over
+      groomStepEaseS: 0.4,
+      groomStepFailsMax: 5,
       groomAwayShortM: [4.6, 4, 3.4],
       groomLaneClearM: 1,
       // the room (m) that the other horses leave a pair that grooms, besides the gap that horses keep
@@ -422,8 +426,12 @@ export const TUNING = {
       rollRetryS: 1,
       rollGrassLateS: 20,
       rollWayGraceS: 0,
-      // a horse that follows lies down at the place of the roll, or when a horse stands there up to this far (m) from it
-      rollFollowNearM: 3,
+      // a horse that follows waits at the place of the roll until the one before it is away, at most `rollFollowWaitS` s
+      rollFollowWaitS: 15,
+      // a place to roll keeps this far (m) from the trough and the shelter, so that a horse that follows can walk up to it
+      rollSpotClearM: 1.2,
+      // the last metres of the way of a horse that follows are not kept clear of the horses: the one before it may be there
+      rollFollowApproachM: 2.5,
       // a walk to the sand that gets less than `rollNoProgressM` (m) in `rollNoProgressS` (s) is given up
       rollNoProgressS: 4,
       rollNoProgressM: 0.5,

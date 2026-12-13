@@ -453,6 +453,55 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
     expect(longest).toBeLessThanOrEqual(H.durationS.groom[1] + GROOM_WAYS_S);
   });
 
+  it('ends a groom of a pair that is boxed in by the horses around it, through the fail count of the step apart', () => {
+    // two horses groom; once they stand pressed together, eight horses stand in a ring round them (they do not
+    // move): no lane, no way away, no step that keeps the gaps, so `stepApart` fails `groomStepFailsMax` times
+    const RING_M = 2.4;
+    // (what is left of the groom itself, then the wait for a lane, then the failed steps)
+    const maxS =
+      H.durationS.groom[1] + H.groomAwayWaitS + H.groomStepFailsMax * H.backoffAfterS + 5;
+    let ringedSeeds = 0;
+    for (const seed of [4, 5, 6, 9, 12]) {
+      const herd = createHerd({ count: 2, rng: createRng(seed), sizes: ['horse', 'horse'] });
+      const [a, b] = herd.agents;
+      let ringedS = null;
+      let endedS = null;
+      for (let i = 0; i < 900 / DT && endedS === null; i += 1) {
+        herd.step(DT);
+        const nowS = (i + 1) * DT;
+        const standing =
+          a.groomSide !== 0 &&
+          b.groomSide !== 0 &&
+          a.groomMate &&
+          Math.hypot(a.x - b.x, a.z - b.z) < 3;
+        if (ringedS === null && standing) {
+          ringedS = nowS;
+          const cx = (a.x + b.x) / 2;
+          const cz = (a.z + b.z) / 2;
+          for (let k = 0; k < 8; k += 1) {
+            const angle = (k / 8) * 2 * Math.PI;
+            const horse = herd.add('horse');
+            herd.jump(horse, {
+              x: cx + Math.sin(angle) * RING_M,
+              z: cz + Math.cos(angle) * RING_M,
+              heading: angle,
+            });
+          }
+        } else if (ringedS !== null && a.activity !== 'groom' && b.activity !== 'groom')
+          endedS = nowS;
+      }
+      if (ringedS === null) continue;
+      ringedSeeds += 1;
+      expect(endedS, `seed ${seed}: the groom ends`).not.toBeNull();
+      // the pair is over soon after the ring closed (it has no way to end otherwise)
+      expect(endedS - ringedS).toBeLessThanOrEqual(maxS);
+      expect(herd.endedFor().groomBoxedIn, `seed ${seed}: ended by the fail count`).toBeGreaterThan(
+        0,
+      );
+    }
+    expect(ringedSeeds).toBeGreaterThan(0);
+  }, 120_000);
+
   it('plays for at most 10 s, with at least 2 minutes between two plays on the whole pasture, bucking once', () => {
     expect(stat.plays.length).toBeGreaterThanOrEqual(2);
     expect(stat.bucks).toBeGreaterThan(0);
@@ -489,6 +538,30 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
       });
     }
     expect(most).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('lets a horse lie only at a place that keeps rollSpotClearM from the trough and the shelter', () => {
+    // (a horse that follows must be able to walk up to the place: at least a metre, see the mini-spec)
+    expect(TUNING.stable.herd.rollSpotClearM).toBeGreaterThanOrEqual(1);
+    let lying = 0;
+    for (let seed = 1; seed <= 3; seed += 1) {
+      simulate(seed, {
+        seconds: 600,
+        onStep: (herd) => {
+          for (const a of herd.agents) {
+            if (!a.lying) continue;
+            lying += 1;
+            for (const c of herd.area.avoid) {
+              // (the horse settles onto its place over a short time: a little less than the clearance counts)
+              expect(Math.hypot(a.x - c.x, a.z - c.z) - c.r).toBeGreaterThanOrEqual(
+                TUNING.stable.herd.rollSpotClearM - 0.05,
+              );
+            }
+          }
+        },
+      });
+    }
+    expect(lying).toBeGreaterThan(0);
   }, 60_000);
 
   it('rolls within the first minute with a plan, mostly on the sand, and lies down there', () => {
@@ -651,6 +724,7 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
         'call',
         'called',
         'chosen',
+        'endedFor',
         'jump',
         'remove',
         'shown',

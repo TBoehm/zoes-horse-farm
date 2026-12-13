@@ -11,12 +11,31 @@ export default defineConfig({
     },
   },
   test: {
-    // Smoke tests (tests/smoke/*.spec.js) run in Playwright, not here.
-    include: ['src/**/*.test.js', 'tests/**/*.test.js'],
     environment: 'node',
     // Geometry and motion tests step whole runs frame by frame; on a loaded machine (parallel gate runs,
     // the CI runner) single ones took a little over the default 5 s while their assertions held.
     // A real hang still fails, only later.
     testTimeout: 30_000,
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          // Smoke tests (tests/smoke/*.spec.js) run in Playwright, not here.
+          include: ['src/**/*.test.js', 'tests/**/*.test.js'],
+          exclude: ['**/node_modules/**', '**/*.timing.test.js'],
+        },
+      },
+      {
+        // Tests that measure time (`*.timing.test.js`) run on their own, one file after the other, after the
+        // others (`npm test`): a loaded machine would make them flaky.
+        extends: true,
+        test: {
+          name: 'timing',
+          include: ['src/**/*.timing.test.js'],
+          fileParallelism: false,
+        },
+      },
+    ],
   },
 });
