@@ -178,12 +178,15 @@ describe('the lead path as an exception to "no terrain outside the arena" (STA-0
     '  nur geführt (Stall-Regel 38, [Pferdestall](../pferdestall/concept.md)).',
     '  Ebenso ist der Futterplatz neben dem Führweg ein Teil des Stalls und kein Reitgelände; dort',
     '  frisst das Pferd, geritten wird nie (Stall-Regel 46, [Pferdestall](../pferdestall/concept.md)).',
+    '  Ebenso ist die Koppel hinter dem Stall ein Teil des Stalls und kein Reitgelände; dort stehen',
+    '  und gehen die Pferde, geritten wird nie (Stall-Regeln 42 und 43, [Pferdestall](../pferdestall/concept.md)).',
     '- Keine Gamepad-Steuerung.',
   ].join('\n');
 
   it('has a check for the non-goal that names STA-028 and the feeding place (STA-032b)', () => {
     expect(check.tickets['STA-028']).toHaveLength(1);
     expect(check.tickets['STA-032b']).toHaveLength(1);
+    expect(check.tickets['STA-033b']).toHaveLength(1);
   });
 
   it('is green with the sentence and the pointer to the stable concept', () => {
@@ -192,7 +195,7 @@ describe('the lead path as an exception to "no terrain outside the arena" (STA-0
 
   it('fails without the pointer or without the sentence', () => {
     const noPointer = nonGoal.replaceAll(
-      /Stall-Regel \d+, \[Pferdestall\]\(..\/pferdestall\/concept.md\)/g,
+      /Stall-Regeln? \d+(?: und \d+)?, \[Pferdestall\]\(..\/pferdestall\/concept.md\)/g,
       'x',
     );
     expect(checkSrtChanges(noPointer, [check])).toEqual([
@@ -209,6 +212,44 @@ describe('the lead path as an exception to "no terrain outside the arena" (STA-0
     expect(checkSrtChanges(noFeedingPlace, [check])).toEqual([
       expect.stringContaining('sentence of STA-032b is missing'),
     ]);
+    const noPasture = nonGoal.replace('Ebenso ist die Koppel', 'Ebenso ist die Wiese');
+    expect(checkSrtChanges(noPasture, [check])).toEqual([
+      expect.stringContaining('sentence of STA-033b is missing'),
+    ]);
+  });
+});
+
+describe('the place of the horses in the SRT concept (STA-033b)', () => {
+  it('has a check for rule 44 (the place is saved) and rule 48 (the start horse stands in its box)', () => {
+    const rule44 = SRT_CHECKS.find((c) => c.rule === 44);
+    const rule48 = SRT_CHECKS.find((c) => c.rule === 48);
+    expect(rule44.tickets['STA-033b']).toHaveLength(1);
+    expect(rule48.tickets['STA-033b']).toHaveLength(1);
+  });
+
+  it('fails when the sentence of rule 44 or rule 48 is missing', () => {
+    const rule44 = SRT_CHECKS.find((c) => c.rule === 44);
+    const rule48 = SRT_CHECKS.find((c) => c.rule === 48);
+    const text44 =
+      '44. Gespeichert wird die Pferde und der Zustand des Stalls (Stall-Konzept), der Ort jedes Pferdes,\n    Box oder Koppel, Stall-Regel 43, und mehr.';
+    expect(
+      checkSrtChanges(text44, [{ ...rule44, tickets: { 'STA-033b': rule44.tickets['STA-033b'] } }]),
+    ).toEqual([]);
+    expect(
+      checkSrtChanges(text44.replace('Ort jedes', 'Platz jedes'), [
+        { ...rule44, tickets: { 'STA-033b': rule44.tickets['STA-033b'] } },
+      ]),
+    ).toEqual([expect.stringContaining('sentence of STA-033b is missing')]);
+    const text48 =
+      '48. Zurücksetzen (Stall-Konzept). Das Startpferd steht danach in seiner Box (Stall-Regel 43).';
+    expect(
+      checkSrtChanges(text48, [{ ...rule48, tickets: { 'STA-033b': rule48.tickets['STA-033b'] } }]),
+    ).toEqual([]);
+    expect(
+      checkSrtChanges(text48.replace('steht danach', 'liegt danach'), [
+        { ...rule48, tickets: { 'STA-033b': rule48.tickets['STA-033b'] } },
+      ]),
+    ).toEqual([expect.stringContaining('sentence of STA-033b is missing')]);
   });
 });
 

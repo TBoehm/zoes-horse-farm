@@ -66,3 +66,26 @@ export function presentBoxes(boxes, available = {}) {
     return horse === entry.horse ? entry : { ...entry, horse };
   });
 }
+
+/** The boxes whose horse is on the pasture (R43), ascending. */
+export function outsideBoxes(boxes) {
+  return (boxes ?? []).filter((entry) => entry.horse?.place === 'pasture').map((e) => e.box);
+}
+
+/** The boxes whose horse stands in its box (R43), ascending. */
+export function insideBoxes(boxes) {
+  return (boxes ?? [])
+    .filter((entry) => entry.horse && entry.horse.place !== 'pasture')
+    .map((e) => e.box);
+}
+
+/** What the 3D scene needs of the horses on the pasture: [{ box, appearance, blanket }] (R42, R43). */
+export function pastureEntries(boxes) {
+  return (boxes ?? [])
+    .filter((entry) => entry.horse?.place === 'pasture')
+    .map(({ box, horse }) => ({
+      box,
+      appearance: { size: horse.size, coat: horse.coat, marking: horse.marking },
+      blanket: horse.blanket,
+    }));
+}

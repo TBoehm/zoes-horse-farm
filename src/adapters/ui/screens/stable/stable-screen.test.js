@@ -59,6 +59,8 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function fakeScene() {
   const point = (x = 0) => ({ x, y: 0, z: 0 });
+  /** The passes through the paddock door that run: [{ kind, box, finish }] */
+  const passes = [];
   const horseHandle = { setCare: vi.fn(), setTack: vi.fn(), emote: vi.fn(() => 1) };
   return {
     anchors: (box) => ({
@@ -74,6 +76,25 @@ function fakeScene() {
     rayAt: vi.fn(() => null),
     pick: vi.fn(() => null),
     setRoster: vi.fn(),
+    setPastureHorses: vi.fn(),
+    setPastureView: vi.fn(),
+    passes,
+    paddockPass: vi.fn((kind, box) => {
+      let finish;
+      const done = new Promise((resolve) => {
+        finish = () => {
+          const at = passes.findIndex((p) => p.box === box);
+          if (at >= 0) passes.splice(at, 1);
+          resolve({ done: true });
+        };
+      });
+      passes.push({ kind, box, finish });
+      return { done };
+    }),
+    passBoxes: vi.fn(() => passes.map((p) => p.box)),
+    settlePasses: vi.fn(() => {
+      for (const p of passes.splice(0)) p.finish();
+    }),
     setFocus: vi.fn(),
     setOrbit: vi.fn(() => true),
     orbitYaw: vi.fn(() => 0),
@@ -146,7 +167,13 @@ function fakeEngine() {
   return engine;
 }
 
-function setup({ stable = stableSave(), lang = 'en', services = {}, params = {} } = {}) {
+function setup({
+  stable = stableSave(),
+  lang = 'en',
+  services = {},
+  params = {},
+  rng = null,
+} = {}) {
   registerAllStrings();
   setLang(lang);
   const store = fakeStore({ stable });
@@ -167,7 +194,7 @@ function setup({ stable = stableSave(), lang = 'en', services = {}, params = {} 
     services: { engine, audio, ...services },
     inputMode: { touch: false },
   };
-  const screen = createStableScreen(ctx, params);
+  const screen = createStableScreen(ctx, params, { rng });
   document.body.append(screen.el, overlay);
   const root = screen.el;
   const api = {
@@ -1278,5 +1305,286 @@ describe('a lost 3D picture', () => {
     s.engine.restoreContext();
     expect(s.reload().hidden).toBe(false);
     expect(s.app.go).not.toHaveBeenCalled();
+  });
+});
+
+describe('the pasture (STA-033b)', () => {
+  /** Boxes 1 (Blitz), 3 (Sturm) and 4 stand in their boxes; `outside` lists the boxes that are on the pasture. */
+  const pastureSave = ({ outside = [], selectedBox = 3 } = {}) => {
+    const save = stableSave({ selectedBox });
+    for (const box of outside) save.horses[box] = { ...save.horses[box], place: 'pasture' };
+    return save;
+  };
+  const placeOf = (s, box) => s.store.get('stable').horses[box].place;
+
+  it('leads a horse out from the close view: save at the start, then the pasture view behind a blink', async () => {
+    const s = open({ stable: pastureSave() });
+    await s.boot();
+    s.key('Enter');
+    s.click('toPasture');
+    expect(s.state()).toMatchObject({ view: 'close', run: 'turnOut' });
+    expect(s.scene.paddockPass).toHaveBeenCalledWith('out', 3);
+    expect(placeOf(s, 3)).toBe('pasture');
+    expect(s.info().outside).toEqual([3]);
+    // no second pass and no auto change while it runs
+    s.scene.passes[0].finish();
+    await flush();
+    expect(s.state()).toMatchObject({ view: 'pasture', run: null, box: 3 });
+    expect(s.scene.setPastureView).toHaveBeenLastCalledWith(
+      true,
+      expect.objectContaining({ veil: true }),
+    );
+    expect(s.info().pastureButtons).toEqual([{ box: 3, status: 'idle' }]);
+  });
+
+  it('settles a horse that goes out when "Back" comes: the aisle in front of the empty box', async () => {
+    const s = open({ stable: pastureSave() });
+    await s.boot();
+    s.key('Enter');
+    s.click('toPasture');
+    s.click('back');
+    expect(s.state()).toMatchObject({ view: 'aisle', box: 3, run: null });
+    expect(s.scene.settlePasses).toHaveBeenCalled();
+    expect(placeOf(s, 3)).toBe('pasture');
+    expect(s.info().passes).toEqual([]);
+    // the horse is outside: "Bring in" is there, the close view does not open
+    expect(s.btn('bringIn')).not.toBeNull();
+    s.key('Enter');
+    expect(s.state()).toMatchObject({ view: 'aisle', run: 'bringIn' });
+  });
+
+  it('brings a horse in at the empty box and opens the close view afterwards', async () => {
+    const s = open({ stable: pastureSave({ outside: [3] }) });
+    await s.boot();
+    expect(s.state()).toMatchObject({ view: 'aisle', box: 3 });
+    s.click('bringIn');
+    expect(s.scene.paddockPass).toHaveBeenCalledWith('in', 3);
+    expect(placeOf(s, 3)).toBe('box');
+    expect(s.state()).toMatchObject({ view: 'aisle', run: 'bringIn' });
+    s.scene.passes[0].finish();
+    await flush();
+    expect(s.state()).toMatchObject({ view: 'close', box: 3, run: null });
+  });
+
+  it('shows the pasture view from the aisle and leaves it back to the aisle in front of the box', async () => {
+    const s = open({ stable: pastureSave({ outside: [4] }) });
+    await s.boot();
+    s.click('pastureOpen');
+    expect(s.state()).toMatchObject({ view: 'pasture', box: 3 });
+    expect(s.scene.setPastureView).toHaveBeenLastCalledWith(
+      true,
+      expect.objectContaining({ veil: false }),
+    );
+    expect(s.info().pastureButtons).toEqual([{ box: 4, status: 'idle' }]);
+    s.key('Escape');
+    expect(s.state()).toMatchObject({ view: 'aisle', box: 3 });
+    expect(s.scene.setPastureView).toHaveBeenLastCalledWith(false);
+  });
+
+  it('brings horses in one after the other in the order of the taps; a second tap does nothing', async () => {
+    const s = open({ stable: pastureSave({ outside: [1, 3, 4], selectedBox: 4 }) });
+    await s.boot();
+    s.click('pastureOpen');
+    s.click('pastureHorse3');
+    s.click('pastureHorse1');
+    s.click('pastureHorse3');
+    s.click('pastureHorse1');
+    expect(s.info().pastureButtons).toEqual([
+      { box: 1, status: 'waiting' },
+      { box: 3, status: 'coming' },
+      { box: 4, status: 'idle' },
+    ]);
+    expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+    expect(s.state().bring).toEqual({ current: 3, queue: [1] });
+    s.scene.passes[0].finish();
+    await flush();
+    expect(s.scene.paddockPass).toHaveBeenLastCalledWith('in', 1);
+    expect(s.state()).toMatchObject({ view: 'pasture' });
+    expect(s.info().pastureButtons.map((b) => b.status)).toEqual(['coming', 'idle']);
+    s.scene.passes[0].finish();
+    await flush();
+    expect(s.state()).toMatchObject({ view: 'pasture', bring: { current: null, queue: [] } });
+    expect(s.info().pastureButtons).toEqual([{ box: 4, status: 'idle' }]);
+  });
+
+  it('puts all horses in their boxes on "Back" during the bringing in and leads to the aisle', async () => {
+    const s = open({ stable: pastureSave({ outside: [1, 3, 4], selectedBox: 4 }) });
+    await s.boot();
+    s.click('pastureOpen');
+    s.click('pastureHorse3');
+    s.click('pastureHorse1');
+    s.click('back');
+    expect(s.state()).toMatchObject({ view: 'aisle', box: 4, bring: null });
+    expect([1, 3, 4].map((box) => placeOf(s, box))).toEqual(['box', 'box', 'pasture']);
+    expect(s.info().passes).toEqual([]);
+    await flush();
+    // the settled passes end nothing more in the flow
+    expect(s.state()).toMatchObject({ view: 'aisle', run: null });
+    expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+  });
+
+  it('settles the horses when the picture is lost in the pasture view and keeps the view', async () => {
+    const s = open({ stable: pastureSave({ outside: [1, 3], selectedBox: 4 }) });
+    await s.boot();
+    s.click('pastureOpen');
+    s.click('pastureHorse3');
+    s.click('pastureHorse1');
+    s.engine.loseContext();
+    expect(s.state()).toMatchObject({ view: 'pasture', bring: { current: null, queue: [] } });
+    expect([1, 3].map((box) => placeOf(s, box))).toEqual(['box', 'box']);
+    s.engine.restoreContext();
+    expect(s.state().view).toBe('pasture');
+  });
+
+  it('settles the queue when the picture is lost while the tips cover the pasture view', async () => {
+    const s = open({ stable: pastureSave({ outside: [1, 3], selectedBox: 4 }) });
+    await s.boot();
+    s.click('pastureOpen');
+    s.click('pastureHorse3');
+    s.click('pastureHorse1');
+    s.click('help');
+    expect(s.state().view).toBe('help');
+    s.engine.loseContext();
+    expect([1, 3].map((box) => placeOf(s, box))).toEqual(['box', 'box']);
+    s.engine.restoreContext();
+    s.q('[data-action="help-done"]').click();
+    expect(s.state()).toMatchObject({ view: 'pasture', bring: { current: null, queue: [] } });
+    expect(s.info().pastureButtons).toEqual([]);
+  });
+
+  it('skips the horses that are outside with the arrows of the close view', async () => {
+    const save = fullSave();
+    save.horses[3] = { ...save.horses[3], place: 'pasture' };
+    save.selectedBox = 2;
+    const s = open({ stable: save });
+    await s.boot();
+    s.key('Enter');
+    expect(s.state()).toMatchObject({ view: 'close', box: 2 });
+    s.key('ArrowRight');
+    expect(s.state()).toMatchObject({ view: 'close', box: 4 });
+  });
+
+  describe('the stable time', () => {
+    const FRAME = 0.25;
+    const run = (s, seconds) => {
+      for (let i = 0; i < Math.round(seconds / FRAME); i += 1) s.engine.frame(FRAME);
+    };
+
+    it('lets a horse out by itself after the beat, never the horse of the focus, and saves at once', async () => {
+      const s = open({ stable: pastureSave({ selectedBox: 3 }), rng: () => 0 });
+      await s.boot();
+      run(s, 14);
+      expect(s.scene.paddockPass).not.toHaveBeenCalled();
+      run(s, 2);
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+      const [kind, box] = s.scene.paddockPass.mock.calls[0];
+      expect(kind).toBe('out');
+      expect([1, 4]).toContain(box);
+      expect(placeOf(s, box)).toBe('pasture');
+      expect(placeOf(s, 3)).toBe('box');
+      // the state of the flow does not change: it is not a run of the child
+      expect(s.state()).toMatchObject({ view: 'aisle', run: null });
+    });
+
+    it('stands while a pass runs and in a run of the child', async () => {
+      const s = open({ stable: pastureSave({ selectedBox: 3 }), rng: () => 0 });
+      await s.boot();
+      s.key('Enter');
+      s.click('toPasture');
+      run(s, 40);
+      // only the pass of the child; nobody else was sent out meanwhile
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+    });
+
+    it('stands while the tips are open', async () => {
+      const s = open({ stable: pastureSave({ selectedBox: 3 }), rng: () => 0 });
+      await s.boot();
+      s.click('help');
+      expect(s.state().view).toBe('help');
+      run(s, 40);
+      expect(s.scene.paddockPass).not.toHaveBeenCalled();
+    });
+
+    it('stands when the test hook switches it off', async () => {
+      const s = open({
+        stable: pastureSave({ selectedBox: 3 }),
+        rng: () => 0,
+        services: { stableTime: { off: true } },
+      });
+      await s.boot();
+      run(s, 40);
+      expect(s.scene.paddockPass).not.toHaveBeenCalled();
+    });
+
+    it('stands while the app is in the background', async () => {
+      const s = open({ stable: pastureSave({ selectedBox: 3 }), rng: () => 0 });
+      await s.boot();
+      const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      run(s, 40);
+      expect(s.scene.paddockPass).not.toHaveBeenCalled();
+      hidden.mockReturnValue('visible');
+      run(s, 16);
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not send out a horse that the child brought in during this visit', async () => {
+      const s = open({ stable: pastureSave({ outside: [4], selectedBox: 4 }), rng: () => 0 });
+      await s.boot();
+      s.click('bringIn');
+      s.scene.passes[0].finish();
+      await flush();
+      expect(s.state()).toMatchObject({ view: 'close', box: 4 });
+      s.click('back');
+      // the camera leaves box 4: only the pin protects the horse now (box 1 has open needs, box 3 is in focus)
+      s.key('ArrowLeft');
+      expect(s.state()).toMatchObject({ view: 'aisle', box: 3 });
+      run(s, 40);
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not send out a horse that "Back" put into its box from the queue', async () => {
+      const s = open({ stable: pastureSave({ outside: [3, 4], selectedBox: 1 }), rng: () => 0 });
+      await s.boot();
+      s.click('pastureOpen');
+      s.click('pastureHorse4');
+      s.click('pastureHorse3');
+      s.click('back');
+      expect(placeOf(s, 3)).toBe('box');
+      run(s, 40);
+      // box 1 is in focus with open needs: nobody is left for the stable time
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts the pass of the child only when the pass of the stable time has ended', async () => {
+      const s = open({ stable: pastureSave({ outside: [1, 4], selectedBox: 3 }), rng: () => 0 });
+      await s.boot();
+      run(s, 16);
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+      expect(s.scene.paddockPass).toHaveBeenLastCalledWith('in', 1);
+      s.click('pastureOpen');
+      s.click('pastureHorse4');
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+      expect(s.info().passQueue).toEqual([4]);
+      s.scene.passes[0].finish();
+      await flush();
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(2);
+      expect(s.scene.paddockPass).toHaveBeenLastCalledWith('in', 4);
+    });
+
+    it('shows no close view and skips a box while its horse walks in by itself', async () => {
+      const s = open({ stable: pastureSave({ outside: [1, 4], selectedBox: 3 }), rng: () => 0 });
+      await s.boot();
+      run(s, 16);
+      expect(s.scene.paddockPass).toHaveBeenLastCalledWith('in', 1);
+      s.key('ArrowLeft');
+      s.key('ArrowLeft');
+      expect(s.state()).toMatchObject({ view: 'aisle', box: 1 });
+      s.key('Enter');
+      expect(s.state().view).toBe('aisle');
+      s.scene.passes[0].finish();
+      await flush();
+      s.key('Enter');
+      expect(s.state()).toMatchObject({ view: 'close', box: 1 });
+    });
   });
 });

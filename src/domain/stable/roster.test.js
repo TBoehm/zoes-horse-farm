@@ -92,6 +92,7 @@ describe('resetStable', () => {
           boxState: 'dirty',
           blanket: true,
           boost: true,
+          place: 'pasture',
           future: 'kept',
         },
         2: createMoveInHorse(2),
@@ -114,6 +115,10 @@ describe('resetStable', () => {
   it('keeps name, size, coat and marking of the start horse', () => {
     const horse = resetStable(messy()).horses[1];
     expect(horse).toMatchObject({ name: 'Bella', size: 'pony', coat: 'dun', marking: 'blaze' });
+  });
+
+  it('puts the start horse back into its box (R33, R43)', () => {
+    expect(resetStable(messy()).horses[1].place).toBe('box');
   });
 
   it('resets counters, conditions and the care state like a first start', () => {

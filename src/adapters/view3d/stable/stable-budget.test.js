@@ -1057,6 +1057,56 @@ describe('the pasture with eight horses (STA-033a, rules 4, 9 and 45)', () => {
       { quality: QUALITY_PRESETS[level], rng: createRng(STABLE_SEED) },
     );
 
+  // A horse that goes out at runtime (STA-033b) is built after the first compile: it must share the
+  // programs of the horses in the boxes, else the first horse out would stall the frame.
+  it.each(LEVELS)(
+    'builds the horses on the pasture with programs that the horses in the boxes have on %s (STA-033b)',
+    (level) => {
+      const keysOf = (root, into) => {
+        root?.traverse((node) => {
+          if (!node.isMesh) return;
+          for (const material of [node.material].flat()) {
+            const key = material.customProgramCacheKey?.() ?? material.type;
+            into.add(`${material.type}:${key}`);
+          }
+        });
+        return into;
+      };
+      const stable = build(level);
+      stable.setRoster(
+        MIXED.map(({ box, size }) => ({
+          box,
+          condition: null,
+          horse: {
+            box,
+            size,
+            coat: 'bay',
+            marking: 'star',
+            open: [],
+            spotDirt: Object.fromEntries(SPOTS.map((spot) => [spot, 0])),
+            boxState: 'clean',
+            blanket: true,
+          },
+        })),
+      );
+      const inBoxes = new Set();
+      for (const box of ALL_BOXES) {
+        stable.setFocus(box, 'aisle', { immediate: true });
+        stable.update(0.1);
+        keysOf(stable.scene.getObjectByName('stable-horses'), inBoxes);
+      }
+      const onPasture = new Set();
+      for (const blanket of [false, true]) {
+        stable.setPastureHorses(entries(blanket));
+        stable.update(0.1);
+        keysOf(stable.scene.getObjectByName('pasture-horses'), onPasture);
+      }
+      expect(onPasture.size).toBeGreaterThan(0);
+      expect([...onPasture].filter((key) => !inBoxes.has(key))).toEqual([]);
+      stable.dispose();
+    },
+  );
+
   it('gives the horses the tiers of pastureTier by their rank, never calm', () => {
     for (const level of LEVELS) {
       const horses = pastureHorses({ level, boxes: MIXED });

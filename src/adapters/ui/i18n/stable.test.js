@@ -449,4 +449,50 @@ describe('concentrate feed texts (STA-032a)', () => {
     expect(Object.hasOwn(strings.de, 'stable.item.oats')).toBe(false);
     expect(Object.hasOwn(strings.en, 'stable.item.oats')).toBe(false);
   });
+  // STA-033b: the pasture (R42 to R44); the tips name the buttons exactly as they are labeled
+  describe('the pasture (STA-033b)', () => {
+    const KEYS = [
+      'stable.action.toPasture',
+      'stable.pastureOpen',
+      'stable.bringIn',
+      'stable.away',
+      'stable.pasture.group',
+      'stable.pasture.waiting',
+      'stable.pasture.coming',
+      'stable.pasture.empty',
+      'help.stable.kb.pasture',
+      'help.stable.touch.pasture',
+      'help.stable.kb.bringIn',
+      'help.stable.touch.bringIn',
+    ];
+
+    it('has every text in German and English, none with an exclamation mark or a placeholder', () => {
+      for (const lang of ['de', 'en']) {
+        for (const key of KEYS) {
+          expect(strings[lang][key], `${lang} ${key}`).toBeTruthy();
+          expect(strings[lang][key], `${lang} ${key}`).not.toMatch(/!|\{/);
+        }
+      }
+    });
+
+    it('names the buttons of the stable the way the tips talk about them', () => {
+      expect(strings.de['stable.action.toPasture']).toBe('Auf die Koppel');
+      expect(strings.en['stable.action.toPasture']).toBe('To the pasture');
+      expect(strings.de['stable.bringIn']).toBe('Hereinholen');
+      expect(strings.en['stable.bringIn']).toBe('Bring in');
+      for (const lang of ['de', 'en']) {
+        for (const id of ['kb', 'touch']) {
+          expect(strings[lang][`help.stable.${id}.pasture`], lang).toContain(
+            strings[lang]['stable.action.toPasture'],
+          );
+          expect(strings[lang][`help.stable.${id}.pasture`], lang).toContain(
+            strings[lang]['stable.pastureOpen'],
+          );
+          expect(strings[lang][`help.stable.${id}.bringIn`], lang).toContain(
+            strings[lang]['stable.bringIn'],
+          );
+        }
+      }
+    });
+  });
 });

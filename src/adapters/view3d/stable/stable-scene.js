@@ -20,7 +20,7 @@
 // Walking round the horse (STA-031; orbit-cut.js): setOrbit(yaw, { animate }) → bool, orbitYaw(), orbitSpots(box);
 //   debugState().orbit = { yaw, cut, hiddenHorses }
 // The pasture (STA-033a): setPastureHorses(entries) [{ box, appearance, blanket }] puts horses on it,
-//   setPastureView(on, { viewRect, immediate }) the camera at the viewpoint (the horses of the boxes are off),
+//   setPastureView(on, { viewRect, immediate, veil }) the camera at the viewpoint (the horses of the boxes are off),
 //   pastureInfo(); debugState().pasture = { view, shown, horses }
 // Test hooks: debugState({ bounds }) (assets, camera, run, portion, horses, boxes).
 // Decoration and textures (STA-025a/b): decor-plan.js, `assets` ({ level, textures, failed }) and
@@ -37,6 +37,7 @@ import { levelRules } from './stable-levels.js';
 import { buildOutdoorGeometry } from './outdoor.js';
 import { createPasture } from './pasture-mesh.js';
 import { createPastureHorses } from './pasture-horses.js';
+import { createPaddockPasses } from './paddock-pass.js';
 import {
   TEXTURE_USERS,
   buildPartGeometries,
@@ -314,6 +315,35 @@ export function createStableScene(
   });
   pastureHorses.setShown(false);
   let pastureView = false;
+  // the passes through the paddock doors (STA-033b): a horse goes out or is brought in; they run beside the
+  // sequences (no leader, no camera) and may run in several boxes at once
+  const passes = createPaddockPasses({
+    horses,
+    pasture: {
+      seen: () => pastureHorses.group.visible,
+      look: (box) => pastureHorses.look(box),
+      call: (box, point) => pastureHorses.call(box, point),
+      called: (box) => pastureHorses.called(box),
+      jump: (box, point) => pastureHorses.jump(box, point),
+      putAt(entry, pose, walkTo) {
+        const ok = pastureHorses.putAt(entry, pose, walkTo);
+        refreshPasture();
+        return ok;
+      },
+      take(box) {
+        const taken = pastureHorses.take(box);
+        refreshPasture();
+        return taken;
+      },
+    },
+    door: (box, open) => api.setPastureDoor(box, open, { animate: true }),
+    onJump: () => {
+      blink = { t: 0 };
+    },
+  });
+  // the veil over the jump of a horse that was called too far (a triangle: closed in the middle)
+  let blink = null;
+  const BLINK_S = 0.6;
   // the leader and her lead rope (STA-028): one figure and one band for the scene, shown only while a
   // wash or a move-in runs (the sequences set them)
   const leader = createLeader({ level, release });
@@ -866,7 +896,7 @@ export function createStableScene(
       if (!rope.mesh.visible) fn(rope.mesh);
       // the horses on the pasture are drawn later: their programs are built with the rest (without
       // a horse there is nothing to build; horses that come later share the programs of the horses
-      // in the boxes, STA-033b checks that when it puts horses out in the app)
+      // in the boxes: stable-budget.test.js checks that for every level, STA-033b)
       if (!pastureHorses.group.visible && pastureHorses.boxes().length > 0) {
         pastureHorses.group.traverse(fn);
       }
@@ -938,6 +968,7 @@ export function createStableScene(
         pasture: {
           view: pastureView,
           shown: pastureHorses.group.visible,
+          passes: [...passes.boxes()].sort((a, b) => a - b),
           // `screen`: where the body centre (1 m high) is on the screen (CSS pixels), for the browser test
           horses: pastureHorses
             .debug()
@@ -1037,15 +1068,15 @@ export function createStableScene(
      */
     setRoster(rosterIn, { animate = false } = {}) {
       lastRoster = rosterIn;
-      // a horse that is on the pasture is not in its box (rule 43): its box shows no horse
-      const out = new Set(pastureHorses.boxes());
-      const roster = out.size
-        ? rosterIn.map((entry) => (out.has(entry.box) ? { ...entry, horse: null } : entry))
-        : rosterIn;
-      const targets = rosterTargets(roster);
+      // a horse that is on the pasture, or on its way through the paddock door, is not in its box (rule 43):
+      // the box shows no horse but keeps its state (dirt, hay, water) and its name sign
+      const out = new Set([...pastureHorses.boxes(), ...passes.comingIn()]);
+      const targets = rosterTargets(rosterIn).map((t, i) =>
+        out.has(i + 1) ? { ...t, horse: null } : t,
+      );
       targets.forEach((t, i) => {
         const box = i + 1;
-        if (!t.horse && horses.horse(box)) sequences.abortFor(box);
+        if (!t.horse && horses.horse(box) && !out.has(box)) sequences.abortFor(box);
         api.setBoxState(box, t.boxState, { animate });
         api.setSupplies(box, { hay: t.hay, water: t.water }, { animate });
       });
@@ -1142,18 +1173,48 @@ export function createStableScene(
      * shows no horse as long as the horse is out, whatever the roster says, and gets it back when it is not.
      */
     setPastureHorses(entries) {
-      pastureHorses.set(entries ?? []);
+      // a horse in a pass belongs to the pass (it goes out or comes in through its door): no copy of it here
+      const inPass = new Set(passes.boxes());
+      pastureHorses.set(
+        (entries ?? []).filter((e) => !inPass.has(e.box)),
+        { keep: inPass },
+      );
       refreshPasture();
       // the boxes of the horses that went out show no horse, those of the horses that came back do
       if (lastRoster) api.setRoster(lastRoster);
     },
+    /**
+     * A pass through the paddock door of `box` (STA-033b, rules 42 and 43): 'out' leads the horse of the box
+     * out to the pasture (it is a horse of the pasture at the end), 'in' fetches the horse of the pasture
+     * to its box. Returns `{ done: Promise<{ done: boolean }> }`; `done: false`: there was no horse for the
+     * pass. The save data is not touched: the caller writes the place of the horse when the pass starts.
+     */
+    paddockPass(kind, box) {
+      checkBox(box);
+      if (kind !== 'out' && kind !== 'in') throw new Error(`Unknown pass "${String(kind)}"`);
+      const handle = passes.start(kind, box);
+      return handle;
+    },
+    /** Brings every pass to its end at once (the context was lost, or the app is not shown). */
+    settlePasses() {
+      passes.settleAll();
+      if (lastRoster) api.setRoster(lastRoster);
+    },
+    /** The boxes with a pass that runs. */
+    passBoxes: () => [...passes.boxes()].sort((a, b) => a - b),
     /**
      * The camera of the pasture view (STA-033a): it glides to the viewpoint that shows the whole pasture
      * (`viewRect` is the free area of the screen), the horses in the boxes are off; `immediate` puts it
      * there at once. `setPastureView(false)` only gives the horses of the boxes back: the camera goes on
      * with the next setFocus. Nothing happens during a run.
      */
-    setPastureView(on, { viewRect = null, immediate = false } = {}) {
+    setPastureView(on, { viewRect = null, immediate = false, veil = false } = {}) {
+      if (on && veil && !reducedMotion() && !walkRunning()) {
+        // the cut from the paddock door to the pasture view: the picture closes, the camera is there at the
+        // middle of the blink, the picture opens (no glide through the wall)
+        blink = { t: 0, onMid: () => api.setPastureView(true, { viewRect, immediate: true }) };
+        return;
+      }
       if (!on) {
         pastureView = false;
         horses.setSuppressed(false);
@@ -1382,6 +1443,20 @@ export function createStableScene(
         if (moved) show(i + 1);
       });
       sequences.update(step);
+      passes.update(step);
+      if (blink) {
+        blink.t += step;
+        const u = blink.t / BLINK_S;
+        if (u >= 0.5 && blink.onMid) {
+          const onMid = blink.onMid;
+          blink.onMid = null;
+          onMid();
+        }
+        if (u >= 1) {
+          blink = null;
+          setVeil(0);
+        } else setVeil(1 - Math.abs(2 * u - 1));
+      }
       horses.update(step);
       // the camera of this frame is placed first: the pasture is shown and culled for the picture that is
       // drawn (not for the one before)

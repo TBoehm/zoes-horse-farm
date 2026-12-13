@@ -776,6 +776,79 @@ export function washPlan(box, size, { duration = TUNING.stable.aftercareDuration
   return plan;
 }
 
+// --- the paddock door at the back of the box (STA-033b) -------------------------------------------
+
+/** The rear wall of the box: the paddock door is in it (m, z). */
+const REAR_WALL_Z = -3.5;
+/** The horse is this far outside the rear wall (m) when it counts as out of the box / not yet in. */
+const OUTSIDE_MARGIN_M = 0.4;
+/** Seconds that the door is open before the horse moves (the child or the herd opens it). */
+export const PADDOCK_HOLD_S = 0.8;
+/** The body centre in the box for the turn at the paddock door (m, z; the mirror of DOOR_CENTRE_Z.out). */
+const PADDOCK_CENTRE_Z = { out: -3.5 - DOOR_CENTRE_Z.out, in: -1.75 };
+
+const extentsOf = (size) => HORSE_EXTENTS[size === 'pony' ? 'pony' : 'horse'];
+
+/**
+ * The plan of a horse that goes out to the paddock by its own door (rule 42): the door opens, the horse
+ * turns on the spot to the door (a quarter to the right, towards the back of the box), walks straight
+ * through it until the tail is out of the box and then the way ends in a veil. The way is only the
+ * box and the door; the aisle, the halter and the saddle do not appear. `plan.handover` is
+ * `{ at, from, to }`: the horse is a horse of the pasture from `at` (the middle of the veil; for a
+ * pass without a veil the end of the walk, `from`).
+ */
+export function turnOutPlan(box, size) {
+  checkBox(box);
+  const l = boxLayout(box);
+  const start = placePivot(box, size);
+  const c0 = bodyCentre({ ...originOf(start, size), h: start.h }, size);
+  const c1 = { x: l.center.x, z: PADDOCK_CENTRE_Z.out };
+  const about = spinCentre(c0, c1, -QUARTER);
+  const afterSpin = pivotWithCentre(c1, -Math.PI, size);
+  const outsideOrigin = REAR_WALL_Z - OUTSIDE_MARGIN_M - extentsOf(size).min[2] * -1;
+  const origin = originOf(afterSpin, size);
+  const walk = Math.max(0.5, origin.z - outsideOrigin);
+  const exit = { x: l.center.x, z: outsideOrigin, h: -Math.PI };
+  const pieces = [
+    { hold: PADDOCK_HOLD_S },
+    { spin: -QUARTER, about },
+    { walk, turn: 0 },
+    { cut: pivotOf(exit, size) },
+  ];
+  const plan = makePlan('turnOut', box, size, pieces, start, LEAD_SPEED, { lead: 1 });
+  const cut = plan.cuts[0];
+  plan.handover = { at: cut.at, from: cut.from, to: cut.to };
+  plan.exit = { x: exit.x, z: exit.z, heading: normalizeAngle(exit.h) };
+  return plan;
+}
+
+/**
+ * The plan of a horse that comes in from the paddock through the door at the back (rule 43): it
+ * stands in front of the door (the point `bringInStart(box, size)`), the door opens, it walks straight
+ * into the box and turns on the spot (a quarter to the right) into its place, where the plan ends.
+ */
+export function bringInPlan(box, size) {
+  checkBox(box);
+  const l = boxLayout(box);
+  const place = horsePlace(box, size);
+  const c1 = bodyCentre({ x: place.x, z: place.z, heading: place.heading }, size);
+  const c0 = { x: l.center.x, z: PADDOCK_CENTRE_Z.in };
+  const about = spinCentre(c0, c1, -QUARTER);
+  const startPose = bringInStart(box, size);
+  const pivotIn = pivotWithCentre(c0, 0, size);
+  const walk = pivotIn.z - pivotOf(startPose, size).z;
+  const pieces = [{ hold: PADDOCK_HOLD_S }, { walk, turn: 0 }, { spin: -QUARTER, about }];
+  return makePlan('bringIn', box, size, pieces, pivotOf(startPose, size), LEAD_SPEED, { lead: 1 });
+}
+
+/** The origin pose { x, z, h } of a horse that waits outside the door of a box to be brought in. */
+export function bringInStart(box, size) {
+  checkBox(box);
+  const l = boxLayout(box);
+  const outside = REAR_WALL_Z - OUTSIDE_MARGIN_M - extentsOf(size).max[2];
+  return { x: l.center.x, z: outside, h: 0 };
+}
+
 /** The plan of the move-in: from the entrance of the aisle along the aisle line into the box. */
 export function moveInPlan(box, size) {
   checkBox(box);

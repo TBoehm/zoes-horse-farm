@@ -2,6 +2,8 @@
 // free box - the symbol and the short text of its move-in condition at the door, so that the board
 // stays empty (STA-025b). `signContents` and `boardCorners` are pure; `createBoxSigns` puts the
 // DOM elements over the picture (pointer-events: none, so a tap hits the box behind, rule 4).
+// STA-033b: the box of a horse that is on the pasture keeps its name board and gets a second sign at its
+// door: the symbol and "on the pasture" (`away`).
 import { BOX_COUNT } from '../../../../domain/stable/boxes.js';
 import { BOARD_WINDOW } from '../../../view3d/stable/decor-plan.js';
 import { boxLayout } from '../../../view3d/stable/layout.js';
@@ -24,6 +26,7 @@ export function signContents(boxes, t) {
         text: displayName(horse, t(horse.nameKey)),
         icon: null,
         anchor: 'sign',
+        away: horse.place === 'pasture',
       };
     }
     const key = condition ? CONDITION_KEY[condition.kind] : null;
@@ -33,6 +36,7 @@ export function signContents(boxes, t) {
       text: key ? t(`stable.${key}`, { n: condition.value }) : '',
       icon: key ? `free-${condition.kind}` : null,
       anchor: 'door',
+      away: false,
     };
   });
 }
@@ -64,14 +68,26 @@ export function createBoxSigns({ container, h, scene, t }) {
   const els = Array.from({ length: BOX_COUNT }, (_, i) =>
     h('div', { class: 'box-sign', dataset: { boxSign: String(i + 1) }, hidden: true }),
   );
-  container.append(...els);
+  // the second sign of a box whose horse is on the pasture (STA-033b), at the door of the box
+  const awayEls = Array.from({ length: BOX_COUNT }, (_, i) =>
+    h('div', { class: 'box-sign is-away', dataset: { boxAway: String(i + 1) }, hidden: true }),
+  );
+  container.append(...els, ...awayEls);
   let contents = [];
   let anchors = [];
+  let awayAnchors = [];
 
   return {
     update(boxes) {
       contents = signContents(boxes, t);
       anchors = contents.map((c) => scene.anchors(c.box)[c.anchor]);
+      awayAnchors = contents.map((c) => (c.away ? scene.anchors(c.box).door : null));
+      awayEls.forEach((el) => {
+        el.replaceChildren(
+          createIcon('away'),
+          h('span', { class: 'box-sign-text' }, t('stable.away')),
+        );
+      });
       contents.forEach((c, i) => {
         const el = els[i];
         el.dataset.kind = c.kind;
@@ -83,6 +99,15 @@ export function createBoxSigns({ container, h, scene, t }) {
       });
     },
     place({ shown }) {
+      awayEls.forEach((el, i) => {
+        const anchor = awayAnchors[i];
+        const p = shown && anchor ? scene.project(anchor) : null;
+        el.hidden = !p?.visible;
+        if (!p?.visible) return;
+        el.style.left = `${Math.round(p.x)}px`;
+        el.style.top = `${Math.round(p.y)}px`;
+        el.style.transform = `translate(-50%, calc(-50% + ${signLift('free')}px))`;
+      });
       els.forEach((el, i) => {
         const anchor = anchors[i];
         const p = shown && anchor ? scene.project(anchor) : null;
@@ -96,7 +121,7 @@ export function createBoxSigns({ container, h, scene, t }) {
       });
     },
     dispose() {
-      for (const el of els) el.remove();
+      for (const el of [...els, ...awayEls]) el.remove();
     },
   };
 }

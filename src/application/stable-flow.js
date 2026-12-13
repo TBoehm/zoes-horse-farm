@@ -1,6 +1,8 @@
 // Pure state machine of the stable screen: entry sequence, aisle, close view, selections, aftercare
-// run, appearance editor, the ride choice and the way to the ride (getting ready, leading out). Every function returns { state, effects } and never
-// mutates its input; the screen executes the effects (see docs/specs/pferdestall/architecture.md).
+// run, appearance editor, the ride choice and the way to the ride (getting ready, leading out), and
+// the pasture (STA-033b, R43, R44): going out, the pasture view, bringing in with its queue. Every
+// function returns { state, effects } and never mutates its input; the screen executes the effects
+// (see docs/specs/pferdestall/architecture.md).
 import { BOX_COUNT, neighbourBox } from '../domain/stable/boxes.js';
 import { CONCENTRATES } from '../domain/stable/feed.js';
 import { TOOLS } from '../domain/stable/grooming.js';
@@ -19,25 +21,35 @@ export const TACK_ITEMS = Object.freeze(['halter', 'saddle']);
 /**
  * @typedef {{ view: 'help' } | { view: 'moveIn', box: number } | { view: 'aisle' | 'close', box: number }} Step
  * @typedef {{
- *   view: 'help'|'moveIn'|'editor'|'aisle'|'close'|'rideChoice'|'tackUp'|'leadOut',
+ *   view: 'help'|'moveIn'|'editor'|'aisle'|'close'|'pasture'|'rideChoice'|'tackUp'|'leadOut',
  *   box: number,
  *   queue: Step[],
  *   selection: null|'feed'|'groom'|'box'|'afterRide',
  *   held: string,
- *   run: null|'dryWalk'|'wash'|'feedWalk'|'rideLead',
+ *   run: null|'dryWalk'|'wash'|'feedWalk'|'rideLead'|'turnOut'|'bringIn',
  *   feed: null|'out'|'choice'|'eat'|'back',
  *   mode: null|'free'|'course',
  *   tack: null|{ halter: boolean, saddle: boolean },
  *   editorMode: 'edit'|'afterMoveIn',
  *   helpReturn: null|FlowState,
+ *   bring: null|{ current: number|null, queue: number[] },
  * }} FlowState
+ * In the pasture view `box` is the box that "Back" returns to (R44); `bring` is the horse that is walked
+ * in now and the horses that wait for it, one after the other in the order of the taps (R43). In the
+ * aisle `run: 'bringIn'` is a horse that is called in from the box sign, in the close view
+ * `run: 'turnOut'` is the horse that goes out.
  * @typedef {{ type: string, [key: string]: unknown }} Event
  * @typedef {{ type: 'markHelpSeen' } | { type: 'moveIn', box: number } | { type: 'select', box: number }
  *   | { type: 'leave', to: 'menu'|'free'|'course' } | { type: 'cancelRun' }
  *   | { type: 'tack', item: 'halter'|'saddle' } | { type: 'untack' }
- *   | { type: 'concentrate', kind: string } | { type: 'feedHas' }} Effect
+ *   | { type: 'concentrate', kind: string } | { type: 'feedHas' }
+ *   | { type: 'turnOut', box: number } | { type: 'bringIn', box: number, from: 'aisle'|'pasture' }
+ *   | { type: 'settlePasses', in: number[], out: number[] }} Effect `settlePasses`: every horse that is on its way through a paddock
+ *   door is at its goal at once (and every waiting horse is in its box)
  * @typedef {{ occupied: number[], selectedBox: number, pending: number[], helpSeen: boolean,
- *   boosted?: boolean }} Facts `boosted`: the horse of the box has concentrate feed that is not used up
+ *   boosted?: boolean, outside?: number[] }} Facts `boosted`: the horse of the box has concentrate feed
+ *   that is not used up; `occupied`: the boxes with a horse IN the box, `outside`: the boxes of the horses
+ *   on the pasture (R43)
  */
 
 const RUN_KINDS = ['dryWalk', 'wash'];
@@ -55,10 +67,13 @@ const flowState = (view, box, extra = {}) => ({
   tack: null,
   editorMode: 'edit',
   helpReturn: null,
+  bring: null,
   ...extra,
 });
 
 const same = (state) => ({ state, effects: [] });
+const outsideOf = (facts) => facts.outside ?? [];
+const idleBring = () => ({ current: null, queue: [] });
 const isBox = (value) => Number.isInteger(value) && value >= 1 && value <= BOX_COUNT;
 
 /** Takes the first step of a sequence; entering a move-in step creates the moveIn effect. */
@@ -78,7 +93,11 @@ const moveInSteps = (pending) =>
  * @returns {{ state: FlowState, effects: Effect[] }}
  */
 export function enterStable({ entry } = {}, facts) {
-  const target = entry === 'toStable' || entry === 'courseBack' ? 'close' : 'aisle';
+  // the close view of a horse that stands on the pasture does not exist: the aisle in front of its empty box
+  const close =
+    (entry === 'toStable' || entry === 'courseBack') &&
+    !outsideOf(facts).includes(facts.selectedBox);
+  const target = close ? 'close' : 'aisle';
   const steps = [
     ...(facts.helpSeen ? [] : [{ view: 'help' }]),
     ...moveInSteps(facts.pending),
@@ -87,7 +106,19 @@ export function enterStable({ entry } = {}, facts) {
   return advance(facts.selectedBox, steps);
 }
 
-function reduceHelp(state, event) {
+function reduceHelp(state, event, facts) {
+  // a horse that was called in before the tips opened goes on in the background (R43)
+  if (event.type === 'bringInDone' && state.helpReturn) {
+    const inner = reduceStable(state.helpReturn, event, facts);
+    if (inner.state === state.helpReturn) return same(state);
+    return { state: { ...state, helpReturn: inner.state }, effects: inner.effects };
+  }
+  // a lost picture settles the horses of the view that the tips cover (R43)
+  if (event.type === 'settle' && state.helpReturn) {
+    const inner = reduceStable(state.helpReturn, event, facts);
+    if (inner.state === state.helpReturn) return same(state);
+    return { state: { ...state, helpReturn: inner.state }, effects: inner.effects };
+  }
   if (event.type !== 'helpDone') return same(state);
   const next = state.helpReturn ? same(state.helpReturn) : advance(state.box, state.queue);
   return { state: next.state, effects: [{ type: 'markHelpSeen' }, ...next.effects] };
@@ -109,19 +140,57 @@ function reduceEditor(state, event) {
   return same(state);
 }
 
+/** The horse of `box` is called in from its empty box (R43): it walks in, then its close view opens. */
+function callIn(state, box, facts) {
+  if (!outsideOf(facts).includes(box)) return same(state);
+  return {
+    state: flowState('aisle', box, { run: 'bringIn' }),
+    effects: [{ type: 'bringIn', box, from: 'aisle' }],
+  };
+}
+
+/** A horse is on its way in from the aisle (R43): "Back" stops it at its box, the walk ends in the close view. */
+function reduceAisleBringIn(state, event) {
+  switch (event.type) {
+    case 'back':
+      return {
+        state: flowState('aisle', state.box),
+        effects: [{ type: 'settlePasses', in: [state.box], out: [] }],
+      };
+    case 'bringInDone':
+      return same(flowState('close', state.box));
+    case 'settle':
+      return {
+        state: flowState('close', state.box),
+        effects: [{ type: 'settlePasses', in: [state.box], out: [] }],
+      };
+    default:
+      return same(state);
+  }
+}
+
 function reduceAisle(state, event, facts) {
+  if (state.run === 'bringIn') return reduceAisleBringIn(state, event);
   switch (event.type) {
     case 'back':
       return { state, effects: [{ type: 'leave', to: 'menu' }] };
+    case 'openPasture':
+      return same(flowState('pasture', state.box, { bring: idleBring() }));
+    case 'bringIn':
+      return callIn(state, state.box, facts);
     case 'arrow': {
       const box = neighbourBox(facts.occupied, state.box, event.dir);
       return box === null ? same(state) : same(flowState('aisle', box));
     }
     case 'enter':
+      if (outsideOf(facts).includes(state.box)) return callIn(state, state.box, facts);
       return facts.occupied.includes(state.box) ? same(flowState('close', state.box)) : same(state);
     case 'tapBox':
       if (!isBox(event.box)) return same(state);
-      if (facts.occupied.includes(event.box)) return same(flowState('close', event.box));
+      // a box whose horse is on the pasture only lets the camera glide there (R43)
+      if (facts.occupied.includes(event.box) && !outsideOf(facts).includes(event.box)) {
+        return same(flowState('close', event.box));
+      }
       return event.box === state.box ? same(state) : same(flowState('aisle', event.box));
     case 'helpOpen':
       return same(flowState('help', state.box, { helpReturn: state }));
@@ -192,7 +261,28 @@ function reduceSelection(state, event, facts) {
   return same(state);
 }
 
+/** The horse goes out through its paddock door (R43): "Back" puts it on the pasture and leads to the aisle. */
+function reduceTurnOut(state, event) {
+  switch (event.type) {
+    case 'back':
+      return {
+        state: flowState('aisle', state.box),
+        effects: [{ type: 'settlePasses', in: [], out: [state.box] }],
+      };
+    case 'turnOutDone':
+      return same(flowState('pasture', state.box, { bring: idleBring() }));
+    case 'settle':
+      return {
+        state: flowState('pasture', state.box, { bring: idleBring() }),
+        effects: [{ type: 'settlePasses', in: [], out: [state.box] }],
+      };
+    default:
+      return same(state);
+  }
+}
+
 function reduceClose(state, event, facts) {
+  if (state.run === 'turnOut') return reduceTurnOut(state, event);
   if (state.run !== null) return reduceRun(state, event);
   if (state.selection !== null) return reduceSelection(state, event, facts);
   switch (event.type) {
@@ -211,6 +301,11 @@ function reduceClose(state, event, facts) {
         : same(state);
     case 'openEditor':
       return same(flowState('editor', state.box));
+    case 'toPasture':
+      return {
+        state: flowState('close', state.box, { run: 'turnOut' }),
+        effects: [{ type: 'turnOut', box: state.box }],
+      };
     case 'openRide':
       return {
         state: flowState('rideChoice', state.box),
@@ -218,6 +313,62 @@ function reduceClose(state, event, facts) {
       };
     case 'helpOpen':
       return same(flowState('help', state.box, { helpReturn: state }));
+    default:
+      return same(state);
+  }
+}
+
+/** The boxes of the horse that walks in and of those that wait (R43). */
+const broughtBoxes = (bring) => [
+  ...(bring.current === null ? [] : [bring.current]),
+  ...bring.queue,
+];
+
+/** The next horse of the queue starts walking in when the one before it has arrived (R43). */
+function nextInQueue(state, bring) {
+  const [next, ...rest] = bring.queue;
+  if (next === undefined) return same({ ...state, bring: idleBring() });
+  return {
+    state: { ...state, bring: { current: next, queue: rest } },
+    effects: [{ type: 'bringIn', box: next, from: 'pasture' }],
+  };
+}
+
+/**
+ * The pasture view (R44): the name buttons call horses in, one after the other in the order of the taps; a
+ * second tap on a horse that walks or waits changes nothing; "Back" puts all of them in their boxes and leads
+ * to the aisle in front of the box of the way here.
+ */
+function reducePasture(state, event, facts) {
+  const { bring } = state;
+  switch (event.type) {
+    case 'back':
+      return {
+        state: flowState('aisle', state.box),
+        effects: [{ type: 'settlePasses', in: broughtBoxes(bring), out: [] }],
+      };
+    case 'helpOpen':
+      return same(flowState('help', state.box, { helpReturn: state }));
+    case 'bringIn': {
+      if (!isBox(event.box) || !outsideOf(facts).includes(event.box)) return same(state);
+      if (bring.current === event.box || bring.queue.includes(event.box)) return same(state);
+      if (bring.current === null) {
+        return {
+          state: { ...state, bring: { current: event.box, queue: [] } },
+          effects: [{ type: 'bringIn', box: event.box, from: 'pasture' }],
+        };
+      }
+      return same({ ...state, bring: { ...bring, queue: [...bring.queue, event.box] } });
+    }
+    case 'bringInDone':
+      if (bring.current === null || event.box !== bring.current) return same(state);
+      return nextInQueue(state, bring);
+    case 'settle':
+      if (bring.current === null) return same(state);
+      return {
+        state: { ...state, bring: idleBring() },
+        effects: [{ type: 'settlePasses', in: broughtBoxes(bring), out: [] }],
+      };
     default:
       return same(state);
   }
@@ -285,6 +436,7 @@ const REDUCERS = {
   editor: reduceEditor,
   aisle: reduceAisle,
   close: reduceClose,
+  pasture: reducePasture,
   rideChoice: reduceRideChoice,
   tackUp: reduceTackUp,
   leadOut: reduceLeadOut,

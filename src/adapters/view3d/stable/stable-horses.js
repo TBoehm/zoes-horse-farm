@@ -11,9 +11,14 @@
 //     .setFocus(box | null), .setLevel(level)   tiers and detail by stable-lod.js
 //     .update(dt)               the animation (the other horses at half rate on 'high'), shadow spots
 //     .anchors(box)             { mouth, pet } in world space, or nulls for a free box
-//     .admit(box, appearance)   the horse of the box takes the look, or a new one stands there
-//     .lead(box, walk | null)   STA-013b: a sample of walk-path.js puts the horse of the box on the
-//                               floor of the stable and gives it that gait; null puts it back (see below)
+//     .admit(box, appearance, { blanket })   the horse of the box takes the look, or a new one stands there
+//     .lead(box, walk | null, { pass })   STA-013b: a sample of walk-path.js puts the horse of the box on the
+//                               floor of the stable and gives it that gait; null puts it back (see below).
+//                               `pass` (STA-033b): the walk is a way through the paddock door; such a horse
+//                               stays in the picture of the pasture view, has no shadow spot outside the wall
+//     .drop(box)                STA-033b: the horse of the box leaves (it went out to the pasture); a led horse
+//                               is put back first
+//     .lookOf(box)              STA-033b: { appearance, blanket } of the horse of the box, or null
 //     .setHalter(box, t)        STA-028: the halter of the horse of the box fades in (0..1)
 //     .ring(box)                the ring of its halter in world space (the lead rope clips on), or null
 //     .setHidden(boxes)         leaves these horses out (walking round a horse, STA-031)
@@ -102,6 +107,8 @@ export const SHADOW_ELLIPSE = Object.freeze({
 /** The shadow spot of the leader: a disc of this size (m, a share of the ellipse of a horse). */
 const LEADER_SPOT = Object.freeze({ scaleX: 0.38, scaleZ: 0.38 });
 const SHADOW_CAPACITY = BOX_COUNT + 1;
+/** A led horse whose body centre is further out than this (z, the rear wall) has no shadow spot of the box. */
+const OUTSIDE_Z = -3.6;
 /** The shadow spot of a led horse leaves the bedding between these body centre z (the floor of the aisle at 0). */
 const SPOT_FADE_Z = Object.freeze([-0.6, 0]);
 const smoothstep = (a, b, x) => {
@@ -285,7 +292,12 @@ export function createStableHorses({
   let only = null; // the horse that is shown outside the aisle (showOnly), null: all
   let hidden = new Set(); // horses left out while walking round another one (setHidden, STA-031)
   let suppressed = false; // the pasture view: no horse of the boxes is shown (STA-033a)
-  const shown = (box) => !suppressed && (only === null || only === box) && !hidden.has(box);
+  // a horse on its way through the paddock door is shown in the pasture view and whenever all horses are shown
+  const shown = (box) => {
+    if (hidden.has(box)) return false;
+    if (horses.get(box)?.pass && only === null) return true;
+    return !suppressed && (only === null || only === box);
+  };
   let leaderSpot = null; // { x, z, heading } of the leader, or null
   let frame = 0;
   const group = new THREE.Group();
@@ -341,7 +353,7 @@ export function createStableHorses({
     place(box, stable);
     stable.object.visible = shown(box);
     group.add(stable.object);
-    const entry = { stable, raw, last: null, owed: 0, led: null, pending: null };
+    const entry = { stable, raw, last: null, owed: 0, led: null, pending: null, pass: false };
     horses.set(box, entry);
     return entry;
   }
@@ -440,28 +452,45 @@ export function createStableHorses({
      * A horse comes into a box (the move-in): the horse of the box takes the appearance, or a new one
      * stands there without needs (clean, dry, no blanket, head up, eating). Returns the stable horse.
      */
-    admit(box, appearance) {
+    admit(box, appearance, { blanket = false } = {}) {
       const have = horses.get(box);
       if (have) {
         const s = have.stable;
         if (appearance.size !== s.size) s.setAppearance({ size: appearance.size });
         s.setAppearance({ coat: appearance.coat, marking: appearance.marking });
         have.last = { ...have.last, appearance: { ...appearance } };
+        if (have.last.blanket !== blanket) {
+          s.setBlanket(blanket);
+          have.last.blanket = blanket;
+        }
         return s;
       }
       const target = {
         appearance: { ...appearance },
         dirt: {},
         sweat: 0,
-        blanket: false,
+        blanket,
         care: { head: null, eating: true },
       };
       const entry = create(box, target);
       entry.last = target;
       entry.stable.setCare(target.care);
+      if (blanket) entry.stable.setBlanket(true);
       return entry.stable;
     },
-    lead(box, walk) {
+    lookOf(box) {
+      const entry = horses.get(box);
+      if (!entry?.last) return null;
+      return { appearance: { ...entry.last.appearance }, blanket: Boolean(entry.last.blanket) };
+    },
+    drop(box) {
+      const entry = horses.get(box);
+      if (!entry) return;
+      if (entry.led) api.lead(box, null);
+      remove(box);
+      writeShadow();
+    },
+    lead(box, walk, { pass = false } = {}) {
       const entry = horses.get(box);
       if (!entry) {
         if (walk) throw new Error(`No horse in box ${box} to lead`);
@@ -471,6 +500,10 @@ export function createStableHorses({
       if (walk) {
         const first = !entry.led;
         entry.led = walk;
+        if (first) {
+          entry.pass = pass;
+          s.object.visible = shown(box);
+        }
         s.object.position.set(walk.x, 0, walk.z);
         s.object.rotation.set(0, walk.heading, 0);
         if (first) {
@@ -479,6 +512,8 @@ export function createStableHorses({
         }
       } else if (entry.led) {
         entry.led = null;
+        entry.pass = false;
+        s.object.visible = shown(box);
         const a = entry.pending;
         entry.pending = null;
         if (a) {
@@ -564,6 +599,8 @@ export function createStableHorses({
       const yaw = stable.object.rotation.y;
       const back = -SHADOW_ELLIPSE.behind * s;
       const led = horses.get(box).led;
+      // a horse that is out of the box has no spot on its bedding
+      if (led && bodyCentre(led, stable.size).z < OUTSIDE_Z) continue;
       // a led horse leaves the bedding with its body centre: the spot goes down to the floor
       const bed = led
         ? bedHeight(box) * (1 - smoothstep(...SPOT_FADE_Z, bodyCentre(led, stable.size).z))

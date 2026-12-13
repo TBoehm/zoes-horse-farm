@@ -7,6 +7,15 @@
 //   pasture.set(entries)            the horses on the pasture: [{ box, appearance: { size, coat, marking }, blanket }];
 //                                   a new one comes to a free place, one that is not listed leaves, a listed one
 //                                   keeps its place and takes the new look (more than 8, or no free place: left out)
+//   pasture.set(entries, { keep })  as above; the horses of the boxes in `keep` (an iterable) stay even when they are not listed
+//                                   (a horse that is in a pass through its paddock door, STA-033b)
+//   pasture.putAt(entry, pose, walkTo)   STA-033b: a horse that comes through its paddock door: at `pose` (the object origin
+//                                   { x, z, heading }), walking on to `walkTo` { x, z } (a body centre); false when
+//                                   the box has a horse already
+//   pasture.call(box, point) / .called(box) / .jump(box, point)   STA-033b: the horse is called to the body centre `point`
+//                                   (at the pace of the lead) / has arrived / is there at once
+//   pasture.take(box)               the horse leaves the pasture: { appearance, blanket, pose } (pose: the origin now)
+//   pasture.look(box)               { appearance, blanket } of the horse of a box, or null
 //   pasture.boxes() / .horse(box)   the boxes on the pasture, the horse of a box (or null)
 //   pasture.agent(box)              its movement { x, z, heading, activity, ... } (see pasture-motion.js)
 //   pasture.setLevel(level)         the detail of the horses follows pastureTier of stable-lod.js
@@ -77,8 +86,8 @@ export function createPastureHorses({
   const herd = createHerd({ count: 0, rng });
   const horses = new Map(); // box → { box, raw, agent, blanket, tier, detail, halfRate, head, owed }
 
-  function create(entry) {
-    const agent = herd.add(entry.appearance.size);
+  function create(entry, spawn = null) {
+    const agent = spawn ? spawn() : herd.add(entry.appearance.size);
     if (!agent) return null;
     const { tier, detail } = pastureTier({ level, rank: horses.size });
     const raw = makeHorse({
@@ -110,6 +119,7 @@ export function createPastureHorses({
       head: null,
       owed: 0,
       drawn: true,
+      look: null,
     };
     horses.set(entry.box, made);
     return made;
@@ -122,6 +132,7 @@ export function createPastureHorses({
       made.agent.size = a.size === 'pony' ? 'pony' : 'horse';
     }
     made.raw.setAppearance({ coat: a.coat, marking: a.marking });
+    made.look = { appearance: { size: a.size, coat: a.coat, marking: a.marking } };
     const blanket = Boolean(entry.blanket);
     if (blanket !== made.blanket) {
       made.blanket = blanket;
@@ -215,15 +226,62 @@ export function createPastureHorses({
 
   const pasture = {
     group,
-    set(entries) {
-      const wanted = new Set(entries.map((e) => e.box));
+    set(entries, { keep = [] } = {}) {
+      const kept = new Set(keep);
+      const wanted = new Set([...entries.map((e) => e.box), ...kept]);
       for (const box of [...horses.keys()]) if (!wanted.has(box)) remove(box);
       for (const entry of entries.slice(0, PASTURE_CAPACITY)) {
+        if (kept.has(entry.box) && horses.has(entry.box)) continue;
         const made = horses.get(entry.box) ?? create(entry);
         if (made) look(made, entry);
       }
       retier();
       for (const made of horses.values()) place(made);
+    },
+    putAt(entry, pose, walkTo = null) {
+      if (horses.has(entry.box) || horses.size >= PASTURE_CAPACITY) return false;
+      const centre = {
+        x: pose.x - Math.sin(pose.heading) * GRAZING.bodyOffset,
+        z: pose.z - Math.cos(pose.heading) * GRAZING.bodyOffset,
+        heading: pose.heading,
+      };
+      const made = create(entry, () => herd.addAt(centre, entry.appearance.size, walkTo));
+      if (!made) return false;
+      look(made, entry);
+      retier();
+      place(made);
+      return true;
+    },
+    call(box, point) {
+      const made = horses.get(box);
+      if (made) herd.call(made.agent, point);
+    },
+    called: (box) => {
+      const made = horses.get(box);
+      return made ? herd.called(made.agent) : false;
+    },
+    jump(box, point) {
+      const made = horses.get(box);
+      if (!made) return;
+      herd.jump(made.agent, point);
+      place(made);
+    },
+    take(box) {
+      const made = horses.get(box);
+      if (!made) return null;
+      place(made);
+      const o = made.raw.object;
+      const taken = {
+        appearance: { ...made.look.appearance },
+        blanket: made.blanket,
+        pose: { x: o.position.x, z: o.position.z, heading: made.agent.heading },
+      };
+      remove(box);
+      return taken;
+    },
+    look: (box) => {
+      const made = horses.get(box);
+      return made ? { appearance: { ...made.look.appearance }, blanket: made.blanket } : null;
     },
     boxes: () => [...horses.keys()].sort((a, b) => a - b),
     horse: (box) => horses.get(box)?.raw ?? null,

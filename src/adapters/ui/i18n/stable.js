@@ -164,6 +164,23 @@ export default {
       'Füttern, dann „Zum Futterplatz“: Hafer, Müsli oder Pellets – eine kleine Portion, kein Ersatz für Heu',
     'help.stable.touch.feedStand':
       'Füttern, dann „Zum Futterplatz“ antippen: Hafer, Müsli oder Pellets – eine kleine Portion, kein Ersatz für Heu',
+    // STA-033b: the pasture (R42 to R44)
+    'stable.action.toPasture': 'Auf die Koppel',
+    'stable.pastureOpen': 'Koppel',
+    'stable.bringIn': 'Hereinholen',
+    'stable.away': 'auf der Koppel',
+    'stable.pasture.group': 'Pferde auf der Koppel',
+    'stable.pasture.waiting': 'wartet',
+    'stable.pasture.coming': 'kommt herein',
+    'stable.pasture.empty': 'Die Koppel ist leer. Alle Pferde sind in ihren Boxen.',
+    'help.stable.kb.pasture':
+      'Button „Auf die Koppel“: Das Pferd geht hinaus. In der Gasse zeigt „Koppel“, wer draußen ist',
+    'help.stable.touch.pasture':
+      'Button „Auf die Koppel“: Das Pferd geht hinaus. In der Gasse zeigt „Koppel“, wer draußen ist',
+    'help.stable.kb.bringIn':
+      '„Hereinholen“ vor der leeren Box (oder Enter) oder ein Name in der Koppel: Das Pferd geht in seine Box, auch mehrere nacheinander',
+    'help.stable.touch.bringIn':
+      '„Hereinholen“ vor der leeren Box oder ein Name in der Koppel: Das Pferd geht in seine Box, auch mehrere nacheinander',
   },
   en: {
     // STA-001: coats, sizes, default names of the boxes
@@ -330,5 +347,22 @@ export default {
       'Feeding, then "To the feeding place": oats, muesli or pellets - a small portion, no replacement for hay',
     'help.stable.touch.feedStand':
       'Feeding, then tap "To the feeding place": oats, muesli or pellets - a small portion, no replacement for hay',
+    // STA-033b: the pasture (R42 to R44)
+    'stable.action.toPasture': 'To the pasture',
+    'stable.pastureOpen': 'Pasture',
+    'stable.bringIn': 'Bring in',
+    'stable.away': 'out on the pasture',
+    'stable.pasture.group': 'Horses on the pasture',
+    'stable.pasture.waiting': 'waiting',
+    'stable.pasture.coming': 'coming in',
+    'stable.pasture.empty': 'The pasture is empty. All the horses are in their boxes.',
+    'help.stable.kb.pasture':
+      'Button "To the pasture": the horse goes out. In the aisle "Pasture" shows who is outside',
+    'help.stable.touch.pasture':
+      'Button "To the pasture": the horse goes out. In the aisle "Pasture" shows who is outside',
+    'help.stable.kb.bringIn':
+      '"Bring in" in front of the empty box (or Enter) or a name on the pasture: the horse goes into its box, several one after the other',
+    'help.stable.touch.bringIn':
+      '"Bring in" in front of the empty box or a name on the pasture: the horse goes into its box, several one after the other',
   },
 };

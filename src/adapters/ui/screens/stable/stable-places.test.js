@@ -16,6 +16,7 @@ function setup() {
   const files = {
     editor: { open: log('editor.open'), close: log('editor.close') },
     rideChoice: { open: log('rideChoice.open'), close: log('rideChoice.close') },
+    pasture: { open: log('pasture.open'), close: log('pasture.close') },
     help: {
       mountButton: log('help.mountButton'),
       open: log('help.open'),
@@ -59,6 +60,14 @@ describe('createPlaces', () => {
       ['editor.close'],
       ['rideChoice.open', 'strip'],
     ]);
+  });
+
+  it('puts the pasture buttons in the strip place', () => {
+    const { slots, files, calls } = setup();
+    const places = createPlaces({ slots, files });
+    calls.length = 0;
+    places.show('pasture');
+    expect(calls).toEqual([['pasture.open', 'strip']]);
   });
 
   it('opens the current view anew on reopen and does nothing without one', () => {

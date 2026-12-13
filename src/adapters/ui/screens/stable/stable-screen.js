@@ -12,13 +12,17 @@
 // picture → effects in order, so that a file that ends its step at once (`done()` inside `run`)
 // never sends from inside a running transition.
 import { enterStable, reduceStable } from '../../../../application/stable-flow.js';
+import { createStableTime, stableTimeRuns } from '../../../../application/stable-time.js';
 import { displayName } from '../../../../application/horse-service.js';
 import {
+  autoMoveHorse,
+  bringIn as bringInService,
   careFor,
   horseView,
   moveIn as moveInService,
   renameHorse,
   selectHorse,
+  sendOut as sendOutService,
   setHorseAppearance,
   stableView,
 } from '../../../../application/stable-service.js';
@@ -37,7 +41,14 @@ import { bubblePlace, headRect, troughRect } from './bubble-place.js';
 import { createCareRunner } from './care-runner.js';
 import { createDragGhost } from './drag-ghost.js';
 import { createMoveIn } from './move-in.js';
-import { presentBoxes, presentHorse } from './present-roster.js';
+import {
+  insideBoxes,
+  outsideBoxes,
+  pastureEntries,
+  presentBoxes,
+  presentHorse,
+} from './present-roster.js';
+import { createPastureView } from './pasture-view.js';
 import { createRideChoice } from './ride-choice.js';
 import { createSelectionsFrame } from './selections.js';
 import { createSelection as createAfterRide } from './selections/after-ride.js';
@@ -61,7 +72,8 @@ const PET_BUTTON_STROKES = 2;
 const ANCHOR_KEYS = ['sign', 'door', 'manger', 'trough', 'bedding', 'mouth', 'pet'];
 const TYPING = 'input, textarea, select, [contenteditable]';
 
-export function createStableScreen(ctx, params = {}) {
+/** `rng` is the random source of the stable time (R43); without one the horses never change by themselves. */
+export function createStableScreen(ctx, params = {}, { rng = null } = {}) {
   const { app, store, settings, services } = ctx;
   const engine = getEngine(ctx);
   const entryName = params.entry ?? 'menu';
@@ -75,7 +87,13 @@ export function createStableScreen(ctx, params = {}) {
     selectHorse: (box) => selectHorse(store, box),
     renameHorse: (box, input, options) => renameHorse(store, box, input, options),
     setAppearance: (box, looks) => setHorseAppearance(store, box, looks),
+    sendOut: (box) => sendOutService(store, box),
+    bringIn: (box) => bringInService(store, box),
+    autoMove: (options) => autoMoveHorse(store, options, rng),
   };
+  // the stable time (R43): the horses change their place by themselves about once a minute
+  const stableTime = createStableTime({ rng: rng ?? (() => 0.5) });
+  const pinned = new Set(); // the boxes of the horses that the child moved in this visit
 
   // --- DOM ---
   const stage = h('div', { class: 'stable-stage' });
@@ -165,7 +183,14 @@ export function createStableScreen(ctx, params = {}) {
   // --- facts and view helpers ---
   const currentBox = () => state.box;
   const readView = () => service.stableView();
-  const occupiedBoxes = (view) => view.boxes.filter((b) => b.horse).map((b) => b.box);
+  // `occupied`: horses IN their box; `outside`: horses on the pasture (R43)
+  // a horse that walks in by itself is not in its box yet: no close view, no care (R43)
+  const arrivingBoxes = () =>
+    [passActive, ...passQueue].filter((p) => p?.kind === 'in').map((p) => p.box);
+  const occupiedBoxes = (view) => {
+    const arriving = arrivingBoxes();
+    return insideBoxes(view.boxes).filter((box) => !arriving.includes(box));
+  };
   const currentHorse = () => service.horseView(currentBox());
   const availability = () =>
     Object.fromEntries(
@@ -178,6 +203,7 @@ export function createStableScreen(ctx, params = {}) {
 
   /** The 3D roster follows what is shown (the box signs read only names). */
   function showRoster(view) {
+    scene.setPastureHorses(pastureEntries(view.boxes));
     scene.setRoster(shownBoxes(view));
     signs.update(view.boxes);
   }
@@ -190,6 +216,7 @@ export function createStableScreen(ctx, params = {}) {
     const view = readView();
     return {
       occupied: occupiedBoxes(view),
+      outside: outsideBoxes(view.boxes),
       selectedBox: view.selectedBox,
       pending: files.moveIn.pendingMoveIns(),
       helpSeen: files.help.helpSeen(),
@@ -219,12 +246,20 @@ export function createStableScreen(ctx, params = {}) {
   function present() {
     if (!ready || !state || left) return;
     const { width, height } = windowSize();
-    layout = stableLayout({ width, height, view: layoutView(), orbit: orbitOpen() });
     const view = readView();
+    const outside = outsideBoxes(view.boxes);
+    layout = stableLayout({
+      width,
+      height,
+      view: layoutView(),
+      orbit: orbitOpen(),
+      outside: outside.includes(state.box),
+    });
     const horse = currentHorse();
     hud.render({
       state,
       occupied: occupiedBoxes(view),
+      outside,
       available: availability(),
       layout,
       name: horse ? displayName(horse, t(horse.nameKey)) : '',
@@ -233,6 +268,11 @@ export function createStableScreen(ctx, params = {}) {
     });
     places.show(state.view);
     files.tackUp.sync();
+    files.pasture.sync({
+      horses: state.view === 'pasture' ? pastureNames(view) : [],
+      bring: state.bring,
+      layout,
+    });
     files.selections.show(state, layout);
     ghost.hold(state.held);
     if (!symbolShown()) ghost.unfollow();
@@ -241,14 +281,24 @@ export function createStableScreen(ctx, params = {}) {
     // the camera: aisle for the aisle and the steps without a horse in view, close for the rest
     // the tips keep the camera of the view they were opened from (no change behind the veil)
     const shownView = state.view === 'help' ? (state.helpReturn?.view ?? 'help') : state.view;
+    // the horse of the box is in the scene: a horse that left through its paddock door (R43) has no close shot
     const close =
-      ['close', 'rideChoice', 'tackUp', 'leadOut', 'editor'].includes(shownView) && horse !== null;
-    scene.setFocus(state.box, close ? 'close' : 'aisle', {
-      viewRect: close ? layout.free : undefined,
-      immediate: !focusedOnce,
-      // the editor shows a pony from the distance of a horse, so the size difference shows
-      cameraSize: state.view === 'editor' ? 'horse' : undefined,
-    });
+      ['close', 'rideChoice', 'tackUp', 'leadOut', 'editor'].includes(shownView) &&
+      horse !== null &&
+      scene.horse(state.box) !== null;
+    if (shownView === 'pasture') showPastureCamera();
+    else {
+      if (pastureCamera !== null) {
+        pastureCamera = null;
+        scene.setPastureView(false);
+      }
+      scene.setFocus(state.box, close ? 'close' : 'aisle', {
+        viewRect: close ? layout.free : undefined,
+        immediate: !focusedOnce,
+        // the editor shows a pony from the distance of a horse, so the size difference shows
+        cameraSize: state.view === 'editor' ? 'horse' : undefined,
+      });
+    }
     focusedOnce = true;
     // the selection opens on the aisle side and gives the view back when it closes
     const groomOpen = orbitOpen();
@@ -263,6 +313,27 @@ export function createStableScreen(ctx, params = {}) {
     }
     renderFps();
   }
+
+  // the camera of the pasture view: it glides there once and is put there again when the free area changes
+  // (a resize); the cut from the paddock door after going out is hidden by a blink
+  let pastureCamera = null; // the free area it was set for, or null while the view is not shown
+  let cutToPasture = false;
+  function showPastureCamera() {
+    const key = JSON.stringify(layout.free);
+    if (pastureCamera === key) return;
+    const again = pastureCamera !== null;
+    const veil = cutToPasture && !again;
+    cutToPasture = false;
+    pastureCamera = key;
+    scene.setPastureView(true, { viewRect: layout.free, immediate: again || !focusedOnce, veil });
+  }
+
+  /** The names of the horses on the pasture, in box order, for the buttons of the pasture view. */
+  const pastureNames = (view) =>
+    view.boxes
+      // the horse that walks in is in its box for the save already, its button stays until it is there
+      .filter((b) => b.horse?.place === 'pasture' || b.box === state.bring?.current)
+      .map((b) => ({ box: b.box, name: displayName(b.horse, t(b.horse.nameKey)) }));
 
   // the veil and the lost-graphics note cover the screen: a focused button must not act then
   const inputOpen = () => !veilOn && !lost.shown;
@@ -295,6 +366,8 @@ export function createStableScreen(ctx, params = {}) {
     }
     const previous = state;
     state = result.state;
+    // the horse that went out: the pasture view comes behind a blink, not a glide through the wall
+    if (previous?.run === 'turnOut' && state.view === 'pasture') cutToPasture = true;
     present();
     for (const effect of result.effects) execute(effect, previous);
   }
@@ -318,6 +391,27 @@ export function createStableScreen(ctx, params = {}) {
         // the lead to the gate, or the file of the selection that was open
         if (previous?.view === 'leadOut') files.tackUp.effect(effect);
         else if (previous?.selection) files.selections.cancelRun(previous.selection);
+        break;
+      case 'turnOut':
+        pinned.add(effect.box);
+        queuePass({
+          kind: 'out',
+          box: effect.box,
+          write: true,
+          done: () => send({ type: 'turnOutDone' }),
+        });
+        break;
+      case 'bringIn':
+        pinned.add(effect.box);
+        queuePass({
+          kind: 'in',
+          box: effect.box,
+          write: true,
+          done: () => send({ type: 'bringInDone', box: effect.box }),
+        });
+        break;
+      case 'settlePasses':
+        settleAll(effect);
         break;
       case 'tack':
       case 'untack':
@@ -346,8 +440,80 @@ export function createStableScreen(ctx, params = {}) {
     });
   }
 
+  // --- the passes through the paddock door (R43): one after the other, the save is written at the start ---
+  const passQueue = []; // [{ kind, box, write, done }]
+  let passActive = null;
+  const passesBusy = () => passActive !== null || passQueue.length > 0;
+
+  function queuePass(spec) {
+    passQueue.push(spec);
+    pumpPasses();
+  }
+
+  function pumpPasses() {
+    if (passActive !== null || left || destroyed || !scene) return;
+    const spec = passQueue.shift();
+    if (!spec) return;
+    passActive = spec;
+    // the pass takes its horse first, then the save data and the picture follow (the pasture horse of a
+    // box in a pass belongs to the pass)
+    let handle;
+    try {
+      handle = scene.paddockPass(spec.kind, spec.box);
+    } catch (err) {
+      console.error('The pass through the paddock door could not start', err);
+      handle = { done: Promise.resolve({ done: false }) };
+    }
+    if (spec.write) (spec.kind === 'out' ? service.sendOut : service.bringIn)(spec.box);
+    showRoster(readView());
+    present();
+    handle.done.then(() => {
+      if (passActive !== spec) return; // settled meanwhile
+      passActive = null;
+      if (left || destroyed) return;
+      reconcile();
+      spec.done?.();
+      pumpPasses();
+    });
+  }
+
+  /**
+   * Every horse that is on its way (or waits for it) is at its place now: the save, the scene and the flow agree.
+   * The flow says who goes where (`in`: into the box, `out`: onto the pasture); the child moved them, so the
+   * stable time leaves them alone in this visit.
+   */
+  function settleAll({ in: inside = [], out = [] } = {}) {
+    passQueue.length = 0;
+    passActive = null;
+    for (const box of inside) {
+      service.bringIn(box);
+      pinned.add(box);
+    }
+    for (const box of out) {
+      service.sendOut(box);
+      pinned.add(box);
+    }
+    scene?.settlePasses();
+    if (ready && !left) reconcile();
+  }
+
+  /** The stable time found a horse to change its place by itself (R43): at most one at a time. */
+  function autoChange() {
+    const move = service.autoMove({
+      focusBox: state.box,
+      pinned: [...pinned],
+      busy: passesBusy(),
+    });
+    if (move === null) {
+      stableTime.defer();
+      return;
+    }
+    queuePass({ kind: move.to === 'pasture' ? 'out' : 'in', box: move.box, write: false });
+  }
+
   function notifyFiles(msg) {
     if (!files) return;
+    files.pasture.notify(msg);
     files.selections.notify(msg);
     files.rideChoice.notify(msg);
     files.tackUp.notify(msg);
@@ -388,6 +554,9 @@ export function createStableScreen(ctx, params = {}) {
     if (id === 'pet') pet();
     else if (id === 'looks') send({ type: 'openEditor' });
     else if (id === 'ride') send({ type: 'openRide' });
+    else if (id === 'toPasture') send({ type: 'toPasture' });
+    else if (id === 'pastureOpen') send({ type: 'openPasture' });
+    else if (id === 'bringIn') send({ type: 'bringIn', box: state.box });
     else if (SELECTIONS.includes(id) && availability()[id]) send({ type: 'open', selection: id });
     // a selection without content stays greyed out and opens nothing (R38)
   }
@@ -457,6 +626,11 @@ export function createStableScreen(ctx, params = {}) {
     renderVeil();
     restoreWatchdog.start();
     notifyFiles({ type: 'lost' });
+    // the horses on their way and those that wait are at their places, the view stays (R43)
+    if (ready && !left) {
+      send({ type: 'settle' });
+      settleAll(); // the passes of the stable time are not the flow's
+    }
   }
   function onContextRestored() {
     restoreWatchdog.cancel();
@@ -648,6 +822,13 @@ export function createStableScreen(ctx, params = {}) {
         bubbleEl.hidden = true;
       } else placeBubble();
     }
+    if (rng && services.stableTime?.off !== true && ready && !left && state) {
+      const running = stableTimeRuns(state, {
+        foreground: document.visibilityState !== 'hidden',
+        ready: inputOpen() && !moveInRunning && !passesBusy(),
+      });
+      if (stableTime.advance(dt, running)) autoChange();
+    }
     signs.place({ shown: active && state?.view === 'aisle' && !veilOn });
     // the veil goes once the target is on screen and a picture of it was drawn
     if (veilOn && ready && !left && engine.sceneState().frames >= 1) {
@@ -661,6 +842,9 @@ export function createStableScreen(ctx, params = {}) {
     events.length = 0;
     moveInRunning = false;
     focusedOnce = false;
+    // a new visit: the stable time starts anew, no horse is "moved by the child" yet
+    stableTime.reset();
+    pinned.clear();
     // the entry goes through the same queue: a file that ends its step at once (`done()` inside
     // `run`) sends into the queue, never into a running `reduceStable`
     handling = true;
@@ -713,6 +897,7 @@ export function createStableScreen(ctx, params = {}) {
       moveIn: createMoveIn(deps),
       help: createStableHelp({ ...deps, settings }), // the only file that reads the settings
       editor: createAppearanceEditor(deps),
+      pasture: createPastureView(deps),
     };
   }
 
@@ -759,6 +944,7 @@ export function createStableScreen(ctx, params = {}) {
     veilText.textContent = t('stable.loading');
     lost.relabel();
     hud.relabel();
+    files?.pasture.relabel();
     renderBubbleText();
     if (!ready || left) return;
     signs.update(readView().boxes);
@@ -794,7 +980,13 @@ export function createStableScreen(ctx, params = {}) {
       feed: state.feed,
       mode: state.mode,
       tack: state.tack,
+      bring: state.bring ?? null,
     },
+    // where the horses are (R43): the boxes of the horses outside, the passes that run or wait
+    outside: ready ? outsideBoxes(readView().boxes) : [],
+    passes: scene ? scene.passBoxes() : [],
+    passQueue: passQueue.map((p) => p.box),
+    pastureButtons: files?.pasture.buttons() ?? [],
     veil: veilOn,
     switching: engine.sceneState().switching,
     lost: lost.shown || engine.contextLost,
@@ -883,6 +1075,7 @@ export function createStableScreen(ctx, params = {}) {
         files.moveIn.dispose();
         files.help.dispose();
         files.editor.dispose();
+        files.pasture.dispose();
       }
       if (services.stableScreen?.info === info) delete services.stableScreen;
       // closed without `leave` (another way): the riding ground comes back all the same (rule 9)

@@ -5,8 +5,9 @@ import { newHorseIcon } from '../../announce-toast.js';
 import { registerMenuEntry } from '../../menu.js';
 import { createStableScreen } from './stable-screen.js';
 
-export function registerStable(app) {
-  app.register('stable', createStableScreen);
+/** `rng` is the random source of the stable time (the application layer never calls Math.random). */
+export function registerStable(app, { rng } = {}) {
+  app.register('stable', (ctx, params) => createStableScreen(ctx, params, { rng }));
   registerMenuEntry({
     id: 'stable',
     order: 30,

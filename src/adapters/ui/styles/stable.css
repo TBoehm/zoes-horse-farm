@@ -208,6 +208,12 @@
   pointer-events: none;
 }
 
+/* a strip of one or two rows has no free lower part: the sentence stands above it */
+.stable-slot-strip[data-orientation='rows'] .stable-feed-hint {
+  bottom: 100%;
+  margin-bottom: 6px;
+}
+
 .stable-needs {
   position: absolute;
   display: flex;
@@ -281,6 +287,10 @@
   overflow-wrap: break-word;
   hyphens: auto;
   text-align: center;
+}
+
+.box-sign.is-away {
+  background: rgba(255, 251, 243, 0.9);
 }
 
 .box-sign .stable-icon {
@@ -651,6 +661,24 @@
   }
 }
 
+/* A wide strip (at least twice as wide as high: one row at the bottom, STA-033b: nine cells fill a tablet in one row): the two buttons side by
+   side, as square as the strip is high, with a label that fits */
+@container (aspect-ratio >= 2) {
+  .stable-slot-strip > .stable-btn-ride {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: min(100cqh, 136px);
+    height: auto;
+    aspect-ratio: 1;
+    font-size: clamp(0.65rem, 17cqh, 1.1rem);
+  }
+
+  .stable-slot-strip > .stable-btn-ride .stable-icon {
+    width: clamp(26px, 30cqh, 44px);
+    height: clamp(26px, 30cqh, 44px);
+  }
+}
+
 /* STA-030: getting ready (halter, saddle) and the lead to the gate ("Next"). The strip holds one or two
    buttons of at least 64 px; the suggested piece has a double outline and a triangle mark, the chosen one
    a thick frame, a piece that is on a tick: none of them only by colour (WCAG 1.4.1) */
@@ -1013,4 +1041,35 @@
 /* all texts of the stable section start in one column: the icon column keeps its width */
 .panel-help[data-help-section='stable'] .help-visual {
   flex: 0 0 176px;
+}
+
+/* STA-033b: the name buttons of the pasture view stand in the strip, the note of an empty pasture too */
+.pasture-horse .stable-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.pasture-horse[data-status='waiting'] {
+  border-style: dashed;
+}
+
+.pasture-horse[data-status='coming'] {
+  background: var(--c-neutral-press);
+}
+
+.pasture-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 4px 12px;
+  font-size: clamp(14px, 2vw, 18px);
+  font-weight: 700;
+  text-align: center;
+  color: var(--c-ink);
+  background: rgba(255, 251, 243, 0.88);
+  border-radius: var(--radius);
+  pointer-events: none;
 }

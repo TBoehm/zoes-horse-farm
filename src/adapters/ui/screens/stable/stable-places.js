@@ -1,4 +1,5 @@
-// Which fixed file fills which place of the HUD (STA-016a): the editor, the ride choice and (STA-030)
+// Which fixed file fills which place of the HUD (STA-016a): the editor, the ride choice, the name buttons of the
+// pasture view (STA-033b) and (STA-030)
 // getting ready and leading out in their places, the tips in the place for the view `help`, and the kept place of the "?" button
 // handed to `stable-help.js` once. The screen calls `show(view)` after every state of the flow.
 
@@ -7,7 +8,8 @@ const RIDE_CHOICE = 'rideChoice';
 const HELP = 'help';
 const TACK_UP = 'tackUp';
 const LEAD_OUT = 'leadOut';
-const FILLED_VIEWS = [EDITOR, RIDE_CHOICE, TACK_UP, LEAD_OUT, HELP];
+const PASTURE = 'pasture';
+const FILLED_VIEWS = [EDITOR, RIDE_CHOICE, TACK_UP, LEAD_OUT, HELP, PASTURE];
 
 /**
  * @param {{ slots: object, files: object }} parts `slots` = the button slots of the HUD (help, strip,
@@ -22,6 +24,7 @@ export function createPlaces({ slots, files }) {
     else if (view === RIDE_CHOICE) files.rideChoice.open(slots.strip);
     else if (view === TACK_UP || view === LEAD_OUT) files.tackUp.open(slots.strip);
     else if (view === HELP) files.help.open(slots.tips);
+    else if (view === PASTURE) files.pasture.open(slots.strip);
   };
   const close = (view) => {
     if (view === EDITOR) files.editor.close();
@@ -30,7 +33,7 @@ export function createPlaces({ slots, files }) {
     else if (view === HELP) {
       files.help.close();
       slots.tips.clear();
-    }
+    } else if (view === PASTURE) files.pasture.close();
   };
 
   return {

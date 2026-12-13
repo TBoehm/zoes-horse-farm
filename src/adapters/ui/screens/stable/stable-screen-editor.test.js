@@ -836,3 +836,45 @@ describe('the symbol strokes of the game', () => {
     expect(info().ghostBusy).toBe(false);
   });
 });
+
+describe('the pasture with the real scene (STA-033b)', () => {
+  // the end of a pass reaches the screen through a promise
+  const afterPass = async () => {
+    for (let i = 0; i < 4; i += 1) await Promise.resolve();
+    engine.step(2);
+  };
+
+  it('leads a horse out of the close view to the pasture view and brings it back by a tap', async () => {
+    const { info, store } = await open();
+    openClose(info, 3);
+    press('toPasture');
+    expect(info().state).toMatchObject({ view: 'close', run: 'turnOut' });
+    expect(store.get('stable').horses[3].place).toBe('pasture');
+    engine.stepSeconds(12);
+    await afterPass();
+    expect(info().passes).toEqual([]);
+    expect(info().state).toMatchObject({ view: 'pasture', run: null });
+    expect(info().outside).toEqual([3]);
+    expect(info().pastureButtons).toEqual([{ box: 3, status: 'idle' }]);
+    expect(document.querySelectorAll('[data-stable-button="pastureHorse3"]')).toHaveLength(1);
+    press('pastureHorse3');
+    expect(info().state.bring).toEqual({ current: 3, queue: [] });
+    engine.stepSeconds(14);
+    await afterPass();
+    expect(info().outside).toEqual([]);
+    expect(info().state).toMatchObject({ view: 'pasture', bring: { current: null, queue: [] } });
+    expect(document.querySelectorAll('[data-stable-button^="pastureHorse"]')).toHaveLength(0);
+  });
+
+  it('brings a horse in at its empty box and opens the close view', async () => {
+    const stable = fullStable();
+    stable.horses[3] = { ...stable.horses[3], place: 'pasture' };
+    stable.selectedBox = 3;
+    const { info } = await open({ stable });
+    expect(info().state).toMatchObject({ view: 'aisle', box: 3 });
+    press('bringIn');
+    engine.stepSeconds(14);
+    await afterPass();
+    expect(info().state).toMatchObject({ view: 'close', box: 3, run: null });
+  });
+});

@@ -1018,3 +1018,53 @@ describe('outside and the halter (STA-028)', () => {
     expect(stable.floor(1, 3)).toBe(0);
   });
 });
+
+describe('the way through the paddock door (STA-033b)', () => {
+  const OUT = { x: 1.75, z: -5.5, heading: Math.PI, speed: 1.2, turnRate: 0, gait: 'walk' };
+  const INSIDE = { x: 1.15, z: -2.35, heading: -Math.PI / 2, speed: 0, turnRate: 0, gait: 'halt' };
+
+  it('shows a horse of a pass in the pasture view and with `showOnly` of nothing, a normal horse not', () => {
+    const { stable } = build('low');
+    stable.apply(targets([entry(1, view(1)), entry(2, view(2))]));
+    stable.setSuppressed(true);
+    stable.lead(1, OUT, { pass: true });
+    expect(stable.horse(1).object.visible).toBe(true);
+    expect(stable.horse(2).object.visible).toBe(false);
+    stable.showOnly(2);
+    expect(stable.horse(1).object.visible).toBe(false);
+    stable.showOnly(null);
+    stable.lead(1, null);
+    expect(stable.horse(1).object.visible).toBe(false);
+    stable.setSuppressed(false);
+    expect(stable.horse(1).object.visible).toBe(true);
+  });
+
+  it('has no shadow spot on the bedding while the body is outside the rear wall, and one inside', () => {
+    const { stable } = build('low');
+    stable.apply(targets([entry(1, view(1))]));
+    expect(stable.shadow.count).toBe(1);
+    stable.lead(1, OUT, { pass: true });
+    expect(stable.shadow.count).toBe(0);
+    stable.lead(1, INSIDE, { pass: true });
+    expect(stable.shadow.count).toBe(1);
+  });
+
+  it('tells the look of a horse, takes a blanket on admission and drops a led horse', () => {
+    const { stable, parent } = build('low');
+    stable.apply(targets([entry(3, view(3, { blanket: true }))]));
+    expect(stable.lookOf(3)).toEqual({
+      appearance: { size: 'horse', coat: 'bay', marking: 'star' },
+      blanket: true,
+    });
+    expect(stable.lookOf(4)).toBeNull();
+    const s = stable.admit(4, { size: 'pony', coat: 'grey', marking: 'none' }, { blanket: true });
+    expect(s.size).toBe('pony');
+    expect(stable.lookOf(4).blanket).toBe(true);
+    stable.lead(4, OUT, { pass: true });
+    stable.drop(4);
+    expect(stable.horse(4)).toBeNull();
+    expect(stable.boxes()).toEqual([3]);
+    stable.drop(4); // a horse that is not there: nothing happens
+    expect(parent.getObjectsByProperty('name', 'horse')).toHaveLength(1);
+  });
+});

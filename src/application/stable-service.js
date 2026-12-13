@@ -33,6 +33,7 @@ import {
   TOOLS,
 } from '../domain/stable/grooming.js';
 import { openNeeds } from '../domain/stable/horse-record.js';
+import { autoMove } from '../domain/stable/pasture.js';
 import * as roster from '../domain/stable/roster.js';
 import { metBoxes as conditionsMet } from '../domain/stable/unlocks.js';
 import { sanitizeStable } from './stable-schema.js';
@@ -81,6 +82,8 @@ function viewOf(stable, box) {
     blanket: horse.blanket,
     // unused concentrate feed (R46, R47)
     boost: horse.boost,
+    // where the horse is (R43): 'box' | 'pasture'
+    place: horse.place,
   };
 }
 
@@ -291,6 +294,37 @@ export function consumeConcentrate(store, box) {
   if (horse === null || !horse.boost) return false;
   commit(store, stable, withHorse(stable, box, { ...horse, boost: false }));
   return true;
+}
+
+// The one writer of the place (R43): the change counts from its start and is saved at once.
+function putAt(store, box, place) {
+  const stable = read(store);
+  const horse = horseAt(stable, box);
+  if (horse === null || horse.place === place) return false;
+  return commit(store, stable, withHorse(stable, box, { ...horse, place }));
+}
+
+/** The horse of `box` goes out to the pasture (R43); false when it is already there or the box is free. */
+export function sendOut(store, box) {
+  return putAt(store, box, 'pasture');
+}
+
+/** The horse of `box` comes back into its box (R43); false when it is already there or the box is free. */
+export function bringIn(store, box) {
+  return putAt(store, box, 'box');
+}
+
+/**
+ * One horse changes its place by itself (R43; the choice is `autoMove` of the domain, the chance comes
+ * from `rng`), saved at once. `focusBox`: the box of the camera, `pinned`: boxes of horses that the child
+ * moved in this visit, `busy`: another change runs.
+ * @returns {{ box: number, to: 'box'|'pasture' }|null} who goes where, or `null` when nobody does
+ */
+export function autoMoveHorse(store, { focusBox = null, pinned = [], busy = false } = {}, rng) {
+  const move = autoMove({ horses: read(store).horses, focusBox, pinned, busy }, rng);
+  if (move === null) return null;
+  putAt(store, move.box, move.to);
+  return move;
 }
 
 /**

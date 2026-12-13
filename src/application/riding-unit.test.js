@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRidingUnit } from './riding-unit.js';
-import { careFor, selectHorse, stableView } from './stable-service.js';
+import { careFor, selectHorse, sendOut, stableView } from './stable-service.js';
 import { TUNING } from '../domain/sim/tuning.js';
 import { createMoveInHorse, freshGrooming } from '../domain/stable/horse-record.js';
 import { fakeStore } from '../../tests/support/test-ports.js';
@@ -482,5 +482,41 @@ describe('concentrate feed (R46, R47)', () => {
     store.data.stable.horses[1].boost = true;
     unit.onScreen('ride');
     expect(unit.takeAnnouncement()).toBe(true);
+  });
+});
+
+describe('the place of the ridden horse (R30, R43)', () => {
+  it('a horse on the pasture stands in its box once the unit starts, without a step of its own', () => {
+    const store = twoHorses({ selectedBox: 3 });
+    sendOut(store, 3);
+    expect(horseOf(store, 3).place).toBe('pasture');
+    const unit = createRidingUnit({ store });
+    unit.onScreen('ride');
+    expect(horseOf(store, 3).place).toBe('box');
+  });
+
+  it('only the ridden horse comes back; the others stay where they are', () => {
+    const store = twoHorses({ selectedBox: 3 });
+    sendOut(store, 1);
+    sendOut(store, 3);
+    ride(store);
+    expect(horseOf(store, 1).place).toBe('pasture');
+    expect(horseOf(store, 3).place).toBe('box');
+  });
+
+  it('a horse in its box stays in it and nothing is saved for it', () => {
+    const store = twoHorses();
+    const seen = [];
+    store.onChange('stable', (v) => seen.push(v));
+    ride(store);
+    expect(horseOf(store, 1).place).toBe('box');
+    expect(seen).toHaveLength(0);
+  });
+
+  it('starting through the ride session (start) does the same', () => {
+    const store = twoHorses({ selectedBox: 3 });
+    sendOut(store, 3);
+    createRidingUnit({ store }).start();
+    expect(horseOf(store, 3).place).toBe('box');
   });
 });

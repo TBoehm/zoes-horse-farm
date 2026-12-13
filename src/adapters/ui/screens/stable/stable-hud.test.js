@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerAllStrings } from '../../i18n/index.js';
 import { setLang } from '../../i18n.js';
-import { ACTION_IDS } from './stable-layout.js';
+import { ACTION_IDS, stableLayout } from './stable-layout.js';
 import {
   createButtonRegistry,
   createButtonSlot,
@@ -32,10 +32,45 @@ describe('layoutViewOf', () => {
   });
 });
 
+describe('hudPlan: the pasture (STA-033b)', () => {
+  it('aisle: "Bring in" only in front of the box of a horse that is outside', () => {
+    expect(ids(hudPlan({ state: state('aisle'), ...ALL, outside: [5] }))).not.toContain('bringIn');
+    const plan = hudPlan({ state: state('aisle'), ...ALL, outside: [3, 5] });
+    expect(ids(plan)).toEqual(['back', 'pastureOpen', 'bringIn', 'prev', 'next']);
+    expect(byId(plan, 'bringIn').disabled).toBe(false);
+  });
+
+  it('aisle: while a horse is fetched in only "back" stays', () => {
+    const plan = hudPlan({ state: state('aisle', { run: 'bringIn' }), ...ALL, outside: [3] });
+    expect(ids(plan)).toEqual(['back']);
+    expect(plan.strip).toBe(false);
+  });
+
+  it('pasture view: "back", the place of "?" and the strip of the name buttons; no name, no needs', () => {
+    const plan = hudPlan({ state: state('pasture'), ...ALL });
+    expect(ids(plan)).toEqual(['back']);
+    expect([plan.helpPlace, plan.strip, plan.name, plan.needs]).toEqual([true, true, false, false]);
+  });
+
+  it('close view: "To the pasture" is the eighth button and is never greyed out', () => {
+    const plan = hudPlan({ state: state('close'), ...ALL });
+    expect(ids(plan)).toContain('toPasture');
+    expect(byId(plan, 'toPasture').disabled).toBe(false);
+    expect(byId(plan, 'toPasture').icon).toBe('action-toPasture');
+    expect(byId(plan, 'toPasture').labelKey).toBe('stable.action.toPasture');
+  });
+
+  it('close view: while the horse goes out only "back" stays', () => {
+    const plan = hudPlan({ state: state('close', { run: 'turnOut' }), ...ALL });
+    expect(ids(plan)).toEqual(['back']);
+    expect(plan.strip).toBe(false);
+  });
+});
+
 describe('hudPlan: which buttons each view shows', () => {
-  it('aisle: back and the two arrows, the place of "?"; no actions', () => {
+  it('aisle: back, "Pasture" and the two arrows, the place of "?"; no actions', () => {
     const plan = hudPlan({ state: state('aisle'), ...ALL });
-    expect(ids(plan)).toEqual(['back', 'prev', 'next']);
+    expect(ids(plan)).toEqual(['back', 'pastureOpen', 'prev', 'next']);
     expect(plan.helpPlace).toBe(true);
     expect(plan.name).toBe(false);
   });
@@ -363,7 +398,7 @@ describe('createStableHud', () => {
     hud.render({ state: state('editor'), ...ALL, layout: null });
     expect(visible(hud)).toEqual([]);
     hud.render({ state: state('aisle'), ...ALL, layout: null });
-    expect(visible(hud)).toEqual(['back', 'prev', 'next']);
+    expect(visible(hud)).toEqual(['back', 'prev', 'next', 'pastureOpen']);
   });
 
   it('hides the strip of the selection while a run goes on and shows it again after', () => {
@@ -403,6 +438,21 @@ describe('createStableHud', () => {
     setLang('de');
     hud.relabel();
     expect(back().textContent.trim()).toBe('Zurück');
+  });
+
+  it('tells the strip how it lies (rows or columns), so the sentence at the trough finds its place', () => {
+    const { hud } = makeHud();
+    const strip = hud.slots.strip.el;
+    const render = (width, height) =>
+      hud.render({
+        state: state('close', { selection: 'feed' }),
+        ...ALL,
+        layout: stableLayout({ width, height, view: 'selection' }),
+      });
+    render(1024, 768);
+    expect(strip.dataset.orientation).toBe('rows');
+    render(568, 320);
+    expect(strip.dataset.orientation).toBe('columns');
   });
 
   it('a tap reports back, the arrow direction and the action', () => {
