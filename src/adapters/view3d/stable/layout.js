@@ -273,10 +273,17 @@ export const PASTURE = Object.freeze({
     gate: Object.freeze({ rx: 1.7, rz: 0.85 }),
   }),
   tufts: Object.freeze({ maxHeight: 0.3 }),
+  // how far tufts and flowers keep off other things (m, on top of the margin of the caller): the fence, the
+  // wall of the stable, the sand to roll on, the trough, the shelter
+  clearance: Object.freeze({ fence: 0.5, wall: 0.4, roll: 0.3, trough: 0.5, shelter: 0.5 }),
   // what stands behind the fence (outside the grass): hedges along the north and the east fence with gaps
   // between the spans, and trees of different heights
   surround: Object.freeze({
-    hedgeHeight: Object.freeze([0.85, 1.1]),
+    // the north hedge is near the viewpoint: low, so that it does not fill the foreground of the picture
+    hedgeHeight: Object.freeze({
+      north: Object.freeze([0.5, 0.7]),
+      east: Object.freeze([0.85, 1.1]),
+    }),
     hedgeThick: 0.8,
     north: Object.freeze({
       z0: -27.5,

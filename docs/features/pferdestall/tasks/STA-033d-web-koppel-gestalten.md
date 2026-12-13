@@ -148,8 +148,9 @@ Bildschirme.
 - [ ] Nichts Neues reagiert auf Antippen: Es gibt keine Trefferkörper für Gras, Blumen, Baum,
       Heuraufe, Salzleckstein, Tor, Hecken; in der Koppel-Ansicht bewirkt ein Tipp darauf nichts
       (Regel 42).
-      Beleg: `layout.test.js` bzw. `hit-volumes.test.js` (keine Trefferkörper der Koppel-Teile),
-      `stable-scene.test.js` (Tipp auf Baum und Unterstand in der Koppel-Ansicht ohne Treffer).
+      Beleg: `hit-volumes.test.js` (kein Boxvolumen und kein Quader von Tränke, Einstreu oder Krippe
+      berührt Baum, Tor, Heuraufe, Leckstein oder Hecken), `stable-scene.test.js` (für Baum, Tor, Heuraufe,
+      Leckstein und Hecken geben `pick(ray, 'box')` und alle Filter mit `{ box: 1 }` kein Treffer).
 - [ ] Auf jeder Stufe sind alle Gegenstände da (Baum, Heuraufe, Salzleckstein, Tor, Hecken,
       ausgetretene Stellen, drei Blumensorten); die Zahl der Grasbüschel und der Blumen ist auf
       „Niedrig" kleiner als auf „Mittel" und auf „Mittel" höchstens so groß wie auf „Hoch". Beim

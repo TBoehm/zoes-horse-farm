@@ -43,7 +43,7 @@ export const PASTURE_COLORS = Object.freeze({
   boards: 0xb4905f,
   // STA-033d: the tones of the grass (light, middle, dark, olive), the worn earth (middle, rim that runs
   // into the grass), the shadow of the tree (middle, rim), hay, the salt lick, the iron of the gate
-  grass: Object.freeze([0x93c46f, 0x7fae62, 0x6a9a50, 0x8aa85c]),
+  grass: Object.freeze([0x8bbd69, 0x82b366, 0x7aa962, 0x85ae62]),
   earth: 0x7d5b38,
   earthRim: 0x948e58,
   shade: 0x477238,
@@ -53,6 +53,9 @@ export const PASTURE_COLORS = Object.freeze({
   lick: 0xeadfd6,
   lickTop: 0xf7f1ec,
   iron: 0x3b3d40,
+  // the gate is painted (cream), so that it stands out of the fence and the grass; the cross boards in the wood
+  gatePaint: 0xf1e8cf,
+  gateBoard: 0xe2d2a6,
 });
 
 /** The rules of the levels (STA-033d): cells of the grass patches, corners of an ellipse (earth, shadow). */
@@ -222,6 +225,7 @@ function shelterParts() {
  * The grass of the pasture as patches (STA-033d, rule 42): a lattice of cells over the whole grass with
  * jittered inner corners, every cell in one of four tones. A tone is more likely to run on from the cell
  * to the west or north, so that there are patches of different sizes and every tone comes up in several.
+ * The colours are those of the corners, mixed from the cells that meet there: patches fade into each other.
  * Returns the cells { name, tone, cell: [i, j], part } and the tone grid.
  */
 export function grassCells(level = 'low', seed = GRASS_SEED) {
@@ -243,7 +247,6 @@ export function grassCells(level = 'low', seed = GRASS_SEED) {
   const tones = PASTURE_COLORS.grass.length;
   const grid = Array.from({ length: nx }, () => new Array(nz).fill(0));
   const used = new Array(tones).fill(0);
-  const cells = [];
   for (let j = 0; j < nz; j += 1) {
     for (let i = 0; i < nx; i += 1) {
       const west = i > 0 ? grid[i - 1][j] : null;
@@ -258,18 +261,46 @@ export function grassCells(level = 'low', seed = GRASS_SEED) {
       else tone = Math.floor(rng() * tones);
       used[tone] += 1;
       grid[i][j] = tone;
+    }
+  }
+  // the colour of a corner of the lattice: the mean of the tones of the cells that meet there, so that the
+  // cells that share the corner share its colour and a patch fades into the next one over the cell
+  const cornerColor = (i, j) => {
+    const sum = [0, 0, 0];
+    let n = 0;
+    for (const [ci, cj] of [
+      [i - 1, j - 1],
+      [i, j - 1],
+      [i - 1, j],
+      [i, j],
+    ]) {
+      if (ci < 0 || cj < 0 || ci >= nx || cj >= nz) continue;
+      const hex = PASTURE_COLORS.grass[grid[ci][cj]];
+      sum[0] += (hex >> 16) & 255;
+      sum[1] += (hex >> 8) & 255;
+      sum[2] += hex & 255;
+      n += 1;
+    }
+    const [r, g, b] = sum.map((v) => Math.round(v / n));
+    return (r << 16) | (g << 8) | b;
+  };
+  const cells = [];
+  for (let j = 0; j < nz; j += 1) {
+    for (let i = 0; i < nx; i += 1) {
+      const tone = grid[i][j];
       const points = [lattice[i][j], lattice[i + 1][j], lattice[i + 1][j + 1], lattice[i][j + 1]];
+      const colors = [
+        cornerColor(i, j),
+        cornerColor(i + 1, j),
+        cornerColor(i + 1, j + 1),
+        cornerColor(i, j + 1),
+      ];
       cells.push({
         name: `pasture.grass.${i}.${j}`,
         tone,
         cell: [i, j],
         part: {
-          ...patchPart(
-            `pasture.grass.${i}.${j}`,
-            points,
-            HEIGHTS.grass,
-            PASTURE_COLORS.grass[tone],
-          ),
+          ...patchPart(`pasture.grass.${i}.${j}`, points, HEIGHTS.grass, colors),
           tone,
           cell: [i, j],
         },
@@ -324,53 +355,52 @@ function groundParts(rules) {
   return parts;
 }
 
-/** The gate in the north fence: a frame with cross boards, a board in the middle and a latch of iron. */
+/** The gate in the north fence: a painted frame with cross boards, a big latch of iron. */
 function gateParts() {
   const g = PASTURE.gate;
   const z = PASTURE.area.z0;
-  const wood = OUTDOOR_COLORS.gate;
   const from = g.x0 + POST.half;
   const to = g.x1 - POST.half;
   const parts = [];
   for (const [k, [x0, x1]] of [
-    [from, from + 0.1],
-    [to - 0.1, to],
+    [from, from + 0.14],
+    [to - 0.14, to],
   ].entries()) {
     parts.push(
       box(
         `pasture.gate.stile.${k}`,
-        [x0, 0.12, z - 0.04],
-        [x1, g.height, z + 0.04],
-        wood,
+        [x0, 0.1, z - 0.05],
+        [x1, g.height, z + 0.05],
+        PASTURE_COLORS.gatePaint,
         ['ny'],
-        OUTDOOR_COLORS.fencePostCut,
+        PASTURE_COLORS.gatePaint,
       ),
     );
   }
-  for (const [k, y] of [0.28, 0.62, g.height - 0.14].entries()) {
+  for (const [k, y] of [0.26, 0.6, g.height - 0.18].entries()) {
     parts.push(
       box(
         `pasture.gate.board.${k}`,
-        [from + 0.1, y, z - 0.03],
-        [to - 0.1, y + 0.12, z + 0.03],
-        k % 2 ? OUTDOOR_COLORS.fenceAlt : wood,
+        [from + 0.14, y, z - 0.04],
+        [to - 0.14, y + 0.16, z + 0.04],
+        k % 2 ? PASTURE_COLORS.gateBoard : PASTURE_COLORS.gatePaint,
         ['ny', 'px', 'nx'],
       ),
     );
   }
-  // the latch on the outer side: a bar over the free stile and a knob on it
+  // the latch on the outer side: a long bar over the free stile and a big knob on it
   parts.push(
     box(
       'pasture.gate.latch.bar',
-      [to - 0.62, 0.8, z - 0.08],
-      [to - 0.04, 0.86, z - 0.04],
+      [to - 0.9, 0.78, z - 0.1],
+      [to - 0.04, 0.9, z - 0.05],
       PASTURE_COLORS.iron,
       ['ny', 'pz'],
     ),
     box(
       'pasture.gate.latch.knob',
-      [to - 0.24, 0.76, z - 0.11],
-      [to - 0.16, 0.9, z - 0.04],
+      [to - 0.34, 0.7, z - 0.15],
+      [to - 0.18, 0.98, z - 0.05],
       PASTURE_COLORS.iron,
       ['ny', 'pz'],
     ),

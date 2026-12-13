@@ -41,6 +41,9 @@ function buildDetails(level) {
   return geometry;
 }
 
+/** Render order of the pasture meshes: before the yard mesh and the horses (renderOrder 0), see `createPasture`. */
+export const PASTURE_RENDER_ORDER = -1;
+
 export function createPasture({ level, material, release }) {
   let current = level;
   const openness = new Map();
@@ -48,6 +51,11 @@ export function createPasture({ level, material, release }) {
   mesh.name = 'stable-pasture';
   mesh.frustumCulled = false; // the doors move inside the mesh; the renderer has no bounds to follow
   const details = new THREE.Mesh(buildDetails(level), material);
+  // drawn before the rest: the grass patches lie over the meadow of the yard mesh, and drawn first they make
+  // the depth test throw away the meadow fragments below them (a software renderer paid about 10 % of the
+  // frame for the overdraw; the picture is the same, nothing here is transparent)
+  mesh.renderOrder = PASTURE_RENDER_ORDER;
+  details.renderOrder = PASTURE_RENDER_ORDER;
   details.name = 'stable-pasture-details';
   details.frustumCulled = false;
   details.visible = false;

@@ -251,12 +251,21 @@ describe('the grass in patches (STA-033d, rule 42)', () => {
   );
 
   it('uses green tones, in the mesh of the pasture and flat on the ground', () => {
+    const channel = (hex, shift) => (hex >> shift) & 255;
     for (const level of LEVELS) {
       const cells = pastureParts(level).filter((p) => p.name.startsWith('pasture.grass.'));
       expect(cells.length).toBeGreaterThan(0);
       for (const c of cells) {
-        expect(PASTURE_COLORS.grass).toContain(c.colors);
         expect(c.y).toBeLessThan(0.02);
+        // one colour per corner, between the tones of the palette
+        expect(c.colors).toHaveLength(c.points.length);
+        for (const hex of c.colors) {
+          for (const shift of [16, 8, 0]) {
+            const values = PASTURE_COLORS.grass.map((tone) => channel(tone, shift));
+            expect(channel(hex, shift)).toBeGreaterThanOrEqual(Math.min(...values));
+            expect(channel(hex, shift)).toBeLessThanOrEqual(Math.max(...values));
+          }
+        }
       }
     }
     for (const hex of PASTURE_COLORS.grass) {
@@ -264,6 +273,36 @@ describe('the grass in patches (STA-033d, rule 42)', () => {
       expect((hex >> 8) & 255, hex.toString(16)).toBeGreaterThan(hex & 255);
     }
   });
+
+  it('keeps the tones close together: the difference of the lightest and the darkest is small', () => {
+    const luma = (hex) =>
+      0.2126 * ((hex >> 16) & 255) + 0.7152 * ((hex >> 8) & 255) + 0.0722 * (hex & 255);
+    const lumas = PASTURE_COLORS.grass.map(luma);
+    expect(Math.max(...lumas) - Math.min(...lumas)).toBeLessThanOrEqual(20);
+    // the olive tone is no longer yellower than the others by much
+    for (const hex of PASTURE_COLORS.grass) {
+      expect(((hex >> 16) & 255) / ((hex >> 8) & 255)).toBeLessThan(0.8);
+    }
+  });
+
+  it.each(LEVELS)(
+    'gives the cells that share a corner the same colour there, so that the patches fade into each other on %s',
+    (level) => {
+      const at = new Map();
+      for (const c of grassCells(level).cells) {
+        c.part.points.forEach(([x, z], k) => {
+          const key = `${x.toFixed(6)},${z.toFixed(6)}`;
+          const seen = at.get(key) ?? new Set();
+          seen.add(c.part.colors[k]);
+          at.set(key, seen);
+        });
+      }
+      expect(at.size).toBeGreaterThan(10);
+      for (const [key, colors] of at) expect(colors.size, key).toBe(1);
+      // and the corners are not all one colour
+      expect(new Set([...at.values()].map((set) => [...set][0])).size).toBeGreaterThan(5);
+    },
+  );
 
   it('is the same on every build: no chance at run time', () => {
     for (const level of LEVELS) {
@@ -285,13 +324,14 @@ describe('the tufts of grass and the flowers (STA-033d, rule 42)', () => {
       const sh = PASTURE.shelter;
       const points = [...tuftSpots(level), ...flowerGroups(level).flatMap((g) => g.flowers)];
       expect(points.length).toBeGreaterThan(0);
+      expect(pastureWornSpots().length).toBeGreaterThan(0);
       for (const p of points) {
         expect(p.x).toBeGreaterThan(a.x0);
         expect(p.x).toBeLessThan(a.x1);
         expect(p.z).toBeGreaterThan(a.z0);
         expect(p.z).toBeLessThan(a.z1);
         expect(Math.hypot(p.x - roll.x, p.z - roll.z)).toBeGreaterThan(roll.radius);
-        for (const e of [...pastureWornSpots(), PASTURE.tree.shade].slice(0, 11)) {
+        for (const e of pastureWornSpots()) {
           expect(insideEllipse(p.x, p.z, e, 1.1), 'worn place').toBe(false);
         }
         const inRect = (x0, x1, z0, z1) => p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1;
@@ -371,6 +411,51 @@ describe('the tufts of grass and the flowers (STA-033d, rule 42)', () => {
         expect((c >> 8) & 255).toBeGreaterThan(150);
         expect(c & 255).toBeLessThan(60);
       }
+    },
+  );
+
+  it.each(LEVELS)(
+    'has flower heads that are no triangles: a daisy with five petals or at least five rim points, a dense dandelion on %s',
+    (level) => {
+      const { heads } = DETAIL_RULES[level];
+      const rimPoints = (kind) => heads[kind].sides * (heads[kind].star ? 2 : 1);
+      expect(rimPoints('daisy')).toBeGreaterThanOrEqual(5);
+      expect(rimPoints('clover')).toBeGreaterThanOrEqual(5);
+      expect(rimPoints('dandelion')).toBeGreaterThanOrEqual(6);
+      for (const kind of FLOWER_KINDS) expect(kind.radius, kind.name).toBeGreaterThanOrEqual(0.16);
+    },
+  );
+
+  it.each(LEVELS)(
+    'puts the tufts in clusters of two, wide and with four or five blades on %s',
+    (level) => {
+      const spots = tuftSpots(level);
+      const clusters = new Map();
+      for (const t of spots) clusters.set(t.cluster, [...(clusters.get(t.cluster) ?? []), t]);
+      expect(clusters.size).toBe(DETAIL_RULES[level].tuftClusters);
+      for (const [, members] of clusters) {
+        expect(members.length).toBeLessThanOrEqual(2);
+        if (members.length === 2) {
+          expect(Math.hypot(members[0].x - members[1].x, members[0].z - members[1].z)).toBeLessThan(
+            0.6,
+          );
+        }
+      }
+      expect(DETAIL_RULES[level].blades).toBeGreaterThanOrEqual(4);
+      expect(DETAIL_RULES[level].blades).toBeLessThanOrEqual(5);
+      // wide: the foot of a tuft is far from its tips (the blades lean out about 0.35 m), though it is low
+      const g = detailGeometry(level);
+      const tuftTriangles = spots.length * DETAIL_RULES[level].blades;
+      const first = spots[0];
+      let reach = 0;
+      for (let i = 0; i < DETAIL_RULES[level].blades * 3; i += 1) {
+        reach = Math.max(
+          reach,
+          Math.hypot(g.position[i * 3] - first.x, g.position[i * 3 + 2] - first.z),
+        );
+      }
+      expect(reach).toBeGreaterThanOrEqual(0.3);
+      expect(tuftTriangles).toBeLessThan(g.triangles);
     },
   );
 
@@ -551,6 +636,23 @@ describe('the fence and the gate (STA-033d, rule 42)', () => {
       }
       // the latch is iron, the boards are wood
       expect(part(level, 'pasture.gate.latch.bar').color).toBe(PASTURE_COLORS.iron);
+    }
+  });
+
+  it('paints the gate light against the grass and the fence, with a long latch, so that it is seen', () => {
+    for (const level of LEVELS) {
+      const frame = pastureParts(level).filter((p) => /^pasture\.gate\.(stile|board)/.test(p.name));
+      expect(frame.length).toBeGreaterThan(0);
+      for (const p of frame) {
+        for (const tone of PASTURE_COLORS.grass) {
+          expect(luma(p.color), p.name).toBeGreaterThan(luma(tone) + 40);
+        }
+        expect(luma(p.color), p.name).toBeGreaterThan(luma(OUTDOOR_COLORS.gate) + 30);
+      }
+      const bar = part(level, 'pasture.gate.latch.bar');
+      expect(bar.max.x - bar.min.x).toBeGreaterThanOrEqual(0.8);
+      const knob = part(level, 'pasture.gate.latch.knob');
+      expect(knob.max.y - knob.min.y).toBeGreaterThanOrEqual(0.25);
     }
   });
 

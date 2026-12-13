@@ -49,7 +49,6 @@ export const OUTDOOR_COLORS = Object.freeze({
   hillsNear: Object.freeze([0x86b66a, 0x92c074]),
   hillsFar: Object.freeze([0x9fc09a, 0xb4d0b0]),
   hedge: Object.freeze([0x4f8a47, 0x5d9a50, 0x468041]),
-  hedgeTop: 0x74ae5e,
 });
 
 /** The rules of the levels: segments of the rounds and of the backdrop, blobs of a crown, detail of the ground. */
@@ -369,6 +368,18 @@ export function patchPart(name, points, y, colors, center = null) {
   );
 }
 
+/**
+ * A piece of hedge (see `buildHedge`): runs along `axis` ('x' or 'z') from `a` to `c`, `half` m to each side of
+ * the line `across` on the other axis; its height goes from `h0` at `a` to `h1` at `c`.
+ */
+export function hedgePart(name, { axis, a, c, across, half, h0, h1, color }) {
+  const along = [Math.min(a, c), Math.max(a, c)];
+  const top = Math.max(h0, h1);
+  const min = axis === 'x' ? [along[0], 0, across - half] : [across - half, 0, along[0]];
+  const max = axis === 'x' ? [along[1], top, across + half] : [across + half, top, along[1]];
+  return make(name, 'hedge', min, max, false, { axis, a, c, across, half, h0, h1, color });
+}
+
 /** The shade tree of the pasture (PASTURE.tree): its trunk and crown blobs. */
 export function shadeTreePart(name, { trunk, crown }, { blobSubdivision, trunkSides }) {
   const lows = crown.map((c) => c.y - c.ry * BLOB_WOBBLE);
@@ -404,35 +415,41 @@ export function shadeTreePart(name, { trunk, crown }, { blobSubdivision, trunkSi
  */
 function hedgeParts(piece) {
   const sur = PASTURE.surround;
-  const [lowH, highH] = sur.hedgeHeight;
   const parts = [];
   const rng = rngOf(4411);
   let n = 0;
-  const run = (side, from, to, at) => {
+  // `axis`: the direction the hedge runs in; `across`: where its middle line lies on the other axis
+  const run = (side, axis, from, to, across, [lowH, highH]) => {
     const pieces = Math.max(1, Math.ceil((to - from) / piece));
+    // the height at the ends of the pieces: the line of the top rises and falls a little, and the next piece
+    // goes on at the height at which the one before ended
+    let h1 = mix(lowH, highH, rng());
     for (let i = 0; i < pieces; i += 1) {
       const a = mix(from, to, i / pieces);
       const c = mix(from, to, (i + 1) / pieces);
-      const h = mix(lowH, highH, rng());
+      const h0 = h1;
+      h1 = mix(lowH, highH, rng());
       const color = OUTDOOR_COLORS.hedge[n % OUTDOOR_COLORS.hedge.length];
-      const [min, max] = at(a, c, h);
-      parts.push(box(`hedge.${side}.${n}`, min, max, color, ['ny'], OUTDOOR_COLORS.hedgeTop));
+      parts.push(
+        hedgePart(`hedge.${side}.${n}`, {
+          axis,
+          a,
+          c,
+          across,
+          half: sur.hedgeThick / 2,
+          h0,
+          h1,
+          color,
+        }),
+      );
       n += 1;
     }
   };
   for (const [from, to] of sur.north.spans) {
-    run('north', from, to, (a, c, h) =>
-      [
-        [a, 0, sur.north.z0],
-        [c, h, sur.north.z0 + sur.hedgeThick],
-      ].map((v) => v),
-    );
+    run('north', 'x', from, to, sur.north.z0 + sur.hedgeThick / 2, sur.hedgeHeight.north);
   }
   for (const [from, to] of sur.east.spans) {
-    run('east', from, to, (a, c, h) => [
-      [sur.east.x0, 0, a],
-      [sur.east.x0 + sur.hedgeThick, h, c],
-    ]);
+    run('east', 'z', from, to, sur.east.x0 + sur.hedgeThick / 2, sur.hedgeHeight.east);
   }
   return parts;
 }
@@ -944,6 +961,8 @@ const sphereFaces = (subdivision) => {
 };
 
 /** How far the wobble of a crown blob can push its surface out (see `drawBlob`): the lowest point of a blob is y - ry * this. */
+/** The top of a hedge is this share of the width of its foot. */
+export const HEDGE_TOP_RATIO = 0.55;
 export const BLOB_WOBBLE = 1.1;
 
 /** A prism that narrows up from the base circle (r0) to the top circle (r1), `sides` sides. */
@@ -1093,6 +1112,55 @@ const lighten = (hex, k) => {
   const c = (v) => Math.min(255, Math.round(v * k));
   return (c((hex >> 16) & 255) << 16) | (c((hex >> 8) & 255) << 8) | c(hex & 255);
 };
+
+/**
+ * A piece of hedge: a prism with sloping sides (the top is narrower than the foot), dark at the foot and light on
+ * top, the height changing along the piece. Five faces and the two ends, ten triangles like a box.
+ */
+function buildHedge(b, part) {
+  const { axis, a, c, across, half, h0, h1, color } = part;
+  const topHalf = half * HEDGE_TOP_RATIO;
+  const foot = lighten(color, 0.78);
+  const crown = lighten(color, 1.22);
+  const at = (u, v, y) => (axis === 'x' ? [u, y, v] : [v, y, u]);
+  const side = (sign) => (axis === 'x' ? [0, 0, sign] : [sign, 0, 0]);
+  const lean = (sign) => {
+    const out = side(sign);
+    return [out[0], 0.6, out[2]];
+  };
+  const run = axis === 'x' ? [1, 0, 0] : [0, 0, 1];
+  for (const sign of [-1, 1]) {
+    b.quad(
+      at(a, across + sign * half, 0),
+      at(c, across + sign * half, 0),
+      at(c, across + sign * topHalf, h1),
+      at(a, across + sign * topHalf, h0),
+      [foot, foot, crown, crown],
+      lean(sign),
+    );
+  }
+  b.quad(
+    at(a, across - topHalf, h0),
+    at(c, across - topHalf, h1),
+    at(c, across + topHalf, h1),
+    at(a, across + topHalf, h0),
+    crown,
+    [0, 1, 0],
+  );
+  for (const [u, h, sign] of [
+    [a, h0, -1],
+    [c, h1, 1],
+  ]) {
+    b.quad(
+      at(u, across - half, 0),
+      at(u, across + half, 0),
+      at(u, across + topHalf, h),
+      at(u, across - topHalf, h),
+      [foot, foot, crown, crown],
+      run.map((v) => v * sign),
+    );
+  }
+}
 
 function buildGable(b, part) {
   const { x, z0, z1, y0, peak } = part;
@@ -1296,6 +1364,9 @@ export function partsGeometry(parts, level = 'low') {
         break;
       case 'patch':
         buildPatch(b, part);
+        break;
+      case 'hedge':
+        buildHedge(b, part);
         break;
       case 'gable':
         buildGable(b, part);

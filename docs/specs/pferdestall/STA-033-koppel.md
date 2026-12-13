@@ -192,42 +192,40 @@ Reine Optik, keine Regeln: `pasture-motion.js`, `herd.js` und `pastureObstacles(
 alle Maße stehen in `layout.js` (`PASTURE`), die Formen in `pasture-plan.js`, `pasture-details.js` und
 `outdoor-plan.js` (reine Pläne mit Tests).
 
-- Boden: ein Gitter aus versetzten Rasenflecken in vier Grüntönen (Vertexfarben, flach über dem
-  Boden, fester Startwert), dazu Erdflecken mit weichem Rand an den Türen, der Tränke, dem Unterstand
-  und dem Tor (`pastureWornSpots()`), ein dunkler Schattenfleck unter dem Baum. Kein neues Shader-Programm.
+- Boden: ein Gitter aus versetzten Rasenflecken in vier eng beieinander liegenden Grüntönen
+  (Vertexfarben, flach über dem Boden, fester Startwert). Die Farbe sitzt an den Ecken des Gitters
+  (Mittel der Töne der Zellen, die dort zusammenstoßen), darum gehen die Flecken ineinander über. Dazu
+  Erdflecken mit weichem Rand an den Türen, der Tränke, dem Unterstand und dem Tor
+  (`pastureWornSpots()`), ein dunkler Schattenfleck unter dem Baum. Kein neues Shader-Programm.
 - Zaun: Pfosten mit schräg abgeschnittener Kappe, abwechselnd zwei Holztöne an den Latten; im Nordzaun
-  ein Tor (zwei Pfosten, drei Bretter, Riegel). Der Nordzaun ist dafür in zwei Teilstücke geteilt.
-- Ausstattung: Heuraufe an der Ostseite des Unterstands und ein Leckstein auf einem Pfosten.
-- Rand: Hecken aus Kastenstücken (abwechselnd drei Grüntöne, helle Oberseite) hinter Nord- und
-  Ostzaun; ein Schattenbaum (Stamm und drei Kronen-Kugeln) am Ostzaun und vier Bäume am Rand; die
-  vorhandenen Hügel der Kulisse bleiben. Ein Baum der Wiese (Nr. 7) ist nach (−9; −17,5) gerückt,
-  weil er die Koppelecke vom Aussichtspunkt verdeckte.
+  ein gestrichenes (cremefarbenes) Tor mit breiten Brettern und einem langen Riegel mit großem Knauf.
+  Der Nordzaun ist dafür in zwei Teilstücke geteilt.
+- Ausstattung: Heuraufe und Leckstein in der Westhälfte des Unterstands.
+- Rand: Hecken als Prismen mit schrägen Flanken (Krone 55 % des Fußes, unten dunkel, oben hell, die
+  Höhe wechselt entlang des Stücks; zehn Dreiecke je Stück wie ein Kasten). Die Hecke im Norden steht
+  nah am Aussichtspunkt und ist darum niedrig (0,5 bis 0,7 m), die im Osten 0,85 bis 1,1 m. Ein
+  Schattenbaum (Stamm und drei Kronen-Kugeln) am Ostzaun und vier Bäume am Rand; die vorhandenen Hügel
+  der Kulisse bleiben. Ein Baum der Wiese (Nr. 7) ist nach (−9; −17,5) gerückt, weil er die
+  Koppelecke vom Aussichtspunkt verdeckte.
 - Büschel und Blumen (Gänseblümchen, Klee, Löwenzahn) sind ein eigenes Mesh `stable-pasture-details`
   mit demselben Material (ein Draw Call mehr, kein neues Programm). Es ist nur in der Koppelansicht
-  sichtbar (`setDetailsShown`), vom Hof aus aus (R44). Die Büschel liegen nur auf freiem Gras und
-  sind höchstens 0,3 m hoch, damit kein grasendes Pferd hindurchragt.
+  sichtbar (`setDetailsShown`), vom Hof aus aus (R44). Büschel stehen zu zweit (Haufen), haben vier
+  bis fünf Halme, die 0,35 m zur Seite reichen, sind aber höchstens 0,3 m hoch, damit kein grasendes
+  Pferd hindurchragt. Köpfe der Blumen: Radius 0,2 bis 0,22 m, gekippt zum Aussichtspunkt; das
+  Gänseblümchen hat fünf Blütenblätter (Stern, auf „Niedrig" und „Mittel" ein Fünfeck), der Löwenzahn
+  eine dichte Scheibe (sechs bis acht Ecken), je drei Blumen dicht beieinander. Die Größe im Bild
+  prüft `stable-camera.test.js`.
+- Zeichenreihenfolge: Die Koppel-Meshes haben `renderOrder` −1, sie werden vor dem Hof-Mesh und den
+  Pferden gezeichnet. Die Rasenflecken liegen über der Wiese des Hofs; zuerst gezeichnet verwirft der
+  Tiefentest die Wiese darunter, statt sie zweimal zu füllen (siehe Anhang, Bildrate).
 - Stufen: „Niedrig" weniger Seiten und Flecken, nur 2 Randbäume, Hecken als ein langes Stück;
-  „Mittel" Hecken in Stücken zu 5,5 m, 2 Randbäume; „Hoch" mehr Seiten, vier Randbäume und feinere Kronen (`DECOR_RULES`,
-  `DETAIL_RULES`, Stufen-Regeln in `outdoor-plan.js`). `STABLE_LIMITS` bleiben unverändert.
+  „Mittel" Hecken in Stücken zu 5,5 m, 2 Randbäume; „Hoch" mehr Seiten, vier Randbäume und feinere
+  Kronen (`DECOR_RULES`, `DETAIL_RULES`, Stufen-Regeln in `outdoor-plan.js`). `STABLE_LIMITS` bleiben
+  unverändert.
+- Abstände von Büscheln und Blumen zu Zaun, Wand, Sand, Tränke und Unterstand stehen in
+  `PASTURE.clearance`.
 - Sichtlinien: Tränke, Unterstand, Wälzplatz, Tor, Heuraufe und Leckstein sind vom Aussichtspunkt
   frei von Bäumen und Hecken (`stable-camera.test.js`, Raster 2 m und vier Ecken).
-
-### Messwerte (STA-033d)
-
-Wie im Anhang oben (Aussichtspunkt, 8 Pferde auf der Koppel, Node, falsche Leinwand).
-
-| Stufe | Dreiecke / Draw Calls ohne Decken (vorher, nachher) | mit Decken (vorher, nachher) | Koppel-Meshes (vorher, nachher) | Hof-Mesh (vorher, nachher) |
-| --- | --- | --- | --- | --- |
-| Niedrig | 36 083 / 29, 36 752 / 30 | 41 907 / 37, 42 576 / 38 | 937, 1 370 | 1 634, 1 870 |
-| Mittel | 39 454 / 33, 40 237 / 34 | 45 278 / 41, 46 061 / 42 | 1 019, 1 526 | 3 684, 3 960 |
-| Hoch | 118 546 / 34, 119 858 / 35 | 135 602 / 42, 136 914 / 43 | 1 123, 1 715 | 5 442, 6 162 |
-
-- Höchstwert des Führlaufs gegen `triangles`: Niedrig 43 444 von 43 500, Mittel 52 238 von 52 300,
-  Hoch 109 716 von 110 500 (vorher 42 991, 51 710). Der Abstand auf „Niedrig" und „Mittel" ist klein;
-  jedes weitere Dekor muss an anderer Stelle gespart werden.
-- Sicht vom Führweg (R44): 308 / 271 / 274 von 431 Bildern mit gezeichnetem Pferd der Koppel
-  (Niedrig / Mittel / Hoch), identisch zu vorher.
-- Schritt `pasture-8` im Browser, „Niedrig": 31 Draw Calls, 37 480 Dreiecke (vorher 30, 36 811).
 
 ## Tests
 
@@ -306,6 +304,40 @@ Aussichtspunkt, alle 8 Pferde auf der Koppel, ohne Verdeckung durch Culling.
   Kulisse, innerhalb ihres Rings (Radius 38 m).
 - Versuch Wälzen: 9 Schlüsselbilder, Gesamtdauer 10 s; die Winkel stehen in
   `dev/roll-trial-pose.js`.
+
+### STA-033d: Messwerte der Gestaltung
+
+Wie oben (Aussichtspunkt, 8 Pferde auf der Koppel, Node, falsche Leinwand), vorher gegen nachher.
+
+| Stufe | Dreiecke / Draw Calls ohne Decken (vorher, nachher) | mit Decken (vorher, nachher) | Koppel-Meshes (vorher, nachher) | Hof-Mesh (vorher, nachher) |
+| --- | --- | --- | --- | --- |
+| Niedrig | 36 083 / 29, 36 728 / 30 | 41 907 / 37, 42 552 / 38 | 937, 1 346 | 1 634, 1 870 |
+| Mittel | 39 454 / 33, 40 238 / 34 | 45 278 / 41, 46 062 / 42 | 1 019, 1 527 | 3 684, 3 960 |
+| Hoch | 118 546 / 34, 119 941 / 35 | 135 602 / 42, 136 997 / 43 | 1 123, 1 798 | 5 442, 6 162 |
+
+- Höchstwert des Führlaufs gegen `triangles`: Niedrig 43 444 von 43 500, Mittel 52 238 von 52 300,
+  Hoch 109 716 von 110 500 (vorher 42 991, 51 710). Der Abstand auf „Niedrig" und „Mittel" ist klein;
+  jedes weitere Dekor im Hof muss an anderer Stelle gespart werden. `pastureMeshTriangles` auf „Hoch":
+  1 798 von 1 800.
+- Sicht vom Führweg (R44): 308 / 271 / 274 von 431 Bildern mit gezeichnetem Pferd der Koppel
+  (Niedrig / Mittel / Hoch), identisch zu vorher (`stable-scene.test.js` hält diese Zahlen als Untergrenze).
+- Bildrate, Schritt `pasture-8` im Browser (Software-Renderer ohne GPU, 1 024 × 768, Entwicklungsserver,
+  je 6 Läufe mit frischer Seite, Mittel ± Streuung; die Werte sagen über das Tablet nichts, STA-034
+  entscheidet):
+
+  | Stand | Niedrig | Mittel |
+  | --- | --- | --- |
+  | vorher (Stand von `bfd7050`), zwei Messungen | 28,7 ± 0,9 und 28,0 ± 1,0 fps | 17,9 ± 0,5 und 16,5 ± 0,9 fps |
+  | erste Fassung von STA-033d | 25,6 ± 1,2 fps | 16,3 ± 0,4 fps |
+  | mit `renderOrder` −1, zwei Messungen | 29,5 ± 0,5 und 27,2 ± 1,2 fps | 18,1 ± 0,5 und 17,8 ± 0,6 fps |
+
+  Der Rückgang der ersten Fassung (etwa 10 %) war echt und kein Rauschen. Dreiecke (+2 %) und ein Draw
+  Call erklären ihn nicht; die Ursache war Überzeichnung: Die Rasenflecken decken die ganze Koppel und
+  liegen über der Wiese des Hof-Meshes, das zuerst gezeichnet wurde, so dass jedes Pixel der Koppel
+  zweimal gefüllt wurde. Wurden die Koppel-Meshes zuerst gezeichnet (`renderOrder` −1), fiel der Wert
+  wieder auf den Stand davor. Einzeln ausgeschaltet (Hecken, Bäume, Gras, Erde, Tor) war keine Gruppe
+  allein messbar (Streuung etwa ± 1,5 fps).
+- Schritt `pasture-8`, „Niedrig": 31 Draw Calls, 37 456 Dreiecke (vorher 30, 36 811).
 
 ### STA-033c: Messwerte des Verhaltens
 

@@ -34,6 +34,7 @@ import {
 import { boxVolume, rayThroughPixel } from './pick-math.js';
 import { REVEAL_KEY, buildPartGeometries, hayShape, waterShape } from './props.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
+import { PASTURE_RENDER_ORDER } from './pasture-mesh.js';
 import { STABLE_LIGHTS, TRANSITION_S, createStableScene } from './stable-scene.js';
 
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -4171,6 +4172,9 @@ describe('the pasture in the scene (STA-033a)', () => {
     return stable.play(kind, 6, { appearance });
   };
 
+  // frames of the led round (431 outdoors) with a horse of the pasture in the picture that was drawn, measured
+  // before STA-033d (docs/specs/pferdestall/STA-033-koppel.md, appendix)
+  const DRAWN_BASELINE = { low: 308, medium: 271, high: 274 };
   it.each(QUALITY_LEVELS)(
     'has horses of the pasture in the picture on the led round in the yard on %s (rule 44)',
     (level) => {
@@ -4191,6 +4195,9 @@ describe('the pasture in the scene (STA-033a)', () => {
       expect(frames).toBeGreaterThan(100);
       expect(seen.withHorse / frames).toBeGreaterThan(0.3);
       expect(seen.withDrawnHorse / frames).toBeGreaterThan(0.3);
+      // STA-033d must not take horses out of the picture: at least as many frames with a drawn horse of the
+      // pasture as before it
+      expect(seen.withDrawnHorse).toBeGreaterThanOrEqual(DRAWN_BASELINE[level]);
       run1.cancel();
       stable.dispose();
     },
@@ -4382,31 +4389,37 @@ describe('the pasture in the scene (STA-033a)', () => {
       stable.dispose();
     });
 
-    it('is not hit by a tap: no tree, gate, hay rack, salt lick or hedge is a target in the pasture view', () => {
+    it('gives no hit for any filter on the tree, gate, hay rack, salt lick or hedges (AC 9)', () => {
       const stable = make();
       stable.setRoster(roster(ALL));
       stable.setPastureView(true, { immediate: true });
       stable.update(0.1, new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900));
-      const tree = PASTURE.tree;
-      const rack = PASTURE.rack;
-      const lick = PASTURE.lick;
-      const gate = PASTURE.gate;
-      const targets = [
-        { x: tree.trunk.x, y: 1.5, z: tree.trunk.z },
-        { x: tree.crown[0].x, y: tree.crown[0].y, z: tree.crown[0].z },
-        { x: (gate.x0 + gate.x1) / 2, y: 0.7, z: PASTURE.area.z0 },
-        { x: (rack.x0 + rack.x1) / 2, y: rack.y1, z: (rack.z0 + rack.z1) / 2 },
-        { x: lick.x, y: lick.holder + 0.1, z: lick.z },
-        { x: 10, y: 0.7, z: PASTURE.surround.north.z0 + 0.5 },
-        { x: PASTURE.surround.east.x0 + 0.5, y: 0.7, z: -20 },
+      const { tree, rack, lick, gate, surround } = PASTURE;
+      const aims = [
+        [tree.trunk.x, 1.5, tree.trunk.z],
+        [tree.crown[0].x, tree.crown[0].y, tree.crown[0].z],
+        [(gate.x0 + gate.x1) / 2, 0.7, PASTURE.area.z0],
+        [(rack.x0 + rack.x1) / 2, rack.y1, (rack.z0 + rack.z1) / 2],
+        [lick.x, lick.holder + 0.1, lick.z],
+        [10, 0.7, surround.north.z0 + 0.5],
+        [surround.east.x0 + 0.5, 0.7, -20],
       ];
-      for (const to of targets) {
-        const from = stable.rayAt(640, 400).origin;
-        const d = { x: to.x - from.x, y: to.y - from.y, z: to.z - from.z };
-        const len = Math.hypot(d.x, d.y, d.z);
-        const ray = { origin: from, direction: { x: d.x / len, y: d.y / len, z: d.z / len } };
-        for (const filter of PICK_FILTERS) expect(stable.pick(ray, filter), filter).toBeNull();
+      // straight down from above, as the feed stand test does: a hit would show here
+      for (const [ax, ay, az] of aims) {
+        const ray = { origin: { x: ax, y: ay + 3, z: az }, direction: { x: 0, y: -1, z: 0 } };
+        expect(stable.pick(ray, 'box'), `box at ${ax}, ${az}`).toBeNull();
+        for (const filter of PICK_FILTERS) {
+          expect(stable.pick(ray, filter, { box: 1 }), `${filter} at ${ax}, ${az}`).toBeNull();
+        }
       }
+      stable.dispose();
+    });
+
+    it('draws the pasture meshes before the rest, so that the grass patches do not cost overdraw', () => {
+      const stable = make();
+      expect(mesh(stable, 'stable-pasture').renderOrder).toBe(PASTURE_RENDER_ORDER);
+      expect(mesh(stable, 'stable-pasture-details').renderOrder).toBe(PASTURE_RENDER_ORDER);
+      expect(PASTURE_RENDER_ORDER).toBeLessThan(mesh(stable, 'stable-outdoor').renderOrder);
       stable.dispose();
     });
   });

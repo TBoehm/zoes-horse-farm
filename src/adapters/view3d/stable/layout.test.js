@@ -781,6 +781,22 @@ describe('the furnishing of the pasture (STA-033d, rule 42)', () => {
     expect(PASTURE.tufts.maxHeight).toBeLessThanOrEqual(0.3);
   });
 
+  it('keeps the hedge near the viewpoint (north) lower than the one in the east, and both below a horse', () => {
+    const { north, east } = PASTURE.surround.hedgeHeight;
+    expect(north[1]).toBeLessThanOrEqual(0.75);
+    expect(north[1]).toBeLessThan(east[0]);
+    expect(east[1]).toBeLessThanOrEqual(1.2);
+    for (const [lo, hi] of [north, east]) expect(hi).toBeGreaterThan(lo);
+  });
+
+  it('has the clearances that tufts and flowers keep (m), all positive and below a metre', () => {
+    for (const key of ['fence', 'wall', 'roll', 'trough', 'shelter']) {
+      expect(PASTURE.clearance[key], key).toBeGreaterThan(0);
+      expect(PASTURE.clearance[key], key).toBeLessThan(1);
+    }
+    expect(Object.isFrozen(PASTURE.clearance)).toBe(true);
+  });
+
   it('has the hedges behind the north and the east fence with gaps between the spans, inside the backdrop', () => {
     const s = PASTURE.surround;
     expect(s.north.z0 + s.hedgeThick).toBeLessThan(a.z0 - 1);

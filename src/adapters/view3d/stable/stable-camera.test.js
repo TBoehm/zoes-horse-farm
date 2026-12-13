@@ -39,6 +39,7 @@ import { createStableHorses, rosterTargets } from './stable-horses.js';
 import { hitTriangles } from '../../../../tests/support/ray-cast.js';
 import { outdoorParts, partsGeometry } from './outdoor-plan.js';
 import { pastureParts } from './pasture-plan.js';
+import { FLOWER_KINDS, flowerGroups, tuftSpots } from './pasture-details.js';
 
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
 const SIZES = ['horse', 'pony'];
@@ -957,6 +958,30 @@ describe('the pasture view and the furnishing (STA-033d)', () => {
           expect(free(mesh, pose, p), `${rect.width}x${rect.height} ${JSON.stringify(p)}`).toBe(
             true,
           );
+      }
+    },
+  );
+
+  // the tufts and the flowers have to read from the viewpoint on every level, not as specks
+  it.each(LEVELS)(
+    'shows the flowers and the tufts at a size that reads (CSS px) on %s',
+    (level) => {
+      for (const rect of [FULL_VIEW, WHOLE(1024, 768)]) {
+        const pose = pastureShot(STABLE_LAYOUT, rect);
+        const span = (x, y, z, half) => {
+          const p = projectToView(pose, { x: x - half, y, z }, rect);
+          const q = projectToView(pose, { x: x + half, y, z }, rect);
+          return Math.hypot(p.x - q.x, p.y - q.y);
+        };
+        const median = (list) => [...list].sort((m, n) => m - n)[list.length >> 1];
+        const flowers = flowerGroups(level).flatMap((g) => {
+          const r = FLOWER_KINDS.find((k) => k.name === g.kind).radius;
+          return g.flowers.map((f) => span(f.x, f.lift, f.z, r));
+        });
+        const tufts = tuftSpots(level).map((t) => span(t.x, 0, t.z, 0.35));
+        expect(median(flowers), `${rect.width} flowers`).toBeGreaterThanOrEqual(9);
+        expect(Math.min(...flowers), `${rect.width} flowers`).toBeGreaterThanOrEqual(4);
+        expect(median(tufts), `${rect.width} tufts`).toBeGreaterThanOrEqual(15);
       }
     },
   );
