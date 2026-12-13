@@ -143,6 +143,28 @@ Rückenlage, Seitenlage beim Zurückrollen, Hund-Sitz, Aufstehen).
   `pasture-roll`. Das Ergebnis für STA-033c: das Ticket kann aus dem Entwurf (`draft`) und wird mit
   Aufwand M geplant; die Pose-Tabelle des Versuchs ist der Ausgangspunkt.
 
+## Verhalten der Herde (STA-033c)
+
+- `domain/stable/herd.js` (rein, Zufall injiziert) wählt, was ein freies Pferd als Nächstes tut (Gewicht =
+  Anteil / (mittlere Dauer × Größe der Gruppe)), plant das Wälzen nach dem Hinauskommen, die Nachfolge
+  beim Wälzen und das Spiel (selten, kurz, Abstand). `pasture-motion.js` setzt die Wahl in Wege um; alle
+  Spielwerte stehen in `TUNING.stable.herd`.
+- Dösen: Das Unterstand-Dach ist Sperrkreis; gedöst wird am Südrand des Unterstands
+  (`dozeShelterGapM`) oder dort, wo das Pferd steht. Wälzen: Das Pferd geht (im Tempo des Rufens) zum
+  Wälzplatz, ein Wälzer zur Zeit; liegende Pferde brauchen `lyingGapExtraM` mehr Abstand. Fellpflege:
+  das führende Pferd geht zu einem Standplatz (`groomStageM`), nähert sich auf einer geraden Bahn
+  (0,6 m/s), steht entgegengesetzt Kopf an Schulter; nach 10 bis 30 s geht ein Pferd allein
+  ≥ 5,2 m weg (das andere bleibt stehen). Spielen: gerade Bahnen in Trab oder Galopp mit höchstens
+  einmaligem Bremsen und einem kleinen Bocksprung (`hop`, `y`).
+- Prüf-Seite: Schritt `pasture-roll` nur über `step=pasture-roll` (nicht in der Tour): wie `pasture-8`,
+  das Pferd in Box 3 wälzt sich zwei Sekunden nach dem Start (`rollAtS` des Eintrags in
+  `setPastureHorses`); `data-state.scene.pasture.horses[].lying` und `.activity` zeigen es.
+- Haltungen: `dev/lying.html` (nicht ausgeliefert) zeigt die Liege-Haltungen in mehreren Ansichten;
+  die Tabelle der Schlüsselbilder steht in `horse/lying-pose.js` (Ausgangspunkt war
+  `dev/roll-trial-pose.js`). Bekannte Grenzen der Haltung: Beim Wechsel Knien → Brustlage heben sich
+  Hufe vorübergehend bis etwa 0,14 m und der Körper bis etwa 0,3 m vom Boden; Haare tauchen bis etwa
+  3 cm ein; kein neues Material, kein neues Shader-Programm.
+
 ## Tests
 
 - `layout.test.js` (Koppel, Türen, Führweg), `pasture-plan.test.js`, `props.test.js` (Tönung der
@@ -151,6 +173,13 @@ Rückenlage, Seitenlage beim Zurückrollen, Hund-Sitz, Aufstehen).
   Toleranz), `pasture-horses.test.js` (Halfter, Sattel, Decke, Pony), `stable-lod.test.js`,
   `stable-budget.test.js`, `stable-camera.test.js`, `tuning.test.js`,
   `check-stable-docs.test.js`, `render-harness*.test.js`, `test-hooks.test.js`.
+- STA-033c: `herd.test.js` (Anteile ±0,05 über 200 Seeds, Wälzen, Nachfolge, Fellpflege, Spiel, einzelnes Pferd),
+  `pasture-motion.test.js` (Verhalten über 12 Seeds mit je 900 s, Abstände, Zaun, Tränke, Unterstand),
+  `pasture-horses.test.js` (Haltungen, Höhe, Gangart), `horse/lying-pose.test.js` (Zeitlinie, Boden-Kontakt an
+  echter Geometrie für Pferd und Pony), `horse/care-doze.test.js` (Dösen, Fellpflege), `stable-budget.test.js`
+  (keine neuen Programme, Grenzen beim Wälzen), `render-harness*.test.js` (Schritt `pasture-roll`), Tests der
+  Stall-Tipps und Texte.
+- Smoke `stable-pasture-herd.spec.js` (nur für das echte Bild des liegenden Pferdes; Handy `@variant`).
 - Smoke `stable-pasture-scene.spec.js` (nur für das echte Bild): Schritt `pasture-8` auf „Niedrig" und
   „Mittel" in den Grenzen, Pferde der Koppel im Bild vom Führweg. Ein Unit-Test kann das echte Bild
   nicht zeigen (Gras, Zaun und Pferde im Canvas, keine Löcher zur Löschfarbe).
@@ -208,3 +237,20 @@ Aussichtspunkt, alle 8 Pferde auf der Koppel, ohne Verdeckung durch Culling.
   Kulisse, innerhalb ihres Rings (Radius 38 m).
 - Versuch Wälzen: 9 Schlüsselbilder, Gesamtdauer 10 s; die Winkel stehen in
   `dev/roll-trial-pose.js`.
+
+### STA-033c: Messwerte des Verhaltens
+
+- Bewegung in Node (`createHerd`, 8 Pferde mit gemischten Größen, 30 Seeds mit je 1 800 s, gezählt über
+  alle Pferde und alle Schritte zu 0,1 s): grasen 60,0 %, gehen 20,5 %, umsehen 7,1 %, dösen 7,0 %, drehen
+  3,8 %, Fellpflege 0,9 %, wälzen 0,4 %, trinken 0,3 %, spielen 0,1 %; die Entscheidung allein hält die
+  Anteile auf ±0,05 (`herd.test.js`), in der Bewegung sind seltene Verhaltensweisen kürzer, weil Platz und
+  Abstände sie begrenzen. Ereignisse (Beginn eines Verhaltens, 15 h Stall-Zeit): dösen 387, Fellpflege 182,
+  wälzen 85, spielen 67 (Pferd-Beginne, bei Spiel zählt jedes Pferd), trinken 123.
+- Über 80 Seeds mit je 1 800 s bei Schritt 0,1 s, 0,05 s und 1/30 s: kein Verletzen von Zaun, Tränke,
+  Unterstand oder Mindestabstand (0,5 m; ausgenommen die zwei Pferde einer Fellpflege).
+- Budget (`stable-budget.test.js`, alle drei Stufen, 8 Pferde, 300 s Stall-Zeit mit Wälzen, Dösen,
+  Fellpflege und Spiel): Dreiecke und Draw Calls bleiben unter den Grenzen der Koppel, die Menge der
+  Programme und Materialien der Pferde bleibt unverändert; `STABLE_LIMITS` ist nicht geändert.
+- Schritt `pasture-roll` im Browser (Software-Renderer ohne GPU, 1 024 × 768, Smoke
+  `stable-pasture-herd.spec.js`), „Mittel": 34 Draw Calls, 40 182 Dreiecke, Speicher-Schätzung 50,56 MB
+  (Reitplatz 65,46 MB), etwa 22 Bilder/s mit einem liegenden Pferd; die Bildrate am Tablet misst STA-034.

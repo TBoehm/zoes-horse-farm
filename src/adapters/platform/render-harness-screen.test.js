@@ -376,6 +376,26 @@ describe('the fixed cameras and the yard (STA-028)', () => {
   }, 60_000);
 });
 
+describe('the rolling step (STA-033c)', () => {
+  it('lets the horse of box 3 lie down and get up again, with the others standing out on the pasture', async () => {
+    const el = await openHarness({ level: 'low', step: 'pasture-roll' });
+    const { state } = await arrive(el, 'pasture-roll');
+    expect(state.scene.pasture.horses).toHaveLength(8);
+    expect(state.scene.pasture.horses.filter((h) => h.lying)).toEqual([]);
+    const seen = new Set();
+    const lyingBoxes = new Set();
+    for (let i = 0; i < 40 * 90 && !lyingBoxes.size; i += 1) {
+      engine.step(1, 0.025);
+      for (const h of engine.stable.debugState().pasture.horses) {
+        seen.add(h.activity);
+        if (h.lying) lyingBoxes.add(h.box);
+      }
+    }
+    expect(seen.has('roll')).toBe(true);
+    expect([...lyingBoxes]).toEqual([3]);
+  }, 120000);
+});
+
 describe('the pasture step (STA-033a)', () => {
   it.each(['low', 'medium', 'high'])(
     'puts all eight horses on the pasture, in view, within the budget on %s',

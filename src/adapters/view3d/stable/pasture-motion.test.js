@@ -1,7 +1,7 @@
 // The movement of the horses on the pasture (STA-033a, rule 45): they graze most of the time, look up,
 // walk a few steps and drink; they never walk into each other, the trough or the shelter, and stay
 // inside the fence. Many random seeds, one fixed tolerance.
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { TUNING } from '../../../domain/sim/tuning.js';
 import { GRAZING, insideArea } from '../horse/grazing-logic.js';
 import { createRng } from '../textures.js';
@@ -161,6 +161,8 @@ describe('the herd', () => {
         expect(bodyRectGap(a, shelter), `seed ${seed} horse ${n} shelter`).toBeGreaterThan(0);
         expect(bodyRectGap(a, trough), `seed ${seed} horse ${n} trough`).toBeGreaterThan(0);
         for (let m = n + 1; m < herd.agents.length; m += 1) {
+          // the two horses of a groom touch each other, no one else does (STA-033c)
+          if (a.groomMate === herd.agents[m] || herd.agents[m].groomMate === a) continue;
           expect(
             bodyGap(a, herd.agents[m]),
             `seed ${seed} horses ${n} and ${m}`,
@@ -205,7 +207,7 @@ describe('the herd', () => {
     }
     const sum = Object.values(total).reduce((a, b) => a + b, 0);
     expect(total.graze / sum).toBeGreaterThanOrEqual(P.grazeShareMin);
-    expect([...all].sort()).toEqual(['drink', 'graze', 'look', 'turn', 'walk']);
+    expect([...all]).toEqual(expect.arrayContaining(['drink', 'graze', 'look', 'turn', 'walk']));
     // one place: one horse drinks at a time
     expect([...spots]).toEqual([0]);
     expect(drinkers).toBe(1);
@@ -317,7 +319,7 @@ describe('the horses at the paddock doors (STA-033b, rules 42 and 43)', () => {
   it('gives back the place at the trough when a horse is called', () => {
     const herd = createHerd({ count: 2, rng: createRng(3) });
     // a horse on its way to the trough is called: the other one may take the place
-    for (let i = 0; i < 4000 && !herd.agents.some((a) => a.task); i += 1) herd.step(0.1);
+    for (let i = 0; i < 12000 && !herd.agents.some((a) => a.task); i += 1) herd.step(0.1);
     const drinker = herd.agents.find((a) => a.task);
     expect(drinker).toBeTruthy();
     herd.call(drinker, DOOR);
@@ -331,5 +333,219 @@ describe('the horses at the paddock doors (STA-033b, rules 42 and 43)', () => {
     herd.jump(agent, DOOR);
     expect([agent.x, agent.z, agent.speed]).toEqual([DOOR.x, DOOR.z, 0]);
     expect(herd.called(agent)).toBe(true);
+  });
+});
+
+describe('the behaviours of the herd (STA-033c, rule 45)', () => {
+  const H = TUNING.stable.herd;
+  const HERD_SEEDS = 12;
+  const HERD_SECONDS = 900;
+  const trough = pastureObstacles().find((o) => o.name === 'trough');
+  const shelter = pastureObstacles().find((o) => o.name === 'shelter');
+  const stat = {
+    kinds: new Set(),
+    time: {},
+    violations: [],
+    plays: [], // { startS, endS, longestS }
+    groomTimes: [],
+    lyingFrames: 0,
+    bucks: 0,
+    gaits: new Set(),
+    dozeAtShelter: 0,
+    dozePhases: 0,
+  };
+
+  /** Runs the herd and calls `onStep(herd, nowS)` after every step. */
+  function simulate(seed, { count = 8, sizes = SIZES, seconds = HERD_SECONDS, onStep } = {}) {
+    const herd = createHerd({ count, rng: createRng(seed), sizes });
+    for (let i = 0; i < seconds / DT; i += 1) {
+      herd.step(DT);
+      onStep?.(herd, (i + 1) * DT);
+    }
+    return herd;
+  }
+
+  beforeAll(() => {
+    for (let seed = 1; seed <= HERD_SEEDS; seed += 1) {
+      let play = null;
+      const groomSince = new Map();
+      simulate(seed, {
+        onStep(herd, nowS) {
+          herd.agents.forEach((a, n) => {
+            stat.kinds.add(a.activity);
+            stat.time[a.activity] = (stat.time[a.activity] ?? 0) + DT;
+            stat.gaits.add(a.gait);
+            if (a.lying) stat.lyingFrames += 1;
+            if (a.hop) stat.bucks += 1;
+            if (a.doze) {
+              stat.dozePhases += 1;
+              if (a.z > PASTURE.shelter.z1 && Math.abs(a.x - 24.6) < 4) stat.dozeAtShelter += 1;
+            }
+            const where = `seed ${seed} t ${nowS.toFixed(1)} horse ${n} ${a.activity}`;
+            if (!insideArea(herd.area, a.x, a.z, GRAZING.bodyRadius - 0.01)) {
+              stat.violations.push(`${where} fence`);
+            }
+            if (bodyRectGap(a, shelter) <= 0) stat.violations.push(`${where} shelter`);
+            if (bodyRectGap(a, trough) <= 0) stat.violations.push(`${where} trough`);
+            for (let m = n + 1; m < herd.agents.length; m += 1) {
+              const b = herd.agents[m];
+              // the two horses of a groom touch each other, no one else does
+              if (a.groomMate === b || b.groomMate === a) continue;
+              if (bodyGap(a, b) < P.minGapM - 1e-6) stat.violations.push(`${where} and ${m}`);
+            }
+            // a groom is 10 to 30 s
+            if (a.groomSide !== 0 && !groomSince.has(a)) groomSince.set(a, nowS);
+            if (a.groomSide === 0 && groomSince.has(a)) {
+              stat.groomTimes.push(nowS - groomSince.get(a));
+              groomSince.delete(a);
+            }
+          });
+          const playing = herd.agents.some((a) => a.activity === 'play');
+          if (playing && !play) play = { seed, startS: nowS, endS: nowS };
+          if (playing) play.endS = nowS;
+          if (!playing && play) {
+            stat.plays.push(play);
+            play = null;
+          }
+        },
+      });
+    }
+  }, 300_000);
+
+  it('shows every behaviour, and grazing stays the most (rule 45: at least half of the time)', () => {
+    for (const kind of ['graze', 'look', 'walk', 'doze', 'roll', 'groom']) {
+      expect(stat.kinds.has(kind), kind).toBe(true);
+    }
+    const sum = Object.values(stat.time).reduce((a, b) => a + b, 0);
+    expect(stat.time.graze / sum).toBeGreaterThanOrEqual(P.grazeShareMin);
+  });
+
+  it('keeps every horse inside the fence and away from the trough, the shelter and the others (no touching but the groom)', () => {
+    expect(stat.violations.slice(0, 5)).toEqual([]);
+  });
+
+  it('grooms for 10 to 30 s, and the groomed pair is the only pair that touches', () => {
+    expect(stat.groomTimes.length).toBeGreaterThan(0);
+    for (const s of stat.groomTimes) {
+      expect(s).toBeGreaterThanOrEqual(H.durationS.groom[0] - 0.5);
+      expect(s).toBeLessThanOrEqual(H.durationS.groom[1] + 0.5);
+    }
+  });
+
+  it('plays for at most 10 s, with at least 2 minutes between two plays on the whole pasture, bucking once', () => {
+    expect(stat.plays.length).toBeGreaterThanOrEqual(2);
+    expect(stat.bucks).toBeGreaterThan(0);
+    expect(stat.gaits.has('trot') || stat.gaits.has('canter')).toBe(true);
+    for (const play of stat.plays) {
+      expect(play.endS - play.startS).toBeLessThanOrEqual(H.playMaxS + DT);
+    }
+    for (let i = 1; i < stat.plays.length; i += 1) {
+      const prev = stat.plays[i - 1];
+      const next = stat.plays[i];
+      if (next.seed !== prev.seed) continue;
+      expect(next.startS - prev.endS).toBeGreaterThanOrEqual(H.playGapS - 1);
+    }
+  });
+
+  it('lies, dozes and trots or canters with the state that the horse model needs', () => {
+    expect(stat.lyingFrames).toBeGreaterThan(0);
+    expect(stat.dozePhases).toBeGreaterThan(0);
+    for (const gait of stat.gaits) expect(['halt', 'walk', 'trot', 'canter']).toContain(gait);
+  });
+
+  it('never has two horses lying at the same time (one sand)', () => {
+    for (let seed = 1; seed <= 3; seed += 1) {
+      simulate(seed, {
+        seconds: 600,
+        onStep: (herd) => {
+          expect(herd.agents.filter((a) => a.lying).length).toBeLessThanOrEqual(1);
+        },
+      });
+    }
+  }, 60_000);
+
+  it('rolls within the first minute with a plan, on the sand, and lies down there', () => {
+    let planned = 0;
+    let rolledInTime = 0;
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const herd = createHerd({ count: 0, rng: createRng(seed) });
+      const door = { x: 1.75, z: -6.0, heading: Math.PI };
+      const a = herd.addAt(door, 'horse', { x: 1.75, z: -9 });
+      if (a.rollAtS === null) continue;
+      planned += 1;
+      let lay = null;
+      for (let i = 0; i < 600 && lay === null; i += 1) {
+        herd.step(DT);
+        if (a.lying) lay = { x: a.x, z: a.z, t: (i + 1) * DT };
+      }
+      expect(lay, `seed ${seed}`).not.toBe(null);
+      if (lay.t <= 60) rolledInTime += 1;
+      expect(Math.hypot(lay.x - PASTURE.roll.x, lay.z - PASTURE.roll.z)).toBeLessThanOrEqual(
+        PASTURE.roll.radius,
+      );
+    }
+    expect(planned).toBeGreaterThan(8);
+    expect(rolledInTime / planned).toBeGreaterThanOrEqual(0.9);
+  }, 60_000);
+
+  it('does everything but the groom with one horse alone, a pony too', () => {
+    const kinds = new Set();
+    const violations = [];
+    for (let seed = 1; seed <= 12; seed += 1) {
+      for (const size of ['horse', 'pony']) {
+        simulate(seed, {
+          count: 1,
+          sizes: [size],
+          seconds: 1500,
+          onStep(herd) {
+            const [a] = herd.agents;
+            kinds.add(a.activity);
+            if (!insideArea(herd.area, a.x, a.z, GRAZING.bodyRadius - 0.01))
+              violations.push('fence');
+            if (bodyRectGap(a, trough) <= 0 || bodyRectGap(a, shelter) <= 0)
+              violations.push('prop');
+          },
+        });
+      }
+    }
+    expect(violations).toEqual([]);
+    expect(kinds.has('groom')).toBe(false);
+    for (const kind of ['graze', 'look', 'walk', 'doze', 'roll', 'play']) {
+      expect(kinds.has(kind), kind).toBe(true);
+    }
+  }, 120_000);
+
+  it('lets go of what a behaviour holds when the horse is called, jumped or removed', () => {
+    const found = { roll: false, groom: false };
+    for (let seed = 1; seed <= 30 && !(found.roll && found.groom); seed += 1) {
+      const herd = createHerd({ count: 4, rng: createRng(seed), sizes: SIZES });
+      for (let i = 0; i < 6000; i += 1) {
+        herd.step(DT);
+        const roller = herd.agents.find((a) => a.lying);
+        const groomer = herd.agents.find((a) => a.groomSide !== 0);
+        if (roller && !found.roll) {
+          herd.call(roller, { x: 14, z: -5 });
+          expect(roller.lying).toBe(null);
+          expect(roller.activity).not.toBe('roll');
+          found.roll = true;
+        }
+        if (groomer && !found.groom) {
+          const mate = groomer.groomMate;
+          herd.remove(groomer);
+          expect(mate.groomSide).toBe(0);
+          expect(mate.groomMate).toBe(null);
+          found.groom = true;
+        }
+        if (found.roll && found.groom) break;
+      }
+    }
+    expect(found).toEqual({ roll: true, groom: true });
+  }, 120_000);
+
+  it('does not change anything that a horse needs (the herd has no access to the game state)', () => {
+    const herd = simulate(1, { seconds: 30 });
+    expect(Object.keys(herd).sort()).toEqual(
+      ['add', 'addAt', 'agents', 'area', 'call', 'called', 'jump', 'remove', 'step'].sort(),
+    );
   });
 });

@@ -331,6 +331,64 @@ export const TUNING = {
       // sooner than `minS` after the last change; when nobody can go, the next try comes after `retryS`
       autoMove: { meanS: 60, minS: 15, retryS: 6 },
     },
+    // the behaviour of the herd on the pasture (R45, STA-033c): who does what next, for how long. `shares` is
+    // the share of the time that each behaviour takes (they add up to 1; grazing at least half); the horses
+    // choose the next behaviour by chance with weights that make the shares come out (herd.js). `durationS`
+    // are the ranges of the behaviours that the herd times itself (the rest is the walk of the horse).
+    herd: {
+      shares: {
+        graze: 0.59,
+        walk: 0.11,
+        look: 0.1,
+        drink: 0.02,
+        doze: 0.1,
+        roll: 0.02,
+        groom: 0.05,
+        play: 0.01,
+      },
+      durationS: { doze: [40, 120], groom: [10, 30], play: [5, 10], roll: [14, 20] },
+      // a horse that comes onto the pasture rolls soon with this chance, `rollAfterTurnOutS` seconds after it
+      // came out (always within `rollWindowS`); when a horse rolls, another one follows at the same place
+      // with chance `rollFollow`, `rollFollowDelayS` seconds after the first one has got up
+      rollAfterTurnOut: 0.5,
+      rollAfterTurnOutS: [4, 25],
+      rollWindowS: 60,
+      rollFollow: 0.4,
+      rollFollowDelayS: [1.5, 6],
+      // play is short and rare: at most `playMaxS` long, `playGapS` apart on the whole pasture; a horse plays
+      // alone with chance `playAloneChance`, else with one or two others; `canterChance` of the plays
+      // are a canter (else a trot)
+      playMaxS: 10,
+      playGapS: 120,
+      playAloneChance: 0.3,
+      playPartnersMax: 2,
+      canterChance: 0.4,
+      // the pace of a play: trot and canter speed (m/s), how fast it speeds up and slows down (m/s²), how fast it
+      // turns at the trot and at the canter (rad/s); a horse bucks once in a play, a little jump that lasts `buckS`
+      trotMps: 3,
+      canterMps: 5.2,
+      runAccelMps2: 1.6,
+      runTurnRadS: [1, 0.65],
+      buckS: 0.9,
+      // where a resting horse likes to stand: this far (m) in front of the open south side of the shelter
+      dozeShelterGapM: 2.6,
+      // a horse that lies keeps this much more room (m) between its body and the others; the way in front of the
+      // groom place from which the second horse walks up, and the ways (m, the longest first) on which it walks away
+      // again (the partner stands, so it must go at least 5 m for the bodies to be 0.5 m apart); a play runs this far (m) from the
+      // fence; the height of the buck (m); the slowest peak speed (m/s) of a play that is cut short
+      lyingGapExtraM: 0.6,
+      groomStageM: 3.5,
+      groomAwayM: [6.4, 5.8, 5.2],
+      playInsetM: 2.6,
+      playBuckM: 0.25,
+      playMinPeakMps: 2.2,
+      // the pair that grooms each other: the second horse stands `groomLateralM` beside the first, its
+      // withers `groomAlongM` ahead of the withers of the first (the heads reach the withers of the other)
+      groomLateralM: 0.78,
+      groomAlongM: 0.9,
+      // the doze: the chance that a horse goes to rest beside the shelter (else where it stands)
+      dozeAtShelterChance: 0.5,
+    },
     // the wait between putting on the second piece and the start of the lead (s) (R39: about 1)
     leadStartDelayS: 1,
     // a tap into the picture skips the lead only this long after its start (s) (R39: about 1)

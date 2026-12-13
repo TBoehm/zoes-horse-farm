@@ -63,11 +63,11 @@ die Mini-Spec.
       mindestens 200 Zufalls-Seeds und je 30 Minuten simulierte Stall-Zeit mit 8 Pferden weicht
       der gemessene Anteil jeder Verhaltensweise um höchstens 0,05 vom Spielwert ab (Regel 45;
       Nachweis: Tests `herd.js` mit festen Seeds).
-      Beleg: offen (Umsetzung).
+      Beleg: `herd.test.js` ("each behaviour takes its share within 0.05, over 200 seeds of 30 minutes with 8 horses", "every behaviour shows up in every seed"); `tuning.test.js` (Grasen ≥ 0,5, Anteile der Schlüssel); `pasture-motion.test.js` ("the behaviours of the herd": alle Verhaltensweisen erscheinen, Grasen ≥ 0,5 über 12 Seeds).
 - [ ] Dösen zeigt Kopf und Hals tief, ein entlastetes Hinterbein auf der Hufspitze, Ohren seitlich,
       Augen halb geschlossen; kein Huf im Boden (Regel 45; Nachweis: Posen-Tests, Smoke
       stable-pasture-herd).
-      Beleg: offen (Umsetzung).
+      Beleg: `horse/care-doze.test.js` (Kopf und Hals tief, Lid halb zu, Ohren, entlastetes Hinterbein, Pony), `pasture-horses.test.js` (Dösen wird an das Pferd gegeben), `pasture-motion.test.js` (Dösen am Unterstand); das echte Bild des Dösens prüft kein Smoke (Unit-Tests an echter Geometrie genügen).
 - [ ] Wälzen: Das Pferd legt sich hin, wälzt sich auf den Rücken und zurück, steht mit den
       Vorderbeinen zuerst auf und schüttelt sich; kein Teil des Körpers geht durch den Boden; ein
       Pferd, das auf die Koppel kommt, wälzt sich in den ersten 60 Sekunden mit der Häufigkeit
@@ -75,41 +75,68 @@ die Mini-Spec.
       Pferd an derselben Stelle mit der Häufigkeit `herd.rollFollow` (Richtwert 0,4), beides über
       mindestens 200 Seeds auf ±0,05 genau (Regel 45; Nachweis: Tests `herd.js`, Posen-Tests,
       Smoke stable-pasture-herd, Prüf-Seite `pasture-roll`).
-      Beleg: offen (Umsetzung).
+      Beleg: `herd.test.js` (Chance `rollAfterTurnOut` und `rollFollow` über 2000 Seeds, Nachfolge nur mit freiem Pferd), `pasture-motion.test.js` (Wälzen in den ersten 60 s über 40 Seeds, Nachfolge, ein Wälzer zur Zeit), `horse/lying-pose.test.js` (Zeitlinie Hinlegen, Rücken, Aufstehen, Schütteln; Boden-Kontakt an echter Geometrie, Pferd und Pony), Prüf-Seite `pasture-roll` (`render-harness*.test.js`), Smoke `stable-pasture-herd.spec.js` (liegendes Pferd im echten Bild).
 - [ ] Gegenseitige Fellpflege gibt es nur mit mindestens zwei Pferden auf der Koppel; die beiden
       stehen Kopf an Schulter in entgegengesetzter Richtung und knabbern am Mähnenkamm, 10 bis 30
       Sekunden (Spielwerte), ohne sich zu durchdringen (Regel 45; Nachweis: Tests `herd.js`,
       `pasture-motion`, Smoke stable-pasture-herd).
-      Beleg: offen (Umsetzung).
+      Beleg: `herd.test.js` ("is only with two horses at least and a free partner", "lasts between the values of the tuning"), `pasture-motion.test.js` (Fellpflege 10 bis 30 s, nur das Paar berührt sich, nur mit zwei Pferden; einzelnes Pferd ohne Fellpflege), `horse/care-doze.test.js` (Hals zur Seite des Partners), `pasture-horses.test.js` (Fellpflege-Haltung). Ein Smoke dafür entfällt: ein Unit-Test deckt die Wirkung vollständig ab.
 - [ ] Spielen und Rennen: zwei oder mehr Pferde (oder eines allein) traben oder galoppieren kurz
       und machen einen kleinen Bocksprung; jedes Spiel dauert höchstens 10 Sekunden, und zwischen
       zwei Spielen auf der ganzen Koppel liegen mindestens 2 Minuten Stall-Zeit (Spielwerte
       `herd.playMaxS`, `herd.playGapS`; in jedem von mindestens 200 Seeds eingehalten) (Regel 45;
       Nachweis: Tests `herd.js`).
-      Beleg: offen (Umsetzung).
+      Beleg: `herd.test.js` ("lasts at most playMaxS and starts at least playGapS after the last one on the whole pasture, in 200 seeds", Partner, Warten), `pasture-motion.test.js` (Spiel höchstens 10 s, Abstand ≥ 119 s, Bocksprung), `pasture-horses.test.js` (Trab, Galopp, Bocksprung am Pferd).
 - [ ] Mit nur einem Pferd auf der Koppel gibt es alles außer gegenseitiger Fellpflege (Grenzfälle;
       Nachweis: Tests `herd.js`).
-      Beleg: offen (Umsetzung).
+      Beleg: `herd.test.js` ("does everything but the groom, and has all the shares of the others without it"), `pasture-motion.test.js` (ein einzelnes Pferd und Pony über 12 Seeds mit je 1 500 s: alles außer Fellpflege).
 - [ ] Pferde berühren sich nur bei der Fellpflege, gehen nie ineinander, durch Zaun, Tränke oder
       Unterstand, bleiben auf der Koppel, auch beim Rennen und Wälzen; es gibt kein Drohen,
       Beißen, Treten oder Verjagen (Regel 45, Nicht-Ziele; Nachweis: Tests `pasture-motion` über
       viele Seeds, `herd.js` kennt diese Verhaltensweisen nicht).
-      Beleg: offen (Umsetzung).
+      Beleg: `pasture-motion.test.js` (12 Seeds mit je 900 s: kein Verletzen von Zaun, Tränke, Unterstand und Abstand außer beim Paar der Fellpflege; Rufen und Entfernen lösen Wälzen und Fellpflege), `herd.test.js` ("knows no threat, bite, kick or chase, and never changes the inputs").
 - [ ] Das Verhalten ändert nichts am Spielstand (keine Bedürfnisse, kein Schmutz durch Wälzen);
       Pferd und Pony verhalten sich gleich und passen in ihren Haltungen zu ihrer Größe (Regeln 12,
       45; Nachweis: Tests `herd.js`, Posen-Tests für Pony).
-      Beleg: offen (Umsetzung).
+      Beleg: `herd.test.js` ("does not change the state of the game: the module imports nothing but the tuning", "is the same for a horse and a pony"), `horse/lying-pose.test.js` und `horse/care-doze.test.js` (Pony), `pasture-motion.test.js` (Pony und Pferd).
 - [ ] Alle Verhaltensweisen sind auf jeder Grafikstufe zu sehen; mit 8 Pferden auf der Koppel
       bleibt das Bild in den Grenzen der Mini-Spec, der Speicher ≤ Reitplatz, und die Prüf-Seite
       zeigt die Bildrate in `pasture-8` und `pasture-roll` (Regeln 9, 45; Nachweis: Tests
       `stable-lod`, `stable-budget`, Smoke stable-harness).
-      Beleg: offen (Umsetzung).
+      Beleg: `stable-budget.test.js` ("keeps programs, triangles and draw calls while the horses roll, doze, groom and play" auf drei Stufen, keine neuen Programme), `stable-lod.test.js` (unverändert, nie `calm`), Prüf-Seite `pasture-8` und `pasture-roll` (`render-harness*.test.js`, Bildrate in `data-state.metrics`), Smoke `stable-pasture-herd.spec.js`; Speicher ≤ Reitplatz im Smoke.
 - [ ] Ein Stall-Tipp erklärt das Wälzen: „Pferde wälzen sich gern, wenn sie sich wohlfühlen", in
       Deutsch und Englisch (Regel 37; Nachweis: Tests der Stall-Tipps und der Texte).
-      Beleg: offen (Umsetzung).
+      Beleg: `help-content.test.js` (Text in Deutsch und Englisch, beide Eingabearten), `stable-help.test.js`, `help-panel.test.js` (Zeile `rolling`).
 - [ ] Spielwerte (Anteile, Dauern, Häufigkeiten, Abstände) stehen nur in `TUNING.stable.herd`; `herd.js` ist rein
       und bekommt den Zufall injiziert (CLAUDE.md; Nachweis: Lint, Tuning-Test).
-      Beleg: offen (Umsetzung).
+      Beleg: `tuning.test.js` (Schlüssel und Werte von `TUNING.stable.herd`), `herd.test.js` (reines Modul, nur der Tuning-Import, Zufall als Parameter); Lint (`no-restricted-imports`).
+
+## Entscheidungen der Umsetzung 2026-12-13
+- Dösen „gern im Unterstand": Das Dach des Unterstands ist ein Sperrkreis, auf dem kein Pferd stehen
+  darf; gedöst wird deshalb an der Südseite (`dozeShelterGapM`) oder dort, wo das Pferd steht.
+- Anteile: `herd.js` hält die Anteile auf ±0,05 (Test über 200 Seeds); in der Bewegung sind seltene
+  Verhaltensweisen (Spiel, Fellpflege, Wälzen) kürzer als der Spielwert, weil Platz und Abstand sie
+  begrenzen. Die gemessenen Zahlen stehen im Anhang der Mini-Spec.
+- Wälzen nach dem Hinauskommen wird einmal geplant (`planTurnOut`, 4 bis 25 s) und unterbricht Grasen,
+  Umsehen, Gehen und den Weg zur Tränke; ein Wälzer zur Zeit, ein folgendes Pferd über Aufträge mit
+  Verzögerung (30 s gültig). Liegende Pferde brauchen `lyingGapExtraM` mehr Abstand.
+- Fellpflege: das führende Pferd geht zu einem Standplatz, nähert sich auf gerader Bahn, das Paar steht
+  entgegengesetzt; zum Ende geht nur ein Pferd weg (mindestens 5,2 m), notfalls wartet das Paar bis zu
+  600 s auf eine freie Bahn statt nebeneinander zu enden.
+- Spiel: gerade Bahnen in Trab oder Galopp, höchstens einmaliges Bremsen, ein Bocksprung (`hop`, `y`).
+- `grazing-logic.js` bleibt unverändert (der Reitplatz-Paddock nutzt es); alles Neue liegt in
+  `pasture-motion.js` und `horse/`.
+- Bestehende Tests wurden angepasst, nicht gelockert: Abstandsprüfung nimmt das Paar der Fellpflege aus,
+  die Menge der Verhaltensweisen ist nun `arrayContaining`, Suchschleifen sind länger. Keine Grenze,
+  kein Budget und keine Toleranz wurden geändert (`STABLE_LIMITS` unverändert).
+- Prüf-Seite: `pasture-roll` über `step=`, Eintrag `rollAtS` für `setPastureHorses` (nur für die Seite).
+- Smoke nur für das liegende Pferd im echten Bild; Dösen, Fellpflege und Spiel sind durch Unit-Tests an
+  echter Geometrie und an der Bewegung vollständig belegt.
+
+## Offene Punkte (Umsetzung)
+- Haltung beim Hinlegen: Hufe schweben und der Körper hebt sich kurz vom Boden, Haare tauchen
+  leicht ein (Zahlen im Anhang der Mini-Spec); die Optik beurteilt Zoe am Gerät.
+- Bildrate am Tablet: STA-034.
 
 ## Entscheidung Koordinator 2026-12-12 (Empfehlung übernommen, vom User jederzeit änderbar)
 - Kein Streit, keine sichtbare Rangordnung; Spiel kurz und selten (Recherche: viel Spiel bei

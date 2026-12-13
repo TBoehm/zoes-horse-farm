@@ -67,7 +67,10 @@ export function harnessRequested(search = SEARCH()) {
 /** The kind of concentrate feed the test page picks at the trough (all kinds have the same effect). */
 const HARNESS_PORTION = 'muesli';
 // STA-033a: `pasture-8` is the pasture view with all eight horses out (the memory estimate counts them)
-const OUTSIDE_STEPS = /^((leadyard|leadgate|feedstand)-[1-8]|pasture-8)$/;
+const OUTSIDE_STEPS = /^((leadyard|leadgate|feedstand)-[1-8]|pasture-8|pasture-roll)$/;
+// STA-033c: `pasture-roll` is the same view, the horse of box `ROLL_BOX` rolls `ROLL_AT_S` seconds after the start
+const ROLL_BOX = 3;
+const ROLL_AT_S = 2;
 const validStartStep = (name) =>
   HARNESS_STEPS.includes(name) || OUTSIDE_STEPS.test(name ?? '') ? name : null;
 
@@ -221,6 +224,17 @@ export function stepPlan(step) {
   }
   if (step === 'pasture-8') {
     return { box: 8, mode: 'aisle', saddle: null, run: null, roster: null, pasture: true };
+  }
+  if (step === 'pasture-roll') {
+    return {
+      box: 8,
+      mode: 'aisle',
+      saddle: null,
+      run: null,
+      roster: null,
+      pasture: true,
+      roll: ROLL_BOX,
+    };
   }
   const more = /^(drywalk|wash|dry|free|movein|roster|leadyard|leadgate|feedstand)-([1-8])$/.exec(
     step ?? '',
@@ -705,6 +719,7 @@ export function createStableHarnessScreen(ctx) {
               marking: entry.horse.marking,
             },
             blanket: Boolean(entry.horse.blanket),
+            rollAtS: plan.roll === entry.box ? ROLL_AT_S : null,
           })),
       );
       stable.setPastureView(true, { viewRect: wholeRect(), immediate: first });

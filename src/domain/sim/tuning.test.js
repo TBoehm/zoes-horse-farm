@@ -59,7 +59,7 @@ describe('tuning values the other layers read', () => {
 describe('stable values (STA-001)', () => {
   const stable = TUNING.stable;
 
-  it('has exactly the thirteen keys', () => {
+  it('has exactly the fourteen keys', () => {
     expect(Object.keys(stable).sort()).toEqual(
       [
         'aftercareDurationS',
@@ -67,6 +67,7 @@ describe('stable values (STA-001)', () => {
         'dryWalkDurationS',
         'extrasLimit',
         'feedWalk',
+        'herd',
         'leadSkipLockS',
         'leadStartDelayS',
         'minRidingTimeS',
@@ -142,6 +143,55 @@ describe('stable values (STA-001)', () => {
     expect(p.stallS).toBeGreaterThan(0);
     expect(p.arriveM).toBeGreaterThan(0.05);
     expect(p.arriveM).toBeLessThan(0.5);
+  });
+
+  // STA-033c (R45): the behaviour of the herd
+  it('the herd shares add up to one, grazing takes at least half and every behaviour has a share', () => {
+    const { shares, durationS } = stable.herd;
+    expect(Object.keys(shares).sort()).toEqual(
+      ['doze', 'drink', 'graze', 'groom', 'look', 'play', 'roll', 'walk'].sort(),
+    );
+    const sum = Object.values(shares).reduce((a, b) => a + b, 0);
+    expect(sum).toBeCloseTo(1, 9);
+    expect(shares.graze).toBeGreaterThanOrEqual(0.5);
+    for (const [kind, share] of Object.entries(shares)) {
+      expect(share, kind).toBeGreaterThan(0);
+    }
+    for (const range of Object.values(durationS)) {
+      expect(range).toHaveLength(2);
+      expect(range[0]).toBeGreaterThan(0);
+      expect(range[1]).toBeGreaterThanOrEqual(range[0]);
+    }
+  });
+
+  it('the groom lasts 10 to 30 seconds and a play at most 10 seconds, at least 2 minutes apart (R45)', () => {
+    const h = stable.herd;
+    expect(h.durationS.groom[0]).toBeGreaterThanOrEqual(10);
+    expect(h.durationS.groom[1]).toBeLessThanOrEqual(30);
+    expect(h.playMaxS).toBeLessThanOrEqual(10);
+    expect(h.durationS.play[1]).toBeLessThanOrEqual(h.playMaxS);
+    expect(h.playGapS).toBeGreaterThanOrEqual(120);
+  });
+
+  it('the chances of the herd are chances, the roll after the turn out falls into the first minute', () => {
+    const h = stable.herd;
+    for (const key of [
+      'rollAfterTurnOut',
+      'rollFollow',
+      'playAloneChance',
+      'canterChance',
+      'dozeAtShelterChance',
+    ]) {
+      expect(h[key], key).toBeGreaterThanOrEqual(0);
+      expect(h[key], key).toBeLessThanOrEqual(1);
+    }
+    expect(h.rollAfterTurnOut).toBe(0.5);
+    expect(h.rollFollow).toBe(0.4);
+    expect(h.rollAfterTurnOutS[1]).toBeLessThan(h.rollWindowS);
+    expect(h.rollWindowS).toBe(60);
+    expect(Number.isInteger(h.playPartnersMax)).toBe(true);
+    expect(h.groomLateralM).toBeGreaterThan(0);
+    expect(h.groomAlongM).toBeGreaterThan(0);
   });
 
   // STA-033b (R43): the way through the paddock door and the beat of the changes by themselves

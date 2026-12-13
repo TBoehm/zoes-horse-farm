@@ -4,7 +4,7 @@
 // constants (like GRAZE and SHINE in the horse), not game values (those stay in domain/sim).
 //
 //   const c = createCareMotion({ size: 'pony', rng, goal });   // goal(name) → the 4 angles of a pose
-//   setCareWant(c, { head: 'manger', eating: true, hoof: 'hoofFL' });   // only the given fields
+//   setCareWant(c, { head: 'manger', eating: true, hoof: 'hoofFL', doze: true, groom: 1 });   // only the given fields
 //   startReaction(c, 'nudge');                                        // → duration in s (0 = unknown)
 //   const out = stepCareMotion(c, dt);                                // the pose of this frame
 //
@@ -15,6 +15,7 @@
 //   jaw, jawSide        opening and sideways grinding of the lower jaw (rad)
 //   flare               nostrils 0..1 (snort)
 //   engage              0..1 how far the horse is from standing: the idle sway fades with it
+//   lid                 0..1 how far the eyelids stay closed (the doze: half shut), above the blink
 //   leg { index, lift, y, flex, past }       the raised leg (index -1: none), lift 0..1
 //
 // Stance: the head turns now and then, the ears play. Pointing (head 'manger' | 'trough' |
@@ -23,6 +24,10 @@
 // forward. Eating: now and then a round to the hay (down, bites, chewing, back). Hoof: one leg is
 // raised, held and put down; another one is raised only after the first stands again. Reactions: seven
 // short movements with explicit envelopes in time (value and slope 0 at the start and at the end).
+// Doze (STA-033c, R45): head and neck low, the ears to the side, the eyes half shut, one hind leg rested on
+// the tip of its hoof (it only touches the ground, `leg.y` stays at the height of the sole). Groom
+// (STA-033c): the neck turned to the side (+1: the left, the partner stands on the left), the head low at
+// the withers of the partner, the lips nibble (the jaw of chewing).
 import { createSpring, stepSpring } from '../../../shared/spring.js';
 import { clamp, lerp, smoothstep } from './math.js';
 import { profileFor } from './profile.js';
@@ -72,6 +77,13 @@ const EAT = Object.freeze({
 // are large enough to show at the scale of the close view
 const CHEW = Object.freeze({ rate: 1.4, open: 0.06, side: 0.07, nod: 0.05 });
 const HOOF = Object.freeze({ up: 0.7, down: 0.6, front: 0.35, hind: 0.3 });
+// the rested hind leg of the doze: the hoof stays on the ground and only tips onto its toe (the fetlock flexes,
+// the leg is slightly bent; `y` is below the height at which the toe would leave the ground)
+const REST_LEG = Object.freeze({ y: 0.045, flex: 0.35, past: 0.7 });
+// the posture of the doze (the four angles of a pose: neck pitch (+ lowers), neck yaw, head pitch, head yaw) and
+// the closure of the eyelids; the posture of the groom (the yaw is turned by the side)
+const DOZE = Object.freeze({ posture: [0.85, 0, 0.2, 0], lid: 0.55 });
+const GROOM = Object.freeze({ posture: [0.4, 0.62, 0.1, 0.35], lid: 0.2 });
 
 const rand = (rng, [a, b]) => a + (b - a) * rng();
 const bump = (t, a, b, rise, fall) => smoothstep(a, a + rise, t) * (1 - smoothstep(b - fall, b, t));
@@ -85,7 +97,10 @@ export function createCareMotion({ size = 'horse', rng, goal }) {
     goal,
     rng,
     t: 0,
-    want: { head: null, eating: false, leg: -1 },
+    want: { head: null, eating: false, leg: -1, doze: false, groom: 0 },
+    // the hind leg that the doze rests (decided once per horse)
+    restLeg: 2 + Math.floor(rng() * 2),
+    lid: createSpring(0),
     dof: [0, 1, 2, 3].map(() => createSpring(0)),
     // the ears start in the quiet pose that the calm horse has (index.js)
     ear: [EAR_REST.x, 0, 0, EAR_REST.x, -0.15 * Math.sin(1), 0].map((x) => createSpring(x)),
@@ -122,14 +137,20 @@ export function createCareMotion({ size = 'horse', rng, goal }) {
       jawSide: 0,
       flare: 0,
       engage: 0,
+      lid: 0,
       leg: { index: -1, lift: 0, y: 0, flex: 0, past: 0 },
     },
   };
   return c;
 }
 
-/** Takes the given fields only: `head` (a target or null), `eating` (bool), `hoof` ('hoofFL' … or null). */
+/**
+ * Takes the given fields only: `head` (a target or null), `eating` (bool), `hoof` ('hoofFL' … or null),
+ * `doze` (bool), `groom` (0: no, 1: the partner stands on the left, −1: on the right).
+ */
 export function setCareWant(c, care = {}) {
+  if (care.doze !== undefined) c.want.doze = care.doze === true;
+  if (care.groom !== undefined) c.want.groom = care.groom === 1 ? 1 : care.groom === -1 ? -1 : 0;
   if (care.head !== undefined) c.want.head = HEAD_TARGETS.includes(care.head) ? care.head : null;
   if (care.eating !== undefined) c.want.eating = care.eating === true;
   if (care.hoof !== undefined)
@@ -181,7 +202,12 @@ export function startEatRound(c, seconds) {
 function basePosture(c, dt, into) {
   into.fill(0);
   const head = c.want.head;
-  if (head === 'manger') copy(into, c.goal('mangerLook'));
+  if (c.want.groom !== 0) {
+    copy(into, GROOM.posture);
+    into[1] *= c.want.groom;
+    into[3] *= c.want.groom;
+  } else if (c.want.doze) copy(into, DOZE.posture);
+  else if (head === 'manger') copy(into, c.goal('mangerLook'));
   else if (head === 'trough') copy(into, c.goal('troughLook'));
   else if (head === 'camera') copy(into, c.goal('camera'));
   else stand(c, dt, into);
@@ -296,12 +322,17 @@ function eatRound(c, dt) {
 }
 
 const isChewing = (c) =>
-  c.round.phase === 'bite' || c.round.phase === 'chew' || c.round.phase === 'up';
+  c.round.phase === 'bite' ||
+  c.round.phase === 'chew' ||
+  c.round.phase === 'up' ||
+  c.want.groom !== 0;
 
-/** The raised leg (see the header). */
+/** The raised leg (see the header); without a leg that is raised, the hind leg that the doze rests. */
 function stepHoof(c, dt) {
   const h = c.hoof;
-  const want = c.want.leg;
+  const raised = c.want.leg;
+  const resting = raised < 0 && c.want.doze;
+  const want = raised >= 0 ? raised : resting ? c.restLeg : -1;
   if (h.leg < 0 && want >= 0) {
     h.leg = want;
     h.u = 0;
@@ -321,6 +352,14 @@ function stepHoof(c, dt) {
   leg.lift = lift;
   const front = h.leg < 2;
   const k = lift * c.legScale;
+  // a rested leg only tips onto its toe; it is the leg that the doze chose, and only while the doze lasts
+  const rested = h.leg === c.restLeg && raised < 0 && (resting || h.u > 0);
+  if (rested) {
+    leg.y = k * REST_LEG.y;
+    leg.flex = lift * REST_LEG.flex;
+    leg.past = lift * REST_LEG.past;
+    return;
+  }
   leg.y = k * (front ? HOOF.front : HOOF.hind);
   leg.flex = lift * (front ? 1.7 : 1.2);
   leg.past = lift * (front ? 0.9 : 0.6);
@@ -490,7 +529,14 @@ export function stepCareMotion(c, dt) {
   // a reaction are mixed in on top
   const ears = c.earsTarget;
   standEars(c, dt, ears);
-  if (c.want.head !== null) {
+  if (c.want.doze && c.want.groom === 0) {
+    // the ears hang to the side (the left tip to +X, the right one to −X)
+    for (let i = 0; i < 2; i++) {
+      ears[i * 3] = EAR_RELAXED.x;
+      ears[i * 3 + 1] = 0;
+      ears[i * 3 + 2] = (i === 0 ? -1 : 1) * EAR_RELAXED.z;
+    }
+  } else if (c.want.head !== null) {
     for (let i = 0; i < 2; i++) {
       ears[i * 3] = EAR_ATTENTIVE.x;
       ears[i * 3 + 1] = EAR_ATTENTIVE.y;
@@ -504,6 +550,10 @@ export function stepCareMotion(c, dt) {
     // outwards: the left ear (+X) turns its tip to +X (z < 0), the right one to −X
     out.ear[i * 3 + 2] = mix(c.ear[i * 3 + 2].x, (i === 0 ? -1 : 1) * EAR_RELAXED.z, acc.relaxed);
   }
+  // the eyes: half shut while the horse dozes, a little when it grooms (the blink goes on above it)
+  const lidWant = c.want.groom !== 0 ? GROOM.lid : c.want.doze ? DOZE.lid : 0;
+  stepSpring(c.lid, lidWant, EAR_OMEGA / 2, 1, dt);
+  out.lid = clamp(c.lid.x, 0, 1);
   out.jaw = jawOpen;
   out.jawSide = jawSide;
   out.flare = acc.flare;

@@ -513,6 +513,25 @@ describe('the step of the walk to the feeding place (STA-032b)', () => {
   });
 });
 
+describe('the rolling step (STA-033c)', () => {
+  it('is the pasture view with one horse that rolls soon, not part of the tour, and can be asked for', () => {
+    expect(stepPlan('pasture-roll')).toEqual({
+      box: 8,
+      mode: 'aisle',
+      saddle: null,
+      run: null,
+      roster: null,
+      pasture: true,
+      roll: 3,
+    });
+    expect(HARNESS_STEPS).not.toContain('pasture-roll');
+    expect(harnessSearch('?testhooks&harness=stable&step=pasture-roll').startStep).toBe(
+      'pasture-roll',
+    );
+    expect(harnessSearch('?testhooks&harness=stable&step=pasture-rolls').startStep).toBeNull();
+  });
+});
+
 describe('the pasture step (STA-033a)', () => {
   it('shows the pasture with all eight horses out, is not part of the tour and can be asked for', () => {
     expect(stepPlan('pasture-8')).toEqual({

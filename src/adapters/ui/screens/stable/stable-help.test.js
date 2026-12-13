@@ -111,6 +111,7 @@ describe('stable help: the view of the tips', () => {
       'feedStand',
       'pasture',
       'bringIn',
+      'rolling',
     ]);
   });
 

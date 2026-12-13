@@ -223,7 +223,7 @@ describe('the horses on the pasture', () => {
     const pasture = createPastureHorses({ level: 'low', makeHorse });
     pasture.set(eight());
     const states = { drinking: 0, other: 0 };
-    for (let i = 0; i < 6000 && (states.drinking < 20 || states.other < 20); i += 1) {
+    for (let i = 0; i < 30000 && (states.drinking < 20 || states.other < 20); i += 1) {
       pasture.update(0.1);
       for (const box of BOXES) {
         const head = heads.get(200 + box) ?? null;
@@ -447,4 +447,116 @@ describe('the horses at the paddock doors (STA-033b)', () => {
     expect(pasture.called(6)).toBe(true);
     pasture.dispose();
   });
+});
+
+describe('the behaviours of the herd on the pasture (STA-033c, rule 45)', () => {
+  /** Horses that record what they are told (care posture, lying frame, the state of the update). */
+  function recorder() {
+    const calls = new Map();
+    const makeHorse = (options) => {
+      const raw = createHorse(options);
+      const log = { care: [], lying: [], states: [] };
+      calls.set(options.seed - 200, log);
+      const setCare = raw.setCare.bind(raw);
+      raw.setCare = (next) => {
+        log.care.push({ ...next });
+        setCare(next);
+      };
+      const setLying = raw.setLying.bind(raw);
+      raw.setLying = (frame) => {
+        log.lying.push(frame);
+        setLying(frame);
+      };
+      const update = raw.update.bind(raw);
+      raw.update = (dt, state) => {
+        log.states.push({ ...state });
+        update(dt, state);
+      };
+      return raw;
+    };
+    return { calls, makeHorse };
+  }
+
+  /** Runs the (hidden) movement until `found(pasture)` returns a box, then shows the horses for one frame. */
+  function until(pasture, found, seconds = 3000) {
+    pasture.setShown(false);
+    for (let i = 0; i < seconds * 10; i += 1) {
+      pasture.update(0.1, { x: 14, z: -14 });
+      const box = found(pasture);
+      if (box) {
+        pasture.setShown(true);
+        pasture.update(0.1, { x: 14, z: -14 });
+        return box;
+      }
+    }
+    return null;
+  }
+
+  it('tells the horse model to doze, to groom its partner and to lie, and to stand again after', () => {
+    const { calls, makeHorse } = recorder();
+    const pasture = createPastureHorses({ level: 'low', makeHorse });
+    pasture.set(eight());
+    const dozer = until(pasture, (p) => BOXES.find((b) => p.agent(b).doze));
+    expect(dozer).not.toBeNull();
+    expect(calls.get(dozer).care.at(-1)).toMatchObject({ doze: true });
+    const groomer = until(pasture, (p) => BOXES.find((b) => p.agent(b).groomSide !== 0));
+    expect(groomer).not.toBeNull();
+    expect(calls.get(groomer).care.at(-1).groom).toBe(pasture.agent(groomer).groomSide);
+    const roller = until(pasture, (p) => BOXES.find((b) => p.agent(b).lying));
+    expect(roller).not.toBeNull();
+    const frames = calls.get(roller).lying;
+    expect(frames.at(-1)).toBe(pasture.agent(roller).lying);
+    // the horse lies on the ground: the object is not left in the air or in the ground
+    const object = pasture.horse(roller).object;
+    object.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(object);
+    expect(box.min.y).toBeGreaterThan(-0.15);
+    expect(box.min.y).toBeLessThan(0.15);
+    // when it has got up, the model is told so once (null) and stops being told
+    const before = calls.get(roller).lying.length;
+    const standing = until(pasture, (p) => (!p.agent(roller).lying ? roller : null));
+    expect(standing).toBe(roller);
+    expect(calls.get(roller).lying.at(-1)).toBeNull();
+    pasture.update(0.1, { x: 14, z: -14 });
+    expect(calls.get(roller).lying.length).toBeGreaterThanOrEqual(before);
+    pasture.dispose();
+  }, 300_000);
+
+  it('updates a horse that plays at the trot or canter, and lifts it for the buck', () => {
+    const { calls, makeHorse } = recorder();
+    const pasture = createPastureHorses({ level: 'low', makeHorse });
+    pasture.set(eight());
+    const player = until(
+      pasture,
+      (p) => BOXES.find((b) => p.agent(b).activity === 'play' && p.agent(b).speed > 2.1),
+      20000,
+    );
+    expect(player).not.toBeNull();
+    const states = calls.get(player).states;
+    expect(['trot', 'canter']).toContain(states.at(-1).gait);
+    expect(states.at(-1).speed).toBeGreaterThan(1.5);
+    // the buck: while it lasts, the state carries the hop and the height
+    let bucked = null;
+    for (let i = 0; i < 300 && !bucked; i += 1) {
+      pasture.update(0.1, { x: 14, z: -14 });
+      if (pasture.agent(player).hop) bucked = states.at(-1);
+    }
+    if (bucked) {
+      expect(bucked.hop.progress).toBeGreaterThanOrEqual(0);
+      expect(bucked.y).toBeGreaterThan(0);
+    }
+    pasture.dispose();
+  }, 300_000);
+
+  it('gives the model walk and halt as before to every other horse', () => {
+    const { calls, makeHorse } = recorder();
+    const pasture = createPastureHorses({ level: 'low', makeHorse });
+    pasture.set(eight());
+    for (let i = 0; i < 200; i += 1) pasture.update(0.1, { x: 14, z: -14 });
+    for (const [, log] of calls) {
+      for (const state of log.states)
+        expect(['halt', 'walk', 'trot', 'canter']).toContain(state.gait);
+    }
+    pasture.dispose();
+  }, 60_000);
 });

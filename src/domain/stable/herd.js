@@ -1,0 +1,137 @@
+// The behaviour of the herd on the pasture (stable concept R45, STA-033c): what a horse does next, with whom,
+// and for how long. Pure: no three.js, no DOM, no clock; the randomness is injected and nothing in the
+// inputs is changed. Every value is a game value of TUNING.stable.herd (and TUNING.stable.pasture for the
+// pace of grazing, looking, walking and drinking). The behaviour changes nothing in the game state; the
+// herd knows no threat, bite, kick or chase (R45: no fight, no visible rank).
+//
+//   BEHAVIOURS                               'graze' | 'look' | 'walk' | 'drink' | 'doze' | 'roll' | 'groom' | 'play'
+//   nextActivity({ horse, others, recent }, rng) → { kind, durationS, partners }
+//        horse   { id, sinceTurnOutS, rollAtS, rolled }  (rollAtS from planTurnOut, null: no roll planned)
+//        others  [{ id, kind, free }]  the other horses on the pasture; `free`: it may be asked to join
+//        recent  { nowS, lastPlayEndS }  the stable time and the end of the last play on the whole pasture
+//        `durationS` is the nominal time of the behaviour (the walk to a place is the horse's own);
+//        `partners` are the ids of the free horses that join a groom or a play
+//   planTurnOut(rng) → { rollAtS }           whether a horse that comes out rolls soon, and when (s after it came out)
+//   rollDue(horse) → boolean                 the planned roll is due
+//   followAfterRoll({ others }, rng) → { id, delayS } | null   whether a second horse follows a roll at the same place
+//   meanDurationS(kind)                      the mean nominal time of a behaviour
+//
+// The next behaviour is drawn with the weights  share / (mean duration × horses that take part), which makes
+// the shares of the time come out as the tuning says (the tests measure them over many seeds). A groom needs a
+// free partner, a play needs the gap since the last play of the pasture, and no other play running.
+import { TUNING } from '../sim/tuning.js';
+
+const H = TUNING.stable.herd;
+const P = TUNING.stable.pasture;
+
+export const BEHAVIOURS = Object.freeze([
+  'graze',
+  'look',
+  'walk',
+  'drink',
+  'doze',
+  'roll',
+  'groom',
+  'play',
+]);
+
+const mean = ([a, b]) => (a + b) / 2;
+const between = (rng, [a, b]) => a + (b - a) * rng();
+
+/** The nominal range (s) of each behaviour: what the herd times itself, and what the walk takes at its pace. */
+const RANGE = Object.freeze({
+  graze: P.grazeS,
+  look: P.lookS,
+  walk: [P.stepM[0] / P.walkSpeedMps, P.stepM[1] / P.walkSpeedMps],
+  drink: P.drinkS,
+  doze: H.durationS.doze,
+  roll: H.durationS.roll,
+  groom: H.durationS.groom,
+  play: [H.durationS.play[0], Math.min(H.durationS.play[1], H.playMaxS)],
+});
+
+/** The mean nominal time of a behaviour (s). */
+export function meanDurationS(kind) {
+  return mean(RANGE[kind]);
+}
+
+/** The mean number of horses in one groom, play or roll (the weights divide by it: partners spend the time too). */
+function clusterSize(kind) {
+  if (kind === 'groom') return 2;
+  if (kind === 'roll') return 1 + H.rollFollow;
+  if (kind === 'play') {
+    // alone with `playAloneChance`, else with one or two others (at most playPartnersMax)
+    const max = Math.max(1, H.playPartnersMax);
+    return 1 + (1 - H.playAloneChance) * ((1 + max) / 2);
+  }
+  return 1;
+}
+
+const WEIGHT = Object.freeze(
+  Object.fromEntries(
+    BEHAVIOURS.map((kind) => [kind, H.shares[kind] / (meanDurationS(kind) * clusterSize(kind))]),
+  ),
+);
+
+/** Whether the roll that was planned for a horse that came out is due and not done yet. */
+export function rollDue({ sinceTurnOutS, rollAtS, rolled }) {
+  return rollAtS !== null && rollAtS !== undefined && !rolled && sinceTurnOutS >= rollAtS;
+}
+
+/** A horse that comes onto the pasture rolls soon with the chance `rollAfterTurnOut`: `rollAtS` or null. */
+export function planTurnOut(rng) {
+  if (rng() >= H.rollAfterTurnOut) return { rollAtS: null };
+  return { rollAtS: Math.min(between(rng, H.rollAfterTurnOutS), H.rollWindowS - 1) };
+}
+
+/** Picks `count` distinct entries of `list` by chance. */
+function pick(list, count, rng) {
+  const rest = [...list];
+  const out = [];
+  while (out.length < count && rest.length > 0) {
+    out.push(rest.splice(Math.min(rest.length - 1, Math.floor(rng() * rest.length)), 1)[0]);
+  }
+  return out;
+}
+
+/** After a roll: with the chance `rollFollow` one of the free horses follows at the same place, after a delay. */
+export function followAfterRoll({ others }, rng) {
+  const free = others.filter((o) => o.free);
+  if (free.length === 0 || rng() >= H.rollFollow) return null;
+  const [other] = pick(free, 1, rng);
+  return { id: other.id, delayS: between(rng, H.rollFollowDelayS) };
+}
+
+/** The behaviour that follows, see the header. */
+export function nextActivity({ horse, others, recent }, rng) {
+  if (rollDue(horse)) {
+    return { kind: 'roll', durationS: between(rng, RANGE.roll), partners: [] };
+  }
+  const free = others.filter((o) => o.free);
+  const playBlocked =
+    others.some((o) => o.kind === 'play') || recent.nowS - recent.lastPlayEndS < H.playGapS;
+  let total = 0;
+  const weights = BEHAVIOURS.map((kind) => {
+    let w = WEIGHT[kind];
+    if (kind === 'groom' && free.length === 0) w = 0;
+    if (kind === 'play' && playBlocked) w = 0;
+    total += w;
+    return w;
+  });
+  let r = rng() * total;
+  let kind = BEHAVIOURS[0];
+  for (const [i, w] of weights.entries()) {
+    if (w <= 0) continue;
+    kind = BEHAVIOURS[i];
+    r -= w;
+    if (r < 0) break;
+  }
+  const durationS = between(rng, RANGE[kind]);
+  let partners = [];
+  if (kind === 'groom') partners = pick(free, 1, rng).map((o) => o.id);
+  else if (kind === 'play' && free.length > 0 && rng() >= H.playAloneChance) {
+    const count = 1 + Math.floor(rng() * Math.max(1, H.playPartnersMax));
+    partners = pick(free, Math.min(count, H.playPartnersMax), rng).map((o) => o.id);
+  }
+  return { kind, durationS, partners };
+}
