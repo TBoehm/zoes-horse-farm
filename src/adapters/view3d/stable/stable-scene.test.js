@@ -4415,11 +4415,36 @@ describe('the pasture in the scene (STA-033a)', () => {
       stable.dispose();
     });
 
-    it('draws the pasture meshes before the rest, so that the grass patches do not cost overdraw', () => {
+    it('draws the pasture meshes first in the pasture view only: from the yard the building comes first', () => {
       const stable = make();
-      expect(mesh(stable, 'stable-pasture').renderOrder).toBe(PASTURE_RENDER_ORDER);
-      expect(mesh(stable, 'stable-pasture-details').renderOrder).toBe(PASTURE_RENDER_ORDER);
+      stable.setRoster(roster([1, 2, 3, 4, 5, 6]));
+      stable.setPastureHorses(entries([1, 2, 3, 4, 5, 7, 8]));
+      const order = () => [
+        mesh(stable, 'stable-pasture').renderOrder,
+        mesh(stable, 'stable-pasture-details').renderOrder,
+      ];
+      expect(order()).toEqual([0, 0]);
+      stable.setPastureView(true, { immediate: true });
+      run(stable, 0.3);
+      expect(order()).toEqual([PASTURE_RENDER_ORDER, PASTURE_RENDER_ORDER]);
       expect(PASTURE_RENDER_ORDER).toBeLessThan(mesh(stable, 'stable-outdoor').renderOrder);
+      stable.setFocus(1, 'aisle', { immediate: true });
+      run(stable, 0.3);
+      expect(order()).toEqual([0, 0]);
+      // the led round in the yard: no view of the pasture, so the order of the scene
+      const run1 = stable.play('leadYard', 6, {
+        appearance: { size: 'horse', coat: 'bay', marking: 'star' },
+      });
+      let outdoors = 0;
+      for (let i = 0; i < 4000 && stable.debugState().runPlaying; i += 1) {
+        stable.update(0.05);
+        if (stable.debugState().camera.outdoors) {
+          outdoors += 1;
+          expect(order()).toEqual([0, 0]);
+        }
+      }
+      expect(outdoors).toBeGreaterThan(10);
+      run1.cancel();
       stable.dispose();
     });
   });

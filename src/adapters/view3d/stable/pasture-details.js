@@ -60,7 +60,7 @@ export const DETAIL_RULES = Object.freeze({
 export const FLOWERS_PER_GROUP = 3;
 const SEED = 20261213;
 // a tuft is wide (it reaches 0.35 m to the side) and low (at most PASTURE.tufts.maxHeight)
-const BLADE = Object.freeze({ foot: 0x3d6b2e, tip: 0x5a8f3c, width: 0.09, reach: 0.35 });
+export const BLADE = Object.freeze({ foot: 0x3d6b2e, tip: 0x5a8f3c, width: 0.09, reach: 0.35 });
 
 /** Is (x, z) on grass that nothing else covers, with `margin` m to spare round the other things? */
 export function freeGrass(x, z, margin = 0.3) {

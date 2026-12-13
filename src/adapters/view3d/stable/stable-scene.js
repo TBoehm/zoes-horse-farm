@@ -932,6 +932,8 @@ export function createStableScene(
   function refreshPasture() {
     // the tufts and flowers are for the pasture view; from the yard the horses of the pasture come first (rule 44)
     pasture.setDetailsShown(pastureView);
+    // and the pasture is drawn first only there: the grass would else be filled over the meadow twice
+    pasture.setDrawnFirst(pastureView);
     pastureHorses.setShown(
       pastureShown({ outdoors: cam.pose.position.x < 0, pastureView }) &&
         pastureHorses.boxes().length > 0,

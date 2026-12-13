@@ -357,7 +357,9 @@ describe('the core of the near leg (the far leg behind it takes only the outer s
   });
 });
 
-// STA-033d (AC 9): what stands in and round the pasture is no target; no volume of a box reaches it
+// STA-033d (AC 9): what stands in and round the pasture is no target. The proof is the pick test in
+// stable-scene.test.js (no hit for 'box' and for every filter); this one only checks that the bounding boxes of
+// the furnishing do not overlap the box volumes and fixture cuboids, which a pick could otherwise hit.
 describe('the furnishing of the pasture and the hit volumes (STA-033d)', () => {
   const overlaps = (a, b) =>
     ['x', 'y', 'z'].every((axis) => a.min[axis] < b.max[axis] && a.max[axis] > b.min[axis]);
@@ -388,7 +390,7 @@ describe('the furnishing of the pasture and the hit volumes (STA-033d)', () => {
     }
   });
 
-  it('is not touched by the box volumes or by the cuboids of trough, bedding and manger', () => {
+  it('keeps the bounding boxes of the furnishing off the box volumes and the cuboids of trough, bedding and manger', () => {
     for (let box = 1; box <= BOX_VOLUMES.length; box += 1) {
       const volumes = [{ owner: 'box', ...BOX_VOLUMES[box - 1] }, ...fixtureVolumes(box, 0.5)];
       for (const volume of volumes) {

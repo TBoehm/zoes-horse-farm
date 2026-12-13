@@ -215,8 +215,8 @@ alle Maße stehen in `layout.js` (`PASTURE`), die Formen in `pasture-plan.js`, `
   Gänseblümchen hat fünf Blütenblätter (Stern, auf „Niedrig" und „Mittel" ein Fünfeck), der Löwenzahn
   eine dichte Scheibe (sechs bis acht Ecken), je drei Blumen dicht beieinander. Die Größe im Bild
   prüft `stable-camera.test.js`.
-- Zeichenreihenfolge: Die Koppel-Meshes haben `renderOrder` −1, sie werden vor dem Hof-Mesh und den
-  Pferden gezeichnet. Die Rasenflecken liegen über der Wiese des Hofs; zuerst gezeichnet verwirft der
+- Zeichenreihenfolge: In der Koppel-Ansicht haben die Koppel-Meshes `renderOrder` −1 (`setDrawnFirst`), sie
+  werden vor dem Hof-Mesh und den Pferden gezeichnet; sonst gilt die Reihenfolge der Szene. Die Rasenflecken liegen über der Wiese des Hofs; zuerst gezeichnet verwirft der
   Tiefentest die Wiese darunter, statt sie zweimal zu füllen (siehe Anhang, Bildrate).
 - Stufen: „Niedrig" weniger Seiten und Flecken, nur 2 Randbäume, Hecken als ein langes Stück;
   „Mittel" Hecken in Stücken zu 5,5 m, 2 Randbäume; „Hoch" mehr Seiten, vier Randbäume und feinere
@@ -337,6 +337,15 @@ Wie oben (Aussichtspunkt, 8 Pferde auf der Koppel, Node, falsche Leinwand), vorh
   zweimal gefüllt wurde. Wurden die Koppel-Meshes zuerst gezeichnet (`renderOrder` −1), fiel der Wert
   wieder auf den Stand davor. Einzeln ausgeschaltet (Hecken, Bäume, Gras, Erde, Tor) war keine Gruppe
   allein messbar (Streuung etwa ± 1,5 fps).
+- Bildrate im Hof, Schritt `movein-8` (Lauf im Hof, Werte des Laufs, je 10 Läufe, Software-Renderer): vorher
+  Niedrig 16,9 ± 1,3 fps (38 623 Dreiecke, 35 Draw Calls), Mittel 8,0 ± 0,3 fps (47 342, 39); mit `renderOrder` −1
+  auch im Hof Niedrig 15,8 ± 1,0 und Mittel 7,3 ± 0,4 fps (39 076 und 47 870 Dreiecke); `renderOrder` −1 nur in
+  der Koppel-Ansicht (`setDrawnFirst`, Stand dieses Tickets) Niedrig 14,6 ± 1,2 und Mittel 7,4 ± 0,5 fps. Die
+  Reihenfolge ändert im Hof nichts Messbares (die Werte liegen innerhalb der Streuung, die Messungen liefen
+  nacheinander und der Rechner driftet um etwa 1 fps); der Rückgang von etwa 7 bis 9 % gegen vorher kommt vom
+  zusätzlichen Inhalt im Bild (Rasenflecken über der Wiese, Hecken, Bäume; Dreiecke +1,2 %), nicht von der
+  Zeichenreihenfolge. Im Hof gilt Regel 44 (Pferde vor Details); `renderOrder` −1 ist darum nur in der
+  Koppel-Ansicht gesetzt, dort gemessen: Niedrig 27,3 ± 1,6 fps (vorher 28,0 bis 28,7). STA-034 entscheidet am Tablet.
 - Schritt `pasture-8`, „Niedrig": 31 Draw Calls, 37 456 Dreiecke (vorher 30, 36 811).
 
 ### STA-033c: Messwerte des Verhaltens

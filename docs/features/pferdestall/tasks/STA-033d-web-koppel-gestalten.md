@@ -148,9 +148,10 @@ Bildschirme.
 - [ ] Nichts Neues reagiert auf Antippen: Es gibt keine Trefferkörper für Gras, Blumen, Baum,
       Heuraufe, Salzleckstein, Tor, Hecken; in der Koppel-Ansicht bewirkt ein Tipp darauf nichts
       (Regel 42).
-      Beleg: `hit-volumes.test.js` (kein Boxvolumen und kein Quader von Tränke, Einstreu oder Krippe
-      berührt Baum, Tor, Heuraufe, Leckstein oder Hecken), `stable-scene.test.js` (für Baum, Tor, Heuraufe,
-      Leckstein und Hecken geben `pick(ray, 'box')` und alle Filter mit `{ box: 1 }` kein Treffer).
+      Beleg: `stable-scene.test.js` (für Baum, Tor, Heuraufe, Leckstein und Hecken geben
+      `pick(ray, 'box')` und alle Filter mit `{ box: 1 }` keinen Treffer; das ist der Nachweis),
+      `hit-volumes.test.js` (ergänzend: die Hüllquader dieser Teile überlappen kein Boxvolumen und keinen
+      Quader von Tränke, Einstreu oder Krippe).
 - [ ] Auf jeder Stufe sind alle Gegenstände da (Baum, Heuraufe, Salzleckstein, Tor, Hecken,
       ausgetretene Stellen, drei Blumensorten); die Zahl der Grasbüschel und der Blumen ist auf
       „Niedrig" kleiner als auf „Mittel" und auf „Mittel" höchstens so groß wie auf „Hoch". Beim
@@ -179,7 +180,8 @@ Bildschirme.
       Koppel ist je Stufe nicht kleiner als vor diesem Ticket (gleiche Messung vorher und nachher)
       (Regel 44).
       Beleg: `stable-scene.test.js` (Tests „has horses of the pasture in the picture on the led round
-      …" und „does not switch a horse in the picture on and off …" unverändert), Messung vorher und
+      …", Schwellen unverändert, zusätzlich Untergrenze `DRAWN_BASELINE`, und „does not switch a horse in
+      the picture on and off …" unverändert), Messung vorher und
       nachher im Anhang der Mini-Spec.
 - [ ] Die Bildrate wird über Ersatzgrößen abgesichert: höchstens ein Draw Call mehr, kein neues
       Shader-Programm, alle Grenzen eingehalten (AK „Budget“); die Prüf-Seite zeigt in `pasture-8`
@@ -234,6 +236,11 @@ Bildschirme.
   Salzleckstein nicht).
 - Ob Zoe die Details am Tablet stimmig findet (Farben, Menge der Blumen), entscheidet die Abnahme
   am Gerät (`abnahme-zoe.md`).
+- 2026-12-13, medium: Die Grasbüschel können am Gerät als dünne dunkle Striche wirken, weil ein
+  Halm nur 9 cm breit ist; der Größentest im Bild nimmt die Reichweite von 0,35 m. Zoe prüft am
+  Gerät, ob die Büschel lesbar sind.
+- 2026-12-13, minor: Die Blumenköpfe sind etwa 0,4 m breit, gewählt für die Lesbarkeit vom
+  Aussichtspunkt. Zoe prüft die Größe am Gerät.
 
 ## Links
 - Konzept: [Pferdestall](../concept.md), Regeln 4, 9, 42, 44, 45; Änderung vom 2026-12-13;

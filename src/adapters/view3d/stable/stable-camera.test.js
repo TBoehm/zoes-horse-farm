@@ -39,7 +39,7 @@ import { createStableHorses, rosterTargets } from './stable-horses.js';
 import { hitTriangles } from '../../../../tests/support/ray-cast.js';
 import { outdoorParts, partsGeometry } from './outdoor-plan.js';
 import { pastureParts } from './pasture-plan.js';
-import { FLOWER_KINDS, flowerGroups, tuftSpots } from './pasture-details.js';
+import { BLADE, FLOWER_KINDS, flowerGroups, tuftSpots } from './pasture-details.js';
 
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
 const SIZES = ['horse', 'pony'];
@@ -978,7 +978,7 @@ describe('the pasture view and the furnishing (STA-033d)', () => {
           const r = FLOWER_KINDS.find((k) => k.name === g.kind).radius;
           return g.flowers.map((f) => span(f.x, f.lift, f.z, r));
         });
-        const tufts = tuftSpots(level).map((t) => span(t.x, 0, t.z, 0.35));
+        const tufts = tuftSpots(level).map((t) => span(t.x, 0, t.z, BLADE.reach));
         expect(median(flowers), `${rect.width} flowers`).toBeGreaterThanOrEqual(9);
         expect(Math.min(...flowers), `${rect.width} flowers`).toBeGreaterThanOrEqual(4);
         expect(median(tufts), `${rect.width} tufts`).toBeGreaterThanOrEqual(15);
