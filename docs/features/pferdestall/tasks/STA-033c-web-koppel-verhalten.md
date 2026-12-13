@@ -1,7 +1,7 @@
 ---
 id: STA-033c
 title: Koppel-Verhalten – dösen, wälzen, sich gegenseitig putzen, spielen und rennen
-status: draft
+status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
@@ -23,12 +23,11 @@ in `main`; der Koordinator prüft Ist-Stand und Dateinamen nach ihrem Zusammenf�
 Technischer Plan: Architektur, Abschnitt „Welle 11: Koppel" (`herd.js`, neue Haltungen in
 `horse/`, `pasture-horses.js`); Mini-Spec `STA-033-koppel.md` (aus STA-033a).
 
-Status `draft`: Die Definition of Ready ist nicht ganz erfüllt (siehe unten); der Aufwand ist
-vorläufig. Für Liegen, Wälzen
-und Aufstehen braucht das prozedurale Pferd Haltungen, die es bisher nicht gibt (Körper am Boden,
-Rücken unten); ob das mit dem bestehenden Knochengerüst (`care-rig.js`, `care-neck.js`) und den
-Grenzen der Stufen geht, ist ungeprüft. Ein kurzer Vorversuch in STA-033a (Mini-Spec, Abschnitt
-„Wälzen") klärt das und den Aufwand; danach setzt der Koordinator das Ticket auf `ready-for-dev`.
+Liegen, Wälzen und Aufstehen sind am prozeduralen Pferd machbar: Der Vorversuch in STA-033a
+(Mini-Spec `STA-033-koppel.md`, Abschnitt „Wälzen (Vorversuch)") stellt alle Lagen mit den
+vorhandenen Knochen dar; seine Pose-Tabelle (`dev/roll-trial-pose.js`) ist der Ausgangspunkt. Im
+Produkt zu lösen sind die dort genannten Einschränkungen (Liege-Haltung für Schweif und Mähne,
+Durchdringen der gefalteten Beine, Boden-Kontakt der Hufe beim Hinlegen und Aufstehen).
 
 ## Ziel
 Auf der Koppel zeigen die Pferde echtes Herdenverhalten: Sie dösen im Stehen, wälzen sich auf dem
@@ -121,11 +120,14 @@ die Mini-Spec.
 - Nach dem Konzept-Review (Runde 1): Ein Stall-Tipp erklärt das Wälzen; Anteile und
   Häufigkeiten sind Spielwerte, die Tests über feste Seeds mit Toleranz prüfen.
 
+## Entscheidung Koordinator 2026-12-13 (Empfehlung übernommen, vom User jederzeit änderbar)
+- Der Vorversuch Wälzen (STA-033a) zeigt: machbar mit den vorhandenen Knochen, Aufwand für das
+  Wälzen M. Das Ticket bleibt wegen Dösen, Fellpflege als Paar und Spielen bei Aufwand L und geht
+  auf `ready-for-dev`.
+
 ## Offene Punkte
 - Konzept, „Offene Punkte (Koppel und Futterplatz)" 3, 4, 6 und 7 (Liegen, Rangordnung,
   Bedürfnisse, Messung am Tablet als STA-034).
-- DoR offen: Machbarkeit und Aufwand der Haltungen Liegen/Wälzen/Aufstehen am prozeduralen Pferd
-  (Vorversuch in STA-033a).
 
 ## Links
 - Konzept: [Pferdestall](../concept.md), Regeln 9, 12, 14, 37, 45; Abschnitt „Recherche Koppel und
@@ -143,7 +145,7 @@ die Mini-Spec.
 - [x] Konzept verlinkt, kein Widerspruch zum dokumentierten Stand
 - [x] Akzeptanzkriterien einzeln prüfbar
 - [x] Abhängigkeiten benannt, passend zu depends_on
-- [ ] Aufwand geschätzt (vorläufig L; belastbar erst nach dem Vorversuch zu Liegen und Wälzen)
+- [x] Aufwand geschätzt (L: Wälzen allein M laut Vorversuch, dazu Dösen, Fellpflege, Spielen)
 
 ## Definition of Done
 - [ ] Alle Akzeptanzkriterien erfüllt, mit Nachweis
