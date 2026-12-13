@@ -75,6 +75,7 @@ describe('stable help content (STA-023)', () => {
       'feedStand',
       'pasture',
       'bringIn',
+      'rolling',
     ];
     expect(ids(STABLE_KEYBOARD_ROWS)).toEqual(topics);
     expect(ids(STABLE_TOUCH_ROWS)).toEqual(topics);
@@ -101,6 +102,7 @@ describe('stable help content (STA-023)', () => {
         feedStand: ['feedStand'],
         pasture: ['action-toPasture', 'pasture-open'],
         bringIn: ['bring-in'],
+        rolling: ['pasture-open'],
       });
     }
   });
@@ -133,6 +135,7 @@ describe('stable help content (STA-023)', () => {
       'help.stable.kb.feedStand',
       'help.stable.kb.pasture',
       'help.stable.kb.bringIn',
+      'help.stable.kb.rolling',
     ]);
     expect(STABLE_TOUCH_ROWS.map((r) => r.textKey)).toEqual([
       'help.stable.touch.boxes',
@@ -145,7 +148,17 @@ describe('stable help content (STA-023)', () => {
       'help.stable.touch.feedStand',
       'help.stable.touch.pasture',
       'help.stable.touch.bringIn',
+      'help.stable.touch.rolling',
     ]);
+  });
+
+  it('the stable tip about rolling is in German and English for both input types (STA-033c, R37)', () => {
+    for (const kind of ['kb', 'touch']) {
+      expect(de[`help.stable.${kind}.rolling`]).toBe(
+        'Pferde wälzen sich gern, wenn sie sich wohlfühlen',
+      );
+      expect(en[`help.stable.${kind}.rolling`]).toBe('Horses like to roll when they feel good');
+    }
   });
 
   it('rowsFor picks the section, riding by default', () => {

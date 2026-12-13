@@ -52,6 +52,9 @@
 //   shine()                        starts the short shine; it runs with update(dt), not when calm
 //   careState()                    copy of the state: dirt, sweat, wet, shine, blanket, tack,
 //                                  blanketVisible, tackVisible
+//   setCare({ doze, groom })       STA-033c: the doze (head and neck low, ears to the side, eyes half shut, a
+//                                  hind leg rested on its toe) and the groom (the neck turned to the side:
+//                                  1 the partner stands on the left, −1 on the right, 0 none; the lips nibble)
 //   setCare({ head, eating, hoof })  the care posture (STA-011, care-motion.js): head 'manger' | 'trough' |
 //                                  'camera' | null (the head turns to the target), eating (now and then a
 //                                  round at the hay), hoof 'hoofFL' | 'hoofFR' | 'hoofHL' | 'hoofHR' | null
@@ -205,6 +208,62 @@ function rigPoint(a, parent) {
 function earFlick(t, k) {
   const s = Math.sin(t * (0.7 + 0.13 * k) + k * 2.1);
   return s > 0.96 ? (s - 0.96) * 12 : 0;
+}
+
+const NO_NECK = Object.freeze([0, 0, 0, 0]);
+// the height of the root of the horse: the sinking of a lying pony is in the same proportion
+const REST_ROOT_HORSE = profileFor('horse').rest.root[1];
+const lieV = new THREE.Vector3();
+const HAIR_BONE = /^(tail|mane|forelock)/;
+const PROBE_DIRECTIONS = [];
+for (let x = -1; x <= 1; x++)
+  for (let y = -1; y <= 1; y++)
+    for (let z = -1; z <= 1; z++)
+      if (x || y || z) PROBE_DIRECTIONS.push(new THREE.Vector3(x, y, z).normalize());
+
+/**
+ * The vertices that find the lowest point of a lying body: for every bone, the vertices that reach farthest in
+ * 26 directions (in the rest pose, in the frame of the bone), hair excepted.
+ */
+function makeLieProbes(mesh) {
+  const geometry = mesh.geometry;
+  const { position, skinIndex, skinWeight } = geometry.attributes;
+  if (!position || !skinIndex) return Object.assign([], { geometry });
+  const bones = mesh.skeleton.bones;
+  const best = new Map(); // bone index → { score[26], vertex[26] }
+  const v = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    let dominant = -1;
+    let weight = -1;
+    for (let k = 0; k < 4; k++) {
+      const w = skinWeight.getComponent(i, k);
+      if (w > weight) {
+        weight = w;
+        dominant = skinIndex.getComponent(i, k);
+      }
+    }
+    if (dominant < 0 || HAIR_BONE.test(bones[dominant]?.name ?? '')) continue;
+    // in the frame of the bone (the rest position of the bone is its offset in the bind pose)
+    v.fromBufferAttribute(position, i).sub(bones[dominant].userData.rest ?? new THREE.Vector3());
+    let entry = best.get(dominant);
+    if (!entry) {
+      entry = {
+        score: PROBE_DIRECTIONS.map(() => -Infinity),
+        vertex: PROBE_DIRECTIONS.map(() => -1),
+      };
+      best.set(dominant, entry);
+    }
+    for (let d = 0; d < PROBE_DIRECTIONS.length; d++) {
+      const score = v.dot(PROBE_DIRECTIONS[d]);
+      if (score > entry.score[d]) {
+        entry.score[d] = score;
+        entry.vertex[d] = i;
+      }
+    }
+  }
+  const indices = new Set();
+  for (const entry of best.values()) for (const i of entry.vertex) if (i >= 0) indices.add(i);
+  return Object.assign([...indices], { geometry });
 }
 
 export function createHorse(options = {}) {
@@ -470,7 +529,7 @@ export function createHorse(options = {}) {
 
   // the stable horse: no gestures of motion.js, its own chance for the care motion (STA-011)
   const careRng = createRng((options.seed ?? 7) * 31 + 17);
-  const careWant = { head: null, eating: false, hoof: null };
+  const careWant = { head: null, eating: false, hoof: null, doze: false, groom: 0 };
   const makeCareMotion = () => {
     if (!care) return null;
     // the poses of the head are solved here, when the horse is built (and not in a frame of the animation)
@@ -481,6 +540,9 @@ export function createHorse(options = {}) {
   };
   let careMotion = makeCareMotion();
   let calmPosing = false; // the calm pose is computed: no care motion
+  // the pose of a horse that lies down, rolls and gets up (STA-033c, lying-pose.js); null: it stands
+  let lying = null;
+  let lieProbes = null; // the vertices that find the lowest point of the body while it lies
   let motion = createMotion({ rng: care ? null : rng, profile });
   let life = createLife({ rng });
   const footfalls = [];
@@ -652,10 +714,19 @@ export function createHorse(options = {}) {
         tackVisible: vis.tack,
       };
     },
+    /**
+     * The pose of a horse that lies down, rolls and gets up (STA-033c, see lying-pose.js): the frame of
+     * lying-pose.js, or null when the horse stands. Only with `care`; the next update poses the bones, and the
+     * object is moved so that the body rests on the ground.
+     */
+    setLying(frame) {
+      if (!care) return;
+      lying = frame && typeof frame === 'object' ? frame : null;
+    },
     /** Care posture: head, eating, hoof; only the given fields change (STA-011). */
     setCare(next) {
       if (!care || !next || typeof next !== 'object') return;
-      for (const key of ['head', 'eating', 'hoof'])
+      for (const key of ['head', 'eating', 'hoof', 'doze', 'groom'])
         if (next[key] !== undefined) careWant[key] = next[key];
       setCareWant(careMotion, next);
     },
@@ -1204,21 +1275,27 @@ export function createHorse(options = {}) {
 
     // --- body ----------------------------------------------------------------------------
     const breath = life.breath; // breathing cycle of the previous step (one frame behind: fine)
-    let pitch = m.body.pitch * G + pose[PI.pitch];
+    const lie = lying && !calmPosing ? lying : null;
+    let pitch = m.body.pitch * G + pose[PI.pitch] + (lie ? lie.pitch : 0);
     if (deep > 0 && lastPitch !== null) {
       // the rock back of a deep take-off must not turn the trunk faster than the other jumps do
       const slew = TAKEOFF_CLEAR.pitchSlew * dt;
       pitch = lastPitch + clamp(pitch - lastPitch, -slew, slew);
     }
     lastPitch = pitch;
-    const lift = m.body.bob * G + pose[PI.dy] + m.weights.halt * 0.004 * breath;
-    const roll = m.lean + m.body.roll * G + m.runoutWeight * m.runoutDir * -0.1;
+    const lift =
+      m.body.bob * G +
+      pose[PI.dy] +
+      m.weights.halt * 0.004 * breath +
+      (lie ? lie.lift * (profile.rest.root[1] / REST_ROOT_HORSE) : 0);
+    const roll =
+      m.lean + m.body.roll * G + m.runoutWeight * m.runoutDir * -0.1 + (lie ? lie.roll : 0);
     const root = B.root;
     const ry = profile.rest.root[1] + lift;
     const dz0 = -pivotZ;
     // rotation about (y = 0, z = pivotZ)
     root.position.set(
-      -Math.sin(roll) * profile.rest.root[1],
+      lie ? 0 : -Math.sin(roll) * profile.rest.root[1],
       ry * Math.cos(pitch) - dz0 * Math.sin(pitch),
       pivotZ + ry * Math.sin(pitch) + dz0 * Math.cos(pitch),
     );
@@ -1259,18 +1336,20 @@ export function createHorse(options = {}) {
       headGesture.neck;
     const neck =
       neckPose + graze * GRAZE_NECK_SUM + (cm ? cm.neckX[0] + cm.neckX[1] + cm.neckX[2] : 0);
+    // a lying horse sets its neck and head itself (the four angles of lying-pose.js, added to the posture)
+    const ln = lie ? lie.neck : NO_NECK;
     B.neck1.rotation.set(
-      neckPose * NECK_POSE_SPLIT[0] + graze * GRAZE.neck[0] + (cm ? cm.neckX[0] : 0),
-      turnBend * 0.33 + headGesture.yaw * 0.25 + (cm ? cm.neckY[0] : 0),
-      0,
+      neckPose * NECK_POSE_SPLIT[0] + graze * GRAZE.neck[0] + (cm ? cm.neckX[0] : 0) + ln[0],
+      turnBend * 0.33 + headGesture.yaw * 0.25 + (cm ? cm.neckY[0] : 0) + (lie ? lie.neckYaw : 0),
+      lie ? lie.neckRoll : 0,
     );
     B.neck2.rotation.set(
-      neckPose * NECK_POSE_SPLIT[1] + graze * GRAZE.neck[1] + (cm ? cm.neckX[1] : 0),
+      neckPose * NECK_POSE_SPLIT[1] + graze * GRAZE.neck[1] + (cm ? cm.neckX[1] : 0) + ln[1],
       turnBend * 0.33 + headGesture.yaw * 0.3 + (cm ? cm.neckY[1] : 0),
       0,
     );
     B.neck3.rotation.set(
-      neckPose * NECK_POSE_SPLIT[2] + graze * GRAZE.neck[2] + (cm ? cm.neckX[2] : 0),
+      neckPose * NECK_POSE_SPLIT[2] + graze * GRAZE.neck[2] + (cm ? cm.neckX[2] : 0) + ln[2],
       turnBend * 0.3 + headGesture.yaw * 0.35 + (cm ? cm.neckY[2] : 0),
       0,
     );
@@ -1281,7 +1360,8 @@ export function createHorse(options = {}) {
         headGesture.pitch +
         graze * GRAZE.head +
         chew +
-        (cm ? cm.headX : 0),
+        (cm ? cm.headX : 0) +
+        ln[3],
       turnBend * 0.2 +
         still * m.weights.halt * 0.08 * Math.sin(t * 0.23) +
         headGesture.yaw * 0.6 +
@@ -1322,29 +1402,36 @@ export function createHorse(options = {}) {
       weights: m.weights,
       alert,
     });
+    // a lying horse: the hair lies on the ground and does not swing (`hair` 0..1 takes the springs away)
+    const hairSwing = lie ? 1 - lie.hair : 1;
     for (let k = 0; k < 5; k++) {
       const seg = life.tail.segments[k];
       tailBones[k].rotation.set(
-        (k === 0 ? 0.15 + tailLift * 0.7 : tailLift * (0.25 - k * 0.04)) + seg.pitch.x,
+        (k === 0 ? 0.15 + tailLift * 0.7 : tailLift * (0.25 - k * 0.04)) +
+          seg.pitch.x * hairSwing +
+          (lie ? lie.tail[k] : 0),
         0,
-        seg.sway.x + turnBend * 0.2 * (k === 0 ? 1 : 0.5),
+        seg.sway.x * hairSwing + turnBend * 0.2 * (k === 0 ? 1 : 0.5),
       );
     }
     for (let k = 0; k < maneBones.length; k++) {
       const seg = life.mane.segments[k];
       const bone = maneBones[k];
       // + sway presses the hair into the neck: only a little room for that
-      const sway = seg.sway.x > 0 ? MANE_PRESS * Math.tanh(seg.sway.x / MANE_PRESS) : seg.sway.x;
-      const pitch = MANE_SWING * Math.tanh(seg.pitch.x / MANE_SWING);
+      const sway =
+        (seg.sway.x > 0 ? MANE_PRESS * Math.tanh(seg.sway.x / MANE_PRESS) : seg.sway.x) * hairSwing;
+      const pitch = MANE_SWING * Math.tanh(seg.pitch.x / MANE_SWING) * hairSwing;
       qTmp.setFromEuler(eTmp.set(pitch, 0, sway));
       bone.quaternion.copy(bone.userData.restQuaternion).multiply(qTmp);
     }
     const fl = life.forelock.segments[0];
     B.forelock.rotation.set(fl.pitch.x, 0, fl.sway.x);
     uniforms.uFlare.value = cm ? Math.max(life.flare, cm.flare) : life.flare;
-    uniforms.uBlink.value = life.blinkClosure;
+    // the eyes of a dozing horse stay half shut (care motion), the blink goes on above that
+    const lidClosure = cm ? Math.max(life.blinkClosure, cm.lid) : life.blinkClosure;
+    uniforms.uBlink.value = lidClosure;
     for (const lid of lidBones) {
-      lid.quaternion.setFromAxisAngle(lid.userData.axis, -life.blinkClosure * EYE.closeAngle);
+      lid.quaternion.setFromAxisAngle(lid.userData.axis, -lidClosure * EYE.closeAngle);
     }
 
     // --- legs (IK) -----------------------------------------------------------------------
@@ -1469,6 +1556,8 @@ export function createHorse(options = {}) {
       }
     }
 
+    if (lie) poseLyingLegs(lie);
+
     // --- rider ---------------------------------------------------------------------------
     if (rider && withRider) {
       riderCtx.weights = m.weights;
@@ -1496,7 +1585,56 @@ export function createHorse(options = {}) {
     earAnchor.quaternion.copy(qHead.invert().multiply(qObj).multiply(qWant));
     earAnchor.updateMatrixWorld(true);
     updateReins();
+    if (lie) groundLying();
     return falls;
+  }
+
+  /**
+   * The legs of a lying horse: the angles of the frame (lying-pose.js) replace what the leg IK solved, by the
+   * weight `fold` of the pair (0: the hooves on the ground as the IK has them, 1: the legs folded by hand).
+   */
+  function poseLyingLegs(lie) {
+    for (let leg = 0; leg < 4; leg++) {
+      const front = leg < 2;
+      const w = front ? lie.fold.front : lie.fold.hind;
+      if (w <= 0) continue;
+      const side = leg % 2 === 0 ? 'L' : 'R';
+      const a = (front ? lie.front : lie.hind)[side];
+      const bones = legBones[leg];
+      const mix = (from, to) => from + (to - from) * w;
+      if (front) {
+        bones[0].rotation.x = mix(bones[0].rotation.x, a.scapula);
+        bones[1].rotation.x = mix(bones[1].rotation.x, a.shoulder);
+        bones[1].rotation.z = mix(bones[1].rotation.z, a.splay);
+        bones[2].rotation.x = mix(bones[2].rotation.x, a.elbow);
+        bones[3].rotation.x = mix(bones[3].rotation.x, a.knee);
+        bones[4].rotation.x = mix(bones[4].rotation.x, a.fetlock);
+      } else {
+        bones[0].rotation.x = mix(bones[0].rotation.x, a.hip);
+        bones[0].rotation.z = mix(bones[0].rotation.z, a.splay);
+        bones[1].rotation.x = mix(bones[1].rotation.x, a.stifle);
+        bones[2].rotation.x = mix(bones[2].rotation.x, a.hock);
+        bones[3].rotation.x = mix(bones[3].rotation.x, a.fetlock);
+      }
+    }
+  }
+
+  /**
+   * The lying body rests on the ground: the object is moved so that the lowest vertex of the body (the hair
+   * excepted: it lies on the grass) is at ground level. Only a few vertices are looked at (the extremes of
+   * every bone in 26 directions), so this is cheap.
+   */
+  function groundLying() {
+    if (!lieProbes || lieProbes.geometry !== body.geometry) lieProbes = makeLieProbes(body);
+    body.skeleton.update();
+    let low = Infinity;
+    for (const i of lieProbes) {
+      body.getVertexPosition(i, lieV).applyMatrix4(body.matrixWorld);
+      if (lieV.y < low) low = lieV.y;
+    }
+    if (low === Infinity) return;
+    object.position.y -= low;
+    object.updateMatrixWorld(true);
   }
 
   /** The raised leg of the care motion: the hoof goes up, the joints fold (like the scraping of motion.js). */

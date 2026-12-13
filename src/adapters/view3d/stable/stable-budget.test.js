@@ -1107,6 +1107,55 @@ describe('the pasture with eight horses (STA-033a, rules 4, 9 and 45)', () => {
     },
   );
 
+  // STA-033c: the behaviours of the herd (roll, doze, groom, play) are poses of the same horses: no new
+  // shader program, no new material, and the budget of the picture holds while a horse lies on the sand.
+  it.each(LEVELS)(
+    'keeps programs, triangles and draw calls while the horses roll, doze, groom and play on %s (STA-033c)',
+    (level) => {
+      const keysOf = (root) => {
+        const keys = new Set();
+        root?.traverse((node) => {
+          if (!node.isMesh) return;
+          for (const material of [node.material].flat()) {
+            keys.add(`${material.type}:${material.customProgramCacheKey?.() ?? material.type}`);
+          }
+        });
+        return keys;
+      };
+      const limit = STABLE_LIMITS[level];
+      const stable = build(level);
+      stable.setPastureHorses(entries(false).map((entry) => ({ ...entry, rollAtS: entry.box })));
+      stable.setPastureView(true, { immediate: true });
+      stable.update(0.1);
+      const before = keysOf(stable.scene.getObjectByName('pasture-horses'));
+      const planned = horseLoad(pastureHorses({ level, boxes: MIXED }));
+      const seen = new Set();
+      let lying = 0;
+      for (let i = 0; i < 9000; i += 1) {
+        stable.update(0.1);
+        for (const horse of stable.debugState().pasture.horses) {
+          seen.add(horse.activity);
+          if (horse.lying) lying += 1;
+        }
+        if (i % 100 === 0) {
+          const all = sceneStats(stable.scene);
+          expect(all.triangles, `${level} step ${i}`).toBeLessThanOrEqual(limit.pastureTriangles);
+          expect(all.calls, `${level} step ${i}`).toBeLessThanOrEqual(
+            limit.drawCalls + planned.drawCalls,
+          );
+        }
+      }
+      expect(lying, 'a horse lay on the sand').toBeGreaterThan(0);
+      for (const activity of ['roll', 'doze', 'groom', 'play']) {
+        expect(seen.has(activity), `${level}: ${activity} was shown`).toBe(true);
+      }
+      const after = keysOf(stable.scene.getObjectByName('pasture-horses'));
+      expect([...after].filter((key) => !before.has(key))).toEqual([]);
+      stable.dispose();
+    },
+    600_000,
+  );
+
   it('gives the horses the tiers of pastureTier by their rank, never calm', () => {
     for (const level of LEVELS) {
       const horses = pastureHorses({ level, boxes: MIXED });

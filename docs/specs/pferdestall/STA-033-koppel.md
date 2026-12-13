@@ -143,6 +143,49 @@ Rückenlage, Seitenlage beim Zurückrollen, Hund-Sitz, Aufstehen).
   `pasture-roll`. Das Ergebnis für STA-033c: das Ticket kann aus dem Entwurf (`draft`) und wird mit
   Aufwand M geplant; die Pose-Tabelle des Versuchs ist der Ausgangspunkt.
 
+## Verhalten der Herde (STA-033c)
+
+- `domain/stable/herd.js` (rein, Zufall injiziert) wählt, was ein freies Pferd als Nächstes tut: mit einer
+  Bilanz. Das Gewicht einer Verhaltensweise ist ihr Fehlbetrag (Soll minus der bisher gezeigte Anteil, mit
+  den Pferd-Sekunden der laufenden Verhaltensweisen vorausgerechnet, plus ein kleiner Sockel
+  `deficitFloor`) geteilt durch die Kosten je Wahl (Pferd-Sekunden, mit Vorwert). Sie plant das Wälzen nach
+  dem Hinauskommen, die Nachfolge beim Wälzen und das Spiel (selten, kurz, Abstand); in der ersten Minute
+  wählt die Herde kein freies Wälzen. `pasture-motion.js` setzt die Wahl in Wege um und zählt die Zeit, die
+  man sieht: der Weg zu einem Platz, das Warten und das Weggehen zählen für ihre Verhaltensweise (`shown`,
+  `chosen`); alle Spielwerte stehen in `TUNING.stable.herd`.
+- Dösen: Das Unterstand-Dach ist Sperrkreis; gedöst wird am Südrand des Unterstands
+  (`dozeShelterGapM`) oder dort, wo das Pferd steht. Wälzen: Das Pferd geht (im Tempo des Rufens) zum
+  Wälzplatz; der Sand (`PASTURE.roll`) hat `rollSpotsMax` Plätze, geplante Wälzer und Aufträge der Nachfolge
+  gehen vor einem freien Wälzen der Herde (Vorrang, `reservedRolls`), Aufträge gelten `rollFollowValidS`.
+  Die Wege der Wälzer gehen um die Pferde herum, die dort stehen (Wegsuche A* über ein Raster,
+  `routeAroundHorses`; die Gitterpunkte und ihre festen Verbindungen werden einmal beim Erzeugen der Herde
+  berechnet, geprüft werden nur nahe Pferde); lange Wege werden an den Wegpunkten abgekürzt, wenn die
+  Strecke weiter frei ist (`routeCutM`), ein Platz gilt ab `rollArriveM` als erreicht. Ein Pferd, das neben
+  einem anderen nicht drehen kann, tritt ein Stück zurück. Ist der Sand nur belegt, wartet das Pferd und
+  versucht es nach `rollRetryS` erneut; auf dem Gras wälzt es sich nur, wenn der Weg zum Sand nicht
+  gelingt oder die Zeit (`rollWindowS`) fast abgelaufen ist (`rollGrassLateS`). Ein folgendes Pferd legt sich
+  genau an die Stelle des ersten (`lastRoll.origin`): es geht zu ihr (die letzten `rollFollowApproachM` des
+  Wegs werden nicht von Pferden freigehalten, das erste Pferd kann noch dort sein), wartet höchstens
+  `rollFollowWaitS`, bis die Stelle frei ist, und gibt sonst auf (der Auftrag gilt `rollFollowValidS`). Nach dem Wälzen geht das Pferd vom Sand weg (`sandKeepFreeM`). Pferde, die grasen, wählen keinen Platz auf dem Sand.
+  Liegende Pferde brauchen `lyingGapExtraM` mehr Abstand (1,1 m, abgeleitet aus der gemessenen Hülle, siehe Anhang); ein gerufenes liegendes Pferd steht zügig auf
+  (`hurryLying`) und geht dann. Die Zeit des Wälzens richtet sich nach `durationS.roll` (zwei Runden ab
+  `rollTwoRoundsS`, der Rest ist Ruhe). Fellpflege:
+  das führende Pferd geht zu einem Standplatz (`groomStageM`), nähert sich auf einer geraden Bahn
+  (`groomWalkMps`), steht entgegengesetzt Kopf an Schulter; nach 10 bis 30 s geht ein Pferd allein
+  weg (das andere bleibt stehen): zuerst auf einer freien geraden Bahn (`groomAwayShortM`), sonst nach
+  `groomAwayWaitS` Schritt für Schritt (über `groomStepEaseS`) in jeder freien Richtung (`stepApart`), bis der
+  Mindestabstand erreicht ist; nach `groomStepFailsMax` Fehlversuchen (rundum Pferde) endet die Fellpflege; um ein Paar bleibt `groomRoomM` frei. Spielen: gerade Bahnen in Trab oder Galopp und ein
+  kleiner Bocksprung (`hop`, `y`). Ein Spiel beginnt nur, wenn alle laufenden Pferde auf einer Kopie ihrer
+  Bewegung die ersten Sekunden (bis `playMinPeakMps`) ohne Bremsen schaffen (Zaun, Nachbarn, Mitläufer,
+  `playMateClearM`); die Spur wird vom kleinsten Drehen aus gewählt.
+- Prüf-Seite: Schritt `pasture-roll` nur über `step=pasture-roll` (nicht in der Tour): wie `pasture-8`,
+  das Pferd in Box 3 wälzt sich zwei Sekunden nach dem Start (`rollAtS` des Eintrags in
+  `setPastureHorses`); `data-state.scene.pasture.horses[].lying` und `.activity` zeigen es.
+- Haltungen: `dev/lying.html` (nicht ausgeliefert) zeigt die Liege-Haltungen in mehreren Ansichten;
+  die Tabelle der Schlüsselbilder steht in `horse/lying-pose.js` (Ausgangspunkt war
+  `dev/roll-trial-pose.js`). Bekannte Grenzen der Haltung: Hufe und Haare, siehe Anhang (gemessen im
+  Test `lying-pose.test.js`); kein neues Material, kein neues Shader-Programm.
+
 ## Tests
 
 - `layout.test.js` (Koppel, Türen, Führweg), `pasture-plan.test.js`, `props.test.js` (Tönung der
@@ -151,6 +194,18 @@ Rückenlage, Seitenlage beim Zurückrollen, Hund-Sitz, Aufstehen).
   Toleranz), `pasture-horses.test.js` (Halfter, Sattel, Decke, Pony), `stable-lod.test.js`,
   `stable-budget.test.js`, `stable-camera.test.js`, `tuning.test.js`,
   `check-stable-docs.test.js`, `render-harness*.test.js`, `test-hooks.test.js`.
+- STA-033c: `herd.test.js` (Anteile über 200 Seeds an der Wahl mit Bilanz, Wälzen, Nachfolge, Fellpflege,
+  Spiel, einzelnes Pferd), `pasture-motion.shares.test.js` (die Anteile an der Bewegung selbst: 8 Pferde,
+  200 Seeds je 1 800 s, Toleranz das Größere aus 5 % und 0,005, Grasen und Gehen 0,05),
+  `pasture-motion.turnout-2s.test.js` und `-10s` (8 Pferde im Abstand von 2 und 10 s hinausgeführt, je 200 Seeds:
+  Wälzen in der ersten Minute, Nachfolge, Plätze auf dem Sand), `pasture-motion.test.js` (Verhalten über
+  12 Seeds mit je 900 s, Abstände, Zaun, Tränke, Unterstand), `pasture-horses.test.js` (Haltungen, Höhe,
+  Gangart, in jedem Spiel ein Bocksprung), `horse/lying-pose.test.js` (Zeitlinie, Vorderbeine zuerst, zügiges
+  Aufstehen, Boden-Kontakt und stetiger Verlauf an echter Geometrie für Pferd und Pony, beide Seiten, drei
+  Stufen), `horse/care-doze.test.js` (Dösen, Fellpflege), `stable-budget.test.js`
+  (keine neuen Programme, Grenzen beim Wälzen), `render-harness*.test.js` (Schritt `pasture-roll`), Tests der
+  Stall-Tipps und Texte.
+- Smoke `stable-pasture-herd.spec.js` (nur für das echte Bild des liegenden Pferdes; Handy `@variant`).
 - Smoke `stable-pasture-scene.spec.js` (nur für das echte Bild): Schritt `pasture-8` auf „Niedrig" und
   „Mittel" in den Grenzen, Pferde der Koppel im Bild vom Führweg. Ein Unit-Test kann das echte Bild
   nicht zeigen (Gras, Zaun und Pferde im Canvas, keine Löcher zur Löschfarbe).
@@ -208,3 +263,59 @@ Aussichtspunkt, alle 8 Pferde auf der Koppel, ohne Verdeckung durch Culling.
   Kulisse, innerhalb ihres Rings (Radius 38 m).
 - Versuch Wälzen: 9 Schlüsselbilder, Gesamtdauer 10 s; die Winkel stehen in
   `dev/roll-trial-pose.js`.
+
+### STA-033c: Messwerte des Verhaltens
+
+- Bewegung in Node (`createHerd`, 8 Pferde mit gemischten Größen, 200 Seeds mit je 1 800 s, gezählt über
+  alle Pferde und alle Schritte zu 0,1 s, `turn` zählt als gehen; `pasture-motion.shares.test.js`): grasen
+  59,1 %, gehen 10,9 %, umsehen 9,9 %, dösen 10,0 %, Fellpflege 5,45 %, wälzen 2,08 %, trinken 2,03 %,
+  spielen 0,51 %. Soll: grasen 59,4 %, gehen 11 %, umsehen 10 %, dösen 10 %, Fellpflege 5 %, wälzen 2 %,
+  trinken 2 %, spielen 0,6 %. Ereignisse (Beginne eines Verhaltens, 200 Seeds, 8 Pferde, je 30 Minuten):
+  gehen 35 790, grasen 60 548, umsehen 44 041, trinken 2 972, spielen 3 371 (Pferd-Beginne), dösen und
+  Fellpflege jeweils über 1 000 (60 Seeds).
+- Der Anteil „spielen" ist von 0,01 auf 0,006 gesenkt: Der Abstand zwischen zwei Spielen (`playGapS` bis
+  120 s, für die ganze Herde) begrenzt das Spiel auf etwa 0,55 % der Pferd-Zeit; 1 % ist bei dieser
+  Kappe und der Länge eines Spiels nicht erreichbar. Die Kappe selbst ist unverändert.
+- Anteile an der Bewegung (`pasture-motion.shares.test.js`, 8 Pferde, 200 Seeds je 1 800 s; gezeigt, Soll):
+  grasen 0,596 (0,594), gehen 0,109 (0,11), umsehen 0,099 (0,1), trinken 0,020 (0,02), dösen 0,099 (0,1), wälzen
+  0,023 (0,02), Fellpflege 0,049 (0,05), spielen 0,0047 (0,006).
+- Hinausführen (8 Pferde im Abstand von 2 s und von 10 s, je 200 Seeds; `pasture-motion.turnout-2s.test.js`
+  und `-10s`): ein Pferd wälzt sich in der ersten Minute mit 0,45 (2 s) und 0,46 (10 s) [Soll 0,5 ± 0,05];
+  davon auf dem Sand 0,52 (2 s) und 0,65 (10 s) [Soll über 0,5]. Die Nachfolge liegt bei 0,41 (2 s) und
+  0,39 (10 s) [Soll 0,4 ± 0,05]. Gezählt wird im Fenster von der ersten Minute des letzten Pferdes bis
+  `rollFollowValidS` + `rollFollowDelayS[1]` + 30 s vor dem Ende des Laufs (2 100 s nach dem letzten Pferd): 777
+  und 663 Wälzer, davon 316 und 260 Nachfolgen; ein Folgender zählt mit dem Wälzen, dem er folgt. Alle
+  Folgenden des ganzen Laufs (463 und 497) liegen genau am Ort des Wälzens, dem sie folgen: Anteil am genauen
+  Ort 100 %, Median des Abstands 0 m, Höchstwert 0 m (Test: höchstens 0,05 m). Ein Auftrag gilt höchstens
+  120 s. In der ersten Minute eines Pferdes sind 0 von 722 (2 s) und 3 von 737 (10 s) Wälzern Nachfolgen
+  (Anteil 0 und 0,004; nicht geprüft: dort wälzt sich ein Pferd nur, wenn es geplant hatte, die Nachfolge
+  gilt dort nicht; die Nachfolge-Prüfung gilt daher dem Fenster ab der zweiten Minute des letzten Pferdes).
+  Höchstens `rollSpotsMax` (3) Pferde liegen zugleich auf dem Sand (gemessen 3). Dafür gelten:
+  `rollFollowValidS` 120 s, `rollFollowWaitS` 15 s, `rollFollowApproachM` 2,5 m, `rollSpotClearM` 1,2 m,
+  `sandKeepFreeM` 2,5 m. Lösung für die Nachfolge: der Auftrag geht an das nächste freie Pferd, das die
+  Stelle erreichen kann (`followAfterRoll` mit `distanceM` und `reachable`); vorher (nächstes Pferd nach
+  Zufall, Plätze bis an Tränke und Unterstand) lag die Nachfolge bei 0,32 (2 s) und 0,30 (10 s). Laufzeit der
+  Dateien allein gemessen: `-2s` 130 s, `-10s` 125 s (Gesamtlauf der Unit-Tests mit allen Dateien etwa 765 s; der
+  CI-Job hat `timeout-minutes: 30`).
+- Hülle liegender Pferde (`lying-pose.test.js`, Pferd und Pony, beide Seiten, alle Bilder des Hinlegens,
+  Wälzens, Aufstehens und Schüttelns; Abstand der Knochenhaut-Eckpunkte zur Kapsel der Herde): Pferd bis
+  1,31 m (beim Aufstehen, hinten), Pony bis 1,08 m; seitlich beim Wälzen bis 0,64 m (Pferd) und 0,44 m
+  (Pony), nach vorn bis 0,33 m. Der Abstand `lyingGapExtraM` ist 1,1 m, denn jedes der zwei Pferde darf
+  höchstens `minGapM / 2 + lyingGapExtraM` = 1,35 m über seine Kapsel hinausreichen (Test).
+- Fellpflege: längste zusammenhängende Fellpflege-Tätigkeit (Standplatz, Pflege, Weggehen) über 100 Seeds
+  mit je 1 800 s etwa 70 s (Grenze im Test: `durationS.groom[1]` + 45 s).
+- Spiel: in 100 Seeds mit je 1 800 s zählte `chosen()` 913 Spiele (Beginn je Spiel); kein Spiel ohne Trab oder
+  Galopp über 1,5 m/s (vorher etwa ein Viertel gebremst und langsam).
+- Zeit eines einzelnen Schritts von `createHerd` (8 Pferde, 6 Seeds, 900 s, mit Hinausführen; jeder Schritt
+  dreimal gemessen, die beste Zeit zählt; Node, ohne Last, Datei allein): längster Schritt 0,9 bis 1,3 ms (drei Läufe)
+  (vorher etwa 7 ms beim ersten Wälzen); Grenze im Test 2 ms.
+- Haltung (`lying-pose.test.js`, Pferd und Pony, beide Seiten, drei Stufen, jedes Bild): Hufe schweben in
+  Übergängen höchstens etwa 0,052 m, Haare tauchen höchstens etwa 0,02 m ein.
+- Über 80 Seeds mit je 1 800 s bei Schritt 0,1 s, 0,05 s und 1/30 s: kein Verletzen von Zaun, Tränke,
+  Unterstand oder Mindestabstand (0,5 m; ausgenommen die zwei Pferde einer Fellpflege).
+- Budget (`stable-budget.test.js`, alle drei Stufen, 8 Pferde, 300 s Stall-Zeit mit Wälzen, Dösen,
+  Fellpflege und Spiel): Dreiecke und Draw Calls bleiben unter den Grenzen der Koppel, die Menge der
+  Programme und Materialien der Pferde bleibt unverändert; `STABLE_LIMITS` ist nicht geändert.
+- Schritt `pasture-roll` im Browser (Software-Renderer ohne GPU, 1 024 × 768, Smoke
+  `stable-pasture-herd.spec.js`), „Mittel": 34 Draw Calls, 40 182 Dreiecke, Speicher-Schätzung 50,56 MB
+  (Reitplatz 65,46 MB), etwa 22 Bilder/s mit einem liegenden Pferd; die Bildrate am Tablet misst STA-034.

@@ -2420,6 +2420,15 @@ Tablet. Kurzfassung der Verträge:
   `getUp`, `shake`), gegenseitige Fellpflege (`groom` als Paar-Haltung) und Spielen/Rennen
   (Trab und Galopp aus `motion.js`, `buck`) als neue Haltungen in `horse/` (Muster `care-motion.js`:
   reine Posen-Funktionen, nur vom Adapter gespielt).
+- **Umsetzung STA-033c (Stand):** `domain/stable/herd.js` (rein) wählt Verhalten, Partner, Wälzen
+  bei Ankunft und Nachfolge; `pasture-motion.js` setzt jede Wahl in Wege um (Routen um Tränke und
+  Unterstand, ein Wälzer zur Zeit, Fellpflege als Paar auf einer geraden Bahn, Spiel in Bahnen mit
+  einmaligem Bremsen) und gibt `gait`, `doze`, `groomSide`, `groomMate`, `lying`, `lyingFrame`,
+  `hop`/`y` aus; `horse/lying-pose.js` (rein: Tabelle von Schlüsselbildern, Zeitlinie, Federn) und
+  `horse/index.js` (`setLying(frame)` mit Boden-Kontakt über Sonden-Vertices) stellen das liegende Pferd,
+  `horse/care-motion.js` Dösen (`restLeg`, Lid) und Fellpflege (Hals zur Seite); `pasture-horses.js`
+  gibt die Haltungen weiter. Es kommen keine neuen Materialien oder Shader-Programme hinzu
+  (`stable-budget.test.js`, STA-033c).
 - **Stufen und Budget:** `stable-lod.js` bekommt `pastureTier({ level, rank })` (`rank` = Abstand
   zur Kamera; „Hoch": die vier nächsten `full/high`, die übrigen `full/medium`, alle mit voller
   Bildrate; „Mittel" und „Niedrig": alle `full/low`, ab Rang 4 halbe Bildrate (R45); nie `calm`, damit jedes
@@ -2448,7 +2457,8 @@ Tablet. Kurzfassung der Verträge:
 - **Smoke:** `stable-pasture-scene.spec.js` (STA-033a, neu: `pasture-8` und die Koppel vom Führweg im
   echten Bild), `stable-pasture.spec.js` (STA-033b, neu: Hinaus und Herein per Button, Koppel-Ansicht,
   Ort nach Neuladen, leere Box; Smartphone-Block `@variant`), `stable-pasture-herd.spec.js`
-  (STA-033c, neu: alle Verhaltensweisen im echten Bild mit festem Zufall); Prüf-Seite Schritte
+  (STA-033c, neu: das Wälzen im echten Bild, auf dem Tablet/PC und auf dem Handy `@variant`; die Entscheidungen und
+  Abläufe der Verhaltensweisen prüfen Unit-Tests); Prüf-Seite Schritte
   `pasture-8` (STA-033a: 8 Pferde auf der Koppel, Bildrate und Budget) und `pasture-roll`
   (STA-033c: Wälzen im Bild).
 - **Umsetzung STA-033b (Stand):** Die Wege durch die Paddock-Tür sind Durchgänge der Szene

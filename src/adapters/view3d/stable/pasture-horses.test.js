@@ -77,7 +77,7 @@ describe('the horses on the pasture', () => {
     pasture.set(eight());
     run(pasture, 120);
     const seen = new Map();
-    for (let i = 0; i < 600; i += 1) {
+    for (let i = 0; i < 1800; i += 1) {
       pasture.update(0.1);
       for (const h of pasture.debug()) {
         seen.set(h.size, new Set([...(seen.get(h.size) ?? []), h.activity]));
@@ -227,7 +227,7 @@ describe('the horses on the pasture', () => {
       pasture.update(0.1);
       for (const box of BOXES) {
         const head = heads.get(200 + box) ?? null;
-        if (pasture.agent(box).activity === 'drink') {
+        if (pasture.agent(box).atTrough) {
           expect(head, `box ${box}`).toBe('trough');
           states.drinking += 1;
         } else {
@@ -447,4 +447,130 @@ describe('the horses at the paddock doors (STA-033b)', () => {
     expect(pasture.called(6)).toBe(true);
     pasture.dispose();
   });
+});
+
+describe('the behaviours of the herd on the pasture (STA-033c, rule 45)', () => {
+  /** Horses that record what they are told (care posture, lying frame, the state of the update). */
+  function recorder() {
+    const calls = new Map();
+    const makeHorse = (options) => {
+      const raw = createHorse(options);
+      const log = { care: [], lying: [], states: [] };
+      calls.set(options.seed - 200, log);
+      const setCare = raw.setCare.bind(raw);
+      raw.setCare = (next) => {
+        log.care.push({ ...next });
+        setCare(next);
+      };
+      const setLying = raw.setLying.bind(raw);
+      raw.setLying = (frame) => {
+        log.lying.push(frame);
+        setLying(frame);
+      };
+      const update = raw.update.bind(raw);
+      raw.update = (dt, state) => {
+        log.states.push({ ...state });
+        update(dt, state);
+      };
+      return raw;
+    };
+    return { calls, makeHorse };
+  }
+
+  /** Runs the (hidden) movement until `found(pasture)` returns a box, then shows the horses for one frame. */
+  function until(pasture, found, seconds = 3000) {
+    pasture.setShown(false);
+    for (let i = 0; i < seconds * 10; i += 1) {
+      pasture.update(0.1, { x: 14, z: -14 });
+      const box = found(pasture);
+      if (box) {
+        pasture.setShown(true);
+        pasture.update(0.1, { x: 14, z: -14 });
+        return box;
+      }
+    }
+    return null;
+  }
+
+  it('tells the horse model to doze, to groom its partner and to lie, and to stand again after', () => {
+    const { calls, makeHorse } = recorder();
+    const pasture = createPastureHorses({ level: 'low', makeHorse });
+    pasture.set(eight());
+    const dozer = until(pasture, (p) => BOXES.find((b) => p.agent(b).doze));
+    expect(dozer).not.toBeNull();
+    expect(calls.get(dozer).care.at(-1)).toMatchObject({ doze: true });
+    const groomer = until(pasture, (p) => BOXES.find((b) => p.agent(b).groomSide !== 0));
+    expect(groomer).not.toBeNull();
+    expect(calls.get(groomer).care.at(-1).groom).toBe(pasture.agent(groomer).groomSide);
+    const roller = until(pasture, (p) => BOXES.find((b) => p.agent(b).lying));
+    expect(roller).not.toBeNull();
+    const frames = calls.get(roller).lying;
+    expect(frames.at(-1)).toBe(pasture.agent(roller).lying);
+    // the horse lies on the ground: the object is not left in the air or in the ground
+    const object = pasture.horse(roller).object;
+    object.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(object);
+    expect(box.min.y).toBeGreaterThan(-0.15);
+    expect(box.min.y).toBeLessThan(0.15);
+    // when it has got up, the model is told so once (null) and stops being told
+    const before = calls.get(roller).lying.length;
+    const standing = until(pasture, (p) => (!p.agent(roller).lying ? roller : null));
+    expect(standing).toBe(roller);
+    expect(calls.get(roller).lying.at(-1)).toBeNull();
+    pasture.update(0.1, { x: 14, z: -14 });
+    expect(calls.get(roller).lying.length).toBeGreaterThanOrEqual(before);
+    pasture.dispose();
+  }, 300_000);
+
+  it('updates a horse that plays at the trot or canter, and every play has its buck that lifts the horse', () => {
+    const { calls, makeHorse } = recorder();
+    const pasture = createPastureHorses({ level: 'low', makeHorse });
+    pasture.set(eight());
+    const open = new Map(); // box -> where the log of the model was when the play began
+    const plays = [];
+    for (let i = 0; i < 60000 && plays.length < 4; i += 1) {
+      pasture.update(0.1, { x: 14, z: -14 });
+      for (const box of BOXES) {
+        const agent = pasture.agent(box);
+        const states = calls.get(box).states;
+        const now = open.get(box);
+        if (agent.activity === 'play') {
+          if (!now) open.set(box, { from: states.length });
+        } else if (now) {
+          const told = states.slice(now.from);
+          plays.push({
+            fast: told.some((s) => ['trot', 'canter'].includes(s.gait) && s.speed > 1.5),
+            buck: told.some((s) => s.hop && s.hop.progress >= 0 && s.y > 0),
+          });
+          open.delete(box);
+        }
+      }
+    }
+    expect(plays.length).toBeGreaterThanOrEqual(3);
+    for (const play of plays) expect(play).toEqual({ fast: true, buck: true });
+    pasture.dispose();
+  }, 300_000);
+
+  it('gives the model walk and halt as before to every horse that does not play', () => {
+    const { calls, makeHorse } = recorder();
+    const pasture = createPastureHorses({ level: 'low', makeHorse });
+    pasture.set(eight());
+    const seen = new Set();
+    const told = new Map(BOXES.map((b) => [b, 0]));
+    for (let i = 0; i < 6000; i += 1) {
+      pasture.update(0.1, { x: 14, z: -14 });
+      for (const box of BOXES) {
+        const states = calls.get(box).states;
+        if (states.length === told.get(box)) continue;
+        told.set(box, states.length);
+        const playing = pasture.agent(box).activity === 'play';
+        if (playing) continue;
+        seen.add(states.at(-1).gait);
+        expect(['halt', 'walk'], `box ${box} at ${i}`).toContain(states.at(-1).gait);
+      }
+    }
+    expect(seen.has('walk')).toBe(true);
+    expect(seen.has('halt')).toBe(true);
+    pasture.dispose();
+  }, 120_000);
 });

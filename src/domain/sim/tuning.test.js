@@ -59,7 +59,7 @@ describe('tuning values the other layers read', () => {
 describe('stable values (STA-001)', () => {
   const stable = TUNING.stable;
 
-  it('has exactly the thirteen keys', () => {
+  it('has exactly the fourteen keys', () => {
     expect(Object.keys(stable).sort()).toEqual(
       [
         'aftercareDurationS',
@@ -67,6 +67,7 @@ describe('stable values (STA-001)', () => {
         'dryWalkDurationS',
         'extrasLimit',
         'feedWalk',
+        'herd',
         'leadSkipLockS',
         'leadStartDelayS',
         'minRidingTimeS',
@@ -130,9 +131,9 @@ describe('stable values (STA-001)', () => {
       expect(range[0]).toBeGreaterThan(0);
       expect(range[1]).toBeGreaterThanOrEqual(range[0]);
     }
-    expect(p.moveChance + p.drinkChance).toBeLessThanOrEqual(1);
-    expect(p.moveChance).toBeGreaterThan(0);
-    expect(p.drinkChance).toBeGreaterThan(0);
+    // what a horse does next is chosen by the herd (herd.shares), not by chances of the pasture
+    expect(p).not.toHaveProperty('moveChance');
+    expect(p).not.toHaveProperty('drinkChance');
     expect(p.walkSpeedMps).toBeGreaterThan(0.3);
     expect(p.walkSpeedMps).toBeLessThanOrEqual(1.4);
     expect(p.grazeShareMin).toBe(0.5);
@@ -142,6 +143,115 @@ describe('stable values (STA-001)', () => {
     expect(p.stallS).toBeGreaterThan(0);
     expect(p.arriveM).toBeGreaterThan(0.05);
     expect(p.arriveM).toBeLessThan(0.5);
+  });
+
+  // STA-033c (R45): the behaviour of the herd
+  it('the herd shares add up to one, grazing takes at least half and every behaviour has a share', () => {
+    const { shares, durationS } = stable.herd;
+    expect(Object.keys(shares).sort()).toEqual(
+      ['doze', 'drink', 'graze', 'groom', 'look', 'play', 'roll', 'walk'].sort(),
+    );
+    const sum = Object.values(shares).reduce((a, b) => a + b, 0);
+    expect(sum).toBeCloseTo(1, 9);
+    expect(shares.graze).toBeGreaterThanOrEqual(0.5);
+    for (const [kind, share] of Object.entries(shares)) {
+      expect(share, kind).toBeGreaterThan(0);
+    }
+    for (const range of Object.values(durationS)) {
+      expect(range).toHaveLength(2);
+      expect(range[0]).toBeGreaterThan(0);
+      expect(range[1]).toBeGreaterThanOrEqual(range[0]);
+    }
+  });
+
+  it('the groom lasts 10 to 30 seconds and a play at most 10 seconds, at least 2 minutes apart (R45)', () => {
+    const h = stable.herd;
+    expect(h.durationS.groom[0]).toBeGreaterThanOrEqual(10);
+    expect(h.durationS.groom[1]).toBeLessThanOrEqual(30);
+    expect(h.playMaxS).toBeLessThanOrEqual(10);
+    expect(h.durationS.play[1]).toBeLessThanOrEqual(h.playMaxS);
+    expect(h.playGapS).toBeGreaterThanOrEqual(120);
+  });
+
+  it('the chances of the herd are chances, the roll after the turn out falls into the first minute', () => {
+    const h = stable.herd;
+    for (const key of [
+      'rollAfterTurnOut',
+      'rollFollow',
+      'playAloneChance',
+      'canterChance',
+      'dozeAtShelterChance',
+    ]) {
+      expect(h[key], key).toBeGreaterThanOrEqual(0);
+      expect(h[key], key).toBeLessThanOrEqual(1);
+    }
+    expect(h.rollAfterTurnOut).toBe(0.5);
+    expect(h.rollFollow).toBe(0.4);
+    expect(h.rollAfterTurnOutS[1]).toBeLessThan(h.rollWindowS);
+    expect(h.rollWindowS).toBe(60);
+    expect(Number.isInteger(h.playPartnersMax)).toBe(true);
+    expect(h.groomLateralM).toBeGreaterThan(0);
+    expect(h.groomAlongM).toBeGreaterThan(0);
+  });
+
+  // STA-033c (QA round 1, M3): every game value of the movement of the herd is in the tuning
+  it('has the values of the movement of the herd (the sand, the groom, the play, the share keeper) as numbers', () => {
+    const h = stable.herd;
+    for (const key of [
+      'deficitFloor',
+      'deficitPriorHorseS',
+      'rollSpotsMax',
+      'rollFollowValidS',
+      'rollAwayM',
+      'rollTwoRoundsS',
+      'groomWalkMps',
+      'groomAwayWaitS',
+      'rollRetryS',
+      'rollGrassLateS',
+      'rollFollowWaitS',
+      'rollFollowApproachM',
+      'rollSpotClearM',
+      'groomLaneClearM',
+      'groomRoomM',
+      'groomStepEaseS',
+      'groomStepFailsMax',
+      'routeRoomM',
+      'routeEndsM',
+      'routeCutM',
+      'rollArriveM',
+      'rollNoProgressS',
+      'rollNoProgressM',
+      'rollWalkFactor',
+      'rollWalkBaseS',
+      'backoffM',
+      'backoffAfterS',
+      'backoffTries',
+      'sandKeepFreeM',
+      'routeStartFreeM',
+      'routeLegMaxM',
+      'sidestepM',
+      'playLaneClearM',
+      'playMateClearM',
+      'playMinPeakMps',
+      'playBuckM',
+      'buckS',
+    ]) {
+      expect(Number.isFinite(h[key]), key).toBe(true);
+      expect(h[key], key).toBeGreaterThan(0);
+    }
+    expect(h.sidestepTurns.length).toBeGreaterThan(2);
+    expect(Number.isInteger(h.rollSpotsMax)).toBe(true);
+    expect(h.rollSpotsMax).toBeGreaterThanOrEqual(2);
+    expect(h.rollWayGraceS).toBeGreaterThanOrEqual(0);
+    expect(h.rollFollowWaitS).toBeGreaterThan(0);
+    // a horse that follows comes soon enough to be seen following (coordinator decision 2026-12-13)
+    expect(h.rollFollowValidS).toBeLessThanOrEqual(120);
+    expect(h.groomAwayShortM.length).toBeGreaterThan(1);
+    expect(Math.min(...h.groomAwayShortM)).toBeLessThan(Math.min(...h.groomAwayM));
+    expect(h.deficitFloor).toBeLessThan(1);
+    expect(h.rollGrassLateS).toBeLessThan(h.rollWindowS - h.rollAfterTurnOutS[1]);
+    expect(h.rollTwoRoundsS).toBeGreaterThan(h.durationS.roll[0]);
+    expect(h.rollTwoRoundsS).toBeLessThan(h.durationS.roll[1]);
   });
 
   // STA-033b (R43): the way through the paddock door and the beat of the changes by themselves

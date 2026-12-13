@@ -7,6 +7,7 @@
 //   pasture.set(entries)            the horses on the pasture: [{ box, appearance: { size, coat, marking }, blanket }];
 //                                   a new one comes to a free place, one that is not listed leaves, a listed one
 //                                   keeps its place and takes the new look (more than 8, or no free place: left out)
+//                                   an entry with `rollAtS` (seconds) plans a roll of a new horse at that time (the test page)
 //   pasture.set(entries, { keep })  as above; the horses of the boxes in `keep` (an iterable) stay even when they are not listed
 //                                   (a horse that is in a pass through its paddock door, STA-033b)
 //   pasture.putAt(entry, pose, walkTo)   STA-033b: a horse that comes through its paddock door: at `pose` (the object origin
@@ -31,7 +32,7 @@
 //                                   animated every other frame on every level; `viewOf` (optional) returns the
 //                                   view for `cull` and is called once the tiers of this frame are set, so the
 //                                   triangles that `cull` counts are the ones that are drawn
-//   pasture.debug()                 [{ box, size, x, z, heading, activity, tier, detail, halfRate, halter, saddled,
+//   pasture.debug()                 [{ box, size, x, z, heading, activity, lying, tier, detail, halfRate, halter, saddled,
 //                                   blanketVisible, drawn }] for the tests and the test page
 //   pasture.dispose()
 //
@@ -50,23 +51,25 @@ import { pastureTier } from './stable-lod.js';
 
 /** The most horses on the pasture: the boxes of the stable. */
 export const PASTURE_CAPACITY = 8;
-const WALKING_SPEED = 0.15;
 // the sphere that holds a horse for the frustum test: the body centre, a little more than its half length
 const HORSE_CENTRE_Y = 1.0;
 const HORSE_RADIUS = 1.7;
 const CENTRE = new THREE.Sphere(new THREE.Vector3(), HORSE_RADIUS);
 const POINT = new THREE.Vector3();
 
-/** The state that the horse model is updated with: the gait follows the speed, the head the graze value. */
+/**
+ * The state that the horse model is updated with: the gait follows the speed (a play: trot and canter), the
+ * head the graze value, the buck of a play is a hop with its height.
+ */
 function stateOf(agent) {
   return {
-    gait: agent.speed >= WALKING_SPEED ? 'walk' : 'halt',
+    gait: agent.gait,
     speed: agent.speed,
     turnRate: agent.turnRate,
     graze: agent.graze,
-    y: 0,
+    y: agent.y,
     jump: null,
-    hop: null,
+    hop: agent.hop,
     refusal: null,
   };
 }
@@ -87,7 +90,9 @@ export function createPastureHorses({
   const horses = new Map(); // box → { box, raw, agent, blanket, tier, detail, halfRate, head, owed }
 
   function create(entry, spawn = null) {
-    const agent = spawn ? spawn() : herd.add(entry.appearance.size);
+    const agent = spawn
+      ? spawn()
+      : herd.add(entry.appearance.size, { rollAtS: entry.rollAtS ?? null });
     if (!agent) return null;
     const { tier, detail } = pastureTier({ level, rank: horses.size });
     const raw = makeHorse({
@@ -117,6 +122,9 @@ export function createPastureHorses({
       detail,
       halfRate: false,
       head: null,
+      doze: false,
+      groom: 0,
+      lying: false,
       owed: 0,
       drawn: true,
       look: null,
@@ -153,7 +161,10 @@ export function createPastureHorses({
     const a = made.agent;
     const x = a.x + Math.sin(a.heading) * GRAZING.bodyOffset;
     const z = a.z + Math.cos(a.heading) * GRAZING.bodyOffset;
-    made.raw.object.position.set(x, 0, z);
+    // the height: a buck lifts the horse; a lying horse sets its own (it rests on the ground)
+    made.raw.object.position.x = x;
+    made.raw.object.position.z = z;
+    if (!a.lying) made.raw.object.position.y = a.y;
     made.raw.object.rotation.set(0, a.heading, 0);
   }
 
@@ -216,11 +227,24 @@ export function createPastureHorses({
     });
   }
 
+  /** The care posture of a horse: the head at the trough, a doze, a groom, the pose of a lying horse. */
   function pose(made) {
-    const head = made.agent.activity === 'drink' ? 'trough' : null;
-    if (head !== made.head) {
-      made.head = head;
-      made.raw.setCare({ head, eating: false });
+    const a = made.agent;
+    const want = {
+      head: a.atTrough ? 'trough' : null,
+      doze: a.doze,
+      groom: a.groomSide,
+    };
+    if (want.head !== made.head || want.doze !== made.doze || want.groom !== made.groom) {
+      made.head = want.head;
+      made.doze = want.doze;
+      made.groom = want.groom;
+      made.raw.setCare({ head: want.head, eating: false, doze: want.doze, groom: want.groom });
+    }
+    // the lying pose is given every frame while it lasts, and once more (null) when it is over
+    if (a.lying || made.lying) {
+      made.raw.setLying(a.lying);
+      made.lying = Boolean(a.lying);
     }
   }
 
@@ -327,6 +351,7 @@ export function createPastureHorses({
             z: agent.z,
             heading: agent.heading,
             activity: agent.activity,
+            lying: Boolean(agent.lying),
             tier: made.raw.tier,
             detail: made.detail,
             halfRate: made.halfRate,

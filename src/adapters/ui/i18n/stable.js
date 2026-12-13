@@ -181,6 +181,9 @@ export default {
       '„Hereinholen“ vor der leeren Box (oder Enter) oder ein Name in der Koppel: Das Pferd geht in seine Box, auch mehrere nacheinander',
     'help.stable.touch.bringIn':
       '„Hereinholen“ vor der leeren Box oder ein Name in der Koppel: Das Pferd geht in seine Box, auch mehrere nacheinander',
+    // STA-033c: behaviour of the herd (R45)
+    'help.stable.kb.rolling': 'Pferde wälzen sich gern, wenn sie sich wohlfühlen',
+    'help.stable.touch.rolling': 'Pferde wälzen sich gern, wenn sie sich wohlfühlen',
   },
   en: {
     // STA-001: coats, sizes, default names of the boxes
@@ -364,5 +367,8 @@ export default {
       '"Bring in" in front of the empty box (or Enter) or a name on the pasture: the horse goes into its box, several one after the other',
     'help.stable.touch.bringIn':
       '"Bring in" in front of the empty box or a name on the pasture: the horse goes into its box, several one after the other',
+    // STA-033c: behaviour of the herd (R45)
+    'help.stable.kb.rolling': 'Horses like to roll when they feel good',
+    'help.stable.touch.rolling': 'Horses like to roll when they feel good',
   },
 };

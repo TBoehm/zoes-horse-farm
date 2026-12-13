@@ -68,6 +68,7 @@ const STABLE_ICONS = {
   feedStand: ['feedStand'],
   pasture: ['action-toPasture', 'pasture-open'],
   bringIn: ['bring-in'],
+  rolling: ['pasture-open'],
 };
 
 export const STABLE_KEYBOARD_ROWS = [
@@ -91,6 +92,7 @@ export const STABLE_KEYBOARD_ROWS = [
   { id: 'feedStand', icons: STABLE_ICONS.feedStand, textKey: 'help.stable.kb.feedStand' },
   { id: 'pasture', icons: STABLE_ICONS.pasture, textKey: 'help.stable.kb.pasture' },
   { id: 'bringIn', icons: STABLE_ICONS.bringIn, textKey: 'help.stable.kb.bringIn' },
+  { id: 'rolling', icons: STABLE_ICONS.rolling, textKey: 'help.stable.kb.rolling' },
 ];
 
 export const STABLE_TOUCH_ROWS = [
@@ -104,6 +106,7 @@ export const STABLE_TOUCH_ROWS = [
   { id: 'feedStand', icons: STABLE_ICONS.feedStand, textKey: 'help.stable.touch.feedStand' },
   { id: 'pasture', icons: STABLE_ICONS.pasture, textKey: 'help.stable.touch.pasture' },
   { id: 'bringIn', icons: STABLE_ICONS.bringIn, textKey: 'help.stable.touch.bringIn' },
+  { id: 'rolling', icons: STABLE_ICONS.rolling, textKey: 'help.stable.touch.rolling' },
 ];
 
 export const HELP_MODES = ['keyboard', 'touch'];

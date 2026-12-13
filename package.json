@@ -15,7 +15,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run",
+    "test": "vitest run --project unit && vitest run --project timing",
     "test:watch": "vitest",
     "smoke": "playwright test",
     "smoke:local": "playwright test --grep-invert @variant",
