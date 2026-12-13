@@ -183,6 +183,17 @@ und die Mini-Spec.
   Hinausführen den Türsturz berühren.
 - Koppel-Ansicht: der Schutz des Pferdes der Fokus-Box vor der Stallzeit gilt auch dort, ist aber
   unschädlich (die Fokus-Box ist die Box, vor der das Kind zuletzt stand).
+- QA-Runde 2 (2026-12-13, medium): Die Buchführung zu Regel 43 (ein Durchgang zur Zeit, ein Pferd,
+  das von selbst geht, geht zuerst zu Ende, gemerkte Pferde des Besuchs) liegt im Stall-Bildschirm,
+  nicht im Application-Code; die Entscheidung selbst trifft die Domain. Später in ein kleines
+  Application-Modul mit Unit-Tests verlegen.
+- QA-Runde 2 (minor): Ein Wechsel, den das Kind angetippt hat, der aber noch hinter einem Gang der
+  Stall-Zeit wartet, wird erst beim Start gespeichert; wird die App in dieser Zeit geschlossen, steht
+  das Pferd nach dem Neuladen am alten Ort.
+- QA-Runde 2 (minor): Der Namens-Button eines Pferdes, das von selbst hereingeht, verschwindet in der
+  Koppel-Ansicht sofort, obwohl das Pferd noch über die Wiese geht.
+- QA-Runde 2 (minor): Die Namens-Buttons in der Koppel-Ansicht haben auf dem Handy 4 px Abstand,
+  andere 64-px-Buttons 8 px; Zoe beurteilt es am Gerät.
 
 ## Links
 - Konzept: [Pferdestall](../concept.md), Regeln 3, 6, 8, 10, 27, 30, 32, 33, 36–38, 42–44.
