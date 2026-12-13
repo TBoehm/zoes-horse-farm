@@ -283,7 +283,7 @@ export function createStableScene(
   scene.add(outdoorMesh);
   // the pasture behind the stable (STA-033a): a mesh of its own (one more draw call), with the paddock doors
   const pasture = createPasture({ level, material: materials.lamps, release });
-  scene.add(pasture.mesh);
+  scene.add(pasture.mesh, pasture.details);
   // the feed that lies in the trough of the feeding place (STA-032b): another geometry of the same mesh
   let portion = null;
   function setPortion(kind) {
@@ -930,6 +930,10 @@ export function createStableScene(
 
   /** The horses on the pasture are drawn from the yard and in the pasture view (rule 44). */
   function refreshPasture() {
+    // the tufts and flowers are for the pasture view; from the yard the horses of the pasture come first (rule 44)
+    pasture.setDetailsShown(pastureView);
+    // and the pasture is drawn first only there: the grass would else be filled over the meadow twice
+    pasture.setDrawnFirst(pastureView);
     pastureHorses.setShown(
       pastureShown({ outdoors: cam.pose.position.x < 0, pastureView }) &&
         pastureHorses.boxes().length > 0,

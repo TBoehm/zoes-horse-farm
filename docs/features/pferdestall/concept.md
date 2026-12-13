@@ -1,6 +1,6 @@
 # Pferdestall (Konzept)
 
-Status: freigegeben (Änderung vom 2026-12-12 Koppel und Futterplatz: vom User freigegeben am 2026-12-12) · Stand: 2026-12-12 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
+Status: freigegeben (Änderung vom 2026-12-12 Koppel und Futterplatz: vom User freigegeben am 2026-12-12; Änderung vom 2026-12-13 Koppel gestalten: Entscheidung Koordinator, Empfehlung übernommen, vom User jederzeit änderbar) · Stand: 2026-12-13 · Plattform: Web (statisch, Browser auf PC, Tablet, Handy)
 
 Änderungen nach der Freigabe vom 2026-12-05:
 
@@ -169,6 +169,23 @@ Status: freigegeben (Änderung vom 2026-12-12 Koppel und Futterplatz: vom User f
   - Hat ein Pferd schon ein unverbrauchtes Kraftfutter, zeigt es bei „Zum Futterplatz" freundlich,
     dass es seine Portion hat; in der Nahansicht steht dann ein Kraftfutter-Symbol neben dem Namen.
   Was darüber hinaus offen ist, steht im Abschnitt „Offene Punkte (Koppel und Futterplatz)".
+- 2026-12-13: Koppel gestalten (Urteil des Users zur fertigen Koppel: „noch sehr detailarm"; die
+  Leistung am Tablet nennt er „mittel", mehr Details dürfen sie nicht spürbar kosten). Ergänzt:
+  Regel 42 (Ausstattung und Umgebung der Koppel) und „Offene Punkte (Koppel und Futterplatz)"
+  (Punkt 10). Die übrigen Regeln sind unverändert. Entscheidung Koordinator 2026-12-13 (Empfehlung
+  übernommen, vom User jederzeit änderbar):
+  - Die Koppel sieht wie eine echte Pferdeweide aus: Gras in mehreren Grüntönen mit Büscheln und
+    Wiesenblumen, ausgetretene Stellen, wo Pferde oft stehen, Zaunpfähle aus sichtbarem Holz, ein
+    geschlossenes Koppeltor mit Riegel, eine Heuraufe und ein Salzleckstein im Unterstand, ein
+    Schatten-Baum am Zaun; dahinter Hecken, Bäume und sanfte Hügel.
+  - Alles davon ist Dekoration: Die Herde nutzt Baum, Heuraufe und Salzleckstein nicht (ein
+    späteres Ticket kann das ändern), niemand geht durch das Koppeltor, und das Verhalten (Regel 45)
+    bleibt, wie es ist.
+  - Die Grenzen für Grafikspeicher und Bildrate (Regel 9) gelten unverändert; auf „Niedrig" ist
+    die Ausstattung sparsamer.
+  - Nach dem Ticket-Review (STA-033d, Runde 1): Vom Hof und vom Führweg aus dürfen Grasbüschel
+    und Blumen fehlen, damit die Pferde auf der Koppel dort so oft zu sehen bleiben wie bisher
+    (Regel 44).
 
 ## Ziel
 
@@ -795,8 +812,19 @@ Abzeichen).
     grenzt mit ihrem Zaun an den Hof (Regel 38). Jede Box hat in ihrer Rückwand eine Paddock-Tür
     direkt auf die Koppel (wie bei einer Paddockbox); nur durch sie geht ein Pferd allein, nie durch
     die Stallgasse oder über den Hof. Jedes Pferd ist zu jeder Zeit an genau einem Ort: in seiner
-    Box oder auf der Koppel. Tränke, Unterstand, Wälzplatz, Zaun und Paddock-Türen reagieren nicht
-    auf Antippen. Auf der Koppel tragen Pferde nie Halfter oder Sattel; eine aufgelegte Decke
+    Box oder auf der Koppel. Die Koppel MUSS wie eine gepflegte echte Pferdeweide aussehen: Gras in
+    mehreren Grüntönen mit Grasbüscheln, dazwischen Gänseblümchen, Klee und Löwenzahn; ausgetretene,
+    erdige Stellen, wo Pferde oft stehen (vor den Paddock-Türen, an der Tränke, vor dem Unterstand
+    und am Koppeltor); Zaunpfähle aus sichtbarem Holz; im Zaun ein geschlossenes Koppeltor mit
+    Riegel; im Unterstand eine Heuraufe mit Heu und ein Salzleckstein; am Zaun ein großer Baum,
+    dessen Krone über die Koppel ragt und Schatten auf das Gras wirft. Hinter dem Zaun stehen Hecken
+    und Bäume, am Horizont sanfte Hügel statt eines leeren Rands. Diese Ausstattung ist Dekoration:
+    Die Pferde nutzen Baum, Heuraufe und Salzleckstein nicht, kein Pferd geht durch das Koppeltor,
+    und sie ändert nichts am Spielstand und am Verhalten (Regel 45). Auf „Niedrig" DARF sie
+    sparsamer sein (weniger Grasbüschel und Blumen); Grafikspeicher und Bildrate gelten wie in
+    Regel 9. Vom Hof und vom Führweg aus DÜRFEN Grasbüschel und Blumen fehlen: Dort haben die
+    Pferde auf der Koppel Vorrang (Regel 44). Tränke, Unterstand, Wälzplatz, Zaun, Koppeltor, Paddock-Türen und die ganze
+    Ausstattung reagieren nicht auf Antippen. Auf der Koppel tragen Pferde nie Halfter oder Sattel; eine aufgelegte Decke
     (Regel 22) bleibt auf (wie eine Weidedecke). Die Deko-Koppel am Reitplatz (Regel 3 des
     Springreiten-Trainers) ist nicht diese Koppel: Sie bleibt, ihre Pferde sind keine Stall-Pferde
     und haben keine Namen und keine Buttons.
@@ -1091,6 +1119,9 @@ gilt der Text der Regeln:
 8. Lage, Größe und Ausstattung der Koppel und des Futterplatzes stehen als Richtwerte in den Regeln
    42 und 46; die genaue Lage legt die Mini-Spec fest, Zoe nimmt die Optik am Tablet ab.
 9. Wetter, Tageszeit und „abends alle Pferde herein" sind nicht geplant.
+10. Die Pferde nutzen den Baum nicht als Schattenplatz und fressen nicht an Heuraufe oder
+    Salzleckstein (Änderung vom 2026-12-13); echte Pferde tun beides. Ob die Herde das später zeigt,
+    ist offen (eigenes Ticket, Regel 45 müsste ergänzt werden).
 
 ## Recherche (Stand 2026-12-10)
 

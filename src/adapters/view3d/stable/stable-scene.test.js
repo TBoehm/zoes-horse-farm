@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { installFakeCanvas } from '../../../../tests/support/fake-canvas.js';
+import { sceneStats } from '../../../../tests/support/scene-stats.js';
 import { collectGpuObjects, createGpuEpoch, detachFromLostContext } from '../resilience.js';
 import { QUALITY_PRESETS } from '../quality.js';
 import { STABLE_SEED, createRng } from '../textures.js';
@@ -33,6 +34,7 @@ import {
 import { boxVolume, rayThroughPixel } from './pick-math.js';
 import { REVEAL_KEY, buildPartGeometries, hayShape, waterShape } from './props.js';
 import { stableAssetPlan } from './stable-asset-plan.js';
+import { PASTURE_RENDER_ORDER } from './pasture-mesh.js';
 import { STABLE_LIGHTS, TRANSITION_S, createStableScene } from './stable-scene.js';
 
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -206,7 +208,13 @@ describe('contract', () => {
         // the soft shadow spot of the horses shows only with a horse (STA-013a), the veil of the
         // runs only while it covers something (STA-013b)
         // the leader and her rope (STA-028) hide as a whole: the group is off, the parts stay on
-        const ownVisible = !['stable-horse-shadow', 'stable-veil', 'stable-rope'].includes(o.name);
+        // the tufts and flowers (STA-033d) show only in the pasture view (tested there)
+        const ownVisible = ![
+          'stable-horse-shadow',
+          'stable-veil',
+          'stable-rope',
+          'stable-pasture-details',
+        ].includes(o.name);
         expect(o.visible, o.name).toBe(ownVisible);
         expect(o.frustumCulled, o.name).toBe(false);
         expect(o.castShadow, o.name).toBe(false);
@@ -4164,6 +4172,9 @@ describe('the pasture in the scene (STA-033a)', () => {
     return stable.play(kind, 6, { appearance });
   };
 
+  // frames of the led round (431 outdoors) with a horse of the pasture in the picture that was drawn, measured
+  // before STA-033d (docs/specs/pferdestall/STA-033-koppel.md, appendix)
+  const DRAWN_BASELINE = { low: 308, medium: 271, high: 274 };
   it.each(QUALITY_LEVELS)(
     'has horses of the pasture in the picture on the led round in the yard on %s (rule 44)',
     (level) => {
@@ -4184,6 +4195,9 @@ describe('the pasture in the scene (STA-033a)', () => {
       expect(frames).toBeGreaterThan(100);
       expect(seen.withHorse / frames).toBeGreaterThan(0.3);
       expect(seen.withDrawnHorse / frames).toBeGreaterThan(0.3);
+      // STA-033d must not take horses out of the picture: at least as many frames with a drawn horse of the
+      // pasture as before it
+      expect(seen.withDrawnHorse).toBeGreaterThanOrEqual(DRAWN_BASELINE[level]);
       run1.cancel();
       stable.dispose();
     },
@@ -4303,6 +4317,136 @@ describe('the pasture in the scene (STA-033a)', () => {
       for (const filter of PICK_FILTERS) expect(stable.pick(ray, filter), filter).toBeNull();
     }
     stable.dispose();
+  });
+
+  // STA-033d (rule 42): the tufts of grass and the flowers are one mesh of their own that only the pasture view
+  // draws; it shares the material of the pasture (no new shader program) and costs one draw call
+  describe('the tufts and flowers of the pasture (STA-033d)', () => {
+    const details = (stable) => mesh(stable, 'stable-pasture-details');
+
+    it.each(QUALITY_LEVELS)(
+      'draws them in the pasture view only, with the material of the pasture and one more draw call on %s',
+      (level) => {
+        const stable = make(level);
+        expect(details(stable).isMesh).toBe(true);
+        expect(details(stable).material).toBe(mesh(stable, 'stable-pasture').material);
+        expect(details(stable).castShadow).toBe(false);
+        expect(details(stable).visible).toBe(false);
+        const callsOff = sceneStats(stable.scene).calls;
+        stable.setPastureView(true, { immediate: true });
+        run(stable, 0.3);
+        expect(details(stable).visible).toBe(true);
+        expect(sceneStats(stable.scene).calls - callsOff).toBe(1);
+        // a view of the stable puts them away again
+        stable.setFocus(1, 'aisle', { immediate: true });
+        run(stable, 0.3);
+        expect(details(stable).visible).toBe(false);
+        expect(sceneStats(stable.scene).calls).toBe(callsOff);
+        stable.dispose();
+      },
+    );
+
+    it('does not draw them while the camera is outdoors (the led run in the yard, rule 44)', () => {
+      const stable = make();
+      stable.setRoster(roster([1, 2, 3, 4, 5, 6]));
+      stable.setPastureHorses(entries([1, 2, 3, 4, 5, 7, 8]));
+      const run1 = stable.play('leadYard', 6, {
+        appearance: { size: 'horse', coat: 'bay', marking: 'star' },
+      });
+      let outdoors = 0;
+      for (let i = 0; i < 4000 && stable.debugState().runPlaying; i += 1) {
+        stable.update(0.05);
+        if (stable.debugState().camera.outdoors) {
+          outdoors += 1;
+          expect(details(stable).visible).toBe(false);
+        }
+      }
+      expect(outdoors).toBeGreaterThan(10);
+      run1.cancel();
+      stable.dispose();
+    });
+
+    it('has fewer tufts and flowers on low than on medium, and on medium at most as many as on high', () => {
+      const triangles = QUALITY_LEVELS.map((level) => {
+        const stable = make(level);
+        const count = details(stable).geometry.attributes.position.count / 3;
+        stable.dispose();
+        return count;
+      });
+      expect(triangles[0]).toBeLessThan(triangles[1]);
+      expect(triangles[1]).toBeLessThanOrEqual(triangles[2]);
+    });
+
+    it('follows a change of the level and keeps the doors and the view', () => {
+      const stable = make('low');
+      stable.setPastureDoor(5, true);
+      stable.setPastureView(true, { immediate: true });
+      const low = details(stable).geometry.attributes.position.count;
+      stable.setQuality(QUALITY_PRESETS.high);
+      expect(details(stable).geometry.attributes.position.count).toBeGreaterThan(low);
+      expect(details(stable).visible).toBe(true);
+      expect(stable.boxInfo(5).pastureDoor).toBe(true);
+      stable.dispose();
+    });
+
+    it('gives no hit for any filter on the tree, gate, hay rack, salt lick or hedges (AC 9)', () => {
+      const stable = make();
+      stable.setRoster(roster(ALL));
+      stable.setPastureView(true, { immediate: true });
+      stable.update(0.1, new THREE.PerspectiveCamera(58, 1280 / 800, 0.1, 900));
+      const { tree, rack, lick, gate, surround } = PASTURE;
+      const aims = [
+        [tree.trunk.x, 1.5, tree.trunk.z],
+        [tree.crown[0].x, tree.crown[0].y, tree.crown[0].z],
+        [(gate.x0 + gate.x1) / 2, 0.7, PASTURE.area.z0],
+        [(rack.x0 + rack.x1) / 2, rack.y1, (rack.z0 + rack.z1) / 2],
+        [lick.x, lick.holder + 0.1, lick.z],
+        [10, 0.7, surround.north.z0 + 0.5],
+        [surround.east.x0 + 0.5, 0.7, -20],
+      ];
+      // straight down from above, as the feed stand test does: a hit would show here
+      for (const [ax, ay, az] of aims) {
+        const ray = { origin: { x: ax, y: ay + 3, z: az }, direction: { x: 0, y: -1, z: 0 } };
+        expect(stable.pick(ray, 'box'), `box at ${ax}, ${az}`).toBeNull();
+        for (const filter of PICK_FILTERS) {
+          expect(stable.pick(ray, filter, { box: 1 }), `${filter} at ${ax}, ${az}`).toBeNull();
+        }
+      }
+      stable.dispose();
+    });
+
+    it('draws the pasture meshes first in the pasture view only: from the yard the building comes first', () => {
+      const stable = make();
+      stable.setRoster(roster([1, 2, 3, 4, 5, 6]));
+      stable.setPastureHorses(entries([1, 2, 3, 4, 5, 7, 8]));
+      const order = () => [
+        mesh(stable, 'stable-pasture').renderOrder,
+        mesh(stable, 'stable-pasture-details').renderOrder,
+      ];
+      expect(order()).toEqual([0, 0]);
+      stable.setPastureView(true, { immediate: true });
+      run(stable, 0.3);
+      expect(order()).toEqual([PASTURE_RENDER_ORDER, PASTURE_RENDER_ORDER]);
+      expect(PASTURE_RENDER_ORDER).toBeLessThan(mesh(stable, 'stable-outdoor').renderOrder);
+      stable.setFocus(1, 'aisle', { immediate: true });
+      run(stable, 0.3);
+      expect(order()).toEqual([0, 0]);
+      // the led round in the yard: no view of the pasture, so the order of the scene
+      const run1 = stable.play('leadYard', 6, {
+        appearance: { size: 'horse', coat: 'bay', marking: 'star' },
+      });
+      let outdoors = 0;
+      for (let i = 0; i < 4000 && stable.debugState().runPlaying; i += 1) {
+        stable.update(0.05);
+        if (stable.debugState().camera.outdoors) {
+          outdoors += 1;
+          expect(order()).toEqual([0, 0]);
+        }
+      }
+      expect(outdoors).toBeGreaterThan(10);
+      run1.cancel();
+      stable.dispose();
+    });
   });
 
   it('frees the horses on the pasture with the scene', () => {

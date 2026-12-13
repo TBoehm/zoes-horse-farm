@@ -36,6 +36,10 @@ import { PASTURE, STABLE_LAYOUT, YARD, boxLayout, horsePlace, stableParts } from
 import { DECOR_SHAPES } from './decor.js';
 import { buildPartGeometries, waterShape } from './props.js';
 import { createStableHorses, rosterTargets } from './stable-horses.js';
+import { hitTriangles } from '../../../../tests/support/ray-cast.js';
+import { outdoorParts, partsGeometry } from './outdoor-plan.js';
+import { pastureParts } from './pasture-plan.js';
+import { BLADE, FLOWER_KINDS, flowerGroups, tuftSpots } from './pasture-details.js';
 
 const BOXES = [1, 2, 3, 4, 5, 6, 7, 8];
 const SIZES = ['horse', 'pony'];
@@ -854,4 +858,185 @@ describe('pastureShot (STA-033a, rule 42: the whole pasture from the viewpoint)'
       Math.hypot(pose.position.x - pose.target.x, pose.position.z - pose.target.z);
     expect(dist(small)).toBeGreaterThan(dist(full));
   });
+});
+
+// STA-033d (rule 42): from the viewpoint nothing of the furnishing hides the grass or the things on it, and the
+// gate, the hay rack and the salt lick are in the picture
+describe('the pasture view and the furnishing (STA-033d)', () => {
+  const VIEWS_OF_THE_PASTURE = [FULL_VIEW, WHOLE(1280, 530), WHOLE(1024, 768), WHOLE(568, 320)];
+  const LEVELS = ['low', 'medium', 'high'];
+  const a = PASTURE.area;
+  const origin = (pose) => [pose.position.x, pose.position.y, pose.position.z];
+
+  /** Is the straight line from the camera of `pose` to `target` free of the triangles `mesh`? */
+  const free = (mesh, pose, target) => {
+    const from = origin(pose);
+    const d = [target.x - from[0], target.y - from[1], target.z - from[2]];
+    const length = Math.hypot(...d);
+    const hit = hitTriangles(
+      mesh,
+      from,
+      d.map((v) => v / length),
+      { maxDistance: length - 0.02 },
+    );
+    return hit === Infinity;
+  };
+  /** The hedges and the trees of the mesh of the yard (the shade tree, the trees behind the fence, the others). */
+  const blockers = (level) =>
+    partsGeometry(
+      outdoorParts(level).filter(
+        (p) => p.name.startsWith('hedge.') || p.kind === 'tree' || p.kind === 'shadeTree',
+      ),
+      level,
+    );
+  const grid = () => {
+    const points = [];
+    const nx = Math.ceil((a.x1 - a.x0) / 2);
+    const nz = Math.ceil((a.z1 - a.z0) / 2);
+    for (let i = 0; i <= nx; i += 1) {
+      for (let j = 0; j <= nz; j += 1) {
+        points.push({
+          x: i === nx ? a.x1 : a.x0 + ((a.x1 - a.x0) * i) / nx,
+          y: 0.05,
+          z: j === nz ? a.z1 : a.z0 + ((a.z1 - a.z0) * j) / nz,
+        });
+      }
+    }
+    return points;
+  };
+
+  it('has a grid of points at most 2 m apart, with the four corners', () => {
+    const points = grid();
+    expect(points.length).toBeGreaterThan(100);
+    for (const [x, z] of [
+      [a.x0, a.z0],
+      [a.x0, a.z1],
+      [a.x1, a.z0],
+      [a.x1, a.z1],
+    ]) {
+      expect(points.some((p) => p.x === x && p.z === z)).toBe(true);
+    }
+    const xs = [...new Set(points.map((p) => p.x))].sort((m, n) => m - n);
+    for (let i = 1; i < xs.length; i += 1) expect(xs[i] - xs[i - 1]).toBeLessThanOrEqual(2);
+    const zs = [...new Set(points.map((p) => p.z))].sort((m, n) => m - n);
+    for (let i = 1; i < zs.length; i += 1) expect(zs[i] - zs[i - 1]).toBeLessThanOrEqual(2);
+  });
+
+  it.each(LEVELS)('sees every point of the grass over the hedges and the trees on %s', (level) => {
+    const mesh = blockers(level);
+    for (const rect of VIEWS_OF_THE_PASTURE) {
+      const pose = pastureShot(STABLE_LAYOUT, rect);
+      for (const p of grid()) {
+        expect(free(mesh, pose, p), `${rect.width}x${rect.height} ${p.x} ${p.z}`).toBe(true);
+      }
+    }
+  });
+
+  it.each(LEVELS)(
+    'sees the trough, the shelter, the sand, the gate and the rack and lick free of every tree and hedge on %s',
+    (level) => {
+      const mesh = blockers(level);
+      const t = PASTURE.trough;
+      const sh = PASTURE.shelter;
+      const roll = PASTURE.roll;
+      const g = PASTURE.gate;
+      const targets = [
+        { x: t.x, y: t.rim, z: t.z },
+        { x: (sh.x0 + sh.x1) / 2, y: sh.roofY1, z: (sh.z0 + sh.z1) / 2 },
+        { x: sh.x0, y: 1.0, z: sh.z1 },
+        { x: roll.x, y: 0.05, z: roll.z },
+        { x: roll.x - roll.radius, y: 0.05, z: roll.z },
+        { x: (g.x0 + g.x1) / 2, y: 0.6, z: a.z0 },
+        { x: g.x0, y: g.height, z: a.z0 },
+        { x: g.x1, y: g.height, z: a.z0 },
+        { x: PASTURE.rack.x0, y: PASTURE.rack.y1, z: PASTURE.rack.z1 },
+        { x: PASTURE.lick.x, y: PASTURE.lick.holder + 0.2, z: PASTURE.lick.z },
+      ];
+      for (const rect of VIEWS_OF_THE_PASTURE) {
+        const pose = pastureShot(STABLE_LAYOUT, rect);
+        for (const p of targets)
+          expect(free(mesh, pose, p), `${rect.width}x${rect.height} ${JSON.stringify(p)}`).toBe(
+            true,
+          );
+      }
+    },
+  );
+
+  // the tufts and the flowers have to read from the viewpoint on every level, not as specks
+  it.each(LEVELS)(
+    'shows the flowers and the tufts at a size that reads (CSS px) on %s',
+    (level) => {
+      for (const rect of [FULL_VIEW, WHOLE(1024, 768)]) {
+        const pose = pastureShot(STABLE_LAYOUT, rect);
+        const span = (x, y, z, half) => {
+          const p = projectToView(pose, { x: x - half, y, z }, rect);
+          const q = projectToView(pose, { x: x + half, y, z }, rect);
+          return Math.hypot(p.x - q.x, p.y - q.y);
+        };
+        const median = (list) => [...list].sort((m, n) => m - n)[list.length >> 1];
+        const flowers = flowerGroups(level).flatMap((g) => {
+          const r = FLOWER_KINDS.find((k) => k.name === g.kind).radius;
+          return g.flowers.map((f) => span(f.x, f.lift, f.z, r));
+        });
+        const tufts = tuftSpots(level).map((t) => span(t.x, 0, t.z, BLADE.reach));
+        expect(median(flowers), `${rect.width} flowers`).toBeGreaterThanOrEqual(9);
+        expect(Math.min(...flowers), `${rect.width} flowers`).toBeGreaterThanOrEqual(4);
+        expect(median(tufts), `${rect.width} tufts`).toBeGreaterThanOrEqual(15);
+      }
+    },
+  );
+
+  it('has the gate in the picture of the pasture view: all four corners of its frame', () => {
+    const g = PASTURE.gate;
+    for (const rect of VIEWS_OF_THE_PASTURE) {
+      const pose = pastureShot(STABLE_LAYOUT, rect);
+      for (const x of [g.x0, g.x1]) {
+        for (const y of [0.1, g.height]) {
+          const px = projectToView(pose, { x, y, z: a.z0 }, rect);
+          expect(px, `${rect.width}x${rect.height} ${x} ${y}`).not.toBeNull();
+          expect(px.x).toBeGreaterThan(rect.x);
+          expect(px.x).toBeLessThan(rect.x + rect.width);
+          expect(px.y).toBeGreaterThan(rect.y);
+          expect(px.y).toBeLessThan(rect.y + rect.height);
+        }
+      }
+    }
+  });
+
+  it.each(LEVELS)(
+    'sees the hay rack and the salt lick at least in part: a line from the viewpoint that misses the roof and the wall, on %s',
+    (level) => {
+      const shelter = pastureParts(level).filter(
+        (p) => p.name === 'shelter.roof' || p.name === 'shelter.wall',
+      );
+      expect(shelter).toHaveLength(2);
+      const mesh = partsGeometry(shelter, level);
+      const r = PASTURE.rack;
+      const l = PASTURE.lick;
+      const half = l.size / 2;
+      const corners = (x0, x1, y0, y1, z0, z1) =>
+        [x0, x1].flatMap((x) => [y0, y1].flatMap((y) => [z0, z1].map((z) => ({ x, y, z }))));
+      const rack = corners(r.x0, r.x1, r.y0, r.y1, r.z0, r.z1);
+      const lick = corners(
+        l.x - half,
+        l.x + half,
+        l.holder,
+        l.holder + l.size * 0.9,
+        l.z - half,
+        l.z + half,
+      );
+      for (const rect of VIEWS_OF_THE_PASTURE) {
+        const pose = pastureShot(STABLE_LAYOUT, rect);
+        for (const [name, points] of [
+          ['rack', rack],
+          ['lick', lick],
+        ]) {
+          const seen = points.filter(
+            (p) => free(mesh, pose, p) && projectToView(pose, p, rect) !== null,
+          );
+          expect(seen.length, `${name} ${rect.width}x${rect.height}`).toBeGreaterThan(0);
+        }
+      }
+    },
+  );
 });

@@ -22,7 +22,9 @@ import {
   spotPointsFrom,
 } from './hit-volumes.js';
 import { STABLE_LAYOUT, boxLayout } from './layout.js';
-import { rayHitsAabb, rayHitsCapsule, rayThroughPixel } from './pick-math.js';
+import { outdoorParts } from './outdoor-plan.js';
+import { pastureParts } from './pasture-plan.js';
+import { BOX_VOLUMES, rayHitsAabb, rayHitsCapsule, rayThroughPixel } from './pick-math.js';
 import { CAMERA_FOV, TEST_RECTS, closeShot, orbitShot } from './stable-camera.js';
 import { createStableScene } from './stable-scene.js';
 
@@ -352,6 +354,53 @@ describe('the core of the near leg (the far leg behind it takes only the outer s
 
   it('with the open spots the leg behind still wins in the outer part of the near leg', () => {
     expect(pickHit(volumes, aim(0.075), 'spot', { tool: 'dandy', open: both })?.spot).toBe('legFR');
+  });
+});
+
+// STA-033d (AC 9): what stands in and round the pasture is no target. The proof is the pick test in
+// stable-scene.test.js (no hit for 'box' and for every filter); this one only checks that the bounding boxes of
+// the furnishing do not overlap the box volumes and fixture cuboids, which a pick could otherwise hit.
+describe('the furnishing of the pasture and the hit volumes (STA-033d)', () => {
+  const overlaps = (a, b) =>
+    ['x', 'y', 'z'].every((axis) => a.min[axis] < b.max[axis] && a.max[axis] > b.min[axis]);
+  const furnishing = [
+    ...pastureParts('high').filter((part) =>
+      /^(pasture\.gate|shelter\.(rack|lick))/.test(part.name),
+    ),
+    ...outdoorParts('high').filter((part) => /^(hedge|tree\.(shade|pasture))/.test(part.name)),
+  ].map((part) => ({
+    name: part.name,
+    min: { x: part.min[0], y: part.min[1], z: part.min[2] },
+    max: { x: part.max[0], y: part.max[1], z: part.max[2] },
+  }));
+
+  it('has a tree, a gate, a rack, a lick stone and hedges to look at', () => {
+    for (const prefix of [
+      'tree.shade',
+      'tree.pasture',
+      'pasture.gate',
+      'shelter.rack',
+      'shelter.lick',
+      'hedge.',
+    ]) {
+      expect(
+        furnishing.filter((part) => part.name.startsWith(prefix)).length,
+        prefix,
+      ).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps the bounding boxes of the furnishing off the box volumes and the cuboids of trough, bedding and manger', () => {
+    for (let box = 1; box <= BOX_VOLUMES.length; box += 1) {
+      const volumes = [{ owner: 'box', ...BOX_VOLUMES[box - 1] }, ...fixtureVolumes(box, 0.5)];
+      for (const volume of volumes) {
+        for (const part of furnishing) {
+          expect(overlaps(volume, part), `${volume.owner} of box ${box} / ${part.name}`).toBe(
+            false,
+          );
+        }
+      }
+    }
   });
 });
 

@@ -5,7 +5,7 @@ status: ready-for-dev
 platform: web
 feature: docs/features/pferdestall/concept.md
 priority: p1
-depends_on: [STA-027, STA-033c]
+depends_on: [STA-027, STA-033c, STA-033d]
 effort: S
 ---
 ## Kontext
@@ -18,9 +18,9 @@ Runde 1, Befund 7). Bis dahin sichern die Budgets für Dreiecke und Draw Calls
 (`pastureTriangles`, `STABLE_LIMITS`) und die Speicher-Tests aus STA-033a und STA-033c die Regel
 ab; Messwerte im Container stammen vom Software-Renderer und sagen über das Gerät nichts.
 
-Ist (nach STA-033c): Die Prüf-Seite hat die Schritte `pasture-8` und `pasture-roll`; das
-Verfahren der Messung am Tablet legt STA-027 fest (Prüf-Seite, README, Abschnitt „Auf echten
-Geräten testen").
+Ist (nach STA-033c und STA-033d): Die Prüf-Seite hat die Schritte `pasture-8` und
+`pasture-roll`; die Koppel zeigt ihre Details (STA-033d). Das Verfahren der Messung am Tablet legt
+STA-027 fest (Prüf-Seite, README, Abschnitt „Auf echten Geräten testen").
 
 ## Ziel
 Die Bildrate mit 8 Pferden auf der Koppel ist an einem echten Tablet gemessen und im
@@ -52,6 +52,10 @@ Kein UI.
 - Die Bildrate der Koppel ist ein Ziel, bis diese Messung sie belegt (Konzept-Review Runde 1,
   Befund 7); die Messung folgt dem Verfahren von STA-027.
 
+## Entscheidung Koordinator 2026-12-13 (Empfehlung übernommen, vom User jederzeit änderbar)
+- Die Messung läuft nach STA-033d (Koppel gestalten), damit sie die Koppel mit ihren Details zeigt;
+  `depends_on` um STA-033d ergänzt.
+
 ## Offene Punkte
 - Welches Tablet gemessen wird, entscheidet der User (wie bei STA-027).
 
@@ -59,7 +63,8 @@ Kein UI.
 - Konzept: [Pferdestall](../concept.md), Regeln 9, 45; „Offene Punkte (Koppel und
   Futterplatz)" 7.
 - Architektur: [Welle 11](../../../specs/pferdestall/architecture.md).
-- Grundlage: [STA-027](STA-027-web-messung-tablet.md), [STA-033c](STA-033c-web-koppel-verhalten.md).
+- Grundlage: [STA-027](STA-027-web-messung-tablet.md), [STA-033c](STA-033c-web-koppel-verhalten.md),
+  [STA-033d](STA-033d-web-koppel-gestalten.md).
 
 ## Definition of Ready
 - [x] Ziel klar, nutzersichtbares Ergebnis benannt

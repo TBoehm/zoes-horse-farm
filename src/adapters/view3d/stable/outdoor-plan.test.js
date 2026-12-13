@@ -6,6 +6,7 @@ import { decorParts } from './decor-plan.js';
 import {
   FEED_STAND,
   LEAD_FREE,
+  PASTURE,
   STABLE_LAYOUT,
   YARD,
   YARD_CAMERA,
@@ -13,16 +14,21 @@ import {
   stableParts,
 } from './layout.js';
 import {
+  BLOB_WOBBLE,
   OUTDOOR_COLORS,
   PORTIONS,
   groundHeight,
+  hillHeights,
   outdoorGeometry,
   outdoorParts,
   outdoorSolids,
+  partsGeometry,
 } from './outdoor-plan.js';
+import { CAMERA_FOV, FULL_VIEW, pastureShot } from './stable-camera.js';
 import { STABLE_LIMITS } from './stable-budget.js';
 
 const LEVELS = ['low', 'medium', 'high'];
+const WHOLE = (w, h) => ({ x: 0, y: 0, width: w, height: h, viewWidth: w, viewHeight: h });
 const inside = (v, [a, b], margin = 0) => v >= a + margin && v <= b - margin;
 
 describe('YARD', () => {
@@ -121,7 +127,10 @@ describe('outdoorParts', () => {
   it('shows of the riding arena only the gate, a piece of fence and the sand', () => {
     const arenaParts = outdoorParts('high').filter((p) => p.min.z < YARD.gate.z - 0.6);
     for (const p of arenaParts) {
-      expect(p.name, p.name).toMatch(/^(arena\.|fence\.arena|gate\.leaf|ground|backdrop|tree\.)/);
+      // the hedges and trees behind the fence of the pasture (STA-033d) lie in the same band of the map
+      expect(p.name, p.name).toMatch(
+        /^(arena\.|fence\.arena|gate\.leaf|ground|backdrop|tree\.|hedge\.)/,
+      );
     }
   });
 });
@@ -370,4 +379,254 @@ describe('the feeding place (STA-032b, rule 46)', () => {
       }
     }
   });
+});
+
+// --- STA-033d: what the pasture view shows beyond the fence (rule 42) ------------------------------------------------
+
+const luma = (hex) =>
+  0.299 * ((hex >> 16) & 255) + 0.587 * ((hex >> 8) & 255) + 0.114 * (hex & 255);
+
+describe('the fence of the yard shows wood (STA-033d)', () => {
+  // the piece of the east fence of the yard that is the west fence of the pasture (from the north corner of the
+  // yard to the building) belongs to this mesh: only its colours change, no part is added
+  it.each(LEVELS)(
+    'gives every post two tones, a lighter cut on top, and the rails tones on %s',
+    (level) => {
+      const posts = outdoorParts(level).filter((p) => /^fence\..*\.post\./.test(p.name));
+      expect(posts.length).toBeGreaterThan(10);
+      for (const p of posts) {
+        expect(p.color, p.name).not.toBe(p.topColor);
+        expect(luma(p.topColor), p.name).toBeGreaterThan(luma(p.color));
+      }
+      const east = outdoorParts(level).filter((p) => p.name.startsWith('fence.east.north.'));
+      expect(east.length).toBeGreaterThan(0);
+      const rails = east.filter((p) => p.name.includes('.rail.'));
+      expect(new Set(rails.map((r) => r.color)).size).toBeGreaterThanOrEqual(2);
+    },
+  );
+
+  it('has as many parts and triangles in the fence of the yard as before the new colours', () => {
+    // measured before STA-033d (posts: 5 faces, rails: 3 faces; the same list of runs)
+    const expected = {
+      low: { west: 142, north: 130, east: 108, south: 142 },
+      medium: { west: 186, north: 152, east: 108, south: 164 },
+      high: { west: 208, north: 152, east: 108, south: 186 },
+    };
+    for (const level of LEVELS) {
+      for (const [side, triangles] of Object.entries(expected[level])) {
+        const parts = outdoorParts(level).filter((p) => p.name.startsWith(`fence.${side}.`));
+        expect(partsGeometry(parts, level).triangles, `${level} ${side}`).toBe(triangles);
+      }
+    }
+  });
+});
+
+describe('the tree, the hedges and the hills round the pasture (STA-033d, rule 42)', () => {
+  const a = PASTURE.area;
+  const B = YARD.backdrop;
+  const hedges = (level) => outdoorParts(level).filter((p) => p.name.startsWith('hedge.'));
+
+  it.each(LEVELS)(
+    'stands the shade tree outside the fence with its crown over the grass, 3 m up, on %s',
+    (level) => {
+      const tree = outdoorParts(level).find((p) => p.name === 'tree.shade');
+      expect(tree).toBeDefined();
+      expect(tree.trunk.x - tree.trunk.radius).toBeGreaterThan(a.x1);
+      expect(tree.crownMinY).toBeGreaterThanOrEqual(PASTURE.tree.minCrownY);
+      // from the real triangles: nothing of the crown (what is not the trunk) is lower than 3 m, and it reaches over the grass
+      const g = partsGeometry([tree], level);
+      let lowest = Infinity;
+      let overGrass = false;
+      for (let i = 0; i < g.position.length; i += 3) {
+        const [x, y, z] = [g.position[i], g.position[i + 1], g.position[i + 2]];
+        if (Math.hypot(x - tree.trunk.x, z - tree.trunk.z) <= tree.trunk.radius + 0.05) continue;
+        lowest = Math.min(lowest, y);
+        if (x < a.x1 && y >= 3) overGrass = true;
+      }
+      expect(lowest).toBeGreaterThanOrEqual(PASTURE.tree.minCrownY - 0.05);
+      expect(overGrass).toBe(true);
+      expect(tree.crownMinY).toBeCloseTo(
+        Math.min(...PASTURE.tree.crown.map((b) => b.y - b.ry * BLOB_WOBBLE)),
+        9,
+      );
+    },
+  );
+
+  it.each(LEVELS)(
+    'has hedges with gaps behind the north and the east fence, outside it, inside the backdrop on %s',
+    (level) => {
+      const list = hedges(level);
+      const north = list.filter((p) => p.name.startsWith('hedge.north.'));
+      const east = list.filter((p) => p.name.startsWith('hedge.east.'));
+      expect(north.length).toBeGreaterThanOrEqual(PASTURE.surround.north.spans.length);
+      expect(east.length).toBeGreaterThanOrEqual(PASTURE.surround.east.spans.length);
+      for (const p of north) expect(p.max.z, p.name).toBeLessThan(a.z0);
+      for (const p of east) expect(p.min.x, p.name).toBeGreaterThan(a.x1);
+      for (const p of list) {
+        const [lowH, highH] = PASTURE.surround.hedgeHeight[p.name.split('.')[1]];
+        expect(p.max.y, p.name).toBeLessThanOrEqual(highH + 1e-9);
+        expect(p.max.y, p.name).toBeGreaterThanOrEqual(lowH - 1e-9);
+        for (const [x, z] of [
+          [p.min.x, p.min.z],
+          [p.max.x, p.max.z],
+          [p.min.x, p.max.z],
+          [p.max.x, p.min.z],
+        ]) {
+          expect(Math.hypot(x - B.x, z - B.z), p.name).toBeLessThan(B.radius);
+        }
+        expect(leadFreeOverlaps(p), p.name).toBe(false);
+      }
+      // gaps: between the hedges along each fence there is room to look through (at least two)
+      const gapsOf = (side, key) => {
+        const spans = [...side.map((p) => [p.min[key], p.max[key]])].sort((m, n) => m[0] - n[0]);
+        return spans.slice(1).filter(([from], i) => from - spans[i][1] > 0.5).length;
+      };
+      expect(gapsOf(north, 'x')).toBeGreaterThanOrEqual(2);
+      expect(gapsOf(east, 'z')).toBeGreaterThanOrEqual(1);
+      // more pieces on the higher levels, the same spans
+      expect(hedges('low').length).toBeLessThanOrEqual(hedges('high').length);
+    },
+  );
+
+  describe('the shape of a hedge', () => {
+    const vertices = (p) => {
+      const g = partsGeometry([p], 'low');
+      return Array.from({ length: g.position.length / 3 }, (_, i) => ({
+        x: g.position[i * 3],
+        y: g.position[i * 3 + 1],
+        z: g.position[i * 3 + 2],
+        g: g.color[i * 3 + 1],
+      }));
+    };
+
+    it.each(LEVELS)(
+      'rounds it off: the top is narrower than the foot, 10 triangles a piece, on %s',
+      (level) => {
+        for (const p of hedges(level)) {
+          const v = vertices(p);
+          expect(v.length, p.name).toBe(30);
+          const across = p.name.startsWith('hedge.north.') ? 'z' : 'x';
+          const width = (list) =>
+            Math.max(...list.map((q) => q[across])) - Math.min(...list.map((q) => q[across]));
+          const foot = width(v.filter((q) => q.y < 1e-9));
+          const top = width(v.filter((q) => q.y > 0.3));
+          expect(top, p.name).toBeLessThan(foot * 0.7);
+          expect(top, p.name).toBeGreaterThan(foot * 0.3);
+        }
+      },
+    );
+
+    it.each(LEVELS)('is darker at the foot than on top (a gradient) on %s', (level) => {
+      for (const p of hedges(level)) {
+        const v = vertices(p);
+        const mean = (list) => list.reduce((n, q) => n + q.g, 0) / list.length;
+        expect(mean(v.filter((q) => q.y > 0.3)), p.name).toBeGreaterThan(
+          mean(v.filter((q) => q.y < 1e-9)) * 1.2,
+        );
+      }
+    });
+
+    it.each(LEVELS)(
+      'rises and falls along the top and is lower in the north than in the east on %s',
+      (level) => {
+        const list = hedges(level);
+        const slanted = list.filter((p) => {
+          const tops = vertices(p).filter((q) => q.y > 0.3);
+          return Math.max(...tops.map((q) => q.y)) - Math.min(...tops.map((q) => q.y)) > 0.02;
+        });
+        expect(slanted.length).toBeGreaterThan(list.length / 2);
+        const north = list.filter((p) => p.name.startsWith('hedge.north.'));
+        const east = list.filter((p) => p.name.startsWith('hedge.east.'));
+        expect(Math.max(...north.map((p) => p.max.y))).toBeLessThanOrEqual(0.75);
+        expect(Math.max(...north.map((p) => p.max.y))).toBeLessThan(
+          Math.min(...east.map((p) => p.max.y)),
+        );
+      },
+    );
+  });
+
+  it.each(LEVELS)(
+    'has trees of different heights behind the fence, outside it, inside the backdrop on %s',
+    (level) => {
+      const trees = outdoorParts(level).filter((p) => p.name.startsWith('tree.pasture.'));
+      // one behind each fence on every level, more on high
+      expect(trees.length).toBeGreaterThanOrEqual(2);
+      expect(trees.some((t) => t.z < a.z0 - 3)).toBe(true);
+      expect(trees.some((t) => t.x > a.x1 + 3)).toBe(true);
+      expect(new Set(trees.map((t) => t.height)).size).toBe(trees.length);
+      for (const t of trees) {
+        expect(t.x > a.x1 || t.z < a.z0, t.name).toBe(true);
+        expect(Math.hypot(t.x - B.x, t.z - B.z) + t.radius, t.name).toBeLessThan(B.radius);
+        expect(leadFreeOverlaps(t), t.name).toBe(false);
+      }
+    },
+  );
+
+  it('closes the ring of hills: in every direction a hill rises above the meadow, up to the sky', () => {
+    const min = 0.9 * B.scale; // the lowest crest of the near row (hillHeights) times the scale of the backdrop
+    for (const level of LEVELS) {
+      const backdrop = outdoorParts(level).find((p) => p.name === 'backdrop');
+      const g = partsGeometry([backdrop], level);
+      for (let deg = 0; deg < 360; deg += 2) {
+        const t = (deg / 180) * Math.PI;
+        const near = hillHeights(t).near * B.scale;
+        expect(near, `${level} ${deg} deg`).toBeGreaterThan(min);
+        // a ray along the ground at the height of the eye meets the ring: no hole in it
+        const hit = hitTriangles(g, [B.x, 1.0, B.z], [Math.cos(t), 0, Math.sin(t)]);
+        expect(hit, `${level} ${deg} deg`).toBeGreaterThan(B.radius - 0.5);
+        expect(hit, `${level} ${deg} deg`).toBeLessThan(B.radius + 0.5);
+        // and a ray that climbs to just under the crest still meets the hill, over the crest the sky
+        const up = hitTriangles(
+          g,
+          [B.x, 1.0, B.z],
+          [Math.cos(t) * B.radius, near - 0.3 - 1.0, Math.sin(t) * B.radius].map(
+            (v, i, all) => v / Math.hypot(...all),
+          ),
+        );
+        expect(up, `${level} ${deg} deg`).toBeLessThan(Infinity);
+      }
+    }
+  });
+
+  // from the viewpoint of the pasture itself: every direction across the picture (its horizontal field of
+  // view) meets a hill at the horizon, and a ray under the crest of that hill meets it too
+  it.each(LEVELS)(
+    'has hills across the whole width of the picture of the pasture view on %s',
+    (level) => {
+      const g = partsGeometry([outdoorParts(level).find((p) => p.name === 'backdrop')], level);
+      for (const rect of [FULL_VIEW, WHOLE(1280, 530), WHOLE(1024, 768), WHOLE(568, 320)]) {
+        const pose = pastureShot(STABLE_LAYOUT, rect);
+        const eye = [pose.position.x, pose.position.y, pose.position.z];
+        const yaw = Math.atan2(pose.target.x - eye[0], -(pose.target.z - eye[2]));
+        const halfWidth = Math.atan(
+          Math.tan((CAMERA_FOV / 2 / 180) * Math.PI) * (rect.width / rect.height),
+        );
+        for (let k = -20; k <= 20; k += 1) {
+          const offset = (k / 20) * halfWidth;
+          const label = `${level} ${rect.width}x${rect.height} offset ${((offset * 180) / Math.PI).toFixed(1)} deg`;
+          const flat = lookDirection(yaw + offset, 0);
+          const hit = hitTriangles(g, eye, flat);
+          expect(hit, label).toBeLessThan(Infinity);
+          // the ring point in that direction: a ray to just under its crest meets the hill
+          const at = [eye[0] + flat[0] * hit, eye[2] + flat[2] * hit];
+          const t = Math.atan2(at[1] - B.z, at[0] - B.x);
+          const crest = hillHeights(t).near * B.scale;
+          const aim = [
+            B.x + Math.cos(t) * B.radius - eye[0],
+            crest - 0.3 - eye[1],
+            B.z + Math.sin(t) * B.radius - eye[2],
+          ];
+          const len = Math.hypot(...aim);
+          expect(
+            hitTriangles(
+              g,
+              eye,
+              aim.map((v) => v / len),
+            ),
+            label,
+          ).toBeLessThan(Infinity);
+        }
+      }
+    },
+  );
 });
