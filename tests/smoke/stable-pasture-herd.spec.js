@@ -136,12 +136,17 @@ async function rollingPicture(page, browserName, testInfo, level) {
   await page.evaluate(() => window.__zhfTest.stablePasture([], true));
   await stateWhere(page, (st) => st.scene.pasture.horses.length === 0);
   await grab(page, 'gone');
+  // The box is sized relative to the view: 45 CSS px on the 768 px high desktop view, the same share of the view
+  // on the phone. A fixed 45 px box on a 320 px high view is about nine times the area of the horse (it is only
+  // ~20 px tall there), so the mean difference over the box is diluted below the threshold although the horse is
+  // drawn. The threshold stays the same.
+  const half = Math.round((45 * page.viewportSize().height) / 768);
   const result = await difference(
     page,
     'lying',
     'gone',
     [{ x: roller.screen.x, y: roller.screen.y }],
-    45,
+    half,
   );
   expect(result.rects[0], 'difference where the horse lay').toBeGreaterThan(8);
   expect(watch.errors).toEqual([]);
