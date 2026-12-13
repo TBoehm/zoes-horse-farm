@@ -131,9 +131,9 @@ describe('stable values (STA-001)', () => {
       expect(range[0]).toBeGreaterThan(0);
       expect(range[1]).toBeGreaterThanOrEqual(range[0]);
     }
-    expect(p.moveChance + p.drinkChance).toBeLessThanOrEqual(1);
-    expect(p.moveChance).toBeGreaterThan(0);
-    expect(p.drinkChance).toBeGreaterThan(0);
+    // what a horse does next is chosen by the herd (herd.shares), not by chances of the pasture
+    expect(p).not.toHaveProperty('moveChance');
+    expect(p).not.toHaveProperty('drinkChance');
     expect(p.walkSpeedMps).toBeGreaterThan(0.3);
     expect(p.walkSpeedMps).toBeLessThanOrEqual(1.4);
     expect(p.grazeShareMin).toBe(0.5);
@@ -192,6 +192,47 @@ describe('stable values (STA-001)', () => {
     expect(Number.isInteger(h.playPartnersMax)).toBe(true);
     expect(h.groomLateralM).toBeGreaterThan(0);
     expect(h.groomAlongM).toBeGreaterThan(0);
+  });
+
+  // STA-033c (QA round 1, M3): every game value of the movement of the herd is in the tuning
+  it('has the values of the movement of the herd (the sand, the groom, the play, the share keeper) as numbers', () => {
+    const h = stable.herd;
+    for (const key of [
+      'deficitFloor',
+      'deficitPriorHorseS',
+      'rollSpotsMax',
+      'rollFollowValidS',
+      'rollAwayM',
+      'rollTwoRoundsS',
+      'groomWalkMps',
+      'groomAwayWaitS',
+      'groomLaneClearM',
+      'routeRoomM',
+      'rollNoProgressS',
+      'rollNoProgressM',
+      'rollWalkFactor',
+      'rollWalkBaseS',
+      'backoffM',
+      'backoffAfterS',
+      'backoffTries',
+      'sandKeepFreeM',
+      'routeStartFreeM',
+      'routeLegMaxM',
+      'sidestepM',
+      'playLaneClearM',
+      'playMinPeakMps',
+      'playBuckM',
+      'buckS',
+    ]) {
+      expect(Number.isFinite(h[key]), key).toBe(true);
+      expect(h[key], key).toBeGreaterThan(0);
+    }
+    expect(h.sidestepTurns.length).toBeGreaterThan(2);
+    expect(Number.isInteger(h.rollSpotsMax)).toBe(true);
+    expect(h.rollSpotsMax).toBeGreaterThanOrEqual(2);
+    expect(h.deficitFloor).toBeLessThan(1);
+    expect(h.rollTwoRoundsS).toBeGreaterThan(h.durationS.roll[0]);
+    expect(h.rollTwoRoundsS).toBeLessThan(h.durationS.roll[1]);
   });
 
   // STA-033b (R43): the way through the paddock door and the beat of the changes by themselves

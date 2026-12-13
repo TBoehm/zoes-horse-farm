@@ -43,7 +43,7 @@ import {
   pickSpot,
   stepGrazer,
 } from '../horse/grazing-logic.js';
-import { createLying, stepLying } from '../horse/lying-pose.js';
+import { createLying, hurryLying, lyingSeconds, stepLying } from '../horse/lying-pose.js';
 import { clamp } from '../horse/math.js';
 import { smoothTo } from '../horse/spring.js';
 import { PASTURE, pastureDrinkSpots, pastureObstacles, pastureSpawns } from './layout.js';
@@ -52,9 +52,6 @@ const P = TUNING.stable.pasture;
 const H = TUNING.stable.herd;
 const MAX_STEP_S = 0.1;
 const WALKING_SPEED = 0.15;
-const GROOM_AWAY_WAIT_S = 600; // how long a groom pair waits for a free way apart (other horses move on)
-const ROUTE_ROOM_M = 0.3; // the room that a planned way keeps from the keep-out circles
-const GROOM_WALK_MPS = 0.6; // the last metres to the groom place
 const TWO_PI = Math.PI * 2;
 const wrap = (a) => a - TWO_PI * Math.round(a / TWO_PI);
 const between = (rng, [a, b]) => a + (b - a) * rng();
@@ -64,8 +61,8 @@ const GRAZING_TUNED = Object.freeze({
   ...GRAZING,
   grazeTime: P.grazeS,
   lookTime: P.lookS,
-  // of the looks that do not end at the trough, this share ends with a few steps
-  lookThenMove: P.moveChance / (1 - P.drinkChance),
+  // every look ends in the decision of the herd (herd.js), never in a few steps of its own
+  lookThenMove: 0,
   stepDistance: P.stepM,
   walkSpeed: P.walkSpeedMps,
   arrive: P.arriveM,
@@ -228,7 +225,10 @@ function createAgent({ spawn, size, rng, id, nowS = 0, turnOut = false, rollAtS 
     cameS: nowS, // the stable time at which the horse came onto the pasture
     rollAtS: rollAtS ?? (turnOut ? planTurnOut(rng).rollAtS : null), // s after it came out; null: no roll planned
     rolled: false,
+    lastRoll: null, // { atS, follow }: when the horse started its last roll, and whether it followed another one
     rollRetryS: 0,
+    episodeKind: null, // the behaviour that the horse has shown for episodeS seconds (the herd keeps its shares)
+    episodeS: 0,
     y: 0, // m, the buck of a play
     hop: null, // { progress } while it bucks
     lyingFrame: null,
@@ -272,15 +272,20 @@ function createAgent({ spawn, size, rng, id, nowS = 0, turnOut = false, rollAtS 
     get lying() {
       return agent.lyingFrame;
     },
-    get activity() {
+    /** The head is at the trough (it settles at its place or drinks). */
+    get atTrough() {
       const phase = agent.task?.phase;
-      if (phase === 'settle' || phase === 'drink') return 'drink';
-      const act = agent.act;
-      if (act?.kind === 'play') return 'play';
-      if (act?.kind === 'roll' && act.phase !== 'walk' && act.phase !== 'away') return 'roll';
-      if (act?.kind === 'groom' && act.phase === 'do') return 'groom';
-      if (act?.kind === 'doze' && act.phase === 'do') return 'doze';
-      return act ? 'walk' : g.state;
+      return phase === 'settle' || phase === 'drink';
+    },
+    /**
+     * The behaviour that the horse shows, whole: the walk to its place, the wait, the walk away belong to the
+     * behaviour of the herd that they are part of ('walk' and 'turn' are only the steps it takes by itself).
+     */
+    get activity() {
+      if (agent.act) return agent.act.kind;
+      const phase = agent.task?.phase;
+      if (phase && phase !== 'call' && phase !== 'called') return 'drink';
+      return g.state;
     },
   };
   return agent;
@@ -292,11 +297,30 @@ function createAgent({ spawn, size, rng, id, nowS = 0, turnOut = false, rollAtS 
  */
 export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(count) } = {}) {
   const area = pastureArea();
+  // the grass for the horses that graze: the sand of the roll is left free for the rolls (a horse that stands on it
+  // may leave it again, it is not shut in)
+  const sandArea = Object.freeze({
+    ...area,
+    avoid: Object.freeze([
+      ...area.avoid,
+      Object.freeze({
+        x: PASTURE.roll.x,
+        z: PASTURE.roll.z,
+        r: PASTURE.roll.radius + H.sandKeepFreeM,
+      }),
+    ]),
+  });
+  const grazeArea = (g) =>
+    Math.hypot(g.x - PASTURE.roll.x, g.z - PASTURE.roll.z) < PASTURE.roll.radius + H.sandKeepFreeM
+      ? area
+      : sandArea;
   const minX = PASTURE.area.x0 + GRAZING.margin + 0.1;
   let nextId = 0;
   let nowS = 0; // the time of the herd (s)
   let lastPlayEndS = -Infinity;
-  let rollOwner = null; // the horse that rolls: one at a time (the sand is one place)
+  const starts = {}; // how often each behaviour was chosen
+  const seconds = {}; // horse-seconds that each behaviour has been shown (the herd keeps its shares, herd.js)
+  const rollers = new Set(); // the horses that roll (at most H.rollSpotsMax at once: the sand has room for two)
   const orders = []; // a horse that follows a roll: { id, spot, atS, untilS }
   const agents = spawns.map((spawn, i) =>
     createAgent({ spawn, size: sizes[i] === 'pony' ? 'pony' : 'horse', rng, id: nextId++ }),
@@ -379,6 +403,7 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
   function settle(a, dt) {
     const g = a.g;
     const place = drinkCentre(a.size, a.task.spot);
+    const before = { x: g.x, z: g.z, heading: g.heading };
     const k = 1 - Math.exp(-4 * dt);
     g.x += (place.x - g.x) * k;
     g.z += (place.z - g.z) * k;
@@ -387,6 +412,21 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     g.turnRate = 0;
     smoothTo(g.headDown, 0, GRAZING.headOmega, dt);
     g.graze = 0;
+    if (!allowed(a, before)) {
+      // a horse stands too near the place now: it does not settle into it (no drink this time)
+      g.x = before.x;
+      g.z = before.z;
+      g.heading = before.heading;
+      a.stalledS += dt;
+      if (a.stalledS > P.stallS) {
+        release(a);
+        a.task = null;
+        startGraze(a);
+        a.stalledS = 0;
+      }
+      return;
+    }
+    a.stalledS = 0;
     if (
       Math.hypot(place.x - g.x, place.z - g.z) < 0.01 &&
       Math.abs(wrap(place.heading - g.heading)) < 0.02
@@ -429,6 +469,8 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
 
   // --- the behaviours of the herd (R45, STA-033c): doze, roll, groom, play ---------------------------------
 
+  /** What the horse shows for the shares of the time: its activity, the turn counting as walk. */
+  const shownKind = (a) => (a.activity === 'turn' ? 'walk' : a.activity);
   const byId = (id) => agents.find((o) => o.id === id) ?? null;
   const isFree = (a) =>
     !a.act && !a.task && (a.g.state === GRAZER_STATES.graze || a.g.state === GRAZER_STATES.look);
@@ -454,13 +496,77 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     for (let i = 1; i <= steps; i += 1) {
       const x = from.x + ((to.x - from.x) * i) / steps;
       const z = from.z + ((to.z - from.z) * i) / steps;
-      if (area.avoid.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + ROUTE_ROOM_M)) return false;
+      if (area.avoid.some((c) => Math.hypot(x - c.x, z - c.z) < c.r + H.routeRoomM)) return false;
     }
     return true;
   }
 
-  /** The way points from `from` to `to` (without `from`): straight, or round the trough and the shelter; null when none. */
-  function routeTo(from, to) {
+  /** Is the straight way keeping clear of the other horses as they stand now? (the first metre is not looked at) */
+  function segmentClearOfHorses(from, to, self) {
+    const len = Math.hypot(to.x - from.x, to.z - from.z);
+    const heading = Math.atan2(to.x - from.x, to.z - from.z);
+    const steps = Math.max(1, Math.ceil(len / 0.4));
+    for (let i = 1; i <= steps; i += 1) {
+      const d = (len * i) / steps;
+      if (d < H.routeStartFreeM) continue;
+      const p = {
+        x: from.x + ((to.x - from.x) * i) / steps,
+        z: from.z + ((to.z - from.z) * i) / steps,
+        heading,
+      };
+      if (agents.some((o) => o !== self && bodyGap(p, o.g) < P.minGapM + H.routeRoomM))
+        return false;
+    }
+    return true;
+  }
+
+  /** The way points of the shortest way from `from` to `to` over a grid of points that keeps clear of the horses; or null. */
+  function routeAroundHorses(from, to, self) {
+    const g = PASTURE.area;
+    const nodes = [from, to];
+    for (let x = g.x0 + 2; x < g.x1; x += 2) {
+      for (let z = g.z0 + 2; z < g.z1; z += 2) {
+        if (pointFree({ x, z }, 0.3)) nodes.push({ x, z });
+      }
+    }
+    const dist = nodes.map(() => Infinity);
+    const prev = nodes.map(() => -1);
+    const done = nodes.map(() => false);
+    dist[0] = 0;
+    for (;;) {
+      let u = -1;
+      for (let k = 0; k < nodes.length; k += 1)
+        if (!done[k] && dist[k] < Infinity && (u < 0 || dist[k] < dist[u])) u = k;
+      if (u < 0 || u === 1) break;
+      done[u] = true;
+      for (let k = 1; k < nodes.length; k += 1) {
+        if (done[k]) continue;
+        const d = Math.hypot(nodes[k].x - nodes[u].x, nodes[k].z - nodes[u].z);
+        if (d > H.routeLegMaxM || dist[u] + d >= dist[k]) continue;
+        if (segmentClear(nodes[u], nodes[k]) && segmentClearOfHorses(nodes[u], nodes[k], self)) {
+          dist[k] = dist[u] + d;
+          prev[k] = u;
+        }
+      }
+    }
+    if (prev[1] < 0) return null;
+    const route = [];
+    for (let k = 1; k > 0; k = prev[k]) route.unshift({ x: nodes[k].x, z: nodes[k].z });
+    return route;
+  }
+
+  /**
+   * The way points from `from` to `to` (without `from`): straight, or round the trough and the shelter; null when
+   * none. With `self` the way also keeps clear of the horses that stand there now (when such a way exists).
+   */
+  function routeTo(from, to, self = null, strictOnly = false) {
+    if (segmentClear(from, to) && (!self || segmentClearOfHorses(from, to, self))) {
+      return [{ x: to.x, z: to.z }];
+    }
+    if (self) {
+      const round = routeAroundHorses(from, to, self);
+      if (round || strictOnly) return round;
+    }
     if (segmentClear(from, to)) return [{ x: to.x, z: to.z }];
     const g = PASTURE.area;
     let best = null;
@@ -495,8 +601,75 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     smoothTo(g.headDown, 0, GRAZING.headOmega, dt);
   };
 
+  /** A horse that cannot turn beside another one steps back from it (a little), so that it can turn then. */
+  function stepBack(a) {
+    const g = a.g;
+    let near = null;
+    for (const o of agents) {
+      if (o !== a && (!near || bodyGap(g, o.g) < bodyGap(g, near.g))) near = o;
+    }
+    if (!near || bodyGap(g, near.g) > P.minGapM + 0.3) return false;
+    const dx = g.x - near.g.x;
+    const dz = g.z - near.g.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-6) return false;
+    const before = { x: g.x, z: g.z, heading: g.heading };
+    g.x += (dx / len) * H.backoffM;
+    g.z += (dz / len) * H.backoffM;
+    if (!allowed(a, before) || !pointFree(g)) {
+      g.x = before.x;
+      g.z = before.z;
+      return false;
+    }
+    a.stalledS = 0;
+    return true;
+  }
+
+  /**
+   * A walk that is blocked by a horse goes another way: a way point (round about the horse) that the horse can
+   * start towards, i.e. the first turn and step towards it keep the gap to every horse.
+   */
+  function sidestep(a) {
+    const g = a.g;
+    const route = a.act?.route;
+    if (!route?.length) return;
+    const goal = Math.atan2(route[0].x - g.x, route[0].z - g.z);
+    let best = null;
+    let bestScore = -Infinity;
+    for (const turn of H.sidestepTurns) {
+      const dir = goal + turn;
+      const wp = { x: g.x + Math.sin(dir) * H.sidestepM, z: g.z + Math.cos(dir) * H.sidestepM };
+      if (!pointFree(wp) || !segmentClear(g, wp)) continue;
+      // the first turn towards the point must not close up on a horse
+      const turned = wrap(
+        g.heading +
+          Math.sign(wrap(dir - g.heading)) * Math.min(0.2, Math.abs(wrap(dir - g.heading))),
+      );
+      const probe = { x: g.x, z: g.z, heading: turned };
+      let score = Infinity;
+      for (const o of agents) {
+        if (o === a) continue;
+        const before = bodyGap(g, o.g);
+        const after = bodyGap(probe, o.g);
+        if (after < P.minGapM && after < before) {
+          score = -Infinity;
+          break;
+        }
+        score = Math.min(score, after);
+      }
+      if (score > bestScore) {
+        best = wp;
+        bestScore = score;
+      }
+    }
+    if (best) {
+      route.unshift(best);
+      aim(a, best);
+    }
+  }
+
   /** One step of a walk along `act.route`: 'walking' | 'arrived' | 'failed' (a way that stays blocked is given up). */
-  function walkPhase(a, dt, tuned = GRAZING_TUNED, mate = null) {
+  function walkPhase(a, dt, tuned = GRAZING_TUNED, mate = null, assist = false) {
     const g = a.g;
     const before = { x: g.x, z: g.z, heading: g.heading };
     const wasWalking = g.state === GRAZER_STATES.walk;
@@ -507,6 +680,9 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
       g.heading = before.heading;
       g.speed = 0;
       a.stalledS += dt;
+      if (assist && a.stalledS > H.backoffAfterS && !stepBack(a)) {
+        if (a.stalledS - dt <= 1 && a.stalledS > 1) sidestep(a);
+      }
       return a.stalledS > P.stallS ? 'failed' : 'walking';
     }
     a.stalledS = 0;
@@ -534,7 +710,7 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     a.hop = null;
     a.y = 0;
     a.stalledS = 0;
-    if (rollOwner === a) rollOwner = null;
+    rollers.delete(a);
     if (act.kind === 'play') lastPlayEndS = nowS;
     if (act.kind === 'groom' && act.mate?.act?.mate === a) {
       const mate = act.mate;
@@ -576,15 +752,15 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
   function rollSpotFree(spot, a) {
     return (
       pointFree(spot) &&
-      agents.every((o) => o === a || bodyGap(spot, o.g) >= P.minGapM + H.lyingGapExtraM + 0.3)
+      agents.every((o) => o === a || bodyGap(spot, o.g) >= P.minGapM + H.lyingGapExtraM + 0.0)
     );
   }
 
   function pickRollSpot(a) {
     const R = PASTURE.roll;
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 16; i += 1) {
       const angle = rng() * TWO_PI;
-      const d = Math.sqrt(rng()) * R.radius * 0.8;
+      const d = Math.sqrt(rng()) * R.radius * 1.0;
       const spot = {
         x: R.x + Math.sin(angle) * d,
         z: R.z + Math.cos(angle) * d,
@@ -595,43 +771,145 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     return null;
   }
 
-  function startRoll(a, fixed = null, durationS = between(rng, H.durationS.roll)) {
-    if (rollOwner && rollOwner !== a) return false;
-    const spot = fixed ? { ...fixed, heading: wrap(rng() * TWO_PI) } : pickRollSpot(a);
+  /**
+   * A horse may follow a roll when it is free and past its first minute out (then it only rolls when it planned
+   * to: the chance of a roll in the first minute is the one of the tuning) or has a roll planned anyway.
+   */
+  const canFollow = (o) =>
+    isFree(o) && (nowS - o.cameS >= H.rollWindowS || (o.rollAtS !== null && !o.rolled));
+
+  /** The rolls that are due after the turn out and the follow orders: they have the sand before a roll of the herd. */
+  const reservedRolls = (a) =>
+    orders.length +
+    agents.filter(
+      (o) =>
+        o !== a &&
+        !o.act &&
+        rollDue({ sinceTurnOutS: nowS - o.cameS, rollAtS: o.rollAtS, rolled: o.rolled }),
+    ).length;
+
+  /** The time of a roll: two rounds over the back from `rollTwoRoundsS` on, the rest of `durationS` is rest on the breast. */
+  function rollMovement(durationS, side) {
+    const rounds = durationS >= H.rollTwoRoundsS ? 2 : 1;
+    const base = lyingSeconds(createLying({ side, rounds, restS: 0 }));
+    return createLying({ side, rounds, restS: Math.max(0, durationS - base) });
+  }
+
+  /** The horses that roll on the sand (the rolls on the grass are not counted: they need no room of the sand). */
+  const sandRollers = () => [...rollers].filter((o) => !o.act?.local).length;
+
+  /** A free place near the horse (on the grass) for a planned roll that did not get to the sand; or null. */
+  function pickLocalRollSpot(a) {
+    for (let i = 0; i < 16; i += 1) {
+      const angle = rng() * TWO_PI;
+      const d = between(rng, H.rollLocalM);
+      const spot = {
+        x: a.g.x + Math.sin(angle) * d,
+        z: a.g.z + Math.cos(angle) * d,
+        heading: wrap(rng() * TWO_PI),
+      };
+      if (rollSpotFree(spot, a)) return spot;
+    }
+    return null;
+  }
+
+  const wayLength = (from, route) => {
+    let length = 0;
+    let at = from;
+    for (const p of route) {
+      length += Math.hypot(p.x - at.x, p.z - at.z);
+      at = p;
+    }
+    return length;
+  };
+
+  function startRoll(
+    a,
+    fixed = null,
+    durationS = between(rng, H.durationS.roll),
+    planned = true,
+    local = false,
+  ) {
+    if (!local && !rollers.has(a) && sandRollers() >= H.rollSpotsMax) return false;
+    // a roll that the herd chose leaves the sand to the rolls that are due and to the horses that follow
+    if (!planned && sandRollers() + reservedRolls(a) >= H.rollSpotsMax) return false;
+    const spot = fixed
+      ? { ...fixed, heading: wrap(rng() * TWO_PI) }
+      : local
+        ? pickLocalRollSpot(a)
+        : pickRollSpot(a);
     if (!spot || (fixed && !rollSpotFree(spot, a))) return false;
-    const route = routeTo(a.g, spot);
+    // a horse that is jammed between others steps out of it first (else it cannot turn)
+    for (let i = 0; i < H.backoffTries; i += 1) if (!stepBack(a)) break;
+    const route = routeTo(a.g, spot, a, true);
     if (!route) return false;
     if (a.task) {
       // a way to the trough is given up for the roll
       release(a);
       a.task = null;
     }
-    rollOwner = a;
+    rollers.add(a);
     a.rolled = true;
+    a.lastRoll = { atS: nowS, follow: Boolean(fixed) };
+    const side = rng() < 0.5 ? 1 : -1;
     a.act = {
       kind: 'roll',
       phase: 'walk',
       spot,
       route,
-      side: rng() < 0.5 ? 1 : -1,
-      rounds: durationS >= 17 ? 2 : 1,
-      restS: 0.5 + rng() * 1.5,
+      side,
+      durationS,
       lying: null,
+      planned,
+      local,
+      follow: Boolean(fixed),
+      // the time that the way to the place may take: the walk at the pace of a call, a little more, and some seconds
+      walkMaxS: (wayLength(a.g, route) / P.callSpeedMps) * H.rollWalkFactor + H.rollWalkBaseS,
     };
     setRoute(a, route);
     return true;
+  }
+
+  /** Where a horse that has got up goes to leave the place to the next one: straight on, else to the side; or null. */
+  function rollAway(g) {
+    for (const turn of [0, 0.6, -0.6, 1.2, -1.2, Math.PI]) {
+      const dir = g.heading + turn;
+      const p = { x: g.x + Math.sin(dir) * H.rollAwayM, z: g.z + Math.cos(dir) * H.rollAwayM };
+      if (pointFree(p) && segmentClear(g, p)) return p;
+    }
+    return null;
   }
 
   function stepRoll(a, dt) {
     const act = a.act;
     const g = a.g;
     if (act.phase === 'walk') {
-      const r = walkPhase(a, dt, CALL_TUNED);
+      const r = walkPhase(a, dt, CALL_TUNED, null, true);
+      act.walkS = (act.walkS ?? 0) + dt;
+      // a walk that does not get on (two horses that turn about each other) is given up
+      act.mark ??= { x: g.x, z: g.z, atS: act.walkS };
+      let stuck = false;
+      if (act.walkS - act.mark.atS >= H.rollNoProgressS) {
+        stuck = Math.hypot(g.x - act.mark.x, g.z - act.mark.z) < H.rollNoProgressM;
+        // first a step back from the horse that is too near to turn beside
+        if (stuck && (act.backed ?? 0) < H.backoffTries && stepBack(a)) {
+          act.backed = (act.backed ?? 0) + 1;
+          stuck = false;
+        }
+        act.mark = { x: g.x, z: g.z, atS: act.walkS };
+      }
       if (r === 'arrived') act.phase = 'settle';
-      else if (r === 'failed') {
-        a.rolled = false; // not done: the planned roll is tried again
-        a.rollRetryS = 2;
-        endAct(a);
+      else if (r === 'failed' || stuck || act.walkS > act.walkMaxS) {
+        // a planned roll that does not get to the sand is done on the grass where the horse is
+        const again = act.planned && !act.local;
+        dropAct(a);
+        if (again && startRoll(a, null, act.durationS, true, true)) {
+          a.lastRoll.follow = act.follow; // a horse that follows and rolls beside the sand still follows
+          return;
+        }
+        a.rolled = false; // not done: the planned roll is tried again, once the horse in the way has moved
+        a.rollRetryS = between(rng, H.rollBlockedRetryS);
+        startGraze(a);
       }
     } else if (act.phase === 'settle') {
       // the sand may be taken meanwhile: then the roll is given up (and tried again later)
@@ -667,32 +945,40 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
         g.x = act.spot.x;
         g.z = act.spot.z;
         g.heading = act.spot.heading;
-        act.lying = createLying({ side: act.side, rounds: act.rounds, restS: act.restS });
+        act.lying = rollMovement(act.durationS, act.side);
         act.phase = 'lie';
       }
     } else if (act.phase === 'lie') {
       standStill(a, dt);
       a.lyingFrame = stepLying(act.lying, dt);
       if (a.lyingFrame) return;
+      if (act.callTo) {
+        // called while it lay: it has got up, now it goes
+        dropAct(a);
+        aim(a, a.task.route[0]);
+        return;
+      }
       const follow = followAfterRoll(
         {
-          others: agents.filter((o) => o !== a && isFree(o)).map((o) => ({ id: o.id, free: true })),
+          others: agents
+            .filter((o) => o !== a && canFollow(o))
+            .map((o) => ({ id: o.id, free: true })),
         },
         rng,
       );
-      const away = { x: g.x + Math.sin(g.heading) * 3.5, z: g.z + Math.cos(g.heading) * 3.5 };
+      const away = rollAway(g);
       if (follow) {
         orders.push({
           id: follow.id,
           spot: act.spot,
           atS: nowS + follow.delayS,
-          untilS: nowS + follow.delayS + 30,
+          untilS: nowS + follow.delayS + H.rollFollowValidS,
         });
       }
-      if (follow && pointFree(away) && segmentClear(g, away)) {
+      if (follow && away) {
         act.phase = 'away';
         setRoute(a, [away]);
-        if (rollOwner === a) rollOwner = null;
+        rollers.delete(a);
       } else endAct(a);
     } else {
       // away: leave the place to the horse that follows
@@ -760,7 +1046,9 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
       // (the first 2 m are the pair's own place: a horse next to it is passed at the gap)
       for (let u = 2; u <= d && free; u += 0.5) {
         free = others.every(
-          (o) => Math.hypot(from.x + f.x * u - o.g.x, from.z + f.z * u - o.g.z) > 2.4,
+          (o) =>
+            bodyGap({ x: from.x + f.x * u, z: from.z + f.z * u, heading }, o.g) >=
+            H.groomLaneClearM,
         );
       }
       if (free) return p;
@@ -780,7 +1068,7 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
       act.waitS = (act.waitS ?? 0) + dt;
       const point = awayFrom(a.g, a.g.heading, [a, mate]);
       if (point) setRoute(a, [point]);
-      else if (act.waitS >= GROOM_AWAY_WAIT_S) endAct(a);
+      else if (act.waitS >= H.groomAwayWaitS) endAct(a);
       return;
     }
     const r = walkPhase(a, dt, GRAZING_TUNED, mate);
@@ -788,7 +1076,7 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     if (r === 'failed') {
       act.waitS = (act.waitS ?? 0) + P.stallS;
       a.stalledS = 0;
-      if (act.waitS < GROOM_AWAY_WAIT_S) return;
+      if (act.waitS < H.groomAwayWaitS) return;
     }
     endAct(a);
   }
@@ -825,13 +1113,13 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     } else if (act.phase === 'approach') {
       const f = forward(act.final.heading);
       const before = { x: g.x, z: g.z, heading: g.heading };
-      const s = Math.min(act.s + GROOM_WALK_MPS * dt, H.groomStageM);
+      const s = Math.min(act.s + H.groomWalkMps * dt, H.groomStageM);
       const w = Math.max(0, 1 - s / 1.5); // the error of the stage fades out on the first 1.5 m
       g.x = act.stage.x + f.x * s + act.error.x * w;
       g.z = act.stage.z + f.z * s + act.error.z * w;
       const k = 1 - Math.exp(-4 * dt);
       g.heading = wrap(g.heading + wrap(act.final.heading - g.heading) * k);
-      g.speed = GROOM_WALK_MPS;
+      g.speed = H.groomWalkMps;
       g.turnRate = 0;
       g.graze = 0;
       smoothTo(g.headDown, 0, GRAZING.headOmega, dt);
@@ -853,11 +1141,11 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     } else if (act.phase === 'retreat') {
       const f = forward(act.final.heading);
       const before = { x: g.x, z: g.z, heading: g.heading };
-      const s = Math.max(act.s - GROOM_WALK_MPS * dt, 0);
+      const s = Math.max(act.s - H.groomWalkMps * dt, 0);
       const w = Math.max(0, 1 - s / 1.5);
       g.x = act.stage.x + f.x * s + act.error.x * w;
       g.z = act.stage.z + f.z * s + act.error.z * w;
-      g.speed = GROOM_WALK_MPS;
+      g.speed = H.groomWalkMps;
       if (!allowed(a, before, mate)) {
         g.x = before.x;
         g.z = before.z;
@@ -898,17 +1186,57 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
   // play: a short run at the trot or canter, with up to two others, one buck each
   const playDistance = (durationS, peak) => peak * (durationS - peak / H.runAccelMps2);
 
-  /** m a horse can run from `from` along `dir` before the fence, a keep-out circle or another horse is in the way. */
+  /**
+   * m a horse can run from `from` along `dir` before the fence, a keep-out circle or another horse is in the way.
+   * A horse that stands next to the start is passed at the gap of the bodies (the run must not close the gap
+   * further, as `allowed` would stop it at once); the others are kept `playLaneClearM` away from the third
+   * metre on.
+   */
   function laneLength(from, dir, others) {
     const f = forward(dir);
+    const gaps = others.map((o) => bodyGap({ x: from.x, z: from.z, heading: dir }, o.g));
     for (let d = 1; d <= 40; d += 1) {
       const p = { x: from.x + f.x * d, z: from.z + f.z * d };
       // (a horse that stands near the fence starts away from it: the first metre is not checked)
       if (d > 1 && !pointFree(p, 1.5, H.playInsetM)) return d - 1;
-      // (a horse next to the start is passed at the gap; the run brakes when it has to)
-      if (d > 3 && others.some((o) => Math.hypot(p.x - o.g.x, p.z - o.g.z) < 3)) return d - 1;
+      for (const [i, o] of others.entries()) {
+        const gap = bodyGap({ x: p.x, z: p.z, heading: dir }, o.g);
+        if (d > 3 && Math.hypot(p.x - o.g.x, p.z - o.g.z) < H.playLaneClearM) return d - 1;
+        // before: it may only get no nearer than the gap that the horses keep
+        if (gap < P.minGapM + 0.2 && gap < gaps[i] - 1e-6) return d - 1;
+        gaps[i] = Math.min(gaps[i], gap);
+      }
     }
     return 40;
+  }
+
+  /** The lane (direction, plan of the run) of `horse` for a run of up to `durationS` at up to `peakMax`, or null. */
+  function planLane(horse, others, durationS, peakMax) {
+    // the direction (not far from where the horse looks) with the longest free run
+    let best = null;
+    const wanted = playDistance(durationS, peakMax) + 1;
+    for (let i = 0; i < 32; i += 1) {
+      const dir = wrap(
+        horse.g.heading + (i / 32) * TWO_PI * (i % 2 === 0 ? 1 : -1) * 0.5 + rng() * 0.2,
+      );
+      const len = laneLength(horse.g, dir, others);
+      // the lane that is long enough and needs the least turning, else the longest
+      const better =
+        !best ||
+        (len >= wanted && best.len < wanted) ||
+        (len >= wanted &&
+          best.len >= wanted &&
+          Math.abs(wrap(dir - horse.g.heading)) < Math.abs(wrap(best.dir - horse.g.heading))) ||
+        (len < wanted && best.len < wanted && len > best.len);
+      if (better) best = { dir, len };
+    }
+    for (let d = durationS; d >= 5; d -= 0.5) {
+      for (let v = peakMax; v >= H.playMinPeakMps; v -= 0.4) {
+        if (v > (H.runAccelMps2 * d) / 2) continue;
+        if (playDistance(d, v) <= best.len - 1) return { dir: best.dir, durationS: d, peak: v };
+      }
+    }
+    return null;
   }
 
   function startPlay(a, partnerIds, durationS) {
@@ -916,50 +1244,29 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     const runners = [a, ...partners];
     const others = agents.filter((o) => !runners.includes(o));
     const peakMax = rng() < H.canterChance ? H.canterMps : H.trotMps;
-    // the lane: the direction (not far from where the horse looks) with the longest free run
-    let best = null;
-    const wanted = playDistance(durationS, peakMax) + 1;
-    for (let i = 0; i < 32; i += 1) {
-      const dir = wrap(
-        a.g.heading + (i / 32) * TWO_PI * (i % 2 === 0 ? 1 : -1) * 0.5 + rng() * 0.2,
-      );
-      const len = laneLength(a.g, dir, others);
-      // the lane that is long enough and needs the least turning, else the longest
-      const better =
-        !best ||
-        (len >= wanted && best.len < wanted) ||
-        (len >= wanted &&
-          best.len >= wanted &&
-          Math.abs(wrap(dir - a.g.heading)) < Math.abs(wrap(best.dir - a.g.heading))) ||
-        (len < wanted && best.len < wanted && len > best.len);
-      if (better) best = { dir, len };
+    const lead = planLane(a, others, durationS, peakMax);
+    if (!lead) return false;
+    // the others run too, each on its own lane, as long as the lead (a horse that has no lane stays out)
+    const going = [{ horse: a, plan: lead }];
+    for (const horse of partners) {
+      const plan = planLane(horse, others, lead.durationS, lead.peak);
+      if (plan) going.push({ horse, plan });
     }
-    let plan = null;
-    for (let d = durationS; d >= 5 && !plan; d -= 0.5) {
-      for (let v = peakMax; v >= H.playMinPeakMps; v -= 0.4) {
-        if (v > (H.runAccelMps2 * d) / 2) continue;
-        if (playDistance(d, v) <= best.len - 1) {
-          plan = { durationS: d, peak: v };
-          break;
-        }
-      }
-    }
-    if (!plan) return false;
-    const need = playDistance(plan.durationS, plan.peak) + 1;
-    const going = [a, ...partners.filter((o) => laneLength(o.g, best.dir, others) >= need)];
     const acc = H.runAccelMps2;
-    const cruiseFrom = plan.peak / acc;
-    const cruiseTo = plan.durationS - plan.peak / acc;
-    for (const horse of going) {
-      const room = cruiseTo - cruiseFrom - H.buckS - 0.4;
+    for (const { horse, plan } of going) {
+      const cruiseFrom = plan.peak / acc;
+      const cruiseTo = plan.durationS - plan.peak / acc;
+      // every horse bucks once: in the cruise when there is room, else as soon as it is up to speed
+      const first = Math.min(cruiseFrom + 0.2, plan.durationS - H.buckS - 0.3);
+      const last = Math.max(first, cruiseTo - H.buckS - 0.2);
       horse.g.target = null;
       horse.act = {
         kind: 'play',
-        dir: best.dir,
-        durationS: plan.durationS,
+        dir: plan.dir,
+        durationS: plan.durationS, // the run: speeding up, the cruise, slowing down
         peak: plan.peak,
         t: 0,
-        buckAt: room > 0 && plan.peak >= 2.5 ? cruiseFrom + 0.2 + rng() * room : -1,
+        buckAt: first + rng() * (last - first),
       };
     }
     return true;
@@ -987,7 +1294,7 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     g.graze = 0;
     smoothTo(g.headDown, 0, GRAZING.headOmega, dt);
     const p = (act.t - act.buckAt) / H.buckS;
-    if (act.buckAt >= 0 && p >= 0 && p <= 1) {
+    if (p >= 0 && p <= 1) {
       a.hop = { progress: p };
       a.y = H.playBuckM * Math.sin(Math.PI * p);
     } else {
@@ -998,19 +1305,21 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
       g.x = before.x;
       g.z = before.z;
       g.heading = before.heading;
-      // something is in the way: the horse brakes from the speed it has (a second time: it stops)
+      // something is in the way: the horse brakes from the speed it has (a second time: it stops); the buck that
+      // is still to come is made at once
       if (act.braking) {
         g.speed = 0;
-        endAct(a);
-        return;
+        act.durationS = act.t;
+      } else {
+        act.braking = true;
+        act.durationS = act.t + v / acc;
       }
-      act.braking = true;
-      act.t -= dt;
-      act.durationS = act.t + v / acc;
-      act.buckAt = -1;
+      if (act.t < act.buckAt) act.buckAt = act.t;
+      if (act.t >= act.durationS && act.t >= act.buckAt + H.buckS) endAct(a);
       return;
     }
-    if (act.t >= act.durationS) endAct(a);
+    // the play is over when the run is and the buck is made
+    if (act.t >= act.durationS && act.t >= act.buckAt + H.buckS) endAct(a);
   }
 
   function stepAct(a, dt) {
@@ -1031,7 +1340,7 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
       return;
     }
     if (next.kind === 'walk') {
-      const target = pickSpot(rng, area, g, grazers, GRAZING_TUNED);
+      const target = pickSpot(rng, grazeArea(g), g, grazers, GRAZING_TUNED);
       if (target) {
         g.target = target;
         g.state = GRAZER_STATES.turn;
@@ -1042,7 +1351,7 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     } else if (next.kind === 'doze') {
       startDoze(a, next.durationS);
     } else if (next.kind === 'roll') {
-      startRoll(a, null, next.durationS);
+      startRoll(a, null, next.durationS, false);
     } else if (next.kind === 'groom') {
       // the horse that was drawn, or another free one when the place beside it is not free
       const wanted = byId(next.partners[0]);
@@ -1057,15 +1366,27 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
   /** What a free horse does next: a due roll, or the choice of the herd (R45) when a graze, look or walk ends. */
   function decide(a) {
     const horse = { id: a.id, sinceTurnOutS: nowS - a.cameS, rollAtS: a.rollAtS, rolled: a.rolled };
-    const next = nextActivity({ horse, others: othersOf(a), recent: { nowS, lastPlayEndS } }, rng);
+    const running = agents
+      .filter((o) => o !== a)
+      .map((o) => ({ kind: shownKind(o), elapsedS: o.episodeS }));
+    const next = nextActivity(
+      { horse, others: othersOf(a), recent: { nowS, lastPlayEndS, seconds, starts, running } },
+      rng,
+    );
     begin(a, next);
+    // only a behaviour that did start counts (what a choice costs is what a started one takes)
+    if (shownKind(a) === next.kind) starts[next.kind] = (starts[next.kind] ?? 0) + 1;
   }
 
   /** A roll that is due interrupts what the horse does (graze, look, walk) as soon as the sand is free. */
   function rollIsDue(a) {
     const horse = { sinceTurnOutS: nowS - a.cameS, rollAtS: a.rollAtS, rolled: a.rolled };
     if (!rollDue(horse) || a.rollRetryS > 0) return false;
-    if (startRoll(a)) return true;
+    // the sand has no room or no way: the roll is done on the grass where the horse is
+    if (startRoll(a) || startRoll(a, null, undefined, true, true)) {
+      starts.roll = (starts.roll ?? 0) + 1;
+      return true;
+    }
     a.rollRetryS = 1;
     return false;
   }
@@ -1076,9 +1397,16 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
       const b = byId(order.id);
       if (!b || nowS > order.untilS) {
         orders.splice(i, 1);
-      } else if (nowS >= order.atS && isFree(b) && b.rollRetryS <= 0 && !rollOwner) {
-        if (startRoll(b, order.spot)) orders.splice(i, 1);
-        else b.rollRetryS = 1;
+      } else if (
+        nowS >= order.atS &&
+        isFree(b) &&
+        b.rollRetryS <= 0 &&
+        sandRollers() < H.rollSpotsMax
+      ) {
+        if (startRoll(b, order.spot)) {
+          starts.roll = (starts.roll ?? 0) + 1;
+          orders.splice(i, 1);
+        } else b.rollRetryS = 1;
       }
     }
   }
@@ -1099,7 +1427,7 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
         return;
       }
     }
-    stepGrazer(g, dt, area, grazers, rng, GRAZING_TUNED);
+    stepGrazer(g, dt, grazeArea(g), grazers, rng, GRAZING_TUNED);
     if (!allowed(a, before)) {
       g.x = before.x;
       g.z = before.z;
@@ -1123,6 +1451,12 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
           }
           return;
         }
+        release(a);
+        a.task = null;
+        startGraze(a);
+        a.stalledS = 0;
+      } else if (task?.phase === 'leave' && a.stalledS > P.stallS) {
+        // the way away from the trough stays blocked (a horse grazes on it): it stays where it stands
         release(a);
         a.task = null;
         startGraze(a);
@@ -1173,6 +1507,15 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
 
   function advance(a, dt) {
     if (a.rollRetryS > 0) a.rollRetryS -= dt;
+    // a roll that is due wakes a horse that dozes and ends a groom that has not begun (the other behaviours are short)
+    if (
+      (a.act?.kind === 'doze' ||
+        (a.act?.kind === 'groom' && a.act.phase !== 'do' && a.act.phase !== 'settle')) &&
+      a.rollRetryS <= 0 &&
+      rollDue({ sinceTurnOutS: nowS - a.cameS, rollAtS: a.rollAtS, rolled: a.rolled })
+    ) {
+      endAct(a);
+    }
     if (a.act) {
       stepAct(a, dt);
       return;
@@ -1245,11 +1588,16 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
     },
     /** The horse is called to `point` (a body centre); it walks there at the call pace. */
     call(agent, point) {
-      dropAct(agent);
+      // a horse that lies gets up first (at a hurried pace), then it walks
+      const lying = agent.act?.kind === 'roll' && agent.act.lying && agent.lyingFrame;
+      if (lying) {
+        hurryLying(agent.act.lying);
+        agent.act.callTo = true;
+      } else dropAct(agent);
       release(agent);
       agent.task = { phase: 'call', spot: null, route: [{ x: point.x, z: point.z }], timer: 0 };
       agent.stalledS = 0;
-      aim(agent, point);
+      if (!lying) aim(agent, point);
     },
     /** Whether a called horse has arrived. */
     called: (agent) => agent.task?.phase === 'called',
@@ -1282,6 +1630,20 @@ export function createHerd({ count = 8, rng, sizes = [], spawns = pastureSpawns(
       nowS += h;
       runOrders();
       for (const a of [...agents]) advance(a, h);
+      for (const a of agents) {
+        const kind = shownKind(a);
+        seconds[kind] = (seconds[kind] ?? 0) + h;
+        // how long the horse has been in the same behaviour (the step it takes by itself is `walk`)
+        if (a.episodeKind !== kind) {
+          a.episodeKind = kind;
+          a.episodeS = 0;
+        }
+        a.episodeS += h;
+      }
     },
+    /** The horse-seconds that each behaviour has been shown since the start (`walk` includes `turn`). */
+    shown: () => ({ ...seconds }),
+    /** How often each behaviour was started since the start. */
+    chosen: () => ({ ...starts }),
   };
 }

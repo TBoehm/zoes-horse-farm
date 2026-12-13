@@ -61,9 +61,11 @@ die Mini-Spec.
       Dösen, Wälzen, gegenseitiger Fellpflege und Spielen. Die Anteile der Zeit stehen als
       Spielwerte in `TUNING.stable.herd.shares` (Grasen mindestens 0,5, Tuning-Test); über
       mindestens 200 Zufalls-Seeds und je 30 Minuten simulierte Stall-Zeit mit 8 Pferden weicht
-      der gemessene Anteil jeder Verhaltensweise um höchstens 0,05 vom Spielwert ab (Regel 45;
-      Nachweis: Tests `herd.js` mit festen Seeds).
-      Beleg: `herd.test.js` ("each behaviour takes its share within 0.05, over 200 seeds of 30 minutes with 8 horses", "every behaviour shows up in every seed"); `tuning.test.js` (Grasen ≥ 0,5, Anteile der Schlüssel); `pasture-motion.test.js` ("the behaviours of the herd": alle Verhaltensweisen erscheinen, Grasen ≥ 0,5 über 12 Seeds).
+      der gemessene Anteil jeder Verhaltensweise um höchstens das Größere aus 5 % des Spielwerts
+      und 0,005 vom Spielwert ab, Grasen und Gehen um höchstens 0,05 (Regel 45). Gemessen wird an
+      der sichtbaren Bewegung selbst (`createHerd` mit 8 Pferden), nicht nur an der Wahl in
+      `herd.js`: der Weg zu einem Platz und das Warten zählen für ihre Verhaltensweise.
+      Beleg: `pasture-motion.shares.test.js` (8 Pferde, 200 Seeds je 30 Minuten, genau die neun Tätigkeiten, jede Verhaltensweise in jedem Seed, Toleranz wie oben); `herd.test.js` ("each behaviour takes its share…", "draws a behaviour behind its share more often…", "every one of the eight behaviours shows up in every seed" an der Wahl mit der Bilanz der Zeit); `tuning.test.js` (Grasen ≥ 0,5, Anteile und neue Spielwerte); `pasture-motion.test.js` ("the behaviours of the herd": genau die neun Tätigkeiten, Grasen ≥ 0,5).
 - [ ] Dösen zeigt Kopf und Hals tief, ein entlastetes Hinterbein auf der Hufspitze, Ohren seitlich,
       Augen halb geschlossen; kein Huf im Boden (Regel 45; Nachweis: Posen-Tests, Smoke
       stable-pasture-herd).
@@ -73,9 +75,10 @@ die Mini-Spec.
       Pferd, das auf die Koppel kommt, wälzt sich in den ersten 60 Sekunden mit der Häufigkeit
       `herd.rollAfterTurnOut` (Spielwert, Richtwert 0,5), und nach einem Wälzen folgt ein zweites
       Pferd an derselben Stelle mit der Häufigkeit `herd.rollFollow` (Richtwert 0,4), beides über
-      mindestens 200 Seeds auf ±0,05 genau (Regel 45; Nachweis: Tests `herd.js`, Posen-Tests,
+      mindestens 200 Seeds auf ±0,05 genau, auch wenn mehrere Pferde im Abstand von 2 oder 10 s
+      hinausgeführt werden (Regel 45; Nachweis: Tests `herd.js` und an der Bewegung, Posen-Tests,
       Smoke stable-pasture-herd, Prüf-Seite `pasture-roll`).
-      Beleg: `herd.test.js` (Chance `rollAfterTurnOut` und `rollFollow` über 2000 Seeds, Nachfolge nur mit freiem Pferd), `pasture-motion.test.js` (Wälzen in den ersten 60 s über 40 Seeds, Nachfolge, ein Wälzer zur Zeit), `horse/lying-pose.test.js` (Zeitlinie Hinlegen, Rücken, Aufstehen, Schütteln; Boden-Kontakt an echter Geometrie, Pferd und Pony), Prüf-Seite `pasture-roll` (`render-harness*.test.js`), Smoke `stable-pasture-herd.spec.js` (liegendes Pferd im echten Bild).
+      Beleg: `herd.test.js` (Chance `rollAfterTurnOut` und `rollFollow` über 2000 Seeds, Nachfolge nur mit freiem Pferd, in der ersten Minute kein freies Wälzen), `pasture-motion.turnout.test.js` (8 Pferde im Abstand von 2 und 10 s hinausgeführt, je 200 Seeds: Häufigkeit des Wälzens in der ersten Minute und der Nachfolge in der Bewegung, höchstens `rollSpotsMax` Pferde auf dem Sand), `pasture-motion.test.js` (Wälzen in den ersten 60 s über 40 Seeds, die Liegezeit liegt in `durationS.roll`, ein gerufenes liegendes Pferd steht erst auf, ein Wälzer zur Zeit pro Platz), `horse/lying-pose.test.js` (Zeitlinie Hinlegen, Rücken, Aufstehen, Schütteln; Vorderbeine zuerst; zügiges Aufstehen ohne Sprung; Boden-Kontakt und stetiger Verlauf an echter Geometrie, Pferd und Pony, beide Seiten, drei Stufen), Prüf-Seite `pasture-roll` (`render-harness*.test.js`), Smoke `stable-pasture-herd.spec.js` (liegendes Pferd im echten Bild).
 - [ ] Gegenseitige Fellpflege gibt es nur mit mindestens zwei Pferden auf der Koppel; die beiden
       stehen Kopf an Schulter in entgegengesetzter Richtung und knabbern am Mähnenkamm, 10 bis 30
       Sekunden (Spielwerte), ohne sich zu durchdringen (Regel 45; Nachweis: Tests `herd.js`,
@@ -86,7 +89,7 @@ die Mini-Spec.
       zwei Spielen auf der ganzen Koppel liegen mindestens 2 Minuten Stall-Zeit (Spielwerte
       `herd.playMaxS`, `herd.playGapS`; in jedem von mindestens 200 Seeds eingehalten) (Regel 45;
       Nachweis: Tests `herd.js`).
-      Beleg: `herd.test.js` ("lasts at most playMaxS and starts at least playGapS after the last one on the whole pasture, in 200 seeds", Partner, Warten), `pasture-motion.test.js` (Spiel höchstens 10 s, Abstand ≥ 119 s, Bocksprung), `pasture-horses.test.js` (Trab, Galopp, Bocksprung am Pferd).
+      Beleg: `herd.test.js` ("lasts at most playMaxS and starts at least playGapS after the last one on the whole pasture, in 200 seeds", Partner, Warten), `pasture-motion.test.js` (Spiel höchstens 10 s, Abstand ≥ 119 s, Bocksprung), `pasture-horses.test.js` (Trab, Galopp und in jedem Spiel ein Bocksprung am Pferd; alle anderen Pferde Schritt und Halt).
 - [ ] Mit nur einem Pferd auf der Koppel gibt es alles außer gegenseitiger Fellpflege (Grenzfälle;
       Nachweis: Tests `herd.js`).
       Beleg: `herd.test.js` ("does everything but the groom, and has all the shares of the others without it"), `pasture-motion.test.js` (ein einzelnes Pferd und Pony über 12 Seeds mit je 1 500 s: alles außer Fellpflege).
@@ -114,21 +117,28 @@ die Mini-Spec.
 ## Entscheidungen der Umsetzung 2026-12-13
 - Dösen „gern im Unterstand": Das Dach des Unterstands ist ein Sperrkreis, auf dem kein Pferd stehen
   darf; gedöst wird deshalb an der Südseite (`dozeShelterGapM`) oder dort, wo das Pferd steht.
-- Anteile: `herd.js` hält die Anteile auf ±0,05 (Test über 200 Seeds); in der Bewegung sind seltene
-  Verhaltensweisen (Spiel, Fellpflege, Wälzen) kürzer als der Spielwert, weil Platz und Abstand sie
-  begrenzen. Die gemessenen Zahlen stehen im Anhang der Mini-Spec.
+- Anteile: `herd.js` wählt mit einer Bilanz (Soll minus gezeigter Anteil, Kosten je Wahl); die
+  Bewegung zählt Weg, Warten und Gehen zum Platz für die Verhaltensweise. Der Spielanteil ist auf
+  0,006 gesenkt, weil der Abstand zwischen zwei Spielen (`playGapS`) ihn nach oben begrenzt; die
+  Begründung und die gemessenen Zahlen stehen im Anhang der Mini-Spec.
 - Wälzen nach dem Hinauskommen wird einmal geplant (`planTurnOut`, 4 bis 25 s) und unterbricht Grasen,
   Umsehen, Gehen und den Weg zur Tränke; ein Wälzer zur Zeit, ein folgendes Pferd über Aufträge mit
-  Verzögerung (30 s gültig). Liegende Pferde brauchen `lyingGapExtraM` mehr Abstand.
+  Verzögerung (`rollFollowValidS`). Der Sand hat `rollSpotsMax` (2) Plätze; geplante Wälzer und
+  Aufträge gehen vor einem freien Wälzen der Herde. Kommt ein Pferd auf dem Weg zum Sand nicht
+  weiter, wälzt es sich auf dem Gras, wo es steht. Liegende Pferde brauchen `lyingGapExtraM` mehr
+  Abstand; ein gerufenes liegendes Pferd steht zügig auf, bevor es geht.
 - Fellpflege: das führende Pferd geht zu einem Standplatz, nähert sich auf gerader Bahn, das Paar steht
   entgegengesetzt; zum Ende geht nur ein Pferd weg (mindestens 5,2 m), notfalls wartet das Paar bis zu
   600 s auf eine freie Bahn statt nebeneinander zu enden.
 - Spiel: gerade Bahnen in Trab oder Galopp, höchstens einmaliges Bremsen, ein Bocksprung (`hop`, `y`).
 - `grazing-logic.js` bleibt unverändert (der Reitplatz-Paddock nutzt es); alles Neue liegt in
   `pasture-motion.js` und `horse/`.
-- Bestehende Tests wurden angepasst, nicht gelockert: Abstandsprüfung nimmt das Paar der Fellpflege aus,
-  die Menge der Verhaltensweisen ist nun `arrayContaining`, Suchschleifen sind länger. Keine Grenze,
-  kein Budget und keine Toleranz wurden geändert (`STABLE_LIMITS` unverändert).
+- Bestehende Tests wurden angepasst, nicht gelockert: Abstandsprüfung nimmt vom Mindestabstand nur das
+  Paar der Fellpflege aus (die Körper gehen auch dort nicht ineinander), die Menge der Verhaltensweisen
+  ist genau die der neun Tätigkeiten. Keine Grenze, kein Budget und keine Toleranz wurden geändert
+  (`STABLE_LIMITS` unverändert).
+- Alle Spielwerte der Bewegung (Wartezeiten, Abstände, Gehtempo der Fellpflege, Wegsuche, Wälzplätze)
+  stehen in `TUNING.stable.herd`; die Tuning-Tests prüfen sie.
 - Prüf-Seite: `pasture-roll` über `step=`, Eintrag `rollAtS` für `setPastureHorses` (nur für die Seite).
 - Smoke nur für das liegende Pferd im echten Bild; Dösen, Fellpflege und Spiel sind durch Unit-Tests an
   echter Geometrie und an der Bewegung vollständig belegt.
@@ -151,6 +161,12 @@ die Mini-Spec.
 - Der Vorversuch Wälzen (STA-033a) zeigt: machbar mit den vorhandenen Knochen, Aufwand für das
   Wälzen M. Das Ticket bleibt wegen Dösen, Fellpflege als Paar und Spielen bei Aufwand L und geht
   auf `ready-for-dev`.
+- QA Runde 1 (Empfehlung übernommen): Die Anteile gelten für die sichtbare Zeit, nicht nur für die
+  Wahl in `herd.js`: Der Weg zu einem Platz und das Warten zählen für die Verhaltensweise, die sie
+  vorbereiten. Toleranz je Verhaltensweise: das Größere aus 5 % des Spielwerts und 0,005, bei Grasen
+  und Gehen 0,05; Grasen mindestens 0,5; gemessen mit 8 Pferden über mindestens 200 Seeds. Auch das
+  Wälzen nach dem Hinausführen und die Nachfolge gelten in der Bewegung, mit mehreren Pferden
+  nacheinander.
 
 ## Offene Punkte
 - Konzept, „Offene Punkte (Koppel und Futterplatz)" 3, 4, 6 und 7 (Liegen, Rangordnung,

@@ -161,12 +161,12 @@ describe('the herd', () => {
         expect(bodyRectGap(a, shelter), `seed ${seed} horse ${n} shelter`).toBeGreaterThan(0);
         expect(bodyRectGap(a, trough), `seed ${seed} horse ${n} trough`).toBeGreaterThan(0);
         for (let m = n + 1; m < herd.agents.length; m += 1) {
-          // the two horses of a groom touch each other, no one else does (STA-033c)
-          if (a.groomMate === herd.agents[m] || herd.agents[m].groomMate === a) continue;
+          // the two horses of a groom touch each other (the bodies do not go into each other), no one else does
+          const pair = a.groomMate === herd.agents[m] || herd.agents[m].groomMate === a;
           expect(
             bodyGap(a, herd.agents[m]),
             `seed ${seed} horses ${n} and ${m}`,
-          ).toBeGreaterThanOrEqual(P.minGapM - 1e-6);
+          ).toBeGreaterThanOrEqual(pair ? 0 : P.minGapM - 1e-6);
         }
       });
       onStep?.(herd, i);
@@ -207,7 +207,10 @@ describe('the herd', () => {
     }
     const sum = Object.values(total).reduce((a, b) => a + b, 0);
     expect(total.graze / sum).toBeGreaterThanOrEqual(P.grazeShareMin);
-    expect([...all]).toEqual(expect.arrayContaining(['drink', 'graze', 'look', 'turn', 'walk']));
+    // exactly the nine activities of the herd (a horse that turns is told apart from one that walks)
+    expect([...all].sort()).toEqual(
+      ['doze', 'drink', 'graze', 'groom', 'look', 'play', 'roll', 'turn', 'walk'].sort(),
+    );
     // one place: one horse drinks at a time
     expect([...spots]).toEqual([0]);
     expect(drinkers).toBe(1);
@@ -319,7 +322,7 @@ describe('the horses at the paddock doors (STA-033b, rules 42 and 43)', () => {
   it('gives back the place at the trough when a horse is called', () => {
     const herd = createHerd({ count: 2, rng: createRng(3) });
     // a horse on its way to the trough is called: the other one may take the place
-    for (let i = 0; i < 12000 && !herd.agents.some((a) => a.task); i += 1) herd.step(0.1);
+    for (let i = 0; i < 4000 && !herd.agents.some((a) => a.task); i += 1) herd.step(0.1);
     const drinker = herd.agents.find((a) => a.task);
     expect(drinker).toBeTruthy();
     herd.call(drinker, DOOR);
@@ -389,9 +392,11 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
             if (bodyRectGap(a, trough) <= 0) stat.violations.push(`${where} trough`);
             for (let m = n + 1; m < herd.agents.length; m += 1) {
               const b = herd.agents[m];
-              // the two horses of a groom touch each other, no one else does
-              if (a.groomMate === b || b.groomMate === a) continue;
-              if (bodyGap(a, b) < P.minGapM - 1e-6) stat.violations.push(`${where} and ${m}`);
+              // the two horses of a groom touch each other (the bodies do not go into each other), no one else does
+              const pair = a.groomMate === b || b.groomMate === a;
+              if (bodyGap(a, b) < (pair ? 0 : P.minGapM - 1e-6)) {
+                stat.violations.push(`${where} and ${m}`);
+              }
             }
             // a groom is 10 to 30 s
             if (a.groomSide !== 0 && !groomSince.has(a)) groomSince.set(a, nowS);
@@ -464,9 +469,10 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
     }
   }, 60_000);
 
-  it('rolls within the first minute with a plan, on the sand, and lies down there', () => {
+  it('rolls within the first minute with a plan, mostly on the sand, and lies down there', () => {
     let planned = 0;
     let rolledInTime = 0;
+    let onSand = 0;
     for (let seed = 1; seed <= 40; seed += 1) {
       const herd = createHerd({ count: 0, rng: createRng(seed) });
       const door = { x: 1.75, z: -6.0, heading: Math.PI };
@@ -480,13 +486,39 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
       }
       expect(lay, `seed ${seed}`).not.toBe(null);
       if (lay.t <= 60) rolledInTime += 1;
-      expect(Math.hypot(lay.x - PASTURE.roll.x, lay.z - PASTURE.roll.z)).toBeLessThanOrEqual(
-        PASTURE.roll.radius,
-      );
+      // a way to the sand that does not get on is given up: the horse rolls on the grass where it is (rare)
+      if (Math.hypot(lay.x - PASTURE.roll.x, lay.z - PASTURE.roll.z) <= PASTURE.roll.radius + 0.1)
+        onSand += 1;
     }
     expect(planned).toBeGreaterThan(8);
     expect(rolledInTime / planned).toBeGreaterThanOrEqual(0.9);
+    expect(onSand / planned).toBeGreaterThanOrEqual(0.8);
   }, 60_000);
+
+  it('keeps the time that a horse lies (down, rolls, up and shake) within the roll time of the tuning', () => {
+    const times = [];
+    for (let seed = 1; seed <= 40; seed += 1) {
+      const herd = createHerd({ count: 0, rng: createRng(seed) });
+      const a = herd.add('horse', { rollAtS: 1 });
+      let from = null;
+      for (let i = 0; i < 1800; i += 1) {
+        herd.step(DT);
+        if (a.lying && from === null) from = i * DT;
+        if (!a.lying && from !== null) {
+          times.push(i * DT - from);
+          break;
+        }
+      }
+    }
+    expect(times.length).toBeGreaterThan(30);
+    for (const t of times) {
+      expect(t).toBeLessThanOrEqual(H.durationS.roll[1] + 0.2);
+      // (the first frames and the last one of the movement are not told to the model)
+      expect(t).toBeGreaterThanOrEqual(H.durationS.roll[0] - 1);
+    }
+    // both ways of a roll (one round and two) are among them
+    expect(Math.max(...times) - Math.min(...times)).toBeGreaterThan(3);
+  }, 120_000);
 
   it('does everything but the groom with one horse alone, a pony too', () => {
     const kinds = new Set();
@@ -515,37 +547,93 @@ describe('the behaviours of the herd (STA-033c, rule 45)', () => {
     }
   }, 120_000);
 
-  it('lets go of what a behaviour holds when the horse is called, jumped or removed', () => {
-    const found = { roll: false, groom: false };
-    for (let seed = 1; seed <= 30 && !(found.roll && found.groom); seed += 1) {
+  it('lets go of what a behaviour holds when the horse is jumped or removed', () => {
+    let found = false;
+    for (let seed = 1; seed <= 30 && !found; seed += 1) {
       const herd = createHerd({ count: 4, rng: createRng(seed), sizes: SIZES });
       for (let i = 0; i < 6000; i += 1) {
         herd.step(DT);
-        const roller = herd.agents.find((a) => a.lying);
         const groomer = herd.agents.find((a) => a.groomSide !== 0);
-        if (roller && !found.roll) {
-          herd.call(roller, { x: 14, z: -5 });
-          expect(roller.lying).toBe(null);
-          expect(roller.activity).not.toBe('roll');
-          found.roll = true;
-        }
-        if (groomer && !found.groom) {
+        if (groomer) {
           const mate = groomer.groomMate;
           herd.remove(groomer);
           expect(mate.groomSide).toBe(0);
           expect(mate.groomMate).toBe(null);
-          found.groom = true;
+          found = true;
+          break;
         }
-        if (found.roll && found.groom) break;
       }
     }
-    expect(found).toEqual({ roll: true, groom: true });
+    expect(found).toBe(true);
+    // a horse that lies and is jumped (taken to the ride) lets go of the roll at once
+    const herd = createHerd({ count: 1, rng: createRng(1), sizes: ['horse'] });
+    const [a] = herd.agents;
+    let lay = false;
+    for (let i = 0; i < 12000 && !lay; i += 1) {
+      herd.step(DT);
+      lay = Boolean(a.lying);
+    }
+    expect(lay).toBe(true);
+    herd.jump(a, { x: 5, z: -6 });
+    expect(a.lying).toBe(null);
+    expect(a.activity).not.toBe('roll');
+  }, 120_000);
+
+  it('lets a horse that lies and is called get up first (no snap upright), then it walks', () => {
+    let tested = 0;
+    for (let seed = 1; seed <= 30 && tested < 3; seed += 1) {
+      const herd = createHerd({ count: 4, rng: createRng(seed), sizes: SIZES });
+      let roller = null;
+      for (let i = 0; i < 6000 && !roller; i += 1) {
+        herd.step(DT);
+        // in the middle of the roll, on its side
+        const a = herd.agents.find((o) => o.lying && Math.abs(o.lying.roll) > 0.5);
+        if (a) roller = a;
+      }
+      if (!roller) continue;
+      const start = { x: roller.x, z: roller.z };
+      herd.call(roller, { x: start.x + 6, z: start.z });
+      // it does not stand upright in one step: it is still down at the next one
+      herd.step(DT);
+      expect(roller.lying, `seed ${seed}`).not.toBe(null);
+      let last = roller.lying.roll;
+      let maxStep = 0;
+      let seconds = 0;
+      while (roller.lying && seconds < 15) {
+        herd.step(DT);
+        seconds += DT;
+        if (roller.lying) {
+          maxStep = Math.max(maxStep, Math.abs(roller.lying.roll - last));
+          last = roller.lying.roll;
+        }
+      }
+      // the body turns back at the speed of a hurried get up, not at one step (the roll of the body: radians)
+      expect(maxStep).toBeLessThan(0.6);
+      expect(roller.lying).toBe(null);
+      expect(seconds, 'gets up in a few seconds').toBeLessThan(8);
+      for (let i = 0; i < 200; i += 1) herd.step(DT);
+      expect(Math.hypot(roller.x - start.x, roller.z - start.z)).toBeGreaterThan(1);
+      tested += 1;
+    }
+    expect(tested).toBeGreaterThan(0);
   }, 120_000);
 
   it('does not change anything that a horse needs (the herd has no access to the game state)', () => {
     const herd = simulate(1, { seconds: 30 });
     expect(Object.keys(herd).sort()).toEqual(
-      ['add', 'addAt', 'agents', 'area', 'call', 'called', 'jump', 'remove', 'step'].sort(),
+      [
+        'add',
+        'addAt',
+        'agents',
+        'area',
+        'call',
+        'called',
+        'chosen',
+        'jump',
+        'remove',
+        'shown',
+        'step',
+      ].sort(),
     );
   });
 });

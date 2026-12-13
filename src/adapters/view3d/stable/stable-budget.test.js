@@ -1131,7 +1131,7 @@ describe('the pasture with eight horses (STA-033a, rules 4, 9 and 45)', () => {
       const planned = horseLoad(pastureHorses({ level, boxes: MIXED }));
       const seen = new Set();
       let lying = 0;
-      for (let i = 0; i < 3000; i += 1) {
+      for (let i = 0; i < 9000; i += 1) {
         stable.update(0.1);
         for (const horse of stable.debugState().pasture.horses) {
           seen.add(horse.activity);
@@ -1146,12 +1146,14 @@ describe('the pasture with eight horses (STA-033a, rules 4, 9 and 45)', () => {
         }
       }
       expect(lying, 'a horse lay on the sand').toBeGreaterThan(0);
-      expect(seen.has('roll')).toBe(true);
+      for (const activity of ['roll', 'doze', 'groom', 'play']) {
+        expect(seen.has(activity), `${level}: ${activity} was shown`).toBe(true);
+      }
       const after = keysOf(stable.scene.getObjectByName('pasture-horses'));
       expect([...after].filter((key) => !before.has(key))).toEqual([]);
       stable.dispose();
     },
-    240_000,
+    600_000,
   );
 
   it('gives the horses the tiers of pastureTier by their rank, never calm', () => {

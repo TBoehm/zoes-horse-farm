@@ -7,6 +7,7 @@ import {
   meanDurationS,
   nextActivity,
   planTurnOut,
+  realisedShares,
   rollDue,
 } from './herd.js';
 
@@ -72,6 +73,9 @@ function simulate({ seed, horses = 8, seconds = 1800, turnedOutAt = null }) {
       h.order = null;
       continue;
     }
+    // the time that each behaviour has been shown so far (what is running counts up to now)
+    const shown = { ...time };
+    for (const o of state) shown[o.kind] += Math.max(0, nowS - o.startS);
     // the roll that is due after the turn out
     const decision = nextActivity(
       {
@@ -82,7 +86,7 @@ function simulate({ seed, horses = 8, seconds = 1800, turnedOutAt = null }) {
           rolled: h.rolled,
         },
         others: view(h),
-        recent: { nowS, lastPlayEndS },
+        recent: { nowS, lastPlayEndS, seconds: shown },
       },
       rng,
     );
@@ -132,10 +136,61 @@ describe('the herd (R45, STA-033c)', () => {
       expect(sum.graze / total).toBeGreaterThanOrEqual(0.5);
     });
 
-    it('every behaviour shows up in every seed', () => {
+    it('keeps every share within the larger of 5 % of it and 0.005 (graze and walk: 0.05), over 200 seeds of 30 minutes', () => {
+      const sum = Object.fromEntries(BEHAVIOURS.map((k) => [k, 0]));
+      let total = 0;
+      for (let seed = 1; seed <= 200; seed += 1) {
+        const run = simulate({ seed });
+        for (const k of BEHAVIOURS) sum[k] += run.time[k];
+        total += run.total;
+      }
+      for (const kind of BEHAVIOURS) {
+        const loose = kind === 'graze' || kind === 'walk';
+        const tolerance = loose ? 0.05 : Math.max(0.05 * H.shares[kind], 0.005);
+        const share = sum[kind] / total;
+        expect(Math.abs(share - H.shares[kind]), `${kind}: ${share}`).toBeLessThanOrEqual(
+          tolerance,
+        );
+      }
+    });
+
+    it('draws a behaviour that is behind its share more often than one that is ahead', () => {
+      const count = (seconds) => {
+        let grooms = 0;
+        const rng = createRng(5);
+        const others = [{ id: 1, kind: 'graze', free: true }];
+        for (let i = 0; i < 4000; i += 1) {
+          const next = nextActivity(
+            { horse: { id: 0 }, others, recent: { nowS: 1000, lastPlayEndS: -1e9, seconds } },
+            rng,
+          );
+          if (next.kind === 'groom') grooms += 1;
+        }
+        return grooms;
+      };
+      const base = Object.fromEntries(BEHAVIOURS.map((k) => [k, 10000 * H.shares[k]]));
+      const behind = count({ ...base, groom: 0 });
+      const onShare = count(base);
+      const ahead = count({ ...base, groom: 10000 * H.shares.groom * 3 });
+      expect(behind).toBeGreaterThan(onShare * 1.5);
+      expect(ahead).toBeLessThan(onShare);
+      // the chance stays: a behaviour that is far ahead is still drawn now and then
+      expect(ahead).toBeGreaterThan(0);
+    });
+
+    it('knows the shares so far: the tuning at the start, the time that was shown later', () => {
+      const start = realisedShares({});
+      for (const kind of BEHAVIOURS) expect(start[kind]).toBeCloseTo(H.shares[kind], 9);
+      const later = realisedShares({ graze: 1e6 });
+      expect(later.graze).toBeGreaterThan(0.99);
+      expect(Object.values(later).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9);
+    });
+
+    it('every one of the eight behaviours shows up in every seed', () => {
+      expect(BEHAVIOURS).toHaveLength(8);
       for (let seed = 1; seed <= 20; seed += 1) {
         const run = simulate({ seed });
-        for (const kind of ['graze', 'look', 'walk', 'doze', 'groom']) {
+        for (const kind of BEHAVIOURS) {
           expect(run.time[kind], `seed ${seed} ${kind}`).toBeGreaterThan(0);
         }
       }
@@ -178,6 +233,34 @@ describe('the herd (R45, STA-033c)', () => {
         createRng(1),
       );
       expect(decision.kind).toBe('roll');
+    });
+
+    it('chooses no free roll in the first minute out, only the planned one; later the roll is among the choices', () => {
+      for (let seed = 1; seed <= 300; seed += 1) {
+        const rng = createRng(seed);
+        const next = nextActivity(
+          {
+            horse: { id: 0, sinceTurnOutS: H.rollWindowS - 1, rollAtS: null, rolled: false },
+            others: [{ id: 1, kind: 'graze', free: true }],
+            recent: { nowS: 100, lastPlayEndS: -Infinity },
+          },
+          rng,
+        );
+        expect(next.kind).not.toBe('roll');
+      }
+      let later = 0;
+      for (let seed = 1; seed <= 3000; seed += 1) {
+        const next = nextActivity(
+          {
+            horse: { id: 0, sinceTurnOutS: H.rollWindowS + 1, rollAtS: null, rolled: false },
+            others: [{ id: 1, kind: 'graze', free: true }],
+            recent: { nowS: 100, lastPlayEndS: -Infinity },
+          },
+          createRng(seed),
+        );
+        if (next.kind === 'roll') later += 1;
+      }
+      expect(later).toBeGreaterThan(0);
     });
 
     it('a second horse follows at the same place with the chance rollFollow, over 2000 seeds', () => {

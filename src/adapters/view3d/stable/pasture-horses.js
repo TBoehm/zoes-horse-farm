@@ -231,7 +231,7 @@ export function createPastureHorses({
   function pose(made) {
     const a = made.agent;
     const want = {
-      head: a.activity === 'drink' ? 'trough' : null,
+      head: a.atTrough ? 'trough' : null,
       doze: a.doze,
       groom: a.groomSide,
     };

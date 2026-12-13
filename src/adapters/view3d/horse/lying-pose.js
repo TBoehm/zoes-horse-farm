@@ -6,6 +6,7 @@
 //   const frame = stepLying(l, dt);    // → the frame for horse.setLying(frame), or null when the movement is over
 //   lyingSeconds(l)                    // the whole time of the movement (s)
 //   lyingPhase(l)                      // 'lieDown' | 'roll' | 'getUp' | 'shake'
+//   hurryLying(l)                      // the horse has to get up now: on to the getUp at three times the pace, no shake
 //
 // A frame (reused by the next step) is what index.js puts on the bones, added to the standing horse:
 //   lift, pitch, roll           the body: how far it sinks (m, negative), tilts forward and rolls about its axis (rad)
@@ -195,6 +196,8 @@ export function createLying({ side = 1, rounds = 1, restS = 1 } = {}) {
     upS,
     totalS: upS + SHAKE.seconds,
     t: 0,
+    getUpS: keys.find((k) => k.phase === 'getUp').t,
+    hurry: false,
     frame: makeFrame(),
     done: false,
   };
@@ -217,6 +220,14 @@ function makeFrame() {
 }
 
 export const lyingSeconds = (l) => l.totalS;
+
+/** The pace at which a horse that has to get up now goes through the rest of its movement before the get-up. */
+const HURRY_PACE = 3;
+
+/** The horse has to get up now (it is called): the movement goes on at HURRY_PACE until the get-up, and ends standing. */
+export function hurryLying(l) {
+  l.hurry = true;
+}
 
 /** The phase of the movement at its time. */
 export function lyingPhase(l) {
@@ -275,8 +286,9 @@ function put(frame, p, side) {
 /** Advances the movement by `dt` seconds; the frame for `setLying`, or null when the movement is over. */
 export function stepLying(l, dt) {
   if (l.done) return null;
-  l.t += Math.max(0, dt);
-  if (l.t >= l.totalS) {
+  l.t += Math.max(0, dt) * (l.hurry && l.t < l.getUpS ? HURRY_PACE : 1);
+  // (a horse that was hurried goes on at once when it stands: no shake)
+  if (l.t >= l.totalS || (l.hurry && l.t >= l.upS)) {
     l.done = true;
     return null;
   }

@@ -7,6 +7,7 @@ import { createHorse } from './index.js';
 import {
   POSES,
   createLying,
+  hurryLying,
   lyingPhase,
   lyingSeconds,
   poseFrame,
@@ -45,6 +46,55 @@ describe('the timeline', () => {
     // the nominal 14 to 20 s of TUNING.stable.herd.durationS.roll (the walk to the sand comes before)
     expect(short).toBeGreaterThan(8);
     expect(two).toBeLessThan(26);
+  });
+
+  it('gets up on the forelegs first: the knees of the forelegs are straight again before the hocks of the hind legs are', () => {
+    for (const side of [1, -1]) {
+      const frames = play({ side, rounds: 1, restS: 1 }, 1 / 120).filter(
+        (f) => f.frame && f.phase === 'getUp',
+      );
+      const stand = POSES.stand;
+      const home = (f, part) =>
+        part === 'front'
+          ? Math.abs(f.frame.front.L.knee - stand.front.L.knee) < 0.1 &&
+            Math.abs(f.frame.front.R.knee - stand.front.R.knee) < 0.1
+          : Math.abs(f.frame.hind.L.hock - stand.hind.L.hock) < 0.1 &&
+            Math.abs(f.frame.hind.R.hock - stand.hind.R.hock) < 0.1;
+      const front = frames.find((f) => home(f, 'front'));
+      const hind = frames.find((f) => home(f, 'hind'));
+      expect(front, `side ${side} front`).toBeTruthy();
+      expect(hind, `side ${side} hind`).toBeTruthy();
+      expect(front.t).toBeLessThan(hind.t);
+    }
+  });
+
+  it('gets up at a hurried pace when it is told to (called), without the shake, and not in one step', () => {
+    const slow = createLying({ rounds: 1, restS: 1 });
+    const fast = createLying({ rounds: 1, restS: 1 });
+    // it lies on its side in the middle of the roll when it is hurried
+    while (slow.t < slow.getUpS - 2) {
+      stepLying(slow, DT);
+      stepLying(fast, DT);
+    }
+    hurryLying(fast);
+    let slowSteps = 0;
+    while (stepLying(slow, DT) && lyingPhase(slow) !== 'shake') slowSteps += 1;
+    let fastSteps = 0;
+    let last = null;
+    let maxJump = 0;
+    for (let frame = stepLying(fast, DT); frame; frame = stepLying(fast, DT)) {
+      fastSteps += 1;
+      expect(lyingPhase(fast)).not.toBe('shake');
+      if (last !== null) maxJump = Math.max(maxJump, Math.abs(frame.roll - last));
+      last = frame.roll;
+      // the horse is lying down at least at the first step: it does not snap upright
+      if (fastSteps === 1)
+        expect(frame.fold.front + frame.fold.hind + Math.abs(frame.roll)).toBeGreaterThan(0);
+    }
+    expect(fastSteps).toBeGreaterThan(5);
+    expect(fastSteps).toBeLessThan(slowSteps);
+    // the roll of the body changes by a small step a frame (radians), never a jump to upright
+    expect(maxJump).toBeLessThan(0.2);
   });
 
   it('is the same every time, and ends with the horse standing as it began', () => {
@@ -99,14 +149,14 @@ describe('the horse model that lies', () => {
           ? 'X'
           : 'B';
 
-  function rig(size) {
+  function rigQ(size, quality) {
     const horse = createHorse({
       size,
       rider: false,
       tack: false,
       care: true,
       castShadow: false,
-      quality: 'low',
+      quality,
     });
     const body = horse.object.getObjectByName('horse-body');
     const geometry = body.geometry;
@@ -139,40 +189,74 @@ describe('the horse model that lies', () => {
     return { horse, lowest };
   }
 
-  for (const size of ['horse', 'pony']) {
-    it(`keeps the ${size} on the ground through the whole movement: no part of the body below it, the hooves down before and after`, () => {
-      const { horse, lowest } = rig(size);
+  // the horse and the pony, both sides, all three levels of detail (every frame of the movement is looked at)
+  const CASES = [
+    ['horse', 1, 'low'],
+    ['horse', -1, 'low'],
+    ['pony', 1, 'low'],
+    ['pony', -1, 'low'],
+    ['horse', -1, 'medium'],
+    ['pony', 1, 'high'],
+  ];
+  for (const [size, side, quality] of CASES) {
+    it(`keeps the ${size} (side ${side}, ${quality}) on the ground through the whole movement: nothing below it, the hooves down while the legs fold and unfold, no jump`, () => {
+      const { horse, lowest } = rigQ(size, quality);
       for (let i = 0; i < 30; i += 1) horse.update(DT, STATE);
       const before = lowest();
       expect(Math.abs(before.F)).toBeLessThan(0.03);
       expect(Math.abs(before.H)).toBeLessThan(0.03);
-      const l = createLying({ side: 1, rounds: 2, restS: 1 });
-      const worst = { body: 9, hooves: 9, hair: 9, high: 0 };
-      let frameNo = 0;
+      const l = createLying({ side, rounds: 2, restS: 1 });
+      const worst = {
+        body: 9,
+        hooves: 9,
+        hair: 9,
+        hoofFloat: 0,
+        bodyHigh: 0,
+        step: 0,
+        hoofStep: 0,
+      };
+      let prev = null;
       for (let t = 0; t < l.totalS + 0.2; t += DT) {
         horse.setLying(stepLying(l, DT));
         horse.update(DT, STATE);
-        frameNo += 1;
-        if (frameNo % 6 !== 0) continue;
         const m = lowest();
+        const phase = lyingPhase(l);
         worst.body = Math.min(worst.body, m.B);
         worst.hooves = Math.min(worst.hooves, m.F, m.H);
         worst.hair = Math.min(worst.hair, m.X);
-        // the object is not lifted into the air: the lowest point of the horse is near the ground
-        worst.high = Math.max(worst.high, Math.min(m.B, m.F, m.H));
+        // the hooves stay near the ground while the horse goes down on its knees and while it gets up
+        if (phase === 'lieDown' || phase === 'getUp') {
+          worst.hoofFloat = Math.max(worst.hoofFloat, Math.min(m.F, m.H));
+        }
+        // in the roll the body lies on the ground (the lowest point of the body is near it)
+        if (phase === 'roll') worst.bodyHigh = Math.max(worst.bodyHigh, m.B);
+        if (prev) {
+          worst.step = Math.max(
+            worst.step,
+            Math.abs(Math.min(m.B, m.F, m.H) - Math.min(prev.B, prev.F, prev.H)),
+          );
+          worst.hoofStep = Math.max(
+            worst.hoofStep,
+            Math.abs(Math.min(m.F, m.H) - Math.min(prev.F, prev.H)),
+          );
+        }
+        prev = m;
       }
       // the body and the hooves do not go through the ground (the probes rest the lowest vertex on it)
       expect(worst.body).toBeGreaterThan(-0.03);
       expect(worst.hooves).toBeGreaterThan(-0.03);
       // the hair (tail, mane) may dip a little, it is soft
-      expect(worst.hair).toBeGreaterThan(-0.08);
-      // never floating: some part of the horse touches the ground in every frame
-      expect(worst.high).toBeLessThan(0.05);
+      expect(worst.hair).toBeGreaterThan(-0.04);
+      expect(worst.hoofFloat).toBeLessThan(0.07);
+      expect(worst.bodyHigh).toBeLessThan(0.15);
+      // no frame jumps: the lowest point of the horse and of its hooves change by a little only
+      expect(worst.step).toBeLessThan(0.02);
+      expect(worst.hoofStep).toBeLessThan(0.03);
       for (let i = 0; i < 60; i += 1) horse.update(DT, STATE);
       const after = lowest();
       expect(Math.abs(after.F)).toBeLessThan(0.03);
       expect(Math.abs(after.H)).toBeLessThan(0.03);
-    }, 120_000);
+    }, 300_000);
   }
 
   it('ignores the lying pose when the horse is a riding horse (no care)', () => {

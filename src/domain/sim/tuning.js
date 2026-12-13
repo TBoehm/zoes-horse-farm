@@ -294,15 +294,12 @@ export const TUNING = {
     // the way to the feeding place (R46): guide value, window and the time the horse eats (s); the plan
     // takes its natural length at walking pace, the tests hold it to the window
     feedWalk: { outS: 12, outMinS: 8, outMaxS: 15, eatS: 6 },
-    // the horses on the pasture (R45, STA-033a): how long they graze, look up, walk a few steps and drink;
-    // `moveChance` and `drinkChance` are the shares of the looks that end with a few steps or at the
-    // trough (the rest goes back to the grass); `grazeShareMin` is the share of the time that grazing
-    // takes at least (R45: at least half), which the tests hold the mean to
+    // the horses on the pasture (R45, STA-033a): how long they graze, look up, walk a few steps and drink
+    // (what they do next is chosen by the herd, see `herd` below); `grazeShareMin` is the share of the time
+    // that grazing takes at least (R45: at least half), which the tests hold the mean to
     pasture: {
       grazeS: [12, 30],
       lookS: [2.5, 6],
-      moveChance: 0.55,
-      drinkChance: 0.2,
       stepM: [2.5, 6],
       walkSpeedMps: 0.85,
       drinkS: [6, 12],
@@ -337,16 +334,22 @@ export const TUNING = {
     // are the ranges of the behaviours that the herd times itself (the rest is the walk of the horse).
     herd: {
       shares: {
-        graze: 0.59,
+        graze: 0.594,
         walk: 0.11,
         look: 0.1,
         drink: 0.02,
         doze: 0.1,
         roll: 0.02,
         groom: 0.05,
-        play: 0.01,
+        play: 0.006,
       },
-      durationS: { doze: [40, 120], groom: [10, 30], play: [5, 10], roll: [14, 20] },
+      durationS: { doze: [40, 120], groom: [10, 30], play: [5, 10], roll: [15, 22] },
+      // the herd keeps the shares of the time that it really shows (the walk to a place and the waiting count for
+      // their behaviour): a behaviour that is behind its share is drawn more often, one that is ahead less often
+      // (herd.js); `deficitFloor` is the share of the plain weight that is always left (the draw stays a chance),
+      // `deficitPriorHorseS` the horse-seconds of the share of the tuning that count as already seen at the start
+      deficitFloor: 0.003,
+      deficitPriorHorseS: 600,
       // a horse that comes onto the pasture rolls soon with this chance, `rollAfterTurnOutS` seconds after it
       // came out (always within `rollWindowS`); when a horse rolls, another one follows at the same place
       // with chance `rollFollow`, `rollFollowDelayS` seconds after the first one has got up
@@ -355,6 +358,14 @@ export const TUNING = {
       rollWindowS: 60,
       rollFollow: 0.4,
       rollFollowDelayS: [1.5, 6],
+      // the sand: this many horses roll at once (the second one at another place of it); a follow order is
+      // valid `rollFollowValidS` after its delay; the horse that has got up walks `rollAwayM` away from the place
+      // (the one that follows takes it); the roll is two rounds over the back from `rollTwoRoundsS` on (the rest
+      // of its time is the rest on the breast bone)
+      rollSpotsMax: 2,
+      rollFollowValidS: 120,
+      rollAwayM: 5,
+      rollTwoRoundsS: 20.5,
       // play is short and rare: at most `playMaxS` long, `playGapS` apart on the whole pasture; a horse plays
       // alone with chance `playAloneChance`, else with one or two others; `canterChance` of the plays
       // are a canter (else a trot)
@@ -382,10 +393,42 @@ export const TUNING = {
       playInsetM: 2.6,
       playBuckM: 0.25,
       playMinPeakMps: 2.2,
+      // a play keeps this far (m) from the horses it passes
+      playLaneClearM: 3,
       // the pair that grooms each other: the second horse stands `groomLateralM` beside the first, its
       // withers `groomAlongM` ahead of the withers of the first (the heads reach the withers of the other)
       groomLateralM: 0.78,
       groomAlongM: 0.9,
+      // the last metres to the groom place at this pace (m/s); a pair that cannot part (no free way) waits this long
+      // (s) for one; the way of the lead keeps this gap (m) between the bodies and the other horses; the room (m) that a planned
+      // way keeps from the trough and the shelter
+      groomWalkMps: 0.6,
+      groomAwayWaitS: 600,
+      groomLaneClearM: 1,
+      routeRoomM: 0.3,
+      // a roll whose way stays blocked is tried again after this long (s)
+      rollBlockedRetryS: [1, 3],
+      // a walk to the sand that gets less than `rollNoProgressM` (m) in `rollNoProgressS` (s) is given up
+      rollNoProgressS: 4,
+      rollNoProgressM: 0.5,
+      // a walk to the place of a roll may take its length at the pace of a call, times this, plus these seconds
+      rollWalkFactor: 1.0,
+      rollWalkBaseS: 7,
+      // a planned roll that does not get to the sand is done this far from the horse (m, from to)
+      rollLocalM: [1.5, 3.5],
+      // a horse that cannot turn beside another one steps back this far (m) after standing this long (s)
+      backoffM: 0.3,
+      backoffAfterS: 0.5,
+      backoffTries: 3,
+      // a walk that a horse blocks tries a way point this far off (m), turned from the way to the goal by these (rad)
+      // the horses that graze keep this far off the sand of the roll (m, beyond its radius)
+      sandKeepFreeM: 0.5,
+      // a roll plans its way round the horses that stand there (the first metre of it is not looked at)
+      routeStartFreeM: 1,
+      // the longest leg between two way points of such a way (m)
+      routeLegMaxM: 5,
+      sidestepM: 1.6,
+      sidestepTurns: [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, Math.PI],
       // the doze: the chance that a horse goes to rest beside the shelter (else where it stands)
       dozeAtShelterChance: 0.5,
     },

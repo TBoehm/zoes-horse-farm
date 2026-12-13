@@ -1,11 +1,12 @@
-// Why a browser test and not a unit test: only the real WebGL picture shows that a horse that rolls on
-// the sand of the pasture is drawn there (the lying pose is in the canvas, on the ground and not hidden
-// in it or floating over it), that the frames with a lying horse stay within the draw calls and
-// triangles of the pasture view, and that the measured frame rate is reported. What the herd decides,
-// where the horses walk, how the pose follows the keyframes and that the feet do not sink into the
-// ground (real geometry) is proven in herd.test.js, pasture-motion.test.js, pasture-horses.test.js,
-// lying-pose.test.js, care-doze.test.js and stable-budget.test.js; the step plan and the page state in
-// render-harness.test.js and render-harness-screen.test.js (fake renderer).
+// Why a browser test and not a unit test: only the real WebGL picture shows that the horse that rolls on the
+// pasture is drawn in the canvas (the picture differs where it lay, from the same view without the horses of
+// the pasture), that the frames with a lying horse stay within the draw calls, triangles and memory of the
+// pasture view, and that a frame rate is measured. This spec does NOT prove that the horse lies on the ground
+// or does not float: the feet and the body against the ground (real geometry) are proven in lying-pose.test.js.
+// What the herd decides, where the horses walk and that the pose follows the keyframes is proven in
+// herd.test.js, pasture-motion.test.js, pasture-horses.test.js, lying-pose.test.js, care-doze.test.js and
+// stable-budget.test.js; the step plan and the page state in render-harness.test.js and
+// render-harness-screen.test.js (fake renderer).
 //
 // STA-033c in the browser: the test page of the stable starts at the step `pasture-roll` (the pasture
 // view, the horse of box 3 rolls two seconds after the start) and shows its measured values. Chromium
