@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerAllStrings } from '../../i18n/index.js';
 import { setLang } from '../../i18n.js';
-import { ACTION_IDS } from './stable-layout.js';
+import { ACTION_IDS, stableLayout } from './stable-layout.js';
 import {
   createButtonRegistry,
   createButtonSlot,
@@ -438,6 +438,21 @@ describe('createStableHud', () => {
     setLang('de');
     hud.relabel();
     expect(back().textContent.trim()).toBe('Zurück');
+  });
+
+  it('tells the strip how it lies (rows or columns), so the sentence at the trough finds its place', () => {
+    const { hud } = makeHud();
+    const strip = hud.slots.strip.el;
+    const render = (width, height) =>
+      hud.render({
+        state: state('close', { selection: 'feed' }),
+        ...ALL,
+        layout: stableLayout({ width, height, view: 'selection' }),
+      });
+    render(1024, 768);
+    expect(strip.dataset.orientation).toBe('rows');
+    render(568, 320);
+    expect(strip.dataset.orientation).toBe('columns');
   });
 
   it('a tap reports back, the arrow direction and the action', () => {

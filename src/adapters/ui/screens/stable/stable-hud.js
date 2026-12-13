@@ -440,6 +440,7 @@ export function createStableHud({ root, onBack, onArrow, onAction, onOrbit = () 
       place(nameEl, layout.name);
       place(needsEl, layout.needs);
       place(slotEls.help, layout.help);
+      slotEls.strip.dataset.orientation = layout.orientation ?? '';
       place(slotEls.strip, layout.strip);
       place(slotEls.editor, layoutView === 'editor' ? layout.slot : null);
       place(slotEls.text, layoutView === 'moveIn' ? layout.slot : null);
