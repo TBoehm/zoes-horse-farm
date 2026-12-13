@@ -183,6 +183,9 @@ Status: freigegeben (Änderung vom 2026-12-12 Koppel und Futterplatz: vom User f
     bleibt, wie es ist.
   - Die Grenzen für Grafikspeicher und Bildrate (Regel 9) gelten unverändert; auf „Niedrig" ist
     die Ausstattung sparsamer.
+  - Nach dem Ticket-Review (STA-033d, Runde 1): Vom Hof und vom Führweg aus dürfen Grasbüschel
+    und Blumen fehlen, damit die Pferde auf der Koppel dort so oft zu sehen bleiben wie bisher
+    (Regel 44).
 
 ## Ziel
 
@@ -819,7 +822,8 @@ Abzeichen).
     Die Pferde nutzen Baum, Heuraufe und Salzleckstein nicht, kein Pferd geht durch das Koppeltor,
     und sie ändert nichts am Spielstand und am Verhalten (Regel 45). Auf „Niedrig" DARF sie
     sparsamer sein (weniger Grasbüschel und Blumen); Grafikspeicher und Bildrate gelten wie in
-    Regel 9. Tränke, Unterstand, Wälzplatz, Zaun, Koppeltor, Paddock-Türen und die ganze
+    Regel 9. Vom Hof und vom Führweg aus DÜRFEN Grasbüschel und Blumen fehlen: Dort haben die
+    Pferde auf der Koppel Vorrang (Regel 44). Tränke, Unterstand, Wälzplatz, Zaun, Koppeltor, Paddock-Türen und die ganze
     Ausstattung reagieren nicht auf Antippen. Auf der Koppel tragen Pferde nie Halfter oder Sattel; eine aufgelegte Decke
     (Regel 22) bleibt auf (wie eine Weidedecke). Die Deko-Koppel am Reitplatz (Regel 3 des
     Springreiten-Trainers) ist nicht diese Koppel: Sie bleibt, ihre Pferde sind keine Stall-Pferde
