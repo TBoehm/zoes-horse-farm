@@ -661,9 +661,9 @@
   }
 }
 
-/* A wide strip (one row at the bottom, STA-033b: nine cells fill a tablet in one row): the two buttons side by
+/* A wide strip (at least twice as wide as high: one row at the bottom, STA-033b: nine cells fill a tablet in one row): the two buttons side by
    side, as square as the strip is high, with a label that fits */
-@container (aspect-ratio >= 1) {
+@container (aspect-ratio >= 2) {
   .stable-slot-strip > .stable-btn-ride {
     flex: 0 0 auto;
     box-sizing: border-box;
