@@ -44,7 +44,7 @@ export const TACK_ITEMS = Object.freeze(['halter', 'saddle']);
  *   | { type: 'tack', item: 'halter'|'saddle' } | { type: 'untack' }
  *   | { type: 'concentrate', kind: string } | { type: 'feedHas' }
  *   | { type: 'turnOut', box: number } | { type: 'bringIn', box: number, from: 'aisle'|'pasture' }
- *   | { type: 'settlePasses' }} Effect `settlePasses`: every horse that is on its way through a paddock
+ *   | { type: 'settlePasses', in: number[], out: number[] }} Effect `settlePasses`: every horse that is on its way through a paddock
  *   door is at its goal at once (and every waiting horse is in its box)
  * @typedef {{ occupied: number[], selectedBox: number, pending: number[], helpSeen: boolean,
  *   boosted?: boolean, outside?: number[] }} Facts `boosted`: the horse of the box has concentrate feed
@@ -113,6 +113,12 @@ function reduceHelp(state, event, facts) {
     if (inner.state === state.helpReturn) return same(state);
     return { state: { ...state, helpReturn: inner.state }, effects: inner.effects };
   }
+  // a lost picture settles the horses of the view that the tips cover (R43)
+  if (event.type === 'settle' && state.helpReturn) {
+    const inner = reduceStable(state.helpReturn, event, facts);
+    if (inner.state === state.helpReturn) return same(state);
+    return { state: { ...state, helpReturn: inner.state }, effects: inner.effects };
+  }
   if (event.type !== 'helpDone') return same(state);
   const next = state.helpReturn ? same(state.helpReturn) : advance(state.box, state.queue);
   return { state: next.state, effects: [{ type: 'markHelpSeen' }, ...next.effects] };
@@ -147,10 +153,17 @@ function callIn(state, box, facts) {
 function reduceAisleBringIn(state, event) {
   switch (event.type) {
     case 'back':
-      return { state: flowState('aisle', state.box), effects: [{ type: 'settlePasses' }] };
+      return {
+        state: flowState('aisle', state.box),
+        effects: [{ type: 'settlePasses', in: [state.box], out: [] }],
+      };
     case 'bringInDone':
-    case 'settle':
       return same(flowState('close', state.box));
+    case 'settle':
+      return {
+        state: flowState('close', state.box),
+        effects: [{ type: 'settlePasses', in: [state.box], out: [] }],
+      };
     default:
       return same(state);
   }
@@ -252,10 +265,17 @@ function reduceSelection(state, event, facts) {
 function reduceTurnOut(state, event) {
   switch (event.type) {
     case 'back':
-      return { state: flowState('aisle', state.box), effects: [{ type: 'settlePasses' }] };
+      return {
+        state: flowState('aisle', state.box),
+        effects: [{ type: 'settlePasses', in: [], out: [state.box] }],
+      };
     case 'turnOutDone':
-    case 'settle':
       return same(flowState('pasture', state.box, { bring: idleBring() }));
+    case 'settle':
+      return {
+        state: flowState('pasture', state.box, { bring: idleBring() }),
+        effects: [{ type: 'settlePasses', in: [], out: [state.box] }],
+      };
     default:
       return same(state);
   }
@@ -298,6 +318,12 @@ function reduceClose(state, event, facts) {
   }
 }
 
+/** The boxes of the horse that walks in and of those that wait (R43). */
+const broughtBoxes = (bring) => [
+  ...(bring.current === null ? [] : [bring.current]),
+  ...bring.queue,
+];
+
 /** The next horse of the queue starts walking in when the one before it has arrived (R43). */
 function nextInQueue(state, bring) {
   const [next, ...rest] = bring.queue;
@@ -317,7 +343,10 @@ function reducePasture(state, event, facts) {
   const { bring } = state;
   switch (event.type) {
     case 'back':
-      return { state: flowState('aisle', state.box), effects: [{ type: 'settlePasses' }] };
+      return {
+        state: flowState('aisle', state.box),
+        effects: [{ type: 'settlePasses', in: broughtBoxes(bring), out: [] }],
+      };
     case 'helpOpen':
       return same(flowState('help', state.box, { helpReturn: state }));
     case 'bringIn': {
@@ -338,7 +367,7 @@ function reducePasture(state, event, facts) {
       if (bring.current === null) return same(state);
       return {
         state: { ...state, bring: idleBring() },
-        effects: [{ type: 'settlePasses' }],
+        effects: [{ type: 'settlePasses', in: broughtBoxes(bring), out: [] }],
       };
     default:
       return same(state);

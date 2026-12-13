@@ -1125,6 +1125,13 @@ describe('the pasture (R43, R44)', () => {
   const pastureAt = (box, bring = idle) => normal('pasture', box, { bring });
   const inPasture = (f = pf(), ...events) => enter('menu', f, ev('openPasture'), ...events);
 
+  it('a box whose horse walks in by itself (in no list yet) shows no close view and no call (R43)', () => {
+    const f = pf({ outside: [2], occupied: [1, 3] });
+    const aisle = normal('aisle', 5);
+    expect(reduceStable(aisle, ev('enter'), f).state).toBe(aisle);
+    expect(reduceStable(aisle, ev('tapBox', { box: 6 }), f).state).toEqual(normal('aisle', 6));
+  });
+
   describe('entering the stable with the chosen horse on the pasture (R8)', () => {
     it('toStable and courseBack lead to the aisle in front of its empty box', () => {
       for (const entry of ['toStable', 'courseBack']) {
@@ -1198,12 +1205,13 @@ describe('the pasture (R43, R44)', () => {
       const running = normal('aisle', 5, { run: 'bringIn' });
       const r = reduceStable(running, ev('back'), f);
       expect(r.state).toEqual(normal('aisle', 5));
-      expect(r.effects).toEqual([{ type: 'settlePasses' }]);
+      expect(r.effects).toEqual([{ type: 'settlePasses', in: [5], out: [] }]);
     });
 
     it('a loss of the picture ends the walk at its goal, in the close view (R10)', () => {
       const r = reduceStable(normal('aisle', 5, { run: 'bringIn' }), ev('settle'), pf());
       expect(r.state).toEqual(normal('close', 5));
+      expect(r.effects).toEqual([{ type: 'settlePasses', in: [5], out: [] }]);
     });
 
     it('during the walk nothing else acts', () => {
@@ -1249,12 +1257,13 @@ describe('the pasture (R43, R44)', () => {
     it('"Back" while it still goes out puts it on the pasture at once and leads to the aisle in front of its box (R43)', () => {
       const r = reduceStable(normal('close', 3, { run: 'turnOut' }), ev('back'), pf());
       expect(r.state).toEqual(normal('aisle', 3));
-      expect(r.effects).toEqual([{ type: 'settlePasses' }]);
+      expect(r.effects).toEqual([{ type: 'settlePasses', in: [], out: [3] }]);
     });
 
     it('a loss of the picture ends the way out at its goal and shows the pasture view (R10)', () => {
       const r = reduceStable(normal('close', 3, { run: 'turnOut' }), ev('settle'), pf());
       expect(r.state).toEqual(pastureAt(3));
+      expect(r.effects).toEqual([{ type: 'settlePasses', in: [], out: [3] }]);
     });
 
     it('nothing but "Back", the end and the loss acts during the way out', () => {
@@ -1289,10 +1298,27 @@ describe('the pasture (R43, R44)', () => {
       expect(r.effects).toEqual([]);
     });
 
+    it('a loss of the picture while the tips cover the pasture view settles the queue and keeps the tips (R10)', () => {
+      const f = pf();
+      const r = inPasture(
+        f,
+        ev('bringIn', { box: 6 }),
+        ev('bringIn', { box: 2 }),
+        ev('helpOpen'),
+        ev('settle'),
+      );
+      expect(r.state.view).toBe('help');
+      expect(r.state.helpReturn).toEqual(pastureAt(3));
+      expect(r.effects).toEqual([{ type: 'settlePasses', in: [6, 2], out: [] }]);
+      // after the tips the pasture view shows nothing that walks or waits
+      const back = play(r, f, ev('helpDone'));
+      expect(back.state).toEqual(pastureAt(3));
+    });
+
     it('"Back" leads to the aisle in front of the box of before, and settles what walks', () => {
       const r = inPasture(pf(), ev('back'));
       expect(r.state).toEqual(normal('aisle', 3));
-      expect(r.effects).toEqual([{ type: 'settlePasses' }]);
+      expect(r.effects).toEqual([{ type: 'settlePasses', in: [], out: [] }]);
     });
 
     it('a tap on a name calls that horse in; the view stays (R43)', () => {
@@ -1362,14 +1388,14 @@ describe('the pasture (R43, R44)', () => {
       const f = pf();
       const r = inPasture(f, ev('bringIn', { box: 6 }), ev('bringIn', { box: 2 }), ev('back'));
       expect(r.state).toEqual(normal('aisle', 3));
-      expect(r.effects).toEqual([{ type: 'settlePasses' }]);
+      expect(r.effects).toEqual([{ type: 'settlePasses', in: [6, 2], out: [] }]);
     });
 
     it('a loss of the picture ends the walks at their goals and the view stays (R10)', () => {
       const f = pf();
       const r = inPasture(f, ev('bringIn', { box: 6 }), ev('bringIn', { box: 2 }), ev('settle'));
       expect(r.state).toEqual(pastureAt(3));
-      expect(r.effects).toEqual([{ type: 'settlePasses' }]);
+      expect(r.effects).toEqual([{ type: 'settlePasses', in: [6, 2], out: [] }]);
       // nothing walks: a loss changes nothing
       const quiet = reduceStable(pastureAt(3), ev('settle'), f);
       expect(quiet.effects).toEqual([]);

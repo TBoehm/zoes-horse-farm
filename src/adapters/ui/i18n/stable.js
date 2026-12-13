@@ -173,7 +173,6 @@ export default {
     'stable.pasture.waiting': 'wartet',
     'stable.pasture.coming': 'kommt herein',
     'stable.pasture.empty': 'Die Koppel ist leer. Alle Pferde sind in ihren Boxen.',
-    'stable.pasture.hint': 'Tippe auf einen Namen, dann kommt das Pferd in seine Box.',
     'help.stable.kb.pasture':
       'Button „Auf die Koppel“: Das Pferd geht hinaus. In der Gasse zeigt „Koppel“, wer draußen ist',
     'help.stable.touch.pasture':
@@ -357,7 +356,6 @@ export default {
     'stable.pasture.waiting': 'waiting',
     'stable.pasture.coming': 'coming in',
     'stable.pasture.empty': 'The pasture is empty. All the horses are in their boxes.',
-    'stable.pasture.hint': 'Tap a name and that horse comes into its box.',
     'help.stable.kb.pasture':
       'Button "To the pasture": the horse goes out. In the aisle "Pasture" shows who is outside',
     'help.stable.touch.pasture':

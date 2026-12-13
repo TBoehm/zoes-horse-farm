@@ -1187,7 +1187,7 @@ export function createStableScene(
      * A pass through the paddock door of `box` (STA-033b, rules 42 and 43): 'out' leads the horse of the box
      * out to the pasture (it is a horse of the pasture at the end), 'in' fetches the horse of the pasture
      * to its box. Returns `{ done: Promise<{ done: boolean }> }`; `done: false`: there was no horse for the
-     * pass. The save data is not touched: the caller writes the place of the horse when the pass is done.
+     * pass. The save data is not touched: the caller writes the place of the horse when the pass starts.
      */
     paddockPass(kind, box) {
       checkBox(box);

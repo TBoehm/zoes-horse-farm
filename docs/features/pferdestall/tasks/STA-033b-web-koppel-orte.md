@@ -63,7 +63,7 @@ und die Mini-Spec.
 ## Akzeptanzkriterien
 - [ ] Jedes Pferd hat den gespeicherten Ort Box oder Koppel; Startpferd, neue Pferde, unlesbare
       Werte und „Fortschritt löschen" ergeben „Box" (Regeln 3, 27, 32, 33, 43; Nachweis: Tests
-      `horse-record`, `stable-schema`, `progress-service`).
+      `horse-record`, `stable-schema`, `stable-service`).
       Beleg: Tests `horse-record.test.js` (Feld, Bereinigung), `stable-schema.test.js` und `stable-service.test.js` (auch Zurücksetzen); Mini-Spec Abschnitt „Entscheidungen".
 - [ ] „Auf die Koppel" in der Nahansicht: Das Pferd dreht sich zur Paddock-Tür, die Tür öffnet
       sich, das Pferd geht allein im Schritt hinaus, die Tür schließt; danach zeigt das Spiel die
@@ -130,7 +130,7 @@ und die Mini-Spec.
       die Box dieses Pferdes; ohne Pferd draußen zeigt sie den freundlichen Hinweis; der ?-Button
       ist da; in der Koppel-Ansicht sind die Pferde in den Boxen aus (Regel 44; Nachweis:
       Automaten-Tests, Kamera-Tests, Smoke stable-pasture).
-      Beleg: Tests `stable-flow.test.js`, `stable-hud.test.js` (Button „Koppel", Rückkehr), `stable-scene.test.js` (Kamera `setPastureView`, Pferde der Boxen aus), `pasture-view.test.js` (Hinweis), `stable-screen.test.js`; Smoke P1, P3.
+      Beleg: Tests `stable-flow.test.js`, `stable-hud.test.js` (Button „Koppel", Rückkehr), `stable-scene.test.js` (Kamera `setPastureView`, Pferde der Boxen aus), `pasture-view.test.js` (Namens-Buttons, Hinweis bei leerer Koppel), `stable-screen.test.js`; Smoke P1, P3.
 - [ ] Ein Verlust der 3D-Darstellung in der Koppel-Ansicht oder beim Wechsel stellt gehende und
       wartende Pferde an ihr Ziel; die Koppel-Ansicht bleibt (Regel 10; Nachweis: Bildschirm- und
       Ablauf-Tests).
@@ -138,7 +138,7 @@ und die Mini-Spec.
 - [ ] „Auf die Koppel", „Hereinholen" und die Namens-Buttons sind mindestens 64 × 64 Pixel,
       „Koppel" mindestens 44 × 44; bis 568 × 320 ist nichts verdeckt und nichts scrollt; die
       Namens-Buttons von 8 Pferden stehen in höchstens zwei Reihen im unteren Drittel (Regel 36;
-      Nachweis: Layout- und HUD-Tests, Smoke stable-pasture für Tablet und PC, Smartphone-Block
+      Nachweis: Layout- und HUD-Tests; Smoke stable-pasture auf dem Tablet (1024 × 768), Smartphone-Block
       `@variant`).
       Beleg: Tests `stable-layout.test.js` (Gasse, Koppel-Ansicht, 8 Namens-Buttons, alle Größen bis 568 × 320), `stable-hud.test.js`; Smoke `stable-pasture.spec.js` P1, P3 (Tablet) und P4, P5 (Smartphone, `@variant`, nur in der CI).
 - [ ] Die Stall-Tipps nennen Koppel-Ansicht, „Auf die Koppel" und „Hereinholen", in Deutsch und
@@ -167,8 +167,8 @@ und die Mini-Spec.
 - Smartphone 568 × 320: die Nahansicht braucht mit neun Zellen drei Spalten; die Auswahl behält zwei
   Spalten, damit das Pferd seinen Raum behält (offen: die Kamera gleitet beim Öffnen dort ein Stück).
 - Der neue Wege-Test lässt die Fenster-Bildebene (`boxWindow.N.outlook`, eine Kulisse) aus und gibt
-  der oberen Rückwand 3 cm Toleranz für die Ohrspitzen (2,225 m gegen Tür 2,2 m); bestehende Tests
-  sind unverändert.
+  der oberen Rückwand eine kleine Toleranz für die Ohrspitzen (Maße im Anhang der Mini-Spec); die
+  bestehenden Wege-Tests sind unverändert.
 - Neue Shader-Programme entstehen nicht: Pferde der Koppel nutzen die Programme der Pferde in den
   Boxen (Test in `stable-budget.test.js`), darum keine Vorübersetzung zur Laufzeit.
 
@@ -178,6 +178,11 @@ und die Mini-Spec.
   umsetzen (Box-Schmutz und Namensschild bleiben, nur das Pferd fehlt).
 - Konzept, „Offene Punkte (Koppel und Futterplatz)" 5, 6 und 9 (fester Aussichtspunkt,
   Bedürfnisse auf der Koppel, Wetter und Tageszeit).
+- Ohren am Türsturz beim Hinausführen: der Wege-Test prüft die Ohrspitzen mit der Haltung des Modells
+  in Ruhe, nicht mit der gesenkten Kopfhaltung beim Gehen; Zoe prüft am Gerät, ob die Ohren beim
+  Hinausführen den Türsturz berühren.
+- Koppel-Ansicht: der Schutz des Pferdes der Fokus-Box vor der Stallzeit gilt auch dort, ist aber
+  unschädlich (die Fokus-Box ist die Box, vor der das Kind zuletzt stand).
 
 ## Links
 - Konzept: [Pferdestall](../concept.md), Regeln 3, 6, 8, 10, 27, 30, 32, 33, 36–38, 42–44.

@@ -1436,6 +1436,22 @@ describe('the pasture (STA-033b)', () => {
     expect(s.state().view).toBe('pasture');
   });
 
+  it('settles the queue when the picture is lost while the tips cover the pasture view', async () => {
+    const s = open({ stable: pastureSave({ outside: [1, 3], selectedBox: 4 }) });
+    await s.boot();
+    s.click('pastureOpen');
+    s.click('pastureHorse3');
+    s.click('pastureHorse1');
+    s.click('help');
+    expect(s.state().view).toBe('help');
+    s.engine.loseContext();
+    expect([1, 3].map((box) => placeOf(s, box))).toEqual(['box', 'box']);
+    s.engine.restoreContext();
+    s.q('[data-action="help-done"]').click();
+    expect(s.state()).toMatchObject({ view: 'pasture', bring: { current: null, queue: [] } });
+    expect(s.info().pastureButtons).toEqual([]);
+  });
+
   it('skips the horses that are outside with the arrows of the close view', async () => {
     const save = fullSave();
     save.horses[3] = { ...save.horses[3], place: 'pasture' };
@@ -1470,7 +1486,7 @@ describe('the pasture (STA-033b)', () => {
       expect(s.state()).toMatchObject({ view: 'aisle', run: null });
     });
 
-    it('stands while a pass runs, in a run of the child and in the tips', async () => {
+    it('stands while a pass runs and in a run of the child', async () => {
       const s = open({ stable: pastureSave({ selectedBox: 3 }), rng: () => 0 });
       await s.boot();
       s.key('Enter');
@@ -1478,6 +1494,15 @@ describe('the pasture (STA-033b)', () => {
       run(s, 40);
       // only the pass of the child; nobody else was sent out meanwhile
       expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+    });
+
+    it('stands while the tips are open', async () => {
+      const s = open({ stable: pastureSave({ selectedBox: 3 }), rng: () => 0 });
+      await s.boot();
+      s.click('help');
+      expect(s.state().view).toBe('help');
+      run(s, 40);
+      expect(s.scene.paddockPass).not.toHaveBeenCalled();
     });
 
     it('stands when the test hook switches it off', async () => {
@@ -1510,9 +1535,56 @@ describe('the pasture (STA-033b)', () => {
       await flush();
       expect(s.state()).toMatchObject({ view: 'close', box: 4 });
       s.click('back');
+      // the camera leaves box 4: only the pin protects the horse now (box 1 has open needs, box 3 is in focus)
+      s.key('ArrowLeft');
+      expect(s.state()).toMatchObject({ view: 'aisle', box: 3 });
+      run(s, 40);
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not send out a horse that "Back" put into its box from the queue', async () => {
+      const s = open({ stable: pastureSave({ outside: [3, 4], selectedBox: 1 }), rng: () => 0 });
+      await s.boot();
+      s.click('pastureOpen');
+      s.click('pastureHorse4');
+      s.click('pastureHorse3');
+      s.click('back');
+      expect(placeOf(s, 3)).toBe('box');
+      run(s, 40);
+      // box 1 is in focus with open needs: nobody is left for the stable time
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts the pass of the child only when the pass of the stable time has ended', async () => {
+      const s = open({ stable: pastureSave({ outside: [1, 4], selectedBox: 3 }), rng: () => 0 });
+      await s.boot();
       run(s, 16);
-      // the horse of box 4 is pinned and the camera stands at box 4: box 1 or 3 goes
-      for (const [, box] of s.scene.paddockPass.mock.calls.slice(1)) expect(box).not.toBe(4);
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+      expect(s.scene.paddockPass).toHaveBeenLastCalledWith('in', 1);
+      s.click('pastureOpen');
+      s.click('pastureHorse4');
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(1);
+      expect(s.info().passQueue).toEqual([4]);
+      s.scene.passes[0].finish();
+      await flush();
+      expect(s.scene.paddockPass).toHaveBeenCalledTimes(2);
+      expect(s.scene.paddockPass).toHaveBeenLastCalledWith('in', 4);
+    });
+
+    it('shows no close view and skips a box while its horse walks in by itself', async () => {
+      const s = open({ stable: pastureSave({ outside: [1, 4], selectedBox: 3 }), rng: () => 0 });
+      await s.boot();
+      run(s, 16);
+      expect(s.scene.paddockPass).toHaveBeenLastCalledWith('in', 1);
+      s.key('ArrowLeft');
+      s.key('ArrowLeft');
+      expect(s.state()).toMatchObject({ view: 'aisle', box: 1 });
+      s.key('Enter');
+      expect(s.state().view).toBe('aisle');
+      s.scene.passes[0].finish();
+      await flush();
+      s.key('Enter');
+      expect(s.state()).toMatchObject({ view: 'close', box: 1 });
     });
   });
 });

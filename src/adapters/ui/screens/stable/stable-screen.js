@@ -184,7 +184,13 @@ export function createStableScreen(ctx, params = {}, { rng = null } = {}) {
   const currentBox = () => state.box;
   const readView = () => service.stableView();
   // `occupied`: horses IN their box; `outside`: horses on the pasture (R43)
-  const occupiedBoxes = (view) => insideBoxes(view.boxes);
+  // a horse that walks in by itself is not in its box yet: no close view, no care (R43)
+  const arrivingBoxes = () =>
+    [passActive, ...passQueue].filter((p) => p?.kind === 'in').map((p) => p.box);
+  const occupiedBoxes = (view) => {
+    const arriving = arrivingBoxes();
+    return insideBoxes(view.boxes).filter((box) => !arriving.includes(box));
+  };
   const currentHorse = () => service.horseView(currentBox());
   const availability = () =>
     Object.fromEntries(
@@ -405,7 +411,7 @@ export function createStableScreen(ctx, params = {}, { rng = null } = {}) {
         });
         break;
       case 'settlePasses':
-        settleAll(previous);
+        settleAll(effect);
         break;
       case 'tack':
       case 'untack':
@@ -471,15 +477,22 @@ export function createStableScreen(ctx, params = {}, { rng = null } = {}) {
     });
   }
 
-  /** Every horse that is on its way (or waits for it) is at its place now: the save, the scene and the flow agree. */
-  function settleAll(previous) {
+  /**
+   * Every horse that is on its way (or waits for it) is at its place now: the save, the scene and the flow agree.
+   * The flow says who goes where (`in`: into the box, `out`: onto the pasture); the child moved them, so the
+   * stable time leaves them alone in this visit.
+   */
+  function settleAll({ in: inside = [], out = [] } = {}) {
     passQueue.length = 0;
     passActive = null;
-    for (const box of [previous?.bring?.current, ...(previous?.bring?.queue ?? [])]) {
-      if (typeof box === 'number') service.bringIn(box);
+    for (const box of inside) {
+      service.bringIn(box);
+      pinned.add(box);
     }
-    if (previous?.run === 'turnOut') service.sendOut(previous.box);
-    if (previous?.run === 'bringIn') service.bringIn(previous.box);
+    for (const box of out) {
+      service.sendOut(box);
+      pinned.add(box);
+    }
     scene?.settlePasses();
     if (ready && !left) reconcile();
   }
@@ -615,8 +628,8 @@ export function createStableScreen(ctx, params = {}, { rng = null } = {}) {
     notifyFiles({ type: 'lost' });
     // the horses on their way and those that wait are at their places, the view stays (R43)
     if (ready && !left) {
-      settleAll(state);
       send({ type: 'settle' });
+      settleAll(); // the passes of the stable time are not the flow's
     }
   }
   function onContextRestored() {

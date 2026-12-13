@@ -91,7 +91,7 @@ Aus `turnOutPlan`/`bringInPlan` (`walk-path.js`) für alle acht Boxen, Pferd und
 | Weg | Dauer des Plans | Grenze (Ticket) |
 | --- | --- | --- |
 | Hinaus (bis zur Übergabe auf die Koppel) | 5,37 bis 5,48 s | Richtwert 6 s, höchstens 12 s |
-| Herein (Plan ab der Tür) | 5,10 bis 5,26 s, dazu höchstens 3,5 s Rufen | Richtwert 8 s, höchstens 12 s |
+| Herein (Plan ab der Tür) | 5,10 bis 5,26 s, dazu höchstens 3,5 s Rufen (zusammen bis etwa 8,8 s: über dem Richtwert von 8 s, unter dem Höchstwert von 12 s) | Richtwert 8 s, höchstens 12 s |
 
 Spielwerte: `TUNING.stable.pasture.turnOut` `{ targetS: 6, maxS: 12 }`, `bringIn`
 `{ targetS: 8, maxS: 12, walkS: 3.5 }`, `callSpeedMps` 1,4, `autoMove` `{ meanS: 60, minS: 15, retryS: 6 }`.

@@ -460,7 +460,6 @@ describe('concentrate feed texts (STA-032a)', () => {
       'stable.pasture.waiting',
       'stable.pasture.coming',
       'stable.pasture.empty',
-      'stable.pasture.hint',
       'help.stable.kb.pasture',
       'help.stable.touch.pasture',
       'help.stable.kb.bringIn',
