@@ -2376,7 +2376,7 @@ Konzept-Review Runde 1). Plan und Verträge im Einzelnen: Mini-Spec
   abdecken: Merkmal in Ergebnisanzeige und Parcours-Auswahl nach Neuladen im Browser); der Weg
   über das Hauptmenü ist mit Tests von `riding-unit` belegt. Prüf-Seite Schritt `feedstand`.
 
-### Welle 11: Koppel (STA-033a, STA-033b, STA-033c, Messung STA-034)
+### Welle 11: Koppel (STA-033a, STA-033b, STA-033c, STA-033d, Messung STA-034)
 
 Konzept-Änderung vom 2026-12-12 (Regeln 42 bis 45 neu; Entscheidungen dort, überarbeitet nach dem
 Konzept-Review Runde 1). Plan und Verträge im Einzelnen: Mini-Spec `STA-033-koppel.md` (legt
@@ -2468,6 +2468,13 @@ Tablet. Kurzfassung der Verträge:
   Blende. Der Zufall der Stall-Zeit kommt über `registerStable(app, { rng })` von `main.js`; der
   Testhaken schaltet die Stall-Zeit aus (`services.stableTime.off`, `&stabletime` behält sie). Details:
   `STA-033b-koppel-orte.md`.
+- **STA-033d Koppel gestalten (geplant 2026-12-13):** Ausstattung und Umgebung nach Regel 42
+  (Gras in mehreren Tönen mit Büscheln und Blumen, ausgetretene Stellen, Baum, Heuraufe,
+  Salzleckstein, Holz an Zaun und Tor, Hecken, Bäume, Hügel) als Teile der reinen Pläne
+  (`pasture-plan.js`, ggf. `outdoor-plan.js`), Lage in `layout.js` `PASTURE`. Vertrag: kein neues
+  Shader-Programm, höchstens ein Draw Call mehr, `STABLE_LIMITS` unverändert, Bewegung der Herde
+  (`pasture-motion.js`, `herd.js`, `pastureObstacles()`) unverändert; Details in der Mini-Spec
+  `STA-033-koppel.md`, Abschnitt „Gestaltung (STA-033d)".
 - **Hinweis:** Die Tickets der Wellen 10 und 11 beschreiben den Stand nach den Wellen 8 und 9.
   Sobald STA-028 bis STA-031 in `main` sind, prüft der Koordinator Ist-Stand, Dateinamen und
   Abhängigkeiten der Tickets STA-032a bis STA-034 noch einmal.

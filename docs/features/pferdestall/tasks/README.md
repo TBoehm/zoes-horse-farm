@@ -45,7 +45,8 @@ Konzept: [../concept.md](../concept.md) · Architektur: [../../../specs/pferdest
 | [STA-033a](STA-033a-web-koppel-szene.md) | Koppel-Szene – Koppel hinter dem Stall, Paddock-Türen, grasende Pferde, Stufen und Budget, Vorversuch Wälzen | ready-for-dev | web | p1 | L | 11 | STA-032b, STA-031 |
 | [STA-033b](STA-033b-web-koppel-orte.md) | Koppel-Orte – hinaus und herein von selbst und per Button, Koppel-Ansicht, Wege durch die Paddock-Tür, Speichern | ready-for-dev | web | p1 | L | 11 | STA-033a |
 | [STA-033c](STA-033c-web-koppel-verhalten.md) | Koppel-Verhalten – dösen, wälzen, sich gegenseitig putzen, spielen und rennen | draft | web | p1 | L | 11 | STA-033b |
-| [STA-034](STA-034-web-messung-koppel.md) | Messung am Tablet – Bildrate mit 8 Pferden auf der Koppel | ready-for-dev | web | p1 | S | 12 | STA-027, STA-033c |
+| [STA-033d](STA-033d-web-koppel-gestalten.md) | Koppel gestalten – Gras, Blumen, ausgetretene Stellen, Baum, Heuraufe, Salzleckstein, Holzzaun mit Tor, Hecken und Hügel | ready-for-dev | web | p2 | L | 11 | STA-033c |
+| [STA-034](STA-034-web-messung-koppel.md) | Messung am Tablet – Bildrate mit 8 Pferden auf der Koppel | ready-for-dev | web | p1 | S | 12 | STA-027, STA-033c, STA-033d |
 
 Reihenfolge (Wellen laut Architektur):
 
@@ -70,7 +71,9 @@ Reihenfolge (Wellen laut Architektur):
   Welle 10, nicht parallel, weil sie dieselben Dateien ändern; reine Module von STA-033c dürfen
   früher beginnen). STA-033c ist `draft`, bis der Vorversuch zu Liegen und Wälzen aus STA-033a
   vorliegt.
-- Welle 12: STA-034 (Messung der Koppel am Tablet, nach STA-027 und STA-033c).
+- Welle 11 (Nachtrag 2026-12-13): STA-033d (Koppel gestalten) nach STA-033c; ändert
+  `layout.js`, `pasture-plan.js` und ggf. `outdoor-plan.js`, nicht die Bewegung der Herde.
+- Welle 12: STA-034 (Messung der Koppel am Tablet, nach STA-027, STA-033c und STA-033d).
 - Die Tickets der Wellen 10 bis 12 beschreiben den Stand nach den Wellen 8 und 9; nach deren
   Zusammenführen prüft der Koordinator Ist-Stand, Dateinamen und Abhängigkeiten noch einmal.
 - Ohne Welle: STA-026 (Entwurf; wird geplant, sobald ein konkretes Modell feststeht).
